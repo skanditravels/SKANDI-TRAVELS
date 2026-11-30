@@ -3294,6 +3294,13 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       { ...userSettings }
     );
   }
+  if (window.__SKANDI_SHELL__) {
+    window.addEventListener("skandi:footer-settings-request", event => {
+      const { language = userSettings.language, currency = userSettings.currency } = event.detail || {};
+      event.preventDefault();
+      saveSettings(language, currency);
+    });
+  }
   function navItems() {
     return Array.isArray(master?.customer?.header?.primaryNav)
       ? master.customer.header.primaryNav
@@ -4010,6 +4017,10 @@ function syncPreferenceUI() {
 
   if ($("skf-lang-label")) $("skf-lang-label").textContent = lang;
   if ($("skf-curr-label")) $("skf-curr-label").textContent = curr;
+  for (const id of ["skf-lang-btn", "skf-curr-btn"]) {
+    const button = $(id);
+    if (button) button.disabled = !master?.settings;
+  }
 
   document.querySelectorAll("#skf-lang-options .skf-tray-option").forEach(button => {
     button.classList.toggle("active", button.dataset.lang === lang);
@@ -4198,6 +4209,19 @@ function render() {
   }
 }
 
+function choosePreference(update) {
+  if (!master?.settings) return;
+  currentSettings = { ...currentSettings, ...update };
+  syncPreferenceUI();
+  closeTrays();
+  // Compiled pages share the header's established Wix preferences bridge.
+  const request = new window.CustomEvent("skandi:footer-settings-request", {
+    detail:update,
+    cancelable:true
+  });
+  if (window.dispatchEvent(request)) post("UPDATE_SETTINGS", update);
+}
+
 $("skf-year").textContent = String(new Date().getFullYear());
 syncPreferenceUI();
 
@@ -4211,21 +4235,11 @@ $("skf-lang-btn")?.addEventListener("click", () => toggleTray("skf-lang-tray"));
 $("skf-curr-btn")?.addEventListener("click", () => toggleTray("skf-curr-tray"));
 
 document.querySelectorAll("#skf-lang-options .skf-tray-option").forEach(button => {
-  button.addEventListener("click", () => {
-    currentSettings.language = button.dataset.lang;
-    syncPreferenceUI();
-    closeTrays();
-    post("UPDATE_SETTINGS", { ...currentSettings });
-  });
+  button.addEventListener("click", () => choosePreference({ language:button.dataset.lang }));
 });
 
 document.querySelectorAll("#skf-curr-options .skf-tray-option").forEach(button => {
-  button.addEventListener("click", () => {
-    currentSettings.currency = button.dataset.curr;
-    syncPreferenceUI();
-    closeTrays();
-    post("UPDATE_SETTINGS", { ...currentSettings });
-  });
+  button.addEventListener("click", () => choosePreference({ currency:button.dataset.curr }));
 });
 
 $("skf-newsletter-form")?.addEventListener("submit", event => {
