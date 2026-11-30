@@ -1,5 +1,13 @@
 # INFO / LOG — Inventory Control
 
+## 2026-11-30 Shared inventory workflow
+
+Use **Find inventory** on the dashboard to open a master record, property, or aircraft by name, code, or supplier reference where available. **Needs attention** runs the same checks as **Publishing & QA**. Review links open the property media, travel record media, aircraft cabins, or aircraft walkaround editor. Use the workspace header to return to the dashboard or the report.
+
+In **Supplier & Distribution**, **Review refresh** compares the saved supplier snapshot and current supplier fields before you apply the refresh. It also lists Inventory fields that the existing supplier rules would fill. If the supplier or record changed since review, run the preview again.
+
+In **Travel Inventory** and **Property Director**, use **Fill missing** to draft translations from the English source while keeping existing text. **Regenerate** can replace existing eligible fields after confirmation. Review the generated language before saving.
+
 ## 2026-11-30 Hotel room photos
 
 In **Rooms & occupancy**, add or select a selling configuration and set its **Physical Link**. In **Content & media**, open an image's **Edit asset** panel, choose that selling configuration in **Room link**, and save the property. Multiple images can use the same configuration. Room Link choices track the selling configurations, and Physical Link choices track physical room inventory. Missing or older selections stay visible for review. Existing selling links survive physical room code edits.

@@ -30,6 +30,7 @@ import {
   searchInventoryProviderCore,
   getInventoryProviderResourceCore,
   importInventoryProviderResourceCore,
+  previewInventoryProviderRefreshCore,
   refreshInventoryProviderResourceCore,
   listInventoryNegotiatedRatesCore,
   getInventoryNegotiatedRateCore,
@@ -113,6 +114,9 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_PROVIDER_IMPORTED", importInventoryProviderResourceCore, { refreshBootstrap: true }),
   INVENTORY_PROVIDER_REFRESH:
     action("INVENTORY_PROVIDER_REFRESHED", refreshInventoryProviderResourceCore, { refreshBootstrap: true }),
+
+  INVENTORY_PROVIDER_PREVIEW_REFRESH:
+    action("INVENTORY_PROVIDER_REFRESH_PREVIEW", previewInventoryProviderRefreshCore),
 
   INVENTORY_NEGOTIATED_RATES_LIST:
     action("INVENTORY_NEGOTIATED_RATES_RESULT", listInventoryNegotiatedRatesCore),

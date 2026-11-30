@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import fs from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const require=createRequire(new URL('../scripts/package.json',import.meta.url));
+const {parse}=require('acorn');
+const read=path=>fs.readFile(new URL('../'+path,import.meta.url),'utf8');
+const ui=await read('altea-embeds/inventory-control/skandi-inventory-control.js');
+const backend=await read('src/backend/SKANDI_CORE/inventory.js');
+const text=value=>String(value??'');
+const object=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+
+function loadDeclarations(source,names,globals){
+  const declarations=parse(source,{ecmaVersion:'latest',sourceType:'module'}).body
+    .map(node=>node.type==='ExportNamedDeclaration'?node.declaration:node)
+    .filter(node=>node&&names.includes(node.id?.name||node.declarations?.[0]?.id?.name));
+  assert.equal(declarations.length,names.length);
+  const context=vm.createContext(globals);
+  vm.runInContext(declarations.map(node=>source.slice(node.start,node.end)).join('\n'),context);
+  return context;
+}
+const plain=value=>JSON.parse(JSON.stringify(value));
+
+test('workspace finder ranks exact identifiers and finds records and aircraft',()=>{
+  const {findInventoryRecords}=loadDeclarations(ui,['findInventoryRecords'],{text});
+  const boot={
+    records:[
+      {id:'hotel',entityType:'HOTEL',name:'Hôtel Central',code:'HOTEL',sourceReference:'acc_central'},
+      {id:'airport',entityType:'AIRPORT',name:'Central Airport',code:'CTY'},
+      {id:'city',entityType:'CITY',name:'Örebro',code:'ORB'}
+    ],
+    aircraft:[{id:'aircraft',aircraftCode:'A321',aircraftName:'Airbus A321',airlineCode:'SK'}]
+  };
+  assert.deepEqual(plain(findInventoryRecords(boot,'acc_central')).map(row=>row.id),['hotel']);
+  assert.deepEqual(plain(findInventoryRecords(boot,'hotel central')).map(row=>row.id),['hotel']);
+  assert.deepEqual(plain(findInventoryRecords(boot,'orebro')).map(row=>row.id),['city']);
+  assert.deepEqual(plain(findInventoryRecords(boot,'A321')).map(row=>row.type),['AIRCRAFT']);
+  assert.equal(findInventoryRecords(boot,'c').length,0);
+});
+
+test('QA findings open the existing specialist section for each record type',()=>{
+  const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
+  const groups=inventoryIssueGroups({
+    cabinSeatMismatches:[{id:'aircraft',name:'A321'}],
+    aircraftWithoutViews:[{id:'another-aircraft',name:'A319'}],
+    publicRecordsWithoutMedia:[{id:'hotel',type:'HOTEL',name:'Hotel'},{id:'place',type:'CITY',name:'Town'}]
+  });
+  const opened=[];
+  for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,item=>opened.push(plain(item)));
+  assert.deepEqual(opened.map(item=>[item.id,item.type,item.section]),[
+    ['aircraft','AIRCRAFT','cabins'],['another-aircraft','AIRCRAFT','walkaround'],['hotel','HOTEL','CMS'],['place','CITY','media']
+  ]);
+});
+
+test('fill-missing translation preserves manual fields and accepts only requested values',()=>{
+  const {inventoryTranslationInput,mergeInventoryTranslation}=loadDeclarations(ui,[
+    'TRANSLATABLE_FIELDS','hasLocalizedText','inventoryTranslationInput','mergeInventoryTranslation'
+  ],{});
+  const source={title:'Airport',shortDescription:'A short description',highlights:['Airport trains']};
+  const draft={language:'SV',title:'Manuellt namn',shortDescription:' ',highlights:['Anpassad punkt']};
+  const input=inventoryTranslationInput(source,draft,true);
+  assert.deepEqual(plain(input),{shortDescription:source.shortDescription});
+  assert.deepEqual(plain(mergeInventoryTranslation(draft,input,{shortDescription:'Kort beskrivning',title:'Unexpected'},true)),{
+    ...draft,shortDescription:'Kort beskrivning'
+  });
+  assert.equal(mergeInventoryTranslation({...draft,shortDescription:'Latest edit'},input,{shortDescription:'Generated'},true).shortDescription,'Latest edit');
+  assert.equal(mergeInventoryTranslation(draft,inventoryTranslationInput(source,draft,false),{
+    title:'Flygplats',shortDescription:'Kort beskrivning',highlights:['Flygplatståg']
+  },false).title,'Flygplats');
+});
+
+test('supplier refresh preview is read-only and rejects a changed proposal before save',async()=>{
+  const calls=[];
+  const record={id:'hotel',source:'DUFFEL',sourceReference:'acc_1',updatedAt:'2026-11-30T08:00:00Z',
+    details:{rating:4,address:{city:'Local override'}},
+    payload:{duffel:{normalized:{id:'acc_1',name:'Old hotel',rating:3},fetchedAt:'2026-11-28T08:00:00Z'}}};
+  let provider={id:'acc_1',name:'New hotel',rating:5,reviewScore:9,location:{address:{city:'Supplier city'}}};
+  const context=loadDeclarations(backend,[
+    'providerSnapshot','providerDetails','providerPayload','defaultProviderCatalog','mergeProviderIntoExisting','providerSuggestedFields',
+    'readInventoryProviderRefresh','stableProviderValue','providerRefreshReview','previewInventoryProviderRefreshCore','refreshInventoryProviderResourceCore'
+  ],{
+    createHash, object, array:value=>Array.isArray(value)?value:[], clean:text, upper:value=>text(value).toUpperCase(),
+    now:()=>new Date().toISOString(), PROVIDER_IMPORT_TYPES:new Set(['HOTEL']),
+    requireInventoryAccess:async input=>calls.push(['auth',input.write]),
+    getInventoryRecordCore:async()=>({record}),
+    providerResource:async()=>({item:provider,raw:{internal:'excluded'}}),
+    saveInventoryBundleCore:async input=>{calls.push(['save',input.bundle.record]);return{ok:true,bundle:input.bundle}},
+    audit:async()=>calls.push(['audit'])
+  });
+  const request={id:'hotel',entityType:'HOTEL'};
+  const preview=await context.previewInventoryProviderRefreshCore(request);
+  assert.deepEqual(calls,[['auth',true]]);
+  assert.equal(preview.changes.find(row=>row.field==='name').after,'New hotel');
+  assert.ok(preview.filledFields.includes('reviewScore'));
+  assert.ok(!preview.filledFields.includes('rating'));
+  assert.ok(!preview.filledFields.includes('address'));
+  assert.ok(!JSON.stringify(preview).includes('excluded'));
+
+  provider={...provider,reviewScore:10};
+  await assert.rejects(context.refreshInventoryProviderResourceCore({...request,expectedReview:preview.revision}),{
+    message:'INVENTORY_PROVIDER_REVIEW_CHANGED'
+  });
+  assert.ok(!calls.some(call=>call[0]==='save'));
+  const fresh=await context.previewInventoryProviderRefreshCore(request);
+  assert.equal((await context.refreshInventoryProviderResourceCore({...request,expectedReview:fresh.revision})).ok,true);
+  const saved=calls.find(call=>call[0]==='save')[1];
+  assert.equal(saved.details.rating,4);
+  assert.equal(saved.details.address.city,'Local override');
+  assert.equal(saved.details.reviewScore,10);
+});

@@ -4,7 +4,7 @@
 // Preserves the complete Inventory/provider surface while using the proven R-003.9.2 staff-session contract.
 // No webMethod wrappers, no routes, no UI code.
 
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { createDestinationContent } from "public/destinationContent";
 import { inventoryGuidePath, inventorySeo } from "public/inventorySeo";
 import { generateText } from "ai";
@@ -1795,8 +1795,7 @@ export async function importInventoryProviderResourceCore(input={}){
   return{...saved,provider:"DUFFEL",providerId,linked,alreadyExists:false};
 }
 
-export async function refreshInventoryProviderResourceCore(input={}){
-  const session=await requireInventoryAccess({write:true});
+async function readInventoryProviderRefresh(input){
   const requestedType=upper(input.entityType||input.resourceType,40);
   const type=requestedType==="CITY"?"DESTINATION":requestedType;
   if(!PROVIDER_IMPORT_TYPES.has(type))throw new Error("INVENTORY_PROVIDER_IMPORT_TYPE_UNSUPPORTED");
@@ -1807,11 +1806,48 @@ export async function refreshInventoryProviderResourceCore(input={}){
   if(upper(record.source,120)!=="DUFFEL"||!record.sourceReference)throw new Error("INVENTORY_DUFFEL_SOURCE_REQUIRED");
   const result=await providerResource(type,record.sourceReference,{includeRaw:true});
   const merged=mergeProviderIntoExisting(existing,type,result.item,result.raw);
+  return{record,type,id,merged,resource:result.item};
+}
+function stableProviderValue(value){
+  return JSON.stringify(value,(_key,item)=>item&&typeof item==="object"&&!Array.isArray(item)
+    ?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
+}
+function providerRefreshReview({record,type,resource,merged}){
+  const prior=object(record.payload?.duffel?.normalized||record.details?.duffel);
+  const savedFacts=providerSuggestedFields(type,prior);
+  const supplierFacts=providerSuggestedFields(type,resource);
+  const changes=Object.entries(supplierFacts).flatMap(([field,after])=>{
+    const before=savedFacts[field];
+    return stableProviderValue(before)===stableProviderValue(after)?[]:[{field,before:before??null,after:after??null}];
+  });
+  const details=object(record.details);
+  const filledFields=Object.keys(merged.record.details).filter(field=>field!=="duffel"&&
+    stableProviderValue(details[field])!==stableProviderValue(merged.record.details[field]));
+  const revision=createHash("sha256").update(stableProviderValue([
+    type,record.id,record.updatedAt||null,record.sourceReference,prior,resource,filledFields.map(field=>[
+      field,details[field],merged.record.details[field]
+    ])
+  ])).digest("hex");
+  return{revision,changes,filledFields,fetchedAt:record.payload?.duffel?.fetchedAt||null};
+}
+export async function previewInventoryProviderRefreshCore(input={}){
+  await requireInventoryAccess({write:true});
+  return{ok:true,...providerRefreshReview(await readInventoryProviderRefresh(input))};
+}
+export async function refreshInventoryProviderResourceCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const refresh=await readInventoryProviderRefresh(input);
+  const {merged,record,type,id,resource}=refresh;
+  if(input.expectedReview!==undefined&&input.expectedReview!==providerRefreshReview(refresh).revision){
+    const error=new Error("INVENTORY_PROVIDER_REVIEW_CHANGED");
+    error.publicMessage="Supplier or inventory details changed. Reopen the preview to review the latest changes.";
+    throw error;
+  }
   const saved=await saveInventoryBundleCore({bundle:merged},{supplierRefresh:true});
   await audit(session,"INVENTORY_DUFFEL_REFRESHED",saved.bundle?.record?.sourceTable||type,id,`${type} Duffel source snapshot refreshed.`,{providerId:record.sourceReference});
   return{
     ...saved,provider:"DUFFEL",providerId:record.sourceReference,
-    providerSuggested:providerSuggestedFields(type,result.item),
+    providerSuggested:providerSuggestedFields(type,resource),
     overwritePolicy:"PROVIDER_NAMESPACE_ONLY"
   };
 }

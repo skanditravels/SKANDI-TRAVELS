@@ -652,3 +652,13 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .ic-entry-preview img{display:block;width:100%;height:100%;object-fit:contain;min-height:0}
 .ic-entry-asset .formgrid{grid-template-columns:1fr}
 .ic-asset-report{max-height:180px;overflow:auto;overflow-wrap:anywhere}
+.ic-worklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.ic-worklist-button {
+  width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--navy); text-align: left; cursor: pointer;
+}
+.ic-worklist-button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ic-worklist-button small { display: block; color: var(--muted); margin-top: 2px; }
+.ic-worklist-button:hover { background: var(--bg); }
+.ic-worklist-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
