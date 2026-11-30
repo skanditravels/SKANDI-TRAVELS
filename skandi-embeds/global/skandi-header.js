@@ -1,22 +1,5 @@
 const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
   const PARENT = "SKANDI_WIX_PARENT";
-  function updateHeaderFx(event) {
-    const header = $("header");
-    if (!header || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const rect = header.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = Math.max(0, Math.min(100, ((event.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((event.clientY - rect.top) / rect.height) * 100));
-    header.style.setProperty("--fx-x", `${x.toFixed(1)}%`);
-    header.style.setProperty("--fx-y", `${y.toFixed(1)}%`);
-  }
-  function resetHeaderFx() {
-    const header = $("header");
-    if (!header) return;
-    header.style.setProperty("--fx-x", "50%");
-    header.style.setProperty("--fx-y", "26%");
-  }
-
   const LANGUAGES = new Set(["EN","SV","NO","DA","FI"]);
   const LANGUAGE_ALIASES = Object.freeze({SE:"SV",DK:"DA"});
   const CURRENCIES = new Set(["USD","SEK","NOK","DKK","EUR"]);
@@ -316,6 +299,17 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       { path:value }
     );
   }
+  function positionNavBackplate(button = $("nav")?.querySelector(".nav-btn.active")) {
+    const plate = $("navBackplate");
+    const container = $("navContainer");
+    if (!plate || !container) return;
+    plate.style.opacity = button ? "1" : "0";
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    plate.style.width = `${rect.width}px`;
+    plate.style.left = `${rect.left - container.getBoundingClientRect().left}px`;
+  }
+
   function renderDesktopNav() {
     const nav = $("nav");
     if (!nav) return;
@@ -344,7 +338,10 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
         "click",
         () => navTo(button.dataset.path)
       );
+      button.addEventListener("pointerenter", () => positionNavBackplate(button));
+      button.addEventListener("focus", () => positionNavBackplate(button));
     });
+    positionNavBackplate();
   }
   function renderMobileNav() {
     const list = $("mobileList");
@@ -363,7 +360,8 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
         class="mobile-menu-link${isActivePath(item.path) ? " active" : ""}"
         type="button"
         data-path="${esc(item.path || "")}">
-        ${esc(item.label || "")}
+        <span>${esc(item.label || "")}</span>
+        <span class="chevron" aria-hidden="true">→</span>
       </button>
     `).join("");
 
@@ -456,7 +454,6 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       $("clubPanel").classList.add("open");
       $("clubPanel").setAttribute("aria-hidden", "false");
     }
-    $("clubOutsideOverlay")?.classList.add("open");
     $("clubBtn")?.setAttribute("aria-expanded","true");
 
     if (context === "favorites") {
@@ -473,7 +470,6 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
   function closeClub() {
     $("clubPanel")?.classList.remove("open");
     $("clubPanel")?.setAttribute("aria-hidden","true");
-    $("clubOutsideOverlay")?.classList.remove("open");
     $("clubBtn")?.setAttribute("aria-expanded","false");
     setClubBusy(false);
   }
@@ -489,6 +485,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
   function openMobile() {
     closeClub();
     closeDesktopSearch();
+    closeSettings();
 
     mobileMenuOpen = true;
 
@@ -496,8 +493,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
     $("mobileMenuLayer")?.setAttribute("aria-hidden","false");
     $("mobileBtn")?.setAttribute("aria-expanded","true");
 
-    document.documentElement.classList.add("mobile-menu-open");
-    document.body.classList.add("mobile-menu-open");
+    $("mobileDrawer")?.focus();
   }
 
   function closeMobile() {
@@ -507,10 +503,6 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
     $("mobileMenuLayer")?.setAttribute("aria-hidden","true");
     $("mobileBtn")?.setAttribute("aria-expanded","false");
 
-    document.documentElement.classList.remove("mobile-menu-open");
-    document.body.classList.remove("mobile-menu-open");
-
-    closeMobileSearch();
   }
 
   function searchPath(query) {
@@ -548,6 +540,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
     closeSettings();
 
     $("searchWrap")?.classList.add("open");
+    $("searchBtn")?.setAttribute("aria-expanded", "true");
 
     requestAnimationFrame(
       () => $("headerSearchInput")?.focus()
@@ -556,18 +549,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
 
   function closeDesktopSearch() {
     $("searchWrap")?.classList.remove("open");
-  }
-
-  function openMobileSearch() {
-    $("mobileSearchWrap")?.classList.add("open");
-
-    requestAnimationFrame(
-      () => $("mobileSearchInput")?.focus()
-    );
-  }
-
-  function closeMobileSearch() {
-    $("mobileSearchWrap")?.classList.remove("open");
+    $("searchBtn")?.setAttribute("aria-expanded", "false");
   }
 
   function renderAll() {
@@ -590,9 +572,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
   }
 
   function bind() {
-    $("clubOutsideOverlay")?.addEventListener("click", closeClub);
-    /* Header iframe cannot receive clicks in Wix page outside its 118px boundary.
-       The blur event closes the drawer when another page/iframe element is used. */
+    // In the standalone Wix iframe, blur closes the panel when focus moves outside it.
     window.addEventListener("blur", () => {
       if ($("clubPanel")?.classList.contains("open")) closeClub();
     });
@@ -601,8 +581,10 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       if (event.target.closest("#clubPanel, #clubBtn, #favBtn")) return;
       closeClub();
     }, true);
-    $("header")?.addEventListener("pointermove", updateHeaderFx, { passive:true });
-    $("header")?.addEventListener("pointerleave", resetHeaderFx, { passive:true });
+    $("navContainer")?.addEventListener("pointerleave", () => positionNavBackplate());
+    $("navContainer")?.addEventListener("focusout", event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) positionNavBackplate();
+    });
     $("logoBtn")?.addEventListener("click", () => {
       navTo(master?.routes?.home || "/");
     });
@@ -688,15 +670,16 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
         : openMobile();
     });
 
-    $("mobileMenuBackdrop")?.addEventListener(
-      "click",
-      closeMobile
-    );
+    $("mobileMenuLayer")?.addEventListener("click", event => {
+      if (event.target !== event.currentTarget) return;
+      closeMobile();
+      $("mobileBtn")?.focus();
+    });
 
-    $("mobileMenuClose")?.addEventListener(
-      "click",
-      closeMobile
-    );
+    $("mobileMenuClose")?.addEventListener("click", () => {
+      closeMobile();
+      $("mobileBtn")?.focus();
+    });
 
     $("searchBtn")?.addEventListener("click", () => {
       if (!$("searchWrap")?.classList.contains("open")) {
@@ -711,6 +694,10 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       "click",
       () => submitSearch("headerSearchInput")
     );
+    $("searchCloseBtn")?.addEventListener("click", () => {
+      closeDesktopSearch();
+      $("searchBtn")?.focus();
+    });
 
     $("headerSearchInput")?.addEventListener("keydown", event => {
       if (event.key === "Enter") {
@@ -724,24 +711,9 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       }
     });
 
-    $("mobileSearchBtn")?.addEventListener("click", () => {
-      if (!$("mobileSearchWrap")?.classList.contains("open")) {
-        openMobileSearch();
-        return;
-      }
-
+    $("mobileSearchForm")?.addEventListener("submit", event => {
+      event.preventDefault();
       submitSearch("mobileSearchInput");
-    });
-
-    $("mobileSearchInput")?.addEventListener("keydown", event => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        submitSearch("mobileSearchInput");
-      }
-
-      if (event.key === "Escape") {
-        closeMobileSearch();
-      }
     });
 
     $("mobileAccountBtn")?.addEventListener("click", () => {
@@ -767,7 +739,14 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
 
       const opening = !menu.classList.contains("open");
       closeDesktopSearch();
+      closeMobile();
+      closeClub();
       setSettingsOpen(opening);
+      if (opening) $("langSelect")?.focus();
+    });
+    $("settingsCloseBtn")?.addEventListener("click", () => {
+      closeSettings();
+      $("settingsBtn")?.focus();
     });
 
     document.addEventListener("click", event => {
@@ -781,7 +760,8 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
 
       if (
         $("searchWrap")?.classList.contains("open") &&
-        !$("searchWrap").contains(event.target)
+        !$("searchWrap").contains(event.target) &&
+        !$("searchBtn")?.contains(event.target)
       ) {
         closeDesktopSearch();
       }
@@ -794,6 +774,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       );
 
       closeSettings();
+      $("settingsBtn")?.focus();
     });
 
     $("mobileLangSelect")?.addEventListener("change", event => {
@@ -823,6 +804,7 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       if (window.innerWidth > 900) {
         closeMobile();
       }
+      positionNavBackplate();
     });
   }
 

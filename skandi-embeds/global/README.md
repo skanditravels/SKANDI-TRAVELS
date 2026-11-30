@@ -2,6 +2,8 @@
 
 ## INFO / LOG
 
+- 2026-11-30 — Replaced the shared customer header with the supplied translucent design, full-width search, settings and Club overlays, and slideout drawer. The compiled desktop shell reserves 88px for the header. The existing Wix message contracts, official brand assets and footer preferences bridge govern the new controls.
+
 - 2026-11-30 — The desktop footer saves language and currency through the shared customer preferences. Compiled pages use the existing header-to-Wix bridge. The Wix master also accepts updates from a standalone customer footer. Each choice preserves the other preference and uses the existing browser storage.
 
 - 2026-11-13 — Corrected account and careers footer route keys, exposed flight/cruise and cookie preference links, and corrected the EOS GroupTalk route comparison. Pending hotel and package destinations link to the existing destination and home experiences until their own sources are ready. Public policy slugs were checked read-only against published active records; live navigation remains to be verified.
