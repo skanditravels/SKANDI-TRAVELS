@@ -3830,8 +3830,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
       "receiverFile": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
-      "sha256": "c7f06f372a9276239706f6ea2d347fc700544c4e1fb3c9bff47e58d0bd83bd62",
-      "bytes": 196049
+      "sha256": "8b304d87986dbf69388e2e0f1fcc9821f00b589ee059a286be23ee1675202bda",
+      "bytes": 197495
     },
     {
       "key": "bookingFlow",
