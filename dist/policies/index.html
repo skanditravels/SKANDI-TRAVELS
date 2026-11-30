@@ -936,39 +936,545 @@ html.mobile-menu-open #skandi-global-header-root,body.mobile-menu-open #skandi-g
 @media(max-width:760px){#skandi-global-header-root .club-intro{display:none!important}#skandi-global-header-root .club-field input{font-size:16px!important}}
 @media(prefers-reduced-motion:reduce){#skandi-global-header-root .header-shell *, #skandi-global-header-root .header-shell *::before,#skandi-global-header-root .header-shell *::after{animation:none!important;transition:none!important}}
 </style>
-<style data-skandi-part="footer">#skandi-global-footer-root { --skf-navy:#022e64; --skf-cyan:#5fc7cf; }
-#skandi-global-footer-root #skandi-customer-footer { background:linear-gradient(130deg,#021e45,#022e64 75%,#0c3e72); color:#fff; font-family:Montserrat,system-ui,sans-serif; }
-#skandi-global-footer-root .skf-newsletter { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,470px); align-items:center; column-gap:30px; row-gap:8px; padding:24px clamp(20px,4vw,68px); background:rgba(255,255,255,.045); border-bottom:1px solid rgba(255,255,255,.14); }
-#skandi-global-footer-root .skf-newsletter h2 { margin:0 0 4px; font-size:20px; line-height:1.3; font-weight:700; }
-#skandi-global-footer-root .skf-newsletter p { margin:0; color:#c7e0f4; font-size:13px; line-height:1.5; }
-#skandi-global-footer-root #skf-newsletter-form { display:flex; gap:8px; min-width:0; }
-#skandi-global-footer-root #skf-newsletter-email { min-width:0; flex:1; padding:11px 14px; background:#fff; color:#022e64; border:1px solid rgba(255,255,255,.2); border-radius:7px; font-size:16px; }
-#skandi-global-footer-root #skf-newsletter-button { border:0; border-radius:7px; background:#5fc7cf; color:#022e64; padding:10px 18px; font:700 13px Montserrat,sans-serif; cursor:pointer; }
-#skandi-global-footer-root #skf-newsletter-button:disabled { opacity:.65; cursor:wait; }
-#skandi-global-footer-root .skf-newsletter-status { grid-column:2; min-height:1.2em; font-size:13px!important; }
-#skandi-global-footer-root .skf-main { max-width:1510px; margin:auto; display:grid; grid-template-columns:minmax(170px,.8fr) minmax(0,3fr); gap:clamp(22px,4vw,72px); padding:32px clamp(20px,4vw,68px); }
-#skandi-global-footer-root .skf-brand img { width:min(180px,100%); max-height:72px; object-fit:contain; object-position:left center; }
-#skandi-global-footer-root #skf-logo { width:min(240px,100%); max-height:98px; }
-#skandi-global-footer-root .skf-wave-row { display:flex; justify-content:flex-start; margin-top:16px; }
-#skandi-global-footer-root #skf-wave { display:block; width:min(180px,100%); max-height:50px; object-fit:contain; object-position:left center; }
-#skandi-global-footer-root .skf-brand p { color:#c5dcea; line-height:1.6; font-size:13px; margin:14px 0; }
-#skandi-global-footer-root .skf-social { display:flex; flex-wrap:wrap; gap:12px; }
-#skandi-global-footer-root .skf-social a { color:#d7eff3; display:inline-flex; align-items:center; gap:5px; font-size:13px; text-decoration:none; }
-#skandi-global-footer-root .skf-social a img { width:16px; height:16px; object-fit:contain; }
-#skandi-global-footer-root .skf-social a:hover,#skandi-global-footer-root .skf-column a:hover,#skandi-global-footer-root .skf-legal-links a:hover { color:#5fc7cf; }
-#skandi-global-footer-root .skf-columns { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(12px,2vw,30px); }
-#skandi-global-footer-root .skf-column { min-width:0; }
-#skandi-global-footer-root .skf-column h3 { margin:0 0 12px; color:#84dce3; text-transform:uppercase; letter-spacing:.06em; font-size:13px; font-weight:800; }
-#skandi-global-footer-root .skf-column ul { list-style:none; padding:0; margin:0; display:grid; gap:8px; }
-#skandi-global-footer-root .skf-column a { color:#eef6fd; font-size:13px; text-decoration:none; line-height:1.4; }
-#skandi-global-footer-root .skf-terms { padding:12px clamp(20px,4vw,68px); color:#c8ddeb; font-size:13px; line-height:1.65; border-top:1px solid rgba(255,255,255,.12); }
-#skandi-global-footer-root .skf-bottom { border-top:1px solid rgba(255,255,255,.15); padding:16px clamp(20px,4vw,68px); display:flex; align-items:center; gap:22px; color:#d1e4f3; font-size:13px; }
-#skandi-global-footer-root .skf-legal-links { display:flex; flex:1; gap:18px; flex-wrap:wrap; }
-#skandi-global-footer-root .skf-legal-links a { color:inherit; text-decoration:none; }
-#skandi-global-footer-root #skf-group-mark { width:180px; max-height:36px; object-fit:contain; }
-#skandi-global-footer-root .skf-visually-hidden { clip-path:inset(50%); position:absolute; height:1px; width:1px; overflow:hidden; white-space:nowrap; }
-@media(max-width:1060px){#skandi-global-footer-root .skf-main{grid-template-columns:1fr}#skandi-global-footer-root .skf-columns{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:660px){#skandi-global-footer-root .skf-newsletter{grid-template-columns:1fr}#skandi-global-footer-root .skf-newsletter-status{grid-column:1}#skandi-global-footer-root .skf-columns{grid-template-columns:repeat(2,minmax(0,1fr))}#skandi-global-footer-root .skf-bottom{flex-wrap:wrap}#skandi-global-footer-root #skf-logo{width:min(220px,100%);max-height:90px}#skandi-global-footer-root #skf-wave{width:min(160px,100%);max-height:44px}}
+<style data-skandi-part="footer">#skandi-global-footer-root {
+  --sk-navy: #022e64;
+  --sk-navy-gradient: linear-gradient(135deg, #011432 0%, #022e64 100%);
+  --sk-navy-hover: #033d82;
+  --sk-accent: #005eb8;
+  --sk-accent-glow: rgba(0, 94, 184, 0.15);
+  --sk-electric: #00d2ff;
+  --sk-ink: #0f172a;
+  --sk-muted: #475569;
+  --sk-subtle: #64748b;
+  --sk-border: rgba(226, 232, 240, 0.85);
+  --sk-border-soft: rgba(226, 232, 240, 0.45);
+  --sk-surface-card: #ffffff;
+  --sk-surface-alt: #f8fafc;
+  --sk-footer-bg: linear-gradient(180deg, #f8fafc 0%, #edf2f7 100%);
+  --sk-shadow: 0 24px 60px -12px rgba(2, 46, 100, 0.14), 0 8px 24px -8px rgba(15, 23, 42, 0.04);
+  --sk-glow-orb: rgba(0, 94, 184, 0.06);
+  --sk-ease: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root {
+    --sk-ink: #f8fafc;
+    --sk-muted: #94a3b8;
+    --sk-subtle: #64748b;
+    --sk-border: rgba(255, 255, 255, 0.08);
+    --sk-border-soft: rgba(255, 255, 255, 0.04);
+    --sk-surface-card: #111827;
+    --sk-surface-alt: #0a0f1d;
+    --sk-footer-bg: linear-gradient(180deg, #0b111e 0%, #050b14 100%);
+    --sk-accent-glow: rgba(0, 210, 255, 0.15);
+    --sk-shadow: 0 32px 64px rgba(0, 0, 0, 0.5);
+    --sk-glow-orb: rgba(0, 210, 255, 0.05);
+  }
+}
+
+#skandi-global-footer-root * { box-sizing: border-box; margin: 0; padding: 0; }
+#skandi-global-footer-root [hidden] { display: none !important; }
+
+#skandi-global-footer-root {
+  background: transparent;
+  color: var(--sk-muted);
+  font-family: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#skandi-global-footer-root #skandi-customer-footer {
+  position: relative;
+  width: 100%;
+  background: var(--sk-footer-bg);
+  color: var(--sk-muted);
+  border-top: 1px solid var(--sk-border);
+  padding: 64px 0 36px;
+  overflow: hidden;
+}
+
+#skandi-global-footer-root #skandi-customer-footer::before {
+  content: "";
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  top: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--sk-accent), var(--sk-electric), var(--sk-accent), transparent);
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 20;
+}
+
+#skandi-global-footer-root .skf-orb {
+  position: absolute;
+  top: 0;
+  right: 25%;
+  width: 480px;
+  height: 480px;
+  border-radius: 999px;
+  background: var(--sk-glow-orb);
+  filter: blur(120px);
+  pointer-events: none;
+}
+
+#skandi-global-footer-root .skf-container {
+  position: relative;
+  z-index: 10;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 3.5vw, 32px);
+}
+
+#skandi-global-footer-root .skf-top-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 36px 40px;
+  padding-bottom: 40px;
+  align-items: center;
+}
+
+#skandi-global-footer-root .skf-brand-col {
+  grid-column: span 3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#skandi-global-footer-root #skf-logo {
+  width: min(210px, 100%);
+  max-height: 76px;
+  object-fit: contain;
+  object-position: left center;
+  display: block;
+}
+
+#skandi-global-footer-root #skf-slogan {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--sk-muted);
+  max-width: 280px;
+}
+
+#skandi-global-footer-root .skf-wave-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 4px;
+}
+
+#skandi-global-footer-root #skf-wave {
+  display: block;
+  width: min(140px, 100%);
+  max-height: 36px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+#skandi-global-footer-root .skf-newsletter-col {
+  grid-column: span 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#skandi-global-footer-root #skf-newsletter-heading {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sk-navy);
+  margin-bottom: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root #skf-newsletter-heading { color: var(--sk-electric); }
+}
+
+#skandi-global-footer-root #skf-newsletter-description {
+  font-size: 13px;
+  color: var(--sk-muted);
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+}
+
+#skandi-global-footer-root #skf-newsletter-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+#skandi-global-footer-root #skf-newsletter-email {
+  width: 100%;
+  height: 44px;
+  padding: 0 116px 0 16px;
+  background: var(--sk-surface-card);
+  border: 1px solid var(--sk-border);
+  border-radius: 12px;
+  color: var(--sk-ink);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: all 0.25s var(--sk-ease);
+}
+
+#skandi-global-footer-root #skf-newsletter-email::placeholder { color: var(--sk-subtle); }
+
+#skandi-global-footer-root #skf-newsletter-email:focus {
+  border-color: var(--sk-accent);
+  box-shadow: 0 0 0 4px var(--sk-accent-glow);
+}
+
+#skandi-global-footer-root #skf-newsletter-button {
+  position: absolute;
+  right: 6px;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sk-navy-gradient);
+  color: #ffffff;
+  font: 700 13px inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px var(--sk-accent-glow);
+  transition: all 0.25s var(--sk-ease);
+}
+
+#skandi-global-footer-root #skf-newsletter-button:hover {
+  background: var(--sk-navy-hover);
+  box-shadow: 0 8px 18px -4px rgba(2, 46, 100, 0.3);
+}
+
+#skandi-global-footer-root #skf-newsletter-button:disabled { opacity: 0.6; cursor: wait; }
+
+#skandi-global-footer-root .skf-newsletter-status {
+  min-height: 1.2em;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sk-accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-newsletter-status { color: var(--sk-electric); }
+}
+
+#skandi-global-footer-root .skf-prefs-col {
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+}
+
+#skandi-global-footer-root .skf-prefs-label {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sk-subtle);
+}
+
+#skandi-global-footer-root .skf-prefs-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+#skandi-global-footer-root .skf-social {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-right: 14px;
+  border-right: 1px solid var(--sk-border);
+}
+
+#skandi-global-footer-root .skf-social a {
+  color: var(--sk-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  transition: color 0.25s var(--sk-ease), transform 0.25s var(--sk-ease);
+}
+
+#skandi-global-footer-root .skf-social a svg { width: 16px; height: 16px; }
+#skandi-global-footer-root .skf-social a:hover { color: var(--sk-accent); transform: translateY(-1px); }
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-social a:hover { color: #ffffff; }
+}
+
+#skandi-global-footer-root .skf-pill-group { display: flex; gap: 8px; }
+
+#skandi-global-footer-root .skf-pill-btn {
+  background: var(--sk-surface-card);
+  border: 1px solid var(--sk-border);
+  color: var(--sk-ink);
+  padding: 8px 12px;
+  border-radius: 10px;
+  font: 600 13px inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.25s var(--sk-ease);
+}
+
+#skandi-global-footer-root .skf-pill-btn:hover,
+#skandi-global-footer-root .skf-pill-btn.active {
+  background: var(--sk-surface-alt);
+  border-color: var(--sk-accent);
+  color: var(--sk-accent);
+}
+
+#skandi-global-footer-root .skf-pill-btn svg {
+  width: 12px;
+  height: 12px;
+  color: var(--sk-subtle);
+  transition: transform 0.25s var(--sk-ease);
+}
+
+#skandi-global-footer-root .skf-staff-row {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--sk-border);
+  text-align: right;
+}
+
+#skandi-global-footer-root .skf-staff-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sk-subtle);
+  text-decoration: none;
+  transition: color 0.25s var(--sk-ease);
+}
+
+#skandi-global-footer-root .skf-staff-link svg { width: 12px; height: 12px; }
+#skandi-global-footer-root .skf-staff-link:hover { color: var(--sk-accent); }
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-staff-link:hover { color: #ffffff; }
+}
+
+#skandi-global-footer-root .skf-double-divider {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+}
+
+#skandi-global-footer-root .skf-divider-1 { width: 100%; height: 1px; background: var(--sk-border); }
+#skandi-global-footer-root .skf-divider-2 { width: 100%; height: 1px; background: var(--sk-border-soft); }
+
+#skandi-global-footer-root .tray-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.35s var(--sk-ease);
+}
+
+#skandi-global-footer-root .tray-collapse.open { grid-template-rows: 1fr; }
+#skandi-global-footer-root .tray-content { overflow: hidden; }
+
+#skandi-global-footer-root .skf-tray-card {
+  margin: 8px 0;
+  padding: 18px 20px;
+  background: var(--sk-surface-card);
+  border: 1px solid var(--sk-border);
+  border-radius: 14px;
+  box-shadow: var(--sk-shadow);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+#skandi-global-footer-root .skf-tray-option {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: 500 13px inherit;
+  color: var(--sk-muted);
+  cursor: pointer;
+  padding: 4px 0;
+  transition: color 0.2s ease;
+}
+
+#skandi-global-footer-root .skf-tray-option:hover { color: var(--sk-accent); }
+#skandi-global-footer-root .skf-tray-option.active { color: var(--sk-ink); font-weight: 800; }
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-tray-option:hover { color: #ffffff; }
+}
+
+#skandi-global-footer-root .skf-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 36px;
+  padding: 40px 0;
+}
+
+#skandi-global-footer-root .skf-column { min-width: 0; }
+
+#skandi-global-footer-root .skf-column h3 {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--sk-navy);
+  margin-bottom: 16px;
+}
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-column h3 { color: var(--sk-electric); }
+}
+
+#skandi-global-footer-root .skf-column ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#skandi-global-footer-root .skf-column a {
+  color: var(--sk-muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  line-height: 1.4;
+  display: inline-block;
+  transition: color 0.2s var(--sk-ease), transform 0.2s var(--sk-ease);
+}
+
+#skandi-global-footer-root .skf-column a:hover {
+  color: var(--sk-accent);
+  transform: translateX(3px);
+}
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-column a:hover { color: #ffffff; }
+}
+
+#skandi-global-footer-root .skf-terms {
+  padding: 14px 0;
+  border-top: 1px solid var(--sk-border-soft);
+  color: var(--sk-subtle);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+#skandi-global-footer-root .skf-terms:empty { display: none; }
+
+#skandi-global-footer-root .skf-bottom {
+  padding-top: 24px;
+  border-top: 1px solid var(--sk-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  font-size: 13px;
+  color: var(--sk-subtle);
+}
+
+#skandi-global-footer-root .skf-bottom-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  flex: 1;
+}
+
+#skandi-global-footer-root .skf-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+#skandi-global-footer-root .skf-legal-links a {
+  color: var(--sk-subtle);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+#skandi-global-footer-root .skf-legal-links a:hover { color: var(--sk-accent); }
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-legal-links a:hover { color: #ffffff; }
+}
+
+#skandi-global-footer-root .skf-bottom-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+}
+
+#skandi-global-footer-root .skf-bottom-icons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+#skandi-global-footer-root .skf-bottom-icons a {
+  color: var(--sk-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s ease;
+}
+
+#skandi-global-footer-root .skf-bottom-icons a svg { width: 16px; height: 16px; }
+#skandi-global-footer-root .skf-bottom-icons a:hover { color: var(--sk-accent); }
+
+@media (prefers-color-scheme: dark) {
+  #skandi-global-footer-root .skf-bottom-icons a:hover { color: #ffffff; }
+}
+
+#skandi-global-footer-root #skf-group-mark {
+  width: 165px;
+  max-height: 34px;
+  object-fit: contain;
+  display: block;
+}
+
+#skandi-global-footer-root .skf-visually-hidden {
+  clip-path: inset(50%);
+  position: absolute;
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (max-width: 1024px) {
+  #skandi-global-footer-root .skf-top-grid { grid-template-columns: 1fr; gap: 28px; }
+  #skandi-global-footer-root .skf-brand-col, #skandi-global-footer-root .skf-newsletter-col, #skandi-global-footer-root .skf-prefs-col { grid-column: span 1; }
+  #skandi-global-footer-root .skf-prefs-col { align-items: flex-start; }
+  #skandi-global-footer-root .skf-prefs-row { justify-content: flex-start; }
+  #skandi-global-footer-root .skf-staff-row { text-align: left; }
+  #skandi-global-footer-root .skf-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+  #skandi-global-footer-root .skf-tray-card { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  #skandi-global-footer-root #skandi-customer-footer { padding: 48px 0 28px; }
+  #skandi-global-footer-root #skf-newsletter-email { font-size: 16px; }
+  #skandi-global-footer-root .skf-bottom { flex-direction: column; align-items: flex-start; }
+  #skandi-global-footer-root .skf-bottom-right { width: 100%; justify-content: space-between; }
+  #skandi-global-footer-root .skf-tray-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #skandi-global-footer-root * { transition: none !important; animation: none !important; }
+}
 </style>
 <style data-skandi-part="mobile-nav">#skandi-mobile-nav-container{--navy:#022e64;--cyan:#5fc7cf;--ice:#f6faff;--ink:#122744;--muted:#667991;--line:#dfebf3;--safe:env(safe-area-inset-bottom,0px)}
 #skandi-mobile-nav-container *{box-sizing:border-box}#skandi-mobile-nav-container,#skandi-mobile-nav-container{width:100%;height:100%;overflow:hidden;margin:0;background:transparent;overscroll-behavior:none;font-family:Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}#skandi-mobile-nav-container{display:flex;align-items:flex-end;color:var(--ink)}#skandi-mobile-nav-container button,#skandi-mobile-nav-container input,#skandi-mobile-nav-container textarea{font:inherit}#skandi-mobile-nav-container button{cursor:pointer;-webkit-tap-highlight-color:transparent}#skandi-mobile-nav-container button:focus-visible,#skandi-mobile-nav-container input:focus-visible,#skandi-mobile-nav-container textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}#skandi-mobile-nav-container svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -2591,36 +3097,146 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 
 </div>
 <div id="skandi-global-footer-root"><footer id="skandi-customer-footer" aria-label="SKANDI footer">
-  <div class="skf-newsletter">
-    <div class="skf-newsletter-copy">
-      <h2 id="skf-newsletter-heading">Travel inspiration from SKANDI</h2>
-      <p id="skf-newsletter-description">Subscribe to destination news and travel offers.</p>
-    </div>
-    <form id="skf-newsletter-form">
-      <label for="skf-newsletter-email" class="skf-visually-hidden">Email address</label>
-      <input type="email" id="skf-newsletter-email" placeholder="Your email address" autocomplete="email" required="">
-      <button type="submit" id="skf-newsletter-button">Subscribe</button>
-    </form>
-    <p id="skf-newsletter-result" class="skf-newsletter-status" role="status" aria-live="polite"></p>
-  </div>
-  <div class="skf-main">
-    <div class="skf-brand">
-      <img id="skf-logo" data-master-logo="customerFooter" alt="SKANDI Travels" hidden="">
-      <p id="skf-slogan"></p>
-      <div id="skf-social-links" class="skf-social"></div>
-      <div class="skf-wave-row">
-        <img id="skf-wave" data-master-logo="skandiWave" alt="SKANDI Travels wave" hidden="">
+    <div class="skf-orb" aria-hidden="true"></div>
+
+    <div class="skf-container">
+      <div class="skf-top-grid">
+        <div class="skf-brand-col">
+          <img id="skf-logo" data-master-logo="customerFooter" alt="SKANDI Travels" hidden="">
+          <p id="skf-slogan"></p>
+          <div class="skf-wave-row">
+            <img id="skf-wave" data-master-logo="skandiWave" alt="SKANDI Travels wave" hidden="">
+          </div>
+        </div>
+
+        <div class="skf-newsletter-col">
+          <div>
+            <h2 id="skf-newsletter-heading">Travel inspiration from SKANDI</h2>
+            <p id="skf-newsletter-description">Subscribe to destination news and travel offers.</p>
+          </div>
+          <form id="skf-newsletter-form">
+            <label for="skf-newsletter-email" class="skf-visually-hidden">Email address</label>
+            <input type="email" id="skf-newsletter-email" placeholder="Your email address" autocomplete="email" required="">
+            <button type="submit" id="skf-newsletter-button">Subscribe</button>
+          </form>
+          <p id="skf-newsletter-result" class="skf-newsletter-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="skf-prefs-col">
+          <span class="skf-prefs-label">Preferences &amp; Channels</span>
+          <div class="skf-prefs-row">
+            <div id="skf-social-links" class="skf-social">
+              <a href="#instagram" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                </svg>
+              </a>
+              <a href="#facebook" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+                </svg>
+              </a>
+              <a href="#x" target="_blank" rel="noopener noreferrer" aria-label="X">
+                <svg fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                </svg>
+              </a>
+              <a href="#youtube" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                  <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path>
+                  <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon>
+                </svg>
+              </a>
+            </div>
+
+            <div class="skf-pill-group">
+              <button type="button" id="skf-lang-btn" class="skf-pill-btn" aria-expanded="false">
+                <span id="skf-lang-label">EN</span>
+                <svg id="skf-lang-arrow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                </svg>
+              </button>
+              <button type="button" id="skf-curr-btn" class="skf-pill-btn" aria-expanded="false">
+                <span id="skf-curr-label">USD</span>
+                <svg id="skf-curr-arrow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="skf-staff-row" class="skf-staff-row">
+            <a id="skf-staff-login" href="/riaintra" class="skf-staff-link">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+              </svg>
+              <span>Staff Login</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="skf-double-divider" aria-hidden="true">
+        <div class="skf-divider-1"></div>
+        <div class="skf-divider-2"></div>
+      </div>
+
+      <div>
+        <div id="skf-lang-tray" class="tray-collapse">
+          <div class="tray-content">
+            <div class="skf-tray-card" id="skf-lang-options">
+              <button type="button" class="skf-tray-option" data-lang="EN">English (EN)</button>
+              <button type="button" class="skf-tray-option" data-lang="SV">Svenska (SV)</button>
+              <button type="button" class="skf-tray-option" data-lang="NO">Norsk (NO)</button>
+              <button type="button" class="skf-tray-option" data-lang="DA">Dansk (DA)</button>
+              <button type="button" class="skf-tray-option" data-lang="FI">Suomi (FI)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="skf-curr-tray" class="tray-collapse">
+          <div class="tray-content">
+            <div class="skf-tray-card" id="skf-curr-options">
+              <button type="button" class="skf-tray-option" data-curr="USD">USD - Dollar ($)</button>
+              <button type="button" class="skf-tray-option" data-curr="SEK">SEK - Krona (kr)</button>
+              <button type="button" class="skf-tray-option" data-curr="NOK">NOK - Krona (kr)</button>
+              <button type="button" class="skf-tray-option" data-curr="DKK">DKK - Krona (kr)</button>
+              <button type="button" class="skf-tray-option" data-curr="EUR">EUR - Euro (€)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="skf-columns" class="skf-columns"></div>
+      <div class="skf-terms" id="skf-terms"></div>
+
+      <div class="skf-bottom">
+        <div class="skf-bottom-left">
+          <span>© <span id="skf-year"></span> <strong>SKANDI GROUP Inc.</strong> (United States) &amp; <strong>SKANDI GROUP Aktiebolag</strong> (Sweden). All rights reserved. <strong>SKANDI TRAVELS™</strong> is a trademark of the <strong>SKANDI GROUP</strong>.</span>
+          <div id="skf-legal-links" class="skf-legal-links"></div>
+        </div>
+        <div class="skf-bottom-right">
+          <div class="skf-bottom-icons">
+            <a href="#global-routing-placeholder" aria-label="Global Routing Paths">
+              <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                <path d="M2 12h20"></path>
+              </svg>
+            </a>
+            <a href="#certified-system-placeholder" aria-label="Certified Travel System">
+              <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </a>
+          </div>
+          <img id="skf-group-mark" data-master-logo="groupFooter" alt="SKANDI GROUP" hidden="">
+        </div>
       </div>
     </div>
-    <div id="skf-columns" class="skf-columns"></div>
-  </div>
-  <div class="skf-terms" id="skf-terms"></div>
-  <div class="skf-bottom">
-    <span>© <span id="skf-year"></span> SKANDI GROUP Inc. (United States) &amp; SKANDI GROUP Aktiebolag (Sweden). All rights reserved. SKANDI TRAVELS™ is a trademark of the SKANDI GROUP.</span>
-    <div id="skf-legal-links" class="skf-legal-links"></div>
-      <img id="skf-group-mark" data-master-logo="groupFooter" alt="SKANDI GROUP" hidden="">
-  </div>
-</footer>
+  </footer>
 </div>
 <div id="skandi-mobile-nav-container"><div id="overlay" class="skandi-public-overlay" aria-hidden="true"></div>
 <aside id="drawer" class="skandi-public-drawer" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
@@ -3765,153 +4381,315 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
 <script data-skandi-part="footer">(function(){
 const __root=window.document.getElementById("skandi-global-footer-root");
 const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
-const SOURCE = 'SKANDI_CUSTOMER_FOOTER';
-const PARENT = 'SKANDI_WIX_PARENT';
+const SOURCE = "SKANDI_CUSTOMER_FOOTER";
+const PARENT = "SKANDI_WIX_PARENT";
 const $ = id => document.getElementById(id);
+
 let master = null;
 let signingUp = false;
+let currentSettings = { language: "EN", currency: "USD" };
+
 const safePath = path => {
-  const value = String(path || '').trim();
-  return /^\/(?!\/)/.test(value) && !/[\\\u0000-\u0020]/.test(value) && !/%5c|%0[0-9a-f]|%1[0-9a-f]/i.test(value) ? value : '';
+  const value = String(path || "").trim();
+  return /^\/(?!\/)/.test(value) && !/[\\\u0000-\u0020]/.test(value) &&
+    !/%5c|%0[0-9a-f]|%1[0-9a-f]/i.test(value) ? value : "";
 };
+
 const safeExternal = url => {
-  try { const result = new URL(url); return result.protocol === 'https:' ? result.href : ''; }
-  catch (_) { return ''; }
+  try {
+    const result = new URL(url);
+    return result.protocol === "https:" ? result.href : "";
+  } catch (_) {
+    return "";
+  }
 };
+
 const post = (type, payload = {}) => window.parent.postMessage({
-  source:SOURCE, type, payload, timestamp:new Date().toISOString()
-}, '*');
+  source: SOURCE,
+  type,
+  payload,
+  timestamp: new Date().toISOString()
+}, "*");
+
 function link(label, target) {
   const path = safePath(target);
   if (!path) return null;
-  const anchor = document.createElement('a');
+  const anchor = document.createElement("a");
   anchor.href = path;
-  anchor.textContent = String(label || '').slice(0,120);
-  anchor.addEventListener('click', e => { e.preventDefault(); post('FOOTER_NAVIGATE', {path}); });
+  anchor.textContent = String(label || "").slice(0, 120);
+  anchor.addEventListener("click", event => {
+    event.preventDefault();
+    post("FOOTER_NAVIGATE", { path });
+  });
   return anchor;
 }
+
+function syncPreferenceUI() {
+  const lang = String(currentSettings.language || "EN").toUpperCase();
+  const curr = String(currentSettings.currency || "USD").toUpperCase();
+
+  if ($("skf-lang-label")) $("skf-lang-label").textContent = lang;
+  if ($("skf-curr-label")) $("skf-curr-label").textContent = curr;
+
+  document.querySelectorAll("#skf-lang-options .skf-tray-option").forEach(button => {
+    button.classList.toggle("active", button.dataset.lang === lang);
+  });
+  document.querySelectorAll("#skf-curr-options .skf-tray-option").forEach(button => {
+    button.classList.toggle("active", button.dataset.curr === curr);
+  });
+}
+
+function closeTrays() {
+  ["skf-lang-tray", "skf-curr-tray"].forEach(id => {
+    const tray = $(id);
+    const isLang = id === "skf-lang-tray";
+    const button = $(isLang ? "skf-lang-btn" : "skf-curr-btn");
+    const arrow = $(isLang ? "skf-lang-arrow" : "skf-curr-arrow");
+
+    tray?.classList.remove("open");
+    button?.classList.remove("active");
+    button?.setAttribute("aria-expanded", "false");
+    if (arrow) arrow.style.transform = "rotate(0deg)";
+  });
+}
+
+function toggleTray(trayId) {
+  const tray = $(trayId);
+  if (!tray) return;
+
+  const wasOpen = tray.classList.contains("open");
+  closeTrays();
+
+  if (!wasOpen) {
+    const isLang = trayId === "skf-lang-tray";
+    const button = $(isLang ? "skf-lang-btn" : "skf-curr-btn");
+    const arrow = $(isLang ? "skf-lang-arrow" : "skf-curr-arrow");
+
+    tray.classList.add("open");
+    button?.classList.add("active");
+    button?.setAttribute("aria-expanded", "true");
+    if (arrow) arrow.style.transform = "rotate(180deg)";
+  }
+}
+
 function render() {
   if (!master) return;
+
   const footer = master.customer?.footer || {};
   const newsletter = footer.newsletter || {};
-  if ($('skf-newsletter-heading')) $('skf-newsletter-heading').textContent = newsletter.title || 'Travel inspiration from SKANDI';
-  if ($('skf-newsletter-description')) $('skf-newsletter-description').textContent = newsletter.description || '';
-  if ($('skf-newsletter-button')) $('skf-newsletter-button').textContent = newsletter.buttonLabel || 'Sign up';
-  if ($('skf-newsletter-email')) $('skf-newsletter-email').placeholder = newsletter.placeholder || 'Email address';
+
+  if ($("skf-newsletter-heading")) {
+    $("skf-newsletter-heading").textContent =
+      newsletter.title || "Travel inspiration from SKANDI";
+  }
+  if ($("skf-newsletter-description")) {
+    $("skf-newsletter-description").textContent =
+      newsletter.description || "Subscribe to destination news and travel offers.";
+  }
+  if ($("skf-newsletter-button")) {
+    $("skf-newsletter-button").textContent = newsletter.buttonLabel || "Subscribe";
+  }
+  if ($("skf-newsletter-email")) {
+    $("skf-newsletter-email").placeholder = newsletter.placeholder || "Your email address";
+  }
+
+  if (master.settings) {
+    currentSettings = {
+      language: String(master.settings.language || currentSettings.language).toUpperCase(),
+      currency: String(master.settings.currency || currentSettings.currency).toUpperCase()
+    };
+    syncPreferenceUI();
+  }
+
   const logos = master.brand?.assets?.logos || {};
   const mainLogo = logos.customerFooter;
-  if (mainLogo && $('skf-logo')) { $('skf-logo').src = mainLogo; $('skf-logo').hidden = false; }
-  const wave = $('skf-wave');
-  const waveLogo = safeExternal(logos.skandiWave || '');
+
+  if (mainLogo && $("skf-logo")) {
+    $("skf-logo").src = mainLogo;
+    $("skf-logo").hidden = false;
+  }
+
+  const wave = $("skf-wave");
+  const waveLogo = safeExternal(logos.skandiWave || "");
   if (wave) {
     wave.hidden = !waveLogo;
     if (waveLogo) wave.src = waveLogo;
-    else wave.removeAttribute('src');
+    else wave.removeAttribute("src");
   }
-  if (logos.groupFooter && $('skf-group-mark')) {
-    $('skf-group-mark').src = logos.groupFooter;
-    $('skf-group-mark').hidden = false;
+
+  if (logos.groupFooter && $("skf-group-mark")) {
+    $("skf-group-mark").src = logos.groupFooter;
+    $("skf-group-mark").hidden = false;
   }
-  const language = String(master.settings?.language || 'EN').toLowerCase();
-  const branch = String(master.brand?.currentBranch || 'travels');
+
+  const language = String(master.settings?.language || "EN").toLowerCase();
+  const branch = String(master.brand?.currentBranch || "travels");
   const slogans = master.brand?.slogans?.[branch] || {};
-  if ($('skf-slogan')) $('skf-slogan').textContent = slogans[language] || slogans.en || '';
-  const columns = $('skf-columns');
+  if ($("skf-slogan")) $("skf-slogan").textContent = slogans[language] || slogans.en || "";
+
+  const columns = $("skf-columns");
   if (columns) {
     columns.replaceChildren();
+
     for (const column of Array.isArray(footer.columns) ? footer.columns : []) {
-      const section = document.createElement('section');
-      section.className = 'skf-column';
-      const heading = document.createElement('h3');
-      heading.textContent = String(column.title || '');
+      const section = document.createElement("section");
+      section.className = "skf-column";
+
+      const heading = document.createElement("h3");
+      heading.textContent = String(column.title || "");
       section.appendChild(heading);
-      const list = document.createElement('ul');
+
+      const list = document.createElement("ul");
       for (const item of Array.isArray(column.links) ? column.links : []) {
         const anchor = link(item.label, item.path);
-        if (anchor) { const li = document.createElement('li'); li.appendChild(anchor); list.appendChild(li); }
+        if (anchor) {
+          const li = document.createElement("li");
+          li.appendChild(anchor);
+          list.appendChild(li);
+        }
       }
+
       section.appendChild(list);
       columns.appendChild(section);
     }
   }
-  const social = $('skf-social-links');
+
+  const social = $("skf-social-links");
   if (social) {
     social.replaceChildren();
+
     for (const item of Array.isArray(footer.socialLinks) ? footer.socialLinks : []) {
       const url = safeExternal(item.url);
       if (!url) continue;
-      const anchor = document.createElement('a');
+
+      const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      const icon = safeExternal(item.iconUrl || master.brand?.assets?.[item.iconAssetKey] || '');
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+
+      const icon = safeExternal(item.iconUrl || master.brand?.assets?.[item.iconAssetKey] || "");
       if (icon) {
-        const image = document.createElement('img');
+        const image = document.createElement("img");
         image.src = icon;
-        image.alt = '';
-        image.loading = 'lazy';
+        image.alt = "";
+        image.loading = "lazy";
         anchor.appendChild(image);
       }
-      const caption = document.createElement('span');
-      caption.textContent = String(item.label || 'Social');
+
+      const caption = document.createElement("span");
+      caption.textContent = String(item.label || "Social");
       anchor.appendChild(caption);
-      anchor.setAttribute('aria-label',String(item.label || 'Social'));
+      anchor.setAttribute("aria-label", String(item.label || "Social"));
       social.appendChild(anchor);
     }
   }
-  if ($('skf-terms')) $('skf-terms').textContent = String(footer.termsText || '');
-  const bottom = $('skf-legal-links');
+
+  if ($("skf-terms")) $("skf-terms").textContent = String(footer.termsText || "");
+
+  const bottom = $("skf-legal-links");
   if (bottom) {
     bottom.replaceChildren();
+
     const policies = safePath(master.routes?.policies);
     const legal = safePath(master.routes?.legal);
     const utility = policies ? [
-      ['Cookies','skandi-travels-cookies-policy'],
-      ['Privacy Policy','privacy-policy'],
-      ['Accessibility Statement','accessibility'],
-      ['Booking Terms','booking-terms'],
-      ['Website Disclaimer','disclaimer']
+      ["Cookies", "skandi-travels-cookies-policy"],
+      ["Privacy Policy", "privacy-policy"],
+      ["Accessibility Statement", "accessibility"],
+      ["Booking Terms", "booking-terms"],
+      ["Website Disclaimer", "disclaimer"]
     ] : [];
-    for (const [label,slug] of utility) {
+
+    for (const [label, slug] of utility) {
       const anchor = link(label, `${policies}?slug=${encodeURIComponent(slug)}`);
       if (anchor) bottom.appendChild(anchor);
     }
-    if (legal) { const anchor = link('Legal', legal); if (anchor) bottom.appendChild(anchor); }
+
+    if (legal) {
+      const anchor = link("Legal", legal);
+      if (anchor) bottom.appendChild(anchor);
+    }
+
     const cookiePreferences = safePath(master.routes?.cookiePreferences);
-    if (cookiePreferences) { const anchor = link('Cookie preferences', cookiePreferences); if (anchor) bottom.appendChild(anchor); }
-    // Existing footer navigation also exposes Staff Login as a separate link.
-    const staffPath = safePath(master.routes?.staffLogin || master.routes?.riaintra);
-    if (staffPath) { const anchor = link('Staff Login', staffPath); if (anchor) bottom.appendChild(anchor); }
+    if (cookiePreferences) {
+      const anchor = link("Cookie preferences", cookiePreferences);
+      if (anchor) bottom.appendChild(anchor);
+    }
   }
 }
-$('skf-year').textContent = String(new Date().getFullYear());
-$('skf-newsletter-form')?.addEventListener('submit', e => {
-  e.preventDefault();
+
+$("skf-year").textContent = String(new Date().getFullYear());
+syncPreferenceUI();
+
+$("skf-staff-login")?.addEventListener("click", event => {
+  event.preventDefault();
+  const staffPath = safePath(master?.routes?.staffLogin || master?.routes?.riaintra) || "/riaintra";
+  post("FOOTER_NAVIGATE", { path: staffPath });
+});
+
+$("skf-lang-btn")?.addEventListener("click", () => toggleTray("skf-lang-tray"));
+$("skf-curr-btn")?.addEventListener("click", () => toggleTray("skf-curr-tray"));
+
+document.querySelectorAll("#skf-lang-options .skf-tray-option").forEach(button => {
+  button.addEventListener("click", () => {
+    currentSettings.language = button.dataset.lang;
+    syncPreferenceUI();
+    closeTrays();
+    post("UPDATE_SETTINGS", { ...currentSettings });
+  });
+});
+
+document.querySelectorAll("#skf-curr-options .skf-tray-option").forEach(button => {
+  button.addEventListener("click", () => {
+    currentSettings.currency = button.dataset.curr;
+    syncPreferenceUI();
+    closeTrays();
+    post("UPDATE_SETTINGS", { ...currentSettings });
+  });
+});
+
+$("skf-newsletter-form")?.addEventListener("submit", event => {
+  event.preventDefault();
   if (signingUp) return;
-  const email = $('skf-newsletter-email')?.value.trim() || '';
-  if (!email || !$('skf-newsletter-email').checkValidity()) {
-    $('skf-newsletter-email').reportValidity();
+
+  const email = $("skf-newsletter-email")?.value.trim() || "";
+  if (!email || !$("skf-newsletter-email").checkValidity()) {
+    $("skf-newsletter-email").reportValidity();
     return;
   }
+
   signingUp = true;
-  $('skf-newsletter-button').disabled = true;
-  $('skf-newsletter-result').textContent = 'Submitting…';
-  post('FOOTER_NEWSLETTER_SIGNUP', {email,source:'Footer'});
+  $("skf-newsletter-button").disabled = true;
+  $("skf-newsletter-result").textContent = "Submitting…";
+  post("FOOTER_NEWSLETTER_SIGNUP", { email, source: "Footer" });
 });
-window.addEventListener('message', e => {
-  if (e.source !== window.parent) return;
-  let message = e.data;
-  if (typeof message === 'string') { try { message = JSON.parse(message); } catch (_) { return; } }
+
+window.addEventListener("message", event => {
+  if (event.source !== window.parent) return;
+
+  let message = event.data;
+  if (typeof message === "string") {
+    try { message = JSON.parse(message); }
+    catch (_) { return; }
+  }
+
   if (!message || message.source !== PARENT) return;
-  if (message.type === 'SKANDI_MASTER_CONFIG') { master = message.payload || {}; render(); }
-  if (message.type === 'FOOTER_NEWSLETTER_RESULT') {
+
+  if (message.type === "SKANDI_MASTER_CONFIG") {
+    master = message.payload || {};
+    render();
+  }
+
+  if (message.type === "FOOTER_NEWSLETTER_RESULT") {
     signingUp = false;
-    $('skf-newsletter-button').disabled = false;
-    $('skf-newsletter-result').textContent = String(message.payload?.message || 'The request could not be completed.');
+    $("skf-newsletter-button").disabled = false;
+    $("skf-newsletter-result").textContent =
+      String(message.payload?.message || "The request could not be completed.");
   }
 });
-post('MASTER_CONFIG_REQUEST', {context:'customer-footer'});
-post('FOOTER_READY');
+
+post("MASTER_CONFIG_REQUEST", { context: "customer-footer" });
+post("FOOTER_READY");
 
 
 })();</script>
