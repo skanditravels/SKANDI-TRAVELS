@@ -2,6 +2,8 @@
 
 ## INFO / LOG
 
+- 2026-11-30 — The public mobile bar and slide-out menu share the customer header and footer palette, with translucent surfaces, blue accent lines, light and dark themes, and the existing official logo variants. This supersedes the November 28 navy-only treatment for these controls. The mobile dimensions, navigation and Wix drawer messages continue to use the existing contracts.
+
 - 2026-11-30 — Replaced the shared customer header with the supplied translucent design, full-width search, settings and Club overlays, and slideout drawer. The compiled desktop shell reserves 88px for the header. The existing Wix message contracts, official brand assets and footer preferences bridge govern the new controls.
 
 - 2026-11-30 — The desktop footer saves language and currency through the shared customer preferences. Compiled pages use the existing header-to-Wix bridge. The Wix master also accepts updates from a standalone customer footer. Each choice preserves the other preference and uses the existing browser storage.
