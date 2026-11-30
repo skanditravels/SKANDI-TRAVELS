@@ -265,6 +265,13 @@ const SOURCE = "SKANDI_CUSTOMER_HEADER_EXPANDBAR";
       { ...userSettings }
     );
   }
+  if (window.__SKANDI_SHELL__) {
+    window.addEventListener("skandi:footer-settings-request", event => {
+      const { language = userSettings.language, currency = userSettings.currency } = event.detail || {};
+      event.preventDefault();
+      saveSettings(language, currency);
+    });
+  }
   function navItems() {
     return Array.isArray(master?.customer?.header?.primaryNav)
       ? master.customer.header.primaryNav

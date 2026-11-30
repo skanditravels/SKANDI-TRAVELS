@@ -138,3 +138,81 @@ test('receiver error references are logged only for the component and request th
   await ctx.masterMessage(embed,{source:'SKANDI_UNIVERSAL_RECEIVER',type:'SKANDI_RECEIVER_ERROR',payload});
   assert.equal(logged.length,1);
 });
+
+test('customer footer preferences use the same browser storage and broadcast as the header', async () => {
+  let source = await fs.readFile(new URL('../src/pages/masterPage.js', import.meta.url), 'utf8');
+  const imports = parse(source, { ecmaVersion:'latest', sourceType:'module' }).body.filter(node => node.type === 'ImportDeclaration');
+  for (const node of imports.reverse()) source = source.slice(0, node.start) + source.slice(node.end);
+  const key = 'skandi_customer_settings_v1';
+  const storage = new Map([[key, '{"language":"NO","currency":"NOK"}']]);
+  const makeEmbed = id => ({
+    id, messages:[], onMessage() {},
+    postMessage(message) { this.messages.push(JSON.parse(JSON.stringify(message))); }
+  });
+  const footer = makeEmbed('skandiFooterEmbed');
+  const content = makeEmbed('aboutEmbed');
+  const startPage = (url, embeds) => {
+    const context = {
+      ...registry, createStaffActivitySession, console, URL, URLSearchParams,
+      wixWindowFrontend:{ viewMode:'Site', formFactor:'Desktop' },
+      wixLocationFrontend:{ baseUrl:'https://www.skanditravels.com', path:[] },
+      wixSiteFrontend:{ currentPage:{ url, name:'Customer page' } },
+      local:{ getItem:key => storage.get(key), setItem:(key, value) => storage.set(key, value) },
+      $w:Object.assign(selector => selector === 'HtmlComponent' ? embeds : null, { onReady() {} })
+    };
+    vm.createContext(context);
+    vm.runInContext(source + '\nglobalThis.handle = handleMasterMessage; globalThis.publish = pushMasterConfig;', context);
+    return context;
+  };
+  const page = startPage('/about', [footer, content]);
+  const update = (origin, payload) => page.handle(footer, { source:origin, type:'UPDATE_SETTINGS', payload });
+  await update('SKANDI_CUSTOMER_FOOTER', { language:'se' });
+  assert.deepEqual(JSON.parse(storage.get(key)), { language:'SV', currency:'NOK' });
+  await update('SKANDI_CUSTOMER_FOOTER', { currency:'EUR' });
+  await update('SKANDI_CUSTOMER_HEADER_EXPANDBAR', { settings:{ language:'FI' } });
+  await update('SKANDI_CUSTOMER_FOOTER', { language:'invalid', currency:'invalid' });
+  await update('SKANDI_SHELL', { language:'EN', currency:'USD' });
+  const expected = { language:'FI', currency:'EUR' };
+  assert.deepEqual(JSON.parse(storage.get(key)), expected);
+  assert.deepEqual(footer.messages.findLast(message => message.type === 'CUSTOMER_SETTINGS_SAVED').payload.state, expected);
+  assert.deepEqual(content.messages.at(-1).payload.settings, expected);
+  const nextPage = makeEmbed('flightsEmbed');
+  startPage('/flights', [nextPage]).publish(nextPage);
+  assert.deepEqual(nextPage.messages.at(-1).payload.settings, expected);
+});
+
+test('compiled footer passes a single field through the existing header preferences bridge', async t => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const { rows } = await inventory(root);
+  const html = await compilePage(root, rows.find(row => row.key === 'about'));
+  const dom = new JSDOM(html, {
+    runScripts:'outside-only', url:'https://html-component.example', virtualConsole:new VirtualConsole()
+  });
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  const messages = [];
+  const parent = { postMessage:message => messages.push(message) };
+  Object.defineProperty(w, 'parent', { value:parent });
+  w.__SKANDI_SHELL__ = { mode:'compiled-single-embed' };
+  for (const part of ['header', 'footer']) {
+    w.eval(w.document.querySelector(`script[data-skandi-part="${part}"]`).textContent);
+  }
+  const select = selector => w.document.querySelector(selector);
+  assert.equal(select('#skf-lang-btn').disabled, true);
+  const receive = payload => w.dispatchEvent(new w.MessageEvent('message', {
+    source:parent, data:{ source:'SKANDI_WIX_PARENT', type:'SKANDI_MASTER_CONFIG', payload:{ settings:payload } }
+  }));
+  receive({ language:'NO', currency:'NOK' });
+  assert.equal(select('#skf-lang-btn').disabled, false);
+  select('#skf-lang-options [data-lang="SV"]').click();
+  select('#skf-curr-options [data-curr="EUR"]').click();
+  const requests = messages.filter(message => message.type === 'UPDATE_SETTINGS').map(message => JSON.parse(JSON.stringify(message)));
+  assert.deepEqual(requests.map(({ source, payload }) => [source, payload]), [
+    ['SKANDI_CUSTOMER_HEADER_EXPANDBAR', { language:'SV', currency:'NOK' }],
+    ['SKANDI_CUSTOMER_HEADER_EXPANDBAR', { language:'SV', currency:'EUR' }]
+  ]);
+  receive(requests.at(-1).payload);
+  assert.equal(select('#settingsSummary').textContent, 'SV · EUR');
+  assert.equal(select('#skf-lang-label').textContent, 'SV');
+  assert.equal(select('#skf-curr-label').textContent, 'EUR');
+});
