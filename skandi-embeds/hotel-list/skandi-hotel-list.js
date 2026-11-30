@@ -89,13 +89,32 @@
     const place=page.locationTransfer||{},policies=page.policies||{};
     const metadata=rows(page.galleryMedia);
     const gallery=rows(page.gallery).map(url=>({url:safeImage(url),meta:metadata.find(item=>item.url===url)||{}})).filter(item=>item.url);
-    const roomInfo=rows(page.rooms).map(room=>{
-      const image=safeImage(room.image);
-      const name=display(room.name)||"Room";
-      const labels=[display(room.roomType),display(room.bedType),display(room.size),room.capacity?`Sleeps ${room.capacity}`:""].filter(Boolean);
-      return `<details class="hs-room"><summary><span>${escape(name)}</span>${labels.length?`<small>${escape(labels.join(" · "))}</small>`:""}</summary>
-        <div>${image?`<img src="${image}" alt="${escape(name)}" loading="lazy">`:""}${paragraph(room.description)}${bullets(room.features)}</div></details>`;
-    }).join("");
+    const roomInfo = rows(page.rooms).length
+  ? `<div class="hs-room-grid">${rows(page.rooms).map(room => {
+      const image = safeImage(room.image);
+      const name = display(room.name) || "Room";
+      const code = display(room.code);
+      const labels = [
+        display(room.roomType),
+        display(room.bedType),
+        display(room.size),
+        room.capacity ? `Sleeps ${room.capacity}` : ""
+      ].filter(Boolean);
+
+      return `<article class="hs-room-card">
+        ${image
+          ? `<div class="hs-room-media"><img src="${image}" alt="${escape(name)}" loading="lazy"></div>`
+          : `<div class="hs-room-media is-empty" aria-label="No room image">Room image unavailable</div>`}
+        <div class="hs-room-copy">
+          ${code ? `<p class="hs-room-code">${escape(code)}</p>` : ""}
+          <h3>${escape(name)}</h3>
+          ${labels.length ? `<p class="hs-room-meta">${escape(labels.join(" · "))}</p>` : ""}
+          ${paragraph(room.description)}
+          ${bullets(room.features)}
+        </div>
+      </article>`;
+    }).join("")}</div>`
+  : "";
     const moreFacts=facts(rows(page.facts).map(fact=>[fact.label,fact.value]));
     const about=display(page.about);
     const facilities=bullets(rows(page.facilities).map(value=>typeof value==="string"?value.replace(/_/g," "):value));
