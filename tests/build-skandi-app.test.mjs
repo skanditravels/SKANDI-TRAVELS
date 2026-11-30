@@ -222,11 +222,16 @@ test('repository outputs preserve IDs and contracts; failed sources are unadvert
       assert.equal(pageReceiver,await fs.readFile(path.join(ROOT,'skandi-embeds/receiver/skandi-wix-universal-receiver.html'),'utf8'));
     }
   }
-  for(const [key,slug,source] of [['home','home','SKANDI_HOME'],['flightStatus','flight-status','SKANDI_FLIGHT_STATUS'],['riaintra','riaintra','SKANDI_STAFF_LOGIN']]) {
+  for(const [key,slug,source] of [['home','home','SKANDI_HOME'],['about','about','SKANDI_ABOUT_PAGE'],['flightStatus','flight-status','SKANDI_FLIGHT_STATUS'],['riaintra','riaintra','SKANDI_STAFF_LOGIN']]) {
     const entry=result.manifest.pages.find(p=>p.key===key);
     if(entry.status!=='BUILT'){assert.equal(entry.output,null);continue;}
     const html=await fs.readFile(path.join(out,slug,'index.html'),'utf8');assert.ok(html.includes(source));assert.ok(html.includes('SKANDI_WIX_PARENT'));assert.ok(html.includes('postMessage'));
     const dom=new JSDOM(html);t.after(()=>dom.window.close());const ids=Array.from(dom.window.document.querySelectorAll('[id]'),n=>n.id);assert.equal(new Set(ids).size,ids.length);assert.equal(result.manifest.pages.find(p=>p.key===key).status,'BUILT');
+    if (key === 'home' || key === 'about') {
+      const columns = dom.window.document.querySelector('#skandi-global-footer-root #skf-columns');
+      assert.ok(columns, `${key} includes the shared customer footer columns`);
+      assert.equal(dom.window.getComputedStyle(columns).display, 'grid', `${key} shows the desktop footer links`);
+    }
   }
   const old=execFileSync('git',['show','HEAD:skandi-embeds/receiver/skandi-wix-receiver.html'],{cwd:ROOT,encoding:'utf8'});assert.equal(await fs.readFile(path.join(ROOT,'skandi-embeds/receiver/skandi-wix-receiver.html'),'utf8'),old);
   assert.equal(execFileSync('git',['diff','--','src/backend/'],{cwd:ROOT,encoding:'utf8'}),backendBefore);

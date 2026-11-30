@@ -48,3 +48,7 @@ Home now shows one Inventory Control entity type at a time, with separate tabs f
 Home’s Flights tab and the package departure field show named airports with IATA codes and available geography. Package and Hotels destination fields show published places with region and country. Package flights use the destination’s configured search airport. The Home controller still uses the canonical inventory, VOY and Duffel facades. The wider flight search allows up to four connections per direction unless the traveler selects nonstop. The existing Home receiver loads the generated Git build.
 
 Booking can refresh expired availability or return to the saved search on Home. Recent criteria stay in the current browser for up to 30 days. Offer IDs, cart capabilities and prices are excluded from those preferences. Live Wix and provider checks remain required after publication.
+
+## INFO / LOG — 2026-11-30
+
+Home uses the complete shared desktop customer footer, including its four navigation columns. This supersedes the November 28 decision to hide those columns on Home.
