@@ -72,6 +72,19 @@
 .hs-room-page-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(220px, .85fr); gap: 24px; align-items: center; }
 .hs-room-page-image { display: block; width: 100%; height: clamp(210px, 32vw, 360px); border-radius: 12px; object-fit: cover; }
 .hs-room-page-image-empty { display: grid; place-items: center; background: #edf2f5; color: var(--sj-muted); }
+.hs-room-gallery { display: grid; gap: 10px; min-width: 0; }
+.hs-room-gallery-figure { margin: 0; }
+.hs-room-gallery .hs-room-page-image { width: 100%; }
+.hs-room-gallery-caption { margin-top: 6px; color: var(--sj-muted); font-size: 13px; overflow-wrap: anywhere; }
+.hs-room-gallery-thumbs, .hs-room-gallery-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hs-room-gallery-thumb {
+  width: clamp(52px, 12vw, 76px); height: 52px; padding: 2px; cursor: pointer;
+  border: 2px solid var(--sj-line); border-radius: 8px; background: #fff;
+}
+.hs-room-gallery-thumb img { width: 100%; height: 100%; border-radius: 4px; }
+.hs-room-gallery-thumb[aria-pressed="true"] { border-color: var(--sj-navy); box-shadow: inset 0 0 0 1px var(--sj-navy); }
+.hs-room-gallery button:focus-visible { outline: 3px solid #1676a5; outline-offset: 2px; }
+.hs-room-gallery-status { color: var(--sj-muted); font-size: 13px; }
 .hs-room-kicker { color: #155c79; font-size: 12px; font-weight: 800; letter-spacing: .12em; }
 .hs-room-page-copy h2 { margin: 5px 0 10px; color: var(--sj-navy); font-family: "Playfair Display", Georgia, serif; font-size: clamp(26px, 4vw, 38px); }
 .hs-room-hotel-name, .hs-room-page-meta { color: var(--sj-muted); }

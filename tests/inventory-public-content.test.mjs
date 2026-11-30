@@ -41,6 +41,110 @@ test('hotel projection keeps localised details, images, units and assigned airpo
   assert.equal(page.galleryMedia[0].alt,'Front');
 });
 
+test('hotel room galleries resolve physical and selling links and sort primary images first',async()=>{
+  const hotel={entityType:'HOTEL',details:{
+    rooms:[
+      {id:'r1',code:'STD',name:'Standard Twin',image:'https://example.com/fallback.jpg'},
+      {id:'r2',code:'FAM',name:'Family',photo:'https://example.com/family.jpg'}
+    ],
+    sellingRooms:[{id:'s1',code:'ADV',key:'s1-stable',physId:'STD'},{id:'s2',physId:'missing'}]
+  },media:[
+    {url:'https://example.com/hotel.jpg',role:'HERO'},
+    {url:'https://example.com/general.jpg',payload:{roomLink:'s2'}},
+    {url:'https://example.com/inactive.jpg',payload:{roomLink:'r1'},active:false},
+    {url:'https://example.com/not-a-photo',payload:{roomLink:'r1'},media_type:'VIDEO'},
+    {url:'https://example.com/twin.jpg',room_link:'standard_twin',sortOrder:5},
+    {url:'https://example.com/window.jpg',roomLink:'STD',sortOrder:20},
+    {url:'https://example.com/chair.jpg',roomLink:'ADV',sortOrder:3},
+    {url:'https://example.com/desk.jpg',payload:{roomLink:'s1-stable'},role:'ROOM',isPrimary:true,sortOrder:22},
+    {url:'https://example.com/bed.jpg',payload:{roomLink:'s1'},role:'PRIMARY',sortOrder:24},
+    {url:'https://example.com/primary.jpg',room_link:'r1',is_primary:true,alt_text:'Bed and window',caption:'A twin room',role:'ROOM',sort_order:21}
+  ]};
+  const context=vm.createContext({...routes,...inventoryMedia,URLSearchParams});
+  vm.runInContext(withoutImports(await source('src/public/destinationContent.js')),context);
+  const content=context.createDestinationContent(()=>[hotel]);
+  const [twin,family]=content.hotelPage(hotel,'EN').rooms;
+  assert.deepEqual(JSON.parse(JSON.stringify(twin.gallery)),[
+    {url:'https://example.com/primary.jpg',alt:'Bed and window',caption:'A twin room',primary:true,role:'ROOM',sortOrder:21},
+    {url:'https://example.com/desk.jpg',alt:'',caption:'',primary:true,role:'ROOM',sortOrder:22},
+    {url:'https://example.com/bed.jpg',alt:'',caption:'',primary:true,role:'PRIMARY',sortOrder:24},
+    {url:'https://example.com/chair.jpg',alt:'',caption:'',primary:false,role:'',sortOrder:3},
+    {url:'https://example.com/twin.jpg',alt:'',caption:'',primary:false,role:'',sortOrder:5},
+    {url:'https://example.com/window.jpg',alt:'',caption:'',primary:false,role:'',sortOrder:20}
+  ]);
+  assert.equal(twin.image,twin.gallery[0].url);
+  assert.equal(family.gallery.length,0);
+  assert.equal(family.image,'https://example.com/family.jpg');
+});
+
+test('Destination Flow recovers room links only for media already in the published hotel catalog',async()=>{
+  const assetId='00000000-0000-4000-8000-000000000001';
+  const wrongOwnerId='00000000-0000-4000-8000-000000000002';
+  const otherAssetId='00000000-0000-4000-8000-000000000003';
+  const hotel={id:'hotel',entity_type:'HOTEL',details:{rooms:[{code:'STD'}]},media:[
+    {id:assetId,url:'https://example.com/room.jpg'},{id:wrongOwnerId,url:'https://example.com/stale.jpg'}
+  ]};
+  const country={id:'country',entity_type:'COUNTRY',media:[{id:otherAssetId}]};
+  const requests=[];
+  let fail=false;
+  const restRequest=async request=>{
+    requests.push(request);
+    if(request.table==='inventory_public_entities_v')return structuredClone([hotel,country]);
+    if(fail)throw new Error('Database unavailable');
+    return [
+      {id:assetId,entity_id:'hotel',legacy_room_link:'STD',payload:{private:'never expose'}},
+      {id:wrongOwnerId,entity_id:'other-hotel',room_link:'wrong'},
+      {id:otherAssetId,entity_id:'country',room_link:'unrelated'}
+    ];
+  };
+  const context=vm.createContext({restRequest,console:{error() {}}});
+  vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/destinationFlow.js')),context);
+  const result=await context.getDestinationFlowCatalogCore();
+  assert.equal(result.ok,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(requests[1])),{
+    table:'inventory_media_assets',query:{
+      select:'id,entity_id,room_link:payload->>roomLink,legacy_room_link:payload->>room_link',
+      id:`in.(${assetId},${wrongOwnerId})`,active:'eq.true',media_type:'eq.IMAGE'
+    }
+  });
+  assert.deepEqual(result.records[0].media[0],{...hotel.media[0],roomLink:'STD'});
+  assert.equal(result.records[0].media[1].roomLink,undefined);
+  assert.equal(result.records[1].media[0].roomLink,undefined);
+  fail=true;
+  const fallback=await context.getDestinationFlowCatalogCore({force:true});
+  assert.equal(fallback.ok,true);
+  assert.deepEqual(fallback.records[0].media,hotel.media);
+});
+
+test('Inventory room links track selling configurations and preserve physical associations',async()=>{
+  const code=await source('altea-embeds/inventory-control/skandi-inventory-control.js');
+  const tree=parse(code,{ecmaVersion:'latest',sourceType:'module'});
+  const names=['sellingRoomKey','roomLinkOptions','withRoomLink','physicalRoomOptions','renamePhysicalRoom'];
+  const functions=tree.body.filter(node=>names.includes(node.id?.name)).map(node=>code.slice(node.start,node.end));
+  const context=vm.createContext({text:value=>String(value??'')});
+  vm.runInContext(functions.join('\n'),context);
+  const options=(rooms,value)=>Array.from(context.roomLinkOptions(rooms,value));
+  const selling=[{id:'s1',name:'Twin',physId:'STD'},{code:'S2',name:'Double',physId:'DBL'}];
+  assert.deepEqual(options(selling,'s1').map(option=>option.value),['','s1','S2']);
+  const updated=[{...selling[0],name:'Twin with breakfast'},{key:'s3',name:'Suite',physId:'suite'}];
+  assert.deepEqual(options(updated,'s1').map(option=>option.label),['No room link','Twin with breakfast','Suite']);
+  assert.equal(options(updated,'S2').at(-1).disabled,true);
+  const linked=context.withRoomLink({room_link:'STD',payload:{room_link:'STD',tag:'photo'}},'s1');
+  assert.equal(JSON.stringify(linked),JSON.stringify({payload:{tag:'photo',roomLink:'s1'}}));
+  assert.equal(context.withRoomLink(linked,'').payload.roomLink,'');
+
+  const rooms=[{code:'STD',name:'Standard'},{id:'dbl',code:'DBL'}];
+  assert.deepEqual(Array.from(context.physicalRoomOptions(rooms,'DBL'),option=>option.value),['','STD','DBL']);
+  const details=context.renamePhysicalRoom({rooms,sellingRooms:selling},0,'',()=> 'std-id');
+  assert.equal(details.sellingRooms[0].physId,'std-id');
+  assert.equal(details.sellingRooms[1].physId,'DBL');
+  const renamed=context.renamePhysicalRoom(details,0,'TWN',()=> 'unused');
+  assert.equal(renamed.rooms[0].id,'std-id');
+  assert.equal(renamed.sellingRooms[0].physId,'std-id');
+  assert.equal(context.physicalRoomOptions(renamed.rooms,'std-id')[1].label,'TWN · Standard');
+  assert.equal(context.physicalRoomOptions(renamed.rooms.slice(1),'std-id').at(-1).disabled,true);
+});
+
 test('hotel page renders structured content as readable labelled details',async t=>{
   const base='skandi-embeds/hotel-list/skandi-hotel-list';
   const dom=new JSDOM(await source(base+'.html'),{runScripts:'outside-only',url:'https://example.test'});t.after(()=>dom.window.close());

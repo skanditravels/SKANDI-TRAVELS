@@ -1,5 +1,11 @@
 # INFO / LOG — Hotel List
 
+## 2026-11-30 Room photos
+
+Room cards use published Inventory images assigned to their room. The detail view opens on the primary image and provides thumbnails and previous/next controls when more photos are linked. An existing room image is the fallback. The property-wide Photos section and hotel booking continue to use their existing sources and controls.
+
+The Destination Flow backend reads Room Link metadata only for active images already listed in the published hotel catalog. The public hotel page resolves selling configuration links through Physical Link and continues to recognize older links by room ID, code, or name.
+
 ## 2026-11-28 Hotel scopes and metadata
 
 The list resolves the same optional geographic levels as Explore. A property retains the full scope in its canonical route and exposes its Inventory metadata in the Wix page head.

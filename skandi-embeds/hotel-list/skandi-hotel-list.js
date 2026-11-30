@@ -91,8 +91,12 @@
     const gallery=rows(page.gallery).map(url=>({url:safeImage(url),meta:metadata.find(item=>item.url===url)||{}})).filter(item=>item.url);
     const roomInfo = rows(page.rooms).length
   ? `<div class="hs-room-grid">${rows(page.rooms).map(room => {
-      const image = safeImage(room.image);
       const name = display(room.name) || "Room";
+      const gallery = rows(room.gallery).flatMap(photo => {
+        const url = safeImage(photo?.url);
+        return url ? [{url, alt: display(photo.alt) || name, caption: display(photo.caption)}] : [];
+      });
+      const image = gallery[0]?.url || safeImage(room.image);
       const code = display(room.code);
       const labels = [
         display(room.roomType),
@@ -103,8 +107,10 @@
 
       return `<article class="hs-room-card">
         ${image
-          ? `<div class="hs-room-media"><img src="${image}" alt="${escape(name)}" loading="lazy"></div>`
+          ? `<div class="hs-room-media"><img src="${image}" alt="${escape(gallery[0]?.alt || name)}" loading="lazy"></div>`
           : `<div class="hs-room-media is-empty" aria-label="No room image">Room image unavailable</div>`}
+        ${gallery.length ? `<template class="hs-room-gallery-data">${gallery.map(photo =>
+          `<img src="${photo.url}" alt="${escape(photo.alt)}" data-caption="${escape(photo.caption)}">`).join("")}</template>` : ""}
         <div class="hs-room-copy">
           ${code ? `<p class="hs-room-code">${escape(code)}</p>` : ""}
           <h3>${escape(name)}</h3>

@@ -1,5 +1,9 @@
 # INFO / LOG — Inventory Control
 
+## 2026-11-30 Hotel room photos
+
+In **Rooms & occupancy**, add or select a selling configuration and set its **Physical Link**. In **Content & media**, open an image's **Edit asset** panel, choose that selling configuration in **Room link**, and save the property. Multiple images can use the same configuration. Room Link choices track the selling configurations, and Physical Link choices track physical room inventory. Missing or older selections stay visible for review. Existing selling links survive physical room code edits.
+
 ## 2026-11-28 Geography, companies and entry assets
 
 Use Explore parent for the closest place. For a new intermediate level, review the selected direct children and save the assignment. Existing exact place labels are suggested for that parent. The SQL migration preserves UUIDs and public IDs, and the move of selected children is atomic. Publish a new parent before moving children already visible to customers.

@@ -842,6 +842,55 @@ async function uploadEntryAsset(record,file,role){
   if(!result.asset?.publicUrl)throw new Error("Registration of the public asset could not be confirmed.");
   return result.asset;
 }
+function sellingRoomKey(room){
+  return text(room.id||room.code||room.key).trim();
+}
+function roomLinkOptions(sellingRooms,value){
+  const options=[{value:"",label:"No room link"}];
+  for(const room of sellingRooms){
+    const key=sellingRoomKey(room);
+    if(key&&!options.some(option=>option.value===key)){
+      options.push({value:key,label:text(room.name).trim()||room.code||room.physId||"Unnamed selling configuration"});
+    }
+  }
+  if(value&&!options.some(option=>option.value===value)){
+    options.push({value,label:`Existing link requires review · ${value}`,disabled:true});
+  }
+  return options;
+}
+function withRoomLink(row,value){
+  const updated={...row,payload:{...row.payload,roomLink:value}};
+  delete updated.payload.room_link;
+  delete updated.roomLink;
+  delete updated.room_link;
+  return updated;
+}
+function physicalRoomOptions(rooms,value){
+  const options=[{value:"",label:"Select PHY..."}];
+  for(const room of rooms){
+    const key=text(room.code&&room.code===value?room.code:room.id||room.code);
+    if(key&&!options.some(option=>option.value===key)){
+      options.push({value:key,label:[room.code,room.name].filter(Boolean).join(" · ")||"New room"});
+    }
+  }
+  if(value&&!options.some(option=>option.value===value)){
+    options.push({value,label:`Missing physical room · ${value}`,disabled:true});
+  }
+  return options;
+}
+function renamePhysicalRoom(details,index,code,makeId){
+  const room=details.rooms[index];
+  const sellingRooms=Array.isArray(details.sellingRooms)?details.sellingRooms:[];
+  const byCode=sellingRoom=>room.code&&sellingRoom.physId===room.code;
+  const moveLinks=sellingRooms.some(byCode)&&room.code!==code;
+  const updated={...room,code};
+  if(moveLinks)updated.id=room.id||makeId();
+  return {
+    ...details,
+    rooms:details.rooms.map((item,i)=>i===index?updated:item),
+    ...(moveLinks?{sellingRooms:sellingRooms.map(item=>byCode(item)?{...item,physId:updated.id}:item)}:{})
+  };
+}
 function RecordAssets({record,media,setDraft,setBusy,setToast}){
   const [role,setRole]=useState("GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
   const [progress,setProgress]=useState(""),[results,setResults]=useState([]),[picker,setPicker]=useState(null);
@@ -855,9 +904,11 @@ function RecordAssets({record,media,setDraft,setBusy,setToast}){
     groups.get(key).push({item,index});
   });
   const ordered=[...new Set([...rank,...groups.keys()])].filter(key=>groups.has(key));
+  const sellingRooms=Array.isArray(record.details?.sellingRooms)?record.details.sellingRooms:[];
   function change(index,field,value){
     setDraft(old=>({...old,media:(old.media||[]).map((row,i)=>{
       if(i!==index)return row;
+      if(field==="payload.roomLink")return withRoomLink(row,value);
       if(field.startsWith("payload."))return {...row,payload:{...row.payload,[field.slice(8)]:value}};
       return {...row,[field]:value};
     })}));
@@ -913,12 +964,14 @@ function RecordAssets({record,media,setDraft,setBusy,setToast}){
     ${results.length?html`<ul className="ic-asset-report" aria-live="polite">${results.map(row=>html`<li><b>${row.name}</b> · ${row.message}</li>`)}</ul>`:null}
     ${ordered.length?ordered.map(key=>html`<section key=${key} className="ic-entry-group"><h4>${entryRoleLabel(key)}</h4><div className="ic-entry-grid">${groups.get(key).map(({item,index})=>{
       const managed=isReferenceMediaDefault(item);
+      const roomLink=text(item.payload.roomLink||item.payload.room_link||item.roomLink||item.room_link).trim();
       return html`<article className="ic-entry-asset" key=${item.id||`${item.role}-${item.assetId||item.url}-${index}`}>
         <div className="ic-entry-preview">${item.url&&item.mediaType==="IMAGE"?html`<img src=${item.url} alt=${item.altText||entryRoleLabel(key)} loading="lazy"/>`:html`<a href=${safeUrl(item.url)||undefined} target="_blank" rel="noopener noreferrer">Open ${entryRoleLabel(key).toLowerCase()}</a>`}</div>
         <p className="sub">${managed?(isSupplierMedia(item)?"Supplier asset":"Default asset"):(item.altText||item.storagePath.split("/").pop()||"Linked asset")}</p>
         ${managed?null:html`<details><summary>Edit asset</summary><div className="formgrid">
           ${item.mediaType==="IMAGE"?html`<${Field} label="Placement" type="select" value=${item.role} options=${[...new Set([...roles,item.role])].map(value=>({value,label:entryRoleLabel(value)}))} onChange=${value=>change(index,"role",value)}/>`:null}
-          ${[["Alt text","altText"],["Caption","caption"],["Credit","credit"],...(record.entityType==="HOTEL"?[["Tag","payload.tag"],["Room link","payload.roomLink"]]:[])].map(([label,field])=>html`<${Field} label=${label} value=${getPath(item,field)||""} onChange=${value=>change(index,field,value)}/>`)}
+          ${[["Alt text","altText"],["Caption","caption"],["Credit","credit"],...(record.entityType==="HOTEL"?[["Tag","payload.tag"]]:[])].map(([label,field])=>html`<${Field} label=${label} value=${getPath(item,field)||""} onChange=${value=>change(index,field,value)}/>`)}
+          ${record.entityType==="HOTEL"&&item.mediaType==="IMAGE"?html`<${Field} label="Room link" type="select" value=${roomLink} options=${roomLinkOptions(sellingRooms,roomLink)} onChange=${value=>change(index,"payload.roomLink",value)}/>`:null}
           ${["focalX","focalY"].map(field=>html`<${Field} label=${field==="focalX"?"Horizontal focal point (%)":"Vertical focal point (%)"} type="number" value=${item[field]??""} onChange=${value=>change(index,field,value)}/>`)}
         </div><div className="toolbar"><button type="button" className="btn small" onClick=${()=>setPicker({role:item.role,index})}>Replace</button>
         <button type="button" className="btn small danger" onClick=${()=>setDraft(old=>({...old,media:old.media.filter((_,i)=>i!==index)}))}>Unlink</button></div></details>`}
@@ -2050,7 +2103,13 @@ function PDPropertyMap({latitude,longitude,onCoordinates}){
   </div>`;
 }
 function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
-  const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,boot.records));
+  const [draft,setDraft]=useState(()=>{
+    const next=hydrateHierarchy(bundle,boot.records);
+    if(Array.isArray(next.record.details?.sellingRooms)){
+      next.record.details.sellingRooms=next.record.details.sellingRooms.map(room=>sellingRoomKey(room)?room:{...room,id:newId()});
+    }
+    return next;
+  });
   const savedMedia=useRef(JSON.stringify(draft.media));
   const [tab,setTab]=useState("MASTER");
   const [lang,setLang]=useState("SV");
@@ -2146,6 +2205,9 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
   }
   function editRoomOccupancy(index,field,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details.rooms)?next.record.details.rooms:[];next.record.details.rooms=rows.map((r,i)=>{if(i!==index)return r;const updated={...r,adults:r.adults??r.maxGuests??0,children:r.children??0,[field]:value};updated.maxGuests=(Number(updated.adults)||0)+(Number(updated.children)||0);return updated});return next})}
   function editDetailRow(key,index,name,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details?.[key])?next.record.details[key]:[];next.record.details[key]=rows.map((v,i)=>i===index?{...v,[name]:value}:v);return next})}
+  function editPhysicalRoomCode(index,code){
+    setDraft(old=>({...old,record:{...old.record,details:renamePhysicalRoom(old.record.details,index,code,newId)}}));
+  }
   function appendDetailRow(key,row){setDetails(key,[...(Array.isArray(d[key])?d[key]:[]),row])}
   function dropDetailRow(key,index){setDetails(key,(Array.isArray(d[key])?d[key]:[]).filter((_,i)=>i!==index))}
   function newId(){return (typeof crypto!=="undefined"&&crypto.randomUUID)?crypto.randomUUID():`PD-${Date.now()}-${Math.random().toString(36).slice(2,12)}`}
@@ -2247,15 +2309,15 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
     </${PDSection}>
   </div>`;
   const renderRooms=()=>html`<div className="card panel">
-    <div className="paneltitle"><span>Physical Inventory (Constraints)</span><button className="btn primary small" onClick=${()=>appendDetailRow("rooms",{code:"",name:"",roomType:"",bedType:"",adults:2,children:0,maxGuests:2,sizeSqm:"",window:true})}>+ NEW PHY ROOM</button></div>
+    <div className="paneltitle"><span>Physical Inventory (Constraints)</span><button className="btn primary small" onClick=${()=>appendDetailRow("rooms",{id:newId(),code:"",name:"",roomType:"",bedType:"",adults:2,children:0,maxGuests:2,sizeSqm:"",window:true})}>+ NEW PHY ROOM</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>INT Code</th><th>Bedding</th><th>ADT</th><th>CHD</th><th>CAP</th><th>SQM</th><th>WIN</th><th>Actions</th></tr></thead><tbody>
-      ${rooms.length?rooms.map((r,i)=>html`<tr><td><input className="input" value=${r.code||""} onInput=${e=>editDetailRow("rooms",i,"code",e.target.value)} placeholder="STD-TWN"/></td><td><input className="input" value=${r.bedType||""} onInput=${e=>editDetailRow("rooms",i,"bedType",e.target.value)} placeholder="2 TWIN"/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.adults??r.maxGuests??0} onInput=${e=>editRoomOccupancy(i,"adults",numOrNull(e.target.value))}/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.children??0} onInput=${e=>editRoomOccupancy(i,"children",numOrNull(e.target.value))}/></td><td><b>${r.maxGuests??((Number(r.adults)||0)+(Number(r.children)||0))}</b></td><td><input className="input" style=${{width:"80px"}} value=${r.sizeSqm??""} onInput=${e=>editDetailRow("rooms",i,"sizeSqm",e.target.value)}/></td><td><select className="select" value=${roomWindow(r)===null?"":roomWindow(r)?"YES":"NO"} onChange=${e=>editDetailRow("rooms",i,"window",e.target.value===""?null:e.target.value==="YES")}><option value="">—</option><option value="YES">YES</option><option value="NO">NO</option></select></td><td><div className="pd-flex"><button className="btn small" onClick=${()=>appendDetailRow("rooms",{...r,code:`${r.code||"ROOM"}-COPY`})}>CLONE</button><button className="btn small danger" onClick=${()=>dropDetailRow("rooms",i)}>DROP</button></div></td></tr>`):html`<tr><td colSpan="8"><div className="empty">No physical room definitions.</div></td></tr>`}
+      ${rooms.length?rooms.map((r,i)=>html`<tr><td><input className="input" value=${r.code||""} onInput=${e=>editPhysicalRoomCode(i,e.target.value)} placeholder="STD-TWN"/></td><td><input className="input" value=${r.bedType||""} onInput=${e=>editDetailRow("rooms",i,"bedType",e.target.value)} placeholder="2 TWIN"/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.adults??r.maxGuests??0} onInput=${e=>editRoomOccupancy(i,"adults",numOrNull(e.target.value))}/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.children??0} onInput=${e=>editRoomOccupancy(i,"children",numOrNull(e.target.value))}/></td><td><b>${r.maxGuests??((Number(r.adults)||0)+(Number(r.children)||0))}</b></td><td><input className="input" style=${{width:"80px"}} value=${r.sizeSqm??""} onInput=${e=>editDetailRow("rooms",i,"sizeSqm",e.target.value)}/></td><td><select className="select" value=${roomWindow(r)===null?"":roomWindow(r)?"YES":"NO"} onChange=${e=>editDetailRow("rooms",i,"window",e.target.value===""?null:e.target.value==="YES")}><option value="">—</option><option value="YES">YES</option><option value="NO">NO</option></select></td><td><div className="pd-flex"><button className="btn small" onClick=${()=>appendDetailRow("rooms",{...r,id:newId(),code:`${r.code||"ROOM"}-COPY`})}>CLONE</button><button className="btn small danger" onClick=${()=>dropDetailRow("rooms",i)}>DROP</button></div></td></tr>`):html`<tr><td colSpan="8"><div className="empty">No physical room definitions.</div></td></tr>`}
     </tbody></table></div>
     ${rooms.map((room,i)=>html`<div className="smartobject" style=${{marginTop:"10px"}}><div className="sectiontitle">${room.code||`Room ${i+1}`} · Guest-facing details</div><div className="formgrid"><${PDField} label="Room Name" value=${room.name||""} onChange=${v=>editDetailRow("rooms",i,"name",v)}/><${PDField} label="Room Type" value=${room.roomType||""} onChange=${v=>editDetailRow("rooms",i,"roomType",v)}/><${PDField} label="Room Description" type="textarea" value=${room.description||""} onChange=${v=>editDetailRow("rooms",i,"description",v)}/></div></div>`)}
     ${rooms.some(r=>roomWindow(r)===false)?html`<div className="notice warn">Windowless rooms require accurate customer-facing description. Check the stored room descriptions before publishing.</div>`:null}
     <div className="paneltitle pd-module-title"><span>Selling Configurations (Marketing)</span><button className="btn primary small" onClick=${()=>appendDetailRow("sellingRooms",{id:newId(),physId:"",name:"",priority:100,active:true})}>+ NEW SELL PKG</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>Physical Link</th><th>Display Name</th><th>Priority</th><th>Active</th><th>Action</th></tr></thead><tbody>
-      ${sells.length?sells.map((r,i)=>html`<tr><td><select className="select" value=${r.physId||""} onChange=${e=>editDetailRow("sellingRooms",i,"physId",e.target.value)}><option value="">Select PHY...</option>${rooms.map(p=>html`<option value=${p.code}>${p.code||"New room"}</option>`)}</select></td><td><input className="input" value=${r.name||""} onInput=${e=>editDetailRow("sellingRooms",i,"name",e.target.value)}/></td><td><input className="input" type="number" style=${{width:"76px"}} value=${r.priority??100} onInput=${e=>editDetailRow("sellingRooms",i,"priority",numOrNull(e.target.value))}/></td><td><select className="select" value=${r.active!==false?"YES":"NO"} onChange=${e=>editDetailRow("sellingRooms",i,"active",e.target.value==="YES")}><option>YES</option><option>NO</option></select></td><td><button className="btn small danger" onClick=${()=>{dropDetailRow("sellingRooms",i);setDetails("mappings",mappings.filter(x=>x.roomId!==r.id))}}>DROP</button></td></tr>`):html`<tr><td colSpan="5"><div className="empty">No selling packages defined.</div></td></tr>`}
+      ${sells.length?sells.map((r,i)=>html`<tr><td><select className="select" aria-label="Physical Link" value=${r.physId||""} onChange=${e=>editDetailRow("sellingRooms",i,"physId",e.target.value)}>${physicalRoomOptions(rooms,r.physId).map(option=>html`<option value=${option.value} disabled=${option.disabled===true}>${option.label}</option>`)}</select></td><td><input className="input" value=${r.name||""} onInput=${e=>editDetailRow("sellingRooms",i,"name",e.target.value)}/></td><td><input className="input" type="number" style=${{width:"76px"}} value=${r.priority??100} onInput=${e=>editDetailRow("sellingRooms",i,"priority",numOrNull(e.target.value))}/></td><td><select className="select" value=${r.active!==false?"YES":"NO"} onChange=${e=>editDetailRow("sellingRooms",i,"active",e.target.value==="YES")}><option>YES</option><option>NO</option></select></td><td><button className="btn small danger" onClick=${()=>{dropDetailRow("sellingRooms",i);setDetails("mappings",mappings.filter(x=>x.roomId!==r.id))}}>DROP</button></td></tr>`):html`<tr><td colSpan="5"><div className="empty">No selling packages defined.</div></td></tr>`}
     </tbody></table></div><div className="pd-muted">Configure rooms and selling packages. Availability is managed separately.</div>
   </div>`;
   const renderChannels=()=>html`<div className="card panel">
