@@ -1245,6 +1245,16 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .ic-entry-preview img{display:block;width:100%;height:100%;object-fit:contain;min-height:0}
 #skandi-app-root .ic-entry-asset .formgrid{grid-template-columns:1fr}
 #skandi-app-root .ic-asset-report{max-height:180px;overflow:auto;overflow-wrap:anywhere}
+#skandi-app-root .ic-worklist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+#skandi-app-root .ic-worklist-button {
+  width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--navy); text-align: left; cursor: pointer;
+}
+#skandi-app-root .ic-worklist-button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#skandi-app-root .ic-worklist-button small { display: block; color: var(--muted); margin-top: 2px; }
+#skandi-app-root .ic-worklist-button:hover { background: var(--bg); }
+#skandi-app-root .ic-worklist-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -3461,9 +3471,33 @@ function MarketSelector({value,onChange}){
   const toggle=(code,checked)=>{if(code==="ALL"){onChange(checked?["ALL"]:[]);return}const next=selected.filter(x=>x!=="ALL"&&x!==code);onChange(checked?[...next,code]:next)};
   return html`<div className="field full"><label>Markets</label><small>Choose where this inventory may be offered. All markets overrides individual choices.</small><div className="toolbar" style=${{flexWrap:"wrap",gap:"12px"}}>${[{code:"ALL",label:"All markets"},...INVENTORY_MARKETS,...extra.map(code=>({code,label:`${code} (existing)`}))].map(m=>html`<label><input type="checkbox" checked=${selected.includes(m.code)} onChange=${e=>toggle(m.code,e.target.checked)}/> ${m.label}</label>`)}</div></div>`;
 }
-function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast,openAircraft}){
+const TRANSLATABLE_FIELDS=["title","eyebrow","shortDescription","fullDescription","importantInformation",
+  "seoTitle","seoDescription","highlights","included","notIncluded"];
+function hasLocalizedText(value){
+  return Array.isArray(value)?value.some(hasLocalizedText):typeof value==="string"&&Boolean(value.trim());
+}
+function inventoryTranslationInput(source,existing,fillMissing){
+  return Object.fromEntries(TRANSLATABLE_FIELDS.filter(field=>
+    hasLocalizedText(source[field])&&(!fillMissing||!hasLocalizedText(existing[field]))
+  ).map(field=>[field,source[field]]));
+}
+function mergeInventoryTranslation(existing,input,translated,fillMissing){
+  const next={...existing};
+  for(const field of Object.keys(input)){
+    if(!Object.prototype.hasOwnProperty.call(translated,field))throw new Error("Some content was not translated.");
+    if(!fillMissing||!hasLocalizedText(existing[field]))next[field]=translated[field];
+  }
+  return next;
+}
+function InventoryTranslationActions({lang,busy,generate}){
+  return html`<div className="toolbar">
+    <button type="button" className="btn cyan" disabled=${busy} onClick=${()=>generate(true)}>${busy?"Translating…":`Fill missing ${lang} fields`}</button>
+    <button type="button" className="btn" disabled=${busy} onClick=${()=>generate(false)}>${`Regenerate ${lang} translation`}</button>
+  </div>`;
+}
+function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast,openAircraft,initialSection}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
-  const [tab,setTab]=useState("identity");
+  const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
 
   const [translationBusy,setTranslationBusy]=useState(false);
@@ -3476,16 +3510,18 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
   const currentLang=localized.find(x=>x.language===lang)||localized[0]||normalizeLocalized({language:lang});
   const updateLang=(key,value)=>{if(lang==="EN")setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(k=>[k,true])));setDraft(d=>{const rows=(d.localizedContent||[]).map(normalizeLocalized);let i=rows.findIndex(x=>x.language===lang);if(i<0){rows.push(normalizeLocalized({language:lang}));i=rows.length-1}rows[i]={...rows[i],[key]:value};return{...d,localizedContent:rows}})};
   const updateLocalizedSeo=(key,value)=>{if(lang==="EN")setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(k=>[k,true])));setDraft(d=>{const rows=(d.localizedContent||[]).map(normalizeLocalized);let i=rows.findIndex(x=>x.language===lang);if(i<0){rows.push(normalizeLocalized({language:lang}));i=rows.length-1}rows[i]={...rows[i],[key]:value};const record=lang==="EN"?{...d.record,seo:{...(d.record.seo||{}),[key==="seoTitle"?"title":"description"]:value}}:d.record;return{...d,record,localizedContent:rows}})};
-  async function translateFromEnglish(){
+  async function translateFromEnglish(fillMissing){
     const source=normalizeLocalized((draft.localizedContent||[]).find(x=>String(x.language).toUpperCase()==="EN")||{});
-    const keys=["title","eyebrow","shortDescription","fullDescription","importantInformation","seoTitle","seoDescription","highlights","included","notIncluded"],input={};
-    for(const key of keys){const value=source[key];if(Array.isArray(value)&&value.length)input[key]=value;else if(typeof value==="string"&&value.trim())input[key]=value}
-    if(!Object.keys(input).length){setToast("Enter English page content first.",true);return}
-    const existing=(draft.localizedContent||[]).find(x=>String(x.language).toUpperCase()===lang);
-    if(existing&&keys.some(key=>Array.isArray(existing[key])?existing[key].length:typeof existing[key]==="string"&&existing[key].trim())&&!confirm(`Replace existing ${lang} text with a new translation?`))return;
+    const existing=normalizeLocalized((draft.localizedContent||[]).find(x=>String(x.language).toUpperCase()===lang)||{language:lang});
+    const input=inventoryTranslationInput(source,existing,fillMissing);
+    if(!TRANSLATABLE_FIELDS.some(field=>hasLocalizedText(source[field]))){setToast("Enter English page content first.",true);return}
+    if(!Object.keys(input).length){setToast(`All eligible ${lang} fields already contain text.`);return}
+    if(!fillMissing&&Object.keys(input).some(field=>hasLocalizedText(existing[field]))&&!confirm(`Replace existing ${lang} text with a new translation?`))return;
     try{setTranslationBusy(true);setBusy(`Translating ${lang} content…`);const result=await request("INVENTORY_V9_TRANSLATE_CONTENT",{entityType:rec.entityType,targetLanguage:lang,source:input});
       if(result?.ok!==true||result.targetLanguage!==lang||result.reviewRequired!==true||!Object.keys(input).every(key=>Object.prototype.hasOwnProperty.call(result.translated||{},key)))throw new Error("The translation was incomplete. Try again.");
-      setDraft(old=>{const rows=(old.localizedContent||[]).map(normalizeLocalized),i=rows.findIndex(x=>x.language===lang),row={...normalizeLocalized(i<0?{language:lang}:rows[i]),...result.translated,language:lang};if(i<0)rows.push(row);else rows[i]=row;return{...old,localizedContent:rows}});setTranslationReview(old=>({...old,[lang]:true}));setToast(`${lang} translation generated. Review it before saving.`)
+      setDraft(old=>{const rows=(old.localizedContent||[]).map(normalizeLocalized),i=rows.findIndex(x=>x.language===lang);
+        const row=mergeInventoryTranslation(normalizeLocalized(i<0?{language:lang}:rows[i]),input,result.translated,fillMissing);
+        if(i<0)rows.push(row);else rows[i]=row;return{...old,localizedContent:rows}});setTranslationReview(old=>({...old,[lang]:true}));setToast(`${lang} translation generated. Review it before saving.`)
     }catch(e){setToast(e.message||"Translation unavailable.",true)}finally{setTranslationBusy(false);setBusy("")}
   }
   const media=(draft.media||[]).map(normalizeMedia);
@@ -3579,7 +3615,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
     </div>`:null}
     ${tab==="content"?html`<div>
       <div className="langtabs">${languages.map(l=>html`<button className=${`lang ${lang===l?"active":""}`} onClick=${()=>setLang(l)}>${l}</button>`)}</div>
-      ${lang!=="EN"?html`<div className="notice">Translate the English draft into ${lang}; review names and facts before saving. Translation uses the configured writing service.</div><button type="button" className="btn cyan" disabled=${translationBusy} onClick=${translateFromEnglish}>${translationBusy?"Translating…":`Generate ${lang} translation`}</button>`:null}
+      ${lang!=="EN"?html`<div className="notice">Review translated names and facts before saving.</div><${InventoryTranslationActions} lang=${lang} busy=${translationBusy} generate=${translateFromEnglish}/>`:null}
       ${translationReview[lang]?html`<div className="notice warn">Review the generated content before saving. <button type="button" className="btn small" onClick=${()=>setTranslationReview(old=>({...old,[lang]:false}))}>Confirm ${lang} reviewed</button></div>`:null}
       <div className="formgrid">
         <${Field} label="Page Title" value=${currentLang.title} onChange=${v=>updateLang("title",v)}/>
@@ -3681,6 +3717,12 @@ function updateSavedRecord(setBoot,result){
     return {...previous,records:replace(previous.records),...(record.entityType==="AIRLINE"?{airlines:replace(previous.airlines)}:{})};
   });
 }
+function supplierReviewValue(value){
+  if(value===null||value===undefined||value==="")return "—";
+  if(Array.isArray(value))return value.map(supplierReviewValue).join(", ")||"—";
+  if(typeof value==="object")return Object.entries(value).map(([field,item])=>`${prettyKey(field)}: ${supplierReviewValue(item)}`).join(" · ")||"—";
+  return text(value);
+}
 function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft}){
   const typeOptions=[["HOTEL","Hotels"],["AIRLINE","Airlines"],["AIRPORT","Airports"],["DESTINATION","Destinations / Cities"],["AIRCRAFT","Aircraft reference"]];
   const [mode,setMode]=useState("collection");
@@ -3696,6 +3738,8 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
   const [rateEdit,setRateEdit]=useState(null);
   const [rateLookup,setRateLookup]=useState("");
   const [rateLookupResults,setRateLookupResults]=useState([]);
+  const [supplierReview,setSupplierReview]=useState(null);
+  const supplierRefreshing=useRef(false);
   const destinations=(boot.records||[]).filter(r=>r.entityType==="DESTINATION"&&r.status!=="ARCHIVED");
   const areas=(boot.records||[]).filter(r=>r.entityType==="AREA"&&r.status!=="ARCHIVED");
   const countries=(boot.records||[]).filter(r=>r.entityType==="COUNTRY"&&r.status!=="ARCHIVED");
@@ -3736,10 +3780,32 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
       const refreshed=await request("INVENTORY_PROVIDER_SEARCH",{resourceType,query:query.trim(),limit:60});setResults(refreshed.items||[]);
     }catch(e){setToast(e.message,true)}finally{setBusy("")}
   }
-  async function refreshSource(item){
+  async function previewSource(item){
     const existing=item?.existingRecord;if(!existing?.id)return;
-    if(!confirm(`Update supplier details for ${existing.name||item.name}? SKANDI edits will be kept.`))return;
-    try{setBusy("Updating supplier details…");await request("INVENTORY_PROVIDER_REFRESH",{entityType:item.entityType,id:existing.id});setToast("Supplier details updated. SKANDI edits were kept.");const r=await request("INVENTORY_PROVIDER_SEARCH",{resourceType,query:query.trim(),limit:60});setResults(r.items||[])}catch(e){setToast(e.message,true)}finally{setBusy("")}
+    if(supplierRefreshing.current)return;
+    supplierRefreshing.current=true;
+    try{
+      setBusy("Checking supplier details…");
+      const review=await request("INVENTORY_PROVIDER_PREVIEW_REFRESH",{entityType:item.entityType,id:existing.id});
+      if(review.ok!==true||!/^[a-f0-9]{64}$/.test(review.revision))throw new Error("Supplier preview could not be confirmed.");
+      setSupplierReview({item,review});
+    }catch(error){setToast(error.message,true)}
+    finally{supplierRefreshing.current=false;setBusy("")}
+  }
+  async function refreshSource(){
+    if(!supplierReview||supplierRefreshing.current)return;
+    const {item,review}=supplierReview;
+    supplierRefreshing.current=true;
+    try{
+      setBusy("Updating supplier details…");
+      const updated=await request("INVENTORY_PROVIDER_REFRESH",{entityType:item.entityType,id:item.existingRecord.id,expectedReview:review.revision});
+      if(updated.ok!==true)throw new Error("Supplier refresh could not be confirmed.");
+      setSupplierReview(null);
+      setToast("Supplier details updated. SKANDI edits were kept.");
+      const r=await request("INVENTORY_PROVIDER_SEARCH",{resourceType,query:query.trim(),limit:60});
+      setResults(r.items||[]);
+    }catch(error){setToast(error.message,true)}
+    finally{supplierRefreshing.current=false;setBusy("")}
   }
   async function loadRates(){
     try{setBusy("Loading negotiated rates…");const r=await request("INVENTORY_NEGOTIATED_RATES_LIST",{limit:200});setRates(r.items||[])}catch(e){setToast(e.message,true)}finally{setBusy("")}
@@ -3788,7 +3854,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
         ${resourceType==="HOTEL"?html`<div className="scopebox" style=${{marginTop:"10px"}}><div className="sectiontitle">Optional SKANDI geography</div><div className="formgrid"><div className="field"><label>Destination</label><select className="select" value=${destinationId} onChange=${e=>setDestinationId(e.target.value)}><option value="">Assign later</option>${destinations.map(r=>html`<option value=${r.id}>${r.code} · ${r.name}</option>`)}</select></div><div className="field"><label>Area</label><select className="select" value=${areaId} onChange=${e=>setAreaId(e.target.value)}><option value="">Assign later</option>${areas.map(r=>html`<option value=${r.id}>${r.code} · ${r.name}</option>`)}</select></div></div></div>`:null}
       </div>
       <div className="card panel"><div className="paneltitle"><span>Search results</span><span className="pill">${results.length}</span></div>
-        ${results.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Resource</th><th>Code</th><th>Supplier Reference</th><th>Status</th><th></th></tr></thead><tbody>${results.map(item=>html`<tr><td><div className="providerresult"><div className="providerlogo">${item.preview?.logoSymbolUrl?html`<img src=${item.preview.logoSymbolUrl}/>`:html`<b>${item.code||item.entityType.slice(0,3)}</b>`}</div><div><b>${item.name||"Unnamed resource"}</b><div className="sub">${item.secondary||resourceTypeDisplay(item.entityType||item.providerResourceType)}</div></div></div></td><td><b>${item.code||"—"}</b></td><td>${item.providerId}</td><td>${item.alreadyInSkandiCollection?html`<span className="matchtag collection">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"In Inventory"}</span>`:item.canonicalMatch?html`<span className="matchtag match">Existing record</span>`:item.importSupported===false?html`<span className="matchtag block">Reference only</span>`:html`<span className="matchtag duffel">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"Supplier only"}</span>`}</td><td><div className="provideractions"><button className="btn small" onClick=${()=>inspect(item)}>Details</button>${item.alreadyInSkandiCollection?html`<button className="btn small" onClick=${()=>openExisting(item)}>Open</button><button className="btn small" onClick=${()=>refreshSource(item)}>Refresh</button>`:item.canonicalMatch?html`<button className="btn small cyan" onClick=${()=>importItem(item,{linkExisting:true})}>Link Supplier</button>`:item.importSupported!==false?html`<button className="btn small primary" onClick=${()=>importItem(item)}>Add to Inventory</button>`:null}</div></td></tr>`)}</tbody></table></div>`:html`<div className="empty">Search Supplier to find hotels, airlines, airports, destinations/cities or aircraft references.</div>`}
+        ${results.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Resource</th><th>Code</th><th>Supplier Reference</th><th>Status</th><th></th></tr></thead><tbody>${results.map(item=>html`<tr><td><div className="providerresult"><div className="providerlogo">${item.preview?.logoSymbolUrl?html`<img src=${item.preview.logoSymbolUrl}/>`:html`<b>${item.code||item.entityType.slice(0,3)}</b>`}</div><div><b>${item.name||"Unnamed resource"}</b><div className="sub">${item.secondary||resourceTypeDisplay(item.entityType||item.providerResourceType)}</div></div></div></td><td><b>${item.code||"—"}</b></td><td>${item.providerId}</td><td>${item.alreadyInSkandiCollection?html`<span className="matchtag collection">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"In Inventory"}</span>`:item.canonicalMatch?html`<span className="matchtag match">Existing record</span>`:item.importSupported===false?html`<span className="matchtag block">Reference only</span>`:html`<span className="matchtag duffel">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"Supplier only"}</span>`}</td><td><div className="provideractions"><button className="btn small" onClick=${()=>inspect(item)}>Details</button>${item.alreadyInSkandiCollection?html`<button className="btn small" onClick=${()=>openExisting(item)}>Open</button><button className="btn small" onClick=${()=>previewSource(item)}>Review refresh</button>`:item.canonicalMatch?html`<button className="btn small cyan" onClick=${()=>importItem(item,{linkExisting:true})}>Link Supplier</button>`:item.importSupported!==false?html`<button className="btn small primary" onClick=${()=>importItem(item)}>Add to Inventory</button>`:null}</div></td></tr>`)}</tbody></table></div>`:html`<div className="empty">Search Supplier to find hotels, airlines, airports, destinations/cities or aircraft references.</div>`}
       </div>
     </div>`:null}
 
@@ -3797,6 +3863,17 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
 
 
     ${detail?html`<${Modal} title=${`Supplier Details · ${detailItem?.name||detailResource?.name||resourceType}`} onClose=${()=>setDetail(null)} actions=${html`<button className="btn" onClick=${()=>setDetail(null)}>Close</button>`}><div className="notice">Review the supplier details before adding or linking the record.</div><div className="hr"></div><${ProviderDetailGrid} resource=${detailResource||detailItem?.preview||{}} type=${detail?.entityType||resourceType}/>${detailResource?.description?html`<div><div className="hr"></div><div className="sectiontitle">Supplier description</div><div className="notice">${detailResource.description}</div></div>`:null}</${Modal}>`:null}
+
+    ${supplierReview?html`<${Modal} title=${`Review supplier refresh · ${supplierReview.item.existingRecord.name||supplierReview.item.name}`} onClose=${()=>setSupplierReview(null)}
+      actions=${html`<button type="button" className="btn" onClick=${()=>previewSource(supplierReview.item)}>Check again</button><button type="button" className="btn primary" onClick=${refreshSource}>Apply supplier refresh</button>`}>
+      <p className="sub">Review the latest supplier facts. The refresh keeps SKANDI edits according to the existing field rules.</p>
+      ${supplierReview.review.changes?.length?html`<div className="tablewrap"><table className="table">
+        <thead><tr><th scope="col">Supplier field</th><th scope="col">Saved supplier snapshot</th><th scope="col">Latest supplier snapshot</th></tr></thead>
+        <tbody>${supplierReview.review.changes.map(row=>html`<tr key=${row.field}><th scope="row">${prettyKey(row.field)}</th>
+          <td>${supplierReviewValue(row.before)}</td><td>${supplierReviewValue(row.after)}</td></tr>`)}</tbody>
+      </table></div>`:html`<div className="notice">No changes to the displayed supplier fields.</div>`}
+      ${supplierReview.review.filledFields?.length?html`<p>Inventory fields to be filled from the supplier: ${supplierReview.review.filledFields.map(prettyKey).join(", ")}.</p>`:null}
+    </${Modal}>`:null}
 
 
     ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
@@ -3810,7 +3887,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
 }
 
 
-function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft}){
+function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target}){
   const type=masterFilter;
   const setType=next=>{setMasterFilter(next);if(next==="HOTEL")setView("property")};
   useEffect(()=>{if(type==="HOTEL")setView("property")},[type,setView]);
@@ -3821,7 +3898,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
   const [sortBy,setSortBy]=useState("UPDATED_DESC");
   const [search,setSearch]=useState("");
   const [page,setPage]=useState(1);
-  const [editor,setEditor]=useState(null);
+  const [editor,setEditor]=useState(target?.bundle||null);
   const [createPicker,setCreatePicker]=useState(false);
   const [createType,setCreateType]=useState("");
   const createTypeLabels={COUNTRY:"Country",STATE:"State",REGION:"Region",CITY:"City",DESTINATION:"Legacy place",AREA:"Area",BRAND:"Brand",AIRLINE_GROUP:"Airline group",AIRPORT:"Airport",AIRLINE:"Airline",SUPPLIER:"Supplier",HOTEL:"Hotel",FLIGHT:"Flight",GUIDED_TOUR:"Guided Tour",ACTIVITY:"Activity",PARTNER_TICKET:"Partner Ticket",TRANSFER:"Transfer",CAR_RENTAL:"Car Rental",PACKAGE:"Package",ANCILLARY:"Ancillary"};
@@ -3870,7 +3947,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -4106,12 +4183,12 @@ function AircraftWalkaroundEditor({aircraft,stops,activeStop,setActiveStop,addSc
 function nextAircraftChildCode(prefix,items,key){
   const used=new Set((items||[]).map(x=>text(x[key]).toUpperCase()));let n=1;while(used.has(`${prefix}_${n}`))n++;return `${prefix}_${n}`;
 }
-function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline=""}){
+function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}){
   const [filter,setFilter]=useState("");
-  const [selected,setSelected]=useState(null);
-  const [bundle,setBundle]=useState(null);
-  const [savedAircraft,setSavedAircraft]=useState("");
-  const [mode,setMode]=useState("aircraft");
+  const [selected,setSelected]=useState(target?.bundle.aircraft.id||null);
+  const [bundle,setBundle]=useState(target?.bundle||null);
+  const [savedAircraft,setSavedAircraft]=useState(()=>target?JSON.stringify(target.bundle.aircraft):"");
+  const [mode,setMode]=useState(target?.section||"aircraft");
   const [aircraftSection,setAircraftSection]=useState("identity");
   const [airlineFilter,setAirlineFilter]=useState(initialAirline);
   const [childEdit,setChildEdit]=useState(null);
@@ -4282,20 +4359,38 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline=""}){
 }
 
 
-function Quality({boot,setBusy,setToast}){
-  const [q,setQ]=useState(null);
-  async function run(){
-    try{setBusy("Running Inventory quality control…");setQ(await request("INVENTORY_V9_QUALITY",{}))}catch(e){setToast(e.message,true)}finally{setBusy("")}
-  }
-  useEffect(()=>{run()},[]);
-  if(!q)return html`<div className="card panel"><div className="empty">Preparing quality report…</div></div>`;
-  const issues=q.issues||{};
+function inventoryIssueGroups(issues={}){
+  return [
+    {title:"Cabin seat mismatches",rows:issues.cabinSeatMismatches||[],type:"AIRCRAFT",section:"cabins"},
+    {title:"Aircraft without cabins",rows:issues.aircraftWithoutCabins||[],type:"AIRCRAFT",section:"cabins"},
+    {title:"Aircraft without views",rows:issues.aircraftWithoutViews||[],type:"AIRCRAFT",section:"walkaround"},
+    {title:"Published hotel/destination records without media",rows:issues.publicRecordsWithoutMedia||[]}
+  ];
+}
+
+function openInventoryIssue(group,row,openRecord){
+  const type=group.type||row.type;
+  openRecord({id:row.id,type,name:row.name,section:group.section||(type==="HOTEL"?"CMS":"media")});
+}
+
+function Quality({report:q,loading,error,run,openRecord}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
+      ${loading?html`<p role="status">Checking inventory…</p>`:null}
+      ${error?html`<div className="notice bad" role="alert">${error}</div>`:null}
+      ${q?html`<div>
       <div className="stats">${[["Travel Records",q.counts?.canonical],["Searchable Catalog",q.counts?.searchableCatalog],["Aircraft",q.counts?.aircraft],["Cabins",q.counts?.cabins],["Cabin Views",q.counts?.views]].map(([l,v])=>html`<div className="stat"><span>${l}</span><strong>${v??0}</strong></div>`)}</div>
       <div className="notice">${q.aircraftSync?.missing?`${q.aircraftSync.missing} aircraft records need attention.`:"Aircraft records are up to date."}</div>
+      </div>`:null}
     </div>
-    ${[["Cabin seat mismatches",issues.cabinSeatMismatches],["Aircraft without cabins",issues.aircraftWithoutCabins],["Aircraft without views",issues.aircraftWithoutViews],["Published hotel/destination records without media",issues.publicRecordsWithoutMedia]].map(([title,rows])=>html`<div className="card panel"><div className="paneltitle"><span>${title}</span><span className="pill">${rows?.length||0}</span></div>${rows?.length?html`<div className="tablewrap"><table className="table"><tbody>${rows.slice(0,100).map(r=>html`<tr>${Object.entries(r).slice(0,6).map(([k,v])=>html`<td><b>${k}</b><br/>${text(v)}</td>`)}</tr>`)}</tbody></table></div>`:html`<div className="empty">No issues found.</div>`}</div>`)}
+    ${q?inventoryIssueGroups(q.issues).map(group=>html`<div className="card panel" key=${group.title}>
+      <div className="paneltitle"><span>${group.title}</span><span className="pill">${group.rows.length}</span></div>
+      ${group.rows.length?html`<div className="tablewrap"><table className="table"><tbody>
+        ${group.rows.slice(0,100).map(row=>html`<tr key=${row.id}>${Object.entries(row).slice(0,6).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}
+          <td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${`Review ${row.name||row.code||"record"}`}>Review</button></td>
+        </tr>`)}
+      </tbody></table></div>`:html`<div className="empty">No issues found.</div>`}
+    </div>`):null}
   </div>`
 }
 
@@ -4431,7 +4526,7 @@ function PDPropertyMap({latitude,longitude,onCoordinates}){
     <div className="pd-muted" style=${{marginTop:"4px"}}>Select a location or drag the pin to set coordinates.</div>
   </div>`;
 }
-function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
+function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
     if(Array.isArray(next.record.details?.sellingRooms)){
@@ -4440,7 +4535,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
     return next;
   });
   const savedMedia=useRef(JSON.stringify(draft.media));
-  const [tab,setTab]=useState("MASTER");
+  const [tab,setTab]=useState(initialSection||"MASTER");
   const [lang,setLang]=useState("SV");
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
@@ -4508,14 +4603,14 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
     setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));
     setToast("English draft prepared from recorded property information. Review the content before translating.");
   }
-  async function translateFromEN(){
+  async function translateFromEN(fillMissing){
     if(lang==="EN")return;
     const source=normalizeLocalized((draft.localizedContent||[]).find(x=>String(x.language).toUpperCase()==="EN")||{});
-    const translatableKeys=["title","eyebrow","shortDescription","fullDescription","importantInformation","seoTitle","seoDescription","highlights","included","notIncluded"];
-    const input={};for(const key of translatableKeys){const value=source[key];if(Array.isArray(value)&&value.length)input[key]=value;else if(typeof value==="string"&&value.trim())input[key]=value.trim()}
-    if(!Object.keys(input).length){setToast("Enter or generate English property content first.",true);return}
-    const existing=(draft.localizedContent||[]).find(x=>String(x.language).toUpperCase()===lang);
-    if(existing&&translatableKeys.some(key=>Array.isArray(existing[key])?existing[key].length:typeof existing[key]==="string"&&existing[key].trim())){
+    const existing=normalizeLocalized((draft.localizedContent||[]).find(x=>String(x.language).toUpperCase()===lang)||{language:lang});
+    const input=inventoryTranslationInput(source,existing,fillMissing);
+    if(!TRANSLATABLE_FIELDS.some(field=>hasLocalizedText(source[field]))){setToast("Enter or generate English property content first.",true);return}
+    if(!Object.keys(input).length){setToast(`All eligible ${lang} fields already contain text.`);return}
+    if(!fillMissing&&Object.keys(input).some(field=>hasLocalizedText(existing[field]))){
       if(!confirm(`Replace the current ${lang} text with a new translation from English? Manual edits in that language will be overwritten.`))return;
     }
     try{
@@ -4526,7 +4621,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
       const translated=result.translated;
       if(!Object.keys(input).every(key=>Object.prototype.hasOwnProperty.call(translated,key)))throw new Error("Some property content was not translated.");
       setDraft(old=>{const next=clone(old);if(!Array.isArray(next.localizedContent))next.localizedContent=[];let index=next.localizedContent.findIndex(x=>String(x.language).toUpperCase()===lang);
-        const updated={...normalizeLocalized(index>=0?next.localizedContent[index]:{language:lang}),...translated,language:lang};if(index<0)next.localizedContent.push(updated);else next.localizedContent[index]=updated;return next});
+        const updated=mergeInventoryTranslation(normalizeLocalized(index>=0?next.localizedContent[index]:{language:lang}),input,translated,fillMissing);
+        if(index<0)next.localizedContent.push(updated);else next.localizedContent[index]=updated;return next});
       setTranslationReview(old=>({...old,[lang]:true}));
       setToast(`${lang} content generated. Review names, facts and wording, then save the property.`);
     }catch(error){setToast(error?.message||"Language generation could not be completed.",true)}
@@ -4664,7 +4760,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
     <div className="paneltitle">Multilingual Content</div>
     <div className="pd-flex" style=${{justifyContent:"space-between",alignItems:"flex-end",marginBottom:"12px",gap:"10px",flexWrap:"wrap"}}>
       <div className="field w240"><label>Content Language</label><select className="select" value=${lang} onChange=${e=>setLang(e.target.value)}><option value="EN">EN · English source</option>${languages.filter(x=>x!=="EN").map(x=>html`<option value=${x}>${({SV:"Swedish",NO:"Norwegian",DA:"Danish",FI:"Finnish",DE:"German",FR:"French",ES:"Spanish",IT:"Italian",NL:"Dutch",PT:"Portuguese",EL:"Greek"})[x]||x} (${x})</option>`)}</select></div>
-      <div className="toolbar"><button className="btn" onClick=${generateEnglishDraft}>Prepare English Draft</button>${!englishEditable?html`<button className="btn cyan" disabled=${translationBusy} onClick=${translateFromEN}>${translationBusy?"TRANSLATING…":`GENERATE ${lang} TRANSLATION`}</button>`:null}</div>
+      <div className="toolbar"><button className="btn" onClick=${generateEnglishDraft}>Prepare English Draft</button>
+        ${!englishEditable?html`<${InventoryTranslationActions} lang=${lang} busy=${translationBusy} generate=${translateFromEN}/>`:null}</div>
     </div>
     <div className="split-screen">
       <div style=${{background:"#F9FAFB",padding:"12px",border:"1px solid var(--line2)"}}>
@@ -4710,10 +4807,10 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast}){
     <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():renderAudit()}</div>
   </div>`;
 }
-function PropertyDirector({boot,setBusy,setToast,onSaved}){
+function PropertyDirector({boot,setBusy,setToast,onSaved,target}){
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("");
-  const [active,setActive]=useState(null);
+  const [active,setActive]=useState(target?.bundle||null);
   const [page,setPage]=useState(1);
   const rows=(boot.records||[]).filter(x=>x.entityType==="HOTEL");
   const filtered=rows.filter(h=>(!status||h.status===status)&&(!query||[h.name,h.code,h.slug,h.details?.city].join(" ").toLowerCase().includes(query.toLowerCase())));
@@ -4724,7 +4821,7 @@ function PropertyDirector({boot,setBusy,setToast,onSaved}){
   const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
   async function openHotel(h){try{setBusy("Loading property…");const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});if(!result?.record||result.record.entityType!=="HOTEL")throw new Error("Hotel record was not returned from Inventory.");setActive(result)}catch(err){setToast(err.message,true)}finally{setBusy("")}}
   function createHotel(){setActive(recordBundle("HOTEL"))}
-  if(active)return html`<${PDPropertyWorkspace} bundle=${active} boot=${boot} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
+  if(active)return html`<${PDPropertyWorkspace} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
   return html`<div className="grid">
     <div className="top"><div><div className="eyebrow">RIAINTRA / ALTEA</div><h1>Property Master Directory</h1><div className="sub">Choose a hotel to view or edit its details.</div></div><div className="toolbar"><button className="btn primary" onClick=${createHotel}>Add hotel</button></div></div>
     <div className="card panel">
@@ -4736,12 +4833,72 @@ function PropertyDirector({boot,setBusy,setToast,onSaved}){
   </div>`;
 }
 
-function Overview({boot,masterFilter,openRecords}){
+function findInventoryRecords(boot,query){
+  const key=value=>text(value).trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const term=key(query);
+  if(term.length<2)return [];
+  const records=(boot.records||[]).map(row=>({
+    id:row.id,type:row.entityType,name:row.name,code:row.code,status:row.status,
+    references:[row.id,row.publicId,row.sourceReference],searchText:row.slug
+  }));
+  const aircraft=(boot.aircraft||[]).map(row=>({
+    id:row.id,type:"AIRCRAFT",name:row.aircraftName,code:row.aircraftCode,status:row.status,
+    references:[row.id],searchText:[row.airlineCode,row.manufacturer,row.family,row.variant].filter(Boolean).join(" ")
+  }));
+  return [...records,...aircraft].flatMap(row=>{
+    if(!row.id)return [];
+    const identifiers=[row.code,...row.references].map(key);
+    const name=key(row.name);
+    const score=identifiers.includes(term)?0:name===term?1:
+      identifiers.some(value=>value.startsWith(term))||name.startsWith(term)?2:
+      [name,key(row.searchText),...identifiers].some(value=>value.includes(term))?3:-1;
+    return score<0?[]:[{row,score}];
+  }).sort((a,b)=>a.score-b.score||text(a.row.name).localeCompare(text(b.row.name))).slice(0,12).map(result=>result.row);
+}
+
+function InventoryFinder({boot,query,setQuery,openRecord}){
+  const hits=useMemo(()=>findInventoryRecords(boot,query),[boot,query]);
+  return html`<section className="card panel">
+    <div className="paneltitle">Find inventory</div>
+    <${Field} label="Find by name, code or supplier reference" type="search" value=${query} onChange=${setQuery}/>
+    ${hits.length?html`<ul className="ic-worklist">${hits.map(row=>html`<li key=${`${row.type}:${row.id}`}>
+      <button type="button" className="ic-worklist-button" onClick=${()=>openRecord(row)}>
+        <span><strong>${row.name||row.code||"Inventory record"}</strong><small>${LABEL[row.type]||prettyKey(row.type)}${row.code?` · ${row.code}`:""}</small></span>
+        ${row.status?statusPill(row.status):null}
+      </button>
+    </li>`)}</ul>`:query.trim().length>=2?html`<p className="sub" role="status">No matching records.</p>`:null}
+  </section>`;
+}
+
+function InventoryAttention({report,loading,error,run,openQuality,openRecord}){
+  const groups=report?inventoryIssueGroups(report.issues):[];
+  const issues=groups.flatMap(group=>group.rows.map(row=>({group,row})));
+  const checked=report?.generatedAt?new Date(report.generatedAt):null;
+  return html`<section className="card panel">
+    <div className="paneltitle"><span>Needs attention</span><div className="toolbar">
+      <button className="btn small" type="button" disabled=${loading} onClick=${run}>Run checks</button>
+      <button className="btn small" type="button" onClick=${openQuality}>Open Publishing & QA</button>
+    </div></div>
+    ${loading?html`<p role="status">Checking inventory…</p>`:null}
+    ${error?html`<div role="alert" className="notice bad">${error}</div>`:null}
+    ${report?html`<p className="sub">${issues.length} ${issues.length===1?"finding":"findings"}${checked&&!Number.isNaN(checked.getTime())?` · Checked ${checked.toLocaleString()}`:""}</p>`:null}
+    ${issues.length?html`<ul className="ic-worklist">${issues.slice(0,6).map(({group,row})=>html`<li key=${`${group.title}:${row.id}`}>
+      <button type="button" className="ic-worklist-button" onClick=${()=>openInventoryIssue(group,row,openRecord)}>
+        <span><strong>${row.name||row.code||row.aircraftCode||"Inventory record"}</strong><small>${group.title}</small></span><span>Review</span>
+      </button>
+    </li>`)}</ul>`:!report&&!loading&&!error?html`<p className="sub">Check published media and aircraft configurations.</p>`:null}
+  </section>`;
+}
+
+function Overview({boot,masterFilter,openRecords,workflow}){
   const q=boot.quality||{},s=boot.stats||{};
   const scopedRecords=(boot.records||[]).filter(r=>!masterFilter||(masterFilter==="TOURS_ACTIVITIES"?["GUIDED_TOUR","ACTIVITY"].includes(r.entityType):r.entityType===masterFilter));
   const scopedCount=scopedRecords.length;
   const inScope=Boolean(masterFilter);
   return html`<div className="grid">
+    <${InventoryFinder} boot=${boot} query=${workflow.query} setQuery=${workflow.setQuery} openRecord=${workflow.openRecord}/>
+    <${InventoryAttention} report=${workflow.report} loading=${workflow.loading} error=${workflow.error}
+      run=${workflow.run} openQuality=${workflow.openQuality} openRecord=${workflow.openRecord}/>
     <div className="stats">${(inScope?[["Records in scope",scopedCount],["Published",scopedRecords.filter(r=>r.status==="PUBLISHED").length],["Active",scopedRecords.filter(r=>r.active!==false).length],["Customer visible",scopedRecords.filter(r=>r.customerVisible===true).length],["ALTEA visible",scopedRecords.filter(r=>r.alteaVisible!==false).length]]:[["Travel Records",s.total],["Catalog Placements",s.catalog],["Searchable",s.searchableCatalog],["Aircraft",s.aircraft],["Cabins",s.cabins]]).map(([l,v])=>html`<div className="card stat"><span>${l}</span><strong>${v??0}</strong></div>`)}</div>
     <div className="split"><div className="card panel"><div className="paneltitle">Inventory by type</div><div className="grid" style=${{gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))"}}>${Object.entries(s.byType||{}).filter(([k])=>!masterFilter||masterFilter===k||(masterFilter==="TOURS_ACTIVITIES"&&["GUIDED_TOUR","ACTIVITY"].includes(k))).map(([k,v])=>html`<button className="btn" onClick=${()=>openRecords(k)}><b>${LABEL[k]||k}</b><br/><span className="sub">${v} ${v===1?"record":"records"}</span></button>`)}</div></div>
       <div className="card panel"><div className="paneltitle">Aircraft Sync Health</div><div className="kpirow"><div className="kpi"><b>${q.aircraftSync?.fleetTemplates??0}</b> fleet templates</div><div className="kpi"><b>${q.aircraftSync?.aircraftRecords??0}</b> aircraft records</div><div className="kpi"><b>${q.aircraftSync?.missing??0}</b> missing</div></div><div className=${`notice ${q.aircraftSync?.missing?"warn":""}`} style=${{marginTop:"12px"}}>${q.aircraftSync?.missing?"Open Aircraft & Cabin Studio and run Smart Sync to create missing records in Review.":"Fleet master is currently reconciled."}</div></div>
@@ -4762,20 +4919,60 @@ function App(){
   const [toast,setToastState]=useState(null);
   const [masterConfig,setMasterConfig]=useState(null);
   const [connectionError,setConnectionError]=useState("");
+  const [workflowQuery,setWorkflowQuery]=useState("");
+  const [target,setTarget]=useState(null);
+  const [quality,setQuality]=useState({report:null,loading:false,error:""});
+  const qualityRequest=useRef(null);
+  const recordOpening=useRef(false);
   function switchInventoryView(next){
     if(next==="aircraft")setAircraftAirline("");
     if(next==="master"&&masterFilter==="HOTEL")setMasterFilter("");
+    setTarget(null);
     setView(next);
     setMobileMenuOpen(false);
   }
   function openRecords(type){
+    setTarget(null);
     setMasterFilter(type);
     setView(type==="HOTEL"?"property":"master");
   }
   function openAircraft(airlineId){
+    setTarget(null);
     setAircraftAirline(airlineId);
     setView("aircraft");
   }
+  async function openWorkflowRecord(row){
+    if(!row.id||!row.type||recordOpening.current)return;
+    const workspace=row.type==="AIRCRAFT"?"aircraft":row.type==="HOTEL"?"property":"master";
+    recordOpening.current=true;
+    try{
+      setBusy("Opening inventory record…");
+      const bundle=workspace==="aircraft"
+        ?await request("INVENTORY_V9_GET_AIRCRAFT",{aircraftId:row.id})
+        :await request("INVENTORY_V9_GET_RECORD",{id:row.id,entityType:row.type});
+      const found=workspace==="aircraft"?bundle?.aircraft:bundle?.record;
+      if(!found?.id||found.id!==row.id)throw new Error("Inventory did not return the selected record.");
+      if(workspace==="master"&&masterFilter==="HOTEL")setMasterFilter("");
+      if(workspace==="aircraft")setAircraftAirline("");
+      setTarget({from:view,workspace,section:row.section,bundle});
+      setView(workspace);
+    }catch(error){setToast(error.message,true)}
+    finally{recordOpening.current=false;setBusy("")}
+  }
+  function runQuality(){
+    if(qualityRequest.current)return qualityRequest.current;
+    setQuality(old=>({...old,loading:true,error:""}));
+    qualityRequest.current=request("INVENTORY_V9_QUALITY",{}).then(report=>{
+      if(report.ok!==true)throw new Error("Quality checks could not be completed.");
+      setQuality({report,loading:false,error:""});
+    }).catch(error=>{
+      setQuality(old=>({...old,loading:false,error:employeeErrorMessage(error.message,"Quality checks could not be completed.")}));
+    }).finally(()=>{qualityRequest.current=null});
+    return qualityRequest.current;
+  }
+  useEffect(()=>{
+    if(view==="quality"&&!quality.report)runQuality();
+  },[view]);
   useEffect(()=>{
     if(mainScrollRef.current)mainScrollRef.current.scrollTop=0;
   },[view]);
@@ -4848,6 +5045,9 @@ function App(){
     ["Review",[["quality","Publishing & QA"],["audit","Audit"]]]
   ];
   const nav=groups.flatMap(([,items])=>items);
+  const activeTarget=target?.workspace===view?target:null;
+  const workflow={...quality,query:workflowQuery,setQuery:setWorkflowQuery,run:runQuality,
+    openQuality:()=>switchInventoryView("quality"),openRecord:openWorkflowRecord};
   const canFilter=view==="overview";
   return html`<div className="shell">
     <header className="global-header">
@@ -4861,17 +5061,20 @@ function App(){
       ${label?html`<h2 className="group">${label}</h2>`:null}
       ${items.map(([key,name])=>html`<button key=${key} type="button" className=${`navbtn ${view===key?"active":""}`} aria-current=${view===key?"page":undefined} onClick=${()=>switchInventoryView(key)}>${name}</button>`)}
     </div>`)}</aside>
-    <main className="main" ref=${mainScrollRef}><div className="top"><div><div className="eyebrow">SKANDI TRAVELS · ALTEA · RIAINTRA</div><h1>${nav.find(x=>x[0]===view)?.[1]||"Inventory Control"}</h1></div><div className="toolbar"><button className="btn" onClick=${refresh}>Refresh</button></div></div>
+    <main className="main" ref=${mainScrollRef}><div className="top"><div><div className="eyebrow">SKANDI TRAVELS · ALTEA · RIAINTRA</div><h1>${nav.find(x=>x[0]===view)?.[1]||"Inventory Control"}</h1></div><div className="toolbar">
+      ${boot&&view!=="overview"?html`<button className="btn" type="button" onClick=${()=>switchInventoryView(activeTarget?.from||"overview")}>
+        ${activeTarget?.from==="quality"?"Back to Publishing & QA":"Back to dashboard"}
+      </button>`:null}<button className="btn" onClick=${refresh}>Refresh</button></div></div>
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
-        view==="overview"?html`<${Overview} boot=${boot} masterFilter=${masterFilter} openRecords=${openRecords}/>`:
+        view==="overview"?html`<${Overview} boot=${boot} masterFilter=${masterFilter} openRecords=${openRecords} workflow=${workflow}/>`:
         view==="provider"?html`<${ProviderWorkspace} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
-        view==="master"?html`<${MasterRecords} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView}/>`:
-        view==="property"?html`<${PropertyDirector} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh}/>`:
+        view==="master"?html`<${MasterRecords} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
+        view==="property"?html`<${PropertyDirector} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="dated"?html`<${DatedInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
-        view==="aircraft"?html`<${AircraftStudio} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast}/>`:
-        view==="quality"?html`<${Quality} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
+        view==="aircraft"?html`<${AircraftStudio} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
+        view==="quality"?html`<${Quality} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
         html`<${Audit} setBusy=${setBusy} setToast=${setToast}/>`}
     </main></div>
     ${busy?html`<div className="loading"><div className="loaderbox">${busy}</div></div>`:null}
