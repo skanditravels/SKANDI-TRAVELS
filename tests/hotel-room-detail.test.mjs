@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import test from 'node:test';
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 
 const require = createRequire(new URL('../scripts/package.json', import.meta.url));
 const { JSDOM } = require('jsdom');
@@ -19,12 +18,19 @@ test('hotel room cards expand into a styled room-detail view without changing ho
   w.eval(await source('skandi-embeds/hotel-list/skandi-room-detail.js'));
 
   const page = {
-    id: 'hotel-1', name: 'Hotel One', bookable: false, summary: 'A seaside stay',
+    id: 'hotel-1', name: 'Hotel One', bookable: true, summary: 'A seaside stay',
+    gallery: ['https://example.test/lobby.jpg'],
     rooms: [{
       id: 'room-standard', code: 'STD', name: 'Standard Room', image: 'https://example.test/room.jpg',
+      gallery: [
+        {url:'https://example.test/room.jpg',alt:'View from the door',caption:'Queen room',primary:true},
+        {url:'https://example.test/desk.jpg',alt:'Desk beside the window',caption:'Work area'},
+        {url:'https://example.test/bath.jpg',alt:'Bathroom'},
+        {url:'javascript:alert(1)',alt:'Invalid URL'}
+      ],
       roomType: 'City view', bedType: 'Queen bed', size: '24 m²', capacity: 2,
       description: 'A quiet room with a city view.', features: ['Free Wi-Fi', 'Air conditioning']
-    }]
+    }, {name:'Twin room',image:'https://example.test/twin.jpg'}, {name:'Family Room'}]
   };
   w.dispatchEvent(new w.MessageEvent('message', {
     source: w.parent,
@@ -38,7 +44,7 @@ test('hotel room cards expand into a styled room-detail view without changing ho
   const card = w.document.querySelector('.hs-room-card');
   assert.ok(card, 'room is rendered as a room card');
   assert.equal(card.querySelector('summary').textContent.includes('Standard Room'), true);
-  assert.equal(w.document.querySelector('#hotelBookingForm'), w.document.getElementById('hotelBookingForm'));
+  assert.equal(card.querySelector('summary img').src, 'https://example.test/room.jpg');
 
   card.querySelector('summary').click();
   assert.equal(card.open, true);
@@ -48,5 +54,47 @@ test('hotel room cards expand into a styled room-detail view without changing ho
     Array.from(card.querySelectorAll('.hs-room-amenities li'), item => item.textContent),
     ['Free Wi-Fi', 'Air conditioning']
   );
+  const gallery = card.querySelector('.hs-room-gallery');
+  const main = gallery.querySelector('.hs-room-page-image');
+  const caption = gallery.querySelector('figcaption');
+  const thumbs = [...gallery.querySelectorAll('.hs-room-gallery-thumb')];
+  const selected = () => thumbs.map(button => button.getAttribute('aria-pressed'));
+  assert.equal(gallery.getAttribute('aria-label'), 'Standard Room photos');
+  assert.deepEqual(thumbs.map(button => button.querySelector('img').src), [
+    'https://example.test/room.jpg', 'https://example.test/desk.jpg', 'https://example.test/bath.jpg'
+  ]);
+  assert.equal(main.src, 'https://example.test/room.jpg');
+  assert.equal(main.alt, 'View from the door');
+  assert.equal(caption.textContent, 'Queen room');
+  assert.deepEqual(selected(), ['true','false','false']);
+  thumbs[1].click();
+  assert.equal(main.src, 'https://example.test/desk.jpg');
+  assert.equal(main.alt, 'Desk beside the window');
+  assert.equal(caption.textContent, 'Work area');
+  assert.deepEqual(selected(), ['false','true','false']);
+  assert.equal(gallery.querySelector('[role="status"]').textContent, 'Photo 2 of 3');
+  gallery.querySelector('[aria-label="Next room photo"]').click();
+  assert.equal(main.src, 'https://example.test/bath.jpg');
+  assert.equal(caption.hidden, true);
+  gallery.querySelector('[aria-label="Next room photo"]').click();
+  assert.equal(main.src, 'https://example.test/room.jpg');
+  gallery.querySelector('[aria-label="Previous room photo"]').click();
+  assert.equal(main.src, 'https://example.test/bath.jpg');
+  const [, fallback, noImage] = w.document.querySelectorAll('.hs-room-card');
+  assert.equal(fallback.querySelector('.hs-room-page-image').src, 'https://example.test/twin.jpg');
+  assert.equal(fallback.querySelector('.hs-room-gallery-controls'), null);
+  assert.equal(noImage.querySelector('img'), null);
+
+  assert.deepEqual(sent.map(message => message.type), ['HOTEL_SEARCH_READY']);
   assert.match(w.document.querySelector('#hotelBooking summary').textContent, /Check dates and availability/);
+  const form = w.document.getElementById('hotelBookingForm');
+  form.elements.checkInDate.value = '2099-02-01';
+  form.elements.checkOutDate.value = '2099-02-04';
+  form.requestSubmit();
+  assert.equal(sent.at(-1).type, 'HOTEL_SEARCH_RUN');
+  assert.equal(sent.at(-1).payload.hotelId, 'hotel-1');
+  assert.deepEqual(JSON.parse(JSON.stringify(sent.at(-1).payload.search)), {
+    checkInDate:'2099-02-01',checkOutDate:'2099-02-04',adults:'2',children:'0',rooms:'1',
+    originIata:'',addFlights:false,childAges:[]
+  });
 });

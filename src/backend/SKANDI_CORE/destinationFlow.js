@@ -15,6 +15,8 @@ const PUBLIC_VIEW = "inventory_public_entities_v";
 const MAX_ROWS = 5000;
 const CACHE_TTL_MS = 60_000;
 const PROTOCOL_VERSION = "BACKEND-BASE-1.0-B009";
+const MEDIA_ID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const MEDIA_BATCH_SIZE = 75;
 
 let cache = null;
 let cacheExpiresAt = 0;
@@ -64,6 +66,37 @@ function countsFor(records = []) {
   }, {});
 }
 
+async function addHotelRoomLinks(records) {
+  // The public view omits media payloads. Only look up images already in that view.
+  const publishedMedia = new Map();
+  for (const record of records) {
+    if (record.entityType !== "HOTEL" || !arrayValue(record.details.rooms).length) continue;
+    for (const image of record.media) {
+      if (!MEDIA_ID.test(image?.id || "")) continue;
+      publishedMedia.set(image.id, { entityId: record.id, image });
+    }
+  }
+
+  const ids = [...publishedMedia.keys()];
+  for (let start = 0; start < ids.length; start += MEDIA_BATCH_SIZE) {
+    const batch = ids.slice(start, start + MEDIA_BATCH_SIZE);
+    const links = await restRequest({
+      table: "inventory_media_assets",
+      query: {
+        select: "id,entity_id,room_link:payload->>roomLink,legacy_room_link:payload->>room_link",
+        id: `in.(${batch.join(",")})`,
+        active: "eq.true",
+        media_type: "eq.IMAGE"
+      }
+    });
+    for (const row of arrayValue(links)) {
+      const published = publishedMedia.get(row.id);
+      const roomLink = clean(row.room_link, 160) || clean(row.legacy_room_link, 160);
+      if (roomLink && published?.entityId === row.entity_id) published.image.roomLink = roomLink;
+    }
+  }
+}
+
 async function readCatalogFromSource() {
   const rows = await restRequest({
     table: PUBLIC_VIEW,
@@ -98,7 +131,13 @@ async function readCatalogFromSource() {
     throw error;
   }
 
-  return rows.map(publicRecord);
+  const records = rows.map(publicRecord);
+  try {
+    await addHotelRoomLinks(records);
+  } catch (error) {
+    console.error("[SKANDI Destination Flow] Hotel room image links unavailable.", error?.code || "LOOKUP_FAILED");
+  }
+  return records;
 }
 
 async function loadCatalog({ force = false } = {}) {
