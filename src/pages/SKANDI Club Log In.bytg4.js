@@ -7,6 +7,7 @@ import { loginClubMember } from "backend/SKANDI_CORE/clubLogin.web";
 import { getPublicPagePresentation } from "backend/SKANDI_CORE/presentation.web";
 import { openCustomerSignup, openCustomerResetPassword } from "public/customerAuthUi";
 import { SITE_MAP, isSafeInternalRoute } from "public/siteMap";
+import { getRiaintraLoginPath, getSuccessFactorsLocation } from "public/riaintraSession.js";
 
 const SOURCE = "SKANDI_CLUB_LOGIN";
 const PARENT = "SKANDI_WIX_PARENT";
@@ -37,6 +38,14 @@ async function hideLegacyLoginEmbed() {
 }
 
 $w.onReady(function () {
+  // Wix can open this popup before the protected page's own code loads.
+  const staffTarget = getSuccessFactorsLocation(wixLocationFrontend.url);
+  if (staffTarget) {
+    if (wixWindowFrontend.rendering?.env !== "backend") {
+      wixLocationFrontend.to(getRiaintraLoginPath(staffTarget), { disableScrollToTop:false });
+    }
+    return;
+  }
   void hideLegacyLoginEmbed();
   try { embed = $w("#html1"); } catch (_) { embed = null; }
   try { captcha = $w("#clubLoginCaptcha"); } catch (_) { captcha = null; }
