@@ -93,8 +93,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "3414fef460d9f8b212447f3910984dc90bb470ad1017fdf1fae8202e9370bddc",
-      "bytes": 465603
+      "sha256": "569e8da6945a3dfd9383230de2e5477d2a0d9bc55d1d694a2103a5e58e8097d4",
+      "bytes": 432065
     },
     {
       "key": "search",
@@ -142,8 +142,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/search/skandi-search.receiver.html",
       "receiverFile": "skandi-embeds/search/skandi-search.receiver.html",
-      "sha256": "6cb3d2652af27c89c0894efdee253c4bf63f55d48a7645a2ac23f27c9aee8e11",
-      "bytes": 217632
+      "sha256": "afda7674cdf02ae67d9a650598d51f0b94494b9af2a3c8f823b300885ecdb476",
+      "bytes": 184094
     },
     {
       "key": "flights",
@@ -318,8 +318,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flights/skandi-flights.receiver.html",
       "receiverFile": "skandi-embeds/flights/skandi-flights.receiver.html",
-      "sha256": "8ed189f634a1b52a2595d9bfb8ef3ee0546e40d88901d71076240cea19f251f1",
-      "bytes": 235643
+      "sha256": "e8126fc86a1498db17750734da12bece08a7027e9151557637933c7c4cc64a7f",
+      "bytes": 202105
     },
     {
       "key": "carRental",
@@ -389,8 +389,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/car-rental/skandi-car-rental.receiver.html",
       "receiverFile": "skandi-embeds/car-rental/skandi-car-rental.receiver.html",
-      "sha256": "d8654e0be7588cf28b40fbf70de20e87b69f55765f1147ff6fc683179434b8d9",
-      "bytes": 253224
+      "sha256": "a21af13d696002e24fab5dc36583a5d12b4489defbeb15df589704e493e49344",
+      "bytes": 219686
     },
     {
       "key": "hotels",
@@ -645,8 +645,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/cruises/skandi-cruises.receiver.html",
       "receiverFile": "skandi-embeds/cruises/skandi-cruises.receiver.html",
-      "sha256": "428e6f25e5f5ecc798244f252a9585d574b03d6925e8a81ca7f930595cc1542e",
-      "bytes": 247793
+      "sha256": "d8cc76ead01c21f694abcf0df72ffd7493145fc84ef1fdeaa75cda8bdbe47a66",
+      "bytes": 214255
     },
     {
       "key": "tours",
@@ -709,8 +709,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/tours/skandi-tours.receiver.html",
       "receiverFile": "skandi-embeds/tours/skandi-tours.receiver.html",
-      "sha256": "325b25ab41ca03238466bf44271d690fdf22f7bc5b50a757a11ef8cdb2ec6bea",
-      "bytes": 342373
+      "sha256": "704fca2af17545111bb69b6baf8bcde3cfcbd443f5ad9738f19fa81de0bbd271",
+      "bytes": 308835
     },
     {
       "key": "activities",
@@ -778,8 +778,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/destinations/skandi-destinations.receiver.html",
       "receiverFile": "skandi-embeds/destinations/skandi-destinations.receiver.html",
-      "sha256": "6fafe6a232fea82443b905125de3817453914d341e7837ffe838bf1a255725eb",
-      "bytes": 312915
+      "sha256": "75d6f3f395ef736e7ac2e372dd572076b7e58f4bc4f01b327ee97b943335921f",
+      "bytes": 279377
     },
     {
       "key": "travelInfo",
@@ -876,8 +876,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "53310765d410bb787f752731fc8d9755fbe7fb53e580b0b6bd185bb8e1ede41f",
-      "bytes": 579204
+      "sha256": "ef01047f0150bb2f012a213a5ace826133cfcff7463f0f0138c259e569e463d6",
+      "bytes": 545666
     },
     {
       "key": "transfers",
@@ -958,8 +958,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/skandi-collection/skandi-skandi-collection.receiver.html",
       "receiverFile": "skandi-embeds/skandi-collection/skandi-skandi-collection.receiver.html",
-      "sha256": "ec62748b2d9993f92de5ae67b2de35df596b705b6f60b8b94fcd1edf7471e8be",
-      "bytes": 281437
+      "sha256": "81734d68df4e37c400287838ea4bf3776cdfcfe6848d35b5feb0d69ba050e6f1",
+      "bytes": 247899
     },
     {
       "key": "voy",
@@ -1018,8 +1018,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/voy/skandi-voy.receiver.html",
       "receiverFile": "skandi-embeds/voy/skandi-voy.receiver.html",
-      "sha256": "f134943ffe449985905466fbd5ac058b8c38ac5e273325f47d863d0295d56b76",
-      "bytes": 303497
+      "sha256": "5c1f86eccae2b7e577aa5fb6e665228fcdee1d3ab7b15dd22150daeb44eb9ef9",
+      "bytes": 269959
     },
     {
       "key": "club",
@@ -1074,8 +1074,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/club/skandi-club.receiver.html",
       "receiverFile": "skandi-embeds/club/skandi-club.receiver.html",
-      "sha256": "fb0cc7e2f64a45dba1045b4ef34ecdef7ec508d1d9ad1b3fe6cd0e61bd1bebd3",
-      "bytes": 236786
+      "sha256": "409f595a23df26da77e6730fa40f582e4b69efbd3dfdb2f1eca782f8add5cd5c",
+      "bytes": 203248
     },
     {
       "key": "clubLogin",
@@ -1135,8 +1135,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/club-login/skandi-club-login.receiver.html",
       "receiverFile": "skandi-embeds/club-login/skandi-club-login.receiver.html",
-      "sha256": "6f6203eea9e8f0787a3960d9e620788b402ac7b811bec4d8262122613da0f6fb",
-      "bytes": 206006
+      "sha256": "609770ea5728319249184d50192b7559ca0de61e35ccf267bc6ace217dba43c8",
+      "bytes": 172468
     },
     {
       "key": "forgotPassword",
@@ -1181,8 +1181,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/forgot-password/skandi-forgot-password.receiver.html",
       "receiverFile": "skandi-embeds/forgot-password/skandi-forgot-password.receiver.html",
-      "sha256": "28b829c5016290717ce25e4d2d7c464ccafd51d627a294e6a23d219cfa606b2e",
-      "bytes": 192197
+      "sha256": "3d2f711af414366781c8fcea8f019fcc5b4193b06c05cb81f16a223ccc3c00e8",
+      "bytes": 158659
     },
     {
       "key": "about",
@@ -1236,8 +1236,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/about/skandi-about.receiver.html",
       "receiverFile": "skandi-embeds/about/skandi-about.receiver.html",
-      "sha256": "c1592a68fef13715e8e4f014fdc4b0f0b3a094c2c2257195b35c0d2280859702",
-      "bytes": 263115
+      "sha256": "ae273f10b5fad4998db7b52269b863bab8b6df39aab4a91d88bf460908a4a851",
+      "bytes": 229577
     },
     {
       "key": "support",
@@ -1314,8 +1314,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/support/skandi-support.receiver.html",
       "receiverFile": "skandi-embeds/support/skandi-support.receiver.html",
-      "sha256": "aee79bbed5e71fa07392b3a50203b852725cecf147b1c2c99c9304ac21198e53",
-      "bytes": 591356
+      "sha256": "08273df0f5485b5bff97fdc78488ea297a066c92631355fb7e98d2ae50bd0f5e",
+      "bytes": 557818
     },
     {
       "key": "newsroom",
@@ -1367,8 +1367,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/newsroom/skandi-newsroom.receiver.html",
       "receiverFile": "skandi-embeds/newsroom/skandi-newsroom.receiver.html",
-      "sha256": "7cc3771524542058d5018d1d1584ed68a1222c566e49d8f2f65d7c823899272d",
-      "bytes": 222420
+      "sha256": "dd4c2884b7317b87b00b8330f3fbcda889cf408e9838dbec2e0e4d2dced8a3ad",
+      "bytes": 188882
     },
     {
       "key": "accessRestricted",
@@ -1411,8 +1411,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/access-restricted/skandi-access-restricted.receiver.html",
       "receiverFile": "skandi-embeds/access-restricted/skandi-access-restricted.receiver.html",
-      "sha256": "f6f69fb76f3c1926cfe5c81363d229af448dae23e7cf15ab78b731fde08edf97",
-      "bytes": 194787
+      "sha256": "2a69285e6849eac3f95b726e5db62f1053adff91d1a71be7fd3be4de54104d3c",
+      "bytes": 161249
     },
     {
       "key": "expiredResetLink",
@@ -1460,8 +1460,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/expired-reset-link/skandi-expired-reset-link.receiver.html",
       "receiverFile": "skandi-embeds/expired-reset-link/skandi-expired-reset-link.receiver.html",
-      "sha256": "0b77e3e1345133c9ff4a3efed8a582698ae3cd478e2b5030dfc29d33969f1c3d",
-      "bytes": 196335
+      "sha256": "01c13a5fec45deaf7ed6dd9d55c6122354c9e2a23ad66da9f113dbdd4830a250",
+      "bytes": 162797
     },
     {
       "key": "theStore",
@@ -1527,8 +1527,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/the-store/skandi-the-store.receiver.html",
       "receiverFile": "skandi-embeds/the-store/skandi-the-store.receiver.html",
-      "sha256": "f620269cd332acadc7741c27fa43c59b6e1de1c9badb99ca4ca1e14d46a21b2d",
-      "bytes": 243178
+      "sha256": "9719f7739bd2bb3464ef922c50d0fca229bd8ab27e1b9117e3635a39fa6de23e",
+      "bytes": 243078
     },
     {
       "key": "storeCheckout",
@@ -1607,8 +1607,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-checkout/skandi-store-checkout.receiver.html",
       "receiverFile": "skandi-embeds/store-checkout/skandi-store-checkout.receiver.html",
-      "sha256": "9f71b186587901b12c7e156dbd973f8fb9f287e92a8b555acb8a7fc2c2323c46",
-      "bytes": 419508
+      "sha256": "e12fc79ea93c602f090021701947877d4e0280e46793b4d1db930040962e8030",
+      "bytes": 419408
     },
     {
       "key": "storeConfirmation",
@@ -1676,8 +1676,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-confirmation/skandi-store-confirmation.receiver.html",
       "receiverFile": "skandi-embeds/store-confirmation/skandi-store-confirmation.receiver.html",
-      "sha256": "5298a713f93e0c076d24614eb17d3928e49a23d41b9e589a13e57e96c3fc27ca",
-      "bytes": 405213
+      "sha256": "1e6e98ddfd66d699acbe28b4b1a486e39e1a6752d67cb91e32ca5de1c09091fe",
+      "bytes": 405113
     },
     {
       "key": "ourNetwork",
@@ -1745,8 +1745,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/legal/skandi-legal.receiver.html",
       "receiverFile": "skandi-embeds/legal/skandi-legal.receiver.html",
-      "sha256": "57389e048751eac134c3bd097dc54a62d0811ebb0119e07bbc01e4b0aec8403b",
-      "bytes": 210595
+      "sha256": "87b440efaca0d57601d8b064bf5b66c7f45649c31106d9145bf2d92316967d1d",
+      "bytes": 177057
     },
     {
       "key": "policies",
@@ -1804,8 +1804,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/policies/skandi-policies.receiver.html",
       "receiverFile": "skandi-embeds/policies/skandi-policies.receiver.html",
-      "sha256": "f97c16a6b1c70e8c4648929e817bc5bef73daed97a118d30d9ea76eb9dbd4813",
-      "bytes": 239220
+      "sha256": "0960099d2f875b22a987fc306e7cfdc20a1b4b22e0596a54da7c86b699e72af4",
+      "bytes": 205682
     },
     {
       "key": "cookiePreferences",
@@ -1980,8 +1980,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/cookie-preferences/skandi-cookie-preferences.receiver.html",
       "receiverFile": "skandi-embeds/cookie-preferences/skandi-cookie-preferences.receiver.html",
-      "sha256": "025218443a46e989c75e9218b878a13f8f63b0a8f235166a3263f308533c8f8b",
-      "bytes": 197318
+      "sha256": "4ef9e17961f5d8d0f88995ec2c117a855bb0a36dea9b4cda3d9e2efdbe0f4d3a",
+      "bytes": 163780
     },
     {
       "key": "riaintra",
@@ -2034,8 +2034,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/riaintra/riaintra.receiver.html",
       "receiverFile": "riaintra-embeds/riaintra/riaintra.receiver.html",
-      "sha256": "b8fb3a06c530f5afe69f815557d99e82ed66b27b992e51970bed7fd323ab30fc",
-      "bytes": 58906
+      "sha256": "03dc0c9dac72048d24c5b080aa79fcdec8a739546327d62affff0d9b8fe0da91",
+      "bytes": 58806
     },
     {
       "key": "staffLogin",
@@ -2180,8 +2180,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/success-factors/success-factors.receiver.html",
       "receiverFile": "riaintra-embeds/success-factors/success-factors.receiver.html",
-      "sha256": "40117ed6501ef7eaabd4704bb47cfc57b035e1434bc417d7f60a94f93578ebf8",
-      "bytes": 543076
+      "sha256": "d1bee580e16a790c4474bfaa1f55ee31f16a5c3bb80b204279145b193a435d7b",
+      "bytes": 542976
     },
     {
       "key": "legalInternal",
@@ -2228,8 +2228,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/legal-internal/skandi-legal-internal.receiver.html",
       "receiverFile": "riaintra-embeds/legal-internal/skandi-legal-internal.receiver.html",
-      "sha256": "7efba80a7ad063f1f2741d72bcfe8c179dd5896f8ea91131ef4b84288b998dfe",
-      "bytes": 96129
+      "sha256": "661038626f1a1e5dff22eaeac37b37c8c06418d0b647f2aa379474c891a978d1",
+      "bytes": 96029
     },
     {
       "key": "alteaLaunchpad",
@@ -2292,8 +2292,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-launchpad/skandi-altea-launchpad.receiver.html",
       "receiverFile": "altea-embeds/altea-launchpad/skandi-altea-launchpad.receiver.html",
-      "sha256": "1465da9f04a6ec97c981ff92c6663bf0ce4f9c08f427815e91b2a55ac59a6ec9",
-      "bytes": 122123
+      "sha256": "e3be1cce0812c23babd7936e4279981823d01a9ac0eddb79f65b67a1173714c4",
+      "bytes": 122023
     },
     {
       "key": "alteaReservations",
@@ -2345,8 +2345,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
       "receiverFile": "altea-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
-      "sha256": "79e2d4a0f90cb7dc82f0af121e5c696af4d19bf6d747887ca1a3aebf695dcd2f",
-      "bytes": 646611
+      "sha256": "4a725b0bc62585cbe2ce310fc96a6b9cccd0c886b900133853c4e6c6be87ea4c",
+      "bytes": 646511
     },
     {
       "key": "opsControl",
@@ -2401,8 +2401,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/ops-control/skandi-ops-control.receiver.html",
       "receiverFile": "altea-embeds/ops-control/skandi-ops-control.receiver.html",
-      "sha256": "7d115842af6a66c01640f6e9f59b942eed12f034cc97bc78fcf1b76c5b4c67d8",
-      "bytes": 231716
+      "sha256": "a9629fe24b5837b716935d8064ec8b930b3805d83bc687a9bc138f444b6ec51b",
+      "bytes": 231616
     },
     {
       "key": "eos",
@@ -2577,8 +2577,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/eos/skandi-eos.receiver.html",
       "receiverFile": "altea-embeds/eos/skandi-eos.receiver.html",
-      "sha256": "d09ca1aa149b486b3fa2e054374ee86f0a4f9ac039273dbae2cefa3feeefddce",
-      "bytes": 121360
+      "sha256": "0643f9e2c0886b96fdf41b8d8544feb75b5b0b5be41d8a27cb27778ad46de405",
+      "bytes": 121260
     },
     {
       "key": "inventoryControl",
@@ -2631,8 +2631,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "a435e86b646d038070d2bd800d26d7e0ad3e2f48c01f6ba91a76e6e1e9108984",
-      "bytes": 429490
+      "sha256": "998da5f04321138b085aa8d5d7fa773f66a7816ea7dc62b20a10414c082b75a6",
+      "bytes": 429390
     },
     {
       "key": "uniformCenter",
@@ -2688,8 +2688,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/uniform-center/skandi-uniform-center.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-center/skandi-uniform-center.receiver.html",
-      "sha256": "10bdb09b890c29b337446fcca6f5a229cf50e57b08738fc217776b277ce4a35d",
-      "bytes": 188326
+      "sha256": "3680bf579bcc0f270ef10903ec4b6bd017d6649e9ee639724522a4c7be96951b",
+      "bytes": 188226
     },
     {
       "key": "uniformControl",
@@ -2743,8 +2743,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
-      "sha256": "6270212b0feb83befd3b9d0c0f83b0560a33e59cf271b75c484bad005f4baa71",
-      "bytes": 179199
+      "sha256": "078a34c5fe324c09323b30c99f1be2be9be59aef24d5c90113fe2184bf9ea462",
+      "bytes": 179099
     },
     {
       "key": "alteaTimatic",
@@ -2855,8 +2855,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/mail/skandi-mail.receiver.html",
       "receiverFile": "riaintra-embeds/mail/skandi-mail.receiver.html",
-      "sha256": "b3a14334ddd2abbf60fee7a1e51bd551fe321c11c02a92d0d1298c359050d130",
-      "bytes": 128866
+      "sha256": "31bd5d2171bc25950edef4b8a3237c05d2ed9ab6d33891fbe519f637bfae6979",
+      "bytes": 128766
     },
     {
       "key": "docunet",
@@ -2904,8 +2904,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/docunet/skandi-docunet.receiver.html",
       "receiverFile": "riaintra-embeds/docunet/skandi-docunet.receiver.html",
-      "sha256": "9fc65925734c4416e2eb96e24e013f1b7cd4c1c7a632e7a147255c67fceab6a9",
-      "bytes": 213368
+      "sha256": "00eafac6a8c80dcab147325e128aa4acba56d0c3ec2e4babe441ed94ca3a2302",
+      "bytes": 213268
     },
     {
       "key": "docunetAdmin",
@@ -2980,8 +2980,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
       "receiverFile": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
-      "sha256": "e0e07718be4f6abe8a3d151bfcf8f4ad48b7128ab06b9acd7653ed15cdb197eb",
-      "bytes": 168907
+      "sha256": "1a914973d2900d67d3472e0c8c5c67ecf1d4b1f65bb6eb4d22c4c637e555daf4",
+      "bytes": 168807
     },
     {
       "key": "serviceDesk",
@@ -3072,8 +3072,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/service-desk/skandi-service-desk.receiver.html",
       "receiverFile": "riaintra-embeds/service-desk/skandi-service-desk.receiver.html",
-      "sha256": "70e5d9ed327d5bae84131581304254ac03451d23fea4b667a317771035ebd5a6",
-      "bytes": 204906
+      "sha256": "76397d0fd29934e884056ac67cc3be71b54bb9ffa436afbcbd863e19ede18ea8",
+      "bytes": 204806
     },
     {
       "key": "policyControl",
@@ -3130,8 +3130,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/policy-control/skandi-policy-control.receiver.html",
       "receiverFile": "riaintra-embeds/policy-control/skandi-policy-control.receiver.html",
-      "sha256": "5e28bb8bb1c4d8fce613c395b20509e2ee2b2eb581b441ed6f5f5f744f2cc39d",
-      "bytes": 171234
+      "sha256": "55d37e17cc9fe8b98bfda0611817b6ff283820a9ce74362d0df090fca8bef520",
+      "bytes": 171134
     },
     {
       "key": "mediaControl",
@@ -3282,8 +3282,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "547e08ee9e6aebf36694a46d3de90f5c71a9a7de2fc604fabf3a125817915c05",
-      "bytes": 606121
+      "sha256": "dfd928721445a02348ad13d128fd8bc3533beacd84f7347fa5c2281ad1821038",
+      "bytes": 606021
     },
     {
       "key": "storeControl",
@@ -3355,8 +3355,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-control/skandi-store-control.receiver.html",
       "receiverFile": "riaintra-embeds/store-control/skandi-store-control.receiver.html",
-      "sha256": "e83c8ff7125abdb6e911b544b167837295bef09665c17f6a66cdb65bec77b7de",
-      "bytes": 149448
+      "sha256": "cafcbc41e6e6067181fd6616572a83a5a05abf20b0e6c1e652bbe6ca26d027ab",
+      "bytes": 149348
     },
     {
       "key": "automationControl",
@@ -3413,8 +3413,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/automation-control/skandi-automation-control.receiver.html",
       "receiverFile": "riaintra-embeds/automation-control/skandi-automation-control.receiver.html",
-      "sha256": "89ac0b74cd258d3a1e77c129b54157dabea9146911a775ff3c0aef83a4b1fcba",
-      "bytes": 141316
+      "sha256": "2e5a7bda52b0c6f3437d59ad8742045ca1ce4a79e59fc8bd76be5628877ce57e",
+      "bytes": 141216
     },
     {
       "key": "helpDesk",
@@ -3707,8 +3707,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/payroll/skandi-payroll.receiver.html",
       "receiverFile": "riaintra-embeds/payroll/skandi-payroll.receiver.html",
-      "sha256": "b660d22b0b518b36dfe897402d4119e2e0ee878e0419a23cfbefa662053e50da",
-      "bytes": 116846
+      "sha256": "cfb65aface0665d6be8c6faa48540faa51f0fd01e3fec55f953f3542d0e8c959",
+      "bytes": 116746
     },
     {
       "key": "country",
@@ -3787,8 +3787,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/country/skandi-country.receiver.html",
       "receiverFile": "skandi-embeds/country/skandi-country.receiver.html",
-      "sha256": "1456b192d43ec64f4818ea3d2a0c21ce3e67eac4a65acb248891ebb86baf1efd",
-      "bytes": 384497
+      "sha256": "5b066143c360453fa6798a76c43c523fe2d5f9ef74dee989e69c625c49923eaf",
+      "bytes": 350959
     },
     {
       "key": "hotelList",
@@ -3830,8 +3830,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
       "receiverFile": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
-      "sha256": "56ad143780775c3e5245e2d99d7c0d126b38a14da55c33f61067c1a0691d0bab",
-      "bytes": 228604
+      "sha256": "0c166207acb7214f6bb08a600aa6d8e6059426054bce2e549d7e5b34fd215cd8",
+      "bytes": 195066
     },
     {
       "key": "bookingFlow",
@@ -3871,8 +3871,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
       "receiverFile": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
-      "sha256": "c335d6c7b61d4f84a08d97dabbf3f68c6861c3c7d90a43f9cd724f14d8287be3",
-      "bytes": 169419
+      "sha256": "5e1bac31a0a77a550b0efddc0c9ec8f5fa96d9801a2e732dd059fb27f6849455",
+      "bytes": 169319
     },
     {
       "key": "myProfile",
@@ -3988,8 +3988,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
       "receiverFile": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
-      "sha256": "617d40e89fd5cd2ee0e8c633f9f29d3ceee5bbd86b3cbca9b2879252ca402384",
-      "bytes": 736339
+      "sha256": "38c54c9bb656d2fea506259f42d700b5df6a2514cd073b4cedad87314e06a167",
+      "bytes": 702801
     },
     {
       "key": "myTrips",
@@ -4077,8 +4077,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/careers/skandi-careers.receiver.html",
       "receiverFile": "skandi-embeds/careers/skandi-careers.receiver.html",
-      "sha256": "ebc54bccd169e8917eec2fe7b8b8bfa0df148f81f38efcf9f0d97f881cd15d96",
-      "bytes": 261735
+      "sha256": "e2c3e903914ac43a41e25fa8bdc8b5374d14dc1b16a7410ef9ca9520a56ce960",
+      "bytes": 228197
     },
     {
       "key": "clubSupport",
@@ -4222,8 +4222,8 @@
       "blockers": [],
       "receiver": "altea-embeds/my-roster/skandi-my-roster.receiver.html",
       "receiverFile": "altea-embeds/my-roster/skandi-my-roster.receiver.html",
-      "sha256": "3d285b6718469c7fc31749f909c7b7a4342fa53b34e7f715f679ac50682ec272",
-      "bytes": 168840
+      "sha256": "fd9cf16d68c7c84a9a5d7819270d201926b0080daea234cebdbe1c4389e782e1",
+      "bytes": 168740
     },
     {
       "key": "groupTalk",
@@ -4314,8 +4314,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/group-talk/skandi-group-talk.receiver.html",
       "receiverFile": "altea-embeds/group-talk/skandi-group-talk.receiver.html",
-      "sha256": "156ddbde45516d3d3df625b0fe2ba3a3cea2f812d0e896ae15f594f7f770b6a2",
-      "bytes": 182503
+      "sha256": "f8481191b09af520e90de75411f732ed07985ed201b51c66a0cda7f3369e8365",
+      "bytes": 182403
     },
     {
       "key": "passportVisa",
@@ -4370,8 +4370,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/passport-visa/skandi-passport-visa.receiver.html",
       "receiverFile": "skandi-embeds/passport-visa/skandi-passport-visa.receiver.html",
-      "sha256": "25c6f58689c8937433fe71cf6bfa63250764dd29fabdb282e46b6a7c4d18dcaf",
-      "bytes": 227363
+      "sha256": "228142cf7606846c684b8eb7ae8f60d390d3efc07278cf6121375d187b78b285",
+      "bytes": 193825
     },
     {
       "key": "baggageAllowance",
@@ -4421,8 +4421,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/baggage-allowance/skandi-baggage-allowance.receiver.html",
       "receiverFile": "skandi-embeds/baggage-allowance/skandi-baggage-allowance.receiver.html",
-      "sha256": "9b8a29663e295f15dcb59b6743b0b5dfaddd9437f65e524837a1093d3ae27ddd",
-      "bytes": 226827
+      "sha256": "611b87ca16343d3b966e86a8b6eab974b78ddf45f04c4313e3ea8d2f2eedb280",
+      "bytes": 193289
     },
     {
       "key": "travelInsurance",
@@ -4474,8 +4474,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-insurance/skandi-travel-insurance.receiver.html",
       "receiverFile": "skandi-embeds/travel-insurance/skandi-travel-insurance.receiver.html",
-      "sha256": "e184e3b3852505e045f15d5bcca164a9781924a351292bc03c5b46004f0fc83d",
-      "bytes": 215491
+      "sha256": "42b19adc1829d0e1d6dd9fbcbaef8031f1db590b2b6b903575c403c2c7aed40b",
+      "bytes": 181953
     },
     {
       "key": "specialAssistance",
@@ -4648,8 +4648,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/special-assistance/skandi-special-assistance.receiver.html",
       "receiverFile": "skandi-embeds/special-assistance/skandi-special-assistance.receiver.html",
-      "sha256": "e25ad8b40ef0fe0e7e212eb37b9f02ef039a0b7bdefa10e7035b5247b7996752",
-      "bytes": 222286
+      "sha256": "a8b27ed46adc9a2a688b17ca4dd44bfb8c5dc4fcdf286971dbe910c6a34f6978",
+      "bytes": 188748
     },
     {
       "key": "flightStatus",
@@ -4712,8 +4712,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flight-status/flight-status.receiver.html",
       "receiverFile": "skandi-embeds/flight-status/flight-status.receiver.html",
-      "sha256": "37f6ec7ba2c05a600974045d7e8e51b5cc85004e4e11a9ccc0125da9cfdcc6cc",
-      "bytes": 395942
+      "sha256": "ea717537f3d53ea1cc784a2ec919b83b990ac323df25fec7f19647a992cdc766",
+      "bytes": 362404
     }
   ],
   "globalComponents": {
