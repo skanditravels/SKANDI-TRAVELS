@@ -52,7 +52,7 @@ test('hotel page renders structured content as readable labelled details',async 
   assert.match(detail.textContent,/Not included/);assert.match(detail.textContent,/1.5 km/);
   assert.ok(!detail.textContent.includes('[object Object]'));assert.ok(!detail.textContent.includes('{"description"'));
   assert.equal(detail.querySelector('.hs-gallery img').alt,'Hotel front');
-  assert.match(detail.querySelector('.hs-room summary').textContent,/Standard/);
+  assert.match(detail.querySelector('.hs-room-card h3').textContent,/Standard/);
 });
 
 test('Travel Info receives public hotel details and omits operational fields',async()=>{
