@@ -216,3 +216,68 @@ test('compiled footer passes a single field through the existing header preferen
   assert.equal(select('#skf-lang-label').textContent, 'SV');
   assert.equal(select('#skf-curr-label').textContent, 'EUR');
 });
+
+test('replacement customer header keeps navigation, preferences, and Club messages on the Wix bridge', async t => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const { rows } = await inventory(root);
+  const html = await compilePage(root, rows.find(row => row.key === 'about'));
+  const dom = new JSDOM(html, {
+    runScripts:'outside-only', pretendToBeVisual:true, url:'https://html-component.example',
+    virtualConsole:new VirtualConsole()
+  });
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  const messages = [];
+  const parent = { postMessage:message => messages.push(message) };
+  Object.defineProperty(w, 'parent', { value:parent });
+  const select = selector => w.document.querySelector(selector);
+  w.eval(select('script[data-skandi-part="header"]').textContent);
+  const receive = (type, payload) => w.dispatchEvent(new w.MessageEvent('message', {
+    source:parent, data:{ source:'SKANDI_WIX_PARENT', type, payload }
+  }));
+  receive('SKANDI_MASTER_CONFIG', {
+    currentPath:'/about',
+    settings:{ language:'SV', currency:'SEK' },
+    routes:{ home:'/', search:'/search', club:'/skandi-club', myProfile:'/my-profile' },
+    customer:{ header:{ primaryNav:[{ label:'About', path:'/about' }] } },
+    brand:{ assets:{ logos:{ customerHeader:'https://example.com/official.svg' } } }
+  });
+  assert.equal(select('#headerLogo').getAttribute('src'), 'https://example.com/official.svg');
+  assert.equal(select('#nav .active').dataset.path, '/about');
+  assert.equal(select('#navBackplate').style.opacity, '1');
+  assert.equal(select('#settingsSummary').textContent, 'SV · SEK');
+
+  select('#settingsBtn').click();
+  assert.equal(select('#settingsBtn').getAttribute('aria-expanded'), 'true');
+  select('#currSelect').value = 'EUR';
+  select('#saveSettingsBtn').click();
+  assert.equal(JSON.stringify(messages.at(-1).payload), '{"language":"SV","currency":"EUR"}');
+  assert.equal(messages.at(-1).type, 'UPDATE_SETTINGS');
+  assert.equal(select('#settingsSummary').textContent, 'SV · EUR');
+
+  select('#skandi-header-searchBtn').click();
+  assert.equal(select('#skandi-header-searchBtn').getAttribute('aria-expanded'), 'true');
+  select('#headerSearchInput').value = 'airport transfer';
+  select('#headerSearchGo').click();
+  assert.equal(messages.at(-1).type, 'HEADER_NAVIGATE');
+  assert.equal(messages.at(-1).payload.path, '/search?q=airport%20transfer');
+
+  select('#mobileBtn').click();
+  assert.equal(select('#mobileMenuLayer').getAttribute('aria-hidden'), 'false');
+  select('#mobileSearchInput').value = 'flight status';
+  select('#mobileSearchForm').dispatchEvent(new w.Event('submit', { bubbles:true, cancelable:true }));
+  assert.equal(messages.at(-1).payload.path, '/search?q=flight%20status');
+  assert.equal(select('#mobileMenuLayer').getAttribute('aria-hidden'), 'true');
+
+  select('#favBtn').click();
+  assert.equal(select('#clubPanel').getAttribute('aria-hidden'), 'false');
+  select('#clubPanel [data-action="forgot-password"]').click();
+  assert.equal(messages.at(-1).type, 'HEADER_FORGOT_PASSWORD');
+  receive('CUSTOMER_HEADER_STATE', { loggedIn:true, displayName:'Test Member', tierName:'Test', points:100 });
+  assert.equal(select('#clubPanel').getAttribute('aria-hidden'), 'true');
+  assert.match(select('#accountMini').textContent, /Test Member/);
+  select('#clubBtn').click();
+  assert.equal(messages.at(-1).payload.path, '/my-profile');
+  select('#customerLogoutBtn').click();
+  assert.equal(messages.at(-1).type, 'HEADER_LOGOUT');
+});
