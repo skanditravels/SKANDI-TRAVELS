@@ -7,7 +7,7 @@ import wixSiteFrontend from "wix-site-frontend";
 import wixWindowFrontend, { consentPolicy } from "wix-window-frontend";
 import { currentMember, authentication } from "wix-members-frontend";
 import { local, memory, session } from "wix-storage-frontend";
-import { createStaffActivitySession } from "public/riaintraSession.js";
+import { createStaffActivitySession, getRiaintraLoginPath, getSuccessFactorsLocation, getSuccessFactorsReturnPath } from "public/riaintraSession.js";
 import { getCustomerHeaderSession, subscribeCustomerNewsletter } from "backend/SKANDI_CORE/customerSession.web";
 import { getAlteaLaunchpadApps, getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import { getPublicTravelInfoPayload } from "backend/SKANDI_CORE/publicContent.web";
@@ -651,9 +651,12 @@ function hasManualRiaintraSession() {
   return manualRiaintraSessionActive;
 }
 async function requireManualRiaintraLogin() {
+  const requestedPath = currentPathString();
+  const locationTarget = getSuccessFactorsLocation(wixLocationFrontend.url);
+  const target = normalizePath(locationTarget) === normalizePath(requestedPath) ? locationTarget : requestedPath;
   await logoutRiaintraSession();
-  if (normalizePath(currentPathString()) !== "/riaintra") {
-    wixLocationFrontend.to(SITE_MAP.riaintra, { disableScrollToTop:false });
+  if (isRiaintraChildPath() && normalizePath(currentPathString()) === normalizePath(requestedPath)) {
+    wixLocationFrontend.to(getRiaintraLoginPath(target), { disableScrollToTop:false });
   }
 }
 function wireRiaintraLifecycle() {
@@ -810,7 +813,8 @@ function navigate(path) {
   }
   closeCustomerHeaderPanels();
   scheduleScrollViewportToTop("navigation");
-  wixLocationFrontend.to(value, { disableScrollToTop:false });
+  const needsStaffLogin = getSuccessFactorsReturnPath(value) && !hasManualRiaintraSession();
+  wixLocationFrontend.to(needsStaffLogin ? getRiaintraLoginPath(value) : value, { disableScrollToTop:false });
 }
 
 async function getCustomerState() {

@@ -1,5 +1,9 @@
 # riaintra
 
+## 2026-11-30 — Continue to the requested staff page
+
+A Wix member prompt for Success Factors or a descendant hands off to the existing RIAINTRA SK-ID form before initializing Club sign-in. The staff sign-in controller resumes the validated Success Factors URL after the existing device verification and staff-session checks. A direct visit to the login page keeps its default Success Factors destination. The Wix page permissions and server-side staff authorization still govern access to the requested page.
+
 ## 2026-11-12 — Publication
 
 PR #100 was merged and Wix Studio reported that the site was published. A signed-out live visit to `/riaintra` displayed the RIAINTRA login. A real verification email, authenticated session and the alternate Wix sign-in paths have not been tested; the portal-wide MFA limitation below remains open.

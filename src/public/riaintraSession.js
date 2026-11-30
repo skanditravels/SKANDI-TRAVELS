@@ -1,3 +1,29 @@
+import { SITE_MAP, isSafeInternalRoute, normalizeSitePath } from './siteMap.js';
+
+export function getSuccessFactorsReturnPath(value) {
+  if (typeof value !== 'string' || !isSafeInternalRoute(value)) return '';
+  const { pathname, search, hash } = new URL(value, 'https://riaintra.invalid');
+  const decoded = decodeURIComponent(pathname);
+  if (/[%?#]/.test(decoded) || decoded.split('/').length !== pathname.split('/').length) return '';
+  const route = normalizeSitePath(pathname);
+  if (route !== SITE_MAP.successFactors && !route.startsWith(SITE_MAP.successFactors + '/')) return '';
+  return pathname + search + hash;
+}
+
+export function getSuccessFactorsLocation(locationUrl) {
+  try {
+    const { pathname, search, hash } = new URL(locationUrl);
+    return getSuccessFactorsReturnPath(pathname + search + hash);
+  } catch (_) {
+    return '';
+  }
+}
+
+export function getRiaintraLoginPath(destination) {
+  const target = getSuccessFactorsReturnPath(destination);
+  return target ? SITE_MAP.staffLogin + '?returnTo=' + encodeURIComponent(target) : SITE_MAP.staffLogin;
+}
+
 // An inactivity marker only; Wix authentication and staff authorization remain authoritative.
 export const STAFF_IDLE_LIMIT_MS = 30 * 60 * 1000;
 export const STAFF_SESSION_KEY = 'skandi_riaintra_activity_v1';

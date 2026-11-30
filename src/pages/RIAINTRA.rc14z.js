@@ -6,7 +6,8 @@
 import wixLocationFrontend from "wix-location-frontend";
 import { authentication } from "wix-members-frontend";
 import { local } from "wix-storage-frontend";
-import { createStaffActivitySession } from "public/riaintraSession.js";
+import { createStaffActivitySession, getSuccessFactorsReturnPath } from "public/riaintraSession.js";
+import { SITE_MAP } from "public/siteMap";
 import { getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import {
   issueStaffDeviceToken,
@@ -17,7 +18,6 @@ import {
 const EMBED_ID = "#staffLoginEmbed";
 const CHILD_SOURCE = "SKANDI_STAFF_LOGIN";
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
-const STAFF_DASHBOARD_PATH = "/riaintra/success-factors";
 const DEVICE_TOKEN_STORAGE_KEY = "skandi_device_token_v1";
 
 const staffActivitySession = createStaffActivitySession(local);
@@ -230,7 +230,7 @@ async function finalizeWixSession(sessionToken, requestId) {
     apps: safeApps(session.apps)
   }, requestId);
 
-  redirectToDashboard();
+  redirectAfterStaffLogin();
 }
 
 async function waitForAuthorizedSession() {
@@ -319,10 +319,11 @@ function postToEmbed(type, payload = {}, requestId = "") {
   html.postMessage(message);
 }
 
-function redirectToDashboard() {
+function redirectAfterStaffLogin() {
   if (redirecting) return;
   redirecting = true;
-  wixLocationFrontend.to(STAFF_DASHBOARD_PATH);
+  const returnPath = getSuccessFactorsReturnPath(wixLocationFrontend.query?.returnTo);
+  wixLocationFrontend.to(returnPath || SITE_MAP.successFactors);
 }
 
 function cleanSkId(value) {
