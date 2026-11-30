@@ -302,12 +302,13 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
           $('drawer-brand').hidden=true;
         }
       } else {
-        const logo=config.brand?.assets?.logos?.customerFooter;
-        if(/^https:\/\//i.test(logo||'')){
+        const {customerHeader:logo,customerFooter:darkLogo}=config.brand?.assets?.logos||{};
+        if(/^https:\/\/[^\s,]+$/i.test(logo||'')){
           $('drawer-logo').src=logo;
           $('drawer-logo').alt=brand;
           $('drawer-logo').hidden=false;
           $('drawer-brand').hidden=true;
+          if(/^https:\/\/[^\s,]+$/i.test(darkLogo||''))$('drawer-logo-dark').srcset=darkLogo;
         }
       }
       renderMenu();

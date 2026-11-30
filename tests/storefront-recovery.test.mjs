@@ -129,6 +129,19 @@ test('the shared mobile menu leaves the Store product route intact', async t => 
   window.document.body.insertAdjacentHTML('beforeend', await read(mobile + '.html'));
   window.eval(await read(store + '.js'));
   window.eval(`(() => {\n${await read(mobile + '.js')}\n})();`);
+  const lightLogo = 'https://example.test/customer-header.svg';
+  const darkLogo = 'https://example.test/customer-footer.svg';
+  window.dispatchEvent(new window.MessageEvent('message', {
+    source:window,
+    data:{
+      source:'SKANDI_WIX_PARENT', type:'SKANDI_MASTER_CONFIG',
+      payload:{ brand:{ assets:{ logos:{ customerHeader:lightLogo, customerFooter:darkLogo } } } }
+    }
+  }));
+  assert.equal(window.document.getElementById('drawer-logo').src, lightLogo);
+  assert.equal(window.document.getElementById('drawer-logo').hidden, false);
+  assert.equal(window.document.getElementById('drawer-logo-dark').srcset, darkLogo);
+  assert.equal(window.document.getElementById('drawer-brand').hidden, true);
 
   const menu = window.document.querySelector('#skandi-mobile-nav-root button[aria-controls="drawer"]');
   menu.click();
