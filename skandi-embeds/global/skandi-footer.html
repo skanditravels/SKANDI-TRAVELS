@@ -1,31 +1,141 @@
 <footer id="skandi-customer-footer" aria-label="SKANDI footer">
-  <div class="skf-newsletter">
-    <div class="skf-newsletter-copy">
-      <h2 id="skf-newsletter-heading">Travel inspiration from SKANDI</h2>
-      <p id="skf-newsletter-description">Subscribe to destination news and travel offers.</p>
-    </div>
-    <form id="skf-newsletter-form">
-      <label for="skf-newsletter-email" class="skf-visually-hidden">Email address</label>
-      <input type="email" id="skf-newsletter-email" placeholder="Your email address" autocomplete="email" required>
-      <button type="submit" id="skf-newsletter-button">Subscribe</button>
-    </form>
-    <p id="skf-newsletter-result" class="skf-newsletter-status" role="status" aria-live="polite"></p>
-  </div>
-  <div class="skf-main">
-    <div class="skf-brand">
-      <img id="skf-logo" data-master-logo="customerFooter" alt="SKANDI Travels" hidden>
-      <p id="skf-slogan"></p>
-      <div id="skf-social-links" class="skf-social"></div>
-      <div class="skf-wave-row">
-        <img id="skf-wave" data-master-logo="skandiWave" alt="SKANDI Travels wave" hidden>
+    <div class="skf-orb" aria-hidden="true"></div>
+
+    <div class="skf-container">
+      <div class="skf-top-grid">
+        <div class="skf-brand-col">
+          <img id="skf-logo" data-master-logo="customerFooter" alt="SKANDI Travels" hidden>
+          <p id="skf-slogan"></p>
+          <div class="skf-wave-row">
+            <img id="skf-wave" data-master-logo="skandiWave" alt="SKANDI Travels wave" hidden>
+          </div>
+        </div>
+
+        <div class="skf-newsletter-col">
+          <div>
+            <h2 id="skf-newsletter-heading">Travel inspiration from SKANDI</h2>
+            <p id="skf-newsletter-description">Subscribe to destination news and travel offers.</p>
+          </div>
+          <form id="skf-newsletter-form">
+            <label for="skf-newsletter-email" class="skf-visually-hidden">Email address</label>
+            <input type="email" id="skf-newsletter-email" placeholder="Your email address" autocomplete="email" required>
+            <button type="submit" id="skf-newsletter-button">Subscribe</button>
+          </form>
+          <p id="skf-newsletter-result" class="skf-newsletter-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="skf-prefs-col">
+          <span class="skf-prefs-label">Preferences &amp; Channels</span>
+          <div class="skf-prefs-row">
+            <div id="skf-social-links" class="skf-social">
+              <a href="#instagram" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                </svg>
+              </a>
+              <a href="#facebook" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                  <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
+                </svg>
+              </a>
+              <a href="#x" target="_blank" rel="noopener noreferrer" aria-label="X">
+                <svg fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                </svg>
+              </a>
+              <a href="#youtube" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
+                <svg fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                  <path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"></path>
+                  <polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"></polygon>
+                </svg>
+              </a>
+            </div>
+
+            <div class="skf-pill-group">
+              <button type="button" id="skf-lang-btn" class="skf-pill-btn" aria-expanded="false">
+                <span id="skf-lang-label">EN</span>
+                <svg id="skf-lang-arrow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                </svg>
+              </button>
+              <button type="button" id="skf-curr-btn" class="skf-pill-btn" aria-expanded="false">
+                <span id="skf-curr-label">USD</span>
+                <svg id="skf-curr-arrow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="skf-staff-row" class="skf-staff-row">
+            <a id="skf-staff-login" href="/riaintra" class="skf-staff-link">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+              </svg>
+              <span>Staff Login</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="skf-double-divider" aria-hidden="true">
+        <div class="skf-divider-1"></div>
+        <div class="skf-divider-2"></div>
+      </div>
+
+      <div>
+        <div id="skf-lang-tray" class="tray-collapse">
+          <div class="tray-content">
+            <div class="skf-tray-card" id="skf-lang-options">
+              <button type="button" class="skf-tray-option" data-lang="EN">English (EN)</button>
+              <button type="button" class="skf-tray-option" data-lang="SV">Svenska (SV)</button>
+              <button type="button" class="skf-tray-option" data-lang="NO">Norsk (NO)</button>
+              <button type="button" class="skf-tray-option" data-lang="DA">Dansk (DA)</button>
+              <button type="button" class="skf-tray-option" data-lang="FI">Suomi (FI)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="skf-curr-tray" class="tray-collapse">
+          <div class="tray-content">
+            <div class="skf-tray-card" id="skf-curr-options">
+              <button type="button" class="skf-tray-option" data-curr="USD">USD - Dollar ($)</button>
+              <button type="button" class="skf-tray-option" data-curr="SEK">SEK - Krona (kr)</button>
+              <button type="button" class="skf-tray-option" data-curr="NOK">NOK - Krona (kr)</button>
+              <button type="button" class="skf-tray-option" data-curr="DKK">DKK - Krona (kr)</button>
+              <button type="button" class="skf-tray-option" data-curr="EUR">EUR - Euro (€)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="skf-columns" class="skf-columns"></div>
+      <div class="skf-terms" id="skf-terms"></div>
+
+      <div class="skf-bottom">
+        <div class="skf-bottom-left">
+          <span>© <span id="skf-year"></span> <strong>SKANDI GROUP Inc.</strong> (United States) &amp; <strong>SKANDI GROUP Aktiebolag</strong> (Sweden). All rights reserved. <strong>SKANDI TRAVELS™</strong> is a trademark of the <strong>SKANDI GROUP</strong>.</span>
+          <div id="skf-legal-links" class="skf-legal-links"></div>
+        </div>
+        <div class="skf-bottom-right">
+          <div class="skf-bottom-icons">
+            <a href="#global-routing-placeholder" aria-label="Global Routing Paths">
+              <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                <path d="M2 12h20"></path>
+              </svg>
+            </a>
+            <a href="#certified-system-placeholder" aria-label="Certified Travel System">
+              <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </a>
+          </div>
+          <img id="skf-group-mark" data-master-logo="groupFooter" alt="SKANDI GROUP" hidden>
+        </div>
       </div>
     </div>
-    <div id="skf-columns" class="skf-columns"></div>
-  </div>
-  <div class="skf-terms" id="skf-terms"></div>
-  <div class="skf-bottom">
-    <span>© <span id="skf-year"></span> SKANDI GROUP Inc. (United States) &amp; SKANDI GROUP Aktiebolag (Sweden). All rights reserved. SKANDI TRAVELS™ is a trademark of the SKANDI GROUP.</span>
-    <div id="skf-legal-links" class="skf-legal-links"></div>
-      <img id="skf-group-mark" data-master-logo="groupFooter" alt="SKANDI GROUP" hidden>
-  </div>
-</footer>
+  </footer>
