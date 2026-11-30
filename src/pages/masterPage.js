@@ -392,25 +392,25 @@ const CHROME_BY_SOURCE = Object.freeze(Object.fromEntries(
   Object.values(GLOBAL_CHROME).map(definition => [definition.source, definition])
 ));
 
-function normalizeCustomerSettings(value = {}) {
+function normalizeCustomerSettings(value = {}, fallback = { language:"EN", currency:"USD" }) {
   const requestedLanguage = String(value?.language || "").trim().toUpperCase();
   const language = LANGUAGE_ALIASES[requestedLanguage] || requestedLanguage;
   const currency = String(value?.currency || "").trim().toUpperCase();
   return {
-    language:MASTER_CONFIG.brand.languages.includes(language) ? language : "EN",
-    currency:MASTER_CONFIG.brand.currencies.includes(currency) ? currency : "USD"
+    language:MASTER_CONFIG.brand.languages.includes(language) ? language : fallback.language,
+    currency:MASTER_CONFIG.brand.currencies.includes(currency) ? currency : fallback.currency
   };
 }
-function readCustomerSettings() {
+function readCustomerSettings(fallback = { language:"EN", currency:"USD" }) {
   try {
     const raw = local.getItem(SETTINGS_STORAGE_KEY);
-    return raw ? normalizeCustomerSettings(JSON.parse(raw)) : { language:"EN", currency:"USD" };
+    return raw ? normalizeCustomerSettings(JSON.parse(raw), fallback) : fallback;
   } catch (_) {
-    return { language:"EN", currency:"USD" };
+    return fallback;
   }
 }
 function persistCustomerSettings(value = {}) {
-  customerSettings = normalizeCustomerSettings(value);
+  customerSettings = normalizeCustomerSettings(value, readCustomerSettings(customerSettings));
   try { local.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(customerSettings)); } catch (_) {}
   return { ...customerSettings };
 }
@@ -743,6 +743,7 @@ function wireLocationChangeScroll() {
       stopMobileFooterGate();
       await applyChromeVisibility();
       startMobileFooterGate();
+      customerSettings = readCustomerSettings(customerSettings);
       pushConfigToAll();
       pushConsentStateToAll();
     });
@@ -1281,6 +1282,15 @@ async function handleMasterMessage(embed, message = {}) {
     return true;
   }
 
+  if (type === "UPDATE_SETTINGS" && (source === CUSTOMER_HEADER_SOURCE || source === CUSTOMER_FOOTER_SOURCE)) {
+    if (isInternalPath()) return true;
+    const state = persistCustomerSettings(payload.settings || payload);
+    postToEmbed(embed, "CUSTOMER_SETTINGS_SAVED", { ok:true, state });
+    pushCustomerSettingsState(embed);
+    pushConfigToAll(embed);
+    return true;
+  }
+
   if (source === CUSTOMER_HEADER_SOURCE) {
     switch (type) {
       case "HEADER_READY":
@@ -1317,14 +1327,6 @@ async function handleMasterMessage(embed, message = {}) {
       case "SKANDI_SETTINGS_REQUEST":
         pushCustomerSettingsState(embed);
         return true;
-      case "UPDATE_SETTINGS": {
-        const state = persistCustomerSettings(payload?.settings || payload || message);
-        postToEmbed(embed, "CUSTOMER_SETTINGS_SAVED", { ok:true, state });
-        pushCustomerSettingsState(embed);
-        pushMasterConfig(embed, { settings:state });
-        pushConfigToAll();
-        return true;
-      }
       default: break;
     }
   }
@@ -1549,11 +1551,14 @@ async function applyChromeVisibility() {
       : setElementVisible(alteaFooter, showAlteaChrome)
   ]);
 }
-function pushConfigToAll() {
-  for (const embed of allHtmlComponents()) pushMasterConfig(embed);
+function pushConfigToAll(origin) {
+  const embeds = new Set(allHtmlComponents());
+  if (origin) embeds.add(origin);
+  for (const embed of embeds) pushMasterConfig(embed);
 }
 $w.onReady(async function () {
   if (wixWindowFrontend.rendering?.env !== 'backend') {
+    customerSettings = readCustomerSettings(customerSettings);
     alexandraGlobal = bindAlexandraGlobal({
       wixSelector: safeEl,
       navigate,
