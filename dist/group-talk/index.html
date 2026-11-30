@@ -1444,6 +1444,7 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
     z-index: 2100;
   }
   [data-skandi-family="public"] { --sk-shell-nav: 80px; }
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #f8fafc; }
   [data-skandi-key="home"] #skandi-app-root { background: #f4f7fa; }
   html[data-skandi-mobile-navigation] [data-skandi-key]:not([data-skandi-key="support"]) #skandi-support-chat-root {
     bottom: calc(92px + env(safe-area-inset-bottom, 0px));
@@ -1456,6 +1457,9 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
   body.skandi-home-keyboard [data-skandi-key="home"] #skandi-mobile-nav-container { display: none; }
   [data-skandi-family="riaintra"] { --sk-shell-navy: #173451; }
   [data-skandi-family="altea"] { --sk-shell-navy: #142640; }
+}
+@media (max-width: 1020px) and (prefers-color-scheme: dark) {
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #0b111e; }
 }
 @media (prefers-reduced-motion: reduce) {
   #skandi-app-root { scroll-behavior: auto !important; }

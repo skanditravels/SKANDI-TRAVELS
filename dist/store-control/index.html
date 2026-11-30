@@ -565,8 +565,54 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-mobile-nav-container #staff-drawer-actions .staff-home-guide p{margin:0 0 10px}
 
 
-/* Customer navigation and menu share the same SKANDI navy. */
+/* Customer navigation uses the translucent header and footer palette. */
+#skandi-mobile-nav-container .skandi-public-bar,
+#skandi-mobile-nav-container #drawer.skandi-public-drawer {
+  --skmn-navy: #022e64;
+  --skmn-navy-gradient: linear-gradient(135deg, #011432, #022e64);
+  --skmn-accent: #005eb8;
+  --skmn-electric: #00d2ff;
+  --skmn-ink: #0f172a;
+  --skmn-muted: #475569;
+  --skmn-active: #022e64;
+  --skmn-border: rgba(2, 46, 100, .16);
+  --skmn-glass: rgba(255, 255, 255, .9);
+  --skmn-card: #fff;
+  --skmn-hover: #eef5fb;
+  --skmn-selected: #e7f3fd;
+  --skmn-drawer: linear-gradient(180deg, #f8fafc, #edf2f7);
+  --skmn-shadow: 0 12px 32px rgba(2, 46, 100, .14);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  #skandi-mobile-nav-container .skandi-public-bar,
+  #skandi-mobile-nav-container #drawer.skandi-public-drawer {
+    --skmn-ink: #f8fafc;
+    --skmn-muted: #cbd5e1;
+    --skmn-active: #a6e6ed;
+    --skmn-accent: #5fc7cf;
+    --skmn-border: rgba(226, 232, 240, .19);
+    --skmn-glass: rgba(11, 17, 30, .94);
+    --skmn-card: #111827;
+    --skmn-hover: #19263a;
+    --skmn-selected: #162e4b;
+    --skmn-drawer: linear-gradient(180deg, #0b111e, #050b14);
+    --skmn-shadow: 0 16px 40px rgba(0, 0, 0, .44);
+    color-scheme: dark;
+  }
+}
+#skandi-mobile-nav-container .skandi-public-bar::before,
+#skandi-mobile-nav-container #drawer.skandi-public-drawer::before {
+  content: "";
+  position: absolute;
+  inset: 0 22px auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--skmn-accent), var(--skmn-electric), var(--skmn-accent), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
 #skandi-mobile-nav-container .skmn.skandi-public-bar {
+  position: relative;
   height: 80px;
   min-height: 80px;
   flex: 0 0 100%;
@@ -575,21 +621,47 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   align-items: start;
   gap: 4px;
   padding: 5px 7px 12px;
-  border-top: 1px solid rgba(255,255,255,.19);
-  background: #022e64;
+  border: 1px solid var(--skmn-border);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--skmn-glass);
+  box-shadow: var(--skmn-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
 }
-#skandi-mobile-nav-container .skandi-public-bar .skmn-btn { min-height: 55px; gap: 5px; }
-#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-current="page"] {
-  color: #a6e6ed;
-  background: rgba(255,255,255,.1);
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn {
+  min-height: 55px;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--skmn-muted);
 }
-#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-current="page"] svg { stroke-width: 2.2; }
-#skandi-mobile-nav-container #overlay.skandi-public-overlay { background: rgba(0,17,38,.56); backdrop-filter: blur(2px); }
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn:hover {
+  background: var(--skmn-hover);
+  color: var(--skmn-ink);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-current="page"],
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-expanded="true"] {
+  color: var(--skmn-active);
+  background: var(--skmn-selected);
+  border-color: var(--skmn-border);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-current="page"] svg,
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-expanded="true"] svg {
+  color: inherit;
+  stroke-width: 2.2;
+}
+#skandi-mobile-nav-container #overlay.skandi-public-overlay {
+  background: rgba(15, 23, 42, .42);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
 #skandi-mobile-nav-container #drawer.skandi-public-drawer {
   width: min(384px, calc(100% - 16px));
-  background: linear-gradient(160deg,#022e64 0%,#08274d 57%,#061c38 100%);
-  border-left: 1px solid rgba(166,210,231,.32);
-  color: #fff;
+  background: var(--skmn-drawer);
+  border-left: 1px solid var(--skmn-border);
+  box-shadow: var(--skmn-shadow);
+  color: var(--skmn-ink);
 }
 #skandi-mobile-nav-container .skandi-public-drawer .drawer-head {
   align-items: start;
@@ -597,9 +669,14 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   background: transparent;
   border: 0;
 }
-#skandi-mobile-nav-container .skandi-public-drawer .eyebrow { color: #a6e6ed; font-size: 13px; letter-spacing: .08em; }
-#skandi-mobile-nav-container .skandi-public-drawer .drawer-head h2 { color: #fff; margin-top: 8px; font-size: 26px; font-weight: 700; }
-#skandi-mobile-nav-container .skandi-public-drawer #skandi-mobile-closeBtn { color: #fff; background: #123e70; border-color: #4c739b; }
+#skandi-mobile-nav-container .skandi-public-drawer .eyebrow { color: var(--skmn-accent); font-size: 13px; letter-spacing: .08em; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-head h2 { color: var(--skmn-ink); margin-top: 8px; font-size: 26px; font-weight: 700; }
+#skandi-mobile-nav-container .skandi-public-drawer #skandi-mobile-closeBtn {
+  color: var(--skmn-ink);
+  background: var(--skmn-card);
+  border-color: var(--skmn-border);
+  border-radius: 50%;
+}
 #skandi-mobile-nav-container .skandi-public-drawer #drawer-actions {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: 7px;
@@ -610,22 +687,54 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 }
 #skandi-mobile-nav-container .skandi-public-drawer .drawer-cta {
   min-height: 44px;
-  border-radius: 8px;
-  color: #062846;
-  border-color: #b5edf1;
-  background: #b5edf1;
+  border-radius: 12px;
+  color: #fff;
+  border-color: var(--skmn-navy);
+  background: var(--skmn-navy-gradient);
 }
-#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta.secondary { color: #fff; background: transparent; border-color: #5381a6; }
-#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta:hover, #skandi-mobile-nav-container .skandi-public-drawer .drawer-cta:focus-visible { background: #e1f6fe; color: #022e64; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta:hover { background: #033d82; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta.secondary {
+  color: var(--skmn-ink);
+  background: var(--skmn-card);
+  border-color: var(--skmn-border);
+}
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta.secondary:hover,
+#skandi-mobile-nav-container .skandi-public-drawer #skandi-mobile-closeBtn:hover { background: var(--skmn-hover); }
 #skandi-mobile-nav-container .skandi-public-drawer #alexandraLink { grid-column: 1 / -1; }
 #skandi-mobile-nav-container .skandi-public-drawer.chat-mode #drawer-actions { display: none; }
 #skandi-mobile-nav-container .skandi-public-drawer .drawer-scroll { padding: 0 16px max(16px, var(--safe)); }
-#skandi-mobile-nav-container .skandi-public-drawer .drawer-group { border: 0; border-top: 1px solid rgba(193,225,243,.23); }
-#skandi-mobile-nav-container .skandi-public-drawer .group-heading { min-height: 48px; padding-inline: 7px; color: #fff; }
-#skandi-mobile-nav-container .skandi-public-drawer .group-heading::after { color: #a6e6ed; }
-#skandi-mobile-nav-container .skandi-public-drawer .drawer-link { min-height: 44px; padding-inline: 13px 7px; color: #e4f2fc; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-group { border: 0; border-top: 1px solid var(--skmn-border); }
+#skandi-mobile-nav-container .skandi-public-drawer .group-heading { min-height: 48px; padding-inline: 7px; color: var(--skmn-ink); }
+#skandi-mobile-nav-container .skandi-public-drawer .group-heading::after,
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link b { color: var(--skmn-accent); }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link { min-height: 44px; padding-inline: 13px 7px; color: var(--skmn-ink); }
 #skandi-mobile-nav-container .skandi-public-drawer .drawer-link:hover, #skandi-mobile-nav-container .skandi-public-drawer .drawer-link:focus-visible,
-#skandi-mobile-nav-container .skandi-public-drawer .drawer-link[aria-current="page"] { background: #123e70; border-color: #426d95; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link[aria-current="page"] {
+  color: var(--skmn-active);
+  background: var(--skmn-selected);
+  border-color: var(--skmn-border);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn:focus-visible,
+#skandi-mobile-nav-container .skandi-public-drawer :is(button, summary, input):focus-visible {
+  outline: 2px solid var(--skmn-accent);
+  outline-offset: -2px;
+}
+#skandi-mobile-nav-container .skandi-public-drawer .chat-log { background: transparent; }
+#skandi-mobile-nav-container .skandi-public-drawer .bubble,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose input {
+  background: var(--skmn-card);
+  border-color: var(--skmn-border);
+  color: var(--skmn-ink);
+}
+#skandi-mobile-nav-container .skandi-public-drawer .bubble.mine,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose button {
+  background: var(--skmn-navy-gradient);
+  border-color: var(--skmn-navy);
+  color: #fff;
+}
+#skandi-mobile-nav-container .skandi-public-drawer #chatStatus,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose input::placeholder { color: var(--skmn-muted); }
 @media(max-width: 360px) {
   #skandi-mobile-nav-container .skandi-public-bar .skmn-btn { font-size: 13px; }
 }
@@ -1671,6 +1780,7 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
     z-index: 2100;
   }
   [data-skandi-family="public"] { --sk-shell-nav: 80px; }
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #f8fafc; }
   [data-skandi-key="home"] #skandi-app-root { background: #f4f7fa; }
   html[data-skandi-mobile-navigation] [data-skandi-key]:not([data-skandi-key="support"]) #skandi-support-chat-root {
     bottom: calc(92px + env(safe-area-inset-bottom, 0px));
@@ -1683,6 +1793,9 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
   body.skandi-home-keyboard [data-skandi-key="home"] #skandi-mobile-nav-container { display: none; }
   [data-skandi-family="riaintra"] { --sk-shell-navy: #173451; }
   [data-skandi-family="altea"] { --sk-shell-navy: #142640; }
+}
+@media (max-width: 1020px) and (prefers-color-scheme: dark) {
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #0b111e; }
 }
 @media (prefers-reduced-motion: reduce) {
   #skandi-app-root { scroll-behavior: auto !important; }
@@ -2082,7 +2195,19 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 </div>
 <div id="skandi-mobile-nav-container"><div id="overlay" class="skandi-public-overlay" aria-hidden="true"></div>
 <aside id="drawer" class="skandi-public-drawer" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
-  <div class="drawer-head"><div><img id="drawer-logo" class="drawer-logo" alt="" hidden=""><div class="eyebrow" id="drawer-brand">SKANDI TRAVELS</div><h2 id="drawer-title">Menu</h2></div><button id="skandi-mobile-closeBtn" aria-label="Close menu" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg></button></div>
+  <div class="drawer-head">
+    <div>
+      <picture>
+        <source id="drawer-logo-dark" media="(prefers-color-scheme: dark)">
+        <img id="drawer-logo" class="drawer-logo" alt="" hidden="">
+      </picture>
+      <div class="eyebrow" id="drawer-brand">SKANDI TRAVELS</div>
+      <h2 id="drawer-title">Menu</h2>
+    </div>
+    <button id="skandi-mobile-closeBtn" aria-label="Close menu" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+    </button>
+  </div>
   <div class="drawer-foot" id="drawer-actions"><button type="button" class="drawer-cta" id="searchLink">Search trips</button><button type="button" class="drawer-cta secondary" id="profileLink">My Trips</button><button type="button" class="drawer-cta secondary" id="alexandraLink">Chat with Alexandra</button></div>
   <div class="drawer-scroll" id="drawerLinks"></div>
   <div class="drawer-foot" id="staff-drawer-actions" hidden=""><details class="staff-home-guide"><summary>Add RIAINTRA to your Home Screen</summary><p>On iPhone or iPad, open the Share menu in Safari and choose Add to Home Screen. On Android, open the browser menu and choose Add to Home screen or Install, if offered.</p><p>This adds a shortcut to RIAINTRA; an internet connection and a valid staff session are still required.</p></details><button type="button" class="drawer-cta secondary" id="staffSignOut">Sign out</button></div>
@@ -2848,12 +2973,13 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
           $('drawer-brand').hidden=true;
         }
       } else {
-        const logo=config.brand?.assets?.logos?.customerFooter;
-        if(/^https:\/\//i.test(logo||'')){
+        const {customerHeader:logo,customerFooter:darkLogo}=config.brand?.assets?.logos||{};
+        if(/^https:\/\/[^\s,]+$/i.test(logo||'')){
           $('drawer-logo').src=logo;
           $('drawer-logo').alt=brand;
           $('drawer-logo').hidden=false;
           $('drawer-brand').hidden=true;
+          if(/^https:\/\/[^\s,]+$/i.test(darkLogo||''))$('drawer-logo-dark').srcset=darkLogo;
         }
       }
       renderMenu();
