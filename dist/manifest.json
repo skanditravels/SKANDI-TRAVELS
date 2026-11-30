@@ -2631,8 +2631,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "0d177b992fa4f57c84c09a231943303635877700937aed7f8c9761da6f1e6b7c",
-      "bytes": 414702
+      "sha256": "20b41f8d593d214cccbe7f0429d601bb3637b7bd6e63ad5e619aeecf1a7f0947",
+      "bytes": 417612
     },
     {
       "key": "uniformCenter",
@@ -3830,8 +3830,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
       "receiverFile": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
-      "sha256": "46776af91b8564e9af37ebc104410c520e2b0c126989c73dc58148a01ba09786",
-      "bytes": 205241
+      "sha256": "65a83e6d0bf2601113e8ea5550e593f2556ec46a0319870a09d764025ac118bf",
+      "bytes": 209234
     },
     {
       "key": "bookingFlow",

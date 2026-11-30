@@ -1345,6 +1345,19 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .hs-room-page-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(220px, .85fr); gap: 24px; align-items: center; }
 #skandi-app-root .hs-room-page-image { display: block; width: 100%; height: clamp(210px, 32vw, 360px); border-radius: 12px; object-fit: cover; }
 #skandi-app-root .hs-room-page-image-empty { display: grid; place-items: center; background: #edf2f5; color: var(--sj-muted); }
+#skandi-app-root .hs-room-gallery { display: grid; gap: 10px; min-width: 0; }
+#skandi-app-root .hs-room-gallery-figure { margin: 0; }
+#skandi-app-root .hs-room-gallery .hs-room-page-image { width: 100%; }
+#skandi-app-root .hs-room-gallery-caption { margin-top: 6px; color: var(--sj-muted); font-size: 13px; overflow-wrap: anywhere; }
+#skandi-app-root .hs-room-gallery-thumbs, #skandi-app-root .hs-room-gallery-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#skandi-app-root .hs-room-gallery-thumb {
+  width: clamp(52px, 12vw, 76px); height: 52px; padding: 2px; cursor: pointer;
+  border: 2px solid var(--sj-line); border-radius: 8px; background: #fff;
+}
+#skandi-app-root .hs-room-gallery-thumb img { width: 100%; height: 100%; border-radius: 4px; }
+#skandi-app-root .hs-room-gallery-thumb[aria-pressed="true"] { border-color: var(--sj-navy); box-shadow: inset 0 0 0 1px var(--sj-navy); }
+#skandi-app-root .hs-room-gallery button:focus-visible { outline: 3px solid #1676a5; outline-offset: 2px; }
+#skandi-app-root .hs-room-gallery-status { color: var(--sj-muted); font-size: 13px; }
 #skandi-app-root .hs-room-kicker { color: #155c79; font-size: 13px; font-weight: 800; letter-spacing: .12em; }
 #skandi-app-root .hs-room-page-copy h2 { margin: 5px 0 10px; color: var(--sj-navy); font-family: "Playfair Display", Georgia, serif; font-size: max(13px, clamp(26px, 4vw, 38px)); }
 #skandi-app-root .hs-room-hotel-name, #skandi-app-root .hs-room-page-meta { color: var(--sj-muted); }
@@ -3494,8 +3507,12 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     const gallery=rows(page.gallery).map(url=>({url:safeImage(url),meta:metadata.find(item=>item.url===url)||{}})).filter(item=>item.url);
     const roomInfo = rows(page.rooms).length
   ? `<div class="hs-room-grid">${rows(page.rooms).map(room => {
-      const image = safeImage(room.image);
       const name = display(room.name) || "Room";
+      const gallery = rows(room.gallery).flatMap(photo => {
+        const url = safeImage(photo?.url);
+        return url ? [{url, alt: display(photo.alt) || name, caption: display(photo.caption)}] : [];
+      });
+      const image = gallery[0]?.url || safeImage(room.image);
       const code = display(room.code);
       const labels = [
         display(room.roomType),
@@ -3506,8 +3523,10 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
       return `<article class="hs-room-card">
         ${image
-          ? `<div class="hs-room-media"><img src="${image}" alt="${escape(name)}" loading="lazy"></div>`
+          ? `<div class="hs-room-media"><img src="${image}" alt="${escape(gallery[0]?.alt || name)}" loading="lazy"></div>`
           : `<div class="hs-room-media is-empty" aria-label="No room image">Room image unavailable</div>`}
+        ${gallery.length ? `<template class="hs-room-gallery-data">${gallery.map(photo =>
+          `<img src="${photo.url}" alt="${escape(photo.alt)}" data-caption="${escape(photo.caption)}">`).join("")}</template>` : ""}
         <div class="hs-room-copy">
           ${code ? `<p class="hs-room-code">${escape(code)}</p>` : ""}
           <h3>${escape(name)}</h3>
@@ -3697,12 +3716,69 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     return section;
   }
 
+  function roomGallery(photos, name) {
+    const gallery = make("div", "hs-room-gallery");
+    gallery.setAttribute("role", "group");
+    gallery.setAttribute("aria-label", `${name} photos`);
+    const figure = make("figure", "hs-room-gallery-figure");
+    const main = make("img", "hs-room-page-image");
+    const caption = make("figcaption", "hs-room-gallery-caption");
+    main.loading = "lazy";
+    figure.append(main, caption);
+    gallery.append(figure);
+
+    const status = make("span", "hs-room-gallery-status");
+    status.setAttribute("role", "status");
+    const thumbnails = photos.map((photo, index) => {
+      const button = make("button", "hs-room-gallery-thumb");
+      button.type = "button";
+      button.setAttribute("aria-label", `Show photo ${index + 1} of ${photos.length} · ${photo.alt}`);
+      const thumbnail = make("img", "");
+      thumbnail.src = photo.src;
+      thumbnail.alt = "";
+      thumbnail.loading = "lazy";
+      button.append(thumbnail);
+      button.addEventListener("click", () => show(index));
+      return button;
+    });
+
+    let current = 0;
+    function show(index) {
+      current = (index + photos.length) % photos.length;
+      const photo = photos[current];
+      main.src = photo.src;
+      main.alt = photo.alt;
+      caption.textContent = photo.dataset.caption;
+      caption.hidden = !caption.textContent;
+      status.textContent = `Photo ${current + 1} of ${photos.length}`;
+      thumbnails.forEach((button, i) => button.setAttribute("aria-pressed", String(i === current)));
+    }
+
+    if (photos.length > 1) {
+      const strip = make("div", "hs-room-gallery-thumbs");
+      strip.append(...thumbnails);
+      const controls = make("div", "hs-room-gallery-controls");
+      const previous = make("button", "sj-button", "Previous");
+      const next = make("button", "sj-button", "Next");
+      previous.type = next.type = "button";
+      previous.setAttribute("aria-label", "Previous room photo");
+      next.setAttribute("aria-label", "Next room photo");
+      previous.addEventListener("click", () => show(current - 1));
+      next.addEventListener("click", () => show(current + 1));
+      controls.append(previous, status, next);
+      gallery.append(strip, controls);
+    }
+    show(0);
+    return gallery;
+  }
+
   function enhance(card) {
     if (!(card instanceof HTMLElement) || card.dataset.roomEnhanced === "true") return;
 
     const name = text(card.querySelector(".hs-room-copy h3")?.textContent) || "Room";
     const meta = card.querySelector(".hs-room-meta");
     const image = card.querySelector(".hs-room-media img");
+    const photos = [...(card.querySelector(".hs-room-gallery-data")?.content.querySelectorAll("img") || [])];
     const imageFallback = card.querySelector(".hs-room-media.is-empty");
     const description = [...card.querySelectorAll(".hs-room-copy > p:not(.hs-room-code):not(.hs-room-meta)")];
     const features = card.querySelector(".hs-room-copy ul");
@@ -3712,7 +3788,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     const summary = make("summary", "hs-room-summary");
     if (image) {
       const thumbnail = image.cloneNode(true);
-      thumbnail.alt = `${name} room`;
+      thumbnail.alt = "";
       thumbnail.className = "hs-room-thumbnail";
       summary.append(thumbnail);
     } else {
@@ -3725,9 +3801,10 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
     const page = make("div", "hs-room-page");
     const hero = make("header", "hs-room-page-hero");
-    if (image) {
+    if (photos.length) {
+      hero.append(roomGallery(photos, name));
+    } else if (image) {
       const heroImage = image.cloneNode(true);
-      heroImage.alt = `${name} at the hotel`;
       heroImage.className = "hs-room-page-image";
       hero.append(heroImage);
     } else if (imageFallback) {
