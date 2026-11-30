@@ -1271,7 +1271,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root .sj-controls { margin-top: 12px; }
 }
 
-#skandi-app-root .hs-page { padding-bottom: clamp(24px, 5vw, 64px); }
+ #skandi-app-root .hs-page { padding-bottom: clamp(24px, 5vw, 64px); }
 #skandi-app-root .hs-page img { max-width: 100%; }
 #skandi-app-root .hs-page .hs-unavailable { margin: 0; color: var(--sj-muted); }
 #skandi-app-root .hs-page :is(#hotelDirectory, .hs-detail) { margin-top: 14px; }
@@ -1309,7 +1309,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .hs-room-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
 #skandi-app-root .hs-room-media.is-empty { padding: 16px; text-align: center; }
 #skandi-app-root .hs-room-copy { padding: 14px; }
-#skandi-app-root .hs-room-copy h3 { margin: 0 0 6px; color: var(--sj-navy); font-size: 18px; } 
+#skandi-app-root .hs-room-copy h3 { margin: 0 0 6px; color: var(--sj-navy); font-size: 18px; }
 #skandi-app-root .hs-room-copy p { margin: 7px 0; }
 #skandi-app-root .hs-room-code { color: var(--sj-muted); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 #skandi-app-root .hs-room-meta { color: var(--sj-muted); font-size: 13px; }
@@ -1328,10 +1328,40 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .hs-page .hs-check { display: flex; align-items: center; min-height: 44px; gap: 7px; }
 #skandi-app-root #hotelBook { justify-self: start; }
 #skandi-app-root #hotelOriginField { width: min(380px, 100%); }
+/* Expandable, accessible room cards and their room-detail modules. */
+#skandi-app-root .hs-room-card { padding: 0; }
+#skandi-app-root .hs-room-summary { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 12px; list-style: none; cursor: pointer; }
+#skandi-app-root .hs-room-summary::-webkit-details-marker { display: none; }
+#skandi-app-root .hs-room-summary:focus-visible { outline: 3px solid #1676a5; outline-offset: -3px; }
+#skandi-app-root .hs-room-thumbnail { width: 88px; height: 70px; border-radius: 8px; object-fit: cover; }
+#skandi-app-root .hs-room-thumbnail-empty { display: grid; place-items: center; padding: 6px; background: #edf2f5; color: var(--sj-muted); font-size: 13px; text-align: center; }
+#skandi-app-root .hs-room-summary-copy { display: grid; gap: 5px; min-width: 0; }
+#skandi-app-root .hs-room-summary-copy strong { color: var(--sj-navy); font-size: 17px; }
+#skandi-app-root .hs-room-summary-meta { color: var(--sj-muted); font-size: 13px; font-weight: 500; }
+#skandi-app-root .hs-room-open-label { color: #155c79; font-size: 13px; font-weight: 700; }
+#skandi-app-root .hs-room[open] { grid-column: 1 / -1; border-color: #9abac9; box-shadow: 0 10px 28px rgba(17, 48, 69, .1); }
+#skandi-app-root .hs-room[open] .hs-room-summary { border-bottom: 1px solid var(--sj-line); background: #f7fafb; }
+#skandi-app-root .hs-room-page { display: grid; gap: 18px; padding: clamp(14px, 3vw, 26px); }
+#skandi-app-root .hs-room-page-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(220px, .85fr); gap: 24px; align-items: center; }
+#skandi-app-root .hs-room-page-image { display: block; width: 100%; height: clamp(210px, 32vw, 360px); border-radius: 12px; object-fit: cover; }
+#skandi-app-root .hs-room-page-image-empty { display: grid; place-items: center; background: #edf2f5; color: var(--sj-muted); }
+#skandi-app-root .hs-room-kicker { color: #155c79; font-size: 13px; font-weight: 800; letter-spacing: .12em; }
+#skandi-app-root .hs-room-page-copy h2 { margin: 5px 0 10px; color: var(--sj-navy); font-family: "Playfair Display", Georgia, serif; font-size: max(13px, clamp(26px, 4vw, 38px)); }
+#skandi-app-root .hs-room-hotel-name, #skandi-app-root .hs-room-page-meta { color: var(--sj-muted); }
+#skandi-app-root .hs-room-module { padding: 18px; border: 1px solid var(--sj-line); border-radius: 12px; background: #fff; }
+#skandi-app-root .hs-room-module-title { margin: 0 0 10px !important; color: var(--sj-navy) !important; font-size: 18px !important; }
+#skandi-app-root .hs-room-description p { margin: 6px 0; }
+#skandi-app-root .hs-room-amenities { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 8px 20px; margin: 0 !important; padding-inline-start: 20px; }
+#skandi-app-root .hs-room-facts { margin-top: 0 !important; }
+#skandi-app-root .hs-room-booking-note { padding: 12px 15px; border-radius: 9px; background: #edf4f8; color: var(--sj-navy); }
 @media (max-width: 520px) {
   #skandi-app-root .hs-filters { grid-template-columns: minmax(0, 1fr); }
   #skandi-app-root .hs-detail .sj-controls button { flex: 1 1 auto; }
   #skandi-app-root .hs-room summary small { display: block; margin-inline-start: 0; }
+  #skandi-app-root .hs-room-summary { grid-template-columns: 68px minmax(0, 1fr); gap: 10px; }
+  #skandi-app-root .hs-room-thumbnail { width: 68px; height: 58px; }
+  #skandi-app-root .hs-room-open-label { grid-column: 2; }
+  #skandi-app-root .hs-room-page-hero { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
@@ -1686,6 +1716,7 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
       </section>
     </div>
   </main>
+  
   
 
 
@@ -3646,6 +3677,117 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   booted=true;
   load();
   const bootstrapRetry=setInterval(()=>{if(!pending||!find("hotelContent").hidden||!retry.hidden){clearInterval(bootstrapRetry);return;}post("HOTEL_SEARCH_READY",{settings},pending);},1500);
+})();
+
+(() => {
+  const hotelDetail = document.getElementById("hotelDetail");
+  if (!hotelDetail) return;
+
+  const text = value => String(value ?? "").trim();
+  const make = (tag, className, value) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (value !== undefined) node.textContent = value;
+    return node;
+  };
+
+  function module(title, body) {
+    const section = make("section", "hs-room-module");
+    section.append(make("h3", "hs-room-module-title", title), body);
+    return section;
+  }
+
+  function enhance(card) {
+    if (!(card instanceof HTMLElement) || card.dataset.roomEnhanced === "true") return;
+
+    const name = text(card.querySelector(".hs-room-copy h3")?.textContent) || "Room";
+    const meta = card.querySelector(".hs-room-meta");
+    const image = card.querySelector(".hs-room-media img");
+    const imageFallback = card.querySelector(".hs-room-media.is-empty");
+    const description = [...card.querySelectorAll(".hs-room-copy > p:not(.hs-room-code):not(.hs-room-meta)")];
+    const features = card.querySelector(".hs-room-copy ul");
+
+    const room = make("details", "hs-room hs-room-card");
+    room.dataset.roomEnhanced = "true";
+    const summary = make("summary", "hs-room-summary");
+    if (image) {
+      const thumbnail = image.cloneNode(true);
+      thumbnail.alt = `${name} room`;
+      thumbnail.className = "hs-room-thumbnail";
+      summary.append(thumbnail);
+    } else {
+      summary.append(make("span", "hs-room-thumbnail hs-room-thumbnail-empty", "Room photo unavailable"));
+    }
+    const summaryCopy = make("span", "hs-room-summary-copy");
+    summaryCopy.append(make("strong", "", name));
+    if (meta) summaryCopy.append(make("span", "hs-room-summary-meta", text(meta.textContent)));
+    summary.append(summaryCopy, make("span", "hs-room-open-label", "View room details"));
+
+    const page = make("div", "hs-room-page");
+    const hero = make("header", "hs-room-page-hero");
+    if (image) {
+      const heroImage = image.cloneNode(true);
+      heroImage.alt = `${name} at the hotel`;
+      heroImage.className = "hs-room-page-image";
+      hero.append(heroImage);
+    } else if (imageFallback) {
+      hero.append(make("div", "hs-room-page-image hs-room-page-image-empty", "Room photo unavailable"));
+    }
+    const heroCopy = make("div", "hs-room-page-copy");
+    heroCopy.append(
+      make("p", "hs-room-kicker", "ROOM DETAILS"),
+      make("h2", "", name),
+      make("p", "hs-room-hotel-name", text(document.getElementById("hotelTitle")?.textContent))
+    );
+    if (meta) heroCopy.append(make("p", "hs-room-page-meta", text(meta.textContent)));
+    hero.append(heroCopy);
+    page.append(hero);
+
+    if (description.length) {
+      const copy = make("div", "hs-room-description");
+      description.forEach(paragraph => copy.append(make("p", "", text(paragraph.textContent))));
+      page.append(module("About this room", copy));
+    }
+
+    if (features?.children.length) {
+      const amenities = make("ul", "hs-room-amenities");
+      [...features.children].forEach(item => amenities.append(make("li", "", text(item.textContent))));
+      page.append(module("Room amenities", amenities));
+    }
+
+    if (meta || card.querySelector(".hs-room-code")) {
+      const facts = make("dl", "hs-room-facts");
+      const code = text(card.querySelector(".hs-room-code")?.textContent);
+      if (code) {
+        const item = make("div", "");
+        item.append(make("dt", "", "Room code"), make("dd", "", code));
+        facts.append(item);
+      }
+      if (meta) {
+        const item = make("div", "");
+        item.append(make("dt", "", "Room details"), make("dd", "", text(meta.textContent)));
+        facts.append(item);
+      }
+      page.append(module("At a glance", facts));
+    }
+
+    const bookingNote = make("p", "hs-room-booking-note", "Check dates and availability using the hotel booking form above. Room availability is confirmed by the booking search.");
+    page.append(bookingNote);
+
+    room.append(summary, page);
+    card.replaceWith(room);
+    room.addEventListener("toggle", () => {
+      if (room.open) room.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function enhanceAll() {
+    hotelDetail.querySelectorAll(".hs-room-card").forEach(enhance);
+  }
+
+  enhanceAll();
+  const observer = new MutationObserver(enhanceAll);
+  observer.observe(hotelDetail, { childList: true, subtree: true });
 })();
 
 
