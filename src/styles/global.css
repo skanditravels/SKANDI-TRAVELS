@@ -119,7 +119,7 @@ div:has(> .skandi-alexandra-host) {
   .skandi-alexandra-host-open { width: 100% !important; }
 }
 @layer skandi-form-size {
-  input:not([type="hidden"]), select, textarea, [role="textbox"][contenteditable="true"] {
+  input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"] {
     font-size: max(16px, 1em) !important;
   }
 }
