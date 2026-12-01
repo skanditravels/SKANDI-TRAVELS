@@ -93,8 +93,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "b59f090f292c2340e6838ea1a6b3c52cdb86053a02a03faf907fadc15376ce55",
-      "bytes": 442092
+      "sha256": "624d4e1076cb3c3bcaa2a8b728243c0ce9856ad0fa06bc9f10f2f58b4a5a4358",
+      "bytes": 442394
     },
     {
       "key": "search",

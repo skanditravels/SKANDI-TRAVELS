@@ -2281,6 +2281,14 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
     height: var(--skandi-visible-height, 100dvh) !important;
   }
 }
+@media (max-width: 1020px) and (pointer: coarse) {
+  @layer skandi-form-size {
+    /* Give the embedded search fields room above Safari's focus-zoom threshold. */
+    #skandi-home-content #search-tabs :is(input[type="text"], select) {
+      font-size: max(13px, max(18px, 1em)) !important;
+    }
+  }
+}
 @media (max-width: 550px) {
   #skandi-home-content .search-route { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   #skandi-home-content #panel-holidays .search-route > .field:is(:first-child, :last-child) { padding-left: 9px; padding-right: 53px; }
