@@ -103,3 +103,13 @@
   .hs-room-open-label { grid-column: 2; }
   .hs-room-page-hero { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+
+.hs-unavailable p { margin: 0 0 10px; }
+.hs-bookability { margin: 0; color: var(--sj-muted); font-size: .875rem; }
+.hs-filters .hs-check { min-height: 44px; align-self: end; display: flex; align-items: center; }
+.hs-filters .hs-check input { min-height: 0; width: 1.2rem; height: 1.2rem; }
+.hs-filters [hidden] { display: none !important; }
+.hs-room-media.is-empty { aspect-ratio: auto; min-height: 48px; }
+@media (min-width: 900px) {
+  .hs-filters { grid-template-columns: minmax(155px, 1fr) repeat(3, minmax(110px, 175px)); }
+}

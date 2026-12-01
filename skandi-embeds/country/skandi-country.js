@@ -74,6 +74,38 @@ function showView(view, move=false) {
   if(move)$("countryViews").scrollIntoView({block:"start"});
   resize();
 }
+const planningCopy={
+  EN:["Getting there","Airport guide"],
+  SV:["Så tar du dig hit","Flygplatsguide"],
+  NO:["Slik kommer du hit","Flyplassguide"],
+  DA:["Sådan kommer du hertil","Lufthavnsguide"],
+  FI:["Saapuminen","Lentoasemaopas"],
+  DE:["Anreise","Flughafenführer"],
+  ES:["Cómo llegar","Guía del aeropuerto"],
+  "FR-FR":["Comment venir","Guide de l’aéroport"],
+  "FR-CA":["Comment s’y rendre","Guide de l’aéroport"],
+  TH:["การเดินทาง","คู่มือสนามบิน"]
+};
+function renderArrivalGuides(airports=[]){
+  const [title,linkText]=planningCopy[settings.language]||planningCopy.EN;
+  $("countryArrivalsTitle").textContent=title;
+  const items=[...new Map(airports.filter(a=>/^[A-Z]{3}$/.test(a.iata)).map(a=>[a.iata,a])).values()];
+  $("countryArrivalGuides").replaceChildren(...items.map(airport=>{
+    const card=document.createElement("article");
+    card.className="sj-card country-airport-card";
+    const label=document.createElement("h3");
+    label.textContent=airport.name||airport.iata;
+    const city=document.createElement("p");
+    city.textContent=[airport.iata,airport.city].filter(Boolean).join(" · ");
+    const query=new URLSearchParams({section:"airports",item:airport.iata});
+    const link=breadcrumbLink((routes.travelInfo||"/travel-info")+"?"+query,linkText);
+    link.className="sj-button";
+    link.setAttribute("aria-label",linkText+" · "+label.textContent);
+    card.append(label,city,link);
+    return card;
+  }));
+  $("countryArrivals").hidden=!items.length;
+}
 function renderPage(data) {
   page=data;
   $("countryMain").hidden=false;
@@ -103,13 +135,15 @@ function renderPage(data) {
   $("countryAbout").hidden=!["facts","introCopy","signatureCopy","storyGrid"].some(id=>$(id).children.length);
   $("regions").hidden=!data.regions?.length;
   $("regionGrid").innerHTML=(data.regions||[]).map(place=>{
-    const image=imageUrl(place.image),description=shortCopy(place.description,180);
+    const image=imageUrl(place.image),copy=shortCopy(place.description,180);
+    const description=/^(?:Explore|Discover) .+ with SKANDI Travels[.!]?$/i.test(copy)?"":copy;
     return `<article class="sj-card region-card">${image?`<img class="sj-card-img" src="${esc(image)}" alt="" loading="lazy">`:""}<div class="region-content">
       <h3>${esc(place.name)}</h3>${description?`<p>${esc(description)}</p>`:""}
       <div class="sj-actions">${place.path?`<button class="sj-button primary" data-nav="${esc(place.path)}" type="button" aria-label="${esc(t("country.explore")+" "+place.name)}">${esc(t("country.explore"))}</button>`:""}
       ${place.hotelsPath&&place.hotelCount!==0?`<button class="sj-button" data-nav="${esc(place.hotelsPath)}" type="button" aria-label="${esc(t("country.hotels")+" · "+place.name)}">${esc(t("country.hotels"))}</button>`:""}</div>
     </div></article>`;
   }).join("");
+  renderArrivalGuides(data.arrivalAirports);
   $("dealsTitle").textContent=token(t("country.demo.hero"),{country:data.name});
   $("weatherCopy").textContent=data.weather||"";
   renderClimate(data.climate||[]);
@@ -119,7 +153,7 @@ function renderPage(data) {
   ).join("");
   $("inspireGrid").innerHTML=(data.inspiration||[]).map(item=>{
     const image=imageUrl(item.image);
-    return `<article class="sj-card inspire-card">${image?`<img class="sj-card-img" src="${esc(image)}" alt="" loading="lazy">`:""}<div class="inspire-body"><h3>${esc(item.title)}</h3><button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.read"))}</button></div></article>`;
+    return `<article class="sj-card inspire-card">${image?`<img class="sj-card-img" src="${esc(image)}" alt="" loading="lazy">`:""}<div class="inspire-body"><h3>${esc(item.title)}</h3>${item.path?`<button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.read"))}</button>`:""}</div></article>`;
   }).join("");
   $("airlineGrid").innerHTML=(data.airlines||[]).map(item=>
     `<article class="sj-card airline"><h3>${esc(item.name)}</h3>${item.summary?`<p>${esc(shortCopy(item.summary))}</p>`:""}<button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.viewFlights"))}</button></article>`

@@ -169,6 +169,7 @@ function publicHelpTopics(){return arr(DATA.helpCenter?.topics).filter(x=>!isSpe
 function publicArticles(){return arr(DATA.articles).filter(x=>!isSpecialAssistanceContent(x))}
 
 const TRAVEL_TOOLS=[
+  {id:"flight-status",title:"Flight status",sub:"Look up a flight or see airport arrivals and departures.",keywords:"flight tracker number arrivals departures delay airport board",icon:"aircraft"},
   {id:"baggage",title:"Baggage allowance",sub:"Compare allowances by airline and fare.",keywords:"bag carry on checked luggage weight suitcase",icon:"bag"},
   {id:"requirements",title:"Passport & entry requirements",sub:"Check passport and entry rules for your journey.",keywords:"visa travel requirements nationality transit immigration documents",icon:"passport"},
   {id:"assistance",title:"Special assistance",sub:"Arrange help with mobility, accessibility or medical needs.",keywords:"accessibility wheelchair oxygen service animal disability",icon:"help"},
@@ -215,6 +216,15 @@ function renderJourneyFilter(){
   if(!groups.some(group=>text(group.id||group.groupId)===STATE.activeJourneyGroup))STATE.activeJourneyGroup="";
   select.value=STATE.activeJourneyGroup;
 }
+function renderJourneyStages(){
+  const host=$("tiJourneyStages"), groups=journeyGroups();
+  $("tiJourney").hidden=!groups.length;
+  host.innerHTML=groups.map(group=>{
+    const id=text(group.id||group.groupId);
+    const active=STATE.activeLibrary==="faq"&&STATE.activeJourneyGroup===id;
+    return `<button type="button" data-journey-stage="${esc(id)}" aria-controls="tiDirectoryList" aria-pressed="${active}">${esc(group.title)}</button>`;
+  }).join("");
+}
 function filterDefinitions(){
   return [{key:"faq",title:"Travel help"},...LIBRARIES.map(d=>({key:d.key,title:d.short}))];
 }
@@ -226,6 +236,7 @@ function setLibrary(key,scroll=false){
   $("tiDirectoryHeading").textContent=key==="faq"?"Travel help":libraryDef(key).title;
   $("tiFilterTabs").querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
   renderJourneyFilter();
+  renderJourneyStages();
   renderDirectory();
   if(scroll){
     $("tiDirectoryHeading").focus({preventScroll:true});
@@ -452,6 +463,15 @@ function guideEntryHtml(entry){
   if(!title&&!body&&!link&&!rows.length)return "";
   return `<div class="ti-guide-entry">${title?`<strong>${esc(title)}</strong>`:""}${body&&body!==title?`<p class="ti-guide-copy">${esc(body)}</p>`:""}${factsHtml(rows)}${link?`<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(title?`Visit ${title} website`:"Visit website")} ${icon("external")}</a>`:""}</div>`;
 }
+function guideLinkHtml(item){
+  const section=libraryDef(item._library)?.key;
+  const key=section==="airlines"||section==="airports"?itemCode(item)||item.id:item.slug||item.id||itemCode(item);
+  if(!section||!key)return "";
+  const query=new URLSearchParams({section,item:key});
+  const url=new URL("/travel-info?"+query,"https://www.skanditravels.com");
+  return `<details class="ti-guide-share"><summary>Share guide</summary><label>Guide link<input type="url" readonly value="${esc(url.href)}"></label></details>`;
+}
+
 function guideHeaderHtml(x,{subtitle="",image=itemHeroUrl(x),logo="",showGuide=false}={}){
   const website=safeExternal(x.website),contact=safeExternal(x.contactUrl);
   const path=[x.path,x.actionTarget,x.pageUrl].map(text).find(safeInternal);
@@ -464,6 +484,7 @@ function guideHeaderHtml(x,{subtitle="",image=itemHeroUrl(x),logo="",showGuide=f
     <div class="ti-guide-header-copy">${logo?`<img class="ti-guide-logo" src="${esc(logo)}" alt="" referrerpolicy="no-referrer">`:""}
       <div><h1>${esc(itemTitle(x))}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:""}</div>
       ${links?`<div class="ti-guide-links">${links}</div>`:""}
+      ${guideLinkHtml(x)}
     </div>
     ${image?`<img class="ti-guide-header-image" src="${esc(image)}" alt="" referrerpolicy="no-referrer">`:""}
   </header>`;
@@ -1442,6 +1463,10 @@ function renderAirportDetail(x){
   mount.innerHTML=`
     <div class="ti-guide ti-airport-experience ti-airport-guide" data-airport-code="${esc(iata)}">
       ${guideHeaderHtml(a,{subtitle:uniq([tiAirportIata(a),a.city,tiCountryName(a.country,STATE.swedaviaLanguage)]).join(" · "),logo:itemLogoUrl(a)})}
+      ${iata?`<div class="ti-airport-quick-actions" aria-label="Airport flight boards">
+        <button type="button" class="ti-btn ti-btn-primary" data-airport-board="departures">Departures</button>
+        <button type="button" class="ti-btn ti-btn-light" data-airport-board="arrivals">Arrivals</button>
+      </div>`:""}
       <nav class="ti-guide-filter ti-guide-tabs" role="tablist" aria-label="${esc(itemTitle(a))} airport information">
         ${tabs.map(tab=>`<button id="tiAirportTab-${tab.id}" type="button" role="tab" data-airport-tab="${tab.id}" aria-controls="tiAirportPanel-${tab.id}" aria-selected="${tab.id===active}" tabindex="${tab.id===active?0:-1}"><span aria-hidden="true">${icon(AIRPORT_TAB_ICONS[tab.id])}</span><span data-ti-tab-label>${esc(tab.label)}</span></button>`).join("")}
       </nav>
@@ -1449,6 +1474,9 @@ function renderAirportDetail(x){
       ${guideSupportHtml()}
     </div>`;
   tiBindAirportDetail(x);
+  mount.querySelectorAll("[data-airport-board]").forEach(button=>{
+    button.addEventListener("click",()=>post("TRAVEL_INFO_AIRPORT_SCHEDULE",{iata,boardType:button.dataset.airportBoard}));
+  });
   bindDetailInteractions(x);
   mount.querySelectorAll(".ti-guide-fold > summary").forEach(summary=>{
     if(openSections.has(summary.textContent))summary.parentElement.open=true;
@@ -1627,6 +1655,7 @@ function renderAirlineDetail(x){
       <div class="ti-airline-links">${links.map(([label,url])=>{const href=safeExternal(url);if(!href||seen.has(href))return "";seen.add(href);return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ${icon("external")}</a>`}).join("")}</div>
     </header>
     ${carrier}
+    ${guideLinkHtml(x)}
     <div class="ti-section-nav-wrap"><nav class="ti-section-nav" data-mode="airline-tabs" role="tablist" aria-label="${esc(name)} travel information">${tabs.map(tab=>`<button id="tiAirlineTab-${tab.id}" class="ti-section-link" type="button" role="tab" data-airline-tab="${tab.id}" aria-controls="tiAirlinePanel-${tab.id}" aria-selected="${tab.id===active}" tabindex="${tab.id===active?0:-1}">${esc(tab.label)}</button>`).join("")}</nav></div>
     ${tabs.map(tab=>`<div id="tiAirlinePanel-${tab.id}" class="ti-airline-panel" data-airline-panel="${tab.id}" role="tabpanel" aria-labelledby="tiAirlineTab-${tab.id}"${tab.id===active?"":" hidden"}>${tab.content}</div>`).join("")}
   </div>`;
@@ -1747,6 +1776,7 @@ function bindDetailInteractions(x){
     btn.addEventListener("keydown",event=>{if(event.key!=="ArrowRight"&&event.key!=="ArrowLeft"&&event.key!=="Home"&&event.key!=="End")return;const tabs=[...root.querySelectorAll("[data-airline-tab]")];if(!tabs.length)return;event.preventDefault();const index=tabs.indexOf(btn);const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:(index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();activateAirlineTab(tabs[next].dataset.airlineTab,x,false)})
   });
   root.querySelectorAll("[data-detail-action]").forEach(btn=>btn.addEventListener("click",()=>{const action=btn.dataset.detailAction;if(action==="alexandra")post("TRAVEL_INFO_OPEN_ALEXANDRA",{context:{title:itemTitle(x),library:x._library||""}});else openAction(action)}));
+  root.querySelector(".ti-guide-share input")?.addEventListener("focus",event=>event.target.select());
   root.querySelectorAll("[data-detail-path]").forEach(btn=>btn.addEventListener("click",()=>{if(safeInternal(btn.dataset.detailPath))post("TRAVEL_INFO_NAVIGATE",{path:btn.dataset.detailPath})}))
 }
 
@@ -1821,7 +1851,8 @@ function tiOpenBaggageFinder() {
 }
 
 function openAction(action){
-  if(action==="baggage"){
+  if(action==="flight-status")post("TRAVEL_INFO_NAVIGATE",{path:"/travel-info/flight-status"});
+  else if(action==="baggage"){
     const guide=publicHelpTopics().find(item=>travelTopicId(item)==="baggage");
     if(guide)openDetail(normalizeContentItem(guide,"faq"));else tiOpenBaggageFinder();
   }
@@ -1960,6 +1991,15 @@ document.addEventListener("keydown",e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openSearch()}
 });
 
+$("tiJourneyStages").addEventListener("click",event=>{
+  const button=event.target.closest("[data-journey-stage]");
+  if(!button)return;
+  const wasSelected=STATE.activeLibrary==="faq"&&STATE.activeJourneyGroup===button.dataset.journeyStage;
+  STATE.activeLibrary="faq";
+  STATE.activeJourneyGroup=wasSelected?"":button.dataset.journeyStage;
+  STATE.visibleCount=PAGE_SIZE;
+  setLibrary("faq",true);
+});
 $("tiHeroSearchForm").addEventListener("submit",e=>{e.preventDefault();openSearch($("tiHeroSearch").value)});
 $("tiHeroSearch").addEventListener("click",()=>openSearch($("tiHeroSearch").value));
 $("tiSearchInput").addEventListener("input",e=>{STATE.searchQuery=e.target.value;STATE.searchCursor=0;renderSearchResults()});
@@ -1979,6 +2019,7 @@ $("tiFilterTabs").addEventListener("click",event=>{
 $("tiJourneyFilter").addEventListener("change",event=>{
   STATE.activeJourneyGroup=event.target.value;
   STATE.visibleCount=PAGE_SIZE;
+  renderJourneyStages();
   renderDirectory();
 });
 document.addEventListener("click",e=>{const action=e.target.closest("[data-action]");if(action)openAction(action.dataset.action)});

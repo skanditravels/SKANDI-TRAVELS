@@ -3827,3 +3827,43 @@ body{background:#fff;color:var(--hybrid-text)}
 .ti-topic-picker{display:grid;gap:6px;max-width:430px;margin:12px 0;color:inherit}
 .ti-topic-picker select{width:100%;min-height:44px;padding:8px;border:1px solid #b8c9d8;border-radius:6px;background:#fff;color:#10294a}
 #tiTopicReferenceResult{display:grid;gap:8px}
+
+/* Journey shortcuts and shareable guides */
+.ti-find {
+  background: radial-gradient(ellipse at 100% 0%, #17516f, transparent 65%), #082644;
+  border-bottom: 1px solid #4e9cbc;
+}
+.ti-find-tools { gap: 8px; }
+.ti-find-tools button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid #ffffff36;
+  border-radius: 12px;
+  background: #ffffff0d;
+}
+.ti-journey { padding-top: 24px; }
+.ti-journey h2 { margin: 0 0 10px; font-size: clamp(1.1rem, 2.8vw, 1.35rem); color: #102c4e; }
+#tiJourneyStages { display: flex; flex-wrap: wrap; gap: 8px; }
+#tiJourneyStages button {
+  padding: 8px 13px;
+  min-height: 44px;
+  border: 1px solid #ccdbe7;
+  border-radius: 999px;
+  color: #123858;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+#tiJourneyStages button[aria-pressed="true"] { color: #fff; background: #123858; border-color: #123858; }
+#tiJourneyStages button:focus-visible { outline: 3px solid #1480a2; outline-offset: 3px; }
+.ti-guide-share { margin-block: 10px; color: inherit; }
+.ti-guide-share summary { width: fit-content; min-height: 44px; padding-block: 9px; cursor: pointer; }
+.ti-guide-share label { display: grid; gap: 5px; max-width: 38rem; }
+.ti-guide-share input { width: 100%; min-width: 0; padding: 9px 12px; border: 1px solid #ccdbe7; border-radius: 8px; background: #fff; color: #123858; font: inherit; }
+@media (max-width: 520px) {
+  .ti-journey { padding-top: 18px; }
+  #tiJourneyStages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #tiJourneyStages button { border-radius: 10px; }
+}
+.ti-airport-quick-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 12px; }

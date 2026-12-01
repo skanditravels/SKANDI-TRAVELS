@@ -117,12 +117,16 @@ test('a retained Wix hotel embed opens a property even when the link emits no lo
   const title=w.document.getElementById('hotelTitle');
   assert.equal(title.textContent,'Hotels in Stockholm');
   const link=w.document.querySelector('#hotelCards a').dataset.path;
+  const filter=w.document.getElementById('hotelFilter');
+  filter.value='Scandic';
+  filter.dispatchEvent(new w.Event('input'));
   await send({type:'HOTEL_SEARCH_NAVIGATE',payload:{path:link}});
   await Promise.all(requests.splice(0));
   assert.equal(title.textContent,'Scandic Continental');
   assert.equal(w.document.getElementById('hotelDirectory').hidden,true);
   assert.equal(messages.at(-1).type,'HOTEL_DETAIL_DATA');
   assert.equal(navigated.searchParams.get('hotelId'),'scc');
+  assert.match(w.document.getElementById('hotelAlternative').textContent,/Browse stays in this area/);
   const openedMessages=messages.length;
   change({path:listPath.slice(1).split('/'),query:Object.fromEntries(navigated.searchParams)});
   assert.equal(messages.length,openedMessages);
@@ -131,6 +135,7 @@ test('a retained Wix hotel embed opens a property even when the link emits no lo
   assert.equal(title.textContent,'Hotels in Stockholm');
   assert.equal(w.document.getElementById('hotelDirectory').hidden,false);
   assert.equal(w.document.querySelector('#hotelCards a').dataset.path,link);
+  assert.equal(filter.value,'Scandic');
   const count=messages.length;
   change({path:listPath.slice(1).split('/'),query:{...listQuery,ref:'campaign'}});
   assert.equal(messages.length,count);
