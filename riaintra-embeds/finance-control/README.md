@@ -1,4 +1,222 @@
+# Finance Control
 
+## Current build and Wix installation
+
+- Staff route `/riaintra/success-factors/finance-control`.
+- Wix controller `src/pages/Finance Control.gboi3.js`, with HTML component `#corporateFinanceEmbed`.
+- The canonical source triplet is `skandi-finance-control.html`, `skandi-finance-control.css`, and `skandi-finance-control.js` in this directory.
+- After the build publishes `dist/finance-control/index.html` and its manifest entry, use the complete generated `skandi-finance-control.receiver.html` in the existing Wix HTML component. Preserve the component ID and install the receiver only if the universal receiver is absent.
+- Publish through Wix and check the route as an authorized staff member. The backend still checks the staff session and application permission.
+
+## Change log
+
+- 2026-12-01 — Registered the existing route, controller, and source triplet with the RIAINTRA compiler. Finance receipts and PDFs use HTTPS links, with Open and Print available in a new tab. The original import and version notes below are retained for history.
+
+---
+
+# SKANDI INFO / LOG — Corporate Finance Control V12
+
+- Source identity: `/HTML_REF/riaintra/Finance Control.md`.
+- Wix controller: `/src/pages/Finance Control.gboi3.js`.
+- HTML element: `#corporateFinanceEmbed`.
+- Child source: `SKANDI_CORPORATE_FINANCE_CONTROL`; parent source: `SKANDI_WIX_PARENT`.
+- Canonical backend: `/src/backend/SKANDI_CORE/financeControl.web.js` → `financeControl.js` → `supabaseServer.js`.
+- Status: **STATICALLY VERIFIED — REQUIRES LIVE TEST**.
+- The previous page controller mixed HR/Payroll legacy namespaces, `public/internalHtmlBridge`, and a missing/non-V12 `backend/corporateFinance` import. This replacement removes those dependencies.
+- The web facade intentionally uses direct named `webMethod(...)` declarations only to avoid the class of Wix proxy failures that surface as `(0, s.someFunction) is not a function`.
+- Read-only schema verification on 2026-10-14 confirmed the finance/commerce/operations sources used by this version: `finance_ledger_entries`, `invoices`, `invoice_payments`, `expenses`, `sales_receipts`, `storefront_orders`, `payment_events`, `altea_bookings`, `altea_booking_components`, `tour_activity_inventory`, `airport_transfers`, payroll tables, `employee_tax_profiles`, and finance document definitions.
+- Existing data is adapted into the Finance Control UI view-model; no duplicate finance tables were created.
+- Unsupported UI mutations whose canonical storage contract is not present in the verified schema are rejected with an explicit error instead of reporting false success.
+- No assertion is made that every jurisdictional tax/legal rule is automatically encoded. Existing tax profiles, HR jurisdiction data, finance documents and persisted operational amounts remain source data; legal/tax completeness requires the applicable authoritative rule sources.
+- No Supabase schema/data mutation was performed while preparing this package.
+
+## CHANGE LOG
+- 2026-10-14 — Replaced the legacy/mixed page bridge with the V12 chain, added direct web facade exports, added verified finance objects to the canonical Supabase transport allowlist, connected real booking/store/tour/transfer/payment/payroll sources, repaired initial bootstrap, repaired missing profile DOM references, and made save/error handling fail-closed rather than returning false success.
+
+## COMPLETE INTENDED HTML
+
+```html
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#022e64"/>
+<title>SKANDI Corporate Finance Control</title>
+<style>
+:root{
+  --sk-blue:#0a6ed1;--sk-blue2:#085caf;--sk-cyan:#5FC7CF;
+  --sk-text:#1d2d3e;--sk-muted:#a7afbd;--sk-bg:#f3f4f6;--sk-bg2:#fff;--sk-bg3:#354a5f;
+  --sk-panel:#fff;--sk-panel2:rgba(255, 255, 255, 0.8);--sk-line:#3f4146;--sk-line2:#555861;--sk-field:#202124;
+  --sk-ok:#65c97a;--sk-warn:#d6a445;--sk-bad:#bb0000;--sk-selected:#29486d;--sk-hover:#33383f;
+  --sk-font:Tahoma,"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--sk-mono:Consolas,"Courier New",monospace;
+  --chromeTopH:76px;--chromeMenuH:32px;--chromeH:calc(var(--chromeTopH) + var(--chromeMenuH));
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#0f1012;color:var(--sk-text);font-family:var(--sk-font)}
+button,input,select,textarea{font:inherit}button{cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--sk-cyan);outline-offset:2px}
+.hidden{display:none!important}
+.app{height:calc(100dvh - var(--chromeH));display:grid;grid-template-columns:254px minmax(0,1fr);min-height:0;background:#fff;border-top:1px solid #070707}
+.sidebar{min-height:0;background:var(--sk-bg3);border-right:1px solid #0d0d0e;border-top:1px solid #0d0d0e;color:var(--sk-panel2);padding:10px 10px 8px;overflow:auto}
+.side-search{width:100%;height:28px;background:rgba(255, 255, 255, 0.8);border:1px solid #383a3e;border-radius:5px;color:#e8edf7;padding:4px 8px;font-size:12px;margin-bottom:10px}
+.nav-title{font-size:10px;color:#fff;text-transform:uppercase;letter-spacing:.14em;margin:15px 8px 4px}
+.nav-btn{width:100%;border:0;background:transparent;color:var(--sk-panel2);text-align:left;padding:7px 8px;border-radius:5px;display:flex;align-items:center;gap:7px;font-size:12px;min-height:31px}
+.nav-btn:hover{background:var(--sk-panel2);color:var(--sk-text)}.nav-btn.active{background:var(--sk-blue);color:#e6f1ff}.nav-icon{width:17px;text-align:center;opacity:.9}.nav-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace{min-height:0;display:flex;flex-direction:column;background:var(--sk-bg);overflow:hidden}
+.topline{min-height:48px;border-bottom:0px solid #2a2b2d;background:#354a5f;display:flex;align-items:center;gap:12px;padding:8px 12px}
+.brand{display:flex;align-items:center;gap:5px;font-size:20px;font-weight:800;color:#d7d8d9;letter-spacing:-.02em;white-space:nowrap}.sub{font-size:12px;color:#a9b0bd;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actions{display:flex;gap:6px;align-items:center}.mobile-menu-btn{display:none}.drawer-backdrop{display:none}
+.btn{border:1px solid #4a4d53;background:linear-gradient(#4775b8,#284f83);border-color:#5e84b9;color:#f4f6fa;border-radius:6px;padding:6px 11px;font-size:12px;min-height:29px}
+.btn:hover{filter:brightness(1.08)}.btn.primary{background:linear-gradient(#4775b8,#284f83);border-color:#5e84b9}.btn.ok{background:linear-gradient(#357345,#285b35);border-color:#4b9360}.btn.warn{background:linear-gradient(#80602c,#60431f);border-color:#b58a3d}.btn.bad{background:linear-gradient(#833c3c,#5d2929);border-color:#a95858}
+.input,select,textarea{background:var(--sk-panel2);border:1px solid #474a51;border-radius:5px;color:var(--sk-text);padding:6px 8px;min-height:30px;font-size:12px}textarea{resize:vertical;min-height:70px}.input[readonly],textarea[readonly],select:disabled{opacity:.85;background:#242529}
+.toolbar{border-bottom:1px solid #2c2d30;background:#354a5f;padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toolbar .input{min-width:150px}.toolbar .search{min-width:240px;flex:1}
+.badge{display:inline-flex;align-items:center;gap:5px;border:1px solid #4a4d53;border-radius:999px;background:#354a5f;color:#cad2df;padding:3px 8px;font-size:11px}.badge b{font-family:var(--sk-mono);color:#fff}
+.status-line{display:none;margin:8px 12px 0;padding:7px 10px;border-radius:6px;font-size:12px}.status-line.ok{display:block;border:1px solid #355680;background:#17283d;color:#bbd9ff}.status-line.error{display:block;border:1px solid #703333;background:#2c1718;color:#ffb5b5}.status-line.warn{display:block;border:1px solid #6b5425;background:#2c2416;color:#e3bd6f}
+.content{flex:1;min-height:0;overflow:hidden;position:relative}.view{display:none;height:100%;min-height:0;overflow:auto;padding:10px 12px;gap:10px}.view.active{display:flex;flex-direction:column}
+.panel{border:1px solid #3f4248;border-radius:7px;background:#242526;min-height:0;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 28px rgba(0,0,0,.16)}
+.panel h3{margin:0;padding:10px 12px;border-bottom:1px solid #3f4248;font-size:13px;color:#f7f8fa;text-transform:uppercase;letter-spacing:.08em}.panel-body{padding:10px 12px;overflow:auto;min-height:0;flex:1}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(340px,.8fr);gap:10px;min-height:0;flex:1}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stack{display:flex;flex-direction:column;gap:10px;min-height:0}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:8px}.kpi{border:1px solid #3d4046;background:linear-gradient(180deg,#242526,#1b1c1f);border-radius:8px;padding:9px}.kpi small{display:block;color:#aab2bf;font-size:10px;text-transform:uppercase;letter-spacing:.1em}.kpi b{font-size:22px;line-height:1.2}.kpi span{display:block;font-size:10px;color:#87909f;margin-top:2px}
+.table-shell{min-height:0;overflow:auto;border:1px solid #3b3d42;border-radius:6px;background:#1a1b1d}.grid{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#ecf1f8}
+.grid th{position:sticky;top:0;z-index:2;background:linear-gradient(#333438,#27282b);border-bottom:1px solid #4a4c52;border-right:1px solid #4a4c52;text-align:left;padding:7px 8px;font-size:11px;letter-spacing:.02em;color:#f0f1f3}
+.grid td{border-bottom:1px solid #34363a;border-right:1px solid #34363a;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:27px}.grid tr:nth-child(odd) td{background:#202123}.grid tr:nth-child(even) td{background:#171819}.grid tr:hover td{background:#2d3238}
+.form-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:8px}.field{display:flex;flex-direction:column;gap:3px}.field.wide{grid-column:span 2}.field.full{grid-column:1/-1}.label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#aab2bf}.field input,.field select,.field textarea{width:100%}
+.pill{display:inline-flex;align-items:center;border:1px solid #4b5563;border-radius:999px;padding:2px 8px;font-size:10px;background:#111827;color:#e5e7eb;text-transform:uppercase}.pill.ok{border-color:#22c55e;color:#bbf7d0}.pill.warn{border-color:#f59e0b;color:#fde68a}.pill.bad{border-color:#ef4444;color:#fecaca}.pill.info{border-color:#60a5fa;color:#bfdbfe}
+.notice{border:1px solid #3d4652;background:#1b2028;border-left:4px solid var(--sk-cyan);border-radius:7px;padding:9px;font-size:12px;line-height:1.45;color:#d9dee8}.muted{color:#aeb6c3;font-size:11px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.right{margin-left:auto}.money-pos{color:#bbf7d0}.money-neg{color:#fecaca}
+.viewer{height:520px;border:1px solid #3d4046;border-radius:8px;background:var(--sk-panel2);overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}.viewer-head{min-height:34px;display:flex;gap:8px;align-items:center;padding:7px 9px;background:#202632;border-bottom:1px solid #3d4652}.viewer iframe{width:100%;height:100%;border:0;background:#fff}.viewer-empty{display:grid;place-items:center;color:#9ca3af;font-size:12px;text-align:center;padding:20px}
+.toast{position:fixed;right:12px;bottom:12px;background:#020617;color:#fff;padding:10px 12px;border-radius:6px;font-size:12px;display:none;z-index:7000}
+@media(max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}.form-grid{grid-template-columns:repeat(2,1fr)}.split{grid-template-columns:1fr}}
+@media(max-width:820px){
+  :root{--chromeTopH:64px;--chromeMenuH:32px}
+  html,body{overflow:auto}.sk-chrome-top{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:6px 8px}.sk-chrome-logo-left{height:32px}.sk-chrome-altea-wrap,.sk-chrome-user{display:none}.sk-chrome-title{font-size:11px}.sk-chrome-subtitle{display:none}.sk-chrome-clock{min-width:72px;height:44px;padding:5px 7px}.sk-menu-button{padding:0 10px;font-size:11px}.sk-help-menu{display:none}
+  .app{height:calc(100dvh - var(--chromeH));min-height:0;grid-template-columns:1fr;overflow:hidden}.mobile-menu-btn{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}.drawer-backdrop{display:none;position:fixed;left:0;right:0;top:var(--chromeH);bottom:0;background:rgba(0,0,0,.58);z-index:9997}body.drawer-open{overflow:hidden}body.drawer-open .drawer-backdrop{display:block}
+  .sidebar{position:fixed;top:var(--chromeH);left:0;bottom:0;width:min(86vw,322px);max-height:none;z-index:9998;transform:translateX(-105%);transition:transform .22s ease;box-shadow:18px 0 42px rgba(0,0,0,.55);border-right:1px solid #3f4146}body.drawer-open .sidebar{transform:translateX(0)}
+  .workspace{min-height:calc(100dvh - var(--chromeH));height:calc(100dvh - var(--chromeH))}.content{overflow:visible}.view.active{overflow:auto}.kpis{grid-template-columns:repeat(2,1fr)}.form-grid,.two,.three{grid-template-columns:1fr}.field.wide{grid-column:auto}.viewer{height:400px}
+}
+@media print{.use-global-chrome,.sidebar,.toolbar,.topline .actions,.toast,.drawer-backdrop{display:none!important}.app{display:block;height:auto}.workspace,.content,.view.active{display:block;height:auto;overflow:visible}.btn{display:none!important}.panel{break-inside:avoid}}
+
+/* Header removed for embedded/no-header layout.
+   The DOM is kept in place for existing scripts/backend hooks, but the visible chrome is hidden. */
+.use-global-chrome{
+  display:none!important;
+  background:var(--sk-panel2);
+  height:0!important;
+  min-height:0!important;
+  max-height:0!important;
+  overflow:hidden!important;
+}
+.app{
+  height:100dvh!important;
+  border-top:0!important;
+}
+@media(max-width:820px){
+  .app{
+    height:100dvh!important;
+  }
+  .drawer-backdrop{
+    top:0!important;
+  }
+  .sidebar{
+    top:0!important;
+  }
+  .workspace{
+    min-height:100dvh!important;
+    height:100dvh!important;
+  }
+}
+
+</style>
+</head>
+<body>
+<div class="use-global-chrome">
+  <div id="skInternalChrome" class="sk-chrome" data-page-name="CORPORATE FINANCE">
+    <nav class="sk-menu-bar" aria-label="Internal classic menu">
+      <div class="sk-menu"><button class="sk-menu-button" type="button">FILE</button><div class="sk-menu-dropdown">
+        <button class="sk-menu-item" type="button" data-action="print"><span>Print</span><span class="sk-menu-shortcut">⌘P</span></button>
+        <div class="sk-menu-sep"></div><button class="sk-menu-item" type="button" data-action="logout"><span>Logout</span><span class="sk-menu-shortcut">HOME</span></button>
+      </div></div>
+      <div class="sk-menu"><button class="sk-menu-button" type="button">FINANCE</button><div class="sk-menu-dropdown">
+        <button class="sk-menu-item" data-view="home">Finance Home</button><button class="sk-menu-item" data-view="pnl">Corporate P&L</button><button class="sk-menu-item" data-view="journal">Universal Journal</button><button class="sk-menu-item" data-view="costcenters">Cost Centers</button>
+      </div></div>
+      <div class="sk-menu"><button class="sk-menu-button" type="button">OPERATIONS</button><div class="sk-menu-dropdown">
+        <button class="sk-menu-item" data-view="expenses">Expense Reports</button><button class="sk-menu-item" data-view="purchases">Purchase Tracker</button><button class="sk-menu-item" data-view="invoices">Invoice Studio</button><button class="sk-menu-item" data-view="payments">Bank / Payments</button>
+      </div></div>
+      <div class="sk-menu"><button class="sk-menu-button" type="button">CONTROL</button><div class="sk-menu-dropdown">
+        <button class="sk-menu-item" data-view="payrollsettings">Payroll Finance Settings</button><button class="sk-menu-item" data-view="taxcurrency">Tax / Currency</button><button class="sk-menu-item" data-view="approvals">Approvals</button><button class="sk-menu-item" data-view="audit">Audit</button>
+      </div></div>
+      <div class="sk-menu sk-help-menu"><button class="sk-menu-button" type="button">HELP</button><div class="sk-menu-dropdown" style="left:auto;right:0">
+        <div class="sk-search-wrap"><input id="skChromeSearchInput" class="sk-search-input" placeholder="Search finance…" /><div id="skChromeSearchResults" class="sk-search-results"></div></div>
+      </div></div>
+    </nav>
+  </div>
+</div>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Corporate Finance navigation">
+    <input id="sideSearch" class="side-search" placeholder="Search finance module"/>
+    <div class="nav-title">Corporate Control</div>
+    <button class="nav-btn active" data-view="home"><span class="nav-icon">▣</span><span class="nav-label">Finance Home</span></button>
+    <button class="nav-btn" data-view="pnl"><span class="nav-icon">▤</span><span class="nav-label">Corporate P&L</span></button>
+    <button class="nav-btn" data-view="journal"><span class="nav-icon">▦</span><span class="nav-label">Universal Journal</span></button>
+    <div class="nav-title">Finance Operations</div>
+    <button class="nav-btn" data-view="expenses"><span class="nav-icon">▣</span><span class="nav-label">Expense Reports</span></button>
+    <button class="nav-btn" data-view="purchases"><span class="nav-icon">▣</span><span class="nav-label">Purchase Tracker</span></button>
+    <button class="nav-btn" data-view="invoices"><span class="nav-icon">▣</span><span class="nav-label">Invoice Studio</span></button>
+    <button class="nav-btn" data-view="payments"><span class="nav-icon">▣</span><span class="nav-label">Bank / Payments</span></button>
+    <div class="nav-title">Corporate Settings</div>
+    <button class="nav-btn" data-view="costcenters"><span class="nav-icon">▣</span><span class="nav-label">Cost Centers</span></button>
+    <button class="nav-btn" data-view="payrollsettings"><span class="nav-icon">▣</span><span class="nav-label">Payroll Finance Settings</span></button>
+    <button class="nav-btn" data-view="taxcurrency"><span class="nav-icon">▣</span><span class="nav-label">Tax / Currency / Benefits</span></button>
+    <button class="nav-btn" data-view="approvals"><span class="nav-icon">▣</span><span class="nav-label">Approvals / Policies</span></button>
+    <div class="nav-title">Oversight</div>
+    <button class="nav-btn" data-view="integrations"><span class="nav-icon">▣</span><span class="nav-label">Data Intake</span></button>
+    <button class="nav-btn" data-view="audit"><span class="nav-icon">▣</span><span class="nav-label">Audit</span></button>
+  </aside>
+
+  <main class="workspace">
+    <div class="topline">
+      <button class="btn mobile-menu-btn" id="mobileMenuBtn" type="button" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
+      <div class="brand">
+  <img src="https://static.wixstatic.com/media/394052_cd31153a91694b14a27c5f756f8089bd~mv2.png" alt="SKANDI" style="height: 20px;">
+  Corporate Finance Control
+</div>
+      <div class="sub" id="pageContext">Corporate finance settings, P&L, invoices, expenses, payroll financial rules</div>
+      <div class="actions">
+        <button class="btn" data-action="print">Print</button>
+        <button class="btn primary" data-action="refresh">Refresh Data</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <span class="badge">Journal <b id="journalCount">0</b></span>
+      <span class="badge">Open approvals <b id="approvalCount">0</b></span>
+      <select id="companyFilter" class="input"><option value="all">All companies</option></select>
+      <select id="periodFilter" class="input"><option value="all">All periods</option></select>
+      <input id="globalSearch" class="input search" placeholder="Search invoices, expenses, purchase orders, suppliers, cost centers, receipts…" />
+      <button class="btn ok" data-action="save-current">Save Current</button>
+    </div>
+    <div class="status-line" id="statusBox"></div>
+    <div class="content">
+      <section class="view active" id="view-home"></section>
+      <section class="view" id="view-pnl"></section>
+      <section class="view" id="view-journal"></section>
+      <section class="view" id="view-expenses"></section>
+      <section class="view" id="view-purchases"></section>
+      <section class="view" id="view-invoices"></section>
+      <section class="view" id="view-payments"></section>
+      <section class="view" id="view-costcenters"></section>
+      <section class="view" id="view-payrollsettings"></section>
+      <section class="view" id="view-taxcurrency"></section>
+      <section class="view" id="view-approvals"></section>
+      <section class="view" id="view-integrations"></section>
+      <section class="view" id="view-audit"></section>
+    </div>
+  </main>
+</div>
+<div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+<div class="toast" id="toast"></div>
+
+<script>
 (function(){
 "use strict";
 const SOURCE="SKANDI_CORPORATE_FINANCE_CONTROL",PARENT="SKANDI_WIX_PARENT";
@@ -402,3 +620,7 @@ window.addEventListener("message", e => {
 post("CORPORATE_FINANCE_REFRESH",{});
 
 })();
+</script>
+</body>
+</html>
+```

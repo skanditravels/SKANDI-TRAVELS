@@ -243,6 +243,62 @@ test('repository outputs preserve IDs and contracts; failed sources are unadvert
       assert.equal(font.value, 'max(13px, max(18px, 1em))');
     }
   }
+  for (const [key, slug, embedId, childSource, startup] of [
+    ['financeControl', 'finance-control', '#corporateFinanceEmbed', 'SKANDI_CORPORATE_FINANCE_CONTROL', 'CORPORATE_FINANCE_REFRESH'],
+    ['documentControl', 'document-control', '#documentControlHtml', 'SKANDI_DOCUMENT_CONTROL', 'DOCUMENT_CONTROL_READY']
+  ]) {
+    const entry = result.manifest.pages.find(page => page.key === key);
+    assert.equal(entry.status, 'BUILT', entry.error);
+    assert.equal(entry.requiresStaff, true);
+    assert.equal(entry.family, 'riaintra');
+    assert.equal(entry.chrome, 'riaintra');
+    assert.deepEqual(entry.embedIds, [embedId]);
+    const html = await fs.readFile(path.join(out, slug, 'index.html'), 'utf8');
+    assert.equal(entry.sha256, hash(html));
+    const messages = [];
+    const dom = new JSDOM(html, {
+      runScripts: 'dangerously',
+      url: 'https://widget.example',
+      beforeParse(window) { window.postMessage = message => messages.push(message); }
+    });
+    t.after(() => dom.window.close());
+    const { window } = dom;
+    const { document } = window;
+    assert.ok(messages.some(message => message.source === childSource && message.type === startup));
+    const send = (type, payload, source = window) => window.dispatchEvent(new window.MessageEvent('message', {
+      source,
+      data: { source: 'SKANDI_WIX_PARENT', type, payload }
+    }));
+    if (key === 'financeControl') {
+      send('CORPORATE_FINANCE_BOOTSTRAP', { data: {} });
+      document.querySelector('[data-view="invoices"]').click();
+      document.querySelector('#invPdfUrl').value = 'https://documents.example/invoice.pdf';
+      document.querySelector('[data-action="view-invoice-pdf"]').click();
+      assert.equal(document.querySelector('#pdfFrame').getAttribute('src'), 'https://documents.example/invoice.pdf');
+      document.querySelector('#invPdfUrl').value = 'javascript:void(0)';
+      document.querySelector('[data-action="view-invoice-pdf"]').click();
+      assert.match(document.querySelector('#statusBox').textContent, /valid HTTPS URL/);
+    } else {
+      const payload = { instances: [
+        { id: 'one', document_number: 'DOC-1' },
+        { id: 'two', document_number: 'DOC-2', name: '<em>Second record</em>' }
+      ] };
+      send('DOCUMENT_CONTROL_BOOTSTRAP', payload, null);
+      assert.equal(document.querySelector('#tbody').textContent, '');
+      send('DOCUMENT_CONTROL_BOOTSTRAP', payload);
+      const search = document.querySelector('#search');
+      search.value = 'DOC-2';
+      search.dispatchEvent(new window.Event('input', { bubbles: true }));
+      document.querySelector('#tbody [data-row]').click();
+      assert.equal(document.querySelector('#drawerTitle').textContent, 'DOC-2');
+      assert.equal(document.querySelector('#drawerBody em'), null);
+      document.querySelector('#drawerBody [data-issue]').click();
+      assert.equal(messages.at(-1).type, 'DOCUMENT_CONTROL_ISSUE');
+      assert.equal(messages.at(-1).payload.documentId, 'two');
+      document.querySelector('#staffDocumentDrawerClose').click();
+      assert.equal(document.querySelector('#staffDocumentDrawer').classList.contains('open'), false);
+    }
+  }
   const old=execFileSync('git',['show','HEAD:skandi-embeds/receiver/skandi-wix-receiver.html'],{cwd:ROOT,encoding:'utf8'});assert.equal(await fs.readFile(path.join(ROOT,'skandi-embeds/receiver/skandi-wix-receiver.html'),'utf8'),old);
   assert.equal(execFileSync('git',['diff','--','src/backend/'],{cwd:ROOT,encoding:'utf8'}),backendBefore);
 });
