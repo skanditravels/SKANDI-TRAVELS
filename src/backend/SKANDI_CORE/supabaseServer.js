@@ -57,6 +57,7 @@ const REST_OBJECTS = new Set([
 
   // Platform assets
   "platform_assets", "platform_asset_usages", "platform_asset_upload_sessions",
+  "file_control_items", "file_control_events",
 
   // Travel Info / reference
   "travel_info_airlines", "travel_info_airports", "travel_info_articles", "travel_info_faq",
@@ -129,6 +130,7 @@ const RPC_FUNCTIONS = new Set([
 ]);
 
 const STORAGE_BUCKETS = Object.freeze({
+  "skandi-file-control-intake": Object.freeze({ public: false, write: true }),
   "skandi-public-assets": Object.freeze({ public: true, write: true }),
   "skandi-private-assets": Object.freeze({ public: false, write: true }),
   "inventory-media": Object.freeze({ public: true, write: false }),
