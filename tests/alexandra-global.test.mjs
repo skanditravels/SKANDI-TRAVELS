@@ -77,7 +77,7 @@ test('every public page uses the existing chat host and one dispatch, including 
   assert.ok(panel.classes.has('skandi-alexandra-host-open'));
   assert.equal(store.get(storageKey).includes(fakeRoom.token), false);
   assert.equal(store.get(storageKey).includes(fakeRoom.resumeTicket), true);
-  for (const path of ['/travel-info', '/booking', '/the-store', '/about/support', '/the-store/store-checkout']) {
+  for (const path of ['/travel-info', '/booking', '/the-store', '/help', '/the-store/store-checkout']) {
     assert.equal(bind({ ...options, initialPath:path }), bridge);
     await panel.receive('SUPPORT_CHAT_READY');
     assert.equal(panel.visible, true);
@@ -128,7 +128,7 @@ test('the host layout is applied to a Wix Section without restyling the enclosin
 });
 
 test('the Help Center opens the global chat and ignores a second iframe announcing itself', async () => {
-  const { bridge, panel, requests } = controller({initialPath:'/about/support'});
+  const { bridge, panel, requests } = controller({initialPath:'/help'});
   await panel.receive('SUPPORT_CHAT_READY');
   const inline = fakeEmbed();
   await bridge.handleSupportMessage(inline, { source:'SKANDI_SUPPORT_CHAT', type:'SUPPORT_CHAT_READY', payload:{ instance:'inline' } });
@@ -232,8 +232,8 @@ test('mobile navigation can open the same host or load the Help Center only when
   assert.equal(mounted.paths.length, 0);
   const fallback = controller({ panel:null });
   await fallback.bridge.openFromMobile('mobile-click');
-  assert.deepEqual(fallback.paths, ['/about/support']);
-  const help = controller({ panel:null, initialPath:'/about/support', store:fallback.store });
+  assert.deepEqual(fallback.paths, ['/help']);
+  const help = controller({ panel:null, initialPath:'/help', store:fallback.store });
   const inline = fakeEmbed();
   await help.bridge.handleSupportMessage(inline, { source:'SKANDI_SUPPORT_CHAT', type:'SUPPORT_CHAT_READY', payload:{ instance:'inline' } });
   assert.ok(inline.sent.some(m => m.type === 'SUPPORT_CHAT_OPEN'));

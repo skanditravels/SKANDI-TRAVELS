@@ -8,8 +8,8 @@ export const SITE_MAP = Object.freeze({
   hotels: "/hotels", packages: "/packages", cruises: "/cruises", tours: "/tours-activities",
   activities: "/tours-activities", destinations: "/destinations",
   travelInfo: "/travel-info", transfers: "/travel-info?section=transfers", skandiCollection: "/skandi-collection",
-  voy: "/voy-magazine", club: "/skandi-club", clubLogin: "/skandi-club/login", forgotPassword: "/travel-info/um-form",
-  about: "/about", support: "/about/support", newsroom: "/about/news-room",
+  voy: "/voy-magazine", club: "/skandi-club", clubLogin: "/skandi-club/login", forgotPassword: "/my-profile/forgot-password",
+  about: "/about", support: "/help", newsroom: "/about/news-room",
   accessRestricted: "/auth/access-restricted", expiredResetLink: "/auth/expired-reset-link",
   theStore: "/the-store", storeCheckout: "/the-store/store-checkout",
   storeConfirmation: "/the-store/store-checkout/order-confirmation", ourNetwork: "/destinations",
@@ -715,7 +715,10 @@ export function hasPageMobileNavigation(route) {
 export function resolveBuildRoute(value) {
   if (!isSafeInternalRoute(value)) return null;
   const pathname = normalizeSitePath(value);
-  if (pathname === "/forgot-password") return { key:"forgotPassword", route:SITE_MAP.forgotPassword };
+  if (pathname === "/about/support") return { key:"support", route:SITE_MAP.support };
+  if (pathname === "/forgot-password" || pathname === "/travel-info/um-form") {
+    return { key:"forgotPassword", route:SITE_MAP.forgotPassword };
+  }
   const routes = { ...SITE_MAP, ...APP_ROUTES };
   const entries = Object.entries(routes).filter(([, route]) => !/[?#]/.test(route));
   const exact = entries.find(([, route]) => normalizeSitePath(route) === pathname);
