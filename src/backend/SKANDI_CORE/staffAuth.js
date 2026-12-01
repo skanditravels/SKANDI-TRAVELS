@@ -197,15 +197,21 @@ async function resolveAuthorization(agent) {
   if (!presetId) throw new SkandiError("STAFF_PERMISSION_PRESET_MISSING");
   const preset = await loadPreset(presetId);
   if (!preset || preset.active !== true) throw new SkandiError("STAFF_PERMISSION_PRESET_INVALID");
+  const superAdmin = !onboarding && accessRoleCode === "SUPER_ADMIN";
+  const permissionKeys = onboarding ? [] : stringArray(preset.permission_keys);
+  // Older staff services also recognize the system-admin permission key.
+  if (superAdmin && !permissionKeys.some(key => lower(key, 100) === "system-admin")) {
+    permissionKeys.push("system-admin");
+  }
   return {
     assignment, accessRole, preset, accessRoleCode, presetId,
-    permissionKeys: onboarding ? [] : stringArray(preset.permission_keys),
+    permissionKeys,
     allowedApps: onboarding ? [] : stringArray(preset.allowed_apps),
     permissionGroups: onboarding ? [] : stringArray(preset.permission_groups),
     groupTalkGroupKeys: onboarding ? [] : stringArray(preset.grouptalk_group_keys),
-    canManage: !onboarding && preset.can_manage === true, canAccessPayroll: !onboarding && preset.can_access_payroll === true,
-    canAccessGroupTalk: !onboarding && preset.can_access_grouptalk === true, isHr: !onboarding && preset.is_hr === true,
-    isPayrollAdmin: !onboarding && preset.is_payroll_admin === true, isSystemAdmin: !onboarding && preset.is_system_admin === true
+    canManage: !onboarding && preset.can_manage === true, canAccessPayroll: superAdmin || (!onboarding && preset.can_access_payroll === true),
+    canAccessGroupTalk: superAdmin || (!onboarding && preset.can_access_grouptalk === true), isHr: !onboarding && preset.is_hr === true,
+    isPayrollAdmin: !onboarding && preset.is_payroll_admin === true, isSystemAdmin: superAdmin || (!onboarding && preset.is_system_admin === true)
   };
 }
 function displayName(agent = {}) {

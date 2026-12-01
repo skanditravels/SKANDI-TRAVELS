@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import * as validation from '../src/backend/SKANDI_CORE/platformValidation.js';
+import { TtlCache } from '../src/backend/SKANDI_CORE/platformCache.js';
+import { APP_ROUTES, SITE_MAP } from '../src/public/siteMap.js';
 const root=new URL('../',import.meta.url);
 const read=path=>fs.readFile(new URL(path,root),'utf8');
 
@@ -20,6 +23,64 @@ test('portal exposes the automation editor only to its backend-authorized admini
  const general=ctx.api.portalApps(auth);assert.ok(ids(general).includes('docunet-viewer'));assert.ok(!ids(general).includes('docunet'));assert.ok(!ids(general).includes('docunet-admin'));
  const rosterAuth={...auth,allowedApps:['myroster']};assert.ok(ids(ctx.api.portalApps(rosterAuth)).includes('altea'));
  assert.ok(ids(ctx.api.alteaApps({...rosterAuth,accessRole:'STAFF'})).includes('myroster'));
+});
+
+test('the effective SUPER_ADMIN assignment gives application access with a minimal active preset', async () => {
+  const source = await read('src/backend/SKANDI_CORE/staffAuth.js');
+  const script = source.replace(/^import\b[\s\S]*?;/gm, '').replace(/^export /gm, '');
+  const errors = (await read('src/backend/SKANDI_CORE/platformErrors.js')).replace(/^import .+;/gm, '').replace(/^export /gm, '');
+  function fixture({ accessRole = 'SUPER_ADMIN', employment = 'ACTIVE', active = true, presetActive = true } = {}) {
+    const rows = {
+      agent_users: [{
+        id:'employee', wix_member_id:'wix-member', member_id:'wix-member', last_login_at:new Date().toISOString(),
+        active:true, authorized:true, portal_access:true, employment_status:employment, access_role:'SUPER_ADMIN'
+      }],
+      org_employee_assignments: [{ active:true, access_role:accessRole, permission_preset_id:'narrow' }],
+      org_access_roles: [{ active, preset_id:'narrow' }],
+      org_permission_presets: [{ active:presetActive, permission_keys:[], allowed_apps:[] }]
+    };
+    const context = vm.createContext({
+      ...validation, TtlCache, SITE_MAP, APP_ROUTES,
+      currentMember:{ getMember:async () => ({ _id:'wix-member' }) },
+      restRequest:async ({ table, method }) => {
+        assert.equal(method, 'GET');
+        return rows[table];
+      }
+    });
+    vm.runInContext(errors, context);
+    vm.runInContext(script + '\nthis.applicationCatalog = Object.values(APP_CATALOG);', context);
+    return context;
+  }
+  const context = fixture({ accessRole:'Super_Admin' });
+  const session = await context.getStaffPortalSessionCore();
+  assert.equal(session.authorized, true, session.reason);
+  assert.equal(session.accessRole, 'SUPER_ADMIN');
+  assert.equal(session.isSystemAdmin, true);
+  assert.equal(session.profile.isSystemAdmin, true);
+  assert.equal(session.canAccessGroupTalk, true);
+  assert.equal(session.canAccessPayroll, true);
+  assert.ok(session.permissionKeys.includes('system-admin'));
+  assert.deepEqual(Array.from(session.apps, app => app.id), Array.from(context.applicationCatalog, app => app.id));
+
+  const launchpad = await context.getAlteaLaunchpadAppsCore();
+  for (const app of launchpad.apps.filter(app => app.available)) {
+    assert.ok(session.pageAccess.allowed.includes(app.path), app.id + ' can open from the launchpad');
+  }
+  assert.equal(launchpad.apps.find(app => app.id === 'ticketing').available, false);
+
+  const staff = await fixture({ accessRole:'STAFF' }).getStaffPortalSessionCore();
+  assert.equal(staff.authorized, true);
+  assert.equal(staff.isSystemAdmin, false);
+  assert.ok(!staff.apps.some(app => app.id === 'finance-control' || app.id === 'docunet-admin'));
+  const onboarding = await fixture({ employment:'ONBOARDING' }).getStaffPortalSessionCore();
+  assert.equal(onboarding.authorized, true);
+  assert.equal(onboarding.accessRole, 'READ_ONLY');
+  assert.equal(onboarding.isSystemAdmin, false);
+  for (const options of [{ active:false }, { employment:'SUSPENDED' }, { presetActive:false }]) {
+    const denied = await fixture(options).getStaffPortalSessionCore();
+    assert.equal(denied.authorized, false);
+    assert.equal(denied.apps.length, 0);
+  }
 });
 
 test('asset organization keeps physical links intact, requires write permission and rejects stale edits',async()=>{

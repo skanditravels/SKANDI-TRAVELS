@@ -3,6 +3,7 @@
 > Current document: `altea-embeds/my-roster/README.md`. Original reference: `HTML_REF/altea/MyRoster.md`.
 
 
+- 2026-12-01 — The verified `SUPER_ADMIN` role can open desktop MyRoster in read-only mode and use flight search. The roster still loads records by staff identity. Destination staff eligibility continues to govern timekeeping and request submissions.
 - 2026-10-30 — Preserved unassigned app/PDF logo placements with [LEAVE_PLACEHOLDER]; no embedded logo URL remains.
 
 - Source file: `/HTML_REF/altea/MyRoster.md`.
