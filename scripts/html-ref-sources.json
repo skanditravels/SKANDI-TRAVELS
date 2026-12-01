@@ -121,11 +121,12 @@
     "originalSource": "HTML_REF/riaintra/DocuNet.md"
   },
   {
-    "source": "skandi-embeds/_unregistered/gboi3/README.md",
-    "directory": "skandi-embeds/_unregistered/gboi3",
-    "stem": "gboi3",
-    "disposition": "UNREGISTERED CONTROLLER",
-    "note": "Existing controller is preserved; this source is not assigned a new canonical route.",
+    "source": "riaintra-embeds/finance-control/README.md",
+    "directory": "riaintra-embeds/finance-control",
+    "stem": "skandi-finance-control",
+    "disposition": "IMPORTED",
+    "referenceOnly": true,
+    "note": "The retained HTML is historical; the canonical RIAINTRA triplet owns the live build.",
     "originalSource": "HTML_REF/riaintra/Finance Control.md"
   },
   {
@@ -197,11 +198,12 @@
     "originalSource": "HTML_REF/riaintra/RIAINTRA Policies.md"
   },
   {
-    "source": "skandi-embeds/_unregistered/ycgof/README.md",
-    "directory": "skandi-embeds/_unregistered/ycgof",
-    "stem": "ycgof",
-    "disposition": "UNREGISTERED CONTROLLER",
-    "note": "Existing controller is preserved; this source is not assigned a new canonical route.",
+    "source": "riaintra-embeds/document-control/README.md",
+    "directory": "riaintra-embeds/document-control",
+    "stem": "skandi-document-control",
+    "disposition": "IMPORTED",
+    "referenceOnly": true,
+    "note": "The retained HTML is historical; the canonical RIAINTRA triplet owns the live build.",
     "originalSource": "HTML_REF/riaintra/Staff Document Control.md"
   },
   {

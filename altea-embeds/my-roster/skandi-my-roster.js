@@ -170,6 +170,7 @@
     post("MYROSTER_REFRESH_REQUEST", { from, to, requestId });
   }
   function action(type, payload, button, successText) {
+    if (state.boot?.readOnly) return;
     clearBackgroundRefresh();
     const requestId = `MYROSTER-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     state.pending.set(requestId, { button, successText });
@@ -217,7 +218,7 @@
   function baseLabel() {
     const base = state.boot?.base || {};
     const profile = state.boot?.profile || {};
-    const name = text(base.name || profile.baseName || base.city || profile.base || profile.station || "Assigned destination");
+    const name = text(base.name || profile.baseName || base.city || profile.base || profile.station || (state.boot?.readOnly ? "No base assigned" : "Assigned destination"));
     const code = text(base.destinationCode || base.airportIata || profile.destinationCode || base.code || profile.baseCode || "");
     return code && code.toLowerCase() !== name.toLowerCase() ? `${name} · ${code}` : name;
   }
@@ -306,6 +307,7 @@
   function rowAction(assignment) {
     const canBrief = assignment.transport || assignment.flightNumber || assignment.origin || assignment.destination || assignment.routeId || assignment.reference;
     const briefing = canBrief ? `<button class="mr-row-action" type="button" data-brief-assignment="${escapeHtml(assignment.id)}" data-source-table="${escapeHtml(assignment.sourceTable)}">${assignment.transport ? "Bus details" : "CARI / Print"}</button>` : "";
+    if (state.boot?.readOnly) return briefing;
     return `<div class="mr-row-actions">${briefing}<button class="mr-row-action" type="button" data-change="${escapeHtml(assignment.id)}" data-source-table="${escapeHtml(assignment.sourceTable)}">Request change</button></div>`;
   }
   function assignmentRow(assignment) {
@@ -354,6 +356,10 @@
     const date = dateParts(next.startAt, next.timeZone);
     const location = next.location || next.baseCode || baseLabel();
     host.innerHTML = `<div class="mr-next-main"><div class="mr-next-date"><strong>${escapeHtml(date.main)}</strong><span>${escapeHtml(date.sub)}</span></div><div class="mr-next-detail"><strong>${escapeHtml(assignmentTitle(next))}</strong><span>${escapeHtml(location)}${next.details ? ` · ${escapeHtml(next.details)}` : ""}</span></div><div class="mr-next-time">${escapeHtml(assignmentPeriod(next))}</div></div>`;
+    if (state.boot?.readOnly) {
+      actionHost.innerHTML = "";
+      return;
+    }
     const type = clockedIn() ? "CLOCK_OUT" : "CLOCK_IN";
     const label = type === "CLOCK_OUT" ? "Clock out" : "Clock in";
     actionHost.innerHTML = `<button class="mr-btn mr-btn-primary" type="button" data-clock="${type}" data-assignment-id="${escapeHtml(next.id)}" data-source-table="${escapeHtml(next.sourceTable)}">${label}</button>`;
@@ -419,6 +425,9 @@
   }
   function render() {
     if (!state.boot?.ok) return;
+    $$("#openTimeOff, #requestsTimeOff, #openShiftChange").forEach(button => {
+      button.hidden = state.boot.readOnly === true;
+    });
     state.assignments = Array.isArray(state.boot.assignments) ? state.boot.assignments : [];
     state.requests = Array.isArray(state.boot.requests) ? state.boot.requests : [];
     state.clocks = Array.isArray(state.boot.clockEvents) ? state.boot.clockEvents : [];
@@ -428,7 +437,8 @@
     renderClock();
     renderRequests();
     const synced = state.boot.syncedAt ? formatDateTime(state.boot.syncedAt) : "";
-    setSync(synced ? `Synced ${synced}` : "Connected to SKANDI schedule", "ready");
+    const syncText = synced ? `Synced ${synced}` : "Connected to SKANDI schedule";
+    setSync(state.boot.readOnly ? "Read-only roster access" : syncText, "ready");
     state.loading = false;
     state.lastSync = Date.now();
   }

@@ -27,13 +27,13 @@ const fixture = {
   }
 };
 
-async function runBootstrap(file, method) {
+async function rosterContext(file, caller = session) {
   const code = await fs.readFile(new URL(file, source), 'utf8');
   const requestedTables = new Set();
   const context = vm.createContext({
     ...definitions,
     ...transportRoster,
-    requireStaffPortalSessionCore: async () => session,
+    requireStaffPortalSessionCore: async () => caller,
     restRequest: async ({ table, query }) => {
       if (!Object.hasOwn(definitions.ROSTER_ASSIGNMENT_SOURCES, table)) return [];
       requestedTables.add(table);
@@ -45,9 +45,14 @@ async function runBootstrap(file, method) {
     }
   });
   vm.runInContext(code.replace(/^import .+;$/gm, '').replace(/^export /gm, ''), context);
+  return { context, requestedTables };
+}
+
+async function runBootstrap(file, method, caller) {
+  const { context, requestedTables } = await rosterContext(file, caller);
   const result = await context[method]({ from, to });
   assert.deepEqual([...requestedTables].sort(), Object.keys(definitions.ROSTER_ASSIGNMENT_SOURCES).sort());
-  return Array.from(result.assignments, row => [row.id, row.label, row.startAt, row.endAt]);
+  return result;
 }
 
 test('desktop and mobile return the same owned crew and vehicle assignments with the OPS label', async () => {
@@ -55,12 +60,30 @@ test('desktop and mobile return the same owned crew and vehicle assignments with
     runBootstrap('myRoster.js', 'getMyRosterBootstrapCore'),
     runBootstrap('eos.js', 'getEosBootstrapCore')
   ]);
-  for (const assignments of results) {
-    assert.deepEqual(assignments, [
+  for (const result of results) {
+    assert.deepEqual(Array.from(result.assignments, row => [row.id, row.label, row.startAt, row.endAt]), [
       ['crew-1', 'Crew briefing', startAt, endAt],
       ['vehicle-1', 'Vehicle handover', startAt, endAt]
     ]);
   }
+});
+
+test('Super Admin can open MyRoster without a base and can only see their own records', async () => {
+  const caller = {
+    accessRole: 'SUPER_ADMIN', isSystemAdmin: true,
+    profile: { agentUserUuid: 'staff-uuid', agentId: 'SK-OWNER' }
+  };
+  const result = await runBootstrap('myRoster.js', 'getMyRosterBootstrapCore', caller);
+  assert.equal(result.readOnly, true);
+  assert.equal(result.base.code, '');
+  assert.deepEqual(Array.from(result.assignments, row => row.id), ['crew-1', 'vehicle-1']);
+  const { context } = await rosterContext('myRoster.js', caller);
+  assert.equal((await context.searchOperationalFlightsCore({ query:'SK', from, to })).ok, true);
+  for (const operation of ['createTimeClockEventCore', 'requestTimeOffCore', 'requestShiftChangeCore']) {
+    await assert.rejects(context[operation]({}), /MYROSTER_DESTINATION_ACCESS_REQUIRED/);
+  }
+  const ordinary = await rosterContext('myRoster.js', { ...caller, accessRole:'STAFF', isSystemAdmin:false });
+  await assert.rejects(ordinary.context.getMyRosterBootstrapCore({ from, to }), /MYROSTER_DESTINATION_ACCESS_REQUIRED/);
 });
 
 test('OPS Control resolves legacy UUID and SK-ID roster owners to the same employee', async () => {

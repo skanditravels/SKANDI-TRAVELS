@@ -470,6 +470,18 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
       "SKANDI_STORE_CONTROL_V3"
     ]
   },
+  "financeControl": {
+    "controller": "src/pages/Finance Control.gboi3.js",
+    "embedIds": ["#corporateFinanceEmbed"],
+    "sources": ["SKANDI_CORPORATE_FINANCE_CONTROL"],
+    "note": "Use the universal receiver in the existing Finance Control HTML component."
+  },
+  "documentControl": {
+    "controller": "src/pages/Staff Document Control.ycgof.js",
+    "embedIds": ["#documentControlHtml"],
+    "sources": ["SKANDI_DOCUMENT_CONTROL"],
+    "note": "Use the universal receiver in the existing Staff Document Control HTML component."
+  },
   "payroll": {
     "controller": "src/pages/Payroll.rzo0a.js",
     "embedIds": [

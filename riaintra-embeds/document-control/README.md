@@ -1,15 +1,16 @@
-# Unregistered Wix controller
+# Staff Document Control
 
-> Current document: `skandi-embeds/_unregistered/ycgof/README.md`. Original reference: `HTML_REF/riaintra/Staff Document Control.md`.
+## Current build and Wix installation
 
+- Staff route `/riaintra/success-factors/document-control`.
+- Wix controller `src/pages/Staff Document Control.ycgof.js`, with HTML component `#documentControlHtml`.
+- The canonical source triplet is `skandi-document-control.html`, `skandi-document-control.css`, and `skandi-document-control.js` in this directory.
+- After the build publishes `dist/document-control/index.html` and its manifest entry, use the complete generated `skandi-document-control.receiver.html` in the existing Wix HTML component. Preserve the component ID and install the receiver only if the universal receiver is absent.
+- Publish through Wix and check the route as an authorized staff member. The backend still checks the staff session and application permission.
 
-Existing controller: src/pages/Staff Document Control.ycgof.js.
+## Change log
 
-Canonical route and HTML component mapping are unverified. These source slots cannot be compiled or installed until their route and integration are verified in the existing canonical registry. Preserve the installed Wix implementation.
-
-## Imported source
-
-The HTML/CSS/JavaScript payload from `HTML_REF/riaintra/Staff Document Control.md` is present as `ycgof.*`, including any numbered companion files. Existing controller is preserved; this source is not assigned a new canonical route.
+- 2026-12-01 — Registered the existing route, controller, and source triplet with the RIAINTRA compiler. The app uses unique drawer IDs alongside shared navigation, displays record fields as text, and opens the record selected in a filtered list. The original import and version notes below are retained for history.
 
 ---
 

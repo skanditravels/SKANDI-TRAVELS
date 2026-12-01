@@ -81,6 +81,12 @@ test('MyRoster refreshes the applied date range and discards a superseded reply'
     assert.equal(posts.at(-1).payload.from, '2026-11-20');
     send('MYROSTER_BOOTSTRAP', { ...bootstrap, requestId: payload.requestId, ok: false });
     assert.equal(window.document.querySelector('#accessError').hidden, true);
+
+    send('MYROSTER_BOOTSTRAP', { ...bootstrap, readOnly: true });
+    for (const id of ['openTimeOff', 'requestsTimeOff', 'openShiftChange']) {
+      assert.equal(window.document.getElementById(id).hidden, true);
+    }
+    assert.equal(window.document.querySelector('#syncLabel').textContent, 'Read-only roster access');
   } finally {
     window.close();
   }

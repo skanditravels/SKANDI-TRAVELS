@@ -44,9 +44,10 @@ function identityFrom(session) {
   if (!identifiers.length) fail("MYROSTER_STAFF_ID_REQUIRED");
   return { profile, employeeId: employeeId || staffRef, identifiers, staffRef };
 }
-async function destinationContext(session) {
+async function destinationContext(session, { allowSuperAdminView = false } = {}) {
   const identity = identityFrom(session);
   const p = identity.profile;
+  const readOnly = allowSuperAdminView && session.accessRole === "SUPER_ADMIN";
   const groups = arr(session.permissionGroups || p.permissionGroups);
   let roleRecord = null;
   for (const [column, roleCode] of [["role_id", p.roleId], ["job_code", p.jobCode]]) {
@@ -91,7 +92,7 @@ async function destinationContext(session) {
   const roleMetadataFieldBased = !!roleRecord && /FIELD|DESTINATION/.test(modelText);
   const roleTextFieldBased = /(^|[^A-Z])(DESTINATION|AIRPORT|STATION|GROUND|TRANSFER|DRIVER|TOUR|GUIDE|RESORT|REPRESENTATIVE|LOCAL|EXCURSION|GUEST SERVICES|HOLIDAY REP)(?=$|[^A-Z])/.test(roleText);
   const destinationRole = roleRecord ? roleMetadataFieldBased : roleTextFieldBased;
-  if (session.isSystemAdmin === true || session.isHr === true || session.isPayrollAdmin === true || excluded || !destinationRole) {
+  if (!readOnly && (session.isSystemAdmin === true || session.isHr === true || session.isPayrollAdmin === true || excluded || !destinationRole)) {
     fail("MYROSTER_DESTINATION_ACCESS_REQUIRED");
   }
   // org_job_roles and org_bases may be unseeded while the authenticated staff
@@ -111,9 +112,10 @@ async function destinationContext(session) {
       };
     }
   }
-  if (!baseRecord) fail("MYROSTER_DESTINATION_BASE_REQUIRED");
+  if (!baseRecord && !readOnly) fail("MYROSTER_DESTINATION_BASE_REQUIRED");
+  baseRecord ||= {};
   return {
-    ...identity, session, profile: p, groups,
+    ...identity, session, profile: p, groups, readOnly,
     role: clean(p.jobTitle || p.position || roleRecord && roleRecord.title || session.accessRole || p.accessRole || "Destination staff", 180),
     base: {
       code: clean(baseRecord.code, 80), name: clean(baseRecord.name, 180), city: clean(baseRecord.city, 120),
@@ -275,7 +277,7 @@ function publicProfile(ctx) {
 }
 export async function getMyRosterBootstrapCore(input = {}) {
   const session = await requireStaffPortalSessionCore();
-  const ctx = await destinationContext(session);
+  const ctx = await destinationContext(session, { allowSuperAdminView: true });
   const from = validDate(input.from) ? clean(input.from, 20) : new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
   const to = validDate(input.to) ? clean(input.to, 20) : new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
   const [assignments, clockRows, requests, balanceRows, ledgerRows] = await Promise.all([
@@ -290,6 +292,7 @@ export async function getMyRosterBootstrapCore(input = {}) {
     ok: true,
     profile: publicProfile(ctx),
     base: ctx.base,
+    readOnly: ctx.readOnly,
     role: ctx.role,
     apps: Array.isArray(session.apps) ? session.apps : [],
     assignments: rangeAssignments(assignments, from, to),
@@ -467,7 +470,7 @@ function normalizedFidsFlight(row) {
 }
 export async function searchOperationalFlightsCore(input = {}) {
   const session = await requireStaffPortalSessionCore();
-  await destinationContext(session);
+  await destinationContext(session, { allowSuperAdminView: true });
   const token = flightSearchToken(input.query);
   if (token.length < 2) fail("MYROSTER_FLIGHT_SEARCH_TERM_REQUIRED");
   const from = validDate(input.from) ? clean(input.from, 20) : new Date().toISOString().slice(0, 10);
