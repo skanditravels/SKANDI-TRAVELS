@@ -4008,6 +4008,7 @@ initializeBridge();
     syncTabs();
   }
 
+  if (window.__SKANDI_SHELL__) return; // Compiled pages share the shell's keyboard handling.
   // Only a top-level page can observe its own keyboard viewport reliably.
   // Cross-origin Wix iframes continue to use the host's dimensions.
   function updateKeyboard() {

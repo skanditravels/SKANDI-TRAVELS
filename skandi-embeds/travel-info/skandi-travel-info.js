@@ -324,7 +324,12 @@ function activateSearchResult(entry){
   if(!entry)return;closeSearch();if(entry.kind==="utility"){openAction(entry.utility.id);return}openDetail(entry.item)
 }
 
-function saveHomeContext(){STATE.homeScrollY=window.scrollY}
+function travelInfoScroller(){return window.__SKANDI_SHELL__?.scrollContainer?.()}
+function saveHomeContext(){STATE.homeScrollY=travelInfoScroller()?.scrollTop??window.scrollY}
+function scrollTravelInfo(top,behavior="auto"){
+  if(window.__SKANDI_SHELL__?.setScrollPosition)window.__SKANDI_SHELL__.setScrollPosition(top);
+  else window.scrollTo({top,behavior});
+}
 function openDetail(x,trigger=document.activeElement){
   if(!x)return;
   saveHomeContext();
@@ -339,8 +344,10 @@ function openDetail(x,trigger=document.activeElement){
   $("tiDetail").dataset.active="true";
   renderDetail(x);
   $("tiBack").focus({preventScroll:true});
-  post("MASTER_SCROLL_TOP",{reason:"travel-info-detail-open"});
-  window.scrollTo({top:0,behavior:movement()});
+  if(!travelInfoScroller()||!window.matchMedia?.("(max-width: 1020px)")?.matches){
+    post("MASTER_SCROLL_TOP",{reason:"travel-info-detail-open"});
+  }
+  scrollTravelInfo(0,movement());
   announce(`${itemTitle(x)} opened`)
 }
 function closeDetail(){
@@ -368,7 +375,7 @@ function closeDetail(){
   const target=STATE.detailReturnFocus?.isConnected?STATE.detailReturnFocus:$("tiDirectoryHeading");
   target?.focus({preventScroll:true});
   STATE.detailReturnFocus=null;
-  requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"})))
+  requestAnimationFrame(()=>{if(!STATE.activeDetail)scrollTravelInfo(restoreY)});
 }
 function parseStructuredValue(value,depth=0){
   if(depth>6||value===null||value===undefined)return value;

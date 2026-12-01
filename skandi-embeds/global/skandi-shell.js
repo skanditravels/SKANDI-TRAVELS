@@ -3,6 +3,15 @@ const SKANDI_SHELL_SOURCE = 'SKANDI_SHELL';
 const SKANDI_SHELL_PARENT = 'SKANDI_WIX_PARENT';
 const shellRoot = document.getElementById('skandi-shell-root');
 if (!shellRoot) throw new Error('SKANDI shell mount missing');
+const appRoot = document.getElementById('skandi-app-root');
+function scrollContainer() {
+  return appRoot && /^(auto|scroll)$/.test(getComputedStyle(appRoot).overflowY)
+    ? appRoot : document.scrollingElement || document.documentElement;
+}
+function setScrollPosition(top, container = scrollContainer()) {
+  if (container.scrollTo) container.scrollTo({top,behavior:'instant'});
+  else container.scrollTop = top;
+}
 let toolWordmarks = {};
 function appWordmark(system, label) {
   const logo = Object.hasOwn(toolWordmarks, system) ? toolWordmarks[system] : '';
@@ -29,6 +38,8 @@ window.__SKANDI_SHELL__ = Object.freeze({
   mode:'compiled-single-embed',
   page:shellRoot.dataset.skandiPage || '',
   root:shellRoot,
+  scrollContainer,
+  setScrollPosition,
   appWordmark
 });
 // A single iframe passes Home, Header, Footer and Mobile messages to the
@@ -47,7 +58,7 @@ window.addEventListener('message', event => {
     if (marks && typeof marks === 'object') toolWordmarks = marks;
   }
   if (message.type === 'SKANDI_SCROLL_TOP' || message.type === 'MASTER_SCROLL_TOP') {
-    document.getElementById('skandi-app-root')?.scrollTo({ top:0, behavior:'instant' });
+    setScrollPosition(0);
   }
 });
 window.parent?.postMessage({
@@ -56,6 +67,85 @@ window.parent?.postMessage({
   payload:{page:shellRoot.dataset.skandiPage || ''},
   timestamp:new Date().toISOString()
 }, '*');
+
+if (appRoot && document.documentElement.hasAttribute('data-skandi-mobile-navigation') && window.matchMedia) {
+  const mobile = window.matchMedia('(max-width: 1020px)');
+  const backToTop = document.createElement('button');
+  backToTop.type = 'button';
+  backToTop.className = 'skandi-back-to-top';
+  backToTop.hidden = true;
+  backToTop.textContent = '↑';
+  const labels = {EN:'Back to top',SV:'Till toppen',NO:'Til toppen',DA:'Til toppen',FI:'Takaisin ylös'};
+  const setLabel = language => {
+    const label = labels[String(language || '').toUpperCase()] || labels.EN;
+    backToTop.setAttribute('aria-label', label);
+    backToTop.title = label;
+  };
+  setLabel('EN');
+  const nav = document.getElementById('skandi-mobile-nav-container');
+  shellRoot.insertBefore(backToTop, nav);
+  backToTop.addEventListener('click', () => {
+    if (!appRoot.hasAttribute('tabindex')) appRoot.tabIndex = -1;
+    appRoot.focus({preventScroll:true});
+    setScrollPosition(0, appRoot);
+  });
+  const updateBackToTop = () => { backToTop.hidden = !mobile.matches || appRoot.scrollTop < 500; };
+  appRoot.addEventListener('scroll', updateBackToTop, {passive:true});
+  mobile.addEventListener?.('change', updateBackToTop);
+
+  // The top document can measure its keyboard through VisualViewport. A
+  // compiled iframe can only respond to a size change supplied by its host.
+  const viewport = window.top === window ? window.visualViewport : null;
+  const textEntry = 'input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="tel"],input[type="url"],input[type="password"],input[type="number"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]';
+  let frameWidth = window.innerWidth;
+  let frameHeight = window.innerHeight;
+  let pendingFrame = 0;
+  function updateMobileViewport() {
+    const active = document.activeElement;
+    const editing = appRoot.contains(active) && active.matches(textEntry) && !active.readOnly && active.inputMode !== 'none';
+    if (frameWidth !== window.innerWidth || !editing) frameHeight = window.innerHeight;
+    frameWidth = window.innerWidth;
+    const visibleHeight = viewport?.height ?? window.innerHeight;
+    const inset = Math.max(window.innerHeight, frameHeight) - visibleHeight;
+    const keyboard = mobile.matches && editing && (!viewport || Math.abs(viewport.scale - 1) < .02) && inset > 120;
+    document.body.classList.toggle('skandi-mobile-keyboard', keyboard);
+    if (keyboard && viewport) {
+      shellRoot.style.setProperty('--skandi-visible-height', `${Math.round(viewport.height)}px`);
+      shellRoot.style.setProperty('--skandi-visible-top', `${Math.round(viewport.offsetTop)}px`);
+    } else {
+      shellRoot.style.removeProperty('--skandi-visible-height');
+      shellRoot.style.removeProperty('--skandi-visible-top');
+    }
+    if (keyboard) {
+      const field = active.getBoundingClientRect();
+      const bounds = appRoot.getBoundingClientRect();
+      if (field.bottom > bounds.bottom - 12) setScrollPosition(appRoot.scrollTop + field.bottom - bounds.bottom + 12, appRoot);
+      else if (field.top < bounds.top + 12) setScrollPosition(appRoot.scrollTop + field.top - bounds.top - 12, appRoot);
+    }
+    updateBackToTop();
+  }
+  function queueMobileViewportUpdate() {
+    if (pendingFrame) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      updateMobileViewport();
+    });
+  }
+  appRoot.addEventListener('focusin', queueMobileViewportUpdate);
+  appRoot.addEventListener('focusout', queueMobileViewportUpdate);
+  window.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
+  viewport?.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
+  viewport?.addEventListener('scroll', queueMobileViewportUpdate, {passive:true});
+  window.addEventListener('pageshow', queueMobileViewportUpdate);
+  window.addEventListener('message', event => {
+    const message = event.data;
+    if (event.source === window.parent && message?.source === SKANDI_SHELL_PARENT &&
+      ['SKANDI_MASTER_CONFIG','CUSTOMER_SETTINGS_STATE'].includes(message.type)) {
+      setLabel(message.payload?.settings?.language || message.payload?.language);
+    }
+  });
+  updateMobileViewport();
+}
 
 // Renew staff sessions only in response to real interactions, never a timer.
 if (shellRoot.dataset.skandiFamily === 'riaintra' || shellRoot.dataset.skandiFamily === 'altea') {

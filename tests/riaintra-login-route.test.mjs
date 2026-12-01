@@ -102,12 +102,12 @@ test('the master gate retains the requested route during expiry and sends signed
   const runnable = source.replace(/^import\s+[\s\S]*?\s+from\s+["'][^"']+["'];\s*/gm, '');
   const path = '/riaintra/success-factors/docunet';
   const target = path + '?tab=shared#folders';
-  const navigations = [];
+  const navigations = [], scrollOptions = [];
   let active = false, logouts = 0;
   const context = {
     ...registry, getRiaintraLoginPath, getSuccessFactorsLocation, getSuccessFactorsReturnPath,
     console, URL, URLSearchParams, setTimeout() {},
-    wixLocationFrontend:{ url:'https://www.skanditravels.com' + target, to:value => navigations.push(value) },
+    wixLocationFrontend:{ url:'https://www.skanditravels.com' + target, to(value,options) { navigations.push(value); scrollOptions.push(options); } },
     wixSiteFrontend:{ currentPage:{ url:path } },
     wixWindowFrontend:{},
     local:{ getItem:() => null },
@@ -121,5 +121,7 @@ test('the master gate retains the requested route during expiry and sends signed
   context.open(target);
   await context.requireStaff();
   assert.deepEqual(navigations, [getRiaintraLoginPath(target), target, getRiaintraLoginPath(target)]);
+  assert.equal(scrollOptions[0].disableScrollToTop,false,'a login redirect starts at the top');
+  assert.equal(scrollOptions[1].disableScrollToTop,true,'a same-page query update preserves scroll');
   assert.equal(logouts, 1);
 });
