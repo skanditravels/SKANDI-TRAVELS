@@ -15,6 +15,7 @@ import * as canonical from '../src/public/siteMap.js';
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
 const {JSDOM,VirtualConsole}=require('jsdom');
+const postcss=require('postcss');
 const write=async(root,file,text)=>{await fs.mkdir(path.dirname(path.join(root,file)),{recursive:true});await fs.writeFile(path.join(root,file),text);};
 async function fixture(t, extra={}) {
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'skandi-builder-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
@@ -231,6 +232,15 @@ test('repository outputs preserve IDs and contracts; failed sources are unadvert
       const columns = dom.window.document.querySelector('#skandi-global-footer-root #skf-columns');
       assert.ok(columns, `${key} includes the shared customer footer columns`);
       assert.equal(dom.window.getComputedStyle(columns).display, 'grid', `${key} shows the desktop footer links`);
+    }
+    if (key === 'home') {
+      const css = postcss.parse(dom.window.document.querySelector('style[data-skandi-part="home"]').textContent);
+      const touch = css.nodes.find(node => node.name === 'media' && node.params === '(max-width: 1020px) and (pointer: coarse)');
+      const layer = touch?.nodes.find(node => node.name === 'layer' && node.params === 'skandi-form-size');
+      const rule = layer?.nodes.find(node => node.selector === '#skandi-home-content #search-tabs :is(input[type="text"], select)');
+      const font = rule?.nodes.find(node => node.prop === 'font-size');
+      assert.ok(font?.important, 'Home search overrides the shared font size for touch screens');
+      assert.equal(font.value, 'max(13px, max(18px, 1em))');
     }
   }
   const old=execFileSync('git',['show','HEAD:skandi-embeds/receiver/skandi-wix-receiver.html'],{cwd:ROOT,encoding:'utf8'});assert.equal(await fs.readFile(path.join(ROOT,'skandi-embeds/receiver/skandi-wix-receiver.html'),'utf8'),old);

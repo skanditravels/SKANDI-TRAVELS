@@ -52,3 +52,7 @@ Booking can refresh expired availability or return to the saved search on Home. 
 ## INFO / LOG — 2026-11-30
 
 Home uses the complete shared desktop customer footer, including its four navigation columns. This supersedes the November 28 decision to hide those columns on Home.
+
+## INFO / LOG — 2026-12-01
+
+Home’s trip search uses an 18 px minimum for location entries and traveler dropdowns on touch screens up to the mobile navigation breakpoint. This gives the embedded fields room above Safari’s focus-zoom threshold. Calendars, traveler counts and the booking handoff use their existing controls and messages. Verify field focus on a physical iPhone in the live Wix page.
