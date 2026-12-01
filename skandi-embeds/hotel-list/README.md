@@ -1,5 +1,9 @@
 # INFO / LOG — Hotel List
 
+## 2026-11-30 Travel planning update
+
+The hotel list shows the locations and online booking flags present in the published catalog. A retained Wix embed restores scoped filters and scroll when returning from a property. A property shows photos when linked and offers the scoped list when online booking is unavailable. Rates and terms remain sourced from the existing booking provider flow.
+
 ## 2026-11-30 Room photos
 
 Room cards use published Inventory images assigned to their room. The detail view opens on the primary image and provides thumbnails and previous/next controls when more photos are linked. An existing room image is the fallback. The property-wide Photos section and hotel booking continue to use their existing sources and controls.

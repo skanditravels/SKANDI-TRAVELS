@@ -25,10 +25,11 @@
       <form id="tiHeroSearchForm" class="ti-find-search" role="search" autocomplete="off">
         <span id="tiHeroSearchIcon" data-icon="search" aria-hidden="true"></span>
         <label class="ti-visually-hidden" for="tiHeroSearch">Search Travel Info</label>
-        <input id="tiHeroSearch" type="search" placeholder="Search JFK or baggage" enterkeyhint="search" autocomplete="off">
+        <input id="tiHeroSearch" type="search" placeholder="Search by airline, airport or travel question" enterkeyhint="search" autocomplete="off">
         <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info"><span>Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
       </form>
       <div class="ti-find-tools" aria-label="Travel tools">
+        <button type="button" data-action="flight-status"><span data-icon="aircraft"></span>Flight status</button>
         <button type="button" data-action="baggage"><span data-icon="bag"></span>Baggage allowance</button>
         <button type="button" data-action="requirements"><span data-icon="passport"></span>Passport &amp; entry requirements</button>
         <button type="button" data-action="assistance"><span data-icon="help"></span>Special assistance</button>
@@ -39,6 +40,10 @@
   </header>
 
   <main>
+    <section id="tiJourney" class="ti-wrap ti-journey" aria-labelledby="tiJourneyHeading" hidden>
+      <h2 id="tiJourneyHeading">Where are you in your trip?</h2>
+      <div id="tiJourneyStages" role="group" aria-label="Trip stages"></div>
+    </section>
     <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiDirectoryHeading">
       <div id="tiFilterTabs" class="ti-guide-filter" role="group" aria-label="Information categories"></div>
       <div class="ti-guide-directory-head">

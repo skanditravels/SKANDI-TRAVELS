@@ -269,6 +269,13 @@ function groupRoutes(routes){
   });
   return [...grouped.values()].map(r=>({...r,directions:[...r.directions]}));
 }
+function mapAreaName(value){
+  const name=cleanString(value,120);
+  if(!/^[a-z]{2}$/i.test(name))return name;
+  try{return new Intl.DisplayNames(["en"],{type:"region",fallback:"none"}).of(name.toUpperCase())||name}
+  catch(_){return name}
+}
+
 function normalizePayload(payload={}){
   const rawDestinations=Array.isArray(payload.destinations)?payload.destinations:[];
   const rawAirports=Array.isArray(payload.airports)?payload.airports:[];
@@ -310,7 +317,19 @@ function normalizePayload(payload={}){
     airports.forEach(a=>{if([a.iata,a.id].map(v=>cleanString(v).toUpperCase()).includes(r.fromId)||[a.iata,a.id].map(v=>cleanString(v).toUpperCase()).includes(r.toId))a.airlineIds=unique([...a.airlineIds,...r.airlineIds])});
   });
 
-  const regions=unique((Array.isArray(payload.regions)?payload.regions.map(v=>typeof v==="object"?firstDefined(v.name,v.label,v.id):v):[]).concat(destinations.map(d=>d.region||d.country))).sort((a,b)=>a.localeCompare(b));
+  // Normalize presentation after deriving IDs so previously shared pins still resolve.
+  const countries=new Map();
+  for(const item of [...destinations,...airports,...hotels]){
+    const country=mapAreaName(item.country);
+    if(item.country)countries.set(item.country.toUpperCase(),country);
+    if(item.region?.toUpperCase()===item.country.toUpperCase())item.region=country;
+    item.country=country;
+  }
+  const providedRegions=Array.isArray(payload.regions)?payload.regions.map(value=>{
+    const name=cleanString(typeof value==="object"&&value?firstDefined(value.name,value.label,value.id):value,120);
+    return countries.get(name.toUpperCase())||name;
+  }):[];
+  const regions=unique([...providedRegions,...destinations.map(d=>d.region||d.country)]).sort((a,b)=>a.localeCompare(b));
   const stats={destinations:destinations.length,routes:routes.length,hotels:hotels.length,airlines:airlines.length,airports:airports.length};
   return {destinations,hotels,airports,airlines,routes,regions,inventoryHierarchy:Array.isArray(payload.inventoryHierarchy)?payload.inventoryHierarchy:null,stats,publicNote:cleanString(payload.publicNote,500),generatedAt:payload.generatedAt||""};
 }
@@ -898,6 +917,7 @@ function buildSearchResult(type,item){
   button.addEventListener("click",()=>{
     closeSearch();
     if(type==="geography"||type==="hotel")navigate(item.path);
+    else if(type==="destination"&&item.explorePath)navigate(item.explorePath);
     else selectObject(type==="collection"?"hotel":type,item.id,{focus:true});
   });
   return button;

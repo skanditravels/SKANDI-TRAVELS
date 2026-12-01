@@ -1,5 +1,9 @@
 # travel-info
 
+## 2026-11-30 Travel planning update
+
+Travel Info now puts Flight status in the same shortcut group as baggage and entry tools. The trip-stage shortcuts use the published Travel Help groups and keep the directory filter in sync. Airline, airport and product guide links use the existing section and item URL. Airport departures and arrivals open the existing scoped Flight Status route. Provider payloads and freshness rules are unchanged.
+
 ## Reference documents
 
 - [HTML_REF/skandi/Travel Info.md](references/skandi-travel-info-md/README.md)

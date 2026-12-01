@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — OUR NETWORK + DESTINATIONS MERGED DISCOVERY
 
+## 2026-11-30 Travel planning update
+
+The full-viewport map exposes the published directory as List. Map filters and place labels use full country names for country codes. Existing shared pin IDs remain stable. Published destination search results open their scoped Explore guides, and map pins still open their place panels.
+
 ## 2026-11-28 Explore entry and the place directory
 
 Explore opens the map at `/destinations`. The directory uses Country → State → Region → City → Area → Hotels, with optional levels skipped. Inventory-backed map cards and contextual destination links open their existing detail or hotel-list routes. Explicit pin links still select items on the map.

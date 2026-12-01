@@ -201,3 +201,7 @@ html, body { margin: 0; height: 100%; }
 @media (max-height: 560px) and (min-width: 1021px) {
   .map-utilities { right: 118px; }
 }
+
+.map-find .map-browse-button { min-width: 64px; color: var(--map-navy); background: #fff; }
+.map-find .map-browse-button:hover { background: #eaf2f8; }
+.map-control-dock { border-top: 2px solid #56a4bf; }

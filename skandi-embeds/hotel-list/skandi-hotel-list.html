@@ -23,7 +23,11 @@
           <p id="hotelIntro" hidden></p>
           <div class="sj-actions" id="hotelHeroActions" hidden>
             <button class="sj-button primary" id="hotelAvailabilityLink" type="button" hidden>Check availability</button>
-            <p id="hotelUnavailable" class="hs-unavailable" hidden>Online booking is unavailable for this hotel.</p>
+            <button class="sj-button" id="hotelPhotosLink" type="button" hidden>View hotel photos</button>
+            <div id="hotelUnavailable" class="hs-unavailable" hidden>
+              <p>Online booking is unavailable for this hotel.</p>
+              <div id="hotelAlternative"></div>
+            </div>
           </div>
         </div>
         <div class="sj-visual" id="hotelVisual" hidden><img id="hotelHeroImage" alt=""></div>
@@ -51,6 +55,8 @@
         <div id="hotelDirectory">
           <div class="hs-filters">
             <label>Find a hotel<input id="hotelFilter" type="search" placeholder="Hotel or location"></label>
+            <label id="hotelLocationField" hidden>Location<select id="hotelLocationFilter"></select></label>
+            <label class="hs-check" id="hotelBookableField" hidden><input id="hotelBookableFilter" type="checkbox"> Online booking</label>
             <label>Sort by<select id="hotelSort"><option value="recommended">Recommended</option><option value="name">Hotel name</option><option value="rating">Guest rating</option></select></label>
           </div>
           <p id="hotelCount" role="status"></p>

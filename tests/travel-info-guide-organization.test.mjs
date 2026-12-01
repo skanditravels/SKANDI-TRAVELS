@@ -56,6 +56,12 @@ test('the directory offers trip stages in help and searches by airport name and 
   stage.dispatchEvent(new w.Event('change',{bubbles:true}));
   assert.match(get('#tiDirectoryList').textContent,/Airport check-in/);
   assert.doesNotMatch(get('#tiDirectoryList').textContent,/Passports/);
+  assert.equal(get('[data-journey-stage="day"]').getAttribute('aria-pressed'),'true');
+  get('[data-journey-stage="before"]').click();
+  assert.match(get('#tiDirectoryList').textContent,/Passports/);
+  assert.equal(get('#tiJourneyFilter').value,'before');
+  get('[data-action="flight-status"]').click();
+  assert.equal(messages.at(-1).payload.path,'/travel-info/flight-status');
 
   get('#tiHeroSearch').click();
   const search=get('#tiSearchInput');
@@ -66,6 +72,12 @@ test('the directory offers trip stages in help and searches by airport name and 
 
   const trigger=open('airports','John F. Kennedy International Airport');
   assert.equal(get('#tiJourneyFilterWrap').hidden,true);
+  const guideLink=new URL(get('.ti-guide-share input').value);
+  assert.equal(guideLink.searchParams.get('section'),'airports');
+  assert.equal(guideLink.searchParams.get('item'),'JFK');
+  get('[data-airport-board="arrivals"]').click();
+  assert.equal(messages.at(-1).type,'TRAVEL_INFO_AIRPORT_SCHEDULE');
+  assert.equal(messages.at(-1).payload.boardType,'arrivals');
   assert.equal(messages.some(m=>m.type==='TRAVEL_INFO_AIRPORT_CONTEXT_REQUEST'),true);
   get('#tiBack').click();
   assert.equal(w.document.activeElement,trigger);

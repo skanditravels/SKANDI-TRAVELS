@@ -68,3 +68,9 @@
   .sj-breadcrumb { gap: 0 6px; }
   .sj-controls { margin-top: 12px; }
 }
+
+/* Shared planning surfaces */
+.sj-page { --sj-paper: #f7f8f7; }
+.sj-page .sj-hero { background: linear-gradient(115deg, #fff, #f2f7fb); border-top: 2px solid #7cb4c6; }
+.sj-page .sj-button.primary { background: linear-gradient(120deg, #16466a, #082747); }
+.sj-page .sj-controls { scrollbar-width: thin; }

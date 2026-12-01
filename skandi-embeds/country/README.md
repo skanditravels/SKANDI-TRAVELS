@@ -1,5 +1,22 @@
 # SKANDI INFO / LOG — V12 journey integration
 
+## 2026-11-30 Travel planning update
+
+Optional geography levels share the planning overview. Published seasonality and inspiration now appear in Overview. Getting there opens the airport guide for published arrival airports. Generic SKANDI fallback descriptions are omitted from place cards. Existing country selection, scope, settings and booking handoff are preserved.
+
+
+### Stockholm editorial draft for Inventory Control
+
+Draft for editorial review. Publish the reviewed localizations from the existing Stockholm record. Use the linked source for verification and the approved asset library for city photographs.
+
+| Suggested story | English draft | Swedish draft |
+| --- | --- | --- |
+| Choose your base | Choose Norrmalm for a central stay with easy onward travel. Pick Gamla Stan for historic streets and small shops, or Södermalm for independent shops and an evening out. Spend a day on Djurgården for museums and green spaces. | Välj Norrmalm om du vill bo centralt och ha nära till vidare resor. Välj Gamla stan för historiska gränder och småbutiker, eller Södermalm för fristående butiker och kvällsliv. Avsätt en dag för museer och grönområden på Djurgården. |
+| A first weekend | Start near City Hall and walk into Gamla Stan. On day two, pick a museum and leave time for a walk on Djurgården. If you have a third day, consider Vaxholm and check the ferry timetable before setting out. | Börja vid Stadshuset och promenera till Gamla stan. Välj ett museum dag två och lämna tid för en promenad på Djurgården. Har du en tredje dag kan du överväga Vaxholm. Kontrollera båtens tidtabell före avresa. |
+| When to go | Choose summer for outdoor days and time on the water. Plan a colder-weather visit around museums, food and shorter walks, with time outdoors as conditions allow. | Välj sommaren för dagar utomhus och tid på vattnet. Planera ett besök under den kallare delen av året kring museer, mat och kortare promenader, med tid utomhus när vädret tillåter. |
+
+Sources: [Visit Stockholm districts](https://www.visitstockholm.com/stockholms-districts/) · [Visit Stockholm suggested itinerary](https://www.visitstockholm.com/see-do/attractions/one-day-in-stockholm/) · [Visit Stockholm by train](https://www.visitstockholm.com/travel-info/to-stockholm-by-train/).
+
 ## 2026-11-28 State, region and city detail
 
 The Explore controller resolves the canonical parent chain through `inventory_public_entities_v` and renders the selected place with named breadcrumbs. Older region and destination parameters continue to resolve after reclassification. Detail links skip the map, and the Wix page applies metadata for the selected place.

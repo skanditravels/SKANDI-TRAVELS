@@ -42,10 +42,11 @@ test('destination directory narrows country, state, region, city and area withou
  const dom=new JSDOM(await page('destinations'),{url:'https://example.test/destinations',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window;w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};
  let code=w.document.querySelector('script[data-skandi-part="destinations"]').textContent;
- code=code.replace('  cacheElements();','  cacheElements(); window.__geoTest={show(rows){state.model=normalizePayload({destinations:[],routes:[],hotels:[],airports:[],airlines:[],inventoryHierarchy:rows});renderDirectory()}};');
+ code=code.replace('  cacheElements();','  cacheElements(); window.__geoTest={show(rows){state.model=normalizePayload({destinations:[{id:"sto",name:"Stockholm",country:"SE"},{id:"se1",name:"Luleå",country:"Sweden"},{id:"ny1",name:"New York",country:"US"}],regions:["SE","Sweden","US"],inventoryHierarchy:rows});renderRegions();renderDirectory()}};');
  w.eval(code);w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
  const rows=[{id:'us',type:'COUNTRY',code:'US',name:'United States'},{id:'se',type:'COUNTRY',code:'SE',name:'Sweden'},{id:'fl',type:'STATE',name:'Florida',parentId:'us'},{id:'ny',type:'STATE',name:'New York',parentId:'us'},{id:'st',type:'REGION',name:'Stockholm County',parentId:'se'},{id:'cf',type:'REGION',name:'Central Florida',parentId:'fl'},{id:'or',type:'CITY',name:'Orlando',parentId:'cf'},{id:'nyc',type:'CITY',name:'New York City',parentId:'ny'},{id:'sto',type:'CITY',name:'Stockholm',parentId:'st'},{id:'ar',type:'AREA',name:'Disney Area',parentId:'or'},{id:'h',type:'HOTEL',name:'Disney Hotel',parentId:'ar'}];
  w.__geoTest.show(rows);
+ assert.deepEqual([...w.document.querySelectorAll('#regionStrip option')].map(o=>o.textContent),['All places','Sweden','United States']);
  let selects=w.document.querySelectorAll('#directoryGrid select');selects[0].value='us';selects[0].dispatchEvent(new w.Event('change'));
  selects=w.document.querySelectorAll('#directoryGrid select');assert.equal(selects[1].getAttribute('aria-label'),'State');assert(!selects[1].textContent.includes('Stockholm County'));
  selects[1].value='fl';selects[1].dispatchEvent(new w.Event('change'));
