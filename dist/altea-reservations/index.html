@@ -1740,12 +1740,20 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 
 /* Important declarations in this layer also override important page-specific control styles. */
 @layer skandi-form-size {
-  input:not([type="hidden"]), select, textarea, [role="textbox"][contenteditable="true"] {
+  input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"] {
     font-size: max(16px, 1em) !important;
   }
 }
-#skandi-shell-root :is(input:not([type="hidden"]), select, textarea, [role="textbox"][contenteditable="true"]) {
+#skandi-shell-root :is(input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
   font-size: max(16px, 1em) !important;
+}
+
+@media (max-width: 1020px) and (pointer: coarse) {
+  /* Allow one-finger scrolling while suppressing browser zoom gestures. */
+  #skandi-shell-root[data-skandi-family="public"],
+  #skandi-shell-root[data-skandi-family="public"] :is(#skandi-app-root, .drawer-scroll, .chat-log) {
+    touch-action: pan-x pan-y;
+  }
 }
 
 @media (max-width: 1020px) {
