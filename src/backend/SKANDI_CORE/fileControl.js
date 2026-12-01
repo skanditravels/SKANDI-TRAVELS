@@ -19,12 +19,21 @@ export async function fileControlCore(action,input={}){
  const owner=await actor();
  if(action==="LIST"){
    const offset=Math.max(0,Math.min(1000000,Math.floor(Number(input.offset)||0)));
-   const rows=await restRequest({table:TABLE,query:{select:fields,owner_agent_user_id:eq(owner),order:"created_at.desc,id.desc",limit:"100",offset:String(offset)}});
+   const query={select:fields,owner_agent_user_id:eq(owner),order:"created_at.desc,id.desc",limit:"100",offset:String(offset)};
+   const q=String(input.query||"").normalize("NFKC").replace(/[^\p{L}\p{N} ._-]/gu," ").trim().slice(0,120);
+   if(q)query.or="(display_name.ilike.*"+q+"*,original_name.ilike.*"+q+"*,folder_path.ilike.*"+q+"*,classification->>brand.ilike.*"+q+"*,classification->>category.ilike.*"+q+"*)";
+   const state=String(input.state||"");
+   if(["UPLOADING","QUEUED","PROCESSING","REVIEW","FILED","DUPLICATE","RESTRICTED","ERROR","ARCHIVED"].includes(state))query.state=eq(state);
+   const rows=await restRequest({table:TABLE,query});
    return {items:rows||[],nextOffset:rows?.length===100?offset+100:null};
  }
  if(action==="PREPARE"){
    const original=name(input.name),bytes=Number(input.bytes),hash=String(input.sha256||"").toLowerCase();
    if(!Number.isSafeInteger(bytes)||bytes<1||bytes>16777216||!HASH.test(hash))fail("INVALID_UPLOAD");
+   // Skip an already verified same-owner, same-size copy. This is a client
+   // fingerprint preflight, not proof of possession; never remove a local source.
+   const matches=await restRequest({table:TABLE,query:{select:fields,owner_agent_user_id:eq(owner),sha256:eq(hash),bytes:eq(bytes),duplicate_of:"is.null",state:"in.(REVIEW,FILED,ARCHIVED)",limit:"1"}});
+   if(matches?.[0])return {duplicate:true,item:matches[0]};
    const id=randomUUID(),objectPath=owner+"/"+id;
    await restRequest({table:TABLE,method:"POST",body:{id,owner_agent_user_id:owner,object_path:objectPath,original_name:original,display_name:original,bytes,expected_sha256:hash}});
    const u=await storageCreateSignedUploadUrl({bucket:BUCKET,path:objectPath,upsert:false});
