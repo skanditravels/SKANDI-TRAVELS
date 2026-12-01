@@ -54,8 +54,8 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | storeControl | /riaintra/success-factors/store-control | riaintra-embeds/store-control/skandi-store-control.{html,css,js} | riaintra / riaintra | src/pages/The Store Control.y10le.js | BUILT |
 | automationControl | /riaintra/success-factors/automation-control | riaintra-embeds/automation-control/skandi-automation-control.{html,css,js} | riaintra / riaintra | src/pages/Automation Control.ometk.js | BUILT |
 | helpDesk | /riaintra/success-factors/helpdesk | riaintra-embeds/help-desk/skandi-help-desk.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
-| financeControl | /riaintra/success-factors/finance-control | riaintra-embeds/finance-control/skandi-finance-control.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
-| documentControl | /riaintra/success-factors/document-control | riaintra-embeds/document-control/skandi-document-control.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
+| financeControl | /riaintra/success-factors/finance-control | riaintra-embeds/finance-control/skandi-finance-control.{html,css,js} | riaintra / riaintra | src/pages/Finance Control.gboi3.js | BUILT |
+| documentControl | /riaintra/success-factors/document-control | riaintra-embeds/document-control/skandi-document-control.{html,css,js} | riaintra / riaintra | src/pages/Staff Document Control.ycgof.js | BUILT |
 | transportCompliance | /riaintra/success-factors/altea/transport-compliance | altea-embeds/transport-compliance/skandi-transport-compliance.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
 | internalPolicies | /riaintra/success-factors/legal-internal/policies-internal | riaintra-embeds/internal-policies/skandi-internal-policies.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
 | infoControl | /riaintra/success-factors/altea/info-control | altea-embeds/info-control/skandi-info-control.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
@@ -95,7 +95,6 @@ These actual repository controllers are preserved. No new route or build is inve
 - `src/pages/EOS.f6tx1.js`
 - `src/pages/Error404.yt0r0.js`
 - `src/pages/Event notifications.vs8dh.js`
-- `src/pages/Finance Control.gboi3.js`
 - `src/pages/Flights.z1pw9.js`
 - `src/pages/HelpDesk.j0pq3.js`
 - `src/pages/Info Center Control.gi072.js`
@@ -111,7 +110,6 @@ These actual repository controllers are preserved. No new route or build is inve
 - `src/pages/SKANDI Product.h0gju.js`
 - `src/pages/SKANDI _ Customer Service - New Claim.v9vx5.js`
 - `src/pages/Side Cart.m1dgm.js`
-- `src/pages/Staff Document Control.ycgof.js`
 - `src/pages/Success Popup.hdnsk.js`
 - `src/pages/Thank You Page.jyzh7.js`
 - `src/pages/Transport Compliance Control.bsgb8.js`
@@ -123,8 +121,6 @@ These actual repository controllers are preserved. No new route or build is inve
 - **packages**: NOT READY: No verified canonical controller mapping.
 - **alteaTimatic**: NOT READY: No verified canonical controller mapping.
 - **helpDesk**: NOT READY: No verified canonical controller mapping.
-- **financeControl**: NOT READY: No verified canonical controller mapping.
-- **documentControl**: NOT READY: No verified canonical controller mapping.
 - **transportCompliance**: NOT READY: No verified canonical controller mapping.
 - **internalPolicies**: NOT READY: No verified canonical controller mapping.
 - **infoControl**: NOT READY: No verified canonical controller mapping.

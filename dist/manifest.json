@@ -3460,81 +3460,126 @@
       "key": "financeControl",
       "route": "/riaintra/success-factors/finance-control",
       "slug": "finance-control",
-      "title": "financeControl",
+      "title": "Finance Control",
       "family": "riaintra",
       "chrome": "riaintra",
       "mobileNavigation": true,
       "sourceDirectory": "riaintra-embeds/finance-control",
       "stem": "skandi-finance-control",
-      "controller": null,
-      "embedIds": [],
-      "sources": [],
+      "controller": "src/pages/Finance Control.gboi3.js",
+      "embedIds": [
+        "#corporateFinanceEmbed"
+      ],
+      "sources": [
+        "SKANDI_CORPORATE_FINANCE_CONTROL"
+      ],
       "components": [],
       "binding": "explicit",
       "requiresStaff": true,
-      "status": "PENDING SOURCE",
+      "status": "BUILT",
       "files": [
         "riaintra-embeds/finance-control/skandi-finance-control.html",
         "riaintra-embeds/finance-control/skandi-finance-control.css",
         "riaintra-embeds/finance-control/skandi-finance-control.js"
       ],
-      "missing": [
-        "riaintra-embeds/finance-control/skandi-finance-control.html",
-        "riaintra-embeds/finance-control/skandi-finance-control.css",
-        "riaintra-embeds/finance-control/skandi-finance-control.js"
+      "missing": [],
+      "issues": [],
+      "backend": [
+        "src/backend/SKANDI_CORE/financeControl.web.js"
       ],
-      "issues": [
-        "No verified canonical controller mapping."
+      "messages": [
+        "CORPORATE_FINANCE_ACTION_FAILED",
+        "CORPORATE_FINANCE_BOOTSTRAP",
+        "CORPORATE_FINANCE_ERROR",
+        "CORPORATE_FINANCE_LOGOUT",
+        "CORPORATE_FINANCE_NAVIGATE",
+        "CORPORATE_FINANCE_OPEN_PATH",
+        "CORPORATE_FINANCE_READY",
+        "CORPORATE_FINANCE_REFRESH",
+        "FINANCE_ACTION_RESULT",
+        "FINANCE_DIAGNOSTICS_REQUEST",
+        "FINANCE_DIAGNOSTICS_RESULT",
+        "FINANCE_EXPORT_REPORT",
+        "FINANCE_EXPORT_REQUEST",
+        "FINANCE_SAVE_EXPENSE_REPORT",
+        "FINANCE_SAVE_INVOICE",
+        "FINANCE_SAVE_PURCHASE_REQUEST",
+        "FINANCE_SAVE_RECORD",
+        "FINANCE_SAVE_RESULT",
+        "INTERNAL_LOGOUT",
+        "INVOICE",
+        "INVOICE_DRAFT_RESULT",
+        "INVOICE_ERROR",
+        "INVOICE_ISSUE_RESULT",
+        "POSTED",
+        "SKANDI_CORPORATE_FINANCE",
+        "SKANDI_CORPORATE_FINANCE_CONTROL",
+        "SKANDI_FINANCE_CONTROL",
+        "SKANDI_WIX_PARENT"
       ],
-      "backend": [],
-      "messages": [],
-      "output": null,
+      "output": "dist/finance-control/index.html",
       "dynamic": false,
-      "sourceStatus": "PENDING SOURCE",
-      "blockers": [
-        "No verified canonical controller mapping."
-      ],
-      "retainedArtifact": false
+      "sourceStatus": "COMPLETE SOURCE",
+      "blockers": [],
+      "receiver": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
+      "receiverFile": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
+      "sha256": "6904f8835a0d7cf8337d0a24b3f0f7c63027283461a3b3d1639dba43a21d91a2",
+      "bytes": 160675
     },
     {
       "key": "documentControl",
       "route": "/riaintra/success-factors/document-control",
       "slug": "document-control",
-      "title": "documentControl",
+      "title": "Staff Document Control",
       "family": "riaintra",
       "chrome": "riaintra",
       "mobileNavigation": true,
       "sourceDirectory": "riaintra-embeds/document-control",
       "stem": "skandi-document-control",
-      "controller": null,
-      "embedIds": [],
-      "sources": [],
+      "controller": "src/pages/Staff Document Control.ycgof.js",
+      "embedIds": [
+        "#documentControlHtml"
+      ],
+      "sources": [
+        "SKANDI_DOCUMENT_CONTROL"
+      ],
       "components": [],
       "binding": "explicit",
       "requiresStaff": true,
-      "status": "PENDING SOURCE",
+      "status": "BUILT",
       "files": [
         "riaintra-embeds/document-control/skandi-document-control.html",
         "riaintra-embeds/document-control/skandi-document-control.css",
         "riaintra-embeds/document-control/skandi-document-control.js"
       ],
-      "missing": [
-        "riaintra-embeds/document-control/skandi-document-control.html",
-        "riaintra-embeds/document-control/skandi-document-control.css",
-        "riaintra-embeds/document-control/skandi-document-control.js"
+      "missing": [],
+      "issues": [],
+      "backend": [
+        "src/backend/SKANDI_CORE/documentControl.web.js"
       ],
-      "issues": [
-        "No verified canonical controller mapping."
+      "messages": [
+        "DOCUMENT_CONTROL_BOOTSTRAP",
+        "DOCUMENT_CONTROL_CREATE",
+        "DOCUMENT_CONTROL_CREATED",
+        "DOCUMENT_CONTROL_DATA",
+        "DOCUMENT_CONTROL_ERROR",
+        "DOCUMENT_CONTROL_ISSUE",
+        "DOCUMENT_CONTROL_OPEN_VIEWER",
+        "DOCUMENT_CONTROL_READY",
+        "DOCUMENT_CONTROL_REFRESH",
+        "DOCUMENT_CONTROL_TAB",
+        "DOCUMENT_CONTROL_VIEW",
+        "SKANDI_DOCUMENT_CONTROL",
+        "SKANDI_WIX_PARENT"
       ],
-      "backend": [],
-      "messages": [],
-      "output": null,
+      "output": "dist/document-control/index.html",
       "dynamic": false,
-      "sourceStatus": "PENDING SOURCE",
-      "blockers": [
-        "No verified canonical controller mapping."
-      ],
-      "retainedArtifact": false
+      "sourceStatus": "COMPLETE SOURCE",
+      "blockers": [],
+      "receiver": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
+      "receiverFile": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
+      "sha256": "3d3ec97756e9686fb1d339b9dd775bd671148dfd5d9be12c234c6f3fd41ad553",
+      "bytes": 106523
     },
     {
       "key": "transportCompliance",
@@ -4222,8 +4267,8 @@
       "blockers": [],
       "receiver": "altea-embeds/my-roster/skandi-my-roster.receiver.html",
       "receiverFile": "altea-embeds/my-roster/skandi-my-roster.receiver.html",
-      "sha256": "07706bd29b4dfc57c72bd16d2cbb2f49954119555883dc369e9645b80623377a",
-      "bytes": 178673
+      "sha256": "49bc3c257ec7d0ca3b2c07026a7e725a896cd6992e91b8e633c733ef7573398f",
+      "bytes": 179109
     },
     {
       "key": "groupTalk",
