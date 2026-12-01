@@ -7,7 +7,7 @@
 
 - **Current status:** `V12 SUPPORT SOURCE / ROUTING CONVERGENCE — STATICALLY VERIFIED / LIVE WIX TEST REQUIRED`
 - **System:** SKANDI customer website
-- **Route:** `/about/support`
+- **Route:** `/help`
 - **Wix page:** `How can we help_.k0iqp`
 - **Primary HTML component:** `#skandiHelpCenterEmbed`
 - **Support chat HTML component:** shared `#skandiHelpCenterEmbed` (the former separate `#skandiSupportChatEmbed` binding is superseded).
@@ -19,6 +19,7 @@
 
 ### Change log
 
+- 2026-12-01 — The canonical build and Wix page use `/help`. The existing Wix redirect from `/about/support` preserves earlier links. The Help Center keeps its merged chat component, existing support channels, and login return behavior.
 - 2026-11-27 — The Help Center CTA opens the same Alexandra widget as the public site and the mobile menu. The existing Help Center embed remains a fallback while the global Wix component is absent. The support form and human handoff still use the canonical Customer Support backend.
 - 2026-11-08 — Replaced the Wix-incompatible LiveKit SDK dependency within the canonical backend with short-lived room-scoped signed tokens and the documented explicit dispatch API. The chat now reports connection failure without displaying a false greeting and retains unsent text. The page controller emits a branded error and trace reference. Supporting file selection is disabled because the prior form sent filenames only; no private attachment upload has been verified. The historical HTML below is unchanged. Requires published Wix and live provider verification; Wix currently reports missing `SupportCategories` and `SupportHelpArticles` collections.
 - 2026-11-08 — The active compiler now mounts the existing shared Alexandra chat inside the Help Center's primary `#skandiHelpCenterEmbed`. The current Wix controller dispatches both message sources on that component and uses the canonical LiveKit session for the integrated chat. This supersedes the two-component build blocker; the historical complete HTML below remains a reference. Automated bridge/build tests passed; live chat and provider verification are required.

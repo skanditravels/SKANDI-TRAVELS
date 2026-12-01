@@ -5,7 +5,7 @@
 
 STATUS: SOURCE UPDATED — CURRENT WIX ROUTE AND CONTROLLER PRESERVED
 DISPLAY / PAGE NAME: Reset your Password
-PUBLIC ROUTE: `/forgot-password` (kept to preserve existing Wix links)
+PUBLIC ROUTE: `/my-profile/forgot-password`
 SOURCE FOLDER: `skandi-embeds/forgot-password/`
 WIX HTML ELEMENT: `#forgotPasswordHtml`
 PAGE CODE: `src/pages/Forgot Password.uagf0.js`
@@ -20,6 +20,7 @@ LAST SYNCED: 2026-10-28
 - Static source and build workflow are verifiable in Git. A live Wix dialog still requires a published Wix page and an authorized member test.
 
 ## CHANGE LOG
+- 2026-12-01 — Aligned the build and My SKANDI entry point with the published Wix URL. The build resolver recognizes `/travel-info/um-form` and `/forgot-password` as legacy paths. The Wix Members reset dialog and HTML component keep their existing contracts.
 - 2026-10-28 — Updated page identity and recovery copy to “Reset your Password”; improved button status and focus behavior; retained the existing Wix route, component ID, and message contract.
 
 

@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {prepareNoHostNotice} from '../src/backend/SKANDI_CORE/opsTransportNotice.js';
 const now=Date.parse('2030-01-01T10:00:00Z');
 const service={operatorType:'OWN',status:'SCHEDULED',startAt:'2030-01-01T12:00:00Z',timeZone:'Europe/Stockholm',label:'Airport transfer',revision:'1',staff:[],noHostApproval:{approvedBy:'SK01',approvedAt:'2030-01-01T09:00:00Z',serviceRevision:'1'}};
-const supportUrl='https://www.skanditravels.com/about/support';
+const supportUrl='https://www.skanditravels.com/help';
 test('prepares clear approved no-host wording with the service local time',()=>{
  const n=prepareNoHostNotice({service,customerName:'Alex',supportUrl,now});
  assert.match(n.text,/There will not be a SKANDI Host on board/);assert.match(n.text,/Customer Support Chat/);assert.match(n.text,/Europe\/Stockholm/);
- assert.match(n.html,/https:\/\/www\.skanditravels\.com\/about\/support/);
+ assert.match(n.html,/https:\/\/www\.skanditravels\.com\/help/);
+ const legacy=prepareNoHostNotice({service,customerName:'Alex',supportUrl:'https://www.skanditravels.com/about/support',now});
+ assert.deepEqual(legacy,n);
 });
 test('refuses unapproved, stale, third-party, hosted or cancelled service notices',()=>{
  for(const changes of [{noHostApproval:null},{revision:'2'},{operatorType:'THIRD_PARTY'},{status:'CANCELLED'},{staff:[{staffId:'SK02',role:'HOST',status:'SCHEDULED'}]}]){

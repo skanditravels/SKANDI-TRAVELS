@@ -16,11 +16,18 @@ test('canonical merged routes and transfers resolve to their intended pages',()=
   assert.equal(routes.resolveBuildRoute(routes.SITE_MAP.transfers).key,'travelInfo');
 });
 
-test('the published password reset route is canonical and the old path resolves to the same build',()=>{
-  const reset = {key:'forgotPassword',route:'/travel-info/um-form'};
+test('the published Help Center and password reset paths select their existing builds',()=>{
+  const support = {key:'support',route:'/help'};
+  assert.equal(routes.SITE_MAP.support,support.route);
+  assert.deepEqual(routes.resolveBuildRoute(support.route),support);
+  assert.deepEqual(routes.resolveBuildRoute('/about/support?category=booking'),support);
+
+  const reset = {key:'forgotPassword',route:'/my-profile/forgot-password'};
   assert.equal(routes.SITE_MAP.forgotPassword,reset.route);
   assert.deepEqual(routes.resolveBuildRoute(reset.route),reset);
   assert.deepEqual(routes.resolveBuildRoute('/forgot-password'),reset);
+  assert.deepEqual(routes.resolveBuildRoute('/travel-info/um-form'),reset);
+  assert.equal(routes.resolveBuildRoute('/help/missing'),null);
 });
 
 test('airport actions preserve the transfer section when adding airport information',async()=>{

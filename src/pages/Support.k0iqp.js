@@ -1,6 +1,7 @@
 // /src/pages/Support.k0iqp.js
 // Help Center owns its content and forms. The public master owns the chat.
 import wixLocationFrontend from 'wix-location-frontend';
+import { SITE_MAP } from 'public/siteMap';
 import { openCustomerLogin } from 'public/customerAuthUi';
 import { getAlexandraGlobal } from 'public/alexandraGlobalBridge';
 import {
@@ -20,7 +21,7 @@ const clean = (value,max=5000) => String(value??'').trim().slice(0,max);
 const safePath = value => { const path=clean(value,1000);return path.startsWith('/')&&!path.startsWith('//')&&!/[\\\x00-\x1f]/.test(path)?path:''; };
 function errorReference(){return `SK-SUP-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2,8).toUpperCase()}`}
 function err(reference){return `Sorry, we couldn’t complete your request. Please try again. Error ID: ${reference}`}
-function standardInput(value={}){return {...obj(value),source:HELP_SOURCE_TAG,sourceChannel:HELP_SOURCE_CHANNEL,sourcePage:'/help'};}
+function standardInput(value={}){return {...obj(value),source:HELP_SOURCE_TAG,sourceChannel:HELP_SOURCE_CHANNEL,sourcePage:SITE_MAP.support};}
 function post(html,type,payload={},requestId='') { if(html)html.postMessage({source:PARENT_SOURCE,type,requestId,payload:{...obj(payload),requestId}}); }
 
 $w.onReady(function(){
@@ -39,7 +40,7 @@ $w.onReady(function(){
     try{
       switch(message.type){
         case 'PUBLIC_SUPPORT_READY':case 'PUBLIC_SUPPORT_REQUEST_BOOTSTRAP':await pushHelpBootstrap(requestId);return;
-        case 'PUBLIC_SUPPORT_LOGIN':await openCustomerLogin({sourcePage:'HELP_CENTER',reason:clean(payload.reason||'SKANDI_CLUB_LOGIN',120),returnTo:'/about/support'});bootstrap=null;await getAlexandraGlobal()?.refreshIdentity();await pushHelpBootstrap(requestId);return;
+        case 'PUBLIC_SUPPORT_LOGIN':await openCustomerLogin({sourcePage:'HELP_CENTER',reason:clean(payload.reason||'SKANDI_CLUB_LOGIN',120),returnTo:SITE_MAP.support});bootstrap=null;await getAlexandraGlobal()?.refreshIdentity();await pushHelpBootstrap(requestId);return;
         case 'PUBLIC_SUPPORT_CREATE_CASE':{const result=await createCustomerSupportCase({input:standardInput(payload)});post(help,'PUBLIC_SUPPORT_CASE_CREATED',result,requestId);getAlexandraGlobal()?.reportSupportCase(result,requestId);return}
         case 'PUBLIC_SUPPORT_OPEN_ALEXANDRA':
         case 'PUBLIC_SUPPORT_REQUEST_HUMAN':

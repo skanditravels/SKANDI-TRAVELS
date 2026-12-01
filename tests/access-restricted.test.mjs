@@ -50,6 +50,6 @@ test('page controller rejects unknown sources and destinations', async () => {
   assert.deepEqual(navigations, []);
   await onMessage({data:{source:'SKANDI_ACCESS_RESTRICTED', type:'ACCESS_RESTRICTED_NAVIGATE', payload:{destination:'home'}}});
   await onMessage({data:{source:'SKANDI_ACCESS_RESTRICTED', type:'ACCESS_RESTRICTED_NAVIGATE', payload:{destination:'support'}}});
-  assert.deepEqual(navigations, ['/', '/about/support']);
+  assert.deepEqual(navigations, ['/', '/help']);
   assert.deepEqual(replies, []);
 });
