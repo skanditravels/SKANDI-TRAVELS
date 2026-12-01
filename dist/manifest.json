@@ -1140,7 +1140,7 @@
     },
     {
       "key": "forgotPassword",
-      "route": "/travel-info/um-form",
+      "route": "/my-profile/forgot-password",
       "slug": "forgot-password",
       "title": "Reset your Password",
       "family": "public",
@@ -1181,8 +1181,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/forgot-password/skandi-forgot-password.receiver.html",
       "receiverFile": "skandi-embeds/forgot-password/skandi-forgot-password.receiver.html",
-      "sha256": "80f5a0da7d4c4580df0071d3a39557ada534237fa870074b449bbd30bca64046",
-      "bytes": 168592
+      "sha256": "67bf432c7ccd65ab857680d0e20a9e21691bfa52126991775ec79c6d6ef5f796",
+      "bytes": 168599
     },
     {
       "key": "about",
@@ -1241,7 +1241,7 @@
     },
     {
       "key": "support",
-      "route": "/about/support",
+      "route": "/help",
       "slug": "support",
       "title": "Help Center",
       "family": "public",
@@ -1314,8 +1314,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/support/skandi-support.receiver.html",
       "receiverFile": "skandi-embeds/support/skandi-support.receiver.html",
-      "sha256": "98e4888b3d2853c0f9eec9db0dd4dd5df2728a2613272583bd953b0e562fe4ab",
-      "bytes": 567751
+      "sha256": "fd55285ed3b88ebca98e2820bd64bb1935b7c825b52b9a9ed5ee51a1c0466123",
+      "bytes": 567742
     },
     {
       "key": "newsroom",
@@ -3988,8 +3988,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
       "receiverFile": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
-      "sha256": "688306a2c1746be540ad57d3872053dee4d53d9fc8d45ff75cc967a5f1abbb5d",
-      "bytes": 712734
+      "sha256": "ee7606b4b9a589a337d1fe29f0fa79a42aa0f6c15c99202ece96465aa892b654",
+      "bytes": 712741
     },
     {
       "key": "myTrips",
