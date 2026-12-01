@@ -84,6 +84,23 @@ test('the directory offers trip stages in help and searches by airport name and 
   assert.deepEqual(errors,[]);
 });
 
+test('returning from a guide restores the compiled mobile list position',t=>{
+  const {w,get,open,messages}=setup(t,{
+    airports:[{id:'ARN',title:'Stockholm Arlanda Airport',iata:'ARN',city:'Stockholm'}]
+  });
+  const scroller={scrollTop:640};
+  w.__SKANDI_SHELL__={scrollContainer:()=>scroller,setScrollPosition:top=>{scroller.scrollTop=top}};
+  const frames=[];
+  w.requestAnimationFrame=callback=>frames.push(callback);
+  const trigger=open('airports','Stockholm Arlanda Airport');
+  assert.equal(scroller.scrollTop,0);
+  assert.equal(messages.some(message=>message.type==='MASTER_SCROLL_TOP'),false);
+  get('#tiBack').click();
+  while(frames.length)frames.shift()();
+  assert.equal(scroller.scrollTop,640);
+  assert.equal(w.document.activeElement,trigger);
+});
+
 test('hotel, transfer, experience, ticket and help guides all render complete detail pages',t=>{
   const {get,open,messages,errors}=setup(t,{
     hotels:[{id:'h',name:'Stockholm Hotel',address:'Central Street 1',body:'Beside the station',path:'/destinations/hotels/h',sections:{

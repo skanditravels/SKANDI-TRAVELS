@@ -6,6 +6,57 @@ const require=createRequire(new URL('../scripts/package.json',import.meta.url));
 const {JSDOM,VirtualConsole}=require('jsdom');
 const read=path=>fs.readFile(new URL('../'+path,import.meta.url),'utf8');
 const mobile=()=>({matches:true,addEventListener(){},removeEventListener(){},addListener(){},removeListener(){}});
+test('the mobile shell scrolls its content and restores the menu after keyboard resize',async t=>{
+ const code=await read('skandi-embeds/global/skandi-shell.js');
+ const dom=new JSDOM('<html data-skandi-mobile-navigation><body><div id="skandi-shell-root" data-skandi-key="home"><main id="skandi-app-root" style="overflow-y:auto"><input type="search"></main><div id="skandi-mobile-nav-container"></div></div></body></html>',{runScripts:'outside-only',url:'https://example.test'});
+ const w=dom.window;
+ t.after(()=>w.close());
+ w.matchMedia=mobile;
+ w.postMessage=()=>{};
+ const pending=[];
+ w.requestAnimationFrame=fn=>pending.push(fn);
+ const viewport=new w.EventTarget();
+ Object.assign(viewport,{height:768,offsetTop:0,scale:1});
+ Object.defineProperty(w,'visualViewport',{value:viewport});
+ w.eval(code);
+
+ const app=w.document.querySelector('main'), button=w.document.querySelector('.skandi-back-to-top');
+ app.scrollTop=600;
+ app.dispatchEvent(new w.Event('scroll'));
+ assert.equal(button.hidden,false);
+ assert.equal(button.getAttribute('aria-label'),'Back to top');
+ button.click();
+ assert.equal(app.scrollTop,0);
+ assert.equal(w.document.activeElement,app);
+
+ const shell=w.document.getElementById('skandi-shell-root');
+ const input=app.querySelector('input');
+ app.getBoundingClientRect=()=>({top:0,bottom:460});
+ input.getBoundingClientRect=()=>({top:445,bottom:480});
+ input.focus();
+ viewport.height=460;
+ viewport.offsetTop=20;
+ viewport.dispatchEvent(new w.Event('resize'));
+ while(pending.length)pending.shift()();
+ assert.ok(w.document.body.classList.contains('skandi-mobile-keyboard'));
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'460px');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-top'),'20px');
+ assert.equal(app.scrollTop,32);
+
+ viewport.height=768;
+ viewport.offsetTop=0;
+ viewport.dispatchEvent(new w.Event('resize'));
+ while(pending.length)pending.shift()();
+ assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false);
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'');
+ assert.equal(app.scrollTop,32);
+
+ viewport.height=460;
+ viewport.scale=2;
+ viewport.dispatchEvent(new w.Event('resize'));
+ while(pending.length)pending.shift()();
+ assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false,'pinch zoom is not mistaken for a keyboard');
+});
 test('baggage finder refreshes with the public airline payload and filters published details',async()=>{
  const markup=await read('skandi-embeds/travel-info/skandi-travel-info.html');
  const js=await read('skandi-embeds/travel-info/skandi-travel-info.js');

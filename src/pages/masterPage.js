@@ -354,7 +354,6 @@ let mobileDrawerResizeEpoch = 0;
 let alexandraGlobal = null;
 const staffActivitySession = createStaffActivitySession(local);
 let manualRiaintraSessionActive = false;
-let observedPath = "";
 let riaintraLogoutPromise = null;
 let riaintraLifecycleWired = false;
 
@@ -723,11 +722,6 @@ function scrollViewportToTop(reason = "") {
   } catch (_) {}
   pushScrollTopToEmbeds(reason);
 }
-function scheduleScrollViewportToTop(reason = "") {
-  scrollViewportToTop(reason);
-  setTimeout(() => scrollViewportToTop(reason), 60);
-  setTimeout(() => scrollViewportToTop(reason), 220);
-}
 function wireLocationChangeScroll() {
   if (locationChangeWired || typeof wixLocationFrontend.onChange !== "function") return;
   locationChangeWired = true;
@@ -736,13 +730,10 @@ function wireLocationChangeScroll() {
       const nextPath = currentPathString();
       alexandraGlobal?.onRouteChange(nextPath);
       if (isRiaintraChildPath(nextPath) && !hasManualRiaintraSession()) {
-        observedPath = nextPath;
         await requireManualRiaintraLogin();
         return;
       }
-      observedPath = nextPath;
       await resetGlobalMobileDrawer();
-      scheduleScrollViewportToTop("location-change");
       stopMobileFooterGate();
       await applyChromeVisibility();
       startMobileFooterGate();
@@ -812,9 +803,9 @@ function navigate(path) {
     return;
   }
   closeCustomerHeaderPanels();
-  scheduleScrollViewportToTop("navigation");
   const needsStaffLogin = getSuccessFactorsReturnPath(value) && !hasManualRiaintraSession();
-  wixLocationFrontend.to(needsStaffLogin ? getRiaintraLoginPath(value) : value, { disableScrollToTop:false });
+  const destination = needsStaffLogin ? getRiaintraLoginPath(value) : value;
+  wixLocationFrontend.to(destination, { disableScrollToTop:normalizePath(destination) === normalizePath(currentPathString()) });
 }
 
 async function getCustomerState() {
@@ -1164,7 +1155,7 @@ async function handleMasterMessage(embed, message = {}) {
   }
 
   if (SCROLL_TOP_MESSAGE_TYPES.has(type)) {
-    scheduleScrollViewportToTop(type.toLowerCase());
+    scrollViewportToTop(type.toLowerCase());
     return true;
   }
   if (type === "MASTER_CONFIG_REQUEST" || type === "SKANDI_MASTER_CONFIG_REQUEST") {
@@ -1324,7 +1315,7 @@ async function handleMasterMessage(embed, message = {}) {
         closeCustomerHeaderPanels();
         try { await authentication.logout(); } catch (_) {}
         alexandraGlobal?.clear?.();
-        scheduleScrollViewportToTop("logout-navigation");
+        scrollViewportToTop("logout-navigation");
         wixLocationFrontend.to(MASTER_CONFIG.routes.home, { disableScrollToTop:false });
         return true;
       case "CUSTOMER_SETTINGS_REQUEST":
@@ -1406,7 +1397,7 @@ async function handleMasterMessage(embed, message = {}) {
     await logoutRiaintraSession();
     alexandraGlobal?.clear?.();
     try { await alexandraGlobal?.refreshIdentity?.(); } catch (_) {}
-    scheduleScrollViewportToTop("logout-navigation");
+    scrollViewportToTop("logout-navigation");
     wixLocationFrontend.to(MASTER_CONFIG.routes.home, { disableScrollToTop:false });
     return true;
   }
@@ -1582,24 +1573,23 @@ $w.onReady(async function () {
     try { await authentication.logout(); }
     catch (error) { console.warn("[MasterPage] Pending RIAINTRA logout could not be confirmed.", error); }
   }
-  observedPath = currentPathString();
-  if (normalizePath(observedPath) === normalizePath(SITE_MAP.eos) && wixWindowFrontend.formFactor !== "Mobile") {
+  const initialPath = currentPathString();
+  if (normalizePath(initialPath) === normalizePath(SITE_MAP.eos) && wixWindowFrontend.formFactor !== "Mobile") {
     navigate(SITE_MAP.alteaLaunchpad);
     return;
   }
-  if (normalizePath(observedPath) === normalizePath(APP_ROUTES.myRoster) && wixWindowFrontend.formFactor !== "Desktop") {
+  if (normalizePath(initialPath) === normalizePath(APP_ROUTES.myRoster) && wixWindowFrontend.formFactor !== "Desktop") {
     navigate(wixWindowFrontend.formFactor === "Mobile" ? SITE_MAP.eos : SITE_MAP.alteaLaunchpad);
     return;
   }
   wireRiaintraLifecycle();
   manualRiaintraSessionActive = hasManualRiaintraSession();
-  if (isRiaintraChildPath(observedPath) && !manualRiaintraSessionActive) {
+  if (isRiaintraChildPath(initialPath) && !manualRiaintraSessionActive) {
     await requireManualRiaintraLogin();
     return;
   }
   await applyChromeVisibility();
   startMobileFooterGate();
-  scheduleScrollViewportToTop("page-ready");
   wireLocationChangeScroll();
   wireAllHtmlComponents();
   await resetGlobalMobileDrawer();

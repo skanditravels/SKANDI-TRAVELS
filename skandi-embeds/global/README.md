@@ -2,6 +2,8 @@
 
 ## INFO / LOG
 
+- Shared mobile viewport and scrolling — Standard compiled pages keep the menu in the bottom row with safe-area padding. The menu moves out of the way during text entry when the browser or Wix host reports a smaller viewport. The Back to top control scrolls the page content and keeps browser pinch zoom available. Same-page URL updates preserve scroll position, and Travel Info restores its list position when returning from a guide. Verify the actual Wix iframe and keyboard on iOS and Android.
+
 - 2026-11-30 — The public mobile bar and slide-out menu share the customer header and footer palette, with translucent surfaces, blue accent lines, light and dark themes, and the existing official logo variants. This supersedes the November 28 navy-only treatment for these controls. The mobile dimensions, navigation and Wix drawer messages continue to use the existing contracts.
 
 - 2026-11-30 — Replaced the shared customer header with the supplied translucent design, full-width search, settings and Club overlays, and slideout drawer. The compiled desktop shell reserves 88px for the header. The existing Wix message contracts, official brand assets and footer preferences bridge govern the new controls.

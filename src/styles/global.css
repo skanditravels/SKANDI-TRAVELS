@@ -12,8 +12,11 @@
 .skandi-mobile-nav-open,
 .skandi-mobile-nav-open iframe {
   height: calc(100vh - 52px) !important;
+  height: calc(100dvh - 52px) !important;
   min-height: calc(100vh - 52px) !important;
+  min-height: calc(100dvh - 52px) !important;
   max-height: calc(100vh - 52px) !important;
+  max-height: calc(100dvh - 52px) !important;
   top: 52px !important;
   bottom: 0 !important;
 }
@@ -43,6 +46,11 @@
     min-height: 0 !important;
     max-height: 100vh !important;
     max-height: 100dvh !important;
+  }
+  .skandi-compiled-mobile-host iframe {
+    display: block;
+    height: 100% !important;
+    max-height: 100% !important;
   }
   .skandi-home-mobile-host,
   .skandi-home-mobile-host iframe {
