@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classify } from "../supabase/functions/file-control-worker/classify.mjs";
+const run=(n,s="")=>classify(n,s,"a".repeat(64));
+test("Norwegian-logo.webp",()=>assert.ok((x=>x.brand==="Norwegian"&&x.category==="Partner / Airline")(run("Norwegian-logo.webp",""))));
+test("logo.webp",()=>assert.ok((x=>x.brand===null)(run("logo.webp",""))));
+test("Norwegian-aircraft-logo.webp",()=>assert.ok((x=>x.brand===null)(run("Norwegian-aircraft-logo.webp",""))));
+test("bookingFlow.js",()=>assert.ok((x=>x.preserveName&&x.proposedName==="bookingFlow.js"&&x.proposedFolder.endsWith("03_ALTEA"))(run("bookingFlow.js","// ALTEA"))));
+test("notes.md",()=>assert.ok((x=>x.restricted)(run("notes.md","# Employee payroll"))));
+test("secret.js",()=>assert.ok((x=>x.restricted)(run("secret.js","const api_key=\"0123456789abcdef\";"))));
+test("manual.txt",()=>assert.ok((x=>x.proposedFolder.endsWith("02_LEGAL_AND_CONTRACTS"))(run("manual.txt","Booking terms"))));
+test("migration.sql",()=>assert.ok((x=>x.preserveName&&x.proposedFolder.endsWith("05_DATABASE_AND_SQL"))(run("migration.sql","select 1"))));
+test("test.zip",()=>assert.ok((x=>x.proposedFolder.endsWith("01_RECEIVED_PACKAGES"))(run("test.zip",""))));
+test("scan.pdf",()=>assert.ok((x=>x.confidence==="LOW")(run("scan.pdf",""))));
+test("photo.jpg",()=>assert.ok((x=>x.brand===null)(run("photo.jpg",""))));
+test("draft-report.docx",()=>assert.ok((x=>x.proposedFolder.startsWith("10_WORKING_DRAFTS"))(run("draft-report.docx",""))));
