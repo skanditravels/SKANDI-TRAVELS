@@ -1,5 +1,13 @@
 # INFO / LOG — Travel Info
 
+## 2026-12-04 — Travel Info concierge upgrade (source release)
+
+The active travel-info HTML/CSS/JS now provides a journey-oriented landing page, multilingual shortcut and search labels (EN/SV/NO/DA/FI), direct carrier-topic results and shareable guide tabs. Airline guides use published Inventory Control content, public airline relationships, structured boarding and baggage data, cabin descriptions and existing approved media. Existing provider feeds, aircraft walkaround and route registry are retained. Missing data is shown as unavailable; general fare policies are not represented as purchased allowances.
+
+The opt-in signed-in trip panel uses the existing customer-profile ownership chain and read-only Duffel order/stay methods. Its member-only projection excludes passenger names, contact details, PNRs, payment amounts and provider IDs. It exposes confirmed per-traveler baggage and booked component instructions; it does not create/link profiles, persist trip data or change bookings. Alexandra receives the selected public guide URL when starting a new session; ongoing/resumed sessions remain intact. No schema changes.
+
+Deploy the generated Travel Info build using the existing receiver. Sync these complete Wix source files through the established repository workflow before publishing: `src/pages/Travel Info.m43d6.js`, `src/backend/SKANDI_CORE/publicContentInventoryProjection.js`, `src/backend/SKANDI_CORE/customerProfile.js`, `src/backend/SKANDI_CORE/customerProfile.web.js`, `src/public/alexandraGlobalBridge.js`. No new receiver or standalone widget HTML is required. This source change supersedes the earlier Travel Info presentation notes below, not their historical records. Verify CI, Wix guest/member trip states, airport feeds, language switching and Alexandra in the live environment before claiming production readiness. Source policy text remains in its supplied language unless localized inventory exists. Additional cabin imagery, route-specific structured rules and airport maps require approved content.
+
 ## 2026-11-28 Travel Help and carrier-specific policies
 
 The Travel Help guide keeps its published general guidance and offers a selector for the relevant airline, airport, hotel, transfer or experience. Policy fields are read from the canonical reference projection. A paired airline is shown once in the directory and the traveler selects the operating code for its individual policy. The same projection feeds Baggage Allowance. Swedavia AirportInfo and FIDS retain their existing provider and message contracts.
