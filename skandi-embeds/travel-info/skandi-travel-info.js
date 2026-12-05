@@ -20,6 +20,7 @@ const STATE={
   language:"EN",
   directoryQuery:"",
   lastGuideTabs:new Map(),
+  tripOpen:false,tripState:"idle",tripList:[],tripDetail:null,tripSelection:"",tripRequest:null,tripSerial:0,
   initialSectionApplied:false,
   activeLibrary:"faq",
   activeJourneyGroup:"",
@@ -71,6 +72,7 @@ const safeInternal=p=>/^\/(?!\/)[^\s]*$/.test(text(p));
 const safeExternal=u=>{try{const x=new URL(text(u));return x.protocol==="https:"?x.href:""}catch(_){return""}};
 const movement=()=>REDUCED?"auto":"smooth";
 const TI_COPY={"Travel Info":{"EN":"Travel Info","SV":"Reseinformation","NO":"Reiseinformasjon","DA":"Rejseinformation","FI":"Matkustustiedot"},"Every step of your journey":{"EN":"Every step of your journey","SV":"Varje steg på din resa","NO":"Hvert steg på reisen","DA":"Hvert trin på din rejse","FI":"Matkasi jokainen vaihe"},"Find answers about your airline, airport, hotel and every stage of your trip.":{"EN":"Find answers about your airline, airport, hotel and every stage of your trip.","SV":"Hitta information om flygbolag, flygplatser, hotell och hela din resa.","NO":"Finn informasjon om flyselskap, flyplasser, hoteller og hele reisen.","DA":"Find information om flyselskaber, lufthavne, hoteller og hele rejsen.","FI":"Löydä tietoa lentoyhtiöistä, lentoasemista, hotelleista ja koko matkastasi."},"Search":{"EN":"Search","SV":"Sök","NO":"Søk","DA":"Søg","FI":"Haku"},"Search by airline, airport or travel question":{"EN":"Search by airline, airport or travel question","SV":"Sök flygbolag, flygplats eller resefråga","NO":"Søk flyselskap, flyplass eller reisespørsmål","DA":"Søg flyselskab, lufthavn eller rejsespørgsmål","FI":"Hae lentoyhtiötä, lentoasemaa tai matkakysymystä"},"Flight status":{"EN":"Flight status","SV":"Flygstatus","NO":"Flystatus","DA":"Flystatus","FI":"Lennon tila"},"Baggage allowance":{"EN":"Baggage allowance","SV":"Bagage","NO":"Bagasje","DA":"Bagage","FI":"Matkatavarat"},"Passport & entry requirements":{"EN":"Passport & entry requirements","SV":"Pass och inresekrav","NO":"Pass og innreisekrav","DA":"Pas og indrejsekrav","FI":"Passi ja maahantulovaatimukset"},"Special assistance":{"EN":"Special assistance","SV":"Särskild assistans","NO":"Spesiell assistanse","DA":"Særlig assistance","FI":"Erityisavustus"},"Travel insurance":{"EN":"Travel insurance","SV":"Reseförsäkring","NO":"Reiseforsikring","DA":"Rejseforsikring","FI":"Matkavakuutus"},"Check-in":{"EN":"Check-in","SV":"Incheckning","NO":"Innsjekking","DA":"Check-in","FI":"Lähtöselvitys"},"My Trips":{"EN":"My Trips","SV":"Mina resor","NO":"Mine reiser","DA":"Mine rejser","FI":"Omat matkat"},"Already booked?":{"EN":"Already booked?","SV":"Har du bokat?","NO":"Har du bestilt?","DA":"Har du booket?","FI":"Oletko jo varannut?"},"View your booking and trip-specific details in My Trips.":{"EN":"View your booking and trip-specific details in My Trips.","SV":"Se din bokning och reseinformation i Mina resor.","NO":"Se bestillingen og reiseinformasjonen i Mine reiser.","DA":"Se din booking og rejseinformation i Mine rejser.","FI":"Katso varauksesi ja matkasi tiedot Omista matkoista."},"Where are you in your trip?":{"EN":"Where are you in your trip?","SV":"Var är du på din resa?","NO":"Hvor er du på reisen?","DA":"Hvor er du på rejsen?","FI":"Missä vaiheessa matkaasi olet?"},"Travel information directory":{"EN":"Travel information directory","SV":"Reseinformation","NO":"Reiseinformasjon","DA":"Rejseinformation","FI":"Matkatietohakemisto"},"Travel help":{"EN":"Travel help","SV":"Resehjälp","NO":"Reisehjelp","DA":"Rejsehjælp","FI":"Matkustusohjeet"},"Airlines":{"EN":"Airlines","SV":"Flygbolag","NO":"Flyselskaper","DA":"Flyselskaber","FI":"Lentoyhtiöt"},"Airports":{"EN":"Airports","SV":"Flygplatser","NO":"Flyplasser","DA":"Lufthavne","FI":"Lentoasemat"},"Hotels":{"EN":"Hotels","SV":"Hotell","NO":"Hoteller","DA":"Hoteller","FI":"Hotellit"},"Transfers":{"EN":"Transfers","SV":"Transfer","NO":"Transport","DA":"Transfer","FI":"Kuljetukset"},"Tours":{"EN":"Tours","SV":"Rundresor","NO":"Turer","DA":"Rundrejser","FI":"Kiertomatkat"},"Activities":{"EN":"Activities","SV":"Aktiviteter","NO":"Aktiviteter","DA":"Aktiviteter","FI":"Aktiviteetit"},"Tickets":{"EN":"Tickets","SV":"Biljetter","NO":"Billetter","DA":"Billetter","FI":"Liput"},"Trip stage":{"EN":"Trip stage","SV":"Resesteg","NO":"Reisetrinn","DA":"Rejsetrin","FI":"Matkan vaihe"},"All stages":{"EN":"All stages","SV":"Alla steg","NO":"Alle trinn","DA":"Alle trin","FI":"Kaikki vaiheet"},"Show more":{"EN":"Show more","SV":"Visa fler","NO":"Vis flere","DA":"Vis flere","FI":"Näytä lisää"},"Need help with your trip?":{"EN":"Need help with your trip?","SV":"Behöver du hjälp med din resa?","NO":"Trenger du hjelp med reisen?","DA":"Har du brug for hjælp til din rejse?","FI":"Tarvitsetko apua matkallasi?"},"Ask Alexandra":{"EN":"Ask Alexandra","SV":"Fråga Alexandra","NO":"Spør Alexandra","DA":"Spørg Alexandra","FI":"Kysy Alexandralta"},"Contact support":{"EN":"Contact support","SV":"Kontakta kundservice","NO":"Kontakt kundeservice","DA":"Kontakt kundeservice","FI":"Ota yhteyttä asiakaspalveluun"},"Back to Travel Info":{"EN":"Back to Travel Info","SV":"Tillbaka till reseinformation","NO":"Tilbake til reiseinformasjon","DA":"Tilbage til rejseinformation","FI":"Takaisin matkustustietoihin"},"Overview":{"EN":"Overview","SV":"Översikt","NO":"Oversikt","DA":"Oversigt","FI":"Yleiskatsaus"},"Baggage":{"EN":"Baggage","SV":"Bagage","NO":"Bagasje","DA":"Bagage","FI":"Matkatavarat"},"At the airport":{"EN":"At the airport","SV":"På flygplatsen","NO":"På flyplassen","DA":"I lufthavnen","FI":"Lentoasemalla"},"On board":{"EN":"On board","SV":"Ombord","NO":"Om bord","DA":"Ombord","FI":"Lennolla"},"Aircraft & Walkaround":{"EN":"Aircraft & Walkaround","SV":"Flygplan och rundtur","NO":"Fly og omvisning","DA":"Fly og rundvisning","FI":"Lentokoneet ja kierros"},"Support & sources":{"EN":"Support & sources","SV":"Kundservice och källor","NO":"Kundeservice og kilder","DA":"Kundeservice og kilder","FI":"Asiakaspalvelu ja lähteet"},"Cabin classes":{"EN":"Cabin classes","SV":"Reseklasser","NO":"Reiseklasser","DA":"Rejseklasser","FI":"Matkustusluokat"},"Cabin":{"EN":"Cabin","SV":"Reseklass","NO":"Reiseklasse","DA":"Rejseklasse","FI":"Matkustusluokka"},"Fare":{"EN":"Fare","SV":"Biljettyp","NO":"Billettype","DA":"Billettype","FI":"Lipputyyppi"},"Under-seat bag":{"EN":"Under-seat bag","SV":"Liten väska","NO":"Liten veske","DA":"Lille taske","FI":"Pieni laukku"},"Cabin bag":{"EN":"Cabin bag","SV":"Handbagage","NO":"Håndbagasje","DA":"Håndbagage","FI":"Käsimatkatavara"},"Checked bag":{"EN":"Checked bag","SV":"Incheckat bagage","NO":"Innsjekket bagasje","DA":"Indchecket bagage","FI":"Ruumamatkatavara"},"Not published":{"EN":"Not published","SV":"Ej publicerat","NO":"Ikke publisert","DA":"Ikke publiceret","FI":"Ei julkaistu"},"Check your allowance in your booking. It can vary by route and fare.":{"EN":"Check your allowance in your booking. It can vary by route and fare.","SV":"Kontrollera bagaget i din bokning. Regler kan variera med rutt och biljettyp.","NO":"Sjekk bagasjen i bestillingen. Reglene kan variere med rute og billettype.","DA":"Kontrollér bagagen i din booking. Regler kan variere efter rute og billettype.","FI":"Tarkista sallittu matkatavaramäärä varauksestasi. Ehdot voivat vaihdella reitin ja lipun mukaan."},"Check-in & bag drop":{"EN":"Check-in & bag drop","SV":"Incheckning och bagageinlämning","NO":"Innsjekking og bagasjelevering","DA":"Check-in og bagageaflevering","FI":"Lähtöselvitys ja matkatavaroiden luovutus"},"Boarding":{"EN":"Boarding","SV":"Ombordstigning","NO":"Ombordstigning","DA":"Boarding","FI":"Koneeseen nousu"},"Airport lounges":{"EN":"Airport lounges","SV":"Flygplatslounger","NO":"Flyplasslounger","DA":"Lufthavnslounger","FI":"Lentoasemien lounget"},"Travel with children":{"EN":"Travel with children","SV":"Resa med barn","NO":"Reise med barn","DA":"Rejse med børn","FI":"Matkustaminen lasten kanssa"},"Meals & drinks":{"EN":"Meals & drinks","SV":"Mat och dryck","NO":"Mat og drikke","DA":"Mad og drikke","FI":"Ateriat ja juomat"},"Fare types":{"EN":"Fare types","SV":"Biljettyper","NO":"Billettyper","DA":"Billettyper","FI":"Lipputyypit"},"Fleet list":{"EN":"Fleet list","SV":"Flygplansflotta","NO":"Flyflåte","DA":"Flyflåde","FI":"Lentokalusto"},"Airline website":{"EN":"Airline website","SV":"Flygbolagets webbplats","NO":"Flyselskapets nettsted","DA":"Flyselskabets hjemmeside","FI":"Lentoyhtiön verkkosivusto"},"Contact airline":{"EN":"Contact airline","SV":"Kontakta flygbolaget","NO":"Kontakt flyselskapet","DA":"Kontakt flyselskabet","FI":"Ota yhteyttä lentoyhtiöön"},"Related guides":{"EN":"Related guides","SV":"Relaterade guider","NO":"Relaterte guider","DA":"Relaterede guider","FI":"Aiheeseen liittyvät oppaat"},"Last reviewed":{"EN":"Last reviewed","SV":"Senast granskad","NO":"Sist gjennomgått","DA":"Senest gennemgået","FI":"Viimeksi tarkistettu"},"Important information":{"EN":"Important information","SV":"Viktig information","NO":"Viktig informasjon","DA":"Vigtig information","FI":"Tärkeitä tietoja"},"Share guide":{"EN":"Share guide","SV":"Dela guide","NO":"Del guide","DA":"Del guide","FI":"Jaa opas"},"Guide link":{"EN":"Guide link","SV":"Guidelänk","NO":"Guidelenke","DA":"Guidelink","FI":"Oppaan linkki"},"Departures":{"EN":"Departures","SV":"Avgångar","NO":"Avganger","DA":"Afgange","FI":"Lähtevät"},"Arrivals":{"EN":"Arrivals","SV":"Ankomster","NO":"Ankomster","DA":"Ankomster","FI":"Saapuvat"},"Find a guide":{"EN":"Find a guide","SV":"Hitta en guide","NO":"Finn en guide","DA":"Find en guide","FI":"Etsi opas"},"No Travel Info matches this search.":{"EN":"No Travel Info matches this search.","SV":"Inga sökträffar.","NO":"Ingen treff.","DA":"Ingen søgeresultater.","FI":"Ei hakutuloksia."},"No information is currently published for this section.":{"EN":"No information is currently published for this section.","SV":"Ingen information är publicerad för detta avsnitt.","NO":"Ingen informasjon er publisert for denne delen.","DA":"Ingen information er publiceret for dette afsnit.","FI":"Tähän osioon ei ole julkaistu tietoja."},"Before departure":{"EN":"Before departure","SV":"Före avgång","NO":"Før avgang","DA":"Før afgang","FI":"Ennen lähtöä"},"Gate closes":{"EN":"Gate closes","SV":"Gate stänger","NO":"Gate stenger","DA":"Gate lukker","FI":"Portti sulkeutuu"},"Gate opens":{"EN":"Gate opens","SV":"Gate öppnar","NO":"Gate åpner","DA":"Gate åbner","FI":"Portti avautuu"}};
+Object.assign(TI_COPY,{"Information for my trip":{"EN":"Information for my trip","SV":"Information om min resa","NO":"Informasjon om reisen min","DA":"Information om min rejse","FI":"Oman matkani tiedot"},"Close":{"EN":"Close","SV":"Stäng","NO":"Lukk","DA":"Luk","FI":"Sulje"},"Select a trip":{"EN":"Select a trip","SV":"Välj resa","NO":"Velg reise","DA":"Vælg rejse","FI":"Valitse matka"},"Loading your trip information…":{"EN":"Loading your trip information…","SV":"Hämtar din reseinformation…","NO":"Henter reiseinformasjonen din…","DA":"Henter din rejseinformation…","FI":"Haetaan matkatietojasi…"},"Sign in to view your trip information.":{"EN":"Sign in to view your trip information.","SV":"Logga in för att se din reseinformation.","NO":"Logg inn for å se reiseinformasjonen din.","DA":"Log ind for at se din rejseinformation.","FI":"Kirjaudu sisään nähdäksesi matkatietosi."},"No upcoming or ongoing trips were found.":{"EN":"No upcoming or ongoing trips were found.","SV":"Inga kommande eller pågående resor hittades.","NO":"Ingen kommende eller pågående reiser ble funnet.","DA":"Ingen kommende eller igangværende rejser blev fundet.","FI":"Tulevia tai käynnissä olevia matkoja ei löytynyt."},"Trip information could not be loaded. Try again or open My Trips.":{"EN":"Trip information could not be loaded. Try again or open My Trips.","SV":"Reseinformationen kunde inte hämtas. Försök igen eller öppna Mina resor.","NO":"Reiseinformasjonen kunne ikke lastes. Prøv igjen eller åpne Mine reiser.","DA":"Rejseinformationen kunne ikke hentes. Prøv igen eller åbn Mine rejser.","FI":"Matkatietoja ei voitu ladata. Yritä uudelleen tai avaa Omat matkat."},"Try again":{"EN":"Try again","SV":"Försök igen","NO":"Prøv igjen","DA":"Prøv igen","FI":"Yritä uudelleen"},"Booked flight information":{"EN":"Booked flight information","SV":"Bokade flyguppgifter","NO":"Bestilte flyopplysninger","DA":"Bookede flyoplysninger","FI":"Varatut lentotiedot"},"Your booked baggage":{"EN":"Your booked baggage","SV":"Ditt bokade bagage","NO":"Din bestilte bagasje","DA":"Din bookede bagage","FI":"Varatut matkatavarasi"},"Traveler":{"EN":"Traveler","SV":"Resenär","NO":"Reisende","DA":"Rejsende","FI":"Matkustaja"},"The provider has not returned a confirmed allowance. Check your booking documents.":{"EN":"The provider has not returned a confirmed allowance. Check your booking documents.","SV":"Leverantören har inte bekräftat bagagemängden. Kontrollera dina resehandlingar.","NO":"Leverandøren har ikke bekreftet bagasjemengden. Sjekk reisedokumentene.","DA":"Leverandøren har ikke bekræftet bagagemængden. Kontrollér dine rejsedokumenter.","FI":"Palveluntarjoaja ei ole vahvistanut matkatavaramäärää. Tarkista varausasiakirjasi."},"Confirmed flight details are not available for this booking.":{"EN":"Confirmed flight details are not available for this booking.","SV":"Bekräftade flyguppgifter saknas för denna bokning.","NO":"Bekreftede flyopplysninger er ikke tilgjengelige for bestillingen.","DA":"Bekræftede flyoplysninger er ikke tilgængelige for bookingen.","FI":"Vahvistettuja lentotietoja ei ole saatavilla tälle varaukselle."},"Your accommodation":{"EN":"Your accommodation","SV":"Ditt boende","NO":"Overnattingsstedet ditt","DA":"Din indkvartering","FI":"Majoituksesi"},"Booked services":{"EN":"Booked services","SV":"Bokade tjänster","NO":"Bestilte tjenester","DA":"Bookede ydelser","FI":"Varatut palvelut"},"Check-in date":{"EN":"Check-in date","SV":"Incheckningsdatum","NO":"Innsjekkingsdato","DA":"Indtjekningsdato","FI":"Sisäänkirjautumispäivä"},"Check-out date":{"EN":"Check-out date","SV":"Utcheckningsdatum","NO":"Utsjekkingsdato","DA":"Udtjekningsdato","FI":"Uloskirjautumispäivä"},"Meeting point":{"EN":"Meeting point","SV":"Mötesplats","NO":"Møtested","DA":"Mødested","FI":"Tapaamispaikka"},"Pickup":{"EN":"Pickup","SV":"Upphämtning","NO":"Henting","DA":"Afhentning","FI":"Nouto"},"Drop-off":{"EN":"Drop-off","SV":"Avlämning","NO":"Avlevering","DA":"Afsætning","FI":"Jättöpaikka"},"Terminal":{"EN":"Terminal","SV":"Terminal","NO":"Terminal","DA":"Terminal","FI":"Terminaali"},"View airline guide":{"EN":"View airline guide","SV":"Visa flygbolagsguide","NO":"Vis flyselskapsguide","DA":"Vis flyselskabsguide","FI":"Katso lentoyhtiöopas"},"View airport guide":{"EN":"View airport guide","SV":"Visa flygplatsguide","NO":"Vis flyplassguide","DA":"Vis lufthavnsguide","FI":"Katso lentoasemaopas"},"Retrieved":{"EN":"Retrieved","SV":"Hämtat","NO":"Hentet","DA":"Hentet","FI":"Haettu"},"Flight":{"EN":"Flight","SV":"Flyg","NO":"Fly","DA":"Fly","FI":"Lento"},"Operating airline":{"EN":"Operating airline","SV":"Opererande flygbolag","NO":"Opererende flyselskap","DA":"Opererende flyselskab","FI":"Lennon operoiva yhtiö"}});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -91,6 +93,7 @@ function setTravelLanguage(value){
   translateTravelShell();
   renderAll();
   if(STATE.activeDetail)renderDetail(STATE.activeDetail);
+  if(STATE.tripOpen)renderTripPanel();
   retryData();
 }
 
@@ -322,7 +325,7 @@ function renderDirectory(){
 
 function buildSearchResults(query){
   const term=searchKey(query);
-  if(!term)return STATE.searchIndex.filter(entry=>entry.kind==="utility"||entry.item?.featured).slice(0,12);
+  if(!term)return STATE.searchIndex.filter(entry=>entry.kind==="utility"||(entry.kind==="content"&&entry.item?.featured)).slice(0,12);
   const words=term.split(" ");
   const containsWords=value=>words.every(word=>value.includes(word));
   return STATE.searchIndex.flatMap(entry=>{
@@ -2033,7 +2036,86 @@ function renderWeatherForDetail(w){
   const host=$("tiWeatherInline");if(!host)return;if(!w||w.ok!==true){host.dataset.visible="false";return}const temp=num(w.tempC);$("tiWeatherValue").textContent=temp!==null?`${Math.round(temp)}°C`:text(w.temperature||"Current weather");$("tiWeatherDescription").textContent=formatTextValue(w.description??w.condition);host.dataset.visible="true"
 }
 
-function renderAll(){translateTravelShell();buildSearchIndex();renderFilters();setLibrary(STATE.activeLibrary);hydrateStaticIcons()}
+
+function clearTripPanel(){
+  if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);
+  STATE.tripOpen=false;STATE.tripState="idle";STATE.tripList=[];STATE.tripDetail=null;STATE.tripSelection="";STATE.tripRequest=null;
+  $("tiTripPanel").hidden=true;$("tiTripToggle").setAttribute("aria-expanded","false");$("tiTripContent").replaceChildren();
+}
+function requestTripInformation(bookingId=""){
+  if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);
+  STATE.tripOpen=true;STATE.tripState="loading";STATE.tripSelection=text(bookingId);STATE.tripDetail=null;
+  if(!bookingId)STATE.tripList=[];
+  const requestId="trip-"+(++STATE.tripSerial);
+  STATE.tripRequest={requestId,timer:setTimeout(()=>receiveTripInformation({requestId,ok:false,status:"unavailable"}),24000)};
+  renderTripPanel();
+  post("TRAVEL_INFO_TRIP_REQUEST",{requestId,...(bookingId?{bookingId}:{})});
+}
+function receiveTripInformation(payload){
+  if(!STATE.tripOpen||STATE.tripRequest?.requestId!==payload.requestId)return;
+  clearTimeout(STATE.tripRequest.timer);STATE.tripRequest=null;
+  if(payload.ok!==true){
+    STATE.tripState=payload.status==="login-required"?"login-required":"error";
+    if(STATE.tripState==="login-required"){STATE.tripList=[];STATE.tripSelection="";STATE.tripDetail=null;}
+  }else if(payload.trip){
+    if(text(payload.trip.id)!==STATE.tripSelection){STATE.tripState="error";renderTripPanel();return;}
+    STATE.tripDetail=payload;STATE.tripState="ready";
+  }else{
+    STATE.tripList=arr(payload.trips);STATE.tripState=STATE.tripList.length?"ready":"empty";
+  }
+  renderTripPanel();
+}
+function tripGuideButton(library,code,label){
+  const target=arr(DATA[library]).find(item=>itemCode(item)===code);
+  return target?'<button type="button" class="ti-btn ti-btn-light" data-trip-guide="'+esc(library)+'" data-trip-code="'+esc(code)+'">'+esc(t(label))+' '+esc(code)+'</button>':"";
+}
+function tripTravelerBaggage(travelers){
+  return arr(travelers).map((person,index)=>{
+    const bags=arr(person.baggage);
+    const details=bags.length?'<dl>'+bags.map(bag=>'<div><dt>'+esc(human(bag.type))+'</dt><dd>'+esc([bag.quantity!==null&&bag.quantity!==undefined?String(bag.quantity):"",bag.weight!==null&&bag.weight!==undefined?[bag.weight,bag.weightUnit].filter(v=>v!==""&&v!==null&&v!==undefined).join(" "):""].filter(Boolean).join(" · "))+'</dd></div>').join("")+'</dl>':
+      '<p>'+esc(t("The provider has not returned a confirmed allowance. Check your booking documents."))+'</p>';
+    return '<article class="ti-trip-traveler"><strong>'+esc(t("Traveler"))+' '+(index+1)+'</strong><small>'+esc([person.cabin,person.fareBasis].filter(Boolean).join(" · "))+'</small>'+details+'</article>';
+  }).join("");
+}
+function tripFlightHtml(air){
+  if(air?.status!=="confirmed"||!arr(air?.segments).length)return guideCard(t("Booked flight information"),'<p>'+esc(t("Confirmed flight details are not available for this booking."))+'</p>');
+  return guideCard(t("Booked flight information"),arr(air.segments).map(segment=>{
+    const flight=[segment.marketingCarrier,segment.flightNumber].filter(Boolean).join(" ");
+    const carrier=segment.operatingCarrier||segment.marketingCarrier;
+    const terminals=[segment.originTerminal?segment.origin+" "+t("Terminal")+" "+segment.originTerminal:"",segment.destinationTerminal?segment.destination+" "+t("Terminal")+" "+segment.destinationTerminal:""].filter(Boolean).join(" · ");
+    return '<article class="ti-trip-flight"><header><strong>'+esc([segment.origin,segment.destination].filter(Boolean).join(" → "))+'</strong><span>'+esc(flight)+'</span></header><p>'+esc([segment.departingAt,segment.arrivingAt].filter(Boolean).map(v=>String(v).replace("T"," ")).join(" → "))+'</p>'+
+      '<p>'+esc([segment.operatingName||carrier,segment.fareBrandName,segment.aircraft,terminals].filter(Boolean).join(" · "))+'</p>'+
+      '<div class="ti-related-guides">'+tripGuideButton("airlines",carrier,"View airline guide")+tripGuideButton("airports",segment.origin,"View airport guide")+tripGuideButton("airports",segment.destination,"View airport guide")+'</div>'+
+      '<h3>'+esc(t("Your booked baggage"))+'</h3><div class="ti-trip-baggage">'+(tripTravelerBaggage(segment.travelers)||'<p>'+esc(t("The provider has not returned a confirmed allowance. Check your booking documents."))+'</p>')+'</div></article>';
+  }).join(""));
+}
+function tripDetailHtml(payload){
+  const trip=payload.trip,stay=payload.stay;
+  const title=trip.title||[trip.origin,trip.destination].filter(Boolean).join(" → ")||t("My Trips");
+  const stayHtml=stay?.status==="confirmed"?guideCard(t("Your accommodation"),'<strong>'+esc(stay.name)+'</strong>'+factsHtml([["Address",stay.address],[t("Check-in date"),stay.checkInDate],[t("Check-out date"),stay.checkOutDate],["Board",stay.board]])):"";
+  const components=arr(payload.components).filter(c=>!c.type.includes("FLIGHT")&&!c.type.includes("AIR")&&!(stay?.status==="confirmed"&&(c.type.includes("HOTEL")||c.type.includes("STAY"))));
+  const services=components.length?guideCard(t("Booked services"),components.map(c=>'<article class="ti-trip-service"><strong>'+esc(c.title)+'</strong>'+factsHtml([["Status",c.status],["Date",c.serviceDate],["Time",[c.serviceTime,c.timeZone].filter(Boolean).join(" ")],[t("Pickup"),c.pickupLocation],[t("Drop-off"),c.dropoffLocation],[t("Meeting point"),c.meetingPoint]])+(c.pickupInstructions?'<p>'+esc(c.pickupInstructions)+'</p>':"")+'</article>').join("")):"";
+  return '<div class="ti-trip-detail"><header><h3>'+esc(title)+'</h3><p>'+esc([trip.departureDate,trip.returnDate,trip.status].filter(Boolean).join(" · "))+'</p></header>'+tripFlightHtml(payload.air)+stayHtml+services+'<small>'+esc(t("Retrieved"))+': '+esc(payload.retrievedAt||"")+'</small></div>';
+}
+function renderTripPanel(){
+  const panel=$("tiTripPanel"),host=$("tiTripContent");
+  panel.hidden=!STATE.tripOpen;$("tiTripToggle").setAttribute("aria-expanded",String(STATE.tripOpen));
+  if(!STATE.tripOpen){host.replaceChildren();return;}
+  const options=STATE.tripList.length?'<label class="ti-trip-select">'+esc(t("Select a trip"))+'<select id="tiTripSelect"><option value="">'+esc(t("Select a trip"))+'</option>'+STATE.tripList.map(trip=>'<option value="'+esc(trip.id)+'"'+(text(trip.id)===STATE.tripSelection?' selected':'')+'>'+esc([trip.title||[trip.origin,trip.destination].filter(Boolean).join(" → ")||t("My Trips"),trip.departureDate].filter(Boolean).join(" · "))+'</option>').join("")+'</select></label>':"";
+  const state=STATE.tripState;
+  let body="";
+  if(state==="loading")body='<p role="status">'+esc(t("Loading your trip information…"))+'</p>';
+  else if(state==="login-required")body='<p>'+esc(t("Sign in to view your trip information."))+'</p><button type="button" class="ti-btn ti-btn-primary" data-action="my-trips">'+esc(t("My Trips"))+'</button>';
+  else if(state==="empty")body='<p>'+esc(t("No upcoming or ongoing trips were found."))+'</p><button type="button" class="ti-btn ti-btn-light" data-action="my-trips">'+esc(t("My Trips"))+'</button>';
+  else if(state==="error")body='<p role="status">'+esc(t("Trip information could not be loaded. Try again or open My Trips."))+'</p><button type="button" id="tiTripRetry" class="ti-btn ti-btn-light">'+esc(t("Try again"))+'</button>';
+  else if(STATE.tripDetail)body=tripDetailHtml(STATE.tripDetail);
+  host.innerHTML=options+body;
+  $("tiTripSelect")?.addEventListener("change",event=>{if(event.target.value)requestTripInformation(event.target.value);else{if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);STATE.tripRequest=null;STATE.tripSelection="";STATE.tripDetail=null;STATE.tripState="ready";renderTripPanel();}});
+  $("tiTripRetry")?.addEventListener("click",()=>requestTripInformation(STATE.tripSelection));
+  host.querySelectorAll("[data-trip-guide]").forEach(btn=>btn.addEventListener("click",()=>{const library=btn.dataset.tripGuide,target=arr(DATA[library]).find(item=>itemCode(item)===btn.dataset.tripCode);if(target)openDetail(normalizeContentItem(target,library),btn);}));
+}
+
+function renderAll(){translateTravelShell();buildSearchIndex();renderFilters();setLibrary(STATE.activeLibrary);hydrateStaticIcons();if(STATE.tripOpen)renderTripPanel()}
 function findUpdatedDetail(current){
   if(!current)return null;const lib=current._library;if(lib==="faq")return arr(DATA.helpCenter?.topics).map(x=>normalizeContentItem(x,"faq")).find(x=>text(x.id||x.topicId)===text(current.id||current.topicId))||null;if(lib==="articles")return arr(DATA.articles).map(x=>normalizeContentItem(x,"articles")).find(x=>text(x.id||x.slug)===text(current.id||current.slug))||null;return arr(DATA[lib]).map(x=>normalizeContentItem(x,lib)).find(x=>text(x.id||x.code||x.iataCode)===text(current.id||current.code||current.iataCode))||null
 }
@@ -2055,8 +2137,9 @@ function parseMessage(value){if(typeof value==="string"){try{return JSON.parse(v
 window.addEventListener("message",event=>{
   const m=parseMessage(event.data);if(!m||m.source!==PARENT)return;const p=obj(m.payload);
   switch(m.type){
-    case "SKANDI_MASTER_CONFIG":setTravelLanguage(p.settings?.language);break;
+    case "SKANDI_MASTER_CONFIG":if(p.customerSession?.loggedIn===false)clearTripPanel();setTravelLanguage(p.settings?.language);break;
     case "CUSTOMER_SETTINGS_STATE":setTravelLanguage(p.language||p.settings?.language);break;
+    case "TRAVEL_INFO_TRIP_RESULT":receiveTripInformation(p);break;
     case "TRAVEL_INFO_HOST_READY":STATE.dataState="loading";armBootstrapWatchdog();post("TRAVEL_INFO_READY",{settings:{language:STATE.language},protocolVersion:VERSION});break;
     case "TRAVEL_INFO_PROGRESS":STATE.dataState="loading";setStatus(p.message||"Loading SKANDI Travel Info…");break;
     case "TRAVEL_INFO_DATA":loadData(p);break;
@@ -2092,6 +2175,9 @@ document.addEventListener("keydown",e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openSearch()}
 });
 
+$("tiTripToggle").addEventListener("click",()=>{if(STATE.tripOpen){clearTripPanel();return;}requestTripInformation();$("tiTripHeading").scrollIntoView({behavior:movement(),block:"start"});});
+$("tiTripClose").addEventListener("click",()=>{clearTripPanel();$("tiTripToggle").focus({preventScroll:true});});
+window.addEventListener("pagehide",clearTripPanel);
 $("tiDirectorySearch")?.addEventListener("input",event=>{STATE.directoryQuery=event.target.value;STATE.visibleCount=PAGE_SIZE;renderDirectory()});
 $("tiJourneyStages").addEventListener("click",event=>{
   const button=event.target.closest("[data-journey-stage]");
