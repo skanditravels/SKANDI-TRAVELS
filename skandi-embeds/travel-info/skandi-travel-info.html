@@ -20,48 +20,60 @@
 <section id="tiHome" class="ti-home" aria-label="SKANDI Travel Info">
   <header class="ti-find">
     <div class="ti-wrap ti-find-inner">
-      <h1>Travel Info</h1>
-      <p>Find answers about your airline, airport, hotel and every stage of your trip.</p>
+      <div class="ti-concierge-eyebrow" data-ti-copy="Travel Info">Travel Info</div>
+      <h1 data-ti-copy="Every step of your journey">Every step of your journey</h1>
+      <p data-ti-copy="Find answers about your airline, airport, hotel and every stage of your trip.">Find answers about your airline, airport, hotel and every stage of your trip.</p>
       <form id="tiHeroSearchForm" class="ti-find-search" role="search" autocomplete="off">
         <span id="tiHeroSearchIcon" data-icon="search" aria-hidden="true"></span>
         <label class="ti-visually-hidden" for="tiHeroSearch">Search Travel Info</label>
-        <input id="tiHeroSearch" type="search" placeholder="Search by airline, airport or travel question" enterkeyhint="search" autocomplete="off">
-        <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info"><span>Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
+        <input id="tiHeroSearch" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" enterkeyhint="search" autocomplete="off">
+        <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info"><span data-ti-copy="Search">Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
       </form>
       <div class="ti-find-tools" aria-label="Travel tools">
-        <button type="button" data-action="flight-status"><span data-icon="aircraft"></span>Flight status</button>
-        <button type="button" data-action="baggage"><span data-icon="bag"></span>Baggage allowance</button>
-        <button type="button" data-action="requirements"><span data-icon="passport"></span>Passport &amp; entry requirements</button>
-        <button type="button" data-action="assistance"><span data-icon="help"></span>Special assistance</button>
-        <button type="button" data-action="insurance"><span data-icon="ticket"></span>Travel insurance</button>
+        <button type="button" data-action="flight-status"><span data-icon="aircraft" aria-hidden="true"></span><span data-ti-copy="Flight status">Flight status</span></button>
+        <button type="button" data-action="baggage"><span data-icon="bag" aria-hidden="true"></span><span data-ti-copy="Baggage allowance">Baggage allowance</span></button>
+        <button type="button" data-action="requirements"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Passport &amp; entry requirements">Passport &amp; entry requirements</span></button>
+        <button type="button" data-action="assistance"><span data-icon="help" aria-hidden="true"></span><span data-ti-copy="Special assistance">Special assistance</span></button>
+        <button type="button" data-action="check-in"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Check-in">Check-in</span></button>
+        <button type="button" data-action="insurance"><span data-icon="ticket" aria-hidden="true"></span><span data-ti-copy="Travel insurance">Travel insurance</span></button>
       </div>
       <div id="tiStatus" class="ti-atlas-status" role="status" hidden></div>
     </div>
   </header>
 
   <main>
+    <section class="ti-wrap ti-my-trip" aria-labelledby="tiMyTripHeading">
+      <span class="ti-my-trip-icon" data-icon="ticket" aria-hidden="true"></span>
+      <div class="ti-my-trip-copy">
+        <h2 id="tiMyTripHeading" data-ti-copy="Already booked?">Already booked?</h2>
+        <p data-ti-copy="View your booking and trip-specific details in My Trips.">View your booking and trip-specific details in My Trips.</p>
+      </div>
+      <button type="button" data-action="my-trips" class="ti-btn ti-btn-primary"><span data-ti-copy="My Trips">My Trips</span><span data-icon="arrow" aria-hidden="true"></span></button>
+    </section>
     <section id="tiJourney" class="ti-wrap ti-journey" aria-labelledby="tiJourneyHeading" hidden>
-      <h2 id="tiJourneyHeading">Where are you in your trip?</h2>
+      <h2 id="tiJourneyHeading" data-ti-copy="Where are you in your trip?">Where are you in your trip?</h2>
       <div id="tiJourneyStages" role="group" aria-label="Trip stages"></div>
     </section>
     <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiDirectoryHeading">
+      <h2 class="ti-directory-title" data-ti-copy="Travel information directory">Travel information directory</h2>
       <div id="tiFilterTabs" class="ti-guide-filter" role="group" aria-label="Information categories"></div>
       <div class="ti-guide-directory-head">
         <h2 id="tiDirectoryHeading" tabindex="-1">Travel help</h2>
         <div class="ti-guide-directory-options">
-          <label id="tiJourneyFilterWrap">Trip stage <select id="tiJourneyFilter"></select></label>
+          <label id="tiJourneyFilterWrap"><span data-ti-copy="Trip stage">Trip stage</span> <select id="tiJourneyFilter"></select></label>
+          <label class="ti-directory-search"><span class="ti-visually-hidden" data-ti-copy="Find a guide">Find a guide</span><span data-icon="search" aria-hidden="true"></span><input id="tiDirectorySearch" type="search" placeholder="Find a guide" data-ti-placeholder="Find a guide" autocomplete="off"></label>
           <span id="tiResultCount" aria-live="polite"></span>
         </div>
       </div>
       <div id="tiDirectoryList" class="ti-guide-results"></div>
-      <div id="tiLoadMoreWrap" class="ti-load-more" hidden><button id="tiLoadMore" class="ti-btn ti-btn-light" type="button">Show more</button></div>
+      <div id="tiLoadMoreWrap" class="ti-load-more" hidden><button id="tiLoadMore" class="ti-btn ti-btn-light" type="button" data-ti-copy="Show more">Show more</button></div>
     </section>
 
     <section class="ti-wrap ti-guide-help" aria-labelledby="tiSupportHeading">
-      <h2 id="tiSupportHeading">Need help with your trip?</h2>
+      <h2 id="tiSupportHeading" data-ti-copy="Need help with your trip?">Need help with your trip?</h2>
       <div>
-        <button class="ti-btn ti-btn-light" type="button" data-action="alexandra"><span data-icon="spark"></span>Ask Alexandra</button>
-        <button class="ti-btn ti-btn-primary" type="button" data-action="support"><span data-icon="message"></span>Contact support</button>
+        <button class="ti-btn ti-btn-light" type="button" data-action="alexandra"><span data-icon="spark"></span><span data-ti-copy="Ask Alexandra">Ask Alexandra</span></button>
+        <button class="ti-btn ti-btn-primary" type="button" data-action="support"><span data-icon="message"></span><span data-ti-copy="Contact support">Contact support</span></button>
       </div>
     </section>
   </main>
@@ -69,7 +81,7 @@
 
 <section id="tiDetail" class="ti-detail-view" data-active="false" aria-label="Travel Info detail">
   <div class="ti-wrap">
-    <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span>Back to Travel Info</button></div>
+    <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span><span data-ti-copy="Back to Travel Info">Back to Travel Info</span></button></div>
     <div id="tiDetailMount"></div>
   </div>
 </section>
@@ -81,7 +93,7 @@
     <div class="ti-search-head">
       <span id="tiSearchDialogIcon" aria-hidden="true"></span>
       <label class="ti-visually-hidden" for="tiSearchInput">Search the SKANDI Travel Info library</label>
-      <input id="tiSearchInput" type="search" placeholder="Search airline, airport, baggage, accessibility, passport..." autocomplete="off">
+      <input id="tiSearchInput" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" autocomplete="off">
       <button class="ti-search-esc" type="button" data-close-search aria-label="Close search">Close</button>
     </div>
     <div id="tiSearchResults" class="ti-search-results"></div>
