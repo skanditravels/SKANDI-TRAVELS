@@ -353,3 +353,35 @@ test('the Travel Info board shows official remarks, codeshares and local update 
   assert.equal(boardRequests(),1);
   assert.deepEqual(errors,[]);
 });
+
+test('compact landing keeps the directory ahead of journey stages and all travel actions accessible',t=>{
+  const {w,get,messages,receive,errors}=setup(t,{
+    airlines:[{id:'sas',name:'SAS',iataCode:'SK'}],
+    airports:[{id:'arn',name:'Arlanda',iata:'ARN'}],
+    helpCenter:{groups:[{id:'before',title:'Before you travel'}],topics:[{id:'passport',title:'Passports',groupId:'before',body:'Travel documents'}]}
+  });
+  assert.equal(get('#tiHome h1').textContent,'Travel Info');
+  assert.equal(w.document.querySelectorAll('.ti-find-tools button').length,4);
+  assert.ok(get('.ti-extra-tools [data-action="assistance"]'));
+  assert.ok(get('.ti-extra-tools [data-action="insurance"]'));
+  assert.ok(get('#tiFilterTabs').compareDocumentPosition(get('#tiJourney'))&w.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.equal(get('#tiJourney').hidden,false);
+  get('[data-filter="airlines"]').click();
+  assert.equal(get('#tiJourney').hidden,true);
+  assert.match(get('#tiDirectoryList').textContent,/SAS/);
+  get('[data-filter="faq"]').click();
+  assert.equal(get('#tiJourney').hidden,false);
+  assert.match(get('#tiDirectoryList').textContent,/Passports/);
+  assert.equal(w.document.querySelectorAll('.ti-my-trip button').length,1);
+  get('#tiTripToggle').click();
+  assert.equal(get('#tiTripToggle').getAttribute('aria-expanded'),'true');
+  const request=messages.findLast(m=>m.type==='TRAVEL_INFO_TRIP_REQUEST');
+  assert.ok(request);
+  receive('TRAVEL_INFO_TRIP_RESULT',{requestId:request.payload.requestId,ok:false,status:'login-required'});
+  assert.equal(get('.ti-trip-manage').hidden,true);
+  assert.ok(get('#tiTripContent [data-action="my-trips"]'));
+  get('#tiTripClose').click();
+  assert.equal(get('#tiTripPanel').hidden,true);
+  assert.equal(get('#tiTripToggle').getAttribute('aria-expanded'),'false');
+  assert.deepEqual(errors,[]);
+});
