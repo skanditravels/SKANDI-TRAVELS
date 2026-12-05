@@ -564,8 +564,8 @@ export async function removeCustomerFavoriteCore(context,input={}) {
   return {ok:true,favoriteId:id};
 }
 
-async function ownedBooking(context, input={}) {
-  const profile=await resolveProfile(context,{create:false}); if(!profile) throw fail("PROFILE_NOT_FOUND","Customer profile not found.",404);
+async function ownedBooking(context, input={}, {linkProfile=true}={}) {
+  const profile=await resolveProfile(context,{create:false,link:linkProfile}); if(!profile) throw fail("PROFILE_NOT_FOUND","Customer profile not found.",404);
   const id=clean(input.bookingId,80), ref=clean(input.bookingReference,120);
   let row=null;
   if(isUuid(id)) row=(await select("altea_bookings",{select:"*",id:qeq(id),limit:"1"}))[0]||null;
@@ -587,8 +587,8 @@ async function providerIds(row,components=[]) {
   const values=[row.supplier_order_id,row.amadeus_order_id,row.supplier_booking_reference,row.payload,...components.map(c=>[c.supplier_reference,c.payload])];
   return {orderId:findProviderId(values,"ord_"),stayBookingId:findProviderId(values,"bok_"),carBookingId:findProviderId(values,"boo_")};
 }
-async function bookingBundle(context,input={}) {
-  const owned=await ownedBooking(context,input);
+async function bookingBundle(context,input={},options={}) {
+  const owned=await ownedBooking(context,input,options);
   const components=await select("altea_booking_components",{select:"*",booking_id:qeq(owned.row.id),order:"created_at.asc",limit:"200"});
   const ids=await providerIds(owned.row,components);
   return {...owned,components,ids};
@@ -639,6 +639,76 @@ async function airlineTravelLinks(air) {
   return Object.fromEntries(rows.map(row => [
     upper(row.iataCode, 2), { website: safeUrl(row.website) }
   ]));
+}
+
+
+/* Travel Info: read-only, member-owned projection. No account creation or linking,
+   no provider mutations, and no passenger identities, PNRs or payment information. */
+function travelInfoTripSummary(booking) {
+  return {
+    id: clean(booking.id,80), title: clean(booking.title,180),
+    origin:clean(booking.origin,160), destination:clean(booking.destination,160),
+    departureDate:travelDate(booking.departureDate), returnDate:travelDate(booking.returnDate),
+    status:clean(booking.status,60), inProgress:booking.inProgress===true
+  };
+}
+function travelInfoBookedFlight(order) {
+  if (!order?.id || order.status!=="confirmed") return { status: order?.status==="cancelled"?"cancelled":"unconfirmed", segments:[] };
+  const segments=arr(order.slices).flatMap(slice=>arr(slice.segments).map(segment=>({
+    origin:clean(segment.origin?.iataCode,3), destination:clean(segment.destination?.iataCode,3),
+    departingAt:travelTimestamp(segment.departingAt), arrivingAt:travelTimestamp(segment.arrivingAt),
+    originTerminal:clean(segment.originTerminal,30), destinationTerminal:clean(segment.destinationTerminal,30),
+    marketingCarrier:upper(segment.marketingCarrier?.iataCode,2),
+    operatingCarrier:upper(segment.operatingCarrier?.iataCode,2),
+    operatingName:clean(segment.operatingCarrier?.name,120),
+    flightNumber:clean(segment.marketingFlightNumber,12),
+    fareBrandName:clean(slice.fareBrandName,160),
+    aircraft:clean(segment.aircraft?.name,120),
+    travelers:arr(segment.passengers).slice(0,9).map(passenger=>({
+      cabin:clean(passenger.cabinClassMarketingName||passenger.cabinClass,120),
+      fareBasis:clean(passenger.fareBasisCode,50),
+      baggage:arr(passenger.baggages).slice(0,20).map(bag=>({
+        type:clean(bag.type,40),
+        quantity:typeof bag.quantity==="number"&&Number.isFinite(bag.quantity)&&bag.quantity>=0?bag.quantity:null,
+        weight:typeof bag.weight==="number"&&Number.isFinite(bag.weight)&&bag.weight>=0?bag.weight:null,
+        weightUnit:clean(bag.weightUnit,16)
+      })).filter(bag=>bag.type&&(bag.quantity!==null||bag.weight!==null))
+    }))
+  }))).slice(0,40);
+  return {status:"confirmed",segments};
+}
+function travelInfoBookedStay(stay) {
+  if(!stay?.id||stay.cancelledAt||lower(stay.status,40)==="cancelled")return {status:stay?.cancelledAt||lower(stay?.status,40)==="cancelled"?"cancelled":"unconfirmed"};
+  if(!["confirmed","booked","active","fulfilled"].includes(lower(stay.status,40)))return {status:"unconfirmed"};
+  const a=stay.accommodation||{};
+  return {status:"confirmed",name:clean(a.name,300),address:[a.address?.lineOne,a.address?.city,a.address?.region,a.address?.postalCode,a.address?.countryCode].map(v=>clean(v,200)).filter(Boolean).join(", "),checkInDate:travelDate(stay.checkInDate),checkOutDate:travelDate(stay.checkOutDate),board:clean(stay.boardType,100)};
+}
+export async function getCustomerTravelInfoCore(context,input={}) {
+  requireContext(context);
+  const bookingId=clean(input.bookingId,80);
+  if(!bookingId) {
+    const profile=await resolveProfile(context,{create:false,link:false});
+    if(!profile?.member_id)return {ok:true,trips:[]};
+    const links=await select("customer_profiles_booking_links",{select:"booking_id",member_id:qeq(profile.member_id),limit:"500"});
+    const buckets=tripBuckets(await bookingsFor(profile,{links}),new Date().toISOString().slice(0,10));
+    return {ok:true,trips:[...buckets.active,...buckets.upcoming].slice(0,50).map(travelInfoTripSummary)};
+  }
+  if(!isUuid(bookingId))throw fail("BOOKING_NOT_FOUND","The booking could not be found.",404);
+  const bundle=await bookingBundle(context,{bookingId},{linkProfile:false});
+  const booking=bookingView(bundle.row,bundle.components);
+  const buckets=tripBuckets([booking],new Date().toISOString().slice(0,10));
+  if(!buckets.active.length&&!buckets.upcoming.length)throw fail("BOOKING_NOT_FOUND","This trip is not upcoming or in progress.",404);
+  const [air,stay]=await Promise.all([
+    bundle.ids.orderId?getDuffelOrderCore({orderId:bundle.ids.orderId}).then(r=>travelInfoBookedFlight(r.order)).catch(()=>({status:"unavailable",segments:[]})):Promise.resolve({status:"not-linked",segments:[]}),
+    bundle.ids.stayBookingId?getDuffelStayBookingCore({bookingId:bundle.ids.stayBookingId}).then(r=>travelInfoBookedStay(r.booking)).catch(()=>({status:"unavailable"})):Promise.resolve({status:"not-linked"})
+  ]);
+  const components=booking.components.filter(c=>BOOKED_COMPONENT_STATES.has(upper(c.status,60))).map(c=>({
+    type:clean(c.type,60),title:clean(c.title,250),status:clean(c.status,60),
+    serviceDate:travelDate(c.serviceDate),serviceTime:clean(c.serviceTime,40),timeZone:clean(c.timeZone,80),
+    pickupLocation:clean(c.pickupLocation,300),dropoffLocation:clean(c.dropoffLocation,300),
+    meetingPoint:clean(c.meetingPoint,300),pickupInstructions:clean(c.pickupInstructions,1000)
+  })).slice(0,50);
+  return {ok:true,trip:travelInfoTripSummary(buckets.active[0]||buckets.upcoming[0]),air,stay,components,retrievedAt:now()};
 }
 
 export async function getCustomerBookingDetailCore(context, input = {}) {
