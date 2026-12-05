@@ -1565,9 +1565,9 @@ function airlineText(value){
 function airlineDisclosure(title,value,render=airlineText){
   const data=parseStructuredValue(value);
   const rows=(Array.isArray(data)?data:[data]).map(item=>{
-    const title=typeof item==="object"?formatTextValue(item?.name||item?.label||item?.title||item?.cabin||item?.cabinType):"";
+    const title=typeof item==="object"?formatTextValue(item?.name||item?.label||item?.title||item?.passengerType||item?.cabin||item?.cabinType):"";
     const body=render(item);
-    const context=typeof item==="object"?formatTextValue(item?.service||item?.route):"";
+    const context=typeof item==="object"?formatTextValue(item?.service||item?.route||item?.rule):"";
     return {title,context,body};
   }).filter(row=>row.body);
   if(!rows.length)return "";
@@ -2093,7 +2093,7 @@ function tripDetailHtml(payload){
   const trip=payload.trip,stay=payload.stay;
   const title=trip.title||[trip.origin,trip.destination].filter(Boolean).join(" → ")||t("My Trips");
   const stayHtml=stay?.status==="confirmed"?guideCard(t("Your accommodation"),'<strong>'+esc(stay.name)+'</strong>'+factsHtml([["Address",stay.address],[t("Check-in date"),stay.checkInDate],[t("Check-out date"),stay.checkOutDate],["Board",stay.board]])):"";
-  const components=arr(payload.components).filter(c=>!c.type.includes("FLIGHT")&&!c.type.includes("AIR")&&!(stay?.status==="confirmed"&&(c.type.includes("HOTEL")||c.type.includes("STAY"))));
+  const components=arr(payload.components).filter(c=>!["AIR","FLIGHT","AIR_FLIGHT","FLIGHTS","AIRLINE","AIR_TICKET"].includes(text(c.type).toUpperCase()));
   const services=components.length?guideCard(t("Booked services"),components.map(c=>'<article class="ti-trip-service"><strong>'+esc(c.title)+'</strong>'+factsHtml([["Status",c.status],["Date",c.serviceDate],["Time",[c.serviceTime,c.timeZone].filter(Boolean).join(" ")],[t("Pickup"),c.pickupLocation],[t("Drop-off"),c.dropoffLocation],[t("Meeting point"),c.meetingPoint]])+(c.pickupInstructions?'<p>'+esc(c.pickupInstructions)+'</p>':"")+'</article>').join("")):"";
   return '<div class="ti-trip-detail"><header><h3>'+esc(title)+'</h3><p>'+esc([trip.departureDate,trip.returnDate,trip.status].filter(Boolean).join(" · "))+'</p></header>'+tripFlightHtml(payload.air)+stayHtml+services+'<small>'+esc(t("Retrieved"))+': '+esc(payload.retrievedAt||"")+'</small></div>';
 }
