@@ -33,8 +33,8 @@ function fixture(t,airlines){
   return {window,get,open,receive,outbound};
 }
 
-test('airline guide shows one fare and route deadlines while keeping fleet prose out of the walkaround',t=>{
-  const sas={id:'sk',name:'SAS',iataCode:'SK',summary:'Directory introduction',website:'https://www.flysas.com/',
+test('airline overview, baggage and airport tabs expose published details while keeping fleet prose out of the walkaround',t=>{
+  const sas={id:'sk',name:'SAS',iataCode:'SK',summary:'Directory introduction',overview:'Published airline overview',website:'https://www.flysas.com/',
     cabins:[{name:'Economy',code:'Y'},{name:'Premium',code:'W'}],
     checkInDeadline:'Scandinavia & Europe — 45 minutes before departure\n\nAsia & North America — Economy and Premium: 90 minutes',
     baggage:{mode:'structured',cabins:[{cabinType:'Economy',fares:[
@@ -46,12 +46,25 @@ test('airline guide shows one fare and route deadlines while keeping fleet prose
   const {window,get,open}=fixture(t,[sas]);
   open('SAS');
   assert.equal(get('#tiDetailMount h1').textContent,'SAS');
+  assert.equal(get('#tiAirlineTab-overview').getAttribute('aria-selected'),'true');
+  assert.equal(get('#tiAirlinePanel-overview').hidden,false);
+  assert.match(get('#tiAirlinePanel-overview').textContent,/Published airline overview/);
+  assert.equal(get('#tiAirlinePanel-before').hidden,true);
+  get('#tiAirlineTab-before').click();
   assert.equal(get('#tiAirlineTab-before').getAttribute('aria-selected'),'true');
+  assert.equal(get('#tiAirlinePanel-before').hidden,false);
   assert.match(get('.ti-airline-deadlines').textContent,/Asia & North America.*90 minutes/s);
+  get('#tiAirlineTab-baggage').click();
+  assert.equal(get('#tiAirlineTab-baggage').getAttribute('aria-selected'),'true');
+  assert.equal(get('#tiAirlinePanel-baggage').hidden,false);
+  assert.equal(get('#tiAirlinePanel-before').hidden,true);
+  assert.equal(new URL(get('.ti-guide-share input').value).searchParams.get('tab'),'baggage');
+  assert.equal(window.document.querySelectorAll('[data-airline-fare]:not([hidden])').length,1);
   const fare=get('#tiAirlineFare');
   fare.value='1';
   fare.dispatchEvent(new window.Event('change',{bubbles:true}));
   assert.match(get('[data-airline-fare]:not([hidden])').textContent,/23 kg/);
+  assert.equal(window.document.querySelectorAll('[data-airline-fare]:not([hidden])').length,1);
   assert.match(get('#tiAirlinePanel-aircraft').textContent,/Airbus A350-900/);
   assert.doesNotMatch(get('#tiDetailMount').textContent,/Directory introduction|Long technical marketing paragraph/);
   assert.equal(get('#tiAirlinePanel-aircraft').hidden,true);
