@@ -23,6 +23,8 @@ const BOOTSTRAP_TIMEOUT_MS = 15000;
 let loadPromise = null;
 let loadGeneration = 0;
 let lastPayload = null;
+let lastLanguage = "";
+let pendingLanguage = "";
 let latestAirportContext = 0;
 let latestAirportFlights = 0;
 
@@ -54,7 +56,8 @@ function travelInfoView(payload) {
   const query=wixLocationFrontend.query||{};
   const allowed=["airlines","airports","hotels","transfers","tours","activities","tickets"];
   const section=clean(query.section,40).toLowerCase();
-  return {...payload,initialSection:allowed.includes(section)?section:"",initialItem:clean(query.item,240)};
+  const tab=clean(query.tab,40).toLowerCase();
+  return {...payload,initialSection:allowed.includes(section)?section:"",initialItem:clean(query.item,240),initialTab:/^[a-z][a-z0-9-]*$/.test(tab)?tab:""};
 }
 async function applyTravelInfoSeo(payload){
   const {initialSection,initialItem}=travelInfoView(payload);
@@ -80,22 +83,27 @@ function withTimeout(promise, timeoutMs, message) {
   return Promise.race([Promise.resolve(promise), timeout]).finally(() => clearTimeout(timer));
 }
 async function loadData(html, force = false, settings = {}) {
-  if (loadPromise && !force) return loadPromise;
-  if (lastPayload && !force) { post(html, "TRAVEL_INFO_DATA", travelInfoView(lastPayload)); return lastPayload; }
+  const requested=clean(settings.language || lastLanguage || "EN",8).toUpperCase();
+  const language=["EN","SV","NO","DA","FI"].includes(requested)?requested:"EN";
+  if (loadPromise && !force && pendingLanguage===language) return loadPromise;
+  if (lastPayload && !force && lastLanguage===language && !loadPromise) { post(html, "TRAVEL_INFO_DATA", travelInfoView(lastPayload)); return lastPayload; }
+  pendingLanguage=language;
   const generation = ++loadGeneration;
   let currentLoad;
   currentLoad = (async () => {
     try {
       post(html, "TRAVEL_INFO_PROGRESS", { message: "Loading SKANDI Travel Info…" });
       const payload = await withTimeout(
-        getPublicTravelInfoPayload({ language: settings.language || "EN" }),
+        getPublicTravelInfoPayload({ language }),
         BOOTSTRAP_TIMEOUT_MS,
         "Travel information is taking longer than expected. Please try again."
       );
       if (generation !== loadGeneration) return null;
       if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.ok === false) throw new Error("Travel information could not be loaded. Please try again.");
       lastPayload = payload;
+      lastLanguage = language;
       post(html, "TRAVEL_INFO_DATA", travelInfoView(payload));
+      if(wixLocationFrontend.query?.item) await applyTravelInfoSeo(payload).catch(error=>console.warn("[Travel info metadata]",error?.message));
       return payload;
     } catch (error) {
       if (generation === loadGeneration) postError(html, error);
@@ -262,7 +270,5 @@ $w.onReady(() => {
     } catch (error) { postError(html, error); }
   });
   post(html, "TRAVEL_INFO_HOST_READY", { protocolVersion: VERSION, embedId: resolved.id, route: SITE_MAP.travelInfo });
-  if(wixLocationFrontend.query?.item){
-    return loadData(html).then(payload=>payload&&applyTravelInfoSeo(payload)).catch(error=>console.warn("[Travel info metadata]",error?.message));
-  }
+  // The ready handshake supplies the selected language; metadata is applied to the accepted payload.
 });
