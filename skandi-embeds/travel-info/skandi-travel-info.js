@@ -81,6 +81,7 @@ Object.assign(TI_COPY,{
   "Activities & Excursions":{EN:"Activities & Excursions",SV:"Aktiviteter och utflykter",NO:"Aktiviteter og utflukter",DA:"Aktiviteter og udflugter",FI:"Aktiviteetit ja retket"},
   "Tickets & Vouchers":{EN:"Tickets & Vouchers",SV:"Biljetter och värdebevis",NO:"Billetter og verdikuponger",DA:"Billetter og værdibeviser",FI:"Liput ja tositteet"}
 });
+Object.assign(TI_COPY,{"Prepare for your journey.":{"EN":"Prepare for your journey.","SV":"Förbered dig inför resan.","NO":"Gjør deg klar til reisen.","DA":"Gør dig klar til rejsen.","FI":"Valmistaudu matkaasi."},"What would you like to know?":{"EN":"What would you like to know?","SV":"Vad vill du veta?","NO":"Hva vil du vite?","DA":"Hvad vil du vide?","FI":"Mitä haluaisit tietää?"},"Entry rules":{"EN":"Entry rules","SV":"Inresekrav","NO":"Innreisekrav","DA":"Indrejsekrav","FI":"Maahantulo"},"Already booked? View your travel details.":{"EN":"Already booked? View your travel details.","SV":"Har du bokat? Se dina reseuppgifter.","NO":"Har du bestilt? Se reiseopplysningene dine.","DA":"Har du booket? Se dine rejseoplysninger.","FI":"Oletko jo varannut? Katso matkatietosi."},"Explore travel information":{"EN":"Explore travel information","SV":"Utforska reseinformation","NO":"Utforsk reiseinformasjon","DA":"Find rejseinformation","FI":"Selaa matkatietoja"},"Your journey":{"EN":"Your journey","SV":"Din resa","NO":"Din reise","DA":"Din rejse","FI":"Matkasi"}});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -265,11 +266,11 @@ function renderJourneyFilter(){
 }
 function renderJourneyStages(){
   const host=$("tiJourneyStages"), groups=journeyGroups();
-  $("tiJourney").hidden=!groups.length;
+  $("tiJourney").hidden=!groups.length||STATE.activeLibrary!=="faq";
   host.innerHTML=groups.map(group=>{
     const id=text(group.id||group.groupId);
     const active=STATE.activeLibrary==="faq"&&STATE.activeJourneyGroup===id;
-    return `<button type="button" data-journey-stage="${esc(id)}" aria-controls="tiDirectoryList" aria-pressed="${active}"><span class="ti-stage-index" aria-hidden="true">${String(groups.indexOf(group)+1).padStart(2,"0")}</span><strong>${esc(group.title)}</strong><span aria-hidden="true">${icon("chevron")}</span></button>`;
+    return `<button type="button" data-journey-stage="${esc(id)}" aria-controls="tiDirectoryList" aria-pressed="${active}"><span>${esc(group.title)}</span></button>`;
   }).join("");
 }
 function filterDefinitions(){
@@ -281,7 +282,14 @@ function setLibrary(key,scroll=false){
   STATE.activeLibrary=key;
   if(changed){STATE.activeJourneyGroup="";STATE.visibleCount=PAGE_SIZE;STATE.directoryQuery="";if($("tiDirectorySearch"))$("tiDirectorySearch").value="";}
   $("tiDirectoryHeading").textContent=key==="faq"?t("Travel help"):t(libraryDef(key).title);
-  $("tiFilterTabs").querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
+  const rail=$("tiFilterTabs");
+  rail.querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
+  const selected=rail.querySelector('[aria-pressed="true"]');
+  if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
+    const bounds=rail.getBoundingClientRect(),button=selected.getBoundingClientRect();
+    if(button.left<bounds.left)rail.scrollLeft+=button.left-bounds.left;
+    else if(button.right>bounds.right)rail.scrollLeft+=button.right-bounds.right;
+  }
   renderJourneyFilter();
   renderJourneyStages();
   renderDirectory();
@@ -2118,6 +2126,8 @@ function renderTripPanel(){
   else if(state==="error")body='<p role="status">'+esc(t("Trip information could not be loaded. Try again or open My Trips."))+'</p><button type="button" id="tiTripRetry" class="ti-btn ti-btn-light">'+esc(t("Try again"))+'</button>';
   else if(STATE.tripDetail)body=tripDetailHtml(STATE.tripDetail);
   host.innerHTML=options+body;
+  const manage=$("tiTripPanel").querySelector(".ti-trip-manage");
+  if(manage)manage.hidden=state==="login-required"||state==="empty";
   $("tiTripSelect")?.addEventListener("change",event=>{if(event.target.value)requestTripInformation(event.target.value);else{if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);STATE.tripRequest=null;STATE.tripSelection="";STATE.tripDetail=null;STATE.tripState="ready";renderTripPanel();}});
   $("tiTripRetry")?.addEventListener("click",()=>requestTripInformation(STATE.tripSelection));
   host.querySelectorAll("[data-trip-guide]").forEach(btn=>btn.addEventListener("click",()=>{const library=btn.dataset.tripGuide,target=arr(DATA[library]).find(item=>itemCode(item)===btn.dataset.tripCode);if(target)openDetail(normalizeContentItem(target,library),btn);}));

@@ -1,5 +1,9 @@
 # travel-info
 
+## 2026-12-04 — Mobile Travel Info presentation correction
+
+Following the live mobile screenshot of PR #164, the landing page now uses a compact Travel Info title, four unboxed primary shortcuts, a single expandable trip entry, an early single-row directory navigation, compact journey filters only within Travel Help, and a clean white guide list. Assistance and insurance remain accessible through the search and support actions. Mobile top spacing and bottom scroll clearance account for native chrome and the existing Alexandra launcher. All existing receiver IDs, guide data ownership, provider actions, trip authentication and backend contracts are preserved. No shared global launcher or Wix host styles are modified; native status-bar blending and exact floating-launcher placement need live device verification. No new image URLs have been hardcoded; existing approved inventory media remains in guide results and detail pages. This presentation supersedes the landing styling described below. Existing receiver: no replacement HTML or Velo changes for this correction. GitHub CI and live mobile rendering must be verified independently.
+
 ## 2026-12-04 — Travel Info concierge upgrade (source release)
 
 The active travel-info HTML/CSS/JS now provides a journey-oriented landing page, multilingual shortcut and search labels (EN/SV/NO/DA/FI), direct carrier-topic results and shareable guide tabs. Airline guides use published Inventory Control content, public airline relationships, structured boarding and baggage data, cabin descriptions and existing approved media. Existing provider feeds, aircraft walkaround and route registry are retained. Missing data is shown as unavailable; general fare policies are not represented as purchased allowances.
