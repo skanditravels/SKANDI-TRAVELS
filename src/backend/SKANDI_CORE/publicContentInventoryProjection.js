@@ -149,7 +149,7 @@ async function referenceRows() {
       table: "travel_info_airlines",
       method: "GET",
       query: {
-        select: "ID,Title,shortName,iataCode,icaoCode,logoFile,logoIcon,inventory_details,media_assets,sort_order,seo,slug",
+        select: "ID,Title,shortName,iataCode,icaoCode,logoFile,logoIcon,inventory_details,media_assets,localized_content,sort_order,seo,slug",
         active: ACTIVE,
         customer_visible: ACTIVE,
         status: PUBLISHED,
@@ -216,8 +216,9 @@ function matchReference(item = {}, index, codeFields = []) {
   return name ? index.byName.get(name) || null : null;
 }
 
-function projectAirline(item = {}, row = {}) {
+function projectAirline(item = {}, row = {}, language = "EN", relations = []) {
   const d = obj(structured(row.inventory_details, {}));
+  const localized = localizedMaster({localized: row.localized_content}, language);
   const baggage = publicBaggage(canonical(d, "baggageAllowance", item.baggageAllowance));
   const hero = mediaUrl(row, ["HERO", "PRIMARY", "CARD"]);
   const brand = referenceInventoryBrand(row);
@@ -234,7 +235,16 @@ function projectAirline(item = {}, row = {}) {
     alliance: publicText(canonical(d, "alliance", item.alliance), 180),
     website: clean(canonical(d, "website", item.website), 2000),
     contactUrl: clean(canonical(d, "contactUrl", item.contactUrl), 2000),
-    summary: publicText(canonical(d, "summary", item.summary), 5000),
+    summary: publicText(first(localized.shortDescription, canonical(d, "summary", item.summary)), 5000),
+    overview: publicText(first(localized.fullDescription, d.summary, item.summary), 12000),
+    highlights: arr(localized.highlights).slice(0,12).map(value=>publicText(value,500)).filter(Boolean),
+    importantInformation: publicText(localized.importantInformation,2500),
+    country: publicText(canonical(d,"country",item.country),250),
+    city: publicText(canonical(d,"city",item.city),250),
+    lastReviewed: clean(d.lastReviewed,40),
+    relatedInventory: arr(relations).filter(r=>["AIRPORT","COUNTRY"].includes(r.targetType)).map(r=>({
+      type: r.targetType, code: clean(r.targetCode,12), name: clean(r.targetName,250), slug:clean(r.targetSlug,240)
+    })).filter(r=>r.code&&r.name),
     primaryColor: clean(canonical(d, "primaryColor", item.primaryColor), 40),
     accentColor: clean(canonical(d, "accentColor", item.accentColor), 40),
     logo: brand.logoUrl || item.logo,
@@ -256,7 +266,7 @@ function projectAirline(item = {}, row = {}) {
     loyaltyProgram: publicText(canonical(d, "loyaltyProgram", item.loyaltyProgram), 500),
     loyaltyProgramUrl: clean(canonical(d, "loyaltyProgramUrl", item.loyaltyProgramUrl), 2000),
     hubs: structured(canonical(d, "hubsJson", item.hubs), []),
-    specialAssistance: structured(canonical(d, "specialAssistance", item.specialAssistance), ""),
+    specialAssistance: structured(canonical(d, "specialAssistanceInfo", d.specialAssistance, item.specialAssistance), ""),
     disruption:structured(canonical(d,"delaysCancellationsJson",item.disruption),""),
     damagedBaggage:structured(canonical(d,"damagedBaggageJson",item.damagedBaggage),""),
     lostBaggage:structured(canonical(d,"lostFoundJson",item.lostBaggage),""),
@@ -267,11 +277,11 @@ function projectAirline(item = {}, row = {}) {
   };
 }
 
-function projectAirlineDirectory(items,rows){
+function projectAirlineDirectory(items,rows,language="EN",relationIndex=new Map()){
   const index=indexes(rows,"iataCode","Title");
   const projected=arr(items).map(item=>{
     const row=matchReference(item,index,["iataCode","code"]);
-    return row?projectAirline(item,row):item;
+    return row?projectAirline(item,row,language,relationIndex.get(clean(row.ID,180))||[]):item;
   });
   const byId=new Map(projected.map(item=>[item.id,item]));
   const grouped=new Set();
@@ -492,12 +502,18 @@ function masterLibraries(rows = [], language = "EN") {
 
 export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
   const result = payload && typeof payload === "object" ? payload : {};
-  const refs = await referenceRows();
+  const [refs, relationshipRows] = await Promise.all([
+    referenceRows(),
+    restRequest({table:"inventory_public_entities_v",method:"GET",query:{
+      select:"id,relations",entity_type:"eq.AIRLINE",limit:"250"
+    },prefer:""})
+  ]);
+  const relationIndex=new Map(arr(relationshipRows).map(row=>[clean(row.id,180),arr(row.relations)]));
   const airportIndex = indexes(refs.airports, "iata", "title");
   const masters = masterLibraries(refs.masters, result.language || "EN");
   return {
     ...result,
-    airlines: projectAirlineDirectory(result.airlines,refs.airlines),
+    airlines: projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex),
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
       return row ? projectAirport(item, row) : item;
