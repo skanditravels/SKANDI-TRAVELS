@@ -5370,29 +5370,7 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 }
 #skandi-app-root .ti-airport-quick-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 12px; }
 
-/* Travel concierge: use established brand colors and canonical guide data. */
-#skandi-app-root .ti-find{background:#082644;border-bottom:0}
-#skandi-app-root .ti-find-inner{padding:clamp(24px,4vw,56px) 0 clamp(24px,3.5vw,40px)}
-#skandi-app-root .ti-concierge-eyebrow{margin-bottom:10px;color:#b8d4e8;font-size:max(13px, .79rem);font-weight:700;letter-spacing:.12em;text-transform:uppercase}
-#skandi-app-root .ti-find h1{max-width:760px;font-size:max(13px, clamp(2rem,4.6vw,3.7rem));letter-spacing:-.045em}
-#skandi-app-root .ti-find-search{max-width:760px;border-radius:8px}
-#skandi-app-root .ti-find-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));max-width:100%;gap:8px;margin-top:24px}
-#skandi-app-root .ti-find-tools button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:90px;padding:12px;gap:8px;border-radius:8px;text-align:left;line-height:1.25;min-width:0}
-#skandi-app-root .ti-find-tools button>span:first-child{display:flex;align-items:center}
-#skandi-app-root .ti-find-tools button svg{width:23px;height:23px;stroke-width:1.5}
-#skandi-app-root .ti-find-tools button>span:last-child{overflow-wrap:anywhere}
-#skandi-app-root .ti-my-trip{display:flex;align-items:center;gap:16px;padding-block:20px;border-bottom:1px solid #dbe4ec}
-#skandi-app-root .ti-my-trip-icon{flex:none;display:grid;place-items:center;width:52px;height:52px;background:#eaf1f5;color:#022e64;border-radius:6px}
-#skandi-app-root .ti-my-trip-icon svg{width:25px;height:25px}
-#skandi-app-root .ti-my-trip-copy{flex:1;min-width:0}
-#skandi-app-root .ti-my-trip h2{margin:0 0 4px;font-size:max(13px, 1.15rem);color:#102c4e}
-#skandi-app-root .ti-my-trip p{margin:0;font-size:max(13px, .92rem);line-height:1.5;color:#4d5f74}
-#skandi-app-root .ti-directory-title{margin:0 0 12px;color:#102c4e;font-size:max(13px, clamp(1.25rem,3vw,1.55rem));letter-spacing:-.025em}
-#skandi-app-root #tiJourneyStages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#skandi-app-root #tiJourneyStages button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-height:76px;text-align:left;padding:12px;border-radius:8px;line-height:1.3}
-#skandi-app-root .ti-stage-index{font-size:max(13px, .85rem);font-weight:600;color:#52768c;align-self:start}
-#skandi-app-root #tiJourneyStages button[aria-pressed="true"] .ti-stage-index{color:#c0deee}
-#skandi-app-root #tiJourneyStages button strong{overflow-wrap:anywhere}
+/* Travel concierge guide controls. Landing layout is defined in the final scoped block. */
 #skandi-app-root .ti-guide-directory-options{flex-wrap:wrap;min-width:0}
 #skandi-app-root .ti-directory-search{display:flex;align-items:center;gap:8px;border:1px solid #ccdbe7;border-radius:6px;background:#fff;padding:0 9px;color:#2b5373;min-width:0}
 #skandi-app-root .ti-directory-search input{border:0;background:transparent;color:#102033;min-width:0;width:100%;padding:9px 0;min-height:44px}
@@ -5429,18 +5407,7 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-related-guides{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #skandi-app-root .ti-related-guides button,#skandi-app-root .ti-related-guides>span{border:1px solid #d6e1e8;background:#f7f9fb;color:#163b60;border-radius:5px;padding:10px;min-height:44px;display:inline-flex;align-items:center;gap:8px;text-align:left;font-weight:600}
 #skandi-app-root .ti-related-guides button:hover{background:#e7eff5}
-@media(max-width:900px){#skandi-app-root .ti-find-tools{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){
-  #skandi-app-root .ti-find-inner{padding-block:24px}
-  #skandi-app-root .ti-find-tools{gap:6px;margin-top:14px}
-  #skandi-app-root .ti-find-tools button{min-height:80px;padding:9px;font-size:max(13px, .81rem)}
-  #skandi-app-root .ti-my-trip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
-  #skandi-app-root .ti-my-trip .ti-btn{grid-column:2;justify-self:start}
-  #skandi-app-root .ti-my-trip-icon{width:40px;height:40px;align-self:start}
-  #skandi-app-root #tiJourneyStages{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #skandi-app-root #tiJourneyStages button{min-height:70px;padding:9px;gap:5px}
-  #skandi-app-root .ti-guide-directory-options{width:100%}
-  #skandi-app-root .ti-directory-search{flex:1 1 100%;order:1}
   #skandi-app-root .ti-bag-visual{grid-template-columns:minmax(0,1fr)}
   #skandi-app-root .ti-bag-visual>div{display:grid;grid-template-columns:48px minmax(0,1fr);gap:4px 10px;align-items:start}
   #skandi-app-root .ti-bag-icon{grid-row:span 2;align-self:center;justify-content:center}
@@ -5448,7 +5415,6 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 }
 
 /* Personalized information is opt-in; only the authenticated, bounded projection is rendered. */
-#skandi-app-root .ti-my-trip-actions{display:flex;flex-wrap:wrap;gap:8px;flex:none}
 #skandi-app-root .ti-trip-panel[hidden]{display:none!important}
 #skandi-app-root .ti-trip-panel{padding-block:16px 24px;border-bottom:1px solid #dbe4ec}
 #skandi-app-root .ti-trip-panel-heading{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -5471,7 +5437,92 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-trip-traveler dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;padding-top:6px}
 #skandi-app-root .ti-trip-traveler dd{margin:0;font-weight:650}
 #skandi-app-root .ti-trip-traveler p{margin:0;font-size:max(13px, .88rem);line-height:1.5}
-@media(max-width:760px){#skandi-app-root .ti-my-trip{display:grid;grid-template-columns:auto minmax(0,1fr)}#skandi-app-root .ti-my-trip-actions{grid-column:2;flex-wrap:wrap;min-width:0}#skandi-app-root .ti-my-trip-actions button{white-space:normal;text-align:left}}
+
+
+/* 2026-12-04: editorial, mobile-first Travel Info landing.
+   Keep every guide, action, and bridge intact; eliminate dashboard-like tiles.
+   Scope to this page so shared chrome, airport boards and walkthroughs are unaffected. */
+#skandi-app-root #tiHome{background:#fff}
+#skandi-app-root #tiHome main{background:#fff;isolation:auto}
+#skandi-app-root #tiHome main::before{display:none}
+#skandi-app-root #tiHome .ti-find{background:#0b2742;border-bottom:0;color:#fff}
+#skandi-app-root #tiHome .ti-find-inner{padding:30px 0 18px}
+#skandi-app-root #tiHome .ti-find h1{margin:0;max-width:none;font-size:max(13px, clamp(1.9rem,3vw,2.65rem));font-weight:600;line-height:1.15;letter-spacing:-.035em}
+#skandi-app-root #tiHome .ti-find p{margin:5px 0 15px;color:#cfdeeb;font-size:max(13px, .93rem);line-height:1.45;font-weight:400}
+#skandi-app-root #tiHome .ti-find-search{max-width:680px;width:100%;gap:10px;padding:3px 4px 3px 12px;border-radius:6px;box-shadow:none}
+#skandi-app-root #tiHome .ti-find-search input{padding:9px 0;min-height:44px;font-weight:400}
+#skandi-app-root #tiHome .ti-find-search .ti-btn{min-height:44px;border-radius:4px;font-weight:600;box-shadow:none}
+#skandi-app-root #tiHome .ti-find-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,680px);gap:0;margin:12px 0 0}
+#skandi-app-root #tiHome .ti-find-tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:48px;padding:5px 3px;border:0;border-radius:4px;background:transparent;color:#edf4fa;text-align:center;font-size:max(13px, .78rem);font-weight:500;line-height:1.3;white-space:normal;overflow-wrap:normal}
+#skandi-app-root #tiHome .ti-find-tools button:hover{background:#ffffff12}
+#skandi-app-root #tiHome .ti-find-tools button svg{width:21px;height:21px;stroke-width:1.5;color:#c3e6ed;flex:none}
+#skandi-app-root #tiHome .ti-my-trip{padding-block:0;border-bottom:1px solid #e2e8ec}
+#skandi-app-root #tiHome .ti-trip-entry{display:grid;grid-template-columns:38px minmax(0,1fr) 18px;align-items:center;width:100%;gap:12px;min-height:74px;padding:12px 0;background:none;border:0;text-align:left;color:#102c4e;font:inherit}
+#skandi-app-root #tiHome .ti-trip-entry:hover{color:#0b5c85}
+#skandi-app-root #tiHome .ti-my-trip-icon{display:grid;place-items:center;color:#204c70;background:#f1f5f7;width:38px;height:38px;border-radius:5px}
+#skandi-app-root #tiHome .ti-my-trip-icon svg{width:22px;height:22px;stroke-width:1.55}
+#skandi-app-root #tiHome .ti-my-trip-copy{display:grid;gap:4px;min-width:0}
+#skandi-app-root #tiHome .ti-my-trip-copy strong{font-size:max(13px, .97rem);font-weight:600;line-height:1.3}
+#skandi-app-root #tiHome .ti-my-trip-copy>span{font-size:max(13px, .8rem);line-height:1.4;color:#53677a;font-weight:400}
+#skandi-app-root #tiHome .ti-trip-chevron{color:#466980}
+#skandi-app-root #tiHome .ti-trip-entry[aria-expanded="true"] .ti-trip-chevron{transform:rotate(90deg)}
+#skandi-app-root #tiHome .ti-trip-manage{display:inline-flex;gap:8px;align-items:center;min-height:44px;padding:4px 0;border:0;background:none;color:#022e64;font-size:max(13px, .9rem);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#skandi-app-root #tiHome .ti-trip-manage[hidden]{display:none!important}
+#skandi-app-root #tiHome .ti-guide-directory{padding:17px 0 22px;scroll-margin-top:64px}
+#skandi-app-root #tiHome .ti-directory-title{font-size:max(13px, 1.2rem);line-height:1.3;font-weight:600;letter-spacing:-.02em;color:#102c4e;margin:0 0 5px}
+#skandi-app-root #tiHome #tiFilterTabs{display:flex;flex-wrap:nowrap;gap:20px;align-items:stretch;padding:0;margin:0;min-width:0;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:#c9d6df transparent;border:0;border-bottom:1px solid #dfe6ec;border-radius:0;background:none;touch-action:pan-x}
+#skandi-app-root #tiHome #tiFilterTabs button{flex:0 0 auto;min-height:46px;padding:8px 0;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;color:#526578;font-size:max(13px, .89rem);font-weight:500;white-space:nowrap;box-shadow:none}
+#skandi-app-root #tiHome #tiFilterTabs button:hover{color:#022e64;background:transparent}
+#skandi-app-root #tiHome #tiFilterTabs button[aria-pressed="true"]{color:#022e64;background:transparent;border-bottom-color:#022e64;font-weight:600}
+#skandi-app-root #tiHome #tiJourney{padding:11px 0 0}
+#skandi-app-root #tiHome #tiJourney[hidden]{display:none!important}
+#skandi-app-root #tiHome #tiJourneyHeading{margin:0 0 2px;color:#526578;font-size:max(13px, .78rem);font-weight:500;letter-spacing:0}
+#skandi-app-root #tiHome #tiJourneyStages{display:flex;flex-wrap:nowrap;gap:9px;overflow-x:auto;max-width:100%;min-width:0;scrollbar-width:thin;scrollbar-color:#c9d6df transparent;overscroll-behavior-inline:contain;touch-action:pan-x;padding:0 0 3px}
+#skandi-app-root #tiHome #tiJourneyStages button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:44px;max-width:100%;padding:5px 11px;border:0;border-radius:4px;background:#f2f5f7;color:#34516a;font-size:max(13px, .8rem);font-weight:500;line-height:1.25;text-align:center}
+#skandi-app-root #tiHome #tiJourneyStages button[aria-pressed="true"]{background:#e3edf4;color:#022e64;box-shadow:inset 0 -2px 0 #0b5c85;font-weight:600}
+#skandi-app-root #tiHome #tiJourneyStages button:focus-visible,#skandi-app-root #tiHome #tiFilterTabs button:focus-visible{outline-offset:-3px}
+#skandi-app-root #tiHome .ti-guide-directory-head{margin:13px 0 8px;gap:6px 15px}
+#skandi-app-root #tiHome .ti-guide-directory-head h2{font-size:max(13px, 1.05rem);line-height:1.3;font-weight:600}
+#skandi-app-root #tiHome .ti-guide-directory-options{gap:8px}
+#skandi-app-root #tiHome .ti-guide-directory-options label{font-weight:500}
+#skandi-app-root #tiHome .ti-directory-search{border-radius:4px}
+#skandi-app-root #tiHome .ti-guide-results{gap:0 22px}
+#skandi-app-root #tiHome .ti-guide-result{min-height:62px;border:0;border-bottom:1px solid #e4e9ed;border-radius:0;padding:9px 2px;background:#fff;box-shadow:none;grid-template-columns:38px minmax(0,1fr) 15px;gap:10px}
+#skandi-app-root #tiHome .ti-guide-result:hover{background:#f6f9fb;border-color:#dce4ea}
+#skandi-app-root #tiHome .ti-guide-result-media{width:38px;height:38px;border-radius:4px}
+#skandi-app-root #tiHome .ti-guide-result-title strong{font-size:max(13px, .9rem);font-weight:600}
+#skandi-app-root #tiHome .ti-guide-result-title small{font-size:max(13px, .8rem);font-weight:400}
+#skandi-app-root #tiHome .ti-guide-empty{border:0;background:#f6f8fa;border-radius:4px;padding:12px;font-size:max(13px, .88rem)}
+#skandi-app-root #tiHome .ti-guide-help{padding:14px 0;margin-bottom:0;border-top:1px solid #e2e8ec}
+#skandi-app-root #tiHome .ti-guide-help h2{font-size:max(13px, 1.05rem);font-weight:600}
+#skandi-app-root #tiHome .ti-extra-tools{gap:6px 12px}
+#skandi-app-root #tiHome .ti-extra-tools .ti-btn{border:0;padding:6px 0;background:none;color:#022e64;font-size:max(13px, .82rem);font-weight:500;box-shadow:none;text-align:left}
+@media(max-width:1020px){
+  /* Allow for the native iOS top blur/status area even when the iframe reports a zero inset. */
+  #skandi-app-root #tiHome .ti-find-inner{padding-top:max(56px,calc(env(safe-area-inset-top,0px) + 12px));padding-bottom:13px}
+  #skandi-app-root #tiDetail .ti-backbar{padding-top:max(52px,calc(env(safe-area-inset-top,0px) + 8px))}
+  /* The global Alexandra launcher is outside this page's control. Provide scroll
+     clearance rather than move or hide it, so the final actions can scroll above it. */
+  #skandi-app-root #tiHome main,#skandi-app-root #tiDetail .ti-wrap{padding-bottom:116px}
+  #skandi-app-root #tiHome .ti-trip-entry{min-height:70px}
+  #skandi-app-root #tiHome .ti-find-tools{margin-top:8px}
+  #skandi-app-root #tiHome .ti-find h1{font-size:max(13px, 1.95rem)}
+  #skandi-app-root #tiHome .ti-guide-directory{scroll-margin-top:max(58px,env(safe-area-inset-top,0px))}
+}
+@media(max-width:600px){
+  #skandi-app-root #tiHome .ti-wrap{width:calc(100% - 32px)}
+  #skandi-app-root #tiHome .ti-find-search{gap:7px;padding-left:9px}
+  #skandi-app-root #tiHome .ti-find-search .ti-btn{padding:0 10px}
+  #skandi-app-root #tiHome .ti-find-tools button{font-size:max(13px, .73rem);line-height:1.25}
+  #skandi-app-root #tiHome #tiFilterTabs{gap:16px}
+  #skandi-app-root #tiHome .ti-guide-directory-options{width:100%}
+  #skandi-app-root #tiHome .ti-directory-search{flex:1 1 100%;order:1}
+  #skandi-app-root #tiHome #tiJourneyFilterWrap{display:none}
+  #skandi-app-root #tiHome #tiResultCount{font-size:max(13px, .8rem)}
+  #skandi-app-root #tiHome .ti-guide-directory-head{margin:9px 0 4px}
+  #skandi-app-root #tiHome .ti-guide-help{align-items:flex-start}
+  #skandi-app-root #tiHome .ti-extra-tools{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #070a24;
@@ -6122,22 +6173,19 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 <section id="tiHome" class="ti-home" aria-label="SKANDI Travel Info">
   <header class="ti-find">
     <div class="ti-wrap ti-find-inner">
-      <div class="ti-concierge-eyebrow" data-ti-copy="Travel Info">Travel Info</div>
-      <h1 data-ti-copy="Every step of your journey">Every step of your journey</h1>
-      <p data-ti-copy="Find answers about your airline, airport, hotel and every stage of your trip.">Find answers about your airline, airport, hotel and every stage of your trip.</p>
+      <h1 data-ti-copy="Travel Info">Travel Info</h1>
+      <p data-ti-copy="Prepare for your journey.">Prepare for your journey.</p>
       <form id="tiHeroSearchForm" class="ti-find-search" role="search" autocomplete="off">
         <span id="tiHeroSearchIcon" data-icon="search" aria-hidden="true"></span>
         <label class="ti-visually-hidden" for="tiHeroSearch">Search Travel Info</label>
-        <input id="tiHeroSearch" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" enterkeyhint="search" autocomplete="off">
+        <input id="tiHeroSearch" type="search" placeholder="What would you like to know?" data-ti-placeholder="What would you like to know?" enterkeyhint="search" autocomplete="off">
         <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info"><span data-ti-copy="Search">Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
       </form>
       <div class="ti-find-tools" aria-label="Travel tools">
         <button type="button" data-action="flight-status"><span data-icon="aircraft" aria-hidden="true"></span><span data-ti-copy="Flight status">Flight status</span></button>
-        <button type="button" data-action="baggage"><span data-icon="bag" aria-hidden="true"></span><span data-ti-copy="Baggage allowance">Baggage allowance</span></button>
-        <button type="button" data-action="requirements"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Passport &amp; entry requirements">Passport &amp; entry requirements</span></button>
-        <button type="button" data-action="assistance"><span data-icon="help" aria-hidden="true"></span><span data-ti-copy="Special assistance">Special assistance</span></button>
+        <button type="button" data-action="baggage"><span data-icon="bag" aria-hidden="true"></span><span data-ti-copy="Baggage">Baggage</span></button>
+        <button type="button" data-action="requirements"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Entry rules">Entry rules</span></button>
         <button type="button" data-action="check-in"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Check-in">Check-in</span></button>
-        <button type="button" data-action="insurance"><span data-icon="ticket" aria-hidden="true"></span><span data-ti-copy="Travel insurance">Travel insurance</span></button>
       </div>
       <div id="tiStatus" class="ti-atlas-status" role="status" hidden=""></div>
     </div>
@@ -6145,27 +6193,27 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 
   <main>
     <section class="ti-wrap ti-my-trip" aria-labelledby="tiMyTripHeading">
-      <span class="ti-my-trip-icon" data-icon="ticket" aria-hidden="true"></span>
-      <div class="ti-my-trip-copy">
-        <h2 id="tiMyTripHeading" data-ti-copy="Already booked?">Already booked?</h2>
-        <p data-ti-copy="View your booking and trip-specific details in My Trips.">View your booking and trip-specific details in My Trips.</p>
-      </div>
-      <div class="ti-my-trip-actions">
-        <button type="button" id="tiTripToggle" class="ti-btn ti-btn-primary" aria-expanded="false" aria-controls="tiTripPanel"><span data-ti-copy="Information for my trip">Information for my trip</span><span data-icon="arrow" aria-hidden="true"></span></button>
-        <button type="button" data-action="my-trips" class="ti-btn ti-btn-light"><span data-ti-copy="My Trips">My Trips</span></button>
-      </div>
+      <button type="button" id="tiTripToggle" class="ti-trip-entry" aria-expanded="false" aria-controls="tiTripPanel">
+        <span class="ti-my-trip-icon" data-icon="ticket" aria-hidden="true"></span>
+        <span class="ti-my-trip-copy">
+          <strong id="tiMyTripHeading" data-ti-copy="Information for my trip">Information for my trip</strong>
+          <span data-ti-copy="Already booked? View your travel details.">Already booked? View your travel details.</span>
+        </span>
+        <span class="ti-trip-chevron" data-icon="chevron" aria-hidden="true"></span>
+      </button>
     </section>
     <section class="ti-wrap ti-trip-panel" id="tiTripPanel" hidden="" aria-labelledby="tiTripHeading">
       <div class="ti-trip-panel-heading"><h2 id="tiTripHeading" data-ti-copy="Information for my trip">Information for my trip</h2><button type="button" id="tiTripClose" class="ti-btn ti-btn-light" data-ti-copy="Close">Close</button></div>
       <div id="tiTripContent" aria-live="polite"></div>
-    </section>
-    <section id="tiJourney" class="ti-wrap ti-journey" aria-labelledby="tiJourneyHeading" hidden="">
-      <h2 id="tiJourneyHeading" data-ti-copy="Where are you in your trip?">Where are you in your trip?</h2>
-      <div id="tiJourneyStages" role="group" aria-label="Trip stages"></div>
+      <button class="ti-trip-manage" type="button" data-action="my-trips"><span data-ti-copy="My Trips">My Trips</span><span data-icon="arrow" aria-hidden="true"></span></button>
     </section>
     <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiDirectoryHeading">
-      <h2 class="ti-directory-title" data-ti-copy="Travel information directory">Travel information directory</h2>
+      <h2 class="ti-directory-title" data-ti-copy="Explore travel information">Explore travel information</h2>
       <div id="tiFilterTabs" class="ti-guide-filter" role="group" aria-label="Information categories"></div>
+      <section id="tiJourney" class="ti-journey" aria-labelledby="tiJourneyHeading" hidden="">
+        <h3 id="tiJourneyHeading" data-ti-copy="Your journey">Your journey</h3>
+        <div id="tiJourneyStages" role="group" aria-label="Trip stages"></div>
+      </section>
       <div class="ti-guide-directory-head">
         <h2 id="tiDirectoryHeading" tabindex="-1">Travel help</h2>
         <div class="ti-guide-directory-options">
@@ -6180,7 +6228,9 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 
     <section class="ti-wrap ti-guide-help" aria-labelledby="tiSupportHeading">
       <h2 id="tiSupportHeading" data-ti-copy="Need help with your trip?">Need help with your trip?</h2>
-      <div>
+      <div class="ti-extra-tools">
+        <button class="ti-btn ti-btn-light" type="button" data-action="assistance"><span data-icon="help" aria-hidden="true"></span><span data-ti-copy="Special assistance">Special assistance</span></button>
+        <button class="ti-btn ti-btn-light" type="button" data-action="insurance"><span data-icon="ticket" aria-hidden="true"></span><span data-ti-copy="Travel insurance">Travel insurance</span></button>
         <button class="ti-btn ti-btn-light" type="button" data-action="alexandra"><span data-icon="spark"></span><span data-ti-copy="Ask Alexandra">Ask Alexandra</span></button>
         <button class="ti-btn ti-btn-primary" type="button" data-action="support"><span data-icon="message"></span><span data-ti-copy="Contact support">Contact support</span></button>
       </div>
@@ -8521,6 +8571,7 @@ Object.assign(TI_COPY,{
   "Activities & Excursions":{EN:"Activities & Excursions",SV:"Aktiviteter och utflykter",NO:"Aktiviteter og utflukter",DA:"Aktiviteter og udflugter",FI:"Aktiviteetit ja retket"},
   "Tickets & Vouchers":{EN:"Tickets & Vouchers",SV:"Biljetter och värdebevis",NO:"Billetter og verdikuponger",DA:"Billetter og værdibeviser",FI:"Liput ja tositteet"}
 });
+Object.assign(TI_COPY,{"Prepare for your journey.":{"EN":"Prepare for your journey.","SV":"Förbered dig inför resan.","NO":"Gjør deg klar til reisen.","DA":"Gør dig klar til rejsen.","FI":"Valmistaudu matkaasi."},"What would you like to know?":{"EN":"What would you like to know?","SV":"Vad vill du veta?","NO":"Hva vil du vite?","DA":"Hvad vil du vide?","FI":"Mitä haluaisit tietää?"},"Entry rules":{"EN":"Entry rules","SV":"Inresekrav","NO":"Innreisekrav","DA":"Indrejsekrav","FI":"Maahantulo"},"Already booked? View your travel details.":{"EN":"Already booked? View your travel details.","SV":"Har du bokat? Se dina reseuppgifter.","NO":"Har du bestilt? Se reiseopplysningene dine.","DA":"Har du booket? Se dine rejseoplysninger.","FI":"Oletko jo varannut? Katso matkatietosi."},"Explore travel information":{"EN":"Explore travel information","SV":"Utforska reseinformation","NO":"Utforsk reiseinformasjon","DA":"Find rejseinformation","FI":"Selaa matkatietoja"},"Your journey":{"EN":"Your journey","SV":"Din resa","NO":"Din reise","DA":"Din rejse","FI":"Matkasi"}});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -8705,11 +8756,11 @@ function renderJourneyFilter(){
 }
 function renderJourneyStages(){
   const host=$("tiJourneyStages"), groups=journeyGroups();
-  $("tiJourney").hidden=!groups.length;
+  $("tiJourney").hidden=!groups.length||STATE.activeLibrary!=="faq";
   host.innerHTML=groups.map(group=>{
     const id=text(group.id||group.groupId);
     const active=STATE.activeLibrary==="faq"&&STATE.activeJourneyGroup===id;
-    return `<button type="button" data-journey-stage="${esc(id)}" aria-controls="tiDirectoryList" aria-pressed="${active}"><span class="ti-stage-index" aria-hidden="true">${String(groups.indexOf(group)+1).padStart(2,"0")}</span><strong>${esc(group.title)}</strong><span aria-hidden="true">${icon("chevron")}</span></button>`;
+    return `<button type="button" data-journey-stage="${esc(id)}" aria-controls="tiDirectoryList" aria-pressed="${active}"><span>${esc(group.title)}</span></button>`;
   }).join("");
 }
 function filterDefinitions(){
@@ -8721,7 +8772,14 @@ function setLibrary(key,scroll=false){
   STATE.activeLibrary=key;
   if(changed){STATE.activeJourneyGroup="";STATE.visibleCount=PAGE_SIZE;STATE.directoryQuery="";if($("tiDirectorySearch"))$("tiDirectorySearch").value="";}
   $("tiDirectoryHeading").textContent=key==="faq"?t("Travel help"):t(libraryDef(key).title);
-  $("tiFilterTabs").querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
+  const rail=$("tiFilterTabs");
+  rail.querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
+  const selected=rail.querySelector('[aria-pressed="true"]');
+  if(selected&&rail.clientWidth&&rail.scrollWidth>rail.clientWidth){
+    const bounds=rail.getBoundingClientRect(),button=selected.getBoundingClientRect();
+    if(button.left<bounds.left)rail.scrollLeft+=button.left-bounds.left;
+    else if(button.right>bounds.right)rail.scrollLeft+=button.right-bounds.right;
+  }
   renderJourneyFilter();
   renderJourneyStages();
   renderDirectory();
@@ -10558,6 +10616,8 @@ function renderTripPanel(){
   else if(state==="error")body='<p role="status">'+esc(t("Trip information could not be loaded. Try again or open My Trips."))+'</p><button type="button" id="tiTripRetry" class="ti-btn ti-btn-light">'+esc(t("Try again"))+'</button>';
   else if(STATE.tripDetail)body=tripDetailHtml(STATE.tripDetail);
   host.innerHTML=options+body;
+  const manage=$("tiTripPanel").querySelector(".ti-trip-manage");
+  if(manage)manage.hidden=state==="login-required"||state==="empty";
   $("tiTripSelect")?.addEventListener("change",event=>{if(event.target.value)requestTripInformation(event.target.value);else{if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);STATE.tripRequest=null;STATE.tripSelection="";STATE.tripDetail=null;STATE.tripState="ready";renderTripPanel();}});
   $("tiTripRetry")?.addEventListener("click",()=>requestTripInformation(STATE.tripSelection));
   host.querySelectorAll("[data-trip-guide]").forEach(btn=>btn.addEventListener("click",()=>{const library=btn.dataset.tripGuide,target=arr(DATA[library]).find(item=>itemCode(item)===btn.dataset.tripCode);if(target)openDetail(normalizeContentItem(target,library),btn);}));
