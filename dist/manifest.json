@@ -812,6 +812,7 @@
       "missing": [],
       "issues": [],
       "backend": [
+        "src/backend/SKANDI_CORE/customerProfile.web.js",
         "src/backend/SKANDI_CORE/publicContent.web.js",
         "src/backend/SKANDI_CORE/customerSupport.web.js",
         "src/backend/SKANDI_CORE/flightStatus.web.js",
@@ -854,6 +855,7 @@
         "TRAVEL_INFO_OPEN_ALEXANDRA",
         "TRAVEL_INFO_OPEN_BAGGAGE",
         "TRAVEL_INFO_OPEN_INSURANCE",
+        "TRAVEL_INFO_OPEN_MY_TRIPS",
         "TRAVEL_INFO_OPEN_PASSPORT_VISA",
         "TRAVEL_INFO_PROGRESS",
         "TRAVEL_INFO_READY",
@@ -865,6 +867,8 @@
         "TRAVEL_INFO_REQUIREMENTS_SEARCHING",
         "TRAVEL_INFO_SWEDAVIA_REQUEST",
         "TRAVEL_INFO_SWEDAVIA_RESULT",
+        "TRAVEL_INFO_TRIP_REQUEST",
+        "TRAVEL_INFO_TRIP_RESULT",
         "TRAVEL_INFO_WEATHER",
         "TRAVEL_INFO_WEATHER_REQUEST",
         "TRAVEL_SUPPORT_REQUEST",
@@ -876,8 +880,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "0591e718b9ac8d27423773e9d8d34fa6a1fc2de892518d4f5afdf051ef442316",
-      "bytes": 560717
+      "sha256": "033184e17104710deaef9337a977ec10e9f3c2dd094d489ba78c26355c73dca2",
+      "bytes": 608318
     },
     {
       "key": "transfers",
