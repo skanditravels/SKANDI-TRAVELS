@@ -12,7 +12,7 @@ const EMBED_ID = "#aboutEmbed";
 const SOURCE = "SKANDI_ABOUT_PAGE";
 const PARENT = "SKANDI_WIX_PARENT";
 const VERSION = "BACKEND-BASE-1.1-B011.4";
-const LANGUAGES = new Set(["EN", "SV", "NO", "DA"]);
+const LANGUAGES = new Set(["EN", "SV", "NO", "DA", "FI"]);
 
 function parse(value) {
   if (typeof value === "string") {

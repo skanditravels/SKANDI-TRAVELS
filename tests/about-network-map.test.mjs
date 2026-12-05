@@ -132,3 +132,29 @@ test('Published network links remain available when the map library fails',async
   assert.match(d.getElementById('mapStatusText').textContent,/Search or browse places/);
   assert.equal(d.getElementById('mapStatus').hidden,false);
 });
+
+test('About keeps a four-section editorial introduction, one Collection link and collapsed details in all five languages',async t=>{
+  const {d,sent,receive}=await aboutFixture(t);
+  assert.equal(d.querySelectorAll('main > header,main > section').length,4);
+  assert.equal(d.querySelectorAll('.about-hero-photo').length,1);
+  assert.equal(d.querySelectorAll('.about-collection-link').length,1);
+  assert.equal(d.querySelectorAll('.about-tier').length,3);
+  assert.equal(d.querySelectorAll('.about-directory > details[open]').length,0);
+  assert.equal(d.getElementById('collectionGrid'),null);
+  assert.equal(d.getElementById('facts').children.length,0);
+  assert.equal(d.getElementById('timeline').children.length,0);
+  const ids=[...d.querySelectorAll('[id]')].map(e=>e.id);
+  assert.equal(new Set(ids).size,ids.length);
+  const expected={EN:'Travel the SKANDI way.',SV:'Res på SKANDI-sättet.',NO:'Reis på SKANDI-måten.',DA:'Rejs på SKANDI-måden.',FI:'Matkusta SKANDIn tavalla.'};
+  for(const [language,label] of Object.entries(expected)){
+    receive('SKANDI_MASTER_CONFIG',{settings:{language},routes:{skandiCollection:'/skandi-collection'}});
+    assert.equal(d.getElementById('aboutPhilosophy').textContent,label);
+  }
+  receive('ABOUT_PAGE_DATA',{facts:[{label:'Company',value:'SKANDI'}],timeline:[{year:'2026',title:'Launch',body:'Story'}],collection:{items:[{title:'Inventory record'}]}});
+  assert.equal(d.querySelectorAll('#facts .fact').length,1);
+  assert.equal(d.querySelectorAll('#timeline .milestone').length,1);
+  assert.doesNotMatch(d.querySelector('.about-experience').textContent,/Inventory record/);
+  const before=sent.length;d.querySelector('.about-collection-link').click();
+  assert.equal(sent.length,before+1);
+  assert.equal(sent.at(-1).payload.path,'/skandi-collection');
+});
