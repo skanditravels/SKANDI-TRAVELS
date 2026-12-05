@@ -109,6 +109,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   const bound = new WeakSet();
   let path = initialPath, currentHost, panelElement, state = conversation(), memberId, bootstrap, profilePromise;
   let generation = 0, launch, alexandraRoom, humanRoom, pendingOpen;
+  let travelGuidePath = "";
   let greetingTimer, greetingOwner, greetingSeen;
   try { greetingSeen = session.getItem(GREETING_KEY) === '1'; }
   catch (_) { greetingSeen = true; }
@@ -279,7 +280,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         const result = await startAlexandraLiveKitSession({
           locale: siteSettings.locale || LOCALES[siteSettings.language],
           currency: siteSettings.currency,
-          pagePath: path,
+          pagePath: travelGuidePath || path,
           ...(resumeTicket ? { resumeTicket } : {})
         });
         if (selectedGeneration !== generation || !allowed()) return;
@@ -304,6 +305,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
 
   async function open({ mode = 'ALEXANDRA', payload = {}, requestId = '', retry = false } = {}) {
     if (!allowed()) return false;
+    const contextPath=clean(payload.contextPath,300);
+    if(path===SITE_MAP.travelInfo&&contextPath.startsWith(SITE_MAP.travelInfo+"?")&&isSafeInternalRoute(contextPath))travelGuidePath=contextPath;
     rememberGreeting();
     clearGreeting();
     await refreshIdentity();
@@ -455,6 +458,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   }
 
   function onRouteChange(nextPath) {
+    travelGuidePath="";
     const previousPath = path;
     const route = nextPath || '/';
     path = isSafeInternalRoute(route) ? normalizeSitePath(route) : '';
