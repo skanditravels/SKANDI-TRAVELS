@@ -6,6 +6,9 @@
 import wixSeoFrontend from "wix-seo-frontend";
 import { inventoryGuidePath, inventorySeo, applyInventorySeo } from "public/inventorySeo";
 import wixLocationFrontend from "wix-location-frontend";
+import { currentMember } from "wix-members-frontend";
+import { getCustomerTravelInfo } from "backend/SKANDI_CORE/customerProfile.web";
+import { getAlexandraGlobal } from "public/alexandraGlobalBridge";
 import {
   getPublicTravelInfoPayload,
   getPublicTravelInfoAircraft,
@@ -27,6 +30,7 @@ let lastLanguage = "";
 let pendingLanguage = "";
 let latestAirportContext = 0;
 let latestAirportFlights = 0;
+let latestTripRequest = 0;
 
 const clean = (value, max = 4000) => String(value ?? "").trim().slice(0, max);
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -134,6 +138,40 @@ function routeWithQuery(base, params = {}) {
   for (const [key, value] of Object.entries(params)) { const next = clean(value, 240); if (next) query.set(key, next); }
   const suffix = query.toString();
   return suffix ? `${pathname}?${suffix}` : pathname;
+}
+
+async function requestTripInformation(html,payload={}){
+  const requestId=clean(payload.requestId,100);
+  if(!/^[A-Za-z0-9_-]{1,100}$/.test(requestId))return;
+  const generation=++latestTripRequest;
+  const reply=(body)=>{if(generation===latestTripRequest)post(html,"TRAVEL_INFO_TRIP_RESULT",{...body,requestId});};
+  const getIdentity=async()=>{try{const member=await currentMember.getMember();return clean(member?._id||member?.id,180)}catch(_){return ""}};
+  const memberId=await getIdentity();
+  if(!memberId){reply({ok:false,status:"login-required"});return;}
+  try{
+    const bookingId=clean(payload.bookingId,80);
+    if(bookingId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId)){reply({ok:false,status:"unavailable"});return;}
+    const result=await withTimeout(getCustomerTravelInfo(bookingId?{bookingId}:{}),20000,"Trip information is temporarily unavailable.");
+    if(await getIdentity()!==memberId){reply({ok:false,status:"login-required"});return;}
+    reply(result?.ok===true?result:{ok:false,status:"unavailable"});
+  }catch(_){reply({ok:false,status:"unavailable"});}
+}
+async function openTravelInfoAlexandra(payload={}){
+  const context=object(payload.context),library=clean(context.library,40);
+  const allowed=["airlines","airports","hotels","transfers","tours","activities","tickets"];
+  const code=clean(context.code,16).toUpperCase(),requested=clean(context.title,500);
+  const item=allowed.includes(library)&&Array.isArray(lastPayload?.[library])?lastPayload[library].find(row=>
+    (code&&[row.iataCode,row.iata,row.code].some(v=>clean(v,16).toUpperCase()===code))||
+    (!code&&[row.name,row.title].some(v=>clean(v,500)===requested))):null;
+  let contextPath=SITE_MAP.travelInfo;
+  if(item){
+    const key=library==="airlines"||library==="airports"?clean(item.iataCode||item.iata||item.code,16):clean(item.slug||item.id,180);
+    const tab=clean(context.tab,40).toLowerCase();
+    contextPath=routeWithQuery(SITE_MAP.travelInfo,{section:library,item:key,tab:/^[a-z][a-z0-9-]*$/.test(tab)?tab:""});
+  }
+  const bridge=getAlexandraGlobal();
+  if(bridge&&await bridge.open({payload:{contextPath}}))return;
+  wixLocationFrontend.to(SITE_MAP.support);
 }
 function handleAirportAction(payload = {}) {
   const kind = clean(payload.kind, 40).toUpperCase();
@@ -256,7 +294,8 @@ $w.onReady(() => {
           catch (error) { post(html, "TRAVEL_SUPPORT_RESULT", { ok: false, message: clean(error?.publicMessage || "Your support request could not be confirmed. Please check for confirmation before sending again.", 500) }); }
           return;
         case "TRAVEL_INFO_WEATHER_REQUEST": post(html, "TRAVEL_INFO_WEATHER", { ok: false, locations: [], message: "Live weather is not configured in the canonical SKANDI backend yet." }); return;
-        case "TRAVEL_INFO_OPEN_ALEXANDRA":
+        case "TRAVEL_INFO_TRIP_REQUEST": await requestTripInformation(html,payload); return;
+        case "TRAVEL_INFO_OPEN_ALEXANDRA": await openTravelInfoAlexandra(payload); return;
         case "ALEXANDRA_MESSAGE":
         case "TRAVEL_INFO_AI_ASK": wixLocationFrontend.to(SITE_MAP.support); return;
         case "ALEXANDRA_RESET": post(html, "ALEXANDRA_RESPONSE", { ok: true, redirected: true, message: "Alexandra is available in SKANDI Support." }); return;
