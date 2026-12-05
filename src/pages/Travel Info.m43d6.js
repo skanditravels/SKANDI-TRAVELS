@@ -262,6 +262,7 @@ $w.onReady(() => {
         case "ALEXANDRA_RESET": post(html, "ALEXANDRA_RESPONSE", { ok: true, redirected: true, message: "Alexandra is available in SKANDI Support." }); return;
         case "MASTER_NAVIGATE":
         case "TRAVEL_INFO_NAVIGATE": navigate(payload.path || message.path); return;
+        case "TRAVEL_INFO_OPEN_MY_TRIPS": wixLocationFrontend.to(APP_ROUTES.myTrips); return;
         case "TRAVEL_INFO_OPEN_PASSPORT_VISA": wixLocationFrontend.to(APP_ROUTES.passportVisa); return;
         case "TRAVEL_INFO_OPEN_BAGGAGE": wixLocationFrontend.to(APP_ROUTES.baggageAllowance); return;
         case "TRAVEL_INFO_OPEN_INSURANCE": wixLocationFrontend.to(APP_ROUTES.travelInsurance); return;
