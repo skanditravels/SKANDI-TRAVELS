@@ -3944,3 +3944,29 @@ body{background:#fff;color:var(--hybrid-text)}
   .ti-bag-icon{grid-row:span 2;align-self:center;justify-content:center}
   .ti-bag-visual dd{grid-column:2}
 }
+
+/* Personalized information is opt-in; only the authenticated, bounded projection is rendered. */
+.ti-my-trip-actions{display:flex;flex-wrap:wrap;gap:8px;flex:none}
+.ti-trip-panel[hidden]{display:none!important}
+.ti-trip-panel{padding-block:16px 24px;border-bottom:1px solid #dbe4ec}
+.ti-trip-panel-heading{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.ti-trip-panel-heading h2,.ti-trip-detail h3{color:#102c4e;margin:0}
+.ti-trip-select{display:grid;gap:6px;font-weight:650;max-width:720px;margin-bottom:14px}
+.ti-trip-select select{min-height:44px;min-width:0;width:100%;padding:8px;border:1px solid #b8c9d8;border-radius:6px;background:#fff;color:#10294a}
+.ti-trip-detail{display:grid;gap:12px}
+.ti-trip-detail>header{padding:16px;background:#e9f1f7;border-radius:7px}
+.ti-trip-detail>header p{margin:4px 0 0;color:#47627a}
+.ti-trip-flight,.ti-trip-service{border-top:1px solid #dbe4ec;padding:14px 0;min-width:0}
+.ti-trip-flight:first-child,.ti-trip-service:first-child{border-top:0}
+.ti-trip-flight>header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-weight:600;color:#102c4e}
+.ti-trip-flight>header strong{font-size:1.35rem;letter-spacing:.01em}
+.ti-trip-flight>p,.ti-trip-service p{color:#405a71;line-height:1.55;margin:7px 0;overflow-wrap:anywhere}
+.ti-trip-flight>h3{margin:16px 0 8px;font-size:1rem}
+.ti-trip-baggage{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.ti-trip-traveler{display:grid;align-content:start;gap:5px;padding:12px;border:1px solid #dbe4ec;background:#f7f9fb;border-radius:6px}
+.ti-trip-traveler small{color:#526d83;overflow-wrap:anywhere}
+.ti-trip-traveler dl{margin:0}
+.ti-trip-traveler dl>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;padding-top:6px}
+.ti-trip-traveler dd{margin:0;font-weight:650}
+.ti-trip-traveler p{margin:0;font-size:.88rem;line-height:1.5}
+@media(max-width:760px){.ti-my-trip{display:grid;grid-template-columns:auto minmax(0,1fr)}.ti-my-trip-actions{grid-column:2;flex-wrap:wrap;min-width:0}.ti-my-trip-actions button{white-space:normal;text-align:left}}
