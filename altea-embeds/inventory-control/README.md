@@ -1,5 +1,12 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-04 Airline relationship projection
+
+The SQL-only repair in [scripts/inventory-airline-relationship-projection.sql](../../scripts/inventory-airline-relationship-projection.sql) changes the AIRLINE branch of the canonical view to project active, typed relationships from `inventory_entity_relations`, including external airport and airline IDs. The public view exposes only published, active, customer-visible targets and strips internal visibility fields. Existing staff bundle reads and writes, provider data, grants, Wix controller and embed contracts are unchanged. No relationship copies are written into payloads. The airport branch is intentionally unchanged pending reconciliation of legacy-only LLA links; blank-type Norwegian relationship remains for staff review.
+
+LIVE SUPABASE VERIFIED 2026-12-04: rolled-back test followed by application of the committed SQL, 34 canonical relationships across 21 airlines, 26 publicly eligible relationships, zero public visibility violations, unchanged service-only access, LLA legacy array preserved. SAS, AY, TG and PG checked individually; Finland is not public because its country record is not published. No Wix code publication required. Live rendering unverified.
+
+
 ## 2026-11-30 Shared inventory workflow
 
 Use **Find inventory** on the dashboard to open a master record, property, or aircraft by name, code, or supplier reference where available. **Needs attention** runs the same checks as **Publishing & QA**. Review links open the property media, travel record media, aircraft cabins, or aircraft walkaround editor. Use the workspace header to return to the dashboard or the report.
