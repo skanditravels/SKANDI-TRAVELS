@@ -48,7 +48,14 @@
         <h2 id="tiMyTripHeading" data-ti-copy="Already booked?">Already booked?</h2>
         <p data-ti-copy="View your booking and trip-specific details in My Trips.">View your booking and trip-specific details in My Trips.</p>
       </div>
-      <button type="button" data-action="my-trips" class="ti-btn ti-btn-primary"><span data-ti-copy="My Trips">My Trips</span><span data-icon="arrow" aria-hidden="true"></span></button>
+      <div class="ti-my-trip-actions">
+        <button type="button" id="tiTripToggle" class="ti-btn ti-btn-primary" aria-expanded="false" aria-controls="tiTripPanel"><span data-ti-copy="Information for my trip">Information for my trip</span><span data-icon="arrow" aria-hidden="true"></span></button>
+        <button type="button" data-action="my-trips" class="ti-btn ti-btn-light"><span data-ti-copy="My Trips">My Trips</span></button>
+      </div>
+    </section>
+    <section class="ti-wrap ti-trip-panel" id="tiTripPanel" hidden aria-labelledby="tiTripHeading">
+      <div class="ti-trip-panel-heading"><h2 id="tiTripHeading" data-ti-copy="Information for my trip">Information for my trip</h2><button type="button" id="tiTripClose" class="ti-btn ti-btn-light" data-ti-copy="Close">Close</button></div>
+      <div id="tiTripContent" aria-live="polite"></div>
     </section>
     <section id="tiJourney" class="ti-wrap ti-journey" aria-labelledby="tiJourneyHeading" hidden>
       <h2 id="tiJourneyHeading" data-ti-copy="Where are you in your trip?">Where are you in your trip?</h2>
