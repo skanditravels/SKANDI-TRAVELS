@@ -1247,6 +1247,14 @@ function InventoryTranslationActions({lang,busy,generate}){
     <button type="button" className="btn" disabled=${busy} onClick=${()=>generate(false)}>${`Regenerate ${lang} translation`}</button>
   </div>`;
 }
+function VerificationEvidenceEditor({saved,value,onChange}){
+  const sources=[{value:"OFFICIAL_WEBSITE",label:"Official website"},{value:"DIRECT_CONTRACT",label:"Direct contract"},{value:"PROVIDER_RECORD",label:"Provider record"},{value:"PHONE_CONFIRMATION",label:"Telephone confirmation"},{value:"OTHER",label:"Other source"}];
+  return html`<div className="smartgroup full"><div className="sectiontitle">Verification evidence</div>
+    ${saved?.verifiedAt?html`<div className="notice">Last staff attestation: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
+    <${Toggle} label="Record new verification when saving" value=${!!value} onChange=${v=>onChange(v?{sourceType:"",sourceUrl:"",scope:"",notes:""}:null)}/>
+    ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
+  </div>`;
+}
 function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast,openAircraft,initialSection}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
@@ -1254,6 +1262,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
 
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
+  const [verification,setVerification]=useState(null);
   const initialDraft=useRef(draft);
   const rec=draft.record;
   const refs=records||[];
@@ -1315,6 +1324,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
       setBusy("Saving complete record bundle…");
       const payload=clone(draft);
       payload.reparentChildren=moved;
+      if(verification)payload.verification=verification;
       payload.record.status=status;
       payload.record.details={...(payload.record.details||{})};
       for(const key of ["logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets"])delete payload.record.details[key];
@@ -1393,10 +1403,12 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
       <${Field} label="Badge" value=${catalog.badge||""} onChange=${v=>setCatalog("badge",v)}/>
       <${ListField} label="Search Keywords — comma separated" value=${catalog.searchKeywords} separator=", " onChange=${v=>setCatalog("searchKeywords",v)} full=${true}/>
       <${MarketSelector} value=${catalog.marketCodes} onChange=${v=>setCatalog("marketCodes",v)}/>
+      <${Field} label="Catalog valid from" type="date" value=${catalog.validFrom||""} onChange=${v=>setCatalog("validFrom",v)}/><${Field} label="Catalog valid to" type="date" value=${catalog.validTo||""} onChange=${v=>setCatalog("validTo",v)}/>
       <${ListField} label="Sales Channels — comma separated" value=${catalog.salesChannels} separator=", " onChange=${v=>setCatalog("salesChannels",v)}/>
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
+      <${VerificationEvidenceEditor} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -2309,6 +2321,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const [lang,setLang]=useState("SV");
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
+  const [verification,setVerification]=useState(null);
 
   const [auditRows,setAuditRows]=useState([]);
   const [auditError,setAuditError]=useState("");
@@ -2425,6 +2438,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     try{
       setBusy("Saving property…");
       const payload=clone(draft);
+      if(verification)payload.verification=verification;
       if(rec.id&&JSON.stringify(draft.media)===savedMedia.current)delete payload.media;
       const english=(payload.localizedContent||[]).map(normalizeLocalized).find(row=>row.language==="EN");
       if(english){payload.record.seo={...(payload.record.seo||{}),...(english.seoTitle?{title:english.seoTitle}:{}),...(english.seoDescription?{description:english.seoDescription}:{})};}
@@ -2437,6 +2451,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       savedMedia.current=JSON.stringify(saved.media);
       for(const m of saved.media||[]){const id=m?.payload?.assetId||m?.assetId;if(id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId:id,system:"Inventory Control",recordType:"HOTEL",recordId:saved.record.id,usageRole:m.role||"MEDIA",fieldName:"inventory_media_assets"})}catch(err){setToast(`Property saved; asset usage registration failed: ${err.message}`,true)}}
       setDraft(clone(saved));
+      setVerification(null);
       setToast("Property saved.");
       await onSaved?.(saved.record);
     }catch(err){setToast(err.message||"Property save failed.",true)}finally{setBusy("")}
@@ -2469,6 +2484,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         <${PDField} label="Status" type="select" options=${STATUS} value=${status} onChange=${v=>update("status",v)}/>
       </div>
     </${PDSection}>
+    ${catalog.catalogType==="SKANDI_COLLECTION"?html`<${PDSection} title="Catalog placement"><div className="formgrid three"><${MarketSelector} value=${catalog.marketCodes} onChange=${v=>setCatalog("marketCodes",v)}/><${Field} label="Catalog valid from" type="date" value=${catalog.validFrom||""} onChange=${v=>setCatalog("validFrom",v)}/><${Field} label="Catalog valid to" type="date" value=${catalog.validTo||""} onChange=${v=>setCatalog("validTo",v)}/><${Toggle} label="Searchable" value=${catalog.searchable===true} onChange=${v=>setCatalog("searchable",v)}/><${Toggle} label="Featured" value=${catalog.featured===true} onChange=${v=>setCatalog("featured",v)}/><${Toggle} label="Homepage Featured" value=${catalog.homepageFeatured===true} onChange=${v=>setCatalog("homepageFeatured",v)}/><small className="full">Search priority is calculated by the existing catalog ranking engine.</small></div></${PDSection}>`:null}
     <${PDSection} title="Geography & Routing">
       <div className="formgrid">
         <div>
@@ -2565,8 +2581,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   </div>`;
   const renderAudit=()=>html`<div className="card panel">
     <div className="paneltitle">Property Verification</div>
-    <div className="notice warn">Verification is currently unavailable. You can review property history below.</div>
-    <div className="formgrid three"><${PDField} label="Source Type" type="select" options=${["Official Website","GDS Audit","Direct Contract","Phone Call"]} disabled=${true}/><${PDField} label="Verification URL / Notes" disabled=${true}/><div className="field"><label>Action</label><button className="btn cyan" disabled=${true} title="Verification is currently unavailable">LOG VERIFICATION</button></div></div>
+    <${VerificationEvidenceEditor} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
     ${auditError?html`<div className="notice bad">${employeeErrorMessage(auditError)}</div>`:null}
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${x.agentName||"—"}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
