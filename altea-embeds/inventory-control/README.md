@@ -1,5 +1,14 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-07 — Aircraft manufacturer reference (sixth implementation batch)
+
+Supersedes the fifth-batch name-only manufacturer selection. User explicitly authorized the live Supabase manufacturer ID migration. Migration `20261207211714_aircraft_manufacturer_reference.sql` was applied and the exact recorded SQL committed to this branch. `travel_info_aircraft.manufacturer_id` is a nullable UUID FK to `inventory_master_entities.id`, with a supporting index and restricted deletion. The six manufacturer references were initialized from the existing aircraft manufacturer labels, with category AIRCRAFT, REVIEW status and customer visibility disabled. All 138 existing aircraft rows were matched uniquely by exact normalized name; no unknown manufacturer was guessed. Existing manufacturer text remains the compatibility display value; the database automatically matches unique active names for legacy imports, validates category/ID, prevents incompatible reclassification while referenced, and synchronizes linked aircraft names on manufacturer rename. Trigger functions run with invoker rights; no existing RLS policies or table grants were broadened.
+
+Aircraft Studio now uses permanent manufacturer IDs, lightweight manufacturer classification in the staff bootstrap, a linked selection and read-only derived name. Unknown legacy values may remain unlinked. The manufacturer editor lists its linked aircraft via the existing authenticated record lookup. Existing airline-specific configuration keys, seat totals, walkaround, supplier authority and aircraft data are preserved. Regression tests cover valid/wrong/archived references, legacy name fallback, migration contracts and existing airline-code authority.
+
+Live SQL verification: 138/138 linked; zero mismatched manufacturer names; zero incompatible categories; FK validated; both triggers enabled; no public manufacturer entries. A rollback-only test verified rename propagation and rejection of wrong-category links and reclassification. Existing anonymous/authenticated aircraft table access was not expanded. Fifth batch build and regression checks passed; current batch requires its own GitHub CI. No Wix publication yet. Outstanding broader work: rate plan integration, approved live commercial/operational activation, field-level verification and publication gates.
+
+
 ## 2026-12-07 — Category and field upgrade, fifth implementation batch (review branch)
 
 Property Director supports explicit infant maxima and optional permitted adult/child/infant combinations per physical room, with independent total-capacity limits. The backend rejects invalid or duplicate combinations and checks them again if room capacity changes. Infants count toward the explicitly entered total for these combinations; supplier occupancy rules and actual offers remain authoritative. Room type selection preserves existing nonstandard values. No existing room is bulk-modified.
