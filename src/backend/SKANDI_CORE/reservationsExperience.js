@@ -4,7 +4,7 @@
 // Live offers/orders remain provider transactions; this core only reads canonical Inventory reference/master data.
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
-import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows } from "backend/SKANDI_CORE/inventoryRanking";
+import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows, inventoryCategoryCompleteness } from "backend/SKANDI_CORE/inventoryRanking";
 import { requireReservationsAccessCore } from "backend/SKANDI_CORE/reservations";
 
 const ACTIVE = "eq.true";
@@ -146,10 +146,10 @@ export async function getReservationComponentSuggestionsCore(input = {}) {
       airportIata: upper(details.airportIata || details.searchAirportIata, 8),
       publicPrice: commercial.publicPrice ?? commercial.oneWayPublicPrice ?? null,
       currency: upper(commercial.currency || details.currency || "", 8),
-      priceBasis: commercial.priceBasis || "", reason: match.reasons.join(" · "), score: match.score, searchPriority: row.automaticSearchPriority
+      priceBasis: commercial.priceBasis || "", reason: match.reasons.join(" · "), score: match.score, searchPriority: row.automaticSearchPriority, inventoryCompleteness: inventoryCategoryCompleteness(row)
     };
   }).filter(item => item.score > 0)
-    .sort((a, b) => b.score - a.score || a.searchPriority - b.searchPriority || a.name.localeCompare(b.name))
+    .sort((a, b) => b.score - a.score || a.searchPriority - b.searchPriority || b.inventoryCompleteness - a.inventoryCompleteness || a.name.localeCompare(b.name))
     .slice(0, 24);
 
   return { ok: true, bookingId, context, items };
