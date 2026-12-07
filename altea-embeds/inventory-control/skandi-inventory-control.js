@@ -514,6 +514,10 @@ function parseSchemaListLine(value){
   return line
 }
 function SchemaScalar({field,value,onChange,records}){
+  if(field.type==="weekdays"){
+    const selected=Array.isArray(value)?value:[];
+    return html`<div className="field full"><label>${field.label}</label><div className="toolbar" style=${{flexWrap:"wrap",gap:"12px"}}>${["MON","TUE","WED","THU","FRI","SAT","SUN"].map(day=>html`<label key=${day}><input type="checkbox" checked=${selected.includes(day)} onChange=${e=>onChange(e.target.checked?[...selected,day]:selected.filter(v=>v!==day))}/> ${day}</label>`)}</div></div>`;
+  }
   const structured=parseStructuredInput(value);
   if(structured&&typeof structured==="object"&&(field.type!=="list"||!Array.isArray(structured)||structured.some(v=>parseStructuredInput(v)&&typeof parseStructuredInput(v)==="object")))
     return html`<${SmartValueEditor} label=${field.label} path=${field.path} value=${structured} onChange=${onChange} full=${true}/>`;
@@ -549,7 +553,7 @@ function RepeatSchemaEditor({field,record,update,records}){
   if(Array.isArray(parsed)&&parsed.length&&parsed.every(v=>typeof v==="string"))return html`<${ListField} label=${field.label+" — one per line"} value=${parsed} onChange=${v=>update(field.path,v)} full=${true}/>`;
   if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return html`<${SmartValueEditor} label=${field.label} path=${field.path} value=${parsed} onChange=${v=>update(field.path,v)} full=${true}/>`;
   const rows=normalizeStructuredRows(raw,field.fields);
-  const add=()=>{const item={};for(const f of field.fields)item[f.path]=f.type==="boolean"?false:f.type==="number"?null:f.type==="list"?[]:"";if(field.path==="details.boarding.procedure_sequence")item.sequence_number=Math.max(0,...rows.map(row=>Number(row.sequence_number)||0))+1;update(field.path,[...rows,item])};
+  const add=()=>{const item={};for(const f of field.fields)item[f.path]=f.type==="boolean"?false:f.type==="number"?null:["list","weekdays"].includes(f.type)?[]:"";if(field.path==="details.boarding.procedure_sequence")item.sequence_number=Math.max(0,...rows.map(row=>Number(row.sequence_number)||0))+1;update(field.path,[...rows,item])};
   return html`<div className="smartgroup full"><div className="paneltitle"><span>${field.label}</span><button className="btn small" onClick=${add}>+ Add</button></div>${field.help?html`<div className="sub">${field.help}</div>`:null}
     ${rows.length?rows.map((row,i)=>html`<div className="smartobject"><div className="paneltitle"><span>${field.label} ${i+1}</span><button className="btn small danger" onClick=${()=>update(field.path,rows.filter((_,x)=>x!==i))}>Remove</button></div><div className="formgrid three">${field.fields.map(f=>html`<${SchemaScalar} field=${f} records=${records} value=${row?.[f.path]} onChange=${v=>update(field.path,rows.map((x,idx)=>idx===i?{...x,[f.path]:v}:x))}/>` )}</div><${SmartObjectEditor} value=${row} exclude=${field.fields.map(f=>f.path)} onChange=${v=>update(field.path,rows.map((x,idx)=>idx===i?v:x))}/></div>`):html`<div className="smartempty">No ${field.label.toLowerCase()} yet. Add the first one here.</div>`}
   </div>`;
@@ -726,6 +730,45 @@ function ExplicitSchemaEditor({type,section,record,update,records}){
     </fieldset>
   </div>`;
 }
+
+function CommercialRuleDraftEditor({record,update,records}){
+  const path="commercial.ruleDraft",draft=record.commercial?.ruleDraft||{};
+  const [topic,setTopic]=useState("prices");
+  const marketOptions=["ALL",...INVENTORY_MARKETS.map(m=>m.code)];
+  const schemas={
+    prices:SR("Proposed price rules",path+".prices",[SF("Rule code","code"),SF("Market","market","select",marketOptions),SF("Currency","currency","select",ENUM.currency),SF("Passenger category","passenger","select",["ALL","ADULT","CHILD","INFANT","PRIVATE_GROUP"]),SF("Price basis","basis","select",ENUM.priceBasis),SF("Supplier cost","supplierCost","number"),SF("Selling price","sellingPrice","number"),SF("Valid from","validFrom","date"),SF("Valid to","validTo","date")]),
+    cancellation:SR("Proposed cancellation rules",path+".cancellation",[SF("Terms owner","owner","select",["CUSTOMER","SUPPLIER"]),SF("Event","event","select",["CANCEL","NO_SHOW"]),SF("Minimum hours before service (cancellation only)","minimumHoursBefore","number"),SF("Charge percentage","chargePercent","number")],"Add a zero-hour cancellation tier for each terms owner. Higher notice must not increase the charge. No-show is a separate rule."),
+    adjustments:SR("Proposed taxes, commissions and fees",path+".adjustments",[SF("Rule code","code"),SF("Type","kind","select",["TAX","COMMISSION","FEE"]),SF("Market","market","select",marketOptions),SF("Calculation method","method","select",["PERCENT","FIXED"]),SF("Calculation basis","basis","select",["SELLING_PRICE","SUPPLIER_COST","PER_BOOKING","PER_PERSON"]),SF("Amount / percentage","amount","number"),SF("Currency (fixed amount only)","currency","select",ENUM.currency),SF("Valid from","validFrom","date"),SF("Valid to","validTo","date")],"Percentage rules use selling price or supplier cost; fixed amounts use per person or per booking. Finance must approve actual application.")
+  };
+  const price=record.commercial?.publicPrice,cost=record.commercial?.supplierCost;
+  const hasAmounts=price!=null&&price!==""&&cost!=null&&cost!==""&&Number.isFinite(Number(price))&&Number.isFinite(Number(cost));
+  const [previewOwner,setPreviewOwner]=useState("CUSTOMER");
+  const [previewEvent,setPreviewEvent]=useState("CANCEL");
+  const [previewHours,setPreviewHours]=useState(24);
+  const [previewAmount,setPreviewAmount]=useState(null);
+  const eligible=Array.isArray(draft.cancellation)?draft.cancellation.filter(row=>row&&row.owner===previewOwner&&row.event===previewEvent&&(previewEvent==="NO_SHOW"||(typeof row.minimumHoursBefore==="number"&&previewHours!=null&&row.minimumHoursBefore<=previewHours))&&typeof row.chargePercent==="number"&&row.chargePercent>=0&&row.chargePercent<=100):[];
+  const match=[...eligible].sort((a,b)=>(b.minimumHoursBefore||0)-(a.minimumHoursBefore||0))[0];
+  return html`<div className="smartgroup full">
+    <div className="sectiontitle">Commercial rule planning</div>
+    <div className="notice warn">Staff planning only. These proposed rules do not replace live supplier prices, existing customer terms, tax calculation, or booking and refund rules.</div>
+    ${hasAmounts?html`<div className="formgrid three"><${Field} label="Indicative gross profit before adjustments" value=${(Number(price)-Number(cost)).toFixed(2)+" "+(record.commercial?.currency||"")} disabled=${true}/><${Field} label="Indicative markup before adjustments" value=${Number(cost)>0?((Number(price)-Number(cost))/Number(cost)*100).toFixed(2)+"%":"Not calculable"} disabled=${true}/><${Field} label="Indicative margin before adjustments" value=${Number(price)>0?((Number(price)-Number(cost))/Number(price)*100).toFixed(2)+"%":"Not calculable"} disabled=${true}/></div>`:null}
+    <div className="tabs ic-topic-tabs">${[["prices","Price proposals"],["cancellation","Cancellation proposals"],["adjustments","Taxes, fees & commission"]].map(([key,label])=>html`<button type="button" className=${"tab "+(topic===key?"active":"")} onClick=${()=>setTopic(key)}>${label}</button>`)}</div>
+    <${RepeatSchemaEditor} key=${topic} field=${schemas[topic]} record=${record} update=${update} records=${records}/>
+    ${topic==="cancellation"?html`<div className="smartobject"><b>Illustrative charge preview</b><div className="formgrid three"><${Field} label="Terms owner" type="select" options=${["CUSTOMER","SUPPLIER"]} value=${previewOwner} onChange=${setPreviewOwner}/><${Field} label="Event" type="select" options=${["CANCEL","NO_SHOW"]} value=${previewEvent} onChange=${setPreviewEvent}/>${previewEvent==="CANCEL"?html`<${Field} label="Hours before service" type="number" min=${0} value=${previewHours??""} onChange=${setPreviewHours}/>`:null}<${Field} label="Example amount" type="number" min=${0} value=${previewAmount??""} onChange=${setPreviewAmount}/><${Field} label="Illustrative charge" disabled=${true} value=${match&&previewAmount!=null&&previewAmount>=0?(previewAmount*match.chargePercent/100).toFixed(2)+" ("+match.chargePercent+"%)":"No matching complete rule / amount"}/></div><small>Preview only. Actual refunds and charges must use the confirmed booking terms.</small></div>`:null}
+  </div>`;
+}
+function OperationalRuleDraftEditor({record,update,records}){
+  const path="operations.ruleDraft",draft=record.operations?.ruleDraft||{},staffing=draft.staffing;
+  const schedule=SR("Service schedule proposals",path+".schedules",[SF("Schedule code","code"),SF("Valid from","validFrom","date"),SF("Valid to","validTo","date"),SF("Operating days","weekdays","weekdays"),SF("Local start time","localTime","time"),SF("IANA timezone","timezone","text",[],"For example Europe/Stockholm or America/New_York."),SF("Minimum participants","minimumParticipants","number"),SF("Maximum participants","maximumParticipants","number"),SF("Booking cutoff (minutes)","bookingCutoffMinutes","number")]);
+  const setStaff=(key,value)=>update(path+".staffing",{...(staffing||{}),[key]:value,...(key==="operation"&&value==="SKANDI_OWN_BUS"?{driverRequirement:"REQUIRED",hostRequirement:"RECOMMENDED",missingDriverAlertMinutes:120,hostAbsenceAcknowledgement:true}:{})});
+  const own=staffing?.operation==="SKANDI_OWN_BUS";
+  return html`<div className="smartgroup full"><div className="sectiontitle">Operating rule planning</div><div className="notice warn">Proposed service patterns only. Dated inventory still owns availability and capacity. No shifts, alerts or bookable departures are generated here.</div>
+    <${RepeatSchemaEditor} field=${schedule} record=${record} update=${update} records=${records}/>
+    ${record.entityType==="TRANSFER"?html`<div className="smartobject"><div className="sectiontitle">Transfer staffing policy proposal</div><${Toggle} label="Configure staffing policy" value=${!!staffing} onChange=${v=>update(path+".staffing",v?{operation:"",driverRequirement:"",hostRequirement:"",missingDriverAlertMinutes:null,hostAbsenceAcknowledgement:false}:null)}/>
+    ${staffing?html`<div className="formgrid three"><${Field} label="Operating arrangement" type="select" options=${["SKANDI_OWN_BUS","CONTRACTED_OPERATOR","OTHER"]} value=${staffing.operation||""} onChange=${v=>setStaff("operation",v)}/><${Field} label="Driver requirement" type="select" options=${["REQUIRED","SUPPLIER_MANAGED"]} disabled=${own} value=${staffing.driverRequirement||""} onChange=${v=>setStaff("driverRequirement",v)}/><${Field} label="SKANDI Host" type="select" options=${own?["REQUIRED","RECOMMENDED"]:["REQUIRED","RECOMMENDED","NOT_REQUIRED"]} value=${staffing.hostRequirement||""} onChange=${v=>setStaff("hostRequirement",v)}/><${Field} label="Missing driver escalation (minutes before service)" type="number" min=${1} disabled=${own} value=${staffing.missingDriverAlertMinutes??""} onChange=${v=>setStaff("missingDriverAlertMinutes",v)}/>${own?html`<small>OPS acknowledgement of host absence is required. If a driver is missing two hours before service, OPS must arrange a standby driver.</small>`:html`<${Toggle} label="OPS acknowledgement of host absence required" value=${staffing.hostAbsenceAcknowledgement===true} onChange=${v=>setStaff("hostAbsenceAcknowledgement",v)}/>`}</div>`:null}</div>`:null}
+  </div>`;
+}
+
 function StoredInventoryFields({title,value,exclude,onChange}){
   if(!Object.keys(value||{}).some(key=>!exclude.includes(key)))return null;
   return html`<details className="ic-stored-fields"><summary>${title}</summary>
@@ -1315,8 +1358,8 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
   const moved=draft.reparentChildren??declaredChildren;
 
   const detailKnown=[...knownSectionKeys(rec.entityType,"details"),"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
-  const commercialKnown=knownSectionKeys(rec.entityType,"commercial");
-  const operationsKnown=knownSectionKeys(rec.entityType,"operations");
+  const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft"];
+  const operationsKnown=[...knownSectionKeys(rec.entityType,"operations"),"ruleDraft"];
   const setSection=(key,next)=>setDraft(d=>({...d,record:{...d.record,[key]:next}}));
   async function save(status){
     if(Object.values(translationReview).some(Boolean)){setToast("Review generated translations before saving.",true);return}
@@ -1369,10 +1412,12 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
     </div>`:null}
     ${tab==="commercial"?html`<div>
       <${ExplicitSchemaEditor} key=${tab} type=${rec.entityType} section="commercial" record=${rec} update=${update} records=${refs}/>
+      ${SELLABLE.has(rec.entityType)?html`<${CommercialRuleDraftEditor} record=${rec} update=${update} records=${refs}/>`:null}
       <${StoredInventoryFields} title="Additional pricing fields" value=${rec.commercial} exclude=${commercialKnown} onChange=${v=>setSection("commercial",v)}/>
     </div>`:null}
     ${tab==="operations"?html`<div>
       <${ExplicitSchemaEditor} key=${tab} type=${rec.entityType} section="operations" record=${rec} update=${update} records=${refs}/>
+      ${SELLABLE.has(rec.entityType)?html`<${OperationalRuleDraftEditor} record=${rec} update=${update} records=${refs}/>`:null}
       <${StoredInventoryFields} title="Additional operating fields" value=${rec.operations} exclude=${operationsKnown} onChange=${v=>setSection("operations",v)}/>
     </div>`:null}
     ${tab==="content"?html`<div>
@@ -2532,6 +2577,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     </tbody></table></div><div className="pd-muted">Configure rooms and selling packages. Availability is managed separately.</div>
   </div>`;
   const renderChannels=()=>html`<div className="card panel">
+    <${CommercialRuleDraftEditor} record=${rec} update=${update} records=${boot.records||[]}/>
     <div className="paneltitle"><span>Property Channels</span><button className="btn primary small" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:"",active:true})}>+ ADD CHANNEL</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>Channel</th><th>Property ID</th><th>Status</th><th>Actions</th></tr></thead><tbody>
       ${channels.length?channels.map((r,i)=>html`<tr><td><select className="select" value=${r.provider||""} onChange=${e=>editDetailRow("channels",i,"provider",e.target.value)}><option value="AMADEUS">ALTEA</option><option value="DUFFEL">Supplier channel 1</option><option value="HOTELBEDS">Supplier channel 2</option></select></td><td><input className="input" value=${r.propId||""} onInput=${e=>editDetailRow("channels",i,"propId",e.target.value)}/></td><td><select className="select" value=${r.active!==false?"YES":"NO"} onChange=${e=>editDetailRow("channels",i,"active",e.target.value==="YES")}><option>YES</option><option>NO</option></select></td><td><button className="btn small danger" onClick=${()=>{dropDetailRow("channels",i);setDetails("mappings",mappings.filter(x=>x.channelId!==r.id))}}>DROP</button></td></tr>`):html`<tr><td colSpan="4"><div className="empty">No channel identifiers recorded.</div></td></tr>`}
