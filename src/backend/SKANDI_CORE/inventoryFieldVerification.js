@@ -29,7 +29,11 @@ export function inventoryVerificationFields(type){
   return [...new Set([...common,...(byType[type]||[])])];
 }
 function fieldValue(record,path){
-  return path.split(".").reduce((value,key)=>value?.[key],record);
+  const value=path.split(".").reduce((item,key)=>item?.[key],record);
+  if(path==="name")return typeof value==="string"?value.trim().slice(0,300):value;
+  if(path==="code")return typeof value==="string"?value.trim().toUpperCase().slice(0,record.entityType==="AIRLINE"||record.entityType==="AIRPORT"?8:180):value;
+  if(path==="parentEntityId")return typeof value==="string"?value.trim():value;
+  return value;
 }
 function populated(value){
   return typeof value==="string"?!!value.trim():typeof value==="number"?Number.isFinite(value):typeof value==="boolean"?true:Array.isArray(value)?value.length>0:Object.keys(obj(value)).length>0;
