@@ -500,7 +500,7 @@ export async function getInventoryBootstrapCore(input={}){
     "created_at","updated_at"
   ].join(",");
 
-  const [canonical,sources,catalog,airlinesRaw,aircraftRaw,dated,flight,classes,schedule,nesting,languages]=await Promise.all([
+  const [canonical,sources,catalog,airlinesRaw,aircraftRaw,dated,flight,classes,schedule,nesting,languages,manufacturerRows]=await Promise.all([
     selectAllPaged("inventory_canonical_entities_v",{
       select:canonicalBootstrapSelect,
       order:"entity_type.asc,sort_priority.asc,id.asc",limit:"3000"
@@ -520,9 +520,11 @@ export async function getInventoryBootstrapCore(input={}){
     selectAllPaged("inventory_flight_classes",{select:"*",order:"departure_date.desc,flight_number.asc,class_code.asc,id.asc",limit:"1600"}),
     selectAllPaged("inventory_schedule_lines",{select:"*",order:"effective_date.desc,flight_number.asc,id.asc",limit:"800"}),
     selectAllPaged("inventory_nesting_controls",{select:"*",order:"departure_date.desc,flight_number.asc,class_code.asc,id.asc",limit:"1600"}),
-    supportedLanguages()
+    supportedLanguages(),
+    selectAllPaged("inventory_master_entities",{select:"id,manufacturer_type:details->>manufacturerType",entity_type:"eq.MANUFACTURER",order:"id.asc",limit:"250"})
   ]);
-  const records=canonical.map(normalizeCanonical);
+  const manufacturerTypes=new Map(manufacturerRows.map(row=>[row.id,row.manufacturer_type]));
+  const records=canonical.map(normalizeCanonical).map(row=>row.entityType==="MANUFACTURER"?{...row,manufacturerType:manufacturerTypes.get(row.id)||""}:row);
   const byType={};
   for(const r of records) byType[r.entityType]=(byType[r.entityType]||0)+1;
 
