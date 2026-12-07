@@ -265,3 +265,16 @@ test('explicit room occupancy combinations respect individual and combined capac
  assert.throws(()=>ctx.validate({rooms:[{...room,occupancyCombinations:[room.occupancyCombinations[0],room.occupancyCombinations[0]]}]},{}),/Duplicate room occupancy/);
  assert.throws(()=>ctx.validate({rooms:[{...room,maxGuests:null}]},{}),/total occupancy limit/);
 });
+
+test('linked vehicle model does not override supplier service capacity or existing classification',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext([functionCode('inheritMissing'),functionCode('applyVehicleReferenceDefaults'),'this.apply=applyVehicleReferenceDefaults'].join('\n'),ctx);
+ const model={entityType:'VEHICLE_MODEL',details:{vehicleType:'COACH',seats:50,luggageCapacity:40,accessibilityNotes:'Lift available'}};
+ const result=ctx.apply({entityType:'TRANSFER',details:{vehicleCapacity:40}},model);
+ assert.equal(result.details.vehicleType,'COACH');
+ assert.equal(result.details.vehicleCapacity,40);
+ assert.equal(result.details.luggageCapacity,undefined);
+ assert.equal(result.details.accessibilityNotes,undefined);
+ assert.equal(ctx.apply({entityType:'TRANSFER',details:{vehicleType:'MINIBUS'}},model).details.vehicleType,'MINIBUS');
+ assert.equal(ctx.apply({entityType:'CAR_RENTAL',details:{}},model).details.vehicleName,undefined);
+});
