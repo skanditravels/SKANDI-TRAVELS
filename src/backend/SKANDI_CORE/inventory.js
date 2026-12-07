@@ -764,7 +764,7 @@ async function canonicalizeMasterRecord(input={}){
     }
   }
 
-  if(SELLABLE_TYPES.has(type)){
+  if(SELLABLE_TYPES.has(type)||["PORT_TERMINAL","POINT_OF_INTEREST"].includes(type)){
     if(record.supplierEntityId){
       const supplier=await resolveCanonicalReference(record.supplierEntityId,["SUPPLIER"]);
       if(supplier)record.supplierEntityId=supplier.id;
@@ -1161,13 +1161,46 @@ async function resolveAircraftChildAssetFields(kind,item={},current={}){
 }
 
 const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],HOTEL_GROUP:["HOTEL_GROUP"],CORPORATE_GROUP:["CORPORATE_GROUP"],MANUFACTURER:["MANUFACTURER"],VEHICLE_MODEL:["VEHICLE_MODEL"],PORT_TERMINAL:["PORT_TERMINAL"],POINT_OF_INTEREST:["POINT_OF_INTEREST"],CRUISE_LINE:["CRUISE_LINE"],RAIL_OPERATOR:["RAIL_OPERATOR"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
+function multipleInventoryRelations(type,kind){
+  if(type==="PACKAGE")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","ANCILLARY"].includes(kind);
+  if(type==="ANCILLARY")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","AIRLINE"].includes(kind);
+  if(type==="AIRPORT"&&kind==="AIRLINE")return true;
+  return false;
+}
+function ownershipRelation(type,kind){
+  return (["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"].includes(type)&&kind==="CORPORATE_GROUP")||
+    (type==="BRAND"&&["HOTEL_GROUP","AIRLINE_GROUP"].includes(kind));
+}
+function validateOwnershipMetadata(payload){
+  const data=object(payload),pct=data.ownershipPercent;
+  if(pct!=null&&pct!==""&&(!Number.isFinite(Number(pct))||Number(pct)<0||Number(pct)>100))throw new Error("Ownership percentage must be between 0 and 100.");
+  for(const key of ["effectiveFrom","effectiveTo"]){
+    if(!data[key])continue;
+    const value=data[key],time=Date.parse(value+"T00:00:00Z");
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==value)throw new Error("Enter a valid ownership effective date.");
+  }
+  if(data.effectiveFrom&&data.effectiveTo&&data.effectiveTo<data.effectiveFrom)throw new Error("Ownership end date cannot precede its start date.");
+}
+async function assertNoCorporateOwnershipCycle(self,parent){
+  if(!self||!parent)return;
+  const seen=new Set(),queue=[parent];
+  while(queue.length){
+    const id=queue.shift();
+    if(id===self)throw new Error("Corporate ownership cannot create a circular parent relationship.");
+    if(seen.has(id))continue;
+    seen.add(id);
+    if(seen.size>250)throw new Error("Corporate ownership chain exceeds the verification limit.");
+    const rows=await select("inventory_entity_relations",{select:"target_entity_id",source_entity_id:qeq(id),relation_type:"eq.CORPORATE_GROUP",active:"eq.true",limit:"500"});
+    for(const row of rows)if(row.target_entity_id)queue.push(row.target_entity_id);
+  }
+}
 async function validateHierarchyRelations(bundle){
   if(!Array.isArray(bundle.relations))return;
   const record=bundle.record||{},self=clean(record.id,100),type=upper(record.entityType||record.entity_type,40);
   const sourceQuery=REFERENCE_TYPES.has(type)?{source_record_type:qeq(type),source_record_id:qeq(self)}:{source_entity_id:qeq(self)};
   const existing=self?await select("inventory_entity_relations",{select:"id,relation_type,target_entity_id,target_record_type,target_record_id,active",...sourceQuery,limit:"3000"}):[];
   const unchanged=row=>existing.some(old=>clean(old.id,100)===clean(row.id,100)&&upper(old.relation_type,80)===upper(row.relationType??row.relation_type,80)&&clean(old.target_entity_id||old.target_record_id,100)===clean(row.targetEntityId||row.target_entity_id||row.targetRecordId||row.target_record_id,100)&&old.active!==(row.active===false));
-  const counts=new Map(),selected=new Map();
+  const counts=new Map(),selected=new Map(),targets=new Map();
   for(const row of bundle.relations){
     const kind=upper(row.relationType??row.relation_type,80),allowed=HIERARCHY_RELATIONS[kind];
     if(!allowed||row.active===false)continue;
@@ -1175,11 +1208,16 @@ async function validateHierarchyRelations(bundle){
     if(!id)throw new Error("Select a target for each related inventory field.");
     if(id===self&&!isUnchanged)throw new Error("A record cannot be related to itself.");
     const group=counts.get(kind)||[];group.push(isUnchanged);counts.set(kind,group);
+    const targetKey=kind+":"+id,prior=targets.get(targetKey);
+    if(prior!==undefined&&(!prior||!isUnchanged))throw new Error("Only one link to the same related record is allowed.");
+    targets.set(targetKey,isUnchanged);
     const target=await resolveCanonicalReference(id,allowed);
     if(!target&&!isUnchanged)throw new Error(`Select an existing ${kind.replace(/_/g," ").toLowerCase()} record.`);
+    if(["CORPORATE_GROUP","HOTEL_GROUP","AIRLINE_GROUP"].includes(kind)&&row.payload&&Object.keys(object(row.payload)).some(k=>["ownershipPercent","effectiveFrom","effectiveTo"].includes(k)))validateOwnershipMetadata(row.payload);
+    if(kind==="CORPORATE_GROUP"&&type==="CORPORATE_GROUP"&&!isUnchanged)await assertNoCorporateOwnershipCycle(self,id);
     if(target&&["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"].includes(kind))selected.set(kind,{target,unchanged:isUnchanged});
   }
-  for(const [kind,items] of counts)if(items.length>1&&!items.every(Boolean))throw new Error(`Only one ${kind.replace(/_/g," ").toLowerCase()} can be selected.`);
+  for(const [kind,items] of counts)if(items.length>1&&!items.every(Boolean)&&!multipleInventoryRelations(type,kind))throw new Error(`Only one ${kind.replace(/_/g," ").toLowerCase()} can be selected.`);
   const levels=["AREA","CITY","DESTINATION","REGION","STATE","COUNTRY"],cache=new Map();
   async function read(id){if(!id)return null;if(!cache.has(id))cache.set(id,await resolveCanonicalReference(id,levels));return cache.get(id)}
   for(let i=0;i<levels.length;i++){
