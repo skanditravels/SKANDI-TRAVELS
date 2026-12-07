@@ -95,7 +95,7 @@ test('catalog owns merchandising and recognized collection tier remains aligned'
 
 
 test('SKANDI Partner is limited to suppliers and airlines and collection levels are valid',()=>{
- const ctx=vm.createContext({...base,CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(['AIRLINE']),bool:(v,d)=>v===undefined?d:!!v,nullableNumber:()=>100,uniqueStrings:()=>[],inventorySearchPriority});
+ const ctx=vm.createContext({...base,STAFF_REFERENCE_TYPES:new Set(['HOTEL_GROUP']),CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(['AIRLINE']),bool:(v,d)=>v===undefined?d:!!v,nullableNumber:()=>100,uniqueStrings:()=>[],inventorySearchPriority});
  vm.runInContext(functionCode('catalogBody')+'\nthis.catalogBody=catalogBody',ctx);
  assert.throws(()=>ctx.catalogBody({entityType:'HOTEL',id:'h'},{catalogType:'SKANDI_PARTNER'}),/only for suppliers/);
  assert.doesNotThrow(()=>ctx.catalogBody({entityType:'SUPPLIER',id:'s'},{catalogType:'SKANDI_PARTNER'}));
@@ -139,4 +139,74 @@ test('a new geographic link cannot contradict the selected parent',async()=>{
  const link=(type,id)=>({relationType:type,targetEntityId:id});
  await assert.doesNotReject(()=>ctx.validate({record:{id:'h'},relations:[link('REGION','fl'),link('COUNTRY','us')]}));
  await assert.rejects(()=>ctx.validate({record:{id:'h'},relations:[link('REGION','fl'),link('COUNTRY','se')]}),/does not belong/);
+});
+
+test('new inventory reference families have matching frontend and backend type contracts',async()=>{
+ const ui=await fs.readFile(new URL('../altea-embeds/inventory-control/skandi-inventory-control.js',import.meta.url),'utf8');
+ const tree=parse(ui,{ecmaVersion:'latest',sourceType:'module'});
+ const getDecl=(source,body,name)=>{
+   const n=body.find(x=>x.type==='VariableDeclaration'&&x.declarations[0]?.id?.name===name);
+   assert.ok(n,name);
+   return source.slice(n.start,n.end);
+ };
+ const uiCtx=vm.createContext({});
+ vm.runInContext(['GEOGRAPHY','NEW_REFERENCE_TYPES','COMPANY_TYPES','STAFF_REFERENCE_TYPES','TYPES','LABEL','MASTER_FILTERS','MASTER_FILTER_LABEL','RELATION_TYPES','SMART_ENUMS','ENUM','SF','SL','SR','ENTITY_SCHEMAS'].map(n=>getDecl(ui,tree.body,n)).join('\n')+'\n'+ui.slice(ui.indexOf('const companyReferenceFields='),ui.indexOf('const DEFAULT_COMMERCIAL='))+'\nthis.types=TYPES;this.filters=MASTER_FILTERS;this.labels=LABEL;this.schemas=ENTITY_SCHEMAS;this.newTypes=NEW_REFERENCE_TYPES;this.relations=RELATION_TYPES;',uiCtx);
+ const backendCtx=vm.createContext({});
+ vm.runInContext(['STAFF_REFERENCE_TYPES','MASTER_TYPES','INTERNAL_TYPES','HIERARCHY_RELATIONS'].map(n=>getDecl(code,ast.body,n)).join('\n')+'\nthis.types=MASTER_TYPES;this.internal=INTERNAL_TYPES;this.relations=HIERARCHY_RELATIONS;',backendCtx);
+ for(const type of uiCtx.newTypes){
+   assert.ok(backendCtx.types.has(type),type);
+   assert.ok(backendCtx.internal.has(type),type);
+   assert.ok(uiCtx.types.includes(type),type);
+   assert.ok(uiCtx.filters.includes(type),type);
+   assert.ok(uiCtx.labels[type],type);
+   assert.ok(uiCtx.schemas[type].details.length,type);
+   assert.ok(backendCtx.relations[type].includes(type),type);
+ }
+ assert.equal(new Set(uiCtx.types).size,uiCtx.types.length);
+});
+
+test('staff reference categories cannot enable customer visibility or catalog placement',()=>{
+ const families=new Set(['HOTEL_GROUP','CORPORATE_GROUP','MANUFACTURER','VEHICLE_MODEL','PORT_TERMINAL','POINT_OF_INTEREST','CRUISE_LINE','RAIL_OPERATOR']);
+ const ctx=vm.createContext({...base,STAFF_REFERENCE_TYPES:families,INTERNAL_TYPES:families,GEOGRAPHY_LEVELS:['COUNTRY','STATE','REGION','CITY','AREA'],CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(),safeStatus:v=>v,isUuid:()=>true});
+ vm.runInContext([functionCode('validateMasterRecord'),functionCode('catalogBody'),'this.validate=validateMasterRecord;this.catalog=catalogBody;'].join('\n'),ctx);
+ for(const type of families){
+   const record=ctx.validate({entityType:type,status:'PUBLISHED',customerVisible:true,featured:true,homepageFeatured:true,seo:{indexable:true}},{});
+   assert.equal(record.customerVisible,false);
+   assert.equal(record.featured,false);
+   assert.equal(record.homepageFeatured,false);
+   assert.equal(record.seo.indexable,false);
+   assert.equal(ctx.catalog({entityType:type},{catalogType:'NONE'}),null);
+   assert.throws(()=>ctx.catalog({entityType:type},{catalogType:'SKANDI_COLLECTION'}),/Staff reference records/);
+ }
+});
+
+test('room occupancy limits are independent, not the sum of adult and child limits',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validatePhysicalRooms')+'\nthis.validate=validatePhysicalRooms',ctx);
+ assert.doesNotThrow(()=>ctx.validate({rooms:[{id:'r',adults:3,children:2,maxGuests:3,sizeSqm:28.5}]},{}));
+ assert.throws(()=>ctx.validate({rooms:[{id:'r',adults:4,maxGuests:3}]},{}),/cannot exceed/);
+ assert.throws(()=>ctx.validate({rooms:[{id:'r',children:1.5,maxGuests:3}]},{}),/whole numbers/);
+ assert.throws(()=>ctx.validate({rooms:[{id:'r',sizeSqm:-1}]},{}),/non-negative/);
+ assert.doesNotThrow(()=>ctx.validate({rooms:[{id:'legacy',sizeSqm:'unknown'}]},{rooms:[{id:'legacy',sizeSqm:'unknown'}]}));
+});
+
+test('fixed package duration uses calendar dates and rejects invalid dates',()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(functionCode('fixedPackageDuration')+'\nthis.duration=fixedPackageDuration',ctx);
+ assert.equal(ctx.duration('2026-12-31','2027-01-07').numberOfDays,8);
+ assert.equal(ctx.duration('2026-12-31','2027-01-07').numberOfNights,7);
+ assert.equal(ctx.duration('2027-01-01','2027-01-01').numberOfNights,0);
+ assert.equal(ctx.duration('','2027-01-01'),null);
+ assert.throws(()=>ctx.duration('2027-02-30','2027-03-05'),/valid package dates/);
+ assert.throws(()=>ctx.duration('2027-01-02','2027-01-01'),/cannot precede/);
+});
+
+test('new supplier fields validate changed inputs without rewriting legacy facts',()=>{
+ const ctx=vm.createContext({...base,MASTER_TYPES:new Set(['SUPPLIER','CAR_RENTAL','HOTEL'])});
+ vm.runInContext([functionCode('validatePhysicalRooms'),functionCode('validateInventoryFields'),'this.validate=validateInventoryFields'].join('\n'),ctx);
+ assert.doesNotThrow(()=>ctx.validate({entityType:'SUPPLIER',code:'SUP',details:{contractStart:'2026-01-01',contractEnd:'2026-12-31',departmentContacts:[{department:'FINANCE',email:'finance@example.test'}]}},{}));
+ assert.throws(()=>ctx.validate({entityType:'SUPPLIER',code:'SUP',details:{contractStart:'2026-12-31',contractEnd:'2026-01-01'}},{}),/expiration cannot precede/);
+ assert.throws(()=>ctx.validate({entityType:'SUPPLIER',code:'SUP',details:{departmentContacts:[{department:'FINANCE',email:'bad-email'}]}},{}),/valid department contact email/);
+ assert.throws(()=>ctx.validate({entityType:'AIRLINE',code:'SK',details:{ticketingPrefix:'ABC'}},{}),/three digits/);
+ assert.throws(()=>ctx.validate({entityType:'CAR_RENTAL',code:'RENT',details:{acrissCode:'INVALID'}},{}),/four-letter/);
 });
