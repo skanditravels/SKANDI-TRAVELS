@@ -253,3 +253,15 @@ test('verification evidence preserves server-owned identity and time on ordinary
  assert.throws(()=>ctx.apply({},null,evidence,{}),/authenticated staff identity/);
  assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:'javascript:alert(1)'},{profile:{id:'agent'}}),/valid verification source URL/);
 });
+
+test('explicit room occupancy combinations respect individual and combined capacity',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validatePhysicalRooms')+'\nthis.validate=validatePhysicalRooms',ctx);
+ const room={id:'r',adults:3,children:2,infants:1,maxGuests:4,occupancyCombinations:[{adults:2,children:1,infants:1}]};
+ assert.doesNotThrow(()=>ctx.validate({rooms:[room]},{}));
+ assert.throws(()=>ctx.validate({rooms:[{...room,maxGuests:3}]},{rooms:[room]}),/total occupancy limit/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,children:0}]},{rooms:[room]}),/passenger-category maximum/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,occupancyCombinations:[{adults:0,children:2,infants:0}]}]},{}),/at least one adult/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,occupancyCombinations:[room.occupancyCombinations[0],room.occupancyCombinations[0]]}]},{}),/Duplicate room occupancy/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,maxGuests:null}]},{}),/total occupancy limit/);
+});
