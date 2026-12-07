@@ -32,12 +32,14 @@ import {
 
 export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.10.05";
 
+const STAFF_REFERENCE_TYPES = new Set(["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"]);
 const MASTER_TYPES = new Set([
+  ...STAFF_REFERENCE_TYPES,
   "COUNTRY","STATE","REGION","CITY","DESTINATION","AREA","SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY",
   "PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"
 ]);
 const GEOGRAPHY_LEVELS = ["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
-const INTERNAL_TYPES = new Set(["SUPPLIER","BRAND","AIRLINE_GROUP"]);
+const INTERNAL_TYPES = new Set(["SUPPLIER","BRAND","AIRLINE_GROUP",...STAFF_REFERENCE_TYPES]);
 const REFERENCE_TYPES = new Set(["AIRPORT","AIRLINE"]);
 const SELLABLE_TYPES = new Set(["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"]);
 const STATUS = new Set(["DRAFT","REVIEW","PUBLISHED","HIDDEN","SUSPENDED","ARCHIVED"]);
@@ -806,7 +808,7 @@ function validateInventoryFields(record,previous={}){
   for(const [key,label,min,max] of [
     ["latitude","Latitude",-90,90],["longitude","Longitude",-180,180],
     ["officialStarRating","Official star rating",0,5],["guestRating","Guest rating",0,10],
-    ["minimumCheckinAge","Minimum check-in age",0,120]
+    ["minimumCheckinAge","Minimum check-in age",0,120],["minimumAge","Minimum age",0,120],["maximumAge","Maximum age",0,120],["noticePeriodDays","Notice period",0,3650],["durationMinutes","Duration in minutes",0,525600],["seats","Seats",0,1000],["luggageCapacity","Luggage capacity",0,1000]
   ]){
     if(changed(key)&&(!Number.isFinite(Number(details[key]))||Number(details[key])<min||Number(details[key])>max)){
       throw new Error(`${label} must be between ${min} and ${max}.`);
@@ -821,6 +823,21 @@ function validateInventoryFields(record,previous={}){
   for(const key of ["checkinTime","checkoutTime","departureTime","arrivalTime"]){
     if(changed(key)&&!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(details[key]))throw new Error("Use a 24-hour time such as 15:00.");
   }
+  if(type==="SUPPLIER"&&(changed("contractStart")||changed("contractEnd"))){
+    for(const key of ["contractStart","contractEnd"]){
+      if(details[key]&&!/^\d{4}-\d{2}-\d{2}$/.test(details[key]))throw new Error("Enter a valid contract date.");
+    }
+    if(details.contractStart&&details.contractEnd&&details.contractEnd<details.contractStart)throw new Error("Contract expiration cannot precede the start date.");
+  }
+  if(type==="SUPPLIER"&&JSON.stringify(details.departmentContacts??null)!==JSON.stringify(old.departmentContacts??null)&&details.departmentContacts!=null){
+    if(!Array.isArray(details.departmentContacts))throw new Error("Enter supplier contacts as individual department records.");
+    for(const contact of details.departmentContacts){
+      if(!contact||typeof contact!=="object"||Array.isArray(contact)||!clean(contact.department,80))throw new Error("Choose a department for each supplier contact.");
+      if(contact.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email))throw new Error("Enter a valid department contact email.");
+    }
+  }
+  if(type==="AIRLINE"&&changed("ticketingPrefix")&&!/^\d{3}$/.test(details.ticketingPrefix))throw new Error("Ticketing prefix must contain three digits.");
+  if(type==="CAR_RENTAL"&&changed("acrissCode")&&!/^[A-Z]{4}$/i.test(details.acrissCode))throw new Error("Enter a four-letter ACRISS code.");
   if(changed("contactEmail")&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.contactEmail))throw new Error("Enter a valid contact email.");
   if(changed("flightNumber")&&type==="FLIGHT"&&!/^(?:[A-Z0-9]{2,3}\s*)?\d{1,4}[A-Z]?$/i.test(details.flightNumber))throw new Error("Enter a valid flight number, for example SK903.");
   if(type==="AIRPORT"&&changed("icaoCode")&&!/^[A-Z]{4}$/.test(upper(details.icaoCode,8)))throw new Error("Enter a four-letter airport ICAO code.");
@@ -859,7 +876,14 @@ function validateMasterRecord(record,bundle={}){
   const from=clean(catalog.validFrom??catalog.valid_from,20),to=clean(catalog.validTo??catalog.valid_to,20);
   if(from&&to&&to<from)throw new Error("INVENTORY_CATALOG_DATE_INVALID");
   if(INTERNAL_TYPES.has(type))record.customerVisible=false;
-  else if(status==="PUBLISHED"&&(catalogType!=="NONE"||GEOGRAPHY_LEVELS.includes(type)))record.customerVisible=true;
+  if(STAFF_REFERENCE_TYPES.has(type)){
+    record.customerVisible=false;
+    record.featured=false;
+    record.homepageFeatured=false;
+    record.homepage_featured=false;
+    record.seo={...object(record.seo),indexable:false,noIndex:true};
+  }
+  else if(!INTERNAL_TYPES.has(type)&&status==="PUBLISHED"&&(catalogType!=="NONE"||GEOGRAPHY_LEVELS.includes(type)))record.customerVisible=true;
   return record;
 }
 
@@ -1098,7 +1122,7 @@ async function resolveAircraftChildAssetFields(kind,item={},current={}){
   return out;
 }
 
-const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
+const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],HOTEL_GROUP:["HOTEL_GROUP"],CORPORATE_GROUP:["CORPORATE_GROUP"],MANUFACTURER:["MANUFACTURER"],VEHICLE_MODEL:["VEHICLE_MODEL"],PORT_TERMINAL:["PORT_TERMINAL"],POINT_OF_INTEREST:["POINT_OF_INTEREST"],CRUISE_LINE:["CRUISE_LINE"],RAIL_OPERATOR:["RAIL_OPERATOR"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
 async function validateHierarchyRelations(bundle){
   if(!Array.isArray(bundle.relations))return;
   const record=bundle.record||{},self=clean(record.id,100),type=upper(record.entityType||record.entity_type,40);
@@ -1155,6 +1179,7 @@ function catalogBody(record,row={}){
   const type=upper(record.entityType,40);
   const catalogType=upper(row.catalogType??row.catalog_type??"NONE",80);
   if(!CATALOG_TYPES.has(catalogType))throw new Error("INVENTORY_CATALOG_TYPE_INVALID");
+  if(STAFF_REFERENCE_TYPES.has(type)&&catalogType!=="NONE")throw new Error("Staff reference records cannot be placed in the customer catalog.");
   if(catalogType==="SKANDI_PARTNER"&&!["SUPPLIER","AIRLINE"].includes(type))throw new Error("SKANDI Partner is available only for suppliers, chains and airlines.");
   const rawTier=upper(row.partnerTier??row.partner_tier,80);
   const tier=rawTier==="SIGNATURE COLLECTION"?"SIGNATURE":rawTier;
