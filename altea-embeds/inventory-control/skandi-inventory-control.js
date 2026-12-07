@@ -10,11 +10,14 @@ const PARENT="SKANDI_INVENTORY_PARENT";
 const MASTER_PARENT="SKANDI_WIX_PARENT";
 const VERSION="V12-INVENTORY-2026.10.09-ASSETS";
 const GEOGRAPHY=["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
-const COMPANY_TYPES=["SUPPLIER","BRAND","AIRLINE_GROUP"];
-const TYPES=[...GEOGRAPHY,"AIRPORT","AIRLINE",...COMPANY_TYPES,"HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"];
+const NEW_REFERENCE_TYPES=["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"];
+const COMPANY_TYPES=["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"];
+const STAFF_REFERENCE_TYPES=new Set(NEW_REFERENCE_TYPES);
+const REFERENCE_LOCATIONS=["PORT_TERMINAL","POINT_OF_INTEREST"];
+const TYPES=[...GEOGRAPHY,"AIRPORT","AIRLINE",...COMPANY_TYPES,...NEW_REFERENCE_TYPES.filter(t=>!COMPANY_TYPES.includes(t)),"HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"];
 const SELLABLE=new Set(["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"]);
-const LABEL={COUNTRY:"Countries",DESTINATION:"Legacy places",CITY:"Cities",AREA:"Areas",STATE:"States",REGION:"Regions",BRAND:"Brands",AIRLINE_GROUP:"Airline groups",AIRPORT:"Airports",AIRLINE:"Airlines",SUPPLIER:"Suppliers",HOTEL:"Hotels",FLIGHT:"Flights",GUIDED_TOUR:"Guided Tours",ACTIVITY:"Activities",PARTNER_TICKET:"Partner Tickets",TRANSFER:"Transfers",CAR_RENTAL:"Car Rental",PACKAGE:"Packages",ANCILLARY:"Ancillaries"};
-const MASTER_FILTERS=[...GEOGRAPHY,"AIRPORT","AIRLINE",...COMPANY_TYPES,"HOTEL","FLIGHT","TOURS_ACTIVITIES","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"];
+const LABEL={COUNTRY:"Countries",DESTINATION:"Legacy places",CITY:"Cities",AREA:"Areas",STATE:"States",REGION:"Regions",BRAND:"Brands",AIRLINE_GROUP:"Airline groups",HOTEL_GROUP:"Hotel groups",CORPORATE_GROUP:"Corporate groups",MANUFACTURER:"Manufacturers",VEHICLE_MODEL:"Vehicle models",PORT_TERMINAL:"Ports & terminals",POINT_OF_INTEREST:"Points of interest",CRUISE_LINE:"Cruise lines",RAIL_OPERATOR:"Rail operators",AIRPORT:"Airports",AIRLINE:"Airlines",SUPPLIER:"Suppliers",HOTEL:"Hotels",FLIGHT:"Flights",GUIDED_TOUR:"Guided Tours",ACTIVITY:"Activities",PARTNER_TICKET:"Partner Tickets",TRANSFER:"Transfers",CAR_RENTAL:"Car Rental",PACKAGE:"Packages",ANCILLARY:"Ancillaries"};
+const MASTER_FILTERS=[...GEOGRAPHY,"AIRPORT","AIRLINE",...COMPANY_TYPES,...NEW_REFERENCE_TYPES.filter(t=>!COMPANY_TYPES.includes(t)),"HOTEL","FLIGHT","TOURS_ACTIVITIES","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"];
 const MASTER_FILTER_LABEL={...LABEL,TOURS_ACTIVITIES:"Tours & Activities"};
 const STATUS=["DRAFT","REVIEW","PUBLISHED","HIDDEN","SUSPENDED","ARCHIVED"];
 const requests=new Map();
@@ -136,6 +139,14 @@ const RELATION_TYPES=[
   {value:"CHAIN",label:"Legacy company link",target:"SUPPLIER"},
   {value:"BRAND",label:"Brand",target:"BRAND"},
   {value:"AIRLINE_GROUP",label:"Airline group",target:"AIRLINE_GROUP"},
+  {value:"HOTEL_GROUP",label:"Hotel group",target:"HOTEL_GROUP"},
+  {value:"CORPORATE_GROUP",label:"Corporate group",target:"CORPORATE_GROUP"},
+  {value:"MANUFACTURER",label:"Manufacturer",target:"MANUFACTURER"},
+  {value:"VEHICLE_MODEL",label:"Vehicle model",target:"VEHICLE_MODEL"},
+  {value:"PORT_TERMINAL",label:"Port / terminal",target:"PORT_TERMINAL"},
+  {value:"POINT_OF_INTEREST",label:"Point of interest",target:"POINT_OF_INTEREST"},
+  {value:"CRUISE_LINE",label:"Cruise line",target:"CRUISE_LINE"},
+  {value:"RAIL_OPERATOR",label:"Rail operator",target:"RAIL_OPERATOR"},
   {value:"BOOKING_SUPPLIER",label:"Booking supplier",target:"SUPPLIER"},
   {value:"AIRLINE",label:"Airline",target:"AIRLINE"},
   {value:"AREA",label:"Area",target:"AREA"},
@@ -147,8 +158,11 @@ const RELATION_TYPES=[
 ];
 function allowedHierarchyTypes(type){
   if(GEOGRAPHY.includes(type))return GEOGRAPHY.slice(0,GEOGRAPHY.indexOf(type));
-  if(COMPANY_TYPES.includes(type))return ["COUNTRY"];
-  if(type==="AIRLINE")return ["BOOKING_SUPPLIER","AIRLINE_GROUP","BRAND","COUNTRY","AIRPORT"];
+  if(type==="BRAND")return ["COUNTRY","HOTEL_GROUP","CORPORATE_GROUP","AIRLINE_GROUP","MANUFACTURER"];
+  if(COMPANY_TYPES.includes(type))return ["COUNTRY","CORPORATE_GROUP"].filter(t=>t!==type);
+  if(type==="VEHICLE_MODEL")return ["MANUFACTURER","COUNTRY"];
+  if(REFERENCE_LOCATIONS.includes(type))return [...GEOGRAPHY,"AIRPORT"];
+  if(type==="AIRLINE")return ["BOOKING_SUPPLIER","AIRLINE_GROUP","BRAND","COUNTRY","CITY","AIRPORT"];
   if(type==="AIRPORT")return ["CITY","COUNTRY","AIRLINE"];
   return RELATION_TYPES.map(x=>x.value).filter(kind=>!["CHAIN","AIRLINE_GROUP"].includes(kind));
 }
@@ -279,7 +293,7 @@ const SMART_ENUMS={
 const ENUM={
   currency:["USD","SEK","NOK","DKK","EUR","GBP","THB"],
   priceBasis:["PER_PERSON","PER_BOOKING","PER_NIGHT","PER_ROOM","PER_VEHICLE","PER_TICKET","PER_ITEM"],
-  propertyType:["RESORT","CITY","BOUTIQUE","APARTMENT","VILLA","OTHER"],
+  propertyType:["RESORT","CITY","BOUTIQUE","APARTMENT","VILLA","APARTHOTEL","HOSTEL","LODGE","GUESTHOUSE","MOTEL","OTHER"],
   smokingPolicy:["NON_SMOKING","DESIGNATED_AREAS","SMOKING_ALLOWED","UNKNOWN"],
   tourType:["SKANDI_GUIDED","PARTNER_GUIDED","PRIVATE","GROUP","WALKING","COACH","BOAT","COMBINATION"],
   difficulty:["EASY","MODERATE","CHALLENGING","DIFFICULT"],
@@ -287,7 +301,7 @@ const ENUM={
   ticketType:["STANDARD","TIMED_ENTRY","OPEN_DATED","EVENT","ATTRACTION","TRANSPORT","MULTI_DAY","SEASON_PASS"],
   validityType:["DATE_TIME","DATE","OPEN_DATED","MULTI_DAY","SEASON_PASS"],
   deliveryMethod:["DIGITAL","EMAIL","MOBILE","VOUCHER","BOX_OFFICE","HOTEL_DELIVERY"],
-  supplierType:["HOTEL","TOUR","TRANSFER","CAR_RENTAL","AIRLINE","TICKET","DMC","INSURANCE","OTHER"],
+  supplierType:["HOTEL","TOUR","TRANSFER","CAR_RENTAL","AIRLINE","TICKET","DMC","INSURANCE","DISTRIBUTION_PROVIDER","GROUND_TRANSPORT","CRUISE","RAIL","OTHER"],
   contractStatus:["DRAFT","NEGOTIATION","ACTIVE","EXPIRING","EXPIRED","SUSPENDED","TERMINATED"],
   transferType:["SHARED_COACH","SHARED_MINIBUS","PRIVATE_CAR","PRIVATE_SUV","PRIVATE_VAN","LUXURY","WHEELCHAIR_ACCESSIBLE"],
   direction:["ARRIVAL","DEPARTURE","ROUNDTRIP"],
@@ -325,11 +339,11 @@ const ENTITY_SCHEMAS={
     SF("Region / Sub-region","details.region"),SF("Nearest Airport","details.nearestAirportId","reference",[],"",["AIRPORT"]),SF("Secondary Airport","details.secondaryAirportId","reference",[],"",["AIRPORT"]),
     SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Timezone","details.timezone"),SF("Currency","details.currency","select",ENUM.currency),SF("Best Time to Visit","details.bestTimeToVisit","textarea"),SL("Tags","details.tags"),SL("Good For","details.goodFor")
   ]},
-  BRAND:{details:[SF("Brand type","details.brandType","select",["HOTEL","AIRLINE","TOUR","TRANSPORT","ATTRACTION","OTHER"]),SF("Official website","details.website","url"),SF("Brand summary","details.summary","textarea")]},
+  BRAND:{details:[SF("Brand type","details.brandType","select",["HOTEL","AIRLINE","TOUR","TRANSPORT","ATTRACTION","CAR_RENTAL","CRUISE","RAIL","INSURANCE","OTHER"]),SF("Official website","details.website","url"),SF("Brand summary","details.summary","textarea")]},
   AIRLINE_GROUP:{details:[SF("Legal group name","details.legalName"),SF("Official website","details.website","url"),SF("Group summary","details.summary","textarea")]},
   FLIGHT:{details:[SF("Operating Airline","details.airlineId","reference",[],"",["AIRLINE"]),SF("Flight Number","details.flightNumber"),SF("Departure Airport","details.originAirportId","reference",[],"",["AIRPORT"]),SF("Arrival Airport","details.destinationAirportId","reference",[],"",["AIRPORT"]),SF("Scheduled Departure","details.departureTime","time"),SF("Scheduled Arrival","details.arrivalTime","time"),SF("Equipment","details.equipment")]},
   SUPPLIER:{details:[
-    SF("Supplier Type","details.supplierType","select",ENUM.supplierType),SF("Legal Name","details.legalName"),SF("Country","details.country"),SF("Contact Name","details.contactName"),SF("Contact Email","details.contactEmail","email"),SF("Phone","details.phone"),SF("Website","details.website","url"),
+    SF("Supplier Type","details.supplierType","select",ENUM.supplierType),SF("Legal Name","details.legalName"),SF("Country","details.country"),SF("Contact Name","details.contactName"),SF("Contact Email","details.contactEmail","email"),SF("Phone","details.phone","tel"),SF("Website","details.website","url"),
     SF("Supplier Integration","details.apiProvider","boolean"),SF("Account Reference","details.accountReference"),SF("Contract Status","details.contractStatus","select",ENUM.contractStatus),SF("Payment Terms","details.paymentTerms","textarea"),SF("Commission Model","details.commissionModel")
   ]},
   HOTEL:{details:[
@@ -353,14 +367,14 @@ const ENTITY_SCHEMAS={
   ]},
   ACTIVITY:{details:[
     SF("City / legacy place","details.destinationId","reference",[],"",["CITY","DESTINATION"]),SF("Area","details.areaId","reference",[],"",["AREA"]),SF("Category","details.category"),SF("Subcategory","details.subcategory"),SF("Activity Type","details.activityType","select",ENUM.activityType),SF("Duration Minutes","details.durationMinutes","number"),
-    SF("Start Location","details.startLocation"),SF("Meeting Point","details.meetingPoint","textarea"),SF("Pickup Available","details.pickupAvailable","boolean"),SF("Hotel Pickup Available","details.hotelPickupAvailable","boolean"),SF("Guide Type","details.guideType"),SF("Minimum Age","details.minimumAge","number"),SF("Maximum Age","details.maximumAge","number"),SF("Child Policy","details.childPolicy","textarea"),SF("Accessibility","details.accessibility","textarea"),SL("Languages","details.languages")
+    SF("Start Location","details.startLocation"),SF("Meeting Point","details.meetingPoint","textarea"),SF("Pickup Available","details.pickupAvailable","boolean"),SF("Hotel Pickup Available","details.hotelPickupAvailable","boolean"),SF("Guide Type","details.guideType","select",["PROFESSIONAL","LOCAL","SELF_GUIDED","AUDIO_GUIDE","NONE","OTHER"]),SF("Minimum Age","details.minimumAge","number"),SF("Maximum Age","details.maximumAge","number"),SF("Child Policy","details.childPolicy","textarea"),SF("Accessibility","details.accessibility","textarea"),SL("Languages","details.languages")
   ],commercial:[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number"),SF("Adult Price","commercial.adultPrice","number"),SF("Child Price","commercial.childPrice","number")],operations:[SF("Booking Cutoff Hours","operations.bookingCutoffHours","number"),SF("Cancellation Policy","operations.cancellationPolicy","textarea"),SF("Operational Notes","operations.notes","textarea")]},
   PARTNER_TICKET:{details:[
-    SF("City / legacy place","details.destinationId","reference",[],"",["CITY","DESTINATION"]),SF("Area","details.areaId","reference",[],"",["AREA"]),SF("Vendor Ticket ID","details.vendorTicketId"),SF("Category","details.category"),SF("Ticket Type","details.ticketType","select",ENUM.ticketType),SF("Validity Type","details.validityType","select",ENUM.validityType),SF("Duration","details.duration"),SF("Venue / Meeting Location","details.meetingLocation"),SF("Restrictions","details.restrictions","textarea")
+    SF("City / legacy place","details.destinationId","reference",[],"",["CITY","DESTINATION"]),SF("Area","details.areaId","reference",[],"",["AREA"]),SF("Vendor Ticket ID","details.vendorTicketId"),SF("Category","details.category"),SF("Ticket Type","details.ticketType","select",ENUM.ticketType),SF("Validity Type","details.validityType","select",ENUM.validityType),SF("Duration (minutes)","details.duration","number"),SF("Venue / Meeting Location","details.meetingLocation"),SF("Restrictions","details.restrictions","textarea")
   ],commercial:[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number"),SF("Adult Price","commercial.adultPrice","number"),SF("Child Price","commercial.childPrice","number")],operations:[SF("Delivery Method","operations.deliveryMethod","select",ENUM.deliveryMethod),SF("Booking Cutoff Hours","operations.bookingCutoffHours","number"),SF("Cancellation Policy","operations.cancellationPolicy","textarea"),SF("Operational Notes","operations.notes","textarea")]},
   TRANSFER:{details:[
-    SF("Transfer Type","details.transferType","select",ENUM.transferType),SF("Direction","details.direction","select",ENUM.direction),SF("Pickup location","details.fromLocation"),SF("Drop-off location","details.toLocation"),SF("Airport","details.airportId","reference",[],"",["AIRPORT"]),SF("City / legacy place","details.destinationId","reference",[],"",["CITY","DESTINATION"]),SF("Area","details.areaId","reference",[],"",["AREA"]),SF("Terminal","details.terminal"),SF("Arrival Hall","details.arrivalHall"),SF("Airport Exit Number","details.airportExitNumber"),SF("Waiting Area","details.waitingArea"),SF("Meeting Point","details.meetingPoint"),SF("Meeting Point Description","details.meetingPointDescription","textarea"),SF("Emergency Phone","details.emergencyPhone"),SF("Distance km","details.distanceKm","number"),SF("Zone Code","details.zoneCode"),SF("Zone Name","details.zoneName"),
-    SF("Transport Mode","details.transportMode","select",ENUM.transportMode),SF("Vehicle Type","details.vehicleType"),SF("Vehicle Class","details.vehicleClass","select",ENUM.vehicleClass),SF("Vehicle Capacity","details.vehicleCapacity","number"),SF("Luggage Capacity","details.luggageCapacity","number"),SF("Estimated minimum time (minutes)","details.publishedTimeMin","number"),SF("Estimated maximum time (minutes)","details.publishedTimeMax","number"),SF("Shared ride minimum (minutes)","details.sharedTimeMin","number"),SF("Shared ride maximum (minutes)","details.sharedTimeMax","number"),SF("Direct ride minimum (minutes)","details.directTimeMin","number"),SF("Direct ride maximum (minutes)","details.directTimeMax","number"),SF("Air Conditioning","details.airConditioning","boolean"),SF("Wi-Fi","details.wifi","boolean"),SF("Toilet","details.toilet","boolean"),SF("Accessible Vehicle Available","details.accessibleVehicleAvailable","boolean"),SF("Accessible Vehicle Guaranteed","details.accessibleVehicleGuaranteed","boolean"),SF("Accessibility Request Required","details.accessibilityRequestRequired","boolean"),SF("Accessibility Notes","details.accessibilityNotes","textarea"),
+    SF("Transfer Type","details.transferType","select",ENUM.transferType),SF("Direction","details.direction","select",ENUM.direction),SF("Pickup location","details.fromLocation"),SF("Drop-off location","details.toLocation"),SF("Airport","details.airportId","reference",[],"",["AIRPORT"]),SF("City / legacy place","details.destinationId","reference",[],"",["CITY","DESTINATION"]),SF("Area","details.areaId","reference",[],"",["AREA"]),SF("Terminal","details.terminal"),SF("Arrival Hall","details.arrivalHall"),SF("Airport Exit Number","details.airportExitNumber"),SF("Waiting Area","details.waitingArea"),SF("Meeting Point","details.meetingPoint"),SF("Meeting Point Description","details.meetingPointDescription","textarea"),SF("Emergency Phone","details.emergencyPhone","tel"),SF("Distance km","details.distanceKm","number"),SF("Zone Code","details.zoneCode"),SF("Zone Name","details.zoneName"),
+    SF("Transport Mode","details.transportMode","select",ENUM.transportMode),SF("Vehicle Type","details.vehicleType","select",SMART_ENUMS.vehicletype),SF("Vehicle Class","details.vehicleClass","select",ENUM.vehicleClass),SF("Vehicle Capacity","details.vehicleCapacity","number"),SF("Luggage Capacity","details.luggageCapacity","number"),SF("Estimated minimum time (minutes)","details.publishedTimeMin","number"),SF("Estimated maximum time (minutes)","details.publishedTimeMax","number"),SF("Shared ride minimum (minutes)","details.sharedTimeMin","number"),SF("Shared ride maximum (minutes)","details.sharedTimeMax","number"),SF("Direct ride minimum (minutes)","details.directTimeMin","number"),SF("Direct ride maximum (minutes)","details.directTimeMax","number"),SF("Air Conditioning","details.airConditioning","boolean"),SF("Wi-Fi","details.wifi","boolean"),SF("Toilet","details.toilet","boolean"),SF("Accessible Vehicle Available","details.accessibleVehicleAvailable","boolean"),SF("Accessible Vehicle Guaranteed","details.accessibleVehicleGuaranteed","boolean"),SF("Accessibility Request Required","details.accessibilityRequestRequired","boolean"),SF("Accessibility Notes","details.accessibilityNotes","textarea"),
     SR("Transfer Zones","details.zones",[SF("Code","code"),SF("Name","name"),SF("Description","description","textarea")])
   ],commercial:[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number"),SF("One-way Supplier Cost","commercial.internalCostOneWay","number"),SF("One-way Public Price","commercial.oneWayPublicPrice","number"),SF("Roundtrip Supplier Cost","commercial.internalCostRoundtrip","number"),SF("Roundtrip Public Price","commercial.roundtripPublicPrice","number"),SF("Child Price","commercial.childPrice","number"),SF("Infant Price","commercial.infantPrice","number"),SF("Child Seat Fee","commercial.childSeatFee","number"),SF("Extra Bag Fee","commercial.extraBagFee","number"),SF("Sports Equipment Fee","commercial.sportsEquipmentFee","number")],operations:[
     SF("Flight Number Required","operations.flightNumberRequired","boolean"),SF("Flight Tracking Enabled","operations.flightTrackingEnabled","boolean"),SF("Delay Protection","operations.delayProtection","boolean"),SF("Maximum Delay Wait Minutes","operations.maximumDelayWaitMinutes","number"),SF("Meet & Greet","operations.meetAndGreet","boolean"),SF("One-way Available","operations.oneWayAvailable","boolean"),SF("Roundtrip Available","operations.roundtripAvailable","boolean"),SF("Hotel Pickup Type","operations.hotelPickupType","select",ENUM.pickupType),SF("Pickup Time Basis","operations.pickupTimeBasis","select",ENUM.pickupTimeBasis),SF("Return Pickup Method","operations.returnPickupMethod","select",ENUM.returnPickupMethod),SF("Reconfirmation Required","operations.reconfirmationRequired","boolean"),SF("Previous Day Notification","operations.previousDayNotification","boolean"),SF("SMS Enabled","operations.smsEnabled","boolean"),SF("App Notification Enabled","operations.appNotificationEnabled","boolean"),SF("Minimum Hotel Stops","operations.minimumHotelStops","number"),SF("Maximum Hotel Stops","operations.maximumHotelStops","number"),SF("Airport Arrival Buffer Minutes","operations.airportArrivalBufferMinutes","number"),SF("Pickup Location Instructions","operations.pickupLocationInstructions","textarea"),SF("After Baggage Instructions","operations.afterBaggageInstructions","textarea"),SF("No-show Rule","operations.noShowRule","textarea"),SF("Lost Baggage Delay Guidance","operations.lostBaggageDelayGuidance","textarea"),SF("Cancellation Policy","operations.cancellationPolicy","textarea"),SF("Amendment Policy","operations.amendmentPolicy","textarea"),SF("Internal Notes","operations.internalNotes","textarea")
@@ -401,6 +415,47 @@ const ENTITY_SCHEMAS={
     SR("Reference links","details.sourceUrlsJson",[SF("Label","label"),SF("URL","url","url")])
   ]}
 };
+
+// Additive staff reference categories. Existing keys and legacy value shapes are
+// preserved; operational/public integrations remain with their current owners.
+const companyReferenceFields=[
+  SF("Registered legal name","details.legalName"),
+  SF("Official website","details.website","url"),
+  SF("Company summary","details.summary","textarea")
+];
+Object.assign(ENTITY_SCHEMAS,{
+  HOTEL_GROUP:{details:[...companyReferenceFields]},
+  CORPORATE_GROUP:{details:[...companyReferenceFields]},
+  MANUFACTURER:{details:[...companyReferenceFields,SF("Manufacturer category","details.manufacturerType","select",["AIRCRAFT","ROAD_VEHICLE","RAIL","MARINE","OTHER"])]},
+  CRUISE_LINE:{details:[...companyReferenceFields]},
+  RAIL_OPERATOR:{details:[...companyReferenceFields]},
+  VEHICLE_MODEL:{details:[SF("Model family","details.modelFamily"),SF("Vehicle type","details.vehicleType","select",SMART_ENUMS.vehicletype),SF("Seats","details.seats","number"),SF("Luggage capacity","details.luggageCapacity","number"),SF("Fuel type","details.fuelType","select",ENUM.fuel),SF("Accessibility notes","details.accessibilityNotes","textarea")]},
+  PORT_TERMINAL:{details:[SF("Facility type","details.facilityType","select",["CRUISE_PORT","FERRY_TERMINAL","RAIL_STATION","BUS_TERMINAL","OTHER"]),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Official website","details.website","url"),SF("Address","details.address"),SF("Access guidance","details.summary","textarea")]},
+  POINT_OF_INTEREST:{details:[SF("Place category","details.placeCategory","select",["LANDMARK","BEACH","PARK","MUSEUM","SHOPPING","ENTERTAINMENT","NATURE","OTHER"]),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Official website","details.website","url"),SF("Address","details.address"),SF("Visitor information","details.summary","textarea")]}
+});
+ENTITY_SCHEMAS.SUPPLIER.details.push(
+  SF("Trading name","details.tradingName"),
+  SF("Company registration number","details.registrationNumber"),
+  SF("VAT / tax ID","details.taxId"),
+  SF("Registered address","details.registeredAddress","textarea"),
+  SF("Contract start","details.contractStart","date"),
+  SF("Contract expiration","details.contractEnd","date"),
+  SF("Notice period (days)","details.noticePeriodDays","number"),
+  SF("Settlement currency","details.settlementCurrency","select",ENUM.currency),
+  SF("Integration method","details.integrationMethod","select",["DIRECT_CONTRACT","API","MANUAL","EXTRANET","EMAIL","OTHER"]),
+  SR("Department contacts","details.departmentContacts",[SF("Department","department","select",["RESERVATIONS","OPERATIONS","EMERGENCY","FINANCE","SALES","CONTRACTING","GROUPS","CUSTOMER_SERVICE","TECHNICAL_SUPPORT","MANAGEMENT","OTHER"]),SF("Name","name"),SF("Email","email","email"),SF("Telephone","telephone","tel"),SF("Operating hours","hours")])
+);
+ENTITY_SCHEMAS.BRAND.details.push(SF("Brand positioning","details.positioning","select",["BUDGET","MID_MARKET","UPSCALE","LUXURY","SPECIALIST","OTHER"]));
+ENTITY_SCHEMAS.AIRLINE_GROUP.details.push(SF("Ownership notes","details.ownershipNotes","textarea"));
+for(const type of ["STATE","REGION","CITY","AREA"]){
+  const fields=ENTITY_SCHEMAS[type].details;
+  for(const f of ENTITY_SCHEMAS.COUNTRY.details.filter(f=>["details.bestTimeToVisit","details.highSeason","details.lowSeason","details.tags","details.goodFor","details.signatureReasons","details.climate"].includes(f.path))){
+    if(!fields.some(existing=>existing.path===f.path))fields.push(f);
+  }
+}
+ENTITY_SCHEMAS.AIRLINE.details.push(SF("Legal airline name","details.legalName"),SF("Operating model","details.operatingModel","select",["FULL_SERVICE","LOW_COST","REGIONAL","CHARTER","LEISURE","HYBRID","ACMI","CARGO","OTHER"]),SF("Ticketing prefix","details.ticketingPrefix"),SF("Callsign","details.callsign"));
+ENTITY_SCHEMAS.CAR_RENTAL.details.push(SF("ACRISS code (when supplied)","details.acrissCode"),SF("Young driver fee","details.youngDriverFee","number"),SF("Driving license requirements","details.licenseRequirements","textarea"));
+
 const DEFAULT_COMMERCIAL=[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number")];
 const DEFAULT_OPERATIONS=[SF("Booking Cutoff Hours","operations.bookingCutoffHours","number"),SF("Operational Notes","operations.notes","textarea")];
 function schemaFields(type,section){
@@ -445,7 +500,7 @@ function SchemaScalar({field,value,onChange,records}){
   if(field.type==="reference")return html`<${Field} label=${field.label} type="select" options=${referenceList(records,field.refTypes,value)} value=${value||""} onChange=${onChange} help=${field.help}/>`;
   if(field.type==="select")return html`<${Field} label=${field.label} type="select" options=${optionList(field.options,value)} value=${value??""} onChange=${onChange} help=${field.help}/>`;
   const key=field.path.split(".").at(-1);
-  const bounds={latitude:[-90,90],longitude:[-180,180],officialStarRating:[0,5],guestRating:[0,10],minimumCheckinAge:[0,120]}[key]||[];
+  const bounds={latitude:[-90,90],longitude:[-180,180],officialStarRating:[0,5],guestRating:[0,10],minimumCheckinAge:[0,120],minimumAge:[0,120],maximumAge:[0,120],noticePeriodDays:[0,3650],durationMinutes:[0,525600],seats:[0,1000],luggageCapacity:[0,1000],sizeSqm:[0,10000]}[key]||[];
   const pattern={countryCode:"[A-Za-z]{2}",flightNumber:"([A-Za-z0-9]{2,3} *)?[0-9]{1,4}[A-Za-z]?"}[key];
   return html`<${Field} label=${field.label} type=${field.type||"text"} value=${value??""} onChange=${onChange}
     help=${field.help} pattern=${pattern} min=${bounds[0]} max=${bounds[1]} full=${field.type==="textarea"}/>`;
@@ -476,7 +531,7 @@ const AIRLINE_GROUPS=[
   {id:"before",label:"Baggage & check-in",paths:["baggageAllowance","checkIn","boarding","lounges","childrenInfantsJson"]},
   {id:"onboard",label:"On board",paths:["cabinsJson","foodDrinksJson","wifiOnboardJson","ticketTypesJson"]},
   {id:"fleet",label:"Fleet & walkaround",paths:["fleetSummaryJson"]},
-  {id:"profile",label:"Airline profile",paths:["icaoCode","shortName","alliance","brandGroup","country","city","website","contactUrl","summary","loyaltyProgram","loyaltyProgramUrl","quickFactsJson","hubsJson"]},
+  {id:"profile",label:"Airline profile",paths:["icaoCode","shortName","legalName","operatingModel","ticketingPrefix","callsign","alliance","brandGroup","country","city","website","contactUrl","summary","loyaltyProgram","loyaltyProgramUrl","quickFactsJson","hubsJson"]},
   {id:"support",label:"Disruptions & sources",paths:["delaysCancellationsJson","damagedBaggageJson","lostFoundJson","sourceUrlsJson"]}
 ];
 function airlineFieldValue(record,field){
@@ -592,8 +647,8 @@ const INVENTORY_DETAIL_GROUPS={
     ["Rental terms","minimumDriverAge mileagePolicy fuelPolicy depositPolicy insuranceSummary"]
   ],
   SUPPLIER:[
-    ["Company & contacts","supplierType legalName country contactName contactEmail phone website"],
-    ["Account & terms","apiProvider accountReference contractStatus paymentTerms commissionModel"]
+    ["Company & contacts","supplierType legalName tradingName registrationNumber taxId registeredAddress country contactName contactEmail phone website departmentContacts"],
+    ["Account & terms","apiProvider integrationMethod accountReference contractStatus contractStart contractEnd noticePeriodDays settlementCurrency paymentTerms commissionModel"]
   ],
   PACKAGE:[
     ["Destination & travel dates","destinationId areaId startDate endDate numberOfDays numberOfNights packageType"]
@@ -1231,7 +1286,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
       if(!rec.id||JSON.stringify(draft.media)!==JSON.stringify(initialDraft.current.media))payload.media=media;
       else delete payload.media;
       payload.relations=relations;
-      payload.catalog=catalog.catalogType==="NONE"?{...catalog,catalogType:"NONE"}:catalog;
+      payload.catalog=STAFF_REFERENCE_TYPES.has(rec.entityType)?{catalogType:"NONE"}:catalog.catalogType==="NONE"?{...catalog,catalogType:"NONE"}:catalog;
       const result=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       const saved=result?.bundle?.record||result?.record||payload.record;
       const savedMedia=result?.bundle?.media||payload.media||[];
@@ -1242,7 +1297,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
 
 
   const canEditOperatingFields=rec.entityType!=="AIRLINE";
-  const tabs=["identity","details","content","media","relations",...(canEditOperatingFields?["commercial","operations"]:[]),"catalog","publishing"];
+  const tabs=["identity","details","content","media","relations",...(canEditOperatingFields&&!STAFF_REFERENCE_TYPES.has(rec.entityType)?["commercial","operations"]:[]),...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing"];
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
   const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true}
@@ -1258,7 +1313,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
       <${Field} label="Public ID" value=${rec.publicId} onChange=${()=>{}} disabled=${true} help=${rec.id?"Assigned by SKANDI TRAVELS.":"Assigned when the record is saved."}/>
       <${Field} label="Status" type="select" options=${STATUS} value=${rec.status||"DRAFT"} onChange=${v=>update("status",v)}/>
       <${Toggle} label="Active" value=${rec.active!==false} onChange=${v=>update("active",v)}/>
-      <${Toggle} label="Customer Visible" value=${rec.customerVisible===true} onChange=${v=>update("customerVisible",v)}/>
+      ${STAFF_REFERENCE_TYPES.has(rec.entityType)?html`<div className="field"><label>Visibility</label><small>Staff reference only; not a bookable product or published customer page.</small></div>`:html`<${Toggle} label="Customer Visible" value=${rec.customerVisible===true} onChange=${v=>update("customerVisible",v)}/>`}
       <${Toggle} label="Staff Visible" value=${rec.staffVisible!==false} onChange=${v=>update("staffVisible",v)}/>
       <${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/>
     </div>`:null}
@@ -1562,7 +1617,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
   const [editor,setEditor]=useState(target?.bundle||null);
   const [createPicker,setCreatePicker]=useState(false);
   const [createType,setCreateType]=useState("");
-  const createTypeLabels={COUNTRY:"Country",STATE:"State",REGION:"Region",CITY:"City",DESTINATION:"Legacy place",AREA:"Area",BRAND:"Brand",AIRLINE_GROUP:"Airline group",AIRPORT:"Airport",AIRLINE:"Airline",SUPPLIER:"Supplier",HOTEL:"Hotel",FLIGHT:"Flight",GUIDED_TOUR:"Guided Tour",ACTIVITY:"Activity",PARTNER_TICKET:"Partner Ticket",TRANSFER:"Transfer",CAR_RENTAL:"Car Rental",PACKAGE:"Package",ANCILLARY:"Ancillary"};
+  const createTypeLabels={HOTEL_GROUP:"Hotel group",CORPORATE_GROUP:"Corporate group",MANUFACTURER:"Manufacturer",VEHICLE_MODEL:"Vehicle model",PORT_TERMINAL:"Port / terminal",POINT_OF_INTEREST:"Point of interest",CRUISE_LINE:"Cruise line",RAIL_OPERATOR:"Rail operator",COUNTRY:"Country",STATE:"State",REGION:"Region",CITY:"City",DESTINATION:"Legacy place",AREA:"Area",BRAND:"Brand",AIRLINE_GROUP:"Airline group",AIRPORT:"Airport",AIRLINE:"Airline",SUPPLIER:"Supplier",HOTEL:"Hotel",FLIGHT:"Flight",GUIDED_TOUR:"Guided Tour",ACTIVITY:"Activity",PARTNER_TICKET:"Partner Ticket",TRANSFER:"Transfer",CAR_RENTAL:"Car Rental",PACKAGE:"Package",ANCILLARY:"Ancillary"};
   const matchesType=r=>r.entityType!=="HOTEL"&&(!type||(type==="TOURS_ACTIVITIES"?["GUIDED_TOUR","ACTIVITY"].includes(r.entityType)&&(!tourSubtype||r.entityType===tourSubtype):r.entityType===type));
   const filtered=(boot.records||[]).filter(r=>matchesType(r)&&(!statusFilter||r.status===statusFilter)&&(!customerFilter||(customerFilter==="YES"?r.customerVisible===true:r.customerVisible!==true))&&(!alteaFilter||(alteaFilter==="YES"?r.alteaVisible===true:r.alteaVisible!==true))&&(!search||[r.code,r.name,r.slug,r.entityType,r.status].join(" ").toLowerCase().includes(search.toLowerCase())));
   const records=[...filtered].sort((a,b)=>sortBy==="TITLE_ASC"?text(a.name).localeCompare(text(b.name)):sortBy==="CODE_ASC"?text(a.code).localeCompare(text(b.code)):sortBy==="TYPE_ASC"?`${a.entityType}|${a.name}`.localeCompare(`${b.entityType}|${b.name}`):text(b.updatedAt).localeCompare(text(a.updatedAt)));
@@ -2289,7 +2344,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     }catch(error){setToast(error?.message||"Language generation could not be completed.",true)}
     finally{setBusy("");setTranslationBusy(false)}
   }
-  function editRoomOccupancy(index,field,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details.rooms)?next.record.details.rooms:[];next.record.details.rooms=rows.map((r,i)=>{if(i!==index)return r;const updated={...r,adults:r.adults??r.maxGuests??0,children:r.children??0,[field]:value};updated.maxGuests=(Number(updated.adults)||0)+(Number(updated.children)||0);return updated});return next})}
+  function editRoomOccupancy(index,field,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details.rooms)?next.record.details.rooms:[];next.record.details.rooms=rows.map((r,i)=>i===index?{...r,[field]:value}:r);return next})}
   function editDetailRow(key,index,name,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details?.[key])?next.record.details[key]:[];next.record.details[key]=rows.map((v,i)=>i===index?{...v,[name]:value}:v);return next})}
   function editPhysicalRoomCode(index,code){
     setDraft(old=>({...old,record:{...old.record,details:renamePhysicalRoom(old.record.details,index,code,newId)}}));
@@ -2397,7 +2452,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const renderRooms=()=>html`<div className="card panel">
     <div className="paneltitle"><span>Physical Inventory (Constraints)</span><button className="btn primary small" onClick=${()=>appendDetailRow("rooms",{id:newId(),code:"",name:"",roomType:"",bedType:"",adults:2,children:0,maxGuests:2,sizeSqm:"",window:true})}>+ NEW PHY ROOM</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>INT Code</th><th>Bedding</th><th>ADT</th><th>CHD</th><th>CAP</th><th>SQM</th><th>WIN</th><th>Actions</th></tr></thead><tbody>
-      ${rooms.length?rooms.map((r,i)=>html`<tr><td><input className="input" value=${r.code||""} onInput=${e=>editPhysicalRoomCode(i,e.target.value)} placeholder="STD-TWN"/></td><td><input className="input" value=${r.bedType||""} onInput=${e=>editDetailRow("rooms",i,"bedType",e.target.value)} placeholder="2 TWIN"/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.adults??r.maxGuests??0} onInput=${e=>editRoomOccupancy(i,"adults",numOrNull(e.target.value))}/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.children??0} onInput=${e=>editRoomOccupancy(i,"children",numOrNull(e.target.value))}/></td><td><b>${r.maxGuests??((Number(r.adults)||0)+(Number(r.children)||0))}</b></td><td><input className="input" style=${{width:"80px"}} value=${r.sizeSqm??""} onInput=${e=>editDetailRow("rooms",i,"sizeSqm",e.target.value)}/></td><td><select className="select" value=${roomWindow(r)===null?"":roomWindow(r)?"YES":"NO"} onChange=${e=>editDetailRow("rooms",i,"window",e.target.value===""?null:e.target.value==="YES")}><option value="">—</option><option value="YES">YES</option><option value="NO">NO</option></select></td><td><div className="pd-flex"><button className="btn small" onClick=${()=>appendDetailRow("rooms",{...r,id:newId(),code:`${r.code||"ROOM"}-COPY`})}>CLONE</button><button className="btn small danger" onClick=${()=>dropDetailRow("rooms",i)}>DROP</button></div></td></tr>`):html`<tr><td colSpan="8"><div className="empty">No physical room definitions.</div></td></tr>`}
+      ${rooms.length?rooms.map((r,i)=>html`<tr><td><input className="input" value=${r.code||""} onInput=${e=>editPhysicalRoomCode(i,e.target.value)} placeholder="STD-TWN"/></td><td><input className="input" value=${r.bedType||""} onInput=${e=>editDetailRow("rooms",i,"bedType",e.target.value)} placeholder="2 TWIN"/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.adults??r.maxGuests??0} onInput=${e=>editRoomOccupancy(i,"adults",numOrNull(e.target.value))}/></td><td><input className="input" type="number" style=${{width:"56px"}} value=${r.children??0} onInput=${e=>editRoomOccupancy(i,"children",numOrNull(e.target.value))}/></td><td><input aria-label="Maximum total occupants" className="input" type="number" min="1" step="1" style=${{width:"64px"}} value=${r.maxGuests??""} onInput=${e=>editRoomOccupancy(i,"maxGuests",numOrNull(e.target.value))}/></td><td><input aria-label="Room size in square meters" className="input" type="number" min="0" step="0.1" style=${{width:"80px"}} value=${r.sizeSqm??""} onInput=${e=>editDetailRow("rooms",i,"sizeSqm",numOrNull(e.target.value))}/></td><td><select className="select" value=${roomWindow(r)===null?"":roomWindow(r)?"YES":"NO"} onChange=${e=>editDetailRow("rooms",i,"window",e.target.value===""?null:e.target.value==="YES")}><option value="">—</option><option value="YES">YES</option><option value="NO">NO</option></select></td><td><div className="pd-flex"><button className="btn small" onClick=${()=>appendDetailRow("rooms",{...r,id:newId(),code:`${r.code||"ROOM"}-COPY`})}>CLONE</button><button className="btn small danger" onClick=${()=>dropDetailRow("rooms",i)}>DROP</button></div></td></tr>`):html`<tr><td colSpan="8"><div className="empty">No physical room definitions.</div></td></tr>`}
     </tbody></table></div>
     ${rooms.map((room,i)=>html`<div className="smartobject" style=${{marginTop:"10px"}}><div className="sectiontitle">${room.code||`Room ${i+1}`} · Guest-facing details</div><div className="formgrid"><${PDField} label="Room Name" value=${room.name||""} onChange=${v=>editDetailRow("rooms",i,"name",v)}/><${PDField} label="Room Type" value=${room.roomType||""} onChange=${v=>editDetailRow("rooms",i,"roomType",v)}/><${PDField} label="Room Description" type="textarea" value=${room.description||""} onChange=${v=>editDetailRow("rooms",i,"description",v)}/></div></div>`)}
     ${rooms.some(r=>roomWindow(r)===false)?html`<div className="notice warn">Windowless rooms require accurate customer-facing description. Check the stored room descriptions before publishing.</div>`:null}
