@@ -2399,6 +2399,28 @@ function PDPropertyMap({latitude,longitude,onCoordinates}){
     <div className="pd-muted" style=${{marginTop:"4px"}}>Select a location or drag the pin to set coordinates.</div>
   </div>`;
 }
+function HotelRatePlansEditor({record,update}){
+  const details=record.details||{},plans=Array.isArray(record.commercial?.hotelRatePlans)?record.commercial.hotelRatePlans:[];
+  const sells=Array.isArray(details.sellingRooms)?details.sellingRooms:[],channels=Array.isArray(details.channels)?details.channels:[],maps=Array.isArray(details.mappings)?details.mappings:[],prices=Array.isArray(record.commercial?.ruleDraft?.prices)?record.commercial.ruleDraft.prices:[];
+  const save=rows=>update("commercial.hotelRatePlans",rows);
+  const change=(index,patch)=>save(plans.map((row,i)=>i===index?{...row,...patch}:row));
+  return html`<div className="smartgroup full"><div className="paneltitle"><span>Hotel rate plan registry</span><button type="button" className="btn small" onClick=${()=>save([...plans,{code:"",name:"",sellingRoomId:"",channelId:"",board:"UNKNOWN",flexibility:"UNKNOWN",validFrom:"",validTo:"",minStay:null,maxStay:null,priceRuleCode:"",active:false}])}>+ Rate plan</button></div>
+  <div className="notice">Rate plans link existing selling configurations, optional channel mappings and commercial price proposals. The Distribution Matrix owns the supplier room/rate codes; quoted provider prices and booking conditions remain authoritative. Active means active in this registry, not automatically bookable.</div>
+  ${plans.length?plans.map((plan,i)=>{
+    const sell=sells.find(row=>sellingRoomKey(row)===plan.sellingRoomId);
+    const mapping=maps.find(row=>row.roomId===plan.sellingRoomId&&row.channelId===plan.channelId);
+    const options=channels.filter(row=>maps.some(m=>m.roomId===plan.sellingRoomId&&m.channelId===row.id&&m.roomCode&&m.rateCode)).map(row=>({value:row.id,label:[row.provider,row.propId].filter(Boolean).join(" · ")}));
+    return html`<div className="smartobject"><div className="paneltitle"><b>${plan.name||"New rate plan"}</b><button type="button" className="btn small danger" onClick=${()=>save(plans.filter((_,j)=>j!==i))}>Remove</button></div><div className="formgrid three">
+      <${Field} label="Unique rate plan code" value=${plan.code||""} onChange=${v=>change(i,{code:v.toUpperCase()})}/><${Field} label="Rate plan name" value=${plan.name||""} onChange=${v=>change(i,{name:v})}/><${Field} label="Selling configuration" type="select" options=${optionList(sells.filter(row=>sellingRoomKey(row)).map(row=>({value:sellingRoomKey(row),label:row.name||sellingRoomKey(row)})),plan.sellingRoomId)} value=${plan.sellingRoomId||""} onChange=${v=>change(i,{sellingRoomId:v,channelId:""})}/>
+      <${Field} label="Physical room" disabled=${true} value=${(details.rooms||[]).find(row=>[row.id,row.code].includes(sell?.physId))?.name||sell?.physId||""}/>
+      <${Field} label="Distribution channel" type="select" options=${optionList([{value:"",label:"Local / not channel mapped"},...options],plan.channelId)} value=${plan.channelId||""} onChange=${v=>change(i,{channelId:v})}/><${Field} label="Supplier room and rate codes" value=${mapping?[mapping.roomCode,mapping.rateCode].filter(Boolean).join(" / "):""} disabled=${true}/>
+      <${Field} label="Board" type="select" options=${[...BOARD_OPTIONS.map(([code,label])=>({value:code,label})),{value:"UNKNOWN",label:"Unknown"},{value:"OTHER",label:"Other"}]} value=${plan.board||"UNKNOWN"} onChange=${v=>change(i,{board:v})}/><${Field} label="Rate flexibility" type="select" options=${["REFUNDABLE","NON_REFUNDABLE","CONDITIONAL","SUPPLIER_TERMS","UNKNOWN"]} value=${plan.flexibility||"UNKNOWN"} onChange=${v=>change(i,{flexibility:v})}/>
+      <${Field} label="Linked price proposal" type="select" options=${optionList([{value:"",label:"No local price proposal"},...prices.filter(row=>row.code).map(row=>({value:row.code,label:row.code+" · "+(row.currency||"")+" "+(row.sellingPrice??"")}))],plan.priceRuleCode)} value=${plan.priceRuleCode||""} onChange=${v=>change(i,{priceRuleCode:v})}/>
+      <${Field} label="Valid from" type="date" value=${plan.validFrom||""} onChange=${v=>change(i,{validFrom:v})}/><${Field} label="Valid to" type="date" value=${plan.validTo||""} onChange=${v=>change(i,{validTo:v})}/><${Toggle} label="Active in rate plan registry" value=${plan.active===true} onChange=${v=>change(i,{active:v})}/>
+      <${Field} label="Minimum nights" type="number" min=${1} step=${1} value=${plan.minStay??""} onChange=${v=>change(i,{minStay:v})}/><${Field} label="Maximum nights" type="number" min=${1} step=${1} value=${plan.maxStay??""} onChange=${v=>change(i,{maxStay:v})}/>
+    </div></div>`;
+  }):html`<small>No hotel rate plans configured.</small>`}</div>`;
+}
 function RoomOccupancyEditor({room,onChange}){
   const rows=Array.isArray(room.occupancyCombinations)?room.occupancyCombinations:[];
   return html`<div className="smartgroup full"><div className="paneltitle"><span>Permitted occupancy combinations</span><button type="button" className="btn small" onClick=${()=>onChange([...rows,{adults:1,children:0,infants:0}])}>+ Add combination</button></div><small>Optional verified physical-room constraints. Infants count toward the entered total capacity. These do not override provider availability or booking rules.</small>
@@ -2639,6 +2661,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <div className="tablewrap pd-scroll"><table className="table"><thead><tr><th style=${{minWidth:"200px"}}>Selling Package</th>${channels.map(c=>html`<th>${channelDisplayLabel(c.provider,catalog)}<div className="pd-muted">${c.propId||"No ID"}</div></th>`)}</tr></thead><tbody>
       ${sells.length?sells.map(s=>html`<tr><td><b>${s.name||"Unnamed package"}</b></td>${channels.map(c=>{const m=mappings.find(x=>x.roomId===s.id&&x.channelId===c.id)||{};return html`<td className=${`matrix-cell ${!m.roomCode?"matrix-missing":""}`}><div className="pd-flex" style=${{flexWrap:"nowrap"}}><input className="matrix-input" value=${m.roomCode||""} placeholder="RM CD" aria-label=${`${s.name} ${channelDisplayLabel(c.provider,catalog)} room code`} onInput=${e=>updateMap(s.id,c.id,"roomCode",e.target.value)}/><input className="matrix-input" value=${m.rateCode||""} placeholder="RT CD" aria-label=${`${s.name} ${channelDisplayLabel(c.provider,catalog)} rate code`} onInput=${e=>updateMap(s.id,c.id,"rateCode",e.target.value)}/></div></td>`})}</tr>`):html`<tr><td colSpan=${channels.length+1}><div className="empty">Matrix requires selling packages.</div></td></tr>`}
     </tbody></table></div>
+    <${HotelRatePlansEditor} record=${rec} update=${update}/>
   </div>`;
   const renderCms=()=>html`<div className="card panel">
     <div className="paneltitle">Multilingual Content</div>
