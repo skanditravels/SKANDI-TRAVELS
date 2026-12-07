@@ -1,3 +1,4 @@
+import { reconcileAircraftSeats } from '../src/backend/SKANDI_CORE/aircraftSeatConfiguration.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -63,4 +64,17 @@ test('saving an aircraft uses the selected airline record as the code authority'
  vm.runInContext(source.slice(start,end).replace('export async function','async function')+'\nthis.save=saveAircraftCore',context);
  await context.save({aircraft:{airlineId:'thai',airlineCode:'XX',aircraftCode:'359',aircraftName:'A350',configuration:{}}});
  assert.equal(writes.length,1);assert.equal(writes[0].body.airline_id,'thai');assert.equal(writes[0].body.airline_code,'TG');
+});
+
+test('seat reconciliation derives a summary only from complete matching cabin counts',()=>{
+ const cabins=[{cabin_name:'Business',seat_count:20},{cabin_name:'Economy',seat_count:120},{cabin_name:'Economy',seat_count:10},{cabin_name:'Archived',seat_count:40,active:false}];
+ const good=reconcileAircraftSeats({total_seats:150},cabins);
+ assert.equal(good.knownSeats,150);assert.equal(good.reconciled,true);
+ assert.deepEqual(good.configuration,{Business:20,Economy:130});
+ const mismatch=reconcileAircraftSeats({total_seats:151},cabins);
+ assert.equal(mismatch.reconciled,false);assert.equal(mismatch.configuration,null);
+ const incomplete=reconcileAircraftSeats({total_seats:150},[...cabins,{cabin_name:'Unknown',seat_count:null}]);
+ assert.equal(incomplete.missing,1);assert.equal(incomplete.reconciled,false);
+ assert.equal(reconcileAircraftSeats({total_seats:null},cabins).configuration,null);
+ assert.equal(reconcileAircraftSeats({total_seats:0},[]).configuration,null);
 });
