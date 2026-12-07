@@ -1332,15 +1332,19 @@ function InventoryTranslationActions({lang,busy,generate}){
     <button type="button" className="btn" disabled=${busy} onClick=${()=>generate(false)}>${`Regenerate ${lang} translation`}</button>
   </div>`;
 }
-function VerificationEvidenceEditor({saved,value,onChange}){
+function VerificationEvidenceEditor({record,fields=[],requirements=[],saved,value,onChange}){
+  const states=record.publication?.fieldVerificationState||{};
+  const fieldName=path=>path==="parentEntityId"?"Geographic parent":prettyKey(path.split(".").at(-1));
   const sources=[{value:"OFFICIAL_WEBSITE",label:"Official website"},{value:"DIRECT_CONTRACT",label:"Direct contract"},{value:"PROVIDER_RECORD",label:"Provider record"},{value:"PHONE_CONFIRMATION",label:"Telephone confirmation"},{value:"OTHER",label:"Other source"}];
   return html`<div className="smartgroup full"><div className="sectiontitle">Verification evidence</div>
     ${saved?.verifiedAt?html`<div className="notice">Last staff attestation: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
-    <${Toggle} label="Record new verification when saving" value=${!!value} onChange=${v=>onChange(v?{sourceType:"",sourceUrl:"",scope:"",notes:""}:null)}/>
+    ${requirements.length?html`<div className="notice">New public publication requires verified identity and category facts: ${requirements.map(group=>group.map(fieldName).join(" or ")).join(" · ")}. Existing public records are not automatically withdrawn.</div>`:null}
+    <${Toggle} label="Record new verification when saving" value=${!!value} onChange=${v=>onChange(v?{sourceType:"",sourceUrl:"",scope:"",notes:"",fields:[]}:null)}/>
+    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>Attest current value on save</th>`:null}</tr></thead><tbody>${fields.map(path=>html`<tr><td>${fieldName(path)}</td><td>${states[path]||"Not yet verified"}${record.publication?.fieldVerification?.[path]?.verifiedAt?html`<div className="sub">${text(record.publication.fieldVerification[path].verifiedAt).slice(0,10)}</div>`:null}</td>${value?html`<td><input type="checkbox" checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${"Verify "+fieldName(path)}/></td>`:null}</tr>`)}</tbody></table></div><small>Statuses describe the last saved version; changed values become stale on the server unless attested again. Only check fields you have actually confirmed.</small>`:null}
     ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
-function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast,openAircraft,initialSection}){
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -1495,7 +1499,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
-      <${VerificationEvidenceEditor} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+      <${VerificationEvidenceEditor} record=${rec} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -1727,7 +1731,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
     </${Modal}>`:null}
 
 
-    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
 
 
     ${rateEdit?html`<${Modal} title=${rateEdit.id?"Edit Negotiated Hotel Rate":"Create Negotiated Hotel Rate"} onClose=${()=>{setRateEdit(null);setRateLookupResults([])}} actions=${html`<button className="btn" onClick=${()=>{setRateEdit(null);setRateLookupResults([])}}>Cancel</button><button className="btn primary" onClick=${saveRate}>${rateEdit.id?"Save Changes":"Create Rate"}</button>`}><div className="formgrid three"><${Field} label="Display name" value=${rateEdit.displayName} onChange=${v=>setRateEdit(x=>({...x,displayName:v}))}/><${Field} label="Rate access code (RAC)" value=${rateEdit.rateAccessCode} disabled=${Boolean(rateEdit.id)} onChange=${v=>setRateEdit(x=>({...x,rateAccessCode:v.toUpperCase()}))} help=${rateEdit.id?"The rate access code cannot be changed after creation.":"Provided by the hotel/chain."}/><${Field} label="Scope" type="select" value=${rateEdit.scope} options=${[{value:"accommodations",label:"Specific accommodations"},{value:"chain",label:"Hotel chain"}]} onChange=${v=>setRateEdit(x=>({...x,scope:v,chainId:v==="chain"?x.chainId:"",accommodationIds:v==="accommodations"?x.accommodationIds:[]}))}/></div>
@@ -1798,7 +1802,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -2675,7 +2679,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   </div>`;
   const renderAudit=()=>html`<div className="card panel">
     <div className="paneltitle">Property Verification</div>
-    <${VerificationEvidenceEditor} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+    <${VerificationEvidenceEditor} record=${rec} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
     ${auditError?html`<div className="notice bad">${employeeErrorMessage(auditError)}</div>`:null}
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${x.agentName||"—"}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
