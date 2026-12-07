@@ -560,7 +560,8 @@ async function getIncomingRelations(type,id){
   if(!reference){tasks.push(select("inventory_master_entities",{select:"id,public_id,entity_type,code,name,parent_entity_id,supplier_entity_id",parent_entity_id:qeq(id),limit:"3000"}),select("inventory_master_entities",{select:"id,public_id,entity_type,code,name,parent_entity_id,supplier_entity_id",supplier_entity_id:qeq(id),limit:"3000"}));
     tasks.push(select("inventory_master_entities",{select:"id,public_id,entity_type,code,name",or:`(details->>countryId.eq.${id},details->>stateId.eq.${id},details->>regionId.eq.${id},details->>destinationId.eq.${id},details->>cityId.eq.${id},details->>areaId.eq.${id},details->>brandId.eq.${id})`,limit:"3000"}));}
   const [relations,children=[],supplied=[],geographic=[]]=await Promise.all(tasks);
-  return {relations,children,supplied,geographic};
+  const aircraft=type==="MANUFACTURER"?(await selectAllPaged("travel_info_aircraft",{select:"id,airline_code,aircraft_code,aircraft_name,status,active",manufacturer_id:qeq(id),order:"airline_code.asc,aircraft_code.asc,id.asc"})).map(row=>({id:row.id,entityType:"AIRCRAFT",code:[row.airline_code,row.aircraft_code].filter(Boolean).join(" "),name:row.aircraft_name,status:row.status,active:row.active!==false})):undefined;
+  return {relations,children,supplied,geographic,...(aircraft?{aircraft}:{})};
 }
 const TRANSLATABLE_INVENTORY_FIELDS=["title","eyebrow","shortDescription","fullDescription","importantInformation","seoTitle","seoDescription","highlights","included","notIncluded"];
 function inventoryTranslationError(message){const error=new Error("INVENTORY_TRANSLATION_FAILED");error.publicMessage=message;return error}
