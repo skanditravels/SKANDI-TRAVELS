@@ -686,9 +686,17 @@ function groupedInventoryFields(type,section,fields){
   if(remaining.size)groups.push({title:groups.length?"Additional details":section==="commercial"?"Pricing":section==="operations"?"Operating rules":"Details",fields:[...remaining.values()]});
   return groups;
 }
+function packageDurationPreview(start,end){
+  if(!start||!end||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!/^\d{4}-\d{2}-\d{2}$/.test(end))return null;
+  const a=Date.parse(start+"T00:00:00Z"),b=Date.parse(end+"T00:00:00Z");
+  if(!Number.isFinite(a)||!Number.isFinite(b)||b<a||new Date(a).toISOString().slice(0,10)!==start||new Date(b).toISOString().slice(0,10)!==end)return null;
+  const nights=(b-a)/86400000;
+  return {numberOfDays:nights+1,numberOfNights:nights};
+}
 function ExplicitSchemaEditor({type,section,record,update,records}){
   const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path));
   const groups=groupedInventoryFields(type,section,fields);
+  const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
   const [selected,setSelected]=useState("");
   const active=groups.find(group=>group.title===selected)||groups[0];
   if(!active)return html`<p className="smartempty">No standard fields for this record type.</p>`;
@@ -697,7 +705,7 @@ function ExplicitSchemaEditor({type,section,record,update,records}){
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
     </div>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>field.type==="repeat"
+      <div className="formgrid three">${active.fields.map(field=>duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
         :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`)}</div>
     </fieldset>
