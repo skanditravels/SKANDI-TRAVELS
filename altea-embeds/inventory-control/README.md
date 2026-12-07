@@ -1,5 +1,16 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-07 — Category and field upgrade, fifth implementation batch (review branch)
+
+Property Director supports explicit infant maxima and optional permitted adult/child/infant combinations per physical room, with independent total-capacity limits. The backend rejects invalid or duplicate combinations and checks them again if room capacity changes. Infants count toward the explicitly entered total for these combinations; supplier occupancy rules and actual offers remain authoritative. Room type selection preserves existing nonstandard values. No existing room is bulk-modified.
+
+Car rental records expose a vehicle-model relationship, and own SKANDI transfer records may inherit a missing vehicle type from the linked active model. Service-specific capacity, luggage, accessibility and provider-guaranteed make/model are never inferred. Aircraft Studio offers a manufacturer reference selector that loads the classified record on demand, retaining the existing manufacturer text field and manual entry. The live aircraft table has no manufacturer ID column, so this selector is deliberately a name-based reference, not a permanent FK. A durable link and automatic propagation remain outstanding.
+
+Staff ranking selects the latest active valid catalog entry by update date and ID, in line with the public view's precedence. ALTEA itinerary suggestions now use category-specific data completeness as a tie-breaker after airport/destination relevance and established catalog tier. No public tier priority or provider availability changes; no fabricated commercial or engagement scores. Added tests for room combinations, vehicle-reference defaults and current catalog precedence/completeness. No schema, permissions, records or Wix changes.
+
+Fourth batch build and regression checks passed. Fifth batch requires its own CI. Outstanding: persistent aircraft manufacturer linkage; complete room/rate-plan and supplier integration; activation of commercial and schedule planning rules through verified booking/finance/staffing contracts; mandatory publication gates and field-level verification. No production deployment has occurred.
+
+
 ## 2026-12-07 — Category and field upgrade, fourth implementation batch (review branch)
 
 Airline fare families support stable, staff-assigned codes in the existing array-format ticketTypesJson records. Baggage records may link to those codes; linked names are derived at save, missing links and duplicate codes are rejected. Existing nested and narrative fare structures remain intact; no unverified bulk conversion or marketing-name matching is performed. Structured baggage allowance authoring supports not included, unknown, piece-based and total-weight models, per-piece limits, numeric dimensions and exception notes. The existing legacy passenger-facing baggage strings are derived only when staff opt in to numeric authoring; existing unstructured guidance and other fare content are preserved. The provider offer and operating-carrier ticket rules remain authoritative for bookings. Boarding rows can be reordered with explicit sequential order.
