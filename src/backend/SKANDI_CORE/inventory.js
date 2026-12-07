@@ -12,6 +12,7 @@ import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
+import { validateCommercialRuleDraft, validateOperationalRuleDraft } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -1601,6 +1602,13 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
   validateInventoryFields(bundle.record,previous||{});
+  // Only validate new/changed planning rules; legacy data is not rewritten.
+  const changedDraft=section=>JSON.stringify(bundle.record?.[section]?.ruleDraft??null)!==JSON.stringify(previous?.[section]?.ruleDraft??null);
+  if(changedDraft("commercial")||changedDraft("operations")){
+    if(!SELLABLE_TYPES.has(type))throw new Error("Commercial and operating drafts require a sellable inventory record.");
+    if(changedDraft("commercial"))validateCommercialRuleDraft(bundle.record?.commercial?.ruleDraft);
+    if(changedDraft("operations"))validateOperationalRuleDraft(bundle.record?.operations?.ruleDraft,type);
+  }
   let validated=bundle;
   if(bundle.verification!=null||bundle.record?.publication?.verification!==undefined||previous?.publication?.verification!==undefined){
     validated={...bundle,record:applyInventoryVerification(bundle.record,previous,bundle.verification,session)};
