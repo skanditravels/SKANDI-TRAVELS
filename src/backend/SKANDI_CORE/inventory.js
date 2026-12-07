@@ -1567,6 +1567,28 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
   throw new Error("INVENTORY_RECORD_TYPE_UNSUPPORTED");
 }
 
+function applyInventoryVerification(record,previous,request,session){
+  const publication={...object(record.publication)};
+  delete publication.verification;
+  const old=object(previous?.publication).verification;
+  if(old&&typeof old==="object")publication.verification=old;
+  if(request!=null){
+    const evidence=object(request),sourceType=upper(evidence.sourceType,80);
+    if(!["OFFICIAL_WEBSITE","DIRECT_CONTRACT","PROVIDER_RECORD","PHONE_CONFIRMATION","OTHER"].includes(sourceType))throw new Error("Choose a verification source.");
+    const sourceUrl=clean(evidence.sourceUrl,2000),scope=clean(evidence.scope,2000),notes=clean(evidence.notes,4000);
+    if(!scope)throw new Error("Describe which inventory information was checked.");
+    if(sourceType==="OFFICIAL_WEBSITE"&&!sourceUrl)throw new Error("Enter the official source URL.");
+    if(!sourceUrl&&!notes)throw new Error("Provide a verification reference or notes.");
+    if(sourceUrl){
+      let url;try{url=new URL(sourceUrl)}catch(_){}
+      if(!url||!["https:","http:"].includes(url.protocol)||url.username||url.password)throw new Error("Enter a valid verification source URL.");
+    }
+    const agentId=actorId(session);
+    if(!agentId)throw new Error("An authenticated staff identity is required to record verification.");
+    publication.verification={sourceType,sourceUrl,scope,notes,verifiedAt:new Date().toISOString(),verifiedBy:agentId,kind:"STAFF_ATTESTATION"};
+  }
+  return {...record,publication};
+}
 export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={}){
   const session=await requireInventoryAccess({write:true});
   const bundle=object(input.bundle||input);
@@ -1580,12 +1602,15 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   const previous=rollback.primary;
   validateInventoryFields(bundle.record,previous||{});
   let validated=bundle;
+  if(bundle.verification!=null||bundle.record?.publication?.verification!==undefined||previous?.publication?.verification!==undefined){
+    validated={...bundle,record:applyInventoryVerification(bundle.record,previous,bundle.verification,session)};
+  }
   if(isReference){
-    const record=bundle.record;
+    const record=validated.record;
     const supplier=previous?.payload?.duffel;
     // Ordinary edits use the last confirmed supplier snapshot, even when
     // staff opened the record before another session refreshed its supplier.
-    validated={...bundle,record:!supplierRefresh&&supplier?{
+    validated={...validated,record:!supplierRefresh&&supplier?{
       ...record,source:previous.source,sourceReference:previous.source_reference,
       payload:{...object(record.payload),duffel:supplier}
     }:record};
@@ -1619,7 +1644,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
       }
     }
     await audit(session,"INVENTORY_BUNDLE_SAVED",record.sourceTable,record.id,`${type} ${record.code} saved.`,{
-      status:record.status,catalogType:catalog?.catalogType||"NONE"
+      status:record.status,catalogType:catalog?.catalogType||"NONE",...(bundle.verification!=null?{verification:object(record.publication).verification}: {})
     });
 
     return{ok:true,bundle:{...savedBundle,catalog},reparented:bundle.reparentChildren||[]};
