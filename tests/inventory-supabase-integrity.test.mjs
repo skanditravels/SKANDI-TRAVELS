@@ -210,3 +210,27 @@ test('new supplier fields validate changed inputs without rewriting legacy facts
  assert.throws(()=>ctx.validate({entityType:'AIRLINE',code:'SK',details:{ticketingPrefix:'ABC'}},{}),/three digits/);
  assert.throws(()=>ctx.validate({entityType:'CAR_RENTAL',code:'RENT',details:{acrissCode:'INVALID'}},{}),/four-letter/);
 });
+
+test('corporate ownership metadata rejects invalid percentages and dates',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validateOwnershipMetadata')+'\nthis.validate=validateOwnershipMetadata',ctx);
+ assert.doesNotThrow(()=>ctx.validate({ownershipPercent:51.5,effectiveFrom:'2026-01-01',effectiveTo:'2026-12-31'}));
+ assert.throws(()=>ctx.validate({ownershipPercent:101}),/between 0 and 100/);
+ assert.throws(()=>ctx.validate({effectiveFrom:'2026-02-30'}),/valid ownership effective date/);
+ assert.throws(()=>ctx.validate({effectiveFrom:'2026-05-01',effectiveTo:'2026-04-01'}),/cannot precede/);
+});
+test('corporate ownership traversal rejects cycles',async()=>{
+ const links={parent:[{target_entity_id:'grandparent'}],grandparent:[{target_entity_id:'child'}]};
+ const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async(_table,query)=>links[query.source_entity_id.slice(3)]||[]});
+ vm.runInContext(functionCode('assertNoCorporateOwnershipCycle')+'\nthis.validate=assertNoCorporateOwnershipCycle',ctx);
+ await assert.rejects(()=>ctx.validate('child','parent'),/circular/);
+ await assert.doesNotReject(()=>ctx.validate('unrelated','parent'));
+});
+test('package components allow distinct records of the same type, never repeated identical targets',async()=>{
+ const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async()=>[],REFERENCE_TYPES:new Set(),HIERARCHY_RELATIONS:{HOTEL:['HOTEL'],COUNTRY:['COUNTRY']},resolveCanonicalReference:async(id,types)=>({id,entityType:types[0],details:{}})});
+ vm.runInContext([functionCode('multipleInventoryRelations'),functionCode('validateHierarchyRelations'),'this.validate=validateHierarchyRelations'].join('\n'),ctx);
+ const link=(type,id)=>({relationType:type,targetEntityId:id});
+ await assert.doesNotReject(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('HOTEL','h1'),link('HOTEL','h2')]}));
+ await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('HOTEL','h1'),link('HOTEL','h1')]}),/same related record/);
+ await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('COUNTRY','c1'),link('COUNTRY','c2')]}),/Only one/);
+});
