@@ -11,6 +11,7 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
+import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -2107,7 +2108,10 @@ async function aircraftBundle(id){
     viewIds.length?select("travel_info_aircraft_hotspots",{select:"*",view_id:`in.(${viewIds.join(",")})`,order:"sort_order.asc"}):[],
     sceneIds.length?select("travel_info_aircraft_scene_hotspots",{select:"*",scene_id:`in.(${sceneIds.join(",")})`,order:"sort_order.asc"}):[]
   ]);
-  return{aircraft:normalizeAircraft(a),cabins:cabins.map(normalizeCabin),views,hotspots,scenes,sceneHotspots};
+  const seatReconciliation=reconcileAircraftSeats(a,cabins);
+  const aircraft=normalizeAircraft(a);
+  if(seatReconciliation.reconciled)aircraft.configuration=seatReconciliation.configuration;
+  return{aircraft,cabins:cabins.map(normalizeCabin),views,hotspots,scenes,sceneHotspots,seatReconciliation};
 }
 export async function getAircraftBootstrapCore(){
   await requireInventoryAccess();
@@ -2166,6 +2170,13 @@ export async function saveAircraftCore(input={}){
     sort_order:nullableNumber(a.sortOrder??a.sort_order,{integer:true,min:0})??100,
     source:clean(a.source||"INVENTORY_CONTROL",120),source_reference:clean(a.sourceReference??a.source_reference,500)||null
   };
+  if(id){
+    const cabins=await selectAllPaged("travel_info_aircraft_cabins",{select:"cabin_name,seat_count,active",aircraft_id:qeq(id),order:"id.asc"});
+    const seats=reconcileAircraftSeats(body,cabins);
+    // Preserve the verified total and existing summary if data is incomplete.
+    // A matching active cabin count is the only automatic overwrite.
+    body.configuration=seats.reconciled?seats.configuration:object(current.configuration);
+  }
   if(body.default_cabin_code&&upper(current.default_cabin_code,80)!==body.default_cabin_code){
     const cabin=id?(await select("travel_info_aircraft_cabins",{select:"id",aircraft_id:qeq(id),cabin_code:qeq(body.default_cabin_code),limit:"1"}))[0]:null;
     if(!cabin)throw new Error("Choose a default cabin belonging to this aircraft.");
