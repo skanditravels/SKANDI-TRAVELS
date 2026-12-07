@@ -358,7 +358,7 @@ function normalizeAircraft(row={}){
   return{
     id:clean(row.id,80),airlineId:clean(row.airline_id,120),airlineCode:upper(row.airline_code,8),
     aircraftCode:upper(row.aircraft_code,80),aircraftName:clean(row.aircraft_name,240),
-    manufacturer:clean(row.manufacturer,160),family:clean(row.family,160),variant:clean(row.variant,160),
+    manufacturerId:clean(row.manufacturer_id,80),manufacturer:clean(row.manufacturer,160),family:clean(row.family,160),variant:clean(row.variant,160),
     totalSeats:nullableNumber(row.total_seats,{integer:true,min:0}),configuration:object(row.configuration),
     displayTitle:clean(row.display_title,300),displaySummary:clean(row.display_summary,12000),
     heroImageUrl:clean(row.hero_image_url,2000),exteriorImageUrl:clean(row.exterior_image_url,2000),
@@ -494,7 +494,7 @@ export async function getInventoryBootstrapCore(input={}){
     "aircraftConfigurationsJson","source","source_reference"
   ].join(",");
   const aircraftBootstrapSelect=[
-    "id","airline_id","airline_code","aircraft_code","aircraft_name","manufacturer",
+    "id","airline_id","airline_code","aircraft_code","aircraft_name","manufacturer","manufacturer_id",
     "family","variant","total_seats","hero_image_url","seatmap_image_url","status",
     "customer_visible","staff_visible","active","sort_order","source","source_reference",
     "created_at","updated_at"
@@ -2215,11 +2215,22 @@ export async function getAircraftRecordCore(input={}){
   const bundle=await aircraftBundle(id);if(!bundle)throw new Error("AIRCRAFT_NOT_FOUND");
   return{ok:true,...bundle};
 }
+async function resolveAircraftManufacturer(a,current){
+  const explicit=Object.prototype.hasOwnProperty.call(a,"manufacturerId")||Object.prototype.hasOwnProperty.call(a,"manufacturer_id");
+  const id=clean(explicit?(a.manufacturerId??a.manufacturer_id):current.manufacturer_id,80);
+  const legacyName=clean(a.manufacturer??current.manufacturer,160)||null;
+  if(!id)return {manufacturer_id:null,manufacturer:legacyName};
+  if(!isUuid(id))throw new Error("Choose a valid aircraft manufacturer reference.");
+  const row=(await select("inventory_master_entities",{select:"id,name,entity_type,active,details",id:qeq(id),limit:"1"}))[0];
+  if(!row||row.entity_type!=="MANUFACTURER"||row.details?.manufacturerType!=="AIRCRAFT"||(row.active===false&&id!==clean(current.manufacturer_id,80)))throw new Error("Choose an existing active aircraft manufacturer.");
+  return {manufacturer_id:row.id,manufacturer:row.name};
+}
 export async function saveAircraftCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const a=object(input.aircraft||input),id=clean(a.id,80);
   const current=id?(await select("travel_info_aircraft",{select:"*",id:qeq(id),limit:"1"}))[0]||{}:{};
   if(id&&!current.id)throw new Error("Aircraft record was not found.");
+  const manufacturer=await resolveAircraftManufacturer(a,current);
   const resolvedAssets=await resolveAircraftAssetFields(a,current);
   const airlineId=clean(a.airlineId??a.airline_id,120);let airlineCode=upper(a.airlineCode??a.airline_code,8);
   if(!id||airlineId!==clean(current.airline_id,120)||airlineCode!==upper(current.airline_code,8)){
@@ -2231,7 +2242,7 @@ export async function saveAircraftCore(input={}){
   if(!airlineId||!airlineCode||!code||!name)throw new Error("AIRCRAFT_REQUIRED_FIELDS_MISSING");
   const body={
     airline_id:airlineId,airline_code:airlineCode,aircraft_code:code,aircraft_name:name,
-    manufacturer:clean(a.manufacturer,160)||null,family:clean(a.family,160)||null,variant:clean(a.variant,160)||null,
+    ...manufacturer,family:clean(a.family,160)||null,variant:clean(a.variant,160)||null,
     total_seats:nullableNumber(a.totalSeats??a.total_seats,{integer:true,min:0}),
     configuration:object(a.configuration),display_title:clean(a.displayTitle??a.display_title,300)||null,
     display_summary:clean(a.displaySummary??a.display_summary,12000)||null,
