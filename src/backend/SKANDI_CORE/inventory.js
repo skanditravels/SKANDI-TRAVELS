@@ -679,6 +679,18 @@ function inheritMissing(target,source,keys){
     }
   }
 }
+function fixedPackageDuration(start,end){
+  if(!start||!end)return null;
+  const parseDate=value=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value)))throw new Error("Enter valid package dates.");
+    const time=Date.parse(value+"T00:00:00Z");
+    if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==value)throw new Error("Enter valid package dates.");
+    return time;
+  };
+  const nights=(parseDate(end)-parseDate(start))/86400000;
+  if(nights<0)throw new Error("Package end date cannot precede its start date.");
+  return {numberOfDays:nights+1,numberOfNights:nights};
+}
 async function canonicalizeMasterRecord(input={}){
   const record={...input,details:{...object(input.details)},commercial:{...object(input.commercial)},operations:{...object(input.operations)},seo:{...object(input.seo)},publication:{...object(input.publication)},payload:{...object(input.payload)}};
   const type=upper(record.entityType||record.entity_type,40);
@@ -715,6 +727,9 @@ async function canonicalizeMasterRecord(input={}){
   if(type==="PARTNER_TICKET"&&d.duration===undefined&&d.durationMinutes!==undefined){
     d.duration=d.durationMinutes;
     delete d.durationMinutes;
+  }
+  if(type==="PACKAGE"&&d.startDate&&d.endDate){
+    Object.assign(d,fixedPackageDuration(d.startDate,d.endDate));
   }
   if(type==="PACKAGE"&&record.operations.bookingFlow===undefined&&d.bookingFlow!==undefined){
     record.operations.bookingFlow=d.bookingFlow;
@@ -795,9 +810,32 @@ async function canonicalizeMasterRecord(input={}){
 
   return record;
 }
+function validatePhysicalRooms(details,old){
+  if(!Array.isArray(details.rooms))return;
+  const previous=Array.isArray(old.rooms)?old.rooms:[];
+  for(const room of details.rooms){
+    if(!room||typeof room!=="object"||Array.isArray(room))continue;
+    const prior=previous.find(r=>room.id?r?.id===room.id:room.code&&r?.code===room.code)||{};
+    const fields=["adults","children","infants","maxGuests","sizeSqm"];
+    const changed=fields.filter(key=>JSON.stringify(room[key]??null)!==JSON.stringify(prior[key]??null));
+    if(!changed.length)continue;
+    for(const key of changed){
+      const raw=room[key];
+      if(raw==null||raw==="")continue;
+      const value=Number(raw);
+      if(!Number.isFinite(value)||value<0||(key!=="sizeSqm"&&!Number.isInteger(value))||(key==="maxGuests"&&value<1))throw new Error("Room occupancy must use valid whole numbers and room area must be non-negative.");
+    }
+    if(changed.some(key=>key!=="sizeSqm")&&room.maxGuests!=null&&room.maxGuests!==""){
+      for(const key of ["adults","children","infants"]){
+        if(room[key]!=null&&room[key]!==""&&Number(room[key])>Number(room.maxGuests))throw new Error("A room passenger-category maximum cannot exceed the total occupancy limit.");
+      }
+    }
+  }
+}
 function validateInventoryFields(record,previous={}){
   const type=upper(record.entityType,40), details=object(record.details);
   const old=object(previous.details||previous.inventory_details);
+  if(type==="HOTEL")validatePhysicalRooms(details,old);
   const code=upper(record.code,180), previousCode=upper(previous.code??previous.iata??previous.iataCode,180);
   if(code!==previousCode){
     if(type==="AIRPORT"&&!/^[A-Z]{3}$/.test(code))throw new Error("Enter a three-letter airport IATA code.");
