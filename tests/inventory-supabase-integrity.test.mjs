@@ -234,3 +234,22 @@ test('package components allow distinct records of the same type, never repeated
  await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('HOTEL','h1'),link('HOTEL','h1')]}),/same related record/);
  await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('COUNTRY','c1'),link('COUNTRY','c2')]}),/Only one/);
 });
+
+test('verification evidence preserves server-owned identity and time on ordinary saves',()=>{
+ const ctx=vm.createContext({...base,URL,actorId:session=>session?.profile?.id||null});
+ vm.runInContext(functionCode('applyInventoryVerification')+'\nthis.apply=applyInventoryVerification',ctx);
+ const previous={publication:{verification:{verifiedAt:'2026-01-01',verifiedBy:'old'}}};
+ const spoofed={publication:{reviewStatus:'APPROVED',verification:{verifiedAt:'fake',verifiedBy:'fake'}}};
+ const unchanged=ctx.apply(spoofed,previous,null,{});
+ assert.equal(unchanged.publication.verification.verifiedBy,'old');
+ assert.equal(unchanged.publication.reviewStatus,'APPROVED');
+ assert.equal(ctx.apply(spoofed,null,null,{}).publication.verification,undefined);
+ const evidence={sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test/info',scope:'Check-in time',verifiedAt:'fake',verifiedBy:'fake'};
+ const record=ctx.apply(spoofed,previous,evidence,{profile:{id:'agent'}});
+ assert.equal(record.publication.verification.verifiedBy,'agent');
+ assert.notEqual(record.publication.verification.verifiedAt,'fake');
+ assert.equal(record.publication.verification.kind,'STAFF_ATTESTATION');
+ assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:''},{profile:{id:'agent'}}),/official source URL/);
+ assert.throws(()=>ctx.apply({},null,evidence,{}),/authenticated staff identity/);
+ assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:'javascript:alert(1)'},{profile:{id:'agent'}}),/valid verification source URL/);
+});
