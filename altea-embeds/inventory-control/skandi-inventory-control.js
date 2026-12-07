@@ -159,11 +159,14 @@ const RELATION_TYPES=[
 function allowedHierarchyTypes(type){
   if(GEOGRAPHY.includes(type))return GEOGRAPHY.slice(0,GEOGRAPHY.indexOf(type));
   if(type==="BRAND")return ["COUNTRY","HOTEL_GROUP","CORPORATE_GROUP","AIRLINE_GROUP","MANUFACTURER"];
-  if(COMPANY_TYPES.includes(type))return ["COUNTRY","CORPORATE_GROUP"].filter(t=>t!==type);
+  if(COMPANY_TYPES.includes(type))return ["COUNTRY","CORPORATE_GROUP"];
   if(type==="VEHICLE_MODEL")return ["MANUFACTURER","COUNTRY"];
   if(REFERENCE_LOCATIONS.includes(type))return [...GEOGRAPHY,"AIRPORT"];
   if(type==="AIRLINE")return ["BOOKING_SUPPLIER","AIRLINE_GROUP","BRAND","COUNTRY","CITY","AIRPORT"];
   if(type==="AIRPORT")return ["CITY","COUNTRY","AIRLINE"];
+  if(type==="HOTEL")return [...GEOGRAPHY,"AIRPORT","BOOKING_SUPPLIER","BRAND","HOTEL_GROUP","CHAIN"];
+  if(type==="TRANSFER")return [...GEOGRAPHY,"AIRPORT","BOOKING_SUPPLIER","BRAND","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","RAIL_OPERATOR","ANCILLARY"];
+  if(["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type))return [...GEOGRAPHY,"BOOKING_SUPPLIER","BRAND","POINT_OF_INTEREST","PORT_TERMINAL","ANCILLARY"];
   return RELATION_TYPES.map(x=>x.value).filter(kind=>!["CHAIN","AIRLINE_GROUP"].includes(kind));
 }
 function hydrateHierarchy(bundle,records){
@@ -190,11 +193,22 @@ function withHierarchyEdit(old,relations){
   }
   return {...old,record:rec,relations};
 }
+function multipleInventoryRelations(type,kind){
+  if(type==="PACKAGE")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","ANCILLARY"].includes(kind);
+  if(type==="ANCILLARY")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","AIRLINE"].includes(kind);
+  if(type==="AIRPORT"&&kind==="AIRLINE")return true;
+  return false;
+}
+function ownershipRelation(type,kind){
+  return (["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"].includes(type)&&kind==="CORPORATE_GROUP")||
+    (type==="BRAND"&&["HOTEL_GROUP","AIRLINE_GROUP"].includes(kind));
+}
 function RelationPanel({draft,setDraft,records=[]}){
   const record=draft.record||{}, rows=(draft.relations||[]).map(normalizeRelation);
   const used=new Set(rows.filter(r=>r.active!==false).map(r=>r.relationType));
   const allowed=new Set(allowedHierarchyTypes(record.entityType));
-  const options=RELATION_TYPES.filter(r=>allowed.has(r.value)&&!used.has(r.value));
+  const canRepeat=kind=>multipleInventoryRelations(record.entityType,kind);
+  const options=RELATION_TYPES.filter(r=>allowed.has(r.value)&&(!used.has(r.value)||canRepeat(r.value)));
   const refs=records.filter(r=>r.id!==record.id);
   const rank=Object.fromEntries(GEOGRAPHY.map((type,index)=>[type,GEOGRAPHY.length-index]));
   function compatible(target){
@@ -210,11 +224,12 @@ function RelationPanel({draft,setDraft,records=[]}){
   const incoming=draft.incoming||{},linked=new Map();
   for(const rel of incoming.relations||[]){const id=rel.source_entity_id||rel.source_record_id;const match=records.find(x=>x.id===id);if(match)linked.set(`${match.entityType}:${match.id}`,{record:match,reason:rel.relation_type})}
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
-  return html`<div><div className="notice">A booking supplier is the contracted company. A brand is the customer-facing name. An airline group records corporate ownership. Link each separately where it applies.</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
+  return html`<div><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
   ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";return html`<div className="relitem"><div className="formgrid three">
-  <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&!used.has(x.value))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:""})}/>
-  <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||compatible(x))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
-  <button className="btn danger" onClick=${()=>setDraft(old=>withHierarchyEdit(old,(old.relations||[]).filter((_,n)=>n!==i)))}>Remove</button></div></div>`}):html`<div className="empty">No related inventory assigned.</div>`}
+  <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
+  <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
+  <button className="btn danger" onClick=${()=>setDraft(old=>withHierarchyEdit(old,(old.relations||[]).filter((_,n)=>n!==i)))}>Remove</button></div>
+  ${ownershipRelation(record.entityType,row.relationType)?html`<div className="formgrid three"><${Field} label="Ownership percentage (if verified)" type="number" min=${0} max=${100} step=${0.01} value=${row.payload?.ownershipPercent??""} onChange=${v=>change(i,{payload:{...(row.payload||{}),ownershipPercent:v}})}/><${Field} label="Ownership effective from" type="date" value=${row.payload?.effectiveFrom||""} onChange=${v=>change(i,{payload:{...(row.payload||{}),effectiveFrom:v}})}/><${Field} label="Ownership effective to" type="date" value=${row.payload?.effectiveTo||""} onChange=${v=>change(i,{payload:{...(row.payload||{}),effectiveTo:v}})} help="Historical date metadata; remove the current link when ownership ends."/></div>`:null}</div>`}):html`<div className="empty">No related inventory assigned.</div>`}
   <div className="sectiontitle">Used as related inventory by</div>${[...linked.values()].length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Type</th><th>Record</th><th>Relationship</th></tr></thead><tbody>${[...linked.values()].map(({record:r,reason})=>html`<tr><td>${r.entityType}</td><td>${r.name} ${r.code?`(${r.code})`:""}</td><td>${reason}</td></tr>`)}</tbody></table></div>`:html`<div className="empty">No incoming relationships found.</div>`}</div>`;
 }
 
@@ -1266,7 +1281,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
   const catalog=draft.catalog||{catalogType:"NONE",partnerTier:"",searchable:false,featured:false,homepageFeatured:false,searchPriority:rec.sortPriority||100,searchKeywords:[],marketCodes:["ALL"],salesChannels:["WEB"],publicLabel:"",badge:"",validFrom:"",validTo:"",notes:"",active:true};
   const setCatalog=(k,v)=>setDraft(d=>({...d,catalog:{...(d.catalog||catalog),...(k==="partnerTier"&&v?{catalogType:"SKANDI_COLLECTION"}:{}),[k]:v}}));
   const geoIndex=GEOGRAPHY.indexOf(rec.entityType);
-  const legalParents=geoIndex===0?[]:geoIndex>0?GEOGRAPHY.slice(0,geoIndex):SELLABLE.has(rec.entityType)?GEOGRAPHY:[];
+  const legalParents=geoIndex===0?[]:geoIndex>0?GEOGRAPHY.slice(0,geoIndex):SELLABLE.has(rec.entityType)||REFERENCE_LOCATIONS.includes(rec.entityType)?GEOGRAPHY:[];
   const parentOptions=refs.filter(item=>item.id!==rec.id&&(legalParents.includes(item.entityType)||item.id===rec.parentEntityId))
     .map(item=>({value:item.id,label:`${item.name} · ${prettyKey(item.entityType)}`}));
   function setParent(id){
