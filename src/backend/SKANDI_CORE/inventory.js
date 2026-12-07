@@ -14,6 +14,7 @@ import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft } from "backend/SKANDI_CORE/inventoryRuleDraft";
+import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -540,6 +541,8 @@ export async function getInventoryBootstrapCore(input={}){
       permissionKeys:array(session.permissionKeys),allowedApps:array(session.allowedApps)
     },
     languages,records,catalog,sourceRegistry:sources,
+    verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
+    publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
     // still receive the complete source row through INVENTORY_V9_GET_RECORD.
     airlines:airlinesRaw.map(row=>normalizeAirline(row,false)),aircraft:aircraftRaw.map(normalizeAircraft),
@@ -597,7 +600,7 @@ async function getMasterBundle(id){
     getIncomingRelations(upper(row.entity_type,40),id)
   ]);
   const record=await publicationDefaults(normalizeMaster(row),{localizedContent:localized,media});
-  return{record,localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null};
+  return{record:decorateFieldVerification(record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null};
 }
 async function getReferenceBundle(type,id){
   const isAirline=type==="AIRLINE";
@@ -614,7 +617,7 @@ async function getReferenceBundle(type,id){
   });
   const localizedContent=array(raw.localized_content);
   const media=referenceInventoryMedia(raw);
-  return{record:await publicationDefaults(record,{localizedContent,media}),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null};
+  return{record:decorateFieldVerification(await publicationDefaults(record,{localizedContent,media})),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null};
 }
 
 export async function getInventoryRecordCore(input={}){
@@ -1547,7 +1550,7 @@ function applyVehicleReferenceDefaults(record,model){
   if(type==="TRANSFER"&&typeof m.vehicleType==="string"&&m.vehicleType.trim())inheritMissing(d,m,["vehicleType"]);
   return {...record,details:d};
 }
-async function savePrimary(session,bundle,referenceBase,existingMedia){
+async function savePrimary(session,bundle,referenceBase,existingMedia,previousPrimary){
   let r=object(bundle.record);const type=upper(r.entityType||r.entity_type,40);
   if(type==="TRANSFER"&&upper(r.source,120)==="SKANDI"&&Array.isArray(bundle.relations)){
     const linked=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="VEHICLE_MODEL"&&row.active!==false);
@@ -1557,7 +1560,9 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
     }
   }
   if(MASTER_TYPES.has(type)){
-    const canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,existingMedia);
+    let canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,existingMedia);
+    canonical=applyFieldVerification(canonical,previousPrimary,bundle.verification);
+    enforcePublicationEvidence(canonical,previousPrimary);
     await assertUniqueMaster(canonical);await assertNoHierarchyCycle(canonical);
     const id=clean(canonical.id,80),body=masterBody(canonical,session);
     if(id){
@@ -1573,7 +1578,7 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
     const isAirline=type==="AIRLINE",table=isAirline?"travel_info_airlines":"travel_info_airports";
     const id=clean(r.id,100)||(isAirline?randomUUID():"");
     const raw={...r,id,details:isAirline?reconcileAirlineGuide(object(r.details),referenceBase||{}):r.details,localizedContent:bundle.localizedContent,media:bundle.media};
-    const record=await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,existingMedia);
+    const record=applyFieldVerification(await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,existingMedia),previousPrimary,bundle.verification);
     const preCatalog=bundle.catalog?normalizeCatalog(bundle.catalog):null;
     const body=referenceBody(type,record,preCatalog);
     if(Array.isArray(record.media)){
@@ -1681,7 +1686,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   try{
     // One public server operation owns the complete save. If a later child/catalog
     // write fails, the previous state is restored before the error returns.
-    record=await savePrimary(session,validated,isReference?previous:null,isReference?previous?.media_assets:rollback.media);
+    record=await savePrimary(session,validated,isReference?previous:null,isReference?previous?.media_assets:rollback.media,previous);
     const normalizedBundle={...validated,record};
     const catalog=MASTER_TYPES.has(type)
       ? await syncMasterChildren(session,record,normalizedBundle)
