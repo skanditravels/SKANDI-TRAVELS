@@ -15,6 +15,7 @@ import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfigur
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence } from "backend/SKANDI_CORE/inventoryFieldVerification";
+import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -1647,6 +1648,10 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
   validateInventoryFields(bundle.record,previous||{});
+  if(type==="HOTEL"){
+    validateHotelDistributionLinks(object(bundle.record.details),object(previous?.details));
+    validateHotelRatePlans(object(bundle.record.details),object(bundle.record.commercial),object(previous?.details),object(previous?.commercial));
+  }
   // Only validate new/changed planning rules; legacy data is not rewritten.
   const changedDraft=section=>JSON.stringify(bundle.record?.[section]?.ruleDraft??null)!==JSON.stringify(previous?.[section]?.ruleDraft??null);
   if(changedDraft("commercial")||changedDraft("operations")){
