@@ -7,6 +7,7 @@
 // mutation, provider secrets, supplier costs or operational fields live here.
 
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
+import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { currentMember } from "wix-members-backend";
 import { rpcRequest, restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -426,7 +427,19 @@ export async function getPublicTravelInfoAircraftCore(input = {}) {
     viewIds.length ? select("travel_info_aircraft_hotspots", { select: "id,view_id,hotspot_code,label,title,description,x,y,action,focus_x,focus_y,focus_zoom,target_cabin_code,thumbnail_url,active,sort_order", view_id: `in.(${viewIds.join(",")})`, active: ACTIVE, order: "sort_order.asc", limit: "5000" }) : [],
     sceneIds.length ? select("travel_info_aircraft_scene_hotspots", { select: "id,scene_id,hotspot_code,label,title,description,hotspot_type,x,y,action,target_cabin_code,active,sort_order", scene_id: `in.(${sceneIds.join(",")})`, active: ACTIVE, order: "sort_order.asc", limit: "5000" }) : []
   ]);
-  return { ok: true, source: "SUPABASE_TRAVEL_INFO_AIRCRAFT", version: PUBLIC_CONTENT_VERSION, aircraft: aircraftRows.map(publicAircraft), cabins, views, hotspots, walkScenes: scenes, sceneHotspots };
+  const byAircraft=new Map();
+  for(const cabin of cabins){
+    const rows=byAircraft.get(cabin.aircraft_id)||[];
+    rows.push(cabin);
+    byAircraft.set(cabin.aircraft_id,rows);
+  }
+  const aircraft=aircraftRows.map(row=>{
+    const item=publicAircraft(row);
+    const seats=reconcileAircraftSeats(row,byAircraft.get(row.id)||[]);
+    if(seats.reconciled)item.configuration=seats.configuration;
+    return item;
+  });
+  return { ok: true, source: "SUPABASE_TRAVEL_INFO_AIRCRAFT", version: PUBLIC_CONTENT_VERSION, aircraft, cabins, views, hotspots, walkScenes: scenes, sceneHotspots };
 }
 
 export async function getPublicBaggagePayloadCore(input = {}) {
