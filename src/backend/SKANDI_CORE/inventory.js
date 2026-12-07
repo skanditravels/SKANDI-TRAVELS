@@ -820,6 +820,24 @@ function validatePhysicalRooms(details,old){
     if(!room||typeof room!=="object"||Array.isArray(room))continue;
     const prior=previous.find(r=>room.id?r?.id===room.id:room.code&&r?.code===room.code)||{};
     const fields=["adults","children","infants","maxGuests","sizeSqm"];
+    const occupancyChanged=fields.some(key=>JSON.stringify(room[key]??null)!==JSON.stringify(prior[key]??null));
+    const rulesChanged=JSON.stringify(room.occupancyCombinations??null)!==JSON.stringify(prior.occupancyCombinations??null);
+    if((occupancyChanged||rulesChanged)&&room.occupancyCombinations!=null){
+      if(!Array.isArray(room.occupancyCombinations)||room.occupancyCombinations.length>100)throw new Error("Enter up to 100 room occupancy combinations.");
+      const seen=new Set();
+      for(const rule of room.occupancyCombinations){
+        if(!rule||typeof rule!=="object"||Array.isArray(rule))throw new Error("Enter valid room occupancy combinations.");
+        const counts=["adults","children","infants"].map(key=>rule[key]);
+        if(counts.some(n=>typeof n!=="number"||!Number.isSafeInteger(n)||n<0||n>100)||counts[0]<1)throw new Error("Each room combination requires at least one adult and whole passenger counts.");
+        for(const key of ["adults","children","infants"]){
+          if(room[key]!=null&&room[key]!==""&&rule[key]>Number(room[key]))throw new Error("Room combination exceeds a passenger-category maximum.");
+        }
+        if(room.maxGuests==null||room.maxGuests===""||counts.reduce((a,b)=>a+b,0)>Number(room.maxGuests))throw new Error("Room combination requires and must fit the total occupancy limit.");
+        const key=counts.join(":");
+        if(seen.has(key))throw new Error("Duplicate room occupancy combination.");
+        seen.add(key);
+      }
+    }
     const changed=fields.filter(key=>JSON.stringify(room[key]??null)!==JSON.stringify(prior[key]??null));
     if(!changed.length)continue;
     for(const key of changed){
