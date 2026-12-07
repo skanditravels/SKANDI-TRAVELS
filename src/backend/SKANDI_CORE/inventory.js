@@ -12,7 +12,7 @@ import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
-import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -1612,8 +1612,20 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
     if(changedDraft("operations"))validateOperationalRuleDraft(bundle.record?.operations?.ruleDraft,type);
   }
   let validated=bundle;
+  if(type==="TRANSFER"&&bundle.record?.details?.terminalReference){
+    const details=object(bundle.record.details),prior=object(previous?.details),link=object(details.terminalReference);
+    if(link.airportId!==details.airportId||!clean(link.terminalCode,160))throw new Error("Choose a terminal belonging to the selected airport.");
+    if(JSON.stringify(link)!==JSON.stringify(prior.terminalReference)||details.airportId!==prior.airportId||details.terminal!==prior.terminal){
+      const airport=await resolveCanonicalReference(details.airportId,["AIRPORT"]);
+      if(!airport)throw new Error("Choose an existing airport for this terminal.");
+      const row=(await select("travel_info_airports",{select:"ID,inventory_details,terminalsJson",ID:qeq(airport.id),limit:"1"}))[0];
+      const terminal=terminalChoices(row).find(item=>item.code===link.terminalCode);
+      if(!terminal)throw new Error("Choose a unique terminal from the selected airport.");
+      validated={...bundle,record:{...bundle.record,details:{...details,airportId:airport.id,terminalReference:{airportId:airport.id,terminalCode:terminal.code},terminal:terminal.code}}};
+    }
+  }
   if(bundle.verification!=null||bundle.record?.publication?.verification!==undefined||previous?.publication?.verification!==undefined){
-    validated={...bundle,record:applyInventoryVerification(bundle.record,previous,bundle.verification,session)};
+    validated={...validated,record:applyInventoryVerification(validated.record,previous,bundle.verification,session)};
   }
   if(isReference){
     const record=validated.record;
