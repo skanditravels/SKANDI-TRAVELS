@@ -832,7 +832,7 @@ function validatePhysicalRooms(details,old){
         for(const key of ["adults","children","infants"]){
           if(room[key]!=null&&room[key]!==""&&rule[key]>Number(room[key]))throw new Error("Room combination exceeds a passenger-category maximum.");
         }
-        if(room.maxGuests==null||room.maxGuests===""||counts.reduce((a,b)=>a+b,0)>Number(room.maxGuests))throw new Error("Room combination requires and must fit the total occupancy limit.");
+        if(room.maxGuests==null||room.maxGuests===""||!Number.isSafeInteger(Number(room.maxGuests))||Number(room.maxGuests)<1||counts.reduce((a,b)=>a+b,0)>Number(room.maxGuests))throw new Error("Room combination requires and must fit the total occupancy limit.");
         const key=counts.join(":");
         if(seen.has(key))throw new Error("Duplicate room occupancy combination.");
         seen.add(key);
@@ -1534,8 +1534,25 @@ function airlineDisplay(record,media,previous){
   return {...record,details:{...details,publicDisplay:{mode,partnerId:clean(config.partnerId,100),name:clean(config.name,160)}}};
 }
 
+function applyVehicleReferenceDefaults(record,model){
+  const type=upper(record.entityType||record.entity_type,40);
+  if(!["TRANSFER","CAR_RENTAL"].includes(type)||!model||model.entityType!=="VEHICLE_MODEL")return record;
+  const d={...object(record.details)},m=object(model.details);
+  // Model data describes a vehicle, not a contracted service. Do not infer
+  // sellable passenger capacity, luggage allowances, accessibility guarantees
+  // or a supplier-guaranteed make/model from manufacturer specifications.
+  if(type==="TRANSFER"&&typeof m.vehicleType==="string"&&m.vehicleType.trim())inheritMissing(d,m,["vehicleType"]);
+  return {...record,details:d};
+}
 async function savePrimary(session,bundle,referenceBase,existingMedia){
-  const r=object(bundle.record),type=upper(r.entityType||r.entity_type,40);
+  let r=object(bundle.record);const type=upper(r.entityType||r.entity_type,40);
+  if(type==="TRANSFER"&&upper(r.source,120)==="SKANDI"&&Array.isArray(bundle.relations)){
+    const linked=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="VEHICLE_MODEL"&&row.active!==false);
+    if(linked){
+      const model=await resolveCanonicalReference(linked.targetEntityId??linked.target_entity_id,["VEHICLE_MODEL"]);
+      if(model?.active!==false)r=applyVehicleReferenceDefaults(r,model);
+    }
+  }
   if(MASTER_TYPES.has(type)){
     const canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,existingMedia);
     await assertUniqueMaster(canonical);await assertNoHierarchyCycle(canonical);
