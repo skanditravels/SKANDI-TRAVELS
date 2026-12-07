@@ -12,6 +12,7 @@ import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
+import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -340,7 +341,7 @@ function normalizeAirport(row={}){
     sortPriority:nullableNumber(row.sort_order??row.sortOrder,{integer:true})??100,parentEntityId:"",
     source:clean(row.source,120),sourceReference:clean(row.source_reference,800),
     details:{
-      ...object(row.inventory_details),icaoCode:upper(row.icao,8),country:clean(row.country,160),
+      ...airportGuideDetails(row),icaoCode:upper(row.icao,8),country:clean(row.country,160),
       city:clean(row.locationCity,160),timezone:clean(row.timezone,160),
       latitude:nullableNumber(row.latitude),longitude:nullableNumber(row.longitude),
       distanceToCityCenterKm:nullableNumber(row.distanceToCityCenterKm),
@@ -1533,7 +1534,7 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
   if(REFERENCE_TYPES.has(type)){
     const isAirline=type==="AIRLINE",table=isAirline?"travel_info_airlines":"travel_info_airports";
     const id=clean(r.id,100)||(isAirline?randomUUID():"");
-    const raw={...r,id,localizedContent:bundle.localizedContent,media:bundle.media};
+    const raw={...r,id,details:isAirline?reconcileAirlineGuide(object(r.details),referenceBase||{}):r.details,localizedContent:bundle.localizedContent,media:bundle.media};
     const record=await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,existingMedia);
     const preCatalog=bundle.catalog?normalizeCatalog(bundle.catalog):null;
     const body=referenceBody(type,record,preCatalog);
@@ -1543,12 +1544,12 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
       body[isAirline?"logoIcon":"logoIconUrl"]=brand.thumbnailUrl||null;
     }
     if(id){
-      const exists=referenceBase||(await select(table,{select:isAirline?"*":"ID",ID:qeq(id),limit:"1"}))[0];
+      const exists=referenceBase||(await select(table,{select:"*",ID:qeq(id),limit:"1"}))[0];
       if(isAirline){
         if((!exists||upper(exists.iataCode,8)!==body.iataCode)&&!/^[A-Z0-9]{2}$/.test(body.iataCode))throw new Error("Airline IATA code must contain two letters or digits.");
         if(body.icaoCode&&(!exists||upper(exists.icaoCode,8)!==body.icaoCode)&&!/^[A-Z]{3}$/.test(body.icaoCode))throw new Error("Airline ICAO code must contain three letters.");
         Object.assign(body,airlineLegacyPatch(object(record.details),exists||{}));
-      }
+      }else Object.assign(body,airportGuidePatch(object(record.details),exists||{}));
       if(exists){
         const query={ID:qeq(id),...(isAirline&&exists.updated_at?{updated_at:qeq(exists.updated_at)}:{})};
         const saved=(await restRequest({table,method:"PATCH",query,body,prefer:"return=representation"}))?.[0];
@@ -1560,7 +1561,8 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
         return isAirline?normalizeAirline(saved||{...body,ID:id}):normalizeAirport(saved||{...body,ID:id});
       }
     }
-    if(isAirline)body.ID=id||randomUUID();
+    if(isAirline){body.ID=id||randomUUID();Object.assign(body,airlineLegacyPatch(object(record.details),{}));}
+    else Object.assign(body,airportGuidePatch(object(record.details),{}));
     const saved=(await restRequest({table,method:"POST",body,prefer:"return=representation"}))?.[0];
     if(!saved?.ID)throw new Error("INVENTORY_CREATE_FAILED");
     return isAirline?normalizeAirline(saved):normalizeAirport(saved);
