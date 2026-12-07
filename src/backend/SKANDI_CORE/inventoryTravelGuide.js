@@ -105,3 +105,16 @@ export function reconcileAirlineGuide(details={},previous={}){
   if(edited||changed("baggageAllowance"))next.baggageAllowance=cabins;
   return next;
 }
+
+export function terminalChoices(row={}){
+  const list=airportGuideRows(airportGuideDetails(row).terminalsJson);
+  if(!Array.isArray(list))return [];
+  const result=[];
+  for(const terminal of list){
+    if(!terminal||typeof terminal!=="object"||Array.isArray(terminal))continue;
+    const code=typeof terminal.terminal==="string"?terminal.terminal.trim():"";
+    if(!code)continue;
+    result.push({code,name:typeof terminal.name==="string"?terminal.name.trim():"",arrivalHall:typeof terminal.arrivalHall==="string"?terminal.arrivalHall:"",meetingPoint:typeof terminal.meetingPoint==="string"?terminal.meetingPoint:"",accessInstructions:typeof terminal.accessInstructions==="string"?terminal.accessInstructions:""});
+  }
+  return result.filter(row=>result.filter(other=>other.code===row.code).length===1);
+}
