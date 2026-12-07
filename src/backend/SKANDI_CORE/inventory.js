@@ -13,7 +13,7 @@ import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, r
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices } from "backend/SKANDI_CORE/inventoryTravelGuide";
-import { validateCommercialRuleDraft, validateOperationalRuleDraft } from "backend/SKANDI_CORE/inventoryRuleDraft";
+import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
@@ -2100,9 +2100,20 @@ export async function getDatedInventoryCore(input={}){
 }
 export async function saveDatedInventoryCore(input={}){
   const session=await requireInventoryAccess({write:true});
-  const r=object(input.row||input),id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
+  let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
   if(!isUuid(entityId)||!serviceDate)throw new Error("DATED_INVENTORY_INPUT_INVALID");
+  if(input.proposal!=null){
+    if(id||input.proposal.confirmed!==true)throw new Error("A saved proposal can create only a new, explicitly confirmed departure.");
+    const product=(await select("inventory_master_entities",{select:"id,entity_type,source,status,active,details,commercial,operations",id:qeq(entityId),limit:"1"}))[0];
+    if(!product)throw new Error("Tour record not found.");
+    const composed=composeOwnedTourDeparture(product,serviceDate,input.proposal);
+    const existing=await select("inventory_dated_inventory",{select:"id",entity_id:qeq(entityId),service_date:qeq(serviceDate),start_time:qeq(composed.startTime),limit:"1"});
+    if(existing.length)throw new Error("A departure already exists for the selected tour, date and time. Review that row rather than creating a duplicate.");
+    // The existing schema lacks a unique departure key. This read is a
+    // best-effort duplicate check; generated rows remain stopped for review.
+    r={...r,...composed,entityId};
+  }
 
   // R-003.5/R-003.6 contract: every NOT NULL numeric control is written as a
   // real zero when blank/not-applicable. Postgres defaults do not replace an
@@ -2141,7 +2152,7 @@ export async function saveDatedInventoryCore(input={}){
     body.created_by_agent_user_id=actorId(session);
     saved=(await restRequest({table:"inventory_dated_inventory",method:"POST",body,prefer:"return=representation"}))?.[0];
   }
-  await audit(session,id?"DATED_INVENTORY_UPDATED":"DATED_INVENTORY_CREATED","inventory_dated_inventory",saved?.id||id,"Dated inventory saved.",{entityId,serviceDate});
+  await audit(session,id?"DATED_INVENTORY_UPDATED":"DATED_INVENTORY_CREATED","inventory_dated_inventory",saved?.id||id,"Dated inventory saved.",{entityId,serviceDate,...(input.proposal?{proposalOrigin:r.payload?.proposalOrigin}: {})});
   return{ok:true,item:normalizeDated(saved||body)};
 }
 export async function deleteDatedInventoryCore(input={}){
