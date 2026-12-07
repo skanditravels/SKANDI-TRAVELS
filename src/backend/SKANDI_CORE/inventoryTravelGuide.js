@@ -70,6 +70,10 @@ export function reconcileAirlineGuide(details={},previous={}){
   const changed=key=>own(next,key)&&JSON.stringify(parseGuideValue(next[key]))!==JSON.stringify(parseGuideValue(own(old,key)?old[key]:previous[key==="baggageAllowance"?"baggageAllowence":key]));
   if(!changed("baggageAllowance")&&!changed("ticketTypesJson"))return next;
   const tickets=own(next,"ticketTypesJson")?next.ticketTypesJson:old.ticketTypesJson??previous.ticketTypesJson;
+  const ticketRows=parseGuideValue(tickets);
+  if(Array.isArray(ticketRows))for(const row of ticketRows){
+    if(row&&typeof row==="object"&&present(row.code)&&(!String(row.code).trim()||typeof row.name!=="string"||!row.name.trim()))throw new Error("Enter a marketing name for each coded fare family.");
+  }
   const families=fareFamilyChoices(tickets),codes=new Set();
   for(const item of families){
     const code=item.code.toUpperCase();
