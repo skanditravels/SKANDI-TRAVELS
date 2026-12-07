@@ -724,6 +724,34 @@ function packageDurationPreview(start,end){
   const nights=(b-a)/86400000;
   return {numberOfDays:nights+1,numberOfNights:nights};
 }
+function TransferTerminalEditor({record,update}){
+  const airportId=record.details?.airportId||"",link=record.details?.terminalReference;
+  const [state,setState]=useState({airportId:"",rows:[],error:"",loading:false});
+  useEffect(()=>{
+    let active=true;
+    if(!airportId){setState({airportId:"",rows:[],error:"",loading:false});return()=>{active=false}}
+    setState({airportId,rows:[],error:"",loading:true});
+    request("INVENTORY_V9_GET_RECORD",{id:airportId,entityType:"AIRPORT"}).then(response=>{
+      if(!active)return;
+      if(!response?.record||response.record.entityType!=="AIRPORT")throw new Error("Airport record not returned.");
+      const source=parseStructuredInput(response.record.details?.terminalsJson);
+      const rows=(Array.isArray(source)?source:[]).map(parseStructuredInput).filter(row=>row&&typeof row==="object"&&typeof row.terminal==="string"&&row.terminal.trim()).map(row=>({...row,terminal:row.terminal.trim()}));
+      setState({airportId,rows:rows.filter(row=>rows.filter(x=>x.terminal===row.terminal).length===1),error:"",loading:false});
+    }).catch(error=>{if(active)setState({airportId,rows:[],error:employeeErrorMessage(error.message),loading:false})});
+    return()=>{active=false};
+  },[airportId]);
+  const rows=state.airportId===airportId?state.rows:[];
+  const validLink=link?.airportId===airportId;
+  const current=validLink?link.terminalCode||"":"";
+  const choose=code=>{const terminal=rows.find(row=>row.terminal===code);update("details.terminalReference",terminal?{airportId,terminalCode:code}:null);if(terminal)update("details.terminal",code)};
+  return html`<div className="smartgroup full"><div className="sectiontitle">Airport terminal</div>
+  ${state.loading?html`<small>Loading airport terminal records…</small>`:state.error?html`<small>Airport terminals could not be loaded: ${state.error}</small>`:null}
+  ${link&&!validLink?html`<div className="notice warn">The previously linked terminal belongs to a different airport. Select the correct terminal or clear the link.</div><button type="button" className="btn small" onClick=${()=>update("details.terminalReference",null)}>Clear previous link</button>`:null}
+  <${Field} label="Linked terminal" type="select" options=${optionList([{value:"",label:"Manual / no linked terminal"},...rows.map(row=>({value:row.terminal,label:[row.terminal,row.name].filter(Boolean).join(" · ")}))],current)} value=${current} disabled=${!airportId||state.loading} onChange=${choose}/>
+  <${Field} label="Terminal display name" value=${record.details?.terminal||""} disabled=${!!link&&validLink} onChange=${v=>update("details.terminal",v)} help="A linked terminal supplies the existing display field. Transfer-specific arrival and meeting instructions stay separate."/>
+  ${rows.find(row=>row.terminal===current)?.meetingPoint?html`<small>Airport meeting point: ${rows.find(row=>row.terminal===current).meetingPoint}</small>`:null}
+  </div>`;
+}
 function ExplicitSchemaEditor({type,section,record,update,records}){
   const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path));
   const groups=groupedInventoryFields(type,section,fields);
@@ -736,7 +764,7 @@ function ExplicitSchemaEditor({type,section,record,update,records}){
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
     </div>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
+      <div className="formgrid three">${active.fields.map(field=>type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
         :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`)}</div>
     </fieldset>
@@ -1369,7 +1397,7 @@ function RecordEditor({bundle,languages,records,onClose,onSaved,setBusy,setToast
   ).map(item=>item.id);
   const moved=draft.reparentChildren??declaredChildren;
 
-  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
+  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
   const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft"];
   const operationsKnown=[...knownSectionKeys(rec.entityType,"operations"),"ruleDraft"];
   const setSection=(key,next)=>setDraft(d=>({...d,record:{...d.record,[key]:next}}));
