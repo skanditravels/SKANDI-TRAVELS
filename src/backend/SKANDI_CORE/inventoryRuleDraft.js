@@ -117,3 +117,32 @@ export function cancellationChargePreview(rules,owner,event,hoursBefore,amount){
   const match=rules.filter(row=>row.owner===owner&&row.event===event&&(event==="NO_SHOW"||row.minimumHoursBefore<=hoursBefore)).sort((a,b)=>(b.minimumHoursBefore||0)-(a.minimumHoursBefore||0))[0];
   return match?{chargePercent:match.chargePercent,unroundedCharge:amount*match.chargePercent/100}:null;
 }
+
+// Explicit staff promotion of ONE saved proposal into the existing dated
+// inventory contract. Never infer market applicability, missing prices, costs
+// or capacity, never modify an existing departure, and start stopped for review.
+export function composeOwnedTourDeparture(record,serviceDate,selection){
+  if(record.entity_type!=="GUIDED_TOUR"||record.source!=="SKANDI"||record.details?.tourType!=="SKANDI_GUIDED")fail("Only an explicitly SKANDI-guided tour can use this departure setup.");
+  if(record.active===false||!["REVIEW","PUBLISHED"].includes(record.status))fail("The tour must be active and reviewed before creating a departure.");
+  date(serviceDate,"service date");if(!serviceDate)fail("Choose the departure date.");
+  const commercial=record.commercial?.ruleDraft,operations=record.operations?.ruleDraft;
+  validateCommercialRuleDraft(commercial);validateOperationalRuleDraft(operations,"GUIDED_TOUR");
+  const price=(commercial?.prices||[]).find(row=>row.code===selection.priceCode);
+  const schedule=(operations?.schedules||[]).find(row=>row.code===selection.scheduleCode);
+  const validOn=row=>(!row.validFrom||row.validFrom<=serviceDate)&&(!row.validTo||row.validTo>=serviceDate);
+  if(!price||price.market!=="ALL"||price.passenger!=="ALL"||price.basis!=="PER_PERSON"||!validOn(price))fail("Select a valid all-market, all-passenger per-person price proposal. The current dated inventory has no market-specific price dimension.");
+  if(!present(price.supplierCost))fail("Confirm the actual supplier cost in the proposal; explicitly enter zero if there is no supplier cost.");
+  if(!schedule||!validOn(schedule)||!present(schedule.maximumParticipants))fail("Select a valid schedule with a confirmed maximum participant count.");
+  const weekday=["SUN","MON","TUE","WED","THU","FRI","SAT"][new Date(serviceDate+"T00:00:00Z").getUTCDay()];
+  if(!schedule.weekdays.includes(weekday))fail("The selected date is not an operating weekday for this schedule.");
+  if(record.details?.timezone&&record.details.timezone!==schedule.timezone)fail("The schedule timezone must match the tour timezone.");
+  if(!present(schedule.bookingCutoffMinutes)||schedule.bookingCutoffMinutes%60!==0)fail("Set a booking cutoff in whole hours in the schedule proposal; dated inventory stores whole hours.");
+  return {
+    inventoryType:"GUIDED_TOUR",serviceDate,startTime:schedule.localTime,
+    capacityTotal:schedule.maximumParticipants,held:0,sold:0,overbookingLimit:0,waitlistLimit:0,
+    currency:price.currency,priceBasis:"PER_PERSON",supplierCost:price.supplierCost,publicPrice:price.sellingPrice,
+    adultPrice:price.sellingPrice,childPrice:price.sellingPrice,infantPrice:price.sellingPrice,privatePrice:0,
+    bookingCutoffHours:schedule.bookingCutoffMinutes/60,stopSale:true,blackout:false,status:"STOP_SALE",
+    payload:{proposalOrigin:{priceCode:price.code,scheduleCode:schedule.code,timezone:schedule.timezone,minimumParticipants:schedule.minimumParticipants??null,activation:"STAFF_REVIEW_REQUIRED"}}
+  };
+}
