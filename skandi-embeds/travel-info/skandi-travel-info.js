@@ -82,6 +82,10 @@ Object.assign(TI_COPY,{
   "Tickets & Vouchers":{EN:"Tickets & Vouchers",SV:"Biljetter och värdebevis",NO:"Billetter og verdikuponger",DA:"Billetter og værdibeviser",FI:"Liput ja tositteet"}
 });
 Object.assign(TI_COPY,{"Prepare for your journey.":{"EN":"Prepare for your journey.","SV":"Förbered dig inför resan.","NO":"Gjør deg klar til reisen.","DA":"Gør dig klar til rejsen.","FI":"Valmistaudu matkaasi."},"What would you like to know?":{"EN":"What would you like to know?","SV":"Vad vill du veta?","NO":"Hva vil du vite?","DA":"Hvad vil du vide?","FI":"Mitä haluaisit tietää?"},"Entry rules":{"EN":"Entry rules","SV":"Inresekrav","NO":"Innreisekrav","DA":"Indrejsekrav","FI":"Maahantulo"},"Already booked? View your travel details.":{"EN":"Already booked? View your travel details.","SV":"Har du bokat? Se dina reseuppgifter.","NO":"Har du bestilt? Se reiseopplysningene dine.","DA":"Har du booket? Se dine rejseoplysninger.","FI":"Oletko jo varannut? Katso matkatietosi."},"Explore travel information":{"EN":"Explore travel information","SV":"Utforska reseinformation","NO":"Utforsk reiseinformasjon","DA":"Find rejseinformation","FI":"Selaa matkatietoja"},"Your journey":{"EN":"Your journey","SV":"Din resa","NO":"Din reise","DA":"Din rejse","FI":"Matkasi"}});
+Object.assign(TI_COPY,{
+  "Airlines by terminal":{EN:"Airlines by terminal",SV:"Flygbolag per terminal",NO:"Flyselskaper per terminal",DA:"Flyselskaber pr. terminal",FI:"Lentoyhtiöt terminaaleittain"},
+  "Terminals may change. Confirm your terminal with your operating airline before departure.":{EN:"Terminals may change. Confirm your terminal with your operating airline before departure.",SV:"Terminaler kan ändras. Kontrollera din terminal med det opererande flygbolaget före avgång.",NO:"Terminaler kan endres. Bekreft terminalen med det opererende flyselskapet før avreise.",DA:"Terminaler kan ændres. Bekræft din terminal hos det opererende flyselskab før afrejse.",FI:"Terminaali voi vaihtua. Tarkista terminaalisi lennon operoivalta lentoyhtiöltä ennen lähtöä."}
+});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -1044,6 +1048,21 @@ function airportRelatedHtml(x,a){
     return guideDisclosure(name,links.length?`<ul class="ti-guide-related">${links.join("")}</ul>`:"");
   }).join("");
 }
+function airportTerminalAirlinesHtml(airport){
+  const groups=arr(airport.terminalAirlines).filter(group=>text(group?.terminal)&&arr(group?.airlines).some(airline=>text(airline?.name)&&text(airline?.code)));
+  if(!groups.length)return "";
+  const cards=groups.map(group=>{
+    const code=text(group.terminal),name=text(group.name);
+    const heading=name&&name!==code?name+" · "+code:/^(?:[A-Z]|[0-9]+)$/i.test(code)?t("Terminal")+" "+code:code;
+    const links=arr(group.airlines).filter(airline=>text(airline?.name)&&/^[A-Z0-9]{2}$/i.test(text(airline?.code))).map(airline=>{
+      const iata=text(airline.code).toUpperCase(),logo=safeExternal(airline.logo);
+      const path="/travel-info?"+new URLSearchParams({section:"airlines",item:iata});
+      return `<li><button type="button" data-detail-path="${esc(path)}" aria-label="${esc(t("View airline guide")+": "+airline.name+" ("+iata+")")}"><span class="ti-terminal-airline-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span>${esc(iata)}</span>`}</span><span class="ti-terminal-airline-label"><strong>${esc(airline.name)}</strong><small>${esc(iata)}</small></span>${icon("arrow")}</button></li>`;
+    }).join("");
+    return links?`<div class="ti-terminal-airline-group"><h3>${esc(heading)}</h3><ul class="ti-terminal-airline-list">${links}</ul></div>`:"";
+  }).join("");
+  return cards?guideCard(t("Airlines by terminal"),cards+`<p class="ti-guide-copy ti-terminal-airline-note">${esc(t("Terminals may change. Confirm your terminal with your operating airline before departure."))}</p>`):"";
+}
 function airportGuideTabs(x,a){
   const s=obj(a.sections);
   const swedavia=Boolean(airportFids.iata(tiAirportIata(x)));
@@ -1051,6 +1070,7 @@ function airportGuideTabs(x,a){
   const section=(id,title,value,fallback,open=false)=>guideSectionHtml(toGuideSection(id,title,value,fallback),open);
   const overview=[
     section("terminals","Terminals",a.terminals,undefined,true),
+    airportTerminalAirlinesHtml(a),
     section("checkin","Check-in",s.checkin,a.checkIn),
     tiSwedaviaMarkup(x,"security"),
     section("security","Security",s.security,a.security),
