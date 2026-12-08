@@ -190,7 +190,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     // working state; global reference data and host connectivity remain shared.
     const AMADEUS_HOME_SESSION = "home";
     const MAX_PNR_TABS = 5;
-    const PNR_PRODUCT_VIEWS = new Set(["search", "hotels", "cars", "transfers", "packagebuilder"]);
+    const PNR_PRODUCT_VIEWS = new Set(["search", "hotels", "cars", "tours", "activities", "partnerTickets", "packagebuilder"]);
     const PNR_INTERNAL_VIEWS = new Set([
       "offer", "workspace", "booking", "passengers", "club", "services",
       "ticketing", "requirements", "actions", "baggage", "manifests", "history"
@@ -211,6 +211,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       "carResults", "carQuote", "selectedCarRate", "carClientKey", "carCardValid", "carThreeDSecureSessionId",
       "seatWorkbench", "hotelChildAges", "hotelAmenities", "hotelSearchDraft", "carSearchDraft",
       "packageTransferEntityId", "_pendingTransferDetails", "_pendingTransferEntityId",
+      "experienceSearchRequestId", "experienceSearchCriteria", "experienceItems", "experienceError", "packageTransferRequestId", "packageTransferMatches", "packageTransferError",
       "travelerDrafts", "agentFop", "_apisOfferId", "_lastAutomationTravelers", "_lastFopSummary",
       "travelDecision", "generatedDocuments", "manifestMode", "dcsSelectedPassengerId"
     ];
@@ -529,7 +530,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         return null;
       }
       const requestId = makeRequestId();
-      if (isPnrSession() && !GLOBAL_REQUEST_TYPES.has(type)) {
+      if (isPnrSession() && (!GLOBAL_REQUEST_TYPES.has(type) || (type === "INVENTORY_SEARCH_SELLABLE" && payload.entityType))) {
         requestSessionById.set(requestId, state.activeSessionId);
       }
       if (options.busy !== false) {
@@ -1670,8 +1671,8 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
 
 
     function inventoryCatalogMarkup(){
-      const items=state.inventory||[];
-      if(!items.length)return '<div class="empty">No published SKANDI hotel, transfer, tour, car, package or ancillary inventory is currently available.</div>';
+      const items=(state.inventory||[]).filter(i=>String(i.entityType||"").toUpperCase()!=="TRANSFER");
+      if(!items.length)return '<div class="empty">No published SKANDI hotel, tour, car, package or ancillary inventory is currently available.</div>';
       return `<table class="data-table"><thead><tr><th>Type</th><th>Product</th><th>Destination</th><th>Price</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${escapeHTML(humanize(i.entityType))}</td><td><strong>${escapeHTML(i.name)}</strong><br><small class="mono muted">${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.category||"—")}</td><td>${i.publicPrice?money(i.publicPrice,i.currency):'<span class="muted">Price / request rules apply</span>'}</td><td><button class="primary" data-action="add-inventory-component" data-entity-id="${escapeAttr(i.id)}" ${activeWorkspace()?.booking?"":"disabled"}>Add to booking</button></td></tr>`).join("")}</tbody></table>`;
     }
 
@@ -1925,8 +1926,9 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
           {label:"Create booking file",className:"primary",onClick:()=>{
             const currency=String($("#localCurrency")?.value||"USD").toUpperCase();
             if(!/^[A-Z]{3}$/.test(currency))return toast("Invalid currency","Use a three-letter currency code.","warning");
-            closeModal();
-            post("ALTEA_CREATE_LOCAL_BOOKING",{customerName:$("#localCustomerName")?.value||"",customerEmail:$("#localCustomerEmail")?.value||"",currency,notes:$("#localBookingNotes")?.value||""});
+            const payload={customerName:$("#localCustomerName")?.value||"",customerEmail:$("#localCustomerEmail")?.value||"",currency,notes:$("#localBookingNotes")?.value||""};
+            if(["tours","activities","partnerTickets"].includes(state.activeView))payload.productType="EXCURSION_ONLY";
+            closeModal();post("ALTEA_CREATE_LOCAL_BOOKING",payload);
           }}
         ]);
     }
@@ -2723,13 +2725,21 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         state.alteaBookings=payload.bookings||[];
         state.inventory=payload.inventory||[];
         state.requirements=payload.requirements||[];
-        if(["dashboard","orders","requirements","services"].includes(state.activeView))render();
+        if(["dashboard","orders","requirements","services","queues"].includes(state.activeView))render();
         return;
       }
       if (message.type === "INVENTORY_SEARCH_RESULT") {
+        if(payload.entityType){
+          if(message.requestId!==state.experienceSearchRequestId)return;
+          state.experienceSearchRequestId="";state.experienceItems=payload.items||[];state.experienceError="";render();return;
+        }
         state.inventory = payload.items || [];
         if (["services","packagebuilder","dashboard"].includes(state.activeView)) render();
         return;
+      }
+      if(message.type==="ALTEA_COMPONENT_SUGGESTIONS_RESULT"){
+        if(message.requestId!==state.packageTransferRequestId||payload.bookingId!==state.alteaWorkspace?.booking?.id)return;
+        state.packageTransferRequestId="";state.packageTransferMatches=payload.packageTransfers||null;state.packageTransferError=payload.packageTransfers?"":"The host did not return package transfer matches.";render();return;
       }
       if (message.type === "ALTEA_BOOKINGS_RESULT") {
         state.alteaBookings=payload.bookings||[];
@@ -2746,7 +2756,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       if (message.type === "ALTEA_LOCAL_BOOKING_CREATED") {
         state.alteaWorkspace=payload.workspace||null;
         if(payload.workspace?.booking)upsertAlteaBooking(payload.workspace.booking);
-        navigate("services");
+        navigate(["tours","activities","partnerTickets","packagebuilder"].includes(state.activeView)?state.activeView:"services");
         toast("SKANDI booking created",`Booking ${payload.workspace?.booking?.bookingReference||"file"} is ready for journey components.`,"success");
         return;
       }
@@ -2773,6 +2783,8 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         return;
       }
       if (message.type === "ALTEA_ERROR") {
+        if(message.requestId===state.experienceSearchRequestId){state.experienceSearchRequestId="";state.experienceError=payload.message||"Inventory search failed";render();}
+        if(message.requestId===state.packageTransferRequestId){state.packageTransferRequestId="";state.packageTransferError=payload.message||"Transfer matching failed";render();}
         toast("ALTEA action failed",payload.message||"The internal booking action could not be completed.","danger");
         return;
       }

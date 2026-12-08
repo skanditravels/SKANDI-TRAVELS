@@ -5,7 +5,7 @@
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows, inventoryCategoryCompleteness } from "backend/SKANDI_CORE/inventoryRanking";
-import { requireReservationsAccessCore } from "backend/SKANDI_CORE/reservations";
+import { requireReservationsAccessCore, getPackageTransferMatchesCore } from "backend/SKANDI_CORE/reservations";
 
 const ACTIVE = "eq.true";
 const ALTEA_VISIBLE = "eq.true";
@@ -127,7 +127,7 @@ export async function getReservationComponentSuggestionsCore(input = {}) {
   const context = { arrivalAirport, destination, departureDate: clean(booking.departure_date, 20), returnDate: clean(booking.return_date, 20) };
   const rows = await loadAllInventoryRows(select, {
     select: "id,public_id,entity_type,code,name,status,active,staff_visible,altea_visible,featured,sort_priority,details,commercial,operations,payload",
-    entity_type: "in.(TRANSFER,HOTEL,GUIDED_TOUR,ACTIVITY,PARTNER_TICKET,CAR_RENTAL)",
+    entity_type: "in.(HOTEL,GUIDED_TOUR,ACTIVITY,PARTNER_TICKET,CAR_RENTAL)",
     active: ACTIVE,
     altea_visible: ALTEA_VISIBLE,
     status: "eq.PUBLISHED",
@@ -152,7 +152,8 @@ export async function getReservationComponentSuggestionsCore(input = {}) {
     .sort((a, b) => b.score - a.score || a.searchPriority - b.searchPriority || b.inventoryCompleteness - a.inventoryCompleteness || a.name.localeCompare(b.name))
     .slice(0, 24);
 
-  return { ok: true, bookingId, context, items };
+  const packageTransfers = await getPackageTransferMatchesCore({ bookingId });
+  return { ok: true, bookingId, context, items, packageTransfers };
 }
 
 export async function deleteUnconfirmedAlteaBookingCore(input = {}) {
