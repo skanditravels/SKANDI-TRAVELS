@@ -143,25 +143,31 @@
 
 
   const originalOpenLocalBookingModal=openLocalBookingModal;
-  openLocalBookingModal=function(){
-    openModal("New SKANDI master booking",`
-      <div class="alert info"><span>▣</span><div><strong>One SKANDI booking reference</strong>The SKANDI reference is the customer-facing master reference. All other supplier locators remain attached underneath it for servicing.</div></div>
-      <div class="grid grid-2"><div class="field"><label>Booking type</label><select id="localBookingType">
-        <option value="LAND_ONLY">Land only</option><option value="DYNAMIC_PACKAGE">Dynamic package</option><option value="SKANDI_PACKAGE">SKANDI package</option><option value="GROUP_BOOKING">Group booking</option>
-      </select></div><div class="field"><label>Currency</label><input id="localCurrency" maxlength="3" value="${escapeAttr(state.preferences.currency||"USD")}"></div></div>
-      <div class="field"><label>Customer name</label><input id="localCustomerName" maxlength="200"></div>
-      <div class="field"><label>Customer email</label><input id="localCustomerEmail" type="email" maxlength="254"></div>
-      <div class="grid grid-2"><div class="field"><label>Package / trip title</label><input id="localTripTitle" maxlength="180" placeholder="Rhodes 7 nights"></div><div class="field"><label>Transfer operations</label><select id="localTransferControl"><option value="SKANDI">SKANDI Transfer Control</option><option value="SUPPLIER">External transfer supplier</option></select></div></div>
-      <div class="field"><label>Internal notes</label><textarea id="localBookingNotes"></textarea></div>`,[
-        {label:"Cancel",className:"secondary",close:true},
-        {label:"Create master booking",className:"primary",onClick:()=>{
-          const currency=String($("#localCurrency")?.value||"USD").toUpperCase();if(!/^[A-Z]{3}$/.test(currency))return toast("Invalid currency","Use a three-letter currency code.","warning");
-          const type=$("#localBookingType")?.value||"LAND_ONLY";const transferControl=$("#localTransferControl")?.value||"SKANDI";
-          closeModal();post("ALTEA_CREATE_LOCAL_BOOKING",{customerName:$("#localCustomerName")?.value||"",customerEmail:$("#localCustomerEmail")?.value||"",currency,notes:$("#localBookingNotes")?.value||"",bookingType:type,tripTitle:$("#localTripTitle")?.value||"",transferControl});
-        }}
-      ]);
-  };
-
+  openLocalBookingModal=function openLocalBookingModalUpgrade(){
+ const experience=["tours","activities","tickets"].includes(state.activeView);
+ const packageView=state.activeView==="packagebuilder";
+ openModal("New SKANDI master booking",`
+ <div class="alert info"><span>▣</span><div><strong>One SKANDI booking reference</strong>Supplier locators remain attached to the master booking for servicing.</div></div>
+ <div class="grid grid-2"><div class="field"><label>Booking type</label><select id="localBookingType">
+ ${experience?'<option value="LAND_ONLY">Standalone experience</option>':`<option value="LAND_ONLY">Land only</option><option value="DYNAMIC_PACKAGE" ${packageView?"selected":""}>Dynamic package</option><option value="SKANDI_PACKAGE">SKANDI package</option><option value="GROUP_BOOKING">Group booking</option>`}
+ </select></div><div class="field"><label>Currency</label><input id="localCurrency" maxlength="3" value="${escapeAttr(state.preferences.currency||"USD")}"></div></div>
+ <div class="field"><label>Customer name</label><input id="localCustomerName" maxlength="200"></div>
+ <div class="field"><label>Customer email</label><input id="localCustomerEmail" type="email" maxlength="254"></div>
+ <div class="grid grid-2"><div class="field"><label>Package / trip title</label><input id="localTripTitle" maxlength="180"></div><div class="field"><label>Transfer operations</label><select id="localTransferControl"><option value="SKANDI">SKANDI Transfer Control</option><option value="SUPPLIER">External transfer supplier</option></select></div></div>
+ <div class="field"><label>Internal notes</label><textarea id="localBookingNotes"></textarea></div>`,[
+ {label:"Cancel",className:"secondary",close:true},
+ {label:"Create master booking",className:"primary",onClick:()=>{
+ const currency=String($("#localCurrency")?.value||"USD").toUpperCase();if(!/^[A-Z]{3}$/.test(currency))return toast("Invalid currency","Use a three-letter currency code.","warning");
+ const type=$("#localBookingType")?.value||"LAND_ONLY";
+ const payload={customerName:$("#localCustomerName")?.value||"",customerEmail:$("#localCustomerEmail")?.value||"",currency,notes:$("#localBookingNotes")?.value||"",bookingType:type,tripTitle:$("#localTripTitle")?.value||"",transferControl:$("#localTransferControl")?.value||"SKANDI",...(experience?{productType:"EXCURSION_ONLY"}:{})};
+ closeModal();post("ALTEA_CREATE_LOCAL_BOOKING",payload);
+ }}]);
+};
+  function fileFinishingMarkup(w){
+ const b=w.booking||{},p=Array.isArray(w.passengers)?w.passengers:[],c=components();
+ const checks=[["Customer name",b.customerName?"Present":"Review"],["Customer contact",b.customerEmail?"Present":"Review"],["Passenger records",p.length?String(p.length)+" recorded":"Review"],["Itinerary / components",c.length||b.flightDetails?.segments?.length?"Recorded":"Review"],["Payment status",b.paymentStatus||"Not reported"]];
+ return `<section class="panel" style="margin-top:10px"><div class="panel-head">Booking File Review</div><div class="panel-body"><table class="data-table"><thead><tr><th>Record check</th><th>Current record</th></tr></thead><tbody>${checks.map(x=>`<tr><td>${escapeHTML(x[0])}</td><td>${escapeHTML(x[1])}</td></tr>`).join("")}</tbody></table><div class="muted">Read-only checks from the retrieved booking. Not a certification of supplier fulfillment, payment capture, travel eligibility or ticketing.</div></div></section>`;
+}
 
   renderBookingFile = function() {
     const w = workspace();
@@ -178,14 +184,15 @@
 
     return `
       ${pageHead("Booking File", `${masterReference()} · ${humanize(bookingType())}`, 
-        '<button class="secondary" data-action="refresh-booking-file">Refresh</button><button class="primary" data-view="packagebuilder">Package Builder</button>')}
+        '<button class="secondary" data-action="refresh-booking-file">Refresh</button><button class="secondary" data-action="checkout-skandi-balance">Payment review</button><button class="primary" data-view="packagebuilder">Package Builder</button>')}
       
+      ${fileFinishingMarkup(w)}
       <!-- Top Stat Bar -->
       <div class="grid grid-4">
         ${statCard("Master Reference", masterReference(), "Customer-facing PNR")}
         ${statCard("Route", [b.origin, b.destination].filter(Boolean).join(" → ") || "—", b.departureDate || "Travel date pending")}
-        ${statCard("Validating Carrier", pqr?.validatingCarrier || b.supplier || "Not reported", "Ticketing carrier")}
-        ${statCard("Grand Total", money(pqr?.totalAmount || b.totalAmount, pqr?.currency || b.currency), "Air + Components")}
+        ${statCard("Validating Carrier", pqr?.validatingCarrier || "Not reported", "Ticketing carrier")}
+        ${statCard("Recorded Booking Amount", money(b.totalAmount, b.currency), "Master record; component amounts separate")}
       </div>
 
       <div class="workspace-layout" style="margin-top:10px">
@@ -251,7 +258,7 @@
                         <td>${escapeHTML(s.originTerminal)} / ${escapeHTML(s.destinationTerminal)}</td>
                         <td>${escapeHTML(s.aircraft)}</td>
                         <td>${escapeHTML(s.duration)}</td>
-                        <td><span class="badge success">HK1</span></td>
+                        <td>${escapeHTML(s.status||"Not reported")}</td>
                       </tr>
                     `).join("")}
                   </tbody>
@@ -384,85 +391,15 @@
 
   function enterpriseInventoryMarkup(items){if(!items.length)return '<div class="empty">No matching published inventory.</div>';return `<table class="data-table"><thead><tr><th>Type</th><th>Product</th><th>Destination</th><th>Price</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${escapeHTML(humanize(i.entityType))}</td><td><strong>${escapeHTML(i.name)}</strong><br><small class="mono muted">${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.destination||i.category||"—")}</td><td>${i.publicPrice?money(i.publicPrice,i.currency||booking()?.currency):'<span class="muted">Quote / rules apply</span>'}</td><td><button class="primary" data-action="add-inventory-component" data-entity-id="${escapeAttr(i.id)}" ${booking()?"":"disabled"}>Add</button></td></tr>`).join("")}</tbody></table>`}
 
-function openSkandiCheckout() {
-    const b = booking74();
-    if (!b) return;
-    
-    // Find components that are not yet marked as PAID
-    const comps = components74();
-    const unpaidComps = comps.filter(c => c.paymentStatus !== "PAID" && c.status !== "CONFIRMED");
-    const totalDue = unpaidComps.reduce((sum, c) => sum + Number(c.totalAmount || 0), 0);
-    
-    if (totalDue <= 0) return toast("Balance is zero", "No pending SKANDI component balances to settle.", "info");
+function openSkandiCheckout(){
+ const w=workspace();if(!w?.booking)return toast("No booking","Open a booking first.","warning");
+ const b=w.booking;const rows=components();
+ openModal("Payment review",`<div class="alert info"><div><strong>Read-only financial review</strong><p>Payment collection for owned inventory requires an authorized settlement integration. No payment is captured or recorded here.</p></div></div>
+ <div class="money-line"><span>Master record amount</span><strong>${money(b.totalAmount,b.currency)}</strong></div>
+ <div class="money-line"><span>Recorded payment status</span><strong>${escapeHTML(b.paymentStatus||"Not reported")}</strong></div>
+ <div class="table-wrap"><table class="data-table"><thead><tr><th>Component</th><th>Recorded amount</th><th>Currency</th><th>Status</th></tr></thead><tbody>${rows.map(c=>`<tr><td>${escapeHTML(c.title||c.name||c.componentType||"Component")}</td><td>${c.totalAmount==null?"Not reported":escapeHTML(String(c.totalAmount))}</td><td>${escapeHTML(c.currency||"Not reported")}</td><td>${escapeHTML(c.status||"Not reported")}</td></tr>`).join("")}</tbody></table></div><p>Component amounts are not added to the master amount because the master record may already include them. Supplier confirmation does not prove customer settlement.</p>`,[{label:"Close",className:"secondary",close:true}]);
+}
 
-    openModal("SKANDI Checkout & Settlement", `
-      <div class="alert info">
-        <span>💳</span>
-        <div><strong>Secure Agency Collection</strong>Process payment for self-owned inventory (Transfers, Tours, Hotels). Airfares are settled separately with the airline.</div>
-      </div>
-      
-      <table class="data-table" style="margin: 10px 0;">
-        <thead><tr><th>Item</th><th>Amount</th></tr></thead>
-        <tbody>
-          ${unpaidComps.map(c => `<tr><td>${escapeHTML(serviceLabel(c))}</td><td>${money(c.totalAmount, c.currency || b.currency)}</td></tr>`).join("")}
-          <tr style="background:#fbfcfd;">
-            <td class="right strong">Total Due:</td>
-            <td class="strong price-total" style="color:#14804a;">${money(totalDue, b.currency || state.preferences.currency)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="field" style="margin-top:15px;">
-        <label>Form of Payment</label>
-        <select id="checkoutFop">
-          <option value="CARD_MOTO">Credit/Debit Card (Manual Entry)</option>
-          <option value="PAY_LINK">Send Secure Payment Link</option>
-          <option value="CASH">Cash / Bank Transfer</option>
-        </select>
-      </div>
-
-      <!-- Simulated Stripe Card Input Frame -->
-      <div id="motoCardFrame" style="padding:12px; border:1px solid #cbd3da; border-radius:3px; background:#f4f6f8; margin-bottom:10px;">
-         <label style="font-size:10px; font-weight:700; color:#425663; display:block; margin-bottom:6px;">CARD DETAILS</label>
-         <div style="display:flex; gap:8px;">
-            <input placeholder="Card number" style="flex:1; height:32px; padding:0 8px; border:1px solid #aeb9c2;" maxlength="19">
-            <input placeholder="MM/YY" style="width:70px; height:32px; padding:0 8px; border:1px solid #aeb9c2;" maxlength="5">
-            <input placeholder="CVC" style="width:60px; height:32px; padding:0 8px; border:1px solid #aeb9c2;" maxlength="4">
-         </div>
-      </div>
-    `, [
-      { label: "Cancel", className: "secondary", close: true },
-      { label: "Charge & Confirm", className: "primary", onClick: () => {
-         const fop = document.getElementById("checkoutFop").value;
-         closeModal();
-         
-         // 1. Update all unpaid components to PAID and CONFIRMED
-         unpaidComps.forEach(c => {
-           post("ALTEA_UPDATE_COMPONENT", { 
-             componentId: c.id, 
-             patch: { paymentStatus: "PAID", status: "CONFIRMED" } 
-           }, { busy: false });
-         });
-
-         // 2. Mark master booking as PAID
-         post("ALTEA_UPDATE_BOOKING", { bookingId: b.id, patch: { paymentStatus: "PAID" }});
-         
-         // 3. Log the payment to the history audit trail
-         post("ALTEA_ADD_HISTORY_NOTE", { 
-           bookingId: b.id, 
-           eventType: "AGENCY_PAYMENT_COLLECTED", 
-           note: `Collected ${money(totalDue, b.currency)} via ${fop}. Associated components marked as CONFIRMED.` 
-         });
-
-         toast("Payment Successful", `Balance settled via ${fop}. Components are now confirmed for boarding.`, "success");
-      }}
-    ]);
-
-    // Simple toggle logic for the fake card frame
-    document.getElementById("checkoutFop").addEventListener("change", (e) => {
-      document.getElementById("motoCardFrame").style.display = e.target.value === "CARD_MOTO" ? "block" : "none";
-    });
-  }
   function renderPackageBuilder(){
     const w=workspace();if(!w?.booking)return `${pageHead("Package Builder","Combine flights, hotels, cars, transfers, tours and SKANDI products under one master reference.",'<button class="primary" data-action="new-local-booking">New SKANDI booking</button>')}
       ${alertBox("info","No booking open","The Package Builder workspace is available. Create or open a master booking to begin adding flight, hotel, car, transfer and tour components.")}
@@ -474,7 +411,7 @@ function openSkandiCheckout() {
       <div class="workspace-layout" style="margin-top:10px"><div>
         <section class="panel"><div class="panel-head">Package classification</div><div class="panel-body"><div class="grid grid-3"><div class="field"><label>Booking type</label><select id="packageBookingType">${["FLIGHT_ONLY","LAND_ONLY","DYNAMIC_PACKAGE","SKANDI_PACKAGE","GROUP_BOOKING"].map(v=>option(v,humanize(v),bookingType())).join("")}</select></div><div class="field"><label>Trip / package title</label><input id="packageTitle" value="${escapeAttr(b.tripTitle||b.payload?.tripTitle||"")}"></div><div class="field"><label>Transfer operations</label><select id="packageTransferControl"><option value="SKANDI" ${String(b.transferControl||"SKANDI")==="SKANDI"?"selected":""}>SKANDI Transfer Control</option><option value="SUPPLIER" ${String(b.transferControl||"")==="SUPPLIER"?"selected":""}>External transfer supplier</option></select></div></div><div class="grid grid-3"><div class="field"><label>Start date</label><input id="packageStart" type="date" value="${escapeAttr(b.departureDate||b.startDate||"")}"></div><div class="field"><label>End date</label><input id="packageEnd" type="date" value="${escapeAttr(b.returnDate||b.endDate||"")}"></div><div class="field"><label>Package status</label><select id="packageStatus">${["DRAFT","OPTION","CONFIRMED","CANCELLED"].map(v=>option(v,humanize(v),normalizedType(b.packageStatus||b.status||"DRAFT"))).join("")}</select></div></div><button class="primary" data-action="save-package">Save package setup</button></div></section>
         <section class="panel" style="margin-top:10px"><div class="panel-head"><span>Package contents</span><span>${comps.length} component(s)</span></div><div class="panel-body"><div class="component-cards">${airComponentCard()}${comps.map(componentCard).join("")||'<div class="muted">No land components selected yet.</div>'}</div></div></section>
-      </div><aside class="panel sticky"><div class="panel-head">Customer package</div><div class="panel-body"><div class="master-ref">${escapeHTML(masterReference())}</div><div class="money-line"><span>Passengers</span><strong>${passengers().length}</strong></div><div class="money-line"><span>Air / booking</span><strong>${money(Number(b.totalAmount)||0,b.currency)}</strong></div><div class="money-line"><span>Land components</span><strong>${money(totalComponents(),b.currency)}</strong></div><div class="money-line"><span>Recorded total</span><strong class="price-total">${money(packageTotal(),b.currency)}</strong></div><div class="action-stack" style="margin-top:10px"><button class="primary" data-action="checkout-skandi-balance">Checkout / Settle Balance</button><button class="secondary" data-action="generate-booking-document" data-doc-type="BOOKING_CONFIRMATION">Generate confirmation</button><button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Email confirmation</button><button class="secondary" data-view="manifests">Operational manifests</button></div></div></aside></div>`;
+      </div><aside class="panel sticky"><div class="panel-head">Customer package</div><div class="panel-body"><div class="master-ref">${escapeHTML(masterReference())}</div><div class="money-line"><span>Passengers</span><strong>${passengers().length}</strong></div><div class="money-line"><span>Air / booking</span><strong>${money(Number(b.totalAmount)||0,b.currency)}</strong></div><div class="money-line"><span>Land components</span><strong>${money(totalComponents(),b.currency)}</strong></div><div class="money-line"><span>Recorded total</span><strong class="price-total">${money(packageTotal(),b.currency)}</strong></div><div class="action-stack" style="margin-top:10px"><button class="primary" data-action="checkout-skandi-balance">Payment review</button><button class="secondary" data-action="generate-booking-document" data-doc-type="BOOKING_CONFIRMATION">Generate confirmation</button><button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Email confirmation</button><button class="secondary" data-view="manifests">Operational manifests</button></div></div></aside></div>`;
   }
 
 
@@ -1353,6 +1290,7 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
       if(a==="generate-booking-document")generateBookingDocument(element.dataset.docType);
       if(a==="send-booking-document")sendBookingDocument(element.dataset.docType);
       if(a==="save-package")savePackage();
+      if(a==="checkout-skandi-balance")openSkandiCheckout();
       if(a==="search-club")searchClub();
       if(a==="clear-club-search"){state.clubSelectedCustomerId="";state.clubSearchType="all";state.clubMembershipFilter="all";state.clubSearchResults=[];state.clubSearchLoaded=false;render();}
       if(a==="link-club")linkClub(element.dataset.customerProfileId||element.dataset.memberId);
