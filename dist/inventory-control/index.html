@@ -3000,6 +3000,7 @@ const ENTITY_SCHEMAS={
     SF("ICAO Code","details.icaoCode"),SF("Country","details.country"),SF("City","details.city"),SF("Timezone","details.timezone"),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Distance to City Center km","details.distanceToCityCenterKm","number"),SF("Website","details.website","url"),SF("Contact URL","details.contactUrl","url"),SF("Summary","details.summary","textarea"),SF("Information","details.information","textarea"),SF("Arrivals Information","details.arrivalInfo","textarea"),SF("Departures Information","details.departureInfo","textarea"),SF("Transfer Information","details.transferInfo","textarea"),SF("Check-in Information","details.checkinInfo","textarea"),SF("Security Information","details.securityInfo","textarea"),SF("Transport Information","details.transportInfo","textarea"),SF("Parking Information","details.parkingInfo","textarea"),SF("Lounges","details.lounges","textarea"),SF("Airport Hotels","details.airportHotels","textarea"),SF("Wi-Fi","details.wifi","textarea"),SF("Destinations Served","details.destinationsServing","textarea"),
     SR("Quick Facts","details.quickFactsJson",[SF("Label","label"),SF("Value","value")]),
     SR("Terminals","details.terminalsJson",[SF("Terminal identifier","terminal"),SF("Name","name"),SF("Description","description","textarea"),SF("Arrival hall","arrivalHall"),SF("Meeting point","meetingPoint"),SF("Access instructions","accessInstructions","textarea")]),
+    SF("Airlines operating per terminal","details.terminalAirlineAssignments","terminalAirlines"),
     SR("Runways","details.runwaysJson",[SF("Runway designation","runway"),SF("Verified length (meters)","length_m","number"),SF("Legacy length description","length"),SF("Surface","surface","select",["ASPHALT","CONCRETE","GRASS","GRAVEL","OTHER"]),SF("Notes","notes","textarea")]),
     SR("Transport Options","details.transportJson",[SF("Type","type"),SF("Name","name"),SF("Description","description","textarea"),SF("URL","url","url")]),
     SR("Food & Drinks","details.foodDrinksJson",[SF("Name","name"),SF("Category","category"),SF("Terminal / Location","location"),SF("Notes","description","textarea")]),
@@ -3234,7 +3235,7 @@ const INVENTORY_DETAIL_GROUPS={
   DESTINATION:GEOGRAPHY_GROUPS,
   AREA:GEOGRAPHY_GROUPS,
   AIRPORT:[
-    ["Terminals & check-in","terminalsJson checkinInfo securityInfo arrivalInfo departureInfo transferInfo"],
+    ["Terminals & check-in","terminalsJson terminalAirlineAssignments checkinInfo securityInfo arrivalInfo departureInfo transferInfo"],
     ["Getting there","transportJson transportInfo parkingInfo distanceToCityCenterKm"],
     ["Airport services","lounges foodDrinksJson airportHotels wifi lostFoundJson destinationsServing"],
     ["Location & contacts","icaoCode city country timezone latitude longitude website contactUrl summary information"],
@@ -3333,6 +3334,34 @@ function TransferTerminalEditor({record,update}){
   ${rows.find(row=>row.terminal===current)?.meetingPoint?html`<small>Airport meeting point: ${rows.find(row=>row.terminal===current).meetingPoint}</small>`:null}
   </div>`;
 }
+function AirportTerminalAirlinesEditor({record,update,records}){
+  const parsed=parseStructuredInput(record.details?.terminalsJson);
+  const rows=(Array.isArray(parsed)?parsed:[]).map(parseStructuredInput).filter(row=>row&&typeof row==="object"&&!Array.isArray(row)&&typeof row.terminal==="string"&&row.terminal.trim()).map(row=>({...row,terminal:row.terminal.trim()}));
+  const terminals=rows.filter(row=>rows.filter(other=>other.terminal===row.terminal).length===1);
+  const assignments=Array.isArray(record.details?.terminalAirlineAssignments)?record.details.terminalAirlineAssignments:[];
+  const carriers=(records||[]).filter(row=>row.entityType==="AIRLINE");
+  const byId=new Map(carriers.map(row=>[row.id,row]));
+  const [query,setQuery]=useState("");
+  const matches=carriers.filter(row=>row.active!==false&&[row.name,row.code].some(v=>text(v).toLowerCase().includes(query.trim().toLowerCase()))).sort((a,b)=>text(a.name).localeCompare(text(b.name))||text(a.code).localeCompare(text(b.code)));
+  const write=next=>update("details.terminalAirlineAssignments",next);
+  const setAirlines=(terminalCode,ids)=>write([...assignments.filter(row=>row.terminalCode!==terminalCode),...(ids.length?[{terminalCode,airlineIds:ids}]:[])]);
+  const orphaned=assignments.filter(row=>!terminals.some(t=>t.terminal===row.terminalCode));
+  return html`<div className="smartgroup full"><div className="paneltitle"><span>Airlines operating per terminal</span></div>
+    <div className="notice">Select operating carriers from Airline Inventory, not marketing codeshares. An airline may operate from more than one terminal. Only published customer-visible airlines appear in Travel Info. Confirm terminal assignments against the airport or airline before saving.</div>
+    <${Field} label="Filter airlines by name or IATA code" value=${query} onChange=${setQuery} placeholder="Search airlines…"/>
+    ${!terminals.length?html`<div className="smartempty">Add a uniquely identified terminal above before assigning airlines.</div>`:null}
+    ${terminals.map(terminal=>{
+      const ids=assignments.find(row=>row.terminalCode===terminal.terminal)?.airlineIds||[];
+      return html`<div key=${terminal.terminal} className="smartobject"><div className="paneltitle"><b>${[terminal.terminal,terminal.name].filter(Boolean).join(" · ")}</b><small>${ids.length} assigned</small></div>
+        <${Field} label="Add operating airline" type="select" value="" options=${matches.filter(row=>!ids.includes(row.id)).map(row=>({value:row.id,label:[row.code,row.name].filter(Boolean).join(" · ")}))} onChange=${id=>{if(id&&!ids.includes(id))setAirlines(terminal.terminal,[...ids,id])}} disabled=${!matches.some(row=>!ids.includes(row.id))}/>
+        ${ids.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>IATA</th><th>Airline</th><th>Customer visibility</th><th></th></tr></thead><tbody>${ids.map(id=>{
+          const airline=byId.get(id),visible=airline?.active!==false&&airline?.status==="PUBLISHED"&&airline?.customerVisible===true;
+          return html`<tr key=${id}><td>${airline?.code||"—"}</td><td>${airline?.name||"Unavailable airline reference"}</td><td>${visible?"Published":"Not publicly visible"}</td><td><button type="button" className="btn small danger" aria-label=${"Remove "+(airline?.name||"airline")+" from "+terminal.terminal} onClick=${()=>setAirlines(terminal.terminal,ids.filter(item=>item!==id))}>Remove</button></td></tr>`;
+        })}</tbody></table></div>`:html`<small>No airlines assigned to this terminal.</small>`}</div>`;
+    })}
+    ${orphaned.map(row=>html`<div className="notice warn">Terminal ${row.terminalCode} is missing or ambiguous. Clear its existing links before saving or restore the terminal identifier. <button type="button" className="btn small danger" onClick=${()=>setAirlines(row.terminalCode,[])}>Clear links</button></div>`)}
+  </div>`;
+}
 function ExplicitSchemaEditor({type,section,record,update,records}){
   const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path));
   const groups=groupedInventoryFields(type,section,fields);
@@ -3345,7 +3374,7 @@ function ExplicitSchemaEditor({type,section,record,update,records}){
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
     </div>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
+      <div className="formgrid three">${active.fields.map(field=>type==="AIRPORT"&&field.path==="details.terminalAirlineAssignments"?html`<${AirportTerminalAirlinesEditor} key=${field.path} record=${record} update=${update} records=${records}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
         :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`)}</div>
     </fieldset>
