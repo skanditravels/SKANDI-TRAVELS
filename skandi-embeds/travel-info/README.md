@@ -1,5 +1,10 @@
 # travel-info
 
+## 2026-12-08 — Airlines by terminal
+
+Airport Terminals & check-in now includes a responsive Airlines by terminal card sourced from Inventory Control's terminal-airline assignments. Both the base public Travel Info payload and its canonical overlay resolve only published, active, customer-visible airline records. The overlay uses approved airline media and current names/IATA codes; no stored airline name copies or hardcoded logos. Airline buttons use the existing Travel Info navigation contract and link to the relevant airline guide. Heading and advisory are translated EN/SV/NO/DA/FI. Empty/unresolved assignments do not produce a misleading directory; existing terminal descriptions and Swedavia/flight-status services remain intact. This is a staff-maintained operating-carrier directory, not real-time flight terminal confirmation. No receiver, page binding, route, or Wix UI change is required.
+
+
 ## 2026-12-04 — Mobile Travel Info presentation correction
 
 Following the live mobile screenshot of PR #164, the landing page now uses a compact Travel Info title, four unboxed primary shortcuts, a single expandable trip entry, an early single-row directory navigation, compact journey filters only within Travel Help, and a clean white guide list. Assistance and insurance remain accessible through the search and support actions. Mobile top spacing and bottom scroll clearance account for native chrome and the existing Alexandra launcher. All existing receiver IDs, guide data ownership, provider actions, trip authentication and backend contracts are preserved. No shared global launcher or Wix host styles are modified; native status-bar blending and exact floating-launcher placement need live device verification. No new image URLs have been hardcoded; existing approved inventory media remains in guide results and detail pages. This presentation supersedes the landing styling described below. Existing receiver: no replacement HTML or Velo changes for this correction. GitHub CI and live mobile rendering must be verified independently.
