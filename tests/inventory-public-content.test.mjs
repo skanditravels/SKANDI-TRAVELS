@@ -258,7 +258,8 @@ test('Travel Info airport projection uses canonical airline branding and exclude
 test('airport terminal airlines render accessible guide links and escaped airline names',async()=>{
  const js=await source('skandi-embeds/travel-info/skandi-travel-info.js');
  const tree=parse(js,{ecmaVersion:'latest',sourceType:'module'});
- const node=tree.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='airportTerminalAirlinesHtml');
+ const findFunction=node=>{if(!node||typeof node!=='object')return undefined;if(node.type==='FunctionDeclaration'&&node.id?.name==='airportTerminalAirlinesHtml')return node;for(const child of Object.values(node)){if(Array.isArray(child)){for(const item of child){const match=findFunction(item);if(match)return match}}else if(child&&typeof child==='object'){const match=findFunction(child);if(match)return match}}};
+ const node=findFunction(tree);
  assert.ok(node);
  const context=vm.createContext({arr:v=>Array.isArray(v)?v:[],text:v=>String(v??'').trim(),esc:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),safeExternal:v=>String(v||'').startsWith('https://')?v:'',t:v=>v,URLSearchParams,icon:()=>'',guideCard:(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>'});
  vm.runInContext(js.slice(node.start,node.end),context);
