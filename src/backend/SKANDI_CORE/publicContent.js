@@ -8,6 +8,7 @@
 
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
+import { publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { currentMember } from "wix-members-backend";
 import { rpcRequest, restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -364,7 +365,7 @@ async function loadPublicTravelInfoRows() {
 
   return {
     airlines: airlines.map(publicAirline),
-    airports: airports.map(publicAirport),
+    airports: airports.map(row=>({...publicAirport(row),terminalAirlines:publicTerminalAirlines(row,airlines)})),
     hotels: hotels.map(genericTravelRow),
     transfers: transfers.map(genericTravelRow),
     tours: tours.map(genericTravelRow),

@@ -122,3 +122,47 @@ export function terminalChoices(row={}){
   }
   return result.filter(row=>result.filter(other=>other.code===row.code).length===1);
 }
+
+// One canonical assignment list on the airport record, keyed by an existing
+// terminal identifier. Airline IDs are references, never copied names/codes.
+export function validateTerminalAirlineAssignments(details={},previous={},airlines=[]){
+  const old=airportGuideDetails(previous),assignments=details.terminalAirlineAssignments;
+  if(assignments===undefined&&old.terminalAirlineAssignments===undefined)return;
+  if(assignments===undefined)throw new Error("Retain the terminal airline assignments or explicitly remove them.");
+  if(!Array.isArray(assignments)||assignments.length>200)throw new Error("Enter valid terminal airline assignments.");
+  const terminals=new Set(terminalChoices({inventory_details:details}).map(row=>row.code));
+  const known=new Map(airlines.map(row=>[String(row.ID??row.id),row]));
+  const prior=Array.isArray(old.terminalAirlineAssignments)?old.terminalAirlineAssignments:[];
+  const codes=new Set();
+  for(const row of assignments){
+    if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.terminalCode!=="string"||!terminals.has(row.terminalCode)||codes.has(row.terminalCode))throw new Error("Select a unique existing airport terminal for each airline assignment. Remove or reassign links for renamed or deleted terminals.");
+    codes.add(row.terminalCode);
+    if(!Array.isArray(row.airlineIds)||!row.airlineIds.length||row.airlineIds.length>500||new Set(row.airlineIds).size!==row.airlineIds.length)throw new Error("Choose distinct airlines for each terminal.");
+    const previousIds=prior.find(item=>item?.terminalCode===row.terminalCode)?.airlineIds||[];
+    for(const id of row.airlineIds){
+      if(typeof id!=="string"||!id.trim()||id.length>160||id!==id.trim())throw new Error("Choose an airline from Inventory Control.");
+      const airline=known.get(id);
+      // Allow a previously assigned inactive/missing airline to remain until
+      // staff review it. Public projection never displays an unresolved link.
+      if((!airline||airline.active===false)&&!previousIds.includes(id))throw new Error("Choose an existing active airline from Inventory Control.");
+    }
+  }
+}
+export function publicTerminalAirlines(row={},publishedAirlines=[]){
+  const details=airportGuideDetails(row);
+  const assignments=Array.isArray(details.terminalAirlineAssignments)?details.terminalAirlineAssignments:[];
+  const terminals=terminalChoices(row);
+  const byId=new Map(publishedAirlines.filter(a=>a.active!==false&&a.customer_visible!==false&&a.customerVisible!==false&&(!a.status||a.status==="PUBLISHED")).map(a=>[String(a.id??a.ID),a]));
+  const result=[];
+  for(const terminal of terminals){
+    const rows=assignments.filter(a=>a?.terminalCode===terminal.code);
+    if(rows.length!==1||!Array.isArray(rows[0].airlineIds))continue;
+    const airlines=[...new Set(rows[0].airlineIds)].map(id=>byId.get(id)).filter(Boolean).map(airline=>{
+      const name=String(airline.name||airline.Title||airline.shortName||"").trim().slice(0,500);
+      const code=String(airline.iataCode||airline.code||"").trim().toUpperCase().slice(0,8);
+      return {name,code,logo:String(airline.logo||airline.logoIcon||airline.logoFile||"").slice(0,3000)};
+    }).filter(airline=>airline.name&&airline.code).sort((a,b)=>a.name.localeCompare(b.name)||a.code.localeCompare(b.code));
+    if(airlines.length)result.push({terminal:terminal.code,name:terminal.name,airlines});
+  }
+  return result;
+}

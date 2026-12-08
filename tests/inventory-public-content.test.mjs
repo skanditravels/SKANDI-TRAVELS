@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import * as routes from '../src/public/siteMap.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
+import {publicTerminalAirlines} from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
 const {JSDOM}=require('jsdom');
@@ -242,4 +243,33 @@ test('airline directory and baggage share public brands while preserving separat
   assert.equal(combined.logo,main.logoFile);
   assert.equal(combined.displayGroup.logos[0],'https://example.test/both.svg');
   assert.equal(combined.displayGroup.thumbnails[0],'https://example.test/both-icon.svg');
+});
+
+test('Travel Info airport projection uses canonical airline branding and excludes missing public carriers',async()=>{
+ const airline={ID:'sas',Title:'SAS',iataCode:'SK',media_assets:[{role:'LOGO',url:'https://example.test/new-sas.svg'}]};
+ const airport={ID:'arn',title:'Arlanda',iata:'ARN',inventory_details:{terminalAirlineAssignments:[{terminalCode:'5',airlineIds:['sas','hidden']}]},terminalsJson:['{"terminal":"5","notes":"Existing text"}']};
+ const restRequest=async({table})=>table==='travel_info_airlines'?[airline]:table==='travel_info_airports'?[airport]:[];
+ const ctx=vm.createContext({restRequest,...inventoryMedia,publicTerminalAirlines});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ const out=await ctx.applyInventoryAuthorityToTravelInfoCore({airlines:[{id:'sas',iataCode:'SK'},{id:'hidden',iataCode:'XX',name:'Hidden'}],airports:[{id:'arn',iata:'ARN'}]});
+ assert.deepEqual(JSON.parse(JSON.stringify(out.airports[0].terminalAirlines)),[{terminal:'5',name:'',airlines:[{name:'SAS',code:'SK',logo:'https://example.test/new-sas.svg'}]}]);
+ assert.ok(!JSON.stringify(out.airports[0]).includes('terminalAirlineAssignments'));
+});
+test('airport terminal airlines render accessible guide links and escaped airline names',async()=>{
+ const js=await source('skandi-embeds/travel-info/skandi-travel-info.js');
+ const tree=parse(js,{ecmaVersion:'latest',sourceType:'module'});
+ const findFunction=node=>{if(!node||typeof node!=='object')return undefined;if(node.type==='FunctionDeclaration'&&node.id?.name==='airportTerminalAirlinesHtml')return node;for(const child of Object.values(node)){if(Array.isArray(child)){for(const item of child){const match=findFunction(item);if(match)return match}}else if(child&&typeof child==='object'){const match=findFunction(child);if(match)return match}}};
+ const node=findFunction(tree);
+ assert.ok(node);
+ const context=vm.createContext({arr:v=>Array.isArray(v)?v:[],text:v=>String(v??'').trim(),esc:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),safeExternal:v=>String(v||'').startsWith('https://')?v:'',t:v=>v,URLSearchParams,icon:()=>'',guideCard:(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>'});
+ vm.runInContext(js.slice(node.start,node.end),context);
+ assert.equal(context.airportTerminalAirlinesHtml({}), '');
+ const result=context.airportTerminalAirlinesHtml({terminalAirlines:[{terminal:'5',airlines:[{name:'Air <Test>',code:'AT',logo:'javascript:alert(1)'}]}]});
+ const dom=new JSDOM(result);
+ assert.equal(dom.window.document.querySelector('h3').textContent,'Terminal 5');
+ const button=dom.window.document.querySelector('button');
+ assert.equal(button.dataset.detailPath,'/travel-info?section=airlines&item=AT');
+ assert.equal(button.querySelector('strong').textContent,'Air <Test>');
+ assert.equal(button.querySelector('img'),null);
+ dom.window.close();
 });
