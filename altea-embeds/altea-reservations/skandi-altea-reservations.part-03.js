@@ -144,7 +144,7 @@
 
   const originalOpenLocalBookingModal=openLocalBookingModal;
   openLocalBookingModal=function openLocalBookingModalUpgrade(){
- const experience=["tours","activities","tickets"].includes(state.activeView);
+ const experience=["tours","activities","partnerTickets"].includes(state.activeView);
  const packageView=state.activeView==="packagebuilder";
  openModal("New SKANDI master booking",`
  <div class="alert info"><span>▣</span><div><strong>One SKANDI booking reference</strong>Supplier locators remain attached to the master booking for servicing.</div></div>
