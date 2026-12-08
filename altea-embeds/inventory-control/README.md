@@ -1,5 +1,10 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-08 — Airport operating airlines by terminal
+
+Airports → Details → Terminals & check-in now contains an operating-airline assignment module. Assign existing airline record IDs to each uniquely identified terminal, search by name/IATA code, and remove individual links. Multiple terminals may reference the same carrier. The canonical list is `travel_info_airports.inventory_details.terminalAirlineAssignments`, shaped as `[{terminalCode,airlineIds}]`. Legacy `terminalsJson` and descriptive text are untouched by assignment-only edits. The authenticated airport save validates unique terminal identifiers, distinct airline IDs, and active airline references for new links; missing or archived previously assigned airlines may be removed or retained for review, but are not projected publicly. A linked terminal rename/deletion requires staff to clear or restore its assignments. No second airline content model, automatic carrier inference, schema migration, RLS change or inventory data population. Use existing Verification evidence for source review. Public display is owned by Travel Info's canonical projection. 
+
+
 ## 2026-12-07 — Rate plans, field evidence and dated proposal promotion (seventh implementation batch)
 
 Sixth-batch manufacturer migration and UI passed GitHub Actions. The shared field evidence registry is server-owned: staff select allowlisted field paths in the existing Verification evidence form, provide a source and scope, and the authenticated save stamps the server time and actor. SHA-256 digests bind each attestation to the canonical saved field value; ordinary changes make evidence stale, and client-supplied attestation entries cannot replace stored evidence. Existing public records remain editable and are not automatically hidden. New public publication/re-publication of sellable records requires current verified identity and category facts; the required groups are supplied by the server to the editor. This is a staff attestation gate, not an external-source crawler or a mandatory gate for airline/airport reference publication.
