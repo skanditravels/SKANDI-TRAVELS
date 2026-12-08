@@ -11,6 +11,7 @@
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand } from "public/inventoryMedia";
+import { publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
 
 const ACTIVE = "eq.true";
 const PUBLISHED = "eq.PUBLISHED";
@@ -162,7 +163,7 @@ async function referenceRows() {
       table: "travel_info_airports",
       method: "GET",
       query: {
-        select: "ID,title,iata,icao,logoUrl,logoIconUrl,inventory_details,media_assets,sort_order,seo,slug",
+        select: "ID,title,iata,icao,logoUrl,logoIconUrl,terminalsJson,inventory_details,media_assets,sort_order,seo,slug",
         active: ACTIVE,
         customer_visible: ACTIVE,
         status: PUBLISHED,
@@ -511,12 +512,13 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
   const relationIndex=new Map(arr(relationshipRows).map(row=>[clean(row.id,180),arr(row.relations)]));
   const airportIndex = indexes(refs.airports, "iata", "title");
   const masters = masterLibraries(refs.masters, result.language || "EN");
+  const airlines=projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex);
   return {
     ...result,
-    airlines: projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex),
+    airlines,
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
-      return row ? projectAirport(item, row) : item;
+      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,airlines)} : item;
     }),
     hotels: masters.hotels,
     transfers: masters.transfers,
