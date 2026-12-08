@@ -2,7 +2,11 @@
 (function(){
   "use strict";
 
-  VIEW_TITLES.transfers = "Transfers";
+  VIEW_TITLES.tours = "Guided Tours";
+  VIEW_TITLES.activities = "Activities";
+  VIEW_TITLES.partnerTickets = "Attraction & Partner Tickets";
+  VIEW_TITLES.queues = "Booking Attention";
+  GLOBAL_ONLY_VIEWS.add("queues");
   VIEW_TITLES.services = "Seats & Services";
 
   const originalRenderV12 = render;
@@ -12,18 +16,19 @@
 
   function activePnrSession(){ return isPnrSession(); }
 
-  function ensureTransferNav(){
-    if(document.querySelector('.nav-item[data-view="transfers"]')) return;
-    const cars=document.querySelector('.nav-item[data-view="cars"]');
-    if(!cars)return;
-    const button=document.createElement("button");
-    button.type="button";
-    button.className="nav-item";
-    button.dataset.view="transfers";
-    button.innerHTML='<span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="10" rx="2"></rect><path d="M7 16v2M17 16v2M5 10h14M8 6V4h8v2"></path></svg></span><span class="nav-label">Transfers</span>';
-    cars.insertAdjacentElement("afterend",button);
+function ensureTransferNav(){
+  document.querySelector('.nav-item[data-view="transfers"]')?.remove();
+  const cars=document.querySelector('.nav-item[data-view="cars"]');
+  if(!cars)return;
+  let previous=cars;
+  for(const [view,label] of [["tours","Guided Tours"],["activities","Activities"],["partnerTickets","Attraction & Partner Tickets"]]){
+    let button=document.querySelector(`.nav-item[data-view="${view}"]`);
+    if(!button){button=document.createElement("button");button.type="button";button.className="nav-item";button.dataset.view=view;button.innerHTML='<span class="nav-icon">▤</span><span class="nav-label">'+label+'</span>';previous.insertAdjacentElement("afterend",button);}
+    previous=button;
   }
-
+  const orders=document.querySelector('.nav-item[data-view="orders"]');
+  if(orders&&!document.querySelector('.nav-item[data-view="queues"]')){const button=document.createElement("button");button.type="button";button.className="nav-item";button.dataset.view="queues";button.innerHTML='<span class="nav-icon">▤</span><span class="nav-label">Booking Attention</span>';orders.insertAdjacentElement("afterend",button);}
+}
   function configureAmadeusNavigation(){
     ensureTransferNav();
     const services=document.querySelector('.nav-item[data-view="services"]');
@@ -73,7 +78,7 @@
 
   openLocalBookingModal=function openLocalBookingModalV12Scoped(){
     if(isHomeSession()){
-      const sessionId=createNewSession("transfers");
+      const sessionId=createNewSession("packagebuilder");
       if(!sessionId)return;
     }
     return originalOpenLocalBookingModalV12();
@@ -107,7 +112,7 @@
     const offer=state.selectedOffer;
     const w=state.alteaWorkspace;
     return `${pageHead("Seats & Services","Airline-controlled seats, baggage and special-service requests for the active PNR.",'<button class="secondary" data-action="load-seat-maps">Refresh seat map</button>')}
-      <div class="pnr-lock-note">This sub-page belongs to the active PNR. Transfer inventory is sold separately from Transfers and never appears inside the seat map.</div>
+      <div class="pnr-lock-note">This sub-page belongs to the active PNR. Transfers are package-only and never appear inside the seat map.</div>
       ${offer?`<section class="panel"><div class="panel-head"><span>Seats & Services Catalogue</span><span class="mono">${escapeHTML(offer.id||"")}</span></div><div class="panel-body" style="padding:0">${seatMapMarkup()}</div></section><section class="panel" style="margin-top:10px"><div class="panel-head">Live airline services</div><div class="panel-body" style="padding:0">${serviceListMarkup(offer.availableServices||[])}</div></section>`:emptyState("▦","No active airline offer","Search/select an air offer in this PNR before choosing airline seats and services.")}
       ${w?.passengers?.length?`<section class="panel" style="margin-top:10px"><div class="panel-head">Passenger operational status</div><div class="panel-body" style="padding:0">${passengerTable(w.passengers)}</div></section>`:""}`;
   };
@@ -116,24 +121,36 @@
     const w=state.alteaWorkspace;
     const baggage=(state.selectedOffer?.availableServices||[]).filter(s=>String(s.type||"").toLowerCase()==="baggage");
     return `${pageHead("Baggage & Boarding","Airline baggage services and boarding status for the active PNR.",'<button class="primary" data-view="services">Seats & Services</button>')}
-      <div class="pnr-lock-note">Transfer inventory is not part of this module. Use the separate Transfers product page to add a transfer to this PNR.</div>
+      <div class="pnr-lock-note">Transfer inventory is not part of this module. Use Package Builder to match the airport and hotel.</div>
       <div class="grid grid-2"><section class="panel"><div class="panel-head">Baggage services</div><div class="panel-body" style="padding:0">${baggage.length?serviceListMarkup(baggage):'<div class="empty">No live baggage services returned for the current air offer.</div>'}</div></section><section class="panel"><div class="panel-head">Boarding / passenger status</div><div class="panel-body" style="padding:0">${w?.passengers?.length?passengerTable(w.passengers):'<div class="empty">Open a booking to display passenger boarding status.</div>'}</div></section></div>`;
   };
 
-  function transferItems(){
-    return (state.inventory||[]).filter(i=>String(i.entityType||i.type||"").toUpperCase().replace(/[\\s-]+/g,"_")==="TRANSFER");
-  }
-  function transferCards(items){
-    if(!items.length)return emptyState("▱","No transfer inventory","No published transfer products match this search.");
-    return items.map(i=>`<article class="transfer-product-card" data-v12-transfer-card><div class="transfer-product-head"><strong>${escapeHTML(i.name||i.title||"Transfer")}</strong><span class="mono">${escapeHTML(i.publicId||i.code||"")}</span></div><div class="transfer-product-body"><div><div>${escapeHTML(i.city||i.destination||i.category||"Transfer service")}</div><div class="transfer-product-meta">${escapeHTML(i.description||i.summary||"Published SKANDI transfer inventory")}</div></div><div style="text-align:right"><div class="transfer-product-price">${i.publicPrice?money(i.publicPrice,i.currency||state.preferences.currency):"Quote"}</div><button class="primary" data-v12-transfer-entity="${escapeAttr(i.id)}">Add to PNR</button></div></div></article>`).join("");
-  }
-  function renderTransfersV12(){
-    const all=transferItems();
-    return `${pageHead("Transfers","Search and add published transfer inventory as a first-class PNR product.",'<button class="secondary" data-action="refresh-all">Refresh inventory</button>')}
-      <div class="pnr-lock-note">Flights, hotels, cars and transfers share this same PNR record tab. Global Home functions stay locked until you switch back to Home.</div>
-      <div class="transfer-search-layout"><section><section class="panel"><div class="panel-head">Transfer search</div><div class="panel-body"><input id="v12TransferFilter" class="transfer-filter-input" placeholder="Search transfer, destination, airport, resort or code"></div></section><div id="v12TransferResults" style="margin-top:8px">${transferCards(all)}</div></section><aside class="panel sticky"><div class="panel-head">PNR basket</div><div class="panel-body"><div class="money-line"><span>Workspace</span><strong class="mono">${escapeHTML(state.alteaWorkspace?.booking?.bookingReference||state.alteaWorkspace?.booking?.pnrLocator||"NEW PNR")}</strong></div><div class="money-line"><span>Transfer products</span><strong>${all.length}</strong></div><div class="money-line"><span>Booking file</span><strong>${state.alteaWorkspace?.booking?"OPEN":"NOT YET CREATED"}</strong></div><div class="muted" style="margin-top:8px">Choose a transfer. If the PNR has not yet been saved, Reservations creates its booking shell and then adds the selected transfer.</div></div></aside></div>`;
-  }
-
+function experienceType(){return {tours:"GUIDED_TOUR",activities:"ACTIVITY",partnerTickets:"PARTNER_TICKET"}[state.activeView]||""}
+function searchExperiences(){
+  const type=experienceType();if(!type)return;
+  const criteria={query:document.getElementById("experienceQuery")?.value||"",serviceDate:document.getElementById("experienceDate")?.value||"",entityType:type};
+  state.experienceSearchCriteria=criteria;state.experienceItems=[];state.experienceError="";
+  const sessionId=state.activeSessionId,id=post("INVENTORY_SEARCH_SELLABLE",criteria,{busy:false});state.experienceSearchRequestId=id||"";
+  if(id)setTimeout(()=>{const target=state.activeSessionId===sessionId?state:state.sessions?.[sessionId];if(target?.experienceSearchRequestId!==id)return;target.experienceSearchRequestId="";target.experienceError="Inventory request timed out. Search again.";requestSessionById.delete(id);if(target===state)render();},20000);
+  render();
+}
+function renderExperiences(){
+  const b=state.alteaWorkspace?.booking,criteria=state.experienceSearchCriteria||{},type=experienceType(),items=criteria.entityType===type?(state.experienceItems||[]):[];
+  const title=VIEW_TITLES[state.activeView];
+  const rows=items.flatMap(i=>{
+    const lines=(i.dated||[]).filter(d=>!d.stopSale&&!d.blackout&&Number(d.available)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"").toUpperCase())&&String(d.serviceDate||"")>=new Date().toISOString().slice(0,10));
+    const eligible=i.operations?.bookingAvailable===true&&i.operations?.requestOnly!==true;
+    const added=(state.alteaWorkspace?.components||[]).some(c=>(c.sourceEntityId===i.id||c.payload?.inventoryEntityId===i.id)&&!["REMOVED","CANCELLED","CANCELED"].includes(String(c.status||"").toUpperCase()));
+    return (lines.length?lines:[null]).map(d=>`<tr><td><strong>${escapeHTML(i.name)}</strong><br><small>${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.destination||"—")}</td><td>${escapeHTML(d?.serviceDate||"No open departure")} ${escapeHTML(d?.start_time||"")}</td><td>${d?escapeHTML(String(d.available)):"—"}</td><td>${d&&Number(d.publicPrice)>0?money(d.publicPrice,d.currency):"Price not verified"}</td><td>${added?"Already on PNR":b&&d&&eligible&&Number(d.publicPrice)>0&&d.currency===b.currency?`<button class="primary" data-experience-entity="${escapeAttr(i.id)}" data-experience-line="${escapeAttr(d.id)}">Select</button>`:"Not ready to reserve"}</td></tr>`);
+  }).join("");
+  const actions=b?'<button class="secondary" data-view="booking">Booking File</button>':'<button class="primary" data-action="new-local-booking">New standalone booking</button>';
+  return `${pageHead(title,"Standalone or package experience sales from published Inventory Control departures.",actions)}<section class="panel"><div class="panel-head">Search inventory</div><div class="panel-body"><div class="form-grid"><div class="field"><label>Product / destination</label><input id="experienceQuery" value="${escapeAttr(criteria.query||"")}"></div><div class="field"><label>Service date</label><input id="experienceDate" type="date" value="${escapeAttr(criteria.serviceDate||"")}"></div></div><button class="primary" data-experience-search ${state.experienceSearchRequestId?"disabled":""}>${state.experienceSearchRequestId?"Searching…":"Search"}</button><p class="muted">${b?"PNR "+escapeHTML(b.bookingReference||""):"Create a booking file to reserve a departure. No flight or hotel is required."}</p></div></section>${state.experienceError?alertBox("warning","Inventory search",state.experienceError):""}<section class="panel" style="margin-top:10px"><div class="panel-head">Published results</div>${rows?`<table class="data-table"><thead><tr><th>Product</th><th>Destination</th><th>Departure</th><th>Available</th><th>Price</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="panel-body muted">'+(criteria.entityType===type&&!state.experienceSearchRequestId?"No matching published inventory.":"Search to load published products. No availability is assumed.")+'</div>'}</section>`;
+}
+function renderAttention(){
+  const bookings=(state.alteaBookings||[]).filter(b=>!["cancelled","canceled"].includes(String(b.status||"").toLowerCase()));
+  const rows=bookings.map(b=>{const reasons=[];if(["draft","cart","priced","warning","payment_pending","payment_authorized"].includes(String(b.status||"").toLowerCase()))reasons.push("Booking status: "+b.status);if(["unpaid","payment_pending","payment_authorized"].includes(String(b.paymentStatus||"").toLowerCase()))reasons.push("Payment: "+b.paymentStatus);if(!b.customerName||!b.customerEmail)reasons.push("Contact details incomplete");return {b,reasons}}).filter(x=>x.reasons.length);
+  return `${pageHead("Booking Attention","Read-only exceptions from loaded PNRs; not a persistent assigned queue.",'<button class="secondary" data-action="refresh-all">Refresh</button>')}<section class="panel"><div class="panel-head">Records requiring review · ${rows.length} of ${bookings.length} loaded</div><table class="data-table"><thead><tr><th>PNR</th><th>Departure</th><th>Attention</th><th></th></tr></thead><tbody>${rows.map(({b,reasons})=>`<tr><td>${escapeHTML(b.bookingReference||"")}</td><td>${escapeHTML(b.departureDate||"")}</td><td>${escapeHTML(reasons.join(" · "))}</td><td><button class="link" data-attention-booking="${escapeAttr(b.id)}">Retrieve</button></td></tr>`).join("")}</tbody></table>${rows.length?"":'<div class="panel-body muted">No matching exceptions in the loaded result set.</div>'}</section>`;
+}
   function sampleBoardingPreview(){return `<div class="mini-atb"><div class="blue"><span>SKANDI TRAVELS</span><span>BOARDING PASS</span><span>SEQ 001</span></div><div class="body"><div class="name">ANDERSSON / ANNA</div><div class="route"><div><small>FROM</small><b>JFK</b></div><div><small>TO</small><b>ARN</b></div><div><small>FLIGHT</small><b>SK904</b></div></div><div class="seatbox">GATE 07 · SEAT 22A</div></div></div>`}
   function sampleTicketPreview(){return `<div class="mini-ticket"><div class="mini-doc-brand">SKANDI TRAVELS</div><div class="mini-doc-title">Electronic Ticket / Receipt</div><div class="mini-line short"></div><div class="mini-line mid"></div><div class="mini-line"></div><div class="mini-line mid"></div><hr><div class="mini-line short"></div><div class="mini-line"></div></div>`}
   function sampleConfirmationPreview(){return `<div class="mini-confirm"><div class="mini-doc-brand">SKANDI TRAVELS</div><div class="mini-doc-title">Booking Confirmation</div><div class="mini-line mid"></div><div class="mini-line short"></div><hr><div class="mini-line"></div><div class="mini-line"></div><div class="mini-line mid"></div><div class="mini-line short"></div></div>`}
@@ -155,8 +172,10 @@
 
   render=function renderV12AmadeusSessionFixed(){
     if(sessionUiSuspended)return;
-    if(state.activeView==="transfers"){
-      main.innerHTML=`<section class="view">${renderTransfersV12()}</section>`;
+    if(experienceType()){
+      main.innerHTML=`<section class="view">${renderExperiences()}</section>`;bindViewEvents();
+    }else if(state.activeView==="queues"){
+      main.innerHTML=`<section class="view">${renderAttention()}</section>`;bindViewEvents();
     }else{
       originalRenderV12();
     }
@@ -172,12 +191,7 @@
     if(!message||message.source!==PARENT_SOURCE)return;
     const requestId=String(message.requestId||"");
     const targetSessionId=requestSessionById.get(requestId)||messageRouteTargetSessionId||"";
-    if(message.type==="ALTEA_LOCAL_BOOKING_CREATED"&&state._pendingTransferEntityId){
-      const bookingId=message.payload?.workspace?.booking?.id||"";
-      const entityId=state._pendingTransferEntityId;
-      state._pendingTransferEntityId="";
-      if(bookingId)post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId,entityId,quantity:1},{busy:false});
-    }
+
     if(targetSessionId&&state.sessions?.[targetSessionId])saveCurrentSession();
     if(messageRouteRestoreSessionId&&state.sessions?.[messageRouteRestoreSessionId]){
       const restoreId=messageRouteRestoreSessionId;
@@ -199,29 +213,18 @@
     if(frozen){event.preventDefault();event.stopImmediatePropagation();toast(isHomeSession()?"Open a PNR first":"Switch to Home",frozen.title||"This function is not available in the current context.","warning");return}
     const sample=event.target.closest?.("[data-v12-doc-sample]");
     if(sample){event.preventDefault();openDocumentSample(sample.dataset.v12DocSample);return}
-    const transfer=event.target.closest?.("[data-v12-transfer-entity]");
-    if(transfer){
+    const search=event.target.closest?.("[data-experience-search]");
+    if(search){event.preventDefault();searchExperiences();return}
+    const attention=event.target.closest?.("[data-attention-booking]");
+    if(attention){event.preventDefault();post("ALTEA_GET_BOOKING",{bookingId:attention.dataset.attentionBooking});return}
+    const add=event.target.closest?.("[data-experience-entity]");
+    if(add){
       event.preventDefault();
-      const entityId=transfer.dataset.v12TransferEntity||"";
-      if(!entityId)return;
-      if(isHomeSession()){
-        const sessionId=createNewSession("transfers");
-        if(!sessionId)return;
-      }
-      const bookingId=state.alteaWorkspace?.booking?.id||"";
-      if(bookingId){post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId,entityId,quantity:1});return}
-      state._pendingTransferEntityId=entityId;
-      saveCurrentSession();
-      originalOpenLocalBookingModalV12();
+      const b=state.alteaWorkspace?.booking,item=(state.experienceItems||[]).find(i=>i.id===add.dataset.experienceEntity),line=item?.dated?.find(d=>d.id===add.dataset.experienceLine);
+      if(!b||!line)return;
+      openModal("Reserve experience",'<div class="field"><label>Participants</label><input id="experienceQty" type="number" min="1" max="'+Math.min(99,Number(line.available))+'" value="1"></div><p class="muted">This reserves real inventory capacity. Payment and fulfillment remain separate.</p>',[{label:"Cancel",className:"secondary",close:true},{label:"Reserve & add",className:"primary",onClick:()=>{const quantity=Number(document.getElementById("experienceQty")?.value);if(!Number.isInteger(quantity)||quantity<1||quantity>Math.min(99,Number(line.available)))return toast("Invalid quantity","Check available capacity.","warning");closeModal();post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId:b.id,entityId:item.id,datedInventoryId:line.id,quantity});}}]);return;
     }
   },true);
-
-  document.addEventListener("input",event=>{
-    if(event.target?.id!=="v12TransferFilter")return;
-    const q=String(event.target.value||"").trim().toLowerCase();
-    const filtered=transferItems().filter(i=>JSON.stringify([i.name,i.title,i.publicId,i.code,i.city,i.destination,i.category,i.description]).toLowerCase().includes(q));
-    const out=document.getElementById("v12TransferResults");if(out)out.innerHTML=transferCards(filtered);
-  });
 
   configureAmadeusNavigation();
   // Reinitialize the page-tab model after all extension defaults exist so Home

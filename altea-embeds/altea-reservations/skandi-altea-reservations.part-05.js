@@ -288,36 +288,52 @@
 
 
   /* --------------------------- Package / Transfers --------------------------- */
-  function sellableTransferCandidates(){return (state.inventory||[]).filter(x=>norm(x.entityType||x.type)==="TRANSFER").slice(0,100)}
-  function selectedTransferProduct(){return sellableTransferCandidates().find(x=>String(x.id)===String(state.packageTransferEntityId))||null}
-  function sellableDatedLines(product){return (product?.dated||[]).filter(d=>!d.stopSale&&!d.blackout&&Number(d.available??0)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"OPEN").toUpperCase()))}
+function sellableTransferCandidates(){return state.packageTransferMatches?.bookingId===booking74()?.id?(state.packageTransferMatches.items||[]):[]}
   function packageClassPanel(){
     const b=booking74()||{},p=b.payload||{};
     return `<section class="panel"><div class="panel-head">Charter / Tour Operator Classification</div><div class="panel-body"><div class="form-grid"><div class="field"><label>Booking type</label><select id="packageBookingType74">${["FLIGHT_ONLY","LAND_ONLY","DYNAMIC_PACKAGE","SKANDI_PACKAGE","GROUP_BOOKING"].map(v=>option(v,humanize(v),norm(b.bookingType||p.bookingType||"DYNAMIC_PACKAGE"))).join("")}</select></div><div class="field"><label>Tour Operator Code</label><select id="packageTourOperator74">${["SKANDI","TUI","VING","APOL"].map(v=>option(v,v,b.tourOperatorCode||p.tourOperatorCode||"SKANDI")).join("")}</select></div><div class="field"><label>Destination Resort / Zone</label><input id="packageResortZone74" value="${escapeAttr(b.destinationResortZone||p.destinationResortZone||"")}" placeholder="Alcudia / Magaluf / Playa de Muro"></div><div class="field"><label>Duration</label><select id="packageDuration74"><option value="7" ${Number(b.durationNights||p.durationNights)===7?"selected":""}>7 Nights</option><option value="14" ${Number(b.durationNights||p.durationNights)===14?"selected":""}>14 Nights</option><option value="0" ${![7,14].includes(Number(b.durationNights||p.durationNights))?"selected":""}>Flexible</option></select></div><div class="field"><label>Meal Board</label><select id="packageMealBoard74">${[["RO","Room Only"],["BB","Bed & Breakfast"],["HB","Half Board"],["AI","All Inclusive"]].map(([v,l])=>`<option value="${v}" ${String(b.mealBoard||p.mealBoard||"")===v?"selected":""}>${v} · ${l}</option>`).join("")}</select></div><div class="field span-2"><label>Room Type Code / Description</label><input id="packageRoomType74" value="${escapeAttr(b.roomTypeCode||p.roomTypeCode||"")}" placeholder="Double Room, Sea View, Balcony"></div><div class="field"><label>Start date</label><input id="packageStart74" type="date" value="${escapeAttr(b.departureDate||b.startDate||"")}"></div><div class="field"><label>End date</label><input id="packageEnd74" type="date" value="${escapeAttr(b.returnDate||b.endDate||"")}"></div></div><div class="alert info"><span>ℹ</span><div>Tour-operator fields classify the SKANDI package. Live hotel board/rate data remains authoritative; SKANDI does not calculate synthetic board supplements.</div></div><button class="primary" data-b0074-action="save-package">Save package setup</button></div></section>`;
   }
-  function transferPanel(){
-    const b=booking74()||{},flight=state.selectedOffer?.slices?.[0]?.segments?.[0]||{},hotel=components74().find(c=>norm(c.componentType||c.entityType).includes("HOTEL"))||{},candidates=sellableTransferCandidates(),product=selectedTransferProduct(),dated=sellableDatedLines(product),p=selectedBookingPax74(),phone=p?.payload?.customerProfile?.phone||p?.payload?.contact?.phone||"";
-    return `<section class="transfer-builder"><div class="panel-head">Smart Transfer Ancillary</div><div class="panel-body"><div class="alert info"><span>ℹ</span><div><strong>Basket-aware routing</strong>Flight and hotel context is prefilled from the open booking. Transfer supply uses SKANDI Inventory; no transfer product is fabricated.</div></div><div class="form-grid"><div class="field"><label>Transfer product</label><select id="pkgTransferEntity74"><option value="">Select SKANDI transfer</option>${candidates.map(x=>`<option value="${escapeAttr(x.id)}" ${String(x.id)===String(state.packageTransferEntityId)?"selected":""}>${escapeHTML(x.name||x.title||"Transfer")}</option>`).join("")}</select></div>${product?.dated?.length?`<div class="field"><label>Service / capacity line</label><select id="pkgTransferDated74"><option value="">Select dated inventory</option>${dated.map(d=>`<option value="${escapeAttr(d.id||d.datedInventoryId)}">${escapeHTML(d.serviceDate||d.service_date||"")} · ${escapeHTML(d.variantName||d.variant_name||d.variantCode||"Standard")} · ${escapeHTML(String(d.available??0))} available</option>`).join("")}</select></div>`:""}<div class="field"><label>Transfer type</label><select id="pkgTransferType74"><option>Shared Shuttle</option><option>Private Standard Taxi</option><option>Private VIP</option><option>Minivan</option><option>Wheelchair Accessible</option></select></div><div class="field"><label>Direction</label><select id="pkgTransferDirection74"><option value="INBOUND">Inbound: Airport → Hotel</option><option value="OUTBOUND">Outbound: Hotel → Airport</option><option value="ROUNDTRIP">Roundtrip</option></select></div><div class="field"><label>Arrival flight</label><input id="pkgTransferFlight74" value="${escapeAttr((flight.marketingCarrier?.iataCode||"")+(flight.marketingFlightNumber||""))}"></div><div class="field"><label>Scheduled arrival</label><input id="pkgTransferArrival74" value="${escapeAttr(flight.arrivingAt||"")}"></div><div class="field"><label>Pick-up</label><input id="pkgTransferPickup74" value="${escapeAttr(flight.destination?.iataCode||b.destination||"")}"></div><div class="field"><label>Drop-off / Hotel</label><input id="pkgTransferDropoff74" value="${escapeAttr(hotel.title||hotel.payload?.hotelName||"")}"></div><div class="field"><label>Traveler mobile</label><input id="pkgTransferPhone74" value="${escapeAttr(phone)}" placeholder="+12125550123"></div><div class="field"><label>Standard suitcases</label><input id="pkgTransferBags74" type="number" min="0" max="20" value="2"></div><div class="field"><label>Child / infant seats</label><input id="pkgTransferChildSeats74" type="number" min="0" max="9" value="0"></div></div><div class="toolbar" style="padding-left:0"><label class="check"><input id="pkgGolf74" type="checkbox"> Golf bags</label><label class="check"><input id="pkgStroller74" type="checkbox"> Strollers</label><label class="check"><input id="pkgBike74" type="checkbox"> Bicycles</label><label class="check"><input id="pkgSkis74" type="checkbox"> Skis</label></div><button class="primary" data-b0074-action="add-transfer">Add Transfer to Booking</button></div></section>`;
-  }
+function transferPanel(){
+  const b=booking74()||{},result=state.packageTransferMatches,candidates=sellableTransferCandidates();
+  const rows=candidates.map(x=>`<tr><td><strong>${escapeHTML(x.name)}</strong><br><small>${escapeHTML(x.code||"")}</small></td><td>${escapeHTML(x.airport+" / "+x.hotel)}</td><td>${escapeHTML(x.serviceDate+" "+x.arrivalTime)}</td><td>${escapeHTML(x.reason)}</td><td>${x.dated.map(d=>`<div>${escapeHTML(d.startTime||"")} · ${escapeHTML(String(d.available))} available · ${money(d.publicPrice,d.currency)}<button class="primary" data-package-transfer-id="${escapeAttr(x.id)}" data-package-transfer-line="${escapeAttr(d.id)}">Add ${escapeHTML(String(x.quantity))} pax</button></div>`).join("")||"Not bookable"}</td></tr>`).join("");
+  return `<section class="panel" style="margin-top:10px"><div class="panel-head">Package transfers · airport / hotel matching</div><div class="panel-body"><p class="muted">Transfers are package-only. Matching uses the saved itinerary and canonical hotel relationship. A route match is not a capacity confirmation.</p><button class="secondary" data-b0074-action="refresh-package-transfers" ${state.packageTransferRequestId?"disabled":""}>${state.packageTransferRequestId?"Checking inventory…":"Refresh matches"}</button>${state.packageTransferError?alertBox("warning","Transfer matching unavailable",state.packageTransferError):""}${result?.bookingId===b.id?`<p>${escapeHTML(result.reason||"")}</p>`:""}</div>${rows?`<table class="data-table"><thead><tr><th>Transfer</th><th>Airport / hotel</th><th>Arrival</th><th>Availability</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:""}</section>`;
+}
+function refreshPackageTransfers74(){
+  const b=booking74();if(!b?.id||state.packageTransferRequestId)return;
+  state.packageTransferMatches=null;state.packageTransferError="";
+  const sessionId=state.activeSessionId;
+  const id=post("ALTEA_COMPONENT_SUGGESTIONS",{bookingId:b.id},{busy:false});
+  state.packageTransferRequestId=id||"";
+  if(id)setTimeout(()=>{
+    const target=state.activeSessionId===sessionId?state:state.sessions?.[sessionId];
+    if(target?.packageTransferRequestId!==id)return;
+    target.packageTransferRequestId="";target.packageTransferError="Transfer match request timed out. Refresh matches.";
+    requestSessionById.delete(id);
+    if(target===state)render();
+  },20000);
+}
+function packageInventoryPanel74(){
+  const b=booking74(),comps=components74();
+  const items=(state.inventory||[]).filter(i=>i.entityType==="HOTEL"&&i.status==="PUBLISHED");
+  const rows=items.map(i=>`<tr data-package-hotel-row data-hotel-name="${escapeAttr(String(i.name||"")+" "+String(i.destination||"")+" "+String(i.city||""))}"><td>${escapeHTML(i.name||"")}</td><td>${escapeHTML(i.destination||i.city||"—")}</td><td>${comps.some(c=>c.sourceEntityId===i.id)?"Already on PNR":`<button class="link" data-package-hotel-id="${escapeAttr(i.id)}">Select</button>`}</td></tr>`).join("");
+  return `<section class="panel" style="margin-top:10px"><div class="panel-head">SKANDI hotel inventory · loaded catalog</div><div class="panel-body"><p class="muted">Select the canonical hotel to link its destination to package transfer matching. Live supplier hotel search remains in Hotel Search.</p><div class="field"><label>Filter loaded hotels</label><input id="pkgCanonicalHotelFilter" placeholder="Hotel or destination"></div></div>${rows?`<div style="max-height:240px;overflow:auto"><table class="data-table"><thead><tr><th>Hotel</th><th>Destination</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="panel-body muted">No published hotels in the loaded inventory results.</div>'}</section>`;
+}
   function renderPackageWorkbench(){
     const b=booking74();
-    if(!b)return `${pageHead("Package Builder","Open or create a booking file before assembling a package.")}<div class="grid grid-3">${emptyState("◈","No booking selected","Create/open a SKANDI booking file first.")}</div>`;
+    if(!b)return `${pageHead("Package Builder","Open or create a booking file before assembling a package.",'<button class="primary" data-package-new-file>Create booking file</button>')}<div class="grid grid-3">${emptyState("◈","No booking selected","Create/open a SKANDI booking file first.")}</div>`;
     const comps=components74();
-    return `${pageHead("Package Builder",`${masterRef74()} · Air + hotel + transfer + tour package workspace`,'<button class="secondary" data-b0074-action="preview-confirmation">Preview Confirmation</button>')}<div class="grid grid-4"><div class="stat"><div class="stat-label">Master reference</div><div class="stat-value" style="font-size:18px">${escapeHTML(masterRef74())}</div></div><div class="stat"><div class="stat-label">Passengers</div><div class="stat-value">${passengers74().length}</div></div><div class="stat"><div class="stat-label">Components</div><div class="stat-value">${comps.length}</div></div><div class="stat"><div class="stat-label">Recorded total</div><div class="stat-value" style="font-size:18px">${money(packageTotal74(),b.currency||state.preferences.currency)}</div></div></div><div class="grid grid-2" style="margin-top:10px"><div>${packageClassPanel()}${transferPanel()}</div>${packageBasket()}</div>`;
+    return `${pageHead("Package Builder",`${masterRef74()} · Air + hotel + transfer + tour package workspace`,'<button class="secondary" data-b0074-action="preview-confirmation">Preview Confirmation</button>')}<div class="grid grid-4"><div class="stat"><div class="stat-label">Master reference</div><div class="stat-value" style="font-size:18px">${escapeHTML(masterRef74())}</div></div><div class="stat"><div class="stat-label">Passengers</div><div class="stat-value">${passengers74().length}</div></div><div class="stat"><div class="stat-label">Components</div><div class="stat-value">${comps.length}</div></div><div class="stat"><div class="stat-label">Recorded total</div><div class="stat-value" style="font-size:18px">${money(packageTotal74(),b.currency||state.preferences.currency)}</div></div></div><div class="grid grid-2" style="margin-top:10px"><div>${packageClassPanel()}${packageInventoryPanel74()}${transferPanel()}</div>${packageBasket()}</div>`;
   }
   function savePackage74(){
     const b=booking74();if(!b?.id)return;
     post("ALTEA_UPDATE_BOOKING",{bookingId:b.id,patch:{bookingType:document.getElementById("packageBookingType74")?.value||"DYNAMIC_PACKAGE",tourOperatorCode:document.getElementById("packageTourOperator74")?.value||"SKANDI",destinationResortZone:document.getElementById("packageResortZone74")?.value||"",durationNights:Number(document.getElementById("packageDuration74")?.value||0),mealBoard:document.getElementById("packageMealBoard74")?.value||"",roomTypeCode:document.getElementById("packageRoomType74")?.value||"",startDate:document.getElementById("packageStart74")?.value||"",endDate:document.getElementById("packageEnd74")?.value||"",packageStatus:b.packageStatus||b.status||"DRAFT",passengerAges:passengers74().map(p=>({passengerId:p.id,type:p.paxType||"",dateOfBirth:p.dateOfBirth||""}))}});
   }
-  function addTransfer74(){
-    const b=booking74(),entityId=document.getElementById("pkgTransferEntity74")?.value||"";if(!b?.id||!entityId)return toast("Transfer product required","Choose a SKANDI transfer product.","warning");
-    const product=sellableTransferCandidates().find(x=>String(x.id)===String(entityId)),datedInventoryId=document.getElementById("pkgTransferDated74")?.value||"";
-    if(product?.dated?.length&&!datedInventoryId)return toast("Dated inventory required","Choose the exact service/capacity line so Inventory Control sold/available stays synchronized.","warning");
-    state._pendingTransferDetails={transferType:document.getElementById("pkgTransferType74")?.value||"",direction:document.getElementById("pkgTransferDirection74")?.value||"",arrivalFlightNumber:document.getElementById("pkgTransferFlight74")?.value||"",scheduledArrivalTime:document.getElementById("pkgTransferArrival74")?.value||"",pickupLocation:document.getElementById("pkgTransferPickup74")?.value||"",dropoffLocation:document.getElementById("pkgTransferDropoff74")?.value||"",travelerMobile:document.getElementById("pkgTransferPhone74")?.value||"",standardSuitcases:Number(document.getElementById("pkgTransferBags74")?.value||0),childSeats:Number(document.getElementById("pkgTransferChildSeats74")?.value||0),extras:[["Golf Bags",document.getElementById("pkgGolf74")?.checked],["Strollers",document.getElementById("pkgStroller74")?.checked],["Bicycles",document.getElementById("pkgBike74")?.checked],["Skis",document.getElementById("pkgSkis74")?.checked]].filter(x=>x[1]).map(x=>x[0])};
-    post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId:b.id,entityId,datedInventoryId:datedInventoryId||undefined,quantity:1});
-  }
-
-
+function addTransfer74(entityId,datedInventoryId){
+  const b=booking74(),match=sellableTransferCandidates().find(x=>x.id===entityId);
+  if(!b?.id||!match||!match.dated.some(x=>x.id===datedInventoryId))return toast("Package transfer unavailable","Refresh the airport / hotel match first.","warning");
+  if(Array.from(state.pending.values()).includes("ALTEA_ADD_INVENTORY_COMPONENT"))return toast("Inventory reservation in progress","Wait for the host response.","warning");
+  post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId:b.id,entityId,datedInventoryId,quantity:match.quantity});
+}
   /* --------------------------- Customer Profiles / CRM --------------------------- */
   function crmRows(){
     const selected=String(state.clubSelectedCustomerId||"");
@@ -376,7 +392,7 @@
     }
     if(action==="stay-book"){openStayBooking74();return}
     if(action==="save-package"){savePackage74();return}
-    if(action==="add-transfer"){addTransfer74();return}
+    if(action==="refresh-package-transfers"){refreshPackageTransfers74();render();return}
     if(action==="preview-confirmation"){previewConfirmation74();return}
     if(action==="crm-search"){
       const q=document.getElementById("crmSearch74")?.value||"";state.clubSearchText=q;state.clubSearchType=document.getElementById("crmSearchType74")?.value||"all";state.clubMembershipFilter=document.getElementById("crmMembership74")?.value||"all";
@@ -404,10 +420,12 @@
     if(e.matches?.("[data-hotel-child-age]")){state.hotelChildAges[Number(e.dataset.hotelChildAge)]=Number(e.value);return}
     if(e.matches?.("[data-hotel-amenity]")){state.hotelAmenities[e.dataset.hotelAmenity]=e.checked;render();return}
     if(e.id==="stayChain74"){state.hotelSearchDraft.chainCode=e.value;render();return}
-    if(e.id==="pkgTransferEntity74"){state.packageTransferEntityId=e.value;render();return}
+    if(e.id==="pkgTransferEntity74"){return}
     if(e.id==="crmPassenger74"){state.selectedPassengerId=e.value;return}
   });
+  main.addEventListener("click",event=>{const add=event.target.closest?.("[data-package-transfer-id]");const hotel=event.target.closest?.("[data-package-hotel-id]");if(add){event.preventDefault();addTransfer74(add.dataset.packageTransferId,add.dataset.packageTransferLine);}if(hotel){event.preventDefault();addInventoryComponent(hotel.dataset.packageHotelId);}if(event.target.closest?.("[data-package-new-file]")){event.preventDefault();openLocalBookingModal();}});
   main.addEventListener("input",event=>{
+    if(event.target?.id==="pkgCanonicalHotelFilter"){const q=String(event.target.value||"").toLowerCase();main.querySelectorAll("[data-package-hotel-row]").forEach(row=>row.hidden=!row.dataset.hotelName.toLowerCase().includes(q));return;}
     const e=event.target;if(!e?.id)return;
     const map={stayDest74:"destination",stayIn74:"checkInDate",stayOut74:"checkOutDate",stayRooms74:"rooms",stayAdults74:"adults",stayRadius74:"radiusKm"};
     const key=map[e.id];if(key)state.hotelSearchDraft[key]=["rooms","adults","radiusKm"].includes(key)?Number(e.value||0):e.value;
@@ -419,7 +437,7 @@
     const m=typeof event.data==="string"?(()=>{try{return JSON.parse(event.data)}catch(_){return null}})():event.data;
     if(!m||m.source!==PARENT_SOURCE)return;const p=m.payload||{};
     if(m.type==="ALTEA_CUSTOMER_PROFILE_RESULT"){state.customerProfileDetail=p.profile||null;if(state.activeView==="club")render()}
-    if(m.type==="ALTEA_COMPONENT_UPDATED"&&state._pendingTransferDetails&&p.component?.id){const details=state._pendingTransferDetails;state._pendingTransferDetails=null;post("ALTEA_UPDATE_COMPONENT",{bookingId:booking74()?.id||"",componentId:p.component.id,patch:{payload:details}},{busy:false})}
+    if(["ALTEA_BOOKING_UPDATED","ALTEA_BOOKING_RESULT","ALTEA_LOCAL_BOOKING_CREATED","ALTEA_COMPONENT_UPDATED","INVENTORY_COMPONENT_ADDED","INVENTORY_COMPONENT_RELEASED","ALTEA_PASSENGER_UPDATED","ALTEA_PASSENGER_CREATED","DUFFEL_ORDER_CREATED","DUFFEL_ORDER_RESULT","DUFFEL_STAY_BOOKING_RESULT"].includes(m.type)&&p.workspace?.booking?.id===booking74()?.id){if(state.packageTransferRequestId)requestSessionById.delete(state.packageTransferRequestId);state.packageTransferMatches=null;state.packageTransferRequestId="";state.packageTransferError="";if(state.activeView==="packagebuilder")render();}
     if(m.type==="ALTEA_BOOKING_CONFIRMATION_PREVIEW"&&p.html){openModal("Booking Confirmation Preview",'<iframe class="preview-frame" id="bookingPreviewFrame"></iframe>',[{label:"Close",className:"secondary",close:true},{label:"Print",className:"primary",onClick:()=>document.getElementById("bookingPreviewFrame")?.contentWindow?.print()}],{size:"lg",onMount:()=>{const f=document.getElementById("bookingPreviewFrame");if(f)f.srcdoc=p.html}})}
   });
 
@@ -428,7 +446,7 @@
   render=function renderB0074(){
     previousRender();
     if(state.activeView==="hotels")main.innerHTML=`<section class="view">${renderHotelWorkbench()}</section>`;
-    if(state.activeView==="packagebuilder")main.innerHTML=`<section class="view">${renderPackageWorkbench()}</section>`;
+    if(state.activeView==="packagebuilder"){if(booking74()?.id&&!state.packageTransferMatches&&!state.packageTransferRequestId&&!state.packageTransferError)refreshPackageTransfers74();main.innerHTML=`<section class="view">${renderPackageWorkbench()}</section>`;}
     if(state.activeView==="club")main.innerHTML=`<section class="view">${renderCrmWorkbench()}</section>`;
     ensurePreviewButton();const q=document.getElementById("bookingPreviewQuick");if(q)q.disabled=!booking74()?.id;
   };

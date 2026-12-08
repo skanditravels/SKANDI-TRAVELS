@@ -535,6 +535,7 @@ export async function createAlteaLocalBookingCore(input={}){
   const ref=upper(input.bookingReference,120).replace(/[^A-Z0-9-]/g,"")||
     `SK${Date.now().toString().slice(-8)}${Math.random().toString(36).slice(2,4).toUpperCase()}`;
   const productType=safeProductType(input.productType||input.bookingType,"MIXED_PACKAGE");
+  if(productType==="TRANSFER_ONLY"||upper(input.bookingType)==="TRANSFER_ONLY")throw new Error("TRANSFER_PACKAGE_REQUIRED");
   const bookingType=upper(input.bookingType||"SKANDI_LOCAL",80);
   const rows=await insert("altea_bookings",{
     booking_reference:ref,pnr_locator:clean(input.pnrLocator,80)||ref,
@@ -567,7 +568,8 @@ export async function createAlteaLocalBookingCore(input={}){
 function bookingPatch(input={}){
   const p=obj(input),db={},payload={};
   if(p.bookingType!==undefined)db.booking_type=upper(p.bookingType,80);
-  if(p.productType!==undefined)db.product_type=safeProductType(p.productType);
+  if(p.productType!==undefined){db.product_type=safeProductType(p.productType);if(db.product_type==="TRANSFER_ONLY")throw new Error("TRANSFER_PACKAGE_REQUIRED");}
+  if(upper(p.bookingType)==="TRANSFER_ONLY")throw new Error("TRANSFER_PACKAGE_REQUIRED");
   if(p.status!==undefined)db.status=safeBookingStatus(p.status);
   if(p.paymentStatus!==undefined)throw new Error("PAYMENT_STATUS_CONTROLLED_BY_STRIPE");
   if(p.fulfillmentStatus!==undefined)db.fulfillment_status=lower(p.fulfillmentStatus,80);
@@ -841,6 +843,65 @@ export async function syncDuffelGroundBookingToAlteaCore(input={}){
 }
 
 
+function matchTransferGeography(transfer,airport,hotelLocations){
+  const d=transfer.details||{},o=transfer.operations||{};
+  const norm=v=>String(v||"").trim().toUpperCase();
+  if(transfer.entity_type!=="TRANSFER"||transfer.status!=="PUBLISHED"||transfer.active!==true||transfer.altea_visible!==true||o.bookingAvailable!==true||o.requestOnly===true)return false;
+  if(!airport||norm(d.airportIata)!==norm(airport))return false;
+  const target=String(d.areaId||d.destinationId||"").trim();
+  return Boolean(target&&hotelLocations.includes(target));
+}
+export async function getPackageTransferMatchesCore(input={}){
+  await requireReservationsAccessCore();
+  const bookingId=clean(input.bookingId,80);
+  if(!isUuid(bookingId))throw new Error("BOOKING_REQUIRED");
+  const b=await bookingRow(bookingId);
+  if(!b)throw new Error("BOOKING_NOT_FOUND");
+  const empty=reason=>({bookingId,items:[],reason});
+  if(!["MIXED_PACKAGE","CHARTER_PACKAGE"].includes(upper(b.product_type))&&!["DYNAMIC_PACKAGE","SKANDI_PACKAGE","GROUP_BOOKING"].includes(upper(b.booking_type)))return empty("Save the PNR as a package first.");
+  if(["CANCELLED","CANCELED"].includes(upper(b.status)))return empty("The booking is cancelled.");
+  const [components,segments,pax]=await Promise.all([
+    select("altea_booking_components",{select:"*",booking_id:qeq(bookingId),limit:"1000"}),
+    select("altea_segments",{select:"*",booking_id:qeq(bookingId),limit:"1000"}),
+    select("altea_passengers",{select:"id",booking_id:qeq(bookingId),limit:"500"})
+  ]);
+  const live=row=>!["REMOVED","CANCELLED","CANCELED","VOID","UN","UC","HX","XX"].includes(upper(row.status));
+  const hotels=components.filter(c=>upper(c.component_type)==="HOTEL"&&live(c));
+  if(hotels.length!==1||!isUuid(hotels[0].source_entity_id))return empty("A single hotel linked to canonical Inventory Control is required. Unmapped supplier hotels cannot be matched safely.");
+  const hotel=(await select("inventory_master_entities",{select:"id,entity_type,parent_entity_id,details,name",id:qeq(hotels[0].source_entity_id),limit:"1"}))[0];
+  if(!hotel||hotel.entity_type!=="HOTEL")return empty("The selected hotel's inventory relationship is unavailable.");
+  const order=obj(obj(b.payload).duffelOrder);
+  const firstSlice=arr(order.slices)[0],last=arr(firstSlice?.segments).at(-1);
+  // Do not use booking.destination: return itineraries can store the home airport there.
+  let airport=upper(last?.destination?.iataCode||last?.destination?.iata_code,8);
+  let arrival=clean(last?.arrivingAt||last?.arriving_at,40);
+  if(!airport||!arrival){
+    const air=segments.filter(s=>["AIR","FLIGHT"].includes(upper(s.segment_type))&&live(s)&&s.destination&&s.end_date&&s.end_time);
+    if(air.length!==1)return empty("An unambiguous recorded arrival flight and arrival time are required.");
+    airport=upper(air[0].destination,8);arrival=`${air[0].end_date}T${air[0].end_time}`;
+  }
+  if(!/^[A-Z]{3}$/.test(airport)||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(arrival))return empty("Recorded arrival details are incomplete.");
+  const date=arrival.slice(0,10),time=arrival.slice(11,16);
+  const hp=obj(hotel.details),locations=new Set([hp.areaId,hp.destinationId,hotel.parent_entity_id].filter(isUuid));
+  let parent=hotel.parent_entity_id;
+  for(let depth=0;isUuid(parent)&&depth<6;depth++){
+    const row=(await select("inventory_master_entities",{select:"id,entity_type,parent_entity_id",id:qeq(parent),limit:"1"}))[0];
+    if(!row||!["AREA","CITY","DESTINATION"].includes(upper(row.entity_type)))break;
+    locations.add(row.id);parent=row.parent_entity_id;
+  }
+  const transfers=await loadAllInventoryRows(select,{select:"id,public_id,entity_type,code,name,status,active,altea_visible,details,commercial,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",altea_visible:"eq.true",order:"name.asc,id.asc",limit:"1500"});
+  const matches=transfers.filter(t=>matchTransferGeography(t,airport,[...locations]));
+  const items=[];
+  for(const t of matches){
+    const d=obj(t.details),c=obj(t.commercial),n=pax.length;
+    const lines=await select("inventory_dated_inventory",{select:"*",entity_id:qeq(t.id),service_date:qeq(date),order:"start_time.asc",limit:"250"});
+    const alreadyAdded=components.some(x=>x.source_entity_id===t.id&&live(x));
+    const eligible=lines.filter(x=>!alreadyAdded&&n>0&&n<=99&&Number(d.vehicleCapacity||0)>=n&&x.stop_sale!==true&&x.blackout!==true&&["OPEN","AVAILABLE"].includes(upper(x.status))&&Number(x.available)>=n&&x.start_time&&String(x.start_time).slice(0,5)>=time&&date>=now().slice(0,10)&&["INBOUND","ROUNDTRIP"].includes(upper(d.direction))&&upper(x.price_basis||c.priceBasis)==="PER_PERSON_ONE_WAY"&&upper(x.currency||c.currency)===upper(b.currency)&&Number(x.public_price||x.adult_price||c.publicPrice)>0);
+    items.push({id:t.id,name:t.name,code:t.code,airport,hotel:hotel.name,serviceDate:date,arrivalTime:time,quantity:n,priceBasis:c.priceBasis||"",direction:d.direction||"",vehicleCapacity:d.vehicleCapacity??null,publicPrice:c.publicPrice??null,currency:c.currency||"",dated:eligible.map(x=>({id:x.id,serviceDate:x.service_date,startTime:x.start_time,available:x.available,publicPrice:Number(x.public_price||x.adult_price||c.publicPrice),currency:x.currency||c.currency})),reason:alreadyAdded?"Already present on the PNR":eligible.length?"Matching departure available":"Route matches; no verified eligible inbound departure / price / passenger capacity."});
+  }
+  return {bookingId,airport,hotel:hotel.name,serviceDate:date,arrivalTime:time,items,reason:items.length?"":"No published transfer matches both the arrival airport and hotel destination."};
+}
+
 export async function searchReservationInventoryCore(input={}){
   await requireReservationsAccessCore();
   const q=lower(input.query,200),type=upper(input.entityType||input.type,80),date=clean(input.serviceDate,20);
@@ -850,7 +911,7 @@ export async function searchReservationInventoryCore(input={}){
     active:"eq.true",altea_visible:"eq.true",limit:"1500",order:"name.asc,id.asc"
   });
   const rankedRows=rankInventoryRows(rows,await loadInventoryRankings(select));
-  const items=rankedRows.filter(r=>types.has(upper(r.entity_type))&&["PUBLISHED","REVIEW"].includes(upper(r.status))&&
+  const items=rankedRows.filter(r=>types.has(upper(r.entity_type))&&["PUBLISHED","REVIEW"].includes(upper(r.status))&&(!["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)||upper(r.status)==="PUBLISHED")&&
     (!q||`${r.code} ${r.name} ${JSON.stringify(r.details||{})}`.toLowerCase().includes(q))).slice(0,300);
   const ids=items.map(x=>x.id);let dated=[];
   if(ids.length){
@@ -868,11 +929,29 @@ export async function searchReservationInventoryCore(input={}){
         currency:upper(x.currency||c.currency||"USD",3),available:Number(x.available??0)||0,
         stopSale:x.stop_sale===true,blackout:x.blackout===true}))
     };
-  }),serviceDate:date};
+  }),serviceDate:date,entityType:type};
 }
 export async function addReservationInventoryComponentCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   if(!isUuid(input.bookingId)||!isUuid(input.entityId))throw new Error("INVENTORY_COMPONENT_INPUT_INVALID");
+  const entity=(await select("inventory_master_entities",{select:"id,entity_type,status,active,altea_visible,operations,commercial",id:qeq(input.entityId),limit:"1"}))[0];
+  if(!entity)throw new Error("INVENTORY_ENTITY_NOT_FOUND");
+  const type=upper(entity.entity_type),quantity=Number(input.quantity||1);
+  if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error("INVALID_QUANTITY");
+  if(type==="TRANSFER"){
+    const matches=await getPackageTransferMatchesCore({bookingId:input.bookingId});
+    const match=matches.items.find(x=>x.id===input.entityId);
+    if(!match||!match.dated.some(d=>d.id===input.datedInventoryId)||quantity!==match.quantity)throw new Error("TRANSFER_PACKAGE_MATCH_REQUIRED");
+  }
+  if(["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)){
+    if(entity.status!=="PUBLISHED"||entity.active!==true||entity.altea_visible!==true||entity.operations?.bookingAvailable!==true||entity.operations?.requestOnly===true)throw new Error("EXPERIENCE_NOT_BOOKABLE");
+    if(!isUuid(input.datedInventoryId))throw new Error("DATED_INVENTORY_SELECTION_REQUIRED");
+    const line=(await select("inventory_dated_inventory",{select:"*",id:qeq(input.datedInventoryId),entity_id:qeq(input.entityId),limit:"1"}))[0];
+    if(!line||line.stop_sale===true||line.blackout===true||!["OPEN","AVAILABLE"].includes(upper(line.status))||Number(line.available)<quantity||String(line.service_date)<now().slice(0,10))throw new Error("EXPERIENCE_DEPARTURE_UNAVAILABLE");
+    const b=await bookingRow(input.bookingId);
+    if(!b||upper(b.status)==="CANCELLED"||upper(line.currency||entity.commercial?.currency)!==upper(b.currency)||!(Number(line.public_price||line.adult_price||entity.commercial?.publicPrice)>0))throw new Error("EXPERIENCE_PRICE_OR_BOOKING_INVALID");
+    if(Number(line.child_price)>0&&Number(line.child_price)!==Number(line.public_price||line.adult_price)||Number(line.infant_price)>0&&Number(line.infant_price)!==Number(line.public_price||line.adult_price))throw new Error("EXPERIENCE_MIXED_PASSENGER_PRICING_REQUIRES_QUOTE");
+  }
   const datedRows=await select("inventory_dated_inventory",{select:"id,status,stop_sale,blackout,available",entity_id:qeq(input.entityId),limit:"250"});
   if(datedRows.length&&!isUuid(input.datedInventoryId))throw new Error("DATED_INVENTORY_SELECTION_REQUIRED");
   const result=await rpcRequest({
