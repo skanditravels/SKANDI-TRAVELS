@@ -12,7 +12,7 @@ import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
-import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
@@ -1648,6 +1648,13 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
   validateInventoryFields(bundle.record,previous||{});
+  if(type==="AIRPORT"){
+    const details=object(bundle.record.details),prior=airportGuideDetails(previous||{});
+    if(details.terminalAirlineAssignments!==undefined||prior.terminalAirlineAssignments!==undefined){
+      const airlines=await selectAllPaged("travel_info_airlines",{select:"ID,active",order:"ID.asc",limit:"250"});
+      validateTerminalAirlineAssignments(details,previous||{},airlines);
+    }
+  }
   if(type==="HOTEL"){
     validateHotelDistributionLinks(object(bundle.record.details),object(previous?.details));
     validateHotelRatePlans(object(bundle.record.details),object(bundle.record.commercial),object(previous?.details),object(previous?.commercial));
