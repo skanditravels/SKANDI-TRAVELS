@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { SITE_MAP, APP_ROUTES } from '../src/public/siteMap.js';
-import { inventorySearchPriority, rankInventoryRows, loadInventoryRankings, loadAllInventoryRows } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
+import { inventorySearchPriority, rankInventoryRows, loadInventoryRankings, loadAllInventoryRows, inventoryCategoryCompleteness } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 
 const source=await fs.readFile(new URL('../src/backend/SKANDI_CORE/inventory.js',import.meta.url),'utf8');
 const section=source.slice(source.indexOf('const TRANSLATABLE_INVENTORY_FIELDS='),source.indexOf('async function getMasterBundle(')).replace('export async function','async function');
@@ -69,4 +69,18 @@ test('staff search fetches subsequent inventory and catalog pages before orderin
  assert.equal((await loadInventoryRankings(select)).length,1001);
  assert.equal((await loadAllInventoryRows(select,{order:'id.asc'})).length,1001);
  assert.deepEqual(calls.map(x=>x[1]),['0','1000','0','1000']);
+});
+
+test('staff catalog ranking agrees with latest valid active catalog precedence',()=>{
+ const rows=[{id:'h',name:'Hotel'}];
+ const entries=[{id:'a',target_entity_id:'h',catalog_type:'SKANDI_COLLECTION',partner_tier:'EXCELSIOR',updated_at:'2026-01-01'}, {id:'b',target_entity_id:'h',catalog_type:'SKANDI_COLLECTION',partner_tier:'SELECT',updated_at:'2026-12-01'}, {id:'c',target_entity_id:'h',catalog_type:'SKANDI_COLLECTION',partner_tier:'EXCELSIOR',updated_at:'2026-12-02',valid_from:'2027-01-01'}];
+ assert.equal(rankInventoryRows(rows,entries,'2026-12-07')[0].automaticSearchPriority,31);
+ assert.equal(rankInventoryRows(rows,[...entries,{id:'d',target_entity_id:'h',catalog_type:'SKANDI_COLLECTION',partner_tier:'EXCELSIOR',updated_at:'2026-12-03',active:false}],'2026-12-07')[0].automaticSearchPriority,31);
+});
+test('category completeness uses actual facts, not invented inventory availability',()=>{
+ const tour={entity_type:'GUIDED_TOUR',details:{cityId:'city',meetingPoint:'Station',durationMinutes:90,languages:['EN'],accessibility:'Not wheelchair accessible'},commercial:{currency:'SEK',priceBasis:'PER_PERSON'}};
+ assert.equal(inventoryCategoryCompleteness(tour),100);
+ assert.equal(inventoryCategoryCompleteness({entity_type:'GUIDED_TOUR'}),0);
+ assert.ok(inventoryCategoryCompleteness({...tour,details:{...tour.details,durationMinutes:null}})<100);
+ assert.equal(inventoryCategoryCompleteness({entity_type:'UNKNOWN',details:tour.details}),0);
 });

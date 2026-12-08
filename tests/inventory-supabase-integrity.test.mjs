@@ -53,7 +53,7 @@ test('airline media saves protect supplier rows and only activate approved Asset
 
 test('save reports an unconfirmed restore instead of claiming rollback succeeded',async()=>{
  const events=[];
- const ctx=vm.createContext({validateInventoryFields:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({id:'hotel'}),savePrimary:async()=>({id:'hotel'}),syncMasterChildren:async()=>{throw Error('write failed')},compensateBundleSave:async()=>false,audit:async(_s,event)=>events.push(event)});
+ const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({id:'hotel'}),savePrimary:async()=>({id:'hotel'}),syncMasterChildren:async()=>{throw Error('write failed')},compensateBundleSave:async()=>false,audit:async(_s,event)=>events.push(event)});
  vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
  await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL'}}}),e=>e.message==='INVENTORY_BUNDLE_RESTORE_FAILED'&&/could not be fully restored/.test(e.publicMessage));
  assert.deepEqual(events,['INVENTORY_BUNDLE_RESTORE_FAILED']);
@@ -95,7 +95,7 @@ test('catalog owns merchandising and recognized collection tier remains aligned'
 
 
 test('SKANDI Partner is limited to suppliers and airlines and collection levels are valid',()=>{
- const ctx=vm.createContext({...base,CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(['AIRLINE']),bool:(v,d)=>v===undefined?d:!!v,nullableNumber:()=>100,uniqueStrings:()=>[],inventorySearchPriority});
+ const ctx=vm.createContext({...base,STAFF_REFERENCE_TYPES:new Set(['HOTEL_GROUP']),CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(['AIRLINE']),bool:(v,d)=>v===undefined?d:!!v,nullableNumber:()=>100,uniqueStrings:()=>[],inventorySearchPriority});
  vm.runInContext(functionCode('catalogBody')+'\nthis.catalogBody=catalogBody',ctx);
  assert.throws(()=>ctx.catalogBody({entityType:'HOTEL',id:'h'},{catalogType:'SKANDI_PARTNER'}),/only for suppliers/);
  assert.doesNotThrow(()=>ctx.catalogBody({entityType:'SUPPLIER',id:'s'},{catalogType:'SKANDI_PARTNER'}));
@@ -139,4 +139,142 @@ test('a new geographic link cannot contradict the selected parent',async()=>{
  const link=(type,id)=>({relationType:type,targetEntityId:id});
  await assert.doesNotReject(()=>ctx.validate({record:{id:'h'},relations:[link('REGION','fl'),link('COUNTRY','us')]}));
  await assert.rejects(()=>ctx.validate({record:{id:'h'},relations:[link('REGION','fl'),link('COUNTRY','se')]}),/does not belong/);
+});
+
+test('new inventory reference families have matching frontend and backend type contracts',async()=>{
+ const ui=await fs.readFile(new URL('../altea-embeds/inventory-control/skandi-inventory-control.js',import.meta.url),'utf8');
+ const tree=parse(ui,{ecmaVersion:'latest',sourceType:'module'});
+ const getDecl=(source,body,name)=>{
+   const n=body.find(x=>x.type==='VariableDeclaration'&&x.declarations[0]?.id?.name===name);
+   assert.ok(n,name);
+   return source.slice(n.start,n.end);
+ };
+ const uiCtx=vm.createContext({});
+ vm.runInContext(['GEOGRAPHY','NEW_REFERENCE_TYPES','COMPANY_TYPES','STAFF_REFERENCE_TYPES','TYPES','LABEL','MASTER_FILTERS','MASTER_FILTER_LABEL','RELATION_TYPES','SMART_ENUMS','ENUM','SF','SL','SR','ENTITY_SCHEMAS'].map(n=>getDecl(ui,tree.body,n)).join('\n')+'\n'+ui.slice(ui.indexOf('const companyReferenceFields='),ui.indexOf('const DEFAULT_COMMERCIAL='))+'\nthis.types=TYPES;this.filters=MASTER_FILTERS;this.labels=LABEL;this.schemas=ENTITY_SCHEMAS;this.newTypes=NEW_REFERENCE_TYPES;this.relations=RELATION_TYPES;',uiCtx);
+ const backendCtx=vm.createContext({});
+ vm.runInContext(['STAFF_REFERENCE_TYPES','MASTER_TYPES','INTERNAL_TYPES','HIERARCHY_RELATIONS'].map(n=>getDecl(code,ast.body,n)).join('\n')+'\nthis.types=MASTER_TYPES;this.internal=INTERNAL_TYPES;this.relations=HIERARCHY_RELATIONS;',backendCtx);
+ for(const type of uiCtx.newTypes){
+   assert.ok(backendCtx.types.has(type),type);
+   assert.ok(backendCtx.internal.has(type),type);
+   assert.ok(uiCtx.types.includes(type),type);
+   assert.ok(uiCtx.filters.includes(type),type);
+   assert.ok(uiCtx.labels[type],type);
+   assert.ok(uiCtx.schemas[type].details.length,type);
+   assert.ok(backendCtx.relations[type].includes(type),type);
+ }
+ assert.equal(new Set(uiCtx.types).size,uiCtx.types.length);
+});
+
+test('staff reference categories cannot enable customer visibility or catalog placement',()=>{
+ const families=new Set(['HOTEL_GROUP','CORPORATE_GROUP','MANUFACTURER','VEHICLE_MODEL','PORT_TERMINAL','POINT_OF_INTEREST','CRUISE_LINE','RAIL_OPERATOR']);
+ const ctx=vm.createContext({...base,STAFF_REFERENCE_TYPES:families,INTERNAL_TYPES:families,GEOGRAPHY_LEVELS:['COUNTRY','STATE','REGION','CITY','AREA'],CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(),safeStatus:v=>v,isUuid:()=>true});
+ vm.runInContext([functionCode('validateMasterRecord'),functionCode('catalogBody'),'this.validate=validateMasterRecord;this.catalog=catalogBody;'].join('\n'),ctx);
+ for(const type of families){
+   const record=ctx.validate({entityType:type,status:'PUBLISHED',customerVisible:true,featured:true,homepageFeatured:true,seo:{indexable:true}},{});
+   assert.equal(record.customerVisible,false);
+   assert.equal(record.featured,false);
+   assert.equal(record.homepageFeatured,false);
+   assert.equal(record.seo.indexable,false);
+   assert.equal(ctx.catalog({entityType:type},{catalogType:'NONE'}),null);
+   assert.throws(()=>ctx.catalog({entityType:type},{catalogType:'SKANDI_COLLECTION'}),/Staff reference records/);
+ }
+});
+
+test('room occupancy limits are independent, not the sum of adult and child limits',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validatePhysicalRooms')+'\nthis.validate=validatePhysicalRooms',ctx);
+ assert.doesNotThrow(()=>ctx.validate({rooms:[{id:'r',adults:3,children:2,maxGuests:3,sizeSqm:28.5}]},{}));
+ assert.throws(()=>ctx.validate({rooms:[{id:'r',adults:4,maxGuests:3}]},{}),/cannot exceed/);
+ assert.throws(()=>ctx.validate({rooms:[{id:'r',children:1.5,maxGuests:3}]},{}),/whole numbers/);
+ assert.throws(()=>ctx.validate({rooms:[{id:'r',sizeSqm:-1}]},{}),/non-negative/);
+ assert.doesNotThrow(()=>ctx.validate({rooms:[{id:'legacy',sizeSqm:'unknown'}]},{rooms:[{id:'legacy',sizeSqm:'unknown'}]}));
+});
+
+test('fixed package duration uses calendar dates and rejects invalid dates',()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(functionCode('fixedPackageDuration')+'\nthis.duration=fixedPackageDuration',ctx);
+ assert.equal(ctx.duration('2026-12-31','2027-01-07').numberOfDays,8);
+ assert.equal(ctx.duration('2026-12-31','2027-01-07').numberOfNights,7);
+ assert.equal(ctx.duration('2027-01-01','2027-01-01').numberOfNights,0);
+ assert.equal(ctx.duration('','2027-01-01'),null);
+ assert.throws(()=>ctx.duration('2027-02-30','2027-03-05'),/valid package dates/);
+ assert.throws(()=>ctx.duration('2027-01-02','2027-01-01'),/cannot precede/);
+});
+
+test('new supplier fields validate changed inputs without rewriting legacy facts',()=>{
+ const ctx=vm.createContext({...base,MASTER_TYPES:new Set(['SUPPLIER','CAR_RENTAL','HOTEL'])});
+ vm.runInContext([functionCode('validatePhysicalRooms'),functionCode('validateInventoryFields'),'this.validate=validateInventoryFields'].join('\n'),ctx);
+ assert.doesNotThrow(()=>ctx.validate({entityType:'SUPPLIER',code:'SUP',details:{contractStart:'2026-01-01',contractEnd:'2026-12-31',departmentContacts:[{department:'FINANCE',email:'finance@example.test'}]}},{}));
+ assert.throws(()=>ctx.validate({entityType:'SUPPLIER',code:'SUP',details:{contractStart:'2026-12-31',contractEnd:'2026-01-01'}},{}),/expiration cannot precede/);
+ assert.throws(()=>ctx.validate({entityType:'SUPPLIER',code:'SUP',details:{departmentContacts:[{department:'FINANCE',email:'bad-email'}]}},{}),/valid department contact email/);
+ assert.throws(()=>ctx.validate({entityType:'AIRLINE',code:'SK',details:{ticketingPrefix:'ABC'}},{}),/three digits/);
+ assert.throws(()=>ctx.validate({entityType:'CAR_RENTAL',code:'RENT',details:{acrissCode:'INVALID'}},{}),/four-letter/);
+});
+
+test('corporate ownership metadata rejects invalid percentages and dates',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validateOwnershipMetadata')+'\nthis.validate=validateOwnershipMetadata',ctx);
+ assert.doesNotThrow(()=>ctx.validate({ownershipPercent:51.5,effectiveFrom:'2026-01-01',effectiveTo:'2026-12-31'}));
+ assert.throws(()=>ctx.validate({ownershipPercent:101}),/between 0 and 100/);
+ assert.throws(()=>ctx.validate({effectiveFrom:'2026-02-30'}),/valid ownership effective date/);
+ assert.throws(()=>ctx.validate({effectiveFrom:'2026-05-01',effectiveTo:'2026-04-01'}),/cannot precede/);
+});
+test('corporate ownership traversal rejects cycles',async()=>{
+ const links={parent:[{target_entity_id:'grandparent'}],grandparent:[{target_entity_id:'child'}]};
+ const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async(_table,query)=>links[query.source_entity_id.slice(3)]||[]});
+ vm.runInContext(functionCode('assertNoCorporateOwnershipCycle')+'\nthis.validate=assertNoCorporateOwnershipCycle',ctx);
+ await assert.rejects(()=>ctx.validate('child','parent'),/circular/);
+ await assert.doesNotReject(()=>ctx.validate('unrelated','parent'));
+});
+test('package components allow distinct records of the same type, never repeated identical targets',async()=>{
+ const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async()=>[],REFERENCE_TYPES:new Set(),HIERARCHY_RELATIONS:{HOTEL:['HOTEL'],COUNTRY:['COUNTRY']},resolveCanonicalReference:async(id,types)=>({id,entityType:types[0],details:{}})});
+ vm.runInContext([functionCode('multipleInventoryRelations'),functionCode('validateHierarchyRelations'),'this.validate=validateHierarchyRelations'].join('\n'),ctx);
+ const link=(type,id)=>({relationType:type,targetEntityId:id});
+ await assert.doesNotReject(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('HOTEL','h1'),link('HOTEL','h2')]}));
+ await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('HOTEL','h1'),link('HOTEL','h1')]}),/same related record/);
+ await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('COUNTRY','c1'),link('COUNTRY','c2')]}),/Only one/);
+});
+
+test('verification evidence preserves server-owned identity and time on ordinary saves',()=>{
+ const ctx=vm.createContext({...base,URL,actorId:session=>session?.profile?.id||null});
+ vm.runInContext(functionCode('applyInventoryVerification')+'\nthis.apply=applyInventoryVerification',ctx);
+ const previous={publication:{verification:{verifiedAt:'2026-01-01',verifiedBy:'old'}}};
+ const spoofed={publication:{reviewStatus:'APPROVED',verification:{verifiedAt:'fake',verifiedBy:'fake'}}};
+ const unchanged=ctx.apply(spoofed,previous,null,{});
+ assert.equal(unchanged.publication.verification.verifiedBy,'old');
+ assert.equal(unchanged.publication.reviewStatus,'APPROVED');
+ assert.equal(ctx.apply(spoofed,null,null,{}).publication.verification,undefined);
+ const evidence={sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test/info',scope:'Check-in time',verifiedAt:'fake',verifiedBy:'fake'};
+ const record=ctx.apply(spoofed,previous,evidence,{profile:{id:'agent'}});
+ assert.equal(record.publication.verification.verifiedBy,'agent');
+ assert.notEqual(record.publication.verification.verifiedAt,'fake');
+ assert.equal(record.publication.verification.kind,'STAFF_ATTESTATION');
+ assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:''},{profile:{id:'agent'}}),/official source URL/);
+ assert.throws(()=>ctx.apply({},null,evidence,{}),/authenticated staff identity/);
+ assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:'javascript:alert(1)'},{profile:{id:'agent'}}),/valid verification source URL/);
+});
+
+test('explicit room occupancy combinations respect individual and combined capacity',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validatePhysicalRooms')+'\nthis.validate=validatePhysicalRooms',ctx);
+ const room={id:'r',adults:3,children:2,infants:1,maxGuests:4,occupancyCombinations:[{adults:2,children:1,infants:1}]};
+ assert.doesNotThrow(()=>ctx.validate({rooms:[room]},{}));
+ assert.throws(()=>ctx.validate({rooms:[{...room,maxGuests:3}]},{rooms:[room]}),/total occupancy limit/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,children:0}]},{rooms:[room]}),/passenger-category maximum/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,occupancyCombinations:[{adults:0,children:2,infants:0}]}]},{}),/at least one adult/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,occupancyCombinations:[room.occupancyCombinations[0],room.occupancyCombinations[0]]}]},{}),/Duplicate room occupancy/);
+ assert.throws(()=>ctx.validate({rooms:[{...room,maxGuests:null}]},{}),/total occupancy limit/);
+});
+
+test('linked vehicle model does not override supplier service capacity or existing classification',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext([functionCode('inheritMissing'),functionCode('applyVehicleReferenceDefaults'),'this.apply=applyVehicleReferenceDefaults'].join('\n'),ctx);
+ const model={entityType:'VEHICLE_MODEL',details:{vehicleType:'COACH',seats:50,luggageCapacity:40,accessibilityNotes:'Lift available'}};
+ const result=ctx.apply({entityType:'TRANSFER',details:{vehicleCapacity:40}},model);
+ assert.equal(result.details.vehicleType,'COACH');
+ assert.equal(result.details.vehicleCapacity,40);
+ assert.equal(result.details.luggageCapacity,undefined);
+ assert.equal(result.details.accessibilityNotes,undefined);
+ assert.equal(ctx.apply({entityType:'TRANSFER',details:{vehicleType:'MINIBUS'}},model).details.vehicleType,'MINIBUS');
+ assert.equal(ctx.apply({entityType:'CAR_RENTAL',details:{}},model).details.vehicleName,undefined);
 });

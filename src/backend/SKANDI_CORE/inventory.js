@@ -11,6 +11,11 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
+import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
+import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
+import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence } from "backend/SKANDI_CORE/inventoryFieldVerification";
+import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -32,12 +37,14 @@ import {
 
 export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.10.05";
 
+const STAFF_REFERENCE_TYPES = new Set(["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"]);
 const MASTER_TYPES = new Set([
+  ...STAFF_REFERENCE_TYPES,
   "COUNTRY","STATE","REGION","CITY","DESTINATION","AREA","SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY",
   "PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"
 ]);
 const GEOGRAPHY_LEVELS = ["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
-const INTERNAL_TYPES = new Set(["SUPPLIER","BRAND","AIRLINE_GROUP"]);
+const INTERNAL_TYPES = new Set(["SUPPLIER","BRAND","AIRLINE_GROUP",...STAFF_REFERENCE_TYPES]);
 const REFERENCE_TYPES = new Set(["AIRPORT","AIRLINE"]);
 const SELLABLE_TYPES = new Set(["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"]);
 const STATUS = new Set(["DRAFT","REVIEW","PUBLISHED","HIDDEN","SUSPENDED","ARCHIVED"]);
@@ -336,7 +343,7 @@ function normalizeAirport(row={}){
     sortPriority:nullableNumber(row.sort_order??row.sortOrder,{integer:true})??100,parentEntityId:"",
     source:clean(row.source,120),sourceReference:clean(row.source_reference,800),
     details:{
-      ...object(row.inventory_details),icaoCode:upper(row.icao,8),country:clean(row.country,160),
+      ...airportGuideDetails(row),icaoCode:upper(row.icao,8),country:clean(row.country,160),
       city:clean(row.locationCity,160),timezone:clean(row.timezone,160),
       latitude:nullableNumber(row.latitude),longitude:nullableNumber(row.longitude),
       distanceToCityCenterKm:nullableNumber(row.distanceToCityCenterKm),
@@ -353,7 +360,7 @@ function normalizeAircraft(row={}){
   return{
     id:clean(row.id,80),airlineId:clean(row.airline_id,120),airlineCode:upper(row.airline_code,8),
     aircraftCode:upper(row.aircraft_code,80),aircraftName:clean(row.aircraft_name,240),
-    manufacturer:clean(row.manufacturer,160),family:clean(row.family,160),variant:clean(row.variant,160),
+    manufacturerId:clean(row.manufacturer_id,80),manufacturer:clean(row.manufacturer,160),family:clean(row.family,160),variant:clean(row.variant,160),
     totalSeats:nullableNumber(row.total_seats,{integer:true,min:0}),configuration:object(row.configuration),
     displayTitle:clean(row.display_title,300),displaySummary:clean(row.display_summary,12000),
     heroImageUrl:clean(row.hero_image_url,2000),exteriorImageUrl:clean(row.exterior_image_url,2000),
@@ -489,13 +496,13 @@ export async function getInventoryBootstrapCore(input={}){
     "aircraftConfigurationsJson","source","source_reference"
   ].join(",");
   const aircraftBootstrapSelect=[
-    "id","airline_id","airline_code","aircraft_code","aircraft_name","manufacturer",
+    "id","airline_id","airline_code","aircraft_code","aircraft_name","manufacturer","manufacturer_id",
     "family","variant","total_seats","hero_image_url","seatmap_image_url","status",
     "customer_visible","staff_visible","active","sort_order","source","source_reference",
     "created_at","updated_at"
   ].join(",");
 
-  const [canonical,sources,catalog,airlinesRaw,aircraftRaw,dated,flight,classes,schedule,nesting,languages]=await Promise.all([
+  const [canonical,sources,catalog,airlinesRaw,aircraftRaw,dated,flight,classes,schedule,nesting,languages,manufacturerRows]=await Promise.all([
     selectAllPaged("inventory_canonical_entities_v",{
       select:canonicalBootstrapSelect,
       order:"entity_type.asc,sort_priority.asc,id.asc",limit:"3000"
@@ -515,9 +522,11 @@ export async function getInventoryBootstrapCore(input={}){
     selectAllPaged("inventory_flight_classes",{select:"*",order:"departure_date.desc,flight_number.asc,class_code.asc,id.asc",limit:"1600"}),
     selectAllPaged("inventory_schedule_lines",{select:"*",order:"effective_date.desc,flight_number.asc,id.asc",limit:"800"}),
     selectAllPaged("inventory_nesting_controls",{select:"*",order:"departure_date.desc,flight_number.asc,class_code.asc,id.asc",limit:"1600"}),
-    supportedLanguages()
+    supportedLanguages(),
+    selectAllPaged("inventory_master_entities",{select:"id,manufacturer_type:details->>manufacturerType",entity_type:"eq.MANUFACTURER",order:"id.asc",limit:"250"})
   ]);
-  const records=canonical.map(normalizeCanonical);
+  const manufacturerTypes=new Map(manufacturerRows.map(row=>[row.id,row.manufacturer_type]));
+  const records=canonical.map(normalizeCanonical).map(row=>row.entityType==="MANUFACTURER"?{...row,manufacturerType:manufacturerTypes.get(row.id)||""}:row);
   const byType={};
   for(const r of records) byType[r.entityType]=(byType[r.entityType]||0)+1;
 
@@ -533,6 +542,8 @@ export async function getInventoryBootstrapCore(input={}){
       permissionKeys:array(session.permissionKeys),allowedApps:array(session.allowedApps)
     },
     languages,records,catalog,sourceRegistry:sources,
+    verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
+    publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
     // still receive the complete source row through INVENTORY_V9_GET_RECORD.
     airlines:airlinesRaw.map(row=>normalizeAirline(row,false)),aircraft:aircraftRaw.map(normalizeAircraft),
@@ -553,7 +564,8 @@ async function getIncomingRelations(type,id){
   if(!reference){tasks.push(select("inventory_master_entities",{select:"id,public_id,entity_type,code,name,parent_entity_id,supplier_entity_id",parent_entity_id:qeq(id),limit:"3000"}),select("inventory_master_entities",{select:"id,public_id,entity_type,code,name,parent_entity_id,supplier_entity_id",supplier_entity_id:qeq(id),limit:"3000"}));
     tasks.push(select("inventory_master_entities",{select:"id,public_id,entity_type,code,name",or:`(details->>countryId.eq.${id},details->>stateId.eq.${id},details->>regionId.eq.${id},details->>destinationId.eq.${id},details->>cityId.eq.${id},details->>areaId.eq.${id},details->>brandId.eq.${id})`,limit:"3000"}));}
   const [relations,children=[],supplied=[],geographic=[]]=await Promise.all(tasks);
-  return {relations,children,supplied,geographic};
+  const aircraft=type==="MANUFACTURER"?(await selectAllPaged("travel_info_aircraft",{select:"id,airline_code,aircraft_code,aircraft_name,status,active",manufacturer_id:qeq(id),order:"airline_code.asc,aircraft_code.asc,id.asc"})).map(row=>({id:row.id,entityType:"AIRCRAFT",code:[row.airline_code,row.aircraft_code].filter(Boolean).join(" "),name:row.aircraft_name,status:row.status,active:row.active!==false})):undefined;
+  return {relations,children,supplied,geographic,...(aircraft?{aircraft}:{})};
 }
 const TRANSLATABLE_INVENTORY_FIELDS=["title","eyebrow","shortDescription","fullDescription","importantInformation","seoTitle","seoDescription","highlights","included","notIncluded"];
 function inventoryTranslationError(message){const error=new Error("INVENTORY_TRANSLATION_FAILED");error.publicMessage=message;return error}
@@ -589,7 +601,7 @@ async function getMasterBundle(id){
     getIncomingRelations(upper(row.entity_type,40),id)
   ]);
   const record=await publicationDefaults(normalizeMaster(row),{localizedContent:localized,media});
-  return{record,localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null};
+  return{record:decorateFieldVerification(record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null};
 }
 async function getReferenceBundle(type,id){
   const isAirline=type==="AIRLINE";
@@ -606,7 +618,7 @@ async function getReferenceBundle(type,id){
   });
   const localizedContent=array(raw.localized_content);
   const media=referenceInventoryMedia(raw);
-  return{record:await publicationDefaults(record,{localizedContent,media}),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null};
+  return{record:decorateFieldVerification(await publicationDefaults(record,{localizedContent,media})),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null};
 }
 
 export async function getInventoryRecordCore(input={}){
@@ -677,6 +689,18 @@ function inheritMissing(target,source,keys){
     }
   }
 }
+function fixedPackageDuration(start,end){
+  if(!start||!end)return null;
+  const parseDate=value=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(value)))throw new Error("Enter valid package dates.");
+    const time=Date.parse(value+"T00:00:00Z");
+    if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==value)throw new Error("Enter valid package dates.");
+    return time;
+  };
+  const nights=(parseDate(end)-parseDate(start))/86400000;
+  if(nights<0)throw new Error("Package end date cannot precede its start date.");
+  return {numberOfDays:nights+1,numberOfNights:nights};
+}
 async function canonicalizeMasterRecord(input={}){
   const record={...input,details:{...object(input.details)},commercial:{...object(input.commercial)},operations:{...object(input.operations)},seo:{...object(input.seo)},publication:{...object(input.publication)},payload:{...object(input.payload)}};
   const type=upper(record.entityType||record.entity_type,40);
@@ -714,6 +738,9 @@ async function canonicalizeMasterRecord(input={}){
     d.duration=d.durationMinutes;
     delete d.durationMinutes;
   }
+  if(type==="PACKAGE"&&d.startDate&&d.endDate){
+    Object.assign(d,fixedPackageDuration(d.startDate,d.endDate));
+  }
   if(type==="PACKAGE"&&record.operations.bookingFlow===undefined&&d.bookingFlow!==undefined){
     record.operations.bookingFlow=d.bookingFlow;
     delete d.bookingFlow;
@@ -747,7 +774,7 @@ async function canonicalizeMasterRecord(input={}){
     }
   }
 
-  if(SELLABLE_TYPES.has(type)){
+  if(SELLABLE_TYPES.has(type)||["PORT_TERMINAL","POINT_OF_INTEREST"].includes(type)){
     if(record.supplierEntityId){
       const supplier=await resolveCanonicalReference(record.supplierEntityId,["SUPPLIER"]);
       if(supplier)record.supplierEntityId=supplier.id;
@@ -793,9 +820,50 @@ async function canonicalizeMasterRecord(input={}){
 
   return record;
 }
+function validatePhysicalRooms(details,old){
+  if(!Array.isArray(details.rooms))return;
+  const previous=Array.isArray(old.rooms)?old.rooms:[];
+  for(const room of details.rooms){
+    if(!room||typeof room!=="object"||Array.isArray(room))continue;
+    const prior=previous.find(r=>room.id?r?.id===room.id:room.code&&r?.code===room.code)||{};
+    const fields=["adults","children","infants","maxGuests","sizeSqm"];
+    const occupancyChanged=fields.some(key=>JSON.stringify(room[key]??null)!==JSON.stringify(prior[key]??null));
+    const rulesChanged=JSON.stringify(room.occupancyCombinations??null)!==JSON.stringify(prior.occupancyCombinations??null);
+    if((occupancyChanged||rulesChanged)&&room.occupancyCombinations!=null){
+      if(!Array.isArray(room.occupancyCombinations)||room.occupancyCombinations.length>100)throw new Error("Enter up to 100 room occupancy combinations.");
+      const seen=new Set();
+      for(const rule of room.occupancyCombinations){
+        if(!rule||typeof rule!=="object"||Array.isArray(rule))throw new Error("Enter valid room occupancy combinations.");
+        const counts=["adults","children","infants"].map(key=>rule[key]);
+        if(counts.some(n=>typeof n!=="number"||!Number.isSafeInteger(n)||n<0||n>100)||counts[0]<1)throw new Error("Each room combination requires at least one adult and whole passenger counts.");
+        for(const key of ["adults","children","infants"]){
+          if(room[key]!=null&&room[key]!==""&&rule[key]>Number(room[key]))throw new Error("Room combination exceeds a passenger-category maximum.");
+        }
+        if(room.maxGuests==null||room.maxGuests===""||!Number.isSafeInteger(Number(room.maxGuests))||Number(room.maxGuests)<1||counts.reduce((a,b)=>a+b,0)>Number(room.maxGuests))throw new Error("Room combination requires and must fit the total occupancy limit.");
+        const key=counts.join(":");
+        if(seen.has(key))throw new Error("Duplicate room occupancy combination.");
+        seen.add(key);
+      }
+    }
+    const changed=fields.filter(key=>JSON.stringify(room[key]??null)!==JSON.stringify(prior[key]??null));
+    if(!changed.length)continue;
+    for(const key of changed){
+      const raw=room[key];
+      if(raw==null||raw==="")continue;
+      const value=Number(raw);
+      if(!Number.isFinite(value)||value<0||(key!=="sizeSqm"&&!Number.isInteger(value))||(key==="maxGuests"&&value<1))throw new Error("Room occupancy must use valid whole numbers and room area must be non-negative.");
+    }
+    if(changed.some(key=>key!=="sizeSqm")&&room.maxGuests!=null&&room.maxGuests!==""){
+      for(const key of ["adults","children","infants"]){
+        if(room[key]!=null&&room[key]!==""&&Number(room[key])>Number(room.maxGuests))throw new Error("A room passenger-category maximum cannot exceed the total occupancy limit.");
+      }
+    }
+  }
+}
 function validateInventoryFields(record,previous={}){
   const type=upper(record.entityType,40), details=object(record.details);
   const old=object(previous.details||previous.inventory_details);
+  if(type==="HOTEL")validatePhysicalRooms(details,old);
   const code=upper(record.code,180), previousCode=upper(previous.code??previous.iata??previous.iataCode,180);
   if(code!==previousCode){
     if(type==="AIRPORT"&&!/^[A-Z]{3}$/.test(code))throw new Error("Enter a three-letter airport IATA code.");
@@ -806,7 +874,7 @@ function validateInventoryFields(record,previous={}){
   for(const [key,label,min,max] of [
     ["latitude","Latitude",-90,90],["longitude","Longitude",-180,180],
     ["officialStarRating","Official star rating",0,5],["guestRating","Guest rating",0,10],
-    ["minimumCheckinAge","Minimum check-in age",0,120]
+    ["minimumCheckinAge","Minimum check-in age",0,120],["minimumAge","Minimum age",0,120],["maximumAge","Maximum age",0,120],["noticePeriodDays","Notice period",0,3650],["durationMinutes","Duration in minutes",0,525600],["seats","Seats",0,1000],["luggageCapacity","Luggage capacity",0,1000]
   ]){
     if(changed(key)&&(!Number.isFinite(Number(details[key]))||Number(details[key])<min||Number(details[key])>max)){
       throw new Error(`${label} must be between ${min} and ${max}.`);
@@ -821,6 +889,21 @@ function validateInventoryFields(record,previous={}){
   for(const key of ["checkinTime","checkoutTime","departureTime","arrivalTime"]){
     if(changed(key)&&!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(details[key]))throw new Error("Use a 24-hour time such as 15:00.");
   }
+  if(type==="SUPPLIER"&&(changed("contractStart")||changed("contractEnd"))){
+    for(const key of ["contractStart","contractEnd"]){
+      if(details[key]&&!/^\d{4}-\d{2}-\d{2}$/.test(details[key]))throw new Error("Enter a valid contract date.");
+    }
+    if(details.contractStart&&details.contractEnd&&details.contractEnd<details.contractStart)throw new Error("Contract expiration cannot precede the start date.");
+  }
+  if(type==="SUPPLIER"&&JSON.stringify(details.departmentContacts??null)!==JSON.stringify(old.departmentContacts??null)&&details.departmentContacts!=null){
+    if(!Array.isArray(details.departmentContacts))throw new Error("Enter supplier contacts as individual department records.");
+    for(const contact of details.departmentContacts){
+      if(!contact||typeof contact!=="object"||Array.isArray(contact)||!clean(contact.department,80))throw new Error("Choose a department for each supplier contact.");
+      if(contact.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email))throw new Error("Enter a valid department contact email.");
+    }
+  }
+  if(type==="AIRLINE"&&changed("ticketingPrefix")&&!/^\d{3}$/.test(details.ticketingPrefix))throw new Error("Ticketing prefix must contain three digits.");
+  if(type==="CAR_RENTAL"&&changed("acrissCode")&&!/^[A-Z]{4}$/i.test(details.acrissCode))throw new Error("Enter a four-letter ACRISS code.");
   if(changed("contactEmail")&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.contactEmail))throw new Error("Enter a valid contact email.");
   if(changed("flightNumber")&&type==="FLIGHT"&&!/^(?:[A-Z0-9]{2,3}\s*)?\d{1,4}[A-Z]?$/i.test(details.flightNumber))throw new Error("Enter a valid flight number, for example SK903.");
   if(type==="AIRPORT"&&changed("icaoCode")&&!/^[A-Z]{4}$/.test(upper(details.icaoCode,8)))throw new Error("Enter a four-letter airport ICAO code.");
@@ -859,7 +942,14 @@ function validateMasterRecord(record,bundle={}){
   const from=clean(catalog.validFrom??catalog.valid_from,20),to=clean(catalog.validTo??catalog.valid_to,20);
   if(from&&to&&to<from)throw new Error("INVENTORY_CATALOG_DATE_INVALID");
   if(INTERNAL_TYPES.has(type))record.customerVisible=false;
-  else if(status==="PUBLISHED"&&(catalogType!=="NONE"||GEOGRAPHY_LEVELS.includes(type)))record.customerVisible=true;
+  if(STAFF_REFERENCE_TYPES.has(type)){
+    record.customerVisible=false;
+    record.featured=false;
+    record.homepageFeatured=false;
+    record.homepage_featured=false;
+    record.seo={...object(record.seo),indexable:false,noIndex:true};
+  }
+  else if(!INTERNAL_TYPES.has(type)&&status==="PUBLISHED"&&(catalogType!=="NONE"||GEOGRAPHY_LEVELS.includes(type)))record.customerVisible=true;
   return record;
 }
 
@@ -1098,14 +1188,47 @@ async function resolveAircraftChildAssetFields(kind,item={},current={}){
   return out;
 }
 
-const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
+const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],HOTEL_GROUP:["HOTEL_GROUP"],CORPORATE_GROUP:["CORPORATE_GROUP"],MANUFACTURER:["MANUFACTURER"],VEHICLE_MODEL:["VEHICLE_MODEL"],PORT_TERMINAL:["PORT_TERMINAL"],POINT_OF_INTEREST:["POINT_OF_INTEREST"],CRUISE_LINE:["CRUISE_LINE"],RAIL_OPERATOR:["RAIL_OPERATOR"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
+function multipleInventoryRelations(type,kind){
+  if(type==="PACKAGE")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","ANCILLARY"].includes(kind);
+  if(type==="ANCILLARY")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","AIRLINE"].includes(kind);
+  if(type==="AIRPORT"&&kind==="AIRLINE")return true;
+  return false;
+}
+function ownershipRelation(type,kind){
+  return (["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"].includes(type)&&kind==="CORPORATE_GROUP")||
+    (type==="BRAND"&&["HOTEL_GROUP","AIRLINE_GROUP"].includes(kind));
+}
+function validateOwnershipMetadata(payload){
+  const data=object(payload),pct=data.ownershipPercent;
+  if(pct!=null&&pct!==""&&(!Number.isFinite(Number(pct))||Number(pct)<0||Number(pct)>100))throw new Error("Ownership percentage must be between 0 and 100.");
+  for(const key of ["effectiveFrom","effectiveTo"]){
+    if(!data[key])continue;
+    const value=data[key],time=Date.parse(value+"T00:00:00Z");
+    if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==value)throw new Error("Enter a valid ownership effective date.");
+  }
+  if(data.effectiveFrom&&data.effectiveTo&&data.effectiveTo<data.effectiveFrom)throw new Error("Ownership end date cannot precede its start date.");
+}
+async function assertNoCorporateOwnershipCycle(self,parent){
+  if(!self||!parent)return;
+  const seen=new Set(),queue=[parent];
+  while(queue.length){
+    const id=queue.shift();
+    if(id===self)throw new Error("Corporate ownership cannot create a circular parent relationship.");
+    if(seen.has(id))continue;
+    seen.add(id);
+    if(seen.size>250)throw new Error("Corporate ownership chain exceeds the verification limit.");
+    const rows=await select("inventory_entity_relations",{select:"target_entity_id",source_entity_id:qeq(id),relation_type:"eq.CORPORATE_GROUP",active:"eq.true",limit:"500"});
+    for(const row of rows)if(row.target_entity_id)queue.push(row.target_entity_id);
+  }
+}
 async function validateHierarchyRelations(bundle){
   if(!Array.isArray(bundle.relations))return;
   const record=bundle.record||{},self=clean(record.id,100),type=upper(record.entityType||record.entity_type,40);
   const sourceQuery=REFERENCE_TYPES.has(type)?{source_record_type:qeq(type),source_record_id:qeq(self)}:{source_entity_id:qeq(self)};
   const existing=self?await select("inventory_entity_relations",{select:"id,relation_type,target_entity_id,target_record_type,target_record_id,active",...sourceQuery,limit:"3000"}):[];
   const unchanged=row=>existing.some(old=>clean(old.id,100)===clean(row.id,100)&&upper(old.relation_type,80)===upper(row.relationType??row.relation_type,80)&&clean(old.target_entity_id||old.target_record_id,100)===clean(row.targetEntityId||row.target_entity_id||row.targetRecordId||row.target_record_id,100)&&old.active!==(row.active===false));
-  const counts=new Map(),selected=new Map();
+  const counts=new Map(),selected=new Map(),targets=new Map();
   for(const row of bundle.relations){
     const kind=upper(row.relationType??row.relation_type,80),allowed=HIERARCHY_RELATIONS[kind];
     if(!allowed||row.active===false)continue;
@@ -1113,11 +1236,16 @@ async function validateHierarchyRelations(bundle){
     if(!id)throw new Error("Select a target for each related inventory field.");
     if(id===self&&!isUnchanged)throw new Error("A record cannot be related to itself.");
     const group=counts.get(kind)||[];group.push(isUnchanged);counts.set(kind,group);
+    const targetKey=kind+":"+id,prior=targets.get(targetKey);
+    if(prior!==undefined&&(!prior||!isUnchanged))throw new Error("Only one link to the same related record is allowed.");
+    targets.set(targetKey,isUnchanged);
     const target=await resolveCanonicalReference(id,allowed);
     if(!target&&!isUnchanged)throw new Error(`Select an existing ${kind.replace(/_/g," ").toLowerCase()} record.`);
+    if(["CORPORATE_GROUP","HOTEL_GROUP","AIRLINE_GROUP"].includes(kind)&&row.payload&&Object.keys(object(row.payload)).some(k=>["ownershipPercent","effectiveFrom","effectiveTo"].includes(k)))validateOwnershipMetadata(row.payload);
+    if(kind==="CORPORATE_GROUP"&&type==="CORPORATE_GROUP"&&!isUnchanged)await assertNoCorporateOwnershipCycle(self,id);
     if(target&&["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"].includes(kind))selected.set(kind,{target,unchanged:isUnchanged});
   }
-  for(const [kind,items] of counts)if(items.length>1&&!items.every(Boolean))throw new Error(`Only one ${kind.replace(/_/g," ").toLowerCase()} can be selected.`);
+  for(const [kind,items] of counts)if(items.length>1&&!items.every(Boolean)&&!multipleInventoryRelations(type,kind))throw new Error(`Only one ${kind.replace(/_/g," ").toLowerCase()} can be selected.`);
   const levels=["AREA","CITY","DESTINATION","REGION","STATE","COUNTRY"],cache=new Map();
   async function read(id){if(!id)return null;if(!cache.has(id))cache.set(id,await resolveCanonicalReference(id,levels));return cache.get(id)}
   for(let i=0;i<levels.length;i++){
@@ -1155,6 +1283,7 @@ function catalogBody(record,row={}){
   const type=upper(record.entityType,40);
   const catalogType=upper(row.catalogType??row.catalog_type??"NONE",80);
   if(!CATALOG_TYPES.has(catalogType))throw new Error("INVENTORY_CATALOG_TYPE_INVALID");
+  if(STAFF_REFERENCE_TYPES.has(type)&&catalogType!=="NONE")throw new Error("Staff reference records cannot be placed in the customer catalog.");
   if(catalogType==="SKANDI_PARTNER"&&!["SUPPLIER","AIRLINE"].includes(type))throw new Error("SKANDI Partner is available only for suppliers, chains and airlines.");
   const rawTier=upper(row.partnerTier??row.partner_tier,80);
   const tier=rawTier==="SIGNATURE COLLECTION"?"SIGNATURE":rawTier;
@@ -1412,10 +1541,29 @@ function airlineDisplay(record,media,previous){
   return {...record,details:{...details,publicDisplay:{mode,partnerId:clean(config.partnerId,100),name:clean(config.name,160)}}};
 }
 
-async function savePrimary(session,bundle,referenceBase,existingMedia){
-  const r=object(bundle.record),type=upper(r.entityType||r.entity_type,40);
+function applyVehicleReferenceDefaults(record,model){
+  const type=upper(record.entityType||record.entity_type,40);
+  if(!["TRANSFER","CAR_RENTAL"].includes(type)||!model||model.entityType!=="VEHICLE_MODEL")return record;
+  const d={...object(record.details)},m=object(model.details);
+  // Model data describes a vehicle, not a contracted service. Do not infer
+  // sellable passenger capacity, luggage allowances, accessibility guarantees
+  // or a supplier-guaranteed make/model from manufacturer specifications.
+  if(type==="TRANSFER"&&typeof m.vehicleType==="string"&&m.vehicleType.trim())inheritMissing(d,m,["vehicleType"]);
+  return {...record,details:d};
+}
+async function savePrimary(session,bundle,referenceBase,existingMedia,previousPrimary){
+  let r=object(bundle.record);const type=upper(r.entityType||r.entity_type,40);
+  if(type==="TRANSFER"&&upper(r.source,120)==="SKANDI"&&Array.isArray(bundle.relations)){
+    const linked=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="VEHICLE_MODEL"&&row.active!==false);
+    if(linked){
+      const model=await resolveCanonicalReference(linked.targetEntityId??linked.target_entity_id,["VEHICLE_MODEL"]);
+      if(model?.active!==false)r=applyVehicleReferenceDefaults(r,model);
+    }
+  }
   if(MASTER_TYPES.has(type)){
-    const canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,existingMedia);
+    let canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,existingMedia);
+    canonical=applyFieldVerification(canonical,previousPrimary,bundle.verification);
+    enforcePublicationEvidence(canonical,previousPrimary);
     await assertUniqueMaster(canonical);await assertNoHierarchyCycle(canonical);
     const id=clean(canonical.id,80),body=masterBody(canonical,session);
     if(id){
@@ -1430,8 +1578,8 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
   if(REFERENCE_TYPES.has(type)){
     const isAirline=type==="AIRLINE",table=isAirline?"travel_info_airlines":"travel_info_airports";
     const id=clean(r.id,100)||(isAirline?randomUUID():"");
-    const raw={...r,id,localizedContent:bundle.localizedContent,media:bundle.media};
-    const record=await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,existingMedia);
+    const raw={...r,id,details:isAirline?reconcileAirlineGuide(object(r.details),referenceBase||{}):r.details,localizedContent:bundle.localizedContent,media:bundle.media};
+    const record=applyFieldVerification(await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,existingMedia),previousPrimary,bundle.verification);
     const preCatalog=bundle.catalog?normalizeCatalog(bundle.catalog):null;
     const body=referenceBody(type,record,preCatalog);
     if(Array.isArray(record.media)){
@@ -1440,12 +1588,12 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
       body[isAirline?"logoIcon":"logoIconUrl"]=brand.thumbnailUrl||null;
     }
     if(id){
-      const exists=referenceBase||(await select(table,{select:isAirline?"*":"ID",ID:qeq(id),limit:"1"}))[0];
+      const exists=referenceBase||(await select(table,{select:"*",ID:qeq(id),limit:"1"}))[0];
       if(isAirline){
         if((!exists||upper(exists.iataCode,8)!==body.iataCode)&&!/^[A-Z0-9]{2}$/.test(body.iataCode))throw new Error("Airline IATA code must contain two letters or digits.");
         if(body.icaoCode&&(!exists||upper(exists.icaoCode,8)!==body.icaoCode)&&!/^[A-Z]{3}$/.test(body.icaoCode))throw new Error("Airline ICAO code must contain three letters.");
         Object.assign(body,airlineLegacyPatch(object(record.details),exists||{}));
-      }
+      }else Object.assign(body,airportGuidePatch(object(record.details),exists||{}));
       if(exists){
         const query={ID:qeq(id),...(isAirline&&exists.updated_at?{updated_at:qeq(exists.updated_at)}:{})};
         const saved=(await restRequest({table,method:"PATCH",query,body,prefer:"return=representation"}))?.[0];
@@ -1457,7 +1605,8 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
         return isAirline?normalizeAirline(saved||{...body,ID:id}):normalizeAirport(saved||{...body,ID:id});
       }
     }
-    if(isAirline)body.ID=id||randomUUID();
+    if(isAirline){body.ID=id||randomUUID();Object.assign(body,airlineLegacyPatch(object(record.details),{}));}
+    else Object.assign(body,airportGuidePatch(object(record.details),{}));
     const saved=(await restRequest({table,method:"POST",body,prefer:"return=representation"}))?.[0];
     if(!saved?.ID)throw new Error("INVENTORY_CREATE_FAILED");
     return isAirline?normalizeAirline(saved):normalizeAirport(saved);
@@ -1465,6 +1614,28 @@ async function savePrimary(session,bundle,referenceBase,existingMedia){
   throw new Error("INVENTORY_RECORD_TYPE_UNSUPPORTED");
 }
 
+function applyInventoryVerification(record,previous,request,session){
+  const publication={...object(record.publication)};
+  delete publication.verification;
+  const old=object(previous?.publication).verification;
+  if(old&&typeof old==="object")publication.verification=old;
+  if(request!=null){
+    const evidence=object(request),sourceType=upper(evidence.sourceType,80);
+    if(!["OFFICIAL_WEBSITE","DIRECT_CONTRACT","PROVIDER_RECORD","PHONE_CONFIRMATION","OTHER"].includes(sourceType))throw new Error("Choose a verification source.");
+    const sourceUrl=clean(evidence.sourceUrl,2000),scope=clean(evidence.scope,2000),notes=clean(evidence.notes,4000);
+    if(!scope)throw new Error("Describe which inventory information was checked.");
+    if(sourceType==="OFFICIAL_WEBSITE"&&!sourceUrl)throw new Error("Enter the official source URL.");
+    if(!sourceUrl&&!notes)throw new Error("Provide a verification reference or notes.");
+    if(sourceUrl){
+      let url;try{url=new URL(sourceUrl)}catch(_){}
+      if(!url||!["https:","http:"].includes(url.protocol)||url.username||url.password)throw new Error("Enter a valid verification source URL.");
+    }
+    const agentId=actorId(session);
+    if(!agentId)throw new Error("An authenticated staff identity is required to record verification.");
+    publication.verification={sourceType,sourceUrl,scope,notes,verifiedAt:new Date().toISOString(),verifiedBy:agentId,kind:"STAFF_ATTESTATION"};
+  }
+  return {...record,publication};
+}
 export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={}){
   const session=await requireInventoryAccess({write:true});
   const bundle=object(input.bundle||input);
@@ -1477,13 +1648,39 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
   validateInventoryFields(bundle.record,previous||{});
+  if(type==="HOTEL"){
+    validateHotelDistributionLinks(object(bundle.record.details),object(previous?.details));
+    validateHotelRatePlans(object(bundle.record.details),object(bundle.record.commercial),object(previous?.details),object(previous?.commercial));
+  }
+  // Only validate new/changed planning rules; legacy data is not rewritten.
+  const changedDraft=section=>JSON.stringify(bundle.record?.[section]?.ruleDraft??null)!==JSON.stringify(previous?.[section]?.ruleDraft??null);
+  if(changedDraft("commercial")||changedDraft("operations")){
+    if(!SELLABLE_TYPES.has(type))throw new Error("Commercial and operating drafts require a sellable inventory record.");
+    if(changedDraft("commercial"))validateCommercialRuleDraft(bundle.record?.commercial?.ruleDraft);
+    if(changedDraft("operations"))validateOperationalRuleDraft(bundle.record?.operations?.ruleDraft,type);
+  }
   let validated=bundle;
+  if(type==="TRANSFER"&&bundle.record?.details?.terminalReference){
+    const details=object(bundle.record.details),prior=object(previous?.details),link=object(details.terminalReference);
+    if(link.airportId!==details.airportId||!clean(link.terminalCode,160))throw new Error("Choose a terminal belonging to the selected airport.");
+    if(JSON.stringify(link)!==JSON.stringify(prior.terminalReference)||details.airportId!==prior.airportId||details.terminal!==prior.terminal){
+      const airport=await resolveCanonicalReference(details.airportId,["AIRPORT"]);
+      if(!airport)throw new Error("Choose an existing airport for this terminal.");
+      const row=(await select("travel_info_airports",{select:"ID,inventory_details,terminalsJson",ID:qeq(airport.id),limit:"1"}))[0];
+      const terminal=terminalChoices(row).find(item=>item.code===link.terminalCode);
+      if(!terminal)throw new Error("Choose a unique terminal from the selected airport.");
+      validated={...bundle,record:{...bundle.record,details:{...details,airportId:airport.id,terminalReference:{airportId:airport.id,terminalCode:terminal.code},terminal:terminal.code}}};
+    }
+  }
+  if(bundle.verification!=null||bundle.record?.publication?.verification!==undefined||previous?.publication?.verification!==undefined){
+    validated={...validated,record:applyInventoryVerification(validated.record,previous,bundle.verification,session)};
+  }
   if(isReference){
-    const record=bundle.record;
+    const record=validated.record;
     const supplier=previous?.payload?.duffel;
     // Ordinary edits use the last confirmed supplier snapshot, even when
     // staff opened the record before another session refreshed its supplier.
-    validated={...bundle,record:!supplierRefresh&&supplier?{
+    validated={...validated,record:!supplierRefresh&&supplier?{
       ...record,source:previous.source,sourceReference:previous.source_reference,
       payload:{...object(record.payload),duffel:supplier}
     }:record};
@@ -1494,7 +1691,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   try{
     // One public server operation owns the complete save. If a later child/catalog
     // write fails, the previous state is restored before the error returns.
-    record=await savePrimary(session,validated,isReference?previous:null,isReference?previous?.media_assets:rollback.media);
+    record=await savePrimary(session,validated,isReference?previous:null,isReference?previous?.media_assets:rollback.media,previous);
     const normalizedBundle={...validated,record};
     const catalog=MASTER_TYPES.has(type)
       ? await syncMasterChildren(session,record,normalizedBundle)
@@ -1517,7 +1714,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
       }
     }
     await audit(session,"INVENTORY_BUNDLE_SAVED",record.sourceTable,record.id,`${type} ${record.code} saved.`,{
-      status:record.status,catalogType:catalog?.catalogType||"NONE"
+      status:record.status,catalogType:catalog?.catalogType||"NONE",...(bundle.verification!=null?{verification:object(record.publication).verification}: {})
     });
 
     return{ok:true,bundle:{...savedBundle,catalog},reparented:bundle.reparentChildren||[]};
@@ -1903,9 +2100,20 @@ export async function getDatedInventoryCore(input={}){
 }
 export async function saveDatedInventoryCore(input={}){
   const session=await requireInventoryAccess({write:true});
-  const r=object(input.row||input),id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
+  let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
   if(!isUuid(entityId)||!serviceDate)throw new Error("DATED_INVENTORY_INPUT_INVALID");
+  if(input.proposal!=null){
+    if(id||input.proposal.confirmed!==true)throw new Error("A saved proposal can create only a new, explicitly confirmed departure.");
+    const product=(await select("inventory_master_entities",{select:"id,entity_type,source,status,active,details,commercial,operations",id:qeq(entityId),limit:"1"}))[0];
+    if(!product)throw new Error("Tour record not found.");
+    const composed=composeOwnedTourDeparture(product,serviceDate,input.proposal);
+    const existing=await select("inventory_dated_inventory",{select:"id",entity_id:qeq(entityId),service_date:qeq(serviceDate),start_time:qeq(composed.startTime),limit:"1"});
+    if(existing.length)throw new Error("A departure already exists for the selected tour, date and time. Review that row rather than creating a duplicate.");
+    // The existing schema lacks a unique departure key. This read is a
+    // best-effort duplicate check; generated rows remain stopped for review.
+    r={...r,...composed,entityId};
+  }
 
   // R-003.5/R-003.6 contract: every NOT NULL numeric control is written as a
   // real zero when blank/not-applicable. Postgres defaults do not replace an
@@ -1944,7 +2152,7 @@ export async function saveDatedInventoryCore(input={}){
     body.created_by_agent_user_id=actorId(session);
     saved=(await restRequest({table:"inventory_dated_inventory",method:"POST",body,prefer:"return=representation"}))?.[0];
   }
-  await audit(session,id?"DATED_INVENTORY_UPDATED":"DATED_INVENTORY_CREATED","inventory_dated_inventory",saved?.id||id,"Dated inventory saved.",{entityId,serviceDate});
+  await audit(session,id?"DATED_INVENTORY_UPDATED":"DATED_INVENTORY_CREATED","inventory_dated_inventory",saved?.id||id,"Dated inventory saved.",{entityId,serviceDate,...(input.proposal?{proposalOrigin:r.payload?.proposalOrigin}: {})});
   return{ok:true,item:normalizeDated(saved||body)};
 }
 export async function deleteDatedInventoryCore(input={}){
@@ -2006,7 +2214,10 @@ async function aircraftBundle(id){
     viewIds.length?select("travel_info_aircraft_hotspots",{select:"*",view_id:`in.(${viewIds.join(",")})`,order:"sort_order.asc"}):[],
     sceneIds.length?select("travel_info_aircraft_scene_hotspots",{select:"*",scene_id:`in.(${sceneIds.join(",")})`,order:"sort_order.asc"}):[]
   ]);
-  return{aircraft:normalizeAircraft(a),cabins:cabins.map(normalizeCabin),views,hotspots,scenes,sceneHotspots};
+  const seatReconciliation=reconcileAircraftSeats(a,cabins);
+  const aircraft=normalizeAircraft(a);
+  if(seatReconciliation.reconciled)aircraft.configuration=seatReconciliation.configuration;
+  return{aircraft,cabins:cabins.map(normalizeCabin),views,hotspots,scenes,sceneHotspots,seatReconciliation};
 }
 export async function getAircraftBootstrapCore(){
   await requireInventoryAccess();
@@ -2028,11 +2239,22 @@ export async function getAircraftRecordCore(input={}){
   const bundle=await aircraftBundle(id);if(!bundle)throw new Error("AIRCRAFT_NOT_FOUND");
   return{ok:true,...bundle};
 }
+async function resolveAircraftManufacturer(a,current){
+  const explicit=Object.prototype.hasOwnProperty.call(a,"manufacturerId")||Object.prototype.hasOwnProperty.call(a,"manufacturer_id");
+  const id=clean(explicit?(a.manufacturerId??a.manufacturer_id):current.manufacturer_id,80);
+  const legacyName=clean(a.manufacturer??current.manufacturer,160)||null;
+  if(!id)return {manufacturer_id:null,manufacturer:legacyName};
+  if(!isUuid(id))throw new Error("Choose a valid aircraft manufacturer reference.");
+  const row=(await select("inventory_master_entities",{select:"id,name,entity_type,active,details",id:qeq(id),limit:"1"}))[0];
+  if(!row||row.entity_type!=="MANUFACTURER"||row.details?.manufacturerType!=="AIRCRAFT"||(row.active===false&&id!==clean(current.manufacturer_id,80)))throw new Error("Choose an existing active aircraft manufacturer.");
+  return {manufacturer_id:row.id,manufacturer:row.name};
+}
 export async function saveAircraftCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const a=object(input.aircraft||input),id=clean(a.id,80);
   const current=id?(await select("travel_info_aircraft",{select:"*",id:qeq(id),limit:"1"}))[0]||{}:{};
   if(id&&!current.id)throw new Error("Aircraft record was not found.");
+  const manufacturer=await resolveAircraftManufacturer(a,current);
   const resolvedAssets=await resolveAircraftAssetFields(a,current);
   const airlineId=clean(a.airlineId??a.airline_id,120);let airlineCode=upper(a.airlineCode??a.airline_code,8);
   if(!id||airlineId!==clean(current.airline_id,120)||airlineCode!==upper(current.airline_code,8)){
@@ -2044,7 +2266,7 @@ export async function saveAircraftCore(input={}){
   if(!airlineId||!airlineCode||!code||!name)throw new Error("AIRCRAFT_REQUIRED_FIELDS_MISSING");
   const body={
     airline_id:airlineId,airline_code:airlineCode,aircraft_code:code,aircraft_name:name,
-    manufacturer:clean(a.manufacturer,160)||null,family:clean(a.family,160)||null,variant:clean(a.variant,160)||null,
+    ...manufacturer,family:clean(a.family,160)||null,variant:clean(a.variant,160)||null,
     total_seats:nullableNumber(a.totalSeats??a.total_seats,{integer:true,min:0}),
     configuration:object(a.configuration),display_title:clean(a.displayTitle??a.display_title,300)||null,
     display_summary:clean(a.displaySummary??a.display_summary,12000)||null,
@@ -2065,6 +2287,13 @@ export async function saveAircraftCore(input={}){
     sort_order:nullableNumber(a.sortOrder??a.sort_order,{integer:true,min:0})??100,
     source:clean(a.source||"INVENTORY_CONTROL",120),source_reference:clean(a.sourceReference??a.source_reference,500)||null
   };
+  if(id){
+    const cabins=await selectAllPaged("travel_info_aircraft_cabins",{select:"cabin_name,seat_count,active",aircraft_id:qeq(id),order:"id.asc"});
+    const seats=reconcileAircraftSeats(body,cabins);
+    // Preserve the verified total and existing summary if data is incomplete.
+    // A matching active cabin count is the only automatic overwrite.
+    body.configuration=seats.reconciled?seats.configuration:object(current.configuration);
+  }
   if(body.default_cabin_code&&upper(current.default_cabin_code,80)!==body.default_cabin_code){
     const cabin=id?(await select("travel_info_aircraft_cabins",{select:"id",aircraft_id:qeq(id),cabin_code:qeq(body.default_cabin_code),limit:"1"}))[0]:null;
     if(!cabin)throw new Error("Choose a default cabin belonging to this aircraft.");
