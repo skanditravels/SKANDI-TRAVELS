@@ -513,12 +513,14 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
   const airportIndex = indexes(refs.airports, "iata", "title");
   const masters = masterLibraries(refs.masters, result.language || "EN");
   const airlines=projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex);
+  const publishedIds=new Set(refs.airlines.map(row=>clean(row.ID,180)));
+  const terminalCarriers=airlines.filter(airline=>publishedIds.has(airline.id));
   return {
     ...result,
     airlines,
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
-      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,airlines)} : item;
+      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,terminalCarriers)} : item;
     }),
     hotels: masters.hotels,
     transfers: masters.transfers,
