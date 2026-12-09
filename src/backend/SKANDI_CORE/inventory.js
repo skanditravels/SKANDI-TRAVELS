@@ -573,6 +573,7 @@ export async function getInventoryBootstrapCore(input={}){
       permissionKeys:array(session.permissionKeys),allowedApps:array(session.allowedApps)
     },
     languages,records,catalog,sourceRegistry:sources,
+    evidenceConflictActions:true,
     verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
     publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
