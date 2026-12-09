@@ -2733,9 +2733,42 @@ async function transferDepartureReadiness(records,today){
   }
   return transfers.filter(r=>isUuid(r.id)&&!openCounts.get(r.id)).map(r=>({id:r.id,type:r.entityType,code:r.code,name:r.name,issue:counts.get(r.id)?"No future open one-way departure with dated price and capacity":"No dated departures from "+today+" (UTC)",section:"dated"}));
 }
+// Report translation completeness against the existing field snapshots;
+// legacy/manual untracked copy is not automatically marked wrong.
+function inventoryLanguageReadiness(rows,languages){
+  const fields=["title","eyebrow","shortDescription","fullDescription","importantInformation","seoTitle","seoDescription","highlights","included","notIncluded"];
+  const aliases={shortDescription:"short_description",fullDescription:"full_description",importantInformation:"important_information",seoTitle:"seo_title",seoDescription:"seo_description",notIncluded:"not_included"};
+  const value=(row,key)=>row?.[key]??row?.[aliases[key]];
+  const present=v=>typeof v==="string"?!!v.trim():Array.isArray(v)&&v.length>0;
+  const codes=[...new Set(languages.map(x=>upper(x,8)))].filter(x=>x&&x!=="EN");
+  const totals=Object.fromEntries(codes.map(code=>[code,{missing:0,changed:0,edited:0,untracked:0,current:0}]));
+  const findings=[],noEnglish=[];
+  for(const record of rows){
+    const localized=array(record.localized),byLanguage=new Map(localized.map(row=>[upper(row.language,8),row]));
+    const source=byLanguage.get("EN")||{},required=fields.filter(key=>present(value(source,key)));
+    const finding={id:record.id,type:record.entityType,code:record.code,name:record.name,section:record.entityType==="HOTEL"?"CMS":"content"};
+    if(!required.length){noEnglish.push({...finding,issue:"No English localized source fields"});continue}
+    const summary=[];
+    for(const code of codes){
+      const target=byLanguage.get(code)||{},counts=totals[code];
+      let missing=0,changed=0;
+      for(const field of required){
+        const a=value(source,field),b=value(target,field),snapshot=target.content?.translationReviewSource?.[field];
+        if(!present(b)){counts.missing++;missing++}
+        else if(!snapshot)counts.untracked++;
+        else if(JSON.stringify(snapshot.source)!==JSON.stringify(a)){counts.changed++;changed++}
+        else if(JSON.stringify(snapshot.target)!==JSON.stringify(b))counts.current++;
+        else counts.edited++;
+      }
+      if(missing||changed)summary.push(code+": "+missing+" missing, "+changed+" changed");
+    }
+    if(summary.length)findings.push({...finding,issue:summary.join(" · ")});
+  }
+  return {totals,findings,noEnglish,records:rows.length};
+}
 export async function getInventoryQualityCore(){
   await requireInventoryAccess();
-  const [airlines,aircraft,cabins,views,hotspots,scenes,sceneHotspots,canonical,catalog]=await Promise.all([
+  const [airlines,aircraft,cabins,views,hotspots,scenes,sceneHotspots,canonical,catalog,publishedLocalized,languages]=await Promise.all([
     select("travel_info_airlines",{select:"*",active:"eq.true",limit:"250"}),
     select("travel_info_aircraft",{select:"*",active:"eq.true",limit:"1600"}),
     select("travel_info_aircraft_cabins",{select:"*",active:"eq.true",limit:"3000"}),
@@ -2743,9 +2776,13 @@ export async function getInventoryQualityCore(){
     select("travel_info_aircraft_hotspots",{select:"*",active:"eq.true",limit:"5000"}),
     select("travel_info_aircraft_walk_scenes",{select:"*",active:"eq.true",limit:"3000"}),
     select("travel_info_aircraft_scene_hotspots",{select:"*",active:"eq.true",limit:"5000"}),
-    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,parent_entity_id,collection_type,partner_tier,searchable,source_table,details,publication,media,relations",order:"id.asc",limit:"250"}),
-    catalogRows()
+    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,parent_entity_id,collection_type,partner_tier,searchable,source_table,details,publication,media,relations",order:"id.asc",limit:"3000"}),
+    catalogRows(),
+    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,name,code,localized",active:"eq.true",customer_visible:"eq.true",status:"eq.PUBLISHED",order:"id.asc",limit:"3000"}),
+    supportedLanguages()
   ]);
+  if(canonical.length>=3000||publishedLocalized.length>=3000)throw Error("Quality review exceeds the configured inventory scan limit.");
+  const languageReadiness=inventoryLanguageReadiness(publishedLocalized.map(normalizeCanonical),languages);
   const sums=new Map(),counts=new Map();
   for(const c of cabins){const id=clean(c.aircraft_id,80);sums.set(id,(sums.get(id)||0)+(nullableNumber(c.seat_count,{integer:true})||0));counts.set(id,(counts.get(id)||0)+1)}
   const mismatch=aircraft.filter(a=>(nullableNumber(a.total_seats,{integer:true})||0)!==(sums.get(clean(a.id,80))||0));
@@ -2764,14 +2801,20 @@ export async function getInventoryQualityCore(){
     const missing=requiredPublicationFields(r.entityType).filter(group=>!group.some(path=>states[path]==="VERIFIED")).map(group=>group.join(" or "));
     return missing.length?[{...findings(r),issue:missing.join(", "),section:r.entityType==="HOTEL"?"AUDIT":"publishing"}]:[];
   });
+  const terminalAssignmentsMissing=records.filter(r=>r.entityType==="AIRPORT"&&r.customerVisible&&r.status==="PUBLISHED").flatMap(r=>{
+    const terminals=terminalChoices({inventory_details:r.details});
+    const configured=array(r.details?.terminalAirlineAssignments);
+    const missing=terminals.filter(t=>!configured.some(row=>row.terminalCode===t.code&&array(row.airlineIds).length>0));
+    return missing.length?[{...findings(r),issue:"No operating-airline references recorded for: "+missing.map(t=>t.code).join(", "),section:"details"}]:[];
+  });
   const catalogMismatches=records.filter(r=>r.entityType==="HOTEL"&&["SELECT","SIGNATURE","EXCELSIOR"].includes(upper(r.details?.skandiTier,80))&&canonicalCollectionTier({catalogType:r.collectionType,partnerTier:r.partnerTier})!==upper(r.details.skandiTier,80)).map(r=>({...findings(r),issue:"Hotel tier and active catalog placement differ",section:"MASTER"}));
   const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"relations"}));
   return{
-    ok:true,generatedAt:now(),aircraftSync:syncHealth(airlines,aircraft),
+    ok:true,generatedAt:now(),aircraftSync:syncHealth(airlines,aircraft),languageReadiness:{totals:languageReadiness.totals,records:languageReadiness.records,noEnglish:languageReadiness.noEnglish.length},
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
-      verificationRequired,catalogMismatches,missingParents,missingTransferDepartures,
+      verificationRequired,catalogMismatches,missingParents,missingTransferDepartures,terminalAssignmentsMissing,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       aircraftWithoutViews:noViews.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
