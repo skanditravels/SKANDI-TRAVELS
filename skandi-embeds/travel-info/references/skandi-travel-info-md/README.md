@@ -1,5 +1,9 @@
 # INFO / LOG — Travel Info
 
+## 2026-12-09 — Published transfer discovery (source follow-up)
+
+The active triplet and canonical publicContentInventoryProjection.js implement the new SKANDI Transfer card in the airport Getting there tab and Travel Info hotel guides. See the active [Travel Info README](../../README.md) for exact conditions, database-read evidence and deployment order. Transfer discovery uses published inventory only; missing eligibility yields no promotion, read errors produce a localized unavailable state without disabling independent transport or unrelated guide sections. This historical HTML payload is retained unchanged; the current builder uses the split source triplet, not this payload. No new receiver, schema, publication or live booking change.
+
 ## 2026-12-04 — Mobile Travel Info presentation correction
 
 Following the live mobile screenshot of PR #164, the landing page now uses a compact Travel Info title, four unboxed primary shortcuts, a single expandable trip entry, an early single-row directory navigation, compact journey filters only within Travel Help, and a clean white guide list. Assistance and insurance remain accessible through the search and support actions. Mobile top spacing and bottom scroll clearance account for native chrome and the existing Alexandra launcher. All existing receiver IDs, guide data ownership, provider actions, trip authentication and backend contracts are preserved. No shared global launcher or Wix host styles are modified; native status-bar blending and exact floating-launcher placement need live device verification. No new image URLs have been hardcoded; existing approved inventory media remains in guide results and detail pages. This presentation supersedes the landing styling described below. Existing receiver: no replacement HTML or Velo changes for this correction. GitHub CI and live mobile rendering must be verified independently.
