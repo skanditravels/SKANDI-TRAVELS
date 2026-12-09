@@ -112,3 +112,9 @@ Apply the reviewed migration before deploying the matching backend or merging in
 ## Increment 3 — field and terminal review (2026-12-09)
 
 Inventory Control provides field-specific evidence sources and exact navigation for required, overdue and conflicting evidence. Recording a conflict does not attest the affected value. Explicit re-attestation resolves the conflict. The existing public publication gate requires a current attestation. Airport Quality Control uses the existing Travel Info terminal projection to distinguish assignment and publication problems. Duplicate references can be consolidated explicitly in the existing editor. This increment covers the specified evidence and terminal review criteria. All package sign-offs remain open.
+
+### Verification after PRs #178 and #179
+
+- IC-01 concurrency passed against a disposable PostgreSQL 17 fixture using independent connections. The losing edit waited on the active transaction and was rejected with SQLSTATE 40001 after the first edit committed. A repeated receipt wrote a single audit entry. A failed child write rolled back and a subsequent save used the original revision successfully.
+- The published Wix staff page loaded the previous release's authenticated QA report. The production Supabase schema and service role access were checked read-only. The live `inventory_commit_bundle` function was absent at verification time. Full-schema staging, live saves and new Wix evidence actions are still pending.
+- The latest source passed 532 repository tests and compiled 57 pages with zero failures. Conflict recording requires a capability from the authenticated bootstrap and uses distinct dispatch actions to fail closed against older Wix backends.
