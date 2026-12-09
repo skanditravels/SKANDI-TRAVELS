@@ -2144,6 +2144,77 @@ export async function deleteInventoryNegotiatedRateCore(input={}){
   return{ok:true,provider:"DUFFEL",...result};
 }
 
+// IC-03: read-only dependency projection. Return only inventory identity and
+// aggregate PNR component counts, never passenger or booking identifiers.
+function inventoryImpactGraph(rows,relations,rootId){
+  const byId=new Map(rows.map(row=>[String(row.id),row]));
+  const reverse=new Map(),outgoing=new Map();
+  const add=(source,target,kind)=>{
+    source=String(source||"");target=String(target||"");
+    if(source===target||!byId.has(source)||!byId.has(target))return;
+    const register=(index,key,other)=>{
+      if(!index.has(key))index.set(key,new Map());
+      const links=index.get(key);
+      if(!links.has(other))links.set(other,new Set());
+      links.get(other).add(kind);
+    };
+    register(reverse,target,source);register(outgoing,source,target);
+  };
+  for(const row of rows){
+    add(row.id,row.parent_entity_id,"Geographic parent");
+    add(row.id,row.supplier_entity_id,"Supplier");
+    const d=object(row.details);
+    // Explicit compatibility references only. Never treat arbitrary free text,
+    // IATA codes or untyped UUIDs in supplier payloads as relationships.
+    for(const key of ["countryId","stateId","regionId","destinationId","cityId","areaId","brandId","hotelGroupId","nearestAirportId","secondaryAirportId","airportId","airlineId","originAirportId","destinationAirportId","vehicleModelId"])
+      add(row.id,d[key],key);
+  }
+  for(const rel of relations){
+    if(rel.active!==true)continue;
+    const source=rel.source_entity_id||rel.source_record_id,target=rel.target_entity_id||rel.target_record_id;
+    if(rel.source_record_type&&byId.get(String(source))?.entity_type!==rel.source_record_type)continue;
+    if(rel.target_record_type&&byId.get(String(target))?.entity_type!==rel.target_record_type)continue;
+    add(source,target,rel.relation_type||"Related");
+  }
+  const project=(id,depth,kinds)=>{
+    const row=byId.get(id);
+    return {id,type:row.entity_type,name:row.name,code:row.code,status:row.status,depth,kinds:[...kinds].sort(),publicUrl:row.active===true&&row.customer_visible===true&&row.status==="PUBLISHED"?clean(row.seo?.canonicalUrl,2000):""};
+  };
+  const seen=new Set([rootId]),queue=[{id:rootId,depth:0}],dependents=[];
+  for(let i=0;i<queue.length;i++){
+    const current=queue[i];
+    for(const [id,kinds] of reverse.get(current.id)||[]){
+      if(seen.has(id))continue;
+      seen.add(id);
+      const depth=current.depth+1;
+      dependents.push(project(id,depth,kinds));queue.push({id,depth});
+    }
+  }
+  const direct=Array.from(outgoing.get(rootId)||[],([id,kinds])=>project(id,0,kinds));
+  return {dependents,direct,affectedIds:[...seen]};
+}
+export async function getInventoryImpactCore(input={}){
+  await requireInventoryAccess();
+  const id=clean(input.id,100);
+  if(!isUuid(id))throw Error("INVENTORY_ID_REQUIRED");
+  const [rows,relations]=await Promise.all([
+    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,name,code,status,active,customer_visible,parent_entity_id,supplier_entity_id,seo,details",order:"id.asc",limit:"20000"}),
+    selectAllPaged("inventory_entity_relations",{select:"id,source_entity_id,source_record_type,source_record_id,target_entity_id,target_record_type,target_record_id,relation_type,active",active:"eq.true",order:"id.asc",limit:"20000"})
+  ]);
+  if(rows.length>=20000||relations.length>=20000)throw Error("Dependency review exceeds the configured scan limit.");
+  if(!rows.some(row=>row.id===id&&row.entity_type===upper(input.entityType,40)))throw Error("INVENTORY_RECORD_NOT_FOUND");
+  const graph=inventoryImpactGraph(rows,relations,id);
+  const ids=graph.affectedIds.filter(isUuid),bookings=new Set(),components=new Set(),activeComponents=new Set();
+  for(let i=0;i<ids.length;i+=50){
+    const batch=ids.slice(i,i+50);
+    const linked=await selectAllPaged("altea_booking_components",{select:"id,booking_id,status",source_entity_id:`in.(${batch.join(",")})`,order:"id.asc",limit:"20000"});
+    if(linked.length>=20000)throw Error("Booking dependency review exceeds the configured scan limit.");
+    for(const row of linked){components.add(row.id);if(row.booking_id)bookings.add(row.booking_id);if(!["REMOVED","CANCELLED","CANCELED"].includes(upper(row.status,80)))activeComponents.add(row.id)}
+  }
+  // Counts are recorded component references, not confirmed booking status,
+  // provider bookings, operational assignments or every possible consumer.
+  return {ok:true,checkedAt:now(),id,dependents:graph.dependents,direct:graph.direct,bookingReferences:{bookings:bookings.size,components:components.size,nonCancelledComponents:activeComponents.size},scope:"Canonical inventory relationships and ALTEA source_entity_id references only; provider bookings, aircraft and other downstream systems require separate review."};
+}
 export async function archiveInventoryRecordCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const id=clean(input.id,100),type=upper(input.entityType,40);
