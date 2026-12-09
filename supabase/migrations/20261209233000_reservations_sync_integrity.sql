@@ -87,7 +87,7 @@ begin
       where supplier='DUFFEL' and supplier_order_id=supplier_order for update;
   end if;
   if existing_booking.id is not null then
-    if (existing_booking.cart_id is not null and existing_booking.cart_id<>new.cart_id)
+    if (nullif(existing_booking.cart_id,'') is not null and existing_booking.cart_id<>new.cart_id)
        or (existing_booking.supplier_order_id is not null and supplier_order is not null
            and existing_booking.supplier_order_id<>supplier_order) then
       raise exception 'ALTEA_BOOKING_IDENTITY_CONFLICT';
@@ -122,7 +122,7 @@ begin
     'customer-booking', coalesce(new.source,'customer'),
     'DUFFEL', supplier_order, supplier_ref,
     nullif(p->>'paymentIntentId',''),
-    case when nullif(air->>'id','') is not null then 'confirmed' else 'not_applicable' end,
+    case when nullif(air->>'id','') is not null then 'pending' else 'not_applicable' end,
     jsonb_strip_nulls(jsonb_build_object(
       'cartId', new.cart_id,
       'provider','DUFFEL',
@@ -154,10 +154,10 @@ begin
     supplier_order_id=coalesce(excluded.supplier_order_id,altea_bookings.supplier_order_id),
     supplier_booking_reference=coalesce(excluded.supplier_booking_reference,altea_bookings.supplier_booking_reference),
     payment_reference=coalesce(excluded.payment_reference,altea_bookings.payment_reference),
-    ticketing_status=excluded.ticketing_status,
+    ticketing_status=case when altea_bookings.ticketing_status in ('issued','ticketed') then altea_bookings.ticketing_status else excluded.ticketing_status end,
     payload=coalesce(altea_bookings.payload,'{}'::jsonb)||excluded.payload,
     updated_at=now()
-  where (altea_bookings.cart_id is null or altea_bookings.cart_id=excluded.cart_id)
+  where (nullif(altea_bookings.cart_id,'') is null or altea_bookings.cart_id=excluded.cart_id)
     and (altea_bookings.supplier_order_id is null or excluded.supplier_order_id is null or altea_bookings.supplier_order_id=excluded.supplier_order_id)
   returning id into booking_uuid;
   if booking_uuid is null then raise exception 'ALTEA_BOOKING_IDENTITY_CONFLICT'; end if;
@@ -457,3 +457,13 @@ end
 $sync$;
 revoke execute on function public.altea_sync_duffel_order_v1(uuid,timestamptz,jsonb,jsonb,uuid,text) from public,anon,authenticated;
 grant execute on function public.altea_sync_duffel_order_v1(uuid,timestamptz,jsonb,jsonb,uuid,text) to service_role;
+
+-- Used before new supplier writes by the Wix facade; only the server can call it.
+create or replace function public.altea_reservation_sync_ready_v1()
+returns boolean language sql stable security invoker set search_path='' as $ready$
+  select pg_catalog.to_regprocedure('public.altea_sync_duffel_order_v1(uuid,timestamptz,jsonb,jsonb,uuid,text)') is not null
+    and exists(select 1 from pg_catalog.pg_trigger where tgrelid='public.altea_bookings'::regclass and tgname='trg_altea_duffel_flight_projection' and tgenabled in ('O','A'))
+    and exists(select 1 from pg_catalog.pg_trigger where tgrelid='public.booking_carts'::regclass and tgname='booking_carts_sync_confirmed_to_altea_trg' and tgenabled in ('O','A'));
+$ready$;
+revoke execute on function public.altea_reservation_sync_ready_v1() from public,anon,authenticated;
+grant execute on function public.altea_reservation_sync_ready_v1() to service_role;
