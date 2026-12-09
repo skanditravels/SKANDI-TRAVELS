@@ -1602,6 +1602,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       payload.reparentChildren=moved;
       if(verification)payload.verification=verification;
       payload.record.status=status;
+      if(mode==="unpublish"){payload.record.status="HIDDEN";payload.record.customerVisible=false;}
       if(mode==="publish"||mode==="validate")payload.record.customerVisible=!STAFF_REFERENCE_TYPES.has(rec.entityType)&&!["SUPPLIER","BRAND","AIRLINE_GROUP"].includes(rec.entityType);
       payload.record.details={...(payload.record.details||{})};
       for(const key of ["logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets"])delete payload.record.details[key];
@@ -1616,7 +1617,8 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         if(check?.valid!==true){setTab("publishing");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Save this version with the selected visibility? This does not release inventory for sale."))return;
       }
-      if(inventoryImpactNeeded(initialDraft.current.record,payload.record)&&!(await confirmInventoryImpact(initialDraft.current.record,"Save identity or location changes for")))return;
+      if(mode==="unpublish"&&!await confirmInventoryImpact(initialDraft.current.record,"Unpublish and save pending edits to"))return;
+      if(inventoryImpactNeeded(initialDraft.current.record,payload.record)&&mode!=="unpublish"&&!(await confirmInventoryImpact(initialDraft.current.record,"Save identity or location changes for")))return;
       const result=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(result?.ok!==true||!result?.bundle?.record?.id)throw new Error("The record could not be saved.");
       const saved=result?.bundle?.record||result?.record||payload.record;
@@ -1633,7 +1635,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
   const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true}
-    actions=${html`<button className="btn small" onClick=${()=>save(rec.status==="PUBLISHED"&&initialDraft.current.record.status!=="PUBLISHED"?"REVIEW":rec.status||"DRAFT")}>Save changes</button><button className="btn small" onClick=${()=>save("PUBLISHED","validate")}>Validate publication</button><button className="btn small cyan" onClick=${()=>save("PUBLISHED","publish")}>Review & publish</button>`}> 
+    actions=${html`<button className="btn small" onClick=${()=>save(rec.status==="PUBLISHED"&&initialDraft.current.record.status!=="PUBLISHED"?"REVIEW":rec.status||"DRAFT")}>Save changes</button><button className="btn small" onClick=${()=>save("PUBLISHED","validate")}>Validate publication</button><button className="btn small cyan" onClick=${()=>save("PUBLISHED","publish")}>Review & publish</button>${initialDraft.current.record.id&&initialDraft.current.record.status==="PUBLISHED"?html`<button className="btn small" onClick=${()=>save("HIDDEN","unpublish")}>Unpublish</button>`:null}`}> 
     <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     ${tab==="preview"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:null}
@@ -2474,6 +2476,9 @@ function inventoryIssueGroups(issues={}){
     {title:"Hotel catalog placement mismatch",rows:issues.catalogMismatches||[]},
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
     {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
+    {title:"Airport terminal assignments not recorded",rows:issues.terminalAssignmentsMissing||[]},
+    {title:"Translations missing or changed",rows:issues.translationReviewRequired||[]},
+    {title:"English localized source not recorded",rows:issues.translationSourceMissing||[]},
     {title:"Cabin seat mismatches",rows:issues.cabinSeatMismatches||[],type:"AIRCRAFT",section:"cabins"},
     {title:"Aircraft without cabins",rows:issues.aircraftWithoutCabins||[],type:"AIRCRAFT",section:"cabins"},
     {title:"Aircraft without views",rows:issues.aircraftWithoutViews||[],type:"AIRCRAFT",section:"walkaround"},
@@ -2486,6 +2491,19 @@ function openInventoryIssue(group,row,openRecord){
   openRecord({id:row.id,type,name:row.name,section:row.section||group.section||(type==="HOTEL"?"CMS":"media")});
 }
 
+function QualityIssueGroup({group,openRecord}){
+  const [page,setPage]=useState(1);
+  const size=50,total=group.rows.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(page,pages);
+  return html`<div className="card panel"><div className="paneltitle"><span>${group.title}</span><span className="pill">${total}</span></div>
+    ${total?html`<div className="tablewrap"><table className="table"><tbody>
+      ${group.rows.slice((current-1)*size,current*size).map(row=>html`<tr key=${row.id}>${Object.entries(row).filter(([key])=>key!=="section").slice(0,7).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}<td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${"Review "+(row.name||row.code||"record")}>Review</button></td></tr>`)}
+    </tbody></table></div><${Pagination} page=${current} totalPages=${pages} total=${total} pageSize=${size} onPage=${setPage}/>`:html`<div className="empty">No issues found.</div>`}
+  </div>`;
+}
+function LanguageReadinessSummary({report}){
+  if(!report)return null;
+  return html`<section className="card panel"><div className="paneltitle">Published inventory · translation readiness</div><p className="sub">${report.records} published records inspected; ${report.noEnglish} without recorded English localized source. Counts are individual English-source fields, not records. Untracked or manually edited text is not presumed incorrect.</p><div className="tablewrap"><table className="table"><thead><tr><th>Language</th><th>Current</th><th>Missing</th><th>Changed</th><th>Untracked</th><th>Edited</th></tr></thead><tbody>${Object.entries(report.totals||{}).map(([code,row])=>html`<tr key=${code}><td>${code}</td><td>${row.current}</td><td>${row.missing}</td><td>${row.changed}</td><td>${row.untracked}</td><td>${row.edited}</td></tr>`)}</tbody></table></div></section>`;
+}
 function Quality({report:q,loading,error,run,openRecord}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
@@ -2496,14 +2514,7 @@ function Quality({report:q,loading,error,run,openRecord}){
       <div className="notice">${q.aircraftSync?.missing?`${q.aircraftSync.missing} aircraft records need attention.`:"Aircraft records are up to date."}</div>
       </div>`:null}
     </div>
-    ${q?inventoryIssueGroups(q.issues).map(group=>html`<div className="card panel" key=${group.title}>
-      <div className="paneltitle"><span>${group.title}</span><span className="pill">${group.rows.length}</span></div>
-      ${group.rows.length?html`<div className="tablewrap"><table className="table"><tbody>
-        ${group.rows.slice(0,100).map(row=>html`<tr key=${row.id}>${Object.entries(row).slice(0,6).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}
-          <td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${`Review ${row.name||row.code||"record"}`}>Review</button></td>
-        </tr>`)}
-      </tbody></table></div>`:html`<div className="empty">No issues found.</div>`}
-    </div>`):null}
+    ${q?html`<${LanguageReadinessSummary} report=${q.languageReadiness}/>${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>` )}`:null}
   </div>`
 }
 
@@ -2866,14 +2877,16 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       for(const key of ["logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets"])delete payload.record.details[key];
       if(!payload.catalog)payload.catalog={catalogType:"NONE",partnerTier:"",searchable:false,featured:false,homepageFeatured:false,searchPriority:100,searchKeywords:[],marketCodes:["ALL"],salesChannels:["WEB"],active:true};
       if(mode==="save"&&payload.record.status==="PUBLISHED"&&savedRecord.current.status!=="PUBLISHED")payload.record.status="REVIEW";
-      if(mode!=="save"){
+      if(mode==="unpublish"){payload.record.status="HIDDEN";payload.record.customerVisible=false;}
+      if(mode==="validate"||mode==="publish"){
         payload.record.status="PUBLISHED";payload.record.customerVisible=true;
         const check=await request("INVENTORY_V9_VALIDATE_BUNDLE",{bundle:payload});
         setValidation(check);
         if(check?.valid!==true){setTab("AUDIT");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Publish this property? Booking availability and catalog search remain separate."))return;
       }
-      if(inventoryImpactNeeded(savedRecord.current,payload.record)&&!(await confirmInventoryImpact(savedRecord.current,"Save identity or location changes for")))return;
+      if(mode==="unpublish"&&!await confirmInventoryImpact(savedRecord.current,"Unpublish and save pending edits to"))return;
+      if(inventoryImpactNeeded(savedRecord.current,payload.record)&&mode!=="unpublish"&&!(await confirmInventoryImpact(savedRecord.current,"Save identity or location changes for")))return;
       const response=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(response?.ok!==true||!response?.bundle?.record?.id)throw new Error("The property could not be saved.");
       const saved=response.bundle;
@@ -3024,7 +3037,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${x.agentName||"—"}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
   </div>`;
   return html`<div className="property-workspace" style=${{display:"flex",flexDirection:"column",height:"100%"}}>
-    <div className="top"><div><button className="btn small" onClick=${onClose} style=${{marginBottom:"8px"}}>Back to hotels</button><h1>[${rec.code||"NEW"}] ${rec.name||"New Property"}</h1></div><div className="toolbar"><div className="pd-header-status">${statusPill(status)}</div>${rec.id&&status!=="ARCHIVED"?html`<button className="btn small danger" onClick=${archiveProperty}>ARCHIVE PROPERTY</button>`:null}<button className="btn" onClick=${()=>save("save")}>Save changes</button><button className="btn" onClick=${()=>save("validate")}>Validate publication</button><button className="btn primary" onClick=${()=>save("publish")}>Review & publish</button></div></div>
+    <div className="top"><div><button className="btn small" onClick=${onClose} style=${{marginBottom:"8px"}}>Back to hotels</button><h1>[${rec.code||"NEW"}] ${rec.name||"New Property"}</h1></div><div className="toolbar"><div className="pd-header-status">${statusPill(status)}</div>${rec.id&&status!=="ARCHIVED"?html`<button className="btn small danger" onClick=${archiveProperty}>ARCHIVE PROPERTY</button>`:null}<button className="btn" onClick=${()=>save("save")}>Save changes</button><button className="btn" onClick=${()=>save("validate")}>Validate publication</button><button className="btn primary" onClick=${()=>save("publish")}>Review & publish</button>${savedRecord.current.id&&savedRecord.current.status==="PUBLISHED"?html`<button className="btn" onClick=${()=>save("unpublish")}>Unpublish</button>`:null}</div></div>
     <${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     <div className="tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
