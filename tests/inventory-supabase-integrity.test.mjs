@@ -363,3 +363,53 @@ test('new dated inventory starts without manually minted reservations',async()=>
  await ctx.saveDatedInventoryCore({row});
  assert.equal(writes[0].body.sold,0);assert.equal(writes[0].body.held,0);
 });
+
+
+test('IC-01 field audit compares selected fields without copying supplier or private content',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('inventoryEditorialChanges'),ctx);
+ const before={name:'Old',code:'H',parentEntityId:'a',status:'PUBLISHED',customerVisible:true,seo:{title:'Old SEO'},commercial:{cost:100},payload:{provider:'private'}};
+ const after={...before,name:'New',parentEntityId:'b',status:'HIDDEN',customerVisible:false,seo:{title:'New SEO'},commercial:{cost:999},payload:{provider:'other'}};
+ const changes=JSON.parse(JSON.stringify(ctx.inventoryEditorialChanges(before,after)));
+ assert.deepEqual(changes.map(x=>x.path),['name','status','customerVisible','parentEntityId','seo.title']);
+ assert.deepEqual(changes[0],{path:'name',before:'Old',after:'New'});
+ assert.equal(JSON.stringify(changes).includes('private'),false);
+ assert.equal(JSON.stringify(changes).includes('999'),false);
+ assert.equal(ctx.inventoryEditorialChanges(null,after).length,0);
+});
+
+test('IC-03 impact graph follows canonical parents and incoming relations, deduplicates cycles and checks reference types',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('inventoryImpactGraph'),ctx);
+ const rows=[
+  {id:'city',entity_type:'CITY',name:'City'},
+  {id:'area',entity_type:'AREA',parent_entity_id:'city',name:'Area'},
+  {id:'hotel',entity_type:'HOTEL',parent_entity_id:'area',name:'Hotel',active:true,customer_visible:true,status:'PUBLISHED',seo:{canonicalUrl:'https://www.skanditravels.com/hotel'}},
+  {id:'transfer',entity_type:'TRANSFER',details:{destinationId:'city'},name:'Transfer'},
+  {id:'package',entity_type:'PACKAGE',name:'Package'},
+  {id:'airport',entity_type:'AIRPORT',name:'Airport'},
+  {id:'bad',entity_type:'PACKAGE',name:'Wrong external type'}
+ ];
+ const links=[{active:true,source_entity_id:'package',target_entity_id:'hotel',relation_type:'HOTEL'},{active:true,source_entity_id:'city',target_entity_id:'package',relation_type:'RELATED'},{active:true,source_entity_id:'city',target_record_type:'AIRPORT',target_record_id:'airport',relation_type:'AIRPORT'},{active:true,source_entity_id:'bad',target_record_type:'AIRLINE',target_record_id:'airport',relation_type:'AIRLINE'}];
+ const graph=ctx.inventoryImpactGraph(rows,links,'city');
+ assert.deepEqual(Array.from(graph.dependents,x=>x.id).sort(),['area','hotel','package','transfer']);
+ assert.equal(graph.dependents.find(x=>x.id==='hotel').depth,2);
+ assert.equal(graph.dependents.find(x=>x.id==='hotel').publicUrl,'https://www.skanditravels.com/hotel');
+ assert.deepEqual(Array.from(graph.direct,x=>x.id).sort(),['airport','package']);
+ assert.equal(graph.affectedIds.length,5);
+});
+
+test('IC-08 global language readiness keeps untracked and manually edited copy distinct',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('inventoryLanguageReadiness'),ctx);
+ const records=[{id:'h',entityType:'HOTEL',code:'H',name:'Hotel',localized:[
+  {language:'EN',title:'New',short_description:'Short',full_description:'Long',seo_title:'SEO'},
+  {language:'SV',title:'Old Swedish',short_description:'Manual',full_description:'Edited',seo_title:'SEO SV',content:{translationReviewSource:{title:{source:'Old',target:'Old Swedish'},fullDescription:{source:'Long',target:'Earlier'},seoTitle:{source:'SEO',target:'SEO SV'}}}}
+ ]},{id:'a',entityType:'AIRPORT',name:'Airport',localized:[]}];
+ const result=ctx.inventoryLanguageReadiness(records,['EN','SV','NO']);
+ assert.deepEqual(JSON.parse(JSON.stringify(result.totals.SV)),{missing:0,changed:1,edited:1,untracked:1,current:1});
+ assert.equal(result.totals.NO.missing,4);
+ assert.equal(result.findings[0].section,'CMS');
+ assert.equal(result.noEnglish[0].id,'a');
+ assert.equal(result.records,2);
+});
