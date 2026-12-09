@@ -662,3 +662,18 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .ic-worklist-button small { display: block; color: var(--muted); margin-top: 2px; }
 .ic-worklist-button:hover { background: var(--bg); }
 .ic-worklist-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* P0/P1: readiness is always textual; color is supplementary. */
+.ic-readiness{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0;flex-shrink:0}
+.ic-readiness>div,.ic-attention-summary>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line,#cbd5e1);border-radius:6px;padding:10px;min-width:0;overflow-wrap:anywhere}
+.ic-readiness span,.ic-attention-summary span{font-size:12px;line-height:1.4}
+.ic-attention-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.ic-attention-summary b{font-size:20px;font-variant-numeric:tabular-nums}
+.ic-preview{max-width:820px;margin:0 auto;overflow-wrap:anywhere}
+.ic-preview-image{display:block;max-width:100%;width:100%;max-height:360px;object-fit:contain;margin:12px 0;border-radius:6px}
+.ic-preview-copy{white-space:pre-wrap;line-height:1.6}
+.ic-field-evidence{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px;margin:4px 0 8px}
+.ic-field-evidence .verified{color:var(--green,#23764b)}
+.ic-field-evidence .needs-review{color:inherit}
+.ic-evidence-focus{outline:2px solid currentColor;outline-offset:-2px}
+@media(max-width:600px){.ic-readiness,.ic-attention-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ic-readiness .btn{white-space:normal}.ic-preview-image{max-height:230px}}
