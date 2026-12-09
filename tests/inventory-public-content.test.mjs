@@ -279,7 +279,7 @@ test('Travel Info only discovers eligible published SKANDI transfers with matchi
  const airport={ID:'arn',title:'Arlanda',iata:'ARN',inventory_details:{}};
  const transfer=(id,patch={})=>({id,entity_type:'TRANSFER',name:'Transfer '+id,details:{airportId:'arn',airportIata:'ARN',destinationId:'city',direction:'ROUNDTRIP',meetingPoint:'Arrivals hall',...patch},localized:[],media:[]});
  const hotel=(id,parent,nearest)=>({id,entity_type:'HOTEL',name:'Hotel '+id,parent_entity_id:parent,details:{nearestAirportId:nearest}});
- const masterRows=[transfer('valid'),transfer('wrong-airport',{airportId:'wrong'}),transfer('outbound',{direction:'OUTBOUND'}),transfer('missing-meeting',{meetingPoint:''}),transfer('request-only'),transfer('disabled'),transfer('unowned'),hotel('h1','city','arn'),hotel('h2','other','arn'),hotel('h3','city','other')];
+ const masterRows=[transfer('valid'),transfer('wrong-airport',{airportId:'wrong'}),transfer('outbound',{direction:'OUTBOUND'}),transfer('missing-meeting',{meetingPoint:''}),transfer('request-only'),transfer('disabled'),transfer('unowned'),hotel('h1','city','arn'),hotel('h2','other','arn'),hotel('h3','city','other'),hotel('h4','area','arn'),{id:'area',entity_type:'AREA',parent_entity_id:'city'},{id:'city',entity_type:'CITY'}];
  const requests=[];
  const restRequest=async request=>{
    requests.push(request);
@@ -296,6 +296,7 @@ test('Travel Info only discovers eligible published SKANDI transfers with matchi
  assert.deepEqual(keys(out.hotels[0].skandiTransfers),['valid']);
  assert.equal(out.hotels[1].skandiTransfers.length,0);
  assert.equal(out.hotels[2].skandiTransfers.length,0);
+ assert.deepEqual(keys(out.hotels[3].skandiTransfers),['valid']);
  const req=requests.find(x=>x.table==='inventory_master_entities');
  assert.equal(req.query.source,'in.(SKANDI,SKANDI_OWN_TRANSFER_SERVICE)');
  assert.equal(req.query.status,'eq.PUBLISHED');
@@ -337,4 +338,43 @@ test('transfer discovery failure preserves the published airport guide with an e
  assert.equal(out.airports[0].title,'Arlanda');
  assert.equal(out.airports[0].skandiTransferDiscoveryAvailable,false);
  assert.equal(out.airports[0].skandiTransfers.length,0);
+});
+
+
+test('Destination Flow uses canonical published transfer discovery and localizes hotel guide links',async()=>{
+ const airport={id:'arn',entity_type:'AIRPORT',code:'ARN',name:'Arlanda'};
+ const city={id:'city',entity_type:'CITY',name:'Stockholm'};
+ const area={id:'area',entity_type:'AREA',parent_entity_id:'city'};
+ const hotel={id:'hotel',entity_type:'HOTEL',parent_entity_id:'area',name:'Hotel',details:{nearestAirportId:'arn'}};
+ const transfer={id:'tr',entity_type:'TRANSFER',name:'Shared transfer',details:{airportId:'arn',airportIata:'ARN',destinationId:'city',direction:'ROUNDTRIP',meetingPoint:'Arrival hall'},localized:[{language:'SV',title:'Gemensam transfer'}]};
+ const data=[airport,city,area,hotel,transfer];
+ const ctx=vm.createContext({restRequest:async({table})=>table==='inventory_public_entities_v'?structuredClone(data):table==='inventory_master_entities'?[{id:'tr',operations:{bookingAvailable:true,requestOnly:false,internalNote:'private'}}]:[],...inventoryMedia,publicTerminalAirlines,console});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ // Isolate the modules as the real Wix module scopes do.
+ const catalog=vm.createContext({restRequest:async({table})=>table==='inventory_public_entities_v'?structuredClone(data):[],getPublicSkandiTransferCoverageCore:ctx.getPublicSkandiTransferCoverageCore,console});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/destinationFlow.js')),catalog);
+ const result=await catalog.getDestinationFlowCatalogCore();
+ assert.equal(result.ok,true);
+ const published=result.records.find(row=>row.id==='hotel');
+ assert.deepEqual(JSON.parse(JSON.stringify(published.skandiTransfers)),[{id:'tr',airport:'ARN',meetingPoint:'Arrival hall'}]);
+ assert.equal(published.skandiTransferDiscoveryAvailable,true);
+ const pageCtx=vm.createContext({...routes,...inventoryMedia,URLSearchParams});
+ vm.runInContext(withoutImports(await source('src/public/destinationContent.js')),pageCtx);
+ const page=pageCtx.createDestinationContent(()=>result.records).hotelPage(published,'SV');
+ assert.equal(page.locationTransfer.skandiTransfers[0].title,'Gemensam transfer');
+ assert.equal(JSON.stringify(page.locationTransfer).includes('private'),false);
+});
+
+test('Hotel details show a safe transfer-guide link without a purchasable transfer',async t=>{
+ const base='skandi-embeds/hotel-list/skandi-hotel-list';
+ const dom=new JSDOM(await source(base+'.html'),{runScripts:'outside-only',url:'https://example.test'});t.after(()=>dom.window.close());
+ const w=dom.window,sent=[];w.postMessage=message=>sent.push(message);w.eval(await source(base+'.js'));
+ const page={id:'hotel',name:'Hotel',bookable:false,locationTransfer:{skandiTransferDiscoveryAvailable:true,skandiTransfers:[{id:'tr',title:'Transfer <Test>',airport:'ARN',meetingPoint:'Arrivals <script>bad</script>'}]}};
+ w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type:'HOTEL_DETAIL_DATA',requestId:sent.at(-1).requestId,payload:{page,routes:{...routes.SITE_MAP,...routes.APP_ROUTES}}}}));
+ const panel=w.document.querySelector('[data-panel="location"]');
+ assert.ok(panel);
+ assert.match(panel.textContent,/SKANDI Transfer/);
+ assert.match(panel.textContent,/Confirm the service, date and exact meeting instructions/);
+ assert.equal(panel.querySelector('script'),null);
+ assert.equal(panel.querySelector('a').dataset.path,'/travel-info?section=transfers&item=tr');
 });
