@@ -1,5 +1,9 @@
 # INFO / LOG — Travel Info
 
+## 2026-12-09 — Shared hotel transfer coverage
+
+The active split source and publicContentInventoryProjection.js now share bounded published geographic ancestry matching with Destination Flow hotel detail. The earlier direct matching note is superseded only for this relationship traversal. The historical HTML payload below is retained without alteration; it is not a build input. See the active Travel Info and Hotel List INFO / LOG for deployment and eligibility. No live data, booking availability or receiver changes.
+
 ## 2026-12-09 — Published transfer discovery (source follow-up)
 
 The active triplet and canonical publicContentInventoryProjection.js implement the new SKANDI Transfer card in the airport Getting there tab and Travel Info hotel guides. See the active [Travel Info README](../../README.md) for exact conditions, database-read evidence and deployment order. Transfer discovery uses published inventory only; missing eligibility yields no promotion, read errors produce a localized unavailable state without disabling independent transport or unrelated guide sections. This historical HTML payload is retained unchanged; the current builder uses the split source triplet, not this payload. No new receiver, schema, publication or live booking change.
