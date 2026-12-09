@@ -2207,7 +2207,11 @@ function datedRevisionQuery(current,expectedRevision){
 }
 async function datedHasBookingHistory(id){
   const rows=await select("altea_booking_components",{select:"id","payload->>datedInventoryId":qeq(id),limit:"1"});
-  return rows.length>0;
+  if(rows.length)return true;
+  // A reactivated component may now reference a different dated row. Preserve
+  // historical references from the transactional add/release event as well.
+  const historyRows=await select("altea_pnr_history",{select:"id","payload->>datedInventoryId":qeq(id),limit:"1"});
+  return historyRows.length>0;
 }
 function datedIdentityChanged(current,body){
   const time=v=>String(v||"").replace(/:00(?:\.0+)?$/,"").replace(/^(\d{2})$/,"$1:00");
