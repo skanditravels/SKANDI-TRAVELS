@@ -1,5 +1,10 @@
 # INFO / LOG — ALTEA Reservations
 
+## 2026-12-09 — Inventory-managed component servicing
+
+The existing inventory_altea_add_component_v9 and inventory_altea_release_component_v9 procedures atomically change ALTEA component, dated sold count and PNR history. The staff backend now validates selection identity and quantity, recognizes exact retries, rejects conflicting or legacy cancelled reservations that require reconciliation, and verifies the returned component. Inventory-managed PNR component status and financial/quantity/ownership data cannot be edited through the general component editor. Removal/cancellation requests use the existing release procedure; the UI shows an explicit release action rather than an editable status dropdown. Supplier-owned components must be serviced externally. Release checks dated ownership and sold count before invoking the existing transaction; already removed rows are idempotent. The Transfer DCS metadata write is revision-guarded and refuses inactive components. The existing SQL procedures were inspected read-only, not modified. Remaining database-side work: bind the exact selection/price/cutoff and expected component revision inside the transaction (including release/reactivation races), and add an owned-cart hold/commit/expiry/release lifecycle before enabling paid customer transfers or experiences. A release is not a refund; review commercial and cancellation terms separately. Deploy reservations.js together with the current Reservations build. No new Wix component or receiver. No live data/schema mutations or verified live reservations.
+
+
 > Current document: `altea-embeds/altea-reservations/README.md`. Original reference: `HTML_REF/altea/Reservations.md`.
 
 
