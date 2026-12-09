@@ -258,3 +258,16 @@ test('IC-02 review links preserve field and terminal focus for exact QA findings
  assert.match(ui,/fieldPath:row\.fieldPath,terminalCode:row\.terminalCode,bundle/);
  assert.match(ui,/initialField=\$\{active===target\?\.bundle\?target\.fieldPath/);
 });
+
+
+test('IC-02 conflict bundles use distinct actions so older Wix backends cannot treat a conflict as verification',async()=>{
+ const {inventoryEvidenceBundleAction}=loadDeclarations(ui,['inventoryEvidenceBundleAction'],{});
+ assert.equal(inventoryEvidenceBundleAction(undefined,true),'INVENTORY_V9_VALIDATE_BUNDLE');
+ assert.equal(inventoryEvidenceBundleAction({action:'ATTEST'},false),'INVENTORY_V9_SAVE_BUNDLE');
+ assert.equal(inventoryEvidenceBundleAction({action:'CONFLICT'},true),'INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE');
+ assert.equal(inventoryEvidenceBundleAction({action:'CONFLICT'},false),'INVENTORY_V9_SAVE_CONFLICT_BUNDLE');
+ assert.match(ui,/canRecordConflict=\$\{boot\.evidenceConflictActions===true\}/);
+ const facade=await read('src/backend/SKANDI_CORE/inventory.web.js');
+ assert.match(facade,/INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE:\s*action\("INVENTORY_V9_VALIDATION", validateInventoryBundleCore\)/);
+ assert.match(facade,/INVENTORY_V9_SAVE_CONFLICT_BUNDLE:\s*action\("INVENTORY_V9_SAVED", saveInventoryBundleCore/);
+});
