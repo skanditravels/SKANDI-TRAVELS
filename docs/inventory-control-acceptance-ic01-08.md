@@ -2,11 +2,14 @@
 
 Baseline: merged PRs #170–174; #175 closed as duplicate. Authority: original 13-area Inventory Control specification and priority schedule, confirmed 2026-12-09. This is the acceptance contract, not a claim of completion. Existing route, receiver, permissions, provider ownership and canonical data contracts are retained. No unrelated features. No live migration, data mutation or Wix publication without explicit authorization.
 
-Status key: [x] implementation exists at baseline; [ ] outstanding or partial. All checked entries still require relevant regression and authenticated live acceptance before production sign-off. A package is complete only when every requirement and its acceptance tests pass. Do not mark a proposed migration, mock preview or static check as live completion.
+Status key: [x] implementation exists in the baseline or this branch; [ ] outstanding or partial. All checked entries still require relevant regression and authenticated live acceptance before production sign-off. A package is complete only when every requirement and its acceptance tests pass. Do not mark a proposed migration, mock preview or static check as live completion.
 
 ## IC-01 — Atomic persistence, recovery and audit (P0; original 13)
 - [x] Master revision checks; dated revision and held/sold safeguards; no restoration on rejected pre-write validation.
 - [x] Record-specific hotel history, global audit, explicit asset registration partial-success handling.
+- [x] Complete canonical bundle revision checked before an existing-record save, including child rows; supplier review token includes that revision (increment 1).
+- [x] Bounded editorial/identity before/after history, audit failure warning, and selected English SEO restoration into a validated draft (increment 1).
+- [x] Same-staff page-session memory recovery for existing records with unchanged baseline (increment 1).
 - [ ] Atomic master, localized content, media, relations, catalog, geography reparenting and audit in one transaction; external side effects separate.
 - [ ] Recover unsaved drafts without leaking data across staff sessions; stale revision recovery must not overwrite a newer record.
 - [ ] Field-level before/after history and selected field restoration through normal validation.
@@ -17,6 +20,7 @@ Acceptance: inject failure at each child/audit stage; verify no database changes
 - [x] Separate Save, Validate, Review & Publish; existing archive and dated stop-sale controls.
 - [x] Control Center verification, catalog, geography, aircraft, media and dated-transfer findings with record/section navigation.
 - [x] Server-owned digest-bound evidence; missing/unverified/verified/stale; selected inline hotel and identity links.
+- [x] Expanded inline evidence on schema, airline, geographic parent and hotel board/room fields; separate HIDDEN/unpublish action; terminal-assignment findings and paginated QA (increment 1).
 - [ ] All allowlisted evidence fields directly beside their inputs; source/date and evidence access; expiration and conflict states, configurable review scheduling.
 - [ ] Global supplier discrepancy, terminal completeness, expired evidence and commercial readiness findings with exact-field navigation.
 - [ ] Consistent action bar across all workspaces, distinct Unpublish, Stop Sale, Release for Sale and Archive, server commercial validation before release.
@@ -25,6 +29,7 @@ Acceptance: incomplete draft saves; failed publication leaves database unchanged
 ## IC-03 — Canonical ownership and relationships (P1; original 4–5)
 - [x] Catalog reconciliation, brand/group and geography references, physical room/selling configurations, aircraft manufacturer, Asset Library and reservation-owned counters.
 - [x] Direct incoming/outgoing relationship inspection and navigation.
+- [x] Recursive canonical relationship report and aggregate ALTEA component references, with review before existing-record rename, move, unpublish or archive (increment 1).
 - [ ] Enforce one authoritative owner for every original field: catalog tier; brand/group; geography; physical occupancy; fare-family baggage; aircraft seats; transfer pickup; ALTEA assignments; provider/approved rate; Asset Library.
 - [ ] Synchronize compatibility fields automatically; reconcile duplicates without inventing values or overwriting source-owned data.
 - [ ] Complete graph of parents, children, suppliers and incoming/outgoing dependencies.
@@ -61,6 +66,7 @@ Acceptance: concurrent last-seat attempts cannot oversell; idempotent retry; una
 ## IC-08 — Bulk, translations and commercial automation (P3; original 11–12, 14)
 - [x] English field source/target tracking, selective translation, explicit review and manual protection.
 - [x] Limited Duffel bulk preview/approval/revision-protected refresh and stopped proposal staging.
+- [x] Global published-record language readiness counts and findings, including missing English source and changed/edited/untracked/current fields (increment 1).
 - [ ] Global language completeness and category coverage; bulk selective translation.
 - [ ] Field-by-field reconciliation across supported supplier contracts; equivalent units recognized, unknowns retained.
 - [ ] Bulk import, linking, classification, review, translation, approved media assignment with dry run, proposed changes, explicit approval, audit and safe recovery.
@@ -72,3 +78,7 @@ Acceptance: dry run writes nothing; stale/conflicting proposals rejected; indivi
 2. Commit acceptance-linked changes and tests. Run existing CI/builder. Keep generated output generated.
 3. Explicitly record outstanding criteria and verified source vs live results; do not bypass branch protection.
 4. Synchronize only required Wix runtime files after approved merge; live publish and Supabase mutation are independent approvals.
+
+## Increment 1 — evidence and limitations (2026-12-09)
+
+Source implementation and focused helper checks advance IC-01, IC-02, IC-03 and IC-08. All eight packages remain open. IC-04–IC-07 are unchanged from baseline. No transaction migration has been implemented or applied. Full database atomicity, durable draft recovery, unrestricted historical restoration, comprehensive downstream dependencies, universal commercial release, actual customer renderers, live supplier quote checks, customer reservation lifecycle and bulk operations remain outstanding. The QA scan is bounded at 3,000 canonical records; dependency inspection is bounded at 20,000 records/links and reports scope limitations. Full CI and authenticated live acceptance remain separate gates. No production data or Wix modifications were made in this increment.
