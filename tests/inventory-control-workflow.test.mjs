@@ -245,3 +245,16 @@ test('IC-05 detects duplicate asset assignments within a placement and allows re
  const byUrl={role:card.role,url:card.url};
  assert.deepEqual(plain(inventoryMediaPlacementDuplicates([card,{...card,role:'HERO'},byId,byUrl])),[byId,byUrl]);
 });
+
+
+test('IC-02 review links preserve field and terminal focus for exact QA findings',()=>{
+ const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
+ const expired={id:'hotel',type:'HOTEL',section:'AUDIT',fieldPath:'details.checkinTime'};
+ const missing={id:'airport',type:'AIRPORT',section:'details',fieldPath:'details.terminalAirlineAssignments',terminalCode:'T5'};
+ const groups=inventoryIssueGroups({expiredVerification:[expired],terminalAssignmentsMissing:[missing]});
+ const opened=[];
+ for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,item=>opened.push(plain(item)));
+ assert.deepEqual(opened,[expired,missing]);
+ assert.match(ui,/fieldPath:row\.fieldPath,terminalCode:row\.terminalCode,bundle/);
+ assert.match(ui,/initialField=\$\{active===target\?\.bundle\?target\.fieldPath/);
+});

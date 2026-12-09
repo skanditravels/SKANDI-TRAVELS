@@ -23,8 +23,10 @@ Acceptance: inject failure at each child/audit stage; verify no database changes
 - [x] Server-owned digest-bound evidence; missing/unverified/verified/stale; selected inline hotel and identity links.
 - [x] Expanded inline evidence on schema, airline, geographic parent and hotel board/room fields; separate HIDDEN/unpublish action; terminal-assignment findings and paginated QA (increment 1).
 - [x] Optional review-by date on each staff attestation, expired evidence state and overdue evidence list (increment 2).
-- [ ] All allowlisted evidence fields directly beside their inputs; source/date and evidence access; conflict states and configurable review scheduling.
-- [ ] Global supplier discrepancy, terminal completeness, expired evidence and commercial readiness findings with exact-field navigation.
+- [x] Staff can record conflicting source evidence per field and resolve it with an explicit new attestation. Earlier evidence is preserved while the conflict is open (increment 3).
+- [ ] All allowlisted evidence fields directly beside their inputs; source/date and evidence access; configurable review scheduling.
+- [x] Review links to exact missing and overdue evidence fields and airport terminal assignments. Terminal findings use the Travel Info projection, with explicit duplicate consolidation (increment 3).
+- [ ] Global supplier discrepancy and commercial readiness findings with exact-field navigation.
 - [ ] Consistent action bar across all workspaces, distinct Unpublish, Stop Sale, Release for Sale and Archive, server commercial validation before release.
 Acceptance: incomplete draft saves; failed publication leaves database unchanged; verified publish does not enable sales; evidence invalidates on change; no automatic source attestation; release rejects unavailable or unmapped inventory, unpublish does not cancel bookings.
 
@@ -105,3 +107,8 @@ Source implementation and focused helper checks advance IC-01, IC-02, IC-03 and 
 The SQL migration remains pending. Isolated PostgreSQL/WASM verification used a schema fixture covering the affected resources. It exercised service-only execution, failures in each child table, reparenting and audit failures, replay of the same receipt, competing revisions, a child-only conflict and text-keyed airline writes. The fixture queues competing attempts on one engine. Simultaneous requests on independent PostgreSQL connections and full Wix-to-Supabase acceptance require staging.
 
 Apply the reviewed migration before deploying the matching backend or merging into a branch that can automatically deploy it. Existing staff saves fail closed if the transaction RPC is unavailable. The component ID, controller, web facade message names and universal receiver continue to use the established contract. All packages remain open for acceptance.
+
+
+## Increment 3 — field and terminal review (2026-12-09)
+
+Inventory Control provides field-specific evidence sources and exact navigation for required, overdue and conflicting evidence. Recording a conflict does not attest the affected value. Explicit re-attestation resolves the conflict. The existing public publication gate requires a current attestation. Airport Quality Control uses the existing Travel Info terminal projection to distinguish assignment and publication problems. Duplicate references can be consolidated explicitly in the existing editor. This increment covers the specified evidence and terminal review criteria. All package sign-offs remain open.

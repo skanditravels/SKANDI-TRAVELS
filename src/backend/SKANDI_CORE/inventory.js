@@ -12,7 +12,7 @@ import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
-import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
@@ -1565,6 +1565,9 @@ function applyInventoryVerification(record,previous,request,session){
   if(old&&typeof old==="object")publication.verification=old;
   if(request!=null){
     const evidence=object(request),sourceType=upper(evidence.sourceType,80);
+    const action=upper(evidence.action||"ATTEST",40);
+    if(!["ATTEST","CONFLICT"].includes(action))throw new Error("Choose a verification action.");
+    if(action==="CONFLICT"&&(!Array.isArray(evidence.fields)||!evidence.fields.length))throw new Error("Choose at least one affected field for conflicting evidence.");
     if(!["OFFICIAL_WEBSITE","DIRECT_CONTRACT","PROVIDER_RECORD","PHONE_CONFIRMATION","OTHER"].includes(sourceType))throw new Error("Choose a verification source.");
     const sourceUrl=clean(evidence.sourceUrl,2000),scope=clean(evidence.scope,2000),notes=clean(evidence.notes,4000);
     if(!scope)throw new Error("Describe which inventory information was checked.");
@@ -1583,7 +1586,7 @@ function applyInventoryVerification(record,previous,request,session){
         throw new Error("Enter a valid review date on or after today.");
       }
     }
-    publication.verification={sourceType,sourceUrl,scope,notes,verifiedAt,verifiedBy:agentId,...(reviewBy?{reviewBy}:{}),kind:"STAFF_ATTESTATION"};
+    publication.verification={sourceType,sourceUrl,scope,notes,verifiedAt,verifiedBy:agentId,...(reviewBy?{reviewBy}:{}),kind:action==="CONFLICT"?"STAFF_CONFLICT":"STAFF_ATTESTATION"};
   }
   return {...record,publication};
 }
@@ -1704,7 +1707,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
           ...inventoryEditorialChanges(before,after),
           ...inventoryLocalizedChanges(isReference?previous?.localized_content:snapshot.localized,validated.localizedContent,id)
         ],
-        ...(bundle.verification!=null?{verification:object(record.publication).verification}:{})}
+        ...(bundle.verification!=null?{verification:object(record.publication).verification,verificationFields:array(bundle.verification.fields)}:{})}
     }});
     if(receipt!==commitId)throw new Error("INVENTORY_COMMIT_RECEIPT_MISSING");
   }catch(error){
@@ -2703,6 +2706,45 @@ function inventoryLanguageReadiness(rows,languages){
   }
   return {totals,findings,noEnglish,records:rows.length,categories:[...categories.values()].sort((a,b)=>a.type.localeCompare(b.type))};
 }
+function inventoryVerificationFindings(record,states){
+  const item={id:record.id,type:record.entityType,code:record.code,name:record.name,section:record.entityType==="HOTEL"?"AUDIT":"publishing"};
+  const eligible=SELLABLE_TYPES.has(record.entityType)&&["REVIEW","PUBLISHED"].includes(record.status);
+  const required=eligible?requiredPublicationFields(record.entityType)
+    .filter(group=>!group.some(path=>states[path]==="VERIFIED"))
+    .flatMap(group=>group.map(fieldPath=>({...item,fieldPath,issue:group.length>1?"Verify one of "+group.join(" or "):"Verification "+lower(states[fieldPath]||"UNVERIFIED",40)}))):[];
+  const expired=Object.keys(states).filter(path=>states[path]==="EXPIRED")
+    .map(fieldPath=>({...item,fieldPath,issue:"Review due "+(record.publication?.fieldVerification?.[fieldPath]?.reviewBy||"date passed")}));
+  const conflicts=Object.keys(states).filter(path=>states[path]==="CONFLICT")
+    .map(fieldPath=>({...item,fieldPath,issue:"Conflicting source evidence"}));
+  return {required,expired,conflicts};
+}
+
+function airportTerminalQualityFindings(record,airlines){
+  const item={id:record.id,type:record.entityType,code:record.code,name:record.name,section:"details"};
+  const airport={inventory_details:record.details};
+  const terminals=terminalChoices(airport);
+  const assignments=array(record.details?.terminalAirlineAssignments);
+  const published=new Map(publicTerminalAirlines(airport,airlines).map(row=>[row.terminal,row.airlines.length]));
+  const results=[];
+  if(!terminals.length)results.push({...item,fieldPath:"details.terminalsJson",issue:"No unique terminal identifiers are recorded"});
+  const add=(terminalCode,issue)=>results.push({...item,fieldPath:"details.terminalAirlineAssignments",terminalCode,issue});
+  const known=new Set(terminals.map(row=>row.code));
+  for(const terminal of terminals){
+    const matches=assignments.filter(row=>row?.terminalCode===terminal.code);
+    if(matches.length>1){add(terminal.code,"More than one assignment uses this terminal identifier");continue}
+    const ids=array(matches[0]?.airlineIds);
+    if(!ids.length){add(terminal.code,"No operating airlines recorded");continue}
+    const visible=published.get(terminal.code)||0;
+    const unique=new Set(ids).size;
+    if(ids.length>unique)add(terminal.code,"Operating airline assignments contain duplicate references");
+    if(visible<unique)add(terminal.code,visible?"Some assigned airlines do not appear in Travel Info":"No assigned airline appears in Travel Info");
+  }
+  for(const code of new Set(assignments.map(row=>clean(row?.terminalCode,160)).filter(code=>!known.has(code)))){
+    add(code,code?"Assignment refers to a missing or ambiguous terminal":"Assignment is missing its terminal identifier");
+  }
+  return results;
+}
+
 export async function getInventoryQualityCore(){
   await requireInventoryAccess();
   const [airlines,aircraft,cabins,views,hotspots,scenes,sceneHotspots,canonical,catalog,publishedLocalized,languages]=await Promise.all([
@@ -2732,23 +2774,13 @@ export async function getInventoryQualityCore(){
   const transferRows=await selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,source,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",customer_visible:"eq.true",order:"id.asc",limit:"20000"});
   if(transferRows.length>=20000)throw Error("Transfer quality scan exceeds the current read limit.");
   const missingTransferDepartures=await transferDepartureReadiness(transferRows.map(normalizeCanonical),now().slice(0,10));
-  const verificationRequired=records.flatMap(r=>{
-    if(!SELLABLE_TYPES.has(r.entityType)||!["REVIEW","PUBLISHED"].includes(r.status))return [];
-    const states=fieldVerificationState(r,r.publication?.fieldVerification);
-    const missing=requiredPublicationFields(r.entityType).filter(group=>!group.some(path=>states[path]==="VERIFIED")).map(group=>group.join(" or "));
-    return missing.length?[{...findings(r),issue:missing.join(", "),section:r.entityType==="HOTEL"?"AUDIT":"publishing"}]:[];
-  });
-  const expiredVerification=records.flatMap(r=>{
-    const states=fieldVerificationState(r,r.publication?.fieldVerification);
-    const fields=Object.keys(states).filter(path=>states[path]==="EXPIRED");
-    return fields.length?[{...findings(r),issue:fields.join(", "),section:r.entityType==="HOTEL"?"AUDIT":"publishing"}]:[];
-  });
-  const terminalAssignmentsMissing=records.filter(r=>r.entityType==="AIRPORT"&&r.customerVisible&&r.status==="PUBLISHED").flatMap(r=>{
-    const terminals=terminalChoices({inventory_details:r.details});
-    const configured=array(r.details?.terminalAirlineAssignments);
-    const missing=terminals.filter(t=>!configured.some(row=>row.terminalCode===t.code&&array(row.airlineIds).length>0));
-    return missing.length?[{...findings(r),issue:"No operating-airline references recorded for: "+missing.map(t=>t.code).join(", "),section:"details"}]:[];
-  });
+  const verification=records.map(record=>inventoryVerificationFindings(record,fieldVerificationState(record,record.publication?.fieldVerification)));
+  const verificationRequired=verification.flatMap(row=>row.required);
+  const expiredVerification=verification.flatMap(row=>row.expired);
+  const conflictingVerification=verification.flatMap(row=>row.conflicts);
+  const canonicalAirlines=canonical.filter(row=>row.entity_type==="AIRLINE").map(normalizeCanonical);
+  const terminalAssignmentsMissing=records.filter(r=>r.entityType==="AIRPORT"&&r.customerVisible&&r.status==="PUBLISHED")
+    .flatMap(record=>airportTerminalQualityFindings(record,canonicalAirlines));
   const catalogMismatches=records.filter(r=>r.entityType==="HOTEL"&&["SELECT","SIGNATURE","EXCELSIOR"].includes(upper(r.details?.skandiTier,80))&&canonicalCollectionTier({catalogType:r.collectionType,partnerTier:r.partnerTier})!==upper(r.details.skandiTier,80)).map(r=>({...findings(r),issue:"Hotel tier and active catalog placement differ",section:"MASTER"}));
   const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"relations"}));
@@ -2756,7 +2788,7 @@ export async function getInventoryQualityCore(){
     ok:true,generatedAt:now(),aircraftSync:syncHealth(airlines,aircraft),languageReadiness:{totals:languageReadiness.totals,records:languageReadiness.records,noEnglish:languageReadiness.noEnglish.length,categories:languageReadiness.categories},
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
-      verificationRequired,expiredVerification,catalogMismatches,missingParents,missingTransferDepartures,terminalAssignmentsMissing,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
+      verificationRequired,expiredVerification,conflictingVerification,catalogMismatches,missingParents,missingTransferDepartures,terminalAssignmentsMissing,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       aircraftWithoutViews:noViews.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),

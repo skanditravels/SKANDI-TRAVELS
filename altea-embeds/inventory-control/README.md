@@ -1,5 +1,12 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-09 — IC-02 field evidence and airport terminal review
+
+Quality Control now lists missing, overdue and conflicting evidence by individual field. Staff can record a conflicting source while preserving the earlier attestation. A new explicit verification resolves the conflict. The server binds the conflict to the current field digest and records the actor and source. Review opens the existing editor, selects the relevant evidence row or terminal, and shows the saved source link and review date for the selected field. Airport terminal findings distinguish missing identifiers, duplicate or malformed assignments, unpublished or inactive airline references, and orphaned terminal links. Availability in Travel Info is evaluated using its existing terminal projection. Staff can explicitly consolidate duplicate links without dropping distinct airline references. The existing airport and airline sources and the existing authenticated save contract continue to own the data.
+
+The Wix route, controller, receiver and Supabase schema require no changes for this increment. The matching Inventory Control build and canonical `src/backend/SKANDI_CORE/inventory.js` serve the updated findings. The acceptance register retains the outstanding supplier discrepancy, commercial readiness and release controls.
+
+
 ## 2026-12-09 — Acceptance increment 2
 
 Inventory Control saves now prepare a server-validated write plan and commit it through the service-role-only `public.inventory_commit_bundle` RPC. The transaction compares the current master/reference and child state, writes the primary row and its affected children, applies checked geography reparenting, and records audit receipts. Record history includes before/after localized editorial values and can restore a selected value to the current draft through the usual validation. The existing same-staff in-memory recovery remains the baseline for unsaved drafts.

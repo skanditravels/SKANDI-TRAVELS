@@ -45,10 +45,12 @@ export function fieldVerificationState(record,entries,today=new Date().toISOStri
   return Object.fromEntries(inventoryVerificationFields(record.entityType).map(path=>{
     const row=obj(entries?.[path]),value=fieldValue(record,path);
     if(!populated(value))return [path,"MISSING"];
-    if(row.digest===digest(value)&&row.verifiedAt&&row.verifiedBy){
+    const currentDigest=digest(value);
+    if(row.conflict?.digest===currentDigest&&row.conflict.recordedAt&&row.conflict.recordedBy)return [path,"CONFLICT"];
+    if(row.digest===currentDigest&&row.verifiedAt&&row.verifiedBy){
       return [path,row.reviewBy&&row.reviewBy<today?"EXPIRED":"VERIFIED"];
     }
-    return [path,row.digest?"STALE":"UNVERIFIED"];
+    return [path,row.digest||row.conflict?.digest?"STALE":"UNVERIFIED"];
   }));
 }
 export function applyFieldVerification(record,previous,request){
@@ -65,7 +67,12 @@ export function applyFieldVerification(record,previous,request){
       for(const path of paths){
         const value=fieldValue(record,path);
         if(!populated(value))throw new Error("Enter a value before verifying "+path+".");
-        entries[path]={digest:digest(value),verifiedAt:evidence.verifiedAt,verifiedBy:evidence.verifiedBy,sourceType:evidence.sourceType,sourceUrl:evidence.sourceUrl,scope:evidence.scope,...(evidence.reviewBy?{reviewBy:evidence.reviewBy}:{}),kind:"STAFF_ATTESTATION"};
+        const source={digest:digest(value),sourceType:evidence.sourceType,sourceUrl:evidence.sourceUrl,scope:evidence.scope,...(evidence.reviewBy?{reviewBy:evidence.reviewBy}:{})};
+        if(evidence.kind==="STAFF_CONFLICT"){
+          entries[path]={...obj(entries[path]),conflict:{...source,recordedAt:evidence.verifiedAt,recordedBy:evidence.verifiedBy}};
+        }else{
+          entries[path]={...source,verifiedAt:evidence.verifiedAt,verifiedBy:evidence.verifiedBy,kind:"STAFF_ATTESTATION"};
+        }
       }
     }
   }

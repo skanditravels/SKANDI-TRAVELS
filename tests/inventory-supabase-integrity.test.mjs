@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import { inventorySearchPriority } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 import {applyFieldVerification, fieldVerificationState} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
+import { terminalChoices, publicTerminalAirlines } from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
 import { createRequire } from 'node:module';
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
@@ -271,6 +272,8 @@ test('verification evidence preserves server-owned identity and time on ordinary
  assert.equal(record.publication.verification.verifiedBy,'agent');
  assert.notEqual(record.publication.verification.verifiedAt,'fake');
  assert.equal(record.publication.verification.kind,'STAFF_ATTESTATION');
+ assert.throws(()=>ctx.apply({},null,{...evidence,action:'CONFLICT',fields:[]},{profile:{id:'agent'}}),/affected field/);
+ assert.equal(ctx.apply({},null,{...evidence,action:'CONFLICT',fields:['name']},{profile:{id:'agent'}}).publication.verification.kind,'STAFF_CONFLICT');
  assert.throws(()=>ctx.apply({},null,{...evidence,reviewBy:'2026-02-30'},{profile:{id:'agent'}}),/valid review date/);
  assert.throws(()=>ctx.apply({},null,{...evidence,reviewBy:'2026-12-08'},{profile:{id:'agent'}}),/valid review date/);
  assert.equal(ctx.apply({},null,{...evidence,reviewBy:'2026-12-10'},{profile:{id:'agent'}}).publication.verification.reviewBy,'2026-12-10');
@@ -507,4 +510,62 @@ test('IC-01 a lost response can be resolved from the matching transactional audi
  const result=await ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}});
  assert.equal(result.ok,true);
  assert.equal(result.bundle.record.id,'hotel');
+});
+
+
+test('IC-02 verification findings identify each exact field and keep an expired fact distinct',()=>{
+ const ctx=vm.createContext({...base,lower:v=>String(v).toLowerCase(),SELLABLE_TYPES:new Set(['HOTEL']),
+   requiredPublicationFields:()=>[['name'],['details.address','parentEntityId']]});
+ vm.runInContext(functionCode('inventoryVerificationFindings'),ctx);
+ const record={id:'h',entityType:'HOTEL',name:'Property',status:'REVIEW',publication:{fieldVerification:{name:{reviewBy:'2026-12-08'}}}};
+ const states={name:'EXPIRED','details.address':'UNVERIFIED',parentEntityId:'VERIFIED'};
+ const result=ctx.inventoryVerificationFindings(record,states);
+ assert.equal(result.required.length,1);
+ assert.equal(result.required[0].fieldPath,'name');
+ assert.equal(result.expired[0].fieldPath,'name');
+ assert.equal(result.expired[0].section,'AUDIT');
+ assert.match(result.expired[0].issue,/2026-12-08/);
+ const unresolved=ctx.inventoryVerificationFindings(record,{...states,parentEntityId:'STALE'});
+ assert.equal(unresolved.required.length,3);
+ assert.match(unresolved.required[2].issue,/Verify one of/);
+});
+
+test('IC-02 airport findings reuse Travel Info eligibility and locate bad, hidden and orphaned assignments',()=>{
+ const ctx=vm.createContext({...base,terminalChoices,publicTerminalAirlines});
+ vm.runInContext(functionCode('airportTerminalQualityFindings'),ctx);
+ const airport={id:'airport',entityType:'AIRPORT',details:{
+   terminalsJson:['A','B','C','D','E'].map(terminal=>({terminal})),
+   terminalAirlineAssignments:[{terminalCode:'A',airlineIds:['live','live','inactive']},{terminalCode:'B',airlineIds:['inactive']},
+     {terminalCode:'D',airlineIds:['live']},{terminalCode:'D',airlineIds:['live']},{terminalCode:'E',airlineIds:['live']},{terminalCode:'Z',airlineIds:['live']},null]
+ }};
+ const findings=ctx.airportTerminalQualityFindings(airport,[
+   {id:'live',name:'Live airline',code:'L1',status:'PUBLISHED',active:true,customerVisible:true},
+   {id:'inactive',name:'Inactive airline',code:'I1',status:'PUBLISHED',active:false,customerVisible:true}
+ ]);
+ assert.deepEqual(JSON.parse(JSON.stringify(findings.map(row=>row.terminalCode))),['A','A','B','C','D','Z','']);
+ assert.ok(findings.every(row=>row.fieldPath==='details.terminalAirlineAssignments'));
+ assert.equal(ctx.airportTerminalQualityFindings({entityType:'AIRPORT',details:{terminalsJson:[{terminal:'X'},{terminal:'X'}]}},[])[0].fieldPath,'details.terminalsJson');
+});
+
+test('IC-02 source conflicts preserve earlier evidence and require a new attestation to resolve',()=>{
+ const original={entityType:'HOTEL',name:'Hotel',publication:{verification:{
+   verifiedAt:'2026-12-01T12:00:00Z',verifiedBy:'reader',sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test/original'
+ }}};
+ const verified=applyFieldVerification(original,{}, {fields:['name']});
+ const conflictRequest={...original,publication:{verification:{
+   verifiedAt:'2026-12-09T13:00:00Z',verifiedBy:'reviewer',sourceType:'DIRECT_CONTRACT',
+   sourceUrl:'https://example.test/contract',scope:'Different property name',kind:'STAFF_CONFLICT'
+ }}};
+ const conflict=applyFieldVerification(conflictRequest,verified,{fields:['name']});
+ const entries=conflict.publication.fieldVerification;
+ assert.equal(entries.name.verifiedBy,'reader');
+ assert.equal(entries.name.conflict.recordedBy,'reviewer');
+ assert.equal(entries.name.conflict.sourceUrl,'https://example.test/contract');
+ assert.equal(fieldVerificationState(conflict,entries,'2026-12-09').name,'CONFLICT');
+ assert.equal(fieldVerificationState({...conflict,name:'Different Hotel'},entries,'2026-12-09').name,'STALE');
+ const ordinarySave=applyFieldVerification(conflict,conflict,null);
+ assert.equal(fieldVerificationState(ordinarySave,ordinarySave.publication.fieldVerification).name,'CONFLICT');
+ const resolved=applyFieldVerification(original,conflict,{fields:['name']});
+ assert.equal(resolved.publication.fieldVerification.name.conflict,undefined);
+ assert.equal(fieldVerificationState(resolved,resolved.publication.fieldVerification).name,'VERIFIED');
 });
