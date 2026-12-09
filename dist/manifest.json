@@ -2349,8 +2349,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
       "receiverFile": "altea-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
-      "sha256": "1ffa2da3b9a6ebe81ee14357c31587049dab189a46c1ce62c39a696bff3673c1",
-      "bytes": 660849
+      "sha256": "9502357519397bb94821cf41fe79a48ea2c66aaa0e4515a1c55762962f51679a",
+      "bytes": 661495
     },
     {
       "key": "opsControl",
