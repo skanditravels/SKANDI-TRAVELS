@@ -2589,6 +2589,24 @@ export async function getInventoryAuditCore(input={}){
     message:r.message,agentName:r.created_by_name,payload:object(r.payload)
   }))};
 }
+// Read-only readiness check: a future dated row is necessary, not sufficient,
+ // for selling a transfer. Never infer live eligibility for a particular trip.
+async function transferDepartureReadiness(records,today){
+  const transfers=records.filter(r=>r.entityType==="TRANSFER"&&r.active&&r.customerVisible&&r.status==="PUBLISHED"&&r.operations?.bookingAvailable===true&&r.operations?.requestOnly!==true&&["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(r.source));
+  const ids=transfers.map(r=>r.id).filter(isUuid);
+  const counts=new Map(),openCounts=new Map();
+  for(let start=0;start<ids.length;start+=50){
+    const batch=ids.slice(start,start+50);
+    const rows=await selectAllPaged("inventory_dated_inventory",{select:"entity_id,service_date,start_time,status,available,stop_sale,blackout,public_price,price_basis,currency",entity_id:`in.(${batch.join(",")})`,service_date:`gte.${today}`,order:"entity_id.asc,service_date.asc,id.asc",limit:"20000"});
+    if(rows.length>=20000)throw Error("Transfer departure readiness exceeds the current read limit.");
+    for(const row of rows){
+      const id=String(row.entity_id);
+      counts.set(id,(counts.get(id)||0)+1);
+      if(row.stop_sale!==true&&row.blackout!==true&&["OPEN","AVAILABLE"].includes(upper(row.status,40))&&Number(row.available)>0&&Number(row.public_price)>0&&row.start_time&&upper(row.price_basis,80)==="PER_PERSON_ONE_WAY"&&/^[A-Z]{3}$/.test(row.currency||""))openCounts.set(id,(openCounts.get(id)||0)+1);
+    }
+  }
+  return transfers.filter(r=>isUuid(r.id)&&!openCounts.get(r.id)).map(r=>({id:r.id,type:r.entityType,code:r.code,name:r.name,issue:counts.get(r.id)?"No future open one-way departure with dated price and capacity":"No dated departures from "+today+" (UTC)",section:"dated"}));
+}
 export async function getInventoryQualityCore(){
   await requireInventoryAccess();
   const [airlines,aircraft,cabins,views,hotspots,scenes,sceneHotspots,canonical,catalog]=await Promise.all([
@@ -2610,6 +2628,10 @@ export async function getInventoryQualityCore(){
   const publicNoMedia=canonical.map(normalizeCanonical).filter(r=>r.active&&r.customerVisible&&r.status==="PUBLISHED"&&["HOTEL","CITY","DESTINATION","AREA"].includes(r.entityType)&&!r.media.length);
   const records=canonical.map(normalizeCanonical).filter(r=>r.active&&r.status!=="ARCHIVED");
   const findings=r=>({id:r.id,type:r.entityType,code:r.code,name:r.name});
+  // Transfer readiness must not depend on the existing general quality sample.
+  const transferRows=await selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,source,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",customer_visible:"eq.true",order:"id.asc",limit:"20000"});
+  if(transferRows.length>=20000)throw Error("Transfer quality scan exceeds the current read limit.");
+  const missingTransferDepartures=await transferDepartureReadiness(transferRows.map(normalizeCanonical),now().slice(0,10));
   const verificationRequired=records.flatMap(r=>{
     if(!SELLABLE_TYPES.has(r.entityType)||!["REVIEW","PUBLISHED"].includes(r.status))return [];
     const states=fieldVerificationState(r,r.publication?.fieldVerification);
@@ -2623,7 +2645,7 @@ export async function getInventoryQualityCore(){
     ok:true,generatedAt:now(),aircraftSync:syncHealth(airlines,aircraft),
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
-      verificationRequired,catalogMismatches,missingParents,
+      verificationRequired,catalogMismatches,missingParents,missingTransferDepartures,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       aircraftWithoutViews:noViews.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),

@@ -1,5 +1,10 @@
 # INFO / LOG — Hotel List
 
+## 2026-12-09 — SKANDI Transfer coverage on property details
+
+The existing Hotel List route and #hotelsEmbed now show SKANDI Transfer in Location & policies for eligible published transfer products, including the public meeting point, airport and a link to the existing Travel Info transfer guide. The backend Destination Flow catalog reuses getPublicSkandiTransferCoverageCore in publicContentInventoryProjection.js. Eligibility requires the published product and airport, matching airport reference/IATA, inbound or roundtrip direction, booking-enabled non-request-only SKANDI ownership, a target area/destination and public meeting point. The hotel must have the confirmed airport and direct, explicit or published area/city/destination ancestry match. The cached catalog carries only guide IDs, airport and meeting-point text; destinationContent.js resolves the localized title from published records. EN/SV/NO/DA/FI labels; other configured languages fall back to English labels. No price, date-specific availability or purchase claim. On a discovery read failure the section explicitly reports unavailability; no match produces no card. Existing hotel booking, provider mappings and navigation are unchanged. Publish the matching generated hotel-list and Travel Info builds using existing receivers; synchronize backend/SKANDI_CORE/destinationFlow.js, backend/SKANDI_CORE/publicContentInventoryProjection.js and public/destinationContent.js. No schema or live data change. Read-only database inspection found two matched published hotels (ARN and MCO), and no future dated rows for any of the three published transfers. Live Wix verification remains required.
+
+
 ## 2026-11-30 Travel planning update
 
 The hotel list shows the locations and online booking flags present in the published catalog. A retained Wix embed restores scoped filters and scroll when returning from a property. A property shows photos when linked and offers the scoped list when online booking is unavailable. Rates and terms remain sourced from the existing booking provider flow.

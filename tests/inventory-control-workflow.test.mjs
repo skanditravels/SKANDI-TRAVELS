@@ -161,3 +161,13 @@ test('translation refresh targets missing and changed English fields, not untrac
  assert.equal(result.title,'New translated name');
  assert.equal(result.shortDescription,'Manual copy');
 });
+
+
+test('transfer capacity findings select the dated inventory workspace',()=>{
+ const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
+ const group=inventoryIssueGroups({missingTransferDepartures:[{id:'transfer',type:'TRANSFER',section:'dated'}]}).find(x=>x.rows.length);
+ let opened;openInventoryIssue(group,group.rows[0],item=>opened=plain(item));
+ assert.equal(opened.id,'transfer');
+ assert.equal(opened.section,'dated');
+ assert.match(ui,/initialEntityId=\$\{activeTarget\?\.entityId\|\|""\}/);
+});
