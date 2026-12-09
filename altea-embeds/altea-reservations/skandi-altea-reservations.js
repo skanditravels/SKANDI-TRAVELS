@@ -2479,9 +2479,11 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         upsertOrder(payload.order);
         if(payload.reconciliationRequired===true||payload.syncStatus==="failed"||!payload.alteaWorkspace?.booking){
           state.servicingReconciliation={orderId:payload.order.id,action:created?"order_creation_sync":"order_retrieval_sync"};
+          state.alteaWorkspace=null;
+          state.selectedPassengerId="";
           if(created){invalidatePayment();closeModal();}
           toast("Reservation synchronization requires review","Duffel returned an order but the ALTEA record was not verified. Retrieve the existing supplier order; do not create or pay for another booking.","warning");
-          render();return;
+          navigate("actions");return;
         }
         if (payload.alteaWorkspace?.booking) {
           state.alteaWorkspace = payload.alteaWorkspace;
