@@ -1,6 +1,6 @@
 # Inventory Control — IC-01 through IC-08 acceptance register
 
-Baseline: merged PRs #170–174; #175 closed as duplicate. Authority: original 13-area Inventory Control specification and priority schedule, confirmed 2026-12-09. This is the acceptance contract, not a claim of completion. Existing route, receiver, permissions, provider ownership and canonical data contracts are retained. No unrelated features. No live migration, data mutation or Wix publication without explicit authorization.
+Baseline: merged PRs #170–174; #175 closed as duplicate. Authority: original 14-section Inventory Control specification and priority schedule, confirmed 2026-12-09. This is the acceptance contract, not a claim of completion. Existing route, receiver, permissions, provider ownership and canonical data contracts are retained. No unrelated features. No live migration, data mutation or Wix publication without explicit authorization.
 
 Status key: [x] implementation exists in the baseline or this branch; [ ] outstanding or partial. All checked entries still require relevant regression and authenticated live acceptance before production sign-off. A package is complete only when every requirement and its acceptance tests pass. Do not mark a proposed migration, mock preview or static check as live completion.
 
@@ -11,7 +11,8 @@ Status key: [x] implementation exists in the baseline or this branch; [ ] outsta
 - [x] Bounded editorial/identity before/after history, audit failure warning, and selected English SEO restoration into a validated draft (increment 1).
 - [x] Same-staff page-session memory recovery for existing records with unchanged baseline (increment 1).
 - [x] Transaction implementation for master/reference records, localized content, media, relationships, catalog, geography reparenting and audit. Asset Library and provider side effects stay outside the transaction (increment 2).
-- [ ] Recover unsaved drafts without leaking data across staff sessions; stale revision recovery must not overwrite a newer record.
+- [x] Private recovery for unsaved edits to existing records, with staff ownership, draft version checks, expiry and exact bundle revision checks (increment 4).
+- [ ] Recover drafts for inventory records which have never been saved.
 - [x] Field-level localized editorial history with selected field restoration into a validated draft (increment 2).
 - [ ] Complete field-level history beyond the bounded editorial and identity fields, with safe restoration for each supported field.
 - [ ] All record-specific audit queries and transactional audit for mutations.
@@ -26,8 +27,10 @@ Acceptance: inject failure at each child/audit stage; verify no database changes
 - [x] Staff can record conflicting source evidence per field and resolve it with an explicit new attestation. Earlier evidence is preserved while the conflict is open (increment 3).
 - [ ] All allowlisted evidence fields directly beside their inputs; source/date and evidence access; configurable review scheduling.
 - [x] Review links to exact missing and overdue evidence fields and airport terminal assignments. Terminal findings use the Travel Info projection, with explicit duplicate consolidation (increment 3).
-- [ ] Global supplier discrepancy and commercial readiness findings with exact-field navigation.
-- [ ] Consistent action bar across all workspaces, distinct Unpublish, Stop Sale, Release for Sale and Archive, server commercial validation before release.
+- [x] Control Center filters live scan results for publication blockers, field verification, stored Duffel discrepancies and missing media. Findings deep-link to the affected editor and applicable field or placement (increment 4).
+- [ ] Full supplier and commercial readiness coverage across all inventory families.
+- [x] Shared record action bar in master record editors and Property Director. Validation is read-only. The existing ALTEA reservation path has a guarded release and stop-sale workflow for explicitly enrolled inventory (increment 4).
+- [ ] Shared controls for Aircraft, dated and revenue sub-records and commercial release for external provider inventory.
 Acceptance: incomplete draft saves; failed publication leaves database unchanged; verified publish does not enable sales; evidence invalidates on change; no automatic source attestation; release rejects unavailable or unmapped inventory, unpublish does not cancel bookings.
 
 ## IC-03 — Canonical ownership and relationships (P1; original 4–5)
@@ -35,14 +38,16 @@ Acceptance: incomplete draft saves; failed publication leaves database unchanged
 - [x] Direct incoming/outgoing relationship inspection and navigation.
 - [x] Recursive canonical relationship report and aggregate ALTEA component references, with review before existing-record rename, move, unpublish or archive (increment 1).
 - [ ] Enforce one authoritative owner for every original field: catalog tier; brand/group; geography; physical occupancy; fare-family baggage; aircraft seats; transfer pickup; ALTEA assignments; provider/approved rate; Asset Library.
-- [ ] Synchronize compatibility fields automatically; reconcile duplicates without inventing values or overwriting source-owned data.
+- [x] Catalog-owned classifications in SKANDI Collection, booking airline recommendations and the hotel detail and search projections. Property Director offers explicit reconciliation of legacy hotel tiers (increment 4).
+- [ ] Complete compatibility synchronization across all designated owners.
 - [ ] Complete graph of parents, children, suppliers and incoming/outgoing dependencies.
 - [ ] Impact previews before delete, archive, rename, move; recursively identify affected products, public URLs and bookings.
 Acceptance: change canonical owner once and verify every consumer; reject cycles/orphans; trace nested geography and cross-type dependencies; preview preserves existing booked services and warns of unknown impact.
 
 ## IC-04 — Dedicated workspaces (P1; original 6)
 - [x] Property Director, Aircraft Studio, specialized airline and airport editors, Supplier Directory, Air Inventory & Revenue Control.
-- [ ] Complete Air Director, Airport Director, Destination Director, Transfer Director, Experience Director, Supplier Director contract/integration workflow, Package Director, cross-product Revenue Control.
+- [x] Dedicated entry points scope Air, Airport, Destination, Transfer, Experience, Supplier and Package Directors to their existing record editors. Revenue Control exposes existing dated allocations and the air inventory controls remain available (increment 4).
+- [ ] Full specialized Supplier Director contract execution and integrated Revenue Control.
 - [ ] Shared navigation, verification, publishing, translation, media and relationship controls; no duplicate route registry.
 Acceptance: open, edit, validate, save, preview and inspect relations in each category under authorized staff role; preserve existing working tools and mobile behavior.
 
@@ -50,8 +55,10 @@ Acceptance: open, edit, validate, save, preview and inspect relations in each ca
 - [x] Asset Library links; role, dimensions when known, missing alt, reuse and sample desktop/mobile crop inspection.
 - [x] Simplified staff draft preview, language switch, SEO and saved public link.
 - [x] Record media inspection flags repeated links to the same image in one placement, including matching Asset Library IDs or URLs (increment 2).
-- [ ] Actual renderer/placement mapping for customer site, staff systems and travel documents; missing/unsuitable dimensions, actual resolution and licensing expiry.
-- [ ] Authenticated draft preview using actual hotel detail, destination card, Travel Info, search, extras, documents and ALTEA renderers.
+- [x] Asset Library registers recorded usage across systems. Media inspection displays registered usage and dimensions, crop and alt-text issues per assignment (increment 4).
+- [ ] Actual rendered placement coverage and canonical usage rights expiry.
+- [x] Authenticated draft preview through the existing hotel detail renderer in a read-only sandbox, with desktop and mobile widths and the customer hotel content projection (increment 4).
+- [ ] Authenticated renderer previews for destination cards, Travel Info, search, extras, documents and ALTEA.
 - [ ] Language, device, market and currency simulation; no public access to drafts.
 Acceptance: compare preview and actual published renderer with same input/context; verify asset rights/placement and deduplication; unauthorized draft request rejected.
 
@@ -65,7 +72,8 @@ Acceptance: explicit occupancy combinations and unknowns distinguished; provider
 - [x] Staff airport/hotel coverage, airport and hotel customer guides, bounded geography ancestry, dated readiness and stopped departure proposals.
 - [x] Existing staff atomic add/release; protected PNR servicing and capacity editing.
 - [ ] Customer booking extras, transactional cart-owned holds, expiry, confirmed held-to-sold conversion, failure/release and cancellation/refund integration.
-- [ ] Price, passenger count, cutoff, currency and component revision bound inside transaction.
+- [x] Confirmed price, currency, passenger count and cutoff rules run in the existing ALTEA reservation transaction for opted-in products. Approved transfers retain the eligible package requirement (increment 4).
+- [ ] Bind external customer quote and component revisions with a complete customer reservation lifecycle.
 - [ ] Confirmed My Trips and travel-document pickup details, ALTEA vehicle/driver/Host/manifest/dispatch integration; reuse existing OPS alerts.
 Acceptance: concurrent last-seat attempts cannot oversell; idempotent retry; unauthorized hold rejected; failed payment/expiry releases exactly once; confirmed booking flows to operations/documents; existing own-bus and contracted staffing rules enforced. No public sale until these pass.
 
@@ -75,7 +83,8 @@ Acceptance: concurrent last-seat attempts cannot oversell; idempotent retry; una
 - [x] Global published-record language readiness counts and findings, including missing English source and changed/edited/untracked/current fields (increment 1).
 - [x] Category breakdown for active, customer-visible published inventory, with the same language and English-source counts as the global review (increment 2).
 - [ ] Bulk selective translation and language completeness across the required remaining inventory scopes.
-- [ ] Field-by-field reconciliation across supported supplier contracts; equivalent units recognized, unknowns retained.
+- [x] Duffel review compares staff and supplier values side by side for supported facts. Scaled hotel ratings can be equivalent, and unknowns remain explicit (increment 4).
+- [ ] Extend comparison to other approved supplier contracts and room/rate facts.
 - [ ] Bulk import, linking, classification, review, translation, approved media assignment with dry run, proposed changes, explicit approval, audit and safe recovery.
 - [ ] Approved commercial/operational rules enforced in booking, pricing, tax, finance, cancellation and servicing; no activation of unapproved terms.
 Acceptance: dry run writes nothing; stale/conflicting proposals rejected; individual failures reported; no silent overwrite of editorial or provider-owned data; approved rules tested against actual booking and finance contracts.
@@ -118,3 +127,16 @@ Inventory Control provides field-specific evidence sources and exact navigation 
 - IC-01 concurrency passed against a disposable PostgreSQL 17 fixture using independent connections. The losing edit waited on the active transaction and was rejected with SQLSTATE 40001 after the first edit committed. A repeated receipt wrote a single audit entry. A failed child write rolled back and a subsequent save used the original revision successfully.
 - The published Wix staff page loaded the previous release's authenticated QA report. The production Supabase schema and service role access were checked read-only. The live `inventory_commit_bundle` function was absent at verification time. Full-schema staging, live saves and new Wix evidence actions are still pending.
 - The latest source passed 532 repository tests and compiled 57 pages with zero failures. Conflict recording requires a capability from the authenticated bootstrap and uses distinct dispatch actions to fail closed against older Wix backends.
+
+
+## Increment 4 — Control Center, commercial review and recovery (2026-12-09)
+
+- Dashboard counts use the authenticated QA scan. Catalog discrepancies, supplier differences, fleet gaps and transfer pickup reviews preserve their affected inventory fields. Staff can edit the published content and inspect evidence in the existing category editors.
+- Opening a record for sale checks the saved version, current staff verification, applicable operating facts and eligible dated capacity. The new ALTEA database guard protects price, currency, cutoff and package passenger count within the existing reservation transaction. It applies to products explicitly enrolled through the sales action. Confirmed reservations remain serviceable.
+- The archive workflow uses the atomic bundle transaction and revision check. Existing-record private drafts are kept explicitly and can be restored only over the same canonical bundle. Drafts expire after seven days and evidence must be entered again. Existing memory-based recovery remains available.
+- The preview uses the shared customer hotel projection and the generated hotel renderer. The staff session drives the draft payload, which is passed to an isolated frame in memory. The frame has no booking, form submission or navigation permission. Market simulation and other preview renderers remain open.
+- The acceptance register remains open for all eight packages. Provider validation needs an approved mapping and a live quote. Customer checkout holds, confirmation and cancellation, operational document/manifest handoff, and wider bulk operations and rule enforcement remain open.
+
+### Deployment gates
+
+Apply `20261209190000_inventory_bundle_transaction.sql` followed by `20261209201000_inventory_altea_sale_control.sql` and `20261209202000_inventory_staff_drafts.sql` in an approved database environment before the matching Wix backend. Each migration is versioned in the repository. Current receivers and page controllers continue to load the generated Inventory Control and hotel-list files. The database transactions and sales guard were tested in a disposable PostgreSQL schema matching the relevant resources. A full production or staging Wix-to-Supabase test remains required.

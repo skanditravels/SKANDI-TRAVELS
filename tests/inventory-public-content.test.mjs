@@ -1,3 +1,4 @@
+import { inventoryCatalogTier } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import test from 'node:test';
@@ -82,7 +83,7 @@ test('Destination Flow recovers room links only for media already in the publish
   const assetId='00000000-0000-4000-8000-000000000001';
   const wrongOwnerId='00000000-0000-4000-8000-000000000002';
   const otherAssetId='00000000-0000-4000-8000-000000000003';
-  const hotel={id:'hotel',entity_type:'HOTEL',details:{rooms:[{code:'STD'}]},media:[
+  const hotel={id:'hotel',entity_type:'HOTEL',details:{skandiTier:'SELECT',rooms:[{code:'STD'}]},media:[
     {id:assetId,url:'https://example.com/room.jpg'},{id:wrongOwnerId,url:'https://example.com/stale.jpg'}
   ]};
   const country={id:'country',entity_type:'COUNTRY',media:[{id:otherAssetId}]};
@@ -92,22 +93,25 @@ test('Destination Flow recovers room links only for media already in the publish
     requests.push(request);
     if(request.table==='inventory_public_entities_v')return structuredClone([hotel,country]);
     if(fail)throw new Error('Database unavailable');
+    if(request.table==='inventory_canonical_entities_v')return [{id:'hotel',collection_type:'SKANDI_COLLECTION',partner_tier:'Signature Collection'}];
     return [
       {id:assetId,entity_id:'hotel',legacy_room_link:'STD',payload:{private:'never expose'}},
       {id:wrongOwnerId,entity_id:'other-hotel',room_link:'wrong'},
       {id:otherAssetId,entity_id:'country',room_link:'unrelated'}
     ];
   };
-  const context=vm.createContext({restRequest,console:{error() {}}});
+  const context=vm.createContext({restRequest,inventoryCatalogTier,console:{error() {}}});
   vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/destinationFlow.js')),context);
   const result=await context.getDestinationFlowCatalogCore();
   assert.equal(result.ok,true);
-  assert.deepEqual(JSON.parse(JSON.stringify(requests[1])),{
+  assert.deepEqual(JSON.parse(JSON.stringify(requests.find(item=>item.table==="inventory_media_assets"))),{
     table:'inventory_media_assets',query:{
       select:'id,entity_id,room_link:payload->>roomLink,legacy_room_link:payload->>room_link',
       id:`in.(${assetId},${wrongOwnerId})`,active:'eq.true',media_type:'eq.IMAGE'
     }
   });
+  assert.equal(result.records[0].catalogTier,'SIGNATURE');
+  assert.equal(result.records[0].details.skandiTier,'SIGNATURE');
   assert.deepEqual(result.records[0].media[0],{...hotel.media[0],roomLink:'STD'});
   assert.equal(result.records[0].media[1].roomLink,undefined);
   assert.equal(result.records[1].media[0].roomLink,undefined);
@@ -115,6 +119,7 @@ test('Destination Flow recovers room links only for media already in the publish
   const fallback=await context.getDestinationFlowCatalogCore({force:true});
   assert.equal(fallback.ok,true);
   assert.deepEqual(fallback.records[0].media,hotel.media);
+  assert.equal(fallback.records[0].details.skandiTier,"");
 });
 
 test('Inventory room links track selling configurations and preserve physical associations',async()=>{

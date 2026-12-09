@@ -1,5 +1,11 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-09 — Control Center, sales readiness and private drafts
+
+The Control Center now displays findings from the authenticated inventory quality scan. A finding opens the existing editor with the relevant field or terminal selected. The master record and Property Director editors share the save, validation, publish, sales and archive actions. Sales changes require the server review and database guard. The Property Director Preview can display the customer hotel detail renderer in a read-only, authenticated workflow. Staff can keep an existing record's unsaved edits for seven days and recover them when the saved bundle revision still matches.
+
+The database changes and matching Wix backend are deployed separately. Use the current universal receiver for Inventory Control and Hotel List. See the IC-01–IC-08 acceptance register for remaining criteria and the migration sequence.
+
 ## 2026-12-09 — Evidence actions across staged Wix deployment
 
 The built editor enables conflict recording only when the authenticated bootstrap advertises support. Conflict validation and save use distinct dispatcher actions, so an older published Wix backend rejects those requests. Existing attestation and bundle actions retain their original contract. Deploy `inventory.js`, `inventoryFieldVerification.js` and `inventory.web.js` with the matching generated build.

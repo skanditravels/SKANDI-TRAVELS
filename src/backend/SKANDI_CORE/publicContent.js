@@ -6,7 +6,7 @@
 // canonical Supabase transport. No page routing, booking mutation, support
 // mutation, provider secrets, supplier costs or operational fields live here.
 
-import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
+import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { currentMember } from "wix-members-backend";
@@ -113,9 +113,7 @@ function collectionItem(row = {}, language = "EN") {
   const payload = obj(row.payload);
   const localized = localizedRecord(row, language);
   const catalogType = upper(row.collection_type || payload.catalogType, 80);
-  const tier = catalogType === "SKANDI_PARTNER"
-    ? "PARTNER"
-    : upper(first(details.skandiTier, details.partnerTier, row.partner_tier), 80);
+  const tier = inventoryCatalogTier(row);
 
   return {
     id: clean(row.id, 160),
@@ -143,7 +141,7 @@ function collectionItem(row = {}, language = "EN") {
 // Airline visibility is distinct from the searchable flag used by the editorial catalog.
 export async function getPublicAirlineRecommendationTiersCore() {
   const rows = await select("inventory_canonical_entities_v", {
-    select: "code,collection_type,partner_tier,details",
+    select: "code,collection_type,partner_tier",
     entity_type: "eq.AIRLINE",
     status: PUBLISHED,
     active: ACTIVE,
@@ -151,20 +149,8 @@ export async function getPublicAirlineRecommendationTiersCore() {
     collection_type: COLLECTION_TYPES,
     limit: MAX_PUBLIC_ROWS
   });
-  const tierNames = {
-    PARTNER: "PARTNER", SKANDI_PARTNER: "PARTNER",
-    SELECT: "SELECT", SELECT_COLLECTION: "SELECT", SKANDI_SELECT: "SELECT", SKANDI_SELECT_COLLECTION: "SELECT",
-    SIGNATURE: "SIGNATURE", SIGNATURE_COLLECTION: "SIGNATURE", SKANDI_SIGNATURE: "SIGNATURE", SKANDI_SIGNATURE_COLLECTION: "SIGNATURE",
-    EXCELSIOR: "EXCELSIOR", EXCELSIOR_COLLECTION: "EXCELSIOR", SKANDI_EXCELSIOR: "EXCELSIOR", SKANDI_EXCELSIOR_COLLECTION: "EXCELSIOR"
-  };
-  return rows.map(row => {
-    const code = upper(row.code, 80);
-    const details = obj(row.details);
-    const catalog = upper(row.collection_type, 80);
-    const raw = catalog === "SKANDI_PARTNER" ? "PARTNER" : first(details.skandiTier, details.partnerTier, row.partner_tier);
-    const key = upper(raw, 80).replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-    return {code, tier:tierNames[key] || ""};
-  }).filter(item => /^[A-Z0-9]{2}$/.test(item.code) && item.tier);
+  return rows.map(row => ({ code:upper(row.code,80),tier:inventoryCatalogTier(row) }))
+    .filter(item => /^[A-Z0-9]{2}$/.test(item.code) && item.tier);
 }
 
 export async function getPublicSkandiCollectionCore(input = {}) {

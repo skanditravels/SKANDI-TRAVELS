@@ -9,6 +9,7 @@
 // This file must NOT own booking/cart/payment logic, Wix page routing, HTML state,
 // Duffel transport, Inventory authoring, or a second Supabase client.
 
+import { inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getPublicSkandiTransferCoverageCore } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 
@@ -98,6 +99,28 @@ async function addHotelRoomLinks(records) {
   }
 }
 
+async function applyPublishedHotelTiers(records) {
+  const hotels = records.filter(record => record.entityType === "HOTEL");
+  for (const hotel of hotels) {
+    hotel.catalogTier = "";
+    hotel.details = { ...hotel.details, skandiTier: "", collection: "" };
+  }
+  for (let offset = 0; hotels.length && offset < MAX_ROWS; offset += 1000) {
+    const rows = await restRequest({ table: "inventory_canonical_entities_v", query: {
+      select: "id,collection_type,partner_tier", entity_type: "eq.HOTEL",
+      active: "eq.true", customer_visible: "eq.true", status: "eq.PUBLISHED",
+      collection_type: "eq.SKANDI_COLLECTION", order: "id.asc", limit: "1000", offset: String(offset)
+    }});
+    const placements = new Map(arrayValue(rows).map(row => [row.id, inventoryCatalogTier(row)]));
+    for (const hotel of hotels) {
+      if (!placements.has(hotel.id)) continue;
+      hotel.catalogTier = placements.get(hotel.id);
+      hotel.details = { ...hotel.details, skandiTier: hotel.catalogTier, collection: hotel.catalogTier };
+    }
+    if (arrayValue(rows).length < 1000) break;
+  }
+}
+
 async function readCatalogFromSource() {
   const rows = await restRequest({
     table: PUBLIC_VIEW,
@@ -133,6 +156,11 @@ async function readCatalogFromSource() {
   }
 
   const records = rows.map(publicRecord);
+  try {
+    await applyPublishedHotelTiers(records);
+  } catch (error) {
+    console.error("[SKANDI Destination Flow] Catalog tiers unavailable.", error?.code || "LOOKUP_FAILED");
+  }
   try {
     await addHotelRoomLinks(records);
   } catch (error) {

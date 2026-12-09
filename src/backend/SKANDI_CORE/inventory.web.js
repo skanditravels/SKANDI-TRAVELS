@@ -14,6 +14,12 @@ import {
   saveInventoryBundleCore,
   validateInventoryBundleCore,
   archiveInventoryRecordCore,
+  getInventoryMediaUsageCore,
+  getInventoryHotelPreviewCore,
+  getInventoryStoredDraftCore,
+  setInventoryStoredDraftCore,
+  getInventorySalesReviewCore,
+  setInventorySalesStateCore,
   getInventoryTransferCoverageCore,
   getInventoryImpactCore,
   getDatedInventoryCore,
@@ -80,6 +86,18 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_VALIDATION", validateInventoryBundleCore),
   INVENTORY_V9_SAVE_CONFLICT_BUNDLE:
     action("INVENTORY_V9_SAVED", saveInventoryBundleCore, { refreshBootstrap: true }),
+  INVENTORY_V9_MEDIA_USAGE:
+    action("INVENTORY_V9_MEDIA_USAGE_REPORT", getInventoryMediaUsageCore),
+  INVENTORY_V9_HOTEL_PREVIEW:
+    action("INVENTORY_V9_HOTEL_PREVIEW_DATA", getInventoryHotelPreviewCore),
+  INVENTORY_V9_GET_STORED_DRAFT:
+    action("INVENTORY_V9_STORED_DRAFT", getInventoryStoredDraftCore),
+  INVENTORY_V9_SET_STORED_DRAFT:
+    action("INVENTORY_V9_STORED_DRAFT_CHANGED", setInventoryStoredDraftCore),
+  INVENTORY_V9_REVIEW_SALES:
+    action("INVENTORY_V9_SALES_REVIEW", getInventorySalesReviewCore),
+  INVENTORY_V9_CHANGE_SALES:
+    action("INVENTORY_V9_SALES_CHANGED", setInventorySalesStateCore, { refreshBootstrap: true }),
   INVENTORY_V9_ARCHIVE_RECORD:
     action("INVENTORY_V9_ARCHIVED", archiveInventoryRecordCore, { refreshBootstrap: true }),
 

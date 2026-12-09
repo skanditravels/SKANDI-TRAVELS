@@ -1,3 +1,4 @@
+import { inventoryCatalogTier } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -273,7 +274,7 @@ test('booking host requests upsells only for a current search offer and selects 
 test('airline tier metadata uses published, visible canonical inventory and returns only safe codes and tiers',async()=>{
   const source=await read('src/backend/SKANDI_CORE/publicContent.js');let request;
   const upper=(v,n)=>String(v??'').trim().slice(0,n).toUpperCase(),first=(...v)=>v.find(x=>x!==undefined&&x!==null&&x!=='')||'';
-  const ctx=vm.createContext({upper,first,obj:v=>v&&typeof v==='object'?v:{},PUBLISHED:'eq.PUBLISHED',ACTIVE:'eq.true',COLLECTION_TYPES:'in.(SKANDI_COLLECTION,SKANDI_PARTNER)',MAX_PUBLIC_ROWS:'1000',select:async(table,query)=>{request={table,query};return [{code:'SK',collection_type:'SKANDI_PARTNER',details:{secret:'not returned'}},{code:'AY',collection_type:'SKANDI_COLLECTION',partner_tier:'Signature Collection'},{code:'SAS',collection_type:'SKANDI_PARTNER'},{code:'AA',collection_type:'SKANDI_COLLECTION',partner_tier:'unknown'}]}});
+  const ctx=vm.createContext({upper,first,inventoryCatalogTier,obj:v=>v&&typeof v==='object'?v:{},PUBLISHED:'eq.PUBLISHED',ACTIVE:'eq.true',COLLECTION_TYPES:'in.(SKANDI_COLLECTION,SKANDI_PARTNER)',MAX_PUBLIC_ROWS:'1000',select:async(table,query)=>{request={table,query};return [{code:'SK',collection_type:'SKANDI_PARTNER',details:{secret:'not returned'}},{code:'AY',collection_type:'SKANDI_COLLECTION',partner_tier:'Signature Collection',details:{skandiTier:'EXCELSIOR'}},{code:'SAS',collection_type:'SKANDI_PARTNER'},{code:'AA',collection_type:'SKANDI_COLLECTION',partner_tier:'unknown'}]}});
   vm.runInContext(functionSource(source,'getPublicAirlineRecommendationTiersCore')+';this.run=getPublicAirlineRecommendationTiersCore;',ctx);
   const rows=await ctx.run();assert.equal(request.table,'inventory_canonical_entities_v');assert.equal(request.query.entity_type,'eq.AIRLINE');assert.equal(request.query.status,'eq.PUBLISHED');assert.equal(request.query.active,'eq.true');assert.equal(request.query.customer_visible,'eq.true');
   assert.deepEqual(JSON.parse(JSON.stringify(rows)),[{code:'SK',tier:'PARTNER'},{code:'AY',tier:'SIGNATURE'}]);

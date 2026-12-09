@@ -303,6 +303,20 @@
     nav(a.dataset.path);
   });
   retry.addEventListener("click",()=>load(true));
+  // Inventory Control hosts this renderer in an isolated, read-only preview frame.
+  if(document.querySelector('meta[name="skandi-inventory-hotel-preview"]')){
+    root.addEventListener("click",event=>{if(event.target.closest("a"))event.preventDefault();},true);
+    window.addEventListener("message",event=>{
+      if(event.source!==window.parent||event.data?.type!=="SKANDI_INVENTORY_HOTEL_PREVIEW")return;
+      const page=event.data.page;
+      if(!page||typeof page.name!=="string")return;
+      render({...page,bookable:false,liveAvailability:false},true);
+      status.textContent="";
+      window.parent.postMessage({type:"SKANDI_INVENTORY_HOTEL_PREVIEW_RENDERED"},"*");
+    });
+    window.parent.postMessage({type:"SKANDI_INVENTORY_HOTEL_PREVIEW_READY"},"*");
+    return;
+  }
   window.addEventListener("message",event=>{
     if(event.source!==window.parent)return;
     const message=event.data;
