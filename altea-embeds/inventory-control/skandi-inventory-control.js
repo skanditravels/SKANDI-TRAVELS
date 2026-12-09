@@ -204,13 +204,14 @@ function ownershipRelation(type,kind){
   return (["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"].includes(type)&&kind==="CORPORATE_GROUP")||
     (type==="BRAND"&&["HOTEL_GROUP","AIRLINE_GROUP"].includes(kind));
 }
-function RelationPanel({draft,setDraft,records=[]}){
+function RelationPanel({draft,setDraft,records=[],openRelated}){
   const record=draft.record||{}, rows=(draft.relations||[]).map(normalizeRelation);
   const used=new Set(rows.filter(r=>r.active!==false).map(r=>r.relationType));
   const allowed=new Set(allowedHierarchyTypes(record.entityType));
   const canRepeat=kind=>multipleInventoryRelations(record.entityType,kind);
   const options=RELATION_TYPES.filter(r=>allowed.has(r.value)&&(!used.has(r.value)||canRepeat(r.value)));
   const refs=records.filter(r=>r.id!==record.id);
+  const parent=refs.find(r=>r.id===record.parentEntityId),supplier=refs.find(r=>r.id===record.supplierEntityId);
   const rank=Object.fromEntries(GEOGRAPHY.map((type,index)=>[type,GEOGRAPHY.length-index]));
   function compatible(target){
     if(!(target.entityType in rank))return true;
@@ -226,13 +227,13 @@ function RelationPanel({draft,setDraft,records=[]}){
   for(const record of incoming.aircraft||[])linked.set(`AIRCRAFT:${record.id}`,{record,reason:"Manufacturer"});
   for(const rel of incoming.relations||[]){const id=rel.source_entity_id||rel.source_record_id;const match=records.find(x=>x.id===id);if(match)linked.set(`${match.entityType}:${match.id}`,{record:match,reason:rel.relation_type})}
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
-  return html`<div><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
+  return html`<div><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
   ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";return html`<div className="relitem"><div className="formgrid three">
   <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
   <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
   <button className="btn danger" onClick=${()=>setDraft(old=>withHierarchyEdit(old,(old.relations||[]).filter((_,n)=>n!==i)))}>Remove</button></div>
   ${ownershipRelation(record.entityType,row.relationType)?html`<div className="formgrid three"><${Field} label="Ownership percentage (if verified)" type="number" min=${0} max=${100} step=${0.01} value=${row.payload?.ownershipPercent??""} onChange=${v=>change(i,{payload:{...(row.payload||{}),ownershipPercent:v}})}/><${Field} label="Ownership effective from" type="date" value=${row.payload?.effectiveFrom||""} onChange=${v=>change(i,{payload:{...(row.payload||{}),effectiveFrom:v}})}/><${Field} label="Ownership effective to" type="date" value=${row.payload?.effectiveTo||""} onChange=${v=>change(i,{payload:{...(row.payload||{}),effectiveTo:v}})} help="Historical date metadata; remove the current link when ownership ends."/></div>`:null}</div>`}):html`<div className="empty">No related inventory assigned.</div>`}
-  <div className="sectiontitle">Used as related inventory by (${linked.size})</div><p className="sub">Direct dependencies in the loaded inventory. Review these records before changing ownership, geography or availability. This is not a full downstream booking-impact analysis.</p>${[...linked.values()].length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Type</th><th>Record</th><th>Relationship</th></tr></thead><tbody>${[...linked.values()].map(({record:r,reason})=>html`<tr><td>${r.entityType}</td><td>${r.name} ${r.code?`(${r.code})`:""}</td><td>${reason}</td></tr>`)}</tbody></table></div>`:html`<div className="empty">No incoming relationships found.</div>`}</div>`;
+  <div className="sectiontitle">Used as related inventory by (${linked.size})</div><p className="sub">Direct dependencies in the loaded inventory. Review these records before changing ownership, geography or availability. This is not a full downstream booking-impact analysis.</p>${[...linked.values()].length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Type</th><th>Record</th><th>Relationship</th>${openRelated?html`<th>Action</th>`:null}</tr></thead><tbody>${[...linked.values()].map(({record:r,reason})=>html`<tr><td>${r.entityType}</td><td>${r.name} ${r.code?`(${r.code})`:""}</td><td>${reason}</td>${openRelated?html`<td><button className="btn small" onClick=${()=>openRelated(r)}>Open record</button></td>`:null}</tr>`)}</tbody></table></div>`:html`<div className="empty">No incoming relationships found.</div>`}</div>`;
 }
 
 const FILTER_GROUPS=[
@@ -1423,7 +1424,7 @@ function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirement
     ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
-function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection}){
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,openRelated}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -1577,7 +1578,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       </div>
     </div>`:null}
     ${tab==="media"?html`<${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>`:null}
-    ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs}/>`:null}
+    ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Unsaved changes in this editor will be discarded."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
     ${tab==="catalog"?html`<div className="formgrid three">
       <${Field} label="Website Placement" type="select" options=${[{value:"NONE",label:"None"},{value:"SKANDI_COLLECTION",label:"SKANDI Collection"},...(["SUPPLIER","AIRLINE"].includes(rec.entityType)?[{value:"SKANDI_PARTNER",label:"SKANDI Partner"}]:[])]} value=${catalog.catalogType||"NONE"} onChange=${v=>setCatalog("catalogType",v)}/>
       <${Field} label="SKANDI Collection Level" type="select" options=${[{value:"",label:"None"},...(["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()}))),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${hotelTierForDisplay("",catalog.partnerTier)} onChange=${v=>setCatalog("partnerTier",v)}/>
@@ -1837,7 +1838,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
 }
 
 
-function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target}){
+function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target,openRelated}){
   const type=masterFilter;
   const setType=next=>{setMasterFilter(next);if(next==="HOTEL")setView("property")};
   useEffect(()=>{if(type==="HOTEL")setView("property")},[type,setView]);
@@ -1897,7 +1898,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -2531,7 +2532,7 @@ function RoomOccupancyEditor({room,onChange}){
   ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
   </div>`;
 }
-function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection}){
+function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
     if(Array.isArray(next.record.details?.sellingRooms)){
@@ -2740,7 +2741,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${PDSection} title="Related inventory">
       <div><${Field} label="Explore parent" type="select" options=${geoOptions} value=${rec.parentEntityId||""} onChange=${setGeoParent}
         help="Choose the closest area, city, region, state or country for this property."/>${inlineEvidence("parentEntityId")}</div>
-      <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]}/></${PDSection}>
+      <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]} openRelated=${openRelated?row=>{if(confirm("Open related record? Unsaved property changes will be discarded."))openRelated({id:row.id,type:row.entityType})}:undefined}/></${PDSection}>
     <${PDSection} title="Facilities & Ratings">
       <div className="formgrid four"><div><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/>${inlineEvidence("details.officialStarRating")}</div><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><${PDField} label="Guest Rating" type="number" value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/><${PDField} label="Review Count" type="number" value=${d.reviewCount??""} onChange=${v=>setDetails("reviewCount",v)}/></div>
       <div className="notice" style=${{marginTop:"12px"}}>Enable facilities. Assign one HERO facility for primary display.</div>
@@ -2835,7 +2836,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:renderAudit()}</div>
   </div>`;
 }
-function PropertyDirector({boot,setBusy,setToast,onSaved,target}){
+function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated}){
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("");
   const [active,setActive]=useState(target?.bundle||null);
@@ -2849,7 +2850,7 @@ function PropertyDirector({boot,setBusy,setToast,onSaved,target}){
   const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
   async function openHotel(h){try{setBusy("Loading property…");const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});if(!result?.record||result.record.entityType!=="HOTEL")throw new Error("Hotel record was not returned from Inventory.");setActive(result)}catch(err){setToast(err.message,true)}finally{setBusy("")}}
   function createHotel(){setActive(recordBundle("HOTEL"))}
-  if(active)return html`<${PDPropertyWorkspace} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
+  if(active)return html`<${PDPropertyWorkspace} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
   return html`<div className="grid">
     <div className="top"><div><div className="eyebrow">RIAINTRA / ALTEA</div><h1>Property Master Directory</h1><div className="sub">Choose a hotel to view or edit its details.</div></div><div className="toolbar"><button className="btn primary" onClick=${createHotel}>Add hotel</button></div></div>
     <div className="card panel">
@@ -3097,12 +3098,12 @@ function App(){
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
         view==="overview"?html`<${Overview} boot=${boot} masterFilter=${masterFilter} openRecords=${openRecords} workflow=${workflow}/>`:
         view==="provider"?html`<${ProviderWorkspace} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
-        view==="master"?html`<${MasterRecords} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
-        view==="property"?html`<${PropertyDirector} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
+        view==="master"?html`<${MasterRecords} key=${activeTarget?.bundle?.record?.id||"master"} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
+        view==="property"?html`<${PropertyDirector} key=${activeTarget?.bundle?.record?.id||"property"} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="dated"?html`<${DatedInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
-        view==="aircraft"?html`<${AircraftStudio} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
+        view==="aircraft"?html`<${AircraftStudio} key=${activeTarget?.bundle?.aircraft?.id||"aircraft"} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
         view==="quality"?html`<${Quality} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
         html`<${Audit} setBusy=${setBusy} setToast=${setToast}/>`}
     </main></div>
