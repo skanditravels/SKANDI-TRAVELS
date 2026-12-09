@@ -1668,6 +1668,7 @@ export async function validateInventoryBundleCore(input={}){
     // Validation errors are authored in the server validators. Do not disclose raw
     // REST/database responses or technical failure details.
     const safe=error.publicMessage||(/^(Choose |Enter |Before public publication|Every new|An active|The rate plan|Complete the room|Distribution mappings|Only one|A record cannot|Use a valid|Use a 24-hour|Describe |Provide |Staff reference records|Hotel rate plan|Stay limits|Minimum stay|Room |Latitude |Longitude )/.test(message)&&message.length<=600?message:null);
+    if(["INVENTORY_AUTH_REQUIRED","INVENTORY_ACCESS_DENIED","INVENTORY_WRITE_ACCESS_DENIED"].includes(error?.message))throw error;
     return {ok:false,valid:false,errors:[safe||"The record did not pass validation. Check required fields, links, catalog placement and verification evidence."],code:error.message==="INVENTORY_RECORD_CHANGED"?"INVENTORY_RECORD_CHANGED":undefined};
   }
 }
@@ -1685,7 +1686,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   if(bundle.record.id&&(!previous||(!supplierRefresh&&bundle.record.updatedAt&&previous.updated_at&&bundle.record.updatedAt!==previous.updated_at)))throw inventoryConcurrentEdit();
   // Omitted catalog means unchanged; explicit NONE is removal. Preserve legacy
   // hotel tiers unless a staff member deliberately reconciles them.
-  if(type==="HOTEL"&&bundle.catalog&&canonicalCollectionTier(normalizeCatalog(rollback.catalog?.[0]||{}))&&upper(bundle.catalog.catalogType,80)==="NONE"){
+  if(type==="HOTEL"&&bundle.catalog&&rollback.catalog?.some(row=>canonicalCollectionTier(normalizeCatalog(row)))&&upper(bundle.catalog.catalogType,80)==="NONE"){
     bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
   }
   validateInventoryFields(bundle.record,previous||{});
@@ -1774,7 +1775,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     }
     // Validation and failed optimistic checks occur before any accepted write.
     // Do not restore a snapshot over another employee's newer changes.
-    if(validateOnly||!writeStarted||(!record&&["INVENTORY_AIRLINE_RECORD_CHANGED","INVENTORY_RECORD_CHANGED"].includes(error?.message)))throw error;
+    if(validateOnly||(!record&&!writeStarted)||(!record&&["INVENTORY_AIRLINE_RECORD_CHANGED","INVENTORY_RECORD_CHANGED"].includes(error?.message)))throw error;
     const restored=await compensateBundleSave(rollback,record);
     await audit(session,restored?"INVENTORY_BUNDLE_ROLLED_BACK":"INVENTORY_BUNDLE_RESTORE_FAILED",record?.sourceTable||type,record?.id||rollback?.id||null,
       restored?`Inventory save was rolled back: ${clean(error?.message||error,500)}`:"Inventory save failed and restoration could not be confirmed.",{type});
@@ -2566,7 +2567,7 @@ export async function getInventoryQualityCore(){
     return missing.length?[{...findings(r),issue:missing.join(", "),section:r.entityType==="HOTEL"?"AUDIT":"publishing"}]:[];
   });
   const catalogMismatches=records.filter(r=>r.entityType==="HOTEL"&&["SELECT","SIGNATURE","EXCELSIOR"].includes(upper(r.details?.skandiTier,80))&&canonicalCollectionTier({catalogType:r.collectionType,partnerTier:r.partnerTier})!==upper(r.details.skandiTier,80)).map(r=>({...findings(r),issue:"Hotel tier and active catalog placement differ",section:"MASTER"}));
-  const knownIds=new Set(canonical.map(r=>String(r.id)));
+  const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"relations"}));
   return{
     ok:true,generatedAt:now(),aircraftSync:syncHealth(airlines,aircraft),
