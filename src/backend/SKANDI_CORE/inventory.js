@@ -2769,7 +2769,7 @@ function inventoryLanguageReadiness(rows,languages){
         if(!present(b)){counts.missing++;missing++}
         else if(!snapshot)counts.untracked++;
         else if(JSON.stringify(snapshot.source)!==JSON.stringify(a)){counts.changed++;changed++}
-        else if(JSON.stringify(snapshot.target)!==JSON.stringify(b))counts.current++;
+        else if(JSON.stringify(snapshot.target)===JSON.stringify(b))counts.current++;
         else counts.edited++;
       }
       if(missing||changed)summary.push(code+": "+missing+" missing, "+changed+" changed");
