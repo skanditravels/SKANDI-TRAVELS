@@ -438,13 +438,13 @@ function historyView(r={}){
 function segmentView(r={}){
   return{
     id:r.id,bookingId:r.booking_id||"",segmentType:r.segment_type||"",
-    segmentRef:r.segment_ref||"",supplier:r.supplier||"",status:r.status||"",
-    origin:r.origin||"",destination:r.destination||"",departureDate:r.departure_date||"",
-    returnDate:r.return_date||"",departureTime:r.departure_time||"",arrivalTime:r.arrival_time||"",
-    flightNumber:r.flight_number||"",cabin:r.cabin||"",bookingClass:r.booking_class||"",
+    segmentRef:r.segment_ref||"",supplier:r.supplier_code||r.supplier||"",status:r.status||"",
+    origin:r.origin||"",destination:r.destination||"",departureDate:r.start_date||r.departure_date||"",
+    returnDate:r.end_date||r.return_date||"",departureTime:r.start_time||r.departure_time||"",arrivalTime:r.end_time||r.arrival_time||"",
+    flightNumber:r.flight_number||"",cabin:r.cabin_class||r.cabin||"",bookingClass:r.booking_class||"",
     hotelName:r.hotel_name||"",roomType:r.room_type||"",boardBasis:r.board_basis||"",
     transferType:r.transfer_type||"",excursionName:r.excursion_name||"",
-    quantity:r.quantity??null,amount:r.amount??null,currency:r.currency||"",payload:obj(r.payload)
+    quantity:r.quantity??null,amount:r.total_amount??r.amount??null,currency:r.currency||"",payload:obj(r.payload)
   };
 }
 async function bookingRow(id){
@@ -729,7 +729,8 @@ function supplierStatus(order={}){
   if(s.includes("cancel"))return"cancelled";
   if(s.includes("ticket"))return"ticketed";
   if(s.includes("confirm")||s==="active")return"confirmed";
-  return"confirmed";
+  if(s==="held"||s==="pending")return"payment_pending";
+  return"warning";
 }
 function orderReference(order={},input={}){
   return upper(order.bookingReference||order.booking_reference||order.reference||input.bookingReference,120).replace(/[^A-Z0-9-]/g,"")||
@@ -748,33 +749,40 @@ export async function syncDuffelOrderToAlteaCore(input={}){
   const enriched=await enrichDuffelFlightPayloadCore({order:rawOrder,offer:obj(bookingInput.offer)});
   const order=obj(enriched.order);
   const referenceOffer=obj(enriched.offer);
-  const flightSource=arr(referenceOffer.slices).length?referenceOffer:order;
+  // The booked order, not an old offer, owns the actual itinerary.
+  const flightSource=arr(order.slices).length?order:referenceOffer;
   const flightDetails=buildFlightDetails(flightSource);
-  const ref=orderReference(order,bookingInput);
-  let existing=(await select("altea_bookings",{select:"*",booking_reference:qeq(ref),limit:"1"}))[0]||null;
-  if(!existing){
-    existing=(await select("altea_bookings",{select:"*",supplier:qeq("DUFFEL"),supplier_order_id:qeq(clean(order.id,160)),limit:"1"}))[0]||null;
-  }
+  const supplierId=clean(order.id,160);
+  const matches=await select("altea_bookings",{select:"*",supplier:qeq("DUFFEL"),supplier_order_id:qeq(supplierId),limit:"2"});
+  if(matches.length>1)throw new Error("ALTEA_SUPPLIER_ID_CONFLICT");
+  const existing=matches[0]||null;
+  // Airline locators are not globally unique. Never attach an order by locator alone.
+  const ref=existing?.booking_reference||`DUF-${supplierId}`;
+  if(!existing&&(await select("altea_bookings",{select:"id",booking_reference:qeq(ref),limit:"1"})).length)throw new Error("ALTEA_BOOKING_REFERENCE_CONFLICT");
+  const preserveMaster=Boolean(existing?.cart_id||existing&&existing.product_type!=="FLIGHT_ONLY");
+  const currentStatus=supplierStatus(order);
+  const previousOrder=obj(existing?.payload?.duffelOrder);
+  if(previousOrder.updatedAt&&order.updatedAt&&Date.parse(previousOrder.updatedAt)>Date.parse(order.updatedAt))throw new Error("ALTEA_SUPPLIER_SNAPSHOT_STALE");
   const firstSlice=arr(order.slices)[0]||{};
   const lastSlice=arr(order.slices).at(-1)||firstSlice;
   const origin=upper(order.origin||firstSlice.origin?.iataCode||firstSlice.origin?.iata_code||firstSlice.origin,12);
   const destination=upper(order.destination||lastSlice.destination?.iataCode||lastSlice.destination?.iata_code||lastSlice.destination,12);
   const body={
     booking_reference:ref,pnr_locator:clean(order.bookingReference||order.booking_reference||ref,80),
-    booking_type:"DUFFEL_ORDER",product_type:"FLIGHT_ONLY",
+    booking_type:existing?.booking_type||"DUFFEL_ORDER",product_type:existing?.product_type||"FLIGHT_ONLY",
     customer_email:lower(bookingInput.customerEmail||bookingInput.email||order.email,400)||existing?.customer_email||null,
     customer_name:clean(bookingInput.customerName||order.customerName,300)||existing?.customer_name||null,
-    status:supplierStatus(order),payment_status:existing?.payment_status||"payment_authorized",
+    status:preserveMaster?(currentStatus==="cancelled"?(existing.product_type==="FLIGHT_ONLY"?"cancelled":"warning"):existing.status):currentStatus,payment_status:existing?.payment_status||"unpaid",
     fulfillment_status:existing?.fulfillment_status||"pending",
     origin:origin||existing?.origin||null,destination:destination||existing?.destination||null,
     departure_date:clean(order.departureDate||firstSlice.departureDate||firstSlice.segments?.[0]?.departingAt,20).slice(0,10)||existing?.departure_date||null,
     return_date:clean(order.returnDate||lastSlice.arrivalDate,20).slice(0,10)||existing?.return_date||null,
-    currency:upper(order.currency||order.totalCurrency||bookingInput.currency||existing?.currency||"USD",3),
-    total_amount:Math.max(0,Number(order.totalAmount??order.total_amount??existing?.total_amount??0)),
-    source_page:"ALTEA_RESERVATIONS",source_channel:"riaintra-altea",
+    currency:preserveMaster?existing.currency:upper(order.currency||order.totalCurrency||bookingInput.currency||existing?.currency||"USD",3),
+    total_amount:preserveMaster?existing.total_amount:Math.max(0,Number(order.totalAmount??order.total_amount??existing?.total_amount??0)),
+    source_page:existing?.source_page||"ALTEA_RESERVATIONS",source_channel:existing?.source_channel||"riaintra-altea",
     assigned_agent_user_id:actor(session),supplier:"DUFFEL",supplier_order_id:clean(order.id,160),
     supplier_booking_reference:clean(order.bookingReference||order.booking_reference,160)||null,
-    supplier_offer_id:clean(bookingInput.offerId||order.offerId,160)||null,
+    supplier_offer_id:clean(order.offerId||existing?.supplier_offer_id||bookingInput.offerId,160)||null,
     ticketing_status:lower(order.ticketingStatus||existing?.ticketing_status||"pending",80),
     payload:{...obj(existing?.payload),duffelOrder:order,flightDetails,
       flightDataSources:["DUFFEL","SKANDI_BAGGAGE_ALLOWANCE"],lastSupplierSyncAt:now()}
@@ -791,13 +799,17 @@ export async function syncDuffelOrderToAlteaCore(input={}){
   const pax=orderPassengers(order);
   for(let i=0;i<pax.length;i++){
     const p=obj(pax[i]),pref=clean(p.id||p.passengerRef,120)||`PAX${i+1}`;
-    const existingP=(await select("altea_passengers",{select:"*",booking_id:qeq(saved.id),passenger_ref:qeq(pref),limit:"1"}))[0]||null;
+    const candidates=await select("altea_passengers",{select:"*",booking_id:qeq(saved.id),limit:"500"});
+    const supplierMatches=candidates.filter(x=>p.id&&x.supplier_passenger_id===p.id);
+    if(supplierMatches.length>1)throw new Error("ALTEA_PASSENGER_ID_CONFLICT");
+    const existingP=supplierMatches[0]||candidates.find(x=>x.passenger_ref===pref)||null;
+    if(!existingP&&candidates.some(x=>!x.supplier_passenger_id))throw new Error("ALTEA_PASSENGER_LINK_REVIEW_REQUIRED");
     const first=clean(p.givenName||p.firstName||p.given_name,160),last=clean(p.familyName||p.lastName||p.family_name,160);
     const pb={
-      booking_id:saved.id,passenger_ref:pref,pax_type:safePaxType(p.type||p.paxType),
+      booking_id:saved.id,passenger_ref:existingP?.passenger_ref||pref,pax_type:safePaxType(p.type||p.paxType||existingP?.pax_type),
       first_name:first||null,last_name:last||null,display_name:[first,last].filter(Boolean).join(" ")||null,
       gender:upper(p.gender,20)||null,date_of_birth:clean(p.bornOn||p.dateOfBirth||p.born_on,20)||null,
-      nationality:upper(p.nationality,3)||null,supplier_passenger_id:clean(p.id,160)||null,
+      nationality:upper(p.nationality,3)||existingP?.nationality||null,supplier_passenger_id:clean(p.id,160)||existingP?.supplier_passenger_id||null,
       payload:{...obj(existingP?.payload),duffelPassenger:p}
     };
     if(existingP?.id)await patch("altea_passengers",{id:qeq(existingP.id)},pb);
