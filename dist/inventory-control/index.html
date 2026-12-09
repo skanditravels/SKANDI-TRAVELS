@@ -4164,7 +4164,7 @@ function InlineVerification({record,baseline,path,openEvidence}){
   const entry=state==="CONFLICT"?saved?.conflict:saved;
   return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}${state==="VERIFIED"&&entry?.sourceType?" · "+prettyKey(entry.sourceType):""}${entry?.reviewBy?" · Review by "+entry.reviewBy:""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
 }
-function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirements=[],saved,value,onChange}){
+function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirements=[],saved,value,onChange,canRecordConflict}){
   const focusRow=useInventoryReviewFocus(focus);
   const states=Object.fromEntries(fields.map(path=>[path,verificationDraftState(record,baseline,path)]));
   const fieldName=path=>path==="parentEntityId"?"Geographic parent":prettyKey(path.split(".").at(-1));
@@ -4176,7 +4176,7 @@ function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirement
     ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>${value.action==="CONFLICT"?"Mark conflicting evidence":"Attest current value on save"}</th>`:null}</tr></thead><tbody>${fields.map(path=>{const savedField=record.publication?.fieldVerification?.[path],selected=path===focus;
       const conflict=states[path]==="CONFLICT",entry=conflict?savedField?.conflict:savedField;
       const date=entry?.verifiedAt||entry?.recordedAt,url=safeUrl(entry?.sourceUrl);return html`<tr className=${selected?"ic-evidence-focus":""} ref=${selected?focusRow:undefined} tabIndex=${selected?-1:undefined}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${date?html`<div className="sub">${text(date).slice(0,10)}${entry.reviewBy?" · Review by "+entry.reviewBy:""}${entry.sourceType?" · "+(sources.find(x=>x.value===entry.sourceType)?.label||entry.sourceType):""}${url?html` <a href=${url} target="_blank" rel="noopener noreferrer">Source for ${fieldName(path)}</a>`:null}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${(value.action==="CONFLICT"?"Flag conflict for ":"Verify ")+fieldName(path)}/></td>`:null}</tr>`})}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
-    ${value?html`<div className="formgrid"><${Field} label="Evidence action" type="select" value=${value.action||"ATTEST"} options=${[{value:"ATTEST",label:"Verify or resolve with evidence"},{value:"CONFLICT",label:"Record conflicting evidence"}]} onChange=${action=>onChange({...value,action})}/><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Review by (UTC)" type="date" value=${value.reviewBy||""} onChange=${v=>onChange({...value,reviewBy:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
+    ${value?html`<div className="formgrid">${canRecordConflict?html`<${Field} label="Evidence action" type="select" value=${value.action||"ATTEST"} options=${[{value:"ATTEST",label:"Verify or resolve with evidence"},{value:"CONFLICT",label:"Record conflicting evidence"}]} onChange=${action=>onChange({...value,action})}/>`:null}<${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Review by (UTC)" type="date" value=${value.reviewBy||""} onChange=${v=>onChange({...value,reviewBy:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
 // IC-01: recovery is deliberately memory-only and staff-identity scoped.
@@ -4210,7 +4210,11 @@ function InventoryDraftRecoveryNotice({recovery}){
   if(!recovery.candidate)return null;
   return html`<div className="notice warn"><b>Unsaved edits from this staff session</b><p>${recovery.compatible?"The saved record is unchanged. Restore the previous draft, including translation review flags. Verification attestations must be entered again.":"The saved record or linked data has changed. This older draft cannot safely be restored over the current record."}</p><div className="toolbar">${recovery.compatible?html`<button className="btn small" onClick=${()=>{if(confirm("Replace current unsaved edits with the recovered draft?"))recovery.restore()}}>Restore draft</button>`:null}<button className="btn small" onClick=${recovery.discard}>Discard old draft</button></div></div>`;
 }
-function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,initialField,initialTerminal,openRelated,draftStore}){
+function inventoryEvidenceBundleAction(verification,validate){
+  if(verification?.action==="CONFLICT")return validate?"INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE":"INVENTORY_V9_SAVE_CONFLICT_BUNDLE";
+  return validate?"INVENTORY_V9_VALIDATE_BUNDLE":"INVENTORY_V9_SAVE_BUNDLE";
+}
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},canRecordConflict=false,onClose,onSaved,setBusy,setToast,openAircraft,initialSection,initialField,initialTerminal,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -4296,14 +4300,14 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       payload.relations=relations;
       payload.catalog=STAFF_REFERENCE_TYPES.has(rec.entityType)?{catalogType:"NONE"}:catalog.catalogType==="NONE"?{...catalog,catalogType:"NONE"}:catalog;
       if(mode==="validate"||mode==="publish"){
-        const check=await request("INVENTORY_V9_VALIDATE_BUNDLE",{bundle:payload});
+        const check=await request(inventoryEvidenceBundleAction(payload.verification,true),{bundle:payload});
         setValidation(check);
         if(check?.valid!==true){setTab("publishing");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Save this version with the selected visibility? This does not release inventory for sale."))return;
       }
       if(mode==="unpublish"&&!await confirmInventoryImpact(initialDraft.current.record,"Unpublish and save pending edits to"))return;
       if(inventoryImpactNeeded(initialDraft.current.record,payload.record)&&mode!=="unpublish"&&!(await confirmInventoryImpact(initialDraft.current.record,"Save identity or location changes for")))return;
-      const result=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
+      const result=await request(inventoryEvidenceBundleAction(payload.verification,false),{bundle:payload});
       if(result?.ok!==true||!result?.bundle?.record?.id)throw new Error("The record could not be saved.");
       const saved=result?.bundle?.record||result?.record||payload.record;
       const savedMedia=result?.bundle?.media||payload.media||[];
@@ -4387,7 +4391,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
-      <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+      <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification} canRecordConflict=${canRecordConflict}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -4659,7 +4663,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
     </${Modal}>`:null}
 
 
-    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} draftStore=${draftStore} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} draftStore=${draftStore} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} canRecordConflict=${boot.evidenceConflictActions===true} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
 
 
     ${rateEdit?html`<${Modal} title=${rateEdit.id?"Edit Negotiated Hotel Rate":"Create Negotiated Hotel Rate"} onClose=${()=>{setRateEdit(null);setRateLookupResults([])}} actions=${html`<button className="btn" onClick=${()=>{setRateEdit(null);setRateLookupResults([])}}>Cancel</button><button className="btn primary" onClick=${saveRate}>${rateEdit.id?"Save Changes":"Create Rate"}</button>`}><div className="formgrid three"><${Field} label="Display name" value=${rateEdit.displayName} onChange=${v=>setRateEdit(x=>({...x,displayName:v}))}/><${Field} label="Rate access code (RAC)" value=${rateEdit.rateAccessCode} disabled=${Boolean(rateEdit.id)} onChange=${v=>setRateEdit(x=>({...x,rateAccessCode:v.toUpperCase()}))} help=${rateEdit.id?"The rate access code cannot be changed after creation.":"Provided by the hotel/chain."}/><${Field} label="Scope" type="select" value=${rateEdit.scope} options=${[{value:"accommodations",label:"Specific accommodations"},{value:"chain",label:"Hotel chain"}]} onChange=${v=>setRateEdit(x=>({...x,scope:v,chainId:v==="chain"?x.chainId:"",accommodationIds:v==="accommodations"?x.accommodationIds:[]}))}/></div>
@@ -4729,7 +4733,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} initialField=${editor===target?.bundle?target.fieldPath:undefined} initialTerminal=${editor===target?.bundle?target.terminalCode:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} initialField=${editor===target?.bundle?target.fieldPath:undefined} initialTerminal=${editor===target?.bundle?target.terminalCode:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} canRecordConflict=${boot.evidenceConflictActions===true} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -5583,14 +5587,14 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       if(mode==="unpublish"){payload.record.status="HIDDEN";payload.record.customerVisible=false;}
       if(mode==="validate"||mode==="publish"){
         payload.record.status="PUBLISHED";payload.record.customerVisible=true;
-        const check=await request("INVENTORY_V9_VALIDATE_BUNDLE",{bundle:payload});
+        const check=await request(inventoryEvidenceBundleAction(payload.verification,true),{bundle:payload});
         setValidation(check);
         if(check?.valid!==true){setTab("AUDIT");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Publish this property? Booking availability and catalog search remain separate."))return;
       }
       if(mode==="unpublish"&&!await confirmInventoryImpact(savedRecord.current,"Unpublish and save pending edits to"))return;
       if(inventoryImpactNeeded(savedRecord.current,payload.record)&&mode!=="unpublish"&&!(await confirmInventoryImpact(savedRecord.current,"Save identity or location changes for")))return;
-      const response=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
+      const response=await request(inventoryEvidenceBundleAction(payload.verification,false),{bundle:payload});
       if(response?.ok!==true||!response?.bundle?.record?.id)throw new Error("The property could not be saved.");
       const saved=response.bundle;
       recovery.saved();savedDraft.current=clone(saved);savedMedia.current=JSON.stringify(saved.media);
@@ -5734,7 +5738,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   </div>`;
   const renderAudit=()=>html`<div className="card panel"><${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous value copied to draft. Review and save normally.")}}/>
     <div className="paneltitle">Property Verification</div>
-    <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} focus=${evidenceFocus} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+    <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} focus=${evidenceFocus} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification} canRecordConflict=${boot.evidenceConflictActions===true}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
     ${auditError?html`<div className="notice bad">${employeeErrorMessage(auditError)}</div>`:null}
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${x.agentName||"—"}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
