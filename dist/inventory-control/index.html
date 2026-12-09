@@ -1396,6 +1396,92 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 
 #skandi-app-root .ic-hotel-renderer iframe{display:block;width:100%;border:1px solid var(--line,#cbd5e1);height:720px;margin:12px auto}
 #skandi-app-root .ic-hotel-renderer iframe.mobile{max-width:390px}
+
+/* Phone workspace: keep the existing ALTEA shell and authorization. */
+#skandi-app-root .ic-phone-section,#skandi-app-root .ic-more-toggle{display:none}
+#skandi-app-root .ic-modal-actions,#skandi-app-root .ic-secondary-actions{display:contents}
+@media screen and (max-width:760px){
+  #skandi-app-root .global-header{padding:8px 12px;gap:8px}
+  #skandi-app-root .global-brand .system-label{font-size:13px;line-height:1.25}
+  #skandi-app-root .sidebar .ic-navigation-group .group{display:block;color:#a9c2d6;padding:12px 10px 5px;font-size:13px}
+  #skandi-app-root .sidebar .ic-navigation-group{margin:0 0 8px}
+  #skandi-app-root .main{padding:12px 10px 22px}
+  #skandi-app-root .main>.top{gap:7px;padding-bottom:8px;margin-bottom:10px}
+  #skandi-app-root .main>.top h1{font-size:24px}
+  #skandi-app-root .main>.top>.toolbar{flex-wrap:wrap}
+  #skandi-app-root .panel{padding:12px}
+  #skandi-app-root .field{min-width:0;gap:6px}
+  #skandi-app-root .field label{font-size:13px;text-transform:none}
+  #skandi-app-root .formgrid{gap:16px}
+  #skandi-app-root .field .input,#skandi-app-root .field .select,#skandi-app-root .field .textarea{padding:10px 12px}
+  #skandi-app-root .textarea{min-height:120px;line-height:1.5}
+  #skandi-app-root input[type=checkbox],#skandi-app-root input[type=radio]{width:22px;height:22px;flex-shrink:0;accent-color:#005eb8}
+  #skandi-app-root .smartgroup,#skandi-app-root .smartobject{min-width:0;max-width:100%;padding:10px;overflow-wrap:anywhere}
+  #skandi-app-root .smarttitle,#skandi-app-root .sectiontitle{line-height:1.4}
+  #skandi-app-root .smartgroup summary,#skandi-app-root .ic-stored-fields summary,#skandi-app-root .ic-walkaround-disclosure summary{min-height:44px;padding-block:10px}
+  #skandi-app-root .ic-phone-section{display:block;padding:9px 12px;background:#fff;border:1px solid #cbd8e2;border-radius:10px;margin-bottom:12px}
+  #skandi-app-root .ic-phone-section label{display:grid;gap:5px;font-weight:700;color:#173451;font-size:13px}
+  #skandi-app-root .ic-phone-section .select{width:100%;background:#f4f8fb;border-color:#8fa6b9;color:#12324d}
+  #skandi-app-root .ic-editor-tabs,#skandi-app-root .property-workspace .ic-property-tabs{display:none}
+  #skandi-app-root .modal.ic-record-modal{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;border-radius:0;overflow:hidden}
+  #skandi-app-root .ic-record-modal>.modalhead,#skandi-app-root .ic-record-modal>.modalhead>.toolbar{display:contents}
+  #skandi-app-root .ic-record-modal>.modalhead>h2{grid-row:1;grid-column:1;min-width:0;align-self:stretch;display:flex;align-items:center;padding:12px;color:#fff;background:var(--navy);font-size:15px;line-height:1.35}
+  #skandi-app-root .ic-record-modal>.modalhead>.toolbar>.ic-modal-close{grid-row:1;grid-column:2;align-self:stretch;margin:0;border:0;border-radius:0;background:var(--navy);color:#fff;padding:12px 16px;text-transform:none;font-size:14px}
+  #skandi-app-root .ic-record-modal>.modalbody{grid-row:2;grid-column:1/-1;min-width:0;min-height:0;overflow:auto;padding:10px 12px 24px;scroll-padding-top:86px}
+  #skandi-app-root .ic-record-modal>.modalbody>.ic-phone-section{position:sticky;top:-10px;z-index:5;border-radius:0 0 10px 10px;box-shadow:0 3px 8px #0a1c3514;margin-inline:-2px}
+  #skandi-app-root .ic-record-modal>.modalhead>.toolbar>.ic-modal-actions{display:block;grid-row:3;grid-column:1/-1;min-width:0;background:#fff;border-top:1px solid #cbd8e2;padding:8px 12px;box-shadow:0 -4px 15px #10284012;z-index:6}
+  #skandi-app-root .ic-record-actions{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:stretch;width:100%}
+  #skandi-app-root .ic-record-actions>small{grid-column:1/-1;font-size:13px;line-height:1.25;color:#40566a}
+  #skandi-app-root .ic-record-actions>.ic-save-action{background:#005eb8;color:#fff;border-color:#005eb8;min-height:48px;font-size:14px;text-transform:none}
+  #skandi-app-root .ic-record-actions>.ic-more-toggle{display:block;min-height:48px;font-size:14px;text-transform:none}
+  #skandi-app-root .ic-record-actions>.ic-secondary-actions{display:none;position:absolute;left:0;right:0;z-index:10;background:#fff;border:1px solid #b7cad9;border-radius:12px;padding:8px;box-shadow:0 8px 24px #10284035;max-height:42vh;max-height:42dvh;overflow:auto}
+  #skandi-app-root .ic-record-modal .ic-record-actions>.ic-secondary-actions{bottom:calc(100% + 8px)}
+  #skandi-app-root .property-workspace .ic-record-actions>.ic-secondary-actions{top:calc(100% + 8px)}
+  #skandi-app-root .ic-record-actions>.ic-secondary-actions.is-open{display:grid;gap:6px}
+  #skandi-app-root .ic-secondary-actions>.btn{width:100%;text-transform:none;text-align:left;min-height:44px}
+  #skandi-app-root .property-workspace{height:auto!important;min-width:0}
+  #skandi-app-root .property-workspace>.top{position:sticky;top:-12px;z-index:8;background:var(--bg);padding:8px 0 10px}
+  #skandi-app-root .property-workspace>.top h1{font-size:19px;overflow-wrap:anywhere}
+  #skandi-app-root .property-workspace>.property-body{overflow:visible;flex:initial}
+  #skandi-app-root .ic-readiness{gap:6px;margin:8px 0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skandi-app-root .ic-readiness>div{padding:8px;gap:4px}
+  #skandi-app-root .ic-readiness>div>.btn{width:100%;text-transform:none}
+  #skandi-app-root .ic-evidence-list{border:0;background:transparent;overflow:visible}
+  #skandi-app-root .ic-evidence-list .table,#skandi-app-root .ic-evidence-list tbody{display:block;width:100%}
+  #skandi-app-root .ic-evidence-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  #skandi-app-root .ic-evidence-list tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:10px;margin:7px 0;border:1px solid #cbd8e2;border-radius:10px;background:#fff}
+  #skandi-app-root .ic-evidence-list .table td{display:block;border:0;min-width:0;max-width:none;padding:2px;overflow-wrap:anywhere;font-size:13px}
+  #skandi-app-root .ic-evidence-list .ic-evidence-name{grid-column:1;grid-row:1;color:#173451;font-weight:700}
+  #skandi-app-root .ic-evidence-list .ic-evidence-status{grid-column:1;grid-row:2;line-height:1.4}
+  #skandi-app-root .ic-evidence-list .ic-evidence-select{grid-column:2;grid-row:1/3;display:grid;place-items:center;width:44px;min-height:44px}
+  #skandi-app-root .ic-evidence-select input{width:24px;height:24px;margin:0}
+  #skandi-app-root .ic-evidence-list .ic-evidence-focus{outline-offset:0}
+  #skandi-app-root .ic-travel-directory .filters>.field.grow{order:-1;grid-column:1/-1}
+  #skandi-app-root .ic-travel-directory .filters{padding:8px;gap:9px}
+  #skandi-app-root .ic-travel-directory .inventory-card-table tbody{padding:6px}
+  #skandi-app-root .ic-travel-directory .inventory-card-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;padding:10px}
+  #skandi-app-root .ic-travel-directory .inventory-card-table td{display:block;padding:5px 4px;border:0;min-width:0}
+  #skandi-app-root .ic-travel-directory .inventory-card-table td::before{display:block;font-size:13px;margin-bottom:3px}
+  #skandi-app-root .ic-travel-directory .inventory-card-table td[data-label=Title]{grid-column:1/-1;grid-row:1;font-size:17px;font-weight:700;color:#173451}
+  #skandi-app-root .ic-travel-directory .inventory-card-table td[data-label=Title]::before{display:none}
+  #skandi-app-root .ic-travel-directory .inventory-card-table td[data-label=Actions],#skandi-app-root .ic-travel-directory .inventory-card-table td[colspan]{grid-column:1/-1}
+  #skandi-app-root .ic-travel-directory .inventory-card-table td[data-label=Actions]::before,#skandi-app-root .ic-travel-directory .inventory-card-table td[colspan]::before{display:none}
+  #skandi-app-root .ic-travel-directory .inventory-row-actions{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+  #skandi-app-root .ic-travel-directory .inventory-row-actions>.btn:first-child{background:#005eb8;color:#fff;border-color:#005eb8}
+  #skandi-app-root .ic-travel-directory .inventory-row-actions>.btn.danger{color:#a31e28;background:#fff;border-color:#d9b6b9}
+  #skandi-app-root .toast{bottom:calc(var(--sk-shell-nav,68px) + env(safe-area-inset-bottom,0px) + 95px);z-index:2001}
+}
+@media screen and (max-width:340px){
+  #skandi-app-root .ic-readiness,#skandi-app-root .ic-travel-directory .filters{grid-template-columns:minmax(0,1fr)}
+  #skandi-app-root .ic-travel-directory .inventory-card-table tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+
+@media screen and (max-width:760px){
+  #skandi-app-root .ic-evidence-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}
+  #skandi-app-root .ic-evidence-list .ic-evidence-select{width:48px;padding:0}
+  #skandi-app-root .ic-record-modal>.modalhead>.toolbar>.ic-modal-actions{padding-bottom:10px}
+  #skandi-app-root .ic-record-actions .btn:focus-visible,#skandi-app-root .ic-phone-section select:focus-visible,#skandi-app-root .ic-modal-close:focus-visible{outline:2px solid #00a1e0;outline-offset:-2px}
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -3651,11 +3737,11 @@ function unlockDocumentScroll(){
     modalLockSnapshot=null;
   }
 }
-function Modal({title,onClose,children,wide=false,actions=null}){
+function Modal({title,onClose,children,wide=false,actions=null,mobileRecord=false}){
   useEffect(()=>{lockDocumentScroll();return unlockDocumentScroll},[]);
   return html`<div className="modalback" onMouseDown=${e=>{if(e.target===e.currentTarget)onClose()}}>
-    <div className=${`modal ${wide?"wide":""}`} role="dialog" aria-modal="true">
-      <div className="modalhead"><h2>${title}</h2><div className="toolbar">${actions}<button className="btn small" onClick=${onClose}>Close</button></div></div>
+    <div className=${`modal ${wide?"wide":""} ${mobileRecord?"ic-record-modal":""}`} role="dialog" aria-modal="true" aria-label=${title}>
+      <div className="modalhead"><h2>${title}</h2><div className="toolbar">${mobileRecord?html`<div className="ic-modal-actions">${actions}</div>`:actions}<button type="button" className="btn small ic-modal-close" onClick=${onClose}>Close</button></div></div>
       <div className="modalbody">${children}</div>
     </div>
   </div>`
@@ -4296,9 +4382,9 @@ function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirement
     ${saved?.verifiedAt?html`<div className="notice">${saved.kind==="STAFF_CONFLICT"?"Last conflict recorded":"Last staff attestation"}: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
     ${requirements.length?html`<div className="notice">New public publication requires verified identity and category facts: ${requirements.map(group=>group.map(fieldName).join(" or ")).join(" · ")}. Existing public records are not automatically withdrawn.</div>`:null}
     ${inline&&value?html`<small>These source details apply to every field selected for the pending attestation.</small>`:html`<${Toggle} label="Record evidence when saving" value=${!!value} onChange=${v=>onChange(v?emptyEvidence:null)}/>`}
-    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>${value.action==="CONFLICT"?"Mark conflicting evidence":"Attest current value on save"}</th>`:null}</tr></thead><tbody>${fields.map(path=>{const savedField=record.publication?.fieldVerification?.[path],selected=path===focus;
+    ${fields.length?html`<div className="tablewrap ic-evidence-list"><table className="table" role="table" aria-label="Field verification checklist"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Field</th><th scope="col" role="columnheader">Saved value verification</th>${value?html`<th scope="col" role="columnheader">${value.action==="CONFLICT"?"Mark conflicting evidence":"Attest current value on save"}</th>`:null}</tr></thead><tbody role="rowgroup">${fields.map(path=>{const savedField=record.publication?.fieldVerification?.[path],selected=path===focus;
       const conflict=states[path]==="CONFLICT",entry=conflict?savedField?.conflict:savedField;
-      const date=entry?.verifiedAt||entry?.recordedAt,url=safeUrl(entry?.sourceUrl);return html`<tr className=${selected?"ic-evidence-focus":""} ref=${selected?focusRow:undefined} tabIndex=${selected?-1:undefined}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${date?html`<div className="sub">${text(date).slice(0,10)}${entry.reviewBy?" · Review by "+entry.reviewBy:""}${entry.sourceType?" · "+(sources.find(x=>x.value===entry.sourceType)?.label||entry.sourceType):""}${url?html` <a href=${url} target="_blank" rel="noopener noreferrer">Source for ${fieldName(path)}</a>`:null}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${(value.action==="CONFLICT"?"Flag conflict for ":"Verify ")+fieldName(path)}/></td>`:null}</tr>`})}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
+      const date=entry?.verifiedAt||entry?.recordedAt,url=safeUrl(entry?.sourceUrl);return html`<tr role="row" className=${selected?"ic-evidence-focus":""} ref=${selected?focusRow:undefined} tabIndex=${selected?-1:undefined}><td role="cell" className="ic-evidence-name">${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td role="cell" className="ic-evidence-status">${states[path]||"Not yet verified"}${date?html`<div className="sub">${text(date).slice(0,10)}${entry.reviewBy?" · Review by "+entry.reviewBy:""}${entry.sourceType?" · "+(sources.find(x=>x.value===entry.sourceType)?.label||entry.sourceType):""}${url?html` <a href=${url} target="_blank" rel="noopener noreferrer">Source for ${fieldName(path)}</a>`:null}</div>`:null}</td>${value?html`<td role="cell" className="ic-evidence-select"><label className="ic-evidence-hit"><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${(value.action==="CONFLICT"?"Flag conflict for ":"Verify ")+fieldName(path)}/></label></td>`:null}</tr>`})}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
     ${value?html`<div className="formgrid">${canRecordConflict?html`<${Field} label="Evidence action" type="select" value=${value.action||"ATTEST"} options=${[{value:"ATTEST",label:"Verify or resolve with evidence"},{value:"CONFLICT",label:"Record conflicting evidence"}]} onChange=${action=>onChange({...value,action})}/>`:null}<${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Review by (UTC)" type="date" value=${value.reviewBy||""} onChange=${v=>onChange({...value,reviewBy:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
@@ -4397,6 +4483,7 @@ function inventoryEvidenceBundleAction(verification,validate){
 }
 function InventoryRecordActions({record,revision,dirty,canReviewSales,onSave,onValidate,onPublish,onUnpublish,onArchive,onSalesSaved,onLocate,setBusy,setToast}){
   const [sales,setSales]=useState(null);
+  const [moreActions,setMoreActions]=useState(false);
   const input={id:record.id,entityType:record.entityType,bundleRevision:revision};
   const active=record.status!=="ARCHIVED";
   async function reviewSales(){
@@ -4424,12 +4511,15 @@ function InventoryRecordActions({record,revision,dirty,canReviewSales,onSave,onV
   }
   return html`<div className="toolbar ic-record-actions">
     <small role="status">${dirty?"Unsaved changes":record.id?"Saved":"New record"}</small>
-    <button type="button" className="btn small" onClick=${onSave}>Save changes</button>
+    <button type="button" className="btn small ic-save-action" onClick=${onSave}>Save changes</button>
+    <button type="button" className="btn small ic-more-toggle" aria-expanded=${moreActions} onClick=${()=>setMoreActions(v=>!v)}>More actions ${moreActions?"▴":"▾"}</button>
+    <div className=${"ic-secondary-actions "+(moreActions?"is-open":"")} onClick=${e=>{if(e.target.closest("button"))setMoreActions(false)}}>
     <button type="button" className="btn small" onClick=${onValidate}>Validate</button>
     ${active?html`<button type="button" className="btn small primary" onClick=${onPublish}>Review & publish</button>`:null}
     ${active&&revision&&canReviewSales&&SELLABLE.has(record.entityType)?html`<button type="button" className="btn small" onClick=${reviewSales}>${record.operations?.bookingAvailable===true&&record.operations?.requestOnly!==true?"Stop sale":"Release for sale"}</button>`:null}
     ${record.id&&record.status==="PUBLISHED"?html`<button type="button" className="btn small" onClick=${onUnpublish}>Unpublish</button>`:null}
     ${record.id&&active&&onArchive?html`<button type="button" className="btn small danger" onClick=${onArchive}>Archive</button>`:null}
+    </div>
     ${sales?html`<${Modal} title=${sales.released?"Stop sale":"Release for sale"} onClose=${()=>setSales(null)}>
       ${sales.released?html`<p>Stop accepting new sales through ALTEA for ${record.name}. Published information and confirmed bookings stay available.</p>`:html`<p>Sales readiness for ${record.name}. ALTEA accepts transfers only on eligible packages.</p>`}
       ${sales.issues?.length?html`<ul>${sales.issues.map(issue=>html`<li key=${[issue.section,issue.fieldPath,issue.issue].join(":")}>${issue.issue}${onLocate&&issue.section!=="dated"?html` <button type="button" className="btn small" onClick=${()=>{setSales(null);onLocate(issue)}}>Review field</button>`:null}</li>`)}</ul>`:html`<div className="notice">${sales.openDepartures} eligible departures checked.</div>`}
@@ -4564,10 +4654,11 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const tabs=["identity","details","content","media","relations",...(canEditOperatingFields&&!STAFF_REFERENCE_TYPES.has(rec.entityType)?["commercial","operations"]:[]),...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
   const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
-  return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true}
+  return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true} mobileRecord=${true}
     actions=${html`<${InventoryRecordActions} record=${initialDraft.current.record} revision=${draft.bundleRevision} dirty=${dirty} canReviewSales=${canReviewSales}
       onSave=${()=>save(draftStatus)} onValidate=${()=>save(draftStatus,"validate")} onPublish=${()=>save("PUBLISHED","publish")}
       onUnpublish=${()=>save("HIDDEN","unpublish")} onArchive=${archive} onLocate=${locate} setBusy=${setBusy} setToast=${setToast} onSalesSaved=${result=>{onSaved(result);onClose()}}/>`}>
+    <div className="ic-phone-section"><label>Record section<select className="select" value=${tab} onChange=${e=>{setTab(e.target.value);e.target.closest(".modalbody")?.scrollTo({top:0})}}>${tabs.map(t=>html`<option key=${t} value=${t}>${tabNames[t]}</option>`)}</select></label></div>
     <${InventoryDraftRecoveryNotice} recovery=${recovery}/>
     <${InventoryStoredDraft} enabled=${canKeepDraft} draft=${draft} baseline=${initialDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
     <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
@@ -4984,7 +5075,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     :type==="TOURS_ACTIVITIES"
     ?html`<div className="toolbar"><button className="btn primary" onClick=${()=>setEditor(recordBundle("GUIDED_TOUR"))}>+ New Guided Tour</button><button className="btn primary" onClick=${()=>setEditor(recordBundle("ACTIVITY"))}>+ New Activity</button></div>`
     :html`<button className="btn primary" onClick=${startCreate}>+ New ${type?(createTypeLabels[type]||LABEL[type]||type):"Record"}</button>`;
-  return html`<div className="card panel">
+  return html`<div className="card panel ic-travel-directory">
     <div className="paneltitle"><span>${director?"Records":"Travel Inventory"}</span><div className="toolbar">${director?.title==="Supplier Director"?html`<button className="btn" type="button" onClick=${()=>setView("provider")}>Provider integrations</button>`:null}${createButtons}</div></div>
     <div className="filters"><div className="field w240"><label htmlFor="icInventoryRecordType">Inventory type</label><select id="icInventoryRecordType" className="select" value=${type} onChange=${e=>{setType(e.target.value);setTourSubtype("");setPage(1)}}><option value="">All inventory types</option>${director?director.types.map(value=>html`<option key=${value} value=${value}>${createTypeLabels[value]||LABEL[value]||value}</option>`):html`<${InventoryFilterOptions}/>`}</select></div>${type==="TOURS_ACTIVITIES"?html`<div className="field w240"><label>Product Type</label><select className="select" value=${tourSubtype} onChange=${e=>{setTourSubtype(e.target.value);setPage(1)}}><option value="">All Tours & Activities</option><option value="GUIDED_TOUR">Guided Tour</option><option value="ACTIVITY">Activity</option></select></div>`:null}<div className="field w180"><label>Status</label><select className="select" value=${statusFilter} onChange=${e=>{setStatusFilter(e.target.value);setPage(1)}}><option value="">All statuses</option>${STATUS.map(s=>html`<option value=${s}>${s}</option>`)}</select></div><div className="field w180"><label>Customer Visible</label><select className="select" value=${customerFilter} onChange=${e=>{setCustomerFilter(e.target.value);setPage(1)}}><option value="">All</option><option value="YES">Yes</option><option value="NO">No</option></select></div><div className="field w180"><label>ALTEA Visible</label><select className="select" value=${alteaFilter} onChange=${e=>{setAlteaFilter(e.target.value);setPage(1)}}><option value="">All</option><option value="YES">Yes</option><option value="NO">No</option></select></div><div className="field w240"><label>Sort</label><select className="select" value=${sortBy} onChange=${e=>{setSortBy(e.target.value);setPage(1)}}><option value="UPDATED_DESC">Recently updated</option><option value="TITLE_ASC">Title A–Z</option><option value="CODE_ASC">Code A–Z</option><option value="TYPE_ASC">Type / Title</option></select></div><div className="field grow"><label>Search</label><input className="input" value=${search} onInput=${e=>{setSearch(e.target.value);setPage(1)}} placeholder="Code, title, slug, type or status"/></div></div>
     <${Pagination} page=${safePage} totalPages=${totalPages} total=${records.length} pageSize=${pageSize} onPage=${setPage}/>
@@ -6097,7 +6188,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${InventoryStoredDraft} enabled=${boot.staffDraftRecovery===true} draft=${draft} baseline=${savedDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
     <${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
-    <div className="tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
+    <div className="ic-phone-section"><label>Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}>${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<option key=${id} value=${id}>${label}</option>`)}</select></label></div>
+    <div className="tabs ic-property-tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
     <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} hotelRenderer=${boot.hotelRendererPreview===true}/>`:renderAudit()}</div>
   </div>`;
 }
