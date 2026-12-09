@@ -27,6 +27,8 @@ declare
   supplier_ref text;
   payment_status_value text;
   traveler jsonb;
+  matched_provider_passenger text;
+  matched_passenger_ref text;
   i integer := 0;
   pax_type_value text;
   stay_title text;
@@ -92,7 +94,12 @@ begin
     end if;
     booking_ref:=existing_booking.booking_reference;
   elsif exists(select 1 from public.altea_bookings b where b.booking_reference=booking_ref) then
-    raise exception 'ALTEA_BOOKING_REFERENCE_CONFLICT';
+    -- A supplier locator is not a unique global reservation identifier.
+    -- Keep the locator in pnr_locator and choose the cart identity for the internal reference.
+    booking_ref:=new.cart_id;
+    if exists(select 1 from public.altea_bookings b where b.booking_reference=booking_ref) then
+      raise exception 'ALTEA_BOOKING_REFERENCE_CONFLICT';
+    end if;
   end if;
 
   insert into public.altea_bookings (
@@ -201,11 +208,24 @@ begin
       i := i+1;
       pax_type_value := upper(coalesce(traveler->>'paxType',traveler->>'type','ADT'));
       if pax_type_value not in ('ADT','CHD','INF','YTH','SRC') then pax_type_value:='ADT'; end if;
+      matched_provider_passenger:=null;
+      matched_passenger_ref:=null;
+      if jsonb_typeof(air->'passengers')='array' then
+        select case when count(*)=1 then min(x->>'id') end into matched_provider_passenger
+          from jsonb_array_elements(air->'passengers') x
+          where lower(btrim(x->>'givenName'))=lower(btrim(coalesce(traveler->>'givenName',traveler->>'firstName',traveler->>'first_name')))
+            and lower(btrim(x->>'familyName'))=lower(btrim(coalesce(traveler->>'familyName',traveler->>'lastName',traveler->>'last_name')))
+            and nullif(x->>'bornOn','')=nullif(coalesce(traveler->>'dateOfBirth',traveler->>'bornOn',traveler->>'birthDate'),'');
+      end if;
+      if matched_provider_passenger is not null then
+        select passenger_ref into matched_passenger_ref from public.altea_passengers
+          where booking_id=booking_uuid and supplier_passenger_id=matched_provider_passenger;
+      end if;
       insert into public.altea_passengers(
         booking_id,passenger_ref,pax_type,first_name,last_name,display_name,
         gender,date_of_birth,nationality,apis_status,document_status,checkin_status,supplier_passenger_id,payload
       ) values(
-        booking_uuid,'PAX'||i,pax_type_value,
+        booking_uuid,coalesce(matched_passenger_ref,'PAX'||i),pax_type_value,
         coalesce(traveler->>'givenName',traveler->>'firstName',traveler->>'first_name'),
         coalesce(traveler->>'familyName',traveler->>'lastName',traveler->>'last_name'),
         trim(concat_ws(' ',coalesce(traveler->>'givenName',traveler->>'firstName',traveler->>'first_name'),coalesce(traveler->>'familyName',traveler->>'lastName',traveler->>'last_name'))),
@@ -213,7 +233,7 @@ begin
         nullif(coalesce(traveler->>'dateOfBirth',traveler->>'bornOn',traveler->>'birthDate'),'')::date,
         coalesce(traveler->>'nationality',traveler->>'nationalityCode'),
         case when nullif(air->>'id','') is not null then 'pending' else 'not_started' end,
-        'not_checked','not_checked_in',nullif(traveler->>'supplierPassengerId',''),'{}'::jsonb
+        'not_checked','not_checked_in',matched_provider_passenger,'{}'::jsonb
       )
       on conflict (booking_id,passenger_ref) where passenger_ref is not null do update set
         pax_type=excluded.pax_type,
@@ -338,3 +358,102 @@ revoke execute on function public.project_altea_duffel_flight_segments() from pu
 drop trigger if exists trg_altea_duffel_flight_projection on public.altea_bookings;
 create trigger trg_altea_duffel_flight_projection after insert or update of payload on public.altea_bookings
 for each row execute function public.project_altea_duffel_flight_segments();
+
+-- A supplier refresh writes the master PNR, provider-owned passengers, projected
+-- flight segments and audit receipt in one transaction. No browser-facing grant.
+-- The Wix server passes only the authenticated, provider-retrieved snapshot.
+create unique index if not exists ux_altea_passengers_supplier_identity
+  on public.altea_passengers(booking_id,supplier_passenger_id)
+  where nullif(btrim(supplier_passenger_id),'') is not null;
+
+create or replace function public.altea_sync_duffel_order_v1(
+  p_expected_id uuid,p_expected_updated_at timestamptz,p_booking jsonb,
+  p_passengers jsonb,p_actor uuid,p_event_type text
+) returns jsonb language plpgsql security invoker set search_path='' as $sync$
+declare
+  incoming public.altea_bookings%rowtype;
+  existing public.altea_bookings%rowtype;
+  passenger public.altea_passengers%rowtype;
+  matched public.altea_passengers%rowtype;
+  passenger_input jsonb;
+  booking_id_value uuid;
+  order_id_value text;
+  matches integer;
+begin
+  incoming:=jsonb_populate_record(null::public.altea_bookings,p_booking);
+  order_id_value:=incoming.supplier_order_id;
+  if incoming.supplier is distinct from 'DUFFEL'
+     or order_id_value is null or order_id_value !~ '^ord_[A-Za-z0-9_]+$'
+     or incoming.payload#>>'{duffelOrder,id}' is distinct from order_id_value
+     or jsonb_typeof(p_passengers) is distinct from 'array'
+     or p_event_type not in ('DUFFEL_ORDER_SYNCED','DUFFEL_ORDER_CREATED','DUFFEL_ORDER_RECOVERED','DUFFEL_ORDER_RETRIEVED','DUFFEL_ORDER_CANCELLED','DUFFEL_ORDER_CHANGED') then
+    raise exception 'ALTEA_SUPPLIER_SNAPSHOT_INVALID';
+  end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('altea-provider:'||order_id_value,0));
+  select * into existing from public.altea_bookings where supplier='DUFFEL' and supplier_order_id=order_id_value for update;
+  if existing.id is distinct from p_expected_id or (existing.id is not null and existing.updated_at is distinct from p_expected_updated_at) then
+    raise exception 'ALTEA_BOOKING_CHANGED';
+  end if;
+  if existing.id is null then
+    if incoming.booking_reference is distinct from 'DUF-'||order_id_value or incoming.product_type is distinct from 'FLIGHT_ONLY'
+       or incoming.payment_status is distinct from 'unpaid' then raise exception 'ALTEA_BOOKING_IDENTITY_CONFLICT'; end if;
+    insert into public.altea_bookings(booking_reference,pnr_locator,booking_type,product_type,customer_email,customer_name,status,payment_status,fulfillment_status,origin,destination,departure_date,return_date,currency,total_amount,source_page,source_channel,assigned_agent_user_id,created_by_agent_user_id,supplier,supplier_order_id,supplier_booking_reference,supplier_offer_id,ticketing_status,payload)
+    values(incoming.booking_reference,incoming.pnr_locator,incoming.booking_type,incoming.product_type,incoming.customer_email,incoming.customer_name,incoming.status,incoming.payment_status,incoming.fulfillment_status,incoming.origin,incoming.destination,incoming.departure_date,incoming.return_date,incoming.currency,incoming.total_amount,incoming.source_page,incoming.source_channel,p_actor,p_actor,incoming.supplier,order_id_value,incoming.supplier_booking_reference,incoming.supplier_offer_id,incoming.ticketing_status,incoming.payload)
+    returning id into booking_id_value;
+  else
+    if incoming.booking_reference is distinct from existing.booking_reference or incoming.product_type is distinct from existing.product_type
+       or incoming.payment_status is distinct from existing.payment_status then raise exception 'ALTEA_MASTER_OWNERSHIP_CONFLICT'; end if;
+    update public.altea_bookings set
+      pnr_locator=coalesce(incoming.pnr_locator,existing.pnr_locator),status=incoming.status,
+      origin=incoming.origin,destination=incoming.destination,departure_date=incoming.departure_date,return_date=incoming.return_date,
+      currency=incoming.currency,total_amount=incoming.total_amount,
+      supplier_booking_reference=coalesce(incoming.supplier_booking_reference,existing.supplier_booking_reference),
+      supplier_offer_id=coalesce(incoming.supplier_offer_id,existing.supplier_offer_id),
+      ticketing_status=incoming.ticketing_status,payload=incoming.payload,updated_at=now()
+      where id=existing.id returning id into booking_id_value;
+  end if;
+
+  for passenger_input in select value from jsonb_array_elements(p_passengers) loop
+    passenger:=jsonb_populate_record(null::public.altea_passengers,passenger_input);
+    if nullif(passenger.supplier_passenger_id,'') is null then raise exception 'ALTEA_PASSENGER_ID_REQUIRED'; end if;
+    select * into matched from public.altea_passengers
+      where booking_id=booking_id_value and supplier_passenger_id=passenger.supplier_passenger_id for update;
+    if matched.id is null and passenger.date_of_birth is not null and passenger.first_name is not null and passenger.last_name is not null then
+      select count(*) into matches from public.altea_passengers where booking_id=booking_id_value
+        and supplier_passenger_id is null and lower(btrim(first_name))=lower(btrim(passenger.first_name))
+        and lower(btrim(last_name))=lower(btrim(passenger.last_name)) and date_of_birth=passenger.date_of_birth;
+      if matches>1 then raise exception 'ALTEA_PASSENGER_LINK_REVIEW_REQUIRED'; end if;
+      if matches=1 then
+        select * into matched from public.altea_passengers where booking_id=booking_id_value
+          and supplier_passenger_id is null and lower(btrim(first_name))=lower(btrim(passenger.first_name))
+          and lower(btrim(last_name))=lower(btrim(passenger.last_name)) and date_of_birth=passenger.date_of_birth for update;
+      end if;
+    end if;
+    if matched.id is null then
+      if existing.id is not null and exists(select 1 from public.altea_passengers where booking_id=booking_id_value and supplier_passenger_id is null) then
+        raise exception 'ALTEA_PASSENGER_LINK_REVIEW_REQUIRED';
+      end if;
+      insert into public.altea_passengers(booking_id,passenger_ref,supplier_passenger_id,pax_type,first_name,last_name,display_name,gender,date_of_birth,nationality,apis_status)
+        values(booking_id_value,passenger.supplier_passenger_id,passenger.supplier_passenger_id,
+        case when passenger.pax_type in ('ADT','CHD','INF','YTH','SRC') then passenger.pax_type else 'ADT' end,
+        passenger.first_name,passenger.last_name,trim(concat_ws(' ',passenger.first_name,passenger.last_name)),
+        passenger.gender,passenger.date_of_birth,passenger.nationality,'pending');
+    else
+      update public.altea_passengers set supplier_passenger_id=passenger.supplier_passenger_id,
+        first_name=coalesce(passenger.first_name,matched.first_name),last_name=coalesce(passenger.last_name,matched.last_name),
+        display_name=trim(concat_ws(' ',coalesce(passenger.first_name,matched.first_name),coalesce(passenger.last_name,matched.last_name))),
+        gender=coalesce(passenger.gender,matched.gender),date_of_birth=coalesce(passenger.date_of_birth,matched.date_of_birth),
+        nationality=coalesce(passenger.nationality,matched.nationality),
+        pax_type=case when passenger.pax_type in ('ADT','CHD','INF','YTH','SRC') then passenger.pax_type else matched.pax_type end,
+        updated_at=now() where id=matched.id;
+    end if;
+  end loop;
+  insert into public.altea_pnr_history(booking_id,pnr_locator,event_type,payload,created_by_agent_user_id,supplier)
+    values(booking_id_value,incoming.pnr_locator,p_event_type,jsonb_build_object('supplierOrderId',order_id_value),p_actor,'DUFFEL');
+  insert into public.altea_sync_events(source_system,event_type,entity_type,entity_id,status,message,payload,created_by_agent_user_id)
+    values('DUFFEL',p_event_type,'BOOKING',booking_id_value::text,'success','Supplier PNR transaction persisted',jsonb_build_object('supplierOrderId',order_id_value),p_actor);
+  return jsonb_build_object('booking_id',booking_id_value,'supplier_order_id',order_id_value);
+end
+$sync$;
+revoke execute on function public.altea_sync_duffel_order_v1(uuid,timestamptz,jsonb,jsonb,uuid,text) from public,anon,authenticated;
+grant execute on function public.altea_sync_duffel_order_v1(uuid,timestamptz,jsonb,jsonb,uuid,text) to service_role;
