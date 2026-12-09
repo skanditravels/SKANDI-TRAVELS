@@ -390,11 +390,22 @@ function passengerView(r={}){
     payload:p,createdAt:r.created_at||"",updatedAt:r.updated_at||""
   };
 }
+function inventoryManagedComponent(row={}){
+  const payload=obj(row.payload);
+  return payload.source==="INVENTORY_CONTROL_V9_12"||Boolean(payload.datedInventoryId);
+}
+function matchesInventorySelection(row,entityId,datedId,quantity){
+  return inventoryManagedComponent(row)&&upper(row.supplier,80)==="SKANDI"
+    &&row.source_entity_id===entityId
+    &&String(obj(row.payload).datedInventoryId||"")===String(datedId||"")
+    &&Number(row.quantity)===quantity
+    &&upper(row.status,80)==="CONFIRMED";
+}
 function componentView(r={}){
   const p=obj(r.payload);
   return{
     id:r.id,componentId:r.id,bookingId:r.booking_id,componentType:r.component_type,
-    entityType:r.component_type,supplier:r.supplier||"SKANDI",sourceEntityId:r.source_entity_id||"",
+    entityType:r.component_type,supplier:r.supplier||"SKANDI",sourceEntityId:r.source_entity_id||"",inventoryManaged:inventoryManagedComponent(r),
     supplierReference:r.supplier_reference||"",title:r.title||"",status:r.status||"",
     quantity:Number(r.quantity||1),currency:r.currency||"",
     unitAmount:Number(r.unit_amount||0),totalAmount:Number(r.total_amount||0),
@@ -686,10 +697,18 @@ export async function updateAlteaBookingComponentCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const id=clean(input.componentId,80);if(!isUuid(id))throw new Error("BOOKING_COMPONENT_NOT_FOUND");
   const before=await componentRow(id);if(!before)throw new Error("BOOKING_COMPONENT_NOT_FOUND");
-  if(upper(input.status||input.patch?.status,80)==="REMOVED"){
-    return releaseReservationInventoryComponentCore({componentId:id});
+  const p=obj(input.patch||input),requestedStatus=upper(p.status,80);
+  if(inventoryManagedComponent(before)){
+    // A generic status/quantity/payload edit cannot reserve, reprice or release
+    // capacity. The existing transactional release operation is the sole path.
+    if(["REMOVED","CANCELLED","CANCELED"].includes(requestedStatus))return releaseReservationInventoryComponentCore({componentId:id});
+    if(["quantity","currency","unitAmount","totalAmount","supplierReference","payload","title"].some(key=>p[key]!==undefined)||(p.status!==undefined&&requestedStatus!==upper(before.status,80)))throw new Error("Inventory-managed components must be serviced through inventory reservation and release.");
+    return {ok:true,component:componentView(before)};
   }
-  const p=obj(input.patch||input),body={};
+  if(requestedStatus==="REMOVED")return releaseReservationInventoryComponentCore({componentId:id});
+  // Never let the general editor mint or change inventory ownership metadata.
+  if(p.payload!==undefined&&["datedInventoryId","inventoryEntityId","inventoryPublicId","source"].some(key=>Object.prototype.hasOwnProperty.call(obj(p.payload),key)&&obj(p.payload)[key]!==obj(before.payload)[key]))throw new Error("Inventory reservation metadata is managed by the reservation service.");
+  const body={};
   if(p.title!==undefined)body.title=clean(p.title,400);
   if(p.status!==undefined)body.status=upper(p.status,80);
   if(p.quantity!==undefined)body.quantity=Math.max(1,Math.min(99,Number(p.quantity||1)));
@@ -936,8 +955,19 @@ export async function addReservationInventoryComponentCore(input={}){
   if(!isUuid(input.bookingId)||!isUuid(input.entityId))throw new Error("INVENTORY_COMPONENT_INPUT_INVALID");
   const entity=(await select("inventory_master_entities",{select:"id,entity_type,status,active,altea_visible,operations,commercial",id:qeq(input.entityId),limit:"1"}))[0];
   if(!entity)throw new Error("INVENTORY_ENTITY_NOT_FOUND");
-  const type=upper(entity.entity_type),quantity=Number(input.quantity||1);
+  const type=upper(entity.entity_type),quantity=Number(input.quantity??1);
   if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error("INVALID_QUANTITY");
+  const booking=await bookingRow(input.bookingId);
+  if(!booking||["CANCELLED","CANCELED"].includes(upper(booking.status,80)))throw new Error("BOOKING_NOT_AVAILABLE_FOR_INVENTORY");
+  const datedId=isUuid(input.datedInventoryId)?input.datedInventoryId:null;
+  if(input.datedInventoryId&&!datedId)throw new Error("DATED_INVENTORY_SELECTION_REQUIRED");
+  const prior=await select("altea_booking_components",{select:"*",booking_id:qeq(input.bookingId),source_entity_id:qeq(input.entityId),limit:"100"});
+  const live=prior.filter(row=>!["REMOVED","CANCELLED"].includes(upper(row.status,80)));
+  if(live.length){
+    if(live.length===1&&matchesInventorySelection(live[0],input.entityId,datedId,quantity))return{ok:true,component:live[0],alreadyReserved:true};
+    throw new Error("This product is already on the booking with different reservation details. Review or service the existing component before adding it again.");
+  }
+  if(prior.length>1||prior.some(row=>!inventoryManagedComponent(row)||upper(row.supplier,80)!=="SKANDI"))throw new Error("Existing components require manual reconciliation before this inventory can be reserved.");
   if(type==="TRANSFER"){
     const matches=await getPackageTransferMatchesCore({bookingId:input.bookingId});
     const match=matches.items.find(x=>x.id===input.entityId);
@@ -960,13 +990,17 @@ export async function addReservationInventoryComponentCore(input={}){
       p_dated_inventory_id:isUuid(input.datedInventoryId)?input.datedInventoryId:null,
       p_quantity:Math.max(1,Math.min(99,Number(input.quantity||1))),p_agent_user_id:actor(session)}
   });
-  return{ok:true,component:Array.isArray(result)?result[0]:result};
+  const component=Array.isArray(result)?result[0]:result;
+  if(!component?.id||component.booking_id!==input.bookingId||!matchesInventorySelection(component,input.entityId,datedId,quantity))throw new Error("Reservation response differs from the requested selection. Refresh the booking before retrying.");
+  return{ok:true,component};
 }
 export async function releaseReservationInventoryComponentCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   if(!isUuid(input.componentId))throw new Error("BOOKING_COMPONENT_NOT_FOUND");
   const c=await componentRow(input.componentId);if(!c)throw new Error("BOOKING_COMPONENT_NOT_FOUND");
-  if(upper(c.supplier)!=="SKANDI"&&!c.source_entity_id)throw new Error("SUPPLIER_COMPONENT_MUST_BE_SERVICED_EXTERNALLY");
+  if(upper(c.supplier)!=="SKANDI")throw new Error("SUPPLIER_COMPONENT_MUST_BE_SERVICED_EXTERNALLY");
+  if(obj(c.payload).datedInventoryId&&!isUuid(obj(c.payload).datedInventoryId))throw new Error("DATED_INVENTORY_REFERENCE_INVALID");
+  if(obj(c.payload).datedInventoryId&&obj(c.payload).source!=="INVENTORY_CONTROL_V9_12")throw new Error("Inventory reservation ownership requires reconciliation before release.");
   const result=await rpcRequest({
     functionName:"inventory_altea_release_component_v9",
     body:{p_component_id:input.componentId,p_agent_user_id:actor(session)}
@@ -1573,8 +1607,10 @@ export async function updateTransferDcsDepartureCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const c=await componentRow(input.componentId||input.departureId);if(!c)throw new Error("TRANSFER_COMPONENT_NOT_FOUND");
   if(!upper(c.component_type,80).includes("TRANSFER"))throw new Error("TRANSFER_COMPONENT_REQUIRED");
-  const payload=obj(c.payload);payload.transferDcsState={...obj(payload.transferDcsState),...obj(input.patch),updatedAt:now()};
-  await patch("altea_booking_components",{id:qeq(c.id)},{payload,updated_at:now()});
+  const payload={...obj(c.payload),transferDcsState:{...obj(c.payload?.transferDcsState),...obj(input.patch),updatedAt:now()}};
+  if(["REMOVED","CANCELLED","CANCELED"].includes(upper(c.status,80)))throw new Error("Transfer component is no longer active.");
+  const updated=await patch("altea_booking_components",{id:qeq(c.id),updated_at:qeq(c.updated_at)},{payload,updated_at:now()});
+  if(!updated[0]?.id)throw new Error("The transfer changed during this update. Refresh the departure and retry.");
   await history(input.bookingId||c.booking_id,"TRANSFER_DCS_DEPARTURE_UPDATED",{componentId:c.id,patch:obj(input.patch)},session);
   return{ok:true,componentId:c.id};
 }
