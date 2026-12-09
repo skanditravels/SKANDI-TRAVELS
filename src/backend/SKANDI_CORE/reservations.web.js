@@ -4,7 +4,7 @@
 
 import { webMethod, Permissions } from "@wix/web-methods";
 import {
-  RESERVATIONS_CORE_VERSION, requireReservationsAccessCore, getAlteaUnifiedBootstrapCore,
+  RESERVATIONS_CORE_VERSION, requireReservationsAccessCore, requireReservationSyncReadyCore, recordSupplierSyncIssueCore, getAlteaUnifiedBootstrapCore,
   searchAlteaBookingsCore, getAlteaBookingWorkspaceCore, createAlteaLocalBookingCore,
   updateAlteaBookingCore, updateAlteaPassengerCore, createAlteaPassengerCore,
   addAlteaHistoryNoteCore, updateAlteaDocumentStatusCore, updateAlteaBookingComponentCore,
@@ -20,7 +20,7 @@ import {
 } from "backend/SKANDI_CORE/reservations";
 import {
   getDuffelWorkspaceBootstrapCore, searchDuffelOffersCore, refreshDuffelOfferCore,
-  getDuffelSeatMapsCore, prepareDuffelPaymentCore, listDuffelOrdersCore, getDuffelOrderCore,
+  getDuffelSeatMapsCore, listDuffelOrdersCore, getDuffelOrderCore,
   createDuffelOrderCore, createDuffelOrderCancellationCore, confirmDuffelOrderCancellationCore
 } from "backend/SKANDI_CORE/duffelAir";
 import {
@@ -37,7 +37,7 @@ import {
   searchReservationAirportsCore, getReservationComponentSuggestionsCore, deleteUnconfirmedAlteaBookingCore
 } from "backend/SKANDI_CORE/reservationsExperience";
 
-const VERSION = "BACKEND-BASE-1.0-B007.7";
+const VERSION = "BACKEND-BASE-1.0-B007.8";
 const ACTION_CONTRACT_VERSION = "3";
 const clean=(v,max=500)=>String(v??"").trim().slice(0,max);
 const upper=(v,max=500)=>clean(v,max).toUpperCase();
@@ -69,28 +69,41 @@ async function syncSupplierOrder(order,bookingInput={},eventType="DUFFEL_ORDER_S
 }
 // Provider outcomes must survive a local sync failure; never encourage a second supplier mutation.
 async function withOrderSync(result,order,eventType,bookingInput={}){
-  if(result?.reconciliationRequired===true||!order?.id)return {...result,reconciliationRequired:true,alteaWorkspace:null};
+  if(result?.reconciliationRequired===true||!order?.id){
+    const syncAuditRecorded=await recordSyncIssue(order?.id,eventType,"pending","ALTEA_SUPPLIER_OUTCOME_PENDING");
+    return {...result,reconciliationRequired:true,alteaWorkspace:null,syncAuditRecorded};
+  }
   try{
     const alteaWorkspace=await syncSupplierOrder(order,bookingInput,eventType);
-    return {...result,alteaWorkspace,syncStatus:"success"};
+    return {...result,order:alteaWorkspace.booking?.payload?.duffelOrder||order,alteaWorkspace,syncStatus:"success"};
   }catch(error){
     const code=errorCode(error);
     console.error("[ALTEA SUPPLIER SYNC]",JSON.stringify({eventType,code}));
-    return {...result,alteaWorkspace:null,syncStatus:"failed",syncErrorCode:code,reconciliationRequired:true};
+    const syncAuditRecorded=await recordSyncIssue(order.id,eventType,"failed",code);
+    return {...result,alteaWorkspace:null,syncStatus:"failed",syncErrorCode:code,reconciliationRequired:true,syncAuditRecorded};
   }
+}
+async function recordSyncIssue(orderId,eventType,status,code){
+  try{await recordSupplierSyncIssueCore({orderId,eventType,status,code});return true;}catch(error){console.error("[ALTEA SYNC AUDIT]",JSON.stringify({eventType,code:errorCode(error)}));return false;}
+}
+async function prepareStaffOrderPayment(){
+  await requireReservationsAccessCore({write:true});
+  throw actionError("ALTEA_STAFF_PAYMENT_REVIEW_REQUIRED","Direct staff flight purchases require the verified customer-payment capture and reconciliation workflow. Use the customer checkout; airline holds remain available where supported.");
 }
 async function createAndSyncOrder(i={}){
   await requireReservationsAccessCore({write:true});
+  if(String(i.orderType||"instant").toLowerCase()!=="hold")return prepareStaffOrderPayment();
+  await requireReservationSyncReadyCore();
   const providerResult=await createDuffelOrderCore(i);
   return withOrderSync(providerResult,providerResult?.order,providerResult?.recoveredExistingOrder?"DUFFEL_ORDER_RECOVERED":"DUFFEL_ORDER_CREATED",{...i,offer:providerResult?.offer||null});
 }
 async function retrieveAndSyncOrder(i={}){
-  await requireReservationsAccessCore({write:true});
+  await requireReservationsAccessCore();
   const result=await getDuffelOrderCore(i);
   return withOrderSync(result,result?.order,"DUFFEL_ORDER_RETRIEVED");
 }
 async function cancelAndSyncOrder(i={}){
-  await requireReservationsAccessCore({write:true});
+  await requireReservationSyncReadyCore();
   const result=await confirmDuffelOrderCancellationCore(i);
   if(result.reconciliationRequired)return {...result,alteaWorkspace:null};
   if(result.order?.status==="cancelled")return withOrderSync(result,result.order,"DUFFEL_ORDER_CANCELLED");
@@ -103,7 +116,7 @@ async function cancelAndSyncOrder(i={}){
   }catch(_){return {...result,reconciliationRequired:true,alteaWorkspace:null,syncStatus:"failed"};}
 }
 async function confirmChangeAndSyncOrder(i={}){
-  await requireReservationsAccessCore({write:true});
+  await requireReservationSyncReadyCore();
   const result=await confirmDuffelOrderChangeCore(i);
   if(result.reconciliationRequired||result.customerPaymentCaptureRequired)return {...result,alteaWorkspace:null};
   try{
@@ -133,7 +146,7 @@ async function refreshOfferWithReference(i={}){return enrichDuffelFlightPayloadC
 async function searchResolvedStays(i={}){if(i?.location?.latitude!==undefined||i?.latitude!==undefined||i?.accommodationId||Array.isArray(i?.accommodationIds))return searchDuffelStaysCore(i);const resolved=await resolveReservationDestinationCore(i);return searchDuffelStaysCore({...i,location:resolved.location});}
 
 const ACTIONS=Object.freeze({
-DUFFEL_APP_READY:["DUFFEL_BOOTSTRAP_RESULT",getDuffelWorkspaceBootstrapCore],DUFFEL_SEARCH_OFFERS:["DUFFEL_OFFERS_RESULT",searchOffersWithReference],DUFFEL_REFRESH_OFFER:["DUFFEL_OFFER_RESULT",refreshOfferWithReference],DUFFEL_GET_SEAT_MAPS:["DUFFEL_SEAT_MAPS_RESULT",getDuffelSeatMapsCore],DUFFEL_PREPARE_PAYMENT:["DUFFEL_PAYMENT_RESULT",prepareDuffelPaymentCore],DUFFEL_LIST_ORDERS:["DUFFEL_ORDERS_RESULT",listDuffelOrdersCore],DUFFEL_GET_ORDER:["DUFFEL_ORDER_RESULT",retrieveAndSyncOrder],DUFFEL_CREATE_ORDER:["DUFFEL_ORDER_CREATED",createAndSyncOrder],DUFFEL_CREATE_CANCELLATION:["DUFFEL_CANCELLATION_QUOTED",createDuffelOrderCancellationCore],DUFFEL_CONFIRM_CANCELLATION:["DUFFEL_CANCELLATION_CONFIRMED",cancelAndSyncOrder],
+DUFFEL_APP_READY:["DUFFEL_BOOTSTRAP_RESULT",getDuffelWorkspaceBootstrapCore],DUFFEL_SEARCH_OFFERS:["DUFFEL_OFFERS_RESULT",searchOffersWithReference],DUFFEL_REFRESH_OFFER:["DUFFEL_OFFER_RESULT",refreshOfferWithReference],DUFFEL_GET_SEAT_MAPS:["DUFFEL_SEAT_MAPS_RESULT",getDuffelSeatMapsCore],DUFFEL_PREPARE_PAYMENT:["DUFFEL_PAYMENT_RESULT",prepareStaffOrderPayment],DUFFEL_LIST_ORDERS:["DUFFEL_ORDERS_RESULT",listDuffelOrdersCore],DUFFEL_GET_ORDER:["DUFFEL_ORDER_RESULT",retrieveAndSyncOrder],DUFFEL_CREATE_ORDER:["DUFFEL_ORDER_CREATED",createAndSyncOrder],DUFFEL_CREATE_CANCELLATION:["DUFFEL_CANCELLATION_QUOTED",createDuffelOrderCancellationCore],DUFFEL_CONFIRM_CANCELLATION:["DUFFEL_CANCELLATION_CONFIRMED",cancelAndSyncOrder],
 DUFFEL_SEARCH_ORDER_CHANGES:["DUFFEL_ORDER_CHANGE_OFFERS",searchDuffelOrderChangesCore],DUFFEL_CREATE_ORDER_CHANGE:["DUFFEL_ORDER_CHANGE_PENDING",createDuffelPendingOrderChangeCore],DUFFEL_GET_ORDER_CHANGE:["DUFFEL_ORDER_CHANGE_PENDING",getDuffelPendingOrderChangeCore],DUFFEL_PREPARE_CHANGE_PAYMENT:["DUFFEL_CHANGE_PAYMENT_RESULT",prepareDuffelOrderChangePaymentCore],DUFFEL_CONFIRM_ORDER_CHANGE:["DUFFEL_ORDER_CHANGE_CONFIRMED",confirmChangeAndSyncOrder],
 DUFFEL_SEARCH_STAYS:["DUFFEL_STAYS_RESULT",searchResolvedStays],DUFFEL_FETCH_STAY_RATES:["DUFFEL_STAY_RATES_RESULT",fetchDuffelStayRatesCore],DUFFEL_QUOTE_STAY:["DUFFEL_STAY_QUOTE_RESULT",quoteDuffelStayCore],DUFFEL_CREATE_STAY_BOOKING:["DUFFEL_STAY_BOOKING_RESULT",createStayAndSync],DUFFEL_GET_STAY_BOOKING:["DUFFEL_STAY_BOOKING_RESULT",getStayAndSync],DUFFEL_CANCEL_STAY_BOOKING:["DUFFEL_STAY_CANCEL_RESULT",cancelStayAndSync],
 DUFFEL_SEARCH_CARS:["DUFFEL_CARS_RESULT",searchDuffelCarsCore],DUFFEL_QUOTE_CAR:["DUFFEL_CAR_QUOTE_RESULT",quoteDuffelCarCore],DUFFEL_PREPARE_CAR_CARD:["DUFFEL_CAR_CARD_READY",createDuffelComponentClientKeyCore],DUFFEL_CREATE_CAR_BOOKING:["DUFFEL_CAR_BOOKING_RESULT",createCarAndSync],DUFFEL_GET_CAR_BOOKING:["DUFFEL_CAR_BOOKING_RESULT",getCarAndSync],DUFFEL_CANCEL_CAR_BOOKING:["DUFFEL_CAR_CANCEL_RESULT",cancelCarAndSync],
