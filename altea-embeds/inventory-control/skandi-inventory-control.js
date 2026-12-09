@@ -805,7 +805,20 @@ function TransferTerminalEditor({record,update}){
   ${rows.find(row=>row.terminal===current)?.meetingPoint?html`<small>Airport meeting point: ${rows.find(row=>row.terminal===current).meetingPoint}</small>`:null}
   </div>`;
 }
-function AirportTerminalAirlinesEditor({record,update,records}){
+function useInventoryReviewFocus(key){
+  const target=useRef(null);
+  useEffect(()=>{
+    if(!key)return;
+    const handle=requestAnimationFrame(()=>{
+      target.current?.focus({preventScroll:true});
+      target.current?.scrollIntoView({block:"nearest"});
+    });
+    return ()=>cancelAnimationFrame(handle);
+  },[key]);
+  return target;
+}
+function AirportTerminalAirlinesEditor({record,update,records,reviewTerminal}){
+  const focus=useInventoryReviewFocus(reviewTerminal===undefined?null:"terminal:"+reviewTerminal);
   const parsed=parseStructuredInput(record.details?.terminalsJson);
   const rows=(Array.isArray(parsed)?parsed:[]).map(parseStructuredInput).filter(row=>row&&typeof row==="object"&&!Array.isArray(row)&&typeof row.terminal==="string"&&row.terminal.trim()).map(row=>({...row,terminal:row.terminal.trim()}));
   const terminals=rows.filter(row=>rows.filter(other=>other.terminal===row.terminal).length===1);
@@ -815,29 +828,35 @@ function AirportTerminalAirlinesEditor({record,update,records}){
   const [query,setQuery]=useState("");
   const matches=carriers.filter(row=>row.active!==false&&[row.name,row.code].some(v=>text(v).toLowerCase().includes(query.trim().toLowerCase()))).sort((a,b)=>text(a.name).localeCompare(text(b.name))||text(a.code).localeCompare(text(b.code)));
   const write=next=>update("details.terminalAirlineAssignments",next);
-  const setAirlines=(terminalCode,ids)=>write([...assignments.filter(row=>row.terminalCode!==terminalCode),...(ids.length?[{terminalCode,airlineIds:ids}]:[])]);
-  const orphaned=assignments.filter(row=>!terminals.some(t=>t.terminal===row.terminalCode));
+  const setAirlines=(terminalCode,ids)=>write([...assignments.filter(row=>row?.terminalCode!==terminalCode),...(ids.length?[{terminalCode,airlineIds:ids}]:[])]);
+  const orphaned=assignments.map((row,index)=>({row,index})).filter(({row})=>!terminals.some(t=>t.terminal===row?.terminalCode));
   return html`<div className="smartgroup full"><div className="paneltitle"><span>Airlines operating per terminal</span></div>
     <div className="notice">Select operating carriers from Airline Inventory, not marketing codeshares. An airline may operate from more than one terminal. Only published customer-visible airlines appear in Travel Info. Confirm terminal assignments against the airport or airline before saving.</div>
     <${Field} label="Filter airlines by name or IATA code" value=${query} onChange=${setQuery} placeholder="Search airlines…"/>
     ${!terminals.length?html`<div className="smartempty">Add a uniquely identified terminal above before assigning airlines.</div>`:null}
     ${terminals.map(terminal=>{
-      const ids=assignments.find(row=>row.terminalCode===terminal.terminal)?.airlineIds||[];
-      return html`<div key=${terminal.terminal} className="smartobject"><div className="paneltitle"><b>${[terminal.terminal,terminal.name].filter(Boolean).join(" · ")}</b><small>${ids.length} assigned</small></div>
-        <${Field} label="Add operating airline" type="select" value="" options=${matches.filter(row=>!ids.includes(row.id)).map(row=>({value:row.id,label:[row.code,row.name].filter(Boolean).join(" · ")}))} onChange=${id=>{if(id&&!ids.includes(id))setAirlines(terminal.terminal,[...ids,id])}} disabled=${!matches.some(row=>!ids.includes(row.id))}/>
+      const links=assignments.filter(row=>row?.terminalCode===terminal.terminal);
+      const recorded=links.flatMap(row=>Array.isArray(row.airlineIds)?row.airlineIds:[]);
+      const ids=[...new Set(recorded)];
+      const duplicates=links.length>1||recorded.length>ids.length;
+      const selected=reviewTerminal===terminal.terminal;
+      return html`<div key=${terminal.terminal} ref=${selected?focus:undefined} tabIndex=${selected?-1:undefined} className=${"smartobject"+(selected?" ic-evidence-focus":"")}><div className="paneltitle"><b>${[terminal.terminal,terminal.name].filter(Boolean).join(" · ")}</b><small>${ids.length} assigned</small></div>
+        ${duplicates?html`<div className="notice warn">This terminal has duplicate assignments. <button type="button" className="btn small" onClick=${()=>setAirlines(terminal.terminal,ids)}>Consolidate assignments</button></div>`:null}
+        <${Field} label="Add operating airline" type="select" value="" options=${matches.filter(row=>!ids.includes(row.id)).map(row=>({value:row.id,label:[row.code,row.name].filter(Boolean).join(" · ")}))} onChange=${id=>{if(id&&!ids.includes(id))setAirlines(terminal.terminal,[...ids,id])}} disabled=${duplicates||!matches.some(row=>!ids.includes(row.id))}/>
         ${ids.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>IATA</th><th>Airline</th><th>Customer visibility</th><th></th></tr></thead><tbody>${ids.map(id=>{
           const airline=byId.get(id),visible=airline?.active!==false&&airline?.status==="PUBLISHED"&&airline?.customerVisible===true;
-          return html`<tr key=${id}><td>${airline?.code||"—"}</td><td>${airline?.name||"Unavailable airline reference"}</td><td>${visible?"Published":"Not publicly visible"}</td><td><button type="button" className="btn small danger" aria-label=${"Remove "+(airline?.name||"airline")+" from "+terminal.terminal} onClick=${()=>setAirlines(terminal.terminal,ids.filter(item=>item!==id))}>Remove</button></td></tr>`;
+          return html`<tr key=${id}><td>${airline?.code||"—"}</td><td>${airline?.name||"Unavailable airline reference"}</td><td>${visible?"Published":"Not publicly visible"}</td><td><button type="button" className="btn small danger" aria-label=${"Remove "+(airline?.name||"airline")+" from "+terminal.terminal} disabled=${duplicates} onClick=${()=>setAirlines(terminal.terminal,ids.filter(item=>item!==id))}>Remove</button></td></tr>`;
         })}</tbody></table></div>`:html`<small>No airlines assigned to this terminal.</small>`}</div>`;
     })}
-    ${orphaned.map(row=>html`<div className="notice warn">Terminal ${row.terminalCode} is missing or ambiguous. Clear its existing links before saving or restore the terminal identifier. <button type="button" className="btn small danger" onClick=${()=>setAirlines(row.terminalCode,[])}>Clear links</button></div>`)}
+    ${orphaned.map(({row,index})=>{const code=text(row?.terminalCode),selected=reviewTerminal===code&&orphaned.find(item=>text(item.row?.terminalCode)===code)?.index===index;return html`<div key=${index} ref=${selected?focus:undefined} tabIndex=${selected?-1:undefined} className="notice warn">${code?"Terminal "+code+" is missing or ambiguous.":"An assignment is missing its terminal identifier."} <button type="button" className="btn small danger" onClick=${()=>write(assignments.filter((_row,i)=>i!==index))}>Clear links</button></div>`})}
   </div>`;
 }
-function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence}){
+function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
   const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path));
   const groups=groupedInventoryFields(type,section,fields);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
-  const [selected,setSelected]=useState("");
+  const [selected,setSelected]=useState(()=>groups.find(group=>group.fields.some(field=>field.path===reviewField))?.title||"");
+  const focus=useInventoryReviewFocus(reviewTerminal===undefined?reviewField:null);
   const active=groups.find(group=>group.title===selected)||groups[0];
   if(!active)return html`<p className="smartempty">No standard fields for this record type.</p>`;
   return html`<div className="ic-editor-topic">
@@ -845,9 +864,9 @@ function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
     </div>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>{const editor=type==="AIRPORT"&&field.path==="details.terminalAirlineAssignments"?html`<${AirportTerminalAirlinesEditor} key=${field.path} record=${record} update=${update} records=${records}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
+      <div className="formgrid three">${active.fields.map(field=>{const editor=type==="AIRPORT"&&field.path==="details.terminalAirlineAssignments"?html`<${AirportTerminalAirlinesEditor} key=${field.path} record=${record} update=${update} records=${records} reviewTerminal=${field.path===reviewField?reviewTerminal:undefined}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
-        :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`;const evidence=inlineEvidence?.(field.path);return evidence?html`<div key=${field.path} className=${field.type==="repeat"||field.type==="textarea"||field.path==="details.terminal"?"full":""}>${editor}${evidence}</div>`:editor})}</div>
+        :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`;const evidence=inlineEvidence?.(field.path),focused=field.path===reviewField&&reviewTerminal===undefined;return evidence||focused?html`<div key=${field.path} ref=${focused?focus:undefined} tabIndex=${focused?-1:undefined} className=${field.type==="repeat"||field.type==="textarea"||field.path==="details.terminal"?"full":""}>${editor}${evidence}</div>`:editor})}</div>
     </fieldset>
   </div>`;
 }
@@ -1461,7 +1480,7 @@ function verificationDraftState(record,baseline,path){
 function InventoryReadiness({record,baseline,requirements=[],catalog,verification,onReview,onCatalog}){
   const publicNow=record.status==="PUBLISHED"&&record.active!==false&&record.customerVisible===true;
   const missing=requirements.filter(group=>!group.some(path=>verificationDraftState(record,baseline,path)==="VERIFIED"));
-  const pending=missing.filter(group=>!group.some(path=>verification?.fields?.includes(path)&&verificationDraftState(record,baseline,path)!=="MISSING"));
+  const pending=missing.filter(group=>!group.some(path=>verification?.action!=="CONFLICT"&&verification?.fields?.includes(path)&&verificationDraftState(record,baseline,path)!=="MISSING"));
   const tier=hotelTierForDisplay(record.details?.skandiTier,"");
   const mismatch=record.entityType==="HOTEL"&&tier&&(!catalog||catalog.catalogType!=="SKANDI_COLLECTION"||catalog.partnerTier!==tier);
   return html`<section className="ic-readiness" aria-label="Record readiness">
@@ -1539,19 +1558,23 @@ function InventoryDraftPreview({draft,languages=["EN"]}){
 }
 function InlineVerification({record,baseline,path,openEvidence}){
   const state=verificationDraftState(record,baseline,path);
-  const entry=record.publication?.fieldVerification?.[path];
+  const saved=record.publication?.fieldVerification?.[path];
+  const entry=state==="CONFLICT"?saved?.conflict:saved;
   return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}${state==="VERIFIED"&&entry?.sourceType?" · "+prettyKey(entry.sourceType):""}${entry?.reviewBy?" · Review by "+entry.reviewBy:""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
 }
 function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirements=[],saved,value,onChange}){
+  const focusRow=useInventoryReviewFocus(focus);
   const states=Object.fromEntries(fields.map(path=>[path,verificationDraftState(record,baseline,path)]));
   const fieldName=path=>path==="parentEntityId"?"Geographic parent":prettyKey(path.split(".").at(-1));
   const sources=[{value:"OFFICIAL_WEBSITE",label:"Official website"},{value:"DIRECT_CONTRACT",label:"Direct contract"},{value:"PROVIDER_RECORD",label:"Provider record"},{value:"PHONE_CONFIRMATION",label:"Telephone confirmation"},{value:"OTHER",label:"Other source"}];
   return html`<div className="smartgroup full"><div className="sectiontitle">Verification evidence</div>
-    ${saved?.verifiedAt?html`<div className="notice">Last staff attestation: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
+    ${saved?.verifiedAt?html`<div className="notice">${saved.kind==="STAFF_CONFLICT"?"Last conflict recorded":"Last staff attestation"}: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
     ${requirements.length?html`<div className="notice">New public publication requires verified identity and category facts: ${requirements.map(group=>group.map(fieldName).join(" or ")).join(" · ")}. Existing public records are not automatically withdrawn.</div>`:null}
-    <${Toggle} label="Record new verification when saving" value=${!!value} onChange=${v=>onChange(v?{sourceType:"",sourceUrl:"",scope:"",notes:"",fields:[]}:null)}/>
-    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>Attest current value on save</th>`:null}</tr></thead><tbody>${fields.map(path=>html`<tr className=${path===focus?"ic-evidence-focus":""}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${record.publication?.fieldVerification?.[path]?.verifiedAt?html`<div className="sub">${text(record.publication.fieldVerification[path].verifiedAt).slice(0,10)}${record.publication.fieldVerification[path].reviewBy?" · Review by "+record.publication.fieldVerification[path].reviewBy:""}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${"Verify "+fieldName(path)}/></td>`:null}</tr>`)}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
-    ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Review by (UTC)" type="date" value=${value.reviewBy||""} onChange=${v=>onChange({...value,reviewBy:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
+    <${Toggle} label="Record evidence when saving" value=${!!value} onChange=${v=>onChange(v?{action:"ATTEST",sourceType:"",sourceUrl:"",scope:"",notes:"",fields:[]}:null)}/>
+    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>${value.action==="CONFLICT"?"Mark conflicting evidence":"Attest current value on save"}</th>`:null}</tr></thead><tbody>${fields.map(path=>{const savedField=record.publication?.fieldVerification?.[path],selected=path===focus;
+      const conflict=states[path]==="CONFLICT",entry=conflict?savedField?.conflict:savedField;
+      const date=entry?.verifiedAt||entry?.recordedAt,url=safeUrl(entry?.sourceUrl);return html`<tr className=${selected?"ic-evidence-focus":""} ref=${selected?focusRow:undefined} tabIndex=${selected?-1:undefined}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${date?html`<div className="sub">${text(date).slice(0,10)}${entry.reviewBy?" · Review by "+entry.reviewBy:""}${entry.sourceType?" · "+(sources.find(x=>x.value===entry.sourceType)?.label||entry.sourceType):""}${url?html` <a href=${url} target="_blank" rel="noopener noreferrer">Source for ${fieldName(path)}</a>`:null}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${(value.action==="CONFLICT"?"Flag conflict for ":"Verify ")+fieldName(path)}/></td>`:null}</tr>`})}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
+    ${value?html`<div className="formgrid"><${Field} label="Evidence action" type="select" value=${value.action||"ATTEST"} options=${[{value:"ATTEST",label:"Verify or resolve with evidence"},{value:"CONFLICT",label:"Record conflicting evidence"}]} onChange=${action=>onChange({...value,action})}/><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Review by (UTC)" type="date" value=${value.reviewBy||""} onChange=${v=>onChange({...value,reviewBy:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
 // IC-01: recovery is deliberately memory-only and staff-identity scoped.
@@ -1585,7 +1608,7 @@ function InventoryDraftRecoveryNotice({recovery}){
   if(!recovery.candidate)return null;
   return html`<div className="notice warn"><b>Unsaved edits from this staff session</b><p>${recovery.compatible?"The saved record is unchanged. Restore the previous draft, including translation review flags. Verification attestations must be entered again.":"The saved record or linked data has changed. This older draft cannot safely be restored over the current record."}</p><div className="toolbar">${recovery.compatible?html`<button className="btn small" onClick=${()=>{if(confirm("Replace current unsaved edits with the recovered draft?"))recovery.restore()}}>Restore draft</button>`:null}<button className="btn small" onClick=${recovery.discard}>Discard old draft</button></div></div>`;
 }
-function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,openRelated,draftStore}){
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,initialField,initialTerminal,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -1596,7 +1619,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const [validation,setValidation]=useState(null);
   const initialDraft=useRef(draft);
   const recovery=useInventoryDraftRecovery(draftStore,draft,initialDraft,setDraft,translationReview,setTranslationReview,()=>{setVerification(null);setValidation(null)});
-  const [evidenceFocus,setEvidenceFocus]=useState("");
+  const [evidenceFocus,setEvidenceFocus]=useState(initialSection==="publishing"?initialField||"":"");
   function openEvidence(path){setEvidenceFocus(path);setTab("publishing")}
   const inlineEvidence=path=>(verificationFields[draft.record.entityType]||[]).includes(path)?html`<${InlineVerification} record=${draft.record} baseline=${initialDraft.current.record} path=${path} openEvidence=${openEvidence}/>`:null;
   const rec=draft.record;
@@ -1714,7 +1737,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/>
     </div>`:null}
     ${tab==="details"?html`<div>
-      <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" record=${rec} update=${update} records=${refs}/>`}</div>
+      <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" reviewField=${initialField} reviewTerminal=${initialTerminal} record=${rec} update=${update} records=${refs}/>`}</div>
       ${rec.entityType==="AIRPORT"?html`<${TransferCoverageInspector} record=${rec} records=${refs} openRelated=${openRelated}/>`:null}
       <${StoredInventoryFields} title="Additional saved fields" value=${rec.details} exclude=${detailKnown} onChange=${v=>setSection("details",v)}/>
     </div>`:null}
@@ -2104,7 +2127,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} initialField=${editor===target?.bundle?target.fieldPath:undefined} initialTerminal=${editor===target?.bundle?target.terminalCode:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -2533,6 +2556,7 @@ function inventoryIssueGroups(issues={}){
   return [
     {title:"Verification required",rows:issues.verificationRequired||[]},
     {title:"Verification overdue",rows:issues.expiredVerification||[]},
+    {title:"Conflicting verification evidence",rows:issues.conflictingVerification||[]},
     {title:"Hotel catalog placement mismatch",rows:issues.catalogMismatches||[]},
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
     {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
@@ -2548,7 +2572,7 @@ function inventoryIssueGroups(issues={}){
 
 function openInventoryIssue(group,row,openRecord){
   const type=group.type||row.type;
-  openRecord({id:row.id,type,name:row.name,section:row.section||group.section||(type==="HOTEL"?"CMS":"media")});
+  openRecord({id:row.id,type,name:row.name,section:row.section||group.section||(type==="HOTEL"?"CMS":"media"),...(row.fieldPath?{fieldPath:row.fieldPath}:{}),...(row.terminalCode!==undefined?{terminalCode:row.terminalCode}:{})});
 }
 
 function QualityIssueGroup({group,openRecord}){
@@ -2556,7 +2580,7 @@ function QualityIssueGroup({group,openRecord}){
   const size=50,total=group.rows.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(page,pages);
   return html`<div className="card panel"><div className="paneltitle"><span>${group.title}</span><span className="pill">${total}</span></div>
     ${total?html`<div className="tablewrap"><table className="table"><tbody>
-      ${group.rows.slice((current-1)*size,current*size).map(row=>html`<tr key=${row.id}>${Object.entries(row).filter(([key])=>key!=="section").slice(0,7).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}<td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${"Review "+(row.name||row.code||"record")}>Review</button></td></tr>`)}
+      ${group.rows.slice((current-1)*size,current*size).map(row=>html`<tr key=${[row.id,row.fieldPath,row.terminalCode,row.issue].join(":")}>${Object.entries(row).filter(([key])=>key!=="section").slice(0,7).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}<td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${"Review "+(row.name||row.code||"record")}>Review</button></td></tr>`)}
     </tbody></table></div><${Pagination} page=${current} totalPages=${pages} total=${total} pageSize=${size} onPage=${setPage}/>`:html`<div className="empty">No issues found.</div>`}
   </div>`;
 }
@@ -2809,7 +2833,7 @@ function RoomOccupancyEditor({room,onChange,onLimitChange}){
   ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants","extraBeds","cots"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
   </div>`;
 }
-function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated,draftStore}){
+function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,initialField,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
     if(Array.isArray(next.record.details?.sellingRooms)){
@@ -2821,7 +2845,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const savedRecord=useRef(clone(draft.record));
   const savedDraft=useRef(clone(draft));
   const [validation,setValidation]=useState(null);
-  const [evidenceFocus,setEvidenceFocus]=useState("");
+  const [evidenceFocus,setEvidenceFocus]=useState(initialSection==="AUDIT"?initialField||"":"");
   function openEvidence(path){setEvidenceFocus(path);setTab("AUDIT")}
   const inlineEvidence=path=>html`<${InlineVerification} record=${draft.record} baseline=${savedRecord.current} path=${path} openEvidence=${openEvidence}/>`;
   const [tab,setTab]=useState(initialSection||"MASTER");
@@ -3135,7 +3159,7 @@ function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated,draf
   const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
   async function openHotel(h){try{setBusy("Loading property…");const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});if(!result?.record||result.record.entityType!=="HOTEL")throw new Error("Hotel record was not returned from Inventory.");setActive(result)}catch(err){setToast(err.message,true)}finally{setBusy("")}}
   function createHotel(){setActive(recordBundle("HOTEL"))}
-  if(active)return html`<${PDPropertyWorkspace} draftStore=${draftStore} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
+  if(active)return html`<${PDPropertyWorkspace} draftStore=${draftStore} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} initialField=${active===target?.bundle?target.fieldPath:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
   return html`<div className="grid">
     <div className="top"><div><div className="eyebrow">RIAINTRA / ALTEA</div><h1>Property Master Directory</h1><div className="sub">Choose a hotel to view or edit its details.</div></div><div className="toolbar"><button className="btn primary" onClick=${createHotel}>Add hotel</button></div></div>
     <div className="card panel">
@@ -3275,7 +3299,7 @@ function App(){
       if(!found?.id||found.id!==row.id)throw new Error("Inventory did not return the selected record.");
       if(workspace==="master"&&masterFilter==="HOTEL")setMasterFilter("");
       if(workspace==="aircraft")setAircraftAirline("");
-      setTarget({from:view,workspace,section:row.section,bundle,staffId});
+      setTarget({from:view,workspace,section:row.section,fieldPath:row.fieldPath,terminalCode:row.terminalCode,bundle,staffId});
       setView(workspace);
     }catch(error){setToast(error.message,true)}
     finally{recordOpening.current=false;setBusy("")}
