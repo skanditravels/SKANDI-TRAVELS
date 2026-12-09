@@ -2806,6 +2806,36 @@ function ownershipRelation(type,kind){
   return (["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"].includes(type)&&kind==="CORPORATE_GROUP")||
     (type==="BRAND"&&["HOTEL_GROUP","AIRLINE_GROUP"].includes(kind));
 }
+function inventoryImpactNeeded(before,after){
+  return !!before?.id&&["name","code","slug","parentEntityId"].some(key=>String(before[key]??"")!==String(after[key]??""));
+}
+async function loadInventoryImpact(record){
+  const result=await request("INVENTORY_V9_IMPACT",{id:record.id,entityType:record.entityType});
+  if(result?.ok!==true||result.id!==record.id||!Array.isArray(result.dependents)||!Array.isArray(result.direct)||!result.bookingReferences)throw Error("Dependency impact could not be verified.");
+  return result;
+}
+async function confirmInventoryImpact(record,action){
+  const report=await loadInventoryImpact(record);
+  const rows=report.dependents;
+  const names=rows.slice(0,12).map(row=>row.name+" ("+row.type+")").join("\n");
+  return confirm(action+" "+record.name+"?\n\n"+rows.length+" linked downstream inventory records; "+report.bookingReferences.nonCancelledComponents+" non-cancelled ALTEA component references; "+report.bookingReferences.bookings+" historically linked bookings.\n"+names+(rows.length>12?"\n… "+(rows.length-12)+" more. Open Related inventory for full recorded dependency list.":"")+"\n\n"+report.scope+"\nProceed only after reviewing affected records.");
+}
+function InventoryImpactInspector({record,openRelated}){
+  const [report,setReport]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState("");
+  const version=useRef(0);
+  useEffect(()=>{setReport(null);return()=>{version.current++}},[record.id]);
+  async function run(){
+    const seq=++version.current;setLoading(true);setError("");setReport(null);
+    try{const result=await loadInventoryImpact(record);if(version.current===seq)setReport(result)}
+    catch(err){if(version.current===seq)setError(err.message)}
+    finally{if(version.current===seq)setLoading(false)}
+  }
+  const renderRows=rows=>html`<div className="tablewrap"><table className="table"><thead><tr><th>Record</th><th>Depth / link</th><th>Status</th><th>Saved public URL</th></tr></thead><tbody>${rows.map(row=>html`<tr key=${row.id}><td>${row.name} · ${row.code} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated({...row,entityType:row.type})}>Open</button>`:null}</td><td>${row.depth||"Direct"} · ${row.kinds.join(", ")}</td><td>${row.status}</td><td>${row.publicUrl||"—"}</td></tr>`)}</tbody></table></div>`;
+  return html`<section className="smartgroup full"><div className="paneltitle"><span>Recorded dependency impact</span><button className="btn small" disabled=${!record.id||loading} onClick=${run}>${loading?"Checking…":"Check impact"}</button></div>
+    ${error?html`<div className="notice bad" role="alert">${employeeErrorMessage(error)}</div>`:null}
+    ${report?html`<div><small>${report.scope}</small><p>${report.dependents.length} downstream records · ${report.bookingReferences.nonCancelledComponents} non-cancelled component references · ${report.bookingReferences.bookings} historically linked bookings</p><h4>Direct references</h4>${renderRows(report.direct)}<h4>Downstream dependency chain</h4>${renderRows(report.dependents)}</div>`:null}
+  </section>`;
+}
 function RelationPanel({draft,setDraft,records=[],openRelated}){
   const record=draft.record||{}, rows=(draft.relations||[]).map(normalizeRelation);
   const used=new Set(rows.filter(r=>r.active!==false).map(r=>r.relationType));
@@ -2829,7 +2859,7 @@ function RelationPanel({draft,setDraft,records=[],openRelated}){
   for(const record of incoming.aircraft||[])linked.set(`AIRCRAFT:${record.id}`,{record,reason:"Manufacturer"});
   for(const rel of incoming.relations||[]){const id=rel.source_entity_id||rel.source_record_id;const match=records.find(x=>x.id===id);if(match)linked.set(`${match.entityType}:${match.id}`,{record:match,reason:rel.relation_type})}
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
-  return html`<div><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
+  return html`<div><${InventoryImpactInspector} record=${record} openRelated=${openRelated}/><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
   ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";return html`<div className="relitem"><div className="formgrid three">
   <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
   <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
@@ -3234,7 +3264,7 @@ function AirlineDisplayEditor({record,records,update}){
     <p className="sub full">Both operating codes keep their own flight, fare and policy details. ${config.mode==="COMBINED"?"Add the combined logo and thumbnail in Media before saving.":"The existing images appear side by side."}</p>`:null}
   </div>`;
 }
-function AirlineDetailsEditor({record,update,records,relations=[],openAircraft}){
+function AirlineDetailsEditor({record,update,records,relations=[],openAircraft,inlineEvidence}){
   const [group,setGroup]=useState("before");
   const selected=AIRLINE_GROUPS.find(x=>x.id===group)||AIRLINE_GROUPS[0];
   const fields=schemaFields("AIRLINE","details").filter(f=>selected.paths.includes(f.path.split(".").pop()));
@@ -3243,7 +3273,7 @@ function AirlineDetailsEditor({record,update,records,relations=[],openAircraft})
     <div className="tabs">${AIRLINE_GROUPS.map(g=>html`<button type="button" className=${`tab ${group===g.id?"active":""}`} onClick=${()=>setGroup(g.id)}>${g.label}</button>`)}</div>
     ${group==="fleet"?html`<div className="ic-walkaround-fleet notice"><span>Use this list for fleet names. Manage aircraft scenes, movement and seat-row points in Aircraft & Cabin Studio.</span>
       ${record.id&&openAircraft?html`<button type="button" className="btn small primary" onClick=${()=>openAircraft(record.id)}>Open Aircraft & Cabin Studio</button>`:null}</div>`:null}
-    <div className="formgrid three">${group==="profile"?html`<${Field} label="IATA code" value=${record.code||""} onChange=${v=>update("code",v.toUpperCase())}/>`:null}${fields.map(field=>{const value=airlineFieldValue(record,field);const withValue={...record,details:{...(record.details||{}),[field.path.split(".").pop()]:value}};return field.path==="details.boarding"?html`<${AirlineBoardingEditor} value=${value} onChange=${v=>update(field.path,v)}/>`:field.path==="details.quickFactsJson"?html`<${AirlineQuickFactsEditor} value=${value} record=${record} onChange=${v=>update(field.path,v)}/>`:field.path==="details.baggageAllowance"?html`<${AirlineBaggageEditor} value=${value} tickets=${airlineFieldValue(record,{path:"details.ticketTypesJson"})} onChange=${v=>update(field.path,v)}/>`:field.path==="details.country"&&relations.some(r=>r.relationType==="COUNTRY"&&r.active!==false&&r.targetEntityId)?html`<${Field} label="Country (linked)" value=${value||""} disabled=${true} help="Change the country in Related inventory."/>`:field.type==="repeat"?html`<${RepeatSchemaEditor} field=${field} record=${withValue} update=${update} records=${records}/>`:html`<${SchemaScalar} field=${field} value=${value} onChange=${v=>update(field.path,v)} records=${records}/>`})}</div>
+    <div className="formgrid three">${group==="profile"?html`<div><${Field} label="IATA code" value=${record.code||""} onChange=${v=>update("code",v.toUpperCase())}/>${inlineEvidence?.("code")}</div>`:null}${fields.map(field=>{const value=airlineFieldValue(record,field);const withValue={...record,details:{...(record.details||{}),[field.path.split(".").pop()]:value}};const editor=field.path==="details.boarding"?html`<${AirlineBoardingEditor} value=${value} onChange=${v=>update(field.path,v)}/>`:field.path==="details.quickFactsJson"?html`<${AirlineQuickFactsEditor} value=${value} record=${record} onChange=${v=>update(field.path,v)}/>`:field.path==="details.baggageAllowance"?html`<${AirlineBaggageEditor} value=${value} tickets=${airlineFieldValue(record,{path:"details.ticketTypesJson"})} onChange=${v=>update(field.path,v)}/>`:field.path==="details.country"&&relations.some(r=>r.relationType==="COUNTRY"&&r.active!==false&&r.targetEntityId)?html`<${Field} label="Country (linked)" value=${value||""} disabled=${true} help="Change the country in Related inventory."/>`:field.type==="repeat"?html`<${RepeatSchemaEditor} field=${field} record=${withValue} update=${update} records=${records}/>`:html`<${SchemaScalar} field=${field} value=${value} onChange=${v=>update(field.path,v)} records=${records}/>`;const evidence=inlineEvidence?.(field.path);return evidence?html`<div key=${field.path} className=${field.type==="repeat"||field.type==="textarea"||["details.boarding","details.baggageAllowance"].includes(field.path)?"full":""}>${editor}${evidence}</div>`:editor})}</div>
   </div>`;
 }
 const GEOGRAPHY_GROUPS=[
@@ -3405,7 +3435,7 @@ function AirportTerminalAirlinesEditor({record,update,records}){
     ${orphaned.map(row=>html`<div className="notice warn">Terminal ${row.terminalCode} is missing or ambiguous. Clear its existing links before saving or restore the terminal identifier. <button type="button" className="btn small danger" onClick=${()=>setAirlines(row.terminalCode,[])}>Clear links</button></div>`)}
   </div>`;
 }
-function ExplicitSchemaEditor({type,section,record,update,records}){
+function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence}){
   const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path));
   const groups=groupedInventoryFields(type,section,fields);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
@@ -3417,9 +3447,9 @@ function ExplicitSchemaEditor({type,section,record,update,records}){
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
     </div>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>type==="AIRPORT"&&field.path==="details.terminalAirlineAssignments"?html`<${AirportTerminalAirlinesEditor} key=${field.path} record=${record} update=${update} records=${records}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
+      <div className="formgrid three">${active.fields.map(field=>{const editor=type==="AIRPORT"&&field.path==="details.terminalAirlineAssignments"?html`<${AirportTerminalAirlinesEditor} key=${field.path} record=${record} update=${update} records=${records}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
-        :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`)}</div>
+        :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`;const evidence=inlineEvidence?.(field.path);return evidence?html`<div key=${field.path} className=${field.type==="repeat"||field.type==="textarea"||field.path==="details.terminal"?"full":""}>${editor}${evidence}</div>`:editor})}</div>
     </fieldset>
   </div>`;
 }
@@ -4037,6 +4067,37 @@ function InventoryReadiness({record,baseline,requirements=[],catalog,verificatio
     ${SELLABLE.has(record.entityType)?html`<div><b>Sales settings</b><span>${record.operations?.requestOnly?"Request only":record.operations?.bookingAvailable?"Booking enabled in record — availability not checked":"Booking disabled"}</span></div>`:null}
   </section>`;
 }
+// Restore only explicit staff editorial SEO fields. No status, relation,
+// provider, reservation, commercial or server-owned evidence restoration.
+function restoreInventoryEditorialField(draft,change){
+  const key={"seo.title":"seoTitle","seo.description":"seoDescription"}[change?.path];
+  if(!key||typeof change.before!=="string")return draft;
+  const rows=(draft.localizedContent||[]).map(normalizeLocalized);
+  const index=rows.findIndex(row=>row.language==="EN");
+  if(index<0)rows.push(normalizeLocalized({language:"EN",[key]:change.before}));
+  else rows[index]={...rows[index],[key]:change.before};
+  return {...draft,localizedContent:rows,record:{...draft.record,seo:{...draft.record.seo,[key==="seoTitle"?"title":"description"]:change.before}}};
+}
+function InventoryRecordHistory({recordId,onRestore}){
+  const [events,setEvents]=useState([]),[state,setState]=useState("idle"),[error,setError]=useState("");
+  const requestVersion=useRef(0);
+  useEffect(()=>()=>{requestVersion.current++},[recordId]);
+  async function load(){
+    if(!recordId)return;
+    const version=++requestVersion.current;setState("loading");setError("");
+    try{const result=await request("INVENTORY_V9_GET_AUDIT",{entityId:recordId,limit:100});if(result?.ok!==true||!Array.isArray(result.audit))throw Error("Record history unavailable.");if(version===requestVersion.current){setEvents(result.audit);setState("loaded")}}
+    catch(e){if(version===requestVersion.current){setError(e.message);setState("error")}}
+  }
+  const display=v=>v===null?"Not set":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="string"?v:"Not recorded";
+  return html`<section className="smartgroup full"><div className="paneltitle"><span>Record change history</span><button type="button" className="btn small" disabled=${!recordId||state==="loading"} onClick=${load}>${state==="loading"?"Loading…":"Load / refresh history"}</button></div>
+    <small>Only recorded changes are shown. Older audit events may not have field-level values.</small>
+    ${error?html`<div className="notice bad" role="alert">${employeeErrorMessage(error)}</div>`:null}
+    ${state==="loaded"&&!events.length?html`<div className="notice">No recorded events.</div>`:null}
+    ${events.map(event=>html`<details key=${event.id} className="smartobject"><summary>${text(event.timestamp).slice(0,19).replace("T"," ")} UTC · ${employeeAuditAction(event.eventType)} · ${event.agentName||"Not recorded"}</summary>
+      <p>${employeeAuditMessage(event.message)}</p>
+      ${Array.isArray(event.payload?.fieldChanges)&&event.payload.fieldChanges.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Before</th><th>After</th>${onRestore?html`<th>Action</th>`:null}</tr></thead><tbody>${event.payload.fieldChanges.map(change=>html`<tr><td>${change.path}</td><td>${display(change.before)}</td><td>${display(change.after)}</td>${onRestore?html`<td>${["seo.title","seo.description"].includes(change.path)&&typeof change.before==="string"?html`<button className="btn small" onClick=${()=>{if(confirm("Use this earlier English SEO value in the current draft? Review the changed draft before saving."))onRestore(change)}}>Restore to draft</button>`:null}</td>`:null}</tr>`)}</tbody></table></div>`:html`<small>No field values recorded for this event.</small>`}</details>`)}
+  </section>`;
+}
 function InventoryDraftPreview({draft,languages=["EN"]}){
   const [language,setLanguage]=useState("EN");
   const record=draft.record||{},localized=(draft.localizedContent||[]).map(normalizeLocalized);
@@ -4065,7 +4126,7 @@ function InventoryDraftPreview({draft,languages=["EN"]}){
 function InlineVerification({record,baseline,path,openEvidence}){
   const state=verificationDraftState(record,baseline,path);
   const entry=record.publication?.fieldVerification?.[path];
-  return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
+  return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}${state==="VERIFIED"&&entry?.sourceType?" · "+prettyKey(entry.sourceType):""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
 }
 function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirements=[],saved,value,onChange}){
   const states=Object.fromEntries(fields.map(path=>[path,verificationDraftState(record,baseline,path)]));
@@ -4079,7 +4140,38 @@ function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirement
     ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
-function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,openRelated}){
+// IC-01: recovery is deliberately memory-only and staff-identity scoped.
+// Never persist private inventory data or evidence to browser storage.
+function inventoryDraftKey(record){
+  return record?.id&&record.updatedAt?record.entityType+":"+record.id:"";
+}
+function inventoryDraftCompatible(entry,baseline){
+  return !!entry&&entry.revision===baseline.record.updatedAt&&entry.baseline===JSON.stringify(baseline);
+}
+function useInventoryDraftRecovery(store,draft,baseline,setDraft,translationReview,setTranslationReview,resetVerification){
+  const key=inventoryDraftKey(baseline.current.record);
+  const ownerStore=useRef(store);
+  const [candidate,setCandidate]=useState(()=>key?store?.get(key)||null:null);
+  const sameSession=ownerStore.current===store;
+  const compatible=sameSession&&candidate&&inventoryDraftCompatible(candidate,baseline.current);
+  useEffect(()=>{
+    if(!sameSession||!store||!key||candidate)return;
+    if(JSON.stringify(draft)===JSON.stringify(baseline.current)&&!Object.values(translationReview).some(Boolean)){store.delete(key);return}
+    store.set(key,{revision:baseline.current.record.updatedAt,baseline:JSON.stringify(baseline.current),draft:clone(draft),translationReview:clone(translationReview)});
+  },[store,key,draft,translationReview,candidate]);
+  function restore(){
+    if(!sameSession||!candidate||!inventoryDraftCompatible(candidate,baseline.current))return;
+    setDraft(clone(candidate.draft));setTranslationReview(clone(candidate.translationReview||{}));resetVerification();setCandidate(null);
+  }
+  function discard(){if(sameSession&&key)store?.delete(key);setCandidate(null)}
+  function saved(){if(sameSession&&key)store?.delete(key);setCandidate(null)}
+  return {candidate:sameSession?candidate:null,compatible,restore,discard,saved};
+}
+function InventoryDraftRecoveryNotice({recovery}){
+  if(!recovery.candidate)return null;
+  return html`<div className="notice warn"><b>Unsaved edits from this staff session</b><p>${recovery.compatible?"The saved record is unchanged. Restore the previous draft, including translation review flags. Verification attestations must be entered again.":"The saved record or linked data has changed. This older draft cannot safely be restored over the current record."}</p><div className="toolbar">${recovery.compatible?html`<button className="btn small" onClick=${()=>{if(confirm("Replace current unsaved edits with the recovered draft?"))recovery.restore()}}>Restore draft</button>`:null}<button className="btn small" onClick=${recovery.discard}>Discard old draft</button></div></div>`;
+}
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -4089,6 +4181,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const [verification,setVerification]=useState(null);
   const [validation,setValidation]=useState(null);
   const initialDraft=useRef(draft);
+  const recovery=useInventoryDraftRecovery(draftStore,draft,initialDraft,setDraft,translationReview,setTranslationReview,()=>{setVerification(null);setValidation(null)});
   const [evidenceFocus,setEvidenceFocus]=useState("");
   function openEvidence(path){setEvidenceFocus(path);setTab("publishing")}
   const inlineEvidence=path=>(verificationFields[draft.record.entityType]||[]).includes(path)?html`<${InlineVerification} record=${draft.record} baseline=${initialDraft.current.record} path=${path} openEvidence=${openEvidence}/>`:null;
@@ -4154,6 +4247,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       payload.reparentChildren=moved;
       if(verification)payload.verification=verification;
       payload.record.status=status;
+      if(mode==="unpublish"){payload.record.status="HIDDEN";payload.record.customerVisible=false;}
       if(mode==="publish"||mode==="validate")payload.record.customerVisible=!STAFF_REFERENCE_TYPES.has(rec.entityType)&&!["SUPPLIER","BRAND","AIRLINE_GROUP"].includes(rec.entityType);
       payload.record.details={...(payload.record.details||{})};
       for(const key of ["logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets"])delete payload.record.details[key];
@@ -4168,13 +4262,15 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         if(check?.valid!==true){setTab("publishing");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Save this version with the selected visibility? This does not release inventory for sale."))return;
       }
+      if(mode==="unpublish"&&!await confirmInventoryImpact(initialDraft.current.record,"Unpublish and save pending edits to"))return;
+      if(inventoryImpactNeeded(initialDraft.current.record,payload.record)&&mode!=="unpublish"&&!(await confirmInventoryImpact(initialDraft.current.record,"Save identity or location changes for")))return;
       const result=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(result?.ok!==true||!result?.bundle?.record?.id)throw new Error("The record could not be saved.");
       const saved=result?.bundle?.record||result?.record||payload.record;
       const savedMedia=result?.bundle?.media||payload.media||[];
       let assetUsageFailed=false;
       for(const m of savedMedia){const assetId=m?.payload?.assetId||m?.assetId;if(assetId&&saved?.id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId,system:"Inventory Control",recordType:saved.entityType||rec.entityType,recordId:saved.id,usageRole:m.role||m.media_type||"MEDIA",fieldName:"inventory_media_assets"})}catch(_){assetUsageFailed=true}}
-      onSaved(result);setToast(assetUsageFailed?"Record saved; one or more asset usage links could not be registered.":"Record saved.",assetUsageFailed);onClose();
+      recovery.saved();onSaved(result);const warnings=[...(result.warnings||[]),...(assetUsageFailed?["One or more asset usage links could not be registered."]:[])];setToast(warnings.length?"Record saved. "+warnings.join(" "):"Record saved.",warnings.length>0);onClose();
     }catch(e){setToast(e.message,true)}finally{setBusy("")}
   }
 
@@ -4184,8 +4280,8 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
   const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true}
-    actions=${html`<button className="btn small" onClick=${()=>save(rec.status==="PUBLISHED"&&initialDraft.current.record.status!=="PUBLISHED"?"REVIEW":rec.status||"DRAFT")}>Save changes</button><button className="btn small" onClick=${()=>save("PUBLISHED","validate")}>Validate publication</button><button className="btn small cyan" onClick=${()=>save("PUBLISHED","publish")}>Review & publish</button>`}> 
-    <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
+    actions=${html`<button className="btn small" onClick=${()=>save(rec.status==="PUBLISHED"&&initialDraft.current.record.status!=="PUBLISHED"?"REVIEW":rec.status||"DRAFT")}>Save changes</button><button className="btn small" onClick=${()=>save("PUBLISHED","validate")}>Validate publication</button><button className="btn small cyan" onClick=${()=>save("PUBLISHED","publish")}>Review & publish</button>${initialDraft.current.record.id&&initialDraft.current.record.status==="PUBLISHED"?html`<button className="btn small" onClick=${()=>save("HIDDEN","unpublish")}>Unpublish</button>`:null}`}> 
+    <${InventoryDraftRecoveryNotice} recovery=${recovery}/><${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     ${tab==="preview"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:null}
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
@@ -4193,7 +4289,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Field} label="Record type" value=${rec.entityType} disabled=${true}/>
       ${rec.entityType!=="AIRLINE"?html`<div><${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>${inlineEvidence("code")}</div>`:null}
       <div><${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
-      ${legalParents.length?html`<${Field} label="Explore parent" value=${rec.parentEntityId} onChange=${setParent} type="select" options=${[{value:"",label:"Choose parent"},...parentOptions]} help="Choose the closest containing place. Leave optional levels out when they do not apply."/>`:null}
+      ${legalParents.length?html`<div><${Field} label="Explore parent" value=${rec.parentEntityId} onChange=${setParent} type="select" options=${[{value:"",label:"Choose parent"},...parentOptions]} help="Choose the closest containing place. Leave optional levels out when they do not apply."/>${inlineEvidence("parentEntityId")}</div>`:null}
       ${movable.length?html`<details className="field full"><summary>Move existing children here (${moved.length} selected)</summary><small>Selected records move here when you save. Each record keeps its own children.</small><div className="ic-child-options">${movable.map(item=>html`<label key=${item.id}><input type="checkbox" checked=${moved.includes(item.id)} onChange=${event=>{const checked=event.target.checked;setDraft(old=>({...old,reparentChildren:checked?[...moved,item.id]:moved.filter(id=>id!==item.id)}))}}/> ${item.name} · ${prettyKey(item.entityType)}</label>`)}</div></details>`:null}
       <${Field} label="URL Slug" value=${rec.slug} onChange=${v=>update("slug",v)} help="Leave blank to generate from the title."/>
       <${Field} label="Public ID" value=${rec.publicId} onChange=${()=>{}} disabled=${true} help=${rec.id?"Assigned by SKANDI TRAVELS.":"Assigned when the record is saved."}/>
@@ -4204,7 +4300,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/>
     </div>`:null}
     ${tab==="details"?html`<div>
-      <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} record=${rec} update=${update} records=${refs} relations=${relations} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} key=${tab} type=${rec.entityType} section="details" record=${rec} update=${update} records=${refs}/>`}</div>
+      <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" record=${rec} update=${update} records=${refs}/>`}</div>
       ${rec.entityType==="AIRPORT"?html`<${TransferCoverageInspector} record=${rec} records=${refs} openRelated=${openRelated}/>`:null}
       <${StoredInventoryFields} title="Additional saved fields" value=${rec.details} exclude=${detailKnown} onChange=${v=>setSection("details",v)}/>
     </div>`:null}
@@ -4235,7 +4331,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       </div>
     </div>`:null}
     ${tab==="media"?html`<${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>`:null}
-    ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Unsaved changes in this editor will be discarded."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
+    ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-record edits may be recovered in this staff session if the saved bundle is unchanged. New records are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
     ${tab==="catalog"?html`<div className="formgrid three">
       <${Field} label="Website Placement" type="select" options=${[{value:"NONE",label:"None"},{value:"SKANDI_COLLECTION",label:"SKANDI Collection"},...(["SUPPLIER","AIRLINE"].includes(rec.entityType)?[{value:"SKANDI_PARTNER",label:"SKANDI Partner"}]:[])]} value=${catalog.catalogType||"NONE"} onChange=${v=>setCatalog("catalogType",v)}/>
       <${Field} label="SKANDI Collection Level" type="select" options=${[{value:"",label:"None"},...(["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()}))),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${hotelTierForDisplay("",catalog.partnerTier)} onChange=${v=>setCatalog("partnerTier",v)}/>
@@ -4252,7 +4348,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
-      <${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+      <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous SEO value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -4370,7 +4466,7 @@ function BulkSupplierReconciliation({boot,setBusy,setToast}){
     ${reviews.length?html`<button className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Apply ${approved.length} approved refresh(es)</button>`:null}
   </div>`;
 }
-function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft}){
+function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft,draftStore}){
   const typeOptions=[["HOTEL","Hotels"],["AIRLINE","Airlines"],["AIRPORT","Airports"],["DESTINATION","Destinations / Cities"],["AIRCRAFT","Aircraft reference"]];
   const [mode,setMode]=useState("collection");
   const [resourceType,setResourceType]=useState(()=>typeOptions.some(([type])=>type===initialResource)?initialResource:"HOTEL");
@@ -4524,7 +4620,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
     </${Modal}>`:null}
 
 
-    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} draftStore=${draftStore} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
 
 
     ${rateEdit?html`<${Modal} title=${rateEdit.id?"Edit Negotiated Hotel Rate":"Create Negotiated Hotel Rate"} onClose=${()=>{setRateEdit(null);setRateLookupResults([])}} actions=${html`<button className="btn" onClick=${()=>{setRateEdit(null);setRateLookupResults([])}}>Cancel</button><button className="btn primary" onClick=${saveRate}>${rateEdit.id?"Save Changes":"Create Rate"}</button>`}><div className="formgrid three"><${Field} label="Display name" value=${rateEdit.displayName} onChange=${v=>setRateEdit(x=>({...x,displayName:v}))}/><${Field} label="Rate access code (RAC)" value=${rateEdit.rateAccessCode} disabled=${Boolean(rateEdit.id)} onChange=${v=>setRateEdit(x=>({...x,rateAccessCode:v.toUpperCase()}))} help=${rateEdit.id?"The rate access code cannot be changed after creation.":"Provided by the hotel/chain."}/><${Field} label="Scope" type="select" value=${rateEdit.scope} options=${[{value:"accommodations",label:"Specific accommodations"},{value:"chain",label:"Hotel chain"}]} onChange=${v=>setRateEdit(x=>({...x,scope:v,chainId:v==="chain"?x.chainId:"",accommodationIds:v==="accommodations"?x.accommodationIds:[]}))}/></div>
@@ -4535,7 +4631,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
 }
 
 
-function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target,openRelated}){
+function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target,openRelated,draftStore}){
   const type=masterFilter;
   const setType=next=>{setMasterFilter(next);if(next==="HOTEL")setView("property")};
   useEffect(()=>{if(type==="HOTEL")setView("property")},[type,setView]);
@@ -4560,8 +4656,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
   }
   async function archived(r,e){
     e.stopPropagation();if(r.entityType==="HOTEL"){setView("property");return}
-    if(!confirm(`Archive ${r.name}?`))return;
-    try{setBusy("Archiving record…");await request("INVENTORY_V9_ARCHIVE_RECORD",{id:r.id,entityType:r.entityType});setToast("Record archived.")}catch(err){setToast(err.message,true)}finally{setBusy("")}
+    try{setBusy("Checking archive impact…");if(!(await confirmInventoryImpact(r,"Archive")))return;setBusy("Archiving record…");const result=await request("INVENTORY_V9_ARCHIVE_RECORD",{id:r.id,entityType:r.entityType});if(result?.ok!==true)throw Error("Record archive was not confirmed.");setToast("Record archived.")}catch(err){setToast(err.message,true)}finally{setBusy("")}
   }
   function startCreate(){
     if(type==="HOTEL"){setView("property");return}
@@ -4595,7 +4690,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -5026,6 +5121,9 @@ function inventoryIssueGroups(issues={}){
     {title:"Hotel catalog placement mismatch",rows:issues.catalogMismatches||[]},
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
     {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
+    {title:"Airport terminal assignments not recorded",rows:issues.terminalAssignmentsMissing||[]},
+    {title:"Translations missing or changed",rows:issues.translationReviewRequired||[]},
+    {title:"English localized source not recorded",rows:issues.translationSourceMissing||[]},
     {title:"Cabin seat mismatches",rows:issues.cabinSeatMismatches||[],type:"AIRCRAFT",section:"cabins"},
     {title:"Aircraft without cabins",rows:issues.aircraftWithoutCabins||[],type:"AIRCRAFT",section:"cabins"},
     {title:"Aircraft without views",rows:issues.aircraftWithoutViews||[],type:"AIRCRAFT",section:"walkaround"},
@@ -5038,6 +5136,19 @@ function openInventoryIssue(group,row,openRecord){
   openRecord({id:row.id,type,name:row.name,section:row.section||group.section||(type==="HOTEL"?"CMS":"media")});
 }
 
+function QualityIssueGroup({group,openRecord}){
+  const [page,setPage]=useState(1);
+  const size=50,total=group.rows.length,pages=Math.max(1,Math.ceil(total/size)),current=Math.min(page,pages);
+  return html`<div className="card panel"><div className="paneltitle"><span>${group.title}</span><span className="pill">${total}</span></div>
+    ${total?html`<div className="tablewrap"><table className="table"><tbody>
+      ${group.rows.slice((current-1)*size,current*size).map(row=>html`<tr key=${row.id}>${Object.entries(row).filter(([key])=>key!=="section").slice(0,7).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}<td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${"Review "+(row.name||row.code||"record")}>Review</button></td></tr>`)}
+    </tbody></table></div><${Pagination} page=${current} totalPages=${pages} total=${total} pageSize=${size} onPage=${setPage}/>`:html`<div className="empty">No issues found.</div>`}
+  </div>`;
+}
+function LanguageReadinessSummary({report}){
+  if(!report)return null;
+  return html`<section className="card panel"><div className="paneltitle">Published inventory · translation readiness</div><p className="sub">${report.records} published records inspected; ${report.noEnglish} without recorded English localized source. Counts are individual English-source fields, not records. Untracked or manually edited text is not presumed incorrect.</p><div className="tablewrap"><table className="table"><thead><tr><th>Language</th><th>Current</th><th>Missing</th><th>Changed</th><th>Untracked</th><th>Edited</th></tr></thead><tbody>${Object.entries(report.totals||{}).map(([code,row])=>html`<tr key=${code}><td>${code}</td><td>${row.current}</td><td>${row.missing}</td><td>${row.changed}</td><td>${row.untracked}</td><td>${row.edited}</td></tr>`)}</tbody></table></div></section>`;
+}
 function Quality({report:q,loading,error,run,openRecord}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
@@ -5048,14 +5159,7 @@ function Quality({report:q,loading,error,run,openRecord}){
       <div className="notice">${q.aircraftSync?.missing?`${q.aircraftSync.missing} aircraft records need attention.`:"Aircraft records are up to date."}</div>
       </div>`:null}
     </div>
-    ${q?inventoryIssueGroups(q.issues).map(group=>html`<div className="card panel" key=${group.title}>
-      <div className="paneltitle"><span>${group.title}</span><span className="pill">${group.rows.length}</span></div>
-      ${group.rows.length?html`<div className="tablewrap"><table className="table"><tbody>
-        ${group.rows.slice(0,100).map(row=>html`<tr key=${row.id}>${Object.entries(row).slice(0,6).map(([key,value])=>html`<td key=${key}><b>${prettyKey(key)}</b><br/>${text(value)}</td>`)}
-          <td><button className="btn small" type="button" onClick=${()=>openInventoryIssue(group,row,openRecord)} aria-label=${`Review ${row.name||row.code||"record"}`}>Review</button></td>
-        </tr>`)}
-      </tbody></table></div>`:html`<div className="empty">No issues found.</div>`}
-    </div>`):null}
+    ${q?html`<${LanguageReadinessSummary} report=${q.languageReadiness}/>${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>` )}`:null}
   </div>`
 }
 
@@ -5275,7 +5379,7 @@ function RoomOccupancyEditor({room,onChange}){
   ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
   </div>`;
 }
-function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated}){
+function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
     if(Array.isArray(next.record.details?.sellingRooms)){
@@ -5285,6 +5389,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   });
   const savedMedia=useRef(JSON.stringify(draft.media));
   const savedRecord=useRef(clone(draft.record));
+  const savedDraft=useRef(clone(draft));
   const [validation,setValidation]=useState(null);
   const [evidenceFocus,setEvidenceFocus]=useState("");
   function openEvidence(path){setEvidenceFocus(path);setTab("AUDIT")}
@@ -5294,6 +5399,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
   const [verification,setVerification]=useState(null);
+  const recovery=useInventoryDraftRecovery(draftStore,draft,savedDraft,setDraft,translationReview,setTranslationReview,()=>{setVerification(null);setValidation(null)});
 
   const [auditRows,setAuditRows]=useState([]);
   const [auditError,setAuditError]=useState("");
@@ -5394,8 +5500,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   function updateMap(roomId,channelId,key,value){const i=mappings.findIndex(x=>x.roomId===roomId&&x.channelId===channelId);const newMap=i<0?{roomId,channelId,roomCode:"",rateCode:"",[key]:value}:{...mappings[i],[key]:value};setDetails("mappings",i<0?[...mappings,newMap]:mappings.map((x,j)=>i===j?newMap:x))}
   async function archiveProperty(){
     if(!rec.id||rec.status==="ARCHIVED")return;
-    if(!confirm(`Archive property ${rec.name||rec.code||rec.id}? This removes it from active and customer-visible inventory. Review the related inventory and existing bookings first.`))return;
     try{
+      setBusy("Checking archive impact…");if(!(await confirmInventoryImpact(savedRecord.current,"Archive")))return;
       setBusy("Archiving property…");
       const result=await request("INVENTORY_V9_ARCHIVE_RECORD",{id:rec.id,entityType:"HOTEL"});
       if(result?.ok!==true)throw new Error("The property could not be archived.");
@@ -5418,23 +5524,26 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       for(const key of ["logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets"])delete payload.record.details[key];
       if(!payload.catalog)payload.catalog={catalogType:"NONE",partnerTier:"",searchable:false,featured:false,homepageFeatured:false,searchPriority:100,searchKeywords:[],marketCodes:["ALL"],salesChannels:["WEB"],active:true};
       if(mode==="save"&&payload.record.status==="PUBLISHED"&&savedRecord.current.status!=="PUBLISHED")payload.record.status="REVIEW";
-      if(mode!=="save"){
+      if(mode==="unpublish"){payload.record.status="HIDDEN";payload.record.customerVisible=false;}
+      if(mode==="validate"||mode==="publish"){
         payload.record.status="PUBLISHED";payload.record.customerVisible=true;
         const check=await request("INVENTORY_V9_VALIDATE_BUNDLE",{bundle:payload});
         setValidation(check);
         if(check?.valid!==true){setTab("AUDIT");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Publish this property? Booking availability and catalog search remain separate."))return;
       }
+      if(mode==="unpublish"&&!await confirmInventoryImpact(savedRecord.current,"Unpublish and save pending edits to"))return;
+      if(inventoryImpactNeeded(savedRecord.current,payload.record)&&mode!=="unpublish"&&!(await confirmInventoryImpact(savedRecord.current,"Save identity or location changes for")))return;
       const response=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(response?.ok!==true||!response?.bundle?.record?.id)throw new Error("The property could not be saved.");
       const saved=response.bundle;
-      savedMedia.current=JSON.stringify(saved.media);
+      recovery.saved();savedDraft.current=clone(saved);savedMedia.current=JSON.stringify(saved.media);
       savedRecord.current=clone(saved.record);let assetUsageFailed=false;
       for(const m of saved.media||[]){const id=m?.payload?.assetId||m?.assetId;if(id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId:id,system:"Inventory Control",recordType:"HOTEL",recordId:saved.record.id,usageRole:m.role||"MEDIA",fieldName:"inventory_media_assets"})}catch(err){assetUsageFailed=true}}
       setDraft(clone(saved));
       setVerification(null);
       setValidation(null);
-      setToast(assetUsageFailed?"Property saved; asset usage registration failed.":"Property saved.",assetUsageFailed);
+      const warnings=[...(response.warnings||[]),...(assetUsageFailed?["Asset usage registration failed."]:[])];setToast(warnings.length?"Property saved. "+warnings.join(" "):"Property saved.",warnings.length>0);
       await onSaved?.(saved.record);
     }catch(err){setToast(err.message||"Property save failed.",true)}finally{setBusy("")}
   }
@@ -5484,7 +5593,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${PDSection} title="Related inventory">
       <div><${Field} label="Explore parent" type="select" options=${geoOptions} value=${rec.parentEntityId||""} onChange=${setGeoParent}
         help="Choose the closest area, city, region, state or country for this property."/>${inlineEvidence("parentEntityId")}</div>
-      <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]} openRelated=${openRelated?row=>{if(confirm("Open related record? Unsaved property changes will be discarded."))openRelated({id:row.id,type:row.entityType})}:undefined}/></${PDSection}>
+      <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-property edits may be recovered in this staff session if the saved bundle is unchanged. New properties are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/></${PDSection}>
     <${PDSection} title="SKANDI Transfer"><${TransferCoverageInspector} record=${rec} records=${boot.records||[]} openRelated=${openRelated}/></${PDSection}>
     <${PDSection} title="Facilities & Ratings">
       <div className="formgrid four"><div><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/>${inlineEvidence("details.officialStarRating")}</div><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><${PDField} label="Guest Rating" type="number" value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/><${PDField} label="Review Count" type="number" value=${d.reviewCount??""} onChange=${v=>setDetails("reviewCount",v)}/></div>
@@ -5494,7 +5603,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     </${PDSection}>
     <${PDSection} title="Policies & Operational Facts">
       <div className="formgrid three"><div><${PDField} label="Check-in Time" type="time" value=${d.checkinTime||""} onChange=${v=>setDetails("checkinTime",v)}/>${inlineEvidence("details.checkinTime")}</div><div><${PDField} label="Check-out Time" type="time" value=${d.checkoutTime||""} onChange=${v=>setDetails("checkoutTime",v)}/>${inlineEvidence("details.checkoutTime")}</div><${PDField} label="Min Age" type="number" value=${d.minimumCheckinAge??""} onChange=${v=>setDetails("minimumCheckinAge",v)}/></div>
-      <div className="formgrid three"><${BoardPlanSelector} value=${d.boardOptions} onChange=${v=>setDetails("boardOptions",v)}/><${PDField} label="Pets Allowed" type="select" options=${[{value:"",label:"Not specified"},{value:"true",label:"Yes"},{value:"false",label:"No"}]} value=${typeof d.petsAllowed==="boolean"?String(d.petsAllowed):""} onChange=${v=>setDetails("petsAllowed",v===""?null:v==="true")}/><${PDField} label="Smoking Policy" type="select" options=${ENUM.smokingPolicy} value=${d.smokingPolicy||""} onChange=${v=>setDetails("smokingPolicy",v)}/></div>
+      <div className="formgrid three"><div><${BoardPlanSelector} value=${d.boardOptions} onChange=${v=>setDetails("boardOptions",v)}/>${inlineEvidence("details.boardOptions")}</div><${PDField} label="Pets Allowed" type="select" options=${[{value:"",label:"Not specified"},{value:"true",label:"Yes"},{value:"false",label:"No"}]} value=${typeof d.petsAllowed==="boolean"?String(d.petsAllowed):""} onChange=${v=>setDetails("petsAllowed",v===""?null:v==="true")}/><${PDField} label="Smoking Policy" type="select" options=${ENUM.smokingPolicy} value=${d.smokingPolicy||""} onChange=${v=>setDetails("smokingPolicy",v)}/></div>
       <div className="smartgroup" style=${{marginTop:"12px"}}><div className="smarttitle"><span>Hotel Facts</span><button className="btn small" onClick=${()=>appendDetailRow("facts",{label:"",value:""})}>+ APPEND FACT</button></div>
         ${facts.length?html`<div className="smartlist">${facts.map((f,i)=>html`<div className="smartrow"><div className="formgrid"><${PDField} label="Label" value=${f.label||""} onChange=${v=>editDetailRow("facts",i,"label",v)}/><${PDField} label="Value" value=${f.value||""} onChange=${v=>editDetailRow("facts",i,"value",v)}/></div><button className="btn small danger" onClick=${()=>dropDetailRow("facts",i)}>DROP</button></div>`)}</div>`:html`<div className="empty">No operational facts assigned.</div>`}
       </div>
@@ -5503,7 +5612,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       <div className="formgrid three"><${Toggle} label="Active" value=${rec.active!==false} onChange=${v=>update("active",v)}/><${Toggle} label="Customer Visible" value=${rec.customerVisible===true} onChange=${v=>update("customerVisible",v)}/><${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/></div>
     </${PDSection}>
   </div>`;
-  const renderRooms=()=>html`<div className="card panel">
+  const renderRooms=()=>html`<div className="card panel">${inlineEvidence("details.rooms")}
     <${HotelOccupancySimulator} rooms=${rooms}/>
     <div className="paneltitle"><span>Physical Inventory (Constraints)</span><button className="btn primary small" onClick=${()=>appendDetailRow("rooms",{id:newId(),code:"",name:"",roomType:"",bedType:"",adults:null,children:null,infants:null,maxGuests:null,sizeSqm:null,window:null})}>+ NEW PHY ROOM</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>INT Code</th><th>Bedding</th><th>ADT</th><th>CHD</th><th>INF</th><th>CAP</th><th>SQM</th><th>WIN</th><th>Actions</th></tr></thead><tbody>
@@ -5567,7 +5676,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>
 
   </div>`;
-  const renderAudit=()=>html`<div className="card panel">
+  const renderAudit=()=>html`<div className="card panel"><${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous SEO value copied to draft. Review and save normally.")}}/>
     <div className="paneltitle">Property Verification</div>
     <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} focus=${evidenceFocus} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
@@ -5575,14 +5684,14 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${x.agentName||"—"}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
   </div>`;
   return html`<div className="property-workspace" style=${{display:"flex",flexDirection:"column",height:"100%"}}>
-    <div className="top"><div><button className="btn small" onClick=${onClose} style=${{marginBottom:"8px"}}>Back to hotels</button><h1>[${rec.code||"NEW"}] ${rec.name||"New Property"}</h1></div><div className="toolbar"><div className="pd-header-status">${statusPill(status)}</div>${rec.id&&status!=="ARCHIVED"?html`<button className="btn small danger" onClick=${archiveProperty}>ARCHIVE PROPERTY</button>`:null}<button className="btn" onClick=${()=>save("save")}>Save changes</button><button className="btn" onClick=${()=>save("validate")}>Validate publication</button><button className="btn primary" onClick=${()=>save("publish")}>Review & publish</button></div></div>
-    <${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
+    <div className="top"><div><button className="btn small" onClick=${onClose} style=${{marginBottom:"8px"}}>Back to hotels</button><h1>[${rec.code||"NEW"}] ${rec.name||"New Property"}</h1></div><div className="toolbar"><div className="pd-header-status">${statusPill(status)}</div>${rec.id&&status!=="ARCHIVED"?html`<button className="btn small danger" onClick=${archiveProperty}>ARCHIVE PROPERTY</button>`:null}<button className="btn" onClick=${()=>save("save")}>Save changes</button><button className="btn" onClick=${()=>save("validate")}>Validate publication</button><button className="btn primary" onClick=${()=>save("publish")}>Review & publish</button>${savedRecord.current.id&&savedRecord.current.status==="PUBLISHED"?html`<button className="btn" onClick=${()=>save("unpublish")}>Unpublish</button>`:null}</div></div>
+    <${InventoryDraftRecoveryNotice} recovery=${recovery}/><${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     <div className="tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
     <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:renderAudit()}</div>
   </div>`;
 }
-function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated}){
+function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated,draftStore}){
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("");
   const [active,setActive]=useState(target?.bundle||null);
@@ -5596,7 +5705,7 @@ function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated}){
   const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
   async function openHotel(h){try{setBusy("Loading property…");const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});if(!result?.record||result.record.entityType!=="HOTEL")throw new Error("Hotel record was not returned from Inventory.");setActive(result)}catch(err){setToast(err.message,true)}finally{setBusy("")}}
   function createHotel(){setActive(recordBundle("HOTEL"))}
-  if(active)return html`<${PDPropertyWorkspace} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
+  if(active)return html`<${PDPropertyWorkspace} draftStore=${draftStore} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
   return html`<div className="grid">
     <div className="top"><div><div className="eyebrow">RIAINTRA / ALTEA</div><h1>Property Master Directory</h1><div className="sub">Choose a hotel to view or edit its details.</div></div><div className="toolbar"><button className="btn primary" onClick=${createHotel}>Add hotel</button></div></div>
     <div className="card panel">
@@ -5686,6 +5795,8 @@ function Overview({boot,masterFilter,openRecords,workflow}){
 
 function App(){
   const [boot,setBoot]=useState(null);
+  const staffId=boot?.session?.profile?.id||"";
+  const draftStore=useMemo(()=>staffId?new Map():null,[staffId]);
   const [view,setView]=useState("overview");
   const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
   const mainScrollRef=useRef(null);
@@ -5721,7 +5832,7 @@ function App(){
     if(!row.id||!row.type||recordOpening.current)return;
     if(row.section==="dated"&&row.type==="TRANSFER"){
       if(!boot?.records?.some(record=>record.id===row.id&&record.entityType==="TRANSFER")){setToast("Refresh Inventory Control before opening this product.",true);return;}
-      setTarget({from:view,workspace:"dated",entityId:row.id});setView("dated");return;
+      setTarget({from:view,workspace:"dated",entityId:row.id,staffId});setView("dated");return;
     }
     const workspace=row.type==="AIRCRAFT"?"aircraft":row.type==="HOTEL"?"property":"master";
     recordOpening.current=true;
@@ -5734,7 +5845,7 @@ function App(){
       if(!found?.id||found.id!==row.id)throw new Error("Inventory did not return the selected record.");
       if(workspace==="master"&&masterFilter==="HOTEL")setMasterFilter("");
       if(workspace==="aircraft")setAircraftAirline("");
-      setTarget({from:view,workspace,section:row.section,bundle});
+      setTarget({from:view,workspace,section:row.section,bundle,staffId});
       setView(workspace);
     }catch(error){setToast(error.message,true)}
     finally{recordOpening.current=false;setBusy("")}
@@ -5825,7 +5936,7 @@ function App(){
     ["Review",[["quality","Publishing & QA"],["audit","Audit"]]]
   ];
   const nav=groups.flatMap(([,items])=>items);
-  const activeTarget=target?.workspace===view?target:null;
+  const activeTarget=target?.workspace===view&&target.staffId===staffId?target:null;
   const workflow={...quality,query:workflowQuery,setQuery:setWorkflowQuery,run:runQuality,
     openQuality:()=>switchInventoryView("quality"),openRecord:openWorkflowRecord};
   const canFilter=view==="overview";
@@ -5847,9 +5958,9 @@ function App(){
       </button>`:null}<button className="btn" onClick=${refresh}>Refresh</button></div></div>
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
         view==="overview"?html`<${Overview} boot=${boot} masterFilter=${masterFilter} openRecords=${openRecords} workflow=${workflow}/>`:
-        view==="provider"?html`<${ProviderWorkspace} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
-        view==="master"?html`<${MasterRecords} key=${activeTarget?.bundle?.record?.id||"master"} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
-        view==="property"?html`<${PropertyDirector} key=${activeTarget?.bundle?.record?.id||"property"} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
+        view==="provider"?html`<${ProviderWorkspace} key=${staffId} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
+        view==="master"?html`<${MasterRecords} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"master")} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
+        view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="dated"?html`<${DatedInventory} key=${activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
