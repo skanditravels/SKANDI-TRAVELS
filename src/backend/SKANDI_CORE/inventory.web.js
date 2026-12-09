@@ -15,6 +15,7 @@ import {
   validateInventoryBundleCore,
   archiveInventoryRecordCore,
   getInventoryTransferCoverageCore,
+  getInventoryImpactCore,
   getDatedInventoryCore,
   saveDatedInventoryCore,
   deleteDatedInventoryCore,
@@ -77,6 +78,9 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_SAVED", saveInventoryBundleCore, { refreshBootstrap: true }),
   INVENTORY_V9_ARCHIVE_RECORD:
     action("INVENTORY_V9_ARCHIVED", archiveInventoryRecordCore, { refreshBootstrap: true }),
+
+  INVENTORY_V9_IMPACT:
+    action("INVENTORY_V9_IMPACT_RESULT", getInventoryImpactCore),
 
   INVENTORY_V9_TRANSFER_COVERAGE:
     action("INVENTORY_V9_TRANSFER_COVERAGE_RESULT", getInventoryTransferCoverageCore),
