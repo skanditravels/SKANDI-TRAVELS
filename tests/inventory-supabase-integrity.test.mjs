@@ -323,3 +323,43 @@ test('transfer readiness separates missing dates, blocked departures and valid d
  assert.equal(calls[0].query.service_date,'gte.2026-12-09');
  assert.ok(!calls[0].query.entity_id.includes(id(6)));
 });
+
+
+test('dated editor preserves reservations, rejects stale revisions and blocks occupied capacity reductions',async()=>{
+ const id='11111111-1111-4111-8111-111111111111',entity='22222222-2222-4222-8222-222222222222';
+ const current={id,entity_id:entity,updated_at:'2026-12-09T12:00:00.000001+00:00',service_date:'2027-01-05',inventory_type:'TRANSFER',start_time:'10:00:00',held:2,sold:3,capacity_total:10,overbooking_limit:0,status:'OPEN'};
+ const writes=[],events=[];let booked=false,conflict=false;
+ const ctx=vm.createContext({...base,qeq:v=>'eq.'+v,isUuid:v=>[id,entity].includes(v),numberOrZero:v=>Number(v)||0,bool:v=>v===true,actorId:()=>null,requireInventoryAccess:async()=>({}),select:async(table)=>table==='inventory_dated_inventory'?[current]:booked?[{id:'component'}]:[],audit:async()=>events.push('audit'),normalizeDated:v=>v,restRequest:async req=>{writes.push(req);return conflict?[]:[{...current,...req.body}]}});
+ vm.runInContext(['inventoryConcurrentEdit','datedRevisionQuery','datedIdentityChanged','datedHasBookingHistory','saveDatedInventoryCore','deleteDatedInventoryCore'].map(functionCode).join('\n'),ctx);
+ const input={id,entityId:entity,updatedAt:current.updated_at,serviceDate:current.service_date,inventoryType:'TRANSFER',startTime:'10:00',capacityTotal:12,held:2,sold:3};
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...input,updatedAt:'stale'}}),/INVENTORY_RECORD_CHANGED/);
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...input,held:0}}),/managed by reservation/);
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...input,capacityTotal:4}}),/below/);
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...input,startTime:'11:00'}}),/reservation history/);
+ await assert.rejects(()=>ctx.deleteDatedInventoryCore({id,updatedAt:current.updated_at}),/reservations or booking history/);
+ assert.equal(writes.length,0);
+ const result=await ctx.saveDatedInventoryCore({row:input});
+ assert.equal(result.ok,true);assert.equal(writes[0].query.updated_at,'eq.'+current.updated_at);
+ assert.equal(writes[0].query.held,'eq.2');assert.equal(writes[0].query.sold,'eq.3');
+ assert.equal('held' in writes[0].body,false);assert.equal('sold' in writes[0].body,false);assert.equal('available' in writes[0].body,false);
+ conflict=true;
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:input}),/INVENTORY_RECORD_CHANGED/);
+ assert.equal(events.length,1);
+ current.held=0;current.sold=0;booked=true;
+ await assert.rejects(()=>ctx.deleteDatedInventoryCore({id,updatedAt:current.updated_at}),/booking history/);
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...input,held:0,sold:0,serviceDate:'2027-01-06'}}),/reservation history/);
+ booked=false;
+ await assert.rejects(()=>ctx.deleteDatedInventoryCore({id,updatedAt:current.updated_at}),/INVENTORY_RECORD_CHANGED/);
+ assert.equal(events.length,1);
+});
+
+test('new dated inventory starts without manually minted reservations',async()=>{
+ const entity='22222222-2222-4222-8222-222222222222';const writes=[];
+ const ctx=vm.createContext({...base,isUuid:v=>v===entity,numberOrZero:v=>Number(v)||0,bool:v=>v===true,actorId:()=>null,requireInventoryAccess:async()=>({}),audit:async()=>{},normalizeDated:v=>v,restRequest:async req=>{writes.push(req);return[{id:'new',...req.body}]}});
+ vm.runInContext(functionCode('saveDatedInventoryCore'),ctx);
+ const row={entityId:entity,serviceDate:'2027-01-05',capacityTotal:20};
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...row,sold:5}}),/managed by reservation/);
+ assert.equal(writes.length,0);
+ await ctx.saveDatedInventoryCore({row});
+ assert.equal(writes[0].body.sold,0);assert.equal(writes[0].body.held,0);
+});
