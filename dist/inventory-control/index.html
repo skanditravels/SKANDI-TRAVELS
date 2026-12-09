@@ -4083,8 +4083,8 @@ function translationFieldState(source,target,field){
   if(!hasLocalizedText(target[field]))return "MISSING";
   const snapshot=target.content?.translationReviewSource?.[field];
   if(snapshot===undefined)return "UNTRACKED";
-  if(JSON.stringify(snapshot.source)!==JSON.stringify(source[field]))return "CHANGED";
-  return JSON.stringify(snapshot.target)===JSON.stringify(target[field])?"CURRENT":"EDITED";
+  if(JSON.stringify(snapshot.target)!==JSON.stringify(target[field]))return "EDITED";
+  return JSON.stringify(snapshot.source)===JSON.stringify(source[field])?"CURRENT":"CHANGED";
 }
 function inventoryTranslationInput(source,existing,fillMissing){
   return Object.fromEntries(TRANSLATABLE_FIELDS.filter(field=>
@@ -5463,7 +5463,69 @@ function LanguageReadinessSummary({report}){
     ${(report.categories||[]).map(category=>html`<details className="smartobject" key=${category.type}><summary>${prettyKey(category.type)} · ${category.records} records · ${category.noEnglish} without English source</summary>${countsTable(category.totals)}</details>`)}
   </section>`;
 }
-function Quality({report:q,loading,error,run,openRecord}){
+function BulkInventoryTranslation({records=[]}){
+  const [term,setTerm]=useState("");
+  const [language,setLanguage]=useState("SV");
+  const [selected,setSelected]=useState([]);
+  const [results,setResults]=useState([]);
+  const [approved,setApproved]=useState([]);
+  const [running,setRunning]=useState(false);
+  const pending=useRef(false);
+  const visible=records.filter(row=>row.active!==false&&row.status!=="ARCHIVED"&&
+    [row.name,row.code,LABEL[row.entityType]].join(" ").toLowerCase().includes(term.trim().toLowerCase())).slice(0,40);
+  function invalidate(){setResults([]);setApproved([])}
+  async function preview(){
+    if(pending.current||!selected.length)return;
+    pending.current=true;setRunning(true);invalidate();
+    const rows=[];
+    try{
+      for(const record of selected){
+        try{
+          const result=await request("INVENTORY_V9_TRANSLATE_BATCH_PREVIEW",{id:record.id,entityType:record.entityType,language});
+          if(result?.ok!==true||!Array.isArray(result.fields))throw Error("Could not prepare translation.");
+          rows.push({record,result,state:result.fields.length?"Review":"No eligible fields"});
+        }catch(error){rows.push({record,state:"Preview failed",error:employeeErrorMessage(error.message)});}
+        setResults([...rows]);
+      }
+    }finally{pending.current=false;setRunning(false)}
+  }
+  async function apply(){
+    if(pending.current||!approved.length||!confirm("Save the selected, reviewed translations?"))return;
+    pending.current=true;setRunning(true);
+    const rows=[...results];
+    try{
+      for(const [i,row] of rows.entries()){
+        if(row.state!=="Review"||!approved.includes(row.record.id))continue;
+        const {record,result}=row;
+        try{
+          const changed=await request("INVENTORY_V9_TRANSLATE_BATCH_APPLY",{id:record.id,entityType:record.entityType,language,
+            revision:result.revision,proposed:result.proposed,approved:true});
+          if(changed?.ok!==true||changed.fields!==result.fields.length)throw Error("The save could not be confirmed.");
+          rows[i]={...row,state:"Saved"};
+        }catch(error){rows[i]={...row,state:"Save failed",error:employeeErrorMessage(error.message)};}
+        setResults([...rows]);
+      }
+    }finally{pending.current=false;setApproved([]);setRunning(false)}
+  }
+  return html`<details className="card panel"><summary><b>Bulk translation review</b></summary>
+    <p className="sub">Preview missing or changed English-source fields. Existing untracked and manually edited translations are kept.</p>
+    <div className="formgrid"><${Field} label="Find inventory for translation" value=${term} onChange=${setTerm}/><${Field} label="Translate to" type="select" value=${language} options=${["SV","NO","DA","FI"]} disabled=${running} onChange=${value=>{setLanguage(value);invalidate()}}/></div>
+    <div className="ic-child-options">${visible.map(record=>html`<label key=${record.id}><input type="checkbox" checked=${selected.some(row=>row.id===record.id)} disabled=${running||selected.length>=8&&!selected.some(row=>row.id===record.id)}
+      onChange=${event=>{setSelected(old=>event.target.checked?[...old,record]:old.filter(row=>row.id!==record.id));invalidate()}}/> ${record.name} · ${record.code}</label>`)}</div>
+    <div className="toolbar"><small>${selected.length} of 8 records selected</small><button type="button" className="btn small" disabled=${running||!selected.length} onClick=${preview}>Preview translations</button></div>
+    ${running?html`<p role="status">Processing selected records…</p>`:null}
+    ${results.map(({record,result,state,error})=>html`<div className="smartobject" key=${record.id}>
+      <div className="paneltitle"><span>${record.name}</span><small>${state}</small></div>
+      ${result?.fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>English source</th><th>Current ${language}</th><th>Proposed ${language}</th></tr></thead><tbody>
+        ${result.fields.map(row=>html`<tr key=${row.field}><td>${prettyKey(row.field)}</td><td>${supplierReviewValue(row.source)}</td><td>${supplierReviewValue(row.before)}</td><td>${supplierReviewValue(result.proposed[row.field])}</td></tr>`)}
+      </tbody></table></div>`:null}
+      ${error?html`<div role="alert" className="notice warn">${error}</div>`:null}
+      ${state==="Review"?html`<label><input type="checkbox" disabled=${running} checked=${approved.includes(record.id)} onChange=${event=>setApproved(old=>event.target.checked?[...old,record.id]:old.filter(id=>id!==record.id))}/> Approve these translated fields</label>`:null}
+    </div>`)}
+    ${results.length?html`<button type="button" className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Save approved translations</button>`:null}
+  </details>`;
+}
+function Quality({report:q,loading,error,run,openRecord,boot}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
       ${loading?html`<p role="status">Checking inventory…</p>`:null}
@@ -5473,6 +5535,7 @@ function Quality({report:q,loading,error,run,openRecord}){
       <div className="notice">${q.aircraftSync?.missing?`${q.aircraftSync.missing} aircraft records need attention.`:"Aircraft records are up to date."}</div>
       </div>`:null}
     </div>
+    ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records}/>`:null}
     ${q?html`<${LanguageReadinessSummary} report=${q.languageReadiness}/>${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>` )}`:null}
   </div>`
 }
@@ -6306,7 +6369,7 @@ function App(){
         view==="dated"?html`<${DatedInventory} key=${activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="aircraft"?html`<${AircraftStudio} key=${activeTarget?.bundle?.aircraft?.id||"aircraft"} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
-        view==="quality"?html`<${Quality} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
+        view==="quality"?html`<${Quality} boot=${boot} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
         html`<${Audit} setBusy=${setBusy} setToast=${setToast}/>`}
     </main></div>
     ${busy?html`<div className="loading"><div className="loaderbox">${busy}</div></div>`:null}
