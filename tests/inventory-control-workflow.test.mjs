@@ -200,3 +200,17 @@ test('IC-02/08 terminal and translation findings retain their actual record dest
  const opened=[];for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,x=>opened.push(x.section));
  assert.deepEqual(opened,['details','CMS','content']);
 });
+
+
+test('IC-01 selected historical SEO restoration changes draft only and leaves protected data untouched',()=>{
+ const ctx=loadDeclarations(ui,['normalizeLocalized','restoreInventoryEditorialField'],{text});
+ const draft={record:{id:'h',status:'PUBLISHED',seo:{title:'New',description:'Keep'},commercial:{currency:'SEK'},publication:{fieldVerification:{name:{digest:'x'}}}},localizedContent:[{language:'EN',seoTitle:'New',title:'Hotel'},{language:'SV',seoTitle:'Swedish'}]};
+ const restored=ctx.restoreInventoryEditorialField(draft,{path:'seo.title',before:'Old'});
+ assert.equal(restored.record.seo.title,'Old');
+ assert.equal(restored.localizedContent[0].seoTitle,'Old');
+ assert.equal(restored.localizedContent[1].seoTitle,'Swedish');
+ assert.equal(restored.record.seo.description,'Keep');
+ assert.deepEqual(plain(restored.record.publication),draft.record.publication);
+ assert.equal(draft.record.seo.title,'New');
+ assert.equal(ctx.restoreInventoryEditorialField(draft,{path:'status',before:'HIDDEN'}),draft);
+});
