@@ -90,6 +90,7 @@ Object.assign(TI_COPY,{
   "SKANDI Transfer":{EN:"SKANDI Transfer",SV:"SKANDI Transfer",NO:"SKANDI Transfer",DA:"SKANDI Transfer",FI:"SKANDI Transfer"},
   "Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking.":{EN:"Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking.",SV:"Utforska förbokningsbara transferalternativ. Bekräfta tjänst, datum och exakta mötesinstruktioner i din bokning.",NO:"Utforsk forhåndsbestilte transportalternativer. Bekreft tjenesten, datoen og de nøyaktige møteinstruksjonene i bestillingen din.",DA:"Se muligheder for forudbestilt transfer. Bekræft tjenesten, datoen og de nøjagtige mødeinstruktioner i din reservation.",FI:"Tutustu ennakkoon järjestettäviin kuljetuksiin. Varmista palvelu, päivämäärä ja tarkat tapaamisohjeet varauksestasi."},
   "Meeting point":{EN:"Meeting point",SV:"Mötesplats",NO:"Møtested",DA:"Mødested",FI:"Tapaamispaikka"},
+  "Transfer information is temporarily unavailable.":{EN:"Transfer information is temporarily unavailable.",SV:"Transferinformationen är tillfälligt otillgänglig.",NO:"Transferinformasjon er midlertidig utilgjengelig.",DA:"Transferinformationen er midlertidigt utilgængelig.",FI:"Kuljetustiedot eivät ole tilapäisesti saatavilla."},
   "View transfer guide":{EN:"View transfer guide",SV:"Visa transferinformation",NO:"Se transferinformasjon",DA:"Se transferinformation",FI:"Katso kuljetusohjeet"}
 });
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
@@ -1035,6 +1036,7 @@ function tiSetSwedaviaLanguage(value){
 }
 
 function skandiTransferGuideHtml(item){
+  if(item.skandiTransferDiscoveryAvailable===false)return guideCard(t("SKANDI Transfer"),'<p class="ti-guide-copy">'+esc(t("Transfer information is temporarily unavailable."))+'</p>');
   const links=arr(item.skandiTransfers).filter(row=>text(row?.id)&&text(row?.title)).map(row=>{
     const path="/travel-info?"+new URLSearchParams({section:"transfers",item:text(row.id)});
     return '<li><div><button type="button" data-detail-path="'+esc(path)+'" aria-label="'+esc(t("View transfer guide")+": "+row.title)+'"><strong>'+esc(row.title)+'</strong> '+icon("arrow")+'</button>'+(row.meetingPoint?'<p class="ti-guide-copy"><strong>'+esc(t("Meeting point"))+': </strong>'+esc(row.meetingPoint)+'</p>':"")+'</div></li>';
@@ -1045,7 +1047,7 @@ function skandiTransferGuideHtml(item){
 function airportRelatedHtml(x,a){
   const commerce=obj(tiAirportContext(x)?.commerce);
   const groups=[
-    ["Airport transfers","TRANSFER",arr(commerce.transferOffers)],
+    ["Airport transfers","TRANSFER",arr(commerce.transferOffers).filter(row=>!arr(a.skandiTransfers).some(service=>service.id&&[row?.id,row?.publicId].some(id=>String(id||"")===String(service.id))))],
     ["Nearby hotels","HOTEL",arr(commerce.hotels)],
     ["Tours & activities","EXPERIENCE",arr(commerce.tours)],
     ["Explore the destination","DESTINATION",[...arr(commerce.destinations),...tiAirportList(a.destinationAds)]]
