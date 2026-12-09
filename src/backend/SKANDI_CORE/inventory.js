@@ -14,7 +14,7 @@ import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
-import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence } from "backend/SKANDI_CORE/inventoryFieldVerification";
+import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -1338,6 +1338,12 @@ function canonicalCollectionTier(catalog={}){
   return ["SELECT","SIGNATURE","EXCELSIOR"].includes(normalized)?normalized:"";
 }
 
+async function currentCatalogForBundle(record){
+  const type=upper(record.entityType,40),id=clean(record.id,100);
+  const query=REFERENCE_TYPES.has(type)?{target_record_type:qeq(type),target_record_id:qeq(id)}:{target_entity_id:qeq(id)};
+  const rows=await select("inventory_catalog_entries",{select:"*",...query,limit:"50"});
+  return rows[0]?normalizeCatalog(rows[0]):null;
+}
 async function syncMasterChildren(session,record,bundle){
   const entityId=clean(record.id,80);
   if(Array.isArray(bundle.localizedContent)){
@@ -1381,7 +1387,7 @@ async function syncMasterChildren(session,record,bundle){
     const rows=bundle.relations.map((x,i)=>relationBody(record,x,i)).filter(Boolean);
     if(rows.length)await restRequest({table:"inventory_entity_relations",method:"POST",body:rows,prefer:"return=representation"});
   }
-  const catalog=await saveCatalog(session,record,bundle.catalog);
+  const catalog=bundle.catalog===undefined?await currentCatalogForBundle(record):await saveCatalog(session,record,bundle.catalog);
   // The catalog owns merchandising; the master trigger intentionally clears the
   // legacy merchandising columns. Preserve the customer-facing tier in details.
   const featured=catalog?.featured===true||catalog?.homepageFeatured===true;
@@ -1402,7 +1408,7 @@ async function syncReferenceChildren(session,record,bundle){
     const rows=bundle.relations.map((x,i)=>relationBody(record,x,i)).filter(Boolean);
     if(rows.length)await restRequest({table:"inventory_entity_relations",method:"POST",body:rows,prefer:"return=representation"});
   }
-  const catalog=await saveCatalog(session,record,bundle.catalog);
+  const catalog=bundle.catalog===undefined?await currentCatalogForBundle(record):await saveCatalog(session,record,bundle.catalog);
   const patch={
     ...(Array.isArray(bundle.localizedContent)?{localized_content:bundle.localizedContent}:{}),
     featured:catalog?.featured===true||catalog?.homepageFeatured===true,
@@ -1551,7 +1557,7 @@ function applyVehicleReferenceDefaults(record,model){
   if(type==="TRANSFER"&&typeof m.vehicleType==="string"&&m.vehicleType.trim())inheritMissing(d,m,["vehicleType"]);
   return {...record,details:d};
 }
-async function savePrimary(session,bundle,referenceBase,existingMedia,previousPrimary){
+async function savePrimary(session,bundle,referenceBase,existingMedia,previousPrimary,{validateOnly=false,onWrite=()=>{}}={}){
   let r=object(bundle.record);const type=upper(r.entityType||r.entity_type,40);
   if(type==="TRANSFER"&&upper(r.source,120)==="SKANDI"&&Array.isArray(bundle.relations)){
     const linked=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="VEHICLE_MODEL"&&row.active!==false);
@@ -1563,14 +1569,27 @@ async function savePrimary(session,bundle,referenceBase,existingMedia,previousPr
   if(MASTER_TYPES.has(type)){
     let canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,existingMedia);
     canonical=applyFieldVerification(canonical,previousPrimary,bundle.verification);
-    enforcePublicationEvidence(canonical,previousPrimary);
+    if(type==="HOTEL"&&bundle.catalog){
+      const tier=canonicalCollectionTier(bundle.catalog);
+      // Existing legacy-only tiers are retained until explicitly reconciled.
+      // A real catalog placement, or a deliberate empty tier, is authoritative.
+      if(tier)canonical.details={...canonical.details,skandiTier:tier};
+      else if(bundle.catalog.catalogType!=="SKANDI_COLLECTION"&&(bundle.record.details?.skandiTier===""||bundle.catalog.clearLegacyTier===true))canonical.details={...canonical.details,skandiTier:""};
+    }
+    try{enforcePublicationEvidence(canonical,previousPrimary)}catch(error){error.publicMessage=error.message;throw error;}
     await assertUniqueMaster(canonical);await assertNoHierarchyCycle(canonical);
     const id=clean(canonical.id,80),body=masterBody(canonical,session);
+    if(validateOnly)return canonical;
     if(id){
-      const saved=(await restRequest({table:"inventory_master_entities",method:"PATCH",query:{id:qeq(id)},body,prefer:"return=representation"}))?.[0];
-      return normalizeMaster(saved||{...body,id});
+      if(!previousPrimary?.id)throw inventoryConcurrentEdit();
+      const query={id:qeq(id),...(previousPrimary.updated_at?{updated_at:qeq(previousPrimary.updated_at)}:{})};
+      onWrite();
+      const saved=(await restRequest({table:"inventory_master_entities",method:"PATCH",query,body,prefer:"return=representation"}))?.[0];
+      if(!saved)throw inventoryConcurrentEdit();
+      return normalizeMaster(saved);
     }
     body.created_by_agent_user_id=actorId(session);
+    onWrite();
     const saved=(await restRequest({table:"inventory_master_entities",method:"POST",body,prefer:"return=representation"}))?.[0];
     if(!saved?.id)throw new Error("INVENTORY_CREATE_FAILED");
     return normalizeMaster(saved);
@@ -1595,18 +1614,18 @@ async function savePrimary(session,bundle,referenceBase,existingMedia,previousPr
         Object.assign(body,airlineLegacyPatch(object(record.details),exists||{}));
       }else Object.assign(body,airportGuidePatch(object(record.details),exists||{}));
       if(exists){
-        const query={ID:qeq(id),...(isAirline&&exists.updated_at?{updated_at:qeq(exists.updated_at)}:{})};
+        if(validateOnly)return record;
+        const query={ID:qeq(id),...(exists.updated_at?{updated_at:qeq(exists.updated_at)}:{})};
+        onWrite();
         const saved=(await restRequest({table,method:"PATCH",query,body,prefer:"return=representation"}))?.[0];
-        if(!saved&&query.updated_at){
-          const error=new Error("INVENTORY_AIRLINE_RECORD_CHANGED");
-          error.publicMessage="This airline was updated while your changes were being saved. Reopen the record and try again.";
-          throw error;
-        }
+        if(!saved)throw inventoryConcurrentEdit();
         return isAirline?normalizeAirline(saved||{...body,ID:id}):normalizeAirport(saved||{...body,ID:id});
       }
     }
     if(isAirline){body.ID=id||randomUUID();Object.assign(body,airlineLegacyPatch(object(record.details),{}));}
     else Object.assign(body,airportGuidePatch(object(record.details),{}));
+    if(validateOnly)return record;
+    onWrite();
     const saved=(await restRequest({table,method:"POST",body,prefer:"return=representation"}))?.[0];
     if(!saved?.ID)throw new Error("INVENTORY_CREATE_FAILED");
     return isAirline?normalizeAirline(saved):normalizeAirport(saved);
@@ -1636,7 +1655,23 @@ function applyInventoryVerification(record,previous,request,session){
   }
   return {...record,publication};
 }
-export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={}){
+function inventoryConcurrentEdit(){
+  const error=new Error("INVENTORY_RECORD_CHANGED");
+  error.publicMessage="This record changed after it was opened. Copy your unsaved edits, reopen the record, and review the latest values before saving.";
+  return error;
+}
+export async function validateInventoryBundleCore(input={}){
+  // Separate dispatch action: older backends must reject this, never interpret it as SAVE.
+  try{return await saveInventoryBundleCore(input,{validateOnly:true})}
+  catch(error){
+    const message=error.publicMessage||String(error.message||"");
+    // Validation errors are authored in the server validators. Do not disclose raw
+    // REST/database responses or technical failure details.
+    const safe=error.publicMessage||(/^(Choose |Enter |Before public publication|Every new|An active|The rate plan|Complete the room|Distribution mappings|Only one|A record cannot|Use a valid|Use a 24-hour|Describe |Provide |Staff reference records|Hotel rate plan|Stay limits|Minimum stay|Room |Latitude |Longitude )/.test(message)&&message.length<=600?message:null);
+    return {ok:false,valid:false,errors:[safe||"The record did not pass validation. Check required fields, links, catalog placement and verification evidence."],code:error.message==="INVENTORY_RECORD_CHANGED"?"INVENTORY_RECORD_CHANGED":undefined};
+  }
+}
+export async function saveInventoryBundleCore(input={},{supplierRefresh=false,validateOnly=false}={}){
   const session=await requireInventoryAccess({write:true});
   const bundle=object(input.bundle||input);
   const type=upper(bundle?.record?.entityType||bundle?.record?.entity_type,40);
@@ -1647,6 +1682,12 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
   const rollback=await snapshotBundleForRollback(bundle.record);
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
+  if(bundle.record.id&&(!previous||(!supplierRefresh&&bundle.record.updatedAt&&previous.updated_at&&bundle.record.updatedAt!==previous.updated_at)))throw inventoryConcurrentEdit();
+  // Omitted catalog means unchanged; explicit NONE is removal. Preserve legacy
+  // hotel tiers unless a staff member deliberately reconciles them.
+  if(type==="HOTEL"&&bundle.catalog&&canonicalCollectionTier(normalizeCatalog(rollback.catalog?.[0]||{}))&&upper(bundle.catalog.catalogType,80)==="NONE"){
+    bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
+  }
   validateInventoryFields(bundle.record,previous||{});
   if(type==="AIRPORT"){
     const details=object(bundle.record.details),prior=airportGuideDetails(previous||{});
@@ -1693,12 +1734,13 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
     }:record};
     if(Array.isArray(bundle.media))validated.media=await resolveReferenceMediaRows(previous||{},bundle.media);
   }
-  let record=null,reparentUncertain=false;
+  let record=null,reparentUncertain=false,writeStarted=false;
 
   try{
     // One public server operation owns the complete save. If a later child/catalog
     // write fails, the previous state is restored before the error returns.
-    record=await savePrimary(session,validated,isReference?previous:null,isReference?previous?.media_assets:rollback.media,previous);
+    record=await savePrimary(session,validated,isReference?previous:null,isReference?previous?.media_assets:rollback.media,previous,{validateOnly,onWrite:()=>{writeStarted=true}});
+    if(validateOnly)return{ok:true,valid:true,publication:{status:record.status,customerVisible:record.customerVisible===true},warnings:["Record and publication validation passed. Asset, child-write and operational availability checks still apply when saving."]};
     const normalizedBundle={...validated,record};
     const catalog=MASTER_TYPES.has(type)
       ? await syncMasterChildren(session,record,normalizedBundle)
@@ -1730,7 +1772,9 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false}={
       error.publicMessage="The parent record was saved. Reopen it to confirm which children moved before trying again.";
       throw error;
     }
-    if(!record&&error?.message==="INVENTORY_AIRLINE_RECORD_CHANGED")throw error;
+    // Validation and failed optimistic checks occur before any accepted write.
+    // Do not restore a snapshot over another employee's newer changes.
+    if(validateOnly||!writeStarted||(!record&&["INVENTORY_AIRLINE_RECORD_CHANGED","INVENTORY_RECORD_CHANGED"].includes(error?.message)))throw error;
     const restored=await compensateBundleSave(rollback,record);
     await audit(session,restored?"INVENTORY_BUNDLE_ROLLED_BACK":"INVENTORY_BUNDLE_RESTORE_FAILED",record?.sourceTable||type,record?.id||rollback?.id||null,
       restored?`Inventory save was rolled back: ${clean(error?.message||error,500)}`:"Inventory save failed and restoration could not be confirmed.",{type});
@@ -2486,7 +2530,8 @@ export async function getCabinNormalizationPreviewCore(){
 export async function getInventoryAuditCore(input={}){
   await requireInventoryAccess();
   const limit=Math.min(500,Math.max(1,Number(input.limit)||200));
-  const rows=await select("master_inventory_audit",{select:"*",order:"created_at.desc",limit:String(limit)});
+  const entityId=clean(input.entityId,100);
+  const rows=await select("master_inventory_audit",{select:"*",...(entityId?{entity_id:qeq(entityId)}:{}),order:"created_at.desc",limit:String(limit)});
   return{ok:true,audit:rows.map(r=>({
     id:r.id,timestamp:r.created_at,eventType:r.event_type,domain:r.domain,entityTable:r.entity_table,
     entityId:r.entity_id,productKey:r.product_key,flightNumber:r.flight_number,classCode:r.class_code,
@@ -2503,7 +2548,7 @@ export async function getInventoryQualityCore(){
     select("travel_info_aircraft_hotspots",{select:"*",active:"eq.true",limit:"5000"}),
     select("travel_info_aircraft_walk_scenes",{select:"*",active:"eq.true",limit:"3000"}),
     select("travel_info_aircraft_scene_hotspots",{select:"*",active:"eq.true",limit:"5000"}),
-    select("inventory_canonical_entities_v",{select:"*",limit:"3000"}),
+    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,parent_entity_id,collection_type,partner_tier,searchable,source_table,details,publication,media,relations",order:"id.asc",limit:"250"}),
     catalogRows()
   ]);
   const sums=new Map(),counts=new Map();
@@ -2512,10 +2557,22 @@ export async function getInventoryQualityCore(){
   const noCabins=aircraft.filter(a=>!counts.get(clean(a.id,80)));
   const noViews=aircraft.filter(a=>!views.some(v=>clean(v.aircraft_id,80)===clean(a.id,80)));
   const publicNoMedia=canonical.map(normalizeCanonical).filter(r=>r.active&&r.customerVisible&&r.status==="PUBLISHED"&&["HOTEL","CITY","DESTINATION","AREA"].includes(r.entityType)&&!r.media.length);
+  const records=canonical.map(normalizeCanonical).filter(r=>r.active&&r.status!=="ARCHIVED");
+  const findings=r=>({id:r.id,type:r.entityType,code:r.code,name:r.name});
+  const verificationRequired=records.flatMap(r=>{
+    if(!SELLABLE_TYPES.has(r.entityType)||!["REVIEW","PUBLISHED"].includes(r.status))return [];
+    const states=fieldVerificationState(r,r.publication?.fieldVerification);
+    const missing=requiredPublicationFields(r.entityType).filter(group=>!group.some(path=>states[path]==="VERIFIED")).map(group=>group.join(" or "));
+    return missing.length?[{...findings(r),issue:missing.join(", "),section:r.entityType==="HOTEL"?"AUDIT":"publishing"}]:[];
+  });
+  const catalogMismatches=records.filter(r=>r.entityType==="HOTEL"&&["SELECT","SIGNATURE","EXCELSIOR"].includes(upper(r.details?.skandiTier,80))&&canonicalCollectionTier({catalogType:r.collectionType,partnerTier:r.partnerTier})!==upper(r.details.skandiTier,80)).map(r=>({...findings(r),issue:"Hotel tier and active catalog placement differ",section:"MASTER"}));
+  const knownIds=new Set(canonical.map(r=>String(r.id)));
+  const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"relations"}));
   return{
     ok:true,generatedAt:now(),aircraftSync:syncHealth(airlines,aircraft),
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
+      verificationRequired,catalogMismatches,missingParents,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       aircraftWithoutViews:noViews.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
