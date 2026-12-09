@@ -677,3 +677,11 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .ic-field-evidence .needs-review{color:inherit}
 .ic-evidence-focus{outline:2px solid currentColor;outline-offset:-2px}
 @media(max-width:600px){.ic-readiness,.ic-attention-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.ic-readiness .btn{white-space:normal}.ic-preview-image{max-height:230px}}
+
+/* P2/P3 editorial media placement inspection */
+.ic-media-inspector{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin:10px 0}
+.ic-media-inspector>.smartobject{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
+.ic-placement-image{display:block;width:100%;object-fit:cover;background:var(--bg);border:1px solid var(--line2)}
+.ic-placement-image.desktop{aspect-ratio:16/9}
+.ic-placement-image.mobile{aspect-ratio:4/5;max-width:180px;margin:0 auto}
+.ic-relationship-links{display:grid;gap:6px;margin:8px 0}
