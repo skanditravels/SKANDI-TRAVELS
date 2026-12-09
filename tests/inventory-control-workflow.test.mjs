@@ -127,3 +127,37 @@ test('inline verification invalidates changed values and handles unknown facts',
  assert.equal(verificationDraftState({...baseline,details:{checkinTime:'14:00'}},baseline,'details.checkinTime'),'CHANGED — REVIEW');
  assert.equal(verificationDraftState({...baseline,details:{}},baseline,'details.checkinTime'),'MISSING');
 });
+
+
+test('occupancy simulator never treats unknown limits as approval',()=>{
+ const {occupancyResult}=loadDeclarations(ui,['occupancyResult'],{});
+ const party={adults:2,children:1,infants:0};
+ assert.equal(occupancyResult({maxGuests:2},party).state,'NO');
+ assert.equal(occupancyResult({maxGuests:4,adults:2},party).state,'UNKNOWN');
+ assert.equal(occupancyResult({maxGuests:4,adults:2,children:2},party).state,'REVIEW');
+ assert.equal(occupancyResult({maxGuests:4,adults:2,children:2,occupancyCombinations:[party]},party).state,'YES');
+ assert.equal(occupancyResult({maxGuests:4,occupancyCombinations:[{adults:2,children:0,infants:0}]},party).state,'NO');
+});
+
+test('distribution readiness requires a complete linked room, channel and active rate plan',()=>{
+ const {hotelDistributionReadiness}=loadDeclarations(ui,['hotelDistributionReadiness'],{sellingRoomKey:row=>row.id||row.code||''});
+ const details={rooms:[{id:'room',name:'Twin',maxGuests:2}],sellingRooms:[{id:'sell',name:'Twin selling',physId:'room'}],channels:[{id:'channel',provider:'DUFFEL',propId:'supplier-id'}],mappings:[{roomId:'sell',channelId:'channel',roomCode:'RM',rateCode:'RT'}]};
+ const commercial={hotelRatePlans:[{code:'BB',sellingRoomId:'sell',channelId:'channel',board:'BB',flexibility:'SUPPLIER_TERMS',active:true}]};
+ assert.equal(hotelDistributionReadiness(details,commercial)[0].reasons.length,0);
+ assert.ok(hotelDistributionReadiness({...details,channels:[{...details.channels[0],active:false}]},commercial)[0].reasons.length);
+ assert.ok(hotelDistributionReadiness({...details,mappings:[]},commercial)[0].reasons.length);
+ assert.ok(hotelDistributionReadiness({...details,rooms:[]},commercial)[0].reasons.length);
+});
+
+test('translation refresh targets missing and changed English fields, not untracked or manually edited translations',()=>{
+ const ctx=loadDeclarations(ui,['TRANSLATABLE_FIELDS','hasLocalizedText','translationFieldState','inventoryTranslationInput','mergeInventoryTranslation'],{});
+ const source={title:'New name',shortDescription:'Short',fullDescription:'Full',seoTitle:'SEO'};
+ const existing={title:'Old translated name',shortDescription:'Manual copy',fullDescription:'Manual updated copy',content:{translationReviewSource:{title:{source:'Old name',target:'Old translated name'},fullDescription:{source:'Full',target:'Old translated copy'}}}};
+ assert.equal(ctx.translationFieldState(source,existing,'title'),'CHANGED');
+ assert.equal(ctx.translationFieldState(source,existing,'shortDescription'),'UNTRACKED');
+ assert.equal(ctx.translationFieldState(source,existing,'fullDescription'),'EDITED');
+ assert.deepEqual(plain(ctx.inventoryTranslationInput(source,existing,'changed')),{title:'New name',seoTitle:'SEO'});
+ const result=ctx.mergeInventoryTranslation(existing,{title:'New name',seoTitle:'SEO'},{title:'New translated name',seoTitle:'Translated SEO'},'changed');
+ assert.equal(result.title,'New translated name');
+ assert.equal(result.shortDescription,'Manual copy');
+});
