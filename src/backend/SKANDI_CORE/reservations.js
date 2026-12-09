@@ -988,7 +988,7 @@ export async function addReservationInventoryComponentCore(input={}){
     functionName:"inventory_altea_add_component_v9",
     body:{p_booking_id:input.bookingId,p_entity_id:input.entityId,
       p_dated_inventory_id:isUuid(input.datedInventoryId)?input.datedInventoryId:null,
-      p_quantity:Math.max(1,Math.min(99,Number(input.quantity||1))),p_agent_user_id:actor(session)}
+      p_quantity:quantity,p_agent_user_id:actor(session)}
   });
   const component=Array.isArray(result)?result[0]:result;
   if(!component?.id||component.booking_id!==input.bookingId||!matchesInventorySelection(component,input.entityId,datedId,quantity))throw new Error("Reservation response differs from the requested selection. Refresh the booking before retrying.");
@@ -1001,11 +1001,27 @@ export async function releaseReservationInventoryComponentCore(input={}){
   if(upper(c.supplier)!=="SKANDI")throw new Error("SUPPLIER_COMPONENT_MUST_BE_SERVICED_EXTERNALLY");
   if(obj(c.payload).datedInventoryId&&!isUuid(obj(c.payload).datedInventoryId))throw new Error("DATED_INVENTORY_REFERENCE_INVALID");
   if(obj(c.payload).datedInventoryId&&obj(c.payload).source!=="INVENTORY_CONTROL_V9_12")throw new Error("Inventory reservation ownership requires reconciliation before release.");
+  // Already released rows are idempotent. A legacy CANCELLED row may still
+  // have stranded capacity; do not infer that another decrement is safe.
+  if(upper(c.status,80)==="REMOVED")return{ok:true,component:c,alreadyReleased:true};
+  if(["CANCELLED","CANCELED"].includes(upper(c.status,80))&&inventoryManagedComponent(c))throw new Error("Cancelled inventory requires capacity reconciliation before further servicing.");
+  const datedId=obj(c.payload).datedInventoryId;
+  if(datedId){
+    const dated=(await select("inventory_dated_inventory",{select:"id,entity_id,sold",id:qeq(datedId),limit:"1"}))[0];
+    if(!dated||dated.entity_id!==c.source_entity_id||!Number.isInteger(Number(c.quantity))||Number(c.quantity)<1||Number(dated.sold)<Number(c.quantity)){
+      // A parallel release may have finished since the first read.
+      const latest=await componentRow(c.id);
+      if(upper(latest?.status,80)==="REMOVED")return{ok:true,component:latest,alreadyReleased:true};
+      throw new Error("Reservation capacity does not reconcile with the selected component. Review the departure before releasing it.");
+    }
+  }
   const result=await rpcRequest({
     functionName:"inventory_altea_release_component_v9",
     body:{p_component_id:input.componentId,p_agent_user_id:actor(session)}
   });
-  return{ok:true,component:Array.isArray(result)?result[0]:result};
+  const released=Array.isArray(result)?result[0]:result;
+  if(released?.id!==c.id||upper(released.status,80)!=="REMOVED")throw new Error("Release was not confirmed. Refresh the booking before retrying.");
+  return{ok:true,component:released};
 }
 export async function getReservationInventoryStatusCore(input={}){
   await requireReservationsAccessCore();
