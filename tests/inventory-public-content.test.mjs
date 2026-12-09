@@ -308,7 +308,8 @@ test('Travel Info only discovers eligible published SKANDI transfers with matchi
 test('SKANDI transfer card links to existing transfer guide and does not claim availability',async()=>{
  const js=await source('skandi-embeds/travel-info/skandi-travel-info.js');
  const tree=parse(js,{ecmaVersion:'latest',sourceType:'module'});
- const node=tree.body.find(n=>n.type==='FunctionDeclaration'&&n.id.name==='skandiTransferGuideHtml');
+ const find=node=>{if(!node||typeof node!=='object')return undefined;if(node.type==='FunctionDeclaration'&&node.id?.name==='skandiTransferGuideHtml')return node;for(const value of Object.values(node)){for(const item of Array.isArray(value)?value:[value]){const hit=find(item);if(hit)return hit}}};
+ const node=find(tree);
  assert.ok(node);
  const context=vm.createContext({arr:v=>Array.isArray(v)?v:[],text:v=>String(v??'').trim(),esc:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),t:v=>v,URLSearchParams,icon:()=>'',guideCard:(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>'});
  vm.runInContext(js.slice(node.start,node.end),context);
