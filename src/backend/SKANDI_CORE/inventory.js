@@ -13,7 +13,7 @@ import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, r
 import { inventorySearchPriority } from "backend/SKANDI_CORE/inventoryRanking";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
-import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
+import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks } from "backend/SKANDI_CORE/hotelRatePlans";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
@@ -1683,7 +1683,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   const rollback=await snapshotBundleForRollback(bundle.record);
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
-  if(bundle.record.id&&(!previous||(!supplierRefresh&&bundle.record.updatedAt&&previous.updated_at&&bundle.record.updatedAt!==previous.updated_at)))throw inventoryConcurrentEdit();
+  if(bundle.record.id&&(!previous||(bundle.record.updatedAt&&previous.updated_at&&bundle.record.updatedAt!==previous.updated_at)))throw inventoryConcurrentEdit();
   // Omitted catalog means unchanged; explicit NONE is removal. Preserve legacy
   // hotel tiers unless a staff member deliberately reconciles them.
   if(type==="HOTEL"&&bundle.catalog&&rollback.catalog?.some(row=>canonicalCollectionTier(normalizeCatalog(row)))&&upper(bundle.catalog.catalogType,80)==="NONE"){
@@ -1878,7 +1878,7 @@ function providerDetails(type,resource,current={}){
     const location=object(resource.location),address=object(location.address);
     return{
       ...existing,
-      address:{...address,...object(existing.address)},
+      address:typeof existing.address==="string"&&existing.address.trim()?existing.address:{...address,...object(existing.address)},
       latitude:existing.latitude??location.latitude,
       longitude:existing.longitude??location.longitude,
       rating:existing.rating??resource.rating,
@@ -1971,7 +1971,7 @@ function mergeProviderIntoExisting(bundle,type,resource,raw){
     record,
     localizedContent:array(bundle.localizedContent),
     relations:array(bundle.relations),
-    catalog:defaultProviderCatalog(bundle.catalog||null)
+    catalog:bundle.catalog||{catalogType:"NONE"}
   };
 }
 function providerSuggestedFields(type,resource){
@@ -2142,6 +2142,56 @@ export async function archiveInventoryRecordCore(input={}){
   return{ok:true,id,type};
 }
 
+// Staff-only coverage inspection. Same airport + destination/area conjunction
+// used by ALTEA package matching; no offer, fare or availability is generated.
+export async function getInventoryTransferCoverageCore(input={}){
+  await requireInventoryAccess();
+  const type=upper(input.entityType,40),id=clean(input.id,100);
+  if(!["HOTEL","AIRPORT"].includes(type)||!id)throw new Error("INVENTORY_RECORD_TYPE_UNSUPPORTED");
+  const locations=new Set();
+  let airportId=type==="AIRPORT"?id:clean(input.airportId,100);
+  if(type==="HOTEL"){
+    const hotel=(await select("inventory_master_entities",{select:"id,entity_type,parent_entity_id,details",id:qeq(id),limit:"1"}))[0];
+    if(!hotel||hotel.entity_type!=="HOTEL")throw new Error("INVENTORY_RECORD_NOT_FOUND");
+    const d=object(hotel.details);
+    if(!airportId)airportId=clean(d.nearestAirportId,100);
+    for(const value of [d.areaId,d.destinationId,hotel.parent_entity_id])if(isUuid(value))locations.add(value);
+    const visited=new Set();
+    for(let parent=hotel.parent_entity_id;isUuid(parent)&&!visited.has(parent)&&visited.size<6;){
+      visited.add(parent);
+      const row=(await select("inventory_master_entities",{select:"id,entity_type,parent_entity_id",id:qeq(parent),limit:"1"}))[0];
+      if(!row||!["AREA","CITY","DESTINATION"].includes(row.entity_type))break;
+      locations.add(row.id);parent=row.parent_entity_id;
+    }
+  }
+  if(!airportId)return{ok:true,items:[],reason:"Select an airport to inspect saved hotel coverage."};
+  const airport=await resolveCanonicalReference(airportId,["AIRPORT"]);
+  if(!airport||airport.entityType!=="AIRPORT"||!airport.active)return{ok:true,items:[],reason:"The selected airport is not an active inventory reference."};
+  const code=upper(airport.code,8);
+  if(!/^[A-Z]{3}$/.test(code))return{ok:true,items:[],reason:"The airport has no valid IATA code."};
+  const transfers=await selectAllPaged("inventory_master_entities",{select:"id,code,name,entity_type,status,active,customer_visible,altea_visible,source,parent_entity_id,details,operations",entity_type:"eq.TRANSFER",active:"eq.true",order:"id.asc",limit:"2000"});
+  const items=transfers.flatMap(t=>{
+    const d=object(t.details),o=object(t.operations);
+    const airportMatches=upper(d.airportIata,8)===code;
+    const referenceMatches=String(d.airportId||"")===airport.id;
+    if(!airportMatches&&!referenceMatches)return [];
+    const target=String(d.areaId||d.destinationId||"").trim();
+    const geographicMatch=type==="AIRPORT"||locations.has(target);
+    if(!geographicMatch)return [];
+    const reasons=[];
+    if(!airportMatches||(d.airportId&&!referenceMatches))reasons.push("Airport IATA/reference mismatch");
+    if(!target)reasons.push("Missing destination or area");
+    if(t.status!=="PUBLISHED")reasons.push("Not published");
+    if(!t.customer_visible)reasons.push("Customer hidden");
+    if(!t.altea_visible)reasons.push("ALTEA hidden");
+    if(o.bookingAvailable!==true)reasons.push("Booking disabled");
+    if(o.requestOnly===true)reasons.push("Request only");
+    if(!d.meetingPoint)reasons.push("Meeting point missing");
+    if(!["INBOUND","ROUNDTRIP"].includes(upper(d.direction,40)))reasons.push("Not an inbound service");
+    return [{id:t.id,type:"TRANSFER",code:t.code,name:t.name,status:t.status,source:t.source,meetingPoint:clean(d.meetingPoint,1000),direction:d.direction||"",reasons}];
+  });
+  return {ok:true,airport:{id:airport.id,code,name:airport.name},items,truncated:transfers.length>=2000,reason:items.length?"":"No saved transfer matches the airport and applicable geography."};
+}
 export async function getDatedInventoryCore(input={}){
   await requireInventoryAccess();
   const entityId=clean(input.entityId,80);
@@ -2158,10 +2208,10 @@ export async function saveDatedInventoryCore(input={}){
   if(input.proposal!=null){
     if(id||input.proposal.confirmed!==true)throw new Error("A saved proposal can create only a new, explicitly confirmed departure.");
     const product=(await select("inventory_master_entities",{select:"id,entity_type,source,status,active,details,commercial,operations",id:qeq(entityId),limit:"1"}))[0];
-    if(!product)throw new Error("Tour record not found.");
-    const composed=composeOwnedTourDeparture(product,serviceDate,input.proposal);
+    if(!product)throw new Error("Service record not found.");
+    const composed=product.entity_type==="TRANSFER"?composeOwnedTransferDeparture(product,serviceDate,input.proposal):composeOwnedTourDeparture(product,serviceDate,input.proposal);
     const existing=await select("inventory_dated_inventory",{select:"id",entity_id:qeq(entityId),service_date:qeq(serviceDate),start_time:qeq(composed.startTime),limit:"1"});
-    if(existing.length)throw new Error("A departure already exists for the selected tour, date and time. Review that row rather than creating a duplicate.");
+    if(existing.length)throw new Error("A departure already exists for the selected service, date and time. Review that row rather than creating a duplicate.");
     // The existing schema lacks a unique departure key. This read is a
     // best-effort duplicate check; generated rows remain stopped for review.
     r={...r,...composed,entityId};
