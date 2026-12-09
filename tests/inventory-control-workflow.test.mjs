@@ -171,3 +171,32 @@ test('transfer capacity findings select the dated inventory workspace',()=>{
  assert.equal(opened.section,'dated');
  assert.match(ui,/initialEntityId=\$\{activeTarget\?\.entityId\|\|""\}/);
 });
+
+
+test('IC-01 draft recovery requires an existing exact record revision and unchanged baseline',()=>{
+ const {inventoryDraftKey,inventoryDraftCompatible}=loadDeclarations(ui,['inventoryDraftKey','inventoryDraftCompatible'],{});
+ const baseline={record:{id:'h',entityType:'HOTEL',updatedAt:'rev1',name:'Hotel'},relations:[{id:'rel'}]};
+ const entry={revision:'rev1',baseline:JSON.stringify(baseline)};
+ assert.equal(inventoryDraftKey(baseline.record),'HOTEL:h');
+ assert.equal(inventoryDraftKey({entityType:'HOTEL'}),'');
+ assert.equal(inventoryDraftCompatible(entry,baseline),true);
+ assert.equal(inventoryDraftCompatible(entry,{...baseline,record:{...baseline.record,updatedAt:'rev2'}}),false);
+ assert.equal(inventoryDraftCompatible(entry,{...baseline,relations:[]}),false);
+ assert.match(ui,/ownerStore\.current===store/);
+});
+
+test('IC-03 only identity or location changes trigger the recorded dependency review',()=>{
+ const {inventoryImpactNeeded}=loadDeclarations(ui,['inventoryImpactNeeded'],{});
+ const before={id:'hotel',name:'Hotel',code:'H',slug:'hotel',parentEntityId:'city',details:{website:'old'}};
+ assert.equal(inventoryImpactNeeded(before,{...before,details:{website:'new'}}),false);
+ assert.equal(inventoryImpactNeeded(before,{...before,name:'New hotel'}),true);
+ assert.equal(inventoryImpactNeeded(before,{...before,parentEntityId:'area'}),true);
+ assert.equal(inventoryImpactNeeded({},before),false);
+});
+
+test('IC-02/08 terminal and translation findings retain their actual record destinations',()=>{
+ const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
+ const groups=inventoryIssueGroups({terminalAssignmentsMissing:[{id:'a',type:'AIRPORT',section:'details'}],translationReviewRequired:[{id:'h',type:'HOTEL',section:'CMS'}],translationSourceMissing:[{id:'t',type:'TRANSFER',section:'content'}]});
+ const opened=[];for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,x=>opened.push(x.section));
+ assert.deepEqual(opened,['details','CMS','content']);
+});
