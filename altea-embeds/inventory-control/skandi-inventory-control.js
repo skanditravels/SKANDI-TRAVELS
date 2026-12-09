@@ -1998,9 +1998,9 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
 }
 
 
-function DatedInventory({boot,setBusy,setToast}){
-  const [family,setFamily]=useState("");
-  const [entity,setEntity]=useState("");
+function DatedInventory({boot,setBusy,setToast,initialEntityId=""}){
+  const [family,setFamily]=useState(initialEntityId?"TRANSFER":"");
+  const [entity,setEntity]=useState(initialEntityId);
   const [edit,setEdit]=useState(null);
   const [liveDated,setLiveDated]=useState(()=>Array.isArray(boot.dated)?boot.dated:[]);
   const [lastSync,setLastSync]=useState(null);
@@ -2422,6 +2422,7 @@ function inventoryIssueGroups(issues={}){
     {title:"Verification required",rows:issues.verificationRequired||[]},
     {title:"Hotel catalog placement mismatch",rows:issues.catalogMismatches||[]},
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
+    {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
     {title:"Cabin seat mismatches",rows:issues.cabinSeatMismatches||[],type:"AIRCRAFT",section:"cabins"},
     {title:"Aircraft without cabins",rows:issues.aircraftWithoutCabins||[],type:"AIRCRAFT",section:"cabins"},
     {title:"Aircraft without views",rows:issues.aircraftWithoutViews||[],type:"AIRCRAFT",section:"walkaround"},
@@ -2458,7 +2459,7 @@ function Quality({report:q,loading,error,run,openRecord}){
 
 function Audit({setBusy,setToast}){
   const [rows,setRows]=useState([]);
-  async function load(){try{setBusy("Loading audit…");const r=await request("INVENTORY_V9_GET_AUDIT",{entityId:rec.id,limit:300});setRows(r.audit||[])}catch(e){setToast(e.message,true)}finally{setBusy("")}}
+  async function load(){try{setBusy("Loading audit…");const r=await request("INVENTORY_V9_GET_AUDIT",{limit:300});setRows(r.audit||[])}catch(e){setToast(e.message,true)}finally{setBusy("")}}
   useEffect(()=>{load()},[]);
   return html`<div className="card panel"><div className="paneltitle"><span>Inventory Audit</span><button className="btn" onClick=${load}>Refresh</button></div><div className="tablewrap"><table className="table"><thead><tr><th>Time</th><th>Event</th><th>Domain</th><th>Record</th><th>Message</th><th>Agent</th></tr></thead><tbody>${rows.length?rows.map(r=>html`<tr><td>${text(r.timestamp).replace("T"," ").slice(0,19)}</td><td>${employeeAuditAction(r.eventType)}</td><td>${employeeAuditAction(r.domain)}</td><td>${r.entityId||r.productKey||"—"}</td><td>${employeeAuditMessage(r.message)}</td><td>${r.agentName||""}</td></tr>`):html`<tr><td colSpan="6"><div className="empty">No audit events.</div></td></tr>`}</tbody></table></div></div>`
 }
@@ -3115,6 +3116,10 @@ function App(){
   }
   async function openWorkflowRecord(row){
     if(!row.id||!row.type||recordOpening.current)return;
+    if(row.section==="dated"&&row.type==="TRANSFER"){
+      if(!boot?.records?.some(record=>record.id===row.id&&record.entityType==="TRANSFER")){setToast("Refresh Inventory Control before opening this product.",true);return;}
+      setTarget({from:view,workspace:"dated",entityId:row.id});setView("dated");return;
+    }
     const workspace=row.type==="AIRCRAFT"?"aircraft":row.type==="HOTEL"?"property":"master";
     recordOpening.current=true;
     try{
@@ -3243,7 +3248,7 @@ function App(){
         view==="master"?html`<${MasterRecords} key=${activeTarget?.bundle?.record?.id||"master"} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
         view==="property"?html`<${PropertyDirector} key=${activeTarget?.bundle?.record?.id||"property"} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
-        view==="dated"?html`<${DatedInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
+        view==="dated"?html`<${DatedInventory} key=${activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="aircraft"?html`<${AircraftStudio} key=${activeTarget?.bundle?.aircraft?.id||"aircraft"} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
         view==="quality"?html`<${Quality} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
