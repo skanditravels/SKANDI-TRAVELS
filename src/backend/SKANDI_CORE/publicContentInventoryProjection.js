@@ -177,7 +177,7 @@ async function referenceRows() {
       method: "GET",
       query: {
         select: "id,entity_type,code,name,slug,details,localized,media,seo,sort_priority,parent_entity_id",
-        entity_type: "in.(HOTEL,TRANSFER,GUIDED_TOUR,ACTIVITY,PARTNER_TICKET)",
+        entity_type: "in.(HOTEL,TRANSFER,GUIDED_TOUR,ACTIVITY,PARTNER_TICKET,AREA,CITY,DESTINATION)",
         order: "sort_priority.asc,name.asc",
         limit: "2000"
       },
@@ -503,10 +503,30 @@ function masterLibraries(rows = [], language = "EN") {
 
 // Public transfer discovery uses published inventory and the existing transfer
 // operating controls. No dated capacity, fare, staffing or booking claim.
+// Traverse only existing published city/area/destination links; never infer
+// a route from hotel names, airport proximity, country or state membership.
+function publishedHotelLocations(hotel,geography){
+  const h=obj(hotel.details);
+  const locations=new Set();
+  const seen=new Set();
+  for(let parent=String(hotel.parent_entity_id||"");parent&&!seen.has(parent)&&seen.size<6;){
+    seen.add(parent);
+    locations.add(parent);
+    const row=geography.get(parent);
+    if(!row)break;
+    parent=String(row.parent_entity_id||"");
+    if(!geography.has(parent))break;
+  }
+  // Explicit legacy associations remain supported; no free-text matching.
+  for(const id of [h.areaId,h.destinationId])if(id)locations.add(String(id));
+  return locations;
+}
 function publicSkandiTransferCoverage(masterRows, airportRows, eligibleIds, language){
   const airports=new Map(airportRows.map(row=>[upper(row.iata,8),row]));
   const byAirport=new Map(),byHotel=new Map();
   const hotels=masterRows.filter(row=>row.entity_type==="HOTEL");
+  const geography=new Map(masterRows.filter(row=>["AREA","CITY","DESTINATION"].includes(row.entity_type)).map(row=>[String(row.id),row]));
+  const hotelLocations=new Map(hotels.map(hotel=>[String(hotel.id),publishedHotelLocations(hotel,geography)]));
   for(const row of masterRows){
     if(row.entity_type!=="TRANSFER"||!eligibleIds.has(String(row.id)))continue;
     const d=obj(row.details),code=upper(d.airportIata,8),airport=airports.get(code);
@@ -521,9 +541,9 @@ function publicSkandiTransferCoverage(masterRows, airportRows, eligibleIds, lang
     for(const hotel of hotels){
       const h=obj(hotel.details);
       // Require the confirmed nearest-airport reference and an exact product
-      // destination/area association. Do not infer coverage from a city name.
+      // destination/area association or published ancestry. No name matching.
       if(String(h.nearestAirportId||"")!==String(airport.ID))continue;
-      if(![hotel.parent_entity_id,h.areaId,h.destinationId].some(value=>String(value||"")===target))continue;
+      if(!hotelLocations.get(String(hotel.id))?.has(target))continue;
       const id=String(hotel.id);
       byHotel.set(id,[...(byHotel.get(id)||[]),entry]);
     }
@@ -540,22 +560,30 @@ async function eligibleSkandiTransferIds(){
   return new Set(rows.filter(row=>row.operations?.bookingAvailable===true&&row.operations?.requestOnly!==true).map(row=>String(row.id)));
 }
 
+// Shared public discovery service for Travel Info and Destination Flow. It
+// returns only public guide entries, never raw operations or live sale offers.
+export async function getPublicSkandiTransferCoverageCore(masterRows,airportRows,language="EN"){
+  try{
+    const ids=await eligibleSkandiTransferIds();
+    return {...publicSkandiTransferCoverage(masterRows,airportRows,ids,language),available:true};
+  }catch(error){
+    console.warn("[SKANDI Inventory] Transfer discovery unavailable",{code:error?.code||"READ_FAILED"});
+    return {byAirport:new Map(),byHotel:new Map(),available:false};
+  }
+}
+
 export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
   const result = payload && typeof payload === "object" ? payload : {};
-  const [refs, relationshipRows, transferDiscovery] = await Promise.all([
+  const [refs, relationshipRows] = await Promise.all([
     referenceRows(),
     restRequest({table:"inventory_public_entities_v",method:"GET",query:{
       select:"id,relations",entity_type:"eq.AIRLINE",limit:"250"
-    },prefer:""}),
-    eligibleSkandiTransferIds().then(ids=>({ids,available:true})).catch(error=>{
-      console.warn("[SKANDI Inventory] Transfer discovery unavailable",{code:error?.code||"READ_FAILED"});
-      return {ids:new Set(),available:false};
-    })
+    },prefer:""})
   ]);
   const relationIndex=new Map(arr(relationshipRows).map(row=>[clean(row.id,180),arr(row.relations)]));
   const airportIndex = indexes(refs.airports, "iata", "title");
   const masters = masterLibraries(refs.masters, result.language || "EN");
-  const coverage=publicSkandiTransferCoverage(refs.masters,refs.airports,transferDiscovery.ids,result.language||"EN");
+  const coverage=await getPublicSkandiTransferCoverageCore(refs.masters,refs.airports,result.language||"EN");
   const airlines=projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex);
   const publishedIds=new Set(refs.airlines.map(row=>clean(row.ID,180)));
   const terminalCarriers=airlines.filter(airline=>publishedIds.has(airline.id));
@@ -564,9 +592,9 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
     airlines,
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
-      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:transferDiscovery.available} : item;
+      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:coverage.available} : item;
     }),
-    hotels: masters.hotels.map(hotel=>({...hotel,skandiTransfers:coverage.byHotel.get(hotel.id)||[],skandiTransferDiscoveryAvailable:transferDiscovery.available})),
+    hotels: masters.hotels.map(hotel=>({...hotel,skandiTransfers:coverage.byHotel.get(hotel.id)||[],skandiTransferDiscoveryAvailable:coverage.available})),
     transfers: masters.transfers,
     tours: masters.tours,
     activities: masters.activities,
