@@ -10,6 +10,7 @@
 // Duffel transport, Inventory authoring, or a second Supabase client.
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { getPublicSkandiTransferCoverageCore } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 
 const PUBLIC_VIEW = "inventory_public_entities_v";
 const MAX_ROWS = 5000;
@@ -136,6 +137,16 @@ async function readCatalogFromSource() {
     await addHotelRoomLinks(records);
   } catch (error) {
     console.error("[SKANDI Destination Flow] Hotel room image links unavailable.", error?.code || "LOOKUP_FAILED");
+  }
+  // Use the same published transfer eligibility as Travel Info. The cached
+  // catalog is language-neutral; the page resolves titles from localized rows.
+  if (records.some(record=>record.entityType==="HOTEL") && records.some(record=>record.entityType==="TRANSFER")) {
+    const airports=rows.filter(row=>row.entity_type==="AIRPORT").map(row=>({ID:row.id,iata:row.code}));
+    const coverage=await getPublicSkandiTransferCoverageCore(rows,airports);
+    for (const record of records) if(record.entityType==="HOTEL"){
+      record.skandiTransferDiscoveryAvailable=coverage.available;
+      record.skandiTransfers=(coverage.byHotel.get(record.id)||[]).map(({id,airport,meetingPoint})=>({id,airport,meetingPoint}));
+    }
   }
   return records;
 }
