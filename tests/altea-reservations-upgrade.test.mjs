@@ -21,3 +21,48 @@ test('staff inventory mutation validates transfer and experience before RPC',()=
   assert.ok(body.indexOf('EXPERIENCE_DEPARTURE_UNAVAILABLE')>=0&&body.indexOf('EXPERIENCE_DEPARTURE_UNAVAILABLE')<body.indexOf('inventory_altea_add_component_v9'));
   assert.match(core,/TRANSFER_PACKAGE_REQUIRED/);
 });
+
+
+test('inventory component changes cannot bypass reservation release',async()=>{
+ const extract=(start,end)=>core.slice(core.indexOf(start),core.indexOf(end,core.indexOf(start))).replace(/^export /gm,'');
+ const helper=extract('function inventoryManagedComponent','function componentView');
+ const updater=extract('export async function updateAlteaBookingComponentCore','function supplierStatus');
+ const id='component',before={id,supplier:'SKANDI',source_entity_id:'entity',status:'CONFIRMED',quantity:2,payload:{source:'INVENTORY_CONTROL_V9_12',datedInventoryId:'dated'}};
+ const operations=[];
+ const update=new Function('obj','upper','clean','isUuid','requireReservationsAccessCore','componentRow','releaseReservationInventoryComponentCore','componentView','patch',helper+'\n'+updater+'\nreturn updateAlteaBookingComponentCore;')(v=>v||{},v=>String(v||'').toUpperCase(),v=>String(v||''),()=>true,async()=>({}),async()=>before,async input=>{operations.push('release');return{ok:true}},v=>v,async()=>{operations.push('patch');return[]});
+ await assert.rejects(()=>update({componentId:id,patch:{quantity:5}}),/must be serviced/);
+ await assert.rejects(()=>update({componentId:id,patch:{status:'SELECTED'}}),/must be serviced/);
+ await assert.rejects(()=>update({componentId:id,patch:{payload:{datedInventoryId:'different'}}}),/must be serviced/);
+ assert.deepEqual(operations,[]);
+ assert.equal((await update({componentId:id,status:'CONFIRMED'})).ok,true);
+ await update({componentId:id,status:'CANCELLED'});
+ assert.deepEqual(operations,['release']);
+});
+
+test('selection retry matches exact inventory, date and quantity',()=>{
+ const helper=core.slice(core.indexOf('function inventoryManagedComponent'),core.indexOf('function componentView'));
+ const matchSelection=new Function('obj','upper',helper+';return matchesInventorySelection')(v=>v||{},v=>String(v||'').toUpperCase());
+ const row={supplier:'SKANDI',status:'CONFIRMED',source_entity_id:'entity',quantity:2,payload:{source:'INVENTORY_CONTROL_V9_12',datedInventoryId:'dated'}};
+ assert.equal(matchSelection(row,'entity','dated',2),true);
+ assert.equal(matchSelection(row,'entity','dated',3),false);
+ assert.equal(matchSelection(row,'entity','other',2),false);
+ assert.equal(matchSelection({...row,supplier:'DUFFEL'},'entity','dated',2),false);
+ assert.equal(matchSelection({...row,status:'REMOVED'},'entity','dated',2),false);
+});
+
+test('release rejects supplier and inconsistent capacity before the RPC',async()=>{
+ const helper=core.slice(core.indexOf('function inventoryManagedComponent'),core.indexOf('function componentView'));
+ const release=core.slice(core.indexOf('export async function releaseReservationInventoryComponentCore'),core.indexOf('export async function getReservationInventoryStatusCore')).replace(/^export /gm,'');
+ let row={id:'component',supplier:'SKANDI',status:'CONFIRMED',source_entity_id:'entity',quantity:2,payload:{source:'INVENTORY_CONTROL_V9_12',datedInventoryId:'dated'}};
+ let capacity={id:'dated',entity_id:'entity',sold:2},calls=0;
+ const run=new Function('obj','upper','isUuid','requireReservationsAccessCore','componentRow','select','qeq','rpcRequest','actor',helper+'\n'+release+'\nreturn releaseReservationInventoryComponentCore')(v=>v||{},v=>String(v||'').toUpperCase(),()=>true,async()=>({}),async()=>row,async()=>[capacity],v=>'eq.'+v,async()=>{calls++;return{...row,status:'REMOVED'}},()=>null);
+ row={...row,supplier:'DUFFEL'};
+ await assert.rejects(()=>run({componentId:row.id}),/SUPPLIER_COMPONENT_MUST_BE_SERVICED_EXTERNALLY/);
+ row={...row,supplier:'SKANDI'};capacity={...capacity,sold:1};
+ await assert.rejects(()=>run({componentId:row.id}),/does not reconcile/);
+ capacity={...capacity,sold:2};
+ assert.equal((await run({componentId:row.id})).component.status,'REMOVED');
+ row={...row,status:'REMOVED'};
+ assert.equal((await run({componentId:row.id})).alreadyReleased,true);
+ assert.equal(calls,1);
+});
