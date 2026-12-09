@@ -1391,6 +1391,7 @@ function InventoryDraftPreview({draft,languages=["EN"]}){
   const hero=media.find(x=>x.role==="HERO")||media.find(x=>x.role==="PRIMARY");
   const heroUrl=safeUrl(hero?.url);
   const canonical=safeUrl(record.seo?.canonicalUrl);
+  let publicLink="";try{const url=new URL(canonical);if(url.protocol==="https:"&&["www.skanditravels.com","skanditravels.com"].includes(url.hostname)&&!url.username&&!url.password)publicLink=url.href}catch(_){}
   const isPublic=record.status==="PUBLISHED"&&record.active!==false&&record.customerVisible===true;
   return html`<div className="card panel ic-preview"><div className="paneltitle">Content preview (staff only)</div>
     <p className="sub">Preview of the current draft's approved fields, not the live customer renderer. Does not check market availability, supplier offers or booking.</p>
@@ -1402,10 +1403,15 @@ function InventoryDraftPreview({draft,languages=["EN"]}){
     ${(copy.highlights||[]).length?html`<ul>${copy.highlights.map(x=>html`<li>${x}</li>`)}</ul>`:null}
     <p>${copy.importantInformation||""}</p>
     <div className="seo-preview"><div className="seo-url">${canonical||"No generated URL"}</div><div className="seo-title">${copy.seoTitle||record.seo?.title||record.name}</div><div className="seo-desc">${copy.seoDescription||record.seo?.description||""}</div></div>
-    ${isPublic&&canonical&&new URL(canonical).hostname==="www.skanditravels.com"?html`<a href=${canonical} target="_blank" rel="noopener noreferrer">Open saved public page</a>`:null}
+    ${isPublic&&publicLink?html`<a href=${publicLink} target="_blank" rel="noopener noreferrer">Open saved public page</a>`:null}
   </div>`;
 }
-function VerificationEvidenceEditor({record,baseline,fields=[],requirements=[],saved,value,onChange}){
+function InlineVerification({record,baseline,path,openEvidence}){
+  const state=verificationDraftState(record,baseline,path);
+  const entry=record.publication?.fieldVerification?.[path];
+  return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
+}
+function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirements=[],saved,value,onChange}){
   const states=Object.fromEntries(fields.map(path=>[path,verificationDraftState(record,baseline,path)]));
   const fieldName=path=>path==="parentEntityId"?"Geographic parent":prettyKey(path.split(".").at(-1));
   const sources=[{value:"OFFICIAL_WEBSITE",label:"Official website"},{value:"DIRECT_CONTRACT",label:"Direct contract"},{value:"PROVIDER_RECORD",label:"Provider record"},{value:"PHONE_CONFIRMATION",label:"Telephone confirmation"},{value:"OTHER",label:"Other source"}];
@@ -1413,7 +1419,7 @@ function VerificationEvidenceEditor({record,baseline,fields=[],requirements=[],s
     ${saved?.verifiedAt?html`<div className="notice">Last staff attestation: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
     ${requirements.length?html`<div className="notice">New public publication requires verified identity and category facts: ${requirements.map(group=>group.map(fieldName).join(" or ")).join(" · ")}. Existing public records are not automatically withdrawn.</div>`:null}
     <${Toggle} label="Record new verification when saving" value=${!!value} onChange=${v=>onChange(v?{sourceType:"",sourceUrl:"",scope:"",notes:"",fields:[]}:null)}/>
-    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>Attest current value on save</th>`:null}</tr></thead><tbody>${fields.map(path=>html`<tr><td>${fieldName(path)}</td><td>${states[path]||"Not yet verified"}${record.publication?.fieldVerification?.[path]?.verifiedAt?html`<div className="sub">${text(record.publication.fieldVerification[path].verifiedAt).slice(0,10)}</div>`:null}</td>${value?html`<td><input type="checkbox" checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${"Verify "+fieldName(path)}/></td>`:null}</tr>`)}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
+    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>Attest current value on save</th>`:null}</tr></thead><tbody>${fields.map(path=>html`<tr className=${path===focus?"ic-evidence-focus":""}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${record.publication?.fieldVerification?.[path]?.verifiedAt?html`<div className="sub">${text(record.publication.fieldVerification[path].verifiedAt).slice(0,10)}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${"Verify "+fieldName(path)}/></td>`:null}</tr>`)}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
     ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
@@ -1427,6 +1433,9 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const [verification,setVerification]=useState(null);
   const [validation,setValidation]=useState(null);
   const initialDraft=useRef(draft);
+  const [evidenceFocus,setEvidenceFocus]=useState("");
+  function openEvidence(path){setEvidenceFocus(path);setTab("publishing")}
+  const inlineEvidence=path=>(verificationFields[draft.record.entityType]||[]).includes(path)?html`<${InlineVerification} record=${draft.record} baseline=${initialDraft.current.record} path=${path} openEvidence=${openEvidence}/>`:null;
   const rec=draft.record;
   const refs=records||[];
   const update=(path,value)=>setDraft(d=>{const n=clone(d);setPath(n.record,path,value);return n});
@@ -1489,7 +1498,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       payload.reparentChildren=moved;
       if(verification)payload.verification=verification;
       payload.record.status=status;
-      if(mode==="publish")payload.record.customerVisible=!STAFF_REFERENCE_TYPES.has(rec.entityType)&&!["SUPPLIER","BRAND","AIRLINE_GROUP"].includes(rec.entityType);
+      if(mode==="publish"||mode==="validate")payload.record.customerVisible=!STAFF_REFERENCE_TYPES.has(rec.entityType)&&!["SUPPLIER","BRAND","AIRLINE_GROUP"].includes(rec.entityType);
       payload.record.details={...(payload.record.details||{})};
       for(const key of ["logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets"])delete payload.record.details[key];
       payload.localizedContent=localized;
@@ -1526,8 +1535,8 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
     ${tab==="identity"?html`<div className="formgrid three">
       <${Field} label="Record type" value=${rec.entityType} disabled=${true}/>
-      ${rec.entityType!=="AIRLINE"?html`<${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>`:null}
-      <${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>
+      ${rec.entityType!=="AIRLINE"?html`<div><${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>${inlineEvidence("code")}</div>`:null}
+      <div><${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
       ${legalParents.length?html`<${Field} label="Explore parent" value=${rec.parentEntityId} onChange=${setParent} type="select" options=${[{value:"",label:"Choose parent"},...parentOptions]} help="Choose the closest containing place. Leave optional levels out when they do not apply."/>`:null}
       ${movable.length?html`<details className="field full"><summary>Move existing children here (${moved.length} selected)</summary><small>Selected records move here when you save. Each record keeps its own children.</small><div className="ic-child-options">${movable.map(item=>html`<label key=${item.id}><input type="checkbox" checked=${moved.includes(item.id)} onChange=${event=>{const checked=event.target.checked;setDraft(old=>({...old,reparentChildren:checked?[...moved,item.id]:moved.filter(id=>id!==item.id)}))}}/> ${item.name} · ${prettyKey(item.entityType)}</label>`)}</div></details>`:null}
       <${Field} label="URL Slug" value=${rec.slug} onChange=${v=>update("slug",v)} help="Leave blank to generate from the title."/>
@@ -1585,7 +1594,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
-      <${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+      <${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -2533,6 +2542,9 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const savedMedia=useRef(JSON.stringify(draft.media));
   const savedRecord=useRef(clone(draft.record));
   const [validation,setValidation]=useState(null);
+  const [evidenceFocus,setEvidenceFocus]=useState("");
+  function openEvidence(path){setEvidenceFocus(path);setTab("AUDIT")}
+  const inlineEvidence=path=>html`<${InlineVerification} record=${draft.record} baseline=${savedRecord.current} path=${path} openEvidence=${openEvidence}/>`;
   const [tab,setTab]=useState(initialSection||"MASTER");
   const [lang,setLang]=useState("SV");
   const [translationBusy,setTranslationBusy]=useState(false);
@@ -2677,11 +2689,12 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       for(const m of saved.media||[]){const id=m?.payload?.assetId||m?.assetId;if(id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId:id,system:"Inventory Control",recordType:"HOTEL",recordId:saved.record.id,usageRole:m.role||"MEDIA",fieldName:"inventory_media_assets"})}catch(err){assetUsageFailed=true}}
       setDraft(clone(saved));
       setVerification(null);
+      setValidation(null);
       setToast(assetUsageFailed?"Property saved; asset usage registration failed.":"Property saved.",assetUsageFailed);
       await onSaved?.(saved.record);
     }catch(err){setToast(err.message||"Property save failed.",true)}finally{setBusy("")}
   }
-  async function getAudit(){if(!rec.id){setAuditRows([]);return;}setAuditLoading(true);setAuditError("");try{const r=await request("INVENTORY_V9_GET_AUDIT",{limit:300});const events=Array.isArray(r.audit)?r.audit:[];setAuditRows(events.filter(a=>String(a.entityId||a.recordId||"")===String(rec.id)))}catch(err){setAuditError(err.message)}finally{setAuditLoading(false)}}
+  async function getAudit(){if(!rec.id){setAuditRows([]);return;}setAuditLoading(true);setAuditError("");try{const r=await request("INVENTORY_V9_GET_AUDIT",{entityId:rec.id,limit:300});const events=Array.isArray(r.audit)?r.audit:[];setAuditRows(events.filter(a=>String(a.entityId||a.recordId||"")===String(rec.id)))}catch(err){setAuditError(err.message)}finally{setAuditLoading(false)}}
   useEffect(()=>{if(tab==="AUDIT")getAudit()},[tab,rec.id]);
   const addressIsObject=!!(d.address&&typeof d.address==="object"&&!Array.isArray(d.address));
   const addressText=addressIsObject?(d.address.line1||d.address.addressLine1||d.address.street||""):d.address||"";
@@ -2698,8 +2711,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const renderMaster=()=>html`<div className="card panel">
     <${PDSection} title="Property details" first=${true}>
       <div className="formgrid three">
-        <${PDField} label="System Code" value=${rec.code} onChange=${v=>update("code",v)} help="Unique property code"/>
-        <${PDField} label="Hotel name" value=${rec.name} onChange=${v=>update("name",v)}/>
+        <div><${PDField} label="System Code" value=${rec.code} onChange=${v=>update("code",v)} help="Unique property code"/>${inlineEvidence("code")}</div>
+        <div><${PDField} label="Hotel name" value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
         <${PDField} label="Brand" value=${d.brand||""} disabled=${true} help="Select the hotel chain under Related inventory."/>
         <${PDField} label="Property Type" type="select" options=${ENUM.propertyType} value=${d.propertyType||""} onChange=${v=>setDetails("propertyType",v)}/>
         <${PDField} label="SKANDI Tier" type="select" options=${[{value:"",label:"None"},...["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()})),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay(d.skandiTier,catalog.partnerTier))?[{value:hotelTierForDisplay(d.skandiTier,catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay(d.skandiTier,catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${hotelTierForDisplay(d.skandiTier,catalog.partnerTier)} onChange=${v=>setCatalog("partnerTier",v)}/>
@@ -2715,7 +2728,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       <div className="formgrid">
         <div>
 
-          <div className="formgrid" style=${{marginTop:"12px"}}><${PDField} label="Address" value=${addressText} onChange=${setAddress}/><${PDField} label="City" value=${d.city||""} onChange=${v=>setDetails("city",v)}/></div>
+          <div className="formgrid" style=${{marginTop:"12px"}}><div><${PDField} label="Address" value=${addressText} onChange=${setAddress}/>${inlineEvidence("details.address")}</div><${PDField} label="City" value=${d.city||""} onChange=${v=>setDetails("city",v)}/></div>
           <div className="formgrid" style=${{marginTop:"12px"}}><${PDField} label="Postal Code" value=${d.postalCode||""} onChange=${v=>setDetails("postalCode",v)}/><${PDField} label="Country" value=${d.countryName||d.country||""} onChange=${v=>setDetails("countryName",v)}/></div>
           <div className="formgrid" style=${{marginTop:"12px"}}><${PDField} label="Nearest Airport" type="select" value=${d.nearestAirportId||""} options=${airportOptions} onChange=${v=>setDetails("nearestAirportId",v)}/><${PDField} label="Transfer Time (Min)" type="number" value=${d.transferTimeMinutes??""} onChange=${v=>setDetails("transferTimeMinutes",v)}/></div>
           <div className="pd-field-row" style=${{marginTop:"12px"}}><${PDField} label="Distance to Airport (km)" type="number" value=${distKm} onChange=${v=>setDetails("distanceToAirport",v)}/><span style=${{fontSize:"10px",flex:"0 0 auto"}}>⇄</span><${PDField} label="Distance (mi)" type="number" value=${miles} onChange=${v=>setDetails("distanceToAirport",v===""?null:Number(v)/0.621371)}/></div>
@@ -2725,17 +2738,17 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       </div>
     </${PDSection}>
     <${PDSection} title="Related inventory">
-      <${Field} label="Explore parent" type="select" options=${geoOptions} value=${rec.parentEntityId||""} onChange=${setGeoParent}
-        help="Choose the closest area, city, region, state or country for this property."/>
+      <div><${Field} label="Explore parent" type="select" options=${geoOptions} value=${rec.parentEntityId||""} onChange=${setGeoParent}
+        help="Choose the closest area, city, region, state or country for this property."/>${inlineEvidence("parentEntityId")}</div>
       <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]}/></${PDSection}>
     <${PDSection} title="Facilities & Ratings">
-      <div className="formgrid four"><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><${PDField} label="Guest Rating" type="number" value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/><${PDField} label="Review Count" type="number" value=${d.reviewCount??""} onChange=${v=>setDetails("reviewCount",v)}/></div>
+      <div className="formgrid four"><div><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/>${inlineEvidence("details.officialStarRating")}</div><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><${PDField} label="Guest Rating" type="number" value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/><${PDField} label="Review Count" type="number" value=${d.reviewCount??""} onChange=${v=>setDetails("reviewCount",v)}/></div>
       <div className="notice" style=${{marginTop:"12px"}}>Enable facilities. Assign one HERO facility for primary display.</div>
       <div className="formgrid three">${facilityGroups.map(group=>html`<div><div className="sectiontitle">${group.name}</div>${group.items.map(name=>html`<label className="pd-check-row"><input type="checkbox" checked=${hasFacility(name)} onChange=${()=>{const active=hasFacility(name);setDetails("facilities",active?facilities.filter(x=>facilityKey(x)!==facilityKey(name)):[...facilities,name]);if(active&&facilityKey(d.heroFacility)===facilityKey(name))setDetails("heroFacility","")}}/><span>${name}</span>${hasFacility(name)?html`<button className=${`btn small ${facilityKey(d.heroFacility)===facilityKey(name)?"cyan":""}`} type="button" onClick=${e=>{e.preventDefault();setDetails("heroFacility",name)}}>HERO</button>`:null}</label>`)}</div>`)}</div>
       <${ListField} label="Other Facilities — one per line" value=${facilities.filter(x=>!knownFacility(x))} onChange=${v=>setDetails("facilities",[...facilities.filter(knownFacility),...v])}/>
     </${PDSection}>
     <${PDSection} title="Policies & Operational Facts">
-      <div className="formgrid three"><${PDField} label="Check-in Time" type="time" value=${d.checkinTime||""} onChange=${v=>setDetails("checkinTime",v)}/><${PDField} label="Check-out Time" type="time" value=${d.checkoutTime||""} onChange=${v=>setDetails("checkoutTime",v)}/><${PDField} label="Min Age" type="number" value=${d.minimumCheckinAge??""} onChange=${v=>setDetails("minimumCheckinAge",v)}/></div>
+      <div className="formgrid three"><div><${PDField} label="Check-in Time" type="time" value=${d.checkinTime||""} onChange=${v=>setDetails("checkinTime",v)}/>${inlineEvidence("details.checkinTime")}</div><div><${PDField} label="Check-out Time" type="time" value=${d.checkoutTime||""} onChange=${v=>setDetails("checkoutTime",v)}/>${inlineEvidence("details.checkoutTime")}</div><${PDField} label="Min Age" type="number" value=${d.minimumCheckinAge??""} onChange=${v=>setDetails("minimumCheckinAge",v)}/></div>
       <div className="formgrid three"><${BoardPlanSelector} value=${d.boardOptions} onChange=${v=>setDetails("boardOptions",v)}/><${PDField} label="Pets Allowed" type="select" options=${[{value:"",label:"Not specified"},{value:"true",label:"Yes"},{value:"false",label:"No"}]} value=${typeof d.petsAllowed==="boolean"?String(d.petsAllowed):""} onChange=${v=>setDetails("petsAllowed",v===""?null:v==="true")}/><${PDField} label="Smoking Policy" type="select" options=${ENUM.smokingPolicy} value=${d.smokingPolicy||""} onChange=${v=>setDetails("smokingPolicy",v)}/></div>
       <div className="smartgroup" style=${{marginTop:"12px"}}><div className="smarttitle"><span>Hotel Facts</span><button className="btn small" onClick=${()=>appendDetailRow("facts",{label:"",value:""})}>+ APPEND FACT</button></div>
         ${facts.length?html`<div className="smartlist">${facts.map((f,i)=>html`<div className="smartrow"><div className="formgrid"><${PDField} label="Label" value=${f.label||""} onChange=${v=>editDetailRow("facts",i,"label",v)}/><${PDField} label="Value" value=${f.value||""} onChange=${v=>editDetailRow("facts",i,"value",v)}/></div><button className="btn small danger" onClick=${()=>dropDetailRow("facts",i)}>DROP</button></div>`)}</div>`:html`<div className="empty">No operational facts assigned.</div>`}
@@ -2809,7 +2822,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   </div>`;
   const renderAudit=()=>html`<div className="card panel">
     <div className="paneltitle">Property Verification</div>
-    <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+    <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} focus=${evidenceFocus} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
     ${auditError?html`<div className="notice bad">${employeeErrorMessage(auditError)}</div>`:null}
     <div className="tablewrap"><table className="table"><thead><tr><th>Timestamp</th><th>Operator</th><th>Action</th><th>Message</th></tr></thead><tbody>${auditRows.length?auditRows.map(x=>html`<tr><td>${String(x.timestamp||"").replace("T"," ").slice(0,19)}</td><td>${x.agentName||"—"}</td><td>${employeeAuditAction(x.eventType)}</td><td>${employeeAuditMessage(x.message)}</td></tr>`):html`<tr><td colSpan="4"><div className="empty">${auditLoading?"Retrieving property history…":"No matching property audit events."}</div></td></tr>`}</tbody></table></div>
