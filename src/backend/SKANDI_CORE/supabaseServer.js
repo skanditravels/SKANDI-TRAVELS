@@ -121,6 +121,7 @@ const REST_OBJECTS = new Set([
 const RPC_FUNCTIONS = new Set([
   "inventory_altea_add_component_v9",
   "inventory_altea_release_component_v9",
+  "altea_sync_duffel_order_v1", "altea_reservation_sync_ready_v1",
   "ops_transport_save_vehicle", "ops_transport_save_assignment",
   "ops_transport_save_service_v2", "ops_transport_approve_no_host_v2", "ops_transport_scan_alerts_v2",
   "skandi_record_twilio_whatsapp_inbound", "skandi_record_twilio_whatsapp_status",
