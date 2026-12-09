@@ -314,6 +314,7 @@ test('SKANDI transfer card links to existing transfer guide and does not claim a
  const context=vm.createContext({arr:v=>Array.isArray(v)?v:[],text:v=>String(v??'').trim(),esc:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),t:v=>v,URLSearchParams,icon:()=>'',guideCard:(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>'});
  vm.runInContext(js.slice(node.start,node.end),context);
  assert.equal(context.skandiTransferGuideHtml({}), '');
+ assert.match(context.skandiTransferGuideHtml({skandiTransferDiscoveryAvailable:false}),/temporarily unavailable/);
  const markup=context.skandiTransferGuideHtml({skandiTransfers:[{id:'tr1',title:'Transfer <Test>',meetingPoint:'<script>bad</script>'}]});
  const dom=new JSDOM(markup);
  const button=dom.window.document.querySelector('button');
@@ -322,4 +323,18 @@ test('SKANDI transfer card links to existing transfer guide and does not claim a
  assert.equal(dom.window.document.querySelector('script'),null);
  assert.match(dom.window.document.body.textContent,/Confirm the service, date and exact meeting instructions/);
  dom.window.close();
+});
+
+
+test('transfer discovery failure preserves the published airport guide with an explicit unavailable status',async()=>{
+ const airport={ID:'arn',title:'Arlanda',iata:'ARN',inventory_details:{}};
+ const ctx=vm.createContext({console:{warn(){}},restRequest:async({table})=>{
+   if(table==='inventory_master_entities')throw new Error('read failure');
+   return table==='travel_info_airports'?[airport]:[];
+ },...inventoryMedia,publicTerminalAirlines});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ const out=await ctx.applyInventoryAuthorityToTravelInfoCore({airports:[{id:'arn',iata:'ARN'}]});
+ assert.equal(out.airports[0].title,'Arlanda');
+ assert.equal(out.airports[0].skandiTransferDiscoveryAvailable,false);
+ assert.equal(out.airports[0].skandiTransfers.length,0);
 });
