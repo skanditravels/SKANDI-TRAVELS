@@ -1,5 +1,12 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-09 — Phone-first working layout
+
+At widths up to 760px, the existing Inventory Control route uses grouped section navigation, search-first record cards, a native section selector in record editors, and a full-height record dialog with a dedicated Save changes / More actions bar. Save, Validate, Review & publish, sales review, Unpublish and Archive invoke the existing handlers and remain subject to the same server guards. Property Director uses its existing editor and section state with a compact mobile action bar. Field verification rows reflow to a readable checklist with larger labeled checkbox targets and retain their exact values, source links and disabled missing-value controls. No verification is recorded automatically.
+
+The existing ALTEA shell, component `#inventoryControlEmbed`, Wix controller, source triplet, authenticated backend methods and data ownership remain unchanged. Desktop actions and tabs remain available. No schema/data/receiver change. Run the existing website-builder CI and the phone-layout regression test; validate in an authenticated Wix session at 320, 375, 390, 430 and 760px, including iOS keyboard, scroll, section changes with unsaved edits, verification source entry, save, validation, nested sales dialog, archive confirmation, and ALTEA navigation/safe-area spacing. Test Property Director and desktop at 1024px or wider. Source checks alone do not establish a successful live mobile interaction.
+
+
 ## 2026-12-09 — Bulk translation review
 
 Publishing & QA previews missing or changed English-source translation fields for selected records. Staff approve individual proposals before saving. The atomic save validates the same bundle revision and writes the localized fields and their audit together. Manual edits and untracked translations stay protected.
