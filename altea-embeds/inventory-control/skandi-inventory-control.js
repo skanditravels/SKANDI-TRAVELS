@@ -204,6 +204,36 @@ function ownershipRelation(type,kind){
   return (["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"].includes(type)&&kind==="CORPORATE_GROUP")||
     (type==="BRAND"&&["HOTEL_GROUP","AIRLINE_GROUP"].includes(kind));
 }
+function inventoryImpactNeeded(before,after){
+  return !!before?.id&&["name","code","slug","parentEntityId"].some(key=>String(before[key]??"")!==String(after[key]??""));
+}
+async function loadInventoryImpact(record){
+  const result=await request("INVENTORY_V9_IMPACT",{id:record.id,entityType:record.entityType});
+  if(result?.ok!==true||result.id!==record.id||!Array.isArray(result.dependents)||!Array.isArray(result.direct)||!result.bookingReferences)throw Error("Dependency impact could not be verified.");
+  return result;
+}
+async function confirmInventoryImpact(record,action){
+  const report=await loadInventoryImpact(record);
+  const rows=report.dependents;
+  const names=rows.slice(0,12).map(row=>row.name+" ("+row.type+")").join("\n");
+  return confirm(action+" "+record.name+"?\n\n"+rows.length+" linked downstream inventory records; "+report.bookingReferences.nonCancelledComponents+" non-cancelled ALTEA component references; "+report.bookingReferences.bookings+" historically linked bookings.\n"+names+(rows.length>12?"\n… "+(rows.length-12)+" more. Open Related inventory for full recorded dependency list.":"")+"\n\n"+report.scope+"\nProceed only after reviewing affected records.");
+}
+function InventoryImpactInspector({record,openRelated}){
+  const [report,setReport]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState("");
+  const version=useRef(0);
+  useEffect(()=>{setReport(null);return()=>{version.current++}},[record.id]);
+  async function run(){
+    const seq=++version.current;setLoading(true);setError("");setReport(null);
+    try{const result=await loadInventoryImpact(record);if(version.current===seq)setReport(result)}
+    catch(err){if(version.current===seq)setError(err.message)}
+    finally{if(version.current===seq)setLoading(false)}
+  }
+  const renderRows=rows=>html`<div className="tablewrap"><table className="table"><thead><tr><th>Record</th><th>Depth / link</th><th>Status</th><th>Saved public URL</th></tr></thead><tbody>${rows.map(row=>html`<tr key=${row.id}><td>${row.name} · ${row.code} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated({...row,entityType:row.type})}>Open</button>`:null}</td><td>${row.depth||"Direct"} · ${row.kinds.join(", ")}</td><td>${row.status}</td><td>${row.publicUrl||"—"}</td></tr>`)}</tbody></table></div>`;
+  return html`<section className="smartgroup full"><div className="paneltitle"><span>Recorded dependency impact</span><button className="btn small" disabled=${!record.id||loading} onClick=${run}>${loading?"Checking…":"Check impact"}</button></div>
+    ${error?html`<div className="notice bad" role="alert">${employeeErrorMessage(error)}</div>`:null}
+    ${report?html`<div><small>${report.scope}</small><p>${report.dependents.length} downstream records · ${report.bookingReferences.nonCancelledComponents} non-cancelled component references · ${report.bookingReferences.bookings} historically linked bookings</p><h4>Direct references</h4>${renderRows(report.direct)}<h4>Downstream dependency chain</h4>${renderRows(report.dependents)}</div>`:null}
+  </section>`;
+}
 function RelationPanel({draft,setDraft,records=[],openRelated}){
   const record=draft.record||{}, rows=(draft.relations||[]).map(normalizeRelation);
   const used=new Set(rows.filter(r=>r.active!==false).map(r=>r.relationType));
@@ -227,7 +257,7 @@ function RelationPanel({draft,setDraft,records=[],openRelated}){
   for(const record of incoming.aircraft||[])linked.set(`AIRCRAFT:${record.id}`,{record,reason:"Manufacturer"});
   for(const rel of incoming.relations||[]){const id=rel.source_entity_id||rel.source_record_id;const match=records.find(x=>x.id===id);if(match)linked.set(`${match.entityType}:${match.id}`,{record:match,reason:rel.relation_type})}
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
-  return html`<div><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
+  return html`<div><${InventoryImpactInspector} record=${record} openRelated=${openRelated}/><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
   ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";return html`<div className="relitem"><div className="formgrid three">
   <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
   <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
@@ -1586,6 +1616,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         if(check?.valid!==true){setTab("publishing");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Save this version with the selected visibility? This does not release inventory for sale."))return;
       }
+      if(inventoryImpactNeeded(initialDraft.current.record,payload.record)&&!(await confirmInventoryImpact(initialDraft.current.record,"Save identity or location changes for")))return;
       const result=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(result?.ok!==true||!result?.bundle?.record?.id)throw new Error("The record could not be saved.");
       const saved=result?.bundle?.record||result?.record||payload.record;
@@ -1978,8 +2009,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
   }
   async function archived(r,e){
     e.stopPropagation();if(r.entityType==="HOTEL"){setView("property");return}
-    if(!confirm(`Archive ${r.name}?`))return;
-    try{setBusy("Archiving record…");await request("INVENTORY_V9_ARCHIVE_RECORD",{id:r.id,entityType:r.entityType});setToast("Record archived.")}catch(err){setToast(err.message,true)}finally{setBusy("")}
+    try{setBusy("Checking archive impact…");if(!(await confirmInventoryImpact(r,"Archive")))return;setBusy("Archiving record…");const result=await request("INVENTORY_V9_ARCHIVE_RECORD",{id:r.id,entityType:r.entityType});if(result?.ok!==true)throw Error("Record archive was not confirmed.");setToast("Record archived.")}catch(err){setToast(err.message,true)}finally{setBusy("")}
   }
   function startCreate(){
     if(type==="HOTEL"){setView("property");return}
@@ -2812,8 +2842,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   function updateMap(roomId,channelId,key,value){const i=mappings.findIndex(x=>x.roomId===roomId&&x.channelId===channelId);const newMap=i<0?{roomId,channelId,roomCode:"",rateCode:"",[key]:value}:{...mappings[i],[key]:value};setDetails("mappings",i<0?[...mappings,newMap]:mappings.map((x,j)=>i===j?newMap:x))}
   async function archiveProperty(){
     if(!rec.id||rec.status==="ARCHIVED")return;
-    if(!confirm(`Archive property ${rec.name||rec.code||rec.id}? This removes it from active and customer-visible inventory. Review the related inventory and existing bookings first.`))return;
     try{
+      setBusy("Checking archive impact…");if(!(await confirmInventoryImpact(savedRecord.current,"Archive")))return;
       setBusy("Archiving property…");
       const result=await request("INVENTORY_V9_ARCHIVE_RECORD",{id:rec.id,entityType:"HOTEL"});
       if(result?.ok!==true)throw new Error("The property could not be archived.");
@@ -2843,6 +2873,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         if(check?.valid!==true){setTab("AUDIT");return;}
         if(mode==="validate"||!confirm("Publication validation passed. Publish this property? Booking availability and catalog search remain separate."))return;
       }
+      if(inventoryImpactNeeded(savedRecord.current,payload.record)&&!(await confirmInventoryImpact(savedRecord.current,"Save identity or location changes for")))return;
       const response=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(response?.ok!==true||!response?.bundle?.record?.id)throw new Error("The property could not be saved.");
       const saved=response.bundle;
