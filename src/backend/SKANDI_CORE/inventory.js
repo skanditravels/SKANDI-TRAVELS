@@ -222,6 +222,19 @@ function actorName(session){
   const p=object(session?.profile);
   return clean(p.displayName||p.fullName||p.preferredName||p.skId,200)||null;
 }
+// Record only bounded, staff-editable editorial/identity fields. Never copy
+// supplier payloads, commercial rates, credentials or verification metadata.
+function inventoryEditorialChanges(before,after){
+  if(!before||!after)return [];
+  const changes=[];
+  for(const path of ["name","code","slug","status","customerVisible","active","parentEntityId","seo.title","seo.description"]){
+    const read=r=>path.split(".").reduce((v,k)=>v?.[k],r);
+    const a=read(before)??null,b=read(after)??null;
+    if([a,b].some(v=>v!==null&&typeof v!=="string"&&typeof v!=="boolean"))continue;
+    if(a!==b)changes.push({path,before:a,after:b});
+  }
+  return changes;
+}
 async function audit(session,eventType,entityTable,entityId,message,payload={}){
   try{
     await restRequest({
@@ -238,7 +251,8 @@ async function audit(session,eventType,entityTable,entityId,message,payload={}){
         created_by_name:actorName(session)
       }
     });
-  }catch(error){console.warn("[SKANDI Inventory audit]",error)}
+    return true;
+  }catch(error){console.warn("[SKANDI Inventory audit]",error);return false}
 }
 
 function normalizeMaster(row={}){
@@ -1763,11 +1777,13 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
         reparentUncertain=false;
       }
     }
-    await audit(session,"INVENTORY_BUNDLE_SAVED",record.sourceTable,record.id,`${type} ${record.code} saved.`,{
-      status:record.status,catalogType:catalog?.catalogType||"NONE",...(bundle.verification!=null?{verification:object(record.publication).verification}: {})
+    const before=previous?(type==="AIRLINE"?normalizeAirline(previous):type==="AIRPORT"?normalizeAirport(previous):normalizeMaster(previous)):null;
+    const fieldChanges=inventoryEditorialChanges(before,savedBundle.record);
+    const auditRecorded=await audit(session,"INVENTORY_BUNDLE_SAVED",record.sourceTable,record.id,`${type} ${record.code} saved.`,{
+      status:record.status,catalogType:catalog?.catalogType||"NONE",fieldChanges,...(bundle.verification!=null?{verification:object(record.publication).verification}: {})
     });
 
-    return{ok:true,bundle:{...savedBundle,catalog},reparented:bundle.reparentChildren||[]};
+    return{ok:true,bundle:{...savedBundle,catalog},reparented:bundle.reparentChildren||[],...(auditRecorded===false?{warnings:["Inventory saved, but its audit entry could not be recorded."]}:{})};
   }catch(error){
     if(reparentUncertain){
       error.publicMessage="The parent record was saved. Reopen it to confirm which children moved before trying again.";
