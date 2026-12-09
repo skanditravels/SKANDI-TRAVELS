@@ -773,3 +773,10 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
   .ic-readiness,.ic-travel-directory .filters{grid-template-columns:minmax(0,1fr)}
   .ic-travel-directory .inventory-card-table tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
+
+@media screen and (max-width:760px){
+  .ic-evidence-hit{display:grid;place-items:center;min-width:44px;min-height:44px;cursor:pointer}
+  .ic-evidence-list .ic-evidence-select{width:48px;padding:0}
+  .ic-record-modal>.modalhead>.toolbar>.ic-modal-actions{padding-bottom:10px}
+  .ic-record-actions .btn:focus-visible,.ic-phone-section select:focus-visible,.ic-modal-close:focus-visible{outline:2px solid #00a1e0;outline-offset:-2px}
+}
