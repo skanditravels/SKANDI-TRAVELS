@@ -284,7 +284,7 @@ test('linked vehicle model does not override supplier service capacity or existi
 test('record validation before the first write never restores an old snapshot',async()=>{
  const events=[];
  const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({id:'hotel'}),savePrimary:async()=>{throw Error('Before public publication, record current verification for: name.')},syncMasterChildren:async()=>{events.push('write')},compensateBundleSave:async()=>{events.push('restore');return true},audit:async()=>events.push('audit')});
- vm.runInContext(functionCode('saveInventoryBundleCore')+'\\nthis.save=saveInventoryBundleCore',ctx);
+ vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
  await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL'}}}),/Before public publication/);
  assert.deepEqual(events,[]);
 });
@@ -292,7 +292,7 @@ test('record validation before the first write never restores an old snapshot',a
 test('validation-only bundle operation never writes child records or audit entries',async()=>{
  const events=[];
  const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({}),savePrimary:async(_session,_bundle,_reference,_media,_previous,options)=>{assert.equal(options.validateOnly,true);return{status:'PUBLISHED',customerVisible:true}},syncMasterChildren:async()=>events.push('write'),compensateBundleSave:async()=>events.push('restore'),audit:async()=>events.push('audit')});
- vm.runInContext(functionCode('saveInventoryBundleCore')+'\\nthis.save=saveInventoryBundleCore',ctx);
+ vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
  const result=await ctx.save({bundle:{record:{entityType:'HOTEL'}}},{validateOnly:true});
  assert.equal(result.valid,true);
  assert.deepEqual(events,[]);
@@ -301,7 +301,7 @@ test('validation-only bundle operation never writes child records or audit entri
 test('stale record revision rejects a write before modifying primary or children',async()=>{
  const events=[];
  const ctx=vm.createContext({...base,validateHierarchyRelations:async()=>{},MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({primary:{id:'hotel',updated_at:'newer'}}),savePrimary:async()=>events.push('write'),compensateBundleSave:async()=>events.push('restore')});
- vm.runInContext([functionCode('inventoryConcurrentEdit'),functionCode('saveInventoryBundleCore'),'this.save=saveInventoryBundleCore'].join('\\n'),ctx);
+ vm.runInContext([functionCode('inventoryConcurrentEdit'),functionCode('saveInventoryBundleCore'),'this.save=saveInventoryBundleCore'].join('\n'),ctx);
  await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL',id:'hotel',updatedAt:'older'}}}),/INVENTORY_RECORD_CHANGED/);
  assert.deepEqual(events,[]);
 });
