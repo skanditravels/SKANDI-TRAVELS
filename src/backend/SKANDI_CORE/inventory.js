@@ -604,18 +604,28 @@ export async function translateInventoryContentCore(input={}){
   for(const [key,value] of Object.entries(payload))if(!sameStructure(value,translated?.[key]))throw inventoryTranslationError("Translation was incomplete. Try again or translate manually.");
   return {ok:true,targetLanguage,translated:Object.fromEntries(Object.keys(payload).map(key=>[key,translated[key]])),reviewRequired:true};
 }
+// Hash the exact server read set. Ordering differences must not invalidate a
+// bundle; child-only changes must. Never accept a client-supplied replacement
+// snapshot as authority.
+function inventoryBundleRevision(snapshot){
+  const ordered=rows=>[...array(rows)].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+  if(array(snapshot.localized).length>=500||array(snapshot.media).length>=1000||array(snapshot.relations).length>=1000||array(snapshot.catalog).length>=50)
+    throw Error("The inventory bundle exceeds the current safe save limit.");
+  const value={primary:snapshot.primary||null,localized:ordered(snapshot.localized),media:ordered(snapshot.media),relations:ordered(snapshot.relations),catalog:ordered(snapshot.catalog)};
+  return createHash("sha256").update(JSON.stringify(value,(_key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item)).digest("hex");
+}
 async function getMasterBundle(id){
   const row=(await select("inventory_master_entities",{select:"*",id:qeq(id),limit:"1"}))[0];
   if(!row)throw new Error("INVENTORY_RECORD_NOT_FOUND");
   const [localized,media,relations,catalog,incoming]=await Promise.all([
-    select("inventory_localized_content",{select:"*",entity_id:qeq(id),order:"language.asc"}),
-    select("inventory_media_assets",{select:"*",entity_id:qeq(id),order:"sort_order.asc"}),
-    select("inventory_entity_relations",{select:"*",source_entity_id:qeq(id),order:"sequence_no.asc"}),
-    select("inventory_catalog_entries",{select:"*",target_entity_id:qeq(id),limit:"1"}),
+    select("inventory_localized_content",{select:"*",entity_id:qeq(id),order:"language.asc,id.asc",limit:"500"}),
+    select("inventory_media_assets",{select:"*",entity_id:qeq(id),order:"sort_order.asc,id.asc",limit:"1000"}),
+    select("inventory_entity_relations",{select:"*",source_entity_id:qeq(id),order:"sequence_no.asc,id.asc",limit:"1000"}),
+    select("inventory_catalog_entries",{select:"*",target_entity_id:qeq(id),order:"id.asc",limit:"50"}),
     getIncomingRelations(upper(row.entity_type,40),id)
   ]);
   const record=await publicationDefaults(normalizeMaster(row),{localizedContent:localized,media});
-  return{record:decorateFieldVerification(record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null};
+  return{record:decorateFieldVerification(record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null,bundleRevision:inventoryBundleRevision({primary:row,localized,media,relations,catalog})};
 }
 async function getReferenceBundle(type,id){
   const isAirline=type==="AIRLINE";
@@ -625,14 +635,14 @@ async function getReferenceBundle(type,id){
   if(!raw)throw new Error("INVENTORY_RECORD_NOT_FOUND");
   const record=isAirline?normalizeAirline(raw):normalizeAirport(raw);
   const relations=await select("inventory_entity_relations",{
-    select:"*",source_record_type:qeq(type),source_record_id:qeq(id),order:"sequence_no.asc"
+    select:"*",source_record_type:qeq(type),source_record_id:qeq(id),order:"sequence_no.asc,id.asc",limit:"1000"
   });
   const cat=await select("inventory_catalog_entries",{
-    select:"*",target_record_type:qeq(type),target_record_id:qeq(id),limit:"1"
+    select:"*",target_record_type:qeq(type),target_record_id:qeq(id),order:"id.asc",limit:"50"
   });
   const localizedContent=array(raw.localized_content);
   const media=referenceInventoryMedia(raw);
-  return{record:decorateFieldVerification(await publicationDefaults(record,{localizedContent,media})),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null};
+  return{record:decorateFieldVerification(await publicationDefaults(record,{localizedContent,media})),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null,bundleRevision:inventoryBundleRevision({primary:raw,relations,catalog:cat})};
 }
 
 export async function getInventoryRecordCore(input={}){
@@ -1698,6 +1708,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   const isReference=REFERENCE_TYPES.has(type);
   const previous=rollback.primary;
   if(bundle.record.id&&(!previous||(bundle.record.updatedAt&&previous.updated_at&&bundle.record.updatedAt!==previous.updated_at)))throw inventoryConcurrentEdit();
+  if(bundle.record.id&&(!bundle.bundleRevision||bundle.bundleRevision!==inventoryBundleRevision(rollback)))throw inventoryConcurrentEdit();
   // Omitted catalog means unchanged; explicit NONE is removal. Preserve legacy
   // hotel tiers unless a staff member deliberately reconciles them.
   if(type==="HOTEL"&&bundle.catalog&&rollback.catalog?.some(row=>canonicalCollectionTier(normalizeCatalog(row)))&&upper(bundle.catalog.catalogType,80)==="NONE"){
@@ -1985,6 +1996,7 @@ function mergeProviderIntoExisting(bundle,type,resource,raw){
   record.payload=providerPayload(record.payload,type,resource,raw);
   return{
     record,
+    bundleRevision:bundle.bundleRevision,
     localizedContent:array(bundle.localizedContent),
     relations:array(bundle.relations),
     catalog:bundle.catalog||{catalogType:"NONE"}
@@ -2089,7 +2101,7 @@ function providerRefreshReview({record,type,resource,merged}){
   const filledFields=Object.keys(merged.record.details).filter(field=>field!=="duffel"&&
     stableProviderValue(details[field])!==stableProviderValue(merged.record.details[field]));
   const revision=createHash("sha256").update(stableProviderValue([
-    type,record.id,record.updatedAt||null,record.sourceReference,prior,resource,filledFields.map(field=>[
+    type,record.id,record.updatedAt||null,merged.bundleRevision||null,record.sourceReference,prior,resource,filledFields.map(field=>[
       field,details[field],merged.record.details[field]
     ])
   ])).digest("hex");
