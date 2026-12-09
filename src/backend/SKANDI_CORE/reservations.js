@@ -732,6 +732,19 @@ function supplierStatus(order={}){
   if(s==="held"||s==="pending")return"payment_pending";
   return"warning";
 }
+// Fail before starting a new supplier mutation if the matching transaction migration is absent.
+export async function requireReservationSyncReadyCore(){
+  await requireReservationsAccessCore({write:true});
+  const ready=await rpcRequest({functionName:"altea_reservation_sync_ready_v1",body:{}});
+  if(ready!==true)throw new Error("ALTEA_SYNC_MIGRATION_REQUIRED");
+}
+export async function recordSupplierSyncIssueCore({orderId,eventType,status="failed",code=""}={}){
+  const session=await requireReservationsAccessCore({write:true});
+  await insert("altea_sync_events",{source_system:"DUFFEL",event_type:upper(eventType,100),
+    entity_type:"SUPPLIER_ORDER",entity_id:clean(orderId,160)||null,status:status==="pending"?"pending":"failed",
+    message:"Supplier outcome requires reservation reconciliation.",
+    payload:{code:upper(code,80)||"ALTEA_SYNC_REVIEW_REQUIRED"},created_by_agent_user_id:actor(session)});
+}
 export async function syncDuffelOrderToAlteaCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const rawOrder=obj(input.order);if(!clean(rawOrder.id,160))throw new Error("DUFFEL_ORDER_REQUIRED");
