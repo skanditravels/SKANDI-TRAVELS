@@ -1,5 +1,14 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-09 — Acceptance increment 2
+
+Inventory Control saves now prepare a server-validated write plan and commit it through the service-role-only `public.inventory_commit_bundle` RPC. The transaction compares the current master/reference and child state, writes the primary row and its affected children, applies checked geography reparenting, and records audit receipts. Record history includes before/after localized editorial values and can restore a selected value to the current draft through the usual validation. The existing same-staff in-memory recovery remains the baseline for unsaved drafts.
+
+Staff can record a review-by date for field evidence and see overdue attestations in Quality Control. Property Director checks extra-bed and cot limits without adding them to guest capacity. Media inspection flags repeated assignments inside a placement. Language readiness shows a category breakdown for published customer-visible inventory.
+
+Reference route and Wix binding are `/riaintra/success-factors/altea/inventory-control` and `#inventoryControlEmbed`. The split HTML/CSS/JS remains the builder input. The same page controller and web facade dispatch `INVENTORY_V9_SAVE_BUNDLE` and preflight; the canonical core and Supabase RPC allowlist perform the write. Apply `supabase/migrations/20261209190000_inventory_bundle_transaction.sql` in staging before deploying the matching source. Authenticated Wix acceptance and production deployment remain pending. The [formal register](../../docs/inventory-control-acceptance-ic01-08.md) lists every outstanding gate.
+
+
 ## 2026-12-09 — IC-01–IC-08 acceptance implementation, increment 1
 
 Formal requirements and acceptance gates: [Inventory Control acceptance register](../../docs/inventory-control-acceptance-ic01-08.md). Existing architecture, authorization and source ownership remain unchanged.

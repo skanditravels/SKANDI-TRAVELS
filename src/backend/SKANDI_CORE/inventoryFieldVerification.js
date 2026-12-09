@@ -41,10 +41,14 @@ function populated(value){
 function digest(value){
   return createHash("sha256").update(JSON.stringify(value,(_key,item)=>item&&typeof item==="object"&&!Array.isArray(item)?Object.fromEntries(Object.keys(item).sort().map(k=>[k,item[k]])):item)).digest("hex");
 }
-export function fieldVerificationState(record,entries){
+export function fieldVerificationState(record,entries,today=new Date().toISOString().slice(0,10)){
   return Object.fromEntries(inventoryVerificationFields(record.entityType).map(path=>{
     const row=obj(entries?.[path]),value=fieldValue(record,path);
-    return [path,!populated(value)?"MISSING":row.digest===digest(value)&&row.verifiedAt&&row.verifiedBy?"VERIFIED":row.digest?"STALE":"UNVERIFIED"];
+    if(!populated(value))return [path,"MISSING"];
+    if(row.digest===digest(value)&&row.verifiedAt&&row.verifiedBy){
+      return [path,row.reviewBy&&row.reviewBy<today?"EXPIRED":"VERIFIED"];
+    }
+    return [path,row.digest?"STALE":"UNVERIFIED"];
   }));
 }
 export function applyFieldVerification(record,previous,request){
@@ -61,7 +65,7 @@ export function applyFieldVerification(record,previous,request){
       for(const path of paths){
         const value=fieldValue(record,path);
         if(!populated(value))throw new Error("Enter a value before verifying "+path+".");
-        entries[path]={digest:digest(value),verifiedAt:evidence.verifiedAt,verifiedBy:evidence.verifiedBy,sourceType:evidence.sourceType,sourceUrl:evidence.sourceUrl,scope:evidence.scope,kind:"STAFF_ATTESTATION"};
+        entries[path]={digest:digest(value),verifiedAt:evidence.verifiedAt,verifiedBy:evidence.verifiedBy,sourceType:evidence.sourceType,sourceUrl:evidence.sourceUrl,scope:evidence.scope,...(evidence.reviewBy?{reviewBy:evidence.reviewBy}:{}),kind:"STAFF_ATTESTATION"};
       }
     }
   }
