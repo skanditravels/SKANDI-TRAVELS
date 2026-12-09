@@ -86,6 +86,13 @@ Object.assign(TI_COPY,{
   "Airlines by terminal":{EN:"Airlines by terminal",SV:"Flygbolag per terminal",NO:"Flyselskaper per terminal",DA:"Flyselskaber pr. terminal",FI:"Lentoyhtiöt terminaaleittain"},
   "Terminals may change. Confirm your terminal with your operating airline before departure.":{EN:"Terminals may change. Confirm your terminal with your operating airline before departure.",SV:"Terminaler kan ändras. Kontrollera din terminal med det opererande flygbolaget före avgång.",NO:"Terminaler kan endres. Bekreft terminalen med det opererende flyselskapet før avreise.",DA:"Terminaler kan ændres. Bekræft din terminal hos det opererende flyselskab før afrejse.",FI:"Terminaali voi vaihtua. Tarkista terminaalisi lennon operoivalta lentoyhtiöltä ennen lähtöä."}
 });
+Object.assign(TI_COPY,{
+  "SKANDI Transfer":{EN:"SKANDI Transfer",SV:"SKANDI Transfer",NO:"SKANDI Transfer",DA:"SKANDI Transfer",FI:"SKANDI Transfer"},
+  "Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking.":{EN:"Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking.",SV:"Utforska förbokningsbara transferalternativ. Bekräfta tjänst, datum och exakta mötesinstruktioner i din bokning.",NO:"Utforsk forhåndsbestilte transportalternativer. Bekreft tjenesten, datoen og de nøyaktige møteinstruksjonene i bestillingen din.",DA:"Se muligheder for forudbestilt transfer. Bekræft tjenesten, datoen og de nøjagtige mødeinstruktioner i din reservation.",FI:"Tutustu ennakkoon järjestettäviin kuljetuksiin. Varmista palvelu, päivämäärä ja tarkat tapaamisohjeet varauksestasi."},
+  "Meeting point":{EN:"Meeting point",SV:"Mötesplats",NO:"Møtested",DA:"Mødested",FI:"Tapaamispaikka"},
+  "Transfer information is temporarily unavailable.":{EN:"Transfer information is temporarily unavailable.",SV:"Transferinformationen är tillfälligt otillgänglig.",NO:"Transferinformasjon er midlertidig utilgjengelig.",DA:"Transferinformationen er midlertidigt utilgængelig.",FI:"Kuljetustiedot eivät ole tilapäisesti saatavilla."},
+  "View transfer guide":{EN:"View transfer guide",SV:"Visa transferinformation",NO:"Se transferinformasjon",DA:"Se transferinformation",FI:"Katso kuljetusohjeet"}
+});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -1028,10 +1035,19 @@ function tiSetSwedaviaLanguage(value){
   }
 }
 
+function skandiTransferGuideHtml(item){
+  if(item.skandiTransferDiscoveryAvailable===false)return guideCard(t("SKANDI Transfer"),'<p class="ti-guide-copy">'+esc(t("Transfer information is temporarily unavailable."))+'</p>');
+  const links=arr(item.skandiTransfers).filter(row=>text(row?.id)&&text(row?.title)).map(row=>{
+    const path="/travel-info?"+new URLSearchParams({section:"transfers",item:text(row.id)});
+    return '<li><div><button type="button" data-detail-path="'+esc(path)+'" aria-label="'+esc(t("View transfer guide")+": "+row.title)+'"><strong>'+esc(row.title)+'</strong> '+icon("arrow")+'</button>'+(row.meetingPoint?'<p class="ti-guide-copy"><strong>'+esc(t("Meeting point"))+': </strong>'+esc(row.meetingPoint)+'</p>':"")+'</div></li>';
+  }).join("");
+  if(!links)return "";
+  return guideCard(t("SKANDI Transfer"),'<p class="ti-guide-copy">'+esc(t("Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking."))+'</p><ul class="ti-guide-related">'+links+'</ul>');
+}
 function airportRelatedHtml(x,a){
   const commerce=obj(tiAirportContext(x)?.commerce);
   const groups=[
-    ["Airport transfers","TRANSFER",arr(commerce.transferOffers)],
+    ["Airport transfers","TRANSFER",arr(commerce.transferOffers).filter(row=>!arr(a.skandiTransfers).some(service=>service.id&&[row?.id,row?.publicId].some(id=>String(id||"")===String(service.id))))],
     ["Nearby hotels","HOTEL",arr(commerce.hotels)],
     ["Tours & activities","EXPERIENCE",arr(commerce.tours)],
     ["Explore the destination","DESTINATION",[...arr(commerce.destinations),...tiAirportList(a.destinationAds)]]
@@ -1080,6 +1096,7 @@ function airportGuideTabs(x,a){
   ].join("");
   const distance=num(a.distanceToCityCenterKm)>0?factsHtml([["Distance from city center",`${a.distanceToCityCenterKm} km`]]):"";
   const transportation=[
+    skandiTransferGuideHtml(a),
     guideCard("Airport transport",distance+guideBodyHtml(a.transport)),
     section("getting-there","Getting to and from the airport",s.transport,a.transportInfo),
     section("parking","Parking",s.parking,a.parkingInfo),
@@ -1889,7 +1906,7 @@ function renderOtherGuide(x){
   const remaining=sections.map(section=>guideSectionHtml(section)).join("");
   const baggageLink=travelTopicId(x)==="baggage"
     ?'<button class="ti-btn ti-btn-quiet" type="button" data-detail-action="compare-baggage">Compare baggage allowances</button>':"";
-  const content=(layout?guideCard(layout.primary,quick):"")+intro+remaining+baggageLink;
+  const content=(layout?guideCard(layout.primary,quick):"")+intro+(kind==="hotels"?skandiTransferGuideHtml(x):"")+remaining+baggageLink;
   $("tiDetailMount").innerHTML=`<div class="ti-guide">
     ${guideHeaderHtml(x,{subtitle:uniq([x.city,x.country].map(text).filter(Boolean)).join(" · "),showGuide:kind==="hotels"})}
     <div class="ti-guide-stack">${content||'<p class="ti-guide-empty">There are no published details for this guide. Contact SKANDI for help with your booking.</p>'}${topicReferencePicker(x)}</div>
