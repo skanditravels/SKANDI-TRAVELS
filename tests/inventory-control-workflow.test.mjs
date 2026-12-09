@@ -80,7 +80,7 @@ test('supplier refresh preview is read-only and rejects a changed proposal befor
   let provider={id:'acc_1',name:'New hotel',rating:5,reviewScore:9,location:{address:{city:'Supplier city'}}};
   const context=loadDeclarations(backend,[
     'providerSnapshot','providerDetails','providerPayload','defaultProviderCatalog','mergeProviderIntoExisting','providerSuggestedFields',
-    'readInventoryProviderRefresh','stableProviderValue','providerRefreshReview','previewInventoryProviderRefreshCore','refreshInventoryProviderResourceCore'
+    'readInventoryProviderRefresh','stableProviderValue','supplierInventoryComparison','comparableSupplierRating','providerRefreshReview','previewInventoryProviderRefreshCore','refreshInventoryProviderResourceCore'
   ],{
     createHash, object, array:value=>Array.isArray(value)?value:[], clean:text, upper:value=>text(value).toUpperCase(),
     now:()=>new Date().toISOString(), PROVIDER_IMPORT_TYPES:new Set(['HOTEL']),
@@ -270,4 +270,25 @@ test('IC-02 conflict bundles use distinct actions so older Wix backends cannot t
  const facade=await read('src/backend/SKANDI_CORE/inventory.web.js');
  assert.match(facade,/INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE:\s*action\("INVENTORY_V9_VALIDATION", validateInventoryBundleCore\)/);
  assert.match(facade,/INVENTORY_V9_SAVE_CONFLICT_BUNDLE:\s*action\("INVENTORY_V9_SAVED", saveInventoryBundleCore/);
+});
+
+test('supplier reconciliation distinguishes unknown ratings, equivalent units and conflicting facts',()=>{
+ const {supplierInventoryComparison}=loadDeclarations(backend,['comparableSupplierRating','supplierInventoryComparison'],{});
+ const record={source:'DUFFEL',sourceReference:'acc_1',entityType:'HOTEL',name:'Nordic Hotel',
+   details:{address:{line1:'Main Street 47'},checkinTime:'15:00',guestRating:3.6,guestRatingScale:5}};
+ const supplier={id:'acc_1',name:'Nordic Hotel',location:{address:{lineOne:'main street 47'}},checkInInformation:{check_in_after_time:'14:00:00'},reviewScore:7.2};
+ const map=(item,snapshot)=>Object.fromEntries(supplierInventoryComparison(item,snapshot).map(row=>[row.fieldPath,row.decision]));
+ assert.deepEqual(map(record,supplier),{name:'Match','details.address':'Match','details.checkinTime':'Review','details.checkoutTime':'Unknown','details.guestRating':'Equivalent'});
+ assert.equal(map({...record,details:{...record.details,guestRatingScale:null}},supplier)['details.guestRating'],'Unknown');
+ assert.deepEqual(map(record,{...supplier,id:'unlinked'}),{});
+});
+
+
+test('every existing Inventory record entry point passes sales and recovery support from the authenticated bootstrap',()=>{
+ const editors=ui.split('<${RecordEditor}').slice(1).map(segment=>segment.split('/>')[0]);
+ assert.equal(editors.length,2);
+ for(const editor of editors){
+   assert.ok(editor.includes('canReviewSales=${boot.inventorySalesReview===true}'));
+   assert.ok(editor.includes('canKeepDraft=${boot.staffDraftRecovery===true}'));
+ }
 });

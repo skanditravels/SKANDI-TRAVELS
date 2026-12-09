@@ -53,7 +53,7 @@ const REST_OBJECTS = new Set([
   "inventory_public_entities_v", "inventory_public_dated_v", "inventory_searchable_catalog_v",
   "inventory_source_health_v", "hotel_allocations", "tour_activity_inventory",
   "partner_ticket_inventory", "travel_products", "travel_product_components",
-  "travel_product_price_cache", "master_inventory_audit",
+  "travel_product_price_cache", "master_inventory_audit", "inventory_staff_drafts",
 
   // Platform assets
   "platform_assets", "platform_asset_usages", "platform_asset_upload_sessions",
@@ -126,7 +126,7 @@ const RPC_FUNCTIONS = new Set([
   "skandi_record_twilio_whatsapp_inbound", "skandi_record_twilio_whatsapp_status",
   "get_public_about_payload",
   "inventory_insert_geography_level", "get_public_network_map_payload",
-  "inventory_commit_bundle",
+  "inventory_commit_bundle", "inventory_altea_sales_guard_ready", "inventory_write_staff_draft",
   "publish_voy_issue"
 ]);
 

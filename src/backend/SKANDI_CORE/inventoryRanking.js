@@ -1,8 +1,15 @@
-// Lower values rank first; ties are resolved alphabetically by the search surface.
+// Catalog placement owns classification. Older spelling variants are accepted.
+export function inventoryCatalogTier(row={}){
+  const type=String(row.catalogType||row.catalog_type||row.collectionType||row.collection_type||"NONE").trim().toUpperCase();
+  if(type==="SKANDI_PARTNER")return "PARTNER";
+  const tier=String(row.partnerTier||row.partner_tier||"").trim().toUpperCase()
+    .replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").replace(/^SKANDI_/,"").replace(/_COLLECTION$/,"");
+  return type==="SKANDI_COLLECTION"&&["EXCELSIOR","SIGNATURE","SELECT"].includes(tier)?tier:"";
+}
+
+// Lower values rank first. Search surfaces resolve ties alphabetically.
 export function inventorySearchPriority(row={}){
-  const type=String(row.catalogType||row.catalog_type||row.collectionType||row.collection_type||'NONE').trim().toUpperCase();
-  const tier=String(row.partnerTier||row.partner_tier||row.details?.skandiTier||'').trim().toUpperCase().replace(/[_ ]+COLLECTION$/,'').replace(/^SKANDI[_ ]+/, '');
-  const level=type==='SKANDI_PARTNER'?40:type==='SKANDI_COLLECTION'?(({EXCELSIOR:10,SIGNATURE:20,SELECT:30})[tier]??50):50;
+  const level=({EXCELSIOR:10,SIGNATURE:20,SELECT:30,PARTNER:40})[inventoryCatalogTier(row)]??50;
   return level+(row.featured===true?0:1);
 }
 

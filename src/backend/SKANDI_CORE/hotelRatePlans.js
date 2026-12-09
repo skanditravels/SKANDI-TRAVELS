@@ -69,3 +69,36 @@ export function validateHotelDistributionLinks(details,old={}){
     if((!prior||oldValid)&&!valid)fail("Distribution mappings must reference an existing selling configuration and channel.");
   }
 }
+
+// Explain persisted setup gaps before a live supplier quote is requested.
+// Valid mapping metadata alone can never release supplier inventory.
+export function hotelDistributionFindings(details={},commercial={},today=new Date().toISOString().slice(0,10)){
+  const rooms=arr(details.rooms), sells=arr(details.sellingRooms).filter(row=>row?.active!==false);
+  const channels=arr(details.channels).filter(row=>row?.active!==false&&text(row?.propId));
+  const mappings=arr(details.mappings), plans=arr(commercial.hotelRatePlans);
+  const issues=[];
+  if(!rooms.length)issues.push({fieldPath:"details.rooms",section:"ROOMS",issue:"Record a physical room and its occupancy limits."});
+  if(!sells.length)issues.push({fieldPath:"details.sellingRooms",section:"ROOMS",issue:"Add an active selling configuration linked to a physical room."});
+  if(!channels.length)issues.push({fieldPath:"details.channels",section:"CHANNELS",issue:"Link an active property channel with its supplier property ID."});
+  for(const sell of sells){
+    const name=text(sell.name)||roomKey(sell)||"Selling configuration";
+    const matched=rooms.filter(room=>text(sell.physId)&&physicalKey(room).includes(text(sell.physId)));
+    const room=matched[0];
+    if(matched.length!==1||!Number.isSafeInteger(room?.maxGuests)||room.maxGuests<1||
+      ["adults","children","infants"].some(key=>Number.isSafeInteger(room?.[key])&&room[key]>room.maxGuests)){
+      issues.push({fieldPath:"details.rooms",section:"ROOMS",issue:name+" requires one physical room with consistent capacity."});
+    }
+    const channelIds=new Set(channels.filter(channel=>{
+      const matches=mappings.filter(mapping=>mapping?.roomId===roomKey(sell)&&mapping?.channelId===channel.id);
+      return matches.length===1&&text(matches[0].roomCode)&&text(matches[0].rateCode);
+    }).map(channel=>channel.id));
+    if(!channelIds.size){
+      issues.push({fieldPath:"details.mappings",section:"CHANNELS",issue:name+" has no complete active room and rate mapping."});
+    }else if(!plans.some(plan=>plan?.active===true&&plan.sellingRoomId===roomKey(sell)&&channelIds.has(plan.channelId)&&
+      (!plan.validFrom||plan.validFrom<=today)&&(!plan.validTo||plan.validTo>=today)&&
+      text(plan.board)&&plan.board!=="UNKNOWN"&&text(plan.flexibility)&&plan.flexibility!=="UNKNOWN")){
+      issues.push({fieldPath:"commercial.hotelRatePlans",section:"CHANNELS",issue:name+" has no current mapped rate with confirmed board and terms."});
+    }
+  }
+  return issues;
+}

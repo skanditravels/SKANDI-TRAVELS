@@ -1,9 +1,10 @@
+import { inventoryDepartureInstant, inventoryCommercialReleaseReadiness, keepInventorySaleState } from '../src/backend/SKANDI_CORE/inventorySales.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
-import { inventorySearchPriority } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
+import { inventorySearchPriority, inventoryCatalogTier } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 import {applyFieldVerification, fieldVerificationState} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
 import { terminalChoices, publicTerminalAirlines } from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
@@ -14,7 +15,7 @@ const code=await fs.readFile(new URL('../src/backend/SKANDI_CORE/inventory.js',i
 const ast=parse(code,{ecmaVersion:'latest',sourceType:'module'});
 function functionCode(name){const n=ast.body.map(x=>x.type==='ExportNamedDeclaration'?x.declaration:x).find(x=>x?.type==='FunctionDeclaration'&&x.id.name===name);assert.ok(n,name);return code.slice(n.start,n.end)}
 const clean=(v,max=5000)=>String(v??'').trim().slice(0,max);
-const base={...inventoryMedia,clean,array:v=>Array.isArray(v)?v:[],upper:(v,max=80)=>clean(v,max).toUpperCase(),object:v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},JSON,Set,Map,console};
+const base={...inventoryMedia,inventoryCatalogTier,clean,array:v=>Array.isArray(v)?v:[],upper:(v,max=80)=>clean(v,max).toUpperCase(),object:v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},JSON,Set,Map,console};
 
 test('localized JSONB entries remain structured when saved',()=>{
  const ctx=vm.createContext({...base});vm.runInContext([functionCode('localizedList'),functionCode('localizedBody'),'this.make=localizedBody'].join('\n'),ctx);
@@ -63,7 +64,7 @@ function bundleContext(overrides={}){
    prepareBundleCatalog:()=>null,prepareMasterChildren:async()=>{},prepareBundleRelations:()=>{},actorId:()=>null,actorName:()=>null,
    qeq:x=>'eq.'+x,select:async()=>[],inventoryEditorialChanges:()=>[],inventoryLocalizedChanges:()=>[],normalizeMaster:x=>x,normalizeAirline:x=>x,normalizeAirport:x=>x,randomUUID:()=>'transaction-id',
    ...overrides});
- vm.runInContext(['canonicalCollectionTier','inventoryConcurrentEdit','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
+ vm.runInContext(['canonicalCollectionTier','inventoryConcurrentEdit','commitInventoryPlan','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
  return ctx;
 }
 
@@ -523,7 +524,7 @@ test('IC-02 verification findings identify each exact field and keep an expired 
  assert.equal(result.required.length,1);
  assert.equal(result.required[0].fieldPath,'name');
  assert.equal(result.expired[0].fieldPath,'name');
- assert.equal(result.expired[0].section,'AUDIT');
+ assert.equal(result.expired[0].section,'MASTER');
  assert.match(result.expired[0].issue,/2026-12-08/);
  const unresolved=ctx.inventoryVerificationFindings(record,{...states,parentEntityId:'STALE'});
  assert.equal(unresolved.required.length,3);
@@ -568,4 +569,53 @@ test('IC-02 source conflicts preserve earlier evidence and require a new attesta
  const resolved=applyFieldVerification(original,conflict,{fields:['name']});
  assert.equal(resolved.publication.fieldVerification.name.conflict,undefined);
  assert.equal(fieldVerificationState(resolved,resolved.publication.fieldVerification).name,'VERIFIED');
+});
+
+test('sale state is independent of publication and positive ALTEA release is server controlled',()=>{
+ const next={entityType:'TRANSFER',active:true,status:'PUBLISHED',customerVisible:true,operations:{bookingAvailable:true,inventorySalesControlVersion:'ALTEA_V1'}};
+ const prior={status:'REVIEW',active:true,customer_visible:false,operations:{}};
+ assert.deepEqual(keepInventorySaleState(next,prior).operations,{bookingAvailable:false});
+ assert.equal(keepInventorySaleState({...next,entityType:'HOTEL'},prior).operations.bookingAvailable,false);
+ assert.throws(()=>keepInventorySaleState(next,{...prior,status:'PUBLISHED',customer_visible:true}),/Release for sale/);
+ const released={...prior,status:'PUBLISHED',customer_visible:true,operations:{bookingAvailable:true,inventorySalesControlVersion:'ALTEA_V1'}};
+ assert.equal(keepInventorySaleState({...next,operations:{bookingAvailable:false}},released).operations.bookingAvailable,true);
+});
+
+test('ALTEA release rejects unverifiable price, capacity and local cutoff while keeping booking flags separate',()=>{
+ const instant=Date.parse('2027-01-03T08:00:00Z');
+ const transfer={id:'route',active:true,customerVisible:true,alteaVisible:true,entityType:'TRANSFER',status:'PUBLISHED',
+   parentEntityId:'area',source:'SKANDI',details:{timezone:'Europe/Stockholm',airportId:'airport',airportIata:'LLA',direction:'INBOUND',vehicleCapacity:4,areaId:'area',meetingPoint:'Arrivals'},
+   commercial:{currency:'SEK',priceBasis:'PER_PERSON_ONE_WAY'},operations:{ruleDraft:{staffing:{operation:'SKANDI_OWN_BUS'}}}};
+ const departure={id:'line',entity_id:'route',service_date:'2027-01-03',start_time:'13:00',status:'OPEN',available:4,public_price:25,currency:'SEK',booking_cutoff_hours:2,price_basis:'PER_PERSON_ONE_WAY',capacity_total:4};
+ const review=(change,now=instant)=>inventoryCommercialReleaseReadiness(transfer,[{...departure,...change}],now);
+ assert.equal(review({}).ready,true);
+ assert.equal(review({}).released,false);
+ assert.equal(review({currency:'EUR'}).ready,false);
+ assert.equal(review({stop_sale:true}).ready,false);
+ assert.equal(review({public_price:null}).ready,false);
+ assert.equal(review({child_price:20}).ready,false);
+ assert.equal(review({capacity_total:5}).ready,false);
+ assert.equal(review({start_time:'12:00'},Date.parse('2027-01-03T09:00Z')).ready,false);
+ assert.equal(inventoryDepartureInstant('2026-03-29','02:30','Europe/Stockholm'),null);
+ assert.equal(inventoryDepartureInstant('2026-10-25','02:30','Europe/Stockholm'),Date.parse('2026-10-25T00:30:00Z'));
+});
+
+test('private inventory drafts exclude controlled fields and remain staff scoped',async()=>{
+ const calls=[];
+ const ctx=vm.createContext({...base,isUuid:x=>x==='staff'||x==='draft',
+   MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),actorId:s=>s.profile.id,qeq:x=>'eq.'+x,now:()=> '2026-12-09T20:30:00Z',
+   requireInventoryAccess:async input=>{assert.equal(input.write,true);return {profile:{id:'staff'}}},
+   select:async(table,query)=>{calls.push(query);return [{bundle_revision:'a'.repeat(64),draft_revision:'draft',changes:{record:{name:'Draft'}}}]}
+ });
+ vm.runInContext(['staffInventoryDraftTarget','staffInventoryDraftChanges','getInventoryStoredDraftCore'].map(functionCode).join('\n'),ctx);
+ const changes=ctx.staffInventoryDraftChanges({record:{id:'changing-id',name:'Revised',payload:{duffel:'private'},
+   details:{duffel:'private',checkinTime:'15:00'},operations:{bookingAvailable:true,inventorySalesControlVersion:'ALTEA_V1',requestOnly:true},
+   publication:{verification:{scope:'secret'},fieldVerification:{},owner:'Editorial'}}});
+ assert.deepEqual(JSON.parse(JSON.stringify(changes)),{record:{name:'Revised',details:{checkinTime:'15:00'},operations:{requestOnly:true},publication:{owner:'Editorial'}}});
+ const stale=await ctx.getInventoryStoredDraftCore({id:'hotel',entityType:'HOTEL',bundleRevision:'b'.repeat(64),owner:'another'});
+ assert.equal(calls[0].agent_user_id,'eq.staff');
+ assert.equal(stale.draft.compatible,false);
+ assert.equal(stale.draft.changes,null);
+ const matching=await ctx.getInventoryStoredDraftCore({id:'hotel',entityType:'HOTEL',bundleRevision:'a'.repeat(64)});
+ assert.equal(matching.draft.changes.record.name,'Draft');
 });

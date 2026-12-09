@@ -557,7 +557,8 @@ async function eligibleSkandiTransferIds(){
     status:PUBLISHED,active:ACTIVE,customer_visible:ACTIVE,order:"id.asc",limit:"2000"
   },prefer:""});
   if(!Array.isArray(rows))throw new Error("Unexpected transfer discovery response");
-  return new Set(rows.filter(row=>row.operations?.bookingAvailable===true&&row.operations?.requestOnly!==true).map(row=>String(row.id)));
+  return new Set(rows.filter(row=>row.operations?.inventorySalesControlVersion==="ALTEA_V1"||
+    (row.operations?.bookingAvailable===true&&row.operations?.requestOnly!==true)).map(row=>String(row.id)));
 }
 
 // Shared public discovery service for Travel Info and Destination Flow. It
