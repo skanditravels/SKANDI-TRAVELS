@@ -1465,7 +1465,18 @@ function InventoryReadiness({record,baseline,requirements=[],catalog,verificatio
     ${SELLABLE.has(record.entityType)?html`<div><b>Sales settings</b><span>${record.operations?.requestOnly?"Request only":record.operations?.bookingAvailable?"Booking enabled in record — availability not checked":"Booking disabled"}</span></div>`:null}
   </section>`;
 }
-function InventoryRecordHistory({recordId}){
+// Restore only explicit staff editorial SEO fields. No status, relation,
+// provider, reservation, commercial or server-owned evidence restoration.
+function restoreInventoryEditorialField(draft,change){
+  const key={"seo.title":"seoTitle","seo.description":"seoDescription"}[change?.path];
+  if(!key||typeof change.before!=="string")return draft;
+  const rows=(draft.localizedContent||[]).map(normalizeLocalized);
+  const index=rows.findIndex(row=>row.language==="EN");
+  if(index<0)rows.push(normalizeLocalized({language:"EN",[key]:change.before}));
+  else rows[index]={...rows[index],[key]:change.before};
+  return {...draft,localizedContent:rows,record:{...draft.record,seo:{...draft.record.seo,[key==="seoTitle"?"title":"description"]:change.before}}};
+}
+function InventoryRecordHistory({recordId,onRestore}){
   const [events,setEvents]=useState([]),[state,setState]=useState("idle"),[error,setError]=useState("");
   const requestVersion=useRef(0);
   useEffect(()=>()=>{requestVersion.current++},[recordId]);
@@ -1482,7 +1493,7 @@ function InventoryRecordHistory({recordId}){
     ${state==="loaded"&&!events.length?html`<div className="notice">No recorded events.</div>`:null}
     ${events.map(event=>html`<details key=${event.id} className="smartobject"><summary>${text(event.timestamp).slice(0,19).replace("T"," ")} UTC · ${employeeAuditAction(event.eventType)} · ${event.agentName||"Not recorded"}</summary>
       <p>${employeeAuditMessage(event.message)}</p>
-      ${Array.isArray(event.payload?.fieldChanges)&&event.payload.fieldChanges.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>${event.payload.fieldChanges.map(change=>html`<tr><td>${change.path}</td><td>${display(change.before)}</td><td>${display(change.after)}</td></tr>`)}</tbody></table></div>`:html`<small>No field values recorded for this event.</small>`}</details>`)}
+      ${Array.isArray(event.payload?.fieldChanges)&&event.payload.fieldChanges.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Before</th><th>After</th>${onRestore?html`<th>Action</th>`:null}</tr></thead><tbody>${event.payload.fieldChanges.map(change=>html`<tr><td>${change.path}</td><td>${display(change.before)}</td><td>${display(change.after)}</td>${onRestore?html`<td>${["seo.title","seo.description"].includes(change.path)&&typeof change.before==="string"?html`<button className="btn small" onClick=${()=>{if(confirm("Use this earlier English SEO value in the current draft? Review the changed draft before saving."))onRestore(change)}}>Restore to draft</button>`:null}</td>`:null}</tr>`)}</tbody></table></div>`:html`<small>No field values recorded for this event.</small>`}</details>`)}
   </section>`;
 }
 function InventoryDraftPreview({draft,languages=["EN"]}){
@@ -1735,7 +1746,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
-      <${InventoryRecordHistory} recordId=${rec.id}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+      <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous SEO value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -3063,7 +3074,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>
 
   </div>`;
-  const renderAudit=()=>html`<div className="card panel"><${InventoryRecordHistory} recordId=${rec.id}/>
+  const renderAudit=()=>html`<div className="card panel"><${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous SEO value copied to draft. Review and save normally.")}}/>
     <div className="paneltitle">Property Verification</div>
     <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} focus=${evidenceFocus} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
