@@ -3748,12 +3748,18 @@ function renamePhysicalRoom(details,index,code,makeId){
     ...(moveLinks?{sellingRooms:sellingRooms.map(item=>byCode(item)?{...item,physId:updated.id}:item)}:{})
   };
 }
+function inventoryMediaPlacementDuplicates(active){
+  return active.filter((item,index)=>active.slice(0,index).some(other=>
+    item.role===other.role&&((item.assetId&&other.assetId===item.assetId)||item.url===other.url)
+  ));
+}
 function MediaPlacementInspector({record,media}){
   const [crop,setCrop]=useState("desktop");
   const active=media.filter(m=>m.active!==false&&m.mediaType==="IMAGE"&&m.url);
+  const duplicates=inventoryMediaPlacementDuplicates(active);
   const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG",...(["AIRLINE","AIRPORT"].includes(record.entityType)?["LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
   const labels={PRIMARY:"Main property or guide image",HERO:"Wide page header",CARD:"Results and discovery cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Room selection",LOGO:"Reference identity",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
-  return html`<details className="smartgroup full"><summary><b>Media placement inspector</b> · ${active.length} active images</summary><small>Placement intentions and local crop previews only; the live renderer, usage rights and original file quality require separate review. Reuse of an image across roles can be intentional.</small>
+  return html`<details className="smartgroup full"><summary><b>Media placement inspector</b> · ${active.length} active images</summary>${duplicates.length?html`<p className="notice warn">Duplicate image links in the same placement: ${[...new Set(duplicates.map(item=>item.role))].join(", ")}. Review the linked assets below.</p>`:null}<small>Placement intentions and local crop previews only; the live renderer, usage rights and original file quality require separate review. Reuse of an image across roles can be intentional.</small>
     <div className="toolbar"><button className="btn small" aria-pressed=${crop==="desktop"} onClick=${()=>setCrop("desktop")}>Wide preview</button><button className="btn small" aria-pressed=${crop==="mobile"} onClick=${()=>setCrop("mobile")}>Portrait preview</button></div>
     <div className="ic-media-inspector">${roles.map(role=>{
       const item=mediaInSlot(active,[role,...(role==="THUMBNAIL"?["ICON"]:[])]);
@@ -4067,16 +4073,26 @@ function InventoryReadiness({record,baseline,requirements=[],catalog,verificatio
     ${SELLABLE.has(record.entityType)?html`<div><b>Sales settings</b><span>${record.operations?.requestOnly?"Request only":record.operations?.bookingAvailable?"Booking enabled in record — availability not checked":"Booking disabled"}</span></div>`:null}
   </section>`;
 }
-// Restore only explicit staff editorial SEO fields. No status, relation,
-// provider, reservation, commercial or server-owned evidence restoration.
+function inventoryEditorialRestoreTarget(change){
+  if(change?.valueOmitted||change?.before===undefined)return null;
+  const legacySeo={"seo.title":"seoTitle","seo.description":"seoDescription"}[change.path];
+  const match=/^localized\.([A-Z]{2})\.([A-Za-z]+)$/.exec(change.path||"");
+  const language=legacySeo?"EN":match?.[1], key=legacySeo||match?.[2];
+  if(!language||!TRANSLATABLE_FIELDS.includes(key))return null;
+  const list=["highlights","included","notIncluded"].includes(key);
+  if(change.before!==null&&(list?!Array.isArray(change.before):typeof change.before!=="string"))return null;
+  return {language,key,value:change.before??(list?[]:"")};
+}
 function restoreInventoryEditorialField(draft,change){
-  const key={"seo.title":"seoTitle","seo.description":"seoDescription"}[change?.path];
-  if(!key||typeof change.before!=="string")return draft;
+  const target=inventoryEditorialRestoreTarget(change);
+  if(!target)return draft;
+  const {language,key,value}=target;
   const rows=(draft.localizedContent||[]).map(normalizeLocalized);
-  const index=rows.findIndex(row=>row.language==="EN");
-  if(index<0)rows.push(normalizeLocalized({language:"EN",[key]:change.before}));
-  else rows[index]={...rows[index],[key]:change.before};
-  return {...draft,localizedContent:rows,record:{...draft.record,seo:{...draft.record.seo,[key==="seoTitle"?"title":"description"]:change.before}}};
+  const index=rows.findIndex(row=>row.language===language);
+  if(index<0)rows.push(normalizeLocalized({language,[key]:value}));
+  else rows[index]={...rows[index],[key]:value};
+  const seoKey=language==="EN"&&{seoTitle:"title",seoDescription:"description"}[key];
+  return {...draft,localizedContent:rows,record:seoKey?{...draft.record,seo:{...draft.record.seo,[seoKey]:value}}:draft.record};
 }
 function InventoryRecordHistory({recordId,onRestore}){
   const [events,setEvents]=useState([]),[state,setState]=useState("idle"),[error,setError]=useState("");
@@ -4088,14 +4104,14 @@ function InventoryRecordHistory({recordId,onRestore}){
     try{const result=await request("INVENTORY_V9_GET_AUDIT",{entityId:recordId,limit:100});if(result?.ok!==true||!Array.isArray(result.audit))throw Error("Record history unavailable.");if(version===requestVersion.current){setEvents(result.audit);setState("loaded")}}
     catch(e){if(version===requestVersion.current){setError(e.message);setState("error")}}
   }
-  const display=v=>v===null?"Not set":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="string"?v:"Not recorded";
+  const display=v=>v===null?"Not set":typeof v==="boolean"?(v?"Yes":"No"):typeof v==="string"?v:Array.isArray(v)?v.map(item=>typeof item==="string"?item:JSON.stringify(item)).join(" · "):"Not recorded";
   return html`<section className="smartgroup full"><div className="paneltitle"><span>Record change history</span><button type="button" className="btn small" disabled=${!recordId||state==="loading"} onClick=${load}>${state==="loading"?"Loading…":"Load / refresh history"}</button></div>
     <small>Only recorded changes are shown. Older audit events may not have field-level values.</small>
     ${error?html`<div className="notice bad" role="alert">${employeeErrorMessage(error)}</div>`:null}
     ${state==="loaded"&&!events.length?html`<div className="notice">No recorded events.</div>`:null}
     ${events.map(event=>html`<details key=${event.id} className="smartobject"><summary>${text(event.timestamp).slice(0,19).replace("T"," ")} UTC · ${employeeAuditAction(event.eventType)} · ${event.agentName||"Not recorded"}</summary>
       <p>${employeeAuditMessage(event.message)}</p>
-      ${Array.isArray(event.payload?.fieldChanges)&&event.payload.fieldChanges.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Before</th><th>After</th>${onRestore?html`<th>Action</th>`:null}</tr></thead><tbody>${event.payload.fieldChanges.map(change=>html`<tr><td>${change.path}</td><td>${display(change.before)}</td><td>${display(change.after)}</td>${onRestore?html`<td>${["seo.title","seo.description"].includes(change.path)&&typeof change.before==="string"?html`<button className="btn small" onClick=${()=>{if(confirm("Use this earlier English SEO value in the current draft? Review the changed draft before saving."))onRestore(change)}}>Restore to draft</button>`:null}</td>`:null}</tr>`)}</tbody></table></div>`:html`<small>No field values recorded for this event.</small>`}</details>`)}
+      ${Array.isArray(event.payload?.fieldChanges)&&event.payload.fieldChanges.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Before</th><th>After</th>${onRestore?html`<th>Action</th>`:null}</tr></thead><tbody>${event.payload.fieldChanges.map(change=>html`<tr><td>${change.path}</td><td>${display(change.before)}</td><td>${display(change.after)}</td>${onRestore?html`<td>${inventoryEditorialRestoreTarget(change)?html`<button className="btn small" onClick=${()=>{if(confirm("Use this earlier value in the current draft? Review the changed draft before saving."))onRestore(change)}}>Restore to draft</button>`:null}</td>`:null}</tr>`)}</tbody></table></div>`:html`<small>No field values recorded for this event.</small>`}</details>`)}
   </section>`;
 }
 function InventoryDraftPreview({draft,languages=["EN"]}){
@@ -4126,7 +4142,7 @@ function InventoryDraftPreview({draft,languages=["EN"]}){
 function InlineVerification({record,baseline,path,openEvidence}){
   const state=verificationDraftState(record,baseline,path);
   const entry=record.publication?.fieldVerification?.[path];
-  return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}${state==="VERIFIED"&&entry?.sourceType?" · "+prettyKey(entry.sourceType):""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
+  return html`<div className="ic-field-evidence"><span className=${state==="VERIFIED"?"verified":"needs-review"}>${prettyKey(state)}${state==="VERIFIED"&&entry?.verifiedAt?" · "+String(entry.verifiedAt).slice(0,10):""}${state==="VERIFIED"&&entry?.sourceType?" · "+prettyKey(entry.sourceType):""}${entry?.reviewBy?" · Review by "+entry.reviewBy:""}</span><button type="button" className="btn small" onClick=${()=>openEvidence(path)}>${state==="VERIFIED"?"Evidence":"Review"}</button></div>`;
 }
 function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirements=[],saved,value,onChange}){
   const states=Object.fromEntries(fields.map(path=>[path,verificationDraftState(record,baseline,path)]));
@@ -4136,8 +4152,8 @@ function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirement
     ${saved?.verifiedAt?html`<div className="notice">Last staff attestation: ${text(saved.verifiedAt).slice(0,19).replace("T"," ")} UTC · ${sources.find(x=>x.value===saved.sourceType)?.label||saved.sourceType}. Scope: ${saved.scope||"Not recorded"}. ${saved.sourceUrl?html`<a href=${/^https?:\/\//i.test(saved.sourceUrl)?saved.sourceUrl:undefined} target="_blank" rel="noopener noreferrer">Source</a>`:null}</div>`:html`<small>No staff verification attestation recorded.</small>`}
     ${requirements.length?html`<div className="notice">New public publication requires verified identity and category facts: ${requirements.map(group=>group.map(fieldName).join(" or ")).join(" · ")}. Existing public records are not automatically withdrawn.</div>`:null}
     <${Toggle} label="Record new verification when saving" value=${!!value} onChange=${v=>onChange(v?{sourceType:"",sourceUrl:"",scope:"",notes:"",fields:[]}:null)}/>
-    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>Attest current value on save</th>`:null}</tr></thead><tbody>${fields.map(path=>html`<tr className=${path===focus?"ic-evidence-focus":""}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${record.publication?.fieldVerification?.[path]?.verifiedAt?html`<div className="sub">${text(record.publication.fieldVerification[path].verifiedAt).slice(0,10)}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${"Verify "+fieldName(path)}/></td>`:null}</tr>`)}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
-    ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
+    ${fields.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Saved value verification</th>${value?html`<th>Attest current value on save</th>`:null}</tr></thead><tbody>${fields.map(path=>html`<tr className=${path===focus?"ic-evidence-focus":""}><td>${fieldName(path)}${path===focus?html`<div className="sub">Selected field</div>`:null}</td><td>${states[path]||"Not yet verified"}${record.publication?.fieldVerification?.[path]?.verifiedAt?html`<div className="sub">${text(record.publication.fieldVerification[path].verifiedAt).slice(0,10)}${record.publication.fieldVerification[path].reviewBy?" · Review by "+record.publication.fieldVerification[path].reviewBy:""}</div>`:null}</td>${value?html`<td><input type="checkbox" disabled=${states[path]==="MISSING"} checked=${(value.fields||[]).includes(path)} onChange=${e=>onChange({...value,fields:e.target.checked?[...(value.fields||[]),path]:(value.fields||[]).filter(p=>p!==path)})} aria-label=${"Verify "+fieldName(path)}/></td>`:null}</tr>`)}</tbody></table></div><small>Changed fields require a new attestation. The server checks the normalized saved values. Only attest information you have actually confirmed.</small>`:null}
+    ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Review by (UTC)" type="date" value=${value.reviewBy||""} onChange=${v=>onChange({...value,reviewBy:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
 // IC-01: recovery is deliberately memory-only and staff-identity scoped.
@@ -4348,7 +4364,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <${Toggle} label="Active Placement" value=${catalog.active!==false} onChange=${v=>setCatalog("active",v)}/>
     </div>`:null}
     ${tab==="publishing"?html`<div>
-      <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous SEO value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
+      <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
       <div className="formgrid three">
         <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
@@ -5118,6 +5134,7 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
 function inventoryIssueGroups(issues={}){
   return [
     {title:"Verification required",rows:issues.verificationRequired||[]},
+    {title:"Verification overdue",rows:issues.expiredVerification||[]},
     {title:"Hotel catalog placement mismatch",rows:issues.catalogMismatches||[]},
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
     {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
@@ -5147,7 +5164,10 @@ function QualityIssueGroup({group,openRecord}){
 }
 function LanguageReadinessSummary({report}){
   if(!report)return null;
-  return html`<section className="card panel"><div className="paneltitle">Published inventory · translation readiness</div><p className="sub">${report.records} published records inspected; ${report.noEnglish} without recorded English localized source. Counts are individual English-source fields, not records. Untracked or manually edited text is not presumed incorrect.</p><div className="tablewrap"><table className="table"><thead><tr><th>Language</th><th>Current</th><th>Missing</th><th>Changed</th><th>Untracked</th><th>Edited</th></tr></thead><tbody>${Object.entries(report.totals||{}).map(([code,row])=>html`<tr key=${code}><td>${code}</td><td>${row.current}</td><td>${row.missing}</td><td>${row.changed}</td><td>${row.untracked}</td><td>${row.edited}</td></tr>`)}</tbody></table></div></section>`;
+  const countsTable=totals=>html`<div className="tablewrap"><table className="table"><thead><tr><th>Language</th><th>Current</th><th>Missing</th><th>Changed</th><th>Untracked</th><th>Edited</th></tr></thead><tbody>${Object.entries(totals||{}).map(([code,row])=>html`<tr key=${code}><td>${code}</td><td>${row.current}</td><td>${row.missing}</td><td>${row.changed}</td><td>${row.untracked}</td><td>${row.edited}</td></tr>`)}</tbody></table></div>`;
+  return html`<section className="card panel"><div className="paneltitle">Published inventory · translation readiness</div><p className="sub">${report.records} published records inspected; ${report.noEnglish} without recorded English localized source. Counts are individual English-source fields.</p>${countsTable(report.totals)}
+    ${(report.categories||[]).map(category=>html`<details className="smartobject" key=${category.type}><summary>${prettyKey(category.type)} · ${category.records} records · ${category.noEnglish} without English source</summary>${countsTable(category.totals)}</details>`)}
+  </section>`;
 }
 function Quality({report:q,loading,error,run,openRecord}){
   return html`<div className="grid">
@@ -5310,18 +5330,29 @@ function PDPropertyMap({latitude,longitude,onCoordinates}){
 // Readiness helpers use the existing physical/selling/channel/rate structure.
 // Unknown occupancy is not an approval, and a mapped room is not a live quote.
 function occupancyResult(room,party){
-  const keys=["adults","children","infants"];
-  if(keys.some(k=>!Number.isSafeInteger(party[k])||party[k]<(k==="adults"?1:0)))return {state:"UNKNOWN",reason:"Enter valid passenger counts"};
+  const people=["adults","children","infants"], equipment=["extraBeds","cots"];
+  const counts={extraBeds:0,cots:0,...party};
+  const keys=[...people,...equipment];
   const present=v=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0;
-  if((present(room.maxGuests)&&keys.reduce((sum,k)=>sum+party[k],0)>room.maxGuests)||keys.some(k=>present(room[k])&&party[k]>room[k]))return {state:"NO",reason:"Exceeds recorded room limits"};
+  if(keys.some(key=>!present(counts[key]))||counts.adults<1)return {state:"UNKNOWN",reason:"Enter valid guest and equipment counts"};
+  if(counts.extraBeds>counts.adults+counts.children||counts.cots>counts.infants)return {state:"NO",reason:"Equipment exceeds the number of eligible guests"};
+  if((present(room.maxGuests)&&people.reduce((sum,key)=>sum+counts[key],0)>room.maxGuests)||keys.some(key=>present(room[key])&&counts[key]>room[key]))return {state:"NO",reason:"Exceeds recorded room or equipment limits"};
+  if(equipment.some(key=>counts[key]>0&&!present(room[key])))return {state:"UNKNOWN",reason:"One or more equipment limits are unknown"};
   const combos=Array.isArray(room.occupancyCombinations)?room.occupancyCombinations:[];
-  if(combos.length)return combos.some(row=>keys.every(k=>row[k]===party[k]))?{state:"YES",reason:"Explicit recorded combination"}:{state:"NO",reason:"Not an approved recorded combination"};
-  if(!present(room.maxGuests)||keys.some(k=>party[k]>0&&!present(room[k])))return {state:"UNKNOWN",reason:"One or more occupancy limits are unknown"};
+  if(combos.length){
+    const matching=combos.filter(row=>people.every(key=>row[key]===counts[key]));
+    if(matching.some(row=>equipment.every(key=>row[key]===counts[key])))return {state:"YES",reason:"Explicit recorded combination"};
+    if(matching.some(row=>equipment.some(key=>row[key]==null)))return counts.extraBeds||counts.cots
+      ? {state:"UNKNOWN",reason:"Equipment was not recorded for this combination"}
+      : {state:"YES",reason:"Explicit recorded passenger combination"};
+    return {state:"NO",reason:"Not an approved recorded combination"};
+  }
+  if(!present(room.maxGuests)||people.some(key=>counts[key]>0&&!present(room[key])))return {state:"UNKNOWN",reason:"One or more occupancy limits are unknown"};
   return {state:"REVIEW",reason:"Within maxima; exact combination not verified"};
 }
 function HotelOccupancySimulator({rooms}){
-  const [party,setParty]=useState({adults:2,children:0,infants:0});
-  return html`<section className="smartgroup full"><div className="paneltitle">Occupancy simulator</div><small>Checks physical-room constraints only. A supplier offer is still required.</small>
+  const [party,setParty]=useState({adults:2,children:0,infants:0,extraBeds:0,cots:0});
+  return html`<section className="smartgroup full"><div className="paneltitle">Occupancy simulator</div><small>Checks recorded guest, extra-bed and cot limits. A supplier offer is still required.</small>
     <div className="formgrid three">${Object.keys(party).map(k=>html`<${Field} label=${prettyKey(k)} type="number" min=${k==="adults"?1:0} step=${1} value=${party[k]} onChange=${v=>setParty(old=>({...old,[k]:v}))}/>`)}</div>
     <div className="tablewrap"><table className="table"><thead><tr><th>Room</th><th>Assessment</th><th>Reason</th></tr></thead><tbody>${rooms.map(room=>{const r=occupancyResult(room,party);return html`<tr><td>${room.name||room.code||"Unnamed room"}</td><td>${r.state}</td><td>${r.reason}</td></tr>`})}</tbody></table></div>
   </section>`;
@@ -5373,10 +5404,11 @@ function HotelRatePlansEditor({record,update}){
     </div></div>`;
   }):html`<small>No hotel rate plans configured.</small>`}</div>`;
 }
-function RoomOccupancyEditor({room,onChange}){
+function RoomOccupancyEditor({room,onChange,onLimitChange}){
   const rows=Array.isArray(room.occupancyCombinations)?room.occupancyCombinations:[];
-  return html`<div className="smartgroup full"><div className="paneltitle"><span>Permitted occupancy combinations</span><button type="button" className="btn small" onClick=${()=>onChange([...rows,{adults:1,children:0,infants:0}])}>+ Add combination</button></div><small>Optional verified physical-room constraints. Infants count toward the entered total capacity. These do not override provider availability or booking rules.</small>
-  ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
+  return html`<div className="smartgroup full"><div className="paneltitle"><span>Permitted occupancy combinations</span><button type="button" className="btn small" onClick=${()=>onChange([...rows,{adults:1,children:0,infants:0,extraBeds:0,cots:0}])}>+ Add combination</button></div><small>Optional verified physical-room constraints. Extra beds and cots do not increase guest capacity.</small>
+  <div className="formgrid two">${[["extraBeds","Maximum extra beds"],["cots","Maximum cots"]].map(([key,label])=>html`<${Field} label=${label} type="number" min=${0} step=${1} value=${room[key]??""} onChange=${v=>onLimitChange(key,v)}/>`)}</div>
+  ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants","extraBeds","cots"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
   </div>`;
 }
 function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated,draftStore}){
@@ -5618,7 +5650,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <div className="tablewrap"><table className="table"><thead><tr><th>INT Code</th><th>Bedding</th><th>ADT</th><th>CHD</th><th>INF</th><th>CAP</th><th>SQM</th><th>WIN</th><th>Actions</th></tr></thead><tbody>
       ${rooms.length?rooms.map((r,i)=>html`<tr><td><input className="input" value=${r.code||""} onInput=${e=>editPhysicalRoomCode(i,e.target.value)} placeholder="STD-TWN"/></td><td><input className="input" value=${r.bedType||""} onInput=${e=>editDetailRow("rooms",i,"bedType",e.target.value)} placeholder="e.g. 2 twin beds"/></td><td><input className="input" type="number" style=${{width:"56px"}} min="0" step="1" value=${r.adults??""} onInput=${e=>editRoomOccupancy(i,"adults",numOrNull(e.target.value))}/></td><td><input className="input" type="number" style=${{width:"56px"}} min="0" step="1" value=${r.children??""} onInput=${e=>editRoomOccupancy(i,"children",numOrNull(e.target.value))}/></td><td><input aria-label="Maximum infants" className="input" type="number" min="0" step="1" style=${{width:"56px"}} value=${r.infants??""} onInput=${e=>editRoomOccupancy(i,"infants",numOrNull(e.target.value))}/></td><td><input aria-label="Maximum total occupants" className="input" type="number" min="1" step="1" style=${{width:"64px"}} value=${r.maxGuests??""} onInput=${e=>editRoomOccupancy(i,"maxGuests",numOrNull(e.target.value))}/></td><td><input aria-label="Room size in square meters" className="input" type="number" min="0" step="0.1" style=${{width:"80px"}} value=${r.sizeSqm??""} onInput=${e=>editDetailRow("rooms",i,"sizeSqm",numOrNull(e.target.value))}/></td><td><select className="select" value=${roomWindow(r)===null?"":roomWindow(r)?"YES":"NO"} onChange=${e=>editDetailRow("rooms",i,"window",e.target.value===""?null:e.target.value==="YES")}><option value="">—</option><option value="YES">YES</option><option value="NO">NO</option></select></td><td><div className="pd-flex"><button className="btn small" onClick=${()=>appendDetailRow("rooms",{...r,id:newId(),code:`${r.code||"ROOM"}-COPY`})}>CLONE</button><button className="btn small danger" onClick=${()=>dropDetailRow("rooms",i)}>DROP</button></div></td></tr>`):html`<tr><td colSpan="9"><div className="empty">No physical room definitions.</div></td></tr>`}
     </tbody></table></div>
-    ${rooms.map((room,i)=>html`<div className="smartobject" style=${{marginTop:"10px"}}><div className="sectiontitle">${room.code||`Room ${i+1}`} · Guest-facing details</div><div className="formgrid"><${PDField} label="Room Name" value=${room.name||""} onChange=${v=>editDetailRow("rooms",i,"name",v)}/><${PDField} label="Room Type" type="select" options=${optionList(["STANDARD","SUPERIOR","DELUXE","STUDIO","JUNIOR_SUITE","SUITE","APARTMENT","VILLA","FAMILY","DORMITORY","OTHER"],room.roomType)} value=${room.roomType||""} onChange=${v=>editDetailRow("rooms",i,"roomType",v)}/><${PDField} label="Room Description" type="textarea" value=${room.description||""} onChange=${v=>editDetailRow("rooms",i,"description",v)}/></div><${RoomOccupancyEditor} room=${room} onChange=${v=>editDetailRow("rooms",i,"occupancyCombinations",v)}/></div>`)}
+    ${rooms.map((room,i)=>html`<div className="smartobject" style=${{marginTop:"10px"}}><div className="sectiontitle">${room.code||`Room ${i+1}`} · Guest-facing details</div><div className="formgrid"><${PDField} label="Room Name" value=${room.name||""} onChange=${v=>editDetailRow("rooms",i,"name",v)}/><${PDField} label="Room Type" type="select" options=${optionList(["STANDARD","SUPERIOR","DELUXE","STUDIO","JUNIOR_SUITE","SUITE","APARTMENT","VILLA","FAMILY","DORMITORY","OTHER"],room.roomType)} value=${room.roomType||""} onChange=${v=>editDetailRow("rooms",i,"roomType",v)}/><${PDField} label="Room Description" type="textarea" value=${room.description||""} onChange=${v=>editDetailRow("rooms",i,"description",v)}/></div><${RoomOccupancyEditor} room=${room} onChange=${v=>editDetailRow("rooms",i,"occupancyCombinations",v)} onLimitChange=${(key,value)=>editDetailRow("rooms",i,key,value)}/></div>`)}
     ${rooms.some(r=>roomWindow(r)===false)?html`<div className="notice warn">Windowless rooms require accurate customer-facing description. Check the stored room descriptions before publishing.</div>`:null}
     <div className="paneltitle pd-module-title"><span>Selling Configurations (Marketing)</span><button className="btn primary small" onClick=${()=>appendDetailRow("sellingRooms",{id:newId(),physId:"",name:"",priority:100,active:true})}>+ NEW SELL PKG</button></div>
     <div className="tablewrap"><table className="table"><thead><tr><th>Physical Link</th><th>Display Name</th><th>Priority</th><th>Active</th><th>Action</th></tr></thead><tbody>
@@ -5676,7 +5708,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>
 
   </div>`;
-  const renderAudit=()=>html`<div className="card panel"><${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous SEO value copied to draft. Review and save normally.")}}/>
+  const renderAudit=()=>html`<div className="card panel"><${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous value copied to draft. Review and save normally.")}}/>
     <div className="paneltitle">Property Verification</div>
     <${VerificationEvidenceEditor} record=${rec} baseline=${savedRecord.current} focus=${evidenceFocus} fields=${boot.verificationFields?.HOTEL||[]} requirements=${boot.publicationRequirements?.HOTEL||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification}/>
     <div className="paneltitle pd-module-title"><span>Transaction Ledger</span><button className="btn small" disabled=${auditLoading} onClick=${getAudit}>REFRESH</button></div>
