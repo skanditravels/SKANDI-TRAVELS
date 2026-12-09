@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import {createHash} from 'node:crypto';
 import { inventorySearchPriority } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
 import { createRequire } from 'node:module';
@@ -412,4 +413,29 @@ test('IC-08 global language readiness keeps untracked and manually edited copy d
  assert.equal(result.findings[0].section,'CMS');
  assert.equal(result.noEnglish[0].id,'a');
  assert.equal(result.records,2);
+});
+
+
+test('IC-01 bundle revision detects child-only changes and ignores read ordering',()=>{
+ const ctx=vm.createContext({...base,createHash});
+ vm.runInContext(functionCode('inventoryBundleRevision'),ctx);
+ const snapshot={primary:{id:'h',updated_at:'same'},localized:[{id:'en',title:'English'},{id:'sv',title:'Swedish'}],media:[{id:'m',url:'https://example.test/old'}],relations:[{id:'r',target_entity_id:'city'}],catalog:[{id:'c',partner_tier:'SELECT'}]};
+ const revision=ctx.inventoryBundleRevision(snapshot);
+ assert.equal(ctx.inventoryBundleRevision({...snapshot,localized:[...snapshot.localized].reverse()}),revision);
+ assert.notEqual(ctx.inventoryBundleRevision({...snapshot,localized:[{id:'en',title:'Changed'},snapshot.localized[1]]}),revision);
+ assert.notEqual(ctx.inventoryBundleRevision({...snapshot,media:[{...snapshot.media[0],url:'https://example.test/new'}]}),revision);
+ assert.notEqual(ctx.inventoryBundleRevision({...snapshot,relations:[{id:'r',target_entity_id:'different'}]}),revision);
+ assert.notEqual(ctx.inventoryBundleRevision({...snapshot,catalog:[]}),revision);
+ assert.throws(()=>ctx.inventoryBundleRevision({...snapshot,media:Array.from({length:1000},(_,id)=>({id}))}),/safe save limit/);
+});
+
+test('IC-01 stale child revision and missing bundle revision fail before mutation',async()=>{
+ const snapshot={primary:{id:'h',updated_at:'same'},localized:[{id:'en',title:'New'}]};
+ let writes=0;
+ const ctx=vm.createContext({...base,createHash,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),validateHierarchyRelations:async()=>{},snapshotBundleForRollback:async()=>snapshot,savePrimary:async()=>{writes++}});
+ vm.runInContext(['inventoryConcurrentEdit','inventoryBundleRevision','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
+ const record={id:'h',entityType:'HOTEL',updatedAt:'same'};
+ await assert.rejects(()=>ctx.saveInventoryBundleCore({bundle:{record}}),/INVENTORY_RECORD_CHANGED/);
+ await assert.rejects(()=>ctx.saveInventoryBundleCore({bundle:{record,bundleRevision:'old'}}),/INVENTORY_RECORD_CHANGED/);
+ assert.equal(writes,0);
 });
