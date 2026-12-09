@@ -12,6 +12,7 @@ import {
   translateInventoryContentCore,
   getInventoryRecordCore,
   saveInventoryBundleCore,
+  validateInventoryBundleCore,
   archiveInventoryRecordCore,
   getDatedInventoryCore,
   saveDatedInventoryCore,
@@ -69,6 +70,8 @@ const ACTIONS = Object.freeze({
 
   INVENTORY_V9_GET_RECORD:
     action("INVENTORY_V9_RECORD", getInventoryRecordCore),
+  INVENTORY_V9_VALIDATE_BUNDLE:
+    action("INVENTORY_V9_VALIDATION", validateInventoryBundleCore),
   INVENTORY_V9_SAVE_BUNDLE:
     action("INVENTORY_V9_SAVED", saveInventoryBundleCore, { refreshBootstrap: true }),
   INVENTORY_V9_ARCHIVE_RECORD:

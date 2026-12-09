@@ -64,6 +64,7 @@ test('hotel tier display recognizes existing collection aliases',async()=>{
  const tree=parse(text,{ecmaVersion:'latest',sourceType:'module'});const n=tree.body.find(x=>x.type==='FunctionDeclaration'&&x.id.name==='hotelTierForDisplay');assert.ok(n);
  const ctx=vm.createContext({text:v=>String(v??'')});vm.runInContext(text.slice(n.start,n.end)+'\nthis.tier=hotelTierForDisplay',ctx);
  assert.equal(ctx.tier('SIGNATURE','SIGNATURE COLLECTION'),'SIGNATURE');
+ assert.equal(ctx.tier('SELECT','EXCELSIOR'),'EXCELSIOR');
  assert.equal(ctx.tier(null,'SIGNATURE COLLECTION'),'SIGNATURE');
  assert.equal(ctx.tier('','CUSTOM'),'CUSTOM');
 });
@@ -79,7 +80,7 @@ test('tour text renders structured entries as readable labels',async()=>{
 
 test('catalog owns merchandising and recognized collection tier remains aligned',async()=>{
  const writes=[];let catalog={catalogType:'SKANDI_COLLECTION',partnerTier:'SIGNATURE COLLECTION',featured:true};
- const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async()=>[],restRequest:async args=>{writes.push(args);return[]},saveCatalog:async()=>catalog,actorId:()=>null});
+ const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async()=>[],restRequest:async args=>{writes.push(args);return[]},saveCatalog:async()=>catalog,currentCatalogForBundle:async()=>catalog,actorId:()=>null});
  vm.runInContext([functionCode('canonicalCollectionTier'),functionCode('syncMasterChildren'),'this.sync=syncMasterChildren'].join('\n'),ctx);
  const record={id:'product',details:{skandiTier:'CLASSIC',unchanged:'kept'}};
  await ctx.sync({},record,{});
@@ -277,4 +278,30 @@ test('linked vehicle model does not override supplier service capacity or existi
  assert.equal(result.details.accessibilityNotes,undefined);
  assert.equal(ctx.apply({entityType:'TRANSFER',details:{vehicleType:'MINIBUS'}},model).details.vehicleType,'MINIBUS');
  assert.equal(ctx.apply({entityType:'CAR_RENTAL',details:{}},model).details.vehicleName,undefined);
+});
+
+
+test('record validation before the first write never restores an old snapshot',async()=>{
+ const events=[];
+ const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({id:'hotel'}),savePrimary:async()=>{throw Error('Before public publication, record current verification for: name.')},syncMasterChildren:async()=>{events.push('write')},compensateBundleSave:async()=>{events.push('restore');return true},audit:async()=>events.push('audit')});
+ vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
+ await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL'}}}),/Before public publication/);
+ assert.deepEqual(events,[]);
+});
+
+test('validation-only bundle operation never writes child records or audit entries',async()=>{
+ const events=[];
+ const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({}),savePrimary:async(_session,_bundle,_reference,_media,_previous,options)=>{assert.equal(options.validateOnly,true);return{status:'PUBLISHED',customerVisible:true}},syncMasterChildren:async()=>events.push('write'),compensateBundleSave:async()=>events.push('restore'),audit:async()=>events.push('audit')});
+ vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
+ const result=await ctx.save({bundle:{record:{entityType:'HOTEL'}}},{validateOnly:true});
+ assert.equal(result.valid,true);
+ assert.deepEqual(events,[]);
+});
+
+test('stale record revision rejects a write before modifying primary or children',async()=>{
+ const events=[];
+ const ctx=vm.createContext({...base,validateHierarchyRelations:async()=>{},MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({primary:{id:'hotel',updated_at:'newer'}}),savePrimary:async()=>events.push('write'),compensateBundleSave:async()=>events.push('restore')});
+ vm.runInContext([functionCode('inventoryConcurrentEdit'),functionCode('saveInventoryBundleCore'),'this.save=saveInventoryBundleCore'].join('\n'),ctx);
+ await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL',id:'hotel',updatedAt:'older'}}}),/INVENTORY_RECORD_CHANGED/);
+ assert.deepEqual(events,[]);
 });

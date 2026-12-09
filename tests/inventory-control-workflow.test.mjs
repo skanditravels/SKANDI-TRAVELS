@@ -111,3 +111,19 @@ test('supplier refresh preview is read-only and rejects a changed proposal befor
   assert.equal(saved.details.address.city,'Local override');
   assert.equal(saved.details.reviewScore,10);
 });
+
+
+test('quality findings route to evidence and catalog reconciliation',()=>{
+ const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
+ const groups=inventoryIssueGroups({verificationRequired:[{id:'h',type:'HOTEL',section:'AUDIT'}],catalogMismatches:[{id:'h',type:'HOTEL',section:'MASTER'}],missingParents:[{id:'t',type:'TRANSFER',section:'relations'}]});
+ const opened=[];for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,item=>opened.push(item.section));
+ assert.deepEqual(opened,['AUDIT','MASTER','relations']);
+});
+
+test('inline verification invalidates changed values and handles unknown facts',()=>{
+ const {verificationDraftState}=loadDeclarations(ui,['verificationDraftState'],{});
+ const baseline={details:{checkinTime:'15:00'},publication:{fieldVerificationState:{'details.checkinTime':'VERIFIED'}}};
+ assert.equal(verificationDraftState(baseline,baseline,'details.checkinTime'),'VERIFIED');
+ assert.equal(verificationDraftState({...baseline,details:{checkinTime:'14:00'}},baseline,'details.checkinTime'),'CHANGED — REVIEW');
+ assert.equal(verificationDraftState({...baseline,details:{}},baseline,'details.checkinTime'),'MISSING');
+});
