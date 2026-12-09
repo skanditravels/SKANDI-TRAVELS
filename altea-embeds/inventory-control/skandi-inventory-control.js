@@ -1537,20 +1537,22 @@ function inventoryDraftCompatible(entry,baseline){
 }
 function useInventoryDraftRecovery(store,draft,baseline,setDraft,translationReview,setTranslationReview,resetVerification){
   const key=inventoryDraftKey(baseline.current.record);
+  const ownerStore=useRef(store);
   const [candidate,setCandidate]=useState(()=>key?store?.get(key)||null:null);
-  const compatible=candidate&&inventoryDraftCompatible(candidate,baseline.current);
+  const sameSession=ownerStore.current===store;
+  const compatible=sameSession&&candidate&&inventoryDraftCompatible(candidate,baseline.current);
   useEffect(()=>{
-    if(!store||!key||candidate)return;
+    if(!sameSession||!store||!key||candidate)return;
     if(JSON.stringify(draft)===JSON.stringify(baseline.current)&&!Object.values(translationReview).some(Boolean)){store.delete(key);return}
     store.set(key,{revision:baseline.current.record.updatedAt,baseline:JSON.stringify(baseline.current),draft:clone(draft),translationReview:clone(translationReview)});
   },[store,key,draft,translationReview,candidate]);
   function restore(){
-    if(!candidate||!inventoryDraftCompatible(candidate,baseline.current))return;
+    if(!sameSession||!candidate||!inventoryDraftCompatible(candidate,baseline.current))return;
     setDraft(clone(candidate.draft));setTranslationReview(clone(candidate.translationReview||{}));resetVerification();setCandidate(null);
   }
-  function discard(){if(key)store?.delete(key);setCandidate(null)}
-  function saved(){if(key)store?.delete(key);setCandidate(null)}
-  return {candidate,compatible,restore,discard,saved};
+  function discard(){if(sameSession&&key)store?.delete(key);setCandidate(null)}
+  function saved(){if(sameSession&&key)store?.delete(key);setCandidate(null)}
+  return {candidate:sameSession?candidate:null,compatible,restore,discard,saved};
 }
 function InventoryDraftRecoveryNotice({recovery}){
   if(!recovery.candidate)return null;
@@ -1716,7 +1718,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       </div>
     </div>`:null}
     ${tab==="media"?html`<${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>`:null}
-    ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Unsaved changes in this editor will be discarded."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
+    ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-record edits may be recovered in this staff session if the saved bundle is unchanged. New records are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
     ${tab==="catalog"?html`<div className="formgrid three">
       <${Field} label="Website Placement" type="select" options=${[{value:"NONE",label:"None"},{value:"SKANDI_COLLECTION",label:"SKANDI Collection"},...(["SUPPLIER","AIRLINE"].includes(rec.entityType)?[{value:"SKANDI_PARTNER",label:"SKANDI Partner"}]:[])]} value=${catalog.catalogType||"NONE"} onChange=${v=>setCatalog("catalogType",v)}/>
       <${Field} label="SKANDI Collection Level" type="select" options=${[{value:"",label:"None"},...(["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()}))),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${hotelTierForDisplay("",catalog.partnerTier)} onChange=${v=>setCatalog("partnerTier",v)}/>
@@ -2978,7 +2980,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${PDSection} title="Related inventory">
       <div><${Field} label="Explore parent" type="select" options=${geoOptions} value=${rec.parentEntityId||""} onChange=${setGeoParent}
         help="Choose the closest area, city, region, state or country for this property."/>${inlineEvidence("parentEntityId")}</div>
-      <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]} openRelated=${openRelated?row=>{if(confirm("Open related record? Unsaved property changes will be discarded."))openRelated({id:row.id,type:row.entityType})}:undefined}/></${PDSection}>
+      <${RelationPanel} draft=${draft} setDraft=${setDraft} records=${boot.records||[]} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-property edits may be recovered in this staff session if the saved bundle is unchanged. New properties are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/></${PDSection}>
     <${PDSection} title="SKANDI Transfer"><${TransferCoverageInspector} record=${rec} records=${boot.records||[]} openRelated=${openRelated}/></${PDSection}>
     <${PDSection} title="Facilities & Ratings">
       <div className="formgrid four"><div><${PDField} label="Star Rating" type="number" value=${d.officialStarRating??""} onChange=${v=>setDetails("officialStarRating",v)}/>${inlineEvidence("details.officialStarRating")}</div><${PDField} label="Editorial Rating" type="number" value=${d.skandiRating??""} onChange=${v=>setDetails("skandiRating",v)}/><${PDField} label="Guest Rating" type="number" value=${d.guestRating??""} onChange=${v=>setDetails("guestRating",v)}/><${PDField} label="Review Count" type="number" value=${d.reviewCount??""} onChange=${v=>setDetails("reviewCount",v)}/></div>
@@ -3217,7 +3219,7 @@ function App(){
     if(!row.id||!row.type||recordOpening.current)return;
     if(row.section==="dated"&&row.type==="TRANSFER"){
       if(!boot?.records?.some(record=>record.id===row.id&&record.entityType==="TRANSFER")){setToast("Refresh Inventory Control before opening this product.",true);return;}
-      setTarget({from:view,workspace:"dated",entityId:row.id});setView("dated");return;
+      setTarget({from:view,workspace:"dated",entityId:row.id,staffId});setView("dated");return;
     }
     const workspace=row.type==="AIRCRAFT"?"aircraft":row.type==="HOTEL"?"property":"master";
     recordOpening.current=true;
@@ -3230,7 +3232,7 @@ function App(){
       if(!found?.id||found.id!==row.id)throw new Error("Inventory did not return the selected record.");
       if(workspace==="master"&&masterFilter==="HOTEL")setMasterFilter("");
       if(workspace==="aircraft")setAircraftAirline("");
-      setTarget({from:view,workspace,section:row.section,bundle});
+      setTarget({from:view,workspace,section:row.section,bundle,staffId});
       setView(workspace);
     }catch(error){setToast(error.message,true)}
     finally{recordOpening.current=false;setBusy("")}
@@ -3321,7 +3323,7 @@ function App(){
     ["Review",[["quality","Publishing & QA"],["audit","Audit"]]]
   ];
   const nav=groups.flatMap(([,items])=>items);
-  const activeTarget=target?.workspace===view?target:null;
+  const activeTarget=target?.workspace===view&&target.staffId===staffId?target:null;
   const workflow={...quality,query:workflowQuery,setQuery:setWorkflowQuery,run:runQuality,
     openQuality:()=>switchInventoryView("quality"),openRecord:openWorkflowRecord};
   const canFilter=view==="overview";
@@ -3343,9 +3345,9 @@ function App(){
       </button>`:null}<button className="btn" onClick=${refresh}>Refresh</button></div></div>
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
         view==="overview"?html`<${Overview} boot=${boot} masterFilter=${masterFilter} openRecords=${openRecords} workflow=${workflow}/>`:
-        view==="provider"?html`<${ProviderWorkspace} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
-        view==="master"?html`<${MasterRecords} draftStore=${draftStore} key=${activeTarget?.bundle?.record?.id||"master"} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
-        view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${activeTarget?.bundle?.record?.id||"property"} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
+        view==="provider"?html`<${ProviderWorkspace} key=${staffId} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
+        view==="master"?html`<${MasterRecords} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"master")} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
+        view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="dated"?html`<${DatedInventory} key=${activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
