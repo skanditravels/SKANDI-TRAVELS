@@ -28,8 +28,8 @@ test("inventory phone source parses and preserves the shared record actions",()=
 });
 
 test("phone editors retain shared section state and evidence constraints",()=>{
-  assert.match(js,/Record section<select[^>]*value=\$\{tab\}[^>]*setTab\(e.target.value\)/);
-  assert.match(js,/Property section<select[^>]*value=\$\{tab\}[^>]*setTab\(e.target.value\)/);
+  assert.ok(js.includes('Record section<select className="select" value=${tab} onChange=${e=>{setTab(e.target.value);'));
+  assert.ok(js.includes('Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}'));
   assert.match(js,/className="tabs ic-editor-tabs"/);
   assert.match(js,/className="tabs ic-property-tabs"/);
   const evidence=js.slice(js.indexOf("function VerificationEvidenceEditor("),js.indexOf("function inventoryDraftKey("));
