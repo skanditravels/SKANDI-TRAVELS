@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyFieldVerification,fieldVerificationState,enforcePublicationEvidence,requiredPublicationFields} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
 import {validateHotelRatePlans,validateHotelDistributionLinks} from '../src/backend/SKANDI_CORE/hotelRatePlans.js';
-import {composeOwnedTourDeparture} from '../src/backend/SKANDI_CORE/inventoryRuleDraft.js';
+import {composeOwnedTourDeparture,composeOwnedTransferDeparture} from '../src/backend/SKANDI_CORE/inventoryRuleDraft.js';
 
 const attestation={verifiedBy:'agent-1',verifiedAt:'2026-12-07T12:00:00Z',sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test',scope:'Identity and meeting point'};
 const tour={entityType:'GUIDED_TOUR',name:' Walking tour ',code:'tour-1',parentEntityId:'city-id',active:true,status:'PUBLISHED',customerVisible:true,details:{meetingPoint:'Station',durationMinutes:120,languages:['EN']},publication:{verification:attestation}};
@@ -60,4 +60,16 @@ test('own-tour promotion uses saved pricing and capacity, starts on stop-sale, a
  assert.throws(()=>composeOwnedTourDeparture(owned,'2026-12-07',selection),/all-market/);
  assert.throws(()=>composeOwnedTourDeparture({...owned,commercial:{ruleDraft:{prices:[{...owned.commercial.ruleDraft.prices[0],market:'SE'}]}}},'2027-01-04',selection),/all-market/);
  assert.throws(()=>composeOwnedTourDeparture({...owned,commercial:{ruleDraft:{prices:[{...owned.commercial.ruleDraft.prices[0],supplierCost:null}]}}},'2027-01-04',selection),/actual supplier cost/);
+});
+
+
+const transfer={...owned,entity_type:'TRANSFER',details:{direction:'INBOUND',airportIata:'LLA',destinationId:'boden',meetingPoint:'Public arrivals hall',vehicleCapacity:40,timezone:'Europe/Stockholm'},commercial:{...owned.commercial,currency:'SEK',priceBasis:'PER_PERSON_ONE_WAY'},operations:{ruleDraft:{...owned.operations.ruleDraft,staffing:{operation:'SKANDI_OWN_BUS',driverRequirement:'REQUIRED',hostRequirement:'RECOMMENDED',missingDriverAlertMinutes:120,hostAbsenceAcknowledgement:true}}}};
+test('owned inbound transfer staging preserves the ALTEA one-way contract and starts stopped',()=>{
+ const selection={priceCode:'P1',scheduleCode:'S1'};
+ const row=composeOwnedTransferDeparture(transfer,'2027-01-04',selection);
+ assert.equal(row.inventoryType,'TRANSFER');assert.equal(row.priceBasis,'PER_PERSON_ONE_WAY');assert.equal(row.stopSale,true);assert.equal(row.status,'STOP_SALE');assert.equal(row.capacityTotal,16);assert.equal(row.publicPrice,700);
+ assert.throws(()=>composeOwnedTransferDeparture({...transfer,details:{...transfer.details,vehicleCapacity:15}},'2027-01-04',selection),/vehicle capacity/);
+ assert.throws(()=>composeOwnedTransferDeparture({...transfer,details:{...transfer.details,direction:'ROUNDTRIP'}},'2027-01-04',selection),/inbound transfer/);
+ assert.throws(()=>composeOwnedTransferDeparture({...transfer,commercial:{...transfer.commercial,currency:'EUR'}},'2027-01-04',selection),/settlement currency/);
+ assert.throws(()=>composeOwnedTransferDeparture({...transfer,source:'DUFFEL'},'2027-01-04',selection),/SKANDI-operated/);
 });
