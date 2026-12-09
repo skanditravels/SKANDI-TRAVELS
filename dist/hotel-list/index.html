@@ -4244,6 +4244,22 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     find("hotelSections").querySelectorAll("button").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.section===key)));
     find("hotelPanels").querySelectorAll("[data-panel]").forEach(panel=>{panel.hidden=panel.dataset.panel!==key});
   }
+  function transferGuides(place){
+    const language=String(settings.language||"EN").toUpperCase();
+    const copy=({
+      EN:["SKANDI Transfer","Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking.","Meeting point","View transfer guide","Transfer information is temporarily unavailable."],
+      SV:["SKANDI Transfer","Utforska förbokningsbara transferalternativ. Bekräfta tjänst, datum och exakta mötesinstruktioner i din bokning.","Mötesplats","Visa transferinformation","Transferinformationen är tillfälligt otillgänglig."],
+      NO:["SKANDI Transfer","Utforsk forhåndsbestilte transportalternativer. Bekreft tjenesten, datoen og de nøyaktige møteinstruksjonene i bestillingen din.","Møtested","Se transferinformasjon","Transferinformasjon er midlertidig utilgjengelig."],
+      DA:["SKANDI Transfer","Se muligheder for forudbestilt transfer. Bekræft tjenesten, datoen og de nøjagtige mødeinstruktioner i din reservation.","Mødested","Se transferinformation","Transferinformationen er midlertidigt utilgængelig."],
+      FI:["SKANDI Transfer","Tutustu ennakkoon järjestettäviin kuljetuksiin. Varmista palvelu, päivämäärä ja tarkat tapaamisohjeet varauksestasi.","Tapaamispaikka","Katso kuljetusohjeet","Kuljetustiedot eivät ole tilapäisesti saatavilla."]
+    })[language]||["SKANDI Transfer","Explore pre-arranged transfers. Confirm the service, date and exact meeting instructions in your booking.","Meeting point","View transfer guide","Transfer information is temporarily unavailable."];
+    if(place.skandiTransferDiscoveryAvailable===false)return section(copy[0],paragraph(copy[4]));
+    const links=rows(place.skandiTransfers).filter(item=>item?.id&&item.title&&item.meetingPoint&&/^[A-Z]{3}$/.test(item.airport)).map(item=>{
+      const path=(routes.travelInfo||"/travel-info").split("?")[0]+"?"+new URLSearchParams({section:"transfers",item:item.id});
+      return '<li><h3>'+escape(item.title)+' · '+escape(item.airport)+'</h3>'+facts([[copy[2],item.meetingPoint]])+anchor(path,copy[3],"sj-button",""+copy[3]+": "+item.title)+'</li>';
+    }).join("");
+    return links?section(copy[0],paragraph(copy[1])+"<ul>"+links+"</ul>"):"";
+  }
   function renderDetail(page){
     const current=find("hotelSections").querySelector('[aria-pressed="true"]')?.dataset.section;
     const place=page.locationTransfer||{},policies=page.policies||{};
@@ -4298,7 +4314,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
         section("Property details",moreFacts?`<details><summary>See more about the property</summary>${moreFacts}</details>`:"")],
       ["rooms","Rooms",section("Rooms",paragraph(page.roomsIntro)+roomInfo)],
       ["facilities","Facilities",section("Facilities",facilities)+amenityDetails+section("Meal plans",bullets(page.boardOptions))],
-      ["location","Location & policies",section("Location",paragraph(place.text)+locationFacts)+
+      ["location","Location & policies",transferGuides(place)+section("Location",paragraph(place.text)+locationFacts)+
         section("Policies and useful information",paragraph(page.important)+stayPolicies+subSection("Included",bullets(page.included))+subSection("Not included",bullets(page.notIncluded)))],
       ["photos","Photos",section("Photos",gallery.length?`<div class="hs-gallery">${gallery.map(image=>`<figure><img src="${image.url}" alt="${escape(display(image.meta.alt)||page.name)}" loading="lazy">${image.meta.caption?`<figcaption>${escape(display(image.meta.caption))}</figcaption>`:""}</figure>`).join("")}</div>`:"")]
     ].filter(([, ,body])=>body);
