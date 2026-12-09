@@ -1,5 +1,10 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-09 — P2/P3 continuation: transfer discovery and source correction
+
+Published SKANDI transfers now feed the Travel Info airport and hotel guides through `publicContentInventoryProjection.js`. See Travel Info INFO / LOG for exact visibility, geography and booking-qualification controls. No automatic publication or availability changes. Database inspection confirms the existing source values SKANDI and SKANDI_OWN_TRANSFER_SERVICE; the latter was missing from saved-proposal eligibility. Both the authenticated departure staging core and staff UI now recognize that source only with the existing explicit SKANDI_OWN_BUS staffing requirement. The inbound-only, per-person-one-way price, capacity, currency, meeting-point, schedule and STOP_SALE guards remain in place. Roundtrip products are not converted into one-way departures. No live departure generated. Regression fixtures cover source acceptance and contracted-operator rejection. The earlier P2/P3 limitations remain except for this Travel Info projection; bulk operations, customer booking integration, atomic saves and commercial enforcement remain outstanding.
+
+
 ## 2026-12-09 — P2/P3 operational readiness and reconciliation
 
 Active source: the existing Inventory Control HTML/CSS/JS triplet, existing component and controller. Built on merged PR #170; its remaining transactional persistence and real customer-renderer preview limitations remain.

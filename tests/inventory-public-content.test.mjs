@@ -273,3 +273,68 @@ test('airport terminal airlines render accessible guide links and escaped airlin
  assert.equal(button.querySelector('img'),null);
  dom.window.close();
 });
+
+
+test('Travel Info only discovers eligible published SKANDI transfers with matching airport and hotel geography',async()=>{
+ const airport={ID:'arn',title:'Arlanda',iata:'ARN',inventory_details:{}};
+ const transfer=(id,patch={})=>({id,entity_type:'TRANSFER',name:'Transfer '+id,details:{airportId:'arn',airportIata:'ARN',destinationId:'city',direction:'ROUNDTRIP',meetingPoint:'Arrivals hall',...patch},localized:[],media:[]});
+ const hotel=(id,parent,nearest)=>({id,entity_type:'HOTEL',name:'Hotel '+id,parent_entity_id:parent,details:{nearestAirportId:nearest}});
+ const masterRows=[transfer('valid'),transfer('wrong-airport',{airportId:'wrong'}),transfer('outbound',{direction:'OUTBOUND'}),transfer('missing-meeting',{meetingPoint:''}),transfer('request-only'),transfer('disabled'),transfer('unowned'),hotel('h1','city','arn'),hotel('h2','other','arn'),hotel('h3','city','other')];
+ const requests=[];
+ const restRequest=async request=>{
+   requests.push(request);
+   if(request.table==='travel_info_airports')return [airport];
+   if(request.table==='inventory_master_entities')return ['valid','wrong-airport','outbound','missing-meeting','request-only','disabled','hidden'].map(id=>({id,operations:{bookingAvailable:id!=='disabled',requestOnly:id==='request-only',privateNote:'private'}}));
+   if(request.table==='inventory_public_entities_v'&&request.query.entity_type!=='eq.AIRLINE')return masterRows;
+   return [];
+ };
+ const ctx=vm.createContext({restRequest,...inventoryMedia,publicTerminalAirlines});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ const out=await ctx.applyInventoryAuthorityToTravelInfoCore({language:'EN',airlines:[],airports:[{id:'arn',iata:'ARN'}]});
+ const keys=rows=>Array.from(rows,x=>x.id);
+ assert.deepEqual(keys(out.airports[0].skandiTransfers),['valid']);
+ assert.deepEqual(keys(out.hotels[0].skandiTransfers),['valid']);
+ assert.equal(out.hotels[1].skandiTransfers.length,0);
+ assert.equal(out.hotels[2].skandiTransfers.length,0);
+ const req=requests.find(x=>x.table==='inventory_master_entities');
+ assert.equal(req.query.source,'in.(SKANDI,SKANDI_OWN_TRANSFER_SERVICE)');
+ assert.equal(req.query.status,'eq.PUBLISHED');
+ assert.equal(req.query.active,'eq.true');
+ assert.equal(req.query.customer_visible,'eq.true');
+ assert.equal(JSON.stringify(out.airports[0].skandiTransfers).includes('private'),false);
+ assert.deepEqual(Object.keys(out.airports[0].skandiTransfers[0]).sort(),['airport','id','meetingPoint','title']);
+});
+
+test('SKANDI transfer card links to existing transfer guide and does not claim availability',async()=>{
+ const js=await source('skandi-embeds/travel-info/skandi-travel-info.js');
+ const tree=parse(js,{ecmaVersion:'latest',sourceType:'module'});
+ const find=node=>{if(!node||typeof node!=='object')return undefined;if(node.type==='FunctionDeclaration'&&node.id?.name==='skandiTransferGuideHtml')return node;for(const value of Object.values(node)){for(const item of Array.isArray(value)?value:[value]){const hit=find(item);if(hit)return hit}}};
+ const node=find(tree);
+ assert.ok(node);
+ const context=vm.createContext({arr:v=>Array.isArray(v)?v:[],text:v=>String(v??'').trim(),esc:v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),t:v=>v,URLSearchParams,icon:()=>'',guideCard:(title,body)=>'<section><h2>'+title+'</h2>'+body+'</section>'});
+ vm.runInContext(js.slice(node.start,node.end),context);
+ assert.equal(context.skandiTransferGuideHtml({}), '');
+ assert.match(context.skandiTransferGuideHtml({skandiTransferDiscoveryAvailable:false}),/temporarily unavailable/);
+ const markup=context.skandiTransferGuideHtml({skandiTransfers:[{id:'tr1',title:'Transfer <Test>',meetingPoint:'<script>bad</script>'}]});
+ const dom=new JSDOM(markup);
+ const button=dom.window.document.querySelector('button');
+ assert.equal(button.dataset.detailPath,'/travel-info?section=transfers&item=tr1');
+ assert.equal(button.querySelector('strong').textContent,'Transfer <Test>');
+ assert.equal(dom.window.document.querySelector('script'),null);
+ assert.match(dom.window.document.body.textContent,/Confirm the service, date and exact meeting instructions/);
+ dom.window.close();
+});
+
+
+test('transfer discovery failure preserves the published airport guide with an explicit unavailable status',async()=>{
+ const airport={ID:'arn',title:'Arlanda',iata:'ARN',inventory_details:{}};
+ const ctx=vm.createContext({console:{warn(){}},restRequest:async({table})=>{
+   if(table==='inventory_master_entities')throw new Error('read failure');
+   return table==='travel_info_airports'?[airport]:[];
+ },...inventoryMedia,publicTerminalAirlines});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ const out=await ctx.applyInventoryAuthorityToTravelInfoCore({airports:[{id:'arn',iata:'ARN'}]});
+ assert.equal(out.airports[0].title,'Arlanda');
+ assert.equal(out.airports[0].skandiTransferDiscoveryAvailable,false);
+ assert.equal(out.airports[0].skandiTransfers.length,0);
+});

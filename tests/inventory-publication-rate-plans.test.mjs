@@ -72,4 +72,6 @@ test('owned inbound transfer staging preserves the ALTEA one-way contract and st
  assert.throws(()=>composeOwnedTransferDeparture({...transfer,details:{...transfer.details,direction:'ROUNDTRIP'}},'2027-01-04',selection),/inbound transfer/);
  assert.throws(()=>composeOwnedTransferDeparture({...transfer,commercial:{...transfer.commercial,currency:'EUR'}},'2027-01-04',selection),/settlement currency/);
  assert.throws(()=>composeOwnedTransferDeparture({...transfer,source:'DUFFEL'},'2027-01-04',selection),/SKANDI-operated/);
+ assert.equal(composeOwnedTransferDeparture({...transfer,source:'SKANDI_OWN_TRANSFER_SERVICE'},'2027-01-04',selection).status,'STOP_SALE');
+ assert.throws(()=>composeOwnedTransferDeparture({...transfer,source:'SKANDI_OWN_TRANSFER_SERVICE',operations:{ruleDraft:{...transfer.operations.ruleDraft,staffing:{...transfer.operations.ruleDraft.staffing,operation:'CONTRACTED_OPERATOR'}}}},'2027-01-04',selection),/SKANDI-operated/);
 });
