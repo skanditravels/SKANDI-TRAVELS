@@ -1,5 +1,9 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-09 — Bulk translation review
+
+Publishing & QA previews missing or changed English-source translation fields for selected records. Staff approve individual proposals before saving. The atomic save validates the same bundle revision and writes the localized fields and their audit together. Manual edits and untracked translations stay protected.
+
 ## 2026-12-09 — Control Center, sales readiness and private drafts
 
 The Control Center now displays findings from the authenticated inventory quality scan. A finding opens the existing editor with the relevant field or terminal selected. The master record and Property Director editors share the save, validation, publish, sales and archive actions. Sales changes require the server review and database guard. The Property Director Preview can display the customer hotel detail renderer in a read-only, authenticated workflow. Staff can keep an existing record's unsaved edits for seven days and recover them when the saved bundle revision still matches.

@@ -619,3 +619,40 @@ test('private inventory drafts exclude controlled fields and remain staff scoped
  const matching=await ctx.getInventoryStoredDraftCore({id:'hotel',entityType:'HOTEL',bundleRevision:'a'.repeat(64)});
  assert.equal(matching.draft.changes.record.name,'Draft');
 });
+
+
+test('bulk translation preview skips edited and untracked fields and applies only the approved revision',async()=>{
+ const writes=[];
+ const snapshot={primary:{entity_type:'HOTEL',status:'REVIEW'},localized:[
+   {id:'en',language:'EN',title:'New title',eyebrow:'Location',short_description:'New introduction',full_description:'Latest details'},
+   {id:'sv',language:'SV',title:'Tidigare titel',short_description:'Handskriven text',full_description:'Manuellt granskat innehåll',content:{verifiedByEditor:true,
+     translationReviewSource:{title:{source:'Previous title',target:'Tidigare titel'},shortDescription:{source:'Previous intro',target:'Tidigare intro'}}}}
+ ]};
+ const ctx=vm.createContext({...base,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),
+   actorId:()=>null,readInventoryWriteSnapshot:async()=>snapshot,inventoryBundleRevision:()=>'revision',
+   requireInventoryAccess:async input=>assert.equal(input.write,true),
+   translateInventoryContentCore:async input=>{assert.deepEqual(Object.keys(input.source),['title','eyebrow']);return{translated:{title:'Ny titel',eyebrow:'Plats'}}},
+   commitInventoryPlan:async(session,plan)=>writes.push(plan)
+ });
+ const mapping=ast.body.find(x=>x.type==='VariableDeclaration'&&x.declarations[0].id.name==='LOCALIZED_DB_FIELDS');
+ vm.runInContext([code.slice(mapping.start,mapping.end),...['localizedList','localizedBody','stableProviderValue','inventoryConcurrentEdit','inventoryTranslationError',
+   'inventoryTranslationStructure','planInventoryTranslation','readBulkInventoryTranslation','previewBulkInventoryTranslationCore','applyBulkInventoryTranslationCore'].map(functionCode)].join('\n'),ctx);
+ const target={id:'hotel',entityType:'HOTEL',language:'SV'};
+ const preview=await ctx.previewBulkInventoryTranslationCore(target);
+ assert.equal(preview.fields.length,2);
+ assert.equal(writes.length,0);
+ await assert.rejects(ctx.applyBulkInventoryTranslationCore({...target,revision:'stale',proposed:preview.proposed,approved:true}),/INVENTORY_RECORD_CHANGED/);
+ await assert.rejects(ctx.applyBulkInventoryTranslationCore({...target,revision:preview.revision,proposed:preview.proposed}),/INVENTORY_TRANSLATION_FAILED/);
+ const result=await ctx.applyBulkInventoryTranslationCore({...target,revision:preview.revision,proposed:preview.proposed,approved:true});
+ assert.equal(result.fields,2);
+ assert.equal(writes.length,1);
+ const entry=writes[0].changes[0];
+ assert.equal(entry.method,'PATCH');
+ assert.equal(entry.id,'sv');
+ assert.equal(entry.body.title,'Ny titel');
+ assert.equal(entry.body.short_description,'Handskriven text');
+ assert.equal(entry.body.full_description,'Manuellt granskat innehåll');
+ assert.equal(entry.body.content.verifiedByEditor,true);
+ assert.deepEqual(JSON.parse(JSON.stringify(entry.body.content.translationReviewSource.title)),{source:'New title',target:'Ny titel'});
+ assert.equal(writes[0].payload.action,'BULK_TRANSLATION_APPROVED');
+});

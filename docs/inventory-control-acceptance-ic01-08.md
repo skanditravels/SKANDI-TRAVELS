@@ -82,7 +82,8 @@ Acceptance: concurrent last-seat attempts cannot oversell; idempotent retry; una
 - [x] Limited Duffel bulk preview/approval/revision-protected refresh and stopped proposal staging.
 - [x] Global published-record language readiness counts and findings, including missing English source and changed/edited/untracked/current fields (increment 1).
 - [x] Category breakdown for active, customer-visible published inventory, with the same language and English-source counts as the global review (increment 2).
-- [ ] Bulk selective translation and language completeness across the required remaining inventory scopes.
+- [x] Bulk translation preview, approval and revision-protected localized saves for Swedish, Norwegian, Danish and Finnish. Changed English-source fields and missing values are scoped independently of reviewed manual copy (increment 5).
+- [ ] Extend language readiness reporting to all remaining inventory scopes.
 - [x] Duffel review compares staff and supplier values side by side for supported facts. Scaled hotel ratings can be equivalent, and unknowns remain explicit (increment 4).
 - [ ] Extend comparison to other approved supplier contracts and room/rate facts.
 - [ ] Bulk import, linking, classification, review, translation, approved media assignment with dry run, proposed changes, explicit approval, audit and safe recovery.
@@ -140,3 +141,8 @@ Inventory Control provides field-specific evidence sources and exact navigation 
 ### Deployment gates
 
 Apply `20261209190000_inventory_bundle_transaction.sql` followed by `20261209201000_inventory_altea_sale_control.sql` and `20261209202000_inventory_staff_drafts.sql` in an approved database environment before the matching Wix backend. Each migration is versioned in the repository. Current receivers and page controllers continue to load the generated Inventory Control and hotel-list files. The database transactions and sales guard were tested in a disposable PostgreSQL schema matching the relevant resources. A full production or staging Wix-to-Supabase test remains required.
+
+
+## Increment 5 — Approved bulk translation (2026-12-09)
+
+Publishing & QA allows staff to select up to eight existing inventory records for a target language. Preview generates proposed values for missing text and changed English-source fields. Applying explicitly approved proposals rechecks the bundle revision and updates the localized row and audit together. Manual and untracked text remains protected even when English changes. Results are reported per record. Current draft and published scopes use the same localized field ownership and translation service.
