@@ -1527,7 +1527,36 @@ function VerificationEvidenceEditor({record,baseline,focus,fields=[],requirement
     ${value?html`<div className="formgrid"><${Field} label="Evidence source" type="select" options=${sources} value=${value.sourceType||""} onChange=${v=>onChange({...value,sourceType:v})}/><${Field} label="Evidence URL" type="url" value=${value.sourceUrl||""} onChange=${v=>onChange({...value,sourceUrl:v})}/><${Field} label="Information checked" type="textarea" value=${value.scope||""} onChange=${v=>onChange({...value,scope:v})} full=${true}/><${Field} label="Evidence reference / notes" type="textarea" value=${value.notes||""} onChange=${v=>onChange({...value,notes:v})} full=${true}/><small className="full">This is a staff attestation of the fields you checked, not automated external verification. The authenticated staff identity and time are recorded by the server when you save.</small></div>`:null}
   </div>`;
 }
-function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,openRelated}){
+// IC-01: recovery is deliberately memory-only and staff-identity scoped.
+// Never persist private inventory data or evidence to browser storage.
+function inventoryDraftKey(record){
+  return record?.id&&record.updatedAt?record.entityType+":"+record.id:"";
+}
+function inventoryDraftCompatible(entry,baseline){
+  return !!entry&&entry.revision===baseline.record.updatedAt&&entry.baseline===JSON.stringify(baseline);
+}
+function useInventoryDraftRecovery(store,draft,baseline,setDraft,translationReview,setTranslationReview,resetVerification){
+  const key=inventoryDraftKey(baseline.current.record);
+  const [candidate,setCandidate]=useState(()=>key?store?.get(key)||null:null);
+  const compatible=candidate&&inventoryDraftCompatible(candidate,baseline.current);
+  useEffect(()=>{
+    if(!store||!key||candidate)return;
+    if(JSON.stringify(draft)===JSON.stringify(baseline.current)&&!Object.values(translationReview).some(Boolean)){store.delete(key);return}
+    store.set(key,{revision:baseline.current.record.updatedAt,baseline:JSON.stringify(baseline.current),draft:clone(draft),translationReview:clone(translationReview)});
+  },[store,key,draft,translationReview,candidate]);
+  function restore(){
+    if(!candidate||!inventoryDraftCompatible(candidate,baseline.current))return;
+    setDraft(clone(candidate.draft));setTranslationReview(clone(candidate.translationReview||{}));resetVerification();setCandidate(null);
+  }
+  function discard(){if(key)store?.delete(key);setCandidate(null)}
+  function saved(){if(key)store?.delete(key);setCandidate(null)}
+  return {candidate,compatible,restore,discard,saved};
+}
+function InventoryDraftRecoveryNotice({recovery}){
+  if(!recovery.candidate)return null;
+  return html`<div className="notice warn"><b>Unsaved edits from this staff session</b><p>${recovery.compatible?"The saved record is unchanged. Restore the previous draft, including translation review flags. Verification attestations must be entered again.":"The saved record or linked data has changed. This older draft cannot safely be restored over the current record."}</p><div className="toolbar">${recovery.compatible?html`<button className="btn small" onClick=${()=>{if(confirm("Replace current unsaved edits with the recovered draft?"))recovery.restore()}}>Restore draft</button>`:null}<button className="btn small" onClick=${recovery.discard}>Discard old draft</button></div></div>`;
+}
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},onClose,onSaved,setBusy,setToast,openAircraft,initialSection,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -1537,6 +1566,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const [verification,setVerification]=useState(null);
   const [validation,setValidation]=useState(null);
   const initialDraft=useRef(draft);
+  const recovery=useInventoryDraftRecovery(draftStore,draft,initialDraft,setDraft,translationReview,setTranslationReview,()=>{setVerification(null);setValidation(null)});
   const [evidenceFocus,setEvidenceFocus]=useState("");
   function openEvidence(path){setEvidenceFocus(path);setTab("publishing")}
   const inlineEvidence=path=>(verificationFields[draft.record.entityType]||[]).includes(path)?html`<${InlineVerification} record=${draft.record} baseline=${initialDraft.current.record} path=${path} openEvidence=${openEvidence}/>`:null;
@@ -1625,7 +1655,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       const savedMedia=result?.bundle?.media||payload.media||[];
       let assetUsageFailed=false;
       for(const m of savedMedia){const assetId=m?.payload?.assetId||m?.assetId;if(assetId&&saved?.id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId,system:"Inventory Control",recordType:saved.entityType||rec.entityType,recordId:saved.id,usageRole:m.role||m.media_type||"MEDIA",fieldName:"inventory_media_assets"})}catch(_){assetUsageFailed=true}}
-      onSaved(result);const warnings=[...(result.warnings||[]),...(assetUsageFailed?["One or more asset usage links could not be registered."]:[])];setToast(warnings.length?"Record saved. "+warnings.join(" "):"Record saved.",warnings.length>0);onClose();
+      recovery.saved();onSaved(result);const warnings=[...(result.warnings||[]),...(assetUsageFailed?["One or more asset usage links could not be registered."]:[])];setToast(warnings.length?"Record saved. "+warnings.join(" "):"Record saved.",warnings.length>0);onClose();
     }catch(e){setToast(e.message,true)}finally{setBusy("")}
   }
 
@@ -1636,7 +1666,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true}
     actions=${html`<button className="btn small" onClick=${()=>save(rec.status==="PUBLISHED"&&initialDraft.current.record.status!=="PUBLISHED"?"REVIEW":rec.status||"DRAFT")}>Save changes</button><button className="btn small" onClick=${()=>save("PUBLISHED","validate")}>Validate publication</button><button className="btn small cyan" onClick=${()=>save("PUBLISHED","publish")}>Review & publish</button>${initialDraft.current.record.id&&initialDraft.current.record.status==="PUBLISHED"?html`<button className="btn small" onClick=${()=>save("HIDDEN","unpublish")}>Unpublish</button>`:null}`}> 
-    <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
+    <${InventoryDraftRecoveryNotice} recovery=${recovery}/><${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     ${tab==="preview"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:null}
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
@@ -1821,7 +1851,7 @@ function BulkSupplierReconciliation({boot,setBusy,setToast}){
     ${reviews.length?html`<button className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Apply ${approved.length} approved refresh(es)</button>`:null}
   </div>`;
 }
-function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft}){
+function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft,draftStore}){
   const typeOptions=[["HOTEL","Hotels"],["AIRLINE","Airlines"],["AIRPORT","Airports"],["DESTINATION","Destinations / Cities"],["AIRCRAFT","Aircraft reference"]];
   const [mode,setMode]=useState("collection");
   const [resourceType,setResourceType]=useState(()=>typeOptions.some(([type])=>type===initialResource)?initialResource:"HOTEL");
@@ -1975,7 +2005,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
     </${Modal}>`:null}
 
 
-    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} draftStore=${draftStore} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
 
 
     ${rateEdit?html`<${Modal} title=${rateEdit.id?"Edit Negotiated Hotel Rate":"Create Negotiated Hotel Rate"} onClose=${()=>{setRateEdit(null);setRateLookupResults([])}} actions=${html`<button className="btn" onClick=${()=>{setRateEdit(null);setRateLookupResults([])}}>Cancel</button><button className="btn primary" onClick=${saveRate}>${rateEdit.id?"Save Changes":"Create Rate"}</button>`}><div className="formgrid three"><${Field} label="Display name" value=${rateEdit.displayName} onChange=${v=>setRateEdit(x=>({...x,displayName:v}))}/><${Field} label="Rate access code (RAC)" value=${rateEdit.rateAccessCode} disabled=${Boolean(rateEdit.id)} onChange=${v=>setRateEdit(x=>({...x,rateAccessCode:v.toUpperCase()}))} help=${rateEdit.id?"The rate access code cannot be changed after creation.":"Provided by the hotel/chain."}/><${Field} label="Scope" type="select" value=${rateEdit.scope} options=${[{value:"accommodations",label:"Specific accommodations"},{value:"chain",label:"Hotel chain"}]} onChange=${v=>setRateEdit(x=>({...x,scope:v,chainId:v==="chain"?x.chainId:"",accommodationIds:v==="accommodations"?x.accommodationIds:[]}))}/></div>
@@ -1986,7 +2016,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
 }
 
 
-function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target,openRelated}){
+function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilter,setView,openAircraft,target,openRelated,draftStore}){
   const type=masterFilter;
   const setType=next=>{setMasterFilter(next);if(next==="HOTEL")setView("property")};
   useEffect(()=>{if(type==="HOTEL")setView("property")},[type,setView]);
@@ -2045,7 +2075,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${TYPES.filter(t=>t!=="HOTEL").map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -2734,7 +2764,7 @@ function RoomOccupancyEditor({room,onChange}){
   ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
   </div>`;
 }
-function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated}){
+function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
     if(Array.isArray(next.record.details?.sellingRooms)){
@@ -2744,6 +2774,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   });
   const savedMedia=useRef(JSON.stringify(draft.media));
   const savedRecord=useRef(clone(draft.record));
+  const savedDraft=useRef(clone(draft));
   const [validation,setValidation]=useState(null);
   const [evidenceFocus,setEvidenceFocus]=useState("");
   function openEvidence(path){setEvidenceFocus(path);setTab("AUDIT")}
@@ -2753,6 +2784,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
   const [verification,setVerification]=useState(null);
+  const recovery=useInventoryDraftRecovery(draftStore,draft,savedDraft,setDraft,translationReview,setTranslationReview,()=>{setVerification(null);setValidation(null)});
 
   const [auditRows,setAuditRows]=useState([]);
   const [auditError,setAuditError]=useState("");
@@ -2890,7 +2922,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       const response=await request("INVENTORY_V9_SAVE_BUNDLE",{bundle:payload});
       if(response?.ok!==true||!response?.bundle?.record?.id)throw new Error("The property could not be saved.");
       const saved=response.bundle;
-      savedMedia.current=JSON.stringify(saved.media);
+      recovery.saved();savedDraft.current=clone(saved);savedMedia.current=JSON.stringify(saved.media);
       savedRecord.current=clone(saved.record);let assetUsageFailed=false;
       for(const m of saved.media||[]){const id=m?.payload?.assetId||m?.assetId;if(id)try{await request("INVENTORY_ASSET_REGISTER_USAGE",{assetId:id,system:"Inventory Control",recordType:"HOTEL",recordId:saved.record.id,usageRole:m.role||"MEDIA",fieldName:"inventory_media_assets"})}catch(err){assetUsageFailed=true}}
       setDraft(clone(saved));
@@ -3038,13 +3070,13 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   </div>`;
   return html`<div className="property-workspace" style=${{display:"flex",flexDirection:"column",height:"100%"}}>
     <div className="top"><div><button className="btn small" onClick=${onClose} style=${{marginBottom:"8px"}}>Back to hotels</button><h1>[${rec.code||"NEW"}] ${rec.name||"New Property"}</h1></div><div className="toolbar"><div className="pd-header-status">${statusPill(status)}</div>${rec.id&&status!=="ARCHIVED"?html`<button className="btn small danger" onClick=${archiveProperty}>ARCHIVE PROPERTY</button>`:null}<button className="btn" onClick=${()=>save("save")}>Save changes</button><button className="btn" onClick=${()=>save("validate")}>Validate publication</button><button className="btn primary" onClick=${()=>save("publish")}>Review & publish</button>${savedRecord.current.id&&savedRecord.current.status==="PUBLISHED"?html`<button className="btn" onClick=${()=>save("unpublish")}>Unpublish</button>`:null}</div></div>
-    <${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
+    <${InventoryDraftRecoveryNotice} recovery=${recovery}/><${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     <div className="tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
     <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:renderAudit()}</div>
   </div>`;
 }
-function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated}){
+function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated,draftStore}){
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("");
   const [active,setActive]=useState(target?.bundle||null);
@@ -3058,7 +3090,7 @@ function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated}){
   const visible=hotels.slice((currentPage-1)*pageSize,currentPage*pageSize);
   async function openHotel(h){try{setBusy("Loading property…");const result=await request("INVENTORY_V9_GET_RECORD",{id:h.id,entityType:"HOTEL"});if(!result?.record||result.record.entityType!=="HOTEL")throw new Error("Hotel record was not returned from Inventory.");setActive(result)}catch(err){setToast(err.message,true)}finally{setBusy("")}}
   function createHotel(){setActive(recordBundle("HOTEL"))}
-  if(active)return html`<${PDPropertyWorkspace} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
+  if(active)return html`<${PDPropertyWorkspace} draftStore=${draftStore} openRelated=${openRelated} bundle=${active} boot=${boot} initialSection=${active===target?.bundle?target.section:undefined} onClose=${()=>setActive(null)} onSaved=${onSaved} setBusy=${setBusy} setToast=${setToast}/>`;
   return html`<div className="grid">
     <div className="top"><div><div className="eyebrow">RIAINTRA / ALTEA</div><h1>Property Master Directory</h1><div className="sub">Choose a hotel to view or edit its details.</div></div><div className="toolbar"><button className="btn primary" onClick=${createHotel}>Add hotel</button></div></div>
     <div className="card panel">
@@ -3148,6 +3180,8 @@ function Overview({boot,masterFilter,openRecords,workflow}){
 
 function App(){
   const [boot,setBoot]=useState(null);
+  const staffId=boot?.session?.profile?.id||"";
+  const draftStore=useMemo(()=>staffId?new Map():null,[staffId]);
   const [view,setView]=useState("overview");
   const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
   const mainScrollRef=useRef(null);
@@ -3309,9 +3343,9 @@ function App(){
       </button>`:null}<button className="btn" onClick=${refresh}>Refresh</button></div></div>
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
         view==="overview"?html`<${Overview} boot=${boot} masterFilter=${masterFilter} openRecords=${openRecords} workflow=${workflow}/>`:
-        view==="provider"?html`<${ProviderWorkspace} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
-        view==="master"?html`<${MasterRecords} key=${activeTarget?.bundle?.record?.id||"master"} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
-        view==="property"?html`<${PropertyDirector} key=${activeTarget?.bundle?.record?.id||"property"} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
+        view==="provider"?html`<${ProviderWorkspace} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
+        view==="master"?html`<${MasterRecords} draftStore=${draftStore} key=${activeTarget?.bundle?.record?.id||"master"} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
+        view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${activeTarget?.bundle?.record?.id||"property"} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="dated"?html`<${DatedInventory} key=${activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
