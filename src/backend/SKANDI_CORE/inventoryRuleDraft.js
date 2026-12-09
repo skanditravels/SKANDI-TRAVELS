@@ -157,7 +157,8 @@ export function composeOwnedTransferDeparture(record,serviceDate,selection){
   if(d.direction!=="INBOUND"||c.priceBasis!=="PER_PERSON_ONE_WAY")fail("Choose an inbound transfer with an existing per-person one-way pricing contract.");
   if(!/^[A-Z]{3}$/.test(d.airportIata||"")||!(d.areaId||d.destinationId)||!textPresent(d.meetingPoint))fail("Confirm the airport, destination and meeting point first.");
   if(!Number.isSafeInteger(d.vehicleCapacity)||d.vehicleCapacity<1)fail("Enter the confirmed vehicle capacity.");
-  const composed=composeOwnedTourDeparture({...record,entity_type:"GUIDED_TOUR",details:{...d,tourType:"SKANDI_GUIDED"},operations:{...o,ruleDraft:{...o.ruleDraft,staffing:undefined}}},serviceDate,selection);
+  // Adapt only the already ownership-validated in-memory proposal to the shared tour calculation.
+  const composed=composeOwnedTourDeparture({...record,entity_type:"GUIDED_TOUR",source:"SKANDI",details:{...d,tourType:"SKANDI_GUIDED"},operations:{...o,ruleDraft:{...o.ruleDraft,staffing:undefined}}},serviceDate,selection);
   validateOperationalRuleDraft(o.ruleDraft,"TRANSFER");
   if(composed.capacityTotal>d.vehicleCapacity)fail("Schedule capacity cannot exceed the vehicle capacity.");
   if(composed.publicPrice<=0||composed.currency!==c.currency)fail("Choose a positive price in the existing transfer settlement currency.");
