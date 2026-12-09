@@ -967,7 +967,7 @@ export async function addReservationInventoryComponentCore(input={}){
     if(live.length===1&&matchesInventorySelection(live[0],input.entityId,datedId,quantity))return{ok:true,component:live[0],alreadyReserved:true};
     throw new Error("This product is already on the booking with different reservation details. Review or service the existing component before adding it again.");
   }
-  if(prior.length>1||prior.some(row=>!inventoryManagedComponent(row)||upper(row.supplier,80)!=="SKANDI"))throw new Error("Existing components require manual reconciliation before this inventory can be reserved.");
+  if(prior.length>1||prior.some(row=>!inventoryManagedComponent(row)||upper(row.supplier,80)!=="SKANDI"||upper(row.status,80)==="CANCELLED"))throw new Error("Existing components require manual reconciliation before this inventory can be reserved.");
   if(type==="TRANSFER"){
     const matches=await getPackageTransferMatchesCore({bookingId:input.bookingId});
     const match=matches.items.find(x=>x.id===input.entityId);
