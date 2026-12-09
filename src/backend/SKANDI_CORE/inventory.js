@@ -2617,7 +2617,7 @@ export async function getInventoryQualityCore(){
     select("travel_info_aircraft_hotspots",{select:"*",active:"eq.true",limit:"5000"}),
     select("travel_info_aircraft_walk_scenes",{select:"*",active:"eq.true",limit:"3000"}),
     select("travel_info_aircraft_scene_hotspots",{select:"*",active:"eq.true",limit:"5000"}),
-    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,parent_entity_id,collection_type,partner_tier,searchable,source_table,source,details,operations,publication,media,relations",order:"id.asc",limit:"250"}),
+    selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,parent_entity_id,collection_type,partner_tier,searchable,source_table,details,publication,media,relations",order:"id.asc",limit:"250"}),
     catalogRows()
   ]);
   const sums=new Map(),counts=new Map();
@@ -2628,7 +2628,10 @@ export async function getInventoryQualityCore(){
   const publicNoMedia=canonical.map(normalizeCanonical).filter(r=>r.active&&r.customerVisible&&r.status==="PUBLISHED"&&["HOTEL","CITY","DESTINATION","AREA"].includes(r.entityType)&&!r.media.length);
   const records=canonical.map(normalizeCanonical).filter(r=>r.active&&r.status!=="ARCHIVED");
   const findings=r=>({id:r.id,type:r.entityType,code:r.code,name:r.name});
-  const missingTransferDepartures=await transferDepartureReadiness(records,now().slice(0,10));
+  // Transfer readiness must not depend on the existing general quality sample.
+  const transferRows=await selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,source,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",customer_visible:"eq.true",order:"id.asc",limit:"20000"});
+  if(transferRows.length>=20000)throw Error("Transfer quality scan exceeds the current read limit.");
+  const missingTransferDepartures=await transferDepartureReadiness(transferRows.map(normalizeCanonical),now().slice(0,10));
   const verificationRequired=records.flatMap(r=>{
     if(!SELLABLE_TYPES.has(r.entityType)||!["REVIEW","PUBLISHED"].includes(r.status))return [];
     const states=fieldVerificationState(r,r.publication?.fieldVerification);
