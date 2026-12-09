@@ -512,9 +512,10 @@ function publicSkandiTransferCoverage(masterRows, airportRows, eligibleIds, lang
     const d=obj(row.details),code=upper(d.airportIata,8),airport=airports.get(code);
     if(!airport||!/^([A-Z]{3})$/.test(code)||String(d.airportId||"")!==String(airport.ID)||!["INBOUND","ROUNDTRIP"].includes(upper(d.direction,40)))continue;
     const target=clean(d.areaId||d.destinationId,180);
-    if(!target||!publicText(d.meetingPoint,1000))continue;
+    const meetingPoint=typeof d.meetingPoint==="string"?clean(d.meetingPoint,1000):"";
+    if(!target||!meetingPoint)continue;
     const projected=projectMaster(row,language);
-    const entry={id:projected.id,title:projected.title,meetingPoint:publicText(d.meetingPoint,1000),airport:code};
+    const entry={id:projected.id,title:projected.title,meetingPoint,airport:code};
     if(!entry.id||!entry.title)continue;
     byAirport.set(code,[...(byAirport.get(code)||[]),entry]);
     for(const hotel of hotels){
@@ -541,17 +542,20 @@ async function eligibleSkandiTransferIds(){
 
 export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
   const result = payload && typeof payload === "object" ? payload : {};
-  const [refs, relationshipRows, eligibleTransferIds] = await Promise.all([
+  const [refs, relationshipRows, transferDiscovery] = await Promise.all([
     referenceRows(),
     restRequest({table:"inventory_public_entities_v",method:"GET",query:{
       select:"id,relations",entity_type:"eq.AIRLINE",limit:"250"
     },prefer:""}),
-    eligibleSkandiTransferIds()
+    eligibleSkandiTransferIds().then(ids=>({ids,available:true})).catch(error=>{
+      console.warn("[SKANDI Inventory] Transfer discovery unavailable",{code:error?.code||"READ_FAILED"});
+      return {ids:new Set(),available:false};
+    })
   ]);
   const relationIndex=new Map(arr(relationshipRows).map(row=>[clean(row.id,180),arr(row.relations)]));
   const airportIndex = indexes(refs.airports, "iata", "title");
   const masters = masterLibraries(refs.masters, result.language || "EN");
-  const coverage=publicSkandiTransferCoverage(refs.masters,refs.airports,eligibleTransferIds,result.language||"EN");
+  const coverage=publicSkandiTransferCoverage(refs.masters,refs.airports,transferDiscovery.ids,result.language||"EN");
   const airlines=projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex);
   const publishedIds=new Set(refs.airlines.map(row=>clean(row.ID,180)));
   const terminalCarriers=airlines.filter(airline=>publishedIds.has(airline.id));
@@ -560,9 +564,9 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
     airlines,
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
-      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[]} : item;
+      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:transferDiscovery.available} : item;
     }),
-    hotels: masters.hotels.map(hotel=>({...hotel,skandiTransfers:coverage.byHotel.get(hotel.id)||[]})),
+    hotels: masters.hotels.map(hotel=>({...hotel,skandiTransfers:coverage.byHotel.get(hotel.id)||[],skandiTransferDiscoveryAvailable:transferDiscovery.available})),
     transfers: masters.transfers,
     tours: masters.tours,
     activities: masters.activities,
