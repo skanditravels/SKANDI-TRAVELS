@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import { inventorySearchPriority } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
+import {applyFieldVerification, fieldVerificationState} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
 import { createRequire } from 'node:module';
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
@@ -21,12 +22,13 @@ test('localized JSONB entries remain structured when saved',()=>{
 });
 
 test('media cannot be moved from another product or replaced with a raw URL',async()=>{
- let writes=0;
- const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async(table)=>table==='inventory_media_assets'?[{id:'existing',url:'https://example.test/old.jpg'}]:[],restRequest:async()=>{writes++;return[]},resolveAssetBackedMedia:async(id,item)=>({url:item.url}),saveCatalog:async()=>null,actorId:()=>null});
- vm.runInContext(functionCode('syncMasterChildren')+'\nthis.sync=syncMasterChildren',ctx);
- await assert.rejects(()=>ctx.sync({}, {id:'product'}, {media:[{id:'other',url:'https://example.test/old.jpg'}]}),/INVENTORY_MEDIA_RECORD_MISMATCH/);
- await assert.rejects(()=>ctx.sync({}, {id:'product'}, {media:[{id:'existing',url:'https://example.test/new.jpg'}]}),/INVENTORY_ASSET_LIBRARY_REQUIRED/);
- assert.equal(writes,0);
+ const snapshot={media:[{id:'existing',url:'https://example.test/old.jpg'}]};
+ const changes=[];
+ const ctx=vm.createContext({...base,resolveAssetBackedMedia:async(_id,item)=>({url:item.url})});
+ vm.runInContext(functionCode('prepareMasterChildren')+'\nthis.prepare=prepareMasterChildren',ctx);
+ await assert.rejects(()=>ctx.prepare({id:'product'},{media:[{id:'other',url:'https://example.test/old.jpg'}]},snapshot,changes),/INVENTORY_MEDIA_RECORD_MISMATCH/);
+ await assert.rejects(()=>ctx.prepare({id:'product'},{media:[{id:'existing',url:'https://example.test/new.jpg'}]},snapshot,changes),/INVENTORY_ASSET_LIBRARY_REQUIRED/);
+ assert.equal(changes.length,0);
 });
 
 test('airline media saves protect supplier rows and only activate approved Asset Library links',async()=>{
@@ -52,12 +54,28 @@ test('airline media saves protect supplier rows and only activate approved Asset
   await assert.rejects(()=>ctx.resolve(current,changes),/INVENTORY_PUBLIC_ASSET_REQUIRED/);
 });
 
-test('save reports an unconfirmed restore instead of claiming rollback succeeded',async()=>{
- const events=[];
- const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({id:'hotel'}),savePrimary:async()=>({id:'hotel'}),syncMasterChildren:async()=>{throw Error('write failed')},compensateBundleSave:async()=>false,audit:async(_s,event)=>events.push(event)});
- vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
- await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL'}}}),e=>e.message==='INVENTORY_BUNDLE_RESTORE_FAILED'&&/could not be fully restored/.test(e.publicMessage));
- assert.deepEqual(events,['INVENTORY_BUNDLE_RESTORE_FAILED']);
+function bundleContext(overrides={}){
+ const ctx=vm.createContext({...base,validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},
+   validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),
+   requireInventoryAccess:async()=>({}),readInventoryWriteSnapshot:async()=>({}),
+   preparePrimary:async()=>({id:'hotel',table:'inventory_master_entities',record:{id:'hotel',status:'PUBLISHED',customerVisible:true},body:{details:{unchanged:'kept'}}}),
+   prepareBundleCatalog:()=>null,prepareMasterChildren:async()=>{},prepareBundleRelations:()=>{},actorId:()=>null,actorName:()=>null,
+   qeq:x=>'eq.'+x,select:async()=>[],inventoryEditorialChanges:()=>[],inventoryLocalizedChanges:()=>[],normalizeMaster:x=>x,normalizeAirline:x=>x,normalizeAirport:x=>x,randomUUID:()=>'transaction-id',
+   ...overrides});
+ vm.runInContext(['canonicalCollectionTier','inventoryConcurrentEdit','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
+ return ctx;
+}
+
+test('transaction failures do not issue compensating writes or claim a save',async()=>{
+ const calls=[];
+ const ctx=bundleContext({
+   rpcRequest:async request=>{calls.push(request);throw Object.assign(Error('timeout'),{status:504})},
+   getInventoryRecordCore:async()=>assert.fail('Unconfirmed commit must not be reported as success')
+ });
+ await assert.rejects(()=>ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}}),e=>/could not be confirmed/.test(e.publicMessage));
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].functionName,'inventory_commit_bundle');
+ assert.equal(calls[0].body.p_commit_id,'transaction-id');
 });
 
 test('hotel tier display recognizes existing collection aliases',async()=>{
@@ -80,21 +98,23 @@ test('tour text renders structured entries as readable labels',async()=>{
 });
 
 test('catalog owns merchandising and recognized collection tier remains aligned',async()=>{
- const writes=[];let catalog={catalogType:'SKANDI_COLLECTION',partnerTier:'SIGNATURE COLLECTION',featured:true};
- const ctx=vm.createContext({...base,qeq:x=>'eq.'+x,select:async()=>[],restRequest:async args=>{writes.push(args);return[]},saveCatalog:async()=>catalog,currentCatalogForBundle:async()=>catalog,actorId:()=>null});
- vm.runInContext([functionCode('canonicalCollectionTier'),functionCode('syncMasterChildren'),'this.sync=syncMasterChildren'].join('\n'),ctx);
- const record={id:'product',details:{skandiTier:'CLASSIC',unchanged:'kept'}};
- await ctx.sync({},record,{});
- assert.equal(writes[0].body.details.skandiTier,'SIGNATURE');
- assert.equal(writes[0].body.details.unchanged,'kept');
- assert.equal(writes[0].body.featured,true);
- assert.equal('partner_tier' in writes[0].body,false);
- assert.equal('collection_type' in writes[0].body,false);
- writes.length=0;catalog={catalogType:'SKANDI_PARTNER',partnerTier:'SIGNATURE'};
- await ctx.sync({},record,{});
- assert.equal('details' in writes[0].body,false);
+ const calls=[];
+ let catalog={catalogType:'SKANDI_COLLECTION',partnerTier:'SIGNATURE COLLECTION',featured:true};
+ const ctx=bundleContext({
+   prepareBundleCatalog:()=>catalog,rpcRequest:async request=>{calls.push(request);return request.body.p_commit_id},
+   getInventoryRecordCore:async()=>({record:{id:'hotel'}})
+ });
+ await ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}});
+ const body=calls[0].body.p_primary;
+ assert.equal(body.details.skandiTier,'SIGNATURE');
+ assert.equal(body.details.unchanged,'kept');
+ assert.equal(body.featured,true);
+ assert.equal('partner_tier' in body,false);
+ assert.equal('collection_type' in body,false);
+ catalog={catalogType:'SKANDI_PARTNER',partnerTier:'SIGNATURE'};
+ await ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}});
+ assert.equal('skandiTier' in calls[1].body.p_primary.details,false);
 });
-
 
 test('SKANDI Partner is limited to suppliers and airlines and collection levels are valid',()=>{
  const ctx=vm.createContext({...base,STAFF_REFERENCE_TYPES:new Set(['HOTEL_GROUP']),CATALOG_TYPES:new Set(['NONE','SKANDI_COLLECTION','SKANDI_PARTNER']),REFERENCE_TYPES:new Set(['AIRLINE']),bool:(v,d)=>v===undefined?d:!!v,nullableNumber:()=>100,uniqueStrings:()=>[],inventorySearchPriority});
@@ -238,7 +258,7 @@ test('package components allow distinct records of the same type, never repeated
 });
 
 test('verification evidence preserves server-owned identity and time on ordinary saves',()=>{
- const ctx=vm.createContext({...base,URL,actorId:session=>session?.profile?.id||null});
+ const ctx=vm.createContext({...base,URL,now:()=> '2026-12-09T12:00:00.000Z',actorId:session=>session?.profile?.id||null});
  vm.runInContext(functionCode('applyInventoryVerification')+'\nthis.apply=applyInventoryVerification',ctx);
  const previous={publication:{verification:{verifiedAt:'2026-01-01',verifiedBy:'old'}}};
  const spoofed={publication:{reviewStatus:'APPROVED',verification:{verifiedAt:'fake',verifiedBy:'fake'}}};
@@ -251,6 +271,9 @@ test('verification evidence preserves server-owned identity and time on ordinary
  assert.equal(record.publication.verification.verifiedBy,'agent');
  assert.notEqual(record.publication.verification.verifiedAt,'fake');
  assert.equal(record.publication.verification.kind,'STAFF_ATTESTATION');
+ assert.throws(()=>ctx.apply({},null,{...evidence,reviewBy:'2026-02-30'},{profile:{id:'agent'}}),/valid review date/);
+ assert.throws(()=>ctx.apply({},null,{...evidence,reviewBy:'2026-12-08'},{profile:{id:'agent'}}),/valid review date/);
+ assert.equal(ctx.apply({},null,{...evidence,reviewBy:'2026-12-10'},{profile:{id:'agent'}}).publication.verification.reviewBy,'2026-12-10');
  assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:''},{profile:{id:'agent'}}),/official source URL/);
  assert.throws(()=>ctx.apply({},null,evidence,{}),/authenticated staff identity/);
  assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:'javascript:alert(1)'},{profile:{id:'agent'}}),/valid verification source URL/);
@@ -282,31 +305,28 @@ test('linked vehicle model does not override supplier service capacity or existi
 });
 
 
-test('record validation before the first write never restores an old snapshot',async()=>{
- const events=[];
- const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({id:'hotel'}),savePrimary:async()=>{throw Error('Before public publication, record current verification for: name.')},syncMasterChildren:async()=>{events.push('write')},compensateBundleSave:async()=>{events.push('restore');return true},audit:async()=>events.push('audit')});
- vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
- await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL'}}}),/Before public publication/);
- assert.deepEqual(events,[]);
+test('record validation failure leaves the transaction uncalled',async()=>{
+ const ctx=bundleContext({
+   preparePrimary:async()=>{throw Error('Before public publication, record current verification for: name.')},
+   rpcRequest:async()=>assert.fail('Validation failure must not write')
+ });
+ await assert.rejects(()=>ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}}),/Before public publication/);
 });
 
 test('validation-only bundle operation never writes child records or audit entries',async()=>{
- const events=[];
- const ctx=vm.createContext({validateInventoryFields:()=>{},validateHotelDistributionLinks:()=>{},validateHotelRatePlans:()=>{},...base,validateHierarchyRelations:async()=>{},catalogBody:()=>null,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({}),savePrimary:async(_session,_bundle,_reference,_media,_previous,options)=>{assert.equal(options.validateOnly,true);return{status:'PUBLISHED',customerVisible:true}},syncMasterChildren:async()=>events.push('write'),compensateBundleSave:async()=>events.push('restore'),audit:async()=>events.push('audit')});
- vm.runInContext(functionCode('saveInventoryBundleCore')+'\nthis.save=saveInventoryBundleCore',ctx);
- const result=await ctx.save({bundle:{record:{entityType:'HOTEL'}}},{validateOnly:true});
+ const ctx=bundleContext({rpcRequest:async()=>assert.fail('Preflight must not write')});
+ const result=await ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}},{validateOnly:true});
  assert.equal(result.valid,true);
- assert.deepEqual(events,[]);
 });
 
 test('stale record revision rejects a write before modifying primary or children',async()=>{
- const events=[];
- const ctx=vm.createContext({...base,validateHierarchyRelations:async()=>{},MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),snapshotBundleForRollback:async()=>({primary:{id:'hotel',updated_at:'newer'}}),savePrimary:async()=>events.push('write'),compensateBundleSave:async()=>events.push('restore')});
- vm.runInContext([functionCode('inventoryConcurrentEdit'),functionCode('saveInventoryBundleCore'),'this.save=saveInventoryBundleCore'].join('\n'),ctx);
- await assert.rejects(()=>ctx.save({bundle:{record:{entityType:'HOTEL',id:'hotel',updatedAt:'older'}}}),/INVENTORY_RECORD_CHANGED/);
- assert.deepEqual(events,[]);
+ const ctx=bundleContext({
+   readInventoryWriteSnapshot:async()=>({primary:{id:'hotel',updated_at:'newer'}}),
+   preparePrimary:async()=>assert.fail('Stale drafts must not proceed to write planning'),
+   rpcRequest:async()=>assert.fail('Stale drafts must not write')
+ });
+ await assert.rejects(()=>ctx.saveInventoryBundleCore({record:{entityType:'HOTEL',id:'hotel',updatedAt:'older'}}),/INVENTORY_RECORD_CHANGED/);
 });
-
 
 test('transfer readiness separates missing dates, blocked departures and valid dated capacity',async()=>{
  const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0');
@@ -432,10 +452,59 @@ test('IC-01 bundle revision detects child-only changes and ignores read ordering
 test('IC-01 stale child revision and missing bundle revision fail before mutation',async()=>{
  const snapshot={primary:{id:'h',updated_at:'same'},localized:[{id:'en',title:'New'}]};
  let writes=0;
- const ctx=vm.createContext({...base,createHash,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),validateHierarchyRelations:async()=>{},snapshotBundleForRollback:async()=>snapshot,savePrimary:async()=>{writes++}});
+ const ctx=vm.createContext({...base,createHash,MASTER_TYPES:new Set(['HOTEL']),REFERENCE_TYPES:new Set(),requireInventoryAccess:async()=>({}),validateHierarchyRelations:async()=>{},readInventoryWriteSnapshot:async()=>snapshot,preparePrimary:async()=>{writes++}});
  vm.runInContext(['inventoryConcurrentEdit','inventoryBundleRevision','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
  const record={id:'h',entityType:'HOTEL',updatedAt:'same'};
  await assert.rejects(()=>ctx.saveInventoryBundleCore({bundle:{record}}),/INVENTORY_RECORD_CHANGED/);
  await assert.rejects(()=>ctx.saveInventoryBundleCore({bundle:{record,bundleRevision:'old'}}),/INVENTORY_RECORD_CHANGED/);
  assert.equal(writes,0);
+});
+
+
+test('IC-06 room equipment requires verified limits and eligible guests',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validatePhysicalRooms'),ctx);
+ const party={adults:2,children:1,infants:1,extraBeds:1,cots:1};
+ const room={id:'room',maxGuests:4,extraBeds:1,cots:1,occupancyCombinations:[party]};
+ assert.doesNotThrow(()=>ctx.validatePhysicalRooms({rooms:[room]},{}));
+ assert.throws(()=>ctx.validatePhysicalRooms({rooms:[{...room,cots:null}]},{}),/lacks a recorded/);
+ assert.throws(()=>ctx.validatePhysicalRooms({rooms:[{...room,occupancyCombinations:[{...party,infants:0}]}]},{}),/eligible guests/);
+});
+
+test('IC-01 localized evidence records editable content without review snapshots',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(['stableProviderValue','localizedList','localizedBody','inventoryLocalizedChanges'].map(functionCode).join('\n'),ctx);
+ const changes=ctx.inventoryLocalizedChanges([{language:'SV',short_description:'Tidigare',content:{translationReviewSource:'private'}}],[{language:'SV',shortDescription:'Ny'}],'hotel');
+ assert.equal(changes[0].path,'localized.SV.shortDescription');
+ assert.equal(changes[0].before,'Tidigare');
+ assert.equal(changes[0].after,'Ny');
+ assert.ok(changes.every(change=>!change.path.includes('translationReviewSource')));
+});
+
+
+test('IC-02 dated evidence is current through the review day and becomes expired afterward',()=>{
+ const draft={entityType:'HOTEL',name:'Hotel',publication:{verification:{verifiedAt:'2026-12-01T12:00:00Z',verifiedBy:'staff',reviewBy:'2026-12-10'}}};
+ const record=applyFieldVerification(draft,{}, {fields:['name']});
+ const entries=record.publication.fieldVerification;
+ assert.equal(fieldVerificationState(record,entries,'2026-12-10').name,'VERIFIED');
+ assert.equal(fieldVerificationState(record,entries,'2026-12-11').name,'EXPIRED');
+ assert.equal(fieldVerificationState({...record,name:'Renamed'},entries,'2026-12-11').name,'STALE');
+ assert.equal(fieldVerificationState(record,{name:{...entries.name,reviewBy:undefined}},'2026-12-11').name,'VERIFIED');
+});
+
+
+test('IC-01 a lost response can be resolved from the matching transactional audit receipt',async()=>{
+ const ctx=bundleContext({
+   rpcRequest:async()=>{throw Object.assign(Error('timeout'),{status:504})},
+   select:async(table,query)=>{
+     assert.equal(table,'master_inventory_audit');
+     assert.equal(query.id,'eq.transaction-id');
+     assert.equal(query.entity_id,'eq.hotel');
+     return [{id:'transaction-id'}];
+   },
+   getInventoryRecordCore:async()=>({record:{id:'hotel'}})
+ });
+ const result=await ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}});
+ assert.equal(result.ok,true);
+ assert.equal(result.bundle.record.id,'hotel');
 });

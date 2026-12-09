@@ -126,6 +126,7 @@ const RPC_FUNCTIONS = new Set([
   "skandi_record_twilio_whatsapp_inbound", "skandi_record_twilio_whatsapp_status",
   "get_public_about_payload",
   "inventory_insert_geography_level", "get_public_network_map_payload",
+  "inventory_commit_bundle",
   "publish_voy_issue"
 ]);
 

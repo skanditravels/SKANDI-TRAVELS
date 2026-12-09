@@ -203,7 +203,7 @@ test('IC-02/08 terminal and translation findings retain their actual record dest
 
 
 test('IC-01 selected historical SEO restoration changes draft only and leaves protected data untouched',()=>{
- const ctx=loadDeclarations(ui,['normalizeLocalized','restoreInventoryEditorialField'],{text});
+ const ctx=loadDeclarations(ui,['TRANSLATABLE_FIELDS','normalizeLocalized','inventoryEditorialRestoreTarget','restoreInventoryEditorialField'],{text});
  const draft={record:{id:'h',status:'PUBLISHED',seo:{title:'New',description:'Keep'},commercial:{currency:'SEK'},publication:{fieldVerification:{name:{digest:'x'}}}},localizedContent:[{language:'EN',seoTitle:'New',title:'Hotel'},{language:'SV',seoTitle:'Swedish'}]};
  const restored=ctx.restoreInventoryEditorialField(draft,{path:'seo.title',before:'Old'});
  assert.equal(restored.record.seo.title,'Old');
@@ -213,4 +213,35 @@ test('IC-01 selected historical SEO restoration changes draft only and leaves pr
  assert.deepEqual(plain(restored.record.publication),draft.record.publication);
  assert.equal(draft.record.seo.title,'New');
  assert.equal(ctx.restoreInventoryEditorialField(draft,{path:'status',before:'HIDDEN'}),draft);
+});
+
+
+test('IC-06 occupancy distinguishes confirmed equipment, insufficient limits and unknown legacy equipment',()=>{
+ const {occupancyResult}=loadDeclarations(ui,['occupancyResult'],{});
+ const party={adults:2,children:1,infants:1,extraBeds:1,cots:1};
+ const room={maxGuests:4,extraBeds:1,cots:1,occupancyCombinations:[party]};
+ assert.equal(occupancyResult(room,party).state,'YES');
+ assert.equal(occupancyResult({...room,cots:0},party).state,'NO');
+ assert.equal(occupancyResult({...room,cots:null},party).state,'UNKNOWN');
+ assert.equal(occupancyResult({...room,occupancyCombinations:[{adults:2,children:1,infants:1}]},party).state,'UNKNOWN');
+});
+
+test('IC-01 a localized field restores only that language and never edits saved data',()=>{
+ const ctx=loadDeclarations(ui,['TRANSLATABLE_FIELDS','normalizeLocalized','inventoryEditorialRestoreTarget','restoreInventoryEditorialField'],{text});
+ const draft={record:{seo:{title:'Current'}},localizedContent:[{language:'EN',shortDescription:'Keep'},{language:'SV',shortDescription:'Ny'}]};
+ const restored=ctx.restoreInventoryEditorialField(draft,{path:'localized.SV.shortDescription',before:'Tidigare'});
+ assert.equal(restored.localizedContent[0].shortDescription,'Keep');
+ assert.equal(restored.localizedContent[1].shortDescription,'Tidigare');
+ assert.equal(draft.localizedContent[1].shortDescription,'Ny');
+ assert.equal(restored.record,draft.record);
+ assert.equal(ctx.restoreInventoryEditorialField(draft,{path:'localized.SV.content',before:'Protected'}),draft);
+});
+
+
+test('IC-05 detects duplicate asset assignments within a placement and allows reuse across placements',()=>{
+ const {inventoryMediaPlacementDuplicates}=loadDeclarations(ui,['inventoryMediaPlacementDuplicates'],{});
+ const card={role:'CARD',assetId:'image-a',url:'https://example.test/img'};
+ const byId={...card,url:'https://example.test/alternative'};
+ const byUrl={role:card.role,url:card.url};
+ assert.deepEqual(plain(inventoryMediaPlacementDuplicates([card,{...card,role:'HERO'},byId,byUrl])),[byId,byUrl]);
 });
