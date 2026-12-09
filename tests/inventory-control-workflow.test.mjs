@@ -282,3 +282,13 @@ test('supplier reconciliation distinguishes unknown ratings, equivalent units an
  assert.equal(map({...record,details:{...record.details,guestRatingScale:null}},supplier)['details.guestRating'],'Unknown');
  assert.deepEqual(map(record,{...supplier,id:'unlinked'}),{});
 });
+
+
+test('every existing Inventory record entry point passes sales and recovery support from the authenticated bootstrap',()=>{
+ const editors=ui.split('<${RecordEditor}').slice(1).map(segment=>segment.split('/>')[0]);
+ assert.equal(editors.length,2);
+ for(const editor of editors){
+   assert.ok(editor.includes('canReviewSales=${boot.inventorySalesReview===true}'));
+   assert.ok(editor.includes('canKeepDraft=${boot.staffDraftRecovery===true}'));
+ }
+});

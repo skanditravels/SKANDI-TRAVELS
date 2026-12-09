@@ -305,7 +305,11 @@
   retry.addEventListener("click",()=>load(true));
   // Inventory Control hosts this renderer in an isolated, read-only preview frame.
   if(document.querySelector('meta[name="skandi-inventory-hotel-preview"]')){
-    root.addEventListener("click",event=>{if(event.target.closest("a"))event.preventDefault();},true);
+    document.addEventListener("click",event=>{
+      if(!event.target.closest("a"))return;
+      event.preventDefault();
+      event.stopPropagation();
+    },true);
     window.addEventListener("message",event=>{
       if(event.source!==window.parent||event.data?.type!=="SKANDI_INVENTORY_HOTEL_PREVIEW")return;
       const page=event.data.page;
