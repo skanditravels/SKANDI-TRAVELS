@@ -309,7 +309,7 @@ function normalizeDated(row={}){
     bookingCutoffHours:numberOrZero(row.booking_cutoff_hours,{integer:true,min:0}),
     minStay:numberOrZero(row.min_stay,{integer:true,min:0}),maxStay:numberOrZero(row.max_stay,{integer:true,min:0}),
     releaseDays:numberOrZero(row.release_days,{integer:true,min:0}),
-    supplierReference:clean(row.supplier_reference,500),payload:object(row.payload)
+    supplierReference:clean(row.supplier_reference,500),payload:object(row.payload),updatedAt:row.updated_at||""
   };
 }
 function normalizeAirline(row={},includeSourceRecord=true){
@@ -2200,11 +2200,33 @@ export async function getDatedInventoryCore(input={}){
   const rows=await selectAllPaged("inventory_dated_inventory",query);
   return{ok:true,inventory:rows.map(normalizeDated)};
 }
+// Capacity is owned by reservation procedures, not by a dated editor snapshot.
+function datedRevisionQuery(current,expectedRevision){
+  if(!current?.id||!current.updated_at||expectedRevision!==current.updated_at)throw inventoryConcurrentEdit();
+  return {id:qeq(current.id),updated_at:qeq(current.updated_at),held:qeq(current.held),sold:qeq(current.sold)};
+}
+async function datedHasBookingHistory(id){
+  const rows=await select("altea_booking_components",{select:"id","payload->>datedInventoryId":qeq(id),limit:"1"});
+  return rows.length>0;
+}
+function datedIdentityChanged(current,body){
+  const time=v=>String(v||"").replace(/:00(?:\.0+)?$/,"").replace(/^(\d{2})$/,"$1:00");
+  const normal=(v)=>String(v??"").trim();
+  return normal(current.service_date)!==normal(body.service_date)
+    ||time(current.start_time)!==time(body.start_time)
+    ||time(current.end_time)!==time(body.end_time)
+    ||upper(current.variant_code,120)!==upper(body.variant_code,120)
+    ||normal(current.supplier_reference)!==normal(body.supplier_reference)
+    ||upper(current.inventory_type,80)!==upper(body.inventory_type,80);
+}
 export async function saveDatedInventoryCore(input={}){
   const session=await requireInventoryAccess({write:true});
   let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
-  if(!isUuid(entityId)||!serviceDate)throw new Error("DATED_INVENTORY_INPUT_INVALID");
+  if(!isUuid(entityId)||!serviceDate||(id&&!isUuid(id)))throw new Error("DATED_INVENTORY_INPUT_INVALID");
+  const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
+  const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
+  if(current&&current.entity_id!==entityId)throw new Error("A dated departure cannot be reassigned to another product.");
   if(input.proposal!=null){
     if(id||input.proposal.confirmed!==true)throw new Error("A saved proposal can create only a new, explicitly confirmed departure.");
     const product=(await select("inventory_master_entities",{select:"id,entity_type,source,status,active,details,commercial,operations",id:qeq(entityId),limit:"1"}))[0];
@@ -2221,9 +2243,11 @@ export async function saveDatedInventoryCore(input={}){
   // real zero when blank/not-applicable. Postgres defaults do not replace an
   // explicitly supplied null.
   const cap=numberOrZero(r.capacityTotal??r.capacity_total,{integer:true,min:0});
-  const held=numberOrZero(r.held,{integer:true,min:0});
-  const sold=numberOrZero(r.sold,{integer:true,min:0});
+  const held=numberOrZero(current?.held,{integer:true,min:0});
+  const sold=numberOrZero(current?.sold,{integer:true,min:0});
+  if((r.held!=null&&Number(r.held)!==held)||(r.sold!=null&&Number(r.sold)!==sold))throw new Error("Held and sold quantities are managed by reservation operations. Refresh the dated inventory before editing.");
   const over=numberOrZero(r.overbookingLimit??r.overbooking_limit,{integer:true,min:0});
+  if(cap+over<held+sold)throw new Error("Capacity cannot be reduced below the currently held and sold quantities.");
   const available=Math.max(cap+over-held-sold,0);
   let status=upper(r.status||"OPEN",40);
   // These statuses are derived from the current controls, not sticky overrides.
@@ -2249,18 +2273,29 @@ export async function saveDatedInventoryCore(input={}){
     updated_by_agent_user_id:actorId(session)
   };
   let saved;
-  if(id)saved=(await restRequest({table:"inventory_dated_inventory",method:"PATCH",query:{id:qeq(id)},body,prefer:"return=representation"}))?.[0];
-  else{
+  if(id){
+    if(datedIdentityChanged(current,body)&&(held>0||sold>0||await datedHasBookingHistory(id)))throw new Error("This departure has reservation history. Preserve its date, time, variant and supplier reference; use the servicing workflow instead.");
+    // Do not send counters or derived availability/status based on a stale form.
+    // The database trigger recalculates availability and revision on this write.
+    delete body.held;delete body.sold;delete body.available;
+    saved=(await restRequest({table:"inventory_dated_inventory",method:"PATCH",query:revision,body,prefer:"return=representation"}))?.[0];
+    if(!saved?.id)throw inventoryConcurrentEdit();
+  }else{
     body.created_by_agent_user_id=actorId(session);
     saved=(await restRequest({table:"inventory_dated_inventory",method:"POST",body,prefer:"return=representation"}))?.[0];
   }
+  if(!saved?.id)throw new Error("The dated inventory write did not return a saved record.");
   await audit(session,id?"DATED_INVENTORY_UPDATED":"DATED_INVENTORY_CREATED","inventory_dated_inventory",saved?.id||id,"Dated inventory saved.",{entityId,serviceDate,...(input.proposal?{proposalOrigin:r.payload?.proposalOrigin}: {})});
-  return{ok:true,item:normalizeDated(saved||body)};
+  return{ok:true,item:normalizeDated(saved)};
 }
 export async function deleteDatedInventoryCore(input={}){
   const session=await requireInventoryAccess({write:true});
-  const id=clean(input.id,80);if(!id)throw new Error("DATED_INVENTORY_ID_REQUIRED");
-  await restRequest({table:"inventory_dated_inventory",method:"DELETE",query:{id:qeq(id)},prefer:"return=minimal"});
+  const id=clean(input.id,80);if(!isUuid(id))throw new Error("DATED_INVENTORY_ID_REQUIRED");
+  const current=(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0];
+  const query=datedRevisionQuery(current,input.updatedAt??input.updated_at);
+  if(current.held>0||current.sold>0||await datedHasBookingHistory(id))throw new Error("This departure has reservations or booking history. Use stop-sale instead of deleting it.");
+  const deleted=await restRequest({table:"inventory_dated_inventory",method:"DELETE",query,prefer:"return=representation"});
+  if(!deleted?.some(row=>row.id===id))throw inventoryConcurrentEdit();
   await audit(session,"DATED_INVENTORY_DELETED","inventory_dated_inventory",id,"Dated inventory row deleted.",{});
   return{ok:true,id};
 }
