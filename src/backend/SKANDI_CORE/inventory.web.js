@@ -66,7 +66,7 @@ import {
   archiveAssetCore
 } from "backend/SKANDI_CORE/assets";
 
-const VERSION = "V12-INVENTORY-FACADE-2026.10.06";
+const VERSION = "V12-INVENTORY-FACADE-2026.12.10-AUTHORITY";
 
 const object = value =>
   value && typeof value === "object" && !Array.isArray(value) ? value : {};
