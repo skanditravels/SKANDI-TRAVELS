@@ -20,6 +20,7 @@ import {
   applyBulkCatalogClassificationCore,
   getInventoryMediaUsageCore,
   getInventoryHotelPreviewCore,
+  getInventoryTravelInfoPreviewCore,
   getInventoryHotelSupplierRatesCore,
   getInventoryHotelSupplierQuoteCore,
   getInventoryStoredDraftCore,
@@ -104,6 +105,8 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_MEDIA_USAGE_REPORT", getInventoryMediaUsageCore),
   INVENTORY_V9_HOTEL_PREVIEW:
     action("INVENTORY_V9_HOTEL_PREVIEW_DATA", getInventoryHotelPreviewCore),
+  INVENTORY_V9_TRAVEL_INFO_PREVIEW:
+    action("INVENTORY_V9_TRAVEL_INFO_PREVIEW_DATA", getInventoryTravelInfoPreviewCore),
   INVENTORY_V9_HOTEL_SUPPLIER_RATES:
     action("INVENTORY_V9_HOTEL_SUPPLIER_RATES_RESULT", getInventoryHotelSupplierRatesCore),
   INVENTORY_V9_HOTEL_SUPPLIER_QUOTE:
