@@ -144,8 +144,8 @@ export async function getReservationComponentSuggestionsCore(input = {}) {
       id: row.id, entityId: row.id, publicId: row.public_id || "", entityType: upper(row.entity_type, 40),
       code: row.code || "", name: row.name || row.code || "", destination: details.destination || details.destinationName || details.city || "",
       airportIata: upper(details.airportIata || details.searchAirportIata, 8),
-      publicPrice: commercial.publicPrice ?? commercial.oneWayPublicPrice ?? null,
-      currency: upper(commercial.currency || details.currency || "", 8),
+      publicPrice: /^[A-Z]{3}$/.test(upper(commercial.currency, 8)) ? commercial.publicPrice ?? commercial.oneWayPublicPrice ?? null : null,
+      currency: /^[A-Z]{3}$/.test(upper(commercial.currency, 8)) ? upper(commercial.currency, 8) : "",
       priceBasis: commercial.priceBasis || "", reason: match.reasons.join(" · "), score: match.score, searchPriority: row.automaticSearchPriority, inventoryCompleteness: inventoryCategoryCompleteness(row)
     };
   }).filter(item => item.score > 0)
