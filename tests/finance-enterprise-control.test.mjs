@@ -16,6 +16,9 @@ test('finance separates currencies and exposure classes, never promotes quotes o
   assert.deepEqual(r.balances,[{group:'Confirmed booking value',currency:'USD',amount:250},{group:'Customer receivable',currency:'USD',amount:100},{group:'Finalized payroll gross',currency:'EUR',amount:100},{group:'Supplier payable',currency:'SEK',amount:500}]);
   assert.ok(r.observations.some(x=>x.source==='ALTEA_COMPONENT'));
   assert.ok(r.observations.some(x=>x.source==='CHECKOUT'));
+  assert.equal(r.observations.filter(x=>x.source==='DATED_INVENTORY').length,1);
+  assert.equal(r.observations.find(x=>x.source==='DATED_INVENTORY').amount,123);
+  assert.ok(!r.observations.some(x=>['TOUR_INVENTORY','TRANSFER_INVENTORY'].includes(x.source)));
 });
 test('finance raises exact evidence exceptions only with sufficient source coverage',()=>{
   const sources={ledger:[{id:'1',entry_id:'j1',status:'POSTED',currency:'USD',debit:20,credit:0},{id:'2',entry_id:'j1',status:'POSTED',currency:'EUR',debit:0,credit:20}],invoices:[{id:'1',invoice_id:'inv',status:'ISSUED',total:100,paid_total:30,balance_due:70,currency:'USD',due_date:'2026-01-01'}],invoicePayments:[{id:'p',invoice_id:'inv',status:'PAID',amount:20,currency:'USD'}],carts:[{id:'c',cart_id:'x',status:'ReconciliationRequired'}],documentInstances:[{id:'a',document_code:'SUPPLIER_AGREEMENT',requires_signature:true,status:'DRAFT'}],policies:[{policy_id:'p',title:'Policy',active:true,status:'Published',review_date:'2026-01-01'}]};
@@ -41,7 +44,7 @@ test('finance bootstrap is staff-gated and draft invoices cannot bypass posting'
   await assert.rejects(ctx.getFinanceControlBootstrapCore(),/Finance access/);
   session={apps:[{id:'finance-control'}]};
   const data=await ctx.getFinanceControlBootstrapCore();
-  assert.ok(data.data.FinanceEnterprise.complete);assert.equal(Object.keys(data.sourceStatus).length,32);
+  assert.ok(data.data.FinanceEnterprise.complete);assert.equal(Object.keys(data.sourceStatus).length,30);
   await assert.rejects(ctx.saveFinanceInvoiceCore({header:{postingStatus:'POSTED',netAmount:100,taxAmount:0,grossAmount:100}}),/balanced-journal/);
   await assert.rejects(ctx.saveFinanceRecordCore({collection:'FinanceCorporateSettings',item:{settingKey:'arbitrary'}}),/no verified canonical storage contract/);
   assert.equal(writes,0);

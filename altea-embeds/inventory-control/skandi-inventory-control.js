@@ -8,7 +8,7 @@ const html=htm.bind(React.createElement);
 const SOURCE="SKANDI_INVENTORY_EMBED";
 const PARENT="SKANDI_INVENTORY_PARENT";
 const MASTER_PARENT="SKANDI_WIX_PARENT";
-const VERSION="V12-INVENTORY-2026.10.09-ASSETS";
+const VERSION="V12-INVENTORY-2026.12.10-AUTHORITY";
 const GEOGRAPHY=["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
 const NEW_REFERENCE_TYPES=["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"];
 const COMPANY_TYPES=["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"];
@@ -170,29 +170,56 @@ function allowedHierarchyTypes(type){
   if(["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type))return [...GEOGRAPHY,"BOOKING_SUPPLIER","BRAND","POINT_OF_INTEREST","PORT_TERMINAL","ANCILLARY"];
   return RELATION_TYPES.map(x=>x.value).filter(kind=>!["CHAIN","AIRLINE_GROUP"].includes(kind));
 }
+function ownsGeographicParent(type){
+  return ["STATE","REGION","DESTINATION","CITY","AREA","HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY","PORT_TERMINAL","POINT_OF_INTEREST"].includes(type);
+}
+function geographyAncestors(parentId,records){
+  const byId=new Map((records||[]).map(row=>[row.id,row])),out=[],seen=new Set();
+  for(let id=parentId;id&&!seen.has(id)&&out.length<8;){
+    seen.add(id);const row=byId.get(id);
+    if(!row||!["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"].includes(row.entityType))break;
+    out.push(row);id=row.parentEntityId;
+  }
+  return out;
+}
 function hydrateHierarchy(bundle,records){
-  const next=clone(bundle), rec=next.record||{},details=rec.details||{};
+  const next=clone(bundle),rec=next.record||{},details=rec.details||{};
   next.relations=(next.relations||[]).map(normalizeRelation);
-  const additions=[["COUNTRY",details.countryId],["STATE",details.stateId],["REGION",details.regionId],["DESTINATION",details.destinationId],["CITY",details.cityId],["AREA",details.areaId],["BOOKING_SUPPLIER",rec.supplierEntityId],["BRAND",details.brandId],["AIRLINE_GROUP",details.airlineGroupId]];
-  const parent=(records||[]).find(x=>x.id===rec.parentEntityId);
-  if(parent&&["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"].includes(parent.entityType))additions.push([parent.entityType,parent.id]);
-  for(const [kind,id] of additions)if(id&&!next.relations.some(r=>r.relationType===kind))next.relations.push(normalizeRelation({relationType:kind,targetEntityId:id}));
+  // Geography belongs to the containing parent, never manufacture another
+  // editable relationship from old copied IDs simply by opening the record.
+  const additions=[["BOOKING_SUPPLIER",rec.supplierEntityId],["BRAND",details.brandId],["AIRLINE_GROUP",details.airlineGroupId]];
+  if(!ownsGeographicParent(rec.entityType))additions.push(["COUNTRY",details.countryId],["CITY",details.cityId]);
+  for(const [kind,id] of additions)if(id&&!next.relations.some(r=>r.relationType===kind&&r.active!==false))next.relations.push(normalizeRelation({relationType:kind,targetEntityId:id}));
   return next;
 }
 function withHierarchyEdit(old,relations){
   const rec={...old.record,details:{...(old.record.details||{})}}, kinds=["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
   const get=kind=>{const row=relations.find(x=>x.relationType===kind&&x.active!==false);return row?(row.targetEntityId||row.targetRecordId||""):""};
-  for(const kind of kinds){const key=kind.toLowerCase()+"Id";const value=get(kind);if(value)rec.details[key]=value;else if((old.relations||[]).some(x=>x.relationType===kind))delete rec.details[key]}
-  if((old.relations||[]).some(x=>x.relationType==="BOOKING_SUPPLIER")||get("BOOKING_SUPPLIER"))rec.supplierEntityId=get("BOOKING_SUPPLIER");
-  for(const [kind,key] of [["BRAND","brandId"],["AIRLINE_GROUP","airlineGroupId"]]){
-    if(get(kind)||old.relations?.some(row=>row.relationType===kind))rec.details[key]=get(kind);
+  // Non-geographic relationship edits must never silently reparent a product.
+  if(!ownsGeographicParent(rec.entityType)){
+    for(const kind of kinds){const key=kind.toLowerCase()+"Id",value=get(kind);if(value)rec.details[key]=value;else if((old.relations||[]).some(x=>x.relationType===kind&&x.active!==false))delete rec.details[key]}
   }
-  const index=kinds.indexOf(rec.entityType);
-  const allowed=(index<0?kinds:kinds.slice(0,index)).reverse();
-  if(rec.entityType!=="COUNTRY"&&!["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR","VEHICLE_MODEL","AIRLINE","AIRPORT"].includes(rec.entityType)){
-    const target=allowed.map(get).find(Boolean);if(target)rec.parentEntityId=target;else if((old.relations||[]).some(x=>allowed.includes(x.relationType)))rec.parentEntityId="";
+  if((old.relations||[]).some(x=>x.relationType==="BOOKING_SUPPLIER"&&x.active!==false)||get("BOOKING_SUPPLIER"))rec.supplierEntityId=get("BOOKING_SUPPLIER");
+  for(const [kind,key] of [["BRAND","brandId"],["AIRLINE_GROUP","airlineGroupId"]]){
+    if(get(kind)||old.relations?.some(row=>row.relationType===kind&&row.active!==false))rec.details[key]=get(kind);
   }
   return {...old,record:rec,relations};
+}
+function withCanonicalParent(old,id,records){
+  const kinds=["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
+  const chain=geographyAncestors(id,records),details={...(old.record.details||{})};
+  for(const kind of kinds)delete details[kind.toLowerCase()+"Id"];
+  delete details.parentPublicId;delete details.destinationCode;
+  for(const row of chain)details[row.entityType.toLowerCase()+"Id"]=row.id;
+  if(chain[0]?.publicId)details.parentPublicId=chain[0].publicId;
+  const locality=chain.find(row=>["CITY","DESTINATION"].includes(row.entityType));
+  if(locality?.code)details.destinationCode=locality.code;
+  // Retain old persisted links for audit/dependency history, but make the
+  // former containing hierarchy inactive. The FK is the sole edited parent.
+  const ancestors=new Set(chain.map(row=>row.id));
+  const relations=(old.relations||[]).map(normalizeRelation).filter(row=>!kinds.includes(row.relationType)||row.id||ancestors.has(row.targetEntityId))
+    .map(row=>kinds.includes(row.relationType)&&!ancestors.has(row.targetEntityId||row.targetRecordId)?{...row,active:false}:row);
+  return {...old,record:{...old.record,parentEntityId:id,details},relations};
 }
 function multipleInventoryRelations(type,kind){
   if(type==="PACKAGE")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","ANCILLARY"].includes(kind);
@@ -237,11 +264,13 @@ function InventoryImpactInspector({record,openRelated}){
 function RelationPanel({draft,setDraft,records=[],openRelated}){
   const record=draft.record||{}, rows=(draft.relations||[]).map(normalizeRelation);
   const used=new Set(rows.filter(r=>r.active!==false).map(r=>r.relationType));
-  const allowed=new Set(allowedHierarchyTypes(record.entityType));
+  const hierarchyOwned=ownsGeographicParent(record.entityType);
+  const allowed=new Set(allowedHierarchyTypes(record.entityType).filter(kind=>!hierarchyOwned||!GEOGRAPHY.includes(kind)));
   const canRepeat=kind=>multipleInventoryRelations(record.entityType,kind);
   const options=RELATION_TYPES.filter(r=>allowed.has(r.value)&&(!used.has(r.value)||canRepeat(r.value)));
   const refs=records.filter(r=>r.id!==record.id);
   const parent=refs.find(r=>r.id===record.parentEntityId),supplier=refs.find(r=>r.id===record.supplierEntityId);
+  const parentChain=hierarchyOwned?geographyAncestors(record.parentEntityId,refs):[];
   const rank=Object.fromEntries(GEOGRAPHY.map((type,index)=>[type,GEOGRAPHY.length-index]));
   function compatible(target){
     if(!(target.entityType in rank))return true;
@@ -257,9 +286,9 @@ function RelationPanel({draft,setDraft,records=[],openRelated}){
   for(const record of incoming.aircraft||[])linked.set(`AIRCRAFT:${record.id}`,{record,reason:"Manufacturer"});
   for(const rel of incoming.relations||[]){const id=rel.source_entity_id||rel.source_record_id;const match=records.find(x=>x.id===id);if(match)linked.set(`${match.entityType}:${match.id}`,{record:match,reason:rel.relation_type})}
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
-  return html`<div><${InventoryImpactInspector} record=${record} openRelated=${openRelated}/><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
+  return html`<div><${InventoryImpactInspector} record=${record} openRelated=${openRelated}/><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div>${parentChain.length?html`<div className="notice">Derived geography: ${[...parentChain].reverse().map(item=>item.name).join(" → ")}. Change the Explore parent in the record identity or Property Director; these references are not separate inputs.</div>`:null}<div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
   ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";
-    if(targetValue&&targetValue===record.parentEntityId&&GEOGRAPHY.includes(row.relationType))return null;
+    if(hierarchyOwned&&GEOGRAPHY.includes(row.relationType))return null;
     return html`<div key=${row.id||i} className="relitem"><div className="formgrid three">
   <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
   <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
@@ -948,7 +977,7 @@ function showInventoryField(record,path,reviewField){
 }
 function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
   const focusField=type==="AIRPORT"&&reviewField==="details.terminalAirlineAssignments"?"details.terminalsJson":reviewField;
-  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&showInventoryField(record,field.path,focusField));
+  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
   if(section==="details"&&inlineEvidence?.("details.website")&&!fields.some(field=>field.path==="details.website"))fields.push(SF("Official website","details.website","url"));
   const groups=groupedInventoryFields(type,section,fields);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
@@ -1615,7 +1644,7 @@ function InventoryReadiness({record,baseline,requirements=[],catalog,verificatio
   const missing=requirements.filter(group=>!group.some(path=>verificationDraftState(record,baseline,path)==="VERIFIED"));
   const pending=missing.filter(group=>!group.some(path=>verification?.action!=="CONFLICT"&&verification?.fields?.includes(path)&&verificationDraftState(record,baseline,path)!=="MISSING"));
   const tier=hotelTierForDisplay(record.details?.skandiTier,"");
-  const mismatch=record.entityType==="HOTEL"&&tier&&(!catalog||catalog.catalogType!=="SKANDI_COLLECTION"||catalog.partnerTier!==tier);
+  const mismatch=record.entityType==="HOTEL"&&tier&&(!catalog||catalog.catalogType!=="SKANDI_COLLECTION"||catalog.partnerTier!==tier)&&catalog?.clearLegacyTier!==true;
   return html`<section className="ic-readiness" aria-label="Record readiness">
     <div><b>Publication</b><span>${publicNow?"Public status selected":"Not public in this draft"}</span></div>
     <div><b>Field evidence</b><span>${pending.length?pending.length+" required facts need attention":missing.length?"Attestation pending save":"Required facts ready"}</span>${missing.length?html`<button className="btn small" onClick=${onReview}>Review evidence</button>`:null}</div>
@@ -2024,11 +2053,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     .map(item=>({value:item.id,label:`${item.name} · ${prettyKey(item.entityType)}`}));
   function setParent(id){
     setDraft(old=>{
-      const target=refs.find(row=>row.id===id);
-      const relations=(old.relations||[]).filter(row=>!GEOGRAPHY.includes(row.relationType));
-      if(target)relations.push(normalizeRelation({relationType:target.entityType,targetEntityId:id}));
-      const next=withHierarchyEdit(old,relations);
-      return {...next,record:{...next.record,parentEntityId:id},reparentChildren:undefined};
+      return {...withCanonicalParent(old,id,refs),reparentChildren:undefined};
     });
   }
   const movable=geoIndex>0&&rec.parentEntityId?refs.filter(item=>{
@@ -2046,8 +2071,19 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const airportAliases=rec.entityType==="AIRPORT"
     ?["iata","icao","wifiInfo","accessibilityInfo","sectionsJson","terminalAirlineAssignments","legacyAirportId"]: [];
   const airlineAliases=rec.entityType==="AIRLINE"?Object.values(AIRLINE_LEGACY_FIELDS):[];
-  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
-  const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft"];
+  // Compatibility copies, identifiers and calculated fields are never a second editor.
+  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,
+    "countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay",
+    "parentPublicId","skandiTier","collectionType","collection","partnerTier","searchable","featured","homepageFeatured","searchPriority","searchKeywords",
+    "logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel",
+    ...(rec.entityType==="COUNTRY"?["countryName"]:[]),
+    ...(rec.parentEntityId?["countryCode","countryName","destinationCode"]:[]),
+    ...(rec.entityType==="GUIDED_TOUR"?["guideRequired","languagesRequired","guideBriefing","itinerary","pickups","pickupPoints"]:[]),
+    ...(rec.entityType==="PARTNER_TICKET"?["durationMinutes"]:[]),
+    ...(rec.entityType==="PACKAGE"?["bookingFlow"]:[]),
+    ...(rec.entityType==="ANCILLARY"?["ancillaryType","maximumQuantity"]:[]),
+    ...(rec.entityType==="HOTEL"?["rooms","sellingRooms","channels","mappings","currency"]:[])];
+  const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft","marginPct","internalCost","hotelRatePlans"];
   const operationsKnown=[...knownSectionKeys(rec.entityType,"operations"),"ruleDraft","bookingAvailable","inventorySalesControlVersion"];
   const setSection=(key,next)=>setDraft(d=>({...d,record:{...d.record,[key]:next}}));
   const dirty=Boolean(verification)||JSON.stringify(draft)!==JSON.stringify(initialDraft.current)||Object.values(translationReview).some(Boolean);
@@ -2121,7 +2157,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
     ${tab==="identity"?html`<div className="formgrid three">
       <${Field} label="Record type" value=${rec.entityType} disabled=${true}/>
-      ${rec.entityType!=="AIRLINE"?html`<div ...${point("code")}><${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>${inlineEvidence("code")}</div>`:null}
+      ${rec.entityType!=="AIRLINE"?html`<div ...${point("code")}><${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":rec.entityType==="COUNTRY"?"ISO Country Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>${inlineEvidence("code")}</div>`:null}
       <div ...${point("name")}><${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
       ${legalParents.length?html`<div ...${point("parentEntityId")}><${Field} label="Explore parent" value=${rec.parentEntityId} onChange=${setParent} type="select" options=${[{value:"",label:"Choose parent"},...parentOptions]} help="Choose the closest containing place. Leave optional levels out when they do not apply."/>${inlineEvidence("parentEntityId")}</div>`:null}
       ${movable.length?html`<details className="field full"><summary>Move existing children here (${moved.length} selected)</summary><small>Selected records move here when you save. Each record keeps its own children.</small><div className="ic-child-options">${movable.map(item=>html`<label key=${item.id}><input type="checkbox" checked=${moved.includes(item.id)} onChange=${event=>{const checked=event.target.checked;setDraft(old=>({...old,reparentChildren:checked?[...moved,item.id]:moved.filter(id=>id!==item.id)}))}}/> ${item.name} · ${prettyKey(item.entityType)}</label>`)}</div></details>`:null}
@@ -2160,8 +2196,8 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         <${Field} label="Full Description" type="textarea" value=${currentLang.fullDescription} onChange=${v=>updateLang("fullDescription",v)} full=${true}/>
         <${ListField} key=${lang} label="Highlights — one per line" value=${currentLang.highlights} onChange=${v=>updateLang("highlights",v)}/>
         <${Field} label="Important Information" type="textarea" value=${currentLang.importantInformation} onChange=${v=>updateLang("importantInformation",v)}/>
-        <${Field} label="SEO Title" value=${currentLang.seoTitle||(lang==="EN"?(rec.seo?.title??rec.seo?.seoTitle??""):"")} onChange=${v=>updateLocalizedSeo("seoTitle",v)}/>
-        <${Field} label="SEO Description" type="textarea" value=${currentLang.seoDescription||(lang==="EN"?(rec.seo?.description??rec.seo?.seoDescription??""):"")} onChange=${v=>updateLocalizedSeo("seoDescription",v)}/>
+        <${Field} label="SEO Title" value=${currentLang.seoTitle} onChange=${v=>updateLocalizedSeo("seoTitle",v)}/>
+        <${Field} label="SEO Description" type="textarea" value=${currentLang.seoDescription} onChange=${v=>updateLocalizedSeo("seoDescription",v)}/>
       </div>
     </div>`:null}
     ${tab==="media"?html`<div ...${point("media")}><${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/></div>`:null}
@@ -3645,7 +3681,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   }
 
   const [tab,setTab]=useState(initialField==="commercial.hotelRatePlans"||initialField==="details.mappings"?"ROOMS":initialSection||"MASTER");
-  const [lang,setLang]=useState("SV");
+  const [lang,setLang]=useState("EN");
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
   const [verification,setVerification]=useState(null);
@@ -3678,17 +3714,13 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const brand=(boot.records||[]).find(row=>row.id===brandId&&row.entityType==="BRAND");
   function setGeoParent(id){
     setDraft(old=>{
-      const target=geography.find(item=>item.id===id);
-      const relations=(old.relations||[]).filter(row=>!GEOGRAPHY.includes(row.relationType));
-      if(target)relations.push(normalizeRelation({relationType:target.entityType,targetEntityId:id}));
-      const next=withHierarchyEdit(old,relations);
-      return {...next,record:{...next.record,parentEntityId:id}};
+      return withCanonicalParent(old,id,geography);
     });
   }
   const airportOptions=[{value:"",label:"Choose..."},...airports.map(x=>({value:x.id,label:`${x.code||""} ${x.name}`}))];
   function update(path,value){setDraft(old=>{const next=clone(old);setPath(next.record,path,value);return next})}
   function setDetails(name,val){update(`details.${name}`,val)}
-  function setCatalog(name,val){setDraft(old=>({...old,record:name==="partnerTier"?{...old.record,details:{...(old.record.details||{}),skandiTier:val}}:old.record,catalog:{...(old.catalog||{}),...(name==="partnerTier"?{catalogType:val?"SKANDI_COLLECTION":"NONE"}:{}),[name]:val}}))}
+  function setCatalog(name,val){setDraft(old=>({...old,catalog:{...(old.catalog||{}),...(name==="partnerTier"?{catalogType:val?"SKANDI_COLLECTION":"NONE",clearLegacyTier:!val}:{}),[name]:val}}))}
   function setLangValue(name,val){setDraft(old=>{const next=clone(old);if(!Array.isArray(next.localizedContent))next.localizedContent=[];let i=next.localizedContent.findIndex(x=>String(x.language).toUpperCase()===lang);if(i<0){next.localizedContent.push(normalizeLocalized({language:lang}));i=next.localizedContent.length-1;}next.localizedContent[i]={...next.localizedContent[i],[name]:val};if(lang==="EN"&&(name==="seoTitle"||name==="seoDescription"))next.record.seo={...(next.record.seo||{}),[name==="seoTitle"?"title":"description"]:val};return next});if(lang==="EN")setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])))}
   function setLangArray(name,position,value,action="set"){
     setDraft(old=>{const next=clone(old);if(!Array.isArray(next.localizedContent))next.localizedContent=[];
@@ -3825,7 +3857,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         <${PDField} label="Brand" value=${brand?.name||d.brand||""} disabled=${true} help="Select the hotel chain under Related inventory."/>
         <${PDField} label="Property Type" type="select" options=${ENUM.propertyType} value=${d.propertyType||""} onChange=${v=>setDetails("propertyType",v)}/>
         <div ...${point("catalog.partnerTier")}><${PDField} label="Catalog collection tier" type="select" options=${[{value:"",label:"None"},...["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()})),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${catalog.catalogType==="SKANDI_COLLECTION"?hotelTierForDisplay("",catalog.partnerTier):""} onChange=${v=>setCatalog("partnerTier",v)}/></div>
-        <${PDField} label="Settlement Currency" type="select" options=${ENUM.currency} value=${rec.commercial?.currency||"USD"} onChange=${v=>update("commercial.currency",v)}/>
+        <${PDField} label="Settlement Currency" type="select" options=${[{value:"",label:"Not recorded"},...ENUM.currency]} value=${rec.commercial?.currency||""} onChange=${v=>update("commercial.currency",v)}/>
         <${PDField} label="URL Slug" value=${rec.slug||""} onChange=${v=>update("slug",v)} help="Blank = generated from the hotel name"/>
         <${PDField} label="Public ID" value=${rec.publicId||""} disabled=${true} help="Assigned by SKANDI TRAVELS"/>
         <${PDField} label="Status" type="select" options=${[...new Set(["DRAFT","REVIEW",status])]} value=${status} disabled=${!["DRAFT","REVIEW"].includes(savedRecord.current.status)} onChange=${v=>update("status",v)}/>

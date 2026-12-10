@@ -1,0 +1,3 @@
+-- Superseded: applied production migration is recorded in
+-- ../migrations/20261210152244_inventory_single_authority_reconciliation.sql.
+-- No executable staging copy remains. Do not rerun the migration.

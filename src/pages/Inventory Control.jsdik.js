@@ -10,7 +10,7 @@ import { handleInventoryAction } from "backend/SKANDI_CORE/inventory.web";
 const EMBED_IDS = ["#inventoryControlEmbed"];
 const CHILD_SOURCE = "SKANDI_INVENTORY_EMBED";
 const PARENT_SOURCE = "SKANDI_INVENTORY_PARENT";
-const VERSION = "V12-INVENTORY-FACADE-2026.10.06";
+const VERSION = "V12-INVENTORY-FACADE-2026.12.10-AUTHORITY";
 const BOOTSTRAP_REUSE_MS = 15000;
 
 let bootstrapPromise = null;

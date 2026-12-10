@@ -201,8 +201,9 @@ function card(records, record, language = "EN") {
   const airportDetails = obj(airport?.details);
   const latitude = coordinate(details.latitude ?? details.lat, -90, 90);
   const longitude = coordinate(details.longitude ?? details.lng ?? details.lon, -180, 180);
-  const price = num(commercial.fromPrice ?? commercial.from_price ?? details.fromPrice ?? details.from_price, 0);
-  const currency = upper(commercial.currency || details.currency, 3);
+  const price = num(commercial.fromPrice ?? commercial.from_price, 0);
+  const settlement = clean(commercial.currency, 20).toUpperCase();
+  const currency = /^[A-Z]{3}$/.test(settlement) ? settlement : "";
   return {
     id: record.id,
     publicId: record.publicId,
@@ -215,7 +216,7 @@ function card(records, record, language = "EN") {
     description: clean(loc.shortDescription || loc.short_description || loc.description || details.shortDescription || details.short_description, 1500),
     image: mediaUrl(record),
     href: customerPath(records,record),
-    fromPrice: price > 0 ? price : null,
+    fromPrice: price > 0 && currency ? price : null,
     currency: currency || "",
     badges: arr(details.tags || commercial.tags).map(value => clean(value, 80)).filter(Boolean).slice(0, 8),
     duffelAccommodationId: clean(details.providerAccommodationId || details.duffelAccommodationId || details.duffel_accommodation_id || commercial.duffelAccommodationId, 180),

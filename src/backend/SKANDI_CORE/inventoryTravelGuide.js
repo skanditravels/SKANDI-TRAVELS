@@ -20,6 +20,9 @@ export function airportServiceDetails(value={}){
   const details={...obj(value)};
   for(const [key,alias] of Object.entries(AIRPORT_SERVICE_ALIASES)){
     if(!own(details,key)&&present(details[alias]))details[key]=details[alias];
+    // Suppress empty/equivalent compatibility aliases, retaining genuinely
+    // different historical evidence for explicit reconciliation.
+    if(own(details,alias)&&(!present(details[alias])||!own(details,key)||JSON.stringify(details[key])===JSON.stringify(details[alias])))delete details[alias];
   }
   return details;
 }

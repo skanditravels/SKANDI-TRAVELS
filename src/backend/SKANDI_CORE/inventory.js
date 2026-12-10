@@ -38,7 +38,7 @@ import {
   deleteDuffelNegotiatedRateCore
 } from "backend/SKANDI_CORE/travelReference";
 
-export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.10.05";
+export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.12.10-AUTHORITY";
 
 const STAFF_REFERENCE_TYPES = new Set(["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"]);
 const MASTER_TYPES = new Set([
@@ -505,11 +505,12 @@ async function catalogRows(){
   return (await selectAllPaged("inventory_catalog_entries",{select:"*",order:"id.asc",limit:"5000"})).map(normalizeCatalog).sort((a,b)=>a.searchPriority-b.searchPriority||String(a.targetCode||a.id||"").localeCompare(String(b.targetCode||b.id||"")));
 }
 function catalogForRecord(entries,record){
-  return entries.find(e=>
+  const matches=entries.filter(e=>
     (record.sourceTable==="inventory_master_entities" && e.targetEntityId===record.id) ||
     (record.sourceTable!=="inventory_master_entities" &&
       e.targetRecordType===record.entityType && e.targetRecordId===record.id)
-  ) || null;
+  );
+  return matches.find(e=>e.active!==false)||matches[0]||null;
 }
 
 export async function getInventoryBootstrapCore(input={}){
@@ -761,7 +762,7 @@ async function canonicalizeMasterRecord(input={}){
   const d=record.details;
 
   if(type==="COUNTRY"){
-    d.countryCode=upper(d.countryCode||record.code,8);
+    d.countryCode=upper(record.code||d.countryCode,8);
     if(!record.code)record.code=d.countryCode;
     if(record.name)d.countryName=record.name;
   }
@@ -847,6 +848,30 @@ async function canonicalizeMasterRecord(input={}){
       if(gd.countryCode)d.countryCode=upper(gd.countryCode,8);
       if(gd.countryName)d.countryName=gd.countryName;
       inheritMissing(d,gd,["timezone","currency","nearestAirportId","secondaryAirportId"]);
+    }
+  }
+
+  // Resolve containing geography from the selected parent chain, not a competing
+  // legacy city/area/region field. Keep address and provider-owned facts separate.
+  if(record.parentEntityId&&(GEOGRAPHY_LEVELS.indexOf(type)>0||SELLABLE_TYPES.has(type)||["PORT_TERMINAL","POINT_OF_INTEREST"].includes(type))){
+    const chain=[],seen=new Set();
+    let id=record.parentEntityId;
+    while(id&&!seen.has(id)&&chain.length<8){
+      seen.add(id);
+      const parent=await resolveCanonicalReference(id,GEOGRAPHY_LEVELS);
+      if(!parent)break;
+      chain.push(parent);id=parent.parentEntityId;
+    }
+    if(chain.length){
+      const aliases=["countryId","stateId","regionId","destinationId","cityId","areaId"];
+      for(const key of aliases)delete d[key];
+      for(const parent of chain)d[parent.entityType.toLowerCase()+"Id"]=parent.id;
+      d.parentPublicId=chain[0].publicId||"";
+      const country=chain.find(parent=>parent.entityType==="COUNTRY");
+      if(country){d.countryCode=upper(country.details?.countryCode||country.code,8);d.countryName=country.name;}
+      const locality=chain.find(parent=>["CITY","DESTINATION"].includes(parent.entityType));
+      if(locality)d.destinationCode=locality.code;
+      else delete d.destinationCode;
     }
   }
 
@@ -984,6 +1009,7 @@ async function publicationDefaults(record,bundle,existingMedia){
   }
   const localized=array(bundle.localizedContent).find(row=>upper(row.language,8)==="EN")||{};
   const seo=inventorySeo(input,{path,location:chain[1]?.name,localized,media:bundle.media??existingMedia});
+  // inventorySeo already prioritizes sanitized English localized copy over legacy master metadata.
   return {...input,seo};
 }
 
@@ -1313,7 +1339,7 @@ async function validateHierarchyRelations(bundle){
     const child=selected.get(levels[i]);if(!child)continue;
     const seen=new Set([child.target.id]),queue=[child.target],ancestors=[];
     while(queue.length&&seen.size<30){const current=queue.shift(),d=object(current.details);
-      for(const id of [current.parentEntityId,d.countryId,d.stateId,d.regionId,d.destinationId,d.cityId,d.areaId]){const parent=await read(clean(id,100));if(parent&&!seen.has(parent.id)){seen.add(parent.id);ancestors.push(parent);queue.push(parent)}}
+      for(const id of (current.parentEntityId?[current.parentEntityId]:[d.countryId,d.stateId,d.regionId,d.destinationId,d.cityId,d.areaId])){const parent=await read(clean(id,100));if(parent&&!seen.has(parent.id)){seen.add(parent.id);ancestors.push(parent);queue.push(parent)}}
     }
     for(const parentKind of levels.slice(i+1)){const chosen=selected.get(parentKind);if(!chosen)continue;const known=ancestors.filter(x=>x.entityType===parentKind);
       if(known.length&&!known.some(x=>x.id===chosen.target.id)&&(!child.unchanged||!chosen.unchanged))throw new Error(`The selected ${levels[i].toLowerCase()} does not belong to the selected ${parentKind.toLowerCase()}.`);
@@ -3308,7 +3334,10 @@ export async function getInventoryQualityCore(){
     .flatMap(record=>airportTerminalQualityFindings(record,canonicalAirlines));
   const catalogMismatches=records.filter(r=>r.entityType==="HOTEL").flatMap(record=>{
     const legacy=canonicalCollectionTier({catalogType:"SKANDI_COLLECTION",partnerTier:record.details?.skandiTier});
-    const current=canonicalCollectionTier({catalogType:record.collectionType,partnerTier:record.partnerTier});
+    const placement=catalogForRecord(catalog.filter(row=>row.active!==false),record);
+    const current=canonicalCollectionTier(placement);
+    const rawLegacy=upper(record.details?.skandiTier,80);
+    if(rawLegacy&&!legacy&&!current)return [{...findings(record),issue:"Earlier property classification requires an explicit catalog tier review: "+rawLegacy,section:"MASTER",fieldPath:"catalog.partnerTier"}];
     if(legacy===current)return [];
     return [{...findings(record),issue:legacy&&!current?"No active catalog placement for the recorded property tier":"Property compatibility tier and active catalog placement differ",section:"MASTER",fieldPath:"catalog.partnerTier"}];
   });

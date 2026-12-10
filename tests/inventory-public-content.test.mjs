@@ -83,7 +83,8 @@ test('Destination Flow recovers room links only for media already in the publish
   const assetId='00000000-0000-4000-8000-000000000001';
   const wrongOwnerId='00000000-0000-4000-8000-000000000002';
   const otherAssetId='00000000-0000-4000-8000-000000000003';
-  const hotel={id:'hotel',entity_type:'HOTEL',details:{skandiTier:'SELECT',rooms:[{code:'STD'}]},media:[
+  const hotelId='00000000-0000-4000-8000-000000000010';
+  const hotel={id:hotelId,entity_type:'HOTEL',details:{skandiTier:'SELECT',rooms:[{code:'STD'}]},media:[
     {id:assetId,url:'https://example.com/room.jpg'},{id:wrongOwnerId,url:'https://example.com/stale.jpg'}
   ]};
   const country={id:'country',entity_type:'COUNTRY',media:[{id:otherAssetId}]};
@@ -93,9 +94,9 @@ test('Destination Flow recovers room links only for media already in the publish
     requests.push(request);
     if(request.table==='inventory_public_entities_v')return structuredClone([hotel,country]);
     if(fail)throw new Error('Database unavailable');
-    if(request.table==='inventory_canonical_entities_v')return [{id:'hotel',collection_type:'SKANDI_COLLECTION',partner_tier:'Signature Collection'}];
+    if(request.table==='inventory_catalog_entries')return [{target_entity_id:hotelId,catalog_type:'SKANDI_COLLECTION',partner_tier:'Signature Collection',active:true}];
     return [
-      {id:assetId,entity_id:'hotel',legacy_room_link:'STD',payload:{private:'never expose'}},
+      {id:assetId,entity_id:hotelId,legacy_room_link:'STD',payload:{private:'never expose'}},
       {id:wrongOwnerId,entity_id:'other-hotel',room_link:'wrong'},
       {id:otherAssetId,entity_id:'country',room_link:'unrelated'}
     ];

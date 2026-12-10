@@ -79,8 +79,8 @@ export function buildFinanceEnterprise(sources={},sourceStatus={},date=new Date(
     if(complete("paymentEvents")&&settledPayment.has(upper(r.payment_status))&&![r.id,r.cart_id,r.booking_reference,r.payment_reference].some(v=>text(v)&&paymentRefs.has(text(v))))warn("BOOKING_PAYMENT_REVIEW","bookings",id,"Booking marked paid; no exact settled payment-event link found. Verify processor evidence.","REVIEW","payments");
   }
   for(const r of rows("bookingComponents"))observation("ALTEA_COMPONENT",r.id,r.component_type,r.status,r.total_amount,r.currency,r.booking_id,r.updated_at);
-  for(const r of rows("tours"))observation("TOUR_INVENTORY",r.id,"Tour unit price (not revenue)",r.status,r.adult_price,r.currency,r.tour_id,r.service_date);
-  for(const r of rows("transfers"))observation("TRANSFER_INVENTORY",r.id,"Transfer unit price (not revenue)",r.status,r.price,r.currency,r.transfer_id,r.updated_at);
+  // One dated-inventory owner, never a journal posting or earned revenue.
+  for(const r of rows("datedInventory"))observation("DATED_INVENTORY",r.id,`${text(r.inventory_type)||"Inventory"} unit price (not revenue)`,r.status,r.public_price,r.currency,r.entity_id,r.service_date);
   for(const r of rows("carts")){
     observation("CHECKOUT",r.id,"Booking cart",r.status,r.total,r.currency,r.cart_id,r.updated_at);
     if(upper(r.status)==="RECONCILIATIONREQUIRED")warn("CHECKOUT_RECONCILIATION","carts",r.cart_id,"Checkout requires provider/payment reconciliation.","BLOCKER","payments");

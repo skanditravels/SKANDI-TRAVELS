@@ -85,7 +85,7 @@ export function inventoryCommercialReleaseReadiness(record, departures, now = Da
       issue("commercial.priceBasis", "Select the existing inbound package-transfer price basis.", "commercial");
     if (!text(details.airportId) || !/^[A-Z]{3}$/.test(details.airportIata || ""))
       issue("details.airportId", "Link the arrival airport.", "details");
-    if (!text(record.parentEntityId) || !text(details.areaId || details.destinationId))
+    if (!text(record.parentEntityId) || !text(details.areaId || details.cityId || details.destinationId))
       issue("parentEntityId", "Link the eligible destination or area.", "identity");
     if (!text(details.meetingPoint)) issue("details.meetingPoint", "Confirm the pickup meeting point.", "details");
     if (!Number.isSafeInteger(number(details.vehicleCapacity)) || number(details.vehicleCapacity) < 1)
