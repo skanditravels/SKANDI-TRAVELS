@@ -8,7 +8,7 @@ const html=htm.bind(React.createElement);
 const SOURCE="SKANDI_INVENTORY_EMBED";
 const PARENT="SKANDI_INVENTORY_PARENT";
 const MASTER_PARENT="SKANDI_WIX_PARENT";
-const VERSION="V12-INVENTORY-2026.10.09-ASSETS";
+const VERSION="V12-INVENTORY-2026.12.10-AUTHORITY";
 const GEOGRAPHY=["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
 const NEW_REFERENCE_TYPES=["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"];
 const COMPANY_TYPES=["SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","CRUISE_LINE","RAIL_OPERATOR"];
@@ -948,7 +948,7 @@ function showInventoryField(record,path,reviewField){
 }
 function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
   const focusField=type==="AIRPORT"&&reviewField==="details.terminalAirlineAssignments"?"details.terminalsJson":reviewField;
-  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&showInventoryField(record,field.path,focusField));
+  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
   if(section==="details"&&inlineEvidence?.("details.website")&&!fields.some(field=>field.path==="details.website"))fields.push(SF("Official website","details.website","url"));
   const groups=groupedInventoryFields(type,section,fields);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
@@ -1615,7 +1615,7 @@ function InventoryReadiness({record,baseline,requirements=[],catalog,verificatio
   const missing=requirements.filter(group=>!group.some(path=>verificationDraftState(record,baseline,path)==="VERIFIED"));
   const pending=missing.filter(group=>!group.some(path=>verification?.action!=="CONFLICT"&&verification?.fields?.includes(path)&&verificationDraftState(record,baseline,path)!=="MISSING"));
   const tier=hotelTierForDisplay(record.details?.skandiTier,"");
-  const mismatch=record.entityType==="HOTEL"&&tier&&(!catalog||catalog.catalogType!=="SKANDI_COLLECTION"||catalog.partnerTier!==tier);
+  const mismatch=record.entityType==="HOTEL"&&tier&&(!catalog||catalog.catalogType!=="SKANDI_COLLECTION"||catalog.partnerTier!==tier)&&catalog?.clearLegacyTier!==true;
   return html`<section className="ic-readiness" aria-label="Record readiness">
     <div><b>Publication</b><span>${publicNow?"Public status selected":"Not public in this draft"}</span></div>
     <div><b>Field evidence</b><span>${pending.length?pending.length+" required facts need attention":missing.length?"Attestation pending save":"Required facts ready"}</span>${missing.length?html`<button className="btn small" onClick=${onReview}>Review evidence</button>`:null}</div>
@@ -2046,8 +2046,19 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const airportAliases=rec.entityType==="AIRPORT"
     ?["iata","icao","wifiInfo","accessibilityInfo","sectionsJson","terminalAirlineAssignments","legacyAirportId"]: [];
   const airlineAliases=rec.entityType==="AIRLINE"?Object.values(AIRLINE_LEGACY_FIELDS):[];
-  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
-  const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft"];
+  // Compatibility copies, identifiers and calculated fields are never a second editor.
+  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,
+    "countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay",
+    "parentPublicId","skandiTier","collectionType","collection","partnerTier","searchable","featured","homepageFeatured","searchPriority","searchKeywords",
+    "logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel",
+    ...(rec.entityType==="COUNTRY"?["countryName"]:[]),
+    ...(rec.parentEntityId?["countryCode","countryName","destinationCode"]:[]),
+    ...(rec.entityType==="GUIDED_TOUR"?["guideRequired","languagesRequired","guideBriefing","itinerary","pickups","pickupPoints"]:[]),
+    ...(rec.entityType==="PARTNER_TICKET"?["durationMinutes"]:[]),
+    ...(rec.entityType==="PACKAGE"?["bookingFlow"]:[]),
+    ...(rec.entityType==="ANCILLARY"?["ancillaryType","maximumQuantity"]:[]),
+    ...(rec.entityType==="HOTEL"?["rooms","sellingRooms","channels","mappings","currency"]:[])];
+  const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft","marginPct","internalCost","hotelRatePlans"];
   const operationsKnown=[...knownSectionKeys(rec.entityType,"operations"),"ruleDraft","bookingAvailable","inventorySalesControlVersion"];
   const setSection=(key,next)=>setDraft(d=>({...d,record:{...d.record,[key]:next}}));
   const dirty=Boolean(verification)||JSON.stringify(draft)!==JSON.stringify(initialDraft.current)||Object.values(translationReview).some(Boolean);
@@ -2121,7 +2132,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
     ${tab==="identity"?html`<div className="formgrid three">
       <${Field} label="Record type" value=${rec.entityType} disabled=${true}/>
-      ${rec.entityType!=="AIRLINE"?html`<div ...${point("code")}><${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>${inlineEvidence("code")}</div>`:null}
+      ${rec.entityType!=="AIRLINE"?html`<div ...${point("code")}><${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":rec.entityType==="COUNTRY"?"ISO Country Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>${inlineEvidence("code")}</div>`:null}
       <div ...${point("name")}><${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
       ${legalParents.length?html`<div ...${point("parentEntityId")}><${Field} label="Explore parent" value=${rec.parentEntityId} onChange=${setParent} type="select" options=${[{value:"",label:"Choose parent"},...parentOptions]} help="Choose the closest containing place. Leave optional levels out when they do not apply."/>${inlineEvidence("parentEntityId")}</div>`:null}
       ${movable.length?html`<details className="field full"><summary>Move existing children here (${moved.length} selected)</summary><small>Selected records move here when you save. Each record keeps its own children.</small><div className="ic-child-options">${movable.map(item=>html`<label key=${item.id}><input type="checkbox" checked=${moved.includes(item.id)} onChange=${event=>{const checked=event.target.checked;setDraft(old=>({...old,reparentChildren:checked?[...moved,item.id]:moved.filter(id=>id!==item.id)}))}}/> ${item.name} · ${prettyKey(item.entityType)}</label>`)}</div></details>`:null}
@@ -2160,8 +2171,8 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         <${Field} label="Full Description" type="textarea" value=${currentLang.fullDescription} onChange=${v=>updateLang("fullDescription",v)} full=${true}/>
         <${ListField} key=${lang} label="Highlights — one per line" value=${currentLang.highlights} onChange=${v=>updateLang("highlights",v)}/>
         <${Field} label="Important Information" type="textarea" value=${currentLang.importantInformation} onChange=${v=>updateLang("importantInformation",v)}/>
-        <${Field} label="SEO Title" value=${currentLang.seoTitle||(lang==="EN"?(rec.seo?.title??rec.seo?.seoTitle??""):"")} onChange=${v=>updateLocalizedSeo("seoTitle",v)}/>
-        <${Field} label="SEO Description" type="textarea" value=${currentLang.seoDescription||(lang==="EN"?(rec.seo?.description??rec.seo?.seoDescription??""):"")} onChange=${v=>updateLocalizedSeo("seoDescription",v)}/>
+        <${Field} label="SEO Title" value=${currentLang.seoTitle} onChange=${v=>updateLocalizedSeo("seoTitle",v)}/>
+        <${Field} label="SEO Description" type="textarea" value=${currentLang.seoDescription} onChange=${v=>updateLocalizedSeo("seoDescription",v)}/>
       </div>
     </div>`:null}
     ${tab==="media"?html`<div ...${point("media")}><${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/></div>`:null}
@@ -3645,7 +3656,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   }
 
   const [tab,setTab]=useState(initialField==="commercial.hotelRatePlans"||initialField==="details.mappings"?"ROOMS":initialSection||"MASTER");
-  const [lang,setLang]=useState("SV");
+  const [lang,setLang]=useState("EN");
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
   const [verification,setVerification]=useState(null);
@@ -3688,7 +3699,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const airportOptions=[{value:"",label:"Choose..."},...airports.map(x=>({value:x.id,label:`${x.code||""} ${x.name}`}))];
   function update(path,value){setDraft(old=>{const next=clone(old);setPath(next.record,path,value);return next})}
   function setDetails(name,val){update(`details.${name}`,val)}
-  function setCatalog(name,val){setDraft(old=>({...old,record:name==="partnerTier"?{...old.record,details:{...(old.record.details||{}),skandiTier:val}}:old.record,catalog:{...(old.catalog||{}),...(name==="partnerTier"?{catalogType:val?"SKANDI_COLLECTION":"NONE"}:{}),[name]:val}}))}
+  function setCatalog(name,val){setDraft(old=>({...old,catalog:{...(old.catalog||{}),...(name==="partnerTier"?{catalogType:val?"SKANDI_COLLECTION":"NONE",clearLegacyTier:!val}:{}),[name]:val}}))}
   function setLangValue(name,val){setDraft(old=>{const next=clone(old);if(!Array.isArray(next.localizedContent))next.localizedContent=[];let i=next.localizedContent.findIndex(x=>String(x.language).toUpperCase()===lang);if(i<0){next.localizedContent.push(normalizeLocalized({language:lang}));i=next.localizedContent.length-1;}next.localizedContent[i]={...next.localizedContent[i],[name]:val};if(lang==="EN"&&(name==="seoTitle"||name==="seoDescription"))next.record.seo={...(next.record.seo||{}),[name==="seoTitle"?"title":"description"]:val};return next});if(lang==="EN")setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])))}
   function setLangArray(name,position,value,action="set"){
     setDraft(old=>{const next=clone(old);if(!Array.isArray(next.localizedContent))next.localizedContent=[];
@@ -3825,7 +3836,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
         <${PDField} label="Brand" value=${brand?.name||d.brand||""} disabled=${true} help="Select the hotel chain under Related inventory."/>
         <${PDField} label="Property Type" type="select" options=${ENUM.propertyType} value=${d.propertyType||""} onChange=${v=>setDetails("propertyType",v)}/>
         <div ...${point("catalog.partnerTier")}><${PDField} label="Catalog collection tier" type="select" options=${[{value:"",label:"None"},...["SELECT","SIGNATURE","EXCELSIOR"].map(value=>({value,label:value[0]+value.slice(1).toLowerCase()})),...(!["","SELECT","SIGNATURE","EXCELSIOR"].includes(hotelTierForDisplay("",catalog.partnerTier))?[{value:hotelTierForDisplay("",catalog.partnerTier),label:`Previous value: ${hotelTierForDisplay("",catalog.partnerTier)} — review`,disabled:true}]:[])]} value=${catalog.catalogType==="SKANDI_COLLECTION"?hotelTierForDisplay("",catalog.partnerTier):""} onChange=${v=>setCatalog("partnerTier",v)}/></div>
-        <${PDField} label="Settlement Currency" type="select" options=${ENUM.currency} value=${rec.commercial?.currency||"USD"} onChange=${v=>update("commercial.currency",v)}/>
+        <${PDField} label="Settlement Currency" type="select" options=${[{value:"",label:"Not recorded"},...ENUM.currency]} value=${rec.commercial?.currency||""} onChange=${v=>update("commercial.currency",v)}/>
         <${PDField} label="URL Slug" value=${rec.slug||""} onChange=${v=>update("slug",v)} help="Blank = generated from the hotel name"/>
         <${PDField} label="Public ID" value=${rec.publicId||""} disabled=${true} help="Assigned by SKANDI TRAVELS"/>
         <${PDField} label="Status" type="select" options=${[...new Set(["DRAFT","REVIEW",status])]} value=${status} disabled=${!["DRAFT","REVIEW"].includes(savedRecord.current.status)} onChange=${v=>update("status",v)}/>
