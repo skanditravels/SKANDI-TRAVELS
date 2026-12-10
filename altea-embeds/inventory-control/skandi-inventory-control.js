@@ -3351,7 +3351,7 @@ function HotelDistributionInspector({record}){
 }
 function HotelSupplierAvailability({saved}){
   const record=saved?.record||{};
-  const channels=(record.details?.channels||[]).filter(c=>c?.active!==false&&c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""));
+  const channels=(Array.isArray(record.details?.channels)?record.details.channels:[]).filter(c=>c&&c.active!==false&&c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""));
   const [channelId,setChannelId]=useState(channels[0]?.id||"");
   const [checkInDate,setCheckIn]=useState("");
   const [checkOutDate,setCheckOut]=useState("");
@@ -3388,7 +3388,7 @@ function HotelSupplierAvailability({saved}){
     }catch(e){setError(employeeErrorMessage(e.message))}finally{pending.current=false;setBusy(false)}
   }
   if(!record.id||!saved.bundleRevision)return null;
-  const rateLabel=r=>[r.roomName,r.boardType,r.rateCode,r.totalCurrency+" "+r.totalAmount].filter(Boolean).join(" · ");
+  const rateLabel=r=>[r.roomName,r.boardType,r.rateCode,r.totalAmount==null?"Price not confirmed":r.totalCurrency+" "+r.totalAmount].filter(Boolean).join(" · ");
   return html`<section className="smartgroup full"><div className="paneltitle">Supplier availability & quote review</div>
     <p className="sub">Uses the saved property channel and one room for the selected guest ages and dates. Supplier rates are not proof of local room mappings or sales authorization. No booking or payment is created.</p>
     ${!channels.length?html`<p className="notice">Save an active supported supplier channel before checking rates.</p>`:html`
