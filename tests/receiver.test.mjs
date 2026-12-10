@@ -48,6 +48,18 @@ test('receiver resolves the parent canonical page, verifies integrity and replac
   const h=await harness(t);h.send();await settled(h);assert.equal(h.writes[0],h.html);assert.equal(h.w.__SKANDI_RECEIVER_CONTEXT__.key,'search');assert.ok(h.calls.some(u=>u.endsWith('/dist/search/index.html')));assert.ok(h.calls.every(u=>!u.includes('/dist/home/')));
 });
 
+test('actual DocuNet Administration build passes the installed receiver before any PDF preview is opened',async t=>{
+  const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+  const {rows}=await inventory(root),row=rows.find(item=>item.key==='docunetAdmin');
+  assert.ok(row);const html=await compilePage(root,row);
+  const parsed=new JSDOM(html);t.after(()=>parsed.window.close());
+  assert.equal(parsed.window.document.querySelectorAll('iframe').length,0,'Initial page must contain no nested frame');
+  assert.ok(parsed.window.document.getElementById('pdfPreviewHost'));
+  const h=await harness(t,{compiled:{row,html}});h.send();await settled(h);
+  assert.equal(h.writes.length,1,'Installed receiver rejected compiled DocuNet Administration');
+  assert.equal(h.writes[0],html);
+});
+
 test('actual Automation Control build loads through the installed receiver for authorized staff',async t=>{
   const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   const {rows}=await inventory(root),row=rows.find(item=>item.key==='automationControl');
