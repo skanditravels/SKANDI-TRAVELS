@@ -8,6 +8,7 @@
 
 import { createHash } from "crypto";
 import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows } from "backend/SKANDI_CORE/inventoryRanking";
+import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -871,6 +872,17 @@ function matchTransferGeography(transfer,airport,hotelLocations){
   const target=String(d.areaId||d.destinationId||"").trim();
   return Boolean(target&&hotelLocations.includes(target));
 }
+// Keep the existing package/airport/hotel matching contract, but do not
+// advertise a managed departure that the transactional ALTEA guard rejects.
+function managedPackageTransferQuote(transfer,line,quantity,currency,instant){
+  const details=obj(transfer.details),commercial=obj(transfer.commercial),operations=obj(transfer.operations);
+  if(operations.inventorySalesControlVersion!=="ALTEA_V1")return undefined;
+  if(transfer.status!=="PUBLISHED"||transfer.active!==true||transfer.customer_visible!==true||transfer.altea_visible!==true||
+     operations.bookingAvailable!==true||operations.requestOnly===true||details.direction!=="INBOUND"||
+     !Number.isSafeInteger(quantity)||quantity<1||quantity>99)return null;
+  const quote=inventoryDatedSaleQuote(line,{id:transfer.id,entityType:"TRANSFER",details,commercial,operations},instant);
+  return quote&&quote.available>=quantity&&quote.currency===currency?quote:null;
+}
 export async function getPackageTransferMatchesCore(input={}){
   await requireReservationsAccessCore();
   const bookingId=clean(input.bookingId,80);
@@ -909,14 +921,20 @@ export async function getPackageTransferMatchesCore(input={}){
     if(!row||!["AREA","CITY","DESTINATION"].includes(upper(row.entity_type)))break;
     locations.add(row.id);parent=row.parent_entity_id;
   }
-  const transfers=await loadAllInventoryRows(select,{select:"id,public_id,entity_type,code,name,status,active,altea_visible,details,commercial,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",altea_visible:"eq.true",order:"name.asc,id.asc",limit:"1500"});
+  const transfers=await loadAllInventoryRows(select,{select:"id,public_id,entity_type,code,name,status,active,customer_visible,altea_visible,details,commercial,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",altea_visible:"eq.true",order:"name.asc,id.asc",limit:"1500"});
   const matches=transfers.filter(t=>matchTransferGeography(t,airport,[...locations]));
   const items=[];
   for(const t of matches){
     const d=obj(t.details),c=obj(t.commercial),n=pax.length;
     const lines=await select("inventory_dated_inventory",{select:"*",entity_id:qeq(t.id),service_date:qeq(date),order:"start_time.asc",limit:"250"});
     const alreadyAdded=components.some(x=>x.source_entity_id===t.id&&live(x));
-    const eligible=lines.filter(x=>!alreadyAdded&&n>0&&n<=99&&Number(d.vehicleCapacity||0)>=n&&x.stop_sale!==true&&x.blackout!==true&&["OPEN","AVAILABLE"].includes(upper(x.status))&&Number(x.available)>=n&&x.start_time&&String(x.start_time).slice(0,5)>=time&&date>=now().slice(0,10)&&["INBOUND","ROUNDTRIP"].includes(upper(d.direction))&&upper(x.price_basis||c.priceBasis)==="PER_PERSON_ONE_WAY"&&upper(x.currency||c.currency)===upper(b.currency)&&Number(x.public_price||x.adult_price||c.publicPrice)>0);
+    const eligible=lines.filter(x=>{
+      if(alreadyAdded||!x.start_time||String(x.start_time).slice(0,5)<time)return false;
+      const managed=managedPackageTransferQuote(t,x,n,upper(b.currency),Date.now());
+      if(managed!==undefined)return managed!==null;
+      // Unenrolled legacy products retain their existing staff workflow.
+      return n>0&&n<=99&&Number(d.vehicleCapacity||0)>=n&&x.stop_sale!==true&&x.blackout!==true&&["OPEN","AVAILABLE"].includes(upper(x.status))&&Number(x.available)>=n&&date>=now().slice(0,10)&&["INBOUND","ROUNDTRIP"].includes(upper(d.direction))&&upper(x.price_basis||c.priceBasis)==="PER_PERSON_ONE_WAY"&&upper(x.currency||c.currency)===upper(b.currency)&&Number(x.public_price||x.adult_price||c.publicPrice)>0;
+    });
     items.push({id:t.id,name:t.name,code:t.code,airport,hotel:hotel.name,serviceDate:date,arrivalTime:time,quantity:n,priceBasis:c.priceBasis||"",direction:d.direction||"",vehicleCapacity:d.vehicleCapacity??null,publicPrice:c.publicPrice??null,currency:c.currency||"",dated:eligible.map(x=>({id:x.id,serviceDate:x.service_date,startTime:x.start_time,available:x.available,publicPrice:Number(x.public_price||x.adult_price||c.publicPrice),currency:x.currency||c.currency})),reason:alreadyAdded?"Already present on the PNR":eligible.length?"Matching departure available":"Route matches; no verified eligible inbound departure / price / passenger capacity."});
   }
   return {bookingId,airport,hotel:hotel.name,serviceDate:date,arrivalTime:time,items,reason:items.length?"":"No published transfer matches both the arrival airport and hotel destination."};
