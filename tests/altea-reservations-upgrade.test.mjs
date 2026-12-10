@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {inventoryDatedSaleQuote} from '../src/backend/SKANDI_CORE/inventorySales.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
@@ -65,4 +66,21 @@ test('release rejects supplier and inconsistent capacity before the RPC',async()
  row={...row,status:'REMOVED'};
  assert.equal((await run({componentId:row.id})).alreadyReleased,true);
  assert.equal(calls,1);
+});
+
+test('IC-07 managed transfer matching uses the exact released departure quote and local cutoff',()=>{
+ const code=core.slice(core.indexOf('function managedPackageTransferQuote('),core.indexOf('export async function getPackageTransferMatchesCore('));
+ const quote=new Function('obj','inventoryDatedSaleQuote',code+';return managedPackageTransferQuote;')(v=>v||{},inventoryDatedSaleQuote);
+ const product={id:'transfer',status:'PUBLISHED',active:true,customer_visible:true,altea_visible:true,details:{direction:'INBOUND',vehicleCapacity:10,timezone:'Europe/Stockholm'},commercial:{currency:'SEK'},operations:{inventorySalesControlVersion:'ALTEA_V1',bookingAvailable:true}};
+ const line={id:'line',entity_id:'transfer',service_date:'2027-01-03',start_time:'13:00',status:'OPEN',available:4,public_price:200,currency:'SEK',booking_cutoff_hours:2,price_basis:'PER_PERSON_ONE_WAY',capacity_total:10};
+ const instant=Date.parse('2027-01-03T08:00:00Z');
+ assert.equal(quote(product,line,2,'SEK',instant).unit,200);
+ assert.equal(quote(product,line,5,'SEK',instant),null);
+ assert.equal(quote(product,line,2,'USD',instant),null);
+ assert.equal(quote(product,{...line,child_price:100},2,'SEK',instant),null);
+ assert.equal(quote(product,{...line,public_price:0},2,'SEK',instant),null);
+ assert.equal(quote(product,{...line,start_time:'11:00'},2,'SEK',instant),null);
+ assert.equal(quote({...product,customer_visible:false},line,2,'SEK',instant),null);
+ assert.equal(quote({...product,operations:{...product.operations,bookingAvailable:false}},line,2,'SEK',instant),null);
+ assert.equal(quote({...product,operations:{bookingAvailable:true}},line,2,'SEK',instant),undefined);
 });
