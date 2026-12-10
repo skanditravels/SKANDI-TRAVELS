@@ -48,7 +48,7 @@ function table(items, cols, empty="No records.", rowAction=""){
   return `<div class="table-shell"><table class="grid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function filtered(items, fields){const q=$("globalSearch").value.toLowerCase(), co=$("companyFilter").value;return items.filter(x=>(co==="all"||!x.companyCode||x.companyCode===co)&&(!q||fields.map(f=>String(x[f]||"")).join(" ").toLowerCase().includes(q)))}
-function save(collection,item,label){state.busy=true;status(`Saving ${label||collection}...`,"ok");post("FINANCE_SAVE_RECORD",{collection,item})}
+function save(collection,item,label){status(`${label||collection} has no configured finance write authority. No record was saved.`,"warn")}
 function saveComplex(action,payload,label){state.busy=true;status(`Saving ${label||"record"}...`,"ok");post(action,payload)}
 let refreshTimer=null;
 function refresh(){clearTimeout(refreshTimer);status("Refreshing finance data...","ok");post("CORPORATE_FINANCE_REFRESH",{});refreshTimer=setTimeout(()=>{status("Finance sources did not respond. Select Refresh Data to retry.","error");state.busy=false;},45000)}
@@ -205,32 +205,15 @@ function paymentsView(){
   ],"No bank or payment lines received.")}</div></div></div>`;
 }
 function costCentersView(){
-  const co=opts("FinanceCompanyCode","companyCode","companyName",["SK01"]), cur=opts("FinanceCurrency","currencyCode","currencyName",["USD","EUR","SEK"]);
-  return `<div class="split"><div class="stack"><div class="panel"><h3>Cost center and budget control</h3><div class="panel-body"><div class="form-grid">
-    <div class="field"><label class="label">Company</label><select id="ccCompany">${co}</select></div><div class="field"><label class="label">Cost center ID</label><input id="ccId" class="input" placeholder="CORP-FIN"></div><div class="field wide"><label class="label">Cost center name</label><input id="ccName" class="input" placeholder="Corporate Finance"></div>
-    <div class="field"><label class="label">Type</label><select id="ccType"><option>Corporate</option><option>Destination</option><option>Airport</option><option>Transport</option><option>Marketing</option><option>Payroll</option><option>IT</option><option>Finance</option></select></div>
-    <div class="field"><label class="label">Manager SK-ID</label><input id="ccManager" class="input"></div><div class="field"><label class="label">Budget year</label><input id="ccBudgetYear" class="input" type="number" value="${new Date().getFullYear()}"></div><div class="field"><label class="label">Currency</label><select id="ccCurrency">${cur}</select></div>
-    <div class="field"><label class="label">Budget amount</label><input id="ccBudgetAmount" class="input" type="number" step="0.01"></div><div class="field"><label class="label">Approval limit</label><input id="ccApprovalLimit" class="input" type="number" step="0.01"></div>
-  </div><div class="row" style="margin-top:10px"><button class="btn primary" data-action="save-cost-center">Save cost center</button><button class="btn ok" data-action="save-cost-budget">Save budget</button><button class="btn" data-action="save-approval-policy">Save approval policy</button></div></div></div>
-  <div class="panel"><h3>Cost centers</h3><div class="panel-body">${table(col("FinanceCostCenter"),[
-    {h:"Cost center",w:".8fr",f:x=>esc(x.costCenterId)},{h:"Name",w:"1fr",f:x=>esc(x.costCenterName)},{h:"Type",w:".7fr",f:x=>esc(x.costCenterType)},{h:"Manager",w:".7fr",f:x=>esc(x.managerEmployeeId)},{h:"Active",w:".5fr",f:x=>pill(x.isActive===false?"Inactive":"Active")}
-  ],"No cost centers received.")}</div></div></div>
-  <div class="panel"><h3>Budgets and controls</h3><div class="panel-body">${table(col("FinanceCostCenterBudget").concat(col("FinanceApprovalPolicies")),[
-    {h:"Object",w:"1fr",f:x=>esc(x.budgetId||x.policyId||x.costCenterId)},{h:"Year",w:".5fr",f:x=>esc(x.fiscalYear||x.year||"")},{h:"Amount/Limit",w:".8fr",f:x=>money(x.budgetAmount||x.approvalLimit,x.currency)},{h:"Status",w:".7fr",f:x=>pill(x.status||x.policyStatus)}
-  ],"No budgets or approval policies received.")}</div></div></div>`;
+  const e=enterprise();
+  return '<div class="stack"><div class="panel"><h3>Organizational cost allocation reference</h3><div class="panel-body">'+ownerLink("successFactors","SuccessFactors")+'<div class="notice">Departments and bases are canonical HR reference data, not financial cost centers. Cost-center mapping, budgets and spend approval limits require a verified finance register.</div>'+table(e.departments||[],[{h:"Department",k:"code"},{h:"Name",k:"name"},{h:"Division",k:"division"},{h:"Active",f:x=>x.active?"Yes":"No"}],"No departments loaded.")+'</div></div><div class="panel"><h3>Operating bases</h3><div class="panel-body">'+table(e.bases||[],[{h:"Code",k:"code"},{h:"Name",k:"name"},{h:"Country",k:"country_code"},{h:"Active",f:x=>x.active?"Yes":"No"}],"No bases loaded.")+'</div></div></div>';
 }
 function payrollSettingsView(){
-  const co=opts("FinanceCompanyCode","companyCode","companyName",["SK01"]), cur=opts("FinanceCurrency","currencyCode","currencyName",["USD","EUR","SEK"]);
-  return `<div class="split"><div class="panel"><h3>Payroll finance settings</h3><div class="panel-body"><div class="form-grid">
-    <div class="field"><label class="label">Company</label><select id="payCompany">${co}</select></div><div class="field"><label class="label">Country / region</label><input id="payCountry" class="input" placeholder="US / SE / DK / NO"></div><div class="field"><label class="label">Currency</label><select id="payCurrency">${cur}</select></div><div class="field"><label class="label">Pay frequency</label><select id="payFrequency"><option>Monthly</option><option>Bi-weekly</option><option>Weekly</option><option>Semi-monthly</option></select></div>
-    <div class="field wide"><label class="label">Tax profile name</label><input id="taxProfileName" class="input" placeholder="Sweden monthly payroll tax profile"></div><div class="field"><label class="label">Employer tax %</label><input id="employerTaxPercent" class="input" type="number" step="0.01"></div><div class="field"><label class="label">Employee tax % default</label><input id="employeeTaxPercent" class="input" type="number" step="0.01"></div>
-    <div class="field wide"><label class="label">Benefit plan</label><input id="benefitPlanName" class="input" placeholder="Health / insurance / pension plan"></div><div class="field"><label class="label">Employer cost</label><input id="benefitEmployerCost" class="input" type="number" step="0.01"></div><div class="field"><label class="label">Employee deduction</label><input id="benefitEmployeeDeduction" class="input" type="number" step="0.01"></div>
-    <div class="field"><label class="label">Wage expense GL</label><input id="payrollWageGl" class="input" placeholder="500000"></div><div class="field"><label class="label">Tax liability GL</label><input id="payrollTaxGl" class="input" placeholder="210000"></div><div class="field"><label class="label">Benefit liability GL</label><input id="payrollBenefitGl" class="input" placeholder="215000"></div><div class="field"><label class="label">Payroll clearing GL</label><input id="payrollClearingGl" class="input" placeholder="220000"></div>
-    <div class="field full"><label class="label">Rule notes</label><textarea id="payrollRuleNotes" placeholder="Union agreement, local tax handling, benefit eligibility, sick/vacation accrual notes"></textarea></div>
-  </div><div class="row" style="margin-top:10px"><button class="btn primary" data-action="save-payroll-tax-profile">Save tax profile</button><button class="btn ok" data-action="save-benefit-plan">Save benefit plan</button><button class="btn" data-action="save-payroll-gl-mapping">Save GL mapping</button></div></div></div>
-  <div class="panel"><h3>Payroll settings records</h3><div class="panel-body">${table(col("FinancePayrollTaxProfiles").concat(col("FinancePayrollBenefitPlans")).concat(col("FinancePayrollGlMappings")).concat(col("FinancePayrollDeductionRules")),[
-    {h:"Type",w:".7fr",f:x=>esc(x.settingType||x.profileType||x.planType||x.mappingType||"Payroll")},{h:"Name",w:"1fr",f:x=>esc(x.profileName||x.planName||x.mappingName||x.ruleName)},{h:"Company",w:".55fr",f:x=>esc(x.companyCode)},{h:"Country",w:".55fr",f:x=>esc(x.countryCode)},{h:"Status",w:".65fr",f:x=>pill(x.status||"Active")}
-  ],"No payroll finance settings received.")}</div></div></div>`;
+  const e=enterprise();
+  return '<div class="stack"><div class="panel"><h3>Payroll financial oversight</h3><div class="panel-body">'+ownerLink("payroll","Payroll Control")+'<div class="notice">Payroll owns calculation, approval and provider handoff. Finance reviews recorded amounts and evidence; exports are not proof of settlement.</div>'+
+    table((e.observations||[]).filter(x=>x.source==="PAYROLL"),[{h:"Run",k:"reference"},{h:"Status",f:x=>pill(x.status)},{h:"Gross",f:x=>x.amount==null?"—":money(x.amount,x.currency)},{h:"Updated",k:"date"}],"No payroll runs loaded.")+'</div></div>'+
+    '<div class="panel"><h3>Provider exports</h3><div class="panel-body">'+table(e.payrollExports||[],[{h:"Run",k:"payroll_run_id"},{h:"Provider",k:"provider"},{h:"Reference",k:"provider_reference"},{h:"Status",f:x=>pill(x.status)}],"No payroll exports loaded.")+'</div></div>'+
+    '<div class="panel"><h3>Adjustments</h3><div class="panel-body">'+table(e.payrollAdjustments||[],[{h:"Run",k:"payroll_run_id"},{h:"Type",k:"adjustment_type"},{h:"Amount (currency unverified)",k:"amount"},{h:"Taxable",f:x=>x.taxable?"Yes":"No"},{h:"Status",f:x=>pill(x.status)}],"No payroll adjustments loaded.")+'</div></div></div>';
 }
 function taxCurrencyView(){
   const e=enterprise();
@@ -283,9 +266,7 @@ function currentSave(){
   if(v==="expenses")return saveComplex("FINANCE_SAVE_EXPENSE_REPORT",collectExpense("Draft"),"expense report");
   if(v==="purchases")return saveComplex("FINANCE_SAVE_PURCHASE_REQUEST",collectPurchase(false),"purchase request");
   if(v==="invoices")return saveComplex("FINANCE_SAVE_INVOICE",collectInvoice(false),"invoice");
-  if(v==="costcenters")return save("FinanceCostCenter",{costCenterId:val("ccId"),companyCode:val("ccCompany"),costCenterName:val("ccName"),costCenterType:val("ccType"),managerEmployeeId:val("ccManager"),isActive:true},"cost center");
-  if(v==="payrollsettings")return save("FinancePayrollTaxProfiles",{profileId:uid("TAXP"),companyCode:val("payCompany"),countryCode:val("payCountry"),currency:val("payCurrency"),payFrequency:val("payFrequency"),profileName:val("taxProfileName"),employerTaxPercent:num("employerTaxPercent"),employeeTaxPercent:num("employeeTaxPercent"),notes:val("payrollRuleNotes"),status:"Active"},"payroll tax profile");
-  if(v==="taxcurrency")return save("FinanceCorporateSettings",{settingId:uid("SET"),companyCode:val("corpCompany"),settingKey:val("corpSettingKey"),settingValue:val("corpSettingValue"),status:"Active"},"corporate setting");
+  if(["costcenters","payrollsettings","taxcurrency","agreements"].includes(v))return status("This workspace is read-only until the canonical finance authority is configured.","warn");
   status("Nothing editable is active in this view.","warn");
 }
 document.addEventListener("click",e=>{
@@ -297,7 +278,7 @@ document.addEventListener("click",e=>{
   else if(a==="open-owner")post("CORPORATE_FINANCE_OPEN_OWNER",{owner:action.dataset.owner});
   else if(a==="save-current")currentSave();
   else if(a==="save-expense-report")saveComplex("FINANCE_SAVE_EXPENSE_REPORT",collectExpense("Draft"),"expense report");
-  else if(a==="submit-expense-report")saveComplex("FINANCE_SAVE_EXPENSE_REPORT",collectExpense("Pending approval"),"expense report");
+  else if(a==="submit-expense-report")status("Expense approval authority is not configured. Save a draft instead.","warn");
   else if(a==="view-expense-receipt")showPdf(val("erReceiptUrl"));
   else if(a==="save-purchase-request")saveComplex("FINANCE_SAVE_PURCHASE_REQUEST",collectPurchase(false),"purchase request");
   else if(a==="create-purchase-order")saveComplex("FINANCE_SAVE_PURCHASE_REQUEST",collectPurchase(true),"purchase order");
