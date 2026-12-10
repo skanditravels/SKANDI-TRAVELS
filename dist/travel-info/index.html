@@ -5538,6 +5538,44 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-terminal-airline-list button svg{width:15px;height:15px;flex:none}
 #skandi-app-root .ti-terminal-airline-note{margin-top:12px}
 
+#skandi-app-root .ti-airport-directory-city{grid-column:1/-1;margin:15px 0 0;color:#123550;font-size:max(13px, 1rem)}
+#skandi-app-root .ti-airport-directory-code{display:inline-block;margin-inline-start:7px;padding:2px 5px;border-radius:4px;background:#e9f2f7;color:#183d57;font-size:max(13px, .82rem);letter-spacing:.02em;white-space:nowrap}
+#skandi-app-root .ti-airport-journey{display:grid;gap:12px;padding:18px;border:1px solid #d4e2eb;border-radius:13px;background:#fff;color:#123550}
+#skandi-app-root .ti-airport-journey-top,#skandi-app-root .ti-airport-checkpoint-filter{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+#skandi-app-root .ti-airport-journey-top h2{font-size:max(13px, 1.23rem);line-height:1.25;margin:0}
+#skandi-app-root .ti-airport-trip-link{min-height:44px;padding:0 5px;border:0;background:transparent;color:#175979;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#skandi-app-root .ti-airport-journey-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#skandi-app-root .ti-airport-journey-choices button{min-height:44px;padding:6px;border:1px solid #cedee8;border-radius:8px;background:#f8fbfd;color:#18445e;font:inherit;font-weight:650;overflow-wrap:anywhere;cursor:pointer}
+#skandi-app-root .ti-airport-journey-choices button[aria-pressed="true"]{background:#153e5d;border-color:#153e5d;color:#fff}
+#skandi-app-root .ti-airport-journey-legs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:15px}
+#skandi-app-root .ti-airport-journey-leg{min-width:0}
+#skandi-app-root .ti-airport-journey-leg h3{font-size:max(13px, 1rem);margin:0 0 7px}
+#skandi-app-root .ti-airport-lookup-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:8px}
+#skandi-app-root .ti-airport-lookup-form label{display:grid;gap:4px;min-width:0;font-size:max(13px, .9rem);font-weight:650;line-height:1.3}
+#skandi-app-root .ti-airport-lookup-form input,#skandi-app-root .ti-airport-lookup-form select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #b9cedc;border-radius:7px;padding:8px;background:#fff;color:#123550;font:inherit;font-size:max(13px, 1rem)}
+#skandi-app-root .ti-airport-booked-choice{grid-column:1/-1}
+#skandi-app-root .ti-airport-journey .ti-btn{min-height:44px;justify-self:start}
+#skandi-app-root .ti-airport-lookup-form .ti-btn{justify-self:stretch}
+#skandi-app-root .ti-airport-journey :is(button,input,select):focus-visible{outline:2px solid #207aa2;outline-offset:2px}
+#skandi-app-root .ti-airport-flight-result:not(:empty){display:grid;gap:8px;margin-block-start:10px}
+#skandi-app-root .ti-airport-flight-result p{margin:0;line-height:1.45}
+#skandi-app-root .ti-airport-flight-result small{color:#486377;font-size:max(13px, .83rem)}
+#skandi-app-root .ti-airport-flight-card,#skandi-app-root .ti-airport-booked-transfer{display:grid;gap:8px;padding:12px;border:1px solid #d4e2eb;border-radius:8px;background:#f7fbfd;overflow-wrap:anywhere}
+#skandi-app-root .ti-airport-flight-card header{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;justify-content:space-between}
+#skandi-app-root .ti-airport-flight-card header span{font-weight:650;color:#294f66}
+#skandi-app-root .ti-airport-flight-actions{display:flex;gap:6px;flex-wrap:wrap}
+#skandi-app-root .ti-airport-booked-transfer h4{margin:0;font-size:max(13px, 1rem)}
+#skandi-app-root .ti-airport-booked-transfer p{margin:3px 0 0}
+#skandi-app-root .ti-airport-checkpoint-filter{margin-block-end:8px}
+
+@media(max-width:640px){
+  #skandi-app-root .ti-airport-guide .ti-guide-header.has-image{grid-template-columns:minmax(0,1fr)}
+  #skandi-app-root .ti-airport-guide .ti-guide-header-image{display:none}
+  #skandi-app-root .ti-airport-journey{padding:12px;gap:10px}
+  #skandi-app-root .ti-airport-lookup-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skandi-app-root .ti-airport-lookup-form .ti-btn{grid-column:1/-1}
+}
+
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #070a24;
   --board-header: #0b1047;
@@ -8532,6 +8570,10 @@ const STATE={
   activeAirlineTab:"before",
   activeAirportTab:"overview",
   activeAirportBoardType:"departures",
+  airportJourney:"departures",
+  airportLookup:{},
+  airportLookupSerial:0,
+  airportSecurityTerminal:"",
   airportShowEarlier:false,
   airportContexts:new Map(),
   airportContextPending:new Set(),
@@ -8596,6 +8638,39 @@ Object.assign(TI_COPY,{
   "Meeting point":{EN:"Meeting point",SV:"Mötesplats",NO:"Møtested",DA:"Mødested",FI:"Tapaamispaikka"},
   "Transfer information is temporarily unavailable.":{EN:"Transfer information is temporarily unavailable.",SV:"Transferinformationen är tillfälligt otillgänglig.",NO:"Transferinformasjon er midlertidig utilgjengelig.",DA:"Transferinformationen er midlertidigt utilgængelig.",FI:"Kuljetustiedot eivät ole tilapäisesti saatavilla."},
   "View transfer guide":{EN:"View transfer guide",SV:"Visa transferinformation",NO:"Se transferinformasjon",DA:"Se transferinformation",FI:"Katso kuljetusohjeet"}
+});
+Object.assign(TI_COPY,{
+  "Search airports by city, name or code":{SV:"Sök flygplats efter stad, namn eller kod",NO:"Søk etter flyplass med by, navn eller kode",DA:"Søg efter lufthavn på by, navn eller kode",FI:"Hae lentoasemaa kaupungin, nimen tai koodin perusteella"},
+  "Find my flight":{SV:"Hitta mitt flyg",NO:"Finn flyet mitt",DA:"Find mit fly",FI:"Etsi lentoni"},
+  "Departing":{SV:"Avresa",NO:"Avreise",DA:"Afrejse",FI:"Lähtö"},
+  "Arriving":{SV:"Ankomst",NO:"Ankomst",DA:"Ankomst",FI:"Saapuminen"},
+  "Connecting":{SV:"Anslutning",NO:"Flybytte",DA:"Flyskifte",FI:"Jatkolento"},
+  "Inbound flight":{SV:"Ankommande flyg",NO:"Ankommende fly",DA:"Ankommende fly",FI:"Saapuva lento"},
+  "Onward flight":{SV:"Anslutande flyg",NO:"Videre fly",DA:"Videre fly",FI:"Jatkolento"},
+  "Flight number":{SV:"Flygnummer",NO:"Flynummer",DA:"Flynummer",FI:"Lennon numero"},
+  "Date at the airport":{SV:"Lokalt datum på flygplatsen",NO:"Lokal dato på flyplassen",DA:"Lokal dato i lufthavnen",FI:"Lentoaseman paikallinen päivämäärä"},
+  "Find flight":{SV:"Sök flyg",NO:"Søk etter fly",DA:"Søg efter fly",FI:"Hae lentoa"},
+  "Use My Trips":{SV:"Välj en resa i Mina resor",NO:"Velg en reise i Mine reiser",DA:"Vælg en rejse i Mine rejser",FI:"Valitse matka Omista matkoista"},
+  "Use a booked flight":{SV:"Välj ett bokat flyg",NO:"Velg et bestilt fly",DA:"Vælg et booket fly",FI:"Valitse varattu lento"},
+  "Select a flight":{SV:"Välj flyg",NO:"Velg fly",DA:"Vælg fly",FI:"Valitse lento"},
+  "Enter an airline code and flight number.":{SV:"Ange flygbolagskod och flygnummer.",NO:"Skriv inn flyselskapets kode og flynummer.",DA:"Indtast flyselskabskode og flynummer.",FI:"Anna lentoyhtiön koodi ja lennon numero."},
+  "Checking flight information…":{SV:"Hämtar flyginformation…",NO:"Henter flyinformasjon…",DA:"Henter flyoplysninger…",FI:"Haetaan lentotietoja…"},
+  "No matching flight in the available feed for this date.":{SV:"Inget matchande flyg i tillgängliga uppgifter för det här datumet.",NO:"Ingen treff i tilgjengelige flydata for denne datoen.",DA:"Intet match i de tilgængelige flydata for denne dato.",FI:"Saatavilla olevissa lentotiedoissa ei ole vastaavaa lentoa tälle päivälle."},
+  "Flight lookup is temporarily unavailable.":{SV:"Flygsökningen är tillfälligt otillgänglig.",NO:"Flyoppslaget er midlertidig utilgjengelig.",DA:"Flyopslag er midlertidigt utilgængeligt.",FI:"Lentohaku ei ole juuri nyt saatavilla."},
+  "Open flight board":{SV:"Öppna flygtavlan",NO:"Åpne flytavlen",DA:"Åbn flytavlen",FI:"Avaa lentotaulu"},
+  "Airport map":{SV:"Flygplatskarta",NO:"Flyplasskart",DA:"Lufthavnskort",FI:"Lentoaseman kartta"},
+  "Connecting flights":{SV:"Anslutande flyg",NO:"Videre flyforbindelser",DA:"Tilslutningsfly",FI:"Jatkolennot"},
+  "Scheduled time":{SV:"Tid enligt tidtabell",NO:"Planlagt tid",DA:"Planlagt tidspunkt",FI:"Aikataulun mukainen aika"},
+  "Estimated time":{SV:"Beräknad tid",NO:"Beregnet tid",DA:"Forventet tidspunkt",FI:"Arvioitu aika"},
+  "Actual time":{SV:"Faktisk tid",NO:"Faktisk tid",DA:"Faktisk tidspunkt",FI:"Toteutunut aika"},
+  "Operating airline":{SV:"Opererande flygbolag",NO:"Opererende flyselskap",DA:"Opererende flyselskab",FI:"Lennon operoiva lentoyhtiö"},
+  "Gate":{SV:"Gate",NO:"Gate",DA:"Gate",FI:"Lähtöportti"},
+  "Baggage belt":{SV:"Bagageband",NO:"Bagasjebånd",DA:"Bagagebånd",FI:"Matkatavarahihna"},
+  "Check-in desks":{SV:"Incheckningsdiskar",NO:"Innsjekkingsskranker",DA:"Indtjekningsskranker",FI:"Lähtöselvitystiskit"},
+  "Status unavailable":{SV:"Status saknas",NO:"Status utilgjengelig",DA:"Status ikke tilgængelig",FI:"Tilatieto ei ole saatavilla"},
+  "Checked at":{SV:"Kontrollerat",NO:"Kontrollert",DA:"Slået op",FI:"Tarkistettu"},
+  "Source":{SV:"Källa",NO:"Kilde",DA:"Kilde",FI:"Lähde"},
+  "Your booked transfer":{SV:"Din bokade transfer",NO:"Din bestilte transport",DA:"Din bookede transfer",FI:"Varaamasi kuljetus"}
 });
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
@@ -8711,7 +8786,7 @@ function searchKey(value){
   return text(value).normalize("NFD").replace(/\p{Diacritic}/gu,"").toLowerCase().replace(/[–—_.-]+/g," ").replace(/\s+/g," ").trim();
 }
 function contentSearchText(x){
-  return searchKey([itemTitle(x),directoryCode(x),x?.icaoCode,x?.icao,x?.city,x?.country,x?.summary,x?.subtitle,x?.description,x?.excerpt,x?.body,x?.category,x?.destination,x?.tags,x?.meetingPoint,x?.fromLocation,x?.toLocation].flat().join(" "));
+  return searchKey([itemTitle(x),directoryCode(x),x?.icaoCode,x?.icao,x?.city,x?.metroCity,x?.country,x?.summary,x?.subtitle,x?.description,x?.excerpt,x?.body,x?.category,x?.destination,x?.tags,x?.meetingPoint,x?.fromLocation,x?.toLocation].flat().join(" "));
 }
 function normalizeContentItem(item,library){return {...item,_library:library,_search:contentSearchText(item)}}
 function isSpecialAssistanceContent(x){
@@ -8796,6 +8871,10 @@ function setLibrary(key,scroll=false){
   const changed=STATE.activeLibrary!==key;
   STATE.activeLibrary=key;
   if(changed){STATE.activeJourneyGroup="";STATE.visibleCount=PAGE_SIZE;STATE.directoryQuery="";if($("tiDirectorySearch"))$("tiDirectorySearch").value="";}
+  const search=$("tiDirectorySearch"),searchLabel=key==="airports"?"Search airports by city, name or code":"Find a guide";
+  search.setAttribute("data-ti-placeholder",searchLabel);
+  search.placeholder=t(searchLabel);
+  search.setAttribute("aria-label",t(searchLabel));
   $("tiDirectoryHeading").textContent=key==="faq"?t("Travel help"):t(libraryDef(key).title);
   const rail=$("tiFilterTabs");
   rail.querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
@@ -8818,8 +8897,9 @@ function renderFilters(){
 }
 function directoryRows(){
   if(STATE.activeLibrary!=="faq"){
+    const airportDirectory=STATE.activeLibrary==="airports";
     return itemsFor(STATE.activeLibrary).map(item=>normalizeContentItem(item,STATE.activeLibrary))
-      .sort((a,b)=>itemTitle(a).localeCompare(itemTitle(b)));
+      .sort((a,b)=>(airportDirectory?airportDirectoryGroup(a).localeCompare(airportDirectoryGroup(b)):0)||itemTitle(a).localeCompare(itemTitle(b)));
   }
   const stage=STATE.activeJourneyGroup;
   const byStage=item=>!stage||text(item.groupId||item.group_id)===stage;
@@ -8828,8 +8908,14 @@ function directoryRows(){
   return [...topics,...articles].sort((a,b)=>Number(Boolean(b.featured))-Number(Boolean(a.featured))||
     (Number(a.sortOrder)||100)-(Number(b.sortOrder)||100)||itemTitle(a).localeCompare(itemTitle(b)));
 }
+function airportDirectoryCity(item){
+  return text(item.metroCity||item.city);
+}
+function airportDirectoryGroup(item){
+  return airportDirectoryCity(item)?searchKey([airportDirectoryCity(item),item.country].filter(Boolean).join("|")):"";
+}
 function directoryMeta(item){
-  const code=["airlines","airports"].includes(item._library)?directoryCode(item):"";
+  const code=item._library==="airlines"?directoryCode(item):"";
   return uniq([code,item.city,item.country].map(text).filter(Boolean)).join(" · ");
 }
 function renderDirectory(){
@@ -8842,13 +8928,24 @@ function renderDirectory(){
     host.innerHTML=`<p class="ti-guide-empty">${esc(guidance)}</p>`;
     return;
   }
+  const airportDirectory=STATE.activeLibrary==="airports";
+  const groupCounts=new Map();
+  if(airportDirectory)rows.forEach(item=>{
+    const group=airportDirectoryGroup(item);
+    if(group)groupCounts.set(group,(groupCounts.get(group)||0)+1);
+  });
   host.innerHTML=visible.map((item,i)=>{
     const isLogo=["airlines","airports"].includes(item._library);
     const url=directoryImageUrl(item);
     const definition=libraryDef(item._library);
     const meta=directoryMeta(item);
     const subtitle=item._library==="faq"||item._library==="articles"?text(item.subtitle||item.excerpt):"";
-    return `<button class="ti-guide-result" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}</strong>${meta||subtitle?`<small>${esc((meta||subtitle).slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
+    const group=airportDirectory?airportDirectoryGroup(item):"";
+    const heading=groupCounts.get(group)>1&&(!i||airportDirectoryGroup(visible[i-1])!==group)
+      ?`<h3 class="ti-airport-directory-city">${esc(airportDirectoryCity(item))}</h3>`:"";
+    const airportCode=airportDirectory&&itemCode(item)
+      ?`<span class="ti-airport-directory-code">${esc(itemCode(item))}</span>`:"";
+    return heading+`<button class="ti-guide-result" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}${airportCode}</strong>${meta||subtitle?`<small>${esc((meta||subtitle).slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
   }).join("");
   host.querySelectorAll("[data-directory-index]").forEach(button=>button.addEventListener("click",()=>openDetail(visible[Number(button.dataset.directoryIndex)],button)));
   if(remaining)$("tiLoadMore").textContent=t("Show more")+` (${Math.min(PAGE_SIZE,remaining)})`;
@@ -8910,6 +9007,7 @@ function scrollTravelInfo(top,behavior="auto"){
 function openDetail(x,trigger=document.activeElement,tab=""){
   if(!x)return;
   if(!STATE.activeDetail){saveHomeContext();STATE.detailReturnFocus=trigger;}
+  tiClearAirportLookups();
   STATE.activeDetail=x;
   const remembered=STATE.lastGuideTabs.get(x._library+":"+text(x.id||itemCode(x)));
   STATE.activeAirlineTab=x._library==="airlines"?(tab||remembered||"overview"):"";
@@ -8934,6 +9032,7 @@ function closeDetail(){
   STATE.searchOpen=false;
   STATE.overlayMode="";
   STATE.activeDetail=null;
+  tiClearAirportLookups();
   clearTimeout(swedaviaExpiryTimer);
   STATE.activeAirlineTab="before";
   STATE.activeAirportTab="overview";
@@ -9062,10 +9161,11 @@ function guideUrl(item){
   return new URL("/travel-info?"+query,"https://www.skanditravels.com").href;
 }
 function updateGuideLink(item){const input=$("tiDetailMount")?.querySelector(".ti-guide-share input");if(input)input.value=guideUrl(item);}
-function guideHeaderHtml(x,{subtitle="",image=itemHeroUrl(x),logo="",showGuide=false}={}){
+function guideHeaderHtml(x,{subtitle="",image=itemHeroUrl(x),logo="",showGuide=false,airportMap=""}={}){
   const website=safeExternal(x.website),contact=safeExternal(x.contactUrl);
   const path=[x.path,x.actionTarget,x.pageUrl].map(text).find(safeInternal);
   const links=[
+    airportMap?`<a href="${esc(airportMap)}" target="_blank" rel="noopener noreferrer">${esc(t("Airport map"))} ${icon("external")}</a>`:"",
     website?`<a href="${esc(website)}" target="_blank" rel="noopener noreferrer">Official website ${icon("external")}</a>`:"",
     contact&&contact!==website?`<a href="${esc(contact)}" target="_blank" rel="noopener noreferrer">Contact information ${icon("external")}</a>`:"",
     path?`<button type="button" data-detail-path="${esc(path)}">${showGuide?"View hotel":"Open full guide"} ${icon("arrow")}</button>`:""
@@ -9148,6 +9248,280 @@ function tiAirportResolved(x){
     if(!formatTextValue(resolved[key])&&formatTextValue(value))resolved[key]=value;
   }
   return resolved;
+}
+const AIRPORT_JOURNEYS={departures:"Departing",arrivals:"Arriving",connecting:"Connecting"};
+const AIRPORT_LOOKUP_TIMEOUT=17_000;
+
+function tiClearAirportLookups(){
+  Object.values(STATE.airportLookup).forEach(lookup=>clearTimeout(lookup.timer));
+  STATE.airportLookup={};
+  STATE.airportJourney="departures";
+  STATE.airportSecurityTerminal="";
+}
+function tiAirportFlightToken(value){
+  const code=text(value).toUpperCase().replace(/[\s-]+/g,"");
+  const match=code.match(/^([A-Z]{3}|[A-Z][A-Z0-9]|[0-9][A-Z])(\d{1,5})([A-Z]?)$/);
+  return match?match[1]+String(Number(match[2]))+match[3]:"";
+}
+function tiAirportDate(value,zone){
+  const date=new Date(value);
+  if(!Number.isFinite(date.getTime()))return "";
+  try{
+    const format=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
+    const parts=Object.fromEntries(format.formatToParts(date).map(part=>[part.type,part.value]));
+    return [parts.year,parts.month,parts.day].join("-");
+  }catch(_){return "";}
+}
+function tiAirportLookupZone(airport){
+  return airportFids.iata(tiAirportIata(airport))?"Europe/Stockholm":text(tiAirportResolved(airport).timezone);
+}
+function tiAirportLocalFlightDate(side,zone){
+  if(side.scheduledDateLocal)return text(side.scheduledDateLocal);
+  const scheduled=text(side.scheduled);
+  if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/.test(scheduled))return scheduled.slice(0,10);
+  return scheduled&&zone?tiAirportDate(scheduled,zone):"";
+}
+function tiAirportLookupMatches(result,lookup,airport){
+  const sideKey=lookup.boardType==="arrivals"?"arrival":"departure";
+  const otherKey=sideKey==="arrival"?"departure":"arrival";
+  const meta=obj(result.meta);
+  if((meta.airport&&meta.airport!==lookup.iata)||(meta.boardType&&meta.boardType!==lookup.boardType))return [];
+  if(meta.provider==="swedavia"&&meta.date!==lookup.date)return [];
+  const zone=tiAirportLookupZone(airport);
+  const local=arr(result.items).filter(flight=>{
+    const side=obj(flight[sideKey]);
+    return text(side.iata).toUpperCase()===lookup.iata&&
+      (meta.provider==="swedavia"||tiAirportLocalFlightDate(side,zone)===lookup.date)&&
+      (!lookup.otherAirport||text(flight[otherKey]?.iata).toUpperCase()===lookup.otherAirport);
+  });
+  return tiFidsGroupFlights(local).filter(flight=>[
+    flight.flightIata,flight.flightIcao,flight.operatingFlightIata,flight.displayFlightIata,...arr(flight.codeshareFlightIatas)
+  ].some(number=>tiAirportFlightToken(number)===lookup.number));
+}
+function tiReceiveAirportLookup(result){
+  const lookup=STATE.airportLookup[result.boardType],airport=STATE.activeDetail;
+  if(!lookup?.requestId||lookup.requestId!==result.requestId||lookup.iata!==result.iata||lookup.date!==result.date||
+    airport?._library!=="airports"||tiAirportIata(airport)!==lookup.iata)return;
+  clearTimeout(lookup.timer);
+  lookup.requestId="";
+  lookup.status=result.status;
+  lookup.meta=obj(result.meta);
+  lookup.items=result.status==="ready"?tiAirportLookupMatches(result,lookup,airport):[];
+  tiRenderAirportLookup(lookup.boardType);
+}
+function tiRequestAirportLookup(airport,boardType,flightNumber,date,bookingSegment){
+  const number=tiAirportFlightToken(flightNumber);
+  const iata=tiAirportIata(airport);
+  const previous=STATE.airportLookup[boardType];
+  clearTimeout(previous?.timer);
+  const lookup={iata,boardType,flightNumber,date,number,bookingSegment};
+  STATE.airportLookup[boardType]=lookup;
+  if(!number){
+    lookup.status="invalid";
+  }else if(DATA.airportFlightLookup!==true){
+    lookup.status="unavailable";
+  }else{
+    lookup.requestId=`airport-lookup-${++STATE.airportLookupSerial}-${Date.now()}`;
+    lookup.otherAirport=bookingSegment?.otherAirport||"";
+    lookup.status="loading";
+    const request={requestId:lookup.requestId,iata,boardType,date};
+    lookup.timer=setTimeout(()=>tiReceiveAirportLookup({...request,status:"unavailable"}),AIRPORT_LOOKUP_TIMEOUT);
+    post("TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST",request);
+  }
+  tiRenderAirportLookup(boardType);
+}
+function tiAirportBookedFlights(airport,boardType){
+  const air=STATE.tripDetail?.air;
+  if(air?.status!=="confirmed")return [];
+  const iata=tiAirportIata(airport),arrivals=boardType==="arrivals";
+  return arr(air.segments).flatMap((segment,index)=>{
+    if((arrivals?segment.destination:segment.origin)!==iata)return [];
+    const stamp=text(arrivals?segment.arrivingAt:segment.departingAt);
+    const date=/Z$/i.test(stamp)&&tiAirportLookupZone(airport)
+      ?tiAirportDate(stamp,tiAirportLookupZone(airport)):stamp.slice(0,10);
+    const number=tiAirportFlightToken(segment.flightNumber)||tiAirportFlightToken(text(segment.marketingCarrier)+text(segment.flightNumber));
+    if(!number||!/^\d{4}-\d{2}-\d{2}$/.test(date))return [];
+    return [{index,number,date,otherAirport:arrivals?segment.origin:segment.destination,
+      terminal:arrivals?segment.destinationTerminal:segment.originTerminal,airline:segment.operatingName||segment.operatingCarrier}];
+  });
+}
+function tiAirportJourneyButton(target,label,terminal=""){
+  return `<button class="ti-btn ti-btn-light" type="button" data-ti-airport-jump="${esc(target)}" data-ti-terminal="${esc(terminal)}">${esc(label)}</button>`;
+}
+function tiAirportLookupForm(airport,boardType,heading=""){
+  const draft=STATE.airportLookup[boardType];
+  const zone=tiAirportLookupZone(airport);
+  const date=draft?.date??(zone?tiAirportDate(new Date(),zone):"");
+  const booked=tiAirportBookedFlights(airport,boardType);
+  const select=booked.length?`<label class="ti-airport-booked-choice">${esc(t("Use a booked flight"))}<select data-ti-airport-booked>
+    <option value="">${esc(t("Select a flight"))}</option>${booked.map(flight=>
+      `<option value="${flight.index}"${draft?.bookingSegment?.index===flight.index?" selected":""}>${esc([flight.number,flight.date,flight.otherAirport].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>`:"";
+  return `<div class="ti-airport-journey-leg">${heading?`<h3>${esc(t(heading))}</h3>`:""}
+    <form class="ti-airport-lookup-form" data-ti-airport-lookup="${boardType}">
+      ${select}
+      <label>${esc(t("Flight number"))}<input name="flightNumber" type="text" required maxlength="14" autocapitalize="characters" autocomplete="off" value="${esc(draft?.flightNumber||"")}"></label>
+      <label>${esc(t("Date at the airport"))}<input name="flightDate" type="date" required value="${esc(date)}"></label>
+      <button class="ti-btn ti-btn-primary" type="submit">${esc(t("Find flight"))}</button>
+    </form>
+    <div class="ti-airport-flight-result" data-ti-airport-lookup-result="${boardType}" aria-live="polite">${tiAirportLookupResultHtml(airport,boardType)}</div>
+  </div>`;
+}
+function tiAirportJourneyHtml(airport){
+  if(!/^[A-Z]{3}$/.test(tiAirportIata(airport)))return "";
+  const intent=STATE.airportJourney,connecting=intent==="connecting";
+  const swedavia=SWEDAVIA_COPY[STATE.swedaviaLanguage];
+  const sections=obj(airport.sections);
+  const guidance=connecting?guideSectionHtml(toGuideSection("connections",t("Connecting flights"),sections.transfer,airport.transfer),true):"";
+  const forms=DATA.airportFlightLookup===true
+    ?`<div class="ti-airport-journey-legs">${connecting
+      ?tiAirportLookupForm(airport,"arrivals","Inbound flight")+tiAirportLookupForm(airport,"departures","Onward flight")
+      :tiAirportLookupForm(airport,intent)}</div>`
+    :tiAirportJourneyButton("flight-info",t("Open flight board"));
+  return `<section class="ti-airport-journey" aria-labelledby="tiAirportJourneyHeading">
+    <div class="ti-airport-journey-top"><h2 id="tiAirportJourneyHeading">${esc(t("Find my flight"))}</h2>
+      ${DATA.airportFlightLookup===true?`<button type="button" class="ti-airport-trip-link" data-ti-airport-my-trips>${esc(t("Use My Trips"))}</button>`:""}</div>
+    <div class="ti-airport-journey-choices" role="group" aria-labelledby="tiAirportJourneyHeading">
+      ${Object.entries(AIRPORT_JOURNEYS).map(([key,label])=>`<button type="button" data-ti-airport-journey="${key}" aria-pressed="${key===intent}">${esc(t(label))}</button>`).join("")}
+    </div>
+    ${forms}${guidance}
+    ${intent==="arrivals"?tiAirportJourneyButton("transport",swedavia.transportTab):""}
+  </section>`;
+}
+function tiAirportBookedTransferHtml(lookup){
+  if(lookup?.boardType!=="arrivals"||!lookup.bookingSegment)return "";
+  const transfers=arr(STATE.tripDetail?.components).filter(item=>item.arrivalAirportIata===lookup.iata&&item.serviceDate===lookup.date&&
+    (item.meetingPoint||item.pickupInstructions));
+  return transfers.length?`<section class="ti-airport-booked-transfer"><h4>${esc(t("Your booked transfer"))}</h4>${transfers.map(item=>
+    `<div><strong>${esc(item.title)}</strong>${item.meetingPoint?`<p>${esc(t("Meeting point"))} · ${esc(item.meetingPoint)}</p>`:""}
+    ${item.pickupInstructions?`<p>${esc(item.pickupInstructions)}</p>`:""}</div>`).join("")}</section>`:"";
+}
+function tiAirportLookupResultHtml(airport,boardType){
+  const lookup=STATE.airportLookup[boardType];
+  if(!lookup?.status)return "";
+  const arrivals=boardType==="arrivals",copy=SWEDAVIA_COPY[STATE.swedaviaLanguage];
+  const messages={
+    loading:"Checking flight information…",
+    invalid:"Enter an airline code and flight number.",
+    unavailable:"Flight lookup is temporarily unavailable.",
+    ready:"No matching flight in the available feed for this date."
+  };
+  const booking=lookup.bookingSegment;
+  const savedTerminal=booking?.terminal?factsHtml([[t("Booked flight information"),t("Terminal")+" "+tiTerminal(booking.terminal)]]):"";
+  const options=lookup.items?.length?lookup.items.map(flight=>{
+    const side=arrivals?flight.arrival:flight.departure,other=arrivals?flight.departure:flight.arrival;
+    const status=tiAirportStatus(flight,arrivals,lookup.meta)[0];
+    const carrier=flight.operatingAirlineName||flight.displayAirlineName||flight.operatingAirlineIata||flight.airlineName;
+    const facts=factsHtml([
+      [t("Operating airline"),carrier],[t("Terminal"),side.terminal&&tiTerminal(side.terminal)],
+      [t(arrivals?"Baggage belt":"Gate"),arrivals?side.baggage:side.gate],
+      [t("Check-in desks"),arrivals?"":flight.checkInDesks],
+      [t("Scheduled time"),side.scheduledLocal||(side.timezone?tiProviderClock("",side.scheduled):"")],
+      [t("Estimated time"),side.estimatedLocal||(side.timezone&&side.estimated?tiProviderClock("",side.estimated):"")],
+      [t("Actual time"),side.actualLocal||(side.timezone&&side.actual?tiProviderClock("",side.actual):"")]
+    ]);
+    const security=!arrivals&&SWEDAVIA_SECURITY.has(lookup.iata)&&side.terminal
+      ?tiAirportJourneyButton("security",copy.security,side.terminal):"";
+    const map=safeExternal(airport.airportMapUrl);
+    return `<article class="ti-airport-flight-card">
+      <header><strong>${esc(tiFlightDisplay(flight.displayFlightIata||flight.flightIata))} · ${esc(tiAirportDirectoryLabel(other).place)}</strong><span>${esc(status)}</span></header>
+      ${facts}
+      ${security||map?`<div class="ti-airport-flight-actions">${security}${map
+        ?`<a class="ti-btn ti-btn-light" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${esc(t("Airport map"))}</a>`:""}</div>`:""}</article>`;
+  }).join(""):`<p>${esc(t(messages[lookup.status]||messages.unavailable))}</p>${savedTerminal}`;
+  const meta=obj(lookup.meta);
+  const provider=meta.provider==="swedavia"?"Swedavia":meta.provider==="airlabs"?"AirLabs":"";
+  const stamp=meta.providerUpdatedAt||meta.searchedAt,date=new Date(stamp||"");
+  const zone=tiAirportLookupZone(airport);
+  const checked=Number.isFinite(date.getTime())?(tiAirportDate(date,zone)&&zone
+    ?new Intl.DateTimeFormat(STATE.swedaviaLanguage,{timeZone:zone,dateStyle:"medium",timeStyle:"short"}).format(date)
+    :date.toISOString().slice(0,16).replace("T"," ")+" UTC"):"";
+  const source=provider?`<small>${esc(t("Source"))} · ${esc(provider)}${checked?` · ${esc(meta.providerUpdatedAt?copy.updated:t("Checked at"))} <time datetime="${esc(stamp)}">${esc(checked)}</time>`:""}</small>`:"";
+  return options+tiAirportBookedTransferHtml(lookup)+source;
+}
+function tiRenderAirportLookup(boardType){
+  const host=$("tiDetailMount").querySelector(`[data-ti-airport-lookup-result="${boardType}"]`);
+  if(host)host.innerHTML=tiAirportLookupResultHtml(STATE.activeDetail,boardType);
+}
+function tiRenderAirportJourney(){
+  const airport=STATE.activeDetail;
+  const section=$("tiAirportJourneyHeading")?.closest(".ti-airport-journey");
+  if(airport?._library==="airports"&&section)section.outerHTML=tiAirportJourneyHtml(tiAirportResolved(airport));
+}
+function tiApplyBookedAirportFlight(airport,boardType,flightIndex){
+  const flight=tiAirportBookedFlights(airport,boardType).find(item=>item.index===flightIndex);
+  if(!flight)return;
+  const form=$("tiDetailMount").querySelector(`[data-ti-airport-lookup="${boardType}"]`);
+  if(form){
+    form.elements.namedItem("flightNumber").value=flight.number;
+    form.elements.namedItem("flightDate").value=flight.date;
+  }
+  tiRequestAirportLookup(airport,boardType,flight.number,flight.date,flight);
+}
+function tiAirportDetailClick(event){
+  const airport=STATE.activeDetail,button=event.target.closest("button");
+  if(airport?._library!=="airports"||!button)return;
+  const {airportTab,airportBoard,tiAirportJourney,tiAirportJump,tiTerminal:terminal}=button.dataset;
+  if(airportTab){
+    tiActivateAirportTab(airportTab,airport);
+  }else if(airportBoard){
+    post("TRAVEL_INFO_AIRPORT_SCHEDULE",{iata:tiAirportIata(airport),boardType:airportBoard,upcoming:false});
+  }else if(tiAirportJourney&&Object.hasOwn(AIRPORT_JOURNEYS,tiAirportJourney)){
+    STATE.airportJourney=tiAirportJourney;
+    tiRenderAirportJourney();
+    $("tiDetailMount").querySelector(`[data-ti-airport-journey="${tiAirportJourney}"]`)?.focus({preventScroll:true});
+  }else if(tiAirportJump==="security"){
+    STATE.airportSecurityTerminal=terminal;
+    tiActivateAirportTab("overview",airport,false);
+    const security=$("tiDetailMount").querySelector('[data-ti-swedavia="security"]');
+    if(security){
+      security.open=true;
+      tiRenderSwedaviaPanel(security);
+      tiRequestSwedaviaPanel(security);
+      security.querySelector("summary")?.focus({preventScroll:true});
+      security.scrollIntoView({behavior:movement(),block:"start"});
+    }
+  }else if(button.hasAttribute("data-ti-airport-all-checkpoints")){
+    STATE.airportSecurityTerminal="";
+    const security=button.closest('[data-ti-swedavia="security"]');
+    if(security){
+      tiRenderSwedaviaPanel(security);
+      security.querySelector("summary")?.focus({preventScroll:true});
+    }
+  }else if(tiAirportJump){
+    if(tiAirportJump==="flight-info"&&STATE.airportJourney==="arrivals"&&STATE.activeAirportBoardType!=="arrivals"){
+      STATE.activeAirportBoardType="arrivals";
+      renderAirportDetail(airport);
+    }
+    tiActivateAirportTab(tiAirportJump,airport);
+    $("tiDetailMount").querySelector('[data-airport-tab][aria-selected="true"]')?.focus({preventScroll:true});
+  }else if(button.hasAttribute("data-ti-airport-my-trips")){
+    closeDetail();
+    if(!STATE.tripOpen)requestTripInformation();
+    $("tiTripToggle").focus({preventScroll:true});
+    requestAnimationFrame(()=>$("tiTripHeading").scrollIntoView({behavior:movement(),block:"start"}));
+  }
+}
+function tiAirportDetailKeydown(event){
+  const current=event.target.closest("[data-airport-tab]");
+  if(!current||!["Home","End","ArrowLeft","ArrowRight"].includes(event.key))return;
+  const tabs=[...current.parentElement.querySelectorAll("[data-airport-tab]")];
+  const index=tabs.indexOf(current),offset=event.key==="ArrowLeft"?-1:1;
+  const target=event.key==="Home"?tabs[0]:event.key==="End"?tabs.at(-1):tabs[(index+offset+tabs.length)%tabs.length];
+  event.preventDefault();
+  target.focus();
+  tiActivateAirportTab(target.dataset.airportTab,STATE.activeDetail,false);
+}
+function tiAirportLookupEdit(event){
+  const field=event.target,form=field.closest("[data-ti-airport-lookup]");
+  if(!form||!["flightNumber","flightDate"].includes(field.name))return;
+  const boardType=form.dataset.tiAirportLookup;
+  clearTimeout(STATE.airportLookup[boardType]?.timer);
+  STATE.airportLookup[boardType]={
+    flightNumber:form.elements.namedItem("flightNumber").value,date:form.elements.namedItem("flightDate").value
+  };
+  const booked=form.querySelector("[data-ti-airport-booked]");
+  if(booked)booked.value="";
+  tiRenderAirportLookup(boardType);
 }
 const SWEDAVIA_SECURITY=new Set(["ARN","BMA","GOT"]);
 const SWEDAVIA_REFRESH_MS={security:60_000,services:30*60_000,parking:10*60_000,routes:60*60_000};
@@ -9294,15 +9668,19 @@ function tiSwedaviaSecurityHtml(panel,items,copy){
   const now=Date.now(),language=STATE.swedaviaLanguage;
   const minutes=new Intl.NumberFormat(language,{style:"unit",unit:"minute",unitDisplay:"short"});
   const airportClock=new Intl.DateTimeFormat(language,{timeZone:"Europe/Stockholm",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const terminal=STATE.airportSecurityTerminal;
+  const selected=terminal?items.filter(item=>item.terminal&&tiTerminal(item.terminal)===tiTerminal(terminal)):items;
+  const filter=terminal?`<div class="ti-airport-checkpoint-filter"><strong>${esc(t("Terminal"))} ${esc(tiTerminal(terminal))}</strong>
+    <button type="button" class="ti-btn ti-btn-light" data-ti-airport-all-checkpoints>${esc(copy.allTerminals)}</button></div>`:"";
   const fresh=item=>!item.overflow&&item.validUntil>now&&Number.isInteger(item.minutes)&&item.minutes>=0;
-  const expires=items.filter(fresh).map(item=>item.validUntil);
+  const expires=selected.filter(fresh).map(item=>item.validUntil);
   clearTimeout(swedaviaExpiryTimer);
   if(expires.length){
     swedaviaExpiryTimer=setTimeout(()=>{
       if(panel.isConnected&&panel.open)tiRenderSwedaviaPanel(panel);
     },Math.min(...expires)-now+20);
   }
-  return tiSwedaviaCards(items,item=>{
+  return filter+(selected.length?tiSwedaviaCards(selected,item=>{
     const kind=item.fastTrack===true?copy.fastTrack:item.fastTrack===false?copy.standard:"";
     const terminal=[item.terminal,kind].filter(Boolean).join(" · ");
     const isFresh=fresh(item);
@@ -9314,7 +9692,7 @@ function tiSwedaviaSecurityHtml(panel,items,copy){
     return `<h3>${esc(item.name)}</h3>${terminal?`<p>${esc(terminal)}</p>`:""}
       <p class="${isFresh?"ti-swedavia-estimate":"ti-swedavia-unavailable"}">${esc(estimate)}</p>
       ${Number.isFinite(measured)?`<small>${esc(copy.measured)} <time datetime="${esc(item.measuredAt)}">${esc(airportClock.format(measured))}</time></small>`:""}`;
-  });
+  }):terminal?`<p class="ti-guide-copy">${esc(copy.noEstimate)}</p>`:"");
 }
 
 function tiSwedaviaFacilitiesHtml(data,items,copy,category){
@@ -9778,7 +10156,7 @@ function tiAirportFlightIsEarlier(item,arrivals){
   return true
 }
 function tiAirportStatus(item,arrivals,meta){
-  const raw=lower(item?.status),side=arrivals?obj(item?.arrival):obj(item?.departure),now=Date.now();
+  const raw=lower(item?.status),side=arrivals?obj(item?.arrival):obj(item?.departure);
   if(meta?.provider==="swedavia"){
     const {message,tone}=airportFids.officialStatus(item,arrivals,STATE.swedaviaLanguage);
     return [message,tone];
@@ -9793,31 +10171,17 @@ function tiAirportStatus(item,arrivals,meta){
     const at=tiActualFlightTime(side);
     return[at==="—:—"?"DEPARTED":`DEPARTED ${at}`,"flap-ok"]
   }
+  if(/^(boarding|final[ _-]call|gate[ _-]closed)$/.test(raw))return[human(raw).toUpperCase(),"flap-warn"];
   const delay=Number(side?.delay||0);
   const estimated=tiProviderClock(side?.estimatedLocal,side?.estimated);
-  const scheduled=tiScheduledFlightTime(side);
-  if(delay>0||(
-    estimated!=="—:—"&&
-    scheduled!=="—:—"&&
-    estimated!==scheduled&&
-    !raw.includes("cancel")
-  )){
+  const delayMs=tiSideEpoch(side,"estimated")-tiSideEpoch(side,"scheduled");
+  if(delay>0||delayMs>0){
     return[
-      estimated!=="—:—"?`DELAYED ${estimated}`:`DELAYED ${Math.max(1,Math.round(delay))} MIN`,
+      estimated!=="—:—"?`DELAYED ${estimated}`:`DELAYED ${Math.max(1,Math.round(delay||delayMs/60000))} MIN`,
       "flap-warn"
     ]
   }
-  const operationalTs=tiSideEpoch(side,"estimated");
-  const scheduledTs=tiSideEpoch(side,"scheduled");
-  const ts=Number.isFinite(operationalTs)?operationalTs:scheduledTs;
-  if(!arrivals&&Number.isFinite(ts)){
-    const airline=text(item?.displayAirlineIata||item?.operatingAirlineIata||item?.airlineIata).toUpperCase();
-    const rule=obj(obj(meta?.boardingRules)[airline]||obj(meta?.boardingRules).DEFAULT);
-    const minutes=(ts-now)/60000;
-    if(minutes<=Number(rule.final_call_window||15)&&minutes>-5)return["FINAL CALL","flap-warn"];
-    if(minutes<=Number(rule.boarding_window||40)&&minutes>Number(rule.final_call_window||15))return["BOARDING","flap-warn"]
-  }
-  return[raw&&raw!=="unknown"?human(raw).toUpperCase():"ON TIME","flap-ok"]
+  return[raw&&raw!=="unknown"?human(raw).toUpperCase():t("Status unavailable"),""]
 }
 function tiTerminal(v){
   const raw=text(v).toUpperCase().replace(/^TERMINAL\s*/i,"").replace(/^T(?=\d)/,"").trim();
@@ -10003,18 +10367,6 @@ function tiActivateAirportTab(id,x,scroll=true){
 }
 function tiBindAirportDetail(x){
   const root=$("tiDetailMount");if(!root)return;
-  const tabs=[...root.querySelectorAll("[data-airport-tab]")];
-  for(const [index,button] of tabs.entries()){
-    button.addEventListener("click",()=>tiActivateAirportTab(button.dataset.airportTab,x,true));
-    button.addEventListener("keydown",event=>{
-      const keys={Home:0,End:tabs.length-1,ArrowLeft:(index-1+tabs.length)%tabs.length,ArrowRight:(index+1)%tabs.length};
-      if(!(event.key in keys))return;
-      event.preventDefault();
-      const target=tabs[keys[event.key]];
-      target.focus();
-      tiActivateAirportTab(target.dataset.airportTab,x,false);
-    });
-  }
   root.querySelectorAll("[data-ti-board-type]").forEach(btn=>{
     const type=btn.dataset.tiBoardType;
     btn.setAttribute("aria-pressed",type===STATE.activeAirportBoardType?"true":"false");
@@ -10035,7 +10387,7 @@ function tiBindAirportDetail(x){
       if(panel.open){tiRenderSwedaviaPanel(panel);tiRequestSwedaviaPanel(panel)}
       else if(panel.isConnected&&panel.dataset.tiSwedavia==="security")clearTimeout(swedaviaExpiryTimer);
     });
-    panel.querySelector("[data-ti-swedavia-refresh]").addEventListener("click",()=>tiRequestSwedaviaPanel(panel,true));
+    panel.querySelector("[data-ti-swedavia-refresh]")?.addEventListener("click",()=>tiRequestSwedaviaPanel(panel,true));
     if(!panel.matches(".ti-swedavia-directory"))return;
     const filters=tiSwedaviaFilters(panel.dataset.tiSwedavia);
     const update=(key,value)=>{
@@ -10053,7 +10405,7 @@ function tiBindAirportDetail(x){
     panel.addEventListener("error",event=>{
       if(event.target.matches?.(".ti-venue-photo,.ti-venue-logo"))event.target.hidden=true;
     },true);
-    panel.querySelector("[data-ti-swedavia-more]").addEventListener("click",()=>{
+    panel.querySelector("[data-ti-swedavia-more]")?.addEventListener("click",()=>{
       const priorCount=filters.limit;
       filters.limit+=AIRPORT_DIRECTORY_PAGE_SIZE;
       tiRenderSwedaviaPanel(panel);
@@ -10076,13 +10428,17 @@ function renderAirportDetail(x){
   const focusedFilter=focused?.dataset.tiSwedaviaFilter;
   const focusedCategory=focused?.dataset.tiSwedaviaCategory;
   const focusedInitial=focused?.dataset.tiRouteInitial;
+  const focusedLookup=focused?.closest("[data-ti-airport-lookup]")?.dataset.tiAirportLookup;
+  const focusedLookupField=focusedLookup?focused.getAttribute("name"):"";
   const openSections=new Set(sameAirport?[...mount.querySelectorAll(".ti-guide-fold[open] > summary")].map(summary=>summary.textContent):[]);
   const a=tiAirportResolved(x),tabs=airportGuideTabs(x,a);
   const active=tabs.some(tab=>tab.id===STATE.activeAirportTab)?STATE.activeAirportTab:"overview";
   STATE.activeAirportTab=active;
   mount.innerHTML=`
     <div class="ti-guide ti-airport-experience ti-airport-guide" data-airport-code="${esc(iata)}">
-      ${guideHeaderHtml(a,{subtitle:uniq([tiAirportIata(a),a.city,tiCountryName(a.country,STATE.swedaviaLanguage)]).join(" · "),logo:itemLogoUrl(a)})}
+      ${guideHeaderHtml(a,{subtitle:uniq([tiAirportIata(a),a.city,tiCountryName(a.country,STATE.swedaviaLanguage)]).join(" · "),
+        logo:itemLogoUrl(a),airportMap:safeExternal(a.airportMapUrl)})}
+      ${tiAirportJourneyHtml(a)}
       ${iata?`<div class="ti-airport-quick-actions" aria-label="Airport flight boards">
         <button type="button" class="ti-btn ti-btn-primary" data-airport-board="departures">${esc(t("Departures"))}</button>
         <button type="button" class="ti-btn ti-btn-light" data-airport-board="arrivals">${esc(t("Arrivals"))}</button>
@@ -10094,15 +10450,13 @@ function renderAirportDetail(x){
       ${guideSupportHtml()}
     </div>`;
   tiBindAirportDetail(x);
-  mount.querySelectorAll("[data-airport-board]").forEach(button=>{
-    button.addEventListener("click",()=>post("TRAVEL_INFO_AIRPORT_SCHEDULE",{iata,boardType:button.dataset.airportBoard}));
-  });
   bindDetailInteractions(x);
   mount.querySelectorAll(".ti-guide-fold > summary").forEach(summary=>{
     if(openSections.has(summary.textContent))summary.parentElement.open=true;
   });
   tiUpdateSwedaviaPanels(mount);
   if(focusedTab)$("tiAirportTab-"+focusedTab)?.focus({preventScroll:true});
+  if(focusedLookup&&focusedLookupField)mount.querySelector(`[data-ti-airport-lookup="${CSS.escape(focusedLookup)}"] [name="${CSS.escape(focusedLookupField)}"]`)?.focus({preventScroll:true});
   if(focusedScope&&(focusedFilter||focusedCategory)){
     const attr=focusedFilter?"filter":"category";
     mount.querySelector(`[data-ti-swedavia="${CSS.escape(focusedScope)}"] [data-ti-swedavia-${attr}="${CSS.escape(focusedFilter||focusedCategory)}"]`)?.focus({preventScroll:true});
@@ -10597,6 +10951,12 @@ function renderWeatherForDetail(w){
 function clearTripPanel(){
   if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);
   STATE.tripOpen=false;STATE.tripState="idle";STATE.tripList=[];STATE.tripDetail=null;STATE.tripSelection="";STATE.tripRequest=null;
+  for(const [boardType,lookup] of Object.entries(STATE.airportLookup)){
+    if(!lookup.bookingSegment)continue;
+    clearTimeout(lookup.timer);
+    delete STATE.airportLookup[boardType];
+  }
+  tiRenderAirportJourney();
   $("tiTripPanel").hidden=true;$("tiTripToggle").setAttribute("aria-expanded","false");$("tiTripContent").replaceChildren();
 }
 function requestTripInformation(bookingId=""){
@@ -10621,10 +10981,13 @@ function receiveTripInformation(payload){
     STATE.tripList=arr(payload.trips);STATE.tripState=STATE.tripList.length?"ready":"empty";
   }
   renderTripPanel();
+  tiRenderAirportJourney();
 }
-function tripGuideButton(library,code,label){
+function tripGuideButton(library,code,label,segmentIndex,boardType){
   const target=arr(DATA[library]).find(item=>itemCode(item)===code);
-  return target?'<button type="button" class="ti-btn ti-btn-light" data-trip-guide="'+esc(library)+'" data-trip-code="'+esc(code)+'">'+esc(t(label))+' '+esc(code)+'</button>':"";
+  const flight=Number.isInteger(segmentIndex)&&DATA.airportFlightLookup===true
+    ?` data-ti-trip-flight="${segmentIndex}" data-ti-trip-board="${esc(boardType)}"`:"";
+  return target?`<button type="button" class="ti-btn ti-btn-light" data-trip-guide="${esc(library)}" data-trip-code="${esc(code)}"${flight}>${esc(t(label))} ${esc(code)}</button>`:"";
 }
 function tripTravelerBaggage(travelers){
   return arr(travelers).map((person,index)=>{
@@ -10636,13 +10999,13 @@ function tripTravelerBaggage(travelers){
 }
 function tripFlightHtml(air){
   if(air?.status!=="confirmed"||!arr(air?.segments).length)return guideCard(t("Booked flight information"),'<p>'+esc(t("Confirmed flight details are not available for this booking."))+'</p>');
-  return guideCard(t("Booked flight information"),arr(air.segments).map(segment=>{
+  return guideCard(t("Booked flight information"),arr(air.segments).map((segment,index)=>{
     const flight=[segment.marketingCarrier,segment.flightNumber].filter(Boolean).join(" ");
     const carrier=segment.operatingCarrier||segment.marketingCarrier;
     const terminals=[segment.originTerminal?segment.origin+" "+t("Terminal")+" "+segment.originTerminal:"",segment.destinationTerminal?segment.destination+" "+t("Terminal")+" "+segment.destinationTerminal:""].filter(Boolean).join(" · ");
     return '<article class="ti-trip-flight"><header><strong>'+esc([segment.origin,segment.destination].filter(Boolean).join(" → "))+'</strong><span>'+esc(flight)+'</span></header><p>'+esc([segment.departingAt,segment.arrivingAt].filter(Boolean).map(v=>String(v).replace("T"," ")).join(" → "))+'</p>'+
       '<p>'+esc([segment.operatingName||carrier,segment.fareBrandName,segment.aircraft,terminals].filter(Boolean).join(" · "))+'</p>'+
-      '<div class="ti-related-guides">'+tripGuideButton("airlines",carrier,"View airline guide")+tripGuideButton("airports",segment.origin,"View airport guide")+tripGuideButton("airports",segment.destination,"View airport guide")+'</div>'+
+      '<div class="ti-related-guides">'+tripGuideButton("airlines",carrier,"View airline guide")+tripGuideButton("airports",segment.origin,"View airport guide",index,"departures")+tripGuideButton("airports",segment.destination,"View airport guide",index,"arrivals")+'</div>'+
       '<h3>'+esc(t("Your booked baggage"))+'</h3><div class="ti-trip-baggage">'+(tripTravelerBaggage(segment.travelers)||'<p>'+esc(t("The provider has not returned a confirmed allowance. Check your booking documents."))+'</p>')+'</div></article>';
   }).join(""));
 }
@@ -10671,7 +11034,18 @@ function renderTripPanel(){
   if(manage)manage.hidden=state==="login-required"||state==="empty";
   $("tiTripSelect")?.addEventListener("change",event=>{if(event.target.value)requestTripInformation(event.target.value);else{if(STATE.tripRequest?.timer)clearTimeout(STATE.tripRequest.timer);STATE.tripRequest=null;STATE.tripSelection="";STATE.tripDetail=null;STATE.tripState="ready";renderTripPanel();}});
   $("tiTripRetry")?.addEventListener("click",()=>requestTripInformation(STATE.tripSelection));
-  host.querySelectorAll("[data-trip-guide]").forEach(btn=>btn.addEventListener("click",()=>{const library=btn.dataset.tripGuide,target=arr(DATA[library]).find(item=>itemCode(item)===btn.dataset.tripCode);if(target)openDetail(normalizeContentItem(target,library),btn);}));
+  host.querySelectorAll("[data-trip-guide]").forEach(btn=>btn.addEventListener("click",()=>{
+    const {tripGuide:library,tripCode,tiTripFlight,tiTripBoard}=btn.dataset;
+    const target=arr(DATA[library]).find(item=>itemCode(item)===tripCode);
+    if(!target)return;
+    const guide=normalizeContentItem(target,library);
+    openDetail(guide,btn);
+    if(tiTripFlight!==undefined){
+      STATE.airportJourney=tiTripBoard;
+      tiRenderAirportJourney();
+      tiApplyBookedAirportFlight(guide,tiTripBoard,Number(tiTripFlight));
+    }
+  }));
 }
 
 function renderAll(){translateTravelShell();buildSearchIndex();renderFilters();setLibrary(STATE.activeLibrary);hydrateStaticIcons();if(STATE.tripOpen)renderTripPanel()}
@@ -10711,6 +11085,7 @@ window.addEventListener("message",event=>{
     }
     case "TRAVEL_INFO_AIRPORT_FLIGHTS_RESULT":tiReceiveAirportFlights(p);break;
     case "TRAVEL_INFO_AIRPORT_FLIGHTS_ERROR":tiReceiveAirportFlights(p,p.message||"Flight information is temporarily unavailable.");break;
+    case "TRAVEL_INFO_AIRPORT_LOOKUP_RESULT":tiReceiveAirportLookup(p);break;
     case "TRAVEL_INFO_SWEDAVIA_RESULT":tiFinishSwedaviaRequest(p);break;
     case "TRAVEL_INFO_REQUIREMENTS_SEARCHING":{const h=$("tiRequirementResult");if(h)h.textContent=p.message||"Checking current travel requirements…";break}
     case "TRAVEL_INFO_REQUIREMENTS_RESULT":STATE.requirementsPending=false;if($("tiRequirementSubmit"))$("tiRequirementSubmit").disabled=false;renderRequirementResult(p);break;
@@ -10754,6 +11129,28 @@ $("tiSearchInput").addEventListener("input",e=>{STATE.searchQuery=e.target.value
 document.querySelectorAll("[data-close-search]").forEach(b=>b.addEventListener("click",closeSearch));
 document.querySelectorAll("[data-close-overlay]").forEach(b=>b.addEventListener("click",closeOverlay));
 $("tiBack").addEventListener("click",event=>{event.preventDefault();event.stopPropagation();closeDetail()});
+const airportDetailMount=$("tiDetailMount");
+airportDetailMount.addEventListener("click",tiAirportDetailClick);
+airportDetailMount.addEventListener("keydown",tiAirportDetailKeydown);
+airportDetailMount.addEventListener("input",tiAirportLookupEdit);
+airportDetailMount.addEventListener("change",event=>{
+  if(!event.target.matches("[data-ti-airport-booked]"))return;
+  const form=event.target.form,boardType=form.dataset.tiAirportLookup;
+  if(event.target.value!==""){
+    tiApplyBookedAirportFlight(STATE.activeDetail,boardType,Number(event.target.value));
+  }else{
+    form.elements.namedItem("flightNumber").value="";
+    tiAirportLookupEdit({target:form.elements.namedItem("flightNumber")});
+  }
+});
+airportDetailMount.addEventListener("submit",event=>{
+  const form=event.target;
+  if(!form.matches("[data-ti-airport-lookup]"))return;
+  event.preventDefault();
+  const boardType=form.dataset.tiAirportLookup;
+  tiRequestAirportLookup(STATE.activeDetail,boardType,form.elements.namedItem("flightNumber").value,
+    form.elements.namedItem("flightDate").value,STATE.airportLookup[boardType]?.bookingSegment);
+});
 $("tiLoadMore").addEventListener("click",()=>{
   const firstNew=STATE.visibleCount;
   STATE.visibleCount+=PAGE_SIZE;

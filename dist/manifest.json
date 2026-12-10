@@ -844,6 +844,8 @@
         "TRAVEL_INFO_AIRPORT_FLIGHTS_ERROR",
         "TRAVEL_INFO_AIRPORT_FLIGHTS_REQUEST",
         "TRAVEL_INFO_AIRPORT_FLIGHTS_RESULT",
+        "TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST",
+        "TRAVEL_INFO_AIRPORT_LOOKUP_RESULT",
         "TRAVEL_INFO_AIRPORT_SCHEDULE",
         "TRAVEL_INFO_AI_ASK",
         "TRAVEL_INFO_BOOTSTRAP_TIMEOUT",
@@ -880,8 +882,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "359253bf0359f25e9387761882f725d36cddcdbbecda068f4c91a1d62a7f9cde",
-      "bytes": 621661
+      "sha256": "0d8ea50f3d4e1157d0a1bba0e1c2a7b05c90a0942b5c00ebc688cf8cfe4663df",
+      "bytes": 649219
     },
     {
       "key": "transfers",
