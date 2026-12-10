@@ -580,6 +580,7 @@ export async function getInventoryBootstrapCore(input={}){
     staffDraftRecovery:true,
     hotelRendererPreview:true,
     bulkTranslationReview:true,
+    bulkCatalogClassification:true,
     verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
     publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
@@ -1835,6 +1836,53 @@ export async function applyBulkInventoryTranslationCore(input={}){
   return {ok:true,fields:fieldChanges.length};
 }
 
+// Bulk classification deliberately changes only existing master collection
+// placements. Publication, sales, markets, media and supplier data stay put.
+async function readBulkCatalogClassification(input){
+  const type=upper(input.entityType,40),id=clean(input.id,100),tier=upper(input.tier,80);
+  if(!SELLABLE_TYPES.has(type)||!MASTER_TYPES.has(type)||!isUuid(id)||!["SELECT","SIGNATURE","EXCELSIOR"].includes(tier))
+    throw new Error("INVENTORY_CATALOG_CLASSIFICATION_INVALID");
+  const snapshot=await readInventoryWriteSnapshot({id,entityType:type});
+  if(!snapshot.primary||snapshot.primary.entity_type!==type||snapshot.primary.status==="ARCHIVED")throw new Error("INVENTORY_RECORD_NOT_FOUND");
+  const entries=array(snapshot.catalog);
+  if(entries.length!==1||entries[0].catalog_type!=="SKANDI_COLLECTION"||entries[0].active!==true||
+     entries[0].target_entity_id!==id||!isUuid(entries[0].id)){
+    const error=new Error("INVENTORY_CATALOG_CLASSIFICATION_REVIEW_REQUIRED");
+    error.publicMessage="This action requires exactly one existing active SKANDI Collection placement. Open the record to reconcile or create its placement.";
+    throw error;
+  }
+  const entry=entries[0],details=object(snapshot.primary.details);
+  const before={tier:entry.partner_tier??null,legacyTier:details.skandiTier??null,searchPriority:entry.search_priority??null};
+  const after={tier,legacyTier:tier,searchPriority:inventorySearchPriority({...entry,partner_tier:tier})};
+  const revision=createHash("sha256").update(JSON.stringify([inventoryBundleRevision(snapshot),type,id,tier])).digest("hex");
+  return {type,id,snapshot,entry,details,before,after,revision,changed:!Object.keys(after).every(key=>before[key]===after[key])};
+}
+export async function previewBulkCatalogClassificationCore(input={}){
+  await requireInventoryAccess({write:true});
+  const {before,after,revision,changed}=await readBulkCatalogClassification(input);
+  return {ok:true,before,after,revision,changed};
+}
+export async function applyBulkCatalogClassificationCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const plan=await readBulkCatalogClassification(input);
+  if(input.approved!==true||input.revision!==plan.revision)throw inventoryConcurrentEdit();
+  if(!plan.changed)return {ok:true,changed:false};
+  const {type,id,snapshot,entry,details,before,after}=plan;
+  const actor=actorId(session);
+  await commitInventoryPlan(session,{type,id,snapshot,
+    body:{entity_type:type,details:{...details,skandiTier:after.legacyTier},updated_by_agent_user_id:actor},
+    changes:[{table:"inventory_catalog_entries",method:"PATCH",id:entry.id,body:{
+      partner_tier:after.tier,search_priority:after.searchPriority,updated_by_agent_user_id:actor
+    }}],
+    payload:{action:"BULK_CATALOG_CLASSIFICATION_APPROVED",fieldChanges:[
+      {path:"catalog.partnerTier",before:before.tier,after:after.tier},
+      {path:"details.skandiTier",before:before.legacyTier,after:after.legacyTier},
+      {path:"catalog.searchPriority",before:before.searchPriority,after:after.searchPriority}
+    ]}
+  });
+  return {ok:true,changed:true};
+}
+
 function staffInventoryDraftTarget(session,input){
   const owner=actorId(session),id=clean(input.id,100),type=upper(input.entityType,40);
   if(!owner)throw new Error("INVENTORY_DRAFT_STAFF_PROFILE_REQUIRED");
@@ -2368,6 +2416,14 @@ function inventoryImpactGraph(rows,relations,rootId){
     add(row.id,row.details?.terminalReference?.airportId,"Pickup terminal");
     add(row.id,row.details?.publicDisplay?.partnerId,"Combined airline branding");
     const d=object(row.details);
+    if(row.entity_type==="AIRPORT"){
+      for(const assignment of array(d.terminalAirlineAssignments)){
+        for(const airlineId of array(assignment?.airlineIds)){
+          if(byId.get(String(airlineId))?.entity_type==="AIRLINE")
+            add(row.id,airlineId,"Terminal airline assignment");
+        }
+      }
+    }
     // Explicit compatibility references only. Never treat arbitrary free text,
     // IATA codes or untyped UUIDs in supplier payloads as relationships.
     for(const key of ["countryId","stateId","regionId","destinationId","cityId","areaId","brandId","hotelGroupId","airlineGroupId","manufacturerId","nearestAirportId","secondaryAirportId","airportId","airlineId","originAirportId","destinationAirportId","vehicleModelId"])
