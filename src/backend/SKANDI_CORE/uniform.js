@@ -10,7 +10,8 @@ import { randomUUID } from "crypto";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import {
   getStaffPortalSessionCore,
-  requireStaffPortalSessionCore
+  requireStaffPortalSessionCore,
+  hasUniformControlAccessCore
 } from "backend/SKANDI_CORE/staffAuth";
 import {
   listAssetsCore,
@@ -58,7 +59,6 @@ const ORDER_STATES = new Set([
   "PICKING", "PICKED", "PACKING", "READY_FOR_PICKUP", "SHIPPED", "DELIVERED",
   "COMPLETED", "PARTIAL", "RETURN_REQUESTED", "RETURNED", "REJECTED", "CANCELLED"
 ]);
-const ADMIN_ACCESS_ROLES = new Set(["UNIFORM_MANAGER", "SUPER_ADMIN", "OWNER", "COMPANY_OWNER"]);
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|avif|svg)$/i;
 const MAX_IMAGES = 12;
 
@@ -145,20 +145,9 @@ function profileFromSession(session = {}) {
   };
 }
 
-function hasAdminAccess(session = {}) {
-  if (session.isSystemAdmin === true) return true;
-  if (ADMIN_ACCESS_ROLES.has(upper(session.accessRole, 100))) return true;
-  const groups = new Set(cleanList(session.permissionGroups, { normalize: true }).map(lower));
-  const keys = new Set([
-    ...cleanList(session.permissionKeys, { normalize: true }),
-    ...cleanList(session.allowedApps, { normalize: true })
-  ].map(lower));
-  return groups.has("uniform_admin") || keys.has("uniform_manage") || keys.has("uniform_admin");
-}
-
 async function requireUniformSession({ admin = false } = {}) {
   const session = await requireStaffPortalSessionCore();
-  if (admin && !hasAdminAccess(session)) {
+  if (admin && !hasUniformControlAccessCore(session)) {
     throw new SkandiError("UNIFORM_ADMIN_ACCESS_REQUIRED", "Uniform Control admin permission required.", {
       publicMessage: "Uniform Control admin permission required."
     });
@@ -700,6 +689,7 @@ async function registerProductAssets(item, saved, session) {
 
 export async function getUniformAdminBootstrapCore(input = {}) {
   const session = await requireUniformSession({ admin: true });
+  if (input.accessCheckOnly === true) return { ok: true, authorized: true, version: UNIFORM_CORE_VERSION };
   const [catalog, categoriesRaw, rulesRaw, walletsRaw, orders, auditRaw, policy, eligibilityOptions, walletLedgerRaw, assetResult] = await Promise.all([
     loadCatalog({ includeInactive: true, search: input.query }),
     select(TABLE.categories, { select: "*", order: "sort_order.asc,title.asc", limit: "1000" }),
@@ -1133,11 +1123,11 @@ export async function submitUniformEmployeeOrderCore(input = {}) {
     const allowedFits = cleanList(product.fitOptions);
     const fit = text(requested.fit || requested.selectedFit || requested.activeFit, 80);
     if (allowedFits.length && !fit) throw new SkandiError("UNIFORM_FIT_REQUIRED", `Fit is required for ${product.title}.`, { publicMessage: `Select a fit for ${product.title}.` });
-    if (fit && allowedFits.length && !allowedFits.map(lower).includes(lower(fit))) throw new SkandiError("UNIFORM_FIT_INVALID", `Invalid fit for ${product.title}.`, { publicMessage: `The selected fit is not available for ${product.title}.` });
+    if (fit && allowedFits.length && !allowedFits.map(value => lower(value)).includes(lower(fit))) throw new SkandiError("UNIFORM_FIT_INVALID", `Invalid fit for ${product.title}.`, { publicMessage: `The selected fit is not available for ${product.title}.` });
     const sizes = cleanList(product.sizes, { maxItems: 200, itemMax: 80 });
     const size = text(requested.size || requested.selectedSize || requested.activeSize, 80);
     if (sizes.length && !size) throw new SkandiError("UNIFORM_SIZE_REQUIRED", `Size is required for ${product.title}.`, { publicMessage: `Select a size for ${product.title}.` });
-    if (size && sizes.length && !sizes.map(lower).includes(lower(size))) throw new SkandiError("UNIFORM_SIZE_INVALID", `Invalid size for ${product.title}.`, { publicMessage: `The selected size is not available for ${product.title}.` });
+    if (size && sizes.length && !sizes.map(value => lower(value)).includes(lower(size))) throw new SkandiError("UNIFORM_SIZE_INVALID", `Invalid size for ${product.title}.`, { publicMessage: `The selected size is not available for ${product.title}.` });
     const quantity = Math.max(1, Math.min(20, int(requested.quantity, 1)));
     const pointsCost = Math.max(0, int(product.pointsCost, 0));
     const linePoints = pointsCost * quantity;
@@ -1290,7 +1280,7 @@ export async function getUniformSystemStatusCore() {
     ok: true,
     version: UNIFORM_CORE_VERSION,
     authorized: session?.authorized === true,
-    admin: session?.authorized === true && hasAdminAccess(session),
+    admin: session?.authorized === true && hasUniformControlAccessCore(session),
     architecture: "SKANDI_CORE",
     sourceOfTruth: "Supabase Uniform tables + canonical staff/org + canonical Asset Library",
     transactionalStockReady: false
