@@ -5,7 +5,16 @@
 - Route `/riaintra/success-factors/uniform/admin-control`; component `#uniformControlEmbed`; Wix page controller `Uniform Control.yx92b.js`.
 - 2026-11-05 — Recovered the existing Uniform Control HTML from the Wix Studio editor; the separate Uniform Center historical reference remains unchanged. JSX remains in its Babel script to preserve execution order. Source capture represents the editor state and does not establish what is published live. Staff authorization and data actions require live verification.
 
-## COMPLETE INTENDED HTML
+## 2026-12-10 — Uniform Control access and startup repair
+
+- Active source: `skandi-uniform-control.html` (existing React/Babel application), CSS and JS companion files. The historical inline HTML below is retained for reference only.
+- Confirmed defects: the old Uniform admin check passed `lower` directly into Array.map, which supplied each index as the maximum string length and truncated permission keys/groups. ALTEA launchpad/receiver access and backend authorization now use the same staffAuth grant; an active UNIFORM_MANAGER access role, explicit Uniform admin/manage grants, and existing privileged administrator grants qualify. Ordinary employee Uniform Center access does not grant administrative access. No database roles or presets were modified.
+- The Wix controller previously discarded all bootstrap payloads/request IDs, eagerly loaded before receiver readiness and returned a single uncorrelated response for coalesced requests. Bootstrap now waits for the child, preserves bounded query parameters, deduplicates equivalent concurrent reads, and returns each request's response. The employee-center access-only request now authorizes without downloading the administrative register. Every UI refresh has bounded read-only retries, correlated results and a visible retry action; local catalog filters operate over the full returned catalog.
+- Corrected the same Array.map normalization bug in selected size and fit validation. Lucide icon placeholders are mounted outside React's ownership to avoid DOM reconciliation errors during navigation and dialog updates.
+- Read-only Supabase checks confirmed every Uniform table exists and is readable by the existing backend service role; 50 catalog items, six categories, two allowance rules, one policy and no orders or wallets. The active uniform-manager permission preset uses the uniform-admin group. No rows, schema, policies or storage changed. Transactional physical stock/warehouse features remain intentionally gated.
+- Regression coverage: `tests/uniform-control-access.test.mjs` and actual compiled Uniform Control receiver test in `tests/receiver.test.mjs`. Retain the existing `#uniformControlEmbed` universal receiver. After merge and successful build, Wix must synchronize `src/pages/Uniform Control.yx92b.js`, `src/backend/SKANDI_CORE/staffAuth.js`, and `src/backend/SKANDI_CORE/uniform.js`; authenticated live runtime verification remains outstanding.
+
+## COMPLETE INTENDED HTML (historical reference; active source supersedes)
 
 ```html
 <!DOCTYPE html>
