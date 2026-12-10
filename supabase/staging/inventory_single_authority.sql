@@ -39,7 +39,8 @@ update public.travel_info_airports a set inventory_details =
   || case when not (a.inventory_details ? 'accessibility') and nullif(btrim(a.inventory_details->>'accessibilityInfo'),'') is not null then jsonb_build_object('accessibility',a.inventory_details->'accessibilityInfo') else '{}'::jsonb end)
   - case when not (a.inventory_details ? 'wifi') or nullif(btrim(a.inventory_details->>'wifiInfo'),'') is null or a.inventory_details->'wifi'=a.inventory_details->'wifiInfo' then 'wifiInfo' else '__no_alias_removed__' end
   - case when not (a.inventory_details ? 'accessibility') or nullif(btrim(a.inventory_details->>'accessibilityInfo'),'') is null or a.inventory_details->'accessibility'=a.inventory_details->'accessibilityInfo' then 'accessibilityInfo' else '__no_alias_removed__' end
-where a.inventory_details ? 'wifiInfo' or a.inventory_details ? 'accessibilityInfo';
+where (a.inventory_details ? 'wifiInfo' or a.inventory_details ? 'accessibilityInfo')
+  and (a.inventory_details ? 'wifi' or a.inventory_details ? 'accessibility' or nullif(btrim(a.inventory_details->>'wifiInfo'),'') is not null or nullif(btrim(a.inventory_details->>'accessibilityInfo'),'') is not null);
 
 -- Make the relationship authoritative; parent public IDs are compatibility outputs.
 update public.inventory_master_entities m set details=jsonb_set(m.details,'{parentPublicId}',to_jsonb(p.public_id),true)
