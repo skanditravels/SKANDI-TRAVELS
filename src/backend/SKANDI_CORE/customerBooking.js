@@ -194,7 +194,9 @@ function packageSelectionId(flightOfferId, staySearchResultId) {
 async function quoteStaySearchResult(searchResultId, preferredRateId = "") {
   const ratesResult = await fetchDuffelStayRatesCore({ searchResultId });
   const rates = arr(ratesResult.rates).slice().sort((a, b) => numberValue(a.totalAmount) - numberValue(b.totalAmount));
-  const rate = rates.find(item => text(item.rateId || item.id, 180) === text(preferredRateId, 180)) || rates[0];
+  const preferred = text(preferredRateId, 180);
+  const rate = preferred ? rates.find(item => text(item.rateId || item.id, 180) === preferred) : rates[0];
+  if (preferred && !rate) throw bookingError("STAY_RATE_REQUIRED", "Your selected hotel rate is no longer available. Select a new room rate before continuing.");
   if (!rate?.id && !rate?.rateId) throw bookingError("STAY_RATE_REQUIRED", "No hotel room is currently available for this package.");
   const quoteResult = await quoteDuffelStayCore({ rateId: rate.rateId || rate.id });
   if (!quoteResult?.quote?.id) throw bookingError("STAY_QUOTE_REQUIRED", "The hotel quote could not be created.");

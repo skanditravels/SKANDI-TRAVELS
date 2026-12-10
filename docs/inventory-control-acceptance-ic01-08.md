@@ -146,3 +146,13 @@ Apply `20261209190000_inventory_bundle_transaction.sql` followed by `20261209201
 ## Increment 5 — Approved bulk translation (2026-12-09)
 
 Publishing & QA allows staff to select up to eight existing inventory records for a target language. Preview generates proposed values for missing text and changed English-source fields. Applying explicitly approved proposals rechecks the bundle revision and updates the localized row and audit together. Manual and untracked text remains protected even when English changes. Results are reported per record. Current draft and published scopes use the same localized field ownership and translation service.
+
+
+## December 10 — Integrity follow-up to PR #186
+
+- IC-03/IC-06: reject newly introduced or worsened duplicate room identifiers, selling configuration IDs, property channel IDs and mapping pairs. Preserve unchanged legacy conflicts for explicit reconciliation.
+- IC-06: package repricing rejects a disappeared selected supplier rate instead of silently substituting a different rate; this is not the outstanding end-to-end supplier quote/release acceptance test.
+- IC-08: both individual and bulk supplier refresh require the current explicit review revision at the server boundary. No missing-token bypass.
+- Regression coverage: `tests/inventory-acceptance-integrity.test.mjs`. Live Wix, supplier, and database acceptance remains separate. No database mutation, receiver change, or sales activation.
+
+All previously unchecked acceptance criteria remain open. This increment does not implement customer inventory holds, broader commercial enforcement, complete renderer previews or the remaining bulk import/linking workflows.
