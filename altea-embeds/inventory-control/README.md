@@ -1,5 +1,17 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-10 — Applied Supabase integrity and security hardening
+
+Migration `20261210095217_inventory_release_and_reference_security_hardening.sql` was applied to the live SKANDI TRAVELS database and is recorded verbatim from Supabase migration history. The existing service-only inventory release RPC now checks supplier, source ownership, dated reference and sold capacity under booking/component/departure locks, rather than silently clamping a mismatched counter. It retains idempotency and audit history. The public aircraft airline RPC now returns only active published customer-visible airlines and omits internal review notes without changing its output column contract. Nine reference/staff identity helper search paths were fixed and four missing ALTEA/inventory catalog foreign-key indexes added.
+
+Live verification: 24 published customer-visible airline rows returned, no hidden rows or review notes; nine search paths fixed; service-role-only release confirmed; no inconsistent dated counters. Rollback-only service-role test passed for insufficient capacity rejection, external supplier rejection, valid release, repeat release and single audit entry. See `supabase/tests/inventory_release_and_reference_security.test.sql`. No existing inventory or booking data altered; no Wix runtime change. Customer holds staging and full checkout/payment integration remain outstanding and are not deployed.
+
+## 2026-12-10 — IC-07 customer reservation staging foundation
+
+The managed ALTEA package-transfer matcher now checks the canonical dated quote, actual available capacity, settlement currency, inbound direction and local booking cutoff; no legacy fallback price for enrolled ALTEA_V1 products. Existing unmanaged staff workflow is preserved. Sync `src/backend/SKANDI_CORE/reservations.js` after CI and merge. No receiver or controller changes.
+
+`supabase/staging/customer_inventory_holds.sql` is an unapplied candidate, not a deployable migration. The ledger is cart-owned and service-role only, uses the existing held/sold/available counters, requires explicit per-product enrollment (none seeded), and supports exact revision/offer-bound hold creation, idempotent release and expiry. It blocks payment transitions on held carts until payment and ALTEA integration are complete. It must not be installed on production; SQL acceptance fixtures are rollback-only and require an isolated database. No new customer-facing checkout actions or sales activation.
+
 ## 2026-12-10 — Acceptance workflows: catalog, supplier review and actual guide preview
 
 - Publishing & QA: Bulk collection classification previews up to eight selected existing master products. Staff review the canonical tier, legacy compatibility value and calculated search order, then approve individual records. Each approved record uses the existing revision-checked atomic bundle RPC and audit receipt. The action changes existing active SKANDI Collection placements only; it does not create placements, alter publication, enable sales, or modify supplier data, markets or media. Duplicate placements require manual reconciliation. A timeout is not a confirmed save; inspect record history before retrying. To reverse a confirmed classification, preview and approve the previous tier again (a legacy conflict still requires record-specific reconciliation).
