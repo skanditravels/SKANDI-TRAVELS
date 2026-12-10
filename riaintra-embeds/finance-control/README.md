@@ -8,6 +8,18 @@
 - After the build publishes `dist/finance-control/index.html` and its manifest entry, use the complete generated `skandi-finance-control.receiver.html` in the existing Wix HTML component. Preserve the component ID and install the receiver only if the universal receiver is absent.
 - Publish through Wix and check the route as an authorized staff member. The backend still checks the staff session and application permission.
 
+## 2026-12-10 — Enterprise finance control foundation
+
+Finance Control now consumes 32 canonical source collections through bounded deterministic read windows. The command center exposes source completeness, financial exceptions, separately classified exposure amounts by original currency, posted-only classified P&L, payment reference checks, agreement/signature evidence, policy review dates, supplier references, jurisdiction evidence, payroll run/export/adjustment monitoring, department/base references, Uniform deductions and loyalty events. Source records remain owned by ALTEA, Store, Payroll, Inventory, Policy/Document Control and the existing systems. Finance uses the canonical finance-control staff grant, never copies private agreement bodies, signed tokens, checkout payloads or payroll export files into its new projection.
+
+The live database was inspected read-only: zero ledger lines, one draft invoice, two draft bookings, six checkout carts, eleven policies (ten published), one draft document instance, three suppliers, and no payment, payroll-run or Uniform-order rows. No monetary postings are inferred from these records.
+
+Invoice drafts remain supported; direct POSTED status is blocked until an atomic approved journal posting exists. Released invoices cannot be edited through the draft endpoint. Expense drafts are retained; approval submission is blocked until a canonical approval workflow exists. Unsupported corporate settings no longer write to the payroll settings table. Existing legal document, jurisdiction and supplier sources remain read-only.
+
+**Remaining release gates:** verified legal-entity/GL/cost-center register; effective-dated commercial tax, approved FX and filing schedules; agreement commercial terms and renewal dates; purchasing, bank settlement imports and reconciliation; approval segregation, journal posting and reversals, audit history, automatic event ingestion from providers and all accounting owners. No production schema change or Wix publication was authorized. This release is live-source oversight, not a fully deployed accounting engine or statutory tax/legal compliance certification.
+
+Wix runtime: `src/pages/Finance Control.gboi3.js`, `src/backend/SKANDI_CORE/financeControl.js`, new `src/backend/SKANDI_CORE/financeEnterprise.js`. Keep `#corporateFinanceEmbed` and the existing universal receiver. Regression: `tests/finance-enterprise-control.test.mjs`. Authenticated live acceptance required after merge/build and Wix synchronization.
+
 ## Change log
 
 - 2026-12-01 — Registered the existing route, controller, and source triplet with the RIAINTRA compiler. Finance receipts and PDFs use HTTPS links, with Open and Print available in a new tab. The original import and version notes below are retained for history.
