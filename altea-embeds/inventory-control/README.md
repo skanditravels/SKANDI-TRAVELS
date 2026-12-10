@@ -1,5 +1,11 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-10 — IC-07 customer reservation staging foundation
+
+The managed ALTEA package-transfer matcher now checks the canonical dated quote, actual available capacity, settlement currency, inbound direction and local booking cutoff; no legacy fallback price for enrolled ALTEA_V1 products. Existing unmanaged staff workflow is preserved. Sync `src/backend/SKANDI_CORE/reservations.js` after CI and merge. No receiver or controller changes.
+
+`supabase/staging/customer_inventory_holds.sql` is an unapplied candidate, not a deployable migration. The ledger is cart-owned and service-role only, uses the existing held/sold/available counters, requires explicit per-product enrollment (none seeded), and supports exact revision/offer-bound hold creation, idempotent release and expiry. It blocks payment transitions on held carts until payment and ALTEA integration are complete. It must not be installed on production; SQL acceptance fixtures are rollback-only and require an isolated database. No new customer-facing checkout actions or sales activation.
+
 ## 2026-12-10 — Acceptance integrity: supplier review and property distribution
 
 The canonical supplier refresh action now requires a nonempty matching review revision, including single-record refresh and bulk reconciliation; missing or stale approvals cannot write inventory. The existing embed already submits the revision in both paths. Property distribution validation rejects newly introduced or worsened duplicate physical room identifiers, selling configuration identifiers, channel identifiers and selling-configuration/channel mapping pairs. Unchanged legacy conflicts may still be explicitly reconciled; no automatic deduplication or data migration.
