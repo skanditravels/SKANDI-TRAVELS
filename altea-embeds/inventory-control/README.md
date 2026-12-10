@@ -1,5 +1,11 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-10 — Applied Supabase integrity and security hardening
+
+Migration `20261210095217_inventory_release_and_reference_security_hardening.sql` was applied to the live SKANDI TRAVELS database and is recorded verbatim from Supabase migration history. The existing service-only inventory release RPC now checks supplier, source ownership, dated reference and sold capacity under booking/component/departure locks, rather than silently clamping a mismatched counter. It retains idempotency and audit history. The public aircraft airline RPC now returns only active published customer-visible airlines and omits internal review notes without changing its output column contract. Nine reference/staff identity helper search paths were fixed and four missing ALTEA/inventory catalog foreign-key indexes added.
+
+Live verification: 24 published customer-visible airline rows returned, no hidden rows or review notes; nine search paths fixed; service-role-only release confirmed; no inconsistent dated counters. Rollback-only service-role test passed for insufficient capacity rejection, external supplier rejection, valid release, repeat release and single audit entry. See `supabase/tests/inventory_release_and_reference_security.test.sql`. No existing inventory or booking data altered; no Wix runtime change. Customer holds staging and full checkout/payment integration remain outstanding and are not deployed.
+
 ## 2026-12-10 — Acceptance integrity: supplier review and property distribution
 
 The canonical supplier refresh action now requires a nonempty matching review revision, including single-record refresh and bulk reconciliation; missing or stale approvals cannot write inventory. The existing embed already submits the revision in both paths. Property distribution validation rejects newly introduced or worsened duplicate physical room identifiers, selling configuration identifiers, channel identifiers and selling-configuration/channel mapping pairs. Unchanged legacy conflicts may still be explicitly reconciled; no automatic deduplication or data migration.
