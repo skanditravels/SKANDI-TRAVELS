@@ -48,9 +48,34 @@ const emptyData = {
   capabilities: {}, lastSync: ""
 };
 
-const Icon = ({ name, size = 14, className = '', ...props }) => (
-  <i data-lucide={name} style={{ width: size, height: size }} className={className} {...props}></i>
-);
+// Lucide replaces the placeholder node. Keep that node outside React's
+// reconciliation tree so tab changes and modal closures cannot remove a stale
+// React-owned <i> that Lucide has already replaced with an SVG.
+let iconRefreshQueued=false;
+function queueIconRefresh(){
+  if(iconRefreshQueued)return;
+  iconRefreshQueued=true;
+  Promise.resolve().then(()=>{
+    iconRefreshQueued=false;
+    if(window.lucide&&typeof window.lucide.createIcons==='function'){
+      try{window.lucide.createIcons();}catch(error){console.warn('Uniform icons unavailable',error);}
+    }
+  });
+}
+const Icon = ({ name, size = 14, className = '', style = {}, ...props }) => {
+  const host=useRef(null);
+  useEffect(()=>{
+    const el=host.current;if(!el)return;
+    const placeholder=document.createElement('i');
+    placeholder.setAttribute('data-lucide',name);
+    placeholder.style.width=size+'px';placeholder.style.height=size+'px';
+    placeholder.textContent=String(name||'?').slice(0,1).toUpperCase();
+    el.replaceChildren(placeholder);
+    queueIconRefresh();
+    return ()=>el.replaceChildren();
+  },[name,size]);
+  return <span ref={host} aria-hidden="true" className={className} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,width:size,height:size,...style}} {...props}/>;
+};
 
 const arr = v => Array.isArray(v) ? v : [];
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -294,7 +319,6 @@ function App() {
     return ()=>{window.removeEventListener('message',onMessage); stopRefresh(); pending.current.forEach(p=>clearTimeout(p.timer)); pending.current.clear();};
   },[]);
 
-  useEffect(()=>{ if(window.lucide) lucide.createIcons(); });
   useEffect(()=>{
     const key=e=>{
       if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearchOpen(true);}
