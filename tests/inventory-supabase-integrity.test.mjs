@@ -174,7 +174,7 @@ test('new inventory reference families have matching frontend and backend type c
    return source.slice(n.start,n.end);
  };
  const uiCtx=vm.createContext({});
- vm.runInContext(['GEOGRAPHY','NEW_REFERENCE_TYPES','COMPANY_TYPES','STAFF_REFERENCE_TYPES','TYPES','LABEL','MASTER_FILTERS','MASTER_FILTER_LABEL','RELATION_TYPES','SMART_ENUMS','ENUM','SF','SL','SR','ENTITY_SCHEMAS'].map(n=>getDecl(ui,tree.body,n)).join('\n')+'\n'+ui.slice(ui.indexOf('const companyReferenceFields='),ui.indexOf('const DEFAULT_COMMERCIAL='))+'\nthis.types=TYPES;this.filters=MASTER_FILTERS;this.labels=LABEL;this.schemas=ENTITY_SCHEMAS;this.newTypes=NEW_REFERENCE_TYPES;this.relations=RELATION_TYPES;',uiCtx);
+ vm.runInContext(['GEOGRAPHY','NEW_REFERENCE_TYPES','COMPANY_TYPES','STAFF_REFERENCE_TYPES','TYPES','LABEL','MASTER_FILTERS','MASTER_FILTER_LABEL','RELATION_TYPES','SMART_ENUMS','ENUM','SF','SL','SR','AIRPORT_SERVICE_LOCATION_FIELDS','ENTITY_SCHEMAS'].map(n=>getDecl(ui,tree.body,n)).join('\n')+'\n'+ui.slice(ui.indexOf('const companyReferenceFields='),ui.indexOf('const DEFAULT_COMMERCIAL='))+'\nthis.types=TYPES;this.filters=MASTER_FILTERS;this.labels=LABEL;this.schemas=ENTITY_SCHEMAS;this.newTypes=NEW_REFERENCE_TYPES;this.relations=RELATION_TYPES;',uiCtx);
  const backendCtx=vm.createContext({});
  vm.runInContext(['STAFF_REFERENCE_TYPES','MASTER_TYPES','INTERNAL_TYPES','HIERARCHY_RELATIONS'].map(n=>getDecl(code,ast.body,n)).join('\n')+'\nthis.types=MASTER_TYPES;this.internal=INTERNAL_TYPES;this.relations=HIERARCHY_RELATIONS;',backendCtx);
  for(const type of uiCtx.newTypes){

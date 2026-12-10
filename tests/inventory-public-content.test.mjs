@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import * as routes from '../src/public/siteMap.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
-import {publicTerminalAirlines} from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
+import {airportServiceDetails,publicTerminalAirlines} from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
 const {JSDOM}=require('jsdom');
@@ -254,7 +254,7 @@ test('Travel Info airport projection uses canonical airline branding and exclude
  const airline={ID:'sas',Title:'SAS',iataCode:'SK',media_assets:[{role:'LOGO',url:'https://example.test/new-sas.svg'}]};
  const airport={ID:'arn',title:'Arlanda',iata:'ARN',inventory_details:{terminalAirlineAssignments:[{terminalCode:'5',airlineIds:['sas','hidden']}]},terminalsJson:['{"terminal":"5","notes":"Existing text"}']};
  const restRequest=async({table})=>table==='travel_info_airlines'?[airline]:table==='travel_info_airports'?[airport]:[];
- const ctx=vm.createContext({restRequest,...inventoryMedia,publicTerminalAirlines});
+ const ctx=vm.createContext({restRequest,...inventoryMedia,airportServiceDetails,publicTerminalAirlines});
  vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
  const out=await ctx.applyInventoryAuthorityToTravelInfoCore({airlines:[{id:'sas',iataCode:'SK'},{id:'hidden',iataCode:'XX',name:'Hidden'}],airports:[{id:'arn',iata:'ARN'}]});
  assert.deepEqual(JSON.parse(JSON.stringify(out.airports[0].terminalAirlines)),[{terminal:'5',name:'',airlines:[{name:'SAS',code:'SK',logo:'https://example.test/new-sas.svg'}]}]);
@@ -293,7 +293,7 @@ test('Travel Info only discovers eligible published SKANDI transfers with matchi
    if(request.table==='inventory_public_entities_v'&&request.query.entity_type!=='eq.AIRLINE')return masterRows;
    return [];
  };
- const ctx=vm.createContext({restRequest,...inventoryMedia,publicTerminalAirlines});
+ const ctx=vm.createContext({restRequest,...inventoryMedia,airportServiceDetails,publicTerminalAirlines});
  vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
  const out=await ctx.applyInventoryAuthorityToTravelInfoCore({language:'EN',airlines:[],airports:[{id:'arn',iata:'ARN'}]});
  const keys=rows=>Array.from(rows,x=>x.id);
@@ -337,7 +337,7 @@ test('transfer discovery failure preserves the published airport guide with an e
  const ctx=vm.createContext({console:{warn(){}},restRequest:async({table})=>{
    if(table==='inventory_master_entities')throw new Error('read failure');
    return table==='travel_info_airports'?[airport]:[];
- },...inventoryMedia,publicTerminalAirlines});
+ },...inventoryMedia,airportServiceDetails,publicTerminalAirlines});
  vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
  const out=await ctx.applyInventoryAuthorityToTravelInfoCore({airports:[{id:'arn',iata:'ARN'}]});
  assert.equal(out.airports[0].title,'Arlanda');
@@ -353,7 +353,7 @@ test('Destination Flow uses canonical published transfer discovery and localizes
  const hotel={id:'hotel',entity_type:'HOTEL',parent_entity_id:'area',name:'Hotel',details:{nearestAirportId:'arn'}};
  const transfer={id:'tr',entity_type:'TRANSFER',name:'Shared transfer',details:{airportId:'arn',airportIata:'ARN',destinationId:'city',direction:'ROUNDTRIP',meetingPoint:'Arrival hall'},localized:[{language:'SV',title:'Gemensam transfer'}]};
  const data=[airport,city,area,hotel,transfer];
- const ctx=vm.createContext({restRequest:async({table})=>table==='inventory_public_entities_v'?structuredClone(data):table==='inventory_master_entities'?[{id:'tr',operations:{bookingAvailable:true,requestOnly:false,internalNote:'private'}}]:[],...inventoryMedia,publicTerminalAirlines,console});
+ const ctx=vm.createContext({restRequest:async({table})=>table==='inventory_public_entities_v'?structuredClone(data):table==='inventory_master_entities'?[{id:'tr',operations:{bookingAvailable:true,requestOnly:false,internalNote:'private'}}]:[],...inventoryMedia,airportServiceDetails,publicTerminalAirlines,console});
  vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
  // Isolate the modules as the real Wix module scopes do.
  const catalog=vm.createContext({restRequest:async({table})=>table==='inventory_public_entities_v'?structuredClone(data):[],getPublicSkandiTransferCoverageCore:ctx.getPublicSkandiTransferCoverageCore,console});

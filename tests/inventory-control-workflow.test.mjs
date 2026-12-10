@@ -24,6 +24,30 @@ function loadDeclarations(source,names,globals){
 }
 const plain=value=>JSON.parse(JSON.stringify(value));
 
+test('room workflow uses stable links and saved supplier property IDs',()=>{
+  const {physicalRoomFor,hotelProviderPropertyId,nextHotelRateCode}=loadDeclarations(ui,
+    ['physicalRoomFor','hotelProviderPropertyId','nextHotelRateCode'],{text});
+  const rooms=[{id:'room-a',code:'TWIN'},{id:'room-b',code:'FAM'}];
+  assert.equal(physicalRoomFor(rooms,'room-a'),rooms[0]);
+  assert.equal(physicalRoomFor(rooms,'TWIN'),rooms[0]);
+  assert.equal(physicalRoomFor([...rooms,{id:'room-c',code:'TWIN'}],'TWIN'),null);
+  assert.equal(hotelProviderPropertyId({amadeusHotelId:'ABC12345',providerAccommodationId:'not-an-amadeus-id'},'AMADEUS'),'ABC12345');
+  assert.equal(hotelProviderPropertyId({providerAccommodationId:'unknown-provider'},'DUFFEL'),'');
+  assert.equal(nextHotelRateCode([{code:'TWIN-R1'}],{code:'Twin'}),'TWIN-R2');
+});
+
+test('airport facilities offer only uniquely named recorded terminals and retain the source narrative',()=>{
+  const {savedGuideRows,guideRow,airportTerminalOptions,airportTerminalInUse}=loadDeclarations(ui,
+    ['parseStructuredInput','savedGuideRows','guideRow','airportTerminalOptions','airportTerminalInUse','AIRPORT_SERVICE_ROW_FIELDS'],{text});
+  const details={terminalsJson:['{"terminal":"T2","name":"Terminal 2"}',{terminal:'T5'},{terminal:'T5'}],
+    lounges:[{name:'Guest lounge',terminal:'T2'}]};
+  assert.deepEqual(plain(airportTerminalOptions(details)),[{value:'T2',label:'T2 · Terminal 2'}]);
+  assert.equal(airportTerminalInUse(details,'T2'),true);
+  assert.equal(airportTerminalInUse(details,'T5'),false);
+  assert.deepEqual(plain(savedGuideRows('Previously recorded guidance')),['Previously recorded guidance']);
+  assert.deepEqual(plain(guideRow('Previously recorded guidance','description')),{description:'Previously recorded guidance'});
+});
+
 test('workspace finder ranks exact identifiers and finds records and aircraft',()=>{
   const {findInventoryRecords}=loadDeclarations(ui,['findInventoryRecords'],{text});
   const boot={

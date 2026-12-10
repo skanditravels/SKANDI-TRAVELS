@@ -2,6 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {airportGuideDetails,airportGuidePatch,terminalChoices,formatBaggageLimit,reconcileAirlineGuide,validateTerminalAirlineAssignments,publicTerminalAirlines} from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 
+test('airport service owners preserve legacy narrative and write typed amenities to the public compatibility column',()=>{
+ const previous={
+   terminalsJson:['{"terminal":"T5"}'],
+   inventory_details:{wifiInfo:'Public Wi-Fi',accessibilityInfo:'Assistance available',lounges:'Existing lounge advice'},
+   lounges:'Existing lounge advice'
+ };
+ const current=airportGuideDetails(previous);
+ assert.equal(current.wifi,'Public Wi-Fi');
+ assert.equal(current.accessibility,'Assistance available');
+ assert.equal(airportGuideDetails({inventory_details:{...current,wifi:""}}).wifi,"");
+ const lounges=[{name:'Lounge',terminal:'T5',securityArea:'AFTER_SECURITY',description:current.lounges}];
+ assert.deepEqual(airportGuidePatch({...current,lounges},previous),{lounges:JSON.stringify(lounges)});
+ assert.deepEqual(airportGuidePatch(current,previous),{});
+ assert.throws(()=>airportGuidePatch({...current,lounges:[{name:'Lounge',terminal:'T3'}]},previous),/existing airport terminal/);
+ assert.throws(()=>airportGuidePatch({...current,lounges,terminalsJson:[]},previous),/existing airport terminal/);
+ const legacy={...previous,inventory_details:{...current,lounges:[{name:'Saved lounge',terminal:'Old wing'}]}};
+ assert.deepEqual(airportGuidePatch(airportGuideDetails(legacy),legacy),{});
+});
+
 test('airport legacy text arrays are decoded without rewriting untouched values',()=>{
  const old={terminalsJson:['{"terminal":"A","notes":"Original guidance"}','{"terminal":"B"}'],runwaysJson:['{"id":"03/21","length_m":3299}'],contactUrl:'https://example.test'};
  const details=airportGuideDetails(old);
