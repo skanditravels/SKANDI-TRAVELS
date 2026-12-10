@@ -74,6 +74,9 @@ Acceptance: explicit occupancy combinations and unknowns distinguished; provider
 - [ ] Customer booking extras, transactional cart-owned holds, expiry, confirmed held-to-sold conversion, failure/release and cancellation/refund integration.
 - [x] Confirmed price, currency, passenger count and cutoff rules run in the existing ALTEA reservation transaction for opted-in products. Approved transfers retain the eligible package requirement (increment 4).
 - [ ] Bind external customer quote and component revisions with a complete customer reservation lifecycle.
+
+**IC-07 staging increment (December 10):** `supabase/staging/customer_inventory_holds.sql` contains the unapplied, service-only cart-owned hold ledger, per-product enrollment (default disabled), revision/offer-bound exact quote checks, transactional capacity allocation, idempotent release and expiry, and payment guard. Scope is SKANDI-owned tours and activities with the existing ALTEA release and flat per-person pricing; transfer customer enrollment is deliberately excluded until itinerary/geography and ALTEA synchronization are integrated. `supabase/staging/customer_inventory_holds.test.sql` contains rollback-only isolated staging fixtures, not executed on production. The managed ALTEA transfer matcher now uses the same exact dated quote and local cutoff as sales readiness; regression coverage is in `tests/altea-reservations-upgrade.test.mjs`. A deployment migration, concurrency tests, checkout preauthorization gate, held-to-sold conversion, payment failure/refund/cancellation, expiry worker, guest/cart lifecycle and ALTEA synchronization still require implementation and acceptance. No production schema, permissions, inventory, enrollment or Wix publication changed. Do not install the staging candidate or enable sales before completing these gates.
+
 - [ ] Confirmed My Trips and travel-document pickup details, ALTEA vehicle/driver/Host/manifest/dispatch integration; reuse existing OPS alerts.
 Acceptance: concurrent last-seat attempts cannot oversell; idempotent retry; unauthorized hold rejected; failed payment/expiry releases exactly once; confirmed booking flows to operations/documents; existing own-bus and contracted staffing rules enforced. No public sale until these pass.
 
@@ -167,3 +170,11 @@ All previously unchecked acceptance criteria remain open. This increment does no
 - IC-07: no customer inventory hold or reservation activation in this increment. Existing sales and booking ownership are retained; the end-to-end reservation lifecycle remains an explicit open gate.
 
 See `tests/inventory-acceptance-integrity.test.mjs` for regression fixtures. No database schema change, live inventory mutation, or Wix publication is included. Do not mark the broader unchecked requirements complete until their remaining implementations and acceptance checks pass.
+
+
+## December 10 — Applied Supabase release and reference security repair
+
+- IC-07: hardened existing service-only ALTEA inventory release RPC against malformed/mismatched ownership, supplier-managed components, cancelled dated components and insufficient sold capacity. Booking-first lock order and exact-once release/audit verified with rollback-only service-role SQL fixtures. This does not close customer hold/payment acceptance.
+- IC-03/IC-05: public aircraft airline projection now requires active, published, customer-visible records and no longer returns internal review notes; output column contract preserved. Live check returned 24 eligible rows, zero hidden rows or review notes.
+- Database hygiene: fixed nine mutable function search paths and indexed four missing ALTEA/catalog foreign keys. Security advisor no longer reports mutable search paths; remaining intentional public/authenticated definer RPCs require contract-specific review, and service-only no-policy informational notices are not permission failures.
+- Applied migration: `20261210095217_inventory_release_and_reference_security_hardening.sql`. Rollback-only database regression: `supabase/tests/inventory_release_and_reference_security.test.sql`. No existing production records changed; post-test dated inventory remains two rows, no held/sold capacity and no test fixtures. No Wix publication or customer sale activation.
