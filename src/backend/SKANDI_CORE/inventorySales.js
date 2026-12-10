@@ -117,13 +117,19 @@ export function keepInventorySaleState(record, previous) {
   if (managed && current.inventorySalesControlVersion === "ALTEA_V1") {
     operations.inventorySalesControlVersion = "ALTEA_V1";
     const details = record.details || {}, prior = previous.details || {};
-    const changedRoute = ["airportId", "airportIata", "direction", "areaId", "destinationId", "meetingPoint", "vehicleCapacity", "timezone", "terminal"].some(key => details[key] !== prior[key]);
+    const stable = value => JSON.stringify(value ?? null, (_key, item) => item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
+    const differs = (a,b) => stable(a) !== stable(b);
+    const changedRoute = ["airportId", "airportIata", "direction", "areaId", "destinationId", "meetingPoint", "vehicleCapacity", "timezone", "terminal", "terminalReference",
+      "durationMinutes", "languages", "tourType", "meetingLocation", "startLocation", "vendorTicketId"].some(key => differs(details[key],prior[key]));
     const changedAuthority = record.source !== previous.source ||
+      differs(record.sourceReference, previous.source_reference) ||
       record.parentEntityId !== previous.parent_entity_id ||
-      record.commercial?.currency !== previous.commercial?.currency ||
-      record.commercial?.priceBasis !== previous.commercial?.priceBasis ||
-      record.operations?.ruleDraft?.staffing?.operation !== current.ruleDraft?.staffing?.operation;
-    operations.bookingAvailable = current.bookingAvailable === true && operations.requestOnly !== true && !changedRoute && !changedAuthority;
+      differs(record.supplierEntityId,previous.supplier_entity_id) ||
+      ["currency","priceBasis","publicPrice","adultPrice","childPrice","infantPrice","ruleDraft"].some(key => differs(record.commercial?.[key],previous.commercial?.[key])) ||
+      ["ruleDraft","bookingCutoff","bookingCutoffHours","cancellationRule","amendmentRule","minimumParticipants","maximumParticipants"].some(key => differs(operations[key],current[key]));
+    const remainsPublished = record.status === "PUBLISHED" && record.active === true && record.customerVisible === true && record.alteaVisible !== false;
+    operations.bookingAvailable = current.bookingAvailable === true && operations.requestOnly !== true && remainsPublished && !changedRoute && !changedAuthority;
   }
   if (becamePublic) operations.bookingAvailable = false;
   return { ...record, operations };
