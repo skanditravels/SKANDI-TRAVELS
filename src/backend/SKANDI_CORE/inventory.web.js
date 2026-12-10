@@ -16,8 +16,13 @@ import {
   archiveInventoryRecordCore,
   previewBulkInventoryTranslationCore,
   applyBulkInventoryTranslationCore,
+  previewBulkCatalogClassificationCore,
+  applyBulkCatalogClassificationCore,
   getInventoryMediaUsageCore,
   getInventoryHotelPreviewCore,
+  getInventoryTravelInfoPreviewCore,
+  getInventoryHotelSupplierRatesCore,
+  getInventoryHotelSupplierQuoteCore,
   getInventoryStoredDraftCore,
   setInventoryStoredDraftCore,
   getInventorySalesReviewCore,
@@ -82,6 +87,10 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_TRANSLATE_BATCH_PROPOSAL", previewBulkInventoryTranslationCore),
   INVENTORY_V9_TRANSLATE_BATCH_APPLY:
     action("INVENTORY_V9_TRANSLATE_BATCH_SAVED", applyBulkInventoryTranslationCore),
+  INVENTORY_V9_CATALOG_BATCH_PREVIEW:
+    action("INVENTORY_V9_CATALOG_BATCH_PROPOSAL", previewBulkCatalogClassificationCore),
+  INVENTORY_V9_CATALOG_BATCH_APPLY:
+    action("INVENTORY_V9_CATALOG_BATCH_SAVED", applyBulkCatalogClassificationCore),
   INVENTORY_V9_GET_RECORD:
     action("INVENTORY_V9_RECORD", getInventoryRecordCore),
   INVENTORY_V9_VALIDATE_BUNDLE:
@@ -96,6 +105,12 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_MEDIA_USAGE_REPORT", getInventoryMediaUsageCore),
   INVENTORY_V9_HOTEL_PREVIEW:
     action("INVENTORY_V9_HOTEL_PREVIEW_DATA", getInventoryHotelPreviewCore),
+  INVENTORY_V9_TRAVEL_INFO_PREVIEW:
+    action("INVENTORY_V9_TRAVEL_INFO_PREVIEW_DATA", getInventoryTravelInfoPreviewCore),
+  INVENTORY_V9_HOTEL_SUPPLIER_RATES:
+    action("INVENTORY_V9_HOTEL_SUPPLIER_RATES_RESULT", getInventoryHotelSupplierRatesCore),
+  INVENTORY_V9_HOTEL_SUPPLIER_QUOTE:
+    action("INVENTORY_V9_HOTEL_SUPPLIER_QUOTE_RESULT", getInventoryHotelSupplierQuoteCore),
   INVENTORY_V9_GET_STORED_DRAFT:
     action("INVENTORY_V9_STORED_DRAFT", getInventoryStoredDraftCore),
   INVENTORY_V9_SET_STORED_DRAFT:

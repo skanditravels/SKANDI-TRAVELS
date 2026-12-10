@@ -156,3 +156,14 @@ Publishing & QA allows staff to select up to eight existing inventory records fo
 - Regression coverage: `tests/inventory-acceptance-integrity.test.mjs`. Live Wix, supplier, and database acceptance remains separate. No database mutation, receiver change, or sales activation.
 
 All previously unchecked acceptance criteria remain open. This increment does not implement customer inventory holds, broader commercial enforcement, complete renderer previews or the remaining bulk import/linking workflows.
+
+
+## December 10 — Acceptance workflows follow-up to PR #187
+
+- IC-03: typed airport terminal-airline dependencies extend the existing impact graph. Comprehensive ownership and downstream references remain open.
+- IC-05: actual generated Travel Info product renderer preview for hotel, transfer, guided tour, activity and partner ticket drafts, using staff-only canonical projection and resolved media. Airline and airport previews and other renderer surfaces remain open; authenticated live parity checks remain required.
+- IC-06: staff-only Duffel property search, rate retrieval and exact selected-rate quote verification for saved active property channels and explicit dates/guest ages. Missing price evidence, changed revision, different property or guest composition, unavailable rate and invalid quote fail closed. This does not validate local room/rate mappings, other providers, negotiated-rate contracts or authorize release.
+- IC-08: bulk classification of existing active Collection placements, with dry run, individual approvals, target-bound revision, existing atomic bundle/audit transaction and per-record outcomes. Bulk import, linking, media assignment and generalized recovery remain open. Covered commercial/operational changes now invalidate existing managed sales release; financial/servicing enforcement of approved terms remains open.
+- IC-07: no customer inventory hold or reservation activation in this increment. Existing sales and booking ownership are retained; the end-to-end reservation lifecycle remains an explicit open gate.
+
+See `tests/inventory-acceptance-integrity.test.mjs` for regression fixtures. No database schema change, live inventory mutation, or Wix publication is included. Do not mark the broader unchecked requirements complete until their remaining implementations and acceptance checks pass.

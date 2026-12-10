@@ -10,6 +10,7 @@ function clean(v, max = 500) { return String(v ?? "").trim().slice(0, max); }
 function upper(v, max = 500) { return clean(v, max).toUpperCase(); }
 function lower(v, max = 500) { return clean(v, max).toLowerCase(); }
 function money(v) { const n = Number(v); return Number.isFinite(n) ? n.toFixed(2) : "0.00"; }
+function confirmedStayTotal(amount,currency) { return amount!==null&&amount!==undefined&&String(amount).trim()!==""&&Number.isFinite(Number(amount))&&Number(amount)>0&&/^[A-Z]{3}$/.test(String(currency||"")); }
 function nullableMoney(v) { const n = Number(v); return v === null || v === undefined || v === "" || !Number.isFinite(n) ? null : n.toFixed(2); }
 function fail(code, message, status = 400) { const e = new Error(message); e.name = "DuffelGroundError"; e.code = code; e.status = status; e.publicMessage = message; return e; }
 function id(value, prefix, label) { const x = clean(value, 220); if (!new RegExp(`^${prefix}[A-Za-z0-9_]+$`).test(x)) throw fail("INVALID_RESOURCE_ID", `The ${label} reference is invalid.`); return x; }
@@ -84,7 +85,7 @@ function ratesFromSearchResult(result = {}) {
         roomName: room.name || "Room", roomDescription: room.description || "",
         roomPhotos: arr(room.photos).map(p => p?.url).filter(Boolean), roomBeds: arr(room.beds),
         maxOccupancy: Number(room.max_occupancy || room.maximum_occupancy || room.capacity || 0) || null,
-        totalAmount: money(rate.total_amount), totalCurrency: upper(rate.total_currency || "USD", 3),
+        totalAmount: money(rate.total_amount), totalCurrency: upper(rate.total_currency || "USD", 3), totalAmountConfirmed: confirmedStayTotal(rate.total_amount,rate.total_currency),
         baseAmount: nullableMoney(rate.base_amount), baseCurrency: upper(rate.base_currency, 3) || null,
         taxAmount: nullableMoney(rate.tax_amount), taxCurrency: upper(rate.tax_currency, 3) || null,
         feeAmount: nullableMoney(rate.fee_amount), feeCurrency: upper(rate.fee_currency, 3) || null,
@@ -111,7 +112,7 @@ function ratesFromSearchResult(result = {}) {
 function normalizeStayQuote(q = {}) {
   return {
     id: q.id || "", quoteId: q.id || "",
-    totalAmount: money(q.total_amount), totalCurrency: upper(q.total_currency || "USD", 3),
+    totalAmount: money(q.total_amount), totalCurrency: upper(q.total_currency || "USD", 3), totalAmountConfirmed: confirmedStayTotal(q.total_amount,q.total_currency),
     baseAmount: nullableMoney(q.base_amount), baseCurrency: upper(q.base_currency, 3) || null,
     taxAmount: nullableMoney(q.tax_amount), taxCurrency: upper(q.tax_currency, 3) || null,
     feeAmount: nullableMoney(q.fee_amount), feeCurrency: upper(q.fee_currency, 3) || null,

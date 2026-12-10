@@ -3,6 +3,7 @@
 const SOURCE="SKANDI_PUBLIC_TRAVEL_INFO";
 const PARENT="SKANDI_WIX_PARENT";
 const VERSION="SKANDI-TRAVEL-INFO-V12";
+const STAFF_PREVIEW=window.parent!==window&&document.querySelector('meta[name="skandi-inventory-travel-info-preview"][content="true"]')!==null;
 const PAGE_SIZE=24;
 const BOOTSTRAP_WATCHDOG_MS=20000;
 const INITIAL_BRIDGE_WATCHDOG_MS=30000;
@@ -181,6 +182,7 @@ function icon(name,cls=""){const raw=ICONS[name]||ICONS.help;return cls?raw.repl
 function hydrateStaticIcons(root=document){root.querySelectorAll?.("[data-icon]").forEach(el=>{el.innerHTML=icon(el.dataset.icon)})}
 
 function post(type,payload={}){
+  if(STAFF_PREVIEW)return;
   try{window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*")}catch(_){ }
 }
 function announce(message){$("tiLive").textContent=text(message)}
@@ -2526,6 +2528,20 @@ function retryData(){STATE.dataState="loading";setStatus("Refreshing Travel Info
 
 function parseMessage(value){if(typeof value==="string"){try{return JSON.parse(value)}catch(_){return null}}return value&&typeof value==="object"?value:null}
 window.addEventListener("message",event=>{
+  if(STAFF_PREVIEW){
+    if(event.source!==window.parent||event.data?.type!=="SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW")return;
+    const data=obj(event.data.payload);
+    if(!["hotels","transfers","tours","activities","tickets"].includes(data.initialSection)||
+      !Array.isArray(data[data.initialSection])||data[data.initialSection].length!==1)return;
+    setTravelLanguage(data.language);
+    STATE.initialSectionApplied=false;
+    loadData(data);
+    $("tiBack").style.display="none";
+    if(STATE.activeDetail&&$("tiDetailMount").childElementCount){
+      window.parent.postMessage({type:"SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_RENDERED"},"*");
+    }
+    return;
+  }
   const m=parseMessage(event.data);if(!m||m.source!==PARENT)return;const p=obj(m.payload);
   switch(m.type){
     case "SKANDI_MASTER_CONFIG":if(p.customerSession?.loggedIn===false)clearTripPanel();setTravelLanguage(p.settings?.language);break;
@@ -2628,9 +2644,23 @@ $("tiJourneyFilter").addEventListener("change",event=>{
 document.addEventListener("click",e=>{const action=e.target.closest("[data-action]");if(action)openAction(action.dataset.action)});
 
 
-hydrateStaticIcons();STATE.dataState="loading";renderAll();setStatus("Loading SKANDI Travel Info…");
-armBootstrapWatchdog(INITIAL_BRIDGE_WATCHDOG_MS);
-post("TRAVEL_INFO_READY",{settings:{language:STATE.language},protocolVersion:VERSION});
+hydrateStaticIcons();STATE.dataState="loading";renderAll();
+if(STAFF_PREVIEW){
+  // No live provider, booking, support or navigation actions in a draft preview.
+  document.addEventListener("click",event=>{
+    const target=event.target.closest("a[href],button,input,select,textarea,[data-action],[data-detail-path]");
+    if(!target)return;
+    if(!target.closest("#tiDetailMount")||target.matches("a[href],button,input,select,textarea,[data-action],[data-detail-path]")){
+      event.preventDefault();event.stopImmediatePropagation();
+    }
+  },true);
+  document.addEventListener("submit",event=>{event.preventDefault();event.stopImmediatePropagation()},true);
+  window.parent.postMessage({type:"SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_READY"},"*");
+}else{
+  setStatus("Loading SKANDI Travel Info…");
+  armBootstrapWatchdog(INITIAL_BRIDGE_WATCHDOG_MS);
+  post("TRAVEL_INFO_READY",{settings:{language:STATE.language},protocolVersion:VERSION});
+}
 
 setInterval(()=>{
   const x=STATE.activeDetail;

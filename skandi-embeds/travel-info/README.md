@@ -1,5 +1,9 @@
 # travel-info
 
+## 2026-12-10 — Staff-only product guide previews
+
+The actual Travel Info renderer accepts a separate parent-only preview protocol only inside a marked, sandboxed Inventory Control preview frame. The authenticated Inventory Control facade supplies the canonical projected draft guide for hotels, transfers, tours, activities and tickets. The preview does not request live services, send navigation/support/booking actions, or write public inventory. No draft is added to the public library. The normal customer bootstrapping and receiver remain unchanged. Airline and airport guides and provider-backed sections are outside this increment. Deploy the matching compiled Travel Info and Inventory Control builds and backend facade together; verify draft/public render parity in authenticated Wix.
+
 ## 2026-12-10 — Airport flight finder
 
 Airport Information groups published guides by their published city or metro area and gives airport codes priority in the list. Each airport opens with Departing, Arriving and Connecting views. Connecting shows two independent flight searches and the published connection instructions. The airport guide keeps its terminal, service, transport, route and flight board tabs. Pointer and keyboard events bind to the persistent detail container so an airport context refresh can replace the content without losing its controls.

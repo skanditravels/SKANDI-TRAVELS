@@ -18,6 +18,8 @@ import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerif
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings } from "backend/SKANDI_CORE/hotelRatePlans";
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { searchDuffelStaysCore, fetchDuffelStayRatesCore, quoteDuffelStayCore } from "backend/SKANDI_CORE/duffelGround";
+import { projectInventoryTravelInfoPreview } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
   listDuffelAirlinesCore,
@@ -580,6 +582,9 @@ export async function getInventoryBootstrapCore(input={}){
     staffDraftRecovery:true,
     hotelRendererPreview:true,
     bulkTranslationReview:true,
+    bulkCatalogClassification:true,
+    hotelSupplierAvailabilityReview:true,
+    travelInfoRendererPreview:true,
     verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
     publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
@@ -1768,6 +1773,111 @@ export async function getInventoryHotelPreviewCore(input={}){
   return {ok:true,page:{...page,bookable:false,flightsAvailable:false,liveAvailability:false,providerHotelId:"",airports:[]}};
 }
 
+// Draft product guides are projected exactly as the public product guides are.
+// Resolve only public assets or existing media owned by this record. The nested
+// renderer receives the projected guide, never a staff bundle or credentials.
+export async function getInventoryTravelInfoPreviewCore(input={}){
+  await requireInventoryAccess();
+  const draft=object(input.draft),source=object(draft.record),type=upper(source.entityType,40);
+  if(!["HOTEL","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)||
+     JSON.stringify(draft).length>230000||array(draft.media).length>80)
+    throw new Error("INVENTORY_TRAVEL_INFO_PREVIEW_INPUT_INVALID");
+  const language=upper(input.language,8)||"EN";
+  if(!["EN","SV","NO","DA","FI"].includes(language))throw new Error("INVENTORY_TRAVEL_INFO_PREVIEW_LANGUAGE_INVALID");
+  const id=clean(source.id,100);
+  let existing=[];
+  if(id){
+    if(!isUuid(id))throw new Error("INVENTORY_ID_REQUIRED");
+    const snapshot=await readInventoryWriteSnapshot({id,entityType:type});
+    if(!snapshot.primary||snapshot.primary.entity_type!==type)throw new Error("INVENTORY_RECORD_NOT_FOUND");
+    existing=array(snapshot.media);
+  }
+  const media=[];
+  for(const [index,row] of array(draft.media).entries()){
+    if(row?.active===false)continue;
+    const assetId=clean(row?.assetId??row?.platformAssetId??row?.payload?.assetId,80);
+    const saved=existing.find(item=>item.id===row?.id&&inventoryMediaUrl(item)===inventoryMediaUrl(row));
+    if(!assetId&&!saved)continue;
+    const resolved=assetId?await resolveAssetBackedMedia(id||"inventory-preview",row,index):saved;
+    media.push({role:resolved.role,url:inventoryMediaUrl(resolved),media_type:resolved.media_type||resolved.mediaType,active:true,
+      is_primary:resolved.is_primary,is_hero:resolved.is_hero,is_card:resolved.is_card});
+  }
+  return {ok:true,payload:projectInventoryTravelInfoPreview({
+    id:id||"inventory-preview",entity_type:type,name:clean(source.name,300),code:clean(source.code,180),slug:clean(source.slug,240),
+    details:object(source.details),seo:{},localized:array(draft.localizedContent),media
+  },language)};
+}
+
+// Read-only supplier check for a saved, explicitly mapped property channel.
+// No provider booking, payment, inventory mutation or sales release.
+async function readHotelSupplierAvailability(input){
+  const id=clean(input.id,100),channelId=clean(input.channelId,100);
+  if(!isUuid(id)||!channelId)throw new Error("INVENTORY_HOTEL_SUPPLIER_SCOPE_INVALID");
+  const snapshot=await readInventoryWriteSnapshot({id,entityType:"HOTEL"});
+  if(!snapshot.primary||snapshot.primary.entity_type!=="HOTEL"||snapshot.primary.status==="ARCHIVED")throw new Error("INVENTORY_RECORD_NOT_FOUND");
+  if(input.bundleRevision!==inventoryBundleRevision(snapshot))throw inventoryConcurrentEdit();
+  const channels=array(snapshot.primary.details?.channels).filter(row=>row?.id===channelId);
+  if(channels.length!==1||channels[0].active===false||channels[0].provider!=="DUFFEL"||!/^acc_[A-Za-z0-9_]+$/.test(channels[0].propId||""))
+    throw new Error("Choose a saved active supplier property channel with a valid accommodation identifier.");
+  const checkInDate=input.checkInDate,checkOutDate=input.checkOutDate;
+  const validDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
+  if(!validDate(checkInDate)||!validDate(checkOutDate)||checkInDate<new Date().toISOString().slice(0,10)||checkOutDate<=checkInDate)
+    throw new Error("Choose valid future stay dates.");
+  const adults=input.adults,childAges=input.childAges;
+  if(!Number.isSafeInteger(adults)||adults<1||adults>18||!Array.isArray(childAges)||childAges.some(age=>!Number.isSafeInteger(age)||age<0||age>17)||adults+childAges.length>18)
+    throw new Error("Enter valid guest counts and ages (maximum 18 guests).");
+  const guests=[...Array.from({length:adults},()=>({type:"adult"})),...childAges.map(age=>({type:"child",age}))];
+  return {accommodationId:channels[0].propId,checkInDate,checkOutDate,rooms:1,guests};
+}
+function assertHotelSupplierResult(result,criteria){
+  if(!result||result.accommodationId!==criteria.accommodationId||result.checkInDate!==criteria.checkInDate||
+     result.checkOutDate!==criteria.checkOutDate||result.rooms!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RESULT_MISMATCH");
+  const signature=guests=>array(guests).map(g=>g?.type==="adult"?"adult":g?.type==="child"&&Number.isSafeInteger(g.age)?"child:"+g.age:"unknown").sort().join(",");
+  if(signature(result.guests)!==signature(criteria.guests))throw new Error("INVENTORY_HOTEL_SUPPLIER_GUESTS_MISMATCH");
+}
+function hotelSupplierRateProjection(rate){
+  return {rateId:rate.rateId||rate.id,roomName:rate.roomName,rateCode:rate.rateCode||null,
+    boardType:rate.boardType||null,totalAmount:rate.totalAmountConfirmed===true?rate.totalAmount:null,totalCurrency:rate.totalAmountConfirmed===true?rate.totalCurrency:null,
+    maxOccupancy:rate.maxOccupancy,quantityAvailable:rate.quantityAvailable,expiresAt:rate.expiresAt,
+    cancellationTimeline:array(rate.cancellationTimeline),paymentType:rate.paymentType||null};
+}
+export async function getInventoryHotelSupplierRatesCore(input={}){
+  await requireInventoryAccess();
+  const criteria=await readHotelSupplierAvailability(input);
+  const search=await searchDuffelStaysCore({...criteria,fetchRates:false});
+  const matches=array(search.items).filter(row=>row.accommodationId===criteria.accommodationId);
+  if(!matches.length)return {ok:true,state:"NO_RESULTS",rates:[],checkedAt:now()};
+  if(matches.length!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RESULT_AMBIGUOUS");
+  assertHotelSupplierResult(matches[0],criteria);
+  const result=await fetchDuffelStayRatesCore({searchResultId:matches[0].id});
+  assertHotelSupplierResult(result.accommodation,criteria);
+  const rates=array(result.rates).filter(rate=>/^rat_[A-Za-z0-9_]+$/.test(rate.rateId||rate.id||"")).map(hotelSupplierRateProjection);
+  return {ok:true,state:rates.length?"RATES_RETURNED":"NO_RESULTS",searchResultId:matches[0].id,
+    rates:rates.slice(0,100),truncated:rates.length>100,checkedAt:now()};
+}
+export async function getInventoryHotelSupplierQuoteCore(input={}){
+  await requireInventoryAccess();
+  const criteria=await readHotelSupplierAvailability(input);
+  const searchResultId=clean(input.searchResultId,220),rateId=clean(input.rateId,220);
+  if(!/^srr_[A-Za-z0-9_]+$/.test(searchResultId)||!/^rat_[A-Za-z0-9_]+$/.test(rateId))throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_INVALID");
+  const result=await fetchDuffelStayRatesCore({searchResultId});
+  assertHotelSupplierResult(result.accommodation,criteria);
+  const matches=array(result.rates).filter(rate=>(rate.rateId||rate.id)===rateId);
+  if(matches.length!==1)throw new Error("INVENTORY_HOTEL_SUPPLIER_RATE_UNAVAILABLE");
+  const {quote}=await quoteDuffelStayCore({rateId});
+  if(!quote?.id)throw new Error("INVENTORY_HOTEL_SUPPLIER_QUOTE_UNCONFIRMED");
+  assertHotelSupplierResult({...quote,accommodationId:quote.accommodation?.id},criteria);
+  const amount=quote.totalAmount,currency=quote.totalCurrency;
+  if(quote.totalAmountConfirmed!==true||!/^\d+(?:\.\d{2})?$/.test(String(amount))||Number(amount)<=0||!/^[A-Z]{3}$/.test(currency||"")||
+     (quote.expiresAt&&(!Number.isFinite(Date.parse(quote.expiresAt))||Date.parse(quote.expiresAt)<=Date.now())))
+    throw new Error("INVENTORY_HOTEL_SUPPLIER_QUOTE_UNCONFIRMED");
+  return {ok:true,state:"QUOTE_RETURNED",checkedAt:now(),quote:{totalAmount:amount,totalCurrency:currency,
+    roomName:matches[0].roomName,rateCode:quote.rateCode||null,boardType:quote.boardType||null,expiresAt:quote.expiresAt,
+    dueAtAccommodationAmount:quote.dueAtAccommodationAmount,dueAtAccommodationCurrency:quote.dueAtAccommodationCurrency,
+    cancellationTimeline:array(quote.cancellationTimeline),paymentType:quote.paymentType||null},
+    mappingVerified:false,salesReleased:false};
+}
+
 const LOCALIZED_DB_FIELDS={
   title:"title",eyebrow:"eyebrow",shortDescription:"short_description",fullDescription:"full_description",
   importantInformation:"important_information",seoTitle:"seo_title",seoDescription:"seo_description",
@@ -1833,6 +1943,53 @@ export async function applyBulkInventoryTranslationCore(input={}){
   const fieldChanges=plan.fields.map(row=>({path:`localized.${language}.${row.field}`,before:row.before,after:canonical[row.column]}));
   await commitInventoryPlan(session,{type,id,body,snapshot,changes,payload:{action:"BULK_TRANSLATION_APPROVED",fieldChanges}});
   return {ok:true,fields:fieldChanges.length};
+}
+
+// Bulk classification deliberately changes only existing master collection
+// placements. Publication, sales, markets, media and supplier data stay put.
+async function readBulkCatalogClassification(input){
+  const type=upper(input.entityType,40),id=clean(input.id,100),tier=upper(input.tier,80);
+  if(!SELLABLE_TYPES.has(type)||!MASTER_TYPES.has(type)||!isUuid(id)||!["SELECT","SIGNATURE","EXCELSIOR"].includes(tier))
+    throw new Error("INVENTORY_CATALOG_CLASSIFICATION_INVALID");
+  const snapshot=await readInventoryWriteSnapshot({id,entityType:type});
+  if(!snapshot.primary||snapshot.primary.entity_type!==type||snapshot.primary.status==="ARCHIVED")throw new Error("INVENTORY_RECORD_NOT_FOUND");
+  const entries=array(snapshot.catalog);
+  if(entries.length!==1||entries[0].catalog_type!=="SKANDI_COLLECTION"||entries[0].active!==true||
+     entries[0].target_entity_id!==id||!isUuid(entries[0].id)){
+    const error=new Error("INVENTORY_CATALOG_CLASSIFICATION_REVIEW_REQUIRED");
+    error.publicMessage="This action requires exactly one existing active SKANDI Collection placement. Open the record to reconcile or create its placement.";
+    throw error;
+  }
+  const entry=entries[0],details=object(snapshot.primary.details);
+  const before={tier:entry.partner_tier??null,legacyTier:details.skandiTier??null,searchPriority:entry.search_priority??null};
+  const after={tier,legacyTier:tier,searchPriority:inventorySearchPriority({...entry,partner_tier:tier})};
+  const revision=createHash("sha256").update(JSON.stringify([inventoryBundleRevision(snapshot),type,id,tier])).digest("hex");
+  return {type,id,snapshot,entry,details,before,after,revision,changed:!Object.keys(after).every(key=>before[key]===after[key])};
+}
+export async function previewBulkCatalogClassificationCore(input={}){
+  await requireInventoryAccess({write:true});
+  const {before,after,revision,changed}=await readBulkCatalogClassification(input);
+  return {ok:true,before,after,revision,changed};
+}
+export async function applyBulkCatalogClassificationCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const plan=await readBulkCatalogClassification(input);
+  if(input.approved!==true||input.revision!==plan.revision)throw inventoryConcurrentEdit();
+  if(!plan.changed)return {ok:true,changed:false};
+  const {type,id,snapshot,entry,details,before,after}=plan;
+  const actor=actorId(session);
+  await commitInventoryPlan(session,{type,id,snapshot,
+    body:{entity_type:type,details:{...details,skandiTier:after.legacyTier},updated_by_agent_user_id:actor},
+    changes:[{table:"inventory_catalog_entries",method:"PATCH",id:entry.id,body:{
+      partner_tier:after.tier,search_priority:after.searchPriority,updated_by_agent_user_id:actor
+    }}],
+    payload:{action:"BULK_CATALOG_CLASSIFICATION_APPROVED",fieldChanges:[
+      {path:"catalog.partnerTier",before:before.tier,after:after.tier},
+      {path:"details.skandiTier",before:before.legacyTier,after:after.legacyTier},
+      {path:"catalog.searchPriority",before:before.searchPriority,after:after.searchPriority}
+    ]}
+  });
+  return {ok:true,changed:true};
 }
 
 function staffInventoryDraftTarget(session,input){
@@ -2368,6 +2525,14 @@ function inventoryImpactGraph(rows,relations,rootId){
     add(row.id,row.details?.terminalReference?.airportId,"Pickup terminal");
     add(row.id,row.details?.publicDisplay?.partnerId,"Combined airline branding");
     const d=object(row.details);
+    if(row.entity_type==="AIRPORT"){
+      for(const assignment of array(d.terminalAirlineAssignments)){
+        for(const airlineId of array(assignment?.airlineIds)){
+          if(byId.get(String(airlineId))?.entity_type==="AIRLINE")
+            add(row.id,airlineId,"Terminal airline assignment");
+        }
+      }
+    }
     // Explicit compatibility references only. Never treat arbitrary free text,
     // IATA codes or untyped UUIDs in supplier payloads as relationships.
     for(const key of ["countryId","stateId","regionId","destinationId","cityId","areaId","brandId","hotelGroupId","airlineGroupId","manufacturerId","nearestAirportId","secondaryAirportId","airportId","airlineId","originAirportId","destinationAirportId","vehicleModelId"])

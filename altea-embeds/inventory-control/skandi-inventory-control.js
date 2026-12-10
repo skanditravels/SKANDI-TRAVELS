@@ -1726,11 +1726,57 @@ function InventoryHotelRendererPreview({draft,language,currency,device}){
   </div>`;
 }
 
-function InventoryDraftPreview({draft,languages=["EN"],hotelRenderer=false}){
+const TRAVEL_INFO_PREVIEW_SOURCE="https://raw.githubusercontent.com/skanditravels/SKANDI-TRAVELS/main/dist/travel-info/index.html";
+function InventoryTravelInfoRendererPreview({draft,language,device}){
+  const [preview,setPreview]=useState({source:"",error:"",loading:false});
+  const frame=useRef(null),generation=useRef(0),payload=useRef(null),timer=useRef(null);
+  useEffect(()=>{
+    function message(event){
+      if(!frame.current||event.source!==frame.current.contentWindow)return;
+      if(event.data?.type==="SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_READY"&&payload.current)
+        frame.current.contentWindow.postMessage({type:"SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW",payload:payload.current},"*");
+      if(event.data?.type==="SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_RENDERED"){
+        clearTimeout(timer.current);setPreview(old=>({...old,loading:false}));
+      }
+    }
+    window.addEventListener("message",message);
+    return ()=>{generation.current++;clearTimeout(timer.current);window.removeEventListener("message",message)};
+  },[]);
+  async function run(){
+    const sequence=++generation.current;
+    clearTimeout(timer.current);payload.current=null;setPreview({source:"",error:"",loading:true});
+    try{
+      const record=draft.record;
+      const [result,source]=await Promise.all([
+        request("INVENTORY_V9_TRAVEL_INFO_PREVIEW",{draft:{record:{id:record.id,entityType:record.entityType,name:record.name,code:record.code,slug:record.slug,details:record.details},
+          localizedContent:draft.localizedContent,media:draft.media},language}),
+        fetch(TRAVEL_INFO_PREVIEW_SOURCE,{credentials:"omit",signal:AbortSignal.timeout(10000)}).then(response=>{
+          if(!response.ok)throw Error("Travel Info renderer is unavailable.");
+          return response.text();
+        })
+      ]);
+      if(sequence!==generation.current)return;
+      if(result?.ok!==true||!result.payload||!source.includes("SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_READY")||!/<head>/i.test(source))
+        throw Error("The generated Travel Info renderer does not support this preview yet.");
+      payload.current=result.payload;
+      setPreview({source:source.replace(/<head>/i,'<head><meta name="skandi-inventory-travel-info-preview" content="true">'),error:"",loading:true});
+      timer.current=setTimeout(()=>{if(sequence===generation.current){payload.current=null;setPreview({source:"",loading:false,error:"The Travel Info preview did not load. Try again."})}},12000);
+    }catch(error){if(sequence===generation.current)setPreview({source:"",error:employeeErrorMessage(error.message),loading:false})}
+  }
+  return html`<div className="ic-hotel-renderer">
+    <p className="sub">Actual Travel Info product renderer. Live services and navigation are disabled; linked transfer discovery and provider information are not simulated.</p>
+    <button type="button" className="btn small" disabled=${preview.loading} onClick=${run}>${preview.source?"Refresh Travel Info preview":"Load Travel Info preview"}</button>
+    ${preview.loading?html`<span role="status"> Loading Travel Info preview…</span>`:null}
+    ${preview.error?html`<p className="notice warn" role="alert">${preview.error}</p>`:null}
+    ${preview.source?html`<iframe ref=${frame} title="Staff-only Travel Info product guide preview" className=${device} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc=${preview.source}></iframe>`:null}
+  </div>`;
+}
+function InventoryDraftPreview({draft,languages=["EN"],hotelRenderer=false,travelInfoRenderer=false}){
   const [language,setLanguage]=useState("EN");
   const [device,setDevice]=useState("desktop");
   const [currency,setCurrency]=useState("USD");
   const record=draft.record||{},localized=(draft.localizedContent||[]).map(normalizeLocalized);
+  const productGuide=travelInfoRenderer&&["HOTEL","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(record.entityType);
   const selected=localized.find(x=>x.language===language);
   const fallback=localized.find(x=>x.language==="EN")||{};
   const copy=selected||fallback;
@@ -1744,9 +1790,11 @@ function InventoryDraftPreview({draft,languages=["EN"],hotelRenderer=false}){
     <p className="sub">Draft content and search appearance.</p>
     <div className="formgrid three">
       <${Field} label="Language" type="select" options=${[...new Set(["EN",...languages])]} value=${language} onChange=${setLanguage}/>
-      ${hotelRenderer&&record.entityType==="HOTEL"?html`<${Field} label="Device" type="select" options=${[{value:"desktop",label:"Desktop"},{value:"mobile",label:"Mobile"}]} value=${device} onChange=${setDevice}/><${Field} label="Currency" type="select" options=${ENUM.currency} value=${currency} onChange=${setCurrency}/>`:null}
+      ${productGuide||hotelRenderer&&record.entityType==="HOTEL"?html`<${Field} label="Device" type="select" options=${[{value:"desktop",label:"Desktop"},{value:"mobile",label:"Mobile"}]} value=${device} onChange=${setDevice}/>`:null}
+      ${hotelRenderer&&record.entityType==="HOTEL"?html`<${Field} label="Currency" type="select" options=${ENUM.currency} value=${currency} onChange=${setCurrency}/>`:null}
     </div>
     ${hotelRenderer&&record.entityType==="HOTEL"?html`<p className="sub">Booking controls are disabled in the preview.</p><${InventoryHotelRendererPreview} key=${language+":"+currency} draft=${draft} language=${language} device=${device} currency=${currency}/>`:null}
+    ${productGuide?html`<${InventoryTravelInfoRendererPreview} key=${language} draft=${draft} language=${language} device=${device}/>`:null}
     ${!selected&&language!=="EN"?html`<div className="notice warn">No ${language} content; showing English.</div>`:null}
     ${heroUrl?html`<img className="ic-preview-image" src=${heroUrl} alt=${hero?.altText||""}/>`:html`<div className="notice">No hero/primary image selected.</div>`}
     <small>${copy.eyebrow||""}</small><h2>${copy.title||record.name||"Untitled record"}</h2><p>${copy.shortDescription||""}</p>
@@ -1927,7 +1975,7 @@ function InventoryRecordActions({record,revision,dirty,canReviewSales,onSave,onV
     <//>`:null}
   </div>`;
 }
-function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},canRecordConflict=false,canReviewSales=false,canKeepDraft=false,onClose,onSaved,setBusy,setToast,openAircraft,initialSection,initialField,initialTerminal,openRelated,draftStore}){
+function RecordEditor({bundle,languages,records,verificationFields={},publicationRequirements={},canRecordConflict=false,canReviewSales=false,canKeepDraft=false,canPreviewTravelInfo=false,onClose,onSaved,setBusy,setToast,openAircraft,initialSection,initialField,initialTerminal,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>hydrateHierarchy(bundle,records));
   const [tab,setTab]=useState(initialSection||"identity");
   const [lang,setLang]=useState(languages?.[0]||"EN");
@@ -2069,7 +2117,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     <${InventoryStoredDraft} enabled=${canKeepDraft} draft=${draft} baseline=${initialDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
     <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
-    ${tab==="preview"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages}/>`:null}
+    ${tab==="preview"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} travelInfoRenderer=${canPreviewTravelInfo}/>`:null}
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
     ${tab==="identity"?html`<div className="formgrid three">
       <${Field} label="Record type" value=${rec.entityType} disabled=${true}/>
@@ -2411,7 +2459,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
     </${Modal}>`:null}
 
 
-    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} draftStore=${draftStore} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} canRecordConflict=${boot.evidenceConflictActions===true} canReviewSales=${boot.inventorySalesReview===true} canKeepDraft=${boot.staffDraftRecovery===true} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor&&editor?.record?.entityType!=="HOTEL"&&editor?.bundle?.record?.entityType!=="HOTEL"?html`<${RecordEditor} draftStore=${draftStore} openAircraft=${openAircraft} bundle=${editor.bundle||editor} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} canRecordConflict=${boot.evidenceConflictActions===true} canReviewSales=${boot.inventorySalesReview===true} canKeepDraft=${boot.staffDraftRecovery===true} canPreviewTravelInfo=${boot.travelInfoRendererPreview===true} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
 
 
     ${rateEdit?html`<${Modal} title=${rateEdit.id?"Edit Negotiated Hotel Rate":"Create Negotiated Hotel Rate"} onClose=${()=>{setRateEdit(null);setRateLookupResults([])}} actions=${html`<button className="btn" onClick=${()=>{setRateEdit(null);setRateLookupResults([])}}>Cancel</button><button className="btn primary" onClick=${saveRate}>${rateEdit.id?"Save Changes":"Create Rate"}</button>`}><div className="formgrid three"><${Field} label="Display name" value=${rateEdit.displayName} onChange=${v=>setRateEdit(x=>({...x,displayName:v}))}/><${Field} label="Rate access code (RAC)" value=${rateEdit.rateAccessCode} disabled=${Boolean(rateEdit.id)} onChange=${v=>setRateEdit(x=>({...x,rateAccessCode:v.toUpperCase()}))} help=${rateEdit.id?"The rate access code cannot be changed after creation.":"Provided by the hotel/chain."}/><${Field} label="Scope" type="select" value=${rateEdit.scope} options=${[{value:"accommodations",label:"Specific accommodations"},{value:"chain",label:"Hotel chain"}]} onChange=${v=>setRateEdit(x=>({...x,scope:v,chainId:v==="chain"?x.chainId:"",accommodationIds:v==="accommodations"?x.accommodationIds:[]}))}/></div>
@@ -2492,7 +2540,7 @@ function MasterRecords({boot,setBoot,setBusy,setToast,masterFilter,setMasterFilt
     ${createPicker?html`<${Modal} title="Add Inventory Record" onClose=${()=>setCreatePicker(false)} actions=${html`<button className="btn small primary" onClick=${confirmCreate}>Continue</button>`}>
       <div className="formgrid"><${Field} label="Record type" type="select" options=${(director?.types||TYPES.filter(t=>t!=="HOTEL")).map(t=>({value:t,label:createTypeLabels[t]||LABEL[t]||t}))} value=${createType} onChange=${setCreateType} help="Choose the Inventory record family to add. The existing record editor opens as a Draft."/></div>
     <//>`:null}
-    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} initialField=${editor===target?.bundle?target.fieldPath:undefined} initialTerminal=${editor===target?.bundle?target.terminalCode:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} canRecordConflict=${boot.evidenceConflictActions===true} canReviewSales=${boot.inventorySalesReview===true} canKeepDraft=${boot.staffDraftRecovery===true} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${editor?html`<${RecordEditor} draftStore=${draftStore} openRelated=${openRelated} openAircraft=${openAircraft} bundle=${editor.bundle||editor} initialSection=${editor===target?.bundle?target.section:undefined} initialField=${editor===target?.bundle?target.fieldPath:undefined} initialTerminal=${editor===target?.bundle?target.terminalCode:undefined} languages=${boot.languages||["EN"]} records=${boot.records||[]} verificationFields=${boot.verificationFields||{}} publicationRequirements=${boot.publicationRequirements||{}} canRecordConflict=${boot.evidenceConflictActions===true} canReviewSales=${boot.inventorySalesReview===true} canKeepDraft=${boot.staffDraftRecovery===true} canPreviewTravelInfo=${boot.travelInfoRendererPreview===true} onClose=${()=>setEditor(null)} onSaved=${result=>updateSavedRecord(setBoot,result)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
@@ -3022,6 +3070,71 @@ function BulkInventoryTranslation({records=[]}){
     ${results.length?html`<button type="button" className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Save approved translations</button>`:null}
   </details>`;
 }
+function BulkCatalogClassification({boot}){
+  const [term,setTerm]=useState("");
+  const [tier,setTier]=useState("SELECT");
+  const [selected,setSelected]=useState([]);
+  const [results,setResults]=useState([]);
+  const [approved,setApproved]=useState([]);
+  const [running,setRunning]=useState(false);
+  const [refreshError,setRefreshError]=useState("");
+  const pending=useRef(false);
+  const eligible=new Set((boot.catalog||[]).filter(c=>c.active===true&&c.catalogType==="SKANDI_COLLECTION").map(c=>c.targetEntityId));
+  const visible=(boot.records||[]).filter(row=>eligible.has(row.id)&&row.status!=="ARCHIVED"&&
+    ["HOTEL","FLIGHT","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","CAR_RENTAL","PACKAGE","ANCILLARY"].includes(row.entityType)&&
+    [row.name,row.code,LABEL[row.entityType]].join(" ").toLowerCase().includes(term.trim().toLowerCase())).slice(0,40);
+  function invalidate(){setResults([]);setApproved([]);setRefreshError("")}
+  async function preview(){
+    if(pending.current||!selected.length)return;
+    pending.current=true;setRunning(true);invalidate();
+    const rows=[];
+    try{
+      for(const record of selected){
+        try{
+          const result=await request("INVENTORY_V9_CATALOG_BATCH_PREVIEW",{id:record.id,entityType:record.entityType,tier});
+          if(result?.ok!==true||typeof result.changed!=="boolean"||!result.revision)throw Error("Could not prepare classification.");
+          rows.push({record,result,state:result.changed?"Review":"Already aligned"});
+        }catch(error){rows.push({record,state:"Preview failed",error:employeeErrorMessage(error.message)})}
+        setResults([...rows]);
+      }
+    }finally{pending.current=false;setRunning(false)}
+  }
+  async function apply(){
+    if(pending.current||!approved.length||!confirm("Apply the approved catalog classifications? This changes public collection placement, not publication or sales authorization."))return;
+    pending.current=true;setRunning(true);setRefreshError("");
+    const rows=[...results];
+    try{
+      for(const [i,row] of rows.entries()){
+        if(row.state!=="Review"||!approved.includes(row.record.id))continue;
+        try{
+          const result=await request("INVENTORY_V9_CATALOG_BATCH_APPLY",{id:row.record.id,entityType:row.record.entityType,tier,revision:row.result.revision,approved:true});
+          if(result?.ok!==true||result.changed!==true)throw Error("The save could not be confirmed.");
+          rows[i]={...row,state:"Saved"};
+        }catch(error){rows[i]={...row,state:"Not confirmed",error:employeeErrorMessage(error.message)+" — reopen preview before retrying."}}
+        setResults([...rows]);
+      }
+      try{await request("INVENTORY_V9_REFRESH",{})}catch(_){setRefreshError("Refresh Inventory Control to load the latest catalog state. Review record history before retrying an uncertain save.")}
+    }finally{pending.current=false;setRunning(false);setApproved([])}
+  }
+  return html`<details className="card panel"><summary><b>Bulk collection classification</b></summary>
+    <p className="sub">Change existing active collection tiers only. Review the catalog tier, legacy compatibility value and automatically calculated search order. Publication, sales, supplier and media settings remain unchanged.</p>
+    <div className="formgrid"><${Field} label="Find collection inventory" value=${term} onChange=${setTerm}/><${Field} label="New collection tier" type="select" value=${tier} options=${["SELECT","SIGNATURE","EXCELSIOR"]} disabled=${running} onChange=${value=>{setTier(value);invalidate()}}/></div>
+    <div className="ic-child-options">${visible.map(record=>html`<label key=${record.id}><input type="checkbox" checked=${selected.some(row=>row.id===record.id)} disabled=${running||selected.length>=8&&!selected.some(row=>row.id===record.id)}
+      onChange=${event=>{setSelected(old=>event.target.checked?[...old,record]:old.filter(row=>row.id!==record.id));invalidate()}}/> ${record.name} · ${record.code}</label>`)}</div>
+    <div className="toolbar"><small>${selected.length} of 8 records selected</small><button type="button" className="btn small" disabled=${running||!selected.length} onClick=${preview}>Preview classification</button></div>
+    ${running?html`<p role="status">Processing selected records…</p>`:null}
+    ${results.map(({record,result,state,error})=>html`<div className="smartobject" key=${record.id}>
+      <div className="paneltitle"><span>${record.name}</span><small>${state}</small></div>
+      ${result?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        ${[["tier","Catalog tier"],["legacyTier","Compatibility tier"],["searchPriority","Automatic search order"]].map(([key,label])=>html`<tr key=${key}><td>${label}</td><td>${supplierReviewValue(result.before[key])}</td><td>${supplierReviewValue(result.after[key])}</td></tr>`)}
+      </tbody></table></div>`:null}
+      ${error?html`<div role="alert" className="notice warn">${error}</div>`:null}
+      ${state==="Review"?html`<label><input type="checkbox" disabled=${running} checked=${approved.includes(record.id)} onChange=${event=>setApproved(old=>event.target.checked?[...old,record.id]:old.filter(id=>id!==record.id))}/> Approve classification for this record</label>`:null}
+    </div>`)}
+    ${refreshError?html`<p role="alert">${refreshError}</p>`:null}
+    ${results.length?html`<button type="button" className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Apply approved classifications</button>`:null}
+  </details>`;
+}
 function Quality({report:q,loading,error,run,openRecord,boot}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
@@ -3030,6 +3143,7 @@ function Quality({report:q,loading,error,run,openRecord,boot}){
       ${q?.aircraftSync?.missing?html`<p className="sub">${q.aircraftSync.missing} aircraft records need attention.</p>`:null}
     </div>
     ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records}/>`:null}
+    ${boot.bulkCatalogClassification===true?html`<${BulkCatalogClassification} boot=${boot}/>`:null}
     ${q?html`${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>`)}
       ${q.languageReadiness?html`<details className="card panel ic-record-expand"><summary>Published language coverage</summary>
         <${LanguageReadinessSummary} report=${q.languageReadiness}/></details>`:null}`:null}
@@ -3234,6 +3348,73 @@ function HotelDistributionInspector({record}){
   const rows=hotelDistributionReadiness(record.details,record.commercial);
   return html`<div className="smartgroup full"><div className="paneltitle">Distribution readiness</div><small>Configuration check only. Validity dates, occupancy, actual supplier prices and live availability must still be checked on the selected stay.</small>
   ${rows.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Selling configuration</th><th>Physical room</th><th>Mapped channels / rate plans</th><th>Review</th></tr></thead><tbody>${rows.map(r=>html`<tr><td>${r.name}</td><td>${r.room}</td><td>${[...r.channels,...r.plans].join(" · ")||"—"}</td><td>${r.reasons.join("; ")||"Configured — live offer required"}</td></tr>`)}</tbody></table></div>`:html`<small>No selling configurations yet.</small>`}</div>`;
+}
+function HotelSupplierAvailability({saved}){
+  const record=saved?.record||{};
+  const channels=(Array.isArray(record.details?.channels)?record.details.channels:[]).filter(c=>c&&c.active!==false&&c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""));
+  const [channelId,setChannelId]=useState(channels[0]?.id||"");
+  const [checkInDate,setCheckIn]=useState("");
+  const [checkOutDate,setCheckOut]=useState("");
+  const [adults,setAdults]=useState(2);
+  const [ages,setAges]=useState("");
+  const [result,setResult]=useState(null);
+  const [rateId,setRateId]=useState("");
+  const [quote,setQuote]=useState(null);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const pending=useRef(false);
+  function clear(){setResult(null);setRateId("");setQuote(null);setError("")}
+  function criteria(){
+    const childAges=ages.trim()?ages.split(",").map(s=>s.trim()):[];
+    if(childAges.some(s=>!/^\d{1,2}$/.test(s)||Number(s)>17))throw Error("Enter child ages from 0 to 17, separated by commas.");
+    return {id:record.id,bundleRevision:saved.bundleRevision,channelId,checkInDate,checkOutDate,adults:Number(adults),childAges:childAges.map(Number)};
+  }
+  async function search(){
+    if(pending.current)return;
+    pending.current=true;setBusy(true);clear();
+    try{
+      const response=await request("INVENTORY_V9_HOTEL_SUPPLIER_RATES",criteria());
+      if(response?.ok!==true||!Array.isArray(response.rates))throw Error("Supplier availability could not be confirmed.");
+      setResult(response);
+    }catch(e){setError(employeeErrorMessage(e.message))}finally{pending.current=false;setBusy(false)}
+  }
+  async function verify(){
+    if(pending.current||!result?.searchResultId||!rateId)return;
+    pending.current=true;setBusy(true);setQuote(null);setError("");
+    try{
+      const response=await request("INVENTORY_V9_HOTEL_SUPPLIER_QUOTE",{...criteria(),searchResultId:result.searchResultId,rateId});
+      if(response?.ok!==true||response.state!=="QUOTE_RETURNED"||!response.quote)throw Error("Supplier quote could not be confirmed.");
+      setQuote(response);
+    }catch(e){setError(employeeErrorMessage(e.message))}finally{pending.current=false;setBusy(false)}
+  }
+  if(!record.id||!saved.bundleRevision)return null;
+  const rateLabel=r=>[r.roomName,r.boardType,r.rateCode,r.totalAmount==null?"Price not confirmed":r.totalCurrency+" "+r.totalAmount].filter(Boolean).join(" · ");
+  return html`<section className="smartgroup full"><div className="paneltitle">Supplier availability & quote review</div>
+    <p className="sub">Uses the saved property channel and one room for the selected guest ages and dates. Supplier rates are not proof of local room mappings or sales authorization. No booking or payment is created.</p>
+    ${!channels.length?html`<p className="notice">Save an active supported supplier channel before checking rates.</p>`:html`
+      <div className="formgrid two">
+        <${Field} label="Saved property channel" type="select" options=${channels.map(c=>({value:c.id,label:channelDisplayLabel(c.provider,{})+" · "+c.propId}))} value=${channelId} disabled=${busy} onChange=${v=>{setChannelId(v);clear()}}/>
+        <${Field} label="Adults" type="number" min=${1} max=${18} step=${1} value=${adults} disabled=${busy} onChange=${v=>{setAdults(v);clear()}}/>
+        <${Field} label="Check-in" type="date" value=${checkInDate} disabled=${busy} onChange=${v=>{setCheckIn(v);clear()}}/>
+        <${Field} label="Check-out" type="date" value=${checkOutDate} disabled=${busy} onChange=${v=>{setCheckOut(v);clear()}}/>
+        <${Field} label="Child ages (including infants, comma separated)" value=${ages} disabled=${busy} onChange=${v=>{setAges(v);clear()}} full=${true}/>
+      </div>
+      <button type="button" className="btn small" disabled=${busy||!channelId||!checkInDate||!checkOutDate} onClick=${search}>Check supplier availability</button>
+    `}
+    ${busy?html`<p role="status">Checking supplier…</p>`:null}
+    ${error?html`<p role="alert" className="notice warn">${error}</p>`:null}
+    ${result?html`<p className="sub">Checked: ${result.checkedAt} · ${result.rates.length} returned rates${result.truncated?" (first 100)":""}</p>`:null}
+    ${result?.rates?.length?html`
+      <${Field} label="Select returned supplier rate" type="select" options=${[{value:"",label:"Choose a rate"},...result.rates.map(r=>({value:r.rateId,label:rateLabel(r)}))]} value=${rateId} disabled=${busy} onChange=${v=>{setRateId(v);setQuote(null);setError("")}}/>
+      <button type="button" className="btn small" disabled=${busy||!rateId} onClick=${verify}>Request current quote</button>
+    `:result?html`<p className="notice">No rates were returned for these dates and guests.</p>`:null}
+    ${quote?html`<div className="smartobject"><b>Supplier quote returned</b><p>${quote.quote.roomName} · ${quote.quote.totalCurrency} ${quote.quote.totalAmount}</p>
+      <p>Board: ${quote.quote.boardType||"Not supplied"} · Rate code: ${quote.quote.rateCode||"Not supplied"}</p>
+      <p>Expires: ${quote.quote.expiresAt||"Not supplied"} · Checked: ${quote.checkedAt}</p>
+      <p>Due at property: ${quote.quote.dueAtAccommodationAmount==null?"Not supplied":(quote.quote.dueAtAccommodationCurrency||"")+" "+quote.quote.dueAtAccommodationAmount}</p>
+      <details><summary>Supplier cancellation timeline</summary><p>${supplierReviewValue(quote.quote.cancellationTimeline)}</p></details>
+      <small>Mapping and release remain unverified. This result does not modify the record or guarantee future availability.</small></div>`:null}
+  </section>`;
 }
 function nextHotelRateCode(plans,sellingRoom){
   const base=text(sellingRoom.code||sellingRoom.name).toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64)||"ROOM";
@@ -3693,6 +3874,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     editPhysicalRoomCode=${editPhysicalRoomCode} appendDetailRow=${appendDetailRow} dropDetailRow=${dropDetailRow} makeId=${newId} inlineEvidence=${inlineEvidence}/>`;
   const renderChannels=()=>html`<div className="card panel ic-record-workspace" ...${point(fieldFocus)}>
     <${HotelDistributionInspector} record=${rec}/>
+    ${boot.hotelSupplierAvailabilityReview===true?html`<${HotelSupplierAvailability} key=${savedDraft.current.bundleRevision||"new"} saved=${savedDraft.current}/>`:null}
     <div className="paneltitle"><span>Property channels</span>
       <button className="btn primary small" type="button" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:hotelProviderPropertyId(d,"AMADEUS"),active:true})}>Add channel</button></div>
     ${channels.length?channels.map((channel,index)=>{
@@ -3774,7 +3956,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     <div className="ic-phone-section"><label>Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}>${[["MASTER","Stay & location"],["ROOMS","Rooms & rates"],["CHANNELS","Distribution"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<option key=${id} value=${id}>${label}</option>`)}</select></label></div>
     <div className="tabs ic-property-tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & rates"],["CHANNELS","Distribution"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
-    <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} hotelRenderer=${boot.hotelRendererPreview===true}/>`:renderAudit()}</div>
+    <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} hotelRenderer=${boot.hotelRendererPreview===true} travelInfoRenderer=${boot.travelInfoRendererPreview===true}/>`:renderAudit()}</div>
   </div>`;
 }
 function PropertyDirector({boot,setBusy,setToast,onSaved,target,openRelated,draftStore}){
