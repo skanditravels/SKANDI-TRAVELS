@@ -335,14 +335,9 @@ function publicAirport(row = {}) {
 }
 
 async function loadPublicTravelInfoRows() {
-  const [airlines, airports, hotels, transfers, tours, activities, tickets, articles, groups, topics, requirements] = await Promise.all([
+  const [airlines, airports, articles, groups, topics, requirements] = await Promise.all([
     select("travel_info_airlines", { select: "*", active: ACTIVE, customer_visible: ACTIVE, status: PUBLISHED, order: "sort_order.asc", limit: "250" }),
     select("travel_info_airports", { select: "*", active: ACTIVE, customer_visible: ACTIVE, status: PUBLISHED, order: "sort_order.asc", limit: "500" }),
-    select("travel_info_hotels", { select: "id,title,slug,category,body,image_url,active,sort_order", active: ACTIVE, order: "sort_order.asc", limit: "500" }),
-    select("travel_info_transfers", { select: "id,title,slug,category,body,image_url,active,sort_order", active: ACTIVE, order: "sort_order.asc", limit: "500" }),
-    select("travel_info_tours", { select: "id,title,slug,category,body,image_url,active,sort_order", active: ACTIVE, order: "sort_order.asc", limit: "500" }),
-    select("travel_info_activities", { select: "id,title,slug,category,body,image_url,active,sort_order", active: ACTIVE, order: "sort_order.asc", limit: "500" }),
-    select("travel_info_tickets", { select: "id,title,slug,category,body,image_url,active,sort_order", active: ACTIVE, order: "sort_order.asc", limit: "500" }),
     select("travel_info_articles", { select: "id,title,slug,category,body,image_url,excerpt,path,kicker,tags,active,status,customer_visible,homepage_featured,sort_order", active: ACTIVE, customer_visible: ACTIVE, status: PUBLISHED, order: "sort_order.asc", limit: "1000" }),
     select("travel_info_faq_groups", { select: "id,group_id,title,subtitle,eyebrow,icon,active,sort_order", active: ACTIVE, order: "sort_order.asc", limit: "100" }),
     select("travel_info_faq", { select: "id,title,slug,category,body,image_url,active,sort_order,topicId,groupId,subtitle,bulletsJson,tags,featured,actionType,actionTarget,linkedLibrary", active: ACTIVE, order: "sort_order.asc", limit: "1000" }),
@@ -352,11 +347,13 @@ async function loadPublicTravelInfoRows() {
   return {
     airlines: airlines.map(publicAirline),
     airports: airports.map(row=>({...publicAirport(row),terminalAirlines:publicTerminalAirlines(row,airlines)})),
-    hotels: hotels.map(genericTravelRow),
-    transfers: transfers.map(genericTravelRow),
-    tours: tours.map(genericTravelRow),
-    activities: activities.map(genericTravelRow),
-    tickets: tickets.map(genericTravelRow),
+    // Product libraries are populated only by applyInventoryAuthorityToTravelInfoCore.
+    // Legacy product tables are retained as historical data, not read by this path.
+    hotels: [],
+    transfers: [],
+    tours: [],
+    activities: [],
+    tickets: [],
     articles: articles.map(row => ({ ...genericTravelRow(row), excerpt: clean(row.excerpt, 2500), path: clean(row.path, 500), kicker: clean(row.kicker, 300), tags: arr(row.tags) })),
     helpCenter: {
       groups: groups.map(row => ({ id: clean(row.group_id || row.id, 160), groupId: clean(row.group_id || row.id, 160), title: clean(row.title, 500), subtitle: clean(row.subtitle, 2500), eyebrow: clean(row.eyebrow, 300), icon: clean(row.icon, 120), sortOrder: num(row.sort_order, 100) })),
