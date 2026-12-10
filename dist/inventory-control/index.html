@@ -1366,8 +1366,10 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .ic-worklist-button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* P0/P1: readiness is always textual; color is supplementary. */
-#skandi-app-root .ic-readiness{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0;flex-shrink:0}
-#skandi-app-root .ic-readiness>div,#skandi-app-root .ic-attention-summary>div,#skandi-app-root .ic-attention-filter{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line,#cbd5e1);border-radius:6px;padding:10px;min-width:0;overflow-wrap:anywhere}
+#skandi-app-root .ic-readiness{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:8px 0;flex-shrink:0}
+#skandi-app-root .ic-readiness>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;min-width:0;overflow-wrap:anywhere}
+#skandi-app-root .ic-readiness>div>b{font-size:13px}
+#skandi-app-root .ic-attention-summary>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px;border:1px solid var(--line,#cbd5e1);border-radius:6px;padding:10px;min-width:0;overflow-wrap:anywhere}
 #skandi-app-root .ic-readiness span,#skandi-app-root .ic-attention-summary span{font-size:13px;line-height:1.4}
 #skandi-app-root .ic-attention-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
 #skandi-app-root .ic-attention-summary b{font-size:20px;font-variant-numeric:tabular-nums}
@@ -1378,7 +1380,23 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .ic-field-evidence .verified{color:var(--green,#23764b)}
 #skandi-app-root .ic-field-evidence .needs-review{color:inherit}
 #skandi-app-root .ic-evidence-focus{outline:2px solid currentColor;outline-offset:-2px}
-@media(max-width:600px){#skandi-app-root .ic-readiness,#skandi-app-root .ic-attention-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#skandi-app-root .ic-readiness .btn{white-space:normal}#skandi-app-root .ic-preview-image{max-height:230px}}
+#skandi-app-root .ic-record-workspace{display:grid;gap:12px;min-width:0}
+#skandi-app-root .ic-record-workspace .smartobject{min-width:0}
+#skandi-app-root .ic-record-relationships{margin-top:12px}
+#skandi-app-root .ic-record-expand{border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:0}
+#skandi-app-root .ic-record-expand summary{cursor:pointer;font-weight:650;min-height:36px;line-height:1.4;padding:8px 0;overflow-wrap:anywhere}
+#skandi-app-root .ic-record-expand[open]>summary{margin-bottom:8px}
+#skandi-app-root .ic-record-expand+ .ic-record-expand{margin-top:8px}
+#skandi-app-root .ic-attention-controls{align-items:end;flex-wrap:wrap;margin:8px 0}
+#skandi-app-root .ic-attention-controls>small{margin-bottom:7px}
+#skandi-app-root .ic-record-workspace :is(.input,.select,.textarea){box-sizing:border-box;max-width:100%;min-width:0}
+@media(max-width:760px){
+  #skandi-app-root .ic-editor-topic .ic-topic-tabs{display:none}
+  #skandi-app-root .ic-record-workspace .formgrid{grid-template-columns:minmax(0,1fr)}
+  #skandi-app-root .ic-record-expand summary{min-height:44px}
+  #skandi-app-root .ic-record-relationships .btn{white-space:normal}
+}
+@media(max-width:600px){#skandi-app-root .ic-attention-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#skandi-app-root .ic-readiness .btn{white-space:normal}#skandi-app-root .ic-preview-image{max-height:230px}}
 
 /* P2/P3 editorial media placement inspection */
 #skandi-app-root .ic-media-inspector{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin:10px 0}
@@ -1443,9 +1461,8 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root .property-workspace>.top{position:sticky;top:-12px;z-index:8;background:var(--bg);padding:8px 0 10px}
   #skandi-app-root .property-workspace>.top h1{font-size:19px;overflow-wrap:anywhere}
   #skandi-app-root .property-workspace>.property-body{overflow:visible;flex:initial}
-  #skandi-app-root .ic-readiness{gap:6px;margin:8px 0 12px;grid-template-columns:repeat(2,minmax(0,1fr))}
-  #skandi-app-root .ic-readiness>div{padding:8px;gap:4px}
-  #skandi-app-root .ic-readiness>div>.btn{width:100%;text-transform:none}
+  #skandi-app-root .ic-readiness{gap:6px 12px;margin:8px 0}
+  #skandi-app-root .ic-readiness>div>.btn{text-transform:none}
   #skandi-app-root .ic-evidence-list{border:0;background:transparent;overflow:visible}
   #skandi-app-root .ic-evidence-list .table,#skandi-app-root .ic-evidence-list tbody{display:block;width:100%}
   #skandi-app-root .ic-evidence-list thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
@@ -1472,7 +1489,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root .toast{bottom:calc(var(--sk-shell-nav,68px) + env(safe-area-inset-bottom,0px) + 95px);z-index:2001}
 }
 @media screen and (max-width:340px){
-  #skandi-app-root .ic-readiness,#skandi-app-root .ic-travel-directory .filters{grid-template-columns:minmax(0,1fr)}
+  #skandi-app-root .ic-travel-directory .filters{grid-template-columns:minmax(0,1fr)}
   #skandi-app-root .ic-travel-directory .inventory-card-table tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 }
 
@@ -2955,7 +2972,9 @@ function RelationPanel({draft,setDraft,records=[],openRelated}){
   for(const rel of incoming.relations||[]){const id=rel.source_entity_id||rel.source_record_id;const match=records.find(x=>x.id===id);if(match)linked.set(`${match.entityType}:${match.id}`,{record:match,reason:rel.relation_type})}
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
   return html`<div><${InventoryImpactInspector} record=${record} openRelated=${openRelated}/><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div><div className="paneltitle"><span>Related inventory</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
-  ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";return html`<div className="relitem"><div className="formgrid three">
+  ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";
+    if(targetValue&&targetValue===record.parentEntityId&&GEOGRAPHY.includes(row.relationType))return null;
+    return html`<div key=${row.id||i} className="relitem"><div className="formgrid three">
   <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
   <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
   <button className="btn danger" onClick=${()=>setDraft(old=>withHierarchyEdit(old,(old.relations||[]).filter((_,n)=>n!==i)))}>Remove</button></div>
@@ -2984,7 +3003,7 @@ function Field({label,value,onChange,type="text",options=[],help,disabled=false,
       :type==="select"
         ?html`<select id=${id} aria-describedby=${hint} className="select" value=${value??""} disabled=${disabled} onChange=${e=>onChange(e.target.value)}>
             ${!options.some(o=>(typeof o==="string"?o:o.value)==="")?html`<option value="">Choose…</option>`:null}
-            ${options.map(o=>html`<option value=${typeof o==="string"?o:o.value} disabled=${typeof o==="object"&&o.disabled===true}>${typeof o==="string"?o:o.label}</option>`)}
+            ${options.map((o,i)=>html`<option key=${i} value=${typeof o==="string"?o:o.value} disabled=${typeof o==="object"&&o.disabled===true}>${typeof o==="string"?o:o.label}</option>`)}
           </select>`
         :html`<input id=${id} aria-describedby=${hint} className="input" type=${type} pattern=${pattern} min=${min} max=${max} step=${step??(type==="number"?"any":undefined)} value=${value??""} placeholder=${placeholder} disabled=${disabled} onInput=${e=>onChange(type==="number"?numOrNull(e.target.value):e.target.value)} />`}
     ${help?html`<small id=${hint}>${help}</small>`:null}
@@ -3022,7 +3041,8 @@ function PlainListField({label,value,onChange,separator="\n",splitPattern,parseI
   return html`<${Field} label=${label} type=${separator==="\n"?"textarea":"text"} value=${draft} onChange=${change} help=${help} full=${full} placeholder=${placeholder}/>`;
 }
 function Toggle({label,value,onChange}){
-  return html`<div className="field"><label>${label}</label><select className="select" value=${value?"YES":"NO"} onChange=${e=>onChange(e.target.value==="YES")}><option>YES</option><option>NO</option></select></div>`
+  const id=React.useId();
+  return html`<div className="field"><label htmlFor=${id}>${label}</label><select id=${id} className="select" value=${value?"YES":"NO"} onChange=${e=>onChange(e.target.value==="YES")}><option>YES</option><option>NO</option></select></div>`
 }
 
 
@@ -3078,6 +3098,13 @@ const ENUM={
 const SF=(label,path,type="text",options=[],help="",refTypes=[])=>({label,path,type,options,help,refTypes});
 const SL=(label,path,help="")=>({label,path,type:"list",help});
 const SR=(label,path,fields,help="")=>({label,path,type:"repeat",fields,help});
+const AIRPORT_SERVICE_LOCATION_FIELDS=[
+    SF("Terminal","terminal","select"),
+    SF("Security area","securityArea","select",[{value:"BEFORE_SECURITY",label:"Before security"},{value:"AFTER_SECURITY",label:"After security"}]),
+    SF("Level, pier or landmark","location"),
+    SF("Opening hours","openingHours"),
+    SF("Website","website","url")
+];
 const ENTITY_SCHEMAS={
   COUNTRY:{details:[
     SF("ISO Country Code","details.countryCode"),SF("Region / Sub-region","details.region"),SF("Timezone","details.timezone"),SF("Currency","details.currency","select",ENUM.currency),
@@ -3149,10 +3176,13 @@ const ENTITY_SCHEMAS={
     SF("ICAO Code","details.icaoCode"),SF("Country","details.country"),SF("City","details.city"),SF("Timezone","details.timezone"),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Distance to City Center km","details.distanceToCityCenterKm","number"),SF("Website","details.website","url"),SF("Contact URL","details.contactUrl","url"),SF("Summary","details.summary","textarea"),SF("Information","details.information","textarea"),SF("Arrivals Information","details.arrivalInfo","textarea"),SF("Departures Information","details.departureInfo","textarea"),SF("Transfer Information","details.transferInfo","textarea"),SF("Check-in Information","details.checkinInfo","textarea"),SF("Security Information","details.securityInfo","textarea"),SF("Transport Information","details.transportInfo","textarea"),SF("Parking Information","details.parkingInfo","textarea"),SF("Lounges","details.lounges","textarea"),SF("Airport Hotels","details.airportHotels","textarea"),SF("Wi-Fi","details.wifi","textarea"),SF("Destinations Served","details.destinationsServing","textarea"),
     SR("Quick Facts","details.quickFactsJson",[SF("Label","label"),SF("Value","value")]),
     SR("Terminals","details.terminalsJson",[SF("Terminal identifier","terminal"),SF("Name","name"),SF("Description","description","textarea"),SF("Arrival hall","arrivalHall"),SF("Meeting point","meetingPoint"),SF("Access instructions","accessInstructions","textarea")]),
-    SF("Airlines operating per terminal","details.terminalAirlineAssignments","terminalAirlines"),
     SR("Runways","details.runwaysJson",[SF("Runway designation","runway"),SF("Verified length (meters)","length_m","number"),SF("Legacy length description","length"),SF("Surface","surface","select",["ASPHALT","CONCRETE","GRASS","GRAVEL","OTHER"]),SF("Notes","notes","textarea")]),
     SR("Transport Options","details.transportJson",[SF("Type","type"),SF("Name","name"),SF("Description","description","textarea"),SF("URL","url","url")]),
-    SR("Food & Drinks","details.foodDrinksJson",[SF("Name","name"),SF("Category","category"),SF("Terminal / Location","location"),SF("Notes","description","textarea")]),
+    SR("Food & drink", "details.foodDrinksJson", [SF("Name","name"), SF("Category","category","select",["RESTAURANT","CAFÉ","BAR","FAST_FOOD","OTHER"]), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Notes","description","textarea")]),
+    SR("Lounges", "details.lounges", [SF("Name","name"), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Access requirements","access","textarea"), SF("Notes","description","textarea")]),
+    SR("Airport hotels", "details.airportHotels", [SF("Name","name"), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Notes","description","textarea")]),
+    SF("Wi-Fi guidance","details.wifi","textarea"), SF("Accessibility guidance","details.accessibility","textarea"),
+    SF("Official airport map","details.airportMapUrl","url"), SL("Published destinations","details.destinationsServing"),
     SR("Lost & Found","details.lostFoundJson",[SF("Name / Office","name"),SF("Location","location"),SF("Phone / Contact","contact"),SF("URL","url","url")]),
     SR("Reference links","details.sourceUrlsJson",[SF("Label","label"),SF("URL","url","url")])
   ]},
@@ -3387,10 +3417,10 @@ const INVENTORY_DETAIL_GROUPS={
   DESTINATION:GEOGRAPHY_GROUPS,
   AREA:GEOGRAPHY_GROUPS,
   AIRPORT:[
-    ["Terminals & check-in","terminalsJson terminalAirlineAssignments checkinInfo securityInfo arrivalInfo departureInfo transferInfo"],
+    ["Terminals & check-in","terminalsJson checkinInfo securityInfo arrivalInfo departureInfo transferInfo"],
     ["Getting there","transportJson transportInfo parkingInfo distanceToCityCenterKm"],
-    ["Airport services","lounges foodDrinksJson airportHotels wifi lostFoundJson destinationsServing"],
-    ["Location & contacts","icaoCode city country timezone latitude longitude website contactUrl summary information"],
+    ["Airport services","lounges foodDrinksJson airportHotels wifi accessibility lostFoundJson destinationsServing"],
+    ["Location & contacts","icaoCode city country timezone latitude longitude website contactUrl airportMapUrl summary information"],
     ["Reference data","quickFactsJson runwaysJson sourceUrlsJson"]
   ],
   HOTEL:[
@@ -3517,11 +3547,11 @@ function useInventoryReviewFocus(key){
   },[key]);
   return target;
 }
-function AirportTerminalAirlinesEditor({record,update,records,reviewTerminal}){
+function AirportTerminalAirlinesEditor({record,update,records,reviewTerminal,terminalCode}){
   const focus=useInventoryReviewFocus(reviewTerminal===undefined?null:"terminal:"+reviewTerminal);
-  const parsed=parseStructuredInput(record.details?.terminalsJson);
-  const rows=(Array.isArray(parsed)?parsed:[]).map(parseStructuredInput).filter(row=>row&&typeof row==="object"&&!Array.isArray(row)&&typeof row.terminal==="string"&&row.terminal.trim()).map(row=>({...row,terminal:row.terminal.trim()}));
+  const rows=savedGuideRows(record.details?.terminalsJson).map(parseStructuredInput).filter(row=>row&&typeof row==="object"&&!Array.isArray(row)&&typeof row.terminal==="string"&&row.terminal.trim()).map(row=>({...row,terminal:row.terminal.trim()}));
   const terminals=rows.filter(row=>rows.filter(other=>other.terminal===row.terminal).length===1);
+  const selectedTerminals=terminals.filter(row=>row.terminal===terminalCode);
   const assignments=Array.isArray(record.details?.terminalAirlineAssignments)?record.details.terminalAirlineAssignments:[];
   const carriers=(records||[]).filter(row=>row.entityType==="AIRLINE");
   const byId=new Map(carriers.map(row=>[row.id,row]));
@@ -3532,15 +3562,14 @@ function AirportTerminalAirlinesEditor({record,update,records,reviewTerminal}){
   const orphaned=assignments.map((row,index)=>({row,index})).filter(({row})=>!terminals.some(t=>t.terminal===row?.terminalCode));
   return html`<div className="smartgroup full"><div className="paneltitle"><span>Airlines operating per terminal</span></div>
     <div className="notice">Select operating carriers from Airline Inventory, not marketing codeshares. An airline may operate from more than one terminal. Only published customer-visible airlines appear in Travel Info. Confirm terminal assignments against the airport or airline before saving.</div>
-    <${Field} label="Filter airlines by name or IATA code" value=${query} onChange=${setQuery} placeholder="Search airlines…"/>
-    ${!terminals.length?html`<div className="smartempty">Add a uniquely identified terminal above before assigning airlines.</div>`:null}
-    ${terminals.map(terminal=>{
+    ${selectedTerminals.length?html`<${Field} label="Filter airlines by name or IATA code" value=${query} onChange=${setQuery} placeholder="Search airlines…"/>`:html`<div className="smartempty">Enter a unique terminal identifier to assign operating airlines.</div>`}
+    ${selectedTerminals.map(terminal=>{
       const links=assignments.filter(row=>row?.terminalCode===terminal.terminal);
       const recorded=links.flatMap(row=>Array.isArray(row.airlineIds)?row.airlineIds:[]);
       const ids=[...new Set(recorded)];
       const duplicates=links.length>1||recorded.length>ids.length;
       const selected=reviewTerminal===terminal.terminal;
-      return html`<div key=${terminal.terminal} ref=${selected?focus:undefined} tabIndex=${selected?-1:undefined} className=${"smartobject"+(selected?" ic-evidence-focus":"")}><div className="paneltitle"><b>${[terminal.terminal,terminal.name].filter(Boolean).join(" · ")}</b><small>${ids.length} assigned</small></div>
+      return html`<div key=${terminal.terminal} ref=${selected?focus:undefined} tabIndex=${selected?-1:undefined} className=${"ic-record-relationships"+(selected?" ic-evidence-focus":"")}>
         ${duplicates?html`<div className="notice warn">This terminal has duplicate assignments. <button type="button" className="btn small" onClick=${()=>setAirlines(terminal.terminal,ids)}>Consolidate assignments</button></div>`:null}
         <${Field} label="Add operating airline" type="select" value="" options=${matches.filter(row=>!ids.includes(row.id)).map(row=>({value:row.id,label:[row.code,row.name].filter(Boolean).join(" · ")}))} onChange=${id=>{if(id&&!ids.includes(id))setAirlines(terminal.terminal,[...ids,id])}} disabled=${duplicates||!matches.some(row=>!ids.includes(row.id))}/>
         ${ids.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>IATA</th><th>Airline</th><th>Customer visibility</th><th></th></tr></thead><tbody>${ids.map(id=>{
@@ -3551,25 +3580,110 @@ function AirportTerminalAirlinesEditor({record,update,records,reviewTerminal}){
     ${orphaned.map(({row,index})=>{const code=text(row?.terminalCode),selected=reviewTerminal===code&&orphaned.find(item=>text(item.row?.terminalCode)===code)?.index===index;return html`<div key=${index} ref=${selected?focus:undefined} tabIndex=${selected?-1:undefined} className="notice warn">${code?"Terminal "+code+" is missing or ambiguous.":"An assignment is missing its terminal identifier."} <button type="button" className="btn small danger" onClick=${()=>write(assignments.filter((_row,i)=>i!==index))}>Clear links</button></div>`})}
   </div>`;
 }
+
+const AIRPORT_GUIDE_ROW_FIELDS = {
+  "details.terminalsJson":"terminal", "details.foodDrinksJson":"venue", "details.lounges":"lounge", "details.airportHotels":"hotel"
+};
+const AIRPORT_SERVICE_ROW_FIELDS = ["foodDrinksJson","lounges","airportHotels"];
+
+function savedGuideRows(value){
+  const parsed=parseStructuredInput(value);
+  return Array.isArray(parsed)?parsed:parsed==null||parsed===""?[]:[parsed];
+}
+function guideRow(value,field){
+  const parsed=parseStructuredInput(value);
+  if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed))return parsed;
+  return {[field]:parsed};
+}
+function airportTerminalOptions(details){
+  const entries=savedGuideRows(details?.terminalsJson).map(value=>guideRow(value,"description"));
+  return entries.filter(row=>text(row.terminal).trim()&&entries.filter(item=>text(item.terminal).trim()===text(row.terminal).trim()).length===1)
+    .map(row=>({value:text(row.terminal).trim(),label:[...new Set([text(row.terminal).trim(),text(row.name).trim()].filter(Boolean))].join(" · ")}));
+}
+function airportTerminalInUse(details,code){
+  if(!code)return false;
+  return (Array.isArray(details.terminalAirlineAssignments)&&details.terminalAirlineAssignments.some(row=>row?.terminalCode===code))||
+    AIRPORT_SERVICE_ROW_FIELDS.some(key=>savedGuideRows(details[key]).some(value=>text(guideRow(value,"description").terminal).trim()===code));
+}
+function AirportGuideRows({field,record,update,records,reviewTerminal}){
+  const details=record.details||{};
+  const terminals=field.path==="details.terminalsJson";
+  const name=field.label;
+  const single=AIRPORT_GUIDE_ROW_FIELDS[field.path];
+  const rows=savedGuideRows(getPath(record,field.path));
+  const currentRows=rows.map(value=>guideRow(value,"description"));
+  const [selected,setSelected]=useState(0);
+  const index=Math.min(selected,Math.max(0,rows.length-1));
+  const row=currentRows[index]||{};
+  const terminalCode=text(row.terminal).trim();
+  const linked=terminals&&airportTerminalInUse(details,terminalCode);
+  const terminalOptions=airportTerminalOptions(details);
+  useEffect(()=>{
+    if(!terminals||reviewTerminal===undefined)return;
+    const match=currentRows.findIndex(item=>text(item.terminal).trim()===reviewTerminal);
+    if(match>=0)setSelected(match);
+  },[terminals,reviewTerminal]);
+  const change=(path,value)=>update(field.path,rows.map((item,i)=>i===index?{...row,[path]:value}:item));
+  const add=()=>{setSelected(rows.length);update(field.path,[...rows,{}])};
+  return html`<section className="smartgroup full ic-record-workspace">
+    <div className="paneltitle"><span>${name}</span><button type="button" className="btn small primary" onClick=${add}>Add ${single}</button></div>
+    ${rows.length?html`<${Field} label=${"Select "+single} type="select" value=${String(index)}
+      options=${currentRows.map((item,i)=>({value:String(i),label:[item.terminal,item.name].filter(Boolean).join(" · ")||`${single} ${i+1}`}))}
+      onChange=${value=>setSelected(Number(value))}/>`:html`<p className="sub">No ${name.toLowerCase()} recorded.</p>`}
+    ${rows.length?html`<div className="smartobject">
+      <div className="formgrid two">
+        ${field.fields.map(input=>{
+          if(terminals&&input.path==="terminal")return html`<${Field} key=${input.path} label=${input.label} value=${row.terminal||""}
+            disabled=${linked} help=${linked?"Move the linked airlines and services before changing this identifier.":undefined} onChange=${value=>change("terminal",value)}/>`;
+          const control=input.path==="terminal"?{...input,options:terminalOptions}:input;
+          return html`<${SchemaScalar} key=${input.path} field=${control} value=${row[input.path]} onChange=${value=>change(input.path,value)} records=${records}/>`;
+        })}
+      </div>
+      <button type="button" className="btn small danger" disabled=${linked} onClick=${()=>update(field.path,rows.filter((item,i)=>i!==index))}>Remove ${single}</button>
+    </div>`:null}
+    ${terminals?html`<${AirportTerminalAirlinesEditor} record=${record} update=${update} records=${records}
+      terminalCode=${terminalCode} reviewTerminal=${reviewTerminal}/>`:null}
+  </section>`;
+}
+const INVENTORY_FIELD_CONDITIONS={
+  "details.hotelPickupAvailable":record=>record.details?.pickupAvailable===true,
+  "details.arrivalHall":record=>Boolean(record.details?.airportId),
+  "details.airportExitNumber":record=>Boolean(record.details?.airportId),
+  "details.accessibleVehicleGuaranteed":record=>record.details?.accessibleVehicleAvailable===true,
+  "details.accessibilityRequestRequired":record=>record.details?.accessibleVehicleAvailable===true,
+  "details.accessibilityNotes":record=>record.details?.accessibleVehicleAvailable===true,
+  "operations.maximumDelayWaitMinutes":record=>record.operations?.delayProtection===true,
+  "operations.returnPickupMethod":record=>record.operations?.roundtripAvailable===true||record.details?.direction==="ROUNDTRIP"
+};
+function showInventoryField(record,path,reviewField){
+  const condition=INVENTORY_FIELD_CONDITIONS[path];
+  const value=getPath(record,path);
+  return !condition||path===reviewField||condition(record)||(value!==undefined&&value!==null&&value!==""&&value!==false);
+}
 function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
-  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path));
+  const focusField=type==="AIRPORT"&&reviewField==="details.terminalAirlineAssignments"?"details.terminalsJson":reviewField;
+  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&showInventoryField(record,field.path,focusField));
   if(section==="details"&&inlineEvidence?.("details.website")&&!fields.some(field=>field.path==="details.website"))fields.push(SF("Official website","details.website","url"));
   const groups=groupedInventoryFields(type,section,fields);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
-  const reviewTopic=groups.find(group=>group.fields.some(field=>field.path===reviewField))?.title;
+  const reviewTopic=groups.find(group=>group.fields.some(field=>field.path===focusField))?.title;
   const [selected,setSelected]=useState(reviewTopic||"");
   useEffect(()=>{if(reviewTopic)setSelected(reviewTopic)},[reviewTopic]);
-  const focus=useInventoryReviewFocus(reviewTerminal===undefined?reviewField:null);
+  const focus=useInventoryReviewFocus(reviewTerminal===undefined?focusField:null);
   const active=groups.find(group=>group.title===selected)||groups[0];
   if(!active)return html`<p className="smartempty">No standard fields for this record type.</p>`;
   return html`<div className="ic-editor-topic">
-    ${groups.length>1?html`<div className="tabs ic-topic-tabs" role="group" aria-label="Information topics">
+    ${groups.length>1?html`<${React.Fragment}><div className="ic-phone-section"><label>Information topic
+      <select className="select" value=${active.title} onChange=${event=>setSelected(event.target.value)}>
+        ${groups.map(group=>html`<option key=${group.title} value=${group.title}>${group.title}</option>`)}
+      </select></label></div><div className="tabs ic-topic-tabs" role="group" aria-label="Information topics">
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
-    </div>`:null}
+    </div><//>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>{const editor=type==="AIRPORT"&&field.path==="details.terminalAirlineAssignments"?html`<${AirportTerminalAirlinesEditor} key=${field.path} record=${record} update=${update} records=${records} reviewTerminal=${field.path===reviewField?reviewTerminal:undefined}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
+      <div className="formgrid three">${active.fields.map(field=>{const editor=type==="AIRPORT"&&Object.hasOwn(AIRPORT_GUIDE_ROW_FIELDS,field.path)
+        ?html`<${AirportGuideRows} key=${field.path} field=${field} record=${record} update=${update} records=${records} reviewTerminal=${field.path===focusField?reviewTerminal:undefined}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
-        :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`;const evidence=inlineEvidence?.(field.path),focused=field.path===reviewField&&reviewTerminal===undefined;return evidence||focused?html`<div key=${field.path} ref=${focused?focus:undefined} tabIndex=${focused?-1:undefined} className=${field.type==="repeat"||field.type==="textarea"||field.path==="details.terminal"?"full":""}>${editor}${evidence}</div>`:editor})}</div>
+        :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`;const evidence=inlineEvidence?.(field.path),focused=field.path===focusField&&reviewTerminal===undefined;return evidence||focused?html`<div key=${field.path} ref=${focused?focus:undefined} tabIndex=${focused?-1:undefined} className=${field.type==="repeat"||field.type==="textarea"||field.path==="details.terminal"?"full":""}>${editor}${evidence}</div>`:editor})}</div>
     </fieldset>
   </div>`;
 }
@@ -4595,7 +4709,10 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   ).map(item=>item.id);
   const moved=draft.reparentChildren??declaredChildren;
 
-  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
+  const airportAliases=rec.entityType==="AIRPORT"
+    ?["iata","icao","wifiInfo","accessibilityInfo","sectionsJson","terminalAirlineAssignments","legacyAirportId"]: [];
+  const airlineAliases=rec.entityType==="AIRLINE"?Object.values(AIRLINE_LEGACY_FIELDS):[];
+  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,"countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","terminalReference","publicDisplay","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel"];
   const commercialKnown=[...knownSectionKeys(rec.entityType,"commercial"),"ruleDraft"];
   const operationsKnown=[...knownSectionKeys(rec.entityType,"operations"),"ruleDraft","bookingAvailable","inventorySalesControlVersion"];
   const setSection=(key,next)=>setDraft(d=>({...d,record:{...d.record,[key]:next}}));
@@ -4650,8 +4767,11 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   }
 
 
-  const canEditOperatingFields=rec.entityType!=="AIRLINE";
-  const tabs=["identity","details","content","media","relations",...(canEditOperatingFields&&!STAFF_REFERENCE_TYPES.has(rec.entityType)?["commercial","operations"]:[]),...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
+  const canEditOperatingFields=rec.entityType!=="AIRLINE"&&!STAFF_REFERENCE_TYPES.has(rec.entityType);
+  const operationalTabs=canEditOperatingFields
+    ?["commercial","operations"].filter(section=>schemaFields(rec.entityType,section).length||Object.keys(rec[section]||{}).length)
+    :[];
+  const tabs=["identity","details","content","media","relations",...operationalTabs,...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
   const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true} mobileRecord=${true}
@@ -5621,13 +5741,12 @@ function Quality({report:q,loading,error,run,openRecord,boot}){
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
       ${loading?html`<p role="status">Checking inventory…</p>`:null}
       ${error?html`<div className="notice bad" role="alert">${error}</div>`:null}
-      ${q?html`<div>
-      <div className="stats">${[["Travel Records",q.counts?.canonical],["Searchable Catalog",q.counts?.searchableCatalog],["Aircraft",q.counts?.aircraft],["Cabins",q.counts?.cabins],["Cabin Views",q.counts?.views]].map(([l,v])=>html`<div className="stat"><span>${l}</span><strong>${v??0}</strong></div>`)}</div>
-      <div className="notice">${q.aircraftSync?.missing?`${q.aircraftSync.missing} aircraft records need attention.`:"Aircraft records are up to date."}</div>
-      </div>`:null}
+      ${q?.aircraftSync?.missing?html`<p className="sub">${q.aircraftSync.missing} aircraft records need attention.</p>`:null}
     </div>
     ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records}/>`:null}
-    ${q?html`<${LanguageReadinessSummary} report=${q.languageReadiness}/>${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>` )}`:null}
+    ${q?html`${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>`)}
+      ${q.languageReadiness?html`<details className="card panel ic-record-expand"><summary>Published language coverage</summary>
+        <${LanguageReadinessSummary} report=${q.languageReadiness}/></details>`:null}`:null}
   </div>`
 }
 
@@ -5801,8 +5920,8 @@ function occupancyResult(room,party){
 function HotelOccupancySimulator({rooms}){
   const [party,setParty]=useState({adults:2,children:0,infants:0,extraBeds:0,cots:0});
   return html`<section className="smartgroup full"><div className="paneltitle">Occupancy simulator</div><small>Checks recorded guest, extra-bed and cot limits. A supplier offer is still required.</small>
-    <div className="formgrid three">${Object.keys(party).map(k=>html`<${Field} label=${prettyKey(k)} type="number" min=${k==="adults"?1:0} step=${1} value=${party[k]} onChange=${v=>setParty(old=>({...old,[k]:v}))}/>`)}</div>
-    <div className="tablewrap"><table className="table"><thead><tr><th>Room</th><th>Assessment</th><th>Reason</th></tr></thead><tbody>${rooms.map(room=>{const r=occupancyResult(room,party);return html`<tr><td>${room.name||room.code||"Unnamed room"}</td><td>${r.state}</td><td>${r.reason}</td></tr>`})}</tbody></table></div>
+    <div className="formgrid three">${Object.keys(party).map(k=>html`<${Field} key=${k} label=${prettyKey(k)} type="number" min=${k==="adults"?1:0} step=${1} value=${party[k]} onChange=${v=>setParty(old=>({...old,[k]:v}))}/>`)}</div>
+    <div className="tablewrap"><table className="table"><thead><tr><th>Room</th><th>Assessment</th><th>Reason</th></tr></thead><tbody>${rooms.map(room=>{const r=occupancyResult(room,party);return html`<tr key=${room.id||room.code}><td>${room.name||room.code||"Unnamed room"}</td><td>${r.state}</td><td>${r.reason}</td></tr>`})}</tbody></table></div>
   </section>`;
 }
 function hotelDistributionReadiness(details={},commercial={}){
@@ -5830,35 +5949,211 @@ function HotelDistributionInspector({record}){
   return html`<div className="smartgroup full"><div className="paneltitle">Distribution readiness</div><small>Configuration check only. Validity dates, occupancy, actual supplier prices and live availability must still be checked on the selected stay.</small>
   ${rows.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Selling configuration</th><th>Physical room</th><th>Mapped channels / rate plans</th><th>Review</th></tr></thead><tbody>${rows.map(r=>html`<tr><td>${r.name}</td><td>${r.room}</td><td>${[...r.channels,...r.plans].join(" · ")||"—"}</td><td>${r.reasons.join("; ")||"Configured — live offer required"}</td></tr>`)}</tbody></table></div>`:html`<small>No selling configurations yet.</small>`}</div>`;
 }
-function HotelRatePlansEditor({record,update}){
-  const details=record.details||{},plans=Array.isArray(record.commercial?.hotelRatePlans)?record.commercial.hotelRatePlans:[];
-  const sells=Array.isArray(details.sellingRooms)?details.sellingRooms:[],channels=Array.isArray(details.channels)?details.channels:[],maps=Array.isArray(details.mappings)?details.mappings:[],prices=Array.isArray(record.commercial?.ruleDraft?.prices)?record.commercial.ruleDraft.prices:[];
+function nextHotelRateCode(plans,sellingRoom){
+  const base=text(sellingRoom.code||sellingRoom.name).toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64)||"ROOM";
+  const used=new Set(plans.map(plan=>text(plan.code).toUpperCase()));
+  let sequence=1;
+  while(used.has(`${base}-R${sequence}`))sequence+=1;
+  return `${base}-R${sequence}`;
+}
+function HotelRatePlansEditor({record,update,sellingRoom}){
+  const details=record.details||{};
+  const plans=Array.isArray(record.commercial?.hotelRatePlans)?record.commercial.hotelRatePlans:[];
+  const sells=Array.isArray(details.sellingRooms)?details.sellingRooms:[];
+  const channels=Array.isArray(details.channels)?details.channels:[];
+  const mappings=Array.isArray(details.mappings)?details.mappings:[];
+  const prices=Array.isArray(record.commercial?.ruleDraft?.prices)?record.commercial.ruleDraft.prices:[];
+  const roomId=sellingRoom&&sellingRoomKey(sellingRoom);
+  const entries=plans.map((plan,index)=>({plan,index})).filter(({plan})=>sellingRoom
+    ?plan.sellingRoomId===roomId:!sells.some(room=>sellingRoomKey(room)===plan.sellingRoomId));
   const save=rows=>update("commercial.hotelRatePlans",rows);
-  const change=(index,patch)=>save(plans.map((row,i)=>i===index?{...row,...patch}:row));
-  return html`<div className="smartgroup full"><div className="paneltitle"><span>Hotel rate plan registry</span><button type="button" className="btn small" onClick=${()=>save([...plans,{code:"",name:"",sellingRoomId:"",channelId:"",board:"UNKNOWN",flexibility:"UNKNOWN",validFrom:"",validTo:"",minStay:null,maxStay:null,priceRuleCode:"",active:false}])}>+ Rate plan</button></div>
-  <div className="notice">Rate plans link existing selling configurations, optional channel mappings and commercial price proposals. The Distribution Matrix owns the supplier room/rate codes; quoted provider prices and booking conditions remain authoritative. Active means active in this registry, not automatically bookable.</div>
-  ${plans.length?plans.map((plan,i)=>{
-    const sell=sells.find(row=>sellingRoomKey(row)===plan.sellingRoomId);
-    const mapping=maps.find(row=>row.roomId===plan.sellingRoomId&&row.channelId===plan.channelId);
-    const options=channels.filter(row=>maps.some(m=>m.roomId===plan.sellingRoomId&&m.channelId===row.id&&m.roomCode&&m.rateCode)).map(row=>({value:row.id,label:[row.provider,row.propId].filter(Boolean).join(" · ")}));
-    return html`<div className="smartobject"><div className="paneltitle"><b>${plan.name||"New rate plan"}</b><button type="button" className="btn small danger" onClick=${()=>save(plans.filter((_,j)=>j!==i))}>Remove</button></div><div className="formgrid three">
-      <${Field} label="Unique rate plan code" value=${plan.code||""} onChange=${v=>change(i,{code:v.toUpperCase()})}/><${Field} label="Rate plan name" value=${plan.name||""} onChange=${v=>change(i,{name:v})}/><${Field} label="Selling configuration" type="select" options=${optionList(sells.filter(row=>sellingRoomKey(row)).map(row=>({value:sellingRoomKey(row),label:row.name||sellingRoomKey(row)})),plan.sellingRoomId)} value=${plan.sellingRoomId||""} onChange=${v=>change(i,{sellingRoomId:v,channelId:""})}/>
-      <${Field} label="Physical room" disabled=${true} value=${(details.rooms||[]).find(row=>[row.id,row.code].includes(sell?.physId))?.name||sell?.physId||""}/>
-      <${Field} label="Distribution channel" type="select" options=${optionList([{value:"",label:"Local / not channel mapped"},...options],plan.channelId)} value=${plan.channelId||""} onChange=${v=>change(i,{channelId:v})}/><${Field} label="Supplier room and rate codes" value=${mapping?[mapping.roomCode,mapping.rateCode].filter(Boolean).join(" / "):""} disabled=${true}/>
-      <${Field} label="Board" type="select" options=${[...BOARD_OPTIONS.map(([code,label])=>({value:code,label})),{value:"UNKNOWN",label:"Unknown"},{value:"OTHER",label:"Other"}]} value=${plan.board||"UNKNOWN"} onChange=${v=>change(i,{board:v})}/><${Field} label="Rate flexibility" type="select" options=${["REFUNDABLE","NON_REFUNDABLE","CONDITIONAL","SUPPLIER_TERMS","UNKNOWN"]} value=${plan.flexibility||"UNKNOWN"} onChange=${v=>change(i,{flexibility:v})}/>
-      <${Field} label="Linked price proposal" type="select" options=${optionList([{value:"",label:"No local price proposal"},...prices.filter(row=>row.code).map(row=>({value:row.code,label:row.code+" · "+(row.currency||"")+" "+(row.sellingPrice??"")}))],plan.priceRuleCode)} value=${plan.priceRuleCode||""} onChange=${v=>change(i,{priceRuleCode:v})}/>
-      <${Field} label="Valid from" type="date" value=${plan.validFrom||""} onChange=${v=>change(i,{validFrom:v})}/><${Field} label="Valid to" type="date" value=${plan.validTo||""} onChange=${v=>change(i,{validTo:v})}/><${Toggle} label="Active in rate plan registry" value=${plan.active===true} onChange=${v=>change(i,{active:v})}/>
-      <${Field} label="Minimum nights" type="number" min=${1} step=${1} value=${plan.minStay??""} onChange=${v=>change(i,{minStay:v})}/><${Field} label="Maximum nights" type="number" min=${1} step=${1} value=${plan.maxStay??""} onChange=${v=>change(i,{maxStay:v})}/>
-    </div></div>`;
-  }):html`<small>No hotel rate plans configured.</small>`}</div>`;
+  const change=(index,patch)=>save(plans.map((plan,i)=>i===index?{...plan,...patch}:plan));
+  const add=()=>save([...plans,{code:nextHotelRateCode(plans,sellingRoom),name:"",sellingRoomId:roomId,channelId:"",
+    board:"UNKNOWN",flexibility:"UNKNOWN",validFrom:"",validTo:"",minStay:null,maxStay:null,priceRuleCode:"",active:false}]);
+  if(!sellingRoom&&!entries.length)return null;
+  const boards=Array.isArray(details.boardOptions)?details.boardOptions:[];
+  const offered=BOARD_OPTIONS.filter(([code])=>boards.includes(code));
+  const boardOptions=[...(offered.length?offered:BOARD_OPTIONS).map(([value,label])=>({value,label})),{value:"UNKNOWN",label:"Unknown"},{value:"OTHER",label:"Other"}];
+  return html`<div className="smartgroup full ic-record-relationships">
+    <div className="paneltitle"><span>${sellingRoom?"Rate plans":"Rate plans needing a selling configuration"}</span>
+      ${roomId?html`<button type="button" className="btn small" onClick=${add}>Add rate plan</button>`:null}</div>
+    ${entries.map(({plan,index})=>{
+      const channelOptions=channels.filter(channel=>channel.id&&channel.active!==false&&mappings.some(row=>
+        row.roomId===plan.sellingRoomId&&row.channelId===channel.id&&text(row.roomCode).trim()&&text(row.rateCode).trim()))
+        .map(channel=>({value:channel.id,label:channelDisplayLabel(channel.provider)}));
+      return html`<details key=${index} className="ic-record-expand" open=${entries.length===1||!plan.name}>
+        <summary>${plan.name||plan.code||"New rate plan"}</summary>
+        <div className="formgrid two">
+          ${!sellingRoom?html`<${Field} label="Selling configuration" type="select" options=${roomLinkOptions(sells,plan.sellingRoomId)}
+            value=${plan.sellingRoomId||""} onChange=${value=>change(index,{sellingRoomId:value,channelId:""})}/>`:null}
+          <${Field} label="Rate plan name" value=${plan.name||""} onChange=${value=>change(index,{name:value})}/>
+          <${Field} label="Rate code" value=${plan.code||""} onChange=${value=>change(index,{code:value.toUpperCase()})}/>
+          <${Field} label="Board" type="select" options=${optionList(boardOptions,plan.board)} value=${plan.board||"UNKNOWN"} onChange=${value=>change(index,{board:value})}/>
+          <${Field} label="Rate flexibility" type="select" options=${optionList(["REFUNDABLE","NON_REFUNDABLE","CONDITIONAL","SUPPLIER_TERMS","UNKNOWN"],plan.flexibility)}
+            value=${plan.flexibility||"UNKNOWN"} onChange=${value=>change(index,{flexibility:value})}/>
+          <${Field} label="Distribution channel" type="select" options=${optionList([{value:"",label:"Local rate"},...channelOptions],plan.channelId)}
+            value=${plan.channelId||""} onChange=${value=>change(index,{channelId:value})}
+            help=${channelOptions.length?undefined:"Add room and rate codes to a channel mapping to connect this rate."}/>
+          <${Field} label="Linked price proposal" type="select" options=${optionList([{value:"",label:"No local price proposal"},...prices.filter(row=>row.code)
+            .map(row=>({value:row.code,label:[row.code,row.currency,row.sellingPrice].filter(value=>value!==undefined&&value!=="").join(" · ")}))],plan.priceRuleCode)}
+            value=${plan.priceRuleCode||""} onChange=${value=>change(index,{priceRuleCode:value})}/>
+          <${Field} label="Valid from" type="date" value=${plan.validFrom||""} onChange=${value=>change(index,{validFrom:value})}/>
+          <${Field} label="Valid to" type="date" value=${plan.validTo||""} onChange=${value=>change(index,{validTo:value})}/>
+          <${Field} label="Minimum nights" type="number" min=${1} step=${1} value=${plan.minStay??""} onChange=${value=>change(index,{minStay:value})}/>
+          <${Field} label="Maximum nights" type="number" min=${1} step=${1} value=${plan.maxStay??""} onChange=${value=>change(index,{maxStay:value})}/>
+          <${Toggle} label="Active rate plan" value=${plan.active===true} onChange=${value=>change(index,{active:value})}/>
+        </div>
+        <button type="button" className="btn small danger" onClick=${()=>save(plans.filter((row,i)=>i!==index))}>Remove rate plan</button>
+      </details>`;
+    })}
+    ${!entries.length?html`<p className="sub">No rate plans for this selling configuration.</p>`:null}
+  </div>`;
 }
 function RoomOccupancyEditor({room,onChange,onLimitChange}){
   const rows=Array.isArray(room.occupancyCombinations)?room.occupancyCombinations:[];
   return html`<div className="smartgroup full"><div className="paneltitle"><span>Permitted occupancy combinations</span><button type="button" className="btn small" onClick=${()=>onChange([...rows,{adults:1,children:0,infants:0,extraBeds:0,cots:0}])}>+ Add combination</button></div><small>Optional verified physical-room constraints. Extra beds and cots do not increase guest capacity.</small>
-  <div className="formgrid two">${[["extraBeds","Maximum extra beds"],["cots","Maximum cots"]].map(([key,label])=>html`<${Field} label=${label} type="number" min=${0} step=${1} value=${room[key]??""} onChange=${v=>onLimitChange(key,v)}/>`)}</div>
-  ${rows.map((row,index)=>html`<div className="formgrid four">${["adults","children","infants","extraBeds","cots"].map(key=>html`<${Field} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
+  <div className="formgrid two">${[["extraBeds","Maximum extra beds"],["cots","Maximum cots"]].map(([key,label])=>html`<${Field} key=${key} label=${label} type="number" min=${0} step=${1} value=${room[key]??""} onChange=${v=>onLimitChange(key,v)}/>`)}</div>
+  ${rows.map((row,index)=>html`<div key=${index} className="formgrid four">${["adults","children","infants","extraBeds","cots"].map(key=>html`<${Field} key=${key} label=${prettyKey(key)} type="number" min=${key==="adults"?1:0} step=${1} value=${row[key]??""} onChange=${v=>onChange(rows.map((old,i)=>i===index?{...old,[key]:v}:old))}/>`)}<button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,i)=>i!==index))}>Remove</button></div>`)}
   </div>`;
 }
+function physicalRoomFor(rooms,reference){
+  if(!reference)return null;
+  const matches=rooms.filter(room=>[room.id,room.code].includes(reference));
+  return matches.length===1?matches[0]:null;
+}
+function hotelProviderPropertyId(details,provider){
+  if(provider==="AMADEUS"&&text(details.amadeusHotelId).trim())return text(details.amadeusHotelId).trim();
+  if(text(details.providerAccommodationProvider).toUpperCase()===provider)return text(details.providerAccommodationId).trim();
+  return "";
+}
+function HotelRoomMappings({record,sellingRoom,catalog,update}){
+  const details=record.details||{};
+  const roomId=sellingRoomKey(sellingRoom);
+  const channels=Array.isArray(details.channels)?details.channels:[];
+  const rows=Array.isArray(details.mappings)?details.mappings:[];
+  const plans=Array.isArray(record.commercial?.hotelRatePlans)?record.commercial.hotelRatePlans:[];
+  const mapped=rows.map((row,index)=>({row,index})).filter(({row})=>row.roomId===roomId);
+  const choices=channels.filter(channel=>channel.id&&channel.active!==false&&!mapped.some(({row})=>row.channelId===channel.id));
+  const write=next=>update("details.mappings",next);
+  const change=(index,field,value)=>write(rows.map((row,i)=>i===index?{...row,[field]:value}:row));
+  return html`<div className="smartgroup full">
+    <div className="paneltitle"><span>Channel mappings</span></div>
+    ${choices.length?html`<${Field} label="Add channel mapping" type="select" value="" options=${choices.map(channel=>({value:channel.id,label:channelDisplayLabel(channel.provider,catalog)}))}
+      onChange=${channelId=>{if(channelId)write([...rows,{roomId,channelId,roomCode:"",rateCode:""}])}}/>`:null}
+    ${mapped.length?mapped.map(({row,index})=>{
+      const channel=channels.find(item=>item.id===row.channelId);
+      const linked=plans.some(plan=>plan.sellingRoomId===roomId&&plan.channelId===row.channelId);
+      return html`<div key=${index} className="smartobject">
+        <div className="paneltitle"><strong>${channel?channelDisplayLabel(channel.provider,catalog):"Missing channel"}</strong>
+          <button type="button" className="btn small danger" disabled=${linked} onClick=${()=>write(rows.filter((entry,i)=>i!==index))}>Remove mapping</button></div>
+        <div className="formgrid two">
+          ${!channel?html`<${Field} label="Relink channel" type="select" value="" options=${choices.map(item=>({value:item.id,label:channelDisplayLabel(item.provider,catalog)}))}
+            onChange=${value=>{if(value)change(index,"channelId",value)}}/>`:null}
+          <${Field} label="Supplier room code" value=${row.roomCode||""} onChange=${value=>change(index,"roomCode",value)}/>
+          <${Field} label="Supplier rate code" value=${row.rateCode||""} onChange=${value=>change(index,"rateCode",value)}/>
+        </div>
+        ${linked?html`<small>Move the linked rate plan before removing this mapping.</small>`:null}
+      </div>`;
+    }):html`<p className="sub">${channels.length?"No channels mapped to this selling configuration.":"Add a property channel in Distribution to map this room."}</p>`}
+  </div>`;
+}
+function HotelRoomWorkspace({record,catalog,update,editDetailRow,editPhysicalRoomCode,appendDetailRow,dropDetailRow,makeId,inlineEvidence}){
+  const details=record.details||{};
+  const rooms=Array.isArray(details.rooms)?details.rooms:[];
+  const sells=Array.isArray(details.sellingRooms)?details.sellingRooms:[];
+  const mappings=Array.isArray(details.mappings)?details.mappings:[];
+  const plans=Array.isArray(record.commercial?.hotelRatePlans)?record.commercial.hotelRatePlans:[];
+  const [selected,setSelected]=useState(0);
+  const [newConfiguration,setNewConfiguration]=useState("");
+  const index=Math.min(selected,Math.max(0,rooms.length-1));
+  const room=rooms[index];
+  const configurations=sells.map((row,i)=>({row,i})).filter(({row})=>room&&physicalRoomFor(rooms,row.physId)===room);
+  const unresolved=sells.map((row,i)=>({row,i})).filter(({row})=>!physicalRoomFor(rooms,row.physId));
+  const orphanMappings=mappings.map((mapping,i)=>({mapping,i})).filter(({mapping})=>!sells.some(item=>sellingRoomKey(item)===mapping.roomId));
+  const edit=(key,value)=>editDetailRow("rooms",index,key,value);
+  const addRoom=(copy={})=>{
+    const base=text(copy.code||"ROOM")+"-COPY";
+    const codes=new Set(rooms.map(item=>text(item.code).toUpperCase()));
+    let code=base,sequence=2;
+    while(codes.has(code.toUpperCase()))code=base+"-"+sequence++;
+    const initial={code:"",name:"",roomType:"",bedType:"",adults:null,children:null,infants:null,maxGuests:null,sizeSqm:null,window:null};
+    setSelected(rooms.length);
+    appendDetailRow("rooms",{...initial,...copy,id:makeId(),code:Object.keys(copy).length?code:""});
+  };
+  const addConfiguration=()=>{
+    const key=room.id||room.code||makeId();
+    const id=makeId();
+    if(!room.id&&!room.code)edit("id",key);
+    setNewConfiguration(id);
+    appendDetailRow("sellingRooms",{id,physId:key,name:room.name||"",priority:100,active:true});
+  };
+  const roomInUse=Boolean(room&&sells.some(item=>item.physId&&[room.id,room.code].includes(item.physId)));
+  const renderSelling=({row,i},showLink=false)=>{
+    const key=sellingRoomKey(row);
+    const used=mappings.some(item=>item.roomId===key)||plans.some(item=>item.sellingRoomId===key);
+    const change=(field,value)=>editDetailRow("sellingRooms",i,field,value);
+    return html`<details className="ic-record-expand" key=${key||i} open=${showLink||configurations.length===1||key===newConfiguration}>
+      <summary>${row.name||"Selling configuration"}</summary>
+      <div className="formgrid two">
+        <${Field} label="Display name" value=${row.name||""} onChange=${value=>change("name",value)}/>
+        <${Field} label="Display order" type="number" min=${0} value=${row.priority??100} onChange=${value=>change("priority",value)}/>
+        <${Toggle} label="Active configuration" value=${row.active!==false} onChange=${value=>change("active",value)}/>
+        ${showLink?html`<${Field} label="Physical room" type="select" options=${physicalRoomOptions(rooms,row.physId)} value=${row.physId||""} onChange=${value=>change("physId",value)}/>`:null}
+      </div>
+      ${!showLink?html`<details className="ic-record-expand">
+        <summary>Move to another room</summary>
+        <${Field} label="Physical room" type="select" options=${physicalRoomOptions(rooms,row.physId)} value=${row.physId||""} onChange=${value=>change("physId",value)}/>
+      </details>`:null}
+      ${used?html`<small>Remove the associated rates and mappings before removing this configuration.</small>`:null}
+      <button type="button" className="btn small danger" disabled=${used} onClick=${()=>dropDetailRow("sellingRooms",i)}>Remove configuration</button>
+      ${key?html`<${React.Fragment}><${HotelRoomMappings} record=${record} sellingRoom=${row} catalog=${catalog} update=${update}/>
+        <${HotelRatePlansEditor} record=${record} sellingRoom=${row} update=${update}/><//>`:null}
+    </details>`;
+  };
+  return html`<div className="card panel ic-record-workspace">
+    ${inlineEvidence("details.rooms")}
+    <div className="paneltitle"><span>Rooms & rates</span><button type="button" className="btn small primary" onClick=${()=>addRoom()}>Add room</button></div>
+    ${room?html`<div className="ic-record-workspace"><${Field} label="Room" type="select" value=${String(index)}
+      options=${rooms.map((item,i)=>({value:String(i),label:[item.code,item.name].filter(Boolean).join(" · ")||"New room"}))}
+      onChange=${value=>setSelected(Number(value))}/>
+      <div className="smartobject">
+        <div className="formgrid two">
+          <${Field} label="Room name" value=${room.name||""} onChange=${value=>edit("name",value)}/>
+          <${Field} label="Room code" value=${room.code||""} onChange=${value=>editPhysicalRoomCode(index,value)}/>
+          <${Field} label="Room type" type="select" options=${optionList(["STANDARD","SUPERIOR","DELUXE","STUDIO","JUNIOR_SUITE","SUITE","APARTMENT","VILLA","FAMILY","DORMITORY","OTHER"],room.roomType)}
+            value=${room.roomType||""} onChange=${value=>edit("roomType",value)}/>
+          <${Field} label="Bed setup" value=${room.bedType||""} onChange=${value=>edit("bedType",value)}/>
+          ${[["adults","Maximum adults",0,1],["children","Maximum children",0,1],["infants","Maximum infants",0,1],
+            ["maxGuests","Maximum total guests",1,1],["sizeSqm","Room size m²",0,0.1]].map(([field,label,min,step])=>
+              html`<${Field} key=${field} label=${label} type="number" min=${min} step=${step} value=${room[field]??""} onChange=${value=>edit(field,value)}/>`)}
+          <${Field} label="Window" type="select" options=${[{value:"",label:"Not recorded"},{value:"YES",label:"Yes"},{value:"NO",label:"No"}]}
+            value=${roomWindow(room)===null?"":roomWindow(room)?"YES":"NO"} onChange=${value=>edit("window",value===""?null:value==="YES")}/>
+          <${Field} label="Room description" type="textarea" full=${true} value=${room.description||""} onChange=${value=>edit("description",value)}/>
+        </div>
+        ${roomWindow(room)===false?html`<small>Confirm that the room description identifies the room as windowless.</small>`:null}
+        <details className="ic-record-expand"><summary>Occupancy combinations and equipment</summary>
+          <${RoomOccupancyEditor} room=${room} onChange=${value=>edit("occupancyCombinations",value)} onLimitChange=${edit}/>
+        </details>
+        <div className="toolbar">
+          <button type="button" className="btn small" onClick=${()=>addRoom(room)}>Duplicate room</button>
+          <button type="button" className="btn small danger" disabled=${roomInUse} onClick=${()=>dropDetailRow("rooms",index)}>Remove room</button>
+        </div>
+        ${roomInUse?html`<small>Move or remove the linked selling configurations before removing this room.</small>`:null}
+      </div>
+      <div className="paneltitle"><span>Selling configurations</span><button className="btn small" type="button" onClick=${addConfiguration}>Add selling configuration</button></div>
+      ${configurations.length?configurations.map(item=>renderSelling(item)):html`<p className="sub">No selling configurations for this room.</p>`}
+      <details className="ic-record-expand"><summary>Test an occupancy combination</summary><${HotelOccupancySimulator} rooms=${[room]}/></details></div>
+    `:html`<p className="sub">Add a physical room to configure how it is sold.</p>`}
+    ${unresolved.length?html`<section><h3>Selling configurations needing a room</h3>${unresolved.map(item=>renderSelling(item,true))}</section>`:null}
+    ${orphanMappings.length?html`<section><h3>Unlinked supplier mappings</h3>${orphanMappings.map(({mapping,i})=>html`<${Field} key=${i}
+      label=${[mapping.roomCode,mapping.rateCode].filter(Boolean).join(" · ")||"Selling configuration"} type="select"
+      options=${roomLinkOptions(sells,mapping.roomId)} value=${mapping.roomId||""} onChange=${roomId=>{
+        if(roomId)update("details.mappings",mappings.map((entry,j)=>i===j?{...entry,roomId}:entry));
+      }}/>`)}</section>`:null}
+    <${HotelRatePlansEditor} record=${record} update=${update}/>
+  </div>`;
+}
+
 function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initialSection,initialField,openRelated,draftStore}){
   const [draft,setDraft]=useState(()=>{
     const next=hydrateHierarchy(bundle,boot.records);
@@ -5876,9 +6171,13 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const focusInput=useInventoryReviewFocus(fieldFocus);
   const point=path=>path&&fieldFocus===path?{ref:focusInput,tabIndex:-1}:{};
   const inlineEvidence=path=>(boot.verificationFields?.HOTEL||[]).includes(path)?html`<${InlineVerification} record=${draft.record} baseline=${savedRecord.current} path=${path} value=${verification} onChange=${setVerification} canRecordConflict=${boot.evidenceConflictActions===true} focused=${path===fieldFocus}/>`:null;
-  function locate(issue){setFieldFocus(issue.fieldPath);setEvidenceFocus(issue.fieldPath);setTab(issue.section)}
+  function locate(issue){
+    setFieldFocus(issue.fieldPath);
+    setEvidenceFocus(issue.fieldPath);
+    setTab(["commercial.hotelRatePlans","details.mappings"].includes(issue.fieldPath)?"ROOMS":issue.section);
+  }
 
-  const [tab,setTab]=useState(initialSection||"MASTER");
+  const [tab,setTab]=useState(initialField==="commercial.hotelRatePlans"||initialField==="details.mappings"?"ROOMS":initialSection||"MASTER");
   const [lang,setLang]=useState("SV");
   const [translationBusy,setTranslationBusy]=useState(false);
   const [translationReview,setTranslationReview]=useState({});
@@ -5891,8 +6190,6 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   const rec=draft.record;
   const d=rec.details||{};
   const catalog=draft.catalog||{};
-  const rooms=Array.isArray(d.rooms)?d.rooms:[];
-  const sells=Array.isArray(d.sellingRooms)?d.sellingRooms:[];
   const channels=Array.isArray(d.channels)?d.channels:[];
   const mappings=Array.isArray(d.mappings)?d.mappings:[];
   const facilities=Array.isArray(d.facilities)?d.facilities:[];
@@ -5980,7 +6277,6 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     }catch(error){setToast(error?.message||"Language generation could not be completed.",true)}
     finally{setBusy("");setTranslationBusy(false)}
   }
-  function editRoomOccupancy(index,field,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details.rooms)?next.record.details.rooms:[];next.record.details.rooms=rows.map((r,i)=>i===index?{...r,[field]:value}:r);return next})}
   function editDetailRow(key,index,name,value){setDraft(old=>{const next=clone(old);const rows=Array.isArray(next.record.details?.[key])?next.record.details[key]:[];next.record.details[key]=rows.map((v,i)=>i===index?{...v,[name]:value}:v);return next})}
   function editPhysicalRoomCode(index,code){
     setDraft(old=>({...old,record:{...old.record,details:renamePhysicalRoom(old.record.details,index,code,newId)}}));
@@ -5988,7 +6284,6 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
   function appendDetailRow(key,row){setDetails(key,[...(Array.isArray(d[key])?d[key]:[]),row])}
   function dropDetailRow(key,index){setDetails(key,(Array.isArray(d[key])?d[key]:[]).filter((_,i)=>i!==index))}
   function newId(){return (typeof crypto!=="undefined"&&crypto.randomUUID)?crypto.randomUUID():`PD-${Date.now()}-${Math.random().toString(36).slice(2,12)}`}
-  function updateMap(roomId,channelId,key,value){const i=mappings.findIndex(x=>x.roomId===roomId&&x.channelId===channelId);const newMap=i<0?{roomId,channelId,roomCode:"",rateCode:"",[key]:value}:{...mappings[i],[key]:value};setDetails("mappings",i<0?[...mappings,newMap]:mappings.map((x,j)=>i===j?newMap:x))}
   const dirty=Boolean(verification)||JSON.stringify(draft)!==JSON.stringify(savedDraft.current)||Object.values(translationReview).some(Boolean);
   async function archiveProperty(){
     if(!rec.id||rec.status==="ARCHIVED")return;
@@ -6108,32 +6403,35 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       <div className="formgrid three"><${Toggle} label="Active" value=${rec.active!==false} onChange=${v=>update("active",v)}/><${Field} label="Customer visibility" value=${rec.status==="PUBLISHED"&&rec.customerVisible===true?"Published":"Hidden"} disabled=${true}/><${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/></div>
     </${PDSection}>
   </div>`;
-  const renderRooms=()=>html`<div className="card panel">${inlineEvidence("details.rooms")}
-    <${HotelOccupancySimulator} rooms=${rooms}/>
-    <div className="paneltitle"><span>Physical Inventory (Constraints)</span><button className="btn primary small" onClick=${()=>appendDetailRow("rooms",{id:newId(),code:"",name:"",roomType:"",bedType:"",adults:null,children:null,infants:null,maxGuests:null,sizeSqm:null,window:null})}>+ NEW PHY ROOM</button></div>
-    <div className="tablewrap"><table className="table"><thead><tr><th>INT Code</th><th>Bedding</th><th>ADT</th><th>CHD</th><th>INF</th><th>CAP</th><th>SQM</th><th>WIN</th><th>Actions</th></tr></thead><tbody>
-      ${rooms.length?rooms.map((r,i)=>html`<tr><td><input className="input" value=${r.code||""} onInput=${e=>editPhysicalRoomCode(i,e.target.value)} placeholder="STD-TWN"/></td><td><input className="input" value=${r.bedType||""} onInput=${e=>editDetailRow("rooms",i,"bedType",e.target.value)} placeholder="e.g. 2 twin beds"/></td><td><input className="input" type="number" style=${{width:"56px"}} min="0" step="1" value=${r.adults??""} onInput=${e=>editRoomOccupancy(i,"adults",numOrNull(e.target.value))}/></td><td><input className="input" type="number" style=${{width:"56px"}} min="0" step="1" value=${r.children??""} onInput=${e=>editRoomOccupancy(i,"children",numOrNull(e.target.value))}/></td><td><input aria-label="Maximum infants" className="input" type="number" min="0" step="1" style=${{width:"56px"}} value=${r.infants??""} onInput=${e=>editRoomOccupancy(i,"infants",numOrNull(e.target.value))}/></td><td><input aria-label="Maximum total occupants" className="input" type="number" min="1" step="1" style=${{width:"64px"}} value=${r.maxGuests??""} onInput=${e=>editRoomOccupancy(i,"maxGuests",numOrNull(e.target.value))}/></td><td><input aria-label="Room size in square meters" className="input" type="number" min="0" step="0.1" style=${{width:"80px"}} value=${r.sizeSqm??""} onInput=${e=>editDetailRow("rooms",i,"sizeSqm",numOrNull(e.target.value))}/></td><td><select className="select" value=${roomWindow(r)===null?"":roomWindow(r)?"YES":"NO"} onChange=${e=>editDetailRow("rooms",i,"window",e.target.value===""?null:e.target.value==="YES")}><option value="">—</option><option value="YES">YES</option><option value="NO">NO</option></select></td><td><div className="pd-flex"><button className="btn small" onClick=${()=>appendDetailRow("rooms",{...r,id:newId(),code:`${r.code||"ROOM"}-COPY`})}>CLONE</button><button className="btn small danger" onClick=${()=>dropDetailRow("rooms",i)}>DROP</button></div></td></tr>`):html`<tr><td colSpan="9"><div className="empty">No physical room definitions.</div></td></tr>`}
-    </tbody></table></div>
-    ${rooms.map((room,i)=>html`<div className="smartobject" style=${{marginTop:"10px"}}><div className="sectiontitle">${room.code||`Room ${i+1}`} · Guest-facing details</div><div className="formgrid"><${PDField} label="Room Name" value=${room.name||""} onChange=${v=>editDetailRow("rooms",i,"name",v)}/><${PDField} label="Room Type" type="select" options=${optionList(["STANDARD","SUPERIOR","DELUXE","STUDIO","JUNIOR_SUITE","SUITE","APARTMENT","VILLA","FAMILY","DORMITORY","OTHER"],room.roomType)} value=${room.roomType||""} onChange=${v=>editDetailRow("rooms",i,"roomType",v)}/><${PDField} label="Room Description" type="textarea" value=${room.description||""} onChange=${v=>editDetailRow("rooms",i,"description",v)}/></div><${RoomOccupancyEditor} room=${room} onChange=${v=>editDetailRow("rooms",i,"occupancyCombinations",v)} onLimitChange=${(key,value)=>editDetailRow("rooms",i,key,value)}/></div>`)}
-    ${rooms.some(r=>roomWindow(r)===false)?html`<div className="notice warn">Windowless rooms require accurate customer-facing description. Check the stored room descriptions before publishing.</div>`:null}
-    <div className="paneltitle pd-module-title"><span>Selling Configurations (Marketing)</span><button className="btn primary small" onClick=${()=>appendDetailRow("sellingRooms",{id:newId(),physId:"",name:"",priority:100,active:true})}>+ NEW SELL PKG</button></div>
-    <div className="tablewrap"><table className="table"><thead><tr><th>Physical Link</th><th>Display Name</th><th>Priority</th><th>Active</th><th>Action</th></tr></thead><tbody>
-      ${sells.length?sells.map((r,i)=>html`<tr><td><select className="select" aria-label="Physical Link" value=${r.physId||""} onChange=${e=>editDetailRow("sellingRooms",i,"physId",e.target.value)}>${physicalRoomOptions(rooms,r.physId).map(option=>html`<option value=${option.value} disabled=${option.disabled===true}>${option.label}</option>`)}</select></td><td><input className="input" value=${r.name||""} onInput=${e=>editDetailRow("sellingRooms",i,"name",e.target.value)}/></td><td><input className="input" type="number" style=${{width:"76px"}} value=${r.priority??100} onInput=${e=>editDetailRow("sellingRooms",i,"priority",numOrNull(e.target.value))}/></td><td><select className="select" value=${r.active!==false?"YES":"NO"} onChange=${e=>editDetailRow("sellingRooms",i,"active",e.target.value==="YES")}><option>YES</option><option>NO</option></select></td><td><button className="btn small danger" onClick=${()=>{dropDetailRow("sellingRooms",i);setDetails("mappings",mappings.filter(x=>x.roomId!==r.id))}}>DROP</button></td></tr>`):html`<tr><td colSpan="5"><div className="empty">No selling packages defined.</div></td></tr>`}
-    </tbody></table></div><div className="pd-muted">Configure rooms and selling packages. Availability is managed separately.</div>
-  </div>`;
-  const renderChannels=()=>html`<div className="card panel" ...${point(fieldFocus)}>
+  const renderRooms=()=>html`<${HotelRoomWorkspace} record=${rec} catalog=${catalog} update=${update} editDetailRow=${editDetailRow}
+    editPhysicalRoomCode=${editPhysicalRoomCode} appendDetailRow=${appendDetailRow} dropDetailRow=${dropDetailRow} makeId=${newId} inlineEvidence=${inlineEvidence}/>`;
+  const renderChannels=()=>html`<div className="card panel ic-record-workspace" ...${point(fieldFocus)}>
     <${HotelDistributionInspector} record=${rec}/>
-    <${CommercialRuleDraftEditor} record=${rec} update=${update} records=${boot.records||[]}/>
-    <div className="paneltitle"><span>Property Channels</span><button className="btn primary small" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:"",active:true})}>+ ADD CHANNEL</button></div>
-    <div className="tablewrap"><table className="table"><thead><tr><th>Channel</th><th>Property ID</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-      ${channels.length?channels.map((r,i)=>html`<tr><td><select className="select" value=${r.provider||""} onChange=${e=>editDetailRow("channels",i,"provider",e.target.value)}><option value="AMADEUS">ALTEA</option><option value="DUFFEL">Supplier channel 1</option><option value="HOTELBEDS">Supplier channel 2</option></select></td><td><input className="input" value=${r.propId||""} onInput=${e=>editDetailRow("channels",i,"propId",e.target.value)}/></td><td><select className="select" value=${r.active!==false?"YES":"NO"} onChange=${e=>editDetailRow("channels",i,"active",e.target.value==="YES")}><option>YES</option><option>NO</option></select></td><td><button className="btn small danger" onClick=${()=>{dropDetailRow("channels",i);setDetails("mappings",mappings.filter(x=>x.channelId!==r.id))}}>DROP</button></td></tr>`):html`<tr><td colSpan="4"><div className="empty">No channel identifiers recorded.</div></td></tr>`}
-    </tbody></table></div>
-    <div className="paneltitle pd-module-title">Distribution Matrix</div>
-    <div className="notice">Enter the room and rate codes for each channel.</div>
-    <div className="tablewrap pd-scroll"><table className="table"><thead><tr><th style=${{minWidth:"200px"}}>Selling Package</th>${channels.map(c=>html`<th>${channelDisplayLabel(c.provider,catalog)}<div className="pd-muted">${c.propId||"No ID"}</div></th>`)}</tr></thead><tbody>
-      ${sells.length?sells.map(s=>html`<tr><td><b>${s.name||"Unnamed package"}</b></td>${channels.map(c=>{const m=mappings.find(x=>x.roomId===s.id&&x.channelId===c.id)||{};return html`<td className=${`matrix-cell ${!m.roomCode?"matrix-missing":""}`}><div className="pd-flex" style=${{flexWrap:"nowrap"}}><input className="matrix-input" value=${m.roomCode||""} placeholder="RM CD" aria-label=${`${s.name} ${channelDisplayLabel(c.provider,catalog)} room code`} onInput=${e=>updateMap(s.id,c.id,"roomCode",e.target.value)}/><input className="matrix-input" value=${m.rateCode||""} placeholder="RT CD" aria-label=${`${s.name} ${channelDisplayLabel(c.provider,catalog)} rate code`} onInput=${e=>updateMap(s.id,c.id,"rateCode",e.target.value)}/></div></td>`})}</tr>`):html`<tr><td colSpan=${channels.length+1}><div className="empty">Matrix requires selling packages.</div></td></tr>`}
-    </tbody></table></div>
-    <${HotelRatePlansEditor} record=${rec} update=${update}/>
+    <div className="paneltitle"><span>Property channels</span>
+      <button className="btn primary small" type="button" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:hotelProviderPropertyId(d,"AMADEUS"),active:true})}>Add channel</button></div>
+    ${channels.length?channels.map((channel,index)=>{
+      const used=mappings.some(mapping=>mapping.channelId===channel.id)||(rec.commercial?.hotelRatePlans||[]).some(plan=>plan.channelId===channel.id);
+      const change=(field,value)=>editDetailRow("channels",index,field,value);
+      const imported=hotelProviderPropertyId(d,channel.provider);
+      return html`<div key=${channel.id||index} className="smartobject">
+        <div className="formgrid two">
+          <${Field} label="Channel" type="select" disabled=${used} value=${channel.provider||""} options=${optionList(
+            ["AMADEUS","DUFFEL","HOTELBEDS"].map(provider=>({value:provider,label:channelDisplayLabel(provider,catalog)})),channel.provider)}
+            onChange=${provider=>{setDetails("channels",channels.map((row,i)=>i===index?{...row,provider,propId:hotelProviderPropertyId(d,provider)}:row))}}/>
+          <${Field} label="Supplier property ID" value=${channel.propId||""} onChange=${value=>change("propId",value)}/>
+          <${Toggle} label="Active channel" value=${channel.active!==false} onChange=${value=>change("active",value)}/>
+        </div>
+        <div className="toolbar">
+          ${imported&&imported!==channel.propId?html`<button type="button" className="btn small" onClick=${()=>change("propId",imported)}>Use saved supplier ID</button>`:null}
+          <button type="button" className="btn small danger" disabled=${used} onClick=${()=>dropDetailRow("channels",index)}>Remove channel</button>
+          ${used?html`<small>Move its rates and mappings before changing the channel.</small>`:null}
+        </div>
+      </div>`;
+    }):html`<p className="sub">No channels configured.</p>`}
+    <button type="button" className="btn small" onClick=${()=>setTab("ROOMS")}>Open room mappings and rates</button>
+    <details className="ic-record-expand"><summary>Commercial price proposals</summary>
+      <${CommercialRuleDraftEditor} record=${rec} update=${update} records=${boot.records||[]}/>
+    </details>
   </div>`;
   const renderCms=()=>html`<div className="card panel">
     <div className="paneltitle">Multilingual Content</div><${TranslationCoverage} rows=${draft.localizedContent} languages=${languages} lang=${lang} onSelect=${setLang} onReview=${()=>{if(!confirm("Confirm that the populated translated fields were reviewed against the current English text?"))return;setDraft(old=>({...old,localizedContent:recordTranslationReview(old.localizedContent,lang)}));setTranslationReview(old=>({...old,[lang]:false}))}}/>
@@ -6188,8 +6486,8 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     <${InventoryStoredDraft} enabled=${boot.staffDraftRecovery===true} draft=${draft} baseline=${savedDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
     <${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
-    <div className="ic-phone-section"><label>Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}>${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<option key=${id} value=${id}>${label}</option>`)}</select></label></div>
-    <div className="tabs ic-property-tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & occupancy"],["CHANNELS","Channels & rates"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
+    <div className="ic-phone-section"><label>Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}>${[["MASTER","Stay & location"],["ROOMS","Rooms & rates"],["CHANNELS","Distribution"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<option key=${id} value=${id}>${label}</option>`)}</select></label></div>
+    <div className="tabs ic-property-tabs">${[["MASTER","Stay & location"],["ROOMS","Rooms & rates"],["CHANNELS","Distribution"],["CMS","Content & media"],["AUDIT","Review history"],["PREVIEW","Preview"]].map(([id,label])=>html`<button className=${`tab ${tab===id?"active":""}`} onClick=${()=>setTab(id)}>${label}</button>`)}</div>
     <div className="property-body">${tab==="MASTER"?renderMaster():tab==="ROOMS"?renderRooms():tab==="CHANNELS"?renderChannels():tab==="CMS"?renderCms():tab==="PREVIEW"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} hotelRenderer=${boot.hotelRendererPreview===true}/>`:renderAudit()}</div>
   </div>`;
 }
@@ -6271,17 +6569,18 @@ function InventoryAttention({report,loading,error,run,openQuality,openRecord}){
   const checked=report?.generatedAt?new Date(report.generatedAt):null;
   const size=12,pages=Math.max(1,Math.ceil(issues.length/size)),current=Math.min(page,pages);
   return html`<section className="card panel">
-    <div className="paneltitle"><span>Action required</span><div className="toolbar">
+    <div className="paneltitle"><span>Needs attention</span><div className="toolbar">
       <button className="btn small" type="button" disabled=${loading} onClick=${run}>Run checks</button>
       <button className="btn small" type="button" onClick=${openQuality}>Open Publishing & QA</button>
     </div></div>
     ${loading?html`<p role="status">Checking inventory…</p>`:null}
     ${error?html`<div role="alert" className="notice bad">${error}</div>`:null}
-    ${report?html`<div className="ic-attention-summary">${CONTROL_CENTER_FILTERS.map(([key,label])=>{
-      const rows=report.issues?.[key];
-      return html`<button key=${key} type="button" className="btn ic-attention-filter" aria-pressed=${filter===key} disabled=${!Array.isArray(rows)} onClick=${()=>{setFilter(filter===key?"":key);setPage(1)}}><b>${Array.isArray(rows)?rows.length:"—"}</b><span>${label}</span></button>`;
-    })}</div>`:null}
-    ${report?html`<p className="sub">${selected?.[1]||"All findings"} · ${issues.length}${checked&&!Number.isNaN(checked.getTime())?` · Checked ${checked.toLocaleString()}`:""}${filter?html` <button type="button" className="btn small" onClick=${()=>{setFilter("");setPage(1)}}>Clear filter</button>`:null}</p>`:null}
+    ${report?html`<div className="toolbar ic-attention-controls">
+      <${Field} label="Show findings" type="select" value=${filter} options=${[{value:"",label:"All findings"},...CONTROL_CENTER_FILTERS
+        .filter(([key])=>Array.isArray(report.issues?.[key])).map(([value,label])=>({value,label}))]}
+        onChange=${value=>{setFilter(value);setPage(1)}}/>
+      ${checked&&!Number.isNaN(checked.getTime())?html`<small>Checked ${checked.toLocaleString()}</small>`:null}
+    </div>`:null}
     ${issues.length?html`<ul className="ic-worklist">${issues.slice((current-1)*size,current*size).map(({group,row})=>html`<li key=${[group.title,row.id,row.fieldPath,row.terminalCode,row.issue].join(":")}>
       <button type="button" className="ic-worklist-button" onClick=${()=>openInventoryIssue(group,row,openRecord)}>
         <span><strong>${row.name||row.code||row.aircraftCode||"Inventory record"}</strong><small>${row.issue||group.title}</small></span><span>Review</span>
@@ -6292,9 +6591,9 @@ function InventoryAttention({report,loading,error,run,openQuality,openRecord}){
 
 function Overview({boot,workflow}){
   return html`<div className="grid">
+    <${InventoryFinder} boot=${boot} query=${workflow.query} setQuery=${workflow.setQuery} openRecord=${workflow.openRecord}/>
     <${InventoryAttention} report=${workflow.report} loading=${workflow.loading} error=${workflow.error}
       run=${workflow.run} openQuality=${workflow.openQuality} openRecord=${workflow.openRecord}/>
-    <${InventoryFinder} boot=${boot} query=${workflow.query} setQuery=${workflow.setQuery} openRecord=${workflow.openRecord}/>
   </div>`;
 }
 
@@ -6362,7 +6661,7 @@ function App(){
     return qualityRequest.current;
   }
   useEffect(()=>{
-    if((view==="quality"||view==="overview")&&boot&&!quality.report)runQuality();
+    if(view==="quality"&&boot&&!quality.report)runQuality();
   },[view,Boolean(boot)]);
   useEffect(()=>{
     if(mainScrollRef.current)mainScrollRef.current.scrollTop=0;
