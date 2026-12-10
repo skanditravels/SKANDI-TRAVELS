@@ -93,11 +93,11 @@ export function hotelDistributionFindings(details={},commercial={},today=new Dat
       return matches.length===1&&text(matches[0].roomCode)&&text(matches[0].rateCode);
     }).map(channel=>channel.id));
     if(!channelIds.size){
-      issues.push({fieldPath:"details.mappings",section:"CHANNELS",issue:name+" has no complete active room and rate mapping."});
+      issues.push({fieldPath:"details.mappings",section:"ROOMS",issue:name+" has no complete active room and rate mapping."});
     }else if(!plans.some(plan=>plan?.active===true&&plan.sellingRoomId===roomKey(sell)&&channelIds.has(plan.channelId)&&
       (!plan.validFrom||plan.validFrom<=today)&&(!plan.validTo||plan.validTo>=today)&&
       text(plan.board)&&plan.board!=="UNKNOWN"&&text(plan.flexibility)&&plan.flexibility!=="UNKNOWN")){
-      issues.push({fieldPath:"commercial.hotelRatePlans",section:"CHANNELS",issue:name+" has no current mapped rate with confirmed board and terms."});
+      issues.push({fieldPath:"commercial.hotelRatePlans",section:"ROOMS",issue:name+" has no current mapped rate with confirmed board and terms."});
     }
   }
   return issues;

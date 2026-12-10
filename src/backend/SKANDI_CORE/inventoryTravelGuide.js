@@ -12,22 +12,61 @@ export function airportGuideRows(value){
   return Array.isArray(parsed)?parsed.map(parseGuideValue):parsed;
 }
 export const AIRPORT_ARRAY_GUIDES=["terminalsJson","runwaysJson","transportJson","foodDrinksJson","lostFoundJson","quickFactsJson","sourceUrlsJson"];
+export const AIRPORT_SERVICE_ALIASES={wifi:"wifiInfo",accessibility:"accessibilityInfo"};
+const AIRPORT_TEXT_GUIDES=["lounges","airportHotels"];
+const AIRPORT_TERMINAL_SERVICES=["foodDrinksJson",...AIRPORT_TEXT_GUIDES];
+
+export function airportServiceDetails(value={}){
+  const details={...obj(value)};
+  for(const [key,alias] of Object.entries(AIRPORT_SERVICE_ALIASES)){
+    if(!own(details,key)&&present(details[alias]))details[key]=details[alias];
+  }
+  return details;
+}
+
 export function airportGuideDetails(row={}){
-  const details={...obj(row.inventory_details)};
+  const details=airportServiceDetails(row.inventory_details);
   for(const key of AIRPORT_ARRAY_GUIDES)if(!own(details,key)&&row[key]!=null)details[key]=airportGuideRows(row[key]);
+  for(const key of AIRPORT_TEXT_GUIDES)if(!own(details,key)&&row[key]!=null)details[key]=parseGuideValue(row[key]);
   if(!own(details,"contactUrl")&&row.contactUrl!=null)details.contactUrl=row.contactUrl;
   return details;
 }
 export function airportGuidePatch(details={},existing={}){
   const patch={},old=airportGuideDetails(existing);
+  validateAirportServiceTerminals({...old,...details},old);
   for(const key of AIRPORT_ARRAY_GUIDES){
     if(!own(details,key)||JSON.stringify(airportGuideRows(details[key]))===JSON.stringify(airportGuideRows(old[key])))continue;
     const rows=airportGuideRows(details[key]);
     if(!Array.isArray(rows))throw new Error("Airport guide lists must contain individual entries.");
     patch[key]=rows.map(row=>typeof row==="string"?row:JSON.stringify(row));
   }
+  for(const key of AIRPORT_TEXT_GUIDES){
+    if(!own(details,key)||JSON.stringify(parseGuideValue(details[key]))===JSON.stringify(parseGuideValue(old[key])))continue;
+    patch[key]=details[key]==null?null:typeof details[key]==="string"?details[key]:JSON.stringify(details[key]);
+  }
   if(own(details,"contactUrl")&&details.contactUrl!==old.contactUrl)patch.contactUrl=details.contactUrl||null;
   return patch;
+}
+
+function airportServiceRows(value){
+  const parsed=airportGuideRows(value);
+  if(Array.isArray(parsed))return parsed;
+  return parsed&&typeof parsed==="object"?[parsed]:[];
+}
+
+function validateAirportServiceTerminals(details,old){
+  const terminals=new Set(terminalChoices({inventory_details:details}).map(row=>row.code));
+  const previous=new Set(terminalChoices({inventory_details:old}).map(row=>row.code));
+  for(const key of AIRPORT_TERMINAL_SERVICES){
+    const saved=airportServiceRows(old[key]);
+    for(const [index,row] of airportServiceRows(details[key]).entries()){
+      const terminal=typeof row?.terminal==="string"?row.terminal.trim():"";
+      if(!terminal||terminals.has(terminal))continue;
+      const previouslyUnresolved=!previous.has(terminal)&&
+        (saved[index]?.terminal===row.terminal||saved.some(item=>JSON.stringify(item)===JSON.stringify(row)));
+      if(!previouslyUnresolved)throw new Error("Choose an existing airport terminal for each linked service before saving.");
+    }
+  }
 }
 const BAG_KEYS=["under_seat_bag","overhead_carry_on","checked_bag"];
 const ALIASES={under_seat_bag:"underSeatBag",overhead_carry_on:"overheadCarryOn",checked_bag:"checkedBag"};

@@ -11,7 +11,7 @@
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand } from "public/inventoryMedia";
-import { publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { airportServiceDetails, publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
 
 const ACTIVE = "eq.true";
 const PUBLISHED = "eq.PUBLISHED";
@@ -319,7 +319,7 @@ export async function applyInventoryAuthorityToBaggageCore(payload){
 }
 
 function projectAirport(item = {}, row = {}) {
-  const d = obj(structured(row.inventory_details, {}));
+  const d = airportServiceDetails(structured(row.inventory_details, {}));
   const sections = canonicalSections(d);
   const hero = mediaUrl(row, ["HERO", "PRIMARY", "CARD"]);
   const brand = referenceInventoryBrand(row);
