@@ -123,9 +123,9 @@ export function keepInventorySaleState(record, previous) {
     const changedRoute = ["airportId", "airportIata", "direction", "areaId", "destinationId", "meetingPoint", "vehicleCapacity", "timezone", "terminal", "terminalReference",
       "durationMinutes", "languages", "tourType", "meetingLocation", "startLocation", "vendorTicketId"].some(key => differs(details[key],prior[key]));
     const changedAuthority = record.source !== previous.source ||
-      differs(record.sourceReference, previous.source_reference) ||
-      record.parentEntityId !== previous.parent_entity_id ||
-      differs(record.supplierEntityId,previous.supplier_entity_id) ||
+      text(record.sourceReference) !== text(previous.source_reference) ||
+      text(record.parentEntityId) !== text(previous.parent_entity_id) ||
+      text(record.supplierEntityId) !== text(previous.supplier_entity_id) ||
       ["currency","priceBasis","publicPrice","adultPrice","childPrice","infantPrice","ruleDraft"].some(key => differs(record.commercial?.[key],previous.commercial?.[key])) ||
       ["ruleDraft","bookingCutoff","bookingCutoffHours","cancellationRule","amendmentRule","minimumParticipants","maximumParticipants"].some(key => differs(operations[key],current[key]));
     const remainsPublished = record.status === "PUBLISHED" && record.active === true && record.customerVisible === true && record.alteaVisible !== false;
