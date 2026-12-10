@@ -257,7 +257,7 @@ function portalApps(auth) {
 // Uniform Control is a separate administrative grant, not employee Uniform Center.
 // Normalize legacy permission spelling without using a map callback's index as a length.
 function canAccessUniformControl(session = {}) {
-  const normalize = values => new Set(stringArray(values).map(value => lower(value, 100).replace(/[\\s_]+/g, "-")));
+  const normalize = values => new Set(stringArray(values).map(value => lower(value, 100).replace(/[\s_]+/g, "-")));
   const allowed = normalize(session.allowedApps), keys = normalize(session.permissionKeys), groups = normalize(session.permissionGroups);
   const role = upper(session.accessRole || session.accessRoleCode, 80);
   if (role === "UNIFORM_MANAGER" || PRIVILEGED_ACCESS_ROLES.has(role) || session.isSystemAdmin === true ||
