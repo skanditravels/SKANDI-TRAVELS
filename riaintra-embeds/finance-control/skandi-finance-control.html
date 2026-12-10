@@ -15,7 +15,7 @@
         <div class="sk-menu-sep"></div><button class="sk-menu-item" type="button" data-action="logout"><span>Logout</span><span class="sk-menu-shortcut">HOME</span></button>
       </div></div>
       <div class="sk-menu"><button class="sk-menu-button" type="button">FINANCE</button><div class="sk-menu-dropdown">
-        <button class="sk-menu-item" data-view="home">Finance Home</button><button class="sk-menu-item" data-view="pnl">Corporate P&L</button><button class="sk-menu-item" data-view="journal">Universal Journal</button><button class="sk-menu-item" data-view="costcenters">Cost Centers</button>
+        <button class="sk-menu-item" data-view="home">Finance Home</button><button class="sk-menu-item" data-view="pnl">Corporate P&L</button><button class="sk-menu-item" data-view="agreements">Legal &amp; Agreements</button><button class="sk-menu-item" data-view="journal">Universal Journal</button><button class="sk-menu-item" data-view="costcenters">Cost Centers</button>
       </div></div>
       <div class="sk-menu"><button class="sk-menu-button" type="button">OPERATIONS</button><div class="sk-menu-dropdown">
         <button class="sk-menu-item" data-view="expenses">Expense Reports</button><button class="sk-menu-item" data-view="purchases">Purchase Tracker</button><button class="sk-menu-item" data-view="invoices">Invoice Studio</button><button class="sk-menu-item" data-view="payments">Bank / Payments</button>
@@ -46,6 +46,7 @@
     <button class="nav-btn" data-view="costcenters"><span class="nav-icon">▣</span><span class="nav-label">Cost Centers</span></button>
     <button class="nav-btn" data-view="payrollsettings"><span class="nav-icon">▣</span><span class="nav-label">Payroll Finance Settings</span></button>
     <button class="nav-btn" data-view="taxcurrency"><span class="nav-icon">▣</span><span class="nav-label">Tax / Currency / Benefits</span></button>
+    <button class="nav-btn" data-view="agreements"><span class="nav-icon">▣</span><span class="nav-label">Legal &amp; Agreements</span></button>
     <button class="nav-btn" data-view="approvals"><span class="nav-icon">▣</span><span class="nav-label">Approvals / Policies</span></button>
     <div class="nav-title">Oversight</div>
     <button class="nav-btn" data-view="integrations"><span class="nav-icon">▣</span><span class="nav-label">Data Intake</span></button>
@@ -56,10 +57,10 @@
     <div class="topline">
       <button class="btn mobile-menu-btn" id="mobileMenuBtn" type="button" aria-controls="sidebar" aria-expanded="false">☰ Menu</button>
       <div class="brand">
-  <img src="https://static.wixstatic.com/media/394052_cd31153a91694b14a27c5f756f8089bd~mv2.png" alt="SKANDI" style="height: 20px;">
+  
   Corporate Finance Control
 </div>
-      <div class="sub" id="pageContext">Corporate finance settings, P&L, invoices, expenses, payroll financial rules</div>
+      <div class="sub" id="pageContext">Enterprise financial governance, reconciliation and compliance</div>
       <div class="actions">
         <button class="btn" data-action="print">Print</button>
         <button class="btn primary" data-action="refresh">Refresh Data</button>
@@ -86,6 +87,7 @@
       <section class="view" id="view-payrollsettings"></section>
       <section class="view" id="view-taxcurrency"></section>
       <section class="view" id="view-approvals"></section>
+      <section class="view" id="view-agreements"></section>
       <section class="view" id="view-integrations"></section>
       <section class="view" id="view-audit"></section>
     </div>
