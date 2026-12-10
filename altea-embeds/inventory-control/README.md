@@ -1,5 +1,13 @@
 # INFO / LOG — Inventory Control
 
+## 2026-12-10 — Acceptance integrity: supplier review and property distribution
+
+The canonical supplier refresh action now requires a nonempty matching review revision, including single-record refresh and bulk reconciliation; missing or stale approvals cannot write inventory. The existing embed already submits the revision in both paths. Property distribution validation rejects newly introduced or worsened duplicate physical room identifiers, selling configuration identifiers, channel identifiers and selling-configuration/channel mapping pairs. Unchanged legacy conflicts may still be explicitly reconciled; no automatic deduplication or data migration.
+
+Package hotel pricing no longer falls back to another rate when a specific previously selected supplier rate disappears. A new selection is required before proceeding. A search without a selected rate retains the existing initial cheapest-rate behavior. This does not establish live availability or activate additional sales.
+
+Regression fixtures are in `tests/inventory-acceptance-integrity.test.mjs`. Sync the complete matching `inventory.js`, `hotelRatePlans.js` and `customerBooking.js` under `src/backend/SKANDI_CORE/` after review and CI. No receiver, page controller or database schema change. Live supplier and authenticated Wix verification remain required; all broader acceptance packages remain open.
+
 ## 2026-12-10 — Record workflows and canonical airport services
 
 The Control Center opens with record search. The attention list runs a quality scan on request and opens the affected field or record. Publishing & QA keeps the actionable findings and offers published language coverage on demand. On phones, record sections and information topics use the same state as their desktop counterparts.
