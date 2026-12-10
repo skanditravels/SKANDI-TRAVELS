@@ -101,23 +101,29 @@ async function addHotelRoomLinks(records) {
 
 async function applyPublishedHotelTiers(records) {
   const hotels = records.filter(record => record.entityType === "HOTEL");
+  // The public master view deliberately clears merchandising columns.
+  // Look up the catalog owner only for already-published hotels.
+  const byId = new Map();
   for (const hotel of hotels) {
     hotel.catalogTier = "";
     hotel.details = { ...hotel.details, skandiTier: "", collection: "" };
+    if (MEDIA_ID.test(hotel.id)) byId.set(hotel.id, hotel);
   }
-  for (let offset = 0; hotels.length && offset < MAX_ROWS; offset += 1000) {
-    const rows = await restRequest({ table: "inventory_canonical_entities_v", query: {
-      select: "id,collection_type,partner_tier", entity_type: "eq.HOTEL",
-      active: "eq.true", customer_visible: "eq.true", status: "eq.PUBLISHED",
-      collection_type: "eq.SKANDI_COLLECTION", order: "id.asc", limit: "1000", offset: String(offset)
+  const ids = [...byId.keys()];
+  const today = new Date().toISOString().slice(0,10);
+  for (let start = 0; start < ids.length; start += MEDIA_BATCH_SIZE) {
+    const batch = ids.slice(start,start+MEDIA_BATCH_SIZE);
+    const rows = await restRequest({table:"inventory_catalog_entries",query:{
+      select:"id,target_entity_id,catalog_type,partner_tier,active,valid_from,valid_to",
+      target_entity_id:`in.(${batch.join(",")})`,catalog_type:"eq.SKANDI_COLLECTION",active:"eq.true",order:"id.asc",limit:String(MEDIA_BATCH_SIZE)
     }});
-    const placements = new Map(arrayValue(rows).map(row => [row.id, inventoryCatalogTier(row)]));
-    for (const hotel of hotels) {
-      if (!placements.has(hotel.id)) continue;
-      hotel.catalogTier = placements.get(hotel.id);
-      hotel.details = { ...hotel.details, skandiTier: hotel.catalogTier, collection: hotel.catalogTier };
+    if (!Array.isArray(rows)) throw new Error("Published hotel catalog classification could not be read.");
+    for (const row of rows) {
+      const hotel=byId.get(row.target_entity_id);
+      if(!hotel||row.active!==true||row.catalog_type!=="SKANDI_COLLECTION"||(row.valid_from&&row.valid_from>today)||(row.valid_to&&row.valid_to<today))continue;
+      hotel.catalogTier=inventoryCatalogTier(row);
+      hotel.details={...hotel.details,skandiTier:hotel.catalogTier,collection:hotel.catalogTier};
     }
-    if (arrayValue(rows).length < 1000) break;
   }
 }
 
