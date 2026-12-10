@@ -1837,7 +1837,7 @@ function assertHotelSupplierResult(result,criteria){
 }
 function hotelSupplierRateProjection(rate){
   return {rateId:rate.rateId||rate.id,roomName:rate.roomName,rateCode:rate.rateCode||null,
-    boardType:rate.boardType||null,totalAmount:rate.totalAmount,totalCurrency:rate.totalCurrency,
+    boardType:rate.boardType||null,totalAmount:rate.totalAmountConfirmed===true?rate.totalAmount:null,totalCurrency:rate.totalAmountConfirmed===true?rate.totalCurrency:null,
     maxOccupancy:rate.maxOccupancy,quantityAvailable:rate.quantityAvailable,expiresAt:rate.expiresAt,
     cancellationTimeline:array(rate.cancellationTimeline),paymentType:rate.paymentType||null};
 }
@@ -1868,7 +1868,7 @@ export async function getInventoryHotelSupplierQuoteCore(input={}){
   if(!quote?.id)throw new Error("INVENTORY_HOTEL_SUPPLIER_QUOTE_UNCONFIRMED");
   assertHotelSupplierResult({...quote,accommodationId:quote.accommodation?.id},criteria);
   const amount=quote.totalAmount,currency=quote.totalCurrency;
-  if(!/^\d+(?:\.\d{2})?$/.test(String(amount))||Number(amount)<=0||!/^[A-Z]{3}$/.test(currency||"")||
+  if(quote.totalAmountConfirmed!==true||!/^\d+(?:\.\d{2})?$/.test(String(amount))||Number(amount)<=0||!/^[A-Z]{3}$/.test(currency||"")||
      (quote.expiresAt&&(!Number.isFinite(Date.parse(quote.expiresAt))||Date.parse(quote.expiresAt)<=Date.now())))
     throw new Error("INVENTORY_HOTEL_SUPPLIER_QUOTE_UNCONFIRMED");
   return {ok:true,state:"QUOTE_RETURNED",checkedAt:now(),quote:{totalAmount:amount,totalCurrency:currency,
