@@ -150,14 +150,14 @@ begin
  if exists(select 1 from inv_authority_master_before b join public.inventory_master_entities m on m.id=b.id where
    (b.row_data - 'details' - 'seo' - 'updated_at' - 'payload' - 'commercial') is distinct from
    (to_jsonb(m) - 'details' - 'seo' - 'updated_at' - 'payload' - 'commercial')
-   or (b.row_data->'details' - 'parentPublicId') is distinct from (m.details - 'parentPublicId')
-   or (b.row_data->'seo' - 'title' - 'description') is distinct from (m.seo - 'title' - 'description')
+   or ((b.row_data->'details') - 'parentPublicId') is distinct from (m.details - 'parentPublicId')
+   or ((b.row_data->'seo') - 'title' - 'description') is distinct from (m.seo - 'title' - 'description')
    or b.row_data->'commercial' is distinct from m.commercial
    or b.row_data->'payload' is distinct from m.payload) then
    raise exception 'Authority migration changed unrelated master fields'; end if;
  if exists(select 1 from inv_authority_airport_before b join public.travel_info_airports a on a."ID"=b.id where
   (b.row_data-'inventory_details'-'updated_at') is distinct from (to_jsonb(a)-'inventory_details'-'updated_at')
-  or (b.row_data->'inventory_details'-'wifi'-'wifiInfo'-'accessibility'-'accessibilityInfo') is distinct from (a.inventory_details-'wifi'-'wifiInfo'-'accessibility'-'accessibilityInfo')) then
+  or ((b.row_data->'inventory_details')-'wifi'-'wifiInfo'-'accessibility'-'accessibilityInfo') is distinct from (a.inventory_details-'wifi'-'wifiInfo'-'accessibility'-'accessibilityInfo')) then
   raise exception 'Authority migration changed unrelated airport fields'; end if;
  if exists(select 1 from public.inventory_master_entities m join public.inventory_master_entities p on p.id=m.parent_entity_id where m.details->>'parentPublicId' is distinct from p.public_id) then raise exception 'Parent copy reconciliation incomplete'; end if;
  if exists(select 1 from public.inventory_localized_content l join public.inventory_master_entities m on m.id=l.entity_id where l.language='EN' and ((nullif(l.seo_title,'') is not null and l.seo_title is distinct from m.seo->>'title') or (nullif(l.seo_description,'') is not null and l.seo_description is distinct from m.seo->>'description'))) then raise exception 'SEO reconciliation incomplete'; end if;
