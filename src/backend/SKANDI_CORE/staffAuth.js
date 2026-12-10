@@ -254,6 +254,17 @@ function portalApps(auth) {
       (app.permissionAliases || []).some(key => allowed.has(key) || permissions.has(key));
   }).map(({systemAdminOnly, allStaff, managerAccess, permissionAliases, ...app}) => app);
 }
+// Uniform Control is a separate administrative grant, not employee Uniform Center.
+// Normalize legacy permission spelling without using a map callback's index as a length.
+function canAccessUniformControl(session = {}) {
+  const normalize = values => new Set(stringArray(values).map(value => lower(value, 100).replace(/[\\s_]+/g, "-")));
+  const allowed = normalize(session.allowedApps), keys = normalize(session.permissionKeys), groups = normalize(session.permissionGroups);
+  const role = upper(session.accessRole || session.accessRoleCode, 80);
+  if (role === "UNIFORM_MANAGER" || PRIVILEGED_ACCESS_ROLES.has(role) || session.isSystemAdmin === true ||
+      groups.has("system-admin") || isWildcardAllowed(session.allowedApps)) return true;
+  return groups.has("uniform-admin") || keys.has("uniform-admin") || keys.has("uniform-manage") ||
+    allowed.has("uniform-admin") || allowed.has("uniform-manage");
+}
 function alteaApps(session) {
   const allowedApps = new Set(stringArray(session.allowedApps).map(value => lower(value, 100)));
   const keys = new Set(stringArray(session.permissionKeys).map(value => lower(value, 100)));
@@ -261,6 +272,7 @@ function alteaApps(session) {
   const privileged = PRIVILEGED_ACCESS_ROLES.has(upper(session.accessRole, 80)) || session.isSystemAdmin === true || groups.has("system-admin") || isWildcardAllowed(session.allowedApps);
   const alteaAllowed = privileged || allowedApps.has("altea") || keys.has("altea");
   return ALTEA_APPS.filter(app => {
+    if (app.id === "uniform-control") return canAccessUniformControl(session);
     if (privileged) return true;
     if (!alteaAllowed && !app.requiredApp) return false;
     if (app.requiredApp) {
@@ -375,4 +387,9 @@ export async function getPortalAppsCore() {
 export async function getAlteaLaunchpadAppsCore() {
   const session = await requireStaffPortalSessionCore();
   return { ok:true, profile:session.profile, apps:alteaApps(session), accessRole:session.accessRole, permissionPreset:session.permissionPreset };
+}
+
+// Server-side consumers must pass a freshly authorized staff session.
+export function hasUniformControlAccessCore(session = {}) {
+  return session.authorized === true && canAccessUniformControl(session);
 }
