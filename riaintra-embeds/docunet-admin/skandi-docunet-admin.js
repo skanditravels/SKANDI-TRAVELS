@@ -7,6 +7,20 @@ const MARKET_LABELS={ALL:"All Markets",USNYC:"USNYC · New York",SESTO:"SESTO ·
 const AUDIENCE_LABELS={ALL:"All Teams",OPERATIONS:"Operations",DESTINATION_STAFF:"Destination Staff",CUSTOMER_CARE:"Customer Care",PARTNER_MANAGEMENT:"Partner Management"};
 let state={session:{},categories:[],documents:[],audit:[],storageFiles:[],existingStoragePath:"",editingDocId:"",editingCatId:"",previewUrl:"",selectedPdfFile:null,pendingUpload:null,uploadRequestId:"",uploadInFlight:false};
 const MAX_PDF_BYTES=50*1024*1024;
+let bootstrapRequestId="",bootstrapRetryTimer=null,bootstrapDeadlineTimer=null,bootstrapAttempts=0;
+function stopBootstrap(){
+  clearTimeout(bootstrapRetryTimer);clearTimeout(bootstrapDeadlineTimer);
+  bootstrapRetryTimer=null;bootstrapDeadlineTimer=null;bootstrapRequestId="";
+}
+function sendBootstrap(){
+  if(!bootstrapRequestId)return;
+  bootstrapAttempts++;
+  post(bootstrapAttempts===1?"ADMIN_READY":"ADMIN_BOOTSTRAP",{requestId:bootstrapRequestId});
+  if(bootstrapAttempts<4)bootstrapRetryTimer=setTimeout(sendBootstrap,3000);
+}
+function bootstrapMatches(message){
+  return !!bootstrapRequestId&&(!message.requestId||message.requestId===bootstrapRequestId);
+}
 
 const $=id=>document.getElementById(id);
 function post(type,payload={}){window.parent.postMessage({source:SOURCE,module:MODULE,schemaVersion:SCHEMA_VERSION,type,...payload},"*")}
@@ -48,7 +62,16 @@ function setCategoryOptions(){
   $("category").innerHTML=categoryTitles().map(c=>`<option>${esc(c)}</option>`).join("");
 }
 function docFilters(){return {query:$("docQuery").value.trim(),category:$("docCategory").value,publishStatus:$("docStatus").value,documentType:$("docType").value,service:$("docService").value,market:$("docMarket").value,audience:$("docAudience").value,admin:true,schemaVersion:SCHEMA_VERSION}}
-function load(){status("Loading document control...");post("ADMIN_BOOTSTRAP")}
+function load(){
+  stopBootstrap();bootstrapAttempts=0;
+  bootstrapRequestId="DOCUNET-BOOT-"+Date.now()+"-"+Math.random().toString(36).slice(2,9);
+  status("Loading document control...");
+  bootstrapDeadlineTimer=setTimeout(()=>{
+    stopBootstrap();
+    status("DocuNet could not connect to its Wix page controller. Check the staff session and published page connection, then select Refresh.","error");
+  },20000);
+  sendBootstrap();
+}
 function searchDocs(){status("Searching documents...");post("ADMIN_SEARCH_DOCS",{filters:docFilters()})}
 function renderBootstrap(payload){
   state.session=payload.session||{};state.categories=payload.categories||[];setCategoryOptions();
@@ -74,7 +97,16 @@ function pills(d){
 }
 function renderDocs(payload){
   state.documents=payload.documents||[];
-  if(!state.documents.length){$("docTable").innerHTML=`<div class="card"><p>No documents found.</p></div>`;status("");return;}
+  if(!state.documents.length){
+    const filtered=Object.entries(docFilters()).some(([key,value])=>!["admin","schemaVersion"].includes(key)&&Boolean(value));
+    $("docTable").innerHTML=filtered
+      ?'<div class="card"><p>No registered documents match these filters.</p></div>'
+      :'<div class="card"><h3>No registered documents yet</h3><p>PDFs already stored in the private Supabase bucket are not automatically published. Open Storage files to register an existing PDF as a controlled draft, or add a new document.</p><div class="actions"><button class="btn secondary" id="docunetEmptyStorageBtn">Open storage files</button><button class="btn" id="docunetEmptyCreateBtn">Add document</button></div></div>';
+    const storage=$("docunetEmptyStorageBtn"),create=$("docunetEmptyCreateBtn");
+    if(storage)storage.onclick=()=>activePanel("storage");
+    if(create)create.onclick=()=>{clearDoc();activePanel("editor");};
+    status("");return;
+  }
   $("docTable").innerHTML=state.documents.map(d=>`
     <article class="row">
       <div>
@@ -308,8 +340,11 @@ $("saveMetaBtn").onclick=()=>{const meta=collectDoc();if(!meta.title||!meta.docu
 $("clearDocBtn").onclick=clearDoc;$("saveCatBtn").onclick=()=>{const category=collectCat();if(!category.title)return status("Category title is required.","warn");post("ADMIN_CATEGORY_SAVE",{category})};$("clearCatBtn").onclick=clearCat;
 $("closeViewerBtn").onclick=()=>{$("viewer").classList.remove("open");$("pdfFrame").src=""};$("openFullBtn").onclick=()=>state.previewUrl?window.open(state.previewUrl,"_blank"):"";
 window.addEventListener("message",e=>{
-  const m=e.data||{};if(!String(m.type||"").startsWith("ADMIN_"))return;
-  if(m.type==="ADMIN_BOOTSTRAP_RESULT")renderBootstrap(m.payload||{});
+  const m=e.data||{};if(e.source!==window.parent||m.source!=="SKANDI_WIX_PARENT"||!String(m.type||"").startsWith("ADMIN_"))return;
+  if(m.type==="ADMIN_BOOTSTRAP_RESULT"){
+    if(!bootstrapMatches(m))return;
+    stopBootstrap();renderBootstrap(m.payload||{});
+  }
   if(m.type==="ADMIN_SUPABASE_UPLOAD_READY")uploadToSupabase(m.payload||m);
   if(m.type==="ADMIN_SUPABASE_UPLOAD_ERROR"){setUploadBusy(false);fileState(m.message||"Supabase upload authorization failed.","error");status(m.message||"Supabase upload authorization failed.","error");}
   if(m.type==="ADMIN_DOC_SEARCH_RESULT")renderDocs(m.payload||{documents:[]});
@@ -321,8 +356,13 @@ window.addEventListener("message",e=>{
   if(m.type==="ADMIN_STORAGE_REGISTER_RESULT"){state.existingStoragePath="";clearDoc();status(m.message||"Existing PDF registered as draft.","ok");activePanel("storage");post("ADMIN_SEARCH_DOCS",{filters:{}});post("ADMIN_AUDIT_SEARCH",{});}
   if(m.type==="ADMIN_STORAGE_MUTATION_RESULT"){status(m.message||"Storage file updated.","ok");refreshStorage();post("ADMIN_SEARCH_DOCS",{filters:{}});post("ADMIN_AUDIT_SEARCH",{});}
   if(m.type==="ADMIN_AUDIT_RESULT")renderAudit(m.payload||{events:[]});
-  if(m.type==="ADMIN_ERROR"){setUploadBusy(false);status(m.message||"Admin action failed.","error");}
+  if(m.type==="ADMIN_ERROR"){
+    const bootError=["ADMIN_READY","ADMIN_BOOTSTRAP"].includes(m.action);
+    if(bootError){if(!bootstrapMatches(m))return;stopBootstrap();}
+    if(m.action==="ADMIN_STORAGE_LIST")$("storageSummary").textContent="Could not load private storage. Select Refresh to try again.";
+    setUploadBusy(false);status(m.message||"Admin action failed.","error");
+  }
 });
 bindPdfUpload();
 initLocalUtilities();
-post("ADMIN_READY",{storageProvider:"SUPABASE",htmlUploadControl:"docControlUploadButton",viewerSchema:{version:SCHEMA_VERSION,fields:["id","code","title","short","group","owner","revision","revisionDate","status","updated","services","markets","audiences","pages"]}});
+load();
