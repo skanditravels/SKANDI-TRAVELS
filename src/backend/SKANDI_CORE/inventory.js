@@ -19,6 +19,7 @@ import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributi
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { searchDuffelStaysCore, fetchDuffelStayRatesCore, quoteDuffelStayCore } from "backend/SKANDI_CORE/duffelGround";
+import { projectInventoryTravelInfoPreview } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
   listDuffelAirlinesCore,
@@ -583,6 +584,7 @@ export async function getInventoryBootstrapCore(input={}){
     bulkTranslationReview:true,
     bulkCatalogClassification:true,
     hotelSupplierAvailabilityReview:true,
+    travelInfoRendererPreview:true,
     verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
     publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
@@ -1769,6 +1771,41 @@ export async function getInventoryHotelPreviewCore(input={}){
   const content=createDestinationContent(()=>catalog,()=>({currency}),["EN","SV","NO","DA","FI",language]);
   const page=content.hotelPage(record,language);
   return {ok:true,page:{...page,bookable:false,flightsAvailable:false,liveAvailability:false,providerHotelId:"",airports:[]}};
+}
+
+// Draft product guides are projected exactly as the public product guides are.
+// Resolve only public assets or existing media owned by this record. The nested
+// renderer receives the projected guide, never a staff bundle or credentials.
+export async function getInventoryTravelInfoPreviewCore(input={}){
+  await requireInventoryAccess();
+  const draft=object(input.draft),source=object(draft.record),type=upper(source.entityType,40);
+  if(!["HOTEL","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)||
+     JSON.stringify(draft).length>230000||array(draft.media).length>80)
+    throw new Error("INVENTORY_TRAVEL_INFO_PREVIEW_INPUT_INVALID");
+  const language=upper(input.language,8)||"EN";
+  if(!["EN","SV","NO","DA","FI"].includes(language))throw new Error("INVENTORY_TRAVEL_INFO_PREVIEW_LANGUAGE_INVALID");
+  const id=clean(source.id,100);
+  let existing=[];
+  if(id){
+    if(!isUuid(id))throw new Error("INVENTORY_ID_REQUIRED");
+    const snapshot=await readInventoryWriteSnapshot({id,entityType:type});
+    if(!snapshot.primary||snapshot.primary.entity_type!==type)throw new Error("INVENTORY_RECORD_NOT_FOUND");
+    existing=array(snapshot.media);
+  }
+  const media=[];
+  for(const [index,row] of array(draft.media).entries()){
+    if(row?.active===false)continue;
+    const assetId=clean(row?.assetId??row?.platformAssetId??row?.payload?.assetId,80);
+    const saved=existing.find(item=>item.id===row?.id&&inventoryMediaUrl(item)===inventoryMediaUrl(row));
+    if(!assetId&&!saved)continue;
+    const resolved=assetId?await resolveAssetBackedMedia(id||"inventory-preview",row,index):saved;
+    media.push({role:resolved.role,url:inventoryMediaUrl(resolved),media_type:resolved.media_type||resolved.mediaType,active:true,
+      is_primary:resolved.is_primary,is_hero:resolved.is_hero,is_card:resolved.is_card});
+  }
+  return {ok:true,payload:projectInventoryTravelInfoPreview({
+    id:id||"inventory-preview",entity_type:type,name:clean(source.name,300),code:clean(source.code,180),slug:clean(source.slug,240),
+    details:object(source.details),seo:{},localized:array(draft.localizedContent),media
+  },language)};
 }
 
 // Read-only supplier check for a saved, explicitly mapped property channel.
