@@ -882,8 +882,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "0d8ea50f3d4e1157d0a1bba0e1c2a7b05c90a0942b5c00ebc688cf8cfe4663df",
-      "bytes": 649219
+      "sha256": "f7650e154b6623cff19432e6dfe29c97b6426eef5364b6a7734b22e62c6073e7",
+      "bytes": 650762
     },
     {
       "key": "transfers",
@@ -2637,8 +2637,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "a80f84a07beb878d2c44846b64c57c415e08bc8cc9cc1e1f0caa168799d352f0",
-      "bytes": 596533
+      "sha256": "e2cdd9db305f9922aff7668733ec13e0ec39cc0fdcbf47c2a4f785cc89b72956",
+      "bytes": 612055
     },
     {
       "key": "uniformCenter",
@@ -3168,12 +3168,20 @@
       "backend": [
         "src/backend/SKANDI_CORE/staffAuth.web.js",
         "src/backend/SKANDI_CORE/publicContent.web.js",
-        "src/backend/SKANDI_CORE/mediaControl.web.js"
+        "src/backend/SKANDI_CORE/mediaControl.web.js",
+        "src/backend/SKANDI_CORE/automationsWorkspace.web.js"
       ],
       "messages": [
         "ARCHIVE_ASSET",
         "CHECK_DUPLICATE",
         "CREATE_EDITORIAL_SUGGESTION",
+        "EMAIL_STUDIO_DATA",
+        "EMAIL_STUDIO_DATA_UNAVAILABLE",
+        "EMAIL_STUDIO_ERROR",
+        "EMAIL_STUDIO_READY",
+        "EMAIL_STUDIO_REFRESH",
+        "EMAIL_STUDIO_RESULT",
+        "EMAIL_STUDIO_RESULT_UNAVAILABLE",
         "FINALIZE_UPLOAD",
         "GET_ACCESS_URL",
         "GET_HOME_CARD_MANAGER",
@@ -3203,6 +3211,8 @@
         "MEDIA_CONTROL_LIBRARY",
         "MEDIA_CONTROL_LIST",
         "MEDIA_CONTROL_OPEN_PUBLIC_PAGE",
+        "MEDIA_CONTROL_ORGANIZE",
+        "MEDIA_CONTROL_ORGANIZED",
         "MEDIA_CONTROL_PUBLIC_PAGE_INVALID",
         "MEDIA_CONTROL_READY",
         "MEDIA_CONTROL_REFRESH_ALL",
@@ -3228,6 +3238,7 @@
         "NEWSROOM_SAVE_CONTACT",
         "NEWSROOM_SAVE_MEDIA",
         "NEWSROOM_SAVE_POST",
+        "ORGANIZE_ASSETS",
         "PACKAGE_PREPARED",
         "PREPARE_UPLOAD",
         "REGISTER_USAGE",
@@ -3237,6 +3248,7 @@
         "SEARCH_MEDIA_SOURCES",
         "SKANDI_INTERNAL_CHROME",
         "SKANDI_MEDIA_CONTROL",
+        "SKANDI_MEDIA_EMAIL_STUDIO",
         "SKANDI_NEWSROOM_CONTROL",
         "SKANDI_WIX_PARENT",
         "TEST_MEDIA_CONNECTOR",
@@ -3288,8 +3300,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "2448b4b7e8e460d0e3a1cb21226e0e7a3a9fc3c5274b2e1801463e3925ec6306",
-      "bytes": 615954
+      "sha256": "c3b2d9202b0e5bb6398dbcf7cb94a369c5a4bd59849d915a424dd94f87d17ccc",
+      "bytes": 633240
     },
     {
       "key": "storeControl",
