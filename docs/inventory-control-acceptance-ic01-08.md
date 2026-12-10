@@ -156,3 +156,11 @@ Publishing & QA allows staff to select up to eight existing inventory records fo
 - Regression coverage: `tests/inventory-acceptance-integrity.test.mjs`. Live Wix, supplier, and database acceptance remains separate. No database mutation, receiver change, or sales activation.
 
 All previously unchecked acceptance criteria remain open. This increment does not implement customer inventory holds, broader commercial enforcement, complete renderer previews or the remaining bulk import/linking workflows.
+
+
+## December 10 — Applied Supabase release and reference security repair
+
+- IC-07: hardened existing service-only ALTEA inventory release RPC against malformed/mismatched ownership, supplier-managed components, cancelled dated components and insufficient sold capacity. Booking-first lock order and exact-once release/audit verified with rollback-only service-role SQL fixtures. This does not close customer hold/payment acceptance.
+- IC-03/IC-05: public aircraft airline projection now requires active, published, customer-visible records and no longer returns internal review notes; output column contract preserved. Live check returned 24 eligible rows, zero hidden rows or review notes.
+- Database hygiene: fixed nine mutable function search paths and indexed four missing ALTEA/catalog foreign keys. Security advisor no longer reports mutable search paths; remaining intentional public/authenticated definer RPCs require contract-specific review, and service-only no-policy informational notices are not permission failures.
+- Applied migration: `20261210095217_inventory_release_and_reference_security_hardening.sql`. Rollback-only database regression: `supabase/tests/inventory_release_and_reference_security.test.sql`. No existing production records changed; post-test dated inventory remains two rows, no held/sold capacity and no test fixtures. No Wix publication or customer sale activation.
