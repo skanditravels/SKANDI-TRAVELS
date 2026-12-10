@@ -15,6 +15,10 @@ import { publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide
 
 const ACTIVE = "eq.true";
 const PUBLISHED = "eq.PUBLISHED";
+const OFFICIAL_AIRPORT_MAPS = Object.freeze({
+  ARN: "https://www.swedavia.com/arlanda/finding-your-way-at-the-airport/",
+  JFK: "https://www.jfkairport.com/explore-jfk/airport-map"
+});
 
 const clean = (value, max = 12000) => String(value ?? "").trim().slice(0, max);
 const upper = (value, max = 120) => clean(value, max).toUpperCase();
@@ -320,22 +324,25 @@ function projectAirport(item = {}, row = {}) {
   const hero = mediaUrl(row, ["HERO", "PRIMARY", "CARD"]);
   const brand = referenceInventoryBrand(row);
   const overview = canonical(d, "information", d.summary, item.body, item.summary);
+  const iata = upper(first(row.iata, item.iata), 8);
   return {
     ...item,
     id: clean(row.ID || item.id, 180),
     name: clean(first(row.title, item.name), 500),
     title: clean(first(row.title, item.title, item.name), 500),
-    iata: upper(first(row.iata, item.iata), 8),
+    iata,
     iataCode: upper(first(row.iata, item.iataCode), 8),
     icao: upper(first(d.icaoCode, row.icao, item.icao), 12),
     icaoCode: upper(first(d.icaoCode, row.icao, item.icaoCode), 12),
     code: upper(first(row.iata, item.code), 8),
     city: publicText(canonical(d, "city", item.city), 250),
+    metroCity: publicText(canonical(d, "metroCity", item.metroCity), 250),
     country: publicText(canonical(d, "country", d.countryCode, item.country), 250),
     latitude: finite(canonical(d, "latitude", item.latitude), null),
     longitude: finite(canonical(d, "longitude", item.longitude), null),
     distanceToCityCenterKm: finite(canonical(d, "distanceToCityCenterKm", item.distanceToCityCenterKm), null),
     website: clean(canonical(d, "website", item.website), 2000),
+    airportMapUrl: clean(canonical(d, "airportMapUrl", item.airportMapUrl, OFFICIAL_AIRPORT_MAPS[iata]), 2000),
     contactUrl: clean(canonical(d, "contactUrl", item.contactUrl), 2000),
     summary: publicText(canonical(d, "summary", item.summary, overview), 7000),
     body: publicText(overview, 16000),

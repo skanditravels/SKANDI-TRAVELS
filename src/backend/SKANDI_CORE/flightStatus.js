@@ -216,6 +216,7 @@ function normalizeScheduleFlight(item = {}) {
     departure: {
       airport: cleanIata(item.dep_iata), city: "", iata: cleanIata(item.dep_iata), icao: cleanCode(item.dep_icao, 8),
       terminal: text(item.dep_terminal, 40), gate: text(item.dep_gate, 40), timezone: "",
+      scheduledDateLocal: text(item.dep_time, 50).match(/^\d{4}-\d{2}-\d{2}(?=[ T])/)?.[0] || "",
       scheduledLocal: providerLocalTime(item.dep_time), estimatedLocal: providerLocalTime(item.dep_estimated), actualLocal: providerLocalTime(item.dep_actual),
       scheduled: utcTimestamp(item.dep_time_utc, item.dep_time), estimated: utcTimestamp(item.dep_estimated_utc, item.dep_estimated), actual: utcTimestamp(item.dep_actual_utc, item.dep_actual),
       delay: item.dep_delayed ?? item.delayed ?? ""
@@ -223,6 +224,7 @@ function normalizeScheduleFlight(item = {}) {
     arrival: {
       airport: cleanIata(item.arr_iata), city: "", iata: cleanIata(item.arr_iata), icao: cleanCode(item.arr_icao, 8),
       terminal: text(item.arr_terminal, 40), gate: text(item.arr_gate, 40), baggage: text(item.arr_baggage, 40), timezone: "",
+      scheduledDateLocal: text(item.arr_time, 50).match(/^\d{4}-\d{2}-\d{2}(?=[ T])/)?.[0] || "",
       scheduledLocal: providerLocalTime(item.arr_time), estimatedLocal: providerLocalTime(item.arr_estimated), actualLocal: providerLocalTime(item.arr_actual),
       scheduled: utcTimestamp(item.arr_time_utc, item.arr_time), estimated: utcTimestamp(item.arr_estimated_utc, item.arr_estimated), actual: utcTimestamp(item.arr_actual_utc, item.arr_actual),
       delay: item.arr_delayed ?? item.delayed ?? ""

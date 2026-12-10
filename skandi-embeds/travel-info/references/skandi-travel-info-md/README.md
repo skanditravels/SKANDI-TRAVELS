@@ -1,5 +1,9 @@
 # INFO / LOG — Travel Info
 
+## 2026-12-10 — Airport flight finder
+
+The active Travel Info source opens each published airport with a journey-specific flight finder, operating flight and codeshare matching, official map links and an opt-in connection to the existing My Trips projection. Existing airport guides now use persistent tab event handlers. The [active page notes](../../README.md) record the current message, data and Wix publish requirements. The historical payload below remains reference material.
+
 ## 2026-12-09 — Shared hotel transfer coverage
 
 The active split source and publicContentInventoryProjection.js now share bounded published geographic ancestry matching with Destination Flow hotel detail. The earlier direct matching note is superseded only for this relationship traversal. The historical HTML payload below is retained without alteration; it is not a build input. See the active Travel Info and Hotel List INFO / LOG for deployment and eligibility. No live data, booking availability or receiver changes.

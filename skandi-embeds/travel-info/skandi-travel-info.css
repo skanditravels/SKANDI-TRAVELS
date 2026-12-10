@@ -4035,3 +4035,41 @@ body{background:#fff;color:var(--hybrid-text)}
 .ti-terminal-airline-label small{font-size:.75rem;color:#43647a}
 .ti-terminal-airline-list button svg{width:15px;height:15px;flex:none}
 .ti-terminal-airline-note{margin-top:12px}
+
+.ti-airport-directory-city{grid-column:1/-1;margin:15px 0 0;color:#123550;font-size:1rem}
+.ti-airport-directory-code{display:inline-block;margin-inline-start:7px;padding:2px 5px;border-radius:4px;background:#e9f2f7;color:#183d57;font-size:.82rem;letter-spacing:.02em;white-space:nowrap}
+.ti-airport-journey{display:grid;gap:12px;padding:18px;border:1px solid #d4e2eb;border-radius:13px;background:#fff;color:#123550}
+.ti-airport-journey-top,.ti-airport-checkpoint-filter{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.ti-airport-journey-top h2{font-size:1.23rem;line-height:1.25;margin:0}
+.ti-airport-trip-link{min-height:44px;padding:0 5px;border:0;background:transparent;color:#175979;font:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ti-airport-journey-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.ti-airport-journey-choices button{min-height:44px;padding:6px;border:1px solid #cedee8;border-radius:8px;background:#f8fbfd;color:#18445e;font:inherit;font-weight:650;overflow-wrap:anywhere;cursor:pointer}
+.ti-airport-journey-choices button[aria-pressed="true"]{background:#153e5d;border-color:#153e5d;color:#fff}
+.ti-airport-journey-legs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:15px}
+.ti-airport-journey-leg{min-width:0}
+.ti-airport-journey-leg h3{font-size:1rem;margin:0 0 7px}
+.ti-airport-lookup-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:8px}
+.ti-airport-lookup-form label{display:grid;gap:4px;min-width:0;font-size:.9rem;font-weight:650;line-height:1.3}
+.ti-airport-lookup-form input,.ti-airport-lookup-form select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;border:1px solid #b9cedc;border-radius:7px;padding:8px;background:#fff;color:#123550;font:inherit;font-size:1rem}
+.ti-airport-booked-choice{grid-column:1/-1}
+.ti-airport-journey .ti-btn{min-height:44px;justify-self:start}
+.ti-airport-lookup-form .ti-btn{justify-self:stretch}
+.ti-airport-journey :is(button,input,select):focus-visible{outline:2px solid #207aa2;outline-offset:2px}
+.ti-airport-flight-result:not(:empty){display:grid;gap:8px;margin-block-start:10px}
+.ti-airport-flight-result p{margin:0;line-height:1.45}
+.ti-airport-flight-result small{color:#486377;font-size:.83rem}
+.ti-airport-flight-card,.ti-airport-booked-transfer{display:grid;gap:8px;padding:12px;border:1px solid #d4e2eb;border-radius:8px;background:#f7fbfd;overflow-wrap:anywhere}
+.ti-airport-flight-card header{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;justify-content:space-between}
+.ti-airport-flight-card header span{font-weight:650;color:#294f66}
+.ti-airport-flight-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ti-airport-booked-transfer h4{margin:0;font-size:1rem}
+.ti-airport-booked-transfer p{margin:3px 0 0}
+.ti-airport-checkpoint-filter{margin-block-end:8px}
+
+@media(max-width:640px){
+  .ti-airport-guide .ti-guide-header.has-image{grid-template-columns:minmax(0,1fr)}
+  .ti-airport-guide .ti-guide-header-image{display:none}
+  .ti-airport-journey{padding:12px;gap:10px}
+  .ti-airport-lookup-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ti-airport-lookup-form .ti-btn{grid-column:1/-1}
+}

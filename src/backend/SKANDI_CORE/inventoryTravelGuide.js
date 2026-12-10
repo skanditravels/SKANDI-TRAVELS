@@ -158,7 +158,7 @@ export function publicTerminalAirlines(row={},publishedAirlines=[]){
     const rows=assignments.filter(a=>a?.terminalCode===terminal.code);
     if(rows.length!==1||!Array.isArray(rows[0].airlineIds))continue;
     const airlines=[...new Set(rows[0].airlineIds)].map(id=>byId.get(id)).filter(Boolean).map(airline=>{
-      const name=String(airline.name||airline.Title||airline.shortName||"").trim().slice(0,500);
+      const name=[airline.shortName,airline.name,airline.Title].map(value=>String(value||"").trim()).find(Boolean)?.slice(0,500)||"";
       const code=String(airline.iataCode||airline.code||"").trim().toUpperCase().slice(0,8);
       return {name,code,logo:String(airline.logo||airline.logoIcon||airline.logoFile||"").slice(0,3000)};
     }).filter(airline=>airline.name&&airline.code).sort((a,b)=>a.name.localeCompare(b.name)||a.code.localeCompare(b.code));

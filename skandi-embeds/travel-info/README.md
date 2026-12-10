@@ -1,5 +1,15 @@
 # travel-info
 
+## 2026-12-10 — Airport flight finder
+
+Airport Information groups published guides by their published city or metro area and gives airport codes priority in the list. Each airport opens with Departing, Arriving and Connecting views. Connecting shows two independent flight searches and the published connection instructions. The airport guide keeps its terminal, service, transport, route and flight board tabs. Pointer and keyboard events bind to the persistent detail container so an airport context refresh can replace the content without losing its controls.
+
+Flight lookup uses the existing Flight Status dispatcher to request the airport and travel date. The embed matches the marketed or operating number and codeshares against the airport, direction and local service date. Swedavia provides its date-scoped schedule. AirLabs provides the flights in its current tracking and timetable window. Display the most recent provider timestamp when supplied and the retrieval time otherwise. The airport fallback board displays provider boarding and final-call reports and removes clock-based guesses. Choosing security wait times from a flight filters the existing Swedavia checkpoint view by the reported terminal.
+
+Use My Trips opens the existing member-owned trip panel. Its airport links prefill the booked flight, and arrival cards display pickup details when a booked inbound transfer carries the same airport and service date. These details clear when the member signs out. The published airport record can supply an official airport map link. The pilot links were verified with [Swedavia](https://www.swedavia.com/arlanda/finding-your-way-at-the-airport/) and the [Port Authority](https://www.jfkairport.com/explore-jfk/airport-map). The terminal directory prefers the linked airline's published short name, then its title. Review the BA record and configured terminal assignments in Inventory Control for any stale labels or assignments.
+
+Use the established Travel Info receiver. Sync `src/pages/Travel Info.m43d6.js` and the complete `flightStatus.js`, `publicContentInventoryProjection.js`, `inventoryTravelGuide.js` and `customerProfile.js` modules under `src/backend/SKANDI_CORE/` together through the Wix Git integration. The embed displays its existing flight board link until the updated Wix controller advertises lookup support. After publishing, test ARN and JFK on a phone and desktop, including a missed search, an arrival codeshare, both connecting legs, terminal-specific security waits and a signed-in arrival with a confirmed transfer.
+
 ## 2026-12-09 — Shared property transfer coverage
 
 The previous direct/explicit matching is extended to a bounded, cycle-safe published AREA/CITY/DESTINATION parent chain. The same canonical backend service now supplies Destination Flow hotel details; independent transport and provider context remain unchanged. No name matching, speculative coverage, pricing or live booking claim. Existing receiver and bridge remain unchanged. Synchronize the complete publicContentInventoryProjection.js and corresponding Destination Flow changes. No schema or live data mutation.
