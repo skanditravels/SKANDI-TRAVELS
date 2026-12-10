@@ -3511,6 +3511,7 @@
         "CORPORATE_FINANCE_ERROR",
         "CORPORATE_FINANCE_LOGOUT",
         "CORPORATE_FINANCE_NAVIGATE",
+        "CORPORATE_FINANCE_OPEN_OWNER",
         "CORPORATE_FINANCE_OPEN_PATH",
         "CORPORATE_FINANCE_READY",
         "CORPORATE_FINANCE_REFRESH",
@@ -3541,8 +3542,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
       "receiverFile": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
-      "sha256": "6904f8835a0d7cf8337d0a24b3f0f7c63027283461a3b3d1639dba43a21d91a2",
-      "bytes": 160675
+      "sha256": "dfbb138dd6f001c49bf9ce75c06b6f1a3cd9b2fdc4af7ca666a5d9ce2e1544d9",
+      "bytes": 155527
     },
     {
       "key": "documentControl",
