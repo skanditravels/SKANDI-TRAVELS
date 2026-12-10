@@ -2986,8 +2986,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
       "receiverFile": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
-      "sha256": "0d28ec12480f4331e1312c03146e506b37aa2dba0325486c66c76bb43ac8affa",
-      "bytes": 178740
+      "sha256": "bb0a1ecbc3b7cfa0e896dc1e5ba8d7efa14bc66185e5b4f1d5809291119012e1",
+      "bytes": 180730
     },
     {
       "key": "serviceDesk",
