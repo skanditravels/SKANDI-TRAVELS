@@ -3301,6 +3301,73 @@ function HotelDistributionInspector({record}){
   return html`<div className="smartgroup full"><div className="paneltitle">Distribution readiness</div><small>Configuration check only. Validity dates, occupancy, actual supplier prices and live availability must still be checked on the selected stay.</small>
   ${rows.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Selling configuration</th><th>Physical room</th><th>Mapped channels / rate plans</th><th>Review</th></tr></thead><tbody>${rows.map(r=>html`<tr><td>${r.name}</td><td>${r.room}</td><td>${[...r.channels,...r.plans].join(" · ")||"—"}</td><td>${r.reasons.join("; ")||"Configured — live offer required"}</td></tr>`)}</tbody></table></div>`:html`<small>No selling configurations yet.</small>`}</div>`;
 }
+function HotelSupplierAvailability({saved}){
+  const record=saved?.record||{};
+  const channels=(record.details?.channels||[]).filter(c=>c?.active!==false&&c.provider==="DUFFEL"&&/^acc_[A-Za-z0-9_]+$/.test(c.propId||""));
+  const [channelId,setChannelId]=useState(channels[0]?.id||"");
+  const [checkInDate,setCheckIn]=useState("");
+  const [checkOutDate,setCheckOut]=useState("");
+  const [adults,setAdults]=useState(2);
+  const [ages,setAges]=useState("");
+  const [result,setResult]=useState(null);
+  const [rateId,setRateId]=useState("");
+  const [quote,setQuote]=useState(null);
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const pending=useRef(false);
+  function clear(){setResult(null);setRateId("");setQuote(null);setError("")}
+  function criteria(){
+    const childAges=ages.trim()?ages.split(",").map(s=>s.trim()):[];
+    if(childAges.some(s=>!/^\d{1,2}$/.test(s)||Number(s)>17))throw Error("Enter child ages from 0 to 17, separated by commas.");
+    return {id:record.id,bundleRevision:saved.bundleRevision,channelId,checkInDate,checkOutDate,adults:Number(adults),childAges:childAges.map(Number)};
+  }
+  async function search(){
+    if(pending.current)return;
+    pending.current=true;setBusy(true);clear();
+    try{
+      const response=await request("INVENTORY_V9_HOTEL_SUPPLIER_RATES",criteria());
+      if(response?.ok!==true||!Array.isArray(response.rates))throw Error("Supplier availability could not be confirmed.");
+      setResult(response);
+    }catch(e){setError(employeeErrorMessage(e.message))}finally{pending.current=false;setBusy(false)}
+  }
+  async function verify(){
+    if(pending.current||!result?.searchResultId||!rateId)return;
+    pending.current=true;setBusy(true);setQuote(null);setError("");
+    try{
+      const response=await request("INVENTORY_V9_HOTEL_SUPPLIER_QUOTE",{...criteria(),searchResultId:result.searchResultId,rateId});
+      if(response?.ok!==true||response.state!=="QUOTE_RETURNED"||!response.quote)throw Error("Supplier quote could not be confirmed.");
+      setQuote(response);
+    }catch(e){setError(employeeErrorMessage(e.message))}finally{pending.current=false;setBusy(false)}
+  }
+  if(!record.id||!saved.bundleRevision)return null;
+  const rateLabel=r=>[r.roomName,r.boardType,r.rateCode,r.totalCurrency+" "+r.totalAmount].filter(Boolean).join(" · ");
+  return html`<section className="smartgroup full"><div className="paneltitle">Supplier availability & quote review</div>
+    <p className="sub">Uses the saved property channel and one room for the selected guest ages and dates. Supplier rates are not proof of local room mappings or sales authorization. No booking or payment is created.</p>
+    ${!channels.length?html`<p className="notice">Save an active supported supplier channel before checking rates.</p>`:html`
+      <div className="formgrid two">
+        <${Field} label="Saved property channel" type="select" options=${channels.map(c=>({value:c.id,label:channelDisplayLabel(c.provider,{})+" · "+c.propId}))} value=${channelId} disabled=${busy} onChange=${v=>{setChannelId(v);clear()}}/>
+        <${Field} label="Adults" type="number" min=${1} max=${18} step=${1} value=${adults} disabled=${busy} onChange=${v=>{setAdults(v);clear()}}/>
+        <${Field} label="Check-in" type="date" value=${checkInDate} disabled=${busy} onChange=${v=>{setCheckIn(v);clear()}}/>
+        <${Field} label="Check-out" type="date" value=${checkOutDate} disabled=${busy} onChange=${v=>{setCheckOut(v);clear()}}/>
+        <${Field} label="Child ages (including infants, comma separated)" value=${ages} disabled=${busy} onChange=${v=>{setAges(v);clear()}} full=${true}/>
+      </div>
+      <button type="button" className="btn small" disabled=${busy||!channelId||!checkInDate||!checkOutDate} onClick=${search}>Check supplier availability</button>
+    `}
+    ${busy?html`<p role="status">Checking supplier…</p>`:null}
+    ${error?html`<p role="alert" className="notice warn">${error}</p>`:null}
+    ${result?html`<p className="sub">Checked: ${result.checkedAt} · ${result.rates.length} returned rates${result.truncated?" (first 100)":""}</p>`:null}
+    ${result?.rates?.length?html`
+      <${Field} label="Select returned supplier rate" type="select" options=${[{value:"",label:"Choose a rate"},...result.rates.map(r=>({value:r.rateId,label:rateLabel(r)}))]} value=${rateId} disabled=${busy} onChange=${v=>{setRateId(v);setQuote(null);setError("")}}/>
+      <button type="button" className="btn small" disabled=${busy||!rateId} onClick=${verify}>Request current quote</button>
+    `:result?html`<p className="notice">No rates were returned for these dates and guests.</p>`:null}
+    ${quote?html`<div className="smartobject"><b>Supplier quote returned</b><p>${quote.quote.roomName} · ${quote.quote.totalCurrency} ${quote.quote.totalAmount}</p>
+      <p>Board: ${quote.quote.boardType||"Not supplied"} · Rate code: ${quote.quote.rateCode||"Not supplied"}</p>
+      <p>Expires: ${quote.quote.expiresAt||"Not supplied"} · Checked: ${quote.checkedAt}</p>
+      <p>Due at property: ${quote.quote.dueAtAccommodationAmount==null?"Not supplied":(quote.quote.dueAtAccommodationCurrency||"")+" "+quote.quote.dueAtAccommodationAmount}</p>
+      <details><summary>Supplier cancellation timeline</summary><p>${supplierReviewValue(quote.quote.cancellationTimeline)}</p></details>
+      <small>Mapping and release remain unverified. This result does not modify the record or guarantee future availability.</small></div>`:null}
+  </section>`;
+}
 function nextHotelRateCode(plans,sellingRoom){
   const base=text(sellingRoom.code||sellingRoom.name).toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64)||"ROOM";
   const used=new Set(plans.map(plan=>text(plan.code).toUpperCase()));
@@ -3759,6 +3826,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
     editPhysicalRoomCode=${editPhysicalRoomCode} appendDetailRow=${appendDetailRow} dropDetailRow=${dropDetailRow} makeId=${newId} inlineEvidence=${inlineEvidence}/>`;
   const renderChannels=()=>html`<div className="card panel ic-record-workspace" ...${point(fieldFocus)}>
     <${HotelDistributionInspector} record=${rec}/>
+    ${boot.hotelSupplierAvailabilityReview===true?html`<${HotelSupplierAvailability} key=${savedDraft.current.bundleRevision||"new"} saved=${savedDraft.current}/>`:null}
     <div className="paneltitle"><span>Property channels</span>
       <button className="btn primary small" type="button" onClick=${()=>appendDetailRow("channels",{id:newId(),provider:"AMADEUS",propId:hotelProviderPropertyId(d,"AMADEUS"),active:true})}>Add channel</button></div>
     ${channels.length?channels.map((channel,index)=>{
