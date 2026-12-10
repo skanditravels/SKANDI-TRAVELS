@@ -10,6 +10,7 @@ declare
   hold_id uuid:=gen_random_uuid();
   hold2 uuid:=gen_random_uuid();
   rev_cart timestamptz;
+  rev_other timestamptz;
   rev_entity timestamptz;
   rev_departure timestamptz;
   h public.inventory_customer_holds%rowtype;
@@ -25,7 +26,7 @@ begin
   values(cart,cart::text,'IC07-OWNER','OfferAccepted','USD','IC07-OFFER',clock_timestamp()+interval '1 hour','{"productType":"FLIGHT_ONLY"}')
   returning updated_at into rev_cart;
   insert into public.booking_carts(id,cart_id,member_id,status,currency,selected_offer_id,expires_at,payload)
-  values(other_cart,other_cart::text,'IC07-OTHER','OfferAccepted','USD','IC07-OFFER',clock_timestamp()+interval '1 hour','{"productType":"FLIGHT_ONLY"}');
+  values(other_cart,other_cart::text,'IC07-OTHER','OfferAccepted','USD','IC07-OFFER',clock_timestamp()+interval '1 hour','{"productType":"FLIGHT_ONLY"}') returning updated_at into rev_other;
   begin
     perform public.inventory_customer_create_hold_v1(hold_id,cart,entity,departure,'IC07-OWNER',null,2,25,'USD',rev_cart,rev_entity,rev_departure,'IC07-OFFER',null);
     raise exception 'TEST_EXPECTED_NOT_ENROLLED';
@@ -44,6 +45,23 @@ begin
   perform public.inventory_customer_create_hold_v1(hold_id,cart,entity,departure,'IC07-OWNER',null,2,25,'USD',rev_cart,rev_entity,rev_departure,'IC07-OFFER',null);
   select count(*) into n from public.inventory_dated_inventory where id=departure and held=2 and sold=0 and available=0;
   if n<>1 then raise exception 'TEST_CAPACITY'; end if;
+  begin
+    perform public.inventory_customer_create_hold_v1(hold_id,cart,entity,departure,'IC07-OWNER',null,1,25,'USD',rev_cart,rev_entity,rev_departure,'IC07-OFFER',null);
+    raise exception 'TEST_EXPECTED_IDEMPOTENCY_MISMATCH';
+  exception when raise_exception then
+    if sqlerrm<>'CUSTOMER_HOLD_IDEMPOTENCY_MISMATCH' then raise; end if;
+  end;
+  begin
+    perform public.inventory_customer_create_hold_v1(hold2,other_cart,entity,departure,'IC07-OTHER',null,1,25,'USD',rev_other,rev_entity,rev_departure,'IC07-OFFER',null);
+    raise exception 'TEST_EXPECTED_CAPACITY_BLOCK';
+  exception when raise_exception then
+    if sqlerrm<>'CUSTOMER_HOLD_DEPARTURE_CHANGED' then raise; end if;
+  end;
+  if has_table_privilege('anon','public.inventory_customer_holds','SELECT')
+     or has_table_privilege('authenticated','public.inventory_customer_holds','SELECT')
+     or has_function_privilege('authenticated','public.inventory_customer_close_hold_v1(uuid,uuid,text,text,text)','EXECUTE') then
+    raise exception 'TEST_HOLD_PRIVILEGES';
+  end if;
   begin
     update public.booking_carts set status='PaymentPending' where id=cart;
     raise exception 'TEST_EXPECTED_PAYMENT_GUARD';
