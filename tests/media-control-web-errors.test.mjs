@@ -8,7 +8,7 @@ const code = raw.replace(/import\s+(?:\{[^}]*\}|[^;]+?)\s+from\s+["'][^"']+["'];
 const handlers = [
   'getWebsiteDesignCore','saveWebsiteDesignCore','getWebsitePreviewCore','searchMediaSourcesCore','importMediaSourceCore','importWebsiteImageCore','getWebsiteFontCore',
   'getHomeCardManagerCore','saveHomeCardManagerCore','testMediaConnectorCore','listCanvaTemplatesCore','mediaCopyCore','destinationResearchCore','searchConsoleReportCore',
-  'listAssetsCore','checkAssetDuplicateCore','prepareAssetUploadCore','finalizeAssetUploadCore','getAssetAccessUrlCore','registerAssetUsageCore','archiveAssetCore'
+  'listAssetsCore','checkAssetDuplicateCore','prepareAssetUploadCore','finalizeAssetUploadCore','getAssetAccessUrlCore','registerAssetUsageCore','archiveAssetCore','organizeAssetsCore'
 ];
 function dispatcher(overrides = {}) {
   const context = { Permissions:{SiteMember:'member'}, webMethod:(_permission, fn)=>fn };
@@ -36,4 +36,15 @@ test('integration success and existing non-integration exception behavior are pr
   const dispatch = dispatcher({testMediaConnectorCore:async()=>({ok:true,count:4}),getWebsiteDesignCore:async()=>{throw new Error('existing error')}});
   assert.equal((await dispatch({action:'TEST_MEDIA_CONNECTOR'})).count, 4);
   await assert.rejects(dispatch({action:'GET_WEBSITE_DESIGN'}), /existing error/);
+});
+
+test('asset workspace returns actionable permission errors and keeps provider details private',async()=>{
+  const dispatch=dispatcher({organizeAssetsCore:async()=>{throw new Error('ASSET_WRITE_ACCESS_DENIED');},
+    listAssetsCore:async()=>{throw new Error('internal storage response');}});
+  const denied=await dispatch({action:'ORGANIZE_ASSETS'});
+  assert.equal(denied.error.code,'ASSET_WRITE_ACCESS_DENIED');
+  assert.match(denied.error.message,/read-only/);
+  const failed=await dispatch({action:'LIST_ASSETS'});
+  assert.equal(failed.error.code,'MEDIA_CONTROL_ASSET_FAILED');
+  assert.doesNotMatch(JSON.stringify(failed),/internal storage response/);
 });

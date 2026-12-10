@@ -644,9 +644,9 @@ function renderAssets(){
     return;
   }
   panel.innerHTML=`<div class="mc-assets-layout">
-    <section class="panel scroll mc-assets-primary" data-mc-library-host><h3>Asset Library</h3><p class="mc-assets-help">Search your available media, preview files, or upload an image for use in SKANDI content.</p></section>
-    <details class="mc-asset-detail"><summary>VOY editorial references</summary><div class="panel scroll"><p class="help">Older magazine reference records are listed here separately from the shared library.</p><div class="row"><button class="btn" data-action="audit-asset-licenses">Review asset information</button><button class="btn" type="button" disabled title="Image enhancement service is not connected">Image enhancement unavailable</button></div><div class="asset-grid" data-mc-voy-references>${references}</div></div></details>
-    <details class="mc-asset-detail"><summary>External media references</summary><div class="panel scroll"><p class="help">External reference search needs a connected service. The page editor also offers its configured media discovery tools.</p><div class="admin-grid"><div class="field"><label class="label">Provider</label><select id="assetProvider"><option>openverse</option><option>unsplash</option><option>pexels</option><option>pixabay</option><option>wikimedia_commons</option></select></div><div class="field wide"><label class="label">Search</label><input id="assetQuery" class="input" placeholder="Search media references"></div><div class="field"><label class="label">License</label><select id="assetLicense"><option>commercial-safe</option><option>cc0</option><option>cc-by</option><option>public-domain</option><option>provider-standard</option></select></div><div class="field"><label class="label">Orientation</label><select id="assetOrientation"><option>any</option><option>landscape</option><option>portrait</option><option>square</option></select></div></div><div class="row" style="margin:8px 0"><button class="btn" type="button" disabled>Search unavailable</button><button class="btn" data-action="clear-asset-results">Clear results</button><button class="btn" data-panel="websiteeditor">Open page editor</button></div><div class="asset-grid" data-mc-external-results>${results}</div></div></details>
+    <section class="panel scroll mc-assets-primary" data-mc-library-host><h3>Asset Library</h3></section>
+    <details class="mc-asset-detail"><summary>VOY editorial references</summary><div class="panel scroll"><div class="row"><button class="btn" data-action="audit-asset-licenses">Review asset information</button></div><div class="asset-grid" data-mc-voy-references>${references}</div></div></details>
+    <details class="mc-asset-detail"><summary>External media references</summary><div class="panel scroll"><p class="help">Search Wikimedia Commons and Openverse in the Page Editor.</p><button class="btn" data-panel="websiteeditor">Open page editor</button><div class="asset-grid" data-mc-external-results>${results}</div></div></details>
   </div>`;
 }
 function assetCard(a){return `<div class="asset-card"><div class="asset-img" style="${a.thumbUrl||a.imageUrl?`background-image:url('${esc(a.thumbUrl||a.imageUrl)}')`:""}">${a.thumbUrl||a.imageUrl?"":"IMAGE"}</div><div class="asset-body"><div class="asset-title">${esc(a.title||a.provider||"Media reference")}</div><div class="asset-meta">${esc(a.creator||"")} · ${esc(a.license||"license")}<br>${esc(a.provider||"")}<br><b>Reference only · add an approved image to the library before use</b></div><div class="row" style="margin-top:7px"><button class="btn" data-import-asset="${esc(a.assetId||a.id||a.url||"")}">Save reference</button></div></div></div>`}
@@ -1037,8 +1037,6 @@ function handleAction(action){
   if(action==="send-approval"){const a=collectArticle();post("VOY_APPROVAL_SEND_REQUEST",{article:a,issueId:currentIssueId()});toast("Approval request sent.");return}
   if(action==="request-copy-assist"||action==="request-copy-assist-article"){let payload;if(action.includes("article"))payload={article:collectArticle()};else{try{payload={page:collectPage()}}catch(error){toast(error.message||"Check the page fields.","bad");return}}post("VOY_COPY_ASSIST_REQUEST",payload);toast("Copy assist requested.");return}
   if(action==="seo-check"){let page;try{page=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}post("VOY_SEO_ANALYZE_REQUEST",{page,issue:currentIssue()});toast("SEO analysis requested.");return}
-  if(action==="search-assets"){post("VOY_ASSET_SEARCH_REQUEST",{provider:$("assetProvider").value,query:$("assetQuery").value,license:$("assetLicense").value,orientation:$("assetOrientation").value});toast("Asset search requested.");return}
-  if(action==="clear-asset-results"){state.assetResults=[];renderAssets();return}
   if(action==="open-asset-upload"){post("VOY_ASSET_UPLOAD_OPEN_REQUEST",{issueId:currentIssueId()});toast("Upload hook requested.");return}
   if(action==="audit-asset-licenses"){makeQualityReport("licenses");setPanel("quality");return}
   if(action==="research-destination"){post("VOY_DESTINATION_RESEARCH_REQUEST",{destination:$("researchDestination").value,tone:$("researchTone").value,language:$("researchLang").value,providers:["mediawiki","wikidata","restcountries","opentripmap","openverse"]});toast("Destination research requested.");return}
@@ -1212,6 +1210,15 @@ $("mcCloseMenu").addEventListener("click",()=>closeMobileMenu(true));
 $("mcDrawerOverlay").addEventListener("click",()=>closeMobileMenu(true));
 $("mcMenuSearch").addEventListener("input",renderNav);
 document.addEventListener("SKANDI_MEDIA_SHOW_ASSETS",()=>setPanel("assets"));
+function updateLibraryAssets(assets){
+  if(!Array.isArray(assets))return;
+  state.libraryAssets=assets;
+  state.libraryLoaded=true;
+  const count=$("panel-controlhome")?.querySelector('[data-mc-count="assets"]');
+  if(count)count.textContent=String(assets.length);
+  window.SKANDIWebsiteStudioMount?.({assets});
+}
+document.addEventListener("SKANDI_MEDIA_LIBRARY_UPDATED",event=>updateLibraryAssets(event.detail));
 document.addEventListener("keydown",event=>{
   if(!document.body.classList.contains("mobile-drawer-open"))return;
   if(event.key==="Escape"){event.preventDefault();closeMobileMenu(true);return}
@@ -1229,7 +1236,7 @@ window.addEventListener("message",e=>{
     if($("mmUserName"))$("mmUserName").textContent=name;if($("mmUserRole"))$("mmUserRole").textContent=profile.position||profile.jobTitle||profile.role||"Editorial access";if($("mmUserInitials"))$("mmUserInitials").textContent=name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"SK";return;
   }
   if(m.type==="MEDIA_CONTROL_EDITORIAL_CATALOG"){state.catalog=Array.isArray(p.pages)?p.pages:[];ensureCatalogSelections();if($("mmSyncState"))$("mmSyncState").textContent="Catalog";renderAll();return}
-  if(m.type==="MEDIA_CONTROL_LIBRARY"){if(Array.isArray(p.assets)){state.libraryAssets=p.assets;state.libraryLoaded=true;const count=$("panel-controlhome")?.querySelector('[data-mc-count="assets"]');if(count)count.textContent=String(state.libraryAssets.length)}return}
+  if(m.type==="MEDIA_CONTROL_LIBRARY"){updateLibraryAssets(p.assets);return}
   if(m.type==="MEDIA_CONTROL_ERROR"){if(!p.requestId)actionError(p.message||"Media Control action failed.");return}
   if(m.type==="VOY_ADMIN_BOOTSTRAP_RESULT"){state={...state,...p,voyLoaded:true,voyIssuesLoaded:Array.isArray(p.issues),voyArticlesLoaded:Array.isArray(p.articles)};status("Loaded VOY data.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return}
   if(m.type==="NEWSROOM_ADMIN_BOOTSTRAP"||m.type==="NEWSROOM_ADMIN_DATA"){

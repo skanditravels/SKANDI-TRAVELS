@@ -95,6 +95,39 @@ test('asset organization keeps physical links intact, requires write permission 
  await assert.rejects(ctx.organize({...input,librarySubfolder:'../other'}),/ASSET_FOLDER_INVALID/);canWrite=false;await assert.rejects(ctx.organize(input),/ASSET_WRITE_ACCESS_DENIED/);
 });
 
+test('asset workspace renames legacy rows and moves matching versions without touching their files',async()=>{
+ let source=await read('src/backend/SKANDI_CORE/assets.js');
+ source=source.replace(/^import\s+[^;]+;\n/gm,'').replace(/^export /gm,'');
+ const first='13b7f361-f47e-4a28-93bf-1cbcc8ce6624',second='13b7f361-f47e-4a28-93bf-1cbcc8ce6625';
+ const version='2026-01-01T00:00:00Z',writes=[];
+ const rows=new Map([first,second].map(id=>[id,{id,status:'ACTIVE',updated_at:version,library_root:'SKANDI',
+   library_folder:'Legacy/Photos',display_name:id,storage_path:'legacy/photo.png',public_url:'https://example.test/photo.png'}]));
+ let authorizedWrites=true;
+ const session={loggedIn:true,authorized:true,profile:{id:first}};
+ const ctx={getStaffPortalSessionCore:async()=>({...session,canManage:authorizedWrites}),restRequest:async req=>{
+   if(!req.query.id)return [...rows.values()];
+   const row=rows.get(req.query.id.slice(3));
+   if(req.method==='GET')return row?[row]:[];
+   writes.push(req);
+   if(req.query.updated_at!=='eq.'+row.updated_at)return [];
+   const next={...row,...req.body};rows.set(row.id,next);return [next];
+ }};
+ vm.createContext(ctx);vm.runInContext(source+'\nthis.organize=organizeAssetsCore;this.list=listAssetsCore;',ctx);
+ const listed=await ctx.list({workspace:true,offset:250,limit:250});assert.equal(listed.organization.canWrite,true);
+ const rename=await ctx.organize({assets:[{assetId:first,expectedUpdatedAt:version,displayName:'New name'}]});
+ assert.equal(rename.assets[0].displayName,'New name');assert.equal(rename.assets[0].libraryFolder,'Legacy/Photos');
+ const moved=await ctx.organize({assets:[{assetId:first,expectedUpdatedAt:version},{assetId:second,expectedUpdatedAt:version}],
+  location:{libraryRoot:'SKANDI',libraryFolder:'Photos',librarySubfolder:'Sweden / 2026'}});
+ assert.equal(moved.failures[0].code,'ASSET_CHANGED_RELOAD');
+ assert.equal(moved.assets[0].librarySubfolder,'Sweden / 2026');
+ assert.equal(moved.assets[0].displayName,second);
+ assert(writes.every(req=>!Object.hasOwn(req.body,'storage_path')&&!Object.hasOwn(req.body,'public_url')));
+ authorizedWrites=false;
+ assert.equal((await ctx.list({workspace:true})).organization.canWrite,false);
+ await assert.rejects(ctx.organize({assets:[{assetId:second,displayName:'Denied'}]}),/ASSET_WRITE_ACCESS_DENIED/);
+ assert.equal(writes.length,2);
+});
+
 test('finance backend rejects ordinary staff before any data access',async()=>{
  let source=await read('src/backend/SKANDI_CORE/financeControl.js');source=source.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
  let session={accessRole:'STAFF',allowedApps:['mail'],permissionKeys:[],permissionGroups:[]};let reads=0;

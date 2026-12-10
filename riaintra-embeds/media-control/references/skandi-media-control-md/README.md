@@ -5,6 +5,8 @@
 
 ## INFO / LOG
 
+- 2026-12-10 — The active Asset Library uses logical folders, complete paginated loading, and metadata-based rename and move operations. The active source and Wix runtime files are documented in `riaintra-embeds/media-control/README.md`. The embedded reference records the earlier bucket-based interface.
+
 - 2026-11-07 — The active Media Control sidecars support editable launch drafts and campaign tracking; this retained duplicate is historical. See `docs/media-control-website-editor.md`.
 
 - 2026-11-07 — Historical reference retained. The active sidecars now check configured VOY Brand Guard phrases and accept eligible public images from the approved public storage buckets. See `docs/media-control-website-editor.md` for current behavior and live-test limits.

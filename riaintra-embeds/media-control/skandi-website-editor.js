@@ -32,6 +32,18 @@
     return '<label>'+esc(label)+'<input'+data+' value="'+esc(value)+'" placeholder="'+esc(computed||'Keep original')+'"></label>';
   }
   function publicImageAssets(){return assets.filter(a=>a.visibility==='PUBLIC'&&a.status==='ACTIVE'&&a.assetType==='IMAGE'&&['skandi-public-assets','inventory-media','aircraft-assets','uniform-assets'].includes(a.bucket));}
+  function refreshAssetOptions(){
+    if(!root||!selected)return;
+    const item=current()||{},available=publicImageAssets();
+    for(const select of root.querySelectorAll('[data-we="asset"],[data-we-block-field="assetId"]')){
+      const block=select.dataset.weBlockId;
+      const id=block?arr(item.blocks).find(entry=>entry.id===block)?.assetId:item.assetId;
+      select.options.length=1;
+      for(const asset of available){
+        select.add(new Option(asset.displayName||asset.originalName,asset.id,false,asset.id===id));
+      }
+    }
+  }
   function blocksEditor(item){
     if(!selected?.canAddBlocks)return '';
     const blocks=arr(item.blocks);
@@ -146,9 +158,10 @@
     const asset=homeCardAssets.find(row=>row.id===input.imageAssetId);card.imageUrl=asset?.publicUrl||card.fallbackImage||'';
   }
   window.SKANDIWebsiteStudioMount=function(data={}){
+    const assetsChanged=Array.isArray(data.assets)&&data.assets!==assets;
     pages=data.pages||pages;assets=data.assets||assets;
     const section=document.getElementById('panel-websiteeditor');if(!section)return;
-    if(root===section){if(el('page').options.length<=1)pageOptions();return;}
+    if(root===section){if(el('page').options.length<=1)pageOptions();if(assetsChanged)refreshAssetOptions();return;}
     root=section;root.innerHTML='<div class="we-intro"><h2>Make your website yours</h2><p>Choose a page, select an element in the preview, then save and publish your changes.</p></div><div class="we-modebar"><button type="button" class="active" data-we-mode="visual">Page editor</button><button type="button" data-we-mode="homecards">Home cards &amp; pricing</button></div><div data-we="visual-panel"><div class="we-toolbar"><label class="we-page-search">Find page<input type="search" data-we="pageQuery" placeholder="Search pages"></label><label class="we-page-picker">Page<select data-we="page"><option value="">Select a public page</option></select></label><button class="btn" data-we-action="load">Open page</button><label class="we-viewport-picker">Preview<select data-we="viewport"><option value="all">Desktop / all sizes</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option></select></label><button class="btn" data-we-action="save">Save draft</button><button class="btn primary" data-we-action="publish">Publish</button><details class="we-more"><summary>More actions</summary><div><button class="btn" data-we-action="undo">Undo</button><button class="btn" data-we-action="redo">Redo</button><button class="btn" data-we-action="restore">Discard draft</button><button class="btn" data-we-action="rollback">Roll back publication</button></div></details></div><div class="we-status" data-we="status" role="status"></div><p class="we-note">Layout preview. Live inventory, account and booking data run on the public site. Pages without a successful published build cannot be previewed yet.</p><div class="we-mobile-switch"><button type="button" data-we-mobile-view="preview" aria-pressed="true">Page preview</button><button type="button" data-we-mobile-view="inspector" aria-pressed="false">Edit selection</button></div><div class="we-workspace" data-we="workspace" data-mobile-view="preview"><div class="we-canvas"><iframe data-we="preview" title="Public website layout preview" sandbox="allow-scripts"></iframe></div><aside class="we-inspector" data-we="inspector"></aside></div><details><summary>Discover media and fonts</summary><div class="we-toolbar"><select data-we="provider"><option value="wikimedia">Wikimedia Commons</option><option value="openverse">Openverse</option><option value="fontsource">Fontsource</option></select><input data-we="query" placeholder="Search by subject or font family"><button class="btn" data-we-action="search">Search</button></div><div class="we-media-results" data-we="results"></div></details></div><section data-we="homecards-panel" hidden><div class="hc-status" data-home="status" role="status"></div><div data-home="content"></div></section>';
     frame=el('preview');pageOptions();inspector();
     root.addEventListener('click',async event=>{try{
@@ -206,7 +219,6 @@
     const m=event.data||{};
     if(event.source===parent&&m.source==='SKANDI_WIX_PARENT'){
       if(m.type==='MEDIA_CONTROL_EDITORIAL_CATALOG'){pages=m.payload?.pages||[];properties=m.payload?.styleProperties||[];if(root){pageOptions();inspector();}}
-      if(m.type==='MEDIA_CONTROL_LIBRARY'){assets=m.payload?.assets||assets;if(root)inspector();}
       if(m.type==='MEDIA_CONTROL_WEBSITE_RESULT'||m.type==='MEDIA_CONTROL_ERROR'){const pending=requests.get(m.payload?.requestId);if(pending){clearTimeout(pending.timer);requests.delete(m.payload.requestId);m.type==='MEDIA_CONTROL_ERROR'?pending.reject(new Error(m.payload.message)):pending.resolve(m.payload.result);}}
     }
     if(event.source===frame?.contentWindow&&m.source==='SKANDI_WEBSITE_PREVIEW'&&m.nonce===nonce){if(m.type==='WEBSITE_PREVIEW_READY')sendPreview();if(m.type==='WEBSITE_PREVIEW_ACTIVITY')parent.postMessage({source:'SKANDI_SHELL',type:'SKANDI_STAFF_ACTIVITY',payload:{key:'mediaControl'}},'*');if(m.type==='WEBSITE_PREVIEW_SELECTED'){selected=m.payload;inspector();if(window.matchMedia&&window.matchMedia('(max-width: 760px)').matches)setMobileView('inspector');}}

@@ -2,6 +2,10 @@
 
 ## INFO / LOG
 
+- 2026-12-10 — Asset Library opens across all logical folders and loads every page of active records. Staff can search nested locations, filter by file type and access, preview private files on demand, and choose public images in VOY and Newsroom. Staff with asset write access can rename an asset, move up to 24 selected assets, and upload files into existing or new folders. The changes reuse the existing asset metadata and signed Storage URLs. The light theme now pairs readable text with the VOY and review panels. See the Asset Library section in `docs/media-control-website-editor.md` for Wix runtime files and publishing checks.
+
+- 2026-12-10 — Connected Email Studio to the existing Automation Control workspace. Studio operations retain the backend's editorial and administrator checks, with explicit confirmation for Wix draft creation and email content updates. The editor opens on demand.
+
 - 2026-11-10 — Kept the mobile navigation above both slide-out drawers and ended the drawers above the safe-area-aware bottom bar. This prevents the global drawer, including its sign-out control, from covering the Media Control menu button. The six mobile items share space responsively, with full accessible labels even where visual labels need truncation. The adjustment is scoped to Media Control.
 
 - 2026-11-10 — Removed Media Control's separate app header. Its content menu now mounts into the existing RIAINTRA header on desktop and into the shared RIAINTRA mobile navigation bar on mobile. The global staff menu remains a separate action. The controls keep the existing searchable workspace drawer, keyboard focus and closed-state behavior; standalone source retains an inline fallback. The drawer and overview identify the workspace as RIAINTRA. No shared navigation sources or Wix message contracts changed.

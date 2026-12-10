@@ -108,13 +108,7 @@ function normalizeAsset(row={}){
 }
 function actorId(session){return isUuid(session?.profile?.id)?session.profile.id:null}
 
-async function requireAssetAccess({write=false}={}){
-  const session=await getStaffPortalSessionCore();
-  if(!session?.loggedIn||!session?.authorized){
-    const e=new Error("ASSET_AUTH_REQUIRED");e.code="ASSET_AUTH_REQUIRED";throw e;
-  }
-  if(!write)return session;
-
+function canWriteAssets(session){
   const profile=obj(session.profile);
   const keys=new Set([
     ...arr(session.permissionKeys),...arr(session.permissions),...arr(session.allowedApps),
@@ -122,13 +116,19 @@ async function requireAssetAccess({write=false}={}){
     ...arr(profile.permissionGroups)
   ].map(x=>lower(typeof x==="string"?x:(x?.id||x?.key||x?.permission),160)).filter(Boolean));
 
-  const canWrite =
+  return (
     lower(session.permissionPreset||profile.permissionPreset,80)==="all" ||
     session.canManage===true || profile.canManage===true ||
     ["system-admin","asset-library","inventory-control","media-control","marketing","content","newsroom",
-     "docunet","uniform-center","hr","travel-info"].some(k=>keys.has(k));
-
-  if(!canWrite){
+     "docunet","uniform-center","hr","travel-info"].some(k=>keys.has(k))
+  );
+}
+async function requireAssetAccess({write=false}={}){
+  const session=await getStaffPortalSessionCore();
+  if(!session?.loggedIn||!session?.authorized){
+    const e=new Error("ASSET_AUTH_REQUIRED");e.code="ASSET_AUTH_REQUIRED";throw e;
+  }
+  if(write&&!canWriteAssets(session)){
     const e=new Error("ASSET_WRITE_ACCESS_DENIED");e.code="ASSET_WRITE_ACCESS_DENIED";throw e;
   }
   return session;
@@ -175,10 +175,11 @@ async function exactShaMatches(sha256){
 }
 
 export async function listAssetsCore(input={}){
-  await requireAssetAccess();
+  const session=await requireAssetAccess();
   const pageSize=Math.min(1000,Math.max(1,Math.floor(Number(input.limit)||1000)));
   const offset=Math.min(1000000,Math.max(0,Math.floor(Number(input.offset)||0)));
-  const query={select:"*",status:"eq.ACTIVE",order:"library_root.asc,library_folder.asc,display_name.asc,id.asc",limit:String(pageSize),offset:String(offset)};
+  const order=input.workspace===true?"id.asc":"library_root.asc,library_folder.asc,display_name.asc,id.asc";
+  const query={select:"*",status:"eq.ACTIVE",order,limit:String(pageSize),offset:String(offset)};
   if(clean(input.visibility))query.visibility=qeq(upper(input.visibility,20));
   if(clean(input.assetType))query.asset_type=qeq(upper(input.assetType,30));
   if(clean(input.libraryRoot))query.library_root=qeq(clean(input.libraryRoot,180));
@@ -211,7 +212,8 @@ export async function listAssetsCore(input={}){
     .map(v=>{const [root,folder]=v.split("\u0000");return{root,folder}})
     .sort((a,b)=>`${a.root}/${a.folder}`.localeCompare(`${b.root}/${b.folder}`));
 
-  return{ok:true,version:ASSET_CORE_VERSION,assets:rows,roots,folders,total:rows.length,hasMore,nextOffset:hasMore?offset+pageSize:null};
+  return{ok:true,version:ASSET_CORE_VERSION,assets:rows,roots,folders,total:rows.length,hasMore,nextOffset:hasMore?offset+pageSize:null,
+    ...(input.workspace===true?{organization:{canWrite:canWriteAssets(session),roots:[...LIBRARY_ROOTS].sort()}}:{})};
 }
 
 export async function checkAssetDuplicateCore(input={}){
@@ -228,26 +230,62 @@ export async function checkAssetDuplicateCore(input={}){
 
 // Organize the shared library without changing the physical object URL. Other
 // systems can retain that URL independently of the platform_assets row.
-export async function organizeAssetCore(input={}){
-  const session=await requireAssetAccess({write:true});
+function locationPatch(input){
+  const libraryRoot=upper(input.libraryRoot,180),libraryFolder=clean(input.libraryFolder,240);
+  const librarySubfolder=clean(input.librarySubfolder,500);
+  if(!LIBRARY_ROOTS.has(libraryRoot))throw new Error("ASSET_LIBRARY_ROOT_INVALID");
+  if(!libraryFolder)throw new Error("ASSET_FOLDER_REQUIRED");
+  const parts=librarySubfolder?librarySubfolder.split("/").map(part=>part.trim()):[];
+  if(/[\\/\x00-\x1f]/.test(libraryFolder)||[".",".."].includes(libraryFolder)||parts.some(part=>!part||part==='.'||part==='..'||/[\\\x00-\x1f]/.test(part)))throw new Error("ASSET_FOLDER_INVALID");
+  const sub=parts.join(" / ");
+  if(sub.length>500)throw new Error("ASSET_FOLDER_INVALID");
+  return {library_root:libraryRoot,library_folder:libraryFolder,library_subfolder:sub||null,
+    folder_path:[libraryRoot,libraryFolder,sub].filter(Boolean).join(" / ")};
+}
+async function organizeAsset(input,session,location){
   const id=clean(input.assetId,80);
   if(!isUuid(id))throw new Error("ASSET_ID_INVALID");
   const current=await readAsset(id);
   if(upper(current.status,30)!==ACTIVE)throw new Error("ASSET_NOT_FOUND");
   if(!input.expectedUpdatedAt||String(current.updated_at||"")!==String(input.expectedUpdatedAt))throw new Error("ASSET_CHANGED_RELOAD");
-  const libraryRoot=upper(input.libraryRoot,180),libraryFolder=clean(input.libraryFolder,240);
-  const librarySubfolder=clean(input.librarySubfolder,500),displayName=clean(input.displayName,300);
-  if(!LIBRARY_ROOTS.has(libraryRoot))throw new Error("ASSET_LIBRARY_ROOT_INVALID");
-  if(!displayName||!libraryFolder)throw new Error("ASSET_FOLDER_REQUIRED");
-  const parts=librarySubfolder?librarySubfolder.split("/").map(part=>part.trim()):[];
-  if(/[\\/\x00-\x1f]/.test(libraryFolder)||[".",".."].includes(libraryFolder)||parts.some(part=>!part||part==='.'||part==='..'||/[\\\x00-\x1f]/.test(part)))throw new Error("ASSET_FOLDER_INVALID");
-  const sub=parts.join(" / ");
+  const changes={...location};
+  if(input.displayName!==undefined){
+    const name=clean(input.displayName,300);
+    if(!name)throw new Error("ASSET_NAME_REQUIRED");
+    changes.display_name=name;
+  }
+  if(!Object.keys(changes).length)throw new Error("ASSET_CHANGES_REQUIRED");
   const rows=await restRequest({table:"platform_assets",method:"PATCH",query:{id:qeq(id),updated_at:qeq(current.updated_at),status:"eq.ACTIVE"},prefer:"return=representation",body:{
-    display_name:displayName,library_root:libraryRoot,library_folder:libraryFolder,library_subfolder:sub||null,
-    folder_path:[libraryRoot,libraryFolder,sub].filter(Boolean).join(" / "),updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()
+    ...changes,updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()
   }});
   if(!Array.isArray(rows)||!rows[0])throw new Error("ASSET_CHANGED_RELOAD");
   return {ok:true,asset:normalizeAsset(rows[0])};
+}
+export async function organizeAssetCore(input={}){
+  const session=await requireAssetAccess({write:true});
+  return organizeAsset(input,session,locationPatch(input));
+}
+
+const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED"]);
+export async function organizeAssetsCore(input={}){
+  const session=await requireAssetAccess({write:true});
+  const items=arr(input.assets).map(obj);
+  if(!items.length||items.length>24||new Set(items.map(item=>clean(item.assetId,80).toLowerCase())).size!==items.length){
+    throw new Error("ASSET_SELECTION_INVALID");
+  }
+  if(!input.location&&(items.length!==1||items[0].displayName===undefined))throw new Error("ASSET_CHANGES_REQUIRED");
+  const location=input.location?locationPatch(obj(input.location)):null;
+  const assets=[],failures=[];
+  for(let i=0;i<items.length;i+=4){
+    const batch=items.slice(i,i+4);
+    const results=await Promise.allSettled(batch.map(item=>organizeAsset(item,session,location)));
+    results.forEach((result,index)=>{
+      if(result.status==="fulfilled"){assets.push(result.value.asset);return;}
+      const code=String(result.reason?.message||"");
+      failures.push({assetId:clean(batch[index].assetId,80),code:ORGANIZE_ROW_ERRORS.has(code)?code:"ASSET_UPDATE_FAILED"});
+    });
+  }
+  return {ok:true,assets,failures};
 }
 
 export async function prepareAssetUploadCore(input={}){

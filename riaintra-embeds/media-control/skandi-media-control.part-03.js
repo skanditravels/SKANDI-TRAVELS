@@ -1,163 +1,652 @@
+(() => {
+"use strict";
+const SOURCE = "SKANDI_MEDIA_CONTROL", PARENT = "SKANDI_WIX_PARENT";
+const $ = id => document.getElementById(id);
+const find = selector => document.querySelector(selector);
+const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;", "<":"&lt;", ">":"&gt;", "\"":"&quot;", "'":"&#39;"}[ch]));
+const asArray = value => Array.isArray(value) ? value : [];
+const PAGE_SIZE = 24;
+const media = {
+  assets: [], locations: new Map(), selected: new Set(), query: "", location: "", type: "", access: "",
+  sort: "recent", libraryPage: 0, pickerPage: 0, pickerLocation: "", pickerQuery: "", target: "",
+  roots: [], canWrite: false, legacy: false, cycle: 0, loaded: false, loading: false, error: "", notice: "", busy: false
+};
+const requests = new Map();
+let serial = 0, pickerTrigger, detailTrigger;
 
-(()=>{"use strict";
-const SOURCE="SKANDI_MEDIA_CONTROL",PARENT="SKANDI_WIX_PARENT";
-const $=id=>document.getElementById(id);
-const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]));
-const media={assets:[],buckets:[],target:null,pending:null,pendingAccess:null,bucket:"",query:"",requested:false,loading:false,failed:false,requestId:"",requestNumber:0,lastAction:null,libraryPage:0,pickerPage:0};
-
-function post(type,payload={}){window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*")}
-function clearError(){document.querySelectorAll("[data-sk-media-error]").forEach(el=>el.remove())}
-function toast(t){
-  clearError();const error=document.createElement("span");error.dataset.skMediaError="";error.className="mc-inline-error";error.setAttribute("role","alert");error.textContent=t;
-  const anchor=media.lastAction;
-  if(anchor?.isConnected)anchor.insertAdjacentElement("afterend",error);
-  else (document.querySelector("#panel-assets [data-mc-library-host]")||$("skMediaPicker"))?.appendChild(error);
-}
-function bytes(n){n=Number(n||0);if(!n)return"0 B";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<u.length-1){n/=1024;i++}return`${n.toFixed(i?1:0)} ${u[i]}`}
-function isPublicAsset(a){return a?.public===true||String(a?.visibility||"").toUpperCase()==="PUBLIC"}
-function isImageAsset(a){return a?.isImage===true||String(a?.assetType||"").toUpperCase()==="IMAGE"||String(a?.mimeType||"").toLowerCase().startsWith("image/")}
-function normalizeAsset(a={}){
-  const publicAsset=isPublicAsset(a);
-  const publicUrl=a.publicUrl||a.previewUrl||a.imageUrl||a.url||a.readUrl||"";
-  return{
-    ...a,
-    assetId:a.assetId||a.id||"",
-    public:publicAsset,
-    isImage:isImageAsset(a),
-    imageUrl:publicAsset?publicUrl:(a.imageUrl||""),
-    readUrl:a.readUrl||a.previewUrl||a.publicUrl||a.url||"",
-    url:a.url||a.publicUrl||a.previewUrl||a.readUrl||"",
-    path:a.path||a.storagePath||"",
-    name:a.name||a.displayName||a.originalName||a.assetCode||"Asset",
-    size:Number(a.size??a.sizeBytes??0),
-    bucket:a.bucket||""
-  }
-}
-function deriveBuckets(assets){
-  const map=new Map();
-  assets.forEach(a=>{
-    const id=String(a.bucket||"").trim();
-    if(!id)return;
-    const prior=map.get(id);
-    if(!prior)map.set(id,{id,name:id,public:isPublicAsset(a)});
-    else if(isPublicAsset(a))prior.public=true
+function request(action, response, input = {}, legacyMatch = null) {
+  const id = `media-${Date.now()}-${++serial}`;
+  const payload = {...input, requestId: input.requestId || id, clientRequestId: id};
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      requests.delete(id);
+      reject(new Error("The request timed out. Refresh the library and try again."));
+    }, 30000);
+    requests.set(id, {action, response, resolve, reject, timer, legacyMatch, backendId:input.requestId});
+    window.parent.postMessage({source: SOURCE, type: action, payload}, "*");
   });
-  return[...map.values()].sort((a,b)=>a.name.localeCompare(b.name))
 }
-function requestMedia(){media.requested=true;media.loading=true;media.failed=false;media.requestId=`media-library-${Date.now()}-${++media.requestNumber}`;clearError();renderEmbeddedLibrary();renderPicker();post("VOY_MEDIA_LIBRARY_REQUEST",{requestId:media.requestId})}
-function fieldTargetFor(input){if(input.id==="issueCoverImage")return"issue:cover";if(input.id==="pageImageUrl")return"page:imageUrl";if(input.id==="pageSecondaryImageUrl")return"page:secondaryImageUrl";if(input.id==="cardImageUrl")return"travelCard:imageUrl";if(input.id==="newsPostImage")return"newsPost:heroImage";if(input.id==="webMediaUrl")return"website:media";if(input.dataset.blockField&&input.dataset.blockIndex!==undefined)return`block:${input.dataset.blockIndex}:${input.dataset.blockField}`;return""}
-function changeLabel(field){const label=field?.querySelector(".label");if(!label)return;label.textContent=label.textContent.replace(/\s*URL\s*$/i," asset").replace(/image url/ig,"image asset").replace(/logo url/ig,"logo asset")}
-function enhanceInput(input){
-  if(!input||input.dataset.supabaseAsset==="1")return;
-  const target=fieldTargetFor(input);if(!target)return;
-  input.dataset.supabaseAsset="1";input.readOnly=true;input.classList.add("sk-media-locked");input.placeholder="Choose or upload an image";
-  const field=input.closest(".field");changeLabel(field);
-  const row=document.createElement("div");row.className="sk-media-field-actions";
-  row.innerHTML=`${input.value?`<img class="sk-media-mini" src="${esc(input.value)}" alt="">`:""}<button type="button" class="btn" data-sk-media-choose="${esc(target)}">Choose asset</button><button type="button" class="btn" data-sk-media-upload="${esc(target)}">Upload</button>`;
-  field?.appendChild(row)
-}
-function enhanceFields(){
-  ["issueCoverImage","pageImageUrl","pageSecondaryImageUrl","cardImageUrl","newsPostImage"].forEach(id=>enhanceInput($(id)));
-  document.querySelectorAll("[data-block-field='imageUrl'],[data-block-field='logoUrl'],[data-block-field='secondaryLogoUrl']").forEach(enhanceInput);
-  const assetsPanel=document.querySelector("#panel-assets [data-mc-library-host]");
-  if(assetsPanel&&!assetsPanel.querySelector("[data-sk-media-library]")){
-    const box=document.createElement("div");box.dataset.skMediaLibrary="1";
-    box.innerHTML=`<div class="sk-media-library-tools"><label>Search library<input type="search" class="input" data-sk-media-library-query value="${esc(media.query)}" placeholder="Search by name, folder or tag"></label><button class="btn" type="button" data-sk-media-refresh>Refresh</button><button class="btn primary" type="button" data-sk-media-upload="library">Upload image</button></div><div class="sk-media-buckets" data-sk-media-buckets></div><div class="sk-media-grid" data-sk-media-assets></div><div class="sk-media-paging"><button class="btn" type="button" data-sk-media-prev>Previous</button><span data-sk-media-count aria-live="polite"></span><button class="btn" type="button" data-sk-media-next>Next</button></div>`;
-    assetsPanel.appendChild(box);requestMedia()
+window.addEventListener("message", event => {
+  const m = event.data || {}, p = m.payload || {};
+  if (event.source !== window.parent || m.source !== PARENT) return;
+  let id = p.clientRequestId || p.requestId;
+  let pending = requests.get(id);
+  if (!pending && media.legacy) {
+    const prior = [...requests].find(([,entry]) => id ?
+      entry.action === p.action && entry.backendId === id :
+      entry.response === m.type && entry.legacyMatch?.(p));
+    if (prior) [id,pending] = prior;
   }
-}
-function usable(a){return a&&isPublicAsset(a)&&isImageAsset(a)&&!!(a.imageUrl||a.url||a.readUrl)}
-function card(a,selectable=false){
-  const url=a.readUrl||a.imageUrl||a.url||"";
-  return `<article class="sk-media-card"><div class="sk-media-thumb">${a.isImage&&url?`<img src="${esc(url)}" alt="${esc(a.name||"Asset")}">`:`<span>${esc((a.mimeType||"FILE").split("/").pop().toUpperCase())}</span>`}</div><div class="sk-media-card-body"><div class="sk-media-card-title" title="${esc(a.path||"")}">${esc(a.name||a.path||"Asset")}</div><div class="sk-media-card-meta"><span class="${a.public?"sk-media-public":"sk-media-private"}">${a.public?"Public":"Private"}</span> · ${esc(a.bucket||"")}<br>${esc(a.path||"")}<br>${esc(a.mimeType||"")} · ${bytes(a.size)}</div><div class="row" style="margin-top:5px">${a.assetId?`<button type="button" class="btn" data-sk-media-preview="${esc(a.assetId)}">Preview</button>`:""}${selectable&&usable(a)?`<button type="button" class="btn primary" data-sk-media-use="${esc(a.assetId)}">Use asset</button>`:""}${selectable&&!usable(a)?`<span class="help">${a.public?"Not an image":"Private · view only"}</span>`:""}</div></div></article>`
-}
-function filteredAssets(){const q=(media.query||"").toLowerCase();return media.assets.filter(a=>(!media.bucket||a.bucket===media.bucket)&&(!q||[a.bucket,a.path,a.name,a.mimeType,a.libraryRoot,a.libraryFolder,a.category,a.brand,a.system,...(Array.isArray(a.tags)?a.tags:[])].join(" ").toLowerCase().includes(q)))}
-function pageRows(rows,page){const size=24,last=Math.max(0,Math.ceil(rows.length/size)-1),index=Math.min(Math.max(0,page),last),start=index*size;return{items:rows.slice(start,start+size),index,start,total:rows.length,last}}
-function renderEmbeddedLibrary(){
-  const bhost=document.querySelector("[data-sk-media-buckets]"),ahost=document.querySelector("[data-sk-media-assets]"),count=document.querySelector("[data-sk-media-count]");
-  if(bhost)bhost.innerHTML=`<button type="button" class="sk-media-bucket ${!media.bucket?"active":""}" data-sk-media-bucket="">All</button>`+media.buckets.map(b=>`<button type="button" class="sk-media-bucket ${media.bucket===b.id?"active":""}" data-sk-media-bucket="${esc(b.id)}">${esc(b.name||b.id)} · ${b.public?"public":"private"}</button>`).join("");
-  const page=pageRows(filteredAssets(),media.libraryPage);media.libraryPage=page.index;
-  if(ahost)ahost.innerHTML=page.items.length?page.items.map(a=>card(a,false)).join(""):`<div class="empty">${media.loading||!media.requested?"Loading assets…":media.failed?"Assets could not be loaded.":"No assets match this view."}</div>`;
-  if(count)count.textContent=page.total?`${page.start+1}–${page.start+page.items.length} of ${page.total}${media.assets.length>=1000?" · first 1,000 loaded":""}`:"0 assets";
-  const prev=document.querySelector("[data-sk-media-prev]"),next=document.querySelector("[data-sk-media-next]");if(prev)prev.disabled=page.index===0;if(next)next.disabled=page.index>=page.last;
-}
-function renderPicker(){
-  const sel=$("skMediaBucketFilter");if(sel){sel.innerHTML=`<option value="">All folders</option>`+media.buckets.map(b=>`<option value="${esc(b.id)}">${esc(b.name||b.id)} · ${b.public?"public":"private"}</option>`).join("");sel.value=media.bucket||""}
-  const grid=$("skMediaPickerGrid"),page=pageRows(filteredAssets(),media.pickerPage);media.pickerPage=page.index;
-  if(grid)grid.innerHTML=page.items.length?page.items.map(a=>card(a,true)).join(""):`<div class="empty">${media.loading||!media.requested?"Loading assets…":media.failed?"Assets could not be loaded.":"No assets found."}</div>`;
-  if($("skMediaPickerCount"))$("skMediaPickerCount").textContent=page.total?`${page.start+1}–${page.start+page.items.length} of ${page.total}`:"0 assets";
-  if($("skMediaPickerPrev"))$("skMediaPickerPrev").disabled=page.index===0;if($("skMediaPickerNext"))$("skMediaPickerNext").disabled=page.index>=page.last;
-}
-function openPicker(target){media.target=target||null;$("skMediaPicker")?.classList.add("show");$("skMediaPicker")?.setAttribute("aria-hidden","false");requestMedia()}
-function closePicker(){$("skMediaPicker")?.classList.remove("show");$("skMediaPicker")?.setAttribute("aria-hidden","true")}
-function showAssetLibrary(){closePicker();document.dispatchEvent(new CustomEvent("SKANDI_MEDIA_SHOW_ASSETS"))}
-function targetInput(target){if(!target)return null;if(target==="issue:cover")return $("issueCoverImage");if(target==="page:imageUrl")return $("pageImageUrl");if(target==="page:secondaryImageUrl")return $("pageSecondaryImageUrl");if(target==="travelCard:imageUrl")return $("cardImageUrl");if(target==="newsPost:heroImage")return $("newsPostImage");if(target==="website:media")return $("webMediaUrl");const m=target.match(/^block:(\d+):(imageUrl|logoUrl|secondaryLogoUrl)$/);if(m)return document.querySelector(`[data-block-index="${m[1]}"][data-block-field="${m[2]}"]`);return null}
-function applyAsset(raw){const asset=normalizeAsset(raw);if(!usable(asset)){toast(asset?.public?"Only image assets can be used here.":"Private bucket assets are view-only for public content.");return}const input=targetInput(media.target);if(!input&&media.target!=="library"){toast("The target field is no longer open.");return}if(input){input.value=asset.imageUrl||asset.url||asset.readUrl||"";input.dispatchEvent(new Event("input",{bubbles:true}));input.dispatchEvent(new Event("change",{bubbles:true}));const actions=input.parentElement?.querySelector(".sk-media-field-actions");const img=actions?.querySelector(".sk-media-mini");if(img)img.src=input.value;else if(actions&&input.value){const pic=document.createElement("img");pic.className="sk-media-mini";pic.src=input.value;actions.prepend(pic)}}clearError();closePicker()}
-function chooseUpload(target){media.target=target||"library";$("skVoyMediaFile").value="";$("skVoyMediaFile").click()}
-async function sha256(file){const hash=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return[...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,"0")).join("")}
-function uploadPayload(file,hash,allowPossibleDuplicate=false){const central=media.target==="library";return{clientRequestId:media.pending?.clientRequestId||"",file:{name:file.name,type:file.type||"application/octet-stream",size:file.size},originalName:file.name,mimeType:file.type||"application/octet-stream",sizeBytes:file.size,sha256:hash,visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:central?"SKANDI":"VOY",libraryFolder:central?"Media Control":"Magazine",librarySubfolder:"Uploads",displayName:file.name,category:"IMAGE",brand:"SKANDI",system:central?"MEDIA_CONTROL":"VOY",tags:central?["SKANDI","Media Control"]:["VOY","Magazine"],contextSystem:central?"MEDIA_CONTROL":"VOY",contextRecordType:central?"MEDIA_LIBRARY":"MAGAZINE_MEDIA",fieldName:media.target||"library",allowPossibleDuplicate}}
-async function startUpload(file){
-  if(!file)return;
-  const clientRequestId=`voy-media-${Date.now()}-${Math.random().toString(36).slice(2,8)}`;
-  media.pending={clientRequestId,file,target:media.target,sha256:"",preparePayload:null};
-  document.body.classList.add("sk-media-uploading");
-  try{const hash=await sha256(file);media.pending.sha256=hash;media.pending.preparePayload=uploadPayload(file,hash,false);post("VOY_MEDIA_UPLOAD_CREATE",media.pending.preparePayload)}
-  catch(err){document.body.classList.remove("sk-media-uploading");media.pending=null;toast(err.message||"Unable to prepare upload.")}
-}
-async function uploadSigned(p){
-  if(!media.pending)return;
-  const file=media.pending.file,upload=p.upload||{};
-  if(!file||!upload.signedUrl)throw new Error("Upload authorization is incomplete.");
-  media.pending.backendRequestId=p.requestId||"";
-  const headers={"Content-Type":upload.contentType||file.type||"application/octet-stream"};if(upload.token)headers["x-upsert"]="false";
-  const r=await fetch(upload.signedUrl,{method:upload.method||"PUT",headers,body:file});
-  if(!r.ok)throw new Error(`Upload failed (${r.status})`);
-  post("VOY_MEDIA_UPLOAD_FINALIZE",{requestId:p.requestId})
-}
-function requestPreview(raw){const asset=normalizeAsset(raw);const url=asset.readUrl||asset.imageUrl||asset.url||"";if(url){window.open(url,"_blank","noopener,noreferrer");return}if(!asset.assetId)return;media.pendingAccess={assetId:asset.assetId,purpose:"preview"};post("VOY_MEDIA_REFRESH_URL",{assetId:asset.assetId,expiresIn:600,purpose:"preview"})}
-
-document.addEventListener("click",e=>{
-  const action=e.target.closest("button");if(action&&(action.closest("#skMediaPicker")||action.closest("[data-mc-library-host]")||action.matches("[data-sk-media-choose],[data-sk-media-upload]"))){media.lastAction=action;clearError()}
-  const old=e.target.closest('[data-action="open-asset-upload"]');if(old){e.preventDefault();e.stopImmediatePropagation();chooseUpload("library");return}
-  const choose=e.target.closest("[data-sk-media-choose]");if(choose){e.preventDefault();e.stopImmediatePropagation();openPicker(choose.dataset.skMediaChoose);return}
-  const upload=e.target.closest("[data-sk-media-upload]");if(upload){e.preventDefault();e.stopImmediatePropagation();chooseUpload(upload.dataset.skMediaUpload);return}
-  const prev=e.target.closest("[data-sk-media-prev]");if(prev){media.libraryPage--;renderEmbeddedLibrary();return}
-  const next=e.target.closest("[data-sk-media-next]");if(next){media.libraryPage++;renderEmbeddedLibrary();return}
-  const refresh=e.target.closest("[data-sk-media-refresh]");if(refresh){e.preventDefault();e.stopImmediatePropagation();requestMedia();return}
-  const open=e.target.closest("[data-sk-media-open-control]");if(open){e.preventDefault();e.stopImmediatePropagation();showAssetLibrary();return}
-  const b=e.target.closest("[data-sk-media-bucket]");if(b){media.bucket=b.dataset.skMediaBucket||"";media.libraryPage=0;media.pickerPage=0;renderEmbeddedLibrary();renderPicker();return}
-  const use=e.target.closest("[data-sk-media-use]");if(use){applyAsset(media.assets.find(a=>String(a.assetId)===String(use.dataset.skMediaUse)));return}
-  const pre=e.target.closest("[data-sk-media-preview]");if(pre){requestPreview(media.assets.find(a=>String(a.assetId)===String(pre.dataset.skMediaPreview)));return}
-},true);
-
-$("skMediaClose")?.addEventListener("click",closePicker);
-$("skMediaRefresh")?.addEventListener("click",requestMedia);
-$("skMediaUpload")?.addEventListener("click",()=>chooseUpload(media.target||"library"));
-$("skMediaOpenControl")?.addEventListener("click",showAssetLibrary);
-$("skMediaBucketFilter")?.addEventListener("change",e=>{media.bucket=e.target.value||"";media.libraryPage=0;media.pickerPage=0;renderEmbeddedLibrary();renderPicker()});
-$("skMediaQuery")?.addEventListener("input",e=>{media.query=e.target.value||"";media.libraryPage=0;media.pickerPage=0;const other=document.querySelector("[data-sk-media-library-query]");if(other)other.value=media.query;renderPicker();renderEmbeddedLibrary()});
-document.addEventListener("input",e=>{if(!e.target.matches("[data-sk-media-library-query]"))return;media.query=e.target.value||"";media.libraryPage=0;media.pickerPage=0;if($("skMediaQuery"))$("skMediaQuery").value=media.query;renderEmbeddedLibrary();renderPicker()});
-$("skMediaPickerPrev")?.addEventListener("click",()=>{media.pickerPage--;renderPicker()});
-$("skMediaPickerNext")?.addEventListener("click",()=>{media.pickerPage++;renderPicker()});
-document.addEventListener("keydown",event=>{if(event.key==="Escape"&&$("skMediaPicker")?.classList.contains("show"))closePicker()});
-$("skVoyMediaFile")?.addEventListener("change",e=>startUpload(e.target.files?.[0]));
-$("skMediaPicker")?.addEventListener("click",e=>{if(e.target===$("skMediaPicker"))closePicker()});
-
-window.addEventListener("message",async e=>{
-  const m=e.data||{};if(e.source!==window.parent||m.source!==PARENT)return;const p=m.payload||{};
-  try{
-    if(m.type==="VOY_MEDIA_LIBRARY_RESULT"){if(p.requestId&&p.requestId!==media.requestId)return;media.assets=(p.assets||[]).map(normalizeAsset);media.buckets=deriveBuckets(media.assets);media.requested=true;media.loading=false;media.failed=false;renderEmbeddedLibrary();renderPicker();return}
-    if(m.type==="VOY_MEDIA_UPLOAD_READY"){
-      if(!media.pending)return;
-      if(p.duplicate){const existing=(p.exactDuplicates||[]).map(normalizeAsset)[0];document.body.classList.remove("sk-media-uploading");const target=media.pending.target;media.pending=null;if(existing&&target!=="library"){media.target=target;applyAsset(existing)}requestMedia();return}
-      if(p.needsReview){const proceed=confirm("A possible existing legacy asset has the same file size/type. Upload another physical copy anyway?");if(!proceed){document.body.classList.remove("sk-media-uploading");media.pending=null;return}media.pending.preparePayload={...media.pending.preparePayload,allowPossibleDuplicate:true};post("VOY_MEDIA_UPLOAD_CREATE",media.pending.preparePayload);return}
-      await uploadSigned(p);return
-    }
-    if(m.type==="VOY_MEDIA_UPLOAD_COMPLETE"){document.body.classList.remove("sk-media-uploading");const target=media.pending?.target;media.pending=null;if(p.asset&&target!=="library"){media.target=target;applyAsset(normalizeAsset(p.asset))}requestMedia();return}
-    if(m.type==="VOY_MEDIA_REFRESH_URL_RESULT"){const id=p.assetId||media.pendingAccess?.assetId||"";const a=media.assets.find(x=>String(x.assetId)===String(id));if(a&&p.url){a.readUrl=p.url;a.url=p.url;if(media.pendingAccess?.purpose==="preview")window.open(p.url,"_blank","noopener,noreferrer");renderEmbeddedLibrary();renderPicker()}media.pendingAccess=null;return}
-    if(m.type==="VOY_ADMIN_ERROR"&&(["VOY_MEDIA_","VOY_ASSET_UPLOAD_"].some(prefix=>String(p.action||"").startsWith(prefix)))){if(p.action==="VOY_MEDIA_LIBRARY_REQUEST"){if(p.requestId&&p.requestId!==media.requestId)return;media.loading=false;media.failed=true;renderEmbeddedLibrary();renderPicker()}document.body.classList.remove("sk-media-uploading");media.pending=null;toast(p.message||"Media Control error.");return}
-  }catch(err){document.body.classList.remove("sk-media-uploading");media.pending=null;toast(err.message||"Media Control error.")}
+  if (!pending) return;
+  const failed = ["VOY_ADMIN_ERROR","MEDIA_CONTROL_ERROR"].includes(m.type) && p.action === pending.action;
+  if (!failed && m.type !== pending.response) return;
+  clearTimeout(pending.timer);
+  requests.delete(id);
+  if (failed || p.ok === false) pending.reject(new Error(p.error?.message || p.message || "The Asset Library request failed."));
+  else pending.resolve(p);
 });
 
-let queued=false;const observer=new MutationObserver(()=>{if(queued||!document.body?.isConnected)return;queued=true;requestAnimationFrame(()=>{queued=false;enhanceFields()})});observer.observe(document.body,{childList:true,subtree:true});enhanceFields();
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}) || a.assetId.localeCompare(b.assetId);
+const subfolders = value => String(value || "").split("/").map(part => part.trim()).filter(Boolean);
+const locationOf = a => [a.libraryRoot, a.libraryFolder, ...subfolders(a.librarySubfolder)].filter(Boolean);
+const pathKey = parts => JSON.stringify(parts);
+const pathLabel = parts => parts.join(" / ");
+const shortPath = parts => parts.length > 3 ? pathLabel([parts[0], "…", ...parts.slice(-2)]) : pathLabel(parts);
+const validPart = part => !!part && !/[\\/\x00-\x1f]/.test(part) && ![".",".."].includes(part);
+const safeUrl = value => /^https?:\/\//i.test(String(value || "")) ? String(value) : "";
+function normalizeAsset(a = {}) {
+  const isPublic = a.public === true || a.visibility === "PUBLIC";
+  const isImage = a.isImage === true || a.assetType === "IMAGE" || String(a.mimeType || "").startsWith("image/");
+  return {
+    ...a, assetId: String(a.id || a.assetId || ""), public: isPublic, isImage,
+    url: isPublic ? safeUrl(a.publicUrl || a.previewUrl || a.imageUrl || a.url || a.readUrl) : "",
+    name: String(a.displayName || a.name || a.originalName || a.assetCode || "Untitled file"),
+    type: a.assetType || (isImage ? "IMAGE" : "OTHER"),
+    size: Number(a.sizeBytes ?? a.size ?? 0), location: locationOf(a)
+  };
+}
+const assetById = id => media.assets.find(a => a.assetId === id);
+const usable = a => !!(a?.public && a.isImage && a.url);
+const canUpload = () => media.canWrite || media.legacy;
+const bytes = size => size >= 1048576 ? `${(size / 1048576).toFixed(1)} MB` :
+  size >= 1024 ? `${Math.round(size / 1024)} KB` : `${size} B`;
+
+function updateIndex(rows) {
+  media.assets = rows;
+  const locations = new Map();
+  for (const a of rows) {
+    for (let depth = 1; depth <= a.location.length; depth++) {
+      const parts = a.location.slice(0, depth);
+      locations.set(pathKey(parts), parts);
+    }
+  }
+  media.locations = new Map([...locations].sort(([,a],[,b]) => pathLabel(a).localeCompare(pathLabel(b))));
+  for (const id of media.selected) {
+    if (!assetById(id)) media.selected.delete(id);
+  }
+  if (!locations.has(media.location)) media.location = "";
+  if (!locations.has(media.pickerLocation)) media.pickerLocation = "";
+  document.dispatchEvent(new CustomEvent("SKANDI_MEDIA_LIBRARY_UPDATED", {detail: rows}));
+}
+async function requestMedia(force = false, trigger = null) {
+  if (!force && (media.loaded || media.loading)) return;
+  const cycle = ++media.cycle, rows = new Map();
+  media.loading = true;
+  media.error = "";
+  media.errorAnchor = trigger;
+  renderViews();
+  try {
+    let offset = 0, organization;
+    for (;;) {
+      const result = await request("VOY_MEDIA_LIBRARY_REQUEST","VOY_MEDIA_LIBRARY_RESULT",{offset, limit: 250, workspace: true});
+      if (cycle !== media.cycle) return;
+      if (!Array.isArray(result.assets)) throw new Error("The Asset Library returned an incomplete list.");
+      const priorSize = rows.size;
+      for (const row of result.assets) {
+        const asset = normalizeAsset(row);
+        if (asset.assetId) rows.set(asset.assetId, asset);
+      }
+      organization = result.organization || organization;
+      if (result.hasMore !== true) break;
+      const next = Number(result.nextOffset);
+      if (!Number.isSafeInteger(next) || next <= offset || rows.size === priorSize) {
+        throw new Error("The Asset Library could not load every page. Refresh and try again.");
+      }
+      offset = next;
+    }
+    media.loaded = true;
+    media.canWrite = organization?.canWrite === true;
+    // The receiver can load the new embed before the Wix controller is published.
+    // Retain the original signed upload and preview flows during that interval.
+    media.legacy = !organization;
+    media.roots = organization ? asArray(organization.roots) :
+      [...new Set(["SKANDI","VOY",...[...rows.values()].map(a => a.libraryRoot).filter(Boolean)])].sort();
+    updateIndex([...rows.values()]);
+  } catch (error) {
+    if (cycle === media.cycle) media.error = error.message;
+  } finally {
+    if (cycle === media.cycle) {
+      media.loading = false;
+      renderViews();
+    }
+  }
+}
+
+function folderOptions(picked, selection = false) {
+  const options = [...media.locations].filter(([,parts]) => !selection ||
+    (parts.length >= 2 && media.roots.includes(parts[0]) && parts.slice(1).every(validPart)));
+  return `<option value="">${selection ? "Choose a folder" : "All folders"}</option>` +
+    options.map(([key,parts]) => `<option value="${esc(key)}" ${key === picked ? "selected" : ""}>${esc(pathLabel(parts))}</option>`).join("");
+}
+function filteredAssets(picker) {
+  const query = (picker ? media.pickerQuery : media.query).trim().toLowerCase();
+  const path = media.locations.get(picker ? media.pickerLocation : media.location) || [];
+  const filtered = media.assets.filter(a => {
+    if (picker && !usable(a)) return false;
+    if (!picker && ((media.type && a.type !== media.type) || (media.access && a.visibility !== media.access))) return false;
+    if (!path.every((part,i) => a.location[i] === part)) return false;
+    return !query || [a.name, a.originalName, a.assetCode, a.mimeType, pathLabel(a.location), a.category,
+      a.brand, a.system, ...asArray(a.tags)].join(" ").toLowerCase().includes(query);
+  });
+  return filtered.sort((a,b) => !picker && media.sort === "recent" ?
+    String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || byName(a,b) : byName(a,b));
+}
+function mediaCard(a, picker) {
+  const id = esc(a.assetId), name = esc(a.name), path = esc(pathLabel(a.location));
+  const selected = media.selected.has(a.assetId);
+  return `<article class="sk-media-card" data-asset-id="${id}" data-selected="${selected}">
+    <div class="sk-media-thumb">
+      <span>${esc(a.extension?.toUpperCase() || a.type)}</span>
+      ${a.isImage && a.url ? `<img src="${esc(a.url)}" loading="lazy" decoding="async" alt="">` : ""}
+    </div>
+    <div class="sk-media-card-body">
+      <div class="sk-media-card-title" title="${name}">${name}</div>
+      ${a.location.length && !picker ? `<button type="button" class="sk-media-path" data-sk-media-path="${esc(pathKey(a.location))}" title="${path}" aria-label="Browse ${path}">${esc(shortPath(a.location))}</button>` :
+        `<div class="sk-media-card-location" title="${path}">${esc(shortPath(a.location))}</div>`}
+      <div class="sk-media-card-meta">${a.public ? "Public" : "Private"} · ${esc(a.type.toLowerCase())}${a.size ? ` · ${bytes(a.size)}` : ""}</div>
+      <div class="sk-media-card-actions">
+        <button type="button" class="btn" data-sk-media-preview="${id}" aria-label="Preview ${name}">Preview</button>
+        ${picker ? `<button type="button" class="btn primary" data-sk-media-use="${id}">Use image</button>` :
+          media.canWrite ? `<button type="button" class="btn" data-sk-media-edit="${id}" ${a.updatedAt ? "" : "disabled"} aria-label="Organize ${name}">Organize</button>` : ""}
+      </div>
+    </div>
+    ${!picker && media.canWrite ? `<label class="sk-media-check"><input type="checkbox" data-sk-media-select="${id}" aria-label="Select ${name}" ${selected ? "checked" : ""} ${a.updatedAt ? "" : "disabled"}></label>` : ""}
+  </article>`;
+}
+function renderPage(picker) {
+  const host = picker ? $("skMediaPickerGrid") : find("[data-sk-media-assets]");
+  if (!host) return;
+  const pageKey = picker ? "pickerPage" : "libraryPage";
+  const rows = filteredAssets(picker), last = Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1);
+  const page = media[pageKey] = Math.min(last, Math.max(0, media[pageKey]));
+  const start = page * PAGE_SIZE, items = rows.slice(start, start + PAGE_SIZE);
+  const empty = media.loading ? "Loading assets…" : media.error && !media.loaded ? "Assets could not be loaded." :
+    picker ? "No public images match this view." : "No assets match this view.";
+  host.innerHTML = items.length ? items.map(a => mediaCard(a,picker)).join("") : `<div class="empty">${empty}</div>`;
+  const count = picker ? $("skMediaPickerCount") : find("[data-sk-media-count]");
+  count.textContent = rows.length ? `${start + 1}–${start + items.length} of ${rows.length}` : media.loading ? "" : "0 assets";
+  const back = picker ? $("skMediaPickerPrev") : find("[data-sk-media-prev]");
+  const next = picker ? $("skMediaPickerNext") : find("[data-sk-media-next]");
+  back.disabled = page === 0;
+  next.disabled = page >= last;
+}
+function renderSelection() {
+  const clear = find("[data-sk-media-clear]"), move = find("[data-sk-media-move]");
+  if (!move) return;
+  find("[data-sk-media-selection]").hidden = !media.canWrite;
+  move.textContent = media.selected.size ? `Move ${media.selected.size} selected` : "Move selected";
+  move.disabled = clear.disabled = media.selected.size === 0;
+  const page = [...document.querySelectorAll("[data-sk-media-select]:enabled")];
+  const selectPage = find("[data-sk-media-select-page]");
+  selectPage.disabled = !page.length;
+  selectPage.textContent = page.length && page.every(input => input.checked) ? "Deselect page" : "Select page";
+}
+function renderViews() {
+  const main = find("[data-sk-media-folder]"), picker = $("skMediaBucketFilter");
+  if (main) main.innerHTML = folderOptions(media.location);
+  if (picker) picker.innerHTML = folderOptions(media.pickerLocation);
+  renderPage(false);
+  if ($("skMediaPicker").open) renderPage(true);
+  renderSelection();
+  const upload = find("[data-sk-media-upload='library']");
+  if (upload) upload.disabled = !canUpload();
+  $("skMediaUpload").disabled = !canUpload();
+  const status = find("[data-sk-media-status]");
+  if (status) status.textContent = media.loading ? "Refreshing asset library…" : media.notice;
+  for (const alert of document.querySelectorAll("[data-sk-media-error]")) alert.remove();
+  if (media.error) {
+    const alert = document.createElement("span");
+    alert.className = "mc-inline-error";
+    alert.dataset.skMediaError = "";
+    alert.setAttribute("role","alert");
+    alert.textContent = media.error;
+    const anchor = media.errorAnchor?.isConnected ? media.errorAnchor :
+      $("skMediaPicker").open ? $("skMediaRefresh") : find("[data-sk-media-refresh]");
+    anchor?.after(alert);
+  }
+}
+
+function showDialog(dialog) {
+  if (dialog.open) return;
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.open = true;
+}
+function closeDialog(dialog, trigger) {
+  if (typeof dialog.close === "function") dialog.close();
+  else dialog.open = false;
+  if (trigger?.isConnected) trigger.focus();
+}
+const closePicker = () => closeDialog($("skMediaPicker"), pickerTrigger);
+function openPicker(trigger) {
+  pickerTrigger = trigger;
+  media.target = trigger.dataset.skMediaChoose;
+  media.pickerQuery = "";
+  media.pickerLocation = "";
+  media.pickerPage = 0;
+  $("skMediaQuery").value = "";
+  showDialog($("skMediaPicker"));
+  renderViews();
+  $("skMediaQuery").focus();
+  void requestMedia();
+}
+const detail = () => $("skMediaDetails");
+const detailStatus = text => { $("skMediaDetailStatus").textContent = text; };
+function openDetail(trigger, title, content) {
+  detailTrigger = trigger;
+  $("skMediaDetailTitle").textContent = title;
+  $("skMediaDetailBody").innerHTML = content;
+  detailStatus("");
+  showDialog(detail());
+  $("skMediaDetailBody").querySelector("input,select,a")?.focus();
+}
+function closeDetail() {
+  if (media.busy) return;
+  closeDialog(detail(), detailTrigger?.isConnected ? detailTrigger :
+    find("[data-sk-media-library-query]"));
+  $("skMediaDetailBody").replaceChildren();
+  detailStatus("");
+}
+
+function destinationFields(location, keepAllowed, defaultFolder = "") {
+  const parts = media.locations.get(location) || [];
+  const selected = parts.length >= 2 && parts.slice(1).every(validPart) ? location : "";
+  const newFolder = !keepAllowed && !selected && !!defaultFolder;
+  const roots = media.roots.map(root => `<option ${root === (parts[0] || "SKANDI") ? "selected" : ""}>${esc(root)}</option>`).join("");
+  return `<label>Destination<select name="destinationMode">
+      ${keepAllowed ? '<option value="keep">Keep current folder</option>' : ""}
+      <option value="existing">Use an existing folder</option>
+      <option value="new" ${newFolder ? "selected" : ""}>Create a folder</option>
+    </select></label>
+    <label data-media-destination="existing" ${keepAllowed || newFolder ? "hidden" : ""}>Folder<select name="existing">${folderOptions(selected,true)}</select></label>
+    <div class="sk-media-destination" data-media-destination="new" ${newFolder ? "" : "hidden"}>
+      <label>Collection<select name="libraryRoot">${roots}</select></label>
+      <label>Folder<input name="libraryFolder" maxlength="240" value="${esc(selected ? parts[1] : defaultFolder)}"></label>
+      <label>Subfolders (optional)<input name="librarySubfolder" maxlength="500" placeholder="Separate levels with /"></label>
+    </div>`;
+}
+function readDestination(form) {
+  const fields = form.elements, mode = fields.destinationMode.value;
+  if (mode === "keep") return null;
+  const parts = mode === "existing" ? media.locations.get(fields.existing.value) || [] :
+    [fields.libraryRoot.value, fields.libraryFolder.value.trim(), ...subfolders(fields.librarySubfolder.value)];
+  if (parts.length < 2 || !media.roots.includes(parts[0]) || !parts.slice(1).every(validPart) ||
+      pathLabel(parts.slice(2)).length > 500) {
+    throw new Error("Choose a folder or enter a valid folder name and subfolders.");
+  }
+  return {libraryRoot: parts[0], libraryFolder: parts[1], librarySubfolder: pathLabel(parts.slice(2))};
+}
+function setBusy(form, busy) {
+  media.busy = busy;
+  form.querySelector("fieldset").disabled = busy;
+  $("skMediaDetailClose").disabled = busy;
+  form.setAttribute("aria-busy",String(busy));
+}
+function openOrganize(trigger, list) {
+  if (!media.canWrite || !list.length) return;
+  const single = list.length === 1 ? list[0] : null;
+  const place = single ? pathKey(single.location) : media.location;
+  openDetail(trigger, single ? "Rename or move asset" : `Move ${list.length} assets`, `<form><fieldset>
+    ${single ? `<label>Display name<input name="displayName" maxlength="300" required value="${esc(single.name)}"></label>
+      <p class="sk-media-note">${esc(pathLabel(single.location))}</p>` : ""}
+    ${destinationFields(place,!!single)}
+    <p class="sk-media-note">Existing links to these files will still work.</p>
+    <button type="submit" class="btn primary">${single ? "Save changes" : "Move selected"}</button>
+  </fieldset></form>`);
+  const form = detail().querySelector("form");
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (media.busy) return;
+    try {
+      const location = readDestination(form);
+      const displayName = single ? form.elements.displayName.value.trim() : undefined;
+      if (single && !displayName) throw new Error("Enter a display name.");
+      if (!location && displayName === single?.name) throw new Error("Enter a new name or choose a destination.");
+      const assets = list.map(a => ({assetId: a.assetId, expectedUpdatedAt: a.updatedAt, ...(single ? {displayName} : {})}));
+      setBusy(form,true);
+      detailStatus("Saving…");
+      const result = await request("MEDIA_CONTROL_ORGANIZE","MEDIA_CONTROL_ORGANIZED",{assets,location});
+      if (!Array.isArray(result.assets) || !Array.isArray(result.failures) ||
+          result.assets.length + result.failures.length !== list.length) throw new Error("The save could not be confirmed. Refresh the library.");
+      const updated = new Map(result.assets.map(row => [row.id,normalizeAsset(row)]));
+      updated.forEach((_,id) => media.selected.delete(id));
+      updateIndex(media.assets.map(a => updated.get(a.assetId) || a));
+      list = list.filter(a => !updated.has(a.assetId));
+      media.notice = updated.size ? `${updated.size} ${updated.size === 1 ? "asset updated" : "assets updated"}.` : "";
+      renderViews();
+      setBusy(form,false);
+      if (!list.length) { closeDetail(); return; }
+      const changed = result.failures.some(f => ["ASSET_CHANGED_RELOAD","ASSET_NOT_FOUND"].includes(f.code));
+      detailStatus(`${media.notice} ${list.length} could not be saved. ${changed ? "Close this window and refresh the library to load the current versions." : "Try saving the remaining assets again."}`.trim());
+    } catch (error) {
+      setBusy(form,false);
+      detailStatus(error.message);
+    }
+  });
+}
+
+function targetInput(target) {
+  const fields = {"issue:cover":"issueCoverImage","page:imageUrl":"pageImageUrl","page:secondaryImageUrl":"pageSecondaryImageUrl",
+    "travelCard:imageUrl":"cardImageUrl","newsPost:heroImage":"newsPostImage"};
+  if (fields[target]) return $(fields[target]);
+  const block = target.match(/^block:(\d+):(imageUrl|logoUrl|secondaryLogoUrl)$/);
+  return block ? find(`[data-block-index="${block[1]}"][data-block-field="${block[2]}"]`) : null;
+}
+function applyAsset(asset, input) {
+  if (!usable(asset)) throw new Error("Choose a public image for this field.");
+  if (!input?.isConnected) throw new Error("The image field has closed. Reopen it to choose this image.");
+  input.value = asset.url;
+  const actions = input.parentElement?.querySelector(".sk-media-field-actions");
+  if (actions) {
+    const thumb = actions.querySelector("img") || document.createElement("img");
+    thumb.className = "sk-media-mini";
+    thumb.src = asset.url;
+    thumb.alt = "";
+    actions.prepend(thumb);
+  }
+  input.dispatchEvent(new Event("input",{bubbles:true}));
+  input.dispatchEvent(new Event("change",{bubbles:true}));
+  closePicker();
+}
+async function uploadFile(file, location, visibility, target) {
+  if (!file.size || !file.type) throw new Error("Choose a nonempty file with a supported format.");
+  if (file.size > (visibility === "PUBLIC" ? 100 : 200) * 1024 * 1024) throw new Error("File exceeds the upload limit.");
+  const digest = await crypto.subtle.digest("SHA-256",await file.arrayBuffer());
+  const sha256 = Array.from(new Uint8Array(digest),b => b.toString(16).padStart(2,"0")).join("");
+  const central = target === "library";
+  const input = {...location, visibility, sha256, file:{name:file.name,type:file.type,size:file.size},
+    displayName:file.name, brand:"SKANDI", system:central ? "MEDIA_CONTROL" : "VOY",
+    contextRecordType:central ? "MEDIA_LIBRARY" : "MAGAZINE_MEDIA", fieldName:target};
+  const prepare = options => request("VOY_MEDIA_UPLOAD_CREATE","VOY_MEDIA_UPLOAD_READY",{...input,...options});
+  let ready = await prepare();
+  if (ready.needsReview) {
+    if (!confirm(`A legacy asset matches the size and type of ${file.name}. Upload this file anyway?`)) return {skipped:true};
+    ready = await prepare({allowPossibleDuplicate:true});
+  }
+  if (ready.duplicate) {
+    const existing = ready.exactDuplicates?.[0];
+    if (!existing?.id) throw new Error("The matching asset could not be identified.");
+    return {asset:normalizeAsset(existing),duplicate:true};
+  }
+  const signed = ready.upload;
+  if (!ready.requestId || !safeUrl(signed?.signedUrl)) throw new Error("Upload authorization is incomplete.");
+  const controller = new AbortController(), timer = setTimeout(() => controller.abort(),300000);
+  try {
+    const response = await fetch(signed.signedUrl,{method:"PUT",body:file,signal:controller.signal,
+      headers:{"Content-Type":signed.contentType || file.type}});
+    if (!response.ok) throw new Error(`Storage rejected this upload (${response.status}).`);
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error("The file upload timed out.");
+    throw error;
+  } finally { clearTimeout(timer); }
+  const result = await request("VOY_MEDIA_UPLOAD_FINALIZE","VOY_MEDIA_UPLOAD_COMPLETE",{requestId:ready.requestId},
+    payload => payload.asset?.sha256 === sha256);
+  if (!result.asset?.id) throw new Error("Storage received the file, but the library registration could not be confirmed.");
+  return {asset:normalizeAsset(result.asset),duplicate:result.duplicate === true};
+}
+function openUpload(trigger, target) {
+  if (!canUpload()) {
+    media.error = media.loaded ? "Your staff account has read-only access to the Asset Library." : "Wait for the Asset Library to load before uploading.";
+    media.errorAnchor = trigger;
+    renderViews();
+    return;
+  }
+  const central = target === "library", imageInput = central ? null : targetInput(target);
+  openDetail(trigger,central ? "Upload files" : "Upload image",`<form><fieldset>
+    <label>${central ? "Files (up to 10)" : "Image"}<input type="file" name="files" required
+      ${central ? "multiple" : 'accept="image/jpeg,image/png,image/webp,image/avif,image/gif"'}></label>
+    ${central ? `<label>Access<select name="visibility"><option value="PUBLIC">Public</option><option value="PRIVATE">Private</option></select></label>
+      <p class="sk-media-note">Public files can be opened by anyone with the link. Choose Private for staff files.</p>
+      ${destinationFields(media.location,false,"Media Control")}` : ""}
+    <button type="submit" class="btn primary">Upload</button>
+  </fieldset></form>`);
+  const form = detail().querySelector("form");
+  form.addEventListener("submit",async event => {
+    event.preventDefault();
+    if (media.busy) return;
+    let completed = 0, reused = 0, skipped = 0;
+    const errors = [], uploaded = new Map(), files = [...form.elements.files.files];
+    try {
+      if (!files.length || files.length > 10) throw new Error("Choose between 1 and 10 files.");
+      const location = central ? readDestination(form) : {libraryRoot:"VOY",libraryFolder:"Magazine",librarySubfolder:"Uploads"};
+      const visibility = central ? form.elements.visibility.value : "PUBLIC";
+      setBusy(form,true);
+      for (const [index,file] of files.entries()) {
+        detailStatus(`Uploading ${index+1} of ${files.length} · ${file.name}`);
+        try {
+          const result = await uploadFile(file,location,visibility,target);
+          if (result.skipped) { skipped++; continue; }
+          uploaded.set(result.asset.assetId,result.asset);
+          if (result.duplicate) reused++;
+          else completed++;
+          if (!central) applyAsset(result.asset,imageInput);
+        } catch (error) { errors.push(`${file.name} · ${error.message}`); }
+      }
+      if (uploaded.size) {
+        const all = new Map(media.assets.map(a => [a.assetId,a]));
+        uploaded.forEach((asset,id) => all.set(id,asset));
+        updateIndex([...all.values()]);
+      }
+      media.notice = [completed && `${completed} uploaded`, reused && `${reused} already in the library`, skipped && `${skipped} skipped`].filter(Boolean).join(" · ");
+      renderViews();
+      form.elements.files.value = "";
+      setBusy(form,false);
+      if (!errors.length) { closeDetail(); return; }
+      detailStatus([media.notice,...errors].filter(Boolean).join("\n"));
+    } catch (error) {
+      setBusy(form,false);
+      detailStatus(error.message);
+    }
+  });
+}
+
+async function previewAsset(trigger,asset) {
+  if (!asset) return;
+  openDetail(trigger, asset.name, `<p class="sk-media-note">${esc(pathLabel(asset.location))} · ${asset.public ? "Public" : "Private"} · ${bytes(asset.size)}</p><div data-media-preview></div>`);
+  const preview = find("[data-media-preview]");
+  try {
+    let url = asset.url;
+    if (!url) {
+      detailStatus("Opening file…");
+      const result = await request("VOY_MEDIA_REFRESH_URL","VOY_MEDIA_REFRESH_URL_RESULT",{assetId:asset.assetId,expiresIn:600},
+        payload => payload.assetId === asset.assetId);
+      if (result.assetId !== asset.assetId) throw new Error("The preview response did not match this file.");
+      url = safeUrl(result.url);
+    }
+    if (!preview.isConnected) return;
+    if (!url) throw new Error("This file could not be opened.");
+    preview.innerHTML = `${asset.isImage ? `<img class="sk-media-preview-image" src="${esc(url)}" alt="${esc(asset.name)}">` : ""}
+      <a class="btn primary sk-media-open-file" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open file</a>`;
+    detailStatus(asset.public ? "" : "This private preview link expires in 10 minutes.");
+  } catch (error) {
+    if (preview.isConnected) detailStatus(error.message);
+  }
+}
+
+function mountLibrary() {
+  const host = find("[data-mc-library-host]");
+  if (!host || host.querySelector("[data-sk-media-library]")) return;
+  host.insertAdjacentHTML("beforeend",`<div data-sk-media-library>
+    <div class="sk-media-library-tools">
+      <label>Search assets<input type="search" class="input" data-sk-media-library-query placeholder="Name, folder or tag"></label>
+      <button class="btn" type="button" data-sk-media-refresh>Refresh</button>
+      <button class="btn primary" type="button" data-sk-media-upload="library" disabled>Upload files</button>
+    </div>
+    <div class="sk-media-filters">
+      <label>Folder<select class="input" data-sk-media-folder></select></label>
+      <label>File type<select class="input" data-sk-media-type><option value="">All files</option><option value="IMAGE">Images</option>
+        <option value="DOCUMENT">Documents</option><option value="VIDEO">Video</option><option value="AUDIO">Audio</option>
+        <option value="FORM">Forms</option><option value="OTHER">Other</option></select></label>
+      <label>Access<select class="input" data-sk-media-access><option value="">All access</option><option value="PUBLIC">Public</option><option value="PRIVATE">Private</option></select></label>
+      <label>Sort<select class="input" data-sk-media-sort><option value="recent">Newest first</option><option value="name">Name A–Z</option></select></label>
+    </div>
+    <div class="sk-media-selection" data-sk-media-selection hidden><button class="btn" type="button" data-sk-media-select-page>Select page</button>
+      <button class="btn primary" type="button" data-sk-media-move disabled>Move selected</button><button class="btn" type="button" data-sk-media-clear disabled>Clear selection</button></div>
+    <p class="sk-media-note" data-sk-media-status role="status"></p>
+    <div class="sk-media-grid" data-sk-media-assets></div>
+    <div class="sk-media-paging"><button class="btn" type="button" data-sk-media-prev>Previous</button><span data-sk-media-count aria-live="polite"></span>
+      <button class="btn" type="button" data-sk-media-next>Next</button></div>
+  </div>`);
+  void requestMedia();
+}
+function enhanceFields() {
+  const fields = [["issue:cover","issueCoverImage"],["page:imageUrl","pageImageUrl"],["page:secondaryImageUrl","pageSecondaryImageUrl"],
+    ["travelCard:imageUrl","cardImageUrl"],["newsPost:heroImage","newsPostImage"]].map(([target,id]) => [target,$(id)]);
+  for (const input of document.querySelectorAll("[data-block-field='imageUrl'],[data-block-field='logoUrl'],[data-block-field='secondaryLogoUrl']")) {
+    if (input.dataset.blockIndex !== undefined) fields.push([`block:${input.dataset.blockIndex}:${input.dataset.blockField}`,input]);
+  }
+  for (const [target,input] of fields) {
+    if (!input || input.dataset.supabaseAsset) continue;
+    input.dataset.supabaseAsset = "1";
+    input.readOnly = true;
+    input.placeholder = "Choose or upload an image";
+    const field = input.closest(".field"), label = field?.querySelector(".label");
+    if (label) label.textContent = label.textContent.replace(/\bURL\b/i,"asset");
+    const url = safeUrl(input.value);
+    field?.insertAdjacentHTML("beforeend",`<div class="sk-media-field-actions">
+      ${url ? `<img class="sk-media-mini" src="${esc(url)}" alt="">` : ""}
+      <button type="button" class="btn" data-sk-media-choose="${target}">Choose asset</button>
+      <button type="button" class="btn" data-sk-media-upload="${target}">Upload</button>
+    </div>`);
+  }
+  mountLibrary();
+}
+function setSelection(input, checked) {
+  if (checked && media.selected.size >= PAGE_SIZE && !media.selected.has(input.dataset.skMediaSelect)) {
+    input.checked = false;
+    media.notice = `Move up to ${PAGE_SIZE} assets at a time.`;
+    find("[data-sk-media-status]").textContent = media.notice;
+    return;
+  }
+  const id = input.dataset.skMediaSelect;
+  if (checked) media.selected.add(id);
+  else media.selected.delete(id);
+  input.checked = checked;
+  input.closest(".sk-media-card").dataset.selected = String(checked);
+}
+document.addEventListener("click",event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const data = button.dataset;
+  if (button.matches('[data-action="open-asset-upload"]')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    openUpload(button,"library");
+    return;
+  }
+  if (data.skMediaChoose) openPicker(button);
+  if (data.skMediaUpload) openUpload(button,data.skMediaUpload);
+  if (data.skMediaPreview) void previewAsset(button,assetById(data.skMediaPreview));
+  if (data.skMediaEdit) openOrganize(button,[assetById(data.skMediaEdit)].filter(Boolean));
+  if (data.skMediaUse) {
+    try { applyAsset(assetById(data.skMediaUse),targetInput(media.target)); }
+    catch (error) { media.error = error.message; media.errorAnchor = button; renderViews(); }
+  }
+  if (data.skMediaMove !== undefined) openOrganize(button,[...media.selected].map(assetById).filter(a => a?.updatedAt));
+  if (data.skMediaClear !== undefined) { media.selected.clear(); renderPage(false); renderSelection(); }
+  if (data.skMediaSelectPage !== undefined) {
+    const items = [...document.querySelectorAll("[data-sk-media-select]:enabled")];
+    const checked = items.some(input => !input.checked);
+    items.forEach(input => setSelection(input,checked));
+    renderSelection();
+  }
+  if (data.skMediaRefresh !== undefined) void requestMedia(true,button);
+  if (data.skMediaPath) {
+    media.location = data.skMediaPath;
+    media.libraryPage = 0;
+    find("[data-sk-media-folder]").value = media.location;
+    renderPage(false);
+    renderSelection();
+    find("[data-sk-media-folder]").focus();
+  }
+  if (data.skMediaPrev !== undefined || data.skMediaNext !== undefined) {
+    media.libraryPage += data.skMediaPrev !== undefined ? -1 : 1;
+    renderPage(false);
+    renderSelection();
+  }
+},true);
+document.addEventListener("change",event => {
+  const input = event.target;
+  if (input.matches("[data-sk-media-select]")) {
+    setSelection(input,input.checked);
+    renderSelection();
+  }
+  const filter = [["folder","location"],["type","type"],["access","access"],["sort","sort"]]
+    .find(([key]) => input.matches(`[data-sk-media-${key}]`));
+  if (filter) {
+    media[filter[1]] = input.value;
+    media.libraryPage = 0;
+    renderPage(false);
+    renderSelection();
+  }
+  if (input.name === "destinationMode" && detail().contains(input)) {
+    detail().querySelectorAll("[data-media-destination]").forEach(region => {
+      region.hidden = region.dataset.mediaDestination !== input.value;
+    });
+  }
+});
+document.addEventListener("input",event => {
+  if (!event.target.matches("[data-sk-media-library-query]")) return;
+  media.query = event.target.value;
+  media.libraryPage = 0;
+  renderPage(false);
+  renderSelection();
+});
+
+$("skMediaQuery").addEventListener("input",event => {
+  media.pickerQuery = event.target.value;
+  media.pickerPage = 0;
+  renderPage(true);
+});
+$("skMediaBucketFilter").addEventListener("change",event => {
+  media.pickerLocation = event.target.value;
+  media.pickerPage = 0;
+  renderPage(true);
+});
+$("skMediaPickerPrev").addEventListener("click",() => { media.pickerPage--; renderPage(true); });
+$("skMediaPickerNext").addEventListener("click",() => { media.pickerPage++; renderPage(true); });
+$("skMediaClose").addEventListener("click",closePicker);
+$("skMediaPicker").addEventListener("cancel",event => { event.preventDefault(); closePicker(); });
+$("skMediaDetailClose").addEventListener("click",closeDetail);
+detail().addEventListener("cancel",event => { event.preventDefault(); closeDetail(); });
+$("skMediaRefresh").addEventListener("click",event => void requestMedia(true,event.currentTarget));
+$("skMediaUpload").addEventListener("click",event => openUpload(event.currentTarget,media.target));
+$("skMediaOpenControl").addEventListener("click",() => {
+  closePicker();
+  document.dispatchEvent(new CustomEvent("SKANDI_MEDIA_SHOW_ASSETS"));
+  find("[data-sk-media-library-query]")?.focus();
+});
+document.addEventListener("error",event => {
+  if (event.target.matches?.(".sk-media-thumb img,.sk-media-preview-image")) event.target.hidden = true;
+},true);
+let queued = false;
+const observer = new MutationObserver(() => {
+  if (queued || !document?.body?.isConnected) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    if (document?.body?.isConnected) enhanceFields();
+  });
+});
+observer.observe(document.body,{childList:true,subtree:true});
+enhanceFields();
 })();
