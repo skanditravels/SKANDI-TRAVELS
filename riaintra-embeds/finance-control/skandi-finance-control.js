@@ -28,6 +28,7 @@ const views={
   taxcurrency:"Currencies, FX rates, tax profiles and benefit finance settings",
   approvals:"Approval policies and exception inbox",
   integrations:"Commerce, booking, bank, payroll and operational data intake",
+  agreements:"Legal agreements, controlled policies and signature evidence",
   audit:"Audit trail and immutable finance evidence"
 };
 function post(type,payload={}){window.parent.postMessage({source:SOURCE,type,payload,timestamp:nowIso()},"*")}
@@ -49,7 +50,8 @@ function table(items, cols, empty="No records.", rowAction=""){
 function filtered(items, fields){const q=$("globalSearch").value.toLowerCase(), co=$("companyFilter").value;return items.filter(x=>(co==="all"||!x.companyCode||x.companyCode===co)&&(!q||fields.map(f=>String(x[f]||"")).join(" ").toLowerCase().includes(q)))}
 function save(collection,item,label){state.busy=true;status(`Saving ${label||collection}...`,"ok");post("FINANCE_SAVE_RECORD",{collection,item})}
 function saveComplex(action,payload,label){state.busy=true;status(`Saving ${label||"record"}...`,"ok");post(action,payload)}
-function refresh(){status("Refreshing finance data...","ok");post("CORPORATE_FINANCE_REFRESH",{})}
+let refreshTimer=null;
+function refresh(){clearTimeout(refreshTimer);status("Refreshing finance data...","ok");post("CORPORATE_FINANCE_REFRESH",{});refreshTimer=setTimeout(()=>{status("Finance sources did not respond. Select Refresh Data to retry.","error");state.busy=false;},45000)}
 function renderTop(){
   $("pageContext").textContent=views[state.view]||"Corporate Finance";
   $("journalCount").textContent=col("FinanceUniversalJournal").length;
@@ -71,57 +73,57 @@ function ledgerFiltered(){
   if(p&&p!=="all")a=a.filter(x=>`${x.fiscalYear||""}-${String(x.fiscalPeriod||"").padStart(2,"0")}`===p);
   return a;
 }
+function enterprise(){return state.data.FinanceEnterprise||{exceptions:[],balances:[],observations:[],agreements:[],policies:[],sourceStatus:{},jurisdictions:[],suppliers:[],controlledDocuments:[],payrollExports:[],payrollAdjustments:[],inventory:[],departments:[],bases:[]}}
 function pnlStats(){
-  const lines=ledgerFiltered();
-  const revenue=sum(lines.filter(x=>String(x.accountType||"").toLowerCase()==="revenue" || String(x.glAccountId||"").startsWith("4")),x=>Math.abs(Number(x.amountGroup||x.amountCompanyCode||x.amountTransaction||0)));
-  const expense=sum(lines.filter(x=>String(x.accountType||"").toLowerCase()==="expense" || String(x.glAccountId||"").startsWith("5") || String(x.glAccountId||"").startsWith("6")),x=>Math.abs(Number(x.amountGroup||x.amountCompanyCode||x.amountTransaction||0)));
-  const tax=sum(lines.filter(x=>String(x.glAccountId||"").toLowerCase().includes("tax")||String(x.taxCode||"")),x=>Math.abs(Number(x.amountGroup||x.amountCompanyCode||x.amountTransaction||0)));
-  const payroll=sum(lines.filter(x=>String(x.sourceModule||"").toLowerCase().includes("payroll")||String(x.glAccountId||"").toLowerCase().includes("wage")),x=>Math.abs(Number(x.amountGroup||x.amountCompanyCode||x.amountTransaction||0)));
-  return {revenue,expense,tax,payroll,net:revenue-expense};
+  const groups=new Map();
+  for(const x of ledgerFiltered()){
+    if(String(x.postingStatus||"").toUpperCase()!=="POSTED")continue;
+    const currency=x.transactionCurrency||x.companyCodeCurrency;
+    if(!/^[A-Z]{3}$/.test(currency||""))continue;
+    const type=String(x.accountType||"").trim().toLowerCase();
+    const amount=Number(x.amountTransaction??x.amountCompanyCode);
+    if(!Number.isFinite(amount)||!["revenue","expense"].includes(type))continue;
+    const g=groups.get(currency)||{currency,revenue:0,expense:0,net:0};
+    if(type==="revenue")g.revenue+=amount;else g.expense-=amount;
+    g.net=g.revenue-g.expense;groups.set(currency,g);
+  }
+  return [...groups.values()].sort((a,b)=>a.currency.localeCompare(b.currency));
+}
+function controlLink(view,label){return '<button class="btn" data-view="'+esc(view)+'">'+esc(label)+'</button>'}
+function ownerLink(key,label){return '<button class="btn" data-action="open-owner" data-owner="'+esc(key)+'">'+esc(label)+'</button>'}
+function exceptionTable(){
+  return table(enterprise().exceptions||[],[
+    {h:"Priority",f:x=>pill(x.severity)},{h:"Source",k:"source"},{h:"Record",k:"recordId"},{h:"Action required",k:"description"},
+    {h:"Review",f:x=>controlLink(x.view,"Open workspace")}
+  ],"No exceptions in the currently loaded sources. This is not an audit or statutory compliance certification.");
 }
 function homeView(){
-  const s=pnlStats(), openInvoices=col("FinanceSupplierInvoice").filter(x=>!["POSTED","PAID","REVERSED"].includes(String(x.paymentStatus||x.postingStatus||"").toUpperCase())).length+col("FinanceCustomerInvoice").filter(x=>!["PAID","CLEARED"].includes(String(x.paymentStatus||"").toUpperCase())).length;
-  const pendingExpenses=col("FinanceExpenseReports").filter(x=>String(x.status||"").toUpperCase().includes("PENDING")||String(x.status||"").toUpperCase().includes("DRAFT")).length;
-  const purchases=col("FinancePurchaseRequests").filter(x=>!["CLOSED","REJECTED"].includes(String(x.status||"").toUpperCase())).length;
-  return `<div class="kpis">
-    <div class="kpi"><small>Revenue</small><b>${money(s.revenue)}</b><span>Current filter</span></div>
-    <div class="kpi"><small>Expenses</small><b>${money(s.expense)}</b><span>Booked costs</span></div>
-    <div class="kpi"><small>Net profit</small><b class="${s.net>=0?"money-pos":"money-neg"}">${money(s.net)}</b><span>P&L result</span></div>
-    <div class="kpi"><small>Open invoices</small><b>${openInvoices}</b><span>AP + AR</span></div>
-    <div class="kpi"><small>Expense reports</small><b>${pendingExpenses}</b><span>Pending/draft</span></div>
-    <div class="kpi"><small>Purchases</small><b>${purchases}</b><span>Open requests</span></div>
-  </div>
-  <div class="split">
-    <div class="stack">
-      <div class="panel"><h3>Corporate finance command center</h3><div class="panel-body">
-        <div class="notice">This is the central finance office for SKANDI corporate controllers. Use it to manage P&L, expense reports, purchases, invoices, receipts, payment tracking, cost centers, taxes, currencies, benefits, payroll financial rules, and approval controls.</div>
-        <div style="margin-top:10px">${table(ledgerFiltered().slice(0,12),[
-          {h:"Date",w:".8fr",f:x=>esc(String(x.postingDate||x.createdAt||"").slice(0,10))},{h:"Company",w:".7fr",f:x=>esc(x.companyCode)},{h:"Account",w:".8fr",f:x=>esc(x.glAccountId)},{h:"Source",w:"1fr",f:x=>esc(x.sourceModule||x.sourceDocumentType)},{h:"Amount",w:".9fr",f:x=>money(x.amountGroup||x.amountCompanyCode||x.amountTransaction,x.groupCurrency||x.companyCodeCurrency||x.transactionCurrency)}
-        ],"No Universal Journal lines received yet.")}</div>
-      </div></div>
-      <div class="panel"><h3>Controller exception inbox</h3><div class="panel-body">${table(col("FinanceWorkflowCase").slice(0,8),[
-        {h:"Case",w:".8fr",f:x=>esc(x.workflowCaseId||x.caseNumber||x._id)},{h:"Type",w:".7fr",f:x=>esc(x.caseType)},{h:"Document",w:"1fr",f:x=>esc(x.sourceDocumentId)},{h:"Owner",w:".8fr",f:x=>esc(x.assignedTo)},{h:"Status",w:".7fr",f:x=>pill(x.status)}
-      ],"No approval cases received.")}</div></div>
-    </div>
-    <div class="stack">
-      <div class="panel"><h3>Quick actions</h3><div class="panel-body"><div class="row">
-        <button class="btn primary" data-view="invoices">Create invoice</button><button class="btn primary" data-view="expenses">New expense report</button><button class="btn primary" data-view="purchases">New purchase</button><button class="btn" data-view="payrollsettings">Payroll settings</button><button class="btn" data-view="costcenters">Cost center budgets</button>
-      </div></div></div>
-      <div class="panel"><h3>Recent receipts / PDFs</h3><div class="panel-body">${table(col("FinanceReceipts").concat(col("FinanceInvoicePdfFiles")).slice(0,8),[
-        {h:"Title",w:"1fr",f:x=>esc(x.title||x.fileName||x.receiptNumber||x.invoiceNumber)},{h:"Amount",w:".7fr",f:x=>money(x.amount||x.grossAmount,x.currency)},{h:"Source",w:".7fr",f:x=>esc(x.sourceType||x.documentType||"Document")},{h:"Status",w:".7fr",f:x=>pill(x.status||x.approvalStatus)}
-      ],"No receipts or PDF files received.")}</div></div>
-    </div>
-  </div>`;
+  const e=enterprise();
+  return '<div class="stack"><div class="panel"><h3>Enterprise Finance Control</h3><div class="panel-body"><div class="notice">'+
+    (state.connected?(e.complete?"Source review window loaded.":"Source coverage incomplete — review Data Intake before relying on totals."):"Connecting to enterprise finance sources…")+
+    ' Financial observations are not journal postings or bank settlement evidence. Amounts are shown in original currency.</div>'+
+    '<div class="row" style="margin:10px 0">'+controlLink("journal","Universal Journal")+controlLink("payments","Payments & reconciliation")+controlLink("agreements","Legal & agreements")+controlLink("taxcurrency","Tax & jurisdiction")+controlLink("integrations","Source health")+'</div></div></div>'+
+    '<div class="panel"><h3>Action required</h3><div class="panel-body">'+exceptionTable()+'</div></div>'+
+    '<div class="panel"><h3>Financial exposure by original currency</h3><div class="panel-body">'+table(e.balances||[],[{h:"Exposure",k:"group"},{h:"Currency",k:"currency"},{h:"Amount",f:x=>money(x.amount,x.currency)}],"No qualifying released invoice, confirmed booking or finalized payroll amounts in the loaded records.")+
+    '<div class="notice">These are distinct exposure categories; never sum them together as revenue or cash.</div></div></div>'+
+    '<div class="panel"><h3>Posted profit & loss</h3><div class="panel-body">'+table(pnlStats(),[{h:"Currency",k:"currency"},{h:"Revenue",f:x=>money(x.revenue,x.currency)},{h:"Expense",f:x=>money(x.expense,x.currency)},{h:"Net",f:x=>money(x.net,x.currency)}],"No explicitly classified posted P&L entries available.")+
+    '</div></div></div>';
 }
 function pnlView(){
-  const s=pnlStats(), lines=ledgerFiltered();
-  const byAccount={}; lines.forEach(x=>{let k=x.glAccountId||"Unassigned";byAccount[k]=(byAccount[k]||0)+Number(x.amountGroup||x.amountCompanyCode||x.amountTransaction||0)});
-  const rows=Object.entries(byAccount).map(([account,amount])=>({account,amount,type:String(account).startsWith("4")?"Revenue":String(account).startsWith("5")||String(account).startsWith("6")?"Expense":"Other"})).sort((a,b)=>a.account.localeCompare(b.account));
-  return `<div class="kpis"><div class="kpi"><small>Total revenue</small><b>${money(s.revenue)}</b></div><div class="kpi"><small>Total expenses</small><b>${money(s.expense)}</b></div><div class="kpi"><small>Net profit</small><b class="${s.net>=0?"money-pos":"money-neg"}">${money(s.net)}</b></div><div class="kpi"><small>Payroll cost</small><b>${money(s.payroll)}</b></div><div class="kpi"><small>Tax movement</small><b>${money(s.tax)}</b></div><div class="kpi"><small>Journal lines</small><b>${lines.length}</b></div></div>
-  <div class="split"><div class="panel"><h3>Full Profit & Loss</h3><div class="panel-body">${table(rows,[
-    {h:"Account",w:"1fr",f:x=>esc(x.account)},{h:"Type",w:".7fr",f:x=>esc(x.type)},{h:"Amount",w:".8fr",f:x=>`<span class="${x.amount<0?"money-neg":"money-pos"}">${money(Math.abs(x.amount))}</span>`}
-  ],"No P&L account movements available.")}</div></div>
-  <div class="panel"><h3>Filters and reporting</h3><div class="panel-body"><div class="notice">The P&L is calculated from Universal Journal lines only. Filter by company or period from the toolbar. Drill-down is by account and source document.</div><div class="row" style="margin-top:10px"><button class="btn" data-action="export-report">Export report</button><button class="btn" data-action="refresh">Refresh data</button></div></div></div></div>`;
+  const lines=ledgerFiltered(), unclassified=lines.filter(x=>String(x.postingStatus||"").toUpperCase()==="POSTED"&&!["revenue","expense"].includes(String(x.accountType||"").toLowerCase()));
+  const classified=pnlStats();
+  return '<div class="stack"><div class="panel"><h3>Posted profit & loss by transaction currency</h3><div class="panel-body">'+
+    table(classified,[{h:"Currency",k:"currency"},{h:"Revenue",f:x=>money(x.revenue,x.currency)},{h:"Expense",f:x=>money(x.expense,x.currency)},{h:"Net",f:x=>money(x.net,x.currency)}],"No classified posted income or expense lines.")+
+    '<div class="notice">'+esc(unclassified.length)+' posted lines excluded from P&L because they have no explicit revenue/expense classification. Balance sheet entries are not profit or loss. No currency conversion has been applied. '+(enterprise().sourceStatus?.ledger?.truncated?"Journal window truncated.":"")+'</div>'+
+    '<div class="row">'+controlLink("journal","Review journal")+'<button class="btn" data-action="export-report">Export report</button></div></div></div></div>';
+}
+function agreementsView(){
+  const e=enterprise();
+  return '<div class="stack"><div class="panel"><h3>Legal agreement evidence</h3><div class="panel-body"><div class="notice">Document Control owns agreement issuance and signatures. A recorded signature is evidence of a signature event, not a legal determination or proof of complete execution.</div><div class="row">'+ownerLink("documentControl","Document Control")+ownerLink("policyControl","Policy Control")+ownerLink("docunetAdmin","DocuNet Administration")+'</div>'+
+    table(e.agreements||[],[{h:"Document",k:"number"},{h:"Agreement",k:"title"},{h:"Supplier",k:"supplierId"},{h:"Contract",k:"contractId"},{h:"Status",f:x=>pill(x.status)},{h:"Signature evidence",k:"signatureEvidence"},{h:"Issued",k:"issuedAt"}],"No agreement instances found in the loaded document register.")+'</div></div>'+
+    '<div class="panel"><h3>Active policies & review dates</h3><div class="panel-body">'+table(e.policies||[],[{h:"Title",k:"title"},{h:"Category",k:"category"},{h:"Owner",k:"owner"},{h:"Version",k:"version"},{h:"Effective",k:"effective_date"},{h:"Review",k:"review_date"},{h:"Status",f:x=>pill(x.status)}],"No active policies loaded.")+'</div></div>'+
+    '<div class="panel"><h3>Supplier master</h3><div class="panel-body">'+ownerLink("inventoryControl","Inventory Control")+table(e.suppliers||[],[{h:"Code",k:"code"},{h:"Supplier",k:"name"},{h:"Status",f:x=>pill(x.status)}],"No suppliers loaded.")+'<div class="notice">Contract amounts, renewals and payment terms need a verified agreement register; supplier status is not contract approval.</div></div></div>'+
+    '<div class="panel"><h3>Controlled documents</h3><div class="panel-body">'+table(e.controlledDocuments||[],[{h:"Code",k:"document_code"},{h:"Title",k:"title"},{h:"Owner",k:"owner"},{h:"Status",f:x=>pill(x.publish_status)}],"No controlled documents registered.")+'</div></div></div>';
 }
 function journalView(){
   return `<div class="panel"><h3>Universal Journal</h3><div class="panel-body">${table(ledgerFiltered(),[
@@ -231,15 +233,9 @@ function payrollSettingsView(){
   ],"No payroll finance settings received.")}</div></div></div>`;
 }
 function taxCurrencyView(){
-  const co=opts("FinanceCompanyCode","companyCode","companyName",["SK01"]);
-  return `<div class="split"><div class="panel"><h3>Tax / currency / corporate settings</h3><div class="panel-body"><div class="form-grid">
-    <div class="field"><label class="label">Currency code</label><input id="curCode" class="input" placeholder="USD"></div><div class="field wide"><label class="label">Currency name</label><input id="curName" class="input" placeholder="US Dollar"></div><div class="field"><label class="label">Minor unit</label><input id="curMinor" class="input" type="number" value="2"></div>
-    <div class="field"><label class="label">Tax code</label><input id="taxCode" class="input" placeholder="VAT25"></div><div class="field"><label class="label">Country</label><input id="taxCountry" class="input" placeholder="SE"></div><div class="field"><label class="label">Rate %</label><input id="taxRate" class="input" type="number" step="0.01"></div><div class="field"><label class="label">Tax account</label><input id="taxAccount" class="input" placeholder="260000"></div>
-    <div class="field"><label class="label">Company</label><select id="corpCompany">${co}</select></div><div class="field wide"><label class="label">Setting key</label><input id="corpSettingKey" class="input" placeholder="default_group_currency"></div><div class="field"><label class="label">Setting value</label><input id="corpSettingValue" class="input" placeholder="USD"></div>
-  </div><div class="row" style="margin-top:10px"><button class="btn primary" data-action="save-currency">Save currency</button><button class="btn ok" data-action="save-tax-code">Save tax code</button><button class="btn" data-action="save-corporate-setting">Save corporate setting</button></div></div></div>
-  <div class="panel"><h3>Tax and currency data</h3><div class="panel-body">${table(col("FinanceCurrency").concat(col("FinanceTaxCode")).concat(col("FinanceCorporateSettings")),[
-    {h:"ID",w:".8fr",f:x=>esc(x.currencyCode||x.taxCode||x.settingKey)},{h:"Name",w:"1fr",f:x=>esc(x.currencyName||x.taxType||x.settingName)},{h:"Country/Company",w:".7fr",f:x=>esc(x.countryCode||x.companyCode)},{h:"Value",w:".8fr",f:x=>esc(x.ratePercent!=null?x.ratePercent+"%":x.settingValue||x.minorUnit)},{h:"Status",w:".6fr",f:x=>pill(x.isActive===false?"Inactive":"Active")}
-  ],"No tax/currency records received.")}</div></div></div>`;
+  const e=enterprise();
+  return '<div class="stack"><div class="panel"><h3>Employment jurisdictions & currency evidence</h3><div class="panel-body">'+ownerLink("payroll","Payroll")+ownerLink("successFactors","SuccessFactors")+table(e.jurisdictions||[],[{h:"Country",k:"country_name"},{h:"Code",k:"country_code"},{h:"Currency",k:"currency_code"},{h:"Employment enabled",f:x=>x.employment_enabled?"Yes":"No"},{h:"Source checked",k:"source_checked_at"},{h:"Status",f:x=>pill(x.active?"ACTIVE":"INACTIVE")}],"No jurisdiction records loaded.")+'<div class="notice">Employment rules are not sales-tax registrations, filing schedules or VAT rates. Commercial tax and effective-dated FX rules require their own approved canonical authority.</div></div></div>'+
+  '<div class="panel"><h3>Existing employee tax profiles</h3><div class="panel-body">'+table(col("FinancePayrollTaxProfiles"),[{h:"Employee",k:"employeeId"},{h:"Jurisdiction",k:"countryCode"},{h:"Tax code",k:"taxCode"},{h:"Effective",k:"effectiveFrom"},{h:"Status",k:"status"}],"No tax profiles loaded.")+'</div></div></div>';
 }
 function approvalsView(){
   return `<div class="split"><div class="panel"><h3>Approval policies</h3><div class="panel-body">${table(col("FinanceApprovalPolicies"),[
@@ -249,11 +245,10 @@ function approvalsView(){
   ],"No approval cases received.")}</div></div></div>`;
 }
 function integrationsView(){
-  return `<div class="split"><div class="panel"><h3>Data intake monitor</h3><div class="panel-body">${table(col("IntegrationInboundEvent"),[
-    {h:"Source",w:".8fr",f:x=>esc(x.sourceSystemCode)},{h:"Event",w:".8fr",f:x=>esc(x.eventType)},{h:"Object",w:"1fr",f:x=>esc(x.externalObjectId)},{h:"Received",w:".7fr",f:x=>esc(String(x.receivedAt||"").slice(0,16))},{h:"Status",w:".7fr",f:x=>pill(x.processingStatus)}
-  ],"No inbound events received.")}</div></div><div class="panel"><h3>Storefront commerce intake</h3><div class="panel-body">${table(col("FinanceCommerceOrderMirror"),[
-    {h:"Order",w:".8fr",f:x=>esc(x.orderNumber||x.externalOrderId)},{h:"Date",w:".65fr",f:x=>esc(String(x.orderDate||"").slice(0,10))},{h:"Amount",w:".7fr",f:x=>money(x.grossAmount,x.transactionCurrency)},{h:"Payment",w:".7fr",f:x=>pill(x.paymentStatus)},{h:"Posting",w:".7fr",f:x=>pill(x.financePostingStatus)}
-  ],"No storefront orders received.")}</div></div></div>`;
+  const e=enterprise(), sources=Object.entries(e.sourceStatus||{}).map(([key,x])=>({key,...x}));
+  return '<div class="stack"><div class="panel"><h3>Source health & coverage</h3><div class="panel-body">'+table(sources,[{h:"Domain",k:"key"},{h:"Canonical source",k:"source"},{h:"Loaded records",k:"rows"},{h:"Coverage",f:x=>pill(!x.ok?"ERROR":x.truncated?"LIMIT / REVIEW":"LOADED")}],"No source checks received.")+'<div class="notice">Read-only snapshot; maximum 1,500 records per source, not a statutory close or continuous provider feed.</div></div></div>'+
+  '<div class="panel"><h3>Operational financial evidence</h3><div class="panel-body">'+table(e.observations||[],[{h:"Source",k:"source"},{h:"Type",k:"type"},{h:"Reference",k:"reference"},{h:"Date",k:"date"},{h:"Amount",f:x=>x.amount==null?"—":x.currency?money(x.amount,x.currency):esc(x.amount)+" (currency unverified)"},{h:"Status",f:x=>pill(x.status)}],"No source observations loaded.")+'<div class="notice">Provider events and operational records are evidence, not additive revenue. Review source systems before posting.</div></div></div>'+
+  '<div class="panel"><h3>Inventory commercial inputs</h3><div class="panel-body">'+ownerLink("inventoryControl","Inventory Control")+table(e.inventory||[],[{h:"Service date",k:"service_date"},{h:"Type",k:"inventory_type"},{h:"Held",k:"held"},{h:"Sold",k:"sold"},{h:"Supplier unit cost",f:x=>x.supplier_cost==null?"—":money(x.supplier_cost,x.currency)},{h:"Public price",f:x=>x.public_price==null?"—":money(x.public_price,x.currency)},{h:"Basis",k:"price_basis"}],"No dated inventory loaded.")+'<div class="notice">Unit cost and availability are commercial inputs, not expenses or posted revenue.</div></div></div></div>';
 }
 function auditView(){
   return `<div class="panel"><h3>Audit trail</h3><div class="panel-body">${table(col("FinanceAuditEvent"),[
@@ -262,7 +257,7 @@ function auditView(){
 }
 function render(){
   renderTop();
-  const map={home:homeView,pnl:pnlView,journal:journalView,expenses:expensesView,purchases:purchasesView,invoices:invoicesView,payments:paymentsView,costcenters:costCentersView,payrollsettings:payrollSettingsView,taxcurrency:taxCurrencyView,approvals:approvalsView,integrations:integrationsView,audit:auditView};
+  const map={home:homeView,pnl:pnlView,journal:journalView,expenses:expensesView,purchases:purchasesView,invoices:invoicesView,payments:paymentsView,costcenters:costCentersView,payrollsettings:payrollSettingsView,taxcurrency:taxCurrencyView,approvals:approvalsView,agreements:agreementsView,integrations:integrationsView,audit:auditView};
   const el=$("view-"+state.view); if(el)el.innerHTML=(map[state.view]||homeView)();
   const search=$("skChromeSearchInput"); if(search && !$("skChromeSearchResults").dataset.ready){$("skChromeSearchResults").dataset.ready="1";search.addEventListener("keydown",e=>{if(e.key==="Enter"){$("globalSearch").value=search.value;render();}})}
 }
@@ -279,7 +274,7 @@ function collectPurchase(createPo=false){
 }
 function collectInvoice(postIt=false){
   const type=val("invType"), id=uid(type==="CUSTOMER"?"AR":"AP"), net=num("invNet"), tax=num("invTax"), gross=net+tax;
-  return {invoiceType:type,postIt,invoice:{[type==="CUSTOMER"?"customerInvoiceId":"supplierInvoiceId"]:id,invoiceNumber:id,companyCode:val("invCompany"),[type==="CUSTOMER"?"customerId":"supplierId"]:val("invPartner"),invoiceDate:val("invDate"),dueDate:val("invDue"),currency:val("invCurrency"),netAmount:net,taxAmount:tax,grossAmount:gross,referenceNumber:val("invRef"),note:val("invNote"),paymentStatus:"Open",postingStatus:postIt?"Ready to post":"Draft"},
+  return {invoiceType:type,postIt,invoice:{invoiceType:type,partnerId:val("invPartner"),[type==="CUSTOMER"?"customerInvoiceId":"supplierInvoiceId"]:id,invoiceNumber:id,companyCode:val("invCompany"),[type==="CUSTOMER"?"customerId":"supplierId"]:val("invPartner"),invoiceDate:val("invDate"),dueDate:val("invDue"),currency:val("invCurrency"),netAmount:net,taxAmount:tax,grossAmount:gross,referenceNumber:val("invRef"),note:val("invNote"),paymentStatus:"Open",postingStatus:postIt?"POSTED":"DRAFT"},
     line:{invoiceId:id,lineNo:1,description:val("invLineText"),netAmount:net,taxAmount:tax,grossAmount:gross,costCenterId:val("invCostCenter"),currency:val("invCurrency")},
     pdf:{invoicePdfId:uid("PDF"),invoiceId:id,invoiceNumber:id,documentType:type==="CUSTOMER"?"Customer invoice":"Supplier invoice",fileUrl:val("invPdfUrl"),status:"Attached"}};
 }
@@ -299,6 +294,7 @@ document.addEventListener("click",e=>{
   if(a==="print")window.print();
   else if(a==="logout")post("INTERNAL_LOGOUT",{});
   else if(a==="refresh")refresh();
+  else if(a==="open-owner")post("CORPORATE_FINANCE_OPEN_OWNER",{owner:action.dataset.owner});
   else if(a==="save-current")currentSave();
   else if(a==="save-expense-report")saveComplex("FINANCE_SAVE_EXPENSE_REPORT",collectExpense("Draft"),"expense report");
   else if(a==="submit-expense-report")saveComplex("FINANCE_SAVE_EXPENSE_REPORT",collectExpense("Pending approval"),"expense report");
@@ -307,7 +303,7 @@ document.addEventListener("click",e=>{
   else if(a==="create-purchase-order")saveComplex("FINANCE_SAVE_PURCHASE_REQUEST",collectPurchase(true),"purchase order");
   else if(a==="view-purchase-receipt")showPdf(val("prReceiptUrl"));
   else if(a==="save-invoice")saveComplex("FINANCE_SAVE_INVOICE",collectInvoice(false),"invoice");
-  else if(a==="post-invoice")saveComplex("FINANCE_SAVE_INVOICE",collectInvoice(true),"invoice posting");
+  else if(a==="post-invoice")status("Posting requires approved balanced journal support. Save the invoice draft.","warn");
   else if(a==="view-invoice-pdf")showPdf(val("invPdfUrl"));
   else if(a==="print-pdf"&&state.pdfUrl){
     window.open(state.pdfUrl,"_blank","noopener,noreferrer");
@@ -326,7 +322,7 @@ document.addEventListener("click",e=>{
   else if(a==="save-currency")save("FinanceCurrency",{currencyCode:val("curCode"),currencyName:val("curName"),minorUnit:num("curMinor"),isActive:true},"currency");
   else if(a==="save-tax-code")save("FinanceTaxCode",{taxCode:val("taxCode"),countryCode:val("taxCountry"),ratePercent:num("taxRate"),taxAccountId:val("taxAccount"),isActive:true},"tax code");
   else if(a==="save-corporate-setting")save("FinanceCorporateSettings",{settingId:uid("SET"),companyCode:val("corpCompany"),settingKey:val("corpSettingKey"),settingValue:val("corpSettingValue"),status:"Active"},"corporate setting");
-  else if(a==="export-report"){const payload={view:state.view,company:$("companyFilter").value,period:$("periodFilter").value,generatedAt:nowIso(),data:state.data};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`SKANDI-Finance-${state.view}-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast("Finance report exported.");}
+  else if(a==="export-report"){const payload={view:state.view,company:$("companyFilter").value,period:$("periodFilter").value,generatedAt:nowIso(),rows:state.view==="pnl"?pnlStats():ledgerFiltered()};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=`SKANDI-Finance-${state.view}-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast("Finance report exported.");}
 });
 document.addEventListener("input",e=>{if(["globalSearch","companyFilter","periodFilter"].includes(e.target.id))render()});
 $("mobileMenuBtn").onclick=()=>document.body.classList.add("drawer-open");$("drawerBackdrop").onclick=()=>document.body.classList.remove("drawer-open");
@@ -337,6 +333,7 @@ window.addEventListener("message", e => {
   const p = m.payload || {};
 
   if (m.type === "CORPORATE_FINANCE_BOOTSTRAP") {
+    clearTimeout(refreshTimer);
     state.connected = true;
     state.busy = false;
     state.lastRefresh = nowIso();
@@ -387,6 +384,7 @@ window.addEventListener("message", e => {
   }
 
   if (m.type === "CORPORATE_FINANCE_ERROR" || m.type === "INVOICE_ERROR") {
+    clearTimeout(refreshTimer);
     state.busy = false;
     status(p.message || m.message || "Finance action failed.", "error");
   }
@@ -412,6 +410,6 @@ window.addEventListener("message", e => {
   }
 });
 
-post("CORPORATE_FINANCE_REFRESH",{});
+refresh();
 
 })();
