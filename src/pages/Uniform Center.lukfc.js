@@ -27,7 +27,7 @@ function publicError(error){
 }
 async function callUniform(method, input){
   if(typeof method!=="function")throw connectionError();
-  const result=await method(input);
+  const result=await (input===undefined?method():method(input));
   if(!result||typeof result.ok!=="boolean"||!result.responseType||!result.payload)throw connectionError();
   return result;
 }
