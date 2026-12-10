@@ -5,6 +5,7 @@
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { SkandiError } from "backend/SKANDI_CORE/platformErrors";
+import { ENTERPRISE_SOURCES, buildFinanceEnterprise } from "backend/SKANDI_CORE/financeEnterprise";
 
 const READ_LIMIT = 1500;
 const ACTUAL_TABLES = Object.freeze({
@@ -34,11 +35,7 @@ function clean(value, max = 500) {
 // backend action must also verify the employee's existing access projection.
 async function requireFinanceAccess() {
   const session = await requireStaffPortalSessionCore();
-  const values = [...(session.allowedApps || []), ...(session.permissionKeys || []), ...(session.permissionGroups || [])]
-    .map(value => clean(value, 120).toLowerCase());
-  const role = clean(session.accessRole, 80).toUpperCase();
-  if (!(session.isSystemAdmin === true || ["SUPER_ADMIN", "OWNER", "COMPANY_OWNER"].includes(role) ||
-    values.some(value => ["*", "all", "system-admin", "finance-control", "finance", "finance.manage"].includes(value)))) {
+  if (!Array.isArray(session.apps) || !session.apps.some(app => app?.id === "finance-control")) {
     throw new SkandiError("FINANCE_ACCESS_DENIED", "Finance access is required.");
   }
   return session;
@@ -62,24 +59,23 @@ function sessionProfile(session = {}) {
     base: clean(session.base || session.station || staff.base || staff.station || "", 80)
   };
 }
-async function readTable(table, order = "created_at.desc", limit = READ_LIMIT, select = "*") {
-  return restRequest({ table, query: { select, order, limit } });
-}
-async function readWithWarning(key, table, order = "created_at.desc", limit = READ_LIMIT, select = "*") {
+async function readWithWarning(key, table, order = "created_at.desc", select = "*", filters = {}) {
   try {
-    return { key, rows: await readTable(table, order, limit, select), warning: null };
+    const rows = [];
+    const stableOrder = order.includes(",") || order === "country_code.asc" || (order === "code.asc" && table==="org_bases") ? order : order + ",id.asc";
+    for (let offset = 0; offset <= READ_LIMIT; offset += 250) {
+      const size=offset===READ_LIMIT?1:250;
+      const batch = await restRequest({ table, query: { ...filters, select, order:stableOrder, limit:size, offset } });
+      if (!Array.isArray(batch)) throw new Error("Invalid source response");
+      rows.push(...batch);
+      if (batch.length < size) break;
+    }
+    return { key, rows:rows.slice(0,READ_LIMIT), truncated:rows.length>READ_LIMIT, warning:null };
   } catch (error) {
-    return {
-      key,
-      rows: [],
-      warning: {
-        source: table,
-        code: clean(error?.code || "FINANCE_SOURCE_READ_FAILED", 120),
-        message: clean(error?.message || `Could not read ${table}.`, 500)
-      }
-    };
+    return {key,rows:[],truncated:false,warning:{source:table,code:clean(error?.code||"FINANCE_SOURCE_READ_FAILED",120),message:"Source could not be read."}};
   }
 }
+
 function payloadOf(row = {}) {
   return row?.payload && typeof row.payload === "object" && !Array.isArray(row.payload) ? row.payload : {};
 }
@@ -100,7 +96,7 @@ function ledgerView(rows = []) {
       postingDate: date,
       glAccountId: row.account_code || payload.glAccountId || "",
       accountName: row.account_name || payload.accountName || "",
-      accountType: payload.accountType || (credit > debit ? "Revenue" : debit > credit ? "Expense" : "Other"),
+      accountType: payload.accountType || "Unclassified",
       sourceModule: row.source_type || row.reference_type || payload.sourceModule || "",
       sourceDocumentType: row.reference_type || row.source_type || "",
       sourceDocumentId: row.source_id || row.reference_id || "",
@@ -108,14 +104,13 @@ function ledgerView(rows = []) {
       amountGroup: amount,
       amountCompanyCode: amount,
       amountTransaction: amount,
-      groupCurrency: row.currency || "USD",
-      companyCodeCurrency: row.currency || "USD",
-      transactionCurrency: row.currency || "USD",
+      groupCurrency: row.currency || "",
+      companyCodeCurrency: row.currency || "",
+      transactionCurrency: row.currency || "",
       fiscalYear: period.slice(0, 4),
       fiscalPeriod: period.slice(5, 7),
       taxCode: payload.taxCode || payload.tax_code || "",
-      postingStatus: row.status || "POSTED",
-      raw: row
+      postingStatus: row.status || "UNKNOWN"
     };
   });
 }
@@ -134,7 +129,7 @@ function invoiceView(rows = []) {
       customerName: row.customer_name || payload.customerName || "",
       invoiceDate: row.issue_date || row.created_at || "",
       dueDate: row.due_date || "",
-      currency: row.currency || "USD",
+      currency: row.currency || "",
       netAmount: number(row.subtotal),
       taxAmount: number(row.tax_total),
       grossAmount: number(row.total),
@@ -144,8 +139,7 @@ function invoiceView(rows = []) {
       postingStatus: row.status || "DRAFT",
       pdfUrl: row.pdf_url || "",
       lineItems: Array.isArray(row.line_items) ? row.line_items : [],
-      taxLines: Array.isArray(row.tax_lines) ? row.tax_lines : [],
-      raw: row
+      taxLines: Array.isArray(row.tax_lines) ? row.tax_lines : []
     };
   });
 }
@@ -159,7 +153,7 @@ function expenseView(rows = []) {
       employeeId: p.employeeId || p.employee_id || p.skId || "",
       companyCode: p.companyCode || p.company_code || "SKANDI",
       reportDate: row.expense_date || row.created_at || "",
-      currency: row.currency || "USD",
+      currency: row.currency || "",
       category: row.category || "",
       costCenterId: p.costCenterId || p.cost_center_id || "",
       grossAmount: number(row.amount),
@@ -168,8 +162,7 @@ function expenseView(rows = []) {
       purpose: p.purpose || row.vendor || "",
       notes: p.notes || "",
       status: row.status || "DRAFT",
-      vendor: row.vendor || "",
-      raw: row
+      vendor: row.vendor || ""
     };
   });
 }
@@ -181,73 +174,12 @@ function receiptView(rows = []) {
     bookingReference: row.booking_reference || row.pnr || "",
     amount: number(row.amount),
     taxAmount: number(row.tax),
-    currency: row.currency || "USD",
+    currency: row.currency || "",
     paymentStatus: row.payment_status || "",
     sourceType: "Sales receipt",
     status: row.payment_status || "",
-    issuedAt: row.issued_at || row.created_at || "",
-    raw: row
+    issuedAt: row.issued_at || row.created_at || ""
   }));
-}
-function integrationEvents(sources = {}) {
-  const events = [];
-  const pushRows = (rows, source, mapper) => {
-    for (const row of rows || []) {
-      const x = mapper(row);
-      events.push({
-        inboundEventId: `${source}:${x.id}`,
-        sourceSystem: source,
-        sourceRecordId: x.id,
-        eventType: x.type,
-        amount: x.amount,
-        currency: x.currency,
-        status: x.status,
-        eventDate: x.date,
-        description: x.description,
-        payload: row
-      });
-    }
-  };
-  pushRows(sources.bookings, "ALTEA", row => ({
-    id: row.booking_reference || row.id, type: row.product_type || row.booking_type || "BOOKING",
-    amount: number(row.total_amount), currency: row.currency || "", status: row.status || row.payment_status || "",
-    date: row.updated_at || row.created_at || "", description: `${row.origin || ""} ${row.destination || ""}`.trim()
-  }));
-  pushRows(sources.bookingComponents, "ALTEA_COMPONENT", row => ({
-    id: row.id, type: row.component_type || "COMPONENT", amount: number(row.total_amount),
-    currency: row.currency || "", status: row.status || "", date: row.updated_at || row.created_at || "",
-    description: row.title || row.supplier || ""
-  }));
-  pushRows(sources.tours, "TOUR_INVENTORY", row => ({
-    id: row.tour_id || row.id, type: "TOUR", amount: number(row.adult_price) * number(row.sold),
-    currency: row.currency || "", status: row.status || "", date: row.service_date || row.updated_at || "",
-    description: row.activity_name || row.destination || ""
-  }));
-  pushRows(sources.transfers, "TRANSFER", row => ({
-    id: row.transfer_id || row.id, type: "TRANSFER", amount: number(row.price),
-    currency: row.currency || "", status: row.status || (row.active ? "ACTIVE" : "INACTIVE"),
-    date: row.updated_at || row.created_at || "", description: row.title || row.provider || ""
-  }));
-  pushRows(sources.storeOrders, "WIX_STOREFRONT", row => {
-    const p = payloadOf(row);
-    return {
-      id: row.order_id || row.id, type: "STORE_ORDER",
-      amount: number(p.total?.amount ?? p.totalAmount ?? p.priceSummary?.total?.amount ?? p.priceSummary?.total),
-      currency: p.currency || p.priceSummary?.currency || "", status: row.status || row.fulfillment_status || "",
-      date: row.updated_at || row.created_at || "", description: p.number || p.orderNumber || row.order_id || ""
-    };
-  });
-  pushRows(sources.paymentEvents, "PAYMENT", row => ({
-    id: row.event_id || row.id, type: row.provider || "PAYMENT", amount: number(row.amount),
-    currency: row.currency || "", status: row.status || "", date: row.updated_at || row.created_at || "",
-    description: row.booking_id || row.member_id || ""
-  }));
-  pushRows(sources.payrollRuns, "PAYROLL", row => ({
-    id: row.run_code || row.id, type: "PAYROLL_RUN", amount: number(row.gross_total),
-    currency: row.currency || "", status: row.status || "", date: row.finalized_at || row.calculated_at || row.updated_at || "",
-    description: row.period_code || ""
-  }));
-  return events.sort((a, b) => String(b.eventDate || "").localeCompare(String(a.eventDate || "")));
 }
 function financeDocumentDefinitions(rows = []) {
   return (rows || []).filter(row => String(row.category || "").toUpperCase() === "FINANCE");
@@ -264,8 +196,7 @@ function payrollTaxProfiles(rows = []) {
     socialSecurityPercent: number(row.social_security_percent),
     extraWithholding: number(row.extra_withholding),
     effectiveFrom: row.effective_from || "",
-    status: row.active === false ? "Inactive" : "Active",
-    raw: row
+    status: row.active === false ? "Inactive" : "Active"
   }));
 }
 function payrollSettings(rows = []) {
@@ -300,21 +231,24 @@ export async function getFinanceControlBootstrapCore(input = {}) {
     ["expenses", ACTUAL_TABLES.expenses, "created_at.desc"],
     ["receipts", ACTUAL_TABLES.receipts, "created_at.desc"],
     ["storeOrders", ACTUAL_TABLES.storeOrders, "created_at.desc"],
-    ["paymentEvents", ACTUAL_TABLES.paymentEvents, "created_at.desc"],
-    ["bookings", ACTUAL_TABLES.bookings, "created_at.desc"],
-    ["bookingComponents", ACTUAL_TABLES.bookingComponents, "created_at.desc"],
-    ["tours", ACTUAL_TABLES.tours, "created_at.desc"],
-    ["transfers", ACTUAL_TABLES.transfers, "created_at.desc"],
-    ["payrollRuns", ACTUAL_TABLES.payrollRuns, "created_at.desc"],
-    ["payrollLines", ACTUAL_TABLES.payrollLines, "created_at.desc"],
+    ["paymentEvents", ACTUAL_TABLES.paymentEvents, "created_at.desc","id,event_id,provider,booking_id,amount,currency,status,created_at,updated_at"],
+    ["bookings", ACTUAL_TABLES.bookings, "created_at.desc","id,booking_reference,cart_id,status,payment_status,total_amount,currency,payment_reference,updated_at"],
+    ["bookingComponents", ACTUAL_TABLES.bookingComponents, "created_at.desc","id,booking_id,component_type,supplier,source_entity_id,status,total_amount,currency,updated_at"],
+    ["tours", ACTUAL_TABLES.tours, "created_at.desc","id,tour_id,activity_name,service_date,currency,status,adult_price,child_price,sold"],
+    ["transfers", ACTUAL_TABLES.transfers, "created_at.desc","id,transfer_id,title,status,price,currency,active,updated_at"],
+    ["payrollRuns", ACTUAL_TABLES.payrollRuns, "created_at.desc","id,run_code,period_code,status,currency,gross_total,deductions_total,net_total,updated_at"],
+    ["payrollLines", ACTUAL_TABLES.payrollLines, "created_at.desc","id,payroll_run_id,currency,earnings,deductions,net_pay,status,created_at"],
     ["payrollSettings", ACTUAL_TABLES.payrollSettings, "updated_at.desc"],
     ["taxProfiles", ACTUAL_TABLES.taxProfiles, "updated_at.desc"],
     ["approvals", ACTUAL_TABLES.approvals, "decided_at.desc"],
-    ["financeDocuments", ACTUAL_TABLES.financeDocuments, "code.asc"]
+    ["financeDocuments", ACTUAL_TABLES.financeDocuments, "code.asc","id,code,name,category,document_type,owner,template_version,active"],
+    ...ENTERPRISE_SOURCES
   ];
-  const settled = await Promise.all(specs.map(([key, table, order]) => readWithWarning(key, table, order)));
+  const settled = await Promise.all(specs.map(([key, table, order, select, filters]) => readWithWarning(key, table, order, select, filters)));
   const sources = Object.fromEntries(settled.map(item => [item.key, item.rows]));
-  const warnings = settled.map(item => item.warning).filter(Boolean);
+  const warnings = settled.flatMap(item => item.warning ? [item.warning] : item.truncated ? [{source:item.key,code:"FINANCE_SOURCE_LIMIT",message:"Source exceeds the bounded review window."}] : []);
+  const sourceStatus=Object.fromEntries(settled.map(item => [item.key,{ok:!item.warning,truncated:item.truncated===true,rows:item.rows.length,source:specs.find(spec=>spec[0]===item.key)?.[1]||""}]));
+  const enterprise=buildFinanceEnterprise(sources,sourceStatus);
 
   const allInvoices = invoiceView(sources.invoices);
   const customerInvoices = allInvoices.filter(x => x.invoiceType !== "SUPPLIER");
@@ -323,8 +257,8 @@ export async function getFinanceControlBootstrapCore(input = {}) {
   const data = {
     FinanceUniversalJournal: entries,
     FinanceDocumentHeader: [],
-    FinanceCompanyCode: [],
-    FinanceCurrency: [],
+    FinanceCompanyCode: [...new Set([...entries.map(x=>x.companyCode),...allInvoices.map(x=>x.companyCode),...expenseView(sources.expenses).map(x=>x.companyCode)].filter(Boolean))].map(companyCode=>({companyCode,companyName:companyCode})),
+    FinanceCurrency: [...new Set([...enterprise.balances.map(x=>x.currency),...enterprise.jurisdictions.map(x=>x.currency_code),...entries.map(x=>x.transactionCurrency)].filter(x=>/^[A-Z]{3}$/.test(x||"")))].sort().map(currencyCode=>({currencyCode,currencyName:currencyCode})),
     FinanceFxRate: [],
     FinanceGLAccount: [],
     FinanceCostCenter: [],
@@ -348,8 +282,8 @@ export async function getFinanceControlBootstrapCore(input = {}) {
     FinanceInvoiceTemplates: [],
     FinanceBankAccount: [],
     FinanceBankStatementLine: [],
-    FinanceCommerceOrderMirror: sources.storeOrders,
-    FinanceCommercePaymentMirror: sources.paymentEvents,
+    FinanceCommerceOrderMirror: enterprise.observations.filter(x=>x.source==="STORE").map(x=>({externalOrderId:x.reference,orderDate:x.date,grossAmount:x.amount,transactionCurrency:x.currency,paymentStatus:x.status,financePostingStatus:"Not verified"})),
+    FinanceCommercePaymentMirror: enterprise.observations.filter(x=>["PAYMENT_EVENT","INVOICE_PAYMENT"].includes(x.source)).map(x=>({externalPaymentId:x.reference,capturedAt:x.date,amount:x.amount,currency:x.currency,paymentStatus:x.status})),
     FinancePayrollTaxProfiles: payrollTaxProfiles(sources.taxProfiles),
     FinancePayrollBenefitPlans: [],
     FinancePayrollDeductionRules: [],
@@ -358,13 +292,8 @@ export async function getFinanceControlBootstrapCore(input = {}) {
     FinanceCorporateSettings: payrollSettings(sources.payrollSettings),
     FinanceWorkflowCase: workflowCases(sources.approvals),
     FinanceAuditEvent: [],
-    IntegrationInboundEvent: integrationEvents(sources),
-    OperationalBookings: sources.bookings,
-    OperationalBookingComponents: sources.bookingComponents,
-    OperationalTours: sources.tours,
-    OperationalTransfers: sources.transfers,
-    PayrollRuns: sources.payrollRuns,
-    PayrollRunLines: sources.payrollLines,
+    IntegrationInboundEvent: enterprise.observations.map(x=>({sourceSystemCode:x.source,eventType:x.type,externalObjectId:x.reference||x.recordId,receivedAt:x.date,processingStatus:x.status,amount:x.amount,currency:x.currency})),
+    FinanceEnterprise: enterprise,
     FinanceDocumentDefinitions: financeDocumentDefinitions(sources.financeDocuments)
   };
 
@@ -374,11 +303,7 @@ export async function getFinanceControlBootstrapCore(input = {}) {
     entries,
     data,
     warnings,
-    sourceStatus: Object.fromEntries(settled.map(item => [item.key, {
-      ok: !item.warning,
-      rows: item.rows.length,
-      source: specs.find(spec => spec[0] === item.key)?.[1] || ""
-    }])),
+    sourceStatus,
     period: {
       startDate: clean(input.startDate || input.period?.startDate, 20),
       endDate: clean(input.endDate || input.period?.endDate, 20)
@@ -389,6 +314,11 @@ export async function getFinanceControlBootstrapCore(input = {}) {
 
 export async function saveFinanceExpenseReportCore(input = {}) {
   const session = await requireFinanceAccess();
+  const report=input.report||input;
+  const rawAmount=report.grossAmount??input.grossAmount??input.amount;
+  const rawTax=report.taxAmount??input.taxAmount??0;
+  if (rawAmount==null||rawAmount===""||!Number.isFinite(Number(rawAmount))||Number(rawAmount)<=0||!Number.isFinite(Number(rawTax))||Number(rawTax)<0||Number(rawTax)>Number(rawAmount)) throw new SkandiError("FINANCE_EXPENSE_AMOUNT_INVALID","Enter a positive expense amount and valid tax amount.");
+  if (clean(report.status||"DRAFT",80).toUpperCase()!=="DRAFT") throw new SkandiError("FINANCE_EXPENSE_APPROVAL_NOT_CONFIGURED","Save a draft. Expense approval authority is not configured.");
   const row = {
     expense_id: clean(input.expenseReportId || input.report?.expenseReportId || rowId("EXP"), 100),
     vendor: clean(input.vendor || input.report?.vendor || input.purpose || input.report?.purpose || "Staff expense", 200),
@@ -396,8 +326,8 @@ export async function saveFinanceExpenseReportCore(input = {}) {
     amount: number(input.grossAmount ?? input.report?.grossAmount ?? input.amount),
     currency: clean(input.currency || input.report?.currency || "USD", 12).toUpperCase(),
     expense_date: clean(input.reportDate || input.report?.reportDate || input.date || new Date().toISOString().slice(0, 10), 20),
-    receipt_url: clean(input.receiptUrl || input.report?.receiptUrl || "", 3000) || null,
-    status: clean(input.status || input.report?.status || "DRAFT", 80),
+    receipt_url: clean(input.receiptUrl || input.report?.receiptUrl || input.receipt?.fileUrl || "", 3000) || null,
+    status: "DRAFT",
     tax_amount: number(input.taxAmount ?? input.report?.taxAmount),
     approved_by: null,
     payload: {
@@ -424,6 +354,8 @@ export async function saveFinanceInvoiceCore(input = {}) {
   const tax = number(header.taxAmount ?? line.taxAmount ?? header.tax_total);
   const gross = number(header.grossAmount ?? line.grossAmount ?? header.total ?? (net + tax));
   const status = clean(header.postingStatus || header.status || "DRAFT", 80).toUpperCase();
+  if (status !== "DRAFT") throw new SkandiError("FINANCE_POSTING_NOT_CONFIGURED", "Invoice posting requires an approved balanced-journal transaction. Save a draft instead.");
+  if (![net,tax,gross].every(v=>Number.isFinite(v)&&v>=0)||Math.abs(net+tax-gross)>0.005) throw new SkandiError("FINANCE_INVOICE_TOTAL_INVALID","Invoice amounts must reconcile.");
   const row = {
     invoice_id: invoiceId,
     invoice_number: clean(header.invoiceNumber || invoiceId, 100),
@@ -437,8 +369,8 @@ export async function saveFinanceInvoiceCore(input = {}) {
     subtotal: net,
     tax_total: tax,
     total: gross,
-    paid_total: number(header.paidAmount),
-    balance_due: Math.max(0, gross - number(header.paidAmount)),
+    paid_total: 0,
+    balance_due: gross,
     line_items: [{ ...line, description: clean(line.description || header.lineDescription || "Service", 500) }],
     tax_lines: tax ? [{ amount: tax, code: clean(header.taxCode || "", 80) }] : [],
     seller: { name: "SKANDI" },
@@ -451,30 +383,19 @@ export async function saveFinanceInvoiceCore(input = {}) {
       savedBy: sessionProfile(session).skId
     }
   };
-  const existing = await restRequest({ table: ACTUAL_TABLES.invoices, query: { select: "id,invoice_id", invoice_id: `eq.${invoiceId}`, limit: 1 } });
+  const existing = await restRequest({ table: ACTUAL_TABLES.invoices, query: { select: "id,invoice_id,status", invoice_id: `eq.${invoiceId}`, limit: 1 } });
+  if (existing.length && clean(existing[0].status,80).toUpperCase() !== "DRAFT") throw new SkandiError("FINANCE_INVOICE_LOCKED","Only draft invoices may be edited.");
   const result = existing.length
-    ? await restRequest({ table: ACTUAL_TABLES.invoices, method: "PATCH", query: { invoice_id: `eq.${invoiceId}` }, body: row })
+    ? await restRequest({ table: ACTUAL_TABLES.invoices, method: "PATCH", query: { invoice_id: `eq.${invoiceId}`,status:"eq.DRAFT" }, body: row })
     : await restRequest({ table: ACTUAL_TABLES.invoices, method: "POST", body: row });
-  return { ok: true, invoice: first(result), message: status === "POSTED" ? "Invoice saved as posted." : "Invoice saved." };
+  if (!first(result)) throw new SkandiError("FINANCE_INVOICE_CONCURRENT_CHANGE","Invoice was not saved. Refresh before retrying.");
+  return { ok: true, invoice: first(result), message: "Invoice draft saved." };
 }
 
 export async function saveFinanceRecordCore({ collection = "", item = {} } = {}) {
   const session = await requireFinanceAccess();
   const name = clean(collection, 120);
-  if (name === "FinanceCorporateSettings") {
-    const key = clean(item.settingKey || item.setting_key, 200);
-    if (!key) throw new SkandiError("FINANCE_SETTING_KEY_REQUIRED");
-    const body = {
-      setting_key: key,
-      setting_value: clean(item.settingValue ?? item.setting_value, 2000),
-      payload: { ...item, savedBy: sessionProfile(session).skId }
-    };
-    const existing = await restRequest({ table: ACTUAL_TABLES.payrollSettings, query: { select: "id,setting_key", setting_key: `eq.${key}`, limit: 1 } });
-    const result = existing.length
-      ? await restRequest({ table: ACTUAL_TABLES.payrollSettings, method: "PATCH", query: { setting_key: `eq.${key}` }, body })
-      : await restRequest({ table: ACTUAL_TABLES.payrollSettings, method: "POST", body });
-    return { ok: true, collection: name, record: first(result), message: "Finance setting saved." };
-  }
+
   throw new SkandiError(
     "FINANCE_COLLECTION_NOT_PERSISTED",
     `${name || "This finance collection"} has no verified canonical storage contract. The action was not reported as successful.`
@@ -493,7 +414,7 @@ export async function getFinanceControlDiagnosticsCore() {
   await requireFinanceAccess();
   return {
     ok: true,
-    canonicalTables: ACTUAL_TABLES,
+    canonicalTables: {...ACTUAL_TABLES,...Object.fromEntries(ENTERPRISE_SOURCES.map(([key,table])=>[key,table]))},
     unsupportedUiCollections: [
       "FinanceBankAccount", "FinanceBankStatementLine", "FinanceCostCenter", "FinanceCostCenterBudget",
       "FinanceApprovalPolicies", "FinanceCurrency", "FinanceTaxCode", "FinancePayrollBenefitPlans",

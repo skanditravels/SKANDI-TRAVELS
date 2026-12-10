@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { ENTERPRISE_SOURCES, buildFinanceEnterprise } from '../src/backend/SKANDI_CORE/financeEnterprise.js';
 import * as validation from '../src/backend/SKANDI_CORE/platformValidation.js';
 import { TtlCache } from '../src/backend/SKANDI_CORE/platformCache.js';
 import { APP_ROUTES, SITE_MAP } from '../src/public/siteMap.js';
@@ -130,9 +131,10 @@ test('asset workspace renames legacy rows and moves matching versions without to
 
 test('finance backend rejects ordinary staff before any data access',async()=>{
  let source=await read('src/backend/SKANDI_CORE/financeControl.js');source=source.replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
- let session={accessRole:'STAFF',allowedApps:['mail'],permissionKeys:[],permissionGroups:[]};let reads=0;
+ let session={authorized:true,accessRole:'STAFF',allowedApps:['mail'],permissionKeys:[],permissionGroups:[],apps:[{id:'mail'}]};let reads=0;
  class SkandiError extends Error{constructor(code,message){super(message);this.code=code}}
- const ctx={requireStaffPortalSessionCore:async()=>session,restRequest:async()=>{reads++;return []},SkandiError,console};vm.createContext(ctx);vm.runInContext(source+'\nthis.bootstrap=getFinanceControlBootstrapCore;',ctx);
+ const ctx={ENTERPRISE_SOURCES,buildFinanceEnterprise,requireStaffPortalSessionCore:async()=>session,restRequest:async()=>{reads++;return []},SkandiError,console};vm.createContext(ctx);vm.runInContext(source+'\nthis.bootstrap=getFinanceControlBootstrapCore;',ctx);
  await assert.rejects(ctx.bootstrap(),/Finance access is required/);assert.equal(reads,0);
- session={...session,allowedApps:['finance-control']};const result=await ctx.bootstrap();assert.equal(result.ok,true);assert.ok(reads>0);
+ session={...session,allowedApps:['finance-control']};await assert.rejects(ctx.bootstrap(),/Finance access is required/);assert.equal(reads,0);
+ session={...session,apps:[{id:'finance-control'}]};const result=await ctx.bootstrap();assert.equal(result.ok,true);assert.ok(reads>0);
 });

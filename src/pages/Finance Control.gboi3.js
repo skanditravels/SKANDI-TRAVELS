@@ -4,6 +4,7 @@
 
 import wixLocationFrontend from "wix-location-frontend";
 import { authentication } from "wix-members-frontend";
+import { SITE_MAP, isSafeInternalRoute } from "public/siteMap";
 import {
   getFinanceControlBootstrap,
   saveFinanceExpenseReport,
@@ -33,9 +34,12 @@ function send(embed, type, payload = {}, message = "") {
 function errMessage(error) {
   return String(error?.message || error || "Corporate Finance action failed.").slice(0, 1000);
 }
+const OWNER_KEYS=new Set(["documentControl","policyControl","docunetAdmin","inventoryControl","payroll","successFactors","alteaReservations","storeControl","uniformControl"]);
+let bootstrapInFlight=null;
 async function sendBootstrap(embed, payload = {}) {
-  const result = await getFinanceControlBootstrap(payload || {});
-  send(embed, "CORPORATE_FINANCE_BOOTSTRAP", result);
+  if(!bootstrapInFlight) bootstrapInFlight=Promise.resolve().then(()=>getFinanceControlBootstrap({})).finally(()=>{bootstrapInFlight=null;});
+  const result=await bootstrapInFlight;
+  send(embed,"CORPORATE_FINANCE_BOOTSTRAP",result);
 }
 function invoiceResultType(payload = {}) {
   const status = String(payload?.header?.postingStatus || payload?.header?.status || "").toUpperCase();
@@ -47,7 +51,7 @@ $w.onReady(() => {
 
   embed.onMessage(async event => {
     const message = event.data || {};
-    if (message.source && !CHILD_SOURCES.has(message.source)) return;
+    if (!CHILD_SOURCES.has(message.source)) return;
     const payload = message.payload || {};
 
     try {
@@ -102,9 +106,13 @@ $w.onReady(() => {
           wixLocationFrontend.to("/");
           return;
 
+        case "CORPORATE_FINANCE_OPEN_OWNER":
+          if (OWNER_KEYS.has(payload.owner) && SITE_MAP[payload.owner]) wixLocationFrontend.to(SITE_MAP[payload.owner]);
+          return;
+
         case "CORPORATE_FINANCE_OPEN_PATH":
         case "CORPORATE_FINANCE_NAVIGATE":
-          if (payload.path) wixLocationFrontend.to(payload.path);
+          if (isSafeInternalRoute(payload.path)) wixLocationFrontend.to(payload.path);
           return;
 
         default:
