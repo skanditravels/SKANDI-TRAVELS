@@ -2158,9 +2158,34 @@ const emptyData = {
   capabilities: {}, lastSync: ""
 };
 
-const Icon = ({ name, size = 14, className = '', ...props }) => (
-  <i data-lucide={name} style={{ width: size, height: size }} className={className} {...props}></i>
-);
+// Lucide replaces the placeholder node. Keep that node outside React's
+// reconciliation tree so tab changes and modal closures cannot remove a stale
+// React-owned <i> that Lucide has already replaced with an SVG.
+let iconRefreshQueued=false;
+function queueIconRefresh(){
+  if(iconRefreshQueued)return;
+  iconRefreshQueued=true;
+  Promise.resolve().then(()=>{
+    iconRefreshQueued=false;
+    if(window.lucide&&typeof window.lucide.createIcons==='function'){
+      try{window.lucide.createIcons();}catch(error){console.warn('Uniform icons unavailable',error);}
+    }
+  });
+}
+const Icon = ({ name, size = 14, className = '', style = {}, ...props }) => {
+  const host=useRef(null);
+  useEffect(()=>{
+    const el=host.current;if(!el)return;
+    const placeholder=document.createElement('i');
+    placeholder.setAttribute('data-lucide',name);
+    placeholder.style.width=size+'px';placeholder.style.height=size+'px';
+    placeholder.textContent=String(name||'?').slice(0,1).toUpperCase();
+    el.replaceChildren(placeholder);
+    queueIconRefresh();
+    return ()=>el.replaceChildren();
+  },[name,size]);
+  return <span ref={host} aria-hidden="true" className={className} style={{display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,width:size,height:size,...style}} {...props}/>;
+};
 
 const arr = v => Array.isArray(v) ? v : [];
 const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
@@ -2328,6 +2353,7 @@ function App() {
   const [activeSavedView, setActiveSavedView] = useState('All Records');
   const pending = useRef(new Map());
   const bootstrapped = useRef(false);
+  const bootstrapRequest = useRef(null);
 
   const post = (type, payload={}, requestId='') => window.parent.postMessage({ source: SOURCE, type, payload, requestId }, '*');
   const request = (type, payload={}, successType='UNIFORM_ADMIN_SAVED', timeout=30000) => new Promise((resolve,reject)=>{
@@ -2336,7 +2362,26 @@ function App() {
     pending.current.set(id,{resolve,reject,successType,timer});
     post(type,payload,id);
   });
-  const refresh = (search=query) => { setIsSyncing(true); setError(''); post('UNIFORM_ADMIN_BOOTSTRAP',{query:search || ''}); };
+  const stopRefresh = () => {
+    const active=bootstrapRequest.current;
+    if(active)active.timers.forEach(clearTimeout);
+    bootstrapRequest.current=null;
+  };
+  const refresh = () => {
+    stopRefresh();
+    const id=reqId(),active={id,timers:[]};
+    bootstrapRequest.current=active;
+    setIsSyncing(true);setError('');
+    // Search is a local filter over the complete authorized catalog, so a
+    // refresh must not replace it with a partial server-filtered register.
+    const send=type=>{if(bootstrapRequest.current===active)post(type,{},id);};
+    send(bootstrapped.current?'UNIFORM_ADMIN_BOOTSTRAP':'UNIFORM_ADMIN_READY');
+    for(const delay of [1000,4000,10000])active.timers.push(setTimeout(()=>send('UNIFORM_ADMIN_BOOTSTRAP'),delay));
+    active.timers.push(setTimeout(()=>{
+      if(bootstrapRequest.current!==active)return;
+      stopRefresh();setIsSyncing(false);setError('Uniform Control could not synchronize. Select Refresh to retry.');
+    },30000));
+  };
   const mutate = async (type,payload,successType='UNIFORM_ADMIN_SAVED') => {
     setIsSyncing(true); setError('');
     try { const r=await request(type,payload,successType); setNotice('Saved'); refresh(); return r; }
@@ -2357,22 +2402,33 @@ function App() {
           clearTimeout(p.timer); pending.current.delete(m.requestId); p.resolve(m.payload||{}); return;
         }
       }
-      if (m.type==='UNIFORM_ADMIN_HOST_READY' && !bootstrapped.current) { refresh(''); return; }
-       if (m.type==='UNIFORM_ADMIN_BOOTSTRAP_RESULT') {
+      if (m.type==='UNIFORM_ADMIN_HOST_READY') {
+        if(!bootstrapped.current&&!bootstrapRequest.current)refresh();
+        return;
+      }
+      if (m.type==='UNIFORM_ADMIN_BOOTSTRAP_RESULT') {
+        const active=bootstrapRequest.current;
+        if(!active||(m.requestId&&m.requestId!==active.id))return;
+        stopRefresh();
+        if(!Array.isArray(m.payload?.catalog)||!Array.isArray(m.payload?.categories)){
+          setIsSyncing(false);setError('Uniform Control returned an incomplete catalog. Select Refresh to retry.');return;
+        }
         setData({...emptyData,...obj(m.payload), eligibilityOptions:{...emptyData.eligibilityOptions,...obj(m.payload?.eligibilityOptions)}});
         setIsSyncing(false); setError(''); bootstrapped.current=true;
+        return;
       }
-      if (m.type==='UNIFORM_ADMIN_ERROR') { setIsSyncing(false); setError(m.message || m.payload?.message || 'Uniform Control error.'); }
+      if (m.type==='UNIFORM_ADMIN_ERROR') {
+        const active=bootstrapRequest.current;
+        if(m.requestId&&(!active||active.id!==m.requestId))return;
+        if(active)stopRefresh();
+        setIsSyncing(false); setError(m.message || m.payload?.message || 'Uniform Control error.');
+      }
     };
     window.addEventListener('message',onMessage);
-    post('UNIFORM_ADMIN_READY',{});
-    const t1=setTimeout(()=>{if(!bootstrapped.current) refresh('');},400);
-    const t2=setTimeout(()=>{if(!bootstrapped.current) refresh('');},1800);
-     const t3=setTimeout(()=>{if(!bootstrapped.current){setIsSyncing(false);setError('Uniform Control could not connect. Check your access or try again.');}},9000);
-    return ()=>{window.removeEventListener('message',onMessage); clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); pending.current.forEach(p=>clearTimeout(p.timer)); pending.current.clear();};
+    refresh();
+    return ()=>{window.removeEventListener('message',onMessage); stopRefresh(); pending.current.forEach(p=>clearTimeout(p.timer)); pending.current.clear();};
   },[]);
 
-  useEffect(()=>{ if(window.lucide) lucide.createIcons(); });
   useEffect(()=>{
     const key=e=>{
       if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setSearchOpen(true);}
@@ -2697,7 +2753,7 @@ function App() {
           </div>
         </div>
 
-        {error && <div style={{padding:'9px 16px',background:'#fff0ee',borderBottom:'1px solid #ffcdd2',color:'#b42318',fontWeight:'700'}}>{error}</div>}
+        {error && <div role="alert" style={{padding:'9px 16px',background:'#fff0ee',borderBottom:'1px solid #ffcdd2',color:'#b42318',fontWeight:'700',display:'flex',alignItems:'center',gap:'10px',flexWrap:'wrap'}}><span>{error}</span><button type="button" className="btn" onClick={()=>refresh()} disabled={isSyncing}>Refresh</button></div>}
         {notice && !error && <div style={{padding:'7px 16px',background:'#edf8f2',borderBottom:'1px solid #c8e6c9',color:'#18794e',fontWeight:'700'}}>{notice}</div>}
 
         {activeMainTab === 'home' && renderHome()}

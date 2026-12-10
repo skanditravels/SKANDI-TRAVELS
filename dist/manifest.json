@@ -2734,7 +2734,7 @@
         "UNIFORM_ACTION_FAILED",
         "UNIFORM_ADMIN_",
         "UNIFORM_ADMIN_BOOTSTRAP",
-        "UNIFORM_ADMIN_BOOTSTRAP_FAILED",
+        "UNIFORM_ADMIN_BOOTSTRAP_RESULT",
         "UNIFORM_ADMIN_ERROR",
         "UNIFORM_ADMIN_HOST_READY",
         "UNIFORM_ADMIN_NAVIGATE",
@@ -2749,8 +2749,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
-      "sha256": "b1a1d040fe2510dee7880da1e336c2a9a6c576892d50f74f95e6afdc056f129d",
-      "bytes": 189032
+      "sha256": "152b7d267a8912b18394bb98a49fa6fa927a93af234d1bb0abbee6c29c3eefc5",
+      "bytes": 191394
     },
     {
       "key": "alteaTimatic",
