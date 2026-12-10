@@ -13,6 +13,10 @@ import {
   saveNewsroomMediaAsset, saveNewsroomPressContact
 } from "backend/SKANDI_CORE/publicContent.web";
 import { handleMediaControlAssetAction } from "backend/SKANDI_CORE/mediaControl.web";
+import {
+  getAutomationWorkspace, saveAutomationTemplate, deleteAutomationTemplate,
+  createAutomationDraft, syncAutomationDesignedEmail
+} from "backend/SKANDI_CORE/automationsWorkspace.web";
 import { SITE_MAP, EDITORIAL_PAGE_CATALOG, isSafeInternalRoute } from "public/siteMap";
 
 import { WEBSITE_STYLE_PROPERTIES } from "public/websiteDesign";
@@ -20,7 +24,8 @@ import { checkVoyBrandCopy } from "public/brandGuard.js";
 import { createVoyMarketingKit } from "public/voyMarketingKit.js";
 
 const EMBED_ID = "#mediaControlEmbed";
-const CHILD_SOURCES = new Set(["SKANDI_MEDIA_CONTROL", "SKANDI_NEWSROOM_CONTROL", "SKANDI_INTERNAL_CHROME"]);
+const EMAIL_STUDIO_SOURCE = "SKANDI_MEDIA_EMAIL_STUDIO";
+const CHILD_SOURCES = new Set(["SKANDI_MEDIA_CONTROL", "SKANDI_NEWSROOM_CONTROL", "SKANDI_INTERNAL_CHROME", EMAIL_STUDIO_SOURCE]);
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
 const LOGIN_PATH = SITE_MAP.riaintra || "/riaintra";
 const PUBLIC_VOY_PATH = SITE_MAP.voy || "/voy-magazine";
@@ -78,8 +83,6 @@ async function bootstrap(force = false) {
     catch (error) { send("VOY_ADMIN_ERROR", { action:"VOY_ADMIN_BOOTSTRAP", message:errorMessage(error, "VOY data could not be loaded.") }); }
     try { send("NEWSROOM_ADMIN_BOOTSTRAP", (await getNewsroomAdminBootstrap({})) || {}); }
     catch (error) { send("NEWSROOM_ADMIN_ERROR", { action:"NEWSROOM_BOOTSTRAP", message:errorMessage(error, "Newsroom data could not be loaded.") }); }
-    try { send("MEDIA_CONTROL_LIBRARY", (await assetAction("LIST_ASSETS", {})) || { ok:true, assets:[] }); }
-    catch (error) { send("MEDIA_CONTROL_ERROR", { action:"MEDIA_CONTROL_LIST", message:errorMessage(error, "Asset Library could not be loaded.") }); }
     return session;
   })().finally(() => { bootstrapPromise = null; });
   return bootstrapPromise;
@@ -121,10 +124,42 @@ function unsupported(type) {
 async function media(payload = {}) {
   const result = await assetAction("LIST_ASSETS", {
     visibility:payload.visibility || "", assetType:payload.assetType || "", libraryRoot:payload.libraryRoot || "",
-    libraryFolder:payload.libraryFolder || "", category:payload.category || "", search:payload.search || payload.query || ""
+    libraryFolder:payload.libraryFolder || "", category:payload.category || "", search:payload.search || payload.query || "",
+    limit:payload.limit, offset:payload.offset, workspace:payload.workspace === true
   });
-  send("VOY_MEDIA_LIBRARY_RESULT", { ...(result || { ok:true, assets:[] }), requestId:payload.requestId || "" });
+  send("VOY_MEDIA_LIBRARY_RESULT", { ...(result || {}), requestId:payload.requestId || "" });
+  if (payload.workspace !== true && result?.ok === true) send("MEDIA_CONTROL_LIBRARY", result);
   return result;
+}
+
+const emailActions = Object.freeze({
+  EMAIL_STUDIO_SAVE: payload => saveAutomationTemplate(obj(payload.template)),
+  EMAIL_STUDIO_DELETE: deleteAutomationTemplate,
+  EMAIL_STUDIO_CREATE_DRAFT: createAutomationDraft,
+  EMAIL_STUDIO_DRY_RUN: payload => syncAutomationDesignedEmail({ ...payload, dryRun:true }),
+  EMAIL_STUDIO_SYNC: payload => syncAutomationDesignedEmail({ ...payload, dryRun:false })
+});
+async function handleEmailStudio(type, payload, requestId) {
+  const reply = (event, data) => embed?.postMessage({
+    source:PARENT_SOURCE, type:event, requestId:String(requestId || "").slice(0,100), payload:data
+  });
+  try {
+    if (type === "EMAIL_STUDIO_READY" || type === "EMAIL_STUDIO_REFRESH") {
+      const result = await getAutomationWorkspace();
+      if (result?.ok !== true) throw new Error("EMAIL_STUDIO_DATA_UNAVAILABLE");
+      reply("EMAIL_STUDIO_DATA", result);
+    } else if (Object.prototype.hasOwnProperty.call(emailActions, type)) {
+      const result = await emailActions[type](payload);
+      if (!result || typeof result.ok !== "boolean") throw new Error("EMAIL_STUDIO_RESULT_UNAVAILABLE");
+      reply("EMAIL_STUDIO_RESULT", { action:type, result });
+    } else {
+      reply("EMAIL_STUDIO_ERROR", { message:"This Email Studio operation is unavailable." });
+    }
+  } catch (error) {
+    reply("EMAIL_STUDIO_ERROR", {
+      message:error?.publicMessage || "The Email Studio request failed. Check your permissions and the Wix Automations connection."
+    });
+  }
 }
 
 $w.onReady(function () {
@@ -138,6 +173,7 @@ $w.onReady(function () {
     const payload = payloadOf(message);
     if (source && !CHILD_SOURCES.has(source)) return;
     try {
+      if (source === EMAIL_STUDIO_SOURCE) { await handleEmailStudio(type, payload, message.requestId); return; }
       if (source === "SKANDI_INTERNAL_CHROME") {
         if (type === "INTERNAL_CHROME_READY") { await bootstrap(); return; }
         if (type === "INTERNAL_LOGOUT") { await logout(); return; }
@@ -171,11 +207,12 @@ $w.onReady(function () {
       if (type === "MEDIA_CONTROL_ACCESS_URL") { const result = await assetAction("GET_ACCESS_URL", payload); send("MEDIA_CONTROL_ACCESS_URL_RESULT", { ...result, assetId:payload.assetId || "", purpose:payload.purpose || "open" }); return; }
       if (type === "MEDIA_CONTROL_REGISTER_USAGE") { send("MEDIA_CONTROL_USAGE_REGISTERED", await assetAction("REGISTER_USAGE", payload)); return; }
       if (type === "MEDIA_CONTROL_ARCHIVE") { send("MEDIA_CONTROL_ARCHIVED", await assetAction("ARCHIVE_ASSET", payload)); return; }
+      if (type === "MEDIA_CONTROL_ORGANIZE") { send("MEDIA_CONTROL_ORGANIZED", { ...(await assetAction("ORGANIZE_ASSETS", payload)), requestId:payload.requestId || "" }); return; }
 
       if (type === "VOY_MEDIA_LIBRARY_REQUEST" || type === "VOY_ASSET_UPLOAD_OPEN_REQUEST") { await media(payload); return; }
       if (type === "VOY_MEDIA_UPLOAD_CREATE") { const result = await assetAction("PREPARE_UPLOAD", payload); send("VOY_MEDIA_UPLOAD_READY", { ...result, clientRequestId:payload.clientRequestId || "" }); return; }
-      if (type === "VOY_MEDIA_UPLOAD_FINALIZE") { send("VOY_MEDIA_UPLOAD_COMPLETE", await assetAction("FINALIZE_UPLOAD", payload)); return; }
-      if (type === "VOY_MEDIA_REFRESH_URL") { const result = await assetAction("GET_ACCESS_URL", payload); send("VOY_MEDIA_REFRESH_URL_RESULT", { ...result, assetId:payload.assetId || "", purpose:payload.purpose || "preview" }); return; }
+      if (type === "VOY_MEDIA_UPLOAD_FINALIZE") { send("VOY_MEDIA_UPLOAD_COMPLETE", { ...(await assetAction("FINALIZE_UPLOAD", payload)), clientRequestId:payload.clientRequestId || "" }); return; }
+      if (type === "VOY_MEDIA_REFRESH_URL") { const result = await assetAction("GET_ACCESS_URL", payload); send("VOY_MEDIA_REFRESH_URL_RESULT", { ...result, requestId:payload.requestId || "", assetId:payload.assetId || "", purpose:payload.purpose || "preview" }); return; }
       if (type === "VOY_OPEN_MEDIA_CONTROL") { wixLocation.to(SITE_MAP.mediaControl); return; }
 
       if (type === "NEWSROOM_ADMIN_READY" || type === "VOY_ADMIN_BOOTSTRAP") { await bootstrap(type === "VOY_ADMIN_BOOTSTRAP" && payload.reason === "manual"); return; }
@@ -224,7 +261,7 @@ $w.onReady(function () {
     } catch (error) {
       console.error(`[Media Control] ${type} failed`, error);
       send(type.startsWith("NEWSROOM_") ? "NEWSROOM_ADMIN_ERROR" : type.startsWith("VOY_") ? "VOY_ADMIN_ERROR" : "MEDIA_CONTROL_ERROR", {
-        action:type, code:String(error?.code || "MEDIA_CONTROL_ACTION_FAILED"), message:errorMessage(error), requestId:payload.requestId || payload.clientRequestId || ""
+        action:type, code:String(error?.code || "MEDIA_CONTROL_ACTION_FAILED"), message:errorMessage(error), requestId:payload.clientRequestId || payload.requestId || ""
       });
     }
   });

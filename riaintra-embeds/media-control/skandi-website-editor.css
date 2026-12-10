@@ -177,32 +177,9 @@
 #skandi-shell-root #skandi-app-root .mc-assets-layout{display:grid;gap:12px}
 #skandi-shell-root #skandi-app-root .mc-assets-primary{padding:20px;border:1px solid #dce7ef;border-radius:12px;background:#fff}
 #skandi-shell-root #skandi-app-root .mc-assets-primary h3{margin:0 0 5px;color:#022e64;font-size:20px}
-#skandi-shell-root #skandi-app-root .mc-assets-help{margin:0 0 16px;color:#5b6f81;font-size:13px;line-height:1.55}
 #skandi-shell-root #skandi-app-root .mc-asset-detail{border:1px solid #dce7ef;border-radius:10px;background:#fff;overflow:hidden}
 #skandi-shell-root #skandi-app-root .mc-asset-detail>summary{padding:16px;color:#022e64;font-weight:700;cursor:pointer}
 #skandi-shell-root #skandi-app-root .mc-asset-detail>.panel{border:0;border-top:1px solid #e5edf3}
-#skandi-shell-root #skandi-app-root .sk-media-library-tools{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
-#skandi-shell-root #skandi-app-root .sk-media-library-tools label{display:grid;gap:5px;flex:1 1 230px;color:#4f6578;font-size:12px;font-weight:700}
-#skandi-shell-root #skandi-app-root .sk-media-library-tools .input,#skandi-shell-root #skandi-app-root .sk-media-library-tools .btn,#skandi-shell-root #skandi-app-root .sk-media-paging .btn{min-height:44px!important;border-radius:7px!important}
-#skandi-shell-root #skandi-app-root .sk-media-buckets{gap:7px;margin:16px 0}
-#skandi-shell-root #skandi-app-root .sk-media-bucket{min-height:36px;padding:6px 10px;border-radius:6px;font-size:12px}
-#skandi-shell-root #skandi-app-root .sk-media-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-#skandi-shell-root #skandi-app-root .sk-media-card{border:1px solid #dce7ef;border-radius:9px;overflow:hidden}
-#skandi-shell-root #skandi-app-root .sk-media-thumb{height:130px}
-#skandi-shell-root #skandi-app-root .sk-media-card-body{padding:12px}
-#skandi-shell-root #skandi-app-root .sk-media-card-title{font-size:13px}
-#skandi-shell-root #skandi-app-root .sk-media-card-meta{font-size:11px;line-height:1.5}
-#skandi-shell-root #skandi-app-root .sk-media-card .btn{min-height:40px!important}
-#skandi-shell-root #skandi-app-root .sk-media-paging{display:flex;align-items:center;justify-content:center;gap:12px;padding:14px;color:#526a7d;font-size:12px}
-#skandi-shell-root #skandi-app-root .sk-media-paging .btn:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:760px){
- #skandi-shell-root #skandi-app-root .mc-assets-primary{padding:15px}
- #skandi-shell-root #skandi-app-root .sk-media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- #skandi-shell-root #skandi-app-root .sk-media-thumb{height:100px}
- #skandi-shell-root #skandi-app-root .sk-media-card-body{padding:9px}
- #skandi-shell-root #skandi-app-root .sk-media-library-tools .btn{flex:1}
-}
-@media(max-width:340px){#skandi-shell-root #skandi-app-root .sk-media-grid{grid-template-columns:1fr}}
 
 #skandi-shell-root #skandi-app-root .mi-intro{margin:0 0 16px}
 #skandi-shell-root #skandi-app-root .mi-intro h2,#skandi-shell-root #skandi-app-root .mi-card h2{margin:0 0 6px;color:#022e64;font-size:22px}

@@ -1,5 +1,21 @@
 # Media Control public website editor
 
+## Asset Library · December 10, 2026
+
+The library starts at All folders. Search matches names, logical folder paths, metadata and tags across all active asset records. Folder browsing includes descendants. File type, access and sort controls apply to the library independently of the public image picker.
+
+Staff with asset write access can edit a display name or choose an existing or new destination folder. Select up to 24 files to move them together. The asset's ID, Storage object key, public URL and usage links continue to work after a rename or move. A record changed by another editor must be refreshed before retrying. The dialog reports partial saves and keeps the files that still need attention selected.
+
+Folders come from the logical location on active asset records. A new folder appears when the first asset is moved or uploaded there. The upload form accepts up to ten files and uses the existing public or private Storage workflow. Private previews are signed on demand, and content pickers show public images.
+
+The source build supplies the UI through the existing Media Control receiver in `#mediaControlEmbed`. Synchronize the Wix page controller `src/pages/Media Control.chm91.js` and backend modules `src/backend/SKANDI_CORE/assets.js` and `src/backend/SKANDI_CORE/mediaControl.web.js` together. If the receiver refreshes first, the embed keeps the existing upload and preview flows. The organize controls appear once the backend returns the staff member's write capability. The change uses the existing Supabase schema.
+
+In Wix Preview, confirm that the asset list loads under a staff session. Check rename and move on a test asset, confirm its URL still opens, and check an upload and private preview with an authorized account. The build verifies the embed and contracts independently of Wix Preview.
+
+Email Studio loads when opened and uses the existing authorized Automation Control workspace for templates, trigger validation and draft actions. Creating an inactive Wix draft and syncing a saved email to an existing action require confirmation in the editor. Verify provider access in Wix Preview with an authorized account.
+
+## Website editor
+
 Prepared 2026-10-30. Automated build and regression coverage runs in GitHub Actions; Media Control changes still require Wix/Supabase live verification.
 
 The 2026-10-30 descriptions and route counts below are historical. For the current Media Control changes and limitations, see the 2026-11-10 section at the end of this document and the current build manifest.
