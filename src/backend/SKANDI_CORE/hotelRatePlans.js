@@ -54,6 +54,18 @@ export function validateHotelDistributionLinks(details,old={}){
   if(!keys.some(key=>!same(details[key],old[key])))return;
   const rooms=arr(details.rooms),sells=arr(details.sellingRooms),channels=arr(details.channels),mappings=arr(details.mappings);
   const oldRooms=arr(old.rooms),oldSells=arr(old.sellingRooms),oldChannels=arr(old.channels),oldMappings=arr(old.mappings);
+  // Do not introduce or worsen duplicate identities; leave existing conflicts
+  // editable so staff can explicitly reconcile them without losing references.
+  const rejectNewDuplicates=(current,previous,keys,message)=>{
+    const count=rows=>{const counts=new Map();for(const row of rows)for(const key of new Set(keys(row).filter(Boolean)))counts.set(key,(counts.get(key)||0)+1);return counts;};
+    const before=count(previous);
+    for(const [key,total] of count(current))if(total>1&&total>(before.get(key)||0))fail(message);
+  };
+  rejectNewDuplicates(rooms,oldRooms,physicalKey,"Physical room identifiers must be unique.");
+  rejectNewDuplicates(sells,oldSells,row=>[roomKey(row)],"Selling configuration identifiers must be unique.");
+  rejectNewDuplicates(channels,oldChannels,row=>[text(row.id)],"Property channel identifiers must be unique.");
+  const mappingKey=row=>text(row.roomId)&&text(row.channelId)?[JSON.stringify([row.roomId,row.channelId])]:[];
+  rejectNewDuplicates(mappings,oldMappings,mappingKey,"Only one distribution mapping is allowed per selling configuration and channel.");
   const hasPhysical=(rows,id)=>!!text(id)&&rows.filter(row=>physicalKey(row).includes(text(id))).length===1;
   const hasSelling=(rows,id)=>!!text(id)&&rows.filter(row=>roomKey(row)===id).length===1;
   const hasChannel=(rows,id)=>!!text(id)&&rows.filter(row=>row.id===id).length===1;
