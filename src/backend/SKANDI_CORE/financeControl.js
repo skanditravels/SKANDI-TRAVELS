@@ -110,8 +110,7 @@ function ledgerView(rows = []) {
       fiscalYear: period.slice(0, 4),
       fiscalPeriod: period.slice(5, 7),
       taxCode: payload.taxCode || payload.tax_code || "",
-      postingStatus: row.status || "UNKNOWN",
-      raw: row
+      postingStatus: row.status || "UNKNOWN"
     };
   });
 }
@@ -140,8 +139,7 @@ function invoiceView(rows = []) {
       postingStatus: row.status || "DRAFT",
       pdfUrl: row.pdf_url || "",
       lineItems: Array.isArray(row.line_items) ? row.line_items : [],
-      taxLines: Array.isArray(row.tax_lines) ? row.tax_lines : [],
-      raw: row
+      taxLines: Array.isArray(row.tax_lines) ? row.tax_lines : []
     };
   });
 }
@@ -164,8 +162,7 @@ function expenseView(rows = []) {
       purpose: p.purpose || row.vendor || "",
       notes: p.notes || "",
       status: row.status || "DRAFT",
-      vendor: row.vendor || "",
-      raw: row
+      vendor: row.vendor || ""
     };
   });
 }
@@ -181,69 +178,8 @@ function receiptView(rows = []) {
     paymentStatus: row.payment_status || "",
     sourceType: "Sales receipt",
     status: row.payment_status || "",
-    issuedAt: row.issued_at || row.created_at || "",
-    raw: row
+    issuedAt: row.issued_at || row.created_at || ""
   }));
-}
-function integrationEvents(sources = {}) {
-  const events = [];
-  const pushRows = (rows, source, mapper) => {
-    for (const row of rows || []) {
-      const x = mapper(row);
-      events.push({
-        inboundEventId: `${source}:${x.id}`,
-        sourceSystem: source,
-        sourceRecordId: x.id,
-        eventType: x.type,
-        amount: x.amount,
-        currency: x.currency,
-        status: x.status,
-        eventDate: x.date,
-        description: x.description,
-        payload: row
-      });
-    }
-  };
-  pushRows(sources.bookings, "ALTEA", row => ({
-    id: row.booking_reference || row.id, type: row.product_type || row.booking_type || "BOOKING",
-    amount: number(row.total_amount), currency: row.currency || "", status: row.status || row.payment_status || "",
-    date: row.updated_at || row.created_at || "", description: `${row.origin || ""} ${row.destination || ""}`.trim()
-  }));
-  pushRows(sources.bookingComponents, "ALTEA_COMPONENT", row => ({
-    id: row.id, type: row.component_type || "COMPONENT", amount: number(row.total_amount),
-    currency: row.currency || "", status: row.status || "", date: row.updated_at || row.created_at || "",
-    description: row.title || row.supplier || ""
-  }));
-  pushRows(sources.tours, "TOUR_INVENTORY", row => ({
-    id: row.tour_id || row.id, type: "TOUR", amount: number(row.adult_price) * number(row.sold),
-    currency: row.currency || "", status: row.status || "", date: row.service_date || row.updated_at || "",
-    description: row.activity_name || row.destination || ""
-  }));
-  pushRows(sources.transfers, "TRANSFER", row => ({
-    id: row.transfer_id || row.id, type: "TRANSFER", amount: number(row.price),
-    currency: row.currency || "", status: row.status || (row.active ? "ACTIVE" : "INACTIVE"),
-    date: row.updated_at || row.created_at || "", description: row.title || row.provider || ""
-  }));
-  pushRows(sources.storeOrders, "WIX_STOREFRONT", row => {
-    const p = payloadOf(row);
-    return {
-      id: row.order_id || row.id, type: "STORE_ORDER",
-      amount: number(p.total?.amount ?? p.totalAmount ?? p.priceSummary?.total?.amount ?? p.priceSummary?.total),
-      currency: p.currency || p.priceSummary?.currency || "", status: row.status || row.fulfillment_status || "",
-      date: row.updated_at || row.created_at || "", description: p.number || p.orderNumber || row.order_id || ""
-    };
-  });
-  pushRows(sources.paymentEvents, "PAYMENT", row => ({
-    id: row.event_id || row.id, type: row.provider || "PAYMENT", amount: number(row.amount),
-    currency: row.currency || "", status: row.status || "", date: row.updated_at || row.created_at || "",
-    description: row.booking_id || row.member_id || ""
-  }));
-  pushRows(sources.payrollRuns, "PAYROLL", row => ({
-    id: row.run_code || row.id, type: "PAYROLL_RUN", amount: number(row.gross_total),
-    currency: row.currency || "", status: row.status || "", date: row.finalized_at || row.calculated_at || row.updated_at || "",
-    description: row.period_code || ""
-  }));
-  return events.sort((a, b) => String(b.eventDate || "").localeCompare(String(a.eventDate || "")));
 }
 function financeDocumentDefinitions(rows = []) {
   return (rows || []).filter(row => String(row.category || "").toUpperCase() === "FINANCE");
@@ -260,8 +196,7 @@ function payrollTaxProfiles(rows = []) {
     socialSecurityPercent: number(row.social_security_percent),
     extraWithholding: number(row.extra_withholding),
     effectiveFrom: row.effective_from || "",
-    status: row.active === false ? "Inactive" : "Active",
-    raw: row
+    status: row.active === false ? "Inactive" : "Active"
   }));
 }
 function payrollSettings(rows = []) {
@@ -296,13 +231,13 @@ export async function getFinanceControlBootstrapCore(input = {}) {
     ["expenses", ACTUAL_TABLES.expenses, "created_at.desc"],
     ["receipts", ACTUAL_TABLES.receipts, "created_at.desc"],
     ["storeOrders", ACTUAL_TABLES.storeOrders, "created_at.desc"],
-    ["paymentEvents", ACTUAL_TABLES.paymentEvents, "created_at.desc"],
-    ["bookings", ACTUAL_TABLES.bookings, "created_at.desc"],
-    ["bookingComponents", ACTUAL_TABLES.bookingComponents, "created_at.desc"],
-    ["tours", ACTUAL_TABLES.tours, "created_at.desc"],
-    ["transfers", ACTUAL_TABLES.transfers, "created_at.desc"],
-    ["payrollRuns", ACTUAL_TABLES.payrollRuns, "created_at.desc"],
-    ["payrollLines", ACTUAL_TABLES.payrollLines, "created_at.desc"],
+    ["paymentEvents", ACTUAL_TABLES.paymentEvents, "created_at.desc","id,event_id,provider,booking_id,amount,currency,status,created_at,updated_at"],
+    ["bookings", ACTUAL_TABLES.bookings, "created_at.desc","id,booking_reference,cart_id,status,payment_status,total_amount,currency,payment_reference,updated_at"],
+    ["bookingComponents", ACTUAL_TABLES.bookingComponents, "created_at.desc","id,booking_id,component_type,supplier,source_entity_id,status,total_amount,currency,updated_at"],
+    ["tours", ACTUAL_TABLES.tours, "created_at.desc","id,tour_id,activity_name,service_date,currency,status,adult_price,child_price,sold"],
+    ["transfers", ACTUAL_TABLES.transfers, "created_at.desc","id,transfer_id,title,status,price,currency,active,updated_at"],
+    ["payrollRuns", ACTUAL_TABLES.payrollRuns, "created_at.desc","id,run_code,period_code,status,currency,gross_total,deductions_total,net_total,updated_at"],
+    ["payrollLines", ACTUAL_TABLES.payrollLines, "created_at.desc","id,payroll_run_id,currency,earnings,deductions,net_pay,status,created_at"],
     ["payrollSettings", ACTUAL_TABLES.payrollSettings, "updated_at.desc"],
     ["taxProfiles", ACTUAL_TABLES.taxProfiles, "updated_at.desc"],
     ["approvals", ACTUAL_TABLES.approvals, "decided_at.desc"],
@@ -359,12 +294,6 @@ export async function getFinanceControlBootstrapCore(input = {}) {
     FinanceAuditEvent: [],
     IntegrationInboundEvent: enterprise.observations.map(x=>({sourceSystemCode:x.source,eventType:x.type,externalObjectId:x.reference||x.recordId,receivedAt:x.date,processingStatus:x.status,amount:x.amount,currency:x.currency})),
     FinanceEnterprise: enterprise,
-    OperationalBookings: sources.bookings,
-    OperationalBookingComponents: sources.bookingComponents,
-    OperationalTours: sources.tours,
-    OperationalTransfers: sources.transfers,
-    PayrollRuns: sources.payrollRuns,
-    PayrollRunLines: sources.payrollLines,
     FinanceDocumentDefinitions: financeDocumentDefinitions(sources.financeDocuments)
   };
 
@@ -385,6 +314,11 @@ export async function getFinanceControlBootstrapCore(input = {}) {
 
 export async function saveFinanceExpenseReportCore(input = {}) {
   const session = await requireFinanceAccess();
+  const report=input.report||input;
+  const rawAmount=report.grossAmount??input.grossAmount??input.amount;
+  const rawTax=report.taxAmount??input.taxAmount??0;
+  if (rawAmount==null||rawAmount===""||!Number.isFinite(Number(rawAmount))||Number(rawAmount)<=0||!Number.isFinite(Number(rawTax))||Number(rawTax)<0||Number(rawTax)>Number(rawAmount)) throw new SkandiError("FINANCE_EXPENSE_AMOUNT_INVALID","Enter a positive expense amount and valid tax amount.");
+  if (clean(report.status||"DRAFT",80).toUpperCase()!=="DRAFT") throw new SkandiError("FINANCE_EXPENSE_APPROVAL_NOT_CONFIGURED","Save a draft. Expense approval authority is not configured.");
   const row = {
     expense_id: clean(input.expenseReportId || input.report?.expenseReportId || rowId("EXP"), 100),
     vendor: clean(input.vendor || input.report?.vendor || input.purpose || input.report?.purpose || "Staff expense", 200),
@@ -393,7 +327,7 @@ export async function saveFinanceExpenseReportCore(input = {}) {
     currency: clean(input.currency || input.report?.currency || "USD", 12).toUpperCase(),
     expense_date: clean(input.reportDate || input.report?.reportDate || input.date || new Date().toISOString().slice(0, 10), 20),
     receipt_url: clean(input.receiptUrl || input.report?.receiptUrl || input.receipt?.fileUrl || "", 3000) || null,
-    status: clean(input.status || input.report?.status || "DRAFT", 80),
+    status: "DRAFT",
     tax_amount: number(input.taxAmount ?? input.report?.taxAmount),
     approved_by: null,
     payload: {
