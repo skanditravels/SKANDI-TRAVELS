@@ -78,6 +78,9 @@ export function buildFinanceEnterprise(sources={},sourceStatus={},date=new Date(
     add("Confirmed booking value",r.currency,r.total_amount);
     if(complete("paymentEvents")&&settledPayment.has(upper(r.payment_status))&&![r.id,r.cart_id,r.booking_reference,r.payment_reference].some(v=>text(v)&&paymentRefs.has(text(v))))warn("BOOKING_PAYMENT_REVIEW","bookings",id,"Booking marked paid; no exact settled payment-event link found. Verify processor evidence.","REVIEW","payments");
   }
+  for(const r of rows("bookingComponents"))observation("ALTEA_COMPONENT",r.id,r.component_type,r.status,r.total_amount,r.currency,r.booking_id,r.updated_at);
+  for(const r of rows("tours"))observation("TOUR_INVENTORY",r.id,"Tour unit price (not revenue)",r.status,r.adult_price,r.currency,r.tour_id,r.service_date);
+  for(const r of rows("transfers"))observation("TRANSFER_INVENTORY",r.id,"Transfer unit price (not revenue)",r.status,r.price,r.currency,r.transfer_id,r.updated_at);
   for(const r of rows("carts")){
     observation("CHECKOUT",r.id,"Booking cart",r.status,r.total,r.currency,r.cart_id,r.updated_at);
     if(upper(r.status)==="RECONCILIATIONREQUIRED")warn("CHECKOUT_RECONCILIATION","carts",r.cart_id,"Checkout requires provider/payment reconciliation.","BLOCKER","payments");
@@ -97,6 +100,8 @@ export function buildFinanceEnterprise(sources={},sourceStatus={},date=new Date(
     observation("UNIFORM",r.id,"Uniform cash deduction",r.payroll_deduction_status,r.cash_deduction,"",r.order_number,r.updated_at);
   }
   for(const r of rows("loyalty"))observation("LOYALTY",r.id,"SKANDI Club points (not money)",r.status,null,"",r.transaction_id,r.transaction_date);
+  for(const r of rows("payrollExports"))observation("PAYROLL_EXPORT",r.id,r.provider,r.status,null,"",r.provider_reference||r.payroll_run_id,r.updated_at);
+  for(const r of rows("payrollAdjustments"))observation("PAYROLL_ADJUSTMENT",r.id,r.adjustment_type,r.status,r.amount,"",r.payroll_run_id,r.updated_at);
   const definitions=new Map(rows("financeDocuments").map(r=>[text(r.code),r]));
   const signatures=new Set(rows("documentSignatures").filter(r=>r.signed_at).map(r=>text(r.document_id)));
   const agreements=rows("documentInstances").filter(r=>text(r.contract_id)||contractPattern.test(r.document_code)||contractPattern.test(definitions.get(text(r.document_code))?.document_type||"")||contractPattern.test(definitions.get(text(r.document_code))?.name||"")).map(r=>{
