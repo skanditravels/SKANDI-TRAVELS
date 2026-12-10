@@ -1575,7 +1575,7 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
               <button class="btn secondary" id="closeViewerBtn">Close preview</button>
             </div>
           </div>
-          <iframe id="pdfFrame" class="pdf" title="Document preview"></iframe>
+          <div id="pdfPreviewHost" class="pdf" aria-label="Document preview"></div>
         </section>
 
         <section class="panel active" id="panel-documents">
@@ -2990,8 +2990,37 @@ function renderDocs(payload){
   document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{if(confirm("Remove this document from the active register? The PDFs and revision/audit history are retained."))post("ADMIN_DOC_DELETE",{documentId:b.dataset.delete})});
   status("");
 }
-function preview(url,title){
-  state.previewUrl=url;$("viewerTitle").textContent=title||"Document preview";$("viewerMeta").textContent=url;$("pdfFrame").src=`${url}#toolbar=1&navpanes=1&view=FitH`;$("viewer").classList.add("open");window.scrollTo({top:0,behavior:"smooth"});
+// The universal receiver rejects nested frames in initial HTML.
+// Only create the native PDF viewer after the authenticated parent returns
+// a signed, short-lived URL for the private controlled document bucket.
+function controlledPdfUrl(value){
+  try{
+    const url=new URL(String(value||""));
+    if(url.protocol!=="https:"||url.username||url.password||
+      !url.pathname.startsWith("/storage/v1/object/sign/docunet-controlled/")||
+      !url.searchParams.get("token"))return "";
+    url.hash="";return url.href;
+  }catch(_){return "";}
+}
+function closePreview(){
+  $("pdfPreviewHost").replaceChildren();
+  $("viewer").classList.remove("open");
+  $("viewerMeta").textContent="";
+  state.previewUrl="";
+}
+function preview(value,title){
+  const url=controlledPdfUrl(value);
+  closePreview();
+  if(!url){status("A valid private DocuNet PDF link was not returned. Try opening the preview again.","error");return;}
+  const frame=document.createElement("iframe");
+  frame.id="pdfFrame";frame.className="pdf";frame.title="Document preview";
+  frame.referrerPolicy="no-referrer";
+  frame.src=url+"#toolbar=1&navpanes=1&view=FitH";
+  $("pdfPreviewHost").replaceChildren(frame);
+  state.previewUrl=url;
+  $("viewerTitle").textContent=title||"Document preview";
+  $("viewerMeta").textContent="Private PDF · temporary signed access";
+  $("viewer").classList.add("open");window.scrollTo({top:0,behavior:"smooth"});
 }
 function bytesLabel(bytes){
   const units=["B","KB","MB","GB"];let value=Number(bytes||0),i=0;
@@ -3198,7 +3227,7 @@ $("saveDocBtn").onclick=()=>state.existingStoragePath?registerExistingStoragePdf
 $("storageRefreshBtn").onclick=refreshStorage;$("storageQuery").addEventListener("keydown",e=>{if(e.key==="Enter")refreshStorage()});
 $("saveMetaBtn").onclick=()=>{const meta=collectDoc();if(!meta.title||!meta.documentCode)return status("Title and code are required.","warn");status("Saving metadata...");post("ADMIN_DOC_SAVE_METADATA",{metadata:meta})};
 $("clearDocBtn").onclick=clearDoc;$("saveCatBtn").onclick=()=>{const category=collectCat();if(!category.title)return status("Category title is required.","warn");post("ADMIN_CATEGORY_SAVE",{category})};$("clearCatBtn").onclick=clearCat;
-$("closeViewerBtn").onclick=()=>{$("viewer").classList.remove("open");$("pdfFrame").src=""};$("openFullBtn").onclick=()=>state.previewUrl?window.open(state.previewUrl,"_blank"):"";
+$("closeViewerBtn").onclick=closePreview;$("openFullBtn").onclick=()=>state.previewUrl?window.open(state.previewUrl,"_blank","noopener,noreferrer"):"";
 window.addEventListener("message",e=>{
   const m=e.data||{};if(e.source!==window.parent||m.source!=="SKANDI_WIX_PARENT"||!String(m.type||"").startsWith("ADMIN_"))return;
   if(m.type==="ADMIN_BOOTSTRAP_RESULT"){
