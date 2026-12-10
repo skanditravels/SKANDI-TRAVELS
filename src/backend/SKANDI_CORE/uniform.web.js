@@ -25,7 +25,6 @@ import {
   getUniformSystemStatusCore
 } from "backend/SKANDI_CORE/uniform";
 
-const MEMBER = Permissions.SiteMember;
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const action = (responseType, handler, { refreshBootstrap = false } = {}) =>
   Object.freeze({ responseType, handler, refreshBootstrap });
@@ -105,4 +104,21 @@ async function dispatch(input = {}) {
   }
 }
 
-export const handleUniformAction = webMethod(MEMBER, dispatch);
+// Direct named webMethod declarations are required for Wix frontend proxy generation.
+// The shared dispatcher remains the sole action/response mapping and core authorization
+// still applies to every operation. The employee endpoints fix the action server-side.
+export const handleUniformAction = webMethod(Permissions.SiteMember, async (input = {}) =>
+  dispatch(input || {})
+);
+export const getUniformEmployeeBootstrap = webMethod(Permissions.SiteMember, async () =>
+  dispatch({ type: "UNIFORM_EMPLOYEE_BOOTSTRAP" })
+);
+export const checkUniformAdminAccess = webMethod(Permissions.SiteMember, async () =>
+  dispatch({ type: "UNIFORM_ADMIN_BOOTSTRAP", payload: { accessCheckOnly: true } })
+);
+export const submitUniformEmployeeOrder = webMethod(Permissions.SiteMember, async (input = {}) =>
+  dispatch({ type: "UNIFORM_EMPLOYEE_SUBMIT_ORDER", payload: input || {} })
+);
+export const acknowledgeUniformPolicy = webMethod(Permissions.SiteMember, async (input = {}) =>
+  dispatch({ type: "UNIFORM_EMPLOYEE_ACK_POLICY", payload: input || {} })
+);
