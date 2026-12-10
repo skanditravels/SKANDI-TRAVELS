@@ -3022,6 +3022,71 @@ function BulkInventoryTranslation({records=[]}){
     ${results.length?html`<button type="button" className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Save approved translations</button>`:null}
   </details>`;
 }
+function BulkCatalogClassification({boot}){
+  const [term,setTerm]=useState("");
+  const [tier,setTier]=useState("SELECT");
+  const [selected,setSelected]=useState([]);
+  const [results,setResults]=useState([]);
+  const [approved,setApproved]=useState([]);
+  const [running,setRunning]=useState(false);
+  const [refreshError,setRefreshError]=useState("");
+  const pending=useRef(false);
+  const eligible=new Set((boot.catalog||[]).filter(c=>c.active===true&&c.catalogType==="SKANDI_COLLECTION").map(c=>c.targetEntityId));
+  const visible=(boot.records||[]).filter(row=>eligible.has(row.id)&&row.status!=="ARCHIVED"&&
+    ["HOTEL","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","CAR_RENTAL","PACKAGE","ANCILLARY"].includes(row.entityType)&&
+    [row.name,row.code,LABEL[row.entityType]].join(" ").toLowerCase().includes(term.trim().toLowerCase())).slice(0,40);
+  function invalidate(){setResults([]);setApproved([]);setRefreshError("")}
+  async function preview(){
+    if(pending.current||!selected.length)return;
+    pending.current=true;setRunning(true);invalidate();
+    const rows=[];
+    try{
+      for(const record of selected){
+        try{
+          const result=await request("INVENTORY_V9_CATALOG_BATCH_PREVIEW",{id:record.id,entityType:record.entityType,tier});
+          if(result?.ok!==true||typeof result.changed!=="boolean"||!result.revision)throw Error("Could not prepare classification.");
+          rows.push({record,result,state:result.changed?"Review":"Already aligned"});
+        }catch(error){rows.push({record,state:"Preview failed",error:employeeErrorMessage(error.message)})}
+        setResults([...rows]);
+      }
+    }finally{pending.current=false;setRunning(false)}
+  }
+  async function apply(){
+    if(pending.current||!approved.length||!confirm("Apply the approved catalog classifications? This changes public collection placement, not publication or sales authorization."))return;
+    pending.current=true;setRunning(true);setRefreshError("");
+    const rows=[...results];
+    try{
+      for(const [i,row] of rows.entries()){
+        if(row.state!=="Review"||!approved.includes(row.record.id))continue;
+        try{
+          const result=await request("INVENTORY_V9_CATALOG_BATCH_APPLY",{id:row.record.id,entityType:row.record.entityType,tier,revision:row.result.revision,approved:true});
+          if(result?.ok!==true||result.changed!==true)throw Error("The save could not be confirmed.");
+          rows[i]={...row,state:"Saved"};
+        }catch(error){rows[i]={...row,state:"Not confirmed",error:employeeErrorMessage(error.message)+" — reopen preview before retrying."}}
+        setResults([...rows]);
+      }
+      try{await request("INVENTORY_V9_REFRESH",{})}catch(_){setRefreshError("Refresh Inventory Control to load the latest catalog state. Review record history before retrying an uncertain save.")}
+    }finally{pending.current=false;setRunning(false);setApproved([])}
+  }
+  return html`<details className="card panel"><summary><b>Bulk collection classification</b></summary>
+    <p className="sub">Change existing active collection tiers only. Review the catalog tier, legacy compatibility value and automatically calculated search order. Publication, sales, supplier and media settings remain unchanged.</p>
+    <div className="formgrid"><${Field} label="Find collection inventory" value=${term} onChange=${setTerm}/><${Field} label="New collection tier" type="select" value=${tier} options=${["SELECT","SIGNATURE","EXCELSIOR"]} disabled=${running} onChange=${value=>{setTier(value);invalidate()}}/></div>
+    <div className="ic-child-options">${visible.map(record=>html`<label key=${record.id}><input type="checkbox" checked=${selected.some(row=>row.id===record.id)} disabled=${running||selected.length>=8&&!selected.some(row=>row.id===record.id)}
+      onChange=${event=>{setSelected(old=>event.target.checked?[...old,record]:old.filter(row=>row.id!==record.id));invalidate()}}/> ${record.name} · ${record.code}</label>`)}</div>
+    <div className="toolbar"><small>${selected.length} of 8 records selected</small><button type="button" className="btn small" disabled=${running||!selected.length} onClick=${preview}>Preview classification</button></div>
+    ${running?html`<p role="status">Processing selected records…</p>`:null}
+    ${results.map(({record,result,state,error})=>html`<div className="smartobject" key=${record.id}>
+      <div className="paneltitle"><span>${record.name}</span><small>${state}</small></div>
+      ${result?html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>Current</th><th>Proposed</th></tr></thead><tbody>
+        ${[["tier","Catalog tier"],["legacyTier","Compatibility tier"],["searchPriority","Automatic search order"]].map(([key,label])=>html`<tr key=${key}><td>${label}</td><td>${supplierReviewValue(result.before[key])}</td><td>${supplierReviewValue(result.after[key])}</td></tr>`)}
+      </tbody></table></div>`:null}
+      ${error?html`<div role="alert" className="notice warn">${error}</div>`:null}
+      ${state==="Review"?html`<label><input type="checkbox" disabled=${running} checked=${approved.includes(record.id)} onChange=${event=>setApproved(old=>event.target.checked?[...old,record.id]:old.filter(id=>id!==record.id))}/> Approve classification for this record</label>`:null}
+    </div>`)}
+    ${refreshError?html`<p role="alert">${refreshError}</p>`:null}
+    ${results.length?html`<button type="button" className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Apply approved classifications</button>`:null}
+  </details>`;
+}
 function Quality({report:q,loading,error,run,openRecord,boot}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
@@ -3030,6 +3095,7 @@ function Quality({report:q,loading,error,run,openRecord,boot}){
       ${q?.aircraftSync?.missing?html`<p className="sub">${q.aircraftSync.missing} aircraft records need attention.</p>`:null}
     </div>
     ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records}/>`:null}
+    ${boot.bulkCatalogClassification===true?html`<${BulkCatalogClassification} boot=${boot}/>`:null}
     ${q?html`${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>`)}
       ${q.languageReadiness?html`<details className="card panel ic-record-expand"><summary>Published language coverage</summary>
         <${LanguageReadinessSummary} report=${q.languageReadiness}/></details>`:null}`:null}
