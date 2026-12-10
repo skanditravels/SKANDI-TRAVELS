@@ -27,34 +27,14 @@ const codes = (v, fallback = "ALL") => {
   return !out.length || out.includes("ALL") ? [fallback] : out;
 };
 
-function perms(s = {}) {
-  const p = s.profile || {};
-  return new Set([
-    ...arr(s.permissionKeys),
-    ...arr(s.permissions),
-    ...arr(s.allowedApps),
-    ...arr(s.permissionGroups),
-    ...arr(s.apps),
-    ...arr(p.permissionKeys),
-    ...arr(p.allowedApps),
-    ...arr(p.permissionGroups)
-  ].map(x => lower(typeof x === "string" ? x : (x?.id || x?.key || x?.permission))).filter(Boolean));
-}
-
+// Use the same server-computed application grant as the RIAINTRA launchpad
+// and universal receiver. A viewer grant or client-supplied permission is
+// never authority for administrative operations.
 async function access(admin = false) {
   const s = await requireStaffPortalSessionCore();
-  if (!admin) return s;
-  const k = perms(s);
-  if (!(
-    s.isSystemAdmin === true ||
-    s.canManage === true ||
-    k.has("*") ||
-    k.has("all") ||
-    k.has("docunet") ||
-    k.has("docunet-admin") ||
-    k.has("document-control") ||
-    k.has("documents.manage")
-  )) throw new Error("DOCUNET_ADMIN_ACCESS_REQUIRED");
+  if (admin && !arr(s.apps).some(app => app?.id === "docunet-admin")) {
+    throw new Error("DOCUNET_ADMIN_ACCESS_REQUIRED");
+  }
   return s;
 }
 
