@@ -762,7 +762,7 @@ async function canonicalizeMasterRecord(input={}){
   const d=record.details;
 
   if(type==="COUNTRY"){
-    d.countryCode=upper(d.countryCode||record.code,8);
+    d.countryCode=upper(record.code||d.countryCode,8);
     if(!record.code)record.code=d.countryCode;
     if(record.name)d.countryName=record.name;
   }
@@ -848,6 +848,30 @@ async function canonicalizeMasterRecord(input={}){
       if(gd.countryCode)d.countryCode=upper(gd.countryCode,8);
       if(gd.countryName)d.countryName=gd.countryName;
       inheritMissing(d,gd,["timezone","currency","nearestAirportId","secondaryAirportId"]);
+    }
+  }
+
+  // Resolve containing geography from the selected parent chain, not a competing
+  // legacy city/area/region field. Keep address and provider-owned facts separate.
+  if(record.parentEntityId&&(GEOGRAPHY_LEVELS.indexOf(type)>0||SELLABLE_TYPES.has(type)||["PORT_TERMINAL","POINT_OF_INTEREST"].includes(type))){
+    const chain=[],seen=new Set();
+    let id=record.parentEntityId;
+    while(id&&!seen.has(id)&&chain.length<8){
+      seen.add(id);
+      const parent=await resolveCanonicalReference(id,GEOGRAPHY_LEVELS);
+      if(!parent)break;
+      chain.push(parent);id=parent.parentEntityId;
+    }
+    if(chain.length){
+      const aliases=["countryId","stateId","regionId","destinationId","cityId","areaId"];
+      for(const key of aliases)delete d[key];
+      for(const parent of chain)d[parent.entityType.toLowerCase()+"Id"]=parent.id;
+      d.parentPublicId=chain[0].publicId||"";
+      const country=chain.find(parent=>parent.entityType==="COUNTRY");
+      if(country){d.countryCode=upper(country.details?.countryCode||country.code,8);d.countryName=country.name;}
+      const locality=chain.find(parent=>["CITY","DESTINATION"].includes(parent.entityType));
+      if(locality)d.destinationCode=locality.code;
+      else delete d.destinationCode;
     }
   }
 
@@ -985,11 +1009,7 @@ async function publicationDefaults(record,bundle,existingMedia){
   }
   const localized=array(bundle.localizedContent).find(row=>upper(row.language,8)==="EN")||{};
   const seo=inventorySeo(input,{path,location:chain[1]?.name,localized,media:bundle.media??existingMedia});
-  // English localized text is the editable authority. Master SEO remains a compatibility projection.
-  const englishTitle=clean(localized.seoTitle??localized.seo_title,500);
-  const englishDescription=clean(localized.seoDescription??localized.seo_description,1000);
-  if(englishTitle)seo.title=englishTitle;
-  if(englishDescription)seo.description=englishDescription;
+  // inventorySeo already prioritizes sanitized English localized copy over legacy master metadata.
   return {...input,seo};
 }
 
@@ -1319,7 +1339,7 @@ async function validateHierarchyRelations(bundle){
     const child=selected.get(levels[i]);if(!child)continue;
     const seen=new Set([child.target.id]),queue=[child.target],ancestors=[];
     while(queue.length&&seen.size<30){const current=queue.shift(),d=object(current.details);
-      for(const id of [current.parentEntityId,d.countryId,d.stateId,d.regionId,d.destinationId,d.cityId,d.areaId]){const parent=await read(clean(id,100));if(parent&&!seen.has(parent.id)){seen.add(parent.id);ancestors.push(parent);queue.push(parent)}}
+      for(const id of (current.parentEntityId?[current.parentEntityId]:[d.countryId,d.stateId,d.regionId,d.destinationId,d.cityId,d.areaId])){const parent=await read(clean(id,100));if(parent&&!seen.has(parent.id)){seen.add(parent.id);ancestors.push(parent);queue.push(parent)}}
     }
     for(const parentKind of levels.slice(i+1)){const chosen=selected.get(parentKind);if(!chosen)continue;const known=ancestors.filter(x=>x.entityType===parentKind);
       if(known.length&&!known.some(x=>x.id===chosen.target.id)&&(!child.unchanged||!chosen.unchanged))throw new Error(`The selected ${levels[i].toLowerCase()} does not belong to the selected ${parentKind.toLowerCase()}.`);
