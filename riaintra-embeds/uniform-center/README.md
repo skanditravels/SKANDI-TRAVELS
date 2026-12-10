@@ -1,5 +1,12 @@
 # SKANDI Uniform Center
 
+## 2026-12-10 — Wix web-method proxy repair
+
+The reported live Uniform Center failures were `handleUniformAction is not a function` on employee bootstrap and the Admin Login access check. This is a frontend proxy/export failure, not a database permission error. The earlier facade used an indirect permission alias and dispatcher reference; the new facade explicitly declares each `webMethod(Permissions.SiteMember, async ...)` export, preserves the legacy dispatcher and routes employee operations through four fixed-action named methods. Admin access verification requests only the lightweight server-authorized check; navigation requires explicit authorization. Missing/invalid proxies produce a deployment diagnostic and do not grant access. No Uniform business rules, database data, permissions, HTML receivers or page bindings changed.
+
+After merge and passing checks, publish `src/backend/SKANDI_CORE/uniform.web.js` and `src/pages/Uniform Center.lukfc.js` together in Wix. Keep the existing Uniform Center and Uniform Control receivers. The admin controller continues using the corrected legacy export. The prior #195 Wix backend/controller changes must also already be synchronized for the lightweight admin check. Tests: `tests/uniform-webmethod-exports.test.mjs`. Authenticated Wix proxy generation and live invocation still require publication and validation.
+
+
 > Current document: `riaintra-embeds/uniform-center/README.md`. Original reference: `HTML_REF/riaintra/Uniform Center.md`.
 
 
