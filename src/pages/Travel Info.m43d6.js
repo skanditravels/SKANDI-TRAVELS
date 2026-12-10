@@ -61,7 +61,7 @@ function travelInfoView(payload) {
   const allowed=["airlines","airports","hotels","transfers","tours","activities","tickets"];
   const section=clean(query.section,40).toLowerCase();
   const tab=clean(query.tab,40).toLowerCase();
-  return {...payload,initialSection:allowed.includes(section)?section:"",initialItem:clean(query.item,240),initialTab:/^[a-z][a-z0-9-]*$/.test(tab)?tab:""};
+  return {...payload,airportFlightLookup:true,initialSection:allowed.includes(section)?section:"",initialItem:clean(query.item,240),initialTab:/^[a-z][a-z0-9-]*$/.test(tab)?tab:""};
 }
 async function applyTravelInfoSeo(payload){
   const {initialSection,initialItem}=travelInfoView(payload);
@@ -197,6 +197,29 @@ async function callFlightStatus(action, payload = {}) {
   return result;
 }
 
+async function lookupAirportFlight(html, payload) {
+  const requestId = clean(payload.requestId, 100);
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(requestId)) return;
+  const airport = clean(payload.iata, 8).toUpperCase();
+  const boardType = clean(payload.boardType, 16);
+  const date = clean(payload.date, 12);
+  const parsedDate = new Date(`${date}T00:00:00Z`);
+  const context = { requestId, iata: airport, boardType, date };
+  const reply = result => post(html, "TRAVEL_INFO_AIRPORT_LOOKUP_RESULT", { ...result, ...context });
+  if (!/^[A-Z]{3}$/.test(airport) || !["arrivals", "departures"].includes(boardType) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+    reply({ status: "unavailable" });
+    return;
+  }
+  try {
+    const result = await withTimeout(callFlightStatus("SEARCH", { mode: "airport", airport, boardType, date }),
+      BOOTSTRAP_TIMEOUT_MS, "Airport flight information is taking longer than expected.");
+    reply({ status: "ready", items: Array.isArray(result.items) ? result.items : [], meta: object(result.meta) });
+  } catch (_) {
+    reply({ status: "unavailable" });
+  }
+}
+
 $w.onReady(() => {
   const resolved = getHtml();
   if (!resolved) { console.error("[SKANDI Travel Info v12] No compatible HTML component found. Tried #travelInfoHtml, #travelInfoEmbed, #html1."); return; }
@@ -254,10 +277,11 @@ $w.onReady(() => {
           }
           return;
         }
+        case "TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST": await lookupAirportFlight(html, payload); return;
         case "TRAVEL_INFO_AIRPORT_SCHEDULE": {
           const airport = clean(payload.iata, 3).toUpperCase();
           const boardType = payload.boardType === "arrivals" ? "arrivals" : "departures";
-          if (/^[A-Z]{3}$/.test(airport)) wixLocationFrontend.to(routeWithQuery(APP_ROUTES.flightStatus, { airport, boardType, upcoming: "1" }));
+          if (/^[A-Z]{3}$/.test(airport)) wixLocationFrontend.to(routeWithQuery(APP_ROUTES.flightStatus, { airport, boardType, upcoming: payload.upcoming === false ? "" : "1" }));
           return;
         }
         case "TRAVEL_INFO_SWEDAVIA_REQUEST": {

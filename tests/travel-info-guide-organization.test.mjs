@@ -354,6 +354,82 @@ test('the Travel Info board shows official remarks, codeshares and local update 
   assert.deepEqual(errors,[]);
 });
 
+test('airport lookup matches a codeshare to the same airport, direction and local travel date',t=>{
+  const {w,get,open,receive,messages,errors}=setup(t,{airportFlightLookup:true,airports:[
+    {id:'JFK',iata:'JFK',icao:'KJFK',title:'Kennedy Airport',city:'New York',metroCity:'New York',country:'US',
+      timezone:'America/New_York',airportMapUrl:'https://www.jfkairport.com/explore-jfk/airport-map'},
+    {id:'EWR',iata:'EWR',icao:'KEWR',title:'Newark Airport',city:'Newark',metroCity:'New York',country:'US'}
+  ]});
+  get('[data-filter="airports"]').click();
+  assert.equal(get('.ti-airport-directory-city').textContent,'New York');
+  assert.equal(get('.ti-airport-directory-code').textContent,'JFK');
+  const search=get('#tiDirectorySearch');
+  search.value='KJFK';
+  search.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.doesNotMatch(get('#tiDirectoryList').textContent,/Newark/);
+  open('airports','Kennedy Airport');
+  assert.equal(get('.ti-guide-links a').hostname,'www.jfkairport.com');
+  const form=get('[data-ti-airport-lookup="departures"]');
+  form.elements.flightNumber.value='BA 0001';
+  form.elements.flightDate.value='2026-12-09';
+  form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  const lookup=messages.at(-1);
+  assert.equal(lookup.type,'TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST');
+  assert.equal(lookup.payload.date,'2026-12-09');
+  const base={
+    flightIata:'AA1',airlineIata:'AA',airlineName:'American Airlines',codeshareFlightIatas:['BA1'],
+    status:'unknown',arrival:{iata:'LHR',airport:'London Heathrow'},
+    departure:{iata:'JFK',scheduled:'2026-12-10T02:00:00Z',scheduledDateLocal:'2026-12-09',scheduledLocal:'21:00',terminal:'8',gate:'B12'}
+  };
+  const data={...lookup.payload,status:'ready',meta:{provider:'airlabs',airport:'JFK',boardType:'departures',searchedAt:'2026-12-10T01:15:00Z'},items:[
+    base,
+    {...base,departure:{...base.departure,iata:'EWR',terminal:'Wrong airport'}},
+    {...base,departure:{...base.departure,scheduledDateLocal:'2026-12-10',terminal:'Wrong date'}}
+  ]};
+  receive('TRAVEL_INFO_AIRPORT_LOOKUP_RESULT',{...data,requestId:'stale'});
+  assert.match(get('.ti-airport-flight-result').textContent,/Checking/);
+  receive('TRAVEL_INFO_AIRPORT_LOOKUP_RESULT',data);
+  const result=get('.ti-airport-flight-result').textContent;
+  assert.match(result,/AA 1.*LONDON HEATHROW.*Status unavailable.*Terminal.*8.*Gate.*B12.*21:00.*AirLabs/s);
+  assert.doesNotMatch(result,/Wrong airport|Wrong date|ON TIME|BOARDING|FINAL CALL/);
+  get('[data-ti-airport-journey="connecting"]').click();
+  assert.ok(get('[data-ti-airport-lookup="departures"]'));
+  assert.ok(get('[data-ti-airport-lookup="arrivals"]'));
+  assert.deepEqual(errors,[]);
+});
+
+test('airport lookup keeps booked transfer instructions scoped to the selected trip, airport and day',t=>{
+  const {get,receive,messages,errors}=setup(t,{airportFlightLookup:true,airports:[
+    {id:'ARN',iata:'ARN',title:'Arlanda'},{id:'JFK',iata:'JFK',title:'Kennedy Airport',timezone:'America/New_York'}
+  ]});
+  get('#tiTripToggle').click();
+  const tripId='00000000-0000-4000-8000-000000000001';
+  receive('TRAVEL_INFO_TRIP_RESULT',{ok:true,requestId:messages.at(-1).payload.requestId,trips:[{id:tripId,title:'Trip'}]});
+  const selector=get('#tiTripSelect');
+  selector.value=tripId;
+  selector.dispatchEvent(new selector.ownerDocument.defaultView.Event('change',{bubbles:true}));
+  receive('TRAVEL_INFO_TRIP_RESULT',{
+    ok:true,requestId:messages.at(-1).payload.requestId,trip:{id:tripId,title:'Trip'},
+    air:{status:'confirmed',segments:[{origin:'ARN',destination:'JFK',arrivingAt:'2026-12-09T20:30:00',destinationTerminal:'4',marketingCarrier:'SK',flightNumber:'903'}]},
+    components:[
+      {arrivalAirportIata:'JFK',serviceDate:'2026-12-09',title:'Booked coach',meetingPoint:'Exit 2',pickupInstructions:'Meet the host.'},
+      {arrivalAirportIata:'JFK',serviceDate:'2026-12-10',title:'Different day',meetingPoint:'Wrong'},
+      {arrivalAirportIata:'ARN',serviceDate:'2026-12-09',title:'Different airport',meetingPoint:'Wrong'}
+    ]
+  });
+  get('[data-trip-guide="airports"][data-trip-code="JFK"]').click();
+  const lookup=messages.find(m=>m.type==='TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST');
+  assert.equal(lookup.payload.boardType,'arrivals');
+  assert.equal(get('[name="flightNumber"]').value,'SK903');
+  receive('TRAVEL_INFO_AIRPORT_LOOKUP_RESULT',{...lookup.payload,status:'unavailable'});
+  assert.match(get('.ti-airport-flight-result').textContent,/Booked coach.*Exit 2.*Meet the host/s);
+  assert.doesNotMatch(get('.ti-airport-flight-result').textContent,/Different day|Different airport/);
+  receive('SKANDI_MASTER_CONFIG',{customerSession:{loggedIn:false}});
+  assert.equal(get('.ti-airport-booked-transfer'),null);
+  assert.equal(get('[name="flightNumber"]').value,'');
+  assert.deepEqual(errors,[]);
+});
+
 test('compact landing keeps the directory ahead of journey stages and all travel actions accessible',t=>{
   const {w,get,messages,receive,errors}=setup(t,{
     airlines:[{id:'sas',name:'SAS',iataCode:'SK'}],

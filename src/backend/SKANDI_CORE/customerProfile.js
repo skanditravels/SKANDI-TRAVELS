@@ -258,6 +258,8 @@ function bookingComponentView(component) {
   const status = upper(component.status, 60);
   const showOperations = type.includes("TRANSFER") && BOOKED_COMPONENT_STATES.has(status);
   const transfer = showOperations ? {
+    airportIata: upper(payload.airportIata, 8),
+    airportTransferDirection: upper(payload.direction, 40),
     meetingPoint: clean(payload.meetingPoint, 300),
     pickupInstructions: clean(payload.pickupInstructions, 1000),
     customerContact: clean(payload.customerContact, 200)
@@ -706,6 +708,7 @@ export async function getCustomerTravelInfoCore(context,input={}) {
     type:clean(c.type,60),title:clean(c.title,250),status:clean(c.status,60),
     serviceDate:travelDate(c.serviceDate),serviceTime:clean(c.serviceTime,40),timeZone:clean(c.timeZone,80),
     pickupLocation:clean(c.pickupLocation,300),dropoffLocation:clean(c.dropoffLocation,300),
+    ...(c.type.includes("TRANSFER")&&/^[A-Z]{3}$/.test(c.airportIata)&&["INBOUND","ROUNDTRIP"].includes(c.airportTransferDirection)?{arrivalAirportIata:c.airportIata}:{}),
     meetingPoint:clean(c.meetingPoint,300),pickupInstructions:clean(c.pickupInstructions,1000)
   })).slice(0,50);
   return {ok:true,trip:travelInfoTripSummary(buckets.active[0]||buckets.upcoming[0]),air,stay,components,retrievedAt:now()};

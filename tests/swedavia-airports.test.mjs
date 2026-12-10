@@ -317,3 +317,26 @@ test('Travel Info Wix bridge correlates Swedavia replies and keeps provider erro
     requestId: 'second', status: 'unavailable', iata: 'ARN', scope: 'parking', language: 'en'
   });
 });
+
+test('Travel Info Wix requests the selected airport board date and rejects impossible dates',async()=>{
+  const posts=[],calls=[];
+  let onMessage;
+  const component={postMessage:value=>posts.push(value),onMessage:handler=>{onMessage=handler;}};
+  const $w=Object.assign(()=>component,{onReady:run=>run()});
+  vm.runInNewContext(withoutImports(pageSource),{
+    $w,setTimeout,clearTimeout,SITE_MAP:{travelInfo:'/travel-info'},
+    handleFlightStatusAction:async input=>{
+      calls.push(input);
+      return {ok:true,items:[],meta:{provider:'swedavia',date:input.payload.date}};
+    }
+  });
+  const input={requestId:'airport-lookup-1',iata:'arn',boardType:'arrivals',date:'2026-12-14'};
+  const send=payload=>onMessage({data:{source:'SKANDI_PUBLIC_TRAVEL_INFO',type:'TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST',payload}});
+  await send(input);
+  assert.deepEqual(comparable(calls[0]),{action:'SEARCH',payload:{mode:'airport',airport:'ARN',boardType:'arrivals',date:'2026-12-14'}});
+  assert.equal(posts.at(-1).type,'TRAVEL_INFO_AIRPORT_LOOKUP_RESULT');
+  assert.deepEqual(comparable(posts.at(-1).payload),{...input,iata:'ARN',status:'ready',items:[],meta:{provider:'swedavia',date:'2026-12-14'}});
+  await send({...input,requestId:'airport-lookup-2',date:'2026-02-30'});
+  assert.equal(calls.length,1);
+  assert.equal(posts.at(-1).payload.status,'unavailable');
+});
