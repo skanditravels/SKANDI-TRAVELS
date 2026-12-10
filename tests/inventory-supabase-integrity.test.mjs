@@ -136,15 +136,21 @@ test('hierarchy rejects duplicate levels and invalid target types',async()=>{
  await assert.rejects(()=>ctx.validate({record:{id:'hotel'},relations:[link('AREA','country')]}),/existing area/);
 });
 
-test('existing geographic references are editable without losing the hierarchy',async()=>{
+test('only the canonical parent selector can change the containing geography',async()=>{
  const ui=await fs.readFile(new URL('../altea-embeds/inventory-control/skandi-inventory-control.js',import.meta.url),'utf8');
  const tree=parse(ui,{ecmaVersion:'latest',sourceType:'module'});const fn=name=>{const n=tree.body.find(x=>x.type==='FunctionDeclaration'&&x.id.name===name);assert.ok(n);return ui.slice(n.start,n.end)};
  const ctx=vm.createContext({JSON,Set,Map,clone:v=>JSON.parse(JSON.stringify(v)),text:v=>String(v??'')});
- vm.runInContext([fn('normalizeRelation'),fn('hydrateHierarchy'),fn('withHierarchyEdit'),'this.hydrate=hydrateHierarchy;this.edit=withHierarchyEdit'].join('\n'),ctx);
- const bundle=ctx.hydrate({record:{entityType:'HOTEL',parentEntityId:'area',details:{areaId:'area',destinationId:'city'}},relations:[]},[{id:'area',entityType:'AREA'}]);
- assert.equal(bundle.relations.length,2);assert.equal(bundle.relations.find(x=>x.relationType==='AREA').targetEntityId,'area');
- const changed=ctx.edit(bundle,bundle.relations.filter(x=>x.relationType!=='AREA'));
- assert.equal(changed.record.details.areaId,undefined);assert.equal(changed.record.parentEntityId,'city');assert.equal(changed.record.details.destinationId,'city');
+ vm.runInContext(['normalizeRelation','ownsGeographicParent','geographyAncestors','hydrateHierarchy','withHierarchyEdit','withCanonicalParent'].map(fn).join('\n')+'\nthis.hydrate=hydrateHierarchy;this.edit=withHierarchyEdit;this.parent=withCanonicalParent',ctx);
+ const records=[{id:'area',entityType:'AREA',publicId:'A',parentEntityId:'city'},{id:'city',entityType:'CITY',code:'CITY',parentEntityId:'country'},{id:'country',entityType:'COUNTRY'},{id:'other',entityType:'CITY',code:'OTHER',publicId:'OTHER-PUBLIC',parentEntityId:'country'}];
+ const bundle=ctx.hydrate({record:{entityType:'HOTEL',parentEntityId:'area',details:{areaId:'area',destinationId:'city'}},relations:[{id:'old',relationType:'AREA',targetEntityId:'area',active:true}]},records);
+ assert.equal(bundle.relations.length,1);
+ const edited=ctx.edit(bundle,[...bundle.relations,{relationType:'BRAND',targetEntityId:'brand',active:true}]);
+ assert.equal(edited.record.parentEntityId,'area');
+ const changed=ctx.parent(edited,'other',records);
+ assert.equal(changed.record.details.areaId,undefined);assert.equal(changed.record.details.destinationId,undefined);
+ assert.equal(changed.record.parentEntityId,'other');assert.equal(changed.record.details.cityId,'other');
+ assert.equal(changed.record.details.countryId,'country');assert.equal(changed.record.details.parentPublicId,'OTHER-PUBLIC');
+ assert.equal(changed.relations.find(x=>x.id==='old').active,false);assert.equal(changed.relations.find(x=>x.relationType==='BRAND').active,true);
 });
 
 test('unchanged legacy relationships remain editable without permitting new duplicates',async()=>{
