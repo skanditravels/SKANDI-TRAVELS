@@ -38,7 +38,7 @@ import {
   deleteDuffelNegotiatedRateCore
 } from "backend/SKANDI_CORE/travelReference";
 
-export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.10.05";
+export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.12.10-AUTHORITY";
 
 const STAFF_REFERENCE_TYPES = new Set(["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"]);
 const MASTER_TYPES = new Set([
@@ -505,11 +505,12 @@ async function catalogRows(){
   return (await selectAllPaged("inventory_catalog_entries",{select:"*",order:"id.asc",limit:"5000"})).map(normalizeCatalog).sort((a,b)=>a.searchPriority-b.searchPriority||String(a.targetCode||a.id||"").localeCompare(String(b.targetCode||b.id||"")));
 }
 function catalogForRecord(entries,record){
-  return entries.find(e=>
+  const matches=entries.filter(e=>
     (record.sourceTable==="inventory_master_entities" && e.targetEntityId===record.id) ||
     (record.sourceTable!=="inventory_master_entities" &&
       e.targetRecordType===record.entityType && e.targetRecordId===record.id)
-  ) || null;
+  );
+  return matches.find(e=>e.active!==false)||matches[0]||null;
 }
 
 export async function getInventoryBootstrapCore(input={}){
@@ -984,6 +985,11 @@ async function publicationDefaults(record,bundle,existingMedia){
   }
   const localized=array(bundle.localizedContent).find(row=>upper(row.language,8)==="EN")||{};
   const seo=inventorySeo(input,{path,location:chain[1]?.name,localized,media:bundle.media??existingMedia});
+  // English localized text is the editable authority. Master SEO remains a compatibility projection.
+  const englishTitle=clean(localized.seoTitle??localized.seo_title,500);
+  const englishDescription=clean(localized.seoDescription??localized.seo_description,1000);
+  if(englishTitle)seo.title=englishTitle;
+  if(englishDescription)seo.description=englishDescription;
   return {...input,seo};
 }
 
@@ -3308,7 +3314,10 @@ export async function getInventoryQualityCore(){
     .flatMap(record=>airportTerminalQualityFindings(record,canonicalAirlines));
   const catalogMismatches=records.filter(r=>r.entityType==="HOTEL").flatMap(record=>{
     const legacy=canonicalCollectionTier({catalogType:"SKANDI_COLLECTION",partnerTier:record.details?.skandiTier});
-    const current=canonicalCollectionTier({catalogType:record.collectionType,partnerTier:record.partnerTier});
+    const placement=catalogForRecord(catalog.filter(row=>row.active!==false),record);
+    const current=canonicalCollectionTier(placement);
+    const rawLegacy=upper(record.details?.skandiTier,80);
+    if(rawLegacy&&!legacy&&!current)return [{...findings(record),issue:"Earlier property classification requires an explicit catalog tier review: "+rawLegacy,section:"MASTER",fieldPath:"catalog.partnerTier"}];
     if(legacy===current)return [];
     return [{...findings(record),issue:legacy&&!current?"No active catalog placement for the recorded property tier":"Property compatibility tier and active catalog placement differ",section:"MASTER",fieldPath:"catalog.partnerTier"}];
   });
