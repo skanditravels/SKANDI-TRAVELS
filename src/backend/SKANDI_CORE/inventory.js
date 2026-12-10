@@ -2305,7 +2305,7 @@ export async function refreshInventoryProviderResourceCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const refresh=await readInventoryProviderRefresh(input);
   const {merged,record,type,id,resource}=refresh;
-  if(input.expectedReview!==undefined&&input.expectedReview!==providerRefreshReview(refresh).revision){
+  if(typeof input.expectedReview!=="string"||!input.expectedReview||input.expectedReview!==providerRefreshReview(refresh).revision){
     const error=new Error("INVENTORY_PROVIDER_REVIEW_CHANGED");
     error.publicMessage="Supplier or inventory details changed. Reopen the preview to review the latest changes.";
     throw error;
