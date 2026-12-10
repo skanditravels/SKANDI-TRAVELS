@@ -508,6 +508,16 @@ function masterLibraries(rows = [], language = "EN") {
   return groups;
 }
 
+// Internal staff preview adapter. The caller authenticates staff and supplies
+// a bounded draft projection; never add draft records to a public query.
+export function projectInventoryTravelInfoPreview(row, language="EN"){
+  const groups=masterLibraries([row],language);
+  const library=Object.keys(groups).find(key=>groups[key].length===1);
+  if(!library)throw new Error("INVENTORY_TRAVEL_INFO_PREVIEW_UNSUPPORTED");
+  const item=groups[library][0];
+  return {language,initialSection:library,initialItem:item.id,...groups};
+}
+
 // Public transfer discovery uses published inventory and the existing transfer
 // operating controls. No dated capacity, fare, staffing or booking claim.
 // Traverse only existing published city/area/destination links; never infer
