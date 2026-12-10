@@ -28,7 +28,15 @@
 
   - 2026-10-19 — Added a controlled Supabase bucket manager (nested PDF discovery, signed preview, register existing PDFs as DRAFT, physical rename/move with revision relinking, and permanent deletion of unregistered/unreferenced objects). `backend/SKANDI_CORE/supabaseServer.js` owns the approved Storage copy/remove REST transport. `docuNet.js` enforces staff authorization, active-upload/reference checks and audit. Existing document soft-delete retains revisions. Source checks only: deploy and live Adobe/storage checks required.
 
-## COMPLETE INTENDED HTML
+## 2026-12-10 — DocuNet Administration startup repair
+
+- Active source: `skandi-docunet-admin.html`, `skandi-docunet-admin.css`, `skandi-docunet-admin.js` in this folder, compiled by the standard website builder. The historical inline HTML below is not the current executable source.
+- The previous embed emitted ADMIN_READY only once. If the Wix controller had not subscribed yet, initialization could be lost without any retry or diagnostic. Startup now retries the read-only bootstrap (four attempts, 20-second deadline), correlates responses, rejects messages outside the parent channel, and presents a refreshable error. The controller coalesces concurrent bootstrap requests.
+- Backend admin authorization now uses the canonical server-computed `docunet-admin` application grant, consistent with the RIAINTRA launchpad and route access; viewer access does not grant administrative writes.
+- Read-only Supabase inspection found 14 categories, no registered documents/revisions, and 26 existing PDF objects in the private `docunet-controlled` bucket (50 MiB, PDF-only). Required schema and backend read grants exist. The empty register now explains the distinction and links to existing storage registration. Storage listing errors are visible rather than leaving a loading message. No PDF was registered or published automatically and no database or storage records were changed.
+- Regression coverage: `tests/docunet-admin-startup.test.mjs`. The active universal receiver and component ID remain unchanged. After merge/build, sync the Wix controller `src/pages/DocuNet Administration.u5a64.js` and backend `src/backend/SKANDI_CORE/docuNet.js` and publish. Authenticated Wix runtime, private storage listing and Adobe PDF processing require live acceptance.
+
+## COMPLETE INTENDED HTML (historical reference; superseded by active split source)
 
 ```html
 <!doctype html>

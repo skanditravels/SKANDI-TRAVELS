@@ -7,10 +7,15 @@ import {
   renameDocuNetStorageObject,deleteDocuNetUnregisteredStorageObject
 } from "backend/SKANDI_CORE/docuNet.web";
 const SOURCE="SKANDI_DOCUNET_ADMIN",PARENT="SKANDI_WIX_PARENT",HTML_ID="#docuNetAdminEmbed",STAFF_PATH="/riaintra/success-factors/docunet";
-const send=(html,type,payload={},message="")=>html.postMessage({source:PARENT,type,payload,...(message?{message}:{}),timestamp:new Date().toISOString()});
+const send=(html,type,payload={},message="",requestId="",action="")=>html.postMessage({source:PARENT,type,payload,...(message?{message}:{}),...(requestId?{requestId}:{}),...(action?{action}:{}),timestamp:new Date().toISOString()});
+let bootstrapInFlight=null;
+function bootstrap(){
+  if (!bootstrapInFlight) bootstrapInFlight=Promise.resolve().then(()=>getDocuNetAdminBootstrap()).finally(()=>{bootstrapInFlight=null;});
+  return bootstrapInFlight;
+}
 async function categories(){const b=await getDocuNetAdminBootstrap();return{categories:b.categories||[]}}
 $w.onReady(()=>{const html=$w(HTML_ID);html.onMessage(async event=>{const m=event.data||{};if(m.source!==SOURCE)return;try{let p;switch(m.type){
-case"ADMIN_READY":case"ADMIN_BOOTSTRAP":send(html,"ADMIN_BOOTSTRAP_RESULT",await getDocuNetAdminBootstrap());return;
+case"ADMIN_READY":case"ADMIN_BOOTSTRAP":send(html,"ADMIN_BOOTSTRAP_RESULT",await bootstrap(),"",m.requestId||"",m.type);return;
 case"ADMIN_SEARCH_DOCS":send(html,"ADMIN_DOC_SEARCH_RESULT",await searchDocuNetAdminDocuments(m.filters||m.payload||{}));return;
 case"ADMIN_SUPABASE_UPLOAD_INIT":p=await createDocuNetUpload({requestId:m.requestId,metadata:m.metadata||{},file:m.file||{}});send(html,"ADMIN_SUPABASE_UPLOAD_READY",p);return;
 case"ADMIN_DOC_SAVE_WITH_UPLOAD":p=await finalizeDocuNetUpload({requestId:m.requestId});send(html,"ADMIN_DOC_RESULT",p,"Document revision saved and synchronized.");return;
@@ -28,4 +33,4 @@ case"ADMIN_STORAGE_MOVE":p=await renameDocuNetStorageObject({path:m.path,destina
 case"ADMIN_STORAGE_DELETE":p=await deleteDocuNetUnregisteredStorageObject({path:m.path});send(html,"ADMIN_STORAGE_MUTATION_RESULT",p,"Unregistered PDF permanently deleted.");return;
 case"ADMIN_NAVIGATE_STAFF":wixLocation.to(STAFF_PATH);return;
 case"NAVIGATE":if(m.path)wixLocation.to(m.path);return;
-}}catch(error){send(html,m.type==="ADMIN_SUPABASE_UPLOAD_INIT"?"ADMIN_SUPABASE_UPLOAD_ERROR":"ADMIN_ERROR",{},error?.message||"DocuNet Admin action failed.")}})});
+}}catch(error){send(html,m.type==="ADMIN_SUPABASE_UPLOAD_INIT"?"ADMIN_SUPABASE_UPLOAD_ERROR":"ADMIN_ERROR",{},error?.message||"DocuNet Admin action failed.",m.requestId||"",m.type)}})});
