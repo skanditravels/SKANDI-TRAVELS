@@ -36,6 +36,12 @@
 - Read-only Supabase inspection found 14 categories, no registered documents/revisions, and 26 existing PDF objects in the private `docunet-controlled` bucket (50 MiB, PDF-only). Required schema and backend read grants exist. The empty register now explains the distinction and links to existing storage registration. Storage listing errors are visible rather than leaving a loading message. No PDF was registered or published automatically and no database or storage records were changed.
 - Regression coverage: `tests/docunet-admin-startup.test.mjs`. The active universal receiver and component ID remain unchanged. After merge/build, sync the Wix controller `src/pages/DocuNet Administration.u5a64.js` and backend `src/backend/SKANDI_CORE/docuNet.js` and publish. Authenticated Wix runtime, private storage listing and Adobe PDF processing require live acceptance.
 
+## 2026-12-10 — Actual universal receiver loading failure
+
+- The prior build passed compilation but the universal receiver rejects initial nested iframes except its two audited VOY/Careers exceptions. DocuNet Administration had a compiler-only exception for a static `#pdfFrame`, so the generated page failed receiver validation before any DocuNet scripts or backend requests executed. The existing receiver remains unchanged.
+- Removed the static frame and its obsolete compiler exemption. The PDF preview host is initially an empty div; after an authenticated parent preview response, the page validates the short-lived HTTPS signed URL for the private `docunet-controlled` storage bucket, creates the native PDF iframe, and removes it and the cached URL on close. The URL token is no longer printed in the UI. Full-screen opening remains available.
+- Regression: `tests/receiver.test.mjs` compiles the real DocuNet Administration page and passes it through the actual universal receiver with authorized staff identity; `tests/docunet-admin-startup.test.mjs` verifies the dynamic PDF mount and invalid link rejection. This increment requires only the generated GitHub build; no changes to Wix runtime controllers, receiver, backend, Supabase or storage. The published authenticated page and signed PDF rendering still require live acceptance.
+
 ## COMPLETE INTENDED HTML (historical reference; superseded by active split source)
 
 ```html

@@ -117,12 +117,6 @@ export async function normalizeHTML(html,css,js,{root,file,mount}) {
     (n.attrs||[]).every(a=>['id','title','src'].includes(a.name)) &&
     (n.childNodes||[]).length===0
   ) || (
-    relativeFile==='riaintra-embeds/docunet-admin/skandi-docunet-admin.html' &&
-    attr(n,'id')==='pdfFrame' && attr(n,'class')==='pdf' &&
-    attr(n,'title')==='Document preview' && !attr(n,'src') &&
-    (n.attrs||[]).every(a=>['id','class','title'].includes(a.name)) &&
-    (n.childNodes||[]).length===0
-  ) || (
     relativeFile==='riaintra-embeds/automation-control/skandi-automation-control.html' &&
     attr(n,'id')==='emailPreview' && attr(n,'class')==='preview' &&
     attr(n,'title')==='Message preview' &&
