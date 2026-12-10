@@ -87,3 +87,10 @@ test('Uniform Control startup and refresh use bounded read-only retries and keep
   assert.match(html,/stopRefresh\(\); pending\.current\.forEach/);
   assert.doesNotMatch(coreSource,/allowedFits\.map\(lower\)|sizes\.map\(lower\)/);
 });
+
+test('Uniform icons are mounted in an unmanaged wrapper rather than replacing React-owned placeholders',()=>{
+  assert.match(html,/const host=useRef\(null\)/);
+  assert.match(html,/el\.replaceChildren\(placeholder\)/);
+  assert.match(html,/return <span ref=\{host\}/);
+  assert.doesNotMatch(html,/<i data-lucide=\{name\}/);
+});
