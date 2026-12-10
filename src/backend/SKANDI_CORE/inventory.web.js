@@ -16,6 +16,8 @@ import {
   archiveInventoryRecordCore,
   previewBulkInventoryTranslationCore,
   applyBulkInventoryTranslationCore,
+  previewBulkCatalogClassificationCore,
+  applyBulkCatalogClassificationCore,
   getInventoryMediaUsageCore,
   getInventoryHotelPreviewCore,
   getInventoryStoredDraftCore,
@@ -82,6 +84,10 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_TRANSLATE_BATCH_PROPOSAL", previewBulkInventoryTranslationCore),
   INVENTORY_V9_TRANSLATE_BATCH_APPLY:
     action("INVENTORY_V9_TRANSLATE_BATCH_SAVED", applyBulkInventoryTranslationCore),
+  INVENTORY_V9_CATALOG_BATCH_PREVIEW:
+    action("INVENTORY_V9_CATALOG_BATCH_PROPOSAL", previewBulkCatalogClassificationCore),
+  INVENTORY_V9_CATALOG_BATCH_APPLY:
+    action("INVENTORY_V9_CATALOG_BATCH_SAVED", applyBulkCatalogClassificationCore),
   INVENTORY_V9_GET_RECORD:
     action("INVENTORY_V9_RECORD", getInventoryRecordCore),
   INVENTORY_V9_VALIDATE_BUNDLE:
