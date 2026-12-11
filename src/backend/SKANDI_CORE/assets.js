@@ -179,7 +179,7 @@ async function exactShaMatches(sha256){
 function searchText(value){return String(value??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
 function assetSearchMatches(asset,query){
   const terms=searchText(query).split(/\s+/).filter(Boolean);
-  const hay=searchText([asset.displayName,asset.originalName,asset.assetCode,asset.libraryRoot,asset.libraryFolder,asset.librarySubfolder,asset.category,asset.brand,asset.system,asset.altText,asset.caption,asset.credit,...asset.tags].join(" "));
+  const hay=searchText([asset.displayName,asset.originalName,asset.assetCode,asset.libraryRoot,asset.libraryFolder,asset.librarySubfolder,asset.category,asset.brand,asset.system,asset.altText,asset.caption,asset.credit,...asset.tags,...arr(asset.relatedInventory).flatMap(x=>[x.name,x.code,x.type])].join(" "));
   return terms.every(term=>hay.includes(term));
 }
 function assetCollections(asset){
@@ -190,6 +190,45 @@ function decorateAsset(asset){
   const width=Number(asset.widthPx),height=Number(asset.heightPx);
   const orientation=width>0&&height>0?(width===height?"Square":width>height?"Landscape":"Portrait"):"Unknown";
   return {...asset,collections:assetCollections(asset),orientation};
+}
+// Resolve current inventory names/codes from the existing usage register, not
+// copied tags. Only staff workspace requests need this extra search metadata.
+const INVENTORY_LINK_TYPES=new Set(["COUNTRY","STATE","REGION","CITY","DESTINATION","AREA","HOTEL","AIRPORT","AIRLINE","AIRLINE_GROUP","SUPPLIER","BRAND","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY","FLIGHT","PORT_TERMINAL","POINT_OF_INTEREST"]);
+async function enrichInventoryAssetLinks(rows){
+  const ids=rows.map(a=>a.id).filter(isUuid), links=[];
+  let incomplete=false;
+  for(let i=0;i<ids.length;i+=100){
+    const group=ids.slice(i,i+100);
+    const found=await select("platform_asset_usages",{select:"asset_id,record_id,record_type",asset_id:`in.(${group.join(",")})`,system:qeq("Inventory Control"),active:"eq.true",order:"id.asc",limit:"1000"});
+    if(found.length===1000)incomplete=true;
+    links.push(...found.filter(u=>isUuid(u.record_id)&&INVENTORY_LINK_TYPES.has(u.record_type)));
+  }
+  const records=new Map(),visited=new Set();
+  let pending=[...new Set(links.map(u=>u.record_id))];
+  // Include the containing geography so a property photo can be found by the
+  // current city/country without mutating its name, tags or placement.
+  for(let depth=0;depth<8&&pending.length;depth++){
+    const next=new Set();
+    for(let start=0;start<pending.length;start+=100){
+      const batch=pending.slice(start,start+100).filter(id=>!visited.has(id));
+      if(!batch.length)continue;batch.forEach(id=>visited.add(id));
+      const data=await select("inventory_canonical_entities_v",{select:"id,entity_type,name,code,parent_entity_id",id:`in.(${batch.join(",")})`,limit:String(batch.length)});
+      for(const item of data){if(!batch.includes(item.id))continue;records.set(item.id,item);if(isUuid(item.parent_entity_id)&&!visited.has(item.parent_entity_id))next.add(item.parent_entity_id);}
+    }
+    pending=[...next];
+  }
+  const byAsset=new Map();
+  for(const link of links){
+    const rec=records.get(link.record_id);
+    if(!rec||!(rec.entity_type===link.record_type||(link.record_type==="DESTINATION"&&["CITY","REGION","AREA","DESTINATION"].includes(rec.entity_type))))continue;
+    const linked=byAsset.get(link.asset_id)||new Map();
+    for(let p=rec,depth=0;p&&depth<8;depth++,p=records.get(p.parent_entity_id)){
+      if(!INVENTORY_LINK_TYPES.has(p.entity_type))break;
+      linked.set(p.id,{name:clean(p.name,300),code:clean(p.code,180),type:p.entity_type});
+    }
+    byAsset.set(link.asset_id,linked);
+  }
+  return rows.map(a=>({...a,relatedInventory:[...(byAsset.get(a.id)?.values()||[])],...(incomplete?{relatedInventoryIncomplete:true}:{})}));
 }
 export async function listAssetsCore(input={}){
   const session=await requireAssetAccess();
@@ -210,9 +249,11 @@ export async function listAssetsCore(input={}){
     const found=[],seen=new Set();let complete=false;
     for(let start=0;start<50000;start+=500){
       const batch=await select("platform_assets",{...query,order:"id.asc",limit:"500",offset:String(start)});
-      for(const raw of batch){
-        if(seen.has(raw.id))throw new Error("ASSET_SEARCH_CHANGED_RELOAD");
-        seen.add(raw.id);const asset=normalizeAsset(raw);
+      let candidates=batch.map(normalizeAsset);
+      if(input.workspace===true)candidates=await enrichInventoryAssetLinks(candidates);
+      for(const asset of candidates){
+        if(seen.has(asset.id))throw new Error("ASSET_SEARCH_CHANGED_RELOAD");
+        seen.add(asset.id);
         if(assetSearchMatches(asset,search))found.push(asset);
       }
       if(batch.length<500){complete=true;break;}
@@ -223,6 +264,7 @@ export async function listAssetsCore(input={}){
   }else{
     rows=(await select("platform_assets",query)).map(normalizeAsset);
     hasMore=rows.length===pageSize;total=rows.length;
+    if(input.workspace===true)rows=await enrichInventoryAssetLinks(rows);
   }
   const counts=new Map();
   rows.forEach(a=>{
