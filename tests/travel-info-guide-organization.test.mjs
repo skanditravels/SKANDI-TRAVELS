@@ -502,3 +502,17 @@ test('shared FIDS city/code formatter always includes known IATA and resolves IC
   const labels=w.eval(airportFids+'\nJSON.stringify([airportFids.placeLabel({iata:"ARN",airport:"Arlanda"},[{iata:"ARN",city:"Stockholm"}]),airportFids.placeLabel({iata:"LHR",city:"London"}),airportFids.placeLabel({icao:"KJFK"},[{iata:"JFK",icao:"KJFK",city:"New York"}]),airportFids.placeLabel({iata:"ZZZ",airport:"ZZZ"}),airportFids.placeLabel({iata:"CPH",city:"Copenhagen (CPH)"})])');
   assert.deepEqual(JSON.parse(labels),['STOCKHOLM/ARN','LONDON/LHR','NEW YORK/JFK','ZZZ','COPENHAGEN/CPH']);
 });
+
+test('FIDS-specific artwork wins over Brandfetch and standard logo with full-bleed sizing',async t=>{
+  const dom=new JSDOM('<main></main>',{runScripts:'outside-only',url:'https://example.test'});
+  t.after(()=>dom.window.close());
+  const w=dom.window;
+  const markup=w.eval(airportFids+'\n'+`airportFids.carrier({code:"SK",name:"SAS",fidsLogo:"https://example.test/board.png",apiLogo:"https://cdn.brandfetch.io/example.com/logo",logo:"https://example.test/regular.svg"})`);
+  const root=w.document.querySelector('main');root.innerHTML=markup;
+  const img=root.querySelector('img');
+  assert.equal(img.getAttribute('src'),'https://example.test/board.png');
+  assert.deepEqual(JSON.parse(img.dataset.fidsLogoQueue),['https://cdn.brandfetch.io/example.com/logo','https://example.test/regular.svg']);
+  const css=await fs.readFile(new URL('../skandi-embeds/flight-status/airport-fids.css',import.meta.url),'utf8');
+  assert.match(css,/object-fit:cover!important/);
+  assert.match(css,/padding:0!important/);
+});
