@@ -61,13 +61,14 @@ async function get(path,ttl=60000){
     cache.set(path,{value,expires:Date.now()+ttl});return value;
   })();pending.set(path,work);try{return await work}finally{pending.delete(path)}
 }
-export function normalizeTiqetsProduct(raw){
+export function normalizeTiqetsProduct(raw,{imageAccess=false}={}){
   if(!raw||typeof raw!=="object"||Array.isArray(raw))throw fail("TIQETS_RESPONSE_INVALID","Unexpected Tiqets product format.");
   const id=tiqetsProductId(raw.id??raw.product_id),name=clean(raw.title);
   if(!name)throw fail("TIQETS_RESPONSE_INVALID","Tiqets product title is missing.");
   const venue=obj(raw.venue),start=obj(raw.starting_point),rating=obj(raw.ratings),geo=obj(raw.geolocation),cancel=obj(raw.cancellation);
+  const images=imageAccess?arr(raw.images).slice(0,30).flatMap(image=>{try{const u=new URL(image.large||image.medium||image.small);if(u.protocol!=="https:"||u.username||u.password)return [];return [{url:u.href,altText:clean(image.alt_text,500),credit:clean(image.credits,500)}]}catch(_){return []}}):null;
   // Creative descriptions and images remain excluded pending rights. Preserve permitted facts and provider links.
-  return {id,name,language:clean(raw.language,8),saleStatus:clean(raw.sale_status,80),saleStatusReason:clean(raw.sale_status_reason,300),reopenDate:clean(raw.sale_status_expected_reopen,10),timezone:clean(raw.timezone,100),
+  return {id,name,...(images!==null?{images,imageAccess:true,imagesCheckedAt:new Date().toISOString()}:{}),language:clean(raw.language,8),saleStatus:clean(raw.sale_status,80),saleStatusReason:clean(raw.sale_status_reason,300),reopenDate:clean(raw.sale_status_expected_reopen,10),timezone:clean(raw.timezone,100),
     city:clean(raw.city_name??raw.city?.name??raw.city,200),country:clean(raw.country_name??raw.country?.name??raw.country,200),cityId:idOrEmpty(raw.city_id),countryId:idOrEmpty(raw.country_id),tagIds:arr(raw.tag_ids).map(idOrEmpty).filter(Boolean).slice(0,100),
     venue:{id:clean(venue.id,100),name:clean(venue.name,300),address:clean(venue.address,500),postalCode:clean(venue.postal_code,50)},
     meetingPoint:clean(start.address||venue.address,500),meetingLabel:clean(start.label,300),latitude:num(start.lat??geo.lat),longitude:num(start.lng??geo.lng),
@@ -75,14 +76,15 @@ export function normalizeTiqetsProduct(raw){
     included:clean(raw.whats_included,4000),excluded:clean(raw.whats_excluded,4000),languages:strs(raw.languages),guideLanguages:strs(raw.live_guide_languages),audioGuideLanguages:strs(raw.audio_guide_languages),languageSelection:strs(raw.language_selection),
     advanceArrivalTime:clean(raw.advance_arrival_time,40),lastAdmissionWindow:clean(raw.last_admission_window,40),startingTime:clean(raw.starting_time,40),
     cancellation:{policy:clean(cancel.policy,100),window:num(cancel.window)},
-    price:num(raw.price),displayPrice:num(raw.display_price),displayBookingFee:num(raw.display_booking_fee),currency:clean(raw.currency,3),priceCheckedAt:new Date().toISOString(),
+    price:num(raw.price),displayPrice:num(raw.display_price),displayBookingFee:num(raw.display_booking_fee),currency:clean(raw.currency,3),
     productUrl:safeProductUrl(raw.product_url,id),checkoutUrl:safeProductUrl(raw.product_checkout_url,id),
     marketingRestrictions:strs(raw.marketing_restrictions),marketingRestrictionsDetailed:arr(raw.marketing_restrictions_detailed).slice(0,100).map(x=>({type:clean(x?.type,100),scope:clean(x?.scope,100),languages:strs(x?.languages),parameters:strs(x?.parameters),scopeGeolocation:clean(x?.scope_geolocation,300)})),
     instantTicket:flag(raw.instant_ticket_delivery),smartphoneTicket:flag(raw.smartphone_ticket),wheelchairAccess:flag(raw.wheelchair_access),skipLine:flag(raw.skip_line),ticketDelivery:clean(raw.ticket_delivery,100),daysBeforeVisitDelivery:num(raw.days_before_visit_delivery),exhibitions:arr(raw.exhibitions).slice(0,50).map(x=>({id:idOrEmpty(x.id),title:clean(x.title,300),fromDate:clean(x.from_date,10),toDate:clean(x.to_date,10)})),isPackage:flag(raw.is_package),packageProducts:arr(raw.package_products).map(idOrEmpty).filter(Boolean)};
 }
+async function hasTiqetsImageAccess(){try{return clean((await getSecret("TIQETS_IMAGE_ACCESS"))?.value,20).toLowerCase()==="enabled"}catch(_){return false}}
 export async function getTiqetsProduct(id,input={}){
   id=tiqetsProductId(id);
-  const body=await get(pathWith("/products/"+id,{lang:langOf(input.language),currency:currencyOf(input.currency)}),60000),product=normalizeTiqetsProduct(body.product??body);
+  const body=await get(pathWith("/products/"+id,{lang:langOf(input.language),currency:currencyOf(input.currency)}),60000),product=normalizeTiqetsProduct(body.product??body,{imageAccess:await hasTiqetsImageAccess()});
   if(product.id!==id)throw fail("TIQETS_RESPONSE_INVALID","Tiqets returned a different product.");
   return product;
 }
@@ -90,7 +92,8 @@ export async function searchTiqetsProducts(input={}){
   const params={lang:langOf(input.language),currency:currencyOf(input.currency),page_size:pageSize(input),page:pageOf(input),query:clean(input.query,160),country_id:idOrEmpty(input.countryId),city_id:idOrEmpty(input.cityId),tag_id:idOrEmpty(input.tagId)};
   const body=await get(pathWith("/products",params),300000),rows=Array.isArray(body)?body:body.products;
   if(!Array.isArray(rows))throw fail("TIQETS_RESPONSE_INVALID","Tiqets catalogue response format needs verification.");
-  return {items:rows.map(normalizeTiqetsProduct),pagination:pagination(body,input)};
+  const imageAccess=await hasTiqetsImageAccess();
+  return {items:rows.map(row=>normalizeTiqetsProduct(row,{imageAccess})),pagination:pagination(body,input)};
 }
 export async function listTiqetsProducts(input={}){return (await searchTiqetsProducts(input)).items;}
 export async function listTiqetsReference(input={}){
