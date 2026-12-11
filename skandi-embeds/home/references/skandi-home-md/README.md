@@ -174,3 +174,8 @@ post('HOME_DUFFEL_READY');
 ## INFO / LOG — 2026-11-11
 
 2026-11-11 — Supplied mobile presentation and traveler/calendar interaction improvements are integrated in the active Home source. The historical payload below is retained for provenance. Existing Home search and page bridge remain authoritative. Source-tested; live Wix verification remains required.
+
+
+## INFO / LOG — 2026-12-11
+
+Current implementation: Home commercial discovery shelves, canonical collection thumbnail badges, inventory interest filters, budget input, service and loyalty links. The current Home source and README supersede the old single mixed shelf description; this historical reference is retained. See the Home README for runtime dependencies, deployment and verification.

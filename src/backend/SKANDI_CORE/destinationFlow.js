@@ -99,7 +99,7 @@ async function addHotelRoomLinks(records) {
   }
 }
 
-async function applyPublishedHotelTiers(records) {
+export async function applyPublishedHotelTiers(records) {
   const hotels = records.filter(record => record.entityType === "HOTEL");
   // The public master view deliberately clears merchandising columns.
   // Look up the catalog owner only for already-published hotels.

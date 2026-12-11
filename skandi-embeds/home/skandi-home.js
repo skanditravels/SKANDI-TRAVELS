@@ -84,9 +84,8 @@ function navigateRoute(key) {
     return;
   }
   if (key==="offers") {
-    const section=$("mixed-section");
-    if (state.offers.length && section && !section.hidden) {
-      setDiscoveryFacet("offer");
+    const section=$("home-offers");
+    if (section && !section.hidden) {
       section.scrollIntoView({behavior:"smooth",block:"start"});
     }
     else showBridgeStatus("There are no featured offers available right now.");
@@ -2432,6 +2431,51 @@ const HOME_PLANNING_COPY = {
   for (const [key, values] of Object.entries(HOME_PLANNING_COPY)) I18N[language]["home.plan."+key]=values[index];
 });
 
+const HOME_COMMERCIAL_COPY={
+  budgetTitle:["Plan around your budget","Planera utifrån din budget","Planlegg etter budsjettet ditt","Planlæg efter dit budget","Suunnittele budjettisi mukaan"],
+  budgetCopy:["Set a maximum total for your flight and hotel search. Compare available trips using the same travelers and dates.","Ange ett maxbelopp för flyg och hotell. Jämför resor med samma resenärer och datum.","Sett en makspris for fly og hotell. Sammenlign reiser med samme reisende og datoer.","Angiv en makspris for fly og hotel. Sammenlign rejser med samme rejsende og datoer.","Aseta lennon ja hotellin enimmäishinta. Vertaa matkoja samoilla matkustajilla ja päivillä."],
+  useBudget:["Search within budget","Sök inom budget","Søk innenfor budsjett","Søg inden for budget","Hae budjetin rajoissa"],
+  flightStatus:["Flight status","Flygstatus","Flystatus","Flystatus","Lennon tila"],
+  support:["Travel support","Resesupport","Reisehjelp","Rejsehjælp","Matkatuki"],
+  offers:["Featured packages","Utvalda paketresor","Utvalgte pakkereiser","Udvalgte pakkerejser","Valikoidut pakettimatkat"],
+  searchPackages:["Search packages","Sök paketresor","Søk pakkereiser","Søg pakkerejser","Hae pakettimatkoja"],
+  offersCopy:["Explore selected packages and check current availability.","Utforska utvalda paket och kontrollera tillgänglighet.","Utforsk utvalgte pakker og sjekk tilgjengelighet.","Se udvalgte pakker og tjek tilgængelighed.","Tutustu valikoituihin paketteihin ja tarkista saatavuus."],
+  destinations:["Explore our destinations","Utforska våra resmål","Utforsk reisemålene våre","Udforsk vores rejsemål","Tutustu matkakohteisiimme"],
+  destinationsCopy:["Find your next destination by the kind of journey you enjoy.","Hitta nästa resmål utifrån hur du vill resa.","Finn neste reisemål ut fra hvordan du vil reise.","Find næste rejsemål ud fra den rejsetype, du ønsker.","Löydä seuraava kohteesi matkatoiveidesi mukaan."],
+  interests:["Travel interests","Reseintressen","Reiseinteresser","Rejseinteresser","Matkailukiinnostukset"],
+  all:["All","Alla","Alle","Alle","Kaikki"],
+  family:["Family","Familj","Familie","Familie","Perhe"],
+  beach:["Sun & beach","Sol & bad","Sol & strand","Sol & strand","Aurinko ja ranta"],
+  city:["City breaks","Storstadsresor","Storbyferie","Storbyferie","Kaupunkilomat"],
+  couples:["Travel for two","Resor för två","Reiser for to","Rejser for to","Matkat kahdelle"],
+  nature:["Adventure & nature","Äventyr & natur","Eventyr & natur","Eventyr & natur","Seikkailu ja luonto"],
+  culture:["Culture & discovery","Kultur & upptäckter","Kultur & oppdagelser","Kultur & oplevelser","Kulttuuri ja elämykset"],
+  hotels:["Handpicked hotels","Handplockade hotell","Håndplukkede hoteller","Håndplukkede hoteller","Huolella valitut hotellit"],
+  hotelsCopy:["Discover selected stays, including hotels in the SKANDI Collection.","Upptäck utvalda boenden, inklusive hotell i SKANDI Collection.","Oppdag utvalgte opphold, inkludert hoteller i SKANDI Collection.","Oplev udvalgte ophold, herunder hoteller i SKANDI Collection.","Tutustu valittuihin majoituksiin, myös SKANDI Collection -hotelleihin."],
+  hotelFilters:["Hotel collections","Hotellkollektioner","Hotellkolleksjoner","Hotelkollektioner","Hotellikokoelmat"],
+  experiences:["Make more of your journey","Få ut mer av din resa","Få mer ut av reisen","Få mere ud af rejsen","Saa enemmän irti matkastasi"],
+  experiencesCopy:["Discover featured tours, experiences and local services.","Upptäck utvalda utflykter, upplevelser och lokala tjänster.","Oppdag utvalgte turer, opplevelser og lokale tjenester.","Oplev udvalgte ture, oplevelser og lokale tjenester.","Tutustu valittuihin retkiin, elämyksiin ja paikallisiin palveluihin."],
+  serviceType:["Service type","Typ av tjänst","Tjenestetype","Servicetype","Palvelutyyppi"],
+  extras:["Complete your journey","Komplettera din resa","Fullfør reisen","Gør rejsen komplet","Täydennä matkaasi"],
+  airportTransfers:["Airport transfers","Flygplatstransfer","Flyplasstransport","Lufthavnstransfer","Lentokenttäkuljetukset"],
+  insurance:["Travel insurance","Reseförsäkring","Reiseforsikring","Rejseforsikring","Matkavakuutus"],
+  manageExtras:["Manage travel extras","Hantera tillval","Administrer tillegg","Administrer tilvalg","Hallitse lisäpalveluja"],
+  store:["The Store","The Store","The Store","The Store","The Store"],
+  club:["A more rewarding way to travel","Ett mer givande sätt att resa","En mer givende måte å reise på","En mere givende måde at rejse på","Palkitsevampi tapa matkustaa"],
+  clubCopy:["Discover membership, points and benefits through SKANDI Club.","Upptäck medlemskap, poäng och förmåner i SKANDI Club.","Oppdag medlemskap, poeng og fordeler i SKANDI Club.","Oplev medlemskab, point og fordele i SKANDI Club.","Tutustu SKANDI Clubin jäsenyyteen, pisteisiin ja etuihin."],
+  clubAction:["Explore SKANDI Club","Utforska SKANDI Club","Utforsk SKANDI Club","Udforsk SKANDI Club","Tutustu SKANDI Clubiin"],
+  before:["Before you travel","Innan du reser","Før du reiser","Før du rejser","Ennen matkaa"],
+  baggage:["Baggage information","Bagageinformation","Bagasjeinformasjon","Bagageinformation","Matkatavaratiedot"],
+  passport:["Passport & visa","Pass & visum","Pass & visum","Pas & visum","Passi ja viisumi"],
+  airports:["Airports & airlines","Flygplatser & flygbolag","Flyplasser & flyselskaper","Lufthavne & flyselskaber","Lentoasemat ja lentoyhtiöt"],
+  assistance:["Special assistance","Särskild assistans","Spesiell assistanse","Særlig assistance","Erityisavustus"],
+  season:["Popular season","Populär säsong","Populær sesong","Populær sæson","Suosittu matkakausi"],
+  noMatches:["No matching items in this selection.","Inga matchande alternativ i urvalet.","Ingen treff i utvalget.","Ingen matchende resultater i udvalget.","Valinnassa ei ole vastaavia kohteita."]
+};
+["EN","SV","NO","DA","FI"].forEach((language,index)=>{
+  for(const [key,values] of Object.entries(HOME_COMMERCIAL_COPY))I18N[language]["home.commercial."+key]=values[index];
+});
+
 function skandiTranslate(key, fallback="") {
   const language = SKANDI_USER_SETTINGS?.language || "EN";
   return I18N[language]?.[key] || I18N.EN?.[key] || fallback || key;
@@ -2617,6 +2661,7 @@ const state = {
   hotels: [],
   offers: [],
   facet: "",
+  hotelFacet:"", experienceFacet:"", interestFacet:"",
   planning: {},
   editingSearch: false,
   packageBudget: null,
@@ -3248,83 +3293,121 @@ function discoveryPrice(item, kind) {
   return `<p class="home-price"><strong>${esc(skandiTranslate("home.card.from"))} ${esc(formatCurrencyAmount(price,item.currency))}</strong><span>${esc(basis.join(" · "))}</span></p>`;
 }
 
-function renderDiscovery() {
-  const grid = $("mixed-feed"), section = $("mixed-section");
-  const group = section.querySelector(".home-facets");
-  const active = document.activeElement;
-  const focusedFacet = active?.dataset?.homeFacet, focusedCard = active?.dataset?.homeCard;
-  const groups = new Map(Object.keys(DISCOVERY_CATEGORIES).map(category=>[category,[]]));
-  const recent = state.planning.recent;
-  const voyImage = imageIdentity(homeImage(state.voyStory?.image));
-  for (const item of [...state.destinations,...state.hotels,...state.offers]) {
-    const category = String(item.entityType || item.type || "").toUpperCase();
-    if (!groups.has(category)) continue;
-    const title = localizedRecordValue(item,"title",item.name);
-    const path = safeRouteValue(item.href || item.path);
-    const canSearch = Boolean(item.search?.destination && (item.search?.departureDate || item.search?.checkInDate));
-    if (!title || (!path && !canSearch)) continue;
-    const photo = homeImage(item.imageUrl || item.image);
-    groups.get(category).push({
-      id:String(item.id || path || title), item, title, path, canSearch,
-      photo:imageIdentity(photo) === voyImage ? null : photo,
-      relevance:tripRelevance(item,recent)
-    });
-  }
-  const categories = [...groups.keys()].filter(key=>groups.get(key).length);
-  section.hidden = !categories.length;
-  if (section.hidden) return;
-
-  for (const category of categories) groups.get(category).sort((a,b)=>b.relevance-a.relevance);
-  const preferred = recent?.tripType === "hotelOnly" && groups.get("HOTEL")[0]?.relevance ? "HOTEL"
-    : categories.reduce((best,key)=>groups.get(key)[0].relevance > groups.get(best)[0].relevance ? key : best);
-  const category = categories.includes(state.facet) ? state.facet : preferred;
-  group.replaceChildren(...categories.map(key=>{
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.homeFacet = key;
-    button.textContent = skandiTranslate(DISCOVERY_CATEGORIES[key]);
-    button.setAttribute("aria-pressed", String(key===category));
-    button.onclick = ()=>{
-      state.facet = key;
-      renderDiscovery();
-    };
+// Collection logos come exclusively from Master Page. No guessed legacy tiers or hardcoded asset URLs.
+const COLLECTION_BADGES=Object.freeze({SELECT:"collectionSelectBadge",SIGNATURE:"collectionSignatureBadge",EXCELSIOR:"collectionExcelsiorBadgeGold"});
+function collectionBadgeMarkup(item,photo) {
+  if(!photo||String(item.entityType||"").toUpperCase()!=="HOTEL")return "";
+  const tier=String(item.collectionTier||"").toUpperCase(),key=COLLECTION_BADGES[tier];
+  const badge=key?homeImage(MASTER_CONTEXT.brand?.assets?.badges?.[key]):null;
+  return badge?`<span class="home-collection-badge"><img src="${escAttr(badge.href)}" alt="${escAttr("SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()+" Collection")}" decoding="async"></span>`:"";
+}
+const INTEREST_RULES=Object.freeze({
+  family:/\bfamil(?:y|ies)\b|theme parks?/i,
+  beach:/\bbeach\b|snorkel|\bsun and beach\b/i,
+  city:/\bcity (?:breaks?|destination|travel)\b/i,
+  couples:/\bcouples?\b|honeymoon/i,
+  nature:/\bnature\b|adventure|outdoors|hiking|skiing|northern lights/i,
+  culture:/\bculture\b|history|heritage|\barts\b/i
+});
+function itemHasInterest(item,key) {
+  const rule=INTEREST_RULES[key];
+  return !rule||[...(Array.isArray(item.interests)?item.interests:[]),...(Array.isArray(item.badges)?item.badges:[])].some(v=>typeof v==="string"&&rule.test(v));
+}
+function homeSectionCard(item, recent) {
+  const title=localizedRecordValue(item,"title",item.name),path=safeRouteValue(item.href||item.path);
+  const canSearch=Boolean(item.search?.destination&&(item.search?.departureDate||item.search?.checkInDate));
+  if(!title||(!path&&!canSearch))return null;
+  return {id:String(item.id||path||title),item,title,path,canSearch,photo:homeImage(item.imageUrl||item.image),relevance:tripRelevance(item,recent)};
+}
+function homeFilterButtons(container,options,selected,onChange) {
+  container.replaceChildren(...options.map(([key,label])=>{
+    const button=document.createElement("button");button.type="button";button.dataset.homeFilter=key;
+    button.textContent=label;button.setAttribute("aria-pressed",String(key===selected));
+    button.onclick=()=>{onChange(key);renderDiscovery();};
     return button;
   }));
-
-  const names = new Set(), images = new Set(), cards = [];
-  for (const card of groups.get(category)) {
-    const identity = normalizeSearchText(card.item.name || card.title) || normalize(card.item.name || card.title);
-    const imageKey = imageIdentity(card.photo);
-    if (names.has(identity) || (imageKey && images.has(imageKey))) continue;
-    names.add(identity);
-    if (imageKey) images.add(imageKey);
-    cards.push(card);
-    if (cards.length === 6) break;
+}
+function renderCommercialCards(grid,cards,category,used,max=6) {
+  const chosen=[];
+  for(const c of cards){
+    const identity=normalizeSearchText(c.item.name||c.title)||normalize(c.item.name||c.title),imageKey=imageIdentity(c.photo);
+    if(used.ids.has(c.id)||used.names.has(identity)||(imageKey&&used.images.has(imageKey)))continue;
+    used.ids.add(c.id);used.names.add(identity);if(imageKey)used.images.add(imageKey);
+    chosen.push(c);if(chosen.length===max)break;
   }
-  grid.classList.toggle("is-editorial", cards.length >= 3 && Boolean(cards[0].photo));
-  grid.dataset.category = category;
-  grid.innerHTML = cards.map(({id,item,title,photo,canSearch})=>{
-    const cta = skandiTranslate(canSearch ? "home.plan.checkAvailability" : "home.plan.viewDetails");
-    return `<article class="home-trip-card${photo?"":" home-trip-card--text"}">${photo?`<img src="${escAttr(photo.href)}" loading="lazy" decoding="async" alt="">`:""}
-      <div class="home-trip-card-body"><h3>${esc(title)}</h3>${discoveryPrice(item,category)}</div>
+  grid.dataset.category=category;
+  grid.innerHTML=chosen.map(({id,item,title,photo,canSearch})=>{
+    const cta=skandiTranslate(canSearch?"home.plan.checkAvailability":"home.plan.viewDetails");
+    const location=category==="HOTEL"?[item.location,item.starRating?String(item.starRating)+" ★":""].filter(Boolean).join(" · "):"";
+    return `<article class="home-trip-card${photo?"":" home-trip-card--text"}">${photo?`<img class="home-card-photo" src="${escAttr(photo.href)}" loading="lazy" decoding="async" alt="">`:""}${collectionBadgeMarkup(item,photo)}
+      <div class="home-trip-card-body">${location?`<small>${esc(location)}</small>`:""}<h3>${esc(title)}</h3>${item.season&&["CITY","DESTINATION","AREA","COUNTRY"].includes(category)?`<small class="home-card-season">${esc(skandiTranslate("home.commercial.season")+": "+item.season)}</small>`:""}${discoveryPrice(item,category)}</div>
       <button type="button" class="home-trip-action" data-home-card="${escAttr(id)}" aria-label="${escAttr(cta+" · "+title)}"><span aria-hidden="true"></span></button></article>`;
   }).join("");
-  grid.querySelectorAll(".home-trip-card img").forEach(img=>img.addEventListener("error", ()=>{
-    img.closest(".home-trip-card").classList.add("home-trip-card--text");
-    img.remove();
-  }, {once:true}));
+  grid.querySelectorAll(".home-card-photo").forEach(img=>img.addEventListener("error",()=>{
+    const card=img.closest(".home-trip-card");card.classList.add("home-trip-card--text");card.querySelector(".home-collection-badge")?.remove();img.remove();
+  },{once:true}));
+  grid.querySelectorAll(".home-collection-badge img").forEach(img=>img.addEventListener("error",()=>img.parentElement?.remove(),{once:true}));
   grid.querySelectorAll("[data-home-card]").forEach((button,index)=>button.onclick=()=>{
-    const card = cards[index];
-    if (!card.canSearch) return navigateParent(card.path);
-    const search = {...card.item.search,currency:SKANDI_USER_SETTINGS.currency};
-    if (!validateSearch(search)) return runSearch("offer", search);
-    if (!restoreSearch(search) && card.path) navigateParent(card.path);
+    const c=chosen[index];
+    if(!c.canSearch)return navigateParent(c.path);
+    const search={...c.item.search,currency:SKANDI_USER_SETTINGS.currency};
+    if(!validateSearch(search))return runSearch("offer",search);
+    if(!restoreSearch(search)&&c.path)navigateParent(c.path);
   });
-  $("home-discovery-status").textContent = skandiInterpolate("home.plan.ideaCount",{n:cards.length});
-  if (focusedFacet) [...group.children].find(button=>button.dataset.homeFacet===focusedFacet)?.focus({preventScroll:true});
-  if (focusedCard) [...grid.querySelectorAll("[data-home-card]")].find(button=>button.dataset.homeCard===focusedCard)?.focus({preventScroll:true});
+  return chosen.length;
 }
+function renderDiscovery() {
+  const active=document.activeElement,focusId=active?.dataset?.homeCard,focusFilter=active?.dataset?.homeFilter,focusParent=active?.parentElement?.id;
+  const groups=new Map(Object.keys(DISCOVERY_CATEGORIES).map(category=>[category,[]]));
+  const recent=state.planning.recent;
+  const used={ids:new Set(),names:new Set(),images:new Set()};
+  const voyKey=imageIdentity(homeImage(state.voyStory?.image));if(voyKey)used.images.add(voyKey);
+  const heroSlot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(slot=>slot.slotId==="home-hero");
+  const heroKey=imageIdentity(homeImage(heroSlot?.assetUrl));if(heroKey)used.images.add(heroKey);
+  for(const item of [...state.destinations,...state.hotels,...state.offers]){
+    const category=String(item.entityType||item.type||"").toUpperCase();
+    if(!groups.has(category))continue;
+    const c=homeSectionCard(item,recent);if(c)groups.get(category).push(c);
+  }
+  for(const cards of groups.values())cards.sort((a,b)=>b.relevance-a.relevance);
+  const copy=key=>skandiTranslate("home.commercial."+key);
+  const offerCount=renderCommercialCards($("home-offers-grid"),groups.get("PACKAGE"),"PACKAGE",used,3);
+  $("home-offers").hidden=!offerCount;
 
+  // Allocate hotel photos first so an official collection thumbnail is not displaced by a geography card.
+  const hotelCards=groups.get("HOTEL");
+  const tiers=["SELECT","SIGNATURE","EXCELSIOR"].filter(tier=>hotelCards.some(c=>c.item.collectionTier===tier));
+  if(!tiers.includes(state.hotelFacet))state.hotelFacet="";
+  homeFilterButtons($("home-hotel-filters"),[["",copy("all")],...tiers.map(tier=>[tier,"SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()])],state.hotelFacet,key=>state.hotelFacet=key);
+  const hotelCount=renderCommercialCards($("home-hotels-grid"),hotelCards.filter(c=>!state.hotelFacet||c.item.collectionTier===state.hotelFacet),"HOTEL",used,6);
+  $("home-hotels").hidden=!hotelCards.length;
+  if(hotelCards.length&&!hotelCount)$("home-hotels-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
+
+  const section=$("mixed-section"),grid=$("mixed-feed"),group=section.querySelector(".home-section-head .home-facets");
+  const geo=["CITY","DESTINATION","AREA","COUNTRY"].filter(key=>groups.get(key).length);
+  if(!geo.includes(state.facet))state.facet=geo.reduce((best,key)=>!best||groups.get(key)[0].relevance>groups.get(best)[0].relevance?key:best,"");
+  const category=state.facet,geoCards=groups.get(category)||[];
+  const interests=Object.keys(INTEREST_RULES).filter(key=>geoCards.some(c=>itemHasInterest(c.item,key)));
+  if(!interests.includes(state.interestFacet))state.interestFacet="";
+  group.id="home-geography-filters";
+  homeFilterButtons(group,geo.map(key=>[key,skandiTranslate(DISCOVERY_CATEGORIES[key])]),category,key=>{state.facet=key;state.interestFacet="";});
+  const interestGroup=$("home-interest-filters");interestGroup.hidden=!interests.length;
+  homeFilterButtons(interestGroup,[["",copy("all")],...interests.map(key=>[key,copy(key)])],state.interestFacet,key=>state.interestFacet=key);
+  const geoCount=renderCommercialCards(grid,geoCards.filter(c=>itemHasInterest(c.item,state.interestFacet)),category,used,6);
+  section.hidden=!geo.length;
+  if(!geoCount&&geo.length)grid.innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
+  grid.classList.toggle("is-editorial",geoCount>=3&&Boolean(grid.querySelector(".home-card-photo")));
+  $("home-discovery-status").textContent=skandiInterpolate("home.plan.ideaCount",{n:geoCount});
+
+  const experiences=["GUIDED_TOUR","ACTIVITY","TRANSFER","CAR_RENTAL"].filter(key=>groups.get(key).length);
+  if(!experiences.includes(state.experienceFacet))state.experienceFacet=experiences[0]||"";
+  homeFilterButtons($("home-experience-filters"),experiences.map(key=>[key,skandiTranslate(DISCOVERY_CATEGORIES[key])]),state.experienceFacet,key=>state.experienceFacet=key);
+  const experienceCount=renderCommercialCards($("home-experiences-grid"),groups.get(state.experienceFacet)||[],state.experienceFacet,used,3);
+  $("home-experiences").hidden=!experiences.length;
+  if(experiences.length&&!experienceCount)$("home-experiences-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
+  if(focusId)[...document.querySelectorAll("[data-home-card]")].find(button=>button.dataset.homeCard===focusId)?.focus({preventScroll:true});
+  else if(focusParent&&focusFilter!==undefined)[...($(focusParent)?.children||[])].find(button=>button.dataset.homeFilter===focusFilter)?.focus({preventScroll:true});
+}
 function supportedHomeMode(search) {
   if (search?.oneWay || ["OW","ONE_WAY"].includes(String(search?.flightType||"").toUpperCase())) return "";
   return {flightOnly:"flights",package:"holidays",hotelOnly:"hotels",signaturePackage:"signature"}[search?.tripType] || "";
@@ -3437,8 +3520,10 @@ function renderPlanning() {
 }
 
 function setPackageBudget(amount, currency) {
-  state.packageBudget = Number(amount) > 0 && currency === SKANDI_USER_SETTINGS.currency
+  state.packageBudget = Number.isFinite(Number(amount)) && Number(amount) > 0 && Number(amount)<=100000000 && currency === SKANDI_USER_SETTINGS.currency
     ? {maxTripTotal:Number(amount), budgetCurrency:currency} : null;
+  if ($("home-budget-currency")) $("home-budget-currency").textContent = SKANDI_USER_SETTINGS.currency;
+  if ($("home-budget-amount")) $("home-budget-amount").value = state.packageBudget?.maxTripTotal || "";
   $("package-budget-note").hidden = !state.packageBudget;
   $("package-budget-value").textContent = state.packageBudget ?
     skandiTranslate("home.plan.budget")+" · "+formatCurrencyAmount(amount,currency) : "";
@@ -3750,6 +3835,13 @@ function boot(){
     }
   });
   $("package-budget-clear").onclick=()=>setPackageBudget();
+  $("home-budget-currency").textContent=SKANDI_USER_SETTINGS.currency;
+  $("home-budget-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    if(!event.currentTarget.reportValidity())return;
+    setPackageBudget($("home-budget-amount").value,SKANDI_USER_SETTINGS.currency);
+    if(state.packageBudget){focusSearchTab("holidays");$("hol-from-search")?.focus({preventScroll:true});}
+  });
   $("home-collection-action").onclick=()=>navigateRoute("skandiCollection");
   $("home-voy-image").addEventListener("error",event=>{event.currentTarget.hidden=true;});
   window.addEventListener("pageshow",event=>{
@@ -3778,6 +3870,9 @@ function boot(){
   document.querySelectorAll("[data-counter]").forEach(btn=>btn.onclick=()=>clampPax(btn.dataset.counter, state[btn.dataset.counter]+Number(btn.dataset.step||0)));
   document.querySelectorAll("[data-search]").forEach(btn=>btn.onclick=()=>runSearch(btn.dataset.search));
   document.querySelectorAll("[data-nav]").forEach(btn=>btn.onclick=()=>navigateParent(btn.dataset.nav));
+  document.querySelectorAll("[data-home-link]").forEach(btn=>btn.onclick=()=>{
+    const path=masterRoute(btn.dataset.homeLink);if(path) {postToParent({source:SOURCE,type:"HOME_NAVIGATE",payload:{path}});}else showBridgeStatus("This link is not available yet.",true);
+  });
   document.querySelectorAll("button[data-route-key]").forEach(btn=>btn.onclick=()=>{
     const key=btn.dataset.routeKey;
     navigateRoute(key);
@@ -3814,6 +3909,7 @@ window.addEventListener("message",event=>{
     };
     if(payload.settings)saveSkandiSettings(payload.settings.language,payload.settings.currency,false);
     renderVoyCard();
+    renderDiscovery();
   }
   if(msg.type==="CUSTOMER_SETTINGS_STATE")saveSkandiSettings(msg.payload?.language,msg.payload?.currency,false);
   if(msg.type==="HOME_HOST_READY"){
@@ -3824,6 +3920,7 @@ window.addEventListener("message",event=>{
   if (msg.type==="SKANDI_PRESENTATION_DATA") {
     state.presentation = msg.payload || null;
     applyHomePresentation(state.presentation);
+    renderDiscovery();
   }
   if (msg.type==="HOME_PLANNING_STATE") {
     state.planning = msg.payload || {};

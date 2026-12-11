@@ -138,3 +138,32 @@ test('Home commits only applied date ranges and keeps the picker open after sele
  assert.equal(button.getAttribute('aria-expanded'),'false');
  assert.equal(get('explore-form'),null);
 });
+
+test('Home commercial shelves use official collection assets and remain type-pure and photo-unique',async t=>{
+ const home=await read('skandi-embeds/home/skandi-home.html');
+ const js=await read('skandi-embeds/home/skandi-home.js');
+ const dom=new JSDOM('<div id="skandi-app-root"><div id="skandi-home-content">'+home+'</div></div>',{runScripts:'outside-only',url:'https://example.test',virtualConsole:new VirtualConsole()});
+ const w=dom.window;t.after(()=>w.close());w.matchMedia=mobile;w.requestAnimationFrame=()=>0;w.HTMLElement.prototype.scrollIntoView=function(){};
+ const posted=[];w.postMessage=message=>posted.push(message);w.eval(js);
+ const get=id=>w.document.getElementById(id);
+ const receive=(type,payload,requestId)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload,requestId}}));
+ const ready=posted.find(x=>x.type==='HOME_READY');
+ const item=(id,entityType,extra={})=>({id,entityType,name:id,href:'/destinations?item='+id,image:'https://example.test/'+id+'.jpg',...extra});
+ receive('HOME_BOOTSTRAP_RESULT',{content:{airports:[],searchDestinations:[],destinations:[item('beach','CITY',{interests:['Beach holidays']}),item('city','CITY',{interests:['Culture and history']}),item('duplicate-photo','CITY',{image:'https://example.test/select.jpg'})],hotels:[item('select','HOTEL',{collectionTier:'SELECT'}),item('signature','HOTEL',{collectionTier:'SIGNATURE'}),item('excelsior','HOTEL',{collectionTier:'EXCELSIOR'}),item('ordinary','HOTEL',{skandiTier:'SELECT'})],offers:[item('package','PACKAGE'),item('tour','GUIDED_TOUR'),item('activity','ACTIVITY')]}},ready.requestId);
+ assert.equal(get('home-hotels-grid').querySelectorAll('.home-collection-badge').length,0);
+ receive('SKANDI_MASTER_CONFIG',{brand:{assets:{badges:{collectionSelectBadge:'https://example.test/select.svg',collectionSignatureBadge:'https://example.test/signature.svg',collectionExcelsiorBadgeGold:'https://example.test/gold.svg'}}}});
+ assert.deepEqual([...get('home-hotels-grid').querySelectorAll('.home-collection-badge img')].map(img=>img.getAttribute('src')),['https://example.test/select.svg','https://example.test/signature.svg','https://example.test/gold.svg']);
+ assert.equal(get('home-offers-grid').dataset.category,'PACKAGE');
+ assert.equal(get('home-hotels-grid').dataset.category,'HOTEL');
+ assert.equal(get('home-experiences-grid').dataset.category,'GUIDED_TOUR');
+ const images=[...w.document.querySelectorAll('.home-card-photo')].map(img=>img.src);assert.equal(new Set(images).size,images.length);
+ get('home-interest-filters').querySelector('[data-home-filter="beach"]').click();
+ assert.deepEqual([...get('mixed-feed').querySelectorAll('h3')].map(h=>h.textContent),['beach']);
+ get('home-hotel-filters').querySelector('[data-home-filter="SIGNATURE"]').click();
+ assert.deepEqual([...get('home-hotels-grid').querySelectorAll('h3')].map(h=>h.textContent),['signature']);
+ get('home-budget-amount').value='3500';
+ get('home-budget-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ assert.equal(get('package-budget-note').hidden,false);
+ assert.match(get('package-budget-value').textContent,/3,500|3.500|3500|3\s500/);
+ get('package-budget-clear').click();assert.equal(get('package-budget-note').hidden,true);
+});

@@ -14,6 +14,9 @@
   const directoryState=new Map();
   let hotels=[],selected=null,routes={},settings={},pending,timer,booted=false,directoryKey="";
   let restoreDirectory=false;
+  let collectionBadges={};
+  function hotelBadge(h){const tier=String(h.collectionTier||"").toUpperCase(),key=({SELECT:"collectionSelectBadge",SIGNATURE:"collectionSignatureBadge",EXCELSIOR:"collectionExcelsiorBadgeGold"})[tier],url=key?safeImage(collectionBadges[key]):"";return url?`<span class="hs-collection-badge"><img src="${url}" alt="${escape("SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()+" Collection")}" decoding="async"></span>`:"";}
+
 
   function post(type,payload={},requestId=""){
     window.parent.postMessage({source,type,payload,requestId},"*");
@@ -80,7 +83,7 @@
     find("hotelCards").innerHTML=visible.map(h=>{
       const image=safeImage(h.image),summary=shortCopy(h.summary,170);
       const ratings=[h.classification?`${h.classification}-star hotel`:"",h.guestRating?`Guest rating ${h.guestRating}`:""].filter(Boolean).join(" · ");
-      return `<article class="sj-card hs-card">${image?`<img class="sj-card-img" src="${image}" alt="" loading="lazy">`:""}
+      return `<article class="sj-card hs-card">${image?`<div class="hs-card-thumbnail"><img class="sj-card-img" src="${image}" alt="" loading="lazy">${hotelBadge(h)}</div>`:""}
         <div class="hs-card-copy">${h.location?`<p class="hs-location">${escape(h.location)}</p>`:""}<h2>${escape(h.name)}</h2>
         ${ratings?`<p class="hs-grid-meta">${escape(ratings)}</p>`:""}${summary?`<p class="hs-summary">${escape(summary)}</p>`:""}
         <p class="hs-bookability">${h.bookable?"Check dates for an offer":"Hotel guide · Online booking unavailable"}</p>
@@ -342,6 +345,7 @@
     }
     if(message.type==="DESTINATION_BRIDGE_READY"&&!booted){booted=true;load();return;}
     if(["SKANDI_MASTER_CONFIG","CUSTOMER_SETTINGS_STATE","CUSTOMER_SETTINGS_SAVED"].includes(message.type)){
+      if(message.type==="SKANDI_MASTER_CONFIG"&&payload.brand?.assets?.badges){collectionBadges=payload.brand.assets.badges;if(!selected&&hotels.length)filterHotels();}
       const next=payload.settings||payload.state||payload;
       const changed=(next.language&&next.language!==settings.language)||(next.currency&&next.currency!==settings.currency);
       settings={language:next.language||settings.language,currency:next.currency||settings.currency};
@@ -362,6 +366,7 @@
     }
   });
   booted=true;
+  // The compiled shared shell requests Master Page configuration for this receiver.
   load();
   const bootstrapRetry=setInterval(()=>{if(!pending||!find("hotelContent").hidden||!retry.hidden){clearInterval(bootstrapRetry);return;}post("HOTEL_SEARCH_READY",{settings},pending);},1500);
 })();

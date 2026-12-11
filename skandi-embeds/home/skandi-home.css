@@ -810,3 +810,41 @@ body.search-mode .content-section:not(#flight-selector), body.search-mode #hero-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Home commercial discovery: preserve the existing hero, search and shared shell. */
+.home-quick-services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-block:18px 4px}
+.home-quick-services button,.home-link-grid button{position:relative;min-width:0;min-height:52px;padding:12px 29px 12px 14px;border:1px solid var(--home-line);border-radius:10px;background:var(--home-paper);color:var(--home-blue-deep);font:inherit;font-size:14px;font-weight:650;text-align:left;overflow-wrap:anywhere}
+.home-quick-services button::after,.home-link-grid button::after{content:"";position:absolute;right:14px;top:50%;width:8px;height:8px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+.home-quick-services button:hover,.home-link-grid button:hover{background:var(--home-blue-soft);border-color:#cddfee}
+.home-section-intro{color:var(--home-copy);font-size:15px;line-height:1.55;margin:0 0 16px;max-width:72ch}
+.home-commercial-section .home-section-head{margin-bottom:6px}
+.home-commercial-section .home-section-head h2{margin:0}
+.home-interest-filters{margin-bottom:10px}
+.home-commercial-section .home-facets{margin-bottom:12px}
+.home-collection-badge{position:absolute;top:10px;right:10px;z-index:1;pointer-events:none;display:flex;align-items:flex-start;justify-content:flex-end;width:clamp(70px,29%,118px);max-height:100px}
+.home-collection-badge img{display:block;width:100%;height:auto;max-height:100px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}
+.home-trip-card:has(.home-collection-badge){min-height:245px;padding-top:105px}
+.home-trip-action{z-index:2}
+.home-card-season{display:block;margin-top:5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-empty-selection{grid-column:1/-1;padding:14px;background:var(--home-blue-soft);border-radius:10px;color:var(--home-copy)}
+.home-link-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.home-club-panel{display:flex;justify-content:space-between;align-items:center;gap:20px;border-radius:16px;padding:clamp(20px,4vw,42px);background:var(--home-blue-deep);color:#fff}
+.home-club-panel h2{margin:6px 0 12px;font-size:clamp(23px,3vw,35px);line-height:1.15;letter-spacing:-.03em}
+.home-club-panel p{margin:0;line-height:1.55;color:#e4f4fd}
+.home-club-panel .home-commercial-eyebrow{font-size:12px;font-weight:750;letter-spacing:.12em;color:#8fe7e8}
+.home-club-panel .home-solid-button{background:white;color:var(--home-blue-deep);border-color:white;flex-shrink:0}
+#home-club{padding-block:20px 34px}
+#home-travel-info{padding-top:8px}
+@media(max-width:700px){
+  .home-quick-services{gap:6px}
+  .home-quick-services button,.home-link-grid button{padding:10px 22px 10px 10px;font-size:12px}
+  .home-quick-services button::after,.home-link-grid button::after{right:9px;width:6px;height:6px}
+  .home-link-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .home-collection-badge{top:7px;right:7px;width:clamp(59px,35%,90px);max-height:70px}
+  .home-collection-badge img{max-height:70px}
+  .home-trip-card:has(.home-collection-badge){min-height:198px;padding-top:78px}
+  .home-club-panel{align-items:flex-start;flex-direction:column;gap:16px}
+  .home-section-intro{font-size:14px}
+}
+
+.home-budget-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:14px}.home-budget-form label{flex-basis:100%;font-size:13px;font-weight:650;color:var(--home-ink)}.home-budget-field{display:flex;align-items:center;border:1px solid var(--home-line);border-radius:9px;background:var(--home-paper);min-height:46px;max-width:100%;overflow:hidden}.home-budget-field input{min-width:0;width:180px;max-width:65vw;padding:10px 12px;border:0;background:transparent;font:inherit;font-size:18px;color:var(--home-ink)}.home-budget-field span{padding:0 12px;font-size:13px;font-weight:650;color:var(--home-copy)}@media(max-width:550px){.home-budget-form{align-items:stretch}.home-budget-field{flex:1 1 100%}.home-budget-field input{flex:1;width:0;max-width:none}.home-budget-form .home-solid-button{width:100%}}

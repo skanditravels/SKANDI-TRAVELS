@@ -56,3 +56,14 @@ Home uses the complete shared desktop customer footer, including its four naviga
 ## INFO / LOG — 2026-12-01
 
 Home’s trip search uses an 18 px minimum for location entries and traveler dropdowns on touch screens up to the mobile navigation breakpoint. This gives the embedded fields room above Safari’s focus-zoom threshold. Calendars, traveler counts and the booking handoff use their existing controls and messages. Verify field focus on a physical iPhone in the live Wix page.
+
+
+## 2026-12-11 — Commercial discovery homepage
+
+The original booking/search experience, master navigation and VOY card remain. Separate package, destination, hotel and local experience sections replace the mixed-entity shelf. Discovery supports inventory-backed travel interests, hotel collection filters, season information, and a maximum total budget in the selected currency using the existing Flight + Hotel search contract. Quick actions link to existing customer routes; SKANDI Club and Before Travel provide service entry points. Titles and editorial descriptions are registered with the existing Media Control website register. New interface strings are translated in EN/SV/NO/DA/FI; other locales use the English fallback.
+
+Hotel thumbnails use the existing Master Page SVGs: collectionSelectBadge, collectionSignatureBadge and collectionExcelsiorBadgeGold. Classification is derived exclusively from current active catalog membership, not legacy hotel tier text. The same corner treatment is used on Home, Hotel List and Collection. Provider offers without confirmed inventory linkage are outside this change. Duplicate inventory IDs, titles and photo identities are excluded across Home shelves; the existing hero and VOY photo are reserved. Empty shelves are hidden. No fabricated prices, campaigns, or stock.
+
+Deployment: merge through the normal checks/build workflow. Synchronize src/backend/SKANDI_CORE/homeContent.js, src/backend/SKANDI_CORE/destinationFlow.js, src/public/destinationContent.js and src/public/siteMap.js in Wix. Existing receivers, page bindings, masterPage.js and booking contracts stay unchanged. Live verification must include collection add/remove, all three SVGs, locale/currency switch, mobile layout, navigation and budget search.
+
+Read-only inventory inspection: ten published hotels, eight current collection placements (three Select, five Signature), no published package entities. Package shelf will require eligible published inventory. No live data changes. Follow-up work: scheduled market campaigns, genuine last-minute/live fare calendar, member offers, consent-aware personalization, remaining locale translations, and badge support for externally sourced hotel results only when canonical identity can be verified.
