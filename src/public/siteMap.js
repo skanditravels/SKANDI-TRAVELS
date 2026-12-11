@@ -67,6 +67,7 @@ export const EDITORIAL_PAGE_CATALOG = Object.freeze([
   page("home", "Home", SITE_MAP.home, "PUBLIC_PRESENTATION", [
     section("home-hero", "Hero", [field("home-hero-title","Headline"),field("home-hero-intro","Intro","LONG_TEXT")], [Object.freeze({id:"home-hero",label:"Home hero photo"})]),
     section("home-offers", "Featured packages", [field("home-offers-title","Headline"),field("home-offers-copy","Intro","LONG_TEXT")]),
+    section("home-budget", "Budget search", [field("home-budget-title","Headline"),field("home-budget-copy","Intro","LONG_TEXT")]),
     section("home-destination-discovery", "Destination discovery", [field("home-discovery-title","Headline"),field("home-discovery-copy","Intro","LONG_TEXT")]),
     section("home-hotels", "Handpicked hotels", [field("home-hotels-title","Headline"),field("home-hotels-copy","Intro","LONG_TEXT")]),
     section("home-experiences", "Tours and local experiences", [field("home-experiences-title","Headline"),field("home-experiences-copy","Intro","LONG_TEXT")]),
