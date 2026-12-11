@@ -1442,7 +1442,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast}){
 function AssetCard({asset,onUse,onOpen,onManage,onFavorite,favorite=false,onCheck,checked=false,manageOnly=false}){
   const preview=asset.previewUrl||asset.publicUrl||"";
   return html`<div className="assetcard"><div className="assetthumb">${asset.assetType==="IMAGE"&&preview?html`<img loading="lazy" decoding="async" src=${preview} alt=${asset.altText||asset.displayName||""}/>`:html`<span className="assettype">${asset.assetType==="DOCUMENT"?"DOC":asset.assetType||"FILE"}</span>`}</div>
-    <div className="assetbody"><div className="assetname" title=${asset.displayName}>${asset.displayName||asset.originalName}</div><div className="assetpath" title=${asset.folderPath}>${asset.libraryFolder||asset.libraryRoot} · ${asset.orientation||"Unknown orientation"}</div>
+    <div className="assetbody"><div className="assetname" title=${asset.displayName}>${asset.displayName||asset.originalName}</div><div className="assetpath" title=${asset.folderPath}>${asset.libraryFolder||asset.libraryRoot} · ${asset.orientation||"Unknown orientation"}</div>${asset.relatedInventory?.length?html`<div className="assetpath" title=${asset.relatedInventory.map(x=>x.name+" ("+x.code+")").join(" · ")}>${asset.relatedInventory.slice(0,2).map(x=>x.name).join(" · ")}</div>`:null}
       <div className="assetbadges"><span className=${`badge ${asset.visibility==="PRIVATE"?"private":"public"}`}>${asset.visibility}</span><span className="badge">${humanBytes(asset.sizeBytes)}</span>${asset.isKnownDuplicate?html`<span className="badge dup">Duplicate ×${asset.duplicateCount}</span>`:null}${asset.source==="LEGACY_STORAGE_INDEX"?html`<span className="badge">Legacy indexed</span>`:null}</div>
       <div className="assetactions">${onCheck?html`<label><input type="checkbox" checked=${checked} onChange=${e=>onCheck(asset,e.target.checked)}/> Select</label>`:null}${onFavorite?html`<button className="btn small" aria-pressed=${favorite} onClick=${()=>onFavorite(asset)}>${favorite?"★":"☆"}</button>`:null}${!manageOnly&&onUse?html`<button className="btn small primary" onClick=${()=>onUse(asset)}>Use Asset</button>`:null}${onOpen?html`<button className="btn small" onClick=${()=>onOpen(asset)}>Open</button>`:null}${onManage?html`<button className="btn small" onClick=${()=>onManage(asset)}>Details / edit</button>`:null}</div>
     </div></div>`
@@ -1450,7 +1450,7 @@ function AssetCard({asset,onUse,onOpen,onManage,onFavorite,favorite=false,onChec
 const ASSET_CATEGORIES=["General","PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO","MAP","ROOM","THUMBNAIL","AIRCRAFT","CABIN","WALKTHROUGH","HOTSPOT","DOCUMENT","FORM"];
 function damText(value){return String(value??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
 function damMatches(asset,query){
-  const hay=damText([asset.displayName,asset.originalName,asset.assetCode,asset.folderPath,asset.libraryRoot,asset.libraryFolder,asset.category,asset.altText,asset.caption,...(asset.tags||[]),...(asset.collections||[])].join(" "));
+  const hay=damText([asset.displayName,asset.originalName,asset.assetCode,asset.folderPath,asset.libraryRoot,asset.libraryFolder,asset.category,asset.altText,asset.caption,...(asset.tags||[]),...(asset.collections||[]),...(asset.relatedInventory||[]).flatMap(x=>[x.name,x.code,x.type])].join(" "));
   return damText(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term));
 }
 function damScore(asset,context){
