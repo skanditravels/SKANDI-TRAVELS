@@ -73,7 +73,9 @@ const bytes = size => size >= 1048576 ? `${(size / 1048576).toFixed(1)} MB` :
   size >= 1024 ? `${Math.round(size / 1024)} KB` : `${size} B`;
 
 function updateIndex(rows) {
-  media.assets = rows;
+  const counts=new Map();const duplicateKey=a=>a.sha256?"SHA:"+a.sha256:a.legacyEtag&&a.sizeBytes?"LEG:"+a.legacyEtag+":"+a.sizeBytes:"";
+  for(const a of rows){const k=duplicateKey(a);if(k)counts.set(k,(counts.get(k)||0)+1)}
+  media.assets = rows.map(a=>({...a,isKnownDuplicate:!!duplicateKey(a)&&counts.get(duplicateKey(a))>1,duplicateCount:counts.get(duplicateKey(a))||1}));rows=media.assets;
   const locations = new Map();
   for (const a of rows) {
     for (let depth = 1; depth <= a.location.length; depth++) {
@@ -314,12 +316,14 @@ function openOrganize(trigger, list) {
     ${single ? `<label>Display name<input name="displayName" maxlength="300" required value="${esc(single.name)}"></label>
       <p class="sk-media-note">${esc(pathLabel(single.location))}</p>` : ""}
     ${single ? `<label>Subject / category<input name="category" value="${esc(single.category||"")}"></label><label>Tags (comma separated)<input name="tags" value="${esc(asArray(single.tags).join(", "))}"></label><label>Alternative text<input name="altText" value="${esc(single.altText||"")}"></label><label>Caption<input name="caption" value="${esc(single.caption||"")}"></label><label>Credit (not permission)<input name="credit" value="${esc(single.credit||"")}"></label>${single.isImage&&single.url?`<img class="sk-media-preview-image" data-dam-measure src="${esc(single.url)}" alt=""><p data-dam-size></p>`:""}`:`<label>Subject / category (blank = unchanged)<input name="category"></label><label>Add tags (comma separated)<input name="tags"></label>`}
+    ${single?`<details><summary>Registered usage</summary><div data-dam-usage><button type="button" class="btn" data-dam-load-usage>Load usage</button><p class="sk-media-note">Registered references only; historical URL use may not be recorded.</p></div></details>`:""}
     <p class="sk-media-note">Use collection:Name tags for additional virtual collections.</p>
     ${destinationFields(place,true)}
     <p class="sk-media-note">Existing links to these files will still work.</p>
     <button type="submit" class="btn primary">${single ? "Save changes" : "Move selected"}</button>
   </fieldset></form>`);
   const form = detail().querySelector("form");
+  const usageButton=form.querySelector("[data-dam-load-usage]");if(usageButton)usageButton.addEventListener("click",async()=>{usageButton.disabled=true;try{const result=await request("MEDIA_CONTROL_ASSET_DETAILS","MEDIA_CONTROL_ASSET_DETAILS_RESULT",{assetId:single.assetId});if(!form.isConnected)return;if(result.asset?.id!==single.assetId)throw new Error("Asset details response did not match.");const target=form.querySelector("[data-dam-usage]");target.innerHTML=result.usageVisible?`<p>${result.usages.length}${result.usageTruncated?"+":""} registered references</p>${result.usages.map(u=>`<p>${esc(u.system)} · ${esc(u.record_type||"General")} · ${esc(u.usage_role||u.field_name||"Asset")}</p>`).join("")}`:"Usage access is restricted.";}catch(e){if(form.isConnected){detailStatus(e.message);usageButton.disabled=false;}}});
   const measure=form.querySelector("[data-dam-measure]");if(measure){const show=()=>{form.querySelector("[data-dam-size]").textContent=measure.naturalWidth?`${measure.naturalWidth} × ${measure.naturalHeight} px`:"Dimensions unavailable";};measure.addEventListener("load",show);if(measure.complete)show();}
   form.addEventListener("submit", async event => {
     event.preventDefault();
