@@ -10,7 +10,7 @@
 <p class="hero-lede" id="boardMeta">Current airport departures and arrivals.</p>
 </div>
 <div class="hero-status">
-<div class="hero-stat">
+<div class="hero-stat" hidden>
 <label>Airport time</label><strong id="utcClock">--:--:-- UTC</strong>
 
 </div>
@@ -39,8 +39,8 @@
 <div class="board-header-actions fids-branded-actions" id="flightBoardActions">
 <div class="fids-airport-select"><label for="airport">Airport</label><select id="airport" disabled><option value="">Loading airports…</option></select></div>
 <div aria-label="Board type" class="airport-board-toggle" id="airportBoardToggle" role="group">
-<button class="airport-toggle active" data-board-view="departures" type="button"><span>↑</span> Departures</button>
-<button class="airport-toggle" data-board-view="arrivals" type="button"><span>↓</span> Arrivals</button>
+<button class="airport-toggle active" data-board-view="departures" type="button">Departures</button>
+<button class="airport-toggle" data-board-view="arrivals" type="button">Arrivals</button>
 </div>
 <select aria-label="Board type" class="sr-only" id="boardType">
 <option selected="" value="departures">Departures</option>
@@ -50,11 +50,11 @@
 </div>
 <div aria-live="polite" class="notice airport-notice" id="notice" role="status"></div>
 <span class="sr-only" id="boardMode">Airport Board</span>
-<div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount"></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
+<div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount" hidden></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
 
 </div>
 <div aria-label="Airport flight information display" class="board-screen" role="table">
-<div class="board-airport-bar">
+<div class="board-airport-bar" hidden>
 <div class="airport-code-display"><small id="screenPrimaryLabel">AIRPORT</small><strong id="screenAirport">---</strong></div>
 <div class="airport-date-display" hidden><strong id="screenDate">---</strong></div>
 <div class="airport-clock-display"><small id="boardClockLabel">UTC</small><strong id="boardClockEcho">--:--:--</strong></div>
