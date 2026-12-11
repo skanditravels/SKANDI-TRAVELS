@@ -24,6 +24,22 @@ const airportFids = (() => {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
 
+  // Prefer a known city from the canonical airport directory or feed. Never invent a city.
+  function placeLabel(side={}, directory=[]) {
+    const normalize=value=>String(value??"").trim().toUpperCase();
+    const iataCode=normalize(side.iata||side.iataCode);
+    const icaoCode=normalize(side.icao||side.icaoCode);
+    const match=directory.find(row=>(iataCode&&normalize(row.iata||row.iataCode)===iataCode)||(icaoCode&&normalize(row.icao||row.icaoCode)===icaoCode));
+    const code=normalize(match?.iata||match?.iataCode||iataCode);
+    const valid=/^[A-Z0-9]{3}$/.test(code)?code:"";
+    const clean=value=>String(value??"").trim().replace(/\s+/g," ").replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"").replace(/\s*\/\s*[A-Z0-9]{3,4}$/i,"").trim();
+    const city=clean(match?.metroCity||match?.city||match?.locationCity||side.city||side.locationCity);
+    const fallback=clean(side.airport||side.airportSv||match?.title||match?.name);
+    const place=normalize(city||fallback);
+    if(!place||place===valid||place===icaoCode)return valid||icaoCode||"—";
+    return valid?place+"/"+valid:place;
+  }
+
   function carrier({ code, name, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
@@ -157,5 +173,5 @@ const airportFids = (() => {
     return { message, tone };
   }
 
-  return { columns, iata, labels, locale, officialStatus, carrier, bindCarrierImages, dateInSweden, daysFrom };
+  return { columns, iata, labels, locale, officialStatus, placeLabel, carrier, bindCarrierImages, dateInSweden, daysFrom };
 })();
