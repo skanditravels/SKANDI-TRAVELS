@@ -2637,8 +2637,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "8812f358e61bf4118e07a7a749ba9048572071a17ea268f6120c83e0b33046aa",
-      "bytes": 614092
+      "sha256": "4555e2047f7868817451e0c976f3674165acd2482738afae745c55c2febcf37b",
+      "bytes": 625140
     },
     {
       "key": "uniformCenter",
@@ -3185,6 +3185,7 @@
         "EMAIL_STUDIO_RESULT_UNAVAILABLE",
         "FINALIZE_UPLOAD",
         "GET_ACCESS_URL",
+        "GET_ASSET_DETAILS",
         "GET_HOME_CARD_MANAGER",
         "GET_SEARCH_CONSOLE_REPORT",
         "GET_WEBSITE_DESIGN",
@@ -3203,6 +3204,8 @@
         "MEDIA_CONTROL_ACTION_FAILED",
         "MEDIA_CONTROL_ARCHIVE",
         "MEDIA_CONTROL_ARCHIVED",
+        "MEDIA_CONTROL_ASSET_DETAILS",
+        "MEDIA_CONTROL_ASSET_DETAILS_RESULT",
         "MEDIA_CONTROL_CATALOG_REQUEST",
         "MEDIA_CONTROL_DUPLICATE_CHECK",
         "MEDIA_CONTROL_DUPLICATE_RESULT",
@@ -3301,8 +3304,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "c3b2d9202b0e5bb6398dbcf7cb94a369c5a4bd59849d915a424dd94f87d17ccc",
-      "bytes": 633240
+      "sha256": "4910ff37329366cb04e878e7819010e097604a69ee3ef88dc3402afaf89e0c0d",
+      "bytes": 639707
     },
     {
       "key": "storeControl",
