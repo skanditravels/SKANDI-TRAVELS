@@ -106,6 +106,28 @@ function renderArrivalGuides(airports=[]){
   }));
   $("countryArrivals").hidden=!items.length;
 }
+const guideModules={
+ EN:{country:"Explore regions and cities",state:"Explore regions and cities",region:"Discover destinations",destination:"Discover neighborhoods",city:"Discover neighborhoods",area:"Explore nearby places",hotels:"Selected places to stay",experiences:"SKANDI experiences",all:"Tours & activities"},
+ SV:{country:"Upptäck regioner och städer",state:"Upptäck regioner och städer",region:"Upptäck resmål",destination:"Upptäck stadsdelar",city:"Upptäck stadsdelar",area:"Upptäck närliggande platser",hotels:"Utvalda boenden",experiences:"SKANDI-upplevelser",all:"Utflykter och aktiviteter"},
+ NO:{country:"Oppdag regioner og byer",state:"Oppdag regioner og byer",region:"Oppdag reisemål",destination:"Oppdag bydeler",city:"Oppdag bydeler",area:"Oppdag nærliggende steder",hotels:"Utvalgte overnattingssteder",experiences:"SKANDI-opplevelser",all:"Turer og aktiviteter"},
+ DA:{country:"Oplev regioner og byer",state:"Oplev regioner og byer",region:"Oplev destinationer",destination:"Oplev bydele",city:"Oplev bydele",area:"Oplev nærliggende steder",hotels:"Udvalgte overnatningssteder",experiences:"SKANDI-oplevelser",all:"Ture og aktiviteter"},
+ FI:{country:"Tutustu alueisiin ja kaupunkeihin",state:"Tutustu alueisiin ja kaupunkeihin",region:"Tutustu kohteisiin",destination:"Tutustu kaupunginosiin",city:"Tutustu kaupunginosiin",area:"Tutustu lähialueisiin",hotels:"Valikoidut majoituskohteet",experiences:"SKANDI-elämykset",all:"Retket ja aktiviteetit"}
+};
+function renderGuideModules(data,used){
+ const labels=guideModules[settings.language]||guideModules.EN;
+ $("regionsTitle").textContent=labels[data.level]||t("country.section.stay");
+ $("countrySelectedTitle").textContent=labels.hotels;$("countryExperienceTitle").textContent=labels.experiences;
+ $("countryAllHotels").textContent=t("country.hotels");$("countryAllHotels").dataset.nav=data.paths?.hotels||"";
+ $("countryAllExperiences").textContent=labels.all;$("countryAllExperiences").dataset.nav=routes.tours||"/tours-activities";
+ const card=(item,action)=>{
+   const image=imageUrl(item.image),photo=image&&!used.has(image)?image:"";if(photo)used.add(photo);
+   return `<article class="sj-card country-product-card">${photo?`<img class="sj-card-img" src="${esc(photo)}" alt="" loading="lazy">`:""}<div class="region-content"><h3>${esc(item.name)}</h3>${item.summary?`<p>${esc(shortCopy(item.summary,180))}</p>`:""}${action?`<button type="button" class="sj-button" data-nav="${esc(item.path)}">${esc(t("country.read"))}</button>`:""}</div></article>`;
+ };
+ $("countrySelectedHotelGrid").innerHTML=(data.selectedHotels||[]).filter(h=>h.name&&h.path).map(h=>card(h,true)).join("");
+ $("countrySelectedHotels").hidden=!$("countrySelectedHotelGrid").children.length;
+ $("countryExperienceGrid").innerHTML=(data.experiences||[]).filter(x=>x.name).map(x=>card(x,false)).join("");
+ $("countryExperiences").hidden=!$("countryExperienceGrid").children.length;
+}
 function renderPage(data) {
   page=data;
   $("countryMain").hidden=false;
@@ -121,6 +143,7 @@ function renderPage(data) {
   const hero=imageUrl(data.hero?.images?.[0]);
   $("countryVisual").hidden=!hero;
   if(hero)$("hero1").src=hero;else $("hero1").removeAttribute("src");
+  const usedImages=new Set(hero?[hero]:[]);
 
   $("facts").innerHTML=(data.facts||[]).slice(0,6).map(fact=>
     `<div class="fact"><div class="fact-label">${esc(fact.labelKey?t(fact.labelKey,fact.label):fact.label||fact.key)}</div><div class="fact-value">${esc(fact.value)}</div></div>`
@@ -135,7 +158,7 @@ function renderPage(data) {
   $("countryAbout").hidden=!["facts","introCopy","signatureCopy","storyGrid"].some(id=>$(id).children.length);
   $("regions").hidden=!data.regions?.length;
   $("regionGrid").innerHTML=(data.regions||[]).map(place=>{
-    const image=imageUrl(place.image),copy=shortCopy(place.description,180);
+    const candidate=imageUrl(place.image),image=candidate&&!usedImages.has(candidate)?candidate:"",copy=shortCopy(place.description,180);if(image)usedImages.add(image);
     const description=/^(?:Explore|Discover) .+ with SKANDI Travels[.!]?$/i.test(copy)?"":copy;
     return `<article class="sj-card region-card">${image?`<img class="sj-card-img" src="${esc(image)}" alt="" loading="lazy">`:""}<div class="region-content">
       <h3>${esc(place.name)}</h3>${description?`<p>${esc(description)}</p>`:""}
@@ -143,6 +166,7 @@ function renderPage(data) {
       ${place.hotelsPath&&place.hotelCount!==0?`<button class="sj-button" data-nav="${esc(place.hotelsPath)}" type="button" aria-label="${esc(t("country.hotels")+" · "+place.name)}">${esc(t("country.hotels"))}</button>`:""}</div>
     </div></article>`;
   }).join("");
+  renderGuideModules(data,usedImages);
   renderArrivalGuides(data.arrivalAirports);
   $("dealsTitle").textContent=token(t("country.demo.hero"),{country:data.name});
   $("weatherCopy").textContent=data.weather||"";
@@ -152,7 +176,7 @@ function renderPage(data) {
     `<article class="sj-card info-card"><h3>${esc(item.title)}</h3>${item.summary?`<p>${esc(item.summary)}</p>`:""}${item.path?`<button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.read"))}</button>`:""}</article>`
   ).join("");
   $("inspireGrid").innerHTML=(data.inspiration||[]).map(item=>{
-    const image=imageUrl(item.image);
+    const candidate=imageUrl(item.image),image=candidate&&!usedImages.has(candidate)?candidate:"";if(image)usedImages.add(image);
     return `<article class="sj-card inspire-card">${image?`<img class="sj-card-img" src="${esc(image)}" alt="" loading="lazy">`:""}<div class="inspire-body"><h3>${esc(item.title)}</h3>${item.path?`<button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.read"))}</button>`:""}</div></article>`;
   }).join("");
   $("airlineGrid").innerHTML=(data.airlines||[]).map(item=>
