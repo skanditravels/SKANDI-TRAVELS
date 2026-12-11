@@ -1851,13 +1851,15 @@ function InventoryTravelInfoRendererPreview({draft,language,device}){
 function AirlineFidsPreview({record,media}){
   const [device,setDevice]=useState("desktop"),[direction,setDirection]=useState("departures");
   const board=useRef(null),arrivals=direction==="arrivals";
+  const airportFids=window.SKANDI_AIRPORT_FIDS;
   const assigned=mediaInSlot(media,["FIDS_LOGO"]),regular=mediaInSlot(media,["LOGO","THUMBNAIL","ICON"]);
   const code=text(record.details?.iataCode||record.details?.iata||record.code).trim().toUpperCase();
   const name=record.name||code||"Airline";
   const fidsUrl=safeUrl(assigned?.url),logo=safeUrl(regular?.url);
-  const labels=airportFids.labels("EN",arrivals);
-  const markup=airportFids.carrier({code,name,fidsLogo:fidsUrl,logo,color:record.details?.primaryColor});
-  useEffect(()=>{if(board.current)airportFids.bindCarrierImages(board.current)},[markup]);
+  const labels=airportFids?.labels("EN",arrivals)||{};
+  const markup=airportFids?.carrier({code,name,fidsLogo:fidsUrl,logo,color:record.details?.primaryColor});
+  useEffect(()=>{if(board.current&&airportFids)airportFids.bindCarrierImages(board.current)},[markup]);
+  if(!airportFids)return html`<div className="notice warn">FIDS preview renderer is unavailable. Reload Inventory Control.</div>`;
   const examples=[{time:"09:35",place:"STOCKHOLM/ARN",flight:(code||"XX")+"123",codeshare:"—",terminal:"5",remarks:arrivals?"LANDED":"BOARDING",facility:arrivals?"4":"F26",tone:arrivals?"flap-ok":"flap-warn"},{time:"11:20",place:"LONDON/LHR",flight:(code||"XX")+"456",codeshare:"—",terminal:"2",remarks:arrivals?"ON TIME":"DELAYED 11:45",facility:arrivals?"7":"B12",tone:arrivals?"flap-ok":"flap-warn"}];
   return html`<section className="card panel ic-fids-preview"><div className="paneltitle">FIDS screen preview</div>
     <p className="sub">Illustrative flights only — not live flight information. This preview uses the current unsaved media selection and the shared customer board stylesheet.</p>
