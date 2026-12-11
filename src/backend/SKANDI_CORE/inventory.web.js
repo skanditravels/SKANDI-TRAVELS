@@ -57,6 +57,7 @@ import {
 
 import {
   listAssetsCore,
+  getAssetDetailsCore,
   checkAssetDuplicateCore,
   prepareAssetUploadCore,
   finalizeAssetUploadCore,
@@ -185,6 +186,8 @@ const ACTIONS = Object.freeze({
 
   INVENTORY_ASSET_LIST:
     action("INVENTORY_ASSET_LIST_RESULT", listAssetsCore),
+  INVENTORY_ASSET_DETAILS:
+    action("INVENTORY_ASSET_DETAILS_RESULT", getAssetDetailsCore),
   INVENTORY_ASSET_CHECK_DUPLICATE:
     action("INVENTORY_ASSET_DUPLICATE_RESULT", checkAssetDuplicateCore),
   INVENTORY_ASSET_PREPARE_UPLOAD:
