@@ -66,6 +66,13 @@ export const EDITORIAL_PAGE_CATALOG = Object.freeze([
   ]),
   page("home", "Home", SITE_MAP.home, "PUBLIC_PRESENTATION", [
     section("home-hero", "Hero", [field("home-hero-title","Headline"),field("home-hero-intro","Intro","LONG_TEXT")], [Object.freeze({id:"home-hero",label:"Home hero photo"})]),
+    section("home-offers", "Featured packages", [field("home-offers-title","Headline"),field("home-offers-copy","Intro","LONG_TEXT")]),
+    section("home-destination-discovery", "Destination discovery", [field("home-discovery-title","Headline"),field("home-discovery-copy","Intro","LONG_TEXT")]),
+    section("home-hotels", "Handpicked hotels", [field("home-hotels-title","Headline"),field("home-hotels-copy","Intro","LONG_TEXT")]),
+    section("home-experiences", "Tours and local experiences", [field("home-experiences-title","Headline"),field("home-experiences-copy","Intro","LONG_TEXT")]),
+    section("home-extras", "Travel extras", [field("home-extras-title","Headline")]),
+    section("home-club", "SKANDI Club", [field("home-club-title","Headline"),field("home-club-copy","Intro","LONG_TEXT")]),
+    section("home-travel-info", "Travel information", [field("home-travel-info-title","Headline")]),
     section("home-services", "Travel services", [field("home-select-copy","Select description","LONG_TEXT"),field("home-signature-copy","Signature description","LONG_TEXT"),field("home-excelsior-copy","Excelsior description","LONG_TEXT"),field("home-collection-copy","Collection description","LONG_TEXT")])
   ], { presentationRuntime:true }),
   page("search", "Search", SITE_MAP.search, "PUBLIC_PRESENTATION", [
