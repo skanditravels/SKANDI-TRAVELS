@@ -180,6 +180,7 @@ async function publicTiqetsDetail(activity,input){
       description:result.description||product.tagline,included:lines(product.included||info.included),notIncluded:lines(product.excluded||info.excluded),
       importantInformation:[info.must_know,info.good_to_know,info.pre_purchase,info.usage].filter(Boolean).join("\n"),cancellation:product.cancellation?.policy?product.cancellation.policy.replaceAll("_"," ")+(product.cancellation.window!=null?" · "+product.cancellation.window+" h":""):"",
       languages:product.guideLanguages?.length?product.guideLanguages.map(v=>v.toUpperCase()):result.languages,
+      supplierImages:result.images.length?[]:arr(product.images).filter(x=>url(x.url)).map(x=>({url:x.url,altText:x.altText,credit:x.credit})),
       supplierVariants:arr(product.variants).map(v=>({id:v.id,label:v.label,description:v.description,addon:v.addon,ageFrom:v.ageFrom,ageTo:v.ageTo})),
       exhibitions:arr(product.exhibitions)};
   }catch(_){return result;}
