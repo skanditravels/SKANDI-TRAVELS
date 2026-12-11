@@ -2432,6 +2432,9 @@ const HOME_PLANNING_COPY = {
 });
 
 const HOME_COMMERCIAL_COPY={
+  budgetTitle:["Plan around your budget","Planera utifrån din budget","Planlegg etter budsjettet ditt","Planlæg efter dit budget","Suunnittele budjettisi mukaan"],
+  budgetCopy:["Set a maximum total for your flight and hotel search. Compare available trips using the same travelers and dates.","Ange ett maxbelopp för flyg och hotell. Jämför resor med samma resenärer och datum.","Sett en makspris for fly og hotell. Sammenlign reiser med samme reisende og datoer.","Angiv en makspris for fly og hotel. Sammenlign rejser med samme rejsende og datoer.","Aseta lennon ja hotellin enimmäishinta. Vertaa matkoja samoilla matkustajilla ja päivillä."],
+  useBudget:["Search within budget","Sök inom budget","Søk innenfor budsjett","Søg inden for budget","Hae budjetin rajoissa"],
   flightStatus:["Flight status","Flygstatus","Flystatus","Flystatus","Lennon tila"],
   support:["Travel support","Resesupport","Reisehjelp","Rejsehjælp","Matkatuki"],
   offers:["Featured packages","Utvalda paketresor","Utvalgte pakkereiser","Udvalgte pakkerejser","Valikoidut pakettimatkat"],
@@ -3359,7 +3362,7 @@ function renderDiscovery() {
   const recent=state.planning.recent;
   const used={ids:new Set(),names:new Set(),images:new Set()};
   const voyKey=imageIdentity(homeImage(state.voyStory?.image));if(voyKey)used.images.add(voyKey);
-  const heroSlot=(state.presentation?.mediaSlots||[]).find(slot=>slot.slotId==="home-hero");
+  const heroSlot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(slot=>slot.slotId==="home-hero");
   const heroKey=imageIdentity(homeImage(heroSlot?.assetUrl));if(heroKey)used.images.add(heroKey);
   for(const item of [...state.destinations,...state.hotels,...state.offers]){
     const category=String(item.entityType||item.type||"").toUpperCase();
@@ -3377,7 +3380,8 @@ function renderDiscovery() {
   if(!tiers.includes(state.hotelFacet))state.hotelFacet="";
   homeFilterButtons($("home-hotel-filters"),[["",copy("all")],...tiers.map(tier=>[tier,"SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()])],state.hotelFacet,key=>state.hotelFacet=key);
   const hotelCount=renderCommercialCards($("home-hotels-grid"),hotelCards.filter(c=>!state.hotelFacet||c.item.collectionTier===state.hotelFacet),"HOTEL",used,6);
-  $("home-hotels").hidden=!hotelCount;
+  $("home-hotels").hidden=!hotelCards.length;
+  if(hotelCards.length&&!hotelCount)$("home-hotels-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
 
   const section=$("mixed-section"),grid=$("mixed-feed"),group=section.querySelector(".home-section-head .home-facets");
   const geo=["CITY","DESTINATION","AREA","COUNTRY"].filter(key=>groups.get(key).length);
@@ -3516,8 +3520,10 @@ function renderPlanning() {
 }
 
 function setPackageBudget(amount, currency) {
-  state.packageBudget = Number(amount) > 0 && currency === SKANDI_USER_SETTINGS.currency
+  state.packageBudget = Number.isFinite(Number(amount)) && Number(amount) > 0 && Number(amount)<=100000000 && currency === SKANDI_USER_SETTINGS.currency
     ? {maxTripTotal:Number(amount), budgetCurrency:currency} : null;
+  if ($("home-budget-currency")) $("home-budget-currency").textContent = SKANDI_USER_SETTINGS.currency;
+  if ($("home-budget-amount")) $("home-budget-amount").value = state.packageBudget?.maxTripTotal || "";
   $("package-budget-note").hidden = !state.packageBudget;
   $("package-budget-value").textContent = state.packageBudget ?
     skandiTranslate("home.plan.budget")+" · "+formatCurrencyAmount(amount,currency) : "";
@@ -3829,6 +3835,13 @@ function boot(){
     }
   });
   $("package-budget-clear").onclick=()=>setPackageBudget();
+  $("home-budget-currency").textContent=SKANDI_USER_SETTINGS.currency;
+  $("home-budget-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    if(!event.currentTarget.reportValidity())return;
+    setPackageBudget($("home-budget-amount").value,SKANDI_USER_SETTINGS.currency);
+    if(state.packageBudget){focusSearchTab("holidays");$("hol-from-search")?.focus({preventScroll:true});}
+  });
   $("home-collection-action").onclick=()=>navigateRoute("skandiCollection");
   $("home-voy-image").addEventListener("error",event=>{event.currentTarget.hidden=true;});
   window.addEventListener("pageshow",event=>{
