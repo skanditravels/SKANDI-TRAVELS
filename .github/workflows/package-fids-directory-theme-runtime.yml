@@ -1,0 +1,51 @@
+name: FIDS directory and theme logo Wix runtime
+on:
+  push:
+    branches: [delivery/fids-directory-theme-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 870f79ceaf35e620465bdd0e0a13cc3d036b7282
+          persist-credentials: false
+      - name: Package synchronized runtime files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/bookingMapper.js src/backend/SKANDI_CORE/flightStatus.js src/backend/SKANDI_CORE/inventory.js src/backend/SKANDI_CORE/inventory.web.js src/backend/SKANDI_CORE/publicContentInventoryProjection.js src/backend/SKANDI_CORE/travelReference.js src/public/inventoryMedia.js; do
+            test -s "$f"
+            node --input-type=module --check < "$f"
+            install -D "$f" "wix-runtime/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI Wix runtime — FIDS Airline Directory and logo variants
+          
+          Source: 870f79ceaf35e620465bdd0e0a13cc3d036b7282 (PR 216).
+          
+          Replace the six complete backend files in backend/SKANDI_CORE/ and
+          inventoryMedia.js in public/. Save them together; the flightStatus
+          import must match the projection export, and inventory.web.js must
+          match inventory.js. Existing tiqetsClient.js must already be present
+          from PR 212; this package does not change it.
+          
+          Supabase migrations 20261211190035 and 20261211190805 were applied;
+          do not reapply them manually. Existing page controllers, component
+          IDs and universal receivers are unchanged. Once the website builder
+          has successfully published the generated GitHub dist, use Wix Preview
+          with authorized staff to verify Inventory Control opens, supplier
+          lookup works, import one airline only when desired, set artwork
+          and check both FIDS screens and light/dark display. Publish Wix only
+          after these checks. No credentials are included.
+          EOF
+          find wix-runtime -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-FIDS-Directory-Theme-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
