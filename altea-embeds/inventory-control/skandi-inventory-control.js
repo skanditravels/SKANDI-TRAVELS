@@ -2431,8 +2431,9 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
     if(!selected.length||working)return;
     setWorking(true);setReport([]);setError("");
     try{
-      const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:selected});
-      setReport(result.results||[]);setSelected([]);
+      const outcomes=[];
+      for(let offset=0;offset<selected.length;offset+=4){const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:selected.slice(offset,offset+4)});outcomes.push(...(result.results||[]));setReport([...outcomes]);}
+      setSelected([]);
       await load();
       const refreshed=await request("INVENTORY_FIDS_SEARCH",{query});setFound(refreshed.items||[]);
     }catch(e){setError(employeeErrorMessage(e.message,"Import failed. Review the directory before retrying."))}finally{setWorking(false)}
@@ -2441,7 +2442,9 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
     if(!edit||working)return;
     setWorking(true);setError("");
     try{
-      await request("INVENTORY_FIDS_SAVE",{id:edit.id,updatedAt:edit.updated_at,icaoCode:edit.icao_code||"",active:edit.active,logoLightAssetId:edit.logoLight?.id||"",logoDarkAssetId:edit.logoDark?.id||"",fidsLogoAssetId:edit.fidsLogo?.id||""});
+      const payload={id:edit.id,updatedAt:edit.updated_at,icaoCode:edit.icao_code||"",active:edit.active};
+      for(const key of ["logoLight","logoDark","fidsLogo"])if(edit.changedArtwork?.[key])payload[key+"AssetId"]=edit[key]?.id||"";
+      await request("INVENTORY_FIDS_SAVE",payload);
       setEdit(null);await load();setToast("FIDS airline saved.");
     }catch(e){setToast(e.message,true)}finally{setWorking(false)}
   }
@@ -2474,9 +2477,9 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
       <div className="formgrid"><${Field} label="Internal code" value=${edit.code} disabled=${true}/><${Field} label="IATA" value=${edit.iata_code} disabled=${true}/><${Field} label="ICAO (verified)" value=${edit.icao_code||""} onChange=${v=>setEdit(old=>({...old,icao_code:v.toUpperCase()}))}/><label className="field"><span>Active in FIDS</span><input type="checkbox" checked=${edit.active} onChange=${e=>setEdit(old=>({...old,active:e.target.checked}))}/></label></div>
       <p>Supplier reference: ${edit.source_reference} · Last sync: ${edit.synced_at}</p>
       <div className="smartobject"><b>Standard supplier logo</b>${edit.supplier_logo_url?html`<img className="fids-directory-preview" src=${edit.supplier_logo_url} alt="Supplier logo"/>`:html`<small>Not supplied</small>`}</div>
-      <div className="formgrid">${options.map(([key,label])=>html`<div className="smartobject" key=${key}><b>${label}</b><div className=${"fids-logo-preview "+(key==="logoDark"?"dark":"light")}>${edit[key]?.publicUrl?html`<img src=${edit[key].publicUrl} alt=${label}/>`:html`<span>${edit.iata_code} · Not assigned</span>`}</div><div className="toolbar"><button className="btn small" onClick=${()=>setPicker(key)}>Choose asset</button>${edit[key]?html`<button className="btn small" onClick=${()=>setEdit(old=>({...old,[key]:null}))}>Remove</button>`:null}</div></div>`)}</div>
+      <div className="formgrid">${options.map(([key,label])=>html`<div className="smartobject" key=${key}><b>${label}</b><div className=${"fids-logo-preview "+(key==="logoDark"?"dark":"light")}>${edit[key]?.publicUrl?html`<img src=${edit[key].publicUrl} alt=${label}/>`:html`<span>${edit.iata_code} · Not assigned</span>`}</div><div className="toolbar"><button className="btn small" onClick=${()=>setPicker(key)}>Choose asset</button>${edit[key]?html`<button className="btn small" onClick=${()=>setEdit(old=>({...old,[key]:null,changedArtwork:{...old.changedArtwork,[key]:true}}))}>Remove</button>`:null}</div></div>`)}</div>
     </${Modal}>`:null}
-    ${picker&&edit?html`<${AssetLibraryModal} context=${{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:"AIRLINES",libraryFolder:edit.airline_name,category:picker==="fidsLogo"?"FIDS_LOGO":picker==="logoDark"?"LOGO_DARK":"LOGO_LIGHT",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:"FIDS_AIRLINE",contextRecordId:edit.id,fieldName:picker,role:picker}} onClose=${()=>setPicker(null)} onSelect=${asset=>{const value=Array.isArray(asset)?asset[0]:asset;if(value?.id)setEdit(old=>({...old,[picker]:value}));setPicker(null)}} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${picker&&edit?html`<${AssetLibraryModal} context=${{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:"AIRLINES",libraryFolder:edit.airline_name,category:picker==="fidsLogo"?"FIDS_LOGO":picker==="logoDark"?"LOGO_DARK":"LOGO_LIGHT",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:"FIDS_AIRLINE",contextRecordId:edit.id,fieldName:picker,role:picker}} onClose=${()=>setPicker(null)} onSelect=${asset=>{const value=Array.isArray(asset)?asset[0]:asset;if(value?.id)setEdit(old=>({...old,[picker]:value,changedArtwork:{...old.changedArtwork,[picker]:true}}));setPicker(null)}} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`;
 }
 
