@@ -8,7 +8,7 @@ import { secrets } from "wix-secrets-backend.v2";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { SkandiError } from "backend/SKANDI_CORE/platformErrors";
 import { text, upper, lower, record, safeNumber } from "backend/SKANDI_CORE/platformValidation";
-import { getPublishedAirlineBrandsCore } from "backend/SKANDI_CORE/publicContentInventoryProjection";
+import { getFidsAirlineBrandsCore } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 import { getSwedaviaFlightBoardCore, swedaviaAirportIata, swedaviaFlightDateWindow, swedaviaLocalDate } from "backend/SKANDI_CORE/swedaviaAirports";
 import { inventoryCardImage, referenceInventoryBrand } from "public/inventoryMedia";
 
@@ -327,18 +327,24 @@ async function applyFlightCities(items=[]) {
   }catch(_){return items;}finally{if(timer)clearTimeout(timer);}
 }
 async function applyAirlineBranding(items = []) {
-  const directory = await getPublishedAirlineBrandsCore();
+  const directory = await getFidsAirlineBrandsCore();
   if (!directory.size) return items;
 
   return items.map(item => {
     const marketingIata = cleanCode(item?.airlineIata, 4);
     const operatingIata = cleanCode(item?.operatingAirlineIata, 4);
-    const marketingBrand = directory.get(marketingIata);
-    const operatingBrand = directory.get(operatingIata);
+    const marketingBrand = directory.get(marketingIata) || directory.get(cleanCode(item?.airlineIcao, 4));
+    const operatingBrand = directory.get(operatingIata) || directory.get(cleanCode(item?.operatingAirlineIcao, 4));
     const airlineLogoUrl = marketingBrand?.logoUrl || text(item?.airlineLogoUrl, 3000);
     const operatingAirlineLogoUrl = operatingBrand?.logoUrl || text(item?.operatingAirlineLogoUrl, 3000);
     return {
       ...item,
+      ...(marketingBrand?.name ? { airlineName: marketingBrand.name } : {}),
+      ...(operatingBrand?.name ? { operatingAirlineName: operatingBrand.name } : {}),
+      ...(marketingBrand?.logoLightUrl ? { airlineLogoLightUrl: marketingBrand.logoLightUrl } : {}),
+      ...(marketingBrand?.logoDarkUrl ? { airlineLogoDarkUrl: marketingBrand.logoDarkUrl } : {}),
+      ...(operatingBrand?.logoLightUrl ? { operatingAirlineLogoLightUrl: operatingBrand.logoLightUrl } : {}),
+      ...(operatingBrand?.logoDarkUrl ? { operatingAirlineLogoDarkUrl: operatingBrand.logoDarkUrl } : {}),
       ...(marketingBrand?.fidsLogoUrl ? { airlineFidsLogoUrl: marketingBrand.fidsLogoUrl } : {}),
       ...(operatingBrand?.fidsLogoUrl ? { operatingAirlineFidsLogoUrl: operatingBrand.fidsLogoUrl } : {}),
       ...(marketingBrand?.brandfetchLogoUrl ? { airlineBrandfetchLogoUrl: marketingBrand.brandfetchLogoUrl } : {}),
@@ -476,7 +482,7 @@ function publicAirport(row = {}) {
     city: text(row.locationCity, 180), country: text(row.country, 120), timezone: text(row.timezone, 80) || "UTC",
     summary: text(row.summary || en.shortDescription || row.information || row.body, 3000), information: text(row.information, 5000),
     distanceToCityCenterKm: Number.isFinite(Number(row.distanceToCityCenterKm)) ? Number(row.distanceToCityCenterKm) : null,
-    website: text(row.website, 2000), contactUrl: text(row.contactUrl, 2000), logoUrl: referenceInventoryBrand(row).logoUrl,
+    website: text(row.website, 2000), contactUrl: text(row.contactUrl, 2000), logoUrl: referenceInventoryBrand(row).logoUrl, logoLightUrl: referenceInventoryBrand(row).logoLightUrl || "", logoDarkUrl: referenceInventoryBrand(row).logoDarkUrl || "",
     heroImageUrl: text(row.heroImageUrl || row.image_url || hero.url, 2000), primaryColor: text(row.primaryColor, 20), accentColor: text(row.accentColor, 20),
     quickFacts, terminals, transport, lounges, foodDrinks, airportHotel, destinationAds, lostFound, lastReviewed: text(row.lastReviewed, 80)
   };
@@ -484,7 +490,7 @@ function publicAirport(row = {}) {
 function publicDirectoryAirport(row = {}) {
   return {
     iata: cleanIata(row.iata), icao: cleanCode(row.icao, 8), title: text(row.title, 240), city: text(row.locationCity, 180),
-    country: text(row.country, 120), timezone: text(row.timezone, 80) || "UTC", logoUrl: referenceInventoryBrand(row).thumbnailUrl
+    country: text(row.country, 120), timezone: text(row.timezone, 80) || "UTC", logoUrl: referenceInventoryBrand(row).logoUrl, logoLightUrl: referenceInventoryBrand(row).logoLightUrl || "", logoDarkUrl: referenceInventoryBrand(row).logoDarkUrl || ""
   };
 }
 async function readPublishedAirports() {
