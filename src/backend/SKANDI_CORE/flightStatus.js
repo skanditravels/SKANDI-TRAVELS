@@ -318,7 +318,7 @@ const duffelPlacePending = new Map();
 let activePlaceRequests=0;
 function usablePlaceName(value,code){
   const name=text(value,300).trim();
-  return name&&name.toUpperCase()!==code&&!/^[A-Z0-9]{3,4}$/.test(name)?name:"";
+  return name&&name.toUpperCase()!==code?name:"";
 }
 async function resolveDuffelAirportPlace(code){
   if(!/^[A-Z]{3}$/.test(code))return null;
@@ -366,7 +366,7 @@ async function applyFlightCities(items=[]){
   let timer;
   const resolved=new Map();
   const deadline=Date.now()+3000;
-  const queue=[...missing];
+  const queue=missing.filter(code=>{const hit=duffelPlaceCache.get(code);if(hit?.expiresAt>Date.now()){if(hit.value)resolved.set(code,hit.value);return false;}return true;});
   const workers=Array.from({length:Math.min(6,queue.length)},async()=>{
     while(queue.length&&Date.now()<deadline){
       const code=queue.shift();
