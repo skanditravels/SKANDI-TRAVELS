@@ -120,6 +120,7 @@ function normalizeAirline(raw = {}) {
     id: clean(raw.id, 180),
     name: clean(raw.name, 300),
     iataCode: upper(raw.iata_code, 2) || null,
+    icaoCode: /^[A-Z]{3}$/.test(upper(raw.icao_code,8)) ? upper(raw.icao_code,8) : null,
     conditionsOfCarriageUrl: clean(raw.conditions_of_carriage_url, 3000) || null,
     logoLockupUrl: clean(raw.logo_lockup_url, 3000) || null,
     logoSymbolUrl: clean(raw.logo_symbol_url, 3000) || null
