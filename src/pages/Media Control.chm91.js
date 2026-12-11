@@ -207,6 +207,7 @@ $w.onReady(function () {
       if (type === "MEDIA_CONTROL_ACCESS_URL") { const result = await assetAction("GET_ACCESS_URL", payload); send("MEDIA_CONTROL_ACCESS_URL_RESULT", { ...result, assetId:payload.assetId || "", purpose:payload.purpose || "open" }); return; }
       if (type === "MEDIA_CONTROL_REGISTER_USAGE") { send("MEDIA_CONTROL_USAGE_REGISTERED", await assetAction("REGISTER_USAGE", payload)); return; }
       if (type === "MEDIA_CONTROL_ARCHIVE") { send("MEDIA_CONTROL_ARCHIVED", await assetAction("ARCHIVE_ASSET", payload)); return; }
+      if (type === "MEDIA_CONTROL_ASSET_DETAILS") { send("MEDIA_CONTROL_ASSET_DETAILS_RESULT", { ...(await assetAction("GET_ASSET_DETAILS", payload)), requestId:payload.requestId || "" }); return; }
       if (type === "MEDIA_CONTROL_ORGANIZE") { send("MEDIA_CONTROL_ORGANIZED", { ...(await assetAction("ORGANIZE_ASSETS", payload)), requestId:payload.requestId || "" }); return; }
 
       if (type === "VOY_MEDIA_LIBRARY_REQUEST" || type === "VOY_ASSET_UPLOAD_OPEN_REQUEST") { await media(payload); return; }
