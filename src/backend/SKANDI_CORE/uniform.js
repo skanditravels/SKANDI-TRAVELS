@@ -45,7 +45,8 @@ const TABLE = Object.freeze({
   policies: "uniform_policies",
   acknowledgements: "uniform_policy_acknowledgements",
   audit: "uniform_audit",
-  agents: "agent_users"
+  agents: "agent_users",
+  jobRoles: "org_job_roles"
 });
 
 const CLOSED_ORDER_STATES = new Set(["COMPLETED", "REJECTED", "CANCELLED", "RETURNED"]);
@@ -513,6 +514,23 @@ function eligibleForProfile(item = {}, profile = {}) {
     dimensionAllows(item.available_bases || item.availableBases, baseCandidates(profile));
 }
 
+// Viewing the administrative catalog never grants an employee entitlement.
+function isEmployeeCatalogVisible(item = {}) {
+  return item.active !== false && !["HIDDEN","ARCHIVED","DELETED","RETIRED"].includes(upper(item.stockStatus,80));
+}
+function employeeCatalogForSession(catalog, profile, orders, session) {
+  const canPreview = hasUniformControlAccessCore(session);
+  const visible = catalog.filter(isEmployeeCatalogVisible);
+  const items = visible.map(item => {
+    const orderEligible=eligibleForProfile(item,profile);
+    return {...item,orderEligible,...replacementState(item,orders,visible)};
+  }).filter(item=>item.orderEligible||canPreview);
+  return {
+    catalog:items,
+    catalogAccess:{adminPreview:canPreview,eligibleCount:items.filter(item=>item.orderEligible).length,visibleCount:items.length}
+  };
+}
+
 function styleKey(item = {}) {
   return upper(item.styleGroup || item.style_group || item.itemCode || item.item_code || item.id, 120);
 }
@@ -643,11 +661,18 @@ async function mutateWallet(wallet, deltas = {}, meta = {}, session) {
 }
 
 async function uniformEligibilityOptions() {
-  const rows = await select(TABLE.agents, {
-    select: "access_role,role_id,job_code,job_title,department_id,department_code,department,base_code,base,station",
-    limit: "5000"
-  }).catch(() => []);
+  const [rows, jobRoles] = await Promise.all([
+    select(TABLE.agents, {
+      select: "access_role,role_id,job_code,job_title,department_id,department_code,department,base_code,base,station",
+      limit: "5000"
+    }).catch(() => []),
+    select(TABLE.jobRoles,{select:"role_id,job_code,department_id,department_code",active:"eq.true",limit:"5000"})
+  ]);
   const roles = new Set(["ALL"]), departments = new Set(["ALL"]), bases = new Set(["ALL"]);
+  jobRoles.forEach(row=>{
+    [row.role_id,row.job_code].forEach(v=>{const x=upper(v,180).replace(/[\s-]+/g,"_");if(x)roles.add(x);});
+    [row.department_id,row.department_code].forEach(v=>{const x=upper(v,180).replace(/[\s-]+/g,"_");if(x)departments.add(x);});
+  });
   rows.forEach(row => {
     [row.access_role, row.role_id, row.job_code, row.job_title].forEach(v => { const x = upper(v, 180).replace(/[\s-]+/g, "_"); if (x) roles.add(x); });
     [row.department_id, row.department_code, row.department].forEach(v => { const x = upper(v, 180).replace(/[\s-]+/g, "_"); if (x) departments.add(x); });
@@ -1074,6 +1099,7 @@ export async function archiveUniformItemCore(input = {}) {
 export async function getUniformEmployeeBootstrapCore() {
   const session = await requireUniformSession();
   const profile = profileFromSession(session);
+  if (!isUuid(profile.agentUserId)) throw new SkandiError("UNIFORM_STAFF_ID_REQUIRED", "Staff identity is required.", { publicMessage:"Your staff identity could not be verified. Sign in again." });
   const [wallet, catalog, categoriesRaw, orders, policy] = await Promise.all([
     ensureWallet(session),
     loadCatalog({ includeInactive: false }),
@@ -1081,19 +1107,13 @@ export async function getUniformEmployeeBootstrapCore() {
     listOrders({ agentUserId: profile.agentUserId, limit: 300 }),
     latestPolicy()
   ]);
-  const eligibleCatalog = catalog
-    .filter(item => eligibleForProfile({
-      available_roles: item.availableRoles,
-      available_departments: item.availableDepartments,
-      available_bases: item.availableBases
-    }, profile))
-    .map(item => ({ ...item, ...replacementState(item, orders, catalog) }));
+  const employeeCatalog=employeeCatalogForSession(catalog,profile,orders,session);
   return {
     ok: true,
     version: UNIFORM_CORE_VERSION,
     profile,
     wallet: mapWallet(wallet || {}),
-    catalog: eligibleCatalog,
+    ...employeeCatalog,
     categories: categoriesRaw.map(mapCategory),
     orders,
     policy,
@@ -1104,6 +1124,7 @@ export async function getUniformEmployeeBootstrapCore() {
 export async function submitUniformEmployeeOrderCore(input = {}) {
   const session = await requireUniformSession();
   const profile = profileFromSession(session);
+  if (!isUuid(profile.agentUserId)) throw new SkandiError("UNIFORM_STAFF_ID_REQUIRED");
   const cart = arr(input.items);
   if (!cart.length) throw new SkandiError("UNIFORM_ORDER_EMPTY", "No Uniform items were selected.", { publicMessage: "Your Uniform bag is empty." });
   const [catalog, history] = await Promise.all([loadCatalog({ includeInactive: false }), listOrders({ agentUserId: profile.agentUserId, limit: 500 })]);
@@ -1114,8 +1135,8 @@ export async function submitUniformEmployeeOrderCore(input = {}) {
 
   for (const requested of cart) {
     const product = byId.get(text(requested.itemId || requested.id, 80)) || byCode.get(upper(requested.itemCode, 80));
-    if (!product || product.active === false || product.stockStatus === "ARCHIVED") throw new SkandiError("UNIFORM_SKU_NOT_FOUND", "Uniform item is unavailable.", { publicMessage: "One of the selected Uniform items is unavailable." });
-    if (!eligibleForProfile({ available_roles: product.availableRoles, available_departments: product.availableDepartments, available_bases: product.availableBases }, profile)) {
+    if (!product || !isEmployeeCatalogVisible(product)) throw new SkandiError("UNIFORM_SKU_NOT_FOUND", "Uniform item is unavailable.", { publicMessage: "One of the selected Uniform items is unavailable." });
+    if (!eligibleForProfile(product, profile)) {
       throw new SkandiError("EMPLOYEE_NOT_ELIGIBLE", "Employee is not eligible for this Uniform item.", { publicMessage: `You are not eligible for ${product.title}.` });
     }
     const replacement = replacementState(product, history, catalog);
