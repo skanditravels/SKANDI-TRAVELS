@@ -519,8 +519,8 @@ test('FIDS-specific artwork wins over Brandfetch and standard logo with full-ble
 
 test('FIDS airport selector switches the selected airport without requiring a date',t=>{
  const {w,get,open,messages,errors}=setup(t,{airports:[
-  {id:'ARN',title:'Stockholm Arlanda Airport',iata:'ARN',city:'Stockholm'},
-  {id:'JFK',title:'John F. Kennedy International Airport',iata:'JFK',city:'New York'}
+  {id:'ARN',title:'Stockholm Arlanda Airport',iata:'ARN',city:'Stockholm',logo:'https://assets.example/arn.svg'},
+  {id:'JFK',title:'John F. Kennedy International Airport',iata:'JFK',city:'New York',logo:'https://assets.example/jfk.svg'}
  ]});
  open('airports','Stockholm Arlanda Airport');
  get('[data-airport-tab="flight-info"]').click();
@@ -528,10 +528,13 @@ test('FIDS airport selector switches the selected airport without requiring a da
  const selector=get('.airport-fids-screen #tiFidsAirport');
  assert.ok(selector);
  assert.equal(selector.value,'ARN');
+ assert.equal(get('#tiFidsAirportBrand img').getAttribute('src'),'https://assets.example/arn.svg');
+ assert.ok(get('#tiFidsAirportBrand').previousElementSibling.classList.contains('airport-board-toggle'));
  assert.equal(get('.airport-fids-screen input[type="date"]'),null);
  selector.value='JFK';
  selector.dispatchEvent(new w.Event('change',{bubbles:true}));
  assert.equal(get('.airport-fids-screen #tiFidsAirport').value,'JFK');
+ assert.equal(get('#tiFidsAirportBrand img').getAttribute('src'),'https://assets.example/jfk.svg');
  assert.equal(get('.airport-fids-screen').dataset.fidsDirection,'arrivals');
  const request=messages.filter(x=>x.type==='TRAVEL_INFO_AIRPORT_FLIGHTS_REQUEST').at(-1);
  assert.equal(request.payload.iata,'JFK');
