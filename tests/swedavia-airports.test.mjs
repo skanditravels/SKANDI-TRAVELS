@@ -212,6 +212,7 @@ test('the canonical Flight Status board selects Swedavia for Swedish IATA and IC
       URLSearchParams, lower, record, safeNumber, text, upper, SkandiError, setTimeout, clearTimeout,
       elevate: method => method, secrets: { getSecretValue: async () => ({ value: 'airlabs-test-only' }) },
       getFidsAirlineBrandsCore: async () => new Map(),
+      searchDuffelPlacesCore: async () => ({items:[]}),
       swedaviaLocalDate: () => '2026-11-28',
       swedaviaFlightDateWindow: () => ({ today:'2026-11-28', latest:'2027-02-26' }),
       swedaviaAirportIata: airport => ({ ARN: 'ARN', ESSA: 'ARN', GOT: 'GOT' })[airport] || '',
@@ -343,4 +344,30 @@ test('Travel Info Wix requests the selected airport board date and rejects impos
   await send({...input,requestId:'airport-lookup-2',date:'2026-02-30'});
   assert.equal(calls.length,1);
   assert.equal(posts.at(-1).payload.status,'unavailable');
+});
+
+test('FIDS resolves missing destinations by exact Duffel airport code, including nested city results, and caches matches',async()=>{
+ const calls=[];
+ const run=vm.runInNewContext(
+  withoutImports(flightStatusSource).replace(/^export (?=(?:async )?function)/gm,'').replace(/^export \{ FLIGHT_STATUS_CORE_VERSION \};$/m,'')+'\n({cities:applyFlightCities});',
+  {URLSearchParams,lower,record,safeNumber,text,upper,SkandiError,setTimeout,clearTimeout,
+   elevate:method=>method,secrets:{getSecretValue:async()=>({value:'test-only'})},
+   searchDuffelPlacesCore:async({query})=>{
+    calls.push(query);
+    if(query==='LHR')return {items:[{placeType:'airport',iataCode:'LGW',cityName:'Wrong airport'},{placeType:'city',iataCode:'LON',name:'London',airports:[{iataCode:'LHR',name:'Heathrow Airport'}]}]};
+    if(query==='OSL')return {items:[{placeType:'airport',iataCode:'OSL',cityName:'Oslo',name:'Oslo Airport'}]};
+    if(query==='JFK')return {items:[{placeType:'airport',iataCode:'JFK',cityName:'New York',name:'John F Kennedy International Airport'}]};
+    return {items:[]};
+   },
+   fetch:async()=>Response.json({response:[]})
+  });
+ const rows=[{departure:{iata:'LHR',airport:'LHR'},arrival:{iata:'OSL',city:'OSL'}},{departure:{iata:'JFK'},arrival:{iata:'LHR'}}];
+ const first=await run.cities(rows);
+ assert.equal(first[0].departure.city,'London');
+ assert.equal(first[0].departure.airport,'Heathrow Airport');
+ assert.equal(first[0].arrival.city,'Oslo');
+ assert.equal(first[1].departure.city,'New York');
+ assert.equal(first[1].arrival.city,'London');
+ assert.equal(calls.length,3);
+ await run.cities(rows);assert.equal(calls.length,3);
 });
