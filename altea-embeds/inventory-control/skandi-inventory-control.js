@@ -1197,11 +1197,11 @@ function assetContextForAircraft(boot,aircraft,category,fieldName,subfolder=""){
   const airlineName=airline?.name||aircraft.airlineCode||"Unknown Airline";
   return{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:"AIRLINES",libraryFolder:airlineName,librarySubfolder:["Aircraft",aircraft.aircraftName||aircraft.aircraftCode||"Aircraft",subfolder].filter(Boolean).join(" / "),category,brand:"SKANDI",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:"AIRCRAFT",contextRecordId:aircraft.id||"",fieldName,role:category};
 }
-const ENTRY_IMAGE_ROLES=["PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO","MAP","ROOM","THUMBNAIL"];
+const ENTRY_IMAGE_ROLES=["PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO","LOGO_LIGHT","LOGO_DARK","MAP","ROOM","THUMBNAIL"];
 const BATCH_MIME={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif","image/gif":"gif","image/svg+xml":"svg",
   "application/pdf":"pdf","video/mp4":"mp4","video/webm":"webm","audio/mpeg":"mp3","audio/wav":"wav"};
 function entryRoleLabel(role){
-  return {FIDS_LOGO:"FIDS logo",OG:"Social share image",COMBINED_LOGO:"Combined logo",COMBINED_THUMBNAIL:"Combined thumbnail",GALLERY:"Gallery",DOCUMENT:"Documents",VIDEO:"Videos",AUDIO:"Audio"}[role]||prettyKey(role);
+  return {LOGO:"Standard logo (fallback)",LOGO_LIGHT:"Logo for light backgrounds",LOGO_DARK:"Logo for dark backgrounds",FIDS_LOGO:"FIDS logo",OG:"Social share image",COMBINED_LOGO:"Combined logo",COMBINED_THUMBNAIL:"Combined thumbnail",GALLERY:"Gallery",DOCUMENT:"Documents",VIDEO:"Videos",AUDIO:"Audio"}[role]||prettyKey(role);
 }
 function entryAssetName(record,role,file,digest){
   const slug=value=>text(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
@@ -1307,8 +1307,8 @@ function MediaPlacementInspector({record,media}){
   const [usage,setUsage]=useState({rows:[],loading:false,error:"",truncated:false});
   const active=media.filter(item=>item.active!==false&&item.mediaType==="IMAGE"&&item.url);
   const duplicates=inventoryMediaPlacementDuplicates(active);
-  const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG",...(["AIRLINE","AIRPORT"].includes(record.entityType)?["LOGO"]:[]),...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
-  const labels={PRIMARY:"Main property or guide image",HERO:"Page header",CARD:"Discovery and results cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Hotel room gallery",LOGO:"Guide and booking identity",FIDS_LOGO:"Flight information display · full-bleed artwork",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
+  const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG","LOGO","LOGO_LIGHT","LOGO_DARK",...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
+  const labels={PRIMARY:"Main property or guide image",HERO:"Page header",CARD:"Discovery and results cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Hotel room gallery",LOGO:"Standard fallback identity",LOGO_LIGHT:"Artwork for light backgrounds",LOGO_DARK:"Artwork for dark backgrounds",FIDS_LOGO:"Flight information display · full-bleed artwork",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
   const suggested={FIDS_LOGO:[480,120],HERO:[1200,600],CARD:[600,320],THUMBNAIL:[240,140],ROOM:[640,360],MOBILE:[480,640],OG:[1200,630]};
   const ids=[...new Set(active.map(item=>item.assetId).filter(Boolean))];
   async function checkUsage(){
@@ -1351,7 +1351,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
   const [role,setRole]=useState(onlyFids?"FIDS_LOGO":"GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
   const [progress,setProgress]=useState(""),[results,setResults]=useState([]),[picker,setPicker]=useState(null);
   const roles=onlyFids?["FIDS_LOGO"]:record.entityType==="AIRLINE"?[...ENTRY_IMAGE_ROLES,"FIDS_LOGO",...(record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])]:ENTRY_IMAGE_ROLES;
-  const rank=["LOGO","FIDS_LOGO","THUMBNAIL","COMBINED_LOGO","COMBINED_THUMBNAIL",...ENTRY_IMAGE_ROLES.filter(role=>!["LOGO","THUMBNAIL"].includes(role)),"DOCUMENT","VIDEO","AUDIO"];
+  const rank=["LOGO","LOGO_LIGHT","LOGO_DARK","FIDS_LOGO","THUMBNAIL","COMBINED_LOGO","COMBINED_THUMBNAIL",...ENTRY_IMAGE_ROLES.filter(role=>!["LOGO","THUMBNAIL"].includes(role)),"DOCUMENT","VIDEO","AUDIO"];
   const groups=new Map();
   media.forEach((item,index)=>{
     if(onlyFids&&item.role!=="FIDS_LOGO")return;
@@ -1415,6 +1415,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
       <label className="field">Files<input type="file" multiple disabled=${Boolean(progress)} accept=${Object.keys(BATCH_MIME).join(",")} onChange=${event=>{setFiles(Array.from(event.target.files||[]));event.target.value=""}}/><small>${files.length} selected</small></label>
       <${Field} label="File URLs" type="textarea" value=${links} onChange=${setLinks} disabled=${Boolean(progress)} help="One public HTTPS link per line."/>
     </div>
+    ${["LOGO_LIGHT","LOGO_DARK"].includes(role)?html`<p className="notice">Choose the original artwork intended for a ${role==="LOGO_DARK"?"dark":"light"} background. Keep the standard logo as fallback. Existing artwork is not recolored.</p>`:null}
     ${role==="FIDS_LOGO"?html`<p className="notice">Use opaque, wide artwork with the entire wordmark inside the center safe area. The image fills the display tile edge to edge; different screen widths may crop the edges. Start with 480 × 120 px (4:1) and check both previews before saving.</p>`:null}
     <div className="toolbar"><button type="button" className="btn primary" onClick=${uploadBatch} disabled=${Boolean(progress)||(!files.length&&!links.trim())}>${progress||"Add files and links"}</button>
     <button type="button" className="btn" onClick=${()=>setPicker({role,index:-1})} disabled=${Boolean(progress)}>Choose from Asset Library</button></div>
@@ -2412,7 +2413,74 @@ function BulkSupplierReconciliation({boot,setBusy,setToast}){
     ${reviews.length?html`<button className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Apply ${approved.length} approved refresh(es)</button>`:null}
   </div>`;
 }
-function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft,draftStore}){
+
+function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
+  const [rows,setRows]=useState([]),[mainCodes,setMainCodes]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
+  const [query,setQuery]=useState(initialQuery),[filter,setFilter]=useState(""),[found,setFound]=useState([]),[selected,setSelected]=useState([]),[searched,setSearched]=useState(false);
+  const [edit,setEdit]=useState(null),[picker,setPicker]=useState(null),[working,setWorking]=useState(false),[report,setReport]=useState([]);
+  async function load(){
+    setLoading(true);setError("");
+    try{const result=await request("INVENTORY_FIDS_LIST");setRows(result.rows||[]);setMainCodes(result.mainCodes||[])}catch(e){setError(employeeErrorMessage(e.message,"FIDS directory unavailable. Refresh to try again."))}finally{setLoading(false)}
+  }
+  async function search(term=query){
+    setWorking(true);setError("");setSelected([]);setReport([]);
+    try{const result=await request("INVENTORY_FIDS_SEARCH",{query:term});setFound(result.items||[]);setSearched(true)}catch(e){setError(employeeErrorMessage(e.message,"Supplier search unavailable."))}finally{setWorking(false)}
+  }
+  useEffect(()=>{load();if(initialQuery)search(initialQuery)},[]);
+  async function importSelected(){
+    if(!selected.length||working)return;
+    setWorking(true);setReport([]);setError("");
+    try{
+      const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:selected});
+      setReport(result.results||[]);setSelected([]);
+      await load();
+      const refreshed=await request("INVENTORY_FIDS_SEARCH",{query});setFound(refreshed.items||[]);
+    }catch(e){setError(employeeErrorMessage(e.message,"Import failed. Review the directory before retrying."))}finally{setWorking(false)}
+  }
+  async function save(){
+    if(!edit||working)return;
+    setWorking(true);setError("");
+    try{
+      await request("INVENTORY_FIDS_SAVE",{id:edit.id,updatedAt:edit.updated_at,icaoCode:edit.icao_code||"",active:edit.active,logoLightAssetId:edit.logoLight?.id||"",logoDarkAssetId:edit.logoDark?.id||"",fidsLogoAssetId:edit.fidsLogo?.id||""});
+      setEdit(null);await load();setToast("FIDS airline saved.");
+    }catch(e){setToast(e.message,true)}finally{setWorking(false)}
+  }
+  async function refresh(row){
+    setWorking(true);setError("");
+    try{await request("INVENTORY_FIDS_REFRESH",{id:row.id});await load();setToast("Supplier identity refreshed.")}catch(e){setToast(e.message,true)}finally{setWorking(false)}
+  }
+  const options=[["logoLight","Logo for light backgrounds"],["logoDark","Logo for dark backgrounds"],["fidsLogo","FIDS logo (manual artwork)"]];
+  const eligible=found.filter(item=>!item.main&&!item.exists),visible=rows.filter(row=>[row.airline_name,row.iata_code,row.icao_code,row.code].join(" ").toLowerCase().includes(filter.toLowerCase()));
+  return html`<div className="grid">
+    <div className="card panel">
+      <div className="paneltitle"><span>FIDS-only airline references</span><button className="btn" disabled=${loading||working} onClick=${load}>Refresh directory</button></div>
+      <p className="sub">These records supply airline identity and artwork to flight information displays only. Main airline inventory always takes precedence, including unpublished main records. Supplier logos and manually assigned FIDS artwork are separate.</p>
+      <div className="formgrid"><${Field} label="Filter directory" value=${filter} onChange=${setFilter}/></div>
+      ${error?html`<p role="alert" className="notice bad">${error}</p>`:null}
+      ${loading?html`<p role="status">Loading directory…</p>`:html`<div className="tablewrap"><table className="table"><thead><tr><th>Airline</th><th>Code</th><th>ICAO</th><th>FIDS artwork</th><th>Status</th><th></th></tr></thead><tbody>
+      ${visible.length?visible.map(row=>html`<tr key=${row.id}><td><div className="providerresult"><div className="providerlogo">${row.supplier_logo_url?html`<img src=${row.supplier_logo_url} alt=""/>`:html`<b>${row.iata_code}</b>`}</div><div><b>${row.airline_name}</b><div className="sub">${row.code}</div></div></div></td><td>${row.iata_code}</td><td>${row.icao_code||"Not supplied"}</td><td>${row.fidsLogo?.publicUrl?html`<img className="fids-directory-preview" src=${row.fidsLogo.publicUrl} alt="Assigned FIDS logo"/>`:"Standard logo fallback"}</td><td>${row.superseded?"Main inventory takes precedence":row.active?"Active":"Inactive"}</td><td><div className="provideractions"><button className="btn small" disabled=${working} onClick=${()=>setEdit({...row})}>Edit</button><button className="btn small" disabled=${working} onClick=${()=>refresh(row)}>Sync supplier</button></div></td></tr>`):html`<tr><td colSpan="6" className="empty">No matching FIDS-only references.</td></tr>`}
+      </tbody></table></div>`}
+    </div>
+    <div className="card panel">
+      <div className="paneltitle"><span>Add from supplier · Duffel</span></div>
+      <div className="formgrid"><${Field} label="Airline name or IATA" value=${query} onChange=${setQuery} help="Leave blank to browse the first 200 supplier airlines."/></div>
+      <div className="toolbar"><button className="btn primary" disabled=${working} onClick=${()=>search()}>Search supplier</button><button className="btn" disabled=${working||!eligible.length} onClick=${()=>setSelected(eligible.slice(0,20).map(item=>item.providerId))}>Select up to 20</button><button className="btn primary" disabled=${working||!selected.length} onClick=${importSelected}>Add selected to FIDS (${selected.length})</button></div>
+      ${working?html`<p role="status">Processing supplier request…</p>`:null}
+      ${report.length?html`<div className="notice" role="status">${report.map(item=>html`<div key=${item.providerId}>${item.iata||item.providerId} · ${prettyKey(item.status)}${item.code?" · "+item.code:""}</div>`)}</div>`:null}
+      ${searched?html`<div className="tablewrap"><table className="table"><thead><tr><th>Select</th><th>Airline</th><th>IATA</th><th>Status</th></tr></thead><tbody>${found.length?found.map(item=>html`<tr key=${item.providerId}><td><input type="checkbox" aria-label=${"Select "+item.name} disabled=${working||item.main||item.exists||(!selected.includes(item.providerId)&&selected.length>=20)} checked=${selected.includes(item.providerId)} onChange=${e=>setSelected(old=>e.target.checked?[...old,item.providerId]:old.filter(id=>id!==item.providerId))}/></td><td><div className="providerresult"><div className="providerlogo">${item.logo?html`<img src=${item.logo} alt=""/>`:html`<b>${item.iata}</b>`}</div><b>${item.name}</b></div></td><td>${item.iata}</td><td>${item.main?"Main inventory":item.exists?"Already in FIDS":"Available"}</td></tr>`):html`<tr><td colSpan="4">No results.</td></tr>`}</tbody></table></div>`:null}
+      <small>Supplier ICAO codes are not currently supplied by the Duffel adapter. Verify and enter the correct ICAO code after import.</small>
+    </div>
+    ${edit?html`<${Modal} title=${edit.airline_name+" · "+edit.iata_code} onClose=${()=>{if(!working)setEdit(null)}} actions=${html`<button className="btn" disabled=${working} onClick=${()=>setEdit(null)}>Cancel</button><button className="btn primary" disabled=${working} onClick=${save}>Save changes</button>`}>
+      <div className="formgrid"><${Field} label="Internal code" value=${edit.code} disabled=${true}/><${Field} label="IATA" value=${edit.iata_code} disabled=${true}/><${Field} label="ICAO (verified)" value=${edit.icao_code||""} onChange=${v=>setEdit(old=>({...old,icao_code:v.toUpperCase()}))}/><label className="field"><span>Active in FIDS</span><input type="checkbox" checked=${edit.active} onChange=${e=>setEdit(old=>({...old,active:e.target.checked}))}/></label></div>
+      <p>Supplier reference: ${edit.source_reference} · Last sync: ${edit.synced_at}</p>
+      <div className="smartobject"><b>Standard supplier logo</b>${edit.supplier_logo_url?html`<img className="fids-directory-preview" src=${edit.supplier_logo_url} alt="Supplier logo"/>`:html`<small>Not supplied</small>`}</div>
+      <div className="formgrid">${options.map(([key,label])=>html`<div className="smartobject" key=${key}><b>${label}</b><div className=${"fids-logo-preview "+(key==="logoDark"?"dark":"light")}>${edit[key]?.publicUrl?html`<img src=${edit[key].publicUrl} alt=${label}/>`:html`<span>${edit.iata_code} · Not assigned</span>`}</div><div className="toolbar"><button className="btn small" onClick=${()=>setPicker(key)}>Choose asset</button>${edit[key]?html`<button className="btn small" onClick=${()=>setEdit(old=>({...old,[key]:null}))}>Remove</button>`:null}</div></div>`)}</div>
+    </${Modal}>`:null}
+    ${picker&&edit?html`<${AssetLibraryModal} context=${{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:"AIRLINES",libraryFolder:edit.airline_name,category:picker==="fidsLogo"?"FIDS_LOGO":picker==="logoDark"?"LOGO_DARK":"LOGO_LIGHT",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:"FIDS_AIRLINE",contextRecordId:edit.id,fieldName:picker,role:picker}} onClose=${()=>setPicker(null)} onSelect=${asset=>{const value=Array.isArray(asset)?asset[0]:asset;if(value?.id)setEdit(old=>({...old,[picker]:value}));setPicker(null)}} setBusy=${setBusy} setToast=${setToast}/>`:null}
+  </div>`;
+}
+
+function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft,draftStore,openFidsDirectory}){
   const typeOptions=[["HOTEL","Hotels"],["AIRLINE","Airlines"],["AIRPORT","Airports"],["DESTINATION","Destinations / Cities"],["AIRCRAFT","Aircraft reference"],["PARTNER_TICKET","Tiqets attractions & tickets"]];
   const [mode,setMode]=useState("collection");
   const [resourceType,setResourceType]=useState(()=>typeOptions.some(([type])=>type===initialResource)?initialResource:"HOTEL");
@@ -2557,7 +2625,7 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
         ${resourceType==="HOTEL"?html`<div className="scopebox" style=${{marginTop:"10px"}}><div className="sectiontitle">Optional SKANDI geography</div><div className="formgrid"><div className="field"><label>Destination</label><select className="select" value=${destinationId} onChange=${e=>setDestinationId(e.target.value)}><option value="">Assign later</option>${destinations.map(r=>html`<option value=${r.id}>${r.code} · ${r.name}</option>`)}</select></div><div className="field"><label>Area</label><select className="select" value=${areaId} onChange=${e=>setAreaId(e.target.value)}><option value="">Assign later</option>${areas.map(r=>html`<option value=${r.id}>${r.code} · ${r.name}</option>`)}</select></div></div></div>`:null}
       </div>
       <div className="card panel"><div className="paneltitle"><span>Search results</span><span className="pill">${results.length}</span></div>
-        ${results.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Resource</th><th>Code</th><th>Supplier Reference</th><th>Status</th><th></th></tr></thead><tbody>${results.map(item=>html`<tr><td><div className="providerresult"><div className="providerlogo">${item.preview?.logoSymbolUrl?html`<img src=${item.preview.logoSymbolUrl}/>`:html`<b>${item.code||item.entityType.slice(0,3)}</b>`}</div><div><b>${item.name||"Unnamed resource"}</b><div className="sub">${item.secondary||resourceTypeDisplay(item.entityType||item.providerResourceType)}</div></div></div></td><td><b>${item.code||"—"}</b></td><td>${item.providerId}</td><td>${item.alreadyInSkandiCollection?html`<span className="matchtag collection">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"In Inventory"}</span>`:item.canonicalMatch?html`<span className="matchtag match">Existing record</span>`:item.importSupported===false?html`<span className="matchtag block">Reference only</span>`:html`<span className="matchtag duffel">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"Supplier only"}</span>`}</td><td><div className="provideractions"><button className="btn small" onClick=${()=>inspect(item)}>Details</button>${item.alreadyInSkandiCollection?html`<button className="btn small" onClick=${()=>openExisting(item)}>Open</button><button className="btn small" onClick=${()=>previewSource(item)}>Review refresh</button>`:item.canonicalMatch?html`<button className="btn small cyan" disabled=${item.provider==="TIQETS"} onClick=${()=>importItem(item,{linkExisting:true})}>${item.provider==="TIQETS"?"Resolve code conflict":"Link Supplier"}</button>`:item.importSupported!==false?html`<button className="btn small primary" onClick=${()=>importItem(item)}>Add to Inventory</button>`:null}</div></td></tr>`)}</tbody></table></div>`:html`<div className="empty">Search Supplier to find hotels, airlines, airports, destinations/cities or aircraft references.</div>`}
+        ${results.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Resource</th><th>Code</th><th>Supplier Reference</th><th>Status</th><th></th></tr></thead><tbody>${results.map(item=>html`<tr><td><div className="providerresult"><div className="providerlogo">${item.preview?.logoSymbolUrl?html`<img src=${item.preview.logoSymbolUrl}/>`:html`<b>${item.code||item.entityType.slice(0,3)}</b>`}</div><div><b>${item.name||"Unnamed resource"}</b><div className="sub">${item.secondary||resourceTypeDisplay(item.entityType||item.providerResourceType)}</div></div></div></td><td><b>${item.code||"—"}</b></td><td>${item.providerId}</td><td>${item.alreadyInSkandiCollection?html`<span className="matchtag collection">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"In Inventory"}</span>`:item.canonicalMatch?html`<span className="matchtag match">Existing record</span>`:item.importSupported===false?html`<span className="matchtag block">Reference only</span>`:html`<span className="matchtag duffel">${item.existingRecord?.collectionType==="SKANDI_PARTNER"?"SKANDI Partner":"Supplier only"}</span>`}</td><td><div className="provideractions"><button className="btn small" onClick=${()=>inspect(item)}>Details</button>${item.entityType==="AIRLINE"&&!item.canonicalMatch&&!item.alreadyInSkandiCollection&&item.importSupported!==false?html`<button className="btn small" onClick=${()=>openFidsDirectory(item.name)}>Add to FIDS Directory</button>`:null}${item.alreadyInSkandiCollection?html`<button className="btn small" onClick=${()=>openExisting(item)}>Open</button><button className="btn small" onClick=${()=>previewSource(item)}>Review refresh</button>`:item.canonicalMatch?html`<button className="btn small cyan" disabled=${item.provider==="TIQETS"} onClick=${()=>importItem(item,{linkExisting:true})}>${item.provider==="TIQETS"?"Resolve code conflict":"Link Supplier"}</button>`:item.importSupported!==false?html`<button className="btn small primary" onClick=${()=>importItem(item)}>Add to Inventory</button>`:null}</div></td></tr>`)}</tbody></table></div>`:html`<div className="empty">Search Supplier to find hotels, airlines, airports, destinations/cities or aircraft references.</div>`}
       </div>
     </div>`:null}
 
@@ -4189,6 +4257,7 @@ function App(){
   const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
   const mainScrollRef=useRef(null);
   const [masterFilter,setMasterFilter]=useState("");
+  const [fidsQuery,setFidsQuery]=useState("");
   const [aircraftAirline,setAircraftAirline]=useState("");
   const [busy,setBusy]=useState("Connecting Inventory Control…");
   const [toast,setToastState]=useState(null);
@@ -4315,7 +4384,7 @@ function App(){
   const groups=[
     ["",[["overview","Inventory Control Center"]]],
     ["Records & content",[["master","Travel Inventory"],["property","Property Director"],["aircraft","Aircraft & Cabin Studio"],...Object.entries(INVENTORY_DIRECTORS).map(([key,director])=>[key,director.title]),["assets","Asset Library"]]],
-    ["Suppliers & availability",[["provider","Supplier & Distribution"],["dated","Revenue Control"],["air","Air Availability & Revenue"]]],
+    ["Suppliers & availability",[["provider","Supplier & Distribution"],["fidsAirlines","FIDS Airline Directory"],["dated","Revenue Control"],["air","Air Availability & Revenue"]]],
     ["Review",[["quality","Publishing & QA"],["audit","Audit"]]]
   ];
   const nav=groups.flatMap(([,items])=>items);
@@ -4337,7 +4406,8 @@ function App(){
       </button>`:null}<button className="btn" onClick=${refresh}>Refresh</button></div></div>
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
         view==="overview"?html`<${Overview} boot=${boot} workflow=${workflow}/>`:
-        view==="provider"?html`<${ProviderWorkspace} key=${staffId} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView}/>`:
+        view==="provider"?html`<${ProviderWorkspace} key=${staffId} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView} openFidsDirectory=${name=>{setFidsQuery(name);switchInventoryView("fidsAirlines")}}/>`:
+        view==="fidsAirlines"?html`<${FidsAirlineDirectory} key=${staffId} initialQuery=${fidsQuery} setBusy=${setBusy} setToast=${setToast}/>`:
         (view==="master"||INVENTORY_DIRECTORS[view])?html`<${MasterRecords} director=${INVENTORY_DIRECTORS[view]} draftStore=${draftStore} key=${staffId+":"+view+":"+(activeTarget?.bundle?.record?.id||"master")} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
         view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
