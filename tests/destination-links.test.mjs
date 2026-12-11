@@ -200,3 +200,57 @@ test('the retained Explore bridge updates and clears the full geography query',a
  assert.deepEqual(JSON.parse(JSON.stringify(added.at(-1))),{country:'united-states',state:'florida',region:'central-florida',city:'orlando'});
  assert.deepEqual(Array.from(removed.at(-1)),['destination']);
 });
+
+
+test('hotel discovery projects only public preview attributes and exact provider identity', async () => {
+  const c={id:'se',entityType:'COUNTRY',slug:'sweden',name:'Sweden'};
+  const city={id:'sto',entityType:'CITY',slug:'stockholm',name:'Stockholm',parentEntityId:'se',details:{latitude:59.3,longitude:18.1}};
+  const hotel={id:'h1',entityType:'HOTEL',slug:'hotel-one',name:'Hotel One',parentEntityId:'sto',details:{latitude:59.31,longitude:18.11,duffelAccommodationId:'acc_one',internalNote:'private',facilities:['Pool'],propertyType:'Hotel'}};
+  const context=vm.createContext({...routes,inventoryCardImage,URLSearchParams});
+  vm.runInContext(withoutImports(await source('src/public/destinationContent.js')),context);
+  const content=context.createDestinationContent(()=>[c,city,hotel]);
+  const preview=content.previewHotel(hotel);
+  assert.equal(preview.details,undefined);
+  assert.equal(preview.bookable,true);
+  assert.equal(content.sameAccommodation({name:'Hotel One'},hotel),false);
+  assert.equal(content.sameAccommodation({accommodationId:'acc_wrong',name:'Hotel One'},hotel),false);
+  assert.equal(content.sameAccommodation({accommodationId:'acc_one'},hotel),true);
+  const page=content.hotelListPage('sweden','','','EN','','','stockholm');
+  assert.equal(page.previewHotels[0].id,'h1');
+  assert.ok(page.stayDestinations.some(p=>p.id==='sto'&&p.searchAvailable===true));
+  assert.ok(content.countryPage(c,'EN').selectedHotels.some(h=>h.id==='h1'));
+});
+
+test('atlas includes published ordinary properties without changing network scope',async()=>{
+  const records=[{id:'se',entityType:'COUNTRY',name:'Sweden',slug:'sweden',details:{latitude:62,longitude:15}},{id:'h1',entityType:'HOTEL',name:'Independent hotel',slug:'independent',parentEntityId:'se',details:{latitude:59,longitude:18}}];
+  const context=vm.createContext({...routes,inventoryCardImage,URLSearchParams,callPublicContentRpc:async()=>({destinations:[],hotels:[],airports:[],airlines:[],routes:[]}),getDestinationFlowCatalogCore:async()=>({ok:true,records})});
+  vm.runInContext(withoutImports(await source('src/public/destinationContent.js')),context);
+  vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/networkMap.js')),context);
+  const map=await context.getPublicNetworkMapDataCore();
+  assert.equal(map.hotels.length,0);
+  assert.equal(map.destinations.length,0);
+  assert.equal(map.atlasHotels[0].id,'h1');
+  assert.equal(map.atlasHotels[0].collectionStatus,false);
+  assert.equal(map.atlasDestinations[0].id,'se');
+});
+
+test('Hotels homepage renders published catalog and sends scoped browse navigation',async t=>{
+  const base='skandi-embeds/hotels/skandi-hotels';
+  const dom=new JSDOM(await source(base+'.html'),{runScripts:'outside-only',url:'https://example.test'});
+  t.after(()=>dom.window.close());
+  const w=dom.window,sent=[];
+  w.postMessage=m=>sent.push(m);
+  w.eval(await source(base+'.js'));
+  const request=sent.find(m=>m.type==='HOTEL_SEARCH_READY');
+  assert.ok(request);
+  const path=routes.APP_ROUTES.hotelList+'?city=stockholm&view=hotels';
+  w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type:'HOTEL_SEARCH_PAGE_RESULT',requestId:request.requestId,payload:{page:{previewHotels:[{id:'h1',name:'Hotel One',path:routes.APP_ROUTES.hotelList+'?hotelId=h1',bookable:true}],stayDestinations:[{id:'sto',name:'Stockholm',path,searchAvailable:true,hotelCount:1}]},routes:{...routes.SITE_MAP,...routes.APP_ROUTES}}}}));
+  assert.equal(w.document.getElementById('staysContent').hidden,false);
+  assert.ok(w.document.getElementById('staysHotelCards').textContent.includes('Hotel One'));
+  const select=w.document.getElementById('staysPlace');
+  select.value='place:sto';
+  select.dispatchEvent(new w.Event('change'));
+  w.document.getElementById('staysBrowse').click();
+  assert.equal(sent.at(-1).type,'HOTEL_SEARCH_NAVIGATE');
+  assert.equal(sent.at(-1).payload.path,path);
+});
