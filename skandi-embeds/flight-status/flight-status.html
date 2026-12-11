@@ -24,7 +24,7 @@
 <section class="board-section">
 <div class="wrap">
 <div class="flight-board-shell" id="hardwareCasing">
-<div class="board-top">
+<div class="board-top fids-branded-header">
 <div class="board-brand">
 <div aria-hidden="true" class="board-monogram" id="boardDirectionIcon">↗</div>
 <div>
@@ -36,16 +36,8 @@
 <label id="queryLabel">Airport board</label>
 <strong id="querySummary">Select an airport to load the board</strong>
 </div>
-<div class="board-header-actions" id="flightBoardActions"></div>
-<div class="fids-airport-controls" aria-label="Airport board controls">
-<div class="airport-control airport-code-control lookup-field" data-mode-field="airport" id="fieldAirport">
-<span class="control-sign">APT</span>
-<div>
-<label for="airport">Airport</label>
-<input aria-autocomplete="list" aria-controls="airportSuggestions" aria-expanded="false" autocomplete="off" id="airport" inputmode="search" placeholder="Search airport, city or IATA" role="combobox"/>
-<div aria-label="Airport suggestions" class="airport-suggestions" id="airportSuggestions" role="listbox"></div>
-</div>
-</div>
+<div class="board-header-actions fids-branded-actions" id="flightBoardActions">
+<div class="fids-airport-select"><label for="airport">Airport</label><select id="airport" disabled><option value="">Loading airports…</option></select></div>
 <div aria-label="Board type" class="airport-board-toggle" id="airportBoardToggle" role="group">
 <button class="airport-toggle active" data-board-view="departures" type="button"><span>↑</span> Departures</button>
 <button class="airport-toggle" data-board-view="arrivals" type="button"><span>↓</span> Arrivals</button>
@@ -54,11 +46,10 @@
 <option selected="" value="departures">Departures</option>
 <option value="arrivals">Arrivals</option>
 </select>
-<button class="airport-update" id="searchBtn" type="button"><span class="airport-update-led"></span> Show board</button>
-<button aria-label="Reset airport" class="airport-reset airport-clear-btn" id="clearBtn" type="button">Clear</button>
+<div class="fids-airport-brand" id="fidsAirportBrand" aria-live="polite" hidden></div>
+</div>
 <div aria-live="polite" class="notice airport-notice" id="notice" role="status"></div>
 <span class="sr-only" id="boardMode">Airport Board</span>
-</div>
 <div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount"></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
 
 </div>
