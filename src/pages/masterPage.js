@@ -170,7 +170,8 @@ const MASTER_CONFIG = Object.freeze({
     header: Object.freeze({
       primaryNav: Object.freeze([
         { id:"home", label:"Book", path:SITE_MAP.home },
-        { id:"destinations", label:"Explore", path:SITE_MAP.destinations },
+        { id:"packages", label:"SKANDI Charter", path:SITE_MAP.packages },
+        { id:"destinations", label:"Destinations", path:SITE_MAP.destinations },
         { id:"tours", label:"Tours & Activities", path:SITE_MAP.tours },
         { id:"travelInfo", label:"Travel Info", path:SITE_MAP.travelInfo }
       ]),
@@ -191,46 +192,46 @@ const MASTER_CONFIG = Object.freeze({
           links:Object.freeze([
             { label:"Book a trip", path:SITE_MAP.home },
             { label:"Flights", path:SITE_MAP.flights },
-            { label:"Manage your booking", path:"/my-profile?tab=trips" },
             { label:"Airport Transfer", path:SITE_MAP.transfers },
             { label:"Our Destinations", path:SITE_MAP.destinations },
-            { label:"Hotels", path:SITE_MAP.destinations },
+            { label:"Hotels", path:SITE_MAP.hotels },
             { label:"Cruises", path:SITE_MAP.cruises },
             { label:"Tours & Activities", path:SITE_MAP.tours },
-            { label:"Car Rental", path:SITE_MAP.carRental },
-            { label:"Last Chance", path:APP_ROUTES.bookingFlow }
+            { label:"Rent a Car", path:SITE_MAP.carRental },
+            { label:"Last Chance", path:APP_ROUTES.sale }
           ])
         }),
         Object.freeze({
-          title:"HELP & TRAVEL INFO",
+          title:"MY TRIP & TRAVEL INFO",
           links:Object.freeze([
-            { label:"Information Center", path:SITE_MAP.travelInfo },
+            { label:"Log In to My Club", path:APP_ROUTES.myProfile },
+            { label:"Manage your booking", path:"/my-profile?tab=trips" },
+            { label:"THE STORE", path:SITE_MAP.theStore },
+            { label:"Travel assistant", path:APP_ROUTES.travelAssistant },
             { label:"Passport & Visa", path:APP_ROUTES.passportVisa },
             { label:"Baggage Allowance", path:APP_ROUTES.baggageAllowance },
             { label:"Travel Insurance", path:APP_ROUTES.travelInsurance },
-            { label:"Special Assistance", path:APP_ROUTES.specialAssistance },
             { label:"Flight Status", path:APP_ROUTES.flightStatus },
-            { label:"Help Center", path:SITE_MAP.help }
           ])
         }),
         Object.freeze({
           title:"SKANDI",
           links:Object.freeze([
             { label:"Join SKANDI Club", path:SITE_MAP.club },
-            { label:"Log In to My Club", path:APP_ROUTES.myProfile },
-            { label:"Club support", path:APP_ROUTES.clubSupport },
-            { label:"Travel assistant", path:APP_ROUTES.travelAssistant },
             { label:"SKANDI Collection", path:SITE_MAP.skandiCollection },
-            { label:"THE STORE", path:SITE_MAP.theStore },
+            { label:"About SKANDI", path:SITE_MAP.about },
+            { label:"Careers", path:APP_ROUTES.careers },
+            { label:"Newsroom", path:SITE_MAP.newsroom },
             { label:"VOY Magazine", path:SITE_MAP.voy }
           ])
         }),
         Object.freeze({
-          title:"ABOUT SKANDI",
+          title:"HELP",
           links:Object.freeze([
-            { label:"About SKANDI", path:SITE_MAP.about },
-            { label:"Careers", path:APP_ROUTES.careers },
-            { label:"Newsroom", path:SITE_MAP.newsroom },
+            { label:"Information Center", path:SITE_MAP.travelInfo },
+            { label:"Special Assistance", path:APP_ROUTES.specialAssistance },
+            { label:"Search", path:SITE_MAP.search },
+            { label:"Help Center", path:SITE_MAP.help }
           ])
         })
       ]),
