@@ -1507,27 +1507,7 @@ function tiUpdateAirportClock(x){
   if(date)date.textContent=clock.date
 }
 function tiAirportDirectoryLabel(side){
-  const code=text(side?.iata||side?.icao).toUpperCase();
-  const directory=arr(DATA.airports);
-  const d=directory.find(a=>text(a.iataCode||a.iata).toUpperCase()===code||text(a.icaoCode||a.icao).toUpperCase()===code);
-  const swedaviaName=STATE.swedaviaLanguage==="sv"?side?.airportSv||side?.airport:side?.airport||side?.airportSv;
-  const city=text(side?.city||(side?.airportSv?"":d?.city)).replace(/\s+/g," ").trim();
-  const name=text(swedaviaName||d?.title||d?.name)
-    .replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"")
-    .replace(/\bInternational\b|\bAirport\b/gi,"")
-    .replace(/\s+/g," ")
-    .trim();
-  const cityKey=city.toLowerCase();
-  const metroCount=cityKey?directory.filter(a=>text(a?.city).toLowerCase()===cityKey).length:0;
-  let place="";
-  if(city){
-    place=metroCount>1&&code?`${city}/${code}`:city;
-  }else if(name){
-    place=code?`${name}/${code}`:name;
-  }else{
-    place=code||"—";
-  }
-  return {place:place.toUpperCase(),code:""}
+  return {place:airportFids.placeLabel(side,arr(DATA.airports)),code:""};
 }
 function tiFlightDisplay(value){
   const raw=text(value).toUpperCase().replace(/\s+/g,"");
@@ -1704,7 +1684,7 @@ function tiRenderAirportFlights(){
   if(!host)return;
   const arrivals=type==="arrivals";
   const screen=true;
-  $("tiAirportScreenCode")&&( $("tiAirportScreenCode").textContent=iata );
+  $("tiAirportScreenCode")&&( $("tiAirportScreenCode").textContent=airportFids.placeLabel({...tiAirportResolved(x),iata},arr(DATA.airports)) );
   const columns=host.closest(".board-screen")?.querySelectorAll(".board-columns [data-fids-column]");
   const labels=tiFidsLabels(arrivals,screen);
   columns?.forEach(column=>{column.textContent=labels[column.dataset.fidsColumn]});
@@ -1759,13 +1739,14 @@ function tiRenderAirportFlights(){
     const count=current.length;
     const copy=SWEDAVIA_COPY[STATE.swedaviaLanguage];
     const board=entry.meta;
+    const swedaviaBoardForMeta=Boolean(airportFids.iata(iata));
     if(board.provider==="swedavia"){
       const updatedAt=Date.parse(board.providerUpdatedAt);
       const updated=Number.isFinite(updatedAt)
         ?`${copy.updated} ${new Intl.DateTimeFormat(STATE.swedaviaLanguage,{timeZone:"Europe/Stockholm",dateStyle:"medium",timeStyle:"short",hourCycle:"h23"}).format(updatedAt)}`:"";
       meta.textContent=[copy.officialBoard,updated,board.note].filter(Boolean).join(" · ");
     }else{
-      meta.textContent=board.note||(screen&&board.provider==="airlabs"?copy.backupBoard:
+      meta.textContent=board.note||(swedaviaBoardForMeta&&board.provider==="airlabs"?copy.backupBoard:
         `${count} current ${type}${earlier.length?` · ${earlier.length} earlier`:""}. Time shows the scheduled ${arrivals?"arrival":"departure"}; completion time appears in Remarks.`);
     }
   }
@@ -1779,14 +1760,15 @@ function tiAirportFlightPanelHtml(x){
     <button type="button" class="airport-toggle" data-ti-board-type="arrivals">Arrivals</button>
   </div>`;
   const sourceClock=`<small id="tiAirportLocalDate">${esc(clock.date)}</small> <strong id="tiAirportLocalTime">${esc(clock.time)}</strong>`;
-  const airportCode=`<strong id="tiAirportScreenCode">${esc(iata)}</strong>`;
+  const airportCode=`<strong id="tiAirportScreenCode">${esc(airportFids.placeLabel({...tiAirportResolved(x),iata},arr(DATA.airports)))}</strong>`;
   const screenHeader=screen?`<div class="board-top">
     <div class="board-brand">
       <div class="board-monogram" aria-hidden="true"></div>
       <div><h2 id="tiAirportFidsHeading">${esc(labels.title)}</h2>
-        <span>${esc(itemTitle(x))} (${airportCode})</span></div>
+        <span>${airportCode}</span></div>
     </div>
     <div class="board-header-actions"><div class="board-header-clock">${sourceClock}</div>${toggle}</div>
+    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span>${swedavia?`<button type="button" class="fids-earlier-control" data-ti-future-flights>${esc(FUTURE_FLIGHTS_COPY[STATE.swedaviaLanguage])}</button>`:""}</div>
   </div>`:"";
   const airportBar=screen?"":`<div class="board-airport-bar">
     <div><small>AIRPORT</small>${airportCode}</div>
@@ -1804,16 +1786,9 @@ function tiAirportFlightPanelHtml(x){
       <div class="board-screen" role="table" aria-label="${esc(iata)} ${direction.toLowerCase()}">
         ${airportBar}
         <div class="board-columns fids-layout" role="row">${columns}</div>
-        <div class="board-scroll" tabindex="0" aria-label="Airport flight list"><div class="flip-body" id="tiAirportFlightRows" role="rowgroup">
+        <div class="board-scroll" tabindex="0" aria-label="Airport flight list"><button type="button" class="fids-history-btn" id="tiAirportEarlierFlights" data-ti-earlier-flights hidden>See earlier flights</button><div class="flip-body" id="tiAirportFlightRows" role="rowgroup">
           <div class="board-message"><span class="board-message-title">FLIGHT INFORMATION</span><span class="board-message-note">Loading ${esc(type)} for ${esc(iata)}.</span></div>
         </div></div>
-      </div>
-      <div class="board-footer">
-        <span id="tiAirportBoardMeta">Time shows the schedule. Completion times appear in Remarks.</span>
-        <div class="ti-board-footer-controls">
-          ${swedavia?`<button type="button" class="fids-earlier-control" data-ti-future-flights>${esc(FUTURE_FLIGHTS_COPY[STATE.swedaviaLanguage])}</button>`:""}
-          <button type="button" class="fids-earlier-control" id="tiAirportEarlierFlights" data-ti-earlier-flights hidden>See earlier flights</button>
-        </div>
       </div>
     </div></div>
   </section>`;
