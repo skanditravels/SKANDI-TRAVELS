@@ -110,7 +110,7 @@
     if(sort==="rating")visible.sort((a,b)=>(b.guestRating||0)-(a.guestRating||0)||a.name.localeCompare(b.name));
     find("hotelCount").textContent=visible.length?`${visible.length} ${visible.length===1?"hotel":"hotels"}`:
       hotels.length?"No hotels match your search.":"No hotels are listed for this place yet.";
-    const usedImages=new Set();
+    const usedImages=new Set(currentPage?.heroImage?[safeImage(currentPage.heroImage)]:[]);
     find("hotelCards").innerHTML=visible.map(h=>{
       const candidate=safeImage(h.image),image=candidate&&!usedImages.has(candidate)?candidate:"",summary=shortCopy(h.summary,170);if(image)usedImages.add(image);
       const ratings=[h.classification?`${h.classification}-star hotel`:"",h.guestRating?`Guest rating ${h.guestRating}`:""].filter(Boolean).join(" · ");
