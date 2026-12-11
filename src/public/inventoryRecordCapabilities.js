@@ -49,3 +49,24 @@ export function applyInternalLifecycle(record,previous){
   (["DRAFT","REVIEW"].includes(status)&&sameLegacyStatus?previous.active!==false:false);
  return {...record,active,customerVisible:false};
 }
+
+export function geographicFactSource(ancestors,key){
+ if(!["currency","timezone"].includes(key))return null;
+ for(const row of ancestors||[]){
+  if(row.active===false||row.status==="ARCHIVED")break;
+  const d=row.details||{};
+  if(Array.isArray(d.geographyInheritance)&&d.geographyInheritance.includes(key))continue;
+  if(typeof d[key]==="string"&&d[key].trim())return {value:d[key],sourceId:row.id,sourceName:row.name,sourceType:row.entityType};
+ }
+ return null;
+}
+export function applyGeographicFactInheritance(record,ancestors){
+ const d={...(record.details||{})};
+ const modes=Array.isArray(d.geographyInheritance)?d.geographyInheritance:[];
+ if(!["STATE","REGION","DESTINATION","CITY","AREA"].includes(record.entityType)||!modes.length)return record;
+ for(const key of ["currency","timezone"]){
+  if(!modes.includes(key))continue;
+  d[key]=geographicFactSource(ancestors,key)?.value||"";
+ }
+ return {...record,details:d};
+}
