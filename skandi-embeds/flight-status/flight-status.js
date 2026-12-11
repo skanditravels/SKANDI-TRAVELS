@@ -838,7 +838,7 @@ function render(items, meta) {
     const displayCodeshare = codeshares.length ? codeshares[codeshareIndex % codeshares.length] : "—";
     const cells = {
       airline: airportFids.carrier({
-        code: activeAirline, name: carrierName, fidsLogo: safeUrl(separateOperatingCarrier ? item.operatingAirlineFidsLogoUrl : item.airlineFidsLogoUrl), apiLogo, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
+        code: activeAirline, name: carrierName, fidsLogo: safeUrl(separateOperatingCarrier ? item.operatingAirlineFidsLogoUrl : item.airlineFidsLogoUrl), apiLogo, logo: canonicalLogo, logoLight:safeUrl(separateOperatingCarrier?item.operatingAirlineLogoLightUrl:item.airlineLogoLightUrl), logoDark:safeUrl(separateOperatingCarrier?item.operatingAirlineLogoDarkUrl:item.airlineLogoDarkUrl), fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
         color: separateOperatingCarrier ? item.operatingAirlineColor : item.airlineColor
       }),
       flight: `<div class="fids-flight"><strong class="is-changing">${escapeHtml(activeFlightNo)}</strong></div>`,
@@ -1240,7 +1240,9 @@ function render(items, meta) {
                         city: textValue(item?.city),
                         country: textValue(item?.country),
                         timezone: textValue(item?.timezone),
-                        logoUrl: safeUrl(item?.logoUrl)
+                        logoUrl: safeUrl(item?.logoUrl),
+                        logoLightUrl: safeUrl(item?.logoLightUrl),
+                        logoDarkUrl: safeUrl(item?.logoDarkUrl)
                     })).filter(item => /^[A-Z0-9]{3,4}$/.test(item.iata));
                     directoryReady=true;
                     populateAirportDropdown();
@@ -1323,7 +1325,7 @@ function render(items, meta) {
                 el("railTitle").textContent = (currentMode==="airport" ? localLabels.title : label).toUpperCase();
                 const directoryAirport = airportDirectory.find(item => item.iata === airport || item.icao === airport);
                 const brand=el("fidsAirportBrand");
-                const brandKey=JSON.stringify([airport,directoryAirport?.logoUrl]);
+                const brandKey=JSON.stringify([airport,directoryAirport?.logoUrl,directoryAirport?.logoLightUrl,directoryAirport?.logoDarkUrl,airportFids.screenTheme()]);
                 if(brand&&brand.dataset.brandKey!==brandKey){
                     brand.dataset.brandKey=brandKey;
                     brand.innerHTML=airport?airportFids.airportBrand(directoryAirport||{iata:airport}):"";
@@ -1490,6 +1492,10 @@ function render(items, meta) {
                 search({force:true});
             });
 
+            const logoThemeQuery=window.matchMedia?.("(prefers-color-scheme: dark)");
+            const updateLogoTheme=()=>{updateBoardType();if(!pendingSearch&&lastFlightItems.length)refreshVisibleFidsRows()};
+            logoThemeQuery?.addEventListener?.("change",updateLogoTheme);
+            window.addEventListener("pagehide",()=>logoThemeQuery?.removeEventListener?.("change",updateLogoTheme),{once:true});
             setDateLimits();
             setMode("airport");
             setContextState("welcome");
