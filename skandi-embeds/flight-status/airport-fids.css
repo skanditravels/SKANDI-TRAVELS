@@ -1,15 +1,16 @@
 .flight-board-shell.airport-fids-screen {
-  --board-frame: #070a24;
-  --board-header: #0b1047;
-  --board-surface: #121a6e;
-  --board-row: #141d75;
-  --board-hover: #1c2894;
-  --board-line: #3e4da7;
-  --board-yellow: #f7d046;
+  --board-frame: #10152d;
+  --board-header: #1d2244;
+  --board-surface: #172b48;
+  --board-row: #203652;
+  --board-hover: #284861;
+  --board-line: #3c586f;
+  --board-yellow: #9ee0e5;
   --board-white: #f8faff;
-  --board-ice: #c8d4ff;
-  --board-green: #73e9af;
-  --board-red: #ff989e;
+  --board-ice: #c5dce5;
+  --board-green: #8ce5b6;
+  --board-red: #ff9ba5;
+  --board-warning: #e8c77d;
   --board-mono: "Roboto Mono", ui-monospace, Menlo, monospace;
   container-type: inline-size;
   min-width: 0;
@@ -112,7 +113,7 @@
   max-height: min(76vh, 760px);
   padding: 0;
   overflow: auto;
-  scrollbar-color: #8a97df var(--board-header);
+  scrollbar-color: #57788c var(--board-header);
 }
 .flight-board-shell.airport-fids-screen .board-airport-bar,
 .flight-board-shell.airport-fids-screen .board-footer {
@@ -154,8 +155,8 @@
   border-bottom: 1px solid var(--board-line);
 }
 .flight-board-shell.airport-fids-screen .board-columns {
-  background: #0d1357;
-  border-bottom-color: #9a8c55;
+  background: #14263f;
+  border-bottom-color: #5fc7cf;
 }
 .flight-board-shell.airport-fids-screen .board-columns > div {
   margin: 0;
@@ -245,7 +246,7 @@
 }
 .flight-board-shell.airport-fids-screen .fids-row .fids-carrier-name { display: none; }
 .flight-board-shell .fids-carrier-mark.fallback {
-  background: #284777;
+  background: #304963;
   color: #f3f7ff;
   font: 750 .82rem var(--board-mono);
 }
@@ -272,7 +273,7 @@
 }
 .flight-board-shell.airport-fids-screen .fids-status::before { color: var(--board-green); }
 .flight-board-shell.airport-fids-screen .fids-status.flap-warn,
-.flight-board-shell.airport-fids-screen .fids-status.flap-warn::before { color: var(--board-yellow); }
+.flight-board-shell.airport-fids-screen .fids-status.flap-warn::before { color: var(--board-warning); }
 .flight-board-shell.airport-fids-screen .fids-status.flap-bad,
 .flight-board-shell.airport-fids-screen .fids-status.flap-bad::before { color: var(--board-red); }
 .flight-board-shell.airport-fids-screen .ti-fids-check-in { color: var(--board-ice); }
@@ -328,3 +329,28 @@
 @media(prefers-reduced-motion: reduce) {
   .airport-fids-screen .fids-codeshare { transition: none; }
 }
+
+/* Universal SKANDI monitor identity, based on the supplied Arlanda reference. */
+.flight-board-shell.airport-fids-screen .board-top{padding:10px 16px}
+.flight-board-shell.airport-fids-screen .fids-layout{
+  grid-template-columns:minmax(3.2rem,.63fr) minmax(7rem,1.4fr) minmax(5.8rem,1fr) minmax(4.1rem,.76fr) minmax(5rem,.85fr) minmax(3.6rem,.72fr) minmax(8.2rem,1.5fr) minmax(3.1rem,.53fr)
+}
+.flight-board-shell.airport-fids-screen .fids-row{min-height:38px;padding-block:4px}
+.flight-board-shell.airport-fids-screen .fids-time-main{font-size:.97rem}
+.flight-board-shell.airport-fids-screen .fids-carrier-mark{height:28px}
+.flight-board-shell.airport-fids-screen .fids-carrier-mark img{padding:2px 5px}
+.flight-board-shell.airport-fids-screen .fids-time small{display:block;color:var(--board-ice);font-size:.72rem;line-height:1.2}
+.flight-board-shell.airport-fids-screen .fids-status::before{display:inline-block;content:"";width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle}
+.flight-board-shell.airport-fids-screen .fids-status.flap-ok::before{background:var(--board-green)}
+.flight-board-shell.airport-fids-screen .fids-status.flap-warn,.flight-board-shell.airport-fids-screen .fids-status.flap-warn::before{color:var(--board-warning)}
+.flight-board-shell.airport-fids-screen .fids-status.flap-bad,.flight-board-shell.airport-fids-screen .fids-status.flap-bad::before{color:var(--board-red)}
+.flight-board-shell.airport-fids-screen .fids-status.is-changing{animation:none}
+.flight-board-shell.airport-fids-screen .fids-codeshare.is-flipping{animation:skandi-fids-flap .4s ease-in-out}
+@keyframes skandi-fids-flap{0%,100%{transform:rotateX(0)}50%{transform:rotateX(85deg)}}
+@container (max-width: 790px){
+ .flight-board-shell.airport-fids-screen .fids-row.fids-layout{grid-template-areas:"time place facility" "airline flight codeshare" "terminal remarks remarks";gap:8px;padding:10px}
+ .flight-board-shell.airport-fids-screen .fids-carrier-mark{height:27px}
+ .flight-board-shell.airport-fids-screen .fids-cell[data-fids-column="facility"]{text-align:right}
+ .flight-board-shell.airport-fids-screen .fids-cell::before{font-size:.67rem!important}
+}
+@media(prefers-reduced-motion:reduce){.airport-fids-screen .fids-codeshare.is-flipping{animation:none!important}}

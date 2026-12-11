@@ -384,3 +384,16 @@ test('Hotel details show a safe transfer-guide link without a purchasable transf
  assert.equal(panel.querySelector('script'),null);
  assert.equal(panel.querySelector('a').dataset.path,'/travel-info?section=transfers&item=tr');
 });
+
+test('Brandfetch links use the canonical airline website without replacing approved directory artwork',async()=>{
+ const logo=inventoryMedia.brandfetchLogoUrl('https://www.flysas.com/en/');
+ assert.match(logo,/^https:\/\/cdn\.brandfetch\.io\/flysas\.com\/w\/240\/h\/80\/theme\/light\/fallback\/404\/type\/logo\?c=/);
+ for(const v of ['', 'javascript:alert(1)', 'http://user:password@example.com','https://127.0.0.1','https://example.com:81'])assert.equal(inventoryMedia.brandfetchLogoUrl(v),'');
+ const airline={iataCode:'SK',logoFile:'https://inventory.example/sas.svg',inventory_details:{website:'https://www.flysas.com/en/'}};
+ const ctx=vm.createContext({restRequest:async()=>[airline,{iataCode:'AY',inventory_details:{website:'https://finnair.com'}}],...inventoryMedia,console});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ const directory=await ctx.getPublishedAirlineBrandsCore();
+ assert.equal(directory.get('SK').logoUrl,airline.logoFile);
+ assert.equal(directory.get('SK').brandfetchLogoUrl,logo);
+ assert.match(directory.get('AY').brandfetchLogoUrl,/finnair\.com/);
+});

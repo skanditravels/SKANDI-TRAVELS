@@ -78,3 +78,18 @@ export function referenceInventoryBrand(row = {}) {
   const thumbnailUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["THUMBNAIL", "ICON", "LOGO"]));
   return { logoUrl: logoUrl || thumbnailUrl, thumbnailUrl };
 }
+
+// Brandfetch Logo API client ID is a public browser identifier, not an API key.
+// Keep the canonical brand identity in Inventory Control; never infer a domain from an IATA code.
+export function brandfetchLogoUrl(website, { type = "logo" } = {}) {
+  const value=String(website||"").trim();
+  if(!value||!/^(?:logo|icon|symbol)$/.test(type))return "";
+  try{
+    const url=new URL(/^https?:\/\//i.test(value)?value:"https://"+value);
+    if(!["https:","http:"].includes(url.protocol)||url.username||url.password||url.port)return "";
+    const domain=url.hostname.toLowerCase().replace(/^www\./,"");
+    if(!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain))return "";
+    // Browser hotlink only; no server-side fetch, asset ingestion or transient MCP token.
+    return "https://cdn.brandfetch.io/"+domain+"/w/240/h/80/theme/light/fallback/404/type/"+type+"?c=1idU5SMSpIMUYDP5_p9";
+  }catch(_){return "";}
+}

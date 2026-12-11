@@ -1,4 +1,4 @@
-/* Shared presentation for the Swedavia airport screens. */
+/* Shared presentation for all SKANDI flight information screens. */
 const airportFids = (() => {
   const airports = Object.freeze({
     ARN: "ESSA", BMA: "ESSB", GOT: "ESGG", MMX: "ESMS", LLA: "ESPA",
@@ -24,14 +24,16 @@ const airportFids = (() => {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
 
-  function carrier({ code, name, logo, fallbackLogo, color }) {
+  function carrier({ code, name, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
-    const src = logo || fallbackLogo;
-    const light = Boolean(src && src === fallbackLogo && lightFallbacks.has(iataCode));
-    const backup = src !== fallbackLogo ? fallbackLogo : "";
+    const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
+    const urls = [...new Set([apiLogo,logo,fallbackLogo].map(safe).filter(Boolean))];
+    const src=urls[0]||"";
+    const api=src&&src===apiLogo;
+    const light=Boolean(!api&&src&&src===fallbackLogo&&lightFallbacks.has(iataCode));
     const background = /^#[0-9a-f]{6}$/i.test(color || "") ? color : fallbackColors[iataCode] || "";
     return `<div class="fids-carrier" title="${escape(name)}"><span class="fids-tail fids-carrier-mark${src ? "" : " fallback"}${light ? " is-light-mark" : ""}"${background ? ` style="--fids-brand-color:${background}"` : ""}>
-      ${src ? `<img src="${escape(src)}" alt="${escape(name)}" decoding="async"${backup ? ` data-fids-logo-backup="${escape(backup)}" data-fids-backup-light="${lightFallbacks.has(iataCode)}"` : ""}>` : ""}
+      ${src ? `<img src="${escape(src)}" alt="${escape(name)}" decoding="async" referrerpolicy="origin" data-fids-logo-queue="${escape(JSON.stringify(urls.slice(1)))}" data-fids-light-fallback="${escape(fallbackLogo||"")}" data-fids-backup-light="${lightFallbacks.has(iataCode)}">` : ""}
       <span class="fids-logo-fallback"${src ? " hidden" : ""}>${escape(iataCode || "—")}</span>
     </span><span class="fids-carrier-name">${escape(name)}</span></div>`;
   }
@@ -72,17 +74,21 @@ const airportFids = (() => {
         tile.style.removeProperty("--fids-native-matte");
         if (tile.classList.contains("is-light-mark")) return;
         const src = image.currentSrc || image.src;
+        // Brandfetch Logo API is browser-display-only. Do not fetch or sample its artwork.
+        if(/^https:\/\/cdn\.brandfetch\.io\//i.test(src))return;
         nativeMatte(src).then(matte => {
           if (matte && image.isConnected && image.src === src) tile.style.setProperty("--fids-native-matte", matte);
         });
       };
       const failed = () => {
-        const backup = image.dataset.fidsLogoBackup;
+        let queue=[];
+        try{queue=JSON.parse(image.dataset.fidsLogoQueue||"[]");}catch(_){}
+        const backup=queue.shift();
+        image.dataset.fidsLogoQueue=JSON.stringify(queue);
         tile.style.removeProperty("--fids-native-matte");
-        if (backup) {
-          delete image.dataset.fidsLogoBackup;
-          tile.classList.toggle("is-light-mark", image.dataset.fidsBackupLight === "true");
-          image.src = backup;
+        if(backup){
+          tile.classList.toggle("is-light-mark",backup===image.dataset.fidsLightFallback&&image.dataset.fidsBackupLight==="true");
+          image.src=backup;
           return;
         }
         image.remove();

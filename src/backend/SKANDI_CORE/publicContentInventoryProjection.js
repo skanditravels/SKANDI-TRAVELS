@@ -10,7 +10,7 @@
 // compatibility projections maintained by the accompanying database migration.
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
-import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand } from "public/inventoryMedia";
+import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand, brandfetchLogoUrl } from "public/inventoryMedia";
 import { airportServiceDetails, publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
 
 const ACTIVE = "eq.true";
@@ -252,8 +252,9 @@ function projectAirline(item = {}, row = {}, language = "EN", relations = []) {
     })).filter(r=>r.code&&r.name),
     primaryColor: clean(canonical(d, "primaryColor", item.primaryColor), 40),
     accentColor: clean(canonical(d, "accentColor", item.accentColor), 40),
-    logo: brand.logoUrl || item.logo,
-    logoIcon: brand.thumbnailUrl || item.logoIcon,
+    logo: brand.logoUrl || item.logo || brandfetchLogoUrl(canonical(d, "website", item.website)),
+    logoIcon: brand.thumbnailUrl || item.logoIcon || brandfetchLogoUrl(canonical(d, "website", item.website), {type:"icon"}),
+    brandfetchLogoUrl: brandfetchLogoUrl(canonical(d, "website", item.website)),
     heroImage: clean(first(hero, item.heroImage), 3000),
     checkInDeadline: structured(canonical(d, "checkIn", d.checkInDeadline, item.checkInDeadline), ""),
     boarding: structured(canonical(d, "boarding", item.boarding), ""),
@@ -642,8 +643,9 @@ export async function getPublishedAirlineBrandsCore() {
         const code = upper(row.iataCode, 4);
         const brand = referenceInventoryBrand(row);
         const color = clean(row.inventory_details?.primaryColor || row.primaryColor, 12);
-        if (/^[A-Z0-9]{2}$/.test(code) && brand.logoUrl && !brands.has(code)) {
-          brands.set(code, { ...brand, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "" });
+        const apiLogo=brandfetchLogoUrl(obj(structured(row.inventory_details, {})).website);
+        if (/^[A-Z0-9]{2}$/.test(code) && (brand.logoUrl || apiLogo) && !brands.has(code)) {
+          brands.set(code, { ...brand, brandfetchLogoUrl:apiLogo, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "" });
         }
       }
       publishedAirlineBrands = brands;

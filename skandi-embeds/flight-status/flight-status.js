@@ -742,7 +742,7 @@ function render(items, meta) {
   lastFlightMeta = meta && typeof meta === "object" ? meta : {};
   const swedavia = meta?.provider === "swedavia";
   if (currentMode === "airport" && meta?.airport) displayedAirport = meta.airport;
-  const screen = Boolean(currentMode === "airport" && airportFids.iata(displayedAirport));
+  const screen = true;
   updateBoardType();
   const zone = meta?.timezone || airportTimezone || "UTC";
   if (swedavia) {
@@ -770,7 +770,7 @@ function render(items, meta) {
   }
 
   const arrivals = currentMode === "airport" && el("boardType").value === "arrivals";
-  const labels = screen ? airportFids.labels(boardLanguage, arrivals) : null;
+  const labels = currentMode==="airport" ? airportFids.labels(boardLanguage, arrivals) : {...airportFids.labels(boardLanguage,false),time:"Departure / Arrival",place:"Route"};
   const nowTime = new Date();
 
   // 1. Sort all incoming items in perfect chronological sequence
@@ -815,6 +815,7 @@ function render(items, meta) {
     const separateOperatingCarrier = displayOperating && activeAirline !== item.airlineIata;
     const carrierName = rules[activeAirline]?.name || (separateOperatingCarrier ? item.operatingAirlineName : item.airlineName) || activeAirline || "Airline";
     const canonicalLogo = safeUrl(separateOperatingCarrier ? item.operatingAirlineLogoUrl : item.airlineLogoUrl);
+    const apiLogo = safeUrl(separateOperatingCarrier ? item.operatingAirlineBrandfetchLogoUrl : item.airlineBrandfetchLogoUrl);
 
     // Safely fetch city tracking values out of the schema models without duplication loops
     const publishedPlace = boardLanguage === "sv" ? destination?.airportSv || destination?.airport : destination?.airport || destination?.airportSv;
@@ -840,19 +841,22 @@ function render(items, meta) {
       const official = airportFids.officialStatus(item, arrivals, boardLanguage);
       statusText = official.message;
       statusClass = official.tone;
-    } else if (isPastFlight) {
-      if (statusStr === "cancelled") {
-        statusText = "CANCELLED";
-        statusClass = "flap-bad";
-      } else {
-        const completionTime = side?.actualLocal || side?.estimatedLocal || timeDisplayValue;
-        statusText = arrivals ? `ARRIVED ${completionTime}` : `DEPARTED ${completionTime}`;
-        statusClass = "flap-ok";
-      }
     } else {
-      const calculatedStatus = calculateCustomStatus(item, lastFlightMeta.boardingRules, arrivals);
-      statusText = calculatedStatus.text;
-      statusClass = calculatedStatus.cls;
+      // A passed scheduled time is not evidence of departure or arrival.
+      const actual=side?.actualLocal || (side?.actual ? fmtTime(side.actual) : "");
+      const completed=arrivals?["landed","arrived"].includes(statusStr):["departed","active","en-route","landed","arrived"].includes(statusStr);
+      if(["cancelled","canceled","diverted"].includes(statusStr)){
+        statusText=statusStr==="diverted"?"DIVERTED":"CANCELLED";statusClass="flap-bad";
+      }else if(completed||actual){
+        statusText=(arrivals?"ARRIVED":"DEPARTED")+(actual?" "+actual:"");statusClass="flap-ok";
+      }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && Date.parse(side.estimated)>Date.parse(side.scheduled))){
+        statusText="DELAYED"+(side?.estimatedLocal?" "+side.estimatedLocal:"");statusClass="flap-warn";
+      }else if(["boarding","final call","final_call","gate closed","gate_closed"].includes(statusStr)){
+        statusText=statusStr.replace(/_/g," ").toUpperCase();statusClass="flap-warn";
+      }else{
+        statusText=statusStr&&statusStr!=="unknown"?statusStr.replace(/[_-]/g," ").toUpperCase():"STATUS UNAVAILABLE";
+        statusClass="flap-ok";
+      }
     }
 
     const gateValue = side?.gate || "—";
@@ -865,12 +869,12 @@ function render(items, meta) {
     const displayCodeshare = codeshares.length ? codeshares[codeshareIndex % codeshares.length] : "—";
     const cells = {
       airline: airportFids.carrier({
-        code: activeAirline, name: carrierName, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
+        code: activeAirline, name: carrierName, apiLogo, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
         color: separateOperatingCarrier ? item.operatingAirlineColor : item.airlineColor
       }),
       flight: `<div class="fids-flight"><strong class="is-changing">${escapeHtml(activeFlightNo)}</strong></div>`,
-      time: `<div class="fids-time"><strong class="fids-time-main">${escapeHtml(timeDisplayValue)}</strong></div>`,
-      place: `<div class="fids-destination"><strong>${cleanDestinationLabel}</strong></div>`,
+      time: currentMode==="airport"?`<div class="fids-time"><strong class="fids-time-main">${escapeHtml(timeDisplayValue)}</strong></div>`:createTimeDisplay(item,arrivals,key),
+      place: `<div class="fids-destination"><strong>${currentMode==="airport"?cleanDestinationLabel:escapeHtml((item.departure?.iata||"—")+" → ")+(cleanDestinationLabel||"—")}</strong></div>`,
       terminal: `<span class="fids-terminal">${escapeHtml(side?.terminal || "—")}</span>`,
       facility: `<span class="fids-gate is-changing">${escapeHtml(activeFacilityText)}</span>`,
       remarks: `<span class="fids-status ${statusClass} is-changing">${escapeHtml(statusText)}</span>`,
@@ -1351,8 +1355,8 @@ function render(items, meta) {
             function updateBoardType() {
                 const type = el("boardType").value;
                 const arrivals = currentMode === "airport" && type === "arrivals";
-                const airport = currentMode === "airport" ? airportFids.iata(displayedAirport) : "";
-                const screen = Boolean(airport);
+                const airport = currentMode === "airport" ? (airportFids.iata(displayedAirport) || cleanIata(displayedAirport)) : "";
+                const screen = true;
                 const localLabels = airportFids.labels(boardLanguage, arrivals);
                 const direction = arrivals ? "Arrivals" : "Departures";
                 const label = currentMode === "airport" ? direction : currentMode === "flight" ? "Flight status" : "Route status";
@@ -1360,23 +1364,23 @@ function render(items, meta) {
                 casing.classList.toggle("airport-fids-screen", screen);
                 casing.dataset.fidsDirection = type;
                 el("boardSubMode").textContent = label;
-                el("railTitle").textContent = (screen ? localLabels.title : label).toUpperCase();
+                el("railTitle").textContent = (currentMode==="airport" ? localLabels.title : label).toUpperCase();
                 const directoryAirport = airportDirectory.find(item => item.iata === airport);
-                el("boardAirportTitle").textContent = screen
+                el("boardAirportTitle").textContent = airport
                     ? (directoryAirport?.title ? `${directoryAirport.title} (${airport})` : airport)
                     : "Passenger Flight Information Display";
                 el("boardDirectionIcon").textContent = arrivals ? "↘" : "↗";
-                el("querySummary").parentElement.hidden = screen;
+                el("querySummary").parentElement.hidden = currentMode==="airport" && Boolean(airport);
                 const actions = el("flightBoardActions");
                 const toggles = el("airportBoardToggle");
                 actions.hidden = !screen;
                 if (screen && toggles.parentElement !== actions) actions.append(toggles);
                 if (!screen && toggles.parentElement === actions) el("boardType").before(toggles);
                 toggles.hidden = currentMode !== "airport";
-                const labels = screen ? localLabels : {
+                const labels = currentMode==="airport" ? localLabels : {
                     airline:"Airline", flight:"Flight No.", terminal:"Terminal", remarks:"Remarks", codeshare:"Codeshare",
                     time:currentMode !== "airport" ? "Departure / Arrival" : arrivals ? "Arrival time" : "Departure time",
-                    place:arrivals ? "From" : "To", facility:arrivals ? "Belt" : "Gate"
+                    place:currentMode==="airport"?(arrivals?"From":"To"):"Route", facility:arrivals ? "Belt" : "Gate"
                 };
                 const header = el("flightBoardColumns");
                 const order = screen ? airportFids.columns : [...STANDARD_FLIGHT_COLUMNS, "codeshare"];
