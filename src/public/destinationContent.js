@@ -375,6 +375,7 @@ function hotelListPage(countrySlug,destinationSlug,areaSlug,language,regionSlug=
     ...slugs,slug:slug(scope?.slug||scope?.name||"hotels"),airports:airportDirectory(),name:clean(first(scope?.name,"Hotels"),500),
     countryName:country?.name||"",stateName:state?.name||"",regionName:region?.name||"",destinationName:(city||destination)?.name||"",areaName:area?.name||"",
     breadcrumbs:breadcrumbsFor(scope),heroImage:imageOf(scope),intro:summaryOf(scope,language),description:descriptionOf(scope,language),
+    scopeSearchAvailable:Boolean(scope&&["CITY","DESTINATION","AREA","REGION","STATE"].includes(scope.entityType)&&(mapPoint(scope)||airportFor(scope))),
     previewHotels:scope===undefined?[]:hotelsForScope(scope).map(h=>previewHotel(h,language)),
     stayDestinations:scope===undefined?[]:getCatalog().filter(r=>["CITY","DESTINATION","AREA","REGION","STATE","COUNTRY"].includes(r.entityType)&&(!scope||r.id===scope.id||isUnder(r,scope))).map(r=>({id:r.id,name:clean(r.name,500),type:r.entityType,context:ancestors(r).map(a=>a.name).reverse().join(" / "),path:geographyPath(r,"hotels"),hotelCount:hotelsForScope(r).length,image:cardImageOf(r)})).filter(r=>r.hotelCount>0).sort((a,b)=>a.name.localeCompare(b.name))
   };
