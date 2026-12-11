@@ -229,7 +229,7 @@ function themedInventoryLogo(x,fallback="",className=""){
   const url=light||neutral||dark;
   if(!url)return "";
   const img=`<img${className?' class="'+esc(className)+'"':""} src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
-  return dark?`<picture class="ti-themed-logo"><source media="(prefers-color-scheme: dark)" srcset="${esc(dark)}">${img}</picture>`:img;
+  return dark?`<picture class="ti-themed-logo" data-dark-variant="true"><source media="(prefers-color-scheme: dark)" srcset="${esc(dark)}">${img}</picture>`:img;
 }
 function itemHeroUrl(x){return safeExternal(text(x?.heroImage||x?.heroImageUrl||x?.image||x?.image_url||x?.imageUrl||""))}
 function itemImage(x){return itemHeroUrl(x)||itemLogoUrl(x)}
@@ -1423,7 +1423,7 @@ function airportTerminalAirlinesHtml(airport){
     const links=arr(group.airlines).filter(airline=>text(airline?.name)&&/^[A-Z0-9]{2}$/i.test(text(airline?.code))).map(airline=>{
       const iata=text(airline.code).toUpperCase(),logo=safeExternal(airline.logo);
       const path="/travel-info?"+new URLSearchParams({section:"airlines",item:iata});
-      return `<li><button type="button" data-detail-path="${esc(path)}" aria-label="${esc(t("View airline guide")+": "+airline.name+" ("+iata+")")}"><span class="ti-terminal-airline-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<span>${esc(iata)}</span>`}</span><span class="ti-terminal-airline-label"><strong>${esc(airline.name)}</strong><small>${esc(iata)}</small></span>${icon("arrow")}</button></li>`;
+      return `<li><button type="button" data-detail-path="${esc(path)}" aria-label="${esc(t("View airline guide")+": "+airline.name+" ("+iata+")")}"><span class="ti-terminal-airline-logo">${logo?themedInventoryLogo(airline,logo):`<span>${esc(iata)}</span>`}</span><span class="ti-terminal-airline-label"><strong>${esc(airline.name)}</strong><small>${esc(iata)}</small></span>${icon("arrow")}</button></li>`;
     }).join("");
     return links?`<div class="ti-terminal-airline-group"><h3>${esc(heading)}</h3><ul class="ti-terminal-airline-list">${links}</ul></div>`:"";
   }).join("");
@@ -2669,6 +2669,5 @@ window.SKANDITravelInfo={
   openSpecialAssistance:()=>post("TRAVEL_INFO_NAVIGATE",{path:"/travel-info/special-assistance"}),
   version:"V12"
 };
-})();
-
 window.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change",()=>{const x=STATE.activeDetail;if(x?._library!=="airports")return;const host=$("tiFidsAirportBrand");if(host){host.innerHTML=airportFids.airportBrand({...tiAirportResolved(x),iata:tiAirportIata(x)});airportFids.bindAirportBrand(host);}if(STATE.activeAirportTab==="flight-info")tiRenderAirportFlights();});
+})();
