@@ -1,0 +1,56 @@
+name: Inventory Control Wix runtime recovery
+on:
+  push:
+    branches: [delivery/inventory-control-tiqets-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8b775857743c4093140f3c7d3e2f9b530478e150
+          persist-credentials: false
+      - name: Package matched Inventory Control runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/tiqetsClient.js src/backend/SKANDI_CORE/inventory.js src/backend/SKANDI_CORE/inventory.web.js; do
+            test -s "$f"
+            install -D "$f" "wix-runtime/$f"
+            node --input-type=module --check < "$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # Inventory Control — matched Wix runtime recovery
+          
+          Source commit: 8b775857743c4093140f3c7d3e2f9b530478e150.
+          
+          Install together in Wix, preserving the existing backend/SKANDI_CORE folder:
+          
+          1. Create or replace tiqetsClient.js (ordinary backend JS, not a web module).
+          2. Replace inventory.js in full.
+          3. Replace inventory.web.js in full.
+          
+          Save all three before previewing/publishing. The new Tiqets import in inventory.js
+          and its facade export must be synchronized; an absent or older module may prevent
+          Inventory Control startup. This is a suspected deployment mismatch, not a
+          confirmed diagnosis of the live site.
+          
+          The page controller Inventory Control.jsdik.js, #inventoryControlEmbed,
+          universal receiver, routes and Supabase remain unchanged. No credentials are
+          included; TIQETS_API_KEY stays in Wix Secrets Manager.
+          
+          Test in Wix Preview using an authorized staff account: open Inventory Control,
+          verify the dashboard and an existing record, then Supplier & Distribution.
+          Publish only after successful verification. If startup still fails, inspect the
+          first Wix backend error and browser console (without sharing any secrets).
+          EOF
+          find wix-runtime -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Inventory-Control-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
