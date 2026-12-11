@@ -193,7 +193,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
 
             // Provider contract still carries a service date, calculated automatically.
             function currentBoardDate(code = resolveAirportField("airport")) {
-                return airportFids.iata(code) ? airportFids.dateInSweden() : isoDate(new Date());
+                return airportFids.localDate(airportFids.iata(code) ? "Europe/Stockholm" : airportDirectory.find(item=>item.iata===code||item.icao===code)?.timezone || "UTC");
             }
 
             function setDateLimits() {
@@ -721,6 +721,7 @@ function render(items, meta) {
   const screen = true;
   updateBoardType();
   const zone = meta?.timezone || airportTimezone || "UTC";
+  items=airportFids.groupFlights(lastFlightItems, currentMode === "airport" && el("boardType").value === "arrivals", zone);
   if (swedavia) {
     airportTimezone = zone;
     if (el("screenDate") && meta.date) el("screenDate").textContent = meta.date;
@@ -749,31 +750,9 @@ function render(items, meta) {
   const labels = currentMode==="airport" ? airportFids.labels(boardLanguage, arrivals) : {...airportFids.labels(boardLanguage,false),time:"Departure / Arrival",place:"Route"};
   const nowTime = new Date();
 
-  // 1. Sort all incoming items in perfect chronological sequence
-  const sorted = [...items].sort((a, b) => {
-    const av = arrivals ? (a?.arrival?.scheduled || a?.arrival?.estimated) : (a?.departure?.scheduled || a?.departure?.estimated);
-    const bv = arrivals ? (b?.arrival?.scheduled || b?.arrival?.estimated) : (b?.departure?.scheduled || b?.departure?.estimated);
-    return new Date(av || 0) - new Date(bv || 0);
-  });
-
-  // 2. Separate rows into previous history vs upcoming schedules
-  const previousFlights = [];
-  const upcomingFlights = [];
-
-  sorted.forEach(item => {
-    const side = arrivals ? item.arrival : item.departure;
-    const flightTime = new Date(side?.scheduled || side?.estimated);
-    
-    const isPast = swedavia
-      ? Boolean(side?.actual) || ["departed", "landed"].includes(item.status) ||
-        (["cancelled", "diverted"].includes(item.status) && flightTime < nowTime)
-      : (nowTime - flightTime) > (15 * 60 * 1000);
-    if (isPast) {
-      previousFlights.push(item);
-    } else {
-      upcomingFlights.push(item);
-    }
-  });
+  const sorted = [...items].sort((a,b)=>airportFids.compareBoard(a,b,arrivals,zone));
+  const previousFlights = sorted.filter(item=>airportFids.isEarlier(item,arrivals,zone,nowTime.getTime()));
+  const upcomingFlights = sorted.filter(item=>!airportFids.isEarlier(item,arrivals,zone,nowTime.getTime()));
 
   // 3. Row template compilation mapping closure
   const mapRowHtml = (item, rowIndex) => {
@@ -796,7 +775,7 @@ function render(items, meta) {
     const cleanDestinationLabel = escapeHtml(airportFids.placeLabel(destination, airportDirectory));
 
     // Fallback parser logic path to prevent —:— display errors on live telemetry streams
-    const timeDisplayValue = side?.scheduledLocal || fmtTime(side?.scheduled) || "—:—";
+    const timeDisplayValue = airportFids.boardClock(side,"scheduled",zone);
 
     // 4. Custom Reference Boarding Status evaluation
     let statusText = "ON TIME";
@@ -812,13 +791,13 @@ function render(items, meta) {
       statusClass = official.tone;
     } else {
       // A passed scheduled time is not evidence of departure or arrival.
-      const actual=side?.actualLocal || (side?.actual ? fmtTime(side.actual) : "");
+      const actual=side?.actual ? airportFids.boardClock(side,"actual",zone) : (side?.actualLocal || "");
       const completed=arrivals?["landed","arrived"].includes(statusStr):["departed","active","en-route","landed","arrived"].includes(statusStr);
       if(["cancelled","canceled","diverted"].includes(statusStr)){
         statusText=statusStr==="diverted"?"DIVERTED":"CANCELLED";statusClass="flap-bad";
       }else if(completed||actual){
         statusText=(arrivals?"ARRIVED":"DEPARTED")+(actual?" "+actual:"");statusClass="flap-ok";
-      }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && Date.parse(side.estimated)>Date.parse(side.scheduled))){
+      }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && airportFids.sideEpoch(side,"estimated",zone)>airportFids.sideEpoch(side,"scheduled",zone))){
         statusText="DELAYED"+(side?.estimatedLocal?" "+side.estimatedLocal:"");statusClass="flap-warn";
       }else if(["boarding","final call","final_call","gate closed","gate_closed"].includes(statusStr)){
         statusText=statusStr.replace(/_/g," ").toUpperCase();statusClass="flap-warn";
@@ -864,7 +843,7 @@ function render(items, meta) {
     finalHtmlOutput += `
       <div class="fids-history-toggle-row">
         <button type="button" class="fids-history-btn" id="toggleHistoryBtn">
-          ${showHistoricalFlights ? "↑ Hide completed flights" : `↓ See previous flights (${previousFlights.length})`}
+          ${showHistoricalFlights ? "↑ Hide completed flights" : "↓ See previous flights"}
         </button>
       </div>
     `;
@@ -875,6 +854,7 @@ function render(items, meta) {
   }
 
   finalHtmlOutput += upcomingFlights.map((item, idx) => mapRowHtml(item, previousFlights.length + idx)).join("");
+  if(!upcomingFlights.length&&!showHistoricalFlights) finalHtmlOutput += `<div class="board-message"><span class="board-message-title">NO UPCOMING FLIGHTS</span><span class="board-message-note">Earlier flights are available above.</span></div>`;
   rows.innerHTML = finalHtmlOutput;
 
   // 6. Bind event listener for the historical disclosure row toggle element
@@ -895,7 +875,7 @@ function render(items, meta) {
 
   airportFids.bindCarrierImages(rows);
   
-  el("boardMeta").textContent = boardMeta || `Displaying ${sorted.length} flights`;
+  el("boardMeta").textContent = boardMeta || "Times shown in airport local time.";
   setStatusLabels(updated ? `Updated ${updated}` : "Updated", `${sorted.length} ${sorted.length === 1 ? "Flight" : "Flights"}`);
   if (el("boardStatusEcho")) el("boardStatusEcho").textContent = meta?.partial ? "PARTIAL" : "UPDATED";
   setNotice(meta?.note || "", false);
