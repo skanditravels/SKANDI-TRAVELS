@@ -561,6 +561,9 @@ ENTITY_SCHEMAS.CAR_RENTAL.details.push(SF("ACRISS code (when supplied)","details
 
 const DEFAULT_COMMERCIAL=[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number")];
 const DEFAULT_OPERATIONS=[SF("Booking Cutoff Hours","operations.bookingCutoffHours","number"),SF("Operational Notes","operations.notes","textarea")];
+function isDistributionProvider(record){return record?.entityType==="SUPPLIER"&&record?.details?.supplierType==="DISTRIBUTION_PROVIDER";}
+const DISTRIBUTION_PROVIDER_GROUPS=[["Company & contacts","supplierType legalName tradingName registrationNumber taxId registeredAddress country website contactName contactEmail phone departmentContacts summary"],["Contract & settlement","contractStatus contractStart contractEnd noticePeriodDays accountReference settlementCurrency paymentTerms commissionModel"],["Distribution & integration","integrationMethod apiProvider distributionMode distributionProducts apiEnvironment apiAccessLevel partnerSitebrand partnerPortal documentationUrl fulfillmentOwner pricingOwner availabilityOwner integrationNotes"]];
+const DISTRIBUTION_PROVIDER_FIELDS=[SF("Internal supplier description","details.summary","textarea"),SF("Distribution model","details.distributionMode","select",["AFFILIATE_REDIRECT","NATIVE_BOOKING","DIRECT_CONTRACT","REFERRAL","OTHER"]),SL("Distributed product categories","details.distributionProducts"),SF("API environment","details.apiEnvironment","select",["PRODUCTION","TEST","BOTH"]),SF("API access / entitlement","details.apiAccessLevel"),SF("Sitebrand / attribution reference","details.partnerSitebrand"),SF("Partner portal","details.partnerPortal","url"),SF("API documentation","details.documentationUrl","url"),SF("Fulfillment owner","details.fulfillmentOwner","select",["PROVIDER","OPERATOR","SKANDI","SHARED"]),SF("Pricing owner","details.pricingOwner","select",["PROVIDER","OPERATOR","SKANDI","SHARED"]),SF("Availability owner","details.availabilityOwner","select",["PROVIDER","OPERATOR","SKANDI","SHARED"]),SF("Integration notes (no credentials)","details.integrationNotes","textarea")];
 function schemaFields(type,section){
   const own=ENTITY_SCHEMAS[type]?.[section];
   if(own)return own;
@@ -782,8 +785,8 @@ const INVENTORY_DETAIL_GROUPS={
   ]
 };
 
-function groupedInventoryFields(type,section,fields){
-  const definitions=section==="details"?INVENTORY_DETAIL_GROUPS[type]||[]:[];
+function groupedInventoryFields(type,section,fields,record){
+  const definitions=section==="details"?(isDistributionProvider(record)?DISTRIBUTION_PROVIDER_GROUPS:INVENTORY_DETAIL_GROUPS[type]||[]):[];
   const remaining=new Map(fields.map(field=>[field.path.split(".").at(-1),field]));
   const groups=definitions.flatMap(([title,paths])=>{
     const members=paths.split(" ").flatMap(path=>{
@@ -971,15 +974,18 @@ const INVENTORY_FIELD_CONDITIONS={
   "operations.returnPickupMethod":record=>record.operations?.roundtripAvailable===true||record.details?.direction==="ROUNDTRIP"
 };
 function showInventoryField(record,path,reviewField){
-  const condition=INVENTORY_FIELD_CONDITIONS[path];
   const value=getPath(record,path);
+  if(isDistributionProvider(record)&&["details.apiEnvironment","details.apiAccessLevel","details.documentationUrl"].includes(path)&&path!==reviewField&&record.details?.apiProvider!==true&&record.details?.integrationMethod!=="API"&&!value)return false;
+  if(isDistributionProvider(record)&&path==="details.partnerSitebrand"&&path!==reviewField&&record.details?.distributionMode!=="AFFILIATE_REDIRECT"&&!value)return false;
+  const condition=INVENTORY_FIELD_CONDITIONS[path];
   return !condition||path===reviewField||condition(record)||(value!==undefined&&value!==null&&value!==""&&value!==false);
 }
 function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
   const focusField=type==="AIRPORT"&&reviewField==="details.terminalAirlineAssignments"?"details.terminalsJson":reviewField;
-  const fields=schemaFields(type,section).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
+  const baseFields=schemaFields(type,section);
+  const fields=(isDistributionProvider(record)&&section==="details"?[...baseFields,...DISTRIBUTION_PROVIDER_FIELDS]:baseFields).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
   if(section==="details"&&inlineEvidence?.("details.website")&&!fields.some(field=>field.path==="details.website"))fields.push(SF("Official website","details.website","url"));
-  const groups=groupedInventoryFields(type,section,fields);
+  const groups=groupedInventoryFields(type,section,fields,record);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
   const reviewTopic=groups.find(group=>group.fields.some(field=>field.path===focusField))?.title;
   const [selected,setSelected]=useState(reviewTopic||"");
@@ -1307,7 +1313,7 @@ function MediaPlacementInspector({record,media}){
   const [usage,setUsage]=useState({rows:[],loading:false,error:"",truncated:false});
   const active=media.filter(item=>item.active!==false&&item.mediaType==="IMAGE"&&item.url);
   const duplicates=inventoryMediaPlacementDuplicates(active);
-  const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG","LOGO","LOGO_LIGHT","LOGO_DARK",...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
+  const roles=isDistributionProvider(record)?["LOGO","LOGO_LIGHT","LOGO_DARK","THUMBNAIL"]:["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG","LOGO","LOGO_LIGHT","LOGO_DARK",...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
   const labels={PRIMARY:"Main property or guide image",HERO:"Page header",CARD:"Discovery and results cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Hotel room gallery",LOGO:"Standard fallback identity",LOGO_LIGHT:"Artwork for light backgrounds",LOGO_DARK:"Artwork for dark backgrounds",FIDS_LOGO:"Flight information display · full-bleed artwork",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
   const suggested={FIDS_LOGO:[480,120],HERO:[1200,600],CARD:[600,320],THUMBNAIL:[240,140],ROOM:[640,360],MOBILE:[480,640],OG:[1200,630]};
   const ids=[...new Set(active.map(item=>item.assetId).filter(Boolean))];
@@ -1348,9 +1354,9 @@ function MediaPlacementInspector({record,media}){
   </details>`;
 }
 function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
-  const [role,setRole]=useState(onlyFids?"FIDS_LOGO":"GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
+  const [role,setRole]=useState(onlyFids?"FIDS_LOGO":isDistributionProvider(record)?"LOGO":"GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
   const [progress,setProgress]=useState(""),[results,setResults]=useState([]),[picker,setPicker]=useState(null);
-  const roles=onlyFids?["FIDS_LOGO"]:record.entityType==="AIRLINE"?[...ENTRY_IMAGE_ROLES,"FIDS_LOGO",...(record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])]:ENTRY_IMAGE_ROLES;
+  const roles=onlyFids?["FIDS_LOGO"]:isDistributionProvider(record)?["LOGO","LOGO_LIGHT","LOGO_DARK","THUMBNAIL"]:record.entityType==="AIRLINE"?[...ENTRY_IMAGE_ROLES,"FIDS_LOGO",...(record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])]:ENTRY_IMAGE_ROLES;
   const rank=["LOGO","LOGO_LIGHT","LOGO_DARK","FIDS_LOGO","THUMBNAIL","COMBINED_LOGO","COMBINED_THUMBNAIL",...ENTRY_IMAGE_ROLES.filter(role=>!["LOGO","THUMBNAIL"].includes(role)),"DOCUMENT","VIDEO","AUDIO"];
   const groups=new Map();
   media.forEach((item,index)=>{
@@ -2094,6 +2100,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   function locate(issue){setFieldFocus(issue.fieldPath);setEvidenceFocus(issue.fieldPath);setTab(issue.section)}
 
   const rec=draft.record;
+  const distributor=isDistributionProvider(rec);
   const refs=records||[];
   const update=(path,value)=>setDraft(d=>{const n=clone(d);setPath(n.record,path,value);return n});
   const localized=useMemo(()=>{const a=(draft.localizedContent||[]).map(normalizeLocalized);for(const l of languages||[])if(!a.some(x=>x.language===l))a.push(normalizeLocalized({language:l}));return a},[draft.localizedContent,languages]);
@@ -2188,7 +2195,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       if(!rec.id||JSON.stringify(draft.media)!==JSON.stringify(initialDraft.current.media))payload.media=media;
       else delete payload.media;
       payload.relations=relations;
-      payload.catalog=STAFF_REFERENCE_TYPES.has(rec.entityType)?{catalogType:"NONE"}:catalog.catalogType==="NONE"?{...catalog,catalogType:"NONE"}:catalog;
+      if(distributor){delete payload.catalog;payload.record.customerVisible=false;}else payload.catalog=STAFF_REFERENCE_TYPES.has(rec.entityType)?{catalogType:"NONE"}:catalog.catalogType==="NONE"?{...catalog,catalogType:"NONE"}:catalog;
       if(mode==="validate"||mode==="publish"){
         const check=await request(inventoryEvidenceBundleAction(payload.verification,true),{bundle:payload});
         setValidation(check);
@@ -2208,13 +2215,14 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   }
 
 
-  const canEditOperatingFields=rec.entityType!=="AIRLINE"&&!STAFF_REFERENCE_TYPES.has(rec.entityType);
+  const canEditOperatingFields=!distributor&&rec.entityType!=="AIRLINE"&&!STAFF_REFERENCE_TYPES.has(rec.entityType);
   const operationalTabs=canEditOperatingFields
     ?["commercial","operations"].filter(section=>schemaFields(rec.entityType,section).length||Object.keys(rec[section]||{}).length)
     :[];
-  const tabs=["identity","details","content","media",...(rec.entityType==="AIRLINE"?["fids"]:[]),"relations",...operationalTabs,...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
+  const tabs=distributor?["identity","details","media","relations","publishing"]:["identity","details","content","media",...(rec.entityType==="AIRLINE"?["fids"]:[]),"relations",...operationalTabs,...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
+  useEffect(()=>{if(!tabs.includes(tab))setTab("details")},[distributor,tab]);
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
-  const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",fids:"FIDS",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
+  const tabNames={identity:"Record & access",details:distributor?"Company & distribution":guideLabel,content:"Page content",media:"Media",fids:"FIDS",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:distributor?"Review & audit":"Review & SEO",preview:"Preview"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true} mobileRecord=${true}
     actions=${html`<${InventoryRecordActions} record=${initialDraft.current.record} revision=${draft.bundleRevision} dirty=${dirty} canReviewSales=${canReviewSales}
       onSave=${()=>save(draftStatus)} onValidate=${()=>save(draftStatus,"validate")} onPublish=${()=>save("PUBLISHED","publish")}
@@ -2222,7 +2230,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     <div className="ic-phone-section"><label>Record section<select className="select" value=${tab} onChange=${e=>{setTab(e.target.value);e.target.closest(".modalbody")?.scrollTo({top:0})}}>${tabs.map(t=>html`<option key=${t} value=${t}>${tabNames[t]}</option>`)}</select></label></div>
     <${InventoryDraftRecoveryNotice} recovery=${recovery}/>
     <${InventoryStoredDraft} enabled=${canKeepDraft} draft=${draft} baseline=${initialDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
-    <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab("catalog")}/>
+    <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${publicationRequirements[rec.entityType]||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab(distributor?"details":"catalog")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
     ${tab==="preview"?html`<${InventoryDraftPreview} draft=${draft} languages=${languages} travelInfoRenderer=${canPreviewTravelInfo}/>`:null}
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
@@ -2232,18 +2240,18 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       <div ...${point("name")}><${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
       ${legalParents.length?html`<div ...${point("parentEntityId")}><${Field} label="Explore parent" value=${rec.parentEntityId} onChange=${setParent} type="select" options=${[{value:"",label:"Choose parent"},...parentOptions]} help="Choose the closest containing place. Leave optional levels out when they do not apply."/>${inlineEvidence("parentEntityId")}</div>`:null}
       ${movable.length?html`<details className="field full"><summary>Move existing children here (${moved.length} selected)</summary><small>Selected records move here when you save. Each record keeps its own children.</small><div className="ic-child-options">${movable.map(item=>html`<label key=${item.id}><input type="checkbox" checked=${moved.includes(item.id)} onChange=${event=>{const checked=event.target.checked;setDraft(old=>({...old,reparentChildren:checked?[...moved,item.id]:moved.filter(id=>id!==item.id)}))}}/> ${item.name} · ${prettyKey(item.entityType)}</label>`)}</div></details>`:null}
-      <${Field} label="URL Slug" value=${rec.slug} onChange=${v=>update("slug",v)} help="Leave blank to generate from the title."/>
+      ${!distributor?html`<${Field} label="URL Slug" value=${rec.slug} onChange=${v=>update("slug",v)} help="Leave blank to generate from the title."/>`:null}
       <${Field} label="Public ID" value=${rec.publicId} onChange=${()=>{}} disabled=${true} help=${rec.id?"Assigned by SKANDI TRAVELS.":"Assigned when the record is saved."}/>
       <div ...${point("status")}><${Field} label="Status" type="select" options=${[...new Set(["DRAFT","REVIEW",rec.status])]} value=${rec.status||"DRAFT"} disabled=${!["DRAFT","REVIEW"].includes(initialDraft.current.record.status)} onChange=${v=>update("status",v)}/></div>
       <${Toggle} label="Active" value=${rec.active!==false} onChange=${v=>update("active",v)}/>
-      ${STAFF_REFERENCE_TYPES.has(rec.entityType)?html`<div className="field"><label>Visibility</label><small>Staff reference only; not a bookable product or published customer page.</small></div>`:html`<${Field} label="Customer visibility" value=${rec.status==="PUBLISHED"&&rec.customerVisible===true?"Published":"Hidden"} disabled=${true}/>`}
+      ${(distributor||STAFF_REFERENCE_TYPES.has(rec.entityType))?html`<div className="field"><label>Visibility</label><small>Staff reference only; not a bookable product or published customer page.</small></div>`:html`<${Field} label="Customer visibility" value=${rec.status==="PUBLISHED"&&rec.customerVisible===true?"Published":"Hidden"} disabled=${true}/>`}
       <${Toggle} label="Staff Visible" value=${rec.staffVisible!==false} onChange=${v=>update("staffVisible",v)}/>
       <${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/>
     </div>`:null}
-    ${tab==="details"?html`<div>${record.source==="TIQETS"?html`<div className="card panel"><div className="paneltitle"><span>Tiqets supplier snapshot</span><span className="pill">Read-only</span></div><p className="sub">Refresh through Supplier & Distribution to update the supplier-owned facts. Editorial fields below remain SKANDI-owned.</p><div className="formgrid">${[["Product ID",record.sourceReference],["Sale status",record.payload?.tiqets?.normalized?.saleStatus],["Venue",record.payload?.tiqets?.normalized?.venue?.name],["City",record.payload?.tiqets?.normalized?.city],["Country",record.payload?.tiqets?.normalized?.country],["Variant count",record.payload?.tiqets?.normalized?.variants?.length],["Last checked",record.payload?.tiqets?.fetchedAt]].filter(([,v])=>v!=null&&v!=="").map(([label,value])=>html`<div className="smartobject"><b>${label}</b><p>${value}</p></div>`)}</div></div>`:null}
+    ${tab==="details"?html`<div>${rec.source==="TIQETS"?html`<div className="card panel"><div className="paneltitle"><span>Tiqets supplier snapshot</span><span className="pill">Read-only</span></div><p className="sub">Refresh through Supplier & Distribution to update the supplier-owned facts. Editorial fields below remain SKANDI-owned.</p><div className="formgrid">${[["Product ID",rec.sourceReference],["Sale status",rec.payload?.tiqets?.normalized?.saleStatus],["Venue",rec.payload?.tiqets?.normalized?.venue?.name],["City",rec.payload?.tiqets?.normalized?.city],["Country",rec.payload?.tiqets?.normalized?.country],["Variant count",rec.payload?.tiqets?.normalized?.variants?.length],["Last checked",rec.payload?.tiqets?.fetchedAt]].filter(([,v])=>v!=null&&v!=="").map(([label,value])=>html`<div className="smartobject"><b>${label}</b><p>${value}</p></div>`)}</div></div>`:null}
       <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} reviewField=${fieldFocus} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" reviewField=${fieldFocus} reviewTerminal=${initialTerminal} record=${rec} update=${update} records=${refs}/>`}</div>
       ${rec.entityType==="AIRPORT"?html`<${TransferCoverageInspector} record=${rec} records=${refs} openRelated=${openRelated}/>`:null}
-      <${StoredInventoryFields} title="Additional saved fields" value=${rec.details} exclude=${detailKnown} onChange=${v=>setSection("details",v)}/>
+      ${distributor?html`<p className="sub">Integration settings describe the supplier agreement; API credentials and runtime permissions remain managed on the server. Existing legacy fields are preserved.</p>`:html`<${StoredInventoryFields} title="Additional saved fields" value=${rec.details} exclude=${detailKnown} onChange=${v=>setSection("details",v)}/>`}
     </div>`:null}
     ${tab==="commercial"?html`<div>
       <${ExplicitSchemaEditor} key=${tab} type=${rec.entityType} section="commercial" reviewField=${fieldFocus} record=${rec} update=${update} records=${refs}/>
@@ -2292,9 +2300,9 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
     ${tab==="publishing"?html`<div>
       <${InventoryRecordHistory} recordId=${rec.id} onRestore=${change=>{setDraft(old=>restoreInventoryEditorialField(old,change));setTranslationReview(old=>Object.fromEntries(Object.keys(old).map(code=>[code,true])));setValidation(null);setToast("Previous value copied to draft. Review and save normally.")}}/><${VerificationEvidenceEditor} record=${rec} baseline=${initialDraft.current.record} focus=${evidenceFocus} fields=${verificationFields[rec.entityType]||[]} requirements=${publicationRequirements[rec.entityType]||[]} saved=${rec.publication?.verification} value=${verification} onChange=${setVerification} canRecordConflict=${canRecordConflict}/>
       <div className="formgrid three">
-        <${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
+        ${!distributor?html`<${Field} label="Website address" type="url" value=${rec.seo?.canonicalUrl||""} disabled=${true} help="Generated from the published page and its Explore path."/>
         <${Toggle} label="Exclude from Search Engines" value=${rec.seo?.noIndex===true} onChange=${v=>update("seo.noIndex",v)}/>
-        <${ListField} label="SEO Keywords — one per line" value=${rec.seo?.keywords} onChange=${v=>update("seo.keywords",v)}/>
+        <${ListField} label="SEO Keywords — one per line" value=${rec.seo?.keywords} onChange=${v=>update("seo.keywords",v)}/>`:null}
         <${Field} label="Review Status" type="select" options=${SMART_ENUMS.reviewstatus} value=${rec.publication?.reviewStatus||"NOT_REVIEWED"} onChange=${v=>update("publication.reviewStatus",v)}/>
         <${Field} label="Publish Date" type="date" value=${rec.publication?.publishAt||""} onChange=${v=>update("publication.publishAt",v)}/>
         <${Field} label="Unpublish Date" type="date" value=${rec.publication?.unpublishAt||""} onChange=${v=>update("publication.unpublishAt",v)}/>
@@ -2303,7 +2311,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         <${Field} label="Source" type="select" options=${(smartOptions("source",rec.source||"SKANDI")||[]).map(value=>({value,label:sourceDisplayLabel(value)}))} value=${rec.source||"SKANDI"} onChange=${v=>update("source",v)}/>
         <${Field} label="Source Reference" value=${rec.sourceReference||""} onChange=${v=>update("sourceReference",v)}/>
       </div>
-      <div className="hr"></div><div className="sectiontitle">Social sharing</div>
+      ${!distributor?html`<div className="hr"></div><div className="sectiontitle">Social sharing</div>
       <div className="formgrid">
         <${Field} label="Page name" value=${rec.seo?.pageName||rec.name} disabled=${true}/>
         <${Field} label="Social title" value=${rec.seo?.ogTitle||""} onChange=${value=>update("seo.ogTitle",value)}/>
@@ -2311,9 +2319,9 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         <${Field} label="Social image" value=${rec.seo?.ogImage||""} disabled=${true} help="Choose a Social share image in Media."/>
       </div>
       <div className="hr"></div><div className="sectiontitle">Additional SEO fields</div>
-      <${SmartObjectEditor} value=${rec.seo||{}} exclude=${["title","seoTitle","canonicalUrl","noIndex","description","seoDescription","keywords","generated","pageName","canonicalSlug","ogDescription","ogTitle","ogImage","ogUrl","ogType"]} onChange=${v=>setSection("seo",v)}/>
-      <div className="hr"></div><div className="sectiontitle">Additional Publication Fields</div>
-      <${SmartObjectEditor} value=${rec.publication||{}} exclude=${["reviewStatus","publishAt","unpublishAt","owner","approvedBy","verification","fieldVerification","fieldVerificationState"]} onChange=${v=>setSection("publication",v)}/>
+      <${SmartObjectEditor} value=${rec.seo||{}} exclude=${["title","seoTitle","canonicalUrl","noIndex","description","seoDescription","keywords","generated","pageName","canonicalSlug","ogDescription","ogTitle","ogImage","ogUrl","ogType"]} onChange=${v=>setSection("seo",v)}/>`:null}
+      ${!distributor?html`<div className="hr"></div><div className="sectiontitle">Additional Publication Fields</div>
+      <${SmartObjectEditor} value=${rec.publication||{}} exclude=${["reviewStatus","publishAt","unpublishAt","owner","approvedBy","verification","fieldVerification","fieldVerificationState"]} onChange=${v=>setSection("publication",v)}/>`:null}
     </div>`:null}
   <//>`;
 }
@@ -2418,25 +2426,29 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
   const [rows,setRows]=useState([]),[mainCodes,setMainCodes]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
   const [query,setQuery]=useState(initialQuery),[filter,setFilter]=useState(""),[found,setFound]=useState([]),[selected,setSelected]=useState([]),[searched,setSearched]=useState(false);
   const [edit,setEdit]=useState(null),[picker,setPicker]=useState(null),[working,setWorking]=useState(false),[report,setReport]=useState([]);
+  const [runtimeVersion,setRuntimeVersion]=useState("");
+  const [directoryReady,setDirectoryReady]=useState(false);
+  const [directoryError,setDirectoryError]=useState("");
+  const fidsError=(e,fallback)=>{const code=text(e?.code);return ({FIDS_RUNTIME_OUTDATED:"Wix backend is outdated: replace supabaseServer.js with the matching runtime.",INVENTORY_ACTION_NOT_SUPPORTED:"Wix Inventory backend does not support this FIDS action. Replace inventory.js and inventory.web.js together.",SUPABASE_OBJECT_NOT_ALLOWED:"Wix backend is outdated: the FIDS table is not in its allowlist.",FIDS_DIRECTORY_READ_FAILED:"The FIDS database could not be read. Check the Wix server connection.",FIDS_SUPPLIER_SEARCH_FAILED:"Duffel airline lookup failed. Check the supplier connection."})[code]||employeeErrorMessage(e?.message,fallback)+(code&&/^[A-Z][A-Z0-9_]{3,80}$/.test(code)?" ["+code+"]":"")};
   async function load(){
-    setLoading(true);setError("");
-    try{const result=await request("INVENTORY_FIDS_LIST");setRows(result.rows||[]);setMainCodes(result.mainCodes||[])}catch(e){setError(employeeErrorMessage(e.message,"FIDS directory unavailable. Refresh to try again."))}finally{setLoading(false)}
+    setLoading(true);setDirectoryError("");setDirectoryReady(false);
+    try{const result=await request("INVENTORY_FIDS_LIST");if(result.ok!==true||!Array.isArray(result.rows))throw Object.assign(new Error("Invalid directory response."),{code:"FIDS_RESPONSE_INVALID"});setRows(result.rows);setMainCodes(result.mainCodes||[]);setRuntimeVersion(result.version||"Previous runtime");setDirectoryReady(true)}catch(e){setDirectoryError(fidsError(e,"FIDS directory unavailable. Refresh to try again."))}finally{setLoading(false)}
   }
   async function search(term=query){
-    setWorking(true);setError("");setSelected([]);setReport([]);
-    try{const result=await request("INVENTORY_FIDS_SEARCH",{query:term});setFound(result.items||[]);setSearched(true)}catch(e){setError(employeeErrorMessage(e.message,"Supplier search unavailable."))}finally{setWorking(false)}
+    setWorking(true);setError("");setSelected([]);setReport([]);setFound([]);setSearched(false);
+    try{const result=await request("INVENTORY_FIDS_SEARCH",{query:term});if(result.ok!==true||!Array.isArray(result.items))throw Object.assign(new Error("Invalid supplier response."),{code:"FIDS_RESPONSE_INVALID"});setFound(result.items);setSearched(true)}catch(e){setError(fidsError(e,"Supplier search unavailable."))}finally{setWorking(false)}
   }
   useEffect(()=>{load();if(initialQuery)search(initialQuery)},[]);
   async function importSelected(){
-    if(!selected.length||working)return;
+    if(!selected.length||working||!directoryReady)return;
     setWorking(true);setReport([]);setError("");
     try{
       const outcomes=[];
-      for(let offset=0;offset<selected.length;offset+=4){const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:selected.slice(offset,offset+4)});outcomes.push(...(result.results||[]));setReport([...outcomes]);}
+      for(const providerId of selected){const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:[providerId]});if(result.ok!==true||!Array.isArray(result.results)||!result.results.length)throw new Error("Import response could not be confirmed.");outcomes.push(...result.results);setReport([...outcomes]);}
       setSelected([]);
       await load();
       const refreshed=await request("INVENTORY_FIDS_SEARCH",{query});setFound(refreshed.items||[]);
-    }catch(e){setError(employeeErrorMessage(e.message,"Import failed. Review the directory before retrying."))}finally{setWorking(false)}
+    }catch(e){setError(fidsError(e,"Import failed. Review the directory before retrying."))}finally{setWorking(false)}
   }
   async function save(){
     if(!edit||working)return;
@@ -2444,7 +2456,7 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
     try{
       const payload={id:edit.id,updatedAt:edit.updated_at,icaoCode:edit.icao_code||"",active:edit.active};
       for(const key of ["logoLight","logoDark","fidsLogo"])if(edit.changedArtwork?.[key])payload[key+"AssetId"]=edit[key]?.id||"";
-      await request("INVENTORY_FIDS_SAVE",payload);
+      const saved=await request("INVENTORY_FIDS_SAVE",payload);if(saved.ok!==true)throw new Error("The save could not be confirmed.");
       setEdit(null);await load();setToast("FIDS airline saved.");
     }catch(e){setToast(e.message,true)}finally{setWorking(false)}
   }
@@ -2459,19 +2471,21 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
       <div className="paneltitle"><span>FIDS-only airline references</span><button className="btn" disabled=${loading||working} onClick=${load}>Refresh directory</button></div>
       <p className="sub">These records supply airline identity and artwork to flight information displays only. Main airline inventory always takes precedence, including unpublished main records. Supplier logos and manually assigned FIDS artwork are separate.</p>
       <div className="formgrid"><${Field} label="Filter directory" value=${filter} onChange=${setFilter}/></div>
+      ${directoryError?html`<p role="alert" className="notice bad">${directoryError}</p>`:null}
+      ${runtimeVersion?html`<small>Backend: ${runtimeVersion}</small>`:null}
       ${error?html`<p role="alert" className="notice bad">${error}</p>`:null}
-      ${loading?html`<p role="status">Loading directory…</p>`:html`<div className="tablewrap"><table className="table"><thead><tr><th>Airline</th><th>Code</th><th>ICAO</th><th>FIDS artwork</th><th>Status</th><th></th></tr></thead><tbody>
+      ${loading?html`<p role="status">Loading directory…</p>`:!directoryReady?html`<div className="empty">Directory not connected. Refresh after checking the error above.</div>`:html`<div className="tablewrap"><table className="table"><thead><tr><th>Airline</th><th>Code</th><th>ICAO</th><th>FIDS artwork</th><th>Status</th><th></th></tr></thead><tbody>
       ${visible.length?visible.map(row=>html`<tr key=${row.id}><td><div className="providerresult"><div className="providerlogo">${row.supplier_logo_url?html`<img src=${row.supplier_logo_url} alt=""/>`:html`<b>${row.iata_code}</b>`}</div><div><b>${row.airline_name}</b><div className="sub">${row.code}</div></div></div></td><td>${row.iata_code}</td><td>${row.icao_code||"Not supplied"}</td><td>${row.fidsLogo?.publicUrl?html`<img className="fids-directory-preview" src=${row.fidsLogo.publicUrl} alt="Assigned FIDS logo"/>`:"Standard logo fallback"}</td><td>${row.superseded?"Main inventory takes precedence":row.active?"Active":"Inactive"}</td><td><div className="provideractions"><button className="btn small" disabled=${working} onClick=${()=>setEdit({...row})}>Edit</button><button className="btn small" disabled=${working} onClick=${()=>refresh(row)}>Sync supplier</button></div></td></tr>`):html`<tr><td colSpan="6" className="empty">No matching FIDS-only references.</td></tr>`}
       </tbody></table></div>`}
     </div>
     <div className="card panel">
       <div className="paneltitle"><span>Add from supplier · Duffel</span></div>
       <div className="formgrid"><${Field} label="Airline name or IATA" value=${query} onChange=${setQuery} help="Leave blank to browse the first 200 supplier airlines."/></div>
-      <div className="toolbar"><button className="btn primary" disabled=${working} onClick=${()=>search()}>Search supplier</button><button className="btn" disabled=${working||!eligible.length} onClick=${()=>setSelected(eligible.slice(0,20).map(item=>item.providerId))}>Select up to 20</button><button className="btn primary" disabled=${working||!selected.length} onClick=${importSelected}>Add selected to FIDS (${selected.length})</button></div>
+      <div className="toolbar"><button className="btn primary" disabled=${working} onClick=${()=>search()}>Search supplier</button><button className="btn" disabled=${working||!eligible.length} onClick=${()=>setSelected(eligible.slice(0,20).map(item=>item.providerId))}>Select up to 20</button><button className="btn primary" disabled=${working||!directoryReady||!selected.length} onClick=${importSelected}>Add selected to FIDS (${selected.length})</button></div>
       ${working?html`<p role="status">Processing supplier request…</p>`:null}
-      ${report.length?html`<div className="notice" role="status">${report.map(item=>html`<div key=${item.providerId}>${item.iata||item.providerId} · ${prettyKey(item.status)}${item.code?" · "+item.code:""}</div>`)}</div>`:null}
+      ${report.length?html`<div className="notice" role="status">${report.map(item=>html`<div key=${item.providerId}>${item.iata||item.providerId} · ${prettyKey(item.status)}${item.code?" · "+item.code:""}${item.message?" · "+item.message:""}</div>`)}</div>`:null}
       ${searched?html`<div className="tablewrap"><table className="table"><thead><tr><th>Select</th><th>Airline</th><th>IATA</th><th>Status</th></tr></thead><tbody>${found.length?found.map(item=>html`<tr key=${item.providerId}><td><input type="checkbox" aria-label=${"Select "+item.name} disabled=${working||item.main||item.exists||(!selected.includes(item.providerId)&&selected.length>=20)} checked=${selected.includes(item.providerId)} onChange=${e=>setSelected(old=>e.target.checked?[...old,item.providerId]:old.filter(id=>id!==item.providerId))}/></td><td><div className="providerresult"><div className="providerlogo">${item.logo?html`<img src=${item.logo} alt=""/>`:html`<b>${item.iata}</b>`}</div><b>${item.name}</b></div></td><td>${item.iata}</td><td>${item.main?"Main inventory":item.exists?"Already in FIDS":"Available"}</td></tr>`):html`<tr><td colSpan="4">No results.</td></tr>`}</tbody></table></div>`:null}
-      <small>Supplier ICAO codes are not currently supplied by the Duffel adapter. Verify and enter the correct ICAO code after import.</small>
+      <small>Supplier ICAO codes are imported when supplied. Otherwise, verify and enter the correct ICAO code after import.</small>
     </div>
     ${edit?html`<${Modal} title=${edit.airline_name+" · "+edit.iata_code} onClose=${()=>{if(!working)setEdit(null)}} actions=${html`<button className="btn" disabled=${working} onClick=${()=>setEdit(null)}>Cancel</button><button className="btn primary" disabled=${working} onClick=${save}>Save changes</button>`}>
       <div className="formgrid"><${Field} label="Internal code" value=${edit.code} disabled=${true}/><${Field} label="IATA" value=${edit.iata_code} disabled=${true}/><${Field} label="ICAO (verified)" value=${edit.icao_code||""} onChange=${v=>setEdit(old=>({...old,icao_code:v.toUpperCase()}))}/><label className="field"><span>Active in FIDS</span><input type="checkbox" checked=${edit.active} onChange=${e=>setEdit(old=>({...old,active:e.target.checked}))}/></label></div>
