@@ -3434,7 +3434,15 @@ const FIDS_DIRECTORY_TABLE="inventory_fids_airlines";
 function fidsIata(value){const code=upper(value,20);if(!/^[A-Z0-9]{2}$/.test(code))throw new Error("A two-character IATA airline code is required.");return code}
 function fidsHttps(value){const url=clean(value,3000);try{const u=new URL(url);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null}catch(_){return null}}
 async function fidsMainAirlineCodes(){return new Set((await selectAllPaged("travel_info_airlines",{select:"iataCode",order:"ID.asc",limit:"5000"})).map(row=>upper(row.iataCode,8)).filter(Boolean))}
-async function fidsDirectoryRows(){return selectAllPaged(FIDS_DIRECTORY_TABLE,{select:"*",order:"airline_name.asc,id.asc",limit:"5000"})}
+const FIDS_DIRECTORY_VERSION="FIDS-DIRECTORY-2026.12.11-R2";
+async function fidsDirectoryRows(){
+  try{return await selectAllPaged(FIDS_DIRECTORY_TABLE,{select:"*",order:"airline_name.asc,id.asc",limit:"5000"})}
+  catch(error){
+    if(error?.code==="SUPABASE_OBJECT_NOT_ALLOWED"||error?.message==="SUPABASE_OBJECT_NOT_ALLOWED")throw Object.assign(new Error("FIDS_RUNTIME_OUTDATED"),{code:"FIDS_RUNTIME_OUTDATED",publicMessage:"The published Supabase backend does not allow the FIDS directory table. Install the matching Wix runtime package, including supabaseServer.js."});
+    console.warn("[SKANDI Inventory FIDS] Directory read failed",{code:error?.code||"READ_FAILED"});
+    throw Object.assign(new Error("FIDS_DIRECTORY_READ_FAILED"),{code:"FIDS_DIRECTORY_READ_FAILED",publicMessage:"The FIDS directory could not be read from Supabase. Check the published server connection and retry."});
+  }
+}
 async function fidsAssets(rows){
   const ids=[...new Set(rows.flatMap(row=>[row.logo_light_asset_id,row.logo_dark_asset_id,row.fids_logo_asset_id]).filter(isUuid))],map=new Map();
   for(let i=0;i<ids.length;i+=50){
@@ -3447,18 +3455,22 @@ export async function listInventoryFidsAirlinesCore(){
   await requireInventoryAccess();
   const [main,rows]=await Promise.all([fidsMainAirlineCodes(),fidsDirectoryRows()]);
   const assets=await fidsAssets(rows);
-  return {ok:true,mainCodes:[...main],rows:rows.map(row=>({...row, superseded:main.has(row.iata_code),logoLight:assets.get(row.logo_light_asset_id)||null,logoDark:assets.get(row.logo_dark_asset_id)||null,fidsLogo:assets.get(row.fids_logo_asset_id)||null}))};
+  return {ok:true,version:FIDS_DIRECTORY_VERSION,mainCodes:[...main],rows:rows.map(row=>({...row, superseded:main.has(row.iata_code),logoLight:assets.get(row.logo_light_asset_id)||null,logoDark:assets.get(row.logo_dark_asset_id)||null,fidsLogo:assets.get(row.fids_logo_asset_id)||null}))};
 }
 export async function searchInventoryFidsAirlinesCore(input={}){
   await requireInventoryAccess();
-  const [supplier,main,rows]=await Promise.all([listDuffelAirlinesCore({query:clean(input.query,180),limit:200}),fidsMainAirlineCodes(),fidsDirectoryRows()]);
+  const [main,rows]=await Promise.all([fidsMainAirlineCodes(),fidsDirectoryRows()]);
+  let supplier;
+  try{supplier=await listDuffelAirlinesCore({query:clean(input.query,180),limit:200})}catch(error){console.warn("[SKANDI Inventory FIDS] Duffel search failed",{code:error?.code||"SEARCH_FAILED"});throw Object.assign(new Error("FIDS_SUPPLIER_SEARCH_FAILED"),{code:"FIDS_SUPPLIER_SEARCH_FAILED",publicMessage:"The FIDS directory is accessible, but Duffel airline search failed. Check the supplier connection and retry."});}
+  if(!Array.isArray(supplier?.items))throw Object.assign(new Error("FIDS_SUPPLIER_RESPONSE_INVALID"),{code:"FIDS_SUPPLIER_RESPONSE_INVALID",publicMessage:"Duffel did not return a valid airline list."});
   const existing=new Set(rows.map(row=>row.iata_code));
-  return {ok:true,items:array(supplier.items).filter(item=>/^[A-Z0-9]{2}$/.test(upper(item.iataCode,8))).map(item=>({providerId:item.id,iata:upper(item.iataCode,8),name:clean(item.name,300),logo:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl),main:main.has(upper(item.iataCode,8)),exists:existing.has(upper(item.iataCode,8))}))};
+  return {ok:true,version:FIDS_DIRECTORY_VERSION,totalCached:supplier.totalCached??null,items:array(supplier.items).filter(item=>/^[A-Z0-9]{2}$/.test(upper(item.iataCode,8))&&/^arl_[A-Za-z0-9_]+$/.test(item.id||"")&&clean(item.name,300)).map(item=>({providerId:item.id,iata:upper(item.iataCode,8),icao:upper(item.icaoCode,8),name:clean(item.name,300),logo:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl),main:main.has(upper(item.iataCode,8)),exists:existing.has(upper(item.iataCode,8))}))};
 }
 export async function importInventoryFidsAirlinesCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const ids=[...new Set(array(input.providerIds).map(v=>clean(v,180)).filter(v=>/^arl_[A-Za-z0-9_]+$/.test(v)))];
-  if(!ids.length||ids.length>20)throw new Error("Select between 1 and 20 supplier airlines.");
+  if(!ids.length||ids.length>20)throw Object.assign(new Error("FIDS_IMPORT_SELECTION_INVALID"),{code:"FIDS_IMPORT_SELECTION_INVALID",publicMessage:"Select between 1 and 20 valid supplier airlines."});
+  await fidsDirectoryRows();
   const main=await fidsMainAirlineCodes(),results=[];
   for(const providerId of ids){
     try{
@@ -3472,9 +3484,9 @@ export async function importInventoryFidsAirlinesCore(input={}){
       if(!id)throw Object.assign(new Error("FIDS_IMPORT_NOT_CONFIRMED"),{code:"FIDS_IMPORT_NOT_CONFIRMED"});
       await audit(session,"FIDS_AIRLINE_IMPORT",FIDS_DIRECTORY_TABLE,id,"FIDS-only airline imported",{iata,providerId});
       results.push({providerId,iata,status:"IMPORTED"});
-    }catch(error){results.push({providerId,status:"FAILED",code:clean(error?.code||"IMPORT_FAILED",80)})}
+    }catch(error){const code=clean(error?.code||"FIDS_IMPORT_FAILED",80);console.warn("[SKANDI Inventory FIDS] Import failed",{code,providerId});results.push({providerId,status:"FAILED",code,message:code==="FIDS_IMPORT_NOT_CONFIRMED"?"The database did not confirm the write. Reload the directory.":code==="SUPABASE_OBJECT_NOT_ALLOWED"?"Published Wix Supabase transport is outdated.":"The supplier or database rejected this import. Retry this airline individually."})}
   }
-  return {ok:true,results};
+  return {ok:true,version:FIDS_DIRECTORY_VERSION,results};
 }
 export async function saveInventoryFidsAirlineCore(input={}){
   const session=await requireInventoryAccess({write:true});
