@@ -1123,10 +1123,18 @@ async function internalNewsOne(id) {
   if(!isInternalNewsId(id))throw new Error("INTRANET_NEWS_INVALID_ID");
   return editorialFirst("intranet_news",{select:"*",id:editorialEq(String(id).slice(9))},"public");
 }
-async function saveIntranetNews(item) {
+function canManageIntranetNews(row,session) {
+  if(session?.isSystemAdmin===true)return true;
+  const p=editorialObject(row.payload);
+  const emptyScope=v=>v==null||(Array.isArray(v)?v.length===0:typeof v==="object"&&Object.keys(v).length===0);
+  // Media editors may manage all-staff announcements; do not disclose targeted or unknown legacy audiences.
+  return [row.audience,p.audience,p.scope,p.targeting].every(emptyScope) &&
+    !Object.keys(p).some(k=>/^(allowed|roles|roleKeys|roleIds|jobRoleIds|rolesCanonical|department|base|market|destination|country|permission|accessRoles|alteaAccessRoles)/i.test(k));
+}
+async function saveIntranetNews(item,session) {
   const key=editorialText(item.postId||item.articleId||item.id,180);
   const existing=key?await internalNewsOne(key):null;
-  if(key&&!existing)throw new Error("INTRANET_NEWS_NOT_FOUND");
+  if(key&&(!existing||!canManageIntranetNews(existing,session)))throw new Error("INTRANET_NEWS_NOT_FOUND");
   const title=editorialText(item.title,500);
   if(!title)throw new Error("NEWSROOM_TITLE_REQUIRED");
   // New records are all-staff drafts. Existing server-owned audience and status are not widened by this editor.
@@ -1140,9 +1148,9 @@ async function saveIntranetNews(item) {
   if(!saved?.id)throw new Error("INTRANET_NEWS_SAVE_FAILED");
   return {ok:true,post:mapIntranetPost(saved)};
 }
-async function changeIntranetNewsStatus(id,status) {
+async function changeIntranetNewsStatus(id,status,session) {
   const existing=await internalNewsOne(id);
-  if(!existing)throw new Error("INTRANET_NEWS_NOT_FOUND");
+  if(!existing||!canManageIntranetNews(existing,session))throw new Error("INTRANET_NEWS_NOT_FOUND");
   const saved=await editorialPatch("intranet_news",{id:editorialEq(existing.id)},
     {status,active:status==="PUBLISHED",updated_at:editorialNow(),...(status==="PUBLISHED"?{published_at:editorialNow()}:{})},"public");
   if(!saved?.id)throw new Error("INTRANET_NEWS_SAVE_FAILED");
@@ -1266,7 +1274,7 @@ async function newsroomOne(table, id, namedColumn) {
   return editorialFirst(table, { select: "*", [isUuid ? "id" : namedColumn]: editorialEq(value) }, "public");
 }
 async function newsroomAdminDataCore() {
-  await requireNewsroomEditor();
+  const context=await requireNewsroomEditor();
   const [categories, posts, media, contacts, internal] = await Promise.all([
     editorialRows("newsroom_categories", { select: "*", order: "title.asc", limit: "500" }, "public"),
     editorialRows("newsroom_articles", { select: "*", order: "updated_at.desc", limit: "1000" }, "public"),
@@ -1274,7 +1282,7 @@ async function newsroomAdminDataCore() {
     editorialRows("newsroom_press_contacts", { select: "*", order: "name.asc", limit: "500" }, "public"),
     editorialRows("intranet_news", { select: "*", order: "updated_at.desc", limit: "1000" }, "public")
   ]);
-  return { ok: true, publicationChannels:true, categories: categories.map(mapNewsroomCategory), posts: [...posts.map(mapNewsroomPost),...internal.map(mapIntranetPost)], media: media.map(mapNewsroomMedia), contacts: contacts.map(mapNewsroomContact) };
+  return { ok: true, publicationChannels:true, categories: categories.map(mapNewsroomCategory), posts: [...posts.map(mapNewsroomPost),...internal.filter(row=>canManageIntranetNews(row,context.session)).map(mapIntranetPost)], media: media.map(mapNewsroomMedia), contacts: contacts.map(mapNewsroomContact) };
 }
 export async function listNewsroomAdminDataCore() { return newsroomAdminDataCore(); }
 export async function getNewsroomAdminBootstrapCore() {
@@ -1297,9 +1305,9 @@ export async function saveNewsroomCategoryCore(input = {}) {
   return { ok: true, category: mapNewsroomCategory(saved || body) };
 }
 export async function saveNewsroomPostCore(input = {}) {
-  await requireNewsroomEditor();
+  const context=await requireNewsroomEditor();
   const item = input.item || input;
-  if(item.publicationChannel==="INTERNAL")return saveIntranetNews(item);
+  if(item.publicationChannel==="INTERNAL")return saveIntranetNews(item,context.session);
   if(internalNewsMarker(item)||isInternalNewsId(item.postId||item.articleId||item.id))throw new Error("NEWSROOM_INTERNAL_CHANNEL_REQUIRED");
   const articleId = editorialText(item.articleId || item.postId || item.id, 160) || editorialKey("NEWS");
   const existing = await newsroomOne("newsroom_articles", articleId, "article_id");
@@ -1320,9 +1328,9 @@ export async function saveNewsroomPostCore(input = {}) {
   return { ok: true, post: mapNewsroomPost(saved) };
 }
 export async function publishNewsroomPostCore(input = {}) {
-  await requireNewsroomEditor();
+  const context=await requireNewsroomEditor();
   const id = editorialText(input.id || input.articleId || input.postId, 160);
-  if(isInternalNewsId(id))return changeIntranetNewsStatus(id,"PUBLISHED");
+  if(isInternalNewsId(id))return changeIntranetNewsStatus(id,"PUBLISHED",context.session);
   const existing = await newsroomOne("newsroom_articles", id, "article_id");
   if (!existing) throw new Error("NEWSROOM_POST_NOT_FOUND");
   if(internalNewsMarker(existing))throw new Error("NEWSROOM_LEGACY_INTERNAL_ARCHIVE_REQUIRED");
@@ -1331,9 +1339,9 @@ export async function publishNewsroomPostCore(input = {}) {
   return { ok: true, post: mapNewsroomPost(saved) };
 }
 export async function archiveNewsroomPostCore(input = {}) {
-  await requireNewsroomEditor();
+  const context=await requireNewsroomEditor();
   const id = editorialText(input.id || input.articleId || input.postId, 160);
-  if(isInternalNewsId(id))return changeIntranetNewsStatus(id,"ARCHIVED");
+  if(isInternalNewsId(id))return changeIntranetNewsStatus(id,"ARCHIVED",context.session);
   const existing = await newsroomOne("newsroom_articles", id, "article_id");
   if (!existing) throw new Error("NEWSROOM_POST_NOT_FOUND");
   const saved = await editorialPatch("newsroom_articles", { id: editorialEq(existing.id) }, { status: "ARCHIVED", updated_at: editorialNow() }, "public");
