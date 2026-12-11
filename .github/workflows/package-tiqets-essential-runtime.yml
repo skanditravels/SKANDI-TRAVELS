@@ -1,0 +1,46 @@
+name: Tiqets Essential Wix runtime
+on:
+  push:
+    branches: [delivery/tiqets-essential-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 46a8678996d87651b3587778c4712db388ffdeda
+          persist-credentials: false
+      - name: Package synchronized runtime files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/tiqetsClient.js src/backend/SKANDI_CORE/inventory.js src/backend/SKANDI_CORE/inventory.web.js src/backend/SKANDI_CORE/toursActivities.js; do
+            test -s "$f"
+            node --input-type=module --check < "$f"
+            install -D "$f" "wix-runtime/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # Tiqets Essential catalogue and affiliate runtime
+          Source commit: 46a8678996d87651b3587778c4712db388ffdeda (PR #221).
+          Deploy only after PR #221 passes checks and merges. Replace the four
+          complete files under backend/SKANDI_CORE/ in Wix. Save together.
+          Existing TIQETS_API_KEY must remain in Wix Secrets Manager.
+          Add TIQETS_SITEBRAND with the exact Sitebrand identifier from the
+          Tiqets affiliate portal (not the numeric partner ID unless verified).
+          Add TIQETS_IMAGE_ACCESS=enabled only after Tiqets grants image access.
+          Neither setting enables native booking or local capacity.
+          Ensure supplier code TIQETS exists in Inventory Control; imports link
+          to that record if present. No database migrations or receiver changes.
+          Preview staff product search, pagination, import, product details,
+          supplier availability and normal content publication. Verify live
+          affiliate link attribution and approved image credits before publishing.
+          Full Booking, reporting, scheduled sync and PCN remain out of scope.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Tiqets-Essential-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
