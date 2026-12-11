@@ -39,10 +39,10 @@ test('the Wix controller carries one strong device token through code verificati
   getStaffPortalSession:async()=>({loggedIn:true,authorized:true}),
   issueStaffDeviceToken:async()=>{issued++;return {ok:true,deviceToken:token}},
   authenticateStaffWithDeviceTrust:async input=>{submitted=input.deviceToken;return {ok:true,mfaRequired:true,maskedEmail:'st***@example.test'}},
-  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.code,'123456');return {ok:true,sessionToken:'verified-token'}}};
+  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.code,'123456');assert.equal(input.trustDevice,true);return {ok:true,sessionToken:'verified-token'}}};
  vm.runInNewContext(runnable,context);
- await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_LOGIN_REQUEST',requestId:'login-1',payload:{skId:'AB1234',password:'test-pass'}}});
- assert.equal(submitted,token);assert.equal(issued,1);assert.equal(posts.at(-1).type,'STAFF_OTP_REQUIRED');
+ await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_LOGIN_REQUEST',requestId:'login-1',payload:{skId:'AB1234',password:'test-pass',trustDevice:true}}});
+ assert.equal(submitted,token);assert.equal(issued,1);assert.equal(posts.at(-1).type,'STAFF_OTP_REQUIRED');assert.equal(stored.get('skandi_device_token_v1'),'legacy-weak-token');
  assert.deepEqual(navigations,[]);
  await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_OTP_VERIFY',requestId:'otp-2',payload:{skId:'AB1234',code:'123456'}}});
  assert.equal(issued,1);assert.equal(stored.get('skandi_device_token_v1'),token);assert.equal(applied,'verified-token');assert.equal(started,1);
@@ -124,4 +124,23 @@ test('the master gate retains the requested route during expiry and sends signed
   assert.equal(scrollOptions[0].disableScrollToTop,false,'a login redirect starts at the top');
   assert.equal(scrollOptions[1].disableScrollToTop,true,'a same-page query update preserves scroll');
   assert.equal(logouts, 1);
+});
+
+test('shared-device verification never reuses or persists a local trust token',async()=>{
+ const posts=[],stored=new Map([['skandi_device_token_v1',`v2_${'cc'.repeat(32)}`]]);
+ const token=`v2_${'ab'.repeat(32)}`;let handler,issued=0,applied='';
+ const context={console,setTimeout,Date,Math,SITE_MAP,getSuccessFactorsReturnPath,navigator:{userAgent:''},
+  $w:Object.assign(()=>({onMessage(cb){handler=cb},postMessage(msg){posts.push(msg)}}),{onReady(cb){cb()}}),
+  wixLocationFrontend:{to(){}},authentication:{logout:async()=>{},applySessionToken:async v=>{applied=v}},
+  local:{getItem:key=>stored.get(key),setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)},
+  createStaffActivitySession:()=>({active:()=>false,clear(){},start(){},touch:()=>true}),
+  getStaffPortalSession:async()=>({loggedIn:true,authorized:true}),
+  issueStaffDeviceToken:async()=>{issued++;return {ok:true,deviceToken:token}},
+  authenticateStaffWithDeviceTrust:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.trustDevice,false);return {ok:true,mfaRequired:true}},
+  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.trustDevice,false);return {ok:true,sessionToken:'verified-token'}}};
+ vm.runInNewContext(runnable,context);
+ await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_LOGIN_REQUEST',requestId:'login-1',payload:{skId:'AB1234',password:'test-pass'}}});
+ assert.equal(issued,1);assert.equal(stored.has('skandi_device_token_v1'),false);
+ await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_OTP_VERIFY',requestId:'otp-2',payload:{skId:'AB1234',code:'123456',trustDevice:true}}});
+ assert.equal(issued,1);assert.equal(stored.has('skandi_device_token_v1'),false);assert.equal(applied,'verified-token');
 });
