@@ -290,6 +290,7 @@ const MASTER_CONFIG = Object.freeze({
         Object.freeze({ id:"inventory", label:"Inventory", path:SITE_MAP.inventoryControl }),
         Object.freeze({ id:"my-roster", label:"MyRoster", path:APP_ROUTES.myRoster }),
         Object.freeze({ id:"grouptalk", label:"GroupTalk", path:APP_ROUTES.groupTalk }),
+        Object.freeze({ id:"info-control", label:"Info Control", path:SITE_MAP.infoControl }),
         Object.freeze({ id:"helpdesk", label:"HelpDesk", path:SITE_MAP.serviceDesk })
       ])
     })
@@ -325,6 +326,7 @@ const MOBILE_FOOTER_GATE_PATHS = Object.freeze(new Set([
   "/riaintra/success-factors/altea",
   "/riaintra/success-factors/altea/reservations",
   "/riaintra/success-factors/altea/inventory-control",
+  "/riaintra/success-factors/altea/info-control",
   "/riaintra/success-factors/altea/timatic",
   "/riaintra/success-factors/mail",
   "/riaintra/success-factors/docunet",
