@@ -339,8 +339,11 @@ function normalizePayload(payload={}){
 }
 function dedupeById(items){const seen=new Set();return items.filter(item=>{const key=cleanString(item.id||item.iata||item.name).toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true})}
 function resolveDestinationForHotel(h,destinations,airports){
-  const keys=[h.destinationId,h.city,h.area,h.region].map(v=>cleanString(v).toLowerCase()).filter(Boolean);
-  return destinations.find(d=>[d.id,d.slug,d.name,d.iata,...d.airportIds].map(v=>cleanString(v).toLowerCase()).some(v=>keys.includes(v)))||destinations.find(d=>cleanString(d.country).toLowerCase()===cleanString(h.country).toLowerCase()&&cleanString(d.name).toLowerCase()===cleanString(h.city).toLowerCase())||null;
+  const exact=cleanString(h.destinationId).toLowerCase(),country=cleanString(h.country).toLowerCase();
+  if(exact){const found=destinations.find(d=>[d.id,d.inventoryId].map(v=>cleanString(v).toLowerCase()).includes(exact));if(found)return found;}
+  const keys=[h.destinationId,h.city,h.area].map(v=>cleanString(v).toLowerCase()).filter(Boolean);
+  const candidates=destinations.filter(d=>(!country||cleanString(d.country).toLowerCase()===country)&&[d.slug,d.name,d.iata,...d.airportIds].map(v=>cleanString(v).toLowerCase()).some(v=>v&&keys.includes(v)));
+  return candidates.length===1?candidates[0]:null;
 }
 function resolveNetworkNode(id,destinations=state.model.destinations,airports=state.model.airports){
   const key=cleanString(id).toUpperCase();
