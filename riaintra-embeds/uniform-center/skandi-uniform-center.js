@@ -10,6 +10,7 @@
       profile: {},
       wallet: {},
       catalog: [],
+      catalogAccess: {adminPreview:false,eligibleCount:0,visibleCount:0},
       categories: [],
       orders: [],
       policy: null,
@@ -120,7 +121,7 @@
       let html = `<button class="nav-item ${!state.activeCategory ? "is-active" : ""}" type="button" data-action="route-category" data-category="">All</button>`;
       
       if (cats.length) {
-        cats.slice(0, 5).forEach(c => {
+        cats.forEach(c => {
           let title = c.title || c.categoryKey;
           let active = state.activeCategory === title ? "is-active" : "";
           html += `<button class="nav-item ${active}" type="button" data-action="route-category" data-category="${escapeHtml(title)}">${escapeHtml(title)}</button>`;
@@ -388,17 +389,17 @@
       const selectedId = state.cardVariantByGroup[key];
       const selected = selectedId ? getProductById(selectedId) : null;
       if(selected && (!allowedGroup.length || allowedGroup.some(item => itemId(item) === itemId(selected)))) return selected;
-      return allowedGroup[0] || p;
+      return allowedGroup.find(item=>item.orderEligible!==false) || allowedGroup[0] || p;
     }
 
     function getFilteredProducts() {
-      let items = (state.catalog || []).filter(x => x.active !== false && x.stockStatus !== "HIDDEN");
+      let items = (state.catalog || []).filter(x => x.active !== false && !["HIDDEN","ARCHIVED","DELETED","RETIRED"].includes(String(x.stockStatus||"").toUpperCase()));
       
       if (state.activeCategory && state.activeCategory !== "Favorites") {
-        items = items.filter(x => 
-          String(x.category||"").toLowerCase().includes(state.activeCategory.toLowerCase()) || 
-          [x.title, x.itemCode, x.description, arr(x.tags).join(" ")].join(" ").toLowerCase().includes(state.activeCategory.toLowerCase())
-        );
+        const normalize=v=>String(v||"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_");
+        const selected=(state.categories||[]).find(c=>normalize(c.title)===normalize(state.activeCategory)||normalize(c.categoryKey)===normalize(state.activeCategory));
+        const keys=new Set([state.activeCategory,selected?.title,selected?.categoryKey].filter(Boolean).map(normalize));
+        items = items.filter(x=>[x.category,x.categoryKey].some(v=>keys.has(normalize(v))));
       } else if (state.activeCategory === "Favorites") {
         items = items.filter(x => state.saved.includes(itemId(x)));
       }
@@ -444,7 +445,7 @@
         '<div class="plp-header">' +
           '<div>' +
             '<h1 class="plp-title serif">' + escapeHtml(getCategoryTitle()) + '</h1>' +
-            '<p class="plp-count">' + products.length + ' approved items available</p>' +
+            '<p class="plp-count">' + products.length + ' product styles' + (state.catalogAccess?.adminPreview ? ' · Authorized catalog preview · ' + Number(state.catalogAccess.eligibleCount||0) + ' eligible SKUs for your profile' : ' available for your profile') + '</p>' +
           '</div>' +
           '<button class="btn btn-light btn-small" type="button" data-action="reset-filters">Clear Filters</button>' +
         '</div>' +
@@ -482,6 +483,8 @@
 
     function renderProductGrid(products) {
       if (products.length === 0) {
+        if(!state.bootstrapReceived)return '<div class="empty-state"><h2 class="serif">Catalog not synchronized</h2><p>Refresh to retry the Uniform Center connection.</p><button class="btn btn-small" type="button" data-action="sync-catalog">Refresh catalog</button></div>';
+        if(!(state.catalog||[]).length)return '<div class="empty-state"><h2 class="serif">No uniform items available for your profile</h2><p>Uniform Control must assign active items to your current job role, department and base. Contact Uniform Control if you believe your eligibility is incorrect.</p><button class="btn btn-small" type="button" data-action="sync-catalog">Refresh catalog</button></div>';
         return '<div class="empty-state"><h2 class="serif">No pieces found</h2><p>Try clearing filters or checking other categories.</p></div>';
       }
       var html = '<div class="product-grid">';
@@ -503,6 +506,7 @@
             '<div class="product-info">' +
               '<h2 class="product-title">' + escapeHtml(p.title) + '</h2>' +
               '<p class="product-price">' + formatPoints(p.pointsCost) + '</p>' +
+              (p.orderEligible===false ? '<p class="product-rating" style="font-weight:800;color:#9a3412;">Catalog preview · not eligible to request</p>' : '') +
               '<p class="product-rating">' + escapeHtml(p.category || "Uniform") + (p.subCategory ? ` / ${escapeHtml(p.subCategory)}` : "") + (p.itemCode ? ` · ${escapeHtml(p.itemCode)}` : "") + '</p>' +
               (function(){
                 const variants=coloredVariants(p);
@@ -608,6 +612,7 @@
           '</div>'
         : "";
 
+      var entitlementDisabled = p.orderEligible === false;
       var replacementDisabled = p.replacementEligible === false;
       var replacementText = p.replacementPending
         ? "REQUEST IN PROGRESS"
@@ -643,8 +648,9 @@
 
             (p.itemRegulations ? '<div class="item-regulation-callout"><strong>ITEM UNIFORM REGULATION</strong>' + escapeHtml(p.itemRegulations) + '</div>' : '') +
 
-            '<button class="btn btn-full' + ((p.stockStatus === "OUT_OF_STOCK" || replacementDisabled) ? ' btn-disabled' : '') + '" type="button" data-action="add-to-bag"' + ((p.stockStatus === "OUT_OF_STOCK" || replacementDisabled) ? ' disabled' : '') + '>' +
-              (p.stockStatus === "OUT_OF_STOCK" ? 'OUT OF STOCK' : (replacementDisabled ? escapeHtml(replacementText) : 'ADD TO REQUEST BAG')) +
+            (entitlementDisabled ? '<p class="item-regulation-callout">Catalog preview only. Your staff profile does not match this item’s eligibility requirements.</p>' : '') +
+            '<button class="btn btn-full' + ((p.stockStatus === "OUT_OF_STOCK" || replacementDisabled || entitlementDisabled) ? ' btn-disabled' : '') + '" type="button" data-action="add-to-bag"' + ((p.stockStatus === "OUT_OF_STOCK" || replacementDisabled || entitlementDisabled) ? ' disabled' : '') + '>' +
+              (entitlementDisabled ? 'NOT ELIGIBLE TO REQUEST' : p.stockStatus === "OUT_OF_STOCK" ? 'OUT OF STOCK' : (replacementDisabled ? escapeHtml(replacementText) : 'ADD TO REQUEST BAG')) +
             '</button>' +
 
             '<div class="accordion">' +
@@ -703,7 +709,7 @@
         colorKey: variantColorKey(state.activeProduct)
       }) || state.activeProduct;
       state.activeProduct = p;
-      if(!p || !state.activeSize || p.stockStatus === "OUT_OF_STOCK" || p.replacementEligible === false) return;
+      if(!p || !state.activeSize || p.stockStatus === "OUT_OF_STOCK" || p.replacementEligible === false || p.orderEligible === false) return;
       if(availableFamilyFits(p, state.activeSize).length && !state.activeFit) return;
       var id = itemId(p);
       var existing = state.cart.find(x => x.itemId === id && x.size === state.activeSize && x.fit === state.activeFit);
@@ -1007,6 +1013,7 @@
       var btn = e.target.closest("[data-action]");
       if(!btn) return;
       var action = btn.getAttribute("data-action");
+      if(action==="sync-catalog"){e.preventDefault();requestUniformSync();return;}
       if (action === "admin-login") {
         const modal = byId("admin-auth-modal");
         const copy = byId("admin-auth-copy");
@@ -1167,8 +1174,11 @@
       }
 
       if(m.type === "UNIFORM_EMPLOYEE_BOOTSTRAP_RESULT") {
+        if(!Array.isArray(m.payload?.catalog)){setStatus("Uniform Center received an incomplete catalog response. Refresh and try again.","error");return;}
+        const previousProductId=state.activeProduct?itemId(state.activeProduct):"";
         state = { ...state, ...(m.payload || {}) };
         state.cart = state.cart || [];
+        if(previousProductId)state.activeProduct=getProductById(previousProductId)||null;
         state.bootstrapReceived = true;
         state.lastSyncAt = m.payload?.lastSync || new Date().toISOString();
         setStatus("");
@@ -1202,8 +1212,9 @@
       }
 
       if(m.type === "UNIFORM_EMPLOYEE_ERROR") {
-        setStatus(m.message || "Uniform Center synchronization failed.", "error");
-        showToast(m.message || "An error occurred.");
+        const message=m.payload?.message||m.message||"Uniform Center synchronization failed.";
+        setStatus(message, "error");
+        showToast(message);
         // Reset submit button if on checkout
         var btn = document.querySelector('[data-action="submit-order"]');
         if(btn) { btn.textContent = "CONFIRM & SUBMIT"; btn.style.opacity="1"; btn.style.pointerEvents="auto"; }

@@ -94,3 +94,52 @@ test('Uniform icons are mounted in an unmanaged wrapper rather than replacing Re
   assert.match(html,/return <span ref=\{host\}/);
   assert.doesNotMatch(html,/<i data-lucide=\{name\}/);
 });
+
+test('employee catalog preview uses existing administrative authorization but never widens order eligibility',()=>{
+  const ctx=vm.createContext({...validation,hasUniformControlAccessCore:authFixture().hasUniformControlAccessCore,SkandiError:class extends Error{}});
+  vm.runInContext(plain(coreSource)+'\nthis.preview=employeeCatalogForSession;this.eligible=eligibleForProfile;',ctx);
+  const catalog=[
+    {itemId:'1',title:'Jacket',active:true,stockStatus:'IN_STOCK',availableRoles:['F1','CEO']},
+    {itemId:'2',title:'Shirt',active:true,stockStatus:'IN_STOCK',availableRoles:['ROLE-TEC-044']},
+    {itemId:'3',title:'Archived',active:true,stockStatus:'ARCHIVED',availableRoles:['ALL']},
+    {itemId:'4',title:'Deleted',active:false,stockStatus:'DELETED',availableRoles:['ALL']},
+    {itemId:'5',title:'Hidden',active:true,stockStatus:'HIDDEN',availableRoles:['ALL']},
+    {itemId:'6',title:'Base restricted',active:true,stockStatus:'IN_STOCK',availableRoles:['ALL'],availableBases:['ARN']},
+  ];
+  const profile={accessRole:'SUPER_ADMIN',roleId:'ROLE-TEC-044',jobCode:'ROLE-TEC-044',baseCode:'JFK'};
+  const admin={authorized:true,accessRole:'SUPER_ADMIN',isSystemAdmin:true};
+  const preview=ctx.preview(catalog,profile,[],admin);
+  assert.equal(preview.catalog.length,3);
+  assert.equal(preview.catalogAccess.adminPreview,true);
+  assert.equal(preview.catalogAccess.eligibleCount,1);
+  assert.equal(preview.catalog.find(x=>x.itemId==='1').orderEligible,false);
+  assert.equal(preview.catalog.find(x=>x.itemId==='6').orderEligible,false);
+  assert.equal(ctx.eligible(catalog[0],profile),false);
+  const ordinary={authorized:true,accessRole:'STAFF',allowedApps:['uniform']};
+  const employee=ctx.preview(catalog,profile,[],ordinary);
+  assert.equal(employee.catalog.length,1);
+  assert.equal(employee.catalog[0].itemId,'2');
+  assert.equal(employee.catalogAccess.adminPreview,false);
+  const legacy=ctx.preview(catalog,{roleId:'F1'},[],ordinary);
+  assert.equal(legacy.catalog.some(x=>x.itemId==='1'),true);
+  assert.equal(ctx.preview(catalog,{roleId:'UNASSIGNED'},[],ordinary).catalog.length,0);
+});
+test('Uniform admin eligibility editor includes canonical active job roles even before hiring',async()=>{
+  const ctx=vm.createContext({...validation,restRequest:async ({table,query})=>{
+    if(table==='org_job_roles'){assert.equal(query.active,'eq.true');return [{role_id:'ROLE-EXE-003',job_code:'ROLE-EXE-003',department_code:'EXE'}];}
+    return [];
+  }});
+  vm.runInContext(plain(coreSource)+'\nthis.options=uniformEligibilityOptions;',ctx);
+  const options=await ctx.options();
+  assert.ok(options.roles.includes('ROLE_EXE_003'));
+  assert.ok(options.departments.includes('EXE'));
+  assert.ok(options.roles.includes('ALL'));
+});
+test('employee ordering rechecks the server-owned eligibility and catalog lifecycle',()=>{
+  const start=coreSource.indexOf('export async function submitUniformEmployeeOrderCore');
+  const body=coreSource.slice(start);
+  assert.match(body,/!isEmployeeCatalogVisible\(product\)/);
+  assert.match(body,/!eligibleForProfile\(product, profile\)/);
+  assert.match(body,/!isUuid\(profile.agentUserId\)/);
+  assert.doesNotMatch(body.slice(0,body.indexOf('const replacement =')),/hasUniformControlAccessCore\(session\)/);
+});
