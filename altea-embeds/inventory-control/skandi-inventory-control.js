@@ -1190,7 +1190,7 @@ function assetContextForRecord(rec,role="GALLERY"){
   const root=ROOT_BY_ENTITY[rec.entityType]||(["CITY","REGION","STATE"].includes(rec.entityType)?"DESTINATIONS":"SKANDI");
   const folder=root==="SKANDI"?(LABEL[rec.entityType]||rec.entityType||"Inventory"):(rec.name||rec.code||`Draft ${rec.entityType}`);
   const subfolder=root==="SKANDI"?(rec.name||rec.code||"General"):"";
-  return{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:root,libraryFolder:folder,librarySubfolder:subfolder,category:role,brand:"SKANDI",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:rec.entityType,contextRecordId:rec.id||"",fieldName:"media",role};
+  return{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:root,libraryFolder:folder,librarySubfolder:subfolder,category:role,brand:"SKANDI",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:rec.entityType,contextRecordId:rec.id||"",recordCode:rec.code||"",fieldName:"media",role};
 }
 function assetContextForAircraft(boot,aircraft,category,fieldName,subfolder=""){
   const airline=(boot.airlines||[]).find(x=>x.id===aircraft.airlineId||x.code===aircraft.airlineCode);
@@ -1455,10 +1455,11 @@ function damMatches(asset,query){
 }
 function damScore(asset,context){
   if(!context)return 0;
-  let score=0;
+  let score=asset.relatedToRecord===true?1000:0;
   if(asset.libraryRoot===context.libraryRoot)score+=10;
   if(context.libraryFolder&&damText(asset.libraryFolder)===damText(context.libraryFolder))score+=100;
   else if(context.libraryFolder&&damMatches(asset,context.libraryFolder))score+=60;
+  if(context.recordCode&&damMatches(asset,context.recordCode))score+=40;
   if(context.category&&asset.category===context.category)score+=8;
   return score;
 }
@@ -1486,7 +1487,7 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
     try{
       let offset=0;const rows=new Map();
       for(let count=0;count<100;count++){
-        const r=await request("INVENTORY_ASSET_LIST",{visibility:visibility||undefined,assetType:assetType||undefined,workspace:true,limit:250,offset});
+        const r=await request("INVENTORY_ASSET_LIST",{visibility:visibility||undefined,assetType:assetType||undefined,workspace:true,contextRecordId:context?.contextRecordId||undefined,limit:250,offset});
         if(generation!==loadGeneration.current)return;
         if(!Array.isArray(r.assets))throw new Error("Incomplete asset response.");
         const prior=rows.size;for(const a of r.assets)if(a.id)rows.set(a.id,a);
