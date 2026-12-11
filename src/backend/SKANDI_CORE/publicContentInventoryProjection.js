@@ -115,7 +115,7 @@ function canonicalSections(details = {}) {
 
 function mediaUrl(row = {}, preferredRoles = []) {
   const media = arr(structured(row.media_assets, [])).filter(item => item && item.active !== false && upper(item.mediaType??item.media_type??"IMAGE",40)==="IMAGE" &&
-    !["LOGO", "THUMBNAIL", "ICON", "COMBINED_LOGO", "COMBINED_THUMBNAIL"].includes(upper(item.role, 40)) && inventoryMediaUrl(item));
+    !["LOGO", "LOGO_LIGHT", "LOGO_DARK", "FIDS_LOGO", "THUMBNAIL", "ICON", "COMBINED_LOGO", "COMBINED_THUMBNAIL"].includes(upper(item.role, 40)) && inventoryMediaUrl(item));
   for (const role of preferredRoles) {
     const wanted = upper(role, 40);
     const hit = media.find(item => upper(item.role, 40) === wanted);
@@ -395,7 +395,7 @@ function localizedMaster(row = {}, language = "EN") {
 
 function masterMediaUrl(row = {}) {
   const media = arr(structured(row.media, [])).filter(item=>item?.active!==false && upper(item?.mediaType??item?.media_type??"IMAGE",40)==="IMAGE" && inventoryMediaUrl(item) &&
-    !["LOGO","THUMBNAIL","ICON"].includes(upper(item?.role,40)));
+    !["LOGO","LOGO_LIGHT","LOGO_DARK","THUMBNAIL","ICON"].includes(upper(item?.role,40)));
   const preferred = media.find(item => item?.isPrimary === true || item?.is_primary === true || upper(item?.role, 40) === "PRIMARY") ||
     media.find(item => item?.isHero === true || item?.is_hero === true || upper(item?.role, 40) === "HERO") ||
     media.find(item => item?.isCard === true || item?.is_card === true || upper(item?.role, 40) === "CARD") ||
@@ -450,6 +450,7 @@ function projectMaster(row = {}, language = "EN") {
   const localized = localizedMaster(row, language);
   const type=upper(row.entity_type,80);
   const image = masterMediaUrl(row);
+  const brand = referenceInventoryBrand(row);
   const title = publicText(first(localized.pageTitle, localized.title, row.name, row.code), 500);
   const rawBody = first(
     localized.fullDescription,
@@ -467,6 +468,9 @@ function projectMaster(row = {}, language = "EN") {
     id: clean(row.id, 180),
     code: clean(row.code, 180),
     entityType: type,
+    logoUrl: brand.logoUrl || "",
+    logoLightUrl: brand.logoLightUrl || "",
+    logoDarkUrl: brand.logoDarkUrl || "",
     title,
     name: title,
     slug: clean(row.slug, 300),
