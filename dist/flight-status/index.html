@@ -4386,17 +4386,18 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
         }
 
 #skandi-app-root .flight-board-shell.airport-fids-screen {
-  --board-frame: #070a24;
-  --board-header: #0b1047;
-  --board-surface: #121a6e;
-  --board-row: #141d75;
-  --board-hover: #1c2894;
-  --board-line: #3e4da7;
-  --board-yellow: #f7d046;
+  --board-frame: #10152d;
+  --board-header: #1d2244;
+  --board-surface: #172b48;
+  --board-row: #203652;
+  --board-hover: #284861;
+  --board-line: #3c586f;
+  --board-yellow: #9ee0e5;
   --board-white: #f8faff;
-  --board-ice: #c8d4ff;
-  --board-green: #73e9af;
-  --board-red: #ff989e;
+  --board-ice: #c5dce5;
+  --board-green: #8ce5b6;
+  --board-red: #ff9ba5;
+  --board-warning: #e8c77d;
   --board-mono: "Roboto Mono", ui-monospace, Menlo, monospace;
   container-type: inline-size;
   min-width: 0;
@@ -4499,7 +4500,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   max-height: min(76vh, 760px);
   padding: 0;
   overflow: auto;
-  scrollbar-color: #8a97df var(--board-header);
+  scrollbar-color: #57788c var(--board-header);
 }
 #skandi-app-root .flight-board-shell.airport-fids-screen .board-airport-bar,
 #skandi-app-root .flight-board-shell.airport-fids-screen .board-footer {
@@ -4541,8 +4542,8 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   border-bottom: 1px solid var(--board-line);
 }
 #skandi-app-root .flight-board-shell.airport-fids-screen .board-columns {
-  background: #0d1357;
-  border-bottom-color: #9a8c55;
+  background: #14263f;
+  border-bottom-color: #5fc7cf;
 }
 #skandi-app-root .flight-board-shell.airport-fids-screen .board-columns > div {
   margin: 0;
@@ -4632,7 +4633,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 }
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-row .fids-carrier-name { display: none; }
 #skandi-app-root .flight-board-shell .fids-carrier-mark.fallback {
-  background: #284777;
+  background: #304963;
   color: #f3f7ff;
   font: 750 .82rem var(--board-mono);
 }
@@ -4659,7 +4660,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 }
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-status::before { color: var(--board-green); }
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-warn,
-#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-warn::before { color: var(--board-yellow); }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-warn::before { color: var(--board-warning); }
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-bad,
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-bad::before { color: var(--board-red); }
 #skandi-app-root .flight-board-shell.airport-fids-screen .ti-fids-check-in { color: var(--board-ice); }
@@ -4715,6 +4716,31 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 @media(prefers-reduced-motion: reduce) {
   #skandi-app-root .airport-fids-screen .fids-codeshare { transition: none; }
 }
+
+/* Universal SKANDI monitor identity, based on the supplied Arlanda reference. */
+#skandi-app-root .flight-board-shell.airport-fids-screen .board-top{padding:10px 16px}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-layout{
+  grid-template-columns:minmax(3.2rem,.63fr) minmax(7rem,1.4fr) minmax(5.8rem,1fr) minmax(4.1rem,.76fr) minmax(5rem,.85fr) minmax(3.6rem,.72fr) minmax(8.2rem,1.5fr) minmax(3.1rem,.53fr)
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-row{min-height:38px;padding-block:4px}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-time-main{font-size:max(13px, .97rem)}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier-mark{height:28px}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier-mark img{padding:2px 5px}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-time small{display:block;color:var(--board-ice);font-size:max(13px, .72rem);line-height:1.2}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status::before{display:inline-block;content:"";width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-ok::before{background:var(--board-green)}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-warn,#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-warn::before{color:var(--board-warning)}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-bad,#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.flap-bad::before{color:var(--board-red)}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-status.is-changing{animation:none}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-codeshare.is-flipping{animation:skandi-app-root-skandi-fids-flap .4s ease-in-out}
+@keyframes skandi-app-root-skandi-fids-flap{0%,100%{transform:rotateX(0)}50%{transform:rotateX(85deg)}}
+@container (max-width: 790px){
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-row.fids-layout{grid-template-areas:"time place facility" "airline flight codeshare" "terminal remarks remarks";gap:8px;padding:10px}
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier-mark{height:27px}
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-cell[data-fids-column="facility"]{text-align:right}
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-cell::before{font-size:max(13px, .67rem)!important}
+}
+@media(prefers-reduced-motion:reduce){#skandi-app-root .airport-fids-screen .fids-codeshare.is-flipping{animation:none!important}}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -7212,7 +7238,7 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
 <script data-skandi-part="flight-status">(function(){
 const __root=window.document.getElementById("skandi-app-root");
 const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
-/* Shared presentation for the Swedavia airport screens. */
+/* Shared presentation for all SKANDI flight information screens. */
 const airportFids = (() => {
   const airports = Object.freeze({
     ARN: "ESSA", BMA: "ESSB", GOT: "ESGG", MMX: "ESMS", LLA: "ESPA",
@@ -7238,14 +7264,16 @@ const airportFids = (() => {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
 
-  function carrier({ code, name, logo, fallbackLogo, color }) {
+  function carrier({ code, name, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
-    const src = logo || fallbackLogo;
-    const light = Boolean(src && src === fallbackLogo && lightFallbacks.has(iataCode));
-    const backup = src !== fallbackLogo ? fallbackLogo : "";
+    const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
+    const urls = [...new Set([apiLogo,logo,fallbackLogo].map(safe).filter(Boolean))];
+    const src=urls[0]||"";
+    const api=src&&src===apiLogo;
+    const light=Boolean(!api&&src&&src===fallbackLogo&&lightFallbacks.has(iataCode));
     const background = /^#[0-9a-f]{6}$/i.test(color || "") ? color : fallbackColors[iataCode] || "";
     return `<div class="fids-carrier" title="${escape(name)}"><span class="fids-tail fids-carrier-mark${src ? "" : " fallback"}${light ? " is-light-mark" : ""}"${background ? ` style="--fids-brand-color:${background}"` : ""}>
-      ${src ? `<img src="${escape(src)}" alt="${escape(name)}" decoding="async"${backup ? ` data-fids-logo-backup="${escape(backup)}" data-fids-backup-light="${lightFallbacks.has(iataCode)}"` : ""}>` : ""}
+      ${src ? `<img src="${escape(src)}" alt="${escape(name)}" decoding="async" referrerpolicy="origin" data-fids-logo-queue="${escape(JSON.stringify(urls.slice(1)))}" data-fids-light-fallback="${escape(fallbackLogo||"")}" data-fids-backup-light="${lightFallbacks.has(iataCode)}">` : ""}
       <span class="fids-logo-fallback"${src ? " hidden" : ""}>${escape(iataCode || "—")}</span>
     </span><span class="fids-carrier-name">${escape(name)}</span></div>`;
   }
@@ -7286,17 +7314,21 @@ const airportFids = (() => {
         tile.style.removeProperty("--fids-native-matte");
         if (tile.classList.contains("is-light-mark")) return;
         const src = image.currentSrc || image.src;
+        // Brandfetch Logo API is browser-display-only. Do not fetch or sample its artwork.
+        if(/^https:\/\/cdn\.brandfetch\.io\//i.test(src))return;
         nativeMatte(src).then(matte => {
           if (matte && image.isConnected && image.src === src) tile.style.setProperty("--fids-native-matte", matte);
         });
       };
       const failed = () => {
-        const backup = image.dataset.fidsLogoBackup;
+        let queue=[];
+        try{queue=JSON.parse(image.dataset.fidsLogoQueue||"[]");}catch(_){}
+        const backup=queue.shift();
+        image.dataset.fidsLogoQueue=JSON.stringify(queue);
         tile.style.removeProperty("--fids-native-matte");
-        if (backup) {
-          delete image.dataset.fidsLogoBackup;
-          tile.classList.toggle("is-light-mark", image.dataset.fidsBackupLight === "true");
-          image.src = backup;
+        if(backup){
+          tile.classList.toggle("is-light-mark",backup===image.dataset.fidsLightFallback&&image.dataset.fidsBackupLight==="true");
+          image.src=backup;
           return;
         }
         image.remove();
@@ -8112,7 +8144,7 @@ function render(items, meta) {
   lastFlightMeta = meta && typeof meta === "object" ? meta : {};
   const swedavia = meta?.provider === "swedavia";
   if (currentMode === "airport" && meta?.airport) displayedAirport = meta.airport;
-  const screen = Boolean(currentMode === "airport" && airportFids.iata(displayedAirport));
+  const screen = true;
   updateBoardType();
   const zone = meta?.timezone || airportTimezone || "UTC";
   if (swedavia) {
@@ -8140,7 +8172,7 @@ function render(items, meta) {
   }
 
   const arrivals = currentMode === "airport" && el("boardType").value === "arrivals";
-  const labels = screen ? airportFids.labels(boardLanguage, arrivals) : null;
+  const labels = currentMode==="airport" ? airportFids.labels(boardLanguage, arrivals) : {...airportFids.labels(boardLanguage,false),time:"Departure / Arrival",place:"Route"};
   const nowTime = new Date();
 
   // 1. Sort all incoming items in perfect chronological sequence
@@ -8185,6 +8217,7 @@ function render(items, meta) {
     const separateOperatingCarrier = displayOperating && activeAirline !== item.airlineIata;
     const carrierName = rules[activeAirline]?.name || (separateOperatingCarrier ? item.operatingAirlineName : item.airlineName) || activeAirline || "Airline";
     const canonicalLogo = safeUrl(separateOperatingCarrier ? item.operatingAirlineLogoUrl : item.airlineLogoUrl);
+    const apiLogo = safeUrl(separateOperatingCarrier ? item.operatingAirlineBrandfetchLogoUrl : item.airlineBrandfetchLogoUrl);
 
     // Safely fetch city tracking values out of the schema models without duplication loops
     const publishedPlace = boardLanguage === "sv" ? destination?.airportSv || destination?.airport : destination?.airport || destination?.airportSv;
@@ -8210,19 +8243,22 @@ function render(items, meta) {
       const official = airportFids.officialStatus(item, arrivals, boardLanguage);
       statusText = official.message;
       statusClass = official.tone;
-    } else if (isPastFlight) {
-      if (statusStr === "cancelled") {
-        statusText = "CANCELLED";
-        statusClass = "flap-bad";
-      } else {
-        const completionTime = side?.actualLocal || side?.estimatedLocal || timeDisplayValue;
-        statusText = arrivals ? `ARRIVED ${completionTime}` : `DEPARTED ${completionTime}`;
-        statusClass = "flap-ok";
-      }
     } else {
-      const calculatedStatus = calculateCustomStatus(item, lastFlightMeta.boardingRules, arrivals);
-      statusText = calculatedStatus.text;
-      statusClass = calculatedStatus.cls;
+      // A passed scheduled time is not evidence of departure or arrival.
+      const actual=side?.actualLocal || (side?.actual ? fmtTime(side.actual) : "");
+      const completed=arrivals?["landed","arrived"].includes(statusStr):["departed","active","en-route","landed","arrived"].includes(statusStr);
+      if(["cancelled","canceled","diverted"].includes(statusStr)){
+        statusText=statusStr==="diverted"?"DIVERTED":"CANCELLED";statusClass="flap-bad";
+      }else if(completed||actual){
+        statusText=(arrivals?"ARRIVED":"DEPARTED")+(actual?" "+actual:"");statusClass="flap-ok";
+      }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && Date.parse(side.estimated)>Date.parse(side.scheduled))){
+        statusText="DELAYED"+(side?.estimatedLocal?" "+side.estimatedLocal:"");statusClass="flap-warn";
+      }else if(["boarding","final call","final_call","gate closed","gate_closed"].includes(statusStr)){
+        statusText=statusStr.replace(/_/g," ").toUpperCase();statusClass="flap-warn";
+      }else{
+        statusText=statusStr&&statusStr!=="unknown"?statusStr.replace(/[_-]/g," ").toUpperCase():"STATUS UNAVAILABLE";
+        statusClass="flap-ok";
+      }
     }
 
     const gateValue = side?.gate || "—";
@@ -8235,12 +8271,12 @@ function render(items, meta) {
     const displayCodeshare = codeshares.length ? codeshares[codeshareIndex % codeshares.length] : "—";
     const cells = {
       airline: airportFids.carrier({
-        code: activeAirline, name: carrierName, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
+        code: activeAirline, name: carrierName, apiLogo, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
         color: separateOperatingCarrier ? item.operatingAirlineColor : item.airlineColor
       }),
       flight: `<div class="fids-flight"><strong class="is-changing">${escapeHtml(activeFlightNo)}</strong></div>`,
-      time: `<div class="fids-time"><strong class="fids-time-main">${escapeHtml(timeDisplayValue)}</strong></div>`,
-      place: `<div class="fids-destination"><strong>${cleanDestinationLabel}</strong></div>`,
+      time: currentMode==="airport"?`<div class="fids-time"><strong class="fids-time-main">${escapeHtml(timeDisplayValue)}</strong></div>`:createTimeDisplay(item,arrivals,key),
+      place: `<div class="fids-destination"><strong>${currentMode==="airport"?cleanDestinationLabel:escapeHtml((item.departure?.iata||"—")+" → ")+(cleanDestinationLabel||"—")}</strong></div>`,
       terminal: `<span class="fids-terminal">${escapeHtml(side?.terminal || "—")}</span>`,
       facility: `<span class="fids-gate is-changing">${escapeHtml(activeFacilityText)}</span>`,
       remarks: `<span class="fids-status ${statusClass} is-changing">${escapeHtml(statusText)}</span>`,
@@ -8721,8 +8757,8 @@ function render(items, meta) {
             function updateBoardType() {
                 const type = el("boardType").value;
                 const arrivals = currentMode === "airport" && type === "arrivals";
-                const airport = currentMode === "airport" ? airportFids.iata(displayedAirport) : "";
-                const screen = Boolean(airport);
+                const airport = currentMode === "airport" ? (airportFids.iata(displayedAirport) || cleanIata(displayedAirport)) : "";
+                const screen = true;
                 const localLabels = airportFids.labels(boardLanguage, arrivals);
                 const direction = arrivals ? "Arrivals" : "Departures";
                 const label = currentMode === "airport" ? direction : currentMode === "flight" ? "Flight status" : "Route status";
@@ -8730,23 +8766,23 @@ function render(items, meta) {
                 casing.classList.toggle("airport-fids-screen", screen);
                 casing.dataset.fidsDirection = type;
                 el("boardSubMode").textContent = label;
-                el("railTitle").textContent = (screen ? localLabels.title : label).toUpperCase();
+                el("railTitle").textContent = (currentMode==="airport" ? localLabels.title : label).toUpperCase();
                 const directoryAirport = airportDirectory.find(item => item.iata === airport);
-                el("boardAirportTitle").textContent = screen
+                el("boardAirportTitle").textContent = airport
                     ? (directoryAirport?.title ? `${directoryAirport.title} (${airport})` : airport)
                     : "Passenger Flight Information Display";
                 el("boardDirectionIcon").textContent = arrivals ? "↘" : "↗";
-                el("querySummary").parentElement.hidden = screen;
+                el("querySummary").parentElement.hidden = currentMode==="airport" && Boolean(airport);
                 const actions = el("flightBoardActions");
                 const toggles = el("airportBoardToggle");
                 actions.hidden = !screen;
                 if (screen && toggles.parentElement !== actions) actions.append(toggles);
                 if (!screen && toggles.parentElement === actions) el("boardType").before(toggles);
                 toggles.hidden = currentMode !== "airport";
-                const labels = screen ? localLabels : {
+                const labels = currentMode==="airport" ? localLabels : {
                     airline:"Airline", flight:"Flight No.", terminal:"Terminal", remarks:"Remarks", codeshare:"Codeshare",
                     time:currentMode !== "airport" ? "Departure / Arrival" : arrivals ? "Arrival time" : "Departure time",
-                    place:arrivals ? "From" : "To", facility:arrivals ? "Belt" : "Gate"
+                    place:currentMode==="airport"?(arrivals?"From":"To"):"Route", facility:arrivals ? "Belt" : "Gate"
                 };
                 const header = el("flightBoardColumns");
                 const order = screen ? airportFids.columns : [...STANDARD_FLIGHT_COLUMNS, "codeshare"];

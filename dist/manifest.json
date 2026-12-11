@@ -884,8 +884,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "f7650e154b6623cff19432e6dfe29c97b6426eef5364b6a7734b22e62c6073e7",
-      "bytes": 650762
+      "sha256": "29a9d8016c89dc0f0d8fa333aaaf4a723073656ce963c5064b4f950524806f3c",
+      "bytes": 654376
     },
     {
       "key": "transfers",
@@ -4788,8 +4788,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flight-status/flight-status.receiver.html",
       "receiverFile": "skandi-embeds/flight-status/flight-status.receiver.html",
-      "sha256": "0be508bb04ef478e7cc1820590a21735c5a0bc7b0111928f6c07d9b204204996",
-      "bytes": 372337
+      "sha256": "5522a36bbb11c3874c097607e3a94d950990fe2a2edab774632e4e0941074181",
+      "bytes": 376697
     }
   ],
   "globalComponents": {
