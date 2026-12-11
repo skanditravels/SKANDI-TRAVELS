@@ -464,7 +464,7 @@ function scrollTravelInfo(top,behavior="auto"){
   if(window.__SKANDI_SHELL__?.setScrollPosition)window.__SKANDI_SHELL__.setScrollPosition(top);
   else window.scrollTo({top,behavior});
 }
-function openDetail(x,trigger=document.activeElement,tab=""){
+function openDetail(x,trigger=document.activeElement,tab="",boardDirection="departures"){
   if(!x)return;
   if(!STATE.activeDetail){saveHomeContext();STATE.detailReturnFocus=trigger;}
   tiClearAirportLookups();
@@ -473,7 +473,7 @@ function openDetail(x,trigger=document.activeElement,tab=""){
   STATE.activeAirlineTab=x._library==="airlines"?(tab||remembered||"overview"):"";
   STATE.activeAirportTab=x._library==="airports"?(tab||remembered||"overview"):"";
   STATE.swedaviaFilters={};
-  STATE.activeAirportBoardType="departures";
+  STATE.activeAirportBoardType=boardDirection==="arrivals"?"arrivals":"departures";
   STATE.airportShowEarlier=false;
   $("tiHome").style.display="none";
   $("tiDetail").dataset.active="true";
@@ -1822,8 +1822,7 @@ function tiBindAirportDetail(x){
     const next=arr(DATA.airports).find(item=>tiAirportIata(item)===event.target.value);
     if(!next||tiAirportIata(next)===tiAirportIata(x))return;
     const direction=STATE.activeAirportBoardType;
-    openDetail({...next,_library:"airports"},event.target,"flight-info");
-    if(direction==="arrivals"){STATE.activeAirportBoardType=direction;renderAirportDetail(STATE.activeDetail);}
+    openDetail({...next,_library:"airports"},event.target,"flight-info",direction);
     root.querySelector("#tiFidsAirport")?.focus({preventScroll:true});
   });
   root.querySelectorAll("[data-ti-swedavia]").forEach(panel=>{
