@@ -7,6 +7,8 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 pendingSearch = "";
             let pendingQuery = null;
             let hostReady = false;
+            let requestedAirport = "";
+            let directoryReady = false;
             const airportSnapshots = new Map();
             let contextTimer = 0;
             const SEARCH_TIMEOUT_MS = 25000;
@@ -261,19 +263,26 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function resolveAirportField(fieldId) {
-                const selected = selectedIataFor(fieldId);
-                if (selected) return selected;
-                const input = el(fieldId);
-                const raw = String(input?.value || "").trim();
-                if (!raw) return "";
-                const exact = cleanIata(raw);
-                if (/^[A-Z0-9]{3,4}$/.test(exact) && raw.replace(/[^A-Za-z0-9]/g, "").length <= 4) return exact;
-                const needle = airportSearchText(raw);
-                const match = airportDirectory.find(item => {
-                    const values = [item.iata, item.icao, item.title, item.city, item.country].map(airportSearchText);
-                    return values.some(value => value === needle);
-                });
-                return cleanIata(match?.iata);
+                if(fieldId!=="airport") return "";
+                const code=cleanIata(el("airport")?.value);
+                return airportDirectory.some(item=>item.iata===code)?code:"";
+            }
+
+            function populateAirportDropdown(){
+                const select=el("airport");
+                const previous=select.value;
+                const match=airportDirectory.find(item=>item.iata===requestedAirport||item.icao===requestedAirport);
+                const code=previous||match?.iata||"";
+                select.innerHTML=airportFids.airportOptions(airportDirectory,code,airportDirectory.length?"Select airport":"No airports available");
+                select.disabled=!airportDirectory.length;
+                if(match&&!previous){
+                    requestedAirport="";
+                    select.value=match.iata;
+                    search();
+                }else if(requestedAirport&&!match){
+                    requestedAirport="";
+                    setNotice("This airport is not available in the published airport directory.",true);
+                }
             }
 
             function airportLabel(item) {
@@ -384,13 +393,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function setBoardBusy(isBusy) {
-                const button = el("searchBtn");
-                if (!button) return;
-                button.disabled = Boolean(isBusy);
-                button.classList.toggle("is-busy", Boolean(isBusy));
-                button.innerHTML = isBusy ?
-                    '<span class="airport-update-led"></span> Updating…' :
-                    '<span class="airport-update-led"></span> Show board';
+                el("flightBoardActions")?.setAttribute("aria-busy",String(Boolean(isBusy)));
             }
 
             function clearSearchTimeout() {
@@ -428,7 +431,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                     setBoardBusy(false);
                     el("hardwareCasing")?.classList.remove("is-searching");
                     el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
-                    setBoardMessage("UPDATE TIMED OUT", "The flight feed did not answer in time. Please try again.", "flap-warn");
+                    setBoardMessage("UPDATE TIMED OUT", "The flight feed did not answer in time. Select an airport again or switch direction to retry.", "flap-warn");
                     setStatusLabels("Update Timed Out", "Retry");
                     if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
                     setNotice("The flight feed took too long to respond. Please try again.", true);
@@ -1238,19 +1241,17 @@ function render(items, meta) {
                         country: textValue(item?.country),
                         timezone: textValue(item?.timezone),
                         logoUrl: safeUrl(item?.logoUrl)
-                    })).filter(item => item.iata);
+                    })).filter(item => /^[A-Z0-9]{3,4}$/.test(item.iata));
+                    directoryReady=true;
+                    populateAirportDropdown();
                     if(!pendingSearch && lastFlightItems.length && el("rows").querySelector(".fids-row")) refreshVisibleFidsRows();
                     else updateBoardType();
-                    const focused = document.activeElement?.id;
-                    if (["airport", "from", "to"].includes(focused)) {
-                        suggestionIndex[focused] = 0;
-                        renderAirportSuggestions(el(focused).value, focused);
-                    }
                     return;
                 }
 
                 if (data.type === "FLIGHT_STATUS_AIRPORTS_ERROR") {
-                    setNotice("Airport suggestions are unavailable. Enter a 3-letter IATA or 4-letter ICAO code to search.", true);
+                    if(!directoryReady){el("airport").innerHTML='<option value="">Airports unavailable</option>';el("airport").disabled=true;}
+                    setNotice("The airport directory is temporarily unavailable. Reload the page to try again.", true);
                     return;
                 }
 
@@ -1283,11 +1284,11 @@ function render(items, meta) {
                     const query = data.payload || {};
                     const airport = airportFids.iata(query.airport) || cleanIata(query.airport);
                     if (!airport) return;
-                    el("airport").value = airport;
-                    setSelectedIata("airport", airport);
+                    if(el("airport").value)return;
+                    requestedAirport=airport;
                     el("boardType").value = query.boardType === "arrivals" ? "arrivals" : "departures";
-                    setDateLimits();
-                    search();
+                    updateBoardType();
+                    if(directoryReady)populateAirportDropdown();
                     return;
                 }
 
@@ -1301,7 +1302,7 @@ function render(items, meta) {
                     el("hardwareCasing")?.classList.remove("is-searching");
                     el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
                     setNotice(payload.message || "Flight information is temporarily unavailable.", true);
-                    setBoardMessage("BOARD UNAVAILABLE", "Please try updating the FIDS again shortly.", "flap-bad");
+                    setBoardMessage("BOARD UNAVAILABLE", "Select another airport or switch direction to try again.", "flap-bad");
                     setStatusLabels("Update failed", "");
                     if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
                 }
@@ -1321,11 +1322,19 @@ function render(items, meta) {
                 el("boardSubMode").textContent = label;
                 el("railTitle").textContent = (currentMode==="airport" ? localLabels.title : label).toUpperCase();
                 const directoryAirport = airportDirectory.find(item => item.iata === airport || item.icao === airport);
+                const brand=el("fidsAirportBrand");
+                const brandKey=JSON.stringify([airport,directoryAirport?.logoUrl]);
+                if(brand&&brand.dataset.brandKey!==brandKey){
+                    brand.dataset.brandKey=brandKey;
+                    brand.innerHTML=airport?airportFids.airportBrand(directoryAirport||{iata:airport}):"";
+                    brand.hidden=!airport;
+                    airportFids.bindAirportBrand(brand);
+                }
                 el("boardAirportTitle").textContent = airport
                     ? airportFids.placeLabel(directoryAirport || {iata:airport}, airportDirectory)
                     : "Passenger Flight Information Display";
                 el("boardDirectionIcon").textContent = arrivals ? "↘" : "↗";
-                el("querySummary").parentElement.hidden = currentMode==="airport" && Boolean(airport);
+                el("querySummary").parentElement.hidden = true;
                 const actions = el("flightBoardActions");
                 const toggles = el("airportBoardToggle");
                 actions.hidden = !screen;
@@ -1474,100 +1483,11 @@ function render(items, meta) {
             });
 
             el("boardType").addEventListener("change", updateBoardType);
-            el("searchBtn").addEventListener("click", () => search({force:true}));
-            el("clearBtn").addEventListener("click", function() {
+            el("airport").addEventListener("change",()=>{
+                requestedAirport="";
+                if(!resolveAirportField("airport"))return;
                 clearRequestTimeouts();
-                contextRequestSerial++;
-                ["airport", "from", "to", "flightNumber"].forEach(id => {
-                    if (el(id)) {
-                        el(id).value = "";
-                        el(id).dataset.selectedIata = "";
-                    }
-                });
-                selectedAirportIata = "";
-                selectedFromIata = "";
-                selectedToIata = "";
-                closeAllAirportSuggestions();
-                setBoardBusy(false);
-                el("hardwareCasing")?.classList.remove("is-searching");
-                el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
-                setBoardMessage("FLIGHT INFORMATION", currentMode === "airport" ? "Select an airport to load the current board." : currentMode === "flight" ? "Enter a flight number and date." : "Enter a route and date.", "flap-ok");
-                setNotice("");
-                setStatusLabels("", "");
-                el("querySummary").textContent = currentMode === "airport" ? "Select an airport to load the board" : currentMode === "flight" ? "Enter a flight number" : "Enter a route";
-                el("screenAirport").textContent = "---";
-                el("screenDate").textContent = currentBoardDate();
-                activeAirportContext = null;
-                pendingContext = null;
-                airportTimezone = "UTC";
-                document.body.classList.remove("has-airport-selection", "has-airport-context");
-                setContextState("welcome");
-                if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
-                setDateLimits();
-                updateBoardType();
-            });
-
-            function bindAirportPicker(fieldId) {
-                const input = el(fieldId);
-                if (!input) return;
-                input.addEventListener("input", () => {
-                    setSelectedIata(fieldId, "");
-                    if (fieldId === "airport") setDateLimits();
-                    suggestionIndex[fieldId] = 0;
-                    renderAirportSuggestions(input.value, fieldId);
-                });
-                input.addEventListener("focus", () => {
-                    closeAllAirportSuggestions();
-                    if (airportDirectory.length) {
-                        suggestionIndex[fieldId] = 0;
-                        renderAirportSuggestions(input.value, fieldId)
-                    } else post("FLIGHT_STATUS_AIRPORTS_REQUEST", {});
-                });
-                input.addEventListener("keydown", event => {
-                    const host = suggestionHost(fieldId);
-                    const open = host?.classList.contains("open");
-                    if (event.key === "ArrowDown" && open) {
-                        event.preventDefault();
-                        suggestionIndex[fieldId]++;
-                        renderAirportSuggestions(input.value, fieldId);
-                        return
-                    }
-                    if (event.key === "ArrowUp" && open) {
-                        event.preventDefault();
-                        suggestionIndex[fieldId] = Math.max(0, suggestionIndex[fieldId] - 1);
-                        renderAirportSuggestions(input.value, fieldId);
-                        return
-                    }
-                    if (event.key === "Escape") {
-                        closeAirportSuggestions(fieldId);
-                        return
-                    }
-                    if (event.key === "Enter") {
-                        if (open) {
-                            const matches = airportMatches(input.value);
-                            const index = Math.min(Math.max(suggestionIndex[fieldId], 0), matches.length - 1);
-                            const item = matches[index];
-                            if (item) {
-                                event.preventDefault();
-                                selectAirport(item, {
-                                    searchNow: fieldId === "airport",
-                                    fieldId
-                                });
-                                return
-                            }
-                        }
-                        search();
-                    }
-                });
-            }
-            ["airport", "from", "to"].forEach(bindAirportPicker);
-            el("flightNumber")?.addEventListener("keydown", event => {
-                if (event.key === "Enter") search()
-            });
-            document.addEventListener("pointerdown", event => {
-                if (!event.target.closest(".airport-code-control")) closeAllAirportSuggestions()
-            }, {
-                passive: true
+                search({force:true});
             });
 
             setDateLimits();

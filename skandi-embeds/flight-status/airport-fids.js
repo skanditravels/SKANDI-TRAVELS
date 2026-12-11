@@ -40,6 +40,34 @@ const airportFids = (() => {
     return valid?place+"/"+valid:place;
   }
 
+  // Only canonical, published directory records are offered; no synthetic airports.
+  function airportOptions(directory=[], selected="", placeholder="Select airport") {
+    const items=new Map();
+    for(const row of directory){
+      const code=String(row.iata||row.iataCode||row.code||"").trim().toUpperCase();
+      if(/^[A-Z0-9]{3,4}$/.test(code)&&!items.has(code))items.set(code,{...row,iata:code});
+    }
+    const sorted=[...items.values()].sort((a,b)=>placeLabel(a,directory).localeCompare(placeLabel(b,directory))||a.iata.localeCompare(b.iata));
+    return '<option value="" disabled'+(!items.has(selected)?' selected':'')+'>'+escape(placeholder)+'</option>'+
+      sorted.map(row=>'<option value="'+escape(row.iata)+'"'+(row.iata===selected?' selected':'')+'>'+escape(placeLabel(row,directory)+' — '+(row.title||row.name||row.iata))+'</option>').join("");
+  }
+
+  function airportBrand(airport={}) {
+    const code=String(airport.iata||airport.iataCode||airport.code||"").toUpperCase();
+    if(!/^[A-Z0-9]{3,4}$/.test(code))return "";
+    const safe=value=>{try{const url=new URL(String(value||""));return url.protocol==="https:"&&!url.username&&!url.password?url.href:""}catch(_){return ""}};
+    const logo=[airport.logo,airport.logoUrl,airport.logoIcon,airport.logoIconUrl].map(safe).find(Boolean);
+    return (logo?'<img src="'+escape(logo)+'" alt="'+escape(airport.title||airport.name||code)+'" decoding="async">':'')+
+      '<span class="fids-airport-brand-code"'+(logo?' hidden':'')+'>'+escape(code)+'</span>';
+  }
+  function bindAirportBrand(root){
+    const image=root?.querySelector("img");
+    if(!image)return;
+    const fail=()=>{image.remove();const fallback=root.querySelector(".fids-airport-brand-code");if(fallback)fallback.hidden=false};
+    image.addEventListener("error",fail,{once:true});
+    if(image.complete&&!image.naturalWidth)fail();
+  }
+
   function carrier({ code, name, fidsLogo, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
@@ -173,7 +201,7 @@ const airportFids = (() => {
     return { message, tone };
   }
 
-  return { columns, iata, labels, locale, officialStatus, placeLabel, carrier, bindCarrierImages, dateInSweden, daysFrom };
+  return { columns, iata, labels, locale, officialStatus, placeLabel, airportOptions, airportBrand, bindAirportBrand, carrier, bindCarrierImages, dateInSweden, daysFrom };
 })();
 
 // The inventory editor is a separate ES module; expose the shared presentation API across the compiler's classic-script scope.
