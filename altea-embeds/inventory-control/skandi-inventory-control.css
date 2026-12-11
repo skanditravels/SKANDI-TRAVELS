@@ -815,3 +815,8 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 
 /* Staff preview uses the same responsive FIDS board as customer pages. */
 .ic-fids-preview{min-width:0}.ic-fids-viewport{width:100%;max-width:100%;overflow-x:auto;padding-bottom:8px}.ic-fids-viewport.desktop>.flight-board-shell{width:100%;min-width:960px}.ic-fids-viewport.mobile>.flight-board-shell{width:min(100%,390px);margin-inline:auto}.ic-fids-preview .toolbar{flex-wrap:wrap}.ic-fids-preview .btn[aria-pressed="true"]{background:#1d2244;color:#fff}.ic-fids-preview .fids-carrier-mark img{padding:0!important}.ic-fids-preview .fids-row{box-sizing:border-box}
+
+/* Theme-specific artwork is previewed on its actual intended background. */
+.fids-logo-preview{display:flex;min-height:76px;align-items:center;justify-content:center;border:1px solid #bbc6d1;border-radius:5px;padding:8px}
+.fids-logo-preview.light{background:#fff;color:#1d2244}.fids-logo-preview.dark{background:#1d2244;color:#fff}
+.fids-logo-preview img,.fids-directory-preview{display:block;max-width:100%;width:150px;height:48px;object-fit:contain}
