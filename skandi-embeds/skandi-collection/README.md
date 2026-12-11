@@ -1894,3 +1894,8 @@ let activeCard=null;
 </body>
 </html>
 ```
+
+
+## 2026-12-11 — Collection thumbnail branding
+
+Existing official tier SVGs are placed on the corner of photo thumbnails (Select, Signature, Excelsior Gold). Without a photograph, the existing text/body treatment remains. Master Page remains the asset owner. No new receiver is required.
