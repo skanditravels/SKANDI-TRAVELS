@@ -299,7 +299,7 @@ async function organizeAsset(input,session,location){
     ...changes,updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()
   }});
   if(!Array.isArray(rows)||!rows[0])throw new Error("ASSET_CHANGED_RELOAD");
-  return {ok:true,asset:normalizeAsset(rows[0])};
+  return {ok:true,asset:decorateAsset(normalizeAsset(rows[0]))};
 }
 export async function organizeAssetCore(input={}){
   const session=await requireAssetAccess({write:true});
@@ -502,7 +502,7 @@ export async function finalizeAssetUploadCore(input={}){
     body:{finalized_at:new Date().toISOString()},prefer:"return=minimal"
   });
 
-  return{ok:true,duplicate:false,asset:normalizeAsset(inserted)};
+  return{ok:true,duplicate:false,asset:decorateAsset(normalizeAsset(inserted))};
 }
 
 export async function getAssetAccessUrlCore(input={}){
