@@ -12,6 +12,7 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
+import { INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle } from "public/inventoryRecordCapabilities";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
@@ -48,7 +49,7 @@ const MASTER_TYPES = new Set([
   "PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"
 ]);
 const GEOGRAPHY_LEVELS = ["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"];
-const INTERNAL_TYPES = new Set(["SUPPLIER","BRAND","AIRLINE_GROUP",...STAFF_REFERENCE_TYPES]);
+const INTERNAL_TYPES = new Set(["SUPPLIER","BRAND","AIRLINE_GROUP","FLIGHT",...STAFF_REFERENCE_TYPES]);
 const REFERENCE_TYPES = new Set(["AIRPORT","AIRLINE"]);
 const SELLABLE_TYPES = new Set(["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"]);
 const STATUS = new Set(["DRAFT","REVIEW","PUBLISHED","HIDDEN","SUSPENDED","ARCHIVED"]);
@@ -588,7 +589,9 @@ export async function getInventoryBootstrapCore(input={}){
     hotelSupplierAvailabilityReview:true,
     travelInfoRendererPreview:true,
     verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
-    publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].map(type=>[type,requiredPublicationFields(type)])),
+    categoryCapabilities:INVENTORY_CATEGORY_CAPABILITIES,
+    activationRequirements:Object.fromEntries([...MASTER_TYPES].map(type=>[type,inventoryActivationRequirements(type)]).filter(([,requirements])=>requirements.length)),
+    publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].filter(type=>inventoryCategoryCapabilities(type).content).map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
     // still receive the complete source row through INVENTORY_V9_GET_RECORD.
     airlines:airlinesRaw.map(row=>normalizeAirline(row,false)),aircraft:aircraftRaw.map(normalizeAircraft),
@@ -976,6 +979,9 @@ function validateInventoryFields(record,previous={}){
   for(const key of ["checkinTime","checkoutTime","departureTime","arrivalTime"]){
     if(changed(key)&&!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(details[key]))throw new Error("Use a 24-hour time such as 15:00.");
   }
+  if(changed("timezone")){
+    try{new Intl.DateTimeFormat("en-US",{timeZone:details.timezone}).format(0)}catch(_){throw new Error("Choose a valid IANA time zone.");}
+  }
   if(type==="SUPPLIER"&&(changed("contractStart")||changed("contractEnd"))){
     for(const key of ["contractStart","contractEnd"]){
       if(details[key]&&!/^\d{4}-\d{2}-\d{2}$/.test(details[key]))throw new Error("Enter a valid contract date.");
@@ -998,6 +1004,7 @@ function validateInventoryFields(record,previous={}){
 async function publicationDefaults(record,bundle,existingMedia){
   const slug=slugify(record.slug||record.name);
   const input={...record,slug};
+  if(!inventoryCategoryCapabilities(input.entityType).seo)return {...input,seo:{...object(input.seo),indexable:false,noIndex:true}};
   const chain=[input],seen=new Set([record.id]);
   for(let id=record.parentEntityId;id&&!seen.has(id)&&chain.length<8;){
     const parent=await resolveCanonicalReference(id,GEOGRAPHY_LEVELS);
@@ -1374,7 +1381,8 @@ function catalogBody(record,row={}){
   const type=upper(record.entityType,40);
   const catalogType=upper(row.catalogType??row.catalog_type??"NONE",80);
   if(!CATALOG_TYPES.has(catalogType))throw new Error("INVENTORY_CATALOG_TYPE_INVALID");
-  if(STAFF_REFERENCE_TYPES.has(type)&&catalogType!=="NONE")throw new Error("Staff reference records cannot be placed in the customer catalog.");
+  if((STAFF_REFERENCE_TYPES.has(type)||["FLIGHT","BRAND","AIRLINE_GROUP"].includes(type))&&catalogType!=="NONE")throw new Error("Staff reference records cannot be placed in the customer catalog.");
+  if(type==="SUPPLIER"&&catalogType!=="NONE"&&catalogType!=="SKANDI_PARTNER")throw new Error("Choose SKANDI Partner for a supplier placement.");
   if(catalogType==="SKANDI_PARTNER"&&!["SUPPLIER","AIRLINE"].includes(type))throw new Error("SKANDI Partner is available only for suppliers, chains and airlines.");
   const rawTier=upper(row.partnerTier??row.partner_tier,80);
   const tier=rawTier==="SIGNATURE COLLECTION"?"SIGNATURE":rawTier;
@@ -1565,7 +1573,9 @@ async function preparePrimary(session,bundle,snapshot){
   if(MASTER_TYPES.has(type)){
     let canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,snapshot.media);
     if(SELLABLE_TYPES.has(type))canonical=keepInventorySaleState(canonical,previousPrimary);
+    canonical=applyInternalLifecycle(canonical,previousPrimary);
     canonical=applyFieldVerification(canonical,previousPrimary,bundle.verification);
+    try{validateInventoryActivation(canonical,previousPrimary,fieldVerificationState(canonical,canonical.publication?.fieldVerification));}catch(error){error.publicMessage=error.message;throw error;}
     if(type==="HOTEL"&&bundle.catalog){
       const tier=canonicalCollectionTier(bundle.catalog);
       // Existing legacy-only tiers are retained until explicitly reconciled.
@@ -3236,7 +3246,7 @@ function inventoryVerificationFindings(record,states){
     if(fieldPath==="code"&&type==="AIRLINE")return "details";
     return fieldPath.startsWith("details.")?"details":"identity";
   };
-  const eligible=SELLABLE_TYPES.has(record.entityType)&&["REVIEW","PUBLISHED"].includes(record.status);
+  const eligible=SELLABLE_TYPES.has(record.entityType)&&record.entityType!=="FLIGHT"&&["REVIEW","PUBLISHED"].includes(record.status);
   const required=eligible?requiredPublicationFields(record.entityType)
     .filter(group=>!group.some(path=>states[path]==="VERIFIED"))
     .flatMap(group=>group.map(fieldPath=>({...item,section:route(fieldPath),fieldPath,issue:group.length>1?"Verify one of "+group.join(" or "):"Verification "+lower(states[fieldPath]||"UNVERIFIED",40)}))):[];
