@@ -24,8 +24,9 @@ async function get(path,ttl=60000){
   if(pending.has(path))return pending.get(path);
   const work=(async()=>{
     if(Date.now()<blockedUntil)throw fail("TIQETS_RATE_LIMIT","Tiqets is rate limiting requests. Try again later.");
-    const start=Math.max(Date.now(),nextRequest);nextRequest=start+250;
+    const start=Math.max(Date.now(),nextRequest);
     if(start-Date.now()>2000)throw fail("TIQETS_BUSY","Supplier requests are busy. Try again later.");
+    nextRequest=start+250;
     if(start>Date.now())await new Promise(resolve=>setTimeout(resolve,start-Date.now()));
     if(Date.now()<blockedUntil)throw fail("TIQETS_RATE_LIMIT","Tiqets is rate limiting requests. Try again later.");
     let token;
