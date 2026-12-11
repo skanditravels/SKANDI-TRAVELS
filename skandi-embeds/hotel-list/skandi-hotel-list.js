@@ -76,7 +76,11 @@
   function setDirectoryFilters(page){
     directoryKey=rows(page.breadcrumbs).at(-1)?.path||page.slug||"";
     const saved=directoryState.get(directoryKey);
-    selectedFacets=new Map((saved?.facets||[]).map(([key,values])=>[key,new Set(values)]));comparison=new Set((saved?.comparison||[]).filter(id=>hotels.some(h=>h.id===id)));renderFacets();
+    selectedFacets=new Map((saved?.facets||[]).map(([key,values])=>[key,new Set(values)]));
+    if(page.initialFilters?.collection&&hotels.some(h=>h.collectionTier===page.initialFilters.collection))selectedFacets.set("collectionTier",new Set([page.initialFilters.collection]));
+    if(page.initialFilters?.stayType){const value=page.initialFilters.stayType,key=hotels.some(h=>facetValues(h,"tags").includes(value))?"tags":"propertyType";if(hotels.some(h=>facetValues(h,key).includes(value)))selectedFacets.set(key,new Set([value]));}
+    comparison=new Set((saved?.comparison||[]).filter(id=>hotels.some(h=>h.id===id)));renderFacets();
+    if(selectedFacets.size)find("hotelAdvanced").open=true;
     const locations=[...new Set(hotels.map(h=>h.location).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
     locationFilter.replaceChildren(new Option("All locations",""),...locations.map(location=>new Option(location,location)));
     find("hotelLocationField").hidden=locations.length<2;
@@ -206,9 +210,7 @@
     const moreFacts=facts(rows(page.facts).map(fact=>[fact.label,fact.value]));
     const about=display(page.about);
     const facilities=bullets(rows(page.facilities).map(value=>typeof value==="string"?value.replace(/_/g," "):value));
-    const amenityDetails=[
-      ["Food and drink",page.food],["Pool and beach",page.poolBeach],["Activities",page.activities],["Accessibility",page.accessibility]
-    ].map(([title,value])=>section(title,contentFacts(value))).join("");
+    const amenityDetails=[["Activities",page.activities],["Accessibility",page.accessibility]].map(([title,value])=>section(title,contentFacts(value))).join("");
     const locationFacts=facts([["Address",place.address],["Distance to airport",place.airportDistance],["Transfer time",place.transferTime],
       ["Distance to city centre",place.centerDistance],["Distance to beach",place.beachDistance],["Phone",place.phone],["Email",place.email]]);
     const stayPolicies=facts([["Minimum check-in age",policies.minimumAge],["Pets allowed",policies.petsAllowed],["Smoking",policies.smoking]]);
@@ -219,9 +221,12 @@
         (about&&about!==display(page.summary)?paragraph(about):"")+subSection("Highlights",bullets(page.highlights)))+
         section("Property details",moreFacts?`<details><summary>See more about the property</summary>${moreFacts}</details>`:"")],
       ["rooms","Rooms",section("Rooms",paragraph(page.roomsIntro)+roomInfo)],
-      ["facilities","Facilities",section("Facilities",facilities)+amenityDetails+section("Meal plans",bullets(page.boardOptions))],
-      ["location","Location & policies",transferGuides(place)+section("Location",paragraph(place.text)+locationFacts)+
-        section("Policies and useful information",paragraph(page.important)+stayPolicies+subSection("Included",bullets(page.included))+subSection("Not included",bullets(page.notIncluded)))],
+      ["facilities","Facilities",section("Facilities",facilities)+amenityDetails],
+      ["dining","Dining",section("Food and drink",contentFacts(page.food))+section("Meal plans",bullets(page.boardOptions))],
+      ["pools","Pools & beach",section("Pools & beach",contentFacts(page.poolBeach))],
+      ["reviews","Reviews",page.guestRating?section("Published guest rating",facts([["Guest rating",page.guestRating],["Review count",page.reviewCount||""]])):""],
+      ["location","Location",transferGuides(place)+section("Location",paragraph(place.text)+locationFacts)],
+      ["policies","Good to know",section("Policies and useful information",paragraph(page.important)+stayPolicies+subSection("Included",bullets(page.included))+subSection("Not included",bullets(page.notIncluded)))],
       ["photos","Photos",section("Photos",gallery.length?`<div class="hs-gallery">${gallery.map(image=>`<figure><img src="${image.url}" alt="${escape(display(image.meta.alt)||page.name)}" loading="lazy">${image.meta.caption?`<figcaption>${escape(display(image.meta.caption))}</figcaption>`:""}</figure>`).join("")}</div>`:"")]
     ].filter(([, ,body])=>body);
     find("hotelSections").hidden=panels.length<2;
