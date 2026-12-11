@@ -1856,7 +1856,7 @@ function AirlineFidsPreview({record,media}){
   const fidsUrl=safeUrl(assigned?.url),logo=safeUrl(regular?.url);
   const labels=airportFids.labels("EN",arrivals);
   const markup=airportFids.carrier({code,name,fidsLogo:fidsUrl,logo,color:record.details?.primaryColor});
-  useEffect(()=>{if(board.current)airportFids.bindCarrierImages(board.current)},[markup,device,direction]);
+  useEffect(()=>{if(board.current)airportFids.bindCarrierImages(board.current)},[markup]);
   const examples=[{time:"09:35",place:"STOCKHOLM/ARN",flight:(code||"XX")+"123",codeshare:"—",terminal:"5",remarks:arrivals?"LANDED":"BOARDING",facility:arrivals?"4":"F26",tone:arrivals?"flap-ok":"flap-warn"},{time:"11:20",place:"LONDON/LHR",flight:(code||"XX")+"456",codeshare:"—",terminal:"2",remarks:arrivals?"ON TIME":"DELAYED 11:45",facility:arrivals?"7":"B12",tone:arrivals?"flap-ok":"flap-warn"}];
   return html`<section className="card panel ic-fids-preview"><div className="paneltitle">FIDS screen preview</div>
     <p className="sub">Illustrative flights only — not live flight information. This preview uses the current unsaved media selection and the shared customer board stylesheet.</p>
