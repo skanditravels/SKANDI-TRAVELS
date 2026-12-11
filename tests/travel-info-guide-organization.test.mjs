@@ -348,9 +348,9 @@ test('the Travel Info board shows official remarks, codeshares and local update 
   get('[data-ti-board-type="arrivals"]').click();
   assert.match(get('#tiAirportFlightRows').textContent,/15:40.*SK 604.*9/s);
   assert.equal(boardRequests(),1);
-  get('[data-ti-future-flights]').click();
-  assert.equal(messages.at(-1).type,'TRAVEL_INFO_AIRPORT_SCHEDULE');
-  assert.equal(messages.at(-1).payload.boardType,'arrivals');
+  assert.equal(get('[data-ti-future-flights]'),null);
+  assert.equal(get('.airport-fids-screen #tiFidsAirport').value,'ARN');
+  assert.equal(get('.airport-fids-screen input[type="date"]'),null);
   get('[data-airport-tab="overview"]').click();
   get('[data-airport-tab="flight-info"]').click();
   assert.equal(boardRequests(),1);
