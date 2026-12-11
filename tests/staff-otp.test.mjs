@@ -73,16 +73,16 @@ function createBackend() {
 test('new device needs a code, stores a digest, then remains trusted', async () => {
   const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
   assert.match(deviceToken, /^v2_[a-f0-9]{64}$/);
-  const initial=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,userAgent:'Firefox on Windows'});
+  const initial=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true,userAgent:'Firefox on Windows'});
   assert.equal(initial.mfaRequired,true); assert.equal(initial.sessionToken,undefined); assert.equal(b.deliveries.length,1);
   assert.equal(b.deliveries[0].payload.email,'staff@example.test'); assert.equal(b.deliveries[0].payload.contactId,contactId);
   const code=b.deliveries[0].payload.code; assert.match(code,/^\d{6}$/);
   assert(!b.db.staff_login_otps[0].code.includes(code)); assert.equal(b.db.staff_login_otps[0].email,'login@example.test');
   const wrong=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code:code==='000000'?'000001':'000000',deviceToken});
   assert.equal(wrong.code,'WRONG_CODE'); assert.equal(b.db.staff_login_otps[0].attempts,1);
-  const verified=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken});
+  const verified=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,trustDevice:true});
   assert.equal(verified.sessionToken,'verified-session'); assert.equal(b.db.staff_trusted_devices.length,1);
-  const again=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
+  const again=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true});
   assert.equal(again.mfaRequired,false); assert.equal(again.sessionToken,'password-session'); assert.equal(b.deliveries.length,1);
   assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken})).ok,false);
   b.setIdentityActive(false);
@@ -102,7 +102,7 @@ test('a correct code can be consumed only once under concurrent verification', a
   const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
   await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
   const code=b.deliveries[0].payload.code;
-  const results=await Promise.all([b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken}),b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken})]);
+  const results=await Promise.all([b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,trustDevice:true}),b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,trustDevice:true})]);
   assert.equal(results.filter(x=>x.ok===true).length,1); assert.equal(b.db.staff_trusted_devices.length,1);
 });
 
@@ -122,4 +122,17 @@ test('public legacy staff login cannot return a password-only session', async ()
   const facade=await fs.readFile(new URL('../src/backend/SKANDI_CORE/staffAuth.web.js',import.meta.url),'utf8');
   assert.match(facade,/loginStaffWithSkId\s*=\s*webMethod\([\s\S]*?DEVICE_VERIFICATION_REQUIRED/);
   assert.doesNotMatch(facade,/loginStaffWithSkIdCore/);
+});
+
+test('non-persistent verification issues a session without creating trust and does not reuse existing trust', async()=>{
+  const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
+  const code=b.deliveries.at(-1).payload.code;
+  const result=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken});
+  assert.equal(result.sessionToken,'verified-session');assert.equal(b.db.staff_trusted_devices.length,0);
+  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true});
+  await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code:b.deliveries.at(-1).payload.code,deviceToken,trustDevice:true});
+  assert.equal(b.db.staff_trusted_devices.length,1);
+  const shared=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:false});
+  assert.equal(shared.mfaRequired,true);assert.equal(shared.sessionToken,undefined);
 });
