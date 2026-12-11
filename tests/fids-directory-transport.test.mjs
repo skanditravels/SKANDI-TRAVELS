@@ -52,9 +52,26 @@ test("FIDS staff search, import and list round trip uses only reference table an
 });
 test("distributor editor uses its own sections without customer catalog or product pricing; Tiqets snapshot uses current draft",async()=>{
  const ui=await source("altea-embeds/inventory-control/skandi-inventory-control.js");
- assert.match(ui,/const tabs=distributor\?\["identity","details","media","relations","publishing"\]/);
+ const policy=(await source("src/public/inventoryRecordCapabilities.js")).replace(/^export /gm,"");
+ const functions=["isDistributionProvider","recordCapabilities","recordSections"].map(name=>{
+  const start=ui.indexOf("function "+name+"(");
+  const end=ui.indexOf("\n}",start);
+  // isDistributionProvider is a single-line declaration.
+  return name==="isDistributionProvider"?ui.slice(start,ui.indexOf("\n",start)):ui.slice(start,end+2);
+ }).join("\n");
+ const ctx=vm.createContext({});
+ vm.runInContext(policy+"\n"+functions+"\nthis.registry=INVENTORY_CATEGORY_CAPABILITIES;this.cap=recordCapabilities;this.sections=recordSections;",ctx);
+ const record={entityType:"SUPPLIER",details:{supplierType:"DISTRIBUTION_PROVIDER"}};
+ const caps=ctx.cap(record,ctx.registry);
+ assert.equal(caps.content,false);
+ assert.equal(caps.catalog,false);
+ assert.equal(caps.commercial,false);
+ assert.equal(caps.salesReview,false);
+ assert.deepEqual(Array.from(ctx.sections(record,caps)),["identity","details","media","relations","publishing"]);
+ assert.equal(ctx.cap({entityType:"SUPPLIER",details:{supplierType:"HOTEL"}},ctx.registry).catalog,true);
  assert.match(ui,/DISTRIBUTION_PROVIDER_GROUPS/);
- assert.match(ui,/if\(distributor\)\{delete payload.catalog;payload.record.customerVisible=false;/);
+ assert.match(ui,/if\(!capabilities\.catalog\)delete payload\.catalog/);
+ assert.match(ui,/if\(!capabilities\.content\)payload\.record\.customerVisible=false/);
  assert.match(ui,/tab==="details"\?html`<div>\$\{rec.source==="TIQETS"/);
  assert.doesNotMatch(ui,/tab==="details"\?html`<div>\$\{record.source/);
 });
