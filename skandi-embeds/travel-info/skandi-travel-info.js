@@ -1760,18 +1760,18 @@ function tiAirportFlightPanelHtml(x){
     <button type="button" class="airport-toggle" data-ti-board-type="departures">Departures</button>
     <button type="button" class="airport-toggle" data-ti-board-type="arrivals">Arrivals</button>
   </div>`;
-  const airportOptions=[...arr(DATA.airports)].filter(item=>tiAirportIata(item)).sort((a,b)=>airportFids.placeLabel(tiAirportResolved(a),arr(DATA.airports)).localeCompare(airportFids.placeLabel(tiAirportResolved(b),arr(DATA.airports))));
-  const airportSelector=`<div class="fids-airport-select"><label for="tiFidsAirport">Airport</label><select id="tiFidsAirport">${airportOptions.map(item=>{const code=tiAirportIata(item);return `<option value="${esc(code)}"${code===iata?" selected":""}>${esc(airportFids.placeLabel({...tiAirportResolved(item),iata:code},arr(DATA.airports)))}</option>`}).join("")}</select></div>`;
+  const airportSelector=`<div class="fids-airport-select"><label for="tiFidsAirport">Airport</label><select id="tiFidsAirport">${airportFids.airportOptions(arr(DATA.airports),iata)}</select></div>`;
+  const airportBrand=`<div class="fids-airport-brand" id="tiFidsAirportBrand">${airportFids.airportBrand({...tiAirportResolved(x),iata})}</div>`;
   const sourceClock=`<small id="tiAirportLocalDate">${esc(clock.date)}</small> <strong id="tiAirportLocalTime">${esc(clock.time)}</strong>`;
   const airportCode=`<strong id="tiAirportScreenCode">${esc(airportFids.placeLabel({...tiAirportResolved(x),iata},arr(DATA.airports)))}</strong>`;
-  const screenHeader=screen?`<div class="board-top">
+  const screenHeader=screen?`<div class="board-top fids-branded-header">
     <div class="board-brand">
       <div class="board-monogram" aria-hidden="true"></div>
       <div><h2 id="tiAirportFidsHeading">${esc(labels.title)}</h2>
         <span>${airportCode}</span></div>
     </div>
-    <div class="board-header-actions">${airportSelector}<div class="board-header-clock">${sourceClock}</div>${toggle}</div>
-    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span></div>
+    <div class="board-header-actions fids-branded-actions">${airportSelector}${toggle}${airportBrand}</div>
+    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span><div class="board-header-clock">${sourceClock}</div></div>
   </div>`:"";
   const airportBar=screen?"":`<div class="board-airport-bar">
     <div><small>AIRPORT</small>${airportCode}</div>
@@ -1806,6 +1806,7 @@ function tiActivateAirportTab(id,x,scroll=true){
 }
 function tiBindAirportDetail(x){
   const root=$("tiDetailMount");if(!root)return;
+  airportFids.bindAirportBrand(root.querySelector("#tiFidsAirportBrand"));
   root.querySelectorAll("[data-ti-board-type]").forEach(btn=>{
     const type=btn.dataset.tiBoardType;
     btn.setAttribute("aria-pressed",type===STATE.activeAirportBoardType?"true":"false");
