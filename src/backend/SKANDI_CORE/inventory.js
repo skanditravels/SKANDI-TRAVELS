@@ -1,3 +1,4 @@
+import { TIQETS_CONFIG, getTiqetsProduct, listTiqetsProducts, inspectTiqetsAvailability } from "backend/SKANDI_CORE/tiqetsClient";
 // /src/backend/SKANDI_CORE/inventory.js
 // SKANDI Inventory Control — canonical business logic.
 // v12 Inventory repair; preserves B-011.35 dispatch, schema and staff-session contracts.
@@ -1657,6 +1658,14 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   const snapshot=await readInventoryWriteSnapshot(bundle.record);
   const isReference=REFERENCE_TYPES.has(type);
   const previous=snapshot.primary;
+  // Essential integration: supplier identity cannot be changed through ordinary record edits.
+  if(upper(previous?.source,120)==="TIQETS"||upper(bundle.record.source,120)==="TIQETS"){
+    if(type!=="PARTNER_TICKET"||(!previous&&!supplierRefresh)|| (previous&&upper(previous.source,120)!=="TIQETS"))
+      throw Object.assign(new Error("TIQETS_MAPPING_REQUIRED"),{publicMessage:"Use the Tiqets supplier import workflow."});
+    if(previous&&!supplierRefresh)bundle.record={...bundle.record,source:previous.source,sourceReference:previous.source_reference,payload:{...object(bundle.record.payload),tiqets:previous.payload?.tiqets}};
+    if(upper(bundle.record.status,40)==="PUBLISHED"||bundle.record.customerVisible===true||bundle.record.alteaVisible===true||bundle.record.operations?.bookingAvailable===true)
+      throw Object.assign(new Error("TIQETS_RELEASE_NOT_ENABLED"),{publicMessage:"Tiqets customer distribution is not enabled until the live supplier and affiliate contracts are verified."});
+  }
   if(bundle.record.id&&(!previous||(bundle.record.updatedAt&&previous.updated_at&&bundle.record.updatedAt!==previous.updated_at)))throw inventoryConcurrentEdit();
   if(bundle.record.id&&(!bundle.bundleRevision||bundle.bundleRevision!==inventoryBundleRevision(snapshot)))throw inventoryConcurrentEdit();
   // Omitted catalog means unchanged; explicit NONE is removal. Preserve legacy
@@ -2186,8 +2195,8 @@ export async function setInventorySalesStateCore(input={}){
 
 
 
-const PROVIDER_SEARCH_TYPES = new Set(["HOTEL","AIRLINE","AIRPORT","DESTINATION","AIRCRAFT"]);
-const PROVIDER_IMPORT_TYPES = new Set(["HOTEL","AIRLINE","AIRPORT","DESTINATION"]);
+const PROVIDER_SEARCH_TYPES = new Set(["HOTEL","AIRLINE","AIRPORT","DESTINATION","AIRCRAFT","PARTNER_TICKET"]);
+const PROVIDER_IMPORT_TYPES = new Set(["HOTEL","AIRLINE","AIRPORT","DESTINATION","PARTNER_TICKET"]);
 
 function providerCodeSuffix(id=""){
   const token=upper(id,180).replace(/[^A-Z0-9]/g,"");
@@ -2211,17 +2220,18 @@ async function providerExistingIndex(type){
   let rows=[];
   if(type==="AIRLINE") rows=await select("travel_info_airlines",{select:"ID,iataCode,Title,shortName,status,source,source_reference",limit:"3000"});
   else if(type==="AIRPORT") rows=await select("travel_info_airports",{select:"ID,iata,title,status,source,source_reference",limit:"5000"});
-  else if(type==="HOTEL"||type==="DESTINATION") rows=await select("inventory_master_entities",{select:"id,entity_type,code,name,status,source,source_reference",entity_type:type==="DESTINATION"?"in.(CITY,DESTINATION)":qeq(type),limit:"5000"});
+  else if(type==="HOTEL"||type==="DESTINATION"||type==="PARTNER_TICKET") rows=await select("inventory_master_entities",{select:"id,entity_type,code,name,status,source,source_reference",entity_type:type==="DESTINATION"?"in.(CITY,DESTINATION)":qeq(type),limit:"5000"});
   const normalized=rows.map(row=>providerExistingSummary(type,row));
   const byProvider=new Map();
   const byCode=new Map();
   for(const row of normalized){
-    if(row.sourceReference)byProvider.set(row.sourceReference,row);
+    if(row.sourceReference&&(type!=="PARTNER_TICKET"||row.source==="TIQETS"))byProvider.set(row.sourceReference,row);
     if(row.code)byCode.set(row.code,row);
   }
   return{rows:normalized,byProvider,byCode};
 }
 function providerSearchItem(type,item,index){
+  if(type==="PARTNER_TICKET")return {provider:"TIQETS",providerResourceType:"PRODUCT",providerId:item.id,entityType:type,name:item.name,code:"TIQ-"+item.id,secondary:[item.city,item.country,item.saleStatus].filter(Boolean).join(" · "),preview:item,index,importSupported:true};
   if(type==="HOTEL")return{
     provider:"DUFFEL",providerResourceType:"ACCOMMODATION",providerId:clean(item.id||item.accommodationId,180),
     entityType:"HOTEL",name:clean(item.name,300),code:"",
@@ -2260,6 +2270,7 @@ function attachExistingProviderMatch(item,index){
   };
 }
 async function providerResource(type,providerId,{includeRaw=true}={}){
+  if(type==="PARTNER_TICKET")return {item:await getTiqetsProduct(providerId)};
   if(type==="HOTEL")return getDuffelAccommodationCore({id:providerId,includeRaw});
   if(type==="AIRLINE")return getDuffelAirlineCore({id:providerId,includeRaw});
   if(type==="AIRPORT")return getDuffelAirportCore({id:providerId,includeRaw});
@@ -2389,6 +2400,13 @@ export async function searchInventoryProviderCore(input={}){
   const type=upper(input.entityType||input.resourceType,40);
   if(!PROVIDER_SEARCH_TYPES.has(type))throw new Error("INVENTORY_PROVIDER_TYPE_UNSUPPORTED");
   let rawItems=[];
+  if(type==="PARTNER_TICKET"){
+    const query=clean(input.query,160);
+    rawItems=/^[1-9][0-9]{0,15}$/.test(query)?[await getTiqetsProduct(query)]:await listTiqetsProducts();
+    if(query&&!/^[1-9][0-9]{0,15}$/.test(query))rawItems=rawItems.filter(p=>[p.name,p.city,p.country].join(" ").toLowerCase().includes(query.toLowerCase()));
+    const index=await providerExistingIndex(type);
+    return {ok:true,provider:"TIQETS",entityType:type,query,items:rawItems.slice(0,60).map((item,i)=>attachExistingProviderMatch(providerSearchItem(type,item,i),index)),scope:"Initial supplier response only; exact product ID lookup is supported.",configuration:TIQETS_CONFIG};
+  }
   if(type==="HOTEL") rawItems=(await searchDuffelAccommodationSuggestionsCore(input)).items;
   else if(type==="AIRLINE") rawItems=(await listDuffelAirlinesCore({query:input.query,limit:input.limit||50})).items;
   else if(type==="AIRPORT") rawItems=(await searchDuffelPlacesCore({query:input.query,placeType:"airport",limit:input.limit||50})).items;
@@ -2408,7 +2426,7 @@ export async function getInventoryProviderResourceCore(input={}){
   const item=providerSearchItem(type,result.item,0);
   const index=PROVIDER_IMPORT_TYPES.has(type)?await providerExistingIndex(type):{byProvider:new Map(),byCode:new Map()};
   return{
-    ok:true,provider:"DUFFEL",entityType:type,
+    ok:true,provider:type==="PARTNER_TICKET"?"TIQETS":"DUFFEL",entityType:type,
     item:attachExistingProviderMatch(item,index),resource:result.item,
     importSupported:PROVIDER_IMPORT_TYPES.has(type)&&item.importSupported!==false
   };
@@ -2422,6 +2440,18 @@ export async function importInventoryProviderResourceCore(input={}){
   const result=await providerResource(type,providerId,{includeRaw:true});
   const resource=result.item;
   const index=await providerExistingIndex(type);
+  if(type==="PARTNER_TICKET"){
+    const match=index.byProvider.get(providerId);
+    if(match)return {ok:true,alreadyExists:true,provider:"TIQETS",bundle:await getInventoryRecordCore({id:match.id,entityType:type})};
+    const code="TIQ-"+providerId;
+    if(index.byCode.has(code))throw Object.assign(new Error("TIQETS_MAPPING_CONFLICT"),{publicMessage:"This product code already exists. Review the existing record before importing."});
+    const parentId=clean(input.parentEntityId,80);
+    if(parentId&&!await resolveCanonicalReference(parentId,["CITY","DESTINATION","AREA"]))throw new Error("Choose an existing city or area.");
+    const bundle={record:{entityType:type,name:resource.name,code,slug:"tiqets-"+providerId,status:"DRAFT",active:true,customerVisible:false,staffVisible:true,alteaVisible:false,parentEntityId:parentId,source:"TIQETS",sourceReference:providerId,details:{vendorTicketId:providerId},commercial:{},operations:{bookingAvailable:false,requestOnly:false},publication:{},payload:{tiqets:{providerId,configuration:TIQETS_CONFIG,normalized:resource,fetchedAt:now()}}},localizedContent:[],relations:[],catalog:{catalogType:"NONE"}};
+    const saved=await saveInventoryBundleCore({bundle},{supplierRefresh:true});
+    await audit(session,"INVENTORY_TIQETS_IMPORTED",saved.bundle?.record?.sourceTable||type,saved.bundle?.record?.id||null,"Tiqets product imported as a draft.",{providerId});
+    return {...saved,provider:"TIQETS",providerId,alreadyExists:false};
+  }
   const code=type==="HOTEL"?"":upper(resource.iataCode,180);
   const providerMatch=index.byProvider.get(providerId)||null;
   if(providerMatch){
@@ -2454,6 +2484,11 @@ async function readInventoryProviderRefresh(input){
   if(!id)throw new Error("INVENTORY_ID_REQUIRED");
   const existing=await getInventoryRecordCore({id,entityType:type});
   const record=object(existing.record);
+  if(type==="PARTNER_TICKET"&&upper(record.source,120)==="TIQETS"&&record.sourceReference){
+    const resource=await getTiqetsProduct(record.sourceReference);
+    const merged={...existing,record:{...record,payload:{...object(record.payload),tiqets:{providerId:record.sourceReference,configuration:TIQETS_CONFIG,normalized:resource,fetchedAt:now()}}}};
+    return {record,type,id,merged,resource};
+  }
   if(upper(record.source,120)!=="DUFFEL"||!record.sourceReference)throw new Error("INVENTORY_DUFFEL_SOURCE_REQUIRED");
   const result=await providerResource(type,record.sourceReference,{includeRaw:true});
   const merged=mergeProviderIntoExisting(existing,type,result.item,result.raw);
@@ -2464,7 +2499,7 @@ function stableProviderValue(value){
     ?Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])):item);
 }
 function providerRefreshReview({record,type,resource,merged}){
-  const prior=object(record.payload?.duffel?.normalized||record.details?.duffel);
+  const prior=object(type==="PARTNER_TICKET"?record.payload?.tiqets?.normalized:record.payload?.duffel?.normalized||record.details?.duffel);
   const savedFacts=providerSuggestedFields(type,prior);
   const supplierFacts=providerSuggestedFields(type,resource);
   const changes=Object.entries(supplierFacts).flatMap(([field,after])=>{
@@ -2479,7 +2514,7 @@ function providerRefreshReview({record,type,resource,merged}){
       field,details[field],merged.record.details[field]
     ])
   ])).digest("hex");
-  return{revision,changes,filledFields,comparison:supplierInventoryComparison(record,resource),fetchedAt:record.payload?.duffel?.fetchedAt||null};
+  return{revision,changes,filledFields,comparison:type==="PARTNER_TICKET"?[]:supplierInventoryComparison(record,resource),fetchedAt:(type==="PARTNER_TICKET"?record.payload?.tiqets?.fetchedAt:record.payload?.duffel?.fetchedAt)||null};
 }
 export async function previewInventoryProviderRefreshCore(input={}){
   await requireInventoryAccess({write:true});
@@ -2495,9 +2530,10 @@ export async function refreshInventoryProviderResourceCore(input={}){
     throw error;
   }
   const saved=await saveInventoryBundleCore({bundle:merged},{supplierRefresh:true});
-  await audit(session,"INVENTORY_DUFFEL_REFRESHED",saved.bundle?.record?.sourceTable||type,id,`${type} Duffel source snapshot refreshed.`,{providerId:record.sourceReference});
+  const provider=type==="PARTNER_TICKET"?"TIQETS":"DUFFEL";
+  await audit(session,"INVENTORY_"+provider+"_REFRESHED",saved.bundle?.record?.sourceTable||type,id,`${type} supplier source snapshot refreshed.`,{providerId:record.sourceReference});
   return{
-    ...saved,provider:"DUFFEL",providerId:record.sourceReference,
+    ...saved,provider,providerId:record.sourceReference,
     providerSuggested:providerSuggestedFields(type,resource),
     overwritePolicy:"PROVIDER_NAMESPACE_ONLY"
   };
@@ -3371,4 +3407,9 @@ export async function getInventoryQualityCore(){
       publicRecordsWithoutMedia:publicNoMedia.map(r=>({...findings(r),section:r.entityType==="HOTEL"?"CMS":"media",fieldPath:"media",issue:"Published record has no active image"}))
     }
   };
+}
+
+export async function inspectInventoryTiqetsAvailabilityCore(input={}){
+  await requireInventoryAccess();
+  return {ok:true,...await inspectTiqetsAvailability(input.providerId,input.startDate,input.endDate)};
 }
