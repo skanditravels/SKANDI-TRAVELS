@@ -39,6 +39,7 @@ export async function getPublicNetworkMapDataCore() {
     return rankedItem;
   }).sort((a,b) => a.searchPriority-b.searchPriority || String(a.name || a.title || a.iata || '').localeCompare(String(b.name || b.title || b.iata || '')));
   const destinations=ranked(payload.destinations,"DESTINATION"), hotels=ranked(payload.hotels,"HOTEL");
+  const networkDestinations=destinations.slice(),networkHotels=hotels.slice();
   const knownPlaces=new Set(destinations.map(item=>item.inventoryId).filter(Boolean));
   const knownHotels=new Set(hotels.map(item=>item.inventoryId).filter(Boolean));
   const position=r=>{const d=r.details||{},lat=d.latitude,lng=d.longitude;return lat!=null&&lng!=null&&lat!==""&&lng!==""&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=85.05&&Math.abs(Number(lng))<=180&&(Number(lat)||Number(lng))?{latitude:Number(lat),longitude:Number(lng)}:null;};
@@ -58,7 +59,8 @@ export async function getPublicNetworkMapDataCore() {
     type: "SKANDI_MAP_DATA",
     source: "SKANDI_WIX_PARENT",
     generatedAt: payload.generatedAt || new Date().toISOString(),
-    destinations,
+    destinations:networkDestinations,
+    atlasDestinations:destinations,
     inventoryHierarchy: hierarchyResult?.ok ? publishedLocations.map(r=>({
       id:r.id,publicId:r.publicId,type:r.entityType,code:r.code,name:r.name,slug:r.slug,searchPriority:r.sortPriority,
       parentId:content.ancestors(r)[0]?.id||"",
@@ -70,7 +72,8 @@ export async function getPublicNetworkMapDataCore() {
       parentNames:content.breadcrumbsFor(r).filter(crumb=>crumb.name!==r.name).map(crumb=>crumb.name)
     })) : null,
     routes: Array.isArray(payload.routes) ? payload.routes : [],
-    hotels,
+    hotels:networkHotels,
+    atlasHotels:hotels,
     airports: ranked(payload.airports,"AIRPORT"),
     airlines: ranked(payload.airlines,"AIRLINE"),
     stats: payload.stats || { destinations: 0, routes: 0, hotels: 0 },
