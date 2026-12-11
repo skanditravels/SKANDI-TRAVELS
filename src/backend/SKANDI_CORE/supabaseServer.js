@@ -46,7 +46,7 @@ const REST_OBJECTS = new Set([
   "ops_transport_alerts", "ops_transport_no_host_approvals", "ops_transport_worker_state",
 
   // Inventory
-  "inventory_master_entities", "inventory_localized_content", "inventory_media_assets",
+  "inventory_master_entities", "inventory_localized_content", "inventory_media_assets", "inventory_fids_airlines",
   "inventory_entity_relations", "inventory_catalog_entries", "inventory_dated_inventory",
   "inventory_flight_legs", "inventory_flight_classes", "inventory_schedule_lines",
   "inventory_nesting_controls", "inventory_source_registry", "inventory_canonical_entities_v",

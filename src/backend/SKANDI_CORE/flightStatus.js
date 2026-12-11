@@ -10,6 +10,7 @@ import { SkandiError } from "backend/SKANDI_CORE/platformErrors";
 import { text, upper, lower, record, safeNumber } from "backend/SKANDI_CORE/platformValidation";
 import { getFidsAirlineBrandsCore } from "backend/SKANDI_CORE/publicContentInventoryProjection";
 import { getSwedaviaFlightBoardCore, swedaviaAirportIata, swedaviaFlightDateWindow, swedaviaLocalDate } from "backend/SKANDI_CORE/swedaviaAirports";
+import { searchDuffelPlacesCore } from "backend/SKANDI_CORE/travelReference";
 import { inventoryCardImage, referenceInventoryBrand } from "public/inventoryMedia";
 
 const FLIGHT_STATUS_CORE_VERSION = "V12-AIRLABS";
@@ -311,20 +312,84 @@ function sameFlight(a, b) {
   const names = [a.flight_iata, a.flight_icao, a.cs_flight_iata].filter(Boolean);
   return [b.flight_iata, b.flight_icao, b.cs_flight_iata].some(x => x && names.includes(x)) && (!a.dep_iata || !b.dep_iata || a.dep_iata === b.dep_iata) && (!a.arr_iata || !b.arr_iata || a.arr_iata === b.arr_iata);
 }
-// Reuse the cached provider airport geography for both feed types; missing city data
-// must never block the flight board or be replaced with an invented location.
-async function applyFlightCities(items=[]) {
-  if(!items.some(item=>[item.departure,item.arrival].some(side=>side?.iata&&!side.city)))return items;
+// Exact IATA matching is essential: a city suggestion may contain several airports.
+const duffelPlaceCache = new Map();
+const duffelPlacePending = new Map();
+let activePlaceRequests=0;
+function usablePlaceName(value,code){
+  const name=text(value,300).trim();
+  return name&&name.toUpperCase()!==code?name:"";
+}
+async function resolveDuffelAirportPlace(code){
+  if(!/^[A-Z]{3}$/.test(code))return null;
+  const cached=duffelPlaceCache.get(code);
+  if(cached?.expiresAt>Date.now())return cached.value;
+  if(duffelPlacePending.has(code))return duffelPlacePending.get(code);
+  // Bound concurrent requests across simultaneous boards in this backend instance.
+  if(activePlaceRequests>=6)return null;
+  activePlaceRequests++;
+  const work=(async()=>{
+    try{
+      const result=await searchDuffelPlacesCore({query:code,limit:50});
+      let match=null;
+      for(const suggestion of arr(result?.items)){
+        if(suggestion.placeType==="airport"&&cleanIata(suggestion.iataCode)===code){
+          const city=usablePlaceName(suggestion.cityName||suggestion.city?.name,code);
+          const name=usablePlaceName(suggestion.name,code);
+          if(city||name){match={city,name};break;}
+        }
+        if(suggestion.placeType==="city"){
+          const airport=arr(suggestion.airports).find(item=>cleanIata(item.iataCode)===code);
+          if(airport){
+            const city=usablePlaceName(airport.cityName||suggestion.cityName||suggestion.name,code);
+            const name=usablePlaceName(airport.name,code);
+            if(city||name)match={city,name};
+          }
+        }
+      }
+      if(duffelPlaceCache.size>=4000)duffelPlaceCache.delete(duffelPlaceCache.keys().next().value);
+      duffelPlaceCache.set(code,{value:match,expiresAt:Date.now()+(match?AIRPORT_GEOGRAPHY_TTL_MS:FLIGHT_TTL_MS)});
+      return match;
+    }catch(_){return null;}
+    finally{activePlaceRequests--;duffelPlacePending.delete(code);}
+  })();
+  duffelPlacePending.set(code,work);
+  return work;
+}
+// Keep provider flight facts unchanged. Duffel supplies missing destination identity;
+// AirLabs geography and feed airport names remain independent fallbacks.
+async function applyFlightCities(items=[]){
+  const sides=items.flatMap(item=>[item.departure,item.arrival]).filter(Boolean);
+  const codes=[...new Set(sides.map(side=>cleanIata(side.iata)).filter(code=>/^[A-Z]{3}$/.test(code)))];
+  const missing=codes.filter(code=>sides.some(side=>cleanIata(side.iata)===code&&!usablePlaceName(side.city,code)));
+  if(!missing.length)return items;
   let timer;
-  try{
-    const geography=await Promise.race([getAirlabsAirportGeographyCore(),new Promise(resolve=>{timer=setTimeout(()=>resolve(new Map()),2200);})]);
-    const enrich=side=>{
-      if(!side||side.city)return side;
-      const city=geography.get(cleanIata(side.iata))?.city;
-      return city?{...side,city}:side;
-    };
-    return items.map(item=>({...item,departure:enrich(item.departure),arrival:enrich(item.arrival)}));
-  }catch(_){return items;}finally{if(timer)clearTimeout(timer);}
+  const resolved=new Map();
+  const deadline=Date.now()+3000;
+  const queue=missing.filter(code=>{const hit=duffelPlaceCache.get(code);if(hit?.expiresAt>Date.now()){if(hit.value)resolved.set(code,hit.value);return false;}return true;});
+  const workers=Array.from({length:Math.min(6,queue.length)},async()=>{
+    while(queue.length&&Date.now()<deadline){
+      const code=queue.shift();
+      const hit=await resolveDuffelAirportPlace(code);
+      if(hit)resolved.set(code,hit);
+    }
+  });
+  try{await Promise.race([Promise.all(workers),new Promise(resolve=>{timer=setTimeout(resolve,3000);})]);}finally{clearTimeout(timer);}
+  // Reuse the existing bulk reference cache for unresolved codes, even if Duffel is unavailable.
+  let geography=new Map();
+  if(missing.some(code=>!resolved.get(code)?.city)){
+    try{geography=await Promise.race([getAirlabsAirportGeographyCore(),new Promise(resolve=>{timer=setTimeout(()=>resolve(new Map()),1200);})]);}catch(_){}finally{clearTimeout(timer);}
+  }
+  const enrich=side=>{
+    if(!side)return side;
+    const code=cleanIata(side.iata);
+    const duffel=resolved.get(code);
+    const fallback=geography.get(code);
+    const city=usablePlaceName(side.city,code)||duffel?.city||usablePlaceName(fallback?.city,code)||"";
+    const airport=usablePlaceName(side.airport,code)||duffel?.name||usablePlaceName(fallback?.name,code)||"";
+    return {...side,...(city?{city}:{}),...(airport?{airport}:{})};
+  };
+  return items.map(item=>({...item,departure:enrich(item.departure),arrival:enrich(item.arrival)}));
 }
 async function applyAirlineBranding(items = []) {
   const directory = await getFidsAirlineBrandsCore();
