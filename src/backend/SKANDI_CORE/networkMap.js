@@ -26,21 +26,39 @@ export async function getPublicNetworkMapDataCore() {
       ? candidates.filter(row=>keyOf(row.name)===keyOf(item.name)):[];
     const match = exact.length===1?exact[0]:byName.length===1?byName[0]:null;
     const rankedItem = {...item, searchPriority: match?.sortPriority ?? 51};
-    if(type==="HOTEL"&&match)rankedItem.detailPath=content.geographyPath(match);
+    if(type==="HOTEL"&&match){rankedItem.detailPath=content.geographyPath(match);rankedItem.inventoryId=match.id;rankedItem.collectionStatus=Boolean(match.catalogTier);rankedItem.collectionTier=match.catalogTier||"";}
     if(type==="DESTINATION") {
       const place=match||country;
       rankedItem.guideName=place?.name||"";
+      rankedItem.inventoryId=match?.id||"";
+      rankedItem.geoType=match?.entityType||"DESTINATION";
       rankedItem.explorePath=place?content.geographyPath(place):"";
       rankedItem.hotelsPath=match&&content.hotelsForScope(match).length?content.geographyPath(match,"hotels"):"";
       rankedItem.placeSummary=match?content.summaryOf(match):"";
     }
     return rankedItem;
   }).sort((a,b) => a.searchPriority-b.searchPriority || String(a.name || a.title || a.iata || '').localeCompare(String(b.name || b.title || b.iata || '')));
+  const destinations=ranked(payload.destinations,"DESTINATION"), hotels=ranked(payload.hotels,"HOTEL");
+  const knownPlaces=new Set(destinations.map(item=>item.inventoryId).filter(Boolean));
+  const knownHotels=new Set(hotels.map(item=>item.inventoryId).filter(Boolean));
+  const position=r=>{const d=r.details||{},lat=d.latitude,lng=d.longitude;return lat!=null&&lng!=null&&lat!==""&&lng!==""&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Math.abs(Number(lat))<=85.05&&Math.abs(Number(lng))<=180&&(Number(lat)||Number(lng))?{latitude:Number(lat),longitude:Number(lng)}:null;};
+  for(const row of publishedLocations){
+    const coords=position(row);if(!coords)continue;
+    const country=content.countryOf(row),region=content.regionOf(row),city=content.destinationOf(row);
+    if(row.entityType==="HOTEL"){
+      if(knownHotels.has(row.id))continue;
+      const h=content.previewHotel(row);
+      hotels.push({id:row.id,name:row.name,slug:row.slug,...coords,city:city?.name||"",country:country?.name||"",region:region?.name||country?.name||"",destinationId:city?.publicId||city?.id||"",area:content.areaOf(row)?.name||"",image:h.image,summary:h.summary,starRating:h.classification,collectionStatus:Boolean(h.collectionTier),collectionTier:h.collectionTier,detailPath:h.path,inventoryId:row.id,searchPriority:row.sortPriority});
+    }else{
+      if(knownPlaces.has(row.id))continue;
+      destinations.push({id:row.id,name:row.name,slug:row.slug,...coords,country:country?.name||"",region:region?.name||country?.name||"",geoType:row.entityType,inventoryId:row.id,guideName:row.name,explorePath:content.geographyPath(row),hotelsPath:content.hotelsForScope(row).length?content.geographyPath(row,"hotels"):"",placeSummary:content.summaryOf(row),heroImage:content.cardImageOf(row),searchPriority:row.sortPriority});
+    }
+  }
   return {
     type: "SKANDI_MAP_DATA",
     source: "SKANDI_WIX_PARENT",
     generatedAt: payload.generatedAt || new Date().toISOString(),
-    destinations: ranked(payload.destinations,"DESTINATION"),
+    destinations,
     inventoryHierarchy: hierarchyResult?.ok ? publishedLocations.map(r=>({
       id:r.id,publicId:r.publicId,type:r.entityType,code:r.code,name:r.name,slug:r.slug,searchPriority:r.sortPriority,
       parentId:content.ancestors(r)[0]?.id||"",
@@ -52,7 +70,7 @@ export async function getPublicNetworkMapDataCore() {
       parentNames:content.breadcrumbsFor(r).filter(crumb=>crumb.name!==r.name).map(crumb=>crumb.name)
     })) : null,
     routes: Array.isArray(payload.routes) ? payload.routes : [],
-    hotels: ranked(payload.hotels,"HOTEL"),
+    hotels,
     airports: ranked(payload.airports,"AIRPORT"),
     airlines: ranked(payload.airlines,"AIRLINE"),
     stats: payload.stats || { destinations: 0, routes: 0, hotels: 0 },
