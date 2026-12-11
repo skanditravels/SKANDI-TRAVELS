@@ -366,7 +366,7 @@
     }
   });
   booted=true;
-  post("MASTER_CONFIG_REQUEST",{context:"hotelList"});
+  // The compiled shared shell requests Master Page configuration for this receiver.
   load();
   const bootstrapRetry=setInterval(()=>{if(!pending||!find("hotelContent").hidden||!retry.hidden){clearInterval(bootstrapRetry);return;}post("HOTEL_SEARCH_READY",{settings},pending);},1500);
 })();
