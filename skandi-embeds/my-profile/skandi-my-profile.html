@@ -35,14 +35,20 @@
 </header>
 <section class="account-stage" id="profileStage" hidden>
   <div class="wrap account-layout">
+    <nav class="profile-mobile-tabs" aria-label="My SKANDI quick navigation">
+      <button type="button" data-section="home" data-view="overview">Overview</button>
+      <button type="button" data-section="trips" data-view="upcoming">My Trips</button>
+      <button type="button" data-section="club" data-view="overview">Club</button>
+      <button type="button" data-section="support" data-view="cases">Support</button>
+    </nav>
     <div class="mobile-profile-nav">
-      <label for="profileSectionSelect">Explore My SKANDI</label>
+      <label for="profileSectionSelect">All account sections</label>
       <select id="profileSectionSelect"></select>
     </div>
     <nav class="side-menu" id="sideMenu" aria-label="My SKANDI">
       <button class="side-link profile-nav-main" type="button" data-section="home" data-view="overview">Overview</button>
       <div class="side-category" data-category="trips">
-        <button class="profile-nav-main" type="button" data-section="trips" data-view="upcoming">Trips</button>
+        <button class="profile-nav-main" type="button" data-section="trips" data-view="upcoming">My Trips</button>
         <div class="side-options">
           <button class="side-link" type="button" data-section="trips" data-view="upcoming">Upcoming &amp; active</button>
           <button class="side-link" type="button" data-section="trips" data-view="past">Past trips</button>
@@ -59,7 +65,7 @@
         </div>
       </div>
       <div class="side-category" data-category="account">
-        <button class="profile-nav-main" type="button" data-section="profile" data-view="details">Account</button>
+        <button class="profile-nav-main" type="button" data-section="profile" data-view="details">My Account</button>
         <div class="side-options">
           <button class="side-link" type="button" data-section="profile" data-view="details">Personal information</button>
           <button class="side-link" type="button" data-section="profile" data-view="travelers">Saved travelers</button>

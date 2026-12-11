@@ -328,3 +328,72 @@ test("saving a partial traveler record preserves stored details and rejects unco
   await assert.rejects(core.updateCustomerProfileCore(context, { profile: { firstName: "Ada" } }),
     { code: "PROFILE_SAVE_NOT_CONFIRMED" });
 });
+
+test("My SKANDI shows countdown, mobile navigation and truthful service failures", async t => {
+  const site=setup(t,{handlers:{bootstrap:async data=>({...data,notifications:[],availability:{notifications:"UNAVAILABLE",documents:"PARTIAL",wallet:"UNAVAILABLE",paymentMethods:"UNAVAILABLE"}}),getCustomerBookingDetail:async()=>({ok:true,booking:trip})}});
+  await setImmediate();
+  assert.match(site.find(".trip-countdown").textContent,/days/);
+  assert.match(site.find(".overview-action-center").textContent,/could not be loaded/);
+  const tabs=site.window.document.querySelector(".profile-mobile-tabs");
+  assert.equal(tabs.querySelector('[data-section="home"]').getAttribute("aria-current"),"page");
+  tabs.querySelector('[data-section="trips"]').click();
+  assert.equal(site.current(),"trips-upcoming");
+  assert.equal(tabs.querySelector('[data-section="trips"]').getAttribute("aria-current"),"page");
+  site.select("account-notifications");
+  assert.match(site.find("#notifications").textContent,/Updates unavailable/);
+  assert.doesNotMatch(site.find("#notifications").textContent,/caught up/);
+  site.select("profile-wallet");assert.match(site.find("#walletGrid").textContent,/Wallet unavailable/);
+});
+
+test("guest booking access requires an unowned booking, matching verified login email, and current verified link", async()=>{
+ const raw=await readFile(new URL("../src/backend/SKANDI_CORE/customerProfile.js",import.meta.url),"utf8");
+ const module=raw.replace(/^import\s+[\s\S]*?\s+from\s+"[^"]+";\r?\n/gm,"").replace(/^export /gm,"");
+ const id="11111111-1111-4111-8111-111111111111", member={id:"profile",member_id:"member",wix_member_id:"member"};
+ const booking={id,customer_email:"guest@example.test",customer_member_id:null,booking_reference:"SK1234"};
+ const auth={memberId:"member",email:"guest@example.test",emailVerified:true};
+ let link={booking_id:id,status:"Verified",verified_at:"2026-12-01T00:00:00Z"},writes=0;
+ const core=vm.runInNewContext(module+"\n({ownedBooking,linkCustomerBookingCore,bookingsFor,validBookingLink,verifiedGuestContact,bookingDocuments})",{
+   restRequest:async({table,method,query,body})=>{
+     if(table==="customer_profiles")return [member];
+     if(table==="altea_bookings")return query.customer_member_id?(booking.customer_member_id==="member"?[booking]:[]):[booking];
+     if(table==="altea_passengers")return [{id:"passenger",last_name:"Lane"}];
+     if(table==="customer_profiles_booking_links"){if(method==="POST"){writes++;link={...body};return [link]}return link?[link]:[];}
+     return [];
+   }
+ });
+ assert.equal((await core.ownedBooking(auth,{bookingId:id})).row.id,id);
+ await assert.rejects(core.ownedBooking({...auth,emailVerified:false},{bookingId:id}),{code:"BOOKING_NOT_FOUND"});
+ await assert.rejects(core.ownedBooking({...auth,email:"other@example.test"},{bookingId:id}),{code:"BOOKING_NOT_FOUND"});
+ link.status="Revoked";
+ await assert.rejects(core.ownedBooking(auth,{bookingId:id}),{code:"BOOKING_NOT_FOUND"});
+ assert.equal((await core.bookingsFor(member,{links:[link]},auth)).length,0);
+ link.status="Verified";link.verified_at=null;
+ await assert.rejects(core.ownedBooking(auth,{bookingId:id}),{code:"BOOKING_NOT_FOUND"});
+ link=null;
+ await assert.rejects(core.linkCustomerBookingCore({...auth,emailVerified:false},{bookingReference:"SK1234",lastName:"Lane"}),{code:"BOOKING_NOT_FOUND"});
+ assert.equal(writes,0);
+ assert.equal((await core.linkCustomerBookingCore(auth,{bookingReference:"SK1234",lastName:"Lane"})).linked,true);
+ assert.equal(writes,1);
+ booking.customer_member_id="different-member";
+ await assert.rejects(core.ownedBooking(auth,{bookingId:id}),{code:"BOOKING_NOT_FOUND"});
+ assert.equal((await core.bookingsFor(member,{links:[link]},auth)).length,0);
+ booking.customer_member_id="member";
+ assert.equal((await core.ownedBooking({...auth,emailVerified:false},{bookingId:id})).row.id,id);
+});
+
+test("documents are batched only for authorized bookings and a failed read is partial",async()=>{
+ const raw=await readFile(new URL("../src/backend/SKANDI_CORE/customerProfile.js",import.meta.url),"utf8");
+ const module=raw.replace(/^import\s+[\s\S]*?\s+from\s+"[^"]+";\r?\n/gm,"").replace(/^export /gm,"");
+ const a="11111111-1111-4111-8111-111111111111",b="22222222-2222-4222-8222-222222222222",outside="33333333-3333-4333-8333-333333333333";
+ let requests=0,failed=false;
+ const core=vm.runInNewContext(module+"\n({bookingDocuments})",{restRequest:async({table,query})=>{
+  assert.equal(table,"altea_booking_documents");requests++;
+  assert(!query.booking_id.includes(outside));
+  if(failed)throw Error("unavailable");
+  return [{id:"doc-a",booking_id:a},{id:"doc-b",booking_id:b},{id:"doc-outside",booking_id:outside}];
+ }});
+ const result=await core.bookingDocuments([{id:a},{id:b}],[]);
+ assert.equal(requests,1);assert.equal(result.status,"AVAILABLE");assert.deepEqual(Array.from(result.documents,x=>x.id),["doc-a","doc-b"]);
+ failed=true;
+ assert.equal((await core.bookingDocuments([{id:a},{id:b}],[])).status,"PARTIAL");
+});
