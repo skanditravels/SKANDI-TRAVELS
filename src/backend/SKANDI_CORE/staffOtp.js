@@ -71,7 +71,7 @@ export async function issueStaffDeviceTokenCore() {
   return { ok: true, deviceToken: `v2_${randomBytes(32).toString("hex")}` };
 }
 
-export async function authenticateStaffWithDeviceTrustCore({ skId: rawSkId, password, deviceToken, userAgent = "" } = {}) {
+export async function authenticateStaffWithDeviceTrustCore({ skId: rawSkId, password, deviceToken, trustDevice = false, userAgent = "" } = {}) {
   const skId = normalizeSkId(rawSkId);
   const token = text(deviceToken, 128);
   if (!isValidSkId(skId)) return { ok: false, code: "INVALID_SK_ID", message: "Enter a valid SK-ID." };
@@ -86,10 +86,10 @@ export async function authenticateStaffWithDeviceTrustCore({ skId: rawSkId, pass
     const identity = await resolveStaffVerificationIdentityCore(skId);
     const nowIso = new Date().toISOString();
     const deviceHash = hashDeviceToken(token);
-    const trusted = firstRow(await restRequest({ table: TRUSTED_DEVICE_TABLE, query: {
+    const trusted = trustDevice === true ? firstRow(await restRequest({ table: TRUSTED_DEVICE_TABLE, query: {
       select: "id,agent_id", sk_id: `eq.${skId}`, device_token_hash: `eq.${deviceHash}`,
       revoked: "eq.false", expires_at: `gt.${nowIso}`, limit: 1
-    }, prefer: "" }));
+    }, prefer: "" })) : null;
     if (trusted && trusted.agent_id && (trusted.agent_id === identity.agentId || trusted.agent_id === identity.agentUserId)) {
       await restRequest({ table: TRUSTED_DEVICE_TABLE, method: "PATCH", query: { id: `eq.${trusted.id}` }, body: { last_used_at: nowIso } });
       await tryWriteStaffLoginAudit({ skId, eventType: "LOGIN_TRUSTED_DEVICE", success: true });
@@ -126,7 +126,7 @@ export async function authenticateStaffWithDeviceTrustCore({ skId: rawSkId, pass
   }
 }
 
-export async function verifyStaffOtpAndTrustDeviceCore({ skId: rawSkId, code: rawCode, deviceToken, userAgent = "" } = {}) {
+export async function verifyStaffOtpAndTrustDeviceCore({ skId: rawSkId, code: rawCode, deviceToken, trustDevice = false, userAgent = "" } = {}) {
   const skId = normalizeSkId(rawSkId);
   const code = text(rawCode, 10).replace(/\s+/g, "");
   const token = text(deviceToken, 128);
@@ -153,13 +153,15 @@ export async function verifyStaffOtpAndTrustDeviceCore({ skId: rawSkId, code: ra
       if (identity.loginEmail !== email(record.email) || member.id !== record.wix_member_id || (record.agent_id && record.agent_id !== identity.agentId && record.agent_id !== identity.agentUserId)) throw new Error("STAFF_CHALLENGE_IDENTITY_CHANGED");
       const sessionToken = await authentication.generateSessionToken(identity.loginEmail);
       if (!sessionToken || typeof sessionToken !== "string") throw new Error("WIX_SESSION_TOKEN_MISSING");
+      if (trustDevice === true) {
       const deviceHash = hashDeviceToken(token);
       const trustExpiresAt = new Date(Date.now() + TRUST_DURATION_MS).toISOString();
       await restRequest({ table: TRUSTED_DEVICE_TABLE, method: "POST", query: { on_conflict: "sk_id,device_token_hash" }, prefer: "resolution=merge-duplicates,return=representation", body: {
         sk_id: skId, agent_id: identity.agentId || identity.agentUserId, device_token_hash: deviceHash,
         user_agent: text(userAgent, 240), trusted_at: nowIso, last_used_at: nowIso, expires_at: trustExpiresAt, revoked: false
       } });
-      await tryWriteStaffLoginAudit({ skId, agentUserId: identity.agentUserId, eventType: "MFA_DEVICE_TRUSTED_30D", success: true });
+      }
+      await tryWriteStaffLoginAudit({ skId, agentUserId: identity.agentUserId, eventType: trustDevice === true ? "MFA_DEVICE_TRUSTED_30D" : "MFA_VERIFIED_NO_DEVICE_TRUST", success: true });
       return { ok: true, sessionToken };
     }
     return { ok: false, code: "RETRY", message: "Verification is busy. Please try again." };
