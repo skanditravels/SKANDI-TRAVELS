@@ -300,6 +300,16 @@
   <p class="home-section-intro" data-content-id="home-offers-copy" data-i18n="home.commercial.offersCopy">Explore selected packages and check current availability.</p>
   <div class="home-discovery-grid" id="home-offers-grid"></div>
 </section>
+<section class="content-section home-services home-commercial-section" id="home-budget" aria-labelledby="home-budget-title">
+  <h2 id="home-budget-title" data-content-id="home-budget-title" data-i18n="home.commercial.budgetTitle">Plan around your budget</h2>
+  <p data-content-id="home-budget-copy" data-i18n="home.commercial.budgetCopy">Set a maximum total for your flight and hotel search. Compare available trips using the same travelers and dates.</p>
+  <form class="home-budget-form" id="home-budget-form">
+    <label for="home-budget-amount" data-i18n="home.plan.budget">Maximum trip total</label>
+    <div class="home-budget-field"><input type="number" min="1" max="100000000" step="1" inputmode="numeric" id="home-budget-amount" required><span id="home-budget-currency">USD</span></div>
+    <button class="home-solid-button" type="submit" data-i18n="home.commercial.useBudget">Search within budget</button>
+  </form>
+</section>
+
 <section class="content-section home-discovery" id="mixed-section" aria-labelledby="discovery-title" hidden>
   <h2 class="section-title" id="discovery-title" data-content-id="home-discovery-title" data-i18n="home.commercial.destinations">Explore our destinations</h2>
   <p class="home-section-intro" data-content-id="home-discovery-copy" data-i18n="home.commercial.destinationsCopy">Find your next destination by the kind of journey you enjoy.</p>
