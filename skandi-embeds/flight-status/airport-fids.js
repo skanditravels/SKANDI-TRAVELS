@@ -175,3 +175,6 @@ const airportFids = (() => {
 
   return { columns, iata, labels, locale, officialStatus, placeLabel, carrier, bindCarrierImages, dateInSweden, daysFrom };
 })();
+
+// The inventory editor is a separate ES module; expose the shared presentation API across the compiler's classic-script scope.
+if (typeof window !== "undefined" && document.getElementById("root")) window.SKANDI_AIRPORT_FIDS = airportFids;
