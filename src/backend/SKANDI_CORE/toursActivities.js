@@ -5,6 +5,7 @@ import { currentMember } from 'wix-members-backend';
 import { restRequest } from 'backend/SKANDI_CORE/supabaseServer';
 import { getCustomerProfileBootstrapCore } from 'backend/SKANDI_CORE/customerProfile';
 import { inventoryCardImage } from 'public/inventoryMedia';
+import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from 'backend/SKANDI_CORE/tiqetsClient';
 
 const PUBLIC_VIEW = 'inventory_public_entities_v';
 const DATED_TABLE = 'inventory_dated_inventory';
@@ -70,7 +71,8 @@ function publicExperience(entry, entities, schedule, lang) {
   const imageUrls = mediaOf(entry);
   const minutes = Number(details.durationMinutes);
   const price = Number(commercial.publicPrice);
-  const dateRows = arr(schedule).filter(x => x.entity_id === entry.id).map(publicSchedule).sort((a,b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  const affiliate=entry.entity_type==='PARTNER_TICKET'&&(/^TIQ-[1-9][0-9]*$/.test(entry.code)||details.distributionMode==='AFFILIATE_REDIRECT');
+  const dateRows = arr(affiliate?[]:schedule).filter(x => x.entity_id === entry.id).map(publicSchedule).sort((a,b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const category = categoryOf(details.category, entry.entity_type);
   return {
     id: clean(entry.id, 80), publicId: clean(entry.public_id, 200), slug: clean(entry.slug, 240),
@@ -84,7 +86,7 @@ function publicExperience(entry, entities, schedule, lang) {
     fullDescription: clean(loc.fullDescription || loc.full_description || '', 10000),
     highlights: lists(loc.highlights), included: lists(loc.included), notIncluded: lists(loc.notIncluded || loc.not_included),
     importantInformation: clean(loc.importantInformation || loc.important_information || '', 5000),
-    meetingPoint: clean(details.meetingPoint || details.meetingPointAddress || '', 2000),
+    meetingPoint: clean(details.meetingPoint || details.meetingPointAddress || details.meetingLocation || '', 2000),
     accessibility: clean(details.accessibility || '', 4000), cancellation: clean(details.cancellationPolicy || '', 3000),
     childPolicy: clean(details.childPolicy || '', 2000), minimumAge: Number.isFinite(Number(details.minimumAge)) ? Number(details.minimumAge) : null,
     image: inventoryCardImage(entry.media) || imageUrls[0] || '', images: imageUrls,
@@ -94,9 +96,9 @@ function publicExperience(entry, entities, schedule, lang) {
     languages: arr(details.languages).map(x => { const value = clean(x, 60).toUpperCase(); return ({ ENGLISH:'EN', SWEDISH:'SV', NORWEGIAN:'NO', DANISH:'DA' })[value] || value; }),
     rating: null, reviews: null, freeCancellation: details.freeCancellation === true, pickup: details.hotelPickup === true,
     instant: details.instantConfirmation === true, accessible: details.wheelchairAccessible === true,
-    price: Number.isFinite(price) && price >= 0 ? price : null,
+    price: !affiliate && Number.isFinite(price) && price >= 0 ? price : null,
     currency: /^[A-Z]{3}$/.test(clean(commercial.currency, 3).toUpperCase()) ? clean(commercial.currency, 3).toUpperCase() : '',
-    priceBasis: clean(commercial.priceBasis, 50), availability: dateRows, bookableOnline: false,
+    priceBasis: clean(commercial.priceBasis, 50), availability: dateRows, bookableOnline: false, distributionMode:affiliate?'AFFILIATE_REDIRECT':'LOCAL',
     source: 'SKANDI_INVENTORY_V12', live: true
   };
 }
@@ -131,14 +133,14 @@ function filtered(items, input) {
   return items.filter(x => (!destination || destination === x.destination.toLowerCase() || destination === x.destinationId.toLowerCase() || destination === x.country.toLowerCase())
     && (!category || category === 'all' || category === x.category)
     && (!term || [x.title,x.description,x.destinationName,x.countryName].some(v => clean(v).toLowerCase().includes(term)))
-    && (!from && !to || x.availability.some(s => (!from || s.date >= from) && (!to || s.date <= to))));
+    && (!from && !to || x.distributionMode==='AFFILIATE_REDIRECT' || x.availability.some(s => (!from || s.date >= from) && (!to || s.date <= to))));
 }
 export async function getToursActivitiesBootstrapCore(input = {}) {
   const lang = languageOf(input);
   const result = await catalog(lang);
   return { ok: true, source: 'SKANDI_INVENTORY_V12', version: 'V12-TOURS-2026-10-23',
     destinations: result.destinations, experiences: result.experiences, collections: [],
-    availabilityNotice: 'Only published Inventory records and configured future departures are shown. Online tour checkout is not configured.',
+    availabilityNotice: 'Published experiences are shown. Local departures use Inventory; partner ticket availability and price are checked with the supplier on the detail page.',
     generatedAt: new Date().toISOString() };
 }
 export async function searchToursActivitiesCore(input = {}) {
@@ -151,13 +153,43 @@ export async function getTourActivityDetailCore(input = {}) {
   const result = await catalog(languageOf(input));
   const activity = result.experiences.find(x => [x.id,x.slug,x.publicId,x.code].some(key => clean(key).toLowerCase() === id));
   if (!activity) fail('TOURS_ACTIVITY_NOT_FOUND', 'This experience is not published or is no longer available.');
+  if(activity.distributionMode==='AFFILIATE_REDIRECT')return {ok:true,activity:await publicTiqetsDetail(activity,input),source:'SKANDI_INVENTORY_V12'};
   return { ok: true, activity, source: 'SKANDI_INVENTORY_V12' };
+}
+// Read only the provider identity of a record already admitted by the public view.
+async function publicTiqetsDetail(activity,input){
+  const result={...activity,price:null,currency:"",availability:[],affiliateUrl:"",affiliateStatus:"UNAVAILABLE",supplierAvailability:null};
+  if(!isUuid(activity.id))return result;
+  try{
+    const authority=row(await select("inventory_master_entities",{select:"source,source_reference,status,active,customer_visible",id:"eq."+activity.id,entity_type:"eq.PARTNER_TICKET",status:"eq.PUBLISHED",active:"eq.true",customer_visible:"eq.true",limit:"1"}));
+    if(authority?.source!=="TIQETS"||!authority.source_reference)return result;
+    const product=await getTiqetsProductDetails(authority.source_reference,{language:languageOf(input),currency:input.currency});
+    const end=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
+    const [availability,affiliate]=await Promise.allSettled([inspectTiqetsAvailability(product.id,today(),end,{language:languageOf(input),currency:input.currency}),verifiedTiqetsAffiliateUrl(product)]);
+    const verified=availability.status==="fulfilled"&&availability.value.availabilityVerified;
+    const salesEnabled=verified&&availability.value.salesEnabled===true;
+    const live=verified?availability.value:null;
+    const lines=value=>clean(value,4000).split(/\r?\n/).filter(Boolean);
+    const info=product.checkout?.information||{};
+    const price=salesEnabled&&typeof product.displayPrice==="number"?product.displayPrice:salesEnabled&&typeof product.price==="number"?product.price:null;
+    const dates=live?.dates?.filter(d=>d.availability>0).map(d=>({date:d.date,availability:d.availability,price:d.price,currency:d.currency,times:d.timeslots.filter(t=>t.availability>0).map(t=>t.time)}))||[];
+    return {...result,distributionMode:"AFFILIATE_REDIRECT",affiliateUrl:salesEnabled&&affiliate.status==="fulfilled"?affiliate.value:"",affiliateStatus:!verified?"AVAILABILITY_UNVERIFIED":!salesEnabled?"OFF_SALE":affiliate.status==="fulfilled"&&affiliate.value?"READY":"ATTRIBUTION_UNVERIFIED",
+      supplierAvailability:{checkedAt:live?.checkedAt||"",nextAvailableDate:live?.nextAvailableDate||"",verified:Boolean(verified),salesEnabled:Boolean(salesEnabled),dates},
+      price,currency:price!==null?product.currency:"",rating:product.rating,reviews:product.reviewCount,
+      meetingPoint:product.meetingPoint||result.meetingPoint,duration:product.duration||result.duration,accessible:product.wheelchairAccess===true,instant:product.instantTicket===true,
+      description:result.description||product.tagline,included:lines(product.included||info.included),notIncluded:lines(product.excluded||info.excluded),
+      importantInformation:[info.must_know,info.good_to_know,info.pre_purchase,info.usage].filter(Boolean).join("\n"),cancellation:product.cancellation?.policy?product.cancellation.policy.replaceAll("_"," ")+(product.cancellation.window!=null?" · "+product.cancellation.window+" h":""):"",
+      languages:product.guideLanguages?.length?product.guideLanguages.map(v=>v.toUpperCase()):result.languages,
+      supplierVariants:arr(product.variants).map(v=>({id:v.id,label:v.label,description:v.description,addon:v.addon,ageFrom:v.ageFrom,ageTo:v.ageTo})),
+      exhibitions:arr(product.exhibitions)};
+  }catch(_){return result;}
 }
 export async function searchNearbyToursActivitiesCore() {
   fail('TOURS_GEO_NOT_CONFIGURED', 'Nearby search is not yet configured for verified Inventory coordinates. Search by destination.');
 }
 export async function checkTourActivityBookingCore(input = {}) {
   const detail = await getTourActivityDetailCore({ activityId: input.activityId, language: input.language });
+  if(detail.activity.distributionMode==='AFFILIATE_REDIRECT')return {ok:false,code:'TOURS_AFFILIATE_EXTERNAL',message:'Select Continue to Tiqets on the experience page. Payment and fulfillment are handled by Tiqets.'};
   const sel = obj(input.selection), people = Number(sel.adults || 0) + Number(sel.children || 0);
   const date = clean(sel.date, 10), time = clean(sel.time, 8).slice(0,5);
   const departure = detail.activity.availability.find(x => x.date === date && x.time === time && x.available >= people);
