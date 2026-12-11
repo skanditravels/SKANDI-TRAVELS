@@ -34,3 +34,8 @@ The list resolves the same optional geographic levels as Explore. A property ret
 - Detail and list booking controls use the canonical `/booking` session handoff. A mapped hotel is searched by its Duffel accommodation ID. Add flights supplies the origin and uses the property's linked airport. Unlinked hotels keep their published detail and show “Booking not available.”
 - 2026-11-06 — Added the route, listing, property detail, filters, canonical search handoff and links from Explore and the atlas. The original entry identified `#areaHotelsHtml` as the component; the later verification below supersedes that identification. Live booking requires a verified Duffel hotel mapping.
 - 2026-11-07 — Wix Studio identifies `#areaHotelsHtml` as the page and `#hotelsEmbed` as its HTML component. Corrected the route and controller binding to the component. Expanded the property detail presentation using published inventory, including rooms, amenities and policies.
+
+
+## 2026-12-11 — Collection thumbnail branding
+
+Hotel list cards show a corner SVG only when the canonical destination DTO reports an active collection tier. Assets are supplied by Master Page. No new receiver or component IDs; synchronize destinationContent.js and the normal generated embed build. Legacy tier labels do not confer badges.
