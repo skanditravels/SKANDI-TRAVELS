@@ -1133,6 +1133,7 @@ function localizedBody(entityId,row={}){
 }
 function mediaBody(entityId,row={},index=0){
   const role=upper(row.role||"GALLERY",80);
+  if(["LOGO_LIGHT","LOGO_DARK"].includes(role)&&upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE")throw new Error("Logo variants must be images.");
   const rawSourceKind=upper(row.sourceKind??row.source_kind??"MIGRATED",40);
   const sourceKind=rawSourceKind==="ASSET_LIBRARY"?"UPLOAD":(["URL","UPLOAD","MIGRATED"].includes(rawSourceKind)?rawSourceKind:"MIGRATED");
   return{
@@ -1189,6 +1190,7 @@ async function resolveReferenceMediaRows(current,rows,type){
   for(const row of rows){
     const url=inventoryMediaUrl(row);
     const role=upper(row?.role,40);
+    if(["LOGO_LIGHT","LOGO_DARK"].includes(role)&&upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE")throw new Error("Logo variants must be images.");
     if(role==="FIDS_LOGO"&&(type!=="AIRLINE"||upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE"))throw new Error("FIDS logos are airline images only.");
     // The current record owns defaults. An open editor may contain an older
     // supplier URL, and its copy must never replace the current supplier row.
@@ -3469,7 +3471,7 @@ export async function saveInventoryFidsAirlineCore(input={}){
   const id=clean(input.id,80);if(!isUuid(id))throw new Error("Invalid FIDS record.");
   const previous=(await select(FIDS_DIRECTORY_TABLE,{select:"*",id:qeq(id),limit:"1"}))[0];
   if(!previous)throw new Error("FIDS record not found.");
-  if(clean(input.updatedAt,80)!==previous.updated_at)throw new Error("Record changed. Reload the directory before saving.");
+  if(!input.updatedAt||Date.parse(input.updatedAt)!==Date.parse(previous.updated_at))throw new Error("Record changed. Reload the directory before saving.");
   const icao=upper(input.icaoCode,10);
   if(icao&&!/^[A-Z]{3}$/.test(icao))throw new Error("ICAO airline code must contain three letters.");
   const body={icao_code:icao||null,active:input.active===true,updated_at:now()};
