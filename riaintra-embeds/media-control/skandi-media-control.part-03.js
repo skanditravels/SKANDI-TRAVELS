@@ -150,7 +150,7 @@ function filteredAssets(picker) {
     if (!picker && ((media.type && a.type !== media.type) || (media.access && a.visibility !== media.access))) return false;
     if (!path.every((part,i) => a.location[i] === part)) return false;
     if(!picker&&((media.collection&&!asArray(a.collections||[a.libraryRoot]).includes(media.collection))||(media.orientation&&a.orientation!==media.orientation)||(media.scope==="favorites"&&!media.favorites.has(a.assetId))||(media.scope==="untagged"&&asArray(a.tags).length)||(media.scope==="duplicates"&&!a.isKnownDuplicate)))return false;
-    const hay=damSearchText([a.name,a.originalName,a.assetCode,a.mimeType,pathLabel(a.location),a.category,a.brand,a.system,a.altText,a.caption,...asArray(a.tags),...asArray(a.collections)].join(" "));
+    const hay=damSearchText([a.name,a.originalName,a.assetCode,a.mimeType,pathLabel(a.location),a.category,a.brand,a.system,a.altText,a.caption,...asArray(a.tags),...asArray(a.collections),...asArray(a.relatedInventory).flatMap(x=>[x.name,x.code,x.type])].join(" "));
     return damSearchText(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term));
   });
   return filtered.sort((a,b) => !picker && media.sort === "recent" ?
@@ -168,6 +168,7 @@ function mediaCard(a, picker) {
       <div class="sk-media-card-title" title="${name}">${name}</div>
       ${a.location.length && !picker ? `<button type="button" class="sk-media-path" data-sk-media-path="${esc(pathKey(a.location))}" title="${path}" aria-label="Browse ${path}">${esc(shortPath(a.location))}</button>` :
         `<div class="sk-media-card-location" title="${path}">${esc(shortPath(a.location))}</div>`}
+      ${a.relatedInventory?.length?`<div class="sk-media-card-location" title="${esc(a.relatedInventory.map(x=>x.name+" ("+x.code+")").join(" · "))}">${esc(a.relatedInventory.slice(0,2).map(x=>x.name).join(" · "))}</div>`:""}
       <div class="sk-media-card-meta">${a.public ? "Public" : "Private"} · ${esc(a.type.toLowerCase())}${a.size ? ` · ${bytes(a.size)}` : ""}</div>
       <div class="sk-media-card-actions">
         <button type="button" class="btn" aria-pressed="${media.favorites.has(a.assetId)}" data-sk-media-favorite="${id}" aria-label="Toggle device favorite">${media.favorites.has(a.assetId)?"★":"☆"}</button>
@@ -343,7 +344,7 @@ function openOrganize(trigger, list) {
           result.assets.length + result.failures.length !== list.length) throw new Error("The save could not be confirmed. Refresh the library.");
       const updated = new Map(result.assets.map(row => [row.id,normalizeAsset(row)]));
       updated.forEach((_,id) => media.selected.delete(id));
-      updateIndex(media.assets.map(a => updated.get(a.assetId) || a));
+      updateIndex(media.assets.map(a => updated.has(a.assetId)?{...a,...updated.get(a.assetId)}:a));
       list = list.filter(a => !updated.has(a.assetId));
       media.notice = updated.size ? `${updated.size} ${updated.size === 1 ? "asset updated" : "assets updated"}.` : "";
       renderViews();
