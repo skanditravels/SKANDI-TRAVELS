@@ -12,7 +12,7 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
-import { INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance } from "public/inventoryRecordCapabilities";
+import { INVENTORY_ISO_COUNTRY_CODES, INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance } from "public/inventoryRecordCapabilities";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
@@ -592,6 +592,7 @@ export async function getInventoryBootstrapCore(input={}){
     travelInfoRendererPreview:true,
     verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
     categoryCapabilities:INVENTORY_CATEGORY_CAPABILITIES,
+    isoCountryCodes:INVENTORY_ISO_COUNTRY_CODES,
     activationRequirements:Object.fromEntries([...MASTER_TYPES].map(type=>[type,inventoryActivationRequirements(type)]).filter(([,requirements])=>requirements.length)),
     publicationRequirements:Object.fromEntries([...SELLABLE_TYPES].filter(type=>inventoryCategoryCapabilities(type).content).map(type=>[type,requiredPublicationFields(type)])),
     // Fleet template JSON stays server-side for quality checks. Record editors
@@ -1352,6 +1353,7 @@ async function validateHierarchyRelations(bundle){
   for(const row of bundle.relations){
     const kind=upper(row.relationType??row.relation_type,80),allowed=HIERARCHY_RELATIONS[kind];
     if(!allowed||row.active===false)continue;
+    if(kind==="AIRLINE_ALLIANCE"&&type!=="AIRLINE"&&!unchanged(row))throw new Error("Only airline records can select an alliance membership.");
     const id=clean(row.targetEntityId||row.target_entity_id||row.targetRecordId||row.target_record_id,100),isUnchanged=unchanged(row);
     if(!id)throw new Error("Select a target for each related inventory field.");
     if(id===self&&!isUnchanged)throw new Error("A record cannot be related to itself.");
