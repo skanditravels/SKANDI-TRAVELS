@@ -1,0 +1,49 @@
+name: PR 204 Wix runtime delivery
+on:
+  push:
+    branches: [delivery/home-commercial-204]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 854b3ed9b71090364bb7d42e638d4a82e76895cb
+          persist-credentials: false
+      - name: Package only changed Wix runtime files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/homeContent.js src/backend/SKANDI_CORE/destinationFlow.js src/public/destinationContent.js src/public/siteMap.js; do
+            test -s "$f"
+            install -D "$f" "wix-runtime/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI Wix runtime installation — PR 204
+          
+          Source: merged commit 854b3ed9b71090364bb7d42e638d4a82e76895cb.
+          
+          Replace the complete existing files in Wix with the corresponding files in this archive, preserving their paths:
+          
+          - src/backend/SKANDI_CORE/homeContent.js
+          - src/backend/SKANDI_CORE/destinationFlow.js
+          - src/public/destinationContent.js
+          - src/public/siteMap.js
+          
+          Use the existing Wix project layout and synchronization workflow. Do not create duplicate modules or change import paths.
+          Leave masterPage.js, page controllers and existing HTML receivers unchanged.
+          The generated embed changes are delivered through the normal GitHub main website build. Confirm that build completed before publishing Wix.
+          
+          In Wix Preview verify the Home, Hotel List and SKANDI Collection pages, the hotel/room details request and booking handoff, Select/Signature/Excelsior thumbnail assets and unclassified hotels. Then publish manually.
+          No Supabase changes are required. This archive does not include generated embed files, repository sources unrelated to Wix runtime, or credentials.
+          EOF
+          find wix-runtime -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-PR204-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
