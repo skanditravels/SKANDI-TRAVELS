@@ -93,3 +93,10 @@ Unified the Country controller with the existing destination catalog projections
 ## COMPLETE INTENDED HTML
 
 > The matching executable source is maintained in this page folder.
+
+
+## 2026-12-11 — Destination and hotel journey
+
+Explore upgrade: hierarchy-sensitive heading, scoped published hotel previews and related experiences, duplicate-image prevention and shared discovery palette. No invented availability or editorial descriptions.
+
+The active split source supersedes historical HTML_REF presentation. No Supabase schema/data change or Wix publication is part of this source revision. Verify the live integration after publication.
