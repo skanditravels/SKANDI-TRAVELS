@@ -68,6 +68,9 @@ function setPage(section,view,push=false,tripId=""){
     else nav.querySelector(".profile-nav-main").removeAttribute("aria-current");
   }
   $("profileSectionSelect").value=view==="detail"?"trips-"+state.tripBackView:key;
+  for(const button of document.querySelectorAll(".profile-mobile-tabs button")){
+    if(button.dataset.section===section)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
+  }
   if(push)post("MY_PROFILE_QUERY_UPDATE",{section,view,tripId:state.tripId});
   if(!state.data)return;
   if(section==="home")void loadNextTrip();
@@ -156,21 +159,43 @@ function renderHero(){
   greeting.textContent=name.firstName||name.displayName||"traveler";
   $("greetingLine").replaceChildren(document.createTextNode(`${greetingForNow()}, `),greeting);
   const count=arr(state.data?.notifications).filter(item=>!item.read).length;
+  const unavailable=state.data?.availability?.notifications==="UNAVAILABLE";
   $("unreadCount").textContent=num(count);
-  $("unreadCount").hidden=count===0;
+  $("unreadCount").hidden=unavailable||count===0;
+  $("unreadCount").parentElement.setAttribute("aria-label",unavailable?"Updates — temporarily unavailable":count?"Updates — "+count+" unread":"Updates");
 }
 
+function countdownMarkup(booking){
+  if(!booking)return "";
+  if(booking.inProgress)return '<div class="trip-countdown"><strong>Travel Day</strong><span>Your journey is in progress</span></div>';
+  const day=calendarDate(booking.departureDate);
+  if(!day)return "";
+  const n=new Date(),localDate=[n.getFullYear(),String(n.getMonth()+1).padStart(2,"0"),String(n.getDate()).padStart(2,"0")].join("-");
+  const days=Math.round((Date.parse(day)-Date.parse(localDate))/86400000);
+  if(days<0)return "";
+  return `<div class="trip-countdown"><strong>${days===0?"Today":num(days)+" "+(days===1?"day":"days")}</strong><span>${days===0?"Departure day":"Until departure"}</span></div>`;
+}
+function actionCenter(booking,tasks){
+  const availability=state.data?.availability||{};
+  const other=arr(state.data?.notifications).filter(n=>!n.read&&["ACTION_REQUIRED","PAYMENT_DUE","SCHEDULE_CHANGE","TRAVEL_CHANGE"].includes(String(n.type||"").toUpperCase()));
+  const rows=tasks.map(task=>`<div class="overview-action-row">${icon("doc")}<div><strong>${esc(task.title)}</strong>${task.deadline?`<small>Due ${esc(date(task.deadline))}</small>`:""}</div>${tripButton(booking.id,"Review","soft",task.target)}</div>`);
+  for(const n of other.slice(0,4))rows.push(`<div class="overview-action-row">${icon("bell")}<div><strong>${esc(n.title||"Travel update")}</strong><small>${esc(date(n.createdAt))}</small></div><button class="btn soft" data-section="account" data-view="notifications">View</button></div>`);
+  const gaps=[availability.documents&&availability.documents!=="AVAILABLE"?"Some travel documents could not be loaded.":"",availability.notifications==="UNAVAILABLE"?"Account updates could not be loaded.":"",availability.drafts==="UNAVAILABLE"?"Booking drafts could not be loaded.":""].filter(Boolean);
+  if(!rows.length&&!gaps.length)return "";
+  return `<section class="profile-panel overview-action-center"><h3>Action center</h3>${gaps.length?`<p role="status">${esc(gaps.join(" "))} <button type="button" class="text-action" data-refresh-profile>Refresh</button></p>`:""}${rows.join("")}</section>`;
+}
 function renderHome(){
   const booking=nextTrip();
   const club=state.data?.club||{};
   const hasDrafts=arr(state.data?.trips?.carts).some(cart=>String(cart.status).toLowerCase()!=="confirmed");
   const preview=state.previewTrip?.id===booking?.id?state.previewTrip?.result:null;
   const air=preview?.provider?.air;
-  const task=booking?preparationTasks({
+  const tasks=booking?preparationTasks({
     ...booking,
     paymentDueAt:air?.paymentStatus?.awaiting_payment===true?air.paymentRequiredBy:booking.paymentDueAt,
     actionableScheduleChanges:arr(preview?.airlineChanges).filter(item=>!item.actionTaken&&arr(item.availableActions).includes("accept")).length
-  })[0]:null;
+  }):[];
+  const task=tasks[0];
   const photo=documentLink(booking?.image||preview?.provider?.stay?.accommodation?.photos?.[0]);
   const title=booking?tripTitle(booking):"Where to next?";
   const tripCard=booking?`<div class="home-trip-identity">
@@ -197,18 +222,21 @@ function renderHome(){
     ?Number.isFinite(club.pointsBalance)?`${num(club.pointsBalance)} ${esc(String(club.pointsName||"points").toLowerCase())} available`:"Points balance temporarily unavailable"
     :club.status==="UNAVAILABLE"?"Member information temporarily unavailable":"Explore member benefits and ways to earn.";
   $("accountHome").innerHTML=`<article class="home-trip">
-      <div class="home-trip-hero">${photo?`<img src="${esc(photo)}" alt="" fetchpriority="high">`:""}${tripCard}</div>
+      <div class="home-trip-hero">${photo?`<img src="${esc(photo)}" alt="" fetchpriority="high">`:""}${tripCard}${countdownMarkup(booking)}</div>
       ${actions}
     </article>
+    ${actionCenter(booking,tasks)}
     <div class="overview-secondary">
       <article class="profile-panel overview-club">
-        <div><h3>SKANDI Club</h3><p>${clubSummary}</p></div>
+        <div><span class="profile-eyebrow">SKANDI CLUB</span><h3>${club.enrolled?esc(club.tier?.name||"Membership"):"SKANDI Club"}</h3><p>${clubSummary}</p></div>
         <button class="text-action" type="button" data-section="club" data-view="overview">${club.enrolled?"Club card":"Explore Club"} →</button>
       </article>
       <article class="profile-panel overview-links">
         ${hasDrafts?'<button class="text-action" type="button" data-section="trips" data-view="drafts">Continue a booking →</button>':""}
         <button class="text-action" type="button" data-section="profile" data-view="travelers">Saved travelers →</button>
         <button class="text-action" type="button" data-section="support" data-view="cases">My support requests →</button>
+        <button class="text-action" type="button" data-section="profile" data-view="wallet">Wallet &amp; payments →</button>
+        <button class="text-action" type="button" data-section="profile" data-view="saved">Saved places →</button>
       </article>
     </div>`;
 }
@@ -359,9 +387,9 @@ function renderDocuments(){
   const docs=state.legacyDocuments||arr(state.data?.documents),groups={"Action required":[],"Upcoming / preparing":[],"Issued documents":[],"Travel changes":[]};docs.forEach(d=>(groups[groupFor(d)]||groups["Upcoming / preparing"]).push(d));
   if($("mAction"))$("mAction").textContent=groups["Action required"].length;if($("mReady"))$("mReady").textContent=groups["Upcoming / preparing"].length;if($("mIssued"))$("mIssued").textContent=groups["Issued documents"].length;if($("mChanges"))$("mChanges").textContent=groups["Travel changes"].length;if($("documents"))$("documents").innerHTML="";
 }
-function renderWallet(){const pays=arr(state.data?.paymentMethods),wallet=arr(state.data?.wallet);$("paymentGrid").innerHTML=pays.length?pays.map(p=>`<div class="card wallet-card"><div class="card-chip"></div><div class="wallet-number">•••• •••• •••• ${esc(p.last4||"••••")}</div><div class="wallet-meta"><span>${esc(p.brand||"Card")}</span><span>${p.expiryMonth&&p.expiryYear?`${String(p.expiryMonth).padStart(2,"0")}/${String(p.expiryYear).slice(-2)}`:""}</span></div></div>`).join(""):empty("No saved payment methods","Payment methods saved by secure checkout will appear here only as masked metadata.","wallet");$("walletGrid").innerHTML=wallet.length?wallet.map(w=>`<div class="card pad"><h3>${esc(w.title)}</h3><p>${esc(friendly(w.type))}${w.expiresAt?` · expires ${esc(date(w.expiresAt))}`:""}</p>${w.code?`<div class="chips"><span class="chip blue">${esc(w.code)}</span></div>`:""}</div>`).join(""):empty("Your wallet is empty","Eligible vouchers, passes and travel wallet items will appear here.","wallet")}
+function renderWallet(){const pays=arr(state.data?.paymentMethods),wallet=arr(state.data?.wallet);$("paymentGrid").innerHTML=pays.length?pays.map(p=>`<div class="card wallet-card"><div class="card-chip"></div><div class="wallet-number">•••• •••• •••• ${esc(p.last4||"••••")}</div><div class="wallet-meta"><span>${esc(p.brand||"Card")}</span><span>${p.expiryMonth&&p.expiryYear?`${String(p.expiryMonth).padStart(2,"0")}/${String(p.expiryYear).slice(-2)}`:""}</span></div></div>`).join(""):empty("No saved payment methods","Payment methods saved by secure checkout will appear here only as masked metadata.","wallet");$("walletGrid").innerHTML=wallet.length?wallet.map(w=>`<div class="card pad"><h3>${esc(w.title)}</h3><p>${esc(friendly(w.type))}${w.expiresAt?` · expires ${esc(date(w.expiresAt))}`:""}</p>${w.code?`<div class="chips"><span class="chip blue">${esc(w.code)}</span></div>`:""}</div>`).join(""):empty("Your wallet is empty","Eligible vouchers, passes and travel wallet items will appear here.","wallet")if(state.data?.availability?.paymentMethods==="UNAVAILABLE")$("paymentGrid").innerHTML=empty("Payment methods unavailable","Refresh to try again.","wallet");if(state.data?.availability?.wallet==="UNAVAILABLE")$("walletGrid").innerHTML=empty("Wallet unavailable","Refresh to try again.","wallet");}
 function renderSaved(){const items=arr(state.data?.favorites);$("favorites").innerHTML=items.length?items.map(x=>`<article class="card saved-card">${x.image?`<img class="saved-img" src="${esc(x.image)}" alt="">`:`<div class="saved-img"></div>`}<div><h3 style="margin:0 0 5px">${esc(x.title)}</h3><p>${esc(friendly(x.type))}</p></div><div class="button-row">${x.url?`<button class="btn small primary" data-route="${esc(x.url)}">View</button>`:""}<button class="btn small" data-remove-favorite="${esc(x.id)}">Remove</button></div></article>`).join(""):empty("Nothing saved yet","Save hotels, destinations and travel ideas while browsing SKANDI and they will appear here.","heart")}
-function renderNotifications(){const items=arr(state.data?.notifications);$("notifications").innerHTML=items.length?items.map(n=>`<div class="notif ${n.read?"":"unread"}"><div class="notif-dot"></div><div><strong>${esc(n.title)}</strong><p>${esc(n.message)}</p><div style="font-size:10px;color:#98a3ad;margin-top:7px">${esc(date(n.createdAt))}</div></div><div class="button-row">${n.actionPath?`<button class="btn small" data-route="${esc(n.actionPath)}">Open</button>`:""}${!n.read?`<button class="btn small soft" data-read-notification="${esc(n.id)}">Mark read</button>`:""}</div></div>`).join(""):empty("You're all caught up","Booking, Club and account updates will appear here.","bell")}
+function renderNotifications(){if(state.data?.availability?.notifications==="UNAVAILABLE"){$("notifications").innerHTML=empty("Updates unavailable","We could not load your account updates.","bell")+'<button class="btn soft" data-refresh-profile>Try again</button>';return;}const items=arr(state.data?.notifications);$("notifications").innerHTML=items.length?items.map(n=>`<div class="notif ${n.read?"":"unread"}"><div class="notif-dot"></div><div><strong>${esc(n.title)}</strong><p>${esc(n.message)}</p><div style="font-size:10px;color:#98a3ad;margin-top:7px">${esc(date(n.createdAt))}</div></div><div class="button-row">${n.actionPath?`<button class="btn small" data-route="${esc(n.actionPath)}">Open</button>`:""}${!n.read?`<button class="btn small soft" data-read-notification="${esc(n.id)}">Mark read</button>`:""}</div></div>`).join(""):empty("You're all caught up","Booking, Club and account updates will appear here.","bell")}
 function fillSelect(control,rows,value,labelFor){
   control.replaceChildren(new Option("Select",""));
   for(const row of rows)control.add(new Option(labelFor(row),row.id));
@@ -1134,7 +1162,7 @@ function closeModal(){
   modalOpener=null;
 }
 
-function linkBookingModal(){openModal("Link a booking",`<div class="provider-note">Use the booking reference and traveler surname exactly as shown on the confirmation. This verifies ownership before the booking is added to My Trips.</div><form id="linkBookingForm" class="profile-form" style="margin-top:16px"><div class="field"><label>Booking reference</label><input class="control" name="bookingReference" required maxlength="120" autocomplete="off" placeholder="Booking reference"></div><div class="field"><label>Traveler surname</label><input class="control" name="lastName" required maxlength="160" autocomplete="family-name" placeholder="Surname"></div></form>`,`<button class="btn soft" data-close-modal>Cancel</button><button class="btn primary" id="confirmLinkBooking" type="submit" form="linkBookingForm">Link booking</button>`)}
+function linkBookingModal(){openModal("Link a booking",`<div class="provider-note">Use the booking reference and traveler surname from the confirmation. For guest bookings, your verified sign-in email must match the booking contact email. If it does not match, contact SKANDI Support.</div><form id="linkBookingForm" class="profile-form" style="margin-top:16px"><div class="field"><label>Booking reference</label><input class="control" name="bookingReference" required maxlength="120" autocomplete="off" placeholder="Booking reference"></div><div class="field"><label>Traveler surname</label><input class="control" name="lastName" required maxlength="160" autocomplete="family-name" placeholder="Surname"></div></form>`,`<button class="btn soft" data-close-modal>Cancel</button><button class="btn primary" id="confirmLinkBooking" type="submit" form="linkBookingForm">Link booking</button>`)}
 function travelerModal(t={}){const refs=state.data?.references||{};openModal(t.id?"Edit traveler":"Add traveler",`<form id="travelerForm" class="profile-form"><input type="hidden" name="id" value="${esc(t.id||"")}"><div class="field"><label>First name</label><input class="control" name="firstName" required value="${esc(t.firstName||"")}"></div><div class="field"><label>Last name</label><input class="control" name="lastName" required value="${esc(t.lastName||"")}"></div><div class="field"><label>Date of birth</label><input class="control" type="date" name="dateOfBirth" value="${esc(t.dateOfBirth||"")}"></div><div class="field"><label>Gender</label><select class="control" name="gender"><option value="">Select</option><option value="female" ${lowerEq(t.gender,"female")}>Female</option><option value="male" ${lowerEq(t.gender,"male")}>Male</option><option value="unspecified" ${lowerEq(t.gender,"unspecified")}>Unspecified</option></select></div><div class="field"><label>Nationality</label><select class="control" name="nationalityId"><option value="">Select</option>${arr(refs.countries).map(x=>`<option value="${esc(x.id)}" ${x.id===t.nationalityId?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div><div class="field"><label>Contact email</label><input class="control" type="email" name="email" value="${esc(t.email||"")}"></div><div class="field"><label>Phone</label><input class="control" name="phone" value="${esc(t.phone||"")}"></div><div class="field"><label>Passport expiry</label><input class="control" type="date" name="passportExpiry" value="${esc(t.passportExpiry||"")}"></div><div class="field full"><label>Dietary preferences</label><input class="control" name="dietaryPrefs" value="${esc(t.dietaryPrefs||"")}"></div><div class="field full"><label>Accessibility needs</label><textarea class="control" name="accessibilityNeeds">${esc(t.accessibilityNeeds||"")}</textarea></div><div class="field full"><label class="checkbox"><input type="checkbox" name="isPrimary" ${t.isPrimary?"checked":""}><span>Use as primary traveler profile.</span></label></div></form>`,`<button class="btn soft" data-close-modal>Cancel</button><button class="btn primary" id="saveTravelerModal" type="submit" form="travelerForm">Save traveler</button>`)}function lowerEq(a,b){return String(a||"").toLowerCase()===b?"selected":""}
 async function manage(kind){
   const detail=state.bookingDetail;
