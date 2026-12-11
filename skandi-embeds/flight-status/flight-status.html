@@ -96,6 +96,7 @@
 <strong id="querySummary">Select an airport to load the board</strong>
 </div>
 <div class="board-header-actions" id="flightBoardActions" hidden></div>
+<div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount"></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
 
 </div>
 <div aria-label="Airport flight information display" class="board-screen" role="table">
@@ -105,14 +106,14 @@
 <div class="airport-clock-display"><small id="boardClockLabel">UTC</small><strong id="boardClockEcho">--:--:--</strong></div>
 </div>
 <div class="board-columns fids-layout" id="flightBoardColumns" role="row">
-<div data-fids-column="airline" role="columnheader">Airline</div>
-<div data-fids-column="flight" role="columnheader">Flight No.</div>
-<div id="timeHeader" data-fids-column="time" role="columnheader">Departure time</div>
+<div id="timeHeader" data-fids-column="time" role="columnheader">Time</div>
 <div id="placeHeader" data-fids-column="place" role="columnheader">To</div>
+<div data-fids-column="airline" role="columnheader">Airline</div>
+<div data-fids-column="flight" role="columnheader">Flight</div>
+<div data-fids-column="codeshare" role="columnheader">Codeshare</div>
 <div data-fids-column="terminal" role="columnheader">Terminal</div>
-<div id="gateHeader" data-fids-column="facility" role="columnheader">Gate</div>
 <div data-fids-column="remarks" role="columnheader">Remarks</div>
-<div data-fids-column="codeshare" role="columnheader" hidden>Codeshare</div>
+<div id="gateHeader" data-fids-column="facility" role="columnheader">Gate</div>
 </div>
 <div class="board-scroll" tabindex="0" aria-label="Airport flight list">
 <div class="flip-body" id="rows" role="rowgroup">
@@ -120,9 +121,9 @@
 </div>
 </div>
 </div>
-<div class="board-footer"><span>Passenger flight information</span><span><strong id="updatedAt"></strong></span><span><span id="resultScopeLabel">Airport view</span> · <strong id="resultCount"></strong></span></div>
+
 </div>
-<div aria-hidden="true" class="terminal-floor-reflection"></div>
+
 </div>
 
 </section>
