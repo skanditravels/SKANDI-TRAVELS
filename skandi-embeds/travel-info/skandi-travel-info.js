@@ -1760,6 +1760,8 @@ function tiAirportFlightPanelHtml(x){
     <button type="button" class="airport-toggle" data-ti-board-type="departures">Departures</button>
     <button type="button" class="airport-toggle" data-ti-board-type="arrivals">Arrivals</button>
   </div>`;
+  const airportOptions=[...arr(DATA.airports)].filter(item=>tiAirportIata(item)).sort((a,b)=>airportFids.placeLabel(tiAirportResolved(a),arr(DATA.airports)).localeCompare(airportFids.placeLabel(tiAirportResolved(b),arr(DATA.airports))));
+  const airportSelector=`<div class="fids-airport-select"><label for="tiFidsAirport">Airport</label><select id="tiFidsAirport">${airportOptions.map(item=>{const code=tiAirportIata(item);return `<option value="${esc(code)}"${code===iata?" selected":""}>${esc(airportFids.placeLabel({...tiAirportResolved(item),iata:code},arr(DATA.airports)))}</option>`}).join("")}</select></div>`;
   const sourceClock=`<small id="tiAirportLocalDate">${esc(clock.date)}</small> <strong id="tiAirportLocalTime">${esc(clock.time)}</strong>`;
   const airportCode=`<strong id="tiAirportScreenCode">${esc(airportFids.placeLabel({...tiAirportResolved(x),iata},arr(DATA.airports)))}</strong>`;
   const screenHeader=screen?`<div class="board-top">
@@ -1768,8 +1770,8 @@ function tiAirportFlightPanelHtml(x){
       <div><h2 id="tiAirportFidsHeading">${esc(labels.title)}</h2>
         <span>${airportCode}</span></div>
     </div>
-    <div class="board-header-actions"><div class="board-header-clock">${sourceClock}</div>${toggle}</div>
-    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span>${swedavia?`<button type="button" class="fids-earlier-control" data-ti-future-flights>${esc(FUTURE_FLIGHTS_COPY[STATE.swedaviaLanguage])}</button>`:""}</div>
+    <div class="board-header-actions">${airportSelector}<div class="board-header-clock">${sourceClock}</div>${toggle}</div>
+    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span></div>
   </div>`:"";
   const airportBar=screen?"":`<div class="board-airport-bar">
     <div><small>AIRPORT</small>${airportCode}</div>
@@ -1816,8 +1818,13 @@ function tiBindAirportDetail(x){
     });
   });
   root.querySelector("[data-ti-earlier-flights]")?.addEventListener("click",()=>{STATE.airportShowEarlier=!STATE.airportShowEarlier;tiRenderAirportFlights()});
-  root.querySelector("[data-ti-future-flights]")?.addEventListener("click",()=>{
-    post("TRAVEL_INFO_AIRPORT_SCHEDULE",{iata:tiAirportIata(x),boardType:STATE.activeAirportBoardType});
+  root.querySelector("#tiFidsAirport")?.addEventListener("change",event=>{
+    const next=arr(DATA.airports).find(item=>tiAirportIata(item)===event.target.value);
+    if(!next||tiAirportIata(next)===tiAirportIata(x))return;
+    const direction=STATE.activeAirportBoardType;
+    openDetail({...next,_library:"airports"},event.target,"flight-info");
+    if(direction==="arrivals"){STATE.activeAirportBoardType=direction;renderAirportDetail(STATE.activeDetail);}
+    root.querySelector("#tiFidsAirport")?.focus({preventScroll:true});
   });
   root.querySelectorAll("[data-ti-swedavia]").forEach(panel=>{
     if(panel.matches("details"))panel.addEventListener("toggle",()=>{
