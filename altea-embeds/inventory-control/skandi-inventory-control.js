@@ -200,6 +200,28 @@ function geographicParentChoices(record,records,legalParents,countryFilter=""){
     return {value:item.id,label:label+" · "+prettyKey(item.entityType)+(item.active===false?" (inactive)":"")};
   }).sort((a,b)=>a.label.localeCompare(b.label));
 }
+function geographicFactSource(ancestors,key){
+ if(!["currency","timezone"].includes(key))return null;
+ for(const row of ancestors||[]){
+  if(row.active===false||row.status==="ARCHIVED")break;
+  const d=row.details||{};
+  if(Array.isArray(d.geographyInheritance)&&d.geographyInheritance.includes(key))continue;
+  if(typeof d[key]==="string"&&d[key].trim())return {value:d[key],sourceId:row.id,sourceName:row.name,sourceType:row.entityType};
+ }
+ return null;
+}
+function GeographicFactEditor({record,field,records,update}){
+ const key=field.path.split(".").at(-1),modes=Array.isArray(record.details?.geographyInheritance)?record.details.geographyInheritance:[];
+ const inherited=modes.includes(key),source=geographicFactSource(geographyAncestors(record.parentEntityId,records),key);
+ const value=getPath(record,field.path);
+ function changeMode(next){
+  if(next==="parent"){update("details.geographyInheritance",[...new Set([...modes,key])]);update(field.path,source?.value||"");}
+  else {update("details.geographyInheritance",modes.filter(item=>item!==key));if(inherited)update(field.path,source?.value||"");}
+ }
+ return html`<div className="smartobject"><${Field} label=${field.label+" source"} type="select" options=${[{value:"local",label:"Local / saved value"},{value:"parent",label:"Inherit from parent"}]} value=${inherited?"parent":"local"} onChange=${changeMode}/>
+ ${inherited?html`<${Field} label=${field.label} value=${source?.value||""} disabled=${true} help=${source?"Inherited from "+source.sourceName:"No parent has a current value. Review the parent or set a local value."}/>`:html`<${SchemaScalar} field=${field} records=${records} value=${value} onChange=${v=>update(field.path,v)}/>${source?html`<small>Parent value: ${source.value} · ${source.sourceName}</small>`:null}`}
+ ${key==="timezone"?html`<small>Confirm the local time zone before inheriting; countries and regions may span multiple zones.</small>`:null}</div>`;
+}
 function GeographicParentPicker({record,records,legalParents,onChange,help}){
   const [country,setCountry]=useState("");
   const options=geographicParentChoices(record,records,legalParents,country);
@@ -459,8 +481,8 @@ const ENTITY_SCHEMAS={
     SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Best Time to Visit","details.bestTimeToVisit","textarea"),SF("High Season","details.highSeason"),SF("Low Season","details.lowSeason"),
     SL("Tags","details.tags"),SL("Good For","details.goodFor"),SL("Signature Reasons","details.signatureReasons"),SF("Climate","details.climate","textarea")
   ]},
-  STATE:{details:[SF("Subdivision code","details.subdivisionCode"),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number")]},
-  REGION:{details:[SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number")]},
+  STATE:{details:[SF("Timezone","details.timezone"),SF("Currency","details.currency","select",ENUM.currency),SF("Subdivision code","details.subdivisionCode"),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number")]},
+  REGION:{details:[SF("Timezone","details.timezone"),SF("Currency","details.currency","select",ENUM.currency),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number")]},
   CITY:{details:[SF("Nearest airport","details.nearestAirportId","reference",[],"",["AIRPORT"]),SF("Secondary airport","details.secondaryAirportId","reference",[],"",["AIRPORT"]),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Timezone","details.timezone"),SF("Currency","details.currency","select",ENUM.currency)]},
   DESTINATION:{details:[
     SF("Region / Sub-region","details.region"),SF("Nearest Airport","details.nearestAirportId","reference",[],"",["AIRPORT"]),SF("Secondary Airport","details.secondaryAirportId","reference",[],"",["AIRPORT"]),
@@ -1074,7 +1096,7 @@ function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence
       ${groups.map(group=>html`<button key=${group.title} type="button" className=${`tab ${group===active?"active":""}`} aria-pressed=${group===active} onClick=${()=>setSelected(group.title)}>${group.title}</button>`)}
     </div><//>`:null}
     <fieldset className="ic-editor-fieldset"><legend>${active.title}</legend>
-      <div className="formgrid three">${active.fields.map(field=>{const editor=type==="AIRPORT"&&Object.hasOwn(AIRPORT_GUIDE_ROW_FIELDS,field.path)
+      <div className="formgrid three">${active.fields.map(field=>{const editor=GEOGRAPHY.indexOf(type)>0&&["details.currency","details.timezone"].includes(field.path)?html`<${GeographicFactEditor} key=${field.path} record=${record} field=${field} records=${records} update=${update}/>`:type==="AIRPORT"&&Object.hasOwn(AIRPORT_GUIDE_ROW_FIELDS,field.path)
         ?html`<${AirportGuideRows} key=${field.path} field=${field} record=${record} update=${update} records=${records} reviewTerminal=${field.path===focusField?reviewTerminal:undefined}/>`:type==="TRANSFER"&&field.path==="details.terminal"?html`<${TransferTerminalEditor} key=${field.path} record=${record} update=${update}/>`:duration&&["details.numberOfDays","details.numberOfNights"].includes(field.path)?html`<${Field} key=${field.path} label=${field.label} type="number" value=${duration[field.path.split(".").at(-1)]} disabled=${true} help="Calculated from the fixed start and end dates."/>`:field.type==="repeat"
         ?html`<${RepeatSchemaEditor} key=${field.path} field=${field} record=${record} update=${update} records=${records}/>`
         :html`<${SchemaScalar} key=${field.path} field=${field} records=${records} value=${getPath(record,field.path)} onChange=${v=>update(field.path,v)}/>`;const evidence=inlineEvidence?.(field.path),focused=field.path===focusField&&reviewTerminal===undefined;return evidence||focused?html`<div key=${field.path} ref=${focused?focus:undefined} tabIndex=${focused?-1:undefined} className=${field.type==="repeat"||field.type==="textarea"||field.path==="details.terminal"?"full":""}>${editor}${evidence}</div>`:editor})}</div>
@@ -2214,11 +2236,6 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
     return item.id!==rec.id&&item.parentEntityId===rec.parentEntityId&&
       (childIndex>geoIndex||SELLABLE.has(item.entityType));
   }).sort((a,b)=>a.name.localeCompare(b.name)):[];
-  const placementField=rec.entityType.toLowerCase();
-  const normalizedPlace=value=>text(value).trim().toLocaleLowerCase();
-  const declaredChildren=rec.id||!rec.name.trim()?[]:movable.filter(item=>
-    normalizedPlace(item.details?.[placementField]||item.details?.[placementField+"Name"])===normalizedPlace(rec.name)
-  ).map(item=>item.id);
   const moved=draft.reparentChildren??[];
 
   const airportAliases=rec.entityType==="AIRPORT"
@@ -2227,7 +2244,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
   // Compatibility copies, identifiers and calculated fields are never a second editor.
   const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,
     "countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","airlineAllianceId","terminalReference","publicDisplay",
-    "parentPublicId","skandiTier","collectionType","collection","partnerTier","searchable","featured","homepageFeatured","searchPriority","searchKeywords",
+    "parentPublicId","geographyInheritance","skandiTier","collectionType","collection","partnerTier","searchable","featured","homepageFeatured","searchPriority","searchKeywords",
     "logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel",
     ...(rec.entityType==="COUNTRY"?["countryName"]:[]),
     ...(rec.parentEntityId?["countryCode","countryName","destinationCode"]:[]),
