@@ -359,6 +359,7 @@ function renderTrips(){
       <p>${esc(expired?"Offer expired":friendly(cart.status))}${cart.updatedAt?` · Updated ${esc(date(cart.updatedAt))}`:""}</p></div>
       ${expired?'<button class="btn soft" type="button" data-route="/destinations">Search again</button>':draftId?`<button class="btn soft" type="button" data-route="/booking?cartId=${encodeURIComponent(draftId)}">Continue booking</button>`:""}</article>`;
   }).join("")||empty("No drafts","Unfinished bookings appear here.","doc");
+  if(state.data?.availability?.drafts==="UNAVAILABLE")$("tripDraftList").innerHTML=empty("Booking drafts unavailable","Try refreshing your account.","doc")+'<button class="btn soft" data-refresh-profile>Try again</button>';
 }
 function renderClub(){
   const d=state.data,c=d?.club||{},tiers=arr(c.tiers),ledger=arr(c.ledger);
@@ -582,7 +583,17 @@ function applyProfileData(data){
     if(!data?.profile)throw new Error("Your account could not be loaded.");
     state.data=data;
     state.legacyDocuments=null;
+    const trips=data.trips||{};
+    const owned=[...arr(trips.active),...arr(trips.upcoming),...arr(trips.history)];
+    if(state.previewTrip&&!owned.some(t=>t.id===state.previewTrip.id))state.previewTrip=null;
+    if(!initial&&state.view==="detail"&&!owned.some(t=>t.id===state.tripId)){
+      activeBookingRequest++;
+      state.bookingDetail=null;
+      $("bookingDetail").replaceChildren();
+      setPage("trips","upcoming",true);
+    }
     renderAll();
+    if(!initial&&state.view==="detail"&&state.bookingDetail)renderBookingDetail();
     clearTimeout(startupTimer);
     bootstrapping=false;
     $("profileLoadState").hidden=true;
@@ -970,7 +981,7 @@ function tripDocuments(detail){
     ${required.length?`<h4>Before you travel</h4><ul class="profile-list trip-files">${rows(required,true)}</ul>`:""}
     ${available.length?`<ul class="profile-list trip-files">${rows(available,false)}</ul>`:""}
     ${tickets.length?`<h4>Airline ticket numbers</h4><ul class="profile-list trip-files">${tickets.map(ticket=>`<li class="trip-file"><strong>${esc(friendly(ticket.type)||"Airline ticket")}</strong><span>${esc(ticket.uniqueIdentifier)}</span></li>`).join("")}</ul>`:""}
-    ${required.length||available.length||tickets.length?"":"<p>Travel documents and receipts will appear here when they’re issued.</p>"}</section>`;
+    ${state.data?.availability?.documents&&state.data.availability.documents!=="AVAILABLE"?'<p class="trip-note" role="status">Some travel documents could not be loaded. Refresh your account to try again.</p><button class="btn soft" type="button" data-refresh-profile>Refresh account</button>':required.length||available.length||tickets.length?"":"<p>Travel documents and receipts will appear here when they’re issued.</p>"}</section>`;
 }
 
 function tripManageContent(detail){
