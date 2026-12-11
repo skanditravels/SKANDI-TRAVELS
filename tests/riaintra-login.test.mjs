@@ -114,3 +114,18 @@ test('an older controller never offers an unsupported trust choice', async t => 
   assert.equal(doc.getElementById('device-choice').hidden,true);
   assert.equal(doc.getElementById('legacy-trust-note').hidden,false);
 });
+
+test('supported resend remains on the OTP screen and correlates the result',async t=>{
+ const {w,doc,messages,receive}=await loginPage(t);
+ receive('STAFF_LOGIN_NOTICE',{deviceTrustChoice:true,otpResend:true,message:'Secure staff login ready.'});
+ doc.getElementById('login-username').value='AB1234';doc.getElementById('login-password').value='example-password';
+ doc.getElementById('login-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ const login=messages.find(x=>x.type==='STAFF_LOGIN_REQUEST');
+ const timing={expiresAt:new Date(Date.now()+300000).toISOString(),resendAt:new Date(Date.now()-1000).toISOString(),resendsRemaining:2};
+ receive('STAFF_OTP_REQUIRED',{skId:'AB1234',maskedEmail:'ab***@example.test',...timing},login.requestId);
+ const resend=doc.getElementById('request-new-code');assert.equal(resend.disabled,false);resend.click();
+ const req=messages.find(x=>x.type==='STAFF_OTP_RESEND');assert(req);
+ receive('STAFF_OTP_RESENT',{...timing,resendsRemaining:1},'unrelated');assert.equal(resend.disabled,true);
+ receive('STAFF_OTP_RESENT',{...timing,resendAt:new Date(Date.now()+60000).toISOString(),resendsRemaining:1},req.requestId);
+ assert.equal(doc.getElementById('verification-fields').hidden,false);assert.equal(resend.disabled,true);assert.match(doc.getElementById('login-notice').textContent,/latest code/);
+});

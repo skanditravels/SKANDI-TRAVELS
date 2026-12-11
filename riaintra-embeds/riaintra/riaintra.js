@@ -26,6 +26,22 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
   const accountHelp = document.getElementById("account-help");
   const recovery = document.getElementById("recovery-panel");
   let trustSupported = false;
+  let resendSupported = false;
+  let resendAt = 0, expiresAt = 0, resendsRemaining = 0;
+  const otpTiming = document.getElementById('otp-timing');
+  function updateOtpTiming() {
+    if (authStep !== 'OTP' || !resendSupported) {otpTiming.textContent='';return;}
+    const seconds=Math.max(0,Math.ceil((expiresAt-Date.now())/1000));
+    const cooldown=Math.max(0,Math.ceil((resendAt-Date.now())/1000));
+    otpTiming.textContent=seconds ? 'Code expires in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0') : 'Code expired.';
+    newCode.disabled=busy||timedOut||cooldown>0||resendsRemaining<=0;
+    newCode.textContent=resendsRemaining<=0?'No more codes available':cooldown>0?'Request a new code ('+cooldown+'s)':'Request a new code';
+  }
+  function applyOtpTiming(payload) {
+    resendAt=Date.parse(payload.resendAt)||0;expiresAt=Date.parse(payload.expiresAt)||0;
+    resendsRemaining=Number(payload.resendsRemaining)||0;
+    updateOtpTiming();
+  }
   let requestedTrust = false;
   let requestTimer = null;
   let busy = false;
@@ -113,7 +129,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
     legacyTrustNote.hidden = trustSupported || !initialized;
     document.getElementById("masked-email").textContent = maskedEmail || "Your registered email";
     document.getElementById("trust-summary").textContent = !trustSupported ? "The current service may remember this device." : requestedTrust ? "This private device will be remembered for 30 days after verification." : "This device will not be remembered.";
-    if (!otp) verifiedSkId = "";
+    if (!otp) {verifiedSkId = "";resendAt=0;expiresAt=0;resendsRemaining=0;newCode.textContent="Request a new code";}
     setBusy(false);
   }
 
@@ -131,6 +147,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
     newCode.disabled = locked;
     accountHelp.disabled = locked;
     passwordVisibilityBtn.disabled = locked;
+    updateOtpTiming();
   }
 
   function beginRequest(action, type, payload, label) {
@@ -345,6 +362,11 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
   });
   newCode.addEventListener("click",()=> {
     if (busy || timedOut) return;
+    if (resendSupported) {
+      if (newCode.disabled) return;
+      beginRequest("resend","STAFF_OTP_RESEND",{},"Requesting code…");
+      return;
+    }
     setAuthStep("CREDENTIALS");
     setNotice("Re-enter your password to request a new verification code.");
     passwordInput.focus();
@@ -397,6 +419,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
     if (data.type === "STAFF_LOGIN_NOTICE" && (!initialized || data.requestId === refreshRequestId)) {
       initialized = true;
       trustSupported = payload.deviceTrustChoice === true;
+      resendSupported = payload.otpResend === true;
       deviceChoice.hidden = !trustSupported;
       legacyTrustNote.hidden = trustSupported;
       setBusy(false);
@@ -425,10 +448,17 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
       finishRequest();
       verifiedSkId = submittedSkId;
       setAuthStep("OTP", payload.maskedEmail || "");
+      applyOtpTiming(payload);
       if (!mobileView.matches) otpInput.focus();
       return;
     }
 
+    if (data.type === "STAFF_OTP_RESENT") {
+      if (authStep !== "OTP" || !activeRequestId.startsWith("resend-")) return;
+      finishRequest();setAuthStep("OTP",payload.maskedEmail||"");applyOtpTiming(payload);
+      setNotice("A new code was requested. Only the latest code is valid.");
+      if (!mobileView.matches) otpInput.focus();return;
+    }
     if (data.type === "STAFF_LOGIN_OK") {
       showLoginCard();
       setError("");
@@ -448,6 +478,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
       showLoginCard();
       setNotice("");
       setError(payload.message || "Login failed.");
+      if (payload.resendAt) resendAt=Date.parse(payload.resendAt)||resendAt;
       finishRequest();
       setBusy(false);
       if (!mobileView.matches) activeField().focus();
@@ -468,6 +499,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
 
   setAuthStep("CREDENTIALS");
   setBusy(false);
+  setInterval(updateOtpTiming,1000);
   syncMobileViewport();
   post("MASTER_CONFIG_REQUEST", { context:"riaintra-login" });
   post("STAFF_LOGIN_READY", {});

@@ -38,8 +38,8 @@ test('the Wix controller carries one strong device token through code verificati
   createStaffActivitySession:()=>session,
   getStaffPortalSession:async()=>({loggedIn:true,authorized:true}),
   issueStaffDeviceToken:async()=>{issued++;return {ok:true,deviceToken:token}},
-  authenticateStaffWithDeviceTrust:async input=>{submitted=input.deviceToken;return {ok:true,mfaRequired:true,maskedEmail:'st***@example.test'}},
-  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.code,'123456');assert.equal(input.trustDevice,true);return {ok:true,sessionToken:'verified-token'}}};
+  authenticateStaffWithDeviceTrust:async input=>{submitted=input.deviceToken;return {ok:true,mfaRequired:true,challengeId:'challenge-1',maskedEmail:'st***@example.test'}},
+  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.code,'123456');assert.equal(input.challengeId,'challenge-1');return {ok:true,sessionToken:'verified-token'}}};
  vm.runInNewContext(runnable,context);
  await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_LOGIN_REQUEST',requestId:'login-1',payload:{skId:'AB1234',password:'test-pass',trustDevice:true}}});
  assert.equal(submitted,token);assert.equal(issued,1);assert.equal(posts.at(-1).type,'STAFF_OTP_REQUIRED');assert.equal(stored.get('skandi_device_token_v1'),'legacy-weak-token');
@@ -136,8 +136,8 @@ test('shared-device verification never reuses or persists a local trust token',a
   createStaffActivitySession:()=>({active:()=>false,clear(){},start(){},touch:()=>true}),
   getStaffPortalSession:async()=>({loggedIn:true,authorized:true}),
   issueStaffDeviceToken:async()=>{issued++;return {ok:true,deviceToken:token}},
-  authenticateStaffWithDeviceTrust:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.trustDevice,false);return {ok:true,mfaRequired:true}},
-  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.trustDevice,false);return {ok:true,sessionToken:'verified-token'}}};
+  authenticateStaffWithDeviceTrust:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.trustDevice,false);return {ok:true,mfaRequired:true,challengeId:'challenge-1'}},
+  verifyStaffOtpAndTrustDevice:async input=>{assert.equal(input.deviceToken,token);assert.equal(input.challengeId,'challenge-1');return {ok:true,sessionToken:'verified-token'}}};
  vm.runInNewContext(runnable,context);
  await handler({data:{source:'SKANDI_STAFF_LOGIN',type:'STAFF_LOGIN_REQUEST',requestId:'login-1',payload:{skId:'AB1234',password:'test-pass'}}});
  assert.equal(issued,1);assert.equal(stored.has('skandi_device_token_v1'),false);

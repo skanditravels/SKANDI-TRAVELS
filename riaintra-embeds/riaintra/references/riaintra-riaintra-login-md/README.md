@@ -1,5 +1,7 @@
 # RIAINTRA Staff Login — INFO / LOG
 
+- 2026-12-10 — Phase 2: challenge-specific OTP verification, original trust consent binding, atomic resend with expiry and attempt limits, and countdown interface. See active page README for rollout and remaining security boundaries.
+
 - 2026-12-10 — Employee access redesign on active triplet: distinct OTP input and recovery view, opt-in device trust in Wix controller and backend, shared-device default, request timeout and readiness gating. See active page README for deployment and security limitations. Historical reference remains unchanged.
 
 - 2026-11-12 — Merged PR #100 and published in Wix Studio. Verified the live `/riaintra` login page for a signed-out visitor; live staff authentication and email delivery remain unverified. The alternate Wix-session authorization limitation remains open.
