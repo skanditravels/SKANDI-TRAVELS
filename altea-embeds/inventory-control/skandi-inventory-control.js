@@ -974,8 +974,10 @@ const INVENTORY_FIELD_CONDITIONS={
   "operations.returnPickupMethod":record=>record.operations?.roundtripAvailable===true||record.details?.direction==="ROUNDTRIP"
 };
 function showInventoryField(record,path,reviewField){
-  const condition=INVENTORY_FIELD_CONDITIONS[path];
   const value=getPath(record,path);
+  if(isDistributionProvider(record)&&["details.apiEnvironment","details.apiAccessLevel","details.documentationUrl"].includes(path)&&path!==reviewField&&record.details?.apiProvider!==true&&record.details?.integrationMethod!=="API"&&!value)return false;
+  if(isDistributionProvider(record)&&path==="details.partnerSitebrand"&&path!==reviewField&&record.details?.distributionMode!=="AFFILIATE_REDIRECT"&&!value)return false;
+  const condition=INVENTORY_FIELD_CONDITIONS[path];
   return !condition||path===reviewField||condition(record)||(value!==undefined&&value!==null&&value!==""&&value!==false);
 }
 function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
@@ -1311,7 +1313,7 @@ function MediaPlacementInspector({record,media}){
   const [usage,setUsage]=useState({rows:[],loading:false,error:"",truncated:false});
   const active=media.filter(item=>item.active!==false&&item.mediaType==="IMAGE"&&item.url);
   const duplicates=inventoryMediaPlacementDuplicates(active);
-  const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG","LOGO","LOGO_LIGHT","LOGO_DARK",...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
+  const roles=isDistributionProvider(record)?["LOGO","LOGO_LIGHT","LOGO_DARK","THUMBNAIL"]:["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG","LOGO","LOGO_LIGHT","LOGO_DARK",...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
   const labels={PRIMARY:"Main property or guide image",HERO:"Page header",CARD:"Discovery and results cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Hotel room gallery",LOGO:"Standard fallback identity",LOGO_LIGHT:"Artwork for light backgrounds",LOGO_DARK:"Artwork for dark backgrounds",FIDS_LOGO:"Flight information display · full-bleed artwork",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
   const suggested={FIDS_LOGO:[480,120],HERO:[1200,600],CARD:[600,320],THUMBNAIL:[240,140],ROOM:[640,360],MOBILE:[480,640],OG:[1200,630]};
   const ids=[...new Set(active.map(item=>item.assetId).filter(Boolean))];
@@ -2318,8 +2320,8 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
       </div>
       <div className="hr"></div><div className="sectiontitle">Additional SEO fields</div>
       <${SmartObjectEditor} value=${rec.seo||{}} exclude=${["title","seoTitle","canonicalUrl","noIndex","description","seoDescription","keywords","generated","pageName","canonicalSlug","ogDescription","ogTitle","ogImage","ogUrl","ogType"]} onChange=${v=>setSection("seo",v)}/>`:null}
-      <div className="hr"></div><div className="sectiontitle">Additional Publication Fields</div>
-      <${SmartObjectEditor} value=${rec.publication||{}} exclude=${["reviewStatus","publishAt","unpublishAt","owner","approvedBy","verification","fieldVerification","fieldVerificationState"]} onChange=${v=>setSection("publication",v)}/>
+      ${!distributor?html`<div className="hr"></div><div className="sectiontitle">Additional Publication Fields</div>
+      <${SmartObjectEditor} value=${rec.publication||{}} exclude=${["reviewStatus","publishAt","unpublishAt","owner","approvedBy","verification","fieldVerification","fieldVerificationState"]} onChange=${v=>setSection("publication",v)}/>`:null}
     </div>`:null}
   <//>`;
 }
