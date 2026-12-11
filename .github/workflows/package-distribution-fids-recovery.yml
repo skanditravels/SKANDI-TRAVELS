@@ -1,0 +1,44 @@
+name: Distribution Provider and FIDS Wix runtime recovery
+on:
+  push:
+    branches: [delivery/distribution-provider-fids-recovery]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ff5775322df00788ad1726845b0ae1a3244c532d
+          persist-credentials: false
+      - name: Package synchronized runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/inventory.js src/backend/SKANDI_CORE/inventory.web.js src/backend/SKANDI_CORE/supabaseServer.js src/backend/SKANDI_CORE/tiqetsClient.js src/backend/SKANDI_CORE/flightStatus.js src/backend/SKANDI_CORE/publicContentInventoryProjection.js src/backend/SKANDI_CORE/travelReference.js src/public/inventoryMedia.js; do
+            test -s "$f"
+            node --input-type=module --check < "$f"
+            install -D "$f" "wix-runtime/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # Distribution Provider and FIDS recovery
+          Source: ff5775322df00788ad1726845b0ae1a3244c532d (PR #222).
+          Deploy after PR #222 passes checks and is merged. Replace all listed
+          files together in Wix: src/backend/SKANDI_CORE maps to backend/SKANDI_CORE,
+          src/public maps to public. The unchanged dependencies from earlier
+          Tiqets/FIDS PRs are included to prevent mixed runtime versions.
+          The new version shown in the FIDS directory should be
+          FIDS-DIRECTORY-2026.12.11-R2. Use Refresh directory first, then Search
+          supplier, then deliberately import a single non-main airline. Check
+          the exact displayed error if any. No database migrations, permissions,
+          page controller or HTML receiver changes. Existing secrets stay in Wix.
+          This package does not independently replace the separate Tours &
+          Activities runtime already delivered with PR #221.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Distribution-FIDS-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
