@@ -31,6 +31,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             let lastFlightItems = [];
             let lastFlightMeta = {};
             let displayedAirport = "";
+            let renderedBoardDay = "";
             let boardLanguage = airportFids.locale(window.navigator.language);
             let codeshareIndex = 0;
             let codeshareTick = false;
@@ -721,6 +722,7 @@ function render(items, meta) {
   const screen = true;
   updateBoardType();
   const zone = meta?.timezone || airportTimezone || "UTC";
+  renderedBoardDay = airportFids.localDate(zone);
   items=airportFids.groupFlights(lastFlightItems, currentMode === "airport" && el("boardType").value === "arrivals", zone);
   if (swedavia) {
     airportTimezone = zone;
@@ -798,7 +800,7 @@ function render(items, meta) {
       }else if(completed||actual){
         statusText=(arrivals?"ARRIVED":"DEPARTED")+(actual?" "+actual:"");statusClass="flap-ok";
       }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && airportFids.sideEpoch(side,"estimated",zone)>airportFids.sideEpoch(side,"scheduled",zone))){
-        statusText="DELAYED"+(side?.estimatedLocal?" "+side.estimatedLocal:"");statusClass="flap-warn";
+        statusText="DELAYED"+(side?.estimated||side?.estimatedLocal?" "+airportFids.boardClock(side,"estimated",zone):"");statusClass="flap-warn";
       }else if(["boarding","final call","final_call","gate closed","gate_closed"].includes(statusStr)){
         statusText=statusStr.replace(/_/g," ").toUpperCase();statusClass="flap-warn";
       }else{
@@ -843,7 +845,7 @@ function render(items, meta) {
     finalHtmlOutput += `
       <div class="fids-history-toggle-row">
         <button type="button" class="fids-history-btn" id="toggleHistoryBtn">
-          ${showHistoricalFlights ? "↑ Hide completed flights" : "↓ See previous flights"}
+          ${showHistoricalFlights ? "↑ Hide previous flights" : "↓ See previous flights"}
         </button>
       </div>
     `;
@@ -1482,7 +1484,20 @@ function render(items, meta) {
             updateBoardType();
             updateClock();
             if (el("screenDate")) el("screenDate").textContent = currentBoardDate();
-            clockTimer = window.setInterval(updateClock, 1000);
+            // A hidden clock is not needed to keep the board current. Re-evaluate
+            // once per minute even with reduced motion, and reload on local midnight.
+            let boardMinute = Math.floor(Date.now()/60000);
+            clockTimer = window.setInterval(() => {
+                if (document.hidden || pendingSearch || !displayedAirport) return;
+                const minute = Math.floor(Date.now()/60000);
+                if (minute === boardMinute) return;
+                boardMinute = minute;
+                const day = currentBoardDate(displayedAirport);
+                if (renderedBoardDay && day !== renderedBoardDay) {
+                    renderedBoardDay = day;
+                    search({force:true});
+                } else if (lastFlightItems.length && !el("rows")?.querySelector(".board-message-title")?.textContent.includes("UNAVAILABLE")) refreshVisibleFidsRows();
+            }, 15000);
             installPointerLight();
             installReveal();
             setBoardMessage("FLIGHT INFORMATION", "Select an airport to load the current board.", "flap-ok");
