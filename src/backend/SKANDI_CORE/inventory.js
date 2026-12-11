@@ -3486,6 +3486,24 @@ export async function saveInventoryFidsAirlineCore(input={}){
   }
   const result=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"PATCH",query:{id:qeq(id),updated_at:qeq(previous.updated_at)},body});
   if(!array(result).length)throw new Error("Record changed. Reload the directory.");
+  // Keep the existing DAM usage register synchronized with the selected public assets.
+  for(const [column,role] of [["logo_light_asset_id","LOGO_LIGHT"],["logo_dark_asset_id","LOGO_DARK"],["fids_logo_asset_id","FIDS_LOGO"]]){
+    if(!(column in body))continue;
+    const usageQuery={system:qeq("Inventory Control"),record_type:qeq("FIDS_AIRLINE"),record_id:qeq(id),usage_role:qeq(role),field_name:qeq(column)};
+    try{
+      const priorUsages=await select("platform_asset_usages",{select:"id,asset_id,active",...usageQuery,limit:"100"});
+      for(const usage of priorUsages){
+        const active=usage.asset_id===body[column];
+        if(usage.active!==active)await restRequest({table:"platform_asset_usages",method:"PATCH",query:{id:qeq(usage.id)},body:{active,updated_at:now()},prefer:"return=minimal"});
+      }
+      if(body[column]&&!priorUsages.some(usage=>usage.asset_id===body[column])){
+        await restRequest({table:"platform_asset_usages",method:"POST",body:{asset_id:body[column],system:"Inventory Control",record_type:"FIDS_AIRLINE",record_id:id,usage_role:role,field_name:column,active:true,created_by_agent_user_id:actorId(session)},prefer:"return=minimal"});
+      }
+    }catch(error){
+      console.warn("[SKANDI Inventory] FIDS artwork usage registration failed",{code:error?.code||"USAGE_WRITE_FAILED"});
+      await audit(session,"FIDS_ARTWORK_USAGE_REPAIR_REQUIRED",FIDS_DIRECTORY_TABLE,id,"FIDS artwork saved; DAM usage requires reconciliation",{role});
+    }
+  }
   await audit(session,"FIDS_AIRLINE_UPDATE",FIDS_DIRECTORY_TABLE,id,"FIDS identity and artwork updated",{iata:previous.iata_code});
   return {ok:true};
 }
