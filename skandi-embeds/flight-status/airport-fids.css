@@ -425,3 +425,7 @@
  .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle { flex:1; padding:8px 5px; font-size:.70rem; }
  .flight-board-shell.airport-fids-screen .fids-airport-brand { height:44px; }
 }
+
+.flight-board-shell.airport-fids-screen .fids-carrier-mark.fids-theme-dark{background:#17263f!important;color:#fff!important}
+.flight-board-shell.airport-fids-screen .fids-carrier-mark.fids-theme-light{background:#fff!important;color:#18273d!important}
+.flight-board-shell.airport-fids-screen .fids-airport-brand:has(img[data-logo-theme="dark"]){background:#17263f}

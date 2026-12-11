@@ -211,7 +211,7 @@ test('the canonical Flight Status board selects Swedavia for Swedish IATA and IC
     {
       URLSearchParams, lower, record, safeNumber, text, upper, SkandiError, setTimeout, clearTimeout,
       elevate: method => method, secrets: { getSecretValue: async () => ({ value: 'airlabs-test-only' }) },
-      getPublishedAirlineBrandsCore: async () => new Map(),
+      getFidsAirlineBrandsCore: async () => new Map(),
       swedaviaLocalDate: () => '2026-11-28',
       swedaviaFlightDateWindow: () => ({ today:'2026-11-28', latest:'2027-02-26' }),
       swedaviaAirportIata: airport => ({ ARN: 'ARN', ESSA: 'ARN', GOT: 'GOT' })[airport] || '',

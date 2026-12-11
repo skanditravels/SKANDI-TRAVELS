@@ -53,7 +53,7 @@ const REFERENCE_TYPES = new Set(["AIRPORT","AIRLINE"]);
 const SELLABLE_TYPES = new Set(["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"]);
 const STATUS = new Set(["DRAFT","REVIEW","PUBLISHED","HIDDEN","SUSPENDED","ARCHIVED"]);
 const CATALOG_TYPES = new Set(["NONE","SKANDI_COLLECTION","SKANDI_PARTNER"]);
-const MEDIA_ROLES = new Set(["PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO","MAP","ROOM","THUMBNAIL"]);
+const MEDIA_ROLES = new Set(["PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO","LOGO_LIGHT","LOGO_DARK","MAP","ROOM","THUMBNAIL"]);
 
 const COMBINED_MEDIA_ROLES = new Set(["COMBINED_LOGO","COMBINED_THUMBNAIL"]);
 
@@ -1133,6 +1133,7 @@ function localizedBody(entityId,row={}){
 }
 function mediaBody(entityId,row={},index=0){
   const role=upper(row.role||"GALLERY",80);
+  if(["LOGO_LIGHT","LOGO_DARK"].includes(role)&&upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE")throw new Error("Logo variants must be images.");
   const rawSourceKind=upper(row.sourceKind??row.source_kind??"MIGRATED",40);
   const sourceKind=rawSourceKind==="ASSET_LIBRARY"?"UPLOAD":(["URL","UPLOAD","MIGRATED"].includes(rawSourceKind)?rawSourceKind:"MIGRATED");
   return{
@@ -1189,6 +1190,7 @@ async function resolveReferenceMediaRows(current,rows,type){
   for(const row of rows){
     const url=inventoryMediaUrl(row);
     const role=upper(row?.role,40);
+    if(["LOGO_LIGHT","LOGO_DARK"].includes(role)&&upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE")throw new Error("Logo variants must be images.");
     if(role==="FIDS_LOGO"&&(type!=="AIRLINE"||upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE"))throw new Error("FIDS logos are airline images only.");
     // The current record owns defaults. An open editor may contain an older
     // supplier URL, and its copy must never replace the current supplier row.
@@ -3416,4 +3418,104 @@ export async function getInventoryQualityCore(){
 export async function inspectInventoryTiqetsAvailabilityCore(input={}){
   await requireInventoryAccess();
   return {ok:true,...await inspectTiqetsAvailability(input.providerId,input.startDate,input.endDate)};
+}
+
+/* FIDS-only references never write to the canonical airline or commercial catalogue. */
+const FIDS_DIRECTORY_TABLE="inventory_fids_airlines";
+function fidsIata(value){const code=upper(value,20);if(!/^[A-Z0-9]{2}$/.test(code))throw new Error("A two-character IATA airline code is required.");return code}
+function fidsHttps(value){const url=clean(value,3000);try{const u=new URL(url);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null}catch(_){return null}}
+async function fidsMainAirlineCodes(){return new Set((await selectAllPaged("travel_info_airlines",{select:"iataCode",order:"ID.asc",limit:"5000"})).map(row=>upper(row.iataCode,8)).filter(Boolean))}
+async function fidsDirectoryRows(){return selectAllPaged(FIDS_DIRECTORY_TABLE,{select:"*",order:"airline_name.asc,id.asc",limit:"5000"})}
+async function fidsAssets(rows){
+  const ids=[...new Set(rows.flatMap(row=>[row.logo_light_asset_id,row.logo_dark_asset_id,row.fids_logo_asset_id]).filter(isUuid))],map=new Map();
+  for(let i=0;i<ids.length;i+=50){
+    const assets=await select("platform_assets",{select:"id,display_name,public_url",id:"in.("+ids.slice(i,i+50).join(",")+")",status:"eq.ACTIVE",visibility:"eq.PUBLIC",asset_type:"eq.IMAGE",limit:"50"});
+    for(const asset of assets)map.set(asset.id,{id:asset.id,displayName:asset.display_name,publicUrl:fidsHttps(asset.public_url)});
+  }
+  return map;
+}
+export async function listInventoryFidsAirlinesCore(){
+  await requireInventoryAccess();
+  const [main,rows]=await Promise.all([fidsMainAirlineCodes(),fidsDirectoryRows()]);
+  const assets=await fidsAssets(rows);
+  return {ok:true,mainCodes:[...main],rows:rows.map(row=>({...row, superseded:main.has(row.iata_code),logoLight:assets.get(row.logo_light_asset_id)||null,logoDark:assets.get(row.logo_dark_asset_id)||null,fidsLogo:assets.get(row.fids_logo_asset_id)||null}))};
+}
+export async function searchInventoryFidsAirlinesCore(input={}){
+  await requireInventoryAccess();
+  const [supplier,main,rows]=await Promise.all([listDuffelAirlinesCore({query:clean(input.query,180),limit:200}),fidsMainAirlineCodes(),fidsDirectoryRows()]);
+  const existing=new Set(rows.map(row=>row.iata_code));
+  return {ok:true,items:array(supplier.items).filter(item=>/^[A-Z0-9]{2}$/.test(upper(item.iataCode,8))).map(item=>({providerId:item.id,iata:upper(item.iataCode,8),name:clean(item.name,300),logo:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl),main:main.has(upper(item.iataCode,8)),exists:existing.has(upper(item.iataCode,8))}))};
+}
+export async function importInventoryFidsAirlinesCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const ids=[...new Set(array(input.providerIds).map(v=>clean(v,180)).filter(v=>/^arl_[A-Za-z0-9]+$/.test(v)))];
+  if(!ids.length||ids.length>20)throw new Error("Select between 1 and 20 supplier airlines.");
+  const main=await fidsMainAirlineCodes(),results=[];
+  for(const providerId of ids){
+    try{
+      const {item}=await getDuffelAirlineCore({id:providerId});
+      const iata=fidsIata(item.iataCode);
+      if(main.has(iata)){results.push({providerId,iata,status:"MAIN_INVENTORY"});continue;}
+      const existing=(await select(FIDS_DIRECTORY_TABLE,{select:"id,source_reference",iata_code:qeq(iata),limit:"1"}))[0];
+      if(existing){results.push({providerId,iata,status:"EXISTS"});continue;}
+      const rows=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"POST",body:{code:"FIDS-"+iata,iata_code:iata,icao_code:/^[A-Z]{3}$/.test(upper(item.icaoCode,8))?upper(item.icaoCode,8):null,airline_name:clean(item.name,300),source_reference:providerId,supplier_logo_url:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl)}});
+      const id=array(rows)[0]?.id;
+      await audit(session,"FIDS_AIRLINE_IMPORT",FIDS_DIRECTORY_TABLE,id,"FIDS-only airline imported",{iata,providerId});
+      results.push({providerId,iata,status:"IMPORTED"});
+    }catch(error){results.push({providerId,status:"FAILED",code:clean(error?.code||"IMPORT_FAILED",80)})}
+  }
+  return {ok:true,results};
+}
+export async function saveInventoryFidsAirlineCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const id=clean(input.id,80);if(!isUuid(id))throw new Error("Invalid FIDS record.");
+  const previous=(await select(FIDS_DIRECTORY_TABLE,{select:"*",id:qeq(id),limit:"1"}))[0];
+  if(!previous)throw new Error("FIDS record not found.");
+  if(!input.updatedAt||Date.parse(input.updatedAt)!==Date.parse(previous.updated_at))throw new Error("Record changed. Reload the directory before saving.");
+  const icao=upper(input.icaoCode,10);
+  if(icao&&!/^[A-Z]{3}$/.test(icao))throw new Error("ICAO airline code must contain three letters.");
+  const body={icao_code:icao||null,active:input.active===true,updated_at:now()};
+  for(const [key,column] of [["logoLightAssetId","logo_light_asset_id"],["logoDarkAssetId","logo_dark_asset_id"],["fidsLogoAssetId","fids_logo_asset_id"]]){
+    if(!(key in input))continue;
+    const value=clean(input[key],80);
+    if(!value){body[column]=null;continue;}
+    if(!isUuid(value))throw new Error("Select an image from Asset Library.");
+    const asset=(await select("platform_assets",{select:"id,public_url",id:qeq(value),status:"eq.ACTIVE",visibility:"eq.PUBLIC",asset_type:"eq.IMAGE",limit:"1"}))[0];
+    if(!asset||!fidsHttps(asset.public_url))throw new Error("Choose an active public image.");
+    body[column]=asset.id;
+  }
+  const result=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"PATCH",query:{id:qeq(id),updated_at:qeq(previous.updated_at)},body});
+  if(!array(result).length)throw new Error("Record changed. Reload the directory.");
+  // Keep the existing DAM usage register synchronized with the selected public assets.
+  for(const [column,role] of [["logo_light_asset_id","LOGO_LIGHT"],["logo_dark_asset_id","LOGO_DARK"],["fids_logo_asset_id","FIDS_LOGO"]]){
+    if(!(column in body))continue;
+    const usageQuery={system:qeq("Inventory Control"),record_type:qeq("FIDS_AIRLINE"),record_id:qeq(id),usage_role:qeq(role),field_name:qeq(column)};
+    try{
+      const priorUsages=await select("platform_asset_usages",{select:"id,asset_id,active",...usageQuery,limit:"100"});
+      for(const usage of priorUsages){
+        const active=usage.asset_id===body[column];
+        if(usage.active!==active)await restRequest({table:"platform_asset_usages",method:"PATCH",query:{id:qeq(usage.id)},body:{active,updated_at:now()},prefer:"return=minimal"});
+      }
+      if(body[column]&&!priorUsages.some(usage=>usage.asset_id===body[column])){
+        await restRequest({table:"platform_asset_usages",method:"POST",body:{asset_id:body[column],system:"Inventory Control",record_type:"FIDS_AIRLINE",record_id:id,usage_role:role,field_name:column,active:true,created_by_agent_user_id:actorId(session)},prefer:"return=minimal"});
+      }
+    }catch(error){
+      console.warn("[SKANDI Inventory] FIDS artwork usage registration failed",{code:error?.code||"USAGE_WRITE_FAILED"});
+      await audit(session,"FIDS_ARTWORK_USAGE_REPAIR_REQUIRED",FIDS_DIRECTORY_TABLE,id,"FIDS artwork saved; DAM usage requires reconciliation",{role});
+    }
+  }
+  await audit(session,"FIDS_AIRLINE_UPDATE",FIDS_DIRECTORY_TABLE,id,"FIDS identity and artwork updated",{iata:previous.iata_code});
+  return {ok:true};
+}
+export async function refreshInventoryFidsAirlineCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const id=clean(input.id,80);if(!isUuid(id))throw new Error("Invalid FIDS record.");
+  const old=(await select(FIDS_DIRECTORY_TABLE,{select:"*",id:qeq(id),limit:"1"}))[0];
+  if(!old)throw new Error("FIDS record not found.");
+  const {item}=await getDuffelAirlineCore({id:old.source_reference});
+  if(fidsIata(item.iataCode)!==old.iata_code)throw new Error("Supplier IATA code changed; review the identity manually.");
+  const result=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"PATCH",query:{id:qeq(id),updated_at:qeq(old.updated_at)},body:{airline_name:clean(item.name,300),supplier_logo_url:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl),synced_at:now(),updated_at:now()}});
+  if(!array(result).length)throw new Error("Record changed. Reload the directory.");
+  await audit(session,"FIDS_AIRLINE_REFRESH",FIDS_DIRECTORY_TABLE,id,"Supplier identity refreshed",{iata:old.iata_code});
+  return {ok:true};
 }

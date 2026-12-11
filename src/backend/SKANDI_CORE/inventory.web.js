@@ -9,6 +9,11 @@ import { Permissions, webMethod } from "@wix/web-methods";
 
 import {
   getInventoryBootstrapCore,
+  listInventoryFidsAirlinesCore,
+  searchInventoryFidsAirlinesCore,
+  importInventoryFidsAirlinesCore,
+  saveInventoryFidsAirlineCore,
+  refreshInventoryFidsAirlineCore,
   translateInventoryContentCore,
   getInventoryRecordCore,
   saveInventoryBundleCore,
@@ -78,6 +83,11 @@ const action = (responseType, handler, { refreshBootstrap = false } = {}) =>
   Object.freeze({ responseType, handler, refreshBootstrap });
 
 const ACTIONS = Object.freeze({
+  INVENTORY_FIDS_LIST: action("INVENTORY_FIDS_LIST_RESULT", listInventoryFidsAirlinesCore),
+  INVENTORY_FIDS_SEARCH: action("INVENTORY_FIDS_SEARCH_RESULT", searchInventoryFidsAirlinesCore),
+  INVENTORY_FIDS_IMPORT: action("INVENTORY_FIDS_IMPORT_RESULT", importInventoryFidsAirlinesCore),
+  INVENTORY_FIDS_SAVE: action("INVENTORY_FIDS_SAVE_RESULT", saveInventoryFidsAirlineCore),
+  INVENTORY_FIDS_REFRESH: action("INVENTORY_FIDS_REFRESH_RESULT", refreshInventoryFidsAirlineCore),
   INVENTORY_V9_REFRESH:
     action("INVENTORY_V9_BOOTSTRAP", getInventoryBootstrapCore),
 
