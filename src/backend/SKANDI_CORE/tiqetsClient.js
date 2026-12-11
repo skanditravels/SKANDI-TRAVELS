@@ -56,7 +56,7 @@ async function get(path,ttl=60000){
     if(!response.ok)throw fail("TIQETS_HTTP_"+Number(response.status),"Tiqets could not complete the request.");
     let value;
     try{value=await timeout(response.json(),12000)}catch(_){throw fail("TIQETS_RESPONSE_INVALID","Tiqets returned an unreadable response.")}
-    if(!value||typeof value!=="object")throw fail("TIQETS_RESPONSE_INVALID","Tiqets returned an unexpected response.");
+    if(!value||typeof value!=="object"||(value.success===false&&!value.product&&!Array.isArray(value.products)))throw fail("TIQETS_RESPONSE_INVALID","Tiqets returned an unexpected response.");
     if(cache.size>=100)cache.delete(cache.keys().next().value);
     cache.set(path,{value,expires:Date.now()+ttl});return value;
   })();pending.set(path,work);try{return await work}finally{pending.delete(path)}
@@ -78,7 +78,7 @@ export function normalizeTiqetsProduct(raw){
     price:num(raw.price),displayPrice:num(raw.display_price),displayBookingFee:num(raw.display_booking_fee),currency:clean(raw.currency,3),priceCheckedAt:new Date().toISOString(),
     productUrl:safeProductUrl(raw.product_url,id),checkoutUrl:safeProductUrl(raw.product_checkout_url,id),
     marketingRestrictions:strs(raw.marketing_restrictions),marketingRestrictionsDetailed:arr(raw.marketing_restrictions_detailed).slice(0,100).map(x=>({type:clean(x?.type,100),scope:clean(x?.scope,100),languages:strs(x?.languages),parameters:strs(x?.parameters),scopeGeolocation:clean(x?.scope_geolocation,300)})),
-    instantTicket:flag(raw.instant_ticket_delivery),smartphoneTicket:flag(raw.smartphone_ticket),wheelchairAccess:flag(raw.wheelchair_access),skipLine:flag(raw.skip_line),ticketDelivery:clean(raw.ticket_delivery,100),daysBeforeVisitDelivery:num(raw.days_before_visit_delivery)};
+    instantTicket:flag(raw.instant_ticket_delivery),smartphoneTicket:flag(raw.smartphone_ticket),wheelchairAccess:flag(raw.wheelchair_access),skipLine:flag(raw.skip_line),ticketDelivery:clean(raw.ticket_delivery,100),daysBeforeVisitDelivery:num(raw.days_before_visit_delivery),exhibitions:arr(raw.exhibitions).slice(0,50).map(x=>({id:idOrEmpty(x.id),title:clean(x.title,300),fromDate:clean(x.from_date,10),toDate:clean(x.to_date,10)})),isPackage:flag(raw.is_package),packageProducts:arr(raw.package_products).map(idOrEmpty).filter(Boolean)};
 }
 export async function getTiqetsProduct(id,input={}){
   id=tiqetsProductId(id);
@@ -108,7 +108,7 @@ export async function getTiqetsProductDetails(id,input={}){
   const results=await Promise.allSettled([get(pathWith("/products/"+product.id+"/checkout_information",{lang}),300000),get(pathWith("/products/"+product.id+"/product-variants",{lang}),300000)]);
   const checkout=results[0].status==="fulfilled"?obj(results[0].value):null;
   const variants=results[1].status==="fulfilled"&&Array.isArray(results[1].value.variants)?results[1].value.variants.map(variantOf).filter(v=>v.id):null;
-  return {...product,checkout:checkout?{hasTimeslots:flag(checkout.has_timeslots),dynamicPricing:flag(checkout.has_dynamic_pricing),customerDetailsRequired:flag(checkout.customer_data_required_on_create_order),information:obj(checkout.checkout_information)}:null,variants,resourceErrors:results.flatMap((r,i)=>r.status==="rejected"?[{resource:i?"variants":"checkout",code:r.reason?.code||"TIQETS_REQUEST_FAILED"}]:[])};
+  return {...product,checkout:checkout?{hasTimeslots:flag(checkout.has_timeslots),dynamicPricing:flag(checkout.has_dynamic_pricing),customerDetailsRequired:flag(checkout.customer_data_required_on_create_order),information:Object.fromEntries(["must_know","good_to_know","pre_purchase","usage","excluded","included","post_purchase"].map(key=>[key,clean(checkout.additional_information?.[key],4000)]))}:null,variants,resourceErrors:results.flatMap((r,i)=>r.status==="rejected"?[{resource:i?"variants":"checkout",code:r.reason?.code||"TIQETS_REQUEST_FAILED"}]:[])};
 }
 export async function getTiqetsOpeningTimes(id,startDate,endDate,input={}){
   id=tiqetsProductId(id);const start=validDate(startDate),end=validDate(endDate);
