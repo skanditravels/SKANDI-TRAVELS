@@ -1662,7 +1662,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   if(upper(previous?.source,120)==="TIQETS"||upper(bundle.record.source,120)==="TIQETS"){
     if(type!=="PARTNER_TICKET"||(!previous&&!supplierRefresh)|| (previous&&upper(previous.source,120)!=="TIQETS"))
       throw Object.assign(new Error("TIQETS_MAPPING_REQUIRED"),{publicMessage:"Use the Tiqets supplier import workflow."});
-    if(previous&&!supplierRefresh)bundle.record={...bundle.record,source:previous.source,sourceReference:previous.source_reference,payload:{...object(bundle.record.payload),tiqets:previous.payload?.tiqets}};
+    if(previous&&!supplierRefresh)bundle.record={...bundle.record,source:previous.source,sourceReference:previous.source_reference,details:{...object(bundle.record.details),vendorTicketId:previous.source_reference},payload:{...object(bundle.record.payload),tiqets:previous.payload?.tiqets}};
     if(upper(bundle.record.status,40)==="PUBLISHED"||bundle.record.customerVisible===true||bundle.record.alteaVisible===true||bundle.record.operations?.bookingAvailable===true)
       throw Object.assign(new Error("TIQETS_RELEASE_NOT_ENABLED"),{publicMessage:"Tiqets customer distribution is not enabled until the live supplier and affiliate contracts are verified."});
   }
@@ -1721,6 +1721,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   }
   const primary=await preparePrimary(session,validated,snapshot);
   const {id,table,body,record}=primary;
+  if(body.source==="TIQETS"&&(body.status==="PUBLISHED"||body.customer_visible||body.altea_visible||body.operations?.bookingAvailable===true))throw Object.assign(new Error("TIQETS_RELEASE_NOT_ENABLED"),{publicMessage:"Tiqets distribution is not yet enabled."});
   const changes=[];
   const catalog=prepareBundleCatalog(session,record,validated.catalog,snapshot.catalog,changes);
   body.featured=catalog?.featured===true||catalog?.homepageFeatured===true;
@@ -2167,6 +2168,7 @@ export async function setInventorySalesStateCore(input={}){
   const action=upper(input.action,20),{record,snapshot}=await inventorySalesSnapshot(input);
   if(!["RELEASE","STOP"].includes(action)||!usesAlteaInventorySales(record.entityType))throw new Error("INVENTORY_SALES_ACTION_UNSUPPORTED");
   const released=action==="RELEASE";
+  if(released&&record.source==="TIQETS")throw Object.assign(new Error("TIQETS_RELEASE_NOT_ENABLED"),{publicMessage:"Tiqets manages its own stock and sales. Native booking is not enabled."});
   if(released){
     const review=await inventorySaleReadiness(record);
     if(!review.ready){
@@ -2757,6 +2759,8 @@ export async function saveDatedInventoryCore(input={}){
   let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
   if(!isUuid(entityId)||!serviceDate||(id&&!isUuid(id)))throw new Error("DATED_INVENTORY_INPUT_INVALID");
+  const authority=(await select("inventory_master_entities",{select:"source",id:qeq(entityId),limit:"1"}))[0];
+  if(authority?.source==="TIQETS")throw Object.assign(new Error("TIQETS_EXTERNAL_CAPACITY"),{publicMessage:"Tiqets availability is supplier-owned. Do not create local sellable stock."});
   const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
   const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
   if(current&&current.entity_id!==entityId)throw new Error("A dated departure cannot be reassigned to another product.");
