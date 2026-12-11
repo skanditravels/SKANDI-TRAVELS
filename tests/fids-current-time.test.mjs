@@ -38,3 +38,11 @@ test('arrivals use arrival timestamp and preserve distinct routes',()=>{
   assert.equal(f.isEarlier(item,true,'Europe/London',now),false);
   assert.equal(f.isEarlier(item,false,'America/New_York',now),true);
 });
+
+test('explicit codeshare bridge joins marketed aliases without merging other operating flights',()=>{
+  const stamp='2026-12-12T01:00:00Z';
+  const rows=[flight('AF200',stamp),flight('KL300',stamp),flight('DL0100',stamp,{codeshareFlightIatas:['AF200','KL300']})];
+  assert.equal(f.groupFlights(rows,false,'America/New_York').length,1);
+  const conflict=[flight('AF200',stamp,{operatingFlightIata:'DL100'}),flight('KL300',stamp,{operatingFlightIata:'BA123'}),flight('DL100',stamp,{codeshareFlightIatas:['AF200','KL300']})];
+  assert.equal(f.groupFlights(conflict,false,'America/New_York').length,3);
+});
