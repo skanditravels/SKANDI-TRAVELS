@@ -413,7 +413,14 @@ test('airline FIDS preview and display placement are available in the active edi
   const markup=await source('altea-embeds/inventory-control/skandi-inventory-control.html');
   assert.match(code,/function AirlineFidsPreview/);
   assert.match(code,/FIDS_LOGO:"FIDS logo"/);
-  assert.match(code,/rec.entityType==="AIRLINE"\?\["fids"\]/);
+  const tree=parse(code,{ecmaVersion:"latest",sourceType:"module"});
+  const node=tree.body.find(x=>x.type==="FunctionDeclaration"&&x.id.name==="recordSections");
+  assert.ok(node);
+  const sections=vm.runInNewContext(code.slice(node.start,node.end)+"\nrecordSections");
+  const caps={content:true,catalog:true};
+  assert.ok(sections({entityType:"AIRLINE"},caps).includes("fids"));
+  assert.ok(!sections({entityType:"AIRPORT"},caps).includes("fids"));
+  assert.ok(!sections({entityType:"MANUFACTURER"},{content:false,catalog:false}).includes("fids"));
   assert.match(markup,/flight-status\/airport-fids\.js/);
   assert.match(markup,/flight-status\/airport-fids\.css/);
 });
