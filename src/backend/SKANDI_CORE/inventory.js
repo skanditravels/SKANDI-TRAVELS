@@ -3448,7 +3448,7 @@ export async function searchInventoryFidsAirlinesCore(input={}){
 }
 export async function importInventoryFidsAirlinesCore(input={}){
   const session=await requireInventoryAccess({write:true});
-  const ids=[...new Set(array(input.providerIds).map(v=>clean(v,180)).filter(v=>/^arl_[A-Za-z0-9]+$/.test(v)))];
+  const ids=[...new Set(array(input.providerIds).map(v=>clean(v,180)).filter(v=>/^arl_[A-Za-z0-9_]+$/.test(v)))];
   if(!ids.length||ids.length>20)throw new Error("Select between 1 and 20 supplier airlines.");
   const main=await fidsMainAirlineCodes(),results=[];
   for(const providerId of ids){
@@ -3460,6 +3460,7 @@ export async function importInventoryFidsAirlinesCore(input={}){
       if(existing){results.push({providerId,iata,status:"EXISTS"});continue;}
       const rows=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"POST",body:{code:"FIDS-"+iata,iata_code:iata,icao_code:/^[A-Z]{3}$/.test(upper(item.icaoCode,8))?upper(item.icaoCode,8):null,airline_name:clean(item.name,300),source_reference:providerId,supplier_logo_url:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl)}});
       const id=array(rows)[0]?.id;
+      if(!id)throw Object.assign(new Error("FIDS_IMPORT_NOT_CONFIRMED"),{code:"FIDS_IMPORT_NOT_CONFIRMED"});
       await audit(session,"FIDS_AIRLINE_IMPORT",FIDS_DIRECTORY_TABLE,id,"FIDS-only airline imported",{iata,providerId});
       results.push({providerId,iata,status:"IMPORTED"});
     }catch(error){results.push({providerId,status:"FAILED",code:clean(error?.code||"IMPORT_FAILED",80)})}
@@ -3473,7 +3474,7 @@ export async function saveInventoryFidsAirlineCore(input={}){
   if(!previous)throw new Error("FIDS record not found.");
   if(!input.updatedAt||Date.parse(input.updatedAt)!==Date.parse(previous.updated_at))throw new Error("Record changed. Reload the directory before saving.");
   const icao=upper(input.icaoCode,10);
-  if(icao&&!/^[A-Z]{3}$/.test(icao))throw new Error("ICAO airline code must contain three letters.");
+  if(icao&&!/^[A-Z]{3}$/.test(icao))throw Object.assign(new Error("FIDS_ICAO_INVALID"),{publicMessage:"ICAO airline code must contain three letters."});
   const body={icao_code:icao||null,active:input.active===true,updated_at:now()};
   for(const [key,column] of [["logoLightAssetId","logo_light_asset_id"],["logoDarkAssetId","logo_dark_asset_id"],["fidsLogoAssetId","fids_logo_asset_id"]]){
     if(!(key in input))continue;
