@@ -49,6 +49,9 @@ import {
   getInventoryAuditCore,
   getInventoryQualityCore,
   inspectInventoryTiqetsAvailabilityCore,
+  listInventoryTiqetsReferenceCore,
+  importInventoryTiqetsBatchCore,
+  inspectInventoryTiqetsAffiliateCore,
   searchInventoryProviderCore,
   getInventoryProviderResourceCore,
   importInventoryProviderResourceCore,
@@ -83,6 +86,9 @@ const action = (responseType, handler, { refreshBootstrap = false } = {}) =>
   Object.freeze({ responseType, handler, refreshBootstrap });
 
 const ACTIONS = Object.freeze({
+  INVENTORY_TIQETS_REFERENCE: action("INVENTORY_TIQETS_REFERENCE_RESULT", listInventoryTiqetsReferenceCore),
+  INVENTORY_TIQETS_BATCH: action("INVENTORY_TIQETS_BATCH_RESULT", importInventoryTiqetsBatchCore),
+  INVENTORY_TIQETS_AFFILIATE: action("INVENTORY_TIQETS_AFFILIATE_RESULT", inspectInventoryTiqetsAffiliateCore),
   INVENTORY_FIDS_LIST: action("INVENTORY_FIDS_LIST_RESULT", listInventoryFidsAirlinesCore),
   INVENTORY_FIDS_SEARCH: action("INVENTORY_FIDS_SEARCH_RESULT", searchInventoryFidsAirlinesCore),
   INVENTORY_FIDS_IMPORT: action("INVENTORY_FIDS_IMPORT_RESULT", importInventoryFidsAirlinesCore),
