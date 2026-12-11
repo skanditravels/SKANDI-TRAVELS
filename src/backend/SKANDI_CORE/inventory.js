@@ -42,7 +42,7 @@ import {
 
 export const INVENTORY_CORE_VERSION = "V12-INVENTORY-2026.12.10-AUTHORITY";
 
-const STAFF_REFERENCE_TYPES = new Set(["HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"]);
+const STAFF_REFERENCE_TYPES = new Set(["AIRLINE_ALLIANCE","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"]);
 const MASTER_TYPES = new Set([
   ...STAFF_REFERENCE_TYPES,
   "COUNTRY","STATE","REGION","CITY","DESTINATION","AREA","SUPPLIER","BRAND","AIRLINE_GROUP","HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY",
@@ -613,7 +613,12 @@ async function getIncomingRelations(type,id){
     tasks.push(select("inventory_master_entities",{select:"id,public_id,entity_type,code,name",or:`(details->>countryId.eq.${id},details->>stateId.eq.${id},details->>regionId.eq.${id},details->>destinationId.eq.${id},details->>cityId.eq.${id},details->>areaId.eq.${id},details->>brandId.eq.${id})`,limit:"3000"}));}
   const [relations,children=[],supplied=[],geographic=[]]=await Promise.all(tasks);
   const aircraft=type==="MANUFACTURER"?(await selectAllPaged("travel_info_aircraft",{select:"id,airline_code,aircraft_code,aircraft_name,status,active",manufacturer_id:qeq(id),order:"airline_code.asc,aircraft_code.asc,id.asc"})).map(row=>({id:row.id,entityType:"AIRCRAFT",code:[row.airline_code,row.aircraft_code].filter(Boolean).join(" "),name:row.aircraft_name,status:row.status,active:row.active!==false})):undefined;
-  return {relations,children,supplied,geographic,...(aircraft?{aircraft}:{})};
+  const allianceMembers=type==="AIRLINE_ALLIANCE"?await (async()=>{
+    const alliance=(await select("inventory_master_entities",{select:"name",id:qeq(id),limit:"1"}))[0];
+    if(!alliance?.name)return [];
+    return (await selectAllPaged("travel_info_airlines",{select:"ID,iataCode,Title,alliance,active,status",alliance:qeq(alliance.name),order:"iataCode.asc,ID.asc",limit:"500"})).map(row=>({id:row.ID,entityType:"AIRLINE",code:row.iataCode,name:row.Title,active:row.active!==false,status:row.status}));
+  })():undefined;
+  return {relations,children,supplied,geographic,...(aircraft?{aircraft}:{}),...(allianceMembers?{allianceMembers}:{})};
 }
 const TRANSLATABLE_INVENTORY_FIELDS=["title","eyebrow","shortDescription","fullDescription","importantInformation","seoTitle","seoDescription","highlights","included","notIncluded"];
 function inventoryTranslationError(message){const error=new Error("INVENTORY_TRANSLATION_FAILED");error.publicMessage=message;return error}
@@ -814,6 +819,10 @@ async function canonicalizeMasterRecord(input={}){
   if(GEOGRAPHY_LEVELS.indexOf(type)>0 && record.parentEntityId){
     const parent=await resolveCanonicalReference(record.parentEntityId,GEOGRAPHY_LEVELS);
     if(!parent)throw new Error("Choose an existing parent place.");
+    if(parent.active===false||parent.status==="ARCHIVED"){
+      const previous=record.id?await resolveCanonicalReference(record.id,[type]):null;
+      if(previous?.parentEntityId!==parent.id)throw new Error("Choose an active parent place.");
+    }
     if(GEOGRAPHY_LEVELS.indexOf(parent.entityType)>=GEOGRAPHY_LEVELS.indexOf(type)){
       const previous=record.id?await resolveCanonicalReference(record.id,[type]):null;
       if(previous?.parentEntityId!==parent.id)throw new Error("Choose a parent higher in the geography hierarchy.");
@@ -845,6 +854,10 @@ async function canonicalizeMasterRecord(input={}){
     if(destination)d[destination.entityType==="CITY"?"cityId":"destinationId"]=destination.id;
     const geo=parent||area||destination;
     if(geo){
+      if(geo.active===false||geo.status==="ARCHIVED"){
+        const previous=record.id?await resolveCanonicalReference(record.id,[type]):null;
+        if(previous?.parentEntityId!==geo.id)throw new Error("Choose an active parent place.");
+      }
       record.parentEntityId=geo.id;
       const gd=object(geo.details);
       d.parentPublicId=geo.publicId||d.parentPublicId||"";
@@ -1286,7 +1299,7 @@ async function resolveAircraftChildAssetFields(kind,item={},current={}){
   return out;
 }
 
-const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],HOTEL_GROUP:["HOTEL_GROUP"],CORPORATE_GROUP:["CORPORATE_GROUP"],MANUFACTURER:["MANUFACTURER"],VEHICLE_MODEL:["VEHICLE_MODEL"],PORT_TERMINAL:["PORT_TERMINAL"],POINT_OF_INTEREST:["POINT_OF_INTEREST"],CRUISE_LINE:["CRUISE_LINE"],RAIL_OPERATOR:["RAIL_OPERATOR"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
+const HIERARCHY_RELATIONS=Object.freeze({HOTEL:["HOTEL"],FLIGHT:["FLIGHT"],GUIDED_TOUR:["GUIDED_TOUR"],ACTIVITY:["ACTIVITY"],PARTNER_TICKET:["PARTNER_TICKET"],TRANSFER:["TRANSFER"],CAR_RENTAL:["CAR_RENTAL"],PACKAGE:["PACKAGE"],ANCILLARY:["ANCILLARY"],AIRPORT:["AIRPORT"],COUNTRY:["COUNTRY"],STATE:["STATE"],REGION:["REGION"],DESTINATION:["DESTINATION","CITY","AREA","REGION"],CITY:["CITY"],AREA:["AREA","REGION"],CHAIN:["SUPPLIER"],BRAND:["BRAND"],AIRLINE_GROUP:["AIRLINE_GROUP"],AIRLINE_ALLIANCE:["AIRLINE_ALLIANCE"],HOTEL_GROUP:["HOTEL_GROUP"],CORPORATE_GROUP:["CORPORATE_GROUP"],MANUFACTURER:["MANUFACTURER"],VEHICLE_MODEL:["VEHICLE_MODEL"],PORT_TERMINAL:["PORT_TERMINAL"],POINT_OF_INTEREST:["POINT_OF_INTEREST"],CRUISE_LINE:["CRUISE_LINE"],RAIL_OPERATOR:["RAIL_OPERATOR"],BOOKING_SUPPLIER:["SUPPLIER"],AIRLINE:["AIRLINE"]});
 function multipleInventoryRelations(type,kind){
   if(type==="PACKAGE")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","ANCILLARY"].includes(kind);
   if(type==="ANCILLARY")return ["HOTEL","FLIGHT","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","AIRLINE"].includes(kind);
@@ -1339,6 +1352,7 @@ async function validateHierarchyRelations(bundle){
     targets.set(targetKey,isUnchanged);
     const target=await resolveCanonicalReference(id,allowed);
     if(!target&&!isUnchanged)throw new Error(`Select an existing ${kind.replace(/_/g," ").toLowerCase()} record.`);
+    if(target&&(target.active===false||target.status==="ARCHIVED")&&!isUnchanged)throw new Error("Choose an active related record.");
     if(["CORPORATE_GROUP","HOTEL_GROUP","AIRLINE_GROUP"].includes(kind)&&row.payload&&Object.keys(object(row.payload)).some(k=>["ownershipPercent","effectiveFrom","effectiveTo"].includes(k)))validateOwnershipMetadata(row.payload);
     if(kind==="CORPORATE_GROUP"&&type==="CORPORATE_GROUP"&&!isUnchanged)await assertNoCorporateOwnershipCycle(self,id);
     if(target&&["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA"].includes(kind))selected.set(kind,{target,unchanged:isUnchanged});
@@ -1593,6 +1607,15 @@ async function preparePrimary(session,bundle,snapshot){
     const isAirline=type==="AIRLINE",table=isAirline?"travel_info_airlines":"travel_info_airports";
     const id=clean(r.id,100)||randomUUID(), referenceBase=previousPrimary||{};
     const raw={...r,id,details:isAirline?reconcileAirlineGuide(object(r.details),referenceBase||{}):r.details,localizedContent:bundle.localizedContent,media:bundle.media};
+    if(isAirline&&Array.isArray(bundle.relations)){
+      const membership=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="AIRLINE_ALLIANCE"&&row.active!==false);
+      if(membership){
+        const alliance=await resolveCanonicalReference(membership.targetEntityId??membership.target_entity_id,["AIRLINE_ALLIANCE"]);
+        if(!alliance)throw new Error("Choose an existing airline alliance.");
+        if((alliance.active===false||alliance.status!=="PUBLISHED")&&referenceBase.inventory_details?.airlineAllianceId!==alliance.id)throw new Error("Choose an active airline alliance.");
+        raw.details={...raw.details,airlineAllianceId:alliance.id,alliance:alliance.name};
+      }else if(referenceBase.inventory_details?.airlineAllianceId){raw.details={...raw.details,airlineAllianceId:"",alliance:"None"};}
+    }
     const record=applyFieldVerification(await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,referenceBase.media_assets),previousPrimary,bundle.verification);
     const body=referenceBody(type,record,null);
     if(Array.isArray(record.media)){
