@@ -241,6 +241,15 @@ export async function listAssetsCore(input={}){
     ...(input.workspace===true?{organization:{canWrite:canWriteAssets(session),roots:[...LIBRARY_ROOTS].sort(),metadataEditing:true}}:{})};
 }
 
+// Existing usage register is evidence of references, not a complete guarantee
+// that no legacy URL is in use. Never disclose arbitrary usage payloads.
+export async function getAssetDetailsCore(input={}){
+  await requireAssetAccess();
+  const id=clean(input.assetId,80);if(!isUuid(id))throw new Error("ASSET_ID_INVALID");
+  const row=await readAsset(id);if(row.status!==ACTIVE)throw new Error("ASSET_NOT_ACTIVE");
+  const usages=await select("platform_asset_usages",{select:"id,system,record_type,record_id,usage_role,field_name,updated_at",asset_id:qeq(id),active:"eq.true",order:"id.asc",limit:"251"});
+  return{ok:true,asset:decorateAsset(normalizeAsset(row)),usages:usages.slice(0,250),usageTruncated:usages.length>250};
+}
 export async function checkAssetDuplicateCore(input={}){
   await requireAssetAccess();
   const sha256=lower(input.sha256,80);
