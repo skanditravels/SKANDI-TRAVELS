@@ -151,3 +151,15 @@ test('the shared mobile menu leaves the Store product route intact', async t => 
   assert.equal(menu.getAttribute('aria-expanded'), 'false');
   assert.equal(window.location.hash, '#/shop');
 });
+
+test('Store campaign links open the requested catalog product or sale once',async t=>{
+ const base='skandi-embeds/the-store/skandi-the-store';
+ for(const [landing,hash] of [[{initialProduct:'bag-123'},'#/product/bag-123'],[{initialSale:true},'#/shop?sale=1']]){
+  const {window}=new JSDOM(await read(base+'.html'),{runScripts:'outside-only',url:'https://example.test'});
+  t.after(()=>window.close());window.postMessage=()=>{};window.scrollTo=()=>{};window.eval(await read(base+'.js'));
+  const payload={...landing,products:[{id:'bag-123',name:'Travel bag',price:{amount:'50',currency:'USD'},inStock:true}]};
+  const deliver=()=>window.dispatchEvent(new window.MessageEvent('message',{source:window,data:{source:'SKANDI_WIX_PARENT',type:'STOREFRONT_PRODUCTS',payload}}));
+  deliver();assert.equal(window.location.hash,hash);
+  window.history.replaceState(null,'','#/home');deliver();assert.equal(window.location.hash,'#/home','catalog refresh does not hijack subsequent navigation');
+ }
+});
