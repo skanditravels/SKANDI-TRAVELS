@@ -312,9 +312,13 @@ function hasStayMapping(record){
   const details=obj(record?.details);
   return /^acc_[a-z0-9]+$/i.test(clean(first(details.duffelAccommodationId,details.providerAccommodationId),180));
 }
+function hotelDisplayAttributes(details) {
+  const values=value=>arr(value).map(v=>clean(typeof v==="string"?v:first(v?.label,v?.name,v?.title),160)).filter(Boolean);
+  return {propertyType:clean(first(details.propertyType,details.hotelType,details.accommodationType),100),facilities:values(details.facilities),tags:values(details.tags),boardOptions:values(details.boardOptions)};
+}
 function previewHotel(record, language="EN") {
   const d=obj(record.details),h=hierarchy(record),tier=clean(record.catalogTier??first(d.skandiTier,d.collection),60).toUpperCase(),hotelSlug=slug(record.slug||record.name);
-  return {bookable:hasStayMapping(record),flightsAvailable:hasStayMapping(record)&&Boolean(airportFor(record)),id:record.id,inventoryMasterId:record.id,publicId:record.publicId,hotelId:record.publicId||record.id,hotelSlug,slug:hotelSlug,name:clean(record.name,500),location:clean(first(h.area?.name,h.city?.name,h.destination?.name,d.city,d.areaName,d.destinationName,h.country?.name),500),image:cardImageOf(record),imageUrl:cardImageOf(record),heroImage:imageOf(record),classification:numeric(d.officialStarRating,d.classification,d.stars),standard:numeric(d.officialStarRating,d.classification,d.stars),guestRating:numeric(d.guestRating,d.reviewScore),reviewCount:numeric(d.reviewCount),beachDistance:numeric(d.distanceToBeach,99999),centerDistance:numeric(d.distanceToCenter,99999),longitude:coordinate(d.longitude,180),latitude:coordinate(d.latitude,90),facilities:arr(d.facilities),tags:arr(d.tags),boardOptions:arr(d.boardOptions),meal:clean(arr(d.boardOptions)[0],200),skandiTier:tier,collection:tier,collectionTier:clean(record.catalogTier,60).toUpperCase(),details:d,description:summaryOf(record,language),summary:summaryOf(record,language),countrySlug:h.countrySlug,destinationSlug:h.citySlug||h.destinationSlug,areaSlug:h.areaSlug,path:customPath("hotel",{...h,hotelSlug,hotelId:record.id})};
+  return {bookable:hasStayMapping(record),flightsAvailable:hasStayMapping(record)&&Boolean(airportFor(record)),id:record.id,inventoryMasterId:record.id,publicId:record.publicId,hotelId:record.publicId||record.id,hotelSlug,slug:hotelSlug,name:clean(record.name,500),location:clean(first(h.area?.name,h.city?.name,h.destination?.name,d.city,d.areaName,d.destinationName,h.country?.name),500),image:cardImageOf(record),imageUrl:cardImageOf(record),heroImage:imageOf(record),classification:numeric(d.officialStarRating,d.classification,d.stars),standard:numeric(d.officialStarRating,d.classification,d.stars),guestRating:numeric(d.guestRating,d.reviewScore),reviewCount:numeric(d.reviewCount),beachDistance:numeric(d.distanceToBeach,99999),centerDistance:numeric(d.distanceToCenter,99999),longitude:coordinate(d.longitude,180),latitude:coordinate(d.latitude,90),...hotelDisplayAttributes(d),meal:hotelDisplayAttributes(d).boardOptions[0]||"",skandiTier:tier,collection:tier,collectionTier:clean(record.catalogTier,60).toUpperCase(),featured:record.featured===true,homepageFeatured:record.homepageFeatured===true,description:summaryOf(record,language),summary:summaryOf(record,language),countrySlug:h.countrySlug,destinationSlug:h.citySlug||h.destinationSlug,areaSlug:h.areaSlug,path:customPath("hotel",{...h,hotelSlug,hotelId:record.id})};
 }
 function mapPoint(record) {
   const details = obj(record?.details);
@@ -341,7 +345,10 @@ function countryPage(record,language){
     countrySlug:scope.countrySlug,level,code:clean(record.code,20).toUpperCase(),breadcrumbs:breadcrumbsFor(record),
     hero:heroFor(record,language),directory:records("COUNTRY").map(c=>({slug:slug(c.slug||c.name),name:clean(c.name,500)})),
     facts:level==="country"?countryFacts(record):quickFacts(record,{countryName:scope.country?.name}),intro:introFor(record,language),
-    stories:stories(record),regions,hotelCount:hotelsForScope(record).length,map:{center:mapCenter,places},
+    stories:stories(record),regions,hotelCount:hotelsForScope(record).length,
+    selectedHotels:hotelsForScope(record).slice().sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||numeric(a.sortPriority)-numeric(b.sortPriority)||a.name.localeCompare(b.name)).slice(0,6).map(h=>previewHotel(h,language)),
+    experiences:getCatalog().filter(item=>["GUIDED_TOUR","ACTIVITY"].includes(item.entityType)&&(isUnder(item,record)||relatedRecords(record,["FEATURED_GUIDED_TOUR","FEATURED_ACTIVITY","RELATED_ACTIVITY"],["GUIDED_TOUR","ACTIVITY"]).some(r=>r.id===item.id))).slice(0,6).map(item=>({name:clean(item.name,500),image:cardImageOf(item),summary:summaryOf(item,language)})),
+    map:{center:mapCenter,places},
     paths:{hotels:geographyPath(record,"hotels"),packages:SITE_MAP.packages,map:SITE_MAP.destinations},
     weather:clean(first(d.weatherSummary,d.weather,d.climateSummary),5000),climate:climate(record),info:practical,inspiration,airlines,faqs:faqs(record)
   };
@@ -368,7 +375,8 @@ function hotelListPage(countrySlug,destinationSlug,areaSlug,language,regionSlug=
     ...slugs,slug:slug(scope?.slug||scope?.name||"hotels"),airports:airportDirectory(),name:clean(first(scope?.name,"Hotels"),500),
     countryName:country?.name||"",stateName:state?.name||"",regionName:region?.name||"",destinationName:(city||destination)?.name||"",areaName:area?.name||"",
     breadcrumbs:breadcrumbsFor(scope),heroImage:imageOf(scope),intro:summaryOf(scope,language),description:descriptionOf(scope,language),
-    previewHotels:scope===undefined?[]:hotelsForScope(scope).map(h=>previewHotel(h,language))
+    previewHotels:scope===undefined?[]:hotelsForScope(scope).map(h=>previewHotel(h,language)),
+    stayDestinations:scope===undefined?[]:getCatalog().filter(r=>["CITY","DESTINATION","AREA","REGION","STATE","COUNTRY"].includes(r.entityType)&&(!scope||r.id===scope.id||isUnder(r,scope))).map(r=>({id:r.id,name:clean(r.name,500),type:r.entityType,context:ancestors(r).map(a=>a.name).reverse().join(" / "),path:geographyPath(r,"hotels"),hotelCount:hotelsForScope(r).length,image:cardImageOf(r)})).filter(r=>r.hotelCount>0).sort((a,b)=>a.name.localeCompare(b.name))
   };
 }
 function roomLinkKey(value) {
@@ -451,9 +459,9 @@ function hotelSearch(payload={},record={}){
   const d=obj(record.details),departureDate=clean(first(payload.checkInDate,payload.departureDate),10);let returnDate=clean(first(payload.checkOutDate,payload.returnDate),10);if(!validDate(returnDate)&&validDate(departureDate)){const legacy=Math.max(0,Number(first(payload.nights,payload.duration,0))||0);if(legacy)returnDate=addDays(departureDate,legacy)}
   return v9BookingSearch({...payload,tripType:"hotelOnly",productType:"hotel",accommodationType:"hotel",destination:clean(first(payload.destination,payload.destinationIata,payload.destinationCode,d.searchAirportIata,d.city,getFlowState().destinationSlug),160),destinationRegion:clean(first(payload.destinationRegion,d.city),160),departureDate,returnDate,adults:Math.max(1,Number(first(payload.adults,payload.travelers,2))||2),children:Math.max(0,Number(first(payload.children,0))||0),childAges:arr(payload.childAges),rooms:Math.max(1,Number(first(payload.rooms,1))||1)},record);
 }
-function sameAccommodation(item,record){const d=obj(record.details),target=clean(first(d.duffelAccommodationId,d.providerAccommodationId),180);if(target)return clean(item.accommodationId,180)===target;const a=lower(record.name,500).replace(/[^a-z0-9]/g,""),b=lower(first(item.title,item.name),500).replace(/[^a-z0-9]/g,"");return Boolean(a&&b&&a===b)}
+function sameAccommodation(item,record){const d=obj(record.details),target=clean(first(d.duffelAccommodationId,d.providerAccommodationId),180);return Boolean(target&&clean(item.accommodationId,180)===target)}
 function liveHotel(item,language="EN"){
-  const accommodationId=clean(item.accommodationId,180),titleKey=lower(first(item.title,item.name),500),matched=records("HOTEL").find(record=>{const d=obj(record.details);return(accommodationId&&[d.duffelAccommodationId,d.providerAccommodationId].map(v=>clean(v,180)).includes(accommodationId))||(titleKey&&lower(record.name,500)===titleKey)}),preview=matched?previewHotel(matched,language):{};
+  const matched=records("HOTEL").find(record=>sameAccommodation(item,record)),preview=matched?previewHotel(matched,language):{};
   return{...preview,...item,id:clean(first(item.id,item.staySearchResultId,preview.id),180),name:clean(first(preview.name,item.title,item.name),500),image:clean(first(preview.image,item.imageUrl),1800),imageUrl:clean(first(preview.image,item.imageUrl),1800),location:clean(first(preview.location,item.location),500),price:numeric(item.total,item.price?.total,item.price?.amount,item.cheapestRateTotalAmount),currency:normalizeCurrency(first(item.currency,item.price?.currency,item.cheapestRateTotalCurrency,"USD")),isLive:true,offer:{...item,itemType:"hotel",tripType:"hotelOnly"},supplier:"DUFFEL_STAYS"};
 }
 
