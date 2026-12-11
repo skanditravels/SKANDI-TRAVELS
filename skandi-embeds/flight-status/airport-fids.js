@@ -40,10 +40,10 @@ const airportFids = (() => {
     return valid?place+"/"+valid:place;
   }
 
-  function carrier({ code, name, apiLogo, logo, fallbackLogo, color }) {
+  function carrier({ code, name, fidsLogo, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
-    const urls = [...new Set([apiLogo,logo,fallbackLogo].map(safe).filter(Boolean))];
+    const urls = [...new Set([fidsLogo,apiLogo,logo,fallbackLogo].map(safe).filter(Boolean))];
     const src=urls[0]||"";
     const api=src&&src===apiLogo;
     const light=Boolean(!api&&src&&src===fallbackLogo&&lightFallbacks.has(iataCode));
