@@ -233,6 +233,12 @@ export async function listAssetsCore(input={}){
     const key=a.sha256?`SHA:${a.sha256}`:(a.legacyEtag&&a.sizeBytes?`LEG:${a.legacyEtag}:${a.sizeBytes}`:"");
     return decorateAsset({...a,duplicateCount:key?counts.get(key)||1:1,isKnownDuplicate:key?(counts.get(key)||1)>1:false});
   });
+  // A context is a recommendation only. It never excludes an eligible asset.
+  if(input.workspace===true&&isUuid(input.contextRecordId)){
+    const usage=await select("platform_asset_usages",{select:"asset_id",system:qeq("Inventory Control"),record_id:qeq(input.contextRecordId),active:"eq.true",order:"id.asc",limit:"1000"});
+    const linked=new Set(usage.map(u=>u.asset_id));
+    rows=rows.map(a=>({...a,relatedToRecord:linked.has(a.id)}));
+  }
   const roots=[...new Set(rows.map(a=>a.libraryRoot).filter(Boolean))].sort();
   const folders=[...new Set(rows.map(a=>`${a.libraryRoot}\u0000${a.libraryFolder}`))]
     .map(v=>{const [root,folder]=v.split("\u0000");return{root,folder}})
