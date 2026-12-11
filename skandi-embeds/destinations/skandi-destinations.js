@@ -279,9 +279,9 @@ function mapAreaName(value){
 }
 
 function normalizePayload(payload={}){
-  const rawDestinations=Array.isArray(payload.destinations)?payload.destinations:[];
+  const rawDestinations=Array.isArray(payload.atlasDestinations)?payload.atlasDestinations:Array.isArray(payload.destinations)?payload.destinations:[];
   const rawAirports=Array.isArray(payload.airports)?payload.airports:[];
-  const rawHotels=Array.isArray(payload.hotels)?payload.hotels:[];
+  const rawHotels=Array.isArray(payload.atlasHotels)?payload.atlasHotels:Array.isArray(payload.hotels)?payload.hotels:[];
   const rawAirlines=Array.isArray(payload.airlines)?payload.airlines:[];
   const rawRoutes=Array.isArray(payload.routes)?payload.routes:[];
 
