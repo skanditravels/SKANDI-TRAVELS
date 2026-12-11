@@ -24,13 +24,14 @@
           <div class="sj-actions" id="hotelHeroActions" hidden>
             <button class="sj-button primary" id="hotelAvailabilityLink" type="button" hidden>Check availability</button>
             <button class="sj-button" id="hotelPhotosLink" type="button" hidden>View hotel photos</button>
+            <button class="sj-button" id="hotelShareLink" type="button" hidden>Share hotel</button>
             <div id="hotelUnavailable" class="hs-unavailable" hidden>
               <p>Online booking is unavailable for this hotel.</p>
               <div id="hotelAlternative"></div>
             </div>
           </div>
         </div>
-        <div class="sj-visual" id="hotelVisual" hidden><img id="hotelHeroImage" alt=""></div>
+        <div class="sj-visual" id="hotelVisual" hidden><img id="hotelHeroImage" alt=""><div class="hs-hero-gallery" id="hotelHeroGallery" hidden></div></div>
       </header>
       <div class="sj-status" role="status" id="hotelStatus">Loading hotels…</div>
       <button class="sj-button" id="hotelRetry" type="button" hidden>Try again</button>
@@ -53,12 +54,16 @@
           </form>
         </details>
         <div id="hotelDirectory">
+          <nav class="hs-scope-links" id="hotelScopeLinks" aria-label="Browse hotel destinations" hidden></nav>
+          <div class="hs-results-heading"><h2 class="sj-heading">Explore accommodation</h2><span id="hotelSearchSummary"></span></div>
           <div class="hs-filters">
             <label>Find a hotel<input id="hotelFilter" type="search" placeholder="Hotel or location"></label>
             <label id="hotelLocationField" hidden>Location<select id="hotelLocationFilter"></select></label>
             <label class="hs-check" id="hotelBookableField" hidden><input id="hotelBookableFilter" type="checkbox"> Online booking</label>
             <label>Sort by<select id="hotelSort"><option value="recommended">Recommended</option><option value="name">Hotel name</option><option value="rating">Guest rating</option></select></label>
           </div>
+          <details class="hs-advanced" id="hotelAdvanced" hidden><summary>More filters</summary><div id="hotelFacets" class="hs-facet-grid"></div><button type="button" class="sj-button" id="hotelResetFilters">Reset filters</button></details>
+          <section class="hs-compare" id="hotelComparison" aria-label="Compare hotels" hidden><div class="hs-results-heading"><h2 class="sj-heading">Compare hotels</h2><button type="button" id="hotelClearComparison" class="sj-button">Clear</button></div><div id="hotelCompareCards" class="hs-compare-grid"></div></section>
           <p id="hotelCount" role="status"></p>
           <div class="sj-grid" id="hotelCards"></div>
         </div>

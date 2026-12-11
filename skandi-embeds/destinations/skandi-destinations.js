@@ -20,6 +20,8 @@ const state = {
   selectionId:null,
   selectedAirlineId:null,
   selectedRegion:null,
+  collectionFilter:"",
+  restoredView:false, pendingView:null,
   searchOpen:false,
   panelOpen:false,
   mobileSheetState:"peek",
@@ -44,7 +46,7 @@ const state = {
 const el = {};
 function cacheElements(){
   ["networkHero","networkMap","fallbackMap","fallbackPins","fallbackCredit","modeRail","regionStrip",
-    "searchOpen","browseOpen","searchLayer","searchClose","switchSearch","switchBrowse","searchInputWrap",
+    "mapCollectionFilter","mapCollectionSelect","searchOpen","browseOpen","searchLayer","searchClose","switchSearch","switchBrowse","searchInputWrap",
     "networkSearch","searchResults","mapTooltip","detailPanel","panelClose","panelImage","panelBody",
     "mobileSheet","mobileSheetContent","mobileSheetClose","sheetSnap","zoomIn","zoomOut","resetMap",
     "mapStatus","mapStatusText","mapRetry","selectionLive","directoryGrid"
@@ -144,7 +146,7 @@ function normalizeDestination(item={},derived=false){
     airlineIds:unique(toArray(firstDefined(item.airlineIds,item.airlines))),
     featured:Boolean(firstDefined(item.featured,item.homepageFeatured,item.homepage_featured,false)),
     priority:Number(firstDefined(item.searchPriority,item.displayPriority,item.sortPriority,item.sort_priority,9999))||9999,
-    derived
+    geoType:cleanString(item.geoType||"DESTINATION",30).toUpperCase(),inventoryId:cleanId(item.inventoryId),derived
   };
 }
 function looksAirportLike(item={}){
@@ -277,13 +279,13 @@ function mapAreaName(value){
 }
 
 function normalizePayload(payload={}){
-  const rawDestinations=Array.isArray(payload.destinations)?payload.destinations:[];
+  const rawDestinations=Array.isArray(payload.atlasDestinations)?payload.atlasDestinations:Array.isArray(payload.destinations)?payload.destinations:[];
   const rawAirports=Array.isArray(payload.airports)?payload.airports:[];
-  const rawHotels=Array.isArray(payload.hotels)?payload.hotels:[];
+  const rawHotels=Array.isArray(payload.atlasHotels)?payload.atlasHotels:Array.isArray(payload.hotels)?payload.hotels:[];
   const rawAirlines=Array.isArray(payload.airlines)?payload.airlines:[];
   const rawRoutes=Array.isArray(payload.routes)?payload.routes:[];
 
-  const hotels=rawHotels.map(normalizeHotel).filter(h=>h.id&&h.name&&h.isCollection);
+  const hotels=rawHotels.map(normalizeHotel).filter(h=>h.id&&h.name);
   const explicitAirports=rawAirports.map(normalizeAirport).filter(a=>a.id&&a.iata);
   const legacyAirports=rawDestinations.filter(looksAirportLike).map(normalizeAirport).filter(a=>a.id&&a.iata);
   const airports=dedupeById(explicitAirports.length?explicitAirports:legacyAirports);
@@ -330,13 +332,18 @@ function normalizePayload(payload={}){
     return countries.get(name.toUpperCase())||name;
   }):[];
   const regions=unique([...providedRegions,...destinations.map(d=>d.region||d.country)]).sort((a,b)=>a.localeCompare(b));
+  const countryPins=new Set(destinations.filter(d=>d.geoType==="COUNTRY"&&d.mappable).map(d=>d.country||d.name));
+  for(const d of destinations)d.minZoom=countryPins.has(d.country)&&d.geoType!=="COUNTRY"?({STATE:3,REGION:3,DESTINATION:4,CITY:4,AREA:7}[d.geoType]||4):0;
   const stats={destinations:destinations.length,routes:routes.length,hotels:hotels.length,airlines:airlines.length,airports:airports.length};
   return {destinations,hotels,airports,airlines,routes,regions,inventoryHierarchy:Array.isArray(payload.inventoryHierarchy)?payload.inventoryHierarchy:null,stats,publicNote:cleanString(payload.publicNote,500),generatedAt:payload.generatedAt||""};
 }
 function dedupeById(items){const seen=new Set();return items.filter(item=>{const key=cleanString(item.id||item.iata||item.name).toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true})}
 function resolveDestinationForHotel(h,destinations,airports){
-  const keys=[h.destinationId,h.city,h.area,h.region].map(v=>cleanString(v).toLowerCase()).filter(Boolean);
-  return destinations.find(d=>[d.id,d.slug,d.name,d.iata,...d.airportIds].map(v=>cleanString(v).toLowerCase()).some(v=>keys.includes(v)))||destinations.find(d=>cleanString(d.country).toLowerCase()===cleanString(h.country).toLowerCase()&&cleanString(d.name).toLowerCase()===cleanString(h.city).toLowerCase())||null;
+  const exact=cleanString(h.destinationId).toLowerCase(),country=cleanString(h.country).toLowerCase();
+  if(exact){const found=destinations.find(d=>[d.id,d.inventoryId].map(v=>cleanString(v).toLowerCase()).includes(exact));if(found)return found;}
+  const keys=[h.destinationId,h.city,h.area].map(v=>cleanString(v).toLowerCase()).filter(Boolean);
+  const candidates=destinations.filter(d=>(!country||cleanString(d.country).toLowerCase()===country)&&[d.slug,d.name,d.iata,...d.airportIds].map(v=>cleanString(v).toLowerCase()).some(v=>v&&keys.includes(v)));
+  return candidates.length===1?candidates[0]:null;
 }
 function resolveNetworkNode(id,destinations=state.model.destinations,airports=state.model.airports){
   const key=cleanString(id).toUpperCase();
@@ -400,6 +407,7 @@ function initMap(){
       if(state.map!==map)return;
       try{onMapLoad()}catch(error){logger("map_start_failed",{message:error.message});showMapFailure()}
     });
+    map.on("zoomend",()=>applyZoomFilter());
     map.on("error",event=>{
       if(state.map!==map)return;
       logger("map_error",{message:event?.error?.message||"unknown"});
@@ -424,6 +432,7 @@ function onMapLoad(){
   if(state.dataReceived)setStatus("");
   const selected=getObject(state.selectionType,state.selectionId);
   if(selected)focusSelection(state.selectionType,selected);
+  restoreCamera();
   logger("map_ready");
 }
 function renderOverview(){
@@ -433,8 +442,8 @@ function renderOverview(){
   const inRegion=item=>!region||item.region===region||item.country===region;
   const points=[
     ["destination",destinations,state.mode==="destinations"||state.mode==="explore"],
-    ["hotel",hotels,state.mode==="collection"||state.mode==="explore"],
-    ["airport",airports,state.mode==="airlines"]
+    ["hotel",hotels.filter(matchesCollection),state.mode==="collection"||state.mode==="explore"],
+    ["airport",airports,state.mode==="airlines"||state.mode==="airports"]
   ].flatMap(([type,items,show])=>items.filter(item=>item.mappable&&(selected(type,item)||show&&inRegion(item)))
     .map(item=>({type,item,selected:selected(type,item)})));
   const lines=routes.filter(route=>route.mappable&&(selected("route",route)||
@@ -482,6 +491,8 @@ function installNetworkSourcesAndLayers(){
 /* =========================================================
    MAP DATA SOURCES
    ========================================================= */
+function restoreCamera(){const v=state.pendingView;if(!v||!state.mapReady||!Array.isArray(v.center)||!Number.isFinite(v.zoom))return;state.pendingView=null;state.map.jumpTo({center:v.center,zoom:v.zoom,padding:panelPadding(state.panelOpen)});applyZoomFilter();}
+function saveMapView(){if(!state.siteBridge||!state.dataReceived)return;const center=state.mapReady?state.map.getCenter?.():null;window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_VIEW",view:{mode:state.mode,region:state.selectedRegion||"",collection:state.collectionFilter,center:center?[center.lng,center.lat]:null,zoom:state.mapReady?state.map.getZoom?.():null}},"*");}
 function renderModel(){
   renderRegions();renderModes();renderDirectory();
   if(state.searchOpen&&!state.browseOpen)renderSearchResults(el.networkSearch.value);
@@ -489,10 +500,12 @@ function renderModel(){
   applyFeatureStates();
   fitDefaultBounds(false);
 }
+function matchesCollection(h){return !state.collectionFilter||(h.isCollection&&h.tier.toUpperCase()===state.collectionFilter)||state.selectionType==="hotel"&&state.selectionId===h.id;}
+function applyZoomFilter(){if(!state.mapReady||typeof state.map.getZoom!=="function"||typeof state.map.setFilter!=="function")return;const zoom=state.map.getZoom(),filter=["any",["<=",["get","minZoom"],zoom],["==",["get","id"],state.selectionType==="destination"?state.selectionId:""]];for(const layer of ["sk-destinations","sk-destination-halo","sk-destination-labels"])state.map.setFilter(layer,filter);}
 function updateMapSources(){
   const {destinations,hotels,airports,routes}=state.model;
-  const destFeatures=destinations.filter(d=>d.mappable).map(d=>pointFeature(d,"destination",{name:d.name,country:d.country,region:d.region,derived:d.derived?1:0}));
-  const hotelFeatures=hotels.filter(h=>h.mappable).map(h=>pointFeature(h,"hotel",{name:h.name,destinationId:h.destinationId,area:h.area,country:h.country}));
+  const destFeatures=destinations.filter(d=>d.mappable).map(d=>pointFeature(d,"destination",{name:d.name,country:d.country,region:d.region,derived:d.derived?1:0,minZoom:d.minZoom||0}));
+  const hotelFeatures=hotels.filter(h=>h.mappable&&matchesCollection(h)).map(h=>pointFeature(h,"hotel",{name:h.name,destinationId:h.destinationId,area:h.area,country:h.country}));
   const airportFeatures=airports.filter(a=>a.mappable).map(a=>pointFeature(a,"airport",{name:a.name,iata:a.iata,city:a.city,country:a.country}));
   const routeFeatures=routes.filter(r=>r.mappable).map(r=>{
     const geometry=greatCircleGeometry(r.fromNode,r.toNode);
@@ -502,7 +515,7 @@ function updateMapSources(){
   state.map.getSource("sk-hotels")?.setData({type:"FeatureCollection",features:hotelFeatures});
   state.map.getSource("sk-airports")?.setData({type:"FeatureCollection",features:airportFeatures});
   state.map.getSource("sk-routes")?.setData({type:"FeatureCollection",features:routeFeatures});
-  logger("payload_counts",state.model.stats);
+  applyZoomFilter();logger("payload_counts",state.model.stats);
 }
 function renderRegions(){
   el.regionStrip.replaceChildren();
@@ -518,9 +531,11 @@ function renderRegions(){
   label.append(name,select);el.regionStrip.append(label);
 }
 function renderModes(){
-  const hasHotels=state.model.hotels.length>0;const hasAirlines=state.model.airlines.length>0&&state.model.routes.some(r=>r.airlineIds.length);
+  const hasHotels=state.model.hotels.length>0;const hasAirlines=state.model.routes.length>0;
   el.modeRail.querySelector('[data-mode="collection"]').hidden=!hasHotels;
   el.modeRail.querySelector('[data-mode="airlines"]').hidden=!hasAirlines;
+  el.modeRail.querySelector('[data-mode="airports"]').hidden=!state.model.airports.length;
+  const tiers=[...new Set(state.model.hotels.filter(h=>h.isCollection&&h.tier).map(h=>h.tier.toUpperCase()))].sort();el.mapCollectionSelect.replaceChildren(new Option("All hotels",""),...tiers.map(t=>new Option("SKANDI "+t,t)));if(!tiers.includes(state.collectionFilter))state.collectionFilter="";el.mapCollectionSelect.value=state.collectionFilter;el.mapCollectionFilter.hidden=state.mode!=="collection"||!tiers.length;
 }
 
 /* =========================================================
@@ -589,7 +604,7 @@ function showTooltip(type,id,point){
 function hideTooltip(){el.mapTooltip.classList.remove("visible")}
 function tooltipSecondary(type,obj){
   if(type==="destination")return [obj.country,countsForDestination(obj)].filter(Boolean).join(" · ");
-  if(type==="hotel")return ["SKANDI Collection",obj.area||obj.city].filter(Boolean).join(" · ");
+  if(type==="hotel")return [obj.isCollection?"SKANDI "+(obj.tier||"Collection"):"Hotel",obj.area||obj.city].filter(Boolean).join(" · ");
   if(type==="airport")return [obj.iata,obj.city,obj.country].filter(Boolean).join(" · ");
   if(type==="route")return [obj.fromId+" → "+obj.toId,airlineNames(obj.airlineIds).join(", ")].filter(Boolean).join(" · ");
   return "";
@@ -597,7 +612,7 @@ function tooltipSecondary(type,obj){
 function countsForDestination(dest){
   const hotelCount=state.model.hotels.filter(h=>h.destinationId===dest.id).length;
   const routeCount=state.model.routes.filter(r=>destinationTouchesRoute(dest,r)).length;
-  return [hotelCount?`${hotelCount} Collection ${hotelCount===1?"stay":"stays"}`:"",routeCount?`${routeCount} ${routeCount===1?"connection":"connections"}`:""].filter(Boolean).join(" · ");
+  return [hotelCount?`${hotelCount} ${hotelCount===1?"hotel":"hotels"}`:"",routeCount?`${routeCount} ${routeCount===1?"connection":"connections"}`:""].filter(Boolean).join(" · ");
 }
 
 /* =========================================================
@@ -618,7 +633,7 @@ function selectObject(type,id,options={}){
   if(options.history!==false&&state.selectedRegion&&obj.country&&obj.country!==state.selectedRegion&&obj.region!==state.selectedRegion){
     state.selectedRegion=null;renderRegions();
   }
-  renderSelection(obj,type);applyFeatureStates();syncModeButtons();
+  renderSelection(obj,type);if(state.mapReady)updateMapSources();applyFeatureStates();applyZoomFilter();syncModeButtons();
   if(options.focus)(IS_MOBILE()?el.mobileSheetContent:el.panelBody).querySelector(".panel-title")?.focus();
   if(options.camera!==false)focusSelection(type,obj);
   if(options.history!==false)writeDeepLink(type,obj);
@@ -628,7 +643,7 @@ function selectObject(type,id,options={}){
 function clearSelection({camera=false,history=true}={}){
   stopRouteAnimation();state.selectionType=null;state.selectionId=null;state.panelOpen=false;state.selectedAirlineId=state.mode==="airlines"?state.selectedAirlineId:null;
   el.detailPanel.classList.remove("open");el.detailPanel.setAttribute("aria-hidden","true");el.detailPanel.inert=true;el.mobileSheet.classList.remove("open");el.mobileSheet.setAttribute("aria-hidden","true");el.mobileSheet.inert=true;
-  applyFeatureStates();if(camera)fitDefaultBounds(true);if(history)clearDeepLink();
+  if(state.mapReady)updateMapSources();applyFeatureStates();applyZoomFilter();if(camera)fitDefaultBounds(true);if(history)clearDeepLink();
 }
 function applyFeatureStates(){
   renderOverview();
@@ -652,7 +667,7 @@ function applyFeatureStates(){
 
   const showPlaces=state.mode==="destinations"||state.mode==="explore"||selectedType==="destination";
   const showHotels=state.mode==="collection"||state.mode==="explore"||selectedType==="hotel";
-  const showAirports=state.mode==="airlines"||selectedType==="airport"||selectedType==="route";
+  const showAirports=state.mode==="airlines"||state.mode==="airports"||selectedType==="airport"||selectedType==="route";
   const showRoutes=state.mode==="airlines"||selectedType==="route";
   [
     [showPlaces,["sk-destinations","sk-destination-halo","sk-destination-labels"]],
@@ -669,14 +684,17 @@ function routeTouchesNode(route,node){const ids=[node.id,node.iata,node.icao].ma
 function routeHasAirline(route,airlineId){const airline=getObject("airline",airlineId);const keys=new Set([airlineId,airline?.id,airline?.iata,airline?.icao].map(v=>cleanString(v).toUpperCase()));return route.airlineIds.some(id=>keys.has(id.toUpperCase()))}
 function findDestinationForNode(node){if(!node)return null;if(state.model.destinations.includes(node))return node;return state.model.destinations.find(d=>d.airportIds.map(v=>v.toUpperCase()).includes(cleanString(node.iata||node.id).toUpperCase())||cleanString(d.name).toLowerCase()===cleanString(node.city).toLowerCase())||null}
 function setMode(mode,track=true){
-  if(!["explore","destinations","collection","airlines"].includes(mode))return;
+  if(!["explore","destinations","collection","airports","airlines"].includes(mode))return;
   if(mode==="collection"&&!state.model.hotels.length)return;
-  if(mode==="airlines"&&!(state.model.airlines.length&&state.model.routes.length))return;
+  if(mode==="airlines"&&!state.model.routes.length)return;
+  if(mode==="airports"&&!state.model.airports.length)return;
   if(state.panelOpen)clearSelection({history:true});
   state.mode=mode;
+  if(mode!=="collection")state.collectionFilter="";
   state.selectedAirlineId=null;
+  renderModes();if(state.mapReady)updateMapSources();
   syncModeButtons();applyFeatureStates();fitDefaultBounds(true);
-  if(track)analytics("network_mode_change",{mode});
+  if(track){saveMapView();analytics("network_mode_change",{mode});}
 }
 function syncModeButtons(){
   el.modeRail.querySelectorAll("[data-mode]").forEach(button=>{
@@ -687,7 +705,7 @@ function syncModeButtons(){
 function setRegion(region){
   if(state.panelOpen)clearSelection({history:true});
   state.selectedRegion=region;applyFeatureStates();fitDefaultBounds(true);
-  analytics("network_region_change",{region:region||"all"});
+  saveMapView();analytics("network_region_change",{region:region||"all"});
 }
 function focusSelection(type,obj){
   if(!obj)return;
@@ -716,8 +734,8 @@ function fitBoundsFor(items,animate=false,options={}){
   if(bounds&&!bounds.isEmpty?.())state.map.fitBounds(bounds,{padding,maxZoom:6.3,duration:animate?cameraDuration(options.duration||760):0});
 }
 function fitDefaultBounds(animate=true){
-  const {destinations,hotels,routes}=state.model;
-  const items=state.mode==="collection"?hotels:state.mode==="airlines"?routes.flatMap(r=>[r.fromNode,r.toNode].filter(Boolean)):destinations;
+  const {destinations,hotels,routes,airports}=state.model;
+  const items=state.mode==="collection"?hotels.filter(matchesCollection):state.mode==="airports"?airports:state.mode==="airlines"?routes.flatMap(r=>[r.fromNode,r.toNode].filter(Boolean)):destinations;
   const region=state.selectedRegion,scope=items.filter(item=>item.mappable&&(!region||item.region===region||item.country===region));
   if(scope.length||state.fallback)fitBoundsFor(scope,animate);
   else if(state.mapReady)state.map.jumpTo({center:[12,45],zoom:2,padding:panelPadding()});
@@ -743,7 +761,7 @@ function renderSelection(obj,type){
 }
 function buildPanelFragment(obj,type){
   const frag=document.createDocumentFragment();
-  const context={destination:obj.country,hotel:"SKANDI Collection",airport:"Airport",airline:"Partner airline",route:"Partner route"}[type];
+  const context={destination:obj.country,hotel:obj.isCollection?"SKANDI "+(obj.tier||"Collection"):"Hotel",airport:"Airport",airline:"Partner airline",route:"Partner route"}[type];
   if(context){const label=document.createElement("div");label.className="panel-eyebrow";label.textContent=context;frag.append(label)}
   const title=document.createElement("h2");title.className="panel-title";title.tabIndex=-1;title.textContent=panelTitle(type,obj);frag.append(title);
   const metaText=panelMeta(type,obj);
@@ -789,13 +807,13 @@ function panelMeta(type,obj){
   return unique(details[type]||[]).join(" · ");
 }
 function panelRelated(type,obj){
-  if(type==="destination")return [...airportsForDestination(obj).map(a=>({type:"airport",id:a.id,label:`${a.iata} · ${a.city||a.name}`,meta:"Airport"})),...state.model.hotels.filter(h=>h.destinationId===obj.id).map(h=>({type:"hotel",id:h.id,label:h.name,meta:"Collection"})),...state.model.routes.filter(r=>destinationTouchesRoute(obj,r)).map(r=>({type:"route",id:r.id,label:routeTitle(r),meta:airlineNames(r.airlineIds).slice(0,2).join(", ")||"Connection"}))];
+  if(type==="destination")return [...airportsForDestination(obj).map(a=>({type:"airport",id:a.id,label:`${a.iata} · ${a.city||a.name}`,meta:"Airport"})),...state.model.hotels.filter(h=>h.destinationId===obj.id).map(h=>({type:"hotel",id:h.id,label:h.name,meta:h.isCollection?"Collection":"Hotel"})),...state.model.routes.filter(r=>destinationTouchesRoute(obj,r)).map(r=>({type:"route",id:r.id,label:routeTitle(r),meta:airlineNames(r.airlineIds).slice(0,2).join(", ")||"Connection"}))];
   if(type==="airport")return state.model.routes.filter(r=>routeTouchesNode(r,obj)).map(r=>({type:"route",id:r.id,label:routeTitle(r),meta:airlineNames(r.airlineIds).slice(0,2).join(", ")||"Connection"}));
   if(type==="airline")return state.model.routes.filter(r=>routeHasAirline(r,obj.id)).map(r=>({type:"route",id:r.id,label:routeTitle(r),meta:"Connection"}));
-  if(type==="route")return collectionAtRouteDestination(obj).map(h=>({type:"hotel",id:h.id,label:h.name,meta:"Collection"}));
+  if(type==="route")return collectionAtRouteDestination(obj).map(h=>({type:"hotel",id:h.id,label:h.name,meta:h.isCollection?"Collection":"Hotel"}));
   return [];
 }
-function relatedTitle(type){return {destination:"In this destination",airport:"Published connections",airline:"Airline network",route:"Collection at destination"}[type]||"Related"}
+function relatedTitle(type){return {destination:"In this destination",airport:"Published connections",airline:"Airline network",route:"Hotels at destination"}[type]||"Related"}
 function panelActions(type,obj){
   const actions=[];
   if(type==="destination"){
@@ -828,7 +846,7 @@ function loadImage(img,url){
   img.onerror=()=>{img.hidden=true};
   img.src=url;
 }
-function selectionAnnouncement(obj,type){if(type==="destination")return `${obj.name} selected. ${countsForDestination(obj)||"Destination details available."}`;if(type==="hotel")return `${obj.name} selected. SKANDI Collection stay.`;if(type==="airport")return `${obj.iata||obj.name} selected. Airport details available.`;if(type==="airline")return `${obj.name} selected. Partner airline network highlighted.`;if(type==="route")return `${routeTitle(obj)} selected. Journey details available.`;return "Selection updated."}
+function selectionAnnouncement(obj,type){if(type==="destination")return `${obj.name} selected. ${countsForDestination(obj)||"Destination details available."}`;if(type==="hotel")return `${obj.name} selected. ${obj.isCollection?"SKANDI Collection stay":"Hotel"}.`;if(type==="airport")return `${obj.iata||obj.name} selected. Airport details available.`;if(type==="airline")return `${obj.name} selected. Partner airline network highlighted.`;if(type==="route")return `${routeTitle(obj)} selected. Journey details available.`;return "Selection updated."}
 function routeTitle(route){const from=route.fromNode?.city||route.fromNode?.name||route.fromId;const to=route.toNode?.city||route.toNode?.name||route.toId;return `${from} to ${to}`}
 function airlineNames(ids){return unique(ids.map(id=>getObject("airline",id)?.name||getObject("airline",id)?.iata||id))}
 function airportsForDestination(dest){return state.model.airports.filter(a=>a.destinationIds.includes(dest.id)||dest.airportIds.map(v=>v.toUpperCase()).includes((a.iata||a.id).toUpperCase())||cleanString(a.city).toLowerCase()===cleanString(dest.name).toLowerCase())}
@@ -883,7 +901,7 @@ function renderSearchResults(query=""){
   const hierarchy=state.model.inventoryHierarchy||[];
   const groups=[
     ["destination","Places",state.model.destinations,item=>[item.name,item.country,item.region,item.iata,item.slug]],
-    ["collection","Collection hotels",state.model.hotels,item=>[item.name,item.city,item.country,item.area]],
+    ["collection","Hotels",state.model.hotels,item=>[item.name,item.city,item.country,item.area]],
     ["hotel","Hotels",hierarchy.filter(row=>row.path&&row.type==="HOTEL"&&!state.model.hotels.some(h=>h.detailPath===row.path||h.id===row.id)),item=>[item.name,...(item.parentNames||[])]],
     ["geography","Countries and areas",hierarchy.filter(row=>row.path&&["COUNTRY","STATE","REGION","CITY","AREA"].includes(row.type)),item=>[item.name,...(item.parentNames||[])]],
     ["airport","Airports",state.model.airports,item=>[item.iata,item.icao,item.name,item.city,item.country]],
@@ -912,7 +930,7 @@ function buildSearchResult(type,item){
   const copy=document.createElement("span");copy.className="result-copy";
   const name=document.createElement("strong");name.textContent=type==="route"?routeTitle(item):item.name||item.iata;
   const sub=document.createElement("span");sub.textContent=searchSecondary(type,item);
-  const kind=document.createElement("span");kind.className="result-type";kind.textContent=placeType(type==="geography"?item.type.toLowerCase():type);
+  const kind=document.createElement("span");kind.className="result-type";kind.textContent=placeType(type==="geography"?item.type.toLowerCase():type==="collection"&&!item.isCollection?"hotel":type);
   copy.append(name,sub);button.append(copy,kind);
   button.addEventListener("click",()=>{
     closeSearch();
@@ -1004,6 +1022,7 @@ function renderDirectory(){
    ========================================================= */
 function navigate(url,context={}){
   const safe=safeUrl(url);if(!safe)return;
+  saveMapView();
   analytics("network_navigation",context);
   if(!state.siteBridge || window.parent===window || /^https?:\/\//i.test(safe)){
     window.open(new URL(safe,"https://www.skanditravels.com").href,"_top");
@@ -1109,10 +1128,13 @@ function applyPayload(payload){
     if(payload.paths){paths={...paths,...payload.paths};state.siteBridge=true;}
     if(payload.selection)state.linkedSelection=payload.selection;
     const previousSelection={type:state.selectionType,id:state.selectionId};state.model=normalizePayload(payload);state.dataReceived=true;
+    if(!state.restoredView){state.restoredView=true;const view=payload.mapView;if(view){if(["destinations","collection","airports","airlines","explore"].includes(view.mode))state.mode=view.mode;if(state.model.regions.includes(view.region))state.selectedRegion=view.region;state.collectionFilter=view.collection||"";state.pendingView=view;}}
+    syncModeButtons();
     renderModel();
     setStatus(state.mapReady||state.fallback?"":state.mapFailed?"Map unavailable. Search or browse places to continue.":"Loading map…");
     if(previousSelection.id&&getObject(previousSelection.type,previousSelection.id))selectObject(previousSelection.type,previousSelection.id,{camera:false,history:false});else if(previousSelection.id)clearSelection({camera:false,history:false});
     else applyDeepLink(state.linkedSelection);
+    restoreCamera();
     analytics("network_view",state.model.stats);
   }catch(error){logger("payload_render_failed",{message:error.message});setStatus("We couldn't load the network right now.",{tone:"error",retry:true})}
 }
@@ -1143,6 +1165,7 @@ window.addEventListener("message",event=>{
    ========================================================= */
 document.addEventListener("DOMContentLoaded",()=>{
   cacheElements();
+  el.mapCollectionSelect.addEventListener("change",()=>{state.collectionFilter=el.mapCollectionSelect.value;if(state.panelOpen)clearSelection({history:true});if(state.mapReady)updateMapSources();applyFeatureStates();fitDefaultBounds(true);saveMapView();});
   el.modeRail.addEventListener("click",event=>{const button=event.target.closest("[data-mode]");if(button)setMode(button.dataset.mode)});
   el.searchOpen.addEventListener("click",()=>openSearch());
   el.browseOpen.addEventListener("click",()=>openSearch(true));
@@ -1179,7 +1202,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     else state.map?.zoomOut({duration:cameraDuration(220)});
   });
   el.resetMap.addEventListener("click",()=>{
-    state.selectedRegion=null;state.selectedAirlineId=null;state.mode="destinations";
+    state.selectedRegion=null;state.selectedAirlineId=null;state.collectionFilter="";state.mode="destinations";renderModes();
     clearSelection();syncModeButtons();renderRegions();fitDefaultBounds(true);
   });
   el.mapRetry.addEventListener("click",requestRefresh);
@@ -1196,6 +1219,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   setTimeout(()=>{if(!state.dataReceived)setStatus("Places couldn’t load. Try again.",{tone:"error",retry:true})},16000);
 });
 window.addEventListener("pagehide",event=>{
+  saveMapView();
   if(event.persisted)return;
   clearTimeout(state.mapStartTimer);
   stopRouteAnimation();state.resizeObserver?.disconnect();state.fallback?.destroy();

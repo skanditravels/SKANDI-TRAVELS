@@ -1,4 +1,5 @@
 import wixLocation from "wix-location-frontend";
+import { session } from "wix-storage";
 import { getPublicNetworkMapData } from "backend/SKANDI_CORE/networkMap.web";
 import { APP_ROUTES, SITE_MAP, isSafeInternalRoute } from "public/siteMap";
 
@@ -7,6 +8,17 @@ const HTML_SOURCE = "SKANDI_PUBLIC_NETWORK_MAP";
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
 const TYPES = ["destination", "hotel", "airport", "airline", "route"];
 
+const MAP_VIEW_KEY="SKANDI_ATLAS_VIEW";
+function validMapView(raw={}){
+  if(!raw||typeof raw!=="object")return null;
+  const mode=["destinations","collection","airports","airlines","explore"].includes(raw.mode)?raw.mode:"destinations";
+  const region=typeof raw.region==="string"?raw.region.slice(0,120):"";
+  const collection=["SELECT","SIGNATURE","EXCELSIOR"].includes(raw.collection)?raw.collection:"";
+  const center=Array.isArray(raw.center)&&raw.center.length===2&&raw.center.every(v=>typeof v==="number"&&Number.isFinite(v))&&Math.abs(raw.center[0])<=180&&Math.abs(raw.center[1])<=85.05?raw.center:null;
+  const zoom=typeof raw.zoom==="number"&&Number.isFinite(raw.zoom)&&raw.zoom>=1.25&&raw.zoom<=13?raw.zoom:null;
+  return {mode,region,collection,center,zoom};
+}
+function readMapView(){try{return validMapView(JSON.parse(session.getItem(MAP_VIEW_KEY)||"null"));}catch(_){return null;}}
 function selection(query = {}) {
   const [type, ...parts] = String(query.pin || "").split(":");
   const id=parts.join(":");
@@ -39,6 +51,7 @@ $w.onReady(function () {
       send("SKANDI_MAP_DATA", {
         ...mapData,
         selection:selection(wixLocation.query),
+        mapView:readMapView(),
         paths:{ atlas:SITE_MAP.destinations, explore:APP_ROUTES.country, hotels:APP_ROUTES.hotelList, booking:APP_ROUTES.bookingFlow }
       });
     } catch (error) {
@@ -51,6 +64,7 @@ $w.onReady(function () {
     const message = event.data || {};
     if (message.source !== HTML_SOURCE) return;
     if (message.type === "SKANDI_MAP_READY" || message.type === "SKANDI_MAP_REFRESH") await sendMapData();
+    if(message.type==="SKANDI_MAP_VIEW"){const view=validMapView(message.view);if(view)try{session.setItem(MAP_VIEW_KEY,JSON.stringify(view));}catch(_){}return;}
     if (message.type === "SKANDI_MAP_STATE") {
       const { type, id } = message.state || {};
       if (TYPES.includes(type) && typeof id === "string" && /^[a-z0-9_:-]{1,160}$/i.test(id)) {

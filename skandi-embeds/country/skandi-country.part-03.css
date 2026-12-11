@@ -14,3 +14,5 @@ button:disabled{cursor:default;opacity:.55}
 .country-airport-card h3 { font-size: 1rem; margin: 0; }
 .country-airport-card p { margin: 4px 0 12px; color: var(--sj-muted); }
 .country-airport-card .sj-button { width: fit-content; }
+
+.country-module-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.country-module-heading .sj-heading{margin:0}.country-product-card{overflow:hidden;display:flex;flex-direction:column}.country-product-card .region-content{flex:1;display:flex;flex-direction:column;align-items:flex-start;padding:14px;gap:8px}.country-product-card h3,.country-product-card p{margin:0}.country-product-card .sj-button{margin-top:auto}.country-product-card .sj-card-img{height:clamp(140px,18vw,200px)}

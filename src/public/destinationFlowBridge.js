@@ -1,6 +1,7 @@
 // /src/public/destinationFlowBridge.js
 // Canonical Wix bridge for the merged explorer and the existing standalone entry pages.
 import wixLocation from "wix-location-frontend";
+import { local } from "wix-storage";
 import { getDestinationFlowCatalog } from "backend/SKANDI_CORE/destinationFlow.web";
 import { createDestinationContent } from "public/destinationContent";
 import { startBookingSearch } from "public/bookingSearch";
@@ -27,11 +28,19 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
   let hotelRouteKey=JSON.stringify(flowState);
   const bound = new Set(), jobs = new Map();
   const content = createDestinationContent(()=>catalog,()=>flowState,LANGUAGES);
+  function searchCriteria(query={}) {
+    const q=obj(query),date=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||""))?String(value):"",number=(v,min,max,fallback)=>Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):fallback;
+    const ages=typeof q.childAges==="string"&&q.childAges!==""?q.childAges.split(",").slice(0,8).map(Number).filter(age=>Number.isInteger(age)&&age>=0&&age<=17):[];
+    return {checkInDate:date(q.checkIn),checkOutDate:date(q.checkOut),adults:number(q.adults,1,9,2),rooms:number(q.rooms,1,9,1),childAges:ages};
+  }
+  const RECENT_HOTELS="SKANDI_RECENT_HOTEL_IDS";
+  function recentHotels(){try{const values=JSON.parse(local.getItem(RECENT_HOTELS)||"[]");return Array.isArray(values)?values.filter(id=>typeof id==="string"&&id.length<=160).slice(0,8):[];}catch(_){return [];}}
+  function rememberHotel(id){try{local.setItem(RECENT_HOTELS,JSON.stringify([id,...recentHotels().filter(v=>v!==id)].slice(0,8)));}catch(_){}}
   function initialState(query=hotelRouteQuery??wixLocation.query) {
     const q = obj(query);
     const state = {countrySlug:slug(q.country),stateSlug:slug(q.state),regionSlug:slug(q.region),destinationSlug:slug(q.destination),citySlug:slug(q.city),areaSlug:slug(q.area),hotelSlug:slug(q.hotel),hotelId:clean(q.hotelId,160)};
     const level = q.view === "hotel" || state.hotelSlug || state.hotelId ? "hotel" : q.view === "hotels" ? "hotels" : state.areaSlug ? "area" : (state.citySlug||state.destinationSlug) ? "destination" : state.countrySlug ? "country" : entry;
-    return {...state,level};
+    return {...state,level,criteria:searchCriteria(q),filters:{collection:clean(q.collection,60),stayType:clean(q.stayType,160)}};
   }
   function post(type,payload={},requestId="",flowEpoch="") { html?.postMessage({source:PARENT,type,payload,requestId,flowEpoch,timestamp:new Date().toISOString()}); }
   function refreshHotelRoute(query) {
@@ -138,13 +147,17 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
           const c=context(p);
           const scope=geographicScope(c);
           const page=content.hotelListPage(c.countrySlug,c.destinationSlug,c.areaSlug,settings.language,c.regionSlug,c.stateSlug,c.citySlug);
+          page.searchCriteria=initialState().criteria;
+          page.initialFilters=initialState().filters;
+          page.recentHotelIds=recentHotels().filter(id=>page.previewHotels.some(h=>h.id===id));
           if(scope&&setPageSeo)void setPageSeo(content.pageSeo(scope,settings.language,"hotels")).catch(error=>console.warn("[Hotel list metadata]",error?.message));
           if(scope?.entityType==="COUNTRY")page.arrivalAirports=arrivals(scope);
           type="HOTEL_SEARCH_PAGE_RESULT";result={page};
         } else if(kind==="hotel") {
           const record=recordFor(kind,p);
           if(setPageSeo)void setPageSeo(content.pageSeo(record,settings.language,"hotel")).catch(error=>console.warn("[Hotel metadata]",error?.message));
-          type="HOTEL_DETAIL_DATA";result={page:content.hotelPage(record,settings.language,obj(p.query))};
+          rememberHotel(record.id);
+          type="HOTEL_DETAIL_DATA";result={page:{...content.hotelPage(record,settings.language,obj(p.query)),searchCriteria:initialState().criteria}};
         }
         job.type=type;job.result={...result,settings:{...settings},routes:{...SITE_MAP,...APP_ROUTES},source:"SUPABASE_PUBLIC_INVENTORY"};
         post(type,job.result,job.id,job.flowEpoch);
@@ -154,6 +167,8 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
   async function search(kind,m) {
     await ensureCatalog();const p=obj(m.payload),raw=obj(p.search||p.searchContext||p.offer?.searchContext),c=context(p);
     if(embedId&&kind==="hotels"&&p.hotelId)kind="hotel";
+    // A scoped search without a property is a location search, not a guessed hotel.
+    if(kind==="hotels"&&!p.hotelId){const scope=geographicScope(c);if(scope&&scope.entityType!=="COUNTRY"&&!content.airportFor(scope)){const d=scope.details||{};if(d.latitude==null||d.longitude==null||d.latitude===""||d.longitude===""||!Number.isFinite(Number(d.latitude))||!Number.isFinite(Number(d.longitude))||Math.abs(Number(d.latitude))>90||Math.abs(Number(d.longitude))>180||(!Number(d.latitude)&&!Number(d.longitude)))throw fail("HOTEL_LOCATION_REQUIRED","Choose a destination with a published location.");}}
     let scope=kind==="hotels"?geographicScope(c):recordFor(kind,p);
     if(kind==="hotels"&&(!scope||scope.entityType==="COUNTRY")){
       const arrival=scope&&arrivals(scope).find(a=>a.iata===clean(raw.destinationIata,3).toUpperCase());
@@ -168,6 +183,7 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
     }
     const hotelOnly=kind==="hotel"||kind==="hotels";
     search={...search,tripType:hotelOnly?"hotelOnly":"package",productType:hotelOnly?"hotel":"holiday",...settings,locale:settings.language};
+    if(kind==="hotels"&&scope&&!search.destination)search.destination=clean(scope.name,160);
     if(hotelOnly){const d=scope?.details||{},lat=d.latitude,lon=d.longitude;if(lat!==null&&lat!==undefined&&lat!==""&&lon!==null&&lon!==undefined&&lon!==""&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180)search.location={latitude:Number(lat),longitude:Number(lon),label:scope.name};}
     if(kind==="hotel") {
       if(embedId&&c.hotelId&&p.hotelId&&c.hotelId!==p.hotelId)throw fail("HOTEL_NOT_FOUND","Select a published hotel.");
