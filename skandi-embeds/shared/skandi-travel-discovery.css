@@ -74,3 +74,6 @@
 .sj-page .sj-hero { background: linear-gradient(115deg, #fff, #f2f7fb); border-top: 2px solid #7cb4c6; }
 .sj-page .sj-button.primary { background: linear-gradient(120deg, #16466a, #082747); }
 .sj-page .sj-controls { scrollbar-width: thin; }
+
+/* One shared discovery identity across Explore, Hotels and Hotel List. */
+.sj-page{--sj-navy:#1d2244;--sj-ink:#203652;--sj-muted:#506677;--sj-accent:#176e77;--sj-line:#dbe5e8;--sj-paper:#f7f8f7}.sj-page .sj-button.primary{background:#1d2244;border-color:#1d2244}.sj-page .sj-button.primary:hover{background:#2c4060}.sj-page .sj-hero{border-top:2px solid #7bb8be}.sj-page .sj-controls button[aria-pressed="true"]{background:#1d2244;border-color:#1d2244}
