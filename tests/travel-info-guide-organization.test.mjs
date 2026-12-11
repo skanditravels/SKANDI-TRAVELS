@@ -461,3 +461,32 @@ test('compact landing keeps the directory ahead of journey stages and all travel
   assert.equal(get('#tiTripToggle').getAttribute('aria-expanded'),'false');
   assert.deepEqual(errors,[]);
 });
+
+test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch and fallback behavior',t=>{
+  const {get,open,receive,messages,errors}=setup(t,{airports:[{id:'JFK',iata:'JFK',title:'John F Kennedy',timezone:'America/New_York'}]});
+  open('airports','John F Kennedy');
+  get('[data-airport-tab="flight-info"]').click();
+  const request=messages.at(-1);
+  assert.notEqual(request.payload.includeBoth,true);
+  const scheduled=new Date(Date.now()+7200000).toISOString();
+  receive('TRAVEL_INFO_AIRPORT_FLIGHTS_RESULT',{
+    requestId:request.payload.requestId,meta:{provider:'airlabs'},
+    items:[{id:'DL100',flightIata:'DL100',airlineIata:'DL',airlineName:'Delta Air Lines',status:'scheduled',
+      airlineBrandfetchLogoUrl:'https://cdn.brandfetch.io/delta.com/w/240/h/80/theme/light/fallback/404/type/logo?c=test',
+      airlineLogoUrl:'https://inventory.example/delta.svg',departure:{scheduled,scheduledLocal:'14:00',terminal:'4',gate:'B1'},arrival:{iata:'LHR',city:'London'}}]
+  });
+  const board=get('.flight-board-shell.airport-fids-screen');
+  assert.ok(board);assert.equal(board.dataset.fidsDirection,'departures');
+  assert.deepEqual(Array.from(board.querySelectorAll('.board-columns [role="columnheader"]'),c=>c.textContent),['Time','To','Airline','Flight','Codeshare','Terminal','Remarks','Gate']);
+  assert.equal(get('[data-ti-future-flights]'),null);
+  const mark=get('.fids-carrier-mark'),img=mark.querySelector('img');
+  assert.match(img.src,/cdn\.brandfetch\.io\/delta\.com/);
+  assert.equal(img.getAttribute('referrerpolicy'),'origin');
+  img.dispatchEvent(new board.ownerDocument.defaultView.Event('error'));
+  assert.equal(img.src,'https://inventory.example/delta.svg');
+  img.dispatchEvent(new board.ownerDocument.defaultView.Event('error'));
+  assert.match(img.src,/static\.wixstatic\.com/);
+  img.dispatchEvent(new board.ownerDocument.defaultView.Event('error'));
+  assert.equal(mark.querySelector('.fids-logo-fallback').hidden,false);
+  assert.deepEqual(errors,[]);
+});
