@@ -189,20 +189,17 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 return local.toISOString().slice(0, 10);
             }
 
+            // Provider contract still carries a service date, calculated automatically.
+            function currentBoardDate(code = resolveAirportField("airport")) {
+                return airportFids.iata(code) ? airportFids.dateInSweden() : isoDate(new Date());
+            }
+
             function setDateLimits() {
-                const swedavia = currentMode === "airport" && airportFids.iata(resolveAirportField("airport"));
-                const today = swedavia ? airportFids.dateInSweden() : isoDate(new Date());
-                const date = el("date");
-                date.min = today;
-                date.max = swedavia ? airportFids.daysFrom(today, 90) : today;
-                date.disabled = !swedavia;
-                if (!date.value || date.value < date.min || date.value > date.max) date.value = today;
-                el("dateHint").textContent = swedavia ? "Choose a date up to 90 days ahead, then select Show board." : `Current schedule · ${today}`;
-                if (el("dateWindow")) el("dateWindow").textContent = date.value;
+                if (el("screenDate")) el("screenDate").textContent = currentBoardDate();
             }
 
             function setMode(mode = "airport") {
-                currentMode = ["airport", "flight", "route"].includes(mode) ? mode : "airport";
+                currentMode = "airport";
                 document.querySelectorAll("[data-lookup-mode]").forEach(button => {
                     const active = button.dataset.lookupMode === currentMode;
                     button.classList.toggle("active", active);
@@ -228,7 +225,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 if (el("screenPrimaryLabel")) el("screenPrimaryLabel").textContent = currentMode === "airport" ? "AIRPORT" : currentMode === "flight" ? "FLIGHT" : "ROUTE";
                 if (el("resultScopeLabel")) el("resultScopeLabel").textContent = currentMode === "airport" ? "Airport view" : currentMode === "flight" ? "Flight view" : "Route view";
                 const meta = currentMode === "airport" ?
-                    "Select an airport to load departures or arrivals and unlock its airport guide." :
+                    "Select an airport to view current departures or arrivals." :
                     currentMode === "flight" ?
                     "Enter an airline flight number to check the latest returned status for the selected date." :
                     "Enter at least an origin or destination airport to review flights on that route.";
@@ -348,44 +345,19 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 host.querySelectorAll("[data-airport-index]").forEach(button => button.addEventListener("click", () => {
                     const item = matches[Number(button.dataset.airportIndex)];
                     selectAirport(item, {
-                        searchNow: false,
+                        searchNow: fieldId === "airport",
                         fieldId
                     });
                 }));
             }
 
             function values() {
-                const base = {
-                    mode: currentMode,
-                    date: el("date").value,
-                    clientToday: isoDate(new Date()),
-                    boardType: el("boardType").value
-                };
-                if (currentMode === "airport") return {
-                    ...base,
-                    airport: resolveAirportField("airport")
-                };
-                if (currentMode === "flight") return {
-                    ...base,
-                    flightNumber: String(el("flightNumber")?.value || "").trim().toUpperCase().replace(/\s+/g, "")
-                };
-                return {
-                    ...base,
-                    from: resolveAirportField("from"),
-                    to: resolveAirportField("to")
-                };
+                const airport = resolveAirportField("airport");
+                return {mode:"airport",airport,date:currentBoardDate(airport),clientToday:isoDate(new Date()),boardType:el("boardType").value};
             }
 
             function validate(v) {
-                if (!v.date) return "Please select a travel date.";
-                const selected = new Date(v.date + "T12:00:00");
-                const min = new Date(el("date").min + "T00:00:00");
-                const max = new Date(el("date").max + "T23:59:59");
-                if (selected < min || selected > max) return "That date is outside the available search window.";
-                if (v.mode === "airport" && !v.airport) return "Select an airport from the list or enter a valid IATA code.";
-                if (v.mode === "flight" && !v.flightNumber) return "Enter a flight number, for example SK904.";
-                if (v.mode === "route" && !v.from && !v.to) return "Enter at least a From or To airport.";
-                return "";
+                return v.airport ? "" : "Select an airport from the list or enter a valid IATA code.";
             }
 
             function setNotice(message, isError) {
@@ -487,7 +459,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 setStatusLabels("Update failed", "");
             }
 
-            function search() {
+            function search({force = false} = {}) {
                 setDateLimits();
                 const v = values();
                 const error = validate(v);
@@ -526,13 +498,14 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 el("querySummary").textContent = describeQuery(v);
                 el("screenAirport").textContent = v.mode === "airport" ? v.airport : v.mode === "flight" ? v.flightNumber : `${v.from || "ANY"}→${v.to || "ANY"}`;
                 el("screenDate").textContent = v.date;
-                const snapshot = v.mode === "airport" && airportSnapshots.get(airportSnapshotKey(v));
+                const snapshot = !force && v.mode === "airport" && airportSnapshots.get(airportSnapshotKey(v));
                 if (snapshot && !snapshot.error) {
                     pendingQuery = null;
                     pendingSearch = "";
                     renderAirportSnapshot(snapshot);
                     return;
                 }
+                if(force){airportSnapshots.delete(airportSnapshotKey(v,"departures"));airportSnapshots.delete(airportSnapshotKey(v,"arrivals"));}
                 setBoardBusy(true);
                 el("hardwareCasing")?.classList.add("is-searching");
                 el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "true");
@@ -716,7 +689,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             function describeQuery(v) {
                 if (v.mode === "flight") return `${v.flightNumber||"FLIGHT"} · ${v.date||""}`;
                 if (v.mode === "route") return `${v.from||"ANY"} → ${v.to||"ANY"} · ${v.date||""}`;
-                return `${v.airport||"AIRPORT"} · ${(v.boardType||"departures").toUpperCase()} · ${v.date||""}`;
+                return `${v.airport||"AIRPORT"} · ${(v.boardType||"departures").toUpperCase()}`;
             }
 
             function setBoardMessage(title, note = "", statusClass = "", radar = false) {
@@ -730,7 +703,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function renderIdleBoard() {
-                setBoardMessage("FLIGHT INFORMATION", "Choose an airport and select Show board.", "flap-ok");
+                setBoardMessage("FLIGHT INFORMATION", "Select an airport to load the current board.", "flap-ok");
                 if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
             }
 
@@ -935,7 +908,7 @@ function render(items, meta) {
 
             function contextKey(iata, searchValues = {}) {
                 const code = cleanIata(iata);
-                const date = searchValues.date || el("date")?.value || "";
+                const date = searchValues.date || currentBoardDate();
                 const boardType = searchValues.boardType || el("boardType")?.value || "departures";
                 return `${code}|${date}|${boardType}`;
             }
@@ -963,7 +936,7 @@ function render(items, meta) {
                 document.body.classList.add("has-airport-selection");
                 post("FLIGHT_STATUS_AIRPORT_CONTEXT_REQUEST", {
                     iata: code,
-                    date: searchValues.date || el("date")?.value || "",
+                    date: searchValues.date || currentBoardDate(),
                     boardType: searchValues.boardType || el("boardType")?.value || "departures",
                     language: "EN",
                     requestSerial: serial,
@@ -1314,10 +1287,6 @@ function render(items, meta) {
                     setSelectedIata("airport", airport);
                     el("boardType").value = query.boardType === "arrivals" ? "arrivals" : "departures";
                     setDateLimits();
-                    if (!el("date").disabled) {
-                        const date = query.upcoming ? airportFids.daysFrom(airportFids.dateInSweden(), 1) : query.date;
-                        if (date && date >= el("date").min && date <= el("date").max) el("date").value = date;
-                    }
                     search();
                     return;
                 }
@@ -1360,7 +1329,7 @@ function render(items, meta) {
                 const actions = el("flightBoardActions");
                 const toggles = el("airportBoardToggle");
                 actions.hidden = !screen;
-                if (screen && toggles.parentElement !== actions) actions.append(toggles);
+                // Direction controls remain beside the airport selector inside the FIDS module.
                 if (!screen && toggles.parentElement === actions) el("boardType").before(toggles);
                 toggles.hidden = currentMode !== "airport";
                 const labels = currentMode==="airport" ? localLabels : {
@@ -1476,7 +1445,7 @@ function render(items, meta) {
                     setBoardBusy(false);
                     el("hardwareCasing")?.classList.remove("is-searching");
                     el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
-                    setBoardMessage("FLIGHT INFORMATION", currentMode === "airport" ? "Choose an airport and select Show board." : currentMode === "flight" ? "Enter a flight number and date." : "Enter a route and date.", "flap-ok");
+                    setBoardMessage("FLIGHT INFORMATION", currentMode === "airport" ? "Select an airport to load the current board." : currentMode === "flight" ? "Enter a flight number and date." : "Enter a route and date.", "flap-ok");
                     setStatusLabels("", "");
                     el("screenAirport").textContent = "---";
                     activeAirportContext = null;
@@ -1505,7 +1474,7 @@ function render(items, meta) {
             });
 
             el("boardType").addEventListener("change", updateBoardType);
-            el("searchBtn").addEventListener("click", search);
+            el("searchBtn").addEventListener("click", () => search({force:true}));
             el("clearBtn").addEventListener("click", function() {
                 clearRequestTimeouts();
                 contextRequestSerial++;
@@ -1522,12 +1491,12 @@ function render(items, meta) {
                 setBoardBusy(false);
                 el("hardwareCasing")?.classList.remove("is-searching");
                 el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
-                setBoardMessage("FLIGHT INFORMATION", currentMode === "airport" ? "Choose an airport and select Show board." : currentMode === "flight" ? "Enter a flight number and date." : "Enter a route and date.", "flap-ok");
+                setBoardMessage("FLIGHT INFORMATION", currentMode === "airport" ? "Select an airport to load the current board." : currentMode === "flight" ? "Enter a flight number and date." : "Enter a route and date.", "flap-ok");
                 setNotice("");
                 setStatusLabels("", "");
                 el("querySummary").textContent = currentMode === "airport" ? "Select an airport to load the board" : currentMode === "flight" ? "Enter a flight number" : "Enter a route";
                 el("screenAirport").textContent = "---";
-                el("screenDate").textContent = el("date").value || "---";
+                el("screenDate").textContent = currentBoardDate();
                 activeAirportContext = null;
                 pendingContext = null;
                 airportTimezone = "UTC";
@@ -1581,7 +1550,7 @@ function render(items, meta) {
                             if (item) {
                                 event.preventDefault();
                                 selectAirport(item, {
-                                    searchNow: false,
+                                    searchNow: fieldId === "airport",
                                     fieldId
                                 });
                                 return
@@ -1601,20 +1570,16 @@ function render(items, meta) {
                 passive: true
             });
 
-            el("date").addEventListener("change", () => {
-                if (el("dateWindow")) el("dateWindow").textContent = el("date").value;
-            });
-
             setDateLimits();
             setMode("airport");
             setContextState("welcome");
             updateBoardType();
             updateClock();
-            if (el("screenDate")) el("screenDate").textContent = el("date").value || "---";
+            if (el("screenDate")) el("screenDate").textContent = currentBoardDate();
             clockTimer = window.setInterval(updateClock, 1000);
             installPointerLight();
             installReveal();
-            setBoardMessage("FLIGHT INFORMATION", "Choose an airport and select Show board.", "flap-ok");
+            setBoardMessage("FLIGHT INFORMATION", "Select an airport to load the current board.", "flap-ok");
             window.addEventListener("pagehide", () => {
                 window.clearInterval(clockTimer);
                 clearRequestTimeouts();
