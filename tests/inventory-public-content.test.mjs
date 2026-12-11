@@ -417,3 +417,57 @@ test('airline FIDS preview and display placement are available in the active edi
   assert.match(markup,/flight-status\/airport-fids\.js/);
   assert.match(markup,/flight-status\/airport-fids\.css/);
 });
+
+test('logo variants select the intended background and keep the neutral fallback',()=>{
+ const brand=inventoryMedia.referenceInventoryBrand({media:[
+   {role:'LOGO',url:'https://example.test/neutral.svg',active:true},
+   {role:'LOGO_LIGHT',url:'https://example.test/light.svg',active:true},
+   {role:'LOGO_DARK',url:'https://example.test/dark.svg',active:true},
+   {role:'LOGO_DARK',url:'https://example.test/inactive.svg',active:false}
+ ]});
+ assert.equal(brand.logoUrl,'https://example.test/neutral.svg');
+ assert.equal(inventoryMedia.inventoryLogoForTheme(brand,'light'),'https://example.test/light.svg');
+ assert.equal(inventoryMedia.inventoryLogoForTheme(brand,'dark'),'https://example.test/dark.svg');
+ assert.equal(inventoryMedia.inventoryLogoForTheme({logoUrl:brand.logoUrl},'dark'),brand.logoUrl);
+});
+
+test('FIDS reference directory never modifies main resolver and respects unpublished and active main carriers',async()=>{
+ const main=[{iataCode:'SK',icaoCode:'SAS',logoFile:'https://example.test/main.svg'},{iataCode:'LH',icaoCode:'DLH'}];
+ const supplemental=[
+  {iata_code:'SK',icao_code:'SAS',airline_name:'Duplicate',supplier_logo_url:'https://example.test/duplicate.svg'},
+  {iata_code:'LH',icao_code:'DLH',airline_name:'Unpublished duplicate',supplier_logo_url:'https://example.test/unpublished.svg'},
+  {iata_code:'WS',icao_code:'WJA',airline_name:'WestJet',supplier_logo_url:'https://example.test/ws.svg'}
+ ];
+ const ctx=vm.createContext({...inventoryMedia,console,restRequest:async({table,query})=>{
+  if(table==='travel_info_airlines')return query.status?[main[0]]:main;
+  if(table==='inventory_fids_airlines')return supplemental;
+  throw Error('Unexpected table '+table);
+ }});
+ vm.runInContext(withoutImports(await source('src/backend/SKANDI_CORE/publicContentInventoryProjection.js')),ctx);
+ const primary=await ctx.getPublishedAirlineBrandsCore();
+ const fids=await ctx.getFidsAirlineBrandsCore();
+ assert.equal(primary.has('WS'),false);
+ assert.equal(fids.get('SK').logoUrl,'https://example.test/main.svg');
+ assert.equal(fids.has('LH'),false);
+ assert.equal(fids.get('WS').logoUrl,'https://example.test/ws.svg');
+ assert.equal(fids.get('WJA').name,'WestJet');
+ assert.equal(fids.get('SAS').logoUrl,'https://example.test/main.svg');
+});
+
+test('FIDS themed presentation preserves dedicated FIDS artwork',async()=>{
+ const ctx=vm.createContext({URL,matchMedia:()=>({matches:true})});
+ vm.runInContext((await source('skandi-embeds/flight-status/airport-fids.js'))+'\nthis.fids=airportFids;',ctx);
+ assert.match(ctx.fids.carrier({code:'WS',name:'WestJet',logoLight:'https://example.test/light.svg',logoDark:'https://example.test/dark.svg'}),/src="https:\/\/example\.test\/dark\.svg"/);
+ assert.match(ctx.fids.carrier({code:'WS',name:'WestJet',fidsLogo:'https://example.test/fids.svg',logoDark:'https://example.test/dark.svg'}),/src="https:\/\/example\.test\/fids\.svg"/);
+ assert.match(ctx.fids.airportBrand({iata:'ARN',logoDarkUrl:'https://example.test/dark.svg'}),/data-logo-theme="dark"/);
+});
+
+test('FIDS supplier writes only target the dedicated table and reuse staff authorization',async()=>{
+ const code=await source('src/backend/SKANDI_CORE/inventory.js');
+ const section=code.slice(code.indexOf('const FIDS_DIRECTORY_TABLE='));
+ assert.match(section,/inventory_fids_airlines/);
+ assert.match(section,/requireInventoryAccess\(\{write:true\}\)/);
+ assert.match(section,/if\(main.has\(iata\)\)/);
+ assert.match(section,/table:FIDS_DIRECTORY_TABLE,method:"POST"/);
+ assert.doesNotMatch(section,/table:"travel_info_airlines",method:"(?:POST|PATCH)"/);
+});
