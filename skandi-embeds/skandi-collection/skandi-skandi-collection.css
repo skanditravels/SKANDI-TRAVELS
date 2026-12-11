@@ -753,3 +753,5 @@ main::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   .hero-route{display:none}.reveal{opacity:1!important;transform:none!important}
 }
+
+.collection-thumbnail-badge{position:absolute;top:12px;right:12px;width:clamp(70px,30%,120px);display:flex;justify-content:flex-end;pointer-events:none}.collection-thumbnail-badge .collection-tier-badge{width:100%;height:auto;max-height:105px;object-fit:contain;object-position:right top;filter:drop-shadow(0 2px 4px #0003)}
