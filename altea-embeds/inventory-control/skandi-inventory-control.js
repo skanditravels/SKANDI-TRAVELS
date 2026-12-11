@@ -1187,7 +1187,7 @@ const ROOT_BY_ENTITY={AIRLINE:"AIRLINES",AIRPORT:"AIRPORTS",COUNTRY:"COUNTRIES",
 function humanBytes(bytes){const n=Number(bytes)||0;if(!n)return"—";const u=["B","KB","MB","GB"];let i=0,v=n;while(v>=1024&&i<u.length-1){v/=1024;i++}return`${v>=10||i===0?v.toFixed(0):v.toFixed(1)} ${u[i]}`}
 async function sha256File(file){const d=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("")}
 function assetContextForRecord(rec,role="GALLERY"){
-  const root=ROOT_BY_ENTITY[rec.entityType]||"SKANDI";
+  const root=ROOT_BY_ENTITY[rec.entityType]||(["CITY","REGION","STATE"].includes(rec.entityType)?"DESTINATIONS":"SKANDI");
   const folder=root==="SKANDI"?(LABEL[rec.entityType]||rec.entityType||"Inventory"):(rec.name||rec.code||`Draft ${rec.entityType}`);
   const subfolder=root==="SKANDI"?(rec.name||rec.code||"General"):"";
   return{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:root,libraryFolder:folder,librarySubfolder:subfolder,category:role,brand:"SKANDI",system:"Inventory Control",contextSystem:"Inventory Control",contextRecordType:rec.entityType,contextRecordId:rec.id||"",fieldName:"media",role};
@@ -1439,19 +1439,36 @@ function RecordAssets({record,media,setDraft,setBusy,setToast}){
   </section>`;
 }
 
-function AssetCard({asset,onUse,onOpen,onManage,manageOnly=false}){
+function AssetCard({asset,onUse,onOpen,onManage,onFavorite,favorite=false,onCheck,checked=false,manageOnly=false}){
   const preview=asset.previewUrl||asset.publicUrl||"";
-  return html`<div className="assetcard"><div className="assetthumb">${asset.assetType==="IMAGE"&&preview?html`<img src=${preview} alt=${asset.altText||asset.displayName||""}/>`:html`<span className="assettype">${asset.assetType==="DOCUMENT"?"DOC":asset.assetType||"FILE"}</span>`}</div>
-    <div className="assetbody"><div className="assetname" title=${asset.displayName}>${asset.displayName||asset.originalName}</div><div className="assetpath">${asset.folderPath||`${asset.libraryRoot} / ${asset.libraryFolder}`}</div>
+  return html`<div className="assetcard"><div className="assetthumb">${asset.assetType==="IMAGE"&&preview?html`<img loading="lazy" decoding="async" src=${preview} alt=${asset.altText||asset.displayName||""}/>`:html`<span className="assettype">${asset.assetType==="DOCUMENT"?"DOC":asset.assetType||"FILE"}</span>`}</div>
+    <div className="assetbody"><div className="assetname" title=${asset.displayName}>${asset.displayName||asset.originalName}</div><div className="assetpath" title=${asset.folderPath}>${asset.libraryFolder||asset.libraryRoot} · ${asset.orientation||"Unknown orientation"}</div>
       <div className="assetbadges"><span className=${`badge ${asset.visibility==="PRIVATE"?"private":"public"}`}>${asset.visibility}</span><span className="badge">${humanBytes(asset.sizeBytes)}</span>${asset.isKnownDuplicate?html`<span className="badge dup">Duplicate ×${asset.duplicateCount}</span>`:null}${asset.source==="LEGACY_STORAGE_INDEX"?html`<span className="badge">Legacy indexed</span>`:null}</div>
-      <div className="assetactions">${!manageOnly&&onUse?html`<button className="btn small primary" onClick=${()=>onUse(asset)}>Use Asset</button>`:null}${onOpen?html`<button className="btn small" onClick=${()=>onOpen(asset)}>Open</button>`:null}${onManage?html`<button className="btn small" onClick=${()=>onManage(asset)}>Rename / move</button>`:null}</div>
+      <div className="assetactions">${onCheck?html`<label><input type="checkbox" checked=${checked} onChange=${e=>onCheck(asset,e.target.checked)}/> Select</label>`:null}${onFavorite?html`<button className="btn small" aria-pressed=${favorite} onClick=${()=>onFavorite(asset)}>${favorite?"★":"☆"}</button>`:null}${!manageOnly&&onUse?html`<button className="btn small primary" onClick=${()=>onUse(asset)}>Use Asset</button>`:null}${onOpen?html`<button className="btn small" onClick=${()=>onOpen(asset)}>Open</button>`:null}${onManage?html`<button className="btn small" onClick=${()=>onManage(asset)}>Details / edit</button>`:null}</div>
     </div></div>`
 }
 const ASSET_CATEGORIES=["General","PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO","MAP","ROOM","THUMBNAIL","AIRCRAFT","CABIN","WALKTHROUGH","HOTSPOT","DOCUMENT","FORM"];
+function damText(value){return String(value??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
+function damMatches(asset,query){
+  const hay=damText([asset.displayName,asset.originalName,asset.assetCode,asset.folderPath,asset.libraryRoot,asset.libraryFolder,asset.category,asset.altText,asset.caption,...(asset.tags||[]),...(asset.collections||[])].join(" "));
+  return damText(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term));
+}
+function damScore(asset,context){
+  if(!context)return 0;
+  let score=0;
+  if(asset.libraryRoot===context.libraryRoot)score+=10;
+  if(context.libraryFolder&&damText(asset.libraryFolder)===damText(context.libraryFolder))score+=100;
+  else if(context.libraryFolder&&damMatches(asset,context.libraryFolder))score+=60;
+  if(context.category&&asset.category===context.category)score+=8;
+  return score;
+}
+function damFavorites(){try{return JSON.parse(localStorage.getItem("skandi-dam-device-favorites")||"[]").filter(x=>typeof x==="string")}catch(_){return []}}
+function damEditDraft(asset){return {displayName:asset.displayName||asset.originalName||"",libraryRoot:asset.libraryRoot||"SKANDI",libraryFolder:asset.libraryFolder||"",librarySubfolder:asset.librarySubfolder||"",category:asset.category||"",tags:(asset.tags||[]).join(", "),altText:asset.altText||"",caption:asset.caption||"",credit:asset.credit||""}}
 function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,setToast}){
   const [assets,setAssets]=useState([]),[search,setSearch]=useState("");
   const [root,setRoot]=useState(context?.libraryRoot||"SKANDI"),[folder,setFolder]=useState(context?.libraryFolder||""),[subfolder,setSubfolder]=useState(context?.librarySubfolder||""),[category,setCategory]=useState(context?.category||"");
-  const [visibility,setVisibility]=useState(context?.visibility||"PUBLIC"),[assetType,setAssetType]=useState(context?.assetType||"");
+  const [visibility,setVisibility]=useState(manageOnly?"":context?.visibility||"PUBLIC"),[assetType,setAssetType]=useState(context?.assetType||"");
+  const [browse,setBrowse]=useState(manageOnly?"all":"recommended"),[collection,setCollection]=useState(""),[orientation,setOrientation]=useState(""),[favorites,setFavorites]=useState(damFavorites),[selected,setSelected]=useState([]),[edit,setEdit]=useState(null),[editDraft,setEditDraft]=useState({}),[canWrite,setCanWrite]=useState(false),[loading,setLoading]=useState(false),[loadError,setLoadError]=useState(""),[showUpload,setShowUpload]=useState(false),[dimensions,setDimensions]=useState(null);
   const [file,setFile]=useState(null),[hash,setHash]=useState(""),[dup,setDup]=useState(null),[uploading,setUploading]=useState(false),[page,setPage]=useState(1);
   const fileSelection=useRef(0),loadGeneration=useRef(0);
   const [bulkFiles,setBulkFiles]=useState([]),[bulkReport,setBulkReport]=useState([]),[bulkProgress,setBulkProgress]=useState("");
@@ -1463,11 +1480,44 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
     return true
   }
   async function load(){
-    const generation=++loadGeneration.current;
-    try{let offset=0,rows=[];for(let count=0;count<100;count++){const r=await request("INVENTORY_ASSET_LIST",{visibility:visibility||undefined,assetType:assetType||undefined,libraryRoot:root||undefined,...(locked&&folder?{libraryFolder:folder}:{} ),limit:500,offset});if(generation!==loadGeneration.current)return;rows.push(...(r.assets||[]));if(!r.hasMore){setAssets(rows);setPage(1);return}if(!Number.isInteger(r.nextOffset)||r.nextOffset<=offset)throw new Error("Asset list pagination could not be confirmed.");offset=r.nextOffset}throw new Error("Asset list is too large to load completely. Narrow the filters.")}
-    catch(e){if(generation===loadGeneration.current)setToast(e.message,true)}
+    const generation=++loadGeneration.current;setLoading(true);setLoadError("");
+    try{
+      let offset=0;const rows=new Map();
+      for(let count=0;count<100;count++){
+        const r=await request("INVENTORY_ASSET_LIST",{visibility:visibility||undefined,assetType:assetType||undefined,workspace:true,limit:250,offset});
+        if(generation!==loadGeneration.current)return;
+        if(!Array.isArray(r.assets))throw new Error("Incomplete asset response.");
+        const prior=rows.size;for(const a of r.assets)if(a.id)rows.set(a.id,a);
+        setCanWrite(r.organization?.canWrite===true);
+        if(!r.hasMore){setAssets([...rows.values()]);setPage(1);setSelected(old=>old.filter(id=>rows.has(id)));return;}
+        if(!Number.isInteger(r.nextOffset)||r.nextOffset<=offset||rows.size===prior)throw new Error("Asset pagination could not be confirmed.");
+        offset=r.nextOffset;
+      }
+      throw new Error("Asset list exceeds the review window.");
+    }catch(e){if(generation===loadGeneration.current){setLoadError(e.message);setToast(e.message,true)}}
+    finally{if(generation===loadGeneration.current)setLoading(false)}
   }
-  useEffect(()=>{load()},[root,visibility,assetType]);
+  useEffect(()=>{load();return()=>{loadGeneration.current++}},[visibility,assetType]);
+  function toggleFavorite(asset){setFavorites(old=>{const next=old.includes(asset.id)?old.filter(id=>id!==asset.id):[...old,asset.id];try{localStorage.setItem("skandi-dam-device-favorites",JSON.stringify(next))}catch(_){}return next})}
+  function toggleSelected(asset,checked){setSelected(old=>checked?[...new Set([...old,asset.id])].slice(0,24):old.filter(id=>id!==asset.id))}
+  function showDetails(asset){setEdit([asset]);setEditDraft(damEditDraft(asset));setDimensions(null)}
+  function showBulk(){const list=assets.filter(a=>selected.includes(a.id));if(!list.length)return;setEdit(list);setEditDraft({...damEditDraft(list[0]),tags:"",category:"",altText:"",caption:"",credit:"",move:false});setDimensions(null)}
+  function updateEdit(key,value){setEditDraft(old=>({...old,[key]:value}))}
+  async function saveDetails(){
+    if(!edit?.length||!canWrite)return;
+    const single=edit.length===1, d=editDraft;
+    const meta={};if(single){for(const key of ["category","altText","caption","credit"])meta[key]=d[key];meta.tags=d.tags.split(",").map(x=>x.trim()).filter(Boolean);if(dimensions)Object.assign(meta,dimensions)}
+    else{if(d.category)meta.category=d.category;if(d.tags.trim())meta.tags=d.tags.split(",").map(x=>x.trim()).filter(Boolean)}
+    const items=edit.map(a=>({assetId:a.id,expectedUpdatedAt:a.updatedAt,...(single?{displayName:d.displayName}:{}),metadata:single?meta:{...meta,...(meta.tags?{tags:[...new Set([...(a.tags||[]),...meta.tags])]}:{})}}));
+    const move=d.move===true||(single&&["libraryRoot","libraryFolder","librarySubfolder"].some(k=>d[k]!==String(edit[0][k]||"")));
+    const location=move?{libraryRoot:d.libraryRoot,libraryFolder:d.libraryFolder,librarySubfolder:d.librarySubfolder}:null;
+    try{setUploading(true);const result=await request("INVENTORY_ASSET_ORGANIZE_BATCH",{assets:items,location});if(!Array.isArray(result.assets)||!Array.isArray(result.failures)||result.assets.length+result.failures.length!==items.length)throw new Error("Asset update could not be confirmed. Refresh.");
+      const updated=new Map(result.assets.map(a=>[a.id,a]));setAssets(old=>old.map(a=>updated.get(a.id)||a));setSelected(old=>old.filter(id=>!updated.has(id)));
+      if(result.failures.length){setEdit(edit.filter(a=>!updated.has(a.id)));setToast(updated.size+" saved; "+result.failures.length+" require review. Refresh before retrying.",true)}
+      else{setEdit(null);setToast(updated.size+" asset(s) updated. File links unchanged.")}
+      await load();
+    }catch(e){setToast(e.message,true)}finally{setUploading(false)}
+  }
   async function chooseFile(f){
     const selection=++fileSelection.current;setFile(f||null);setDup(null);setHash("");if(!f){setUploading(false);return}
     try{setUploading(true);const digest=await sha256File(f);if(selection!==fileSelection.current)return;setHash(digest);const r=await request("INVENTORY_ASSET_CHECK_DUPLICATE",{sha256:digest,sizeBytes:f.size,mimeType:f.type,originalName:f.name});
@@ -1485,7 +1535,7 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
   async function upload(allowPossibleDuplicate=false){
     if(!file)return setToast("Choose a file first.",true);if(!root||!folder)return setToast("Choose an Asset Library root and folder.",true);
     try{setUploading(true);setBusy("Uploading to SKANDI Asset Library…");const digest=await sha256File(file);
-      const prep=await request("INVENTORY_ASSET_PREPARE_UPLOAD",{file:{name:file.name,type:file.type,size:file.size},sha256:digest,visibility,assetType:assetType||undefined,libraryRoot:root,libraryFolder:folder,librarySubfolder:subfolder,category,brand:context?.brand||"SKANDI",system:context?.system||"Inventory Control",contextSystem:context?.contextSystem||"Inventory Control",contextRecordType:context?.contextRecordType||"",contextRecordId:context?.contextRecordId||"",fieldName:context?.fieldName||"",role:context?.role||category,allowPossibleDuplicate});
+      const prep=await request("INVENTORY_ASSET_PREPARE_UPLOAD",{file:{name:file.name,type:file.type,size:file.size},sha256:digest,visibility:visibility||"PUBLIC",assetType:assetType||undefined,libraryRoot:root,libraryFolder:folder,librarySubfolder:subfolder,category,brand:context?.brand||"SKANDI",system:context?.system||"Inventory Control",contextSystem:context?.contextSystem||"Inventory Control",contextRecordType:context?.contextRecordType||"",contextRecordId:context?.contextRecordId||"",fieldName:context?.fieldName||"",role:context?.role||category,allowPossibleDuplicate});
       if(prep.duplicate){setDup({exact:prep.exactDuplicates||[],possible:[]});return}if(prep.needsReview){setDup({exact:[],possible:prep.possibleLegacyDuplicates||[]});return}
       const response=await fetch(prep.upload.signedUrl,{method:"PUT",headers:{"content-type":file.type,"cache-control":`max-age=${prep.upload.cacheControl||3600}`,"x-upsert":"false"},body:file});
       if(!response.ok)throw new Error(`Asset upload failed (${response.status}).`);
@@ -1493,14 +1543,6 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
       setToast(done.duplicate?"That file already existed. Reusing the existing asset.":"Asset uploaded and registered.");await load();
       if(!manageOnly&&onSelect){if(selectAsset(done.asset))onClose()}else{setFile(null);setHash("");setDup(null)}
     }catch(e){setToast(e.message,true)}finally{setBusy("");setUploading(false)}
-  }
-  async function organizeAsset(asset){
-    const displayName=window.prompt("Library file name",asset.displayName||asset.originalName);if(displayName===null)return;
-    const newRoot=window.prompt("Library root",asset.libraryRoot);if(newRoot===null)return;
-    const newFolder=window.prompt("Folder",asset.libraryFolder);if(newFolder===null)return;
-    const newSubfolder=window.prompt("Subfolders, separated by /",asset.librarySubfolder||"");if(newSubfolder===null)return;
-    try{setBusy("Updating asset location…");await request("INVENTORY_ASSET_ORGANIZE",{assetId:asset.id,expectedUpdatedAt:asset.updatedAt,displayName,libraryRoot:newRoot,libraryFolder:newFolder,librarySubfolder:newSubfolder});setToast("Library name and location updated. Existing file links remain unchanged.");await load()}
-    catch(e){setToast(e.message,true)}finally{setBusy("")}
   }
   async function uploadBatch(){
     if(!bulkFiles.length)return setToast("Choose files or a folder first.",true);
@@ -1530,36 +1572,41 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
       setBulkReport([...results]);setToast(`Batch finished: ${results.filter(r=>r.status==="Uploaded").length} uploaded, ${results.filter(r=>r.status!=="Uploaded").length} require review.`);await load();
     }finally{setBulkProgress("");setUploading(false)}
   }
-  const folders=[...new Set(assets.map(a=>text(a.libraryFolder).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  const subfolders=[...new Set(assets.filter(a=>!folder||a.libraryFolder===folder).map(a=>text(a.librarySubfolder).trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  const categories=[...new Set([...ASSET_CATEGORIES,...assets.filter(a=>(!folder||a.libraryFolder===folder)&&(!subfolder||a.librarySubfolder===subfolder)).map(a=>text(a.category).trim()).filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
-  const folderOptions=optionList([{value:"",label:"All folders"},...folders.map(v=>({value:v,label:v}))],folder);
-  const subfolderOptions=optionList([{value:"",label:"All / no subfolder"},...subfolders.map(v=>({value:v,label:v}))],subfolder);
-  const categoryOptions=optionList([{value:"",label:"All categories"},...categories.map(v=>({value:v,label:v}))],category);
-  const filtered=assets.filter(a=>(!folder||a.libraryFolder===folder)&&(!subfolder||a.librarySubfolder===subfolder)&&(!category||a.category===category)&&(!search||[a.displayName,a.originalName,a.folderPath,a.category,...(a.tags||[])].join(" ").toLowerCase().includes(search.toLowerCase())));
-  const pageSize=100,totalPages=Math.max(1,Math.ceil(filtered.length/pageSize)),safePage=Math.min(page,totalPages),pageAssets=filtered.slice((safePage-1)*pageSize,safePage*pageSize);
-  return html`<${Modal} title=${manageOnly?"SKANDI Asset Library":"Choose from SKANDI Asset Library"} onClose=${onClose} wide=${true}>
-    <div className="notice">Existing assets are always shown before upload. Reuse an existing file whenever possible; exact SHA-256 duplicates are blocked.</div>
-    <div className="assetfilters" style=${{marginTop:"12px"}}>
-      <${Field} label="Library Root" type="select" options=${ASSET_ROOTS} value=${root} disabled=${locked} onChange=${v=>{setRoot(v);if(!locked){setFolder("");setSubfolder("");setCategory("")}setPage(1)}}/>
-      <${Field} label="Folder" type="select" options=${folderOptions} value=${folder} disabled=${locked} onChange=${v=>{setFolder(v);setSubfolder("");setPage(1)}}/><${Field} label="Subfolder" type="select" options=${subfolderOptions} value=${subfolder} disabled=${locked} onChange=${v=>{setSubfolder(v);setPage(1)}}/><${Field} label="Category" type="select" options=${categoryOptions} value=${category} disabled=${locked} onChange=${v=>{setCategory(v);setPage(1)}}/>
-      ${manageOnly?html`<${Field} label="Visibility" type="select" options=${["PUBLIC","PRIVATE"]} value=${visibility} onChange=${v=>{setVisibility(v);setPage(1)}}/>`:null}
-      ${manageOnly?html`<${Field} label="File Type" type="select" options=${[{value:"",label:"All"},...["IMAGE","DOCUMENT","FORM","VIDEO","AUDIO","OTHER"]]} value=${assetType} onChange=${v=>{setAssetType(v);setPage(1)}}/>`:null}
-      <div className="field full"><label>Search Existing Assets</label><div className="toolbar"><input className="input" value=${search} onInput=${e=>{setSearch(e.target.value);setPage(1)}} placeholder="Name, folder, tag…"/><button className="btn" onClick=${load}>Refresh</button></div></div>
+  const collections=[...new Set(assets.flatMap(a=>a.collections?.length?a.collections:[a.libraryRoot]).filter(Boolean))].sort();
+  const filtered=assets.filter(a=>damMatches(a,search)&&(!collection||(a.collections||[a.libraryRoot]).includes(collection))&&(!orientation||a.orientation===orientation)&&
+    (browse!=="favorites"||favorites.includes(a.id))&&(browse!=="unclassified"||!(a.tags||[]).length)&&(browse!=="duplicates"||a.isKnownDuplicate));
+  filtered.sort((a,b)=>browse==="recommended"?damScore(b,context)-damScore(a,context)||String(b.createdAt||"").localeCompare(String(a.createdAt||"")):browse==="recent"?String(b.createdAt||"").localeCompare(String(a.createdAt||"")):String(a.displayName).localeCompare(String(b.displayName),undefined,{numeric:true}));
+  const pageSize=24,totalPages=Math.max(1,Math.ceil(filtered.length/pageSize)),safePage=Math.min(page,totalPages),pageAssets=filtered.slice((safePage-1)*pageSize,safePage*pageSize);
+  const modeOptions=[["recommended","Recommended"],["all","All assets"],["recent","Recent"],["favorites","Favorites (device)"],["unclassified","Untagged"],["duplicates","Duplicate review"]];
+  return html`<${Modal} title=${manageOnly?"SKANDI Asset Manager":"Choose asset"} onClose=${onClose} wide=${true}>
+    <div className="dam-workspace">
+      ${context?.libraryFolder&&!manageOnly?html`<div className="notice">Selecting for <b>${context.libraryFolder}</b> · ${entryRoleLabel(context.role||"GALLERY")}. All eligible images remain searchable.</div>`:null}
+      <div className="dam-search"><input className="input" type="search" aria-label="Search entire asset library" value=${search} onInput=${e=>{setSearch(e.target.value);setPage(1)}} placeholder="Search names, locations, codes, tags…"/><button className="btn" onClick=${load}>Refresh</button>${canWrite?html`<button className="btn primary" onClick=${()=>setShowUpload(!showUpload)}>${showUpload?"Hide upload":"Upload files"}</button>`:null}</div>
+      <div className="dam-tabs">${modeOptions.filter(([key])=>key!=="recommended"||!manageOnly).map(([key,label])=>html`<button className=${"btn "+(browse===key?"primary":"")} aria-pressed=${browse===key} onClick=${()=>{setBrowse(key);setPage(1)}}>${label}</button>`)}</div>
+      <div className="dam-filters"><${Field} label="Collection" type="select" options=${[{value:"",label:"All collections"},...collections]} value=${collection} onChange=${v=>{setCollection(v);setPage(1)}}/><${Field} label="Orientation" type="select" options=${[{value:"",label:"Any orientation"},"Landscape","Portrait","Square","Unknown"]} value=${orientation} onChange=${v=>{setOrientation(v);setPage(1)}}/>
+      ${manageOnly?html`<${Field} label="Access" type="select" options=${[{value:"",label:"All permitted"},"PUBLIC","PRIVATE"]} value=${visibility} onChange=${setVisibility}/><${Field} label="File type" type="select" options=${[{value:"",label:"All files"},"IMAGE","DOCUMENT","VIDEO","AUDIO","FORM","OTHER"]} value=${assetType} onChange=${setAssetType}/>`:null}</div>
+      ${canWrite?html`<div className="toolbar"><button className="btn" disabled=${!selected.length||uploading} onClick=${showBulk}>Edit / move ${selected.length} selected</button><button className="btn" onClick=${()=>setSelected([])}>Clear selection</button></div>`:null}
+      ${edit?html`<div className="dam-detail card panel"><div className="paneltitle"><b>${edit.length===1?"Asset details":edit.length+" selected assets"}</b><button className="btn small" disabled=${uploading} onClick=${()=>setEdit(null)}>Close</button></div>
+        ${edit.length===1?html`<div className="dam-preview">${edit[0].assetType==="IMAGE"&&edit[0].publicUrl?html`<img src=${edit[0].publicUrl} onLoad=${e=>{const w=e.target.naturalWidth,h=e.target.naturalHeight;if(w&&h)setDimensions({widthPx:w,heightPx:h})}} alt=${editDraft.altText||editDraft.displayName}/>`:null}<div>${edit[0].assetCode} · ${humanBytes(edit[0].sizeBytes)} · ${edit[0].visibility}<p>${dimensions?dimensions.widthPx+" × "+dimensions.heightPx:edit[0].widthPx?edit[0].widthPx+" × "+edit[0].heightPx:"Dimensions not recorded"}</p><button className="btn" onClick=${()=>openAsset(edit[0])}>Open original</button></div></div>`:null}
+        ${canWrite?html`<div className="formgrid"><${Field} label="Display name" value=${editDraft.displayName} disabled=${edit.length!==1} onChange=${v=>updateEdit("displayName",v)}/><${Field} label="Subject / category" value=${editDraft.category} onChange=${v=>updateEdit("category",v)}/><${Field} label=${edit.length===1?"Tags (comma separated)":"Add tags (comma separated)"} value=${editDraft.tags} onChange=${v=>updateEdit("tags",v)}/>${edit.length===1?html`<${Field} label="Alternative text" value=${editDraft.altText} onChange=${v=>updateEdit("altText",v)}/><${Field} label="Caption" value=${editDraft.caption} onChange=${v=>updateEdit("caption",v)}/><${Field} label="Credit (not permission)" value=${editDraft.credit} onChange=${v=>updateEdit("credit",v)}/>`:null}
+        <label><input type="checkbox" checked=${!!editDraft.move} onChange=${e=>updateEdit("move",e.target.checked)}/> Move to another logical folder</label>${editDraft.move?html`<${Field} label="Library collection" type="select" options=${ASSET_ROOTS} value=${editDraft.libraryRoot} onChange=${v=>updateEdit("libraryRoot",v)}/><${Field} label="Folder" value=${editDraft.libraryFolder} onChange=${v=>updateEdit("libraryFolder",v)}/><${Field} label="Subfolders" value=${editDraft.librarySubfolder} onChange=${v=>updateEdit("librarySubfolder",v)}/>`:null}</div><button className="btn primary" disabled=${uploading} onClick=${saveDetails}>Save changes</button><p className="sub">Renaming, tags and logical moves never change the original file URL. Use collection:Name tags to add virtual collections.</p>`:null}
+      </div>`:null}
+      <div className="paneltitle"><span>${loading?"Loading library…":filtered.length+" assets"}</span><span className="sub">${browse==="recommended"?"Ranked for current record":"Complete eligible library"}</span></div>
+      ${loadError?html`<div role="alert" className="notice warn">${loadError} <button className="btn" onClick=${load}>Retry</button></div>`:null}
+      <${Pagination} page=${safePage} totalPages=${totalPages} total=${filtered.length} pageSize=${pageSize} onPage=${setPage}/>
+      ${pageAssets.length?html`<div className="assetgrid dam-grid">${pageAssets.map(a=>html`<${AssetCard} key=${a.id} asset=${a} onUse=${selectAsset} onOpen=${openAsset} onManage=${showDetails} onFavorite=${toggleFavorite} favorite=${favorites.includes(a.id)} onCheck=${canWrite?toggleSelected:null} checked=${selected.includes(a.id)} manageOnly=${manageOnly}/>`)}</div>`:!loading?html`<div className="empty">No assets match. Clear search or choose All assets.</div>`:null}
+      <${Pagination} page=${safePage} totalPages=${totalPages} total=${filtered.length} pageSize=${pageSize} onPage=${setPage}/>
     </div>
-    <div className="paneltitle"><span>Available Assets · ${filtered.length}</span><span className="assetfolder">${root}${folder?` → ${folder}`:""}${subfolder?` → ${subfolder}`:""}</span></div>
-    <${Pagination} page=${safePage} totalPages=${totalPages} total=${filtered.length} pageSize=${pageSize} onPage=${setPage}/>
-    ${pageAssets.length?html`<div className="assetgrid">${pageAssets.map(a=>html`<${AssetCard} asset=${a} onUse=${selectAsset} onOpen=${openAsset} onManage=${manageOnly&&!locked?organizeAsset:null} manageOnly=${manageOnly}/>` )}</div>`:html`<div className="empty">No existing assets match these filters.</div>`}
-    <${Pagination} page=${safePage} totalPages=${totalPages} total=${filtered.length} pageSize=${pageSize} onPage=${setPage}/>
-    ${manageOnly&&!locked?html`<div className="assetsection"><div className="uploadzone"><strong>Bulk upload</strong><p className="sub">Choose files or a folder. Folder uploads retain the selected directory structure in the library. Empty folders are not included by the browser. Existing identical files are listed for review.</p><div className="field"><label>Files</label><input type="file" multiple onChange=${e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkReport([])}}/></div><div className="field"><label>Folder and contents</label><input type="file" multiple webkitdirectory="" directory="" onChange=${e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkReport([])}}/></div><p className="sub">${bulkFiles.length} files selected. ${folder?`Destination: ${root} / ${folder}`:`A folder selection will create its top-level folder under ${root}.`}</p><button className="btn cyan" disabled=${uploading||!bulkFiles.length} onClick=${uploadBatch}>Upload selected files</button>${bulkProgress?html`<p role="status">${bulkProgress}</p>`:null}${bulkReport.length?html`<details open><summary>Batch results (${bulkReport.length})</summary><div style=${{maxHeight:"180px",overflow:"auto"}}>${bulkReport.map(r=>html`<div className="sub">${r.name}: ${r.status}</div>`)}</div></details>`:null}</div></div>`:null}
-    <div className="assetsection"><div className="uploadzone"><strong>Upload only if the file is not already available</strong>
+    ${showUpload&&canWrite?html`<div className="assetfilters"><${Field} label="Upload collection" type="select" options=${ASSET_ROOTS} value=${root} onChange=${setRoot}/><${Field} label="Upload folder" value=${folder} onChange=${setFolder}/><${Field} label="Subfolders (optional)" value=${subfolder} onChange=${setSubfolder}/><${Field} label="Subject / category" value=${category} onChange=${setCategory}/></div>`:null}
+    ${showUpload&&canWrite?html`<div className="assetsection"><div className="uploadzone"><strong>Bulk upload</strong><p className="sub">Choose files or a folder. Folder uploads retain the selected directory structure in the library. Empty folders are not included by the browser. Existing identical files are listed for review.</p><div className="field"><label>Files</label><input type="file" multiple onChange=${e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkReport([])}}/></div><div className="field"><label>Folder and contents</label><input type="file" multiple webkitdirectory="" directory="" onChange=${e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkReport([])}}/></div><p className="sub">${bulkFiles.length} files selected. ${folder?`Destination: ${root} / ${folder}`:`A folder selection will create its top-level folder under ${root}.`}</p><button className="btn cyan" disabled=${uploading||!bulkFiles.length} onClick=${uploadBatch}>Upload selected files</button>${bulkProgress?html`<p role="status">${bulkProgress}</p>`:null}${bulkReport.length?html`<details open><summary>Batch results (${bulkReport.length})</summary><div style=${{maxHeight:"180px",overflow:"auto"}}>${bulkReport.map(r=>html`<div className="sub">${r.name}: ${r.status}</div>`)}</div></details>`:null}</div></div>`:null}
+    ${showUpload&&canWrite?html`<div className="assetsection"><div className="uploadzone"><strong>Upload only if the file is not already available</strong>
       ${manageOnly&&!locked?html`<div className="notice">Choose the business folder above, e.g. AIRLINES → British Airways or SKANDI → Marketing.</div>`:null}
       <input className="fileinput" type="file" accept=${assetType==="IMAGE"?"image/*":undefined} onChange=${e=>chooseFile(e.target.files?.[0]||null)}/>
       ${file?html`<div><b>${file.name}</b> · ${humanBytes(file.size)} · ${file.type||"unknown type"}</div>`:null}${uploading?html`<div className="sub">Checking file and Asset Library…</div>`:null}
       ${dup?.exact?.length?html`<div className="dupbox"><b>Exact file already exists.</b><div className="sub">Upload is disabled. Use an existing asset with the required visibility.</div><div className="assetgrid" style=${{marginTop:"8px"}}>${dup.exact.map(a=>html`<${AssetCard} asset=${a} onUse=${selectAsset} onOpen=${openAsset} manageOnly=${manageOnly}/>` )}</div></div>`:null}
       ${dup?.possible?.length?html`<div className="dupbox"><b>Possible legacy duplicate found.</b><div className="sub">Check these older files before creating another copy.</div><div className="assetgrid" style=${{marginTop:"8px"}}>${dup.possible.map(a=>html`<${AssetCard} asset=${a} onUse=${selectAsset} onOpen=${openAsset} manageOnly=${manageOnly}/>` )}</div><div className="assetactions"><button className="btn" onClick=${()=>upload(true)}>I checked — upload as new anyway</button></div></div>`:null}
       ${file&&!dup?.exact?.length&&!dup?.possible?.length?html`<button className="btn cyan" disabled=${uploading} onClick=${()=>upload(false)}>Upload to ${visibility==="PRIVATE"?"Private":"Public"} Asset Library</button>`:null}
-    </div></div>
+    </div></div>`:null}
   <//>`
 }
 function AssetField({label,value,assetId,context,onSelect,setBusy,setToast,help=""}){
@@ -1570,14 +1617,9 @@ function AssetField({label,value,assetId,context,onSelect,setBusy,setToast,help=
   </div>`
 }
 function AssetLibraryPanel({setBusy,setToast}){
-  const [open,setOpen]=useState(false),[snapshot,setSnapshot]=useState(null);
-  async function load(){try{setBusy("Loading Asset Library…");setSnapshot(await request("INVENTORY_ASSET_LIST",{}))}catch(e){setToast(e.message,true)}finally{setBusy("")}}
-  useEffect(()=>{load()},[]);
-  const assets=snapshot?.assets||[],publicCount=assets.filter(a=>a.visibility==="PUBLIC").length,privateCount=assets.filter(a=>a.visibility==="PRIVATE").length,duplicates=assets.filter(a=>a.isKnownDuplicate).length;
-  return html`<div className="card panel"><div className="assetlibraryhero"><div><div className="eyebrow">PLATFORM STANDARD</div><div className="sectiontitle">SKANDI Asset Library</div><div className="sub">Search, upload and manage SKANDI files.</div></div><div className="toolbar"><button className="btn" onClick=${load}>Refresh</button><button className="btn primary" onClick=${()=>setOpen(true)}>Open Library / Upload</button></div></div>
-    <div className="stats" style=${{marginTop:"14px"}}><div className="stat"><span>Indexed Assets</span><strong>${assets.length}</strong></div><div className="stat"><span>Public</span><strong>${publicCount}</strong></div><div className="stat"><span>Private</span><strong>${privateCount}</strong></div><div className="stat"><span>Known Duplicate Rows</span><strong>${duplicates}</strong></div><div className="stat"><span>Folder Roots</span><strong>${snapshot?.roots?.length||0}</strong></div></div>
-    <div className="notice">New files must be organized by business meaning, e.g. AIRLINES → British Airways, HOTELS → Scandic Continental, DESTINATIONS → Stockholm, or SKANDI → Marketing.</div>
-    ${open?html`<${AssetLibraryModal} context=${{libraryRoot:"SKANDI",libraryFolder:"",visibility:"PUBLIC",assetType:""}} manageOnly=${true} onClose=${()=>{setOpen(false);load()}} setBusy=${setBusy} setToast=${setToast}/>`:null}
+  const [open,setOpen]=useState(true);
+  return html`<div className="card panel"><div className="assetlibraryhero"><div><div className="eyebrow">SHARED ASSET MANAGER</div><div className="sectiontitle">SKANDI Asset Manager</div><div className="sub">Same files and management authority as Media Control.</div></div><button className="btn primary" onClick=${()=>setOpen(true)}>Browse and manage</button></div>
+    ${open?html`<${AssetLibraryModal} context=${{libraryRoot:"SKANDI",libraryFolder:"",assetType:""}} manageOnly=${true} onClose=${()=>setOpen(false)} setBusy=${setBusy} setToast=${setToast}/>`:null}
   </div>`
 }
 
