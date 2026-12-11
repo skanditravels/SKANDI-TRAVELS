@@ -48,7 +48,7 @@ export async function getPublicNetworkMapDataCore() {
     if(row.entityType==="HOTEL"){
       if(knownHotels.has(row.id))continue;
       const h=content.previewHotel(row);
-      hotels.push({id:row.id,name:row.name,slug:row.slug,...coords,city:city?.name||"",country:country?.name||"",region:region?.name||country?.name||"",destinationId:city?.publicId||city?.id||"",area:content.areaOf(row)?.name||"",image:h.image,summary:h.summary,starRating:h.classification,collectionStatus:Boolean(h.collectionTier),collectionTier:h.collectionTier,detailPath:h.path,inventoryId:row.id,searchPriority:row.sortPriority});
+      hotels.push({id:row.id,name:row.name,slug:row.slug,...coords,city:city?.name||"",country:country?.name||"",region:region?.name||country?.name||"",destinationId:city?.id||"",area:content.areaOf(row)?.name||"",image:h.image,summary:h.summary,starRating:h.classification,collectionStatus:Boolean(h.collectionTier),collectionTier:h.collectionTier,detailPath:h.path,inventoryId:row.id,searchPriority:row.sortPriority});
     }else{
       if(knownPlaces.has(row.id))continue;
       destinations.push({id:row.id,name:row.name,slug:row.slug,...coords,country:country?.name||"",region:region?.name||country?.name||"",geoType:row.entityType,inventoryId:row.id,guideName:row.name,explorePath:content.geographyPath(row),hotelsPath:content.hotelsForScope(row).length?content.geographyPath(row,"hotels"):"",placeSummary:content.summaryOf(row),heroImage:content.cardImageOf(row),searchPriority:row.sortPriority});
