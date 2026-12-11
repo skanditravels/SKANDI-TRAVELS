@@ -335,6 +335,7 @@ function countryPage(record,language){
     image:cardImageOf(child),description:summaryOf(child,language),hotelCount:hotelsForScope(child).length,
     path:geographyPath(child),hotelsPath:geographyPath(child,"hotels")
   }));
+  const relatedExperiences=new Set(relatedRecords(record,["FEATURED_GUIDED_TOUR","FEATURED_ACTIVITY","RELATED_ACTIVITY"],["GUIDED_TOUR","ACTIVITY"]).map(r=>r.id));
   const mapCenter=mapPoint(record);
   const places=regions.filter(r=>r.position).map(r=>({name:r.name,...r.position,path:r.hotelsPath}));
   const practical=arr(d.practicalInfo).map(i=>({icon:clean(first(i.icon,"•"),20),title:clean(first(i.title,i.label),500),summary:clean(first(i.summary,i.text,i.description),5000),path:clean(first(i.path,i.url,"/travel-info"),1000)})).filter(i=>i.title||i.summary);
@@ -347,7 +348,7 @@ function countryPage(record,language){
     facts:level==="country"?countryFacts(record):quickFacts(record,{countryName:scope.country?.name}),intro:introFor(record,language),
     stories:stories(record),regions,hotelCount:hotelsForScope(record).length,
     selectedHotels:hotelsForScope(record).slice().sort((a,b)=>Number(b.featured===true)-Number(a.featured===true)||numeric(a.sortPriority)-numeric(b.sortPriority)||a.name.localeCompare(b.name)).slice(0,6).map(h=>previewHotel(h,language)),
-    experiences:getCatalog().filter(item=>["GUIDED_TOUR","ACTIVITY"].includes(item.entityType)&&(isUnder(item,record)||relatedRecords(record,["FEATURED_GUIDED_TOUR","FEATURED_ACTIVITY","RELATED_ACTIVITY"],["GUIDED_TOUR","ACTIVITY"]).some(r=>r.id===item.id))).slice(0,6).map(item=>({name:clean(item.name,500),image:cardImageOf(item),summary:summaryOf(item,language)})),
+    experiences:getCatalog().filter(item=>["GUIDED_TOUR","ACTIVITY"].includes(item.entityType)&&(isUnder(item,record)||relatedExperiences.has(item.id))).slice(0,6).map(item=>({name:clean(item.name,500),image:cardImageOf(item),summary:summaryOf(item,language)})),
     map:{center:mapCenter,places},
     paths:{hotels:geographyPath(record,"hotels"),packages:SITE_MAP.packages,map:SITE_MAP.destinations},
     weather:clean(first(d.weatherSummary,d.weather,d.climateSummary),5000),climate:climate(record),info:practical,inspiration,airlines,faqs:faqs(record)
@@ -368,16 +369,30 @@ function areaPage(record,language){
   const match=obj(first(d.match,d.areaMatch,{}));
   return{airports:airportDirectory(),id:record.id,name:clean(record.name,500),slug:slug(record.slug||record.name),countrySlug:slug(country?.slug||country?.name),countryName:clean(country?.name,500),countryCode:clean(country?.code,20).toUpperCase(),destinationSlug:slug(destination?.slug||destination?.name),destinationName:clean(destination?.name,500),hero:heroFor(record,language,destination?.name||country?.name||""),directory:directoryAreas(),quickFacts:quickFacts(record,{countryName:country?.name||""}),intro:introFor(record,language),goodToKnow:arr(first(d.goodToKnow,d.goodFor,[])).map(i=>clean(typeof i==="string"?i:first(i.text,i.title,i.description),1200)).filter(Boolean),match:{title:clean(first(match.title,record.name),500),copy:clean(first(match.copy,match.text,summaryOf(record,language)),5000),values:{beach:numeric(match.beach),dining:numeric(match.dining),evening:numeric(match.evening),family:numeric(match.family),calm:numeric(match.calm),active:numeric(match.active)}},hotels:hotelCards,hotelsPath:customPath("hotels",{countrySlug:slug(country?.slug||country?.name),destinationSlug:slug(destination?.slug||destination?.name),areaSlug:slug(record.slug||record.name)}),guide:guide(record),excursions,practicalFacts,transfer,climate:climate(record),weatherSummary:clean(first(d.weatherSummary,d.weather,d.climateSummary),5000),reviews:obj(first(d.reviewSummary,d.reviewsSummary,{})),nearby:siblings.map(a=>{const c=countryOf(a),x=destinationOf(a);return{image:cardImageOf(a),name:clean(a.name,500),description:summaryOf(a,language),countrySlug:slug(c?.slug||c?.name),destinationSlug:slug(x?.slug||x?.name),areaSlug:slug(a.slug||a.name)}}),inspiration:arr(d.inspiration).map(i=>({image:mediaUrl(first(i.image,i.imageUrl)),title:clean(first(i.title,i.name),500),path:clean(first(i.path,i.url,"/voy-magazine"),1000)})).filter(i=>i.title),faqs:faqs(record)};
 }
+function searchableStayScope(scope){
+  return Boolean(scope&&["CITY","DESTINATION","AREA","REGION","STATE"].includes(scope.entityType)&&(mapPoint(scope)||airportFor(scope)));
+}
+function stayDestinationOptions(scope,hotels){
+  const byPlace=new Map();
+  for(const hotel of hotels)for(const place of ancestors(hotel)){
+    if(!geographyTypes.includes(place.entityType)||(scope&&place.id!==scope.id&&!isUnder(place,scope)))continue;
+    const existing=byPlace.get(place.id);
+    if(existing)existing.hotelCount++;
+    else byPlace.set(place.id,{id:place.id,name:clean(place.name,500),type:place.entityType,context:ancestors(place).map(a=>a.name).reverse().join(" / "),path:geographyPath(place,"hotels"),hotelCount:1,image:cardImageOf(place),searchAvailable:searchableStayScope(place),featured:place.featured===true||place.homepageFeatured===true});
+  }
+  return [...byPlace.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
 function hotelListPage(countrySlug,destinationSlug,areaSlug,language,regionSlug="",stateSlug="",citySlug=""){
   const scope=resolveGeography({countrySlug,stateSlug,regionSlug,destinationSlug,citySlug,areaSlug});
   const {country,state,region,destination,city,area,...slugs}=hierarchy(scope);
+  const hotels=scope===undefined?[]:hotelsForScope(scope);
   return {
     ...slugs,slug:slug(scope?.slug||scope?.name||"hotels"),airports:airportDirectory(),name:clean(first(scope?.name,"Hotels"),500),
     countryName:country?.name||"",stateName:state?.name||"",regionName:region?.name||"",destinationName:(city||destination)?.name||"",areaName:area?.name||"",
     breadcrumbs:breadcrumbsFor(scope),heroImage:imageOf(scope),intro:summaryOf(scope,language),description:descriptionOf(scope,language),
-    scopeSearchAvailable:Boolean(scope&&["CITY","DESTINATION","AREA","REGION","STATE"].includes(scope.entityType)&&(mapPoint(scope)||airportFor(scope))),
-    previewHotels:scope===undefined?[]:hotelsForScope(scope).map(h=>previewHotel(h,language)),
-    stayDestinations:scope===undefined?[]:getCatalog().filter(r=>["CITY","DESTINATION","AREA","REGION","STATE","COUNTRY"].includes(r.entityType)&&(!scope||r.id===scope.id||isUnder(r,scope))).map(r=>({id:r.id,name:clean(r.name,500),type:r.entityType,context:ancestors(r).map(a=>a.name).reverse().join(" / "),path:geographyPath(r,"hotels"),hotelCount:hotelsForScope(r).length,image:cardImageOf(r)})).filter(r=>r.hotelCount>0).sort((a,b)=>a.name.localeCompare(b.name))
+    scopeSearchAvailable:searchableStayScope(scope),
+    previewHotels:hotels.map(h=>previewHotel(h,language)),
+    stayDestinations:stayDestinationOptions(scope,hotels)
   };
 }
 function roomLinkKey(value) {
