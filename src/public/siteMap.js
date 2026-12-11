@@ -72,6 +72,7 @@ export const EDITORIAL_PAGE_CATALOG = Object.freeze([
     section("home-hotels", "Handpicked hotels", [field("home-hotels-title","Headline"),field("home-hotels-copy","Intro","LONG_TEXT")]),
     section("home-experiences", "Tours and local experiences", [field("home-experiences-title","Headline"),field("home-experiences-copy","Intro","LONG_TEXT")]),
     section("home-extras", "Travel extras", [field("home-extras-title","Headline")]),
+    section("home-store-promotion", "The Store — homepage advertisement", [], [Object.freeze({id:"home-store-ad",label:"Store promotion · season / special offer / product"})]),
     section("home-club", "SKANDI Club", [field("home-club-title","Headline"),field("home-club-copy","Intro","LONG_TEXT")]),
     section("home-travel-info", "Travel information", [field("home-travel-info-title","Headline")]),
     section("home-services", "Travel services", [field("home-select-copy","Select description","LONG_TEXT"),field("home-signature-copy","Signature description","LONG_TEXT"),field("home-excelsior-copy","Excelsior description","LONG_TEXT"),field("home-collection-copy","Collection description","LONG_TEXT")])
