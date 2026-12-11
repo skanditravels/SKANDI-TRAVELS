@@ -432,10 +432,11 @@
   function card(item){
     const tier=itemTier(item),tierClass=tier.toLowerCase(),image=itemImage(item),title=String(item.title||"SKANDI Collection").trim();
     const initials=title.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-    const visual=image?`<div class="thumb" style="background-image:url('${esc(image)}')"></div>`:`<div class="thumb"><div class="thumb-fallback"><span>${esc(initials||"SK")}</span></div></div>`;
+    const thumbBadge=image&&["SELECT","SIGNATURE","EXCELSIOR"].includes(tier)?`<span class="collection-thumbnail-badge">${tierBadgeMarkup(tier)}</span>`:"";
+    const visual=image?`<div class="thumb" style="background-image:url('${esc(image)}')">${thumbBadge}</div>`:`<div class="thumb"><div class="thumb-fallback"><span>${esc(initials||"SK")}</span></div></div>`;
     const location=itemLocation(item),meta=[location,item.code,item.collectionLabel].filter(Boolean).join(" · ");
     const action=item.path?`<div class="card-actions"><button class="btn secondary" type="button" data-path="${esc(item.path)}">Explore ${esc(item.typeLabel||"selection")} <span class="icon-arrow">→</span></button></div>`:"";
-    return `<article class="card fx-card reveal">${visual}<div class="card-body"><div class="tier-line">${tierBadgeMarkup(tier)}<span class="tag">${esc(item.typeLabel||item.type||"Selected")}</span></div><h3>${esc(title)}</h3><p>${esc(item.summary||"Selected by SKANDI.")}</p><div class="meta"><span class="live-dot"></span>${esc(meta||"Part of the SKANDI Collection")}</div>${action}</div></article>`;
+    return `<article class="card fx-card reveal">${visual}<div class="card-body"><div class="tier-line">${thumbBadge?"":tierBadgeMarkup(tier)}<span class="tag">${esc(item.typeLabel||item.type||"Selected")}</span></div><h3>${esc(title)}</h3><p>${esc(item.summary||"Selected by SKANDI.")}</p><div class="meta"><span class="live-dot"></span>${esc(meta||"Part of the SKANDI Collection")}</div>${action}</div></article>`;
   }
   function renderCards(){
     const status=$("collectionStatus");
