@@ -2343,6 +2343,9 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
 }
 
 #skandi-home-content .home-budget-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:14px}#skandi-home-content .home-budget-form label{flex-basis:100%;font-size:13px;font-weight:650;color:var(--home-ink)}#skandi-home-content .home-budget-field{display:flex;align-items:center;border:1px solid var(--home-line);border-radius:9px;background:var(--home-paper);min-height:46px;max-width:100%;overflow:hidden}#skandi-home-content .home-budget-field input{min-width:0;width:180px;max-width:65vw;padding:10px 12px;border:0;background:transparent;font:inherit;font-size:18px;color:var(--home-ink)}#skandi-home-content .home-budget-field span{padding:0 12px;font-size:13px;font-weight:650;color:var(--home-copy)}@media(max-width:550px){#skandi-home-content .home-budget-form{align-items:stretch}#skandi-home-content .home-budget-field{flex:1 1 100%}#skandi-home-content .home-budget-field input{flex:1;width:0;max-width:none}#skandi-home-content .home-budget-form .home-solid-button{width:100%}}
+
+/* The Store: a distinct, compact in-house advertisement, independent of travel cards. */
+#skandi-home-content .home-store-promotion{padding-block:20px 26px}#skandi-home-content .home-store-ad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);min-height:245px;border:1px solid #e5e1d9;border-radius:18px;overflow:hidden;background:#f7f3ec;color:#1d2244}#skandi-home-content .home-store-ad-copy{padding:clamp(22px,4vw,42px);display:flex;align-items:flex-start;justify-content:center;flex-direction:column;gap:11px;min-width:0}#skandi-home-content .home-store-ad-brand{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#skandi-home-content .home-store-ad-brand img{width:120px;max-width:100%;height:36px;object-fit:contain;object-position:left center}#skandi-home-content .home-store-ad-brand>span:first-of-type{font-weight:800;letter-spacing:.12em;font-size:16px}#skandi-home-content .home-store-ad-label{font-size:13px;color:#575b65;letter-spacing:.14em;font-weight:700}#skandi-home-content .home-store-ad-kicker{color:#315f65;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.12em;margin:0}#skandi-home-content .home-store-ad-kicker:empty{display:none}#skandi-home-content .home-store-ad h2{font-size:max(13px, clamp(23px,3vw,35px));line-height:1.12;letter-spacing:-.035em;margin:0;overflow-wrap:anywhere}#skandi-home-content .home-store-ad-copy>p:not(.home-store-ad-kicker){line-height:1.55;margin:0;color:#4d5261;max-width:52ch;overflow-wrap:anywhere}#skandi-home-content .home-store-ad-action,#skandi-home-content .home-store-ad .home-solid-button{margin-top:5px;background:#1d2244;color:white;border-color:#1d2244}#skandi-home-content .home-store-ad-art{position:relative;min-height:220px;background:linear-gradient(145deg,#e1e6e0,#baccca);display:grid;place-items:center;overflow:hidden;color:#315f65}#skandi-home-content .home-store-ad-art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}#skandi-home-content .home-store-ad-fallback{display:grid;place-items:center;min-height:180px}#skandi-home-content .home-store-ad-fallback svg{max-width:40vw}#skandi-home-content .home-store-ad [hidden]{display:none!important}@media(max-width:700px){#skandi-home-content .home-store-ad{grid-template-columns:1fr}#skandi-home-content .home-store-ad-art{min-height:180px;grid-row:1}#skandi-home-content .home-store-ad-copy{padding:22px;gap:10px}#skandi-home-content .home-store-ad .home-solid-button{min-height:44px}#skandi-home-content .home-store-ad-brand img{height:30px}#skandi-home-content .home-store-ad h2{font-size:25px}}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -3018,6 +3021,19 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
     <button type="button" data-home-link="travelInsurance" data-i18n="home.commercial.insurance">Travel insurance</button>
     <button type="button" data-route-key="myTrips" data-i18n="home.commercial.manageExtras">Manage travel extras</button>
     <button type="button" data-route-key="theStore" data-i18n="home.commercial.store">The Store</button>
+  </div>
+</section>
+
+<section class="content-section home-store-promotion" id="home-store-promotion" aria-labelledby="home-store-promotion-title">
+  <div class="home-store-ad">
+    <div class="home-store-ad-copy">
+      <div class="home-store-ad-brand"><img id="home-store-ad-logo" alt="The Store" hidden=""><span id="home-store-ad-wordmark">THE STORE</span><span class="home-store-ad-label" data-i18n="home.store.promotion">SKANDI SHOP</span></div>
+      <p id="home-store-ad-kicker" class="home-store-ad-kicker"></p>
+      <h2 id="home-store-promotion-title">Travel essentials, selected for your journey.</h2>
+      <p id="home-store-ad-copy">Discover products and gifts for wherever you are headed.</p>
+      <button type="button" id="home-store-ad-action" class="home-solid-button">Explore The Store</button>
+    </div>
+    <div class="home-store-ad-art"><img id="home-store-ad-image" loading="lazy" decoding="async" alt="" hidden=""><div class="home-store-ad-fallback" aria-hidden="true"><svg viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="30" y="35" width="60" height="66" rx="9"></rect><path d="M47 35v-9a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v9M43 49v37m17-37v37m17-37v37M42 101v5m36-5v5"></path><path d="M11 25h20M21 15v20M95 12h14M102 5v14" opacity=".65"></path></svg></div></div>
   </div>
 </section>
 
@@ -7654,6 +7670,7 @@ function applyTranslations() {
     renderDiscovery();
     renderPlanning();
     renderVoyCard();
+    renderStoreAd();
     renderAlternativeAirports();
     applyHomePresentation(state.presentation);
 
@@ -8466,6 +8483,7 @@ function renderDiscovery() {
   const voyKey=imageIdentity(homeImage(state.voyStory?.image));if(voyKey)used.images.add(voyKey);
   const heroSlot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(slot=>slot.slotId==="home-hero");
   const heroKey=imageIdentity(homeImage(heroSlot?.assetUrl));if(heroKey)used.images.add(heroKey);
+  const adImage=$("home-store-ad-image");if(!$("home-store-promotion").hidden&&!adImage.hidden){const adKey=imageIdentity(homeImage(adImage.src));if(adKey)used.images.add(adKey);}
   for(const item of [...state.destinations,...state.hotels,...state.offers]){
     const category=String(item.entityType||item.type||"").toUpperCase();
     if(!groups.has(category))continue;
@@ -8642,6 +8660,45 @@ function applyHomePresentation(payload) {
   const slot = slots.find(item=>item.slotId==="home-hero" && String(item.ownership||"").toUpperCase()!=="INVENTORY");
   const photo = homeImage(slot?.assetUrl);
   if (photo) $("hero-wrap").style.setProperty("--home-hero-photo", `url("${photo.href.replace(/"/g,"%22")}")`);
+}
+// The Store advert uses the published presentation slot; commerce remains with the Store.
+const STORE_AD_COPY={
+  EN:["Travel essentials, selected for your journey.","Discover products and gifts for wherever you are headed.","Explore The Store","Seasonal selection","Special offer","Featured product","SKANDI SHOP"],
+  SV:["Reseprodukter, utvalda för din resa.","Upptäck produkter och presenter för din nästa resa.","Utforska The Store","Säsongens urval","Specialerbjudande","Utvald produkt","SKANDI SHOP"],
+  NO:["Reiseprodukter, valgt for reisen din.","Oppdag produkter og gaver til din neste reise.","Utforsk The Store","Sesongens utvalg","Spesialtilbud","Utvalgt produkt","SKANDI SHOP"],
+  DA:["Rejseprodukter, udvalgt til din rejse.","Oplev produkter og gaver til din næste rejse.","Udforsk The Store","Sæsonens udvalg","Særtilbud","Udvalgt produkt","SKANDI SHOP"],
+  FI:["Matkatarvikkeita, valittu matkaasi varten.","Tutustu tuotteisiin ja lahjoihin seuraavaa matkaasi varten.","Tutustu The Storeen","Kauden valikoima","Erikoistarjous","Valittu tuote","SKANDI SHOP"]
+};
+function renderStoreAd(){
+  const section=$("home-store-promotion");if(!section)return;
+  const slot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(item=>item.slotId==="home-store-ad");
+  const p=slot?.promotion;
+  const today=new Date().toISOString().slice(0,10);
+  const active=p&&(!p.start||p.start<=today)&&(!p.end||p.end>=today);
+  section.hidden=Boolean(active&&p.type==="OFF");
+  if(section.hidden)return;
+  const campaign=active&&["PRODUCT","SEASON","OFFER"].includes(p.type)?p:null;
+  const copy=STORE_AD_COPY[SKANDI_USER_SETTINGS.language]||STORE_AD_COPY.EN;
+  const logo=$("home-store-ad-logo"),wordmark=$("home-store-ad-wordmark");
+  const brand=homeImage(MASTER_CONTEXT.brand?.assets?.logos?.storeNavy);
+  if(brand){logo.src=brand.href;logo.hidden=false;wordmark.hidden=true;logo.onerror=()=>{logo.hidden=true;wordmark.hidden=false;};}
+  else{logo.removeAttribute("src");logo.hidden=true;wordmark.hidden=false;}
+  const image=$("home-store-ad-image"),photo=campaign?homeImage(slot.assetUrl):null;
+  if(photo){image.src=photo.href;image.alt=String(slot.alt||"");image.hidden=false;image.onerror=()=>{image.hidden=true;};}
+  else{image.removeAttribute("src");image.alt="";image.hidden=true;}
+  $("home-store-ad-kicker").textContent=campaign?copy[{SEASON:3,OFFER:4,PRODUCT:5}[campaign.type]]:"";
+  $("home-store-promotion-title").textContent=campaign?.headline||copy[0];
+  $("home-store-ad-copy").textContent=campaign?.copy||copy[1];
+  const button=$("home-store-ad-action");button.textContent=campaign?.cta||copy[2];
+  const route=masterRoute("theStore");
+  button.disabled=!route;
+  button.onclick=()=>{
+    if(!route)return;
+    const query=new URLSearchParams();
+    if(/^[a-zA-Z0-9_.:-]{1,180}$/.test(campaign?.productId||""))query.set("product",campaign.productId);
+    else if(campaign?.type==="OFFER")query.set("sale","1");
+    navigateParent(route+(query.size?"?"+query.toString():""));
+  };
 }
 function renderVoyCard() {
   const story = state.voyStory;
@@ -8985,6 +9042,7 @@ function boot(){
   applyTranslations();
   send("MASTER_CONFIG_REQUEST",{context:"home"});
   send("MASTER_NAVIGATION_REQUEST",{context:"home"});
+  renderStoreAd();
   send("SKANDI_PRESENTATION_READY");
   window.addEventListener("skandi:settings-changed",()=>{
     if (state.packageBudget?.budgetCurrency !== SKANDI_USER_SETTINGS.currency) setPackageBudget();
@@ -9011,6 +9069,7 @@ window.addEventListener("message",event=>{
     };
     if(payload.settings)saveSkandiSettings(payload.settings.language,payload.settings.currency,false);
     renderVoyCard();
+    renderStoreAd();
     renderDiscovery();
   }
   if(msg.type==="CUSTOMER_SETTINGS_STATE")saveSkandiSettings(msg.payload?.language,msg.payload?.currency,false);
@@ -9022,6 +9081,7 @@ window.addEventListener("message",event=>{
   if (msg.type==="SKANDI_PRESENTATION_DATA") {
     state.presentation = msg.payload || null;
     applyHomePresentation(state.presentation);
+    renderStoreAd();
     renderDiscovery();
   }
   if (msg.type==="HOME_PLANNING_STATE") {

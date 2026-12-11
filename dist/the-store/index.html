@@ -3255,7 +3255,13 @@ window.addEventListener("message",event=>{
     renderCategories();
     renderHomeProducts();renderDestinationFinder();renderTravelKitBuilder();
     renderHeaderCounts();
-    if(!INITIAL_CATEGORY_APPLIED&&String(payload.initialCategory||"").trim().toLowerCase()==="gift cards"){
+    if(!INITIAL_CATEGORY_APPLIED&&/^[a-zA-Z0-9_.:-]{1,180}$/.test(String(payload.initialProduct||""))&&!CATALOG_ERROR){
+      INITIAL_CATEGORY_APPLIED=true;
+      navigate("product",{id:payload.initialProduct},true);
+    }else if(!INITIAL_CATEGORY_APPLIED&&payload.initialSale===true&&!CATALOG_ERROR){
+      INITIAL_CATEGORY_APPLIED=true;
+      navigate("shop",{sale:true},true);
+    }else if(!INITIAL_CATEGORY_APPLIED&&String(payload.initialCategory||"").trim().toLowerCase()==="gift cards"){
       INITIAL_CATEGORY_APPLIED=true;
       navigate("shop",{category:"Gift Cards"},true);
     }else{

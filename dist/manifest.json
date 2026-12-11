@@ -93,8 +93,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "398f535ff20463c37de1c587ab144277bf986be585ad04a6612d4ca4f371e412",
-      "bytes": 466218
+      "sha256": "0b2b193c7bb2e8de88cf32d8a1221606397aef2bccccd0ea6053997ac758918b",
+      "bytes": 473460
     },
     {
       "key": "search",
@@ -238,6 +238,7 @@
         "HEADER_NAVIGATE",
         "HEADER_READY",
         "HEADER_SEARCH",
+        "HELP",
         "HOME_APP_DRAWER_FORCE_CLOSE",
         "HOME_APP_DRAWER_RESIZE",
         "HOME_APP_DRAWER_RESIZE_ACK",
@@ -318,8 +319,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flights/skandi-flights.receiver.html",
       "receiverFile": "skandi-embeds/flights/skandi-flights.receiver.html",
-      "sha256": "e0887df76bd05c77da87156c902b7c7901e24a1284a96199aa50e76bee221047",
-      "bytes": 212038
+      "sha256": "43efe356070ebcd4974e041b389dbb314b8fd98ec7e4c3f17bb1c1d471b683f5",
+      "bytes": 219495
     },
     {
       "key": "carRental",
@@ -565,6 +566,7 @@
         "HEADER_NAVIGATE",
         "HEADER_READY",
         "HEADER_SEARCH",
+        "HELP",
         "HOME_APP_DRAWER_FORCE_CLOSE",
         "HOME_APP_DRAWER_RESIZE",
         "HOME_APP_DRAWER_RESIZE_ACK",
@@ -1533,8 +1535,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/the-store/skandi-the-store.receiver.html",
       "receiverFile": "skandi-embeds/the-store/skandi-the-store.receiver.html",
-      "sha256": "bb94ad3067d38d5819b4ccceb9c61229f6f0cd065ef019d0018ee23c33dd6c46",
-      "bytes": 253011
+      "sha256": "c68e90c8468a104cd58c9b76c79a17d8732ab5694a6ccf69c9ebb32878c6a57b",
+      "bytes": 253397
     },
     {
       "key": "storeCheckout",
@@ -1906,6 +1908,7 @@
         "HEADER_NAVIGATE",
         "HEADER_READY",
         "HEADER_SEARCH",
+        "HELP",
         "HOME_APP_DRAWER_FORCE_CLOSE",
         "HOME_APP_DRAWER_RESIZE",
         "HOME_APP_DRAWER_RESIZE_ACK",
@@ -2505,6 +2508,7 @@
         "HEADER_NAVIGATE",
         "HEADER_READY",
         "HEADER_SEARCH",
+        "HELP",
         "HOME_APP_DRAWER_FORCE_CLOSE",
         "HOME_APP_DRAWER_RESIZE",
         "HOME_APP_DRAWER_RESIZE_ACK",
@@ -3307,8 +3311,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "d49d94cd8608611d71057a5cb2cf4b0a030b2fca24a44adfefd7133000849a6a",
-      "bytes": 642803
+      "sha256": "42a0bc57d5f77ec0ae66a175d892870048fb89f283a8cada8345931b9035a7c6",
+      "bytes": 646082
     },
     {
       "key": "storeControl",
@@ -4639,6 +4643,7 @@
         "HEADER_NAVIGATE",
         "HEADER_READY",
         "HEADER_SEARCH",
+        "HELP",
         "HOME_APP_DRAWER_FORCE_CLOSE",
         "HOME_APP_DRAWER_RESIZE",
         "HOME_APP_DRAWER_RESIZE_ACK",
