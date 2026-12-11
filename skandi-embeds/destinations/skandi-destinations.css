@@ -205,3 +205,5 @@ html, body { margin: 0; height: 100%; }
 .map-find .map-browse-button { min-width: 64px; color: var(--map-navy); background: #fff; }
 .map-find .map-browse-button:hover { background: #eaf2f8; }
 .map-control-dock { border-top: 2px solid #56a4bf; }
+
+.map-collection-filter{display:grid;gap:4px;margin:6px 0;color:inherit;font-size:12px;font-weight:700}.map-collection-filter[hidden]{display:none!important}.map-collection-filter select{min-width:0;width:100%;min-height:40px;border:1px solid #dce6ee;border-radius:8px;background:white;color:#1d2244;padding:6px 9px}.mode-rail{flex-wrap:wrap}.mode-rail .mode-btn{white-space:nowrap;min-height:40px}
