@@ -23,7 +23,7 @@
             </div>
             <div id="verification-fields" hidden>
               <div class="verify-address"><span class="field-helper">Registered email</span><strong id="masked-email">Your registered email</strong></div>
-              <div class="field-group"><label for="login-otp">Verification code</label><input id="login-otp" name="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-describedby="otp-hint login-error" disabled><span id="otp-hint" class="field-helper">Six digits · valid for five minutes after issue.</span></div>
+              <div class="field-group"><label for="login-otp">Verification code</label><input id="login-otp" name="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-describedby="otp-hint login-error" disabled><span id="otp-hint" class="field-helper">Six digits · valid for five minutes after issue.</span><span id="otp-timing" class="field-helper" aria-live="off"></span></div>
               <p id="trust-summary" class="field-helper"></p>
             </div>
             <button type="submit" id="login-submit">Sign in</button>
