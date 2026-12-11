@@ -12,7 +12,8 @@ import { getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import {
   issueStaffDeviceToken,
   authenticateStaffWithDeviceTrust,
-  verifyStaffOtpAndTrustDevice
+  verifyStaffOtpAndTrustDevice,
+  resendStaffOtp
 } from "backend/SKANDI_CORE/staffOtp.web";
 
 const EMBED_ID = "#staffLoginEmbed";
@@ -41,6 +42,7 @@ async function handleEmbedMessage(event) {
   const payload = isRecord(msg.payload) ? msg.payload : {};
   const requestId = cleanRequestId(msg.requestId);
 
+  if (actionInProgress || redirecting) return;
   try {
     if (msg.type === "STAFF_LOGIN_READY") {
       await handleReady(requestId);
@@ -52,6 +54,10 @@ async function handleEmbedMessage(event) {
       return;
     }
 
+    if (msg.type === "STAFF_OTP_RESEND") {
+      await handleOtpResend(requestId);
+      return;
+    }
     if (msg.type === "STAFF_OTP_VERIFY") {
       await handleOtpVerify(payload, requestId);
       return;
@@ -74,7 +80,7 @@ async function handleReady(requestId) {
       const session = unwrapResult(await getStaffPortalSession());
       if (session?.loggedIn && session?.authorized && staffActivitySession.active()) {
         postToEmbed("STAFF_LOGIN_NOTICE", {
-          deviceTrustChoice: true,
+          deviceTrustChoice: true, otpResend: true,
           message: "Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity."
         }, requestId);
         return;
@@ -84,7 +90,7 @@ async function handleReady(requestId) {
   staffActivitySession.clear();
   try { await authentication.logout(); } catch (_) {}
   postToEmbed("STAFF_LOGIN_NOTICE", {
-    deviceTrustChoice: true,
+    deviceTrustChoice: true, otpResend: true,
           message: "Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity."
   }, requestId);
 }
@@ -134,12 +140,13 @@ async function handleLoginRequest(payload, requestId) {
 
     // New or expired (> 30 days) device: require 6-digit email OTP
     if (result.mfaRequired) {
-      pendingVerification = { skId, deviceToken, trustDevice };
+      pendingVerification = { skId, deviceToken, trustDevice, challengeId: String(result.challengeId || '') };
       actionInProgress = false;
       postToEmbed("STAFF_OTP_REQUIRED", {
         ok: true,
         skId,
-        maskedEmail: String(result.maskedEmail || "")
+        maskedEmail: String(result.maskedEmail || ""),
+        expiresAt: result.expiresAt, resendAt: result.resendAt, resendsRemaining: result.resendsRemaining
       }, requestId);
       return;
     }
@@ -178,7 +185,7 @@ async function handleOtpVerify(payload, requestId) {
 
   try {
     postToEmbed("STAFF_LOGIN_PROGRESS", {
-      message: "Verifying code and registering trusted device..."
+      message: "Verifying your security code..."
     }, requestId);
 
     const challenge = pendingVerification;
@@ -187,7 +194,7 @@ async function handleOtpVerify(payload, requestId) {
       skId,
       code,
       deviceToken: challenge.deviceToken,
-      trustDevice: challenge.trustDevice,
+      challengeId: challenge.challengeId,
       userAgent: getSafeUserAgent()
     }));
 
@@ -206,6 +213,21 @@ async function handleOtpVerify(payload, requestId) {
     actionInProgress = false;
     throw error;
   }
+}
+
+async function handleOtpResend(requestId) {
+  const challenge = pendingVerification;
+  if (!challenge?.challengeId) throw new PublicError("Verification expired. Sign in again.");
+  actionInProgress = true;
+  try {
+    postToEmbed("STAFF_LOGIN_PROGRESS",{message:"Requesting a new verification code..."},requestId);
+    const result=unwrapResult(await resendStaffOtp({skId:challenge.skId,challengeId:challenge.challengeId,deviceToken:challenge.deviceToken,userAgent:getSafeUserAgent()}));
+    if (!result?.ok) {
+      postToEmbed("STAFF_LOGIN_ERROR",{message:result?.message||"Unable to request a new code.",resendAt:result?.resendAt},requestId);
+      return;
+    }
+    postToEmbed("STAFF_OTP_RESENT",{skId:challenge.skId,maskedEmail:result.maskedEmail,expiresAt:result.expiresAt,resendAt:result.resendAt,resendsRemaining:result.resendsRemaining},requestId);
+  } finally { actionInProgress=false; }
 }
 
 // Shared helper to apply Wix session token, verify authorization, and start activity session
