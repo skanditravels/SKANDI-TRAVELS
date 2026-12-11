@@ -27,11 +27,16 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
   let hotelRouteKey=JSON.stringify(flowState);
   const bound = new Set(), jobs = new Map();
   const content = createDestinationContent(()=>catalog,()=>flowState,LANGUAGES);
+  function searchCriteria(query={}) {
+    const q=obj(query),date=value=>/^\d{4}-\d{2}-\d{2}$/.test(String(value||""))?String(value):"",number=(v,min,max,fallback)=>Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):fallback;
+    const ages=typeof q.childAges==="string"&&q.childAges!==""?q.childAges.split(",").slice(0,8).map(Number).filter(age=>Number.isInteger(age)&&age>=0&&age<=17):[];
+    return {checkInDate:date(q.checkIn),checkOutDate:date(q.checkOut),adults:number(q.adults,1,9,2),rooms:number(q.rooms,1,9,1),childAges:ages};
+  }
   function initialState(query=hotelRouteQuery??wixLocation.query) {
     const q = obj(query);
     const state = {countrySlug:slug(q.country),stateSlug:slug(q.state),regionSlug:slug(q.region),destinationSlug:slug(q.destination),citySlug:slug(q.city),areaSlug:slug(q.area),hotelSlug:slug(q.hotel),hotelId:clean(q.hotelId,160)};
     const level = q.view === "hotel" || state.hotelSlug || state.hotelId ? "hotel" : q.view === "hotels" ? "hotels" : state.areaSlug ? "area" : (state.citySlug||state.destinationSlug) ? "destination" : state.countrySlug ? "country" : entry;
-    return {...state,level};
+    return {...state,level,criteria:searchCriteria(q)};
   }
   function post(type,payload={},requestId="",flowEpoch="") { html?.postMessage({source:PARENT,type,payload,requestId,flowEpoch,timestamp:new Date().toISOString()}); }
   function refreshHotelRoute(query) {
@@ -138,13 +143,14 @@ export function bindDestinationFlow($w, entry = "index", {embedId="",sources=[],
           const c=context(p);
           const scope=geographicScope(c);
           const page=content.hotelListPage(c.countrySlug,c.destinationSlug,c.areaSlug,settings.language,c.regionSlug,c.stateSlug,c.citySlug);
+          page.searchCriteria=initialState().criteria;
           if(scope&&setPageSeo)void setPageSeo(content.pageSeo(scope,settings.language,"hotels")).catch(error=>console.warn("[Hotel list metadata]",error?.message));
           if(scope?.entityType==="COUNTRY")page.arrivalAirports=arrivals(scope);
           type="HOTEL_SEARCH_PAGE_RESULT";result={page};
         } else if(kind==="hotel") {
           const record=recordFor(kind,p);
           if(setPageSeo)void setPageSeo(content.pageSeo(record,settings.language,"hotel")).catch(error=>console.warn("[Hotel metadata]",error?.message));
-          type="HOTEL_DETAIL_DATA";result={page:content.hotelPage(record,settings.language,obj(p.query))};
+          type="HOTEL_DETAIL_DATA";result={page:{...content.hotelPage(record,settings.language,obj(p.query)),searchCriteria:initialState().criteria}};
         }
         job.type=type;job.result={...result,settings:{...settings},routes:{...SITE_MAP,...APP_ROUTES},source:"SUPABASE_PUBLIC_INVENTORY"};
         post(type,job.result,job.id,job.flowEpoch);
