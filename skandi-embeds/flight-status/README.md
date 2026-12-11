@@ -45,3 +45,7 @@ The common FIDS place formatter uses uppercase CITY/IATA, including the selected
 The FIDS-specific airline media placement now takes precedence over Brandfetch and standard airline artwork, resolving marketing and operating carriers independently. Shared logo tiles use centered cover without padding or max-size restrictions, preserving the supplied opaque image background. The asset may be cropped at different viewport widths. Existing fallbacks, provider feeds and receivers remain unchanged.
 
 Live Wix rendering and save/publication must be verified independently of compilation.
+
+## 2026-12-11 — Airport-only FIDS / INFO & LOG
+
+Airport selection is inside the display module. Standalone airport suggestions load the current service-day board automatically; the Show board action refreshes the current airport. The customer date, flight-number and route selectors are removed from standalone FIDS; earlier-flight visibility and arrivals/departures remain. Travel Info FIDS has an embedded airport selector which opens the corresponding airport guide in Flight Info, retaining direction, and no future-schedule control. Separate airport journey flight lookup forms remain unchanged. The internal date and existing provider message contract are retained; Swedavia uses Swedish service day. Old deep-link dates do not override the current board. Existing shared logo rendering, Wix controllers, backend and receiver are unchanged. Verify the generated desktop/mobile builds and live Wix receiver independently.
