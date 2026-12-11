@@ -77,7 +77,9 @@ export function referenceInventoryBrand(row = {}) {
   const logoUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["LOGO"]));
   const thumbnailUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["THUMBNAIL", "ICON", "LOGO"]));
   const fidsLogoUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["FIDS_LOGO"]));
-  return { logoUrl: logoUrl || thumbnailUrl, thumbnailUrl, ...(fidsLogoUrl ? { fidsLogoUrl } : {}) };
+  const logoLightUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["LOGO_LIGHT"]));
+  const logoDarkUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["LOGO_DARK"]));
+  return { logoUrl: logoUrl || thumbnailUrl || logoLightUrl || logoDarkUrl, thumbnailUrl, ...(fidsLogoUrl ? { fidsLogoUrl } : {}), ...(logoLightUrl ? {logoLightUrl} : {}), ...(logoDarkUrl ? {logoDarkUrl} : {}) };
 }
 
 // Brandfetch Logo API client ID is a public browser identifier, not an API key.
@@ -93,4 +95,12 @@ export function brandfetchLogoUrl(website, { type = "logo" } = {}) {
     // Browser hotlink only; no server-side fetch, asset ingestion or transient MCP token.
     return "https://cdn.brandfetch.io/"+domain+"/w/240/h/80/theme/light/fallback/404/type/"+type+"?c=1idU5SMSpIMUYDP5_p9";
   }catch(_){return "";}
+}
+
+/** Theme names refer to the surface behind the logo, not the artwork color. */
+export function inventoryLogoForTheme(brand={},theme="light") {
+  return inventoryMediaUrl(theme==="dark"?brand.logoDarkUrl:brand.logoLightUrl) ||
+    inventoryMediaUrl(brand.logoUrl||brand.logo) ||
+    inventoryMediaUrl(theme==="dark"?brand.logoLightUrl:brand.logoDarkUrl) ||
+    inventoryMediaUrl(brand.thumbnailUrl);
 }
