@@ -4757,46 +4757,60 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier{display:block;width:100%;min-width:0}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-tail.fids-carrier-mark img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;padding:0!important;margin:0!important;border:0!important;object-position:center}
 
-/* Airport selector belongs to the monitor, not a separate search card.
-   Keep suggestions in flow so the monitor's overflow clipping cannot hide them. */
-#skandi-app-root .airport-fids-screen .fids-airport-controls {
-  display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-end; gap:8px;
-  min-width:0; padding-top:8px; border-top:1px solid var(--board-line);
+/* Integrated airport monitor header: airport, direction, then airport logo. */
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px 16px;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control {
-  flex:1 1 240px; min-width:0; padding:8px 10px; margin:0;
-  border:1px solid var(--board-line); border-radius:4px; background:var(--board-frame); color:var(--board-white);
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .board-brand { min-width:0; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .board-query[hidden] { display:none; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(84px,132px);
+  align-items:center; gap:10px; width:100%; min-width:0;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control > div { flex:1; min-width:0; width:100%; }
-#skandi-app-root .airport-fids-screen .fids-airport-controls label { color:var(--board-ice); }
-#skandi-app-root .airport-fids-screen .fids-airport-controls input {
-  width:100%; min-width:0; color:var(--board-white); background:transparent; border:0; outline-offset:2px;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { display:grid; gap:4px; min-width:0; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select label { color:var(--board-ice); font:600 .70rem/1.2 var(--board-mono); text-transform:uppercase; letter-spacing:.08em; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select {
+  width:100%; min-width:0; min-height:44px; padding:9px 12px;
+  border:1px solid var(--board-line); border-radius:3px;
+  background:var(--board-frame); color:var(--board-yellow); color-scheme:dark;
+  font:700 .85rem/1.3 var(--board-mono); text-overflow:ellipsis;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls input::placeholder { color:var(--board-ice); opacity:.85; }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-suggestions {
-  position:static; width:100%; max-height:220px; overflow:auto; margin-top:5px;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select:disabled { opacity:.7; cursor:wait; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select:focus-visible,
+#skandi-app-root .flight-board-shell.airport-fids-screen .airport-toggle:focus-visible { outline:2px solid var(--board-yellow); outline-offset:2px; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-board-toggle {
+  align-self:end; min-height:44px; align-items:stretch; gap:2px; padding:3px; border-radius:3px;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-update,
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-reset {
-  min-height:40px; flex:0 1 auto; margin:0; padding:8px 12px; border-radius:4px;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle {
+  min-width:0; padding:8px 10px; font:700 .78rem/1.25 var(--board-mono); text-transform:uppercase; white-space:nowrap;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-notice { flex:1 1 100%; margin:0; }
-#skandi-app-root .airport-fids-screen .fids-airport-controls select.sr-only { position:absolute; }
-#skandi-app-root .airport-fids-screen .fids-airport-select { display:grid; gap:4px; min-width:0; flex:1 1 210px; }
-#skandi-app-root .airport-fids-screen .fids-airport-select label { color:var(--board-ice); font-size:max(13px, .75rem); font-weight:600; }
-#skandi-app-root .airport-fids-screen .fids-airport-select select {
-  width:100%; min-width:0; min-height:40px; padding:7px 10px; border:1px solid var(--board-line);
-  border-radius:4px; background:var(--board-frame); color:var(--board-white); font:inherit;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle[aria-pressed="true"] {
+  color:var(--board-frame); background:var(--board-yellow); border-color:var(--board-yellow);
 }
-#skandi-app-root .airport-fids-screen .fids-airport-select select:focus-visible,
-#skandi-app-root .airport-fids-screen .fids-airport-controls input:focus-visible { outline:2px solid var(--board-yellow); }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand {
+  align-self:stretch; display:flex; align-items:center; justify-content:center;
+  min-width:0; height:58px; border-radius:3px; background:#fff; overflow:hidden;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand[hidden],
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand-code[hidden] { display:none!important; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand img {
+  display:block; width:100%; height:100%; object-fit:contain; padding:6px; box-sizing:border-box;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand-code {
+  font:700 1.05rem/1 var(--board-mono); color:var(--board-header); letter-spacing:.06em;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .airport-notice { margin:0; }
+@container (min-width:850px) {
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header { grid-template-columns:minmax(130px,.65fr) minmax(0,2fr); align-items:center; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .fids-header-meta,
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .airport-notice { grid-column:1/-1; }
+}
 @container (max-width:540px) {
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control,
-  #skandi-app-root .airport-fids-screen .fids-airport-select { flex-basis:100%; }
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-board-toggle { flex:1 1 100%; }
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-toggle { flex:1; }
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-update,
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-reset { flex:1; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions { grid-template-columns:minmax(0,1fr) 82px; gap:8px; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { grid-column:1/-1; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-board-toggle { width:100%; min-width:0; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle { flex:1; padding:8px 5px; font-size:max(13px, .70rem); }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand { height:44px; }
 }
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
@@ -5137,7 +5151,7 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 <section class="board-section">
 <div class="wrap">
 <div class="flight-board-shell" id="hardwareCasing">
-<div class="board-top">
+<div class="board-top fids-branded-header">
 <div class="board-brand">
 <div aria-hidden="true" class="board-monogram" id="boardDirectionIcon">↗</div>
 <div>
@@ -5149,16 +5163,8 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 <label id="queryLabel">Airport board</label>
 <strong id="querySummary">Select an airport to load the board</strong>
 </div>
-<div class="board-header-actions" id="flightBoardActions"></div>
-<div class="fids-airport-controls" aria-label="Airport board controls">
-<div class="airport-control airport-code-control lookup-field" data-mode-field="airport" id="fieldAirport">
-<span class="control-sign">APT</span>
-<div>
-<label for="airport">Airport</label>
-<input aria-autocomplete="list" aria-controls="airportSuggestions" aria-expanded="false" autocomplete="off" id="airport" inputmode="search" placeholder="Search airport, city or IATA" role="combobox">
-<div aria-label="Airport suggestions" class="airport-suggestions" id="airportSuggestions" role="listbox"></div>
-</div>
-</div>
+<div class="board-header-actions fids-branded-actions" id="flightBoardActions">
+<div class="fids-airport-select"><label for="airport">Airport</label><select id="airport" disabled=""><option value="">Loading airports…</option></select></div>
 <div aria-label="Board type" class="airport-board-toggle" id="airportBoardToggle" role="group">
 <button class="airport-toggle active" data-board-view="departures" type="button"><span>↑</span> Departures</button>
 <button class="airport-toggle" data-board-view="arrivals" type="button"><span>↓</span> Arrivals</button>
@@ -5167,11 +5173,10 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 <option selected="" value="departures">Departures</option>
 <option value="arrivals">Arrivals</option>
 </select>
-<button class="airport-update" id="searchBtn" type="button"><span class="airport-update-led"></span> Show board</button>
-<button aria-label="Reset airport" class="airport-reset airport-clear-btn" id="clearBtn" type="button">Clear</button>
+<div class="fids-airport-brand" id="fidsAirportBrand" aria-live="polite" hidden=""></div>
+</div>
 <div aria-live="polite" class="notice airport-notice" id="notice" role="status"></div>
 <span class="sr-only" id="boardMode">Airport Board</span>
-</div>
 <div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount"></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
 
 </div>
@@ -7301,6 +7306,34 @@ const airportFids = (() => {
     return valid?place+"/"+valid:place;
   }
 
+  // Only canonical, published directory records are offered; no synthetic airports.
+  function airportOptions(directory=[], selected="", placeholder="Select airport") {
+    const items=new Map();
+    for(const row of directory){
+      const code=String(row.iata||row.iataCode||row.code||"").trim().toUpperCase();
+      if(/^[A-Z0-9]{3,4}$/.test(code)&&!items.has(code))items.set(code,{...row,iata:code});
+    }
+    const sorted=[...items.values()].sort((a,b)=>placeLabel(a,directory).localeCompare(placeLabel(b,directory))||a.iata.localeCompare(b.iata));
+    return '<option value="" disabled'+(!items.has(selected)?' selected':'')+'>'+escape(placeholder)+'</option>'+
+      sorted.map(row=>'<option value="'+escape(row.iata)+'"'+(row.iata===selected?' selected':'')+'>'+escape(placeLabel(row,directory)+' — '+(row.title||row.name||row.iata))+'</option>').join("");
+  }
+
+  function airportBrand(airport={}) {
+    const code=String(airport.iata||airport.iataCode||airport.code||"").toUpperCase();
+    if(!/^[A-Z0-9]{3,4}$/.test(code))return "";
+    const safe=value=>{try{const url=new URL(String(value||""));return url.protocol==="https:"&&!url.username&&!url.password?url.href:""}catch(_){return ""}};
+    const logo=[airport.logo,airport.logoUrl,airport.logoIcon,airport.logoIconUrl].map(safe).find(Boolean);
+    return (logo?'<img src="'+escape(logo)+'" alt="'+escape(airport.title||airport.name||code)+'" decoding="async">':'')+
+      '<span class="fids-airport-brand-code"'+(logo?' hidden':'')+'>'+escape(code)+'</span>';
+  }
+  function bindAirportBrand(root){
+    const image=root?.querySelector("img");
+    if(!image)return;
+    const fail=()=>{image.remove();const fallback=root.querySelector(".fids-airport-brand-code");if(fallback)fallback.hidden=false};
+    image.addEventListener("error",fail,{once:true});
+    if(image.complete&&!image.naturalWidth)fail();
+  }
+
   function carrier({ code, name, fidsLogo, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
@@ -7434,7 +7467,7 @@ const airportFids = (() => {
     return { message, tone };
   }
 
-  return { columns, iata, labels, locale, officialStatus, placeLabel, carrier, bindCarrierImages, dateInSweden, daysFrom };
+  return { columns, iata, labels, locale, officialStatus, placeLabel, airportOptions, airportBrand, bindAirportBrand, carrier, bindCarrierImages, dateInSweden, daysFrom };
 })();
 
 // The inventory editor is a separate ES module; expose the shared presentation API across the compiler's classic-script scope.
@@ -7449,6 +7482,8 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                 pendingSearch = "";
             let pendingQuery = null;
             let hostReady = false;
+            let requestedAirport = "";
+            let directoryReady = false;
             const airportSnapshots = new Map();
             let contextTimer = 0;
             const SEARCH_TIMEOUT_MS = 25000;
@@ -7703,19 +7738,26 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function resolveAirportField(fieldId) {
-                const selected = selectedIataFor(fieldId);
-                if (selected) return selected;
-                const input = el(fieldId);
-                const raw = String(input?.value || "").trim();
-                if (!raw) return "";
-                const exact = cleanIata(raw);
-                if (/^[A-Z0-9]{3,4}$/.test(exact) && raw.replace(/[^A-Za-z0-9]/g, "").length <= 4) return exact;
-                const needle = airportSearchText(raw);
-                const match = airportDirectory.find(item => {
-                    const values = [item.iata, item.icao, item.title, item.city, item.country].map(airportSearchText);
-                    return values.some(value => value === needle);
-                });
-                return cleanIata(match?.iata);
+                if(fieldId!=="airport") return "";
+                const code=cleanIata(el("airport")?.value);
+                return airportDirectory.some(item=>item.iata===code)?code:"";
+            }
+
+            function populateAirportDropdown(){
+                const select=el("airport");
+                const previous=select.value;
+                const match=airportDirectory.find(item=>item.iata===requestedAirport||item.icao===requestedAirport);
+                const code=previous||match?.iata||"";
+                select.innerHTML=airportFids.airportOptions(airportDirectory,code,airportDirectory.length?"Select airport":"No airports available");
+                select.disabled=!airportDirectory.length;
+                if(match&&!previous){
+                    requestedAirport="";
+                    select.value=match.iata;
+                    search();
+                }else if(requestedAirport&&!match){
+                    requestedAirport="";
+                    setNotice("This airport is not available in the published airport directory.",true);
+                }
             }
 
             function airportLabel(item) {
@@ -7826,13 +7868,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function setBoardBusy(isBusy) {
-                const button = el("searchBtn");
-                if (!button) return;
-                button.disabled = Boolean(isBusy);
-                button.classList.toggle("is-busy", Boolean(isBusy));
-                button.innerHTML = isBusy ?
-                    '<span class="airport-update-led"></span> Updating…' :
-                    '<span class="airport-update-led"></span> Show board';
+                el("flightBoardActions")?.setAttribute("aria-busy",String(Boolean(isBusy)));
             }
 
             function clearSearchTimeout() {
@@ -7870,7 +7906,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
                     setBoardBusy(false);
                     el("hardwareCasing")?.classList.remove("is-searching");
                     el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
-                    setBoardMessage("UPDATE TIMED OUT", "The flight feed did not answer in time. Please try again.", "flap-warn");
+                    setBoardMessage("UPDATE TIMED OUT", "The flight feed did not answer in time. Select an airport again or switch direction to retry.", "flap-warn");
                     setStatusLabels("Update Timed Out", "Retry");
                     if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
                     setNotice("The flight feed took too long to respond. Please try again.", true);
@@ -8680,19 +8716,17 @@ function render(items, meta) {
                         country: textValue(item?.country),
                         timezone: textValue(item?.timezone),
                         logoUrl: safeUrl(item?.logoUrl)
-                    })).filter(item => item.iata);
+                    })).filter(item => /^[A-Z0-9]{3,4}$/.test(item.iata));
+                    directoryReady=true;
+                    populateAirportDropdown();
                     if(!pendingSearch && lastFlightItems.length && el("rows").querySelector(".fids-row")) refreshVisibleFidsRows();
                     else updateBoardType();
-                    const focused = document.activeElement?.id;
-                    if (["airport", "from", "to"].includes(focused)) {
-                        suggestionIndex[focused] = 0;
-                        renderAirportSuggestions(el(focused).value, focused);
-                    }
                     return;
                 }
 
                 if (data.type === "FLIGHT_STATUS_AIRPORTS_ERROR") {
-                    setNotice("Airport suggestions are unavailable. Enter a 3-letter IATA or 4-letter ICAO code to search.", true);
+                    if(!directoryReady){el("airport").innerHTML='<option value="">Airports unavailable</option>';el("airport").disabled=true;}
+                    setNotice("The airport directory is temporarily unavailable. Reload the page to try again.", true);
                     return;
                 }
 
@@ -8725,11 +8759,11 @@ function render(items, meta) {
                     const query = data.payload || {};
                     const airport = airportFids.iata(query.airport) || cleanIata(query.airport);
                     if (!airport) return;
-                    el("airport").value = airport;
-                    setSelectedIata("airport", airport);
+                    if(el("airport").value)return;
+                    requestedAirport=airport;
                     el("boardType").value = query.boardType === "arrivals" ? "arrivals" : "departures";
-                    setDateLimits();
-                    search();
+                    updateBoardType();
+                    if(directoryReady)populateAirportDropdown();
                     return;
                 }
 
@@ -8743,7 +8777,7 @@ function render(items, meta) {
                     el("hardwareCasing")?.classList.remove("is-searching");
                     el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
                     setNotice(payload.message || "Flight information is temporarily unavailable.", true);
-                    setBoardMessage("BOARD UNAVAILABLE", "Please try updating the FIDS again shortly.", "flap-bad");
+                    setBoardMessage("BOARD UNAVAILABLE", "Select another airport or switch direction to try again.", "flap-bad");
                     setStatusLabels("Update failed", "");
                     if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
                 }
@@ -8763,11 +8797,19 @@ function render(items, meta) {
                 el("boardSubMode").textContent = label;
                 el("railTitle").textContent = (currentMode==="airport" ? localLabels.title : label).toUpperCase();
                 const directoryAirport = airportDirectory.find(item => item.iata === airport || item.icao === airport);
+                const brand=el("fidsAirportBrand");
+                const brandKey=JSON.stringify([airport,directoryAirport?.logoUrl]);
+                if(brand&&brand.dataset.brandKey!==brandKey){
+                    brand.dataset.brandKey=brandKey;
+                    brand.innerHTML=airport?airportFids.airportBrand(directoryAirport||{iata:airport}):"";
+                    brand.hidden=!airport;
+                    airportFids.bindAirportBrand(brand);
+                }
                 el("boardAirportTitle").textContent = airport
                     ? airportFids.placeLabel(directoryAirport || {iata:airport}, airportDirectory)
                     : "Passenger Flight Information Display";
                 el("boardDirectionIcon").textContent = arrivals ? "↘" : "↗";
-                el("querySummary").parentElement.hidden = currentMode==="airport" && Boolean(airport);
+                el("querySummary").parentElement.hidden = true;
                 const actions = el("flightBoardActions");
                 const toggles = el("airportBoardToggle");
                 actions.hidden = !screen;
@@ -8916,100 +8958,11 @@ function render(items, meta) {
             });
 
             el("boardType").addEventListener("change", updateBoardType);
-            el("searchBtn").addEventListener("click", () => search({force:true}));
-            el("clearBtn").addEventListener("click", function() {
+            el("airport").addEventListener("change",()=>{
+                requestedAirport="";
+                if(!resolveAirportField("airport"))return;
                 clearRequestTimeouts();
-                contextRequestSerial++;
-                ["airport", "from", "to", "flightNumber"].forEach(id => {
-                    if (el(id)) {
-                        el(id).value = "";
-                        el(id).dataset.selectedIata = "";
-                    }
-                });
-                selectedAirportIata = "";
-                selectedFromIata = "";
-                selectedToIata = "";
-                closeAllAirportSuggestions();
-                setBoardBusy(false);
-                el("hardwareCasing")?.classList.remove("is-searching");
-                el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
-                setBoardMessage("FLIGHT INFORMATION", currentMode === "airport" ? "Select an airport to load the current board." : currentMode === "flight" ? "Enter a flight number and date." : "Enter a route and date.", "flap-ok");
-                setNotice("");
-                setStatusLabels("", "");
-                el("querySummary").textContent = currentMode === "airport" ? "Select an airport to load the board" : currentMode === "flight" ? "Enter a flight number" : "Enter a route";
-                el("screenAirport").textContent = "---";
-                el("screenDate").textContent = currentBoardDate();
-                activeAirportContext = null;
-                pendingContext = null;
-                airportTimezone = "UTC";
-                document.body.classList.remove("has-airport-selection", "has-airport-context");
-                setContextState("welcome");
-                if (el("boardStatusEcho")) el("boardStatusEcho").textContent = "";
-                setDateLimits();
-                updateBoardType();
-            });
-
-            function bindAirportPicker(fieldId) {
-                const input = el(fieldId);
-                if (!input) return;
-                input.addEventListener("input", () => {
-                    setSelectedIata(fieldId, "");
-                    if (fieldId === "airport") setDateLimits();
-                    suggestionIndex[fieldId] = 0;
-                    renderAirportSuggestions(input.value, fieldId);
-                });
-                input.addEventListener("focus", () => {
-                    closeAllAirportSuggestions();
-                    if (airportDirectory.length) {
-                        suggestionIndex[fieldId] = 0;
-                        renderAirportSuggestions(input.value, fieldId)
-                    } else post("FLIGHT_STATUS_AIRPORTS_REQUEST", {});
-                });
-                input.addEventListener("keydown", event => {
-                    const host = suggestionHost(fieldId);
-                    const open = host?.classList.contains("open");
-                    if (event.key === "ArrowDown" && open) {
-                        event.preventDefault();
-                        suggestionIndex[fieldId]++;
-                        renderAirportSuggestions(input.value, fieldId);
-                        return
-                    }
-                    if (event.key === "ArrowUp" && open) {
-                        event.preventDefault();
-                        suggestionIndex[fieldId] = Math.max(0, suggestionIndex[fieldId] - 1);
-                        renderAirportSuggestions(input.value, fieldId);
-                        return
-                    }
-                    if (event.key === "Escape") {
-                        closeAirportSuggestions(fieldId);
-                        return
-                    }
-                    if (event.key === "Enter") {
-                        if (open) {
-                            const matches = airportMatches(input.value);
-                            const index = Math.min(Math.max(suggestionIndex[fieldId], 0), matches.length - 1);
-                            const item = matches[index];
-                            if (item) {
-                                event.preventDefault();
-                                selectAirport(item, {
-                                    searchNow: fieldId === "airport",
-                                    fieldId
-                                });
-                                return
-                            }
-                        }
-                        search();
-                    }
-                });
-            }
-            ["airport", "from", "to"].forEach(bindAirportPicker);
-            el("flightNumber")?.addEventListener("keydown", event => {
-                if (event.key === "Enter") search()
-            });
-            document.addEventListener("pointerdown", event => {
-                if (!event.target.closest(".airport-code-control")) closeAllAirportSuggestions()
-            }, {
-                passive: true
+                search({force:true});
             });
 
             setDateLimits();

@@ -5948,46 +5948,60 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier{display:block;width:100%;min-width:0}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-tail.fids-carrier-mark img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;padding:0!important;margin:0!important;border:0!important;object-position:center}
 
-/* Airport selector belongs to the monitor, not a separate search card.
-   Keep suggestions in flow so the monitor's overflow clipping cannot hide them. */
-#skandi-app-root .airport-fids-screen .fids-airport-controls {
-  display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-end; gap:8px;
-  min-width:0; padding-top:8px; border-top:1px solid var(--board-line);
+/* Integrated airport monitor header: airport, direction, then airport logo. */
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:10px; padding:12px 16px;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control {
-  flex:1 1 240px; min-width:0; padding:8px 10px; margin:0;
-  border:1px solid var(--board-line); border-radius:4px; background:var(--board-frame); color:var(--board-white);
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .board-brand { min-width:0; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .board-query[hidden] { display:none; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(84px,132px);
+  align-items:center; gap:10px; width:100%; min-width:0;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control > div { flex:1; min-width:0; width:100%; }
-#skandi-app-root .airport-fids-screen .fids-airport-controls label { color:var(--board-ice); }
-#skandi-app-root .airport-fids-screen .fids-airport-controls input {
-  width:100%; min-width:0; color:var(--board-white); background:transparent; border:0; outline-offset:2px;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { display:grid; gap:4px; min-width:0; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select label { color:var(--board-ice); font:600 .70rem/1.2 var(--board-mono); text-transform:uppercase; letter-spacing:.08em; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select {
+  width:100%; min-width:0; min-height:44px; padding:9px 12px;
+  border:1px solid var(--board-line); border-radius:3px;
+  background:var(--board-frame); color:var(--board-yellow); color-scheme:dark;
+  font:700 .85rem/1.3 var(--board-mono); text-overflow:ellipsis;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls input::placeholder { color:var(--board-ice); opacity:.85; }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-suggestions {
-  position:static; width:100%; max-height:220px; overflow:auto; margin-top:5px;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select:disabled { opacity:.7; cursor:wait; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select:focus-visible,
+#skandi-app-root .flight-board-shell.airport-fids-screen .airport-toggle:focus-visible { outline:2px solid var(--board-yellow); outline-offset:2px; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-board-toggle {
+  align-self:end; min-height:44px; align-items:stretch; gap:2px; padding:3px; border-radius:3px;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-update,
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-reset {
-  min-height:40px; flex:0 1 auto; margin:0; padding:8px 12px; border-radius:4px;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle {
+  min-width:0; padding:8px 10px; font:700 .78rem/1.25 var(--board-mono); text-transform:uppercase; white-space:nowrap;
 }
-#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-notice { flex:1 1 100%; margin:0; }
-#skandi-app-root .airport-fids-screen .fids-airport-controls select.sr-only { position:absolute; }
-#skandi-app-root .airport-fids-screen .fids-airport-select { display:grid; gap:4px; min-width:0; flex:1 1 210px; }
-#skandi-app-root .airport-fids-screen .fids-airport-select label { color:var(--board-ice); font-size:max(13px, .75rem); font-weight:600; }
-#skandi-app-root .airport-fids-screen .fids-airport-select select {
-  width:100%; min-width:0; min-height:40px; padding:7px 10px; border:1px solid var(--board-line);
-  border-radius:4px; background:var(--board-frame); color:var(--board-white); font:inherit;
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle[aria-pressed="true"] {
+  color:var(--board-frame); background:var(--board-yellow); border-color:var(--board-yellow);
 }
-#skandi-app-root .airport-fids-screen .fids-airport-select select:focus-visible,
-#skandi-app-root .airport-fids-screen .fids-airport-controls input:focus-visible { outline:2px solid var(--board-yellow); }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand {
+  align-self:stretch; display:flex; align-items:center; justify-content:center;
+  min-width:0; height:58px; border-radius:3px; background:#fff; overflow:hidden;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand[hidden],
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand-code[hidden] { display:none!important; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand img {
+  display:block; width:100%; height:100%; object-fit:contain; padding:6px; box-sizing:border-box;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand-code {
+  font:700 1.05rem/1 var(--board-mono); color:var(--board-header); letter-spacing:.06em;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .airport-notice { margin:0; }
+@container (min-width:850px) {
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header { grid-template-columns:minmax(130px,.65fr) minmax(0,2fr); align-items:center; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .fids-header-meta,
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .airport-notice { grid-column:1/-1; }
+}
 @container (max-width:540px) {
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control,
-  #skandi-app-root .airport-fids-screen .fids-airport-select { flex-basis:100%; }
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-board-toggle { flex:1 1 100%; }
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-toggle { flex:1; }
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-update,
-  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-reset { flex:1; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions { grid-template-columns:minmax(0,1fr) 82px; gap:8px; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { grid-column:1/-1; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-board-toggle { width:100%; min-width:0; }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle { flex:1; padding:8px 5px; font-size:max(13px, .70rem); }
+ #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand { height:44px; }
 }
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
@@ -8509,6 +8523,34 @@ const airportFids = (() => {
     return valid?place+"/"+valid:place;
   }
 
+  // Only canonical, published directory records are offered; no synthetic airports.
+  function airportOptions(directory=[], selected="", placeholder="Select airport") {
+    const items=new Map();
+    for(const row of directory){
+      const code=String(row.iata||row.iataCode||row.code||"").trim().toUpperCase();
+      if(/^[A-Z0-9]{3,4}$/.test(code)&&!items.has(code))items.set(code,{...row,iata:code});
+    }
+    const sorted=[...items.values()].sort((a,b)=>placeLabel(a,directory).localeCompare(placeLabel(b,directory))||a.iata.localeCompare(b.iata));
+    return '<option value="" disabled'+(!items.has(selected)?' selected':'')+'>'+escape(placeholder)+'</option>'+
+      sorted.map(row=>'<option value="'+escape(row.iata)+'"'+(row.iata===selected?' selected':'')+'>'+escape(placeLabel(row,directory)+' — '+(row.title||row.name||row.iata))+'</option>').join("");
+  }
+
+  function airportBrand(airport={}) {
+    const code=String(airport.iata||airport.iataCode||airport.code||"").toUpperCase();
+    if(!/^[A-Z0-9]{3,4}$/.test(code))return "";
+    const safe=value=>{try{const url=new URL(String(value||""));return url.protocol==="https:"&&!url.username&&!url.password?url.href:""}catch(_){return ""}};
+    const logo=[airport.logo,airport.logoUrl,airport.logoIcon,airport.logoIconUrl].map(safe).find(Boolean);
+    return (logo?'<img src="'+escape(logo)+'" alt="'+escape(airport.title||airport.name||code)+'" decoding="async">':'')+
+      '<span class="fids-airport-brand-code"'+(logo?' hidden':'')+'>'+escape(code)+'</span>';
+  }
+  function bindAirportBrand(root){
+    const image=root?.querySelector("img");
+    if(!image)return;
+    const fail=()=>{image.remove();const fallback=root.querySelector(".fids-airport-brand-code");if(fallback)fallback.hidden=false};
+    image.addEventListener("error",fail,{once:true});
+    if(image.complete&&!image.naturalWidth)fail();
+  }
+
   function carrier({ code, name, fidsLogo, apiLogo, logo, fallbackLogo, color }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
@@ -8642,7 +8684,7 @@ const airportFids = (() => {
     return { message, tone };
   }
 
-  return { columns, iata, labels, locale, officialStatus, placeLabel, carrier, bindCarrierImages, dateInSweden, daysFrom };
+  return { columns, iata, labels, locale, officialStatus, placeLabel, airportOptions, airportBrand, bindAirportBrand, carrier, bindCarrierImages, dateInSweden, daysFrom };
 })();
 
 // The inventory editor is a separate ES module; expose the shared presentation API across the compiler's classic-script scope.
@@ -10410,18 +10452,18 @@ function tiAirportFlightPanelHtml(x){
     <button type="button" class="airport-toggle" data-ti-board-type="departures">Departures</button>
     <button type="button" class="airport-toggle" data-ti-board-type="arrivals">Arrivals</button>
   </div>`;
-  const airportOptions=[...arr(DATA.airports)].filter(item=>tiAirportIata(item)).sort((a,b)=>airportFids.placeLabel(tiAirportResolved(a),arr(DATA.airports)).localeCompare(airportFids.placeLabel(tiAirportResolved(b),arr(DATA.airports))));
-  const airportSelector=`<div class="fids-airport-select"><label for="tiFidsAirport">Airport</label><select id="tiFidsAirport">${airportOptions.map(item=>{const code=tiAirportIata(item);return `<option value="${esc(code)}"${code===iata?" selected":""}>${esc(airportFids.placeLabel({...tiAirportResolved(item),iata:code},arr(DATA.airports)))}</option>`}).join("")}</select></div>`;
+  const airportSelector=`<div class="fids-airport-select"><label for="tiFidsAirport">Airport</label><select id="tiFidsAirport">${airportFids.airportOptions(arr(DATA.airports),iata)}</select></div>`;
+  const airportBrand=`<div class="fids-airport-brand" id="tiFidsAirportBrand">${airportFids.airportBrand({...tiAirportResolved(x),iata})}</div>`;
   const sourceClock=`<small id="tiAirportLocalDate">${esc(clock.date)}</small> <strong id="tiAirportLocalTime">${esc(clock.time)}</strong>`;
   const airportCode=`<strong id="tiAirportScreenCode">${esc(airportFids.placeLabel({...tiAirportResolved(x),iata},arr(DATA.airports)))}</strong>`;
-  const screenHeader=screen?`<div class="board-top">
+  const screenHeader=screen?`<div class="board-top fids-branded-header">
     <div class="board-brand">
       <div class="board-monogram" aria-hidden="true"></div>
       <div><h2 id="tiAirportFidsHeading">${esc(labels.title)}</h2>
         <span>${airportCode}</span></div>
     </div>
-    <div class="board-header-actions">${airportSelector}<div class="board-header-clock">${sourceClock}</div>${toggle}</div>
-    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span></div>
+    <div class="board-header-actions fids-branded-actions">${airportSelector}${toggle}${airportBrand}</div>
+    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span><div class="board-header-clock">${sourceClock}</div></div>
   </div>`:"";
   const airportBar=screen?"":`<div class="board-airport-bar">
     <div><small>AIRPORT</small>${airportCode}</div>
@@ -10456,6 +10498,7 @@ function tiActivateAirportTab(id,x,scroll=true){
 }
 function tiBindAirportDetail(x){
   const root=$("tiDetailMount");if(!root)return;
+  airportFids.bindAirportBrand(root.querySelector("#tiFidsAirportBrand"));
   root.querySelectorAll("[data-ti-board-type]").forEach(btn=>{
     const type=btn.dataset.tiBoardType;
     btn.setAttribute("aria-pressed",type===STATE.activeAirportBoardType?"true":"false");
