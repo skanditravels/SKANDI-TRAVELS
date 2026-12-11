@@ -386,9 +386,19 @@ test('dated editor preserves reservations, rejects stale revisions and blocks oc
 
 test('new dated inventory starts without manually minted reservations',async()=>{
  const entity='22222222-2222-4222-8222-222222222222';const writes=[];
- const ctx=vm.createContext({...base,isUuid:v=>v===entity,numberOrZero:v=>Number(v)||0,bool:v=>v===true,actorId:()=>null,requireInventoryAccess:async()=>({}),audit:async()=>{},normalizeDated:v=>v,restRequest:async req=>{writes.push(req);return[{id:'new',...req.body}]}});
+ let source='SKANDI';
+ const ctx=vm.createContext({...base,qeq:v=>'eq.'+v,isUuid:v=>v===entity,numberOrZero:v=>Number(v)||0,bool:v=>v===true,actorId:()=>null,requireInventoryAccess:async()=>({}),select:async(table,query)=>{
+   assert.equal(table,'inventory_master_entities');
+   assert.equal(query.id,'eq.'+entity);
+   assert.equal(query.select,'source');
+   return [{source}];
+ },audit:async()=>{},normalizeDated:v=>v,restRequest:async req=>{writes.push(req);return[{id:'new',...req.body}]}});
  vm.runInContext(functionCode('saveDatedInventoryCore'),ctx);
  const row={entityId:entity,serviceDate:'2027-01-05',capacityTotal:20};
+ source='TIQETS';
+ await assert.rejects(()=>ctx.saveDatedInventoryCore({row}),/TIQETS_EXTERNAL_CAPACITY/);
+ assert.equal(writes.length,0);
+ source='SKANDI';
  await assert.rejects(()=>ctx.saveDatedInventoryCore({row:{...row,sold:5}}),/managed by reservation/);
  assert.equal(writes.length,0);
  await ctx.saveDatedInventoryCore({row});
