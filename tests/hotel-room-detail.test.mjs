@@ -98,3 +98,19 @@ test('hotel room cards expand into a styled room-detail view without changing ho
     originIata:'',addFlights:false,childAges:[]
   });
 });
+
+test('Hotel directory applies Master Page collection SVGs only to official collection membership', async t=>{
+  const base='skandi-embeds/hotel-list/skandi-hotel-list';
+  const dom=new JSDOM(await source(base+'.html'),{runScripts:'outside-only',url:'https://example.test'});
+  t.after(()=>dom.window.close());
+  const w=dom.window,sent=[];w.postMessage=message=>sent.push(message);w.eval(await source(base+'.js'));
+  const receive=(type,payload,requestId)=>w.dispatchEvent(new w.MessageEvent('message',{source:w.parent,data:{source:'SKANDI_WIX_PARENT',type,payload,requestId}}));
+  assert.equal(sent[0].type,'HOTEL_SEARCH_READY');
+  const hotel=(name,tier,extra={})=>({name,collectionTier:tier,image:'https://example.test/'+name+'.jpg',path:'/destinations/explore/hotel-list?hotel='+name,...extra});
+  receive('HOTEL_SEARCH_PAGE_RESULT',{page:{previewHotels:[hotel('Select','SELECT'),hotel('Signature','SIGNATURE'),hotel('Excelsior','EXCELSIOR'),hotel('Legacy','',{skandiTier:'SELECT'})]}},sent[0].requestId);
+  assert.equal(w.document.querySelectorAll('.hs-card').length,4);
+  assert.equal(w.document.querySelectorAll('.hs-collection-badge').length,0);
+  receive('SKANDI_MASTER_CONFIG',{brand:{assets:{badges:{collectionSelectBadge:'https://example.test/select.svg',collectionSignatureBadge:'https://example.test/signature.svg',collectionExcelsiorBadgeGold:'https://example.test/gold.svg'}}}});
+  assert.deepEqual(Array.from(w.document.querySelectorAll('.hs-card-thumbnail .hs-collection-badge img'),img=>img.getAttribute('src')),['https://example.test/select.svg','https://example.test/signature.svg','https://example.test/gold.svg']);
+  assert.equal(sent.length,1,'brand arrival does not restart hotel search');
+});
