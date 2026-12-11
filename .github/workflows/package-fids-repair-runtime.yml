@@ -1,0 +1,41 @@
+name: FIDS destination and directory repair Wix runtime
+on:
+  push:
+    branches: [delivery/fids-destination-directory-repair]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 24303e505da2cb0570e85aadeb8edff6a0ede4ee
+          persist-credentials: false
+      - name: Package synchronized repair files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/supabaseServer.js src/backend/SKANDI_CORE/flightStatus.js src/backend/SKANDI_CORE/inventory.js; do
+            test -s "$f"
+            node --input-type=module --check < "$f"
+            install -D "$f" "wix-runtime/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # FIDS destination and directory repair
+          Source: 24303e505da2cb0570e85aadeb8edff6a0ede4ee, PR 217.
+          Prerequisite: PR 216 runtime files must already be installed.
+          Replace the three complete files under backend/SKANDI_CORE/ in Wix.
+          Save them together and preview before publishing. Deploy only after
+          PR 217 passes checks and is merged. The shared Supabase transport
+          now permits the dedicated FIDS reference table; RLS is unchanged.
+          Verify staff directory load, search and a deliberate import.
+          Check both boards show city and IATA for previously unnamed airports.
+          No schema migration, page-controller or HTML receiver changes.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-FIDS-Repair-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
