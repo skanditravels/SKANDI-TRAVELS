@@ -2032,6 +2032,8 @@
         "STAFF_LOGIN_READY",
         "STAFF_LOGIN_REQUEST",
         "STAFF_OTP_REQUIRED",
+        "STAFF_OTP_RESEND",
+        "STAFF_OTP_RESENT",
         "STAFF_OTP_VERIFY"
       ],
       "output": "dist/riaintra/index.html",
@@ -2040,8 +2042,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/riaintra/riaintra.receiver.html",
       "receiverFile": "riaintra-embeds/riaintra/riaintra.receiver.html",
-      "sha256": "32e2202b1127195934cc098976b9419d19285b64bf6b48be5205bbcd3071178d",
-      "bytes": 57126
+      "sha256": "17f93d3d150c92a112c2218aeb82ccd0306eb299823bb7a2c6fa311160f509f3",
+      "bytes": 58968
     },
     {
       "key": "staffLogin",
@@ -3240,6 +3242,7 @@
         "NEWSROOM_PUBLISH_POST",
         "NEWSROOM_SAVE_CATEGORY",
         "NEWSROOM_SAVE_CONTACT",
+        "NEWSROOM_SAVE_FAILED",
         "NEWSROOM_SAVE_MEDIA",
         "NEWSROOM_SAVE_POST",
         "ORGANIZE_ASSETS",
@@ -3304,8 +3307,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "4910ff37329366cb04e878e7819010e097604a69ee3ef88dc3402afaf89e0c0d",
-      "bytes": 639707
+      "sha256": "d49d94cd8608611d71057a5cb2cf4b0a030b2fca24a44adfefd7133000849a6a",
+      "bytes": 642803
     },
     {
       "key": "storeControl",

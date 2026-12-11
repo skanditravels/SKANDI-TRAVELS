@@ -2636,7 +2636,7 @@ const arr=v=>Array.isArray(v)?v:String(v||"").split(",").map(x=>x.trim()).filter
 const uid=p=>`${p}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
 function today(){return new Date().toISOString().slice(0,10)}
 function post(type,payload={}){
-  if(/^(?:VOY_ADMIN_SAVE_|VOY_BRAND_KIT_SAVE|VOY_DISTRIBUTION_KIT_SAVE|NEWSROOM_SAVE_|NEWSROOM_PUBLISH_POST)/.test(type)){
+  if(/^(?:VOY_ADMIN_SAVE_|VOY_BRAND_KIT_SAVE|VOY_DISTRIBUTION_KIT_SAVE|NEWSROOM_SAVE_|NEWSROOM_PUBLISH_POST|NEWSROOM_ARCHIVE_POST)/.test(type)){
     const requestId=`mc-save-${Date.now()}-${++saveSequence}`,panel=state.activePanel,key=actionKey(lastActionOrigin);
     payload={...payload,requestId};pendingActions.set(requestId,{type,panel,key,version:editVersions.get(panel)||0});
     if(lastActionOrigin?.isConnected){let slot=lastActionOrigin.parentElement?.querySelector(":scope > .mc-action-state");if(!slot){slot=document.createElement("span");slot.className="mc-action-state";slot.setAttribute("role","status");lastActionOrigin.insertAdjacentElement("afterend",slot)}slot.textContent="Saving…"}
@@ -2669,7 +2669,7 @@ const baseState={
   session:{}, voyLoaded:false, voyIssuesLoaded:false, voyArticlesLoaded:false, libraryLoaded:false, activeModule:"overview", activePanel:"controlhome", selectedIssueId:"", selectedPageId:"", selectedArticleId:"",
   issues:[], pages:[], articles:[], categories:[], banners:[], travelCards:[], assets:[], libraryAssets:[], assetResults:[],
   campaigns:[], approvals:[], connectors:{}, destinationResearch:null, seoResult:null, apiStatus:[],
-  newsroomPosts:[], newsroomCategories:[], newsroomMedia:[], pressContacts:[], newsroomLoaded:false, editingPostId:"", editingContactId:"",
+  newsroomPosts:[], newsroomCategories:[], newsroomMedia:[], pressContacts:[], newsroomLoaded:false, editingPostId:"", newsChannel:"INTERNAL", newsChannelsReady:false, editingContactId:"",
   brandKit:{name:"SKANDI VOY",tone:"Premium, warm, practical and commercially sharp",fonts:"Montserrat / Tahoma",colors:"#022e64, #0b3a7a, #5FC7CF, #ffffff",requiredWords:"SKANDI Travels, curated, destination, experience",blockedWords:"cheap, guaranteed, best in the world",defaultCta:"Explore destination"},
   qualityResult:null, brandGuardResult:null, printQa:null, distributionKit:null, distributionKits:[],
   catalog:[], editorialSelection:{planPageKey:"",copyPageKey:"",copySectionId:"",copyFieldId:"",mediaPageKey:"",mediaSectionId:"",mediaSlotId:"",releasePageKey:""},
@@ -2688,7 +2688,7 @@ const modules=[
 const panels=[
   ["controlhome","Overview","HOME"],["websiteeditor","Visual Website Editor","EDIT"],["dashboard","Studio Desk","F1"],["issues","Issues","F2"],["builder","Magazine Builder","F3"],["articles","Articles","F4"],["assets","Assets / Media","F5"],
   ["research","Destination Research","F6"],["campaign","Campaigns","F7"],["quality","Quality Lab","QA"],["brandkit","Brand Kit","BK"],["printqa","Print QA","PQ"],["distribution","Distribution","DS"],["workflow","Workflow","F8"],["categories","Categories","F9"],["banners","Banners","F10"],["travelcards","Travel Cards","F11"],["api","API Connectors","F12"],
-  ["pressreleases","Press Releases","PR"],["presscontacts","Press Contacts","PC"],["siteplan","Website Planner","WEB"],["webcontent","Page Copy","TXT"],["webmedia","Hero / Card Media","IMG"],
+  ["pressreleases","Company News & Public Newsroom","PR"],["presscontacts","Press Contacts","PC"],["siteplan","Website Planner","WEB"],["webcontent","Page Copy","TXT"],["webmedia","Hero / Card Media","IMG"],
   ["presentationmatrix","Presentation Matrix","PM"],["contentaudit","Content Audit","CA"],["releasecenter","Release Center","RC"],["emailstudio","Email Template Studio","EM"]
 ];
 const templates=[
@@ -2993,7 +2993,7 @@ function renderControlHome(){
     ["websiteeditor","01","Website","Page layouts, copy and presentation media.","Open editor"],
     ["assets","02","Asset Library","Find and manage the media used across your content.","Open library"],
     ["issues","03","VOY Magazine","Plan editions, pages and editorial assignments.","Manage VOY"],
-    ["pressreleases","04","Newsroom","Prepare and manage company announcements.","Open newsroom"],
+    ["pressreleases","04","Newsroom","Publish employee-only announcements and external press releases.","Open newsroom"],
     ["campaign","05","Marketing","Manage campaigns, banners and travel cards.","View campaigns"],
     ["contentaudit","06","Review & release","Review content and presentation before publication.","Review content"]
   ];
@@ -3123,7 +3123,7 @@ function pageEditorForm(p={}){
     <div class="field wide"><label class="label">Title / headline</label><input id="pageTitle" class="input" value="${esc(p.title||"")}" placeholder="Island light, slow mornings and blue horizons"></div>
     <div class="field full"><label class="label">Deck / standfirst</label><textarea id="pageDeck" placeholder="Short lead paragraph for the page">${esc(p.deck||"")}</textarea></div>
     <div class="field full"><label class="label">Body copy</label><textarea id="pageBody" style="min-height:180px" placeholder="Magazine article copy, destination guide, offer text or advertorial">${esc(p.body||"")}</textarea></div>
-    <div class="field wide"><label class="label">Hero image asset</label><input id="pageImageUrl" class="input" value="${esc(p.imageUrl||"")}" placeholder="Select or upload a Supabase asset" readonly></div>
+    <div class="field wide"><label class="label">Hero image asset (public image library only)</label><input id="pageImageUrl" class="input" value="${esc(p.imageUrl||"")}" placeholder="Select or upload a Supabase asset" readonly></div>
     <div class="field"><label class="label">Hero image fit</label><select id="pageImageFit"><option ${String(p.imageFit||"cover")==="cover"?"selected":""}>cover</option><option ${String(p.imageFit||"")==="contain"?"selected":""}>contain</option></select></div>
     <div class="field"><label class="label">Hero image position</label><input id="pageImagePosition" class="input" value="${esc(p.imagePosition||"center center")}" placeholder="center 45%"></div>
     <div class="field wide"><label class="label">Secondary image asset</label><input id="pageSecondaryImageUrl" class="input" value="${esc(p.secondaryImageUrl||"")}" placeholder="Select or upload a Supabase asset" readonly></div>
@@ -3506,23 +3506,31 @@ function contactId(item={}){return item.contactId||item.contact_id||item._id||it
 function renderPressReleases(){
   const item=state.newsroomPosts.find(p=>String(newsroomPostId(p))===String(state.editingPostId))||{};
   const categories=state.newsroomCategories.length?state.newsroomCategories:state.categories;
+  const internal=state.editingPostId?item.publicationChannel==="INTERNAL":state.newsChannel==="INTERNAL";
+  const legacy=item.legacyInternal===true;
+  const available=state.newsChannelsReady===true;
+  const rows=state.newsroomPosts;
+  const list=posts=>posts.length?posts.map(p=>`<article class="admin-row"><div><div class="news-meta">${pill(p.status||p.publishStatus)}<span class="pill">${p.legacyInternal?"MISFILED · Archive required":p.publicationChannel==="INTERNAL"?"STAFF ONLY":"PUBLIC"}</span></div><div class="item-title">${esc(p.title||"Untitled")}</div><div class="item-sub">${esc(p.excerpt||p.summary||"")}</div></div><div class="row"><button class="btn" data-edit-news-post="${esc(newsroomPostId(p))}">Edit</button><button class="btn ok" data-publish-news-post="${esc(newsroomPostId(p))}" ${p.legacyInternal||!available?"disabled":""}>Publish</button><button class="btn bad" data-archive-news-post="${esc(newsroomPostId(p))}">Archive</button></div></article>`).join(""):`<div class="empty">No articles yet.</div>`;
   $("panel-pressreleases").innerHTML=`<div class="split">
-    <div class="panel scroll"><h3>Newsroom posts and press releases</h3>
-      <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="new-news-post">New press release</button><button class="btn" data-action="refresh-newsroom">Refresh</button></div>
-      <div class="admin-table">${state.newsroomPosts.length?state.newsroomPosts.map(p=>`<article class="admin-row"><div><div class="news-meta">${pill(p.status||p.publishStatus)}<span class="pill">${esc(p.contentType||p.type||"Press release")}</span></div><div class="item-title">${esc(p.title||"Untitled press release")}</div><div class="item-sub">${esc(p.excerpt||p.summary||"")}</div></div><div class="row"><button class="btn" data-edit-news-post="${esc(newsroomPostId(p))}">Edit</button><button class="btn ok" data-publish-news-post="${esc(newsroomPostId(p))}">Publish</button><button class="btn bad" data-archive-news-post="${esc(newsroomPostId(p))}">Archive</button></div></article>`).join(""):`<div class="empty">No newsroom posts yet.</div>`}</div>
+    <div class="panel scroll"><h3>Publication channels</h3>
+      <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="new-company-news" ${available?"":"disabled"}>New company news</button><button class="btn" data-action="new-news-post" ${available?"":"disabled"}>New public release</button><button class="btn" data-action="refresh-newsroom">Refresh</button></div>
+      ${available?"":'<p role="alert">Publishing disabled until the channel-aware backend is available. Existing misplaced public articles may still be archived.</p>'}
+      <h4>Company News · SuccessFactors · employees only</h4><div class="admin-table">${list(rows.filter(p=>p.publicationChannel==="INTERNAL"))}</div>
+      <h4>Public Newsroom · website visitors</h4><div class="admin-table">${list(rows.filter(p=>p.publicationChannel!=="INTERNAL"))}</div>
     </div>
-    <div class="panel scroll"><h3>${state.editingPostId?"Edit":"Create"} press release</h3>
+    <div class="panel scroll"><h3>${state.editingPostId?"Edit":"Create"} ${internal?"employee announcement":"public release"}</h3>
+      <p class="item-sub" role="status">${legacy?"This legacy Company News article is stored in the public channel. Archive it, then create an employee-only article.":internal?"Destination: SuccessFactors → Company News. Visible only to authorized employees. Existing audience restrictions are retained.":"Destination: public Newsroom. Content is intended for website visitors."}</p>
       <div class="admin-grid">
         <div class="field wide"><label class="label">Headline</label><input id="newsPostTitle" class="input" value="${esc(item.title||"")}" placeholder="SKANDI launches…"></div>
-        <div class="field"><label class="label">Slug</label><input id="newsPostSlug" class="input" value="${esc(item.slug||"")}" placeholder="skandi-launches"></div>
-        <div class="field"><label class="label">Type</label><select id="newsPostType">${["Press release","Company news","Media statement","VOY announcement"].map(v=>`<option ${String(item.contentType||item.type||"Press release")===v?"selected":""}>${v}</option>`).join("")}</select></div>
-        <div class="field"><label class="label">Category</label><select id="newsPostCategory"><option value="">Uncategorized</option>${categories.map(c=>`<option value="${esc(c.categoryId||c._id||c.id||c.title)}" ${String(item.categoryId||item.category_id||"")===String(c.categoryId||c._id||c.id||c.title)?"selected":""}>${esc(c.title||c.name||"Category")}</option>`).join("")}</select></div>
-        <div class="field"><label class="label">Publish date/time</label><input id="newsPostPublishAt" class="input" type="datetime-local" value="${esc(String(item.publishDate||item.publishAt||item.publish_at||"").slice(0,16))}"></div>
+        <div class="field" ${internal?"hidden":""}><label class="label">Slug</label><input id="newsPostSlug" class="input" value="${esc(item.slug||"")}" placeholder="skandi-launches"></div>
+        <div class="field"><label class="label">Type</label><select id="newsPostType" ${internal||legacy?"disabled":""}>${(internal||legacy?["Company news"]:["Press release","Media statement","VOY announcement"]).map(v=>`<option ${String(item.contentType||item.type||"Press release")===v?"selected":""}>${v}</option>`).join("")}</select></div>
+        <div class="field" ${internal?"hidden":""}><label class="label">Category</label><select id="newsPostCategory"><option value="">Uncategorized</option>${categories.map(c=>`<option value="${esc(c.categoryId||c._id||c.id||c.title)}" ${String(item.categoryId||item.category_id||"")===String(c.categoryId||c._id||c.id||c.title)?"selected":""}>${esc(c.title||c.name||"Category")}</option>`).join("")}</select></div>
+        <div class="field"><label class="label">Last publication (read-only)</label><input readonly id="newsPostPublishAt" class="input" type="datetime-local" value="${esc(String(item.publishDate||item.publishAt||item.publish_at||"").slice(0,16))}"></div>
         <div class="field wide"><label class="label">Hero image asset</label><input id="newsPostImage" class="input" value="${esc(item.heroImage||item.heroImageUrl||item.hero_image_url||item.imageUrl||"")}" placeholder="Select or upload a Supabase asset" readonly></div>
         <div class="field full"><label class="label">Excerpt</label><textarea id="newsPostExcerpt">${esc(item.excerpt||item.summary||"")}</textarea></div>
         <div class="field full"><label class="label">Article body</label><textarea id="newsPostBody" style="min-height:220px">${esc(item.bodyHtml||item.body||item.content||"")}</textarea></div>
       </div>
-      <div class="row" style="margin-top:8px"><button class="btn primary" data-action="save-news-post">Save draft</button><button class="btn ok" data-action="publish-current-news-post">Publish</button><button class="btn" data-action="clear-news-post">Clear</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" data-action="save-news-post" ${legacy||!available?"disabled":""}>${item.status==="PUBLISHED"?"Save changes":"Save draft"}</button><button class="btn ok" data-action="publish-current-news-post" ${legacy||!available?"disabled":""}>${internal?"Publish to employees":"Publish publicly"}</button><button class="btn" data-action="clear-news-post">Clear</button></div>
     </div>
   </div>`;
 }
@@ -3533,7 +3541,8 @@ function collectNewsPost(){
   const heroImage=$("newsPostImage").value.trim();
   return {
     ...existing,
-    postId:state.editingPostId||newsroomPostId(existing)||uid("POST"),
+    publicationChannel:state.editingPostId?(existing.publicationChannel||"PUBLIC"):state.newsChannel,
+    postId:state.editingPostId||((state.newsChannel==="INTERNAL")?"":uid("POST")),
     title:$("newsPostTitle").value.trim(),
     slug:$("newsPostSlug").value.trim(),
     contentType:$("newsPostType").value,
@@ -3694,13 +3703,18 @@ function handleAction(action){
   if(action==="image-enhance"){post("VOY_MEDIA_ENHANCE_REQUEST",{issueId:currentIssueId(),assets:state.assets,mode:"editorial-quality"});toast("Media enhancement request sent.");return}
   if(action==="save-api-config"){post("VOY_CONNECTOR_CONFIG_SAVE",{aliases:{asset:$("apiAssetAlias").value,research:$("apiResearchAlias").value,export:$("apiExportAlias").value},enabled:$("apiEnabled").value==="true"});toast("Connector aliases sent to backend.");refreshAfterSave("save-connector-config");return}
   if(action==="refresh-newsroom"){post("NEWSROOM_ADMIN_REFRESH",{});status("Refreshing newsroom data…");return}
-  if(action==="new-news-post"){state.editingPostId="";renderPressReleases();return}
+  if(action==="new-news-post"||action==="new-company-news"){state.editingPostId="";state.newsChannel=action==="new-company-news"?"INTERNAL":"PUBLIC";renderPressReleases();return}
   if(action==="clear-news-post"){state.editingPostId="";renderPressReleases();return}
   if(action==="save-news-post"){
-    const item=collectNewsPost();if(!item.title){toast("Press-release headline is required.","bad");return}upsert("newsroomPosts","postId",item);state.editingPostId=item.postId;post("NEWSROOM_SAVE_POST",{item});toast("Press release saved.","ok");return;
+    if(!state.newsChannelsReady||[...pendingActions.values()].some(x=>x.type.startsWith("NEWSROOM_")))return;
+    const item=collectNewsPost();if(!item.title){toast("Headline is required.","bad");return}if(item.legacyInternal){toast("Archive the misplaced article first.","bad");return}
+    post("NEWSROOM_SAVE_POST",{item});return;
   }
   if(action==="publish-current-news-post"){
-    const item=collectNewsPost();if(!item.title){toast("Press-release headline is required.","bad");return}upsert("newsroomPosts","postId",item);state.editingPostId=item.postId;post("NEWSROOM_PUBLISH_POST",{postId:item.postId,item});status("Publishing press release…");return;
+    if(!state.newsChannelsReady||[...pendingActions.values()].some(x=>x.type.startsWith("NEWSROOM_")))return;
+    const item=collectNewsPost();if(!item.title){toast("Headline is required.","bad");return}if(item.legacyInternal){toast("Archive the misplaced article first.","bad");return}
+    if(!confirm(item.publicationChannel==="INTERNAL"?"Publish to authorized employees in SuccessFactors?":"Publish to the PUBLIC Newsroom, visible to website visitors?"))return;
+    post("NEWSROOM_PUBLISH_POST",{postId:item.postId,item});return;
   }
   if(action==="clear-press-contact"){state.editingContactId="";renderPressContacts();return}
   if(action==="save-press-contact"){
@@ -3712,7 +3726,7 @@ function handleAction(action){
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");if(button){lastActionOrigin=button;button.parentElement?.querySelectorAll(":scope > .mc-inline-error").forEach(el=>el.remove())}
   const changingRecord=event.target.closest("[data-edit-page],[data-select-issue],[data-edit-article],[data-edit-web-content],[data-edit-web-media],[data-web-plan-page],[data-edit-press-contact],[data-edit-news-post]");
-  const fresh=button?.dataset.action&&["new-issue","new-page","new-article","clear-issue","clear-news-post","clear-press-contact"].includes(button.dataset.action);
+  const fresh=button?.dataset.action&&["new-issue","new-page","new-article","clear-issue","new-news-post","new-company-news","clear-news-post","clear-press-contact"].includes(button.dataset.action);
   if((changingRecord||fresh)&&dirtyPanels.has(state.activePanel)){
     if(!confirm("Discard the unsaved changes in this editor and open another record?")){event.preventDefault();event.stopImmediatePropagation();return}
     dirtyPanels.delete(state.activePanel);
@@ -3743,8 +3757,8 @@ document.addEventListener("click",e=>{
   const archiveIssue=e.target.closest("[data-archive-issue]");if(archiveIssue){state.selectedIssueId=archiveIssue.dataset.archiveIssue;handleAction("archive-issue");return}
   const delIssue=e.target.closest("[data-delete-issue]");if(delIssue&&confirm("Delete issue?")){state.issues=state.issues.filter(i=>(i.issueId||i._id)!==delIssue.dataset.deleteIssue);post("VOY_ADMIN_DELETE_ISSUE",{issueId:delIssue.dataset.deleteIssue});refreshAfterSave("delete-issue");renderAll();return}
   const editPost=e.target.closest("[data-edit-news-post]");if(editPost){state.editingPostId=editPost.dataset.editNewsPost;setPanel("pressreleases");return}
-  const publishPost=e.target.closest("[data-publish-news-post]");if(publishPost){const item=state.newsroomPosts.find(p=>String(newsroomPostId(p))===String(publishPost.dataset.publishNewsPost));if(item){post("NEWSROOM_PUBLISH_POST",{postId:newsroomPostId(item),item});status("Publishing press release…")}return}
-  const archivePost=e.target.closest("[data-archive-news-post]");if(archivePost){post("NEWSROOM_ARCHIVE_POST",{postId:archivePost.dataset.archiveNewsPost});status("Archiving press release…");return}
+  const publishPost=e.target.closest("[data-publish-news-post]");if(publishPost){const item=state.newsroomPosts.find(p=>String(newsroomPostId(p))===String(publishPost.dataset.publishNewsPost));if(item&&!item.legacyInternal&&state.newsChannelsReady&&![...pendingActions.values()].some(x=>x.type.startsWith("NEWSROOM_"))&&confirm(item.publicationChannel==="INTERNAL"?"Publish to employees?":"Publish publicly?")){post("NEWSROOM_PUBLISH_POST",{postId:newsroomPostId(item)})}return}
+  const archivePost=e.target.closest("[data-archive-news-post]");if(archivePost){if(![...pendingActions.values()].some(x=>x.type.startsWith("NEWSROOM_"))&&confirm("Archive this article and remove it from its published channel?"))post("NEWSROOM_ARCHIVE_POST",{postId:archivePost.dataset.archiveNewsPost});return}
   const editContact=e.target.closest("[data-edit-press-contact]");if(editContact){state.editingContactId=editContact.dataset.editPressContact;setPanel("presscontacts");return}
   const editArticle=e.target.closest("[data-edit-article]");if(editArticle){state.selectedArticleId=editArticle.dataset.editArticle;setPanel("articles");return}
   const delArticle=e.target.closest("[data-delete-article]");if(delArticle&&confirm("Delete article?")){state.articles=state.articles.filter(a=>(a.articleId||a._id)!==delArticle.dataset.deleteArticle);post("VOY_ADMIN_DELETE_ARTICLE",{articleId:delArticle.dataset.deleteArticle});refreshAfterSave("delete-article");renderAll();return}
@@ -3865,7 +3879,7 @@ window.addEventListener("message",e=>{
   if(m.type==="VOY_ADMIN_BOOTSTRAP_RESULT"){state={...state,...p,voyLoaded:true,voyIssuesLoaded:Array.isArray(p.issues),voyArticlesLoaded:Array.isArray(p.articles)};status("Loaded VOY data.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return}
   if(m.type==="NEWSROOM_ADMIN_BOOTSTRAP"||m.type==="NEWSROOM_ADMIN_DATA"){
     const d=p.data||p;
-    if(Array.isArray(d.posts)||Array.isArray(d.newsroomPosts))state.newsroomLoaded=true;
+    if(Array.isArray(d.posts)||Array.isArray(d.newsroomPosts)){state.newsroomLoaded=true;state.newsChannelsReady=d.publicationChannels===true;}
     state.newsroomPosts=d.posts||d.newsroomPosts||state.newsroomPosts;
     state.newsroomCategories=d.categories||d.newsroomCategories||state.newsroomCategories;
     state.newsroomMedia=d.mediaAssets||d.media||d.assets||state.newsroomMedia;
@@ -3878,7 +3892,14 @@ window.addEventListener("message",e=>{
     status("Published. This issue is now available on the public VOY Magazine page.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Published";renderAll();return;
   }
   if(m.type==="VOY_ADMIN_ARCHIVED"){const issue=state.issues.find(i=>String(i.issueId||i._id)===String(p.issueId||p.issue_id||currentIssueId()));if(issue)issue.publishStatus="ARCHIVED";status("Issue archived and removed from the public reader.","ok");renderAll();return}
-  if(m.type==="NEWSROOM_ADMIN_SAVED"){settleSave("NEWSROOM_",p);status("");post("NEWSROOM_ADMIN_REFRESH",{});return}
+  if(m.type==="NEWSROOM_ADMIN_SAVED"){
+    const pending=p.requestId?pendingActions.get(p.requestId):null;
+    if(pending&&p.post&&["NEWSROOM_SAVE_POST","NEWSROOM_PUBLISH_POST"].includes(pending.type)&&pending.panel==="pressreleases"&&state.activePanel==="pressreleases"){
+      // Select the authoritative new record; never invent a DB identifier.
+      if(!state.editingPostId||state.editingPostId===newsroomPostId(p.post)){state.editingPostId=newsroomPostId(p.post);upsert("newsroomPosts","postId",p.post);}
+    }
+    settleSave("NEWSROOM_",p);status("");post("NEWSROOM_ADMIN_REFRESH",{});return
+  }
   if(m.type==="VOY_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The action could not be completed.",pending?.key);return}
   if(m.type==="NEWSROOM_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The newsroom action could not be completed.",pending?.key);return}
   if(m.type==="VOY_ASSET_SEARCH_RESULT"){state.assetResults=p.results||p.assets||[];status(`${state.assetResults.length} asset results loaded.`,"ok");setPanel("assets");return}
