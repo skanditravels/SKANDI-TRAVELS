@@ -426,9 +426,9 @@ function openUpload(trigger, target) {
   }
   const central = target === "library", imageInput = central ? null : targetInput(target);
   openDetail(trigger,central ? "Upload files" : "Upload image",`<form><fieldset>
-    <label>${central ? "Files (up to 10)" : "Image"}<input type="file" name="files" required
+    <label>${central ? "Files (up to 100)" : "Image"}<input type="file" name="files" ${central?"":"required"}
       ${central ? "multiple" : 'accept="image/jpeg,image/png,image/webp,image/avif,image/gif"'}></label>
-    ${central ? `<label>Access<select name="visibility"><option value="PUBLIC">Public</option><option value="PRIVATE">Private</option></select></label>
+    ${central ? `<label>Or choose folder and contents<input type="file" name="folderFiles" multiple webkitdirectory directory></label><label>Access<select name="visibility"><option value="PUBLIC">Public</option><option value="PRIVATE">Private</option></select></label>
       <p class="sk-media-note">Public files can be opened by anyone with the link. Choose Private for staff files.</p>
       ${destinationFields(media.location,false,"Media Control")}` : ""}
     <button type="submit" class="btn primary">Upload</button>
@@ -438,16 +438,18 @@ function openUpload(trigger, target) {
     event.preventDefault();
     if (media.busy) return;
     let completed = 0, reused = 0, skipped = 0;
-    const errors = [], uploaded = new Map(), files = [...form.elements.files.files];
+    const errors = [], uploaded = new Map(), files = [...form.elements.files.files,...(central?Array.from(form.elements.folderFiles?.files||[]):[])];
     try {
-      if (!files.length || files.length > 10) throw new Error("Choose between 1 and 10 files.");
+      if (!files.length || files.length > (central?100:1)) throw new Error(central?"Choose between 1 and 100 files.":"Choose one image.");
       const location = central ? readDestination(form) : {libraryRoot:"VOY",libraryFolder:"Magazine",librarySubfolder:"Uploads"};
       const visibility = central ? form.elements.visibility.value : "PUBLIC";
       setBusy(form,true);
       for (const [index,file] of files.entries()) {
         detailStatus(`Uploading ${index+1} of ${files.length} · ${file.name}`);
         try {
-          const result = await uploadFile(file,location,visibility,target);
+          const parts=String(file.webkitRelativePath||"").split("/").filter(Boolean);if(parts.length)parts.pop();
+          const destination={...location,librarySubfolder:[location.librarySubfolder,...parts].filter(Boolean).join(" / ")};
+          const result = await uploadFile(file,destination,visibility,target);
           if (result.skipped) { skipped++; continue; }
           uploaded.set(result.asset.assetId,result.asset);
           if (result.duplicate) reused++;
@@ -462,7 +464,7 @@ function openUpload(trigger, target) {
       }
       media.notice = [completed && `${completed} uploaded`, reused && `${reused} already in the library`, skipped && `${skipped} skipped`].filter(Boolean).join(" · ");
       renderViews();
-      form.elements.files.value = "";
+      form.elements.files.value = "";if(central&&form.elements.folderFiles)form.elements.folderFiles.value="";
       setBusy(form,false);
       if (!errors.length) { closeDetail(); return; }
       detailStatus([media.notice,...errors].filter(Boolean).join("\n"));
