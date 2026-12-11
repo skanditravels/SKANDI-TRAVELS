@@ -21,6 +21,7 @@ const state = {
   selectedAirlineId:null,
   selectedRegion:null,
   collectionFilter:"",
+  restoredView:false, pendingView:null,
   searchOpen:false,
   panelOpen:false,
   mobileSheetState:"peek",
@@ -428,6 +429,7 @@ function onMapLoad(){
   if(state.dataReceived)setStatus("");
   const selected=getObject(state.selectionType,state.selectionId);
   if(selected)focusSelection(state.selectionType,selected);
+  restoreCamera();
   logger("map_ready");
 }
 function renderOverview(){
@@ -486,6 +488,8 @@ function installNetworkSourcesAndLayers(){
 /* =========================================================
    MAP DATA SOURCES
    ========================================================= */
+function restoreCamera(){const v=state.pendingView;if(!v||!state.mapReady||!Array.isArray(v.center)||!Number.isFinite(v.zoom))return;state.pendingView=null;state.map.jumpTo({center:v.center,zoom:v.zoom,padding:panelPadding(state.panelOpen)});applyZoomFilter();}
+function saveMapView(){if(!state.siteBridge||!state.dataReceived)return;const center=state.mapReady?state.map.getCenter?.():null;window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_VIEW",view:{mode:state.mode,region:state.selectedRegion||"",collection:state.collectionFilter,center:center?[center.lng,center.lat]:null,zoom:state.mapReady?state.map.getZoom?.():null}},"*");}
 function renderModel(){
   renderRegions();renderModes();renderDirectory();
   if(state.searchOpen&&!state.browseOpen)renderSearchResults(el.networkSearch.value);
@@ -687,7 +691,7 @@ function setMode(mode,track=true){
   state.selectedAirlineId=null;
   renderModes();if(state.mapReady)updateMapSources();
   syncModeButtons();applyFeatureStates();fitDefaultBounds(true);
-  if(track)analytics("network_mode_change",{mode});
+  if(track){saveMapView();analytics("network_mode_change",{mode});}
 }
 function syncModeButtons(){
   el.modeRail.querySelectorAll("[data-mode]").forEach(button=>{
@@ -698,7 +702,7 @@ function syncModeButtons(){
 function setRegion(region){
   if(state.panelOpen)clearSelection({history:true});
   state.selectedRegion=region;applyFeatureStates();fitDefaultBounds(true);
-  analytics("network_region_change",{region:region||"all"});
+  saveMapView();analytics("network_region_change",{region:region||"all"});
 }
 function focusSelection(type,obj){
   if(!obj)return;
@@ -1015,6 +1019,7 @@ function renderDirectory(){
    ========================================================= */
 function navigate(url,context={}){
   const safe=safeUrl(url);if(!safe)return;
+  saveMapView();
   analytics("network_navigation",context);
   if(!state.siteBridge || window.parent===window || /^https?:\/\//i.test(safe)){
     window.open(new URL(safe,"https://www.skanditravels.com").href,"_top");
@@ -1120,10 +1125,13 @@ function applyPayload(payload){
     if(payload.paths){paths={...paths,...payload.paths};state.siteBridge=true;}
     if(payload.selection)state.linkedSelection=payload.selection;
     const previousSelection={type:state.selectionType,id:state.selectionId};state.model=normalizePayload(payload);state.dataReceived=true;
+    if(!state.restoredView){state.restoredView=true;const view=payload.mapView;if(view){if(["destinations","collection","airports","airlines","explore"].includes(view.mode))state.mode=view.mode;if(state.model.regions.includes(view.region))state.selectedRegion=view.region;state.collectionFilter=view.collection||"";state.pendingView=view;}}
+    syncModeButtons();
     renderModel();
     setStatus(state.mapReady||state.fallback?"":state.mapFailed?"Map unavailable. Search or browse places to continue.":"Loading map…");
     if(previousSelection.id&&getObject(previousSelection.type,previousSelection.id))selectObject(previousSelection.type,previousSelection.id,{camera:false,history:false});else if(previousSelection.id)clearSelection({camera:false,history:false});
     else applyDeepLink(state.linkedSelection);
+    restoreCamera();
     analytics("network_view",state.model.stats);
   }catch(error){logger("payload_render_failed",{message:error.message});setStatus("We couldn't load the network right now.",{tone:"error",retry:true})}
 }
@@ -1154,7 +1162,7 @@ window.addEventListener("message",event=>{
    ========================================================= */
 document.addEventListener("DOMContentLoaded",()=>{
   cacheElements();
-  el.mapCollectionSelect.addEventListener("change",()=>{state.collectionFilter=el.mapCollectionSelect.value;if(state.panelOpen)clearSelection({history:true});if(state.mapReady)updateMapSources();applyFeatureStates();fitDefaultBounds(true);});
+  el.mapCollectionSelect.addEventListener("change",()=>{state.collectionFilter=el.mapCollectionSelect.value;if(state.panelOpen)clearSelection({history:true});if(state.mapReady)updateMapSources();applyFeatureStates();fitDefaultBounds(true);saveMapView();});
   el.modeRail.addEventListener("click",event=>{const button=event.target.closest("[data-mode]");if(button)setMode(button.dataset.mode)});
   el.searchOpen.addEventListener("click",()=>openSearch());
   el.browseOpen.addEventListener("click",()=>openSearch(true));
@@ -1208,6 +1216,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   setTimeout(()=>{if(!state.dataReceived)setStatus("Places couldn’t load. Try again.",{tone:"error",retry:true})},16000);
 });
 window.addEventListener("pagehide",event=>{
+  saveMapView();
   if(event.persisted)return;
   clearTimeout(state.mapStartTimer);
   stopRouteAnimation();state.resizeObserver?.disconnect();state.fallback?.destroy();
