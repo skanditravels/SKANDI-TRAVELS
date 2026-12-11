@@ -20,6 +20,6 @@ test('standalone FIDS includes airport controls inside the board, no date or oth
  const input=get('#airport');input.value='ARN';input.dispatchEvent(new w.Event('input',{bubbles:true}));
  get('#airportSuggestions button').click();
  const request=messages.filter(m=>m.type==='FLIGHT_STATUS_SEARCH').at(-1);
- assert.equal(request.payload.mode,'airport');assert.equal(request.payload.airport,'ARN');assert.equal(request.payload.boardType,'departures');assert.equal(request.payload.date,w.eval('airportFids.dateInSweden()'));
+ assert.equal(request.payload.mode,'airport');assert.equal(request.payload.airport,'ARN');assert.equal(request.payload.boardType,'departures');assert.equal(request.payload.date,new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
  assert.deepEqual(errors,[]);
 });
