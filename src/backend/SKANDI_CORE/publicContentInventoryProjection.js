@@ -253,6 +253,8 @@ function projectAirline(item = {}, row = {}, language = "EN", relations = []) {
     primaryColor: clean(canonical(d, "primaryColor", item.primaryColor), 40),
     accentColor: clean(canonical(d, "accentColor", item.accentColor), 40),
     logo: brand.logoUrl || item.logo || brandfetchLogoUrl(canonical(d, "website", item.website)),
+    logoLightUrl: brand.logoLightUrl || "",
+    logoDarkUrl: brand.logoDarkUrl || "",
     logoIcon: brand.thumbnailUrl || item.logoIcon || brandfetchLogoUrl(canonical(d, "website", item.website), {type:"icon"}),
     brandfetchLogoUrl: brandfetchLogoUrl(canonical(d, "website", item.website)),
     heroImage: clean(first(hero, item.heroImage), 3000),
@@ -353,6 +355,8 @@ function projectAirport(item = {}, row = {}) {
     heroImage: clean(first(hero, item.heroImage), 3000),
     image: clean(first(hero, item.image), 3000),
     logo: brand.logoUrl || item.logo,
+    logoLightUrl: brand.logoLightUrl || "",
+    logoDarkUrl: brand.logoDarkUrl || "",
     logoIcon: brand.thumbnailUrl || item.logoIcon,
     sections,
     seo:obj(row.seo),slug:clean(row.slug,240),
@@ -657,4 +661,60 @@ export async function getPublishedAirlineBrandsCore() {
     }).finally(() => { brandLookup = null; });
   }
   return brandLookup;
+}
+
+/* FIDS-specific projection: never add these rows to booking or public airline guides.
+ * All main IATA records (including unpublished records) shadow the FIDS-only identity. */
+let fidsBrandCache=null,fidsBrandPending=null,fidsBrandExpiry=0;
+export async function getFidsAirlineBrandsCore(){
+  if(fidsBrandCache&&Date.now()<fidsBrandExpiry)return fidsBrandCache;
+  if(fidsBrandPending)return fidsBrandPending;
+  fidsBrandPending=(async()=>{
+    const main=await getPublishedAirlineBrandsCore();
+    const brands=new Map(main);
+    try{
+      const readAll=async(table,query)=>{
+        const all=[];
+        for(let offset=0;offset<20000;offset+=500){
+          const rows=await restRequest({table,query:{...query,limit:"500",offset:String(offset)},prefer:""});
+          if(!Array.isArray(rows))throw new Error("Unexpected FIDS directory response");
+          all.push(...rows);if(rows.length<500)return all;
+        }
+        throw new Error("FIDS directory exceeds safe lookup limit");
+      };
+      const [canonical,rows]=await Promise.all([
+        readAll("travel_info_airlines",{select:"iataCode,icaoCode",order:"ID.asc"}),
+        readAll("inventory_fids_airlines",{select:"iata_code,icao_code,airline_name,supplier_logo_url,logo_light_asset_id,logo_dark_asset_id,fids_logo_asset_id",active:ACTIVE,order:"id.asc"})
+      ]);
+      const mainCodes=new Set(canonical.flatMap(row=>[upper(row.iataCode,8),upper(row.icaoCode,8)]).filter(Boolean));
+      for(const row of canonical){
+        const iata=upper(row.iataCode,8),icao=upper(row.icaoCode,8);
+        if(icao&&brands.has(iata)&&!brands.has(icao))brands.set(icao,brands.get(iata));
+      }
+      const eligible=rows.filter(row=>!mainCodes.has(upper(row.iata_code,8))&&!mainCodes.has(upper(row.icao_code,8)));
+      const ids=[...new Set(eligible.flatMap(row=>[row.logo_light_asset_id,row.logo_dark_asset_id,row.fids_logo_asset_id]).filter(id=>/^[0-9a-f-]{36}$/i.test(id||"")))];
+      const assets=new Map();
+      for(let offset=0;offset<ids.length;offset+=50){
+        const found=await restRequest({table:"platform_assets",query:{select:"id,public_url",id:"in.("+ids.slice(offset,offset+50).join(",")+")",status:"eq.ACTIVE",visibility:"eq.PUBLIC",asset_type:"eq.IMAGE",limit:"50"},prefer:""});
+        if(!Array.isArray(found))throw new Error("Unexpected FIDS artwork response");
+        for(const asset of found)assets.set(asset.id,inventoryMediaUrl(asset.public_url));
+      }
+      const icaoCounts=new Map();
+      for(const row of eligible){const icao=upper(row.icao_code,8);if(/^[A-Z]{3}$/.test(icao))icaoCounts.set(icao,(icaoCounts.get(icao)||0)+1)}
+      for(const row of eligible){
+        const iata=upper(row.iata_code,8),icao=upper(row.icao_code,8);
+        if(!/^[A-Z0-9]{2}$/.test(iata)||brands.has(iata))continue;
+        const brand={name:clean(row.airline_name,300),logoUrl:inventoryMediaUrl(row.supplier_logo_url),logoLightUrl:assets.get(row.logo_light_asset_id)||"",logoDarkUrl:assets.get(row.logo_dark_asset_id)||"",fidsLogoUrl:assets.get(row.fids_logo_asset_id)||""};
+        brands.set(iata,brand);
+        if(icaoCounts.get(icao)===1&&!brands.has(icao))brands.set(icao,brand);
+      }
+      fidsBrandCache=brands;fidsBrandExpiry=Date.now()+60_000;
+      return brands;
+    }catch(error){
+      // A missing migration or reference read must not take the flight board offline.
+      console.warn("[SKANDI Inventory] FIDS directory unavailable",{code:error?.code||"READ_FAILED"});
+      return brands;
+    }
+  })().finally(()=>{fidsBrandPending=null});
+  return fidsBrandPending;
 }
