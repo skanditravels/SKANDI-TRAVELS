@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import test from 'node:test';
+import {createRequire} from 'node:module';
+const require=createRequire(new URL('../scripts/package.json',import.meta.url));
+const {JSDOM,VirtualConsole}=require('jsdom');
+const base=new URL('../skandi-embeds/flight-status/',import.meta.url);
+const [markup,renderer,script]=await Promise.all(['flight-status.html','airport-fids.js','flight-status.js'].map(p=>fs.readFile(new URL(p,base),'utf8')));
+test('standalone FIDS includes airport controls inside the board, no date or other search modes',t=>{
+ const errors=[],messages=[],console=new VirtualConsole();
+ console.on('jsdomError',e=>errors.push(e));
+ const dom=new JSDOM(markup,{runScripts:'outside-only',url:'https://example.test/travel-info/flight-status',virtualConsole:console});
+ const w=dom.window;t.after(()=>w.close());w.matchMedia=()=>({matches:false});w.IntersectionObserver=class{observe(){} disconnect(){}};w.postMessage=m=>messages.push(m);
+ const get=s=>w.document.querySelector(s);
+ assert.ok(get('#hardwareCasing #airport'));assert.ok(get('#hardwareCasing #airportBoardToggle'));
+ assert.equal(get('input[type="date"]'),null);assert.equal(get('[data-lookup-mode]'),null);assert.equal(get('#flightNumber'),null);assert.equal(get('#from'),null);
+ w.eval(renderer+'\n'+script);
+ const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+ receive('FLIGHT_STATUS_AIRPORTS_RESULTS',{items:[{iata:'ARN',icao:'ESSA',title:'Stockholm Arlanda',city:'Stockholm',timezone:'Europe/Stockholm'}]});
+ const input=get('#airport');input.value='ARN';input.dispatchEvent(new w.Event('input',{bubbles:true}));
+ get('#airportSuggestions button').click();
+ const request=messages.filter(m=>m.type==='FLIGHT_STATUS_SEARCH').at(-1);
+ assert.equal(request.payload.mode,'airport');assert.equal(request.payload.airport,'ARN');assert.equal(request.payload.boardType,'departures');assert.equal(request.payload.date,w.eval('airportFids.dateInSweden()'));
+ assert.deepEqual(errors,[]);
+});
