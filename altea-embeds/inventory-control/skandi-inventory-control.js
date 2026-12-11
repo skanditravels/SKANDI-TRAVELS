@@ -2424,25 +2424,29 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
   const [rows,setRows]=useState([]),[mainCodes,setMainCodes]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
   const [query,setQuery]=useState(initialQuery),[filter,setFilter]=useState(""),[found,setFound]=useState([]),[selected,setSelected]=useState([]),[searched,setSearched]=useState(false);
   const [edit,setEdit]=useState(null),[picker,setPicker]=useState(null),[working,setWorking]=useState(false),[report,setReport]=useState([]);
+  const [runtimeVersion,setRuntimeVersion]=useState("");
+  const [directoryReady,setDirectoryReady]=useState(false);
+  const [directoryError,setDirectoryError]=useState("");
+  const fidsError=(e,fallback)=>{const code=text(e?.code);return ({FIDS_RUNTIME_OUTDATED:"Wix backend is outdated: replace supabaseServer.js with the matching runtime.",INVENTORY_ACTION_NOT_SUPPORTED:"Wix Inventory backend does not support this FIDS action. Replace inventory.js and inventory.web.js together.",SUPABASE_OBJECT_NOT_ALLOWED:"Wix backend is outdated: the FIDS table is not in its allowlist.",FIDS_DIRECTORY_READ_FAILED:"The FIDS database could not be read. Check the Wix server connection.",FIDS_SUPPLIER_SEARCH_FAILED:"Duffel airline lookup failed. Check the supplier connection."})[code]||employeeErrorMessage(e?.message,fallback)+(code&&/^[A-Z][A-Z0-9_]{3,80}$/.test(code)?" ["+code+"]":"")};
   async function load(){
-    setLoading(true);setError("");
-    try{const result=await request("INVENTORY_FIDS_LIST");setRows(result.rows||[]);setMainCodes(result.mainCodes||[])}catch(e){setError(employeeErrorMessage(e.message,"FIDS directory unavailable. Refresh to try again."))}finally{setLoading(false)}
+    setLoading(true);setDirectoryError("");setDirectoryReady(false);
+    try{const result=await request("INVENTORY_FIDS_LIST");if(result.ok!==true||!Array.isArray(result.rows))throw Object.assign(new Error("Invalid directory response."),{code:"FIDS_RESPONSE_INVALID"});setRows(result.rows);setMainCodes(result.mainCodes||[]);setRuntimeVersion(result.version||"Previous runtime");setDirectoryReady(true)}catch(e){setDirectoryError(fidsError(e,"FIDS directory unavailable. Refresh to try again."))}finally{setLoading(false)}
   }
   async function search(term=query){
-    setWorking(true);setError("");setSelected([]);setReport([]);
-    try{const result=await request("INVENTORY_FIDS_SEARCH",{query:term});setFound(result.items||[]);setSearched(true)}catch(e){setError(employeeErrorMessage(e.message,"Supplier search unavailable."))}finally{setWorking(false)}
+    setWorking(true);setError("");setSelected([]);setReport([]);setFound([]);setSearched(false);
+    try{const result=await request("INVENTORY_FIDS_SEARCH",{query:term});if(result.ok!==true||!Array.isArray(result.items))throw Object.assign(new Error("Invalid supplier response."),{code:"FIDS_RESPONSE_INVALID"});setFound(result.items);setSearched(true)}catch(e){setError(fidsError(e,"Supplier search unavailable."))}finally{setWorking(false)}
   }
   useEffect(()=>{load();if(initialQuery)search(initialQuery)},[]);
   async function importSelected(){
-    if(!selected.length||working)return;
+    if(!selected.length||working||!directoryReady)return;
     setWorking(true);setReport([]);setError("");
     try{
       const outcomes=[];
-      for(let offset=0;offset<selected.length;offset+=4){const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:selected.slice(offset,offset+4)});outcomes.push(...(result.results||[]));setReport([...outcomes]);}
+      for(const providerId of selected){const result=await request("INVENTORY_FIDS_IMPORT",{providerIds:[providerId]});if(result.ok!==true||!Array.isArray(result.results)||!result.results.length)throw new Error("Import response could not be confirmed.");outcomes.push(...result.results);setReport([...outcomes]);}
       setSelected([]);
       await load();
       const refreshed=await request("INVENTORY_FIDS_SEARCH",{query});setFound(refreshed.items||[]);
-    }catch(e){setError(employeeErrorMessage(e.message,"Import failed. Review the directory before retrying."))}finally{setWorking(false)}
+    }catch(e){setError(fidsError(e,"Import failed. Review the directory before retrying."))}finally{setWorking(false)}
   }
   async function save(){
     if(!edit||working)return;
@@ -2450,7 +2454,7 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
     try{
       const payload={id:edit.id,updatedAt:edit.updated_at,icaoCode:edit.icao_code||"",active:edit.active};
       for(const key of ["logoLight","logoDark","fidsLogo"])if(edit.changedArtwork?.[key])payload[key+"AssetId"]=edit[key]?.id||"";
-      await request("INVENTORY_FIDS_SAVE",payload);
+      const saved=await request("INVENTORY_FIDS_SAVE",payload);if(saved.ok!==true)throw new Error("The save could not be confirmed.");
       setEdit(null);await load();setToast("FIDS airline saved.");
     }catch(e){setToast(e.message,true)}finally{setWorking(false)}
   }
@@ -2465,19 +2469,21 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
       <div className="paneltitle"><span>FIDS-only airline references</span><button className="btn" disabled=${loading||working} onClick=${load}>Refresh directory</button></div>
       <p className="sub">These records supply airline identity and artwork to flight information displays only. Main airline inventory always takes precedence, including unpublished main records. Supplier logos and manually assigned FIDS artwork are separate.</p>
       <div className="formgrid"><${Field} label="Filter directory" value=${filter} onChange=${setFilter}/></div>
+      ${directoryError?html`<p role="alert" className="notice bad">${directoryError}</p>`:null}
+      ${runtimeVersion?html`<small>Backend: ${runtimeVersion}</small>`:null}
       ${error?html`<p role="alert" className="notice bad">${error}</p>`:null}
-      ${loading?html`<p role="status">Loading directory…</p>`:html`<div className="tablewrap"><table className="table"><thead><tr><th>Airline</th><th>Code</th><th>ICAO</th><th>FIDS artwork</th><th>Status</th><th></th></tr></thead><tbody>
+      ${loading?html`<p role="status">Loading directory…</p>`:!directoryReady?html`<div className="empty">Directory not connected. Refresh after checking the error above.</div>`:html`<div className="tablewrap"><table className="table"><thead><tr><th>Airline</th><th>Code</th><th>ICAO</th><th>FIDS artwork</th><th>Status</th><th></th></tr></thead><tbody>
       ${visible.length?visible.map(row=>html`<tr key=${row.id}><td><div className="providerresult"><div className="providerlogo">${row.supplier_logo_url?html`<img src=${row.supplier_logo_url} alt=""/>`:html`<b>${row.iata_code}</b>`}</div><div><b>${row.airline_name}</b><div className="sub">${row.code}</div></div></div></td><td>${row.iata_code}</td><td>${row.icao_code||"Not supplied"}</td><td>${row.fidsLogo?.publicUrl?html`<img className="fids-directory-preview" src=${row.fidsLogo.publicUrl} alt="Assigned FIDS logo"/>`:"Standard logo fallback"}</td><td>${row.superseded?"Main inventory takes precedence":row.active?"Active":"Inactive"}</td><td><div className="provideractions"><button className="btn small" disabled=${working} onClick=${()=>setEdit({...row})}>Edit</button><button className="btn small" disabled=${working} onClick=${()=>refresh(row)}>Sync supplier</button></div></td></tr>`):html`<tr><td colSpan="6" className="empty">No matching FIDS-only references.</td></tr>`}
       </tbody></table></div>`}
     </div>
     <div className="card panel">
       <div className="paneltitle"><span>Add from supplier · Duffel</span></div>
       <div className="formgrid"><${Field} label="Airline name or IATA" value=${query} onChange=${setQuery} help="Leave blank to browse the first 200 supplier airlines."/></div>
-      <div className="toolbar"><button className="btn primary" disabled=${working} onClick=${()=>search()}>Search supplier</button><button className="btn" disabled=${working||!eligible.length} onClick=${()=>setSelected(eligible.slice(0,20).map(item=>item.providerId))}>Select up to 20</button><button className="btn primary" disabled=${working||!selected.length} onClick=${importSelected}>Add selected to FIDS (${selected.length})</button></div>
+      <div className="toolbar"><button className="btn primary" disabled=${working} onClick=${()=>search()}>Search supplier</button><button className="btn" disabled=${working||!eligible.length} onClick=${()=>setSelected(eligible.slice(0,20).map(item=>item.providerId))}>Select up to 20</button><button className="btn primary" disabled=${working||!directoryReady||!selected.length} onClick=${importSelected}>Add selected to FIDS (${selected.length})</button></div>
       ${working?html`<p role="status">Processing supplier request…</p>`:null}
-      ${report.length?html`<div className="notice" role="status">${report.map(item=>html`<div key=${item.providerId}>${item.iata||item.providerId} · ${prettyKey(item.status)}${item.code?" · "+item.code:""}</div>`)}</div>`:null}
+      ${report.length?html`<div className="notice" role="status">${report.map(item=>html`<div key=${item.providerId}>${item.iata||item.providerId} · ${prettyKey(item.status)}${item.code?" · "+item.code:""}${item.message?" · "+item.message:""}</div>`)}</div>`:null}
       ${searched?html`<div className="tablewrap"><table className="table"><thead><tr><th>Select</th><th>Airline</th><th>IATA</th><th>Status</th></tr></thead><tbody>${found.length?found.map(item=>html`<tr key=${item.providerId}><td><input type="checkbox" aria-label=${"Select "+item.name} disabled=${working||item.main||item.exists||(!selected.includes(item.providerId)&&selected.length>=20)} checked=${selected.includes(item.providerId)} onChange=${e=>setSelected(old=>e.target.checked?[...old,item.providerId]:old.filter(id=>id!==item.providerId))}/></td><td><div className="providerresult"><div className="providerlogo">${item.logo?html`<img src=${item.logo} alt=""/>`:html`<b>${item.iata}</b>`}</div><b>${item.name}</b></div></td><td>${item.iata}</td><td>${item.main?"Main inventory":item.exists?"Already in FIDS":"Available"}</td></tr>`):html`<tr><td colSpan="4">No results.</td></tr>`}</tbody></table></div>`:null}
-      <small>Supplier ICAO codes are not currently supplied by the Duffel adapter. Verify and enter the correct ICAO code after import.</small>
+      <small>Supplier ICAO codes are imported when supplied. Otherwise, verify and enter the correct ICAO code after import.</small>
     </div>
     ${edit?html`<${Modal} title=${edit.airline_name+" · "+edit.iata_code} onClose=${()=>{if(!working)setEdit(null)}} actions=${html`<button className="btn" disabled=${working} onClick=${()=>setEdit(null)}>Cancel</button><button className="btn primary" disabled=${working} onClick=${save}>Save changes</button>`}>
       <div className="formgrid"><${Field} label="Internal code" value=${edit.code} disabled=${true}/><${Field} label="IATA" value=${edit.iata_code} disabled=${true}/><${Field} label="ICAO (verified)" value=${edit.icao_code||""} onChange=${v=>setEdit(old=>({...old,icao_code:v.toUpperCase()}))}/><label className="field"><span>Active in FIDS</span><input type="checkbox" checked=${edit.active} onChange=${e=>setEdit(old=>({...old,active:e.target.checked}))}/></label></div>
