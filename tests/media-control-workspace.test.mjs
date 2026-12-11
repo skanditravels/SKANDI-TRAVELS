@@ -318,3 +318,29 @@ test('Canva browsing paginates and reports configuration failures by its button'
 test('destination research renders cited links and does not overwrite inventory',async t=>{
  const {d,sent,receive}=setup(t);d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="research"]').click();await new Promise(resolve=>setTimeout(resolve,40));d.querySelector('[data-mi-destination]').value='Stockholm';d.querySelector('[data-mi-research]').click();const request=sent.filter(x=>x.payload?.action==='RESEARCH_DESTINATION').at(-1);assert.equal(request.payload.input.destination,'Stockholm');receive('MEDIA_CONTROL_WEBSITE_RESULT',{requestId:request.payload.requestId,result:{destination:'Stockholm',sources:[{title:'Stockholm',summary:'Source description',url:'https://en.wikipedia.org/wiki/Stockholm'}]}});await tick();const link=d.querySelector('[data-mi-research-results] a');assert.equal(link.getAttribute('href'),'https://en.wikipedia.org/wiki/Stockholm');assert(!sent.some(x=>/INVENTORY|SAVE/.test(x.type)&&x.type!=='MEDIA_CONTROL_WEBSITE_ACTION'));await new Promise(resolve=>setTimeout(resolve,60));
 });
+
+test('news editor requires channel-aware backend and separates staff and public publication',t=>{
+ const {d,sent,receive}=setup(t);
+ d.querySelector('[data-module="newsroom"]').click();
+ assert.equal(d.querySelector('[data-action="new-company-news"]').disabled,true);
+ receive('NEWSROOM_ADMIN_DATA',{publicationChannels:true,posts:[
+  {postId:'PUBLIC-1',title:'Press release',publicationChannel:'PUBLIC',status:'PUBLISHED'},
+  {postId:'LEGACY-1',title:'Misplaced announcement',publicationChannel:'PUBLIC',legacyInternal:true,status:'PUBLISHED'},
+  {postId:'INTERNAL:00000000-0000-4000-8000-000000000001',title:'Staff announcement',publicationChannel:'INTERNAL',status:'PUBLISHED'}
+ ]});
+ assert.equal(d.querySelector('[data-publish-news-post="LEGACY-1"]').disabled,true);
+ d.querySelector('[data-action="new-company-news"]').click();
+ assert.match(d.querySelector('#panel-pressreleases').textContent,/employees only/);
+ d.getElementById('newsPostTitle').value='Staff update';
+ d.querySelector('[data-action="save-news-post"]').click();
+ const save=sent.find(x=>x.type==='NEWSROOM_SAVE_POST');
+ assert.equal(save.payload.item.publicationChannel,'INTERNAL');
+ assert.equal(save.payload.item.contentType,'Company news');assert.equal(save.payload.item.postId,'');
+ receive('NEWSROOM_ADMIN_SAVED',{requestId:save.payload.requestId,post:{postId:'INTERNAL:00000000-0000-4000-8000-000000000005',publicationChannel:'INTERNAL',title:'Staff update',status:'DRAFT'}});
+ d.querySelector('[data-action="new-news-post"]').click();
+ assert.equal(d.getElementById('newsPostType').disabled,false);
+ assert.equal([...d.getElementById('newsPostType').options].some(o=>o.value==='Company news'),false);
+ d.getElementById('newsPostTitle').value='Public update';
+ d.querySelector('[data-action="save-news-post"]').click();
+ assert.equal(sent.filter(x=>x.type==='NEWSROOM_SAVE_POST').at(-1).payload.item.publicationChannel,'PUBLIC');
+});

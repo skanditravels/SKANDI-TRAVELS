@@ -42,6 +42,8 @@ const currentPath = () => `/${wixLocation.path.join("/")}`;
 function errorMessage(error, fallback = "Media Control action failed.") {
   const raw = String(error?.message || error?.details?.applicationError?.description || error || "").trim();
   const map = {
+    NEWSROOM_INTERNAL_CHANNEL_REQUIRED: "Company News must use the employee-only publishing channel.",
+    NEWSROOM_LEGACY_INTERNAL_ARCHIVE_REQUIRED: "This legacy Company News article is in the public Newsroom. Archive it and recreate it in employee-only Company News.",
     VOY_EDITOR_ACCESS_DENIED: "Your staff account does not have Media Control access.",
     VOY_NOT_AUTHENTICATED: "Sign in to RIAINTRA and try again.",
     STAFF_AUTH_REQUIRED: "Sign in to RIAINTRA and try again.",
@@ -220,8 +222,20 @@ $w.onReady(function () {
       if (type === "NEWSROOM_ADMIN_REFRESH") { await refreshNewsroom(payload); return; }
       if (type === "NEWSROOM_SAVE_CATEGORY") { send("NEWSROOM_ADMIN_SAVED", { ...(await saveNewsroomCategory(payload.item || payload)), action:type, requestId:payload.requestId || "" }); await refreshNewsroom({}); return; }
       if (type === "NEWSROOM_SAVE_POST") { send("NEWSROOM_ADMIN_SAVED", { ...(await saveNewsroomPost(payload.item || payload)), action:type, requestId:payload.requestId || "" }); await refreshNewsroom({}); return; }
-      if (type === "NEWSROOM_PUBLISH_POST") { if (payload.item) await saveNewsroomPost(payload.item); send("NEWSROOM_ADMIN_SAVED", { ...(await publishNewsroomPost({ id:payload.id || payload.articleId || payload.postId, articleId:payload.articleId || payload.postId })), action:type, requestId:payload.requestId || "" }); await refreshNewsroom({}); return; }
-      if (type === "NEWSROOM_ARCHIVE_POST") { send("NEWSROOM_ADMIN_SAVED", await archiveNewsroomPost({ id:payload.id || payload.articleId || payload.postId, articleId:payload.articleId || payload.postId })); await refreshNewsroom({}); return; }
+      if (type === "NEWSROOM_PUBLISH_POST") {
+        // A new internal record receives its ID only from the protected backend.
+        let id=payload.id || payload.articleId || payload.postId;
+        if (payload.item) {
+          const saved=await saveNewsroomPost(payload.item);
+          if (!saved?.ok || !saved.post?.postId) throw new Error("NEWSROOM_SAVE_FAILED");
+          id=saved.post.postId;
+        }
+        const result=await publishNewsroomPost({id});
+        if (!result?.ok) throw new Error("NEWSROOM_SAVE_FAILED");
+        send("NEWSROOM_ADMIN_SAVED",{...result,action:type,requestId:payload.requestId||""});
+        await refreshNewsroom({});return;
+      }
+      if (type === "NEWSROOM_ARCHIVE_POST") { const result=await archiveNewsroomPost({id:payload.id || payload.articleId || payload.postId}); if(!result?.ok)throw new Error("NEWSROOM_SAVE_FAILED"); send("NEWSROOM_ADMIN_SAVED",{...result,action:type,requestId:payload.requestId||""}); await refreshNewsroom({}); return; }
       if (type === "NEWSROOM_SAVE_MEDIA") { send("NEWSROOM_ADMIN_SAVED", { ...(await saveNewsroomMediaAsset(payload.item || payload)), action:type, requestId:payload.requestId || "" }); await refreshNewsroom({}); return; }
       if (type === "NEWSROOM_SAVE_CONTACT") { send("NEWSROOM_ADMIN_SAVED", { ...(await saveNewsroomPressContact(payload.item || payload)), action:type, requestId:payload.requestId || "" }); await refreshNewsroom({}); return; }
 
