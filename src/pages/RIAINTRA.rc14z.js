@@ -27,7 +27,7 @@ const OTP_PATTERN = /^[0-9]{6}$/;
 let html;
 let actionInProgress = false;
 let redirecting = false;
-let transientDeviceToken = "";
+let pendingVerification = null;
 
 $w.onReady(function () {
   html = $w(EMBED_ID);
@@ -67,13 +67,14 @@ async function handleEmbedMessage(event) {
 }
 
 async function handleReady(requestId) {
-  actionInProgress = false;
-  redirecting = false;
+  if (actionInProgress || redirecting) return;
+  pendingVerification = null;
   if (staffActivitySession.active()) {
     try {
       const session = unwrapResult(await getStaffPortalSession());
       if (session?.loggedIn && session?.authorized && staffActivitySession.active()) {
         postToEmbed("STAFF_LOGIN_NOTICE", {
+          deviceTrustChoice: true,
           message: "Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity."
         }, requestId);
         return;
@@ -83,7 +84,8 @@ async function handleReady(requestId) {
   staffActivitySession.clear();
   try { await authentication.logout(); } catch (_) {}
   postToEmbed("STAFF_LOGIN_NOTICE", {
-    message: "Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity."
+    deviceTrustChoice: true,
+          message: "Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity."
   }, requestId);
 }
 
@@ -109,17 +111,20 @@ async function handleLoginRequest(payload, requestId) {
   }
 
   actionInProgress = true;
+  pendingVerification = null;
+  const trustDevice = payload.trustDevice === true;
 
   try {
     postToEmbed("STAFF_LOGIN_PROGRESS", {
       message: "Validating SK-ID and device trust..."
     }, requestId);
 
-    const deviceToken = await getOrCreateDeviceToken();
+    const deviceToken = await getOrCreateDeviceToken(trustDevice);
     const result = unwrapResult(await authenticateStaffWithDeviceTrust({
       skId,
       password,
       deviceToken,
+      trustDevice,
       userAgent: getSafeUserAgent()
     }));
 
@@ -129,6 +134,7 @@ async function handleLoginRequest(payload, requestId) {
 
     // New or expired (> 30 days) device: require 6-digit email OTP
     if (result.mfaRequired) {
+      pendingVerification = { skId, deviceToken, trustDevice };
       actionInProgress = false;
       postToEmbed("STAFF_OTP_REQUIRED", {
         ok: true,
@@ -144,14 +150,14 @@ async function handleLoginRequest(payload, requestId) {
       throw new Error("The authentication service did not return a session token.");
     }
 
-    await finalizeWixSession(sessionToken, requestId);
+    await finalizeWixSession(sessionToken, requestId, trustDevice ? deviceToken : "");
   } catch (error) {
     actionInProgress = false;
     throw error;
   }
 }
 
-// STEP 2: Verify 6-digit OTP on a new/expired device & trust for 30 days
+// STEP 2: Verify the pending challenge; remember the device only when explicitly requested.
 async function handleOtpVerify(payload, requestId) {
   if (actionInProgress) {
     throw new PublicError("A sign-in action is already in progress.");
@@ -175,11 +181,13 @@ async function handleOtpVerify(payload, requestId) {
       message: "Verifying code and registering trusted device..."
     }, requestId);
 
-    const deviceToken = await getOrCreateDeviceToken();
+    const challenge = pendingVerification;
+    if (!challenge || challenge.skId !== skId) throw new PublicError("Verification has expired. Sign in again.");
     const result = unwrapResult(await verifyStaffOtpAndTrustDevice({
       skId,
       code,
-      deviceToken,
+      deviceToken: challenge.deviceToken,
+      trustDevice: challenge.trustDevice,
       userAgent: getSafeUserAgent()
     }));
 
@@ -192,7 +200,8 @@ async function handleOtpVerify(payload, requestId) {
       throw new Error("The authentication service did not return a session token.");
     }
 
-    await finalizeWixSession(sessionToken, requestId);
+    pendingVerification = null;
+    await finalizeWixSession(sessionToken, requestId, challenge.trustDevice ? challenge.deviceToken : "");
   } catch (error) {
     actionInProgress = false;
     throw error;
@@ -200,7 +209,7 @@ async function handleOtpVerify(payload, requestId) {
 }
 
 // Shared helper to apply Wix session token, verify authorization, and start activity session
-async function finalizeWixSession(sessionToken, requestId) {
+async function finalizeWixSession(sessionToken, requestId, rememberedToken = "") {
   postToEmbed("STAFF_LOGIN_PROGRESS", {
     message: "Checking connection..."
   }, requestId);
@@ -211,9 +220,17 @@ async function finalizeWixSession(sessionToken, requestId) {
     message: "Preparing your RIAINTRA experience..."
   }, requestId);
 
-  const session = await waitForAuthorizedSession();
+  let session;
+  try { session = await waitForAuthorizedSession(); }
+  catch (error) {
+    staffActivitySession.clear();
+    try { await authentication.logout(); } catch (_) {}
+    throw error;
+  }
 
   if (!session?.loggedIn || !session?.authorized) {
+    staffActivitySession.clear();
+    try { await authentication.logout(); } catch (_) {}
     throw new PublicError(sessionReasonMessage(session?.reason));
   }
 
@@ -224,6 +241,7 @@ async function finalizeWixSession(sessionToken, requestId) {
     throw new PublicError("We encountered an error on our end. Please try signing in again.");
   }
 
+  if (rememberedToken) rememberDeviceToken(rememberedToken);
   postToEmbed("STAFF_LOGIN_OK", {
     message: "Signed in. Opening RIAINTRA...",
     profile: publicProfile(session.profile),
@@ -278,23 +296,22 @@ async function handleForgotPassword(requestId) {
   }
 }
 
-async function getOrCreateDeviceToken() {
-  let token = transientDeviceToken;
-  if (!/^v2_[a-f0-9]{64}$/.test(token)) {
-    try {
-      token = String(local.getItem(DEVICE_TOKEN_STORAGE_KEY) || "").trim();
-    } catch (_) {}
-  }
+async function getOrCreateDeviceToken(trustDevice) {
+  let token = "";
+  try {
+    if (trustDevice) token = String(local.getItem(DEVICE_TOKEN_STORAGE_KEY) || "").trim();
+    else local.removeItem(DEVICE_TOKEN_STORAGE_KEY);
+  } catch (_) {}
   if (!/^v2_[a-f0-9]{64}$/.test(token)) {
     const issued = unwrapResult(await issueStaffDeviceToken());
     token = String(issued?.deviceToken || "").trim();
     if (!/^v2_[a-f0-9]{64}$/.test(token)) throw new Error("Device verification is unavailable.");
-    transientDeviceToken = token;
-    try {
-      local.setItem(DEVICE_TOKEN_STORAGE_KEY, token);
-    } catch (_) {}
   }
   return token;
+}
+
+function rememberDeviceToken(token) {
+  try { local.setItem(DEVICE_TOKEN_STORAGE_KEY, token); } catch (_) {}
 }
 
 function getSafeUserAgent() {

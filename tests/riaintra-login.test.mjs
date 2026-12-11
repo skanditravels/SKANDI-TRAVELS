@@ -56,7 +56,7 @@ test('login validation, request correlation, password visibility and reset remai
   const form = doc.getElementById('login-form'), submit = doc.getElementById('login-submit');
   const visibility = doc.getElementById('password-visibility');
   const send = () => form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
-  receive('STAFF_LOGIN_NOTICE',{message:'Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity.'});
+  receive('STAFF_LOGIN_NOTICE',{deviceTrustChoice:true,message:'Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity.'});
   assert.equal(doc.getElementById('login-notice').textContent,'');
   assert.match(doc.querySelector('.login-security').textContent,/30 minutes/);
   send(); assert.match(doc.getElementById('login-error').textContent,/valid SK-ID/);
@@ -67,7 +67,7 @@ test('login validation, request correlation, password visibility and reset remai
   visibility.click(); assert.equal(password.type,'password');
   send();
   const login = messages.find(x=>x.type==='STAFF_LOGIN_REQUEST');
-  assert.equal(login.payload.skId,'AB1234'); assert.equal(login.payload.password,'example-password');
+  assert.equal(login.payload.skId,'AB1234'); assert.equal(login.payload.password,'example-password'); assert.equal(login.payload.trustDevice,false); assert.equal(password.value,'');
   assert(login.requestId); assert.equal(submit.disabled,true);
   receive('STAFF_LOGIN_ERROR',{message:'Ignore stale response.'},'different-id');
   assert.equal(submit.disabled,true);
@@ -80,20 +80,37 @@ test('login validation, request correlation, password visibility and reset remai
   assert.equal(submit.disabled,false); assert.match(doc.getElementById('login-notice').textContent,/closed/);
 });
 
-test('verification UI handles the correlated challenge and ignores stale responses', async t => {
+test('dedicated verification screen, trust choice, reauthentication and correlation', async t => {
   const {w,doc,messages,receive} = await loginPage(t);
-  const user=doc.getElementById('login-username'), input=doc.getElementById('login-password');
+  const user=doc.getElementById('login-username'), password=doc.getElementById('login-password'), input=doc.getElementById('login-otp');
   const form=doc.getElementById('login-form'), submit=()=>form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
-  user.value='AB1234';input.value='example-password';submit();
-  const request=messages.find(x=>x.type==='STAFF_LOGIN_REQUEST');
+  assert.equal(doc.getElementById('login-submit').disabled,true);
+  receive('STAFF_LOGIN_NOTICE',{deviceTrustChoice:true,message:'Secure staff login ready.'});
+  assert.equal(doc.getElementById('device-choice').hidden,false);
+  doc.getElementById('trust-device').checked=true;
+  user.value='AB1234';password.value='example-password';submit();
+  const request=messages.find(x=>x.type==='STAFF_LOGIN_REQUEST');assert.equal(request.payload.trustDevice,true);
   receive('STAFF_OTP_REQUIRED',{skId:'AB1234',maskedEmail:'ab***@example.test'},'stale-id');
-  assert.equal(input.type,'password');
+  assert.equal(doc.getElementById('verification-fields').hidden,true);
   receive('STAFF_OTP_REQUIRED',{skId:'AB1234',maskedEmail:'ab***@example.test'},request.requestId);
-  assert.equal(input.type,'text');assert.equal(input.autocomplete,'one-time-code');assert.equal(user.disabled,true);
-  assert.equal(input.value,'');assert.match(doc.querySelector('label[for="login-password"]').textContent,/Verification Code/);
+  assert.equal(password.type,'password');assert.equal(password.value,'');
+  assert.equal(input.autocomplete,'one-time-code');assert.equal(user.disabled,true);
+  assert.equal(doc.getElementById('credentials-fields').hidden,true);
+  assert.equal(doc.getElementById('verification-fields').hidden,false);
+  assert.match(doc.getElementById('trust-summary').textContent,/30 days/);
   input.value='12a3456';input.dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal(input.value,'123456');submit();
   const verify=messages.find(x=>x.type==='STAFF_OTP_VERIFY');assert.equal(verify.payload.skId,'AB1234');assert.equal(verify.payload.code,'123456');
   receive('STAFF_LOGIN_ERROR',{message:'Incorrect code'},verify.requestId);assert.equal(doc.getElementById('login-submit').disabled,false);
-  doc.getElementById('forgot-password').click();assert.equal(input.type,'password');assert.equal(user.disabled,false);
-  receive('STAFF_OTP_REQUIRED',{skId:'AB1234'},request.requestId);assert.equal(input.type,'password');
+  doc.getElementById('request-new-code').click();assert.equal(user.disabled,false);assert.equal(input.disabled,true);
+  assert.match(doc.getElementById('login-notice').textContent,/Re-enter your password/);
+  receive('STAFF_OTP_REQUIRED',{skId:'AB1234'},request.requestId);assert.equal(doc.getElementById('verification-fields').hidden,true);
+  doc.getElementById('account-help').click();assert.equal(doc.getElementById('recovery-panel').hidden,false);
+  doc.getElementById('recovery-back').click();assert.equal(form.hidden,false);
+});
+
+test('an older controller never offers an unsupported trust choice', async t => {
+  const {doc,receive}=await loginPage(t);
+  receive('STAFF_LOGIN_NOTICE',{message:'Secure staff login ready.'});
+  assert.equal(doc.getElementById('device-choice').hidden,true);
+  assert.equal(doc.getElementById('legacy-trust-note').hidden,false);
 });

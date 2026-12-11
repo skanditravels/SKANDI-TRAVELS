@@ -1,97 +1,39 @@
 <div id="app-shell">
-    <main id="app-main">
-      <div id="pull-refresh" role="status" aria-live="polite" aria-hidden="true">
-        <span class="pull-icon" aria-hidden="true">↻</span><span id="pull-refresh-label">Pull to refresh</span>
+  <main id="app-main">
+    <div id="pull-refresh" role="status" aria-live="polite" aria-hidden="true"><span class="pull-icon" aria-hidden="true">↻</span><span id="pull-refresh-label">Pull to refresh</span></div>
+    <section id="login-view" aria-label="RIAINTRA staff login">
+      <div id="login-left">
+        <header id="app-header"><div id="SK-logo"><img data-master-logo="riaHeader" alt="RIAINTRA" hidden><span class="brand-wordmark-fallback" data-logo-fallback="riaHeader">RIAINTRA</span><div id="SK-logo-text">Enterprise</div></div></header>
+        <div class="brand-center"><p class="brand-eyebrow">SKANDI GROUP · EMPLOYEE ACCESS</p><h1 id="login-tagline">One identity.<br>One workplace.</h1><div class="brand-rule"></div><p class="brand-description">Connecting our people, systems and operations. Wherever your work takes you.</p></div>
+        <div class="brand-bottom"><div id="SK-logo-endorsement"><img data-master-logo="groupMemberWhite" alt="A SKANDI Group member" hidden><span data-logo-fallback="groupMemberWhite">A SKANDI Group member</span></div><p>Authorized personnel only.</p></div>
       </div>
-      <section id="login-view" aria-label="RIAINTRA staff login">
-        <div id="login-left">
-          <header id="app-header">
-            <div id="SK-logo">
-              <img data-master-logo="riaHeader" alt="RIAINTRA" hidden>
-              <span class="brand-wordmark-fallback" data-logo-fallback="riaHeader">RIAINTRA</span>
-              <div id="SK-logo-text">
-                <span>Enterprise</span>
-              </div>
+      <div id="login-card-wrap"><div id="login-right">
+        <div class="right-upper"><span class="status-mark" aria-hidden="true"></span> Employee access</div>
+        <div class="login-middle"><div id="login-card">
+          <div class="login-overline" id="auth-stage">SKANDI GROUP / IDENTITY</div>
+          <h2 id="auth-title" tabindex="-1">Sign in to RIAINTRA</h2>
+          <p class="login-intro">Use your SKANDI Group credentials.</p>
+          <div id="login-error" role="alert" aria-live="assertive"></div><div id="login-notice" role="status" aria-live="polite"></div>
+          <form id="login-form" novalidate>
+            <div id="credentials-fields">
+              <div class="field-group"><label for="login-username">SK-ID</label><input type="text" id="login-username" name="skid" maxlength="6" pattern="[A-Za-z]{2}[0-9]{4}" placeholder="e.g. JD1234" autocomplete="username" autocapitalize="characters" spellcheck="false" aria-describedby="skid-hint login-error" required><span id="skid-hint" class="field-helper">Two letters followed by four digits.</span></div>
+              <div class="field-group"><label for="login-password">Password</label><div class="password-wrap"><input type="password" id="login-password" name="password" placeholder="Enter your password" autocomplete="current-password" maxlength="256" aria-describedby="login-error" required><button type="button" id="password-visibility" aria-label="Show or hide password" aria-pressed="false">Show</button></div></div>
+              <div id="device-choice" hidden><label class="check-label"><input type="checkbox" id="trust-device"> <span>Remember this private device for 30 days</span></label><p class="field-helper">Leave unchecked on shared or public computers.</p></div>
+              <p id="legacy-trust-note" class="field-helper" hidden>The current sign-in service may remember verified devices. Avoid shared computers until the updated service is available.</p>
             </div>
-          </header>
-          <div class="brand-center">
-            <div class="brand-rule" aria-hidden="true"></div>
-            <p class="brand-eyebrow">SKANDI GROUP internal network</p>
-            <h1 id="login-tagline">One team.<br>One connected <em>workspace.</em></h1>
-
-          </div>
-          <div class="brand-bottom">
-            <div class="brand-bottom-copy">
-              <div id="SK-logo-endorsement">
-                <img data-master-logo="groupMemberWhite" alt="A SKANDI Group member" hidden>
-                <span class="brand-endorsement-fallback" data-logo-fallback="groupMemberWhite">A SKANDI Group member</span>
-                <div id="SK-logo-text-endorsement">· INTERNAL SYSTEMS</div>
-              </div>
-              <div>For authorized staff use only.</div>
+            <div id="verification-fields" hidden>
+              <div class="verify-address"><span class="field-helper">Registered email</span><strong id="masked-email">Your registered email</strong></div>
+              <div class="field-group"><label for="login-otp">Verification code</label><input id="login-otp" name="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" aria-describedby="otp-hint login-error" disabled><span id="otp-hint" class="field-helper">Six digits · valid for five minutes after issue.</span></div>
+              <p id="trust-summary" class="field-helper"></p>
             </div>
-            <div id="header-meta"><span id="clock">LOCAL TIME</span></div>
-          </div>
-        </div>
-
-        <div id="login-card-wrap">
-          <div id="login-right">
-            <div class="right-upper">Employee access</div>
-            <div class="login-middle">
-              <div id="login-card">
-                <div class="login-overline">RIAINTRA / EMPLOYEE PORTAL</div>
-                <h2>Welcome back.</h2>
-                <p class="login-intro">Enter your SK-ID and password to access your staff workspace.</p>
-
-                <div id="login-error" role="alert" aria-live="assertive"></div>
-                <div id="login-notice" role="status" aria-live="polite"></div>
-
-                <form id="login-form" novalidate>
-                  <div class="field-group">
-                    <div class="field-label-row">
-                      <label for="login-username">SK-ID</label>
-                      <span class="field-helper">SKANDI GROUP ID</span>
-                    </div>
-                    <input type="text" id="login-username" name="skid" maxlength="6"
-                      pattern="[A-Za-z]{2}[0-9]{4}" placeholder="Enter your id"
-                      autocomplete="username" autocapitalize="characters" spellcheck="false"
-                      aria-describedby="login-error" required>
-                  </div>
-
-                  <div class="field-group">
-                    <div class="field-label-row">
-                      <label for="login-password">Password</label>
-                    </div>
-                    <div class="password-wrap">
-                      <input type="password" id="login-password" name="password"
-                        placeholder="Enter your password" autocomplete="current-password"
-                        maxlength="256" aria-describedby="login-error" required>
-                      <button type="button" id="password-visibility" aria-label="Show or hide password" aria-pressed="false">Show</button>
-                    </div>
-                  </div>
-
-                  <button type="submit" id="login-submit">Sign in to RIAINTRA</button>
-                  <p class="login-security">For your security, your session ends after 30 minutes of inactivity.</p>
-                  <div class="login-actions">
-                    <button type="button" id="forgot-password" class="link-button">Forgot your password?</button>
-                  </div>
-                </form>
-
-                <div class="login-help">
-                  Need assistance with your account?
-                  <a href="https://www.skanditravels.com/about/support" target="_blank" rel="noopener noreferrer">Contact support →</a>
-                </div>
-              </div>
-            </div>
-            <footer class="right-footer">
-              <p>© 2026 SKANDI GROUP</p>
-              <nav class="right-links" aria-label="External links">
-                <a href="https://www.skanditravels.com/" target="_blank" rel="noopener noreferrer">SKANDI TRAVELS</a>
-                <a href="https://www.skanditravels.com/about/legal" target="_blank" rel="noopener noreferrer">Legal</a>
-              </nav>
-              <button type="button" id="refresh-session" aria-label="Refresh staff session">Refresh</button>
-            </footer>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
+            <button type="submit" id="login-submit">Sign in</button>
+            <div class="login-actions"><button type="button" id="forgot-password" class="link-button">Forgot your password?</button><button type="button" id="request-new-code" class="link-button" hidden>Request a new code</button><button type="button" id="account-help" class="link-button">Need assistance?</button></div>
+            <p class="login-security">Your session ends after 30 minutes of inactivity.</p>
+          </form>
+          <section id="recovery-panel" hidden aria-label="Account assistance"><h3 tabindex="-1" id="recovery-title">Account assistance</h3><p>For password reset, use the secure account recovery service. For a forgotten SK-ID, inaccessible email, locked account or first-time access, contact your manager or SKANDI support. Never share your password or verification code.</p><button type="button" id="recovery-reset" class="secondary-button">Reset password</button><a class="secondary-button" href="https://www.skanditravels.com/about/support" target="_blank" rel="noopener noreferrer">Contact SKANDI support</a><button type="button" id="recovery-back" class="link-button">Back to sign in</button></section>
+        </div></div>
+        <footer class="right-footer"><p>© <span id="copyright-year">2026</span> SKANDI GROUP</p><nav class="right-links" aria-label="External links"><a href="https://www.skanditravels.com/" target="_blank" rel="noopener noreferrer">SKANDI Travels</a><a href="https://www.skanditravels.com/about/legal" target="_blank" rel="noopener noreferrer">Legal</a></nav><button type="button" id="refresh-session" class="link-button">Refresh</button></footer>
+      </div></div>
+    </section>
+  </main>
+</div>
