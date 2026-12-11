@@ -4063,8 +4063,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
       "receiverFile": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
-      "sha256": "ee7606b4b9a589a337d1fe29f0fa79a42aa0f6c15c99202ece96465aa892b654",
-      "bytes": 712741
+      "sha256": "5cb38f0765d2d2c8de47cb637e10e366cd3fe689e13e795f31bae5dceb9b0de2",
+      "bytes": 721385
     },
     {
       "key": "myTrips",
