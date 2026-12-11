@@ -16,7 +16,7 @@ import {
 } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 
-export const ASSET_CORE_VERSION = "R-003.3";
+export const ASSET_CORE_VERSION = "2026.12.10-DAM";
 
 const PUBLIC_BUCKET = "skandi-public-assets";
 const PRIVATE_BUCKET = "skandi-private-assets";
@@ -174,6 +174,23 @@ async function exactShaMatches(sha256){
   })).map(normalizeAsset);
 }
 
+// Search terms are accent-insensitive and conjunctive, across the complete
+// eligible register. No private URLs or original bytes are loaded by search.
+function searchText(value){return String(value??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
+function assetSearchMatches(asset,query){
+  const terms=searchText(query).split(/\s+/).filter(Boolean);
+  const hay=searchText([asset.displayName,asset.originalName,asset.assetCode,asset.libraryRoot,asset.libraryFolder,asset.librarySubfolder,asset.category,asset.brand,asset.system,asset.altText,asset.caption,asset.credit,...asset.tags].join(" "));
+  return terms.every(term=>hay.includes(term));
+}
+function assetCollections(asset){
+  const map={COUNTRIES:"Geography",DESTINATIONS:"Geography",AREAS:"Geography",HOTELS:"Hotels & resorts",AIRLINES:"Airlines & aircraft",AIRCRAFT:"Airlines & aircraft",AIRPORTS:"Airports",TRANSFERS:"Transfers & experiences",TOURS:"Transfers & experiences",ACTIVITIES:"Transfers & experiences",TICKETS:"Transfers & experiences","CAR RENTAL":"Transfers & experiences",SKANDI:"Brand & marketing",VOY:"VOY editorial",EMPLOYEES:"Employee resources",UNIFORMS:"Uniforms"};
+  return [...new Set([map[asset.libraryRoot],...asset.tags.filter(t=>/^collection:/i.test(t)).map(t=>t.slice(11).trim()),...(["DOCUMENT","FORM"].includes(asset.assetType)?["Documents & forms"]:[])].filter(Boolean))];
+}
+function decorateAsset(asset){
+  const width=Number(asset.widthPx),height=Number(asset.heightPx);
+  const orientation=width>0&&height>0?(width===height?"Square":width>height?"Landscape":"Portrait"):"Unknown";
+  return {...asset,collections:assetCollections(asset),orientation};
+}
 export async function listAssetsCore(input={}){
   const session=await requireAssetAccess();
   const pageSize=Math.min(1000,Math.max(1,Math.floor(Number(input.limit)||1000)));
@@ -185,35 +202,43 @@ export async function listAssetsCore(input={}){
   if(clean(input.libraryRoot))query.library_root=qeq(clean(input.libraryRoot,180));
   if(clean(input.libraryFolder))query.library_folder=qeq(clean(input.libraryFolder,240));
   if(clean(input.category))query.category=qeq(clean(input.category,180));
-
-  let rows=(await select("platform_assets",query)).map(normalizeAsset);
-  const hasMore=rows.length===pageSize;
-  const search=lower(input.search,200);
+  let rows,hasMore,total;
+  const search=clean(input.search,200);
   if(search){
-    rows=rows.filter(a=>[
-      a.displayName,a.originalName,a.assetCode,a.libraryRoot,a.libraryFolder,
-      a.librarySubfolder,a.category,a.brand,a.system,...a.tags
-    ].join(" ").toLowerCase().includes(search));
+    // Complete bounded scan across eligible metadata before slicing matches.
+    // Fail explicitly on an oversized library; never claim an incomplete search.
+    const found=[],seen=new Set();let complete=false;
+    for(let start=0;start<50000;start+=500){
+      const batch=await select("platform_assets",{...query,order:"id.asc",limit:"500",offset:String(start)});
+      for(const raw of batch){
+        if(seen.has(raw.id))throw new Error("ASSET_SEARCH_CHANGED_RELOAD");
+        seen.add(raw.id);const asset=normalizeAsset(raw);
+        if(assetSearchMatches(asset,search))found.push(asset);
+      }
+      if(batch.length<500){complete=true;break;}
+    }
+    if(!complete)throw new Error("ASSET_SEARCH_LIMIT");
+    found.sort((a,b)=>a.displayName.localeCompare(b.displayName,undefined,{numeric:true})||a.id.localeCompare(b.id));
+    total=found.length;rows=found.slice(offset,offset+pageSize);hasMore=offset+rows.length<total;
+  }else{
+    rows=(await select("platform_assets",query)).map(normalizeAsset);
+    hasMore=rows.length===pageSize;total=rows.length;
   }
-
   const counts=new Map();
   rows.forEach(a=>{
     const key=a.sha256?`SHA:${a.sha256}`:(a.legacyEtag&&a.sizeBytes?`LEG:${a.legacyEtag}:${a.sizeBytes}`:"");
     if(key)counts.set(key,(counts.get(key)||0)+1);
   });
-
   rows=rows.map(a=>{
     const key=a.sha256?`SHA:${a.sha256}`:(a.legacyEtag&&a.sizeBytes?`LEG:${a.legacyEtag}:${a.sizeBytes}`:"");
-    return{...a,duplicateCount:key?counts.get(key)||1:1,isKnownDuplicate:key?(counts.get(key)||1)>1:false};
+    return decorateAsset({...a,duplicateCount:key?counts.get(key)||1:1,isKnownDuplicate:key?(counts.get(key)||1)>1:false});
   });
-
   const roots=[...new Set(rows.map(a=>a.libraryRoot).filter(Boolean))].sort();
   const folders=[...new Set(rows.map(a=>`${a.libraryRoot}\u0000${a.libraryFolder}`))]
     .map(v=>{const [root,folder]=v.split("\u0000");return{root,folder}})
     .sort((a,b)=>`${a.root}/${a.folder}`.localeCompare(`${b.root}/${b.folder}`));
-
-  return{ok:true,version:ASSET_CORE_VERSION,assets:rows,roots,folders,total:rows.length,hasMore,nextOffset:hasMore?offset+pageSize:null,
-    ...(input.workspace===true?{organization:{canWrite:canWriteAssets(session),roots:[...LIBRARY_ROOTS].sort()}}:{})};
+  return{ok:true,version:ASSET_CORE_VERSION,assets:rows,roots,folders,total,hasMore,nextOffset:hasMore?offset+pageSize:null,
+    ...(input.workspace===true?{organization:{canWrite:canWriteAssets(session),roots:[...LIBRARY_ROOTS].sort(),metadataEditing:true}}:{})};
 }
 
 export async function checkAssetDuplicateCore(input={}){
@@ -254,6 +279,16 @@ async function organizeAsset(input,session,location){
     if(!name)throw new Error("ASSET_NAME_REQUIRED");
     changes.display_name=name;
   }
+  // Metadata only; storage identity, visibility, source and file hashes cannot
+  // be changed by either employee application.
+  const meta=obj(input.metadata);
+  for(const [key,column,max] of [["category","category",180],["altText","alt_text",1000],["caption","caption",3000],["credit","credit",2000]]){
+    if(Object.hasOwn(meta,key))changes[column]=clean(meta[key],max)||null;
+  }
+  if(Object.hasOwn(meta,"tags")){
+    if(!Array.isArray(meta.tags)||meta.tags.length>100)throw new Error("ASSET_TAGS_INVALID");
+    changes.tags=uniqueStrings(meta.tags).slice(0,100);
+  }
   if(!Object.keys(changes).length)throw new Error("ASSET_CHANGES_REQUIRED");
   const rows=await restRequest({table:"platform_assets",method:"PATCH",query:{id:qeq(id),updated_at:qeq(current.updated_at),status:"eq.ACTIVE"},prefer:"return=representation",body:{
     ...changes,updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()
@@ -263,17 +298,17 @@ async function organizeAsset(input,session,location){
 }
 export async function organizeAssetCore(input={}){
   const session=await requireAssetAccess({write:true});
-  return organizeAsset(input,session,locationPatch(input));
+  return organizeAsset(input,session,input.libraryRoot!==undefined?locationPatch(input):null);
 }
 
-const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED"]);
+const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED","ASSET_TAGS_INVALID","ASSET_CHANGES_REQUIRED"]);
 export async function organizeAssetsCore(input={}){
   const session=await requireAssetAccess({write:true});
   const items=arr(input.assets).map(obj);
   if(!items.length||items.length>24||new Set(items.map(item=>clean(item.assetId,80).toLowerCase())).size!==items.length){
     throw new Error("ASSET_SELECTION_INVALID");
   }
-  if(!input.location&&(items.length!==1||items[0].displayName===undefined))throw new Error("ASSET_CHANGES_REQUIRED");
+  if(!input.location&&!items.every(item=>item.displayName!==undefined||Object.keys(obj(item.metadata)).length))throw new Error("ASSET_CHANGES_REQUIRED");
   const location=input.location?locationPatch(obj(input.location)):null;
   const assets=[],failures=[];
   for(let i=0;i<items.length;i+=4){
