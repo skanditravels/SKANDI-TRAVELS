@@ -57,10 +57,12 @@ import {
 
 import {
   listAssetsCore,
+  getAssetDetailsCore,
   checkAssetDuplicateCore,
   prepareAssetUploadCore,
   finalizeAssetUploadCore,
   organizeAssetCore,
+  organizeAssetsCore,
   getAssetAccessUrlCore,
   registerAssetUsageCore,
   archiveAssetCore
@@ -184,6 +186,8 @@ const ACTIONS = Object.freeze({
 
   INVENTORY_ASSET_LIST:
     action("INVENTORY_ASSET_LIST_RESULT", listAssetsCore),
+  INVENTORY_ASSET_DETAILS:
+    action("INVENTORY_ASSET_DETAILS_RESULT", getAssetDetailsCore),
   INVENTORY_ASSET_CHECK_DUPLICATE:
     action("INVENTORY_ASSET_DUPLICATE_RESULT", checkAssetDuplicateCore),
   INVENTORY_ASSET_PREPARE_UPLOAD:
@@ -192,6 +196,8 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_ASSET_UPLOAD_FINALIZED", finalizeAssetUploadCore),
   INVENTORY_ASSET_ORGANIZE:
     action("INVENTORY_ASSET_ORGANIZED", organizeAssetCore),
+  INVENTORY_ASSET_ORGANIZE_BATCH:
+    action("INVENTORY_ASSET_ORGANIZED_BATCH", organizeAssetsCore),
   INVENTORY_ASSET_ACCESS_URL:
     action("INVENTORY_ASSET_ACCESS_URL_RESULT", getAssetAccessUrlCore),
   INVENTORY_ASSET_REGISTER_USAGE:

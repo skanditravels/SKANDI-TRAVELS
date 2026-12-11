@@ -16,7 +16,7 @@ import {
 } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 
-export const ASSET_CORE_VERSION = "R-003.3";
+export const ASSET_CORE_VERSION = "2026.12.10-DAM";
 
 const PUBLIC_BUCKET = "skandi-public-assets";
 const PRIVATE_BUCKET = "skandi-private-assets";
@@ -174,6 +174,62 @@ async function exactShaMatches(sha256){
   })).map(normalizeAsset);
 }
 
+// Search terms are accent-insensitive and conjunctive, across the complete
+// eligible register. No private URLs or original bytes are loaded by search.
+function searchText(value){return String(value??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
+function assetSearchMatches(asset,query){
+  const terms=searchText(query).split(/\s+/).filter(Boolean);
+  const hay=searchText([asset.displayName,asset.originalName,asset.assetCode,asset.libraryRoot,asset.libraryFolder,asset.librarySubfolder,asset.category,asset.brand,asset.system,asset.altText,asset.caption,asset.credit,...asset.tags,...arr(asset.relatedInventory).flatMap(x=>[x.name,x.code,x.type])].join(" "));
+  return terms.every(term=>hay.includes(term));
+}
+function assetCollections(asset){
+  const map={COUNTRIES:"Geography",DESTINATIONS:"Geography",AREAS:"Geography",HOTELS:"Hotels & resorts",AIRLINES:"Airlines & aircraft",AIRCRAFT:"Airlines & aircraft",AIRPORTS:"Airports",TRANSFERS:"Transfers & experiences",TOURS:"Transfers & experiences",ACTIVITIES:"Transfers & experiences",TICKETS:"Transfers & experiences","CAR RENTAL":"Transfers & experiences",SKANDI:"Brand & marketing",VOY:"VOY editorial",EMPLOYEES:"Employee resources",UNIFORMS:"Uniforms"};
+  return [...new Set([map[asset.libraryRoot],...asset.tags.filter(t=>/^collection:/i.test(t)).map(t=>t.slice(11).trim()),...(["DOCUMENT","FORM"].includes(asset.assetType)?["Documents & forms"]:[])].filter(Boolean))];
+}
+function decorateAsset(asset){
+  const width=Number(asset.widthPx),height=Number(asset.heightPx);
+  const orientation=width>0&&height>0?(width===height?"Square":width>height?"Landscape":"Portrait"):"Unknown";
+  return {...asset,collections:assetCollections(asset),orientation};
+}
+// Resolve current inventory names/codes from the existing usage register, not
+// copied tags. Only staff workspace requests need this extra search metadata.
+const INVENTORY_LINK_TYPES=new Set(["COUNTRY","STATE","REGION","CITY","DESTINATION","AREA","HOTEL","AIRPORT","AIRLINE","AIRLINE_GROUP","SUPPLIER","BRAND","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY","FLIGHT","PORT_TERMINAL","POINT_OF_INTEREST"]);
+async function enrichInventoryAssetLinks(rows){
+  const ids=rows.map(a=>a.id).filter(isUuid), links=[];
+  let incomplete=false;
+  for(let i=0;i<ids.length;i+=100){
+    const group=ids.slice(i,i+100);
+    const found=await select("platform_asset_usages",{select:"asset_id,record_id,record_type",asset_id:`in.(${group.join(",")})`,system:qeq("Inventory Control"),active:"eq.true",order:"id.asc",limit:"1000"});
+    if(found.length===1000)incomplete=true;
+    links.push(...found.filter(u=>isUuid(u.record_id)&&INVENTORY_LINK_TYPES.has(u.record_type)));
+  }
+  const records=new Map(),visited=new Set();
+  let pending=[...new Set(links.map(u=>u.record_id))];
+  // Include the containing geography so a property photo can be found by the
+  // current city/country without mutating its name, tags or placement.
+  for(let depth=0;depth<8&&pending.length;depth++){
+    const next=new Set();
+    for(let start=0;start<pending.length;start+=100){
+      const batch=pending.slice(start,start+100).filter(id=>!visited.has(id));
+      if(!batch.length)continue;batch.forEach(id=>visited.add(id));
+      const data=await select("inventory_canonical_entities_v",{select:"id,entity_type,name,code,parent_entity_id",id:`in.(${batch.join(",")})`,limit:String(batch.length)});
+      for(const item of data){if(!batch.includes(item.id))continue;records.set(item.id,item);if(isUuid(item.parent_entity_id)&&!visited.has(item.parent_entity_id))next.add(item.parent_entity_id);}
+    }
+    pending=[...next];
+  }
+  const byAsset=new Map();
+  for(const link of links){
+    const rec=records.get(link.record_id);
+    if(!rec||!(rec.entity_type===link.record_type||(link.record_type==="DESTINATION"&&["CITY","REGION","AREA","DESTINATION"].includes(rec.entity_type))))continue;
+    const linked=byAsset.get(link.asset_id)||new Map();
+    for(let p=rec,depth=0;p&&depth<8;depth++,p=records.get(p.parent_entity_id)){
+      if(!INVENTORY_LINK_TYPES.has(p.entity_type))break;
+      linked.set(p.id,{name:clean(p.name,300),code:clean(p.code,180),type:p.entity_type});
+    }
+    byAsset.set(link.asset_id,linked);
+  }
+  return rows.map(a=>({...a,relatedInventory:[...(byAsset.get(a.id)?.values()||[])],...(incomplete?{relatedInventoryIncomplete:true}:{})}));
+}
 export async function listAssetsCore(input={}){
   const session=await requireAssetAccess();
   const pageSize=Math.min(1000,Math.max(1,Math.floor(Number(input.limit)||1000)));
@@ -185,37 +241,64 @@ export async function listAssetsCore(input={}){
   if(clean(input.libraryRoot))query.library_root=qeq(clean(input.libraryRoot,180));
   if(clean(input.libraryFolder))query.library_folder=qeq(clean(input.libraryFolder,240));
   if(clean(input.category))query.category=qeq(clean(input.category,180));
-
-  let rows=(await select("platform_assets",query)).map(normalizeAsset);
-  const hasMore=rows.length===pageSize;
-  const search=lower(input.search,200);
+  let rows,hasMore,total;
+  const search=clean(input.search,200);
   if(search){
-    rows=rows.filter(a=>[
-      a.displayName,a.originalName,a.assetCode,a.libraryRoot,a.libraryFolder,
-      a.librarySubfolder,a.category,a.brand,a.system,...a.tags
-    ].join(" ").toLowerCase().includes(search));
+    // Complete bounded scan across eligible metadata before slicing matches.
+    // Fail explicitly on an oversized library; never claim an incomplete search.
+    const found=[],seen=new Set();let complete=false;
+    for(let start=0;start<50000;start+=500){
+      const batch=await select("platform_assets",{...query,order:"id.asc",limit:"500",offset:String(start)});
+      let candidates=batch.map(normalizeAsset);
+      if(input.workspace===true)candidates=await enrichInventoryAssetLinks(candidates);
+      for(const asset of candidates){
+        if(seen.has(asset.id))throw new Error("ASSET_SEARCH_CHANGED_RELOAD");
+        seen.add(asset.id);
+        if(assetSearchMatches(asset,search))found.push(asset);
+      }
+      if(batch.length<500){complete=true;break;}
+    }
+    if(!complete)throw new Error("ASSET_SEARCH_LIMIT");
+    found.sort((a,b)=>a.displayName.localeCompare(b.displayName,undefined,{numeric:true})||a.id.localeCompare(b.id));
+    total=found.length;rows=found.slice(offset,offset+pageSize);hasMore=offset+rows.length<total;
+  }else{
+    rows=(await select("platform_assets",query)).map(normalizeAsset);
+    hasMore=rows.length===pageSize;total=rows.length;
+    if(input.workspace===true)rows=await enrichInventoryAssetLinks(rows);
   }
-
   const counts=new Map();
   rows.forEach(a=>{
     const key=a.sha256?`SHA:${a.sha256}`:(a.legacyEtag&&a.sizeBytes?`LEG:${a.legacyEtag}:${a.sizeBytes}`:"");
     if(key)counts.set(key,(counts.get(key)||0)+1);
   });
-
   rows=rows.map(a=>{
     const key=a.sha256?`SHA:${a.sha256}`:(a.legacyEtag&&a.sizeBytes?`LEG:${a.legacyEtag}:${a.sizeBytes}`:"");
-    return{...a,duplicateCount:key?counts.get(key)||1:1,isKnownDuplicate:key?(counts.get(key)||1)>1:false};
+    return decorateAsset({...a,duplicateCount:key?counts.get(key)||1:1,isKnownDuplicate:key?(counts.get(key)||1)>1:false});
   });
-
+  // A context is a recommendation only. It never excludes an eligible asset.
+  if(input.workspace===true&&isUuid(input.contextRecordId)){
+    const usage=await select("platform_asset_usages",{select:"asset_id",system:qeq("Inventory Control"),record_id:qeq(input.contextRecordId),active:"eq.true",order:"id.asc",limit:"1000"});
+    const linked=new Set(usage.map(u=>u.asset_id));
+    rows=rows.map(a=>({...a,relatedToRecord:linked.has(a.id)}));
+  }
   const roots=[...new Set(rows.map(a=>a.libraryRoot).filter(Boolean))].sort();
   const folders=[...new Set(rows.map(a=>`${a.libraryRoot}\u0000${a.libraryFolder}`))]
     .map(v=>{const [root,folder]=v.split("\u0000");return{root,folder}})
     .sort((a,b)=>`${a.root}/${a.folder}`.localeCompare(`${b.root}/${b.folder}`));
-
-  return{ok:true,version:ASSET_CORE_VERSION,assets:rows,roots,folders,total:rows.length,hasMore,nextOffset:hasMore?offset+pageSize:null,
-    ...(input.workspace===true?{organization:{canWrite:canWriteAssets(session),roots:[...LIBRARY_ROOTS].sort()}}:{})};
+  return{ok:true,version:ASSET_CORE_VERSION,assets:rows,roots,folders,total,hasMore,nextOffset:hasMore?offset+pageSize:null,
+    ...(input.workspace===true?{organization:{canWrite:canWriteAssets(session),roots:[...LIBRARY_ROOTS].sort(),metadataEditing:true}}:{})};
 }
 
+// Existing usage register is evidence of references, not a complete guarantee
+// that no legacy URL is in use. Never disclose arbitrary usage payloads.
+export async function getAssetDetailsCore(input={}){
+  const session=await requireAssetAccess();
+  const id=clean(input.assetId,80);if(!isUuid(id))throw new Error("ASSET_ID_INVALID");
+  const row=await readAsset(id);if(row.status!==ACTIVE)throw new Error("ASSET_NOT_ACTIVE");
+  const allowed=canWriteAssets(session);
+  const usages=allowed?await select("platform_asset_usages",{select:"id,system,record_type,usage_role,field_name,updated_at",asset_id:qeq(id),active:"eq.true",order:"id.asc",limit:"251"}):[];
+  return{ok:true,asset:decorateAsset(normalizeAsset(row)),usageVisible:allowed,usages:usages.slice(0,250),usageTruncated:usages.length>250};
+}
 export async function checkAssetDuplicateCore(input={}){
   await requireAssetAccess();
   const sha256=lower(input.sha256,80);
@@ -254,26 +337,41 @@ async function organizeAsset(input,session,location){
     if(!name)throw new Error("ASSET_NAME_REQUIRED");
     changes.display_name=name;
   }
+  // Metadata only; storage identity, visibility, source and file hashes cannot
+  // be changed by either employee application.
+  const meta=obj(input.metadata);
+  for(const [key,column,max] of [["category","category",180],["altText","alt_text",1000],["caption","caption",3000],["credit","credit",2000]]){
+    if(Object.hasOwn(meta,key))changes[column]=clean(meta[key],max)||null;
+  }
+  if(Object.hasOwn(meta,"widthPx")||Object.hasOwn(meta,"heightPx")){
+    const w=Number(meta.widthPx),h=Number(meta.heightPx);
+    if(current.asset_type!=="IMAGE"||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>100000||h>100000)throw new Error("ASSET_DIMENSIONS_INVALID");
+    changes.width_px=w;changes.height_px=h;
+  }
+  if(Object.hasOwn(meta,"tags")){
+    if(!Array.isArray(meta.tags)||meta.tags.length>100)throw new Error("ASSET_TAGS_INVALID");
+    changes.tags=uniqueStrings(meta.tags).slice(0,100);
+  }
   if(!Object.keys(changes).length)throw new Error("ASSET_CHANGES_REQUIRED");
   const rows=await restRequest({table:"platform_assets",method:"PATCH",query:{id:qeq(id),updated_at:qeq(current.updated_at),status:"eq.ACTIVE"},prefer:"return=representation",body:{
     ...changes,updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()
   }});
   if(!Array.isArray(rows)||!rows[0])throw new Error("ASSET_CHANGED_RELOAD");
-  return {ok:true,asset:normalizeAsset(rows[0])};
+  return {ok:true,asset:decorateAsset(normalizeAsset(rows[0]))};
 }
 export async function organizeAssetCore(input={}){
   const session=await requireAssetAccess({write:true});
-  return organizeAsset(input,session,locationPatch(input));
+  return organizeAsset(input,session,input.libraryRoot!==undefined?locationPatch(input):null);
 }
 
-const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED"]);
+const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED","ASSET_TAGS_INVALID","ASSET_DIMENSIONS_INVALID","ASSET_CHANGES_REQUIRED"]);
 export async function organizeAssetsCore(input={}){
   const session=await requireAssetAccess({write:true});
   const items=arr(input.assets).map(obj);
   if(!items.length||items.length>24||new Set(items.map(item=>clean(item.assetId,80).toLowerCase())).size!==items.length){
     throw new Error("ASSET_SELECTION_INVALID");
   }
-  if(!input.location&&(items.length!==1||items[0].displayName===undefined))throw new Error("ASSET_CHANGES_REQUIRED");
+  if(!input.location&&!items.every(item=>item.displayName!==undefined||Object.keys(obj(item.metadata)).length))throw new Error("ASSET_CHANGES_REQUIRED");
   const location=input.location?locationPatch(obj(input.location)):null;
   const assets=[],failures=[];
   for(let i=0;i<items.length;i+=4){
@@ -462,7 +560,7 @@ export async function finalizeAssetUploadCore(input={}){
     body:{finalized_at:new Date().toISOString()},prefer:"return=minimal"
   });
 
-  return{ok:true,duplicate:false,asset:normalizeAsset(inserted)};
+  return{ok:true,duplicate:false,asset:decorateAsset(normalizeAsset(inserted))};
 }
 
 export async function getAssetAccessUrlCore(input={}){

@@ -9,6 +9,7 @@ import { getHomeCardManagerCore, saveHomeCardManagerCore } from "backend/SKANDI_
 import { testMediaConnectorCore, listCanvaTemplatesCore, mediaCopyCore, destinationResearchCore, searchConsoleReportCore } from "backend/SKANDI_CORE/mediaControlIntegrations";
 import {
   listAssetsCore,
+  getAssetDetailsCore,
   checkAssetDuplicateCore,
   prepareAssetUploadCore,
   finalizeAssetUploadCore,
@@ -49,12 +50,17 @@ const INTEGRATION_ERRORS = Object.freeze({
   SEARCH_CONSOLE_PROPERTY_REQUIRED:'Configure the verified SKANDI Travels Search Console property.',
   SEARCH_CONSOLE_DATE_INVALID:'Choose a range between 1 and 90 days.'
 });
-const ASSET_WORKSPACE_ACTIONS = new Set(["LIST_ASSETS","ORGANIZE_ASSETS","PREPARE_UPLOAD","FINALIZE_UPLOAD","GET_ACCESS_URL"]);
+const ASSET_WORKSPACE_ACTIONS = new Set(["LIST_ASSETS","GET_ASSET_DETAILS","ORGANIZE_ASSETS","PREPARE_UPLOAD","FINALIZE_UPLOAD","GET_ACCESS_URL"]);
 const ASSET_ERRORS = Object.freeze({
   ASSET_AUTH_REQUIRED:"Sign in to RIAINTRA to use the Asset Library.",
   ASSET_WRITE_ACCESS_DENIED:"Your staff account has read-only access to this library.",
   ASSET_NOT_FOUND:"This asset is no longer available. Refresh the library.",
   ASSET_NOT_ACTIVE:"This asset is no longer available. Refresh the library.",
+  ASSET_DIMENSIONS_INVALID:"Image dimensions could not be confirmed.",
+  ASSET_TAGS_INVALID:"Use at most 100 valid tags.",
+  ASSET_ID_INVALID:"Choose an existing asset.",
+  ASSET_SEARCH_LIMIT:"Too many assets match the current review window. Narrow the search.",
+  ASSET_SEARCH_CHANGED_RELOAD:"The library changed while searching. Refresh and try again.",
   ASSET_SELECTION_INVALID:"Select between 1 and 24 different assets.",
   ASSET_CHANGES_REQUIRED:"Enter a new name or choose a destination folder.",
   ASSET_LIBRARY_ROOT_INVALID:"Choose a library collection.",
@@ -85,6 +91,7 @@ const ACTIONS = Object.freeze({
   GET_HOME_CARD_MANAGER: getHomeCardManagerCore,
   SAVE_HOME_CARD_MANAGER: saveHomeCardManagerCore,
   LIST_ASSETS: listAssetsCore,
+  GET_ASSET_DETAILS: getAssetDetailsCore,
   CHECK_DUPLICATE: checkAssetDuplicateCore,
   PREPARE_UPLOAD: prepareAssetUploadCore,
   FINALIZE_UPLOAD: finalizeAssetUploadCore,

@@ -8,7 +8,7 @@ const code = raw.replace(/import\s+(?:\{[^}]*\}|[^;]+?)\s+from\s+["'][^"']+["'];
 const handlers = [
   'getWebsiteDesignCore','saveWebsiteDesignCore','getWebsitePreviewCore','searchMediaSourcesCore','importMediaSourceCore','importWebsiteImageCore','getWebsiteFontCore',
   'getHomeCardManagerCore','saveHomeCardManagerCore','testMediaConnectorCore','listCanvaTemplatesCore','mediaCopyCore','destinationResearchCore','searchConsoleReportCore',
-  'listAssetsCore','checkAssetDuplicateCore','prepareAssetUploadCore','finalizeAssetUploadCore','getAssetAccessUrlCore','registerAssetUsageCore','archiveAssetCore','organizeAssetsCore'
+  'listAssetsCore','getAssetDetailsCore','checkAssetDuplicateCore','prepareAssetUploadCore','finalizeAssetUploadCore','getAssetAccessUrlCore','registerAssetUsageCore','archiveAssetCore','organizeAssetsCore'
 ];
 function dispatcher(overrides = {}) {
   const context = { Permissions:{SiteMember:'member'}, webMethod:(_permission, fn)=>fn };
