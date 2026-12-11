@@ -365,3 +365,7 @@
 .flight-board-shell.airport-fids-screen .fids-history-btn[hidden]{display:none!important}
 .flight-board-shell.airport-fids-screen .board-scroll{border-radius:0}
 .flight-board-shell.airport-fids-screen .board-brand span strong{color:var(--board-ice)}
+
+/* All FIDS artwork fills the entire logo tile, including the narrow layout. */
+.flight-board-shell.airport-fids-screen .fids-carrier{display:block;width:100%;min-width:0}
+.flight-board-shell.airport-fids-screen .fids-tail.fids-carrier-mark img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;padding:0!important;margin:0!important;border:0!important;object-position:center}
