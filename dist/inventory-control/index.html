@@ -1890,6 +1890,48 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 /* All FIDS artwork fills the entire logo tile, including the narrow layout. */
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier{display:block;width:100%;min-width:0}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-tail.fids-carrier-mark img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;padding:0!important;margin:0!important;border:0!important;object-position:center}
+
+/* Airport selector belongs to the monitor, not a separate search card.
+   Keep suggestions in flow so the monitor's overflow clipping cannot hide them. */
+#skandi-app-root .airport-fids-screen .fids-airport-controls {
+  display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-end; gap:8px;
+  min-width:0; padding-top:8px; border-top:1px solid var(--board-line);
+}
+#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control {
+  flex:1 1 240px; min-width:0; padding:8px 10px; margin:0;
+  border:1px solid var(--board-line); border-radius:4px; background:var(--board-frame); color:var(--board-white);
+}
+#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control > div { flex:1; min-width:0; width:100%; }
+#skandi-app-root .airport-fids-screen .fids-airport-controls label { color:var(--board-ice); }
+#skandi-app-root .airport-fids-screen .fids-airport-controls input {
+  width:100%; min-width:0; color:var(--board-white); background:transparent; border:0; outline-offset:2px;
+}
+#skandi-app-root .airport-fids-screen .fids-airport-controls input::placeholder { color:var(--board-ice); opacity:.85; }
+#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-suggestions {
+  position:static; width:100%; max-height:220px; overflow:auto; margin-top:5px;
+}
+#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-update,
+#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-reset {
+  min-height:40px; flex:0 1 auto; margin:0; padding:8px 12px; border-radius:4px;
+}
+#skandi-app-root .airport-fids-screen .fids-airport-controls .airport-notice { flex:1 1 100%; margin:0; }
+#skandi-app-root .airport-fids-screen .fids-airport-controls select.sr-only { position:absolute; }
+#skandi-app-root .airport-fids-screen .fids-airport-select { display:grid; gap:4px; min-width:0; flex:1 1 210px; }
+#skandi-app-root .airport-fids-screen .fids-airport-select label { color:var(--board-ice); font-size:max(13px, .75rem); font-weight:600; }
+#skandi-app-root .airport-fids-screen .fids-airport-select select {
+  width:100%; min-width:0; min-height:40px; padding:7px 10px; border:1px solid var(--board-line);
+  border-radius:4px; background:var(--board-frame); color:var(--board-white); font:inherit;
+}
+#skandi-app-root .airport-fids-screen .fids-airport-select select:focus-visible,
+#skandi-app-root .airport-fids-screen .fids-airport-controls input:focus-visible { outline:2px solid var(--board-yellow); }
+@container (max-width:540px) {
+  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-control,
+  #skandi-app-root .airport-fids-screen .fids-airport-select { flex-basis:100%; }
+  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-board-toggle { flex:1 1 100%; }
+  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-toggle { flex:1; }
+  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-update,
+  #skandi-app-root .airport-fids-screen .fids-airport-controls .airport-reset { flex:1; }
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
