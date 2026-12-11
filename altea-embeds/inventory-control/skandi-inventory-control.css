@@ -812,3 +812,6 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .dam-preview img{max-width:100%;max-height:240px;object-fit:contain;border-radius:8px}
 .dam-detail{border:1px solid var(--line,#cbd5e1);margin:4px 0;padding:12px}
 @media(max-width:640px){.dam-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dam-preview{grid-template-columns:1fr}.dam-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.dam-search input{flex-basis:100%}.dam-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.dam-grid .assetname{overflow-wrap:anywhere}.dam-grid .assetactions .btn{max-width:100%;white-space:normal}}
+
+/* Staff preview uses the same responsive FIDS board as customer pages. */
+.ic-fids-preview{min-width:0}.ic-fids-viewport{width:100%;max-width:100%;overflow-x:auto;padding-bottom:8px}.ic-fids-viewport.desktop>.flight-board-shell{width:100%;min-width:960px}.ic-fids-viewport.mobile>.flight-board-shell{width:min(100%,390px);margin-inline:auto}.ic-fids-preview .toolbar{flex-wrap:wrap}.ic-fids-preview .btn[aria-pressed="true"]{background:#1d2244;color:#fff}.ic-fids-preview .fids-carrier-mark img{padding:0!important}.ic-fids-preview .fids-row{box-sizing:border-box}

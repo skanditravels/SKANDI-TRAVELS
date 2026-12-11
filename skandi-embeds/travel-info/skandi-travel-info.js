@@ -1566,6 +1566,7 @@ function tiFidsGroupFlights(items){
       displayFlightIata:physical||tiFlightToken(representative?.flightIata||representative?.flightIcao),
       displayAirlineIata:operatingAirlineIata||text(representative?.airlineIata).toUpperCase(),
       displayAirlineLogoUrl:safeExternal(operating?.operatingAirlineLogoUrl)||safeExternal(sameCarrier?.airlineLogoUrl),
+      displayAirlineFidsLogoUrl:safeExternal(rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row.operatingAirlineFidsLogoUrl)?.operatingAirlineFidsLogoUrl)||safeExternal(rows.find(row=>text(row?.airlineIata).toUpperCase()===operatingAirlineIata&&row.airlineFidsLogoUrl)?.airlineFidsLogoUrl),
       displayAirlineBrandfetchLogoUrl:safeExternal(rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row.operatingAirlineBrandfetchLogoUrl)?.operatingAirlineBrandfetchLogoUrl)||safeExternal(sameCarrier?.airlineBrandfetchLogoUrl),
       displayAirlineColor:operating?.operatingAirlineColor||sameCarrier?.airlineColor,
       displayAirlineName:text(operating?.operatingAirlineName||sameCarrier?.airlineName||operatingAirlineIata),
@@ -1648,7 +1649,7 @@ function tiFidsRowHtml(item,index,arrivals,entry,screen,extraClass=""){
   const status=tiAirportStatus(item,arrivals,entry.meta);
   const facility=arrivals?(screen?text(side.baggage).replace(/^BELT\s*/i,"")||"—":tiBelt(side.baggage)):(text(side.gate).toUpperCase()||"—");
   const cells={
-    airline:airportFids.carrier({code:airline,name:carrier,apiLogo:safeExternal(item.displayAirlineBrandfetchLogoUrl),logo,fallbackLogo:TI_AIRLINE_LOGOS[airline],color:item.displayAirlineColor}),
+    airline:airportFids.carrier({code:airline,name:carrier,fidsLogo:safeExternal(item.displayAirlineFidsLogoUrl),apiLogo:safeExternal(item.displayAirlineBrandfetchLogoUrl),logo,fallbackLogo:TI_AIRLINE_LOGOS[airline],color:item.displayAirlineColor}),
     flight:`<div class="fids-flight"><strong>${esc(flight)}</strong></div>`,
     codeshare:`<span class="fids-codeshare" data-ti-codeshare data-codeshares="${esc(codeshareData)}" data-codeshare-index="0" aria-label="${esc(codeshares.length?`Codeshares ${codeshares.map(tiFlightDisplay).join(", ")}`:"No codeshare")}"><span data-ti-codeshare-value>${esc(codeshareFirst)}</span>${codeshares.length>1&&!screen?`<span class="fids-codeshare-rotate" aria-hidden="true">↻</span>`:""}</span>`,
     time:`<div class="fids-time"><strong class="fids-time-main">${esc(tiScheduledFlightTime(side))}</strong></div>`,

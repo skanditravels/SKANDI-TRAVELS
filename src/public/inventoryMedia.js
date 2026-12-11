@@ -76,7 +76,8 @@ export function referenceInventoryBrand(row = {}) {
   const media = referenceInventoryMedia(row);
   const logoUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["LOGO"]));
   const thumbnailUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["THUMBNAIL", "ICON", "LOGO"]));
-  return { logoUrl: logoUrl || thumbnailUrl, thumbnailUrl };
+  const fidsLogoUrl = inventoryMediaUrl(preferredInventoryMedia(media, ["FIDS_LOGO"]));
+  return { logoUrl: logoUrl || thumbnailUrl, thumbnailUrl, ...(fidsLogoUrl ? { fidsLogoUrl } : {}) };
 }
 
 // Brandfetch Logo API client ID is a public browser identifier, not an API key.

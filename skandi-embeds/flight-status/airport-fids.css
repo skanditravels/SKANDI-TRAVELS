@@ -239,7 +239,10 @@
   height: 100%;
   max-width: 100%;
   max-height: 100%;
-  object-fit: contain !important;
+  object-fit: cover !important;
+  object-position: center;
+  padding: 0 !important;
+  box-sizing: border-box;
 }
 .flight-board-shell .fids-carrier-mark.is-light-mark {
   background: var(--fids-brand-color, #022e64);
@@ -338,7 +341,7 @@
 .flight-board-shell.airport-fids-screen .fids-row{min-height:38px;padding-block:4px}
 .flight-board-shell.airport-fids-screen .fids-time-main{font-size:.97rem}
 .flight-board-shell.airport-fids-screen .fids-carrier-mark{height:28px}
-.flight-board-shell.airport-fids-screen .fids-carrier-mark img{padding:2px 5px}
+.flight-board-shell.airport-fids-screen .fids-carrier-mark img{padding:0 !important}
 .flight-board-shell.airport-fids-screen .fids-time small{display:block;color:var(--board-ice);font-size:.72rem;line-height:1.2}
 .flight-board-shell.airport-fids-screen .fids-status::before{display:inline-block;content:"";width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:middle}
 .flight-board-shell.airport-fids-screen .fids-status.flap-ok::before{background:var(--board-green)}
@@ -362,3 +365,7 @@
 .flight-board-shell.airport-fids-screen .fids-history-btn[hidden]{display:none!important}
 .flight-board-shell.airport-fids-screen .board-scroll{border-radius:0}
 .flight-board-shell.airport-fids-screen .board-brand span strong{color:var(--board-ice)}
+
+/* All FIDS artwork fills the entire logo tile, including the narrow layout. */
+.flight-board-shell.airport-fids-screen .fids-carrier{display:block;width:100%;min-width:0}
+.flight-board-shell.airport-fids-screen .fids-tail.fids-carrier-mark img{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;padding:0!important;margin:0!important;border:0!important;object-position:center}

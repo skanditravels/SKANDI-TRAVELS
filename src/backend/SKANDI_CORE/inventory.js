@@ -1180,7 +1180,7 @@ async function resolveAssetBackedMedia(entityId,row={},index=0){
   return mediaBody(entityId,{...row,sourceKind:upper(row.sourceKind??row.source_kind??"MIGRATED",40)},index);
 }
 
-async function resolveReferenceMediaRows(current,rows){
+async function resolveReferenceMediaRows(current,rows,type){
   const existing=referenceInventoryMedia(current);
   const protectedRows=existing.filter(item=>isSupplierInventoryMedia(item)||item.sourceKind==="LEGACY_PROJECTION_BACKFILL");
   const existingByUrl=new Map(existing.filter(item=>!protectedRows.includes(item)).map(item=>[inventoryMediaUrl(item),item]));
@@ -1188,6 +1188,7 @@ async function resolveReferenceMediaRows(current,rows){
   for(const row of rows){
     const url=inventoryMediaUrl(row);
     const role=upper(row?.role,40);
+    if(role==="FIDS_LOGO"&&(type!=="AIRLINE"||upper(row.mediaType??row.media_type??"IMAGE",40)!=="IMAGE"))throw new Error("FIDS logos are airline images only.");
     // The current record owns defaults. An open editor may contain an older
     // supplier URL, and its copy must never replace the current supplier row.
     if(isSupplierInventoryMedia(row)||row?.sourceKind==="LEGACY_PROJECTION_BACKFILL")continue;
@@ -1201,7 +1202,7 @@ async function resolveReferenceMediaRows(current,rows){
       if(upper(row.mediaType??row.media_type??"IMAGE",40)==="IMAGE"&&upper(asset.asset_type,40)!=="IMAGE")throw new Error("INVENTORY_IMAGE_ASSET_REQUIRED");
       if(!clean(asset.public_url,3000))throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
       resolved.push({
-        ...row,role:MEDIA_ROLES.has(role)||COMBINED_MEDIA_ROLES.has(role)||role==="ICON"?role:"GALLERY",
+        ...row,role:MEDIA_ROLES.has(role)||COMBINED_MEDIA_ROLES.has(role)||role==="ICON"||role==="FIDS_LOGO"&&type==="AIRLINE"?role:"GALLERY",
         url:clean(asset.public_url,3000),assetId:asset.id,storageBucket:clean(asset.bucket,180),
         storagePath:clean(asset.storage_path,1000),mimeType:clean(asset.mime_type,160),
         fileSizeBytes:nullableNumber(asset.size_bytes,{integer:true,min:0}),sourceKind:"UPLOAD",
@@ -1707,7 +1708,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
       ...record,source:previous.source,sourceReference:previous.source_reference,
       payload:{...object(record.payload),duffel:supplier}
     }:record};
-    if(Array.isArray(bundle.media))validated.media=await resolveReferenceMediaRows(previous||{},bundle.media);
+    if(Array.isArray(bundle.media))validated.media=await resolveReferenceMediaRows(previous||{},bundle.media,type);
   }
   const primary=await preparePrimary(session,validated,snapshot);
   const {id,table,body,record}=primary;

@@ -1201,7 +1201,7 @@ const ENTRY_IMAGE_ROLES=["PRIMARY","HERO","CARD","MOBILE","GALLERY","OG","LOGO",
 const BATCH_MIME={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/avif":"avif","image/gif":"gif","image/svg+xml":"svg",
   "application/pdf":"pdf","video/mp4":"mp4","video/webm":"webm","audio/mpeg":"mp3","audio/wav":"wav"};
 function entryRoleLabel(role){
-  return {OG:"Social share image",COMBINED_LOGO:"Combined logo",COMBINED_THUMBNAIL:"Combined thumbnail",GALLERY:"Gallery",DOCUMENT:"Documents",VIDEO:"Videos",AUDIO:"Audio"}[role]||prettyKey(role);
+  return {FIDS_LOGO:"FIDS logo",OG:"Social share image",COMBINED_LOGO:"Combined logo",COMBINED_THUMBNAIL:"Combined thumbnail",GALLERY:"Gallery",DOCUMENT:"Documents",VIDEO:"Videos",AUDIO:"Audio"}[role]||prettyKey(role);
 }
 function entryAssetName(record,role,file,digest){
   const slug=value=>text(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
@@ -1307,9 +1307,9 @@ function MediaPlacementInspector({record,media}){
   const [usage,setUsage]=useState({rows:[],loading:false,error:"",truncated:false});
   const active=media.filter(item=>item.active!==false&&item.mediaType==="IMAGE"&&item.url);
   const duplicates=inventoryMediaPlacementDuplicates(active);
-  const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG",...(["AIRLINE","AIRPORT"].includes(record.entityType)?["LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
-  const labels={PRIMARY:"Main property or guide image",HERO:"Page header",CARD:"Discovery and results cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Hotel room gallery",LOGO:"Guide and booking identity",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
-  const suggested={HERO:[1200,600],CARD:[600,320],THUMBNAIL:[240,140],ROOM:[640,360],MOBILE:[480,640],OG:[1200,630]};
+  const roles=["PRIMARY","HERO","CARD","MOBILE","THUMBNAIL","OG",...(["AIRLINE","AIRPORT"].includes(record.entityType)?["LOGO"]:[]),...(record.entityType==="AIRLINE"?["FIDS_LOGO"]:[]),...(record.entityType==="HOTEL"?["ROOM"]:[]),...(record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])];
+  const labels={PRIMARY:"Main property or guide image",HERO:"Page header",CARD:"Discovery and results cards",MOBILE:"Narrow screen image",THUMBNAIL:"Compact listing",OG:"Social sharing",ROOM:"Hotel room gallery",LOGO:"Guide and booking identity",FIDS_LOGO:"Flight information display · full-bleed artwork",COMBINED_LOGO:"Combined airline identity",COMBINED_THUMBNAIL:"Combined listing"};
+  const suggested={FIDS_LOGO:[480,120],HERO:[1200,600],CARD:[600,320],THUMBNAIL:[240,140],ROOM:[640,360],MOBILE:[480,640],OG:[1200,630]};
   const ids=[...new Set(active.map(item=>item.assetId).filter(Boolean))];
   async function checkUsage(){
     setUsage(old=>({...old,loading:true,error:""}));
@@ -1347,14 +1347,14 @@ function MediaPlacementInspector({record,media}){
     })}</div>
   </details>`;
 }
-function RecordAssets({record,media,setDraft,setBusy,setToast}){
-  const [role,setRole]=useState("GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
+function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
+  const [role,setRole]=useState(onlyFids?"FIDS_LOGO":"GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
   const [progress,setProgress]=useState(""),[results,setResults]=useState([]),[picker,setPicker]=useState(null);
-  const roles=record.entityType==="AIRLINE"&&record.details?.publicDisplay?.mode==="COMBINED"
-    ?[...ENTRY_IMAGE_ROLES,"COMBINED_LOGO","COMBINED_THUMBNAIL"]:ENTRY_IMAGE_ROLES;
-  const rank=["LOGO","THUMBNAIL","COMBINED_LOGO","COMBINED_THUMBNAIL",...ENTRY_IMAGE_ROLES.filter(role=>!["LOGO","THUMBNAIL"].includes(role)),"DOCUMENT","VIDEO","AUDIO"];
+  const roles=onlyFids?["FIDS_LOGO"]:record.entityType==="AIRLINE"?[...ENTRY_IMAGE_ROLES,"FIDS_LOGO",...(record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])]:ENTRY_IMAGE_ROLES;
+  const rank=["LOGO","FIDS_LOGO","THUMBNAIL","COMBINED_LOGO","COMBINED_THUMBNAIL",...ENTRY_IMAGE_ROLES.filter(role=>!["LOGO","THUMBNAIL"].includes(role)),"DOCUMENT","VIDEO","AUDIO"];
   const groups=new Map();
   media.forEach((item,index)=>{
+    if(onlyFids&&item.role!=="FIDS_LOGO")return;
     const key=item.mediaType!=="IMAGE"?item.mediaType:item.role==="ICON"?"THUMBNAIL":item.role;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push({item,index});
@@ -1409,12 +1409,13 @@ function RecordAssets({record,media,setDraft,setBusy,setToast}){
     }finally{setProgress("");setBusy("")}
   }
   return html`<section className="ic-entry-media">
-    <div className="paneltitle"><span>${record.name||"Record"} assets</span></div>
+    <div className="paneltitle"><span>${onlyFids?"FIDS logo":(record.name||"Record")+" assets"}</span></div>
     <div className="formgrid three">
       <${Field} label="Placement" type="select" value=${role} onChange=${setRole} options=${roles.map(value=>({value,label:entryRoleLabel(value)}))} disabled=${Boolean(progress)}/>
       <label className="field">Files<input type="file" multiple disabled=${Boolean(progress)} accept=${Object.keys(BATCH_MIME).join(",")} onChange=${event=>{setFiles(Array.from(event.target.files||[]));event.target.value=""}}/><small>${files.length} selected</small></label>
       <${Field} label="File URLs" type="textarea" value=${links} onChange=${setLinks} disabled=${Boolean(progress)} help="One public HTTPS link per line."/>
     </div>
+    ${role==="FIDS_LOGO"?html`<p className="notice">Use opaque, wide artwork with the entire wordmark inside the center safe area. The image fills the display tile edge to edge; different screen widths may crop the edges. Start with 480 × 120 px (4:1) and check both previews before saving.</p>`:null}
     <div className="toolbar"><button type="button" className="btn primary" onClick=${uploadBatch} disabled=${Boolean(progress)||(!files.length&&!links.trim())}>${progress||"Add files and links"}</button>
     <button type="button" className="btn" onClick=${()=>setPicker({role,index:-1})} disabled=${Boolean(progress)}>Choose from Asset Library</button></div>
     ${results.length?html`<ul className="ic-asset-report" aria-live="polite">${results.map(row=>html`<li><b>${row.name}</b> · ${row.message}</li>`)}</ul>`:null}
@@ -1847,6 +1848,28 @@ function InventoryTravelInfoRendererPreview({draft,language,device}){
     ${preview.source?html`<iframe ref=${frame} title="Staff-only Travel Info product guide preview" className=${device} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc=${preview.source}></iframe>`:null}
   </div>`;
 }
+function AirlineFidsPreview({record,media}){
+  const [device,setDevice]=useState("desktop"),[direction,setDirection]=useState("departures");
+  const board=useRef(null),arrivals=direction==="arrivals";
+  const airportFids=window.SKANDI_AIRPORT_FIDS;
+  const assigned=mediaInSlot(media,["FIDS_LOGO"]),regular=mediaInSlot(media,["LOGO","THUMBNAIL","ICON"]);
+  const code=text(record.details?.iataCode||record.details?.iata||record.code).trim().toUpperCase();
+  const name=record.name||code||"Airline";
+  const fidsUrl=safeUrl(assigned?.url),logo=safeUrl(regular?.url);
+  const labels=airportFids?.labels("EN",arrivals)||{};
+  const markup=airportFids?.carrier({code,name,fidsLogo:fidsUrl,logo,color:record.details?.primaryColor});
+  useEffect(()=>{if(board.current&&airportFids)airportFids.bindCarrierImages(board.current)},[markup]);
+  if(!airportFids)return html`<div className="notice warn">FIDS preview renderer is unavailable. Reload Inventory Control.</div>`;
+  const examples=[{time:"09:35",place:"STOCKHOLM/ARN",flight:(code||"XX")+"123",codeshare:"—",terminal:"5",remarks:arrivals?"LANDED":"BOARDING",facility:arrivals?"4":"F26",tone:arrivals?"flap-ok":"flap-warn"},{time:"11:20",place:"LONDON/LHR",flight:(code||"XX")+"456",codeshare:"—",terminal:"2",remarks:arrivals?"ON TIME":"DELAYED 11:45",facility:arrivals?"7":"B12",tone:arrivals?"flap-ok":"flap-warn"}];
+  return html`<section className="card panel ic-fids-preview"><div className="paneltitle">FIDS screen preview</div>
+    <p className="sub">Illustrative flights only — not live flight information. This preview uses the current unsaved media selection and the shared customer board stylesheet.</p>
+    <div className="toolbar"><button type="button" className="btn small" aria-pressed=${device==="desktop"} onClick=${()=>setDevice("desktop")}>Desktop</button><button type="button" className="btn small" aria-pressed=${device==="mobile"} onClick=${()=>setDevice("mobile")}>Mobile</button><button type="button" className="btn small" aria-pressed=${!arrivals} onClick=${()=>setDirection("departures")}>Departures</button><button type="button" className="btn small" aria-pressed=${arrivals} onClick=${()=>setDirection("arrivals")}>Arrivals</button></div>
+    <p className="sub">${fidsUrl?"Selected FIDS logo — takes precedence after publication.":logo?"No FIDS logo selected; showing existing airline artwork. Live boards may prefer Brandfetch.":"No FIDS logo selected; showing the airline code. Live boards may use a provider or Brandfetch fallback."}</p>
+    <div className=${"ic-fids-viewport "+device}><div ref=${board} className="flight-board-shell airport-fids-screen" data-fids-direction=${direction}><div className="board-top"><div className="board-brand"><div className="board-monogram" aria-hidden="true"></div><div><strong>${labels.title}</strong><span>PREVIEW · ${name}</span></div></div><span className="board-header-clock">09:00</span></div>
+    <div className="board-scroll"><div className="board-columns fids-layout" role="row">${airportFids.columns.map(column=>html`<div key=${column} data-fids-column=${column} role="columnheader">${labels[column]}</div>`)}</div>
+    ${examples.map(row=>html`<div className="fids-row fids-layout" role="row" key=${row.flight}>${airportFids.columns.map(column=>html`<div className="fids-cell" key=${column} data-fids-column=${column} data-label=${labels[column]} role="cell">${column==="airline"?html`<div dangerouslySetInnerHTML=${{__html:markup}}/>`:column==="place"?html`<div className="fids-destination"><strong>${row.place}</strong></div>`:column==="remarks"?html`<span className=${"fids-status "+row.tone}>${row.remarks}</span>`:html`<strong className=${column==="time"?"fids-time-main":column==="facility"?"fids-gate":"fids-"+column}>${row[column]}</strong>`}</div>`)}</div>`)}</div></div></div>
+  </section>`;
+}
 function InventoryDraftPreview({draft,languages=["EN"],hotelRenderer=false,travelInfoRenderer=false}){
   const [language,setLanguage]=useState("EN");
   const [device,setDevice]=useState("desktop");
@@ -2188,9 +2211,9 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
   const operationalTabs=canEditOperatingFields
     ?["commercial","operations"].filter(section=>schemaFields(rec.entityType,section).length||Object.keys(rec[section]||{}).length)
     :[];
-  const tabs=["identity","details","content","media","relations",...operationalTabs,...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
+  const tabs=["identity","details","content","media",...(rec.entityType==="AIRLINE"?["fids"]:[]),"relations",...operationalTabs,...(!STAFF_REFERENCE_TYPES.has(rec.entityType)?["catalog"]:[]),"publishing","preview"];
   const guideLabel=rec.entityType==="AIRLINE"?"Airline information":rec.entityType==="AIRPORT"?"Airport guide":SELLABLE.has(rec.entityType)?"Product details":"Details";
-  const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
+  const tabNames={identity:"Record & access",details:guideLabel,content:"Page content",media:"Media",fids:"FIDS",relations:"Related inventory",commercial:"Pricing",operations:"Operations",catalog:"Catalog placement",publishing:"Review & SEO",preview:"Preview"};
   return html`<${Modal} title=${`${rec.entityType} · ${rec.name||"New record"}`} onClose=${onClose} wide=${true} mobileRecord=${true}
     actions=${html`<${InventoryRecordActions} record=${initialDraft.current.record} revision=${draft.bundleRevision} dirty=${dirty} canReviewSales=${canReviewSales}
       onSave=${()=>save(draftStatus)} onValidate=${()=>save(draftStatus,"validate")} onPublish=${()=>save("PUBLISHED","publish")}
@@ -2247,6 +2270,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         <${Field} label="SEO Description" type="textarea" value=${currentLang.seoDescription} onChange=${v=>updateLocalizedSeo("seoDescription",v)}/>
       </div>
     </div>`:null}
+    ${tab==="fids"&&rec.entityType==="AIRLINE"?html`<${AirlineFidsPreview} record=${rec} media=${media}/><button type="button" className="btn" onClick=${()=>setTab("media")}>All airline media</button><${RecordAssets} key="fids-assets" onlyFids=${true} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>`:null}
     ${tab==="media"?html`<div ...${point("media")}><${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/></div>`:null}
     ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-record edits may be recovered in this staff session if the saved bundle is unchanged. New records are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
     ${tab==="catalog"?html`<div className="formgrid three">

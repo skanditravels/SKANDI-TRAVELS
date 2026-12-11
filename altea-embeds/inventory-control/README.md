@@ -2619,3 +2619,10 @@ The previous sections document the historical editor. In the active Inventory Co
 3. Set **Starting scene** and use **Save Aircraft**. Existing forward and back scene links remain editable from **Edit scene**. Verify the linked destinations, active flags and aircraft visibility before publication.
 
 Scenes and points use the existing aircraft child records and authenticated save action. New movement points use the existing action field with a destination scene or saved cabin image ID. The inventory core validates that it belongs to the same aircraft and has an active image. The staff embed and `src/backend/SKANDI_CORE/inventory.js` must both be available for authoring. Test a linked scene, a note and a seat inspection in Travel Info after the build is delivered.
+
+
+## 2026-12-11 — Airline FIDS logo placement / INFO & LOG
+
+Every airline record now has a FIDS tab with illustrative departure/arrival rows and desktop/mobile viewport selection. The Media placement FIDS_LOGO is a single airline-specific public image linked through the existing Asset Library and stored in the airline's existing media_assets JSON, independently of Logo/Thumbnail. Unsaved artwork is shown in the preview; no live flights are fetched and no publication happens from the preview. Use opaque wide artwork (suggested starting canvas 480 × 120 px), keep the wordmark inside the center safe area and check both widths. Shared board CSS uses cover with no padding. The public FIDS-specific asset takes precedence over Brandfetch, standard logo and historical fallback; a missing/failed image still falls back safely. No schema change. Sync the full inventory.js, flightStatus.js, publicContentInventoryProjection.js and public/inventoryMedia.js to Wix and use existing receivers.
+
+Live Wix rendering and save/publication must be verified independently of compilation.

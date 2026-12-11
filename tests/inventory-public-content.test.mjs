@@ -397,3 +397,23 @@ test('Brandfetch links use the canonical airline website without replacing appro
  assert.equal(directory.get('SK').brandfetchLogoUrl,logo);
  assert.match(directory.get('AY').brandfetchLogoUrl,/finnair\.com/);
 });
+
+test('dedicated FIDS logo leaves guide branding unchanged and ignores inactive assignments',()=>{
+  const row={media_assets:[
+    {role:'LOGO',url:'https://example.test/guide.svg',active:true,sourceKind:'UPLOAD'},
+    {role:'THUMBNAIL',url:'https://example.test/thumb.svg',active:true,sourceKind:'UPLOAD'},
+    {role:'FIDS_LOGO',url:'https://example.test/old.png',active:false,sourceKind:'UPLOAD'},
+    {role:'FIDS_LOGO',url:'https://example.test/fids.png',active:true,sourceKind:'UPLOAD'}
+  ]};
+  assert.deepEqual(inventoryMedia.referenceInventoryBrand(row),{logoUrl:'https://example.test/guide.svg',thumbnailUrl:'https://example.test/thumb.svg',fidsLogoUrl:'https://example.test/fids.png'});
+});
+
+test('airline FIDS preview and display placement are available in the active editor',async()=>{
+  const code=await source('altea-embeds/inventory-control/skandi-inventory-control.js');
+  const markup=await source('altea-embeds/inventory-control/skandi-inventory-control.html');
+  assert.match(code,/function AirlineFidsPreview/);
+  assert.match(code,/FIDS_LOGO:"FIDS logo"/);
+  assert.match(code,/rec.entityType==="AIRLINE"\?\["fids"\]/);
+  assert.match(markup,/flight-status\/airport-fids\.js/);
+  assert.match(markup,/flight-status\/airport-fids\.css/);
+});

@@ -862,7 +862,7 @@ function render(items, meta) {
     const displayCodeshare = codeshares.length ? codeshares[codeshareIndex % codeshares.length] : "—";
     const cells = {
       airline: airportFids.carrier({
-        code: activeAirline, name: carrierName, apiLogo, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
+        code: activeAirline, name: carrierName, fidsLogo: safeUrl(separateOperatingCarrier ? item.operatingAirlineFidsLogoUrl : item.airlineFidsLogoUrl), apiLogo, logo: canonicalLogo, fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
         color: separateOperatingCarrier ? item.operatingAirlineColor : item.airlineColor
       }),
       flight: `<div class="fids-flight"><strong class="is-changing">${escapeHtml(activeFlightNo)}</strong></div>`,
