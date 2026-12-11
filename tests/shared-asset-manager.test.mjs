@@ -14,7 +14,8 @@ function fixture(){
   const rows=Array.from({length:504},(_,n)=>({id:id(n),status:'ACTIVE',visibility:'PUBLIC',asset_type:'IMAGE',display_name:n===503?'Luleå winter hotel':'Unrelated '+n,original_name:'image.png',library_root:'HOTELS',library_folder:n===503?'Bodensia':'Other',tags:n===503?['collection:Scandinavia','snow']:[],width_px:1920,height_px:1080,updated_at:'2026-12-10T00:00:00Z',storage_path:'stable/'+n+'.png',public_url:'https://example.test/'+n+'.png'}));
   const context=vm.createContext({getStaffPortalSessionCore:async()=>({loggedIn:true,authorized:true,canManage,profile:{id:id(42)}}),restRequest:async req=>{
     calls.push(req);
-    if(req.table==='platform_asset_usages')return [{asset_id:id(503),system:'Inventory Control',record_type:'HOTEL',usage_role:'HERO'}];
+    if(req.table==='platform_asset_usages')return [{asset_id:id(503),record_id:id(42),system:'Inventory Control',record_type:'HOTEL',usage_role:'HERO'}];
+    if(req.table==='inventory_canonical_entities_v')return [{id:id(42),entity_type:'HOTEL',name:'Quality Hotel Bodensia',code:'BDN-H02',parent_entity_id:id(43)},{id:id(43),entity_type:'CITY',name:'Boden',code:'BDN'}];
     if(req.method==='PATCH'){
       writes.push(req);const i=rows.findIndex(r=>'eq.'+r.id===req.query.id&&'eq.'+r.updated_at===req.query.updated_at);if(i<0)return [];
       rows[i]={...rows[i],...req.body};return [rows[i]];
@@ -32,6 +33,8 @@ test('DAM searches every eligible page before paginating, folds accents and pres
   assert.equal(r.assets[0].orientation,'Landscape');assert.equal(r.assets[0].relatedToRecord,true);
   assert.ok(r.assets[0].collections.includes('Scandinavia'));assert.ok(r.assets[0].collections.includes('Hotels & resorts'));
   assert.equal(f.calls.filter(x=>x.table==='platform_assets').length,2);
+  assert.ok(r.assets[0].relatedInventory.some(x=>x.code==='BDN-H02'));
+  const byCode=await f.context.list({search:'BDN-H02',workspace:true});assert.equal(byCode.total,1);assert.equal(byCode.assets[0].id,id(503));
   const empty=await f.context.list({search:'lulea airport'});assert.equal(empty.total,0);
 });
 test('same authorized bulk metadata action preserves original URLs, rejects stale writes and protects usage evidence',async()=>{
