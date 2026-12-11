@@ -31,10 +31,11 @@
           <div class="map-toolbar">
             <div class="mode-rail" id="modeRail" aria-label="Show on map">
               <button class="mode-btn active" type="button" data-mode="destinations" aria-pressed="true">Places</button>
-              <button class="mode-btn" type="button" data-mode="collection" aria-pressed="false">Collection</button>
-              <button class="mode-btn" type="button" data-mode="airlines" aria-pressed="false">Airlines</button>
+              <button class="mode-btn" type="button" data-mode="collection" aria-pressed="false">Hotels</button>
+              <button class="mode-btn" type="button" data-mode="airports" aria-pressed="false">Airports</button>
+              <button class="mode-btn" type="button" data-mode="airlines" aria-pressed="false">Flight routes</button>
             </div>
-            <div class="region-strip" id="regionStrip"></div>
+            <div class="region-strip" id="regionStrip"></div><label class="map-collection-filter" id="mapCollectionFilter" hidden><span>Collection</span><select id="mapCollectionSelect"><option value="">All hotels</option></select></label>
           </div>
         </header>
       </div>
@@ -51,7 +52,7 @@
           <summary>Map key</summary>
           <ul class="map-legend">
             <li><span class="legend-dot destination" aria-hidden="true"></span>Destination</li>
-            <li><span class="legend-dot hotel" aria-hidden="true"></span>Collection hotel</li>
+            <li><span class="legend-dot hotel" aria-hidden="true"></span>Hotel</li>
             <li><span class="legend-dot airport" aria-hidden="true"></span>Airport</li>
             <li><span class="legend-line" aria-hidden="true"></span>Partner route</li>
           </ul>
