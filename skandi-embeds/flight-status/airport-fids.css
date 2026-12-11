@@ -354,3 +354,11 @@
  .flight-board-shell.airport-fids-screen .fids-cell::before{font-size:.67rem!important}
 }
 @media(prefers-reduced-motion:reduce){.airport-fids-screen .fids-codeshare.is-flipping{animation:none!important}}
+
+/* The monitor ends at its flight list; metadata and schedule actions belong at the top. */
+.flight-board-shell.airport-fids-screen .fids-header-meta{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--board-ice);font-size:.72rem;line-height:1.4}
+.flight-board-shell.airport-fids-screen .fids-header-meta:empty{display:none}
+.flight-board-shell.airport-fids-screen .fids-header-meta .fids-earlier-control{color:var(--board-yellow);background:transparent;border:1px solid var(--board-line);border-radius:3px;padding:5px 9px}
+.flight-board-shell.airport-fids-screen .fids-history-btn[hidden]{display:none!important}
+.flight-board-shell.airport-fids-screen .board-scroll{border-radius:0}
+.flight-board-shell.airport-fids-screen .board-brand span strong{color:var(--board-ice)}

@@ -205,11 +205,11 @@ test('FlightInfo uses the Sweden-local service day and maps the documented arriv
 
 test('the canonical Flight Status board selects Swedavia for Swedish IATA and ICAO and labels the fallback', async () => {
   const officialCalls = [], airlabsCalls = [];
-  const { execute, geography } = vm.runInNewContext(
+  const { execute, geography, cities } = vm.runInNewContext(
     withoutImports(flightStatusSource).replace(/^export (?=(?:async )?function)/gm, '').replace(/^export \{ FLIGHT_STATUS_CORE_VERSION \};$/m, '') +
-      '\n({execute:searchFlightStatusCore,geography:getAirlabsAirportGeographyCore});',
+      '\n({execute:searchFlightStatusCore,geography:getAirlabsAirportGeographyCore,cities:applyFlightCities});',
     {
-      URLSearchParams, lower, record, safeNumber, text, upper, SkandiError,
+      URLSearchParams, lower, record, safeNumber, text, upper, SkandiError, setTimeout, clearTimeout,
       elevate: method => method, secrets: { getSecretValue: async () => ({ value: 'airlabs-test-only' }) },
       getPublishedAirlineBrandsCore: async () => new Map(),
       swedaviaLocalDate: () => '2026-11-28',
@@ -264,6 +264,10 @@ test('the canonical Flight Status board selects Swedavia for Swedish IATA and IC
   assert.equal(second, first);
   assert.deepEqual(comparable([...first]), [['GOT',{ name:'Landvetter',city:'Gothenburg',countryCode:'SE' }]]);
   assert.equal(airlabsCalls.filter(url=>url.endsWith('/airports')).length, 1);
+  const enriched=await cities([{departure:{iata:'GOT'},arrival:{iata:'ARN',city:'Stockholm'}}]);
+  assert.equal(enriched[0].departure.city,'Gothenburg');
+  assert.equal(enriched[0].arrival.city,'Stockholm');
+  assert.equal(airlabsCalls.filter(url=>url.endsWith('/airports')).length,1);
 });
 
 test('unsupported parameters make no provider calls and missing credentials affect only their product', async () => {

@@ -297,7 +297,7 @@ test('Swedavia panels request only open sections, localize labels and protect wa
 });
 
 test('the Travel Info board shows official remarks, codeshares and local update time',t=>{
-  const {get,open,receive,messages,errors}=setup(t,{airports:[{id:'ARN',iata:'ARN',title:'Arlanda'}]});
+  const {get,open,receive,messages,errors}=setup(t,{airports:[{id:'ARN',iata:'ARN',title:'Arlanda',city:'Stockholm'}]});
   open('airports','Arlanda');
   get('[data-airport-tab="flight-info"]').click();
   const request=messages.at(-1);
@@ -320,7 +320,10 @@ test('the Travel Info board shows official remarks, codeshares and local update 
   receive('TRAVEL_INFO_AIRPORT_FLIGHTS_RESULT',board);
   const casing=get('.flight-board-shell.airport-fids-screen');
   assert.equal(casing.dataset.fidsDirection,'departures');
-  assert.match(casing.querySelector('.board-brand').textContent,/Departures.*Arlanda.*ARN/s);
+  assert.match(casing.querySelector('.board-brand').textContent,/Departures.*STOCKHOLM\/ARN/s);
+  assert.equal(casing.querySelector('.board-footer'),null);
+  assert.equal(casing.querySelector('#tiAirportScreenCode').textContent,'STOCKHOLM/ARN');
+  assert.match(get('#tiAirportFlightRows .fids-destination').textContent,/NEWARK\/EWR/);
   const headers=Array.from(casing.querySelectorAll('.board-columns [role="columnheader"]'),column=>column.textContent);
   assert.deepEqual(headers,['Time','To','Airline','Flight','Codeshare','Terminal','Remarks','Gate']);
   const labels=Array.from(get('#tiAirportFlightRows .fids-row').children,column=>column.dataset.label);
@@ -463,7 +466,7 @@ test('compact landing keeps the directory ahead of journey stages and all travel
 });
 
 test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch and fallback behavior',t=>{
-  const {get,open,receive,messages,errors}=setup(t,{airports:[{id:'JFK',iata:'JFK',title:'John F Kennedy',timezone:'America/New_York'}]});
+  const {get,open,receive,messages,errors}=setup(t,{airports:[{id:'JFK',iata:'JFK',title:'John F Kennedy',city:'New York',timezone:'America/New_York'}]});
   open('airports','John F Kennedy');
   get('[data-airport-tab="flight-info"]').click();
   const request=messages.at(-1);
@@ -477,6 +480,9 @@ test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch an
   });
   const board=get('.flight-board-shell.airport-fids-screen');
   assert.ok(board);assert.equal(board.dataset.fidsDirection,'departures');
+  assert.equal(board.querySelector('#tiAirportScreenCode').textContent,'NEW YORK/JFK');
+  assert.equal(board.querySelector('.board-footer'),null);
+  assert.match(board.querySelector('.fids-destination').textContent,/LONDON\/LHR/);
   assert.deepEqual(Array.from(board.querySelectorAll('.board-columns [role="columnheader"]'),c=>c.textContent),['Time','To','Airline','Flight','Codeshare','Terminal','Remarks','Gate']);
   assert.equal(get('[data-ti-future-flights]'),null);
   const mark=get('.fids-carrier-mark'),img=mark.querySelector('img');
@@ -489,4 +495,10 @@ test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch an
   img.dispatchEvent(new board.ownerDocument.defaultView.Event('error'));
   assert.equal(mark.querySelector('.fids-logo-fallback').hidden,false);
   assert.deepEqual(errors,[]);
+});
+
+test('shared FIDS city/code formatter always includes known IATA and resolves ICAO through directory',t=>{
+  const {w}=setup(t,{});
+  const labels=w.eval(airportFids+'\nJSON.stringify([airportFids.placeLabel({iata:"ARN",airport:"Arlanda"},[{iata:"ARN",city:"Stockholm"}]),airportFids.placeLabel({iata:"LHR",city:"London"}),airportFids.placeLabel({icao:"KJFK"},[{iata:"JFK",icao:"KJFK",city:"New York"}]),airportFids.placeLabel({iata:"ZZZ",airport:"ZZZ"}),airportFids.placeLabel({iata:"CPH",city:"Copenhagen (CPH)"})])');
+  assert.deepEqual(JSON.parse(labels),['STOCKHOLM/ARN','LONDON/LHR','NEW YORK/JFK','ZZZ','COPENHAGEN/CPH']);
 });

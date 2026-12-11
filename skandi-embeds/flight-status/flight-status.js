@@ -817,14 +817,7 @@ function render(items, meta) {
     const canonicalLogo = safeUrl(separateOperatingCarrier ? item.operatingAirlineLogoUrl : item.airlineLogoUrl);
     const apiLogo = safeUrl(separateOperatingCarrier ? item.operatingAirlineBrandfetchLogoUrl : item.airlineBrandfetchLogoUrl);
 
-    // Safely fetch city tracking values out of the schema models without duplication loops
-    const publishedPlace = boardLanguage === "sv" ? destination?.airportSv || destination?.airport : destination?.airport || destination?.airportSv;
-    const targetCity = destination?.city || (swedavia ? publishedPlace : "") || "";
-    const targetIata = destination?.iata || "";
-    const visibleAirportCode = escapeHtml(targetIata.toUpperCase());
-    const cleanDestinationLabel = targetCity
-      ? `${escapeHtml(targetCity.toUpperCase())}${visibleAirportCode ? ` <span>(${visibleAirportCode})</span>` : ""}`
-      : visibleAirportCode;
+    const cleanDestinationLabel = escapeHtml(airportFids.placeLabel(destination, airportDirectory));
 
     // Fallback parser logic path to prevent —:— display errors on live telemetry streams
     const timeDisplayValue = side?.scheduledLocal || fmtTime(side?.scheduled) || "—:—";
@@ -874,7 +867,7 @@ function render(items, meta) {
       }),
       flight: `<div class="fids-flight"><strong class="is-changing">${escapeHtml(activeFlightNo)}</strong></div>`,
       time: currentMode==="airport"?`<div class="fids-time"><strong class="fids-time-main">${escapeHtml(timeDisplayValue)}</strong></div>`:createTimeDisplay(item,arrivals,key),
-      place: `<div class="fids-destination"><strong>${currentMode==="airport"?cleanDestinationLabel:escapeHtml((item.departure?.iata||"—")+" → ")+(cleanDestinationLabel||"—")}</strong></div>`,
+      place: `<div class="fids-destination"><strong>${currentMode==="airport"?cleanDestinationLabel:escapeHtml(airportFids.placeLabel(item.departure,airportDirectory)+" → ")+(cleanDestinationLabel||"—")}</strong></div>`,
       terminal: `<span class="fids-terminal">${escapeHtml(side?.terminal || "—")}</span>`,
       facility: `<span class="fids-gate is-changing">${escapeHtml(activeFacilityText)}</span>`,
       remarks: `<span class="fids-status ${statusClass} is-changing">${escapeHtml(statusText)}</span>`,
@@ -1273,15 +1266,8 @@ function render(items, meta) {
                         timezone: textValue(item?.timezone),
                         logoUrl: safeUrl(item?.logoUrl)
                     })).filter(item => item.iata);
-                    if (el("hardwareCasing").classList.contains("airport-fids-screen")) {
-                        updateBoardType();
-                    } else if (!pendingSearch && lastFlightItems.length && el("rows").querySelector(".fids-row")) {
-                        const arrivals = currentMode === "airport" && el("boardType").value === "arrivals";
-                        el("rows").querySelectorAll(".fids-row").forEach(row => {
-                            const item = lastFlightItems.find(item => flightKey(item) === row.dataset.flightKey);
-                            if (item) row.querySelector(".cell-place").innerHTML = createDestinationDisplay(arrivals ? item.departure : item.arrival);
-                        });
-                    }
+                    if(!pendingSearch && lastFlightItems.length && el("rows").querySelector(".fids-row")) refreshVisibleFidsRows();
+                    else updateBoardType();
                     const focused = document.activeElement?.id;
                     if (["airport", "from", "to"].includes(focused)) {
                         suggestionIndex[focused] = 0;
@@ -1365,9 +1351,9 @@ function render(items, meta) {
                 casing.dataset.fidsDirection = type;
                 el("boardSubMode").textContent = label;
                 el("railTitle").textContent = (currentMode==="airport" ? localLabels.title : label).toUpperCase();
-                const directoryAirport = airportDirectory.find(item => item.iata === airport);
+                const directoryAirport = airportDirectory.find(item => item.iata === airport || item.icao === airport);
                 el("boardAirportTitle").textContent = airport
-                    ? (directoryAirport?.title ? `${directoryAirport.title} (${airport})` : airport)
+                    ? airportFids.placeLabel(directoryAirport || {iata:airport}, airportDirectory)
                     : "Passenger Flight Information Display";
                 el("boardDirectionIcon").textContent = arrivals ? "↘" : "↗";
                 el("querySummary").parentElement.hidden = currentMode==="airport" && Boolean(airport);

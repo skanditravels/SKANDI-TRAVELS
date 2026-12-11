@@ -311,6 +311,21 @@ function sameFlight(a, b) {
   const names = [a.flight_iata, a.flight_icao, a.cs_flight_iata].filter(Boolean);
   return [b.flight_iata, b.flight_icao, b.cs_flight_iata].some(x => x && names.includes(x)) && (!a.dep_iata || !b.dep_iata || a.dep_iata === b.dep_iata) && (!a.arr_iata || !b.arr_iata || a.arr_iata === b.arr_iata);
 }
+// Reuse the cached provider airport geography for both feed types; missing city data
+// must never block the flight board or be replaced with an invented location.
+async function applyFlightCities(items=[]) {
+  if(!items.some(item=>[item.departure,item.arrival].some(side=>side?.iata&&!side.city)))return items;
+  let timer;
+  try{
+    const geography=await Promise.race([getAirlabsAirportGeographyCore(),new Promise(resolve=>{timer=setTimeout(()=>resolve(new Map()),2200);})]);
+    const enrich=side=>{
+      if(!side||side.city)return side;
+      const city=geography.get(cleanIata(side.iata))?.city;
+      return city?{...side,city}:side;
+    };
+    return items.map(item=>({...item,departure:enrich(item.departure),arrival:enrich(item.arrival)}));
+  }catch(_){return items;}finally{if(timer)clearTimeout(timer);}
+}
 async function applyAirlineBranding(items = []) {
   const directory = await getPublishedAirlineBrandsCore();
   if (!directory.size) return items;
@@ -349,7 +364,7 @@ async function loadFlightSearch(p) {
     const board = await getSwedaviaFlightBoardCore({ iata:p.airport, boardType:p.boardType, date:p.date });
     if (board.status === "ready") return {
       ok: true,
-      items: await applyAirlineBranding(board.items),
+      items: await applyFlightCities(await applyAirlineBranding(board.items)),
       meta: {
         mode: p.mode, date:p.date, boardType:p.boardType, airport:p.airport,
         provider: "swedavia", providerApi: "v2", timezone: "Europe/Stockholm",
@@ -392,7 +407,7 @@ async function loadFlightSearch(p) {
   if (responses[1].status === "rejected") warnings.push("Timetable information is unavailable; showing live tracking only. Times and gates may be missing.");
   if (responses[1].status === "fulfilled" && responses[1].value?.hasMore) warnings.push("This board contains the first 1,000 schedule entries. Narrow the route to see more.");
   const normalizedItems = rows.map(normalizeDetailedFlight).filter(item => item.flightIata || item.flightIcao);
-  const items = await applyAirlineBranding(normalizedItems);
+  const items = await applyFlightCities(await applyAirlineBranding(normalizedItems));
   return {
     ok: true,
     items,
