@@ -4816,6 +4816,45 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier-mark.fids-theme-dark{background:#17263f!important;color:#fff!important}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-carrier-mark.fids-theme-light{background:#fff!important;color:#18273d!important}
 #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand:has(img[data-logo-theme="dark"]){background:#17263f}
+
+/* 2026-12-11: matched FIDS header, airport selector / direction / branding. */
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header {
+  grid-template-columns:minmax(0,1fr);
+  align-items:center; gap:10px; padding:12px 16px;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions {
+  grid-template-columns:minmax(0,1fr) auto minmax(72px,112px);
+  align-items:center; gap:8px;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { position:relative; display:block; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select label {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select select,
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-board-toggle,
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-brand {
+  box-sizing:border-box; height:44px; min-height:44px; align-self:center;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle {
+  min-height:0; min-width:0; padding:6px 9px;
+}
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-header-meta { min-width:0; grid-column:1/-1; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-header-meta [hidden],
+#skandi-app-root .flight-board-shell.airport-fids-screen .board-airport-bar[hidden],
+#skandi-app-root .flight-board-shell.airport-fids-screen .board-header-clock { display:none!important; }
+#skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header .airport-notice { grid-column:1/-1; }
+@container (min-width:850px) {
+  #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header {
+    grid-template-columns:minmax(0,.8fr) minmax(0,2fr);
+  }
+}
+@container (max-width:540px) {
+  #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-header { padding:10px; }
+  #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions { grid-template-columns:minmax(0,1fr) 76px; }
+  #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { grid-column:1/-1; }
+  #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle { flex:1; padding:6px 3px; font-size:max(13px, .7rem); }
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -5141,7 +5180,7 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 <p class="hero-lede" id="boardMeta">Current airport departures and arrivals.</p>
 </div>
 <div class="hero-status">
-<div class="hero-stat">
+<div class="hero-stat" hidden="">
 <label>Airport time</label><strong id="utcClock">--:--:-- UTC</strong>
 
 </div>
@@ -5170,8 +5209,8 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 <div class="board-header-actions fids-branded-actions" id="flightBoardActions">
 <div class="fids-airport-select"><label for="airport">Airport</label><select id="airport" disabled=""><option value="">Loading airports…</option></select></div>
 <div aria-label="Board type" class="airport-board-toggle" id="airportBoardToggle" role="group">
-<button class="airport-toggle active" data-board-view="departures" type="button"><span>↑</span> Departures</button>
-<button class="airport-toggle" data-board-view="arrivals" type="button"><span>↓</span> Arrivals</button>
+<button class="airport-toggle active" data-board-view="departures" type="button">Departures</button>
+<button class="airport-toggle" data-board-view="arrivals" type="button">Arrivals</button>
 </div>
 <select aria-label="Board type" class="sr-only" id="boardType">
 <option selected="" value="departures">Departures</option>
@@ -5181,11 +5220,11 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 </div>
 <div aria-live="polite" class="notice airport-notice" id="notice" role="status"></div>
 <span class="sr-only" id="boardMode">Airport Board</span>
-<div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount"></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
+<div class="fids-header-meta"><span id="updatedAt" role="status"></span><span id="resultCount" hidden=""></span><span id="resultScopeLabel" class="sr-only">Airport view</span></div>
 
 </div>
 <div aria-label="Airport flight information display" class="board-screen" role="table">
-<div class="board-airport-bar">
+<div class="board-airport-bar" hidden="">
 <div class="airport-code-display"><small id="screenPrimaryLabel">AIRPORT</small><strong id="screenAirport">---</strong></div>
 <div class="airport-date-display" hidden=""><strong id="screenDate">---</strong></div>
 <div class="airport-clock-display"><small id="boardClockLabel">UTC</small><strong id="boardClockEcho">--:--:--</strong></div>
@@ -7426,6 +7465,126 @@ const airportFids = (() => {
     });
   }
 
+
+  // Compare real instants; interpret provider wall-clock timestamps in the selected
+  // airport's IANA zone, never in the browser's zone.
+  function localParts(epoch, zone) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23" }).formatToParts(new Date(epoch));
+      return Object.fromEntries(parts.map(p=>[p.type,p.value]));
+    } catch (_) { return null; }
+  }
+  function localDate(zone, now=Date.now()) {
+    const p=localParts(now,zone);
+    return p ? p.year+"-"+p.month+"-"+p.day : new Date(now).toISOString().slice(0,10);
+  }
+  function sideEpoch(side={}, field="scheduled", zone="UTC") {
+    const raw=String(side?.[field]||"").trim().replace(" ","T");
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw)) return Date.parse(raw);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)) return NaN;
+    const wall=Date.parse(raw+"Z");
+    if (!Number.isFinite(wall)) return NaN;
+    const tz=side.timezone||zone;
+    let instant=wall;
+    for(let i=0;i<4;i++){
+      const p=localParts(instant,tz);
+      if(!p)return NaN;
+      const projected=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);
+      const adjustment=wall-projected;
+      if(Math.abs(adjustment)<1000)return instant;
+      instant+=adjustment;
+    }
+    return NaN; // nonexistent wall time during a DST transition
+  }
+  function boardClock(side={}, field="scheduled", zone="UTC") {
+    const local=String(side?.[field+"Local"]||"");
+    if(/^\d{2}:\d{2}/.test(local))return local.slice(0,5);
+    const epoch=sideEpoch(side,field,zone),p=localParts(epoch,side?.timezone||zone);
+    return p ? p.hour+":"+p.minute : "—:—";
+  }
+  const flightToken=value=>String(value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const flightIdentity=value=>flightToken(value).replace(/^([A-Z0-9]{2,3})0+(?=\d)/,"$1");
+  const flightSide=(item,arrivals)=> (arrivals?item?.arrival:item?.departure)||{};
+  const flightAirport=side=>flightToken(side?.iata||side?.icao||side?.airport);
+  function boardGroups(items=[], arrivals=false, zone="UTC") {
+    const buckets=new Map(), groups=[];
+    for(const item of items){
+      const side=flightSide(item,arrivals);
+      const scheduled=sideEpoch(side,"scheduled",zone);
+      const route=[flightAirport(item.departure),flightAirport(item.arrival)];
+      const flight=flightIdentity(item.flightIata||item.flightIcao);
+      const operating=flightIdentity(item.operatingFlightIata);
+      const aliases=new Set([flight,operating,...(Array.isArray(item.codeshareFlightIatas)?item.codeshareFlightIatas.map(flightIdentity):[])].filter(Boolean));
+      // No merge across distinct legs, operating numbers, or scheduled occurrences.
+      // An explicit provider identity is required when schedule/route is missing.
+      const bucket=Number.isFinite(scheduled)&&route.every(Boolean)?"leg|"+route.join("|")+"|"+Math.floor(scheduled/60000):item.id?"id|"+item.id:"";
+      const candidates=bucket?(buckets.get(bucket)||[]):[];
+      const matches=candidates.filter(g=>!(g.operating&&operating&&g.operating!==operating)&&[...aliases].some(code=>g.aliases.has(code)));
+      const physicalCodes=new Set([operating,...matches.map(g=>g.operating)].filter(Boolean));
+      const group=matches.length&&physicalCodes.size<=1?matches[0]:null;
+      if(group){
+        group.rows.push(item);
+        for(const code of aliases)group.aliases.add(code);
+        group.operating=group.operating||operating;
+        // A native flight can arrive after separate marketed aliases. Join the
+        // connected groups only when their known operating identities agree.
+        for(const other of matches.slice(1)){
+          group.rows.push(...other.rows);
+          for(const code of other.aliases)group.aliases.add(code);
+          group.operating=group.operating||other.operating;
+          groups.splice(groups.indexOf(other),1);
+          candidates.splice(candidates.indexOf(other),1);
+        }
+      }else{
+        const next={rows:[item],aliases,operating};
+        groups.push(next);
+        if(bucket){candidates.push(next);buckets.set(bucket,candidates);}
+      }
+    }
+    return groups.map(g=>g.rows);
+  }
+  function groupFlights(items=[], arrivals=false, zone="UTC") {
+    return boardGroups(items,arrivals,zone).map(rows=>{
+      const physical=rows.map(r=>flightIdentity(r.operatingFlightIata)).find(Boolean)
+        || flightIdentity(rows.find(r=>Array.isArray(r.codeshareFlightIatas)&&r.codeshareFlightIatas.length)?.flightIata)
+        || flightIdentity(rows[0].flightIata||rows[0].flightIcao);
+      const score=r=>{const s=flightSide(r,arrivals);return [s.actual,s.estimated,s.gate,s.terminal,s.baggage,r.fidsRemarks?.en,r.live].filter(Boolean).length;};
+      const sorted=[...rows].sort((a,b)=>score(b)-score(a));
+      const native=sorted.find(r=>flightIdentity(r.flightIata||r.flightIcao)===physical);
+      const representative=native||sorted[0];
+      const merged={...representative,departure:{...representative.departure},arrival:{...representative.arrival}};
+      // Preserve native carrier branding and supplement missing operational fields.
+      for(const row of sorted){
+        for(const side of ["departure","arrival"]){
+          for(const [key,value] of Object.entries(row[side]||{})){
+            if((merged[side][key]==null||merged[side][key]==="")&&value!=null&&value!=="")merged[side][key]=value;
+          }
+        }
+        if((!merged.status||merged.status==="unknown"||merged.status==="scheduled")&&row.status&&row.status!=="unknown"&&row.status!=="scheduled")merged.status=row.status;
+      }
+      merged.codeshareFlightIatas=[...new Set(rows.flatMap(r=>[r.flightIata,...(Array.isArray(r.codeshareFlightIatas)?r.codeshareFlightIatas:[])]).map(flightToken).filter(code=>code&&flightIdentity(code)!==physical))];
+      return merged;
+    });
+  }
+  function boardTime(item, arrivals, zone) {
+    const side=flightSide(item,arrivals);
+    const status=String(item?.status||"").toLowerCase();
+    if(/cancel|divert/.test(status))return sideEpoch(side,"scheduled",zone);
+    for(const field of ["actual","estimated","scheduled"]){
+      const epoch=sideEpoch(side,field,zone);
+      if(Number.isFinite(epoch))return epoch;
+    }
+    return NaN;
+  }
+  function isEarlier(item, arrivals, zone, now=Date.now()) {
+    const time=boardTime(item,arrivals,zone);
+    return Number.isFinite(time)&&Math.floor(time/60000)<Math.floor(now/60000);
+  }
+  function compareBoard(a,b,arrivals,zone){
+    const at=boardTime(a,arrivals,zone),bt=boardTime(b,arrivals,zone);
+    return (Number.isFinite(at)?at:Infinity)-(Number.isFinite(bt)?bt:Infinity)||0;
+  }
+
   function dateInSweden() {
     return serviceDate.format(new Date());
   }
@@ -7479,7 +7638,7 @@ const airportFids = (() => {
     return { message, tone };
   }
 
-  return { columns, iata, labels, locale, officialStatus, placeLabel, airportOptions, airportBrand, bindAirportBrand, screenTheme, carrier, bindCarrierImages, dateInSweden, daysFrom };
+  return { columns, iata, labels, locale, officialStatus, placeLabel, airportOptions, airportBrand, bindAirportBrand, screenTheme, carrier, bindCarrierImages, dateInSweden, daysFrom, localDate, sideEpoch, boardClock, groupFlights, isEarlier, compareBoard };
 })();
 
 // The inventory editor is a separate ES module; expose the shared presentation API across the compiler's classic-script scope.
@@ -7518,6 +7677,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             let lastFlightItems = [];
             let lastFlightMeta = {};
             let displayedAirport = "";
+            let renderedBoardDay = "";
             let boardLanguage = airportFids.locale(window.navigator.language);
             let codeshareIndex = 0;
             let codeshareTick = false;
@@ -7680,7 +7840,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
 
             // Provider contract still carries a service date, calculated automatically.
             function currentBoardDate(code = resolveAirportField("airport")) {
-                return airportFids.iata(code) ? airportFids.dateInSweden() : isoDate(new Date());
+                return airportFids.localDate(airportFids.iata(code) ? "Europe/Stockholm" : airportDirectory.find(item=>item.iata===code||item.icao===code)?.timezone || "UTC");
             }
 
             function setDateLimits() {
@@ -8208,6 +8368,8 @@ function render(items, meta) {
   const screen = true;
   updateBoardType();
   const zone = meta?.timezone || airportTimezone || "UTC";
+  renderedBoardDay = airportFids.localDate(zone);
+  items=airportFids.groupFlights(lastFlightItems, currentMode === "airport" && el("boardType").value === "arrivals", zone);
   if (swedavia) {
     airportTimezone = zone;
     if (el("screenDate") && meta.date) el("screenDate").textContent = meta.date;
@@ -8236,31 +8398,9 @@ function render(items, meta) {
   const labels = currentMode==="airport" ? airportFids.labels(boardLanguage, arrivals) : {...airportFids.labels(boardLanguage,false),time:"Departure / Arrival",place:"Route"};
   const nowTime = new Date();
 
-  // 1. Sort all incoming items in perfect chronological sequence
-  const sorted = [...items].sort((a, b) => {
-    const av = arrivals ? (a?.arrival?.scheduled || a?.arrival?.estimated) : (a?.departure?.scheduled || a?.departure?.estimated);
-    const bv = arrivals ? (b?.arrival?.scheduled || b?.arrival?.estimated) : (b?.departure?.scheduled || b?.departure?.estimated);
-    return new Date(av || 0) - new Date(bv || 0);
-  });
-
-  // 2. Separate rows into previous history vs upcoming schedules
-  const previousFlights = [];
-  const upcomingFlights = [];
-
-  sorted.forEach(item => {
-    const side = arrivals ? item.arrival : item.departure;
-    const flightTime = new Date(side?.scheduled || side?.estimated);
-    
-    const isPast = swedavia
-      ? Boolean(side?.actual) || ["departed", "landed"].includes(item.status) ||
-        (["cancelled", "diverted"].includes(item.status) && flightTime < nowTime)
-      : (nowTime - flightTime) > (15 * 60 * 1000);
-    if (isPast) {
-      previousFlights.push(item);
-    } else {
-      upcomingFlights.push(item);
-    }
-  });
+  const sorted = [...items].sort((a,b)=>airportFids.compareBoard(a,b,arrivals,zone));
+  const previousFlights = sorted.filter(item=>airportFids.isEarlier(item,arrivals,zone,nowTime.getTime()));
+  const upcomingFlights = sorted.filter(item=>!airportFids.isEarlier(item,arrivals,zone,nowTime.getTime()));
 
   // 3. Row template compilation mapping closure
   const mapRowHtml = (item, rowIndex) => {
@@ -8283,7 +8423,7 @@ function render(items, meta) {
     const cleanDestinationLabel = escapeHtml(airportFids.placeLabel(destination, airportDirectory));
 
     // Fallback parser logic path to prevent —:— display errors on live telemetry streams
-    const timeDisplayValue = side?.scheduledLocal || fmtTime(side?.scheduled) || "—:—";
+    const timeDisplayValue = airportFids.boardClock(side,"scheduled",zone);
 
     // 4. Custom Reference Boarding Status evaluation
     let statusText = "ON TIME";
@@ -8299,14 +8439,14 @@ function render(items, meta) {
       statusClass = official.tone;
     } else {
       // A passed scheduled time is not evidence of departure or arrival.
-      const actual=side?.actualLocal || (side?.actual ? fmtTime(side.actual) : "");
+      const actual=side?.actual ? airportFids.boardClock(side,"actual",zone) : (side?.actualLocal || "");
       const completed=arrivals?["landed","arrived"].includes(statusStr):["departed","active","en-route","landed","arrived"].includes(statusStr);
       if(["cancelled","canceled","diverted"].includes(statusStr)){
         statusText=statusStr==="diverted"?"DIVERTED":"CANCELLED";statusClass="flap-bad";
       }else if(completed||actual){
         statusText=(arrivals?"ARRIVED":"DEPARTED")+(actual?" "+actual:"");statusClass="flap-ok";
-      }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && Date.parse(side.estimated)>Date.parse(side.scheduled))){
-        statusText="DELAYED"+(side?.estimatedLocal?" "+side.estimatedLocal:"");statusClass="flap-warn";
+      }else if(Number(side?.delay)>0 || (side?.estimated && side?.scheduled && airportFids.sideEpoch(side,"estimated",zone)>airportFids.sideEpoch(side,"scheduled",zone))){
+        statusText="DELAYED"+(side?.estimated||side?.estimatedLocal?" "+airportFids.boardClock(side,"estimated",zone):"");statusClass="flap-warn";
       }else if(["boarding","final call","final_call","gate closed","gate_closed"].includes(statusStr)){
         statusText=statusStr.replace(/_/g," ").toUpperCase();statusClass="flap-warn";
       }else{
@@ -8351,7 +8491,7 @@ function render(items, meta) {
     finalHtmlOutput += `
       <div class="fids-history-toggle-row">
         <button type="button" class="fids-history-btn" id="toggleHistoryBtn">
-          ${showHistoricalFlights ? "↑ Hide completed flights" : `↓ See previous flights (${previousFlights.length})`}
+          ${showHistoricalFlights ? "↑ Hide previous flights" : "↓ See previous flights"}
         </button>
       </div>
     `;
@@ -8362,6 +8502,7 @@ function render(items, meta) {
   }
 
   finalHtmlOutput += upcomingFlights.map((item, idx) => mapRowHtml(item, previousFlights.length + idx)).join("");
+  if(!upcomingFlights.length&&!showHistoricalFlights) finalHtmlOutput += `<div class="board-message"><span class="board-message-title">NO UPCOMING FLIGHTS</span><span class="board-message-note">Earlier flights are available above.</span></div>`;
   rows.innerHTML = finalHtmlOutput;
 
   // 6. Bind event listener for the historical disclosure row toggle element
@@ -8382,7 +8523,7 @@ function render(items, meta) {
 
   airportFids.bindCarrierImages(rows);
   
-  el("boardMeta").textContent = boardMeta || `Displaying ${sorted.length} flights`;
+  el("boardMeta").textContent = boardMeta || "Times shown in airport local time.";
   setStatusLabels(updated ? `Updated ${updated}` : "Updated", `${sorted.length} ${sorted.length === 1 ? "Flight" : "Flights"}`);
   if (el("boardStatusEcho")) el("boardStatusEcho").textContent = meta?.partial ? "PARTIAL" : "UPDATED";
   setNotice(meta?.note || "", false);
@@ -8989,7 +9130,20 @@ function render(items, meta) {
             updateBoardType();
             updateClock();
             if (el("screenDate")) el("screenDate").textContent = currentBoardDate();
-            clockTimer = window.setInterval(updateClock, 1000);
+            // A hidden clock is not needed to keep the board current. Re-evaluate
+            // once per minute even with reduced motion, and reload on local midnight.
+            let boardMinute = Math.floor(Date.now()/60000);
+            clockTimer = window.setInterval(() => {
+                if (document.hidden || pendingSearch || !displayedAirport) return;
+                const minute = Math.floor(Date.now()/60000);
+                if (minute === boardMinute) return;
+                boardMinute = minute;
+                const day = currentBoardDate(displayedAirport);
+                if (renderedBoardDay && day !== renderedBoardDay) {
+                    renderedBoardDay = day;
+                    search({force:true});
+                } else if (lastFlightItems.length && !el("rows")?.querySelector(".board-message-title")?.textContent.includes("UNAVAILABLE")) refreshVisibleFidsRows();
+            }, 15000);
             installPointerLight();
             installReveal();
             setBoardMessage("FLIGHT INFORMATION", "Select an airport to load the current board.", "flap-ok");
