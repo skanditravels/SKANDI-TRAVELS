@@ -12,7 +12,7 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
-import { INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation } from "public/inventoryRecordCapabilities";
+import { INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle } from "public/inventoryRecordCapabilities";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
@@ -1573,6 +1573,7 @@ async function preparePrimary(session,bundle,snapshot){
   if(MASTER_TYPES.has(type)){
     let canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,snapshot.media);
     if(SELLABLE_TYPES.has(type))canonical=keepInventorySaleState(canonical,previousPrimary);
+    canonical=applyInternalLifecycle(canonical,previousPrimary);
     canonical=applyFieldVerification(canonical,previousPrimary,bundle.verification);
     try{validateInventoryActivation(canonical,previousPrimary,fieldVerificationState(canonical,canonical.publication?.fieldVerification));}catch(error){error.publicMessage=error.message;throw error;}
     if(type==="HOTEL"&&bundle.catalog){
