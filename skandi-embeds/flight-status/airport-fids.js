@@ -194,28 +194,38 @@ const airportFids = (() => {
     return p ? p.hour+":"+p.minute : "—:—";
   }
   const flightToken=value=>String(value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const flightIdentity=value=>flightToken(value).replace(/^([A-Z0-9]{2,3})0+(?=\d)/,"$1");
   const flightSide=(item,arrivals)=> (arrivals?item?.arrival:item?.departure)||{};
   const flightAirport=side=>flightToken(side?.iata||side?.icao||side?.airport);
-  const known=(a,b)=>Boolean(a&&b&&a===b);
   function boardGroups(items=[], arrivals=false, zone="UTC") {
     const buckets=new Map(), groups=[];
     for(const item of items){
       const side=flightSide(item,arrivals);
       const scheduled=sideEpoch(side,"scheduled",zone);
       const route=[flightAirport(item.departure),flightAirport(item.arrival)];
-      const flight=flightToken(item.flightIata||item.flightIcao);
-      const operating=flightToken(item.operatingFlightIata);
-      const aliases=new Set([flight,operating,...(Array.isArray(item.codeshareFlightIatas)?item.codeshareFlightIatas.map(flightToken):[])].filter(Boolean));
+      const flight=flightIdentity(item.flightIata||item.flightIcao);
+      const operating=flightIdentity(item.operatingFlightIata);
+      const aliases=new Set([flight,operating,...(Array.isArray(item.codeshareFlightIatas)?item.codeshareFlightIatas.map(flightIdentity):[])].filter(Boolean));
       // No merge across distinct legs, operating numbers, or scheduled occurrences.
       // An explicit provider identity is required when schedule/route is missing.
       const bucket=Number.isFinite(scheduled)&&route.every(Boolean)?"leg|"+route.join("|")+"|"+Math.floor(scheduled/60000):item.id?"id|"+item.id:"";
       const candidates=bucket?(buckets.get(bucket)||[]):[];
       const matches=candidates.filter(g=>!(g.operating&&operating&&g.operating!==operating)&&[...aliases].some(code=>g.aliases.has(code)));
-      const group=matches.length===1?matches[0]:null;
+      const physicalCodes=new Set([operating,...matches.map(g=>g.operating)].filter(Boolean));
+      const group=matches.length&&physicalCodes.size<=1?matches[0]:null;
       if(group){
         group.rows.push(item);
         for(const code of aliases)group.aliases.add(code);
         group.operating=group.operating||operating;
+        // A native flight can arrive after separate marketed aliases. Join the
+        // connected groups only when their known operating identities agree.
+        for(const other of matches.slice(1)){
+          group.rows.push(...other.rows);
+          for(const code of other.aliases)group.aliases.add(code);
+          group.operating=group.operating||other.operating;
+          groups.splice(groups.indexOf(other),1);
+          candidates.splice(candidates.indexOf(other),1);
+        }
       }else{
         const next={rows:[item],aliases,operating};
         groups.push(next);
@@ -226,12 +236,12 @@ const airportFids = (() => {
   }
   function groupFlights(items=[], arrivals=false, zone="UTC") {
     return boardGroups(items,arrivals,zone).map(rows=>{
-      const physical=rows.map(r=>flightToken(r.operatingFlightIata)).find(Boolean)
-        || flightToken(rows.find(r=>Array.isArray(r.codeshareFlightIatas)&&r.codeshareFlightIatas.length)?.flightIata)
-        || flightToken(rows[0].flightIata||rows[0].flightIcao);
+      const physical=rows.map(r=>flightIdentity(r.operatingFlightIata)).find(Boolean)
+        || flightIdentity(rows.find(r=>Array.isArray(r.codeshareFlightIatas)&&r.codeshareFlightIatas.length)?.flightIata)
+        || flightIdentity(rows[0].flightIata||rows[0].flightIcao);
       const score=r=>{const s=flightSide(r,arrivals);return [s.actual,s.estimated,s.gate,s.terminal,s.baggage,r.fidsRemarks?.en,r.live].filter(Boolean).length;};
       const sorted=[...rows].sort((a,b)=>score(b)-score(a));
-      const native=sorted.find(r=>flightToken(r.flightIata||r.flightIcao)===physical);
+      const native=sorted.find(r=>flightIdentity(r.flightIata||r.flightIcao)===physical);
       const representative=native||sorted[0];
       const merged={...representative,departure:{...representative.departure},arrival:{...representative.arrival}};
       // Preserve native carrier branding and supplement missing operational fields.
@@ -243,7 +253,7 @@ const airportFids = (() => {
         }
         if((!merged.status||merged.status==="unknown"||merged.status==="scheduled")&&row.status&&row.status!=="unknown"&&row.status!=="scheduled")merged.status=row.status;
       }
-      merged.codeshareFlightIatas=[...new Set(rows.flatMap(r=>[r.flightIata,...(Array.isArray(r.codeshareFlightIatas)?r.codeshareFlightIatas:[])]).map(flightToken).filter(code=>code&&code!==physical))];
+      merged.codeshareFlightIatas=[...new Set(rows.flatMap(r=>[r.flightIata,...(Array.isArray(r.codeshareFlightIatas)?r.codeshareFlightIatas:[])]).map(flightToken).filter(code=>code&&flightIdentity(code)!==physical))];
       return merged;
     });
   }
