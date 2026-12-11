@@ -911,3 +911,46 @@ html,body,.shell{background:var(--account-paper);color:var(--account-ink)}
   .reward-row,.trip-list-item{align-items:flex-start;flex-direction:column}
   .profile-panel .trip-file-status .btn{margin-left:0;margin-right:8px}
 }
+
+/* My SKANDI journey overview and compact account navigation. */
+.profile-mobile-tabs{display:none}
+.my-skandi-header{background:#1d2244}
+.account-layout{grid-template-columns:220px minmax(0,1fr);gap:26px}
+.side-menu{position:sticky;top:12px}
+.home-trip-hero{align-items:flex-end;justify-content:space-between;gap:18px;min-height:228px;background:linear-gradient(125deg,#1d2244 10%,#183c59 70%,#236672)}
+.home-trip-hero::before{background:linear-gradient(90deg,#1d2244 4%,#1d2244dd 44%,#1d224455 100%)}
+.home-trip-identity{min-width:0}
+.trip-countdown{align-self:flex-end;flex:0 0 auto;padding:12px 15px;border:1px solid #ffffff55;background:#101c36c9;border-radius:12px;display:flex;flex-direction:column;gap:4px;max-width:40%}
+.trip-countdown strong{font-family:Montserrat,sans-serif;font-size:clamp(18px,3vw,29px);line-height:1.12;letter-spacing:-.04em;color:white}
+.trip-countdown span{font-size:12px;color:#d4e8f1}
+.overview-action-center{margin-top:16px;padding:18px}
+.overview-action-center h3{margin:0 0 10px;font-size:18px}
+.overview-action-center>p{font-size:13px;color:var(--account-muted);line-height:1.55}
+.overview-action-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--account-line)}
+.overview-action-row svg{color:var(--account-teal)}
+.overview-action-row strong{display:block;line-height:1.4;font-size:14px;overflow-wrap:anywhere}
+.overview-action-row small{display:block;margin-top:5px;color:var(--account-muted);font-size:12px}
+.overview-club{background:linear-gradient(125deg,#1d2244,#153f59);color:#fff;min-height:132px}
+.overview-club h3,.overview-club p,.overview-club .text-action{color:#fff}
+.overview-club .profile-eyebrow{color:#b9e3e6!important}
+.overview-links{gap:6px 18px}
+@media(max-width:820px){
+ .account-layout{display:block}
+ .profile-mobile-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px;border:1px solid var(--account-line);background:var(--account-card);border-radius:11px;margin-bottom:10px}
+ .profile-mobile-tabs button{border:0;background:transparent;color:var(--account-ink);padding:8px 4px;min-height:42px;border-radius:7px;font-size:12px;font-weight:700}
+ .profile-mobile-tabs button[aria-current=page]{background:#1d2244;color:white}
+ .mobile-profile-nav{padding-top:0;margin-bottom:12px}
+ .home-trip-hero{min-height:185px;gap:10px;align-items:flex-end}
+ .trip-countdown{padding:10px 9px;max-width:42%}
+ .trip-countdown strong{font-size:20px}
+ .trip-countdown span{font-size:11px}
+ .overview-action-center{padding:14px}
+ .overview-action-row{gap:8px}
+ .overview-action-row .btn{padding-inline:10px}
+}
+@media(max-width:420px){
+ .home-trip-hero{flex-wrap:wrap;align-content:flex-end}
+ .trip-countdown{max-width:100%;flex-direction:row;align-items:baseline;gap:8px}
+ .trip-countdown strong{font-size:19px}
+ .mobile-profile-nav label{font-size:11px}
+}
