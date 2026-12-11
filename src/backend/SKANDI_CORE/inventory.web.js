@@ -43,6 +43,7 @@ import {
   getCabinNormalizationPreviewCore,
   getInventoryAuditCore,
   getInventoryQualityCore,
+  inspectInventoryTiqetsAvailabilityCore,
   searchInventoryProviderCore,
   getInventoryProviderResourceCore,
   importInventoryProviderResourceCore,
@@ -161,6 +162,8 @@ const ACTIONS = Object.freeze({
   INVENTORY_V9_CABIN_NORMALIZATION_PREVIEW:
     action("INVENTORY_V9_CABIN_NORMALIZATION_RESULT", getCabinNormalizationPreviewCore),
 
+  INVENTORY_TIQETS_AVAILABILITY:
+    action("INVENTORY_TIQETS_AVAILABILITY_RESULT", inspectInventoryTiqetsAvailabilityCore),
   INVENTORY_PROVIDER_SEARCH:
     action("INVENTORY_PROVIDER_SEARCH_RESULT", searchInventoryProviderCore),
   INVENTORY_PROVIDER_GET_RESOURCE:
