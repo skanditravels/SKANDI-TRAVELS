@@ -1,0 +1,54 @@
+name: FIDS airline directory Wix runtime
+on:
+  push:
+    branches: [delivery/fids-airline-directory-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 870f79ceaf35e620465bdd0e0a13cc3d036b7282
+          persist-credentials: false
+      - name: Package matching changed Wix files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime
+          for f in src/backend/SKANDI_CORE/bookingMapper.js src/backend/SKANDI_CORE/flightStatus.js src/backend/SKANDI_CORE/inventory.js src/backend/SKANDI_CORE/inventory.web.js src/backend/SKANDI_CORE/publicContentInventoryProjection.js src/backend/SKANDI_CORE/travelReference.js src/public/inventoryMedia.js; do
+            test -s "$f"
+            install -D "$f" "wix-runtime/$f"
+            node --input-type=module --check < "$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI FIDS Airline Directory / theme-aware logo runtime
+          
+          Source: merged PR #216, commit 870f79ceaf35e620465bdd0e0a13cc3d036b7282.
+          
+          Replace these complete files together in Wix Studio, using the existing folder layout:
+          
+          - src/backend/SKANDI_CORE/bookingMapper.js
+          - src/backend/SKANDI_CORE/flightStatus.js
+          - src/backend/SKANDI_CORE/inventory.js
+          - src/backend/SKANDI_CORE/inventory.web.js
+          - src/backend/SKANDI_CORE/publicContentInventoryProjection.js
+          - src/backend/SKANDI_CORE/travelReference.js
+          - src/public/inventoryMedia.js
+          
+          Prerequisites: existing Tiqets runtime from PR #212 including tiqetsClient.js; existing SKANDI_CORE dependencies and staff permissions remain unchanged. The two additive Supabase migrations for PR #216 are already applied. Do not apply them again.
+          
+          The current universal receivers, Wix controllers, embed IDs and routes stay unchanged. GitHub generated page content supplies the Inventory Control, Flight Status and Travel Info frontend updates. Confirm the main build is green before publishing. 
+          
+          In Wix Preview, as authorized staff, open Inventory Control and the new FIDS Airline Directory. Verify supplier search, main inventory duplicate detection, import of a chosen non-main airline, asset selection for light and dark backgrounds, FIDS-only artwork, and main inventory logo fallback. Test the standalone FIDS and airport Flight Info with both display appearance settings. No test imports have been made by this package. Do not publish until preview checks pass.
+          
+          No credentials, SQL scripts, receiver HTML or unrelated files are included.
+          EOF
+          find wix-runtime -type f | sort
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-FIDS-Airline-Directory-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
