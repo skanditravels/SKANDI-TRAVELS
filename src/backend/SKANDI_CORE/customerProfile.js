@@ -219,16 +219,18 @@ async function references() {
 
 async function customerRows(profile) {
   const memberId = profile.member_id;
+  const availability={};
+  const optional=(key,promise)=>promise.then(value=>{availability[key]="AVAILABLE";return value;}).catch(()=>{availability[key]="UNAVAILABLE";return [];});
   const [travelers, profileDocs, favorites, notifications, payments, wallet, links] = await Promise.all([
     select("customer_travelers", { select: "*", member_id: qeq(memberId), active: "eq.true", order: "is_primary.desc,created_at.asc", limit: "100" }),
     select("customer_travel_documents", { select: "id,member_id,traveler_id,document_type,document_title,document_number_last4,issuing_country_id,issue_date,expiry_date,file_url,status,payload,created_at,updated_at", member_id: qeq(memberId), order: "created_at.desc", limit: "200" }),
     select("customer_favorites", { select: "id,item_type,item_id,item_slug,item_title,item_image_url,item_url,source_page,active,created_at", member_id: qeq(memberId), active: "eq.true", order: "created_at.desc", limit: "200" }),
-    select("customer_notifications", { select: "id,notification_id,type,title,message,action_path,entity_type,entity_id,read,payload,created_at,updated_at", member_id: qeq(memberId), order: "created_at.desc", limit: "200" }).catch(() => []),
-    select("customer_payment_methods", { select: "id,payment_provider,brand,last4,expiry_month,expiry_year,active,created_at,updated_at", member_id: qeq(memberId), active: "eq.true", order: "updated_at.desc", limit: "50" }).catch(() => []),
-    select("customer_wallet_items", { select: "id,item_type,title,code,file_url,expires_at,active,created_at,updated_at", member_id: qeq(memberId), active: "eq.true", order: "created_at.desc", limit: "100" }).catch(() => []),
+    optional("notifications",select("customer_notifications", { select: "id,notification_id,type,title,message,action_path,entity_type,entity_id,read,payload,created_at,updated_at", member_id: qeq(memberId), order: "created_at.desc", limit: "200" })),
+    optional("paymentMethods",select("customer_payment_methods", { select: "id,payment_provider,brand,last4,expiry_month,expiry_year,active,created_at,updated_at", member_id: qeq(memberId), active: "eq.true", order: "updated_at.desc", limit: "50" })),
+    optional("wallet",select("customer_wallet_items", { select: "id,item_type,title,code,file_url,expires_at,active,created_at,updated_at", member_id: qeq(memberId), active: "eq.true", order: "created_at.desc", limit: "100" })),
     select("customer_profiles_booking_links", { select: "id,member_id,booking_reference,status,linked_at,booking_id,link_source,verified_at,payload", member_id: qeq(memberId), order: "linked_at.desc", limit: "500" })
   ]);
-  return { travelers, profileDocs, favorites, notifications, payments, wallet, links };
+  return { travelers, profileDocs, favorites, notifications, payments, wallet, links, availability };
 }
 
 function travelerView(row) { return { id: row.id, travelerType: row.traveler_type || "Companion", firstName: row.first_name || "", middleName: row.middle_name || "", lastName: row.last_name || "", displayName: row.display_name || [row.first_name,row.middle_name,row.last_name].filter(Boolean).join(" "), dateOfBirth: row.date_of_birth || null, gender: row.gender || "", nationalityId: row.nationality_id || null, email: row.email || "", phone: row.phone || "", passportLast4: row.passport_last4 || "", passportExpiry: row.passport_expiry || null, passportCountryId: row.passport_country_id || null, dietaryPrefs: row.dietary_prefs || "", accessibilityNeeds: row.accessibility_needs || "", isPrimary: row.is_primary === true, active: row.active !== false, payload: safePublicPayload(obj(row.payload)) || {} }; }
@@ -338,10 +340,11 @@ async function bookingsFor(profile, rows, context) {
   const direct = await select("altea_bookings", { select: "*", customer_member_id: qeq(profile.member_id), order: "departure_date.asc,created_at.desc", limit: "500" });
   const ids = new Set(direct.map(row => row.id));
   const linkedIds = [...new Set(rows.links.filter(validBookingLink).map(link=>link.booking_id))];
-  for (const id of linkedIds) {
-    if (ids.has(id)) continue;
-    const found = (await select("altea_bookings", { select: "*", id: qeq(id), limit: "1" }))[0];
-    if (found && verifiedGuestContact(context,found)) { direct.push(found); ids.add(id); }
+  const missing=linkedIds.filter(id=>!ids.has(id));
+  for(let i=0;i<missing.length;i+=40){
+    const chunk=missing.slice(i,i+40);
+    const found=await select("altea_bookings",{select:"*",id:"in.("+chunk.join(",")+")",limit:String(chunk.length)});
+    for(const row of found)if(chunk.includes(row.id)&&!ids.has(row.id)&&verifiedGuestContact(context,row)){direct.push(row);ids.add(row.id);}
   }
   const components = direct.length ? await select("altea_booking_components", { select: "*", booking_id: `in.(${direct.map(row => row.id).join(",")})`, order: "created_at.asc", limit: "2000" }).catch(async () => {
     const out=[]; for (const row of direct.slice(0,100)) out.push(...await select("altea_booking_components",{select:"*",booking_id:qeq(row.id),order:"created_at.asc",limit:"100"})); return out;
@@ -353,11 +356,26 @@ async function bookingsFor(profile, rows, context) {
 
 async function bookingDocuments(bookings, profileDocs) {
   const out = profileDocs.map(profileDocumentView);
-  for (const booking of bookings.slice(0,100)) {
-    const docs = await select("altea_booking_documents", { select: "id,booking_id,passenger_id,provider,provider_document_id,document_type,document_number,status,payload,created_at,updated_at", booking_id: qeq(booking.id), order: "created_at.desc", limit: "200" }).catch(() => []);
-    for (const row of docs) { const payload = safePublicPayload(obj(row.payload)) || {}; out.push({ id: row.id, bookingId: row.booking_id, dueAt: travelTimestamp(payload.dueAt || payload.due_at), travelerId: row.passenger_id || null, document_code: upper(row.document_type || "DOC", 40), definition_name: clean(payload.title || row.document_type || "Booking document", 300), document_number: row.document_number || "Preparing", status: upper(row.status || "DRAFT", 60), provider: row.provider || "", providerDocumentId: row.provider_document_id || "", fileUrl: safeUrl(payload.fileUrl || payload.file_url), source: "BOOKING", payload }); }
+  const ids=[...new Set(bookings.map(b=>b.id).filter(isUuid))];
+  const allowed=new Set(ids);
+  const fields="id,booking_id,passenger_id,provider,provider_document_id,document_type,document_number,status,payload,created_at,updated_at";
+  let status=ids.length>100?"PARTIAL":"AVAILABLE";
+  const seen=new Set();
+  const append=docs=>{
+    const unique=docs.filter(row=>allowed.has(row.booking_id)&&!seen.has(row.id)&&seen.add(row.id));
+    for (const row of unique) { const payload = safePublicPayload(obj(row.payload)) || {}; out.push({ id: row.id, bookingId: row.booking_id, dueAt: travelTimestamp(payload.dueAt || payload.due_at), travelerId: row.passenger_id || null, document_code: upper(row.document_type || "DOC", 40), definition_name: clean(payload.title || row.document_type || "Booking document", 300), document_number: row.document_number || "Preparing", status: upper(row.status || "DRAFT", 60), provider: row.provider || "", providerDocumentId: row.provider_document_id || "", fileUrl: safeUrl(payload.fileUrl || payload.file_url), source: "BOOKING", payload }); }
+  };
+  for(let i=0;i<Math.min(ids.length,100);i+=10){
+    const chunk=ids.slice(i,Math.min(i+10,100));
+    try{
+      const docs=await select("altea_booking_documents",{select:fields,booking_id:"in.("+chunk.join(",")+")",order:"created_at.desc",limit:"1000"});
+      if(docs.length<1000){append(docs);continue;}
+      // A saturated batch falls back to the original bounded per-booking reads.
+    }catch(_){/* retry in smaller authorized requests */}
+    const results=await Promise.allSettled(chunk.map(id=>select("altea_booking_documents",{select:fields,booking_id:qeq(id),order:"created_at.desc",limit:"200"})));
+    for(const result of results){if(result.status==="fulfilled"){append(result.value);if(result.value.length>=200)status="PARTIAL";}else status="PARTIAL";}
   }
-  return out;
+  return {documents:out,status};
 }
 
 export async function getCustomerClubSummaryCore(context) {
@@ -414,10 +432,10 @@ export async function getCustomerProfileBootstrapCore(context, input = {}) {
     getCustomerWixLoyaltyCore(),
     customerRows(profile),
     references(),
-    listCustomerBookingCartsCore(requireContext(context), { limit: 100 }).catch(() => ({ carts: [] }))
+    listCustomerBookingCartsCore(requireContext(context), { limit: 100 }).catch(() => ({ carts: [], unavailable:true }))
   ]);
   const bookings = await bookingsFor(profile, rows, context);
-  const documents = await bookingDocuments(bookings, rows.profileDocs);
+  const documentResult = await bookingDocuments(bookings, rows.profileDocs);
   const trips = tripBuckets(bookings, new Date().toISOString().slice(0, 10));
   return {
     ok: true,
@@ -429,7 +447,8 @@ export async function getCustomerProfileBootstrapCore(context, input = {}) {
     club: { ...club, ledger: travelClub.points.map(publicPoint) },
     trips: { ...trips, carts: arr(carts.carts) },
     travelers: rows.travelers.map(travelerView),
-    documents,
+    documents:documentResult.documents,
+    availability:{...rows.availability,documents:documentResult.status,drafts:carts.unavailable?"UNAVAILABLE":"AVAILABLE"},
     favorites: rows.favorites.map(favoriteView),
     notifications: rows.notifications.map(notificationView),
     wallet: rows.wallet.map(walletView),
