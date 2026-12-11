@@ -167,3 +167,29 @@ test('Home commercial shelves use official collection assets and remain type-pur
  assert.match(get('package-budget-value').textContent,/3,500|3.500|3500|3\s500/);
  get('package-budget-clear').click();assert.equal(get('package-budget-note').hidden,true);
 });
+
+test('Home Store ad uses published campaign dates, Master logo and scoped Store links',async t=>{
+ const home=await read('skandi-embeds/home/skandi-home.html');
+ const dom=new JSDOM('<div id="skandi-app-root"><div id="skandi-home-content">'+home+'</div></div>',{runScripts:'outside-only',url:'https://example.test',virtualConsole:new VirtualConsole()});
+ const w=dom.window;t.after(()=>w.close());w.matchMedia=mobile;w.requestAnimationFrame=()=>0;w.HTMLElement.prototype.scrollIntoView=function(){};
+ const posted=[];w.postMessage=message=>posted.push(message);w.eval(await read('skandi-embeds/home/skandi-home.js'));
+ const get=id=>w.document.getElementById(id);
+ const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+ receive('SKANDI_MASTER_CONFIG',{routes:{theStore:'/the-store'},brand:{assets:{logos:{storeNavy:'https://example.test/store.svg'}}}});
+ assert.equal(get('home-store-ad-logo').src,'https://example.test/store.svg');
+ assert.equal(get('home-store-ad-action').disabled,false);
+ const publish=(promotion)=>receive('SKANDI_PRESENTATION_DATA',{path:'/',mediaSlots:[{slotId:'home-store-ad',assetUrl:'https://example.test/ad.webp',alt:'Travel essentials',promotion}]});
+ publish({type:'SEASON',headline:'Winter travel',copy:'Pack for winter',cta:'Shop winter',start:'2000-01-01',end:'2099-12-31'});
+ assert.equal(get('home-store-promotion-title').textContent,'Winter travel');
+ assert.equal(get('home-store-ad-image').hidden,false);
+ get('home-store-ad-action').click();assert.equal(posted.at(-1).payload.path,'/the-store');
+ publish({type:'OFFER',headline:'Store offers'});
+ get('home-store-ad-action').click();assert.equal(posted.at(-1).payload.path,'/the-store?sale=1');
+ publish({type:'PRODUCT',headline:'Travel bag',productId:'bag-123'});
+ get('home-store-ad-action').click();assert.equal(posted.at(-1).payload.path,'/the-store?product=bag-123');
+ publish({type:'OFFER',headline:'Expired',end:'2000-01-01'});
+ assert.doesNotMatch(get('home-store-promotion-title').textContent,/Expired/);
+ assert.equal(get('home-store-ad-image').hidden,true);
+ publish({type:'OFF'});assert.equal(get('home-store-promotion').hidden,true);
+ receive('SKANDI_PRESENTATION_DATA',{path:'/',mediaSlots:[]});assert.equal(get('home-store-promotion').hidden,false);
+});
