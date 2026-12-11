@@ -668,6 +668,7 @@ function activateAirlineTab(id,x,scroll=true){
 }
 function tiAirportIata(x){return text(x?.iataCode||x?.iata||x?.code).toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,4)}
 function tiAirportCacheKey(iata,boardType="departures"){return `${iata}|${boardType}`}
+function tiFidsLocalDay(iata){const airport=arr(DATA.airports).find(row=>tiAirportIata(row)===iata);return airportFids.localDate(airportFids.iata(iata)?"Europe/Stockholm":text(airport?.timezone)||"UTC");}
 function tiAirportRequestContext(x){
   const iata=tiAirportIata(x);if(!iata)return;
   const key=iata;if(STATE.airportContextPending.has(key)||STATE.airportContexts.has(key))return;
@@ -679,7 +680,7 @@ function tiAirportRequestFlights(x,boardType="departures",force=false){
   const iata=tiAirportIata(x);if(!iata)return;const type=boardType==="arrivals"?"arrivals":"departures";const key=tiAirportCacheKey(iata,type);
   const cached=STATE.airportFlights.get(key);
   const includeBoth=Boolean(airportFids.iata(iata));
-  if(!force&&cached)return tiRenderAirportFlights();
+  if(!force&&cached&&cached.localDay===tiFidsLocalDay(iata))return tiRenderAirportFlights();
   if(STATE.airportFlightPending.has(key)||(includeBoth&&STATE.airportFlightRequest?.iata===iata))return;
   if(STATE.airportFlightRequest)STATE.airportFlightPending.delete(STATE.airportFlightRequest.key);
   STATE.airportFlightPending.add(key);const requestId=`airport-flights-${++STATE.airportFlightRequestSerial}-${Date.now()}`;STATE.airportFlightRequest={requestId,iata,boardType:type,key};
@@ -692,7 +693,7 @@ function tiReceiveAirportFlights(data,error=""){
   if(!request||request.requestId!==data.requestId)return;
   STATE.airportFlightRequest=null;
   STATE.airportFlightPending.delete(request.key);
-  const save=(key,board)=>STATE.airportFlights.set(key,{items:arr(board.items),meta:obj(board.meta),error:text(board.error)});
+  const save=(key,board)=>STATE.airportFlights.set(key,{items:arr(board.items),meta:obj(board.meta),error:text(board.error),localDay:tiFidsLocalDay(request.iata)});
   save(request.key,error?{error}:data);
   if(data.alternate){
     const direction=request.boardType==="arrivals"?"departures":"arrivals";
@@ -762,7 +763,7 @@ function tiAirportLookupMatches(result,lookup,airport){
       (meta.provider==="swedavia"||tiAirportLocalFlightDate(side,zone)===lookup.date)&&
       (!lookup.otherAirport||text(flight[otherKey]?.iata).toUpperCase()===lookup.otherAirport);
   });
-  return tiFidsGroupFlights(local).filter(flight=>[
+  return tiFidsGroupFlights(local,sideKey==="arrival",zone||"UTC").filter(flight=>[
     flight.flightIata,flight.flightIcao,flight.operatingFlightIata,flight.displayFlightIata,...arr(flight.codeshareFlightIatas)
   ].some(number=>tiAirportFlightToken(number)===lookup.number));
 }
@@ -1527,27 +1528,6 @@ function tiFlightDisplay(value){
 function tiFlightToken(value){
   return text(value).toUpperCase().replace(/[^A-Z0-9]/g,"")
 }
-function tiFidsServiceDate(item){
-  const side=obj(item?.departure);
-  const raw=text(side.scheduled||side.estimated||side.actual);
-  if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
-  return ""
-}
-function tiFidsGroupKey(item){
-  if(item?.fidsRemarks&&item.id)return item.id;
-  const physical=tiFlightToken(item?.operatingFlightIata||item?.flightIata||item?.flightIcao);
-  const dep=text(item?.departure?.iata||item?.departure?.airport).toUpperCase();
-  const arrv=text(item?.arrival?.iata||item?.arrival?.airport).toUpperCase();
-  return [physical,dep,arrv,tiFidsServiceDate(item)].join("|")
-}
-function tiFidsRichness(item){
-  const dep=obj(item?.departure),arrv=obj(item?.arrival);
-  return [
-    dep.actual,dep.actualLocal,dep.estimated,dep.estimatedLocal,dep.gate,dep.terminal,
-    arrv.actual,arrv.actualLocal,arrv.estimated,arrv.estimatedLocal,arrv.gate,arrv.baggage,arrv.terminal,
-    item?.operatingAirlineLogoUrl,item?.airlineLogoUrl,item?.live
-  ].reduce((score,value)=>score+(value!==undefined&&value!==null&&value!==""?1:0),0)
-}
 function tiFidsGroupFlights(items,arrivals=false,zone="UTC"){
   return airportFids.groupFlights(items,arrivals,zone).map(item=>{
     const operating=Boolean(item.operatingFlightIata||item.operatingAirlineIata);
@@ -1577,19 +1557,9 @@ function tiAirportCompleted(item,arrivals){
   }
   return Boolean(side.actual||side.actualLocal||raw.includes("depart")||raw==="en-route"||raw==="active")
 }
-function tiAirportFlightIsEarlier(item,arrivals){
-  const side=arrivals?obj(item?.arrival):obj(item?.departure),now=Date.now(),raw=lower(item?.status);
-  const actual=tiSideEpoch(side,"actual"),scheduled=tiSideEpoch(side,"scheduled");
-  if(raw.includes("cancel")||raw.includes("divert")){
-    return Number.isFinite(scheduled)?scheduled<now:false
-  }
-  if(!tiAirportCompleted(item,arrivals))return false;
-  if(Number.isFinite(actual))return actual<=now;
-  if(Number.isFinite(scheduled))return scheduled<now;
-  return true
-}
 function tiAirportStatus(item,arrivals,meta){
   const raw=lower(item?.status),side=arrivals?obj(item?.arrival):obj(item?.departure);
+  const zone=meta?.timezone||tiAirportLookupZone(STATE.activeDetail)||"UTC";
   if(meta?.provider==="swedavia"){
     const {message,tone}=airportFids.officialStatus(item,arrivals,STATE.swedaviaLanguage);
     return [message,tone];
@@ -1597,17 +1567,17 @@ function tiAirportStatus(item,arrivals,meta){
   if(raw.includes("cancel"))return["CANCELLED","flap-bad"];
   if(raw.includes("divert"))return["DIVERTED","flap-bad"];
   if(arrivals&&tiAirportCompleted(item,true)){
-    const at=tiActualFlightTime(side);
+    const at=airportFids.boardClock(side,"actual",zone);
     return[at==="—:—"?"LANDED":`LANDED ${at}`,"flap-ok"]
   }
   if(!arrivals&&tiAirportCompleted(item,false)){
-    const at=tiActualFlightTime(side);
+    const at=airportFids.boardClock(side,"actual",zone);
     return[at==="—:—"?"DEPARTED":`DEPARTED ${at}`,"flap-ok"]
   }
   if(/^(boarding|final[ _-]call|gate[ _-]closed)$/.test(raw))return[human(raw).toUpperCase(),"flap-warn"];
   const delay=Number(side?.delay||0);
-  const estimated=tiProviderClock(side?.estimatedLocal,side?.estimated);
-  const delayMs=tiSideEpoch(side,"estimated")-tiSideEpoch(side,"scheduled");
+  const estimated=airportFids.boardClock(side,"estimated",zone);
+  const delayMs=airportFids.sideEpoch(side,"estimated",zone)-airportFids.sideEpoch(side,"scheduled",zone);
   if(delay>0||delayMs>0){
     return[
       estimated!=="—:—"?`DELAYED ${estimated}`:`DELAYED ${Math.max(1,Math.round(delay||delayMs/60000))} MIN`,
@@ -1683,7 +1653,7 @@ function tiRenderAirportFlights(){
   const heading=$("tiAirportFidsHeading");
   if(heading)heading.textContent=labels.title;
   tiUpdateAirportClock(x);
-  if(!entry){
+  if(!entry||entry.localDay!==tiFidsLocalDay(iata)){
     const pending=STATE.airportFlightPending.has(key)||(Boolean(airportFids.iata(iata))&&STATE.airportFlightRequest?.iata===iata);
     host.innerHTML=`<div class="board-message"><span class="board-message-title">${pending?"LOADING FLIGHTS":"FLIGHT INFORMATION"}</span><span class="board-message-note">${pending?"Retrieving":"Open this tab to load"} ${esc(type)} for ${esc(iata)}.</span></div>`;
     return
@@ -2630,10 +2600,19 @@ if(STAFF_PREVIEW){
   post("TRAVEL_INFO_READY",{settings:{language:STATE.language},protocolVersion:VERSION});
 }
 
+let tiFidsMinute=Math.floor(Date.now()/60000);
 setInterval(()=>{
   const x=STATE.activeDetail;
-  if(!x||x._library!=="airports"||STATE.activeAirportTab!=="flight-info")return;
-  tiAdvanceCodeshareTicker()
+  if(document.hidden||!x||x._library!=="airports"||STATE.activeAirportTab!=="flight-info")return;
+  const minute=Math.floor(Date.now()/60000);
+  if(minute!==tiFidsMinute){
+    tiFidsMinute=minute;
+    const iata=tiAirportIata(x),type=STATE.activeAirportBoardType||"departures";
+    const entry=STATE.airportFlights.get(tiAirportCacheKey(iata,type));
+    if(entry&&entry.localDay!==tiFidsLocalDay(iata))tiAirportRequestFlights(x,type,true);
+    else if(entry&&!entry.error)tiRenderAirportFlights();
+  }
+  tiAdvanceCodeshareTicker();
 },3500);
 
 window.SKANDITravelInfo={
