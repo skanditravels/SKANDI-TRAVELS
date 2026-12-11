@@ -114,3 +114,10 @@ Wix synchronization: src/public/inventoryMedia.js, src/backend/SKANDI_CORE/publi
 ## 2026-12-11 — City/IATA and clean monitor
 
 The common FIDS place formatter uses uppercase CITY/IATA, including the selected airport header and both endpoints of route results. Published airport geography takes precedence; the existing cached AirLabs airport geography supplies missing feed cities, with a bounded timeout. A missing city falls back to the reported airport label and code, or the known code alone. No location is fabricated. All screens preserve the original Arlanda order: time, to/from, airline, flight, codeshare, terminal, remarks, gate/belt. The lower information strip and reflection are removed; feed metadata and future-schedule actions are in the header, earlier flights above the list. Existing Brandfetch and provider handling are retained. The current receiver remains unchanged; synchronize the full backend/SKANDI_CORE/flightStatus.js for the city enrichment after the build.
+
+
+## 2026-12-11 — Airline FIDS logo placement / INFO & LOG
+
+The airport Flight Info board uses the new FIDS_LOGO placement from published airline media, resolving the operating carrier independently. All logo tiles use the shared full-bleed cover styling; no additional receiver or page controller is needed. The airline draft preview uses the same board styles.
+
+Live Wix rendering and save/publication must be verified independently of compilation.
