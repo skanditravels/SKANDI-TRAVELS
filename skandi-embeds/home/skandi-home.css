@@ -846,3 +846,5 @@ body.search-mode .content-section:not(#flight-selector), body.search-mode #hero-
   .home-club-panel{align-items:flex-start;flex-direction:column;gap:16px}
   .home-section-intro{font-size:14px}
 }
+
+.home-budget-form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:14px}.home-budget-form label{flex-basis:100%;font-size:13px;font-weight:650;color:var(--home-ink)}.home-budget-field{display:flex;align-items:center;border:1px solid var(--home-line);border-radius:9px;background:var(--home-paper);min-height:46px;max-width:100%;overflow:hidden}.home-budget-field input{min-width:0;width:180px;max-width:65vw;padding:10px 12px;border:0;background:transparent;font:inherit;font-size:18px;color:var(--home-ink)}.home-budget-field span{padding:0 12px;font-size:13px;font-weight:650;color:var(--home-copy)}@media(max-width:550px){.home-budget-form{align-items:stretch}.home-budget-field{flex:1 1 100%}.home-budget-field input{flex:1;width:0;max-width:none}.home-budget-form .home-solid-button{width:100%}}
