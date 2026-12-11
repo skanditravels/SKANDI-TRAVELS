@@ -31,6 +31,7 @@ let cachedCatalog = null;
 let catalogLoadedAt = 0;
 let adding = false;
 let initialCategory = "";
+let initialProduct = "", initialSale = false;
 
 function parseMessage(value) {
   if (typeof value === "string") {
@@ -113,7 +114,7 @@ async function loadCatalog(force = false) {
       giftCardCatalog: giftResult || null,
       giftCardProducts: giftProducts,
       giftCardAvailable: giftProducts.length > 0,
-      initialCategory
+      initialCategory, initialProduct, initialSale
     };
 
     send("STOREFRONT_PRODUCTS", cachedCatalog);
@@ -236,10 +237,14 @@ async function handleMessage(message) {
 
 $w.onReady(function () {
   try {
-    const requestedCategory = String(wixLocationFrontend.query?.category || "");
+    const query = wixLocationFrontend.query || {};
+    const product = String(query.product || "").trim();
+    initialProduct = /^[a-zA-Z0-9_.:-]{1,180}$/.test(product) ? product : "";
+    initialSale = !initialProduct && query.sale === "1";
+    const requestedCategory = String(query.category || "");
     initialCategory = requestedCategory.trim().toLowerCase() === "gift cards" ? "Gift Cards" : "";
   } catch (_) {
-    initialCategory = "";
+    initialCategory = ""; initialProduct = ""; initialSale = false;
   }
 
   embed = $w(EMBED_ID);

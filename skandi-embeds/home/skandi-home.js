@@ -2552,6 +2552,7 @@ function applyTranslations() {
     renderDiscovery();
     renderPlanning();
     renderVoyCard();
+    renderStoreAd();
     renderAlternativeAirports();
     applyHomePresentation(state.presentation);
 
@@ -3364,6 +3365,7 @@ function renderDiscovery() {
   const voyKey=imageIdentity(homeImage(state.voyStory?.image));if(voyKey)used.images.add(voyKey);
   const heroSlot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(slot=>slot.slotId==="home-hero");
   const heroKey=imageIdentity(homeImage(heroSlot?.assetUrl));if(heroKey)used.images.add(heroKey);
+  const adImage=$("home-store-ad-image");if(!$("home-store-promotion").hidden&&!adImage.hidden){const adKey=imageIdentity(homeImage(adImage.src));if(adKey)used.images.add(adKey);}
   for(const item of [...state.destinations,...state.hotels,...state.offers]){
     const category=String(item.entityType||item.type||"").toUpperCase();
     if(!groups.has(category))continue;
@@ -3540,6 +3542,45 @@ function applyHomePresentation(payload) {
   const slot = slots.find(item=>item.slotId==="home-hero" && String(item.ownership||"").toUpperCase()!=="INVENTORY");
   const photo = homeImage(slot?.assetUrl);
   if (photo) $("hero-wrap").style.setProperty("--home-hero-photo", `url("${photo.href.replace(/"/g,"%22")}")`);
+}
+// The Store advert uses the published presentation slot; commerce remains with the Store.
+const STORE_AD_COPY={
+  EN:["Travel essentials, selected for your journey.","Discover products and gifts for wherever you are headed.","Explore The Store","Seasonal selection","Special offer","Featured product","SKANDI SHOP"],
+  SV:["Reseprodukter, utvalda för din resa.","Upptäck produkter och presenter för din nästa resa.","Utforska The Store","Säsongens urval","Specialerbjudande","Utvald produkt","SKANDI SHOP"],
+  NO:["Reiseprodukter, valgt for reisen din.","Oppdag produkter og gaver til din neste reise.","Utforsk The Store","Sesongens utvalg","Spesialtilbud","Utvalgt produkt","SKANDI SHOP"],
+  DA:["Rejseprodukter, udvalgt til din rejse.","Oplev produkter og gaver til din næste rejse.","Udforsk The Store","Sæsonens udvalg","Særtilbud","Udvalgt produkt","SKANDI SHOP"],
+  FI:["Matkatarvikkeita, valittu matkaasi varten.","Tutustu tuotteisiin ja lahjoihin seuraavaa matkaasi varten.","Tutustu The Storeen","Kauden valikoima","Erikoistarjous","Valittu tuote","SKANDI SHOP"]
+};
+function renderStoreAd(){
+  const section=$("home-store-promotion");if(!section)return;
+  const slot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(item=>item.slotId==="home-store-ad");
+  const p=slot?.promotion;
+  const today=new Date().toISOString().slice(0,10);
+  const active=p&&(!p.start||p.start<=today)&&(!p.end||p.end>=today);
+  section.hidden=Boolean(active&&p.type==="OFF");
+  if(section.hidden)return;
+  const campaign=active&&["PRODUCT","SEASON","OFFER"].includes(p.type)?p:null;
+  const copy=STORE_AD_COPY[SKANDI_USER_SETTINGS.language]||STORE_AD_COPY.EN;
+  const logo=$("home-store-ad-logo"),wordmark=$("home-store-ad-wordmark");
+  const brand=homeImage(MASTER_CONTEXT.brand?.assets?.logos?.storeNavy);
+  if(brand){logo.src=brand.href;logo.hidden=false;wordmark.hidden=true;logo.onerror=()=>{logo.hidden=true;wordmark.hidden=false;};}
+  else{logo.removeAttribute("src");logo.hidden=true;wordmark.hidden=false;}
+  const image=$("home-store-ad-image"),photo=campaign?homeImage(slot.assetUrl):null;
+  if(photo){image.src=photo.href;image.alt=String(slot.alt||"");image.hidden=false;image.onerror=()=>{image.hidden=true;};}
+  else{image.removeAttribute("src");image.alt="";image.hidden=true;}
+  $("home-store-ad-kicker").textContent=campaign?copy[{SEASON:3,OFFER:4,PRODUCT:5}[campaign.type]]:"";
+  $("home-store-promotion-title").textContent=campaign?.headline||copy[0];
+  $("home-store-ad-copy").textContent=campaign?.copy||copy[1];
+  const button=$("home-store-ad-action");button.textContent=campaign?.cta||copy[2];
+  const route=masterRoute("theStore");
+  button.disabled=!route;
+  button.onclick=()=>{
+    if(!route)return;
+    const query=new URLSearchParams();
+    if(/^[a-zA-Z0-9_.:-]{1,180}$/.test(campaign?.productId||""))query.set("product",campaign.productId);
+    else if(campaign?.type==="OFFER")query.set("sale","1");
+    navigateParent(route+(query.size?"?"+query.toString():""));
+  };
 }
 function renderVoyCard() {
   const story = state.voyStory;
@@ -3883,6 +3924,7 @@ function boot(){
   applyTranslations();
   send("MASTER_CONFIG_REQUEST",{context:"home"});
   send("MASTER_NAVIGATION_REQUEST",{context:"home"});
+  renderStoreAd();
   send("SKANDI_PRESENTATION_READY");
   window.addEventListener("skandi:settings-changed",()=>{
     if (state.packageBudget?.budgetCurrency !== SKANDI_USER_SETTINGS.currency) setPackageBudget();
@@ -3909,6 +3951,7 @@ window.addEventListener("message",event=>{
     };
     if(payload.settings)saveSkandiSettings(payload.settings.language,payload.settings.currency,false);
     renderVoyCard();
+    renderStoreAd();
     renderDiscovery();
   }
   if(msg.type==="CUSTOMER_SETTINGS_STATE")saveSkandiSettings(msg.payload?.language,msg.payload?.currency,false);
@@ -3920,6 +3963,7 @@ window.addEventListener("message",event=>{
   if (msg.type==="SKANDI_PRESENTATION_DATA") {
     state.presentation = msg.payload || null;
     applyHomePresentation(state.presentation);
+    renderStoreAd();
     renderDiscovery();
   }
   if (msg.type==="HOME_PLANNING_STATE") {

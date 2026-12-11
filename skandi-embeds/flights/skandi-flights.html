@@ -1,10 +1,15 @@
 <section class="flights-hero" data-section-id="flights-hero">
+  <div class="flight-route-art" aria-hidden="true"><svg viewBox="0 0 640 280" fill="none"><path d="M-20 230C160 50 360 290 660 22" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 9"/><circle cx="120" cy="135" r="7" stroke="currentColor" stroke-width="2"/><circle cx="530" cy="112" r="7" stroke="currentColor" stroke-width="2"/><path d="m339 132 38-16-12 38-9-15-17-7Z" fill="currentColor"/><circle cx="530" cy="112" r="18" stroke="currentColor" opacity=".3"/></svg></div>
   <div class="flights-hero-image" data-media-slot="flights-hero" data-media-slot-id="flights-hero" aria-hidden="true"></div>
+  <div class="flight-hero-intro">
+  <div class="flight-identity"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 21-4-8-5 2v4l-2 1-1-5-4-2 1-2 5 1 5-4-5-6 2-1 8 4 4-3c2-1 3 1 2 3l-5 5 1 10-2 1Z"/></svg><span data-flight-i18n="flights.identity">FLIGHT ONLY</span></div>
   <div class="hero-kicker" data-content-id="flights-hero-eyebrow">SKANDI TRAVELS</div>
-  <h1 data-content-id="flights-hero-title">Your next journey starts here.</h1>
-  <p class="hero-copy" data-content-id="flights-hero-copy">Find flights to the places you have been dreaming of.</p>
+  <h1 data-content-id="flights-hero-title">Your flight. Your destination.</h1>
+  <p class="hero-copy" data-content-id="flights-hero-copy">Compare flights, choose your cabin and travel on your own terms.</p>
+  <div class="flight-hero-note" data-flight-i18n="flights.note">One way or round trip · Economy to First</div>
+  </div>
   <div class="flight-search" aria-label="Search flights" data-section-id="flights-search">
-    <div class="search-heading" data-content-id="flights-search-heading">Search flights</div>
+    <div class="flight-ticket-heading"><div class="search-heading" data-content-id="flights-search-heading">Search flights</div><span class="flight-ticket-code" aria-hidden="true"><svg viewBox="0 0 66 18" width="66" height="18" fill="currentColor"><path d="M0 0h2v18H0zm5 0h1v18H5zm4 0h3v18H9zm6 0h2v18h-2zm5 0h1v18h-1zm4 0h4v18h-4zm7 0h1v18h-1zm4 0h2v18h-2zm5 0h3v18h-3zm6 0h1v18h-1zm4 0h4v18h-4zm7 0h2v18h-2zm5 0h3v18h-3z"/></svg></span></div>
     <div class="flight-mode" role="group" aria-label="Trip type">
       <label><input type="radio" name="flight-trip" value="return" checked> <span>Round trip</span></label>
       <label><input type="radio" name="flight-trip" value="oneway"> <span>One way</span></label>
@@ -35,6 +40,7 @@
   </div>
 </section>
 <main class="flights-content">
+  <nav class="flight-service-links" aria-label="Flight services"><button type="button" data-route="myTrips" data-flight-i18n="flights.myTrips">My trips</button><button type="button" data-route="flightStatus" data-flight-i18n="flights.status">Flight status</button><button type="button" data-route="baggageAllowance" data-flight-i18n="flights.baggage">Baggage information</button><button type="button" data-route="travelInfo" data-flight-i18n="flights.airports">Airports &amp; airlines</button></nav>
   <section class="content-section" data-section-id="flights-offers">
     <div class="section-heading"><div><p class="eyebrow" data-content-id="flights-offers-eyebrow">GO SOMEWHERE NEW</p><h2 data-content-id="flights-offers-title">Flight offers right now</h2><p data-content-id="flights-offers-copy">Discover flights selected for your next journey.</p></div></div>
     <div id="flight-offers" class="flight-card-grid" aria-live="polite"></div><p id="flight-offers-empty" class="empty-message">Flight offers are not available right now. Search above to see current availability.</p>

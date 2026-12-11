@@ -2045,3 +2045,8 @@ requestStorefront("initial");
 </html>
 
 ```
+
+
+## 2026-12-11 — Homepage promotion landing links
+
+The existing Store page controller forwards validated optional product or sale query parameters through the canonical catalog bootstrap. The embed opens the product page or sale filter once, only when the catalog is available. Refreshes do not override subsequent navigation. The existing public catalog and its availability rules remain authoritative. The existing Gift Cards entry stays intact. No new route or receiver.
