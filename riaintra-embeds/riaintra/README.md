@@ -1,5 +1,13 @@
 # riaintra
 
+## 2026-12-10 — Verification hardening (phase 2, source only)
+
+- OTP verification now requires the exact database challenge UUID and the original random device token. The backend-only v3 digest envelope binds the device, original trust choice, issue time and resend counter. Wrong-device requests do not consume another challenge's attempts. Distinct device challenges no longer invalidate one another.
+- Dedicated resend rotates the existing challenge atomically, retaining the five-attempt budget, with 60-second cooldown, maximum two resends, five-minute code validity and 15-minute maximum challenge lifetime. Resend and verification compare the same previous envelope and attempt count. Reauthentication issuance has a best-effort five-challenge/15-minute ceiling; a globally atomic account/IP limiter remains outstanding. No password is retained in the browser for resend.
+- Existing live schema was inspected read-only: challenge ID is UUID, code is text, expiry and creation are timestamptz, attempts integer. No schema or data mutations were made. The v3 envelope uses the existing code column and canonical Supabase transport.
+- Publish `staffOtp.js`, `staffOtp.web.js`, and `RIAINTRA.rc14z.js` together; the updated compiled embed detects the new resend capability. In-flight v2 challenges must restart sign-in after the update. No receiver change. Live email delivery and Wix auth are still unverified by this change. Portal-wide session-bound MFA, authenticator apps, passkeys, server inactivity enforcement and employee security center remain separate work.
+- The prior phase (#200) is merged and the user reports Wix publication.
+
 ## 2026-12-10 — Employee Access Portal (source upgrade, pending deployment)
 
 - Active triplet redesigned as a responsive enterprise sign-in, dedicated verification and account-assistance interface. Retains master branding, receiver, component identity and correlated bridge. Login waits for the parent readiness notice; failures and stalled requests are recoverable without retrying an in-flight authentication. OTP supports native autofill. Existing recovery still uses Wix password reset; support routes remain the existing approved destinations. Requesting a new code requires re-entering the password; it is not a dedicated resend service.
