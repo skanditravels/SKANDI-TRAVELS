@@ -127,7 +127,9 @@ function publicCarrierBrand(carrier, brands) {
   return {
     ...carrier,
     logoSymbolUrl: brand.thumbnailUrl || carrier.logoSymbolUrl,
-    logoLockupUrl: brand.logoUrl || carrier.logoLockupUrl
+    logoLockupUrl: brand.logoUrl || carrier.logoLockupUrl,
+    ...(brand.logoLightUrl ? {logoLightUrl: brand.logoLightUrl} : {}),
+    ...(brand.logoDarkUrl ? {logoDarkUrl: brand.logoDarkUrl} : {})
   };
 }
 
