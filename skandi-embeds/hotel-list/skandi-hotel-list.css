@@ -115,3 +115,28 @@
 }
 
 .hs-card-thumbnail{position:relative;overflow:hidden}.hs-card-thumbnail>.sj-card-img{display:block;width:100%;object-fit:cover}.hs-collection-badge{position:absolute;right:9px;top:9px;width:clamp(65px,31%,112px);pointer-events:none}.hs-collection-badge img{display:block;width:100%;max-height:96px;object-fit:contain;filter:drop-shadow(0 2px 3px #0003)}
+
+/* Accommodation shopping: filters and comparison use the same published catalog. */
+.hs-page .hs-results-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:14px 0 8px}
+.hs-page .hs-results-heading .sj-heading{margin:0}
+.hs-page #hotelSearchSummary{color:var(--sj-muted);font-size:13px}
+.hs-scope-links{display:flex;gap:8px;overflow:auto;padding:8px 0;scrollbar-width:thin}
+.hs-scope-links .sj-button{flex:none;font-size:13px}
+.hs-advanced,.hs-compare{margin:12px 0;padding:14px;border:1px solid var(--sj-line);border-radius:12px;background:white}
+.hs-advanced summary{font-weight:700;min-height:44px;color:var(--sj-navy);padding:8px 0}
+.hs-facet-grid,.hs-compare-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.hs-facet-grid fieldset{border:1px solid var(--sj-line);padding:10px;border-radius:8px;min-width:0;max-height:250px;overflow:auto}
+.hs-facet-grid legend{font-weight:700;color:var(--sj-navy)}
+.hs-facet-grid .hs-check{min-height:34px;font-weight:500}
+.hs-card-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;width:100%}
+.hs-card-actions .hs-compare-check{font-weight:500}
+.hs-compare-grid article{background:#f7f9fa;border:1px solid var(--sj-line);border-radius:9px;padding:12px;min-width:0;overflow-wrap:anywhere}
+.hs-compare-grid h3{margin:0;font-size:17px;color:var(--sj-navy)}
+.hs-compare-grid dt{font-size:12px;font-weight:700;color:var(--sj-muted);margin-top:9px}
+.hs-compare-grid dd{margin:0;font-size:13px}
+.hs-hero-gallery{position:absolute;bottom:10px;right:10px;display:flex;gap:6px;z-index:2}
+.hs-hero-gallery button{width:64px;height:48px;position:relative;border:2px solid white;border-radius:6px;overflow:hidden;padding:0;background:var(--sj-navy)}
+.hs-hero-gallery img{position:static;width:100%;height:100%;object-fit:cover}
+.hs-page .hs-card-thumbnail img.sj-card-img{height:clamp(150px,18vw,220px)}
+.hs-page .hs-card{min-width:0}
+@media(max-width:660px){.hs-page .hs-results-heading{align-items:flex-start;flex-direction:column;gap:4px}.hs-compare-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}.hs-hero-gallery button{width:52px;height:42px}.hs-card-actions .sj-button{flex:1}}
