@@ -9,6 +9,8 @@ import { searchLiveFlightOffersCore, searchLiveStaysCore } from "backend/SKANDI_
 import { ensureEditorialContext } from "backend/SKANDI_CORE/publicContent";
 import { listAssetsCore, registerAssetUsageCore, deactivateAssetUsageCore } from "backend/SKANDI_CORE/assets";
 import { inventoryCardImage } from "public/inventoryMedia";
+import { applyPublishedHotelTiers } from "backend/SKANDI_CORE/destinationFlow";
+import { SITE_MAP } from "public/siteMap";
 
 const PUBLIC_VIEW = "inventory_public_entities_v";
 const CACHE_TTL_MS = 60_000;
@@ -71,7 +73,12 @@ async function readCatalog() {
       limit: MAX_ROWS
     }
   });
-  return arr(rows).map(publicRecord);
+  if(!Array.isArray(rows))throw new Error("HOME_PUBLIC_VIEW_NOT_ARRAY");
+  const records=rows.map(publicRecord);
+  // The same published catalog authority used by Destination Flow owns collection tier.
+  // A lookup failure must not fall back to stale legacy hotel labels.
+  try { await applyPublishedHotelTiers(records); } catch (_) { for(const row of records)if(row.entityType==="HOTEL")row.catalogTier=""; }
+  return records;
 }
 
 async function catalog(force = false) {
@@ -190,7 +197,7 @@ function customerPath(records, record) {
   const commercial = obj(record.commercial);
   const explicit = clean(details.customerPath || details.customer_path || details.url || commercial.customerPath || commercial.customer_path, 1200);
   if (/^\/(?!\/)/.test(explicit) && !/[\\\u0000-\u0020]/.test(explicit)) return explicit;
-  return "/destinations/explore";
+  return ({PACKAGE:SITE_MAP.packages,GUIDED_TOUR:SITE_MAP.tours,ACTIVITY:SITE_MAP.activities,TRANSFER:SITE_MAP.transfers,CAR_RENTAL:SITE_MAP.carRental})[record.entityType] || SITE_MAP.destinations;
 }
 
 function card(records, record, language = "EN") {
@@ -219,6 +226,12 @@ function card(records, record, language = "EN") {
     fromPrice: price > 0 && currency ? price : null,
     currency: currency || "",
     badges: arr(details.tags || commercial.tags).map(value => clean(value, 80)).filter(Boolean).slice(0, 8),
+    interests: [...arr(details.goodFor),...arr(details.bestFor),...arr(details.tags),...arr(commercial.tags)].filter(v=>typeof v==="string").map(v=>clean(v,500)).filter(Boolean).slice(0,40),
+    season: clean(details.highSeason || details.popularSeason,500).replace(/^DESTINATION_LEVEL_REQUIRED$/i,""),
+    location: [placeGeography(records,record,language).region,placeGeography(records,record,language).country].filter(Boolean).join(" · "),
+    collectionTier:record.entityType==="HOTEL"?clean(record.catalogTier,40):"",
+    starRating:record.entityType==="HOTEL"&&num(details.officialStarRating)>=1&&num(details.officialStarRating)<=5?num(details.officialStarRating):null,
+    bookingDeadline:clean(commercial.bookingDeadline||details.bookingDeadline||commercial.validTo||details.validTo,80),
     duffelAccommodationId: clean(details.providerAccommodationId || details.duffelAccommodationId || details.duffel_accommodation_id || commercial.duffelAccommodationId, 180),
     priceLookup: {
       latitude: Number.isFinite(latitude) ? latitude : undefined,
@@ -704,8 +717,10 @@ export async function getHomeContentCore(input = {}) {
     return city ? {...airport, region:airport.region || city.region, country:airport.country || city.country} : airport;
   });
   const destinations = featured.filter(row => ["CITY","DESTINATION", "AREA", "COUNTRY"].includes(row.entityType)).slice(0, 12).map(row => card(visible, row, language));
-  const hotels = featured.filter(row => row.entityType === "HOTEL").slice(0, 10).map(row => card(visible, row, language));
-  const offers = featured.filter(row => ["PACKAGE", "GUIDED_TOUR", "ACTIVITY", "TRANSFER", "CAR_RENTAL"].includes(row.entityType)).slice(0, 12).map(row => card(visible, row, language));
+  // Include officially classified, published hotels even when the old featured flag is not set.
+  // Featured items rank first, followed by the existing canonical ordering.
+  const hotels = [...featured.filter(row=>row.entityType==="HOTEL"),...visible.filter(row=>row.entityType==="HOTEL"&&row.catalogTier&&!row.homepageFeatured&&!row.featured)].slice(0,10).map(row=>card(visible,row,language));
+  const offers = featured.filter(row => ["PACKAGE", "GUIDED_TOUR", "ACTIVITY", "TRANSFER", "CAR_RENTAL"].includes(row.entityType)).slice(0, 12).map(row => card(visible, row, language)).filter(item=>!item.bookingDeadline || (Number.isFinite(Date.parse(item.bookingDeadline))&&(item.bookingDeadline.length===10?item.bookingDeadline>=new Date().toISOString().slice(0,10):Date.parse(item.bookingDeadline)>Date.now())));
   const inspiration = featured.filter(row => ["CITY","DESTINATION", "AREA", "COUNTRY", "GUIDED_TOUR", "ACTIVITY"].includes(row.entityType)).slice(0, 12).map(row => card(visible, row, language));
   const content = {
     source: "SUPABASE_PUBLIC_INVENTORY",
