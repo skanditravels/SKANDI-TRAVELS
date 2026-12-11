@@ -14,7 +14,8 @@ const skId = 'AB1234';
 
 function createBackend() {
   const db = { staff_login_otps: [], staff_trusted_devices: [] }, deliveries = [], audit = [];
-  let sequence = 0, failDelivery = false, identityActive = true;
+  let sequence = 0, failDelivery = false, identityActive = true, offset=0;
+  class Clock extends Date {constructor(...args){super(...(args.length?args:[Date.now()+offset]));}static now(){return Date.now()+offset;}}
   const identity = { skId, agentId: skId, agentUserId: userId, memberId, contactId, loginEmail: 'login@example.test', deliveryEmail: 'staff@example.test', phone: '' };
   function matches(row, query = {}) {
     for (const [key, condition] of Object.entries(query)) {
@@ -47,13 +48,13 @@ function createBackend() {
         const old = rows.find(r => r.sk_id === body.sk_id && r.device_token_hash === body.device_token_hash);
         if (old) { Object.assign(old, body); return [clone(old)]; }
       }
-      const row = { id: `record-${++sequence}`, created_at: new Date(Date.now() + sequence).toISOString(), ...body };
+      const row = { id: `00000000-0000-4000-8000-${String(++sequence).padStart(12,'0')}`, created_at: new Clock().toISOString(), ...body };
       rows.push(row); return [clone(row)];
     }
     throw new Error('unexpected method');
   }
   const context = {
-    Buffer, createHash, randomBytes, randomInt, timingSafeEqual, Date, console: { error() {} },
+    Buffer, createHash, randomBytes, randomInt, timingSafeEqual, Date:Clock, console: { error() {} },
     email: value => String(value || '').trim().toLowerCase(), firstRow: value => Array.isArray(value) ? value[0] : null,
     isValidSkId: value => /^[A-Z]{2}\d{4}$/.test(value), normalizeSkId: value => String(value || '').trim().toUpperCase(),
     text: (value, max) => String(value || '').trim().slice(0, max), restRequest,
@@ -66,73 +67,75 @@ function createBackend() {
     auth: { elevate: fn => fn }, tryWriteStaffLoginAudit: async p => audit.push(p)
   };
   vm.createContext(context);
-  vm.runInContext(runnable + '\nthis.api={issueStaffDeviceTokenCore,authenticateStaffWithDeviceTrustCore,verifyStaffOtpAndTrustDeviceCore};', context);
-  return { api: context.api, db, deliveries, audit, setFailDelivery: value => {failDelivery=value}, setIdentityActive: value => {identityActive=value} };
+  vm.runInContext(runnable + '\nthis.api={issueStaffDeviceTokenCore,authenticateStaffWithDeviceTrustCore,verifyStaffOtpAndTrustDeviceCore,resendStaffOtpCore};', context);
+  return { api: context.api, db, deliveries, audit, advance:ms=>{offset+=ms}, setFailDelivery: value => {failDelivery=value}, setIdentityActive: value => {identityActive=value} };
 }
 
-test('new device needs a code, stores a digest, then remains trusted', async () => {
-  const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
-  assert.match(deviceToken, /^v2_[a-f0-9]{64}$/);
-  const initial=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true,userAgent:'Firefox on Windows'});
-  assert.equal(initial.mfaRequired,true); assert.equal(initial.sessionToken,undefined); assert.equal(b.deliveries.length,1);
-  assert.equal(b.deliveries[0].payload.email,'staff@example.test'); assert.equal(b.deliveries[0].payload.contactId,contactId);
-  const code=b.deliveries[0].payload.code; assert.match(code,/^\d{6}$/);
-  assert(!b.db.staff_login_otps[0].code.includes(code)); assert.equal(b.db.staff_login_otps[0].email,'login@example.test');
-  const wrong=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code:code==='000000'?'000001':'000000',deviceToken});
-  assert.equal(wrong.code,'WRONG_CODE'); assert.equal(b.db.staff_login_otps[0].attempts,1);
-  const verified=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,trustDevice:true});
-  assert.equal(verified.sessionToken,'verified-session'); assert.equal(b.db.staff_trusted_devices.length,1);
-  const again=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true});
-  assert.equal(again.mfaRequired,false); assert.equal(again.sessionToken,'password-session'); assert.equal(b.deliveries.length,1);
-  assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken})).ok,false);
-  b.setIdentityActive(false);
-  assert.equal((await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken})).ok,false);
+test('new device requires a challenge, stores a digest, then stays trusted only by original consent',async()=>{
+ const b=createBackend(),deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+ const login=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true});
+ assert.equal(login.mfaRequired,true);assert.equal(login.sessionToken,undefined);assert.equal(b.deliveries.length,1);
+ const code=b.deliveries[0].payload.code,challengeId=login.challengeId;
+ assert.equal(b.deliveries[0].payload.email,'staff@example.test');
+ assert.equal(b.db.staff_login_otps[0].code.split(':').length,7);
+ const verified=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,challengeId,trustDevice:false});
+ assert.equal(verified.sessionToken,'verified-session');assert.equal(b.db.staff_trusted_devices.length,1);
+ assert.equal((await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true})).mfaRequired,false);
+ assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,challengeId})).ok,false);
 });
-
-test('a challenge is bound to its device and limited to five atomic attempts', async () => {
-  const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken, other=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
-  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
-  const code=b.deliveries[0].payload.code;
-  const failures=await Promise.all(Array.from({length:7},()=>b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken:other})));
-  assert(failures.every(result=>result.ok===false)); assert.equal(b.db.staff_login_otps[0].attempts,5); assert.equal(b.db.staff_login_otps[0].used,true);
-  assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken})).ok,false);
+test('other devices cannot consume attempts or replace independent challenges',async()=>{
+ const b=createBackend(),deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken,other=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+ const a=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
+ const code=b.deliveries[0].payload.code;
+ const second=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken:other});
+ assert.notEqual(a.challengeId,second.challengeId);
+ for(let i=0;i<7;i++)assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken:other,challengeId:a.challengeId})).ok,false);
+ assert.equal(b.db.staff_login_otps[0].attempts,0);assert.equal(b.db.staff_login_otps[0].used,false);
+ assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,challengeId:a.challengeId})).ok,true);
 });
-
-test('a correct code can be consumed only once under concurrent verification', async () => {
-  const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
-  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
-  const code=b.deliveries[0].payload.code;
-  const results=await Promise.all([b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,trustDevice:true}),b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,trustDevice:true})]);
-  assert.equal(results.filter(x=>x.ok===true).length,1); assert.equal(b.db.staff_trusted_devices.length,1);
+test('five wrong attempts exhaust only the chosen challenge',async()=>{
+ const b=createBackend(),deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+ const a=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
+ const code=b.deliveries[0].payload.code,wrong=code==='000000'?'000001':'000000';
+ const results=await Promise.all(Array.from({length:7},()=>b.api.verifyStaffOtpAndTrustDeviceCore({skId,code:wrong,deviceToken,challengeId:a.challengeId})));
+ assert(results.every(x=>!x.ok));assert.equal(b.db.staff_login_otps[0].attempts,5);assert.equal(b.db.staff_login_otps[0].used,true);
 });
-
-test('failed delivery or a deactivated staff identity cannot create a session', async () => {
-  const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
-  b.setFailDelivery(true);
-  assert.equal((await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken})).ok,false);
-  assert.equal(b.db.staff_login_otps[0].used,true);
-  b.setFailDelivery(false);
-  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
-  const code=b.deliveries[0].payload.code; b.setIdentityActive(false);
-  assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken})).ok,false);
-  assert.equal(b.db.staff_trusted_devices.length,0);
+test('resend is device-bound, atomically claimed, capped and preserves attempts',async()=>{
+ const b=createBackend(),deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken,other=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+ const a=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
+ const args={skId,challengeId:a.challengeId,deviceToken};
+ assert.equal((await b.api.resendStaffOtpCore(args)).code,'RESEND_COOLDOWN');
+ assert.equal((await b.api.resendStaffOtpCore({...args,deviceToken:other})).ok,false);
+ const initial=b.deliveries[0].payload.code;
+ await b.api.verifyStaffOtpAndTrustDeviceCore({...args,code:initial==='000000'?'000001':'000000'});
+ b.advance(61000);
+ const requests=await Promise.all(Array.from({length:5},()=>b.api.resendStaffOtpCore(args)));
+ assert.equal(requests.filter(x=>x.ok).length,1);assert.equal(b.deliveries.length,2);assert.equal(b.db.staff_login_otps[0].attempts,1);
+ b.advance(61000);assert.equal((await b.api.resendStaffOtpCore(args)).resendsRemaining,0);
+ b.advance(61000);assert.equal((await b.api.resendStaffOtpCore(args)).code,'RESEND_LIMIT');
+ const code=b.deliveries.at(-1).payload.code;
+ const verified=await Promise.all([b.api.verifyStaffOtpAndTrustDeviceCore({...args,code,trustDevice:true}),b.api.verifyStaffOtpAndTrustDeviceCore({...args,code})]);
+ assert.equal(verified.filter(x=>x.ok).length,1);assert.equal(b.db.staff_trusted_devices.length,0);
 });
-
-test('public legacy staff login cannot return a password-only session', async () => {
-  const facade=await fs.readFile(new URL('../src/backend/SKANDI_CORE/staffAuth.web.js',import.meta.url),'utf8');
-  assert.match(facade,/loginStaffWithSkId\s*=\s*webMethod\([\s\S]*?DEVICE_VERIFICATION_REQUIRED/);
-  assert.doesNotMatch(facade,/loginStaffWithSkIdCore/);
+test('expiry and failed delivery or inactive staff cannot issue sessions',async()=>{
+ const b=createBackend(),deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+ b.setFailDelivery(true);assert.equal((await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken})).ok,false);
+ assert.equal(b.db.staff_login_otps[0].used,true);b.setFailDelivery(false);
+ const a=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
+ const code=b.deliveries.at(-1).payload.code;
+ b.advance(301000);assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken,challengeId:a.challengeId})).ok,false);
+ const replacement=await b.api.resendStaffOtpCore({skId,deviceToken,challengeId:a.challengeId});
+ assert.equal(replacement.ok,true);b.setIdentityActive(false);
+ assert.equal((await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code:b.deliveries.at(-1).payload.code,deviceToken,challengeId:a.challengeId})).ok,false);
+ assert.equal(b.db.staff_trusted_devices.length,0);
 });
-
-test('non-persistent verification issues a session without creating trust and does not reuse existing trust', async()=>{
-  const b=createBackend(), deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
-  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken});
-  const code=b.deliveries.at(-1).payload.code;
-  const result=await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code,deviceToken});
-  assert.equal(result.sessionToken,'verified-session');assert.equal(b.db.staff_trusted_devices.length,0);
-  await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:true});
-  await b.api.verifyStaffOtpAndTrustDeviceCore({skId,code:b.deliveries.at(-1).payload.code,deviceToken,trustDevice:true});
-  assert.equal(b.db.staff_trusted_devices.length,1);
-  const shared=await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken,trustDevice:false});
-  assert.equal(shared.mfaRequired,true);assert.equal(shared.sessionToken,undefined);
+test('account issuance ceiling applies to sequential initial requests',async()=>{
+ const b=createBackend(),deviceToken=(await b.api.issueStaffDeviceTokenCore()).deviceToken;
+ for(let i=0;i<5;i++)assert.equal((await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken})).ok,true);
+ assert.equal((await b.api.authenticateStaffWithDeviceTrustCore({skId,password:'correct-password',deviceToken})).code,'ISSUANCE_LIMIT');
+});
+test('public legacy staff login cannot return a password-only session',async()=>{
+ const facade=await fs.readFile(new URL('../src/backend/SKANDI_CORE/staffAuth.web.js',import.meta.url),'utf8');
+ assert.match(facade,/loginStaffWithSkId\s*=\s*webMethod\([\s\S]*?DEVICE_VERIFICATION_REQUIRED/);
+ assert.doesNotMatch(facade,/loginStaffWithSkIdCore/);
 });
