@@ -1,7 +1,7 @@
 // Inventory Control: category capabilities, separate from persistence status.
 const information=["COUNTRY","STATE","REGION","CITY","DESTINATION","AREA","AIRPORT","AIRLINE"];
 const products=["HOTEL","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY"];
-const references=["BRAND","AIRLINE_GROUP","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"];
+const references=["BRAND","AIRLINE_GROUP","AIRLINE_ALLIANCE","HOTEL_GROUP","CORPORATE_GROUP","MANUFACTURER","VEHICLE_MODEL","PORT_TERMINAL","POINT_OF_INTEREST","CRUISE_LINE","RAIL_OPERATOR"];
 const defaults={content:false,seo:false,catalog:false,commercial:false,operations:false,salesReview:false,partnerPlacement:false};
 const definitions=[
  [information,"INFORMATION",{content:true,seo:true,catalog:true}],
