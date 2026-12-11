@@ -429,3 +429,42 @@
 .flight-board-shell.airport-fids-screen .fids-carrier-mark.fids-theme-dark{background:#17263f!important;color:#fff!important}
 .flight-board-shell.airport-fids-screen .fids-carrier-mark.fids-theme-light{background:#fff!important;color:#18273d!important}
 .flight-board-shell.airport-fids-screen .fids-airport-brand:has(img[data-logo-theme="dark"]){background:#17263f}
+
+/* 2026-12-11: matched FIDS header, airport selector / direction / branding. */
+.flight-board-shell.airport-fids-screen .fids-branded-header {
+  grid-template-columns:minmax(0,1fr);
+  align-items:center; gap:10px; padding:12px 16px;
+}
+.flight-board-shell.airport-fids-screen .fids-branded-actions {
+  grid-template-columns:minmax(0,1fr) auto minmax(72px,112px);
+  align-items:center; gap:8px;
+}
+.flight-board-shell.airport-fids-screen .fids-airport-select { position:relative; display:block; }
+.flight-board-shell.airport-fids-screen .fids-airport-select label {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap;
+}
+.flight-board-shell.airport-fids-screen .fids-airport-select select,
+.flight-board-shell.airport-fids-screen .fids-branded-actions .airport-board-toggle,
+.flight-board-shell.airport-fids-screen .fids-airport-brand {
+  box-sizing:border-box; height:44px; min-height:44px; align-self:center;
+}
+.flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle {
+  min-height:0; min-width:0; padding:6px 9px;
+}
+.flight-board-shell.airport-fids-screen .fids-header-meta { min-width:0; grid-column:1/-1; }
+.flight-board-shell.airport-fids-screen .fids-header-meta [hidden],
+.flight-board-shell.airport-fids-screen .board-airport-bar[hidden],
+.flight-board-shell.airport-fids-screen .board-header-clock { display:none!important; }
+.flight-board-shell.airport-fids-screen .fids-branded-header .airport-notice { grid-column:1/-1; }
+@container (min-width:850px) {
+  .flight-board-shell.airport-fids-screen .fids-branded-header {
+    grid-template-columns:minmax(0,.8fr) minmax(0,2fr);
+  }
+}
+@container (max-width:540px) {
+  .flight-board-shell.airport-fids-screen .fids-branded-header { padding:10px; }
+  .flight-board-shell.airport-fids-screen .fids-branded-actions { grid-template-columns:minmax(0,1fr) 76px; }
+  .flight-board-shell.airport-fids-screen .fids-airport-select { grid-column:1/-1; }
+  .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle { flex:1; padding:6px 3px; font-size:.7rem; }
+}
