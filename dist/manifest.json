@@ -2040,8 +2040,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/riaintra/riaintra.receiver.html",
       "receiverFile": "riaintra-embeds/riaintra/riaintra.receiver.html",
-      "sha256": "621307bd629dbc9ef8183f3171356ab0fbfd99c42e672bf06f5fb90e4d605d0c",
-      "bytes": 64752
+      "sha256": "32e2202b1127195934cc098976b9419d19285b64bf6b48be5205bbcd3071178d",
+      "bytes": 57126
     },
     {
       "key": "staffLogin",
