@@ -84,3 +84,10 @@ LAST SYNCED: 2026-09-16
 ## COMPLETE INTENDED HTML
 
 > The matching executable source is maintained in this page folder.
+
+
+## 2026-12-11 — Destination and hotel journey
+
+Atlas upgrade: published hierarchy and property coordinates, separate place/hotel/airport/route modes, verified Collection filter and session view restoration. Legacy network payload arrays remain unchanged in scope for About; atlas-specific arrays carry additional pins. Existing receiver and pin links retained.
+
+The active split source supersedes historical HTML_REF presentation. No Supabase schema/data change or Wix publication is part of this source revision. Verify the live integration after publication.
