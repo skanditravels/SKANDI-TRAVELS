@@ -1548,41 +1548,22 @@ function tiFidsRichness(item){
     item?.operatingAirlineLogoUrl,item?.airlineLogoUrl,item?.live
   ].reduce((score,value)=>score+(value!==undefined&&value!==null&&value!==""?1:0),0)
 }
-function tiFidsGroupFlights(items){
-  const groups=new Map();
-  arr(items).forEach(item=>{
-    const key=tiFidsGroupKey(item);
-    if(!key.replace(/\|/g,""))return;
-    if(!groups.has(key))groups.set(key,[]);
-    groups.get(key).push(item)
+function tiFidsGroupFlights(items,arrivals=false,zone="UTC"){
+  return airportFids.groupFlights(items,arrivals,zone).map(item=>{
+    const operating=Boolean(item.operatingFlightIata||item.operatingAirlineIata);
+    const separate=operating&&item.operatingAirlineIata&&item.operatingAirlineIata!==item.airlineIata;
+    return {...item,
+      displayFlightIata:item.operatingFlightIata||item.flightIata||item.flightIcao,
+      displayAirlineIata:item.operatingAirlineIata||item.airlineIata,
+      displayAirlineName:separate?item.operatingAirlineName:item.airlineName,
+      displayAirlineLogoUrl:separate?item.operatingAirlineLogoUrl:item.airlineLogoUrl,
+      displayAirlineLogoLightUrl:separate?item.operatingAirlineLogoLightUrl:item.airlineLogoLightUrl,
+      displayAirlineLogoDarkUrl:separate?item.operatingAirlineLogoDarkUrl:item.airlineLogoDarkUrl,
+      displayAirlineFidsLogoUrl:separate?item.operatingAirlineFidsLogoUrl:item.airlineFidsLogoUrl,
+      displayAirlineBrandfetchLogoUrl:separate?item.operatingAirlineBrandfetchLogoUrl:item.airlineBrandfetchLogoUrl,
+      displayAirlineColor:separate?item.operatingAirlineColor:item.airlineColor
+    };
   });
-  return [...groups.values()].map(rows=>{
-    const physical=tiFlightToken(rows[0]?.operatingFlightIata||rows[0]?.flightIata||rows[0]?.flightIcao);
-    const native=rows.find(row=>tiFlightToken(row?.flightIata)===physical&&!tiFlightToken(row?.operatingFlightIata));
-    const representative=native||rows.slice().sort((a,b)=>tiFidsRichness(b)-tiFidsRichness(a))[0]||{};
-    const operatingAirlineIata=text(
-      rows.map(row=>row?.operatingAirlineIata).find(Boolean)||
-      native?.airlineIata||
-      representative?.operatingAirlineIata||
-      representative?.airlineIata
-    ).toUpperCase();
-    const operating=rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row?.operatingAirlineLogoUrl);
-    const sameCarrier=rows.find(row=>text(row?.airlineIata).toUpperCase()===operatingAirlineIata);
-    const codeshareFlightIatas=[...new Set(rows.flatMap(row=>[row?.flightIata,...arr(row?.codeshareFlightIatas)]).map(tiFlightToken).filter(code=>code&&code!==physical))];
-    return {
-      ...representative,
-      displayFlightIata:physical||tiFlightToken(representative?.flightIata||representative?.flightIcao),
-      displayAirlineIata:operatingAirlineIata||text(representative?.airlineIata).toUpperCase(),
-      displayAirlineLogoUrl:safeExternal(operating?.operatingAirlineLogoUrl)||safeExternal(sameCarrier?.airlineLogoUrl),
-      displayAirlineLogoLightUrl:safeExternal(operating?.operatingAirlineLogoLightUrl)||safeExternal(sameCarrier?.airlineLogoLightUrl),
-      displayAirlineLogoDarkUrl:safeExternal(operating?.operatingAirlineLogoDarkUrl)||safeExternal(sameCarrier?.airlineLogoDarkUrl),
-      displayAirlineFidsLogoUrl:safeExternal(rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row.operatingAirlineFidsLogoUrl)?.operatingAirlineFidsLogoUrl)||safeExternal(rows.find(row=>text(row?.airlineIata).toUpperCase()===operatingAirlineIata&&row.airlineFidsLogoUrl)?.airlineFidsLogoUrl),
-      displayAirlineBrandfetchLogoUrl:safeExternal(rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row.operatingAirlineBrandfetchLogoUrl)?.operatingAirlineBrandfetchLogoUrl)||safeExternal(sameCarrier?.airlineBrandfetchLogoUrl),
-      displayAirlineColor:operating?.operatingAirlineColor||sameCarrier?.airlineColor,
-      displayAirlineName:text(operating?.operatingAirlineName||sameCarrier?.airlineName||operatingAirlineIata),
-      codeshareFlightIatas
-    }
-  })
 }
 function tiBelt(value){
   const raw=text(value).toUpperCase().replace(/^BELT\s*/i,"").trim();
@@ -1662,7 +1643,7 @@ function tiFidsRowHtml(item,index,arrivals,entry,screen,extraClass=""){
     airline:airportFids.carrier({code:airline,name:carrier,fidsLogo:safeExternal(item.displayAirlineFidsLogoUrl),apiLogo:safeExternal(item.displayAirlineBrandfetchLogoUrl),logo,logoLight:safeExternal(item.displayAirlineLogoLightUrl),logoDark:safeExternal(item.displayAirlineLogoDarkUrl),fallbackLogo:TI_AIRLINE_LOGOS[airline],color:item.displayAirlineColor}),
     flight:`<div class="fids-flight"><strong>${esc(flight)}</strong></div>`,
     codeshare:`<span class="fids-codeshare" data-ti-codeshare data-codeshares="${esc(codeshareData)}" data-codeshare-index="0" aria-label="${esc(codeshares.length?`Codeshares ${codeshares.map(tiFlightDisplay).join(", ")}`:"No codeshare")}"><span data-ti-codeshare-value>${esc(codeshareFirst)}</span>${codeshares.length>1&&!screen?`<span class="fids-codeshare-rotate" aria-hidden="true">↻</span>`:""}</span>`,
-    time:`<div class="fids-time"><strong class="fids-time-main">${esc(tiScheduledFlightTime(side))}</strong></div>`,
+    time:`<div class="fids-time"><strong class="fids-time-main">${esc(airportFids.boardClock(side,"scheduled",entry.meta?.timezone||(airportFids.iata(tiAirportIata(STATE.activeDetail))?"Europe/Stockholm":text(tiAirportResolved(STATE.activeDetail)?.timezone)||"UTC")))}</strong></div>`,
     place:`<div class="fids-destination"><strong>${esc(dest.place)}</strong></div>`,
     terminal:`<span class="fids-terminal">${esc(tiTerminal(side.terminal))}</span>`,
     facility:`<span class="fids-gate ${arrivals?"is-belt":""}">${esc(facility)}</span>`,
@@ -1712,30 +1693,23 @@ function tiRenderAirportFlights(){
     host.querySelector("button")?.addEventListener("click",()=>tiAirportRequestFlights(x,type,true));
     return
   }
-  const allItems=tiFidsGroupFlights(arr(entry.items)).slice().sort((a,b)=>{
-    const sa=tiSideEpoch(arrivals?a?.arrival:a?.departure,"scheduled"),sb=tiSideEpoch(arrivals?b?.arrival:b?.departure,"scheduled");
-    if(Number.isFinite(sa)&&Number.isFinite(sb))return sa-sb;
-    if(Number.isFinite(sa))return-1;
-    if(Number.isFinite(sb))return 1;
-    return text(a?.displayFlightIata||a?.flightIata||a?.flightIcao).localeCompare(text(b?.displayFlightIata||b?.flightIata||b?.flightIcao))
-  });
-  const earlier=allItems.filter(item=>tiAirportFlightIsEarlier(item,arrivals));
-  const current=allItems.filter(item=>!tiAirportFlightIsEarlier(item,arrivals));
+  const zone=entry.meta?.timezone||(airportFids.iata(iata)?"Europe/Stockholm":text(tiAirportResolved(x)?.timezone)||"UTC");
+  const now=Date.now();
+  const allItems=tiFidsGroupFlights(arr(entry.items),arrivals,zone).sort((a,b)=>airportFids.compareBoard(a,b,arrivals,zone));
+  const earlier=allItems.filter(item=>airportFids.isEarlier(item,arrivals,zone,now));
+  const current=allItems.filter(item=>!airportFids.isEarlier(item,arrivals,zone,now));
   const earlierButton=$("tiAirportEarlierFlights");
   if(earlierButton){
     earlierButton.hidden=earlier.length===0;
-    earlierButton.textContent=STATE.airportShowEarlier?`Hide earlier flights`:`See earlier flights${earlier.length?` (${earlier.length})`:""}`
+    earlierButton.textContent=STATE.airportShowEarlier?`Hide earlier flights`:`See earlier flights`
   }
-  const earlierRows=STATE.airportShowEarlier?earlier.slice().sort((a,b)=>{
-    const sa=tiSideEpoch(arrivals?a?.arrival:a?.departure,"scheduled"),sb=tiSideEpoch(arrivals?b?.arrival:b?.departure,"scheduled");
-    return (Number.isFinite(sb)?sb:0)-(Number.isFinite(sa)?sa:0)
-  }).slice(0,24):[];
+  const earlierRows=STATE.airportShowEarlier?earlier.slice().reverse().slice(0,24):[];
   if(!current.length&&!earlierRows.length){
-    host.innerHTML=`<div class="board-message"><span class="board-message-title">NO CURRENT FLIGHTS</span><span class="board-message-note">${earlier.length?`Completed ${esc(type)} are available under See earlier flights.`:`No ${esc(type)} were returned for ${esc(iata)}.`}</span></div>`
+    host.innerHTML=`<div class="board-message"><span class="board-message-title">NO CURRENT FLIGHTS</span><span class="board-message-note">${earlier.length?`Earlier ${esc(type)} are available under See earlier flights.`:`No ${esc(type)} were returned for ${esc(iata)}.`}</span></div>`
   }else{
     let markup="";
     if(earlierRows.length){
-      markup+=`<div class="fids-group-divider" role="row"><span>Earlier flights</span><small>Completed ${esc(type)}</small></div>`;
+      markup+=`<div class="fids-group-divider" role="row"><span>Earlier flights</span><small>Previous ${esc(type)}</small></div>`;
       markup+=earlierRows.map((item,index)=>tiFidsRowHtml(item,index,arrivals,entry,screen,"is-earlier")).join("")
     }
     if(current.length){
@@ -1758,7 +1732,7 @@ function tiRenderAirportFlights(){
       meta.textContent=[copy.officialBoard,updated,board.note].filter(Boolean).join(" · ");
     }else{
       meta.textContent=board.note||(swedaviaBoardForMeta&&board.provider==="airlabs"?copy.backupBoard:
-        `${count} current ${type}${earlier.length?` · ${earlier.length} earlier`:""}. Time shows the scheduled ${arrivals?"arrival":"departure"}; completion time appears in Remarks.`);
+        `Times shown in airport local time.`);
     }
   }
 }
@@ -1781,7 +1755,7 @@ function tiAirportFlightPanelHtml(x){
         <span>${airportCode}</span></div>
     </div>
     <div class="board-header-actions fids-branded-actions">${airportSelector}${toggle}${airportBrand}</div>
-    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span><div class="board-header-clock">${sourceClock}</div></div>
+    <div class="fids-header-meta"><span id="tiAirportBoardMeta" role="status"></span></div>
   </div>`:"";
   const airportBar=screen?"":`<div class="board-airport-bar">
     <div><small>AIRPORT</small>${airportCode}</div>
