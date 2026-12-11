@@ -285,6 +285,11 @@ async function organizeAsset(input,session,location){
   for(const [key,column,max] of [["category","category",180],["altText","alt_text",1000],["caption","caption",3000],["credit","credit",2000]]){
     if(Object.hasOwn(meta,key))changes[column]=clean(meta[key],max)||null;
   }
+  if(Object.hasOwn(meta,"widthPx")||Object.hasOwn(meta,"heightPx")){
+    const w=Number(meta.widthPx),h=Number(meta.heightPx);
+    if(current.asset_type!=="IMAGE"||!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>100000||h>100000)throw new Error("ASSET_DIMENSIONS_INVALID");
+    changes.width_px=w;changes.height_px=h;
+  }
   if(Object.hasOwn(meta,"tags")){
     if(!Array.isArray(meta.tags)||meta.tags.length>100)throw new Error("ASSET_TAGS_INVALID");
     changes.tags=uniqueStrings(meta.tags).slice(0,100);
@@ -301,7 +306,7 @@ export async function organizeAssetCore(input={}){
   return organizeAsset(input,session,input.libraryRoot!==undefined?locationPatch(input):null);
 }
 
-const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED","ASSET_TAGS_INVALID","ASSET_CHANGES_REQUIRED"]);
+const ORGANIZE_ROW_ERRORS=new Set(["ASSET_ID_INVALID","ASSET_NOT_FOUND","ASSET_CHANGED_RELOAD","ASSET_NAME_REQUIRED","ASSET_TAGS_INVALID","ASSET_DIMENSIONS_INVALID","ASSET_CHANGES_REQUIRED"]);
 export async function organizeAssetsCore(input={}){
   const session=await requireAssetAccess({write:true});
   const items=arr(input.assets).map(obj);
