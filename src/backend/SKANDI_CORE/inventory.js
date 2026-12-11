@@ -3545,7 +3545,7 @@ async function resolveTiqetsGeography(resource){
   // Never guess at a city using a name alone when the country cannot be established.
   const city=clean(resource.city,200).toLowerCase(),country=clean(resource.country,200).toLowerCase();
   if(!city||!country)return "";
-  const records=await selectAllPaged("inventory_master_entities",{select:"id,entity_type,name,details,parent_entity_id,status,active",entity_type:"in.(CITY,DESTINATION,COUNTRY,STATE,REGION)",order:"id.asc",limit:"500"});
+  const records=await selectAllPaged("inventory_master_entities",{select:"id,entity_type,name,details,parent_entity_id,status,active",entity_type:"in.(CITY,DESTINATION,COUNTRY,STATE,REGION)",order:"id.asc",limit:"20000"});
   const map=new Map(records.map(row=>[row.id,row]));
   const matches=records.filter(row=>{
     if(!["CITY","DESTINATION"].includes(row.entity_type)||row.active===false||row.status==="ARCHIVED"||clean(row.name,200).toLowerCase()!==city)return false;
