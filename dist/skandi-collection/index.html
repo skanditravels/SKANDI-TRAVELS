@@ -2248,6 +2248,8 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root *,#skandi-app-root *::before,#skandi-app-root *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
   #skandi-app-root .hero-route{display:none}#skandi-app-root .reveal{opacity:1!important;transform:none!important}
 }
+
+#skandi-app-root .collection-thumbnail-badge{position:absolute;top:12px;right:12px;width:clamp(70px,30%,120px);display:flex;justify-content:flex-end;pointer-events:none}#skandi-app-root .collection-thumbnail-badge .collection-tier-badge{width:100%;height:auto;max-height:105px;object-fit:contain;object-position:right top;filter:drop-shadow(0 2px 4px #0003)}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -5328,10 +5330,11 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   function card(item){
     const tier=itemTier(item),tierClass=tier.toLowerCase(),image=itemImage(item),title=String(item.title||"SKANDI Collection").trim();
     const initials=title.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-    const visual=image?`<div class="thumb" style="background-image:url('${esc(image)}')"></div>`:`<div class="thumb"><div class="thumb-fallback"><span>${esc(initials||"SK")}</span></div></div>`;
+    const thumbBadge=image&&["SELECT","SIGNATURE","EXCELSIOR"].includes(tier)?`<span class="collection-thumbnail-badge">${tierBadgeMarkup(tier)}</span>`:"";
+    const visual=image?`<div class="thumb" style="background-image:url('${esc(image)}')">${thumbBadge}</div>`:`<div class="thumb"><div class="thumb-fallback"><span>${esc(initials||"SK")}</span></div></div>`;
     const location=itemLocation(item),meta=[location,item.code,item.collectionLabel].filter(Boolean).join(" · ");
     const action=item.path?`<div class="card-actions"><button class="btn secondary" type="button" data-path="${esc(item.path)}">Explore ${esc(item.typeLabel||"selection")} <span class="icon-arrow">→</span></button></div>`:"";
-    return `<article class="card fx-card reveal">${visual}<div class="card-body"><div class="tier-line">${tierBadgeMarkup(tier)}<span class="tag">${esc(item.typeLabel||item.type||"Selected")}</span></div><h3>${esc(title)}</h3><p>${esc(item.summary||"Selected by SKANDI.")}</p><div class="meta"><span class="live-dot"></span>${esc(meta||"Part of the SKANDI Collection")}</div>${action}</div></article>`;
+    return `<article class="card fx-card reveal">${visual}<div class="card-body"><div class="tier-line">${thumbBadge?"":tierBadgeMarkup(tier)}<span class="tag">${esc(item.typeLabel||item.type||"Selected")}</span></div><h3>${esc(title)}</h3><p>${esc(item.summary||"Selected by SKANDI.")}</p><div class="meta"><span class="live-dot"></span>${esc(meta||"Part of the SKANDI Collection")}</div>${action}</div></article>`;
   }
   function renderCards(){
     const status=$("collectionStatus");
