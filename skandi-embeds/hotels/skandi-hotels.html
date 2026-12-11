@@ -1,1 +1,32 @@
-<!-- SKANDI_PENDING_SOURCE: replace with complete page markup. -->
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Hotels | SKANDI Travels</title><link rel="stylesheet" href="../shared/skandi-travel-discovery.css"><link rel="stylesheet" href="skandi-hotels.css"></head>
+<body>
+<main class="sj-page sh-page" id="staysApp" aria-busy="true">
+  <div class="sj-shell">
+    <header class="sh-hero"><div class="sh-hero-copy"><p class="sh-kicker">SKANDI TRAVELS · HOTELS</p><h1 data-stays-copy="title">Find your perfect stay.</h1><p data-stays-copy="intro">Discover accommodation, from city escapes to exceptional resorts.</p></div><img id="staysHero" alt="" hidden></header>
+    <section class="sh-search" aria-label="Hotel search">
+      <form id="staysSearch">
+        <label class="sh-destination"><span data-stays-copy="where">Destination or hotel</span><input id="staysQuery" type="search" autocomplete="off" aria-controls="staysSuggestions" placeholder="Search destination or hotel"><select id="staysPlace" required aria-label="Select destination or hotel"><option value="">Loading destinations…</option></select></label>
+        <label><span data-stays-copy="in">Check-in</span><input name="checkInDate" type="date" required></label>
+        <label><span data-stays-copy="out">Check-out</span><input name="checkOutDate" type="date" required></label>
+        <label><span data-stays-copy="adults">Adults</span><input name="adults" type="number" value="2" min="1" max="9" required></label>
+        <label><span data-stays-copy="children">Children &amp; infants</span><input name="children" type="number" value="0" min="0" max="8" required></label>
+        <label><span data-stays-copy="rooms">Rooms</span><input name="rooms" type="number" value="1" min="1" max="9" required></label>
+        <div id="staysChildAges" class="sh-ages"></div>
+        <div class="sh-actions"><button class="sj-button primary" id="staysSubmit" data-stays-copy="search" type="submit" disabled>Search availability</button><button class="sj-button" id="staysBrowse" data-stays-copy="browse" type="button" disabled>Browse hotels without dates</button></div>
+      </form>
+      <p id="staysStatus" role="status">Loading hotels…</p><button class="sj-button" id="staysRetry" type="button" hidden data-stays-copy="retry">Try again</button>
+    </section>
+    <div id="staysContent" hidden>
+      <section class="sh-section" id="staysDestinations" hidden><div class="sh-heading"><h2 data-stays-copy="destinations">Explore hotel destinations</h2><button class="sh-text-button" id="staysAll" data-stays-copy="all" type="button">All hotels</button></div><div id="staysDestinationCards" class="sj-grid"></div></section>
+      <section class="sh-section" id="staysCollections" hidden><h2 data-stays-copy="collections">The SKANDI Collections</h2><div id="staysCollectionCards" class="sj-grid"></div></section>
+      <section class="sh-section" id="staysSelected" hidden><h2 data-stays-copy="selected">Discover our hotels</h2><div id="staysHotelCards" class="sj-grid"></div></section>
+      <section class="sh-section" id="staysTypes" hidden><h2 data-stays-copy="types">Find your type of stay</h2><div id="staysTypeCards" class="sh-tags"></div></section>
+      <section class="sh-section" id="staysRecently" hidden><h2 data-stays-copy="recent">Recently viewed hotels</h2><div id="staysRecentCards" class="sj-grid"></div></section>
+      <section class="sh-club"><div><p class="sh-kicker">SKANDI CLUB</p><h2 data-stays-copy="club">Make more of every journey</h2></div><button class="sj-button" id="staysClub" data-stays-copy="clubAction" type="button">Discover SKANDI Club</button></section>
+    </div>
+  </div>
+</main>
+<script src="skandi-hotels.js"></script>
+</body></html>
