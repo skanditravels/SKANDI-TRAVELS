@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 const source=await fs.readFile(new URL('../src/public/inventoryRecordCapabilities.js',import.meta.url),'utf8');
-const {INVENTORY_CATEGORY_CAPABILITIES:C,inventoryCategoryCapabilities:cap,inventoryActivationRequirements:req,validateInventoryActivation:validate}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {INVENTORY_CATEGORY_CAPABILITIES:C,inventoryCategoryCapabilities:cap,inventoryActivationRequirements:req,validateInventoryActivation:validate,applyInternalLifecycle:apply}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const verified=type=>Object.fromEntries(req(type).flat().map(key=>[key,'VERIFIED']));
 test('every category has explicit capabilities; unknown categories fail closed',()=>{
  for(const type of ['COUNTRY','STATE','REGION','CITY','DESTINATION','AREA','AIRPORT','AIRLINE','HOTEL','FLIGHT','GUIDED_TOUR','ACTIVITY','PARTNER_TICKET','TRANSFER','CAR_RENTAL','PACKAGE','ANCILLARY','SUPPLIER','BRAND','AIRLINE_GROUP','HOTEL_GROUP','CORPORATE_GROUP','MANUFACTURER','VEHICLE_MODEL','PORT_TERMINAL','POINT_OF_INTEREST','CRUISE_LINE','RAIL_OPERATOR','FIDS_AIRLINE','AIRCRAFT','DATED_INVENTORY','FLIGHT_LEG','SCHEDULE_LINE','BOOKING_CLASS','NESTING_CONTROL','RATE_PLAN'])assert.ok(C[type],type);
@@ -35,4 +35,14 @@ test('flight definition activation rejects an identical route and does not enabl
  const r={entityType:'FLIGHT',status:'PUBLISHED',details:{originAirportId:'A',destinationAirportId:'A'}};
  assert.throws(()=>validate(r,null,verified('FLIGHT')),/different departure/);
  assert.doesNotThrow(()=>validate({...r,details:{originAirportId:'A',destinationAirportId:'B'}},null,verified('FLIGHT')));
+});
+
+test('new internal drafts stay inactive and ordinary saves preserve legacy records',()=>{
+ assert.equal(apply({entityType:'MANUFACTURER',status:'DRAFT',active:true}).active,false);
+ assert.equal(apply({entityType:'SUPPLIER',status:'REVIEW',active:true},{status:'REVIEW',active:true}).active,true);
+ assert.equal(apply({entityType:'SUPPLIER',status:'HIDDEN',active:true},{status:'PUBLISHED',active:true}).active,false);
+ const active=apply({entityType:'FLIGHT',status:'PUBLISHED',active:true,customerVisible:true});
+ assert.equal(active.customerVisible,false);
+ assert.equal(active.active,true);
+ assert.equal(apply({entityType:'HOTEL',status:'DRAFT',active:true}).active,true);
 });
