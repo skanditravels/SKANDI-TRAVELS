@@ -409,17 +409,13 @@
       "components": [],
       "binding": "explicit",
       "requiresStaff": false,
-      "status": "PENDING SOURCE",
+      "status": "BLOCKED INTEGRATION",
       "files": [
         "skandi-embeds/hotels/skandi-hotels.html",
         "skandi-embeds/hotels/skandi-hotels.css",
         "skandi-embeds/hotels/skandi-hotels.js"
       ],
-      "missing": [
-        "skandi-embeds/hotels/skandi-hotels.html",
-        "skandi-embeds/hotels/skandi-hotels.css",
-        "skandi-embeds/hotels/skandi-hotels.js"
-      ],
+      "missing": [],
       "issues": [
         "No verified canonical controller mapping."
       ],
@@ -427,7 +423,7 @@
       "messages": [],
       "output": null,
       "dynamic": false,
-      "sourceStatus": "PENDING SOURCE",
+      "sourceStatus": "COMPLETE SOURCE",
       "blockers": [
         "No verified canonical controller mapping."
       ],
@@ -764,6 +760,10 @@
         "src/backend/SKANDI_CORE/networkMap.web.js"
       ],
       "messages": [
+        "EXCELSIOR",
+        "SELECT",
+        "SIGNATURE",
+        "SKANDI_ATLAS_VIEW",
         "SKANDI_MAP_DATA",
         "SKANDI_MAP_ERROR",
         "SKANDI_MAP_NAVIGATE",
@@ -771,6 +771,7 @@
         "SKANDI_MAP_REFRESH",
         "SKANDI_MAP_SELECTION",
         "SKANDI_MAP_STATE",
+        "SKANDI_MAP_VIEW",
         "SKANDI_PUBLIC_NETWORK_MAP",
         "SKANDI_WIX_PARENT"
       ],
@@ -780,8 +781,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/destinations/skandi-destinations.receiver.html",
       "receiverFile": "skandi-embeds/destinations/skandi-destinations.receiver.html",
-      "sha256": "befebd973c9a18f5910746dc28d3b518a6a98246c022cab89fd1b28c55879576",
-      "bytes": 290455
+      "sha256": "8770084fd12d6c18ae1fe6dc842528c7e532da8c50c8785b41868e9159c7b3a3",
+      "bytes": 295145
     },
     {
       "key": "travelInfo",
@@ -3862,8 +3863,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/country/skandi-country.receiver.html",
       "receiverFile": "skandi-embeds/country/skandi-country.receiver.html",
-      "sha256": "350eb698ed2a14c9b495d4b6ae2621631ae508156067151c99d61935e96d0ecc",
-      "bytes": 363541
+      "sha256": "ae66208838bf5024647efefe1dc37a57a40ef66bf769f95839157ac64d362e0c",
+      "bytes": 368751
     },
     {
       "key": "hotelList",
@@ -3905,8 +3906,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
       "receiverFile": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
-      "sha256": "0d6086f75e1df3cb93867a95854d07b12a9377ca3eb39da301e40c59c061c0e4",
-      "bytes": 213594
+      "sha256": "05c6e4e23658d04288ce0d19a17391e838c8112e7859f0c601f9c7001172ed11",
+      "bytes": 225805
     },
     {
       "key": "bookingFlow",

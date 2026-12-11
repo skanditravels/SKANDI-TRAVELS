@@ -8,7 +8,7 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | search | /search | skandi-embeds/search/skandi-search.{html,css,js} | public / public | src/pages/Search.b7zch.js | BUILT |
 | flights | /flights | skandi-embeds/flights/skandi-flights.{html,css,js} | public / public | src/pages/masterPage.js | BUILT |
 | carRental | /car-rental | skandi-embeds/car-rental/skandi-car-rental.{html,css,js} | public / public | src/pages/Car Rental.i9rnb.js | BUILT |
-| hotels | /hotels | skandi-embeds/hotels/skandi-hotels.{html,css,js} | public / public | UNVERIFIED | PENDING SOURCE |
+| hotels | /hotels | skandi-embeds/hotels/skandi-hotels.{html,css,js} | public / public | UNVERIFIED | BLOCKED INTEGRATION |
 | packages | /packages | skandi-embeds/packages/skandi-packages.{html,css,js} | public / public | UNVERIFIED | PENDING SOURCE |
 | cruises | /cruises | skandi-embeds/cruises/skandi-cruises.{html,css,js} | public / public | src/pages/masterPage.js | BUILT |
 | tours | /tours-activities | skandi-embeds/tours/skandi-tours.{html,css,js} | public / public | src/pages/Tours & Activities.jxipw.js | BUILT |
