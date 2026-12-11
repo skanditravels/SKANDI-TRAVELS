@@ -1504,7 +1504,7 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
   function toggleFavorite(asset){setFavorites(old=>{const next=old.includes(asset.id)?old.filter(id=>id!==asset.id):[...old,asset.id];try{localStorage.setItem("skandi-dam-device-favorites",JSON.stringify(next))}catch(_){}return next})}
   function toggleSelected(asset,checked){setSelected(old=>checked?[...new Set([...old,asset.id])].slice(0,24):old.filter(id=>id!==asset.id))}
   async function showDetails(asset){const token=++detailGeneration.current;setEdit([asset]);setEditDraft(damEditDraft(asset));setDimensions(null);setUsage({loading:true});try{const r=await request("INVENTORY_ASSET_DETAILS",{assetId:asset.id});if(token!==detailGeneration.current)return;if(r.asset?.id!==asset.id)throw new Error("Asset details response did not match.");setUsage(r)}catch(e){if(token===detailGeneration.current)setUsage({error:e.message})}}
-  function showBulk(){detailGeneration.current++;setUsage(null);const list=assets.filter(a=>selected.includes(a.id));if(!list.length)return;setEdit(list);setEditDraft({...damEditDraft(list[0]),tags:"",category:"",altText:"",caption:"",credit:"",move:false});setDimensions(null)}
+  function showBulk(){detailGeneration.current++;setUsage(null);const list=assets.filter(a=>selected.includes(a.id));if(!list.length)return;if(list.length===1){void showDetails(list[0]);return;}setEdit(list);setEditDraft({...damEditDraft(list[0]),tags:"",category:"",altText:"",caption:"",credit:"",move:false});setDimensions(null)}
   function updateEdit(key,value){setEditDraft(old=>({...old,[key]:value}))}
   async function saveDetails(){
     if(!edit?.length||!canWrite)return;
