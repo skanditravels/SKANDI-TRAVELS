@@ -1347,13 +1347,14 @@ function MediaPlacementInspector({record,media}){
     })}</div>
   </details>`;
 }
-function RecordAssets({record,media,setDraft,setBusy,setToast}){
-  const [role,setRole]=useState("GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
+function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
+  const [role,setRole]=useState(onlyFids?"FIDS_LOGO":"GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
   const [progress,setProgress]=useState(""),[results,setResults]=useState([]),[picker,setPicker]=useState(null);
-  const roles=record.entityType==="AIRLINE"?[...ENTRY_IMAGE_ROLES,"FIDS_LOGO",...(record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])]:ENTRY_IMAGE_ROLES;
+  const roles=onlyFids?["FIDS_LOGO"]:record.entityType==="AIRLINE"?[...ENTRY_IMAGE_ROLES,"FIDS_LOGO",...(record.details?.publicDisplay?.mode==="COMBINED"?["COMBINED_LOGO","COMBINED_THUMBNAIL"]:[])]:ENTRY_IMAGE_ROLES;
   const rank=["LOGO","FIDS_LOGO","THUMBNAIL","COMBINED_LOGO","COMBINED_THUMBNAIL",...ENTRY_IMAGE_ROLES.filter(role=>!["LOGO","THUMBNAIL"].includes(role)),"DOCUMENT","VIDEO","AUDIO"];
   const groups=new Map();
   media.forEach((item,index)=>{
+    if(onlyFids&&item.role!=="FIDS_LOGO")return;
     const key=item.mediaType!=="IMAGE"?item.mediaType:item.role==="ICON"?"THUMBNAIL":item.role;
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push({item,index});
@@ -1408,7 +1409,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast}){
     }finally{setProgress("");setBusy("")}
   }
   return html`<section className="ic-entry-media">
-    <div className="paneltitle"><span>${record.name||"Record"} assets</span></div>
+    <div className="paneltitle"><span>${onlyFids?"FIDS logo":(record.name||"Record")+" assets"}</span></div>
     <div className="formgrid three">
       <${Field} label="Placement" type="select" value=${role} onChange=${setRole} options=${roles.map(value=>({value,label:entryRoleLabel(value)}))} disabled=${Boolean(progress)}/>
       <label className="field">Files<input type="file" multiple disabled=${Boolean(progress)} accept=${Object.keys(BATCH_MIME).join(",")} onChange=${event=>{setFiles(Array.from(event.target.files||[]));event.target.value=""}}/><small>${files.length} selected</small></label>
@@ -2267,7 +2268,7 @@ function RecordEditor({bundle,languages,records,verificationFields={},publicatio
         <${Field} label="SEO Description" type="textarea" value=${currentLang.seoDescription} onChange=${v=>updateLocalizedSeo("seoDescription",v)}/>
       </div>
     </div>`:null}
-    ${tab==="fids"&&rec.entityType==="AIRLINE"?html`<${AirlineFidsPreview} record=${rec} media=${media}/><button type="button" className="btn" onClick=${()=>setTab("media")}>Manage FIDS logo in Media</button>`:null}
+    ${tab==="fids"&&rec.entityType==="AIRLINE"?html`<${AirlineFidsPreview} record=${rec} media=${media}/><button type="button" className="btn" onClick=${()=>setTab("media")}>All airline media</button><${RecordAssets} key="fids-assets" onlyFids=${true} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>`:null}
     ${tab==="media"?html`<div ...${point("media")}><${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/></div>`:null}
     ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-record edits may be recovered in this staff session if the saved bundle is unchanged. New records are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
     ${tab==="catalog"?html`<div className="formgrid three">
