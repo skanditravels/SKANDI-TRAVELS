@@ -1,5 +1,18 @@
 # SKANDI CLUB MY PROFILE — V12.1 REPAIR LOG
 
+## 2026-12-11 — My SKANDI account upgrade, phase 1
+
+The approved existing customer account is retained at /my-profile with #htmlMyProfile and the same Wix message contracts. The overview now has a departure countdown based on the booked date, a Travel Day state for active trips, an action center derived from the actual preparation requirements and actionable notifications, a tier/balance summary, and additional account shortcuts. Mobile has four direct workspace buttons plus the existing complete section selector. Desktop retains its side navigation. No sample data or invented membership levels are rendered.
+
+Booking access: direct booking ownership is unchanged. A guest booking must have no assigned member owner, the current Wix account must report a verified login email matching the recorded booking contact email, and the member-specific link must have Verified status and a valid verification timestamp. Surname and booking reference alone no longer authorize access. Revoked/unverified links or a booking assigned to a different member cannot grant access. The same rule applies to account lists, Travel Info, provider servicing and document authorization in this core. Existing approved direct-owner behavior remains. Read-only production inspection confirmed no existing booking links; two booking rows are unassigned, one has a contact email. Bookings without a verified matching contact require Support; no rows were changed. Companion invitations and granular delegated permissions are not implemented.
+
+Performance: batch linked booking lookups and authorized document requests, with bounded per-booking fallback and explicit partial state. Optional notification, payment metadata, wallet and draft errors no longer masquerade as empty results. The full bootstrap remains for now; true on-demand section loading is a later phase. The next trip provider preview remains nonblocking. Refreshed account data removes inaccessible cached trip detail. Existing supplier, payment and loyalty contracts are preserved.
+
+Deployment: publish the complete src/backend/SKANDI_CORE/customerProfile.js after the normal main build; the current universal receiver delivers the HTML/CSS/JS. No page controller, masterPage, Supabase migration or receiver replacement is needed. Verify a real signed-in owner, a verified guest contact, rejected mismatched email, revoked link, navigation on desktop/mobile, actual supplier actions and document access in Wix Preview. Wix email verification reporting must be confirmed live; fail closed if it is not available. Other languages retain the current English account UI pending localization.
+
+Next phases: lightweight section-specific bootstrap, enhanced trip workspace and document center, Collection entitlements and verified travel-day information, Club/traveler/wallet refinements, delegated access invitations, Store orders, preferences/security center, digital wallet and full translations. Do not add unsupported provider capabilities or new data ownership.
+
+
 > Current document: `skandi-embeds/my-profile/README.md`. Original reference: `HTML_REF/skandi/SKANDI Club My Profile.md`.
 
 ## My SKANDI account and trip view
