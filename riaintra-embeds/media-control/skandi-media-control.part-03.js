@@ -8,9 +8,10 @@ const asArray = value => Array.isArray(value) ? value : [];
 const PAGE_SIZE = 24;
 const media = {
   assets: [], locations: new Map(), selected: new Set(), query: "", location: "", type: "", access: "",
-  sort: "recent", libraryPage: 0, pickerPage: 0, pickerLocation: "", pickerQuery: "", target: "",
+  sort: "recent", collection:"", orientation:"", scope:"", favorites:new Set(), libraryPage: 0, pickerPage: 0, pickerLocation: "", pickerQuery: "", target: "",
   roots: [], canWrite: false, legacy: false, cycle: 0, loaded: false, loading: false, error: "", notice: "", busy: false
 };
+try { media.favorites = new Set(JSON.parse(localStorage.getItem("skandi-dam-device-favorites")||"[]")); } catch (_) {}
 const requests = new Map();
 let serial = 0, pickerTrigger, detailTrigger;
 
@@ -138,6 +139,7 @@ function folderOptions(picked, selection = false) {
   return `<option value="">${selection ? "Choose a folder" : "All folders"}</option>` +
     options.map(([key,parts]) => `<option value="${esc(key)}" ${key === picked ? "selected" : ""}>${esc(pathLabel(parts))}</option>`).join("");
 }
+function damSearchText(v){return String(v??"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()}
 function filteredAssets(picker) {
   const query = (picker ? media.pickerQuery : media.query).trim().toLowerCase();
   const path = media.locations.get(picker ? media.pickerLocation : media.location) || [];
@@ -145,8 +147,9 @@ function filteredAssets(picker) {
     if (picker && !usable(a)) return false;
     if (!picker && ((media.type && a.type !== media.type) || (media.access && a.visibility !== media.access))) return false;
     if (!path.every((part,i) => a.location[i] === part)) return false;
-    return !query || [a.name, a.originalName, a.assetCode, a.mimeType, pathLabel(a.location), a.category,
-      a.brand, a.system, ...asArray(a.tags)].join(" ").toLowerCase().includes(query);
+    if(!picker&&((media.collection&&!asArray(a.collections||[a.libraryRoot]).includes(media.collection))||(media.orientation&&a.orientation!==media.orientation)||(media.scope==="favorites"&&!media.favorites.has(a.assetId))||(media.scope==="untagged"&&asArray(a.tags).length)||(media.scope==="duplicates"&&!a.isKnownDuplicate)))return false;
+    const hay=damSearchText([a.name,a.originalName,a.assetCode,a.mimeType,pathLabel(a.location),a.category,a.brand,a.system,a.altText,a.caption,...asArray(a.tags),...asArray(a.collections)].join(" "));
+    return damSearchText(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term));
   });
   return filtered.sort((a,b) => !picker && media.sort === "recent" ?
     String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || byName(a,b) : byName(a,b));
@@ -165,6 +168,7 @@ function mediaCard(a, picker) {
         `<div class="sk-media-card-location" title="${path}">${esc(shortPath(a.location))}</div>`}
       <div class="sk-media-card-meta">${a.public ? "Public" : "Private"} · ${esc(a.type.toLowerCase())}${a.size ? ` · ${bytes(a.size)}` : ""}</div>
       <div class="sk-media-card-actions">
+        <button type="button" class="btn" aria-pressed="${media.favorites.has(a.assetId)}" data-sk-media-favorite="${id}" aria-label="Toggle device favorite">${media.favorites.has(a.assetId)?"★":"☆"}</button>
         <button type="button" class="btn" data-sk-media-preview="${id}" aria-label="Preview ${name}">Preview</button>
         ${picker ? `<button type="button" class="btn primary" data-sk-media-use="${id}">Use image</button>` :
           media.canWrite ? `<button type="button" class="btn" data-sk-media-edit="${id}" ${a.updatedAt ? "" : "disabled"} aria-label="Organize ${name}">Organize</button>` : ""}
@@ -205,6 +209,7 @@ function renderViews() {
   const main = find("[data-sk-media-folder]"), picker = $("skMediaBucketFilter");
   if (main) main.innerHTML = folderOptions(media.location);
   if (picker) picker.innerHTML = folderOptions(media.pickerLocation);
+  const collection=find("[data-sk-dam-collection]");if(collection){const options=[...new Set(media.assets.flatMap(a=>asArray(a.collections||[a.libraryRoot])).filter(Boolean))].sort();collection.innerHTML='<option value="">All collections</option>'+options.map(v=>`<option value="${esc(v)}" ${v===media.collection?"selected":""}>${esc(v)}</option>`).join("");}
   renderPage(false);
   if ($("skMediaPicker").open) renderPage(true);
   renderSelection();
@@ -305,14 +310,17 @@ function openOrganize(trigger, list) {
   if (!media.canWrite || !list.length) return;
   const single = list.length === 1 ? list[0] : null;
   const place = single ? pathKey(single.location) : media.location;
-  openDetail(trigger, single ? "Rename or move asset" : `Move ${list.length} assets`, `<form><fieldset>
+  openDetail(trigger, single ? "Asset details & metadata" : `Edit ${list.length} assets`, `<form><fieldset>
     ${single ? `<label>Display name<input name="displayName" maxlength="300" required value="${esc(single.name)}"></label>
       <p class="sk-media-note">${esc(pathLabel(single.location))}</p>` : ""}
-    ${destinationFields(place,!!single)}
+    ${single ? `<label>Subject / category<input name="category" value="${esc(single.category||"")}"></label><label>Tags (comma separated)<input name="tags" value="${esc(asArray(single.tags).join(", "))}"></label><label>Alternative text<input name="altText" value="${esc(single.altText||"")}"></label><label>Caption<input name="caption" value="${esc(single.caption||"")}"></label><label>Credit (not permission)<input name="credit" value="${esc(single.credit||"")}"></label>${single.isImage&&single.url?`<img class="sk-media-preview-image" data-dam-measure src="${esc(single.url)}" alt=""><p data-dam-size></p>`:""}`:`<label>Subject / category (blank = unchanged)<input name="category"></label><label>Add tags (comma separated)<input name="tags"></label>`}
+    <p class="sk-media-note">Use collection:Name tags for additional virtual collections.</p>
+    ${destinationFields(place,true)}
     <p class="sk-media-note">Existing links to these files will still work.</p>
     <button type="submit" class="btn primary">${single ? "Save changes" : "Move selected"}</button>
   </fieldset></form>`);
   const form = detail().querySelector("form");
+  const measure=form.querySelector("[data-dam-measure]");if(measure){const show=()=>{form.querySelector("[data-dam-size]").textContent=measure.naturalWidth?`${measure.naturalWidth} × ${measure.naturalHeight} px`:"Dimensions unavailable";};measure.addEventListener("load",show);if(measure.complete)show();}
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (media.busy) return;
@@ -320,8 +328,10 @@ function openOrganize(trigger, list) {
       const location = readDestination(form);
       const displayName = single ? form.elements.displayName.value.trim() : undefined;
       if (single && !displayName) throw new Error("Enter a display name.");
-      if (!location && displayName === single?.name) throw new Error("Enter a new name or choose a destination.");
-      const assets = list.map(a => ({assetId: a.assetId, expectedUpdatedAt: a.updatedAt, ...(single ? {displayName} : {})}));
+      const tags=form.elements.tags.value.split(",").map(x=>x.trim()).filter(Boolean),category=form.elements.category.value.trim();
+      const image=form.querySelector("[data-dam-measure]");
+      const meta=single?{category,tags,altText:form.elements.altText.value,caption:form.elements.caption.value,credit:form.elements.credit.value,...(image?.naturalWidth&&image?.naturalHeight?{widthPx:image.naturalWidth,heightPx:image.naturalHeight}:{})}:{};
+      const assets = list.map(a => ({assetId: a.assetId, expectedUpdatedAt: a.updatedAt, ...(single ? {displayName,metadata:meta} : {metadata:{...(category?{category}:{}),...(tags.length?{tags:[...new Set([...asArray(a.tags),...tags])]}:{})}})}));
       setBusy(form,true);
       detailStatus("Saving…");
       const result = await request("MEDIA_CONTROL_ORGANIZE","MEDIA_CONTROL_ORGANIZED",{assets,location});
@@ -492,7 +502,10 @@ function mountLibrary() {
       <button class="btn primary" type="button" data-sk-media-upload="library" disabled>Upload files</button>
     </div>
     <div class="sk-media-filters">
-      <label>Folder<select class="input" data-sk-media-folder></select></label>
+      <label>Collection<select class="input" data-sk-dam-collection><option value="">All collections</option></select></label>
+      <label>Orientation<select class="input" data-sk-dam-orientation><option value="">Any orientation</option><option>Landscape</option><option>Portrait</option><option>Square</option><option>Unknown</option></select></label>
+      <label>Review<select class="input" data-sk-dam-scope><option value="">All assets</option><option value="favorites">Favorites (device)</option><option value="untagged">Untagged</option><option value="duplicates">Duplicate review</option></select></label>
+      <label>Folder (optional)<select class="input" data-sk-media-folder></select></label>
       <label>File type<select class="input" data-sk-media-type><option value="">All files</option><option value="IMAGE">Images</option>
         <option value="DOCUMENT">Documents</option><option value="VIDEO">Video</option><option value="AUDIO">Audio</option>
         <option value="FORM">Forms</option><option value="OTHER">Other</option></select></label>
@@ -555,6 +568,7 @@ document.addEventListener("click",event => {
   }
   if (data.skMediaChoose) openPicker(button);
   if (data.skMediaUpload) openUpload(button,data.skMediaUpload);
+  if(data.skMediaFavorite){const id=data.skMediaFavorite;if(media.favorites.has(id))media.favorites.delete(id);else media.favorites.add(id);try{localStorage.setItem("skandi-dam-device-favorites",JSON.stringify([...media.favorites]))}catch(_){}renderViews();}
   if (data.skMediaPreview) void previewAsset(button,assetById(data.skMediaPreview));
   if (data.skMediaEdit) openOrganize(button,[assetById(data.skMediaEdit)].filter(Boolean));
   if (data.skMediaUse) {
@@ -586,6 +600,7 @@ document.addEventListener("click",event => {
 },true);
 document.addEventListener("change",event => {
   const input = event.target;
+  for(const [selector,key] of [["[data-sk-dam-collection]","collection"],["[data-sk-dam-orientation]","orientation"],["[data-sk-dam-scope]","scope"]])if(input.matches(selector)){media[key]=input.value;media.libraryPage=0;renderPage(false);renderSelection();return;}
   if (input.matches("[data-sk-media-select]")) {
     setSelection(input,input.checked);
     renderSelection();
