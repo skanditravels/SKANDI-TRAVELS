@@ -39,3 +39,13 @@ export function validateInventoryActivation(record,previous={},states={},today=n
  }
  if(record.entityType==="FLIGHT"&&record.details?.originAirportId===record.details?.destinationAirportId)throw new Error("Choose different departure and arrival airports.");
 }
+
+export function applyInternalLifecycle(record,previous){
+ const kind=inventoryCategoryCapabilities(record.entityType).purpose;
+ if(!["REFERENCE","SUPPLIER","SCHEDULE"].includes(kind))return record;
+ const status=record.status||"DRAFT";
+ const sameLegacyStatus=previous&&previous.status===status;
+ const active=status==="PUBLISHED"?record.active!==false:
+  (["DRAFT","REVIEW"].includes(status)&&sameLegacyStatus?previous.active!==false:false);
+ return {...record,active,customerVisible:false};
+}
