@@ -885,8 +885,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "759ddf91d5307a7986f76c1d317d68d8d484a536f54238499b65b5613f6980e8",
-      "bytes": 663712
+      "sha256": "ea89981668e57134e217686e1a1a98e9f91c97ee44d9255bcc21ff3170b7f659",
+      "bytes": 667106
     },
     {
       "key": "transfers",
@@ -2644,8 +2644,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "2c52ccc7f3c0c7a95827e770f5b2c6a157effeb4dfe7e99181a200919362d1ed",
-      "bytes": 667014
+      "sha256": "10b8c19003eff0c3965461079ec561b942eab6baa817654e8fe74c478331196f",
+      "bytes": 679464
     },
     {
       "key": "uniformCenter",
@@ -4789,8 +4789,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flight-status/flight-status.receiver.html",
       "receiverFile": "skandi-embeds/flight-status/flight-status.receiver.html",
-      "sha256": "068679901b50d88735668b99c5ae61cc2da8adbaa36ee9b479f83d3954e7de1a",
-      "bytes": 376007
+      "sha256": "87fcdb0714a510bce200d8f1ced49a009ef9bfb5977d7a099daa9d1a5d4430ee",
+      "bytes": 378187
     }
   ],
   "globalComponents": {
