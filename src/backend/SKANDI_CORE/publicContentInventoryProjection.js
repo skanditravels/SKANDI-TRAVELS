@@ -644,7 +644,7 @@ export async function getPublishedAirlineBrandsCore() {
         const brand = referenceInventoryBrand(row);
         const color = clean(row.inventory_details?.primaryColor || row.primaryColor, 12);
         const apiLogo=brandfetchLogoUrl(obj(structured(row.inventory_details, {})).website);
-        if (/^[A-Z0-9]{2}$/.test(code) && (brand.logoUrl || apiLogo) && !brands.has(code)) {
+        if (/^[A-Z0-9]{2}$/.test(code) && (brand.fidsLogoUrl || brand.logoUrl || apiLogo) && !brands.has(code)) {
           brands.set(code, { ...brand, brandfetchLogoUrl:apiLogo, color: /^#[0-9a-f]{6}$/i.test(color) ? color : "" });
         }
       }
