@@ -339,6 +339,8 @@ async function applyAirlineBranding(items = []) {
     const operatingAirlineLogoUrl = operatingBrand?.logoUrl || text(item?.operatingAirlineLogoUrl, 3000);
     return {
       ...item,
+      ...(marketingBrand?.fidsLogoUrl ? { airlineFidsLogoUrl: marketingBrand.fidsLogoUrl } : {}),
+      ...(operatingBrand?.fidsLogoUrl ? { operatingAirlineFidsLogoUrl: operatingBrand.fidsLogoUrl } : {}),
       ...(marketingBrand?.brandfetchLogoUrl ? { airlineBrandfetchLogoUrl: marketingBrand.brandfetchLogoUrl } : {}),
       ...(operatingBrand?.brandfetchLogoUrl ? { operatingAirlineBrandfetchLogoUrl: operatingBrand.brandfetchLogoUrl } : {}),
       ...(airlineLogoUrl ? { airlineLogoUrl } : {}),
