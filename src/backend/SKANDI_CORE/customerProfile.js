@@ -325,14 +325,23 @@ function bookingView(row, components = []) {
     summary: clean(payload.summary || payload.selectedOffer?.summary || "", 600)
   };
 }
-async function bookingsFor(profile, rows) {
+// Only a confirmed link to an unowned guest booking with the verified login email grants access.
+// A passenger surname alone is not authorization, and a link cannot override an assigned owner.
+function validBookingLink(link) {
+  return upper(link?.status,40)==="VERIFIED" && Number.isFinite(Date.parse(link?.verified_at)) && isUuid(link?.booking_id);
+}
+function verifiedGuestContact(context,booking) {
+  const email=lower(context?.email,254);
+  return !clean(booking?.customer_member_id,180) && context?.emailVerified===true && !!email && email===lower(booking?.customer_email,254);
+}
+async function bookingsFor(profile, rows, context) {
   const direct = await select("altea_bookings", { select: "*", customer_member_id: qeq(profile.member_id), order: "departure_date.asc,created_at.desc", limit: "500" });
   const ids = new Set(direct.map(row => row.id));
-  const linkedIds = rows.links.map(link => link.booking_id).filter(isUuid);
+  const linkedIds = [...new Set(rows.links.filter(validBookingLink).map(link=>link.booking_id))];
   for (const id of linkedIds) {
     if (ids.has(id)) continue;
     const found = (await select("altea_bookings", { select: "*", id: qeq(id), limit: "1" }))[0];
-    if (found) { direct.push(found); ids.add(id); }
+    if (found && verifiedGuestContact(context,found)) { direct.push(found); ids.add(id); }
   }
   const components = direct.length ? await select("altea_booking_components", { select: "*", booking_id: `in.(${direct.map(row => row.id).join(",")})`, order: "created_at.asc", limit: "2000" }).catch(async () => {
     const out=[]; for (const row of direct.slice(0,100)) out.push(...await select("altea_booking_components",{select:"*",booking_id:qeq(row.id),order:"created_at.asc",limit:"100"})); return out;
@@ -387,14 +396,14 @@ export async function hasUpcomingCustomerTripCore(context) {
   };
   const [direct,links] = await Promise.all([
     select("altea_bookings", {...tripQuery, customer_member_id:qeq(profile.member_id)}),
-    select("customer_profiles_booking_links", {select:"booking_id", member_id:qeq(profile.member_id), limit:"100"})
+    select("customer_profiles_booking_links", {select:"booking_id,status,verified_at", member_id:qeq(profile.member_id), limit:"100"})
   ]);
   const stillScheduled = row => !CLOSED_BOOKING_STATES.has(upper(row.status,60));
   if (direct.some(stillScheduled)) return { hasTrip: true };
-  const ids = [...new Set(links.map(link=>link.booking_id).filter(isUuid))];
+  const ids = [...new Set(links.filter(validBookingLink).map(link=>link.booking_id))];
   if (!ids.length) return { hasTrip: false };
-  const linked = await select("altea_bookings", {...tripQuery, id:"in.("+ids.join(",")+")"});
-  return { hasTrip: linked.some(stillScheduled) };
+  const linked = await select("altea_bookings", {...tripQuery, select:"status,departure_date,customer_member_id,customer_email", id:"in.("+ids.join(",")+")"});
+  return { hasTrip: linked.some(row=>stillScheduled(row)&&verifiedGuestContact(context,row)) };
 }
 
 export async function getCustomerProfileBootstrapCore(context, input = {}) {
@@ -407,7 +416,7 @@ export async function getCustomerProfileBootstrapCore(context, input = {}) {
     references(),
     listCustomerBookingCartsCore(requireContext(context), { limit: 100 }).catch(() => ({ carts: [] }))
   ]);
-  const bookings = await bookingsFor(profile, rows);
+  const bookings = await bookingsFor(profile, rows, context);
   const documents = await bookingDocuments(bookings, rows.profileDocs);
   const trips = tripBuckets(bookings, new Date().toISOString().slice(0, 10));
   return {
@@ -574,7 +583,7 @@ async function ownedBooking(context, input={}, {linkProfile=true}={}) {
   else if(ref) row=(await select("altea_bookings",{select:"*",booking_reference:qeq(ref),limit:"1"}))[0]||null;
   if(!row) throw fail("BOOKING_NOT_FOUND","The booking could not be found.",404);
   let owned=row.customer_member_id===profile.member_id;
-  if(!owned) owned=Boolean((await select("customer_profiles_booking_links",{select:"id",member_id:qeq(profile.member_id),booking_id:qeq(row.id),limit:"1"}))[0]);
+  if(!owned&&verifiedGuestContact(context,row)) owned=(await select("customer_profiles_booking_links",{select:"booking_id,status,verified_at",member_id:qeq(profile.member_id),booking_id:qeq(row.id),limit:"10"})).some(validBookingLink);
   if(!owned) throw fail("BOOKING_NOT_FOUND","The booking could not be found.",404);
   return {profile,row};
 }
@@ -606,13 +615,14 @@ export async function linkCustomerBookingCore(context, input = {}) {
   let booking = (await select("altea_bookings", { select: "*", booking_reference: qeq(reference), limit: "1" }))[0] || null;
   if (!booking) booking = (await select("altea_bookings", { select: "*", pnr_locator: qeq(reference), limit: "1" }))[0] || null;
   if (!booking) booking = (await select("altea_bookings", { select: "*", supplier_booking_reference: qeq(reference), limit: "1" }))[0] || null;
-  if (!booking) throw fail("BOOKING_NOT_FOUND", "We could not find a booking with that reference.", 404);
+  if (!booking || (booking.customer_member_id!==profile.member_id && !verifiedGuestContact(context,booking))) throw fail("BOOKING_NOT_FOUND", "We could not verify this booking for your account. Sign in with the verified booking contact email or contact SKANDI Support.", 404);
   const passengers = await select("altea_passengers", { select: "id,last_name,supplier_passenger_id", booking_id: qeq(booking.id), limit: "100" });
   const passenger = passengers.find(row => lower(row.last_name, 160) === surname) || null;
-  if (!passenger) throw fail("BOOKING_VERIFICATION_FAILED", "The booking reference and traveler surname do not match.", 403);
+  if (!passenger) throw fail("BOOKING_NOT_FOUND", "We could not verify this booking for your account. Sign in with the verified booking contact email or contact SKANDI Support.", 404);
   const existing = (await select("customer_profiles_booking_links", { select: "*", member_id: qeq(profile.member_id), booking_id: qeq(booking.id), limit: "1" }))[0] || null;
+  if (existing && !validBookingLink(existing)) throw fail("BOOKING_LINK_REVIEW_REQUIRED","This booking link requires review. Contact SKANDI Support.",409);
   if (!existing) {
-    await insert("customer_profiles_booking_links", {
+    const saved=await insert("customer_profiles_booking_links", {
       member_id: profile.member_id,
       booking_reference: booking.booking_reference || reference,
       last_name: clean(input.lastName || input.surname, 160),
@@ -621,8 +631,9 @@ export async function linkCustomerBookingCore(context, input = {}) {
       booking_id: booking.id,
       link_source: "MY_PROFILE",
       verified_at: now(),
-      payload: { customerProfileId: profile.id, passengerId: passenger.id, source: "MY_PROFILE", isLoyaltyMember: profile.is_loyalty_member === true, clubNumber: profile.club_number ? String(profile.club_number) : "" }
+      payload: { customerProfileId: profile.id, passengerId: passenger.id, source: "MY_PROFILE", verificationMethod:"VERIFIED_BOOKING_CONTACT", isLoyaltyMember: profile.is_loyalty_member === true, clubNumber: profile.club_number ? String(profile.club_number) : "" }
     });
+    if(!saved||!validBookingLink(saved))throw fail("BOOKING_LINK_NOT_CONFIRMED","The booking link could not be confirmed. Please refresh and try again.",409);
   }
   return { ok: true, linked: true, booking: bookingView(booking, []), alreadyLinked: Boolean(existing) };
 }
@@ -691,8 +702,8 @@ export async function getCustomerTravelInfoCore(context,input={}) {
   if(!bookingId) {
     const profile=await resolveProfile(context,{create:false,link:false});
     if(!profile?.member_id)return {ok:true,trips:[]};
-    const links=await select("customer_profiles_booking_links",{select:"booking_id",member_id:qeq(profile.member_id),limit:"500"});
-    const buckets=tripBuckets(await bookingsFor(profile,{links}),new Date().toISOString().slice(0,10));
+    const links=await select("customer_profiles_booking_links",{select:"booking_id,status,verified_at",member_id:qeq(profile.member_id),limit:"500"});
+    const buckets=tripBuckets(await bookingsFor(profile,{links},context),new Date().toISOString().slice(0,10));
     return {ok:true,trips:[...buckets.active,...buckets.upcoming].slice(0,50).map(travelInfoTripSummary)};
   }
   if(!isUuid(bookingId))throw fail("BOOKING_NOT_FOUND","The booking could not be found.",404);
