@@ -14,7 +14,25 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
   const passwordLabel = passwordFieldGroup?.querySelector('label[for="login-password"]');
   const formSubtitle = cardWrap?.querySelector(".login-intro");
 
-  const clock = document.getElementById("clock");
+  const credentials = document.getElementById("credentials-fields");
+  const verification = document.getElementById("verification-fields");
+  const otpInput = document.getElementById("login-otp");
+  const authTitle = document.getElementById("auth-title");
+  const authStage = document.getElementById("auth-stage");
+  const deviceChoice = document.getElementById("device-choice");
+  const trustDevice = document.getElementById("trust-device");
+  const legacyTrustNote = document.getElementById("legacy-trust-note");
+  const newCode = document.getElementById("request-new-code");
+  const accountHelp = document.getElementById("account-help");
+  const recovery = document.getElementById("recovery-panel");
+  let trustSupported = false;
+  let requestedTrust = false;
+  let requestTimer = null;
+  let busy = false;
+  let initialized = false;
+  let timedOut = false;
+  const activeField = () => authStep === "OTP" ? otpInput : passwordInput;
+  document.getElementById("copyright-year").textContent = String(new Date().getFullYear());
   const appMain = document.getElementById("app-main");
   const pullIndicator = document.getElementById("pull-refresh");
   const pullLabel = document.getElementById("pull-refresh-label");
@@ -74,100 +92,76 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
   function setAuthStep(step, maskedEmail = "") {
     authStep = step;
     setError("");
-
-    if (step === "CREDENTIALS") {
-      verifiedSkId = "";
-      usernameInput.disabled = false;
-
-      if (passwordFieldGroup) passwordFieldGroup.style.display = "";
-      if (passwordLabel) passwordLabel.textContent = "Password";
-      if (passwordVisibilityBtn) {
-        passwordVisibilityBtn.style.display = "";
-        passwordVisibilityBtn.textContent = "Show";
-        passwordVisibilityBtn.setAttribute("aria-pressed", "false");
-      }
-
-      passwordInput.type = "password";
-      passwordInput.inputMode = "text";
-      passwordInput.autocomplete = "current-password";
-      passwordInput.maxLength = 256;
-      passwordInput.placeholder = "Enter your password";
-      passwordInput.value = "";
-
-      if (formSubtitle) {
-        formSubtitle.textContent = "Sign in with your SK-ID and password to access RIAINTRA.";
-      }
-      loginBtn.textContent = "Sign in to RIAINTRA";
-
-      if (forgotBtn) {
-        forgotBtn.style.display = "";
-        forgotBtn.textContent = "Forgot your password?";
-      }
-      setNotice("");
-    } else if (step === "OTP") {
-      usernameInput.disabled = true;
-
-      if (passwordFieldGroup) passwordFieldGroup.style.display = "";
-      if (passwordLabel) passwordLabel.textContent = "Verification Code";
-      if (passwordVisibilityBtn) passwordVisibilityBtn.style.display = "none";
-
-      passwordInput.type = "text";
-      passwordInput.inputMode = "numeric";
-      passwordInput.autocomplete = "one-time-code";
-      passwordInput.maxLength = 6;
-      passwordInput.placeholder = "Enter 6-digit code";
-      passwordInput.value = "";
-
-      if (formSubtitle) {
-        formSubtitle.textContent = "New or expired device detected. Verify your identity to trust this device for 30 days.";
-      }
-      loginBtn.textContent = "Verify & Trust Device";
-
-      if (forgotBtn) {
-        forgotBtn.style.display = "";
-        forgotBtn.textContent = "Use a different SK-ID";
-      }
-
-      setNotice(
-        maskedEmail
-          ? `A verification code was requested for ${maskedEmail}. Check your inbox. This device can be remembered for 30 days.`
-          : "A verification code was requested for your registered email. Check your inbox. This device can be remembered for 30 days."
-      );
-      if (!mobileView.matches) setTimeout(() => passwordInput.focus(), 60);
-    }
+    setNotice("");
+    const otp = step === "OTP";
+    credentials.hidden = otp;
+    verification.hidden = !otp;
+    usernameInput.disabled = otp;
+    passwordInput.disabled = otp;
+    passwordInput.value = "";
+    passwordInput.type = "password";
+    passwordVisibilityBtn.textContent = "Show";
+    passwordVisibilityBtn.setAttribute("aria-pressed","false");
+    otpInput.disabled = !otp;
+    otpInput.value = "";
+    authTitle.textContent = otp ? "Verify your identity" : "Sign in to RIAINTRA";
+    authStage.textContent = otp ? "SKANDI GROUP / VERIFICATION" : "SKANDI GROUP / IDENTITY";
+    formSubtitle.textContent = otp ? "Enter the security code requested for your registered email." : "Use your SKANDI Group credentials.";
+    forgotBtn.textContent = otp ? "Use another SK-ID" : "Forgot your password?";
+    newCode.hidden = !otp;
+    deviceChoice.hidden = !trustSupported;
+    legacyTrustNote.hidden = trustSupported || !initialized;
+    document.getElementById("masked-email").textContent = maskedEmail || "Your registered email";
+    document.getElementById("trust-summary").textContent = !trustSupported ? "The current service may remember this device." : requestedTrust ? "This private device will be remembered for 30 days after verification." : "This device will not be remembered.";
+    if (!otp) verifiedSkId = "";
+    setBusy(false);
   }
 
   function setBusy(isBusy, text) {
-    const busy = Boolean(isBusy);
-    loginBtn.disabled = busy;
-    loginBtn.style.opacity = busy ? ".6" : "1";
-    loginBtn.textContent = busy
-      ? (text || "Checking...")
-      : (authStep === "OTP" ? "Verify & Trust Device" : "Sign in to RIAINTRA");
+    busy = Boolean(isBusy);
+    const locked = busy || timedOut || !initialized;
+    loginBtn.disabled = locked;
+    loginBtn.textContent = timedOut ? "Refresh required" : busy ? (text || "Checking…") : authStep === "OTP" ? "Verify identity" : "Sign in";
     loginBtn.setAttribute("aria-busy", String(busy));
-
-    usernameInput.disabled = busy || authStep === "OTP";
-    passwordInput.disabled = busy;
-    if (forgotBtn) forgotBtn.disabled = busy;
-    if (passwordVisibilityBtn) passwordVisibilityBtn.disabled = busy;
+    usernameInput.disabled = locked || authStep === "OTP";
+    passwordInput.disabled = locked || authStep === "OTP";
+    otpInput.disabled = locked || authStep !== "OTP";
+    trustDevice.disabled = locked;
+    forgotBtn.disabled = locked;
+    newCode.disabled = locked;
+    accountHelp.disabled = locked;
+    passwordVisibilityBtn.disabled = locked;
   }
 
+  function beginRequest(action, type, payload, label) {
+    activeRequestId = createRequestId(action);
+    setBusy(true,label);
+    post(type,payload,activeRequestId);
+    const id = activeRequestId;
+    clearTimeout(requestTimer);
+    // A timed-out authentication may still finish in the parent. Do not start another request.
+    requestTimer = setTimeout(() => {
+      if (activeRequestId !== id) return;
+      timedOut = true;
+      setBusy(false);
+      setNotice("");
+      setError("The sign-in service has not responded. Refresh the page before trying again.");
+    }, action === "reset" ? 120000 : 35000);
+  }
+  function finishRequest() {
+    clearTimeout(requestTimer);
+    requestTimer = null;
+    activeRequestId = "";
+    timedOut = false;
+  }
   function showLoginCard() {
     cardWrap.style.display = "flex";
-    if (!mobileView.matches) {
-      setTimeout(() => (authStep === "OTP" ? passwordInput : usernameInput).focus(), 80);
-    }
-  }
-
-  function updateClock() {
-    const now = new Date();
-    clock.textContent = "LOCAL TIME · " + now.toLocaleDateString() + " · " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
 
   function ensureFocusedInputVisible() {
     if (!mobileView.matches) return;
     const focused = document.activeElement;
-    if (focused !== usernameInput && focused !== passwordInput) return;
+    if (![usernameInput,passwordInput,otpInput].includes(focused)) return;
     const viewport = appMain.getBoundingClientRect();
     const field = focused.getBoundingClientRect();
     const bottomLimit = viewport.bottom - 20;
@@ -212,7 +206,8 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
   }
 
   function refreshSession() {
-    if (!mobileView.matches || refreshing || loginBtn.disabled || activeRequestId) return;
+    if (timedOut) { window.location.reload(); return; }
+    if (refreshing || busy || activeRequestId || authStep !== "CREDENTIALS") return;
     resetPull();
     refreshing = true;
     refreshButton.disabled = true;
@@ -240,7 +235,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
     touchStartY = point.clientY;
     pullEligible = appMain.scrollTop <= 1 && !refreshing && !loginBtn.disabled &&
       !activeRequestId && !touchIsOnControl(event.target) &&
-      document.activeElement !== usernameInput && document.activeElement !== passwordInput;
+      document.activeElement !== usernameInput && document.activeElement !== passwordInput && document.activeElement !== otpInput && authStep === "CREDENTIALS";
   }, { passive: true });
 
   appMain.addEventListener("touchmove", function(event) {
@@ -279,7 +274,7 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
   window.addEventListener("resize", syncMobileViewport, { passive: true });
   if (window.visualViewport) window.visualViewport.addEventListener("resize", syncMobileViewport, { passive: true });
   if (mobileView.addEventListener) mobileView.addEventListener("change", syncMobileViewport);
-  for (const field of [usernameInput, passwordInput]) {
+  for (const field of [usernameInput, passwordInput, otpInput]) {
     field.addEventListener("focus", function() {
       window.setTimeout(ensureFocusedInputVisible, 250);
     });
@@ -328,78 +323,59 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
     event.target.value = cleanSkId(event.target.value);
   });
 
-  passwordInput.addEventListener("input", function(event) {
-    if (authStep === "OTP") {
-      event.target.value = String(event.target.value || "").replace(/\D/g, "").slice(0, 6);
-    }
+  otpInput.addEventListener("input", event => {
+    event.target.value = String(event.target.value || "").replace(/\D/g,"").slice(0,6);
+    otpInput.removeAttribute("aria-invalid");
   });
-
-  if (forgotBtn) {
-    forgotBtn.addEventListener("click", function(event) {
-      event.preventDefault();
-      finishRefresh();
-      setError("");
-
-      // In Step 2 (OTP), reset back to SK-ID + Password screen
-      if (authStep === "OTP") {
-        activeRequestId = "";
-        setAuthStep("CREDENTIALS");
-        if (!mobileView.matches) usernameInput.focus();
-        return;
-      }
-
-      // In Step 1 (Credentials), trigger Wix password reset
-      setNotice("Opening password reset...");
-      setBusy(true, "Please wait...");
-      activeRequestId = createRequestId("reset");
-      post("STAFF_FORGOT_PASSWORD", {}, activeRequestId);
-    });
+  usernameInput.addEventListener("input",()=>usernameInput.removeAttribute("aria-invalid"));
+  passwordInput.addEventListener("input",()=>passwordInput.removeAttribute("aria-invalid"));
+  function resetPassword() {
+    if (busy || timedOut || !initialized) return;
+    recovery.hidden = true;
+    loginForm.hidden = false;
+    setAuthStep("CREDENTIALS");
+    setNotice("Opening password reset…");
+    beginRequest("reset","STAFF_FORGOT_PASSWORD",{},"Opening…");
   }
-
-  loginForm.addEventListener("submit", function(event) {
-    event.preventDefault();
-    finishRefresh();
-    setError("");
-
-    if (authStep === "CREDENTIALS") {
-      const skId = cleanSkId(usernameInput.value);
-      const password = String(passwordInput.value || "");
-      usernameInput.value = skId;
-
-      if (!isValidSkId(skId)) {
-        setError("Enter a valid SK-ID in the AA0000 format.");
-        showLoginCard();
-        usernameInput.focus();
-        return;
-      }
-
-      if (!password.trim()) {
-        setError("Enter your password.");
-        showLoginCard();
-        passwordInput.focus();
-        return;
-      }
-
-      setBusy(true, "Validating...");
-      setNotice("Validating SK-ID and device trust...");
-      activeRequestId = createRequestId("login");
-      post("STAFF_LOGIN_REQUEST", { skId, password }, activeRequestId);
-      return;
-    }
-
+  forgotBtn.addEventListener("click",()=> {
+    if (busy || timedOut) return;
     if (authStep === "OTP") {
-      const code = String(passwordInput.value || "").replace(/\D/g, "").slice(0, 6);
-      if (code.length !== 6) {
-        setError("Enter the 6-digit verification code sent to your email.");
-        showLoginCard();
-        passwordInput.focus();
-        return;
-      }
-
-      setBusy(true, "Verifying...");
-      setNotice("Verifying security code...");
-      activeRequestId = createRequestId("otp_verify");
-      post("STAFF_OTP_VERIFY", { skId: verifiedSkId, code }, activeRequestId);
+      setAuthStep("CREDENTIALS");usernameInput.value="";usernameInput.focus();
+    } else resetPassword();
+  });
+  newCode.addEventListener("click",()=> {
+    if (busy || timedOut) return;
+    setAuthStep("CREDENTIALS");
+    setNotice("Re-enter your password to request a new verification code.");
+    passwordInput.focus();
+  });
+  accountHelp.addEventListener("click",()=> {
+    if (busy || timedOut) return;
+    loginForm.hidden = true;
+    recovery.hidden = false;
+    document.getElementById("recovery-title").focus();
+  });
+  document.getElementById("recovery-reset").addEventListener("click",resetPassword);
+  document.getElementById("recovery-back").addEventListener("click",()=> {
+    recovery.hidden = true;loginForm.hidden = false;activeField().focus();
+  });
+  loginForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (busy || timedOut || !initialized || activeRequestId) return;
+    finishRefresh();setError("");setNotice("");
+    if (authStep === "CREDENTIALS") {
+      const skId = cleanSkId(usernameInput.value), password = String(passwordInput.value || "");
+      usernameInput.value = skId;
+      if (!isValidSkId(skId)) {setError("Enter a valid SK-ID: two letters followed by four digits.");usernameInput.setAttribute("aria-invalid","true");usernameInput.focus();return;}
+      if (!password.trim()) {setError("Enter your password.");passwordInput.setAttribute("aria-invalid","true");passwordInput.focus();return;}
+      requestedTrust = trustSupported && trustDevice.checked;
+      beginRequest("login","STAFF_LOGIN_REQUEST",{skId,password,trustDevice:requestedTrust},"Signing in…");
+      passwordInput.value = "";
+    } else {
+      const code = otpInput.value.replace(/\D/g,"").slice(0,6);
+      if (code.length!==6) {setError("Enter the six-digit verification code.");otpInput.setAttribute("aria-invalid","true");otpInput.focus();return;}
+      beginRequest("otp_verify","STAFF_OTP_VERIFY",{skId:verifiedSkId,code},"Verifying…");
+      otpInput.value = "";
     }
   });
 
@@ -418,6 +394,13 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
       return;
     }
 
+    if (data.type === "STAFF_LOGIN_NOTICE" && (!initialized || data.requestId === refreshRequestId)) {
+      initialized = true;
+      trustSupported = payload.deviceTrustChoice === true;
+      deviceChoice.hidden = !trustSupported;
+      legacyTrustNote.hidden = trustSupported;
+      setBusy(false);
+    }
     if (data.requestId && data.requestId !== activeRequestId && data.requestId !== refreshRequestId) return;
     if (!data.requestId && activeRequestId) return;
 
@@ -439,19 +422,25 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
       const submittedSkId = cleanSkId(usernameInput.value);
       if (!isValidSkId(submittedSkId) || (payload.skId && cleanSkId(payload.skId) !== submittedSkId)) return;
       showLoginCard();
-      setBusy(false);
-      activeRequestId = "";
+      finishRequest();
       verifiedSkId = submittedSkId;
       setAuthStep("OTP", payload.maskedEmail || "");
+      if (!mobileView.matches) otpInput.focus();
       return;
     }
 
     if (data.type === "STAFF_LOGIN_OK") {
       showLoginCard();
       setError("");
-      passwordInput.value = "";
+      finishRequest();
+      passwordInput.value = "";otpInput.value = "";
+      credentials.hidden = true;verification.hidden = true;
+      authTitle.textContent = "Access confirmed";
+      authStage.textContent = "SKANDI GROUP / WORKPLACE";
+      formSubtitle.textContent = "Opening your authorized workspace.";
       setNotice(payload.message || "Signed in. Opening RIAINTRA...");
-      setBusy(true, "Opening RIAINTRA...");
+      setBusy(true, "Opening RIAINTRA…");
+      requestTimer = setTimeout(()=>{timedOut=true;setBusy(false);setError("The workspace has not opened. Refresh the page to sign in again.");},20000);
       return;
     }
 
@@ -459,9 +448,9 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
       showLoginCard();
       setNotice("");
       setError(payload.message || "Login failed.");
+      finishRequest();
       setBusy(false);
-      activeRequestId = "";
-      if (!mobileView.matches) passwordInput.focus();
+      if (!mobileView.matches) activeField().focus();
       return;
     }
 
@@ -471,17 +460,15 @@ const SOURCE = "SKANDI_STAFF_LOGIN";
       const message = payload.message || "";
       const initialNotice = "Enter your SK-ID and password to sign in. Your session ends after 30 minutes of inactivity.";
       setNotice(message === "Secure staff login ready." || message === initialNotice ? "" : message);
+      finishRequest();
       setBusy(false);
-      activeRequestId = "";
       return;
     }
   });
-
-  updateClock();
-  setInterval(updateClock, 1000);
 
   setAuthStep("CREDENTIALS");
   setBusy(false);
   syncMobileViewport();
   post("MASTER_CONFIG_REQUEST", { context:"riaintra-login" });
   post("STAFF_LOGIN_READY", {});
+  setTimeout(()=>{if(!initialized){timedOut=true;setBusy(false);setError("The sign-in service is unavailable. Refresh the page to retry.");}},15000);
