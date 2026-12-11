@@ -498,7 +498,7 @@ test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch an
 });
 
 test('shared FIDS city/code formatter always includes known IATA and resolves ICAO through directory',t=>{
-  const {window}=setup(t,{});
-  const labels=window.eval('JSON.stringify([airportFids.placeLabel({iata:"ARN",airport:"Arlanda"},[{iata:"ARN",city:"Stockholm"}]),airportFids.placeLabel({iata:"LHR",city:"London"}),airportFids.placeLabel({icao:"KJFK"},[{iata:"JFK",icao:"KJFK",city:"New York"}]),airportFids.placeLabel({iata:"ZZZ",airport:"ZZZ"}),airportFids.placeLabel({iata:"CPH",city:"Copenhagen (CPH)"})])');
+  const {w}=setup(t,{});
+  const labels=w.eval('JSON.stringify([airportFids.placeLabel({iata:"ARN",airport:"Arlanda"},[{iata:"ARN",city:"Stockholm"}]),airportFids.placeLabel({iata:"LHR",city:"London"}),airportFids.placeLabel({icao:"KJFK"},[{iata:"JFK",icao:"KJFK",city:"New York"}]),airportFids.placeLabel({iata:"ZZZ",airport:"ZZZ"}),airportFids.placeLabel({iata:"CPH",city:"Copenhagen (CPH)"})])');
   assert.deepEqual(JSON.parse(labels),['STOCKHOLM/ARN','LONDON/LHR','NEW YORK/JFK','ZZZ','COPENHAGEN/CPH']);
 });
