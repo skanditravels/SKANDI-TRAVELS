@@ -39,3 +39,10 @@ The list resolves the same optional geographic levels as Explore. A property ret
 ## 2026-12-11 — Collection thumbnail branding
 
 Hotel list cards show a corner SVG only when the canonical destination DTO reports an active collection tier. Assets are supplied by Master Page. No new receiver or component IDs; synchronize destinationContent.js and the normal generated embed build. Legacy tier labels do not confer badges.
+
+
+## 2026-12-11 — Destination and hotel journey
+
+Hotel discovery upgrade: public preview projection, exact provider accommodation identity, scoped browsing and existing booking handoff, catalog facets, up to three comparison properties, retained criteria, photo gallery and share action, separate conditional dining, pools, facilities, location and policies. Existing component and receiver unchanged. Rates remain in the existing booking offer flow.
+
+The active split source supersedes historical HTML_REF presentation. No Supabase schema/data change or Wix publication is part of this source revision. Verify the live integration after publication.
