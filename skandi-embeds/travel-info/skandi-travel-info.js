@@ -222,7 +222,15 @@ function itemsFor(key){
 }
 function itemTitle(x){return formatTextValue(x?.displayGroup?.name??x?.name??x?.title??x?.shortName??x?.code??x?.iataCode??x?.iata)||"Untitled"}
 function itemSummary(x){return formatTextValue(x?.summary??x?.subtitle??x?.description??x?.excerpt??x?.body??x?.information??x?.city??x?.country??"")}
-function itemLogoUrl(x){return safeExternal(text(x?.logo||x?.logoIcon||x?.logoUrl||x?.logoIconUrl||""))}
+function itemLogoUrl(x){return safeExternal(text(x?.logo||x?.logoUrl||x?.logoIcon||x?.logoIconUrl||x?.logoLightUrl||x?.logoDarkUrl||""))}
+function themedInventoryLogo(x,fallback="",className=""){
+  const light=safeExternal(x?.logoLightUrl),dark=safeExternal(x?.logoDarkUrl);
+  const neutral=safeExternal(fallback)||itemLogoUrl(x);
+  const url=light||neutral||dark;
+  if(!url)return "";
+  const img=`<img${className?' class="'+esc(className)+'"':""} src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+  return dark?`<picture class="ti-themed-logo"><source media="(prefers-color-scheme: dark)" srcset="${esc(dark)}">${img}</picture>`:img;
+}
 function itemHeroUrl(x){return safeExternal(text(x?.heroImage||x?.heroImageUrl||x?.image||x?.image_url||x?.imageUrl||""))}
 function itemImage(x){return itemHeroUrl(x)||itemLogoUrl(x)}
 function directoryCode(x){return x?.displayGroup?.codes?.join(" / ")||itemCode(x)}
@@ -405,7 +413,7 @@ function renderDirectory(){
       ?`<h3 class="ti-airport-directory-city">${esc(airportDirectoryCity(item))}</h3>`:"";
     const airportCode=airportDirectory&&itemCode(item)
       ?`<span class="ti-airport-directory-code">${esc(itemCode(item))}</span>`:"";
-    return heading+`<button class="ti-guide-result" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}${airportCode}</strong>${meta||subtitle?`<small>${esc((meta||subtitle).slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
+    return heading+`<button class="ti-guide-result" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?(isLogo?themedInventoryLogo(item,url):`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`):icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}${airportCode}</strong>${meta||subtitle?`<small>${esc((meta||subtitle).slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
   }).join("");
   host.querySelectorAll("[data-directory-index]").forEach(button=>button.addEventListener("click",()=>openDetail(visible[Number(button.dataset.directoryIndex)],button)));
   if(remaining)$("tiLoadMore").textContent=t("Show more")+` (${Math.min(PAGE_SIZE,remaining)})`;
@@ -439,7 +447,7 @@ function buildSearchResults(query){
 function searchIconMarkup(entry){
   if(entry.kind==="utility")return icon(entry.utility.icon);
   const x=entry.item,url=displayImageUrl(x),isLogo=isLogoMedia(x,url);
-  return url?`<span class="ti-search-icon${isLogo?" ti-search-logo":""}"><img src="${esc(url)}" alt="" loading="lazy"></span>`:`<span class="ti-search-icon">${icon(x._library==="airports"?"pin":x._library==="airlines"?"aircraft":x._library==="hotels"?"hotel":"help")}</span>`
+  return url?`<span class="ti-search-icon${isLogo?" ti-search-logo":""}">${isLogo?themedInventoryLogo(x,url):`<img src="${esc(url)}" alt="" loading="lazy">`}</span>`:`<span class="ti-search-icon">${icon(x._library==="airports"?"pin":x._library==="airlines"?"aircraft":x._library==="hotels"?"hotel":"help")}</span>`
 }
 function renderSearchResults(){
   const list=buildSearchResults(STATE.searchQuery);STATE.searchCursor=Math.max(0,Math.min(STATE.searchCursor,list.length-1));
@@ -631,7 +639,7 @@ function guideHeaderHtml(x,{subtitle="",image=itemHeroUrl(x),logo="",showGuide=f
     path?`<button type="button" data-detail-path="${esc(path)}">${showGuide?"View hotel":"Open full guide"} ${icon("arrow")}</button>`:""
   ].filter(Boolean).join("");
   return `<header class="ti-guide-header${image?" has-image":""}">
-    <div class="ti-guide-header-copy">${logo?`<img class="ti-guide-logo" src="${esc(logo)}" alt="" referrerpolicy="no-referrer">`:""}
+    <div class="ti-guide-header-copy">${logo?themedInventoryLogo(x,logo,"ti-guide-logo"):""}
       <div><h1>${esc(itemTitle(x))}</h1>${subtitle?`<p>${esc(subtitle)}</p>`:""}</div>
       ${links?`<div class="ti-guide-links">${links}</div>`:""}
       ${guideLinkHtml(x)}
@@ -1566,6 +1574,8 @@ function tiFidsGroupFlights(items){
       displayFlightIata:physical||tiFlightToken(representative?.flightIata||representative?.flightIcao),
       displayAirlineIata:operatingAirlineIata||text(representative?.airlineIata).toUpperCase(),
       displayAirlineLogoUrl:safeExternal(operating?.operatingAirlineLogoUrl)||safeExternal(sameCarrier?.airlineLogoUrl),
+      displayAirlineLogoLightUrl:safeExternal(operating?.operatingAirlineLogoLightUrl)||safeExternal(sameCarrier?.airlineLogoLightUrl),
+      displayAirlineLogoDarkUrl:safeExternal(operating?.operatingAirlineLogoDarkUrl)||safeExternal(sameCarrier?.airlineLogoDarkUrl),
       displayAirlineFidsLogoUrl:safeExternal(rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row.operatingAirlineFidsLogoUrl)?.operatingAirlineFidsLogoUrl)||safeExternal(rows.find(row=>text(row?.airlineIata).toUpperCase()===operatingAirlineIata&&row.airlineFidsLogoUrl)?.airlineFidsLogoUrl),
       displayAirlineBrandfetchLogoUrl:safeExternal(rows.find(row=>text(row?.operatingAirlineIata).toUpperCase()===operatingAirlineIata&&row.operatingAirlineBrandfetchLogoUrl)?.operatingAirlineBrandfetchLogoUrl)||safeExternal(sameCarrier?.airlineBrandfetchLogoUrl),
       displayAirlineColor:operating?.operatingAirlineColor||sameCarrier?.airlineColor,
@@ -1649,7 +1659,7 @@ function tiFidsRowHtml(item,index,arrivals,entry,screen,extraClass=""){
   const status=tiAirportStatus(item,arrivals,entry.meta);
   const facility=arrivals?(screen?text(side.baggage).replace(/^BELT\s*/i,"")||"—":tiBelt(side.baggage)):(text(side.gate).toUpperCase()||"—");
   const cells={
-    airline:airportFids.carrier({code:airline,name:carrier,fidsLogo:safeExternal(item.displayAirlineFidsLogoUrl),apiLogo:safeExternal(item.displayAirlineBrandfetchLogoUrl),logo,fallbackLogo:TI_AIRLINE_LOGOS[airline],color:item.displayAirlineColor}),
+    airline:airportFids.carrier({code:airline,name:carrier,fidsLogo:safeExternal(item.displayAirlineFidsLogoUrl),apiLogo:safeExternal(item.displayAirlineBrandfetchLogoUrl),logo,logoLight:safeExternal(item.displayAirlineLogoLightUrl),logoDark:safeExternal(item.displayAirlineLogoDarkUrl),fallbackLogo:TI_AIRLINE_LOGOS[airline],color:item.displayAirlineColor}),
     flight:`<div class="fids-flight"><strong>${esc(flight)}</strong></div>`,
     codeshare:`<span class="fids-codeshare" data-ti-codeshare data-codeshares="${esc(codeshareData)}" data-codeshare-index="0" aria-label="${esc(codeshares.length?`Codeshares ${codeshares.map(tiFlightDisplay).join(", ")}`:"No codeshare")}"><span data-ti-codeshare-value>${esc(codeshareFirst)}</span>${codeshares.length>1&&!screen?`<span class="fids-codeshare-rotate" aria-hidden="true">↻</span>`:""}</span>`,
     time:`<div class="fids-time"><strong class="fids-time-main">${esc(tiScheduledFlightTime(side))}</strong></div>`,
@@ -2104,7 +2114,7 @@ function renderAirlineDetail(x){
   $("tiDetailMount").innerHTML=`<div class="ti-airline-guide">
     ${itemHeroUrl(x)?`<div class="ti-airline-hero"><img src="${esc(itemHeroUrl(x))}" alt="" referrerpolicy="no-referrer" loading="lazy"></div>`:""}
     <header class="ti-airline-header">
-      ${airlineBrandHtml(x,"logo")||(logo?`<img class="ti-airline-logo" src="${esc(logo)}" alt="" referrerpolicy="no-referrer">`:"")}
+      ${airlineBrandHtml(x,"logo")||(logo?themedInventoryLogo(x,logo,"ti-airline-logo"):"")}
       <div><h1>${esc(name)}</h1>${code?`<span class="ti-airline-code">${esc(code)}</span>`:""}<div class="ti-airline-meta">${esc([x.alliance,x.loyaltyProgram].filter(Boolean).join(" · "))}</div>${x.lastReviewed?`<small class="ti-airline-review">${esc(t("Last reviewed"))}: ${esc(x.lastReviewed)}</small>`:""}</div>
       <div class="ti-airline-links">${links.map(([label,url])=>{const href=safeExternal(url);if(!href||seen.has(href))return "";seen.add(href);return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ${icon("external")}</a>`}).join("")}</div>
     </header>
@@ -2285,7 +2295,7 @@ function tiRenderBaggageFinder() {
   list.innerHTML=rows.map(({airline,matched,narrative})=>{
     const name=itemTitle(airline),code=itemCode(airline),website=safeExternal(airline.website),logo=itemLogoUrl(airline);
     const guidance=matched.length?matched.map(fare=>tiBagFareHtml(fare,type.value)).join(""):narrative?`<p class="ti-bag-narrative">${esc(narrative)}</p>`:'<p class="ti-bag-unavailable">Baggage information has not been published for this airline.</p>';
-    return `<details class="ti-bag-airline"><summary><span class="ti-bag-logo">${logo?`<img src="${esc(logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:esc((code||name).slice(0,3).toUpperCase())}</span><span class="ti-bag-name"><strong>${esc(name)}</strong><small>${esc(code)}</small></span><span class="ti-bag-summary-label">${matched.length?"Fare details":narrative?"General guidance":"Not published"}</span></summary><div class="ti-bag-airline-body">${guidance}${website?`<a class="ti-bag-official" href="${esc(website)}" target="_blank" rel="noopener noreferrer">Visit airline website ↗</a>`:""}</div></details>`
+    return `<details class="ti-bag-airline"><summary><span class="ti-bag-logo">${logo?themedInventoryLogo(airline,logo):esc((code||name).slice(0,3).toUpperCase())}</span><span class="ti-bag-name"><strong>${esc(name)}</strong><small>${esc(code)}</small></span><span class="ti-bag-summary-label">${matched.length?"Fare details":narrative?"General guidance":"Not published"}</span></summary><div class="ti-bag-airline-body">${guidance}${website?`<a class="ti-bag-official" href="${esc(website)}" target="_blank" rel="noopener noreferrer">Visit airline website ↗</a>`:""}</div></details>`
   }).join("");
 }
 function tiUpdateBaggageCabins() {
@@ -2660,3 +2670,5 @@ window.SKANDITravelInfo={
   version:"V12"
 };
 })();
+
+window.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change",()=>{const x=STATE.activeDetail;if(x?._library!=="airports")return;const host=$("tiFidsAirportBrand");if(host){host.innerHTML=airportFids.airportBrand({...tiAirportResolved(x),iata:tiAirportIata(x)});airportFids.bindAirportBrand(host);}if(STATE.activeAirportTab==="flight-info")tiRenderAirportFlights();});
