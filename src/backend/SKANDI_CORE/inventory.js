@@ -1049,6 +1049,29 @@ async function publicationDefaults(record,bundle,existingMedia){
   return {...input,seo};
 }
 
+// Phase 06: flight definitions are reference data, never live capacity.
+function validateFlightDefinition(details={},previous={}){
+  const d=details, old=previous, keys=["airlineId","flightNumber","originAirportId","destinationAirportId","departureTime","arrivalTime","arrivalDayOffset","operatingDays","effectiveDate","discontinueDate","equipment"];
+  if(!keys.some(k=>JSON.stringify(d[k]??null)!==JSON.stringify(old[k]??null)))return;
+  if(d.originAirportId&&d.originAirportId===d.destinationAirportId)throw new Error("Departure and arrival airports must differ.");
+  if(d.flightNumber&&!/^([A-Z0-9]{2,3} *)?[0-9]{1,4}[A-Z]?$/i.test(d.flightNumber))throw new Error("Enter a valid flight number.");
+  for(const k of ["departureTime","arrivalTime"])if(d[k]&&!/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/.test(d[k]))throw new Error("Enter a valid local airport time.");
+  if(d.arrivalDayOffset!=null&&d.arrivalDayOffset!==""&&(!Number.isInteger(d.arrivalDayOffset)||d.arrivalDayOffset< -1||d.arrivalDayOffset>3))throw new Error("Arrival day offset must be between -1 and +3.");
+  for(const k of ["effectiveDate","discontinueDate"])if(d[k]&&(!/^\d{4}-\d{2}-\d{2}$/.test(d[k])||!Number.isFinite(Date.parse(d[k]))||new Date(d[k]).toISOString().slice(0,10)!==d[k]))throw new Error("Enter valid schedule dates.");
+  if(d.effectiveDate&&d.discontinueDate&&d.discontinueDate<d.effectiveDate)throw new Error("Schedule end date must not precede the start date.");
+  if(d.operatingDays!=null&&(!Array.isArray(d.operatingDays)||new Set(d.operatingDays).size!==d.operatingDays.length||d.operatingDays.some(x=>!["MON","TUE","WED","THU","FRI","SAT","SUN"].includes(x))))throw new Error("Select valid operating weekdays.");
+}
+function validateCabinLayout(layout={},previous={},seatCount=null){
+  if(JSON.stringify(layout??null)===JSON.stringify(previous??null))return;
+  if(!layout||typeof layout!=="object"||Array.isArray(layout))throw new Error("Invalid cabin layout.");
+  for(const key of ["firstRow","lastRow"])if(layout[key]!=null&&layout[key]!==""&&(!Number.isSafeInteger(layout[key])||layout[key]<1||layout[key]>999))throw new Error("Cabin row numbers must be positive whole numbers.");
+  if(layout.firstRow!=null&&layout.lastRow!=null&&layout.firstRow>layout.lastRow)throw new Error("Cabin row range is reversed.");
+  if(layout.seatPattern&&!/^[1-9][0-9]?(?:-[1-9][0-9]?)*$/.test(layout.seatPattern))throw new Error("Use a seat pattern such as 3-3 or 2-4-2.");
+  if(layout.seatPattern&&layout.firstRow&&layout.lastRow&&seatCount!=null&&seatCount>(layout.lastRow-layout.firstRow+1)*layout.seatPattern.split("-").reduce((n,x)=>n+Number(x),0))throw new Error("Seat count exceeds the maximum positions in this cabin layout.");
+  for(const key of ["pitchCm","widthCm","reclineDegrees"])if(layout[key]!=null&&layout[key]!==""&&(!Number.isFinite(layout[key])||layout[key]<=0||layout[key]>(key==="reclineDegrees"?180:500)))throw new Error("Enter valid cabin seat measurements.");
+  if(layout.exitRows!=null&&(!Array.isArray(layout.exitRows)||new Set(layout.exitRows).size!==layout.exitRows.length||layout.exitRows.some(n=>!Number.isSafeInteger(n)||n<1||(layout.firstRow&&n<layout.firstRow)||(layout.lastRow&&n>layout.lastRow))))throw new Error("Exit rows must be unique and within the cabin row range.");
+}
+
 function validateMasterRecord(record,bundle={}){
   const type=upper(record.entityType||record.entity_type,40);
   const d=object(record.details), status=safeStatus(record.status);
@@ -1745,6 +1768,16 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   }
   validateInventoryFields(bundle.record,previous||{});
   if(type==="SUPPLIER")validateSupplierRecordChanges(bundle.record,previous||{});
+  if(type==="FLIGHT"){
+    const d=object(bundle.record.details),old=object(previous?.details);
+    validateFlightDefinition(d,old);
+    for(const [key,kind] of [["airlineId","AIRLINE"],["originAirportId","AIRPORT"],["destinationAirportId","AIRPORT"]]){
+      if(d[key]&&d[key]!==old[key]){
+        const ref=await resolveCanonicalReference(d[key],[kind]);
+        if(!ref||ref.id!==d[key]||ref.active===false||ref.status==="ARCHIVED")throw new Error("Choose an active "+kind.toLowerCase()+" reference.");
+      }
+    }
+  }
   if(type==="AIRPORT"){
     const details=object(bundle.record.details),prior=airportGuideDetails(previous||{});
     if(details.terminalAirlineAssignments!==undefined||prior.terminalAirlineAssignments!==undefined){
@@ -3049,19 +3082,26 @@ export async function saveAircraftCore(input={}){
     sort_order:nullableNumber(a.sortOrder??a.sort_order,{integer:true,min:0})??100,
     source:clean(a.source||"INVENTORY_CONTROL",120),source_reference:clean(a.sourceReference??a.source_reference,500)||null
   };
+  if(id&&(airlineId!==clean(current.airline_id,120)||code!==upper(current.aircraft_code,80)))throw new Error("Aircraft airline and equipment code are stable after creation.");
+  if(!id){
+    const duplicates=await select("travel_info_aircraft",{select:"id",airline_id:qeq(airlineId),aircraft_code:qeq(code),limit:"1"});
+    if(duplicates.length)throw new Error("An aircraft with this airline and equipment code already exists.");
+  }
   if(id){
     const cabins=await selectAllPaged("travel_info_aircraft_cabins",{select:"cabin_name,seat_count,active",aircraft_id:qeq(id),order:"id.asc"});
     const seats=reconcileAircraftSeats(body,cabins);
     // Preserve the verified total and existing summary if data is incomplete.
     // A matching active cabin count is the only automatic overwrite.
     body.configuration=seats.reconciled?seats.configuration:object(current.configuration);
+    if(body.status==="PUBLISHED"&&body.customer_visible&&(current.status!=="PUBLISHED"||current.customer_visible!==true||body.total_seats!==current.total_seats)&&(!seats.reconciled||seats.knownSeats<=0))throw new Error("Complete and reconcile active cabin counts before publishing a new or changed aircraft capacity.");
   }
+  if(!id&&body.status==="PUBLISHED"&&body.customer_visible)throw new Error("Save the aircraft as a draft and add its cabins before publishing.");
   if(body.default_cabin_code&&upper(current.default_cabin_code,80)!==body.default_cabin_code){
-    const cabin=id?(await select("travel_info_aircraft_cabins",{select:"id",aircraft_id:qeq(id),cabin_code:qeq(body.default_cabin_code),limit:"1"}))[0]:null;
+    const cabin=id?(await select("travel_info_aircraft_cabins",{select:"id",aircraft_id:qeq(id),cabin_code:qeq(body.default_cabin_code),active:"eq.true",limit:"1"}))[0]:null;
     if(!cabin)throw new Error("Choose a default cabin belonging to this aircraft.");
   }
   if(body.walkthrough_start_scene_code&&upper(current.walkthrough_start_scene_code,120)!==upper(body.walkthrough_start_scene_code,120)){
-    const scene=id?(await select("travel_info_aircraft_walk_scenes",{select:"id",aircraft_id:qeq(id),scene_code:qeq(body.walkthrough_start_scene_code),limit:"1"}))[0]:null;
+    const scene=id?(await select("travel_info_aircraft_walk_scenes",{select:"id",aircraft_id:qeq(id),scene_code:qeq(body.walkthrough_start_scene_code),active:"eq.true",limit:"1"}))[0]:null;
     if(!scene)throw new Error("Choose a starting scene belonging to this aircraft.");
   }
   let saved;
@@ -3150,6 +3190,15 @@ export async function saveAircraftChildCore(input={}){
   const assetFields=await resolveAircraftChildAssetFields(kind,item,current);
   const body=aircraftChildBody(kind,{...item,...assetFields});
   await validateAircraftChildLinks(kind,body,current);
+  if(kind==="cabin"){
+    const layout=body.display_settings?.seatLayout,old=current.display_settings?.seatLayout;
+    if(layout!=null&&(JSON.stringify(layout)!==JSON.stringify(old)||body.seat_count!==current.seat_count))validateCabinLayout(layout,body.seat_count!==current.seat_count?{}:old,body.seat_count);
+    if(body.cabin_code!==current.cabin_code||!current.id){
+      const existing=await selectAllPaged("travel_info_aircraft_cabins",{select:"id,cabin_code",aircraft_id:qeq(body.aircraft_id),order:"id.asc"});
+      if(existing.some(row=>row.id!==id&&upper(row.cabin_code,80)===body.cabin_code))throw new Error("This aircraft already has that cabin code.");
+      if(current.id)throw new Error("Saved cabin codes are stable references; create a separate cabin only after reviewing dependencies.");
+    }
+  }
   let saved;
   if(id)saved=(await restRequest({table:spec.table,method:"PATCH",query:{id:qeq(id)},body,prefer:"return=representation"}))?.[0];
   else saved=(await restRequest({table:spec.table,method:"POST",body,prefer:"return=representation"}))?.[0];
