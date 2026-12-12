@@ -38,3 +38,12 @@ Wix runtime: src/backend/SKANDI_CORE/assets.js, inventory.web.js, mediaControl.w
 
 - [HTML_REF/riaintra/Media Control.md](references/riaintra-media-control-md/README.md)
 - [HTML_REF/skandi/Media Control.md](references/skandi-media-control-md/README.md)
+
+
+## File Explorer — INFO / LOG (2026-12-12)
+
+The shared Asset Library now opens with an All files view, immediate folder tiles and breadcrumbs, a Details list (name, type, size, modified date, access, actions) and optional thumbnails. Inside a folder, show direct files plus child folders; search includes descendants. Media Control supports quick rename, reviewed bulk name changes (find/replace and prefix/suffix, preserving known extensions), and rename/move of a whole logical folder tree. Existing destinations are rejected for whole-folder moves; selected files can be moved into existing folders. Tree moves are revision-checked batches of at most 24 per destination, not atomic across the tree. Partial or uncertain results require refresh and review before retrying. No separate folder table: empty folders are not persisted; a folder is created when a file is uploaded or moved into it. Inventory Control shares the same logical hierarchy, list/grid views and existing-destination picker; whole-tree and bulk-name tools are in Media Control. Existing authorized organizer, upload, preview, asset selection and public/private constraints are unchanged.
+
+Production organization performed at the user's request, on public assets only: consolidated 51 AIRLINES / SAS files into SAS Scandinavian Airlines; flattened 47 AIRLINES / FIDS / fids files; removed filename-shaped subfolders for two legacy assets and renamed the ARN–Stockholm transfer primary display name. Verified no destination name conflicts before applying the 100 metadata updates. Before/after: 649 active asset identities (ID, bucket, object path, public URL, visibility, original name and hash) and 886 active usage identities/references unchanged by digest comparison. No physical Storage changes, deletion, schema or permission changes. Private booking and employee documents untouched. Uncertain aliases and duplicate names remain for staff review.
+
+Only source embeds and styling changed; current universal receivers and existing Wix backend/controller contracts unchanged. No additional Wix runtime package is required for this increment if the existing December 10 DAM runtime is already installed. Live browser acceptance remains separate.
