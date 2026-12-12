@@ -390,7 +390,7 @@ test('new dated inventory starts without manually minted reservations',async()=>
  const ctx=vm.createContext({...base,qeq:v=>'eq.'+v,isUuid:v=>v===entity,numberOrZero:v=>Number(v)||0,bool:v=>v===true,actorId:()=>null,requireInventoryAccess:async()=>({}),select:async(table,query)=>{
    assert.equal(table,'inventory_master_entities');
    assert.equal(query.id,'eq.'+entity);
-   assert.equal(query.select,'source');
+   assert.equal(query.select,'source,entity_type,details,commercial,supplier_entity_id');
    return [{source}];
  },audit:async()=>{},normalizeDated:v=>v,restRequest:async req=>{writes.push(req);return[{id:'new',...req.body}]}});
  vm.runInContext(functionCode('saveDatedInventoryCore'),ctx);

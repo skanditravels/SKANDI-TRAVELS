@@ -17,7 +17,7 @@ import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfigur
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
-import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings } from "backend/SKANDI_CORE/hotelRatePlans";
+import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { searchDuffelStaysCore, fetchDuffelStayRatesCore, quoteDuffelStayCore } from "backend/SKANDI_CORE/duffelGround";
@@ -1734,6 +1734,13 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     }
   }
   if(type==="HOTEL"){
+    const d=object(bundle.record.details),old=object(previous?.details);
+    if(d.hotelInventoryMode!==old.hotelInventoryMode&&d.hotelInventoryMode&&!["PROVIDER","CONTRACTED_ALLOTMENT","REQUEST_ONLY"].includes(d.hotelInventoryMode))throw new Error("Choose a valid property inventory ownership mode.");
+    if(bundle.record.commercial?.hotelAllotmentContractReference!==previous?.commercial?.hotelAllotmentContractReference&&bundle.record.commercial?.hotelAllotmentContractReference!=null&&typeof bundle.record.commercial.hotelAllotmentContractReference!=="string")throw new Error("Enter a hotel allotment contract reference.");
+    if(previous&&JSON.stringify(d.rooms??null)!==JSON.stringify(old.rooms??null)){
+      const pools=await selectAllPaged("inventory_dated_inventory",{select:"id,payload",entity_id:qeq(bundle.record.id),order:"id.asc",limit:"1200"});
+      for(const pool of pools){const key=pool.payload?.hotelPhysicalRoomId;if(key&&!array(d.rooms).some(room=>[room.id,room.code].includes(key)))throw new Error("A physical room is referenced by dated allotment. Preserve its identity until the inventory is reconciled.");}
+    }
     validateHotelDistributionLinks(object(bundle.record.details),object(previous?.details));
     validateHotelRatePlans(object(bundle.record.details),object(bundle.record.commercial),object(previous?.details),object(previous?.commercial));
   }
@@ -2814,11 +2821,18 @@ export async function saveDatedInventoryCore(input={}){
   let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
   if(!isUuid(entityId)||!serviceDate||(id&&!isUuid(id)))throw new Error("DATED_INVENTORY_INPUT_INVALID");
-  const authority=(await select("inventory_master_entities",{select:"source",id:qeq(entityId),limit:"1"}))[0];
+  const authority=(await select("inventory_master_entities",{select:"source,entity_type,details,commercial,supplier_entity_id",id:qeq(entityId),limit:"1"}))[0];
   if(authority?.source==="TIQETS")throw Object.assign(new Error("TIQETS_EXTERNAL_CAPACITY"),{publicMessage:"Tiqets availability is supplier-owned. Do not create local sellable stock."});
   const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
   const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
   if(current&&current.entity_id!==entityId)throw new Error("A dated departure cannot be reassigned to another product.");
+  if(authority?.entity_type==="HOTEL"&&current&&current.payload?.hotelAllotmentPlanning!==true&&r.payload?.hotelAllotmentPlanning===true)throw new Error("Legacy hotel inventory requires explicit reconciliation; do not convert its identity in place.");
+  if(authority?.entity_type==="HOTEL"&&(!current||current.payload?.hotelAllotmentPlanning===true)){
+    const supplier=authority.supplier_entity_id?(await select("inventory_master_entities",{select:"status,active,details",id:qeq(authority.supplier_entity_id),entity_type:"eq.SUPPLIER",limit:"1"}))[0]:null;
+    if(current?.payload?.hotelPhysicalRoomId&&current.payload.hotelPhysicalRoomId!==r.payload?.hotelPhysicalRoomId)throw new Error("Preserve the saved physical room pool; create a separate stopped allotment if necessary.");
+    const existing=await selectAllPaged("inventory_dated_inventory",{select:"id,variant_code,payload",entity_id:qeq(entityId),service_date:qeq(serviceDate),order:"id.asc",limit:"1200"});
+    r=validateHotelAllotmentDraft(authority,r,supplier,existing);
+  }
   if(input.proposal!=null){
     if(id||input.proposal.confirmed!==true)throw new Error("A saved proposal can create only a new, explicitly confirmed departure.");
     const product=(await select("inventory_master_entities",{select:"id,entity_type,source,status,active,details,commercial,operations",id:qeq(entityId),limit:"1"}))[0];
@@ -3441,7 +3455,7 @@ export async function getInventoryQualityCore(){
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"identity",fieldPath:"parentEntityId"}));
   const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10),fieldVerificationState(record,record.publication?.fieldVerification)).map(issue=>({...findings(record),...issue})));
   const hotelDistributionGaps=records.filter(record=>record.entityType==="HOTEL"&&
-    (record.operations?.bookingAvailable===true||array(record.details?.channels).some(channel=>channel?.active!==false)))
+    (record.operations?.bookingAvailable===true||record.details?.hotelInventoryMode==="CONTRACTED_ALLOTMENT"||array(record.details?.channels).some(channel=>channel?.active!==false)))
     .flatMap(record=>hotelDistributionFindings(record.details,record.commercial).map(issue=>({...findings(record),...issue})));
   const publishedIds=new Set(records.filter(record=>record.status==="PUBLISHED").map(record=>record.id));
   const publicationBlockers=[...verificationRequired,...missingParents].filter(row=>!publishedIds.has(row.id));
