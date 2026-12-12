@@ -46,6 +46,13 @@ export function validateHotelRatePlans(details,commercial,oldDetails={},oldComme
     for(const key of ["minStay","maxStay"]){const n=plan[key];if(n!==undefined&&n!==null&&n!==""&&(typeof n!=="number"||!Number.isSafeInteger(n)||n<1||n>3660))fail("Stay limits must be positive whole nights.");}
     if(plan.minStay&&plan.maxStay&&plan.minStay>plan.maxStay)fail("Minimum stay cannot exceed maximum stay.");
     if(plan.priceRuleCode&&priceRows.filter(row=>row.code===plan.priceRuleCode).length!==1)fail("Choose an existing commercial price proposal for this rate plan.");
+    if(plan.rateAuthority==="LOCAL_CONTRACT"){
+      if(plan.channelId)fail("A local contract rate cannot use a provider mapping.");
+      const price=priceRows.find(row=>row.code===plan.priceRuleCode);
+      if(plan.active===true&&(!hotelRatePriceProposal(plan,price)||plan.board==="UNKNOWN"||plan.flexibility==="UNKNOWN"))fail("Confirm a local room/night price proposal, board and flexibility before activating a local rate.");
+      if(price&&plan.active===true&&((price.validFrom&&(!plan.validFrom||plan.validFrom<price.validFrom))||(price.validTo&&(!plan.validTo||plan.validTo>price.validTo))))fail("The local price proposal must cover the rate plan validity.");
+    }
+    if(plan.rateAuthority==="PROVIDER"&&(!plan.channelId&&plan.active===true))fail("An active provider rate requires a mapped channel.");
     if(typeof plan.active!=="boolean")fail("Choose whether the rate plan is active in the staff registry.");
   }
 }
@@ -113,4 +120,37 @@ export function hotelDistributionFindings(details={},commercial={},today=new Dat
     }
   }
   return issues;
+}
+
+
+// Local planning uses one physical-room pool per night, never one stock row per fare.
+// This deliberately does not implement multi-night reservation or release.
+export function hotelAllotmentRoom(details,reference){
+ const matches=arr(details?.rooms).filter(row=>text(reference)&&physicalKey(row).includes(text(reference)));
+ if(matches.length!==1)return null;
+ const room=matches[0];
+ return room.active===false||!text(room.id||room.code)||!Number.isSafeInteger(Number(room.maxGuests))||Number(room.maxGuests)<1?null:room;
+}
+export function validateHotelAllotmentDraft(property,row,supplier,existing=[]){
+ const d=obj(property?.details),prior=obj(row?.payload);
+ if(property?.entity_type!=="HOTEL"||d.hotelInventoryMode!=="CONTRACTED_ALLOTMENT")fail("Select contracted allotment in the saved property before creating local room stock.");
+ if(!text(d.hotelAllotmentContractReference))fail("Record the approved hotel allotment contract reference.");
+ if(!supplier||supplier.active===false||supplier.status!=="PUBLISHED"||!["ACTIVE","EXPIRING"].includes(supplier.details?.contractStatus))fail("Link an active, approved contracted supplier.");
+ const serviceDate=text(row.serviceDate??row.service_date);
+ date(serviceDate);if(!serviceDate)fail("Choose an allotment night.");
+ if(supplier.details?.contractStart&&supplier.details.contractStart>serviceDate||supplier.details?.contractEnd&&supplier.details.contractEnd<serviceDate)fail("The supplier contract does not cover the selected night.");
+ const room=hotelAllotmentRoom(d,prior.hotelPhysicalRoomId);
+ if(!room)fail("Choose a saved physical room with a confirmed total occupancy.");
+ const roomId=text(room.id||room.code);
+ const stock=Number(row.capacityTotal??row.capacity_total);
+ if(!Number.isSafeInteger(stock)||stock<0)fail("Enter a whole number of contracted rooms.");
+ if(existing.some(item=>item.id!==row.id&&(item.payload?.hotelPhysicalRoomId===roomId||physicalKey(room).includes(text(item.variant_code)))))fail("An allotment already exists for this room and night.");
+ if(row.stopSale!==true&&row.stop_sale!==true)fail("Hotel allotment planning must remain on stop-sale until multi-night reservation acceptance.");
+ return {...row,inventoryType:"HOTEL",variantCode:text(room.code)||roomId,variantName:text(room.name)||text(room.code)||roomId,priceBasis:"PER_NIGHT",startTime:"",endTime:"",stopSale:true,payload:{...prior,hotelPhysicalRoomId:roomId,hotelAllotmentPlanning:true,contractReference:d.hotelAllotmentContractReference}};
+}
+export function hotelRatePriceProposal(plan,price){
+ if(!price||typeof price.sellingPrice!=="number"||!Number.isFinite(price.sellingPrice)||price.sellingPrice<0||!["PER_ROOM","PER_NIGHT"].includes(price.basis))return null;
+ if(typeof price.supplierCost!=="number"||!Number.isFinite(price.supplierCost)||price.supplierCost<0)return {currency:price.currency,sellingPrice:price.sellingPrice,profit:null,markup:null,margin:null};
+ const profit=price.sellingPrice-price.supplierCost;
+ return {currency:price.currency,sellingPrice:price.sellingPrice,profit,markup:price.supplierCost>0?profit/price.supplierCost*100:null,margin:price.sellingPrice>0?profit/price.sellingPrice*100:null};
 }
