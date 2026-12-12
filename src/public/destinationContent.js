@@ -218,7 +218,17 @@ function stories(record) {
   return raw.slice(0,6).map(i=>({title:clean(first(i.title,i.heading,i.category),500),body:clean(first(i.body,i.text,i.description),5000)})).filter(i=>i.title||i.body);
 }
 function quickFacts(record, extra={}) {
-  const d=obj(record.details), rows=pageFacts(record).map(i=>({label:clean(first(i.label,i.title,i.key),300),labelKey:clean(i.labelKey,120),value:clean(first(i.value,i.text,i.description),1000)})).filter(i=>i.value);
+  const d={...obj(record.details)};
+  if(Array.isArray(d.geographyInheritance))for(const key of ["currency","timezone"]){
+    if(!d.geographyInheritance.includes(key))continue;
+    for(const parent of ancestors(record)){
+      if(parent.active===false||parent.status==="ARCHIVED")break;
+      const facts=obj(parent.details);
+      if(Array.isArray(facts.geographyInheritance)&&facts.geographyInheritance.includes(key))continue;
+      if(typeof facts[key]==="string"&&facts[key].trim()){d[key]=facts[key];break;}
+    }
+  }
+  const rows=pageFacts(record).map(i=>({label:clean(first(i.label,i.title,i.key),300),labelKey:clean(i.labelKey,120),value:clean(first(i.value,i.text,i.description),1000)})).filter(i=>i.value);
   if(rows.length)return rows.slice(0,7);
   return [["Country",extra.countryName],["Arrival airport",clean(first(d.nearestAirportIata,d.searchAirportIata),20)],["Typical transfer",numeric(d.transferTimeMinutes)?`${numeric(d.transferTimeMinutes)} min`:""],["Currency",clean(d.currency,100)],["Time zone",clean(d.timezone,120)],["Popular season",clean(first(d.popularSeason,d.season),300)],["Best for",arr(first(d.goodFor,d.bestFor,[])).join(" · ")]].filter(([,v])=>v).map(([label,value])=>({label,value})).slice(0,7);
 }
