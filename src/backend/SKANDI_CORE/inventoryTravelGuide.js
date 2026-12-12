@@ -14,7 +14,7 @@ export function airportGuideRows(value){
 export const AIRPORT_ARRAY_GUIDES=["terminalsJson","runwaysJson","transportJson","foodDrinksJson","lostFoundJson","quickFactsJson","sourceUrlsJson"];
 export const AIRPORT_SERVICE_ALIASES={wifi:"wifiInfo",accessibility:"accessibilityInfo"};
 const AIRPORT_TEXT_GUIDES=["lounges","airportHotels"];
-const AIRPORT_TERMINAL_SERVICES=["foodDrinksJson",...AIRPORT_TEXT_GUIDES];
+export const AIRPORT_TERMINAL_SERVICES=["foodDrinksJson",...AIRPORT_TEXT_GUIDES,"shopsJson","amenitiesJson"];
 
 export function airportServiceDetails(value={}){
   const details={...obj(value)};
@@ -36,16 +36,19 @@ export function airportGuideDetails(row={}){
 }
 export function airportGuidePatch(details={},existing={}){
   const patch={},old=airportGuideDetails(existing);
+  details=reconcileAirportServiceGuides(details,existing);
   validateAirportServiceTerminals({...old,...details},old);
   for(const key of AIRPORT_ARRAY_GUIDES){
     if(!own(details,key)||JSON.stringify(airportGuideRows(details[key]))===JSON.stringify(airportGuideRows(old[key])))continue;
     const rows=airportGuideRows(details[key]);
     if(!Array.isArray(rows))throw new Error("Airport guide lists must contain individual entries.");
-    patch[key]=rows.map(row=>typeof row==="string"?row:JSON.stringify(row));
+    const publicRows=key==="foodDrinksJson"?projectAirportServiceRows(rows):rows;
+    patch[key]=publicRows.map(row=>typeof row==="string"?row:JSON.stringify(row));
   }
   for(const key of AIRPORT_TEXT_GUIDES){
     if(!own(details,key)||JSON.stringify(parseGuideValue(details[key]))===JSON.stringify(parseGuideValue(old[key])))continue;
-    patch[key]=details[key]==null?null:typeof details[key]==="string"?details[key]:JSON.stringify(details[key]);
+    const publicRows=projectAirportServiceRows(details[key],[],key==="airportHotels"?"hotel":"lounge");
+    patch[key]=publicRows==null?null:typeof publicRows==="string"?publicRows:JSON.stringify(publicRows);
   }
   if(own(details,"contactUrl")&&details.contactUrl!==old.contactUrl)patch.contactUrl=details.contactUrl||null;
   return patch;
@@ -71,6 +74,96 @@ function validateAirportServiceTerminals(details,old){
     }
   }
 }
+
+const SERVICE_DAYS=["MON","TUE","WED","THU","FRI","SAT","SUN"];
+const SERVICE_CLOCK=/^([01]\d|2[0-3]):[0-5]\d$/;
+const SERVICE_SECTIONS={foodDrinksJson:"Dining",lounges:"Lounge",airportHotels:"Airport hotel",shopsJson:"Shop",amenitiesJson:"Amenity"};
+const sameGuide=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+function serviceDate(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const stamp=Date.parse(value+"T00:00:00Z");
+ return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===value;
+}
+function validateHoursPeriod(row){
+ if(!row||typeof row!=="object"||!["OPEN","CLOSED","24_HOURS"].includes(row.status))throw new Error("Choose a service opening status.");
+ if(row.status==="OPEN"&&(!SERVICE_CLOCK.test(row.opens||"")||!SERVICE_CLOCK.test(row.closes||"")||row.opens===row.closes))throw new Error("Enter distinct local opening and closing times, or choose 24 hours.");
+}
+export function airportHoursDescription(schedule){
+ if(!schedule||typeof schedule!=="object")return "";
+ const format=row=>row.status==="CLOSED"?"Closed":row.status==="24_HOURS"?"24 hours":row.opens+"–"+row.closes+(row.closes<row.opens?" (next day)":"");
+ const weekly=(Array.isArray(schedule.weekly)?schedule.weekly:[]).map(row=>(row.days||[]).map(day=>day[0]+day.slice(1).toLowerCase()).join(", ")+": "+format(row));
+ const exceptions=(Array.isArray(schedule.exceptions)?schedule.exceptions:[]).map(row=>row.date+": "+format(row));
+ return [...weekly,...exceptions.map(value=>"Exception "+value)].join("; ");
+}
+function validateServiceHours(schedule){
+ if(!schedule||typeof schedule!=="object"||Array.isArray(schedule)||!Array.isArray(schedule.weekly)||!Array.isArray(schedule.exceptions)||schedule.weekly.length>7||schedule.exceptions.length>100)throw new Error("Enter a structured weekly service schedule.");
+ const days=new Set(),dates=new Set();
+ for(const row of schedule.weekly){
+  validateHoursPeriod(row);
+  if(!Array.isArray(row.days)||!row.days.length)throw new Error("Choose the opening days.");
+  for(const day of row.days){if(!SERVICE_DAYS.includes(day)||days.has(day))throw new Error("Assign each weekday only once.");days.add(day)}
+ }
+ for(const row of schedule.exceptions){
+  validateHoursPeriod(row);
+  if(!serviceDate(row.date)||dates.has(row.date))throw new Error("Choose distinct valid exception dates.");dates.add(row.date);
+ }
+ if(!days.size&&!dates.size)throw new Error("Enter opening hours or use the existing narrative opening-hours field.");
+}
+export function reconcileAirportServiceGuides(details={},previous={}){
+ const old=airportGuideDetails(previous),next={...details};
+ for(const key of AIRPORT_TERMINAL_SERVICES){
+  if(!Object.prototype.hasOwnProperty.call(next,key)||sameGuide(airportGuideRows(next[key]),airportGuideRows(old[key])))continue;
+  const rows=airportGuideRows(next[key]);
+  if(!Array.isArray(rows)){if(["shopsJson","amenitiesJson"].includes(key))throw new Error("Enter individual airport service records.");continue}
+  if(rows.length>500)throw new Error("Use no more than 500 entries in one airport service category.");
+  const before=airportServiceRows(old[key]);
+  next[key]=rows.map(row=>{
+   if(before.some(prior=>sameGuide(prior,row)))return row;
+   if(!row||typeof row!=="object"||Array.isArray(row))return row;
+   const prior=before.find(item=>item&&typeof item==="object"&&item.name===row.name&&item.terminal===row.terminal);
+   if((["shopsJson","amenitiesJson"].includes(key)||row.hoursSchedule||row.propertyId||row.operatingAirlineId)&&!(typeof row.name==="string"&&row.name.trim())&&!row.propertyId)throw new Error("Enter a name for the airport service.");
+   if(row.website&&row.website!==prior?.website){let url;try{url=new URL(row.website)}catch(_){}if(!url||!["https:","http:"].includes(url.protocol)||url.username||url.password)throw new Error("Enter a valid public service website.");}
+   if(row.hoursSchedule&&!sameGuide(row.hoursSchedule,prior?.hoursSchedule)){validateServiceHours(row.hoursSchedule);}
+   return row.hoursSchedule?{...row,openingHours:airportHoursDescription(row.hoursSchedule)}:row;
+  });
+ }
+ validateAirportServiceTerminals({...old,...next},old);
+ return next;
+}
+export function airportServiceFindings(details={}){
+ const terminals=new Set(terminalChoices({inventory_details:details}).map(t=>t.code)),issues=[];
+ for(const key of AIRPORT_TERMINAL_SERVICES)for(const row of airportServiceRows(details[key])){
+  if(!row||typeof row!=="object")continue;
+  const name=row.name||SERVICE_SECTIONS[key];
+  if(row.terminal&&!terminals.has(String(row.terminal).trim()))issues.push({fieldPath:"details."+key,issue:name+" refers to a missing or ambiguous terminal."});
+  if(row.hoursSchedule)try{validateServiceHours(row.hoursSchedule)}catch(error){issues.push({fieldPath:"details."+key,issue:name+": "+error.message});}
+ }
+ return issues;
+}
+// Linked references are resolved only against the already public inventory.
+export function projectAirportServiceRows(value,records=[],kind=""){
+ const parsed=airportGuideRows(value);
+ if(!Array.isArray(parsed)){
+  if(parsed&&typeof parsed==="object"&&(parsed.propertyId||parsed.operatingAirlineId||parsed.hoursSchedule))return projectAirportServiceRows([parsed],records,kind)[0]||null;
+  return parsed;
+ }
+ const publicById=new Map(records.map(record=>[String(record.id??record.ID),record]));
+ return parsed.flatMap(row=>{
+  if(!row||typeof row!=="object"||Array.isArray(row))return [row];
+  const {hoursSchedule,propertyId,operatingAirlineId,...result}=row;
+  if(propertyId&&kind==="hotel"){
+   const property=publicById.get(String(propertyId));if(!property)return [];
+   result.name=property.name||property.title||result.name;
+  }
+  if(operatingAirlineId&&kind==="lounge"){
+   const airline=publicById.get(String(operatingAirlineId));if(airline)result.operator=airline.name||airline.title||result.operator;
+   else delete result.operator;
+  }
+  if(hoursSchedule)try{validateServiceHours(hoursSchedule);result.openingHours=airportHoursDescription(hoursSchedule)}catch(_){}
+  return [result];
+ });
+}
+
 const BAG_KEYS=["under_seat_bag","overhead_carry_on","checked_bag"];
 const ALIASES={under_seat_bag:"underSeatBag",overhead_carry_on:"overheadCarryOn",checked_bag:"checkedBag"};
 function limit(value,label,min,max,integer=false){

@@ -72,6 +72,10 @@ test("distributor editor uses its own sections without customer catalog or produ
  assert.match(ui,/DISTRIBUTION_PROVIDER_GROUPS/);
  assert.match(ui,/if\(!capabilities\.catalog\)delete payload\.catalog/);
  assert.match(ui,/if\(!capabilities\.content\)payload\.record\.customerVisible=false/);
- assert.match(ui,/tab==="details"\?html`<div>\$\{rec.source==="TIQETS"/);
+ const detailsStart=ui.indexOf('tab==="details"?html');
+ assert.ok(detailsStart>=0);
+ const snapshotStart=ui.indexOf('rec.source==="TIQETS"',detailsStart);
+ assert.ok(snapshotStart>=detailsStart&&snapshotStart<detailsStart+5000,"Tiqets snapshot uses the current details draft");
+ assert.match(ui.slice(detailsStart,snapshotStart),/rec.entityType==="AIRPORT"/);
  assert.doesNotMatch(ui,/tab==="details"\?html`<div>\$\{record.source/);
 });

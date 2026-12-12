@@ -14,7 +14,8 @@ import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, r
 import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
 import { INVENTORY_ISO_COUNTRY_CODES, INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance, supplierIntegrationProfile, validateSupplierRecordChanges, supplierReviewIssues } from "public/inventoryRecordCapabilities";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
-import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { swedaviaAirportIata } from "backend/SKANDI_CORE/swedaviaAirports";
+import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments, reconcileAirportServiceGuides, airportServiceFindings } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
@@ -686,7 +687,9 @@ async function getReferenceBundle(type,id){
   });
   const localizedContent=array(raw.localized_content);
   const media=referenceInventoryMedia(raw);
-  return{record:decorateFieldVerification(await publicationDefaults(record,{localizedContent,media})),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null,bundleRevision:inventoryBundleRevision({primary:raw,relations,catalog:cat})};
+  const prepared=await publicationDefaults(record,{localizedContent,media});
+  if(type==="AIRPORT")prepared.airportFidsIntegration={provider:swedaviaAirportIata(record.code)?"SWEDAVIA":"AIRLABS",timezone:swedaviaAirportIata(record.code)?"Europe/Stockholm":record.details?.timezone||"",connectionStatus:"NOT_TESTED"};
+  return{record:decorateFieldVerification(prepared),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null,bundleRevision:inventoryBundleRevision({primary:raw,relations,catalog:cat})};
 }
 
 export async function getInventoryRecordCore(input={}){
@@ -976,6 +979,7 @@ function validateInventoryFields(record,previous={}){
     if(!["STATE","REGION","DESTINATION","CITY","AREA"].includes(type)||!Array.isArray(keys)||new Set(keys).size!==keys.length||keys.some(key=>!["currency","timezone"].includes(key)))throw new Error("Choose valid geographic inheritance fields.");
   }
   if(type==="HOTEL")validatePhysicalRooms(details,old);
+  if(type==="AIRPORT"&&details.icaoCode&&details.icaoCode!==old.icaoCode&&!/^[A-Z]{4}$/.test(String(details.icaoCode).toUpperCase()))throw new Error("Enter a four-letter airport ICAO code.");
   const code=upper(record.code,180), previousCode=upper(previous.code??previous.iata??previous.iataCode,180);
   if(code!==previousCode){
     if(type==="AIRPORT"&&!/^[A-Z]{3}$/.test(code))throw new Error("Enter a three-letter airport IATA code.");
@@ -1618,7 +1622,22 @@ async function preparePrimary(session,bundle,snapshot){
   if(REFERENCE_TYPES.has(type)){
     const isAirline=type==="AIRLINE",table=isAirline?"travel_info_airlines":"travel_info_airports";
     const id=clean(r.id,100)||randomUUID(), referenceBase=previousPrimary||{};
-    const raw={...r,id,details:isAirline?reconcileAirlineGuide(object(r.details),referenceBase||{}):r.details,localizedContent:bundle.localizedContent,media:bundle.media};
+    const raw={...r,id,details:isAirline?reconcileAirlineGuide(object(r.details),referenceBase||{}):reconcileAirportServiceGuides(object(r.details),referenceBase||{}),localizedContent:bundle.localizedContent,media:bundle.media};
+    if(!isAirline){
+      const prior=airportGuideDetails(referenceBase);
+      for(const [key,field,targetType] of [["airportHotels","propertyId","HOTEL"],["lounges","operatingAirlineId","AIRLINE"]]){
+        if(!Array.isArray(raw.details[key]))continue;
+        for(const row of raw.details[key]){
+          if(!row?.[field])continue;
+          const unchanged=Array.isArray(prior[key])&&prior[key].some(old=>old?.[field]===row[field]);
+          if(unchanged)continue;
+          const target=await resolveCanonicalReference(row[field],[targetType]);
+          if(!target||target.active===false||target.status==="ARCHIVED"){if(!unchanged)throw new Error("Choose an existing active airport service reference.");continue;}
+          row[field]=target.id;
+          if(targetType==="HOTEL")row.name=target.name;else row.operator=target.name;
+        }
+      }
+    }
     if(isAirline&&Array.isArray(bundle.relations)){
       const membership=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="AIRLINE_ALLIANCE"&&row.active!==false);
       if(membership){
@@ -3313,7 +3332,7 @@ function airportTerminalQualityFindings(record,airlines){
   const terminals=terminalChoices(airport);
   const assignments=array(record.details?.terminalAirlineAssignments);
   const published=new Map(publicTerminalAirlines(airport,airlines).map(row=>[row.terminal,row.airlines.length]));
-  const results=[];
+  const results=airportServiceFindings(record.details).map(issue=>({...item,...issue}));
   if(!terminals.length)results.push({...item,fieldPath:"details.terminalsJson",issue:"No unique terminal identifiers are recorded"});
   const add=(terminalCode,issue)=>results.push({...item,fieldPath:"details.terminalAirlineAssignments",terminalCode,issue});
   const known=new Set(terminals.map(row=>row.code));
