@@ -28,6 +28,11 @@ test('public projection resolves published linked identity and removes internal 
  const lounge=projectAirportServiceRows([{name:'Lounge',operatingAirlineId:'a1',operator:'Old operator'}],[{id:'a1',name:'Airline'}],'lounge')[0];
  assert.equal(lounge.operator,'Airline');assert.equal(lounge.operatingAirlineId,undefined);
  assert.equal(projectAirportServiceRows('Legacy narrative'),'Legacy narrative');
+ const patch=airportGuidePatch({terminalsJson:[{terminal:'C'}],airportHotels:[hotel],lounges:[{name:'Lounge',operatingAirlineId:'a1',operator:'Hidden airline',terminal:'C'}],foodDrinksJson:[{name:'Cafe',hoursSchedule:schedule}]},{});
+ assert.deepEqual(JSON.parse(patch.airportHotels),[]);
+ assert.ok(!patch.lounges.includes('operatingAirlineId')&&!patch.lounges.includes('Hidden airline'));
+ assert.ok(!patch.foodDrinksJson[0].includes('hoursSchedule'));
+ assert.ok(patch.foodDrinksJson[0].includes('next day'));
 });
 test('airport editors and public projection use the same stored service fields',async()=>{
  const ui=await fs.readFile(new URL('../altea-embeds/inventory-control/skandi-inventory-control.js',import.meta.url),'utf8');
