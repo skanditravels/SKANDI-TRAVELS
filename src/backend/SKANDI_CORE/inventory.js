@@ -569,7 +569,7 @@ export async function getInventoryBootstrapCore(input={}){
   const manufacturerTypes=new Map(manufacturerRows.map(row=>[row.id,row.manufacturer_type]));
   const geographyFacts=new Map(geographyRows.map(row=>[row.id,{currency:row.currency||"",timezone:row.timezone||"",geographyInheritance:array(row.inheritance)}]));
   const airportTimezones=new Map(airportTimezoneRows.map(row=>[String(row.ID),row.timezone||""]));
-  const records=canonical.map(normalizeCanonical).map(row=>row.entityType==="AIRPORT"?{...row,details:{timezone:airportTimezones.get(row.id)||""}}:row.entityType==="MANUFACTURER"?{...row,manufacturerType:manufacturerTypes.get(row.id)||""}:geographyFacts.has(row.id)?{...row,details:geographyFacts.get(row.id)}:row);
+  const records=canonical.map(normalizeCanonical).map(row=>row.entityType==="AIRPORT"?{...row,details:{timezone:airportTimezones.get(row.id)||airportTimezones.get(row.publicId)||""}}:row.entityType==="MANUFACTURER"?{...row,manufacturerType:manufacturerTypes.get(row.id)||""}:geographyFacts.has(row.id)?{...row,details:geographyFacts.get(row.id)}:row);
   const byType={};
   for(const r of records) byType[r.entityType]=(byType[r.entityType]||0)+1;
 
@@ -1778,19 +1778,20 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   if(type==="FLIGHT"){
     const d=object(bundle.record.details),old=object(previous?.details);
     validateFlightDefinition(d,old);
+    const referenceById=async(id,kind)=>{if(!id)return null;const row=(await select("inventory_canonical_entities_v",{select:"*",id:qeq(id),entity_type:qeq(kind),limit:"1"}))[0];return row?normalizeCanonical(row):null};
     for(const [key,kind] of [["airlineId","AIRLINE"],["originAirportId","AIRPORT"],["destinationAirportId","AIRPORT"]]){
       if(d[key]&&d[key]!==old[key]){
-        const ref=await resolveCanonicalReference(d[key],[kind]);
+        const ref=await referenceById(d[key],kind);
         if(!ref||ref.id!==d[key]||ref.active===false||ref.status==="ARCHIVED")throw new Error("Choose an active "+kind.toLowerCase()+" reference.");
       }
     }
     if(d.equipment&&(d.equipment!==old.equipment||d.airlineId!==old.airlineId)){
-      const airline=await resolveCanonicalReference(d.airlineId,["AIRLINE"]);
-      const configs=airline?await select("travel_info_aircraft",{select:"id",airline_id:qeq(airline.sourceId||airline.id),aircraft_code:qeq(d.equipment),active:"eq.true",limit:"1"}):[];
+      const airline=await referenceById(d.airlineId,"AIRLINE");
+      const configs=airline?await select("travel_info_aircraft",{select:"id",airline_id:qeq(airline.sourceId||airline.publicId||airline.id),aircraft_code:qeq(d.equipment),active:"eq.true",limit:"1"}):[];
       if(!configs.length)throw new Error("Choose an active equipment configuration belonging to the operating airline.");
     }
     if(JSON.stringify(d.codeshares??null)!==JSON.stringify(old.codeshares??null))for(const row of array(d.codeshares)){
-      const ref=await resolveCanonicalReference(row.airlineId,["AIRLINE"]);
+      const ref=await referenceById(row.airlineId,"AIRLINE");
       if(!ref||ref.id!==row.airlineId||ref.active===false||ref.status==="ARCHIVED")throw new Error("Choose an active marketing airline.");
     }
   }
@@ -3196,6 +3197,30 @@ async function validateAircraftChildLinks(kind,body,current={}){
     if(!scene)throw new Error("Choose a walkthrough scene belonging to this aircraft.");
   }
 }
+// Protect active references and reconciled public capacity before deactivating a cabin.
+async function validateCabinChange(current,body){
+  if(current.id&&current.active===false&&body.active===false)return;
+  const parent=(await select("travel_info_aircraft",{select:"*",id:qeq(body.aircraft_id),limit:"1"}))[0];
+  if(!parent)return;
+  if(current.id&&current.active!==false&&body.active===false){
+    if(upper(parent.default_cabin_code,80)===upper(current.cabin_code,80))throw new Error("Change the aircraft default cabin before deactivating it.");
+    const views=await selectAllPaged("travel_info_aircraft_views",{select:"id,cabin_id",aircraft_id:qeq(body.aircraft_id),active:"eq.true",order:"id.asc"});
+    if(views.some(row=>row.cabin_id===current.id))throw new Error("Reassign or deactivate the cabin images before deactivating this cabin.");
+    const scenes=await selectAllPaged("travel_info_aircraft_walk_scenes",{select:"id",aircraft_id:qeq(body.aircraft_id),active:"eq.true",order:"id.asc"});
+    for(const [table,key,rows] of [["travel_info_aircraft_hotspots","view_id",views],["travel_info_aircraft_scene_hotspots","scene_id",scenes]]){
+      if(!rows.length)continue;
+      const found=await select(table,{select:"id",[key]:"in.("+rows.map(row=>row.id).join(",")+")",target_cabin_code:qeq(current.cabin_code),active:"eq.true",limit:"1"});
+      if(found.length)throw new Error("Reassign active walkaround points before deactivating this cabin.");
+    }
+  }
+  if(parent.status!=="PUBLISHED"||parent.customer_visible!==true)return;
+  if(current.id&&body.active===current.active&&body.seat_count===current.seat_count)return;
+  const cabins=await selectAllPaged("travel_info_aircraft_cabins",{select:"id,cabin_name,seat_count,active",aircraft_id:qeq(body.aircraft_id),order:"id.asc"});
+  const projected=[...cabins.filter(row=>row.id!==current.id),body];
+  const seats=reconcileAircraftSeats(parent,projected);
+  if(!seats.reconciled||seats.knownSeats<=0)throw new Error("Unpublish the aircraft before changing its cabin capacity; reconcile the total before republishing.");
+}
+
 export async function saveAircraftChildCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const kind=clean(input.kind,40),spec=AIRCRAFT_CHILDREN[kind],item=object(input.item);
@@ -3209,7 +3234,8 @@ export async function saveAircraftChildCore(input={}){
   if(kind==="cabin"){
     const layout=body.display_settings?.seatLayout,old=current.display_settings?.seatLayout;
     if(layout!=null&&(JSON.stringify(layout)!==JSON.stringify(old)||body.seat_count!==current.seat_count))validateCabinLayout(layout,body.seat_count!==current.seat_count?{}:old,body.seat_count);
-    if(body.cabin_code!==current.cabin_code||!current.id){
+    await validateCabinChange(current,body);
+    if(upper(body.cabin_code,80)!==upper(current.cabin_code,80)||!current.id){
       const existing=await selectAllPaged("travel_info_aircraft_cabins",{select:"id,cabin_code",aircraft_id:qeq(body.aircraft_id),order:"id.asc"});
       if(existing.some(row=>row.id!==id&&upper(row.cabin_code,80)===body.cabin_code))throw new Error("This aircraft already has that cabin code.");
       if(current.id)throw new Error("Saved cabin codes are stable references; create a separate cabin only after reviewing dependencies.");
@@ -3225,6 +3251,7 @@ export async function archiveAircraftChildCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const kind=clean(input.kind,40),spec=AIRCRAFT_CHILDREN[kind],id=clean(input.id,80);
   if(!spec||!id)throw new Error("AIRCRAFT_CHILD_INPUT_INVALID");
+  if(kind==="cabin"){const current=(await select(spec.table,{select:"*",id:qeq(id),limit:"1"}))[0];if(!current)throw new Error("Cabin not found.");await validateCabinChange(current,{...current,active:false});}
   await restRequest({table:spec.table,method:"PATCH",query:{id:qeq(id)},body:{active:false},prefer:"return=minimal"});
   await audit(session,"AIRCRAFT_CHILD_ARCHIVED",spec.table,id,`${kind} archived.`,{});
   return{ok:true,kind,id};
