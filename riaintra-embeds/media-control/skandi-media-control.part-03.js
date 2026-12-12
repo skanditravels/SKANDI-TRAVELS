@@ -8,7 +8,7 @@ const asArray = value => Array.isArray(value) ? value : [];
 const PAGE_SIZE = 24;
 const media = {
   assets: [], locations: new Map(), selected: new Set(), query: "", location: "", type: "", access: "",
-  sort: "recent", collection:"", orientation:"", scope:"", favorites:new Set(), libraryPage: 0, pickerPage: 0, pickerLocation: "", pickerQuery: "", target: "",
+  sort: "name", view:"list", collection:"", orientation:"", scope:"", favorites:new Set(), libraryPage: 0, pickerPage: 0, pickerLocation: "", pickerQuery: "", target: "",
   roots: [], canWrite: false, legacy: false, cycle: 0, loaded: false, loading: false, error: "", notice: "", busy: false
 };
 try { media.favorites = new Set(JSON.parse(localStorage.getItem("skandi-dam-device-favorites")||"[]")); } catch (_) {}
@@ -76,7 +76,7 @@ function updateIndex(rows) {
   const counts=new Map();const duplicateKey=a=>a.sha256?"SHA:"+a.sha256:a.legacyEtag&&a.sizeBytes?"LEG:"+a.legacyEtag+":"+a.sizeBytes:"";
   for(const a of rows){const k=duplicateKey(a);if(k)counts.set(k,(counts.get(k)||0)+1)}
   media.assets = rows.map(a=>({...a,isKnownDuplicate:!!duplicateKey(a)&&counts.get(duplicateKey(a))>1,duplicateCount:counts.get(duplicateKey(a))||1}));rows=media.assets;
-  const locations = new Map();
+  const locations = new Map(media.roots.map(root=>[pathKey([root]),[root]]));
   for (const a of rows) {
     for (let depth = 1; depth <= a.location.length; depth++) {
       const parts = a.location.slice(0, depth);
@@ -145,16 +145,20 @@ function damSearchText(v){return String(v??"").normalize("NFKD").replace(/[\u030
 function filteredAssets(picker) {
   const query = (picker ? media.pickerQuery : media.query).trim().toLowerCase();
   const path = media.locations.get(picker ? media.pickerLocation : media.location) || [];
+  const searching=!!query;
   const filtered = media.assets.filter(a => {
     if (picker && !usable(a)) return false;
     if (!picker && ((media.type && a.type !== media.type) || (media.access && a.visibility !== media.access))) return false;
     if (!path.every((part,i) => a.location[i] === part)) return false;
+    if (!picker&&!searching&&a.location.length!==path.length) return false;
     if(!picker&&((media.collection&&!asArray(a.collections||[a.libraryRoot]).includes(media.collection))||(media.orientation&&a.orientation!==media.orientation)||(media.scope==="favorites"&&!media.favorites.has(a.assetId))||(media.scope==="untagged"&&asArray(a.tags).length)||(media.scope==="duplicates"&&!a.isKnownDuplicate)))return false;
     const hay=damSearchText([a.name,a.originalName,a.assetCode,a.mimeType,pathLabel(a.location),a.category,a.brand,a.system,a.altText,a.caption,...asArray(a.tags),...asArray(a.collections),...asArray(a.relatedInventory).flatMap(x=>[x.name,x.code,x.type])].join(" "));
     return damSearchText(query).split(/\s+/).filter(Boolean).every(term=>hay.includes(term));
   });
   return filtered.sort((a,b) => !picker && media.sort === "recent" ?
-    String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || byName(a,b) : byName(a,b));
+    String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || byName(a,b) :
+    !picker&&media.sort==="modified"?String(b.updatedAt||"").localeCompare(String(a.updatedAt||""))||byName(a,b):
+    !picker&&media.sort==="size"?b.size-a.size||byName(a,b):byName(a,b));
 }
 function mediaCard(a, picker) {
   const id = esc(a.assetId), name = esc(a.name), path = esc(pathLabel(a.location));
@@ -180,6 +184,32 @@ function mediaCard(a, picker) {
     ${!picker && media.canWrite ? `<label class="sk-media-check"><input type="checkbox" data-sk-media-select="${id}" aria-label="Select ${name}" ${selected ? "checked" : ""} ${a.updatedAt ? "" : "disabled"}></label>` : ""}
   </article>`;
 }
+// Explorer paths are logical metadata; never derive them from physical object keys.
+function explorerChildren(locations,parts){
+  return [...locations.values()].filter(path=>path.length===parts.length+1&&parts.every((part,i)=>part===path[i]));
+}
+function explorerDescendants(assets,parts){
+  return assets.filter(a=>parts.every((part,i)=>part===a.location[i]));
+}
+function renderExplorer(){
+  const host=find("[data-sk-explorer-nav]");if(!host)return;
+  const parts=media.locations.get(media.location)||[];
+  const crumbs=[[],...parts.map((_,i)=>parts.slice(0,i+1))];
+  const children=explorerChildren(media.locations,parts);
+  host.innerHTML=`<nav class="sk-explorer-crumbs" aria-label="Folder path">${crumbs.map((path,i)=>`<button type="button" class="btn" data-sk-explorer-path="${esc(path.length?pathKey(path):"root")}" ${i===crumbs.length-1?'aria-current="location"':""}>${esc(path.at(-1)||"Files")}</button>`).join('<span aria-hidden="true">/</span>')}</nav>
+    ${children.length?`<div class="sk-explorer-folders">${children.map(path=>`<button type="button" class="sk-explorer-folder" data-sk-explorer-path="${esc(pathKey(path))}"><span aria-hidden="true">▰</span><b>${esc(path.at(-1))}</b><small>${explorerDescendants(media.assets,path).length} files</small></button>`).join("")}</div>`:""}
+    ${media.canWrite&&parts.length>=2&&media.loaded&&!media.loading&&!media.error?`<button type="button" class="btn" data-sk-explorer-rename-folder>Rename / move folder</button>`:""}
+    <p class="sk-media-note">${media.query.trim()?"Search includes files inside subfolders.":"Files in this folder. Open a folder above to browse its contents."}</p>`;
+}
+function explorerRow(a){
+  const id=esc(a.assetId),name=esc(a.name);
+  return `<article class="sk-media-card sk-explorer-row" data-asset-id="${id}" data-selected="${media.selected.has(a.assetId)}">
+    ${media.canWrite?`<label><input type="checkbox" data-sk-media-select="${id}" aria-label="Select ${name}" ${media.selected.has(a.assetId)?"checked":""} ${a.updatedAt?"":"disabled"}></label>`:""}
+    <div class="sk-explorer-file"><button type="button" class="sk-explorer-name" data-sk-media-preview="${id}">${name}</button><small>${esc(a.extension?.toUpperCase()||a.type)} · ${esc(pathLabel(a.location))}</small></div>
+    <small>${esc(bytes(a.size))}</small><small>${esc(String(a.updatedAt||"").slice(0,10)||"—")}</small><small>${a.public?"Public":"Private"}</small>
+    <div class="sk-explorer-actions"><button type="button" class="btn" data-sk-media-preview="${id}">Open</button>${media.canWrite&&a.updatedAt?`<button type="button" class="btn" data-sk-explorer-rename="${id}">Rename</button><button type="button" class="btn" data-sk-media-edit="${id}">Move / details</button>`:""}</div>
+  </article>`;
+}
 function renderPage(picker) {
   const host = picker ? $("skMediaPickerGrid") : find("[data-sk-media-assets]");
   if (!host) return;
@@ -189,7 +219,8 @@ function renderPage(picker) {
   const start = page * PAGE_SIZE, items = rows.slice(start, start + PAGE_SIZE);
   const empty = media.loading ? "Loading assets…" : media.error && !media.loaded ? "Assets could not be loaded." :
     picker ? "No public images match this view." : "No assets match this view.";
-  host.innerHTML = items.length ? items.map(a => mediaCard(a,picker)).join("") : `<div class="empty">${empty}</div>`;
+  if(!picker){renderExplorer();host.classList.toggle("sk-explorer-list",media.view==="list");}
+  host.innerHTML = items.length ? items.map(a => !picker&&media.view==="list"?explorerRow(a):mediaCard(a,picker)).join("") : `<div class="empty">${empty}</div>`;
   const count = picker ? $("skMediaPickerCount") : find("[data-sk-media-count]");
   count.textContent = rows.length ? `${start + 1}–${start + items.length} of ${rows.length}` : media.loading ? "" : "0 assets";
   const back = picker ? $("skMediaPickerPrev") : find("[data-sk-media-prev]");
@@ -210,6 +241,7 @@ function renderSelection() {
 }
 function renderViews() {
   const main = find("[data-sk-media-folder]"), picker = $("skMediaBucketFilter");
+  const view=find("[data-sk-explorer-view]");if(view)view.value=media.view;
   if (main) main.innerHTML = folderOptions(media.location);
   if (picker) picker.innerHTML = folderOptions(media.pickerLocation);
   const collection=find("[data-sk-dam-collection]");if(collection){const options=[...new Set(media.assets.flatMap(a=>asArray(a.collections||[a.libraryRoot])).filter(Boolean))].sort();collection.innerHTML='<option value="">All collections</option>'+options.map(v=>`<option value="${esc(v)}" ${v===media.collection?"selected":""}>${esc(v)}</option>`).join("");}
@@ -359,6 +391,69 @@ function openOrganize(trigger, list) {
   });
 }
 
+// Explicit rename-only action; no metadata edits or physical Storage changes.
+function openRename(trigger,asset){
+  if(!media.canWrite||!asset?.updatedAt)return;
+  openDetail(trigger,"Rename file",`<form><fieldset><label>Name<input name="displayName" required maxlength="300" value="${esc(asset.name)}"></label><p class="sk-media-note">Existing links and file contents remain unchanged.</p><button class="btn primary" type="submit">Rename</button></fieldset></form>`);
+  const form=detail().querySelector("form");
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();if(media.busy)return;
+    try{
+      const displayName=form.elements.displayName.value.trim();if(!displayName)throw Error("Enter a file name.");
+      setBusy(form,true);const result=await request("MEDIA_CONTROL_ORGANIZE","MEDIA_CONTROL_ORGANIZED",{assets:[{assetId:asset.assetId,expectedUpdatedAt:asset.updatedAt,displayName}]});
+      if(result.assets?.length!==1||result.assets[0].id!==asset.assetId||result.failures?.length!==0)throw Error("Rename not confirmed. Refresh and review the file.");
+      updateIndex(media.assets.map(a=>a.assetId===asset.assetId?{...a,...normalizeAsset(result.assets[0])}:a));media.notice="File renamed.";renderViews();setBusy(form,false);closeDetail();
+    }catch(error){setBusy(form,false);detailStatus(error.message)}
+  });
+}
+function folderMovePlan(assets,source,target){
+  if(source.length<2||target.length<2||source.every((part,i)=>target[i]===part))throw Error("Choose a different destination outside this folder.");
+  return explorerDescendants(assets,source).map(a=>{
+    const parts=[...target,...a.location.slice(source.length)];
+    if(parts.slice(1).some(p=>!validPart(p))||pathLabel(parts.slice(2)).length>500||parts[1].length>240)throw Error("A destination path is invalid or too long.");
+    if(!a.updatedAt)throw Error("Refresh the library before moving this folder.");
+    return {assetId:a.assetId,expectedUpdatedAt:a.updatedAt,location:{libraryRoot:parts[0],libraryFolder:parts[1],librarySubfolder:pathLabel(parts.slice(2))}};
+  });
+}
+function openFolderMove(trigger){
+  if(!media.canWrite||!media.loaded||media.loading||media.error)return;
+  const source=media.locations.get(media.location)||[];
+  if(source.length<2)return;
+  const count=explorerDescendants(media.assets,source).length;
+  if(!count)return;
+  openDetail(trigger,"Rename / move folder",`<form><fieldset><p class="sk-media-note">${esc(pathLabel(source))} · ${count} files, including subfolders.</p><label>Destination collection<select name="root">${media.roots.map(root=>`<option ${root===source[0]?"selected":""}>${esc(root)}</option>`).join("")}</select></label><label>New folder path<input name="path" required maxlength="740" value="${esc(pathLabel(source.slice(1)))}"></label><p class="sk-media-note">Existing subfolder structure is preserved. Existing destination folders are not overwritten. Large moves are saved in batches; failures remain at their original location.</p><button class="btn primary" type="submit">Review and move</button></fieldset></form>`);
+  const form=detail().querySelector("form");
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();if(media.busy)return;
+    try{
+      const target=[form.elements.root.value,...form.elements.path.value.split("/").map(x=>x.trim())];
+      if(!media.roots.includes(target[0])||target.slice(1).some(p=>!validPart(p)))throw Error("Enter a valid destination path.");
+      if(media.locations.has(pathKey(target)))throw Error("Destination already exists. Choose a different name or move selected files individually.");
+      const plan=folderMovePlan(media.assets,source,target);
+      if(!plan.length||!confirm("Move "+plan.length+" files to "+pathLabel(target)+"? Existing links will be preserved."))return;
+      setBusy(form,true);
+      const groups=new Map();
+      for(const item of plan){const key=JSON.stringify(item.location),group=groups.get(key)||{location:item.location,assets:[]};group.assets.push({assetId:item.assetId,expectedUpdatedAt:item.expectedUpdatedAt});groups.set(key,group)}
+      let saved=0,failed=0,uncertain=false;
+      for(const group of groups.values()){
+        for(let i=0;i<group.assets.length;i+=24){
+          const assets=group.assets.slice(i,i+24);
+          detailStatus("Moving files… "+saved+" of "+plan.length+" confirmed.");
+          try{
+            const result=await request("MEDIA_CONTROL_ORGANIZE","MEDIA_CONTROL_ORGANIZED",{assets,location:group.location});
+            if(!Array.isArray(result.assets)||!Array.isArray(result.failures)||result.assets.length+result.failures.length!==assets.length)throw Error("Unconfirmed batch");
+            saved+=result.assets.length;failed+=result.failures.length;
+          }catch(_){uncertain=true;break}
+        }
+        if(uncertain)break;
+      }
+      setBusy(form,false);
+      media.notice=saved+" moved; "+failed+" reported failures"+(uncertain?"; an unconfirmed batch stopped the move. Refresh before retrying.":".");
+      closeDetail();await requestMedia(true);
+      if(media.locations.has(pathKey(target))){media.location=pathKey(target);media.libraryPage=0;renderViews()}
+    }catch(error){setBusy(form,false);detailStatus(error.message)}
+  });
+}
 function targetInput(target) {
   const fields = {"issue:cover":"issueCoverImage","page:imageUrl":"pageImageUrl","page:secondaryImageUrl":"pageSecondaryImageUrl",
     "travelCard:imageUrl":"cardImageUrl","newsPost:heroImage":"newsPostImage"};
@@ -512,13 +607,15 @@ function mountLibrary() {
       <label>Collection<select class="input" data-sk-dam-collection><option value="">All collections</option></select></label>
       <label>Orientation<select class="input" data-sk-dam-orientation><option value="">Any orientation</option><option>Landscape</option><option>Portrait</option><option>Square</option><option>Unknown</option></select></label>
       <label>Review<select class="input" data-sk-dam-scope><option value="">All assets</option><option value="favorites">Favorites (device)</option><option value="untagged">Untagged</option><option value="duplicates">Duplicate review</option></select></label>
-      <label>Folder (optional)<select class="input" data-sk-media-folder></select></label>
+      <label>Jump to folder<select class="input" data-sk-media-folder></select></label>
       <label>File type<select class="input" data-sk-media-type><option value="">All files</option><option value="IMAGE">Images</option>
         <option value="DOCUMENT">Documents</option><option value="VIDEO">Video</option><option value="AUDIO">Audio</option>
         <option value="FORM">Forms</option><option value="OTHER">Other</option></select></label>
       <label>Access<select class="input" data-sk-media-access><option value="">All access</option><option value="PUBLIC">Public</option><option value="PRIVATE">Private</option></select></label>
-      <label>Sort<select class="input" data-sk-media-sort><option value="recent">Newest first</option><option value="name">Name A–Z</option></select></label>
+      <label>Sort<select class="input" data-sk-media-sort><option value="name">Name A–Z</option><option value="recent">Newest first</option><option value="modified">Recently modified</option><option value="size">Largest first</option></select></label>
     </div>
+    <div class="sk-media-selection"><label>View<select class="input" data-sk-explorer-view><option value="list">Details list</option><option value="grid">Thumbnails</option></select></label></div>
+    <div data-sk-explorer-nav></div>
     <div class="sk-media-selection" data-sk-media-selection hidden><button class="btn" type="button" data-sk-media-select-page>Select page</button>
       <button class="btn primary" type="button" data-sk-media-move disabled>Move selected</button><button class="btn" type="button" data-sk-media-clear disabled>Clear selection</button></div>
     <p class="sk-media-note" data-sk-media-status role="status"></p>
@@ -573,6 +670,9 @@ document.addEventListener("click",event => {
     openUpload(button,"library");
     return;
   }
+  if(data.skExplorerPath){media.location=data.skExplorerPath==="root"?"":data.skExplorerPath;media.libraryPage=0;media.query="";const input=find("[data-sk-media-library-query]");if(input)input.value="";renderViews();return}
+  if(data.skExplorerRename)openRename(button,assetById(data.skExplorerRename));
+  if(data.skExplorerRenameFolder!==undefined)openFolderMove(button);
   if (data.skMediaChoose) openPicker(button);
   if (data.skMediaUpload) openUpload(button,data.skMediaUpload);
   if(data.skMediaFavorite){const id=data.skMediaFavorite;if(media.favorites.has(id))media.favorites.delete(id);else media.favorites.add(id);try{localStorage.setItem("skandi-dam-device-favorites",JSON.stringify([...media.favorites]))}catch(_){}renderViews();}
@@ -607,6 +707,7 @@ document.addEventListener("click",event => {
 },true);
 document.addEventListener("change",event => {
   const input = event.target;
+  if(input.matches("[data-sk-explorer-view]")){media.view=input.value;renderPage(false);renderSelection();return;}
   for(const [selector,key] of [["[data-sk-dam-collection]","collection"],["[data-sk-dam-orientation]","orientation"],["[data-sk-dam-scope]","scope"]])if(input.matches(selector)){media[key]=input.value;media.libraryPage=0;renderPage(false);renderSelection();return;}
   if (input.matches("[data-sk-media-select]")) {
     setSelection(input,input.checked);
