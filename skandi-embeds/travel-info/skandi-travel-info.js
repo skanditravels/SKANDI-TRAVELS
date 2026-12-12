@@ -1459,6 +1459,9 @@ function airportGuideTabs(x,a){
     section("lounges","Lounges",a.lounges),
     section("food",swedavia?"SKANDI dining guide":"Food & drink",a.foodDrinks),
     section("hotels","Airport hotels",a.airportHotels,a.airportHotel),
+    section("shops",swedavia?"SKANDI shopping guide":"Shopping",a.shops),
+    section("amenities",swedavia?"SKANDI passenger services":"Amenities & passenger services",a.amenities),
+    section("accessibility","Accessibility",s.accessibility,a.accessibility),
     section("wifi","Wi-Fi",s.wifi,a.wifi),
     section("lost","Lost & found",a.lostFound),
     swedavia?"":section("destinations","Destinations served",a.destinationsServing)
