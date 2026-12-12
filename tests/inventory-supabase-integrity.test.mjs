@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import { inventorySearchPriority, inventoryCatalogTier } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
 import {applyFieldVerification, fieldVerificationState} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
-import { terminalChoices, publicTerminalAirlines } from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
+import { terminalChoices, publicTerminalAirlines, airportServiceFindings } from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
 import { createRequire } from 'node:module';
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
@@ -548,7 +548,7 @@ test('IC-02 verification findings identify each exact field and keep an expired 
 });
 
 test('IC-02 airport findings reuse Travel Info eligibility and locate bad, hidden and orphaned assignments',()=>{
- const ctx=vm.createContext({...base,terminalChoices,publicTerminalAirlines});
+ const ctx=vm.createContext({...base,terminalChoices,publicTerminalAirlines,airportServiceFindings});
  vm.runInContext(functionCode('airportTerminalQualityFindings'),ctx);
  const airport={id:'airport',entityType:'AIRPORT',details:{
    terminalsJson:['A','B','C','D','E'].map(terminal=>({terminal})),
