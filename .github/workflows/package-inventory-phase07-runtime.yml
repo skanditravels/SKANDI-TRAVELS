@@ -1,0 +1,42 @@
+name: Inventory Phase 07 Wix runtime
+on:
+  push:
+    branches: [delivery/inventory-phase-07-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9496d286fd37fd443534c76c2189ba856a20f431
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and package only the changed Wix runtime modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/inventory-ground-transport-phase07.test.mjs
+          mkdir -p wix-runtime
+          for f in inventory.js inventoryRuleDraft.js; do
+            test -s "src/backend/SKANDI_CORE/$f"
+            node --input-type=module --check < "src/backend/SKANDI_CORE/$f"
+            install -D "src/backend/SKANDI_CORE/$f" "wix-runtime/backend/SKANDI_CORE/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI Inventory Phase 07 — Transfers & Car Rental
+          Source: 9496d286fd37fd443534c76c2189ba856a20f431, PR #232.
+          Install only after PR #232 passes the full Website Builder checks and is merged.
+          Replace the complete backend/SKANDI_CORE/inventory.js and backend/SKANDI_CORE/inventoryRuleDraft.js modules in Wix Studio. Save both together; do not create duplicate files. Existing FIDS repair source is retained.
+          The existing Inventory Control universal receiver fetches the rebuilt embed. No receiver, page-controller, schema, permissions or credentials need replacement.
+          Preview as an authorized staff member on desktop and mobile. Check an existing roundtrip transfer without changing its prices, confirm pricing reconciliation only after explicit approval, check own and contracted staffing proposals, and verify new local transfer rows start stopped. Do not create test rows in production without explicit approval. Rental booking continues using Duffel Cars. Publish only after preview and approved acceptance.
+          No live sales, staffing, booking or provider acceptance is implied by package generation.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Inventory-Phase07-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
