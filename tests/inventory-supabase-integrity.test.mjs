@@ -64,7 +64,7 @@ function bundleContext(overrides={}){
    prepareBundleCatalog:()=>null,prepareMasterChildren:async()=>{},prepareBundleRelations:()=>{},actorId:()=>null,actorName:()=>null,
    qeq:x=>'eq.'+x,select:async()=>[],inventoryEditorialChanges:()=>[],inventoryLocalizedChanges:()=>[],normalizeMaster:x=>x,normalizeAirline:x=>x,normalizeAirport:x=>x,randomUUID:()=>'transaction-id',
    ...overrides});
- vm.runInContext(['canonicalCollectionTier','inventoryConcurrentEdit','commitInventoryPlan','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
+ vm.runInContext(['canonicalCollectionTier','inventoryConcurrentEdit','commitInventoryPlan','validatePackageAncillaryChanges','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
  return ctx;
 }
 
