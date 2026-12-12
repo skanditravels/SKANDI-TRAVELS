@@ -3161,21 +3161,32 @@ function HotelAllotmentWeek({rows}){
  const planned=rows.filter(row=>row.payload?.hotelAllotmentPlanning===true),pools=[...new Map(planned.filter(r=>r.payload.hotelPhysicalRoomId).map(r=>[r.payload.hotelPhysicalRoomId,r.variantName||r.variantCode])).entries()];
  return html`<section className="card panel"><div className="paneltitle"><span>Room allotment week</span></div><${Field} label="First night" type="date" value=${start} onChange=${setStart}/><small>Stopped planning pools only. Blank cells mean no saved allotment; not zero live availability.</small>${pools.length&&dates.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Physical room</th>${dates.map(day=>html`<th>${day.slice(5)}</th>`)}</tr></thead><tbody>${pools.map(([key,name])=>html`<tr><td>${name}</td>${dates.map(day=>{const matches=planned.filter(r=>r.serviceDate===day&&r.payload.hotelPhysicalRoomId===key);return html`<td>${matches.length>1?"Review duplicates":matches.length===1?`${matches[0].capacityTotal} planned`:"—"}</td>`})}</tr>`)}</tbody></table></div>`:html`<p className="sub">No saved room allotment pools for this property.</p>`}</section>`;
 }
-function DatedInventory({boot,setBusy,setToast,initialEntityId=""}){
+function DatedInventory({boot,setBusy,setToast,initialEntityId="",initialDatedId=""}){
   const [family,setFamily]=useState(()=>boot.records?.find(row=>row.id===initialEntityId)?.entityType||"");
   const [entity,setEntity]=useState(initialEntityId);
   const [edit,setEdit]=useState(null);
   const [liveDated,setLiveDated]=useState(()=>Array.isArray(boot.dated)?boot.dated:[]);
   const [lastSync,setLastSync]=useState(null);
+  const [syncError,setSyncError]=useState("");
+  const [stockFilter,setStockFilter]=useState("");
+  const [focusedDatedId,setFocusedDatedId]=useState(initialDatedId);
+  const [fromDate,setFromDate]=useState("");
+  const [toDate,setToDate]=useState("");
   const [proposal,setProposal]=useState(null);
   const [proposalProduct,setProposalProduct]=useState(null);
   const [hotelProduct,setHotelProduct]=useState(null);
-  const syncInFlight=useRef(false);
+  const syncInFlight=useRef(null);
+  const syncGeneration=useRef(0);
   const mountedRef=useRef(true);
   const allSellable=(boot.records||[]).filter(r=>SELLABLE.has(r.entityType));
   const matchesFamily=r=>!family||(family==="TOURS_ACTIVITIES"?["GUIDED_TOUR","ACTIVITY"].includes(r.entityType):r.entityType===family);
   const sellable=allSellable.filter(matchesFamily);
   const rows=liveDated.filter(r=>{
+    if(focusedDatedId&&r.id!==focusedDatedId)return false;
+    if(fromDate&&r.serviceDate<fromDate||toDate&&r.serviceDate>toDate)return false;
+    if(stockFilter==="STOPPED"&&!(r.stopSale||r.blackout||["STOP_SALE","BLACKOUT"].includes(r.status)))return false;
+    if(stockFilter==="ALLOCATED"&&!(r.held>0||r.sold>0))return false;
+    if(stockFilter==="OPEN"&&(r.stopSale||r.blackout||!["OPEN","AVAILABLE"].includes(r.status)||r.available<=0))return false;
     if(entity)return r.entityId===entity;
     if(!family)return true;
     const product=allSellable.find(x=>x.id===r.entityId);return product&&matchesFamily(product);
@@ -3184,29 +3195,26 @@ function DatedInventory({boot,setBusy,setToast,initialEntityId=""}){
 
 
   async function loadDated({silent=false,entityId=entity}={}){
-    if(syncInFlight.current)return;
-    syncInFlight.current=true;
+    if(syncInFlight.current?.entityId===entityId&&syncInFlight.current.generation===syncGeneration.current)return;
+    const generation=++syncGeneration.current;
+    syncInFlight.current={entityId,generation};
     try{
       if(!silent)setBusy("Refreshing dated capacity…");
       const result=await request("INVENTORY_V9_GET_DATED",entityId?{entityId}:{});
-      const next=Array.isArray(result?.inventory)?result.inventory:Array.isArray(result?.dated)?result.dated:[];
-      if(mountedRef.current){setLiveDated(next);setLastSync(new Date())}
+      const next=Array.isArray(result?.inventory)?result.inventory:Array.isArray(result?.dated)?result.dated:null;
+      if(!next)throw new Error("Dated inventory response could not be verified.");
+      if(mountedRef.current&&generation===syncGeneration.current){setLiveDated(next);setLastSync(new Date());setSyncError(next.length>=1200?"Result limit reached; select a product to narrow the review.":"")}
     }catch(e){
-      if(!silent&&mountedRef.current)setToast(e.message,true);
+      if(mountedRef.current&&generation===syncGeneration.current){setSyncError("Capacity refresh failed. Displayed rows are not current.");if(!silent)setToast(e.message,true)}
     }finally{
-      syncInFlight.current=false;
+      if(syncInFlight.current?.generation===generation)syncInFlight.current=null;
       if(!silent&&mountedRef.current)setBusy("");
     }
   }
 
-
-  useEffect(()=>{
-    setLiveDated(Array.isArray(boot.dated)?boot.dated:[]);
-  },[boot.dated]);
-
-
   useEffect(()=>{
     mountedRef.current=true;
+    setLiveDated([]);setLastSync(null);setSyncError("");
     loadDated({silent:true,entityId:entity});
     const timer=setInterval(()=>loadDated({silent:true,entityId:entity}),15000);
     const onFocus=()=>loadDated({silent:true,entityId:entity});
@@ -3215,6 +3223,7 @@ function DatedInventory({boot,setBusy,setToast,initialEntityId=""}){
     document.addEventListener("visibilitychange",onVisibility);
     return()=>{
       mountedRef.current=false;
+      syncGeneration.current++;
       clearInterval(timer);
       window.removeEventListener("focus",onFocus);
       document.removeEventListener("visibilitychange",onVisibility);
@@ -3243,14 +3252,17 @@ function DatedInventory({boot,setBusy,setToast,initialEntityId=""}){
     }catch(e){setToast(e.message,true)}finally{setBusy("")}
   }
   const newRow=async()=>{if(!entity)return setToast("Choose a product first.",true);if(master?.source==="TIQETS")return setToast("Tiqets availability is supplier-owned.",true);if(master?.entityType==="CAR_RENTAL")return setToast("Rental availability is provider-owned. Local dated rental stock is not supported.",true);let transferCurrency="";if(["TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(master?.entityType)){try{setBusy("Loading service definition…");const result=await request("INVENTORY_V9_GET_RECORD",{id:entity,entityType:master.entityType});if(result?.record?.source==="TIQETS")throw new Error("Tiqets availability is supplier-owned.");transferCurrency=result?.record?.commercial?.currency||"";if(!/^[A-Z]{3}$/.test(transferCurrency))throw new Error("Confirm the settlement currency in the service definition first.");}catch(e){setToast(e.message,true);return;}finally{setBusy("")}}if(master?.entityType==="HOTEL"){try{setBusy("Loading property room pools…");const result=await request("INVENTORY_V9_GET_RECORD",{id:entity,entityType:"HOTEL"});const h=result?.record;if(!h||h.details?.hotelInventoryMode!=="CONTRACTED_ALLOTMENT"||!h.commercial?.hotelAllotmentContractReference)throw new Error("Configure contracted allotment ownership and contract reference in Property Director first.");setHotelProduct(h);}catch(e){setToast(e.message,true);return;}finally{setBusy("")}}else setHotelProduct(null);setProposal(null);setProposalProduct(null);setEdit({id:"",entityId:entity,inventoryType:master?.entityType||"GENERAL",serviceDate:"",startTime:"",endTime:"",variantCode:"",variantName:"",capacityTotal:0,held:0,sold:0,waitlistLimit:0,overbookingLimit:0,stopSale:["HOTEL","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(master?.entityType),blackout:false,status:["HOTEL","TRANSFER","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(master?.entityType)?"STOP_SALE":"OPEN",supplierCost:0,publicPrice:0,adultPrice:0,childPrice:0,infantPrice:0,privatePrice:0,currency:transferCurrency||"USD",priceBasis:master?.entityType==="HOTEL"?"PER_NIGHT":master?.entityType==="TRANSFER"?"PER_PERSON_ONE_WAY":"PER_PERSON",bookingCutoffHours:0,minStay:0,maxStay:0,releaseDays:0,supplierReference:"",payload:master?.entityType==="HOTEL"?{hotelAllotmentPlanning:true}:{} })};
-  return html`<div className="card panel"><div className="paneltitle"><span>${family==="TOURS_ACTIVITIES"?"Tours & Activities Inventory":"Dated Capacity & Pricing"}</span><div className="toolbar"><span className="sub">${lastSync?`Live · ${lastSync.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})}`:"Live sync starting…"}</span><button className="btn" onClick=${()=>loadDated({silent:false,entityId:entity})}>Refresh Capacity</button><button className="btn primary" disabled=${master?.entityType==="CAR_RENTAL"||master?.source==="TIQETS"} onClick=${newRow}>+ Add Date / Variant</button></div></div>
-    <div className="filters"><div className="field w240"><label>Product Family</label><select className="select" value=${family} onChange=${e=>{setFamily(e.target.value);setEntity("")}}><option value="">All sellable products</option><option value="HOTEL">Hotels</option><option value="TOURS_ACTIVITIES">Tours & Activities</option><option value="PARTNER_TICKET">Partner Tickets</option><option value="TRANSFER">Transfers</option><option value="CAR_RENTAL">Car Rental</option><option value="PACKAGE">Packages</option><option value="ANCILLARY">Ancillaries</option></select></div><div className="field grow"><label>Product</label><select className="select" value=${entity} onChange=${e=>setEntity(e.target.value)}><option value="">All in selected family</option>${sellable.map(r=>html`<option value=${r.id}>${r.entityType==="GUIDED_TOUR"?"Guided Tour":r.entityType==="ACTIVITY"?"Activity":r.entityType} · ${r.name}</option>`)}</select></div></div>
+  return html`<div className="card panel"><div className="paneltitle"><span>${family==="TOURS_ACTIVITIES"?"Tours & Activities Inventory":"Dated Capacity & Pricing"}</span><div className="toolbar"><span className="sub">${lastSync?`Last checked · ${lastSync.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})}`:syncError?"Refresh required":"Not yet checked"}</span><button className="btn" onClick=${()=>loadDated({silent:false,entityId:entity})}>Refresh Capacity</button><button className="btn primary" disabled=${master?.entityType==="CAR_RENTAL"||master?.source==="TIQETS"} onClick=${newRow}>+ Add Date / Variant</button></div></div>
+    <div className="filters"><div className="field w240"><label>Product Family</label><select className="select" value=${family} onChange=${e=>{setFamily(e.target.value);setEntity("");setFocusedDatedId("")}}><option value="">All sellable products</option><option value="HOTEL">Hotels</option><option value="TOURS_ACTIVITIES">Tours & Activities</option><option value="PARTNER_TICKET">Partner Tickets</option><option value="TRANSFER">Transfers</option><option value="CAR_RENTAL">Car Rental</option><option value="PACKAGE">Packages</option><option value="ANCILLARY">Ancillaries</option></select></div><div className="field grow"><label>Product</label><select className="select" value=${entity} onChange=${e=>{setEntity(e.target.value);setFocusedDatedId("")}}><option value="">All in selected family</option>${sellable.map(r=>html`<option value=${r.id}>${r.entityType==="GUIDED_TOUR"?"Guided Tour":r.entityType==="ACTIVITY"?"Activity":r.entityType} · ${r.name}</option>`)}</select></div></div>
+    ${syncError?html`<div className="notice warn" role="alert">${syncError}</div>`:null}
+    ${focusedDatedId?html`<div className="notice">Showing the dated record selected in QA. <button type="button" className="btn small" onClick=${()=>setFocusedDatedId("")}>Show all product dates</button></div>`:null}
+    <div className="formgrid three"><${Field} label="Service date from" type="date" value=${fromDate} onChange=${setFromDate}/><${Field} label="Service date through" type="date" value=${toDate} onChange=${setToDate}/><${Field} label="Capacity view" type="select" value=${stockFilter} options=${[{value:"",label:"All saved rows"},{value:"OPEN",label:"Open with capacity"},{value:"STOPPED",label:"Stopped / blackout"},{value:"ALLOCATED",label:"Held or sold"}]} onChange=${setStockFilter}/></div><small>${rows.length} matching saved rows. Open capacity is not a confirmed live quote or sales release.</small>
     ${["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(master?.entityType)?html`<div className="notice">${master?.source==="TIQETS"?"Tiqets owns availability and pricing. Use supplier discovery.":"New local departures start on stop-sale. Only supported owned experiences may open after review; customer checkout is not enabled by this action."}</div>`:null}
     ${master?.entityType==="CAR_RENTAL"?html`<div className="notice">Rental stock is not created here. Use the live Duffel quote flow. Any existing historical local rows remain visible for reconciliation.</div>`:null}
     ${master?.entityType==="TRANSFER"?html`<div className="notice">New transfer departures are staged on stop-sale. Only the verified owned inbound one-way contract can open; roundtrip, contracted and other products retain their catalog data but cannot release unsupported dated stock.</div>`:null}
     ${master?.entityType==="HOTEL"?html`<${HotelAllotmentWeek} rows=${rows}/>`:null}
     <div className="tablewrap"><table className="table"><thead><tr><th>Date</th><th>Product</th><th>Variant</th><th>Capacity</th><th>Held</th><th>Sold</th><th>Available</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
-      ${rows.length?rows.map(r=>html`<tr className="clickrow" onClick=${()=>{setProposal(null);setProposalProduct(null);setHotelProduct(null);setEdit(clone(r))}}><td>${r.serviceDate}</td><td>${(boot.records||[]).find(x=>x.id===r.entityId)?.name||r.entityId}</td><td>${r.variantName||r.variantCode||"Default"}</td><td>${r.capacityTotal??0}</td><td>${r.held??0}</td><td>${r.sold??0}</td><td><b>${r.available??0}</b></td><td>${r.payload?.hotelAllotmentPlanning?"Planning only":`${r.publicPrice??r.adultPrice??0} ${r.currency||""}`}</td><td>${statusPill(r.status)}</td><td><button className="btn small danger" disabled=${r.held>0||r.sold>0} onClick=${e=>{e.stopPropagation();del(r)}}>Delete</button></td></tr>`):html`<tr><td colSpan="10"><div className="empty">No dated inventory exists yet. Zero rows is a valid state until capacity is loaded.</div></td></tr>`}
+      ${rows.length?rows.map(r=>html`<tr className="clickrow" onClick=${()=>{setProposal(null);setProposalProduct(null);setHotelProduct(null);setEdit(clone(r))}}><td>${r.serviceDate}</td><td>${(boot.records||[]).find(x=>x.id===r.entityId)?.name||r.entityId}</td><td>${r.variantName||r.variantCode||"Default"}</td><td>${r.capacityTotal??0}</td><td>${r.held??0}</td><td>${r.sold??0}</td><td><b>${r.available??0}</b></td><td>${r.payload?.hotelAllotmentPlanning?"Planning only":`${r.publicPrice??r.adultPrice??0} ${r.currency||""}`}</td><td>${statusPill(r.status)}</td><td><button className="btn small danger" disabled=${r.held>0||r.sold>0} onClick=${e=>{e.stopPropagation();del(r)}}>Delete</button></td></tr>`):html`<tr><td colSpan="10"><div className="empty">${syncError?"Capacity could not be confirmed. Refresh to check.":!lastSync?"Checking saved capacity…":"No saved dated rows match the current filters."}</div></td></tr>`}
     </tbody></table></div>
     ${edit?html`<${Modal} title="Dated Inventory" onClose=${()=>{setEdit(null);setProposal(null);setProposalProduct(null)}} actions=${html`<button className="btn small cyan" onClick=${save}>${proposal?"Create on stop-sale":"Save"}</button>`}>
     ${!edit.id&&["GUIDED_TOUR","ACTIVITY","TRANSFER"].includes(master?.entityType)?html`<div className="smartgroup"><div className="paneltitle"><span>Saved service proposals</span>${!proposal?html`<button type="button" className="btn small" onClick=${async()=>{try{setBusy("Loading service proposals…");const result=await request("INVENTORY_V9_GET_RECORD",{id:edit.entityId,entityType:master.entityType});const record=result?.record;if(!record||(["GUIDED_TOUR","ACTIVITY"].includes(master.entityType)?record.source!=="SKANDI"||(master.entityType==="GUIDED_TOUR"&&record.details?.tourType!=="SKANDI_GUIDED"):!["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(record.source)||record.operations?.ruleDraft?.staffing?.operation!=="SKANDI_OWN_BUS"||record.details?.direction!=="INBOUND"||record.commercial?.priceBasis!=="PER_PERSON_ONE_WAY"))throw new Error("Only explicitly owned tours or activities or qualifying SKANDI inbound transfers can use saved proposals.");setProposalProduct(record);setProposal({priceCode:"",scheduleCode:"",confirmed:false})}catch(e){setToast(e.message,true)}finally{setBusy("")}}}>Use saved proposals</button>`:html`<button type="button" className="btn small" onClick=${()=>{setProposal(null);setProposalProduct(null)}}>Manual entry</button>`}</div>
@@ -3603,6 +3615,8 @@ function inventoryIssueGroups(issues={}){
     {title:"Hotel catalog placement mismatch",rows:issues.catalogMismatches||[]},
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
     {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
+    {title:"Commercial release review",rows:issues.commercialReadiness||[]},
+    {title:"Dated capacity integrity",rows:issues.datedIntegrity||[]},
     {title:"Supplier discrepancies",rows:issues.supplierDiscrepancies||[]},
     {title:"Supplier contracts & compliance",rows:issues.supplierContractReview||[]},
     {title:"Hotel distribution gaps",rows:issues.hotelDistributionGaps||[]},
@@ -3620,7 +3634,7 @@ function inventoryIssueGroups(issues={}){
 
 function openInventoryIssue(group,row,openRecord){
   const type=group.type||row.type;
-  openRecord({id:row.id,type,name:row.name,section:row.section||group.section||(type==="HOTEL"?"CMS":"media"),...(row.fieldPath?{fieldPath:row.fieldPath}:{}),...(row.terminalCode!==undefined?{terminalCode:row.terminalCode}:{})});
+  openRecord({id:row.id,type,name:row.name,section:row.section||group.section||(type==="HOTEL"?"CMS":"media"),...(row.fieldPath?{fieldPath:row.fieldPath}:{}),...(row.terminalCode!==undefined?{terminalCode:row.terminalCode}:{}),...(row.datedId?{datedId:row.datedId}:{})});
 }
 
 function QualityIssueGroup({group,openRecord}){
@@ -3771,6 +3785,7 @@ function Quality({report:q,loading,error,run,openRecord,boot}){
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
       ${loading?html`<p role="status">Checking inventory…</p>`:null}
       ${error?html`<div className="notice bad" role="alert">${error}</div>`:null}
+      ${q?.revenueScope?html`<p className="sub">Saved dated inventory reviewed from ${q.revenueScope.from} (UTC): ${q.revenueScope.rows} rows; ${q.revenueScope.unmatchedRows} without a canonical product match. This is not a live supplier or checkout certification.</p>`:null}
       ${q?.aircraftSync?.missing?html`<p className="sub">${q.aircraftSync.missing} aircraft records need attention.</p>`:null}
     </div>
     ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records}/>`:null}
@@ -4667,7 +4682,7 @@ function InventoryFinder({boot,query,setQuery,openRecord}){
 
 const CONTROL_CENTER_FILTERS=[
   ["publicationBlockers","Publication blockers"],["verificationRequired","Verification required"],
-  ["supplierDiscrepancies","Supplier discrepancies"],["supplierContractReview","Supplier contracts & compliance"],["publicRecordsWithoutMedia","Missing media"]
+  ["supplierDiscrepancies","Supplier discrepancies"],["supplierContractReview","Supplier contracts & compliance"],["commercialReadiness","Commercial release review"],["datedIntegrity","Dated capacity integrity"],["missingTransferDepartures","Transfer dated readiness"],["publicRecordsWithoutMedia","Missing media"]
 ];
 
 function InventoryAttention({report,loading,error,run,openQuality,openRecord}){
@@ -4743,7 +4758,7 @@ function App(){
     if(!row.id||!row.type||recordOpening.current)return;
     if(row.section==="dated"&&SELLABLE.has(row.type)){
       if(!boot?.records?.some(record=>record.id===row.id&&record.entityType===row.type)){setToast("Refresh Inventory Control before opening this product.",true);return;}
-      setTarget({from:view,workspace:"dated",entityId:row.id,staffId});setView("dated");return;
+      setTarget({from:view,workspace:"dated",entityId:row.id,datedId:row.datedId||"",staffId});setView("dated");return;
     }
     const workspace=row.type==="AIRCRAFT"?"aircraft":row.type==="HOTEL"?"property":Object.keys(INVENTORY_DIRECTORS).find(key=>INVENTORY_DIRECTORS[key].types.includes(row.type))||"master";
     recordOpening.current=true;
@@ -4870,7 +4885,7 @@ function App(){
         (view==="master"||INVENTORY_DIRECTORS[view])?html`<${MasterRecords} director=${INVENTORY_DIRECTORS[view]} draftStore=${draftStore} key=${staffId+":"+view+":"+(activeTarget?.bundle?.record?.id||"master")} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
         view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
         view==="assets"?html`<${AssetLibraryPanel} setBusy=${setBusy} setToast=${setToast}/>`:
-        view==="dated"?html`<${DatedInventory} key=${activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
+        view==="dated"?html`<${DatedInventory} key=${activeTarget?.datedId||activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} initialDatedId=${activeTarget?.datedId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="aircraft"?html`<${AircraftStudio} key=${activeTarget?.bundle?.aircraft?.id||"aircraft"} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
         view==="quality"?html`<${Quality} boot=${boot} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
