@@ -1736,7 +1736,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   if(type==="HOTEL"){
     const d=object(bundle.record.details),old=object(previous?.details);
     if(d.hotelInventoryMode!==old.hotelInventoryMode&&d.hotelInventoryMode&&!["PROVIDER","CONTRACTED_ALLOTMENT","REQUEST_ONLY"].includes(d.hotelInventoryMode))throw new Error("Choose a valid property inventory ownership mode.");
-    if(d.hotelAllotmentContractReference!==old.hotelAllotmentContractReference&&d.hotelAllotmentContractReference!=null&&typeof d.hotelAllotmentContractReference!=="string")throw new Error("Enter a hotel allotment contract reference.");
+    if(bundle.record.commercial?.hotelAllotmentContractReference!==previous?.commercial?.hotelAllotmentContractReference&&bundle.record.commercial?.hotelAllotmentContractReference!=null&&typeof bundle.record.commercial.hotelAllotmentContractReference!=="string")throw new Error("Enter a hotel allotment contract reference.");
     if(previous&&JSON.stringify(d.rooms??null)!==JSON.stringify(old.rooms??null)){
       const pools=await selectAllPaged("inventory_dated_inventory",{select:"id,payload",entity_id:qeq(bundle.record.id),order:"id.asc",limit:"1200"});
       for(const pool of pools){const key=pool.payload?.hotelPhysicalRoomId;if(key&&!array(d.rooms).some(room=>[room.id,room.code].includes(key)))throw new Error("A physical room is referenced by dated allotment. Preserve its identity until the inventory is reconciled.");}
@@ -2821,7 +2821,7 @@ export async function saveDatedInventoryCore(input={}){
   let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
   if(!isUuid(entityId)||!serviceDate||(id&&!isUuid(id)))throw new Error("DATED_INVENTORY_INPUT_INVALID");
-  const authority=(await select("inventory_master_entities",{select:"source,entity_type,details,supplier_entity_id",id:qeq(entityId),limit:"1"}))[0];
+  const authority=(await select("inventory_master_entities",{select:"source,entity_type,details,commercial,supplier_entity_id",id:qeq(entityId),limit:"1"}))[0];
   if(authority?.source==="TIQETS")throw Object.assign(new Error("TIQETS_EXTERNAL_CAPACITY"),{publicMessage:"Tiqets availability is supplier-owned. Do not create local sellable stock."});
   const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
   const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
