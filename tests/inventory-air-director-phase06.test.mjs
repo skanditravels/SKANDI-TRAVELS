@@ -42,3 +42,19 @@ test('phase 06 retains current message and data contracts',()=>{
  assert.match(source,/active equipment configuration belonging to the operating airline/);
  assert.match(source,/Unpublish the aircraft before changing its cabin capacity/);
 });
+
+test('deck and exit row validation preserve unknown counts and reject invalid layout',()=>{
+ assert.throws(()=>c.layout({deck:'INVALID'}),/valid cabin deck/);
+ assert.throws(()=>c.layout({exitRows:[1,1]}),/Exit rows/);
+ assert.doesNotThrow(()=>c.layout({deck:'UPPER',firstRow:1,lastRow:2,seatPattern:'2-2'}, {}, null));
+ assert.match(source,/Cabin row ranges overlap on the same deck/);
+ assert.match(ui,/Use reviewed cabin total/);
+ assert.match(ui,/function AirlineHubEditor/);
+});
+test('fleet synchronization does not recreate archived identities or add cabins to published aircraft',()=>{
+ const start=source.indexOf('export async function smartSyncAircraftCore('),end=source.indexOf('export async function getCabinNormalizationPreviewCore(',start);
+ const body=source.slice(start,end);
+ assert.match(body,/if\(existing\?\.active===false\)/);
+ assert.match(body,/if\(buildMissingCabins&&existing\?\.id&&!\(existing\.status/);
+ assert.match(body,/const currentCodes=new Set\(current\.map/);
+});
