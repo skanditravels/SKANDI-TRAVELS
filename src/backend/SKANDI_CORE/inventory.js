@@ -3439,7 +3439,7 @@ export async function getInventoryQualityCore(){
   });
   const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"identity",fieldPath:"parentEntityId"}));
-  const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10)).map(issue=>({...findings(record),...issue})));
+  const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10),fieldVerificationState(record,record.publication?.fieldVerification)).map(issue=>({...findings(record),...issue})));
   const hotelDistributionGaps=records.filter(record=>record.entityType==="HOTEL"&&
     (record.operations?.bookingAvailable===true||array(record.details?.channels).some(channel=>channel?.active!==false)))
     .flatMap(record=>hotelDistributionFindings(record.details,record.commercial).map(issue=>({...findings(record),...issue})));
