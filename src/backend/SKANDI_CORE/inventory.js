@@ -801,12 +801,11 @@ async function canonicalizeMasterRecord(input={}){
       if(Array.isArray(d.pickups))o.pickups=d.pickups;
       else if(Array.isArray(d.pickupPoints))o.pickups=d.pickupPoints;
     }
-    delete d.guideRequired;
-    delete d.languagesRequired;
-    delete d.guideBriefing;
-    delete d.itinerary;
-    delete d.pickups;
-    delete d.pickupPoints;
+    // Preserve conflicting legacy content until staff explicitly reconcile it.
+    for(const key of ["guideRequired","languagesRequired","guideBriefing","itinerary","pickups","pickupPoints"]){
+      const target=key==="pickupPoints"?"pickups":key;
+      if(JSON.stringify(d[key])===JSON.stringify(o[target]))delete d[key];
+    }
   }
   if(type==="PARTNER_TICKET"&&d.duration===undefined&&d.durationMinutes!==undefined){
     d.duration=d.durationMinutes;
@@ -1851,6 +1850,12 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   validateInventoryFields(bundle.record,previous||{});
   if(["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)){
     validateExperienceChanges(bundle.record,previous||{});
+    if(bundle.record.source==="TIQETS"&&!supplierRefresh){
+      const c=object(bundle.record.commercial),old=object(previous?.commercial);
+      for(const key of ["supplierCost","publicPrice","adultPrice","childPrice","infantPrice","privatePrice"]){
+        if(c[key]!=null&&c[key]!==""&&JSON.stringify(c[key])!==JSON.stringify(old[key]))throw new Error("Tiqets live prices remain supplier-owned; do not add local ticket prices.");
+      }
+    }
     const oldPickups=array(previous?.operations?.pickups??previous?.details?.pickups??previous?.details?.pickupPoints),nextPickups=array(bundle.record?.operations?.pickups);
     const oldHotels=new Set(oldPickups.map(row=>row?.hotelId).filter(Boolean));
     for(const id of new Set(nextPickups.map(row=>row?.hotelId).filter(Boolean))){if(oldHotels.has(id))continue;const hotel=await resolveCanonicalReference(id,["HOTEL"]);if(!hotel||hotel.id!==id||hotel.active===false||hotel.status==="ARCHIVED")throw new Error("Choose an active hotel for each new pickup reference.");}
@@ -3040,6 +3045,8 @@ export async function saveDatedInventoryCore(input={}){
   if(experienceType){
     const o=object(authority.operations),d=object(authority.details);
     const opening=!bool(r.stopSale??r.stop_sale,false)&&!bool(r.blackout,false);
+    if((!current||over!==Number(current.overbooking_limit))&&over>0)throw new Error("Experience overbooking is not supported.");
+    if((!current||numberOrZero(r.waitlistLimit??r.waitlist_limit)!==Number(current.waitlist_limit))&&numberOrZero(r.waitlistLimit??r.waitlist_limit)>0)throw new Error("Experience waitlists are not supported.");
     if(!current||cap!==Number(current.capacity_total)){
       if(o.maximum!=null&&o.maximum!==""&&Number.isFinite(Number(o.maximum))&&cap>Number(o.maximum))throw new Error("Experience capacity exceeds the confirmed product maximum.");
     }
@@ -3090,6 +3097,7 @@ export async function saveDatedInventoryCore(input={}){
     }
   }
   if(experienceType){
+    if(body.inventory_type!==authority.entity_type)throw new Error("The dated inventory type must match the experience category.");
     const c=object(authority.commercial),d=object(authority.details);
     const scheduleChanged=!current||body.service_date!==current.service_date||body.start_time!==current.start_time;
     if(scheduleChanged){
