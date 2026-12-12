@@ -102,7 +102,11 @@ export function validateOperationalRuleDraft(draft,type){
     if(row.operation==="SKANDI_OWN_BUS"){
       if(row.driverRequirement!=="REQUIRED"||row.missingDriverAlertMinutes!==120||!["REQUIRED","RECOMMENDED"].includes(row.hostRequirement)||row.hostAbsenceAcknowledgement!==true)fail("SKANDI buses require a driver, a 120-minute alert, and OPS acknowledgement when a host is absent.");
     }
+    if(row.operation==="CONTRACTED_OPERATOR"){
+      if(row.driverRequirement!=="SUPPLIER_MANAGED"||row.hostRequirement!=="REQUIRED"||row.hostAbsenceAcknowledgement!==false||row.missingDriverAlertMinutes!==240||row.missingHostAlertMinutes!==120)fail("Contracted buses require supplier driver and vehicle details four hours before departure and a SKANDI Host two hours before departure. Host absence cannot be approved.");
+    }
     optionalNumber(row.missingDriverAlertMinutes,1,10080,"driver alert in minutes",true);
+    optionalNumber(row.missingHostAlertMinutes,1,10080,"host alert in minutes",true);
     if(typeof row.hostAbsenceAcknowledgement!=="boolean")fail("Specify the host absence acknowledgement rule.");
   }
 }
