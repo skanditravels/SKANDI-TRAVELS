@@ -3781,6 +3781,7 @@ function HotelOccupancySimulator({rooms}){
 function hotelDistributionReadiness(details={},commercial={},today=new Date().toISOString().slice(0,10)){
   const arr=v=>Array.isArray(v)?v:[],present=v=>typeof v==="string"&&!!v.trim();
   const rooms=arr(details.rooms),channels=arr(details.channels),maps=arr(details.mappings),plans=arr(commercial.hotelRatePlans);
+  const local=details.hotelInventoryMode==="CONTRACTED_ALLOTMENT",provider=details.hotelInventoryMode==="PROVIDER"||(!local&&details.hotelInventoryMode!=="REQUEST_ONLY")||channels.some(c=>c.active!==false);
   const findOne=(rows,test)=>{const hits=rows.filter(test);return hits.length===1?hits[0]:null};
   return arr(details.sellingRooms).map(sell=>{
     const id=sellingRoomKey(sell),room=findOne(rooms,r=>present(sell.physId)&&[r.id,r.code].includes(sell.physId));
@@ -3792,16 +3793,19 @@ function hotelDistributionReadiness(details={},commercial={},today=new Date().to
       const m=findOne(maps,m=>m.roomId===id&&m.channelId===c.id);
       return m&&present(m.roomCode)&&present(m.rateCode);
     });
-    if(!linked.length)reasons.push("No complete active channel mapping");
+    if(provider&&!linked.length)reasons.push("No complete active channel mapping");
     const rates=plans.filter(p=>p.active===true&&p.sellingRoomId===id&&linked.some(c=>c.id===p.channelId)&&p.board&&p.board!=="UNKNOWN"&&p.flexibility&&p.flexibility!=="UNKNOWN"&&(!p.validFrom||p.validFrom<=today)&&(!p.validTo||p.validTo>=today));
-    if(!rates.length)reasons.push("No mapped active rate plan with board and terms");
-    return {name:sell.name||id||"Unnamed configuration",room:room?.name||room?.code||"—",channels:linked.map(c=>c.provider),plans:rates.map(p=>p.code),reasons};
+    if(provider&&!rates.length)reasons.push("No mapped active rate plan with board and terms");
+    const localRates=local?plans.filter(p=>p.rateAuthority==="LOCAL_CONTRACT"&&p.active===true&&p.sellingRoomId===id&&(!p.validFrom||p.validFrom<=today)&&(!p.validTo||p.validTo>=today)&&p.board&&p.board!=="UNKNOWN"&&p.flexibility&&p.flexibility!=="UNKNOWN"&&arr(commercial.ruleDraft?.prices).some(price=>price.code===p.priceRuleCode&&["PER_NIGHT","PER_ROOM"].includes(price.basis)&&typeof price.sellingPrice==="number"&&Number.isFinite(price.sellingPrice)&&price.sellingPrice>=0)):[];
+    if(local&&!commercial.hotelAllotmentContractReference)reasons.push("Approved allotment contract reference missing");
+    if(local&&!localRates.length)reasons.push("No current local room/night price proposal and rate terms");
+    return {name:sell.name||id||"Unnamed configuration",room:room?.name||room?.code||"—",channels:linked.map(c=>c.provider),plans:[...rates.map(p=>p.code),...localRates.map(p=>p.code+" (local planning)")],reasons};
   });
 }
 function HotelDistributionInspector({record}){
   const rows=hotelDistributionReadiness(record.details,record.commercial);
   return html`<div className="smartgroup full"><div className="paneltitle">Distribution readiness</div><small>Configuration check only. Validity dates, occupancy, actual supplier prices and live availability must still be checked on the selected stay.</small>
-  ${rows.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Selling configuration</th><th>Physical room</th><th>Mapped channels / rate plans</th><th>Review</th></tr></thead><tbody>${rows.map(r=>html`<tr><td>${r.name}</td><td>${r.room}</td><td>${[...r.channels,...r.plans].join(" · ")||"—"}</td><td>${r.reasons.join("; ")||"Configured — live offer required"}</td></tr>`)}</tbody></table></div>`:html`<small>No selling configurations yet.</small>`}</div>`;
+  ${rows.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Selling configuration</th><th>Physical room</th><th>Mapped channels / rate plans</th><th>Review</th></tr></thead><tbody>${rows.map(r=>html`<tr><td>${r.name}</td><td>${r.room}</td><td>${[...r.channels,...r.plans].join(" · ")||"—"}</td><td>${r.reasons.join("; ")||(record.details?.hotelInventoryMode==="CONTRACTED_ALLOTMENT"?"Configured — local planning, not released":record.details?.hotelInventoryMode==="REQUEST_ONLY"?"Request only — confirm with supplier":"Configured — live offer required")}</td></tr>`)}</tbody></table></div>`:html`<small>No selling configurations yet.</small>`}</div>`;
 }
 function HotelSupplierAvailability({saved}){
   const record=saved?.record||{};
@@ -4054,7 +4058,7 @@ function HotelRoomWorkspace({record,catalog,update,editDetailRow,editPhysicalRoo
           <${Field} label="Room code" value=${room.code||""} onChange=${value=>editPhysicalRoomCode(index,value)}/>
           <${Field} label="Room type" type="select" options=${optionList(["STANDARD","SUPERIOR","DELUXE","STUDIO","JUNIOR_SUITE","SUITE","APARTMENT","VILLA","FAMILY","DORMITORY","OTHER"],room.roomType)}
             value=${room.roomType||""} onChange=${value=>edit("roomType",value)}/>
-          <${Field} label="Bed setup" type="select" options=${optionList([{value:"",label:"Not recorded"},"Single","Twin","Double","Queen","King","Two double beds","Two queen beds","Bunk beds","Sofa bed","Mixed bedding","Other"],room.bedType)} value=${room.bedType||""} onChange=${value=>edit("bedType",value)}/>${room.bedType==="Other"?html`<${Field} label="Other bedding description" value=${room.bedType} onChange=${value=>edit("bedType",value)} help="Saved custom bedding is retained as a legacy choice."/>`:null}
+          <${Field} label="Bed setup" type="select" options=${optionList([{value:"",label:"Not recorded"},"Single","Twin","Double","Queen","King","Two double beds","Two queen beds","Bunk beds","Sofa bed","Mixed bedding","Other"],room.bedType)} value=${room.bedType||""} onChange=${value=>edit("bedType",value)}/>${room.bedType&&!["Single","Twin","Double","Queen","King","Two double beds","Two queen beds","Bunk beds","Sofa bed","Mixed bedding"].includes(room.bedType)?html`<${Field} label="Other bedding description" value=${room.bedType} onChange=${value=>edit("bedType",value)} help="Saved custom bedding is retained as a legacy choice."/>`:null}
           ${[["adults","Maximum adults",0,1],["children","Maximum children",0,1],["infants","Maximum infants",0,1],
             ["maxGuests","Maximum total guests",1,1],["sizeSqm","Room size m²",0,0.1]].map(([field,label,min,step])=>
               html`<${Field} key=${field} label=${label} type="number" min=${min} step=${step} value=${room[field]??""} onChange=${value=>edit(field,value)}/>`)}
