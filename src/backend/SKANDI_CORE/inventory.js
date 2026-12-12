@@ -19,7 +19,7 @@ import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminal
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
 import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
-import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState } from "backend/SKANDI_CORE/inventorySales";
+import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState, inventoryDepartureInstant } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { searchDuffelStaysCore, fetchDuffelStayRatesCore, quoteDuffelStayCore } from "backend/SKANDI_CORE/duffelGround";
 import { projectInventoryTravelInfoPreview } from "backend/SKANDI_CORE/publicContentInventoryProjection";
@@ -915,13 +915,7 @@ async function canonicalizeMasterRecord(input={}){
     if(type==="TRANSFER"&&field==="airportId")d.airportIata=iata||d.airportIata||"";
   }
 
-  if(type==="TRANSFER"){
-    const c=record.commercial;
-    const oneWayPublic=nullableNumber(c.oneWayPublicPrice);
-    const oneWayCost=nullableNumber(c.internalCostOneWay??c.supplierCost);
-    if(oneWayPublic!==null)c.publicPrice=oneWayPublic;
-    if(oneWayCost!==null)c.supplierCost=oneWayCost;
-  }else if(record.commercial.internalCost!==undefined && record.commercial.supplierCost===undefined){
+  if(type!=="TRANSFER"&&record.commercial.internalCost!==undefined && record.commercial.supplierCost===undefined){
     record.commercial.supplierCost=record.commercial.internalCost;
   }
 
@@ -974,6 +968,49 @@ function validatePhysicalRooms(details,old){
     }
   }
 }
+// Ground transport: retain untouched legacy values; validate changed service facts.
+function validateGroundTransportChanges(record,previous={}){
+ const type=record.entityType,d=object(record.details),old=object(previous.details||previous.inventory_details),o=object(record.operations),prior=object(previous.operations),c=object(record.commercial),oldC=object(previous.commercial);
+ const changed=(a,b,k)=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null);
+ const present=v=>v!==null&&v!==undefined&&v!=="";
+ const numeric=(a,b,keys,min,max,integer=true)=>{for(const k of keys)if(changed(a,b,k)&&present(a[k])&&(typeof a[k]!=="number"||!Number.isFinite(a[k])||a[k]<min||a[k]>max||(integer&&!Number.isSafeInteger(a[k]))))throw new Error("Enter a valid "+k+" value.");};
+ const range=(a,b,min,max)=>{if((changed(a,b,min)||changed(a,b,max))&&present(a[min])&&present(a[max])&&Number(a[min])>Number(a[max]))throw new Error(min+" cannot exceed "+max+".");};
+ if(type==="TRANSFER"){
+   if(changed(d,old,"direction")&&present(d.direction)&&!["INBOUND","OUTBOUND","ROUNDTRIP","ARRIVAL","DEPARTURE"].includes(d.direction))throw new Error("Choose a transfer direction.");
+   numeric(d,old,["vehicleCapacity"],1,1000);
+   numeric(d,old,["luggageCapacity","publishedTimeMin","publishedTimeMax","sharedTimeMin","sharedTimeMax","directTimeMin","directTimeMax"],0,100000);
+   numeric(d,old,["distanceKm"],0,100000,false);
+   for(const [min,max] of [["publishedTimeMin","publishedTimeMax"],["sharedTimeMin","sharedTimeMax"],["directTimeMin","directTimeMax"]])range(d,old,min,max);
+   numeric(o,prior,["minimumHotelStops","maximumHotelStops","maximumDelayWaitMinutes","airportArrivalBufferMinutes"],0,100000);range(o,prior,"minimumHotelStops","maximumHotelStops");
+   if(["accessibleVehicleAvailable","accessibleVehicleGuaranteed","accessibilityRequestRequired"].some(k=>changed(d,old,k))&&(d.accessibleVehicleGuaranteed===true||d.accessibilityRequestRequired===true)&&d.accessibleVehicleAvailable!==true)throw new Error("Confirm an accessible vehicle is available before setting accessibility guarantees or requests.");
+   if(changed(d,old,"zones")&&d.zones!=null){
+     if(!Array.isArray(d.zones)||d.zones.length>100)throw new Error("Enter up to 100 transfer coverage zones.");
+     const codes=new Set();for(const row of d.zones){const code=upper(row?.code,120);if(!code||!clean(row?.name,240)||codes.has(code))throw new Error("Every coverage zone needs a unique code and name.");codes.add(code);}
+   }
+   numeric(c,oldC,["supplierCost","publicPrice","internalCostOneWay","oneWayPublicPrice","internalCostRoundtrip","roundtripPublicPrice","childPrice","infantPrice","childSeatFee","extraBagFee","sportsEquipmentFee"],0,1e9,false);
+ }else if(type==="CAR_RENTAL"){
+   numeric(d,old,["seats","doors"],1,100);
+   numeric(d,old,["largeBags","smallBags"],0,100);
+   numeric(d,old,["minimumDriverAge","maximumDriverAge"],1,120);range(d,old,"minimumDriverAge","maximumDriverAge");
+ }
+}
+// The legacy publicPrice/supplierCost fields are compatibility projections.
+// Reconcile an explicitly edited one-way pair only on one-way priced products;
+// do not overwrite a roundtrip price with an unrelated one-way amount.
+function reconcileTransferPrices(commercial,previous={}){
+ const c={...commercial},old=previous||{},oneWay=c.priceBasis==="PER_PERSON_ONE_WAY"||c.priceBasis==="PER_VEHICLE_ONE_WAY";
+ const roundtrip=c.priceBasis==="PER_PERSON_ROUNDTRIP"||c.priceBasis==="PER_VEHICLE_ROUNDTRIP";
+ if(!oneWay&&!roundtrip)return c;
+ for(const [canonical,alias] of [[oneWay?"oneWayPublicPrice":"roundtripPublicPrice","publicPrice"],[oneWay?"internalCostOneWay":"internalCostRoundtrip","supplierCost"]]){
+   const a=JSON.stringify(c[canonical]??null)!==JSON.stringify(old[canonical]??null),b=JSON.stringify(c[alias]??null)!==JSON.stringify(old[alias]??null);
+   if(a&&b&&c[canonical]!==c[alias])throw new Error("Conflicting transfer price fields. Review the selected price basis.");
+   if(a)c[alias]=c[canonical];else if(b)c[canonical]=c[alias];
+   else if(c.priceBasis!==old.priceBasis&&c[canonical]!=null)c[alias]=c[canonical];
+   else if(old.priceBasis&&c.priceBasis!==old.priceBasis&&c[alias]!=null)throw new Error("Confirm the fare for the new price basis before changing the existing public/cost projection.");
+ }
+ return c;
+}
+
 function validateInventoryFields(record,previous={}){
   const type=upper(record.entityType,40), details=object(record.details);
   const old=object(previous.details||previous.inventory_details);
@@ -1625,7 +1662,7 @@ function applyVehicleReferenceDefaults(record,model){
 async function preparePrimary(session,bundle,snapshot){
   const previousPrimary=snapshot.primary;
   let r=object(bundle.record);const type=upper(r.entityType||r.entity_type,40);
-  if(type==="TRANSFER"&&upper(r.source,120)==="SKANDI"&&Array.isArray(bundle.relations)){
+  if(type==="TRANSFER"&&["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(upper(r.source,120))&&Array.isArray(bundle.relations)){
     const linked=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="VEHICLE_MODEL"&&row.active!==false);
     if(linked){
       const model=await resolveCanonicalReference(linked.targetEntityId??linked.target_entity_id,["VEHICLE_MODEL"]);
@@ -1776,6 +1813,15 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
   }
   validateInventoryFields(bundle.record,previous||{});
+  if(["TRANSFER","CAR_RENTAL"].includes(type)){
+    validateGroundTransportChanges(bundle.record,previous||{});
+    const d=object(bundle.record.details),old=object(previous?.details);
+    if(d.airportId&&d.airportId!==old.airportId){
+      const airport=await resolveCanonicalReference(d.airportId,["AIRPORT"]);
+      if(!airport||airport.id!==d.airportId||airport.active===false||airport.status==="ARCHIVED")throw new Error("Choose an active airport from Inventory Control.");
+    }
+  }
+  if(type==="TRANSFER")bundle.record={...bundle.record,commercial:reconcileTransferPrices(object(bundle.record.commercial),object(previous?.commercial))};
   if(type==="SUPPLIER")validateSupplierRecordChanges(bundle.record,previous||{});
   if(type==="FLIGHT"){
     const d=object(bundle.record.details),old=object(previous?.details);
@@ -2892,11 +2938,17 @@ export async function saveDatedInventoryCore(input={}){
   let r=object(input.row||input);const id=clean(r.id,80),entityId=clean(r.entityId??r.entity_id,80);
   const serviceDate=clean(r.serviceDate??r.service_date,20);
   if(!isUuid(entityId)||!serviceDate||(id&&!isUuid(id)))throw new Error("DATED_INVENTORY_INPUT_INVALID");
-  const authority=(await select("inventory_master_entities",{select:"source,entity_type,details,commercial,supplier_entity_id",id:qeq(entityId),limit:"1"}))[0];
+  const authority=(await select("inventory_master_entities",{select:"source,entity_type,details,commercial,operations,supplier_entity_id",id:qeq(entityId),limit:"1"}))[0];
   if(authority?.source==="TIQETS")throw Object.assign(new Error("TIQETS_EXTERNAL_CAPACITY"),{publicMessage:"Tiqets availability is supplier-owned. Do not create local sellable stock."});
   const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
   const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
   if(current&&current.entity_id!==entityId)throw new Error("A dated departure cannot be reassigned to another product.");
+  if(authority?.entity_type==="CAR_RENTAL"&&!current)throw new Error("Rental rates and availability are provider-owned in the current booking flow. Local dated rental stock is not supported.");
+  if(authority?.entity_type==="TRANSFER"&&!input.proposal){
+    const payload={...object(r.payload)};
+    if(current?.payload?.proposalOrigin)payload.proposalOrigin=current.payload.proposalOrigin;else delete payload.proposalOrigin;
+    r={...r,payload,...(!current?{stopSale:true,status:"STOP_SALE"}:{})};
+  }
   if(authority?.entity_type==="HOTEL"&&current&&current.payload?.hotelAllotmentPlanning!==true&&r.payload?.hotelAllotmentPlanning===true)throw new Error("Legacy hotel inventory requires explicit reconciliation; do not convert its identity in place.");
   if(authority?.entity_type==="HOTEL"&&(!current||current.payload?.hotelAllotmentPlanning===true)){
     const supplier=authority.supplier_entity_id?(await select("inventory_master_entities",{select:"status,active,details",id:qeq(authority.supplier_entity_id),entity_type:"eq.SUPPLIER",limit:"1"}))[0]:null;
@@ -2925,6 +2977,17 @@ export async function saveDatedInventoryCore(input={}){
   if((r.held!=null&&Number(r.held)!==held)||(r.sold!=null&&Number(r.sold)!==sold))throw new Error("Held and sold quantities are managed by reservation operations. Refresh the dated inventory before editing.");
   const over=numberOrZero(r.overbookingLimit??r.overbooking_limit,{integer:true,min:0});
   if(cap+over<held+sold)throw new Error("Capacity cannot be reduced below the currently held and sold quantities.");
+  if(authority?.entity_type==="TRANSFER"){
+    const capacity=Number(authority.details?.vehicleCapacity),opening=!bool(r.stopSale??r.stop_sale,false)&&!bool(r.blackout,false);
+    const changedCapacity=!current||cap!==Number(current.capacity_total)||over!==Number(current.overbooking_limit);
+    if(changedCapacity&&(!Number.isSafeInteger(capacity)||capacity<1||cap>capacity||over>0))throw new Error("Transfer capacity must fit the verified vehicle passenger capacity; overbooking is not supported.");
+    if((!current||Number(current.waitlist_limit)!==numberOrZero(r.waitlistLimit??r.waitlist_limit))&&numberOrZero(r.waitlistLimit??r.waitlist_limit)>0)throw new Error("Transfer waitlists are not supported by the current reservation contract.");
+    if(opening){
+      const d=authority.details||{},c=authority.commercial||{},o=authority.operations||{};
+      if(!["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(authority.source)||d.direction!=="INBOUND"||c.priceBasis!=="PER_PERSON_ONE_WAY"||o.ruleDraft?.staffing?.operation!=="SKANDI_OWN_BUS")throw new Error("Only a verified owned inbound one-way transfer can open dated capacity under the current reservation contract.");
+      if(over>0||cap>capacity||!Number.isSafeInteger(capacity)||capacity<1||numberOrZero(r.waitlistLimit??r.waitlist_limit)>0)throw new Error("Opening transfer capacity requires a confirmed vehicle limit without overbooking or waitlist.");
+    }
+  }
   const available=Math.max(cap+over-held-sold,0);
   let status=upper(r.status||"OPEN",40);
   // These statuses are derived from the current controls, not sticky overrides.
@@ -2949,6 +3012,21 @@ export async function saveDatedInventoryCore(input={}){
     supplier_reference:clean(r.supplierReference??r.supplier_reference,500)||null,payload:object(r.payload),
     updated_by_agent_user_id:actorId(session)
   };
+  if(authority?.entity_type==="TRANSFER"){
+    const d=authority.details||{},c=authority.commercial||{};
+    const scheduleChanged=!current||body.service_date!==current.service_date||body.start_time!==current.start_time;
+    if(scheduleChanged){
+      const stamp=Date.parse(body.service_date+"T00:00:00Z");
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(body.service_date)||!Number.isFinite(stamp)||new Date(stamp).toISOString().slice(0,10)!==body.service_date||!body.start_time||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(body.start_time))throw new Error("Enter a valid transfer departure date and local start time.");
+      const existing=await selectAllPaged("inventory_dated_inventory",{select:"id",entity_id:qeq(entityId),service_date:qeq(body.service_date),start_time:qeq(body.start_time),order:"id.asc",limit:"1000"});
+      if(existing.some(row=>row.id!==id))throw new Error("A departure already exists for this transfer, date and start time.");
+    }
+    if(!current&&(!/^[A-Z]{3}$/.test(c.currency||"")||body.currency!==c.currency))throw new Error("Use the transfer's confirmed settlement currency.");
+    if(!body.stop_sale&&!body.blackout){
+      const instant=inventoryDepartureInstant(body.service_date,body.start_time,body.payload?.proposalOrigin?.timezone||d.timezone);
+      if(instant===null||body.price_basis!=="PER_PERSON_ONE_WAY"||body.currency!==c.currency||body.public_price<=0||[body.adult_price,body.child_price,body.infant_price].some(value=>value!==0&&value!==body.public_price))throw new Error("Open transfer inventory needs a valid local departure time, settlement currency and one flat per-person one-way price.");
+    }
+  }
   let saved;
   if(id){
     if(datedIdentityChanged(current,body)&&(held>0||sold>0||await datedHasBookingHistory(id)))throw new Error("This departure has reservation history. Preserve its date, time, variant and supplier reference; use the servicing workflow instead.");
