@@ -1,0 +1,43 @@
+name: Phase 08 Wix runtime package
+on:
+  push:
+    branches: [delivery/phase-08-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cd73d515644231e6b402cda2cab4a9a7c8300f06
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and package experience runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/inventory-experience-director-phase08.test.mjs tests/inventory-publication-rate-plans.test.mjs tests/tiqets-essential.test.mjs
+          mkdir -p wix-runtime
+          for f in inventory.js inventoryRuleDraft.js toursActivities.js; do
+            test -s "src/backend/SKANDI_CORE/$f"
+            node --input-type=module --check < "src/backend/SKANDI_CORE/$f"
+            install -D "src/backend/SKANDI_CORE/$f" "wix-runtime/backend/SKANDI_CORE/$f"
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI Phase 08 — Experience Director
+          Source: cd73d515644231e6b402cda2cab4a9a7c8300f06; PR #233.
+          Install only after PR #233 passes CI and merges. Replace the three complete modules in Wix Studio at backend/SKANDI_CORE/ using the exact paths in this package. Save them together, test in Preview, then publish.
+          Existing inventorySales.js, inventory.web.js, toursActivities.web.js, tiqetsClient.js, page controllers and universal receivers are unchanged; they must already match the approved source baseline. The GitHub builder handles the updated Inventory Control embed.
+          No database/schema/permission changes, new credentials or native Tiqets checkout.
+          Acceptance: inspect an existing guided tour, reorder itinerary stops and save a reviewed change; confirm pickup references and participant limits. Stage a verified owned service using saved proposals on stop-sale only. Use an authenticated staff account to inspect Tiqets affiliate/availability results; no supplier stock or local fares. Check Tours & Activities customer presentation for expired dates, missing timezone and unknown prices. Verify actual live functionality separately.
+          This delivery branch is only for packaging: do not merge it. Merge PR #233 only.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Phase-08-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
