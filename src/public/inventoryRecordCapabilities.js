@@ -34,6 +34,7 @@ export function validateInventoryActivation(record,previous={},states={},today=n
  if(record.entityType==="SUPPLIER"){
   const d=record.details||{};
   if(!["ACTIVE","EXPIRING"].includes(d.contractStatus))throw new Error("Choose an active or expiring supplier contract before activation.");
+  if(Array.isArray(d.supplierCompliance)&&d.supplierCompliance.some(row=>row?.required===true)&&states["details.supplierCompliance"]!=="VERIFIED")throw new Error("Verify the required supplier compliance documents before activation.");
   if(d.contractStart&&d.contractStart>today)throw new Error("The supplier contract has not started.");
   if(d.contractEnd&&d.contractEnd<today)throw new Error("The supplier contract has expired.");
  }
@@ -106,7 +107,7 @@ export function supplierContractTimeline(details={},today=new Date().toISOString
  }
  return {effectiveStatus,noticeDate,daysRemaining:end!==null&&current!==null?(end-current)/86400000:null};
 }
-export function supplierReviewIssues(record,today=new Date().toISOString().slice(0,10)){
+export function supplierReviewIssues(record,today=new Date().toISOString().slice(0,10),verificationStates=null){
  if(record?.entityType!=="SUPPLIER"||record.status==="ARCHIVED")return [];
  const d=record.details||{},out=[],add=(path,issue)=>out.push({fieldPath:"details."+path,section:"details",issue});
  const timeline=supplierContractTimeline(d,today);
@@ -115,11 +116,12 @@ export function supplierReviewIssues(record,today=new Date().toISOString().slice
   if(timeline.effectiveStatus==="EXPIRING")add("contractEnd","Contract renewal or notice requires review.");
  }
  for(const row of Array.isArray(d.supplierCompliance)?d.supplierCompliance:[]){
-  if(!row?.required)continue;
+  if(row?.required!==true)continue;
   const expiry=supplierDate(row.validTo),current=supplierDate(today),from=supplierDate(row.validFrom);
   if(!row.reference||row.status!=="VERIFIED"||expiry!==null&&current!==null&&expiry<current||from!==null&&current!==null&&from>current)
    add("supplierCompliance","Required "+String(row.documentType||"compliance document").replaceAll("_"," ").toLowerCase()+" requires review.");
  }
+ if(verificationStates&&Array.isArray(d.supplierCompliance)&&d.supplierCompliance.some(row=>row?.required===true)&&verificationStates["details.supplierCompliance"]!=="VERIFIED")add("supplierCompliance","Record current staff verification of the required compliance documents.");
  return out;
 }
 export function validateSupplierRecordChanges(record,previous={},today=new Date().toISOString().slice(0,10)){
@@ -144,6 +146,8 @@ export function validateSupplierRecordChanges(record,previous={},today=new Date(
    if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.documentType!=="string"||!row.documentType.trim())throw new Error("Choose a compliance document type.");
    for(const key of ["validFrom","validTo"])if(row[key]&&supplierDate(row[key])===null)throw new Error("Enter valid compliance document dates.");
    if(row.validFrom&&row.validTo&&row.validFrom>row.validTo)throw new Error("Compliance document expiration cannot precede its start date.");
+   if(row.required!=null&&typeof row.required!=="boolean")throw new Error("Choose whether the compliance document is required.");
+   if(row.reference!=null&&typeof row.reference!=="string")throw new Error("Enter a document reference, not an embedded document.");
    if(row.status&&!["PENDING","VERIFIED","REJECTED"].includes(row.status))throw new Error("Choose a valid compliance review status.");
   }
  }
