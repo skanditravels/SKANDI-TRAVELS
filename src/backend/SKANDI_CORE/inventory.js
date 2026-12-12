@@ -3455,7 +3455,7 @@ export async function getInventoryQualityCore(){
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"identity",fieldPath:"parentEntityId"}));
   const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10),fieldVerificationState(record,record.publication?.fieldVerification)).map(issue=>({...findings(record),...issue})));
   const hotelDistributionGaps=records.filter(record=>record.entityType==="HOTEL"&&
-    (record.operations?.bookingAvailable===true||array(record.details?.channels).some(channel=>channel?.active!==false)))
+    (record.operations?.bookingAvailable===true||record.details?.hotelInventoryMode==="CONTRACTED_ALLOTMENT"||array(record.details?.channels).some(channel=>channel?.active!==false)))
     .flatMap(record=>hotelDistributionFindings(record.details,record.commercial).map(issue=>({...findings(record),...issue})));
   const publishedIds=new Set(records.filter(record=>record.status==="PUBLISHED").map(record=>record.id));
   const publicationBlockers=[...verificationRequired,...missingParents].filter(row=>!publishedIds.has(row.id));
