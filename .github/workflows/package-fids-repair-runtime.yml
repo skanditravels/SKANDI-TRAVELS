@@ -1,7 +1,7 @@
-name: FIDS destination and directory repair Wix runtime
+name: FIDS live runtime recovery Wix package
 on:
   push:
-    branches: [delivery/fids-destination-directory-repair]
+    branches: [delivery/fids-live-runtime-recovery]
 permissions:
   contents: read
 jobs:
@@ -10,32 +10,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 24303e505da2cb0570e85aadeb8edff6a0ede4ee
+          ref: 66374f1cd3fff9180f587214ce39acc355745dfd
           persist-credentials: false
-      - name: Package synchronized repair files
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify and package synchronized FIDS runtime
         shell: bash
         run: |
           set -euo pipefail
+          node --test tests/fids-live-runtime-recovery.test.mjs tests/fids-directory-transport.test.mjs tests/swedavia-airports.test.mjs
           mkdir -p wix-runtime
-          for f in src/backend/SKANDI_CORE/supabaseServer.js src/backend/SKANDI_CORE/flightStatus.js src/backend/SKANDI_CORE/inventory.js; do
-            test -s "$f"
-            node --input-type=module --check < "$f"
-            install -D "$f" "wix-runtime/$f"
+          for f in supabaseServer.js inventory.js inventory.web.js travelReference.js flightStatus.js flightStatus.web.js swedaviaAirports.js publicContentInventoryProjection.js; do
+            test -s "src/backend/SKANDI_CORE/$f"
+            node --input-type=module --check < "src/backend/SKANDI_CORE/$f"
+            install -D "src/backend/SKANDI_CORE/$f" "wix-runtime/backend/SKANDI_CORE/$f"
           done
           cat > wix-runtime/README.md <<'EOF'
-          # FIDS destination and directory repair
-          Source: 24303e505da2cb0570e85aadeb8edff6a0ede4ee, PR 217.
-          Prerequisite: PR 216 runtime files must already be installed.
-          Replace the three complete files under backend/SKANDI_CORE/ in Wix.
-          Save them together and preview before publishing. Deploy only after
-          PR 217 passes checks and is merged. The shared Supabase transport
-          now permits the dedicated FIDS reference table; RLS is unchanged.
-          Verify staff directory load, search and a deliberate import.
-          Check both boards show city and IATA for previously unnamed airports.
-          No schema migration, page-controller or HTML receiver changes.
+          # SKANDI FIDS runtime recovery
+          Source: 66374f1cd3fff9180f587214ce39acc355745dfd; PR #230.
+          Install only after the full Website Builder PR checks pass and PR #230 is merged.
+          Replace all eight complete files in Wix Studio at the backend/SKANDI_CORE paths shown in this ZIP. Save together and test in Preview before publishing. Do not create duplicate modules.
+          supabaseServer.js is intentionally included: main airline reads reached live Supabase, but no matching FIDS directory REST reads were found. The current source already permits the directory. A published runtime mismatch is likely, not yet proven.
+          inventory.js, inventory.web.js and travelReference.js synchronize the staff directory. flightStatus.js, flightStatus.web.js, swedaviaAirports.js and publicContentInventoryProjection.js synchronize the existing public flight board and airline-brand lookup.
+          Keep the existing universal HTML receivers and page controllers. The GitHub builder supplies the updated Inventory Control embed after merge.
+          Do not change secrets, database grants, RLS or database data. Existing directory was empty at inspection; an empty successful response is valid until airlines are imported.
+          Acceptance: staff directory must report backend FIDS-DIRECTORY-2026.12.11-R3. Refresh directory, search by airline IATA/name/ICAO and deliberately import an eligible supplier airline. Check it persists after reload. Check ARN arrivals/departures and JFK or another AirLabs airport in both Travel Info and Flight Status. Confirm genuine provider data, correct airport-local times, status, logos and codeshares. Partial provider responses must be labeled. Check Wix backend logs for remaining provider credential, quota or network errors. A passing package test is not a live verification.
           EOF
       - uses: actions/upload-artifact@v4
         with:
-          name: SKANDI-FIDS-Repair-Wix-Runtime
+          name: SKANDI-FIDS-Wix-Runtime
           path: wix-runtime/
           if-no-files-found: error
