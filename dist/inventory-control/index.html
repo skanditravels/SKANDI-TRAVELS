@@ -4097,14 +4097,16 @@ const ENTITY_SCHEMAS={
     SF("Extra Type","details.extraType","select",ENUM.ancillaryType),SF("Minimum Age","details.minimumAge","number"),SF("Maximum Age","details.maximumAge","number"),SF("Max Quantity","details.maxQuantity","number"),SF("Refundable","details.refundable","boolean"),SF("Changeable","details.changeable","boolean"),SF("Description","details.description","textarea")
   ],commercial:[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number")],operations:[SF("Booking Cutoff Hours","operations.bookingCutoffHours","number"),SF("Cancellation Rule","operations.cancellationRule","textarea"),SF("Internal Operational Notes","operations.internalNotes","textarea")]},
   AIRPORT:{details:[
-    SF("ICAO Code","details.icaoCode"),SF("Country","details.country"),SF("City","details.city"),SF("Timezone","details.timezone"),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Distance to City Center km","details.distanceToCityCenterKm","number"),SF("Website","details.website","url"),SF("Contact URL","details.contactUrl","url"),SF("Summary","details.summary","textarea"),SF("Information","details.information","textarea"),SF("Arrivals Information","details.arrivalInfo","textarea"),SF("Departures Information","details.departureInfo","textarea"),SF("Transfer Information","details.transferInfo","textarea"),SF("Check-in Information","details.checkinInfo","textarea"),SF("Security Information","details.securityInfo","textarea"),SF("Transport Information","details.transportInfo","textarea"),SF("Parking Information","details.parkingInfo","textarea"),SF("Lounges","details.lounges","textarea"),SF("Airport Hotels","details.airportHotels","textarea"),SF("Wi-Fi","details.wifi","textarea"),SF("Destinations Served","details.destinationsServing","textarea"),
+    SF("ICAO Code","details.icaoCode"),SF("Country","details.country"),SF("City","details.city"),SF("Timezone","details.timezone"),SF("Latitude","details.latitude","number"),SF("Longitude","details.longitude","number"),SF("Distance to City Center km","details.distanceToCityCenterKm","number"),SF("Website","details.website","url"),SF("Contact URL","details.contactUrl","url"),SF("Summary","details.summary","textarea"),SF("Information","details.information","textarea"),SF("Arrivals Information","details.arrivalInfo","textarea"),SF("Departures Information","details.departureInfo","textarea"),SF("Transfer Information","details.transferInfo","textarea"),SF("Check-in Information","details.checkinInfo","textarea"),SF("Security Information","details.securityInfo","textarea"),SF("Transport Information","details.transportInfo","textarea"),SF("Parking Information","details.parkingInfo","textarea"),
     SR("Quick Facts","details.quickFactsJson",[SF("Label","label"),SF("Value","value")]),
     SR("Terminals","details.terminalsJson",[SF("Terminal identifier","terminal"),SF("Name","name"),SF("Description","description","textarea"),SF("Arrival hall","arrivalHall"),SF("Meeting point","meetingPoint"),SF("Access instructions","accessInstructions","textarea")]),
     SR("Runways","details.runwaysJson",[SF("Runway designation","runway"),SF("Verified length (meters)","length_m","number"),SF("Legacy length description","length"),SF("Surface","surface","select",["ASPHALT","CONCRETE","GRASS","GRAVEL","OTHER"]),SF("Notes","notes","textarea")]),
     SR("Transport Options","details.transportJson",[SF("Type","type"),SF("Name","name"),SF("Description","description","textarea"),SF("URL","url","url")]),
     SR("Food & drink", "details.foodDrinksJson", [SF("Name","name"), SF("Category","category","select",["RESTAURANT","CAFÉ","BAR","FAST_FOOD","OTHER"]), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Notes","description","textarea")]),
-    SR("Lounges", "details.lounges", [SF("Name","name"), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Access requirements","access","textarea"), SF("Notes","description","textarea")]),
-    SR("Airport hotels", "details.airportHotels", [SF("Name","name"), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Notes","description","textarea")]),
+    SR("Lounges", "details.lounges", [SF("Name","name"),SF("Operating airline","operatingAirlineId","reference",[],"Optional linked airline; leave unset for independent lounges.",["AIRLINE"]), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Access requirements","access","textarea"), SF("Notes","description","textarea")]),
+    SR("Airport hotels", "details.airportHotels", [SF("Property inventory","propertyId","reference",[],"Link a saved property where available.",["HOTEL"]),SF("Name","name"), ...AIRPORT_SERVICE_LOCATION_FIELDS, SF("Notes","description","textarea")]),
+    SR("Shops","details.shopsJson",[SF("Name","name"),SF("Category","category","select",["DUTY_FREE","FASHION","CONVENIENCE","PHARMACY","GIFTS","ELECTRONICS","OTHER"]),...AIRPORT_SERVICE_LOCATION_FIELDS,SF("Notes","description","textarea")]),
+    SR("Amenities & passenger services","details.amenitiesJson",[SF("Name","name"),SF("Category","category","select",["ASSISTANCE","FAMILY","RESTROOM","PRAYER_ROOM","BAGGAGE","ATM","CHARGING","WORKSPACE","OTHER"]),...AIRPORT_SERVICE_LOCATION_FIELDS,SF("Notes","description","textarea")]),
     SF("Wi-Fi guidance","details.wifi","textarea"), SF("Accessibility guidance","details.accessibility","textarea"),
     SF("Official airport map","details.airportMapUrl","url"), SL("Published destinations","details.destinationsServing"),
     SR("Lost & Found","details.lostFoundJson",[SF("Name / Office","name"),SF("Location","location"),SF("Phone / Contact","contact"),SF("URL","url","url")]),
@@ -4470,9 +4472,13 @@ const INVENTORY_DETAIL_GROUPS={
   DESTINATION:GEOGRAPHY_GROUPS,
   AREA:GEOGRAPHY_GROUPS,
   AIRPORT:[
-    ["Terminals & check-in","terminalsJson checkinInfo securityInfo arrivalInfo departureInfo transferInfo"],
+    ["Terminals & airlines","terminalsJson"],
+    ["Passenger journey","checkinInfo securityInfo arrivalInfo departureInfo transferInfo accessibility"],
     ["Getting there","transportJson transportInfo parkingInfo distanceToCityCenterKm"],
-    ["Airport services","lounges foodDrinksJson airportHotels wifi accessibility lostFoundJson destinationsServing"],
+    ["Dining & shopping","foodDrinksJson shopsJson"],
+    ["Lounges & hotels","lounges airportHotels"],
+    ["Amenities & assistance","amenitiesJson wifi lostFoundJson"],
+    ["Routes & reference","destinationsServing"],
     ["Location & contacts","icaoCode city country timezone latitude longitude website contactUrl airportMapUrl summary information"],
     ["Reference data","quickFactsJson runwaysJson sourceUrlsJson"]
   ],
@@ -4635,9 +4641,9 @@ function AirportTerminalAirlinesEditor({record,update,records,reviewTerminal,ter
 }
 
 const AIRPORT_GUIDE_ROW_FIELDS = {
-  "details.terminalsJson":"terminal", "details.foodDrinksJson":"venue", "details.lounges":"lounge", "details.airportHotels":"hotel"
+  "details.terminalsJson":"terminal", "details.foodDrinksJson":"venue", "details.lounges":"lounge", "details.airportHotels":"hotel","details.shopsJson":"shop","details.amenitiesJson":"amenity"
 };
-const AIRPORT_SERVICE_ROW_FIELDS = ["foodDrinksJson","lounges","airportHotels"];
+const AIRPORT_SERVICE_ROW_FIELDS = ["foodDrinksJson","lounges","airportHotels","shopsJson","amenitiesJson"];
 
 function savedGuideRows(value){
   const parsed=parseStructuredInput(value);
@@ -4657,6 +4663,12 @@ function airportTerminalInUse(details,code){
   if(!code)return false;
   return (Array.isArray(details.terminalAirlineAssignments)&&details.terminalAirlineAssignments.some(row=>row?.terminalCode===code))||
     AIRPORT_SERVICE_ROW_FIELDS.some(key=>savedGuideRows(details[key]).some(value=>text(guideRow(value,"description").terminal).trim()===code));
+}
+function AirportServiceHours({row,onChange,onSchedule}){
+ const schedule=row.hoursSchedule;const weekly=Array.isArray(schedule?.weekly)?schedule.weekly:[],exceptions=Array.isArray(schedule?.exceptions)?schedule.exceptions:[];
+ const set=(key,rows)=>onSchedule({...schedule,[key]:rows});
+ const render=(key,rows)=>html`<div className="smartgroup full"><div className="paneltitle"><span>${key==="weekly"?"Weekly opening hours":"Date exceptions"}</span><button type="button" className="btn small" onClick=${()=>set(key,[...rows,{...(key==="weekly"?{days:[]}:{date:""}),status:"OPEN",opens:"",closes:""}])}>Add ${key==="weekly"?"days":"exception"}</button></div>${rows.map((period,index)=>{const change=(field,value)=>set(key,rows.map((r,i)=>i===index?{...r,[field]:value}:r));return html`<div className="smartobject" key=${index}><div className="formgrid two">${key==="weekly"?html`<${SchemaScalar} field=${{label:"Days",path:"days",type:"weekdays"}} value=${period.days} onChange=${v=>change("days",v)}/>`:html`<${Field} label="Date" type="date" value=${period.date||""} onChange=${v=>change("date",v)}/>`}<${Field} label="Opening status" type="select" options=${["OPEN","CLOSED","24_HOURS"]} value=${period.status||"OPEN"} onChange=${v=>change("status",v)}/>${period.status==="OPEN"?html`<${Field} label="Opens (airport local time)" type="time" value=${period.opens||""} onChange=${v=>change("opens",v)}/><${Field} label="Closes (airport local time)" type="time" value=${period.closes||""} onChange=${v=>change("closes",v)}/>`:null}</div><button type="button" className="btn small danger" onClick=${()=>set(key,rows.filter((r,i)=>i!==index))}>Remove</button></div>`})}</div>`;
+ return html`<div className="smartgroup full"><div className="paneltitle"><span>Opening hours</span></div><${Field} label="Hours source" type="select" options=${[{value:"NARRATIVE",label:"Existing / narrative hours"},{value:"WEEKLY",label:"Structured local schedule"}]} value=${schedule?"WEEKLY":"NARRATIVE"} onChange=${v=>onSchedule(v==="WEEKLY"?{weekly:[],exceptions:[]}:null)}/>${schedule?html`${render("weekly",weekly)}${render("exceptions",exceptions)}<small>One entry per weekday. Closing before opening means the next day. Dates are exceptions in airport local time.</small>`:html`<${Field} label="Opening hours" value=${row.openingHours||""} onChange=${onChange}/>`}</div>`;
 }
 function AirportGuideRows({field,record,update,records,reviewTerminal}){
   const details=record.details||{};
@@ -4686,6 +4698,8 @@ function AirportGuideRows({field,record,update,records,reviewTerminal}){
     ${rows.length?html`<div className="smartobject">
       <div className="formgrid two">
         ${field.fields.map(input=>{
+          if(!terminals&&input.path==="openingHours")return html`<${AirportServiceHours} key="openingHours" row=${row} onChange=${value=>change("openingHours",value)} onSchedule=${value=>change("hoursSchedule",value)}/>`;
+          if(field.path==="details.airportHotels"&&input.path==="name"&&row.propertyId)return html`<${Field} key="name" label="Property name (linked)" value=${records.find(item=>item.id===row.propertyId)?.name||row.name||""} disabled=${true}/>`;
           if(terminals&&input.path==="terminal")return html`<${Field} key=${input.path} label=${input.label} value=${row.terminal||""}
             disabled=${linked} help=${linked?"Move the linked airlines and services before changing this identifier.":undefined} onChange=${value=>change("terminal",value)}/>`;
           const control=input.path==="terminal"?{...input,options:terminalOptions}:input;
@@ -5979,7 +5993,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
       <${Toggle} label="Staff Visible" value=${rec.staffVisible!==false} onChange=${v=>update("staffVisible",v)}/>
       <${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/>
     </div>`:null}
-    ${tab==="details"?html`<div>${rec.source==="TIQETS"?html`<div className="card panel"><div className="paneltitle"><span>Tiqets supplier snapshot</span><span className="pill">Read-only</span></div><p className="sub">Refresh through Supplier & Distribution to update the supplier-owned facts. Editorial fields below remain SKANDI-owned.</p><div className="formgrid">${[["Product ID",rec.sourceReference],["Sale status",rec.payload?.tiqets?.normalized?.saleStatus],["Venue",rec.payload?.tiqets?.normalized?.venue?.name],["City",rec.payload?.tiqets?.normalized?.city],["Country",rec.payload?.tiqets?.normalized?.country],["Variant count",rec.payload?.tiqets?.normalized?.variants?.length],["Last checked",rec.payload?.tiqets?.fetchedAt]].filter(([,v])=>v!=null&&v!=="").map(([label,value])=>html`<div className="smartobject"><b>${label}</b><p>${value}</p></div>`)}</div></div>`:null}
+    ${tab==="details"?html`<div>${rec.entityType==="AIRPORT"?html`<div className="card panel"><div className="paneltitle">Flight information integration</div><div className="formgrid three"><${Field} label="Configured board source" value=${rec.airportFidsIntegration?.provider||"Save and reopen to resolve"} disabled=${true}/><${Field} label="Airport local time zone" value=${rec.airportFidsIntegration?.provider==="SWEDAVIA"?"Europe/Stockholm":rec.details?.timezone||"Not recorded"} disabled=${true}/><${Field} label="Live connection" value="Not tested in this editor" disabled=${true}/></div><small>Flight status and live airport services remain provider-owned. This is configuration, not a live health check.</small></div>`:null}${rec.source==="TIQETS"?html`<div className="card panel"><div className="paneltitle"><span>Tiqets supplier snapshot</span><span className="pill">Read-only</span></div><p className="sub">Refresh through Supplier & Distribution to update the supplier-owned facts. Editorial fields below remain SKANDI-owned.</p><div className="formgrid">${[["Product ID",rec.sourceReference],["Sale status",rec.payload?.tiqets?.normalized?.saleStatus],["Venue",rec.payload?.tiqets?.normalized?.venue?.name],["City",rec.payload?.tiqets?.normalized?.city],["Country",rec.payload?.tiqets?.normalized?.country],["Variant count",rec.payload?.tiqets?.normalized?.variants?.length],["Last checked",rec.payload?.tiqets?.fetchedAt]].filter(([,v])=>v!=null&&v!=="").map(([label,value])=>html`<div className="smartobject"><b>${label}</b><p>${value}</p></div>`)}</div></div>`:null}
       <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} reviewField=${fieldFocus} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} onAllianceChange=${id=>setDraft(old=>withAirlineAlliance(old,id,refs))} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" reviewField=${fieldFocus} reviewTerminal=${initialTerminal} record=${rec} update=${update} records=${refs}/>`}</div>
       ${rec.entityType==="AIRPORT"?html`<${TransferCoverageInspector} record=${rec} records=${refs} openRelated=${openRelated}/>`:null}
       ${rec.entityType==="SUPPLIER"?html`<${SupplierAgreementSummary} record=${rec}/>`:null}
