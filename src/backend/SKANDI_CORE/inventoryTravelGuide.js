@@ -42,11 +42,13 @@ export function airportGuidePatch(details={},existing={}){
     if(!own(details,key)||JSON.stringify(airportGuideRows(details[key]))===JSON.stringify(airportGuideRows(old[key])))continue;
     const rows=airportGuideRows(details[key]);
     if(!Array.isArray(rows))throw new Error("Airport guide lists must contain individual entries.");
-    patch[key]=rows.map(row=>typeof row==="string"?row:JSON.stringify(row));
+    const publicRows=key==="foodDrinksJson"?projectAirportServiceRows(rows):rows;
+    patch[key]=publicRows.map(row=>typeof row==="string"?row:JSON.stringify(row));
   }
   for(const key of AIRPORT_TEXT_GUIDES){
     if(!own(details,key)||JSON.stringify(parseGuideValue(details[key]))===JSON.stringify(parseGuideValue(old[key])))continue;
-    patch[key]=details[key]==null?null:typeof details[key]==="string"?details[key]:JSON.stringify(details[key]);
+    const publicRows=projectAirportServiceRows(details[key],[],key==="airportHotels"?"hotel":"lounge");
+    patch[key]=publicRows==null?null:typeof publicRows==="string"?publicRows:JSON.stringify(publicRows);
   }
   if(own(details,"contactUrl")&&details.contactUrl!==old.contactUrl)patch.contactUrl=details.contactUrl||null;
   return patch;
@@ -141,7 +143,10 @@ export function airportServiceFindings(details={}){
 // Linked references are resolved only against the already public inventory.
 export function projectAirportServiceRows(value,records=[],kind=""){
  const parsed=airportGuideRows(value);
- if(!Array.isArray(parsed))return parsed;
+ if(!Array.isArray(parsed)){
+  if(parsed&&typeof parsed==="object"&&(parsed.propertyId||parsed.operatingAirlineId||parsed.hoursSchedule))return projectAirportServiceRows([parsed],records,kind)[0]||null;
+  return parsed;
+ }
  const publicById=new Map(records.map(record=>[String(record.id??record.ID),record]));
  return parsed.flatMap(row=>{
   if(!row||typeof row!=="object"||Array.isArray(row))return [row];
