@@ -204,7 +204,7 @@ function renderExplorer(){
 function explorerRow(a){
   const id=esc(a.assetId),name=esc(a.name);
   return `<article class="sk-media-card sk-explorer-row" data-asset-id="${id}" data-selected="${media.selected.has(a.assetId)}">
-    ${media.canWrite?`<label><input type="checkbox" data-sk-media-select="${id}" aria-label="Select ${name}" ${media.selected.has(a.assetId)?"checked":""} ${a.updatedAt?"":"disabled"}></label>`:""}
+    ${media.canWrite?`<label><input type="checkbox" data-sk-media-select="${id}" aria-label="Select ${name}" ${media.selected.has(a.assetId)?"checked":""} ${a.updatedAt?"":"disabled"}></label>`:'<span aria-hidden="true"></span>'}
     <div class="sk-explorer-file"><button type="button" class="sk-explorer-name" data-sk-media-preview="${id}">${name}</button><small>${esc(a.extension?.toUpperCase()||a.type)} · ${esc(pathLabel(a.location))}</small></div>
     <small>${esc(bytes(a.size))}</small><small>${esc(String(a.updatedAt||"").slice(0,10)||"—")}</small><small>${a.public?"Public":"Private"}</small>
     <div class="sk-explorer-actions"><button type="button" class="btn" data-sk-media-preview="${id}">Open</button>${media.canWrite&&a.updatedAt?`<button type="button" class="btn" data-sk-explorer-rename="${id}">Rename</button><button type="button" class="btn" data-sk-media-edit="${id}">Move / details</button>`:""}</div>
@@ -400,7 +400,7 @@ function openRename(trigger,asset){
   form.addEventListener("submit",async event=>{
     event.preventDefault();if(media.busy)return;
     try{
-      const displayName=form.elements.displayName.value.trim();if(!displayName)throw Error("Enter a file name.");
+      const displayName=form.elements.displayName.value.trim();if(!validPart(displayName)||displayName.length>300)throw Error("Enter a valid file name without folder separators.");
       setBusy(form,true);const result=await request("MEDIA_CONTROL_ORGANIZE","MEDIA_CONTROL_ORGANIZED",{assets:[{assetId:asset.assetId,expectedUpdatedAt:asset.updatedAt,displayName}]});
       if(result.assets?.length!==1||result.assets[0].id!==asset.assetId||result.failures?.length!==0)throw Error("Rename not confirmed. Refresh and review the file.");
       updateIndex(media.assets.map(a=>a.assetId===asset.assetId?{...a,...normalizeAsset(result.assets[0])}:a));media.notice="File renamed.";renderViews();setBusy(form,false);closeDetail();
@@ -414,7 +414,9 @@ function bulkRenamePlan(assets,findText,replaceText,prefix,suffix){
     const dot=name.lastIndexOf(".");
     const hasExtension=dot>0&&asset.extension&&name.slice(dot+1).toLowerCase()===asset.extension.toLowerCase();
     const base=hasExtension?name.slice(0,dot):name;
-    const next=(prefix+(findText?base.split(findText).join(replaceText):base)+suffix).trim()+(hasExtension?name.slice(dot):"");
+    const nextBase=(prefix+(findText?base.split(findText).join(replaceText):base)+suffix).trim();
+    if(!validPart(nextBase))throw Error("A proposed file name is invalid.");
+    const next=nextBase+(hasExtension?name.slice(dot):"");
     if(!next.trim()||next.length>300||/[\\/\x00-\x1f]/.test(next))throw Error("A proposed file name is invalid.");
     return {assetId:asset.assetId,expectedUpdatedAt:asset.updatedAt,displayName:next,previousName:name};
   }).filter(row=>row.displayName!==row.previousName);
