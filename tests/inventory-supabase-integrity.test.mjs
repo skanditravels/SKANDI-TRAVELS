@@ -338,23 +338,25 @@ test('stale record revision rejects a write before modifying primary or children
  await assert.rejects(()=>ctx.saveInventoryBundleCore({record:{entityType:'HOTEL',id:'hotel',updatedAt:'older'}}),/INVENTORY_RECORD_CHANGED/);
 });
 
-test('transfer readiness separates missing dates, blocked departures and valid dated capacity',async()=>{
+test('revenue QA uses the same managed-sale predicate and distinguishes missing dates, cutoff and invalid pricing',async()=>{
  const id=n=>'11111111-1111-4111-8111-'+String(n).padStart(12,'0');
- const product=(n,patch={})=>({id:id(n),entityType:'TRANSFER',code:'TR'+n,name:'Transfer '+n,active:true,customerVisible:true,status:'PUBLISHED',source:'SKANDI_OWN_TRANSFER_SERVICE',operations:{bookingAvailable:true},...patch});
- const row=(n,patch={})=>({entity_id:id(n),service_date:'2027-01-01',status:'OPEN',start_time:'12:00',available:20,public_price:100,price_basis:'PER_PERSON_ONE_WAY',currency:'SEK',...patch});
- const data=[row(2,{stop_sale:true}),row(3),row(4,{public_price:0}),row(5,{price_basis:'PER_BOOKING'})];
+ const product=(n,patch={})=>({id:id(n),entityType:'TRANSFER',code:'TR'+n,name:'Transfer '+n,active:true,customerVisible:true,alteaVisible:true,status:'PUBLISHED',source:'SKANDI_OWN_TRANSFER_SERVICE',parentEntityId:'dest',details:{airportId:'airport',airportIata:'ARN',direction:'INBOUND',destinationId:'dest',meetingPoint:'Arrivals',vehicleCapacity:30,timezone:'Europe/Stockholm'},commercial:{currency:'SEK',priceBasis:'PER_PERSON_ONE_WAY'},operations:{bookingAvailable:true,ruleDraft:{staffing:{operation:'SKANDI_OWN_BUS'}}},...patch});
+ const row=(n,patch={})=>({id:'row-'+n,entity_id:id(n),inventory_type:'TRANSFER',service_date:'2027-01-01',status:'OPEN',start_time:'12:00',available:20,capacity_total:20,held:0,sold:0,overbooking_limit:0,waitlist_limit:0,public_price:100,price_basis:'PER_PERSON_ONE_WAY',currency:'SEK',booking_cutoff_hours:2,...patch});
+ const data=[row(2,{stop_sale:true}),row(3),row(4,{public_price:0}),row(5,{price_basis:'PER_BOOKING'}),row(6,{currency:'USD'}),row(7,{service_date:'2026-12-09',start_time:'12:00'}),row(8,{held:15,sold:15}),row(9,{entity_id:'unmatched'})];
  const calls=[];
- const ctx=vm.createContext({...base,isUuid:value=>/^[a-f0-9-]{36}$/.test(value),selectAllPaged:async(table,query)=>{calls.push({table,query});return data}});
- vm.runInContext(functionCode('transferDepartureReadiness'),ctx);
- const findings=await ctx.transferDepartureReadiness([1,2,3,4,5].map(n=>product(n)).concat(product(6,{customerVisible:false}),product(7,{operations:{bookingAvailable:true,requestOnly:true}}),product(8,{source:'DUFFEL'})), '2026-12-09');
- assert.deepEqual(Array.from(findings,x=>x.code),['TR1','TR2','TR4','TR5']);
- assert.match(findings[0].issue,/No dated departures/);
- assert.match(findings[1].issue,/No future open one-way departure/);
- assert.ok(findings.every(x=>x.section==='dated'));
- assert.equal(calls[0].query.service_date,'gte.2026-12-09');
- assert.ok(!calls[0].query.entity_id.includes(id(6)));
+ const ctx=vm.createContext({...base,Date,usesAlteaInventorySales:type=>type==='TRANSFER'||type==='ACTIVITY',inventoryCommercialReleaseReadiness,selectAllPaged:async(table,query)=>{calls.push({table,query});return data}});
+ vm.runInContext(functionCode('inventoryRevenueQuality'),ctx);
+ const report=await ctx.inventoryRevenueQuality([1,2,3,4,5,6,7,8].map(n=>product(n)).concat(product(10,{entityType:'PACKAGE'})),Date.parse('2026-12-09T10:00:00Z'));
+ assert.deepEqual(Array.from(report.missingTransferDepartures,x=>x.code),['TR1','TR2','TR4','TR5','TR6','TR7']);
+ assert.match(report.missingTransferDepartures[0].issue,/No dated departures/);
+ assert.match(report.missingTransferDepartures[1].issue,/No future open one-way departure/);
+ assert.ok(report.missingTransferDepartures.every(x=>x.section==='dated'));
+ assert.equal(report.datedIntegrity[0].datedId,'row-8');
+ assert.match(report.datedIntegrity[0].issue,/Held and sold exceed/);
+ assert.match(report.commercialReadiness.find(x=>x.code==='TR10').issue,/no managed ALTEA release/);
+ assert.equal(report.scope.unmatchedRows,1);
+ assert.equal(calls[0].query.service_date,'gte.2026-12-08');
 });
-
 
 test('dated editor preserves reservations, rejects stale revisions and blocks occupied capacity reductions',async()=>{
  const id='11111111-1111-4111-8111-111111111111',entity='22222222-2222-4222-8222-222222222222';
