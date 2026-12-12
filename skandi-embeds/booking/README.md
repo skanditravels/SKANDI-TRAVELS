@@ -1,5 +1,13 @@
 # Booking page source
 
+## 2026-12-12 — Optional travel cards
+
+The member payment preparation path uses the existing Stripe client and existing authorized cart. Guests and single-use payments retain their regular flow. Checkout never creates a wallet. A member can start setup from My SKANDI → My Wallet → Travel cards. The optional portal and checkout session require the Wix secret `STRIPE_TRAVEL_WALLET_CONFIG` identifying a dedicated Stripe Billing Portal configuration for payment-method management only. Leave this unset until the appropriate environment and feature settings are approved. No provider configuration is committed here.
+
+The server derives a scoped customer key from the authenticated Wix member ID. It rechecks the matching Stripe customer and refuses ambiguous or changed ownership. Lookup can lag after creation. Retry later if a new wallet is missing. An explicit portal request uses an idempotent customer create. Checkout checks the prepared intent and cart, then passes the short-lived CustomerSession to Stripe Elements for consent-based saving and eligible redisplay. Never persist browser session credentials. The optional flow cannot change the amount, capture or repeat a payment.
+
+Before enabling, verify in Stripe test mode with the actual account and API version. Check portal add/remove and return to the private wallet, opt-in and opt-out, a second booking, customer isolation, redisplay eligibility, authentication challenges, a guest booking and temporary service loss. Verify that an intent mismatch blocks submission. Test Wix Store checkout independently. The travel session does not supply payment methods to Wix.
+
 The passenger booking journey is one Wix page at `/booking` with one HTML component: `#bookingFlowEmbed`. Offer search, extras, hotel, transfer, traveler details, seats, payment, confirmation and documents are internal views rendered inside this embed. They are not separate Wix pages or separate HTML components.
 
 ## Canonical build input

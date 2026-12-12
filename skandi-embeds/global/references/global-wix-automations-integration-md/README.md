@@ -1,5 +1,13 @@
 # INFO / LOG — Wix Automations Integration
 
+## 2026-12-12 — SKANDI Club email templates
+
+The email compiler renders a dedicated responsive Club design for welcome, offer, tier change, points update, anniversary and first points. It uses the supplied Club logo, existing Santorini photography, text headings and account deep links. The Store reminder and unrelated workflows are unchanged.
+
+`CLUB_FIRST_POINTS` is an English promotional template with no provisioned trigger. The illustrative `pointsEarned` maps to `clubPointsChange` (formatted positive number without a plus sign). `pointsBalance` maps to `clubPoints`. Provide `contact.name.first` or an approved fallback. No unverified tier or benefit is shown. Verify each binding using Wix preview before activation.
+
+Only a first eligible posted positive earning qualifies. Check lifetime earnings and deduplicate once per member across retries. A zero prior balance is insufficient. Exclude reversals, manual adjustments and signup bonuses that are not eligible earnings. Verify marketing eligibility, provider unsubscribe and suppression, the approved sender and legal footer, private links after login, and rendering with images blocked. Account email preferences supplement provider unsubscribe handling. This change does not publish, activate or send an email.
+
 - **System area:** GLOBAL / SKANDI V12
 - **Purpose:** Canonical server-side connection between SKANDI V12 and Wix Automations, including the Git-managed Run Velo Code entry point and centralized automated-email content management.
 - **Wix site:** SKANDI TRAVELS (`97bf5405-2507-4744-b53a-0f1a5a61796d`).
