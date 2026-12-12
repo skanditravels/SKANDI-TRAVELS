@@ -12,7 +12,7 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
-import { INVENTORY_ISO_COUNTRY_CODES, INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance } from "public/inventoryRecordCapabilities";
+import { INVENTORY_ISO_COUNTRY_CODES, INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance, supplierIntegrationProfile, validateSupplierRecordChanges, supplierReviewIssues } from "public/inventoryRecordCapabilities";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
@@ -668,7 +668,8 @@ async function getMasterBundle(id){
     getIncomingRelations(upper(row.entity_type,40),id)
   ]);
   const record=await publicationDefaults(normalizeMaster(row),{localizedContent:localized,media});
-  return{record:decorateFieldVerification(record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null,bundleRevision:inventoryBundleRevision({primary:row,localized,media,relations,catalog})};
+  const supplierIntegration=supplierIntegrationProfile(record,TIQETS_CONFIG);
+  return{record:decorateFieldVerification(supplierIntegration?{...record,supplierIntegration}:record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null,bundleRevision:inventoryBundleRevision({primary:row,localized,media,relations,catalog})};
 }
 async function getReferenceBundle(type,id){
   const isAirline=type==="AIRLINE";
@@ -1724,6 +1725,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
   }
   validateInventoryFields(bundle.record,previous||{});
+  if(type==="SUPPLIER")validateSupplierRecordChanges(bundle.record,previous||{});
   if(type==="AIRPORT"){
     const details=object(bundle.record.details),prior=airportGuideDetails(previous||{});
     if(details.terminalAirlineAssignments!==undefined||prior.terminalAirlineAssignments!==undefined){
@@ -3437,6 +3439,7 @@ export async function getInventoryQualityCore(){
   });
   const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"identity",fieldPath:"parentEntityId"}));
+  const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10),fieldVerificationState(record,record.publication?.fieldVerification)).map(issue=>({...findings(record),...issue})));
   const hotelDistributionGaps=records.filter(record=>record.entityType==="HOTEL"&&
     (record.operations?.bookingAvailable===true||array(record.details?.channels).some(channel=>channel?.active!==false)))
     .flatMap(record=>hotelDistributionFindings(record.details,record.commercial).map(issue=>({...findings(record),...issue})));
@@ -3457,7 +3460,7 @@ export async function getInventoryQualityCore(){
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
       publicationBlockers,verificationRequired,expiredVerification,conflictingVerification,catalogMismatches,missingParents,missingTransferDepartures,terminalAssignmentsMissing,
-      supplierDiscrepancies,hotelDistributionGaps,fleetReview,transferMeetingPoints,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
+      supplierDiscrepancies,supplierContractReview,hotelDistributionGaps,fleetReview,transferMeetingPoints,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       aircraftWithoutViews:noViews.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),

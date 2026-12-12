@@ -457,7 +457,7 @@ const ENUM={
   validityType:["DATE_TIME","DATE","OPEN_DATED","MULTI_DAY","SEASON_PASS"],
   deliveryMethod:["DIGITAL","EMAIL","MOBILE","VOUCHER","BOX_OFFICE","HOTEL_DELIVERY"],
   supplierType:["HOTEL","TOUR","TRANSFER","CAR_RENTAL","AIRLINE","TICKET","DMC","INSURANCE","DISTRIBUTION_PROVIDER","GROUND_TRANSPORT","CRUISE","RAIL","OTHER"],
-  contractStatus:["DRAFT","NEGOTIATION","ACTIVE","EXPIRING","EXPIRED","SUSPENDED","TERMINATED"],
+  contractStatus:["PROSPECT","DRAFT","NEGOTIATION","ACTIVE","EXPIRING","EXPIRED","SUSPENDED","TERMINATED"],
   transferType:["SHARED_COACH","SHARED_MINIBUS","PRIVATE_CAR","PRIVATE_SUV","PRIVATE_VAN","LUXURY","WHEELCHAIR_ACCESSIBLE"],
   direction:["ARRIVAL","DEPARTURE","ROUNDTRIP"],
   transportMode:["COACH","MINIBUS","CAR","SUV","VAN","FERRY","BOAT","OTHER"],
@@ -625,7 +625,7 @@ ENTITY_SCHEMAS.CAR_RENTAL.details.push(SF("ACRISS code (when supplied)","details
 
 const DEFAULT_COMMERCIAL=[SF("Currency","commercial.currency","select",ENUM.currency),SF("Price Basis","commercial.priceBasis","select",ENUM.priceBasis),SF("Supplier Cost","commercial.supplierCost","number"),SF("Public Price","commercial.publicPrice","number")];
 const DEFAULT_OPERATIONS=[SF("Booking Cutoff Hours","operations.bookingCutoffHours","number"),SF("Operational Notes","operations.notes","textarea")];
-function isDistributionProvider(record){return record?.entityType==="SUPPLIER"&&record?.details?.supplierType==="DISTRIBUTION_PROVIDER";}
+function isDistributionProvider(record){return record?.entityType==="SUPPLIER"&&(record?.details?.supplierType==="DISTRIBUTION_PROVIDER"||["DUFFEL","TIQETS"].includes(String(record.code||"").toUpperCase()));}
 
 function recordCapabilities(record,registry={}){
  const type=record?.entityType,known=registry[type];
@@ -655,6 +655,66 @@ function inventoryTimezones(value){
 
 const DISTRIBUTION_PROVIDER_GROUPS=[["Company & contacts","supplierType legalName tradingName registrationNumber taxId registeredAddress country website contactName contactEmail phone departmentContacts summary"],["Contract & settlement","contractStatus contractStart contractEnd noticePeriodDays accountReference settlementCurrency paymentTerms commissionModel"],["Distribution & integration","integrationMethod apiProvider distributionMode distributionProducts apiEnvironment apiAccessLevel partnerSitebrand partnerPortal documentationUrl fulfillmentOwner pricingOwner availabilityOwner integrationNotes"]];
 const DISTRIBUTION_PROVIDER_FIELDS=[SF("Internal supplier description","details.summary","textarea"),SF("Distribution model","details.distributionMode","select",["AFFILIATE_REDIRECT","NATIVE_BOOKING","DIRECT_CONTRACT","REFERRAL","OTHER"]),SF("Distributed product categories","details.distributionProducts","multiselect",["FLIGHT","HOTEL","GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER","CAR_RENTAL","PACKAGE","ANCILLARY","EVENT","ATTRACTION","RAIL","CRUISE","OTHER"],"Select contracted distribution categories. This does not enable API access."),SF("API environment","details.apiEnvironment","select",["PRODUCTION","TEST","BOTH"]),SF("API access / entitlement","details.apiAccessLevel"),SF("Sitebrand / attribution reference","details.partnerSitebrand"),SF("Partner portal","details.partnerPortal","url"),SF("API documentation","details.documentationUrl","url"),SF("Fulfillment owner","details.fulfillmentOwner","select",["PROVIDER","OPERATOR","SKANDI","SHARED"]),SF("Pricing owner","details.pricingOwner","select",["PROVIDER","OPERATOR","SKANDI","SHARED"]),SF("Availability owner","details.availabilityOwner","select",["PROVIDER","OPERATOR","SKANDI","SHARED"]),SF("Integration notes (no credentials)","details.integrationNotes","textarea")];
+
+const SUPPLIER_COMMON_FIELDS=[
+ SF("Supplier description","details.summary","textarea"),
+ SF("Contract reference","details.contractReference"),
+ SF("Contract renewal owner","details.contractOwner"),
+ SF("Emergency assistance instructions","details.emergencyAssistance","textarea"),
+ SR("Compliance documents","details.supplierCompliance",[
+  SF("Document type","documentType","select",["BUSINESS_REGISTRATION","OPERATING_LICENSE","INSURANCE","GUIDE_QUALIFICATION","SAFETY_CERTIFICATE","CONTRACT","OTHER"]),
+  SF("Document / approved internal reference","reference"),SF("Required for activation","required","boolean"),
+  SF("Valid from","validFrom","date"),SF("Valid through","validTo","date"),
+  SF("Review status","status","select",["PENDING","VERIFIED","REJECTED"])
+ ],"Record approved document references only. Do not enter private credentials or payment information.")
+];
+const SUPPLIER_SPECIAL_FIELDS={
+ HOTEL:[SF("Accommodation agreement","details.accommodationAgreement","select",["FREE_SALE","ALLOTMENT","ON_REQUEST","DIRECT_CONTRACT","OTHER"]),SF("Default release period (days)","details.releasePeriodDays","number"),SF("Rate agreement notes","details.rateAgreementNotes","textarea")],
+ TRANSFER:[SF("Transport operator type","details.transportOperatorType","select",["SKANDI_OPERATED","CONTRACTED_OPERATOR","BROKER","OTHER"]),SF("Operating license reference","details.operatingLicenseReference"),SF("Driver and vehicle requirements","details.driverRequirements","textarea")],
+ CAR_RENTAL:[SF("Rental agreement terms","details.rentalAgreementTerms","textarea"),SF("Rental station support","details.rentalStationSupport","textarea")],
+ AIRLINE:[SF("Ticketing arrangement","details.ticketingArrangement","select",["DIRECT","AGENCY","CONSOLIDATOR","CHARTER","OTHER"]),SF("Settlement arrangement","details.airlineSettlementArrangement","select",["BSP","ARC","DIRECT","OTHER"]),SF("Operational assistance","details.airlineOperationalAssistance","textarea")],
+ TOUR:[SF("Guide qualification requirements","details.guideRequirements","textarea"),SF("Capacity agreement","details.capacityAgreement","textarea")],
+ TICKET:[SF("Admission and fulfillment terms","details.admissionTerms","textarea"),SF("Voucher support","details.voucherSupport","textarea")],
+ DMC:[SF("Destination coverage notes","details.destinationCoverageNotes","textarea"),SF("Local representative support","details.localRepresentativeSupport","textarea")],
+ INSURANCE:[SF("Insurance contract and eligibility","details.insuranceAgreementNotes","textarea")],
+ CRUISE:[SF("Cruise service agreement","details.cruiseAgreementNotes","textarea")],
+ RAIL:[SF("Rail service agreement","details.railAgreementNotes","textarea")],
+ OTHER:[]
+};
+SUPPLIER_SPECIAL_FIELDS.GROUND_TRANSPORT=SUPPLIER_SPECIAL_FIELDS.TRANSFER;
+const SUPPLIER_PROTECTED_FIELDS=new Set(["integrationMethod","apiProvider","distributionMode","distributionProducts","apiEnvironment","apiAccessLevel","fulfillmentOwner","pricingOwner","availabilityOwner"]);
+function supplierSpecificFields(record){
+ const d=record.details||{},all=[...new Map(Object.values(SUPPLIER_SPECIAL_FIELDS).flat().map(field=>[field.path,field])).values()];
+ const current=SUPPLIER_SPECIAL_FIELDS[d.supplierType]||[];
+ // Preserve and expose previously entered values when a supplier changes type.
+ return [...SUPPLIER_COMMON_FIELDS,...current,...all.filter(field=>!current.some(x=>x.path===field.path)&&getPath(record,field.path)!=null&&getPath(record,field.path)!=="")];
+}
+function supplierFieldSet(record,baseFields){
+ const specific=supplierSpecificFields(record);
+ const apiAgreement=isDistributionProvider(record)||record.details?.integrationMethod==="API"||record.details?.apiProvider===true;
+ const fields=[...baseFields,...specific,...(apiAgreement?DISTRIBUTION_PROVIDER_FIELDS:DISTRIBUTION_PROVIDER_FIELDS.filter(field=>{const v=getPath(record,field.path);return v!=null&&v!==""&&v!==false&&(!Array.isArray(v)||v.length>0)}))];
+ const provider=["DUFFEL","TIQETS"].includes(String(record.code||"").toUpperCase());
+ return [...new Map(fields.map(f=>[f.path,f])).values()].map(f=>provider&&SUPPLIER_PROTECTED_FIELDS.has(f.path.split(".").at(-1))?{...f,readOnly:true,help:"Saved agreement metadata; current runtime capability is shown in the registered integration panel."}:f);
+}
+function supplierTimeline(details={},today=new Date().toISOString().slice(0,10)){
+ const date=value=>{if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const n=Date.parse(value+"T00:00:00Z");return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?n:null};
+ const start=date(details.contractStart),end=date(details.contractEnd),current=date(today),n=Number(details.noticePeriodDays);
+ const notice=details.noticePeriodDays!==undefined&&details.noticePeriodDays!==null&&details.noticePeriodDays!==""&&Number.isInteger(n)&&n>=0&&n<=3650;
+ const noticeDate=end!==null&&notice?new Date(end-n*86400000).toISOString().slice(0,10):null;
+ let effectiveStatus=details.contractStatus||"UNRECORDED";
+ if(["ACTIVE","EXPIRING"].includes(effectiveStatus)&&current!==null){
+  if(end!==null&&end<current)effectiveStatus="EXPIRED";
+  else if(start!==null&&start>current)effectiveStatus="NOT_STARTED";
+  else if(end!==null&&(noticeDate&&noticeDate<=today||end-current<=30*86400000))effectiveStatus="EXPIRING";
+ }
+ return {effectiveStatus,noticeDate,daysRemaining:end!==null&&current!==null?(end-current)/86400000:null};
+}
+
+function SupplierAgreementSummary({record}){
+ const timeline=supplierTimeline(record.details||{}),p=record.supplierIntegration;
+ return html`<div className="card panel"><div className="paneltitle"><span>Supplier agreement & runtime</span><span className="pill">${timeline.effectiveStatus.replaceAll("_"," ")}</span></div><div className="formgrid three"><${Field} label="Notice deadline" value=${timeline.noticeDate||"Not recorded"} disabled=${true}/><${Field} label="Days to contract expiration" value=${timeline.daysRemaining??"Not recorded"} disabled=${true}/></div>
+ ${p?html`<div className="notice">Registered ${p.provider} integration. These are implemented capabilities, not confirmation of live connection or commercial entitlement.</div><div className="formgrid three">${[["Provider",p.provider],["Configured environment",p.environment],["Configured access",p.configuredAccess],["Booking mode",p.distributionMode],["Native booking",p.nativeBooking===false?"Disabled":p.nativeBooking===true?"Configured":"Not verified"],["Supported product interfaces",(p.productCategories||[]).join(", ")],["Pricing owner",p.pricingOwner],["Availability owner",p.availabilityOwner],["Fulfillment owner",p.fulfillmentOwner],["Connection status",p.connectionStatus],["Entitlement",p.entitlementStatus]].map(([label,value])=>html`<${Field} key=${label} label=${label} value=${value??"Not verified"} disabled=${true}/>`)} </div>`:isDistributionProvider(record)?html`<div className="notice">Agreement metadata only. No registered integration capability has been verified in this record.</div>`:null}</div>`;
+}
 function schemaFields(type,section){
   const own=ENTITY_SCHEMAS[type]?.[section];
   if(own)return own;
@@ -915,7 +975,7 @@ const INVENTORY_DETAIL_GROUPS={
 };
 
 function groupedInventoryFields(type,section,fields,record){
-  const definitions=section==="details"?(isDistributionProvider(record)?DISTRIBUTION_PROVIDER_GROUPS:INVENTORY_DETAIL_GROUPS[type]||[]):[];
+  const definitions=section==="details"?(type==="SUPPLIER"?[...(isDistributionProvider(record)?DISTRIBUTION_PROVIDER_GROUPS:INVENTORY_DETAIL_GROUPS[type]||[]),["Compliance & assistance","supplierCompliance emergencyAssistance"],["Service agreement","contractReference contractOwner accommodationAgreement releasePeriodDays rateAgreementNotes transportOperatorType operatingLicenseReference driverRequirements rentalAgreementTerms rentalStationSupport ticketingArrangement airlineSettlementArrangement airlineOperationalAssistance guideRequirements capacityAgreement admissionTerms voucherSupport destinationCoverageNotes localRepresentativeSupport insuranceAgreementNotes cruiseAgreementNotes railAgreementNotes"]]:INVENTORY_DETAIL_GROUPS[type]||[]):[];
   const remaining=new Map(fields.map(field=>[field.path.split(".").at(-1),field]));
   const groups=definitions.flatMap(([title,paths])=>{
     const members=paths.split(" ").flatMap(path=>{
@@ -1104,6 +1164,7 @@ const INVENTORY_FIELD_CONDITIONS={
 };
 function showInventoryField(record,path,reviewField){
   const value=getPath(record,path);
+  if(record.entityType==="SUPPLIER"&&["details.contactName","details.contactEmail","details.phone"].includes(path)&&Array.isArray(record.details?.departmentContacts)&&record.details.departmentContacts.length&&path!==reviewField&&!value)return false;
   if(isDistributionProvider(record)&&["details.apiEnvironment","details.apiAccessLevel","details.documentationUrl"].includes(path)&&path!==reviewField&&record.details?.apiProvider!==true&&record.details?.integrationMethod!=="API"&&!value)return false;
   if(isDistributionProvider(record)&&path==="details.partnerSitebrand"&&path!==reviewField&&record.details?.distributionMode!=="AFFILIATE_REDIRECT"&&!value)return false;
   const condition=INVENTORY_FIELD_CONDITIONS[path];
@@ -1112,7 +1173,7 @@ function showInventoryField(record,path,reviewField){
 function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence,reviewField,reviewTerminal}){
   const focusField=type==="AIRPORT"&&reviewField==="details.terminalAirlineAssignments"?"details.terminalsJson":reviewField;
   const baseFields=schemaFields(type,section);
-  const fields=(isDistributionProvider(record)&&section==="details"?[...baseFields,...DISTRIBUTION_PROVIDER_FIELDS]:baseFields).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
+  const fields=(type==="SUPPLIER"&&section==="details"?supplierFieldSet(record,baseFields):baseFields).filter(field=>!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
   if(section==="details"&&inlineEvidence?.("details.website")&&!fields.some(field=>field.path==="details.website"))fields.push(SF("Official website","details.website","url"));
   const groups=groupedInventoryFields(type,section,fields.map(field=>record.source==="TIQETS"&&field.path==="details.vendorTicketId"?{...field,readOnly:true,help:"Supplier-owned product identity. Refresh through Supplier & Distribution."}:field),record);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
@@ -2232,7 +2293,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
   const distributor=isDistributionProvider(rec);
   const capabilities=recordCapabilities(rec,categoryCapabilities);
   const activationAvailable=Boolean(categoryCapabilities[rec.entityType])&&!capabilities.content;
-  const requirements=capabilities.content?publicationRequirements[rec.entityType]||[]:activationRequirements[rec.entityType]||[];
+  const requirements=capabilities.content?publicationRequirements[rec.entityType]||[]:[...(activationRequirements[rec.entityType]||[]),...(rec.entityType==="SUPPLIER"&&Array.isArray(rec.details?.supplierCompliance)&&rec.details.supplierCompliance.some(row=>row?.required===true)?[["details.supplierCompliance"]]:[])];
   const refs=records||[];
   const update=(path,value)=>setDraft(d=>{const n=clone(d);setPath(n.record,path,value);return n});
   const localized=useMemo(()=>{const a=(draft.localizedContent||[]).map(normalizeLocalized);for(const l of languages||[])if(!a.some(x=>x.language===l))a.push(normalizeLocalized({language:l}));return a},[draft.localizedContent,languages]);
@@ -2276,7 +2337,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
     ?["iata","icao","wifiInfo","accessibilityInfo","sectionsJson","terminalAirlineAssignments","legacyAirportId"]: [];
   const airlineAliases=rec.entityType==="AIRLINE"?Object.values(AIRLINE_LEGACY_FIELDS):[];
   // Compatibility copies, identifiers and calculated fields are never a second editor.
-  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...airportAliases,...airlineAliases,
+  const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...(rec.entityType==="SUPPLIER"?supplierFieldSet(rec,[]).map(field=>field.path.split(".")[1]):[]),...airportAliases,...airlineAliases,
     "countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","airlineAllianceId","terminalReference","publicDisplay",
     "parentPublicId","geographyInheritance","skandiTier","collectionType","collection","partnerTier","searchable","featured","homepageFeatured","searchPriority","searchKeywords",
     "logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel",
@@ -2360,7 +2421,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
     <div className="tabs ic-editor-tabs" role="group" aria-label="Record sections">${tabs.map(t=>html`<button key=${t} type="button" className=${`tab ${tab===t?"active":""}`} aria-pressed=${tab===t} onClick=${()=>setTab(t)}>${tabNames[t]}</button>`)}</div>
     ${tab==="identity"?html`<div className="formgrid three">
       <${Field} label="Record type" value=${rec.entityType} disabled=${true}/>
-      ${rec.entityType!=="AIRLINE"?html`<div ...${point("code")}>${rec.entityType==="COUNTRY"?html`<${CountryIdentityCode} record=${rec} codes=${isoCountryCodes} update=${update}/>`:html`<${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} onChange=${v=>update("code",v)}/>`}${inlineEvidence("code")}</div>`:null}
+      ${rec.entityType!=="AIRLINE"?html`<div ...${point("code")}>${rec.entityType==="COUNTRY"?html`<${CountryIdentityCode} record=${rec} codes=${isoCountryCodes} update=${update}/>`:html`<${Field} label=${rec.entityType==="AIRPORT"?"IATA Code":"System Code"} value=${rec.code} disabled=${!!rec.id&&rec.entityType==="SUPPLIER"&&["DUFFEL","TIQETS"].includes(String(rec.code||"").toUpperCase())} onChange=${v=>update("code",v)}/>`}${inlineEvidence("code")}</div>`:null}
       <div ...${point("name")}><${Field} label=${rec.entityType==="AIRLINE"?"Airline name":"Record name"} value=${rec.name} onChange=${v=>update("name",v)}/>${inlineEvidence("name")}</div>
       ${legalParents.length?html`<div ...${point("parentEntityId")}><${GeographicParentPicker} record=${rec} records=${refs} legalParents=${legalParents} onChange=${setParent}/>${inlineEvidence("parentEntityId")}</div>`:null}
       ${movable.length?html`<details className="field full"><summary>Move existing children here (${moved.length} selected)</summary><small>Selected records move here when you save. Each record keeps its own children.</small><div className="ic-child-options">${movable.map(item=>html`<label key=${item.id}><input type="checkbox" checked=${moved.includes(item.id)} onChange=${event=>{const checked=event.target.checked;setDraft(old=>({...old,reparentChildren:checked?[...moved,item.id]:moved.filter(id=>id!==item.id)}))}}/> ${item.name} · ${prettyKey(item.entityType)}</label>`)}</div></details>`:null}
@@ -2375,6 +2436,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
     ${tab==="details"?html`<div>${rec.source==="TIQETS"?html`<div className="card panel"><div className="paneltitle"><span>Tiqets supplier snapshot</span><span className="pill">Read-only</span></div><p className="sub">Refresh through Supplier & Distribution to update the supplier-owned facts. Editorial fields below remain SKANDI-owned.</p><div className="formgrid">${[["Product ID",rec.sourceReference],["Sale status",rec.payload?.tiqets?.normalized?.saleStatus],["Venue",rec.payload?.tiqets?.normalized?.venue?.name],["City",rec.payload?.tiqets?.normalized?.city],["Country",rec.payload?.tiqets?.normalized?.country],["Variant count",rec.payload?.tiqets?.normalized?.variants?.length],["Last checked",rec.payload?.tiqets?.fetchedAt]].filter(([,v])=>v!=null&&v!=="").map(([label,value])=>html`<div className="smartobject"><b>${label}</b><p>${value}</p></div>`)}</div></div>`:null}
       <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} reviewField=${fieldFocus} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} onAllianceChange=${id=>setDraft(old=>withAirlineAlliance(old,id,refs))} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" reviewField=${fieldFocus} reviewTerminal=${initialTerminal} record=${rec} update=${update} records=${refs}/>`}</div>
       ${rec.entityType==="AIRPORT"?html`<${TransferCoverageInspector} record=${rec} records=${refs} openRelated=${openRelated}/>`:null}
+      ${rec.entityType==="SUPPLIER"?html`<${SupplierAgreementSummary} record=${rec}/>`:null}
       ${distributor?html`<p className="sub">Integration settings describe the supplier agreement; API credentials and runtime permissions remain managed on the server. Existing legacy fields are preserved.</p>`:html`<${StoredInventoryFields} title="Additional saved fields" value=${rec.details} exclude=${detailKnown} onChange=${v=>setSection("details",v)}/>`}
     </div>`:null}
     ${tab==="commercial"?html`<div>
@@ -3356,6 +3418,7 @@ function inventoryIssueGroups(issues={}){
     {title:"Missing geographic parent",rows:issues.missingParents||[]},
     {title:"Published transfers needing dated capacity",rows:issues.missingTransferDepartures||[]},
     {title:"Supplier discrepancies",rows:issues.supplierDiscrepancies||[]},
+    {title:"Supplier contracts & compliance",rows:issues.supplierContractReview||[]},
     {title:"Hotel distribution gaps",rows:issues.hotelDistributionGaps||[]},
     {title:"Fleet information requires review",rows:issues.fleetReview||[]},
     {title:"Transfer pickup instructions",rows:issues.transferMeetingPoints||[]},
@@ -4402,7 +4465,7 @@ function InventoryFinder({boot,query,setQuery,openRecord}){
 
 const CONTROL_CENTER_FILTERS=[
   ["publicationBlockers","Publication blockers"],["verificationRequired","Verification required"],
-  ["supplierDiscrepancies","Supplier discrepancies"],["publicRecordsWithoutMedia","Missing media"]
+  ["supplierDiscrepancies","Supplier discrepancies"],["supplierContractReview","Supplier contracts & compliance"],["publicRecordsWithoutMedia","Missing media"]
 ];
 
 function InventoryAttention({report,loading,error,run,openQuality,openRecord}){
