@@ -2826,6 +2826,7 @@ export async function saveDatedInventoryCore(input={}){
   const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
   const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
   if(current&&current.entity_id!==entityId)throw new Error("A dated departure cannot be reassigned to another product.");
+  if(authority?.entity_type==="HOTEL"&&current&&current.payload?.hotelAllotmentPlanning!==true&&r.payload?.hotelAllotmentPlanning===true)throw new Error("Legacy hotel inventory requires explicit reconciliation; do not convert its identity in place.");
   if(authority?.entity_type==="HOTEL"&&(!current||current.payload?.hotelAllotmentPlanning===true)){
     const supplier=authority.supplier_entity_id?(await select("inventory_master_entities",{select:"status,active,details",id:qeq(authority.supplier_entity_id),entity_type:"eq.SUPPLIER",limit:"1"}))[0]:null;
     if(current?.payload?.hotelPhysicalRoomId&&current.payload.hotelPhysicalRoomId!==r.payload?.hotelPhysicalRoomId)throw new Error("Preserve the saved physical room pool; create a separate stopped allotment if necessary.");
