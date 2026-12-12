@@ -773,6 +773,7 @@ function SchemaScalar({field,value,onChange,records}){
       options=${[{value:"",label:"Not set"},{value:"true",label:"Yes"},{value:"false",label:"No"}]}
       onChange=${next=>onChange(next===""?null:next==="true")}/>`;
   }
+  if(field.path==="operations.languagesRequired"&&typeof value==="string"&&value)return html`<${Field} label=${field.label+" (legacy text)"} value=${value} onChange=${onChange} help="Existing text is retained. Clear it explicitly to enter a structured language list."/>`;
   if(field.type==="list")return html`<${ListField} label=${field.label+" — one per line"} value=${value} onChange=${onChange} parseItem=${parseSchemaListLine} help=${field.help}/>`;
   if(field.type==="reference")return html`<${Field} label=${field.label} type="select" options=${referenceList(records,field.refTypes,value)} value=${value||""} onChange=${onChange} help=${field.help}/>`;
   if(field.type==="select")return html`<${Field} label=${field.label} type="select" options=${optionList(field.options,value)} value=${value??""} onChange=${onChange} help=${field.help}/>`;
@@ -1060,20 +1061,29 @@ function TransferPriceProjectionNotice({record,update}){
  return html`<div className="notice">Master fares are reference prices, not live availability. The selected price basis controls the existing customer-price compatibility fields. The current ALTEA dated sale path supports verified inbound per-person one-way services only.</div>
  ${conflicts.length?html`<div className="notice warn">Existing fare projections disagree: ${conflicts.map(([key,alias])=>key+" ("+c[key]+") / "+alias+" ("+c[alias]+")").join("; ")}. No values are silently overwritten. <button type="button" className="btn small" onClick=${()=>{if(confirm("Use the selected fare as the existing public/cost projection?"))for(const [key,alias] of conflicts)update("commercial."+alias,c[key])}}>Reconcile to selected fare</button></div>`:null}`;
 }
+function ExperienceLegacyConflicts({record,update}){
+ const d=record.details||{},o=record.operations||{};
+ const conflicts=["guideRequired","languagesRequired","guideBriefing","itinerary","pickups","pickupPoints"].flatMap(key=>{
+   const target=key==="pickupPoints"?"pickups":key;
+   return d[key]!==undefined&&o[target]!==undefined&&JSON.stringify(d[key])!==JSON.stringify(o[target])?[{key,target}]:[];
+ });
+ if(!conflicts.length)return null;
+ return html`<div className="smartgroup full"><div className="sectiontitle">Legacy field reconciliation</div><small>Both stored values are preserved until you select the authoritative operating value.</small>${conflicts.map(({key,target})=>html`<details className="smartobject"><summary>${prettyKey(target)} · conflicting legacy ${key}</summary><div className="formgrid"><${Field} label="Existing legacy value" type="textarea" value=${JSON.stringify(d[key],null,2)} disabled=${true}/><${Field} label="Canonical operating value" type="textarea" value=${JSON.stringify(o[target],null,2)} disabled=${true}/></div><button type="button" className="btn small" onClick=${()=>{if(confirm("Keep the canonical operating value and discard this legacy alias?"))update("details."+key,undefined)}}>Keep operating value</button><button type="button" className="btn small" onClick=${()=>{if(confirm("Replace the operating value with the saved legacy value?")){update("operations."+target,d[key]);update("details."+key,undefined)}}}>Adopt legacy value</button></details>`)}</div>`;
+}
 function TiqetsExperiencePanel({record}){
  const providerId=record.sourceReference||"",snapshot=record.payload?.tiqets,product=snapshot?.normalized||{};
  const [from,setFrom]=useState(""),[to,setTo]=useState(""),[currency,setCurrency]=useState("EUR");
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[affiliate,setAffiliate]=useState(null),[availability,setAvailability]=useState(null);
  async function check(kind){if(busy||!providerId)return;setBusy(true);setError("");if(kind==="affiliate")setAffiliate(null);else setAvailability(null);
- try{if(kind==="affiliate"){const result=await request("INVENTORY_TIQETS_AFFILIATE",{providerId});if(result?.ok!==true||result.productId!==providerId)throw new Error("Supplier response could not be verified.");setAffiliate(result)}
- else{if(!from||!to||from>to)throw new Error("Choose a valid visit-date range.");const result=await request("INVENTORY_TIQETS_AVAILABILITY",{providerId,startDate:from,endDate:to,currency});if(result?.ok!==true)throw new Error("Supplier response could not be verified.");setAvailability(result)}}catch(e){setError(e.message)}finally{setBusy(false)}}
+ try{if(kind==="affiliate"){const result=await request("INVENTORY_TIQETS_AFFILIATE",{providerId});if(result?.ok!==true||String(result.productId)!==String(providerId))throw new Error("Supplier response could not be verified.");setAffiliate(result)}
+ else{if(!from||!to||from>to)throw new Error("Choose a valid visit-date range.");const result=await request("INVENTORY_TIQETS_AVAILABILITY",{providerId,startDate:from,endDate:to,currency});if(result?.ok!==true||String(result.productId)!==String(providerId)||result.startDate!==from||result.endDate!==to)throw new Error("Supplier response could not be verified.");setAvailability(result)}}catch(e){setError(e.message)}finally{setBusy(false)}}
  return html`<section className="smartgroup full"><div className="paneltitle">Tiqets · supplier-owned product</div><div className="notice">Affiliate distribution only. No native SKANDI booking, local rates, schedule generation or stock release. Refresh the supplier snapshot through Supplier & Distribution; editorial content remains separate.</div>
  <div className="formgrid three"><${Field} label="Supplier product ID" value=${providerId} disabled=${true}/><${Field} label="Snapshot retrieved" value=${snapshot?.fetchedAt||"Not recorded"} disabled=${true}/><${Field} label="Snapshot sale status" value=${product.saleStatus||"Not supplied"} disabled=${true}/></div>
  <button type="button" className="btn" disabled=${busy||!providerId} onClick=${()=>check("affiliate")}>Verify affiliate checkout</button>
  ${affiliate?html`<div className="notice">Affiliate link: ${affiliate.affiliateReady?"Verified":"Not verified / unavailable"} · Supplier sale status: ${affiliate.saleStatus||"Not supplied"} · Native booking disabled.</div>`:null}
  <div className="formgrid three"><${Field} label="Visit from" type="date" value=${from} onChange=${v=>{setFrom(v);setAvailability(null)}} disabled=${busy}/><${Field} label="Visit through" type="date" value=${to} onChange=${v=>{setTo(v);setAvailability(null)}} disabled=${busy}/><${Field} label="Currency" type="select" options=${ENUM.currency} value=${currency} onChange=${v=>{setCurrency(v);setAvailability(null)}} disabled=${busy}/></div>
  <button type="button" className="btn" disabled=${busy||!providerId||!from||!to} onClick=${()=>check("availability")}>Check supplier availability</button>
- ${availability?html`<div className="notice">Supplier sales enabled: ${availability.salesEnabled===true?"Yes":availability.salesEnabled===false?"No":"Not supplied"} · ${availability.availabilityVerified?"Availability response verified":"Availability could not be verified"}. For full dated pricing and opening hours use Supplier & Distribution.</div>`:null}
+ ${availability?html`<div className="notice">Supplier sales enabled: ${availability.salesEnabled===true?"Yes":availability.salesEnabled===false?"No":"Not supplied"} · ${availability.availabilityVerified?"Availability response verified":"Availability could not be verified"}. Checked ${availability.checkedAt||"time not supplied"}.</div>${availability.availabilityVerified&&Array.isArray(availability.dates)&&availability.dates.length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Visit date</th><th>Availability</th><th>Supplier price</th><th>Time slots</th></tr></thead><tbody>${availability.dates.map(row=>html`<tr><td>${row.date}</td><td>${row.availability??"Not supplied"}</td><td>${row.price==null?"Not supplied":row.price+" "+(row.currency||"")}</td><td>${row.timeslots?.length??0}</td></tr>`)}</tbody></table></div>`:null}`:null}
  ${error?html`<div role="alert" className="notice bad">${error}</div>`:null}
  </section>`;
 }
@@ -1302,7 +1312,7 @@ function ExplicitSchemaEditor({type,section,record,update,records,inlineEvidence
   const hiddenProjection=type==="TRANSFER"&&section==="commercial"?transferPricePair(record).map(([,alias])=>"commercial."+alias):[];
   const fields=(type==="SUPPLIER"&&section==="details"?supplierFieldSet(record,baseFields):baseFields).filter(field=>!hiddenProjection.includes(field.path)&&!["details.countryId","details.regionId","details.destinationId","details.areaId"].includes(field.path)&&!(type==="COUNTRY"&&field.path==="details.countryCode")&&showInventoryField(record,field.path,focusField));
   if(section==="details"&&inlineEvidence?.("details.website")&&!fields.some(field=>field.path==="details.website"))fields.push(SF("Official website","details.website","url"));
-  const groups=groupedInventoryFields(type,section,fields.map(field=>record.source==="TIQETS"&&field.path==="details.vendorTicketId"?{...field,readOnly:true,help:"Supplier-owned product identity. Refresh through Supplier & Distribution."}:field),record);
+  const groups=groupedInventoryFields(type,section,fields.map(field=>record.source==="TIQETS"&&(field.path==="details.vendorTicketId"||section==="commercial")?{...field,readOnly:true,help:"Supplier-owned reference. Live offers are checked with Tiqets."}:field),record);
   const duration=type==="PACKAGE"&&section==="details"?packageDurationPreview(record.details?.startDate,record.details?.endDate):null;
   const reviewTopic=groups.find(group=>group.fields.some(field=>field.path===focusField))?.title;
   const [selected,setSelected]=useState(reviewTopic||"");
@@ -2576,6 +2586,7 @@ function RecordEditor({bundle,languages,records,aircraft=[],categoryCapabilities
       <${StoredInventoryFields} title="Additional pricing fields" value=${rec.commercial} exclude=${commercialKnown} onChange=${v=>setSection("commercial",v)}/>
     </div>`:null}
     ${tab==="operations"?html`<div>
+      ${rec.entityType==="GUIDED_TOUR"?html`<${ExperienceLegacyConflicts} record=${rec} update=${update}/>`:null}
       <${ExplicitSchemaEditor} key=${tab} type=${rec.entityType} section="operations" reviewField=${fieldFocus} record=${rec} update=${update} records=${refs}/>
       ${rec.source==="TIQETS"?html`<div className="notice">Supplier-owned schedules and availability. Inspect the live supplier response in Commercial or Supplier & Distribution.</div>`:SELLABLE.has(rec.entityType)?html`<${OperationalRuleDraftEditor} record=${rec} update=${update} records=${refs}/>`:null}
       <${StoredInventoryFields} title="Additional operating fields" value=${rec.operations} exclude=${operationsKnown} onChange=${v=>setSection("operations",v)}/>
