@@ -136,3 +136,8 @@ Both public airport boards use shared operating-flight/codeshare grouping scoped
 
 ## INFO / LOG — Airport Director Phase 05 (2026-12-11)
 Airport services consume the existing public Inventory Control projection, now including shopping, amenities and accessibility; linked hotels and lounge airlines resolve from published references and opening schedules are formatted by the server. Swedavia live service and FIDS integrations remain independently provider-owned. Existing narrative content is preserved.
+
+
+## FIDS live runtime recovery — INFO / LOG (2026-12-11)
+
+Both airport Flight Info and standalone Flight Status reuse the repaired canonical flightStatus and swedaviaAirports cores. Valid provider flights survive optional airline/city lookup failures and partial schedule/overnight responses. No changes to airport guide ownership, existing public bindings, receiver, database data or permissions. Verify ARN arrivals/departures and a non-Swedavia airport such as JFK in Wix Preview after synchronizing backend modules; existing provider credentials and entitlements must be checked in Wix if the feed remains unavailable.
