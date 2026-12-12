@@ -58,3 +58,20 @@ test('fleet synchronization does not recreate archived identities or add cabins 
  assert.match(body,/if\(buildMissingCabins&&existing\?\.id&&!\(existing\.status/);
  assert.match(body,/const currentCodes=new Set\(current\.map/);
 });
+
+test('walkaround deactivation preserves the start scene and active inbound links',async()=>{
+ const start=source.indexOf('async function validateWalkaroundChange('),end=source.indexOf('\n// Protect active references',start);
+ assert.ok(start>=0&&end>start);
+ const current={id:'scene-id',aircraft_id:'aircraft-id',scene_code:'ENTRY',active:true};
+ const upper=v=>String(v??'').toUpperCase();
+ let parent={walkthrough_start_scene_code:'ENTRY'},scenes=[],views=[],points=[];
+ const ctx=vm.createContext({upper,qeq:v=>'eq.'+v,select:async(table)=>table==='travel_info_aircraft'?[parent]:points,selectAllPaged:async(table)=>table==='travel_info_aircraft_walk_scenes'?scenes:views});
+ vm.runInContext(source.slice(start,end)+';this.check=validateWalkaroundChange;',ctx);
+ await assert.rejects(()=>ctx.check('scene',current,{...current,active:false}),/starting scene/);
+ parent={walkthrough_start_scene_code:'OTHER'};scenes=[{id:'other',forward_scene_code:'ENTRY'}];
+ await assert.rejects(()=>ctx.check('scene',current,{...current,active:false}),/forward and back/);
+ scenes=[];views=[{id:'view-id'}];points=[{id:'point'}];
+ await assert.rejects(()=>ctx.check('scene',current,{...current,active:false}),/movement points/);
+ points=[];await assert.doesNotReject(()=>ctx.check('scene',current,{...current,active:false}));
+ await assert.rejects(()=>ctx.check('scene',current,{...current,scene_code:'RENAMED'}),/stable references/);
+});
