@@ -10,7 +10,12 @@ const views=new Map([...$("accountWorkspace").querySelectorAll("[data-page]")].m
 let startupTimer;
 let bootstrapping=false;
 let activeBookingRequest=0;
-const icon=(name)=>{const paths={calendar:'<path d="M7 2v3M17 2v3M3.5 9h17M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',doc:'<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/>',bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/>',bag:'<path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',plane:'<path d="M22 2 9.5 14.5 3 12l-2 2 7 3 3 7 2-2-2.5-6.5L23 3z"/>',check:'<path d="m5 12 4 4L19 6"/>',wallet:'<path d="M3 6h17v14H3zM3 9h17M15 13h3v3h-3z"/>'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.check}</svg>`};
+const icon=(name)=>{const paths={
+  grid:'<path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/>',
+  star:'<path d="m12 2 2.8 6.8 7.2.7-5.5 4.9 1.7 7-6.2-3.8-6.2 3.8 1.7-7L2 9.5l7.2-.7Z"/>',
+  support:'<path d="M3 13v-2a9 9 0 0 1 18 0v6q0 4-5 4h-3M3 11h4v7H5q-2 0-2-2zM21 11h-4v7h3"/>',
+  settings:'<path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/>',
+  calendar:'<path d="M7 2v3M17 2v3M3.5 9h17M5 4.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',doc:'<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 12h6M9 16h6"/>',bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/>',bag:'<path d="M6 7h12l1 14H5L6 7Z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',plane:'<path d="M22 2 9.5 14.5 3 12l-2 2 7 3 3 7 2-2-2.5-6.5L23 3z"/>',check:'<path d="m5 12 4 4L19 6"/>',wallet:'<path d="M3 6h17v14H3zM3 9h17M15 13h3v3h-3z"/>'};return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.check}</svg>`};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
 const arr=v=>Array.isArray(v)?v:[]; const money=(amount,currency)=>{
   if(amount===null||amount===undefined||amount===""||!Number.isFinite(Number(amount))||!/^([A-Z]{3})$/.test(String(currency||"")))return "";
@@ -33,13 +38,14 @@ function busy(on){$("loading").classList.toggle("show",!!on)}
 let toastTimer;function toast(message,bad=false){clearTimeout(toastTimer);const el=$("toast");el.textContent=message;el.className=`toast show${bad?" bad":""}`;toastTimer=setTimeout(()=>el.className="toast",4200)}
 function empty(title,body,ic="doc"){return `<div class="empty">${icon(ic)}<strong>${esc(title)}</strong><span>${esc(body)}</span></div>`}
 function setTab(tab,push=false){
-  const map={overview:["home","overview"],club:["club","overview"],trips:["trips","upcoming"],orders:["trips","drafts"],documents:["trips","upcoming"],travelers:["profile","travelers"],wallet:["profile","wallet"],saved:["profile","saved"],notifications:["account","notifications"],settings:["account","settings"],support:["support","cases"]};
+  const map={overview:["home","overview"],club:["club","overview"],trips:["trips","upcoming"],orders:["trips","drafts"],documents:["trips","documents"],travelers:["profile","travelers"],wallet:["profile","wallet"],saved:["profile","saved"],notifications:["account","notifications"],settings:["account","settings"],support:["support","cases"]};
   setPage(...(map[String(tab||"")]||map.overview),push);
 }
 
 function pageKey(section,view){return `${section}-${view}`}
 
 function setPage(section,view,push=false,tripId=""){
+  if(section==="club" && state.data && !canUseClub() && ["activity","rewards"].includes(view))view="overview";
   if(view==="detail"&&!tripId)view="upcoming";
   if(!views.has(pageKey(section,view))){section="home";view="overview"}
   const key=pageKey(section,view);
@@ -59,7 +65,7 @@ function setPage(section,view,push=false,tripId=""){
     if(active)link.setAttribute("aria-current","page");
     else link.removeAttribute("aria-current");
   }
-  const group=section==="profile"?"account":section;
+  const group=section==="profile"&&["details","travelers"].includes(view)?"travelers":section;
   for(const nav of $("sideMenu").querySelectorAll(".side-category")){
     const selected=nav.dataset.category===group;
     nav.classList.toggle("active",selected);
@@ -96,20 +102,125 @@ function bindMobileNavigation(){
     destinations.set(option.value,{section,view});
     parent.append(option);
   }
-  addOption($("sideMenu").querySelector('[data-section="home"]'),select);
-  for(const category of $("sideMenu").querySelectorAll(".side-category")){
-    const group=document.createElement("optgroup");
-    group.label=category.querySelector(".profile-nav-main").textContent.trim();
-    for(const link of category.querySelectorAll(".side-link"))addOption(link,group);
-    select.append(group);
+  const symbols={home:"grid",trips:"bag",club:"star",wallet:"wallet",details:"user",saved:"heart",account:"settings",support:"support"};
+  for(const item of $("sideMenu").children){
+    const main=item.matches("button")?item:item.querySelector(".profile-nav-main");
+    if(item===main)addOption(main,select);
+    else{
+      const group=document.createElement("optgroup");
+      group.label=main.textContent.trim();
+      for(const link of item.querySelectorAll(".side-link"))addOption(link,group);
+      select.append(group);
+    }
+    main.insertAdjacentHTML("afterbegin",icon(symbols[main.dataset.section]||symbols[main.dataset.view]));
   }
   select.addEventListener("change",()=>{
     const page=destinations.get(select.value);
     if(page)setPage(page.section,page.view,true);
   });
 }
+// The master page supplies the site-wide language. Translate only authored labels,
+// never names, provider text, membership levels or submitted form values.
+const accountLabels={
+  "Change your sign-in email and password.":["Ändra e-postadress för inloggning och lösenord.","Endre e-postadresse for innlogging og passord.","Skift mailadresse til login og adgangskode.","Vaihda kirjautumissähköposti ja salasana."],
+  "Sign-in settings are managed in the private members area.":["Du hanterar inloggningen på medlemssidorna.","Du administrerer innloggingen på medlemssidene.","Du administrerer dit login på medlemssiderne.","Hallitse kirjautumista jäsensivuilla."],
+  "Request a secure reset through Wix.":["Återställ lösenordet säkert via Wix.","Tilbakestill passordet sikkert via Wix.","Nulstil din adgangskode sikkert via Wix.","Vaihda salasana turvallisesti Wixissä."],
+  "Manage your billing and delivery addresses.":["Hantera faktura- och leveransadresser.","Administrer faktura- og leveringsadresser.","Administrer fakturerings- og leveringsadresser.","Hallitse laskutus- ja toimitusosoitteita."],
+  "Manage saved payment methods with Stripe for eligible travel bookings.":["Hantera sparade betalsätt för resor som stöds av Stripe.","Administrer lagrede betalingsmåter for reiser som støttes av Stripe.","Administrer gemte betalingsmetoder for rejser, som Stripe understøtter.","Hallitse tuettujen matkavarausten maksutapoja Stripessä."],
+  "Card management is unavailable. Use the payment form at checkout.":["Korthantering är inte tillgänglig. Ange kortet i kassan.","Kortadministrasjon er utilgjengelig. Oppgi kortet i kassen.","Kortadministration er ikke tilgængelig. Angiv kortet ved betaling.","Korttien hallinta ei ole käytettävissä. Syötä kortti maksun yhteydessä."],
+  "Manage your saved cards in Wix My Wallet.":["Hantera sparade kort i Wix My Wallet.","Administrer lagrede kort i Wix My Wallet.","Administrer gemte kort i Wix My Wallet.","Hallitse tallennettuja kortteja Wix My Walletissa."],
+  "My Wallet is unavailable here. Review card options at Store checkout.":["My Wallet är inte tillgänglig här. Se kortalternativen i butikens kassa.","My Wallet er utilgjengelig her. Se kortalternativer i butikkens kasse.","My Wallet er ikke tilgængelig her. Se kortmulighederne ved betaling i butikken.","My Wallet ei ole käytettävissä täällä. Katso korttivaihtoehdot kaupan kassalla."],
+  "Review purchases and order details.":["Se köp och beställningsuppgifter.","Se kjøp og bestillingsdetaljer.","Se køb og ordreoplysninger.","Tarkastele ostoja ja tilaustietoja."],
+  "SKANDI Club is paused":["SKANDI Club är pausat","SKANDI Club er satt på pause","SKANDI Club er sat på pause","SKANDI Club on tauolla"],
+  "Points and rewards are currently on hold.":["Poäng och belöningar är tillfälligt pausade.","Poeng og belønninger er midlertidig satt på pause.","Point og belønninger er midlertidigt sat på pause.","Pisteet ja palkinnot ovat väliaikaisesti tauolla."],
+  "Check your membership":["Kontrollera ditt medlemskap","Sjekk medlemskapet ditt","Tjek dit medlemskab","Tarkista jäsenyytesi"],
+  "Your Club and travel records differ. Contact us to review your membership.":["Uppgifterna i klubben och reseprofilen skiljer sig åt. Kontakta oss om ditt medlemskap.","Opplysningene i klubben og reiseprofilen er ulike. Kontakt oss om medlemskapet ditt.","Oplysningerne i klubben og rejseprofilen er forskellige. Kontakt os om dit medlemskab.","Klubin ja matkaprofiilin tiedot eroavat toisistaan. Ota yhteyttä jäsenyyden tarkistamiseksi."],
+  "Club information is temporarily unavailable":["Klubbinformationen är inte tillgänglig just nu","Klubbinformasjonen er midlertidig utilgjengelig","Kluboplysningerne er midlertidigt utilgængelige","Klubin tiedot eivät ole tällä hetkellä käytettävissä"],
+  "Refresh your account to check your membership and points.":["Uppdatera sidan för att se medlemskap och poäng.","Oppdater siden for å se medlemskap og poeng.","Opdater siden for at se medlemskab og point.","Päivitä sivu nähdäksesi jäsenyytesi ja pisteesi."],
+  "Contact support":["Kontakta kundservice","Kontakt kundeservice","Kontakt kundeservice","Ota yhteyttä tukeen"],
+  "Refresh account":["Uppdatera konto","Oppdater konto","Opdater konto","Päivitä tili"],
+  "Overview":["Översikt","Oversikt","Oversigt","Yleiskuva"],
+  "All account sections":["Alla kontosidor","Alle kontosider","Alle kontosider","Kaikki tilin osiot"],
+  "My Trips":["Mina resor","Mine reiser","Mine rejser","Matkani"],
+  "Upcoming & active":["Kommande och pågående","Kommende og pågående","Kommende og igangværende","Tulevat ja käynnissä olevat"],
+  "Past trips":["Tidigare resor","Tidligere reiser","Tidligere rejser","Aiemmat matkat"],
+  "Booking drafts":["Påbörjade bokningar","Påbegynte bestillinger","Påbegyndte bookinger","Keskeneräiset varaukset"],
+  "Travel documents":["Resehandlingar","Reisedokumenter","Rejsedokumenter","Matkustusasiakirjat"],
+  "Club overview":["Klubböversikt","Klubboversikt","Kluboversigt","Klubin yleiskuva"],
+  "Club card":["Medlemskort","Medlemskort","Medlemskort","Jäsenkortti"],
+  "Points activity":["Poänghistorik","Poenghistorikk","Pointhistorik","Pistetapahtumat"],
+  "Rewards":["Belöningar","Belønninger","Belønninger","Palkinnot"],
+  "Program information":["Om programmet","Om programmet","Om programmet","Tietoa ohjelmasta"],
+  "My Wallet":["Min plånbok","Min lommebok","Min tegnebog","Lompakkoni"],
+  "Travelers":["Resenärer","Reisende","Rejsende","Matkustajat"],
+  "Personal information":["Personuppgifter","Personopplysninger","Personlige oplysninger","Henkilötiedot"],
+  "Saved travelers":["Sparade resenärer","Lagrede reisende","Gemte rejsende","Tallennetut matkustajat"],
+  "Saved places":["Sparade platser","Lagrede steder","Gemte steder","Tallennetut paikat"],
+  "Settings":["Inställningar","Innstillinger","Indstillinger","Asetukset"],
+  "Settings & security":["Inställningar och säkerhet","Innstillinger og sikkerhet","Indstillinger og sikkerhed","Asetukset ja turvallisuus"],
+  "Updates":["Nyheter","Oppdateringer","Opdateringer","Päivitykset"],
+  "Support":["Hjälp","Hjelp","Hjælp","Tuki"],
+  "My requests":["Mina ärenden","Mine saker","Mine sager","Tukipyyntöni"],
+  "My support requests":["Mina supportärenden","Mine supportsaker","Mine supportsager","Tukipyyntöni"],
+  "Start a request":["Skapa ärende","Opprett sak","Opret sag","Luo tukipyyntö"],
+  "Good morning":["God morgon","God morgen","Godmorgen","Huomenta"],
+  "Good afternoon":["God eftermiddag","God ettermiddag","God eftermiddag","Hyvää iltapäivää"],
+  "Good evening":["God kväll","God kveld","Godaften","Hyvää iltaa"],
+  "Where to next?":["Vart går nästa resa?","Hvor går neste tur?","Hvor går næste rejse hen?","Minne seuraavaksi?"],
+  "Find your next getaway or bring an existing booking into My SKANDI.":["Hitta nästa resa eller lägg till en bokning i My SKANDI.","Finn din neste reise eller legg til en bestilling i My SKANDI.","Find din næste rejse, eller tilføj en booking i My SKANDI.","Etsi seuraava matkasi tai lisää varaus My SKANDIin."],
+  "Find a trip":["Hitta en resa","Finn en reise","Find en rejse","Etsi matka"],
+  "Link a booking":["Lägg till bokning","Legg til bestilling","Tilføj booking","Lisää varaus"],
+  "Continue a booking":["Fortsätt boka","Fortsett bestillingen","Fortsæt booking","Jatka varausta"],
+  "View card":["Visa kort","Vis kort","Vis kort","Näytä kortti"],
+  "Available points":["Tillgängliga poäng","Tilgjengelige poeng","Tilgængelige point","Käytettävissä olevat pisteet"],
+  "View rewards":["Visa belöningar","Vis belønninger","Se belønninger","Katso palkinnot"],
+  "Discover SKANDI Club":["Upptäck SKANDI Club","Oppdag SKANDI Club","Oplev SKANDI Club","Tutustu SKANDI Clubiin"],
+  "Explore the program or ask us how to join with your existing account.":["Läs om programmet eller fråga hur du blir medlem med ditt befintliga konto.","Les om programmet eller spør hvordan du kan bli medlem med kontoen din.","Læs om programmet, eller spørg, hvordan du bliver medlem med din konto.","Tutustu ohjelmaan tai kysy, miten voit liittyä nykyisellä tililläsi."],
+  "Explore SKANDI Club":["Om SKANDI Club","Om SKANDI Club","Om SKANDI Club","Tietoa klubista"],
+  "Ask to join":["Fråga om medlemskap","Spør om medlemskap","Spørg om medlemskab","Kysy jäsenyydestä"],
+  "Club rewards":["Klubbbelöningar","Klubbbelønninger","Klubbelønninger","Klubin palkinnot"],
+  "Wallet & Payments":["Plånbok och betalningar","Lommebok og betalinger","Tegnebog og betalinger","Lompakko ja maksut"],
+  "Manage payment methods separately for travel and Store purchases.":["Hantera betalsätt för resor och butiksköp separat.","Administrer betalingsmåter for reiser og butikkjøp hver for seg.","Administrer betalingsmetoder for rejser og butikskøb hver for sig.","Hallitse matkojen ja kauppaostosten maksutapoja erikseen."],
+  "Account settings":["Kontoinställningar","Kontoinnstillinger","Kontoindstillinger","Tilin asetukset"],
+  "Travel cards":["Kort för resor","Kort for reiser","Kort til rejser","Matkojen maksukortit"],
+  "Store cards":["Kort för butiksköp","Kort for butikkjøp","Kort til butikskøb","Kaupan maksukortit"],
+  "Store orders":["Butiksbeställningar","Butikkbestillinger","Butiksordrer","Kaupan tilaukset"],
+  "Open securely":["Öppna säkert","Åpne sikkert","Åbn sikkert","Avaa turvallisesti"],
+  "Login & security":["Inloggning och säkerhet","Innlogging og sikkerhet","Login og sikkerhed","Kirjautuminen ja turvallisuus"],
+  "Saved addresses":["Sparade adresser","Lagrede adresser","Gemte adresser","Tallennetut osoitteet"],
+  "Password recovery":["Återställ lösenord","Gjenopprett passord","Gendan adgangskode","Salasanan palautus"],
+  "Reset password":["Återställ lösenord","Tilbakestill passord","Nulstil adgangskode","Vaihda salasana"],
+  "All":["Alla","Alle","Alle","Kaikki"],
+  "Issued":["Utfärdade","Utstedt","Udstedt","Myönnetty"],
+  "Action required":["Åtgärd krävs","Krever handling","Kræver handling","Vaatii toimenpiteitä"],
+  "In progress":["Pågående","Pågår","I gang","Kesken"]
+};
+let accountLanguage=-1;
+function accountLabel(text){return accountLabels[text]?.[accountLanguage]||text}
+function applyAccountLanguage(language){
+  const index=["SV","NO","DA","FI"].indexOf(String(language||"EN").toUpperCase());
+  if(index===accountLanguage)return false;
+  accountLanguage=index;
+  const selector="#sideMenu button,.profile-mobile-tabs button,.mobile-profile-nav label,#profileSectionSelect option,.my-skandi-updates,.view>.section-head h2,[data-page='profile-wallet'] .section-head p";
+  for(const el of document.querySelectorAll(selector)){
+    const text=[...el.childNodes].find(node=>node.nodeType===3&&node.textContent.trim());
+    if(!text)continue;
+    if(!el.dataset.baseLabel)el.dataset.baseLabel=text.textContent.trim();
+    text.textContent=accountLabel(el.dataset.baseLabel);
+  }
+  for(const group of $("profileSectionSelect").querySelectorAll("optgroup")){
+    if(!group.dataset.baseLabel)group.dataset.baseLabel=group.label;
+    group.label=accountLabel(group.dataset.baseLabel);
+  }
+  return true;
+}
+function balanceLabel(pointsName){
+  return !pointsName||/^points$/i.test(pointsName)?accountLabel("Available points"):"Available "+pointsName;
+}
+
+
 function greetingForNow(){const h=new Date().getHours();return h<12?"Good morning":h<18?"Good afternoon":"Good evening"}
-function monthYear(v){if(!v)return"—";try{return new Intl.DateTimeFormat(undefined,{month:"short",year:"numeric"}).format(new Date(v))}catch{return date(v)||"—"}}
+function monthYear(v){if(!v)return"—";try{return new Intl.DateTimeFormat(undefined,{month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(v))}catch{return date(v)||"—"}}
 const ACTION_DOC_STATUSES=new Set(["WAITING_FOR_DATA","WAITING_FOR_SIGNATURE","WAITING_FOR_APPROVAL","REQUIRED","PENDINGREVIEW"]);
 function isActionDoc(doc){return ACTION_DOC_STATUSES.has(String(doc?.status||"").toUpperCase())}
 function docsForBooking(id){const docs=state.legacyDocuments||arr(state.data?.documents);return docs.filter(d=>String(d.bookingId||"")===String(id||""))}
@@ -152,12 +263,76 @@ function nextTrip(){
     .find(trip=>statuses.includes(String(trip.status).toLowerCase()))||null;
 }
 
+function clubState(){
+  const {club:c={},profile:p={}}=state.data||{};
+  if(!state.data?.club || c.status==="UNAVAILABLE" || c.programStatus==="UNAVAILABLE")return "unavailable";
+  if(c.programStatus==="PAUSED")return "paused";
+  if(c.programStatus && c.programStatus!=="ACTIVE")return "unavailable";
+  if(c.enrolled===true && c.status && c.status!=="ENROLLED")return "review";
+  if(c.enrolled===true)return c.travelEligibility===false?"review":"member";
+  if(c.status==="NOT_ENROLLED" && c.programStatus==="ACTIVE"){
+    return p.isLoyaltyMember || p.clubNumber || c.travelEligibility===true ? "review":"standard";
+  }
+  return "unavailable";
+}
+function canUseClub(){return clubState()==="member"}
+function syncMembership(){
+  const member=canUseClub();
+  for(const view of ["activity","rewards"]){
+    const link=$("sideMenu").querySelector(`[data-section="club"][data-view="${view}"]`);
+    link.hidden=!member;
+    const option=$("profileSectionSelect").querySelector(`[value="club-${view}"]`);
+    option.hidden=option.disabled=!member;
+  }
+  const label=accountLabel(member?"Club card":"Club overview");
+  $("sideMenu").querySelector('.side-link[data-section="club"][data-view="overview"]').textContent=label;
+  $("profileSectionSelect").querySelector('[value="club-overview"]').textContent=label;
+  if(!member){
+    state.rewards=null;
+    state.ledgerFilter="all";
+    $("clubRewards").replaceChildren();
+    if(state.section==="club" && ["activity","rewards"].includes(state.view))setPage("club","overview",true);
+  }
+}
+function clubIdentity(){
+  return state.clubLogo?`<img class="club-art" src="${esc(state.clubLogo)}" alt="SKANDI Club">`:"SKANDI Club";
+}
+function membershipMessage(){
+  const copy={
+    standard:["Discover SKANDI Club","Explore the program or ask us how to join with your existing account."],
+    paused:["SKANDI Club is paused","Points and rewards are currently on hold."],
+    review:["Check your membership","Your Club and travel records differ. Contact us to review your membership."],
+    unavailable:["Club information is temporarily unavailable","Refresh your account to check your membership and points."]
+  };
+  const status=clubState();
+  const [heading,description]=(copy[status]||copy.unavailable).map(accountLabel);
+  const action=status==="standard" ? `<div class="button-row"><button class="btn primary" type="button" data-route="/skandi-club">${accountLabel("Explore SKANDI Club")}</button><button class="btn soft" type="button" data-ask-club>${accountLabel("Ask to join")}</button></div>`
+    : status==="review" ? `<button class="btn primary" type="button" data-section="support" data-view="new">${accountLabel("Contact support")}</button>`
+    : `<button class="btn primary" type="button" data-refresh-profile>${accountLabel("Refresh account")}</button>`;
+  return `<div class="club-invitation">${clubIdentity()}<h3>${heading}</h3><p>${description}</p>${action}</div>`;
+}
+function passLines(){
+  return `<svg class="pass-orbits" viewBox="0 0 460 240" aria-hidden="true" preserveAspectRatio="none">
+    ${Array.from({length:16},(_,i)=>`<path d="M-30 ${136+i*6} Q160 ${320+i*2} 287 ${104+i*7} T495 ${22+i*5}"/>`).join("")}
+    <circle cx="287" cy="104" r="4" fill="currentColor"/></svg>`;
+}
+function clubTile(){
+  const {club,profile}=state.data;
+  if(!canUseClub())return membershipMessage();
+  const points=Number.isFinite(club.pointsBalance)?num(club.pointsBalance):"—";
+  return `<button class="pass-tile" data-section="club" data-view="overview" type="button">
+    ${passLines()}<span class="pass-top">${clubIdentity()}<span>${esc(club.tier?.name||"Member")}</span></span>
+    <span class="pass-amount">${points}</span>
+    <span>${Number.isFinite(club.pointsBalance)?esc(balanceLabel(club.pointsName)):"Balance unavailable"}</span>
+    <span class="pass-bottom"><span>${esc(profile.displayName||profile.firstName||"")}</span><span>${accountLabel("View card")} →</span></span>
+  </button>`;
+}
 function renderHero(){
   const name=state.data?.profile||{};
   const greeting=document.createElement("span");
   greeting.id="heroName";
   greeting.textContent=name.firstName||name.displayName||"traveler";
-  $("greetingLine").replaceChildren(document.createTextNode(`${greetingForNow()}, `),greeting);
+  $("greetingLine").replaceChildren(document.createTextNode(`${accountLabel(greetingForNow())}, `),greeting);
   const count=arr(state.data?.notifications).filter(item=>!item.read).length;
   const unavailable=state.data?.availability?.notifications==="UNAVAILABLE";
   $("unreadCount").textContent=num(count);
@@ -186,7 +361,6 @@ function actionCenter(booking,tasks){
 }
 function renderHome(){
   const booking=nextTrip();
-  const club=state.data?.club||{};
   const hasDrafts=arr(state.data?.trips?.carts).some(cart=>String(cart.status).toLowerCase()!=="confirmed");
   const preview=state.previewTrip?.id===booking?.id?state.previewTrip?.result:null;
   const air=preview?.provider?.air;
@@ -196,15 +370,16 @@ function renderHome(){
     actionableScheduleChanges:arr(preview?.airlineChanges).filter(item=>!item.actionTaken&&arr(item.availableActions).includes("accept")).length
   }):[];
   const task=tasks[0];
-  const photo=documentLink(booking?.image||preview?.provider?.stay?.accommodation?.photos?.[0]);
-  const title=booking?tripTitle(booking):"Where to next?";
+  const stayPhoto=preview?.provider?.stay?.accommodation?.photos?.[0];
+  const photo=documentLink(booking?.image)||documentLink(stayPhoto?.url||stayPhoto)||(!booking?state.clubHero:"");
+  const title=booking?tripTitle(booking):accountLabel("Where to next?");
   const tripCard=booking?`<div class="home-trip-identity">
       <span class="profile-eyebrow">${booking.inProgress?"On your trip":"Your next trip"}</span>
       <h2>${esc(title)}</h2>
       <p>${esc(dateRange(booking))}</p>
       ${booking.bookingReference?`<span class="home-trip-reference">Booking ${esc(booking.bookingReference)}</span>`:""}
     </div>`:`<div class="home-trip-identity">
-      <h2>${title}</h2><p>Find your next getaway or bring an existing booking into My SKANDI.</p>
+      <h2>${title}</h2><p>${accountLabel("Find your next getaway or bring an existing booking into My SKANDI.")}</p>
     </div>`;
   const actions=booking?`<div class="home-trip-action">
       <div>${task?`<span class="profile-eyebrow">Before you travel</span><h3>${esc(task.title)}</h3>${task.deadline?`<p>Due ${esc(date(task.deadline))}</p>`:""}`:`<h3>${booking.inProgress?"Travel Day":"Your itinerary"}</h3><p>${booking.inProgress?"See what’s next and find your arrival details.":"Flights, stays, and travel documents in one place."}</p>`}</div>
@@ -215,30 +390,30 @@ function renderHome(){
       ${tripButton(booking.id,"Documents","soft","trip-documents")}
       ${tripButton(booking.id,"Trip help","soft","trip-support")}
     </nav>`:`<div class="home-trip-action"><div class="button-row">
-      <button class="btn primary" type="button" data-route="/destinations">Find a trip</button>
-      <button class="btn soft" type="button" data-link-booking>Link a booking</button>
+      <button class="btn primary" type="button" data-route="/destinations">${accountLabel("Find a trip")}</button>
+      <button class="btn soft" type="button" data-link-booking>${accountLabel("Link a booking")}</button>
     </div></div>`;
-  const clubSummary=club.enrolled
-    ?Number.isFinite(club.pointsBalance)?`${num(club.pointsBalance)} ${esc(String(club.pointsName||"points").toLowerCase())} available`:"Points balance temporarily unavailable"
-    :club.status==="UNAVAILABLE"?"Member information temporarily unavailable":"Explore member benefits and ways to earn.";
+  const shortcuts=[
+    ...(hasDrafts?[["bag","trips","drafts","Continue a booking"]]:[]),
+    ["doc","trips","documents","Travel documents"],
+    ["user","profile","travelers","Saved travelers"],
+    ["wallet","profile","wallet","My Wallet"],
+    ["support","support","cases","My support requests"]
+  ];
+  const saved=arr(state.data?.favorites).filter(item=>documentLink(item.image)).slice(0,3);
   $("accountHome").innerHTML=`<article class="home-trip">
       <div class="home-trip-hero">${photo?`<img src="${esc(photo)}" alt="" fetchpriority="high">`:""}${tripCard}${countdownMarkup(booking)}</div>
       ${actions}
     </article>
     ${actionCenter(booking,tasks)}
     <div class="overview-secondary">
-      <article class="profile-panel overview-club">
-        <div><span class="profile-eyebrow">SKANDI CLUB</span><h3>${club.enrolled?esc(club.tier?.name||"Membership"):"SKANDI Club"}</h3><p>${clubSummary}</p></div>
-        <button class="text-action" type="button" data-section="club" data-view="overview">${club.enrolled?"Club card":"Explore Club"} →</button>
-      </article>
-      <article class="profile-panel overview-links">
-        ${hasDrafts?'<button class="text-action" type="button" data-section="trips" data-view="drafts">Continue a booking →</button>':""}
-        <button class="text-action" type="button" data-section="profile" data-view="travelers">Saved travelers →</button>
-        <button class="text-action" type="button" data-section="support" data-view="cases">My support requests →</button>
-        <button class="text-action" type="button" data-section="profile" data-view="wallet">Wallet &amp; payments →</button>
-        <button class="text-action" type="button" data-section="profile" data-view="saved">Saved places →</button>
-      </article>
-    </div>`;
+      <article class="overview-club">${clubTile()}</article>
+      <nav class="profile-panel overview-links" aria-label="Quick access">
+        ${shortcuts.map(([symbol,section,view,label])=>`<button type="button" data-section="${section}" data-view="${view}">${icon(symbol)}<span>${accountLabel(label)}</span><span aria-hidden="true">→</span></button>`).join("")}
+      </nav>
+    </div>
+    ${saved.length?`<section class="saved-preview"><div class="section-head"><h3>${accountLabel("Saved places")}</h3><button type="button" class="text-action" data-section="profile" data-view="saved">View all →</button></div>
+      <div>${saved.map(item=>`<button type="button" ${item.url?`data-route="${esc(item.url)}"`:'data-section="profile" data-view="saved"'}><img loading="lazy" alt="" src="${esc(documentLink(item.image))}"><span>${esc(item.title)}</span></button>`).join("")}</div></section>`:""}`;
 }
 
 async function loadNextTrip(){
@@ -259,32 +434,27 @@ async function loadNextTrip(){
 function renderOverview(){
   const {profile:p={},club:c={}}=state.data;
   const overview=$("clubView");
-  const title='<h2 class="profile-title">Club overview</h2>';
-  if(!c.enrolled){
-    overview.innerHTML=title+`<section class="profile-panel profile-empty">
-      <h3>${c.status==="UNAVAILABLE"?"Club information is temporarily unavailable":"Join SKANDI Club"}</h3>
-      <p>${c.status==="UNAVAILABLE"?"Refresh to check your membership and points.":"Earn points when you travel and use them on eligible rewards."}</p>
-      <div class="button-row">
-        ${c.status==="UNAVAILABLE"?'<button class="btn primary" type="button" data-refresh-profile>Refresh account</button>':'<button class="btn primary" type="button" data-route="/skandi-club">Explore SKANDI Club</button>'}
-        <button class="btn soft" type="button" data-section="support" data-view="cases">Get help</button>
-      </div></section>`;
+  const title=`<h2 class="profile-title">${accountLabel("Club overview")}</h2>`;
+  if(!canUseClub()){
+    overview.innerHTML=title+`<article class="overview-club">${membershipMessage()}</article>`;
     return;
   }
   const progress=c.tiersEnabled&&c.nextTier&&Number.isFinite(c.progress?.percent)
     ?`<div class="club-tier-progress"><p>${esc(c.tier?.name)} · ${num(c.progress.pointsToNext)} to ${esc(c.nextTier.name)}</p><progress max="100" value="${Math.min(100,Math.max(0,c.progress.percent))}" aria-label="Progress to ${esc(c.nextTier.name)}"></progress></div>`:"";
   overview.innerHTML=title+`<div class="club-overview-grid">
     <figure class="club-member-card" aria-label="SKANDI Club member card">
-      <div class="club-card-lockup">${state.clubLogo?`<img src="${esc(state.clubLogo)}" alt="SKANDI Travels">`:"<strong>SKANDI <span>TRAVELS</span></strong>"}<span>SKANDI CLUB</span></div>
+      ${passLines()}
+      <div class="pass-top">${clubIdentity()}<span>${esc(c.tier?.name||"Member")}</span></div>
       <div class="club-card-number">${p.clubNumber?esc(p.clubNumber):"SKANDI CLUB MEMBER"}</div>
       <figcaption><span>${esc(p.displayName||[p.firstName,p.lastName].filter(Boolean).join(" "))}</span>${c.memberSince?`<div>Member since<strong>${esc(monthYear(c.memberSince))}</strong></div>`:""}</figcaption>
     </figure>
     <div class="profile-panel club-balance">
-      <p class="profile-eyebrow">Available ${esc(String(c.pointsName||"points").toLowerCase())}</p>
+      <p class="profile-eyebrow">${esc(balanceLabel(c.pointsName))}</p>
       <strong class="club-balance-value">${Number.isFinite(c.pointsBalance)?num(c.pointsBalance):"Unavailable"}</strong>
       ${progress}
       <div class="button-row">
-        <button class="btn primary" type="button" data-section="club" data-view="rewards">View rewards</button>
-        <button class="btn soft" type="button" data-section="club" data-view="activity">Points activity</button>
+        <button class="btn primary" type="button" data-section="club" data-view="rewards">${accountLabel("View rewards")}</button>
+        <button class="btn soft" type="button" data-section="club" data-view="activity">${accountLabel("Points activity")}</button>
       </div>
     </div>
     </div>
@@ -297,20 +467,22 @@ function renderOverview(){
 async function loadRewards(force=false){
   if(state.rewards?.loading||state.rewards?.items&&!force)return;
   const root=$("clubRewards");
-  if(!state.data?.club?.enrolled){
+  if(!canUseClub()){
     root.innerHTML=`<div class="profile-panel profile-empty"><h3>SKANDI Club membership</h3>
       <p>${state.data?.club?.status==="UNAVAILABLE"?"We couldn’t verify your membership. Try refreshing your account.":"Join SKANDI Club to earn points and use eligible rewards."}</p>
       <button class="btn soft" type="button" data-section="club" data-view="overview">Club overview</button></div>`;
     return;
   }
-  state.rewards={loading:true};
+  const pending=state.rewards={loading:true};
   root.innerHTML='<p class="profile-panel" role="status">Loading Club rewards…</p>';
   try{
     const {result}=await request("MY_PROFILE_CLUB_REWARDS",{},READ_TIMEOUT_MS);
+    if(state.rewards!==pending||!canUseClub())return;
     if(!result?.ok)throw new Error("We couldn’t load Club rewards.");
     state.rewards={items:arr(result.rewards)};
     renderRewards();
   }catch(_){
+    if(state.rewards!==pending)return;
     state.rewards=null;
     root.innerHTML='<div class="profile-panel profile-empty"><h3>Club rewards are temporarily unavailable</h3><button class="btn soft" type="button" data-retry-rewards>Try again</button></div>';
   }
@@ -364,7 +536,9 @@ function renderTrips(){
 function renderClub(){
   const d=state.data,c=d?.club||{},tiers=arr(c.tiers),ledger=arr(c.ledger);
   const activityRoot=$("clubActivityView"),programRoot=$("clubProgramView");
-  if(activityRoot){let rows=ledger;if(state.ledgerFilter==="earned")rows=rows.filter(x=>Number(x.amount)>0);else if(state.ledgerFilter==="used")rows=rows.filter(x=>Number(x.amount)<0);else if(state.ledgerFilter==="pending")rows=rows.filter(x=>String(x.status||"").toUpperCase()==="PENDING");activityRoot.innerHTML=`<div class="page-intro"><div><div class="kicker">My Club · Account Activity</div><h2>Points Activity</h2></div><p>Points activity recorded for your SKANDI trips.</p></div><div class="activity-toolbar"><div class="activity-filters">${[["all","All"],["earned","Earned"],["used","Used"],["pending","Pending"]].map(([v,l])=>`<button class="activity-filter ${state.ledgerFilter===v?"active":""}" data-ledger-filter="${v}">${l}</button>`).join("")}</div><div style="color:rgba(255,255,255,.42);font-size:10px">${num(rows.length)} entries</div></div><div class="activity-list">${rows.length?rows.map(x=>`<div class="activity-row"><div class="date">${esc(date(x.date))}</div><div><strong>${esc(x.description||friendly(x.type)||"SKANDI Club activity")}</strong><small>${esc(x.bookingReference||friendly(x.status||"Posted"))}</small></div><div class="amount ${Number(x.amount)<0?"neg":""}">${Number(x.amount)>0?"+":""}${num(x.amount)} pts</div></div>`).join(""):empty("No matching activity","There are no Club ledger entries in this filter.","wallet")}</div>`}
+  if(!canUseClub())activityRoot.replaceChildren();
+  else if(c.ledgerAvailable===false)activityRoot.innerHTML='<div class="profile-panel" role="status"><h2>Points activity is temporarily unavailable</h2><button type="button" class="btn soft" data-refresh-profile>Refresh account</button></div>';
+  else if(activityRoot){let rows=ledger;if(state.ledgerFilter==="earned")rows=rows.filter(x=>Number(x.amount)>0);else if(state.ledgerFilter==="used")rows=rows.filter(x=>Number(x.amount)<0);else if(state.ledgerFilter==="pending")rows=rows.filter(x=>String(x.status||"").toUpperCase()==="PENDING");activityRoot.innerHTML=`<div class="page-intro"><div><div class="kicker">My Club · Account Activity</div><h2>Points Activity</h2></div><p>Points activity recorded for your SKANDI trips.</p></div><div class="activity-toolbar"><div class="activity-filters">${[["all","All"],["earned","Earned"],["used","Used"],["pending","Pending"]].map(([v,l])=>`<button class="activity-filter ${state.ledgerFilter===v?"active":""}" data-ledger-filter="${v}">${l}</button>`).join("")}</div><div style="color:rgba(255,255,255,.42);font-size:10px">${num(rows.length)} entries</div></div><div class="activity-list">${rows.length?rows.map(x=>`<div class="activity-row"><div class="date">${esc(date(x.date))}</div><div><strong>${esc(x.description||friendly(x.type)||"SKANDI Club activity")}</strong><small>${esc(x.bookingReference||friendly(x.status||"Posted"))}</small></div><div class="amount ${Number(x.amount)<0?"neg":""}">${Number(x.amount)>0?"+":""}${num(x.amount)} pts</div></div>`).join(""):empty("No matching activity","There are no Club ledger entries in this filter.","wallet")}</div>`}
   if(programRoot){
     const programName=esc(c.programName||"SKANDI Club");
     const title=`<div class="page-intro"><h2>${programName}</h2></div>`;
@@ -385,10 +559,66 @@ function renderClub(){
 function initials(t){return [t.firstName,t.lastName].filter(Boolean).map(x=>x[0]).join("").slice(0,2).toUpperCase()||"TR"}
 function renderTravelers(){const list=arr(state.data?.travelers);$("travelerGrid").innerHTML=list.length?list.map(t=>`<article class="card traveler-card"><div class="traveler-head"><div class="avatar">${esc(initials(t))}</div><div><div class="traveler-name">${esc(t.displayName||[t.firstName,t.lastName].join(" "))}</div><div class="traveler-meta">${t.isPrimary?"Primary traveler":esc(t.travelerType||"Companion")}</div></div></div><div class="traveler-info"><div class="info-pair"><span>Date of birth</span><strong>${esc(t.dateOfBirth?date(t.dateOfBirth):"Not saved")}</strong></div><div class="info-pair"><span>Passport</span><strong>${esc(t.passportLast4?`•••• ${t.passportLast4}`:"Not saved")}</strong></div><div class="info-pair"><span>Email</span><strong>${esc(t.email||"—")}</strong></div><div class="info-pair"><span>Accessibility</span><strong>${esc(t.accessibilityNeeds||"None saved")}</strong></div></div><div class="traveler-actions"><button class="btn small" data-edit-traveler="${esc(t.id)}">Edit</button>${!t.isPrimary?`<button class="btn small danger" data-remove-traveler="${esc(t.id)}">Remove</button>`:""}</div></article>`).join(""):empty("No saved travelers","Add frequent travel companions so their details are ready for future bookings.","user")}
 function renderDocuments(){
-  const docs=state.legacyDocuments||arr(state.data?.documents),groups={"Action required":[],"Upcoming / preparing":[],"Issued documents":[],"Travel changes":[]};docs.forEach(d=>(groups[groupFor(d)]||groups["Upcoming / preparing"]).push(d));
-  if($("mAction"))$("mAction").textContent=groups["Action required"].length;if($("mReady"))$("mReady").textContent=groups["Upcoming / preparing"].length;if($("mIssued"))$("mIssued").textContent=groups["Issued documents"].length;if($("mChanges"))$("mChanges").textContent=groups["Travel changes"].length;if($("documents"))$("documents").innerHTML="";
+  const docs=arr(state.legacyDocuments||state.data?.documents);
+  const filters=[["all","All"],["attention","Action required"],["issued","Issued"],["waiting","In progress"]];
+  const category=doc=>isActionDoc(doc)?"attention":
+    ["ISSUED","SENT","READY","ACKNOWLEDGED","ACTIVE"].includes(String(doc.status).toUpperCase())?"issued":"waiting";
+  const filter=state.documentFilter||"all";
+  const matches=docs.filter(doc=>filter==="all"||category(doc)===filter);
+  $("documentFilters").innerHTML=filters.map(([key,label])=>`<button type="button" data-doc-filter="${key}" aria-pressed="${key===filter}">${accountLabel(label)}</button>`).join("");
+  const partial=state.data?.availability?.documents && state.data.availability.documents!=="AVAILABLE";
+  const rows=matches.map(doc=>{
+    const booking=doc.bookingId&&findTrip(doc.bookingId);
+    const label=booking?tripTitle(booking):"Traveler profile";
+    const action=booking?tripButton(booking.id,"View trip","soft","trip-documents"):
+      '<button type="button" class="btn soft" data-section="profile" data-view="travelers">Travelers</button>';
+    return `<article class="profile-panel document-item">${icon("doc")}<div>
+      <h3>${esc(doc.definition_name||"Travel document")}</h3><p>${esc(label)} · ${esc(friendly(doc.status||"Processing"))}</p>
+      ${doc.dueAt?`<p>Due ${esc(date(doc.dueAt))}</p>`:""}</div>${action}</article>`;
+  });
+  $("documentCenter").innerHTML=(partial?'<p role="status">Some documents are unavailable. <button type="button" class="text-action" data-refresh-profile>Refresh</button></p>':"")+
+    (rows.join("")||(!partial?empty("No matching documents","Your travel documents will appear here when available."):""));
 }
-function renderWallet(){const pays=arr(state.data?.paymentMethods),wallet=arr(state.data?.wallet);$("paymentGrid").innerHTML=pays.length?pays.map(p=>`<div class="card wallet-card"><div class="card-chip"></div><div class="wallet-number">•••• •••• •••• ${esc(p.last4||"••••")}</div><div class="wallet-meta"><span>${esc(p.brand||"Card")}</span><span>${p.expiryMonth&&p.expiryYear?`${String(p.expiryMonth).padStart(2,"0")}/${String(p.expiryYear).slice(-2)}`:""}</span></div></div>`).join(""):empty("No saved payment methods","Payment methods saved by secure checkout will appear here only as masked metadata.","wallet");$("walletGrid").innerHTML=wallet.length?wallet.map(w=>`<div class="card pad"><h3>${esc(w.title)}</h3><p>${esc(friendly(w.type))}${w.expiresAt?` · expires ${esc(date(w.expiresAt))}`:""}</p>${w.code?`<div class="chips"><span class="chip blue">${esc(w.code)}</span></div>`:""}</div>`).join(""):empty("Your wallet is empty","Eligible vouchers, passes and travel wallet items will appear here.","wallet");if(state.data?.availability?.paymentMethods==="UNAVAILABLE")$("paymentGrid").innerHTML=empty("Payment methods unavailable","Refresh to try again.","wallet");if(state.data?.availability?.wallet==="UNAVAILABLE")$("walletGrid").innerHTML=empty("Wallet unavailable","Refresh to try again.","wallet");}
+function memberTile(action,title,body,symbol,enabled){
+  return `<article class="profile-panel member-service">${icon(symbol)}<div><h3>${accountLabel(title)}</h3><p>${accountLabel(body)}</p></div>
+    ${enabled?`<button class="text-action" type="button" data-member-action="${action}">${accountLabel(action==="reset"?"Reset password":"Open securely")} →</button>`:""}</article>`;
+}
+function renderMemberActions(){
+  const has=key=>arr(state.data?.memberActions).includes(key);
+  const travel=state.data?.travelWalletEnabled===true;
+  $("memberSettings").innerHTML=[
+    memberTile("settings","Login & security",has("settings")?"Change your sign-in email and password.":"Sign-in settings are managed in the private members area.", "user",has("settings")),
+    memberTile("reset","Password recovery","Request a secure reset through Wix.","settings",true),
+    has("addresses")?memberTile("addresses","Saved addresses","Manage your billing and delivery addresses.","bag",true):""
+  ].join("");
+  $("walletActions").innerHTML=[
+    memberTile("travelWallet","Travel cards",travel?"Manage saved payment methods with Stripe for eligible travel bookings.":"Card management is unavailable. Use the payment form at checkout.","plane",travel),
+    memberTile("wallet","Store cards",has("wallet")?"Manage your saved cards in Wix My Wallet.":"My Wallet is unavailable here. Review card options at Store checkout.","wallet",has("wallet")),
+    has("orders")?memberTile("orders","Store orders","Review purchases and order details.","bag",true):"",
+    canUseClub()?`<article class="profile-panel member-service">${icon("star")}<h3>${accountLabel("Club rewards")}</h3><button class="text-action" type="button" data-section="club" data-view="rewards">${accountLabel("View rewards")} →</button></article>`:""
+  ].join("");
+}
+function renderWallet(){
+  renderMemberActions();
+  const pays=arr(state.data?.paymentMethods).filter(p=>p.active!==false && /^\d{4}$/.test(p.last4));
+  const wallet=arr(state.data?.wallet);
+  const today=new Date();
+  $("paymentGrid").innerHTML=pays.map(p=>{
+    const dated=Number.isInteger(p.expiryYear)&&p.expiryYear>=2000&&Number.isInteger(p.expiryMonth)&&p.expiryMonth>=1&&p.expiryMonth<=12;
+    const expired=dated && new Date(p.expiryYear,p.expiryMonth,1)<=today;
+    return `<div class="card wallet-card"><div class="card-chip"></div>
+      <div class="wallet-number">•••• ${esc(p.last4)}</div>
+      <div class="wallet-meta"><span>${esc(p.brand||"Card")}</span>
+        <span>${dated?`${expired?"Expired":"Expires"} ${String(p.expiryMonth).padStart(2,"0")}/${String(p.expiryYear).slice(-2)}`:""}</span></div></div>`;
+  }).join("")||empty("No card details to display","Check your payment provider for saved cards.","wallet");
+  $("walletGrid").innerHTML=wallet.map(w=>{
+    const expired=w.expiresAt&&new Date(w.expiresAt)<=today;
+    return `<div class="card pad"><h3>${esc(w.title)}</h3><p>${esc(friendly(w.type))}${w.expiresAt?` · ${expired?"Expired":"Expires"} ${esc(date(w.expiresAt))}`:""}</p>
+      ${w.code&&!expired?`<div class="chips"><span class="chip blue">${esc(w.code)}</span></div>`:""}</div>`;
+  }).join("")||empty("No vouchers or passes","Eligible travel credits and vouchers will appear here.","wallet");
+  if(state.data?.availability?.paymentMethods==="UNAVAILABLE")$("paymentGrid").innerHTML=empty("Payment methods unavailable","Refresh to try again.","wallet");
+  if(state.data?.availability?.wallet==="UNAVAILABLE")$("walletGrid").innerHTML=empty("Wallet unavailable","Refresh to try again.","wallet");
+}
 function renderSaved(){const items=arr(state.data?.favorites);$("favorites").innerHTML=items.length?items.map(x=>`<article class="card saved-card">${x.image?`<img class="saved-img" src="${esc(x.image)}" alt="">`:`<div class="saved-img"></div>`}<div><h3 style="margin:0 0 5px">${esc(x.title)}</h3><p>${esc(friendly(x.type))}</p></div><div class="button-row">${x.url?`<button class="btn small primary" data-route="${esc(x.url)}">View</button>`:""}<button class="btn small" data-remove-favorite="${esc(x.id)}">Remove</button></div></article>`).join(""):empty("Nothing saved yet","Save hotels, destinations and travel ideas while browsing SKANDI and they will appear here.","heart")}
 function renderNotifications(){if(state.data?.availability?.notifications==="UNAVAILABLE"){$("notifications").innerHTML=empty("Updates unavailable","We could not load your account updates.","bell")+'<button class="btn soft" data-refresh-profile>Try again</button>';return;}const items=arr(state.data?.notifications);$("notifications").innerHTML=items.length?items.map(n=>`<div class="notif ${n.read?"":"unread"}"><div class="notif-dot"></div><div><strong>${esc(n.title)}</strong><p>${esc(n.message)}</p><div style="font-size:10px;color:#98a3ad;margin-top:7px">${esc(date(n.createdAt))}</div></div><div class="button-row">${n.actionPath?`<button class="btn small" data-route="${esc(n.actionPath)}">Open</button>`:""}${!n.read?`<button class="btn small soft" data-read-notification="${esc(n.id)}">Mark read</button>`:""}</div></div>`).join(""):empty("You're all caught up","Booking, Club and account updates will appear here.","bell")}
 function fillSelect(control,rows,value,labelFor){
@@ -581,7 +811,17 @@ function applyProfileData(data){
   const initial=!state.data;
   try{
     if(!data?.profile)throw new Error("Your account could not be loaded.");
+    // Discard responses and cached eligibility from a previous account or balance.
+    const previous=state.data;
+    const refreshRewards=previous?.profile?.id!==data.profile.id ||
+      previous?.club?.pointsBalance!==data.club?.pointsBalance ||
+      previous?.club?.tier?.id!==data.club?.tier?.id;
+    if(refreshRewards){
+      state.rewards=null;
+      $("clubRewards").replaceChildren();
+    }
     state.data=data;
+    syncMembership();
     state.legacyDocuments=null;
     const trips=data.trips||{};
     const owned=[...arr(trips.active),...arr(trips.upcoming),...arr(trips.history)];
@@ -601,6 +841,7 @@ function applyProfileData(data){
     $("profileMasthead").hidden=false;
     $("profileStage").hidden=false;
     if(initial)setPage(data.requestedSection||"home",data.requestedView||"overview",false,data.requestedTripId||"");
+    else if(refreshRewards&&state.section==="club"&&state.view==="rewards")void loadRewards();
   }catch(error){
     state.data=null;
     showLoadError({message:"Your account could not be displayed. Try again."});
@@ -1138,6 +1379,7 @@ function beginTripRequest(booking,topic,message=""){
 }
 
 function missingPoints(){
+  if(!canUseClub())return;
   const trips=arr(state.data?.trips?.history).filter(booking=>
     booking.bookingReference&&booking.departureDate&&booking.departureDate<localDay()&&
     ["confirmed","completed","ticketed","fulfilled"].includes(String(booking.status).toLowerCase()));
@@ -1442,6 +1684,33 @@ async function submitBookingOrTraveler(event){
 }
 
 document.addEventListener("click",async e=>{
+  const filter=e.target.closest("[data-doc-filter]");
+  if(filter){
+    state.documentFilter=filter.dataset.docFilter;
+    renderDocuments();
+    $("documentFilters").querySelector('[aria-pressed="true"]').focus();
+    return;
+  }
+  if(e.target.closest("[data-ask-club]")&&clubState()==="standard"){
+    const form=$("supportNewForm");
+    if(!form.elements.subject.value&&!form.elements.message.value){
+      form.elements.subject.value="Joining SKANDI Club";
+      form.elements.message.value="How can I join SKANDI Club with my existing account?";
+    }
+    setPage("support","new",true);
+    form.elements.message.focus();
+    return;
+  }
+  const member=e.target.closest("[data-member-action]");
+  if(member){
+    if(member.disabled)return;
+    member.disabled=true;
+    try{
+      await request("MY_PROFILE_MEMBER_ACTION",{action:member.dataset.memberAction},READ_TIMEOUT_MS);
+    }catch(_){toast("This service couldn’t open. Try again or contact support.",true)}
+    finally{member.disabled=false}
+    return;
+  }
   const page=e.target.closest("[data-section][data-view]");
   if(page){closeModal();setPage(page.dataset.section,page.dataset.view,true);return}
   const supportCase=e.target.closest("[data-support-case]");
@@ -1599,10 +1868,20 @@ window.addEventListener("message",event=>{
   const payload=message.payload||{};
   switch(message.type){
     case "SKANDI_MASTER_CONFIG": {
-      const logo=documentLink(payload.brand?.assets?.logos?.skandiWhiteSide);
-      if(logo&&logo!==state.clubLogo){
+      const languageChanged=applyAccountLanguage(payload.settings?.language);
+      if(languageChanged&&state.data){
+        syncMembership();
+        renderHero();
+        renderDocuments();
+        renderMemberActions();
+      }
+      const assets=payload.brand?.assets;
+      const logo=documentLink(assets?.logos?.clubPremium||assets?.logos?.clubWhite);
+      const hero=documentLink(assets?.images?.clubLoginHero);
+      if(languageChanged||logo!==state.clubLogo||hero!==state.clubHero){
         state.clubLogo=logo;
-        if(state.data?.club?.enrolled)renderOverview();
+        state.clubHero=hero;
+        if(state.data){renderOverview();renderHome()}
       }
       break;
     }
@@ -1653,6 +1932,11 @@ window.addEventListener("message",event=>{
   }
 });
 
+document.addEventListener("error",event=>{
+  const image=event.target;
+  if(image?.matches?.(".club-art"))image.replaceWith(document.createTextNode("SKANDI Club"));
+  else if(image?.matches?.(".home-trip-hero img,.saved-preview img"))image.remove();
+},true);
 bindMobileNavigation();
 startProfile();
 })();

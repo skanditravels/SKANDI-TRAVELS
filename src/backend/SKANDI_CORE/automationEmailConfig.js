@@ -56,7 +56,9 @@ export const EMAIL_PLATFORM = Object.freeze({
     riaintraLogoUrl: "https://static.wixstatic.com/media/394052_1024542c47664bff8f4e145d1adf472d~mv2.png",
     employeeWelcomeHeroImage: "",
     customerWelcomeHeroImage: "",
-    skandiClubPromoImageUrl: ""
+    clubPremiumLogoUrl: "https://muvpffdnugzxjbnbpgac.supabase.co/storage/v1/object/public/skandi-public-assets/logos/SKANDI-CLUB__club-premium-travel-logo__2172x724.png",
+    skandiClubPromoImageUrl: "",
+    clubEmailHeroUrl: "https://muvpffdnugzxjbnbpgac.supabase.co/storage/v1/object/public/skandi-public-assets/branding/skandi_club/SKANDI_MARKETING_CUSTOMER-LIFESTYLE_GREECE_SANTORINI_PREMIUM-TRAVEL_01.png"
   }),
   social: Object.freeze({
     instagram: Object.freeze({
@@ -104,6 +106,7 @@ export const AUTOMATION_PLACEHOLDERS = Object.freeze({
   caseStatus: "caseStatus",
   clubTier: "clubTier",
   clubPoints: "clubPoints",
+  clubPointsChange: "clubPointsChange",
   trackingUrl: "trackingUrl",
   managerName: "managerName",
   taskName: "taskName",
@@ -243,6 +246,15 @@ export const EMAIL_WORKFLOWS = Object.freeze({
   LOST_BAGGAGE_CASE_CREATED: transactional({ category: "SUPPORT", audiences: BOTH, subject: "Your SKANDI baggage case is open", preheader: "Your baggage report has been recorded.", headline: "Baggage case created", intro: "Your baggage report has been recorded and a case reference is available.", ctaLabel: "View case", referenceCode: "BAGGAGE-CASE" }),
 
   // SKANDI CLUB / marketing. These remain promotional and must never be embedded in Business Critical mail.
+  // Template only. No trigger is provisioned. Requires verified first posted earnings and marketing eligibility.
+  CLUB_FIRST_POINTS: promotional({
+    category: "CLUB", subject: "Your first SKANDI Points are here",
+    preheader: "See what you earned and check your Club balance.",
+    headline: "Your first points are in.",
+    intro: "See your first points in your Club activity and follow your progress as you travel.",
+    ctaLabel: "See my points", requiredPlaceholders: ["contact.name.first", "clubPointsChange", "clubPoints"],
+    referenceCode: "CLUB-FIRST-POINTS"
+  }),
   CLUB_WELCOME: promotional({ category: "CLUB", subject: "Welcome to SKANDI CLUB", preheader: "Your SKANDI CLUB membership starts here.", headline: "Welcome to SKANDI CLUB", intro: "Discover member offers, travel inspiration and benefits designed around the way you travel.", ctaLabel: "Explore SKANDI CLUB", referenceCode: "CLUB-WELCOME" }),
   CLUB_TIER_CHANGED: transactional({ category: "CLUB", subject: "Your SKANDI CLUB tier changed", preheader: "Your membership status has been updated.", headline: "Membership tier update", intro: "Your SKANDI CLUB membership tier has changed.", ctaLabel: "View membership", referenceCode: "CLUB-TIER" }),
   CLUB_POINTS_UPDATE: transactional({ category: "CLUB", subject: "SKANDI CLUB points update", preheader: "Your points balance has changed.", headline: "Points update", intro: "Your SKANDI CLUB points balance has been updated.", ctaLabel: "View membership", referenceCode: "CLUB-POINTS" }),

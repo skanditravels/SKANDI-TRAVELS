@@ -1,5 +1,23 @@
 # SKANDI CLUB MY PROFILE — V12.1 REPAIR LOG
 
+## 2026-12-12 — My SKANDI, Club card and Wallet
+
+### INFO
+
+The active triplet still runs at `/my-profile` in `#htmlMyProfile`. Keep the current universal receiver. The phase 1 instructions below cover the earlier revision only. This revision also changes `src/pages/My Club Profile.u4k31.js`, `src/pages/masterPage.js`, the profile and booking backend files, the booking embed and the Club email compiler. Deploy the integrated revision through the normal builder and Wix process after approval.
+
+- Overview uses the next authorized trip, its actual image when available and travel actions. The discovery photo comes from the master brand configuration and only appears without a booked trip. Saved previews use customer favorites.
+- Wix Loyalty supplies enrollment, points and tiers. The travel ledger supplies trip activity. An explicit disagreement with the travel profile shows a review message. A missing balance, paused program or unavailable service never produces a zero balance or a join offer. A verified nonmember can explore Club or prepare a support inquiry. Only the customer can submit that inquiry. It does not grant membership.
+- Keep `?tab=trips` for My Trips. `?tab=documents` opens the filtered document list. Private documents open via the existing authorized trip details. Preserve partial-result warnings. `?tab=wallet` and `?tab=settings` open Wallet and account settings. `?tab=favourites` aliases saved places.
+- Wix app destinations are discovered from the current site structure and checked again on click. Only one matching internal app page is accepted per action. Missing and ambiguous pages remain unavailable. Password recovery uses the Wix prompt. Store card management and Stripe travel cards are separate. See the [booking notes](../booking/README.md) for activation.
+- The site setting controls EN, SV, NO, DA and FI navigation, discovery, Club invitation and wallet labels. Existing detailed servicing views and the Club email copy remain in English. Customer and provider values retain their original text.
+
+### LOG
+
+Added profile navigation, a digital Club card with provider-backed progress, membership recovery states, document filters, account service links and saved-place previews. Tests exercise changes of membership, stale responses, unavailable services, document navigation, native link resolution and the payment handoff.
+
+Before release, verify the private Wix destinations with a signed-in test member, password recovery, mobile navigation, deep links, document ownership, active and nonmember accounts, Club review states, and the Stripe test flow. No receiver replacement, data migration, enrollment change or automatic email activation is part of this revision.
+
 ## 2026-12-11 — My SKANDI account upgrade, phase 1
 
 The approved existing customer account is retained at /my-profile with #htmlMyProfile and the same Wix message contracts. The overview now has a departure countdown based on the booked date, a Travel Day state for active trips, an action center derived from the actual preparation requirements and actionable notifications, a tier/balance summary, and additional account shortcuts. Mobile has four direct workspace buttons plus the existing complete section selector. Desktop retains its side navigation. No sample data or invented membership levels are rendered.

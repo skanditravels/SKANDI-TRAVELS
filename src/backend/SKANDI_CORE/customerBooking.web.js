@@ -1,3 +1,4 @@
+import { withTravelWallet } from "backend/SKANDI_CORE/stripeClient";
 // /src/backend/SKANDI_CORE/customerBooking.web.js
 // SKANDI V12 — canonical customer booking web-method boundary.
 
@@ -114,7 +115,8 @@ async function bookingCall(handler, input = {}, {preflightEmail = false} = {}) {
       }
       await prepareGuestConfirmationCore(context, input.cartId);
     }
-    return await handler(context, input);
+    const result = await handler(context, input);
+    return preflightEmail && context.memberId ? await withTravelWallet(context, loaded.row, result) : result;
   } catch (error) { throw publicMessage(error); }
 }
 

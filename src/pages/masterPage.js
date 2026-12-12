@@ -122,6 +122,7 @@ const MASTER_CONFIG = Object.freeze({
         skandiBadgeRound:brandLogo("SKANDI_TRAVELS-ROUND.svg"),
         storeNavy:brandLogo("THE_STORE_NAVY.svg"),
         storeWhite:brandLogo("THE_STORE_LIGHT.svg"),
+        clubPremium:brandLogo("SKANDI-CLUB__club-premium-travel-logo__2172x724.png"),
         clubWhite:brandLogo("SKANDI_CLUB-LIGHT.svg"),
         clubNavy:brandLogo("SKANDI_CLUB-NAVY-STACKED-SLOGAN.svg"),
         clubWordmark:brandLogo("CLUB-TEXTMARK.svg"),

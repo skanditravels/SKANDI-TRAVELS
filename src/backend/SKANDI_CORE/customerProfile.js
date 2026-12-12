@@ -106,9 +106,9 @@ async function resolveProfile(context, { create = true, link = true } = {}) {
 async function clubData(profile) {
   const [clubRows, points] = await Promise.all([
     select("club_profiles", { select: "*", member_id: qeq(profile.member_id), limit: "1" }),
-    select("skandi_points_ledger", { select: "id,transaction_id,member_id,booking_id,booking_reference,transaction_date,type,amount,description,status,is_manual_adjustment,created_at", member_id: qeq(profile.member_id), order: "transaction_date.desc", limit: "250" })
+    select("skandi_points_ledger", { select: "id,transaction_id,member_id,booking_id,booking_reference,transaction_date,type,amount,description,status,is_manual_adjustment,created_at", member_id: qeq(profile.member_id), order: "transaction_date.desc", limit: "250" }).catch(() => null)
   ]);
-  return { clubProfile: clubRows[0] || null, points };
+  return { clubProfile: clubRows[0] || null, points: points || [], ledgerAvailable: points !== null };
 }
 
 function publicProfile(profile, club) {
@@ -236,7 +236,7 @@ async function customerRows(profile) {
 function travelerView(row) { return { id: row.id, travelerType: row.traveler_type || "Companion", firstName: row.first_name || "", middleName: row.middle_name || "", lastName: row.last_name || "", displayName: row.display_name || [row.first_name,row.middle_name,row.last_name].filter(Boolean).join(" "), dateOfBirth: row.date_of_birth || null, gender: row.gender || "", nationalityId: row.nationality_id || null, email: row.email || "", phone: row.phone || "", passportLast4: row.passport_last4 || "", passportExpiry: row.passport_expiry || null, passportCountryId: row.passport_country_id || null, dietaryPrefs: row.dietary_prefs || "", accessibilityNeeds: row.accessibility_needs || "", isPrimary: row.is_primary === true, active: row.active !== false, payload: safePublicPayload(obj(row.payload)) || {} }; }
 function favoriteView(row) { return { id: row.id, type: row.item_type || "", itemId: row.item_id || "", slug: row.item_slug || "", title: row.item_title || "Saved item", image: safeUrl(row.item_image_url), url: safeUrl(row.item_url, { allowInternal: true }), sourcePage: safeUrl(row.source_page, { allowInternal: true }) || clean(row.source_page, 240), createdAt: row.created_at || null }; }
 function notificationView(row) { return { id: row.id, notificationId: row.notification_id || row.id, type: row.type || "", title: row.title || "Update", message: row.message || "", actionPath: safeUrl(row.action_path, { allowInternal: true }), entityType: row.entity_type || "", entityId: row.entity_id || "", read: row.read === true, createdAt: row.created_at || null }; }
-function paymentView(row) { return { id: row.id, provider: row.payment_provider || "", brand: row.brand || "Card", last4: row.last4 || "", expiryMonth: Number(row.expiry_month || 0) || null, expiryYear: Number(row.expiry_year || 0) || null, active: row.active !== false }; }
+function paymentView(row) { return { id: row.id, provider: row.payment_provider || "", brand: row.brand || "Card", last4: /^\d{4}$/.test(String(row.last4 || "")) ? String(row.last4) : "", expiryMonth: Number(row.expiry_month || 0) || null, expiryYear: Number(row.expiry_year || 0) || null, active: row.active !== false }; }
 function walletView(row) { return { id: row.id, type: row.item_type || "", title: row.title || "Wallet item", code: clean(row.code, 240), fileUrl: safeUrl(row.file_url), expiresAt: row.expires_at || null, active: row.active !== false }; }
 function profileDocumentView(row) { return { id: row.id, travelerId: row.traveler_id || null, document_code: upper(row.document_type || "DOC", 40), definition_name: row.document_title || row.document_type || "Travel document", document_number: row.document_number_last4 ? `•••• ${row.document_number_last4}` : "Preparing", status: upper(row.status || "DRAFT", 60), last4: row.document_number_last4 || "", issuingCountryId: row.issuing_country_id || null, issueDate: row.issue_date || null, expiryDate: row.expiry_date || null, fileUrl: safeUrl(row.file_url), source: "CUSTOMER_PROFILE", payload: safePublicPayload(obj(row.payload)) || {} }; }
 
@@ -444,7 +444,14 @@ export async function getCustomerProfileBootstrapCore(context, input = {}) {
       ...publicProfile(memberProfileRow(profile, context.member, refs), travelClub),
       loginEmail: requireContext(context).email
     },
-    club: { ...club, ledger: travelClub.points.map(publicPoint) },
+    club: {
+      ...club,
+      // A travel eligibility flag alone cannot confer Wix membership or rewards.
+      travelEligibility: typeof profile.is_loyalty_member === "boolean" ? profile.is_loyalty_member : null,
+      ledgerAvailable: travelClub.ledgerAvailable,
+      ledger: club.enrolled && club.programStatus === "ACTIVE" && profile.is_loyalty_member !== false
+        ? travelClub.points.map(publicPoint) : []
+    },
     trips: { ...trips, carts: arr(carts.carts) },
     travelers: rows.travelers.map(travelerView),
     documents:documentResult.documents,
@@ -454,7 +461,7 @@ export async function getCustomerProfileBootstrapCore(context, input = {}) {
     wallet: rows.wallet.map(walletView),
     paymentMethods: rows.payments.map(paymentView),
     references: refs,
-    routes: { overview: "/my-profile", clubActivity: "/my-profile?section=club&view=activity", clubProgram: "/my-profile?section=club&view=program", trips: "/my-profile?section=trips&view=upcoming", tripHistory: "/my-profile?section=trips&view=past", orders: "/my-profile?section=trips&view=drafts", documents: "/my-profile?section=trips&view=upcoming", travelers: "/my-profile?section=profile&view=travelers", wallet: "/my-profile?section=profile&view=wallet", saved: "/my-profile?section=profile&view=saved", notifications: "/my-profile?section=account&view=notifications", settings: "/my-profile?section=account&view=settings", support: "/my-profile?section=support&view=cases", clubPublic: "/skandi-club" },
+    routes: { overview: "/my-profile", clubActivity: "/my-profile?section=club&view=activity", clubProgram: "/my-profile?section=club&view=program", trips: "/my-profile?section=trips&view=upcoming", tripHistory: "/my-profile?section=trips&view=past", orders: "/my-profile?section=trips&view=drafts", documents: "/my-profile?section=trips&view=documents", travelers: "/my-profile?section=profile&view=travelers", wallet: "/my-profile?section=profile&view=wallet", saved: "/my-profile?section=profile&view=saved", notifications: "/my-profile?section=account&view=notifications", settings: "/my-profile?section=account&view=settings", support: "/my-profile?section=support&view=cases", clubPublic: "/skandi-club" },
     requestedTab: clean(input.tab, 40) || "overview",
     generatedAt: now()
   };

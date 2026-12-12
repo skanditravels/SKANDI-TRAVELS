@@ -130,7 +130,8 @@ test("the profile opens a legacy trip link, shows one greeting, and keeps the ac
   assert.match(site.find("#greetingLine").textContent, /Ada/);
   assert.match(site.find("#clubView h2").textContent, /Club overview/);
   assert.equal(site.window.document.querySelectorAll("#greetingLine").length, 1);
-  assert.equal(site.find("#profileSectionSelect").options.length, 16);
+  assert.equal(site.find("#profileSectionSelect").options.length, 17);
+  assert.ok(site.find('#profileSectionSelect option[value="trips-documents"]'));
   assert.equal(site.bootstraps(), 1);
   assert.ok(site.sent.every(message => message.type !== "CUSTOMER_DOCUMENT_CENTER_READY"));
 
@@ -396,4 +397,134 @@ test("documents are batched only for authorized bookings and a failed read is pa
  assert.equal(requests,1);assert.equal(result.status,"AVAILABLE");assert.deepEqual(Array.from(result.documents,x=>x.id),["doc-a","doc-b"]);
  failed=true;
  assert.equal((await core.bookingDocuments([{id:a},{id:b}],[])).status,"PARTIAL");
+});
+
+test("Club deep links, enrollment, paused service and conflicting records never expose stale rewards", async t => {
+  const standard = { enrolled: false, status: "NOT_ENROLLED", programStatus: "ACTIVE" };
+  let rewardCalls = 0, finish;
+  const site = setup(t, { query: { section: "club", view: "rewards" }, handlers: {
+    bootstrap: data => ({ ...data, club: standard }),
+    getCustomerClubRewards: () => { rewardCalls++; return new Promise(resolve => { finish = resolve; }); }
+  }});
+  await setImmediate();
+  assert.equal(site.current(), "club-overview");
+  assert.ok(site.find("#clubView [data-ask-club]"));
+  assert.equal(site.find(".pass-tile"), null);
+  assert.equal(site.find('option[value="club-activity"]').disabled, true);
+  assert.equal(rewardCalls, 0);
+  const refresh = club => site.message("MY_PROFILE_DATA", { ...site.data, club });
+  const active = { ...site.data.club, status: "ENROLLED", programStatus: "ACTIVE", travelEligibility: true,
+    ledger: [{ description: "Prior entry", amount: 200 }] };
+  refresh(active);
+  assert.match(site.find(".pass-tile").textContent, /200/);
+  assert.match(site.find("#clubActivityView").textContent, /Prior entry/);
+  refresh({ ...active, ledgerAvailable: false, ledger: [] });
+  assert.match(site.find("#clubActivityView").textContent, /temporarily unavailable/);
+  assert.ok(site.find("#clubActivityView [data-refresh-profile]"));
+  site.select("club-rewards");
+  await setImmediate();
+  assert.equal(rewardCalls, 1);
+  refresh({ ...active, travelEligibility: false });
+  finish({ ok: true, rewards: [{ name: "Stale reward", points: 5 }] });
+  await setImmediate();
+  assert.equal(site.current(), "club-overview");
+  assert.match(site.find("#clubView").textContent, /records differ/);
+  assert.equal(site.find("#clubActivityView").textContent, "");
+  assert.equal(site.find("#clubRewards").textContent, "");
+  refresh({ ...active, programStatus: "PAUSED" });
+  assert.match(site.find("#clubView").textContent, /paused/);
+  refresh({ ...active, status: "UNAVAILABLE" });
+  assert.match(site.find("#clubView").textContent, /temporarily unavailable/);
+  assert.equal(site.find("#clubView [data-ask-club]"), null);
+  refresh(standard);
+  site.find("#clubView [data-ask-club]").click();
+  await setImmediate();
+  assert.equal(site.current(), "support-new");
+  assert.match(site.find("#supportNewForm").elements.subject.value, /SKANDI Club/);
+  assert.ok(!site.sent.some(m => /CREATE|SAVE|ENROLL/.test(m.type)));
+});
+
+test("document center filters partial results and opens the existing booking detail flow", async t => {
+  const site = setup(t, { query: { tab: "documents" }, handlers: {
+    bootstrap: data => ({ ...data, availability: { documents: "PARTIAL" } }),
+    getCustomerBookingDetail: async () => ({ ok: true, booking: trip })
+  }});
+  await setImmediate();
+  assert.equal(site.current(), "trips-documents");
+  assert.match(site.find("#documentCenter").textContent, /Some documents are unavailable/);
+  site.find('[data-doc-filter="attention"]').click();
+  assert.equal(site.find("#documentCenter [data-booking]"), null);
+  site.find('[data-doc-filter="issued"]').click();
+  assert.match(site.find("#documentCenter").textContent, /Travel confirmation/);
+  site.find('#documentCenter [data-trip-target="trip-documents"]').click();
+  await setImmediate();
+  assert.equal(site.current(), "trips-detail");
+  assert.ok(site.sent.some(m => m.type === "MY_PROFILE_BOOKING_DETAIL" && m.payload.bookingId === trip.id));
+});
+
+test("native member actions resolve a unique private app page at click time and keep card details masked", async t => {
+  const page = (name, url) => ({ applicationId: "demo-app", name, url });
+  const pages = [page("My Wallet", "/members/cards"), page("Account Settings", "/members/settings"),
+    page("My Addresses", "/riaintra/accounts"), page("My Orders", "//outside.invalid"),
+    { name: "My Wallet", url: "/duplicate-without-app" }];
+  let resets = 0;
+  const site = setup(t, { query: { tab: "wallet" }, handlers: {
+    wixSiteFrontend: { getSiteStructure: () => ({ pages }) },
+    authentication: { promptForgotPassword: async () => { resets++; } },
+    bootstrap: data => ({ ...data, paymentMethods: [
+      { brand: "Example", last4: "0042", expiryYear: 2002, expiryMonth: 3 },
+      { last4: "invalid-long-value" }, { last4: "9999", active: false }
+    ] })
+  }});
+  await setImmediate();
+  const button = action => site.find('[data-member-action="' + action + '"]');
+  assert.equal(site.current(), "profile-wallet");
+  assert.match(site.find("#paymentGrid").textContent, /•••• 0042/);
+  assert.match(site.find("#paymentGrid").textContent, /Expired/);
+  assert.doesNotMatch(site.find("#paymentGrid").textContent, /9999|invalid/);
+  for (const action of ["orders", "addresses", "travelWallet"]) assert.equal(button(action), null);
+  button("wallet").click();
+  await setImmediate();
+  pages.push(page("My Wallet", "/other/cards"));
+  button("wallet").click();
+  await setImmediate();
+  button("settings").click();
+  button("reset").click();
+  await setImmediate();
+  assert.deepEqual(site.navigations, ["/members/cards", "/members/settings"]);
+  assert.equal(resets, 1);
+});
+
+test("the travel portal opens only on Stripe and never posts session credentials to the embed", async t => {
+  let url = "https://billing.stripe.com.example.test/p/session?secret=demo-session";
+  const site = setup(t, { query: { tab: "wallet" }, handlers: {
+    bootstrap: data => ({ ...data, travelWalletEnabled: true }),
+    openCustomerTravelWallet: async () => ({ url })
+  }});
+  await setImmediate();
+  const open = () => site.find('[data-member-action="travelWallet"]').click();
+  open();
+  await setImmediate();
+  assert.deepEqual(site.navigations, []);
+  url = "https://billing.stripe.com/p/session?secret=demo-session";
+  open();
+  await setImmediate();
+  assert.deepEqual(site.navigations, [url]);
+  assert.doesNotMatch(JSON.stringify(site.replies), /demo-session/);
+});
+
+test("master language changes update navigation, invitation and wallet labels without touching traveler data", async t => {
+  const site = setup(t, { query: { tab: "wallet" } });
+  await setImmediate();
+  for (const [language, expected] of [["SV", "Min plånbok"], ["NO", "Min lommebok"], ["DA", "Min tegnebog"], ["FI", "Lompakkoni"], ["EN", "My Wallet"]]) {
+    site.message("SKANDI_MASTER_CONFIG", { settings: { language } });
+    assert.equal(site.find('option[value="profile-wallet"]').textContent, expected);
+    assert.ok(site.find('#sideMenu [data-view="wallet"] svg'));
+    assert.match(site.find("#greetingLine").textContent, /Ada/);
+    assert.equal(site.current(), "profile-wallet");
+  }
+  site.message("MY_PROFILE_DATA", { ...site.data, club: { status: "NOT_ENROLLED", programStatus: "ACTIVE", enrolled: false } });
+  site.message("SKANDI_MASTER_CONFIG", { settings: { language: "SV" } });
+  assert.match(site.find("#clubView").textContent, /Upptäck SKANDI Club/);
+  assert.match(site.find("#walletActions").textContent, /Kort för resor/);
 });
