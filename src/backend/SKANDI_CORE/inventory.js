@@ -801,12 +801,11 @@ async function canonicalizeMasterRecord(input={}){
       if(Array.isArray(d.pickups))o.pickups=d.pickups;
       else if(Array.isArray(d.pickupPoints))o.pickups=d.pickupPoints;
     }
-    delete d.guideRequired;
-    delete d.languagesRequired;
-    delete d.guideBriefing;
-    delete d.itinerary;
-    delete d.pickups;
-    delete d.pickupPoints;
+    // Preserve conflicting legacy content until staff explicitly reconcile it.
+    for(const key of ["guideRequired","languagesRequired","guideBriefing","itinerary","pickups","pickupPoints"]){
+      const target=key==="pickupPoints"?"pickups":key;
+      if(JSON.stringify(d[key])===JSON.stringify(o[target]))delete d[key];
+    }
   }
   if(type==="PARTNER_TICKET"&&d.duration===undefined&&d.durationMinutes!==undefined){
     d.duration=d.durationMinutes;
@@ -969,6 +968,42 @@ function validatePhysicalRooms(details,old){
   }
 }
 // Ground transport: retain untouched legacy values; validate changed service facts.
+// Experience facts are edited at their canonical paths, with untouched legacy values preserved.
+function validateExperienceChanges(record,previous={}){
+ const type=record.entityType,d=object(record.details),old=object(previous.details||previous.inventory_details),o=object(record.operations),prior=object(previous.operations);
+ const changed=(a,b,k)=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null),present=v=>v!==undefined&&v!==null&&v!=="";
+ const valid=(v,min,max,integer=true)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max&&(!integer||Number.isSafeInteger(v));
+ const numeric=(a,b,keys,min,max)=>{for(const k of keys)if(changed(a,b,k)&&present(a[k])&&!valid(a[k],min,max))throw new Error("Enter a valid "+k+" value.");};
+ numeric(d,old,["durationMinutes"],1,525600);
+ numeric(d,old,["minimumAge","maximumAge"],0,120);
+ numeric(o,prior,["minimum","maximum"],1,100000);
+ numeric(o,prior,["bookingCutoffHours"],0,8760);
+ for(const [a,b,min,max] of [[d,old,"minimumAge","maximumAge"],[o,prior,"minimum","maximum"]])if((changed(a,b,min)||changed(a,b,max))&&present(a[min])&&present(a[max])&&Number(a[min])>Number(a[max]))throw new Error(min+" cannot exceed "+max+".");
+ if(type==="ACTIVITY"&&(changed(d,old,"hotelPickupAvailable")||changed(d,old,"pickupAvailable"))&&d.hotelPickupAvailable===true&&d.pickupAvailable!==true)throw new Error("Hotel pickup requires pickup availability.");
+ for(const field of ["itinerary","pickups"]){
+   const current=o[field],before=prior[field]??old[field]??(field==="pickups"?old.pickupPoints:undefined);
+   if(JSON.stringify(current??null)===JSON.stringify(before??null)||current==null)continue;
+   if(!Array.isArray(current)||current.length>100)throw new Error("Enter up to 100 "+field+" rows.");
+   const sequences=new Set(),hotels=new Set();
+   let total=0,complete=true;
+   for(const row of current){
+     if(!row||typeof row!=="object"||Array.isArray(row))throw new Error("Use structured "+field+" rows.");
+     if(field==="itinerary"){
+       if(!valid(row.sequence,1,1000)||sequences.has(row.sequence)||!clean(row.stopName,240))throw new Error("Every itinerary stop needs a unique positive sequence and a name.");
+       sequences.add(row.sequence);
+       if(present(row.durationMinutes)){if(!valid(row.durationMinutes,0,525600))throw new Error("Enter a valid stop duration.");total+=row.durationMinutes;}else complete=false;
+       if(present(row.latitude)!==present(row.longitude)||present(row.latitude)&&(!valid(row.latitude,-90,90,false)||!valid(row.longitude,-180,180,false)))throw new Error("Use a valid pair of stop coordinates.");
+     }else{
+       if(!clean(row.name,240)&&!row.hotelId)throw new Error("Name each pickup point or link a hotel.");
+       if(present(row.hotelId)){if(!isUuid(row.hotelId)||hotels.has(row.hotelId))throw new Error("Choose each pickup hotel once.");hotels.add(row.hotelId);}
+       if(present(row.timeOffsetMinutes)&&!valid(row.timeOffsetMinutes,-1440,1440))throw new Error("Enter a pickup offset in minutes within one day.");
+     }
+   }
+   if(field==="itinerary"&&complete&&valid(d.durationMinutes,1,525600)&&total>d.durationMinutes)throw new Error("The sum of stop durations exceeds the experience duration.");
+ }
+ // A change to the master duration must not invalidate a complete structured itinerary.
+ if(changed(d,old,"durationMinutes")&&valid(d.durationMinutes,1,525600)&&Array.isArray(o.itinerary)&&o.itinerary.length&&o.itinerary.every(row=>valid(row?.durationMinutes,0,525600))&&o.itinerary.reduce((sum,row)=>sum+row.durationMinutes,0)>d.durationMinutes)throw new Error("The sum of stop durations exceeds the experience duration.");
+}
 function validateGroundTransportChanges(record,previous={}){
  const type=record.entityType,d=object(record.details),old=object(previous.details||previous.inventory_details),o=object(record.operations),prior=object(previous.operations),c=object(record.commercial),oldC=object(previous.commercial);
  const changed=(a,b,k)=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null);
@@ -1813,6 +1848,18 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
   }
   validateInventoryFields(bundle.record,previous||{});
+  if(["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)){
+    validateExperienceChanges(bundle.record,previous||{});
+    if(bundle.record.source==="TIQETS"&&!supplierRefresh){
+      const c=object(bundle.record.commercial),old=object(previous?.commercial);
+      for(const key of ["supplierCost","publicPrice","adultPrice","childPrice","infantPrice","privatePrice"]){
+        if(c[key]!=null&&c[key]!==""&&JSON.stringify(c[key])!==JSON.stringify(old[key]))throw new Error("Tiqets live prices remain supplier-owned; do not add local ticket prices.");
+      }
+    }
+    const oldPickups=array(previous?.operations?.pickups??previous?.details?.pickups??previous?.details?.pickupPoints),nextPickups=array(bundle.record?.operations?.pickups);
+    const oldHotels=new Set(oldPickups.map(row=>row?.hotelId).filter(Boolean));
+    for(const id of new Set(nextPickups.map(row=>row?.hotelId).filter(Boolean))){if(oldHotels.has(id))continue;const hotel=await resolveCanonicalReference(id,["HOTEL"]);if(!hotel||hotel.id!==id||hotel.active===false||hotel.status==="ARCHIVED")throw new Error("Choose an active hotel for each new pickup reference.");}
+  }
   if(["TRANSFER","CAR_RENTAL"].includes(type)){
     validateGroundTransportChanges(bundle.record,previous||{});
     const d=object(bundle.record.details),old=object(previous?.details);
@@ -1865,6 +1912,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   const changedDraft=section=>JSON.stringify(bundle.record?.[section]?.ruleDraft??null)!==JSON.stringify(previous?.[section]?.ruleDraft??null);
   if(changedDraft("commercial")||changedDraft("operations")){
     if(!SELLABLE_TYPES.has(type))throw new Error("Commercial and operating drafts require a sellable inventory record.");
+    if(bundle.record.source==="TIQETS"&&((changedDraft("commercial")&&bundle.record.commercial?.ruleDraft!=null)||(changedDraft("operations")&&bundle.record.operations?.ruleDraft!=null)))throw new Error("Tiqets owns live rates, schedules and availability. Local commercial and schedule proposals are not supported.");
     if(changedDraft("commercial"))validateCommercialRuleDraft(bundle.record?.commercial?.ruleDraft);
     if(changedDraft("operations"))validateOperationalRuleDraft(bundle.record?.operations?.ruleDraft,type);
   }
@@ -2943,6 +2991,12 @@ export async function saveDatedInventoryCore(input={}){
   const current=id?(await select("inventory_dated_inventory",{select:"*",id:qeq(id),limit:"1"}))[0]:null;
   const revision=id?datedRevisionQuery(current,r.updatedAt??r.updated_at):null;
   if(current&&current.entity_id!==entityId)throw new Error("A dated departure cannot be reassigned to another product.");
+  const experienceType=["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(authority?.entity_type);
+  if(experienceType&&!input.proposal){
+    const payload={...object(r.payload)};
+    if(current?.payload?.proposalOrigin)payload.proposalOrigin=current.payload.proposalOrigin;else delete payload.proposalOrigin;
+    r={...r,payload,...(!current?{stopSale:true,status:"STOP_SALE"}:{})};
+  }
   if(authority?.entity_type==="CAR_RENTAL"&&!current)throw new Error("Rental rates and availability are provider-owned in the current booking flow. Local dated rental stock is not supported.");
   if(authority?.entity_type==="TRANSFER"&&!input.proposal){
     const payload={...object(r.payload)};
@@ -2988,6 +3042,21 @@ export async function saveDatedInventoryCore(input={}){
       if(over>0||cap>capacity||!Number.isSafeInteger(capacity)||capacity<1||numberOrZero(r.waitlistLimit??r.waitlist_limit)>0)throw new Error("Opening transfer capacity requires a confirmed vehicle limit without overbooking or waitlist.");
     }
   }
+  if(experienceType){
+    const o=object(authority.operations),d=object(authority.details);
+    const opening=!bool(r.stopSale??r.stop_sale,false)&&!bool(r.blackout,false);
+    if((!current||over!==Number(current.overbooking_limit))&&over>0)throw new Error("Experience overbooking is not supported.");
+    if((!current||numberOrZero(r.waitlistLimit??r.waitlist_limit)!==Number(current.waitlist_limit))&&numberOrZero(r.waitlistLimit??r.waitlist_limit)>0)throw new Error("Experience waitlists are not supported.");
+    if(!current||cap!==Number(current.capacity_total)){
+      if(o.maximum!=null&&o.maximum!==""&&Number.isFinite(Number(o.maximum))&&cap>Number(o.maximum))throw new Error("Experience capacity exceeds the confirmed product maximum.");
+    }
+    if(opening){
+      if(authority.source!=="SKANDI"||(authority.entity_type==="GUIDED_TOUR"&&d.tourType!=="SKANDI_GUIDED"))throw new Error("Only explicitly SKANDI-owned experiences can open local dated stock.");
+      if(over>0||numberOrZero(r.waitlistLimit??r.waitlist_limit)>0)throw new Error("Experience overbooking and waitlists are not supported by the current reservation contract.");
+      if(o.minimum!=null&&o.minimum!==""&&cap<Number(o.minimum))throw new Error("Capacity cannot be below the confirmed participant minimum.");
+      if(o.maximum!=null&&o.maximum!==""&&cap>Number(o.maximum))throw new Error("Experience capacity exceeds the confirmed product maximum.");
+    }
+  }
   const available=Math.max(cap+over-held-sold,0);
   let status=upper(r.status||"OPEN",40);
   // These statuses are derived from the current controls, not sticky overrides.
@@ -3025,6 +3094,22 @@ export async function saveDatedInventoryCore(input={}){
     if(!body.stop_sale&&!body.blackout){
       const instant=inventoryDepartureInstant(body.service_date,body.start_time,body.payload?.proposalOrigin?.timezone||d.timezone);
       if(instant===null||body.price_basis!=="PER_PERSON_ONE_WAY"||body.currency!==c.currency||body.public_price<=0||[body.adult_price,body.child_price,body.infant_price].some(value=>value!==0&&value!==body.public_price))throw new Error("Open transfer inventory needs a valid local departure time, settlement currency and one flat per-person one-way price.");
+    }
+  }
+  if(experienceType){
+    if(body.inventory_type!==authority.entity_type)throw new Error("The dated inventory type must match the experience category.");
+    const c=object(authority.commercial),d=object(authority.details);
+    const scheduleChanged=!current||body.service_date!==current.service_date||body.start_time!==current.start_time;
+    if(scheduleChanged){
+      const stamp=Date.parse(body.service_date+"T00:00:00Z");
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(body.service_date)||!Number.isFinite(stamp)||new Date(stamp).toISOString().slice(0,10)!==body.service_date||!body.start_time||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(body.start_time))throw new Error("Enter a valid experience date and local start time.");
+      const existing=await selectAllPaged("inventory_dated_inventory",{select:"id",entity_id:qeq(entityId),service_date:qeq(body.service_date),start_time:qeq(body.start_time),order:"id.asc",limit:"1000"});
+      if(existing.some(row=>row.id!==id))throw new Error("An experience departure already exists at this date and start time. Reconcile the shared capacity instead.");
+    }
+    if(!current&&(!/^[A-Z]{3}$/.test(c.currency||"")||body.currency!==c.currency))throw new Error("Use the experience's confirmed settlement currency.");
+    if(!body.stop_sale&&!body.blackout){
+      const instant=inventoryDepartureInstant(body.service_date,body.start_time,body.payload?.proposalOrigin?.timezone||d.timezone);
+      if(instant===null||body.price_basis!=="PER_PERSON"||body.currency!==c.currency||body.public_price<=0||[body.adult_price,body.child_price,body.infant_price].some(value=>value!==0&&value!==body.public_price))throw new Error("Open experience inventory needs a valid local departure time, settlement currency and one flat per-person price.");
     }
   }
   let saved;
