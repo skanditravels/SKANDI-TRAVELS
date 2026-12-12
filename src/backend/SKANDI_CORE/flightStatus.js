@@ -13,7 +13,7 @@ import { getSwedaviaFlightBoardCore, swedaviaAirportIata, swedaviaFlightDateWind
 import { searchDuffelPlacesCore } from "backend/SKANDI_CORE/travelReference";
 import { inventoryCardImage, referenceInventoryBrand } from "public/inventoryMedia";
 
-const FLIGHT_STATUS_CORE_VERSION = "V12-AIRLABS";
+const FLIGHT_STATUS_CORE_VERSION = "V12-FIDS-RECOVERY-2026.12.11";
 const AIRLABS_BASE = "https://airlabs.co/api/v9";
 const AIRLABS_SECRET_NAMES = Object.freeze(["AIRLABS_API_KEY"]);
 const getSecretValue = elevate(secrets.getSecretValue);
@@ -299,14 +299,26 @@ function providerRows(result) {
 async function readSchedules(params) {
   const rows = [];
   let hasMore = false;
+  const deadline=Date.now()+6500;
+  let partial=false;
   for (let page = 0; page < 20; page++) {
-    const result = await callAirlabs("schedules", { ...params, limit: 50, offset: rows.length });
-    const batch = providerRows(result);
-    rows.push(...batch);
-    hasMore = result?.request?.has_more === true;
-    if (!hasMore || !batch.length) break;
+    const remaining=deadline-Date.now();
+    if(remaining<=0){partial=true;break}
+    try{
+      const result = await fidsDeadline(callAirlabs("schedules", { ...params, limit: 50, offset: rows.length }),remaining,null);
+      if(!result)throw new SkandiError("AIRLABS_SCHEDULE_TIMEOUT","Schedule request timed out.",{publicMessage:"Timetable information is taking longer than expected."});
+      const batch = providerRows(result);
+      rows.push(...batch);
+      hasMore = result?.request?.has_more === true;
+      if (!hasMore || !batch.length) break;
+    }catch(error){
+      // Preserve pages that were successfully received; a later page can fail
+      // independently due to the provider quota or a transient network error.
+      if(!rows.length)throw error;
+      partial=true;break;
+    }
   }
-  return { rows, hasMore };
+  return { rows, hasMore, partial };
 }
 function sameFlight(a, b) {
   const names = [a.flight_iata, a.flight_icao, a.cs_flight_iata].filter(Boolean);
@@ -391,9 +403,17 @@ async function applyFlightCities(items=[]){
   };
   return items.map(item=>({...item,departure:enrich(item.departure),arrival:enrich(item.arrival)}));
 }
+// Optional reference enrichment must not hold the actual provider board hostage.
+function fidsDeadline(work,ms,fallback){
+  let timer;
+  return Promise.race([Promise.resolve(work),new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),ms)})]).finally(()=>clearTimeout(timer));
+}
 async function applyAirlineBranding(items = []) {
-  const directory = await getFidsAirlineBrandsCore();
-  if (!directory.size) return items;
+  if(!items.length)return items;
+  let directory;
+  try{directory=await fidsDeadline(Promise.resolve().then(()=>getFidsAirlineBrandsCore()),1500,null)}
+  catch(error){console.warn("[SKANDI FIDS] Airline reference lookup unavailable",{code:error?.code||"READ_FAILED"});return items}
+  if (!directory?.size) return items;
 
   return items.map(item => {
     const marketingIata = cleanCode(item?.airlineIata, 4);
@@ -431,19 +451,31 @@ const BOARDING_RULES = Object.freeze({
   FR: { boarding_window: 30, final_call_window: 10, name: "Ryanair" },
   DEFAULT: { boarding_window: 40, final_call_window: 15, name: "" }
 });
+async function boundedFidsProvider(work){
+  const result=await fidsDeadline(work,6500,null);
+  if(result===null)throw new SkandiError("AIRLABS_TIMEOUT","Flight provider request timed out.",{publicMessage:"Live flight information is taking longer than expected."});
+  return result;
+}
+async function enrichFidsItems(items){
+  // Independent lookups run in parallel and may only add display fields.
+  const [brands,cities]=await Promise.allSettled([applyAirlineBranding(items),applyFlightCities(items)]);
+  const branded=brands.status==="fulfilled"?brands.value:items;
+  const located=cities.status==="fulfilled"?cities.value:items;
+  return branded.map((item,index)=>({...item,departure:located[index]?.departure||item.departure,arrival:located[index]?.arrival||item.arrival}));
+}
 async function loadFlightSearch(p) {
   const swedaviaBoard = p.mode === "airport" && Boolean(swedaviaAirportIata(p.airport));
   if (swedaviaBoard) {
     const board = await getSwedaviaFlightBoardCore({ iata:p.airport, boardType:p.boardType, date:p.date });
     if (board.status === "ready") return {
       ok: true,
-      items: await applyFlightCities(await applyAirlineBranding(board.items)),
+      items: await enrichFidsItems(board.items),
       meta: {
         mode: p.mode, date:p.date, boardType:p.boardType, airport:p.airport,
         provider: "swedavia", providerApi: "v2", timezone: "Europe/Stockholm",
         searchedAt: new Date().toISOString(), providerUpdatedAt: board.updatedAt,
         partial: board.partial,
-        note: board.partial ? "Some overnight flights may be missing from the Swedavia board." : "",
+        note: board.partial ? "Some flights may be missing because an adjacent Swedavia UTC-day request was unavailable." : "",
         message: "Source: Swedavia. Times are local to the airport."
       }
     };
@@ -457,10 +489,13 @@ async function loadFlightSearch(p) {
     : p.mode === "route" ? { ...airportFilter("dep", p.from), ...airportFilter("arr", p.to) }
       : airportFilter(p.boardType === "arrivals" ? "arr" : "dep", p.airport);
   const responses = await Promise.allSettled([
-    callAirlabs("flights", filters).then(providerRows),
-    p.mode === "flight" ? callAirlabs("flight", filters).then(result => ({ rows: providerRows(result), hasMore: false })) : readSchedules(filters)
+    boundedFidsProvider(callAirlabs("flights", filters).then(providerRows)),
+    p.mode === "flight" ? boundedFidsProvider(callAirlabs("flight", filters).then(result => ({ rows: providerRows(result), hasMore: false }))) : readSchedules(filters)
   ]);
-  if (responses.every(result => result.status === "rejected")) throw responses[0].reason;
+  if (responses.every(result => result.status === "rejected")) {
+    console.warn("[SKANDI FIDS] Flight providers unavailable",{airport:p.airport||"",mode:p.mode,swedavia:swedaviaBoard,live:responses[0].reason?.code||"FAILED",schedule:responses[1].reason?.code||"FAILED"});
+    throw responses[0].reason;
+  }
   const live = responses[0].status === "fulfilled" ? responses[0].value : [];
   const scheduled = responses[1].status === "fulfilled" ? responses[1].value.rows : [];
   const rows = scheduled.map(item => ({ ...item }));
@@ -478,9 +513,10 @@ async function loadFlightSearch(p) {
   if (swedaviaBoard) warnings.push("Swedavia FlightInfo is unavailable. Showing AirLabs flight information.");
   if (responses[0].status === "rejected") warnings.push("Live tracking is unavailable; showing timetable data.");
   if (responses[1].status === "rejected") warnings.push("Timetable information is unavailable; showing live tracking only. Times and gates may be missing.");
-  if (responses[1].status === "fulfilled" && responses[1].value?.hasMore) warnings.push("This board contains the first 1,000 schedule entries. Narrow the route to see more.");
+  if (responses[1].status === "fulfilled" && responses[1].value?.partial) warnings.push("Some schedule pages could not be retrieved. Showing the flights that were received.");
+  else if (responses[1].status === "fulfilled" && responses[1].value?.hasMore) warnings.push("This board contains a limited number of schedule entries. Narrow the route to see more.");
   const normalizedItems = rows.map(normalizeDetailedFlight).filter(item => item.flightIata || item.flightIcao);
-  const items = await applyFlightCities(await applyAirlineBranding(normalizedItems));
+  const items = await enrichFidsItems(normalizedItems);
   return {
     ok: true,
     items,

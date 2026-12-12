@@ -166,13 +166,14 @@ function pick(source,keys){
   for(const key of keys) if(source?.[key]!==undefined) out[key]=source[key];
   return out;
 }
-async function select(table,query={}){
+async function select(table,query={},strict=false){
   const result=await restRequest({table,method:"GET",query,prefer:""});
+  if(strict&&!Array.isArray(result))throw Object.assign(new Error("FIDS_RESPONSE_INVALID"),{code:"FIDS_RESPONSE_INVALID"});
   return array(result);
 }
 
 const SELECT_PAGE_SIZE=500;
-async function selectAllPaged(table,query={},maxRows=20000){
+async function selectAllPaged(table,query={},maxRows=20000,strict=false){
   const requested=Number(query.limit);
   const cap=Number.isFinite(requested)&&requested>0?Math.min(requested,maxRows):maxRows;
   const start=Math.max(0,Number(query.offset)||0);
@@ -182,7 +183,7 @@ async function selectAllPaged(table,query={},maxRows=20000){
   const result=[];
   while(result.length<cap){
     const size=Math.min(SELECT_PAGE_SIZE,cap-result.length);
-    const page=await select(table,{...base,limit:String(size),offset:String(start+result.length)});
+    const page=await select(table,{...base,limit:String(size),offset:String(start+result.length)},strict);
     result.push(...page);
     if(page.length<size)break;
   }
@@ -3637,12 +3638,16 @@ const FIDS_DIRECTORY_TABLE="inventory_fids_airlines";
 function fidsIata(value){const code=upper(value,20);if(!/^[A-Z0-9]{2}$/.test(code))throw new Error("A two-character IATA airline code is required.");return code}
 function fidsHttps(value){const url=clean(value,3000);try{const u=new URL(url);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null}catch(_){return null}}
 async function fidsMainAirlineCodes(){return new Set((await selectAllPaged("travel_info_airlines",{select:"iataCode",order:"ID.asc",limit:"5000"})).map(row=>upper(row.iataCode,8)).filter(Boolean))}
-const FIDS_DIRECTORY_VERSION="FIDS-DIRECTORY-2026.12.11-R2";
+const FIDS_DIRECTORY_VERSION="FIDS-DIRECTORY-2026.12.11-R3";
 async function fidsDirectoryRows(){
-  try{return await selectAllPaged(FIDS_DIRECTORY_TABLE,{select:"*",order:"airline_name.asc,id.asc",limit:"5000"})}
+  try{return await selectAllPaged(FIDS_DIRECTORY_TABLE,{select:"*",order:"airline_name.asc,id.asc",limit:"5000"},5000,true)}
   catch(error){
     if(error?.code==="SUPABASE_OBJECT_NOT_ALLOWED"||error?.message==="SUPABASE_OBJECT_NOT_ALLOWED")throw Object.assign(new Error("FIDS_RUNTIME_OUTDATED"),{code:"FIDS_RUNTIME_OUTDATED",publicMessage:"The published Supabase backend does not allow the FIDS directory table. Install the matching Wix runtime package, including supabaseServer.js."});
-    console.warn("[SKANDI Inventory FIDS] Directory read failed",{code:error?.code||"READ_FAILED"});
+    const code=error?.code||"READ_FAILED",databaseCode=error?.supabase?.code||"";
+    console.warn("[SKANDI Inventory FIDS] Directory read failed",{code,databaseCode});
+    if(code==="FIDS_RESPONSE_INVALID")throw Object.assign(new Error(code),{code,publicMessage:"The directory service returned an invalid response. No empty directory result was assumed."});
+    if(["SUPABASE_HTTP_401","SUPABASE_HTTP_403"].includes(code)||databaseCode==="42501")throw Object.assign(new Error("FIDS_DIRECTORY_ACCESS_FAILED"),{code:"FIDS_DIRECTORY_ACCESS_FAILED",publicMessage:"The server credential was rejected when accessing the FIDS directory. Check the existing Wix server credential; do not grant browser access."});
+    if(databaseCode==="PGRST205"||databaseCode==="42P01"||code==="SUPABASE_HTTP_404")throw Object.assign(new Error("FIDS_DIRECTORY_SCHEMA_FAILED"),{code:"FIDS_DIRECTORY_SCHEMA_FAILED",publicMessage:"The connected Supabase Data API does not recognize the directory table. Verify the configured project and schema cache."});
     throw Object.assign(new Error("FIDS_DIRECTORY_READ_FAILED"),{code:"FIDS_DIRECTORY_READ_FAILED",publicMessage:"The FIDS directory could not be read from Supabase. Check the published server connection and retry."});
   }
 }
@@ -3657,8 +3662,9 @@ async function fidsAssets(rows){
 export async function listInventoryFidsAirlinesCore(){
   await requireInventoryAccess();
   const [main,rows]=await Promise.all([fidsMainAirlineCodes(),fidsDirectoryRows()]);
-  const assets=await fidsAssets(rows);
-  return {ok:true,version:FIDS_DIRECTORY_VERSION,mainCodes:[...main],rows:rows.map(row=>({...row, superseded:main.has(row.iata_code),logoLight:assets.get(row.logo_light_asset_id)||null,logoDark:assets.get(row.logo_dark_asset_id)||null,fidsLogo:assets.get(row.fids_logo_asset_id)||null}))};
+  let assets=new Map(),artworkWarning="";
+  try{assets=await fidsAssets(rows)}catch(error){console.warn("[SKANDI Inventory FIDS] Artwork read failed",{code:error?.code||"READ_FAILED"});artworkWarning="Directory loaded, but artwork previews could not be retrieved. Saved asset references are unchanged."}
+  return {ok:true,version:FIDS_DIRECTORY_VERSION,artworkWarning,mainCodes:[...main],rows:rows.map(row=>({...row, superseded:main.has(row.iata_code),logoLight:assets.get(row.logo_light_asset_id)||null,logoDark:assets.get(row.logo_dark_asset_id)||null,fidsLogo:assets.get(row.fids_logo_asset_id)||null}))};
 }
 export async function searchInventoryFidsAirlinesCore(input={}){
   await requireInventoryAccess();
