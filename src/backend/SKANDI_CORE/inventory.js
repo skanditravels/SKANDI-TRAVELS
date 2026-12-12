@@ -1630,8 +1630,10 @@ async function preparePrimary(session,bundle,snapshot){
         for(const row of raw.details[key]){
           if(!row?.[field])continue;
           const unchanged=Array.isArray(prior[key])&&prior[key].some(old=>old?.[field]===row[field]);
+          if(unchanged)continue;
           const target=await resolveCanonicalReference(row[field],[targetType]);
           if(!target||target.active===false||target.status==="ARCHIVED"){if(!unchanged)throw new Error("Choose an existing active airport service reference.");continue;}
+          row[field]=target.id;
           if(targetType==="HOTEL")row.name=target.name;else row.operator=target.name;
         }
       }
