@@ -439,7 +439,9 @@ export async function getSwedaviaFlightBoardCore({ iata, boardType, date } = {})
     readSection(FLIGHT_INFO, `${airport}/${boardType}/${date}`, ttl, normalize),
     readSection(FLIGHT_INFO, `${airport}/${boardType}/${previousDay}`, overnight ? TTL.flights : TTL.routes, normalize)
   ]);
-  if (main.status !== "ready" || (overnight && previous.status !== "ready")) return unavailable();
+  // The adjacent UTC-day feed can be unavailable independently. Keep the
+  // authoritative selected-day flights, explicitly marked partial.
+  if (main.status !== "ready") return unavailable();
   const fromSelectedDate = (item, keepUntimed) => {
     const time = item[side].scheduled || item[side].estimated || item[side].actual;
     return time ? swedaviaLocalDate(Date.parse(time)) === date : keepUntimed;
