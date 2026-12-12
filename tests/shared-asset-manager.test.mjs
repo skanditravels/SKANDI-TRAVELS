@@ -63,3 +63,16 @@ test('Inventory picker treats context as ranking, not an exact location restrict
   parse(media,{ecmaVersion:'latest',sourceType:'module'});
   assert.match(media,/MEDIA_CONTROL_ORGANIZE/);assert.match(media,/webkitdirectory/);
 });
+
+test('Inventory explorer derives immediate folder children without storage object paths',async()=>{
+ const source=await read('altea-embeds/inventory-control/skandi-inventory-control.js');
+ const tree=parse(source,{ecmaVersion:'latest',sourceType:'module'});
+ const extract=name=>{const n=tree.body.find(x=>x.type==='FunctionDeclaration'&&x.id.name===name);assert(n);return source.slice(n.start,n.end)};
+ const ctx=vm.createContext({});
+ vm.runInContext(['damLocation','damFolderChildren'].map(extract).join('\n')+'\nthis.children=damFolderChildren;this.location=damLocation;',ctx);
+ const rows=[{libraryRoot:'SKANDI',libraryFolder:'Logos',librarySubfolder:'ALTEA / App',storagePath:'unrelated/physical/file.png'},{libraryRoot:'SKANDI',libraryFolder:'Logos',librarySubfolder:'ALTEA'},{libraryRoot:'SKANDI',libraryFolder:'Logos'},{libraryRoot:'HOTELS',libraryFolder:'Stockholm'}];
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.children(rows,[]))),[['HOTELS',1],['SKANDI',3]]);
+ assert.deepEqual(JSON.parse(JSON.stringify(ctx.children(rows,['SKANDI','Logos']))),[['ALTEA',2]]);
+ assert.deepEqual(Array.from(ctx.location(rows[0])),['SKANDI','Logos','ALTEA','App']);
+ assert.match(source,/Choose existing destination/);
+});
