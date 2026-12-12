@@ -73,3 +73,83 @@ export function applyGeographicFactInheritance(record,ancestors){
 
 // ISO 3166-1 alpha-2 country/territory identities. Labels are localized in the editor.
 export const INVENTORY_ISO_COUNTRY_CODES=Object.freeze("AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(" "));
+
+
+// Supplier agreement metadata never grants provider credentials, booking access or release.
+export const SUPPLIER_TYPES=Object.freeze(["HOTEL","TOUR","TRANSFER","CAR_RENTAL","AIRLINE","TICKET","DMC","INSURANCE","DISTRIBUTION_PROVIDER","GROUND_TRANSPORT","CRUISE","RAIL","OTHER"]);
+export const SUPPLIER_AGREEMENT_FIELDS=Object.freeze(["integrationMethod","apiProvider","distributionMode","distributionProducts","apiEnvironment","apiAccessLevel","fulfillmentOwner","pricingOwner","availabilityOwner"]);
+export function registeredSupplierCode(record){
+ if(record?.entityType!=="SUPPLIER")return "";
+ const code=String(record.code||"").trim().toUpperCase();
+ return ["DUFFEL","TIQETS"].includes(code)?code:"";
+}
+export function supplierIntegrationProfile(record,tiqetsConfig={}){
+ const code=registeredSupplierCode(record);
+ if(code==="TIQETS")return {provider:code,registration:"REGISTERED_CLIENT",environment:String(tiqetsConfig.environment||"").toUpperCase()||null,configuredAccess:tiqetsConfig.access||null,distributionMode:tiqetsConfig.distributionMode||null,nativeBooking:tiqetsConfig.nativeBooking===true,productCategories:["PARTNER_TICKET"],pricingOwner:"PROVIDER",availabilityOwner:"PROVIDER",fulfillmentOwner:"PROVIDER",connectionStatus:"NOT_TESTED",entitlementStatus:"NOT_VERIFIED"};
+ if(code==="DUFFEL")return {provider:code,registration:"REGISTERED_CLIENT",environment:null,configuredAccess:null,distributionMode:null,nativeBooking:null,productCategories:["FLIGHT","HOTEL","CAR_RENTAL"],pricingOwner:"PROVIDER",availabilityOwner:"PROVIDER",fulfillmentOwner:null,connectionStatus:"NOT_TESTED",entitlementStatus:"NOT_VERIFIED"};
+ return null;
+}
+function supplierDate(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;
+ const stamp=Date.parse(value+"T00:00:00Z");
+ return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===value?stamp:null;
+}
+export function supplierContractTimeline(details={},today=new Date().toISOString().slice(0,10)){
+ const start=supplierDate(details.contractStart),end=supplierDate(details.contractEnd),current=supplierDate(today),notice=Number(details.noticePeriodDays);
+ const validNotice=details.noticePeriodDays!==undefined&&details.noticePeriodDays!==null&&details.noticePeriodDays!==""&&Number.isInteger(notice)&&notice>=0&&notice<=3650;
+ const noticeDate=end!==null&&validNotice?new Date(end-notice*86400000).toISOString().slice(0,10):null;
+ let effectiveStatus=details.contractStatus||"UNRECORDED";
+ if(["ACTIVE","EXPIRING"].includes(effectiveStatus)&&current!==null){
+  if(end!==null&&end<current)effectiveStatus="EXPIRED";
+  else if(start!==null&&start>current)effectiveStatus="NOT_STARTED";
+  else if(end!==null&&(noticeDate&&noticeDate<=today||end-current<=30*86400000))effectiveStatus="EXPIRING";
+ }
+ return {effectiveStatus,noticeDate,daysRemaining:end!==null&&current!==null?(end-current)/86400000:null};
+}
+export function supplierReviewIssues(record,today=new Date().toISOString().slice(0,10)){
+ if(record?.entityType!=="SUPPLIER"||record.status==="ARCHIVED")return [];
+ const d=record.details||{},out=[],add=(path,issue)=>out.push({fieldPath:"details."+path,section:"details",issue});
+ const timeline=supplierContractTimeline(d,today);
+ if(record.active!==false&&record.status==="PUBLISHED"){
+  if(!["ACTIVE","EXPIRING"].includes(timeline.effectiveStatus))add("contractStatus","Active supplier requires contract review: "+timeline.effectiveStatus.toLowerCase().replaceAll("_"," "));
+  if(timeline.effectiveStatus==="EXPIRING")add("contractEnd","Contract renewal or notice requires review.");
+ }
+ for(const row of Array.isArray(d.supplierCompliance)?d.supplierCompliance:[]){
+  if(!row?.required)continue;
+  const expiry=supplierDate(row.validTo),current=supplierDate(today),from=supplierDate(row.validFrom);
+  if(!row.reference||row.status!=="VERIFIED"||expiry!==null&&current!==null&&expiry<current||from!==null&&current!==null&&from>current)
+   add("supplierCompliance","Required "+String(row.documentType||"compliance document").replaceAll("_"," ").toLowerCase()+" requires review.");
+ }
+ return out;
+}
+export function validateSupplierRecordChanges(record,previous={},today=new Date().toISOString().slice(0,10)){
+ if(record?.entityType!=="SUPPLIER")return;
+ const d=record.details||{},old=previous?.details||{};
+ const changed=k=>JSON.stringify(d[k]??null)!==JSON.stringify(old[k]??null);
+ const oldProvider=registeredSupplierCode({entityType:"SUPPLIER",code:previous?.code});
+ const provider=registeredSupplierCode(record);
+ if(oldProvider&&provider!==oldProvider)throw new Error("Registered provider codes cannot be renamed.");
+ if(provider&&SUPPLIER_AGREEMENT_FIELDS.some(changed)){
+  // Initial records may identify an API client; operational capabilities are never authored here.
+  if(previous?.id||oldProvider)throw new Error("Registered provider settings are managed by the integration, not the supplier record.");
+  if(SUPPLIER_AGREEMENT_FIELDS.some(k=>k!=="integrationMethod"&&k!=="apiProvider"&&changed(k)))throw new Error("Registered provider capabilities cannot be assigned manually.");
+ }
+ if(changed("supplierType")&&d.supplierType&&!SUPPLIER_TYPES.includes(d.supplierType))throw new Error("Choose a supported supplier type.");
+ for(const key of ["contractStart","contractEnd"])if(changed(key)&&d[key]&&supplierDate(d[key])===null)throw new Error("Enter an actual calendar date for the supplier contract.");
+ if(changed("noticePeriodDays")&&d.noticePeriodDays!==null&&d.noticePeriodDays!==undefined&&d.noticePeriodDays!==""&&(!Number.isInteger(Number(d.noticePeriodDays))||Number(d.noticePeriodDays)<0||Number(d.noticePeriodDays)>3650))throw new Error("Enter a whole number of notice days between 0 and 3650.");
+ if(changed("distributionProducts")&&d.distributionProducts!=null&&(!Array.isArray(d.distributionProducts)||d.distributionProducts.some(v=>typeof v!=="string"||!/^[A-Z_]+$/.test(v))||new Set(d.distributionProducts).size!==d.distributionProducts.length))throw new Error("Choose distinct contracted product categories.");
+ if(changed("supplierCompliance")){
+  if(!Array.isArray(d.supplierCompliance)||d.supplierCompliance.length>100)throw new Error("Enter compliance documents as individual records.");
+  for(const row of d.supplierCompliance){
+   if(!row||typeof row!=="object"||Array.isArray(row)||typeof row.documentType!=="string"||!row.documentType.trim())throw new Error("Choose a compliance document type.");
+   for(const key of ["validFrom","validTo"])if(row[key]&&supplierDate(row[key])===null)throw new Error("Enter valid compliance document dates.");
+   if(row.validFrom&&row.validTo&&row.validFrom>row.validTo)throw new Error("Compliance document expiration cannot precede its start date.");
+   if(row.status&&!["PENDING","VERIFIED","REJECTED"].includes(row.status))throw new Error("Choose a valid compliance review status.");
+  }
+ }
+ const activating=record.status==="PUBLISHED"&&record.active!==false&&!(previous?.status==="PUBLISHED"&&previous?.active!==false);
+ if(activating){
+  if(!SUPPLIER_TYPES.includes(d.supplierType))throw new Error("Choose a supplier type before activation.");
+  if(supplierReviewIssues(record,today).some(i=>i.fieldPath==="details.supplierCompliance"))throw new Error("Review required compliance documents before supplier activation.");
+ }
+}
