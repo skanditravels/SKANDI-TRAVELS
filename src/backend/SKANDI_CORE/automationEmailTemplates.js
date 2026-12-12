@@ -189,6 +189,55 @@ function fallbackSecureLink(definition) {
   return `<mj-section padding="0 38px 32px 38px"><mj-column><mj-divider border-color="${EMAIL_PLATFORM.brand.line}" border-width="1px" padding="0 0 16px 0"/><mj-text font-family="Arial,Helvetica,sans-serif" font-size="12px" line-height="19px" color="${EMAIL_PLATFORM.brand.muted}" padding="0">If the button does not open, copy and paste this secure link into your browser:<br/><a href="${esc(value)}" style="color:${EMAIL_PLATFORM.brand.navy};word-break:break-all">${esc(value)}</a></mj-text></mj-column></mj-section>`;
 }
 
+// Use real text for balances, titles and actions even when remote images are blocked.
+// Reuse the established Club field names. Never infer a first earn from a balance.
+function clubMessageMjml(key, copy, audience) {
+  const first = key === "CLUB_FIRST_POINTS";
+  const { brand, assets, myProfileUrl } = EMAIL_PLATFORM;
+  const destination = first || key === "CLUB_POINTS_UPDATE" ? "activity" : key === "CLUB_OFFER" ? "rewards" : "overview";
+  const button = esc(`${myProfileUrl}?section=club&view=${destination}`);
+  const fields = first ? [["POINTS EARNED", "clubPointsChange"], ["POINTS BALANCE", "clubPoints"]] : [];
+  const receipt = fields.length ? `<mj-section background-color="#06254b" padding="0 24px 26px">
+    ${fields.map(([label, field]) => `<mj-column width="50%" padding="6px">
+      <mj-text padding="18px 16px 6px" container-background-color="#133963" font-size="11px" color="#9adfe8" letter-spacing="1.4px" font-weight="700">${label}</mj-text>
+      <mj-text padding="0 16px 18px" container-background-color="#133963" font-size="32px" line-height="38px" color="#ffffff" font-weight="700">${field==="clubPointsChange"?"+":""}${wixPlaceholder(field)}</mj-text>
+    </mj-column>`).join("")}
+  </mj-section>` : "";
+  return `<mjml>
+    <mj-head>
+      <mj-preview>${esc(copy.preheader)}</mj-preview>
+      <mj-attributes><mj-all font-family="Arial,Helvetica,sans-serif"/></mj-attributes>
+    </mj-head>
+    <mj-body background-color="${brand.page}" width="600px">
+      <mj-section background-color="${brand.navy}" padding="20px 32px" border-bottom="3px solid #dfc18c">
+        <mj-column><mj-image src="${esc(assets.clubPremiumLogoUrl)}" width="153px" alt="SKANDI Club" align="left" padding="0"/></mj-column>
+      </mj-section>
+      <mj-section background-color="#06254b" padding="31px 32px 22px">
+        <mj-column>
+          <mj-text color="#dfc18c" font-size="12px" letter-spacing="2px" line-height="18px" font-weight="700" padding="0 0 14px">${first?"FIRST MILESTONE":"SKANDI CLUB"}</mj-text>
+          ${first?`<mj-text color="#b2e7ee" font-size="17px" line-height="25px" padding="0 0 5px">Congratulations, ${wixPlaceholder("contact.name.first")}!</mj-text>`:""}
+          <mj-text color="#ffffff" font-size="35px" line-height="40px" font-weight="700" letter-spacing="-1px" padding="0">${esc(copy.headline)}</mj-text>
+        </mj-column>
+      </mj-section>
+      ${receipt}
+      <mj-section background-color="#06254b" padding="0">
+        <mj-column><mj-image src="${esc(assets.clubEmailHeroUrl)}" width="600px" fluid-on-mobile="true" alt="Travelers overlooking the coast of Santorini" padding="0"/></mj-column>
+      </mj-section>
+      <mj-section background-color="#ffffff" padding="28px 32px">
+        <mj-column>
+          <mj-text font-size="17px" line-height="26px" padding="0 0 22px" color="${brand.ink}">${esc(copy.intro)}</mj-text>
+          <mj-button href="${button}" padding="0" align="left" background-color="${brand.navy}" color="white" font-size="16px" font-weight="700" border-radius="28px" inner-padding="15px 25px">${esc(copy.ctaLabel)} &#8594;</mj-button>
+          ${first?`<mj-text padding="22px 0 0" font-size="14px" line-height="22px" color="${brand.body}">Missing points from a completed trip? <a href="${esc(myProfileUrl)}?section=club&amp;view=overview">Request a review</a>.</mj-text>`:""}
+        </mj-column>
+      </mj-section>
+      ${EMAIL_WORKFLOWS[key].emailType===EMAIL_TYPES.PROMOTIONAL?`<mj-section background-color="#ffffff" padding="0 32px 24px"><mj-column>
+        <mj-text padding="0" color="${brand.muted}" font-size="13px" line-height="20px"><a href="${esc(myProfileUrl)}?section=account&amp;view=settings" style="color:${brand.navy}">Manage email preferences</a></mj-text>
+      </mj-column></mj-section>`:""}
+      ${footerMjml(key, audience)}
+    </mj-body>
+  </mjml>`;
+}
+
 export function compileAutomationEmailContent({ workflowKey, audience, copyOverrides = {} } = {}) {
   const key = normalizeWorkflowKey(workflowKey);
   const definition = EMAIL_WORKFLOWS[key];
@@ -205,7 +254,7 @@ export function compileAutomationEmailContent({ workflowKey, audience, copyOverr
   const label = employee ? "RIAINTRA · Employee" : "SKANDI TRAVELS";
   const marketing = normalizedAudience === EMAIL_AUDIENCES.CUSTOMER && definition.allowMarketing && definition.emailType !== EMAIL_TYPES.BUSINESS_CRITICAL;
 
-  const mjml = `<mjml><mj-head><mj-preview>${esc(copy.preheader)}</mj-preview><mj-attributes><mj-all font-family="Arial,Helvetica,sans-serif"/><mj-body background-color="${EMAIL_PLATFORM.brand.page}"/></mj-attributes></mj-head><mj-body background-color="${EMAIL_PLATFORM.brand.page}">
+  const mjml = definition.category === "CLUB" && !employee ? clubMessageMjml(key, copy, normalizedAudience) : `<mjml><mj-head><mj-preview>${esc(copy.preheader)}</mj-preview><mj-attributes><mj-all font-family="Arial,Helvetica,sans-serif"/><mj-body background-color="${EMAIL_PLATFORM.brand.page}"/></mj-attributes></mj-head><mj-body background-color="${EMAIL_PLATFORM.brand.page}">
     <mj-section background-color="${EMAIL_PLATFORM.brand.navy}" padding="28px 38px 26px 38px"><mj-column><mj-image src="${esc(logo)}" alt="${esc(label)}" width="180px" align="left" padding="0 0 8px 0"/><mj-text font-size="10px" line-height="14px" font-weight="700" letter-spacing="1.6px" color="${EMAIL_PLATFORM.brand.cyan}" padding="0">${esc(label)}</mj-text></mj-column></mj-section>
     ${heroMjml(normalizedAudience, copy)}
     <mj-section background-color="#ffffff" padding="32px 38px 8px 38px"><mj-column><mj-text font-size="11px" line-height="16px" font-weight="800" letter-spacing="1.4px" color="#2a9eaa" padding="0 0 8px 0">${esc(definition.category.replace(/_/g, " "))}</mj-text><mj-text font-size="28px" line-height="36px" font-weight="800" color="${EMAIL_PLATFORM.brand.ink}" padding="0">${esc(copy.headline)}</mj-text></mj-column></mj-section>

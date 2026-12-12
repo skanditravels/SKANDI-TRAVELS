@@ -2,6 +2,8 @@
 // B-011.28 customer-scoped My Profile / SKANDI Club web-method boundary.
 // V12 transport repair: every frontend-callable export is declared directly with webMethod so Wix can generate stable proxies.
 
+import { travelWalletConfigured, openTravelWalletPortal } from "backend/SKANDI_CORE/stripeClient";
+import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { Permissions, webMethod } from "@wix/web-methods";
 import { getCurrentCustomerMemberCore, getCustomerMemberFieldsCore } from "backend/SKANDI_CORE/customerSession";
 import {
@@ -65,7 +67,17 @@ async function memberCall(handler, input = {}, account = false) {
   }
 }
 
-export const getCustomerProfileBootstrap = webMethod(Permissions.SiteMember, input => memberCall(getCustomerProfileBootstrapCore, input, true));
+export const getCustomerProfileBootstrap = webMethod(Permissions.SiteMember, async input => {
+  const [profile, travelWalletEnabled] = await Promise.all([
+    memberCall(getCustomerProfileBootstrapCore, input, true),
+    travelWalletConfigured()
+  ]);
+  return { ...profile, travelWalletEnabled };
+});
+
+export const openCustomerTravelWallet = webMethod(Permissions.SiteMember, () =>
+  memberCall(context => openTravelWalletPortal(context.memberId, EMAIL_PLATFORM.myProfileUrl + "?section=profile&view=wallet"))
+);
 export const getCustomerTravelInfo = webMethod(Permissions.SiteMember, input => memberCall(getCustomerTravelInfoCore, input));
 export const hasUpcomingCustomerTrip = webMethod(Permissions.SiteMember, () => memberCall(hasUpcomingCustomerTripCore));
 export const getCustomerCheckoutTravelers = webMethod(Permissions.SiteMember, () => memberCall(getCustomerCheckoutTravelersCore));

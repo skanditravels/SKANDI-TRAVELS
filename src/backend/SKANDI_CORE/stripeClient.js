@@ -3,6 +3,7 @@
 // Server-only. Owns PaymentIntent transport and authorization assertions.
 // It never owns Duffel, ALTEA/Supabase persistence, booking state, or Wix page methods. 
 
+import { createHash } from "crypto";
 import { fetch } from "wix-fetch";
 import { elevate } from "wix-auth";
 import { secrets } from "wix-secrets-backend.v2";
@@ -255,5 +256,124 @@ async function loadSecret(name) {
       code: "SECRET_CONFIGURATION_ERROR", status: 500,
       publicMessage: "The payment backend is missing required secure configuration."
     });
+  }
+}
+
+// Optional travel wallet. A dedicated portal configuration is required before
+// creating a customer or modifying a PaymentIntent. Never use login email,
+// a guest capability or an identifier supplied by the payment form as identity.
+let walletConfigRead;
+let walletConfigExpires = 0;
+async function travelWalletConfig() {
+  // Optional configuration must not block profile access or regular checkout.
+  if (!walletConfigRead || Date.now() >= walletConfigExpires) {
+    walletConfigExpires = Date.now() + 60000;
+    walletConfigRead = loadSecret("STRIPE_TRAVEL_WALLET_CONFIG")
+      .then(id => /^bpc_[A-Za-z0-9]+$/.test(id) ? id : "", () => "");
+  }
+  let timeout;
+  try {
+    return await Promise.race([walletConfigRead, new Promise(resolve => {
+      timeout = setTimeout(() => resolve(""), 1500);
+    })]);
+  } finally { clearTimeout(timeout); }
+}
+
+export async function travelWalletConfigured() {
+  return Boolean(await travelWalletConfig());
+}
+
+function walletUnavailable() {
+  return new StripeProviderError("Travel wallet unavailable.", {
+    code: "TRAVEL_WALLET_UNAVAILABLE", status: 503,
+    publicMessage: "The travel wallet is temporarily unavailable."
+  });
+}
+
+async function travelCustomer(memberId, create) {
+  if (!memberId || typeof memberId !== "string") throw walletUnavailable();
+  const owner = createHash("sha256").update(`skandi:travel-wallet:v1:${memberId}`).digest("hex");
+  const query = encodeURIComponent(`metadata['skandi_wallet']:'${owner}'`);
+  const results = await stripeRequest(`/v1/customers/search?limit=2&query=${query}`);
+  if (!Array.isArray(results.data) || results.has_more !== false || results.data.length > 1) throw walletUnavailable();
+  let customer;
+  if (results.data.length) {
+    // Search is eventually consistent. Re-read the exact object before granting access.
+    const id = assertStripeId(results.data[0]?.id, "cus_", "wallet");
+    customer = await stripeRequest(`/v1/customers/${id}`);
+    if (customer.id !== id) throw walletUnavailable();
+  } else if (create) {
+    customer = await stripeRequest("/v1/customers", {
+      method: "POST", form: { "metadata[skandi_wallet]": owner },
+      idempotencyKey: `skandi-wallet-v1-${owner}`
+    });
+  } else return "";
+  if (customer.deleted || customer.metadata?.skandi_wallet !== owner) throw walletUnavailable();
+  return assertStripeId(customer.id, "cus_", "wallet");
+}
+
+export async function openTravelWalletPortal(memberId, returnUrl) {
+  try {
+    const configuration = await travelWalletConfig();
+    if (!configuration) throw walletUnavailable();
+    const customer = await travelCustomer(memberId, true);
+    const session = await stripeRequest("/v1/billing_portal/sessions", {
+      method: "POST", form: { customer, configuration, return_url: returnUrl }
+    });
+    if (session.customer !== customer || session.configuration !== configuration ||
+        !/^https:\/\/billing\.stripe\.com\/p\/session[/?]/.test(session.url)) throw walletUnavailable();
+    return { url: session.url };
+  } catch (_) { throw walletUnavailable(); }
+}
+
+// Called only on a server-prepared, member-owned payment. Wallet setup is
+// opt-in via My Wallet. Never create a second intent or change its amount.
+export async function withTravelWallet(context, cart, prepared) {
+  const payment = prepared?.payment;
+  if (!context?.memberId || context.guestHash || !payment?.paymentIntentId ||
+      payment.status !== "requires_payment_method") return prepared;
+  if (cart?.member_id !== context.memberId || !cart.cart_id || !payment.clientSecret) throw walletUnavailable();
+  let contextMismatch = false;
+  try {
+    if (!await travelWalletConfig()) return prepared;
+    const customer = await travelCustomer(context.memberId, false);
+    if (!customer) return prepared;
+    const intent = await retrieveStripePaymentIntent(payment.paymentIntentId);
+    const metadata = intent.metadata || {};
+    if (intent.id !== payment.paymentIntentId || intent.client_secret !== payment.clientSecret ||
+        intent.status !== "requires_payment_method" ||
+        (metadata.cart_id || metadata.idempotency_context) !== cart.cart_id ||
+        (metadata.idempotency_context && metadata.idempotency_context !== cart.cart_id) ||
+        (intent.customer && intent.customer !== customer)) {
+      contextMismatch = true;
+      throw walletUnavailable();
+    }
+    const session = await stripeRequest("/v1/customer_sessions", {
+      method: "POST", form: {
+        customer,
+        "components[payment_element][enabled]": "true",
+        "components[payment_element][features][payment_method_redisplay]": "enabled",
+        "components[payment_element][features][payment_method_save]": "enabled",
+        "components[payment_element][features][payment_method_save_usage]": "on_session"
+      }
+    });
+    if (session.customer !== customer || !session.client_secret) throw walletUnavailable();
+    if (!intent.customer) {
+      const attached = await stripeRequest(`/v1/payment_intents/${intent.id}`, {
+        method: "POST", form: { customer }, idempotencyKey: `wallet-bind-${intent.id}-${customer}`
+      });
+      if (attached.id !== intent.id || attached.customer !== customer ||
+          attached.client_secret !== payment.clientSecret || attached.status !== intent.status) {
+        contextMismatch = true;
+        throw walletUnavailable();
+      }
+    }
+    // Browser-only session credential. Never put this in the cart, metadata or logs.
+    return { ...prepared, payment: { ...payment, customerSessionClientSecret: session.client_secret } };
+  } catch (_) {
+    // A verified mismatch invalidates this checkout. A missing optional provider
+    // service can still fall back to the already authorized single-use flow.
+    if (contextMismatch) throw walletUnavailable();
+    return { ...prepared, payment: { ...payment, walletUnavailable: true } };
   }
 }

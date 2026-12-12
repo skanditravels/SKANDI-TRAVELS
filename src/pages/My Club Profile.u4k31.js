@@ -2,6 +2,7 @@
 // B-011.31 / V12.2 — SKANDI customer My Profile + SKANDI Club page controller.
 // V12.2 adds branded Wix email preference controls without changing the embed contract.
 
+import wixSiteFrontend from "wix-site-frontend";
 import wixLocationFrontend from "wix-location-frontend";
 import { getCustomerSupportBootstrap, listCustomerSupportCases, getCustomerSupportCase, addCustomerSupportMessage, createCustomerSupportCase } from "backend/SKANDI_CORE/customerSupport.web";
 import { getCustomerEmailPreferences, updateCustomerEmailPreferences } from "backend/SKANDI_CORE/customerSession.web";
@@ -9,6 +10,7 @@ import { authentication } from "wix-members-frontend";
 import { isSafeInternalRoute } from "public/siteMap";
 import {
   getCustomerProfileBootstrap,
+  openCustomerTravelWallet,
   getCustomerClubRewards,
   updateCustomerProfile,
   saveCustomerTraveler,
@@ -36,7 +38,7 @@ import {
 const HTML_SOURCE = "SKANDI_MY_PROFILE";
 const DOCUMENT_SOURCE = "SKANDI_CUSTOMER_DOCUMENT_CENTER";
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
-const VERSION = "V12.2-MY-PROFILE-EMAIL-PREFERENCES-2026.10.29";
+const VERSION = "MY-SKANDI-2026.12.12";
 const BOOTSTRAP_CACHE_MS = 5000;
 const BOOTSTRAP_TIMEOUT_MS = 22000;
 const STARTUP_BOOTSTRAP_DELAY_MS = 250;
@@ -112,7 +114,7 @@ async function withTimeout(promise, timeoutMs, code, message) {
 const VALID_PAGES = Object.freeze({
   home: new Set(["overview"]),
   club: new Set(["overview", "activity", "rewards", "program"]),
-  trips: new Set(["upcoming", "past", "drafts", "detail"]),
+  trips: new Set(["upcoming", "past", "drafts", "detail", "documents"]),
   profile: new Set(["details", "travelers", "wallet", "saved"]),
   account: new Set(["notifications", "settings"]),
   support: new Set(["cases", "new"])
@@ -123,10 +125,11 @@ const LEGACY_TABS = Object.freeze({
   club: ["club", "overview"],
   trips: ["trips", "upcoming"],
   orders: ["trips", "drafts"],
-  documents: ["trips", "upcoming"],
+  documents: ["trips", "documents"],
   travelers: ["profile", "travelers"],
   wallet: ["profile", "wallet"],
   saved: ["profile", "saved"],
+  favourites: ["profile", "saved"],
   notifications: ["account", "notifications"],
   settings: ["account", "settings"],
   support: ["support", "cases"]
@@ -153,6 +156,7 @@ function resolvePage() {
 function legacyTab(section, view) {
   if (section === "home") return "overview";
   if (section === "support") return "support";
+  if (section === "trips" && view === "documents") return "documents";
   if (section === "trips" && view === "drafts") return "orders";
   if (section === "trips") return "trips";
   if (section === "profile" && view === "travelers") return "travelers";
@@ -201,9 +205,35 @@ async function loadBootstrap(tab, { force = false } = {}) {
   }
 }
 
+// Wix owns private app URLs. Resolve a single published app page per action.
+// Never accept a URL from the embedded account or construct a member slug.
+function memberDestinations() {
+  const targets = {};
+  const names = {
+    settings: ["account settings", "my account", "settings"],
+    wallet: ["my wallet", "stored payment method", "stored payment methods", "saved payment methods"],
+    addresses: ["my addresses"],
+    orders: ["my orders"]
+  };
+  try {
+    const pages = wixSiteFrontend.getSiteStructure().pages;
+    for (const [action, titles] of Object.entries(names)) {
+      const matches = pages.filter(page => page.applicationId &&
+        titles.includes(String(page.name || "").trim().toLowerCase()) &&
+        /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?$/i.test(page.url) &&
+        !/^\/(?:riaintra|my-profile)(?:\/|$)/i.test(page.url));
+      if (matches.length === 1) targets[action] = matches[0].url;
+    }
+  } catch (_) { /* Some Studio versions expose only the member container. */ }
+  return targets;
+}
+
+let openingWallet = false;
+
 function shapeBootstrap(data, page, tab) {
   return {
     ...data,
+    memberActions: Object.keys(memberDestinations()),
     requestedTab: tab,
     requestedSection: page.section,
     requestedView: page.view,
@@ -380,6 +410,31 @@ async function run(type, payload = {}) {
           post("MY_PROFILE_URL_SYNC_ERROR", { code: "MY_PROFILE_QUERY_SYNC_FAILED" });
         }
         return;
+      }
+      case "MY_PROFILE_MEMBER_ACTION": {
+        const targets = memberDestinations();
+        if (payload.action === "reset") {
+          await authentication.promptForgotPassword();
+        } else if (payload.action === "travelWallet") {
+          if (openingWallet) throw new Error("A wallet request is already in progress.");
+          openingWallet = true;
+          try {
+            const { url } = await openCustomerTravelWallet();
+            const target = new URL(url);
+            if (target.origin !== "https://billing.stripe.com" || target.username || target.password ||
+              !/^\/p\/session(?:\/|$)/.test(target.pathname)) throw new Error("Wallet unavailable.");
+            wixLocationFrontend.to(target.href);
+          } catch (_) {
+            throw new Error("The travel wallet could not be opened.");
+          } finally { openingWallet = false; }
+        } else {
+          if (typeof payload.action !== "string" || !Object.hasOwn(targets, payload.action)) {
+            throw new Error("This member page is unavailable.");
+          }
+          wixLocationFrontend.to(targets[payload.action]);
+        }
+        result = { ok: true };
+        break;
       }
       case "MY_PROFILE_NAVIGATE": {
         const path = safePath(payload.path);
