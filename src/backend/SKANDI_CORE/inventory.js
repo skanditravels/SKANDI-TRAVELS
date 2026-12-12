@@ -541,7 +541,7 @@ export async function getInventoryBootstrapCore(input={}){
     "created_at","updated_at"
   ].join(",");
 
-  const [canonical,sources,catalog,airlinesRaw,aircraftRaw,dated,flight,classes,schedule,nesting,languages,manufacturerRows,geographyRows]=await Promise.all([
+  const [canonical,sources,catalog,airlinesRaw,aircraftRaw,dated,flight,classes,schedule,nesting,languages,manufacturerRows,geographyRows,airportTimezoneRows]=await Promise.all([
     selectAllPaged("inventory_canonical_entities_v",{
       select:canonicalBootstrapSelect,
       order:"entity_type.asc,sort_priority.asc,id.asc",limit:"3000"
@@ -563,18 +563,20 @@ export async function getInventoryBootstrapCore(input={}){
     selectAllPaged("inventory_nesting_controls",{select:"*",order:"departure_date.desc,flight_number.asc,class_code.asc,id.asc",limit:"1600"}),
     supportedLanguages(),
     selectAllPaged("inventory_master_entities",{select:"id,manufacturer_type:details->>manufacturerType",entity_type:"eq.MANUFACTURER",order:"id.asc",limit:"250"}),
-    selectAllPaged("inventory_master_entities",{select:"id,currency:details->>currency,timezone:details->>timezone,inheritance:details->geographyInheritance",entity_type:"in.("+GEOGRAPHY_LEVELS.join(",")+")",order:"id.asc",limit:"1000"})
+    selectAllPaged("inventory_master_entities",{select:"id,currency:details->>currency,timezone:details->>timezone,inheritance:details->geographyInheritance",entity_type:"in.("+GEOGRAPHY_LEVELS.join(",")+")",order:"id.asc",limit:"1000"}),
+    selectAllPaged("travel_info_airports",{select:"ID,timezone",order:"ID.asc",limit:"3000"})
   ]);
   const manufacturerTypes=new Map(manufacturerRows.map(row=>[row.id,row.manufacturer_type]));
   const geographyFacts=new Map(geographyRows.map(row=>[row.id,{currency:row.currency||"",timezone:row.timezone||"",geographyInheritance:array(row.inheritance)}]));
-  const records=canonical.map(normalizeCanonical).map(row=>row.entityType==="MANUFACTURER"?{...row,manufacturerType:manufacturerTypes.get(row.id)||""}:geographyFacts.has(row.id)?{...row,details:geographyFacts.get(row.id)}:row);
+  const airportTimezones=new Map(airportTimezoneRows.map(row=>[String(row.ID),row.timezone||""]));
+  const records=canonical.map(normalizeCanonical).map(row=>row.entityType==="AIRPORT"?{...row,details:{timezone:airportTimezones.get(row.id)||""}}:row.entityType==="MANUFACTURER"?{...row,manufacturerType:manufacturerTypes.get(row.id)||""}:geographyFacts.has(row.id)?{...row,details:geographyFacts.get(row.id)}:row);
   const byType={};
   for(const r of records) byType[r.entityType]=(byType[r.entityType]||0)+1;
 
   const cabinRows=await selectAllPaged("travel_info_aircraft_cabins",{select:"id,aircraft_id,cabin_code,cabin_name,seat_count,active",active:"eq.true",order:"aircraft_id.asc,id.asc",limit:"3000"});
   const sums=new Map();
   for(const c of cabinRows) sums.set(clean(c.aircraft_id,80),(sums.get(clean(c.aircraft_id,80))||0)+(nullableNumber(c.seat_count,{integer:true})||0));
-  const mismatches=aircraftRaw.filter(a=>a.active!==false && (nullableNumber(a.total_seats,{integer:true})||0)!==(sums.get(clean(a.id,80))||0)).length;
+  const mismatches=aircraftRaw.filter(a=>a.active!==false&&!reconcileAircraftSeats(a,cabinRows.filter(c=>c.aircraft_id===a.id)).reconciled).length;
 
   return{
     ok:true,source:"SKANDI_INVENTORY_CORE",version:INVENTORY_CORE_VERSION,
@@ -1051,7 +1053,7 @@ async function publicationDefaults(record,bundle,existingMedia){
 
 // Phase 06: flight definitions are reference data, never live capacity.
 function validateFlightDefinition(details={},previous={}){
-  const d=details, old=previous, keys=["airlineId","flightNumber","originAirportId","destinationAirportId","departureTime","arrivalTime","arrivalDayOffset","operatingDays","effectiveDate","discontinueDate","equipment"];
+  const d=details, old=previous, keys=["airlineId","flightNumber","originAirportId","destinationAirportId","departureTime","arrivalTime","arrivalDayOffset","operatingDays","effectiveDate","discontinueDate","equipment","codeshares"];
   if(!keys.some(k=>JSON.stringify(d[k]??null)!==JSON.stringify(old[k]??null)))return;
   if(d.originAirportId&&d.originAirportId===d.destinationAirportId)throw new Error("Departure and arrival airports must differ.");
   if(d.flightNumber&&!/^([A-Z0-9]{2,3} *)?[0-9]{1,4}[A-Z]?$/i.test(d.flightNumber))throw new Error("Enter a valid flight number.");
@@ -1060,12 +1062,17 @@ function validateFlightDefinition(details={},previous={}){
   for(const k of ["effectiveDate","discontinueDate"])if(d[k]&&(!/^\d{4}-\d{2}-\d{2}$/.test(d[k])||!Number.isFinite(Date.parse(d[k]))||new Date(d[k]).toISOString().slice(0,10)!==d[k]))throw new Error("Enter valid schedule dates.");
   if(d.effectiveDate&&d.discontinueDate&&d.discontinueDate<d.effectiveDate)throw new Error("Schedule end date must not precede the start date.");
   if(d.operatingDays!=null&&(!Array.isArray(d.operatingDays)||new Set(d.operatingDays).size!==d.operatingDays.length||d.operatingDays.some(x=>!["MON","TUE","WED","THU","FRI","SAT","SUN"].includes(x))))throw new Error("Select valid operating weekdays.");
+  if(d.codeshares!=null){
+    if(!Array.isArray(d.codeshares))throw new Error("Enter codeshares as linked marketing flights.");
+    const seen=new Set();for(const row of d.codeshares){if(!row?.airlineId||row.airlineId===d.airlineId||!/^([A-Z0-9]{2,3} *)?[0-9]{1,4}[A-Z]?$/i.test(row.flightNumber||""))throw new Error("Choose a different marketing airline and enter its flight number.");const key=row.airlineId+":"+String(row.flightNumber).replace(/ /g,"").toUpperCase();if(seen.has(key))throw new Error("Duplicate codeshare flight.");seen.add(key);}
+  }
 }
 function validateCabinLayout(layout={},previous={},seatCount=null){
   if(JSON.stringify(layout??null)===JSON.stringify(previous??null))return;
   if(!layout||typeof layout!=="object"||Array.isArray(layout))throw new Error("Invalid cabin layout.");
   for(const key of ["firstRow","lastRow"])if(layout[key]!=null&&layout[key]!==""&&(!Number.isSafeInteger(layout[key])||layout[key]<1||layout[key]>999))throw new Error("Cabin row numbers must be positive whole numbers.");
   if(layout.firstRow!=null&&layout.lastRow!=null&&layout.firstRow>layout.lastRow)throw new Error("Cabin row range is reversed.");
+  if(layout.seatType&&!["STANDARD","RECLINER","ANGLE_FLAT","LIE_FLAT","SUITE"].includes(layout.seatType))throw new Error("Choose a valid seat type.");
   if(layout.seatPattern&&!/^[1-9][0-9]?(?:-[1-9][0-9]?)*$/.test(layout.seatPattern))throw new Error("Use a seat pattern such as 3-3 or 2-4-2.");
   if(layout.seatPattern&&layout.firstRow&&layout.lastRow&&seatCount!=null&&seatCount>(layout.lastRow-layout.firstRow+1)*layout.seatPattern.split("-").reduce((n,x)=>n+Number(x),0))throw new Error("Seat count exceeds the maximum positions in this cabin layout.");
   for(const key of ["pitchCm","widthCm","reclineDegrees"])if(layout[key]!=null&&layout[key]!==""&&(!Number.isFinite(layout[key])||layout[key]<=0||layout[key]>(key==="reclineDegrees"?180:500)))throw new Error("Enter valid cabin seat measurements.");
@@ -1776,6 +1783,15 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
         const ref=await resolveCanonicalReference(d[key],[kind]);
         if(!ref||ref.id!==d[key]||ref.active===false||ref.status==="ARCHIVED")throw new Error("Choose an active "+kind.toLowerCase()+" reference.");
       }
+    }
+    if(d.equipment&&(d.equipment!==old.equipment||d.airlineId!==old.airlineId)){
+      const airline=await resolveCanonicalReference(d.airlineId,["AIRLINE"]);
+      const configs=airline?await select("travel_info_aircraft",{select:"id",airline_id:qeq(airline.sourceId||airline.id),aircraft_code:qeq(d.equipment),active:"eq.true",limit:"1"}):[];
+      if(!configs.length)throw new Error("Choose an active equipment configuration belonging to the operating airline.");
+    }
+    if(JSON.stringify(d.codeshares??null)!==JSON.stringify(old.codeshares??null))for(const row of array(d.codeshares)){
+      const ref=await resolveCanonicalReference(row.airlineId,["AIRLINE"]);
+      if(!ref||ref.id!==row.airlineId||ref.active===false||ref.status==="ARCHIVED")throw new Error("Choose an active marketing airline.");
     }
   }
   if(type==="AIRPORT"){
@@ -3489,7 +3505,7 @@ export async function getInventoryQualityCore(){
   const languageReadiness=inventoryLanguageReadiness(publishedLocalized.map(normalizeCanonical),languages);
   const sums=new Map(),counts=new Map();
   for(const c of cabins){const id=clean(c.aircraft_id,80);sums.set(id,(sums.get(id)||0)+(nullableNumber(c.seat_count,{integer:true})||0));counts.set(id,(counts.get(id)||0)+1)}
-  const mismatch=aircraft.filter(a=>(nullableNumber(a.total_seats,{integer:true})||0)!==(sums.get(clean(a.id,80))||0));
+  const mismatch=aircraft.filter(a=>!reconcileAircraftSeats(a,cabins.filter(c=>c.aircraft_id===a.id)).reconciled);
   const noCabins=aircraft.filter(a=>!counts.get(clean(a.id,80)));
   const noViews=aircraft.filter(a=>!views.some(v=>clean(v.aircraft_id,80)===clean(a.id,80)));
   const canonicalRecords=canonical.map(normalizeCanonical);
@@ -3543,7 +3559,7 @@ export async function getInventoryQualityCore(){
     issues:{
       publicationBlockers,verificationRequired,expiredVerification,conflictingVerification,catalogMismatches,missingParents,missingTransferDepartures,terminalAssignmentsMissing,
       supplierDiscrepancies,supplierContractReview,hotelDistributionGaps,fleetReview,transferMeetingPoints,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
-      cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0})),
+      cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0,missingCabinCounts:reconcileAircraftSeats(a,cabins.filter(c=>c.aircraft_id===a.id)).missing})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       aircraftWithoutViews:noViews.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
       publicRecordsWithoutMedia:publicNoMedia.map(r=>({...findings(r),section:r.entityType==="HOTEL"?"CMS":"media",fieldPath:"media",issue:"Published record has no active image"}))
