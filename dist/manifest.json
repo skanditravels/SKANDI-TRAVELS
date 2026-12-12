@@ -2644,8 +2644,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "dab59e5dd82e4f535bc7cf39028c4c875b7c7f598f5abf3a1bbd6aebfc586e3d",
-      "bytes": 717860
+      "sha256": "83bf082fe89e982a5f5d81023da389aae86f58f0cb8194c9958c319afcdefe11",
+      "bytes": 726453
     },
     {
       "key": "uniformCenter",
