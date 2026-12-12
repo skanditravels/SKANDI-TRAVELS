@@ -691,7 +691,8 @@ function supplierSpecificFields(record){
 }
 function supplierFieldSet(record,baseFields){
  const specific=supplierSpecificFields(record);
- const fields=[...baseFields,...specific,...(isDistributionProvider(record)?DISTRIBUTION_PROVIDER_FIELDS:[])];
+ const apiAgreement=isDistributionProvider(record)||record.details?.integrationMethod==="API"||record.details?.apiProvider===true;
+ const fields=[...baseFields,...specific,...(apiAgreement?DISTRIBUTION_PROVIDER_FIELDS:DISTRIBUTION_PROVIDER_FIELDS.filter(field=>{const v=getPath(record,field.path);return v!=null&&v!==""&&v!==false&&(!Array.isArray(v)||v.length>0)}))];
  const provider=["DUFFEL","TIQETS"].includes(String(record.code||"").toUpperCase());
  return [...new Map(fields.map(f=>[f.path,f])).values()].map(f=>provider&&SUPPLIER_PROTECTED_FIELDS.has(f.path.split(".").at(-1))?{...f,readOnly:true,help:"Saved agreement metadata; current runtime capability is shown in the registered integration panel."}:f);
 }
@@ -1163,6 +1164,7 @@ const INVENTORY_FIELD_CONDITIONS={
 };
 function showInventoryField(record,path,reviewField){
   const value=getPath(record,path);
+  if(record.entityType==="SUPPLIER"&&["details.contactName","details.contactEmail","details.phone"].includes(path)&&Array.isArray(record.details?.departmentContacts)&&record.details.departmentContacts.length&&path!==reviewField&&!value)return false;
   if(isDistributionProvider(record)&&["details.apiEnvironment","details.apiAccessLevel","details.documentationUrl"].includes(path)&&path!==reviewField&&record.details?.apiProvider!==true&&record.details?.integrationMethod!=="API"&&!value)return false;
   if(isDistributionProvider(record)&&path==="details.partnerSitebrand"&&path!==reviewField&&record.details?.distributionMode!=="AFFILIATE_REDIRECT"&&!value)return false;
   const condition=INVENTORY_FIELD_CONDITIONS[path];
@@ -2291,7 +2293,7 @@ function RecordEditor({bundle,languages,records,categoryCapabilities={},activati
   const distributor=isDistributionProvider(rec);
   const capabilities=recordCapabilities(rec,categoryCapabilities);
   const activationAvailable=Boolean(categoryCapabilities[rec.entityType])&&!capabilities.content;
-  const requirements=capabilities.content?publicationRequirements[rec.entityType]||[]:activationRequirements[rec.entityType]||[];
+  const requirements=capabilities.content?publicationRequirements[rec.entityType]||[]:[...(activationRequirements[rec.entityType]||[]),...(rec.entityType==="SUPPLIER"&&Array.isArray(rec.details?.supplierCompliance)&&rec.details.supplierCompliance.some(row=>row?.required===true)?[["details.supplierCompliance"]]:[])];
   const refs=records||[];
   const update=(path,value)=>setDraft(d=>{const n=clone(d);setPath(n.record,path,value);return n});
   const localized=useMemo(()=>{const a=(draft.localizedContent||[]).map(normalizeLocalized);for(const l of languages||[])if(!a.some(x=>x.language===l))a.push(normalizeLocalized({language:l}));return a},[draft.localizedContent,languages]);
