@@ -5,6 +5,7 @@ import { currentMember } from 'wix-members-backend';
 import { restRequest } from 'backend/SKANDI_CORE/supabaseServer';
 import { getCustomerProfileBootstrapCore } from 'backend/SKANDI_CORE/customerProfile';
 import { inventoryCardImage } from 'public/inventoryMedia';
+import { inventoryDepartureInstant } from 'backend/SKANDI_CORE/inventorySales';
 import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from 'backend/SKANDI_CORE/tiqetsClient';
 
 const PUBLIC_VIEW = 'inventory_public_entities_v';
@@ -51,17 +52,29 @@ function categoryOf(raw, type) {
   if (/EXCURSION|DAY.?TRIP/.test(x) || type === 'GUIDED_TOUR') return 'daytrips';
   return 'activities';
 }
+// Only confirmed, positive local dates/prices are shown. Booking remains disabled.
 function publicSchedule(record) {
-  const adult = Number(record.adult_price ?? record.public_price);
-  const child = record.child_price === null || record.child_price === undefined ? null : Number(record.child_price);
+  const adult = Number(record.adult_price)>0?Number(record.adult_price):Number(record.public_price);
+  const child = Number(record.child_price)>0?Number(record.child_price):null;
   return {
     id: clean(record.id, 80), date: clean(record.service_date, 10), time: clean(record.start_time, 8).slice(0, 5),
     available: Number(record.available ?? 0), capacity: Number(record.capacity_total ?? 0),
     variant: clean(record.variant_name, 180), currency: clean(record.currency, 3).toUpperCase(),
-    adultPrice: Number.isFinite(adult) && adult >= 0 ? adult : null,
-    childPrice: Number.isFinite(child) && child >= 0 ? child : null,
+    adultPrice: Number.isFinite(adult) && adult > 0 ? adult : null,
+    childPrice: Number.isFinite(child) && child > 0 ? child : null,
     priceBasis: clean(record.price_basis, 50)
   };
+}
+function publicExperienceDeparture(row,entry,now=Date.now()){
+  const details=obj(entry.details),commercial=obj(entry.commercial);
+  if(row.entity_id!==entry.id||row.stop_sale||row.blackout||!["OPEN","AVAILABLE"].includes(clean(row.status).toUpperCase()))return false;
+  if(!Number.isSafeInteger(Number(row.available))||Number(row.available)<=0)return false;
+  const cutoff=Number(row.booking_cutoff_hours);
+  const currency=clean(row.currency,3).toUpperCase();
+  if(row.booking_cutoff_hours==null||row.booking_cutoff_hours===""||!Number.isSafeInteger(cutoff)||cutoff<0||! /^[A-Z]{3}$/.test(currency)||currency!==clean(commercial.currency,3).toUpperCase())return false;
+  if(clean(row.price_basis).toUpperCase()!=="PER_PERSON"||!(Number(row.public_price)>0))return false;
+  const start=inventoryDepartureInstant(row.service_date,row.start_time,row.payload?.proposalOrigin?.timezone||details.timezone);
+  return start!==null&&start>now+cutoff*3600000;
 }
 function publicExperience(entry, entities, schedule, lang) {
   const details = obj(entry.details), commercial = obj(entry.commercial), loc = localized(entry, lang);
@@ -69,10 +82,10 @@ function publicExperience(entry, entities, schedule, lang) {
   const dest = entities.find(x => x.id === destinationId) || entities.find(x => ['CITY','DESTINATION'].includes(x.entity_type) && arr(entry.relations).some(y => y.targetEntityId === x.id && ['CITY','DESTINATION'].includes(y.relationType)));
   const iso = clean(details.countryCode, 4).toUpperCase();
   const imageUrls = mediaOf(entry);
-  const minutes = Number(details.durationMinutes);
-  const price = Number(commercial.publicPrice);
+  const minutes = details.durationMinutes==null||details.durationMinutes===""?NaN:Number(details.durationMinutes);
+  const price = commercial.publicPrice==null||commercial.publicPrice===""?NaN:Number(commercial.publicPrice);
   const affiliate=entry.entity_type==='PARTNER_TICKET'&&(/^TIQ-[1-9][0-9]*$/.test(entry.code)||details.distributionMode==='AFFILIATE_REDIRECT');
-  const dateRows = arr(affiliate?[]:schedule).filter(x => x.entity_id === entry.id).map(publicSchedule).sort((a,b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+  const dateRows = arr(affiliate?[]:schedule).filter(x => publicExperienceDeparture(x,entry)).map(publicSchedule).sort((a,b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
   const category = categoryOf(details.category, entry.entity_type);
   return {
     id: clean(entry.id, 80), publicId: clean(entry.public_id, 200), slug: clean(entry.slug, 240),
@@ -88,15 +101,15 @@ function publicExperience(entry, entities, schedule, lang) {
     importantInformation: clean(loc.importantInformation || loc.important_information || '', 5000),
     meetingPoint: clean(details.meetingPoint || details.meetingPointAddress || details.meetingLocation || '', 2000),
     accessibility: clean(details.accessibility || '', 4000), cancellation: clean(details.cancellationPolicy || '', 3000),
-    childPolicy: clean(details.childPolicy || '', 2000), minimumAge: Number.isFinite(Number(details.minimumAge)) ? Number(details.minimumAge) : null,
+    childPolicy: clean(details.childPolicy || '', 2000), minimumAge: details.minimumAge!=null&&details.minimumAge!==''&&Number.isFinite(Number(details.minimumAge)) ? Number(details.minimumAge) : null,
     image: inventoryCardImage(entry.media) || imageUrls[0] || '', images: imageUrls,
-    duration: Number.isFinite(minutes) && minutes > 0 ? `${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)} h` : ''}${minutes % 60 ? ` ${minutes % 60} min` : ''}`.trim() : '',
-    durationCode: Number.isFinite(minutes) ? minutes <= 180 ? 'short' : minutes <= 300 ? 'half' : minutes <= 720 ? 'full' : 'multi' : '',
-    durationMinutes: Number.isFinite(minutes) ? minutes : null,
+    duration: Number.isFinite(minutes) && minutes > 0 ? `${Math.floor(minutes / 60) ? `${Math.floor(minutes / 60)} h` : ''}${minutes % 60 ? ` ${minutes % 60} min` : ''}`.trim() : typeof details.duration==='string'?clean(details.duration,200):'',
+    durationCode: Number.isFinite(minutes)&&minutes>0 ? minutes <= 180 ? 'short' : minutes <= 300 ? 'half' : minutes <= 720 ? 'full' : 'multi' : '',
+    durationMinutes: Number.isFinite(minutes)&&minutes>0 ? minutes : null,
     languages: arr(details.languages).map(x => { const value = clean(x, 60).toUpperCase(); return ({ ENGLISH:'EN', SWEDISH:'SV', NORWEGIAN:'NO', DANISH:'DA' })[value] || value; }),
     rating: null, reviews: null, freeCancellation: details.freeCancellation === true, pickup: details.hotelPickup === true,
     instant: details.instantConfirmation === true, accessible: details.wheelchairAccessible === true,
-    price: !affiliate && Number.isFinite(price) && price >= 0 ? price : null,
+    price: !affiliate && Number.isFinite(price) && price > 0 ? price : null,
     currency: /^[A-Z]{3}$/.test(clean(commercial.currency, 3).toUpperCase()) ? clean(commercial.currency, 3).toUpperCase() : '',
     priceBasis: clean(commercial.priceBasis, 50), availability: dateRows, bookableOnline: false, distributionMode:affiliate?'AFFILIATE_REDIRECT':'LOCAL',
     source: 'SKANDI_INVENTORY_V12', live: true
@@ -112,11 +125,11 @@ async function catalog(lang = 'EN') {
   const inventory = all.filter(x => TYPES.has(x.entity_type));
   const ids = inventory.map(x => x.id).filter(isUuid);
   const future = ids.length ? await select(DATED_TABLE, {
-    select: 'id,entity_id,service_date,start_time,available,capacity_total,stop_sale,blackout,status,public_price,adult_price,child_price,currency,price_basis,variant_name',
-    entity_id: `in.(${ids.join(',')})`, service_date: `gte.${today()}`,
+    select: 'id,entity_id,service_date,start_time,available,capacity_total,stop_sale,blackout,status,public_price,adult_price,child_price,currency,price_basis,variant_name,booking_cutoff_hours,payload',
+    entity_id: `in.(${ids.join(',')})`, service_date: `gte.${new Date(Date.now()-86400000).toISOString().slice(0,10)}`,
     order: 'service_date.asc,start_time.asc', limit: '1200'
   }) : [];
-  const validDates = future.filter(x => !x.stop_sale && !x.blackout && !['CLOSED','CANCELLED','SUSPENDED','ARCHIVED','STOP_SALE'].includes(clean(x.status).toUpperCase()) && Number(x.available) > 0);
+  const validDates = future.filter(x => !x.stop_sale && !x.blackout && ['OPEN','AVAILABLE'].includes(clean(x.status).toUpperCase()) && Number(x.available) > 0);
   const experiences = inventory.map(x => publicExperience(x, all, validDates, lang));
   const counts = new Map(); for (const x of experiences) { const key=x.destinationId; if(key) counts.set(key,(counts.get(key)||0)+1); }
   const destinations = all.filter(x => ['CITY','DESTINATION','AREA'].includes(x.entity_type)).map(x => ({
