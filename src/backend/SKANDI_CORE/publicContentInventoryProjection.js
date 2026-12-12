@@ -11,7 +11,7 @@
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand, brandfetchLogoUrl } from "public/inventoryMedia";
-import { airportServiceDetails, publicTerminalAirlines } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { airportServiceDetails, publicTerminalAirlines, projectAirportServiceRows } from "backend/SKANDI_CORE/inventoryTravelGuide";
 
 const ACTIVE = "eq.true";
 const PUBLISHED = "eq.PUBLISHED";
@@ -260,7 +260,7 @@ function projectAirline(item = {}, row = {}, language = "EN", relations = []) {
     heroImage: clean(first(hero, item.heroImage), 3000),
     checkInDeadline: structured(canonical(d, "checkIn", d.checkInDeadline, item.checkInDeadline), ""),
     boarding: structured(canonical(d, "boarding", item.boarding), ""),
-    lounges: structured(canonical(d, "lounges", item.lounges), []),
+    lounges: projectAirportServiceRows(structured(canonical(d, "lounges", item.lounges), []),airlines,"lounge"),
     cabins: structured(canonical(d, "cabinsJson", item.cabins), []),
     sections: sections && typeof sections === "object" ? sections : {},
     seo:obj(row.seo),slug:clean(row.slug,240),
@@ -321,7 +321,7 @@ export async function applyInventoryAuthorityToBaggageCore(payload){
   return {...payload,airlines:projectAirlineDirectory(payload.airlines,airlines)};
 }
 
-function projectAirport(item = {}, row = {}) {
+function projectAirport(item = {}, row = {}, hotels=[], airlines=[]) {
   const d = airportServiceDetails(structured(row.inventory_details, {}));
   const sections = canonicalSections(d);
   const hero = mediaUrl(row, ["HERO", "PRIMARY", "CARD"]);
@@ -371,8 +371,10 @@ function projectAirport(item = {}, row = {}) {
     lounges: structured(canonical(d, "lounges", item.lounges), []),
     terminals: structured(canonical(d, "terminalsJson", item.terminals), []),
     transport: structured(canonical(d, "transportJson", item.transport), []),
-    airportHotels: structured(canonical(d, "airportHotels", item.airportHotels), []),
-    foodDrinks: structured(canonical(d, "foodDrinksJson", item.foodDrinks), []),
+    airportHotels: projectAirportServiceRows(structured(canonical(d, "airportHotels", item.airportHotels), []),hotels,"hotel"),
+    foodDrinks: projectAirportServiceRows(structured(canonical(d, "foodDrinksJson", item.foodDrinks), [])),
+    shops: projectAirportServiceRows(structured(canonical(d, "shopsJson", []), [])),
+    amenities: projectAirportServiceRows(structured(canonical(d, "amenitiesJson", []), [])),
     lostFound: structured(canonical(d, "lostFoundJson", item.lostFound), {}),
     destinationsServing: structured(canonical(d, "destinationsServing", item.destinationsServing), []),
     timezone: publicText(canonical(d, "timezone", item.timezone), 160),
@@ -619,7 +621,7 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
     airlines,
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
-      return row ? {...projectAirport(item, row),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:coverage.available} : item;
+      return row ? {...projectAirport(item, row,masters.hotels,terminalCarriers),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:coverage.available} : item;
     }),
     hotels: masters.hotels.map(hotel=>({...hotel,skandiTransfers:coverage.byHotel.get(hotel.id)||[],skandiTransferDiscoveryAvailable:coverage.available})),
     transfers: masters.transfers,
