@@ -3947,8 +3947,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
       "receiverFile": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
-      "sha256": "138aa097a7151cf35a858597277f98f1d4ba100501ff4b7b4008f96d6dca47e6",
-      "bytes": 175265
+      "sha256": "33d6aab65e2d69693e9db9fd049f671e964780825bdddf4b79d339865c6b6dec",
+      "bytes": 175457
     },
     {
       "key": "myProfile",
@@ -4036,6 +4036,7 @@
         "MY_PROFILE_LINK_BOOKING",
         "MY_PROFILE_LOGOUT",
         "MY_PROFILE_MARK_NOTIFICATION_READ",
+        "MY_PROFILE_MEMBER_ACTION",
         "MY_PROFILE_NAVIGATE",
         "MY_PROFILE_QUERY_SYNC_FAILED",
         "MY_PROFILE_QUERY_UPDATE",
@@ -4064,8 +4065,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
       "receiverFile": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
-      "sha256": "5cb38f0765d2d2c8de47cb637e10e366cd3fe689e13e795f31bae5dceb9b0de2",
-      "bytes": 721385
+      "sha256": "3cc4f6ed05e110460b8f57d3e23917d25bd103f917611b69fdc445a6f7c7e44f",
+      "bytes": 753730
     },
     {
       "key": "myTrips",
