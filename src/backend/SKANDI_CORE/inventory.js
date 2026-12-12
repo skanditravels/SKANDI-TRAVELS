@@ -3587,23 +3587,42 @@ export async function getInventoryAuditCore(input={}){
     message:r.message,agentName:r.created_by_name,payload:object(r.payload)
   }))};
 }
-// Read-only readiness check: a future dated row is necessary, not sufficient,
- // for selling a transfer. Never infer live eligibility for a particular trip.
-async function transferDepartureReadiness(records,today){
-  const transfers=records.filter(r=>r.entityType==="TRANSFER"&&r.active&&r.customerVisible&&r.status==="PUBLISHED"&&r.operations?.bookingAvailable===true&&r.operations?.requestOnly!==true&&["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(r.source));
-  const ids=transfers.map(r=>r.id).filter(isUuid);
-  const counts=new Map(),openCounts=new Map();
-  for(let start=0;start<ids.length;start+=50){
-    const batch=ids.slice(start,start+50);
-    const rows=await selectAllPaged("inventory_dated_inventory",{select:"entity_id,service_date,start_time,status,available,stop_sale,blackout,public_price,price_basis,currency",entity_id:`in.(${batch.join(",")})`,service_date:`gte.${today}`,order:"entity_id.asc,service_date.asc,id.asc",limit:"20000"});
-    if(rows.length>=20000)throw Error("Transfer departure readiness exceeds the current read limit.");
-    for(const row of rows){
-      const id=String(row.entity_id);
-      counts.set(id,(counts.get(id)||0)+1);
-      if(row.stop_sale!==true&&row.blackout!==true&&["OPEN","AVAILABLE"].includes(upper(row.status,40))&&Number(row.available)>0&&Number(row.public_price)>0&&row.start_time&&upper(row.price_basis,80)==="PER_PERSON_ONE_WAY"&&/^[A-Z]{3}$/.test(row.currency||""))openCounts.set(id,(openCounts.get(id)||0)+1);
+// Phase 10: inspect saved stock and the existing ALTEA release predicate.
+// This read-only scan never opens sales or evaluates a live supplier quote.
+async function inventoryRevenueQuality(records,instant=Date.now()){
+  const from=new Date(instant-86400000).toISOString().slice(0,10);
+  const rows=await selectAllPaged("inventory_dated_inventory",{select:"id,entity_id,inventory_type,service_date,start_time,status,available,capacity_total,held,sold,overbooking_limit,waitlist_limit,stop_sale,blackout,public_price,adult_price,child_price,infant_price,currency,price_basis,booking_cutoff_hours,payload",service_date:"gte."+from,order:"service_date.asc,id.asc",limit:"20000"},20000,true);
+  if(rows.length>=20000)throw Error("Revenue quality review exceeds the current dated inventory scan limit.");
+  const byId=new Map(records.map(r=>[r.id,r])),byProduct=new Map(),commercialReadiness=[],missingTransferDepartures=[],datedIntegrity=[];
+  const finding=(r,issue,section="operations",fieldPath="operations.bookingAvailable")=>({id:r.id,type:r.entityType,code:r.code,name:r.name,issue,section,fieldPath});
+  for(const row of rows){
+    const record=byId.get(row.entity_id);
+    if(!record)continue; // canonical scan must be complete; no speculative target link.
+    const list=byProduct.get(record.id)||[];list.push(row);byProduct.set(record.id,list);
+    const add=message=>datedIntegrity.push({...finding(record,row.service_date+" · "+message,"dated","datedInventory"),datedId:row.id});
+    const values=[row.capacity_total,row.held,row.sold,row.overbooking_limit,row.available];
+    const valid=values.every(v=>v!==null&&v!==undefined&&v!==""&&Number.isSafeInteger(Number(v))&&Number(v)>=0);
+    if(!valid)add("Invalid capacity or reservation counter");
+    else if(Number(row.held)+Number(row.sold)>Number(row.capacity_total)+Number(row.overbooking_limit))add("Held and sold exceed capacity including overbooking");
+    if(row.inventory_type!==record.entityType)add("Dated category does not match the product definition");
+    if(row.stop_sale===true||row.blackout===true||!["OPEN","AVAILABLE"].includes(row.status))continue;
+    if(record.source==="TIQETS"||record.entityType==="CAR_RENTAL")add("Open local stock for a supplier-owned product requires reconciliation");
+    if(usesAlteaInventorySales(record.entityType)&&(Number(row.overbooking_limit)>0||Number(row.waitlist_limit)>0))add("Overbooking or waitlist is outside the current managed sale contract");
+  }
+  for(const record of records){
+    if(record.operations?.bookingAvailable!==true||record.operations?.requestOnly===true)continue;
+    if(!usesAlteaInventorySales(record.entityType)){
+      if(record.active&&record.status==="PUBLISHED")commercialReadiness.push(finding(record,"Saved booking flag requires review; this category has no managed ALTEA release contract."));
+      continue;
+    }
+    const departures=byProduct.get(record.id)||[],review=inventoryCommercialReleaseReadiness(record,departures,instant);
+    for(const issue of review.issues){
+      if(record.entityType==="TRANSFER"&&issue.section==="dated"){
+        missingTransferDepartures.push(finding(record,departures.length?"No future open one-way departure meets the current dated sale contract":"No dated departures in the review window","dated","datedInventory"));
+      }else commercialReadiness.push(finding(record,issue.issue,issue.section,issue.fieldPath));
     }
   }
-  return transfers.filter(r=>isUuid(r.id)&&!openCounts.get(r.id)).map(r=>({id:r.id,type:r.entityType,code:r.code,name:r.name,issue:counts.get(r.id)?"No future open one-way departure with dated price and capacity":"No dated departures from "+today+" (UTC)",section:"dated"}));
+  return {commercialReadiness,missingTransferDepartures,datedIntegrity,scope:{from,rows:rows.length,unmatchedRows:rows.filter(row=>!byId.has(row.entity_id)).length,records:records.length}};
 }
 // Report translation completeness against the existing field snapshots;
 // legacy/manual untracked copy is not automatically marked wrong.
@@ -3788,10 +3807,7 @@ export async function getInventoryQualityCore(){
     ?supplierInventoryDiscrepancies(record,canonical[index].provider_snapshot,canonical[index].provider_reviewed_at):[]);
   const fleet=syncHealth(airlines,aircraft);
   const findings=r=>({id:r.id,type:r.entityType,code:r.code,name:r.name});
-  // Transfer readiness must not depend on the existing general quality sample.
-  const transferRows=await selectAllPaged("inventory_canonical_entities_v",{select:"id,entity_type,code,name,status,active,customer_visible,source,operations",entity_type:"eq.TRANSFER",status:"eq.PUBLISHED",active:"eq.true",customer_visible:"eq.true",order:"id.asc",limit:"20000"});
-  if(transferRows.length>=20000)throw Error("Transfer quality scan exceeds the current read limit.");
-  const missingTransferDepartures=await transferDepartureReadiness(transferRows.map(normalizeCanonical),now().slice(0,10));
+  const revenue=await inventoryRevenueQuality(canonicalRecords);
   const verification=records.map(record=>inventoryVerificationFindings(record,fieldVerificationState(record,record.publication?.fieldVerification)));
   const verificationRequired=verification.flatMap(row=>row.required);
   const expiredVerification=verification.flatMap(row=>row.expired);
@@ -3827,10 +3843,10 @@ export async function getInventoryQualityCore(){
     issue:`Aircraft configuration missing for ${row.aircraftName} · ${row.aircraftCode}`
   }));
   return{
-    ok:true,generatedAt:now(),aircraftSync:fleet,languageReadiness:{totals:languageReadiness.totals,records:languageReadiness.records,noEnglish:languageReadiness.noEnglish.length,categories:languageReadiness.categories},
+    ok:true,generatedAt:now(),revenueScope:revenue.scope,aircraftSync:fleet,languageReadiness:{totals:languageReadiness.totals,records:languageReadiness.records,noEnglish:languageReadiness.noEnglish.length,categories:languageReadiness.categories},
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
-      publicationBlockers,verificationRequired,expiredVerification,conflictingVerification,catalogMismatches,missingParents,missingTransferDepartures,terminalAssignmentsMissing,
+      publicationBlockers,verificationRequired,expiredVerification,conflictingVerification,catalogMismatches,missingParents,missingTransferDepartures:revenue.missingTransferDepartures,commercialReadiness:revenue.commercialReadiness,datedIntegrity:revenue.datedIntegrity,terminalAssignmentsMissing,
       supplierDiscrepancies,supplierContractReview,hotelDistributionGaps,fleetReview,transferMeetingPoints,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0,missingCabinCounts:reconcileAircraftSeats(a,cabins.filter(c=>c.aircraft_id===a.id)).missing})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
