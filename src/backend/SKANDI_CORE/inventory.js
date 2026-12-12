@@ -821,8 +821,9 @@ async function canonicalizeMasterRecord(input={}){
   if(type==="ANCILLARY"){
     if(d.extraType===undefined&&d.ancillaryType!==undefined)d.extraType=d.ancillaryType;
     if(d.maxQuantity===undefined&&d.maximumQuantity!==undefined)d.maxQuantity=d.maximumQuantity;
-    delete d.ancillaryType;
-    delete d.maximumQuantity;
+    // Preserve conflicting legacy values until staff explicitly reconcile them.
+    if(JSON.stringify(d.ancillaryType)===JSON.stringify(d.extraType))delete d.ancillaryType;
+    if(JSON.stringify(d.maximumQuantity)===JSON.stringify(d.maxQuantity))delete d.maximumQuantity;
   }
 
   if(GEOGRAPHY_LEVELS.indexOf(type)>0 && record.parentEntityId){
@@ -1046,6 +1047,54 @@ function reconcileTransferPrices(commercial,previous={}){
  return c;
 }
 
+// Phase 09: package/ancillary definitions and relation metadata are proposals only.
+function validatePackageAncillaryChanges(record,previous={}){
+  const type=record.entityType,d=object(record.details),old=object(previous.details);
+  if(!["PACKAGE","ANCILLARY"].includes(type))return;
+  const changed=(key)=>JSON.stringify(d[key]??null)!==JSON.stringify(old[key]??null);
+  const present=v=>v!==null&&v!==undefined&&v!=="";
+  const whole=(v,min,max,label)=>{if(present(v)&&(!Number.isSafeInteger(v)||v<min||v>max))throw new Error("Enter a valid "+label+".");};
+  if(type==="PACKAGE"){
+    if(changed("packageType")&&present(d.packageType)&&!["CHARTER","DYNAMIC_PACKAGE","CITY_BREAK","SUN_PACKAGE","ESCORTED","CRUISE","OTHER"].includes(d.packageType))throw new Error("Choose a supported package type.");
+    if(changed("startDate")||changed("endDate")){
+      for(const v of [d.startDate,d.endDate])if(present(v)&&(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v+"T00:00:00Z"))||new Date(v+"T00:00:00Z").toISOString().slice(0,10)!==v))throw new Error("Enter valid package dates.");
+      if(d.startDate&&d.endDate&&d.startDate>d.endDate)throw new Error("Package end date cannot precede its start date.");
+    }
+    if(!d.startDate||!d.endDate){
+      if(changed("numberOfDays")||changed("numberOfNights")){
+        whole(d.numberOfDays,1,3650,"number of days");whole(d.numberOfNights,0,3649,"number of nights");
+        if(present(d.numberOfDays)&&present(d.numberOfNights)&&d.numberOfDays!==d.numberOfNights+1)throw new Error("Package days must equal nights plus one.");
+      }
+    }
+  }else{
+    if(changed("extraType")&&present(d.extraType)&&!["BAGGAGE","SEAT","MEAL","INSURANCE","PRIORITY","LOUNGE","HOTEL_UPGRADE","TRANSFER_UPGRADE","CELEBRATION","AIRPORT_SERVICE","OTHER"].includes(d.extraType))throw new Error("Choose a supported extra type.");
+    if(changed("minimumAge")||changed("maximumAge")){
+      whole(d.minimumAge,0,120,"minimum age");whole(d.maximumAge,0,120,"maximum age");
+      if(present(d.minimumAge)&&present(d.maximumAge)&&d.minimumAge>d.maximumAge)throw new Error("Minimum age cannot exceed maximum age.");
+    }
+    if(changed("maxQuantity"))whole(d.maxQuantity,0,100000,"maximum quantity");
+  }
+  const c=object(record.commercial),prior=object(previous.commercial);
+  for(const k of ["supplierCost","publicPrice",...(type==="PACKAGE"?["depositAmount"]:[])]){
+    if(present(c[k])&&JSON.stringify(c[k])!==JSON.stringify(prior[k])&&(typeof c[k]!=="number"||!Number.isFinite(c[k])||c[k]<0||c[k]>1e9))throw new Error("Enter a valid nonnegative reference amount for "+k+".");
+  }
+}
+function validatePackagePlanning(record,kind,planning){
+  if(planning==null)return;
+  const type=record.entityType||record.entity_type;
+  if(!["PACKAGE","ANCILLARY"].includes(type)||!multipleInventoryRelations(type,kind)||typeof planning!=="object"||Array.isArray(planning))throw new Error("Planning metadata requires a supported package component or ancillary eligibility link.");
+  if(!Object.keys(planning).every(k=>["role","quantity","serviceDay"].includes(k)))throw new Error("Unsupported package planning field.");
+  const roles=type==="PACKAGE"?["INCLUDED","OPTIONAL"]:["ELIGIBLE","EXCLUDED"];
+  if(!roles.includes(planning.role))throw new Error("Choose a planning role for this linked record.");
+  const has=v=>v!==null&&v!==undefined&&v!=="";
+  if(type==="ANCILLARY"&&(has(planning.quantity)||has(planning.serviceDay)))throw new Error("Ancillary eligibility links cannot define component quantities or service days.");
+  if(has(planning.quantity)&&(!Number.isSafeInteger(planning.quantity)||planning.quantity<1||planning.quantity>100000))throw new Error("Enter a positive whole component quantity.");
+  if(has(planning.serviceDay)){
+    if(!Number.isSafeInteger(planning.serviceDay)||planning.serviceDay<1||planning.serviceDay>3650)throw new Error("Enter a valid package service day.");
+    const d=object(record.details),duration=d.startDate&&d.endDate?fixedPackageDuration(d.startDate,d.endDate)?.numberOfDays:d.numberOfDays;
+    if(Number.isSafeInteger(duration)&&duration>0&&planning.serviceDay>duration)throw new Error("Component service day exceeds the package duration.");
+  }
+}
 function validateInventoryFields(record,previous={}){
   const type=upper(record.entityType,40), details=object(record.details);
   const old=object(previous.details||previous.inventory_details);
@@ -1461,6 +1510,7 @@ async function validateHierarchyRelations(bundle){
   const counts=new Map(),selected=new Map(),targets=new Map();
   for(const row of bundle.relations){
     const kind=upper(row.relationType??row.relation_type,80),allowed=HIERARCHY_RELATIONS[kind];
+    if(row.active!==false&&row.payload?.packagePlanning!=null)validatePackagePlanning(record,kind,row.payload.packagePlanning);
     if(!allowed||row.active===false)continue;
     if(kind==="AIRLINE_ALLIANCE"&&type!=="AIRLINE"&&!unchanged(row))throw new Error("Only airline records can select an alliance membership.");
     const id=clean(row.targetEntityId||row.target_entity_id||row.targetRecordId||row.target_record_id,100),isUnchanged=unchanged(row);
@@ -1848,6 +1898,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
   }
   validateInventoryFields(bundle.record,previous||{});
+  validatePackageAncillaryChanges(bundle.record,previous||{});
   if(["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)){
     validateExperienceChanges(bundle.record,previous||{});
     if(bundle.record.source==="TIQETS"&&!supplierRefresh){
