@@ -133,3 +133,6 @@ Both public FIDS screens share a native airport dropdown populated from the exis
 ## 2026-12-11 — Current-time FIDS / INFO & LOG
 
 Both public airport boards use shared operating-flight/codeshare grouping scoped to route and scheduled occurrence, with earlier movements collapsed by default. Compare actual/estimated/scheduled instants (cancelled/diverted use scheduled time) against the current minute; display airport-local scheduled time and retain the provider's status. Unverifiable timestamps are not interpreted in the viewer's browser zone. Airport selection, direction and airport branding use matching control heights; visible flight totals and live monitor clocks are removed. Existing receiver, provider bridge, logo ownership and historical source references remain unchanged. No database or Wix runtime changes are required for this source-only revision. Verify live layouts and provider responses after the builder publishes.
+
+## INFO / LOG — Airport Director Phase 05 (2026-12-11)
+Airport services consume the existing public Inventory Control projection, now including shopping, amenities and accessibility; linked hotels and lounge airlines resolve from published references and opening schedules are formatted by the server. Swedavia live service and FIDS integrations remain independently provider-owned. Existing narrative content is preserved.
