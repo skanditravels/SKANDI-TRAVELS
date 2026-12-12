@@ -21,7 +21,7 @@ const byType={
   FLIGHT:["details.airlineId","details.flightNumber","details.originAirportId","details.destinationAirportId"],
   AIRLINE:["details.icaoCode","details.baggageAllowance","details.ticketTypesJson","details.boarding"],
   AIRPORT:["details.icaoCode","details.country","details.city","details.terminalsJson","details.runwaysJson"],
-  SUPPLIER:["details.legalName","details.registrationNumber","details.contractStatus","details.contactEmail"],
+  SUPPLIER:["details.legalName","details.registrationNumber","details.contractStatus","details.contactEmail","details.supplierCompliance","details.contractStart","details.contractEnd"],
   MANUFACTURER:["details.manufacturerType","details.legalName"],
   VEHICLE_MODEL:["details.vehicleType","details.seats","details.luggageCapacity"]
 };
