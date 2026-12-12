@@ -98,9 +98,12 @@ export function hotelDistributionFindings(details={},commercial={},today=new Dat
   const channels=arr(details.channels).filter(row=>row?.active!==false&&text(row?.propId));
   const mappings=arr(details.mappings), plans=arr(commercial.hotelRatePlans);
   const issues=[];
+  const local=details.hotelInventoryMode==="CONTRACTED_ALLOTMENT";
+  const provider=details.hotelInventoryMode==="PROVIDER"||(!local&&details.hotelInventoryMode!=="REQUEST_ONLY")||arr(details.channels).some(row=>row?.active!==false);
+  if(local&&!text(commercial.hotelAllotmentContractReference))issues.push({fieldPath:"commercial.hotelAllotmentContractReference",section:"MASTER",issue:"Record the approved allotment contract reference."});
   if(!rooms.length)issues.push({fieldPath:"details.rooms",section:"ROOMS",issue:"Record a physical room and its occupancy limits."});
   if(!sells.length)issues.push({fieldPath:"details.sellingRooms",section:"ROOMS",issue:"Add an active selling configuration linked to a physical room."});
-  if(!channels.length)issues.push({fieldPath:"details.channels",section:"CHANNELS",issue:"Link an active property channel with its supplier property ID."});
+  if(provider&&!channels.length)issues.push({fieldPath:"details.channels",section:"CHANNELS",issue:"Link an active property channel with its supplier property ID."});
   for(const sell of sells){
     const name=text(sell.name)||roomKey(sell)||"Selling configuration";
     const matched=rooms.filter(room=>text(sell.physId)&&physicalKey(room).includes(text(sell.physId)));
@@ -113,6 +116,8 @@ export function hotelDistributionFindings(details={},commercial={},today=new Dat
       const matches=mappings.filter(mapping=>mapping?.roomId===roomKey(sell)&&mapping?.channelId===channel.id);
       return matches.length===1&&text(matches[0].roomCode)&&text(matches[0].rateCode);
     }).map(channel=>channel.id));
+    if(local&&!plans.some(plan=>plan?.active===true&&plan.rateAuthority==="LOCAL_CONTRACT"&&plan.sellingRoomId===roomKey(sell)&&(!plan.validFrom||plan.validFrom<=today)&&(!plan.validTo||plan.validTo>=today)&&plan.board&&plan.board!=="UNKNOWN"&&plan.flexibility&&plan.flexibility!=="UNKNOWN"&&hotelRatePriceProposal(plan,arr(commercial.ruleDraft?.prices).find(price=>price.code===plan.priceRuleCode))))issues.push({fieldPath:"commercial.hotelRatePlans",section:"ROOMS",issue:name+" requires a current local room/night price proposal and rate terms."});
+    if(!provider)continue;
     if(!channelIds.size){
       issues.push({fieldPath:"details.mappings",section:"ROOMS",issue:name+" has no complete active room and rate mapping."});
     }else if(!plans.some(plan=>plan?.active===true&&plan.sellingRoomId===roomKey(sell)&&channelIds.has(plan.channelId)&&
