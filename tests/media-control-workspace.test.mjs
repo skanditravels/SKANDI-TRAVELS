@@ -156,7 +156,14 @@ test('Asset Library loads all pages, browses logical folders and saves a rename 
  const folder=d.querySelector('[data-sk-media-folder]');
  folder.value=JSON.stringify(['SKANDI','Trips','Sweden']);
  folder.dispatchEvent(new w.Event('change',{bubbles:true}));
+ assert.equal(d.querySelectorAll('[data-sk-media-assets] article').length,0);
+ assert.match(d.querySelector('[data-sk-explorer-nav]').textContent,/Stockholm/);
+ const openPath=parts=>[...d.querySelectorAll('[data-sk-explorer-path]')].find(el=>el.dataset.skExplorerPath===JSON.stringify(parts)).click();
+ openPath(['SKANDI','Trips','Sweden','Stockholm']);
+ openPath(['SKANDI','Trips','Sweden','Stockholm','Winter']);
+ openPath(['SKANDI','Trips','Sweden','Stockholm','Winter','2026']);
  assert.equal(d.querySelectorAll('[data-sk-media-assets] article').length,1);
+ const view=d.querySelector('[data-sk-explorer-view]');view.value='grid';view.dispatchEvent(new w.Event('change',{bubbles:true}));
  assert.equal(d.querySelector('[data-sk-media-path]').textContent,'SKANDI / … / Winter / 2026');
  d.querySelector('[data-sk-media-edit="b"]').click();
  const dialog=d.getElementById('skMediaDetails'),form=dialog.querySelector('form');
@@ -343,4 +350,50 @@ test('news editor requires channel-aware backend and separates staff and public 
  d.getElementById('newsPostTitle').value='Public update';
  d.querySelector('[data-action="save-news-post"]').click();
  assert.equal(sent.filter(x=>x.type==='NEWSROOM_SAVE_POST').at(-1).payload.item.publicationChannel,'PUBLIC');
+});
+
+test('file explorer quick rename does not rewrite metadata or storage identity',async t=>{
+ const {w,d,sent,receive}=setup(t);d.querySelector('[data-module="assets"]').click();
+ const list=sent.find(x=>x.type==='VOY_MEDIA_LIBRARY_REQUEST').payload;
+ const a=assetFixture('a','Original.png','Brand');
+ receive('VOY_MEDIA_LIBRARY_RESULT',{requestId:list.requestId,assets:[a],organization:libraryOrganization});await tick();
+ d.querySelector('[data-sk-explorer-rename="a"]').click();
+ const form=d.querySelector('#skMediaDetails form');form.elements.displayName.value='New.png';
+ form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ const req=sent.find(x=>x.type==='MEDIA_CONTROL_ORGANIZE').payload;
+ assert.equal(req.assets[0].displayName,'New.png');assert.equal(req.assets[0].expectedUpdatedAt,a.updatedAt);assert.equal(req.assets[0].metadata,undefined);assert.equal(req.location,undefined);
+ receive('MEDIA_CONTROL_ORGANIZED',{requestId:req.requestId,assets:[{...a,displayName:'New.png'}],failures:[]});await tick();
+ assert.match(d.querySelector('[data-sk-media-assets]').textContent,/New\.png/);
+});
+test('folder move previews a subtree and keeps descendants in their original relative folders',async t=>{
+ const {w,d,sent,receive}=setup(t);d.querySelector('[data-module="assets"]').click();
+ const list=sent.find(x=>x.type==='VOY_MEDIA_LIBRARY_REQUEST').payload;
+ const a=assetFixture('a','Logo.png','Brand'),b=assetFixture('b','Icon.png','Brand','Icons');
+ receive('VOY_MEDIA_LIBRARY_RESULT',{requestId:list.requestId,assets:[a,b],organization:libraryOrganization});await tick();
+ const folder=d.querySelector('[data-sk-media-folder]');folder.value=JSON.stringify(['SKANDI','Brand']);folder.dispatchEvent(new w.Event('change',{bubbles:true}));
+ d.querySelector('[data-sk-explorer-rename-folder]').click();
+ const form=d.querySelector('#skMediaDetails form');form.elements.path.value='Brand Assets';
+ form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ let req=sent.filter(x=>x.type==='MEDIA_CONTROL_ORGANIZE').at(-1).payload;
+ assert.equal(req.location.libraryFolder,'Brand Assets');assert.equal(req.location.librarySubfolder,'');assert.equal(req.assets[0].assetId,'a');
+ receive('MEDIA_CONTROL_ORGANIZED',{requestId:req.requestId,assets:[{...a,libraryFolder:'Brand Assets'}],failures:[]});await tick();
+ req=sent.filter(x=>x.type==='MEDIA_CONTROL_ORGANIZE').at(-1).payload;
+ assert.equal(req.location.librarySubfolder,'Icons');assert.equal(req.assets[0].assetId,'b');
+ receive('MEDIA_CONTROL_ORGANIZED',{requestId:req.requestId,assets:[{...b,libraryFolder:'Brand Assets'}],failures:[]});await tick();
+ const refresh=sent.filter(x=>x.type==='VOY_MEDIA_LIBRARY_REQUEST').at(-1).payload;
+ receive('VOY_MEDIA_LIBRARY_RESULT',{requestId:refresh.requestId,assets:[{...a,libraryFolder:'Brand Assets'},{...b,libraryFolder:'Brand Assets'}],organization:libraryOrganization});await tick();
+ assert.match(d.querySelector('[data-sk-explorer-nav]').textContent,/Brand Assets/);
+});
+test('bulk rename previews before sending any writes and preserves extensions',async t=>{
+ const {w,d,sent,receive}=setup(t);d.querySelector('[data-module="assets"]').click();
+ const list=sent.find(x=>x.type==='VOY_MEDIA_LIBRARY_REQUEST').payload;
+ const a={...assetFixture('a','Photo.png','Brand'),extension:'png'},b={...assetFixture('b','Icon.png','Brand'),extension:'png'};
+ receive('VOY_MEDIA_LIBRARY_RESULT',{requestId:list.requestId,assets:[a,b],organization:libraryOrganization});await tick();
+ d.querySelector('[data-sk-media-select-page]').click();d.querySelector('[data-sk-explorer-bulk-rename]').click();
+ const form=d.querySelector('#skMediaDetails form');form.elements.suffix.value=' - Approved';
+ form.querySelector('[data-sk-rename-review]').click();assert.match(form.querySelector('[data-sk-rename-preview]').textContent,/Photo - Approved\.png/);assert(!sent.some(x=>x.type==='MEDIA_CONTROL_ORGANIZE'));
+ form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ const req=sent.find(x=>x.type==='MEDIA_CONTROL_ORGANIZE').payload;assert.deepEqual(Array.from(req.assets,x=>x.displayName).sort(),['Icon - Approved.png','Photo - Approved.png']);
+ receive('MEDIA_CONTROL_ORGANIZED',{requestId:req.requestId,assets:[{...a,displayName:'Photo - Approved.png'},{...b,displayName:'Icon - Approved.png'}],failures:[]});await tick();
+ assert.match(d.querySelector('[data-sk-media-status]').textContent,/2 renamed/);
 });
