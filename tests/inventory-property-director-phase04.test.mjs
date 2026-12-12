@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {hotelAllotmentRoom,validateHotelAllotmentDraft,hotelRatePriceProposal,validateHotelRatePlans} from '../src/backend/SKANDI_CORE/hotelRatePlans.js';
+import {hotelAllotmentRoom,validateHotelAllotmentDraft,hotelRatePriceProposal,validateHotelRatePlans,hotelDistributionFindings} from '../src/backend/SKANDI_CORE/hotelRatePlans.js';
 const physical={id:'physical-1',code:'STD',name:'Standard',maxGuests:2};
 const details={hotelInventoryMode:'CONTRACTED_ALLOTMENT',rooms:[physical],sellingRooms:[{id:'sell-1',physId:physical.id,name:'Standard',active:true}],boardOptions:['RO','BB']};
 const property={entity_type:'HOTEL',details,commercial:{hotelAllotmentContractReference:'AGREEMENT-1'}};
@@ -57,4 +57,10 @@ test('property workflow uses current room and rate registries and authenticated 
  assert.match(core,/r=validateHotelAllotmentDraft\(authority,r,supplier,existing\)/);
  assert.match(core,/A physical room is referenced by dated allotment/);
  assert.match(core,/commercial\?\.hotelAllotmentContractReference/);
+});
+
+test('local allotment readiness does not require a provider mapping',()=>{
+ assert.deepEqual(hotelDistributionFindings(details,{...commercial,hotelAllotmentContractReference:'AGREEMENT-1'},'2027-01-05'),[]);
+ assert.ok(hotelDistributionFindings(details,commercial,'2027-01-05').some(i=>i.fieldPath==='commercial.hotelAllotmentContractReference'));
+ assert.ok(hotelDistributionFindings(details,{...commercial,hotelRatePlans:[]},'2027-01-05').some(i=>i.fieldPath==='commercial.hotelRatePlans'));
 });
