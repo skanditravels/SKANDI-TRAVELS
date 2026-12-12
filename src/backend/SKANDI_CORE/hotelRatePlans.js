@@ -136,7 +136,7 @@ export function hotelAllotmentRoom(details,reference){
 export function validateHotelAllotmentDraft(property,row,supplier,existing=[]){
  const d=obj(property?.details),prior=obj(row?.payload);
  if(property?.entity_type!=="HOTEL"||d.hotelInventoryMode!=="CONTRACTED_ALLOTMENT")fail("Select contracted allotment in the saved property before creating local room stock.");
- if(!text(d.hotelAllotmentContractReference))fail("Record the approved hotel allotment contract reference.");
+ if(!text(property.commercial?.hotelAllotmentContractReference))fail("Record the approved hotel allotment contract reference.");
  if(!supplier||supplier.active===false||supplier.status!=="PUBLISHED"||!["ACTIVE","EXPIRING"].includes(supplier.details?.contractStatus))fail("Link an active, approved contracted supplier.");
  const serviceDate=text(row.serviceDate??row.service_date);
  date(serviceDate);if(!serviceDate)fail("Choose an allotment night.");
@@ -148,7 +148,7 @@ export function validateHotelAllotmentDraft(property,row,supplier,existing=[]){
  if(!Number.isSafeInteger(stock)||stock<0)fail("Enter a whole number of contracted rooms.");
  if(existing.some(item=>item.id!==row.id&&(item.payload?.hotelPhysicalRoomId===roomId||physicalKey(room).includes(text(item.variant_code)))))fail("An allotment already exists for this room and night.");
  if(row.stopSale!==true&&row.stop_sale!==true)fail("Hotel allotment planning must remain on stop-sale until multi-night reservation acceptance.");
- return {...row,inventoryType:"HOTEL",variantCode:text(room.code)||roomId,variantName:text(room.name)||text(room.code)||roomId,priceBasis:"PER_NIGHT",startTime:"",endTime:"",stopSale:true,publicPrice:0,supplierCost:0,adultPrice:0,childPrice:0,infantPrice:0,privatePrice:0,overbookingLimit:0,waitlistLimit:0,payload:{...prior,hotelPhysicalRoomId:roomId,hotelAllotmentPlanning:true,contractReference:d.hotelAllotmentContractReference}};
+ return {...row,inventoryType:"HOTEL",variantCode:text(room.code)||roomId,variantName:text(room.name)||text(room.code)||roomId,priceBasis:"PER_NIGHT",startTime:"",endTime:"",stopSale:true,publicPrice:0,supplierCost:0,adultPrice:0,childPrice:0,infantPrice:0,privatePrice:0,overbookingLimit:0,waitlistLimit:0,payload:{...prior,hotelPhysicalRoomId:roomId,hotelAllotmentPlanning:true}};
 }
 export function hotelRatePriceProposal(plan,price){
  if(!price||typeof price.sellingPrice!=="number"||!Number.isFinite(price.sellingPrice)||price.sellingPrice<0||!["PER_ROOM","PER_NIGHT"].includes(price.basis))return null;
