@@ -1072,6 +1072,7 @@ function validateCabinLayout(layout={},previous={},seatCount=null){
   if(!layout||typeof layout!=="object"||Array.isArray(layout))throw new Error("Invalid cabin layout.");
   for(const key of ["firstRow","lastRow"])if(layout[key]!=null&&layout[key]!==""&&(!Number.isSafeInteger(layout[key])||layout[key]<1||layout[key]>999))throw new Error("Cabin row numbers must be positive whole numbers.");
   if(layout.firstRow!=null&&layout.lastRow!=null&&layout.firstRow>layout.lastRow)throw new Error("Cabin row range is reversed.");
+  if(layout.deck&&!["MAIN","UPPER","LOWER"].includes(layout.deck))throw new Error("Choose a valid cabin deck.");
   if(layout.seatType&&!["STANDARD","RECLINER","ANGLE_FLAT","LIE_FLAT","SUITE"].includes(layout.seatType))throw new Error("Choose a valid seat type.");
   if(layout.seatPattern&&!/^[1-9][0-9]?(?:-[1-9][0-9]?)*$/.test(layout.seatPattern))throw new Error("Use a seat pattern such as 3-3 or 2-4-2.");
   if(layout.seatPattern&&layout.firstRow&&layout.lastRow&&seatCount!=null&&seatCount>(layout.lastRow-layout.firstRow+1)*layout.seatPattern.split("-").reduce((n,x)=>n+Number(x),0))throw new Error("Seat count exceeds the maximum positions in this cabin layout.");
@@ -3213,6 +3214,11 @@ async function validateCabinChange(current,body){
       if(found.length)throw new Error("Reassign active walkaround points before deactivating this cabin.");
     }
   }
+  const layout=body.display_settings?.seatLayout;
+  if(body.active!==false&&layout?.firstRow&&layout?.lastRow&&layout.deck&&(!current.id||current.active===false||JSON.stringify(layout)!==JSON.stringify(current.display_settings?.seatLayout))){
+    const others=await selectAllPaged("travel_info_aircraft_cabins",{select:"id,display_settings,active",aircraft_id:qeq(body.aircraft_id),order:"id.asc"});
+    for(const row of others){const other=row.display_settings?.seatLayout;if(row.id!==current.id&&row.active!==false&&other?.deck===layout.deck&&other.firstRow&&other.lastRow&&layout.firstRow<=other.lastRow&&other.firstRow<=layout.lastRow)throw new Error("Cabin row ranges overlap on the same deck.");}
+  }
   if(parent.status!=="PUBLISHED"||parent.customer_visible!==true)return;
   if(current.id&&body.active===current.active&&body.seat_count===current.seat_count)return;
   const cabins=await selectAllPaged("travel_info_aircraft_cabins",{select:"id,cabin_name,seat_count,active",aircraft_id:qeq(body.aircraft_id),order:"id.asc"});
@@ -3264,7 +3270,7 @@ export async function smartSyncAircraftCore(input={}){
     select("travel_info_aircraft",{select:"*",limit:"1600"}),
     select("travel_info_aircraft_cabins",{select:"*",limit:"3000"})
   ]);
-  const byKey=new Map(aircraft.filter(a=>a.active!==false).map(a=>[aircraftRowKey(a),a]));
+  const byKey=new Map(aircraft.map(a=>[aircraftRowKey(a),a]));
   const cabinsByAircraft=new Map();
   for(const c of cabins){
     const id=clean(c.aircraft_id,80);if(!cabinsByAircraft.has(id))cabinsByAircraft.set(id,[]);
@@ -3273,6 +3279,7 @@ export async function smartSyncAircraftCore(input={}){
   let created=0,updated=0,unchanged=0,cabinsCreated=0;
   for(const t of airlineTemplates(airlines)){
     const key=aircraftTemplateKey(t);let existing=byKey.get(key);
+    if(existing?.active===false){unchanged++;continue;}
     if(!existing){
       const body={
         airline_id:t.airlineId,airline_code:t.airlineCode,aircraft_code:t.aircraftCode,aircraft_name:t.aircraftName,
@@ -3288,8 +3295,8 @@ export async function smartSyncAircraftCore(input={}){
       const patch={};
       if(!clean(existing.manufacturer)){const x=inferManufacturer(t.aircraftName);if(x)patch.manufacturer=x}
       if(!clean(existing.family)){const x=inferFamily(t.aircraftName);if(x)patch.family=x}
-      if(existing.total_seats===null&&t.totalSeats!==null)patch.total_seats=t.totalSeats;
-      if(!Object.keys(object(existing.configuration)).length&&Object.keys(t.configuration).length)patch.configuration=t.configuration;
+      if(existing.total_seats===null&&t.totalSeats!==null&&!(existing.status==="PUBLISHED"&&existing.customer_visible===true))patch.total_seats=t.totalSeats;
+      if(!Object.keys(object(existing.configuration)).length&&Object.keys(t.configuration).length&&!(existing.status==="PUBLISHED"&&existing.customer_visible===true))patch.configuration=t.configuration;
       if(!clean(existing.display_title))patch.display_title=t.aircraftName;
       if(!clean(existing.display_summary))patch.display_summary=`${t.aircraftName}${t.totalSeats?` · ${t.totalSeats} seats`:""}.`;
       if(!clean(existing.source_url)&&t.sourceUrl)patch.source_url=t.sourceUrl;
@@ -3299,9 +3306,9 @@ export async function smartSyncAircraftCore(input={}){
         updated++;
       }else unchanged++;
     }
-    if(buildMissingCabins&&existing?.id){
+    if(buildMissingCabins&&existing?.id&&!(existing.status==="PUBLISHED"&&existing.customer_visible===true)){
       const current=cabinsByAircraft.get(existing.id)||[];
-      const currentCodes=new Set(current.filter(c=>c.active!==false).map(c=>canonicalCabinCode(c.cabin_code||c.cabin_name)));
+      const currentCodes=new Set(current.map(c=>canonicalCabinCode(c.cabin_code||c.cabin_name)));
       const missing=templateCabins(t.configuration).filter(c=>!currentCodes.has(c.cabinCode));
       if(missing.length){
         const rows=missing.map(c=>({
