@@ -3198,6 +3198,29 @@ async function validateAircraftChildLinks(kind,body,current={}){
     if(!scene)throw new Error("Choose a walkthrough scene belonging to this aircraft.");
   }
 }
+// A saved walkaround node is an identity used by both legacy scene codes
+// and explicit MOVE targets. Do not leave active inbound links dangling.
+async function validateWalkaroundChange(kind,current,body){
+  if(!current.id||!["scene","view"].includes(kind))return;
+  const codeKey=kind==="scene"?"scene_code":"view_code";
+  if(upper(current[codeKey],120)!==upper(body[codeKey],120))throw new Error("Saved walkaround scene codes are stable references.");
+  if(current.active===false||body.active!==false)return;
+  const parent=(await select("travel_info_aircraft",{select:"id,walkthrough_start_scene_code",id:qeq(current.aircraft_id),limit:"1"}))[0];
+  if(kind==="scene"&&parent&&upper(parent.walkthrough_start_scene_code,120)===upper(current.scene_code,120))throw new Error("Change the aircraft starting scene before deactivating it.");
+  const [scenes,views]=await Promise.all([
+    selectAllPaged("travel_info_aircraft_walk_scenes",{select:"id,forward_scene_code,back_scene_code",aircraft_id:qeq(current.aircraft_id),active:"eq.true",order:"id.asc"}),
+    selectAllPaged("travel_info_aircraft_views",{select:"id",aircraft_id:qeq(current.aircraft_id),active:"eq.true",order:"id.asc"})
+  ]);
+  if(kind==="scene"&&scenes.some(row=>row.id!==current.id&&[row.forward_scene_code,row.back_scene_code].some(code=>upper(code,120)===upper(current.scene_code,120))))throw new Error("Reassign forward and back scene links before deactivating this scene.");
+  const action="MOVE:"+kind.toUpperCase()+":"+current.id.toUpperCase();
+  for(const [table,key,rows] of [["travel_info_aircraft_hotspots","view_id",views],["travel_info_aircraft_scene_hotspots","scene_id",scenes]]){
+    const ids=rows.map(row=>row.id).filter(id=>id!==current.id);
+    if(!ids.length)continue;
+    const links=await select(table,{select:"id",[key]:"in.("+ids.join(",")+")",action:qeq(action),active:"eq.true",limit:"1"});
+    if(links.length)throw new Error("Reassign active movement points before deactivating this scene.");
+  }
+}
+
 // Protect active references and reconciled public capacity before deactivating a cabin.
 async function validateCabinChange(current,body){
   if(current.id&&current.active===false&&body.active===false)return;
@@ -3237,6 +3260,7 @@ export async function saveAircraftChildCore(input={}){
   const assetFields=await resolveAircraftChildAssetFields(kind,item,current);
   const body=aircraftChildBody(kind,{...item,...assetFields});
   await validateAircraftChildLinks(kind,body,current);
+  await validateWalkaroundChange(kind,current,body);
   if(kind==="cabin"){
     const layout=body.display_settings?.seatLayout,old=current.display_settings?.seatLayout;
     if(layout!=null&&(JSON.stringify(layout)!==JSON.stringify(old)||body.seat_count!==current.seat_count))validateCabinLayout(layout,body.seat_count!==current.seat_count?{}:old,body.seat_count);
@@ -3257,7 +3281,7 @@ export async function archiveAircraftChildCore(input={}){
   const session=await requireInventoryAccess({write:true});
   const kind=clean(input.kind,40),spec=AIRCRAFT_CHILDREN[kind],id=clean(input.id,80);
   if(!spec||!id)throw new Error("AIRCRAFT_CHILD_INPUT_INVALID");
-  if(kind==="cabin"){const current=(await select(spec.table,{select:"*",id:qeq(id),limit:"1"}))[0];if(!current)throw new Error("Cabin not found.");await validateCabinChange(current,{...current,active:false});}
+  if(["cabin","scene","view"].includes(kind)){const current=(await select(spec.table,{select:"*",id:qeq(id),limit:"1"}))[0];if(!current)throw new Error("Aircraft detail not found.");if(kind==="cabin")await validateCabinChange(current,{...current,active:false});else await validateWalkaroundChange(kind,current,{...current,active:false});}
   await restRequest({table:spec.table,method:"PATCH",query:{id:qeq(id)},body:{active:false},prefer:"return=minimal"});
   await audit(session,"AIRCRAFT_CHILD_ARCHIVED",spec.table,id,`${kind} archived.`,{});
   return{ok:true,kind,id};
