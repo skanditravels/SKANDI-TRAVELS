@@ -314,7 +314,7 @@ export async function listDuffelAirlinesCore(input = {}) {
     return response.items.map(normalizeAirline);
   });
   const limit = clampInt(input.resultLimit ?? input.limit, 1, 200, 50);
-  return { items: filterByQuery(all, input.query, ["name", "iataCode", "id"], limit), totalCached: all.length };
+  return { items: filterByQuery(all, input.query, ["name", "iataCode", "icaoCode", "id"], limit), totalCached: all.length };
 }
 
 export async function getDuffelAirlineCore(input = {}) {
