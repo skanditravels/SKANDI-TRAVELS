@@ -1662,7 +1662,7 @@ function applyVehicleReferenceDefaults(record,model){
 async function preparePrimary(session,bundle,snapshot){
   const previousPrimary=snapshot.primary;
   let r=object(bundle.record);const type=upper(r.entityType||r.entity_type,40);
-  if(type==="TRANSFER"&&upper(r.source,120)==="SKANDI"&&Array.isArray(bundle.relations)){
+  if(type==="TRANSFER"&&["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(upper(r.source,120))&&Array.isArray(bundle.relations)){
     const linked=bundle.relations.find(row=>upper(row.relationType??row.relation_type,80)==="VEHICLE_MODEL"&&row.active!==false);
     if(linked){
       const model=await resolveCanonicalReference(linked.targetEntityId??linked.target_entity_id,["VEHICLE_MODEL"]);
@@ -1813,7 +1813,14 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
     bundle.record={...bundle.record,details:{...object(bundle.record.details),skandiTier:""}};
   }
   validateInventoryFields(bundle.record,previous||{});
-  if(["TRANSFER","CAR_RENTAL"].includes(type))validateGroundTransportChanges(bundle.record,previous||{});
+  if(["TRANSFER","CAR_RENTAL"].includes(type)){
+    validateGroundTransportChanges(bundle.record,previous||{});
+    const d=object(bundle.record.details),old=object(previous?.details);
+    if(d.airportId&&d.airportId!==old.airportId){
+      const airport=await resolveCanonicalReference(d.airportId,["AIRPORT"]);
+      if(!airport||airport.id!==d.airportId||airport.active===false||airport.status==="ARCHIVED")throw new Error("Choose an active airport from Inventory Control.");
+    }
+  }
   if(type==="TRANSFER")bundle.record={...bundle.record,commercial:reconcileTransferPrices(object(bundle.record.commercial),object(previous?.commercial))};
   if(type==="SUPPLIER")validateSupplierRecordChanges(bundle.record,previous||{});
   if(type==="FLIGHT"){
