@@ -33,11 +33,12 @@ const airportFids = (() => {
     const code=normalize(match?.iata||match?.iataCode||iataCode);
     const valid=/^[A-Z0-9]{3}$/.test(code)?code:"";
     const clean=value=>String(value??"").trim().replace(/\s+/g," ").replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"").replace(/\s*\/\s*[A-Z0-9]{3,4}$/i,"").trim();
-    const city=clean(match?.metroCity||match?.city||match?.locationCity||side.city||side.locationCity);
-    const fallback=clean(side.airport||side.airportSv||match?.title||match?.name);
-    const place=normalize(city||fallback);
-    if(!place||place===valid||place===icaoCode)return valid||icaoCode||"—";
-    return valid?place+"/"+valid:place;
+    const registered=clean(match?.fidsDisplayName||match?.metroCity||match?.city||match?.locationCity||match?.title||match?.name);
+    const city=clean(side.fidsPlaceLabel||side.city||side.locationCity);
+    const fallback=clean(side.airport||side.airportSv);
+    const place=registered||normalize(city||fallback);
+    if(!place||normalize(place)===valid||normalize(place)===icaoCode)return valid||icaoCode||"—";
+    return valid?place+" / "+valid:place;
   }
 
   // Only canonical, published directory records are offered; no synthetic airports.
@@ -72,7 +73,7 @@ const airportFids = (() => {
     if(image.complete&&!image.naturalWidth)fail();
   }
 
-  function carrier({ code, name, fidsLogo, apiLogo, logo, logoLight, logoDark, fallbackLogo, color }) {
+  function carrier({ code, name, fidsLogo, apiLogo, logo, logoLight, logoDark, fallbackLogo, color, banner = false }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
     const theme=screenTheme(), themeLogo=safe(theme==="dark"?logoDark:logoLight);
@@ -82,7 +83,7 @@ const airportFids = (() => {
     const variant=src&&src===themeLogo&&src!==fidsLogo;
     const light=Boolean(!api&&src&&src===fallbackLogo&&lightFallbacks.has(iataCode));
     const background = /^#[0-9a-f]{6}$/i.test(color || "") ? color : fallbackColors[iataCode] || "";
-    return `<div class="fids-carrier" title="${escape(name)}"><span class="fids-tail fids-carrier-mark${src ? "" : " fallback"}${light ? " is-light-mark" : ""}${variant ? " fids-theme-"+theme : ""}"${background ? ` style="--fids-brand-color:${background}"` : ""}>
+    return `<div class="fids-carrier" title="${escape(name)}"><span class="fids-tail fids-carrier-mark${banner?" fids-airline-slot":""}${src ? "" : " fallback"}${light ? " is-light-mark" : ""}${variant ? " fids-theme-"+theme : ""}"${background ? ` style="--fids-brand-color:${background}"` : ""}>
       ${src ? `<img src="${escape(src)}" alt="${escape(name)}" decoding="async" referrerpolicy="origin" data-fids-logo-queue="${escape(JSON.stringify(urls.slice(1)))}" data-fids-themed-src="${escape(themeLogo)}" data-fids-theme="${theme}" data-fids-light-fallback="${escape(fallbackLogo||"")}" data-fids-backup-light="${lightFallbacks.has(iataCode)}">` : ""}
       <span class="fids-logo-fallback"${src ? " hidden" : ""}>${escape(iataCode || "—")}</span>
     </span><span class="fids-carrier-name">${escape(name)}</span></div>`;
@@ -119,9 +120,12 @@ const airportFids = (() => {
 
   function bindCarrierImages(root) {
     root.querySelectorAll(".fids-carrier-mark img").forEach(image => {
+      if(image.dataset.fidsImageBound==="true")return;
+      image.dataset.fidsImageBound="true";
       const tile = image.parentElement;
       const loaded = () => {
         tile.style.removeProperty("--fids-native-matte");
+        if(tile.classList.contains("fids-airline-slot"))return;
         if (tile.classList.contains("is-light-mark")||tile.classList.contains("fids-theme-dark")||tile.classList.contains("fids-theme-light")) return;
         const src = image.currentSrc || image.src;
         // Brandfetch Logo API is browser-display-only. Do not fetch or sample its artwork.
