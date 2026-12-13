@@ -618,16 +618,18 @@ function publicAirport(row = {}) {
   };
 }
 function publicDirectoryAirport(row = {}) {
+  const details=record(row.inventory_details);
   return {
-    iata: cleanIata(row.iata), icao: cleanCode(row.icao, 8), title: text(row.title, 240), city: text(row.locationCity, 180),
-    country: text(row.country, 120), timezone: text(row.timezone, 80) || "UTC", logoUrl: referenceInventoryBrand(row).logoUrl, logoLightUrl: referenceInventoryBrand(row).logoLightUrl || "", logoDarkUrl: referenceInventoryBrand(row).logoDarkUrl || ""
+    iata: cleanIata(row.iata), icao: cleanCode(row.icao, 8), title: text(row.title, 240), city: text(details.city || row.locationCity, 180),
+    metroCity: text(details.metroCity, 180), fidsDisplayName: text(details.fidsDisplayName, 180),
+    country: text(row.country, 120), timezoneKnown: Boolean(text(row.timezone,80)), timezone: text(row.timezone, 80) || "UTC", logoUrl: referenceInventoryBrand(row).logoUrl, logoLightUrl: referenceInventoryBrand(row).logoLightUrl || "", logoDarkUrl: referenceInventoryBrand(row).logoDarkUrl || ""
   };
 }
 async function readPublishedAirports() {
   return restRequest({
     table: "travel_info_airports",
     query: {
-      select: "title,iata,icao,country,locationCity,timezone,logoUrl,logoIconUrl,media_assets,sortOrder,active,published,customer_visible,status",
+      select: "title,iata,icao,country,locationCity,timezone,logoUrl,logoIconUrl,media_assets,inventory_details,sortOrder,active,published,customer_visible,status",
       active: "eq.true", published: "eq.true", customer_visible: "eq.true", limit: "500"
     }
   });
