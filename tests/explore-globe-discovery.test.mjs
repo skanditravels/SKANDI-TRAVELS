@@ -12,7 +12,7 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,20));
 const square={type:'Polygon',coordinates:[[[10,50],[20,50],[20,60],[10,50]]]};
 const topology={transform:{scale:[1,1],translate:[0,0]},arcs:[[[10,50],[10,0],[0,10],[-10,-10]]],objects:{countries:{geometries:[{type:'Polygon',id:'752',properties:{name:'Sweden'},arcs:[[0]]}]}}};
 const records=[{id:'se',type:'COUNTRY',code:'SE',iso2:'SE',name:'Sweden',path:'/destinations/explore?country=sweden',position:{latitude:62,longitude:15}},{id:'us',type:'COUNTRY',code:'US',name:'United States',path:'/destinations/explore?country=united-states'},{id:'county',type:'REGION',code:'SE-SSL',name:'Stockholm County (mid)',parentId:'se',path:'/destinations/explore?country=sweden&region=stockholm-county'},{id:'south',type:'REGION',name:'Götaland',parentId:'se',path:'/destinations/explore?country=sweden&region=gotaland'},{id:'city',type:'CITY',name:'Stockholm',parentId:'county',path:'/destinations/explore?country=sweden&city=stockholm'}];
-test('globe country polygon hover, country zoom and region navigation preserve catalog ownership',async t=>{
+test('globe country polygon hover, progressive region navigation and explicit guide preserve catalog ownership',async t=>{
  const base='skandi-embeds/destinations/skandi-destinations';
  const dom=new JSDOM(await read(base+'.html'),{url:'https://example.test/destinations',runScripts:'outside-only',pretendToBeVisual:true});t.after(()=>dom.window.close());
  const w=dom.window,d=w.document,nav=[],requests=[];w.matchMedia=()=>({matches:false});w.open=url=>nav.push(url);w.ResizeObserver=class{observe(){}disconnect(){}};
@@ -23,7 +23,7 @@ test('globe country polygon hover, country zoom and region navigation preserve c
  w.maplibregl={Map:MapMock,AttributionControl:class{},LngLatBounds:class{extend(){return this}isEmpty(){return false}}};
  w.eval(await read(base+'.js'));d.dispatchEvent(new w.Event('DOMContentLoaded'));await wait();
  w.loadMapData({destinations:[],hotels:[],airports:[],airlines:[],routes:[],inventoryHierarchy:records});await wait();
- assert.equal(map.projection.type,'globe');assert.equal(d.getElementById('modeRail').hidden,true);
+ assert.equal(map.projection.type,'globe');assert.equal(d.getElementById('modeRail').hidden,false);
  assert.deepEqual(Array.from(map.sources['sk-discovery-areas'].data.features,x=>x.id),['se']);
  assert.equal(d.querySelectorAll('#discoveryPlaces button').length,2);
  map.hit=[{layer:{id:'sk-discovery-fill'},properties:{id:'se',name:'Sweden'}}];map.handlers.mousemove({point:{x:60,y:60}});
@@ -33,7 +33,10 @@ test('globe country polygon hover, country zoom and region navigation preserve c
  assert.deepEqual(Array.from(d.querySelectorAll('#discoveryPlaces button'),x=>x.textContent),['Götaland','Stockholm County (mid)']);
  assert.equal(map.sources['sk-discovery-points'].data.features.length,0);
  map.hit=[{layer:{id:'sk-discovery-fill'},properties:{id:'county',name:'Stockholm County (mid)'}}];map.handlers.click({point:{x:60,y:60}});
- assert.match(nav.at(-1),/region=stockholm-county$/);
+ await wait();assert.equal(nav.length,0);assert.equal(d.getElementById('networkTitle').textContent,'Stockholm County (mid)');
+ assert.deepEqual(Array.from(d.querySelectorAll('#discoveryPlaces button'),x=>x.textContent),['Stockholm']);
+ d.getElementById('discoveryGuide').click();assert.match(nav.at(-1),/region=stockholm-county$/);
+ d.getElementById('discoveryBack').click();await wait();assert.equal(d.getElementById('networkTitle').textContent,'Sweden');
  d.getElementById('discoveryBack').click();await wait();assert.equal(d.getElementById('networkTitle').textContent,'Explore the world');
 });
 test('local maps include precise published locations without substituting parent coordinates',async()=>{
