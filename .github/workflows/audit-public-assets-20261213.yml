@@ -1,0 +1,52 @@
+name: Verify public asset duplicate bytes and moved paths
+on:
+  push:
+    branches: [audit/public-assets-20261213]
+    paths: ['.github/workflows/audit-public-assets-20261213.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify public object bytes without credentials
+        shell: bash
+        run: |
+          mkdir -p audit
+          python3 - <<'PY'
+          import concurrent.futures, json, urllib.request, urllib.parse, hashlib
+          rows=json.load(open('scripts/asset-audit-input-20261213.json'))
+          base='https://muvpffdnugzxjbnbpgac.supabase.co/storage/v1/object/public/skandi-public-assets/'
+          def check(row):
+              try:
+                  h=hashlib.sha256(); n=0
+                  url=base+urllib.parse.quote(row['name'],safe='/')
+                  with urllib.request.urlopen(url,timeout=20) as res:
+                      while True:
+                          b=res.read(131072)
+                          if not b: break
+                          h.update(b); n+=len(b)
+                  sha=h.hexdigest()
+                  return dict(row,actualSha256=sha,actualBytes=n,verifiedSize=n==int(row['bytes']),matchedRepairs=[x for x in row['repair_candidates'] if x['expectedSha256']==sha and n==int(row['bytes'])])
+              except Exception as e:
+                  return dict(row,error=type(e).__name__+': '+str(e)[:160])
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+              results=list(pool.map(check,rows))
+          groups={}
+          for r in results:
+              if r.get('verifiedSize'): groups.setdefault(r['actualSha256'],[]).append(r['name'])
+          duplicates=[{'sha256':s,'paths':p} for s,p in groups.items() if len(p)>1]
+          repairs=[dict(x,newPath=r['name']) for r in results for x in r.get('matchedRepairs',[])]
+          report={'objectsChecked':len(results),'verified':sum(bool(r.get('verifiedSize')) for r in results),'errors':[{'path':r['name'],'error':r.get('error','size mismatch')} for r in results if not r.get('verifiedSize')],'duplicateGroups':duplicates,'verifiedRepairs':repairs}
+          json.dump(report,open('audit/report.json','w'),indent=2)
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-assets-audit
+          path: audit/report.json
+          retention-days: 7
