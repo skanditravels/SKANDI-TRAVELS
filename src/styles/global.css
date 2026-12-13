@@ -8,6 +8,18 @@
   bottom: 0 !important;
 }
 
+/* The legacy Wix navigation is already pinned to the page viewport.
+   Anchor its closed wrapper to the dynamic visible bottom rather than the
+   large/layout viewport; leave the inner iframe's existing 88px geometry. */
+@supports (height: 100dvh) {
+  @media (max-width: 1020px) {
+    .skandi-mobile-nav-closed {
+      top: max(0px, calc(100dvh - 88px)) !important;
+      bottom: auto !important;
+    }
+  }
+}
+
 /* Open state: expands to full screen (minus the 52px top cover) */
 .skandi-mobile-nav-open,
 .skandi-mobile-nav-open iframe {
