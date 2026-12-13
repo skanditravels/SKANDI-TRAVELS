@@ -943,6 +943,7 @@ function render(items, meta) {
   // 6. Bind event listener for the historical disclosure row toggle element
   const toggleBtn = el("toggleHistoryBtn");
   if (toggleBtn) {
+    toggleBtn.hidden=fidsFilterActive;
     toggleBtn.addEventListener("click", () => {
       showHistoricalFlights = !showHistoricalFlights;
       const scrollBox = rows.closest(".board-scroll");
@@ -1561,7 +1562,7 @@ function render(items, meta) {
               const active=Boolean(fidsSearchKey(el("fidsInstantFilter").value));
               if(active!==fidsFilterActive){
                 fidsFilterActive=active;
-                if(!pendingSearch&&lastFlightItems.length&&el("rows").querySelector(".fids-row")){refreshVisibleFidsRows();return;}
+                if(!pendingSearch&&lastFlightItems.length&&el("rows").querySelector(".fids-row,#toggleHistoryBtn")){refreshVisibleFidsRows();return;}
               }
               fidsFilterRows();
             });
