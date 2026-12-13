@@ -1,5 +1,6 @@
 import wixLocation from "wix-location-frontend";
 import { session } from "wix-storage";
+import { startBookingSearch } from "public/bookingSearch";
 import { getPublicNetworkMapData } from "backend/SKANDI_CORE/networkMap.web";
 import { APP_ROUTES, SITE_MAP, isSafeInternalRoute } from "public/siteMap";
 
@@ -17,7 +18,11 @@ function validMapView(raw={}){
   const center=Array.isArray(raw.center)&&raw.center.length===2&&raw.center.every(v=>typeof v==="number"&&Number.isFinite(v))&&Math.abs(raw.center[0])<=180&&Math.abs(raw.center[1])<=85.05?raw.center:null;
   const zoom=typeof raw.zoom==="number"&&Number.isFinite(raw.zoom)&&raw.zoom>=1.25&&raw.zoom<=13?raw.zoom:null;
   const countryId=typeof raw.countryId==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(raw.countryId)?raw.countryId:"";
-  return {mode,region,collection,center,zoom,countryId};
+  const scopeId=typeof raw.scopeId==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(raw.scopeId)?raw.scopeId:countryId;
+  const origin=/^[A-Z]{3}$/.test(raw.origin||"")?raw.origin:"";
+  const airline=typeof raw.airline==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(raw.airline)?raw.airline:"";
+  const layer=["destinations","collection","experiences","transfers","airports","airlines"].includes(raw.layer)?raw.layer:"destinations";
+  return {mode,region,collection,center,zoom,countryId,scopeId,origin,airline,layer};
 }
 function readMapView(){try{return validMapView(JSON.parse(session.getItem(MAP_VIEW_KEY)||"null"));}catch(_){return null;}}
 function selection(query = {}) {
@@ -42,29 +47,49 @@ $w.onReady(function () {
     return;
   }
   const mapHtml = $w(HTML_ID);
-  let request;
+  let request,requestLanguage="",generation=0,lastMapData=null;
+  const languages=["EN","SV","NO","DA","FI"],currencies=["USD","SEK","NOK","DKK","EUR"];
+  const normalizeLanguage=v=>languages.includes(v)?v:"EN";
   const send = (type, payload) => mapHtml.postMessage({ source:PARENT_SOURCE, type, payload });
 
-  async function sendMapData() {
+  async function sendMapData(input={}) {
+    const token=++generation,language=normalizeLanguage(input.language);
     try {
-      if (!request) request = getPublicNetworkMapData().finally(() => { request = null; });
+      if(!request||requestLanguage!==language){requestLanguage=language;const job=getPublicNetworkMapData({language});request=job;job.then(()=>{if(request===job)request=null;},()=>{if(request===job)request=null;});}
       const mapData = await request;
+      if(token!==generation)return;
+      lastMapData=mapData;
       send("SKANDI_MAP_DATA", {
         ...mapData,
         selection:selection(wixLocation.query),
         mapView:readMapView(),
+        sharedScope:typeof wixLocation.query?.atlasScope==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(wixLocation.query.atlasScope)?wixLocation.query.atlasScope:"",
         paths:{ atlas:SITE_MAP.destinations, explore:APP_ROUTES.country, hotels:APP_ROUTES.hotelList, booking:APP_ROUTES.bookingFlow }
       });
     } catch (error) {
       console.error("[Our Destinations]", error);
-      send("SKANDI_MAP_ERROR", { message:"The map couldn’t load. Try again." });
+      if(token===generation)send("SKANDI_MAP_ERROR", { message:"The map couldn’t load. Try again." });
     }
   }
 
   mapHtml.onMessage(async event => {
     const message = event.data || {};
     if (message.source !== HTML_SOURCE) return;
-    if (message.type === "SKANDI_MAP_READY" || message.type === "SKANDI_MAP_REFRESH") await sendMapData();
+    if (message.type === "SKANDI_MAP_READY" || message.type === "SKANDI_MAP_REFRESH") await sendMapData(message.payload||{});
+    if(message.type==="SKANDI_MAP_BOOKING_SEARCH"){
+      try{
+        const p=message.payload||{},origin=String(p.origin||"").toUpperCase(),destination=String(p.destination||"").toUpperCase();
+        const known=new Set((lastMapData?.airports||[]).map(a=>String(a.iata||a.code||a.id||"").toUpperCase()));
+        const validDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+        const adults=Number(p.adults),departureDate=p.departureDate,returnDate=p.returnDate;
+        if(!/^[A-Z]{3}$/.test(origin)||!/^[A-Z]{3}$/.test(destination)||!known.has(origin)||!known.has(destination)||origin===destination||!validDate(departureDate)||departureDate<new Date().toISOString().slice(0,10)||!validDate(returnDate)||returnDate<=departureDate||!Number.isInteger(adults)||adults<1||adults>9)throw Error("INVALID_SEARCH");
+        const childAges=Array.isArray(p.childAges)?p.childAges:[];
+        if(childAges.length>6||adults+childAges.length>9||childAges.some(a=>!Number.isInteger(a)||a<2||a>17))throw Error("INVALID_SEARCH");
+        const path=startBookingSearch({tripType:"flightOnly",origin,originIata:origin,destination,destinationIata:destination,departureDate,returnDate,adults,children:childAges.length,childAges,language:normalizeLanguage(p.language),currency:currencies.includes(p.currency)?p.currency:"USD"},"SKANDI_EXPLORE");
+        send("SKANDI_MAP_BOOKING_NAVIGATING",{});wixLocation.to(path);
+      }catch(_){send("SKANDI_MAP_BOOKING_ERROR",{code:"INVALID_SEARCH"});}
+      return;
+    }
     if(message.type==="SKANDI_MAP_VIEW"){const view=validMapView(message.view);if(view)try{session.setItem(MAP_VIEW_KEY,JSON.stringify(view));}catch(_){}return;}
     if (message.type === "SKANDI_MAP_STATE") {
       const { type, id } = message.state || {};
