@@ -585,8 +585,10 @@ async function worldShapes(){
 }
 function countryShape(row,shapes){
   const code=String(row.iso2||row.code||"").toUpperCase(),id=ATLAS_ISO[code]?.[0];
-  const keys=[row.name,code==="US"?"United States of America":"",code==="NO"?"Norway":""].filter(Boolean).map(boundaryName);
-  const matches=shapes.filter(s=>id?s.id===id:keys.includes(boundaryName(s.name)));
+  let standard="";try{if(/^[A-Z]{2}$/.test(code))standard=new Intl.DisplayNames(["en"],{type:"region"}).of(code)}catch(_){}
+  const keys=[row.name,standard,code==="US"?"United States of America":"",code==="NO"?"Norway":""].filter(Boolean).map(boundaryName);
+  const exact=id?shapes.filter(s=>String(Number(s.id))===String(Number(id))):[];
+  const matches=exact.length?exact:shapes.filter(s=>keys.includes(boundaryName(s.name)));
   return matches.length===1?validBoundary(matches[0].geometry):null;
 }
 async function adminShapes(country){
@@ -595,7 +597,7 @@ async function adminShapes(country){
   if(!state.boundaryCache.has(iso)){
     const promise=atlasJson("https://www.geoboundaries.org/api/current/gbOpen/"+iso+"/ADM1/").then(meta=>{
       const url=new URL(meta.simplifiedGeometryGeoJSON);
-      if(url.protocol!=="https:"||url.hostname!=="www.geoboundaries.org"||!url.pathname.startsWith("/data/"))throw Error("Unverified boundary source");
+      if(meta.boundaryISO!==iso||meta.boundaryType!=="ADM1"||url.protocol!=="https:"||url.hostname!=="www.geoboundaries.org"||!url.pathname.startsWith("/data/")||!url.pathname.endsWith("/gbOpen/"+iso+"/ADM1/geoBoundaries-"+iso+"-ADM1_simplified.geojson"))throw Error("Unverified boundary source");
       return atlasJson(url.href);
     }).then(data=>Array.isArray(data.features)?data.features:[]).catch(error=>{state.boundaryCache.delete(iso);throw error});
     state.boundaryCache.set(iso,promise);
@@ -620,11 +622,13 @@ function installDiscoveryLayers(){
 function renderDiscovery(){
   const dock=document.getElementById("discoveryDock");if(!dock)return;
   dock.hidden=!state.discovery;el.modeRail.hidden=state.discovery;el.regionStrip.hidden=state.discovery||state.model.regions.length<2;
+  const key=document.querySelector(".map-key");if(key)key.hidden=state.discovery;
   if(state.discovery)el.mapCollectionFilter.hidden=true;
   document.getElementById("networkTitle").textContent=state.discovery?(state.discoveryCountry?.name||"Explore the world"):"Destinations map";
   if(state.mapReady)for(const layer of ["sk-discovery-fill","sk-discovery-line","sk-discovery-point"])state.map.setLayoutProperty(layer,"visibility",state.discovery?"visible":"none");
   if(!state.discovery)return;
   const country=state.discoveryCountry,rows=discoveryRows(),list=document.getElementById("discoveryPlaces");
+  document.getElementById("discoveryNote").textContent="";
   document.getElementById("discoveryBack").hidden=!country;
   const guide=document.getElementById("discoveryGuide");guide.hidden=!country;guide.onclick=()=>{if(country?.path)navigate(country.path)};
   document.getElementById("discoveryPrompt").textContent=country?"Choose a region or destination":"Choose a highlighted country";
@@ -656,7 +660,7 @@ function discoveryPointer(event){
 function fitDiscovery(animate=false,shape=null){
   if(!state.mapReady){renderOverview();return;}
   const map=state.map,country=state.discoveryCountry;
-  if(!country){map.easeTo({center:[12,35],zoom:1.6,padding:{top:0,bottom:0,left:0,right:0},duration:animate?cameraDuration(650):0});return;}
+  if(!country){const {clientWidth:w,clientHeight:h}=el.networkHero;map.easeTo({center:[12,35],zoom:Math.max(1.25,Math.min(1.6,Math.log2(Math.max(320,Math.min(w||600,h||600))/250))),padding:{top:0,bottom:0,left:0,right:0},duration:animate?cameraDuration(650):0});return;}
   const geometry=shape||validBoundary(country.boundary);
   if(geometry){
     const points=(geometry.type==="Polygon"?geometry.coordinates:geometry.coordinates.flat()).flat();
@@ -675,10 +679,11 @@ async function refreshDiscovery(animate=false){
   const map=state.map;clearDiscoveryHover();
   map.getSource("sk-discovery-areas")?.setData(emptyFC());
   map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:rows.flatMap(row=>{const p=discoveryPosition(row);return p?[discoveryFeature(row,{type:"Point",coordinates:p})]:[]})});
-  if(!country)fitDiscovery(animate);
+  if(!country)fitDiscovery(animate);else fitDiscovery(animate);
   let world=[],admins=[],failed=false;
   try{world=await worldShapes()}catch(_){failed=true}
-  if(country){try{admins=await adminShapes(country)}catch(_){failed=true}}
+  if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
+  if(country){fitDiscovery(animate,countryShape(country,world));try{admins=await adminShapes(country)}catch(_){failed=true}}
   if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
   const areas=[],points=[];
   for(const row of rows){
@@ -687,7 +692,6 @@ async function refreshDiscovery(animate=false){
   }
   map.getSource("sk-discovery-areas")?.setData({type:"FeatureCollection",features:areas});
   map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:points});
-  if(country)fitDiscovery(animate,countryShape(country,world));
   const note=document.getElementById("discoveryNote");
   if(note)note.textContent=failed?"Some boundaries are unavailable. All places remain accessible in the list.":areas.length<rows.length?"Places without verified boundaries appear as pins or in the list.":"";
 }
@@ -1090,6 +1094,7 @@ function buildSearchResult(type,item){
   button.addEventListener("click",()=>{
     closeSearch();
     if(state.discovery&&type==="geography"&&item.type==="COUNTRY"){openDiscoveryRow(item.id);return;}
+    if(state.discovery&&type==="collection"){if(item.detailPath||item.pageUrl)navigate(item.detailPath||item.pageUrl);else {state.discovery=false;renderDiscovery();selectObject("hotel",item.id,{focus:true});}return;}
     if(type==="geography"||type==="hotel")navigate(item.path);
     else if(type==="destination"&&item.explorePath)navigate(item.explorePath);
     else selectObject(type==="collection"?"hotel":type,item.id,{focus:true});
@@ -1286,7 +1291,7 @@ function applyPayload(payload){
     if(payload.selection)state.linkedSelection=payload.selection;
     const previousSelection={type:state.selectionType,id:state.selectionId};state.model=normalizePayload(payload);state.dataReceived=true;
     state.discovery=Boolean(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY"))&&!state.linkedSelection?.id&&!previousSelection.id;
-    if(state.discovery&&!state.discoveryCountry&&payload.mapView?.countryId)state.discoveryCountry=state.model.inventoryHierarchy.find(row=>row.type==="COUNTRY"&&row.id===payload.mapView.countryId)||null;
+    if(state.discovery){const remembered=state.discoveryCountry?.id||(!state.restoredView?payload.mapView?.countryId:"");state.discoveryCountry=state.model.inventoryHierarchy.find(row=>row.type==="COUNTRY"&&row.id===remembered)||null;}
     if(!state.restoredView){state.restoredView=true;const view=payload.mapView;if(view){if(["destinations","collection","airports","airlines","explore"].includes(view.mode))state.mode=view.mode;if(state.model.regions.includes(view.region))state.selectedRegion=view.region;state.collectionFilter=view.collection||"";state.pendingView=view;}}
     syncModeButtons();
     renderModel();
