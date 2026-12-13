@@ -170,7 +170,10 @@ export async function getPublicSkandiCollectionCore(input = {}) {
     rows.push(...page);if(page.length<1000)break;
   }
 
-  const items = rows.map(row => collectionItem(row, language)).filter(item => item.title).sort((a,b)=>a.searchPriority-b.searchPriority||a.title.localeCompare(b.title));
+  const projected = rows.map(row => collectionItem(row, language)).filter(item => item.title).sort((a,b)=>a.searchPriority-b.searchPriority||a.title.localeCompare(b.title));
+  // The dedicated Collection storefront excludes airline partners and unassigned
+  // memberships. Shared About/booking consumers keep the established projection.
+  const items = input.collectionPage === true ? projected.filter(item => item.catalogType === "SKANDI_COLLECTION" && ["SELECT","SIGNATURE","EXCELSIOR"].includes(item.tier) && !["airlines","airports","selected"].includes(item.type)) : projected;
   const tiers = items.reduce((memo, item) => {
     const key = item.tier || "UNASSIGNED";
     memo[key] = (memo[key] || 0) + 1;
