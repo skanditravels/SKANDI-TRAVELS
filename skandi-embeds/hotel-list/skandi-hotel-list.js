@@ -214,6 +214,7 @@
     const locationFacts=facts([["Address",place.address],["Distance to airport",place.airportDistance],["Transfer time",place.transferTime],
       ["Distance to city centre",place.centerDistance],["Distance to beach",place.beachDistance],["Phone",place.phone],["Email",place.email]]);
     const stayPolicies=facts([["Minimum check-in age",policies.minimumAge],["Pets allowed",policies.petsAllowed],["Smoking",policies.smoking]]);
+    const oldLocation=find("hotelLocalMap");if(oldLocation)window.SKANDI_LOCATION_MAP?.dispose(oldLocation);
     const panels=[
       ["overview","Overview",section("About the hotel",
         facts([["Official rating",page.classification?`${page.classification} stars`:""],["Guest rating",page.guestRating],
@@ -225,7 +226,7 @@
       ["dining","Dining",section("Food and drink",contentFacts(page.food))+section("Meal plans",bullets(page.boardOptions))],
       ["pools","Pools & beach",section("Pools & beach",contentFacts(page.poolBeach))],
       ["reviews","Reviews",page.guestRating?section("Published guest rating",facts([["Guest rating",page.guestRating],["Review count",page.reviewCount||""]])):""],
-      ["location","Location",transferGuides(place)+section("Location",paragraph(place.text)+locationFacts)],
+      ["location","Location",transferGuides(place)+section("Location",paragraph(place.text)+locationFacts)+(page.localMap?'<section id="hotelLocalMap" class="sj-section"></section>':"")],
       ["policies","Good to know",section("Policies and useful information",paragraph(page.important)+stayPolicies+subSection("Included",bullets(page.included))+subSection("Not included",bullets(page.notIncluded)))],
       ["photos","Photos",section("Photos",gallery.length?`<div class="hs-gallery">${gallery.map(image=>`<figure><img src="${image.url}" alt="${escape(display(image.meta.alt)||page.name)}" loading="lazy">${image.meta.caption?`<figcaption>${escape(display(image.meta.caption))}</figcaption>`:""}</figure>`).join("")}</div>`:"")]
     ].filter(([, ,body])=>body);
@@ -235,6 +236,7 @@
     ).join("");
     find("hotelPanels").innerHTML=panels.map(([key,,body])=>`<div class="hs-panel" id="hotel-section-${key}" data-panel="${key}" hidden>${body}</div>`).join("");
     selectHotelSection(panels.some(([key])=>key===current)?current:panels[0]?.[0]);
+    window.SKANDI_LOCATION_MAP?.mount(find("hotelLocalMap"),page.localMap,{language:settings.language,hotel:true,navigate:path=>{window.location.href=link(path)}});
   }
   function renderBreadcrumb(page,detail){
     const parts=[anchor(routes.destinations||"/destinations","Destinations")];
