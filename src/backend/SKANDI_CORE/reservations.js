@@ -9,6 +9,7 @@
 import { createHash } from "crypto";
 import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows } from "backend/SKANDI_CORE/inventoryRanking";
 import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
+import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -940,41 +941,74 @@ export async function getPackageTransferMatchesCore(input={}){
   return {bookingId,airport,hotel:hotel.name,serviceDate:date,arrivalTime:time,items,reason:items.length?"":"No published transfer matches both the arrival airport and hotel destination."};
 }
 
+// Provider tickets are discovery/redirect only. No local price, allocation or PNR mutation.
+function reservationAffiliateTicket(row){
+  return upper(row.source,80)==="TIQETS"||row.details?.distributionMode==="AFFILIATE_REDIRECT"||/^TIQ-[1-9][0-9]*$/.test(row.code||"");
+}
+async function reservationTiqetsOffer(row,input={}){
+  const unavailable=(status)=>({status,variants:[],price:null,currency:"",affiliateUrl:"",dates:[],checkedAt:""});
+  if(row.entity_type!=="PARTNER_TICKET"||row.source!=="TIQETS"||!row.source_reference||row.status!=="PUBLISHED"||row.active!==true||row.customer_visible!==true||row.altea_visible!==true)return unavailable("NOT_PUBLISHED");
+  const start=clean(input.serviceDate,20)||now().slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(start)||!Number.isFinite(Date.parse(start))||new Date(start).toISOString().slice(0,10)!==start||start<now().slice(0,10))return unavailable("INVALID_SERVICE_DATE");
+  const end=input.serviceDate?start:new Date(Date.parse(start)+30*86400000).toISOString().slice(0,10);
+  const currency=/^[A-Z]{3}$/.test(upper(input.currency,3))?upper(input.currency,3):"USD";
+  try{
+    const [product,availability]=await Promise.all([getTiqetsProductDetails(row.source_reference,{language:"EN",currency}),inspectTiqetsAvailability(row.source_reference,start,end,{language:"EN",currency})]);
+    const verified=availability.availabilityVerified===true;
+    const dates=verified?arr(availability.dates).filter(d=>Number(d.availability)>0||arr(d.timeslots).some(t=>Number(t.availability)>0)).map(d=>({date:d.date,availability:d.availability,price:d.price,currency:d.currency,times:arr(d.timeslots).filter(t=>Number(t.availability)>0).map(t=>t.time)})):[];
+    const variants=arr(product.variants).filter(v=>v.id&&v.addon!==true).map(v=>({id:v.id,label:v.label,description:v.description,cancellation:v.cancellation?.policy||"",ageFrom:v.ageFrom,ageTo:v.ageTo}));
+    const live=verified&&availability.salesEnabled===true&&product.saleStatus==="available";
+    const link=live&&dates.length&&Array.isArray(product.variants)&&variants.length?await verifiedTiqetsAffiliateUrl(product):"";
+    const price=live&&dates.length&&product.currency===currency?(product.displayPrice??product.price):null;
+    return {status:!verified?"AVAILABILITY_UNVERIFIED":!live?"OFF_SALE":!dates.length?"NO_AVAILABLE_DATE":!variants.length?"VARIANTS_UNVERIFIED":!link?"ATTRIBUTION_UNVERIFIED":"READY",
+      variants,price:Number.isFinite(price)&&price>=0?price:null,currency:Number.isFinite(price)&&price>=0?currency:"",affiliateUrl:link,dates,checkedAt:availability.checkedAt||"",requestedDate:input.serviceDate||""};
+  }catch(_){return unavailable("SUPPLIER_UNAVAILABLE");}
+}
+function reservationManagedDepartureQuote(row,entity){
+  return inventoryDatedSaleQuote(row,{id:entity.id,entityType:entity.entity_type,details:obj(entity.details),commercial:obj(entity.commercial),operations:obj(entity.operations)});
+}
 export async function searchReservationInventoryCore(input={}){
   await requireReservationsAccessCore();
   const q=lower(input.query,200),type=upper(input.entityType||input.type,80),date=clean(input.serviceDate,20);
   const types=type&&SELLABLE_TYPES.has(type)?new Set([type]):SELLABLE_TYPES;
+  const supplierEntityId=clean(input.supplierEntityId,80);
+  if(supplierEntityId&&(!isUuid(supplierEntityId)||type!=="PARTNER_TICKET"))throw new Error("SUPPLIER_PRODUCT_SELECTION_INVALID");
   const rows=await loadAllInventoryRows(select,{
-    select:"id,public_id,entity_type,code,name,slug,status,active,altea_visible,featured,details,commercial,operations,source,source_reference",
-    active:"eq.true",altea_visible:"eq.true",limit:"1500",order:"name.asc,id.asc"
+    select:"id,public_id,entity_type,code,name,slug,status,active,customer_visible,altea_visible,featured,details,commercial,operations,source,source_reference",
+    active:"eq.true",altea_visible:"eq.true",...(supplierEntityId?{id:qeq(supplierEntityId)}:{}),limit:"1500",order:"name.asc,id.asc"
   });
   const rankedRows=rankInventoryRows(rows,await loadInventoryRankings(select));
-  const items=rankedRows.filter(r=>types.has(upper(r.entity_type))&&["PUBLISHED","REVIEW"].includes(upper(r.status))&&(!["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(type)||upper(r.status)==="PUBLISHED")&&
-    (!q||`${r.code} ${r.name} ${JSON.stringify(r.details||{})}`.toLowerCase().includes(q))).slice(0,300);
-  const ids=items.map(x=>x.id);let dated=[];
+  const items=rankedRows.filter(r=>types.has(upper(r.entity_type))&&["PUBLISHED","REVIEW"].includes(upper(r.status))&&(!["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(upper(r.entity_type))||upper(r.status)==="PUBLISHED"||(type==="PARTNER_TICKET"&&reservationAffiliateTicket(r)))&&
+    (!supplierEntityId||r.id===supplierEntityId&&reservationAffiliateTicket(r))&&(!q||supplierEntityId||`${r.code} ${r.name} ${JSON.stringify(r.details||{})}`.toLowerCase().includes(q))).slice(0,300);
+  const ids=items.filter(x=>!reservationAffiliateTicket(x)).map(x=>x.id);let dated=[];
   if(ids.length){
     const query={select:"*",entity_id:`in.(${ids.join(",")})`,order:"service_date.asc,start_time.asc",limit:"1800"};
     if(date)query.service_date=qeq(date);
     dated=await select("inventory_dated_inventory",query);
   }
-  return{ok:true,items:items.map(r=>{
-    const d=obj(r.details),c=obj(r.commercial),o=obj(r.operations);
+  return{ok:true,items:await Promise.all(items.map(async r=>{
+    const d=obj(r.details),c=obj(r.commercial),o=obj(r.operations),affiliate=reservationAffiliateTicket(r);
+    const supplierOffer=affiliate&&supplierEntityId?await reservationTiqetsOffer(r,input):null;
     return{...r,publicId:r.public_id,entityType:r.entity_type,city:d.city||o.city||"",
       destination:d.destination||o.destination||"",category:d.category||"",
-      publicPrice:Number(c.publicPrice??c.price??0)||0,currency:upper(c.currency||"USD",3),
-      dated:dated.filter(x=>x.entity_id===r.id).map(x=>({...x,datedInventoryId:x.id,serviceDate:x.service_date,
+      distributionMode:affiliate?"AFFILIATE_REDIRECT":"LOCAL",supplierOffer,
+      publicPrice:affiliate?null:Number(c.publicPrice??c.price??0)||0,currency:affiliate?"":upper(c.currency||"USD",3),
+      dated:affiliate?[]:dated.filter(x=>x.entity_id===r.id).map(x=>({...x,datedInventoryId:x.id,serviceDate:x.service_date,
+        reservationReady:o.inventorySalesControlVersion==="ALTEA_V1"?Boolean(reservationManagedDepartureQuote(x,r)):undefined,
         variantCode:x.variant_code,variantName:x.variant_name,publicPrice:Number(x.public_price??x.adult_price??0)||0,
         currency:upper(x.currency||c.currency||"USD",3),available:Number(x.available??0)||0,
         stopSale:x.stop_sale===true,blackout:x.blackout===true}))
     };
-  }),serviceDate:date,entityType:type};
+  })),serviceDate:date,entityType:type};
 }
 export async function addReservationInventoryComponentCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   if(!isUuid(input.bookingId)||!isUuid(input.entityId))throw new Error("INVENTORY_COMPONENT_INPUT_INVALID");
-  const entity=(await select("inventory_master_entities",{select:"id,entity_type,status,active,altea_visible,operations,commercial",id:qeq(input.entityId),limit:"1"}))[0];
+  const entity=(await select("inventory_master_entities",{select:"id,entity_type,code,source,source_reference,status,active,customer_visible,altea_visible,details,operations,commercial",id:qeq(input.entityId),limit:"1"}))[0];
   if(!entity)throw new Error("INVENTORY_ENTITY_NOT_FOUND");
   const type=upper(entity.entity_type),quantity=Number(input.quantity??1);
+  if(reservationAffiliateTicket(entity))throw new Error("TIQETS_EXTERNAL_CHECKOUT_REQUIRED");
+  if(["PACKAGE","ANCILLARY"].includes(type))throw new Error("INVENTORY_COMPONENT_QUOTE_REQUIRED");
   if(!Number.isInteger(quantity)||quantity<1||quantity>99)throw new Error("INVALID_QUANTITY");
   const booking=await bookingRow(input.bookingId);
   if(!booking||["CANCELLED","CANCELED"].includes(upper(booking.status,80)))throw new Error("BOOKING_NOT_AVAILABLE_FOR_INVENTORY");
@@ -1000,6 +1034,7 @@ export async function addReservationInventoryComponentCore(input={}){
     const b=await bookingRow(input.bookingId);
     if(!b||upper(b.status)==="CANCELLED"||upper(line.currency||entity.commercial?.currency)!==upper(b.currency)||!(Number(line.public_price||line.adult_price||entity.commercial?.publicPrice)>0))throw new Error("EXPERIENCE_PRICE_OR_BOOKING_INVALID");
     if(Number(line.child_price)>0&&Number(line.child_price)!==Number(line.public_price||line.adult_price)||Number(line.infant_price)>0&&Number(line.infant_price)!==Number(line.public_price||line.adult_price))throw new Error("EXPERIENCE_MIXED_PASSENGER_PRICING_REQUIRES_QUOTE");
+    if(entity.operations?.inventorySalesControlVersion==="ALTEA_V1"){const quote=reservationManagedDepartureQuote(line,entity);if(entity.customer_visible!==true||!quote||quote.available<quantity||quote.currency!==upper(b.currency))throw new Error("INVENTORY_SALE_QUOTE_CHANGED");}
   }
   const datedRows=await select("inventory_dated_inventory",{select:"id,status,stop_sale,blackout,available",entity_id:qeq(input.entityId),limit:"250"});
   if(datedRows.length&&!isUuid(input.datedInventoryId))throw new Error("DATED_INVENTORY_SELECTION_REQUIRED");
