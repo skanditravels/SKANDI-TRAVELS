@@ -761,9 +761,14 @@
       ],
       "messages": [
         "EXCELSIOR",
+        "INVALID_SEARCH",
         "SELECT",
         "SIGNATURE",
         "SKANDI_ATLAS_VIEW",
+        "SKANDI_EXPLORE",
+        "SKANDI_MAP_BOOKING_ERROR",
+        "SKANDI_MAP_BOOKING_NAVIGATING",
+        "SKANDI_MAP_BOOKING_SEARCH",
         "SKANDI_MAP_DATA",
         "SKANDI_MAP_ERROR",
         "SKANDI_MAP_NAVIGATE",
@@ -781,8 +786,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/destinations/skandi-destinations.receiver.html",
       "receiverFile": "skandi-embeds/destinations/skandi-destinations.receiver.html",
-      "sha256": "06b408ad8fdcd729de4ca87d9a774c377134cb5f0cc05e289f3eee7f33efb825",
-      "bytes": 315474
+      "sha256": "9e789b33f3370802a41eacaee47f40a35b09f4f610478d55aa6971b00f005151",
+      "bytes": 344505
     },
     {
       "key": "travelInfo",
