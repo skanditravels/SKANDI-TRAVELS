@@ -1,9 +1,10 @@
-import { callPublicContentRpc } from "backend/SKANDI_CORE/publicContent";
+import { callPublicContentRpc, getPublicSkandiCollectionCore } from "backend/SKANDI_CORE/publicContent";
 import { getDestinationFlowCatalogCore } from "backend/SKANDI_CORE/destinationFlow";
 import { createDestinationContent } from "public/destinationContent";
 
 
-export async function getPublicNetworkMapDataCore() {
+export async function getPublicNetworkMapDataCore(input={}) {
+  const language=["EN","SV","NO","DA","FI"].includes(input?.language)?input.language:"EN";
   const [payload, hierarchyResult] = await Promise.all([callPublicContentRpc("get_public_network_map_payload"),getDestinationFlowCatalogCore()]);
 
 
@@ -13,7 +14,10 @@ export async function getPublicNetworkMapDataCore() {
 
 
   const inventory = hierarchyResult?.ok ? hierarchyResult.records : [];
-  const content = createDestinationContent(() => inventory);
+  const content = createDestinationContent(() => inventory,()=>({}),["EN","SV","NO","DA","FI"]);
+  let collection=null;
+  try{collection=await getPublicSkandiCollectionCore({language,collectionPage:true});}catch(_){/* map stays usable without Collection classification */}
+  const tiers=new Map((collection?.ok?collection.items:[]).map(item=>[item.id,item.tier]));
   const publishedLocations = inventory.filter(r => ["COUNTRY", "STATE", "REGION", "DESTINATION", "CITY", "AREA", "HOTEL"].includes(r.entityType));
   const keyOf = value => String(value || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
   const countryFor = item => content.byTypeSlug("COUNTRY", item.country) || content.byTypeSlug("COUNTRY",item.countryCode);
@@ -55,16 +59,28 @@ export async function getPublicNetworkMapDataCore() {
       destinations.push({id:row.id,name:row.name,slug:row.slug,...coords,country:country?.name||"",region:region?.name||country?.name||"",geoType:row.entityType,inventoryId:row.id,guideName:row.name,explorePath:content.geographyPath(row),hotelsPath:content.hotelsForScope(row).length?content.geographyPath(row,"hotels"):"",placeSummary:content.summaryOf(row),heroImage:content.cardImageOf(row),searchPriority:row.sortPriority});
     }
   }
+  const productTypes=["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER"];
+  const publicProducts=inventory.filter(r=>productTypes.includes(r.entityType)).map(r=>({
+    id:r.id,type:r.entityType,name:r.name,parentId:content.ancestors(r)[0]?.id||"",
+    position:position(r),summary:content.summaryOf(r,language),image:content.cardImageOf(r),
+    tier:tiers.get(r.id)||"",parentNames:content.breadcrumbsFor(r).filter(c=>c.name!==r.name).map(c=>c.name),
+    path:r.entityType==="TRANSFER"?"/travel-info?section=transfers":"/tours-activities?activity="+encodeURIComponent(r.id),
+    airportIata:content.airportFor(r)?.details?.iata||content.airportFor(r)?.code||""
+  }));
   return {
     type: "SKANDI_MAP_DATA",
     source: "SKANDI_WIX_PARENT",
     generatedAt: payload.generatedAt || new Date().toISOString(),
+    atlasVersion:2,language,collectionAvailable:collection?.ok===true,atlasProducts:publicProducts,
     destinations:networkDestinations,
     atlasDestinations:destinations,
     inventoryHierarchy: hierarchyResult?.ok ? publishedLocations.map(r=>({
       id:r.id,publicId:r.publicId,type:r.entityType,code:r.code,name:r.name,slug:r.slug,searchPriority:r.sortPriority,
       parentId:content.ancestors(r)[0]?.id||"",
       position:position(r),
+      tier:tiers.get(r.id)||"",summary:content.summaryOf(r,language),image:content.cardImageOf(r),
+      airportIata:content.airportFor(r)?.details?.iata||content.airportFor(r)?.code||"",
+      hotelsPath:r.entityType!=="HOTEL"&&content.hotelsForScope(r).length?content.geographyPath(r,"hotels"):"",
       iso2:r.entityType==="COUNTRY"?String(r.details?.countryCode||r.code||"").toUpperCase():"",
       iso3:r.entityType==="COUNTRY"?String(r.details?.iso3||r.details?.countryCode3||"").toUpperCase():"",
       boundary:r.details?.mapBoundary?.type==="Polygon"||r.details?.mapBoundary?.type==="MultiPolygon"?r.details.mapBoundary:null,
@@ -77,7 +93,7 @@ export async function getPublicNetworkMapDataCore() {
     })) : null,
     routes: Array.isArray(payload.routes) ? payload.routes : [],
     hotels:networkHotels,
-    atlasHotels:hotels,
+    atlasHotels:hotels.map(h=>({...h,collectionStatus:Boolean(tiers.get(h.inventoryId)),collectionTier:tiers.get(h.inventoryId)||""})),
     airports: ranked(payload.airports,"AIRPORT"),
     airlines: ranked(payload.airlines,"AIRLINE"),
     stats: payload.stats || { destinations: 0, routes: 0, hotels: 0 },
