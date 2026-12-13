@@ -64,6 +64,10 @@ export async function getPublicNetworkMapDataCore() {
     inventoryHierarchy: hierarchyResult?.ok ? publishedLocations.map(r=>({
       id:r.id,publicId:r.publicId,type:r.entityType,code:r.code,name:r.name,slug:r.slug,searchPriority:r.sortPriority,
       parentId:content.ancestors(r)[0]?.id||"",
+      position:position(r),
+      iso2:r.entityType==="COUNTRY"?String(r.details?.countryCode||r.code||"").toUpperCase():"",
+      iso3:r.entityType==="COUNTRY"?String(r.details?.iso3||r.details?.countryCode3||"").toUpperCase():"",
+      boundary:r.details?.mapBoundary?.type==="Polygon"||r.details?.mapBoundary?.type==="MultiPolygon"?r.details.mapBoundary:null,
       details:{countryId:r.details?.countryId||r.details?.countryEntityId,stateId:r.details?.stateId,regionId:r.details?.regionId||r.details?.regionEntityId,
         destinationId:r.details?.destinationId||r.details?.destinationEntityId,cityId:r.details?.cityId,areaId:r.details?.areaId||r.details?.areaEntityId},
       relations:(r.relations||[]).filter(x=>["COUNTRY","STATE","REGION","DESTINATION","CITY","AREA","PARENT"].includes(x.relationType))

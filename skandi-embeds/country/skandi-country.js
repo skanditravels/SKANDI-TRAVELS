@@ -115,7 +115,8 @@ const guideModules={
 };
 function renderGuideModules(data,used){
  const labels=guideModules[settings.language]||guideModules.EN;
- $("regionsTitle").textContent=labels[data.level]||t("country.section.stay");
+ const discoveryHeading={EN:n=>"Explore destinations in "+n,SV:n=>"Upptäck resmål i "+n,NO:n=>"Utforsk reisemål i "+n,DA:n=>"Udforsk rejsemål i "+n,FI:n=>"Tutustu kohteisiin: "+n};
+ $("regionsTitle").textContent=["state","region","city","destination","area"].includes(data.level)&&discoveryHeading[settings.language]?discoveryHeading[settings.language](data.name):labels[data.level]||t("country.section.stay");
  $("countrySelectedTitle").textContent=labels.hotels;$("countryExperienceTitle").textContent=labels.experiences;
  $("countryAllHotels").textContent=t("country.hotels");$("countryAllHotels").dataset.nav=data.paths?.hotels||"";
  $("countryAllExperiences").textContent=labels.all;$("countryAllExperiences").dataset.nav=routes.tours||"/tours-activities";
@@ -167,6 +168,7 @@ function renderPage(data) {
     </div></article>`;
   }).join("");
   renderGuideModules(data,usedImages);
+  window.SKANDI_LOCATION_MAP?.mount($("countryLocalMap"),data.localMap,{language:settings.language,navigate:nav});
   renderArrivalGuides(data.arrivalAirports);
   $("dealsTitle").textContent=token(t("country.demo.hero"),{country:data.name});
   $("weatherCopy").textContent=data.weather||"";

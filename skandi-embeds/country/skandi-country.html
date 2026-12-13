@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Explore Destinations | SKANDI Travels</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+  <script defer src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="../shared/skandi-travel-discovery.css">
   <link rel="stylesheet" href="skandi-country.css">
   <link rel="stylesheet" href="skandi-country.part-02.css">
@@ -49,6 +51,7 @@
             <h2 class="sj-heading" id="regionsTitle" data-i18n="country.section.stay">Discover where to stay</h2>
             <div class="sj-grid" id="regionGrid"></div>
           </section>
+          <section id="countryLocalMap" class="sj-section" hidden></section>
           <section id="countrySelectedHotels" class="sj-section" aria-labelledby="countrySelectedTitle" hidden><div class="country-module-heading"><h2 class="sj-heading" id="countrySelectedTitle">Selected places to stay</h2><button type="button" id="countryAllHotels" class="sj-button">Find hotels</button></div><div class="sj-grid" id="countrySelectedHotelGrid"></div></section>
           <section id="countryExperiences" class="sj-section" aria-labelledby="countryExperienceTitle" hidden><div class="country-module-heading"><h2 class="sj-heading" id="countryExperienceTitle">SKANDI experiences</h2><button type="button" id="countryAllExperiences" class="sj-button">Tours &amp; activities</button></div><div class="sj-grid" id="countryExperienceGrid"></div></section>
           <section id="weather" class="sj-section" aria-labelledby="weatherTitle">
@@ -110,6 +113,7 @@
     <div class="gallery-stage"><img alt="" id="galleryMain"></div>
     <div class="gallery-thumbs" id="galleryThumbs"></div>
   </dialog>
+  <script src="../shared/skandi-location-map.js"></script>
   <script src="skandi-country.js"></script>
 </body>
 </html>
