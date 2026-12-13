@@ -1,5 +1,15 @@
 # SKANDI Collection
 
+## INFO / LOG — 2026-12-13 · Collection 2.0
+
+Active split source is authoritative; the historical HTML_REF below is retained, not a deployment instruction. The existing page controller, receiver identity, component `#skandiCollectionEmbed` and route `/skandi-collection` remain unchanged. The redesigned page separates Select, Signature and Excelsior service levels, official Master Page SVGs, featured destinations, searchable/filterable catalog, category-specific shelves, Select booking planning, Signature inquiries and Excelsior consultations, standards and VOY. Blank or unassigned tiers and SKANDI Partners are excluded only from the dedicated storefront, not the shared About/airline recommendation contracts. Inventory Control flags missing tiers and blocks newly published searchable unclassified placements; existing unclassified records can still be corrected or hidden.
+
+The controller joins published Collection membership with the existing public destination catalog using the shared destinationContent helper. Product routing follows canonical geography and hotel detail routes; tours/tickets go to the established Tours & Activities page (provider ownership stays there), transfers to Travel Info. Select planning uses the shared bookingSearch session handoff with verified destination airport and, where mapped, the selected accommodation ID. Destination-level live searches may include non-Collection hotels; no claim of Collection-only prices or availability. Signature/package inquiries use existing Customer Support; native hosted package selling, scheduled video appointments and dedicated concierge queue routing are not asserted. The form sends a real general support case with source, Collection, trip preference, budget/currency and explicit contact consent, showing a reference only after the existing service confirms it. A timeout or uncertain result does not auto-submit again.
+
+Media Control registers only editorial copy and images, no inventory duplication. Master Page supplies language, currency and logos; EN/SV/NO/DA/FI built-in copy is supplied. Existing unlocalized Media Control copy overrides EN only; no translation of approved content is invented. Approved images remain Media Control or Inventory owned. No new data tables, credentials or live publication.
+
+Acceptance: run the full website builder and tests/skandi-collection-modernization.test.mjs. In Wix Preview test both desktop and narrow mobile, switch languages and currencies, verify the three tier assets, Media Control overrides, country/region/tier/category filters and the loading/empty/error cases, inspect the real inventory links and booking handoff with a Select destination. Verify an approved test consultation through existing staff support queue; do not create an actual customer case without approval. Live page, provider search, case creation and actual Media Control assets require deployment acceptance. No new receiver file required for an existing universal receiver installation.
+
 > Current document: `skandi-embeds/skandi-collection/README.md`. Original reference: `HTML_REF/skandi/SKANDI Collection.md`.
 
 
