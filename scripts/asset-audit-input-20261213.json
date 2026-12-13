@@ -1,0 +1,662 @@
+[
+  {
+    "name": "airlines/norwegian/image/2026/12/a23e820e-72c9-430b-91d0-e06aa7e777f7-logo-960x640.webp",
+    "bytes": 9980,
+    "etag": "7978acfccd978cad78f426232890859e",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "b6f1c06a-4a0f-4cde-b510-77e204853568",
+        "oldPath": "skandi/airline-groups/norwegian-group/gallery/2026/11/a23e820e-72c9-430b-91d0-e06aa7e777f7-logo-960x640.webp",
+        "expectedSha256": "80c3cfb3323d3273363170ae0273dd7baba598ccf720f8022bd019953e0696e9"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/187b6298-333c-4563-8daa-ea278fe131a4-city-bangkok-gallery-skandi-bangkok-travel-guide-6-c1d225ee.png",
+    "bytes": 3080598,
+    "etag": "6b4b3d6a322e7a92a438cbc4d7368a84",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "8c38944a-5790-4833-b870-471c4bf68150",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/187b6298-333c-4563-8daa-ea278fe131a4-city-bangkok-gallery-skandi-bangkok-travel-guide-6-c1d225ee.png",
+        "expectedSha256": "c1d225eedf4edc94917686857324ccefc495b17c821ed0e7614e8b1c034687dd"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/3c5943e3-534e-4f4a-9f83-9734a8701551-city-bangkok-gallery-skandi-bangkok-travel-guide-5-e1f5046d.png",
+    "bytes": 3806216,
+    "etag": "c45af399df0fae2af314662d4b076845",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "869ee5ad-1719-4e65-a18a-9f8c15c788c1",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/3c5943e3-534e-4f4a-9f83-9734a8701551-city-bangkok-gallery-skandi-bangkok-travel-guide-5-e1f5046d.png",
+        "expectedSha256": "e1f5046da07a59cbbc395460e76139bb6296a0528830fa5ff16a13b45ea4f4ee"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/45bd9b2d-f4df-406a-a4e5-93202730d527-city-bangkok-gallery-skandi-bangkok-travel-guide-10-5efaa15d.png",
+    "bytes": 3348446,
+    "etag": "3678128daca60fed322c7c8743e50b4e",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "33998972-0907-469c-aa48-5d8e635645c2",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/45bd9b2d-f4df-406a-a4e5-93202730d527-city-bangkok-gallery-skandi-bangkok-travel-guide-10-5efaa15d.png",
+        "expectedSha256": "5efaa15d952c67d754f2a5b509a601fdfdf2edfab1c5d26f8f661c577c5dcfdd"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/511601db-e192-4d8d-ab40-2e7284ee1cb9-city-bangkok-gallery-skandi-bangkok-travel-guide-8-d8f85412.png",
+    "bytes": 3434927,
+    "etag": "c0a488ddba0e7c02f892c593ac1d1cf2",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "497772ee-cf3a-4371-ae8a-805b57d27f9f",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/511601db-e192-4d8d-ab40-2e7284ee1cb9-city-bangkok-gallery-skandi-bangkok-travel-guide-8-d8f85412.png",
+        "expectedSha256": "d8f854125b162d89b488b0624d32fd9f865cd40fb1de6a10b24cdb2c171c6788"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/60b45748-9faf-4cb5-a2e2-808f5feade36-city-bangkok-gallery-skandi-bangkok-travel-guide-3-abd1284a.png",
+    "bytes": 2905356,
+    "etag": "9a0e98dfae120054b2462642524a5779",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "6bce3fd5-9708-43c7-ade3-709c943237e6",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/60b45748-9faf-4cb5-a2e2-808f5feade36-city-bangkok-gallery-skandi-bangkok-travel-guide-3-abd1284a.png",
+        "expectedSha256": "abd1284a874a438fd1a58b2dc2730e459ad9ba1330c8f0da5ddb47d7cad305e5"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/Bangkok/primary/262f1c13-9a4d-4804-a77e-362f6615f7b2-city-bangkok-gallery-skandi-bangkok-travel-guide-1-caf7cf2c.png",
+    "bytes": 3347384,
+    "etag": "cec0f74f0fc9fda2939e0b0597e66ff1",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "f54bf3b0-7972-4688-bdd8-330725dc1d93",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/262f1c13-9a4d-4804-a77e-362f6615f7b2-city-bangkok-gallery-skandi-bangkok-travel-guide-1-caf7cf2c.png",
+        "expectedSha256": "caf7cf2ca9b75e939b0dcd45c3e1c60d56fcd9c74f35ba05ced082280b4ea145"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/bed0fa44-ceee-41da-9d85-dced8d377588-city-bangkok-gallery-skandi-bangkok-travel-guide-4-5036537b.png",
+    "bytes": 3067829,
+    "etag": "ddef63d58169fa30478cc31aee5680f3",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "531283a4-ccb6-4392-b745-4728905a79ac",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/bed0fa44-ceee-41da-9d85-dced8d377588-city-bangkok-gallery-skandi-bangkok-travel-guide-4-5036537b.png",
+        "expectedSha256": "5036537b1c90145f90791d756c47f62fb11be965ae24ddc9e18141529bdda710"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/dd34827e-d0b7-4cef-a360-c2c77adfe7b2-city-bangkok-gallery-skandi-bangkok-travel-guide-9-92c365ee.png",
+    "bytes": 2878695,
+    "etag": "e5301f1d83a26aaccf8814c820241d64",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "1477e5b9-5a24-436b-a6d0-ae73fe5dd64b",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/dd34827e-d0b7-4cef-a360-c2c77adfe7b2-city-bangkok-gallery-skandi-bangkok-travel-guide-9-92c365ee.png",
+        "expectedSha256": "92c365ee1c9b6855783b35dcdab7042972c010fb0e39b1ac5a3faddceb5931d7"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/fc56b4c4-04f7-435d-a695-6147338a26dd-city-bangkok-gallery-skandi-bangkok-travel-guide-2-2da4176f.png",
+    "bytes": 2411894,
+    "etag": "0179753aeaa7be1ebe794c9e30451c55",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "7e78f5c4-d53f-4c16-a187-6b1f1f032c30",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/fc56b4c4-04f7-435d-a695-6147338a26dd-city-bangkok-gallery-skandi-bangkok-travel-guide-2-2da4176f.png",
+        "expectedSha256": "2da4176f8d0247447e6778d2322c72170c7e7ee2da19211acab39cc168bac8ea"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "destinations/fe41f752-57ed-48bc-a4b2-a40bbe45371a-city-bangkok-gallery-skandi-bangkok-travel-guide-7-681d2cf6.png",
+    "bytes": 2799268,
+    "etag": "07a740f0063d6bf0922e5464775d1ae6",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "873edce3-6758-43d5-bfaa-b1aad9803535",
+        "oldPath": "skandi/cities/bangkok/gallery/2026/12/fe41f752-57ed-48bc-a4b2-a40bbe45371a-city-bangkok-gallery-skandi-bangkok-travel-guide-7-681d2cf6.png",
+        "expectedSha256": "681d2cf615d0d52117b4b15f824b9040cb9f04b6a4258a62476cd9402d122ac1"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "icons/EXCELSIOR_COLLECTION-CRYSTAL-BADGE.svg",
+    "bytes": 599549,
+    "etag": "30bd1656b1219535e2977f5a1367f0c4",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "icons/EXCELSIOR_COLLECTION-GOLD-BADGE.svg",
+    "bytes": 550559,
+    "etag": "444016d3efd67b1b451a386066b3aa9d",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "icons/SELECT_COLECTION-BADGE.svg",
+    "bytes": 514275,
+    "etag": "f8da72f936c61218d3f61a84bf6eadd4",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "icons/SIGNATURE_COLLECTION-BADGE.svg",
+    "bytes": 490377,
+    "etag": "3b52111125e6f1593d0fa6d46fea3ab1",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "icons/system_icons/ALTEA_ICON-NAVY.svg",
+    "bytes": 290809,
+    "etag": "b0760795450e1c5aa67ce92d5fa1f9db-1",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "2da4008a-5f9f-49ae-8ad1-8e5345b17e2d",
+        "oldPath": "skandi/logo/altea/image/2026/12/b8e1309e-5bfa-4e03-bd02-3296f1e66273-altea-altea-icon-navy.svg",
+        "expectedSha256": "75a2d44089df38ccbe8167b49d6f269665790ad29ffbd07743a2cdb6bb807487"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "logos/ALTEA_LOGO-LIGHT.svg",
+    "bytes": 308310,
+    "etag": "732334d8f6b2dea750a995c0b1127c8d",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/ALTEA_LOGO-NAVY.svg",
+    "bytes": 303218,
+    "etag": "64f324cbea324d12ac83c0394114bede",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "7722ac0a-2568-46e5-a90c-2fedac35b79e",
+        "oldPath": "skandi/logo/altea/image/2026/12/c75536db-be31-4c49-ba1b-fd6cb54d81b4-altea-altea-logo-navy.svg",
+        "expectedSha256": "b56ca4c4a8a5616aae707a1af248c864db791d0a796b0b4b2bb1f51583f86c0c"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "logos/ALTEAEOS_LOGO-LIGHT.svg",
+    "bytes": 481603,
+    "etag": "4f5aebccebb7bb482f8281a4db17b06c",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/ALTEAEOS_LOGO-NAVY.svg",
+    "bytes": 581891,
+    "etag": "aed68e3b71e148a8974e1d8678613f69",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/app-logos/EOS.png",
+    "bytes": 1193244,
+    "etag": "6d0d029484b256be320bdfb0691cec11",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/app-logos/GROUPTALK_BY_ALTEA.png",
+    "bytes": 1230988,
+    "etag": "c238d5c1d3c4e5815370b4c273743b42",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/app-logos/header-logos/altea.svg",
+    "bytes": 498278,
+    "etag": "59e85e4d86cac2e72755645c297bea76",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_CLUB-LIGHT.svg",
+    "bytes": 749826,
+    "etag": "85085f4e2b1f573458a2cf487cf6916a",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_COLECTION-NAVY.svg",
+    "bytes": 350382,
+    "etag": "f9c2c54ffac3242b79c357197b4316e9",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_COLLECTION-LIGHT.svg",
+    "bytes": 481586,
+    "etag": "65d7a8b666df9bcc6f4bfe01e3617a0c",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_COLLECTION-NAV-WAVE.svg",
+    "bytes": 1072753,
+    "etag": "95e2622014d9e2f0380071f080796c37",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_COLLECTION-WHITE.svg",
+    "bytes": 283285,
+    "etag": "3e7635299a8f3d7548dc1a3947801619",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_GROUP-MEMBER-LIGHT.svg",
+    "bytes": 149927,
+    "etag": "ef0ae7b60530c62fa7701a56d6521adf",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_GROUP-MEMBER-NAVY.svg",
+    "bytes": 219872,
+    "etag": "453aea38dd513d1219f8bd207355dec3",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_GROUP-NAVY.svg",
+    "bytes": 216895,
+    "etag": "3c679525e9a632047dd362c90d7e7148",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_GROUP-WHITE.svg",
+    "bytes": 71700,
+    "etag": "411d2e80cfb366f6c6eafe9369031348",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS_LIGHT-WORDMARK.svg",
+    "bytes": 636788,
+    "etag": "aa7b6d8312cac4133ce1efd925ee2537",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS_LIGHT.svg",
+    "bytes": 1312360,
+    "etag": "64209d46987a39c0cfa0ed802472751a",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS_WAVE.svg",
+    "bytes": 340944,
+    "etag": "80565d76f8716a3139439e95c5237256",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS-LIGHT-SIDE-WAVE.svg",
+    "bytes": 831749,
+    "etag": "274b04917dde0e1676bd7b6d87e4b8cc",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS-LIGHT-STACKED-WAVE.svg",
+    "bytes": 1239536,
+    "etag": "8aac3ac46970690cb2ec6cf6cec28aba",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS-NAVY-SIDE-WAVE.svg",
+    "bytes": 1263471,
+    "etag": "430d653fef27108e939a32e855aba56e",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/SKANDI_TRAVELS-ROUND.svg",
+    "bytes": 1144571,
+    "etag": "32bd0c1b96dff3c7617026a462cc7a1d",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/VOY-LIGHT-BY_SKANDI.svg",
+    "bytes": 205239,
+    "etag": "4206313efd403ecc1120ba63b0db21af",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/VOY-NAVY-BY_SKANDI.svg",
+    "bytes": 220955,
+    "etag": "d0a358d02504bd937f289c8a3f566796",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "logos/VOY-NAVY.svg",
+    "bytes": 6066,
+    "etag": "d55e3afe48ee587f1fd533ae7b8acda5",
+    "registered_sha256": null,
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/altea/image/2026/12/87772540-e1a0-4c7a-8c68-c902b43507aa-altea-altea-logo-light.svg",
+    "bytes": 308310,
+    "etag": "732334d8f6b2dea750a995c0b1127c8d",
+    "registered_sha256": "6e7b522f63de5a78e8124543ffa630fed418bc048f7eb35ee1dd181189e678aa",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/eos/image/2026/12/5b44f06c-b51b-4b66-897d-8227270aabb2-altea-alteaeos-logo-navy.svg",
+    "bytes": 581891,
+    "etag": "aed68e3b71e148a8974e1d8678613f69",
+    "registered_sha256": "50a0b2a98d3f21d2dd54082661acf8b5e5901a26b993e86a8db94133e800efd6",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/eos/image/2026/12/6ba5db97-c2e3-4da5-82e0-7acc773a900f-altea-eos-altea-wing-emblem-logo-2172x724.png",
+    "bytes": 1193244,
+    "etag": "6d0d029484b256be320bdfb0691cec11",
+    "registered_sha256": "1fe3543deb43741333b6bb590afc1402fdf32749022c5ded83c59568f53cf5c1",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/eos/image/2026/12/df07cdc4-7ca4-44ba-a60e-449ea904f5c1-altea-alteaeos-logo-light.svg",
+    "bytes": 481603,
+    "etag": "4f5aebccebb7bb482f8281a4db17b06c",
+    "registered_sha256": "d32ec5dcbbda346ea58205e7fe9031350ea8955aff3cfadd4872b609c5ffc0ca",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/grouptalk/image/2026/12/926cfc9b-4f3c-4dab-b963-6cc393ad611f-altea-grouptalk-logo-with-altea-wing-2172x724.png",
+    "bytes": 1230988,
+    "etag": "c238d5c1d3c4e5815370b4c273743b42",
+    "registered_sha256": "681170b026de28300bb0c8f09f83aad1c205a555644ffec1c4211b66329d6045",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/1b37180b-6259-4253-9d4b-662054df8818-skandi-travels-textmark-white.svg",
+    "bytes": 636788,
+    "etag": "aa7b6d8312cac4133ce1efd925ee2537",
+    "registered_sha256": "05599832beb8f5b4e72fdf6619324df320add482bb9a5c0c7e053b177d79b7a5",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/21724abe-6ae2-4f59-b316-01dc26dc0271-skandi-travels-horizontal-wave-navy.svg",
+    "bytes": 1263471,
+    "etag": "430d653fef27108e939a32e855aba56e",
+    "registered_sha256": "a87dadfa3c4342c14942d2596839058ecd26a15d403d368f26f1d6924d4cac37",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/4d10bc89-fcfc-429e-80ef-cfbb19fcba7b-skandi-group-wordmark-navy.svg",
+    "bytes": 216895,
+    "etag": "3c679525e9a632047dd362c90d7e7148",
+    "registered_sha256": "744149b77b3b1677fcc3a50ded1b5939cc15b50e1b1833eacd4a17adbaa9c604",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/51d4ca3b-54f3-4d56-9a6c-6a8345d8e656-skandi-group-member-wordmark-navy.svg",
+    "bytes": 219872,
+    "etag": "453aea38dd513d1219f8bd207355dec3",
+    "registered_sha256": "45c52cf98b5e587a5f07f459b8a4287ac0e3fbefba6f94af1108d68300d8e88a",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/63e583a2-bf91-44ee-8540-c7f802f6c3c4-skandi-group-wordmark-white.svg",
+    "bytes": 71700,
+    "etag": "411d2e80cfb366f6c6eafe9369031348",
+    "registered_sha256": "00ee90b020d69312b7445907910337105935bb5a2936f2347577d95ae7038227",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/6cb32613-e3f8-4fb5-afeb-c4d29c06be52-skandi-travels-round-badge.svg",
+    "bytes": 1144571,
+    "etag": "32bd0c1b96dff3c7617026a462cc7a1d",
+    "registered_sha256": "f4d0341b95d0ac64f4c728363473e34d848da37511dd8b93eb03cdb57aa89503",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/8a4b633d-8248-45ac-8cf1-63ef07241028-skandi-travels-stacked-wave-navy.svg",
+    "bytes": 1312360,
+    "etag": "64209d46987a39c0cfa0ed802472751a",
+    "registered_sha256": "ab952a89caaf874e35c3f3d66db10020b598dbae62231f0eda73682a313e76c1",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/b432a06e-f915-434f-ac8a-e11a79329a8a-skandi-travels-wave-element.svg",
+    "bytes": 340944,
+    "etag": "80565d76f8716a3139439e95c5237256",
+    "registered_sha256": "1c5cabebc69394eaae72ea8e05528374ec754027921def2eb260fcbd4a6e8e03",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/b955d7d6-efb7-4e63-a4b5-ad27cc10585d-skandi-travels-stacked-wave-white.svg",
+    "bytes": 1239536,
+    "etag": "8aac3ac46970690cb2ec6cf6cec28aba",
+    "registered_sha256": "dfd3f471934b8abc3a0162fbcc47e47f4b8cfcf8fe588887589f7b3f09ddfee2",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/dd85a7ca-fe2a-4e49-b0a5-6b8d793ed2e5-skandi-group-member-wordmark-white.svg",
+    "bytes": 149927,
+    "etag": "ef0ae7b60530c62fa7701a56d6521adf",
+    "registered_sha256": "e0cd32c099ff7860a67f384f88d6756cae0d7a97c661338ee5501ba66f6b2711",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/e5b95793-e8f7-485f-90a1-7e32ec20260c-skandi-copy-of-grouptalk-logo.svg",
+    "bytes": 498278,
+    "etag": "59e85e4d86cac2e72755645c297bea76",
+    "registered_sha256": "e7bbfb1b9e9452af796017b7aea2c699941379e75ff8f0fc25e275953ce156f4",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/image/2026/12/fdc7ba80-90fb-496d-ba7c-6a134474d0ff-skandi-travels-horizontal-wave-white.svg",
+    "bytes": 831749,
+    "etag": "274b04917dde0e1676bd7b6d87e4b8cc",
+    "registered_sha256": "fb97679cb85dea84f892f336dc829b7a817468ec8c7f53bfc079cf8185b5bde8",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-club/image/2026/12/39ecc886-fb91-4b3e-b8eb-1cf607cd8d13-skandi-club-club-logo-white.svg",
+    "bytes": 749826,
+    "etag": "85085f4e2b1f573458a2cf487cf6916a",
+    "registered_sha256": "e05c1c529fb4895026076928bffa1a37657695ea64ea05ed06b4a6f866962216",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/0015c26a-3c2f-4bae-95be-6602f6948f95-skandi-collection-wordmark-navy-id-726c362fca.svg",
+    "bytes": 350382,
+    "etag": "f9c2c54ffac3242b79c357197b4316e9",
+    "registered_sha256": "726c362fca931eef1865a699a7339f0308db9f043c32df49e95bbc10e76f13fa",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/1501074a-fd61-4e03-9419-768fd1ce5e32-skandi-select-collection-badge.svg",
+    "bytes": 514275,
+    "etag": "f8da72f936c61218d3f61a84bf6eadd4",
+    "registered_sha256": "05ffdb246b4ad5822fa405523d10e58481d605f64b7f3ecfc52e3ade217229a4",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/31cce728-2544-4525-828e-e46da727d1c2-skandi-excelsior-collection-crystal-badge.svg",
+    "bytes": 599549,
+    "etag": "30bd1656b1219535e2977f5a1367f0c4",
+    "registered_sha256": "d8e54b3ce643cc043effde68d1720666bdf56bf4d829b702976a19fedd34636c",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/3cdf35a4-be6a-4f63-b1f8-0f6af72e4a10-skandi-excelsior-collection-gold-badge.svg",
+    "bytes": 550559,
+    "etag": "444016d3efd67b1b451a386066b3aa9d",
+    "registered_sha256": "e4448b74ed1d8bc990ddefdd995e982c564390ed0f4f81d9c49d1d338658255e",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/8465f82b-b2e0-4353-8230-8b9dc51910a9-skandi-collection-wordmark-navy.svg",
+    "bytes": 1072753,
+    "etag": "95e2622014d9e2f0380071f080796c37",
+    "registered_sha256": "d9b87afe5f132a3c6c8c993d7116579a6774b37fbf005f293e7e9bf69101f645",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/be8a5095-2e24-412f-8234-9a232d43fe71-skandi-collection-wordmark-white.svg",
+    "bytes": 283285,
+    "etag": "3e7635299a8f3d7548dc1a3947801619",
+    "registered_sha256": "03d24ecab43c67e3671451d9abba55c44d5077c9053b3ea0e394b5061f8f211b",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/c220f3e0-dabe-4c8f-ab6b-dd866bbd5850-skandi-signature-collection-badge.svg",
+    "bytes": 490377,
+    "etag": "3b52111125e6f1593d0fa6d46fea3ab1",
+    "registered_sha256": "cf79b3c5a64e6e36a3926eec9873eba01c987e7cd886c8e43573a6f4d2555c1c",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "skandi/logo/skandi-collection/image/2026/12/efb82cbb-3e13-45c1-bd78-d6e1b50126c7-skandi-collection-wordmark-light.svg",
+    "bytes": 481586,
+    "etag": "65d7a8b666df9bcc6f4bfe01e3617a0c",
+    "registered_sha256": "72ef126304927130af8430d39a505f64d9fbfd6925f41c4174b9b4d358bf06c8",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "transfers/usm-koh-samui-shared-transfer/primary/2026/11/SKANDI_TRANSFER.png",
+    "bytes": 2295515,
+    "etag": "08d8faa8685a28eb8cec9f0abd10bc8c",
+    "registered_sha256": null,
+    "repair_candidates": [
+      {
+        "assetId": "5b12f44f-7c85-42f3-959b-1ad536e6481d",
+        "oldPath": "transfers/usm-koh-samui-shared-transfer/primary/2026/11/6a660f83-38e8-4cd8-9298-4bcf7406b862-transfer-usm-koh-samui-shared-transfer-primary-83dd9495-bd45-4599-8ef6-f410a4986f7-9234fbc2.png",
+        "expectedSha256": "9234fbc29db876273591839464de6733cd489ddc3a05e6a7770d4aa779e13dc9"
+      }
+    ],
+    "duplicate_candidate": false
+  },
+  {
+    "name": "voy/logo/image/2026/12/70a1422f-ae32-4bd9-be6d-be784ddc6acf-dup-420631-voy-light-by-skandi.svg",
+    "bytes": 205239,
+    "etag": "4206313efd403ecc1120ba63b0db21af",
+    "registered_sha256": "577b0a1ea2be53cf208fa11f5dd7f5ca1220d823df5920516eb9e55c14ea11b4",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "voy/logo/image/2026/12/83848451-49a5-45a5-ac40-31c47caa7ed5-dup-d0a358-voy-navy-by-skandi.svg",
+    "bytes": 220955,
+    "etag": "d0a358d02504bd937f289c8a3f566796",
+    "registered_sha256": "99bdfdee49fded010479371bcb2dc8cdda83fd3550237ceaf83188aa783a2d29",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  },
+  {
+    "name": "voy/logo/image/2026/12/ff1dc5ad-6d58-40d2-8694-6cb715134871-dup-d55e3a-voy-navy.svg",
+    "bytes": 6066,
+    "etag": "d55e3afe48ee587f1fd533ae7b8acda5",
+    "registered_sha256": "f7a8df33537c48ae3f609320587bb1a41be98518277fee6c21fc2056d64ff780",
+    "repair_candidates": [],
+    "duplicate_candidate": true
+  }
+]
