@@ -671,6 +671,7 @@ export async function addAlteaHistoryNoteCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const bookingId=clean(input.bookingId,80);if(!isUuid(bookingId))throw new Error("BOOKING_REQUIRED");
   const note=clean(input.note||input.message,4000);if(!note)throw new Error("HISTORY_NOTE_REQUIRED");
+  if(/^EXTERNAL_EXPERIENCE_/.test(upper(input.eventType,100)))throw new Error("EXPERIENCE_EVENT_REQUIRES_SERVICE");
   if(/^AGENCY_PAYMENT_COLLECTED$|^STRIPE_(?:PAYMENT|CAPTURE|CHARGE)/.test(upper(input.eventType,100)))throw new Error("PAYMENT_EVENT_REQUIRES_PROVIDER_VERIFICATION");
   const rows=await history(bookingId,input.eventType||"AGENT_NOTE",{note},session);
   return{ok:true,history:rows.map(historyView)};
@@ -1040,8 +1041,9 @@ export async function requestExternalExperiencePaymentCore(input={}){
   const triggerId=await experiencePaymentTriggerCore();
   const {offer}=await verifiedExternalSelection({entityId:row.entity_id,serviceDate:row.service_date,variantId:row.variant_id,passengerIds:row.passenger_ids},booking);
   if(upper(booking.currency,3)!==row.currency)throw experienceError("EXPERIENCE_CURRENCY_CHANGED","The booking currency changed; review the offer before sending.");
-  const claimed=await patch(EXPERIENCE_OFFER_TABLE,{id:qeq(row.id),booking_id:qeq(booking.id),delivery_status:"eq.OFFER_CREATED"},{delivery_status:"DISPATCHING",dispatch_started_at:now(),affiliate_url:offer.affiliateUrl,reference_price:offer.price,checked_at:offer.checkedAt||now(),updated_at:now()});
-  if(claimed.length!==1)throw experienceError("EXPERIENCE_DISPATCH_ALREADY_CLAIMED","Another dispatch may be in progress. Refresh the booking; do not send again.");
+  const claimResult=await rpcRequest({functionName:"altea_claim_external_experience_email",body:{p_booking_id:booking.id,p_offer_id:row.id,p_email:email,p_agent_id:agentId,p_url:offer.affiliateUrl,p_price:offer.price,p_checked_at:offer.checkedAt||now()}});
+  const claimed=Array.isArray(claimResult)?claimResult[0]:claimResult;
+  if(claimed?.id!==row.id||claimed.delivery_status!=="DISPATCHING")throw experienceError("EXPERIENCE_DISPATCH_ALREADY_CLAIMED","Another dispatch may be in progress. Refresh the booking; do not send again.");
   const [subject,intro,buttonLabel,notice]=EXPERIENCE_EMAIL_COPY[row.language]||EXPERIENCE_EMAIL_COPY.EN;
   const payload={eventType:"EXPERIENCE_PAYMENT_LINK_REQUESTED",offerId:row.id,bookingReference:experienceText(booking.booking_reference||booking.pnr_locator,120),customerEmail:email,customerName:experienceText(booking.customer_name),language:row.language,subject,intro,buttonLabel,notice,productName:experienceText(row.product_name),ticketVariant:experienceText(row.variant_label),serviceDate:row.service_date,quantity:row.quantity,supplier:"Tiqets",currency:row.currency,referencePrice:offer.price==null?"":row.currency+" "+String(offer.price),paymentUrl:offer.affiliateUrl,paymentRecipient:"Tiqets",paymentStatus:"EXTERNAL_UNVERIFIED"};
   let deliveryStatus="LINK_REQUESTED";
