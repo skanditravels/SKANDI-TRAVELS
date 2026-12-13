@@ -731,7 +731,8 @@ function fidsRowState(item, statusText, arrivals) {
 function fidsTimeMarkup(side, zone, statusText) {
   const scheduled=airportFids.boardClock(side,"scheduled",zone), estimated=airportFids.boardClock(side,"estimated",zone);
   const s=airportFids.sideEpoch(side,"scheduled",zone), e=airportFids.sideEpoch(side,"estimated",zone);
-  const delayed=Number.isFinite(s)&&Number.isFinite(e)&&e>s&&scheduled!==estimated&& !/CANCEL|DIVERT|INSTÄLL|OMDIRIGER/i.test(statusText);
+  const timeKnown=/^\d{2}:\d{2}$/.test(scheduled)&&/^\d{2}:\d{2}$/.test(estimated);
+  const delayed=timeKnown&&scheduled!==estimated&&((Number.isFinite(s)&&Number.isFinite(e)&&e>s)||(/DELAY|FÖRSEN/i.test(statusText)&&(!Number.isFinite(s)||!Number.isFinite(e))))&&!/CANCEL|DIVERT|INSTÄLL|OMDIRIGER/i.test(statusText);
   return delayed?'<del class="fids-scheduled">'+escapeHtml(scheduled)+'</del><strong class="fids-time-main fids-estimated">'+escapeHtml(estimated)+'</strong>':'<strong class="fids-time-main">'+escapeHtml(scheduled)+'</strong>';
 }
 function fidsGateCard(item, details) {
@@ -750,7 +751,7 @@ function fidsGateCard(item, details) {
     if(state==="urgent"&&/boarding/i.test(statusText)) info="Flight is currently boarding"+(knownFacility&&!arrivals?" at "+facilityCopy:"")+".";
     else if(state==="completed")info=arrivals?"The flight has arrived.":"The flight has departed.";
     else if(state==="critical"||state==="disrupted"||state==="delayed"||state==="urgent") info=statusText+(knownFacility?" · "+facilityCopy:"")+".";
-    else info=(scheduled&&scheduled!=="—"?"Scheduled "+direction.toLowerCase()+" at "+scheduled:"Flight information")+(knownFacility?" · "+facilityCopy:"")+".";
+    else info=(/^\d{2}:\d{2}$/.test(scheduled)?"Scheduled "+direction.toLowerCase()+" at "+scheduled:"Flight information")+(knownFacility?" · "+facilityCopy:"")+".";
   }
   const brand=validHex(logoOptions.color)||({SK:"#2B328C",DY:"#D81939",D8:"#D81939"})[activeAirline]||"#0F1E36";
   const alliance=String(item.operatingAirlineAlliance||item.airlineAlliance||"").trim();
