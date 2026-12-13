@@ -77,3 +77,12 @@
 
 /* One shared discovery identity across Explore, Hotels and Hotel List. */
 .sj-page{--sj-navy:#1d2244;--sj-ink:#203652;--sj-muted:#506677;--sj-accent:#176e77;--sj-line:#dbe5e8;--sj-paper:#f7f8f7}.sj-page .sj-button.primary{background:#1d2244;border-color:#1d2244}.sj-page .sj-button.primary:hover{background:#2c4060}.sj-page .sj-hero{border-top:2px solid #7bb8be}.sj-page .sj-controls button[aria-pressed="true"]{background:#1d2244;border-color:#1d2244}
+
+/* Local location maps: shared city, area and property presentation. */
+.sj-location-map{height:clamp(270px,45vw,440px);width:100%;border:1px solid #d2dbe4;border-radius:10px;overflow:hidden;background:#e8eff3;position:relative}
+.sj-location-map[hidden]{display:none!important}
+.sj-location-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px;max-height:260px;overflow:auto;margin-top:12px}
+.sj-location-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;border:1px solid #dce2e8;border-radius:8px;color:#1d2244;background:#fff}
+.sj-location-item strong{flex-basis:100%;font-size:14px}.sj-location-item small,.sj-location-note{color:#526274;font-size:13px}
+.sj-location-item .sj-button{font-size:12px;padding:6px 9px;min-height:32px;margin-left:auto}.sj-location-marker{width:16px;height:16px;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0005;cursor:pointer;padding:0}
+.sj-location-marker.primary{width:24px;height:24px;border:3px solid #fff}.sj-location-popup{color:#1d2244;font-size:13px;padding:4px}.sj-location-popup .sj-button{margin-top:6px}
