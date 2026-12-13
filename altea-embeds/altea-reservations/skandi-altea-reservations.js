@@ -1673,7 +1673,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     function inventoryCatalogMarkup(){
       const items=(state.inventory||[]).filter(i=>String(i.entityType||"").toUpperCase()!=="TRANSFER");
       if(!items.length)return '<div class="empty">No published SKANDI hotel, tour, car, package or ancillary inventory is currently available.</div>';
-      return `<table class="data-table"><thead><tr><th>Type</th><th>Product</th><th>Destination</th><th>Price</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${escapeHTML(humanize(i.entityType))}</td><td><strong>${escapeHTML(i.name)}</strong><br><small class="mono muted">${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.category||"—")}</td><td>${i.publicPrice?money(i.publicPrice,i.currency):'<span class="muted">Price / request rules apply</span>'}</td><td><button class="primary" data-action="add-inventory-component" data-entity-id="${escapeAttr(i.id)}" ${activeWorkspace()?.booking?"":"disabled"}>Add to booking</button></td></tr>`).join("")}</tbody></table>`;
+      return `<table class="data-table"><thead><tr><th>Type</th><th>Product</th><th>Destination</th><th>Price</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${escapeHTML(humanize(i.entityType))}</td><td><strong>${escapeHTML(i.name)}</strong><br><small class="mono muted">${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.category||"—")}</td><td>${i.publicPrice?money(i.publicPrice,i.currency):'<span class="muted">Price / request rules apply</span>'}</td><td>${inventoryComponentIsExternal(i)?'<button class="link" data-view="partnerTickets">Partner Tickets</button>':inventoryComponentRequiresQuote(i)?'<span class="muted">Quote required</span>':`<button class="primary" data-action="add-inventory-component" data-entity-id="${escapeAttr(i.id)}" ${activeWorkspace()?.booking?"":"disabled"}>Add to booking</button>`}</td></tr>`).join("")}</tbody></table>`;
     }
 
 
@@ -1934,14 +1934,22 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     }
 
 
+    function inventoryComponentIsExternal(item){return item?.distributionMode==="AFFILIATE_REDIRECT"||item?.source==="TIQETS"||item?.details?.distributionMode==="AFFILIATE_REDIRECT"||/^TIQ-[1-9][0-9]*$/.test(item?.code||"");}
+    function inventoryComponentRequiresQuote(item){return ["PACKAGE","ANCILLARY"].includes(item?.entityType||item?.entity_type);}
     function addInventoryComponent(entityId){
       const bookingId=activeWorkspace()?.booking?.id;
       if(!bookingId)return toast("Booking file required","Create or open a SKANDI booking file first.","warning");
       const item=(state.inventory||[]).find(x=>String(x.id)===String(entityId));
+      if(!item)return toast("Inventory selection unavailable","Refresh the inventory before adding a component.","warning");
+      if(inventoryComponentIsExternal(item))return toast("External supplier checkout","Open Partner Tickets and check the Tiqets offer. No local booking is created.","warning");
+      if(inventoryComponentRequiresQuote(item))return toast("Quote required","The inventory definition is not a confirmed package or ancillary offer.","warning");
+      const experience=["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(item.entityType);
+      if(experience&&(item.status!=="PUBLISHED"||item.operations?.bookingAvailable!==true||item.operations?.requestOnly===true))return toast("Experience not released","Check the product sales status in Inventory Control.","warning");
       const allDated=item?.dated||[];
-      const dated=allDated.filter(d=>!d.stopSale&&!d.blackout&&Number(d.available??0)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"OPEN").toUpperCase()));
+      const dated=allDated.filter(d=>d.reservationReady!==false&&!d.stopSale&&!d.blackout&&Number(d.available??0)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"OPEN").toUpperCase()));
       if(allDated.length&&!dated.length)return toast("No sellable dated inventory","Every dated line for this product is closed, sold out, blackout or stop-sale.","warning");
       if(!allDated.length){
+        if(experience)return toast("Departure required","Select a released dated departure in the experience workspace.","warning");
         post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId,entityId,quantity:1});
         return;
       }
