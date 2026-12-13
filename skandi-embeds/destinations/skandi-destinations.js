@@ -260,12 +260,13 @@ function groupRoutes(routes){
     const pair=[route.fromId,route.toId].sort();
     const key=pair.join("↔");
     const current=grouped.get(key);
-    if(!current){grouped.set(key,{...route,id:key,fromId:pair[0],toId:pair[1],airlineIds:[...route.airlineIds],sourceRouteIds:[route.id],directions:new Set([`${route.fromId}>${route.toId}`])})}
+    if(!current){grouped.set(key,{...route,id:key,fromId:pair[0],toId:pair[1],airlineIds:[...route.airlineIds],sourceRouteIds:[route.id],directions:new Set([`${route.fromId}>${route.toId}`]),directionAirlines:[{from:route.fromId,to:route.toId,airlineIds:[...route.airlineIds]}]})}
     else{
       current.airlineIds=unique([...current.airlineIds,...route.airlineIds]);
       current.tags=unique([...current.tags,...route.tags]);
       current.sourceRouteIds.push(route.id);
       current.directions.add(`${route.fromId}>${route.toId}`);
+      current.directionAirlines.push({from:route.fromId,to:route.toId,airlineIds:[...route.airlineIds]});
       current.featured=current.featured||route.featured;
       current.priority=Math.min(current.priority,route.priority);
       if(!current.label&&route.label)current.label=route.label;
@@ -442,7 +443,7 @@ function onMapLoad(){
 }
 function renderOverview(){
   if(!state.fallback)return;
-  if(state.discovery){const points=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{type:"destination",item:{id:row.id,name:row.name,lat:p[1],lng:p[0],mappable:true},selected:false}]:[]});state.fallback.setFeatures(points,[]);return;}
+  if(state.discovery){const points=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{type:"destination",item:{id:row.id,name:row.name,lat:p[1],lng:p[0],mappable:true},selected:false}]:[]});const lines=state.mode==="airlines"?atlasRoutes().flatMap(r=>{const g=greatCircleGeometry(r.fromNode,r.toNode);return !g?[]:g.type==="LineString"?[g.coordinates]:g.coordinates;}):[];state.fallback.setFeatures(points,lines);return;}
   const {destinations,hotels,airports,routes}=state.model, region=state.selectedRegion;
   const selected=(type,item)=>state.selectionType===type&&state.selectionId===item.id;
   const inRegion=item=>!region||item.region===region||item.country===region;
@@ -513,7 +514,8 @@ function applyZoomFilter(){if(!state.mapReady||typeof state.map.getZoom!=="funct
 function updateMapSources(){
   const {destinations,hotels,airports,routes}=state.model;
   const destFeatures=destinations.filter(d=>d.mappable).map(d=>pointFeature(d,"destination",{name:d.name,country:d.country,region:d.region,derived:d.derived?1:0,minZoom:d.minZoom||0}));
-  const hotelFeatures=hotels.filter(h=>h.mappable&&matchesCollection(h)).map(h=>pointFeature(h,"hotel",{name:h.name,destinationId:h.destinationId,area:h.area,country:h.country}));
+  const scopedHotelIds=state.discovery?new Set(discoveryRows().filter(r=>r.type==="HOTEL").map(r=>r.id)):null;
+  const hotelFeatures=hotels.filter(h=>h.mappable&&matchesCollection(h)&&(!scopedHotelIds||scopedHotelIds.has(h.inventoryId||h.id))).map(h=>pointFeature(h,"hotel",{name:h.name,destinationId:h.destinationId,area:h.area,country:h.country}));
   const airportFeatures=airports.filter(a=>a.mappable).map(a=>pointFeature(a,"airport",{name:a.name,iata:a.iata,city:a.city,country:a.country}));
   const routeFeatures=(state.discovery?atlasRoutes():routes).filter(r=>r.mappable).map(r=>{
     const geometry=greatCircleGeometry(r.fromNode,r.toNode);
@@ -565,7 +567,8 @@ function atlasCountry(){return atlasChain(state.discoveryCountry).find(r=>r.type
 function atlasUnder(row,scope){if(!scope)return true;return row.id===scope.id||atlasChain(atlasRow(row.parentId)).some(r=>r.id===scope.id);}
 function atlasTierMatch(row){return !state.collectionFilter||row.tier===state.collectionFilter;}
 function atlasScopeAirports(){const scope=state.discoveryCountry;return new Set((state.model.inventoryHierarchy||[]).filter(r=>ATLAS_GEO.includes(r.type)&&atlasUnder(r,scope)).map(r=>cleanString(r.airportIata).toUpperCase()).filter(Boolean));}
-function atlasRoutes(){const codes=atlasScopeAirports(),scope=state.discoveryCountry;return state.model.routes.filter(r=>(!state.atlasOrigin||r.fromId===state.atlasOrigin||r.fromNode?.iata===state.atlasOrigin)&&(!state.atlasAirline||routeHasAirline(r,state.atlasAirline))&&(!scope||codes.has(r.fromId)||codes.has(r.toId)||codes.has(r.fromNode?.iata)||codes.has(r.toNode?.iata)));}
+function atlasRouteDirections(r){return (r.directionAirlines||[]).filter(d=>(!state.atlasOrigin||d.from===state.atlasOrigin)&&(!state.atlasAirline||d.airlineIds.some(id=>{const airline=getObject("airline",state.atlasAirline);return [state.atlasAirline,airline?.iata,airline?.id].filter(Boolean).some(key=>String(key).toUpperCase()===String(id).toUpperCase());})));}
+function atlasRoutes(){const codes=atlasScopeAirports(),scope=state.discoveryCountry;return state.model.routes.filter(r=>atlasRouteDirections(r).length&&(!scope||codes.has(r.fromId)||codes.has(r.toId)||codes.has(r.fromNode?.iata)||codes.has(r.toNode?.iata)));}
 function atlasAirportRows(){const scope=state.discoveryCountry,codes=atlasScopeAirports(),routeCodes=new Set(atlasRoutes().flatMap(r=>[r.fromId,r.toId,r.fromNode?.iata,r.toNode?.iata]));return state.model.airports.filter(a=>state.mode==="airlines"?routeCodes.has(a.iata)||routeCodes.has(a.id):!scope||codes.has(a.iata)).map(a=>({id:"atlas-airport:"+a.id,sourceId:a.id,type:"AIRPORT",name:[a.city||a.name,a.iata].filter(Boolean).join(" · "),position:a.mappable?{latitude:a.lat,longitude:a.lng}:null,summary:a.name,airportIata:a.iata,path:a.pageUrl||""}));}
 function atlasVisible(row){if(!state.atlasVisibleOnly||!state.mapReady||typeof state.map.getBounds!=="function")return true;const p=discoveryPosition(row);return Boolean(p&&state.map.getBounds().contains(p));}
 function discoveryRows(){
@@ -682,6 +685,7 @@ function renderDiscovery(){
   renderAtlasFilters();atlasPreview();renderModes();syncModeButtons();
 }
 function openAtlasScope(row){
+  if(state.panelOpen)clearSelection({history:false});
   state.discovery=true;state.discoveryCountry=row;state.atlasProduct=null;state.atlasVisibleOnly=false;state.mode="destinations";state.pendingView=null;
   renderDiscovery();void refreshDiscovery(true);saveMapView();
 }
@@ -728,7 +732,7 @@ async function refreshDiscovery(animate=false){
   if(!state.mapReady){fitDiscovery(animate);return;}
   const map=state.map;clearDiscoveryHover();
   map.getSource("sk-discovery-areas")?.setData(emptyFC());
-  map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:rows.flatMap(row=>{const p=discoveryPosition(row);return p?[discoveryFeature(row,{type:"Point",coordinates:p})]:[]})});
+  map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:rows.flatMap(row=>{if(state.mode==="collection"&&state.model.hotels.some(h=>(h.inventoryId||h.id)===row.id&&h.mappable))return [];const p=discoveryPosition(row);return p?[discoveryFeature(row,{type:"Point",coordinates:p})]:[]})});
   if(state.pendingView&&state.mapReady)restoreCamera();else fitDiscovery(animate);
   if(state.mode!=="destinations"&&state.mode!=="explore"){updateMapSources();applyFeatureStates();return;}
   let world=[],admins=[],failed=false;
@@ -762,7 +766,7 @@ function installMapInteractions(){
   });
   map.getCanvas().addEventListener("mouseleave",()=>{clearHover();clearDiscoveryHover()});
   map.on("click",event=>{
-    if(state.discovery){const hit=discoveryHit(event.point);if(hit){openDiscoveryRow(hit.properties.id);return;}if(state.mode==="airlines"){const route=mapHit(event.point);if(route?.type==="route")selectObject("route",route.feature.properties.id,{camera:true,history:false});}return;}
+    if(state.discovery){const hit=discoveryHit(event.point);if(hit){openDiscoveryRow(hit.properties.id);return;}const item=mapHit(event.point);if(state.mode==="airlines"&&item?.type==="route")selectObject("route",item.feature.properties.id,{camera:true,history:false});if(state.mode==="collection"&&item?.layer==="sk-hotel-clusters"){const {properties,geometry}=item.feature;map.getSource("sk-hotels").getClusterExpansionZoom(properties.cluster_id).then(zoom=>map.easeTo({center:geometry.coordinates,zoom:Math.min(zoom,11),duration:cameraDuration(650)})).catch(()=>{});}else if(state.mode==="collection"&&item?.type==="hotel"){const h=getObject("hotel",item.feature.properties.id);if(h)openDiscoveryRow(h.inventoryId||h.id);}return;}
     const hit=mapHit(event.point);
     if(!hit)return;
     if(hit.layer!=="sk-hotel-clusters"){handleMapClick(hit.type,{features:[hit.feature]});return;}
@@ -855,7 +859,7 @@ function clearSelection({camera=false,history=true}={}){
 function applyFeatureStates(){
   renderOverview();
   if(!state.mapReady)return;
-  if(state.discovery){for(const layer of ["sk-destinations","sk-destination-halo","sk-destination-labels","sk-hotels","sk-hotel-clusters","sk-hotel-cluster-count","sk-airports","sk-airport-labels","sk-routes-base","sk-routes-hit","sk-route-pulse"])state.map.setLayoutProperty(layer,"visibility",state.mode==="airlines"&&["sk-routes-base","sk-routes-hit"].includes(layer)?"visible":"none");return;}
+  if(state.discovery){for(const layer of ["sk-destinations","sk-destination-halo","sk-destination-labels","sk-hotels","sk-hotel-clusters","sk-hotel-cluster-count","sk-airports","sk-airport-labels","sk-routes-base","sk-routes-hit","sk-route-pulse"])state.map.setLayoutProperty(layer,"visibility",(state.mode==="airlines"&&["sk-routes-base","sk-routes-hit"].includes(layer)||state.mode==="collection"&&["sk-hotels","sk-hotel-clusters","sk-hotel-cluster-count"].includes(layer))?"visible":"none");return;}
   const {destinations,hotels,airports,routes}=state.model;
   const selectedType=state.selectionType,selected=getObject(selectedType,state.selectionId);
   const selectedAirline=state.selectedAirlineId;
@@ -1147,8 +1151,8 @@ function buildSearchResult(type,item){
   button.addEventListener("click",()=>{
     closeSearch();
     if(state.discovery&&type==="geography"){openDiscoveryRow(item.id);return;}
-    if(type==="atlasProduct"){if(state.discovery){state.mode=item.type==="TRANSFER"?"transfers":"experiences";openDiscoveryRow(item.id);renderDiscovery();void refreshDiscovery();}else navigate(item.path);return;}
-    if(state.discovery&&type==="collection"){bookHotel(item);return;}
+    if(type==="atlasProduct"){if(state.discovery){state.mode=item.type==="TRANSFER"?"transfers":"experiences";state.discoveryCountry=atlasRow(item.parentId)||null;openDiscoveryRow(item.id);renderDiscovery();void refreshDiscovery();}else navigate(item.path);return;}
+    if(state.discovery&&type==="collection"){const row=atlasRow(item.inventoryId||item.id);if(row){state.mode="collection";state.discoveryCountry=atlasRow(row.parentId)||null;state.atlasProduct=row;renderDiscovery();void refreshDiscovery(true);}else bookHotel(item);return;}
     if(type==="geography"||type==="hotel")navigate(item.path);
     else if(type==="destination"&&item.explorePath)navigate(item.explorePath);
     else selectObject(type==="collection"?"hotel":type,item.id,{focus:true});
@@ -1219,7 +1223,7 @@ function renderDirectory(){
     button.append(name,type);
     button.addEventListener("click",()=>{
       closeSearch();
-      if(state.discovery&&ATLAS_GEO.includes(row.type)&&row.path){openDiscoveryRow(row.id);return;}
+      if(state.discovery&&ATLAS_GEO.includes(row.type)&&row.path){openDiscoveryRow(row.id);return;}if(state.discovery&&row.type==="HOTEL"&&row.path){state.mode="collection";state.discoveryCountry=atlasRow(row.parentId)||null;state.atlasProduct=row;renderDiscovery();void refreshDiscovery(true);return;}
       if(row.path){navigate(row.path);return}
       const chain=[row,...ancestors(row)],params=new URLSearchParams();
       types.forEach(level=>{
@@ -1261,7 +1265,7 @@ function submitAtlasPlan(event){event.preventDefault();if(state.planBusy)return;
   atlasBookingStatus(true,"Opening SKANDI Booking…");saveMapView();window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_BOOKING_SEARCH",payload},"*");clearTimeout(state.planTimer);state.planTimer=setTimeout(()=>atlasBookingStatus(false,"Check the airports, dates and travelers, then try again."),20000);
 }
 async function shareAtlasView(){const scope=state.discoveryCountry;if(!scope)return;const q=new URLSearchParams({atlasScope:scope.id,atlasLayer:state.mode});if(state.collectionFilter)q.set("atlasTier",state.collectionFilter);if(state.atlasOrigin)q.set("atlasOrigin",state.atlasOrigin);if(state.atlasAirline)q.set("atlasAirline",state.atlasAirline);const url=new URL(paths.atlas+"?"+q,"https://www.skanditravels.com").href;try{if(navigator.share)await navigator.share({title:scope.name,url});else await navigator.clipboard.writeText(url);el.selectionLive.textContent="Map link ready";}catch(_){document.getElementById("discoveryNote").textContent=url;}}
-function bookRoute(route){openAtlasPlan(route.fromNode?.iata||route.fromId,route.toNode?.iata||route.toId);}
+function bookRoute(route){const d=atlasRouteDirections(route)[0]||route.directionAirlines?.[0];openAtlasPlan(d?.from||route.fromNode?.iata||route.fromId,d?.to||route.toNode?.iata||route.toId);}
 function bookDestination(dest){const airport=airportsForDestination(dest)[0];openAtlasPlan(state.atlasOrigin,airport?.iata||dest.iata||"");}
 function bookHotel(hotel){
   const query=new URLSearchParams({hotelId:hotel.id});
@@ -1358,9 +1362,10 @@ function applyPayload(payload){
     if(payload.paths){paths={...paths,...payload.paths};state.siteBridge=true;}
     if(payload.selection)state.linkedSelection=payload.selection;
     const previousSelection={type:state.selectionType,id:state.selectionId};state.model=normalizePayload(payload);state.dataReceived=true;
-    state.discovery=Boolean(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY"))&&!state.linkedSelection?.id&&!previousSelection.id;
+    state.discovery=Boolean(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY"))&&!state.linkedSelection?.id&&(!previousSelection.id||state.discovery);
     if(state.discovery){const remembered=state.discoveryCountry?.id||(!state.restoredView?(payload.sharedScope||payload.mapView?.scopeId||payload.mapView?.countryId):"");state.discoveryCountry=state.model.inventoryHierarchy.find(row=>ATLAS_GEO.includes(row.type)&&row.id===remembered)||null;state.atlasProduct=null;}
     if(!state.restoredView){state.restoredView=true;const view=payload.mapView;if(view){if(["destinations","collection","experiences","transfers","airports","airlines","explore"].includes(view.layer||view.mode))state.mode=view.layer||view.mode;state.atlasOrigin=view.origin||"";state.atlasAirline=view.airline||"";if(state.model.regions.includes(view.region))state.selectedRegion=view.region;state.collectionFilter=view.collection||"";state.pendingView=view;}if(payload.sharedScope){const shared=payload.sharedView||{};state.mode=["destinations","collection","experiences","transfers","airports","airlines"].includes(shared.layer)?shared.layer:"destinations";state.collectionFilter=shared.collection||"";state.atlasOrigin=shared.origin||"";state.atlasAirline=shared.airline||"";state.pendingView=null;}}
+    if(state.atlasOrigin&&!state.model.airports.some(a=>a.iata===state.atlasOrigin))state.atlasOrigin="";if(state.atlasAirline&&!state.model.airlines.some(a=>a.id===state.atlasAirline))state.atlasAirline="";
     syncModeButtons();
     renderModel();
     setStatus(state.mapReady||state.fallback?"":state.mapFailed?"Map unavailable. Search or browse places to continue.":"Loading map…");
