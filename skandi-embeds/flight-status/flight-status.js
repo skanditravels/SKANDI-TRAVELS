@@ -36,6 +36,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             let codeshareIndex = 0;
             let fidsOpenKey = "";
             let fidsOpenScope = "";
+            let fidsFilterActive = false;
             const fidsSearchKey = value => String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
             let codeshareTick = false;
             window.setInterval(() => {
@@ -700,6 +701,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function setBoardMessage(title, note = "", statusClass = "", radar = false) {
+                 if(el("fidsFilterFeedback"))el("fidsFilterFeedback").hidden=true;
                 const rows = el("rows");
                 if (!rows) return;
                 rows.innerHTML = `<div class="board-message ${statusClass==="flap-bad"?"error":""}">
@@ -742,7 +744,7 @@ function fidsGateCard(item, details) {
   const knownFacility=activeFacilityText&&activeFacilityText!=="—"&&activeFacilityText!=="-";
   const facilityCopy=knownFacility?facility+" "+activeFacilityText:"";
   const scheduled=airportFids.boardClock(side,"scheduled",zone);
-  const providerRemark=item.fidsRemarks?.[boardLanguage]||item.fidsRemarks?.en||item.fidsRemarks?.sv;
+  const providerRemark=textValue(item.fidsRemarks?.[boardLanguage]||item.fidsRemarks?.en||item.fidsRemarks?.sv).trim();
   let info=providerRemark||"";
   if(!info){
     if(state==="urgent"&&/boarding/i.test(statusText)) info="Flight is currently boarding"+(knownFacility&&!arrivals?" at "+facilityCopy:"")+".";
@@ -768,7 +770,7 @@ function fidsFilterRows() {
     if(drawer?.classList.contains("fids-drawer"))drawer.hidden=!match||row.getAttribute("aria-expanded")!=="true";
   }
   const note=el("fidsFilterFeedback");
-  if(note){note.hidden=!term||!total;note.textContent=visible?visible+" matching visible flights":"No matching visible flights. Expand previous flights to search earlier movements.";}
+  if(note){note.hidden=!term||!total;note.textContent=visible?visible+" matching flights":"No flights match the filter.";}
 }
 function fidsToggleRow(row) {
   const key=row.dataset.flightKey;
@@ -848,7 +850,7 @@ function render(items, meta) {
     const cleanDestinationLabel = escapeHtml(airportFids.placeLabel(destination, airportDirectory));
 
     // Fallback parser logic path to prevent —:— display errors on live telemetry streams
-    const timeDisplayValue = airportFids.boardClock(side,"scheduled",zone);
+    // The scheduled and estimated values are rendered together by fidsTimeMarkup.
 
     // 4. Custom Reference Boarding Status evaluation
     let statusText = "ON TIME";
@@ -910,7 +912,7 @@ function render(items, meta) {
     ).join("");
     const drawerId="fids-gids-"+rowIndex;
     const expanded=fidsOpenKey===key;
-    const searchText=fidsSearchKey([activeFlightNo,item.flightIata,activeAirline,carrierName,airportFids.placeLabel(destination,airportDirectory),destination?.city,destination?.airport,destination?.iata,...codeshares].filter(Boolean).join(" "));
+    const searchText=fidsSearchKey([activeFlightNo,item.flightIata,activeAirline,carrierName,item.airlineName,item.operatingAirlineName,airportFids.placeLabel(destination,airportDirectory),destination?.city,destination?.airport,destination?.iata,...codeshares].filter(Boolean).join(" "));
     const gateCard=expanded?fidsGateCard(item,{arrivals,destination,side,zone,activeAirline,activeFlightNo,carrierName,logoOptions,activeFacilityText,codeshares,statusText,state}):"";
     return '<div class="fids-row fids-layout fids-state-'+(state||"normal")+'" role="row" tabindex="0" aria-expanded="'+expanded+'" aria-controls="'+drawerId+'" style="--row:'+rowIndex+'" data-flight-key="'+escapeHtml(key)+'" data-fids-filter="'+escapeHtml(searchText)+'">'+content+'</div><div class="fids-drawer" role="row" id="'+drawerId+'" '+(expanded?"":"hidden")+'><div role="cell" aria-colspan="'+columns.length+'">'+gateCard+'</div></div>';
   };
@@ -927,13 +929,13 @@ function render(items, meta) {
       </div>
     `;
     
-    if (showHistoricalFlights) {
+    if (showHistoricalFlights || fidsFilterActive) {
       finalHtmlOutput += previousFlights.map((item, idx) => mapRowHtml(item, idx)).join("");
     }
   }
 
   finalHtmlOutput += upcomingFlights.map((item, idx) => mapRowHtml(item, previousFlights.length + idx)).join("");
-  if(!upcomingFlights.length&&!showHistoricalFlights) finalHtmlOutput += `<div class="board-message"><span class="board-message-title">NO UPCOMING FLIGHTS</span><span class="board-message-note">Earlier flights are available above.</span></div>`;
+  if(!upcomingFlights.length&&!showHistoricalFlights&&!fidsFilterActive) finalHtmlOutput += `<div class="board-message"><span class="board-message-title">NO UPCOMING FLIGHTS</span><span class="board-message-note">Earlier flights are available above.</span></div>`;
   rows.innerHTML = finalHtmlOutput;
   fidsFilterRows();
   if(focused){const row=[...rows.querySelectorAll("[data-fids-filter]")].find(node=>node.dataset.flightKey===focused&&!node.hidden);row?.focus({preventScroll:true});}
@@ -1303,6 +1305,7 @@ function render(items, meta) {
                         metroCity: textValue(item?.metroCity),
                         country: textValue(item?.country),
                         timezone: textValue(item?.timezone),
+                        timezoneKnown: item?.timezoneKnown!==false,
                         logoUrl: safeUrl(item?.logoUrl),
                         logoLightUrl: safeUrl(item?.logoLightUrl),
                         logoDarkUrl: safeUrl(item?.logoDarkUrl)
@@ -1463,7 +1466,7 @@ function render(items, meta) {
                 if (el("boardClockEcho")) el("boardClockEcho").textContent = value;
                 if (el("boardClockLabel")) el("boardClockLabel").textContent = airportTimezone === "UTC" ? "UTC" : "LOCAL";
                 const selected=airportDirectory.find(item=>item.iata===displayedAirport||item.icao===displayedAirport);
-                const knownZone=airportFids.iata(displayedAirport)?"Europe/Stockholm":selected?.timezone;
+                const knownZone=airportFids.iata(displayedAirport)?"Europe/Stockholm":selected?.timezoneKnown!==false?selected?.timezone:"";
                 const clock = zone => {try{return new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now)}catch(_){return "—"}};
                 if(el("fidsLocalClock"))el("fidsLocalClock").textContent=knownZone?clock(knownZone):"—";
                 if(el("fidsLocalClockLabel"))el("fidsLocalClockLabel").textContent=displayedAirport?displayedAirport+" local":"Local time";
@@ -1554,7 +1557,14 @@ function render(items, meta) {
                 });
             });
 
-            el("fidsInstantFilter")?.addEventListener("input",fidsFilterRows);
+            el("fidsInstantFilter")?.addEventListener("input",()=>{
+              const active=Boolean(fidsSearchKey(el("fidsInstantFilter").value));
+              if(active!==fidsFilterActive){
+                fidsFilterActive=active;
+                if(!pendingSearch&&lastFlightItems.length&&el("rows").querySelector(".fids-row")){refreshVisibleFidsRows();return;}
+              }
+              fidsFilterRows();
+            });
             el("rows").addEventListener("click",event=>{
               const row=event.target.closest("[data-fids-filter]");
               if(row&&!event.target.closest("button,a,input,select"))fidsToggleRow(row);
