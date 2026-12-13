@@ -1,0 +1,39 @@
+name: Reservations Phase 01 Wix runtime package
+on:
+  push:
+    branches: [delivery/reservations-phase01-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 28a422bc19d6c91b0a69a96cb629253d6c726c0b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test and package Reservations backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/altea-reservations-supplier-alignment.test.mjs tests/altea-reservations-upgrade.test.mjs tests/tiqets-essential.test.mjs
+          node --input-type=module --check < src/backend/SKANDI_CORE/reservations.js
+          mkdir -p wix-runtime/backend/SKANDI_CORE
+          cp src/backend/SKANDI_CORE/reservations.js wix-runtime/backend/SKANDI_CORE/
+          cat > wix-runtime/README.md <<'EOF'
+          # ALTEA Reservations phase 1 — Wix runtime
+          Source: 28a422bc19d6c91b0a69a96cb629253d6c726c0b; PR #241.
+          Install only after PR #241 passes CI and merges, after the approved supplier sale guard migration has been validated and deployed separately.
+          Replace the complete Wix Studio file backend/SKANDI_CORE/reservations.js. The canonical reservations.web.js, Wix Reservations.ly2n8.js controller and #alteaReservationsEmbed universal receiver are unchanged. Existing tiqetsClient.js and inventorySales.js must match approved main. The GitHub builder supplies the updated embed, so do not upload a replacement HTML receiver.
+          Save, test authenticated staff in Preview, then publish when approved. Check review-state and published Tiqets products, missing supplier results and invalid attribution, a valid affiliate redirect, existing owned experience selection/release and transfers. Do not purchase tickets during acceptance. No production changes are made by this package.
+          This delivery branch is packaging only; do not merge it.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-ALTEA-Reservations-Phase01-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
