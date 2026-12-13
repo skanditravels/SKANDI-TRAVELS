@@ -70,6 +70,19 @@ function safeFileName(name){
   const ext=rawExt.replace(/[^a-z0-9]/gi,"").toLowerCase().slice(0,12);
   return ext?`${base}.${ext}`:base;
 }
+// Public objects use a short, stable location. Dates, roles and categories
+// remain searchable metadata, not separate storage folder levels.
+// Keep private storage conventions unchanged.
+function assetUploadStoragePath({libraryRoot,libraryFolder,librarySubfolder,category,mimeType,originalName,visibility,id=randomUUID(),date=new Date()}){
+  const subParts=librarySubfolder?librarySubfolder.split(/[/>]+/).map(v=>slugSegment(v)).filter(Boolean):[];
+  const root=slugSegment(libraryRoot),folder=slugSegment(libraryFolder);
+  const file=`${id}-${safeFileName(originalName)}`;
+  if(visibility==="PUBLIC"){
+    const group=subParts.length?slugSegment(subParts.join("-")):"";
+    return [root,folder,group,file].filter(Boolean).join("/");
+  }
+  return [root,folder,...subParts,slugSegment(category||classifyAssetType(mimeType,originalName).toLowerCase()),String(date.getUTCFullYear()),String(date.getUTCMonth()+1).padStart(2,"0"),file].join("/");
+}
 function extensionOf(name){
   const safe=safeFileName(name);
   const i=safe.lastIndexOf(".");
@@ -423,22 +436,7 @@ export async function prepareAssetUploadCore(input={}){
   if(!libraryRoot||!libraryFolder)throw new Error("ASSET_FOLDER_REQUIRED");
 
   const bucket=visibility==="PUBLIC"?PUBLIC_BUCKET:PRIVATE_BUCKET;
-  const safeName=safeFileName(originalName);
-  const date=new Date();
-  const year=String(date.getUTCFullYear());
-  const month=String(date.getUTCMonth()+1).padStart(2,"0");
-  const subParts=librarySubfolder
-    ? librarySubfolder.split(/[/>]+/).map(v=>slugSegment(v)).filter(Boolean)
-    : [];
-  const segments=[
-    slugSegment(libraryRoot),
-    slugSegment(libraryFolder),
-    ...subParts,
-    slugSegment(category||classifyAssetType(mimeType,originalName).toLowerCase()),
-    year,month,
-    `${randomUUID()}-${safeName}`
-  ];
-  const storagePath=segments.join("/");
+  const storagePath=assetUploadStoragePath({libraryRoot,libraryFolder,librarySubfolder,category,mimeType,originalName,visibility});
   const signed=await storageCreateSignedUploadUrl({bucket,path:storagePath,upsert:false});
   const requestId=`ASSET-UP-${randomUUID()}`;
   const requestedAssetType=upper(input.assetType,30);
