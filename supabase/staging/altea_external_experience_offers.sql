@@ -44,7 +44,7 @@ declare
   ids uuid[];
 begin
   select * into strict b from public.altea_bookings where id=(p_offer->>'booking_id')::uuid for update;
-  if lower(b.status)='cancelled' or lower(trim(b.customer_email)) is distinct from p_offer->>'customer_email' then raise exception 'BOOKING_CHANGED'; end if;
+  if lower(b.status) in ('cancelled','canceled') or lower(trim(b.customer_email)) is distinct from p_offer->>'customer_email' then raise exception 'BOOKING_CHANGED'; end if;
   select * into strict e from public.inventory_master_entities where id=(p_offer->>'entity_id')::uuid for share;
   if e.entity_type<>'PARTNER_TICKET' or e.source<>'TIQETS' or e.source_reference is distinct from p_offer->>'supplier_product_id' or e.status<>'PUBLISHED' or e.active is distinct from true or e.customer_visible is distinct from true or e.altea_visible is distinct from true then raise exception 'EXPERIENCE_NOT_PUBLISHED'; end if;
   select array_agg(value::uuid order by value) into ids from jsonb_array_elements_text(p_offer->'passenger_ids');
@@ -63,4 +63,24 @@ begin
 end $$;
 revoke all on function public.altea_create_external_experience_offer(jsonb) from public,anon,authenticated;
 grant execute on function public.altea_create_external_experience_offer(jsonb) to service_role;
+-- Atomically claim dispatch after confirming the live booking contact and
+-- publication flags; do not hold a DB transaction during the Wix API call.
+create or replace function public.altea_claim_external_experience_email(p_booking_id uuid,p_offer_id uuid,p_email text,p_agent_id uuid,p_url text,p_price numeric,p_checked_at timestamptz)
+returns jsonb language plpgsql security invoker set search_path=public,pg_temp as $
+declare b public.altea_bookings%rowtype; o public.altea_external_experience_offers%rowtype; e public.inventory_master_entities%rowtype;
+begin
+  select * into strict b from public.altea_bookings where id=p_booking_id for update;
+  select * into strict o from public.altea_external_experience_offers where id=p_offer_id and booking_id=b.id for update;
+  if o.delivery_status<>'OFFER_CREATED' then raise exception 'EXPERIENCE_DISPATCH_ALREADY_CLAIMED'; end if;
+  if lower(b.status) in ('cancelled','canceled') or lower(trim(b.customer_email)) is distinct from p_email or o.customer_email is distinct from p_email or b.currency is distinct from o.currency then raise exception 'BOOKING_CHANGED'; end if;
+  select * into strict e from public.inventory_master_entities where id=o.entity_id for share;
+  if e.entity_type<>'PARTNER_TICKET' or e.source<>'TIQETS' or e.source_reference is distinct from o.supplier_product_id or e.status<>'PUBLISHED' or e.active is distinct from true or e.customer_visible is distinct from true or e.altea_visible is distinct from true then raise exception 'EXPERIENCE_NOT_PUBLISHED'; end if;
+  if o.service_date < (now() at time zone 'UTC')::date or (b.departure_date is not null and o.service_date<b.departure_date) or (b.return_date is not null and o.service_date>b.return_date) or (select count(*) from public.altea_passengers where booking_id=b.id and id=any(o.passenger_ids)) is distinct from o.quantity::bigint then raise exception 'EXPERIENCE_SELECTION_CHANGED'; end if;
+  update public.altea_external_experience_offers set delivery_status='DISPATCHING',dispatch_started_at=now(),affiliate_url=p_url,reference_price=p_price,checked_at=p_checked_at,updated_at=now() where id=o.id returning * into o;
+  insert into public.altea_pnr_history(booking_id,pnr_locator,event_type,payload,created_by_agent_user_id,supplier)
+    values(b.id,b.pnr_locator,'EXTERNAL_EXPERIENCE_DISPATCH_CLAIMED',jsonb_build_object('offerId',o.id),p_agent_id,'TIQETS');
+  return to_jsonb(o);
+end $;
+revoke all on function public.altea_claim_external_experience_email(uuid,uuid,text,uuid,text,numeric,timestamptz) from public,anon,authenticated;
+grant execute on function public.altea_claim_external_experience_email(uuid,uuid,text,uuid,text,numeric,timestamptz) to service_role;
 commit;
