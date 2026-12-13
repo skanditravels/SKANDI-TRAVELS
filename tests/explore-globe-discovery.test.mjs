@@ -18,8 +18,8 @@ test('globe country polygon hover, progressive region navigation and explicit gu
  const w=dom.window,d=w.document,nav=[],requests=[];w.matchMedia=()=>({matches:false});w.open=url=>nav.push(url);w.ResizeObserver=class{observe(){}disconnect(){}};
  const download='https://www.geoboundaries.org/data/snapshots/test/gbOpen/SWE/ADM1/geoBoundaries-SWE-ADM1_simplified.geojson';
  w.fetch=async url=>{requests.push(url);return {ok:true,json:async()=>url.includes('countries-110m')?topology:url===download?{features:[{properties:{shapeName:'Stockholm'},geometry:square}]}:{boundaryISO:'SWE',boundaryType:'ADM1',simplifiedGeometryGeoJSON:download}}};
- let map;class MapMock{constructor(){map=this;this.sources={};this.handlers={};this.canvas=d.createElement('canvas');this.visibility={};this.camera=[];this.hit=[];this.states=[]}
- addControl(){} on(k,fn){this.handlers[k]=fn;if(k==='load')w.setTimeout(fn,0);return this}getStyle(){return{layers:[]}}setProjection(v){this.projection=v}addSource(id){this.sources[id]={setData(data){this.data=data}}}getSource(id){return this.sources[id]}addLayer(){}getLayer(){return true}setPaintProperty(){}setLayoutProperty(id,key,value){this.visibility[id]=value}setFeatureState(ref,value){this.states.push({ref,value})}getCanvas(){return this.canvas}queryRenderedFeatures(){return this.hit}getZoom(){return 3}setFilter(){}easeTo(x){this.camera.push(x)}jumpTo(x){this.camera.push(x)}fitBounds(x){this.camera.push(x)}resize(){}remove(){}}
+ let map;class MapMock{constructor(){map=this;this.sources={};this.handlers={};this.canvas=d.createElement('canvas');this.visibility={};this.camera=[];this.hit=[];this.states=[];this.padding={top:0,bottom:0,left:0,right:0};this.fits=[]}
+ addControl(){} on(k,fn){this.handlers[k]=fn;if(k==='load')w.setTimeout(fn,0);return this}getStyle(){return{layers:[]}}setProjection(v){this.projection=v}addSource(id){this.sources[id]={setData(data){this.data=data}}}getSource(id){return this.sources[id]}addLayer(){}getLayer(){return true}setPaintProperty(){}setLayoutProperty(id,key,value){this.visibility[id]=value}setFeatureState(ref,value){this.states.push({ref,value})}getCanvas(){return this.canvas}queryRenderedFeatures(){return this.hit}getZoom(){return 3}setFilter(){}easeTo(x){this.camera.push(x)}jumpTo(x){this.camera.push(x)}getPadding(){return this.padding}setPadding(p){this.padding=p}fitBounds(x,options){this.camera.push(x);this.fits.push({bounds:x,options,padding:{...this.padding}})}resize(){}remove(){}}
  w.maplibregl={Map:MapMock,AttributionControl:class{},LngLatBounds:class{extend(){return this}isEmpty(){return false}}};
  w.eval(await read(base+'.js'));d.dispatchEvent(new w.Event('DOMContentLoaded'));await wait();
  w.loadMapData({destinations:[],hotels:[],airports:[],airlines:[],routes:[],inventoryHierarchy:records});await wait();
@@ -29,11 +29,13 @@ test('globe country polygon hover, progressive region navigation and explicit gu
  map.hit=[{layer:{id:'sk-discovery-fill'},properties:{id:'se',name:'Sweden'}}];map.handlers.mousemove({point:{x:60,y:60}});
  assert.equal(map.states.at(-1).value.hover,true);map.handlers.click({point:{x:60,y:60}});await wait();
  assert.equal(d.getElementById('networkTitle').textContent,'Sweden');assert(requests.includes(download));
+ assert.deepEqual(JSON.parse(JSON.stringify(map.fits.at(-1).bounds)),[[10,50],[20,60]]);assert.equal(map.fits.at(-1).options.padding,0);assert.equal(map.fits.at(-1).options.maxZoom,4.5);
  assert.deepEqual(Array.from(map.sources['sk-discovery-areas'].data.features,x=>x.id),['county']);
  assert.deepEqual(Array.from(d.querySelectorAll('#discoveryPlaces button'),x=>x.textContent),['Götaland','Stockholm County (mid)']);
  assert.equal(map.sources['sk-discovery-points'].data.features.length,0);
  map.hit=[{layer:{id:'sk-discovery-fill'},properties:{id:'county',name:'Stockholm County (mid)'}}];map.handlers.click({point:{x:60,y:60}});
  await wait();assert.equal(nav.length,0);assert.equal(d.getElementById('networkTitle').textContent,'Stockholm County (mid)');
+ assert.deepEqual(JSON.parse(JSON.stringify(map.fits.at(-1).bounds)),[[10,50],[20,60]]);assert.equal(map.fits.at(-1).options.maxZoom,6.5);assert.equal(map.fits.at(-1).options.padding,0);
  assert.deepEqual(Array.from(d.querySelectorAll('#discoveryPlaces button'),x=>x.textContent),['Stockholm']);
  d.getElementById('discoveryGuide').click();assert.match(nav.at(-1),/region=stockholm-county$/);
  d.getElementById('discoveryBack').click();await wait();assert.equal(d.getElementById('networkTitle').textContent,'Sweden');
