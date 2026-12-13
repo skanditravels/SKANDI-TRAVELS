@@ -2188,6 +2188,11 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 /* A repeated card photo falls back to a neutral surface, not another entity's photo. */
 #skandi-shell-root img.skandi-duplicate-card-image { visibility: hidden !important; }
 #skandi-shell-root :not(img).skandi-duplicate-card-image { background-image: linear-gradient(135deg, #071b44, #315a78) !important; }
+
+/* Flight Status kiosk hides only the generated chrome for this page. */
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-template-rows:minmax(0,1fr)!important; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
 </style>
 </head>
 <body>

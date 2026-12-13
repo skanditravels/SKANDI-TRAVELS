@@ -1994,6 +1994,97 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root .flight-board-shell.airport-fids-screen .fids-airport-select { grid-column:1/-1; }
   #skandi-app-root .flight-board-shell.airport-fids-screen .fids-branded-actions .airport-toggle { flex:1; padding:6px 3px; font-size:max(13px, .7rem); }
 }
+
+/* Flight Status monitor only. Shared Travel Info/staff layout remains intact. */
+#skandi-app-root #hardwareCasing.airport-fids-screen { background:#0b1220; overflow:visible; border-radius:12px; min-width:0; }
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-command-dock {
+  position:sticky; top:var(--fids-dock-offset,88px); z-index:15; background:rgba(14,21,34,.94);
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border-radius:12px 12px 0 0;
+  grid-template-columns:minmax(0,1fr); gap:10px; box-shadow:0 4px 14px rgba(0,0,0,.24);
+}
+#skandi-app-root #hardwareCasing .fids-branded-actions { min-width:0; }
+#skandi-app-root #hardwareCasing .fids-command-extras { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:8px; align-items:center; min-width:0; }
+#skandi-app-root #hardwareCasing .fids-command-extras input, #skandi-app-root #hardwareCasing .fids-command-extras button { min-width:0; height:44px; border:1px solid #405269; border-radius:8px; color:#f1f5f9; background:#142135; padding:8px 12px; }
+#skandi-app-root #hardwareCasing .fids-command-extras input::placeholder {color:#a8b6c8}
+#skandi-app-root #hardwareCasing .fids-command-extras button[aria-pressed="true"] {background:#c3eae8;color:#0e1522}
+#skandi-app-root #hardwareCasing .fids-dual-clock {display:flex;gap:16px;white-space:nowrap;align-items:center;font-variant-numeric:tabular-nums;color:#e2e8f0}
+#skandi-app-root #hardwareCasing .fids-dual-clock span {display:grid;gap:2px}
+#skandi-app-root #hardwareCasing .fids-dual-clock small {font:600 13px/1.2 Inter,sans-serif;color:#a9bfcd}
+#skandi-app-root #hardwareCasing .fids-dual-clock strong {font:700 18px/1.2 "Roboto Mono",monospace}
+#skandi-app-root #hardwareCasing.airport-fids-screen .board-screen {background:#0b1220;overflow:visible}
+#skandi-app-root #hardwareCasing.airport-fids-screen .board-scroll {padding:6px 8px 10px;background:#0b1220;overflow-x:hidden}
+#skandi-app-root #hardwareCasing.airport-fids-screen .board-columns {width:calc(100% - 16px);margin-inline:8px;border-radius:6px}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-layout {grid-template-columns:minmax(65px,.7fr) minmax(120px,1.6fr) 140px minmax(62px,.7fr) minmax(67px,.75fr) minmax(55px,.55fr) minmax(115px,1.4fr) minmax(49px,.5fr);grid-template-areas:"time place airline flight codeshare terminal remarks facility";gap:6px 8px}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row {background:rgba(14,21,34,.78);border-radius:10px;border:1px solid rgba(255,255,255,.07);border-left:3px solid transparent;margin:0 0 6px;min-height:52px;padding:8px 10px;cursor:pointer;transition:background .15s ease;box-shadow:none}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row:hover,#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row[aria-expanded="true"] {background:#192b40}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row[hidden],#skandi-app-root #hardwareCasing .fids-drawer[hidden],#skandi-app-root #hardwareCasing #fidsFilterFeedback[hidden] {display:none!important}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-cell {min-width:0;padding:0!important}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-cell::before {display:none!important;content:none!important}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-destination strong {white-space:normal;overflow-wrap:anywhere;font-size:15px;color:#c3eae8;text-overflow:clip}
+#skandi-app-root #hardwareCasing.airport-fids-screen [data-fids-column="time"],#skandi-app-root #hardwareCasing.airport-fids-screen [data-fids-column="flight"],#skandi-app-root #hardwareCasing.airport-fids-screen [data-fids-column="codeshare"],#skandi-app-root #hardwareCasing.airport-fids-screen [data-fids-column="facility"] {font-variant-numeric:tabular-nums}
+#skandi-app-root #hardwareCasing .fids-time {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#skandi-app-root #hardwareCasing .fids-scheduled {font-size:max(13px, .85em);color:#64748b;text-decoration:line-through}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-time-main.fids-estimated {color:#fbbf24}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row.fids-state-urgent {border-left-color:#f59e0b}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row.fids-state-critical {border-left-color:#ef4444}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row.fids-state-completed:not([aria-expanded="true"]) {opacity:.58}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-state-urgent .fids-status {color:#fbbf24;background:#493316;border-radius:999px;padding:4px 8px;display:inline-block}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-state-critical .fids-status,#skandi-app-root #hardwareCasing.airport-fids-screen .fids-state-disrupted .fids-status {color:#ff9090;background:#461d2b;border-radius:999px;padding:4px 8px;display:inline-block}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-state-urgent .fids-status::before,#skandi-app-root #hardwareCasing.airport-fids-screen .fids-state-critical .fids-status::before {background:currentColor;animation:skandi-app-root-fidsBeacon 1.6s ease-in-out infinite}
+@keyframes skandi-app-root-fidsBeacon {0%,100%{opacity:1}50%{opacity:.42}}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-airline-slot.fids-carrier-mark {box-sizing:border-box;display:inline-flex!important;width:140px!important;min-width:140px!important;max-width:140px!important;height:28px!important;min-height:28px!important;max-height:28px!important;border-radius:4px;overflow:hidden;background:#0f1722!important;align-items:center;justify-content:center;padding:0!important;border:0}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-airline-slot.fids-carrier-mark img {width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;display:block;padding:0!important;margin:0!important}
+#skandi-app-root #hardwareCasing.airport-fids-screen .fids-airline-slot .fids-logo-fallback {font:700 14px/1 "Roboto Mono",monospace;color:#e2e8f0;letter-spacing:.08em}
+#skandi-app-root #hardwareCasing .fids-drawer {margin:0 0 10px;padding:0 4px}
+#skandi-app-root #hardwareCasing .fids-gids {width:100%;max-width:820px;margin:0 auto;border:1px solid rgba(255,255,255,.12);border-radius:8px;overflow:hidden;background:#042B58;color:#fff;font-family:Inter,Arial,sans-serif}
+#skandi-app-root #hardwareCasing .fids-gids-brand {display:flex;align-items:center;justify-content:space-between;min-height:70px;background:var(--gids-brand,#0f1e36);padding:10px 32px;gap:12px}
+#skandi-app-root #hardwareCasing .fids-gids-brand .fids-carrier {width:auto}
+#skandi-app-root #hardwareCasing .fids-gids-alliance {font-weight:600;color:#fff}
+#skandi-app-root #hardwareCasing .fids-gids-body {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 16px;padding:24px 32px}
+#skandi-app-root #hardwareCasing .fids-gids-label {font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;display:block;color:#fff;margin-bottom:4px}
+#skandi-app-root #hardwareCasing .fids-gids-title {font-size:max(13px, clamp(28px,3vw,34px));font-weight:700;line-height:1.13;overflow-wrap:anywhere;color:white}
+#skandi-app-root #hardwareCasing .fids-gids-time {display:flex;justify-content:flex-end;gap:7px;align-items:baseline;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#skandi-app-root #hardwareCasing .fids-gids-time .fids-time-main {font:inherit}
+#skandi-app-root #hardwareCasing .fids-gids-sub {font-size:16px;color:#dce6f2;margin-top:4px}
+#skandi-app-root #hardwareCasing .fids-gids-right {text-align:right}
+#skandi-app-root #hardwareCasing .fids-gids-carrier {font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+#skandi-app-root #hardwareCasing .fids-gids-carrier>div {margin-top:4px}
+#skandi-app-root #hardwareCasing .fids-gids-codeshares {margin:16px 0 0;color:#cbd5e1;font-size:14px}
+#skandi-app-root #hardwareCasing .fids-gids-status {font-size:max(13px, clamp(20px,2.5vw,24px));font-weight:700;text-transform:uppercase;align-self:center;overflow-wrap:anywhere}
+#skandi-app-root #hardwareCasing .fids-gids-status.green {color:#2ecc71}
+#skandi-app-root #hardwareCasing .fids-gids-status.amber {color:#fbbf24}
+#skandi-app-root #hardwareCasing .fids-gids-status.red {color:#ff7070}
+#skandi-app-root #hardwareCasing .fids-gids-info {grid-column:1/-1;border-top:1px solid rgba(255,255,255,.14);padding-top:14px;color:white;font-size:15px}
+#skandi-app-root #hardwareCasing .fids-gids-info .fids-gids-label {font-size:13px;color:#cbd5e1}
+#skandi-app-root #hardwareCasing #fidsFilterFeedback {color:#cbd5e1;font-size:13px;padding:8px}
+@media(max-width:1020px){#skandi-app-root #hardwareCasing.airport-fids-screen .fids-command-dock{top:0}}
+@media(max-width:899px){
+ #skandi-app-root #hardwareCasing.airport-fids-screen .board-columns {display:none!important}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row {grid-template-columns:54px 40px 46px minmax(48px,.65fr) minmax(56px,1fr)!important;grid-template-areas:"time place place place facility" "airline airline airline flight remarks"!important;gap:6px 8px;padding:9px!important}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="flight"] {text-align:right}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="codeshare"],#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="terminal"] {display:none}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="remarks"] {text-align:left}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .board-scroll {padding-inline:4px;max-width:100%;overflow-x:hidden}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-destination strong{font-size:14px;line-height:1.3}
+ #skandi-app-root #hardwareCasing .fids-command-extras {grid-template-columns:minmax(0,1fr) auto}
+ #skandi-app-root #hardwareCasing .fids-command-extras input {grid-column:1/-1;width:100%}
+ #skandi-app-root #hardwareCasing .fids-dual-clock {justify-content:flex-end;gap:9px}
+ #skandi-app-root #hardwareCasing .fids-gids-brand {min-height:64px;padding:12px 16px}
+ #skandi-app-root #hardwareCasing .fids-gids-body {padding:20px 16px;gap:18px 10px}
+ #skandi-app-root #hardwareCasing .fids-gids-title {font-size:24px}
+ #skandi-app-root #hardwareCasing .fids-gids-status {font-size:18px}
+}
+@media(max-width:480px){
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row {gap:4px;padding:7px!important}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-status {white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.2}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-flight strong {font-size:13px}
+ #skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-gate {font-size:13px}
+ #skandi-app-root #hardwareCasing .fids-command-extras button {padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){#skandi-app-root #hardwareCasing .fids-status::before{animation:none!important}#skandi-app-root #hardwareCasing .fids-row{transition:none}}
+body.fids-kiosk-mode #skandi-app-root #hardwareCasing {--fids-dock-offset:0px}
+
+@media(max-width:899px){#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="remarks"] {text-align:right;white-space:normal;min-width:0}#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-status {white-space:normal;overflow-wrap:anywhere}#skandi-app-root #hardwareCasing.airport-fids-screen .fids-row .fids-airline-slot {justify-self:start}}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -2162,6 +2253,11 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 /* A repeated card photo falls back to a neutral surface, not another entity's photo. */
 #skandi-shell-root img.skandi-duplicate-card-image { visibility: hidden !important; }
 #skandi-shell-root :not(img).skandi-duplicate-card-image { background-image: linear-gradient(135deg, #071b44, #315a78) !important; }
+
+/* Flight Status kiosk hides only the generated chrome for this page. */
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-template-rows:minmax(0,1fr)!important; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
 </style>
 </head>
 <body>
@@ -3240,11 +3336,12 @@ const airportFids = (() => {
     const code=normalize(match?.iata||match?.iataCode||iataCode);
     const valid=/^[A-Z0-9]{3}$/.test(code)?code:"";
     const clean=value=>String(value??"").trim().replace(/\s+/g," ").replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"").replace(/\s*\/\s*[A-Z0-9]{3,4}$/i,"").trim();
-    const city=clean(match?.metroCity||match?.city||match?.locationCity||side.city||side.locationCity);
-    const fallback=clean(side.airport||side.airportSv||match?.title||match?.name);
-    const place=normalize(city||fallback);
-    if(!place||place===valid||place===icaoCode)return valid||icaoCode||"—";
-    return valid?place+"/"+valid:place;
+    const registered=clean(match?.fidsDisplayName||match?.metroCity||match?.city||match?.locationCity||match?.title||match?.name);
+    const city=clean(side.fidsPlaceLabel||side.city||side.locationCity);
+    const fallback=clean(side.airport||side.airportSv);
+    const place=registered||normalize(city||fallback);
+    if(!place||normalize(place)===valid||normalize(place)===icaoCode)return valid||icaoCode||"—";
+    return valid?place+" / "+valid:place;
   }
 
   // Only canonical, published directory records are offered; no synthetic airports.
@@ -3279,17 +3376,17 @@ const airportFids = (() => {
     if(image.complete&&!image.naturalWidth)fail();
   }
 
-  function carrier({ code, name, fidsLogo, apiLogo, logo, logoLight, logoDark, fallbackLogo, color }) {
+  function carrier({ code, name, fidsLogo, apiLogo, logo, logoLight, logoDark, fallbackLogo, color, banner = false }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
-    const theme=screenTheme(), themeLogo=safe(theme==="dark"?logoDark:logoLight);
+    const theme=banner?"dark":screenTheme(), themeLogo=safe(theme==="dark"?logoDark:logoLight);
     const urls = [...new Set([fidsLogo,themeLogo,apiLogo,logo,fallbackLogo,logoLight,logoDark].map(safe).filter(Boolean))];
     const src=urls[0]||"";
     const api=src&&src===apiLogo;
     const variant=src&&src===themeLogo&&src!==fidsLogo;
     const light=Boolean(!api&&src&&src===fallbackLogo&&lightFallbacks.has(iataCode));
     const background = /^#[0-9a-f]{6}$/i.test(color || "") ? color : fallbackColors[iataCode] || "";
-    return `<div class="fids-carrier" title="${escape(name)}"><span class="fids-tail fids-carrier-mark${src ? "" : " fallback"}${light ? " is-light-mark" : ""}${variant ? " fids-theme-"+theme : ""}"${background ? ` style="--fids-brand-color:${background}"` : ""}>
+    return `<div class="fids-carrier" title="${escape(name)}"><span class="fids-tail fids-carrier-mark${banner?" fids-airline-slot":""}${src ? "" : " fallback"}${light ? " is-light-mark" : ""}${variant ? " fids-theme-"+theme : ""}"${background ? ` style="--fids-brand-color:${background}"` : ""}>
       ${src ? `<img src="${escape(src)}" alt="${escape(name)}" decoding="async" referrerpolicy="origin" data-fids-logo-queue="${escape(JSON.stringify(urls.slice(1)))}" data-fids-themed-src="${escape(themeLogo)}" data-fids-theme="${theme}" data-fids-light-fallback="${escape(fallbackLogo||"")}" data-fids-backup-light="${lightFallbacks.has(iataCode)}">` : ""}
       <span class="fids-logo-fallback"${src ? " hidden" : ""}>${escape(iataCode || "—")}</span>
     </span><span class="fids-carrier-name">${escape(name)}</span></div>`;
@@ -3326,9 +3423,12 @@ const airportFids = (() => {
 
   function bindCarrierImages(root) {
     root.querySelectorAll(".fids-carrier-mark img").forEach(image => {
+      if(image.dataset.fidsImageBound==="true")return;
+      image.dataset.fidsImageBound="true";
       const tile = image.parentElement;
       const loaded = () => {
         tile.style.removeProperty("--fids-native-matte");
+        if(tile.classList.contains("fids-airline-slot"))return;
         if (tile.classList.contains("is-light-mark")||tile.classList.contains("fids-theme-dark")||tile.classList.contains("fids-theme-light")) return;
         const src = image.currentSrc || image.src;
         // Brandfetch Logo API is browser-display-only. Do not fetch or sample its artwork.
