@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 06d16f5e4c5ac98619bb9c244eda70a305547366
+          ref: 5d90b5631a5f71243283dd9d89fd8df33c97e668
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -31,7 +31,7 @@ jobs:
           cp "src/pages/SKANDI Collection.lo9p5.js" wix-runtime/pages/
           cat > wix-runtime/README.md <<'EOF'
           # SKANDI Collection 2.0 — Wix Studio installation
-          Source: 06d16f5e4c5ac98619bb9c244eda70a305547366; PR #244. Install only after PR #244 passes checks and merges, and confirm the main builder publishes dist/skandi-collection/index.html.
+          Source: 5d90b5631a5f71243283dd9d89fd8df33c97e668; PR #244. Install only after PR #244 passes checks and merges, and confirm the main builder publishes dist/skandi-collection/index.html.
           Replace the complete files in Wix Studio with the matching destinations:
           - pages/SKANDI Collection.lo9p5.js — existing SKANDI Collection page code.
           - backend/SKANDI_CORE/publicContent.js — shared canonical public catalog.
