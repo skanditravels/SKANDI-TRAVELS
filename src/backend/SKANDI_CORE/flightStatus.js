@@ -167,7 +167,7 @@ export function getAirlabsAirportGeographyCore() {
           const iata = upper(row?.iata_code, 4);
           const countryCode = upper(row?.country_code, 3);
           if (!/^[A-Z]{3}$/.test(iata) || !/^[A-Z]{2}$/.test(countryCode)) continue;
-          airports.set(iata, { countryCode, name: text(row.name, 180), city: text(row.city, 140) });
+          airports.set(iata, { countryCode, name: text(row.name, 180), city: text(row.city, 140), cityCode: cleanIata(row.iata_city_code || row.city_code) });
         }
         airportGeographyCache = { airports, expiresAt: Date.now() + (airports.size ? AIRPORT_GEOGRAPHY_TTL_MS : FLIGHT_TTL_MS) };
         return airports;
@@ -325,6 +325,33 @@ function sameFlight(a, b) {
   return [b.flight_iata, b.flight_icao, b.cs_flight_iata].some(x => x && names.includes(x)) && (!a.dep_iata || !b.dep_iata || a.dep_iata === b.dep_iata) && (!a.arr_iata || !b.arr_iata || a.arr_iata === b.arr_iata);
 }
 // Exact IATA matching is essential: a city suggestion may contain several airports.
+// Display-only compact names. Provider flight identity and inventory are unchanged.
+const FIDS_PLACE_OVERRIDES = Object.freeze({
+  JFK:"NEW YORK-JFK", EWR:"NEW YORK-NEWARK", LGA:"NEW YORK-LAGUARDIA",
+  ORD:"CHICAGO-O'HARE", MDW:"CHICAGO-MIDWAY", IAD:"WASHINGTON-DULLES", DCA:"WASHINGTON-REAGAN", BWI:"BALTIMORE/WASHINGTON",
+  LAX:"LOS ANGELES", BUR:"LOS ANGELES-BURBANK", SNA:"ORANGE COUNTY", ONT:"ONTARIO", LGB:"LONG BEACH",
+  SFO:"SAN FRANCISCO", OAK:"SAN FRANCISCO-OAKLAND", SJC:"SAN JOSE",
+  DFW:"DALLAS-FORT WORTH", DAL:"DALLAS-LOVE FIELD", IAH:"HOUSTON-INTERCONTINENTAL", HOU:"HOUSTON-HOBBY",
+  MIA:"MIAMI", FLL:"FORT LAUDERDALE", PBI:"WEST PALM BEACH",
+  CDG:"PARIS-CDG", ORY:"PARIS-ORLY", FCO:"ROME-FIUMICINO", MXP:"MILAN-MALPENSA", BGY:"MILAN-BERGAMO",
+  HND:"TOKYO-HANEDA", NRT:"TOKYO-NARITA", ICN:"SEOUL-INCHEON", GMP:"SEOUL-GIMPO",
+  PEK:"BEIJING-CAPITAL", PKX:"BEIJING-DAXING", PVG:"SHANGHAI-PUDONG", SHA:"SHANGHAI-HONGQIAO"
+});
+const FIDS_GENERIC_WORDS = /\b(?:International|Regional|Municipal|Metropolitan|National|Executive|County|Field|Airport|Intl|Flygplats|Lufthavn|Lentoasema|Flughafen|Aeropuerto|Aéroport)\b/giu;
+function compactFidsPlace(airport = {}) {
+  const iataCode = cleanIata(airport.iata_code || airport.iataCode || airport.iata);
+  const cityCode = cleanIata(airport.iata_city_code || airport.city_code || airport.iataCityCode || airport.cityCode);
+  if (FIDS_PLACE_OVERRIDES[iataCode]) return FIDS_PLACE_OVERRIDES[iataCode];
+  const city = usablePlaceName(airport.city_name || airport.cityName || airport.city, iataCode).replace(/\s+/g," ").trim();
+  const name = usablePlaceName(airport.name || airport.airport, iataCode).replace(/\s+/g," ").trim();
+  if (!city) return name.toUpperCase();
+  if (!cityCode || cityCode === iataCode || !name) return city.toUpperCase();
+  let suffix = name.replace(FIDS_GENERIC_WORDS," ").replace(/\s+/g," ").trim();
+  if (suffix.toUpperCase() === city.toUpperCase()) return city.toUpperCase();
+  if (suffix.toUpperCase().startsWith(city.toUpperCase()) && /^[\s\-–—,/]/.test(suffix.slice(city.length))) suffix = suffix.slice(city.length);
+  suffix = suffix.replace(/^[\s\-–—,./]+|[\s\-–—,./]+$/g,"").replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"").trim();
+  return (city + (suffix && suffix.toUpperCase()!==city.toUpperCase() && suffix.toUpperCase()!==iataCode ? "-"+suffix : "")).toUpperCase();
+}
 const duffelPlaceCache = new Map();
 const duffelPlacePending = new Map();
 let activePlaceRequests=0;
@@ -348,14 +375,14 @@ async function resolveDuffelAirportPlace(code){
         if(suggestion.placeType==="airport"&&cleanIata(suggestion.iataCode)===code){
           const city=usablePlaceName(suggestion.cityName||suggestion.city?.name,code);
           const name=usablePlaceName(suggestion.name,code);
-          if(city||name){match={city,name};break;}
+          if(city||name){match={city,name,cityCode:cleanIata(suggestion.iataCityCode||suggestion.city?.iataCode)};break;}
         }
         if(suggestion.placeType==="city"){
           const airport=arr(suggestion.airports).find(item=>cleanIata(item.iataCode)===code);
           if(airport){
             const city=usablePlaceName(airport.cityName||suggestion.cityName||suggestion.name,code);
             const name=usablePlaceName(airport.name,code);
-            if(city||name)match={city,name};
+            if(city||name)match={city,name,cityCode:cleanIata(airport.iataCityCode||suggestion.iataCityCode||suggestion.iataCode)};
           }
         }
       }
@@ -373,8 +400,7 @@ async function resolveDuffelAirportPlace(code){
 async function applyFlightCities(items=[]){
   const sides=items.flatMap(item=>[item.departure,item.arrival]).filter(Boolean);
   const codes=[...new Set(sides.map(side=>cleanIata(side.iata)).filter(code=>/^[A-Z]{3}$/.test(code)))];
-  const missing=codes.filter(code=>sides.some(side=>cleanIata(side.iata)===code&&!usablePlaceName(side.city,code)));
-  if(!missing.length)return items;
+  const missing=codes.filter(code=>sides.some(side=>cleanIata(side.iata)===code&&(!usablePlaceName(side.city,code)||(!FIDS_PLACE_OVERRIDES[code]&&!cleanIata(side.iataCityCode||side.cityCode)))));
   let timer;
   const resolved=new Map();
   const deadline=Date.now()+3000;
@@ -399,7 +425,10 @@ async function applyFlightCities(items=[]){
     const fallback=geography.get(code);
     const city=usablePlaceName(side.city,code)||duffel?.city||usablePlaceName(fallback?.city,code)||"";
     const airport=usablePlaceName(side.airport,code)||duffel?.name||usablePlaceName(fallback?.name,code)||"";
-    return {...side,...(city?{city}:{}),...(airport?{airport}:{})};
+    const cityCode=cleanIata(side.iataCityCode||side.cityCode||duffel?.cityCode||fallback?.cityCode);
+    // Separate display label so other provider/consumer fields retain their semantics.
+    const fidsPlaceLabel=compactFidsPlace({iataCode:code,cityCode,city,name:airport});
+    return {...side,...(city?{city}:{}),...(airport?{airport}:{}),...(cityCode?{iataCityCode:cityCode}:{}),...(fidsPlaceLabel?{fidsPlaceLabel}:{})};
   };
   return items.map(item=>({...item,departure:enrich(item.departure),arrival:enrich(item.arrival)}));
 }
