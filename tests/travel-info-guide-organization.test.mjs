@@ -320,10 +320,10 @@ test('the Travel Info board shows official remarks, codeshares and local update 
   receive('TRAVEL_INFO_AIRPORT_FLIGHTS_RESULT',board);
   const casing=get('.flight-board-shell.airport-fids-screen');
   assert.equal(casing.dataset.fidsDirection,'departures');
-  assert.match(casing.querySelector('.board-brand').textContent,/Departures.*STOCKHOLM\/ARN/s);
+  assert.match(casing.querySelector('.board-brand').textContent,/Departures.*Stockholm \/ ARN/s);
   assert.equal(casing.querySelector('.board-footer'),null);
-  assert.equal(casing.querySelector('#tiAirportScreenCode').textContent,'STOCKHOLM/ARN');
-  assert.match(get('#tiAirportFlightRows .fids-destination').textContent,/NEWARK\/EWR/);
+  assert.equal(casing.querySelector('#tiAirportScreenCode').textContent,'Stockholm / ARN');
+  assert.match(get('#tiAirportFlightRows .fids-destination').textContent,/NEWARK \/ EWR/);
   const headers=Array.from(casing.querySelectorAll('.board-columns [role="columnheader"]'),column=>column.textContent);
   assert.deepEqual(headers,['Time','To','Airline','Flight','Codeshare','Terminal','Remarks','Gate']);
   const labels=Array.from(get('#tiAirportFlightRows .fids-row').children,column=>column.dataset.label);
@@ -480,7 +480,7 @@ test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch an
   });
   const board=get('.flight-board-shell.airport-fids-screen');
   assert.ok(board);assert.equal(board.dataset.fidsDirection,'departures');
-  assert.equal(board.querySelector('#tiAirportScreenCode').textContent,'NEW YORK/JFK');
+  assert.equal(board.querySelector('#tiAirportScreenCode').textContent,'New York / JFK');
   assert.equal(board.querySelector('.board-footer'),null);
   assert.match(board.querySelector('.fids-destination').textContent,/LONDON\/LHR/);
   assert.deepEqual(Array.from(board.querySelectorAll('.board-columns [role="columnheader"]'),c=>c.textContent),['Time','To','Airline','Flight','Codeshare','Terminal','Remarks','Gate']);
@@ -500,7 +500,7 @@ test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch an
 test('shared FIDS city/code formatter always includes known IATA and resolves ICAO through directory',t=>{
   const {w}=setup(t,{});
   const labels=w.eval(airportFids+'\nJSON.stringify([airportFids.placeLabel({iata:"ARN",airport:"Arlanda"},[{iata:"ARN",city:"Stockholm"}]),airportFids.placeLabel({iata:"LHR",city:"London"}),airportFids.placeLabel({icao:"KJFK"},[{iata:"JFK",icao:"KJFK",city:"New York"}]),airportFids.placeLabel({iata:"ZZZ",airport:"ZZZ"}),airportFids.placeLabel({iata:"CPH",city:"Copenhagen (CPH)"})])');
-  assert.deepEqual(JSON.parse(labels),['STOCKHOLM/ARN','LONDON/LHR','NEW YORK/JFK','ZZZ','COPENHAGEN/CPH']);
+  assert.deepEqual(JSON.parse(labels),['Stockholm / ARN','LONDON / LHR','New York / JFK','ZZZ','COPENHAGEN / CPH']);
 });
 
 test('FIDS-specific artwork wins over Brandfetch and standard logo with full-bleed sizing',async t=>{
