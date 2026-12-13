@@ -631,7 +631,7 @@ function renderDiscovery(){
   document.getElementById("discoveryNote").textContent="";
   document.getElementById("discoveryBack").hidden=!country;
   const guide=document.getElementById("discoveryGuide");guide.hidden=!country;guide.onclick=()=>{if(country?.path)navigate(country.path)};
-  document.getElementById("discoveryPrompt").textContent=country?"Choose a region or destination":"Choose a highlighted country";
+  document.getElementById("discoveryPrompt").textContent=country?(rows.some(row=>row.type==="STATE")?"Choose a state":rows.some(row=>row.type==="REGION")?"Choose a region":"Choose a destination"):"Choose a highlighted country";
   list.replaceChildren();
   rows.forEach(row=>{const button=document.createElement("button");button.type="button";button.textContent=row.name;button.addEventListener("click",()=>openDiscoveryRow(row.id));list.append(button)});
   if(!rows.length&&country){const p=document.createElement("p");p.textContent="Discover the country guide.";list.append(p);}
@@ -658,7 +658,7 @@ function discoveryPointer(event){
   el.mapTooltip.style.left=event.point.x+"px";el.mapTooltip.style.top=event.point.y+"px";el.mapTooltip.classList.add("visible");
 }
 function fitDiscovery(animate=false,shape=null){
-  if(!state.mapReady){renderOverview();return;}
+  if(!state.mapReady){renderOverview();if(state.fallback){const items=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{lng:p[0],lat:p[1],mappable:true}]:[]});state.fallback.fit(items,panelPadding(),state.discoveryCountry?15:1.6);}return;}
   const map=state.map,country=state.discoveryCountry;
   if(!country){const {clientWidth:w,clientHeight:h}=el.networkHero;map.easeTo({center:[12,35],zoom:Math.max(1.25,Math.min(1.6,Math.log2(Math.max(320,Math.min(w||600,h||600))/250))),padding:{top:0,bottom:0,left:0,right:0},duration:animate?cameraDuration(650):0});return;}
   const geometry=shape||validBoundary(country.boundary);
@@ -669,17 +669,18 @@ function fitDiscovery(animate=false,shape=null){
     const bbox=unwrapped.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[180,90,-180,-90]);
     if(bbox[2]-bbox[0]<180){map.fitBounds([[bbox[0],bbox[1]],[bbox[2],bbox[3]]],{padding:panelPadding(),maxZoom:6.5,duration:animate?cameraDuration(850):0});return;}
   }
-  const center=discoveryPosition(country);if(center)map.easeTo({center,zoom:4.5,padding:panelPadding(),duration:animate?cameraDuration(650):0});
+  const center=discoveryPosition(country);if(center){map.easeTo({center,zoom:4.5,padding:panelPadding(),duration:animate?cameraDuration(650):0});return;}
+  const children=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{lng:p[0],lat:p[1],mappable:true}]:[]});if(children.length)fitBoundsFor(children,animate);
 }
 async function refreshDiscovery(animate=false){
   const token=++state.discoveryGeneration,country=state.discoveryCountry,rows=discoveryRows();
   if(!state.discovery)return;
   renderOverview();
-  if(!state.mapReady)return;
+  if(!state.mapReady){fitDiscovery(animate);return;}
   const map=state.map;clearDiscoveryHover();
   map.getSource("sk-discovery-areas")?.setData(emptyFC());
   map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:rows.flatMap(row=>{const p=discoveryPosition(row);return p?[discoveryFeature(row,{type:"Point",coordinates:p})]:[]})});
-  if(!country)fitDiscovery(animate);else fitDiscovery(animate);
+  fitDiscovery(animate);
   let world=[],admins=[],failed=false;
   try{world=await worldShapes()}catch(_){failed=true}
   if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
@@ -1094,7 +1095,7 @@ function buildSearchResult(type,item){
   button.addEventListener("click",()=>{
     closeSearch();
     if(state.discovery&&type==="geography"&&item.type==="COUNTRY"){openDiscoveryRow(item.id);return;}
-    if(state.discovery&&type==="collection"){if(item.detailPath||item.pageUrl)navigate(item.detailPath||item.pageUrl);else {state.discovery=false;renderDiscovery();selectObject("hotel",item.id,{focus:true});}return;}
+    if(state.discovery&&type==="collection"){bookHotel(item);return;}
     if(type==="geography"||type==="hotel")navigate(item.path);
     else if(type==="destination"&&item.explorePath)navigate(item.explorePath);
     else selectObject(type==="collection"?"hotel":type,item.id,{focus:true});
@@ -1368,7 +1369,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     else state.map?.zoomOut({duration:cameraDuration(220)});
   });
   el.resetMap.addEventListener("click",()=>{
-    if(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY")){state.discovery=true;state.discoveryCountry=null;state.pendingView=null;clearSelection();renderDiscovery();applyFeatureStates();void refreshDiscovery(true);return;}
+    if(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY")){state.discovery=true;state.discoveryCountry=null;state.pendingView=null;state.mode="destinations";state.selectedRegion=null;state.selectedAirlineId=null;state.collectionFilter="";clearSelection();renderDiscovery();applyFeatureStates();void refreshDiscovery(true);saveMapView();return;}
     state.selectedRegion=null;state.selectedAirlineId=null;state.collectionFilter="";state.mode="destinations";renderModes();
     clearSelection();syncModeButtons();renderRegions();fitDefaultBounds(true);
   });
