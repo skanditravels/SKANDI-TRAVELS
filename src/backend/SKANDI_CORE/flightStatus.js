@@ -160,7 +160,7 @@ function airlabsResponse(payload) {
 export function getAirlabsAirportGeographyCore() {
   if (airportGeographyCache?.expiresAt > Date.now()) return Promise.resolve(airportGeographyCache.airports);
   if (!airportGeographyRequest) {
-    airportGeographyRequest = callAirlabs("airports", { _fields: "iata_code,name,city,country_code" })
+    airportGeographyRequest = callAirlabs("airports", { _fields: "iata_code,name,city,country_code,city_code" })
       .then(payload => {
         const airports = new Map();
         for (const row of arr(airlabsResponse(payload))) {
@@ -415,7 +415,7 @@ async function applyFlightCities(items=[]){
   try{await Promise.race([Promise.all(workers),new Promise(resolve=>{timer=setTimeout(resolve,3000);})]);}finally{clearTimeout(timer);}
   // Reuse the existing bulk reference cache for unresolved codes, even if Duffel is unavailable.
   let geography=new Map();
-  if(missing.some(code=>!resolved.get(code)?.city)){
+  if(missing.some(code=>!resolved.get(code)?.city || (!FIDS_PLACE_OVERRIDES[code] && !resolved.get(code)?.cityCode))){
     try{geography=await Promise.race([getAirlabsAirportGeographyCore(),new Promise(resolve=>{timer=setTimeout(()=>resolve(new Map()),1200);})]);}catch(_){}finally{clearTimeout(timer);}
   }
   const enrich=side=>{
