@@ -16,7 +16,8 @@ function validMapView(raw={}){
   const collection=["SELECT","SIGNATURE","EXCELSIOR"].includes(raw.collection)?raw.collection:"";
   const center=Array.isArray(raw.center)&&raw.center.length===2&&raw.center.every(v=>typeof v==="number"&&Number.isFinite(v))&&Math.abs(raw.center[0])<=180&&Math.abs(raw.center[1])<=85.05?raw.center:null;
   const zoom=typeof raw.zoom==="number"&&Number.isFinite(raw.zoom)&&raw.zoom>=1.25&&raw.zoom<=13?raw.zoom:null;
-  return {mode,region,collection,center,zoom};
+  const countryId=typeof raw.countryId==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(raw.countryId)?raw.countryId:"";
+  return {mode,region,collection,center,zoom,countryId};
 }
 function readMapView(){try{return validMapView(JSON.parse(session.getItem(MAP_VIEW_KEY)||"null"));}catch(_){return null;}}
 function selection(query = {}) {
