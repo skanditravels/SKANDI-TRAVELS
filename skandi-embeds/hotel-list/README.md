@@ -46,3 +46,6 @@ Hotel list cards show a corner SVG only when the canonical destination DTO repor
 Hotel discovery upgrade: public preview projection, exact provider accommodation identity, scoped browsing and existing booking handoff, catalog facets, up to three comparison properties, retained criteria, photo gallery and share action, separate conditional dining, pools, facilities, location and policies. Existing component and receiver unchanged. Rates remain in the existing booking offer flow.
 
 The active split source supersedes historical HTML_REF presentation. No Supabase schema/data change or Wix publication is part of this source revision. Verify the live integration after publication.
+
+## 2026-12-12 — Local location maps
+City, legacy destination, area and hotel content includes a shared lazy interactive MapLibre location section sourced from published catalog coordinates. Country/state/region content uses child destination cards instead of a second full map. Hotels display precise property coordinates when available; missing property positions are explicitly identified and never replaced by parent coordinates. Related catalog locations are bounded to the selected scope; map failures retain accessible links to the verified coordinates. Existing booking, routing and receiver contracts remain. No live deployment or Supabase write is part of this change.
