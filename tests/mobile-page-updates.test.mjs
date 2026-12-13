@@ -249,3 +249,27 @@ test('Home Store ad uses published campaign dates, Master logo and scoped Store 
  publish({type:'OFF'});assert.equal(get('home-store-promotion').hidden,true);
  receive('SKANDI_PRESENTATION_DATA',{path:'/',mediaSlots:[]});assert.equal(get('home-store-promotion').hidden,false);
 });
+
+
+test('legacy mobile drawer does not re-open or close when the pinned host resizes',async t=>{
+ const [code,markup]=await Promise.all([read('skandi-embeds/global/skandi-mobile-nav.js'),read('skandi-embeds/global/skandi-mobile-nav.html')]);
+ const dom=new JSDOM('<iframe></iframe>',{runScripts:'outside-only',url:'https://example.test'});
+ t.after(()=>dom.window.close());
+ const w=dom.window.document.querySelector('iframe').contentWindow;
+ w.document.open();w.document.write(markup);w.document.close();
+ const messages=[],pending=[];w.parent.postMessage=m=>messages.push(m);w.requestAnimationFrame=fn=>pending.push(fn);
+ Object.defineProperty(w,'innerWidth',{value:390,writable:true});Object.defineProperty(w,'innerHeight',{value:88,writable:true});
+ w.eval('(function(){'+code+'})()');
+ const menu=w.document.querySelector('[data-skandi-mobile-route="menu"]');
+ const requests=()=>messages.filter(m=>m.type==='HOME_APP_DRAWER_RESIZE');
+ menu.click();const open=requests().at(-1);assert.equal(open.payload.open,true);
+ const ack=()=>w.dispatchEvent(new w.MessageEvent('message',{source:w.parent,data:{source:'SKANDI_WIX_PARENT',type:'HOME_APP_DRAWER_RESIZE_ACK',requestId:open.requestId,payload:{open:true,height:600}}}));
+ w.innerHeight=600;ack();while(pending.length)pending.shift()();
+ assert.equal(menu.getAttribute('aria-expanded'),'true');
+ const count=requests().length;
+ w.innerHeight=530;w.dispatchEvent(new w.Event('resize'));
+ ack();assert.equal(requests().length,count);
+ assert.equal(menu.getAttribute('aria-expanded'),'true');
+ w.document.getElementById('closeBtn').click();
+ assert.equal(menu.getAttribute('aria-expanded'),'false');assert.equal(requests().at(-1).payload.open,false);
+});
