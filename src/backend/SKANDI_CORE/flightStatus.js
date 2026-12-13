@@ -345,11 +345,11 @@ function compactFidsPlace(airport = {}) {
   const city = usablePlaceName(airport.city_name || airport.cityName || airport.city, iataCode).replace(/\s+/g," ").trim();
   const name = usablePlaceName(airport.name || airport.airport, iataCode).replace(/\s+/g," ").trim();
   if (!city) return name.toUpperCase();
-  if (!cityCode || cityCode === iataCode || !name) return city.toUpperCase();
-  let suffix = name.replace(FIDS_GENERIC_WORDS," ").replace(/\s+/g," ").trim();
+  if (!/^[A-Z0-9]{3}$/.test(cityCode) || cityCode === iataCode || !name) return city.toUpperCase();
+  let suffix = name;
   if (suffix.toUpperCase() === city.toUpperCase()) return city.toUpperCase();
   if (suffix.toUpperCase().startsWith(city.toUpperCase()) && /^[\s\-–—,/]/.test(suffix.slice(city.length))) suffix = suffix.slice(city.length);
-  suffix = suffix.replace(/^[\s\-–—,./]+|[\s\-–—,./]+$/g,"").replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"").trim();
+  suffix = suffix.replace(FIDS_GENERIC_WORDS," ").replace(/\s+/g," ").replace(/^[\s\-–—,./]+|[\s\-–—,./]+$/g,"").replace(/\s*\([A-Z0-9]{3,4}\)\s*$/i,"").trim();
   return (city + (suffix && suffix.toUpperCase()!==city.toUpperCase() && suffix.toUpperCase()!==iataCode ? "-"+suffix : "")).toUpperCase();
 }
 const duffelPlaceCache = new Map();
