@@ -482,7 +482,7 @@ test('non-Swedavia airport board shares the SKANDI monitor layout, Brandfetch an
   assert.ok(board);assert.equal(board.dataset.fidsDirection,'departures');
   assert.equal(board.querySelector('#tiAirportScreenCode').textContent,'New York / JFK');
   assert.equal(board.querySelector('.board-footer'),null);
-  assert.match(board.querySelector('.fids-destination').textContent,/LONDON\/LHR/);
+  assert.equal(board.querySelector('.fids-destination').textContent,'LONDON / LHR');
   assert.deepEqual(Array.from(board.querySelectorAll('.board-columns [role="columnheader"]'),c=>c.textContent),['Time','To','Airline','Flight','Codeshare','Terminal','Remarks','Gate']);
   assert.equal(get('[data-ti-future-flights]'),null);
   const mark=get('.fids-carrier-mark'),img=mark.querySelector('img');
