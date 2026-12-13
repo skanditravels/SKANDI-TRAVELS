@@ -24,7 +24,7 @@
 <section class="board-section">
 <div class="wrap">
 <div class="flight-board-shell" id="hardwareCasing">
-<div class="board-top fids-branded-header">
+<div class="board-top fids-branded-header fids-command-dock">
 <div class="board-brand">
 <div aria-hidden="true" class="board-monogram" id="boardDirectionIcon">↗</div>
 <div>
@@ -47,6 +47,7 @@
 <option value="arrivals">Arrivals</option>
 </select>
 <div class="fids-airport-brand" id="fidsAirportBrand" aria-live="polite" hidden></div>
+<div class="fids-command-extras"><label class="sr-only" for="fidsInstantFilter">Filter by flight, city, or airline</label><input id="fidsInstantFilter" type="search" autocomplete="off" placeholder="Filter by flight, city, or airline…"><button id="fidsKioskToggle" type="button" aria-pressed="false">Kiosk mode</button><div class="fids-dual-clock"><span><small id="fidsLocalClockLabel">Local time</small><strong id="fidsLocalClock">—</strong></span><span><small>UTC</small><strong id="fidsUtcClock">—</strong></span></div></div>
 </div>
 <div aria-live="polite" class="notice airport-notice" id="notice" role="status"></div>
 <span class="sr-only" id="boardMode">Airport Board</span>
@@ -70,6 +71,7 @@
 <div id="gateHeader" data-fids-column="facility" role="columnheader">Gate</div>
 </div>
 <div class="board-scroll" tabindex="0" aria-label="Airport flight list">
+<p id="fidsFilterFeedback" role="status" hidden></p>
 <div class="flip-body" id="rows" role="rowgroup">
 <div class="board-message">Preparing airport board…</div>
 </div>
