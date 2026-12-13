@@ -2776,6 +2776,13 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         toast("SKANDI booking created",`Booking ${payload.workspace?.booking?.bookingReference||"file"} is ready for journey components.`,"success");
         return;
       }
+      if(message.type==="ALTEA_EXTERNAL_EXPERIENCE_RESULT"){
+        if(payload.workspace){state.alteaWorkspace=payload.workspace;if(payload.workspace.booking)upsertAlteaBooking(payload.workspace.booking);}
+        const status=payload.offer?.deliveryStatus;
+        const warning=payload.dispatchWarning||(status==="DELIVERY_UNKNOWN"||status==="DISPATCHING"?"Email outcome is uncertain. Check Wix Automation history before further action.":"");
+        render();
+        toast(warning?"Review required":status==="LINK_REQUESTED"?"Email automation requested":"Experience offer saved",warning||"Supplier payment and booking confirmation remain unverified.",warning?"warning":"success");return;
+      }
       if (["ALTEA_PASSENGER_UPDATED","ALTEA_PASSENGER_CREATED","ALTEA_HISTORY_UPDATED","ALTEA_DOCUMENT_UPDATED","ALTEA_COMPONENT_UPDATED"].includes(message.type)) {
         if(payload.workspace){state.alteaWorkspace=payload.workspace;if(payload.workspace.booking)upsertAlteaBooking(payload.workspace.booking);}
         render();
