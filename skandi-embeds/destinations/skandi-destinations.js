@@ -16,6 +16,7 @@ const IS_MOBILE = () => window.matchMedia("(max-width: 820px)").matches;
    ========================================================= */
 const state = {
   mode:"destinations",
+  atlasOrigin:"",atlasAirline:"",atlasProduct:null,atlasVisibleOnly:false,language:"EN",currency:"USD",atlasAssets:{},planBusy:false,planTimer:null,planTrigger:null,
   discovery:false, discoveryCountry:null, discoveryGeneration:0, countryShapes:null, boundaryCache:new Map(), discoveryHover:null,
   selectionType:null,
   selectionId:null,
@@ -336,7 +337,7 @@ function normalizePayload(payload={}){
   const countryPins=new Set(destinations.filter(d=>d.geoType==="COUNTRY"&&d.mappable).map(d=>d.country||d.name));
   for(const d of destinations)d.minZoom=countryPins.has(d.country)&&d.geoType!=="COUNTRY"?({STATE:3,REGION:3,DESTINATION:4,CITY:4,AREA:7}[d.geoType]||4):0;
   const stats={destinations:destinations.length,routes:routes.length,hotels:hotels.length,airlines:airlines.length,airports:airports.length};
-  return {destinations,hotels,airports,airlines,routes,regions,inventoryHierarchy:Array.isArray(payload.inventoryHierarchy)?payload.inventoryHierarchy:null,stats,publicNote:cleanString(payload.publicNote,500),generatedAt:payload.generatedAt||""};
+  return {destinations,hotels,airports,airlines,routes,regions,inventoryHierarchy:Array.isArray(payload.inventoryHierarchy)?payload.inventoryHierarchy:null,atlasProducts:Array.isArray(payload.atlasProducts)?payload.atlasProducts:[],collectionAvailable:payload.collectionAvailable===true,stats,publicNote:cleanString(payload.publicNote,500),generatedAt:payload.generatedAt||""};
 }
 function dedupeById(items){const seen=new Set();return items.filter(item=>{const key=cleanString(item.id||item.iata||item.name).toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true})}
 function resolveDestinationForHotel(h,destinations,airports){
@@ -409,6 +410,7 @@ function initMap(){
       try{onMapLoad()}catch(error){logger("map_start_failed",{message:error.message});showMapFailure()}
     });
     map.on("zoomend",()=>applyZoomFilter());
+    map.on("moveend",()=>{saveMapView();if(state.discovery&&state.atlasVisibleOnly)renderDiscovery();});
     map.on("error",event=>{
       if(state.map!==map)return;
       logger("map_error",{message:event?.error?.message||"unknown"});
@@ -495,8 +497,8 @@ function installNetworkSourcesAndLayers(){
 /* =========================================================
    MAP DATA SOURCES
    ========================================================= */
-function restoreCamera(){if(state.discovery){state.pendingView=null;return;}const v=state.pendingView;if(!v||!state.mapReady||!Array.isArray(v.center)||!Number.isFinite(v.zoom))return;state.pendingView=null;state.map.jumpTo({center:v.center,zoom:v.zoom,padding:panelPadding(state.panelOpen)});applyZoomFilter();}
-function saveMapView(){if(!state.siteBridge||!state.dataReceived)return;const center=state.mapReady?state.map.getCenter?.():null;window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_VIEW",view:{countryId:state.discoveryCountry?.id||"",mode:state.mode,region:state.selectedRegion||"",collection:state.collectionFilter,center:center?[center.lng,center.lat]:null,zoom:state.mapReady?state.map.getZoom?.():null}},"*");}
+function restoreCamera(){const v=state.pendingView;if(!v||!state.mapReady||!Array.isArray(v.center)||!Number.isFinite(v.zoom))return;state.pendingView=null;state.map.jumpTo({center:v.center,zoom:v.zoom,padding:panelPadding(state.panelOpen)});applyZoomFilter();}
+function saveMapView(){if(!state.siteBridge||!state.dataReceived)return;const center=state.mapReady?state.map.getCenter?.():null;window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_VIEW",view:{countryId:atlasCountry()?.id||"",scopeId:state.discoveryCountry?.id||"",layer:state.mode,origin:state.atlasOrigin,airline:state.atlasAirline,mode:state.mode,region:state.selectedRegion||"",collection:state.collectionFilter,center:center?[center.lng,center.lat]:null,zoom:state.mapReady?state.map.getZoom?.():null}},"*");}
 function renderModel(){
   renderRegions();renderModes();renderDirectory();
   renderDiscovery();
@@ -513,7 +515,7 @@ function updateMapSources(){
   const destFeatures=destinations.filter(d=>d.mappable).map(d=>pointFeature(d,"destination",{name:d.name,country:d.country,region:d.region,derived:d.derived?1:0,minZoom:d.minZoom||0}));
   const hotelFeatures=hotels.filter(h=>h.mappable&&matchesCollection(h)).map(h=>pointFeature(h,"hotel",{name:h.name,destinationId:h.destinationId,area:h.area,country:h.country}));
   const airportFeatures=airports.filter(a=>a.mappable).map(a=>pointFeature(a,"airport",{name:a.name,iata:a.iata,city:a.city,country:a.country}));
-  const routeFeatures=routes.filter(r=>r.mappable).map(r=>{
+  const routeFeatures=(state.discovery?atlasRoutes():routes).filter(r=>r.mappable).map(r=>{
     const geometry=greatCircleGeometry(r.fromNode,r.toNode);
     return geometry?{type:"Feature",id:r.id,geometry,properties:{id:r.id,fromId:r.fromId,toId:r.toId,airlineIds:r.airlineIds.join("|"),featured:r.featured?1:0}}:null;
   }).filter(Boolean);
@@ -541,7 +543,9 @@ function renderModes(){
   el.modeRail.querySelector('[data-mode="collection"]').hidden=!hasHotels;
   el.modeRail.querySelector('[data-mode="airlines"]').hidden=!hasAirlines;
   el.modeRail.querySelector('[data-mode="airports"]').hidden=!state.model.airports.length;
-  const tiers=[...new Set(state.model.hotels.filter(h=>h.isCollection&&h.tier).map(h=>h.tier.toUpperCase()))].sort();el.mapCollectionSelect.replaceChildren(new Option("All hotels",""),...tiers.map(t=>new Option("SKANDI "+t,t)));if(!tiers.includes(state.collectionFilter))state.collectionFilter="";el.mapCollectionSelect.value=state.collectionFilter;el.mapCollectionFilter.hidden=state.mode!=="collection"||!tiers.length;
+  el.modeRail.querySelector('[data-mode="experiences"]').hidden=!state.discovery||!state.model.atlasProducts?.some(r=>r.type!=="TRANSFER");
+  el.modeRail.querySelector('[data-mode="transfers"]').hidden=!state.discovery||!state.model.atlasProducts?.some(r=>r.type==="TRANSFER");
+  const tiers=[...new Set(state.discovery?[...(state.model.inventoryHierarchy||[]),...(state.model.atlasProducts||[])].map(h=>h.tier).filter(t=>["SELECT","SIGNATURE","EXCELSIOR"].includes(t)):state.model.hotels.filter(h=>h.isCollection&&h.tier).map(h=>h.tier.toUpperCase()))].sort();el.mapCollectionSelect.replaceChildren(new Option(state.discovery?at("All collections"):"All hotels",""),...tiers.map(t=>new Option("SKANDI "+t,t)));if(!tiers.includes(state.collectionFilter))state.collectionFilter="";el.mapCollectionSelect.value=state.collectionFilter;el.mapCollectionFilter.hidden=state.discovery?!tiers.length||["airports","airlines"].includes(state.mode):state.mode!=="collection"||!tiers.length;
 }
 
 /* =========================================================
@@ -551,11 +555,51 @@ function renderModes(){
 const ATLAS_ISO = {DK:["208","DNK"],FI:["246","FIN"],GR:["300","GRC"],NO:["578","NOR"],ES:["724","ESP"],SE:["752","SWE"],TH:["764","THA"],US:["840","USA"]};
 const ADMIN_ALIASES = {"SE-NBL":["Norrbotten","Norrbottens län"],"SE-SSL":["Stockholm","Stockholms län"]};
 function boundaryName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+const ATLAS_GEO=["COUNTRY","STATE","REGION","CITY","DESTINATION","AREA"];
+const ATLAS_TRANSLATIONS={
+"Explore the world":["Utforska världen","Utforsk verden","Udforsk verden","Tutustu maailmaan"],"Places":["Resmål","Reisemål","Destinationer","Kohteet"],"Hotels":["Hotell","Hoteller","Hoteller","Hotellit"],"Experiences":["Upplevelser","Opplevelser","Oplevelser","Elämykset"],"Transfers":["Transfer","Transport","Transfer","Kuljetukset"],"Airports":["Flygplatser","Flyplasser","Lufthavne","Lentoasemat"],"Flight routes":["Flygrutter","Flyruter","Flyruter","Lentoreitit"],"All collections":["Alla Collection","Alle Collection","Alle Collection","Kaikki Collection"],"All airports":["Alla flygplatser","Alle flyplasser","Alle lufthavne","Kaikki lentoasemat"],"All airlines":["Alla flygbolag","Alle flyselskaper","Alle flyselskaber","Kaikki lentoyhtiöt"],"Choose a highlighted country":["Välj ett markerat land","Velg et markert land","Vælg et markeret land","Valitse korostettu maa"],"Explore this area":["Utforska området","Utforsk området","Udforsk området","Tutustu alueeseen"],"Open destination guide":["Öppna resmålsguide","Åpne reisemålsguide","Åbn destinationsguide","Avaa kohdeopas"],"View hotels":["Visa hotell","Vis hoteller","Vis hoteller","Näytä hotellit"],"View details":["Visa detaljer","Vis detaljer","Vis detaljer","Näytä tiedot"],"Search flights":["Sök flyg","Søk fly","Søg fly","Hae lentoja"],"Share view":["Dela vy","Del visning","Del visning","Jaa näkymä"],"Search this area":["Sök i kartområdet","Søk i kartområdet","Søg i kortområdet","Hae kartta-alueelta"],"Clear area filter":["Rensa kartfilter","Fjern kartfilter","Ryd kortfilter","Poista karttasuodatin"],"World":["Världen","Verden","Verden","Maailma"],"Back":["Tillbaka","Tilbake","Tilbage","Takaisin"],"Departure airport":["Avreseflygplats","Avreiseflyplass","Afrejselufthavn","Lähtölentoasema"],"Airline":["Flygbolag","Flyselskap","Flyselskab","Lentoyhtiö"],"Published connections, not live schedules or fares.":["Publicerade förbindelser, inte aktuella tidtabeller eller priser.","Publiserte forbindelser, ikke live rutetider eller priser.","Offentliggjorte forbindelser, ikke aktuelle tider eller priser.","Julkaistut yhteydet, eivät reaaliaikaiset aikataulut tai hinnat."],"No published places in this view.":["Inga publicerade platser i denna vy.","Ingen publiserte steder i denne visningen.","Ingen offentliggjorte steder i denne visning.","Ei julkaistuja paikkoja tässä näkymässä."],"From":["Från","Fra","Fra","Mistä"],"To":["Till","Til","Til","Mihin"],"Departure":["Avresa","Avreise","Afrejse","Lähtö"],"Return":["Hemresa","Hjemreise","Hjemrejse","Paluu"],"Adults":["Vuxna","Voksne","Voksne","Aikuiset"],"Children (2–17)":["Barn (2–17)","Barn (2–17)","Børn (2–17)","Lapset (2–17)"],"Search live flights":["Sök aktuella flyg","Søk aktuelle fly","Søg aktuelle fly","Hae saatavilla olevia lentoja"],"Child age":["Barnets ålder","Barnets alder","Barnets alder","Lapsen ikä"],"Choose travel dates and passengers. Live fares are returned by SKANDI Booking.":["Välj datum och resenärer. Aktuella priser hämtas i SKANDI Booking.","Velg datoer og reisende. Aktuelle priser hentes i SKANDI Booking.","Vælg datoer og rejsende. Aktuelle priser hentes i SKANDI Booking.","Valitse päivät ja matkustajat. Ajantasaiset hinnat haetaan SKANDI Bookingissa."],"Check the airports, dates and travelers, then try again.":["Kontrollera flygplatser, datum och resenärer och försök igen.","Kontroller flyplasser, datoer og reisende og prøv igjen.","Kontrollér lufthavne, datoer og rejsende og prøv igen.","Tarkista lentoasemat, päivät ja matkustajat ja yritä uudelleen."],"Opening SKANDI Booking…":["Öppnar SKANDI Booking…","Åpner SKANDI Booking…","Åbner SKANDI Booking…","Avataan SKANDI Booking…"],"List":["Lista","Liste","Liste","Luettelo"]};
+function at(value){return ATLAS_TRANSLATIONS[value]?.[["SV","NO","DA","FI"].indexOf(state.language)]||value;}
+function atlasRow(id){return (state.model.inventoryHierarchy||[]).find(r=>r.id===id);}
+function atlasChain(row){const chain=[],seen=new Set();while(row&&!seen.has(row.id)&&chain.length<12){seen.add(row.id);chain.unshift(row);row=atlasRow(row.parentId);}return chain;}
+function atlasCountry(){return atlasChain(state.discoveryCountry).find(r=>r.type==="COUNTRY")||null;}
+function atlasUnder(row,scope){if(!scope)return true;return row.id===scope.id||atlasChain(atlasRow(row.parentId)).some(r=>r.id===scope.id);}
+function atlasTierMatch(row){return !state.collectionFilter||row.tier===state.collectionFilter;}
+function atlasScopeAirports(){const scope=state.discoveryCountry;return new Set((state.model.inventoryHierarchy||[]).filter(r=>ATLAS_GEO.includes(r.type)&&atlasUnder(r,scope)).map(r=>cleanString(r.airportIata).toUpperCase()).filter(Boolean));}
+function atlasRoutes(){const codes=atlasScopeAirports(),scope=state.discoveryCountry;return state.model.routes.filter(r=>(!state.atlasOrigin||r.fromId===state.atlasOrigin||r.fromNode?.iata===state.atlasOrigin)&&(!state.atlasAirline||routeHasAirline(r,state.atlasAirline))&&(!scope||codes.has(r.fromId)||codes.has(r.toId)||codes.has(r.fromNode?.iata)||codes.has(r.toNode?.iata)));}
+function atlasAirportRows(){const scope=state.discoveryCountry,codes=atlasScopeAirports(),routeCodes=new Set(atlasRoutes().flatMap(r=>[r.fromId,r.toId,r.fromNode?.iata,r.toNode?.iata]));return state.model.airports.filter(a=>state.mode==="airlines"?routeCodes.has(a.iata)||routeCodes.has(a.id):!scope||codes.has(a.iata)).map(a=>({id:"atlas-airport:"+a.id,sourceId:a.id,type:"AIRPORT",name:[a.city||a.name,a.iata].filter(Boolean).join(" · "),position:a.mappable?{latitude:a.lat,longitude:a.lng}:null,summary:a.name,airportIata:a.iata,path:a.pageUrl||""}));}
+function atlasVisible(row){if(!state.atlasVisibleOnly||!state.mapReady||typeof state.map.getBounds!=="function")return true;const p=discoveryPosition(row);return Boolean(p&&state.map.getBounds().contains(p));}
 function discoveryRows(){
-  const rows=state.model.inventoryHierarchy||[],country=state.discoveryCountry;
-  if(!country)return rows.filter(r=>r.type==="COUNTRY"&&r.path).sort((a,b)=>a.name.localeCompare(b.name));
-  const direct=rows.filter(r=>r.parentId===country.id&&r.path&&["STATE","REGION","CITY","DESTINATION","AREA"].includes(r.type));
-  return direct.sort((a,b)=>a.name.localeCompare(b.name));
+  const rows=state.model.inventoryHierarchy||[],scope=state.discoveryCountry;
+  let items=[];
+  if(state.mode==="collection")items=rows.filter(r=>r.type==="HOTEL"&&atlasUnder(r,scope)&&atlasTierMatch(r));
+  else if(state.mode==="experiences"||state.mode==="transfers")items=(state.model.atlasProducts||[]).filter(r=>(state.mode==="transfers"?r.type==="TRANSFER":r.type!=="TRANSFER")&&atlasUnder(r,scope)&&atlasTierMatch(r));
+  else if(["airports","airlines"].includes(state.mode))items=atlasAirportRows();
+  else {items=rows.filter(r=>ATLAS_GEO.includes(r.type)&&r.path&&(scope?r.parentId===scope.id:r.type==="COUNTRY"));if(state.collectionFilter)items=items.filter(r=>rows.some(child=>atlasUnder(child,r)&&atlasTierMatch(child))||(state.model.atlasProducts||[]).some(child=>atlasUnder(child,r)&&atlasTierMatch(child)));}
+  return items.sort((a,b)=>a.name.localeCompare(b.name));
+}
+function atlasButton(label,fn){const b=document.createElement("button");b.type="button";b.textContent=at(label);b.addEventListener("click",fn);return b;}
+function atlasPreview(){
+  const target=document.getElementById("atlasPreview"),row=state.atlasProduct||state.discoveryCountry;target.replaceChildren();target.hidden=!row;if(!row)return;
+  const image=safeUrl(row.image);if(image){const img=document.createElement("img");img.src=image;img.alt="";img.loading="lazy";img.onerror=()=>img.remove();target.append(img);}
+  const title=document.createElement("h2");title.textContent=row.name;target.append(title);
+  if(["SELECT","SIGNATURE","EXCELSIOR"].includes(row.tier)){const badge=document.createElement("div");badge.className="atlas-badge";const key={SELECT:"collectionSelectBadge",SIGNATURE:"collectionSignatureBadge",EXCELSIOR:"collectionExcelsiorBadgeGold"}[row.tier],url=safeUrl(state.atlasAssets?.badges?.[key]);if(url){const img=document.createElement("img");img.src=url;img.alt="SKANDI "+row.tier;badge.append(img);}else badge.textContent="SKANDI "+row.tier;target.append(badge);}
+  if(row.summary){const p=document.createElement("p");p.textContent=cleanString(row.summary,300);target.append(p);}
+  if(ATLAS_GEO.includes(row.type)){const counts=[["Hotels",(state.model.inventoryHierarchy||[]).filter(r=>r.type==="HOTEL"&&atlasUnder(r,row)).length],["Experiences",(state.model.atlasProducts||[]).filter(r=>r.type!=="TRANSFER"&&atlasUnder(r,row)).length],["Transfers",(state.model.atlasProducts||[]).filter(r=>r.type==="TRANSFER"&&atlasUnder(r,row)).length]];const p=document.createElement("p");p.className="atlas-service-summary";p.textContent=counts.filter(x=>x[1]).map(x=>x[1]+" "+at(x[0])).join(" · ");if(p.textContent)target.append(p);}
+  const actions=document.createElement("div");actions.className="atlas-preview-links";
+  if(row.path)actions.append(atlasButton(ATLAS_GEO.includes(row.type)?"Open destination guide":"View details",()=>navigate(row.path)));
+  if(row.hotelsPath)actions.append(atlasButton("View hotels",()=>navigate(row.hotelsPath)));
+  if(row.airportIata)actions.append(atlasButton("Search flights",()=>openAtlasPlan(row.type==="AIRPORT"?row.airportIata:state.atlasOrigin,row.type==="AIRPORT"?"":row.airportIata)));
+  target.append(actions);
+}
+function renderAtlasFilters(){
+  const origin=document.getElementById("atlasOrigin"),airline=document.getElementById("atlasAirline");origin.replaceChildren(new Option(at("All airports"),""),...state.model.airports.map(a=>new Option([a.iata,a.city||a.name].filter(Boolean).join(" · "),a.iata)));origin.value=state.atlasOrigin;
+  airline.replaceChildren(new Option(at("All airlines"),""),...state.model.airlines.map(a=>new Option(a.name,a.id)));airline.value=state.atlasAirline;
+  document.getElementById("atlasFlightFilters").hidden=state.mode!=="airlines"||!state.discovery;
+}
+function atlasLocale(){
+  for(const [id,label] of Object.entries({browseOpen:"List",originLabel:"Departure airport",airlineLabel:"Airline",flightDisclaimer:"Published connections, not live schedules or fares.",atlasShare:"Share view",atlasPlanTitle:"Search flights",atlasPlanNotice:"Choose travel dates and passengers. Live fares are returned by SKANDI Booking.",planOriginLabel:"From",planDestinationLabel:"To",planDepartureLabel:"Departure",planReturnLabel:"Return",planAdultsLabel:"Adults",planChildrenLabel:"Children (2–17)",atlasPlanSubmit:"Search live flights"})){const el=document.getElementById(id);if(el)el.textContent=at(label);}
+  for(const b of el.modeRail.querySelectorAll("[data-mode]"))b.textContent=at(({destinations:"Places",collection:"Hotels",experiences:"Experiences",transfers:"Transfers",airports:"Airports",airlines:"Flight routes"})[b.dataset.mode]||b.textContent);
+  document.documentElement.lang=state.language.toLowerCase();
 }
 function discoveryPosition(row){
   const p=row.position||state.model.destinations.find(d=>d.inventoryId===row.id||d.id===row.id);
@@ -610,36 +654,41 @@ function adminShape(row,features){
   const matches=features.filter(f=>names.includes(boundaryName(f.properties?.shapeName)));
   return matches.length===1?validBoundary(matches[0].geometry):null;
 }
-function discoveryFeature(row,geometry){return {type:"Feature",id:row.id,geometry,properties:{id:row.id,name:row.name}}}
+function discoveryFeature(row,geometry){return {type:"Feature",id:row.id,geometry,properties:{id:row.id,name:row.name,tier:row.tier||"",kind:row.type}}}
 function installDiscoveryLayers(){
   const map=state.map;
   addGeoSource("sk-discovery-areas",{attribution:"Natural Earth · geoBoundaries / OpenStreetMap contributors"});
   addGeoSource("sk-discovery-points");
   map.addLayer({id:"sk-discovery-fill",type:"fill",source:"sk-discovery-areas",layout:{visibility:"none"},paint:{"fill-color":["case",["boolean",["feature-state","hover"],false],"#209aa5","#1D2244"],"fill-opacity":["case",["boolean",["feature-state","hover"],false],.8,.48]}});
   map.addLayer({id:"sk-discovery-line",type:"line",source:"sk-discovery-areas",layout:{visibility:"none"},paint:{"line-color":"#F7F4E8","line-width":1.2,"line-opacity":.9}});
-  map.addLayer({id:"sk-discovery-point",type:"circle",source:"sk-discovery-points",layout:{visibility:"none"},paint:{"circle-radius":["case",["boolean",["feature-state","hover"],false],9,6],"circle-color":"#1D2244","circle-stroke-color":"#FFFFFF","circle-stroke-width":2}});
+  map.addLayer({id:"sk-discovery-point",type:"circle",source:"sk-discovery-points",layout:{visibility:"none"},paint:{"circle-radius":["case",["boolean",["feature-state","hover"],false],9,6],"circle-color":["match",["get","tier"],"SELECT","#416E79","SIGNATURE","#1D2244","EXCELSIOR","#B39B67",["match",["get","kind"],"HOTEL","#AD9270","AIRPORT","#477A92","TRANSFER","#416E79","#1D2244"]],"circle-stroke-color":"#FFFFFF","circle-stroke-width":2}});
 }
 function renderDiscovery(){
   const dock=document.getElementById("discoveryDock");if(!dock)return;
-  dock.hidden=!state.discovery;el.modeRail.hidden=state.discovery;el.regionStrip.hidden=state.discovery||state.model.regions.length<2;
-  const key=document.querySelector(".map-key");if(key)key.hidden=state.discovery;
-  if(state.discovery)el.mapCollectionFilter.hidden=true;
-  document.getElementById("networkTitle").textContent=state.discovery?(state.discoveryCountry?.name||"Explore the world"):"Destinations map";
-  if(state.mapReady)for(const layer of ["sk-discovery-fill","sk-discovery-line","sk-discovery-point"])state.map.setLayoutProperty(layer,"visibility",state.discovery?"visible":"none");
-  if(!state.discovery)return;
-  const country=state.discoveryCountry,rows=discoveryRows(),list=document.getElementById("discoveryPlaces");
-  document.getElementById("discoveryNote").textContent="";
-  document.getElementById("discoveryBack").hidden=!country;
-  const guide=document.getElementById("discoveryGuide");guide.hidden=!country;guide.onclick=()=>{if(country?.path)navigate(country.path)};
-  document.getElementById("discoveryPrompt").textContent=country?(rows.some(row=>row.type==="STATE")?"Choose a state":rows.some(row=>row.type==="REGION")?"Choose a region":"Choose a destination"):"Choose a highlighted country";
-  list.replaceChildren();
-  rows.forEach(row=>{const button=document.createElement("button");button.type="button";button.textContent=row.name;button.addEventListener("click",()=>openDiscoveryRow(row.id));list.append(button)});
-  if(!rows.length&&country){const p=document.createElement("p");p.textContent="Discover the country guide.";list.append(p);}
+  dock.hidden=!state.discovery;el.modeRail.hidden=false;el.regionStrip.hidden=state.discovery||state.model.regions.length<2;
+  const key=document.querySelector(".map-key");if(key)key.hidden=false;
+  if(!state.discovery){document.getElementById("atlasFlightFilters").hidden=true;document.getElementById("networkTitle").textContent="Destinations map";if(state.mapReady)for(const layer of ["sk-discovery-fill","sk-discovery-line","sk-discovery-point"])state.map.setLayoutProperty(layer,"visibility","none");return;}
+  const scope=state.discoveryCountry,rows=discoveryRows(),list=document.getElementById("discoveryPlaces");
+  document.getElementById("networkTitle").textContent=scope?.name||at("Explore the world");
+  if(state.mapReady)for(const layer of ["sk-discovery-fill","sk-discovery-line","sk-discovery-point"])state.map.setLayoutProperty(layer,"visibility","visible");
+  document.getElementById("discoveryBack").hidden=!scope;document.getElementById("discoveryBack").textContent="← "+at("Back");
+  const guide=document.getElementById("discoveryGuide");guide.hidden=!scope;guide.textContent=at("Open destination guide");guide.onclick=()=>{if(scope?.path)navigate(scope.path)};
+  const crumb=document.getElementById("atlasBreadcrumbs");crumb.replaceChildren(atlasButton("World",()=>openAtlasScope(null)));
+  for(const row of atlasChain(scope)){const b=atlasButton(row.name,()=>openAtlasScope(row));if(row.id===scope?.id)b.setAttribute("aria-current","location");crumb.append(b);}
+  document.getElementById("discoveryPrompt").textContent=scope?at("Explore this area"):at("Choose a highlighted country");
+  list.replaceChildren();rows.filter(atlasVisible).forEach(row=>list.append(atlasButton(row.name,()=>openDiscoveryRow(row.id))));
+  if(!list.children.length){const p=document.createElement("p");p.textContent=at("No published places in this view.");list.append(p);}
+  document.getElementById("atlasShare").hidden=!scope;const visible=document.getElementById("atlasVisible");visible.hidden=!state.mapReady||typeof state.map?.getBounds!=="function";visible.textContent=at(state.atlasVisibleOnly?"Clear area filter":"Search this area");
+  renderAtlasFilters();atlasPreview();renderModes();syncModeButtons();
+}
+function openAtlasScope(row){
+  state.discovery=true;state.discoveryCountry=row;state.atlasProduct=null;state.atlasVisibleOnly=false;state.mode="destinations";state.pendingView=null;
+  renderDiscovery();void refreshDiscovery(true);saveMapView();
 }
 function openDiscoveryRow(id){
-  const row=(state.model.inventoryHierarchy||[]).find(r=>r.id===id&&r.path);if(!row)return;
-  if(row.type==="COUNTRY"){state.discoveryCountry=row;renderDiscovery();void refreshDiscovery(true);saveMapView();}
-  else navigate(row.path);
+  const row=atlasRow(id)||(state.model.atlasProducts||[]).find(r=>r.id===id)||atlasAirportRows().find(r=>r.id===id);if(!row)return;
+  if(ATLAS_GEO.includes(row.type)){openAtlasScope(row);return;}
+  state.atlasProduct=row;atlasPreview();const p=discoveryPosition(row);if(p&&state.mapReady)state.map.easeTo({center:p,zoom:Math.max(7,state.map.getZoom()),duration:cameraDuration(500),padding:panelPadding()});saveMapView();
 }
 function clearDiscoveryHover(){
   if(state.discoveryHover&&state.mapReady){const {source,id}=state.discoveryHover;state.map.setFeatureState({source,id},{hover:false})}
@@ -669,7 +718,7 @@ function fitDiscovery(animate=false,shape=null){
     const bbox=unwrapped.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[180,90,-180,-90]);
     if(bbox[2]-bbox[0]<180){map.fitBounds([[bbox[0],bbox[1]],[bbox[2],bbox[3]]],{padding:panelPadding(),maxZoom:6.5,duration:animate?cameraDuration(850):0});return;}
   }
-  const center=discoveryPosition(country);if(center){map.easeTo({center,zoom:4.5,padding:panelPadding(),duration:animate?cameraDuration(650):0});return;}
+  const center=discoveryPosition(country);if(center){map.easeTo({center,zoom:({COUNTRY:4.5,STATE:5.5,REGION:6.5,CITY:9,DESTINATION:9,AREA:11}[country.type]||6),padding:panelPadding(),duration:animate?cameraDuration(650):0});return;}
   const children=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{lng:p[0],lat:p[1],mappable:true}]:[]});if(children.length)fitBoundsFor(children,animate);
 }
 async function refreshDiscovery(animate=false){
@@ -680,11 +729,12 @@ async function refreshDiscovery(animate=false){
   const map=state.map;clearDiscoveryHover();
   map.getSource("sk-discovery-areas")?.setData(emptyFC());
   map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:rows.flatMap(row=>{const p=discoveryPosition(row);return p?[discoveryFeature(row,{type:"Point",coordinates:p})]:[]})});
-  fitDiscovery(animate);
+  if(state.pendingView&&state.mapReady)restoreCamera();else fitDiscovery(animate);
+  if(state.mode!=="destinations"&&state.mode!=="explore"){updateMapSources();applyFeatureStates();return;}
   let world=[],admins=[],failed=false;
   try{world=await worldShapes()}catch(_){failed=true}
   if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
-  if(country){fitDiscovery(animate,countryShape(country,world));try{admins=await adminShapes(country)}catch(_){failed=true}}
+  if(country){const root=atlasCountry();if(root)try{admins=await adminShapes(root)}catch(_){failed=true};if(animate)fitDiscovery(true,country.type==="COUNTRY"?countryShape(country,world):adminShape(country,admins));}
   if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
   const areas=[],points=[];
   for(const row of rows){
@@ -712,7 +762,7 @@ function installMapInteractions(){
   });
   map.getCanvas().addEventListener("mouseleave",()=>{clearHover();clearDiscoveryHover()});
   map.on("click",event=>{
-    if(state.discovery){const hit=discoveryHit(event.point);if(hit)openDiscoveryRow(hit.properties.id);return;}
+    if(state.discovery){const hit=discoveryHit(event.point);if(hit){openDiscoveryRow(hit.properties.id);return;}if(state.mode==="airlines"){const route=mapHit(event.point);if(route?.type==="route")selectObject("route",route.feature.properties.id,{camera:true,history:false});}return;}
     const hit=mapHit(event.point);
     if(!hit)return;
     if(hit.layer!=="sk-hotel-clusters"){handleMapClick(hit.type,{features:[hit.feature]});return;}
@@ -805,7 +855,7 @@ function clearSelection({camera=false,history=true}={}){
 function applyFeatureStates(){
   renderOverview();
   if(!state.mapReady)return;
-  if(state.discovery){for(const layer of ["sk-destinations","sk-destination-halo","sk-destination-labels","sk-hotels","sk-hotel-clusters","sk-hotel-cluster-count","sk-airports","sk-airport-labels","sk-routes-base","sk-routes-hit","sk-route-pulse"])state.map.setLayoutProperty(layer,"visibility","none");return;}
+  if(state.discovery){for(const layer of ["sk-destinations","sk-destination-halo","sk-destination-labels","sk-hotels","sk-hotel-clusters","sk-hotel-cluster-count","sk-airports","sk-airport-labels","sk-routes-base","sk-routes-hit","sk-route-pulse"])state.map.setLayoutProperty(layer,"visibility",state.mode==="airlines"&&["sk-routes-base","sk-routes-hit"].includes(layer)?"visible":"none");return;}
   const {destinations,hotels,airports,routes}=state.model;
   const selectedType=state.selectionType,selected=getObject(selectedType,state.selectionId);
   const selectedAirline=state.selectedAirlineId;
@@ -842,6 +892,7 @@ function routeTouchesNode(route,node){const ids=[node.id,node.iata,node.icao].ma
 function routeHasAirline(route,airlineId){const airline=getObject("airline",airlineId);const keys=new Set([airlineId,airline?.id,airline?.iata,airline?.icao].map(v=>cleanString(v).toUpperCase()));return route.airlineIds.some(id=>keys.has(id.toUpperCase()))}
 function findDestinationForNode(node){if(!node)return null;if(state.model.destinations.includes(node))return node;return state.model.destinations.find(d=>d.airportIds.map(v=>v.toUpperCase()).includes(cleanString(node.iata||node.id).toUpperCase())||cleanString(d.name).toLowerCase()===cleanString(node.city).toLowerCase())||null}
 function setMode(mode,track=true){
+  if(state.discovery){if(!["destinations","collection","experiences","transfers","airports","airlines"].includes(mode))return;if(state.panelOpen)clearSelection({history:false});state.mode=mode;state.atlasProduct=null;state.atlasVisibleOnly=false;renderDiscovery();if(state.mapReady)updateMapSources();applyFeatureStates();void refreshDiscovery();saveMapView();return;}
   if(!["explore","destinations","collection","airports","airlines"].includes(mode))return;
   if(mode==="collection"&&!state.model.hotels.length)return;
   if(mode==="airlines"&&!state.model.routes.length)return;
@@ -1062,14 +1113,15 @@ function renderSearchResults(query=""){
     ["destination","Places",state.model.destinations,item=>[item.name,item.country,item.region,item.iata,item.slug]],
     ["collection","Hotels",state.model.hotels,item=>[item.name,item.city,item.country,item.area]],
     ["hotel","Hotels",hierarchy.filter(row=>row.path&&row.type==="HOTEL"&&!state.model.hotels.some(h=>h.detailPath===row.path||h.id===row.id)),item=>[item.name,...(item.parentNames||[])]],
-    ["geography","Countries and areas",hierarchy.filter(row=>row.path&&["COUNTRY","STATE","REGION","CITY","AREA"].includes(row.type)),item=>[item.name,...(item.parentNames||[])]],
+    ["geography","Countries and areas",hierarchy.filter(row=>row.path&&ATLAS_GEO.includes(row.type)),item=>[item.name,...(item.parentNames||[])]],
+    ["atlasProduct","Experiences and transfers",state.model.atlasProducts||[],item=>[item.name,...(item.parentNames||[])]],
     ["airport","Airports",state.model.airports,item=>[item.iata,item.icao,item.name,item.city,item.country]],
     ["airline","Airlines",state.model.airlines,item=>[item.iata,item.icao,item.name]],
     ["route","Routes",state.model.routes,item=>[item.fromId,item.toId,routeTitle(item),...item.airlineIds]]
   ];
   el.searchResults.replaceChildren();
   for(const [type,label,list,terms] of groups){
-    if(state.discovery&&["destination","airport","airline","route"].includes(type))continue;
+    if(state.discovery&&type==="destination")continue;
     const matched=list.filter(item=>{
       const text=slugify(terms(item).filter(Boolean).join(" "));
       return tokens.every(token=>text.includes(token));
@@ -1094,7 +1146,8 @@ function buildSearchResult(type,item){
   copy.append(name,sub);button.append(copy,kind);
   button.addEventListener("click",()=>{
     closeSearch();
-    if(state.discovery&&type==="geography"&&item.type==="COUNTRY"){openDiscoveryRow(item.id);return;}
+    if(state.discovery&&type==="geography"){openDiscoveryRow(item.id);return;}
+    if(type==="atlasProduct"){if(state.discovery){state.mode=item.type==="TRANSFER"?"transfers":"experiences";openDiscoveryRow(item.id);renderDiscovery();void refreshDiscovery();}else navigate(item.path);return;}
     if(state.discovery&&type==="collection"){bookHotel(item);return;}
     if(type==="geography"||type==="hotel")navigate(item.path);
     else if(type==="destination"&&item.explorePath)navigate(item.explorePath);
@@ -1166,7 +1219,7 @@ function renderDirectory(){
     button.append(name,type);
     button.addEventListener("click",()=>{
       closeSearch();
-      if(state.discovery&&row.type==="COUNTRY"){openDiscoveryRow(row.id);return;}
+      if(state.discovery&&ATLAS_GEO.includes(row.type)&&row.path){openDiscoveryRow(row.id);return;}
       if(row.path){navigate(row.path);return}
       const chain=[row,...ancestors(row)],params=new URLSearchParams();
       types.forEach(level=>{
@@ -1193,15 +1246,29 @@ function navigate(url,context={}){
   }
   window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_NAVIGATE",url:safe,context},"*");
 }
-function bookingUrl(params={}){const url=new URL(paths.booking,"https://www.skanditravels.com");Object.entries(params).forEach(([k,v])=>{if(v!==undefined&&v!==null&&String(v)!=="")url.searchParams.set(k,String(v))});return url.pathname+url.search}
-function bookRoute(route){analytics("network_booking_click",{kind:"route",origin:route.fromId,destination:route.toId});navigate(bookingUrl({origin:route.fromId,destination:route.toId}),{kind:"route",origin:route.fromId,destination:route.toId})}
-function bookDestination(dest){const airport=airportsForDestination(dest)[0];const destination=airport?.iata||dest.iata||dest.slug||dest.name;analytics("network_booking_click",{kind:"destination",destination});navigate(bookingUrl({destination}),{kind:"destination",destination})}
+function openAtlasPlan(origin="",destination=""){
+  const form=document.getElementById("atlasPlan");state.planTrigger=document.activeElement;form.hidden=false;
+  const options=state.model.airports.filter(a=>/^[A-Z]{3}$/.test(a.iata)).map(a=>[a.iata,[a.iata,a.city||a.name].filter(Boolean).join(" · ")]);
+  for(const [id,value] of [["planOrigin",origin],["planDestination",destination]]){const select=document.getElementById(id);select.replaceChildren(new Option("—",""),...options.map(([v,l])=>new Option(l,v)));select.value=value||"";}
+  const today=new Date().toISOString().slice(0,10);document.getElementById("planDeparture").min=today;document.getElementById("planReturn").min=today;document.getElementById("planOrigin").focus();
+}
+function closeAtlasPlan(){document.getElementById("atlasPlan").hidden=true;state.planTrigger?.focus();}
+function atlasChildAges(){const list=document.getElementById("planChildAges"),old=[...list.querySelectorAll("input")].map(i=>i.value),count=Math.min(6,Math.max(0,Number(document.getElementById("planChildren").value)||0));list.replaceChildren();for(let i=0;i<count;i++){const label=document.createElement("label"),input=document.createElement("input");label.textContent=at("Child age")+" "+(i+1);input.type="number";input.min="2";input.max="17";input.required=true;input.value=old[i]||"";label.append(input);list.append(label);}}
+function atlasBookingStatus(busy,msg){state.planBusy=busy;document.getElementById("atlasPlanSubmit").disabled=busy;document.getElementById("atlasPlanStatus").textContent=at(msg);}
+function submitAtlasPlan(event){event.preventDefault();if(state.planBusy)return;const val=id=>document.getElementById(id).value;
+  const payload={origin:val("planOrigin"),destination:val("planDestination"),departureDate:val("planDeparture"),returnDate:val("planReturn"),adults:Number(val("planAdults")),childAges:[...document.querySelectorAll("#planChildAges input")].map(i=>Number(i.value)),language:state.language,currency:state.currency};
+  if(!state.siteBridge||payload.origin===payload.destination||payload.returnDate<=payload.departureDate||payload.adults+payload.childAges.length>9){atlasBookingStatus(false,"Check the airports, dates and travelers, then try again.");return;}
+  atlasBookingStatus(true,"Opening SKANDI Booking…");saveMapView();window.parent.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_BOOKING_SEARCH",payload},"*");clearTimeout(state.planTimer);state.planTimer=setTimeout(()=>atlasBookingStatus(false,"Check the airports, dates and travelers, then try again."),20000);
+}
+async function shareAtlasView(){const scope=state.discoveryCountry;if(!scope)return;const q=new URLSearchParams({atlasScope:scope.id,atlasLayer:state.mode});if(state.collectionFilter)q.set("atlasTier",state.collectionFilter);if(state.atlasOrigin)q.set("atlasOrigin",state.atlasOrigin);if(state.atlasAirline)q.set("atlasAirline",state.atlasAirline);const url=new URL(paths.atlas+"?"+q,"https://www.skanditravels.com").href;try{if(navigator.share)await navigator.share({title:scope.name,url});else await navigator.clipboard.writeText(url);el.selectionLive.textContent="Map link ready";}catch(_){document.getElementById("discoveryNote").textContent=url;}}
+function bookRoute(route){openAtlasPlan(route.fromNode?.iata||route.fromId,route.toNode?.iata||route.toId);}
+function bookDestination(dest){const airport=airportsForDestination(dest)[0];openAtlasPlan(state.atlasOrigin,airport?.iata||dest.iata||"");}
 function bookHotel(hotel){
   const query=new URLSearchParams({hotelId:hotel.id});
   if(hotel.slug) query.set("hotel",hotel.slug);
   navigate(hotel.detailPath||paths.hotels+"?"+query.toString(),{kind:"hotel",hotel:hotel.id});
 }
-function bookFromAirport(airport){analytics("network_booking_click",{kind:"airport",origin:airport.iata});navigate(bookingUrl({origin:airport.iata}),{kind:"airport",origin:airport.iata})}
+function bookFromAirport(airport){openAtlasPlan(airport.iata,"");}
 function publicSelectionId(type,obj){
   return type==="route"?`${obj.fromId}-${obj.toId}`:type==="airport"?(obj.iata||obj.id):obj.id;
 }
@@ -1282,24 +1349,24 @@ function showMapFailure(){
   }
 }
 function requestRefresh(){
-  window.parent?.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_REFRESH"},"*");
+  window.parent?.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_REFRESH",payload:{language:state.language}},"*");
   setStatus("Loading places…");
 }
-function notifyReady(){try{window.parent?.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_READY"},"*")}catch{}}
+function notifyReady(){try{window.parent?.postMessage({source:HTML_SOURCE,type:"SKANDI_MAP_READY",payload:{language:state.language}},"*")}catch{}}
 function applyPayload(payload){
   try{
     if(payload.paths){paths={...paths,...payload.paths};state.siteBridge=true;}
     if(payload.selection)state.linkedSelection=payload.selection;
     const previousSelection={type:state.selectionType,id:state.selectionId};state.model=normalizePayload(payload);state.dataReceived=true;
     state.discovery=Boolean(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY"))&&!state.linkedSelection?.id&&!previousSelection.id;
-    if(state.discovery){const remembered=state.discoveryCountry?.id||(!state.restoredView?payload.mapView?.countryId:"");state.discoveryCountry=state.model.inventoryHierarchy.find(row=>row.type==="COUNTRY"&&row.id===remembered)||null;}
-    if(!state.restoredView){state.restoredView=true;const view=payload.mapView;if(view){if(["destinations","collection","airports","airlines","explore"].includes(view.mode))state.mode=view.mode;if(state.model.regions.includes(view.region))state.selectedRegion=view.region;state.collectionFilter=view.collection||"";state.pendingView=view;}}
+    if(state.discovery){const remembered=state.discoveryCountry?.id||(!state.restoredView?(payload.sharedScope||payload.mapView?.scopeId||payload.mapView?.countryId):"");state.discoveryCountry=state.model.inventoryHierarchy.find(row=>ATLAS_GEO.includes(row.type)&&row.id===remembered)||null;state.atlasProduct=null;}
+    if(!state.restoredView){state.restoredView=true;const view=payload.mapView;if(view){if(["destinations","collection","experiences","transfers","airports","airlines","explore"].includes(view.layer||view.mode))state.mode=view.layer||view.mode;state.atlasOrigin=view.origin||"";state.atlasAirline=view.airline||"";if(state.model.regions.includes(view.region))state.selectedRegion=view.region;state.collectionFilter=view.collection||"";state.pendingView=view;}if(payload.sharedScope){const shared=payload.sharedView||{};state.mode=["destinations","collection","experiences","transfers","airports","airlines"].includes(shared.layer)?shared.layer:"destinations";state.collectionFilter=shared.collection||"";state.atlasOrigin=shared.origin||"";state.atlasAirline=shared.airline||"";state.pendingView=null;}}
     syncModeButtons();
     renderModel();
     setStatus(state.mapReady||state.fallback?"":state.mapFailed?"Map unavailable. Search or browse places to continue.":"Loading map…");
     if(previousSelection.id&&getObject(previousSelection.type,previousSelection.id))selectObject(previousSelection.type,previousSelection.id,{camera:false,history:false});else if(previousSelection.id)clearSelection({camera:false,history:false});
     else applyDeepLink(state.linkedSelection);
-    if(!state.discovery)restoreCamera();else state.pendingView=null;
+    restoreCamera();
     analytics("network_view",state.model.stats);
   }catch(error){logger("payload_render_failed",{message:error.message});setStatus("We couldn't load the network right now.",{tone:"error",retry:true})}
 }
@@ -1311,6 +1378,9 @@ window.addEventListener("message",event=>{
   if(event.source!==window.parent||!data||typeof data!=="object")return;
   if(data.source&&data.source!==PARENT_SOURCE)return;
   const type=cleanString(data.type).toUpperCase();
+  if(type==="SKANDI_MASTER_CONFIG"||type==="CUSTOMER_SETTINGS_STATE"||type==="SKANDI_MASTER_ASSETS"){const p=data.payload||{},settings=type==="SKANDI_MASTER_CONFIG"?p.settings||{}:p;const previous=state.language;if(type==="SKANDI_MASTER_CONFIG"&&p.brand?.assets)state.atlasAssets=p.brand.assets;if(type==="SKANDI_MASTER_ASSETS")state.atlasAssets=p;if(["EN","SV","NO","DA","FI"].includes(settings.language))state.language=settings.language;if(["USD","SEK","NOK","DKK","EUR"].includes(settings.currency))state.currency=settings.currency;if(el.modeRail){atlasLocale();renderDiscovery();if(previous!==state.language)requestRefresh();}return;}
+  if(type==="SKANDI_MAP_BOOKING_ERROR"){clearTimeout(state.planTimer);atlasBookingStatus(false,"Check the airports, dates and travelers, then try again.");return;}
+  if(type==="SKANDI_MAP_BOOKING_NAVIGATING"){atlasBookingStatus(true,"Opening SKANDI Booking…");return;}
   if(type==="SKANDI_MAP_SELECTION"){
     state.linkedSelection=data.payload;
     if(state.linkedSelection?.id&&state.discovery){state.discovery=false;renderDiscovery();applyFeatureStates();}
@@ -1331,10 +1401,16 @@ window.addEventListener("message",event=>{
    ========================================================= */
 document.addEventListener("DOMContentLoaded",()=>{
   cacheElements();
-  el.mapCollectionSelect.addEventListener("change",()=>{state.collectionFilter=el.mapCollectionSelect.value;if(state.panelOpen)clearSelection({history:true});if(state.mapReady)updateMapSources();applyFeatureStates();fitDefaultBounds(true);saveMapView();});
+  el.mapCollectionSelect.addEventListener("change",()=>{state.collectionFilter=el.mapCollectionSelect.value;if(state.discovery){state.atlasProduct=null;renderDiscovery();void refreshDiscovery();saveMapView();return;}if(state.panelOpen)clearSelection({history:true});if(state.mapReady)updateMapSources();applyFeatureStates();fitDefaultBounds(true);saveMapView();});
   el.modeRail.addEventListener("click",event=>{const button=event.target.closest("[data-mode]");if(button)setMode(button.dataset.mode)});
   el.searchOpen.addEventListener("click",()=>openSearch());
-  document.getElementById("discoveryBack")?.addEventListener("click",()=>{state.discoveryCountry=null;renderDiscovery();void refreshDiscovery(true);saveMapView()});
+  document.getElementById("discoveryBack")?.addEventListener("click",()=>openAtlasScope(atlasRow(state.discoveryCountry?.parentId)||null));
+  document.getElementById("atlasOrigin").addEventListener("change",event=>{state.atlasOrigin=event.target.value;state.atlasProduct=null;renderDiscovery();void refreshDiscovery();saveMapView();});
+  document.getElementById("atlasAirline").addEventListener("change",event=>{state.atlasAirline=event.target.value;renderDiscovery();void refreshDiscovery();saveMapView();});
+  document.getElementById("atlasShare").addEventListener("click",shareAtlasView);
+  document.getElementById("atlasVisible").addEventListener("click",()=>{state.atlasVisibleOnly=!state.atlasVisibleOnly;renderDiscovery();});
+  document.getElementById("atlasPlanClose").addEventListener("click",closeAtlasPlan);document.getElementById("atlasPlanForm").addEventListener("submit",submitAtlasPlan);document.getElementById("planChildren").addEventListener("input",atlasChildAges);document.getElementById("planDeparture").addEventListener("change",event=>{document.getElementById("planReturn").min=event.target.value;});
+  document.getElementById("atlasPlanForm").addEventListener("keydown",event=>{if(event.key!=="Tab")return;const list=[...event.currentTarget.querySelectorAll("button,input,select")].filter(x=>!x.disabled);if(event.shiftKey&&document.activeElement===list[0]){event.preventDefault();list.at(-1)?.focus();}else if(!event.shiftKey&&document.activeElement===list.at(-1)){event.preventDefault();list[0]?.focus();}});
   el.browseOpen.addEventListener("click",()=>openSearch(true));
   el.switchSearch.addEventListener("click",()=>setSearchView(false));
   el.switchBrowse.addEventListener("click",()=>setSearchView(true));
@@ -1369,20 +1445,21 @@ document.addEventListener("DOMContentLoaded",()=>{
     else state.map?.zoomOut({duration:cameraDuration(220)});
   });
   el.resetMap.addEventListener("click",()=>{
-    if(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY")){state.discovery=true;state.discoveryCountry=null;state.pendingView=null;state.mode="destinations";state.selectedRegion=null;state.selectedAirlineId=null;state.collectionFilter="";clearSelection();renderDiscovery();applyFeatureStates();void refreshDiscovery(true);saveMapView();return;}
+    if(state.model.inventoryHierarchy?.some(row=>row.type==="COUNTRY")){state.discovery=true;state.discoveryCountry=null;state.atlasProduct=null;state.atlasVisibleOnly=false;state.atlasOrigin="";state.atlasAirline="";state.pendingView=null;state.mode="destinations";state.selectedRegion=null;state.selectedAirlineId=null;state.collectionFilter="";clearSelection();renderDiscovery();applyFeatureStates();void refreshDiscovery(true);saveMapView();return;}
     state.selectedRegion=null;state.selectedAirlineId=null;state.collectionFilter="";state.mode="destinations";renderModes();
     clearSelection();syncModeButtons();renderRegions();fitDefaultBounds(true);
   });
   el.mapRetry.addEventListener("click",requestRefresh);
   document.addEventListener("keydown",event=>{
     if(event.key!=="Escape")return;
-    if(state.searchOpen)closeSearch();
+    if(!document.getElementById("atlasPlan").hidden)closeAtlasPlan();
+    else if(state.searchOpen)closeSearch();
     else if(state.panelOpen)closePanel();
   });
 
   setStatus("Loading places…");
   initMap();
-  notifyReady();
+  notifyReady();atlasLocale();window.parent.postMessage({source:HTML_SOURCE,type:"MASTER_CONFIG_REQUEST"},"*");
   setTimeout(()=>{if(!state.dataReceived&&state.retryCount<1){state.retryCount++;requestRefresh()}},4500);
   setTimeout(()=>{if(!state.dataReceived)setStatus("Places couldn’t load. Try again.",{tone:"error",retry:true})},16000);
 });
