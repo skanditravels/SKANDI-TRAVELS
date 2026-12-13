@@ -21,7 +21,7 @@ function validMapView(raw={}){
   const scopeId=typeof raw.scopeId==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(raw.scopeId)?raw.scopeId:countryId;
   const origin=/^[A-Z]{3}$/.test(raw.origin||"")?raw.origin:"";
   const airline=typeof raw.airline==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(raw.airline)?raw.airline:"";
-  const layer=["destinations","collection","experiences","transfers","airports","airlines"].includes(raw.layer)?raw.layer:"destinations";
+  const layer=["destinations","collection","experiences","transfers","airports","airlines"].includes(raw.layer)?raw.layer:mode;
   return {mode,region,collection,center,zoom,countryId,scopeId,origin,airline,layer};
 }
 function readMapView(){try{return validMapView(JSON.parse(session.getItem(MAP_VIEW_KEY)||"null"));}catch(_){return null;}}
@@ -64,6 +64,7 @@ $w.onReady(function () {
         selection:selection(wixLocation.query),
         mapView:readMapView(),
         sharedScope:typeof wixLocation.query?.atlasScope==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(wixLocation.query.atlasScope)?wixLocation.query.atlasScope:"",
+        sharedView:validMapView({layer:wixLocation.query?.atlasLayer,collection:wixLocation.query?.atlasTier,origin:wixLocation.query?.atlasOrigin,airline:wixLocation.query?.atlasAirline}),
         paths:{ atlas:SITE_MAP.destinations, explore:APP_ROUTES.country, hotels:APP_ROUTES.hotelList, booking:APP_ROUTES.bookingFlow }
       });
     } catch (error) {
@@ -79,7 +80,7 @@ $w.onReady(function () {
     if(message.type==="SKANDI_MAP_BOOKING_SEARCH"){
       try{
         const p=message.payload||{},origin=String(p.origin||"").toUpperCase(),destination=String(p.destination||"").toUpperCase();
-        const known=new Set((lastMapData?.airports||[]).map(a=>String(a.iata||a.code||a.id||"").toUpperCase()));
+        const known=new Set((lastMapData?.airports||[]).map(a=>String(a.iata||a.iataCode||a.iata_code||a.code||a.id||"").toUpperCase()));
         const validDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
         const adults=Number(p.adults),departureDate=p.departureDate,returnDate=p.returnDate;
         if(!/^[A-Z]{3}$/.test(origin)||!/^[A-Z]{3}$/.test(destination)||!known.has(origin)||!known.has(destination)||origin===destination||!validDate(departureDate)||departureDate<new Date().toISOString().slice(0,10)||!validDate(returnDate)||returnDate<=departureDate||!Number.isInteger(adults)||adults<1||adults>9)throw Error("INVALID_SEARCH");
