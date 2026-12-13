@@ -225,7 +225,7 @@ test('the canonical Flight Status board selects Swedavia for Swedish IATA and IC
         const target = new URL(url);
         airlabsCalls.push(target.pathname);
         if (target.pathname.endsWith('/airports')) {
-          assert.equal(target.searchParams.get('_fields'), 'iata_code,name,city,country_code');
+          assert.equal(target.searchParams.get('_fields'), 'iata_code,name,city,country_code,city_code');
           return Response.json({ response: [
             { iata_code:'GOT',name:'Landvetter',city:'Gothenburg',country_code:'SE' },
             { iata_code:'INVALID',country_code:'SE' }
@@ -263,7 +263,7 @@ test('the canonical Flight Status board selects Swedavia for Swedish IATA and IC
   assert.equal(airlabsCalls.length,priorAirlabs);
   const [first, second] = await Promise.all([geography(), geography()]);
   assert.equal(second, first);
-  assert.deepEqual(comparable([...first]), [['GOT',{ name:'Landvetter',city:'Gothenburg',countryCode:'SE' }]]);
+  assert.deepEqual(comparable([...first]), [['GOT',{ name:'Landvetter',city:'Gothenburg',countryCode:'SE',cityCode:'' }]]);
   assert.equal(airlabsCalls.filter(url=>url.endsWith('/airports')).length, 1);
   const enriched=await cities([{departure:{iata:'GOT'},arrival:{iata:'ARN',city:'Stockholm'}}]);
   assert.equal(enriched[0].departure.city,'Gothenburg');
@@ -365,6 +365,9 @@ test('FIDS resolves missing destinations by exact Duffel airport code, including
  const first=await run.cities(rows);
  assert.equal(first[0].departure.city,'London');
  assert.equal(first[0].departure.airport,'Heathrow Airport');
+  assert.equal(first[0].departure.fidsPlaceLabel,'LONDON-HEATHROW');
+  assert.equal(first[0].arrival.fidsPlaceLabel,'OSLO');
+  assert.equal(first[1].departure.fidsPlaceLabel,'NEW YORK-JFK');
  assert.equal(first[0].arrival.city,'Oslo');
  assert.equal(first[1].departure.city,'New York');
  assert.equal(first[1].arrival.city,'London');
