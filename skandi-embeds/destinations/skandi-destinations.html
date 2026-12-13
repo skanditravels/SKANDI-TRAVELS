@@ -24,7 +24,7 @@
           <div class="map-find">
             <button class="map-search-button" id="searchOpen" type="button" aria-haspopup="dialog">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
-              Search places or hotels
+              Search destinations or hotels
             </button>
             <button class="map-browse-button" id="browseOpen" type="button" aria-haspopup="dialog">List</button>
           </div>
@@ -37,6 +37,12 @@
             </div>
             <div class="region-strip" id="regionStrip"></div><label class="map-collection-filter" id="mapCollectionFilter" hidden><span>Collection</span><select id="mapCollectionSelect"><option value="">All hotels</option></select></label>
           </div>
+          <section id="discoveryDock" class="discovery-dock" hidden aria-label="Explore destinations">
+            <div class="discovery-actions"><button id="discoveryBack" type="button" hidden>← World map</button><button id="discoveryGuide" type="button" hidden>Country guide</button></div>
+            <p id="discoveryPrompt">Choose a highlighted country</p>
+            <div id="discoveryPlaces" class="discovery-places"></div>
+            <p id="discoveryNote" class="discovery-note" role="status"></p>
+          </section>
         </header>
       </div>
 
