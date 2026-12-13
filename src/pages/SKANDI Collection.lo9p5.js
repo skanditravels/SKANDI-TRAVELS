@@ -23,7 +23,7 @@ const currency = v=>CURRENCIES.includes(upper(v))?upper(v):"USD";
 const date = v=>{const s=text(v,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s?s:"";};
 const iata = v=>/^[A-Z]{3}$/.test(upper(v))?upper(v):"";
 const whole=(v,min,max)=>Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
-let catalog=[], items=[], revision=0, lastLanguage="", conciergeBusy=false;
+let catalog=[], items=[], revision=0, conciergeBusy=false;
 const geo=createDestinationContent(()=>catalog,()=>({}),LANGUAGES);
 
 function send(html,type,payload={},requestId=""){html.postMessage({source:PARENT,type,requestId,payload,timestamp:new Date().toISOString()});}
@@ -47,14 +47,14 @@ function project(item){
   const accommodationId=/^acc_[a-z0-9]+$/i.test(text(d.duffelAccommodationId||d.providerAccommodationId))?text(d.duffelAccommodationId||d.providerAccommodationId):"";
   const interests=[...arr(d.tags),...arr(d.goodFor),...arr(d.interests)].filter(v=>typeof v==="string").map(v=>text(v,80)).filter(Boolean).slice(0,30);
   return {...item,path:routeFor(item,record),country:country?.name||item.country||"",countryCode:country?.code||"",region:region?.name||"",city:city?.name||item.city||"",interests:[...new Set(interests)],destinationAirport,
-    canPlan:Boolean(destinationAirport&&item.tier==="SELECT"&&item.type==="destinations"||destinationAirport&&item.tier==="SELECT"&&item.type==="hotels"&&accommodationId),
+    canPlan:Boolean(destinationAirport&&item.tier==="SELECT"&&(item.type==="destinations"||item.type==="hotels"&&accommodationId)),
     canExplore:Boolean(routeFor(item,record))};
 }
 async function loadCollection(html,payload={},requestId=""){
   const token=++revision,language=lang(payload.language||payload.locale);
-  lastLanguage=language;send(html,"SIGNATURE_COLLECTION_LOADING",{language},requestId);
+  send(html,"SIGNATURE_COLLECTION_LOADING",{language},requestId);
   try{
-    const [result,geography]=await Promise.all([getPublicSkandiCollection({language,collectionPage:true}),getDestinationFlowCatalog({})]);
+    const [result,geography]=await Promise.all([getPublicSkandiCollection({language,collectionPage:true}),getDestinationFlowCatalog({}).catch(()=>null)]);
     if(token!==revision)return;
     if(result?.ok!==true)throw Error("COLLECTION_UNAVAILABLE");
     catalog=geography?.ok===true?arr(geography.records):[];
@@ -84,7 +84,7 @@ async function concierge(html,p,requestId){
   if(conciergeBusy)return;
   const name=text(p.name,200),email=text(p.email,254),destination=text(p.destination,200),details=text(p.details,2000),travelDate=date(p.travelDate),travelers=whole(p.travelers,1,30);
   const budget=whole(p.budget,0,10000000),method=["VIDEO","WRITTEN"].includes(p.method)?p.method:"WRITTEN";
-  const tier=TIERS.includes(upper(p.tier))?upper(p.tier):"EXCELSIOR";
+  const tier=upper(p.tier)==="SIGNATURE"?"SIGNATURE":"EXCELSIOR";
   const selected=items.find(x=>x.id===text(p.selectionId)&&x.tier===tier);
   if(!name||!/^\S+@\S+\.\S+$/.test(email)||!destination||!travelers||p.consent!==true||budget===null){send(html,"COLLECTION_CONCIERGE_ERROR",{code:"INVALID_REQUEST"},requestId);return;}
   conciergeBusy=true;
