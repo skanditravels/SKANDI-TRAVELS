@@ -1999,6 +1999,14 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   if(body.source==="TIQETS"&&body.operations?.bookingAvailable===true)throw Object.assign(new Error("TIQETS_RELEASE_NOT_ENABLED"),{publicMessage:"Native Tiqets booking is not enabled."});
   const changes=[];
   const catalog=prepareBundleCatalog(session,record,validated.catalog,snapshot.catalog,changes);
+  // Draft placements may be incomplete. An existing incomplete published
+  // placement can still be edited or hidden, but cannot be newly exposed or
+  // changed to an invalid Collection classification.
+  if(catalog?.catalogType==="SKANDI_COLLECTION"&&catalog.active!==false&&catalog.searchable===true&&record.status==="PUBLISHED"&&body.customer_visible===true&&!canonicalCollectionTier(catalog)){
+    const old=array(snapshot.catalog).map(normalizeCatalog).find(row=>row.catalogType==="SKANDI_COLLECTION"&&row.active!==false&&row.searchable===true);
+    const unchangedLegacy=previous?.status==="PUBLISHED"&&previous?.customer_visible===true&&old&&!canonicalCollectionTier(old)&&old.partnerTier===catalog.partnerTier;
+    if(!unchangedLegacy)throw Object.assign(new Error("INVENTORY_COLLECTION_TIER_REQUIRED"),{publicMessage:"Choose Select, Signature or Excelsior before publishing searchable Collection membership."});
+  }
   body.featured=catalog?.featured===true||catalog?.homepageFeatured===true;
   body.homepage_featured=catalog?.homepageFeatured===true;
   if(!isReference){
@@ -3824,6 +3832,11 @@ export async function getInventoryQualityCore(){
     if(legacy===current)return [];
     return [{...findings(record),issue:legacy&&!current?"No active catalog placement for the recorded property tier":"Property compatibility tier and active catalog placement differ",section:"MASTER",fieldPath:"catalog.partnerTier"}];
   });
+  for(const record of records){
+    const placement=catalogForRecord(catalog.filter(row=>row.active!==false),record);
+    if(placement?.catalogType==="SKANDI_COLLECTION"&&placement.searchable===true&&record.customerVisible&&record.status==="PUBLISHED"&&!canonicalCollectionTier(placement))
+      catalogMismatches.push({...findings(record),issue:"Published Collection membership requires Select, Signature or Excelsior. Excluded from the Collection storefront until reviewed.",section:"MASTER",fieldPath:"catalog.partnerTier"});
+  }
   const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"identity",fieldPath:"parentEntityId"}));
   const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10),fieldVerificationState(record,record.publication?.fieldVerification)).map(issue=>({...findings(record),...issue})));

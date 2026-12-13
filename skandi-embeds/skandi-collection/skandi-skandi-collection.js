@@ -1,661 +1,120 @@
 
 (function(){
-  const SOURCE="SKANDI_SIGNATURE_COLLECTION";
-  const PARENT="SKANDI_WIX_PARENT";
-  const $=id=>document.getElementById(id);
-
-  let DATA={items:[],collectionItems:[],partners:[],tiers:{},counts:{},settings:{}};
-  let loaded=false;
-  let activeTier="all";
-  let activeType="all";
-  let MASTER={brand:{},assets:{},routes:{}};
-  
-  // Live airport autocomplete is supplied by B-011 publicContent from travel_info_airports.
-  let DESTINATIONS = [];
-
-  /* DEFAULT CONTENT FOR DYNAMIC GRIDS */
-  const DEFAULT_VALUES = [
-    { index: "01 / Curated", symbol: "◇", title: "Chosen, not crowded.", text: "A focused selection helps you spend less time sorting through sameness and more time discovering places with genuine character." },
-    { index: "02 / Place", symbol: "⌖", title: "A stronger sense of place.", text: "The best stays do more than give you a room. They can shape how a city, coast or destination feels from the moment you arrive." },
-    { index: "03 / Character", symbol: "✦", title: "Worth remembering.", text: "Design, atmosphere, setting and personality matter. Collection is where those qualities are given room to lead the journey." },
-    { index: "04 / Journey", symbol: "→", title: "Part of the whole trip.", text: "Hotels, destinations and experiences can sit together in one curated view, making it easier to imagine the journey as a complete story." }
-  ];
-
-  const DEFAULT_EXPERIENCES = [
-    { index: "01", title: "When atmosphere matters.", text: "For journeys where design, setting and mood are part of what you are traveling for." },
-    { index: "02", title: "When the hotel is part of the plan.", text: "For stays you want to enjoy, return to and remember, rather than simply use as a base." },
-    { index: "03", title: "When you want a clearer edit.", text: "For moments when a strong shortlist feels better than scrolling through an endless catalogue." },
-    { index: "04", title: "When the trip should feel special.", text: "For the journeys you want to look forward to, talk about and remember long after you return." }
-  ];
-
-  function post(type,payload={}){
-    window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*");
-  }
-  function esc(v){
-    return String(v??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c]));
-  }
-  function toast(m){
-    const t=$("toast");
-    t.textContent=m;
-    t.style.display="block";
-    setTimeout(()=>t.style.display="none",2600);
-  }
-  function todayPlus(days){
-    const d=new Date();
-    d.setDate(d.getDate()+days);
-    return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10);
-  }
-  function safeAssetUrl(value){
-    try{const u=new URL(String(value||"").trim());return u.protocol==="https:"?u.href:""}catch(_){return""}
-  }
-
-  /* --- SEARCH BAR UI LOGIC --- */
-  
-  function setupAutocomplete(inputId, codeId, dropdownId, listId) {
-    const input = $(inputId);
-    const code = $(codeId);
-    const dropdown = $(dropdownId);
-    const list = $(listId);
-    
-    input.addEventListener('input', (e) => {
-      code.value = "";
-      const val = String(e.target.value || "").toLowerCase();
-      if (!val) { dropdown.classList.remove('active'); return; }
-      
-      const filtered = DESTINATIONS.filter(d => {
-        const name=String(d?.name||"").toLowerCase();
-        const airportName=String(d?.airportName||"").toLowerCase();
-        const airportCode=String(d?.code||"").toLowerCase();
-        const country=String(d?.country||"").toLowerCase();
-        return name.includes(val) || airportName.includes(val) || airportCode.includes(val) || country.includes(val);
-      });
-      
-      if (filtered.length) {
-        list.innerHTML = filtered.map(d => {
-          const airportCode=String(d?.code||"").toUpperCase();
-          const name=String(d?.name||d?.airportName||airportCode);
-          const country=String(d?.country||"");
-          return `
-          <div class="sk-dropdown-item" data-code="${esc(airportCode)}" data-name="${esc(name)}">
-            <div class="sk-dropdown-icon">${esc(airportCode.substring(0,1))}</div>
-            <div class="sk-dropdown-text">
-              <strong>${esc(name)} (${esc(airportCode)})</strong>
-              <span>${esc(country)}</span>
-            </div>
-          </div>`;
-        }).join("");
-        dropdown.classList.add('active');
-      } else {
-        dropdown.classList.remove('active');
-      }
-    });
-
-    list.addEventListener('click', (e) => {
-      const item = e.target.closest('.sk-dropdown-item');
-      if (item) {
-        input.value = item.dataset.name + " (" + item.dataset.code + ")";
-        code.value = item.dataset.code;
-        dropdown.classList.remove('active');
-      }
-    });
-    
-    document.addEventListener('click', (e) => {
-      if (!input.contains(e.target) && !dropdown.contains(e.target)) {
-        dropdown.classList.remove('active');
-      }
-    });
-  }
-  setupAutocomplete('originInput', 'originCode', 'originDropdown', 'originList');
-  setupAutocomplete('destInput', 'destCode', 'destDropdown', 'destList');
-
-  // Custom Date Range Picker Logic
-  let selStart = todayPlus(30);
-  let selEnd = todayPlus(37);
-  let viewingDate = new Date(selStart);
-  let pickingStart = true;
-  
-  function dateKey(date) {
-    const y=date.getFullYear();
-    const m=String(date.getMonth()+1).padStart(2,"0");
-    const d=String(date.getDate()).padStart(2,"0");
-    return `${y}-${m}-${d}`;
-  }
-
-  function formatDisplayDate(dateStr) {
-    if (!dateStr) return "";
-    const parts=String(dateStr).split("-").map(Number);
-    if(parts.length!==3||parts.some(v=>!Number.isFinite(v))) return "";
-    return new Date(parts[0],parts[1]-1,parts[2]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  }
-
-  function renderCalendar() {
-    const popup = $('calendarPopup');
-    const startM = new Date(viewingDate.getFullYear(), viewingDate.getMonth(), 1);
-    const endM = new Date(viewingDate.getFullYear(), viewingDate.getMonth() + 1, 1);
-    
-    let html = '';
-    [startM, endM].forEach((d, i) => {
-      const monthName = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      const firstDay = d.getDay();
-      
-      let grid = `<div class="sk-month"><div class="sk-month-header">
-        ${i===0 ? `<button class="sk-month-btn" id="calPrev">&larr;</button>` : `<div></div>`}
-        <span>${monthName}</span>
-        ${i===1 ? `<button class="sk-month-btn" id="calNext">&rarr;</button>` : `<div></div>`}
-      </div>
-      <div class="sk-days-header"><span>SU</span><span>MO</span><span>TU</span><span>WE</span><span>TH</span><span>FR</span><span>SA</span></div>
-      <div class="sk-days-grid">`;
-      
-      for(let j=0; j<firstDay; j++) grid += `<div class="sk-day empty"></div>`;
-      
-      for(let j=1; j<=daysInMonth; j++) {
-        const currentStr = dateKey(new Date(d.getFullYear(), d.getMonth(), j));
-        let classes = "sk-day";
-        if (currentStr === selStart) classes += " selected start";
-        if (currentStr === selEnd) classes += " selected end";
-        if (selStart && selEnd && currentStr > selStart && currentStr < selEnd) classes += " in-range";
-        
-        grid += `<div class="${classes}" data-date="${currentStr}">${j}</div>`;
-      }
-      grid += `</div></div>`;
-      html += grid;
-    });
-    
-    popup.innerHTML = html;
-    
-    $('displayStart').innerText = formatDisplayDate(selStart);
-    $('displayEnd').innerText = formatDisplayDate(selEnd);$('departureDate').value = selStart;
-    $('returnDate').value = selEnd;
-    
-    $('calPrev')?.addEventListener('click', (e) => { e.stopPropagation(); viewingDate.setMonth(viewingDate.getMonth()-1); renderCalendar(); });$('calNext')?.addEventListener('click', (e) => { e.stopPropagation(); viewingDate.setMonth(viewingDate.getMonth()+1); renderCalendar(); });
-    
-    popup.querySelectorAll('.sk-day:not(.empty)').forEach(btn => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const clicked = btn.dataset.date;
-        if (pickingStart || clicked < selStart) {
-          selStart = clicked;
-          selEnd = "";
-          pickingStart = false;
-        } else {
-          selEnd = clicked;
-          pickingStart = true;
-          $('calendarPopup').classList.remove('active');
-        }
-        renderCalendar();
-      });
-    });
-  }
-
-  $('datesField').addEventListener('click', (e) => {
-    if (!$('calendarPopup').contains(e.target)) {$('calendarPopup').classList.toggle('active');
-       renderCalendar();
-    }
-  });
-
-  document.addEventListener('click', (e) => {
-    if (!$('datesField').contains(e.target)) {$('calendarPopup').classList.remove('active');
-    }
-  });
-
-  /* --- DYNAMIC GRID RENDERING LOGIC --- */
-  
-  function renderValueCards() {
-    const host = $("valueGrid");
-    if (!host) return;
-    
-    // Fallback to default design if no payload provides valueCards
-    const cards = DATA.valueCards && DATA.valueCards.length ? DATA.valueCards : DEFAULT_VALUES;
-    
-    host.innerHTML = cards.map((c, i) => {
-      const bgImg = safeAssetUrl(c.imageUrl) ? `url('${esc(c.imageUrl)}')` : '';
-      const bgColor = c.bgColor ? esc(c.bgColor) : '';
-      const textColor = c.textColor ? esc(c.textColor) : '';
-      
-      let styleStr = '';
-      if(bgImg) styleStr += `background-image: ${bgImg}; `;
-      if(bgColor) {
-        styleStr += `background-color: ${bgColor}; `;
-        styleStr += `background-image: none; `; // Overrides default CSS gradient for specific cards
-      }
-      if(textColor) styleStr += `color: ${textColor}; `;
-      
-      const hasImageClass = bgImg ? 'has-image' : '';
-      
-      return `<article class="value-card fx-card reveal ${hasImageClass}" style="${styleStr}">
-        <div><div class="value-index" style="${textColor ? `color:${textColor}; opacity:0.8;` : ''}">${esc(c.index || `0${i+1} / Value`)}</div>
-        <div class="value-symbol" style="${textColor ? `color:${textColor}; opacity:0.9;` : ''}">${esc(c.symbol || '✦')}</div></div>
-        <div><h3 style="${textColor ? `color:${textColor};` : ''}">${esc(c.title)}</h3>
-        <p style="${textColor ? `color:${textColor}; opacity:0.9;` : ''}">${esc(c.text)}</p></div>
-      </article>`;
-    }).join('');
-    
-    enhanceDynamic(host);
-  }
-
-  function renderExperienceCards() {
-    const host = $("experienceList");
-    if (!host) return;
-    
-    // Fallback to default design if no payload provides experienceCards
-    const cards = DATA.experienceCards && DATA.experienceCards.length ? DATA.experienceCards : DEFAULT_EXPERIENCES;
-    
-    host.innerHTML = cards.map((c, i) => {
-      const bgImg = safeAssetUrl(c.imageUrl) ? `url('${esc(c.imageUrl)}')` : '';
-      const bgColor = c.bgColor ? esc(c.bgColor) : '';
-      const textColor = c.textColor ? esc(c.textColor) : '';
-      
-      let styleStr = '';
-      if(bgImg) styleStr += `background-image: ${bgImg}; `;
-      if(bgColor) {
-        styleStr += `background-color: ${bgColor}; `;
-        styleStr += `background-image: none; `; 
-      }
-      if(textColor) styleStr += `color: ${textColor}; `;
-      
-      const hasImageClass = bgImg ? 'has-image' : '';
-      
-      return `<article class="experience-item fx-card reveal ${hasImageClass}" style="${styleStr}">
-        <div class="experience-icon" style="${textColor ? `color:${textColor}; border-color:currentColor;` : ''}">${esc(c.index || `0${i+1}`)}</div>
-        <div><h4 style="${textColor ? `color:${textColor};` : ''}">${esc(c.title)}</h4>
-        <p style="${textColor ? `color:${textColor}; opacity:0.9;` : ''}">${esc(c.text)}</p></div>
-      </article>`;
-    }).join('');
-    
-    enhanceDynamic(host);
-  }
-
-
-  /* --- EXISTING RENDERING LOGIC --- */
-  
-  function applyCollectionLogo(value){
-    const logo=$("collectionLogo"),fallback=$("collectionLogoFallback"),url=safeAssetUrl(value);
-    if(!logo||!fallback)return;
-    if(!url){logo.hidden=true;fallback.hidden=false;return}
-    logo.onload=()=>{logo.hidden=false;fallback.hidden=true};
-    logo.onerror=()=>{logo.hidden=true;fallback.hidden=false};
-    logo.src=url;
-  }
-  function applyMasterPayload(payload={}){
-    MASTER={...MASTER,...payload,brand:payload.brand||MASTER.brand||{},routes:{...(MASTER.routes||{}),...(payload.routes||{})}};
-    applyCollectionLogo("[LEAVE_PLACEHOLDER]");
-    
-    // Accept injected Destinations from Master Payload if available
-    if(payload.destinations && Array.isArray(payload.destinations)) {
-      DESTINATIONS = payload.destinations;
-    }
-    renderCards();
-  }
-  function bindPathActions(root=document){
-    root.querySelectorAll?.("[data-path]").forEach(btn=>{
-      if(btn.dataset.boundPath==="1")return;
-      btn.dataset.boundPath="1";
-      btn.addEventListener("click",()=>post("COLLECTION_NAVIGATE",{path:btn.dataset.path}));
-    });
-  }
-  function itemLocation(item){return [item?.city,item?.country].filter(Boolean).join(", ")}
-  function itemImage(item){return safeAssetUrl(item?.imageUrl||item?.heroImageUrl||item?.image||"")}
-  function countType(type){return (DATA.items||[]).filter(item=>item.type===type).length}
-  function renderHeroMetrics(){
-    const host=$("heroMetrics");if(!host)return;
-    const experienceCount=["tours","activities","tickets","transfers"].reduce((n,type)=>n+countType(type),0);
-    const metrics=[[(DATA.items||[]).length,"Selections"],[countType("destinations"),"Destinations"],[countType("hotels"),"Hotels"],[experienceCount,"Experiences"]];
-    host.innerHTML=metrics.map(([value,label])=>`<div class="hero-metric"><strong>${esc(value||"—")}</strong><span>${esc(label)}</span></div>`).join("");
-  }
-  function spotlightItems(){
-    const priority={hotels:1,destinations:2,tours:3,activities:4,transfers:5,airlines:6,airports:7,partners:8};
-    return (DATA.items||[]).slice().sort((a,b)=>(priority[a.type]||99)-(priority[b.type]||99)).filter(item=>item.title).slice(0,4);
-  }
-  function renderSpotlight(){
-    const host=$("spotlightGrid");if(!host)return;
-    const items=spotlightItems();
-    if(!loaded){host.innerHTML=`<div class="spotlight-empty">Loading the Collection edit…</div>`;return}
-    if(!items.length){host.innerHTML=`<div class="spotlight-empty">The Collection edit is being refreshed. Browse the portfolio below for currently published selections.</div>`;return}
-    host.innerHTML=items.map(item=>{
-      const image=itemImage(item),location=itemLocation(item),path=item.path?`data-path="${esc(item.path)}"`:"",tier=tierLabel(itemTier(item));
-      return `<article class="spotlight-card fx-card reveal" ${path} tabindex="${item.path?"0":"-1"}">
-        <div class="spotlight-image"${image?` style="background-image:url('${esc(image)}')"`:""}></div>
-        <div class="spotlight-copy"><div class="spotlight-kicker">${esc([tier,item.typeLabel||typeLabel(item.type)].filter(Boolean).join(" · "))}</div><h3>${esc(item.title)}</h3><p>${esc(item.summary||location||"Selected by SKANDI.")}</p></div>
-      </article>`;
-    }).join("");
-    host.querySelectorAll("[data-path]").forEach(card=>{
-      card.addEventListener("click",()=>post("COLLECTION_NAVIGATE",{path:card.dataset.path}));
-      card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();post("COLLECTION_NAVIGATE",{path:card.dataset.path})}});
-    });
-    enhanceDynamic(host);
-  }
-  function storyItems(){
-    const all=(DATA.items||[]).filter(item=>item&&item.title);
-    const featured=new Set(spotlightItems().map(item=>String(item.id||item.code||item.path||item.title)));
-    const rest=all.filter(item=>!featured.has(String(item.id||item.code||item.path||item.title)));
-    return (rest.length?rest:all).slice(0,8);
-  }
-  function renderStories(){
-    const host=$("storyRail");
-    if(!host)return;
-    if(!loaded){host.innerHTML=`<div class="story-empty">Loading more from the Collection…</div>`;return}
-    const items=storyItems();
-    if(!items.length){host.innerHTML=`<div class="story-empty">More Collection stories will appear here as new selections are published.</div>`;return}
-    host.innerHTML=items.map(item=>{
-      const image=itemImage(item),location=itemLocation(item),tier=tierLabel(itemTier(item));
-      const path=item.path?`data-path="${esc(item.path)}"`:"";
-      return `<article class="story-card fx-card reveal" ${path} tabindex="${item.path?"0":"-1"}">
-        <div class="story-image"${image?` style="background-image:url('${esc(image)}')"`:""}></div>
-        <div class="story-content">
-          <div class="story-label">${esc([tier,item.typeLabel||typeLabel(item.type),location].filter(Boolean).join(" · "))}</div>
-          <h3>${esc(item.title)}</h3>
-          <p>${esc(item.summary||"Part of the current SKANDI Collection edit.")}</p>
-          ${item.path?`<span class="story-arrow">Explore the selection</span>`:""}
-        </div>
-      </article>`;
-    }).join("");
-    host.querySelectorAll("[data-path]").forEach(card=>{
-      card.addEventListener("click",()=>post("COLLECTION_NAVIGATE",{path:card.dataset.path}));
-      card.addEventListener("keydown",event=>{
-        if(event.key==="Enter"||event.key===" "){event.preventDefault();post("COLLECTION_NAVIGATE",{path:card.dataset.path})}
-      });
-    });
-    enhanceDynamic(host);
-  }
-  function initialTier(){
-    try{
-      const tier=new URLSearchParams(location.search).get("tier");
-      const normalized=String(tier||"").toUpperCase();
-      return ["SELECT","SIGNATURE","EXCELSIOR","PARTNER"].includes(normalized)?normalized.toLowerCase():"all";
-    }catch(_){return"all"}
-  }
-  function typeLabel(type){
-    return ({
-      all:"All",
-      destinations:"Destinations",
-      hotels:"Hotels",
-      tours:"Tours & Activities",
-      airlines:"Airlines",
-      airports:"Airports",
-      packages:"Packages",
-      transfers:"Transfers",
-      "car-rental":"Car Rental",
-      partners:"SKANDI Partners"
-    })[type]||type||"Selected";
-  }
-  function tierLabel(tier){
-    return ({
-      SELECT:"Select",
-      SIGNATURE:"Signature",
-      EXCELSIOR:"Excelsior",
-      PARTNER:"SKANDI Partners"
-    })[tier]||tier||"Collection";
-  }
-  function itemTier(item){
-    if(item.catalogType==="SKANDI_PARTNER" && !item.tier) return "PARTNER";
-    return String(item.tier||"").toUpperCase();
-  }
-  function visibleItems(){
-    return (DATA.items||[]).filter(item=>{
-      const tier=itemTier(item);
-      const tierOk=activeTier==="all" || tier===activeTier.toUpperCase();
-      const typeOk=activeType==="all" ||
-        (activeType==="partners" ? item.catalogType==="SKANDI_PARTNER" : item.type===activeType);
-      return tierOk && typeOk;
-    });
-  }
-  function renderTierTabs(){
-    const items=DATA.items||[];
-    const present=new Set(items.map(item=>itemTier(item)).filter(Boolean));
-    const defs=[{key:"all",label:"All"}];
-    ["SELECT","SIGNATURE","EXCELSIOR","PARTNER"].forEach(tier=>{
-      if(present.has(tier)) defs.push({key:tier.toLowerCase(),label:tierLabel(tier)});
-    });
-
-    $("tierTabs").innerHTML=defs.map(x=>`<button class="tab ${activeTier===x.key?"active":""}" type="button" data-tier="${x.key}">${esc(x.label)}</button>`).join("");
-  }
-  function renderTypeTabs(){
-    const items=DATA.items||[];
-    const present=[...new Set(items.map(x=>x.type).filter(Boolean))];
-    if(items.some(x=>x.catalogType==="SKANDI_PARTNER")) present.push("partners");
-    const defs=[{key:"all",label:"All types"},...present.filter((x,i,a)=>a.indexOf(x)===i).map(key=>({key,label:typeLabel(key)}))];
-    $("tabs").innerHTML=defs.map(x=>`<button class="tab ${activeType===x.key?"active":""}" type="button" data-type="${esc(x.key)}">${esc(x.label)}</button>`).join("");
-  }
-  function tierBadgeMarkup(tier){
-    const key={
-      SELECT:"collectionSelectBadge",
-      SIGNATURE:"collectionSignatureBadge",
-      EXCELSIOR:"collectionExcelsiorBadgeGold"
-    }[String(tier||"").toUpperCase()];
-    const badges=MASTER?.brand?.assets?.badges||MASTER?.assets?.badges||{};
-    const label=tierLabel(tier);
-    const url=key?safeAssetUrl(badges[key]):"";
-    if(!url)return `<span class="tier-tag ${esc(String(tier||"").toLowerCase())}" data-master-logo="[LEAVE_PLACEHOLDER]">${esc(label)}</span>`;
-    return `<img class="collection-tier-badge" src="${esc(url)}" alt="${esc(label)}" title="${esc(label)}" loading="eager" decoding="async">`;
-  }
-  function card(item){
-    const tier=itemTier(item),tierClass=tier.toLowerCase(),image=itemImage(item),title=String(item.title||"SKANDI Collection").trim();
-    const initials=title.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-    const thumbBadge=image&&["SELECT","SIGNATURE","EXCELSIOR"].includes(tier)?`<span class="collection-thumbnail-badge">${tierBadgeMarkup(tier)}</span>`:"";
-    const visual=image?`<div class="thumb" style="background-image:url('${esc(image)}')">${thumbBadge}</div>`:`<div class="thumb"><div class="thumb-fallback"><span>${esc(initials||"SK")}</span></div></div>`;
-    const location=itemLocation(item),meta=[location,item.code,item.collectionLabel].filter(Boolean).join(" · ");
-    const action=item.path?`<div class="card-actions"><button class="btn secondary" type="button" data-path="${esc(item.path)}">Explore ${esc(item.typeLabel||"selection")} <span class="icon-arrow">→</span></button></div>`:"";
-    return `<article class="card fx-card reveal">${visual}<div class="card-body"><div class="tier-line">${thumbBadge?"":tierBadgeMarkup(tier)}<span class="tag">${esc(item.typeLabel||item.type||"Selected")}</span></div><h3>${esc(title)}</h3><p>${esc(item.summary||"Selected by SKANDI.")}</p><div class="meta"><span class="live-dot"></span>${esc(meta||"Part of the SKANDI Collection")}</div>${action}</div></article>`;
-  }
-  function renderCards(){
-    const status=$("collectionStatus");
-    if(!loaded){
-      status.classList.remove("hidden");
-      status.textContent="Loading the SKANDI Collection…";
-      $("cards").innerHTML="";
-      return;
-    }
-
-    const items=visibleItems();
-    if(!items.length){
-      status.classList.remove("hidden");
-      status.textContent=(DATA.items||[]).length
-        ?"No Collection selections match these filters."
-        :"The Collection is being refreshed. Please check again shortly.";
-      $("cards").innerHTML="";
-      return;
-    }
-
-    status.classList.add("hidden");
-    $("cards").innerHTML=items.map(card).join("");
-    bindPathActions($("cards"));
-    enhanceDynamic($("cards"));
-  }
-  function render(){
-    const heroImage=safeAssetUrl(DATA.settings?.heroImageUrl);
-    if(heroImage){
-      $("hero").style.setProperty("--hero-image",`url("${heroImage}")`);
-    }else{
-      $("hero").style.removeProperty("--hero-image");
-    }
-    renderTierTabs();
-    renderTypeTabs();
-    renderValueCards();
-    renderExperienceCards();
-    renderCards();
-    renderHeroMetrics();
-    renderSpotlight();
-    renderStories();
-    syncFilterControls();
-  }
-  function values(){
-    return{
-      origin:$("originCode").value,
-      destination:$("destCode").value,
-      departureDate:$("departureDate").value,
-      returnDate:$("returnDate").value,
-      adults:Number($("adults").value||2)
-    };
-  }
-  function validate(v){
-    if(!v.origin||!v.destination)return"Enter origin and destination airport codes.";
-    if(!v.departureDate)return"Select departure date.";
-    if(v.returnDate&&v.returnDate<v.departureDate)return"Return date must be after departure date.";
-    return"";
-  }
-  function search(){
-    const v=values();
-    const err=validate(v);
-    if(err){toast(err);return}
-    $("searchStatus").textContent="Searching Collection journey options…";
-    $("offers").innerHTML="";
-    post("SIGNATURE_PACKAGE_SEARCH",v);
-  }
-  function renderOffers(items,meta){
-    $("searchStatus").textContent=meta?.message||`${items.length} offers loaded`;
-    if(!items.length){
-      $("offers").innerHTML=`<div class="notice">No Collection journey options matched this search. Try different dates or airports.</div>`;
-      return;
-    }
-    $("offers").innerHTML=items.map(o=>`<article class="offer">
-      <div>
-        <h3>${esc(o.title||"SKANDI Collection option")}</h3>
-        <p class="copy">${esc(o.route||"")} ${o.carriers?`· ${esc(o.carriers)}`:""} ${o.duration?`· ${esc(o.duration)}`:""}</p>
-        <div class="meta">${esc(o.segmentsLabel||"")}</div>
-      </div>
-      <div class="price">${esc(o.currency||"")} ${esc(o.total||"")}</div>
-    </article>`).join("");
-  }
-
-  function syncFilterControls(){
-    const mirror=$("collectionFilterMirror"),main=$("collectionFilter");
-    if(mirror&&main){
-      const value=[...mirror.options].some(o=>o.value===activeType)?activeType:"all";
-      mirror.value=value;main.value=value;
-    }
-  }
-  const MOTION_REDUCED=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
-  const FINE_POINTER=window.matchMedia?.("(pointer:fine)")?.matches===true;
-  let revealObserver=null;
-  if(!MOTION_REDUCED&&"IntersectionObserver" in window){
-    revealObserver=new IntersectionObserver(entries=>{
-      entries.forEach(entry=>{if(!entry.isIntersecting)return;entry.target.classList.add("visible");revealObserver.unobserve(entry.target)})
-    },{threshold:.10,rootMargin:"0px 0px -6% 0px"});
-  }
-  function enhanceDynamic(root=document){
-    const nodes=[];
-    if(root?.nodeType===1&&root.matches?.(".reveal"))nodes.push(root);
-    root.querySelectorAll?.(".reveal").forEach(node=>nodes.push(node));
-    nodes.forEach(node=>{
-      if(node.dataset.revealBound==="1")return;
-      node.dataset.revealBound="1";
-      if(revealObserver)revealObserver.observe(node);else node.classList.add("visible");
-    });
-  }
-  enhanceDynamic(document);
-  const dynamicObserver=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)enhanceDynamic(node)})));
-  dynamicObserver.observe(document.body,{childList:true,subtree:true});
-  const progressBar=$("luxuryProgressBar");
-  function updateLuxuryProgress(){
-    if(!progressBar)return;
-    const max=Math.max(1,document.documentElement.scrollHeight-window.innerHeight);
-    const value=Math.min(1,Math.max(0,window.scrollY/max));
-    progressBar.style.width=`${(value*100).toFixed(2)}%`;
-  }
-  updateLuxuryProgress();
-  window.addEventListener("scroll",updateLuxuryProgress,{passive:true});
-  window.addEventListener("resize",updateLuxuryProgress,{passive:true});
-  if(!MOTION_REDUCED&&FINE_POINTER){
-let activeCard=null;
-    document.addEventListener("pointermove",event=>{
-      const card=event.target.closest?.(".fx-card");
-      if(activeCard&&activeCard!==card){activeCard.style.transform="";activeCard.style.removeProperty("--fx-x");activeCard.style.removeProperty("--fx-y")}
-      activeCard=card||null;if(!card)return;
-      const rect=card.getBoundingClientRect();if(!rect.width||!rect.height)return;
-      const x=((event.clientX-rect.left)/rect.width)*100,y=((event.clientY-rect.top)/rect.height)*100,ry=(x-50)*.024,rx=(50-y)*.020;
-      card.style.setProperty("--fx-x",`${x.toFixed(1)}%`);card.style.setProperty("--fx-y",`${y.toFixed(1)}%`);
-      card.style.transform=`perspective(1050px) translateY(-5px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
-    },{passive:true});
-    document.addEventListener("pointerout",event=>{
-      const card=event.target.closest?.(".fx-card");if(!card||card.contains(event.relatedTarget))return;
-      card.style.transform="";card.style.removeProperty("--fx-x");card.style.removeProperty("--fx-y");if(activeCard===card)activeCard=null;
-    },{passive:true});
-  }
-
-  document.addEventListener("click",e=>{
-    const tier=e.target.closest("[data-tier]");
-    if(tier){
-      activeTier=tier.dataset.tier||"all";
-      renderTierTabs();
-      renderCards();
-      return;
-    }
-    const type=e.target.closest("[data-type]");
-    if(type){
-      activeType=type.dataset.type||"all";
-      $("collectionFilter").value=[...$("collectionFilter").options].some(o=>o.value===activeType)?activeType:"all";
-      renderTypeTabs();
-      renderCards();
-      syncFilterControls();
-    }
-  });
-
-  $("collectionFilter").onchange=e=>{
-    activeType=e.target.value||"all";
-    renderTypeTabs();renderCards();syncFilterControls();
-  };
-  $("collectionFilterMirror").onchange=e=>{
-    activeType=e.target.value||"all";
-    renderTypeTabs();renderCards();syncFilterControls();
-    $("collectionDirectory").scrollIntoView({behavior:MOTION_REDUCED?"auto":"smooth",block:"start"});
-  };
-  $("heroExploreBtn").onclick=()=>$("collectionSpotlight").scrollIntoView({behavior:MOTION_REDUCED?"auto":"smooth",block:"start"});
-  $("heroSearchBtn").onclick=()=>$("collectionSearch").scrollIntoView({behavior:MOTION_REDUCED?"auto":"smooth",block:"start"});
-  $("journeySearchBtn").onclick=()=>$("collectionSearch").scrollIntoView({behavior:MOTION_REDUCED?"auto":"smooth",block:"start"});
-  $("finalSearchBtn").onclick=()=>$("collectionSearch").scrollIntoView({behavior:MOTION_REDUCED?"auto":"smooth",block:"start"});
-  $("storyPrev").onclick=()=>$("storyRail").scrollBy({left:-Math.max(320,$("storyRail").clientWidth*.72),behavior:MOTION_REDUCED?"auto":"smooth"});
-  $("storyNext").onclick=()=>$("storyRail").scrollBy({left:Math.max(320,$("storyRail").clientWidth*.72),behavior:MOTION_REDUCED?"auto":"smooth"});
-  $("searchBtn").onclick=search;
-
-  window.addEventListener("message",e=>{
-    let m=e.data;
-    if(typeof m==="string"){try{m=JSON.parse(m)}catch(_){return}}
-    if(!m||typeof m!=="object")return;
-    if(m.source&&m.source!==PARENT)return;
-    const p=m.payload||{};
-
-    if(m.type==="SKANDI_MASTER_CONFIG"){
-      applyMasterPayload(p);
-      return;
-    }
-    if(m.type==="SKANDI_MASTER_ASSETS"){
-      applyMasterPayload({assets:p});
-      return;
-    }
-
-    if(m.type==="SIGNATURE_COLLECTION_LOADING"){
-      loaded=false;renderCards();renderSpotlight();renderStories();return;
-    }
-    if(m.type==="SIGNATURE_COLLECTION_DATA"){
-      DATA={...DATA,...p,items:Array.isArray(p.items)?p.items:[]};
-      DESTINATIONS=Array.isArray(p.destinations)?p.destinations.filter(item=>item&&item.code&&item.name):[];
-      loaded=true;
-      render();
-      return;
-    }
-    if(m.type==="SIGNATURE_PACKAGE_RESULTS"){
-      renderOffers(p.items||[],p.meta||{});
-      return;
-    }
-    if(m.type==="SIGNATURE_COLLECTION_ERROR"){
-      loaded=true;
-      DATA={...DATA,items:[]};
-      const status=$("collectionStatus");
-      status.classList.remove("hidden");
-      status.textContent=p.message||"The SKANDI Collection is temporarily unavailable.";
-      $("cards").innerHTML="";
-      renderHeroMetrics();renderSpotlight();renderStories();
-      toast(p.message||"The SKANDI Collection is temporarily unavailable.");
-    }
-  });
-
-  activeTier=initialTier();
-  renderCalendar(); 
-  render();
-  syncFilterControls();
-  post("MASTER_CONFIG_REQUEST",{context:"skandi-collection"});
-  post("MASTER_ASSETS_REQUEST",{context:"skandi-collection"});
-  post("SIGNATURE_COLLECTION_READY",{language:"EN"});
-  window.addEventListener("pagehide",()=>{dynamicObserver.disconnect();revealObserver?.disconnect?.();window.removeEventListener("scroll",updateLuxuryProgress);window.removeEventListener("resize",updateLuxuryProgress)},{once:true});
+"use strict";
+const SOURCE="SKANDI_SIGNATURE_COLLECTION",PARENT="SKANDI_WIX_PARENT",$=id=>document.getElementById(id),TIERS=["SELECT","SIGNATURE","EXCELSIOR"],LANGS=["EN","SV","NO","DA","FI"],CURRENCIES=["USD","SEK","NOK","DKK","EUR"];
+const labels={
+discover:["Discover the Collection","Upptäck Collection","Oppdag Collection","Oplev Collection","Tutustu Collectioniin"],
+consultation:["Request a consultation","Boka en rådgivning","Be om rådgivning","Anmod om rådgivning","Pyydä matkaneuvontaa"],
+art:["The art of travelling well","Konsten att resa väl","Kunsten å reise godt","Kunsten at rejse godt","Hyvin matkustamisen taito"],
+exploreSelect:["Explore Select","Upptäck Select","Oppdag Select","Oplev Select","Tutustu Selectiin"],
+exploreSignature:["Explore Signature","Upptäck Signature","Oppdag Signature","Oplev Signature","Tutustu Signatureen"],
+exploreExcelsior:["Explore Excelsior","Upptäck Excelsior","Oppdag Excelsior","Oplev Excelsior","Tutustu Excelsioriin"],
+levels:["Travel service levels","Servicenivåer","Servicenivåer","Serviceniveauer","Matkapalvelutasot"],
+compare:["Compare the Collections","Jämför Collection","Sammenlign Collection","Sammenlign Collection","Vertaa Collection-tasoja"],
+service:["Service","Service","Service","Service","Palvelu"],
+conditions:["Inclusions depend on the specific holiday, destination and confirmed service availability. Collection membership is not a booking confirmation.","Vad som ingår beror på resan, resmålet och bekräftad tillgänglighet. Collection-tillhörighet är ingen bokningsbekräftelse.","Innhold avhenger av reisen, reisemålet og bekreftet tilgjengelighet. Collection-tilhørighet er ingen bestillingsbekreftelse.","Inkluderede ydelser afhænger af rejsen, destinationen og bekræftet tilgængelighed. Collection-tilhørsforhold er ikke en bookingbekræftelse.","Sisältö riippuu matkasta, kohteesta ja vahvistetusta saatavuudesta. Collection-jäsenyys ei ole varausvahvistus."],
+featured:["Featured from the Collection","Utvalt ur Collection","Utvalgt fra Collection","Udvalgt fra Collection","Poimintoja Collectionista"],
+portfolio:["The Collection portfolio","Collection-portföljen","Collection-porteføljen","Collection-porteføljen","Collection-valikoima"],
+search:["Search the Collection","Sök i Collection","Søk i Collection","Søg i Collection","Hae Collectionista"],
+level:["Collection","Collection","Collection","Collection","Collection"],
+country:["Country","Land","Land","Land","Maa"],region:["Region","Region","Region","Region","Alue"],category:["Category","Kategori","Kategori","Kategori","Luokka"],interest:["Interest","Intresse","Interesse","Interesse","Kiinnostus"],
+clear:["Clear filters","Rensa filter","Nullstill filtre","Nulstil filtre","Tyhjennä suodattimet"],retry:["Retry","Försök igen","Prøv igjen","Prøv igen","Yritä uudelleen"],more:["Show more","Visa fler","Vis flere","Vis flere","Näytä lisää"],
+stays:["Selected stays","Utvalda boenden","Utvalgte opphold","Udvalgte ophold","Valitut majoitukset"],moments:["Moments worth remembering","Minnen för livet","Minner for livet","Minder for livet","Unohtumattomia hetkiä"],
+planTitle:["Plan a Flight + Hotel journey","Planera flyg + hotell","Planlegg fly + hotell","Planlæg fly + hotel","Suunnittele lento + hotelli"],
+planNotice:["Live search opens in SKANDI Booking. Destination searches may include hotels outside the Collection; a selected hotel is retained where its provider mapping is verified.","Sökningen öppnas i SKANDI Booking. Resmålssökningar kan innehålla hotell utanför Collection; ett valt hotell behålls när leverantörskopplingen är verifierad.","Søket åpnes i SKANDI Booking. Reisemålssøk kan inkludere hoteller utenfor Collection; valgt hotell beholdes når leverandørkoblingen er verifisert.","Søgningen åbner i SKANDI Booking. Destinationssøgninger kan omfatte hoteller uden for Collection; et valgt hotel bevares, når leverandørkoblingen er verificeret.","Haku avautuu SKANDI Bookingissa. Kohdehaku voi sisältää muita hotelleja; valittu hotelli säilyy, kun palveluntarjoajan kytkentä on vahvistettu."],
+selection:["Selected destination or hotel","Valt resmål eller hotell","Valgt reisemål eller hotell","Valgt destination eller hotel","Valittu kohde tai hotelli"],origin:["Departure airport (IATA)","Avreseflygplats (IATA)","Avreiseflyplass (IATA)","Afrejselufthavn (IATA)","Lähtölentoasema (IATA)"],depart:["Departure","Avresa","Avreise","Afrejse","Lähtö"],return:["Return","Hemresa","Hjemreise","Hjemrejse","Paluu"],adults:["Adults","Vuxna","Voksne","Voksne","Aikuiset"],rooms:["Rooms","Rum","Rom","Værelser","Huoneet"],children:["Children","Barn","Barn","Børn","Lapset"],age:["Child age","Barnets ålder","Barnets alder","Barnets alder","Lapsen ikä"],
+searchLive:["Search live travel options","Sök aktuella resor","Søk etter reiser","Søg aktuelle rejser","Hae saatavilla olevia matkoja"],
+concierge:["Excelsior Concierge","Excelsior Concierge","Excelsior Concierge","Excelsior Concierge","Excelsior Concierge"],
+destination:["Destination or region","Resmål eller region","Reisemål eller region","Destination eller region","Kohde tai alue"],travelDate:["Preferred travel date","Önskat resedatum","Ønsket reisedato","Ønsket rejsedato","Toivottu matkapäivä"],travelers:["Travelers","Resenärer","Reisende","Rejsende","Matkustajat"],budget:["Estimated total budget (0 = undecided)","Total budget (0 = ej bestämd)","Totalbudsjett (0 = uavklart)","Samlet budget (0 = uafklaret)","Kokonaisbudjetti (0 = avoin)"],contactMethod:["Preferred contact","Önskad kontakt","Ønsket kontakt","Ønsket kontakt","Yhteydenottotapa"],video:["Video consultation","Videomöte","Videomøte","Videomøde","Videotapaaminen"],written:["Written correspondence","Skriftlig kontakt","Skriftlig kontakt","Skriftlig kontakt","Kirjallinen yhteydenotto"],details:["Preferences and additional details","Önskemål och övriga uppgifter","Ønsker og øvrige opplysninger","Ønsker og øvrige oplysninger","Toiveet ja lisätiedot"],name:["Full name","Fullständigt namn","Fullt navn","Fulde navn","Koko nimi"],email:["Email","E-post","E-post","E-mail","Sähköposti"],consent:["I agree that SKANDI may contact me about this request.","Jag godkänner att SKANDI kontaktar mig om förfrågan.","Jeg godtar at SKANDI kontakter meg om forespørselen.","Jeg accepterer, at SKANDI kontakter mig om forespørgslen.","Hyväksyn, että SKANDI ottaa yhteyttä tästä pyynnöstä."],requestNotice:["A request is not a confirmed booking or appointment. No payment is taken.","En förfrågan är ingen bekräftad bokning eller mötestid. Ingen betalning tas ut.","En forespørsel er ingen bekreftet bestilling eller avtale. Ingen betaling trekkes.","En forespørgsel er ikke en bekræftet booking eller aftale. Der opkræves ingen betaling.","Pyyntö ei ole vahvistettu varaus tai tapaaminen. Maksua ei peritä."],sendRequest:["Send consultation request","Skicka förfrågan","Send forespørsel","Send forespørgsel","Lähetä neuvontapyyntö"],
+standard:["Selected, not simply listed","Utvalt med omsorg","Utvalgt med omtanke","Udvalgt med omtanke","Huolella valittu"],about:["About SKANDI and our partners","Om SKANDI och våra partner","Om SKANDI og våre partnere","Om SKANDI og vores partnere","Tietoa SKANDIsta ja kumppaneista"],readVoy:["Read VOY","Läs VOY","Les VOY","Læs VOY","Lue VOY"],
+all:["All","Alla","Alle","Alle","Kaikki"],destinations:["Destinations","Resmål","Reisemål","Destinationer","Kohteet"],hotels:["Hotels","Hotell","Hoteller","Hoteller","Hotellit"],tours:["Experiences","Upplevelser","Opplevelser","Oplevelser","Elämykset"],packages:["Holidays","Resor","Reiser","Rejser","Lomat"],transfers:["Transfers","Transfer","Transport","Transfer","Kuljetukset"],"car-rental":["Car rental","Hyrbil","Leiebil","Biludlejning","Autonvuokraus"],explore:["Explore","Upptäck","Oppdag","Oplev","Tutustu"],checkRates:["Check rooms & rates","Se rum och priser","Se rom og priser","Se værelser og priser","Katso huoneet ja hinnat"],checkAvailability:["View experience","Se upplevelsen","Se opplevelsen","Se oplevelsen","Katso elämys"],arrangeTransfer:["View transfer service","Se transfer","Se transport","Se transfer","Katso kuljetus"],plan:["Plan journey","Planera resan","Planlegg reisen","Planlæg rejsen","Suunnittele matka"],enquire:["Enquire about this journey","Fråga om resan","Spør om reisen","Spørg om rejsen","Kysy matkasta"],unavailable:["Details temporarily unavailable","Information tillfälligt otillgänglig","Informasjon midlertidig utilgjengelig","Information midlertidigt utilgængelig","Tiedot tilapäisesti poissa käytöstä"],loading:["Loading the Collection…","Laddar Collection…","Laster Collection…","Indlæser Collection…","Ladataan Collectionia…"],error:["The Collection could not be loaded. Please retry.","Collection kunde inte laddas. Försök igen.","Collection kunne ikke lastes. Prøv igjen.","Collection kunne ikke indlæses. Prøv igen.","Collectionia ei voitu ladata. Yritä uudelleen."],empty:["No published selections match these filters.","Inga publicerade val matchar filtren.","Ingen publiserte valg samsvarer med filtrene.","Ingen offentliggjorte valg matcher filtrene.","Julkaistut valinnat eivät vastaa suodattimia."],results:["selections","val","valg","valg","valintaa"],opening:["Opening SKANDI Booking…","Öppnar SKANDI Booking…","Åpner SKANDI Booking…","Åbner SKANDI Booking…","Avataan SKANDI Booking…"],invalidSearch:["Check the airport, dates and travelers, or refresh the Collection.","Kontrollera flygplats, datum och resenärer, eller uppdatera Collection.","Kontroller flyplass, datoer og reisende, eller oppdater Collection.","Kontrollér lufthavn, datoer og rejsende, eller opdater Collection.","Tarkista lentoasema, päivät ja matkustajat tai päivitä Collection."],sending:["Sending your request…","Skickar förfrågan…","Sender forespørselen…","Sender forespørgslen…","Lähetetään pyyntöä…"],received:["Request received. Reference:","Förfrågan mottagen. Referens:","Forespørsel mottatt. Referanse:","Forespørgsel modtaget. Reference:","Pyyntö vastaanotettu. Viite:"],notConfirmed:["We could not confirm receipt. Contact SKANDI Support before sending again.","Mottagandet kunde inte bekräftas. Kontakta SKANDI Support innan du skickar igen.","Mottak kunne ikke bekreftes. Kontakt SKANDI Support før du sender på nytt.","Modtagelsen kunne ikke bekræftes. Kontakt SKANDI Support før du sender igen.","Vastaanottoa ei voitu vahvistaa. Ota yhteyttä SKANDI-tukeen ennen uutta lähetystä."],invalidRequest:["Check your contact details and request.","Kontrollera kontaktuppgifter och förfrågan.","Kontroller kontaktopplysninger og forespørsel.","Kontrollér kontaktoplysninger og forespørgsel.","Tarkista yhteystiedot ja pyyntö."],
+curated:["Curated destinations","Utvalda resmål","Utvalgte reisemål","Udvalgte destinationer","Valitut kohteet"],selectedHotels:["Selected hotels","Utvalda hotell","Utvalgte hoteller","Udvalgte hoteller","Valitut hotellit"],online:["Online booking","Onlinebokning","Nettbestilling","Onlinebooking","Verkkovaraus"],meet:["Airport meet & greet","Mottagande på flygplatsen","Mottak på flyplassen","Modtagelse i lufthavnen","Vastaanotto lentoasemalla"],transfersService:["Airport transfers","Flygplatstransfer","Flyplasstransport","Lufthavnstransfer","Lentoasemakuljetukset"],representative:["Destination service","Service på resmålet","Service på reisemålet","Service på destinationen","Kohdepalvelu"],guided:["Guided experiences","Guidade upplevelser","Guidede opplevelser","Guidede oplevelser","Opastetut elämykset"],lounge:["Fast track & lounge","Fast track och lounge","Fast track og lounge","Fast track og lounge","Fast track ja lounge"],itinerary:["Itinerary","Reseplan","Reiseplan","Rejseplan","Matkasuunnitelma"],yes:["Yes","Ja","Ja","Ja","Kyllä"],optional:["Optional","Tillval","Valgfritt","Tilvalg","Valinnainen"],selected:["Selected holidays*","Utvalda resor*","Utvalgte reiser*","Udvalgte rejser*","Valitut matkat*"],coach:["Organized coach*","Organiserad buss*","Organisert buss*","Organiseret bus*","Järjestetty bussi*"],private:["Private vehicle*","Privat bil*","Privat bil*","Privat bil*","Yksityisauto*"],coordinator:["Personal coordinator*","Personlig koordinator*","Personlig koordinator*","Personlig koordinator*","Henkilökohtainen koordinaattori*"],where:["Where available","Där det är möjligt","Der det er mulig","Hvor det er muligt","Saatavuuden mukaan"],self:["Self-planned","Egen planering","Egen planlegging","Egen planlægning","Itse suunniteltu"],curatedPlan:["Curated","Kurerad","Kurert","Kurateret","Kuratoitu"],tailored:["Tailor-made","Skräddarsydd","Skreddersydd","Skræddersyet","Räätälöity"]
+};
+const copy={
+"collection-hero-kicker":["Three ways to experience the world","Tre sätt att uppleva världen","Tre måter å oppleve verden på","Tre måder at opleve verden på","Kolme tapaa kokea maailma"],
+"collection-hero-title":["Extraordinary journeys. Your way.","Enastående resor. På ditt sätt.","Enestående reiser. På din måte.","Enestående rejser. På din måde.","Unohtumattomia matkoja. Omalla tavallasi."],
+"collection-hero-copy":["Explore independently, discover fully hosted holidays or design an exceptional journey around you.","Upptäck på egen hand, välj en komplett resa med värdservice eller skapa en resa helt efter dina önskemål.","Utforsk på egen hånd, velg en ferie med vertskap eller skap en reise tilpasset deg.","Udforsk på egen hånd, vælg en ferie med værtsservice eller skab en rejse tilpasset dig.","Tutustu omatoimisesti, valitse isännöity loma tai suunnittele juuri sinulle sopiva matka."],
+"collection-tiers-title":["Find your way to travel.","Hitta ditt sätt att resa.","Finn din måte å reise på.","Find din måde at rejse på.","Löydä oma tapasi matkustaa."],
+"collection-select-title":["The freedom to explore.","Friheten att upptäcka.","Friheten til å oppdage.","Friheden til at opleve.","Vapaus tutkia."],
+"collection-select-copy":["Carefully selected places and experiences, with the freedom to arrange your own journey.","Omsorgsfullt utvalda resmål och upplevelser, med friheten att planera din egen resa.","Nøye utvalgte steder og opplevelser, med frihet til å planlegge egen reise.","Omhyggeligt udvalgte steder og oplevelser, med frihed til at planlægge egen rejse.","Huolella valitut kohteet ja elämykset, vapaus suunnitella oma matka."],
+"collection-signature-title":["Every detail considered.","Omsorg i varje detalj.","Omtanke i hver detalj.","Omtanke i hver detalje.","Jokainen yksityiskohta huomioitu."],
+"collection-signature-copy":["Fully hosted holidays with selected airport reception, transfers, destination representatives and guided experiences.","Kompletta resor med utvalt flygplatsmottagande, transfer, representanter och guidade upplevelser.","Ferier med vertskap, utvalgt flyplassmottak, transport, representanter og guidede opplevelser.","Ferier med værtsservice, udvalgt lufthavnsmodtagelse, transfer, repræsentanter og guidede oplevelser.","Isännöidyt lomat, valittu lentoasemavastaanotto, kuljetukset, edustajat ja opastetut elämykset."],
+"collection-excelsior-title":["Beyond the exceptional.","Utöver det exceptionella.","Utover det eksepsjonelle.","Ud over det exceptionelle.","Enemmän kuin poikkeuksellista."],
+"collection-excelsior-copy":["Individually designed journeys, exceptional stays and a personal travel coordinator.","Individuellt utformade resor, enastående boenden och en personlig resekoordinator.","Individuelt utformede reiser, enestående opphold og en personlig reisekoordinator.","Individuelt tilrettelagte rejser, enestående ophold og en personlig rejsekoordinator.","Yksilöllisesti suunnitellut matkat, poikkeukselliset majoitukset ja henkilökohtainen matkakoordinaattori."],
+"collection-featured-title":["Places worth discovering.","Platser värda att upptäcka.","Steder verdt å oppdage.","Steder værd at opleve.","Tutustumisen arvoisia paikkoja."],
+"collection-explorer-title":["Explore the Collection","Upptäck Collection","Oppdag Collection","Oplev Collection","Tutustu Collectioniin"],
+"collection-explorer-copy":["Discover selected destinations, hotels and experiences, matched to the way you want to travel.","Upptäck utvalda resmål, hotell och upplevelser som passar ditt sätt att resa.","Oppdag utvalgte reisemål, hoteller og opplevelser som passer din reisestil.","Oplev udvalgte destinationer, hoteller og oplevelser, som passer til din rejseform.","Tutustu matkustustapaasi sopiviin kohteisiin, hotelleihin ja elämyksiin."],
+"collection-hotels-title":["Collection Hotels","Collection-hotell","Collection-hoteller","Collection-hoteller","Collection-hotellit"],
+"collection-experiences-title":["Collection Experiences","Collection-upplevelser","Collection-opplevelser","Collection-oplevelser","Collection-elämykset"],
+"collection-holidays-title":["Collection Holidays","Collection-resor","Collection-reiser","Collection-rejser","Collection-lomat"],
+"collection-transfers-title":["Collection Transfers","Collection-transfer","Collection-transport","Collection-transfer","Collection-kuljetukset"],
+"collection-concierge-title":["A journey designed around you.","En resa skapad för dig.","En reise skapt for deg.","En rejse skabt til dig.","Sinulle suunniteltu matka."],
+"collection-concierge-copy":["Tell us about your plans. Our travel service team can help shape a personal journey, or arrange a Signature holiday enquiry.","Berätta om dina planer. Vårt reseteam kan hjälpa dig skapa en personlig resa eller en Signature-förfrågan.","Fortell om planene dine. Reiseteamet kan hjelpe deg å forme en personlig reise eller en Signature-forespørsel.","Fortæl om dine planer. Vores rejseteam kan hjælpe med en personlig rejse eller en Signature-forespørgsel.","Kerro suunnitelmistasi. Matkatiimimme auttaa suunnittelemaan henkilökohtaisen matkan tai Signature-kyselyn."],
+"collection-standard-title":["The Collection standard","Collection-standarden","Collection-standarden","Collection-standarden","Collection-standardi"],
+"collection-standard-copy":["Collection membership reflects the published SKANDI selection. Service inclusions, live rates and supplier conditions are confirmed on the relevant product or booking page.","Collection-tillhörighet återspeglar SKANDIs publicerade urval. Innehåll, aktuella priser och leverantörsvillkor bekräftas på produkt- eller bokningssidan.","Collection-tilhørighet gjenspeiler SKANDIs publiserte utvalg. Innhold, priser og leverandørvilkår bekreftes på produkt- eller bestillingssiden.","Collection-tilhørsforhold afspejler SKANDIs offentliggjorte udvalg. Indhold, priser og leverandørvilkår bekræftes på produkt- eller bookingsiden.","Collection-jäsenyys kuvaa SKANDIn julkaistua valikoimaa. Sisältö, hinnat ja ehdot vahvistetaan tuote- tai varaussivulla."],
+"collection-voy-title":["Travel a little further.","Res lite längre.","Reis litt lenger.","Rejs lidt længere.","Matkusta hieman pidemmälle."],
+"collection-voy-copy":["Find destination stories and travel inspiration in VOY.","Hitta berättelser och reseinspiration i VOY.","Finn reisefortellinger og inspirasjon i VOY.","Find rejsefortællinger og inspiration i VOY.","Löydä kohdetarinoita ja matkainspiraatiota VOYsta."],
+"collection-final-title":["Your journey starts here.","Din resa börjar här.","Reisen din starter her.","Din rejse starter her.","Matkasi alkaa tästä."],
+"collection-final-copy":["Find your next destination or tell us how you would like to travel.","Hitta nästa resmål eller berätta hur du vill resa.","Finn neste reisemål eller fortell hvordan du vil reise.","Find din næste destination eller fortæl, hvordan du vil rejse.","Löydä seuraava kohteesi tai kerro, miten haluaisit matkustaa."]
+};
+let state={language:"EN",currency:"USD",items:[],airports:[],routes:{},assets:{},phase:"loading",limit:12,loadId:"",searchId:"",caseId:"",caseState:"",caseRef:"",requestSelection:"",presentation:null,initialTierApplied:false,searchState:"",loadTimer:null,searchTimer:null,caseTimer:null};
+const t=k=>(labels[k]||copy[k]||[k])[Math.max(0,LANGS.indexOf(state.language))]||(labels[k]||copy[k]||[k])[0];
+const esc=v=>String(v??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
+const upper=v=>String(v??"").trim().toUpperCase();
+const arr=v=>Array.isArray(v)?v:[];
+const safeUrl=v=>{try{const u=new URL(v);return u.protocol==="https:"&&!u.username&&!u.password?u.href:""}catch(_){return""}};
+const internal=v=>typeof v==="string"&&v.startsWith("/")&&!v.startsWith("//")&&!/[\\\u0000-\u0020]/.test(v);
+const requestId=()=>Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12);
+const post=(type,payload={},id="")=>window.parent.postMessage({source:SOURCE,type,payload,requestId:id,timestamp:new Date().toISOString()},"*");
+const scroll=id=>$(id)?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+function admit(items){const seen=new Set();return arr(items).filter(i=>i?.catalogType==="SKANDI_COLLECTION"&&TIERS.includes(i.tier)&&i.id&&!seen.has(i.id)&&seen.add(i.id));}
+function filteredItems(items,f){const q=String(f.query||"").toLocaleLowerCase().trim();return items.filter(i=>(!f.tier||i.tier===f.tier)&&(!f.country||i.country===f.country)&&(!f.region||i.region===f.region)&&(!f.type||i.type===f.type)&&(!f.interest||arr(i.interests).includes(f.interest))&&(!q||[i.title,i.summary,i.city,i.country,i.region,...arr(i.interests)].join(" ").toLocaleLowerCase().includes(q)));}
+function filters(){return {query:$("collectionQuery").value,tier:$("tierFilter").value,country:$("countryFilter").value,region:$("regionFilter").value,type:$("typeFilter").value,interest:$("interestFilter").value};}
+function fillSelect(el,values,label=v=>v,all=true){const previous=el.value;el.replaceChildren();if(all)el.add(new Option(t("all"),""));for(const v of values)el.add(new Option(label(v),v));if([...el.options].some(x=>x.value===previous))el.value=previous;}
+function unique(values){return [...new Set(values.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),state.language.toLowerCase()));}
+function updateFilters(){fillSelect($("tierFilter"),TIERS,v=>v[0]+v.slice(1).toLowerCase());fillSelect($("countryFilter"),unique(state.items.map(x=>x.country)));fillSelect($("regionFilter"),unique(state.items.filter(x=>!$("countryFilter").value||x.country===$("countryFilter").value).map(x=>x.region)));fillSelect($("typeFilter"),unique(state.items.map(x=>x.type)),t);fillSelect($("interestFilter"),unique(state.items.flatMap(x=>arr(x.interests))));}
+function badge(tier){const key={SELECT:"collectionSelectBadge",SIGNATURE:"collectionSignatureBadge",EXCELSIOR:"collectionExcelsiorBadgeGold"}[tier],url=safeUrl(state.assets?.badges?.[key]);return url?'<img class="collection-tier-badge" src="'+esc(url)+'" alt="'+esc(tier)+'" loading="lazy" decoding="async">':'<span class="sc-text-badge">'+esc(tier)+'</span>';}
+function applyAssets(){const logo=safeUrl(state.assets?.logos?.collectionWhite||state.assets?.logos?.collectionWaveLight);if(logo){$("collectionLogo").src=logo;$("collectionLogo").hidden=false;$("collectionLogoFallback").hidden=true;}document.querySelectorAll("[data-tier-mark]").forEach(el=>{el.innerHTML=badge(el.dataset.tierMark);});}
+function card(i){const photo=safeUrl(i.imageUrl),location=unique([i.city,i.country]).join(" · "),action={hotels:"checkRates",tours:"checkAvailability",transfers:"arrangeTransfer"}[i.type]||"explore";
+const buttons=[internal(i.path)?'<button class="sc-button sc-outline" data-item="'+esc(i.id)+'" data-action="view">'+esc(t(action))+'</button>':"",i.canPlan?'<button class="sc-button sc-navy" data-item="'+esc(i.id)+'" data-action="plan">'+esc(t("plan"))+'</button>':"",["SIGNATURE","EXCELSIOR"].includes(i.tier)||i.type==="packages"?'<button class="sc-button sc-navy" data-item="'+esc(i.id)+'" data-action="enquire">'+esc(t("enquire"))+'</button>':""].filter(Boolean).join("");
+return '<article class="sc-product"><div class="sc-thumb">'+(photo?'<img src="'+esc(photo)+'" alt="" loading="lazy" decoding="async">':'<span class="sc-image-fallback">SKANDI COLLECTION</span>')+'<span class="collection-thumbnail-badge">'+badge(i.tier)+'</span></div><div class="sc-product-body"><p class="sc-kicker">'+esc(t(i.type))+(location?' · '+esc(location):"")+'</p><h3>'+esc(i.title)+'</h3>'+(i.summary?'<p class="sc-description">'+esc(i.summary)+'</p>':"")+'<div class="sc-actions">'+(buttons||'<span>'+esc(t("unavailable"))+'</span>')+'</div></div></article>';}
+function renderDirectory(){const items=filteredItems(state.items,filters());$("cards").innerHTML=state.phase==="ready"?items.slice(0,state.limit).map(card).join(""):"";$("collectionStatus").textContent=state.phase==="loading"?t("loading"):state.phase==="error"?t("error"):items.length?items.length+" "+t("results"):t("empty");$("retryCollection").hidden=state.phase!=="error";$("moreCards").hidden=state.phase!=="ready"||items.length<=state.limit;}
+function shelf(section,target,items){$(section).hidden=!items.length;$(target).innerHTML=items.slice(0,6).map(card).join("");}
+function renderShelves(){const items=state.phase==="ready"?state.items:[];shelf("featuredSection","featuredCards",items.filter(i=>i.type==="destinations"&&i.featured));shelf("hotelsSection","hotelCards",items.filter(i=>i.type==="hotels"));shelf("experiencesSection","experienceCards",items.filter(i=>i.type==="tours"));shelf("holidaysSection","holidayCards",items.filter(i=>i.type==="packages"));shelf("transfersSection","transferCards",items.filter(i=>i.type==="transfers"));const p=items.filter(i=>i.canPlan);const old=$("planSelection").value;$("planSelection").replaceChildren(...p.map(i=>new Option(i.title,i.id)));if(p.some(i=>i.id===old))$("planSelection").value=old;$("collectionSearch").hidden=!p.length;$("airportOptions").replaceChildren(...state.airports.map(a=>new Option(String(a.name||a.label||a.city||"").slice(0,160),String(a.iata||a.code||"").toUpperCase())).filter(x=>/^[A-Z]{3}$/.test(x.value)));}
+function renderCompare(){const rows=[["curated","yes","yes","yes"],["selectedHotels","yes","yes","yes"],["online","yes","where","where"],["meet","optional","selected","selected"],["transfersService","optional","coach","private"],["representative","—","selected","coordinator"],["guided","optional","selected","tailored"],["video","—","—","where"],["lounge","optional","optional","selected"],["itinerary","self","curatedPlan","tailored"]];$("comparisonRows").innerHTML=rows.map(r=>"<tr>"+r.map((v,i)=>"<"+(i?"td":"th scope=\"row\"")+">"+esc(v==="—"?v:t(v))+"</"+(i?"td":"th")+">").join("")+"</tr>").join("");}
+function applyPresentation(){const payload=state.presentation;if(!payload||payload.path&&payload.path!=="/skandi-collection")return;for(const el of document.querySelectorAll("[data-content-id]")){const b=arr(payload.contentBlocks).find(x=>x.contentId===el.dataset.contentId);if(typeof b?.value==="string"&&b.value.trim()&&(b.language?upper(b.language)===state.language:state.language==="EN"))el.textContent=b.value;}
+for(const el of document.querySelectorAll("[data-media-slot]")){const slot=arr(payload.mediaSlots).find(x=>x.slotId===el.dataset.mediaSlot&&upper(x.ownership)!=="INVENTORY"),url=safeUrl(slot?.assetUrl||slot?.imageUrl);if(url){el.style.backgroundImage='url("'+url.replace(/"/g,"%22")+'")';el.dataset.hasMedia="true";}}}
+function renderLanguage(){document.documentElement.lang=state.language.toLowerCase();document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));document.querySelectorAll("[data-placeholder]").forEach(el=>el.placeholder=t(el.dataset.placeholder));document.querySelectorAll("[data-content-id]").forEach(el=>el.textContent=t(el.dataset.contentId));$("budgetCurrency").textContent=state.currency;renderCompare();updateFilters();renderDirectory();renderShelves();renderChildAges();renderStatuses();applyPresentation();}
+function renderStatuses(){$("searchStatus").textContent=state.searchState?t(state.searchState):"";$("conciergeStatus").textContent=state.caseState==="received"?t("received")+" "+state.caseRef:state.caseState?t(state.caseState):"";}
+function load(){clearTimeout(state.loadTimer);state.loadId=requestId();state.phase="loading";renderDirectory();renderShelves();const id=state.loadId;post("SIGNATURE_COLLECTION_READY",{language:state.language},id);state.loadTimer=setTimeout(()=>{if(state.loadId===id){state.phase="error";state.loadId="";renderDirectory();}},25000);}
+function applySettings(p){const lang=upper(p?.language),curr=upper(p?.currency);const old=state.language;if(LANGS.includes(lang))state.language=lang;if(CURRENCIES.includes(curr))state.currency=curr;if(old!==state.language){state.presentation=null;load();post("SKANDI_PRESENTATION_READY",{language:state.language});}renderLanguage();}
+function selectTier(tier){$("tierFilter").value=tier;state.limit=12;renderDirectory();scroll("collectionDirectory");}
+function plan(i){if(!i.canPlan)return;$("planSelection").value=i.id;scroll("collectionSearch");}
+function enquire(i){$("requestTier").value=i.tier==="EXCELSIOR"?"EXCELSIOR":"SIGNATURE";$("requestDestination").value=[i.title,i.country].filter(Boolean).join(", ").slice(0,200);state.requestSelection=i.id;scroll("collectionConcierge");}
+function renderChildAges(){const target=$("childAges"),existing=[...target.querySelectorAll("input")].map(x=>x.value),n=Math.min(6,Math.max(0,Number($("children").value)||0));target.replaceChildren();for(let i=0;i<n;i++){const label=document.createElement("label"),span=document.createElement("span"),input=document.createElement("input");span.textContent=t("age")+" "+(i+1);input.type="number";input.min="0";input.max="17";input.required=true;input.value=existing[i]??"";label.append(span,input);target.append(label);}}
+document.addEventListener("error",event=>{const img=event.target;if(img?.matches?.(".sc-thumb > img")){const fallback=document.createElement("span");fallback.className="sc-image-fallback";fallback.textContent="SKANDI COLLECTION";img.replaceWith(fallback);}},true);
+document.addEventListener("click",event=>{const el=event.target.closest("button");if(!el)return;if(el.dataset.scroll){scroll(el.dataset.scroll);return;}if(el.dataset.tier){selectTier(el.dataset.tier);return;}if(el.dataset.route){const path=state.routes[el.dataset.route];if(internal(path))post("COLLECTION_NAVIGATE",{path});return;}if(el.dataset.item){const i=state.items.find(x=>x.id===el.dataset.item);if(!i)return;if(el.dataset.action==="view"&&internal(i.path))post("COLLECTION_NAVIGATE",{path:i.path});if(el.dataset.action==="plan")plan(i);if(el.dataset.action==="enquire")enquire(i);}});
+for(const id of ["tierFilter","countryFilter","regionFilter","typeFilter","interestFilter","collectionQuery"])$(id).addEventListener(id==="collectionQuery"?"input":"change",()=>{state.limit=12;if(id==="countryFilter"){fillSelect($("regionFilter"),unique(state.items.filter(x=>!$("countryFilter").value||x.country===$("countryFilter").value).map(x=>x.region)));}renderDirectory();});
+$("clearFilters").addEventListener("click",()=>{$("collectionQuery").value="";for(const id of ["tierFilter","countryFilter","regionFilter","typeFilter","interestFilter"])$(id).value="";updateFilters();state.limit=12;renderDirectory();});
+$("retryCollection").addEventListener("click",load);$("moreCards").addEventListener("click",()=>{state.limit+=12;renderDirectory();});$("children").addEventListener("input",renderChildAges);
+$("requestTier").addEventListener("change",()=>{state.requestSelection="";});
+$("planForm").addEventListener("submit",e=>{e.preventDefault();if(state.searchId)return;const id=requestId();state.searchId=id;state.searchState="opening";$("searchBtn").disabled=true;renderStatuses();post("SIGNATURE_PACKAGE_SEARCH",{selectionId:$("planSelection").value,origin:upper($("originInput").value),departureDate:$("departureDate").value,returnDate:$("returnDate").value,adults:Number($("adults").value),rooms:Number($("rooms").value),childAges:[...$("childAges").querySelectorAll("input")].map(x=>Number(x.value)),language:state.language,currency:state.currency},id);state.searchTimer=setTimeout(()=>{if(state.searchId===id){state.searchId="";state.searchState="invalidSearch";$("searchBtn").disabled=false;renderStatuses();}},20000);});
+$("conciergeForm").addEventListener("submit",e=>{e.preventDefault();if(state.caseId||state.caseState==="notConfirmed"||state.caseState==="received")return;const id=requestId();state.caseId=id;state.caseState="sending";$("conciergeSubmit").disabled=true;renderStatuses();post("COLLECTION_CONCIERGE_SUBMIT",{tier:$("requestTier").value,selectionId:state.requestSelection,name:$("requestName").value,email:$("requestEmail").value,destination:$("requestDestination").value,travelDate:$("requestDate").value,travelers:Number($("requestTravelers").value),budget:Number($("requestBudget").value),method:$("requestMethod").value,details:$("requestDetails").value,consent:$("requestConsent").checked,language:state.language,currency:state.currency},id);state.caseTimer=setTimeout(()=>{if(state.caseId===id){state.caseState="notConfirmed";renderStatuses();}},30000);});
+window.addEventListener("message",event=>{if(event.source!==window.parent)return;let m=event.data;if(typeof m==="string"){try{m=JSON.parse(m)}catch(_){return}}if(!m||m.source!==PARENT)return;const p=m.payload||{},id=m.requestId||"";
+switch(m.type){
+case "SKANDI_MASTER_CONFIG":state.assets=p.brand?.assets||state.assets;state.routes={...state.routes,...p.routes};applyAssets();applySettings(p.settings||{});break;
+case "CUSTOMER_SETTINGS_STATE":applySettings(p);break;
+case "SKANDI_MASTER_ASSETS":state.assets=p;applyAssets();renderDirectory();renderShelves();break;
+case "SKANDI_PRESENTATION_DATA":state.presentation=p;applyPresentation();break;
+case "SIGNATURE_COLLECTION_HOST_READY":if(!state.loadId&&state.phase!=="ready")load();break;
+case "SIGNATURE_COLLECTION_DATA":if(id!==state.loadId||upper(p.language)!==state.language)break;clearTimeout(state.loadTimer);state.loadId="";state.items=admit(p.items);state.airports=arr(p.airports);state.routes={...state.routes,...p.routes};state.phase="ready";updateFilters();if(!state.initialTierApplied){state.initialTierApplied=true;if(TIERS.includes(p.initialTier))$("tierFilter").value=p.initialTier;}renderDirectory();renderShelves();break;
+case "SIGNATURE_COLLECTION_ERROR":if(id!==state.loadId)break;clearTimeout(state.loadTimer);state.loadId="";state.phase="error";state.items=[];renderDirectory();renderShelves();break;
+case "SIGNATURE_PACKAGE_NAVIGATING":if(id!==state.searchId)break;state.searchState="opening";renderStatuses();break;
+case "SIGNATURE_PACKAGE_ERROR":if(id!==state.searchId)break;clearTimeout(state.searchTimer);state.searchId="";state.searchState="invalidSearch";$("searchBtn").disabled=false;renderStatuses();break;
+case "COLLECTION_CONCIERGE_RESULT":if(id!==state.caseId||!p.caseRef)break;clearTimeout(state.caseTimer);state.caseId="";state.caseState="received";state.caseRef=String(p.caseRef);$("conciergeForm").reset();renderStatuses();break;
+case "COLLECTION_NAVIGATION_ERROR":state.phase="error";renderDirectory();break;
+case "COLLECTION_CONCIERGE_ERROR":if(id!==state.caseId)break;clearTimeout(state.caseTimer);state.caseId="";state.caseState=p.code==="INVALID_REQUEST"?"invalidRequest":"notConfirmed";$("conciergeSubmit").disabled=state.caseState==="notConfirmed";renderStatuses();break;
+}});
+const today=new Date().toISOString().slice(0,10);$("departureDate").min=today;$("returnDate").min=today;$("requestDate").min=today;$("departureDate").addEventListener("change",()=>{$("returnDate").min=$("departureDate").value||today;});
+renderLanguage();post("MASTER_CONFIG_REQUEST",{context:"skandi-collection"});post("MASTER_ASSETS_REQUEST",{context:"skandi-collection"});post("SKANDI_PRESENTATION_READY",{});load();
 })();

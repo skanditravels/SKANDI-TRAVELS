@@ -113,7 +113,14 @@ export const EDITORIAL_PAGE_CATALOG = Object.freeze([
   page("specialAssistance", "Special Assistance", APP_ROUTES.specialAssistance, "PUBLIC_CONTENT"),
   page("flightStatus", "Flight Status", APP_ROUTES.flightStatus, "OPERATIONAL"),
   page("eos", "EOS Mobile Operations", SITE_MAP.eos, "ALTEA_OPERATIONAL"),
-  page("skandiCollection", "SKANDI Collection", SITE_MAP.skandiCollection, "INVENTORY"),
+  page("skandiCollection", "SKANDI Collection", SITE_MAP.skandiCollection, "PUBLIC_PRESENTATION", [
+    section("collection-hero","Collection hero",[field("collection-hero-kicker","Eyebrow"),field("collection-hero-title","Headline"),field("collection-hero-copy","Introduction","LONG_TEXT")],[Object.freeze({id:"collection-hero",label:"Desktop hero"}),Object.freeze({id:"collection-hero-mobile",label:"Mobile hero"})]),
+    section("collection-tiers","Collection levels",[field("collection-tiers-title","Headline"),field("collection-select-title","Select headline"),field("collection-select-copy","Select description","LONG_TEXT"),field("collection-signature-title","Signature headline"),field("collection-signature-copy","Signature description","LONG_TEXT"),field("collection-excelsior-title","Excelsior headline"),field("collection-excelsior-copy","Excelsior description","LONG_TEXT")],[Object.freeze({id:"collection-select",label:"Select photo"}),Object.freeze({id:"collection-signature",label:"Signature photo"}),Object.freeze({id:"collection-excelsior",label:"Excelsior photo"})]),
+    section("collection-discovery","Collection discovery",[field("collection-featured-title","Featured headline"),field("collection-explorer-title","Explorer headline"),field("collection-explorer-copy","Explorer introduction","LONG_TEXT"),field("collection-hotels-title","Hotels headline"),field("collection-experiences-title","Experiences headline"),field("collection-holidays-title","Holidays headline"),field("collection-transfers-title","Transfers headline")]),
+    section("collection-concierge","Excelsior Concierge",[field("collection-concierge-title","Headline"),field("collection-concierge-copy","Introduction","LONG_TEXT")],[Object.freeze({id:"collection-concierge",label:"Concierge photo"})]),
+    section("collection-editorial","Standards and VOY",[field("collection-standard-title","Headline"),field("collection-standard-copy","Standard","LONG_TEXT"),field("collection-voy-title","VOY headline"),field("collection-voy-copy","VOY introduction","LONG_TEXT")],[Object.freeze({id:"collection-voy",label:"VOY image"})]),
+    section("collection-final","Final action",[field("collection-final-title","Headline"),field("collection-final-copy","Introduction","LONG_TEXT")])
+  ], {presentationRuntime:true}),
   page("voy", "VOY Magazine", SITE_MAP.voy, "VOY", [], { presentationRuntime:true }),
   page("forgotPassword", "Reset your Password", SITE_MAP.forgotPassword, "CUSTOMER_AUTH"),
   page("accessRestricted", "Access Restricted", SITE_MAP.accessRestricted, "PUBLIC_PRESENTATION", [
