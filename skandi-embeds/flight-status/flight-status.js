@@ -34,6 +34,10 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             let renderedBoardDay = "";
             let boardLanguage = airportFids.locale(window.navigator.language);
             let codeshareIndex = 0;
+            let fidsOpenKey = "";
+            let fidsOpenScope = "";
+            let fidsFilterActive = false;
+            const fidsSearchKey = value => String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
             let codeshareTick = false;
             window.setInterval(() => {
                 if (document.hidden || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
@@ -697,6 +701,7 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             }
 
             function setBoardMessage(title, note = "", statusClass = "", radar = false) {
+                 if(el("fidsFilterFeedback"))el("fidsFilterFeedback").hidden=true;
                 const rows = el("rows");
                 if (!rows) return;
                 rows.innerHTML = `<div class="board-message ${statusClass==="flap-bad"?"error":""}">
@@ -714,6 +719,72 @@ const SOURCE = "SKANDI_FLIGHT_STATUS";
             // Global toggle flag for historical records visibility
 let showHistoricalFlights = false;
 
+function fidsRowState(item, statusText, arrivals) {
+  const status = [item.status,statusText].filter(Boolean).join(" ").toUpperCase().replace(/[_-]/g," ");
+  if (/CANCEL|DIVERT|INSTÄLL|OMDIRIGER/.test(status)) return "disrupted";
+  if (/\b(?:DEPARTED|LANDED|ARRIVED)\b|AVGÅTT|LANDAT/.test(status)||(!arrivals&&/\b(?:ACTIVE|EN ROUTE)\b/.test(status))) return "completed";
+  if (/FINAL CALL|GATE CLOS(?:ING|ED)|SISTA UTROP|GATE STÄNG/.test(status)) return "critical";
+  if (/BOARDING|GO TO GATE|GÅ TILL GATE|OMBORDSTIGNING/.test(status)) return "urgent";
+  if (/DELAY|FÖRSEN/.test(status)) return "delayed";
+  return "";
+}
+function fidsTimeMarkup(side, zone, statusText) {
+  const scheduled=airportFids.boardClock(side,"scheduled",zone), estimated=airportFids.boardClock(side,"estimated",zone);
+  const s=airportFids.sideEpoch(side,"scheduled",zone), e=airportFids.sideEpoch(side,"estimated",zone);
+  const timeKnown=/^\d{2}:\d{2}$/.test(scheduled)&&/^\d{2}:\d{2}$/.test(estimated);
+  const delayed=timeKnown&&scheduled!==estimated&&((Number.isFinite(s)&&Number.isFinite(e)&&e>s)||(/DELAY|FÖRSEN/i.test(statusText)&&(!Number.isFinite(s)||!Number.isFinite(e))))&&!/CANCEL|DIVERT|INSTÄLL|OMDIRIGER/i.test(statusText);
+  return delayed?'<del class="fids-scheduled">'+escapeHtml(scheduled)+'</del><strong class="fids-time-main fids-estimated">'+escapeHtml(estimated)+'</strong>':'<strong class="fids-time-main">'+escapeHtml(scheduled)+'</strong>';
+}
+function fidsGateCard(item, details) {
+  const {arrivals,destination,side,zone,activeAirline,activeFlightNo,carrierName,logoOptions,activeFacilityText,codeshares,statusText,state}=details;
+  const direction=arrivals?"ARRIVAL":"DEPARTURE", facility=arrivals?"Baggage belt":"Gate";
+  const place=airportFids.placeLabel(destination,airportDirectory);
+  const code=String(destination?.iata||destination?.iataCode||"").toUpperCase();
+  const city=place.replace(/\s+\/\s+[A-Z0-9]{3}$/i,"");
+  const titleCity=city===code?city:city.toLocaleLowerCase(boardLanguage).replace(/(^|[\s\-/])(\p{L})/gu,(_,prefix,letter)=>prefix+letter.toLocaleUpperCase(boardLanguage));
+  const knownFacility=activeFacilityText&&activeFacilityText!=="—"&&activeFacilityText!=="-";
+  const facilityCopy=knownFacility?facility+" "+activeFacilityText:"";
+  const scheduled=airportFids.boardClock(side,"scheduled",zone);
+  const providerRemark=textValue(item.fidsRemarks?.[boardLanguage]||item.fidsRemarks?.en||item.fidsRemarks?.sv).trim();
+  let info=providerRemark||"";
+  if(!info){
+    if(state==="urgent"&&/boarding/i.test(statusText)) info="Flight is currently boarding"+(knownFacility&&!arrivals?" at "+facilityCopy:"")+".";
+    else if(state==="completed")info=arrivals?"The flight has arrived.":"The flight has departed.";
+    else if(state==="critical"||state==="disrupted"||state==="delayed"||state==="urgent") info=statusText+(knownFacility?" · "+facilityCopy:"")+".";
+    else info=(/^\d{2}:\d{2}$/.test(scheduled)?"Scheduled "+direction.toLowerCase()+" at "+scheduled:"Flight information")+(knownFacility?" · "+facilityCopy:"")+".";
+  }
+  const brand=validHex(logoOptions.color)||({SK:"#2B328C",DY:"#D81939",D8:"#D81939"})[activeAirline]||"#0F1E36";
+  const alliance=String(item.operatingAirlineAlliance||item.airlineAlliance||"").trim();
+  const statusTone=state==="critical"||state==="disrupted"?"red":state==="delayed"||/GO TO GATE|GÅ TILL GATE/i.test(statusText)?"amber":/BOARDING|ON TIME/i.test(statusText)?"green":"neutral";
+  return '<article class="fids-gids" style="--gids-brand:'+escapeHtml(brand)+'"><header class="fids-gids-brand">'+airportFids.carrier(logoOptions)+(alliance?'<span class="fids-gids-alliance">'+escapeHtml(alliance)+'</span>':'')+'</header><div class="fids-gids-body"><div><span class="fids-gids-label">'+(arrivals?"ORIGIN":"DESTINATION")+'</span><div class="fids-gids-title">'+escapeHtml(titleCity)+'</div><div class="fids-gids-sub">'+escapeHtml(code)+'</div></div><div class="fids-gids-right"><span class="fids-gids-label">'+direction+'</span><div class="fids-gids-title fids-gids-time">'+fidsTimeMarkup(side,zone,statusText)+'</div><div class="fids-gids-sub">'+escapeHtml(activeFlightNo||"—")+'</div></div><div class="fids-gids-carrier">'+escapeHtml(carrierName)+(knownFacility?'<div>'+escapeHtml(facilityCopy)+'</div>':'')+(codeshares.length?'<p class="fids-gids-codeshares">Codeshare: '+escapeHtml(codeshares.join(" · "))+'</p>':'')+'</div><div class="fids-gids-status fids-gids-right '+statusTone+'">'+escapeHtml(statusText)+'</div><footer class="fids-gids-info"><span class="fids-gids-label">INFORMATION</span><div>'+escapeHtml(info)+'</div></footer></div></article>';
+}
+function fidsFilterRows() {
+  const term=fidsSearchKey(el("fidsInstantFilter")?.value);
+  const rows=el("rows");
+  let visible=0, total=0;
+  for(const row of rows.querySelectorAll("[data-fids-filter]")){
+    total++;
+    const match=!term||term.split(" ").every(word=>row.dataset.fidsFilter.includes(word));
+    row.hidden=!match;
+    if(match)visible++;
+    const drawer=row.nextElementSibling;
+    if(drawer?.classList.contains("fids-drawer"))drawer.hidden=!match||row.getAttribute("aria-expanded")!=="true";
+  }
+  const note=el("fidsFilterFeedback");
+  if(note){note.hidden=!term||!total;note.textContent=visible?visible+" matching flights":"No flights match the filter.";}
+}
+function fidsToggleRow(row) {
+  const key=row.dataset.flightKey;
+  const wasOpen=row.getAttribute("aria-expanded")==="true";
+  fidsOpenKey=wasOpen?"":key;
+  if(!wasOpen&&!row.nextElementSibling?.firstElementChild?.firstElementChild){refreshVisibleFidsRows();return;}
+  for(const item of el("rows").querySelectorAll("[data-fids-filter]")){
+    const expanded=!wasOpen&&item===row;
+    item.setAttribute("aria-expanded",String(expanded));
+    const drawer=item.nextElementSibling;
+    if(drawer?.classList.contains("fids-drawer")) drawer.hidden=!expanded||item.hidden;
+  }
+}
 function render(items, meta) {
   lastFlightItems = Array.isArray(items) ? items : [];
   lastFlightMeta = meta && typeof meta === "object" ? meta : {};
@@ -734,6 +805,9 @@ function render(items, meta) {
     : "";
   const boardMeta = [meta?.message, swedavia && updated ? `Feed updated ${updated}` : ""].filter(Boolean).join(" · ");
   const rows = el("rows");
+  const scope=String(displayedAirport)+"|"+el("boardType").value+"|"+renderedBoardDay;
+  if(fidsOpenScope!==scope){fidsOpenKey="";fidsOpenScope=scope;}
+  const focused=rows.querySelector(":focus")?.closest("[data-fids-filter]")?.dataset.flightKey;
   setBoardBusy(false);
   el("hardwareCasing")?.classList.remove("is-searching");
   el("rows")?.closest(".board-screen")?.setAttribute("aria-busy", "false");
@@ -777,7 +851,7 @@ function render(items, meta) {
     const cleanDestinationLabel = escapeHtml(airportFids.placeLabel(destination, airportDirectory));
 
     // Fallback parser logic path to prevent —:— display errors on live telemetry streams
-    const timeDisplayValue = airportFids.boardClock(side,"scheduled",zone);
+    // The scheduled and estimated values are rendered together by fidsTimeMarkup.
 
     // 4. Custom Reference Boarding Status evaluation
     let statusText = "ON TIME";
@@ -817,13 +891,15 @@ function render(items, meta) {
     const codeshares = [...new Set([...reportedShares, item.flightIata].filter(code => code && code !== activeFlightNo))];
     const codeshareLabel = codeshares.length ? codeshares.join(", ") : "No codeshare";
     const displayCodeshare = codeshares.length ? codeshares[codeshareIndex % codeshares.length] : "—";
-    const cells = {
-      airline: airportFids.carrier({
+    const logoOptions = {banner:true,
         code: activeAirline, name: carrierName, fidsLogo: safeUrl(separateOperatingCarrier ? item.operatingAirlineFidsLogoUrl : item.airlineFidsLogoUrl), apiLogo, logo: canonicalLogo, logoLight:safeUrl(separateOperatingCarrier?item.operatingAirlineLogoLightUrl:item.airlineLogoLightUrl), logoDark:safeUrl(separateOperatingCarrier?item.operatingAirlineLogoDarkUrl:item.airlineLogoDarkUrl), fallbackLogo: KNOWN_AIRLINE_LOGOS[activeAirline],
         color: separateOperatingCarrier ? item.operatingAirlineColor : item.airlineColor
-      }),
+      };
+    const state=fidsRowState(item,statusText,arrivals);
+    const cells = {
+      airline: airportFids.carrier(logoOptions),
       flight: `<div class="fids-flight"><strong class="is-changing">${escapeHtml(activeFlightNo)}</strong></div>`,
-      time: currentMode==="airport"?`<div class="fids-time"><strong class="fids-time-main">${escapeHtml(timeDisplayValue)}</strong></div>`:createTimeDisplay(item,arrivals,key),
+      time: currentMode==="airport"?`<div class="fids-time">${fidsTimeMarkup(side,zone,statusText)}</div>`:createTimeDisplay(item,arrivals,key),
       place: `<div class="fids-destination"><strong>${currentMode==="airport"?cleanDestinationLabel:escapeHtml(airportFids.placeLabel(item.departure,airportDirectory)+" → ")+(cleanDestinationLabel||"—")}</strong></div>`,
       terminal: `<span class="fids-terminal">${escapeHtml(side?.terminal || "—")}</span>`,
       facility: `<span class="fids-gate is-changing">${escapeHtml(activeFacilityText)}</span>`,
@@ -835,7 +911,11 @@ function render(items, meta) {
     const content = columns.map(column =>
       `<div class="fids-cell cell-${column === "facility" ? "gate" : column}" data-fids-column="${column}" data-label="${escapeHtml(columnLabels[column])}" role="cell">${cells[column]}</div>`
     ).join("");
-    return `<div class="fids-row fids-layout" role="row" style="--row:${rowIndex}" data-flight-key="${escapeHtml(key)}">${content}</div>`;
+    const drawerId="fids-gids-"+rowIndex;
+    const expanded=fidsOpenKey===key;
+    const searchText=fidsSearchKey([activeFlightNo,item.flightIata,activeAirline,carrierName,item.airlineName,item.operatingAirlineName,airportFids.placeLabel(destination,airportDirectory),destination?.city,destination?.airport,destination?.iata,...codeshares].filter(Boolean).join(" "));
+    const gateCard=expanded?fidsGateCard(item,{arrivals,destination,side,zone,activeAirline,activeFlightNo,carrierName,logoOptions,activeFacilityText,codeshares,statusText,state}):"";
+    return '<div class="fids-row fids-layout fids-state-'+(state||"normal")+'" role="row" tabindex="0" aria-expanded="'+expanded+'" aria-controls="'+drawerId+'" style="--row:'+rowIndex+'" data-flight-key="'+escapeHtml(key)+'" data-fids-filter="'+escapeHtml(searchText)+'">'+content+'</div><div class="fids-drawer" role="row" id="'+drawerId+'" '+(expanded?"":"hidden")+'><div role="cell" aria-colspan="'+columns.length+'">'+gateCard+'</div></div>';
   };
 
   // 5. Assemble layout arrays with interactive history toggle row button
@@ -850,18 +930,21 @@ function render(items, meta) {
       </div>
     `;
     
-    if (showHistoricalFlights) {
+    if (showHistoricalFlights || fidsFilterActive) {
       finalHtmlOutput += previousFlights.map((item, idx) => mapRowHtml(item, idx)).join("");
     }
   }
 
   finalHtmlOutput += upcomingFlights.map((item, idx) => mapRowHtml(item, previousFlights.length + idx)).join("");
-  if(!upcomingFlights.length&&!showHistoricalFlights) finalHtmlOutput += `<div class="board-message"><span class="board-message-title">NO UPCOMING FLIGHTS</span><span class="board-message-note">Earlier flights are available above.</span></div>`;
+  if(!upcomingFlights.length&&!showHistoricalFlights&&!fidsFilterActive) finalHtmlOutput += `<div class="board-message"><span class="board-message-title">NO UPCOMING FLIGHTS</span><span class="board-message-note">Earlier flights are available above.</span></div>`;
   rows.innerHTML = finalHtmlOutput;
+  fidsFilterRows();
+  if(focused){const row=[...rows.querySelectorAll("[data-fids-filter]")].find(node=>node.dataset.flightKey===focused&&!node.hidden);row?.focus({preventScroll:true});}
 
   // 6. Bind event listener for the historical disclosure row toggle element
   const toggleBtn = el("toggleHistoryBtn");
   if (toggleBtn) {
+    toggleBtn.hidden=fidsFilterActive;
     toggleBtn.addEventListener("click", () => {
       showHistoricalFlights = !showHistoricalFlights;
       const scrollBox = rows.closest(".board-scroll");
@@ -1220,8 +1303,11 @@ function render(items, meta) {
                         icao: textValue(item?.icao),
                         title: textValue(item?.title),
                         city: textValue(item?.city),
+                        fidsDisplayName: textValue(item?.fidsDisplayName),
+                        metroCity: textValue(item?.metroCity),
                         country: textValue(item?.country),
                         timezone: textValue(item?.timezone),
+                        timezoneKnown: item?.timezoneKnown!==false,
                         logoUrl: safeUrl(item?.logoUrl),
                         logoLightUrl: safeUrl(item?.logoLightUrl),
                         logoDarkUrl: safeUrl(item?.logoDarkUrl)
@@ -1314,6 +1400,7 @@ function render(items, meta) {
                     brand.hidden=!airport;
                     airportFids.bindAirportBrand(brand);
                 }
+                updateClock();
                 el("boardAirportTitle").textContent = airport
                     ? airportFids.placeLabel(directoryAirport || {iata:airport}, airportDirectory)
                     : "Passenger Flight Information Display";
@@ -1380,6 +1467,12 @@ function render(items, meta) {
                 el("boardClockLabel").textContent = airportTimezone === "UTC" ? "UTC" : "Local time";
                 if (el("boardClockEcho")) el("boardClockEcho").textContent = value;
                 if (el("boardClockLabel")) el("boardClockLabel").textContent = airportTimezone === "UTC" ? "UTC" : "LOCAL";
+                const selected=airportDirectory.find(item=>item.iata===displayedAirport||item.icao===displayedAirport);
+                const knownZone=airportFids.iata(displayedAirport)?"Europe/Stockholm":selected?.timezoneKnown!==false?selected?.timezone:"";
+                const clock = zone => {try{return new Intl.DateTimeFormat("en-GB",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now)}catch(_){return "—"}};
+                if(el("fidsLocalClock"))el("fidsLocalClock").textContent=knownZone?clock(knownZone):"—";
+                if(el("fidsLocalClockLabel"))el("fidsLocalClockLabel").textContent=displayedAirport?displayedAirport+" local":"Local time";
+                if(el("fidsUtcClock"))el("fidsUtcClock").textContent=clock("UTC");
             }
 
             function installPointerLight() {
@@ -1466,6 +1559,27 @@ function render(items, meta) {
                 });
             });
 
+            el("fidsInstantFilter")?.addEventListener("input",()=>{
+              const active=Boolean(fidsSearchKey(el("fidsInstantFilter").value));
+              if(active!==fidsFilterActive){
+                fidsFilterActive=active;
+                if(!pendingSearch&&lastFlightItems.length&&el("rows").querySelector(".fids-row,#toggleHistoryBtn")){refreshVisibleFidsRows();return;}
+              }
+              fidsFilterRows();
+            });
+            el("rows").addEventListener("click",event=>{
+              const row=event.target.closest("[data-fids-filter]");
+              if(row&&!event.target.closest("button,a,input,select"))fidsToggleRow(row);
+            });
+            el("rows").addEventListener("keydown",event=>{
+              const row=event.target.closest("[data-fids-filter]");
+              if(row&&(event.key==="Enter"||event.key===" ")){event.preventDefault();fidsToggleRow(row);}
+            });
+            el("fidsKioskToggle")?.addEventListener("click",()=>{
+              const enabled=document.body.classList.toggle("fids-kiosk-mode");
+              el("fidsKioskToggle").setAttribute("aria-pressed",String(enabled));
+              el("fidsKioskToggle").textContent=enabled?"Exit kiosk mode":"Kiosk mode";
+            });
             el("boardType").addEventListener("change", updateBoardType);
             el("airport").addEventListener("change",()=>{
                 requestedAirport="";
@@ -1488,7 +1602,9 @@ function render(items, meta) {
             // once per minute even with reduced motion, and reload on local midnight.
             let boardMinute = Math.floor(Date.now()/60000);
             clockTimer = window.setInterval(() => {
-                if (document.hidden || pendingSearch || !displayedAirport) return;
+                if (document.hidden) return;
+                updateClock();
+                if (pendingSearch || !displayedAirport) return;
                 const minute = Math.floor(Date.now()/60000);
                 if (minute === boardMinute) return;
                 boardMinute = minute;

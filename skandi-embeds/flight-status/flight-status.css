@@ -2889,3 +2889,9 @@
                 font-size: 9px
             }
         }
+
+/* Allow the command dock to stick in the actual shell scroll container. */
+.page {overflow:visible;}
+body.fids-kiosk-mode .hero {display:none!important;}
+body.fids-kiosk-mode .board-section {padding-block:0;}
+body.fids-kiosk-mode .board-section .wrap {width:100%;max-width:none;}

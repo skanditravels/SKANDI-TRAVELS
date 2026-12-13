@@ -340,6 +340,7 @@ function projectAirport(item = {}, row = {}, hotels=[], airlines=[]) {
     code: upper(first(row.iata, item.code), 8),
     city: publicText(canonical(d, "city", item.city), 250),
     metroCity: publicText(canonical(d, "metroCity", item.metroCity), 250),
+    fidsDisplayName: publicText(canonical(d, "fidsDisplayName", item.fidsDisplayName), 180),
     country: publicText(canonical(d, "country", d.countryCode, item.country), 250),
     latitude: finite(canonical(d, "latitude", item.latitude), null),
     longitude: finite(canonical(d, "longitude", item.longitude), null),
