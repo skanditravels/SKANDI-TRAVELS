@@ -236,7 +236,7 @@
     ).join("");
     find("hotelPanels").innerHTML=panels.map(([key,,body])=>`<div class="hs-panel" id="hotel-section-${key}" data-panel="${key}" hidden>${body}</div>`).join("");
     selectHotelSection(panels.some(([key])=>key===current)?current:panels[0]?.[0]);
-    window.SKANDI_LOCATION_MAP?.mount(find("hotelLocalMap"),page.localMap,{language:settings.language,hotel:true,navigate:path=>{window.location.href=link(path)}});
+    window.SKANDI_LOCATION_MAP?.mount(find("hotelLocalMap"),page.localMap,{language:settings.language,hotel:true,navigate:nav});
   }
   function renderBreadcrumb(page,detail){
     const parts=[anchor(routes.destinations||"/destinations","Destinations")];
