@@ -1,0 +1,46 @@
+name: Explore v2 Wix runtime package
+on:
+  push:
+    branches: [delivery/explore-v2-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f6d8d0a7543553e7db2e666c4ab5537978f62bc3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install compiler test dependencies
+        run: npm ci --prefix scripts --ignore-scripts
+      - name: Validate and package Wix files
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/explore-map-v2.test.mjs tests/explore-globe-discovery.test.mjs tests/destination-links.test.mjs tests/about-network-map.test.mjs
+          mkdir -p wix-runtime/backend/SKANDI_CORE wix-runtime/pages
+          node --input-type=module --check < src/backend/SKANDI_CORE/networkMap.js
+          node --input-type=module --check < "src/pages/Our Destinations.wfe5g.js"
+          cp src/backend/SKANDI_CORE/networkMap.js wix-runtime/backend/SKANDI_CORE/
+          cp "src/pages/Our Destinations.wfe5g.js" wix-runtime/pages/
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI Explore v2 — Wix Studio
+          Source: f6d8d0a7543553e7db2e666c4ab5537978f62bc3; PR #245. Install only after PR #245 passes checks, merges, and main builder generates dist/destinations/index.html.
+          Replace both complete runtime files in Wix Studio:
+          - pages/Our Destinations.wfe5g.js
+          - backend/SKANDI_CORE/networkMap.js
+          Existing publicContent.js (including Collection projection), destinationFlow.js, destinationContent.js, bookingSearch.js, siteMap.js and Master Page must match approved main.
+          Preserve #htmlSkandiMap, the universal receiver, existing route and native chrome. No replacement HTML required.
+          Preview the complete hierarchy, layers, previews, airport and airline filters, share/session restoration, dates/passengers booking search, mobile and no-WebGL access. No live purchases, data updates or schema changes are required.
+          Packaging branch only; do not merge it.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Explore-v2-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
