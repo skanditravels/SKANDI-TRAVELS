@@ -1,0 +1,50 @@
+name: Collection 2.0 Wix runtime package
+on:
+  push:
+    branches: [delivery/collection-v2-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 06d16f5e4c5ac98619bb9c244eda70a305547366
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test and package changed Wix modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/skandi-collection-modernization.test.mjs
+          mkdir -p wix-runtime/backend/SKANDI_CORE wix-runtime/public wix-runtime/pages
+          for f in publicContent.js inventory.js; do
+            node --input-type=module --check < "src/backend/SKANDI_CORE/$f"
+            cp "src/backend/SKANDI_CORE/$f" wix-runtime/backend/SKANDI_CORE/
+          done
+          node --input-type=module --check < src/public/siteMap.js
+          node --input-type=module --check < "src/pages/SKANDI Collection.lo9p5.js"
+          cp src/public/siteMap.js wix-runtime/public/
+          cp "src/pages/SKANDI Collection.lo9p5.js" wix-runtime/pages/
+          cat > wix-runtime/README.md <<'EOF'
+          # SKANDI Collection 2.0 — Wix Studio installation
+          Source: 06d16f5e4c5ac98619bb9c244eda70a305547366; PR #244. Install only after PR #244 passes checks and merges, and confirm the main builder publishes dist/skandi-collection/index.html.
+          Replace the complete files in Wix Studio with the matching destinations:
+          - pages/SKANDI Collection.lo9p5.js — existing SKANDI Collection page code.
+          - backend/SKANDI_CORE/publicContent.js — shared canonical public catalog.
+          - backend/SKANDI_CORE/inventory.js — Collection placement validation and QA.
+          - public/siteMap.js — Media Control registration and unchanged canonical routes.
+          Preserve the existing #skandiCollectionEmbed and universal receiver. No replacement HTML embed or generated dist files are needed.
+          Existing backend/SKANDI_CORE/publicContent.web.js, destinationFlow.web.js, customerSupport.web.js and their dependencies, public/destinationContent.js, public/bookingSearch.js and masterPage.js must already match the approved main baseline. Save the four files together, verify in Wix Preview, then publish when approved.
+          Acceptance: check desktop and mobile, official logos/badges, tier/country/region/type/interest filters, the existing 13 tier-assigned records, no partner airlines or unassigned transfer, valid deep links, Master Page language/currency, Media Control overrides, Select booking search and approved test consultation reference through general support. Do not create a live test case without explicit approval. Package definitions and Signature/Excelsior use enquiry, not fake live booking. No production data or schema changes.
+          Packaging branch only; do not merge it.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Collection-2.0-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
