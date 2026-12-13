@@ -17,7 +17,7 @@ const IS_MOBILE = () => window.matchMedia("(max-width: 820px)").matches;
 const state = {
   mode:"destinations",
   atlasOrigin:"",atlasAirline:"",atlasProduct:null,atlasVisibleOnly:false,language:"EN",currency:"USD",atlasAssets:{},planBusy:false,planTimer:null,planTrigger:null,
-  discovery:false, discoveryCountry:null, discoveryGeneration:0, countryShapes:null, boundaryCache:new Map(), discoveryHover:null,
+  discovery:false, discoveryCountry:null, discoveryGeneration:0, countryShapes:null, boundaryCache:new Map(), discoveryHover:null, atlasShapes:new Map(),
   selectionType:null,
   selectionId:null,
   selectedAirlineId:null,
@@ -688,12 +688,12 @@ function renderDiscovery(){
 function openAtlasScope(row){
   if(state.panelOpen)clearSelection({history:false});
   state.discovery=true;state.discoveryCountry=row;state.atlasProduct=null;state.atlasVisibleOnly=false;state.mode="destinations";state.pendingView=null;
-  renderDiscovery();void refreshDiscovery(true);saveMapView();
+  state.map?.stop?.();renderDiscovery();void refreshDiscovery(true);
 }
 function openDiscoveryRow(id){
   const row=atlasRow(id)||(state.model.atlasProducts||[]).find(r=>r.id===id)||atlasAirportRows().find(r=>r.id===id);if(!row)return;
   if(ATLAS_GEO.includes(row.type)){openAtlasScope(row);return;}
-  state.atlasProduct=row;atlasPreview();const p=discoveryPosition(row);if(p&&state.mapReady)state.map.easeTo({center:p,zoom:Math.max(7,state.map.getZoom()),duration:cameraDuration(500),padding:panelPadding()});saveMapView();
+  state.atlasProduct=row;atlasPreview();const p=discoveryPosition(row);if(p&&state.mapReady)state.map.easeTo({center:p,zoom:Math.max(row.type==="HOTEL"?11:9,state.map.getZoom()),duration:cameraDuration(500),padding:panelPadding()});else if(p&&state.fallback)state.fallback.fit([{lng:p[0],lat:p[1],mappable:true}],panelPadding(),75);
 }
 function clearDiscoveryHover(){
   if(state.discoveryHover&&state.mapReady){const {source,id}=state.discoveryHover;state.map.setFeatureState({source,id},{hover:false})}
@@ -711,20 +711,48 @@ function discoveryPointer(event){
   el.mapTooltip.querySelector("strong").textContent=hit.properties.name;el.mapTooltip.querySelector("span").textContent=state.discoveryCountry?"Explore destination":"Explore country";
   el.mapTooltip.style.left=event.point.x+"px";el.mapTooltip.style.top=event.point.y+"px";el.mapTooltip.classList.add("visible");
 }
+// MapLibre 5.24 fitBounds adds fit padding to existing camera padding.
+// Set the viewport padding once, then fit within that viewport.
+function fitAtlasBounds(bounds,padding,maxZoom,duration){
+  const map=state.map;
+  if(typeof map.setPadding==="function"){
+    const current=map.getPadding?.();
+    if(!current||Object.keys(padding).some(k=>current[k]!==padding[k]))map.setPadding(padding);
+    map.fitBounds(bounds,{padding:0,maxZoom,duration,linear:true});
+  }else map.fitBounds(bounds,{padding,maxZoom,duration,linear:true});
+}
+function atlasBounds(points,reference){
+  const valid=points.filter(p=>Array.isArray(p)&&validCoordinate(p[1],p[0]));
+  if(!valid.length)return null;
+  // Largest empty longitude gap gives the shortest enclosing arc, including
+  // antimeridian-crossing areas; avoid choosing the wrong hemisphere.
+  const longitudes=valid.map(p=>(p[0]+360)%360).sort((a,b)=>a-b);
+  let gap=-1,start=longitudes[0];
+  for(let i=0;i<longitudes.length;i++){const next=i+1<longitudes.length?longitudes[i+1]:longitudes[0]+360;const distance=next-longitudes[i];if(distance>gap){gap=distance;start=next%360;}}
+  const span=360-gap,mid=start+span/2,shift=360*Math.round(((reference?.[0]??0)-mid)/360);
+  let south=90,north=-90;for(const p of valid){south=Math.min(south,p[1]);north=Math.max(north,p[1]);}
+  return [[start+shift,Math.max(-85.05,south)],[start+shift+span,Math.min(85.05,north)]];
+}
+function atlasCameraTarget(row,shape){
+  const center=discoveryPosition(row),geometry=validBoundary(row.boundary)||validBoundary(shape)||state.atlasShapes.get(row.id);
+  const zoom=({COUNTRY:4.5,STATE:5.5,REGION:6.5,CITY:9,DESTINATION:9,AREA:11}[row.type]||8);
+  if(geometry){const points=(geometry.type==="Polygon"?geometry.coordinates:geometry.coordinates.flat()).flat();const bounds=atlasBounds(points,center);
+    if(bounds&&bounds[1][0]-bounds[0][0]<180)return {bounds,zoom,points};}
+  if(center)return {center,zoom,points:[center]};
+  const points=(state.model.inventoryHierarchy||[]).filter(r=>r.id!==row.id&&atlasUnder(r,row)).flatMap(r=>{const p=discoveryPosition(r);return p?[p]:[];});
+  const bounds=atlasBounds(points);
+  if(bounds){if(bounds[0][0]===bounds[1][0]&&bounds[0][1]===bounds[1][1])return {center:points[0],zoom,points};return {bounds,zoom,points};}
+  return null;
+}
 function fitDiscovery(animate=false,shape=null){
-  if(!state.mapReady){renderOverview();if(state.fallback){const items=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{lng:p[0],lat:p[1],mappable:true}]:[]});state.fallback.fit(items,panelPadding(),state.discoveryCountry?15:1.6);}return;}
-  const map=state.map,country=state.discoveryCountry;
+  const country=state.discoveryCountry,padding=panelPadding();
+  if(!state.mapReady){renderOverview();if(state.fallback){const target=country?atlasCameraTarget(country,shape):null;const points=target?.points||(!country?discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[p]:[]}):[]);if(points.length)state.fallback.fit(points.map(p=>({lng:p[0],lat:p[1],mappable:true})),padding,country?Math.min(75,2**Math.max(1,(target?.zoom||5)-1)):1.6);}return;}
+  const map=state.map;
   if(!country){const {clientWidth:w,clientHeight:h}=el.networkHero;map.easeTo({center:[12,35],zoom:Math.max(1.25,Math.min(1.6,Math.log2(Math.max(320,Math.min(w||600,h||600))/250))),padding:{top:0,bottom:0,left:0,right:0},duration:animate?cameraDuration(650):0});return;}
-  const geometry=shape||validBoundary(country.boundary);
-  if(geometry){
-    const points=(geometry.type==="Polygon"?geometry.coordinates:geometry.coordinates.flat()).flat();
-    const center=discoveryPosition(country),lng0=center?.[0]??points[0]?.[0]??0;
-    const unwrapped=points.map(([lng,lat])=>[lng0+((lng-lng0+540)%360)-180,lat]);
-    const bbox=unwrapped.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[180,90,-180,-90]);
-    if(bbox[2]-bbox[0]<180){map.fitBounds([[bbox[0],bbox[1]],[bbox[2],bbox[3]]],{padding:panelPadding(),maxZoom:6.5,duration:animate?cameraDuration(850):0});return;}
-  }
-  const center=discoveryPosition(country);if(center){map.easeTo({center,zoom:({COUNTRY:4.5,STATE:5.5,REGION:6.5,CITY:9,DESTINATION:9,AREA:11}[country.type]||6),padding:panelPadding(),duration:animate?cameraDuration(650):0});return;}
-  const children=discoveryRows().flatMap(row=>{const p=discoveryPosition(row);return p?[{lng:p[0],lat:p[1],mappable:true}]:[]});if(children.length)fitBoundsFor(children,animate);
+  const target=atlasCameraTarget(country,shape);
+  if(target?.bounds){fitAtlasBounds(target.bounds,padding,target.zoom,animate?cameraDuration(750):0);return;}
+  if(target?.center){map.easeTo({center:target.center,zoom:target.zoom,padding,duration:animate?cameraDuration(650):0});return;}
+  document.getElementById("discoveryNote").textContent="No verified map location for this area. Open the destination guide for details.";
 }
 async function refreshDiscovery(animate=false){
   const token=++state.discoveryGeneration,country=state.discoveryCountry,rows=discoveryRows();
@@ -734,17 +762,22 @@ async function refreshDiscovery(animate=false){
   const map=state.map;clearDiscoveryHover();
   map.getSource("sk-discovery-areas")?.setData(emptyFC());
   map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:rows.flatMap(row=>{if(state.mode==="collection"&&state.model.hotels.some(h=>(h.inventoryId||h.id)===row.id&&h.mappable))return [];const p=discoveryPosition(row);return p?[discoveryFeature(row,{type:"Point",coordinates:p})]:[]})});
-  if(state.pendingView&&state.mapReady)restoreCamera();else if(animate||!state.atlasHasFit){fitDiscovery(animate);state.atlasHasFit=true;}
+  const restore=Boolean(state.pendingView&&Array.isArray(state.pendingView.center)&&Number.isFinite(state.pendingView.zoom));
+  const shouldFit=!restore&&(animate||!state.atlasHasFit);const knownShape=country&&(validBoundary(country.boundary)||state.atlasShapes.get(country.id));
+  if(restore)restoreCamera();else if(shouldFit){fitDiscovery(animate,knownShape);state.atlasHasFit=true;}
   if(state.mode!=="destinations"&&state.mode!=="explore"){updateMapSources();applyFeatureStates();return;}
   let world=[],admins=[],failed=false;
   try{world=await worldShapes()}catch(_){failed=true}
   if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
-  if(country){const root=atlasCountry();if(root)try{admins=await adminShapes(root)}catch(_){failed=true};if(animate)fitDiscovery(true,country.type==="COUNTRY"?countryShape(country,world):adminShape(country,admins));}
+  if(country){const root=atlasCountry();if(root)try{admins=await adminShapes(root)}catch(_){failed=true};}
   if(token!==state.discoveryGeneration||!state.discovery||state.map!==map||!state.mapReady)return;
+  // Never let a late boundary response reposition a newer selection.
+  const resolved=country&&(knownShape||(country.type==="COUNTRY"?countryShape(country,world):adminShape(country,admins)));
+  if(resolved){state.atlasShapes.set(country.id,resolved);if(shouldFit&&!knownShape)fitDiscovery(animate,resolved);}
   const areas=[],points=[];
   for(const row of rows){
     const geometry=validBoundary(row.boundary)||(country?adminShape(row,admins):countryShape(row,world));
-    if(geometry)areas.push(discoveryFeature(row,geometry));else{const p=discoveryPosition(row);if(p)points.push(discoveryFeature(row,{type:"Point",coordinates:p}))}
+    if(geometry){state.atlasShapes.set(row.id,geometry);areas.push(discoveryFeature(row,geometry));}else{const p=discoveryPosition(row);if(p)points.push(discoveryFeature(row,{type:"Point",coordinates:p}))}
   }
   map.getSource("sk-discovery-areas")?.setData({type:"FeatureCollection",features:areas});
   map.getSource("sk-discovery-points")?.setData({type:"FeatureCollection",features:points});
@@ -935,17 +968,27 @@ function focusSelection(type,obj){
 }
 function cameraDuration(ms){return REDUCED_MOTION?0:ms}
 function panelPadding(selected=false){
-  const {clientWidth:width,clientHeight:height}=el.networkHero;
-  const toolbar=el.modeRail.closest(".map-interface")?.getBoundingClientRect();
-  if(IS_MOBILE())return {top:Math.min(toolbar?.height+24||24,height*.38),bottom:selected?Math.min(height*.42,230):70,left:20,right:20};
-  return {top:28,bottom:40,left:Math.min(toolbar?.width+36||36,width*.42),right:selected?Math.min(width*.42,399):28};
+  const hero=el.networkHero.getBoundingClientRect(),width=el.networkHero.clientWidth||hero.width||600,height=el.networkHero.clientHeight||hero.height||600;
+  const toolbar=el.modeRail.closest(".map-interface")?.getBoundingClientRect(),margin=16;
+  const positive=v=>Number.isFinite(v)?Math.max(0,v):0;
+  let padding;
+  if(IS_MOBILE()){
+    const sheet=selected?el.mobileSheet.getBoundingClientRect():null;
+    padding={top:Math.max(margin,positive(toolbar?.bottom-hero.top)+margin),bottom:sheet?.height?positive(hero.bottom-sheet.top)+margin:56,left:margin,right:margin};
+  }else{
+    const panel=selected?el.detailPanel.getBoundingClientRect():null;
+    padding={top:margin,bottom:margin,left:Math.max(margin,positive(toolbar?.right-hero.left)+margin),right:panel?.width?positive(hero.right-panel.left)+margin:margin};
+  }
+  // Keep a usable camera rectangle even with two panels on small viewports.
+  for(const [a,b,size] of [["left","right",width],["top","bottom",height]]){const max=Math.max(0,size-Math.min(size*.55,180)),sum=padding[a]+padding[b];if(sum>max&&sum){padding[a]*=max/sum;padding[b]*=max/sum;}}
+  return Object.fromEntries(Object.entries(padding).map(([k,v])=>[k,Math.round(v)]));
 }
 function fitBoundsFor(items,animate=false,options={}){
   const padding=options.padding||panelPadding();
   if(state.fallback){state.fallback.fit(items,padding);return}
   if(!state.mapReady)return;
   const bounds=boundsForFeatures(items);
-  if(bounds&&!bounds.isEmpty?.())state.map.fitBounds(bounds,{padding,maxZoom:6.3,duration:animate?cameraDuration(options.duration||760):0});
+  if(bounds&&!bounds.isEmpty?.())fitAtlasBounds(bounds,padding,6.3,animate?cameraDuration(options.duration||760):0);
 }
 function fitDefaultBounds(animate=true){
   if(state.discovery){fitDiscovery(animate);return;}
