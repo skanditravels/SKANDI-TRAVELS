@@ -12,10 +12,13 @@
 .skandi-mobile-nav-open,
 .skandi-mobile-nav-open iframe {
   height: calc(100vh - 52px) !important;
+  height: calc(100svh - 52px) !important;
   height: calc(100dvh - 52px) !important;
   min-height: calc(100vh - 52px) !important;
+  min-height: calc(100svh - 52px) !important;
   min-height: calc(100dvh - 52px) !important;
   max-height: calc(100vh - 52px) !important;
+  max-height: calc(100svh - 52px) !important;
   max-height: calc(100dvh - 52px) !important;
   top: 52px !important;
   bottom: 0 !important;
@@ -39,17 +42,21 @@
   max-height: 100% !important;
 }
 @media (max-width: 1020px) {
-  .skandi-compiled-mobile-host,
-  .skandi-compiled-mobile-host iframe {
+  /* This rule runs in the outer Wix document, where dvh actually follows
+     the browser toolbars. The compiled iframe receives that exact height. */
+  .skandi-compiled-mobile-host {
     height: 100vh !important;
+    height: 100svh !important;
     height: 100dvh !important;
     min-height: 0 !important;
     max-height: 100vh !important;
+    max-height: 100svh !important;
     max-height: 100dvh !important;
   }
-  .skandi-compiled-mobile-host iframe {
+  .skandi-compiled-mobile-host :is(wix-iframe, iframe) {
     display: block;
     height: 100% !important;
+    min-height: 0 !important;
     max-height: 100% !important;
   }
   .skandi-home-mobile-host,
