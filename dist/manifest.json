@@ -786,8 +786,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/destinations/skandi-destinations.receiver.html",
       "receiverFile": "skandi-embeds/destinations/skandi-destinations.receiver.html",
-      "sha256": "9e789b33f3370802a41eacaee47f40a35b09f4f610478d55aa6971b00f005151",
-      "bytes": 344505
+      "sha256": "bb27d3d05608111a6e01c830ddd6debacdd46bece9b37442ce804273ad8371d4",
+      "bytes": 348395
     },
     {
       "key": "travelInfo",
