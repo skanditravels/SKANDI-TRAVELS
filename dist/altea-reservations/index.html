@@ -4778,7 +4778,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     function inventoryCatalogMarkup(){
       const items=(state.inventory||[]).filter(i=>String(i.entityType||"").toUpperCase()!=="TRANSFER");
       if(!items.length)return '<div class="empty">No published SKANDI hotel, tour, car, package or ancillary inventory is currently available.</div>';
-      return `<table class="data-table"><thead><tr><th>Type</th><th>Product</th><th>Destination</th><th>Price</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${escapeHTML(humanize(i.entityType))}</td><td><strong>${escapeHTML(i.name)}</strong><br><small class="mono muted">${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.category||"—")}</td><td>${i.publicPrice?money(i.publicPrice,i.currency):'<span class="muted">Price / request rules apply</span>'}</td><td><button class="primary" data-action="add-inventory-component" data-entity-id="${escapeAttr(i.id)}" ${activeWorkspace()?.booking?"":"disabled"}>Add to booking</button></td></tr>`).join("")}</tbody></table>`;
+      return `<table class="data-table"><thead><tr><th>Type</th><th>Product</th><th>Destination</th><th>Price</th><th></th></tr></thead><tbody>${items.map(i=>`<tr><td>${escapeHTML(humanize(i.entityType))}</td><td><strong>${escapeHTML(i.name)}</strong><br><small class="mono muted">${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.category||"—")}</td><td>${i.publicPrice?money(i.publicPrice,i.currency):'<span class="muted">Price / request rules apply</span>'}</td><td>${inventoryComponentIsExternal(i)?'<button class="link" data-view="partnerTickets">Partner Tickets</button>':inventoryComponentRequiresQuote(i)?'<span class="muted">Quote required</span>':`<button class="primary" data-action="add-inventory-component" data-entity-id="${escapeAttr(i.id)}" ${activeWorkspace()?.booking?"":"disabled"}>Add to booking</button>`}</td></tr>`).join("")}</tbody></table>`;
     }
 
 
@@ -5039,14 +5039,22 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     }
 
 
+    function inventoryComponentIsExternal(item){return item?.distributionMode==="AFFILIATE_REDIRECT"||item?.source==="TIQETS"||item?.details?.distributionMode==="AFFILIATE_REDIRECT"||/^TIQ-[1-9][0-9]*$/.test(item?.code||"");}
+    function inventoryComponentRequiresQuote(item){return ["PACKAGE","ANCILLARY"].includes(item?.entityType||item?.entity_type);}
     function addInventoryComponent(entityId){
       const bookingId=activeWorkspace()?.booking?.id;
       if(!bookingId)return toast("Booking file required","Create or open a SKANDI booking file first.","warning");
       const item=(state.inventory||[]).find(x=>String(x.id)===String(entityId));
+      if(!item)return toast("Inventory selection unavailable","Refresh the inventory before adding a component.","warning");
+      if(inventoryComponentIsExternal(item))return toast("External supplier checkout","Open Partner Tickets and check the Tiqets offer. No local booking is created.","warning");
+      if(inventoryComponentRequiresQuote(item))return toast("Quote required","The inventory definition is not a confirmed package or ancillary offer.","warning");
+      const experience=["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(item.entityType);
+      if(experience&&(item.status!=="PUBLISHED"||item.operations?.bookingAvailable!==true||item.operations?.requestOnly===true))return toast("Experience not released","Check the product sales status in Inventory Control.","warning");
       const allDated=item?.dated||[];
-      const dated=allDated.filter(d=>!d.stopSale&&!d.blackout&&Number(d.available??0)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"OPEN").toUpperCase()));
+      const dated=allDated.filter(d=>d.reservationReady!==false&&!d.stopSale&&!d.blackout&&Number(d.available??0)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"OPEN").toUpperCase()));
       if(allDated.length&&!dated.length)return toast("No sellable dated inventory","Every dated line for this product is closed, sold out, blackout or stop-sale.","warning");
       if(!allDated.length){
+        if(experience)return toast("Departure required","Select a released dated departure in the experience workspace.","warning");
         post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId,entityId,quantity:1});
         return;
       }
@@ -9089,25 +9097,39 @@ function ensureTransferNav(){
   };
 
 function experienceType(){return {tours:"GUIDED_TOUR",activities:"ACTIVITY",partnerTickets:"PARTNER_TICKET"}[state.activeView]||""}
-function searchExperiences(){
+function searchExperiences(supplierEntityId=""){
   const type=experienceType();if(!type)return;
   const criteria={query:document.getElementById("experienceQuery")?.value||"",serviceDate:document.getElementById("experienceDate")?.value||"",entityType:type};
   state.experienceSearchCriteria=criteria;state.experienceItems=[];state.experienceError="";
-  const sessionId=state.activeSessionId,id=post("INVENTORY_SEARCH_SELLABLE",criteria,{busy:false});state.experienceSearchRequestId=id||"";
-  if(id)setTimeout(()=>{const target=state.activeSessionId===sessionId?state:state.sessions?.[sessionId];if(target?.experienceSearchRequestId!==id)return;target.experienceSearchRequestId="";target.experienceError="Inventory request timed out. Search again.";requestSessionById.delete(id);if(target===state)render();},20000);
+  const sessionId=state.activeSessionId,id=post("INVENTORY_SEARCH_SELLABLE",{...criteria,...(supplierEntityId?{supplierEntityId,currency:state.alteaWorkspace?.booking?.currency||state.preferences.currency||"USD"}:{})},{busy:false});state.experienceSearchRequestId=id||"";
+  if(id)setTimeout(()=>{const target=state.activeSessionId===sessionId?state:state.sessions?.[sessionId];if(target?.experienceSearchRequestId!==id)return;target.experienceSearchRequestId="";target.experienceError="Inventory request timed out. Search again.";requestSessionById.delete(id);if(target===state)render();},supplierEntityId?55000:20000);
   render();
+}
+function experienceSupplierUrl(value){
+  try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="www.tiqets.com"&&!u.username&&!u.password&&u.searchParams.has("partner")?u.href:""}catch(_){return ""}
+}
+function renderAffiliateExperience(i){
+  const offer=i.supplierOffer,link=offer?.status==="READY"?experienceSupplierUrl(offer.affiliateUrl):"";
+  const published=i.status==="PUBLISHED"&&i.customer_visible===true;
+  const labels={NOT_PUBLISHED:"Awaiting publication",INVALID_SERVICE_DATE:"Choose a valid future service date",AVAILABILITY_UNVERIFIED:"Availability could not be verified",OFF_SALE:"Supplier not selling",NO_AVAILABLE_DATE:"No available dates in the selected period",VARIANTS_UNVERIFIED:"Ticket variants could not be verified",ATTRIBUTION_UNVERIFIED:"Affiliate attribution could not be verified",SUPPLIER_UNAVAILABLE:"Supplier lookup failed — retry",READY:"Supplier availability verified"};
+  const variants=(offer?.variants||[]).map(v=>'<div><strong>'+escapeHTML(v.label||v.id)+'</strong> <small>'+escapeHTML(v.id)+'</small><br>'+escapeHTML(v.description||"")+(v.cancellation?'<br><small>Cancellation: '+escapeHTML(v.cancellation)+'</small>':"")+'</div>').join("");
+  const dates=(offer?.dates||[]).map(d=>d.date+(d.times?.length?" ("+d.times.join(", ")+")":"")).join(" · ");
+  const check=published?'<button class="secondary" data-experience-supplier="'+escapeAttr(i.id)+'">'+(offer?"Refresh supplier":"Check supplier")+'</button>':"Publication required";
+  return '<tr><td><strong>'+escapeHTML(i.name)+'</strong><br><small>'+escapeHTML(i.publicId||i.code||"")+' · Tiqets / affiliate</small></td><td>'+escapeHTML(i.city||i.destination||"—")+'</td><td>External ticket<br><small>'+escapeHTML(i.status||"")+'</small></td><td>'+escapeHTML(offer?labels[offer.status]||"Supplier status unknown":published?"Check supplier":"Awaiting publication")+'</td><td>'+(offer?.price!=null&&offer.currency?money(offer.price,offer.currency)+'<br><small>From · supplier reference only</small>':"Supplier price")+'</td><td>'+check+(link?' <a class="link" href="'+escapeAttr(link)+'" target="_blank" rel="noopener noreferrer">Continue to Tiqets</a>':"")+'</td></tr>'+
+    (offer?'<tr><td colspan="6"><div class="panel-body"><strong>Supplier ticket options</strong><p class="muted">Essential API · Tiqets owns checkout, payment, cancellation and ticket delivery. No SKANDI capacity is allocated and no PNR component is created.</p>'+ (offer.checkedAt?'<small>Supplier availability checked: '+escapeHTML(offer.checkedAt)+'</small>':"")+(dates?'<p>Available dates: '+escapeHTML(dates)+'</p>':"")+(variants||"<p>No verified variants returned.</p>")+'</div></td></tr>':"");
 }
 function renderExperiences(){
   const b=state.alteaWorkspace?.booking,criteria=state.experienceSearchCriteria||{},type=experienceType(),items=criteria.entityType===type?(state.experienceItems||[]):[];
   const title=VIEW_TITLES[state.activeView];
   const rows=items.flatMap(i=>{
-    const lines=(i.dated||[]).filter(d=>!d.stopSale&&!d.blackout&&Number(d.available)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"").toUpperCase())&&String(d.serviceDate||"")>=new Date().toISOString().slice(0,10));
-    const eligible=i.operations?.bookingAvailable===true&&i.operations?.requestOnly!==true;
+    if(i.distributionMode==="AFFILIATE_REDIRECT"||i.source==="TIQETS"||i.details?.distributionMode==="AFFILIATE_REDIRECT"||/^TIQ-[1-9][0-9]*$/.test(i.code||""))return [renderAffiliateExperience(i)];
+    const lines=(i.dated||[]).filter(d=>d.reservationReady!==false&&!d.stopSale&&!d.blackout&&Number(d.available)>0&&["OPEN","AVAILABLE"].includes(String(d.status||"").toUpperCase())&&String(d.serviceDate||"")>=new Date().toISOString().slice(0,10));
+    const eligible=i.status==="PUBLISHED"&&i.operations?.bookingAvailable===true&&i.operations?.requestOnly!==true&&(i.operations?.inventorySalesControlVersion!=="ALTEA_V1"||i.customer_visible===true);
     const added=(state.alteaWorkspace?.components||[]).some(c=>(c.sourceEntityId===i.id||c.payload?.inventoryEntityId===i.id)&&!["REMOVED","CANCELLED","CANCELED"].includes(String(c.status||"").toUpperCase()));
     return (lines.length?lines:[null]).map(d=>`<tr><td><strong>${escapeHTML(i.name)}</strong><br><small>${escapeHTML(i.publicId||i.code||"")}</small></td><td>${escapeHTML(i.city||i.destination||"—")}</td><td>${escapeHTML(d?.serviceDate||"No open departure")} ${escapeHTML(d?.start_time||"")}</td><td>${d?escapeHTML(String(d.available)):"—"}</td><td>${d&&Number(d.publicPrice)>0?money(d.publicPrice,d.currency):"Price not verified"}</td><td>${added?"Already on PNR":b&&d&&eligible&&Number(d.publicPrice)>0&&d.currency===b.currency?`<button class="primary" data-experience-entity="${escapeAttr(i.id)}" data-experience-line="${escapeAttr(d.id)}">Select</button>`:"Not ready to reserve"}</td></tr>`);
   }).join("");
   const actions=b?'<button class="secondary" data-view="booking">Booking File</button>':'<button class="primary" data-action="new-local-booking">New standalone booking</button>';
-  return `${pageHead(title,"Standalone or package experience sales from published Inventory Control departures.",actions)}<section class="panel"><div class="panel-head">Search inventory</div><div class="panel-body"><div class="form-grid"><div class="field"><label>Product / destination</label><input id="experienceQuery" value="${escapeAttr(criteria.query||"")}"></div><div class="field"><label>Service date</label><input id="experienceDate" type="date" value="${escapeAttr(criteria.serviceDate||"")}"></div></div><button class="primary" data-experience-search ${state.experienceSearchRequestId?"disabled":""}>${state.experienceSearchRequestId?"Searching…":"Search"}</button><p class="muted">${b?"PNR "+escapeHTML(b.bookingReference||""):"Create a booking file to reserve a departure. No flight or hotel is required."}</p></div></section>${state.experienceError?alertBox("warning","Inventory search",state.experienceError):""}<section class="panel" style="margin-top:10px"><div class="panel-head">Published results</div>${rows?`<table class="data-table"><thead><tr><th>Product</th><th>Destination</th><th>Departure</th><th>Available</th><th>Price</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="panel-body muted">'+(criteria.entityType===type&&!state.experienceSearchRequestId?"No matching published inventory.":"Search to load published products. No availability is assumed.")+'</div>'}</section>`;
+  return `${pageHead(title,"SKANDI departures and external partner experiences. Provider checkout does not create a PNR.",actions)}<section class="panel"><div class="panel-head">Search inventory</div><div class="panel-body"><div class="form-grid"><div class="field"><label>Product / destination</label><input id="experienceQuery" value="${escapeAttr(criteria.query||"")}"></div><div class="field"><label>Service date</label><input id="experienceDate" type="date" value="${escapeAttr(criteria.serviceDate||"")}"></div></div><button class="primary" data-experience-search ${state.experienceSearchRequestId?"disabled":""}>${state.experienceSearchRequestId?"Searching…":"Search"}</button><p class="muted">${b?"PNR "+escapeHTML(b.bookingReference||""):"Create a booking file to reserve a departure. No flight or hotel is required."}</p></div></section>${state.experienceError?alertBox("warning","Inventory search",state.experienceError):""}<section class="panel" style="margin-top:10px"><div class="panel-head">Inventory results</div>${rows?`<table class="data-table"><thead><tr><th>Product</th><th>Destination</th><th>Departure</th><th>Available</th><th>Price</th><th>Action</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="panel-body muted">'+(criteria.entityType===type&&!state.experienceSearchRequestId?"No matching inventory.":"Search to load published products. No availability is assumed.")+'</div>'}</section>`;
 }
 function renderAttention(){
   const bookings=(state.alteaBookings||[]).filter(b=>!["cancelled","canceled"].includes(String(b.status||"").toLowerCase()));
@@ -9178,13 +9200,15 @@ function renderAttention(){
     if(sample){event.preventDefault();openDocumentSample(sample.dataset.v12DocSample);return}
     const search=event.target.closest?.("[data-experience-search]");
     if(search){event.preventDefault();searchExperiences();return}
+    const supplier=event.target.closest?.("[data-experience-supplier]");
+    if(supplier){event.preventDefault();if(!state.experienceSearchRequestId)searchExperiences(supplier.dataset.experienceSupplier);return;}
     const attention=event.target.closest?.("[data-attention-booking]");
     if(attention){event.preventDefault();post("ALTEA_GET_BOOKING",{bookingId:attention.dataset.attentionBooking});return}
     const add=event.target.closest?.("[data-experience-entity]");
     if(add){
       event.preventDefault();
       const b=state.alteaWorkspace?.booking,item=(state.experienceItems||[]).find(i=>i.id===add.dataset.experienceEntity),line=item?.dated?.find(d=>d.id===add.dataset.experienceLine);
-      if(!b||!line)return;
+      if(!b||!line||item.distributionMode==="AFFILIATE_REDIRECT"||item.source==="TIQETS"||line.reservationReady===false)return;
       openModal("Reserve experience",'<div class="field"><label>Participants</label><input id="experienceQty" type="number" min="1" max="'+Math.min(99,Number(line.available))+'" value="1"></div><p class="muted">This reserves real inventory capacity. Payment and fulfillment remain separate.</p>',[{label:"Cancel",className:"secondary",close:true},{label:"Reserve & add",className:"primary",onClick:()=>{const quantity=Number(document.getElementById("experienceQty")?.value);if(!Number.isInteger(quantity)||quantity<1||quantity>Math.min(99,Number(line.available)))return toast("Invalid quantity","Check available capacity.","warning");closeModal();post("ALTEA_ADD_INVENTORY_COMPONENT",{bookingId:b.id,entityId:item.id,datedInventoryId:line.id,quantity});}}]);return;
     }
   },true);
