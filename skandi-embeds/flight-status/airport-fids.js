@@ -76,7 +76,7 @@ const airportFids = (() => {
   function carrier({ code, name, fidsLogo, apiLogo, logo, logoLight, logoDark, fallbackLogo, color, banner = false }) {
     const iataCode = String(code || "").toUpperCase();
     const safe = value => /^https:\/\/[^\s]+$/i.test(String(value||"")) ? String(value) : "";
-    const theme=screenTheme(), themeLogo=safe(theme==="dark"?logoDark:logoLight);
+    const theme=banner?"dark":screenTheme(), themeLogo=safe(theme==="dark"?logoDark:logoLight);
     const urls = [...new Set([fidsLogo,themeLogo,apiLogo,logo,fallbackLogo,logoLight,logoDark].map(safe).filter(Boolean))];
     const src=urls[0]||"";
     const api=src&&src===apiLogo;
