@@ -207,3 +207,15 @@ html, body { margin: 0; height: 100%; }
 .map-control-dock { border-top: 2px solid #56a4bf; }
 
 .map-collection-filter{display:grid;gap:4px;margin:6px 0;color:inherit;font-size:12px;font-weight:700}.map-collection-filter[hidden]{display:none!important}.map-collection-filter select{min-width:0;width:100%;min-height:40px;border:1px solid #dce6ee;border-radius:8px;background:white;color:#1d2244;padding:6px 9px}.mode-rail{flex-wrap:wrap}.mode-rail .mode-btn{white-space:nowrap;min-height:40px}
+
+/* Geographic discovery — small accessible list, globe remains the main surface. */
+.discovery-dock[hidden],.discovery-dock [hidden]{display:none!important}
+.discovery-dock{margin-top:10px;max-width:100%;min-width:0;color:#1d2244}
+.discovery-dock p{margin:6px 0;font-size:13px;line-height:1.4}
+.discovery-actions,.discovery-places{display:flex;flex-wrap:wrap;gap:6px}
+.discovery-actions button,.discovery-places button{background:#fff;color:#1d2244;border:1px solid #c6d2df;border-radius:6px;padding:8px 10px;cursor:pointer;text-align:left;font:inherit;font-size:13px;min-height:36px}
+.discovery-actions button{font-weight:700}
+.discovery-places{max-height: min(30vh,230px);overflow:auto;overscroll-behavior:contain}
+.discovery-places button:hover,.discovery-places button:focus-visible{background:#e9f5f5;border-color:#278d98;outline-offset:2px}
+.discovery-note{color:#475569}
+@media(max-width:820px){.discovery-dock{margin-top:6px}.discovery-places{flex-wrap:nowrap;overflow:auto;max-height:none;scrollbar-width:thin}.discovery-places button{flex-shrink:0;min-height:40px}.discovery-dock p{margin:4px 0}.discovery-note:empty{display:none}}
