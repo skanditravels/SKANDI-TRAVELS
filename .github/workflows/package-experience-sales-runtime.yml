@@ -1,0 +1,42 @@
+name: ALTEA experience offers Wix runtime
+on:
+  push:
+    branches: [delivery/altea-experience-sales-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 22842f280566f1d595a92218d059c87df3e824cc
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test referral and supplier boundaries
+        run: |
+          node --test tests/altea-external-experience-offers.test.mjs tests/altea-reservations-supplier-alignment.test.mjs tests/altea-reservations-upgrade.test.mjs tests/tiqets-essential.test.mjs
+      - name: Package Wix runtime
+        run: |
+          set -euo pipefail
+          mkdir -p wix-runtime/backend/SKANDI_CORE
+          for f in reservations.js reservations.web.js experiencePaymentEmail.js; do
+            node --input-type=module --check < "src/backend/SKANDI_CORE/$f"
+            cp "src/backend/SKANDI_CORE/$f" wix-runtime/backend/SKANDI_CORE/
+          done
+          cat > wix-runtime/README.md <<'EOF'
+          # ALTEA — Agent-assisted supplier experience offers
+          Source 22842f280566f1d595a92218d059c87df3e824cc; PR #248. Install only after merge, successful main build and approved database migration.
+          Replace backend/SKANDI_CORE/reservations.js and reservations.web.js, and create backend/SKANDI_CORE/experiencePaymentEmail.js with the enclosed complete files.
+          Existing #alteaReservationsEmbed and universal receiver remain unchanged.
+          Apply the staged migration in an approved environment first: supabase/staging/altea_external_experience_offers.sql.
+          Configure the Velo code-trigger email exactly as documented in docs/ALTEA-experience-payment-automation.md; confirm the recipient, dynamic button, template and email send with internal test data before setting SKANDI_EXPERIENCE_PAYMENT_READY to true. No automation has been activated. A referral is not a confirmed ticket, paid reservation or SKANDI receivable.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-ALTEA-Experience-Sales-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
