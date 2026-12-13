@@ -1,0 +1,36 @@
+name: Public asset layout Wix runtime
+on:
+  push:
+    branches: [delivery/public-asset-layout-wix-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c5b52eb75cdbbcf3256ec99dd37b2658a0fa6193
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate layout, manifest and runtime
+        run: |
+          node --test tests/public-asset-layout.test.mjs
+          node scripts/public-asset-storage-copy.mjs
+          node --input-type=module --check < src/backend/SKANDI_CORE/assets.js
+          mkdir -p wix-runtime/backend/SKANDI_CORE
+          cp src/backend/SKANDI_CORE/assets.js wix-runtime/backend/SKANDI_CORE/
+          cat > wix-runtime/README.md <<'EOF'
+          # Public asset layout — Wix Studio
+          Source c5b52eb75cdbbcf3256ec99dd37b2658a0fa6193; PR #247. Install only after merge and passing checks.
+          Replace backend/SKANDI_CORE/assets.js with the enclosed complete module.
+          New public uploads use root/entity/optional subgroup/unique filename, no year/month folders. Private paths unchanged. Existing IDs and URLs continue working. No HTML receiver changes.
+          Preview Media Control and Inventory Control: upload a test image, verify the new path, assign it to an inventory record, confirm rendering and identical-file reuse. The live reference recovery has already been applied; do not rerun it blindly. Existing physical relocation remains staged and must use authenticated Storage API with verification and separate cutover. Never edit storage.objects to move a file.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-Public-Asset-Layout-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
