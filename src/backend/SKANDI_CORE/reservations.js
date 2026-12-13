@@ -10,6 +10,7 @@ import { createHash } from "crypto";
 import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows } from "backend/SKANDI_CORE/inventoryRanking";
 import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
 import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
+import { experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore } from "backend/SKANDI_CORE/experiencePaymentEmail";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
@@ -500,7 +501,10 @@ export async function getAlteaBookingWorkspaceCore(input={}){
     select("altea_booking_documents",{select:"*",booking_id:qeq(b.id),order:"created_at.desc",limit:"500"}),
     select("altea_pnr_history",{select:"*",booking_id:qeq(b.id),order:"created_at.desc",limit:"1000"})
   ]);
+  let externalExperienceOffers=[],externalExperienceOffersAvailable=false;
+  try{externalExperienceOffers=(await select("altea_external_experience_offers",{select:"*",booking_id:qeq(b.id),order:"created_at.desc",limit:"250"})).map(externalExperienceView);externalExperienceOffersAvailable=true;}catch(_){/* legacy booking access remains usable; referral panel reports unavailable */}
   return{ok:true,workspace:{
+    externalExperienceOffers,externalExperienceOffersAvailable,
     booking:bookingView(b),passengers:passengers.map(passengerView),
     components:components.map(componentView),segments:segments.map(segmentView),
     documents:documents.map(documentView),bookingDocuments,
@@ -963,6 +967,90 @@ async function reservationTiqetsOffer(row,input={}){
     return {status:!verified?"AVAILABILITY_UNVERIFIED":!live?"OFF_SALE":!dates.length?"NO_AVAILABLE_DATE":!variants.length?"VARIANTS_UNVERIFIED":!link?"ATTRIBUTION_UNVERIFIED":"READY",
       variants,price:Number.isFinite(price)&&price>=0?price:null,currency:Number.isFinite(price)&&price>=0?currency:"",affiliateUrl:link,dates,checkedAt:availability.checkedAt||"",requestedDate:input.serviceDate||""};
   }catch(_){return unavailable("SUPPLIER_UNAVAILABLE");}
+}
+const EXPERIENCE_OFFER_TABLE="altea_external_experience_offers";
+function experienceError(code,message){const e=new Error(code);e.code=code;e.publicMessage=message;return e;}
+function experienceText(v,n=240){return clean(v,n).replace(/[<>\u0000-\u001F\u007F]/g," ").replace(/\$\{|\{\{|\}\}/g," ").trim();}
+function externalExperienceView(r){
+  return {id:r.id,bookingId:r.booking_id,entityId:r.entity_id,supplier:r.supplier,productName:r.product_name,variantId:r.variant_id,variantLabel:r.variant_label,serviceDate:r.service_date,quantity:r.quantity,passengerIds:arr(r.passenger_ids),currency:r.currency,referencePrice:r.reference_price==null?null:Number(r.reference_price),affiliateUrl:r.affiliate_url,checkedAt:r.checked_at,language:r.language,deliveryStatus:r.delivery_status,supplierStatus:r.supplier_status,createdByAgentUserId:r.created_by_agent_user_id,createdAt:r.created_at,triggerRequestedAt:r.trigger_requested_at};
+}
+const EXPERIENCE_EMAIL_COPY={
+  EN:["Your selected SKANDI experience","Your travel advisor has selected this experience for you.","Complete booking with Tiqets","Payment is made directly to Tiqets. The selected date and ticket are recommendations; choose them at checkout. Final price, availability, cancellation terms and tickets are provided by Tiqets. No reservation or payment has been confirmed by SKANDI."],
+  SV:["Din utvalda SKANDI-upplevelse","Din reserådgivare har valt denna upplevelse åt dig.","Slutför bokningen hos Tiqets","Betalning sker direkt till Tiqets. Valt datum och biljett är rekommendationer; välj dem vid bokningen. Slutpris, tillgänglighet, avbokningsvillkor och biljetter tillhandahålls av Tiqets. SKANDI har inte bekräftat någon bokning eller betalning."],
+  NO:["Din utvalgte SKANDI-opplevelse","Reiserådgiveren din har valgt denne opplevelsen for deg.","Fullfør bestillingen hos Tiqets","Betaling skjer direkte til Tiqets. Valgt dato og billett er anbefalinger; velg dem ved bestilling. Endelig pris, tilgjengelighet, avbestillingsvilkår og billetter leveres av Tiqets. SKANDI har ikke bekreftet noen bestilling eller betaling."],
+  DA:["Din udvalgte SKANDI-oplevelse","Din rejserådgiver har valgt denne oplevelse til dig.","Gennemfør bestillingen hos Tiqets","Betaling sker direkte til Tiqets. Valgt dato og billet er anbefalinger; vælg dem ved bestilling. Endelig pris, tilgængelighed, afbestillingsvilkår og billetter leveres af Tiqets. SKANDI har ikke bekræftet en bestilling eller betaling."],
+  FI:["Valitsemasi SKANDI-elämys","Matkaneuvojasi on valinnut tämän elämyksen sinulle.","Viimeistele varaus Tiqetsissä","Maksu suoritetaan suoraan Tiqetsille. Valittu päivämäärä ja lippu ovat suosituksia; valitse ne varatessasi. Tiqets vahvistaa hinnan, saatavuuden ja peruutusehdot sekä toimittaa liput. SKANDI ei ole vahvistanut varausta tai maksua."]
+};
+function experienceAgeOn(dob,date){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dob||"")||!Number.isFinite(Date.parse(dob))||dob>date)return null;
+  return Number(date.slice(0,4))-Number(dob.slice(0,4))-(date.slice(5)<dob.slice(5)?1:0);
+}
+async function verifiedExternalSelection(input,booking){
+  const entityId=clean(input.entityId,80),serviceDate=clean(input.serviceDate,20),variantId=clean(input.variantId,100),passengerIds=arr(input.passengerIds).map(v=>clean(v,80)).sort();
+  if(!isUuid(entityId)||!variantId||!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate)||!Number.isFinite(Date.parse(serviceDate))||new Date(serviceDate).toISOString().slice(0,10)!==serviceDate||serviceDate<now().slice(0,10)||!passengerIds.length||passengerIds.length>99||new Set(passengerIds).size!==passengerIds.length||passengerIds.some(v=>!isUuid(v)))throw experienceError("EXPERIENCE_SELECTION_INVALID","Choose a future service date, ticket variant and travelers from the booking.");
+  if(booking.departure_date&&serviceDate<booking.departure_date||booking.return_date&&serviceDate>booking.return_date)throw experienceError("EXPERIENCE_DATE_OUTSIDE_TRIP","The selected experience date is outside this booking's travel dates.");
+  const [entity,passengers]=await Promise.all([select("inventory_master_entities",{select:"*",id:qeq(entityId),limit:"1"}).then(r=>r[0]),select("altea_passengers",{select:"id,date_of_birth",booking_id:qeq(booking.id),limit:"500"})]);
+  if(!entity)throw experienceError("EXPERIENCE_NOT_FOUND","The selected experience no longer exists.");
+  const currency=upper(booking.currency,3);
+  if(!/^[A-Z]{3}$/.test(currency))throw experienceError("EXPERIENCE_CURRENCY_INVALID","Set the booking currency before requesting the supplier link.");
+  const offer=await reservationTiqetsOffer(entity,{serviceDate,currency});
+  const variant=arr(offer.variants).find(v=>String(v.id)===variantId),date=arr(offer.dates).find(d=>d.date===serviceDate);
+  if(offer.status!=="READY"||!variant||!date||!offer.affiliateUrl)throw experienceError("EXPERIENCE_SUPPLIER_UNAVAILABLE","Supplier availability, ticket selection or attributed link could not be verified. Refresh the product.");
+  // Essential returns product-level availability, not a guaranteed variant/quantity hold.
+  // Age constraints are checked when supplied by the provider, not invented.
+  for(const id of passengerIds){const p=passengers.find(v=>v.id===id);if(!p)throw experienceError("EXPERIENCE_PASSENGER_INVALID","Select only travelers belonging to this booking.");
+    const min=variant.ageFrom==null||variant.ageFrom===""?null:Number(variant.ageFrom),max=variant.ageTo==null||variant.ageTo===""?null:Number(variant.ageTo),age=experienceAgeOn(p.date_of_birth,serviceDate);
+    if((Number.isFinite(min)||Number.isFinite(max))&&(age==null||Number.isFinite(min)&&age<min||Number.isFinite(max)&&age>max))throw experienceError("EXPERIENCE_AGE_REVIEW_REQUIRED","Check the selected travelers' dates of birth against the supplier's ticket age restrictions.");
+  }
+  return {entity,serviceDate,variantId,variant,passengerIds,currency,offer};
+}
+function experienceRecipient(booking){
+  const email=lower(booking?.customer_email,254);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw experienceError("EXPERIENCE_EMAIL_REQUIRED","Save a valid lead customer email in the booking file first.");
+  return email;
+}
+async function experienceBooking(id){
+  if(!isUuid(id))throw experienceError("BOOKING_REQUIRED","Open a booking file first.");
+  const b=await bookingRow(id);
+  if(!b||["CANCELLED","CANCELED"].includes(upper(b.status,80)))throw experienceError("BOOKING_NOT_AVAILABLE","The booking is unavailable or cancelled.");
+  return b;
+}
+export async function createExternalExperienceOfferCore(input={}){
+  const session=await requireReservationsAccessCore({write:true}),agentId=actor(session);
+  if(!agentId)throw experienceError("EXPERIENCE_AGENT_REQUIRED","An identified staff account is required.");
+  const booking=await experienceBooking(input.bookingId),customerEmail=experienceRecipient(booking);
+  const selection=await verifiedExternalSelection(input,booking),{entity,variant,variantId,serviceDate,passengerIds,currency,offer}=selection;
+  const language=upper(input.language||obj(booking.payload).language||obj(booking.payload).customerLanguage||"EN",2);
+  if(!Object.hasOwn(EXPERIENCE_EMAIL_COPY,language))throw experienceError("EXPERIENCE_LANGUAGE_INVALID","Select a supported customer language.");
+  const selectionKey=createHash("sha256").update(JSON.stringify([booking.id,entity.id,serviceDate,variantId,passengerIds])).digest("hex");
+  const saved=await rpcRequest({functionName:"altea_create_external_experience_offer",body:{p_offer:{booking_id:booking.id,entity_id:entity.id,created_by_agent_user_id:agentId,supplier_product_id:String(entity.source_reference),selection_key:selectionKey,variant_id:variantId,variant_label:experienceText(variant.label||variantId),service_date:serviceDate,quantity:passengerIds.length,passenger_ids:passengerIds,currency,reference_price:offer.price,affiliate_url:offer.affiliateUrl,checked_at:offer.checkedAt||now(),customer_email:customerEmail,language}}});
+  const row=Array.isArray(saved)?saved[0]:saved;
+  if(!row?.id||row.booking_id!==booking.id||row.selection_key!==selectionKey)throw experienceError("EXPERIENCE_OFFER_NOT_SAVED","No verified offer record was returned. Refresh the booking before retrying.");
+  return {ok:true,offer:externalExperienceView(row)};
+}
+export async function requestExternalExperiencePaymentCore(input={}){
+  const session=await requireReservationsAccessCore({write:true}),agentId=actor(session);
+  if(!agentId||!isUuid(input.offerId))throw experienceError("EXPERIENCE_OFFER_REQUIRED","Select a saved experience offer.");
+  const booking=await experienceBooking(input.bookingId);
+  const row=(await select(EXPERIENCE_OFFER_TABLE,{select:"*",id:qeq(input.offerId),booking_id:qeq(booking.id),limit:"1"}))[0];
+  if(!row)throw experienceError("EXPERIENCE_OFFER_NOT_FOUND","The offer was not found on this booking.");
+  if(row.delivery_status!=="OFFER_CREATED")return {ok:true,offer:externalExperienceView(row),alreadyRequested:true};
+  const email=experienceRecipient(booking);
+  if(email!==row.customer_email)throw experienceError("EXPERIENCE_RECIPIENT_CHANGED","The booking contact has changed. Reconcile the saved offer before sending.");
+  const triggerId=await experiencePaymentTriggerCore();
+  const {offer}=await verifiedExternalSelection({entityId:row.entity_id,serviceDate:row.service_date,variantId:row.variant_id,passengerIds:row.passenger_ids},booking);
+  if(upper(booking.currency,3)!==row.currency)throw experienceError("EXPERIENCE_CURRENCY_CHANGED","The booking currency changed; review the offer before sending.");
+  const claimed=await patch(EXPERIENCE_OFFER_TABLE,{id:qeq(row.id),booking_id:qeq(booking.id),delivery_status:"eq.OFFER_CREATED"},{delivery_status:"DISPATCHING",dispatch_started_at:now(),affiliate_url:offer.affiliateUrl,reference_price:offer.price,checked_at:offer.checkedAt||now(),updated_at:now()});
+  if(claimed.length!==1)throw experienceError("EXPERIENCE_DISPATCH_ALREADY_CLAIMED","Another dispatch may be in progress. Refresh the booking; do not send again.");
+  const [subject,intro,buttonLabel,notice]=EXPERIENCE_EMAIL_COPY[row.language]||EXPERIENCE_EMAIL_COPY.EN;
+  const payload={eventType:"EXPERIENCE_PAYMENT_LINK_REQUESTED",offerId:row.id,bookingReference:experienceText(booking.booking_reference||booking.pnr_locator,120),customerEmail:email,customerName:experienceText(booking.customer_name),language:row.language,subject,intro,buttonLabel,notice,productName:experienceText(row.product_name),ticketVariant:experienceText(row.variant_label),serviceDate:row.service_date,quantity:row.quantity,supplier:"Tiqets",currency:row.currency,referencePrice:offer.price==null?"":row.currency+" "+String(offer.price),paymentUrl:offer.affiliateUrl,paymentRecipient:"Tiqets",paymentStatus:"EXTERNAL_UNVERIFIED"};
+  let deliveryStatus="LINK_REQUESTED";
+  try{await dispatchExperiencePaymentEmailCore(triggerId,payload);}catch(_){deliveryStatus="DELIVERY_UNKNOWN";}
+  const result=await patch(EXPERIENCE_OFFER_TABLE,{id:qeq(row.id),delivery_status:"eq.DISPATCHING"},{delivery_status:deliveryStatus,trigger_requested_at:deliveryStatus==="LINK_REQUESTED"?now():null,updated_at:now()});
+  if(result.length!==1)throw experienceError("EXPERIENCE_DISPATCH_RECONCILE","Dispatch may have been requested. Reconcile the automation log before any further action.");
+  // The ledger is authoritative even if a separate audit append fails.
+  try{await history(booking.id,"EXTERNAL_EXPERIENCE_"+deliveryStatus,{offerId:row.id,supplier:"TIQETS"},session);}catch(_){/* dispatch state remains persisted */}
+  return {ok:true,offer:externalExperienceView(result[0])};
 }
 function reservationManagedDepartureQuote(row,entity){
   return inventoryDatedSaleQuote(row,{id:entity.id,entityType:entity.entity_type,details:obj(entity.details),commercial:obj(entity.commercial),operations:obj(entity.operations)});
