@@ -100,3 +100,6 @@ Unified the Country controller with the existing destination catalog projections
 Explore upgrade: hierarchy-sensitive heading, scoped published hotel previews and related experiences, duplicate-image prevention and shared discovery palette. No invented availability or editorial descriptions.
 
 The active split source supersedes historical HTML_REF presentation. No Supabase schema/data change or Wix publication is part of this source revision. Verify the live integration after publication.
+
+## 2026-12-12 — Local location maps
+City, legacy destination, area and hotel content includes a shared lazy interactive MapLibre location section sourced from published catalog coordinates. Country/state/region content uses child destination cards instead of a second full map. Hotels display precise property coordinates when available; missing property positions are explicitly identified and never replaced by parent coordinates. Related catalog locations are bounded to the selected scope; map failures retain accessible links to the verified coordinates. Existing booking, routing and receiver contracts remain. No live deployment or Supabase write is part of this change.
