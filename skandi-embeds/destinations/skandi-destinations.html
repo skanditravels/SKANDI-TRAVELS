@@ -20,7 +20,7 @@
       <span class="map-credit" id="fallbackCredit" hidden>Made with Natural Earth</span>
       <div class="map-interface">
         <header class="map-control-dock">
-          <h1 id="networkTitle">Destinations map</h1>
+          <div class="atlas-brand">SKANDI EXPLORE</div><h1 id="networkTitle">Destinations map</h1>
           <div class="map-find">
             <button class="map-search-button" id="searchOpen" type="button" aria-haspopup="dialog">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
@@ -32,16 +32,21 @@
             <div class="mode-rail" id="modeRail" aria-label="Show on map">
               <button class="mode-btn active" type="button" data-mode="destinations" aria-pressed="true">Places</button>
               <button class="mode-btn" type="button" data-mode="collection" aria-pressed="false">Hotels</button>
+              <button class="mode-btn" type="button" data-mode="experiences" aria-pressed="false" hidden>Experiences</button>
+              <button class="mode-btn" type="button" data-mode="transfers" aria-pressed="false" hidden>Transfers</button>
               <button class="mode-btn" type="button" data-mode="airports" aria-pressed="false">Airports</button>
               <button class="mode-btn" type="button" data-mode="airlines" aria-pressed="false">Flight routes</button>
             </div>
-            <div class="region-strip" id="regionStrip"></div><label class="map-collection-filter" id="mapCollectionFilter" hidden><span>Collection</span><select id="mapCollectionSelect"><option value="">All hotels</option></select></label>
+            <div class="region-strip" id="regionStrip"></div><div class="atlas-flight-filters" id="atlasFlightFilters" hidden><label><span id="originLabel">Departure airport</span><select id="atlasOrigin"></select></label><label><span id="airlineLabel">Airline</span><select id="atlasAirline"></select></label><small id="flightDisclaimer">Published connections, not live schedules or fares.</small></div><label class="map-collection-filter" id="mapCollectionFilter" hidden><span>Collection</span><select id="mapCollectionSelect"><option value="">All hotels</option></select></label>
           </div>
           <section id="discoveryDock" class="discovery-dock" hidden aria-label="Explore destinations">
             <div class="discovery-actions"><button id="discoveryBack" type="button" hidden>← World map</button><button id="discoveryGuide" type="button" hidden>Country guide</button></div>
+            <nav id="atlasBreadcrumbs" class="atlas-breadcrumbs" aria-label="Geographic hierarchy"></nav>
             <p id="discoveryPrompt">Choose a highlighted country</p>
             <div id="discoveryPlaces" class="discovery-places"></div>
             <p id="discoveryNote" class="discovery-note" role="status"></p>
+            <div id="atlasPreview" class="atlas-preview" hidden></div>
+            <div class="atlas-actions"><button id="atlasShare" type="button" hidden>Share view</button><button id="atlasVisible" type="button" hidden>Search this area</button></div>
           </section>
         </header>
       </div>
@@ -100,6 +105,18 @@
         </section>
       </div>
 
+      <div class="atlas-plan-overlay" id="atlasPlan" hidden>
+        <form class="atlas-plan-form" id="atlasPlanForm" role="dialog" aria-modal="true" aria-labelledby="atlasPlanTitle">
+          <div class="atlas-plan-head"><h2 id="atlasPlanTitle">Search flights</h2><button type="button" id="atlasPlanClose" aria-label="Close">×</button></div>
+          <p id="atlasPlanNotice">Choose travel dates and passengers. Live fares are returned by SKANDI Booking.</p>
+          <label><span id="planOriginLabel">From</span><select id="planOrigin" required></select></label>
+          <label><span id="planDestinationLabel">To</span><select id="planDestination" required></select></label>
+          <div class="atlas-plan-grid"><label><span id="planDepartureLabel">Departure</span><input id="planDeparture" type="date" required></label><label><span id="planReturnLabel">Return</span><input id="planReturn" type="date" required></label>
+          <label><span id="planAdultsLabel">Adults</span><input id="planAdults" type="number" min="1" max="9" value="2" required></label><label><span id="planChildrenLabel">Children (2–17)</span><input id="planChildren" type="number" min="0" max="6" value="0" required></label></div>
+          <div id="planChildAges" class="atlas-plan-grid"></div>
+          <button type="submit" class="panel-action primary" id="atlasPlanSubmit">Search live flights</button><p id="atlasPlanStatus" role="status"></p>
+        </form>
+      </div>
       <div class="map-status" id="mapStatus" data-tone="info" hidden>
         <span id="mapStatusText" role="status"></span>
         <button id="mapRetry" type="button" hidden>Try again</button>
