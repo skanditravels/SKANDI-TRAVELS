@@ -318,7 +318,7 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
       const requestId=String(message.requestId||'');
       if(message.payload?.open===true){
         if(state.drawerPending&&requestId===state.drawerPending)acceptOpenWhenResized(requestId);
-        else requestSize(false,nextId('drawer-stale-ack'));
+        else if(!state.drawerOpen&&!state.drawerPending)requestSize(false,nextId('drawer-stale-ack'));
       }
       return;
     }
@@ -339,9 +339,10 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
     if(message.type==='SUPPORT_CHAT_CASE_CREATED'&&state.chatOpen){$('chatStatus').textContent='Case created';return;}
   });
   window.addEventListener('resize',()=>{
-    if(state.drawerOpen&&shell&&window.innerWidth>1020)closeDrawer();
-    else if(state.drawerOpen&&window.parent!==window)requestSize(true,nextId('viewport-resize'));
-  });
+    if(state.drawerOpen&&window.innerWidth>1020)closeDrawer();
+    // The compiled shell or standalone Wix host owns the frame height.
+    // Resizing an already open drawer must not start another open/ACK cycle.
+  },{passive:true});
   renderMenu();
   post('MASTER_CONFIG_REQUEST',{context:'mobile-navigation'});
   post('HOME_APP_READY',{},nextId('ready'));
