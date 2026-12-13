@@ -48,7 +48,7 @@ test('the mobile shell scrolls its content and restores the menu after keyboard 
  viewport.dispatchEvent(new w.Event('resize'));
  while(pending.length)pending.shift()();
  assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false);
- assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'768px');
  assert.equal(app.scrollTop,32);
 
  viewport.height=460;
@@ -56,6 +56,62 @@ test('the mobile shell scrolls its content and restores the menu after keyboard 
  viewport.dispatchEvent(new w.Event('resize'));
  while(pending.length)pending.shift()();
  assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false,'pinch zoom is not mistaken for a keyboard');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'','pinch zoom falls back to CSS rather than snapping the shell');
+});
+test('address bar resizing preserves the open drawer, page scroll and keyboard geometry',async t=>{
+ const [code,navCode,navMarkup]=await Promise.all([
+  read('skandi-embeds/global/skandi-shell.js'),read('skandi-embeds/global/skandi-mobile-nav.js'),read('skandi-embeds/global/skandi-mobile-nav.html')
+ ]);
+ const dom=new JSDOM('<html data-skandi-mobile-navigation><body><div id="skandi-shell-root" data-skandi-family="public"><main id="skandi-app-root"></main><div id="skandi-mobile-nav-container">'+navMarkup+'</div></div></body></html>',{runScripts:'outside-only',url:'https://example.test'});
+ const w=dom.window;t.after(()=>w.close());w.matchMedia=mobile;w.postMessage=()=>{};
+ const pending=[];w.requestAnimationFrame=fn=>pending.push(fn);
+ const viewport=new w.EventTarget();Object.assign(viewport,{height:780,offsetTop:0,scale:1});
+ Object.defineProperty(w,'visualViewport',{value:viewport});
+ w.eval(code);w.eval('(function(){'+navCode+'})()');
+ const get=id=>w.document.getElementById(id);
+ const shell=get('skandi-shell-root'), app=get('skandi-app-root'), drawer=get('drawer');
+ const menu=w.document.querySelector('[data-skandi-mobile-route="menu"]');
+ const flush=()=>{while(pending.length)pending.shift()()};
+ const resize=(height,top=0,event='resize')=>{viewport.height=height;viewport.offsetTop=top;viewport.dispatchEvent(new w.Event(event));flush()};
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'780px');
+ app.scrollTop=450;menu.focus();menu.click();flush();
+ assert.equal(menu.getAttribute('aria-expanded'),'true');assert.equal(drawer.getAttribute('aria-hidden'),'false');
+ assert.equal(app.inert,true);get('drawerLinks').scrollTop=120;
+ resize(680,24); // Expanded browser toolbar (no focused text field).
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'680px');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-top'),'24px');
+ assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false);
+ assert.equal(menu.getAttribute('aria-expanded'),'true');assert.equal(get('drawerLinks').scrollTop,120);assert.equal(app.scrollTop,450);
+ resize(780,0,'scroll'); // Some browsers report toolbar motion via scroll.
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'780px');
+ assert.equal(drawer.getAttribute('aria-hidden'),'false');
+ get('alexandraLink').click();flush();
+ assert.equal(w.document.activeElement,get('chatInput'));
+ resize(420,10);
+ assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),true);
+ assert.equal(w.document.body.classList.contains('drawer-open'),true);
+ assert.equal(drawer.getAttribute('aria-hidden'),'false');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'420px');
+ assert.equal(app.scrollTop,450,'the inert page must not scroll under a drawer input');
+ resize(780,0);assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false);
+ get('closeBtn').click();get('closeBtn').click();flush();
+ assert.equal(drawer.getAttribute('aria-hidden'),'true');assert.equal(app.inert,false);assert.equal(w.document.activeElement,menu);
+});
+test('compiled mobile shell uses the resized iframe instead of the iframe VisualViewport',async t=>{
+ const code=await read('skandi-embeds/global/skandi-shell.js');
+ const dom=new JSDOM('<iframe></iframe>',{runScripts:'outside-only',url:'https://example.test'});
+ t.after(()=>dom.window.close());
+ const w=dom.window.document.querySelector('iframe').contentWindow;
+ w.document.open();w.document.write('<html data-skandi-mobile-navigation><body><div id="skandi-shell-root"><main id="skandi-app-root"></main><div id="skandi-mobile-nav-container"></div></div></body></html>');w.document.close();
+ w.matchMedia=mobile;const pending=[];w.requestAnimationFrame=fn=>pending.push(fn);
+ Object.defineProperty(w,'innerHeight',{value:760,writable:true});Object.defineProperty(w,'visualViewport',{value:{height:9999,scale:1}});
+ w.eval(code);
+ const shell=w.document.getElementById('skandi-shell-root');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'760px');
+ w.innerHeight=650;w.dispatchEvent(new w.Event('resize'));while(pending.length)pending.shift()();
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-height'),'650px');
+ assert.equal(shell.style.getPropertyValue('--skandi-visible-top'),'0px');
+ assert.equal(w.document.body.classList.contains('skandi-mobile-keyboard'),false);
 });
 test('baggage finder refreshes with the public airline payload and filters published details',async()=>{
  const markup=await read('skandi-embeds/travel-info/skandi-travel-info.html');
@@ -192,4 +248,28 @@ test('Home Store ad uses published campaign dates, Master logo and scoped Store 
  assert.equal(get('home-store-ad-image').hidden,true);
  publish({type:'OFF'});assert.equal(get('home-store-promotion').hidden,true);
  receive('SKANDI_PRESENTATION_DATA',{path:'/',mediaSlots:[]});assert.equal(get('home-store-promotion').hidden,false);
+});
+
+
+test('legacy mobile drawer does not re-open or close when the pinned host resizes',async t=>{
+ const [code,markup]=await Promise.all([read('skandi-embeds/global/skandi-mobile-nav.js'),read('skandi-embeds/global/skandi-mobile-nav.html')]);
+ const dom=new JSDOM('<iframe></iframe>',{runScripts:'outside-only',url:'https://example.test'});
+ t.after(()=>dom.window.close());
+ const w=dom.window.document.querySelector('iframe').contentWindow;
+ w.document.open();w.document.write(markup);w.document.close();
+ const messages=[],pending=[];w.parent.postMessage=m=>messages.push(m);w.requestAnimationFrame=fn=>pending.push(fn);
+ Object.defineProperty(w,'innerWidth',{value:390,writable:true});Object.defineProperty(w,'innerHeight',{value:88,writable:true});
+ w.eval('(function(){'+code+'})()');
+ const menu=w.document.querySelector('[data-skandi-mobile-route="menu"]');
+ const requests=()=>messages.filter(m=>m.type==='HOME_APP_DRAWER_RESIZE');
+ menu.click();const open=requests().at(-1);assert.equal(open.payload.open,true);
+ const ack=()=>w.dispatchEvent(new w.MessageEvent('message',{source:w.parent,data:{source:'SKANDI_WIX_PARENT',type:'HOME_APP_DRAWER_RESIZE_ACK',requestId:open.requestId,payload:{open:true,height:600}}}));
+ w.innerHeight=600;ack();while(pending.length)pending.shift()();
+ assert.equal(menu.getAttribute('aria-expanded'),'true');
+ const count=requests().length;
+ w.innerHeight=530;w.dispatchEvent(new w.Event('resize'));
+ ack();assert.equal(requests().length,count);
+ assert.equal(menu.getAttribute('aria-expanded'),'true');
+ w.document.getElementById('closeBtn').click();
+ assert.equal(menu.getAttribute('aria-expanded'),'false');assert.equal(requests().at(-1).payload.open,false);
 });

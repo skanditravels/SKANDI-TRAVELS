@@ -93,30 +93,47 @@ if (appRoot && document.documentElement.hasAttribute('data-skandi-mobile-navigat
   appRoot.addEventListener('scroll', updateBackToTop, {passive:true});
   mobile.addEventListener?.('change', updateBackToTop);
 
-  // The top document can measure its keyboard through VisualViewport. A
-  // compiled iframe can only respond to a size change supplied by its host.
+  // A standalone top document can measure browser chrome and keyboard through
+  // VisualViewport. In Wix, the outer HtmlComponent owns the browser viewport:
+  // use its actual frame size, never try to read a cross-origin parent document.
   const viewport = window.top === window ? window.visualViewport : null;
+  const embedded = window.top !== window;
   const textEntry = 'input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="tel"],input[type="url"],input[type="password"],input[type="number"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]';
   let frameWidth = window.innerWidth;
-  let frameHeight = window.innerHeight;
+  let frameHeight = Number(viewport?.height) || window.innerHeight;
+  let wasEditing = false;
   let pendingFrame = 0;
   function updateMobileViewport() {
     const active = document.activeElement;
-    const editing = appRoot.contains(active) && active.matches(textEntry) && !active.readOnly && active.inputMode !== 'none';
-    if (frameWidth !== window.innerWidth || !editing) frameHeight = window.innerHeight;
+    const editingInApp = appRoot.contains(active);
+    const editingInDrawer = document.body.classList.contains('drawer-open') && Boolean(nav?.contains(active));
+    const editing = (editingInApp || editingInDrawer) && active?.matches(textEntry) && !active.readOnly && active.inputMode !== 'none';
+    const normalScale = !viewport || Math.abs((viewport.scale ?? 1) - 1) < .02;
+    const measuredHeight = Number(viewport?.height ?? window.innerHeight);
+    const heightValid = Number.isFinite(measuredHeight) && measuredHeight > 0;
+    const visibleHeight = heightValid ? measuredHeight : window.innerHeight;
+    const widthChanged = frameWidth !== window.innerWidth;
+    // Reset the baseline on rotation or once editing ends. A toolbar resize
+    // while not editing is geometry only, not a software keyboard.
+    if (normalScale && (widthChanged || !editing || !wasEditing && visibleHeight > frameHeight)) frameHeight = visibleHeight;
     frameWidth = window.innerWidth;
-    const visibleHeight = viewport?.height ?? window.innerHeight;
-    const inset = Math.max(window.innerHeight, frameHeight) - visibleHeight;
-    const keyboard = mobile.matches && editing && (!viewport || Math.abs(viewport.scale - 1) < .02) && inset > 120;
-    document.body.classList.toggle('skandi-mobile-keyboard', keyboard);
-    if (keyboard && viewport) {
-      shellRoot.style.setProperty('--skandi-visible-height', `${Math.round(viewport.height)}px`);
-      shellRoot.style.setProperty('--skandi-visible-top', `${Math.round(viewport.offsetTop)}px`);
+    wasEditing = Boolean(editing);
+    const keyboard = mobile.matches && editing && normalScale && frameHeight - visibleHeight > 120;
+    document.body.classList.toggle('skandi-mobile-keyboard', Boolean(keyboard));
+    // Follow address-bar expansion/collapse as well as the keyboard. At a
+    // non-default zoom, leave sizing to CSS rather than snapping the viewport.
+    if (mobile.matches && normalScale && heightValid && (viewport || embedded)) {
+      const measuredTop = Number(viewport?.offsetTop ?? 0);
+      const top = Number.isFinite(measuredTop) ? Math.max(0, Math.round(measuredTop)) : 0;
+      shellRoot.style.setProperty('--skandi-visible-height', `${Math.round(visibleHeight)}px`);
+      shellRoot.style.setProperty('--skandi-visible-top', `${top}px`);
     } else {
       shellRoot.style.removeProperty('--skandi-visible-height');
       shellRoot.style.removeProperty('--skandi-visible-top');
     }
-    if (keyboard) {
+    // The drawer has its own flex scroll area. Do not scroll the inert page
+    // underneath it when a drawer input receives focus.
+    if (keyboard && editingInApp) {
       const field = active.getBoundingClientRect();
       const bounds = appRoot.getBoundingClientRect();
       if (field.bottom > bounds.bottom - 12) setScrollPosition(appRoot.scrollTop + field.bottom - bounds.bottom + 12, appRoot);
@@ -131,8 +148,9 @@ if (appRoot && document.documentElement.hasAttribute('data-skandi-mobile-navigat
       updateMobileViewport();
     });
   }
-  appRoot.addEventListener('focusin', queueMobileViewportUpdate);
-  appRoot.addEventListener('focusout', queueMobileViewportUpdate);
+  document.addEventListener('focusin', queueMobileViewportUpdate);
+  document.addEventListener('focusout', queueMobileViewportUpdate);
+  mobile.addEventListener?.('change', queueMobileViewportUpdate);
   window.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
   viewport?.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
   viewport?.addEventListener('scroll', queueMobileViewportUpdate, {passive:true});
