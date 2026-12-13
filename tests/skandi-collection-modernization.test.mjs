@@ -36,7 +36,7 @@ test('search retains authoritative collection selection and validates passenger/
  const list=[{id:'a',tier:'SELECT',type:'hotels',canPlan:true,destinationAirport:'LAX'},{id:'b',tier:'SIGNATURE',type:'destinations',canPlan:false,destinationAirport:'ARN'}];
  const d=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v))?v:'';
  const whole=(v,min,max)=>Number.isInteger(Number(v))&&Number(v)>=min&&Number(v)<=max?Number(v):null;
- const fn=new Function('items','geo','text','iata','date','whole','arr','lang','currency',part+';return searchCriteria;')(list,{byId:()=>record,v9BookingSearch:v=>v},String,v=>/^[A-Z]{3}$/.test(v)?v:'',d,whole,v=>Array.isArray(v)?v:[],v=>v,v=>v);
+ const fn=new Function('items','geo','text','iata','date','whole','arr','lang','currency','object',part+';return searchCriteria;')(list,{byId:()=>record,v9BookingSearch:v=>v},String,v=>/^[A-Z]{3}$/.test(v)?v:'',d,whole,v=>Array.isArray(v)?v:[],v=>v,v=>v,v=>v||{});
  const p={selectionId:'a',origin:'JFK',departureDate:'2099-01-03',returnDate:'2099-01-10',adults:2,rooms:1,childAges:[6],language:'SV',currency:'SEK'};
  const result=fn(p);assert.equal(result.accommodationId,'acc_abc');assert.equal(result.collectionLevel,'SELECT');assert.equal(result.destination,'LAX');assert.equal(result.children,1);assert.equal(result.currency,'SEK');
  assert.throws(()=>fn({...p,selectionId:'b'}),/COLLECTION_SELECTION_REQUIRED/);
