@@ -534,7 +534,7 @@
 @media(max-width:1020px){#hardwareCasing.airport-fids-screen .fids-command-dock{top:0}}
 @media(max-width:899px){
  #hardwareCasing.airport-fids-screen .board-columns {display:none!important}
- #hardwareCasing.airport-fids-screen .fids-row {grid-template-columns:58px minmax(0,1fr) minmax(48px,auto)!important;grid-template-areas:"time place facility" "airline airline flight" "remarks remarks remarks" "codeshare terminal terminal"!important;gap:6px 8px;padding:9px!important}
+ #hardwareCasing.airport-fids-screen .fids-row {grid-template-columns:54px 40px 46px minmax(48px,.65fr) minmax(56px,1fr)!important;grid-template-areas:"time place place place facility" "airline airline airline flight remarks"!important;gap:6px 8px;padding:9px!important}
  #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="flight"] {text-align:right}
  #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="codeshare"],#hardwareCasing.airport-fids-screen .fids-row [data-fids-column="terminal"] {display:none}
  #hardwareCasing.airport-fids-screen .fids-row [data-fids-column="remarks"] {text-align:left}
@@ -549,8 +549,13 @@
  #hardwareCasing .fids-gids-status {font-size:18px}
 }
 @media(max-width:480px){
- #hardwareCasing.airport-fids-screen .fids-row {grid-template-columns:58px minmax(0,1fr) 60px!important;grid-template-areas:"time place facility" "airline airline flight" "remarks remarks remarks"!important}
+ #hardwareCasing.airport-fids-screen .fids-row {gap:4px;padding:7px!important}
+ #hardwareCasing.airport-fids-screen .fids-row .fids-status {white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.2}
+ #hardwareCasing.airport-fids-screen .fids-row .fids-flight strong {font-size:13px}
+ #hardwareCasing.airport-fids-screen .fids-row .fids-gate {font-size:13px}
  #hardwareCasing .fids-command-extras button {padding-inline:8px}
 }
 @media(prefers-reduced-motion:reduce){#hardwareCasing .fids-status::before{animation:none!important}#hardwareCasing .fids-row{transition:none}}
 body.fids-kiosk-mode #hardwareCasing {--fids-dock-offset:0px}
+
+@media(max-width:899px){#hardwareCasing.airport-fids-screen .fids-row [data-fids-column="remarks"] {text-align:right;white-space:normal;min-width:0}#hardwareCasing.airport-fids-screen .fids-row .fids-status {white-space:normal;overflow-wrap:anywhere}#hardwareCasing.airport-fids-screen .fids-row .fids-airline-slot {justify-self:start}}
