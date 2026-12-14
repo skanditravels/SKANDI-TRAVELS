@@ -3312,6 +3312,9 @@
         "VOY_ADMIN_SAVE_ISSUE_WITH_UPLOAD",
         "VOY_ADMIN_SAVE_PAGE",
         "VOY_ADMIN_SAVE_PAGES",
+        "VOY_ADVERTISING_REPORT_REQUEST",
+        "VOY_ADVERTISING_REPORT_RESULT",
+        "VOY_AD_REPORT_UNAVAILABLE",
         "VOY_ASSET_UPLOAD_OPEN_REQUEST",
         "VOY_BRAND_GUARD_REQUEST",
         "VOY_BRAND_GUARD_RESULT",
@@ -3342,8 +3345,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "6b717a95f55f50d590099339fb3fa05a634266e72d972afcb1cfb9b41936ec15",
-      "bytes": 679973
+      "sha256": "559170c438bf60aaa2765088ee31a806b0bbd30e5aa48fd0e6553abefeadf8ca",
+      "bytes": 698797
     },
     {
       "key": "storeControl",

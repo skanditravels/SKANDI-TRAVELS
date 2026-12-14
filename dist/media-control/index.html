@@ -1553,6 +1553,12 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 
 /* Facing-page review: adjacent equal-width pages use the same shared renderer. */
 .voy-preview-spread{margin-top:12px;min-width:0}.voy-preview-spread summary{cursor:pointer;font-weight:650}.voy-spread-preview-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:8px;align-items:start}.voy-spread-preview-pair[hidden]{display:none!important}.voy-spread-preview-pair .mag-page{width:100%!important;max-width:100%!important;min-height:0!important;min-width:0!important;height:auto!important;aspect-ratio:46/65;margin:0!important;border:0!important}
+
+/* VOY advertising planning stays inside the existing Marketing campaign panel. */
+.voy-ad-planning{margin-top:16px;min-width:0}.voy-ad-planning>.row{justify-content:space-between;align-items:center}.voy-ad-planning .split{min-height:0;overflow:visible}.voy-ad-planning #adSaveStatus{font-size:13px;overflow-wrap:anywhere}.voy-ad-planning #adPlacementHint{overflow-wrap:anywhere}.voy-ad-planning .admin-row{min-width:0}.voy-ad-planning .item-sub{overflow-wrap:anywhere}@media(max-width:900px){.voy-ad-planning .split{grid-template-columns:minmax(0,1fr)}}
+
+/* Publication placement evidence: compact, readable internal report. */
+.voy-ad-report{min-width:0}.voy-ad-report>.row{align-items:end;flex-wrap:wrap;gap:10px}.voy-ad-report>.row>.field{flex:1 1 240px;min-width:0}.voy-ad-report select{max-width:100%}.voy-ad-report-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.voy-ad-report-summary>div{border:1px solid #dce4ed;border-radius:6px;padding:12px;min-width:0;overflow-wrap:anywhere}.voy-ad-report-summary strong{display:block;font-size:17px;margin-top:5px}.voy-ad-report-measurement{display:flex;flex-wrap:wrap;gap:10px 18px;padding:12px;background:#f5f7fa;border:1px solid #dce4ed;margin:12px 0}.voy-ad-report-table-wrap{overflow-x:auto;max-width:100%}.voy-ad-report-table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:440px}.voy-ad-report-table th,.voy-ad-report-table td{text-align:left;vertical-align:top;padding:11px;border-bottom:1px solid #dce4ed;overflow-wrap:anywhere}.voy-ad-report-table td div{font-size:13px;line-height:1.5;color:#526478}@media(max-width:800px){.voy-ad-report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 
 <style id="voy-template-studio-integration">
@@ -3027,7 +3033,7 @@ function today(){return new Date().toISOString().slice(0,10)}
 function post(type,payload={}){
   if(/^(?:VOY_ADMIN_SAVE_|VOY_BRAND_KIT_SAVE|VOY_DISTRIBUTION_KIT_SAVE|NEWSROOM_SAVE_|NEWSROOM_PUBLISH_POST|NEWSROOM_ARCHIVE_POST)/.test(type)){
     const requestId=`mc-save-${Date.now()}-${++saveSequence}`,panel=state.activePanel,key=actionKey(lastActionOrigin);
-    payload={...payload,requestId};pendingActions.set(requestId,{type,panel,key,version:editVersions.get(panel)||0});
+    payload={...payload,requestId};pendingActions.set(requestId,{type,panel,key,version:editVersions.get(panel)||0,campaignId:type==="VOY_ADMIN_SAVE_CAMPAIGN"?payload.campaign?.campaignId||"":""});
     if(lastActionOrigin?.isConnected){let slot=lastActionOrigin.parentElement?.querySelector(":scope > .mc-action-state");if(!slot){slot=document.createElement("span");slot.className="mc-action-state";slot.setAttribute("role","status");lastActionOrigin.insertAdjacentElement("afterend",slot)}slot.textContent="Saving…"}
   }
   window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*");
@@ -3057,7 +3063,7 @@ function saveLocal(){try{const {activeModule,activePanel,selectedIssueId,selecte
 const baseState={
   session:{}, voyLoaded:false, voyIssuesLoaded:false, voyArticlesLoaded:false, libraryLoaded:false, activeModule:"overview", activePanel:"controlhome", selectedIssueId:"", selectedPageId:"", selectedArticleId:"",
   issues:[], pages:[], articles:[], categories:[], banners:[], travelCards:[], assets:[], libraryAssets:[], assetResults:[],
-  campaigns:[], approvals:[], connectors:{}, destinationResearch:null, seoResult:null, apiStatus:[],
+  campaigns:[], campaignView:"marketing", campaignSaveNotice:"", adReport:{issueId:"",requestId:"",status:"idle",result:null,message:""}, editingCampaignId:"", editingAdCampaignId:"", approvals:[], connectors:{}, destinationResearch:null, seoResult:null, apiStatus:[],
   newsroomPosts:[], newsroomCategories:[], newsroomMedia:[], pressContacts:[], newsroomLoaded:false, editingPostId:"", newsChannel:"INTERNAL", newsChannelsReady:false, editingContactId:"",
   brandKit:{name:"SKANDI VOY",tone:"Premium, warm, practical and commercially sharp",fonts:"Montserrat / Tahoma",colors:"#022e64, #0b3a7a, #5FC7CF, #ffffff",requiredWords:"SKANDI Travels, curated, destination, experience",blockedWords:"cheap, guaranteed, best in the world",defaultCta:"Explore destination"},
   qualityResult:null, brandGuardResult:null, printQa:null, distributionKit:null, distributionKits:[],
@@ -3692,29 +3698,104 @@ function renderResearch(){
   const panel=$("panel-research");
   if(!panel.querySelector("[data-media-research]"))panel.innerHTML=`<div data-media-research></div>`;
 }
+
+function isAdCampaign(c={}){return String(c.scope||"").toUpperCase()==="VOY_ADVERTISING"||String(c.presentationKind||"").toUpperCase()==="ADVERTISING_CAMPAIGN"}
+function marketingCampaigns(){return state.campaigns.filter(c=>!isAdCampaign(c)&&String(c.scope||"").toUpperCase()!=="WEBSITE")}
+function campaignOptions(values,selected){return [...new Set([...(selected?[selected]:[]),...values])].map(v=>`<option value="${esc(v)}" ${v===selected?"selected":""}>${esc(v)}</option>`).join("")}
+function adCampaigns(){return state.campaigns.filter(isAdCampaign)}
+function adCampaignPending(){return [...pendingActions.values()].some(item=>item.type==="VOY_ADMIN_SAVE_CAMPAIGN")}
+function adPageOptions(issueId,selected=""){
+  const pages=state.pages.filter(p=>p.issueId===issueId&&p.template==="advertisement"&&Number(p.pageNo)>=2).sort((a,b)=>Number(a.pageNo)-Number(b.pageNo));
+  const missing=selected&&!pages.some(p=>(p.pageId||p._id)===selected);
+  return '<option value="">Unassigned</option>'+ (missing?`<option value="${esc(selected)}" selected>Saved assignment unavailable — review</option>`:"")+pages.map(p=>`<option value="${esc(p.pageId||p._id)}" ${(p.pageId||p._id)===selected?"selected":""}>Page ${esc(p.pageNo)} · ${esc(p.title||"Advertisement")}</option>`).join("");
+}
+function adScheduleLabel(c){if(c.status==="ARCHIVED")return "Archived";if(c.status==="ON_HOLD")return "On hold";if(!c.startDate||!c.endDate)return "Unscheduled";if(c.endDate<today())return "Planned window ended";if(c.startDate>today())return "Future window";return "Within planned window"}
+function adPlacementLabel(value){return ({FULL_PAGE:"Full page",INSIDE_FRONT:"Inside front",BACK_COVER:"Back cover"})[value]||value||"Unassigned"}
+function adPageLabel(c){const p=state.pages.find(p=>p.issueId===c.issueId&&(p.pageId||p._id)===c.pageId);return p?`Page ${p.pageNo} · ${p.title||"Advertisement"} · Editorial: ${p.status||"DRAFT"}`:c.pageId?"Assigned page unavailable":"Unassigned"}
+function adPlacementConflicts(c){return adCampaigns().filter(x=>recordId(x)!==recordId(c)&&x.issueId===c.issueId&&x.pageId&&x.pageId===c.pageId&&x.status!=="ARCHIVED"&&x.status!=="ON_HOLD"&&c.status!=="ARCHIVED"&&c.status!=="ON_HOLD")}
+function renderAdvertisingCampaigns(){
+  const current=adCampaigns().find(c=>recordId(c)===state.editingAdCampaignId)||{};
+  const issueId=current.issueId??currentIssueId(),pageId=current.pageId||"";
+  const missing=issueId&&!state.issues.some(i=>(i.issueId||i._id)===issueId&&i.publishStatus!=="ARCHIVED");
+  const issueOptions='<option value="">Unassigned</option>'+ (missing?`<option value="${esc(issueId)}" selected>Saved issue unavailable — review</option>`:"")+state.issues.filter(i=>i.publishStatus!=="ARCHIVED").map(i=>`<option value="${esc(i.issueId||i._id)}" ${(i.issueId||i._id)===issueId?"selected":""}>${esc(i.title||i.issueId)}</option>`).join("");
+  return `<section class="panel voy-ad-planning"><div class="row"><h3>VOY advertising planning</h3><button class="btn" data-action="new-ad-campaign">New advertising plan</button></div>
+  <p class="help">Internal planning only. Dates and placements do not reserve inventory, authorize a sale, publish a page or expire an immutable magazine. Do not enter rates, contract documents or personal contact details. Financial approval and billing stay in their authorized systems.</p>
+  <div class="split"><div><div class="admin-grid">
+  <input type="hidden" id="adExpectedUpdatedAt" value="${esc(current.updatedAt||"")}">
+  <div class="field wide"><label class="label" for="adCampaignName">Campaign name</label><input id="adCampaignName" class="input" maxlength="240" value="${esc(current.name||"")}"></div>
+  <div class="field wide"><label class="label" for="adAdvertiserName">Public advertiser / brand name</label><input id="adAdvertiserName" class="input" maxlength="240" value="${esc(current.advertiserName||"")}"></div>
+  <div class="field wide"><label class="label" for="adIssueId">Issue</label><select id="adIssueId">${issueOptions}</select></div>
+  <div class="field wide"><label class="label" for="adPageId">Saved advertisement page</label><select id="adPageId">${adPageOptions(issueId,pageId)}</select></div>
+  <div class="field"><label class="label" for="adPlacement">Placement</label><select id="adPlacement">${["FULL_PAGE","INSIDE_FRONT","BACK_COVER"].map(v=>`<option value="${v}" ${(current.placement||"FULL_PAGE")===v?"selected":""}>${adPlacementLabel(v)}</option>`).join("")}</select></div>
+  <div class="field"><label class="label" for="adStatus">Planning status</label><select id="adStatus">${campaignOptions(current.campaignId||current.entityId?["DRAFT","REVIEW","ON_HOLD","ARCHIVED"]:["DRAFT","REVIEW","ON_HOLD"],current.status||"DRAFT")}</select></div>
+  <div class="field"><label class="label" for="adStartDate">Planned start (UTC date)</label><input id="adStartDate" type="date" class="input" value="${esc(current.startDate||"")}"></div>
+  <div class="field"><label class="label" for="adEndDate">Planned end (UTC date)</label><input id="adEndDate" type="date" class="input" value="${esc(current.endDate||"")}"></div>
+  </div><p class="help" id="adPlacementHint" role="status">${esc(adPageLabel(current))}</p>
+  <div class="row"><button class="btn primary" data-action="save-ad-campaign" ${!state.voyLoaded||adCampaignPending()?"disabled":""}>Save advertising plan</button><span id="adSaveStatus" role="status">${esc(state.campaignSaveNotice||"")}</span></div></div>
+  <div><h4>Advertising plans</h4>${adCampaigns().map(c=>`<article class="admin-row"><div><div class="news-meta">${pill(c.status||"DRAFT")}<span class="pill">${esc(adScheduleLabel(c))}</span></div><div class="item-title">${esc(c.name||"Untitled plan")} · ${esc(c.advertiserName||"")}</div><div class="item-sub">${esc(state.issues.find(i=>(i.issueId||i._id)===c.issueId)?.title||"Unassigned issue")} · ${esc(adPlacementLabel(c.placement))} · ${esc(adPageLabel(c))}</div><div class="item-sub">${esc([c.startDate,c.endDate].filter(Boolean).join(" to "))}${adPlacementConflicts(c).length?" · Check duplicate page assignments":""}</div></div><button class="btn" data-edit-ad-campaign="${esc(recordId(c))}">Edit</button></article>`).join("")||'<div class="empty">No advertising plans yet.</div>'}</div></div></section>`;
+}
+function collectAdCampaign(){
+  return {scope:"VOY_ADVERTISING",presentationKind:"ADVERTISING_CAMPAIGN",campaignId:state.editingAdCampaignId||uid("VOY-AD"),
+    expectedUpdatedAt:$("adExpectedUpdatedAt").value,issueId:$("adIssueId").value,pageId:$("adPageId").value,
+    name:$("adCampaignName").value.trim(),advertiserName:$("adAdvertiserName").value.trim(),placement:$("adPlacement").value,status:$("adStatus").value,startDate:$("adStartDate").value,endDate:$("adEndDate").value};
+}
+function updateAdPlacementHint(){
+  if(!$("adPlacementHint"))return;
+  const c=collectAdCampaign();
+  $("adPlacementHint").textContent=adPageLabel(c)+(adPlacementConflicts(c).length?" · Another non-archived plan references this page. Review before any commercial commitment.":"");
+}
+function changeCampaignEditor(field,id){
+  if(adCampaignPending()){actionError("Wait for the pending campaign save to be confirmed.");return}
+  if(dirtyPanels.has("campaign")&&!confirm("Discard unsaved campaign changes?"))return;
+  dirtyPanels.delete("campaign");state[field]=id;state.campaignSaveNotice="";renderCampaign();
+}
+const AD_EVIDENCE_LABELS={UNASSIGNED:"No page assigned",ISSUE_ARCHIVED:"Issue archived",ISSUE_NOT_PUBLISHED:"Issue not published",SNAPSHOT_UNAVAILABLE:"Snapshot unavailable",PAGE_NOT_PUBLISHED:"Page not in current publication",NOT_ADVERTISEMENT:"Published page is not an advertisement",PLACEMENT_MISMATCH:"Published page position differs",SNAPSHOT_MATCH:"Published placement matches"};
+let adReportSequence=0;
+function renderAdReport(){
+  const report=state.adReport,issueId=report.issueId||currentIssueId(),result=report.result;
+  const issues=state.issues.map(i=>({id:i.issueId||i._id,title:i.title||i.issueId})).filter(i=>i.id);
+  const options='<option value="">Select issue</option>'+issues.map(i=>`<option value="${esc(i.id)}" ${i.id===issueId?"selected":""}>${esc(i.title)}</option>`).join("");
+  const rows=Array.isArray(result?.placements)?result.placements:[];
+  const summary=result?`<div class="voy-ad-report-summary"><div><span class="label">Issue status</span><strong>${esc(result.issueStatus||"Unknown")}</strong></div><div><span class="label">Current publication revision</span><strong>${result.revision==null?"Unavailable":esc(result.revision)}</strong></div><div><span class="label">Publication date (UTC)</span><strong>${esc(result.publishedAt?.slice(0,10)||"Unavailable")}</strong></div><div><span class="label">Matching page assignments</span><strong>${rows.filter(row=>row.evidence==="SNAPSHOT_MATCH").length} / ${rows.length}</strong></div></div>
+  <p class="help">Snapshot: ${esc(result.snapshotStatus||"Unknown")} · Checked: ${esc(result.generatedAt||"")}</p>
+  <div class="voy-ad-report-measurement"><strong>Engagement</strong><span>Impressions: Not measured</span><span>Clicks: Not measured</span><span>CTR: Not measured</span></div>
+  ${rows.length?`<div class="voy-ad-report-table-wrap"><table class="voy-ad-report-table"><thead><tr><th>Advertiser / campaign</th><th>Plan</th><th>Published placement evidence</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.advertiserName)}</strong><div>${esc(row.name)}</div></td><td>${esc(adPlacementLabel(row.placement))}<div>${esc(row.planningStatus)}</div><div>${esc([row.startDate,row.endDate].filter(Boolean).join(" to ")||"Unscheduled")}</div></td><td><strong>${esc(AD_EVIDENCE_LABELS[row.evidence]||"Evidence unavailable")}</strong><div>${row.publishedPageNo==null?"No published page verified":"Page "+esc(row.publishedPageNo)}</div>${row.duplicateAssignment?'<div>Review duplicate assignment</div>':""}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">No saved advertising plans for this issue.</div>'}`:"";
+  return `<section class="panel voy-ad-report"><h3>Published placement report</h3><p class="help">Internal snapshot evidence, not proof of live delivery or advertiser creative approval. Planning dates do not change published content.</p><div class="row"><div class="field"><label class="label" for="adReportIssueFilter">Issue</label><select id="adReportIssueFilter">${options}</select></div><button class="btn primary" data-action="load-ad-report" ${!state.voyLoaded||!issues.some(i=>i.id===issueId)||report.status==="loading"?"disabled":""}>Check published placements</button></div><p id="adReportStatus" role="status" class="help">${esc(report.message||"")}</p>${summary}</section>`;
+}
+function requestAdReport(){
+  const issueId=$("adReportIssueFilter")?.value||"";
+  if(!issueId||!state.voyLoaded)return;
+  const requestId="voy-ad-report-"+Date.now()+"-"+(++adReportSequence);
+  state.adReport={issueId,requestId,status:"loading",result:null,message:"Checking current publication…"};
+  renderCampaign();post("VOY_ADVERTISING_REPORT_REQUEST",{issueId,requestId});
+}
 function renderCampaign(){
-  const issue=currentIssue();
-  $("panel-campaign").innerHTML=`
+  const tabs=`<div class="row" role="group" aria-label="Campaign workspace" style="margin-bottom:12px"><button class="btn" data-action="open-marketing-campaigns" aria-pressed="${state.campaignView==="marketing"}">Marketing campaigns</button><button class="btn" data-action="open-ad-campaigns" aria-pressed="${state.campaignView==="advertising"}">VOY advertising</button><button class="btn" data-action="open-ad-report" aria-pressed="${state.campaignView==="report"}">Placement report</button></div>`;
+  if(state.campaignView==="report"){$("panel-campaign").innerHTML=tabs+renderAdReport();return}
+  if(state.campaignView==="advertising"){$("panel-campaign").innerHTML=tabs+renderAdvertisingCampaigns();return}
+  const issue=currentIssue(),existing=state.campaigns.find(c=>recordId(c)===state.editingCampaignId&&!isAdCampaign(c))||{};
+  $("panel-campaign").innerHTML=tabs+`
   <div class="split">
     <div class="panel scroll"><h3>PR / marketing campaign studio</h3>
       <div class="admin-grid">
-        <div class="field wide"><label class="label">Campaign name</label><input id="campName" class="input" value="${esc(issue?.title||"")}" placeholder="Summer Escapes 2026"></div>
-        <div class="field"><label class="label">Audience</label><select id="campAudience"><option>Families</option><option>Couples</option><option>Luxury travellers</option><option>Students</option><option>Business travellers</option><option>Culture seekers</option></select></div>
-        <div class="field"><label class="label">Channel</label><select id="campChannel"><option>Magazine + web</option><option>Email</option><option>Social</option><option>Paid ads</option><option>PR release</option><option>Travel agency window</option></select></div>
-        <div class="field"><label class="label">Market</label><input id="campMarket" class="input" placeholder="Sweden, Norway, Denmark"></div>
-        <div class="field"><label class="label">CTA path</label><input id="campCtaPath" class="input" placeholder="/destinations/greece"></div>
-        <div class="field full"><label class="label">Campaign objective</label><textarea id="campObjective" placeholder="Increase bookings to Crete by positioning the destination as..."></textarea></div>
-        <div class="field full"><label class="label">Offer / product angle</label><textarea id="campOffer" placeholder="Family package, hotel collection, route launch, shoulder-season campaign..."></textarea></div>
+        <div class="field wide"><label class="label">Campaign name</label><input id="campName" class="input" value="${esc(existing.name??issue?.title??"")}" placeholder="Summer Escapes 2026"></div>
+        <div class="field"><label class="label">Audience</label><select id="campAudience">${campaignOptions(["Families","Couples","Luxury travellers","Students","Business travellers","Culture seekers"],existing.audience)}</select></div>
+        <div class="field"><label class="label">Channel</label><select id="campChannel">${campaignOptions(["Magazine + web","Email","Social","Paid ads","PR release","Travel agency window"],existing.channel)}</select></div>
+        <div class="field"><label class="label">Market</label><input id="campMarket" class="input" value="${esc(existing.market||"")}" placeholder="Sweden, Norway, Denmark"></div>
+        <div class="field"><label class="label">CTA path</label><input id="campCtaPath" class="input" value="${esc(existing.ctaPath||"")}" placeholder="/destinations/greece"></div>
+        <div class="field full"><label class="label">Campaign objective</label><textarea id="campObjective" placeholder="Increase bookings to Crete by positioning the destination as...">${esc(existing.objective||"")}</textarea></div>
+        <div class="field full"><label class="label">Offer / product angle</label><textarea id="campOffer" placeholder="Family package, hotel collection, route launch, shoulder-season campaign...">${esc(existing.offer||"")}</textarea></div>
       </div>
-      <div class="row" style="margin-top:8px"><button class="btn primary" data-action="generate-pr-brief">Generate PR brief</button><button class="btn" data-action="generate-social-pack">Social pack</button><button class="btn ok" data-action="save-campaign">Save campaign</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn primary" data-action="generate-pr-brief">Generate PR brief</button><button class="btn" data-action="generate-social-pack">Social pack</button><button class="btn ok" data-action="save-campaign">Save campaign</button><button class="btn" data-action="new-campaign">New campaign</button><span role="status">${esc(state.campaignSaveNotice||"")}</span></div>
     </div>
     <div class="panel scroll"><h3>Campaign packages</h3>
-      ${state.campaigns.length?state.campaigns.map(c=>`<article class="admin-row"><div><div class="news-meta">${pill(c.status||"DRAFT")}<span class="pill">${esc(c.channel||"Magazine")}</span></div><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.objective||"")}</div></div><button class="btn" data-edit-campaign="${esc(c.campaignId)}">Edit</button></article>`).join(""):`<div class="empty">No campaigns yet.</div>`}
+      ${marketingCampaigns().length?marketingCampaigns().map(c=>`<article class="admin-row"><div><div class="news-meta">${pill(c.status||"DRAFT")}<span class="pill">${esc(c.channel||"Magazine")}</span></div><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.objective||"")}</div></div><button class="btn" data-edit-campaign="${esc(recordId(c))}">Edit</button></article>`).join(""):`<div class="empty">No campaigns yet.</div>`}
     </div>
   </div>`;
 }
 function collectCampaign(){
-  return {campaignId:uid("CAMPAIGN"),issueId:currentIssueId(),name:$("campName").value.trim(),audience:$("campAudience").value,channel:$("campChannel").value,market:$("campMarket").value.trim(),ctaPath:$("campCtaPath").value.trim(),objective:$("campObjective").value.trim(),offer:$("campOffer").value.trim(),status:"DRAFT",createdAt:new Date().toISOString()};
+  const existing=marketingCampaigns().find(c=>recordId(c)===state.editingCampaignId)||{};
+  return {...existing,campaignId:state.editingCampaignId||uid("CAMPAIGN"),issueId:existing.issueId??currentIssueId(),name:$("campName")?.value.trim()??existing.name??currentIssue()?.title??"",audience:$("campAudience")?.value??existing.audience??"",channel:$("campChannel")?.value??existing.channel??"",market:$("campMarket")?.value.trim()??existing.market??"",ctaPath:$("campCtaPath")?.value.trim()??existing.ctaPath??"",objective:$("campObjective")?.value.trim()??existing.objective??"",offer:$("campOffer")?.value.trim()??existing.offer??"",status:existing.status||"DRAFT",createdAt:existing.createdAt||new Date().toISOString()};
 }
 
 function readinessStats(){
@@ -4092,7 +4173,24 @@ function handleAction(action){
   if(action==="make-travel-card-from-research"){const r=state.destinationResearch;if(!r){toast("Run research first.","bad");return}const c={cardId:uid("CARD"),title:r.destination,path:`/destinations/${String(r.destination).toLowerCase().replace(/[^a-z0-9]+/g,"-")}`,imageUrl:"",active:true,tags:arr(r.bestFor),summary:r.summary};state.travelCards.unshift(c);post("VOY_ADMIN_SAVE_TRAVEL_CARD",{card:c});refreshAfterSave("save-travel-card");setPanel("travelcards");return}
   if(action==="generate-pr-brief"||action==="request-pr-brief"){post("VOY_PR_BRIEF_GENERATE_REQUEST",{campaign:collectCampaign(),issue:currentIssue(),pages:issuePages()});toast("PR brief generation requested.");return}
   if(action==="generate-social-pack"){post("VOY_SOCIAL_PACK_GENERATE_REQUEST",{campaign:collectCampaign(),issue:currentIssue()});toast("Social pack requested.");return}
-  if(action==="save-campaign"){const c=collectCampaign();state.campaigns.unshift(c);post("VOY_ADMIN_SAVE_CAMPAIGN",{campaign:c});toast("Campaign saved.");refreshAfterSave("save-campaign");renderAll();return}
+  if(["open-marketing-campaigns","open-ad-campaigns","open-ad-report"].includes(action)){
+    const view=action==="open-ad-report"?"report":action==="open-ad-campaigns"?"advertising":"marketing";
+    if(view!==state.campaignView)changeCampaignEditor("campaignView",view);return
+  }
+  if(action==="load-ad-report"){requestAdReport();return}
+  if(action==="new-campaign"){changeCampaignEditor("editingCampaignId","");return}
+  if(action==="new-ad-campaign"){changeCampaignEditor("editingAdCampaignId","");return}
+  if(action==="save-campaign"||action==="save-ad-campaign"){
+    if(!state.voyLoaded||adCampaignPending())return;
+    const advertising=action==="save-ad-campaign",c=advertising?collectAdCampaign():collectCampaign();
+    if(!c.name||(advertising&&!c.advertiserName)){actionError(advertising?"Enter a campaign and public advertiser name.":"Enter a campaign name.");return}
+    if(advertising&&((Boolean(c.startDate)!==Boolean(c.endDate))||(c.startDate&&c.startDate>c.endDate)||(c.status==="REVIEW"&&(!c.issueId||!c.pageId||!c.startDate)))){actionError("Check the planning dates and assign a saved advertisement page before review.");return}
+    if(advertising)state.editingAdCampaignId=c.campaignId;else state.editingCampaignId=c.campaignId;
+    state.campaignSaveNotice="";if($("adSaveStatus"))$("adSaveStatus").textContent="";
+    dirtyPanels.add("campaign");post("VOY_ADMIN_SAVE_CAMPAIGN",{campaign:c});
+    const button=findAction("data-action="+action);if(button)button.disabled=true;
+    return;
+  }
   if(action==="save-category"){const c=collectCategory();if(!c.title){toast("Category title is required.","bad");return}upsert("categories","categoryId",c);post("VOY_ADMIN_SAVE_CATEGORY",{category:c});refreshAfterSave("save-category");renderAll();return}
   if(action==="clear-category"){state.editingCategoryId="";renderCategories();return}
   if(action==="save-banner"){const b=collectBanner();if(!b.title){toast("Banner title is required.","bad");return}upsert("banners","bannerId",b);post("VOY_ADMIN_SAVE_BANNER",{banner:b});refreshAfterSave("save-banner");renderAll();return}
@@ -4110,7 +4208,7 @@ function handleAction(action){
   if(action==="prepare-print-export"){state.printQa=printQaData();post("VOY_PREPARE_PRINT_PACKAGE_REQUEST",{issue:currentIssue(),pages:issuePages(),assets:state.assets,qa:state.printQa,format:"press-ready-pdf"});toast("Press package preparation requested.");renderPrintQa();return}
   if(action==="generate-distribution-kit"){
     const kit={kitId:uid("DIST"),issueId:currentIssueId(),name:$("distName").value.trim(),market:$("distMarket").value.trim(),channel:$("distChannel").value,ctaPath:$("distCta").value.trim(),utmCampaign:$("distUtm").value.trim(),angle:$("distAngle").value.trim(),createdAt:new Date().toISOString()};
-    post("VOY_DISTRIBUTION_KIT_REQUEST",{kit,issue:currentIssue(),pages:issuePages(),campaigns:state.campaigns,brandKit:state.brandKit});toast("Distribution kit requested.");return}
+    post("VOY_DISTRIBUTION_KIT_REQUEST",{kit,issue:currentIssue(),pages:issuePages(),campaigns:marketingCampaigns(),brandKit:state.brandKit});toast("Distribution kit requested.");return}
   if(action==="save-distribution-kit"){
     if(!state.distributionKit){toast("Prepare a launch kit before saving.","bad");return}
     const kit=state.distributionKit;
@@ -4154,6 +4252,11 @@ document.addEventListener("focusin",event=>{if(selectionIds.has(event.target.id)
 document.addEventListener("change",event=>{if(selectionIds.has(event.target.id)&&dirtyPanels.has(state.activePanel)){if(!confirm("Discard unsaved changes before changing this selection?")){event.target.value=originalSelections.get(event.target)??event.target.value;event.stopImmediatePropagation()}else dirtyPanels.delete(state.activePanel)}},true);
 function markEditorDirty(event){const field=event.target;if(!field?.matches?.("input,textarea,select,[contenteditable=true]")||selectionIds.has(field.id))return;const panel=field.closest(".panel-view");if(!panel||!editablePanels.has(panel.id.replace(/^panel-/,""))||field.type==="search"||/query|search|filter/i.test(field.id||""))return;const id=panel.id.replace(/^panel-/,"");dirtyPanels.add(id);editVersions.set(id,(editVersions.get(id)||0)+1)}
 document.addEventListener("input",markEditorDirty,true);document.addEventListener("change",markEditorDirty,true);
+document.addEventListener("change",event=>{
+  if(event.target.id==="adReportIssueFilter"){state.adReport={issueId:event.target.value,requestId:"",status:"idle",result:null,message:""};renderCampaign();return}
+  if(event.target.id==="adIssueId")$("adPageId").innerHTML=adPageOptions(event.target.value);
+  if(["adIssueId","adPageId","adPlacement","adStatus","adStartDate","adEndDate"].includes(event.target.id))updateAdPlacementHint();
+});
 window.addEventListener("beforeunload",event=>{if(dirtyPanels.size){event.preventDefault();event.returnValue=""}});
 function settleSave(prefix,payload={}){const matching=[...pendingActions.entries()].filter(([,item])=>item.type.startsWith(prefix));const entry=payload.requestId?matching.find(([id])=>id===payload.requestId):null;if(!entry)return;const [id,item]=entry;pendingActions.delete(id);const button=findAction(item.key);button?.parentElement?.querySelectorAll(":scope > .mc-action-state").forEach(el=>el.remove());if((editVersions.get(item.panel)||0)===item.version&&![...pendingActions.values()].some(other=>other.panel===item.panel))dirtyPanels.delete(item.panel)}
 document.addEventListener("click",e=>{
@@ -4175,6 +4278,8 @@ document.addEventListener("click",e=>{
   const publishPost=e.target.closest("[data-publish-news-post]");if(publishPost){const item=state.newsroomPosts.find(p=>String(newsroomPostId(p))===String(publishPost.dataset.publishNewsPost));if(item&&!item.legacyInternal&&state.newsChannelsReady&&![...pendingActions.values()].some(x=>x.type.startsWith("NEWSROOM_"))&&confirm(item.publicationChannel==="INTERNAL"?"Publish to employees?":"Publish publicly?")){post("NEWSROOM_PUBLISH_POST",{postId:newsroomPostId(item)})}return}
   const archivePost=e.target.closest("[data-archive-news-post]");if(archivePost){if(![...pendingActions.values()].some(x=>x.type.startsWith("NEWSROOM_"))&&confirm("Archive this article and remove it from its published channel?"))post("NEWSROOM_ARCHIVE_POST",{postId:archivePost.dataset.archiveNewsPost});return}
   const editContact=e.target.closest("[data-edit-press-contact]");if(editContact){state.editingContactId=editContact.dataset.editPressContact;setPanel("presscontacts");return}
+  const editCampaign=e.target.closest("[data-edit-campaign]");if(editCampaign){changeCampaignEditor("editingCampaignId",editCampaign.dataset.editCampaign);return}
+  const editAdCampaign=e.target.closest("[data-edit-ad-campaign]");if(editAdCampaign){changeCampaignEditor("editingAdCampaignId",editAdCampaign.dataset.editAdCampaign);return}
   const editArticle=e.target.closest("[data-edit-article]");if(editArticle){state.selectedArticleId=editArticle.dataset.editArticle;setPanel("articles");return}
   const delArticle=e.target.closest("[data-delete-article]");if(delArticle&&confirm("Delete article?")){state.articles=state.articles.filter(a=>(a.articleId||a._id)!==delArticle.dataset.deleteArticle);post("VOY_ADMIN_DELETE_ARTICLE",{articleId:delArticle.dataset.deleteArticle});refreshAfterSave("delete-article");renderAll();return}
   const importAsset=e.target.closest("[data-import-asset]");if(importAsset){const id=importAsset.dataset.importAsset;const a=state.assetResults.find(x=>String(x.assetId||x.id||x.url)===id);if(a){state.assets.unshift({...a,assetId:a.assetId||uid("ASSET"),importedAt:new Date().toISOString()});post("VOY_ASSET_IMPORT_REQUEST",{asset:a});toast("Asset imported.");refreshAfterSave("import-asset");renderAll()}return}
@@ -4321,7 +4426,30 @@ window.addEventListener("message",e=>{
     state.pressContacts=d.pressContacts||d.contacts||state.pressContacts;
     if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return;
   }
-  if(m.type==="VOY_ADMIN_SAVED"){settleSave("VOY_",p);status("");requestLiveRefresh("backend-saved");return}
+  if(m.type==="VOY_ADVERTISING_REPORT_RESULT"){
+    const report=state.adReport;
+    if(report.status!=="loading"||p.requestId!==report.requestId||p.issueId!==report.issueId)return;
+    if(p.ok!==true||!Array.isArray(p.placements)){
+      state.adReport={...report,status:"error",result:null,message:"Placement report could not be verified."};
+    }else state.adReport={...report,status:"ready",result:p,message:"Current snapshot check complete."};
+    if(state.campaignView==="report")renderCampaign();return;
+  }
+  if(m.type==="VOY_ADMIN_SAVED"){
+    const pending=p.requestId?pendingActions.get(p.requestId):null;
+    if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){
+      if(p.ok!==true||!p.entity||p.entity.entityType!=="campaign"||recordId(p.entity)!==pending.campaignId){pendingActions.delete(p.requestId);const button=findAction(pending.key);if(button)button.disabled=false;actionError("Save was not confirmed. Refresh the records before retrying.",pending.key);return}
+      const saved=p.entity;upsert("campaigns","campaignId",saved);
+      if(isAdCampaign(saved)){state.adReport={issueId:state.adReport.issueId,requestId:"",status:"idle",result:null,message:"Campaign changed. Check placements again."}}
+      if(isAdCampaign(saved)&&state.editingAdCampaignId===recordId(saved)&&$("adExpectedUpdatedAt"))$("adExpectedUpdatedAt").value=saved.updatedAt||"";
+      const button=findAction(pending.key);if(button)button.disabled=false;
+      settleSave("VOY_",p);
+      state.campaignSaveNotice=isAdCampaign(saved)?"Planning record saved. No publication or commercial approval.":"Campaign saved.";
+      if(!dirtyPanels.has("campaign"))renderCampaign();
+      else if(state.activePanel==="campaign"&&$("adSaveStatus"))$("adSaveStatus").textContent=state.campaignSaveNotice;
+      requestLiveRefresh("backend-saved");return;
+    }
+    settleSave("VOY_",p);status("");requestLiveRefresh("backend-saved");return
+  }
   if(m.type==="VOY_ADMIN_PUBLISHED"){
     const result=p.result||p;const issue=state.issues.find(i=>String(i.issueId||i._id)===String(result.issueId||result.issue_id||currentIssueId()));if(issue){issue.publishStatus="PUBLISHED";issue.publicUrl=result.publicUrl||result.public_url||issue.publicUrl;issue.publishedAt=result.publishedAt||result.published_at||new Date().toISOString()}
     status("Published. This issue is now available on the public VOY Magazine page.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Published";renderAll();return;
@@ -4335,7 +4463,13 @@ window.addEventListener("message",e=>{
     }
     settleSave("NEWSROOM_",p);status("");post("NEWSROOM_ADMIN_REFRESH",{});return
   }
-  if(m.type==="VOY_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The action could not be completed.",pending?.key);return}
+  if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_ADVERTISING_REPORT_REQUEST"){
+    const report=state.adReport;
+    if(report.status!=="loading"||p.requestId!==report.requestId)return;
+    state.adReport={...report,status:"error",result:null,message:p.message||"Placement report unavailable. Try again."};
+    if(state.campaignView==="report")renderCampaign();return;
+  }
+  if(m.type==="VOY_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){const button=findAction(pending.key);if(button)button.disabled=false}actionError(m.message||p.message||"The action could not be completed.",pending?.key);return}
   if(m.type==="NEWSROOM_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The newsroom action could not be completed.",pending?.key);return}
   if(m.type==="VOY_ASSET_SEARCH_RESULT"){state.assetResults=p.results||p.assets||[];status(`${state.assetResults.length} asset results loaded.`,"ok");setPanel("assets");return}
   if(m.type==="VOY_DESTINATION_RESEARCH_RESULT"){state.destinationResearch=p.result||p;status("Destination research loaded.","ok");setPanel("research");return}
