@@ -6,7 +6,15 @@ import {inventory} from '../scripts/lib/inventory.mjs';
 import {compilePage} from '../scripts/lib/compile.mjs';
 
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
-const {JSDOM,VirtualConsole}=require('jsdom');
+const {JSDOM,VirtualConsole,ResourceLoader}=require('jsdom');
+// Provide only a deterministic, inert video-frame document. No synthetic test
+// depends on a remote resource or on an uncompleted iframe navigation.
+class FixtureResources extends ResourceLoader {
+  fetch(url,options){
+    if(options?.element?.localName==='iframe'&&url==='https://example.test/synthetic-video')return Promise.resolve(Buffer.from('<!doctype html><title>Video fixture</title>'));
+    return null;
+  }
+}
 const root=fileURLToPath(new URL('..',import.meta.url));
 const compiled=(async()=>{
   const row=(await inventory(root)).rows.find(item=>item.key==='voy');
@@ -39,7 +47,7 @@ async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf,orientati
   const sent=[],errors=[],lifecycle={created:0,destroyed:0},log=new VirtualConsole();
   log.on('jsdomError',error=>{if(error.type!=='css parsing')errors.push(error.message);});
   const dom=new JSDOM(await compiled,{
-    url:'https://embed.example/voy',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,
+    url:'https://embed.example/voy',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,resources:new FixtureResources(),
     beforeParse(window){
       window.postMessage=message=>sent.push(message);
       window.scrollTo=()=>{};
@@ -71,7 +79,14 @@ async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf,orientati
     }
   });
   const window=dom.window,document=window.document;
-  t.after(()=>window.close());
+  t.after(async()=>{
+    // Let iframe load/focus tasks and scheduled layout work settle before
+    // disposing the document. Do not swallow post-test errors.
+    await until(()=>document.readyState==='complete','Fixture document must finish loading');
+    await new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve)));
+    await delay();window.close();
+  });
+  await until(()=>document.readyState==='complete','Fixture document must finish loading');
   const receive=(type,payload,source=window)=>window.dispatchEvent(new window.MessageEvent('message',{source,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
   const boot=async(payload=fixture())=>{receive('VOY_BOOTSTRAP_RESULT',payload);await until(()=>document.getElementById('issueSelect').options.length>0,'Issue options should be available');await delay();};
   const select=async value=>{const input=document.getElementById('issueSelect');input.value=value;input.dispatchEvent(new window.Event('change',{bubbles:true}));await delay();};
@@ -194,6 +209,7 @@ test('VOY keyboard shortcuts leave focused buttons and an open modal in control'
   app.receive('VOY_INTERACTIONS_UPDATE',{interactions:[{id:'video',issueId:'A',page:1,type:'video',label:'Play fixture video',url:'https://example.test/synthetic-video',x:'20%',y:'20%',width:'20%',height:'8%'}]});await delay();
   app.document.querySelector('.mag-hotspot').click();
   const frame=app.document.querySelector('#readerModal iframe');assert.ok(frame);
+  await until(()=>frame.contentDocument?.readyState==='complete'&&frame.contentDocument?.title==='Video fixture','Synthetic video frame must complete its fixture navigation');
   const close=app.document.getElementById('readerModalClose');close.focus();
   close.dispatchEvent(new app.window.KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));
   assert.equal(app.document.activeElement,frame,'The focus loop must include embedded video controls');
@@ -393,11 +409,13 @@ test('fullscreen keeps status and interactive dialogs inside the reader, restore
   d.exitFullscreen=async()=>{fullscreen=null;d.dispatchEvent(new w.Event('fullscreenchange'))};
   d.getElementById('fullscreenBtn').click();await delay();
   assert.equal(d.getElementById('fullscreenBtn').getAttribute('aria-pressed'),'true');
+  assert.equal(modalHome,reader,'The modal is mounted permanently inside the reader');
   assert.equal(modal.parentNode,reader);assert.equal(status.parentNode,reader);
   d.querySelector('.mag-hotspot').click();assert.equal(modal.hidden,false);
   assert.match(modal.textContent,/Authored fullscreen note/);
   await d.exitFullscreen();await delay();
   assert.equal(modal.parentNode,modalHome);assert.equal(status.parentNode,statusHome);
+  assert.equal(modal.hidden,false,'Exiting fullscreen does not dismiss or remount an open dialog');
   assert.equal(d.getElementById('fullscreenBtn').getAttribute('aria-pressed'),'false');
   d.getElementById('readerModalClose').click();
   reader.requestFullscreen=async()=>{throw new Error('Denied')};
