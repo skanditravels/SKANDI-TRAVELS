@@ -2388,7 +2388,7 @@ export async function verifyRecruitingDocumentCore({ documentId = "", candidateI
   const candidate=await recruitingFileCandidate(candidateId);
   if(![candidate.id,candidate.applicant_id].filter(Boolean).includes(existing.candidate_id))throw new SkandiError("RECRUITING_DOCUMENT_NOT_FOUND","Document not found for this candidate.");
   if(portalObject(existing.payload).action==="UPLOAD" && (!existing.file_url||upper(existing.verification_status)!=="SUBMITTED"))throw new SkandiError("RECRUITING_UPLOAD_REQUIRED","Wait for the applicant to submit this attachment.");
-  if(upper(existing.document_type)==="EMPLOYMENT_OFFER"&&upper(existing.verification_status)!=="ACCEPTED")throw new SkandiError("RECRUITING_OFFER_ACCEPTANCE_REQUIRED","The applicant must accept the offer first.");
+  if(upper(existing.document_type)==="EMPLOYMENT_OFFER"&&!["ACKNOWLEDGED","VERIFIED"].includes(upper(existing.verification_status)))throw new SkandiError("RECRUITING_OFFER_ACCEPTANCE_REQUIRED","The applicant must accept the offer first.");
   const reference = text(evidenceReference,300);
   if (!existing.file_url && reference.length < 4) throw new SkandiError("RECRUITING_DOCUMENT_EVIDENCE_REQUIRED", "Attach the document or enter a reference to the record you reviewed.");
   const saved = firstRow(await restRequest({ table: "career_documents", method: "PATCH", query: { id:`eq.${existing.id}`, updated_at:existing.updated_at?`eq.${existing.updated_at}`:"is.null" }, body: { verification_status: "VERIFIED", verified_by_agent_user_id: actorId, verified_at: new Date().toISOString(), payload:{...portalObject(existing.payload), ...(reference?{verificationEvidenceReference:reference}:{})}, updated_at: new Date().toISOString() } }));
