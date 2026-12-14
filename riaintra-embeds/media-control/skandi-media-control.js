@@ -54,7 +54,7 @@ const baseState={
 let state={...baseState,...loadLocal()};
 // One transient builder draft. Keep it separate from the confirmed issue pages
 // so refresh, print and publication never treat an unsaved copy as persisted.
-let builderDraft=null,builderSaveNotice="";
+let builderDraft=null,builderWorking=null,builderSaveNotice="";
 const modules=[
   {id:"overview",title:"Overview",icon:"⌂",panels:["controlhome"]},
   {id:"website",title:"Website",icon:"▣",panels:["websiteeditor","webcontent","webmedia","siteplan"]},
@@ -313,14 +313,16 @@ function issuePages(issueId=currentIssueId()){
 }
 function currentPage(){
   if(builderDraft&&builderDraft.issueId===currentIssueId()&&builderDraft.pageId===state.selectedPageId)return builderDraft;
+  if(builderWorking&&builderWorking.issueId===currentIssueId()&&builderWorking.pageId===state.selectedPageId)return builderWorking;
   const pages=issuePages();
   return pages.find(p=>p.pageId===state.selectedPageId||p._id===state.selectedPageId)||pages[0]||null;
 }
 function builderSavePending(){return [...pendingActions.values()].some(item=>item.type==="VOY_ADMIN_SAVE_PAGE")}
 function markBuilderDirty(){dirtyPanels.add("builder");editVersions.set("builder",(editVersions.get("builder")||0)+1)}
-function discardBuilderDraft(){if(builderDraft&&state.selectedPageId===builderDraft.pageId)state.selectedPageId="";builderDraft=null;builderSaveNotice=""}
+function discardBuilderDraft(){if(builderDraft&&state.selectedPageId===builderDraft.pageId)state.selectedPageId="";builderDraft=null;builderWorking=null;builderSaveNotice=""}
+function updateBuilderWorking(page){if(builderDraft?.pageId===page.pageId)builderDraft={...page,status:"DRAFT"};else builderWorking=page;state.selectedPageId=page.pageId;markBuilderDirty()}
 function openBuilderDraft(page){
-  builderDraft=page;state.selectedPageId=page.pageId;builderSaveNotice="Unsaved draft. Save before publication or issue printing.";
+  builderWorking=null;builderDraft=page;state.selectedPageId=page.pageId;builderSaveNotice="Unsaved draft. Save before publication or issue printing.";
   markBuilderDirty();setPanel("builder");renderBuilder();
 }
 function prepareBuilderDraft(mode){
@@ -343,7 +345,7 @@ function prepareBuilderDraft(mode){
       // Reuse presentation only, never article text, commercial details,
       // assets, credits, structured content, approval or CTA destinations.
       page=makeTemplatePage(templates.find(item=>item.id===source.template)||templates[0],pageNo-1,currentIssueId());
-      for(const field of ["template","imageFit","imagePosition","backgroundColor","textColor","accentColor","headingFont","bodyFont","footerText"])page[field]=source[field];
+      for(const field of ["template","imageFit","imagePosition","backgroundColor","textColor","accentColor","headingFont","bodyFont"])page[field]=source[field];
       Object.assign(page,{category:"",kicker:"",title:"New VOY page",deck:"",body:"",imageUrl:"",secondaryImageUrl:"",imageCredit:"",destination:"",ctaLabel:"",ctaPath:"",blocks:[],seoNotes:""});
     }
   }
@@ -615,7 +617,7 @@ function collectPage(){
   const issueId=currentIssueId()||state.selectedIssueId||"";
   const p=currentPage()||{};
   let blocks=collectVisualBlocks();if(!blocks){try{blocks=JSON.parse($("pageBlocks").value||"[]");if(!Array.isArray(blocks))throw new Error("array")}catch(e){throw new Error("Template data must be a valid JSON array.")}}
-  return {pageId:p.pageId||p._id||state.selectedPageId||uid("PAGE"),issueId,pageNo:Number($("pageNo").value||0),template:$("pageTemplate").value,status:$("pageStatus").value,category:$("pageCategory").value.trim(),kicker:$("pageKicker").value.trim(),title:$("pageTitle").value.trim(),deck:$("pageDeck").value.trim(),body:$("pageBody").value.trim(),imageUrl:$("pageImageUrl").value.trim(),secondaryImageUrl:$("pageSecondaryImageUrl").value.trim(),imageCredit:$("pageImageCredit").value.trim(),imageFit:$("pageImageFit")?.value||"cover",imagePosition:$("pageImagePosition")?.value.trim()||"center center",destination:$("pageDestination").value.trim(),ctaLabel:$("pageCtaLabel").value.trim(),ctaPath:$("pageCtaPath").value.trim(),backgroundColor:$("pageBackgroundColor").value,textColor:$("pageTextColor").value,accentColor:$("pageAccentColor").value,headingFont:$("pageHeadingFont").value,bodyFont:$("pageBodyFont").value,footerText:$("pageFooterText").value.trim(),blocks,seoNotes:$("pageSeoNotes").value.trim(),updatedAt:new Date().toISOString()};
+  return {pageId:p.pageId||p._id||uid("PAGE"),issueId,pageNo:Number($("pageNo").value||0),template:$("pageTemplate").value,status:$("pageStatus").value,category:$("pageCategory").value.trim(),kicker:$("pageKicker").value.trim(),title:$("pageTitle").value.trim(),deck:$("pageDeck").value.trim(),body:$("pageBody").value.trim(),imageUrl:$("pageImageUrl").value.trim(),secondaryImageUrl:$("pageSecondaryImageUrl").value.trim(),imageCredit:$("pageImageCredit").value.trim(),imageFit:$("pageImageFit")?.value||"cover",imagePosition:$("pageImagePosition")?.value.trim()||"center center",destination:$("pageDestination").value.trim(),ctaLabel:$("pageCtaLabel").value.trim(),ctaPath:$("pageCtaPath").value.trim(),backgroundColor:$("pageBackgroundColor").value,textColor:$("pageTextColor").value,accentColor:$("pageAccentColor").value,headingFont:$("pageHeadingFont").value,bodyFont:$("pageBodyFont").value,footerText:$("pageFooterText").value.trim(),blocks,seoNotes:$("pageSeoNotes").value.trim(),updatedAt:new Date().toISOString()};
 }
 function nextPageNo(){return issuePages().reduce((m,p)=>Math.max(m,Number(p.pageNo||0)),0)+1}
 function magPreview(p={}){
@@ -1106,7 +1108,6 @@ function collectPressContact(){
   };
 }
 function upsert(listName,idField,item){
-  if(listName==="pages"&&builderDraft?.pageId===item.pageId){builderDraft={...builderDraft,...item,status:"DRAFT"};markBuilderDirty();return}
   const list=state[listName]||[];
   const id=item[idField]||item._id;
   const i=list.findIndex(x=>(x[idField]||x._id)===id);
@@ -1114,6 +1115,7 @@ function upsert(listName,idField,item){
   state[listName]=list;
 }
 function handleAction(action){
+  if(["new-standard-issue","save-issue","save-issue-upload","archive-issue"].includes(action)&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){actionError("Save or discard unsaved page changes first.");return}
   if(action==="refresh"){status("Refreshing VOY data...");requestLiveRefresh("manual");return}
   if(action==="public-preview"){post("VOY_PUBLIC_PREVIEW_REQUEST",{issueId:currentIssueId()});toast("Public preview requested.");return}
   if(action==="close-modal"){$("modalOverlay").style.display="none";return}
@@ -1160,11 +1162,12 @@ function handleAction(action){
   if(action==="new-page"){prepareBuilderDraft("new");return}
   if(action==="copy-page"||action==="reuse-page-layout"){prepareBuilderDraft(action==="copy-page"?"copy":"layout");return}
   if(action==="add-block"){
-    let page;try{page=collectPage()}catch(error){page={...currentPage(),blocks:parseBlocks(currentPage()?.blocks)}}if(!page)return;page.blocks=parseBlocks(page.blocks);const schema=BLOCK_SCHEMAS[page.template]||[];const item={};schema.forEach(([key])=>item[key]="");page.blocks.push(item);upsert("pages","pageId",page);state.selectedPageId=page.pageId;renderBuilder();return;
+    if(builderSavePending()||!currentPage())return;let page;try{page=collectPage()}catch(error){actionError(error.message);return}const schema=BLOCK_SCHEMAS[page.template]||[];const item={};schema.forEach(([key])=>item[key]="");page.blocks.push(item);updateBuilderWorking(page);renderBuilder();return;
   }
   if(action==="save-page"||action==="save-current"){
     if(state.activePanel==="builder"){
       if(!state.voyLoaded||builderSavePending())return;
+      if(!currentPage()){actionError("Create a new page draft first.");return}
       let page;try{page=collectPage()}catch(error){actionError(error.message||"Check the page fields.");return}
       if(!page.title||!page.issueId||!Number.isInteger(page.pageNo)||page.pageNo<1||page.pageNo>500){actionError("Enter a page title and a page number from 1 to 500 in a saved issue.");return}
       if(issuePages().some(item=>(item.pageId||item._id)!==page.pageId&&Number(item.pageNo)===page.pageNo)){actionError("Another page already uses this page number.");return}
@@ -1206,7 +1209,15 @@ function handleAction(action){
   if(action==="open-asset-upload"){post("VOY_ASSET_UPLOAD_OPEN_REQUEST",{issueId:currentIssueId()});toast("Upload hook requested.");return}
   if(action==="audit-asset-licenses"){makeQualityReport("licenses");setPanel("quality");return}
   if(action==="research-destination"){post("VOY_DESTINATION_RESEARCH_REQUEST",{destination:$("researchDestination").value,tone:$("researchTone").value,language:$("researchLang").value,providers:["mediawiki","wikidata","restcountries","opentripmap","openverse"]});toast("Destination research requested.");return}
-  if(action==="insert-research-page"){if(!state.destinationResearch){toast("Run research first.","bad");return}if(!currentPage()){handleAction("new-page")}const p=currentPage();p.destination=state.destinationResearch.destination;p.kicker="Destination guide";p.title=state.destinationResearch.headline||p.title;p.deck=state.destinationResearch.summary||p.deck;p.body=[state.destinationResearch.summary,arr(state.destinationResearch.pois).join("\\n")].filter(Boolean).join("\\n\\n");state.selectedPageId=p.pageId;setPanel("builder");return}
+  if(action==="insert-research-page"){
+    if(!state.destinationResearch){actionError("Run research first.");return}
+    if(builderSavePending()){actionError("Wait for the page save to finish.");return}
+    if(!currentPage())prepareBuilderDraft("new");
+    if(!currentPage())return;
+    let page;try{page=collectPage()}catch(error){actionError(error.message);return}
+    const research=state.destinationResearch;Object.assign(page,{destination:research.destination,kicker:"Destination guide",title:research.headline||page.title,deck:research.summary||page.deck,body:[research.summary,arr(research.pois).join("\n")].filter(Boolean).join("\n\n")});
+    updateBuilderWorking(page);setPanel("builder");renderBuilder();return
+  }
   if(action==="make-travel-card-from-research"){const r=state.destinationResearch;if(!r){toast("Run research first.","bad");return}const c={cardId:uid("CARD"),title:r.destination,path:`/destinations/${String(r.destination).toLowerCase().replace(/[^a-z0-9]+/g,"-")}`,imageUrl:"",active:true,tags:arr(r.bestFor),summary:r.summary};state.travelCards.unshift(c);post("VOY_ADMIN_SAVE_TRAVEL_CARD",{card:c});refreshAfterSave("save-travel-card");setPanel("travelcards");return}
   if(action==="generate-pr-brief"||action==="request-pr-brief"){post("VOY_PR_BRIEF_GENERATE_REQUEST",{campaign:collectCampaign(),issue:currentIssue(),pages:issuePages()});toast("PR brief generation requested.");return}
   if(action==="generate-social-pack"){post("VOY_SOCIAL_PACK_GENERATE_REQUEST",{campaign:collectCampaign(),issue:currentIssue()});toast("Social pack requested.");return}
@@ -1275,7 +1286,8 @@ function handleAction(action){
 // workspace is opened. Switching the record itself may discard those inputs.
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");if(button){lastActionOrigin=button;button.parentElement?.querySelectorAll(":scope > .mc-inline-error").forEach(el=>el.remove())}
-  const builderSwitch=event.target.closest("[data-edit-page],[data-select-issue],[data-edit-issue],[data-publish-issue],[data-delete-page]");
+  const builderSwitch=event.target.closest("[data-edit-page],[data-select-issue],[data-edit-issue],[data-delete-page]");
+  if(event.target.closest("[data-publish-issue],[data-archive-issue]")&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){event.preventDefault();event.stopImmediatePropagation();actionError("Save or discard unsaved page changes first.");return}
   if(builderSwitch&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){
     if(builderSavePending()||!confirm("Discard unsaved page changes before switching records?")){event.preventDefault();event.stopImmediatePropagation();return}
     discardBuilderDraft();dirtyPanels.delete("builder");
@@ -1318,10 +1330,10 @@ document.addEventListener("click",e=>{
     if(builderSavePending())return;
     if(!currentPage()){handleAction("new-page");return}
     let page;try{page=collectPage()}catch(error){actionError(error.message);return}
-    page.template=tmpl.dataset.template;upsert("pages","pageId",page);markBuilderDirty();renderBuilder();return
+    page.template=tmpl.dataset.template;updateBuilderWorking(page);renderBuilder();return
   }
-  const blockRemove=e.target.closest("[data-block-remove]");if(blockRemove){let p;try{p=collectPage()}catch(_){p=currentPage()}if(p){const b=parseBlocks(p.blocks);b.splice(Number(blockRemove.dataset.blockRemove),1);p.blocks=b;upsert("pages","pageId",p);renderBuilder()}return}
-  const blockMove=e.target.closest("[data-block-move]");if(blockMove){let p;try{p=collectPage()}catch(_){p=currentPage()}if(p){const b=parseBlocks(p.blocks),i=Number(blockMove.dataset.blockIndexAction),j=blockMove.dataset.blockMove==="up"?i-1:i+1;if(i>=0&&j>=0&&j<b.length){[b[i],b[j]]=[b[j],b[i]];p.blocks=b;upsert("pages","pageId",p);renderBuilder()}}return}
+  const blockRemove=e.target.closest("[data-block-remove]");if(blockRemove){if(builderSavePending())return;let p;try{p=collectPage()}catch(error){actionError(error.message);return}const b=parseBlocks(p.blocks);b.splice(Number(blockRemove.dataset.blockRemove),1);p.blocks=b;updateBuilderWorking(p);renderBuilder();return}
+  const blockMove=e.target.closest("[data-block-move]");if(blockMove){if(builderSavePending())return;let p;try{p=collectPage()}catch(error){actionError(error.message);return}const b=parseBlocks(p.blocks),i=Number(blockMove.dataset.blockIndexAction),j=blockMove.dataset.blockMove==="up"?i-1:i+1;if(i>=0&&j>=0&&j<b.length){[b[i],b[j]]=[b[j],b[i]];p.blocks=b;updateBuilderWorking(p);renderBuilder()}return}
   const page=e.target.closest("[data-edit-page]");if(page){state.selectedPageId=page.dataset.editPage;setPanel("builder");return}
   const delPage=e.target.closest("[data-delete-page]");if(delPage&&confirm("Delete page?")){const pageId=delPage.dataset.deletePage;state.pages=state.pages.filter(p=>(p.pageId||p._id)!==pageId);post("VOY_ADMIN_DELETE_PAGE",{pageId,issueId:currentIssueId()});renderAll();return}
   const selIssue=e.target.closest("[data-select-issue]");if(selIssue){state.selectedIssueId=selIssue.dataset.selectIssue;renderAll();return}
@@ -1380,13 +1392,13 @@ document.addEventListener("click",e=>{
 });
 
 document.addEventListener("change",e=>{
-  if(e.target.id==="pageBlocks"){try{const page=collectPage();upsert("pages","pageId",page);renderBuilder()}catch(error){actionError(error.message||"Check template data.")}}
+  if(e.target.id==="pageBlocks"){if(builderSavePending())return;try{const page=collectPage();updateBuilderWorking(page);renderBuilder()}catch(error){actionError(error.message||"Check template data.")}}
   if(e.target.closest("#panel-builder"))scheduleVoyPreview();
   if(e.target.id==="builderIssueSelect"){state.selectedIssueId=e.target.value;state.selectedPageId="";renderAll()}
   if(e.target.id==="pageTemplate"){
     if(builderSavePending())return;
     let page;try{page=collectPage()}catch(error){actionError(error.message);return}
-    upsert("pages","pageId",page);markBuilderDirty();renderBuilder();
+    updateBuilderWorking(page);renderBuilder();
   }
   if(e.target.id==="webPlanPage"){state.editorialSelection.planPageKey=e.target.value;renderSitePlanner()}
   if(e.target.id==="webContentPage"){state.editorialSelection.copyPageKey=e.target.value;state.editorialSelection.copySectionId="";state.editorialSelection.copyFieldId="";renderWebContent()}
@@ -1502,7 +1514,7 @@ window.addEventListener("message",e=>{
         actionError(builderSaveNotice,pending.key);return
       }
       if(builderDraft?.pageId===pending.pageId)builderDraft=null;
-      upsert("pages","pageId",p.page);state.selectedPageId=p.page.pageId;settleSave("VOY_",p);
+      builderWorking=null;upsert("pages","pageId",p.page);state.selectedPageId=p.page.pageId;settleSave("VOY_",p);
       builderSaveNotice=dirtyPanels.has("builder")?"Page saved. More unsaved edits remain.":"Page saved.";
       if(!dirtyPanels.has("builder"))renderBuilder();else {const button=$("panel-builder")?.querySelector('[data-action="save-page"]');if(button)button.disabled=false;if($("builderSaveNotice"))$("builderSaveNotice").textContent=builderSaveNotice}
       requestLiveRefresh("backend-saved");return
@@ -1544,7 +1556,11 @@ window.addEventListener("message",e=>{
   if(m.type==="NEWSROOM_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The newsroom action could not be completed.",pending?.key);return}
   if(m.type==="VOY_ASSET_SEARCH_RESULT"){state.assetResults=p.results||p.assets||[];status(`${state.assetResults.length} asset results loaded.`,"ok");setPanel("assets");return}
   if(m.type==="VOY_DESTINATION_RESEARCH_RESULT"){state.destinationResearch=p.result||p;status("Destination research loaded.","ok");setPanel("research");return}
-  if(m.type==="VOY_COPY_ASSIST_RESULT"){const text=p.text||p.copy||"";if(currentPage()&&text){currentPage().body=text;setPanel("builder")}toast("Copy assist result received.");return}
+  if(m.type==="VOY_COPY_ASSIST_RESULT"){
+    const text=p.text||p.copy||"";
+    if(currentPage()&&text&&!builderSavePending()){let page;try{page=collectPage()}catch(error){actionError(error.message);return}page.body=text;updateBuilderWorking(page);setPanel("builder");renderBuilder()}
+    return
+  }
   if(m.type==="VOY_SEO_ANALYZE_RESULT"){state.seoResult=p.result||p;toast("SEO analysis received.","ok");renderDashboard();return}
   if(m.type==="VOY_PR_BRIEF_RESULT"){const c=p.campaign||p.result;if(c){state.campaigns.unshift({...c,campaignId:c.campaignId||uid("CAMPAIGN")});setPanel("campaign")}return}
   if(m.type==="VOY_QUALITY_LAB_RESULT"){state.qualityResult=p.result||p;status("Quality lab result received.","ok");setPanel("quality");return}
