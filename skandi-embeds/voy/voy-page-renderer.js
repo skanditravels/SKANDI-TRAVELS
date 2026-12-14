@@ -6,7 +6,8 @@
     "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
     "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
     "airline-profile", "onboard-guide", "airport-guide", "route-map",
-    "transfer-promise", "signature-collection", "back-cover"
+    "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary"
   ]);
   const templates = new Set(templateIds);
   const fonts = new Set(["Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"]);
@@ -130,15 +131,16 @@
   function renderPage(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    const overlay = ["cover", "section-opener", "nightlife", "back-cover"].includes(template);
+    const overlay = ["cover", "section-opener", "nightlife", "back-cover", "advertisement"].includes(template);
     const hero = media(page.imageUrl, page, "voyp-hero", page.imageAlt || "");
-    const flow = `${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
+    const disclosure = template === "advertisement" ? '<p class="voyp-ad-disclosure" data-voy-content>Advertisement</p>' : "";
+    const flow = `${disclosure}${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
     return `<section class="voyp voyp-rendered voyp-${template}${overlay ? " voyp-overlay" : ""}" data-voy-template="${esc(template)}" ${vars(page)}><div class="voyp-frame">${hero}<div class="voyp-flow">${flow}</div></div>${footer(page)}</section>`;
   }
   function renderArticle(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
+    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${template === "advertisement" ? '<p class="voyp-ad-disclosure">Advertisement</p>' : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
   }
   function pageText(input = {}) {
     const page = object(input);
