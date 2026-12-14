@@ -262,7 +262,8 @@ body {
   transition: color 0.25s var(--sk-ease), transform 0.25s var(--sk-ease);
 }
 
-.skf-social a svg { width: 16px; height: 16px; }
+.skf-social a svg, .skf-social a img { width: 16px; height: 16px; }
+.skf-social a img { object-fit: contain; flex: 0 0 16px; }
 .skf-social a:hover { color: var(--sk-accent); transform: translateY(-1px); }
 
 @media (prefers-color-scheme: dark) {
