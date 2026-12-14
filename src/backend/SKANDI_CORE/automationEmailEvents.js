@@ -11,6 +11,7 @@ import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { isCurrentManagerForEmail } from "backend/SKANDI_CORE/staffAuth";
 import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { compileAutomationEmailContent } from "backend/SKANDI_CORE/automationEmailTemplates";
+import { readClubExpiry } from "backend/SKANDI_CORE/clubExpiryData";
 
 const secret = auth.elevate(secrets.getSecretValue);
 const member = auth.elevate(members.getMember);
@@ -110,7 +111,7 @@ async function verifyRoute(p, compiled, customEmail) {
   check(customEmail ? fields.recipientEmail.format === "email" : fields.contactId.identityType === "contact");
   const { automationEmailAction: settings } = await getSettings({ automationId, actionId });
   check(settings?.emailType === compiled.emailType && settings.senderDetailsId === p.senderDetailsId);
-  check(compiled.emailType === "BUSINESS_TRANSACTIONAL"
+  check(compiled.emailType === "BUSINESS_TRANSACTIONAL" || (compiled.emailType === "PROMOTIONAL" && p.workflow === "CLUB_EXPIRY_MARKETING")
     ? guid(p.topicId) && settings.notificationTopicId === p.topicId
     : compiled.emailType === "BUSINESS_CRITICAL" && !settings.notificationTopicId && !p.topicId);
   const to = settings.recipients;
@@ -238,17 +239,17 @@ async function notify(key, eventKey, resolve, options) {
   }
 }
 
-async function deliver({ profile, compiled, triggerId, staff, email }, eventKey, resolve, careers) {
+async function deliver({ profile, compiled, triggerId, staff, email }, eventKey, resolve, careers, claimWorkflow = null) {
   const key = profile.workflow;
   let finish, attempted = false, accepted = false;
   try {
-    const eventId = sha([EMAIL_PLATFORM.siteId, key, eventKey].join("|"));
+    const eventId = sha([EMAIL_PLATFORM.siteId, claimWorkflow || key, eventKey].join("|"));
     finish = await claim(key, eventId, careers);
     if (!finish) return "ALREADY_CLAIMED";
     const data = await resolve(profile);
     const source = { ...data, legalName: profile.legalName, postalAddress: profile.postalAddress,
       privacyUrl: EMAIL_PLATFORM.privacyPolicyUrl, supportUrl: website(staff ? SITE_MAP.staffLogin : SITE_MAP.support),
-      greeting: profile.greeting };
+      greeting: claimWorkflow === "CLUB_EXPIRY_SHARED" ? data.greeting : profile.greeting };
     const payload = { eventId };
     if (email) {
       check(/^[^\s@<>{}]+@[^\s@<>{}]+\.[^\s@<>{}]+$/.test(data.recipientEmail));
@@ -383,4 +384,56 @@ export async function notifyTravelPoints(event, readAccount) {
     return { contactId: await verifiedContact(wixMemberId), clubPoints: String(account.points.balance),
       clubPointsChange: "+" + ledger.amount, actionUrl: website(APP_ROUTES.myProfile + "?section=club&view=activity") };
   }, { language:() => memberLanguage(event.wixMemberId) });
+}
+
+// CLUB points expiry — V4 Nordic charter. Both variants share a delivery claim.
+const CLUB_EXPIRY_FIELDS = Object.freeze(["greeting","expiring","ends","actionUrl","supportUrl","privacyUrl","legalName","postalAddress","clubPoints","remainingPoints","daysUntilExpiry","statementDate"]);
+const CLUB_EXPIRY_VARIANTS = Object.freeze({
+  CLUB_EXPIRY_SERVICE: Object.freeze({emailType:"BUSINESS_TRANSACTIONAL",requiredPlaceholders:CLUB_EXPIRY_FIELDS,
+    content:{emailSubject:"Your SKANDI Points are approaching their expiry date",emailPreheader:"Review the points affected, their validity date and your current balance."}}),
+  CLUB_EXPIRY_MARKETING: Object.freeze({emailType:"PROMOTIONAL",requiredPlaceholders:[...CLUB_EXPIRY_FIELDS,"membershipTier","memberSince","rewardSuggestion"],
+    content:{emailSubject:"Make the most of your SKANDI Points",emailPreheader:"Your upcoming expiry, points statement and available Club reward options."}})
+});
+
+async function clubExpiryRoute(key, snapshot) {
+  const profile = await release(key,()=>memberLanguage(snapshot.memberId));
+  if (!profile || profile.locale !== "en-US") return null;
+  const compiled = CLUB_EXPIRY_VARIANTS[key];
+  const triggerId = await verifyRoute(profile,compiled,false);
+  return {profile,compiled,triggerId,staff:false,email:false};
+}
+
+export async function notifyClubExpiryFromAutomation(payload) {
+  // Only the native Wix trigger; never expose as a public web method.
+  check(guid(payload?.contactId));
+  check(!payload.eventId);
+  const snapshot=await readClubExpiry(payload.contactId);
+  if (!snapshot) return "NOT_APPLICABLE";
+  let target=null;
+  if (snapshot.promo) {
+    try { target=await clubExpiryRoute("CLUB_EXPIRY_MARKETING",snapshot); }
+    catch (_) { console.warn("[SKANDI][Email] CLUB_EXPIRY_MARKETING ROUTE_BLOCKED"); }
+  }
+  if (!target) target=await clubExpiryRoute("CLUB_EXPIRY_SERVICE",snapshot);
+  if (!target) return "NOT_CONFIGURED";
+  const isPromo=target.profile.workflow === "CLUB_EXPIRY_MARKETING";
+  const eventKey=snapshot.memberId+"|"+snapshot.expirationKey;
+  return deliver(target,eventKey,async()=>{
+    const fresh=await readClubExpiry(payload.contactId,{includeMarketing:isPromo});
+    check(fresh && fresh.accountId===snapshot.accountId && fresh.memberId===snapshot.memberId &&
+      fresh.contactId===snapshot.contactId && fresh.expirationKey===snapshot.expirationKey);
+    if (isPromo) check(fresh.promo);
+    check(emailLocale(await memberLanguage(fresh.memberId))===target.profile.locale);
+    return {contactId:fresh.contactId,...fresh.fields,...(isPromo?fresh.promo:{})};
+  },false,"CLUB_EXPIRY_SHARED");
+}
+
+// Select this private export in Wix Run Velo Code. No subsequent email step.
+export async function skandiClubExpiryHandler({payload}={}) {
+  const state=await notifyClubExpiryFromAutomation(payload);
+  if (!["TRIGGER_ACCEPTED","ALREADY_CLAIMED","NOT_APPLICABLE","NOT_CONFIGURED"].includes(state)) {
+    throw new Error("CLUB_EXPIRY_"+state);
+  }
+  console.info("[SKANDI][Email] CLUB_EXPIRY",state);
+  return {};
 }
