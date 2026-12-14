@@ -90,7 +90,9 @@ const templates=[
   {id:"photo-essay",title:"Photo Essay",sub:"Image-led story with captions and credits",cls:"feature"},
   {id:"interview",title:"Interview",sub:"Portrait and question-and-answer blocks",cls:"feature"},
   {id:"culinary",title:"Food & Lifestyle",sub:"Local food, design and lifestyle features",cls:"feature"},
-  {id:"itinerary",title:"Itinerary",sub:"Ordered day-by-day or stop-by-stop guide",cls:"spread"}
+  {id:"itinerary",title:"Itinerary",sub:"Ordered day-by-day or stop-by-stop guide",cls:"spread"},
+  {id:"spread-left",title:"Spread — Left",sub:"Even page; use the same panoramic hero as the following right page",cls:"spread"},
+  {id:"spread-right",title:"Spread — Right",sub:"Odd page; use the same panoramic hero as the preceding left page",cls:"spread"}
 ];
 const templateCopy={
   cover:["The Blue Issue","Dream deeper. Travel further.","Aegean light, Nordic calm and the journeys worth taking now."],
@@ -115,7 +117,9 @@ const templateCopy={
   "photo-essay":["Photo Essay","",""],
   interview:["Interview","",""],
   culinary:["Food & Lifestyle","",""],
-  itinerary:["Itinerary","",""]
+  itinerary:["Itinerary","",""],
+  "spread-left":["Spread — Left","",""],
+  "spread-right":["Spread — Right","",""]
 };
 
 const BLOCK_SCHEMAS={
@@ -218,8 +222,8 @@ function collectVisualBlocks(){
 
 function makeTemplatePage(template,index,issueId){
   const copy=templateCopy[template.id]||[template.title,template.sub,"Start writing here."];
-  const dark=["cover","section-opener","nightlife","back-cover","advertisement"].includes(template.id);
-  const newEditorial=["advertisement","photo-essay","interview","culinary","itinerary"].includes(template.id);
+  const dark=["cover","section-opener","nightlife","back-cover","advertisement","spread-left","spread-right"].includes(template.id);
+  const newEditorial=["advertisement","photo-essay","interview","culinary","itinerary","spread-left","spread-right"].includes(template.id);
   return {pageId:uid("PAGE"),issueId,pageNo:index+1,template:template.id,status:"DRAFT",category:"VOY Magazine",kicker:newEditorial?"":"VOY by SKANDI",title:copy[0],deck:copy[1],body:copy[2],imageUrl:"",secondaryImageUrl:"",imageCredit:"",imageFit:"cover",imagePosition:"center center",destination:"",ctaLabel:newEditorial?"":template.id==="back-cover"?"Explore SKANDI":"Explore more",ctaPath:newEditorial?"":"/",backgroundColor:dark?"#07162c":"#ffffff",textColor:dark?"#ffffff":"#103154",accentColor:"#4dcad6",headingFont:"Montserrat",bodyFont:"Inter",footerText:"VOY by SKANDI · skanditravels.com",blocks:defaultBlocksForTemplate(template.id),seoNotes:"",updatedAt:new Date().toISOString()};
 }
 function init(){
@@ -502,7 +506,7 @@ function renderBuilder(){
   <div class="split wide">
     <div class="stack">
       <div class="panel scroll"><h3>Issue pages</h3>
-        <div class="row" style="margin-bottom:8px"><select id="builderIssueSelect">${state.issues.map(i=>`<option value="${esc(i.issueId||i._id)}" ${currentIssueId()===(i.issueId||i._id)?"selected":""}>${esc(i.edition||i.title||i.issueId)}</option>`).join("")}</select><button class="btn primary" data-action="new-page">Add page</button><button class="btn" data-action="add-standard-pages">Add all layout types</button><button class="btn ok" data-action="load-current-voy">Load Current VOY</button></div>
+        <div class="row" style="margin-bottom:8px"><select id="builderIssueSelect">${state.issues.map(i=>`<option value="${esc(i.issueId||i._id)}" ${currentIssueId()===(i.issueId||i._id)?"selected":""}>${esc(i.edition||i.title||i.issueId)}</option>`).join("")}</select><button class="btn primary" data-action="new-page">Add page</button><button class="btn" data-action="add-standard-pages">Add single-page layouts</button><button class="btn ok" data-action="load-current-voy">Load Current VOY</button></div>
         <div class="admin-table">${pages.length?pages.map(pageRow).join(""):`<div class="empty">No pages in this issue yet.</div>`}</div>
       </div>
       <div class="panel scroll"><h3>Layout templates</h3><div class="template-grid">${templates.map(t=>templateCard(t,activeTemplate)).join("")}</div></div>
@@ -518,6 +522,7 @@ function renderBuilder(){
         <div class="row" style="margin-bottom:8px"><button class="btn" data-action="toggle-bleed">Bleed / safety</button><button class="btn primary" data-action="print-page">Print page layout</button><button class="btn" data-action="print-page-text">Print full-text review</button></div>
         <p id="voyPreviewStatus" class="voy-preview-status" role="status" hidden></p>
         <div class="mag-preview-wrap" id="voyPagePreview">${magPreview(p)}</div>
+        <details class="voy-preview-spread" id="voySpreadPreviewDetails" hidden><summary>Preview facing pages</summary><p id="voySpreadStatus" class="help" role="status"></p><div class="mag-preview-wrap voy-spread-preview-pair" id="voySpreadPreview"></div></details>
         <details class="voy-preview-article"><summary>Read full text</summary><div id="voyArticlePreviewContent">${window.SKANDI_VOY_RENDERER?.renderArticle(p,issue||{})||""}</div></details>
       </div>
     </div>
@@ -595,7 +600,10 @@ function refreshVoyPreview(){
   host.innerHTML=magPreview(page);
   if(article)article.innerHTML=renderer.renderArticle(page,currentIssue()||{});
   const validation=renderer.validatePage(page);
-  statusEl.dataset.validation=JSON.stringify([...validation.errors,...validation.warnings]);
+  const spread=renderer.validateSpread(page,issuePages());
+  const details=$("voySpreadPreviewDetails"),pair=$("voySpreadPreview"),spreadStatus=$("voySpreadStatus");
+  if(details&&pair&&spreadStatus){details.hidden=!spread;spreadStatus.textContent=spread?.message||"";pair.hidden=!spread?.valid;pair.innerHTML=spread?.valid?spread.pages.map(item=>magPreview(item)).join(""):"";}
+  statusEl.dataset.validation=JSON.stringify([...validation.errors,...validation.warnings,...(spread&&!spread.valid?[spread.message]:[])]);
   for(const image of host.querySelectorAll("img"))image.addEventListener("load",measureVoyPreview,{once:true});
   if(voyPreviewObserver)voyPreviewObserver.disconnect();
   if(typeof ResizeObserver==="function"){voyPreviewObserver=new ResizeObserver(measureVoyPreview);voyPreviewObserver.observe(host)}
@@ -722,6 +730,7 @@ function printQaData(){
     if(p.imageUrl&&!p.imageCredit)warnings.push("Missing image credit");
     if(String(p.body||"").length<180&&!["cover","ad"].includes(String(p.template||"")))warnings.push("Body may be too short for print");
     if(!p.status||String(p.status).toUpperCase()==="DRAFT")warnings.push("Not approved");
+    const spread=window.SKANDI_VOY_RENDERER?.validateSpread(p,r.pages);if(spread&&!spread.valid)warnings.push(spread.message);
     return {pageId:p.pageId||p._id,pageNo:p.pageNo,title:p.title,template:p.template,status:p.status||"DRAFT",warnings};
   });
   return {issueId:currentIssueId(),generatedAt:new Date().toISOString(),readinessScore:r.score,pageWarnings:r.pageWarnings,assetWarnings:r.assetWarnings,articleDrafts:r.articleDrafts,pages};
@@ -1025,7 +1034,7 @@ function handleAction(action){
   }
   if(action==="add-standard-pages"){
     if(!currentIssueId()){toast("Create or select an issue first.","bad");return}
-    const existing=new Set(issuePages().map(p=>p.template));const additions=templates.filter(t=>!existing.has(t.id)).map((t,i)=>makeTemplatePage(t,issuePages().length+i,currentIssueId()));
+    const existing=new Set(issuePages().map(p=>p.template));const additions=templates.filter(t=>!existing.has(t.id)&&!["spread-left","spread-right"].includes(t.id)).map((t,i)=>makeTemplatePage(t,issuePages().length+i,currentIssueId()));
     if(!additions.length){toast("All layout types are already in this issue.");return}
     state.pages.push(...additions);post("VOY_ADMIN_SAVE_PAGES",{issueId:currentIssueId(),pages:additions});state.selectedPageId=additions[0].pageId;toast(`Added ${additions.length} missing page layouts.`,"ok");renderAll();return;
   }
