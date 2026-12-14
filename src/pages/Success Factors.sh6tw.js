@@ -9,6 +9,7 @@ import { authentication } from "wix-members-frontend";
 import { APP_ROUTES, SITE_MAP } from "public/siteMap";
 import {
   completeRecruitingOnboarding,
+  issueRecruitingOffer,
   prepareRecruitingOnboarding,
   createEmployee,
   createRecruitingDocumentPacket,
@@ -455,6 +456,9 @@ async function handleMessage(type, payload) {
       return;
     case "CAREERS_SAVE_TRAINING_RECORD":
       careerOk("Training record saved.", await saveRecruitingTraining(payload.item || payload));
+      return;
+    case "CAREERS_ISSUE_OFFER":
+      careerOk("Reviewed offer published to Applicant Portal. External email delivery is not asserted.",await issueRecruitingOffer(payload));
       return;
     case "CAREERS_PREPARE_ONBOARDING":
       careerOk("Onboarding plan prepared.", await prepareRecruitingOnboarding(payload));
