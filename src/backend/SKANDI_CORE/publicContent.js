@@ -15,6 +15,7 @@ import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { checkExternalTravelRequirements } from "backend/SKANDI_CORE/travelRequirements";
 import { inventoryCardImage, referenceInventoryBrand } from "public/inventoryMedia";
 import { resolveVoyNavigation } from "public/voyNavigation";
+import { getVoyPlacementSnapshotCore } from "backend/SKANDI_CORE/voyMagazine";
 
 export const PUBLIC_CONTENT_VERSION = "SKANDI-PUBLIC-CONTENT-V12";
 
@@ -1219,6 +1220,74 @@ async function normalizeVoyAdvertising(context, item, entityId, issueId, existin
   return { scope: VOY_AD_SCOPE, presentationKind: VOY_AD_KIND, campaignId: entityId, issueId, name, advertiserName,
     placement, pageId, startDate, endDate, status, channel: "VOY Magazine", published: false };
 }
+// Read-only, issue-scoped placement evidence. Planning and publication are
+// independent authorities; a matching page ID does not prove that the
+// advertiser approved the creative or that a reader saw the advertisement.
+export async function getVoyAdvertisingReportCore(input = {}) {
+  const context = await ensureEditorialContext();
+  const issueId = editorialRequiredId(input.issueId, "issueId");
+  const issue = await editorialFirst("voy_issues", {
+    select: "organization_id,issue_id,title,publish_status",
+    organization_id: editorialEq(context.organizationId), issue_id: editorialEq(issueId)
+  });
+  if (!issue || issue.organization_id !== context.organizationId || issue.issue_id !== issueId) throw new Error("VOY_AD_INVALID_ISSUE");
+  const campaigns = await restRequest({
+    table: "voy_entities", schema: EDITORIAL_SCHEMA, method: "GET", prefer: "",
+    query: { select: "organization_id,entity_type,entity_id,issue_id,is_active,data",
+      organization_id: editorialEq(context.organizationId), entity_type: "eq.campaign",
+      issue_id: editorialEq(issueId), is_active: "eq.true", "data->>scope": "eq.VOY_ADVERTISING",
+      order: "entity_id.asc", limit: "501" }
+  });
+  if (!Array.isArray(campaigns) || campaigns.length > 500) throw new Error("VOY_AD_REPORT_UNAVAILABLE: Campaign result unavailable or exceeds the report limit.");
+  const plans = campaigns.filter(row => row?.organization_id === context.organizationId &&
+    row.issue_id === issueId && row.entity_type === "campaign" && row.is_active === true &&
+    row.data?.scope === VOY_AD_SCOPE && row.data?.presentationKind === VOY_AD_KIND &&
+    row.data?.campaignId === row.entity_id && row.data?.issueId === issueId);
+  let snapshot = null, snapshotStatus = issue.publish_status === "ARCHIVED" ? "ARCHIVED" : "NOT_PUBLISHED";
+  if (issue.publish_status === "PUBLISHED") {
+    try {
+      snapshot = await getVoyPlacementSnapshotCore(context.organizationId, issueId);
+      snapshotStatus = snapshot ? "AVAILABLE" : "UNAVAILABLE";
+    } catch (_) { snapshotStatus = "UNAVAILABLE"; }
+  }
+  const lastPage = snapshot?.pages.length || 0;
+  const assignmentCounts = new Map();
+  for (const row of plans) {
+    if (!row.data.pageId || ["ARCHIVED","ON_HOLD"].includes(row.data.status)) continue;
+    assignmentCounts.set(row.data.pageId, (assignmentCounts.get(row.data.pageId) || 0) + 1);
+  }
+  const placements = plans.map(row => {
+    const plan = row.data, page = snapshot?.pages.find(item => item.pageId === plan.pageId);
+    let evidence = "UNASSIGNED";
+    if (plan.pageId) {
+      if (snapshotStatus === "ARCHIVED") evidence = "ISSUE_ARCHIVED";
+      else if (snapshotStatus === "NOT_PUBLISHED") evidence = "ISSUE_NOT_PUBLISHED";
+      else if (snapshotStatus === "UNAVAILABLE") evidence = "SNAPSHOT_UNAVAILABLE";
+      else if (!page) evidence = "PAGE_NOT_PUBLISHED";
+      else if (page.template !== "advertisement") evidence = "NOT_ADVERTISEMENT";
+      else if (page.pageNo < 2 || !["FULL_PAGE","INSIDE_FRONT","BACK_COVER"].includes(plan.placement) ||
+               (plan.placement === "INSIDE_FRONT" && page.pageNo !== 2) ||
+               (plan.placement === "BACK_COVER" && page.pageNo !== lastPage)) evidence = "PLACEMENT_MISMATCH";
+      else evidence = "SNAPSHOT_MATCH";
+    }
+    return {
+      campaignId: editorialText(row.entity_id,180), name: editorialText(plan.name,240),
+      advertiserName: editorialText(plan.advertiserName,240), pageId: editorialText(plan.pageId,180),
+      placement: editorialText(plan.placement,30), planningStatus: editorialText(plan.status,30),
+      startDate: editorialText(plan.startDate,10), endDate: editorialText(plan.endDate,10),
+      evidence, publishedPageNo: page?.pageNo ?? null,
+      duplicateAssignment: !["ARCHIVED","ON_HOLD"].includes(plan.status) && (assignmentCounts.get(plan.pageId) || 0) > 1,
+      creativeVerified: false
+    };
+  });
+  return {
+    ok: true, issueId, issueTitle: editorialText(issue.title,240), issueStatus: issue.publish_status,
+    snapshotStatus, revision: snapshot?.revision ?? null, publishedAt: snapshot?.publishedAt ?? null,
+    placements, generatedAt: editorialNow(),
+    measurement: { status: "NOT_MEASURED", impressions: null, clicks: null, ctr: null }
+  };
+}
+
 export async function saveVoyEntityCore(input = {}) {
   const context = await ensureEditorialContext();
   const entityType = normalizeVoyEntityType(input.entityType || input.type);
