@@ -282,3 +282,30 @@ test('Media Control facing-page proof joins the current unsaved page with its ma
   assert.match(d.getElementById('voySpreadStatus').textContent,/same HTTPS panoramic hero image/);
   assert.deepEqual(errors,[]);
 });
+
+
+test('Media Control advertising planning saves a stable campaign ID only on backend confirmation and keeps failures editable',async t=>{
+  const {w,d,sent,errors}=editor(t,[{...fixture('advertisement'),pageNo:2}]);
+  d.querySelector('[data-module="marketing"]').click();d.querySelector('[data-panel="campaign"]').click();
+  const field=(id,value)=>{const node=d.getElementById(id);node.value=value;node.dispatchEvent(new w.Event('change',{bubbles:true}))};
+  field('adCampaignName','Synthetic plan');field('adAdvertiserName','Synthetic advertiser');
+  field('adIssueId','test-issue');field('adPageId','page-advertisement');field('adStartDate','2027-01-01');field('adEndDate','2027-02-01');field('adStatus','REVIEW');
+  const save=()=>d.querySelector('[data-action="save-ad-campaign"]').click();
+  const messages=()=>sent.filter(x=>x.type==='VOY_ADMIN_SAVE_CAMPAIGN');
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  save();save();assert.equal(messages().length,1);
+  const first=messages()[0];assert.equal(first.payload.campaign.pageId,'page-advertisement');assert.equal(first.payload.campaign.scope,'VOY_ADVERTISING');
+  assert.equal(d.querySelectorAll('[data-edit-ad-campaign]').length,0);
+  receive('VOY_ADMIN_ERROR',{action:first.type,requestId:first.payload.requestId,message:'Synthetic save failure'});
+  assert.equal(d.getElementById('adCampaignName').value,'Synthetic plan');
+  save();assert.equal(messages().length,2);
+  const second=messages()[1];assert.equal(second.payload.campaign.campaignId,first.payload.campaign.campaignId);
+  const entity={...second.payload.campaign,entityId:second.payload.campaign.campaignId,entityType:'campaign',updatedAt:'2026-12-14T12:00:00.000Z',published:false};
+  receive('VOY_ADMIN_SAVED',{ok:true,action:second.type,requestId:second.payload.requestId,entity});
+  assert.equal(d.querySelectorAll('[data-edit-ad-campaign]').length,1);
+  d.querySelector('[data-edit-ad-campaign]').click();assert.equal(d.getElementById('adAdvertiserName').value,'Synthetic advertiser');
+  field('adCampaignName','Changed plan');save();
+  assert.equal(messages()[2].payload.campaign.campaignId,entity.campaignId);
+  assert.equal(messages()[2].payload.campaign.expectedUpdatedAt,entity.updatedAt);
+  assert.deepEqual(errors,[]);
+});
