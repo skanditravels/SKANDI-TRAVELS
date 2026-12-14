@@ -80,6 +80,10 @@ Added `spread-left` and `spread-right` to the existing template set (25 identifi
 
 Fullscreen keeps its status and interactive dialog inside the fullscreen reader, restores their original locations on exit, and falls back to focus mode when unsupported. Escape exits focus mode after dialogs close. No new routes, receiver, database columns, permission grants or provider calls are introduced. The existing template text/JSONB contract remains in use. Fullscreen and panoramic crop geometry need actual browser visual acceptance in addition to synthetic tests. Deploy the matching backend cores and generated VOY/Media Control pages together per the prior release instructions.
 
+### 2026-12-14 — fullscreen review correction
+
+CI run 49353367459 failed after individual assertions completed due to an asynchronous JSDOM teardown error. The fixture now supplies an inert local video-frame response, waits for document/frame completion and drains scheduled layout callbacks before disposal. The dialog stays mounted inside the reader rather than moving a potentially live video iframe into and out of fullscreen; only status is relocated. The regression test checks the permanent mount and open-dialog preservation. Final CI and actual browser acceptance remain required.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)
