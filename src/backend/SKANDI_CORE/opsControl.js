@@ -66,6 +66,29 @@ function transportAssignmentView(row={}){
   const count=value=>value!==null && value!==undefined && value!=="" && Number.isInteger(Number(value)) && Number(value)>=0?Number(value):null;
   return {id:clean(row.id,80),version:Number(p.opsTransportVersion)||1,operatorType:upper(p.operatorType||"OWN",30),supplierId:clean(p.supplierId,80),supplierDriverName:clean(p.supplierDriverName,160),supplierDriverContact:clean(p.supplierDriverContact,180),externalVehicleName:clean(p.vehicleName,160),externalRegistration:clean(p.registration,40),timeZone:clean(p.timeZone,80),baseCode:clean(p.baseCode,80),employeeId:clean(row.employee_id,80),routeId:clean(row.route_id,120),bookingReference:clean(row.booking_reference,120),startAt:clean(row.start_time,80),endAt:clean(row.end_time,80),status:upper(row.status,40),notes:clean(row.notes,500),label:clean(p.label,160),vehicleId:clean(p.vehicleId,80),vehicleName:clean(p.vehicleName,160),registration:clean(p.registration,40),capacity:count(p.seatCapacity),passengerCount:count(p.passengerCount),stops:arr(p.stops).map(x=>clean(x,180)).filter(Boolean),updatedAt:clean(row.updated_at,80)};
 }
+// OPS-03: operational demand comes from confirmed transfer components, not
+// from every traveler in a PNR. Do not expose names, contacts or documents.
+function transportDemandView(component,booking,departure){
+  const p=obj(component.payload),quantity=Number(component.quantity);
+  if(!booking||["CANCELLED","CANCELED"].includes(upper(booking.status,40))||upper(component.status,40)!=="CONFIRMED"||upper(component.component_type,40)!=="TRANSFER"||!Number.isInteger(quantity)||quantity<1||quantity>10000)return null;
+  const date=clean(departure?.service_date||p.serviceDate||p.startDate,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)return null;
+  const canonical=departure&&departure.entity_id===component.source_entity_id&&p.source==="INVENTORY_CONTROL_V9_12";
+  return {id:clean(component.id,80),bookingReference:clean(booking.booking_reference||booking.pnr_locator,120),entityId:clean(component.source_entity_id,80),datedInventoryId:canonical?clean(departure.id,80):"",title:clean(component.title,160),serviceDate:date,quantity,origin:clean(p.pickupLocation||p.origin,180),destination:clean(p.dropoffLocation||p.destination||p.hotelName,180),airportIata:clean(p.airportIata,10),supplier:clean(component.supplier,80),serviceTime:clean(departure?.start_time||p.serviceTime||p.pickupTime,30),verifiedDatedInventory:!!canonical};
+}
+async function loadTransportDemand(){
+  try{
+    const rows=await getRows("altea_booking_components",{select:"id,booking_id,component_type,status,quantity,title,source_entity_id,supplier,payload",component_type:"eq.TRANSFER",status:"eq.CONFIRMED",order:"created_at.desc,id.asc"},10001);
+    const complete=rows.length<10001;
+    const components=rows.slice(0,10000),bookingIds=[...new Set(components.map(c=>c.booking_id).filter(id=>TRANSPORT_ID.test(id)))],datedIds=[...new Set(components.map(c=>obj(c.payload).datedInventoryId).filter(id=>TRANSPORT_ID.test(id)))];
+    const bookings=[],departures=[];
+    for(let i=0;i<bookingIds.length;i+=100)bookings.push(...await getRows("altea_bookings",{select:"id,booking_reference,pnr_locator,status",id:"in.("+bookingIds.slice(i,i+100).join(",")+")"},100));
+    for(let i=0;i<datedIds.length;i+=100)departures.push(...await getRows("inventory_dated_inventory",{select:"id,entity_id,service_date,start_time",id:"in.("+datedIds.slice(i,i+100).join(",")+")"},100));
+    const bm=new Map(bookings.map(b=>[b.id,b])),dm=new Map(departures.map(d=>[d.id,d]));
+    const items=components.map(c=>transportDemandView(c,bm.get(c.booking_id),dm.get(obj(c.payload).datedInventoryId))).filter(Boolean);
+    return {available:true,complete,items,excludedCount:components.length-items.length};
+  }catch(_){return {available:false,complete:false,items:[],excludedCount:null};}
+}
 async function transportBootstrap(agents, vehicleAssignments, session){
   try {
     const [fleet,suppliers,events,memberships,alerts,approvals,worker]=await Promise.all([
@@ -84,7 +107,8 @@ async function transportBootstrap(agents, vehicleAssignments, session){
       const readiness=view.version===2?evaluateTransportReadiness({operatorType:view.operatorType,status:view.status,startAt:view.startAt,revision:view.updatedAt,staff:staff.map(m=>({staffId:m.employeeId,role:m.role,status:m.status})),noHostApproval:approval?{approvedBy:approval.approved_by,approvedAt:approval.approved_at,serviceRevision:approval.service_revision}:null,provider:{supplierId:view.supplierId,driverName:view.supplierDriverName,vehicleRegistration:view.registration,vehicleDescription:view.vehicleName}}):null;
       return {...view,staff,noHostApproved:readiness?.noHostApproved===true,readiness};
     });
-    return {available:true,canEdit,monitorLastScan:clean(worker[0]?.last_scan_at,80),vehicles:fleet.map(transportVehicleView),suppliers:suppliers.map(row=>({id:clean(row.id,80),name:clean(row.name,180),active:row.active===true})),staff:agents.map(row=>({id:upper(row.sk_id,80),name:clean(row.display_name||[row.first_name,row.last_name].filter(Boolean).join(" "),180),base:clean(row.base_code||row.base,80)})).filter(row=>row.id),assignments:services,alerts:alerts.map(a=>({id:clean(a.id,80),serviceId:clean(a.service_id,80),code:upper(a.code,80),firstSeenAt:clean(a.first_seen_at,80)})),events:events.map(row=>({id:clean(row.id,80),time:clean(row.occurred_at,80),action:clean(row.action,120),details:[clean(row.actor_staff_id,80),clean(row.vehicle_id,80),clean(row.assignment_id,80)].filter(Boolean).join(" · "),status:"RECORDED"}))};
+    const demand=await loadTransportDemand();
+    return {available:true,canEdit,demand,assignmentCoverageComplete:vehicleAssignments.length<MAX_ROWS,monitorLastScan:clean(worker[0]?.last_scan_at,80),vehicles:fleet.map(transportVehicleView),suppliers:suppliers.map(row=>({id:clean(row.id,80),name:clean(row.name,180),active:row.active===true})),staff:agents.map(row=>({id:upper(row.sk_id,80),name:clean(row.display_name||[row.first_name,row.last_name].filter(Boolean).join(" "),180),base:clean(row.base_code||row.base,80)})).filter(row=>row.id),assignments:services,alerts:alerts.map(a=>({id:clean(a.id,80),serviceId:clean(a.service_id,80),code:upper(a.code,80),firstSeenAt:clean(a.first_seen_at,80)})),events:events.map(row=>({id:clean(row.id,80),time:clean(row.occurred_at,80),action:clean(row.action,120),details:[clean(row.actor_staff_id,80),clean(row.vehicle_id,80),clean(row.assignment_id,80)].filter(Boolean).join(" · "),status:"RECORDED"}))};
   } catch (error) {
     console.error("[OPS transport bootstrap]", clean(error?.code||"OPS_TRANSPORT_UNAVAILABLE",100));
     return {available:false,vehicles:[],suppliers:[],staff:[],assignments:[],message:"Transport data is unavailable. Check that the approved transport setup is installed and try again."};
