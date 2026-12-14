@@ -353,3 +353,14 @@ test('expired, malformed and unavailable browser reading preferences do not bloc
   await app.select('B');await app.select('A');assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
   assert.deepEqual(app.errors,[]);
 });
+
+
+test('refresh of the active issue with a new publication revision does not restore the old page',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.issues[0].snapshotRevision=1;
+  await app.boot(payload);await app.go(3);
+  const refreshed=fixture();refreshed.issues[0].snapshotRevision=2;
+  await app.boot(refreshed);
+  assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  assert.equal(app.document.getElementById('featuredResumeBtn').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
