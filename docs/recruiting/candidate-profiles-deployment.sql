@@ -58,4 +58,61 @@ end
 $;
 revoke all on function public.consume_career_applicant_code(uuid,text) from public, anon, authenticated;
 grant execute on function public.consume_career_applicant_code(uuid,text) to service_role;
+-- Offer issue and document decision are transactional and service-role-only.
+create or replace function public.issue_career_offer(p_candidate_id uuid,p_expected_updated_at timestamptz,p_actor uuid,p_offer_details jsonb,p_deadline date,p_start_date date,p_body_html text)
+returns jsonb language plpgsql security invoker set search_path='' as $
+declare c public.career_applicant_accounts%rowtype;
+  doc_key text := 'OFFER-'||p_candidate_id::text;
+  packet_key text := 'OFFER-PACKET-'||p_candidate_id::text;
+  now_at timestamptz := clock_timestamp();
+begin
+  select * into c from public.career_applicant_accounts where id=p_candidate_id for update;
+  if not found or c.updated_at is distinct from p_expected_updated_at or upper(c.status) in ('HIRED','REJECTED','WITHDRAWN') or c.payload#>>'{recruitingOffer,packetId}' is not null
+    or p_deadline is null or p_deadline<current_date or p_start_date is null or p_actor is null or p_body_html is null or length(p_body_html)>30000 then return jsonb_build_object('ok',false); end if;
+  insert into public.career_documents(document_id,candidate_id,document_type,title,verification_status,requested_by_agent_user_id,payload,updated_at)
+    values(doc_key,c.id::text,'EMPLOYMENT_OFFER','Offer of employment','REQUESTED',p_actor,jsonb_build_object('applicantVisible',true,'action','SIGN','bodyHtml',p_body_html,'acceptanceDeadline',p_deadline),now_at);
+  insert into public.career_document_packets(packet_id,candidate_id,email,status,resend_count,created_by_agent_user_id,payload,updated_at)
+    values(packet_key,c.id::text,c.email,'CREATED',0,p_actor,jsonb_build_object('documentIds',jsonb_build_array(doc_key),'packetType','EMPLOYMENT_OFFER','title','Employment offer','dueAt',p_deadline),now_at);
+  update public.career_applicant_accounts set status='offer',payload=coalesce(payload,'{}'::jsonb)||jsonb_build_object('recruitingOffer',jsonb_build_object('documentId',doc_key,'packetId',packet_key,'offerDetails',coalesce(p_offer_details,'{}'::jsonb),'acceptanceDeadline',p_deadline,'startDate',p_start_date,'issuedAt',now_at)),updated_at=now_at where id=c.id;
+  return jsonb_build_object('ok',true,'packetId',packet_key,'documentId',doc_key);
+end
+$;
+revoke all on function public.issue_career_offer(uuid,timestamptz,uuid,jsonb,date,date,text) from public, anon, authenticated;
+grant execute on function public.issue_career_offer(uuid,timestamptz,uuid,jsonb,date,date,text) to service_role;
+
+create or replace function public.record_career_document_decision(p_candidate_id uuid,p_packet_id uuid,p_document_id uuid,p_decision text,p_signature_path text,p_comment text,p_signature_name text,p_relationship text,p_email text)
+returns jsonb language plpgsql security invoker set search_path='' as $
+declare c public.career_applicant_accounts%rowtype;
+  p public.career_document_packets%rowtype;
+  d public.career_documents%rowtype;
+  doc_ids jsonb;
+  ack_id uuid;
+  now_at timestamptz := clock_timestamp();
+  all_final boolean;
+begin
+  select * into c from public.career_applicant_accounts where id=p_candidate_id;
+  if not found or lower(c.email) is distinct from lower(p_email) then return jsonb_build_object('ok',false); end if;
+  select * into p from public.career_document_packets where id=p_packet_id for update;
+  if not found or coalesce(p.candidate_id,'') not in(c.id::text,coalesce(c.applicant_id,'')) or upper(coalesce(p.status,'')) in ('COMPLETED','WITHDRAWN','REVOKED','CANCELLED','ARCHIVED') then return jsonb_build_object('ok',false); end if;
+  select * into d from public.career_documents where id=p_document_id for update;
+  if not found or coalesce(d.candidate_id,'') not in(c.id::text,coalesce(c.applicant_id,'')) or coalesce(d.payload->>'action','SIGN')<>'SIGN'
+    or upper(coalesce(d.verification_status,'')) in ('ACKNOWLEDGED','VERIFIED','NOT_APPROVED','REJECTED')
+    or d.payload->>'applicantVisible'='false' then return jsonb_build_object('ok',false); end if;
+  doc_ids:=coalesce(p.payload->'documentIds',p.payload->'document_ids','[]'::jsonb);
+  if jsonb_typeof(doc_ids)<>'array' or (jsonb_array_length(doc_ids)>0 and not (doc_ids ? d.document_id or doc_ids ? d.id::text)) or (jsonb_array_length(doc_ids)=0 and d.payload->>'applicantVisible' is distinct from 'true') then return jsonb_build_object('ok',false); end if;
+  if p.payload->>'packetType'='EMPLOYMENT_OFFER' and (p.payload->>'dueAt' is null or (p.payload->>'dueAt')::date<current_date or p_relationship is distinct from 'Applicant') then return jsonb_build_object('ok',false); end if;
+  if p_decision not in ('ACKNOWLEDGED','NOT_APPROVED') or coalesce(p_signature_path,'') not like 'storage://skandi-private-assets/careers/signatures/%' or coalesce(p_signature_name,'')='' then return jsonb_build_object('ok',false); end if;
+  insert into public.document_acknowledgements(title,entity_id,member_id,status,body,file_url,active,payload,created_at,updated_at)
+    values(d.title||' — '||p_decision,d.document_id,p_email,p_decision,nullif(p_comment,''),p_signature_path,true,
+    jsonb_build_object('domain','CAREERS','packetId',p.packet_id,'candidateId',c.id::text,'electronicConsent',true,'signatureName',p_signature_name,'relationship',p_relationship,'executedAt',now_at,'source','SKANDI_CAREERS_HUB'),now_at,now_at) returning id into ack_id;
+  update public.career_documents set verification_status=p_decision,updated_at=now_at where id=d.id;
+  select not exists(select 1 from public.career_documents x where x.candidate_id in(c.id::text,c.applicant_id)
+    and ((jsonb_array_length(doc_ids)>0 and (doc_ids ? x.document_id or doc_ids ? x.id::text)) or (jsonb_array_length(doc_ids)=0 and x.payload->>'applicantVisible'='true'))
+    and upper(coalesce(x.verification_status,'')) not in ('ACKNOWLEDGED','VERIFIED','NOT_APPROVED','REJECTED')) into all_final;
+  update public.career_document_packets set status=case when all_final then 'COMPLETED' else 'IN_PROGRESS' end,updated_at=now_at where id=p.id;
+  return jsonb_build_object('ok',true,'acknowledgementId',ack_id);
+end
+$;
+revoke all on function public.record_career_document_decision(uuid,uuid,uuid,text,text,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.record_career_document_decision(uuid,uuid,uuid,text,text,text,text,text,text) to service_role;
 commit;
