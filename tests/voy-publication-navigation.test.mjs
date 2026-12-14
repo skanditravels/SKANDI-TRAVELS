@@ -7,7 +7,7 @@ import { resolveVoyNavigation } from '../src/public/voyNavigation.js';
 
 const read = name => fs.readFile(new URL('../' + name, import.meta.url), 'utf8');
 const coreSource = (await read('src/backend/SKANDI_CORE/voyMagazine.js')).replace(/^import .*;\n/gm, '').replace(/export /g, '');
-const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore};})', { URL });
+const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore,getVoyPlacementSnapshotCore};})', { URL });
 const plain = value => JSON.parse(JSON.stringify(value));
 const organization = { id: 'org-public', is_active: true };
 const publishedAt = '2026-12-01T12:00:00.000Z';
@@ -410,4 +410,120 @@ test('facing-page spreads enforce the same pairing contract at preflight and pub
     assert.ok(!invalid.calls.some(call=>call.functionName==='publish_voy_issue'));
     await assert.rejects(harness({publications:[buildPublication(rows)]}).api.getVoyPublicBootstrapCore({}),/VOY_PUBLICATION_UNAVAILABLE/);
   }
+});
+
+
+const adFactory=vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation){'+editorialSource+';return {saveVoyEntityCore,deleteVoyEntityCore};})',{URL});
+function adPlan(overrides={}){
+  return {scope:'VOY_ADVERTISING',presentationKind:'ADVERTISING_CAMPAIGN',campaignId:'ad-plan',issueId:'issue-public',name:'Synthetic campaign',advertiserName:'Synthetic advertiser',pageId:'ad-page',placement:'INSIDE_FRONT',startDate:'2027-01-01',endDate:'2027-02-01',status:'REVIEW',...overrides};
+}
+function adHarness(options={}){
+  const calls=[],issue={organization_id:organization.id,issue_id:'issue-public',publish_status:'DRAFT'},page={organization_id:organization.id,issue_id:'issue-public',page_id:'ad-page',page_no:2,template:'advertisement',status:'DRAFT'};
+  const api=adFactory(async request=>{
+    calls.push(plain(request));
+    if(request.method==='GET'){
+      if(request.table==='organizations')return [organization];
+      if(request.table==='voy_issues')return options.issues??[issue];
+      if(request.table==='voy_pages')return options.pages??[page];
+      if(request.table==='voy_entities')return options.existing?[options.existing]:[];
+    }
+    if(['POST','PATCH'].includes(request.method)&&request.table==='voy_entities')return options.conflict?[]:[{...request.body,id:'stored'}];
+    throw Error('Unexpected operation '+request.method+' '+request.table);
+  },async()=>{throw Error('No RPC authorized')},{getMember:async()=>({_id:'staff-fixture'})},async()=>options.session??({isSystemAdmin:true}),resolveVoyNavigation);
+  return {calls,save:item=>api.saveVoyEntityCore({entityType:'campaign',entityId:item.campaignId,issueId:item.issueId,item}),remove:()=>api.deleteVoyEntityCore({entityType:'campaign',entityId:'ad-plan'})};
+}
+test('advertising plans are scoped campaign records, never approvals, financial terms, public content or page writes',async()=>{
+  const h=adHarness();const result=plain(await h.save(adPlan({agreedRate:999,contract:'RESTRICTED',approved:true,published:true,customerEmail:'RESTRICTED'})));
+  assert.equal(result.ok,true);assert.equal(result.entity.scope,'VOY_ADVERTISING');assert.equal(result.entity.published,false);assert.equal(result.entity.status,'REVIEW');
+  assert.doesNotMatch(JSON.stringify(result),/agreedRate|contract|RESTRICTED|customerEmail|"approved"/);
+  assert.equal(h.calls.filter(x=>x.method==='POST').length,1);assert(h.calls.filter(x=>x.method!=='GET').every(x=>x.table==='voy_entities'));
+  const publicResult=plain(await harness({entities:[{organization_id:organization.id,entity_type:'campaign',entity_id:'ad-plan',issue_id:'issue-public',is_active:true,data:{...adPlan(),published:true,advertiserName:'PRIVATE AD PLANNING'}}]}).api.getVoyPublicBootstrapCore({}));
+  assert.doesNotMatch(JSON.stringify(publicResult),/PRIVATE AD PLANNING|ad-plan/);
+});
+test('advertising planning rejects invalid dates, cross-issue pages, unlabeled placements and client approval assertions',async()=>{
+  for(const item of [adPlan({status:'APPROVED'}),adPlan({startDate:'2027-02-30'}),adPlan({endDate:'2026-01-01'}),adPlan({pageId:''}),adPlan({advertiserName:''}),adPlan({placement:'HALF_PAGE'})]){
+    const h=adHarness();await assert.rejects(h.save(item),/VOY_AD_/);assert(h.calls.every(x=>x.method==='GET'));
+  }
+  for(const options of [{issues:[]},{pages:[{organization_id:'other',issue_id:'issue-public',page_id:'ad-page',page_no:2,template:'advertisement'}]},{pages:[{organization_id:organization.id,issue_id:'other',page_id:'ad-page',page_no:2,template:'advertisement'}]},{pages:[{organization_id:organization.id,issue_id:'issue-public',page_id:'ad-page',page_no:2,template:'feature'}]},{pages:[{organization_id:organization.id,issue_id:'issue-public',page_id:'ad-page',page_no:3,template:'advertisement'}]}]){
+    const h=adHarness(options);await assert.rejects(h.save(adPlan()),/VOY_AD_/);assert(h.calls.every(x=>x.method==='GET'));
+  }
+  const denied=adHarness({session:{allowedApps:[]}});await assert.rejects(denied.save(adPlan()),/VOY_EDITOR_ACCESS_DENIED/);assert.equal(denied.calls.length,0);
+  const draft=adHarness();await draft.save(adPlan({status:'DRAFT',issueId:'',pageId:'',startDate:'',endDate:''}));assert.equal(draft.calls.filter(x=>x.method==='POST').length,1);
+});
+test('advertising updates preserve the entity type, require matching revision and use archive instead of deletion',async()=>{
+  const updatedAt='2026-12-14T10:00:00.000Z',existing={id:'record',organization_id:organization.id,entity_type:'campaign',entity_id:'ad-plan',issue_id:'issue-public',updated_at:updatedAt,data:adPlan()};
+  const h=adHarness({existing});await assert.rejects(h.save(adPlan({expectedUpdatedAt:'stale'})),/VOY_AD_EDIT_CONFLICT/);
+  await assert.rejects(h.save({campaignId:'ad-plan',issueId:'issue-public',name:'Other campaign'}),/VOY_AD_TYPE_IMMUTABLE/);
+  await assert.rejects(h.remove(),/VOY_AD_USE_ARCHIVE/);
+  await h.save(adPlan({expectedUpdatedAt:updatedAt,status:'ARCHIVED'}));
+  const patch=h.calls.find(x=>x.method==='PATCH');assert.equal(patch.query.updated_at,'eq.'+updatedAt);assert.equal(patch.body.data.status,'ARCHIVED');assert.equal(patch.body.is_active,true);
+  const conflict=adHarness({existing,conflict:true});await assert.rejects(conflict.save(adPlan({expectedUpdatedAt:updatedAt})),/VOY_AD_EDIT_CONFLICT/);
+});
+
+
+const reportFactory=vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation,getVoyPlacementSnapshotCore){'+editorialSource+';return getVoyAdvertisingReportCore;})',{URL});
+function reportPlan(overrides={}){
+  const data=adPlan(overrides);
+  return {organization_id:organization.id,entity_type:'campaign',entity_id:data.campaignId,issue_id:data.issueId,is_active:true,data};
+}
+function reportHarness(options={}){
+  const calls=[];
+  const published=publication();
+  published.payload.pages.push({...published.payload.pages[0],pageId:'ad-page',pageNo:2,template:'advertisement'});
+  const request=async input=>{
+    calls.push(plain(input));assert.equal(input.method,'GET');
+    if(input.table==='organizations')return options.organizations||[organization];
+    if(input.table==='voy_issues')return options.issues||[gate()];
+    if(input.table==='voy_publications'){
+      if(options.snapshotError)throw Error('Provider unavailable');
+      return options.publications||[published];
+    }
+    if(input.table==='voy_entities')return options.campaigns??[reportPlan()];
+    throw Error('Unexpected read '+input.table);
+  };
+  const publicApi=coreFactory(request,SITE_MAP,resolveVoyNavigation);
+  const report=reportFactory(request,async()=>{throw Error('Unexpected RPC')},{getMember:async()=>({_id:'staff-fixture'})},async()=>options.session??({isSystemAdmin:true}),resolveVoyNavigation,publicApi.getVoyPlacementSnapshotCore);
+  return {calls,run:()=>report({issueId:'issue-public'})};
+}
+test('staff placement report verifies current snapshot position without attributing creative or inventing measurement',async()=>{
+  const h=reportHarness({campaigns:[reportPlan({agreedRate:1000,internalNotes:'SECRET'}),reportPlan({campaignId:'second'}),reportPlan({campaignId:'archived',status:'ARCHIVED'}),{...reportPlan({campaignId:'foreign'}),organization_id:'foreign-org'},reportPlan({campaignId:'other',issueId:'other-issue'})]});
+  const result=plain(await h.run());
+  assert.equal(result.snapshotStatus,'AVAILABLE');assert.equal(result.revision,3);
+  assert.equal(result.publishedAt,publishedAt);assert.equal(result.placements.length,3);
+  assert.equal(result.placements[0].publishedPageNo,2);assert.equal(result.placements[0].evidence,'SNAPSHOT_MATCH');
+  assert.equal(result.placements[0].duplicateAssignment,true);assert.equal(result.placements[2].duplicateAssignment,false);
+  assert.equal(result.placements[0].creativeVerified,false);
+  assert.deepEqual(result.measurement,{status:'NOT_MEASURED',impressions:null,clicks:null,ctr:null});
+  assert.doesNotMatch(JSON.stringify(result),/SECRET|agreedRate|foreign|other-issue|Approved body/);
+  assert.ok(h.calls.every(x=>x.method==='GET'&&x.table!=='voy_pages'&&x.table!=='voy_interactions'));
+  assert.ok(h.calls.filter(x=>x.table!=='organizations').every(x=>x.query.organization_id==='eq.org-public'&&x.query.issue_id==='eq.issue-public'));
+});
+test('placement report separates unpublished, missing, invalid and mismatched evidence',async()=>{
+  const invalid=publication();invalid.payload.pages[0].pageNo=2;
+  const regular=publication();regular.payload.pages.push({...regular.payload.pages[0],pageId:'ad-page',pageNo:2});
+  const moved=publication();moved.payload.pages.push({...moved.payload.pages[0],pageId:'another-page',pageNo:2},{...moved.payload.pages[0],pageId:'ad-page',pageNo:3,template:'advertisement'});
+  for(const [options,expected] of [
+    [{issues:[gate('issue-public',{publish_status:'DRAFT'})]},'ISSUE_NOT_PUBLISHED'],
+    [{issues:[gate('issue-public',{publish_status:'ARCHIVED'})]},'ISSUE_ARCHIVED'],
+    [{publications:[]},'SNAPSHOT_UNAVAILABLE'],[{snapshotError:true},'SNAPSHOT_UNAVAILABLE'],
+    [{publications:[invalid]},'SNAPSHOT_UNAVAILABLE'],
+    [{publications:[publication()]},'PAGE_NOT_PUBLISHED'],
+    [{publications:[regular]},'NOT_ADVERTISEMENT'],[{publications:[moved]},'PLACEMENT_MISMATCH'],
+    [{campaigns:[reportPlan({pageId:''})]},'UNASSIGNED']
+  ]){
+    const result=await reportHarness(options).run();assert.equal(result.placements[0].evidence,expected);
+    assert.equal(result.measurement.impressions,null);
+  }
+});
+test('placement report requires staff access and a tenant-owned issue and fails on incomplete campaign results',async()=>{
+  const denied=reportHarness({session:{allowedApps:[]}});await assert.rejects(denied.run(),/VOY_EDITOR_ACCESS_DENIED/);assert.equal(denied.calls.length,0);
+  const foreign=reportHarness({issues:[gate('issue-public',{organization_id:'other'})]});await assert.rejects(foreign.run(),/VOY_AD_INVALID_ISSUE/);
+  await assert.rejects(reportHarness({campaigns:Array.from({length:501},()=>reportPlan())}).run(),/VOY_AD_REPORT_UNAVAILABLE/);
+  const ambiguous=await reportHarness({organizations:[organization,{id:'other',is_active:true}]}).run();assert.equal(ambiguous.snapshotStatus,'UNAVAILABLE');
+});
+test('advertising report uses a SiteMember facade and is not publicly exported',async()=>{
+  const facade=await read('src/backend/SKANDI_CORE/publicContent.web.js');
+  const publicFacade=await read('src/backend/SKANDI_CORE/voyMagazine.web.js');
+  assert.match(facade,/export const getVoyAdvertisingReport = webMethod\(\s*Permissions\.SiteMember/);
+  assert.doesNotMatch(publicFacade,/getVoyAdvertisingReport|getVoyPlacementSnapshotCore/);
 });

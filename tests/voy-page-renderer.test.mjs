@@ -282,3 +282,57 @@ test('Media Control facing-page proof joins the current unsaved page with its ma
   assert.match(d.getElementById('voySpreadStatus').textContent,/same HTTPS panoramic hero image/);
   assert.deepEqual(errors,[]);
 });
+
+
+test('Media Control advertising planning saves a stable campaign ID only on backend confirmation and keeps failures editable',async t=>{
+  const {w,d,sent,errors}=editor(t,[{...fixture('advertisement'),pageNo:2}]);
+  d.querySelector('[data-module="marketing"]').click();d.querySelector('[data-panel="campaign"]').click();d.querySelector('[data-action="open-ad-campaigns"]').click();
+  const field=(id,value)=>{const node=d.getElementById(id);node.value=value;node.dispatchEvent(new w.Event('change',{bubbles:true}))};
+  field('adCampaignName','Synthetic plan');field('adAdvertiserName','Synthetic advertiser');
+  field('adIssueId','test-issue');field('adPageId','page-advertisement');field('adStartDate','2027-01-01');field('adEndDate','2027-02-01');field('adStatus','REVIEW');
+  const save=()=>d.querySelector('[data-action="save-ad-campaign"]').click();
+  const messages=()=>sent.filter(x=>x.type==='VOY_ADMIN_SAVE_CAMPAIGN');
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  save();save();assert.equal(messages().length,1);
+  const first=messages()[0];assert.equal(first.payload.campaign.pageId,'page-advertisement');assert.equal(first.payload.campaign.scope,'VOY_ADVERTISING');
+  assert.equal(d.querySelectorAll('[data-edit-ad-campaign]').length,0);
+  assert.equal(d.getElementById('campName'),null,'Separate campaign views prevent one save from discarding the other form');
+  receive('VOY_ADMIN_SAVED',{ok:true,requestId:'unrelated',entity:{entityType:'campaign',campaignId:'unrelated'}});
+  assert.equal(d.querySelector('[data-action="save-ad-campaign"]').disabled,true);
+  receive('VOY_ADMIN_ERROR',{action:first.type,requestId:first.payload.requestId,message:'Synthetic save failure'});
+  assert.equal(d.getElementById('adCampaignName').value,'Synthetic plan');
+  save();assert.equal(messages().length,2);
+  const second=messages()[1];assert.equal(second.payload.campaign.campaignId,first.payload.campaign.campaignId);
+  const entity={...second.payload.campaign,entityId:second.payload.campaign.campaignId,entityType:'campaign',updatedAt:'2026-12-14T12:00:00.000Z',published:false};
+  receive('VOY_ADMIN_SAVED',{ok:true,action:second.type,requestId:second.payload.requestId,entity});
+  assert.equal(d.querySelectorAll('[data-edit-ad-campaign]').length,1);
+  d.querySelector('[data-edit-ad-campaign]').click();assert.equal(d.getElementById('adAdvertiserName').value,'Synthetic advertiser');
+  field('adCampaignName','Changed plan');save();
+  assert.equal(messages()[2].payload.campaign.campaignId,entity.campaignId);
+  assert.equal(messages()[2].payload.campaign.expectedUpdatedAt,entity.updatedAt);
+  assert.deepEqual(errors,[]);
+});
+
+
+test('placement report uses correlated requests, displays missing measurement honestly, and clears stale issue results',t=>{
+  const {w,d,sent,errors}=editor(t,[fixture('advertisement')]);
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  receive('VOY_ADMIN_BOOTSTRAP_RESULT',{issues:[{issueId:'test-issue',title:'Test issue'},{issueId:'second-issue',title:'Second issue'}],pages:[],articles:[],assets:[]});
+  d.querySelector('[data-module="marketing"]').click();d.querySelector('[data-panel="campaign"]').click();d.querySelector('[data-action="open-ad-report"]').click();
+  d.querySelector('[data-action="load-ad-report"]').click();
+  const first=sent.filter(x=>x.type==='VOY_ADVERTISING_REPORT_REQUEST').at(-1).payload;
+  assert.equal(first.issueId,'test-issue');
+  const result={ok:true,requestId:first.requestId,issueId:first.issueId,issueStatus:'PUBLISHED',snapshotStatus:'AVAILABLE',revision:3,publishedAt:'2026-12-01T00:00:00Z',placements:[{advertiserName:'Synthetic advertiser',name:'Synthetic campaign',placement:'FULL_PAGE',planningStatus:'REVIEW',publishedPageNo:2,evidence:'SNAPSHOT_MATCH',duplicateAssignment:true}],measurement:{status:'NOT_MEASURED',impressions:null,clicks:null,ctr:null}};
+  receive('VOY_ADVERTISING_REPORT_RESULT',{...result,requestId:'unrelated'});assert.equal(d.querySelector('.voy-ad-report-table'),null);
+  receive('VOY_ADVERTISING_REPORT_RESULT',result);
+  const section=d.querySelector('.voy-ad-report');assert.match(section.textContent,/Published placement matches/);assert.match(section.textContent,/Impressions: Not measured/);assert.match(section.textContent,/Review duplicate assignment/);
+  const select=d.getElementById('adReportIssueFilter');select.value='second-issue';select.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(d.querySelector('.voy-ad-report-table'),null);
+  d.querySelector('[data-action="load-ad-report"]').click();
+  const second=sent.filter(x=>x.type==='VOY_ADVERTISING_REPORT_REQUEST').at(-1).payload;
+  receive('VOY_ADVERTISING_REPORT_RESULT',result);assert.equal(d.querySelector('.voy-ad-report-table'),null);
+  receive('VOY_ADMIN_ERROR',{action:'VOY_ADVERTISING_REPORT_REQUEST',requestId:second.requestId,message:'Synthetic report failure'});
+  assert.match(d.getElementById('adReportStatus').textContent,/Synthetic report failure/);
+  assert.equal(d.querySelector('[data-action="load-ad-report"]').disabled,false);
+  assert.deepEqual(errors,[]);
+});
