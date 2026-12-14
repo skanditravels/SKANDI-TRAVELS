@@ -13,7 +13,7 @@ const source=await readFile(new URL('../skandi-embeds/voy/voy-page-renderer.js',
 const context=vm.createContext({window:{},URL});
 vm.runInContext(source,context);
 const renderer=context.window.SKANDI_VOY_RENDERER;
-const ids=['cover','contents','brand-feature','offers','section-opener','feature','destination-grid','nightlife','experiences','travel-well','airline-guide','airline-profile','onboard-guide','airport-guide','route-map','transfer-promise','signature-collection','back-cover','advertisement','photo-essay','interview','culinary','itinerary'];
+const ids=['cover','contents','brand-feature','offers','section-opener','feature','destination-grid','nightlife','experiences','travel-well','airline-guide','airline-profile','onboard-guide','airport-guide','route-map','transfer-promise','signature-collection','back-cover','advertisement','photo-essay','interview','culinary','itinerary','spread-left','spread-right'];
 const fixture=(template='feature')=>({
   issueId:'test-issue',pageId:`page-${template}`,pageNo:1,template,status:'DRAFT',title:'Authored title',
   kicker:'Authored kicker',deck:'Authored standfirst',body:'PAGE_BODY_SENTINEL\nSecond authored line',
@@ -24,7 +24,7 @@ const fixture=(template='feature')=>({
   headingFont:'Playfair Display',bodyFont:'Inter',blocks:[{title:'Authored item',subtitle:'BLOCK_SUBTITLE_SENTINEL',body:'BLOCK_BODY_SENTINEL',booking:'Authored booking details',caption:'Authored caption',customNote:'UNMODELED_BLOCK_FIELD',imageUrl:'https://example.test/item.png'}]
 });
 
-test('the shared renderer retains the 18 existing IDs and adds five editorial templates',()=>{
+test('the shared renderer retains the 18 existing IDs and adds seven editorial templates including paired spreads',()=>{
   assert.deepEqual(Array.from(renderer.templateIds),ids);
 });
 for(const template of ids)test(`${template}: page and full text retain body, item subtitle/body, imagery and CTA`,()=>{
@@ -167,7 +167,7 @@ function editor(t,pages){
   d.querySelector('[data-module="voy"]').click();d.querySelector('[data-panel="builder"]').click();
   return{w,d,sent,errors};
 }
-test('Media Control preview and print render the same 23 authored layouts as the public renderer',t=>{
+test('Media Control preview and print render the same 25 authored layouts as the public renderer',t=>{
   const {w,d,errors}=editor(t,ids.map((id,index)=>({...fixture(id),pageNo:index+1})));
   w.print=()=>{};
   for(const template of ids){
@@ -241,5 +241,44 @@ test('advertisement disclosures are explicit in magazine, article, preview and p
   assert.equal(d.querySelector('#voyPagePreview .voyp-ad-disclosure').textContent,'Advertisement');
   d.querySelector('[data-action="print-page"]').click();
   assert.equal(d.querySelector('#voy-print-root .voyp-ad-disclosure').textContent,'Advertisement');
+  assert.deepEqual(errors,[]);
+});
+
+
+test('facing-page validation requires an even left page, matching right page and a shared panoramic hero',()=>{
+  const left={...fixture('spread-left'),pageNo:2,imageFit:'cover',imagePosition:'center center'};
+  const right={...fixture('spread-right'),pageNo:3,imageFit:'cover',imagePosition:'center center'};
+  const pages=[left,right];
+  for(const page of pages){
+    const result=renderer.validateSpread(page,pages);
+    assert.equal(result.valid,true);
+    assert.deepEqual(Array.from(result.pages,row=>row.template),['spread-left','spread-right']);
+    const markup=renderer.renderPage(page,{});
+    assert(new JSDOM(markup).window.document.querySelector('.voyp-overlay'));
+  }
+  assert.equal(renderer.validateSpread(left,[left]).valid,false);
+  assert.equal(renderer.validateSpread({...left,pageNo:3},pages).valid,false);
+  assert.equal(renderer.validateSpread({...left,imageUrl:'https://example.test/other.jpg'},pages).valid,false);
+  assert.equal(renderer.validateSpread({...left,imageFit:'contain'},pages).valid,false);
+  assert.equal(renderer.validateSpread({...left,imagePosition:'left top'},pages).valid,false);
+  assert.equal(renderer.validateSpread(left,[left,{...right,issueId:'other-issue'}]).valid,false);
+  assert.equal(renderer.validateSpread(fixture('feature'),pages),null);
+});
+
+test('Media Control facing-page proof joins the current unsaved page with its matching issue page',async t=>{
+  const left={...fixture('spread-left'),pageNo:2,imageFit:'cover',imagePosition:'center center',title:'Left authored title'};
+  const right={...fixture('spread-right'),pageNo:3,imageFit:'cover',imagePosition:'center center',title:'Right authored title'};
+  const {w,d,errors}=editor(t,[left,right]);d.querySelector('[data-edit-page="page-spread-left"]').click();
+  await new Promise(resolve=>w.requestAnimationFrame(resolve));
+  assert.equal(d.getElementById('voySpreadPreviewDetails').hidden,false);
+  assert.deepEqual(Array.from(d.querySelectorAll('#voySpreadPreview [data-voy-template]'),node=>node.dataset.voyTemplate),['spread-left','spread-right']);
+  const title=d.getElementById('pageTitle');title.value='Unsaved left page';title.dispatchEvent(new w.Event('input',{bubbles:true}));
+  await new Promise(resolve=>w.requestAnimationFrame(resolve));
+  assert.match(d.getElementById('voySpreadPreview').textContent,/Unsaved left page/);
+  assert.match(d.getElementById('voySpreadPreview').textContent,/Right authored title/);
+  const position=d.getElementById('pageImagePosition');position.value='left top';position.dispatchEvent(new w.Event('input',{bubbles:true}));
+  await new Promise(resolve=>w.requestAnimationFrame(resolve));
+  assert.equal(d.getElementById('voySpreadPreview').hidden,true);
+  assert.match(d.getElementById('voySpreadStatus').textContent,/same HTTPS panoramic hero image/);
   assert.deepEqual(errors,[]);
 });
