@@ -3335,6 +3335,8 @@
         "VOY_PUBLIC_PREVIEW_REQUEST",
         "VOY_QUALITY_LAB_REQUEST",
         "VOY_QUALITY_LAB_RESULT",
+        "VOY_RECOVER_REVISION_REQUEST",
+        "VOY_RECOVER_REVISION_RESULT",
         "VOY_REVISION_HISTORY_REQUEST",
         "VOY_REVISION_HISTORY_RESULT",
         "VOY_REVISION_UNAVAILABLE",
@@ -3348,8 +3350,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "386f23adf8b3260fc50fc1388343118f77519782c218278668136305791d93f7",
-      "bytes": 725023
+      "sha256": "c6c7ba45869695e01ecc60d0e326a83fea0ce165692b8bff5c0e799c7578cc28",
+      "bytes": 733170
     },
     {
       "key": "storeControl",
