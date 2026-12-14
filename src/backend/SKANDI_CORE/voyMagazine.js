@@ -18,7 +18,8 @@ const PAGE_TEMPLATES = new Set([
   "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
   "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
   "airline-profile", "onboard-guide", "airport-guide", "route-map",
-  "transfer-promise", "signature-collection", "back-cover"
+  "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary"
 ]);
 const PAGE_TEXT_FIELDS = [
   "category", "kicker", "title", "deck", "body", "imageCredit", "imageFit", "imagePosition",
