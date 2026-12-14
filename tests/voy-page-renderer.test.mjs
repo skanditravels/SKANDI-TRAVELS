@@ -542,3 +542,73 @@ test('localization blocks unsaved builder changes and missing page numbers',t=>{
   assert.equal(d.querySelector('[data-action="translate-package"]').disabled,true);
   assert.equal(d.getElementById('voyLocalizationJson'),null);assert.equal(sent.filter(message=>message.type==='VOY_TRANSLATION_PACKAGE_REQUEST').length,0);assert.deepEqual(errors,[]);
 });
+
+function localReviewFixture(t){
+  const stamp='2026-12-14T12:00:00.000Z';
+  const issue={issueId:'test-issue',title:'Test issue',edition:'Winter edition',publishStatus:'DRAFT',revision:1,updatedAt:stamp};
+  const page={...fixture('feature'),revision:2,updatedAt:stamp};
+  const e=editor(t,[page]),{w,d}=e;
+  const receive=(pages=[page],issues=[issue])=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type:'VOY_ADMIN_BOOTSTRAP_RESULT',payload:{issues,pages,articles:[],assets:[]}}}));
+  receive();d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="quality"]').click();
+  const click=action=>d.querySelector('[data-action="'+action+'"]').click();
+  const input=(id,value)=>{const field=d.getElementById(id);field.value=value;field.dispatchEvent(new w.Event('input',{bubbles:true}))};
+  for(const [id,value] of [['voyLocaleSource','EN'],['voyLocaleTarget','SV']]){const el=d.getElementById(id);el.value=value;el.dispatchEvent(new w.Event('change',{bubbles:true}))}
+  click('translate-package');
+  const source=JSON.parse(d.getElementById('voyLocalizationJson').value);
+  const importJson=value=>{input('voyLocalizationImport',typeof value==='string'?value:JSON.stringify(value));click('import-localization')};
+  const reviewJson=()=>{click('select-localization-review');return JSON.parse(d.getElementById('voyLocalizationReviewJson').value)};
+  return {...e,issue,page,source,receive,click,input,importJson,reviewJson};
+}
+
+test('localization imports only exact saved source units, resets imported review, edits and exports local review without writing records',t=>{
+  const {w,d,sent,errors,source,click,input,importJson,reviewJson}=localReviewFixture(t);
+  const incoming=JSON.parse(JSON.stringify(source));incoming.status='LOCAL_REVIEW_COMPLETE';
+  for(const unit of incoming.units){unit.translation='Svensk text '+unit.path;unit.reviewStatus='REVIEWED_LOCALLY'}
+  incoming.units.reverse();const before=sent.length;importJson(incoming);
+  assert.match(d.getElementById('voyLocalizationStatus').textContent,/All review markings are pending/);
+  let result=reviewJson();assert.equal(result.status,'LOCAL_REVIEW_IN_PROGRESS');assert(result.units.every(unit=>unit.reviewStatus==='PENDING'));assert.equal(result.units[0].path,source.units[0].path);
+  click('localization-review-unit');assert.equal(reviewJson().units[0].reviewStatus,'REVIEWED_LOCALLY');
+  input('voyLocalizationTranslation','Ändrad text <img src=x onerror=alert(1)>');
+  result=reviewJson();assert.equal(result.units[0].reviewStatus,'PENDING');assert.match(result.units[0].translation,/Ändrad text/);assert.equal(d.querySelector('.voy-local-review img'),null);
+  for(let i=0;i<source.units.length;i++){click('localization-review-unit');if(i<source.units.length-1)click('localization-next')}
+  result=reviewJson();assert.equal(result.status,'LOCAL_REVIEW_COMPLETE');assert(result.units.every(unit=>unit.reviewStatus==='REVIEWED_LOCALLY'));
+  let downloaded;w.URL.createObjectURL=blob=>{downloaded=blob;return 'blob:review'};w.URL.revokeObjectURL=()=>{};w.HTMLAnchorElement.prototype.click=()=>{};
+  click('download-localization-review');assert(downloaded);assert.match(d.getElementById('voyLocalizationStatus').textContent,/Download requested/);
+  assert.equal(JSON.parse(d.getElementById('voyLocalizationJson').value).units[0].translation,'');
+  assert.equal(sent.slice(before).filter(message=>/SAVE|PUBLISH|TRANSLATION_PACKAGE/.test(message.type)).length,0);
+  assert.doesNotMatch(w.localStorage.getItem('SKANDI_MEDIA_CONTROL_UI_V1')||'',/Ändrad text|Svensk text/);assert.deepEqual(errors,[]);
+});
+
+test('localization rejects tampered, duplicate, stale and malformed worksheets without replacing existing target text',t=>{
+  const {d,errors,source,input,importJson,reviewJson}=localReviewFixture(t);
+  input('voyLocalizationTranslation','Keep this translation');
+  const cases=[
+    value=>{value.units[0].sourceText='Different text'},
+    value=>{value.units[0].translation={html:'bad'}},
+    value=>{value.units[0].reviewStatus='APPROVED'},
+    value=>{value.units[1]=value.units[0]},
+    value=>{value.units.pop()},
+    value=>{value.issueRevision+=1},
+    value=>{value.targetLanguage='FI'},
+    value=>{value.extra='unexpected'},
+    value=>{value.status='STALE_SOURCE'}
+  ];
+  for(const tamper of cases){const incoming=JSON.parse(JSON.stringify(source));tamper(incoming);importJson(incoming);assert.equal(reviewJson().units[0].translation,'Keep this translation');assert.notEqual(d.getElementById('voyLocalizationImport').value,'')}
+  importJson('{invalid');assert.match(d.getElementById('voyLocalizationStatus').textContent,/Invalid worksheet JSON/);assert.equal(reviewJson().units[0].translation,'Keep this translation');assert.deepEqual(errors,[]);
+});
+
+test('a saved version change invalidates local review and retains stale recovery text without enabling publication or import',t=>{
+  const {d,errors,page,receive,click,input,source,importJson}=localReviewFixture(t);
+  input('voyLocalizationTranslation','Retain this unfinished translation');click('localization-review-unit');
+  receive([{...page,revision:page.revision+1,updatedAt:'2026-12-14T12:02:00.000Z'}]);
+  assert.equal(d.getElementById('voyLocalizationJson'),null);assert.equal(d.querySelector('[data-action="download-localization-review"]'),null);assert.equal(d.querySelector('[data-action="import-localization"]'),null);
+  const recovery=JSON.parse(d.getElementById('voyLocalizationRecovery').value);assert.equal(recovery.status,'STALE_SOURCE');assert.equal(recovery.units[0].translation,'Retain this unfinished translation');
+  click('translate-package');importJson(source);assert.match(d.getElementById('voyLocalizationStatus').textContent,/does not match|modified/);assert.deepEqual(errors,[]);
+});
+
+test('localization requires saved issue and page version stamps, and preserves work when replacement is cancelled',t=>{
+  const {w,d,page,receive,click,input,reviewJson,issue,errors}=localReviewFixture(t);
+  input('voyLocalizationTranslation','Keep text');w.confirm=()=>false;click('translate-package');assert.equal(reviewJson().units[0].translation,'Keep text');
+  const target=d.getElementById('voyLocaleTarget');target.value='FI';target.dispatchEvent(new w.Event('change',{bubbles:true}));assert.equal(target.value,'SV');assert.equal(reviewJson().units[0].translation,'Keep text');
+  w.confirm=()=>true;receive([{...page,updatedAt:undefined}],[issue]);click('translate-package');assert.match(d.getElementById('voyLocalizationStatus').textContent,/version stamps/);assert.equal(d.getElementById('voyLocalizationJson'),null);assert(d.getElementById('voyLocalizationRecovery'));assert.deepEqual(errors,[]);
+});
