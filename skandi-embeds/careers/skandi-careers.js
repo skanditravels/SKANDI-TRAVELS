@@ -24,6 +24,7 @@ const state={
   signatureContext:null,
   pendingUploadRequest:"",
   pendingApply:false,
+  pendingRequestedFile:null,
   uploadFiles:new Map()
 };
 
@@ -372,6 +373,7 @@ function portalLoggedOut(){
   state.sessionToken="";
   state.portalData=null;
   state.pendingApply=false;
+  state.pendingRequestedFile=null;
   state.packet=null;
   state.docs=[];
   state.currentDoc=null;
@@ -450,7 +452,13 @@ function openDocument(index){
   const doc=state.currentDoc;
   if(!doc)return;
   $("viewerTitle").textContent=doc.title||"Applicant document";
-  $("viewerStatus").textContent=doc.documentType||doc.status||"Review before signing";
+  $("viewerStatus").textContent=doc.status||doc.documentType||"Review before signing";
+  const uploadMode=doc.action==="UPLOAD";
+  $("documentSignCard").classList.toggle("hidden",uploadMode);
+  $("documentUploadCard").classList.toggle("hidden",!uploadMode);
+  $("requestedFile").value="";
+  $("requestedFileBtn").disabled=!["REQUESTED","REJECTED"].includes(String(doc.status||"").toUpperCase());
+  setStatus("requestedFileStatus",$("requestedFileBtn").disabled?"Document already submitted or reviewed.":"", "");
   const url=safeUrl(doc.fileUrl);
   if(url){
     $("pdfViewer").classList.remove("hidden");
@@ -486,7 +494,7 @@ function collectDocumentExecution(){
 }
 function submitDocument(){
   const payload=collectDocumentExecution();
-  if(!state.currentDoc){setStatus("documentSubmitStatus","Select an assigned document first.","error");return}
+  if(!state.currentDoc||state.currentDoc.action==="UPLOAD"){setStatus("documentSubmitStatus","Select an assigned document for signing.","error");return}
   if(!payload.firstName||!payload.lastName||!payload.email){setStatus("documentSubmitStatus","Complete the identity fields.","error");return}
   if(!payload.electronicConsent){setStatus("documentSubmitStatus","Electronic consent is required.","error");return}
   if(!payload.signatureName){setStatus("documentSubmitStatus","Typed legal signature is required.","error");return}
@@ -590,6 +598,14 @@ $("loadDocumentBtn").onclick=loadDirectPacket;
 $("documentSupportBtn").onclick=()=>post("DOCUMENT_SUPPORT_REQUEST",{email:$("inviteEmail").value.trim()});
 $("clearSignatureBtn").onclick=resetSignature;
 $("submitDocumentBtn").onclick=submitDocument;
+$("requestedFileBtn").onclick=()=>{
+  if(!state.sessionToken||!state.currentDoc||!state.packet){toast("Sign in and open the document request.",true);return;}
+  const file=$("requestedFile").files?.[0];
+  if(!file){setStatus("requestedFileStatus","Choose a document file.","error");return;}
+  state.pendingRequestedFile={file,packetId:state.packet.packetId,documentId:state.currentDoc.documentId};
+  showLoading(true,"Preparing upload","Creating a private upload link.");
+  post("DOCUMENT_UPLOAD_PREPARE",{sessionToken:state.sessionToken,packetId:state.packet.packetId,documentId:state.currentDoc.documentId,file:{fileName:file.name,mimeType:file.type,sizeBytes:file.size}});
+};
 
 /* ---------- parent responses ---------- */
 window.addEventListener("message",event=>{
@@ -674,6 +690,25 @@ window.addEventListener("message",event=>{
     return;
   }
 
+  if(message.type==="DOCUMENT_UPLOAD_READY"){
+    const pending=state.pendingRequestedFile;
+    if(!pending||pending.packetId!==payload.packetId||pending.documentId!==payload.documentId||!state.sessionToken)return;
+    (async()=>{try{
+      const response=await fetch(payload.signedUrl,{method:"PUT",headers:{"Content-Type":payload.contentType||pending.file.type||"application/octet-stream"},body:pending.file});
+      if(!response.ok)throw new Error("Secure upload failed.");
+      post("DOCUMENT_UPLOAD_COMPLETE",{sessionToken:state.sessionToken,packetId:pending.packetId,documentId:pending.documentId,uploadId:payload.uploadId});
+    }catch(error){showLoading(false);setStatus("requestedFileStatus",error.message||"Upload failed.","error");}})();
+    return;
+  }
+  if(message.type==="DOCUMENT_UPLOAD_RESULT"){
+    state.pendingRequestedFile=null;
+    showLoading(false);
+    if(state.currentDoc&&state.currentDoc.documentId===payload.documentId)state.currentDoc.status=payload.status;
+    $("requestedFileBtn").disabled=true;
+    setStatus("requestedFileStatus",payload.message||"Document submitted.","ok");
+    toast(payload.message||"Document submitted.");
+    return;
+  }
   if(message.type==="DOCUMENT_EXECUTION_RESULT"){
     showLoading(false);
     setStatus("documentSubmitStatus",payload.message||"Document decision recorded.",payload.ok===false?"error":"ok");
