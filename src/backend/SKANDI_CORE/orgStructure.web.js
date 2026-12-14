@@ -5,6 +5,7 @@
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
   completeRecruitingOnboardingCore,
+  issueRecruitingOfferCore,
   prepareRecruitingOnboardingCore,
   createEmployeeCore,
   createRecruitingDocumentPacketCore,
@@ -155,6 +156,7 @@ export const saveRecruitingVetting = webMethod(Permissions.SiteMember, async (pa
   return saveRecruitingVettingCore(input(payload));
 });
 
+export const issueRecruitingOffer = webMethod(Permissions.SiteMember, async payload=>issueRecruitingOfferCore(input(payload)));
 export const prepareRecruitingOnboarding = webMethod(Permissions.SiteMember, async (payload) => prepareRecruitingOnboardingCore(input(payload)));
 export const completeRecruitingOnboarding = webMethod(Permissions.SiteMember, async (payload) => {
   return completeRecruitingOnboardingCore(input(payload));
