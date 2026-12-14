@@ -6,7 +6,7 @@ import { local } from "wix-storage-frontend";
 import { createStaffActivitySession } from "public/riaintraSession.js";
 import { getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import {
-  getVoyAdminBootstrap, getVoyAdvertisingReport, getVoyRevisionHistory, saveVoyIssue, saveVoyIssuePackage, saveVoyPage, saveVoyPages,
+  getVoyAdminBootstrap, getVoyAdvertisingReport, getVoyRevisionHistory, recoverVoyRevisionDraft, saveVoyIssue, saveVoyIssuePackage, saveVoyPage, saveVoyPages,
   reorderVoyPages, deleteVoyPage, deleteVoyIssue, publishVoyIssue, archiveVoyIssue,
   saveVoyEntity, deleteVoyEntity, listNewsroomAdminData, getNewsroomAdminBootstrap,
   saveNewsroomCategory, saveNewsroomPost, publishNewsroomPost, archiveNewsroomPost,
@@ -219,6 +219,10 @@ $w.onReady(function () {
       if (type === "VOY_OPEN_MEDIA_CONTROL") { wixLocation.to(SITE_MAP.mediaControl); return; }
 
       if (type === "NEWSROOM_ADMIN_READY" || type === "VOY_ADMIN_BOOTSTRAP") { await bootstrap(type === "VOY_ADMIN_BOOTSTRAP" && payload.reason === "manual"); return; }
+      if (type === "VOY_RECOVER_REVISION_REQUEST") {
+        await runVoy(type,()=>recoverVoyRevisionDraft({issueId:payload.issueId,revision:payload.revision,targetIssueId:payload.targetIssueId}),"VOY_RECOVER_REVISION_RESULT",String(payload.requestId||"").slice(0,180));
+        await refreshVoy();return;
+      }
       if (type === "VOY_REVISION_HISTORY_REQUEST") {
         const result = await getVoyRevisionHistory({issueId:payload.issueId,revision:payload.revision});
         if (!result || result.ok !== true) throw new Error("VOY_REVISION_UNAVAILABLE");
@@ -258,7 +262,7 @@ $w.onReady(function () {
       if (type === "VOY_ADMIN_REORDER_PAGES") { await runVoy(type, () => reorderVoyPages(payload)); await refreshVoy(); return; }
       if (type === "VOY_ADMIN_DELETE_PAGE") { await runVoy(type, () => deleteVoyPage(payload)); await refreshVoy(); return; }
       if (type === "VOY_ADMIN_DELETE_ISSUE") { await runVoy(type, () => deleteVoyIssue(payload)); await refreshVoy(); return; }
-      if (type === "VOY_ADMIN_PUBLISH_ISSUE") { await runVoy(type, () => publishVoyIssue(payload), "VOY_ADMIN_PUBLISHED"); await refreshVoy(); return; }
+      if (type === "VOY_ADMIN_PUBLISH_ISSUE") { await runVoy(type, () => publishVoyIssue(payload), "VOY_ADMIN_PUBLISHED", String(payload.requestId||"").slice(0,180)); await refreshVoy(); return; }
       if (type === "VOY_ADMIN_ARCHIVE_ISSUE") { await runVoy(type, () => archiveVoyIssue(payload), "VOY_ADMIN_ARCHIVED"); await refreshVoy(); return; }
 
       const saveMap = {
