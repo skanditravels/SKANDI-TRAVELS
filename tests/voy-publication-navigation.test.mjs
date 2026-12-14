@@ -7,7 +7,7 @@ import { resolveVoyNavigation } from '../src/public/voyNavigation.js';
 
 const read = name => fs.readFile(new URL('../' + name, import.meta.url), 'utf8');
 const coreSource = (await read('src/backend/SKANDI_CORE/voyMagazine.js')).replace(/^import .*;\n/gm, '').replace(/export /g, '');
-const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore};})', { URL });
+const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore,getVoyPlacementSnapshotCore};})', { URL });
 const plain = value => JSON.parse(JSON.stringify(value));
 const organization = { id: 'org-public', is_active: true };
 const publishedAt = '2026-12-01T12:00:00.000Z';
@@ -458,4 +458,72 @@ test('advertising updates preserve the entity type, require matching revision an
   await h.save(adPlan({expectedUpdatedAt:updatedAt,status:'ARCHIVED'}));
   const patch=h.calls.find(x=>x.method==='PATCH');assert.equal(patch.query.updated_at,'eq.'+updatedAt);assert.equal(patch.body.data.status,'ARCHIVED');assert.equal(patch.body.is_active,true);
   const conflict=adHarness({existing,conflict:true});await assert.rejects(conflict.save(adPlan({expectedUpdatedAt:updatedAt})),/VOY_AD_EDIT_CONFLICT/);
+});
+
+
+const reportFactory=vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation,getVoyPlacementSnapshotCore){'+editorialSource+';return getVoyAdvertisingReportCore;})',{URL});
+function reportPlan(overrides={}){
+  const data=adPlan(overrides);
+  return {organization_id:organization.id,entity_type:'campaign',entity_id:data.campaignId,issue_id:data.issueId,is_active:true,data};
+}
+function reportHarness(options={}){
+  const calls=[];
+  const published=publication();
+  published.payload.pages.push({...published.payload.pages[0],pageId:'ad-page',pageNo:2,template:'advertisement'});
+  const request=async input=>{
+    calls.push(plain(input));assert.equal(input.method,'GET');
+    if(input.table==='organizations')return options.organizations||[organization];
+    if(input.table==='voy_issues')return options.issues||[gate()];
+    if(input.table==='voy_publications'){
+      if(options.snapshotError)throw Error('Provider unavailable');
+      return options.publications||[published];
+    }
+    if(input.table==='voy_entities')return options.campaigns??[reportPlan()];
+    throw Error('Unexpected read '+input.table);
+  };
+  const publicApi=coreFactory(request,SITE_MAP,resolveVoyNavigation);
+  const report=reportFactory(request,async()=>{throw Error('Unexpected RPC')},{getMember:async()=>({_id:'staff-fixture'})},async()=>options.session??({isSystemAdmin:true}),resolveVoyNavigation,publicApi.getVoyPlacementSnapshotCore);
+  return {calls,run:()=>report({issueId:'issue-public'})};
+}
+test('staff placement report verifies current snapshot position without attributing creative or inventing measurement',async()=>{
+  const h=reportHarness({campaigns:[reportPlan({agreedRate:1000,internalNotes:'SECRET'}),reportPlan({campaignId:'second'}),reportPlan({campaignId:'archived',status:'ARCHIVED'}),{...reportPlan({campaignId:'foreign'}),organization_id:'foreign-org'},reportPlan({campaignId:'other',issueId:'other-issue'})]});
+  const result=plain(await h.run());
+  assert.equal(result.snapshotStatus,'AVAILABLE');assert.equal(result.revision,3);
+  assert.equal(result.publishedAt,publishedAt);assert.equal(result.placements.length,3);
+  assert.equal(result.placements[0].publishedPageNo,2);assert.equal(result.placements[0].evidence,'SNAPSHOT_MATCH');
+  assert.equal(result.placements[0].duplicateAssignment,true);assert.equal(result.placements[2].duplicateAssignment,false);
+  assert.equal(result.placements[0].creativeVerified,false);
+  assert.deepEqual(result.measurement,{status:'NOT_MEASURED',impressions:null,clicks:null,ctr:null});
+  assert.doesNotMatch(JSON.stringify(result),/SECRET|agreedRate|foreign|other-issue|Approved body/);
+  assert.ok(h.calls.every(x=>x.method==='GET'&&x.table!=='voy_pages'&&x.table!=='voy_interactions'));
+  assert.ok(h.calls.filter(x=>x.table!=='organizations').every(x=>x.query.organization_id==='eq.org-public'&&x.query.issue_id==='eq.issue-public'));
+});
+test('placement report separates unpublished, missing, invalid and mismatched evidence',async()=>{
+  const invalid=publication();invalid.payload.pages[0].pageNo=2;
+  const regular=publication();regular.payload.pages.push({...regular.payload.pages[0],pageId:'ad-page',pageNo:2});
+  const moved=publication();moved.payload.pages.push({...moved.payload.pages[0],pageId:'another-page',pageNo:2},{...moved.payload.pages[0],pageId:'ad-page',pageNo:3,template:'advertisement'});
+  for(const [options,expected] of [
+    [{issues:[gate('issue-public',{publish_status:'DRAFT'})]},'ISSUE_NOT_PUBLISHED'],
+    [{issues:[gate('issue-public',{publish_status:'ARCHIVED'})]},'ISSUE_ARCHIVED'],
+    [{publications:[]},'SNAPSHOT_UNAVAILABLE'],[{snapshotError:true},'SNAPSHOT_UNAVAILABLE'],
+    [{publications:[invalid]},'SNAPSHOT_UNAVAILABLE'],
+    [{publications:[publication()]},'PAGE_NOT_PUBLISHED'],
+    [{publications:[regular]},'NOT_ADVERTISEMENT'],[{publications:[moved]},'PLACEMENT_MISMATCH'],
+    [{campaigns:[reportPlan({pageId:''})]},'UNASSIGNED']
+  ]){
+    const result=await reportHarness(options).run();assert.equal(result.placements[0].evidence,expected);
+    assert.equal(result.measurement.impressions,null);
+  }
+});
+test('placement report requires staff access and a tenant-owned issue and fails on incomplete campaign results',async()=>{
+  const denied=reportHarness({session:{allowedApps:[]}});await assert.rejects(denied.run(),/VOY_EDITOR_ACCESS_DENIED/);assert.equal(denied.calls.length,0);
+  const foreign=reportHarness({issues:[gate('issue-public',{organization_id:'other'})]});await assert.rejects(foreign.run(),/VOY_AD_INVALID_ISSUE/);
+  await assert.rejects(reportHarness({campaigns:Array.from({length:501},()=>reportPlan())}).run(),/VOY_AD_REPORT_UNAVAILABLE/);
+  const ambiguous=await reportHarness({organizations:[organization,{id:'other',is_active:true}]}).run();assert.equal(ambiguous.snapshotStatus,'UNAVAILABLE');
+});
+test('advertising report uses a SiteMember facade and is not publicly exported',async()=>{
+  const facade=await read('src/backend/SKANDI_CORE/publicContent.web.js');
+  const publicFacade=await read('src/backend/SKANDI_CORE/voyMagazine.web.js');
+  assert.match(facade,/export const getVoyAdvertisingReport = webMethod\(\s*Permissions\.SiteMember/);
+  assert.doesNotMatch(publicFacade,/getVoyAdvertisingReport|getVoyPlacementSnapshotCore/);
 });
