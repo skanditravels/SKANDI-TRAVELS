@@ -838,19 +838,49 @@ function readinessStats(){
   return {issue,pages,articleDrafts,pageWarnings,assetWarnings,score};
 }
 function printQaData(){
-  const r=readinessStats();
-  const pages=r.pages.map(p=>{
-    const warnings=[];
-    if(!p.title)warnings.push("Missing title");
-    if(!p.deck&&!["cover","ad"].includes(String(p.template||"")))warnings.push("Missing deck/standfirst");
-    if(!p.imageUrl&&!["ad","catalogue"].includes(String(p.template||"")))warnings.push("Missing hero image");
-    if(p.imageUrl&&!p.imageCredit)warnings.push("Missing image credit");
-    if(String(p.body||"").length<180&&!["cover","ad"].includes(String(p.template||"")))warnings.push("Body may be too short for print");
-    if(!p.status||String(p.status).toUpperCase()==="DRAFT")warnings.push("Not approved");
-    const spread=window.SKANDI_VOY_RENDERER?.validateSpread(p,r.pages);if(spread&&!spread.valid)warnings.push(spread.message);
-    return {pageId:p.pageId||p._id,pageNo:p.pageNo,title:p.title,template:p.template,status:p.status||"DRAFT",warnings};
+  const issue=currentIssue(),rows=issuePages(),renderer=window.SKANDI_VOY_RENDERER;
+  const issueErrors=[],issueWarnings=[],numbers=new Map(),ids=new Map();
+  if(!state.voyLoaded||!issue)issueErrors.push("Select a loaded issue.");
+  else if(!rows.length)issueErrors.push("No saved pages in this issue.");
+  if(issue?.publishStatus==="ARCHIVED")issueErrors.push("The issue is archived.");
+  if(rows.length>500)issueErrors.push("Issue exceeds the 500-page limit.");
+  if(builderDraft||dirtyPanels.has("builder")||builderSavePending())issueErrors.push("Unsaved or pending page changes exist. Save or discard them before issue publication or printing.");
+  if([...pendingActions.values()].some(item=>["VOY_ADMIN_SAVE_PAGES","VOY_ADMIN_SAVE_ISSUE_PACKAGE"].includes(item.type)))issueErrors.push("A batch page save is pending confirmation.");
+  if(!renderer)issueErrors.push("Shared page validator is unavailable.");
+  for(const page of rows){const n=Number(page.pageNo),id=page.pageId||page._id||"";numbers.set(n,(numbers.get(n)||0)+1);ids.set(id,(ids.get(id)||0)+1)}
+  if(rows.length&&Array.from({length:Math.min(rows.length,500)},(_,index)=>index+1).some(n=>!numbers.has(n)))issueErrors.push("Page numbering must be consecutive from 1.");
+  const hasText=value=>typeof value==="string"&&Boolean(value.trim());
+  const pages=rows.map(page=>{
+    const errors=[],warnings=[],number=Number(page.pageNo),id=page.pageId||page._id||"";
+    if(!Number.isInteger(number)||number<1||number>500)errors.push("Invalid page number.");
+    if(numbers.get(number)>1)errors.push("Duplicate page number.");
+    if(!id||ids.get(id)>1)errors.push("Missing or duplicate page ID.");
+    if(!["APPROVED","PUBLISHED"].includes(page.status))errors.push("Page requires editorial approval.");
+    if(renderer){
+      const check=renderer.validatePage(page);errors.push(...check.errors);warnings.push(...check.warnings);
+      const spread=renderer.validateSpread(page,rows);if(spread&&!spread.valid)errors.push(spread.message);
+    }
+    if(!hasText(page.title))errors.push("Missing title.");
+    if(!renderer?.templateIds.includes(page.template))errors.push("Unsupported or missing template.");
+    if(Boolean(hasText(page.ctaLabel))!==Boolean(hasText(page.ctaPath)))errors.push("Supply both the page CTA label and path or clear both.");
+    if((page.imageUrl||page.secondaryImageUrl)&&!hasText(page.imageCredit))warnings.push("Page image credit not recorded.");
+    let blocks=page.blocks;
+    if(typeof blocks==="string"){try{blocks=JSON.parse(blocks)}catch(_){blocks=null}}
+    if(!Array.isArray(blocks)||blocks.length>100||blocks.some(block=>!block||typeof block!=="object"||Array.isArray(block)))errors.push("Structured items must contain up to 100 objects.");
+    else blocks.forEach((block,index)=>{
+      for(const field of ["targetPage","target_page","pageTarget","page","pageNo"]){
+        const value=block[field];
+        if(value==null||typeof value==="string"&&!value.trim())continue;
+        if(!["number","string"].includes(typeof value)||!Number.isInteger(Number(value))||Number(value)<1||Number(value)>rows.length||numbers.get(Number(value))!==1)errors.push("Item "+(index+1)+": target page is missing or invalid.");
+      }
+      if((block.imageUrl||block.secondaryImageUrl||block.logoUrl)&&!hasText(block.imageCredit)&&!hasText(block.credit))warnings.push("Item "+(index+1)+": image credit not recorded.");
+    });
+    return {pageId:id,pageNo:page.pageNo,title:page.title,template:page.template,status:page.status||"DRAFT",errors:[...new Set(errors)],warnings:[...new Set(warnings)]};
   });
-  return {issueId:currentIssueId(),generatedAt:new Date().toISOString(),readinessScore:r.score,pageWarnings:r.pageWarnings,assetWarnings:r.assetWarnings,articleDrafts:r.articleDrafts,pages};
+  if(rows.length&&rows[0].template!=="cover")issueWarnings.push("First page is not a cover template. Review the editorial flatplan.");
+  const blockers=issueErrors.length+pages.reduce((sum,page)=>sum+page.errors.length,0);
+  const notes=issueWarnings.length+pages.reduce((sum,page)=>sum+page.warnings.length,0);
+  return {issueId:currentIssueId(),issueTitle:issue?.title||"",generatedAt:new Date().toISOString(),blockers,notes,issueErrors,issueWarnings,pages};
 }
 function qualityChecklist(){
   const page=currentPage()||{},article=currentArticle()||{},title=String(page.title||article.title||"").trim(),body=String(page.body||article.body||"").trim();
@@ -904,6 +934,7 @@ function renderQualityLab(){
    <div class="voy-tool-card"><b>Fact review</b><div class="help">Use a source-review checklist for destination and travel claims.</div><button class="btn" data-action="fact-check-claims">Open checklist</button></div>
    <div class="voy-tool-card"><b>Accessibility &amp; search</b><div class="help">Check the recorded title, description and image description.</div><button class="btn" data-action="accessibility-seo-check">Run checks</button></div>
    <div class="voy-tool-card"><b>Asset information</b><div class="help">Review available source, credit and license fields.</div><button class="btn" data-action="audit-asset-licenses">Review asset information</button></div>
+   <div class="voy-tool-card"><b>Issue production QA</b><div class="help">Check page order, approvals, structured content, links and facing-page pairs.</div><button class="btn primary" data-panel="printqa">Open issue QA</button></div>
    <div class="voy-tool-card"><b>Editorial checklist</b><div class="help">Review the loaded page and article information together.</div><button class="btn" data-action="run-quality-lab">Run checklist</button></div>
    <div class="voy-tool-card"><b>Translation</b><div class="help">Translation requires a configured translation service.</div><button class="btn" type="button" disabled>Unavailable</button></div>
   </div></div><div class="panel scroll"><h3>Results</h3>${qr.summary?`<div class="mc-quality-result"><b>${esc(qr.summary)}</b><p>${esc(qr.note||"")}</p><ul>${(qr.findings||[]).map(item=>`<li>${esc(item)}</li>`).join("")}</ul></div>`:'<div class="empty">Choose a check to see its results here.</div>'}</div></div>`;
@@ -950,25 +981,26 @@ function collectBrandKit(){
   };
 }
 function renderPrintQa(){
-  const qa=state.printQa||printQaData();
+  const qa=printQaData();
   $("panel-printqa").innerHTML=`
   <div class="split">
-    <div class="panel scroll"><h3>Print production QA</h3>
+    <div class="panel scroll"><h3>Issue production QA</h3><p class="help">${esc(qa.issueTitle||"No issue selected")} · Loaded issue flatplan · ${esc(qa.generatedAt)}</p>
       <div class="voy-score">
-        <div class="qa-card"><small>Readiness</small><b>${esc(qa.readinessScore||0)}%</b><span>Issue level production score.</span></div>
-        <div class="qa-card"><small>Pages</small><b>${qa.pages?.length||0}</b><span>Current active issue flatplan.</span></div>
-        <div class="qa-card"><small>Page warnings</small><b>${esc(qa.pageWarnings||0)}</b><span>Layout and content gaps.</span></div>
-        <div class="qa-card"><small>Asset warnings</small><b>${esc(qa.assetWarnings||0)}</b><span>License and credit gaps.</span></div>
+        <div class="qa-card"><small>Structural blockers</small><b>${state.voyLoaded?qa.blockers:"—"}</b><span>${qa.blockers?"Resolve before publication review.":"No blockers detected in these checks."}</span></div>
+        <div class="qa-card"><small>Pages</small><b>${qa.pages.length}</b><span>Loaded issue pages.</span></div>
+        <div class="qa-card"><small>Review notes</small><b>${qa.notes}</b><span>Editorial and asset checks.</span></div>
+        <div class="qa-card"><small>Editorial approval</small><b>${qa.pages.filter(p=>["APPROVED","PUBLISHED"].includes(p.status)).length} / ${qa.pages.length}</b><span>Recorded page statuses.</span></div>
       </div>
-      <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="run-print-qa">Run print QA</button><button class="btn" data-action="export-print">Print issue layouts</button><button class="btn" data-action="export-print-text">Print full-text review</button></div>
-      <p class="help">Use your browser’s Save as PDF option for a review copy. This does not verify press-ready color, bleed or image resolution.</p><div class="print-flatplan">${(qa.pages||[]).map(p=>`<div class="print-page-tile"><b>Page ${esc(p.pageNo||"—")} · ${esc(p.template||"feature")}</b><span>${esc(p.title||"Untitled")}</span><div style="margin-top:6px">${(p.warnings||[]).length?pill("WARN"):pill("OK")}</div><span>${esc((p.warnings||[]).join(", ")||"Ready")}</span></div>`).join("")||`<div class="empty">No pages in active issue.</div>`}</div>
+      ${qa.issueErrors.length||qa.issueWarnings.length?`<div class="voy-production-findings" role="status"><strong>Issue findings</strong><ul>${qa.issueErrors.map(item=>`<li><b>Blocker:</b> ${esc(item)}</li>`).join("")}${qa.issueWarnings.map(item=>`<li><b>Review:</b> ${esc(item)}</li>`).join("")}</ul></div>`:""}
+      <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="run-print-qa">Recheck issue</button><button class="btn" data-action="export-print">Print issue layouts</button><button class="btn" data-action="export-print-text">Print full-text review</button></div>
+      <p class="help">These checks do not establish publish approval, live delivery, factual accuracy, rights, registered route validity or press readiness. Use browser Save as PDF for a review copy only.</p>
+      <div class="print-flatplan">${qa.pages.map(p=>`<div class="print-page-tile"><b>Page ${esc(p.pageNo||"—")} · ${esc(p.template||"—")}</b><span>${esc(p.title||"Untitled")}</span><div class="news-meta">${pill(p.status)}${p.errors.length?pill("BLOCKED"):p.warnings.length?pill("REVIEW"):pill("CHECKED")}</div>${p.errors.map(item=>`<div><b>Blocker:</b> ${esc(item)}</div>`).join("")}${p.warnings.map(item=>`<div><b>Review:</b> ${esc(item)}</div>`).join("")}${!p.errors.length&&!p.warnings.length?"<span>No structural flags detected.</span>":""}${p.pageId?`<button type="button" class="btn" data-edit-page="${esc(p.pageId)}">Open page</button>`:""}</div>`).join("")||'<div class="empty">No pages in active issue.</div>'}</div>
     </div>
-    <div class="panel scroll"><h3>Production checklist</h3>
+    <div class="panel scroll"><h3>Manual production acceptance</h3>
       <div class="qa-list">
-        <div class="qa-card"><b>Bleed and safe zone</b><span>Backend renderer should check 3mm bleed, trim box, safe text area, page size and crop marks.</span></div>
-        <div class="qa-card"><b>Image quality</b><span>Check DPI, aspect crop, color profile, compression artefacts and minimum size before export.</span></div>
-        <div class="qa-card"><b>Rights and credits</b><span>Every external asset must have provider, license, creator, source URL and usage terms snapshot.</span></div>
-        <div class="qa-card"><b>Public package</b><span>Generate web issue, PDF preview, social crops, booking CTAs and downloadable public PDF.</span></div>
+        <div class="qa-card"><b>Layout and press proof</b><span>Review every rendered page for clipping, facing-page alignment, trim, bleed, safe area and color. Browser print is not a certified press file.</span></div>
+        <div class="qa-card"><b>Image quality and usage rights</b><span>Verify actual resolution, crop, creator, license and source. Recorded credits do not prove usage rights.</span></div>
+        <div class="qa-card"><b>Editorial and publication review</b><span>Verify facts, advertiser and commercial approvals, registered links and every page status. The backend performs final publication validation.</span></div>
       </div>
     </div>
   </div>`;
@@ -1252,8 +1284,8 @@ function handleAction(action){
   if(action==="translate-package"){post("VOY_TRANSLATION_PACKAGE_REQUEST",{issue:currentIssue(),pages:issuePages(),languages:arr($("qualityLangs")?.value||"sv,no,da,fi,de"),brandKit:state.brandKit});toast("Translation package requested.");return}
   if(action==="save-brand-kit"){state.brandKit=collectBrandKit();post("VOY_BRAND_KIT_SAVE",{brandKit:state.brandKit});toast("Brand kit saved locally and sent to backend.","ok");refreshAfterSave("save-brand-kit");renderAll();return}
   if(action==="run-brand-guard"){const kit=document.getElementById("brandName")?collectBrandKit():state.brandKit;post("VOY_BRAND_GUARD_REQUEST",{brandKit:kit,issue:currentIssue(),pages:issuePages(),articles:state.articles.filter(a=>String(a.issueId||a.issueRef||"")===String(currentIssueId()))});toast("Brand guard requested.");return}
-  if(action==="run-print-qa"){state.printQa=printQaData();post("VOY_PRINT_QA_REQUEST",{qa:state.printQa,issue:currentIssue(),pages:issuePages(),assets:state.assets});toast("Print QA requested.");renderPrintQa();return}
-  if(action==="prepare-print-export"){state.printQa=printQaData();post("VOY_PREPARE_PRINT_PACKAGE_REQUEST",{issue:currentIssue(),pages:issuePages(),assets:state.assets,qa:state.printQa,format:"press-ready-pdf"});toast("Press package preparation requested.");renderPrintQa();return}
+  if(action==="run-print-qa"){renderPrintQa();return}
+  if(action==="prepare-print-export"){actionError("Press-ready PDF production is not configured. Use browser review printing.");return}
   if(action==="generate-distribution-kit"){
     const kit={kitId:uid("DIST"),issueId:currentIssueId(),name:$("distName").value.trim(),market:$("distMarket").value.trim(),channel:$("distChannel").value,ctaPath:$("distCta").value.trim(),utmCampaign:$("distUtm").value.trim(),angle:$("distAngle").value.trim(),createdAt:new Date().toISOString()};
     post("VOY_DISTRIBUTION_KIT_REQUEST",{kit,issue:currentIssue(),pages:issuePages(),campaigns:marketingCampaigns(),brandKit:state.brandKit});toast("Distribution kit requested.");return}
@@ -1565,7 +1597,7 @@ window.addEventListener("message",e=>{
   if(m.type==="VOY_PR_BRIEF_RESULT"){const c=p.campaign||p.result;if(c){state.campaigns.unshift({...c,campaignId:c.campaignId||uid("CAMPAIGN")});setPanel("campaign")}return}
   if(m.type==="VOY_QUALITY_LAB_RESULT"){state.qualityResult=p.result||p;status("Quality lab result received.","ok");setPanel("quality");return}
   if(m.type==="VOY_BRAND_GUARD_RESULT"){state.brandGuardResult=p.result||p;status("Brand guard result received.","ok");setPanel("brandkit");return}
-  if(m.type==="VOY_PRINT_QA_RESULT"){state.printQa=p.result||p;status("Print QA result received.","ok");setPanel("printqa");return}
+  if(m.type==="VOY_PRINT_QA_RESULT"){if(state.activePanel==="printqa")renderPrintQa();return}
   if(m.type==="VOY_DISTRIBUTION_KIT_RESULT"){state.distributionKit=p.result||p;status("Distribution kit received.","ok");setPanel("distribution");return}
   if(m.type==="VOY_TRANSLATION_PACKAGE_RESULT"){state.translationResult=p.result||p;status("Translation package received.","ok");setPanel("quality");return}
   if(m.type==="VOY_MEDIA_ENHANCE_RESULT"){state.assets=p.assets||state.assets;status("Media enhancement result received.","ok");setPanel("assets");return}
