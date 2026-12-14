@@ -2434,8 +2434,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/ops-control/skandi-ops-control.receiver.html",
       "receiverFile": "altea-embeds/ops-control/skandi-ops-control.receiver.html",
-      "sha256": "cb26f204722f8a65dd11f672d3deedc30b6b320ea39b468bce01e1617d330275",
-      "bytes": 244689
+      "sha256": "5b858a2813bbe4d9b9b35d3490804a7ad325a46f99464646487a0efab1c18cd0",
+      "bytes": 265434
     },
     {
       "key": "eos",
