@@ -37,6 +37,84 @@ function pct(v,fallback=0){
   return clamp(n,0,100);
 }
 function issueKey(issue=state.activeIssue){return String(issue?.issueId||issue?._id||"")}
+// Browser-local, public-issue reading positions; never transmitted to the parent/provider.
+const VOY_POSITION_KEY='skandi.voy.reading-position.v1';
+const VOY_POSITION_MAX=12, VOY_POSITION_AGE=90*24*60*60*1000;
+function issueRevision(issue){
+  const value=Number(issue?.snapshotRevision||issue?.revision);
+  return Number.isSafeInteger(value)&&value>0?value:0;
+}
+function readPositions(){
+  try{
+    const rows=JSON.parse(window.localStorage.getItem(VOY_POSITION_KEY)||'[]');
+    if(!Array.isArray(rows))return [];
+    const now=Date.now();
+    return rows.filter(row=>row&&typeof row.issueId==='string'&&row.issueId.length<=180&&Number.isSafeInteger(row.revision)&&row.revision>0&&Number.isInteger(row.page)&&row.page>1&&row.page<=500&&Number.isFinite(row.updatedAt)&&row.updatedAt<=now&&now-row.updatedAt<=VOY_POSITION_AGE).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,VOY_POSITION_MAX);
+  }catch(_){return []}
+}
+function savedPosition(issue){
+  const revision=issueRevision(issue);if(!revision)return 0;
+  return readPositions().find(row=>row.issueId===issueKey(issue)&&row.revision===revision)?.page||0;
+}
+function storePositions(rows){
+  try{if(rows.length)window.localStorage.setItem(VOY_POSITION_KEY,JSON.stringify(rows.slice(0,VOY_POSITION_MAX)));else window.localStorage.removeItem(VOY_POSITION_KEY)}catch(_){}
+}
+function rememberPosition(){
+  const issue=state.activeIssue,revision=issueRevision(issue),key=issueKey(issue),page=state.currentPage+1;
+  if(!state.positionReady||!key||!revision||!state.totalPages||page>state.totalPages)return;
+  const rows=readPositions().filter(row=>row.issueId!==key);
+  if(page>1)rows.unshift({issueId:key,revision,page,updatedAt:Date.now()});
+  storePositions(rows);updateDiscovery();renderFeaturedResume();
+}
+function renderFeaturedResume(){
+  const issue=featuredIssue(),page=savedPosition(issue),button=$('featuredResumeBtn');
+  button.hidden=!issue||!page;button.textContent=page?'Continue reading · page '+page:'';
+}
+function featuredIssue(){
+  return state.issues.find(issue=>issue.featured)||[...state.issues].sort((a,b)=>(Date.parse(b.publishDate||b.publishedAt)||0)-(Date.parse(a.publishDate||a.publishedAt)||0))[0];
+}
+function renderFeatured(){
+  const issue=featuredIssue(),section=$('featuredIssue'),cover=$('featuredIssueCover'),stories=$('featuredStoryList');
+  section.hidden=!issue;cover.replaceChildren();stories.replaceChildren();$('featuredStories').hidden=true;
+  if(!issue){renderFeaturedResume();return}
+  $('featuredIssueTitle').textContent=issue.title||'VOY Magazine';
+  $('featuredIssueEdition').textContent=['Featured issue',issue.edition,fmt(issue.publishDate)].filter(Boolean).join(' · ');
+  $('featuredIssueSummary').textContent=issue.summary||issue.subtitle||'';
+  $('featuredIssueTags').innerHTML=arr(issue.destinations||issue.destinationTags).slice(0,6).map(tag=>'<span class="pill">'+esc(tag)+'</span>').join('');
+  const image=safeHttpUrl(issue.coverImageUrl||issue.imageUrl);
+  if(image){const img=document.createElement('img');img.src=image;img.alt='';img.addEventListener('error',()=>{img.remove();cover.classList.add('is-empty')},{once:true});cover.appendChild(img);cover.classList.remove('is-empty')}
+  else cover.classList.add('is-empty');
+  const entries=state.structuredPages.filter(row=>String(row.issueId||row.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no)-Number(b.pageNo||b.page_no));
+  entries.map((row,index)=>({row,index})).filter(({row})=>['feature','section-opener','destination-grid','experiences','nightlife'].includes(row.template)&&String(row.title||'').trim()).slice(0,4).forEach(({row,index})=>{
+    const button=document.createElement('button');button.type='button';button.className='voy-featured-story';button.dataset.featuredPage=String(index+1);
+    const title=document.createElement('strong');title.textContent=row.title;const label=document.createElement('span');label.textContent='Page '+(index+1);
+    button.append(title,label);button.addEventListener('click',()=>openIssueForReading(issueKey(issue),{page:index+1}).catch(readerError));stories.appendChild(button);
+  });
+  $('featuredStories').hidden=!stories.children.length;renderFeaturedResume();
+}
+function renderChapters(){
+  const select=$('chapterSelect'),items=new Map();select.replaceChildren(new Option('Choose a chapter',''));
+  state.issuePages.forEach((row,index)=>{
+    if(['cover','contents','section-opener'].includes(row.template)&&String(row.title||'').trim())items.set(index+1,row.title);
+  });
+  state.issuePages.forEach((row,index)=>{
+    if(row.template!=='contents')return;
+    state.pageElements[index]?.querySelectorAll('[data-structured-page]').forEach(link=>{
+      const page=pageNumberFromAuthored(link.getAttribute('data-structured-page')),title=link.textContent.trim();
+      if(page&&title&&!items.has(page))items.set(page,title);
+    });
+  });
+  [...items].sort((a,b)=>a[0]-b[0]).forEach(([page,title])=>select.add(new Option(title+' · '+page,String(page))));
+  $('chapterControl').hidden=!items.size;
+}
+function updateDiscovery(){
+  const total=state.totalPages,page=total?state.currentPage+1:0,progress=$('readingProgress'),select=$('chapterSelect');
+  $('readerProgress').hidden=!total;progress.max=total||1;progress.value=page;
+  $('readingProgressLabel').textContent=total?page+' / '+total:'';
+  $('restartReadingBtn').hidden=!total||(!savedPosition(state.activeIssue)&&page===1);
+  const choices=Array.from(select.options).map(option=>Number(option.value)).filter(value=>value>0&&value<=page);
+  select.value=choices.length?String(Math.max(...choices)):'';
+}
 function normalizeInteraction(raw,index=0){
   const type=String(raw.type||raw.actionType||raw.kind||"link").toLowerCase().replace(/[ _]+/g,"-");
   return {
@@ -229,14 +307,14 @@ function replaceBook(){
   $('bookMount').replaceChildren(book);return book;
 }
 function resetReader({cancel=true}={}){
-  if(cancel)cancelPdf();replaceBook();closeReaderModal();
+  state.positionReady=false;if(cancel)cancelPdf();replaceBook();closeReaderModal();
   state.pages=[];state.pageElements=[];state.issuePages=[];state.totalPages=0;state.currentPage=0;
   state.textIndex=[];state.pageInteractionCounts={};state.overflowPages=new Set();state.pdfMode=false;
   $('thumbnailRail').replaceChildren();$('articleContent').replaceChildren();$('fallbackFrame').removeAttribute('src');$('fallbackFrame').style.display='none';
   $('openPdfBtn').hidden=true;$('openPdfBtn').style.display='none';$('overflowNotice').hidden=true;
   $('bookMount').hidden=false;$('articlePanel').hidden=true;$('readingModeBtn').disabled=true;$('readerStage').classList.remove('is-article');
   $('readingModeBtn').setAttribute('aria-pressed','false');$('readingModeBtn').textContent='Read text';$('indexInfo').textContent='Choose an issue to search its pages';
-  updatePageInfo();
+  renderChapters();updatePageInfo();
 }
 function showPlaceholder(title,copy){
   $('placeholder').style.display='block';$('placeholder').querySelector('strong').textContent=title;
@@ -304,11 +382,12 @@ function visiblePageIndexes(){
   if(state.flip?.getOrientation?.()==='landscape'&&index>0&&index<total-1)return [index,index+1].filter(i=>i<total);
   return total?[index]:[];
 }
-function addThumbnail(pageNumber,title,image=''){
+function addThumbnail(pageNumber,title,image='',structured=false){
   const button=document.createElement('button');button.type='button';button.className='page-thumb';button.dataset.page=pageNumber;
   button.setAttribute('aria-label',`Page ${pageNumber}${title?': '+title:''}`);
-  if(image){const img=document.createElement('img');img.src=image;img.alt='';button.appendChild(img)}
-  else{const caption=document.createElement('span');caption.className='structured-thumb-view';caption.textContent=title||`Page ${pageNumber}`;button.appendChild(caption)}
+  if(image){const img=document.createElement('img');img.src=image;img.alt='';if(structured){img.loading='lazy';img.decoding='async';img.addEventListener('error',()=>{img.remove();button.classList.remove('image-led')},{once:true})}button.appendChild(img)}
+  if(structured||!image){const caption=document.createElement('span');caption.className='structured-thumb-view';caption.textContent=title||'Page '+pageNumber;button.appendChild(caption)}
+  if(structured){button.classList.add('structured-thumbnail');if(image)button.classList.add('image-led')}
   const number=document.createElement('span');number.className='thumb-number';number.textContent=pageNumber;button.appendChild(number);
   button.addEventListener('click',()=>goToPage(pageNumber));$('thumbnailRail').appendChild(button);
 }
@@ -317,7 +396,7 @@ function initializeFlip(book,{ratio=650/460}={}){
     try{
       const flip=new window.St.PageFlip(book,{width:460,height:Math.round(460*ratio),size:'stretch',minWidth:250,maxWidth:620,minHeight:350,maxHeight:900,drawShadow:true,flippingTime:reducedMotion?.matches?1:650,usePortrait:true,startZIndex:1,autoSize:true,maxShadowOpacity:.28,showCover:true,mobileScrollSupport:true,swipeDistance:30,clickEventForward:true,useMouseEvents:true,disableFlipByClick:true});
       state.flip=flip;flip.loadFromHTML(book.querySelectorAll(':scope > .page'));
-      flip.on('flip',event=>{state.currentPage=state.programmaticPage??clamp(Number(event.data)||0,0,Math.max(0,state.totalPages-1));if(state.mode==='article')renderCurrentArticle();updatePageInfo();scheduleOverflowCheck()});
+      flip.on('flip',event=>{if(state.flip!==flip)return;state.currentPage=state.programmaticPage??clamp(Number(event.data)||0,0,Math.max(0,state.totalPages-1));if(state.mode==='article')renderCurrentArticle();updatePageInfo();if(state.programmaticPage===null)rememberPosition();scheduleOverflowCheck()});
       flip.on('changeOrientation',()=>{updatePageInfo();scheduleOverflowCheck()});
       flip.on('changeState',event=>{if(event.data==='read')scheduleOverflowCheck()});
       return;
@@ -342,9 +421,9 @@ async function renderStructuredFlipPages(rows,loadId=state.loadId){
     const interactions=interactionForPage(pageNumber);renderInteractionLayer(element,pageNumber,interactions);
     state.pageInteractionCounts[pageNumber]=interactions.length+element.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').length;
     book.appendChild(element);state.pageElements.push(element);state.pages.push({pageNumber,pageId:page.pageId});
-    state.textIndex.push({page:pageNumber,text:pageRenderer().pageText(page)});addThumbnail(pageNumber,page.title);
+    state.textIndex.push({page:pageNumber,text:pageRenderer().pageText(page)});addThumbnail(pageNumber,page.title,safeHttpUrl(page.imageUrl)||safeHttpUrl(page.secondaryImageUrl)||(index===0?safeHttpUrl(state.activeIssue?.coverImageUrl):''),true);
   });
-  initializeFlip(book);$('readingModeBtn').disabled=false;$('indexInfo').textContent=`${rows.length} pages available to search`;
+  renderChapters();initializeFlip(book);$('readingModeBtn').disabled=false;$('indexInfo').textContent=`${rows.length} pages available to search`;
   setMode(state.mode);setBusy(false);status('');scheduleOverflowCheck();
   if(document.fonts?.ready)document.fonts.ready.then(()=>{if(loadId===state.loadId)scheduleOverflowCheck()});
 }
@@ -399,7 +478,7 @@ async function renderBootstrap(payload){
   state.issues=Array.isArray(payload.issues)?payload.issues:[];state.structuredPages=Array.isArray(payload.pages||payload.voyPages)?(payload.pages||payload.voyPages):[];
   state.categories=Array.isArray(payload.categories)?payload.categories:[];state.banners=Array.isArray(payload.banners)?payload.banners:[];state.travelCards=Array.isArray(payload.travelCards)?payload.travelCards:[];
   state.globalInteractions=parseList(payload.interactions||payload.hotspots||payload.interactiveElements);
-  renderFilters();renderIssues();renderTravelCards();renderBanners();
+  renderFilters();renderIssues();renderFeatured();renderTravelCards();renderBanners();
   const requested=String(payload.requestedIssue||previousKey||'');
   const latest=(requested?state.issues.find(issue=>issueKey(issue)===requested||String(issue.slug||'')===requested):null)||state.issues.find(issue=>issue.featured)||sortedIssues()[0];
   if(!latest){
@@ -408,7 +487,8 @@ async function renderBootstrap(payload){
     $('activeIssueTitle').textContent='VOY Magazine';$('activeIssueEdition').textContent='';$('activeIssueSummary').textContent='New editions will appear here.';$('activeIssueTags').replaceChildren();
     $('searchResults').replaceChildren();showPlaceholder('No issues published yet','Please return soon for the next edition of VOY.');setBusy(false);status('');return;
   }
-  const requestedPage=Number(payload.requestedPage)||((issueKey(latest)===previousKey)?previousPage:1);
+  const explicitPage=Number(payload.requestedPage),matchedRequest=!payload.requestedIssue||issueKey(latest)===String(payload.requestedIssue)||String(latest.slug||'')===String(payload.requestedIssue);
+  const requestedPage=matchedRequest&&Number.isInteger(explicitPage)&&explicitPage>0?explicitPage:(issueKey(latest)===previousKey?previousPage:undefined);
   const selected=await selectIssue(issueKey(latest),{page:requestedPage});
   if(selected&&payload.publicationWarnings?.[0]?.message)status(payload.publicationWarnings[0].message,'warn');
 }
@@ -430,8 +510,8 @@ function renderIssues(){
   $('issueList').innerHTML=sortedIssues().filter(matchesIssue).map(issue=>`<button type="button" class="issue" data-issue="${esc(issueKey(issue))}"><div class="issue-cover" style="${esc(imageStyle(issue.coverImageUrl||issue.imageUrl))}"><span>${esc(issue.edition||'VOY')}</span></div><div class="issue-body"><strong>${esc(issue.title)}</strong><span>${esc(issue.summary||issue.subtitle||'')}</span><div class="pill-row">${arr(issue.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join('')}</div></div></button>`).join('')||'<p class="empty-state">No published issues match these filters.</p>';
   $('issueList').querySelectorAll('[data-issue]').forEach(button=>button.addEventListener('click',()=>openIssueForReading(button.dataset.issue).catch(readerError)));
 }
-async function openIssueForReading(issueId){
-  if(await selectIssue(issueId)){$('voyReader').scrollIntoView({behavior:reducedMotion?.matches?'auto':'smooth',block:'start'});$('voyReader').focus({preventScroll:true})}
+async function openIssueForReading(issueId,options={}){
+  if(await selectIssue(issueId,options)){$('voyReader').scrollIntoView({behavior:reducedMotion?.matches?'auto':'smooth',block:'start'});$('voyReader').focus({preventScroll:true})}
 }
 function renderTravelCards(){
   const cards=state.travelCards.filter(card=>card.title&&(card.path||safeHttpUrl(card.url||card.href)));
@@ -448,7 +528,7 @@ function renderBanners(){
     host.innerHTML=`${image?`<img class="banner-image" src="${esc(image)}" alt="${esc(banner.imageAlt||'')}" loading="lazy">`:''}<div class="journey-copy"><div class="side-kicker">${esc(label)}</div><h2>${esc(banner.title)}</h2><p>${esc(banner.summary||banner.description||'')}</p>${path||url?`<button class="btn light" type="button" ${path?`data-structured-path="${esc(path)}"`:`data-structured-url="${esc(url)}"`}>${esc(banner.ctaLabel||banner.cta||'Explore')}</button>`:''}</div>`;bindStructuredActions(host);
   }
 }
-async function selectIssue(issueId,{page=1}={}){
+async function selectIssue(issueId,{page}={}){
   const issue=state.issues.find(item=>issueKey(item)===String(issueId));if(!issue)return false;
   const loadId=++state.loadId;resetReader();state.activeIssue=issue;state.activeInteractions=getIssueInteractions(issue);setBusy(true);
   $('issueSelect').value=issueKey(issue);$('issueTitle').textContent=issue.title||'VOY Magazine';
@@ -457,7 +537,7 @@ async function selectIssue(issueId,{page=1}={}){
   $('activeIssueSummary').textContent=issue.summary||issue.subtitle||'';$('activeIssueTags').innerHTML=arr(issue.categories).map(c=>`<span class="pill">${esc(c)}</span>`).join('');
   $('placeholder').style.display='none';status('Preparing your issue…');post('VOY_ISSUE_OPENED',{issueId:issueKey(issue)});
   const rows=state.structuredPages.filter(item=>String(item.issueId||item.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no||0)-Number(b.pageNo||b.page_no||0));
-  try{if(rows.length)await renderStructuredFlipPages(rows,loadId);else await loadPdf(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl,loadId);if(loadId!==state.loadId)return false;if(state.totalPages)goToPage(page);return true}catch(error){if(loadId===state.loadId){resetReader();showPlaceholder('Unable to open this issue','Choose the issue again to retry.');readerError(error)}return false}
+  try{if(rows.length)await renderStructuredFlipPages(rows,loadId);else await loadPdf(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl,loadId);if(loadId!==state.loadId)return false;if(state.totalPages){const saved=savedPosition(issue);const requested=page===undefined?(saved<=state.totalPages&&saved>0?saved:1):page;goToPage(requested,{remember:false});state.positionReady=true;updateDiscovery()}return true}catch(error){if(loadId===state.loadId){resetReader();showPlaceholder('Unable to open this issue','Choose the issue again to retry.');readerError(error)}return false}
 }
 function updatePageInfo(){
   const total=state.totalPages,index=clamp(state.currentPage||0,0,Math.max(total-1,0)),page=total?index+1:0;state.currentPage=index;
@@ -468,14 +548,14 @@ function updatePageInfo(){
   $('thumbnailRail').querySelectorAll('.page-thumb').forEach(thumb=>{const selected=Number(thumb.dataset.page)===page;thumb.classList.toggle('active',selected);if(selected)thumb.setAttribute('aria-current','page');else thumb.removeAttribute('aria-current')});
   const thumb=$('thumbnailRail').querySelector(`[data-page="${page}"]`),rail=$('thumbnailRail');
   if(thumb&&rail.clientWidth){const left=thumb.offsetLeft-rail.offsetLeft,right=left+thumb.offsetWidth;if(left<rail.scrollLeft)rail.scrollLeft=left;else if(right>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=right-rail.clientWidth}
-  updateInteractiveInfo();
+  updateInteractiveInfo();updateDiscovery();
 }
-function goToPage(value){
+function goToPage(value,{remember=true}={}){
   const raw=Number(value);if(!state.totalPages||!Number.isFinite(raw))return false;
   const index=clamp(Math.trunc(raw),1,state.totalPages)-1;state.currentPage=index;
   if(state.flip&&state.mode==='magazine'){state.programmaticPage=index;try{state.flip.turnToPage(index)}catch(_){}finally{state.currentPage=index;state.programmaticPage=null}}
   else if(!state.flip)showStaticPage();
-  if(state.mode==='article')renderCurrentArticle();updatePageInfo();scheduleOverflowCheck();return true;
+  if(state.mode==='article')renderCurrentArticle();updatePageInfo();if(remember)rememberPosition();scheduleOverflowCheck();return true;
 }
 function stepPage(direction){
   if(!state.totalPages)return;
@@ -499,6 +579,10 @@ function refreshInteractions(){
     state.pageInteractionCounts[index+1]=interactions.length+element.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').length;
   });if(state.mode==='article')renderCurrentArticle();updatePageInfo();
 }
+$('featuredReadBtn').addEventListener('click',()=>{const issue=featuredIssue();if(issue)openIssueForReading(issueKey(issue),{page:1}).catch(readerError)});
+$('featuredResumeBtn').addEventListener('click',()=>{const issue=featuredIssue();if(issue)openIssueForReading(issueKey(issue)).catch(readerError)});
+$('chapterSelect').addEventListener('change',event=>{if(event.target.value)goToPage(Number(event.target.value))});
+$('restartReadingBtn').addEventListener('click',()=>goToPage(1));
 $('searchBtn').addEventListener('click',doSearch);$('query').addEventListener('keydown',event=>{if(event.key==='Enter')doSearch()});
 ['category','destination','sort'].forEach(id=>$(id).addEventListener('change',doSearch));
 $('issueSelect').addEventListener('change',event=>selectIssue(event.target.value).catch(readerError));
