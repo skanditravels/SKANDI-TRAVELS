@@ -971,6 +971,10 @@ export async function submitCareerDocumentExecutionCore(input = {}) {
 
   const signatureName = clean(input.signatureName, 240);
   if (!signatureName) fail("CAREERS_DOCUMENT_SIGNATURE_NAME_REQUIRED", "Typed legal signature is required.");
+  if(upper(obj(auth.packet.payload).packetType,40)==="EMPLOYMENT_OFFER"){
+    const name=value=>clean(value,240).normalize("NFKC").replace(/\s+/g," ").toLowerCase();
+    if(!auth.session||input.relationship!=="Applicant"||name(signatureName)!==name([auth.candidate.first_name,auth.candidate.last_name].join(" ")))fail("CAREERS_OFFER_SIGNATURE_INVALID","Sign in as the applicant and use your legal name.",403);
+  }
 
   const decision = input.decision === "notApproved" ? "NOT_APPROVED" : "ACKNOWLEDGED";
   const signatureImageData = clean(input.signatureImageData, 2_500_000);
@@ -991,68 +995,12 @@ export async function submitCareerDocumentExecutionCore(input = {}) {
     upsert: false
   });
 
-  const acknowledgement = await insert("document_acknowledgements", {
-    title: `${document.title} — ${decision === "ACKNOWLEDGED" ? "Acknowledged" : "Not approved"}`,
-    entity_id: document.documentId,
-    member_id: auth.email,
-    status: decision,
-    body: clean(input.comment, 6000) || null,
-    file_url: storageReference(PRIVATE_BUCKET, signaturePath),
-    active: true,
-    payload: {
-      domain: "CAREERS",
-      packetId: clean(first(auth.packet.packet_id, auth.packet.id), 160),
-      candidateId: clean(auth.packet.candidate_id, 160),
-      relationship: clean(input.relationship, 120),
-      firstName: clean(input.firstName, 120),
-      lastName: clean(input.lastName, 120),
-      phone: clean(input.phone, 80),
-      electronicConsent: true,
-      signatureName,
-      executedAt,
-      source: "SKANDI_CAREERS_HUB"
-    },
-    created_at: executedAt,
-    updated_at: executedAt
-  });
-
-  const documentRows = await select("career_documents", {
-    select: "id,document_id,candidate_id,verification_status",
-    candidate_id: auth.candidateFilter,
-    limit: "100"
-  });
-
-  const targetRow = documentRows.find(row =>
-    clean(row.document_id, 180) === document.documentId ||
-    clean(row.id, 180) === document.id
-  );
-
-  if (targetRow?.id) {
-    await patch("career_documents", { id: `eq.${targetRow.id}` }, {
-      verification_status: decision,
-      updated_at: executedAt
-    });
-  }
-
-  const packetPayload = obj(auth.packet.payload);
-  const requestedIds = new Set(list(first(packetPayload.documentIds, packetPayload.document_ids), 100, 180));
-  const packetRows = requestedIds.size
-    ? documentRows.filter(row =>
-        requestedIds.has(clean(row.document_id, 180)) ||
-        requestedIds.has(clean(row.id, 180))
-      )
-    : documentRows;
-
-  const finalStatuses = new Set(["ACKNOWLEDGED", "VERIFIED", "NOT_APPROVED", "REJECTED"]);
-  const allFinal = packetRows.length > 0 && packetRows.every(row => {
-    if (targetRow?.id === row.id) return finalStatuses.has(decision);
-    return finalStatuses.has(upper(row.verification_status, 100));
-  });
-
-  await patch("career_document_packets", { id: `eq.${auth.packet.id}` }, {
-    status: allFinal ? "COMPLETED" : "IN_PROGRESS",
-    updated_at: executedAt
-  });
+  const acknowledgement = await rpcRequest({functionName:"record_career_document_decision",body:{
+    p_candidate_id:auth.candidate.id,p_packet_id:auth.packet.id,p_document_id:document.id,p_decision:decision,
+    p_signature_path:storageReference(PRIVATE_BUCKET,signaturePath),p_comment:clean(input.comment,6000),
+    p_signature_name:signatureName,p_relationship:clean(input.relationship,120),p_email:auth.email
+  }});
+  if(acknowledgement?.ok!==true)fail("CAREERS_DOCUMENT_DECISION_CHANGED","The document request changed or expired. Refresh the portal.",409);
 
   await audit("APPLICANT_DOCUMENT_EXECUTED", document.documentId, {
     packetId: clean(first(auth.packet.packet_id, auth.packet.id), 160),
@@ -1061,7 +1009,7 @@ export async function submitCareerDocumentExecutionCore(input = {}) {
 
   return {
     ok: true,
-    acknowledgementId: acknowledgement?.id || "",
+    acknowledgementId: acknowledgement.acknowledgementId,
     documentId: document.documentId,
     status: decision,
     message: decision === "ACKNOWLEDGED"
