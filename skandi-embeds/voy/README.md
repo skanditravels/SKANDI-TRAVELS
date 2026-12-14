@@ -111,3 +111,8 @@ The staff-only history facade lists stored publication metadata without fetching
 ### 2026-12-14 — recovery boundary
 
 Staff may copy the structured content of a validated historical revision into a fresh draft. Existing publication flags, public snapshot and campaigns are unchanged. Public URL, PDF link and prior approvals are excluded. Publication checks saved record versions before invoking the unchanged RPC. Atomic provider-side compare-and-publish and multilingual metadata remain separate approval-gated work.
+
+
+### 2026-12-14 — localization preparation
+
+Media Control exports an internal source worksheet for human localization using the requested EN/SV/NO/DA/FI subset of the current website language options. It does not translate, create locale variants, change public routes, or publish content. The public reader remains current-snapshot-only. Atomic checked publication is a separate unapplied SQL candidate pending isolated validation and authorization.
