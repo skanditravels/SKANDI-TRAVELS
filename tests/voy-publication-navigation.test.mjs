@@ -7,7 +7,7 @@ import { resolveVoyNavigation } from '../src/public/voyNavigation.js';
 
 const read = name => fs.readFile(new URL('../' + name, import.meta.url), 'utf8');
 const coreSource = (await read('src/backend/SKANDI_CORE/voyMagazine.js')).replace(/^import .*;\n/gm, '').replace(/export /g, '');
-const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore,getVoyPlacementSnapshotCore};})', { URL });
+const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore,getVoyPlacementSnapshotCore,getVoyRevisionEvidenceCore};})', { URL });
 const plain = value => JSON.parse(JSON.stringify(value));
 const organization = { id: 'org-public', is_active: true };
 const publishedAt = '2026-12-01T12:00:00.000Z';
@@ -549,4 +549,68 @@ test('single page save checks issue and slot ownership and forces a new page to 
   for(const options of [{issues:[]},{issues:[gate('issue-public',{publish_status:'ARCHIVED'})]},{issues:[gate('issue-public',{organization_id:'foreign'})]},{existing:draftPage({issue_id:'other-issue',page_id:'new-copy'})},{occupied:[draftPage({page_id:'different',page_no:2})]}]){
     const h=singlePageHarness(options);await assert.rejects(h.run(),/VOY_/);assert(h.calls.every(x=>x.method==='GET'));
   }
+});
+
+
+const historyFactory=vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation,getVoyRevisionEvidenceCore){'+editorialSource+';return getVoyRevisionHistoryCore;})',{URL});
+function revisionRow(revision,isCurrent=false,overrides={}){
+  const row=publication('issue-public',{revision,is_current:isCurrent,...overrides});
+  row.payload.issue.revision=revision;
+  return row;
+}
+function historyHarness(options={}){
+  const calls=[],records=options.records??[revisionRow(3,true),revisionRow(2,false)];
+  const request=async req=>{
+    calls.push(plain(req));assert.equal(req.method,'GET');
+    if(req.table==='organizations')return options.organizations??[organization];
+    if(req.table==='voy_issues')return options.issues??[gate()];
+    if(req.table==='voy_publications'){
+      if(options.fail)throw Error('Provider unavailable');
+      const rows=options.unfiltered?records:records.filter(row=>!req.query.revision||req.query.revision==='eq.'+row.revision);
+      return rows.map(row=>req.query.select.includes('payload')?row:Object.fromEntries(Object.entries(row).filter(([key])=>key!=='payload'&&key!=='published_by_wix_member_id')));
+    }
+    throw Error('Unexpected source '+req.table);
+  };
+  const api=coreFactory(request,SITE_MAP,resolveVoyNavigation);
+  const history=historyFactory(request,async()=>{throw Error('No RPC authorized')},{getMember:async()=>({_id:'staff-fixture'})},async()=>options.session??({isSystemAdmin:true}),resolveVoyNavigation,api.getVoyRevisionEvidenceCore);
+  return {calls,run:revision=>history({issueId:'issue-public',revision}),api};
+}
+test('revision history lists metadata without fetching payloads and inspects a single historical snapshot',async()=>{
+  const h=historyHarness();
+  const result=plain(await h.run());
+  assert.deepEqual(result.revisions,[{revision:3,publishedAt,isCurrent:true},{revision:2,publishedAt,isCurrent:false}]);
+  assert.equal(result.truncated,false);
+  assert.ok(h.calls.filter(req=>req.table==='voy_publications').every(req=>!req.query.select.includes('payload')));
+  const historical=plain(await h.run(2));
+  assert.equal(historical.revision,2);assert.equal(historical.isCurrent,false);
+  assert.equal(historical.issue.title,'Approved public title');assert.equal(historical.pages[0].snapshotRevision,2);
+  assert.equal(historical.pages[0].body,'Approved body');
+  assert.doesNotMatch(JSON.stringify(historical),/PRIVATE|SECRET|seoNotes|printSettings|published_by_wix_member_id|publicUrl/);
+  assert.ok(h.calls.filter(req=>req.table==='voy_publications').every(req=>req.query.organization_id==='eq.org-public'&&req.query.issue_id==='eq.issue-public'));
+  assert.ok(h.calls.every(req=>req.method==='GET'&&req.table!=='voy_pages'));
+});
+
+test('revision history rejects unowned issues, denied staff, ambiguous organizations, duplicate or malformed revisions',async()=>{
+  const denied=historyHarness({session:{allowedApps:[]}});await assert.rejects(denied.run(),/VOY_EDITOR_ACCESS_DENIED/);assert.equal(denied.calls.length,0);
+  await assert.rejects(historyHarness({issues:[gate('issue-public',{organization_id:'foreign'})]}).run(),/VOY_INVALID_ISSUE/);
+  await assert.rejects(historyHarness({organizations:[organization,{id:'other',is_active:true}]}).run(),/VOY_PUBLIC_ORGANIZATION_AMBIGUOUS/);
+  await assert.rejects(historyHarness().run('2'),/VOY_INVALID_REVISION/);
+  await assert.rejects(historyHarness().run(9),/VOY_REVISION_UNAVAILABLE/);
+  await assert.rejects(historyHarness({records:[revisionRow(2),revisionRow(2)]}).run(),/VOY_REVISION_HISTORY_INVALID/);
+  await assert.rejects(historyHarness({records:[revisionRow(2),revisionRow(2)]}).run(2),/VOY_REVISION_UNAVAILABLE/);
+  const invalid=revisionRow(2);invalid.payload.pages[0].issueId='foreign';
+  await assert.rejects(historyHarness({records:[invalid]}).run(2),/VOY_PUBLICATION_INVALID/);
+  await assert.rejects(historyHarness({records:[revisionRow(2,false,{organization_id:'foreign'})]}).run(),/VOY_REVISION_HISTORY_INVALID/);
+  await assert.rejects(historyHarness({fail:true}).run(),/Provider unavailable/);
+});
+
+test('revision list caps metadata, archived issues stay inspectable and public bootstrap never returns historical pages',async()=>{
+  const large=historyHarness({records:Array.from({length:101},(_,i)=>revisionRow(i+1,i===100))});
+  const history=await large.run();assert.equal(history.truncated,true);assert.equal(history.revisions.length,100);assert.equal(history.revisions[0].revision,101);
+  const archived=historyHarness({issues:[gate('issue-public',{publish_status:'ARCHIVED'})]});assert.equal((await archived.run(2)).issueStatus,'ARCHIVED');
+  const publicResult=plain(await harness({publications:[revisionRow(3,true),revisionRow(2,false)]}).api.getVoyPublicBootstrapCore({}));
+  assert.deepEqual(publicResult.pages.map(row=>row.snapshotRevision),[3]);
+  const facade=await read('src/backend/SKANDI_CORE/publicContent.web.js'),publicFacade=await read('src/backend/SKANDI_CORE/voyMagazine.web.js');
+  assert.match(facade,/export const getVoyRevisionHistory = webMethod\(\s*Permissions\.SiteMember/);
+  assert.doesNotMatch(publicFacade,/getVoyRevisionHistory|getVoyRevisionEvidenceCore/);
 });
