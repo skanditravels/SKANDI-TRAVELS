@@ -106,3 +106,8 @@ The backend-only placement helper reuses the canonical public catalogue validato
 ### 2026-12-14 — publication revision evidence
 
 The staff-only history facade lists stored publication metadata without fetching raw payloads, and validates one requested snapshot using the canonical projection with an explicit historical-read option. Public bootstrap retains its strict current-snapshot requirement. Historical preview/print returns only authorized, projected magazine content, not internal notes, staff IDs, or direct historical PDF links. No restore, republish, current-flag update or schema change occurs. See Media Control README for review export and installation scope.
+
+
+### 2026-12-14 — recovery boundary
+
+Staff may copy the structured content of a validated historical revision into a fresh draft. Existing publication flags, public snapshot and campaigns are unchanged. Public URL, PDF link and prior approvals are excluded. Publication checks saved record versions before invoking the unchanged RPC. Atomic provider-side compare-and-publish and multilingual metadata remain separate approval-gated work.
