@@ -119,6 +119,7 @@ const REST_OBJECTS = new Set([
 ]);
 
 const RPC_FUNCTIONS = new Set([
+  "consume_career_applicant_code",
   "inventory_altea_add_component_v9",
   "inventory_altea_release_component_v9",
   "altea_sync_duffel_order_v1", "altea_reservation_sync_ready_v1",
