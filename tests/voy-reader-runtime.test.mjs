@@ -290,3 +290,66 @@ test('VOY identifies a pending save result for the original issue after the read
   assert.equal(app.sent.filter(message=>message.type==='VOY_SAVE_ISSUE')[1].issueId,'B');
   assert.deepEqual(app.errors,[]);
 });
+
+
+test('featured issue discovery uses only published authored images, titles and page targets',async t=>{
+  const app=await mount(t);const payload=fixture();payload.issues[0].snapshotRevision=1;
+  payload.issues[0].coverImageUrl='https://example.test/cover.jpg';
+  payload.pages[2].template='section-opener';payload.pages[2].imageUrl='https://example.test/hero.jpg';
+  payload.pages[3].imageUrl='javascript:alert(1)';
+  await app.boot(payload);
+  assert.equal(app.document.getElementById('featuredIssueTitle').textContent,payload.issues[0].title);
+  assert.equal(app.document.querySelector('#featuredIssueCover img').src,payload.issues[0].coverImageUrl);
+  const thumb=app.document.querySelector('.page-thumb[data-page="3"]');
+  assert.equal(thumb.querySelector('img').src,payload.pages[2].imageUrl);
+  assert.equal(thumb.querySelector('.structured-thumb-view').textContent,payload.pages[2].title);
+  assert.equal(app.document.querySelector('.page-thumb[data-page="4"] img'),null);
+  thumb.querySelector('img').dispatchEvent(new app.window.Event('error'));assert.equal(thumb.querySelector('img'),null);
+  const story=app.document.querySelector('[data-featured-page="3"]');assert(story);story.click();await delay();
+  app.document.getElementById('readingModeBtn').click();await delay();
+  assert.match(app.document.getElementById('articleContent').textContent,/Complete body A3/);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('chapter navigation is derived from authored sections and explicit contents targets and clears on issue change',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.pages[2].template='section-opener';
+  payload.pages[1].blocks.push({title:'Unlinked display only',meta:'99'});
+  await app.boot(payload);const select=app.document.getElementById('chapterSelect');
+  assert.deepEqual(Array.from(select.options).map(option=>option.value),['','1','2','3','4']);
+  assert.doesNotMatch(select.textContent,/Unlinked display only/);
+  select.value='3';select.dispatchEvent(new app.window.Event('change',{bubbles:true}));await delay();
+  assert.match(app.document.getElementById('pageInfo').textContent,/3\s*\/\s*4/);
+  assert.equal(app.document.getElementById('readingProgress').value,3);
+  await app.select('B');assert.equal(app.document.getElementById('chapterControl').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('reading position restores only the same publication revision and explicit page links take precedence',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.issues[0].snapshotRevision=3;payload.issues[1].snapshotRevision=1;
+  const key='skandi.voy.reading-position.v1';
+  app.window.localStorage.setItem(key,JSON.stringify([{issueId:'A',revision:3,page:3,updatedAt:Date.now()}]));
+  await app.boot(payload);assert.match(app.document.getElementById('pageInfo').textContent,/3\s*\/\s*4/);
+  assert.match(app.document.getElementById('featuredResumeBtn').textContent,/page 3/);
+  await app.go(4);assert.equal(JSON.parse(app.window.localStorage.getItem(key))[0].page,4);
+  await app.select('B');await app.select('A');assert.match(app.document.getElementById('pageInfo').textContent,/4\s*\/\s*4/);
+  await app.boot({...payload,requestedIssue:'A',requestedPage:2});assert.match(app.document.getElementById('pageInfo').textContent,/2\s*\/\s*4/);
+  app.document.getElementById('restartReadingBtn').click();await delay();
+  assert.equal(app.window.localStorage.getItem(key),null);
+  await app.go(3);await app.select('B');
+  const revised=fixture();revised.issues[0].snapshotRevision=4;revised.issues[1].snapshotRevision=1;
+  await app.boot({...revised,requestedIssue:'A'});
+  assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  assert.equal(app.document.getElementById('featuredResumeBtn').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('expired, malformed and unavailable browser reading preferences do not block issue loading',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.issues[0].snapshotRevision=1;
+  const key='skandi.voy.reading-position.v1';
+  app.window.localStorage.setItem(key,JSON.stringify([{issueId:'A',revision:1,page:4,updatedAt:Date.now()-91*86400000}]));
+  await app.boot(payload);assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  Object.defineProperty(app.window,'localStorage',{configurable:true,get(){throw new Error('Storage denied')}});
+  await app.go(2);assert.match(app.document.getElementById('pageInfo').textContent,/2\s*\/\s*4/);
+  await app.select('B');await app.select('A');assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  assert.deepEqual(app.errors,[]);
+});
