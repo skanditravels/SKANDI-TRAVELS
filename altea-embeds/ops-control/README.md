@@ -1928,3 +1928,8 @@
 </html>
 
 ```
+
+
+## INFO / LOG — 2026-12-14: Fleet & Dispatch Control increment 1
+
+OPS-01 extends the existing vehicle register with explicit planning readiness and missing/expired inspection and insurance evidence. It is advisory; current service RPCs retain mutation authority. OPS-02 adds a compact UTC-day vehicle timeline inside Logistics, using persisted vehicle_assignments, existing staff memberships and suppliers. Filter by date/base/draft or active service, inspect blocks, edit with the existing service editor. Overlapping blocks stack instead of hiding each other. Selected-service delay simulation is local only, checks vehicle/staff overlaps against loaded records and never shifts unrelated services. OPS-03 begins with a read-only worklist of confirmed TRANSFER components using actual quantity, booking reference and verified dated inventory when available. No names, contacts, invented coach assignments, or payment data. A matching draft booking reference is advisory, not allocation or additional capacity. No passenger assignments or manifests are published by this increment. Source coverage and incomplete data are explicit. No GPS, live delay propagation, new database objects or Wix publication. Existing transport readiness, 2h/4h alerts, approvals, and roster behavior retained. Next: durable passenger-to-service allocation with concurrency and canonical DCS integration, then route optimization. All planning time displayed in UTC; service date can be supplier-local, so automatic matching is not an allocation decision. Live acceptance pending.
