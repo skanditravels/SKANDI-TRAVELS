@@ -73,3 +73,8 @@ Validation: `tests/voy-page-renderer.test.mjs` exercises all 18 templates, edito
 ## 2026-12-14 — VOY professional layouts (Phase 3)
 
 Media Control's existing VOY template gallery and structured item editor now recognize full-page Advertisement, Photo Essay, Interview, Food & Lifestyle, and Itinerary. They use existing page and block fields and the shared preview/print renderer. New template pages start as drafts with no fabricated commercial offer, CTA, or advertiser. Advertisement is an editorial disclosure only, not a contract or billing record. Existing page IDs and saved content are not migrated. Deploy the matching `publicContent.js` and `voyMagazine.js` cores before using the new template IDs in production. No database schema or provider permissions changed.
+
+
+## 2026-12-14 — VOY facing-page proof
+
+The two new spread templates form an even-left/next-odd-right pair. Staff select the same panoramic hero, cover fit and matching image position for both pages; their editorial content stays independent. The facing-page proof uses the current unsaved editor page and its existing issue partner. A mismatch is shown in the preview and print QA; publication preflight rejects it. The single-page batch layout action excludes paired templates. No database migration or record changes are included. Deploy the matching backend cores and generated pages together; visual proofing and live acceptance remain distinct gates.
