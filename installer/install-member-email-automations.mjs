@@ -49,7 +49,9 @@ assert.equal(confirm.emailType, EMAIL_TYPES.BUSINESS_CRITICAL);
 
 const clubOffer = compileAutomationEmailContent({ workflowKey: "CLUB_OFFER", audience: "CUSTOMER" });
 assert.equal(clubOffer.emailType, EMAIL_TYPES.PROMOTIONAL);
-assert.match(decodedMjml(clubOffer), /Join SKANDI CLUB/);
+assert.doesNotMatch(decodedMjml(clubOffer), /Join SKANDI Club/i);
+assert.match(decodedMjml(clubOffer), /Manage email preferences/);
+assert.ok(decodedMjml(clubOffer).includes(EMAIL_PLATFORM.assets.clubPremiumLogoUrl));
 
 assert.throws(
   () => compileAutomationEmailContent({ workflowKey: "EMPLOYEE_WELCOME", audience: "CUSTOMER" }),
@@ -65,8 +67,12 @@ for (const [key, definition] of Object.entries(EMAIL_WORKFLOWS)) {
     assert.ok(compiled.content.emailSubject.length > 0, `${key}/${audience} subject`);
     assert.ok(compiled.content.emailPreheader.length > 0, `${key}/${audience} preheader`);
     const mjml = decodedMjml(compiled);
-    assert.match(mjml, /^<mjml>/, `${key}/${audience} MJML root`);
-    assert.match(mjml, /450 Lexington Avenue/, `${key}/${audience} legal address`);
+    assert.match(mjml, /^<mjml(?: |>)/, `${key}/${audience} MJML root`);
+    if (definition.template === "PACKAGE") {
+      for (const field of ["legalName", "postalAddress"]) assert.ok(mjml.includes("$" + "{" + field + "}"));
+    } else {
+      assert.match(mjml, /450 Lexington Avenue/, `${key}/${audience} legal address`);
+    }
     assert.doesNotMatch(mjml, /undefined|null/, `${key}/${audience} no nullish strings`);
     if (definition.emailType !== EMAIL_TYPES.PROMOTIONAL) {
       assert.doesNotMatch(mjml, /Join SKANDI CLUB/, `${key}/${audience} no promo in non-promotional mail`);

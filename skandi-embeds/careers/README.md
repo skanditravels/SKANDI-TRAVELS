@@ -1,5 +1,7 @@
 # Careers — INFO / LOG
 
+- **2026-12-14 UTC** Application receipts, position-specific reviewer notices and applicant codes use separate, disabled-by-default private actions. Codes no longer enter the mailbox as readable text. No hiring decisions or portal permissions change. See [email release and rollback](../../docs/email-templates/automation-release.md).
+
 - Route: `/about/careers`; component: `#careersEmbed`.
 - 2026-11-05 — Imported the user-supplied careers application, preserving the applicant portal, upload, documents and bridge. Refined typography and phone layout for readability. The applicant email field was renamed to avoid collision with the global header. Backend and Wix runtime require verification.
 

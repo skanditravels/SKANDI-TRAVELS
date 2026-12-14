@@ -2,6 +2,8 @@
 // SKANDI V12 — canonical, provider-neutral automated-email configuration and workflow catalog.
 // Static brand/legal/contact values live here once. Transaction-specific values remain Wix trigger placeholders.
 
+import { forEachEmailCopy } from "./automationEmailCopy.js";
+
 export const EMAIL_AUDIENCES = Object.freeze({
   CUSTOMER: "CUSTOMER",
   EMPLOYEE: "EMPLOYEE"
@@ -161,7 +163,7 @@ const critical = props => workflow({ emailType: EMAIL_TYPES.BUSINESS_CRITICAL, s
 const transactional = props => workflow({ emailType: EMAIL_TYPES.BUSINESS_TRANSACTIONAL, ...props });
 const promotional = props => workflow({ emailType: EMAIL_TYPES.PROMOTIONAL, allowMarketing: true, ...props });
 
-export const EMAIL_WORKFLOWS = Object.freeze({
+const workflows = {
   // Wix Members / identity security. Trigger contracts verified against the current SKANDI site.
   MEMBER_CREATE_PASSWORD: critical({
     category: "MEMBER_SECURITY", audiences: BOTH, template: "SECURITY",
@@ -294,7 +296,28 @@ export const EMAIL_WORKFLOWS = Object.freeze({
   GENERIC_CUSTOMER_TRANSACTIONAL: transactional({ category: "GENERIC", subject: "An update from SKANDI", preheader: "New information is available for your SKANDI account.", headline: "SKANDI update", intro: "New information is available for your SKANDI account or journey.", ctaLabel: "View details", referenceCode: "GENERIC-CUSTOMER" }),
   GENERIC_EMPLOYEE_TRANSACTIONAL: transactional({ category: "GENERIC", audiences: [E], template: "EMPLOYEE", subject: "SKANDI employee update", preheader: "New information is available in your employee workspace.", headline: "Employee update", intro: "New information is available in your SKANDI employee workspace.", ctaLabel: "Open RIAINTRA", referenceCode: "GENERIC-EMPLOYEE" }),
   GENERIC_CUSTOMER_PROMOTIONAL: promotional({ category: "GENERIC", subject: "Discover more with SKANDI", preheader: "Travel inspiration, offers and updates from SKANDI.", headline: "Discover more with SKANDI", intro: "Explore the latest SKANDI destinations, offers and travel inspiration.", ctaLabel: "Explore SKANDI", referenceCode: "GENERIC-PROMO" })
+};
+
+// Attach the localized content to the original workflow entries. New entries
+// have no implicit provider trigger, topic, opt-in or authority to deliver.
+forEachEmailCopy(row => {
+  const { key, audience, locale, type, group, referenceCode, subject, preheader, fields, markup } = row;
+  const old = workflows[key];
+  if (old && (old.emailType !== type || !old.audiences.includes(audience))) {
+    throw new Error("Email package conflicts with workflow " + key);
+  }
+  const definition = old || workflow({
+    category: group.toUpperCase().replaceAll(" ", "_"), audiences: [audience],
+    template: "PACKAGE", referenceCode, emailType: type, subject, preheader,
+    requiredPlaceholders: fields, secure: type === EMAIL_TYPES.BUSINESS_CRITICAL
+  });
+  const token = audience + "/" + locale;
+  if (definition.localized?.[token]) throw new Error("Duplicate email package variant");
+  const variant = Object.freeze({ subject, preheader, fields: Object.freeze(fields), markup });
+  const localized = Object.freeze({ ...definition.localized, [token]: variant });
+  workflows[key] = Object.freeze({ ...definition, localized });
 });
+export const EMAIL_WORKFLOWS = Object.freeze(workflows);
 
 export const COMMON_DYNAMIC_VARIABLE_KEYS = Object.freeze([
   "contactId", "memberId", "firstName", "lastName", "fullName", "email", "company", "skId", "jobTitle", "department", "baseCode",

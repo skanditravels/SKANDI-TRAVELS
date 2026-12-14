@@ -4,6 +4,7 @@
 // LiveKit Agents runs Alexandra and LiveKit rooms provide realtime human handoff. External helpdesk-provider runtime dependencies are removed.
 
 import { SITE_MAP } from "public/siteMap";
+import { notifySupportEvent } from "backend/SKANDI_CORE/automationEmailEvents";
 import wixData from "wix-data";
 import { currentMember } from "wix-members-backend";
 import { secrets } from "wix-secrets-backend.v2";
@@ -641,6 +642,9 @@ async function createCaseWithProfile(profile, rawInput, { allowGenericCategory =
     payload: { category: input.category, subCategory: input.subCategory, caseRef }
   });
   await audit("CUSTOMER_CASE_CREATED", { caseRef, caseId, category: input.category, bookingRef: input.bookingRef, source: input.source }, profile || {});
+  if (profile?.loggedIn && requesterType === "CUSTOMER" && !/WHATSAPP|INTERNAL|HELPDESK/.test(sourceChannel)) {
+    await notifySupportEvent({ kind:"created", caseId, status:"open", messageId:sentMessage.messageId });
+  }
   return { ok: true, caseRef, caseId, localId: clean(created.id, 160), status: "open", priority: routing.defaultPriority, workflow: { key: workflow.key, title: workflow.title }, sentMessage };
 }
 
@@ -857,6 +861,9 @@ export async function replyAgentSupportCaseCore({ caseId, content, privateNote =
   await updateCaseRecord(row, { assigned_agent_id: clean(agent.id || agent.skId || agent.email, 200) || null, assigned_agent_name: agent.name, status: "open" }, { liveHandoff: privateNote ? casePayload(row).liveHandoff : true });
   const livekitSession = privateNote ? null : await issueSupportLiveKitSessionCore({ caseId: caseIdOf(row), role: "agent", subjectId: agent.skId || agent.id || agent.email, participantName: agent.name }).catch(() => null);
   await audit(privateNote ? "AGENT_INTERNAL_NOTE_ADDED" : "AGENT_CASE_REPLIED", { caseId: caseIdOf(row) }, agent);
+  if (!privateNote && row.wix_member_id && casePayload(row).requesterType === "CUSTOMER") {
+    await notifySupportEvent({ kind:"reply", caseId:caseIdOf(row), status:"open", messageId:sentMessage.messageId });
+  }
   return { ok: true, caseId: caseIdOf(row), sentMessage, privateNote: Boolean(privateNote), livekitSession };
 }
 
@@ -890,7 +897,13 @@ export async function updateAgentSupportCaseCore({ caseId, status, priority, lab
   if (requested.followers !== undefined) payloadPatch.followers = normalizeSupportPeople(requested.followers);
   if (requested.ccs !== undefined) payloadPatch.ccs = normalizeSupportPeople(requested.ccs);
   if (requested.queue !== undefined || requested.group !== undefined) payloadPatch.queueKey = clean(requested.queue || requested.group, 120) || clean(payload.queueKey, 120) || "support";
-  await updateCaseRecord(row, fields, payloadPatch);
+  const updated = await updateCaseRecord(row, fields, payloadPatch);
+  if (fields.status && updated.status === fields.status && row.wix_member_id &&
+      casePayload(row).requesterType === "CUSTOMER" && !requested.internalNote && !requested.call &&
+      !["INTERNAL_NOTE","TALK_CALL"].includes(requested.action)) {
+    await notifySupportEvent({ kind:"status", caseId:caseIdOf(row), previous:normalizeStatus(row.status),
+      status:updated.status, changedAt:updated.updated_at });
+  }
   await audit("AGENT_CASE_UPDATED", {
     caseId: caseIdOf(row),
     status: requested.status,

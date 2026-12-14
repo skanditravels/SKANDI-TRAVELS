@@ -13,6 +13,8 @@
 
 ## LOG
 
+- **2026-12-14 UTC** Draft saves, validation and publication retrieve the complete Wix revision. Custom trigger field loss blocks publication. The email compiler now exposes the 532 localized variants through the existing catalog. See [email release and rollback](../../docs/email-templates/automation-release.md).
+
 - **2026-11-13:** Added a visual tree for events, actions, delays, conditions and existing parallel paths. Users can inspect branches, edit supported fields, append steps at empty connections and remove end steps. Complex structures remain available in the advanced definition; provider-controlled connections and protected values remain restricted. Source and automated checks only; provider operations and live publication require verification.
 
 - **2026-11-13:** Registered the page in the existing route/build registry, connected the administrator backend and provider draft APIs, added a responsive editorial UI and reusable template editor, corrected message recipient mapping, added archive/restore with full revision preservation, and documented the required provider dependency refresh. The prior unregistered reference remains historical.

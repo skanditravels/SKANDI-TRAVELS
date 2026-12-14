@@ -14,6 +14,8 @@ The active triplet still runs at `/my-profile` in `#htmlMyProfile`. Keep the cur
 
 ### LOG
 
+- **2026-12-14 UTC** Posted travel points can notify a verified Club member through a disabled-by-default private action. No wallet, account or enrollment behavior changes. See [email release and rollback](../../docs/email-templates/automation-release.md).
+
 Added profile navigation, a digital Club card with provider-backed progress, membership recovery states, document filters, account service links and saved-place previews. Tests exercise changes of membership, stale responses, unavailable services, document navigation, native link resolution and the payment handoff.
 
 Before release, verify the private Wix destinations with a signed-in test member, password recovery, mobile navigation, deep links, document ownership, active and nonmember accounts, Club review states, and the Stripe test flow. No receiver replacement, data migration, enrollment change or automatic email activation is part of this revision.
