@@ -35,7 +35,7 @@ function fixture(){
     interactions:[],categories:[],banners:[],travelCards:[]
   };
 }
-async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf}={}){
+async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf,orientation='landscape'}={}){
   const sent=[],errors=[],lifecycle={created:0,destroyed:0},log=new VirtualConsole();
   log.on('jsdomError',error=>{if(error.type!=='css parsing')errors.push(error.message);});
   const dom=new JSDOM(await compiled,{
@@ -59,7 +59,7 @@ async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf}={}){
         update(){}
         getCurrentPageIndex(){return this.current;}
         getPageCount(){return this.pages.length;}
-        getOrientation(){return 'landscape';}
+        getOrientation(){return orientation;}
         getSettings(){return this.options;}
         turnToPage(index){
           assert.ok(Number.isInteger(index)&&index>=0&&index<this.pages.length,'Only an existing integer page may reach PageFlip');
@@ -362,5 +362,49 @@ test('refresh of the active issue with a new publication revision does not resto
   await app.boot(refreshed);
   assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
   assert.equal(app.document.getElementById('featuredResumeBtn').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
+
+
+test('paired spread navigation preserves each page and switches to a full panorama in portrait/static reading',async t=>{
+  const payload=fixture();const image='https://example.test/panorama.jpg';
+  Object.assign(payload.pages[1],{template:'spread-left',imageUrl:image,imageFit:'cover'});
+  Object.assign(payload.pages[2],{template:'spread-right',imageUrl:image,imageFit:'cover'});
+  for(const options of [{paired:true},{orientation:'portrait'},{flip:false}]){
+    const app=await mount(t,options);await app.boot(payload);await app.go(3);
+    assert.equal(app.document.getElementById('bookMount').classList.contains('voy-spread-single'),!options.paired);
+    assert.equal(app.document.querySelector('[data-voy-template="spread-left"] .voyp-hero img').src,image);
+    assert.equal(app.document.querySelector('[data-voy-template="spread-right"] .voyp-hero img').src,image);
+    app.document.getElementById('readingModeBtn').click();await delay();
+    assert.match(app.document.getElementById('articleContent').textContent,/Complete body A3/);
+    assert.deepEqual(app.errors,[]);
+  }
+});
+
+test('fullscreen keeps status and interactive dialogs inside the reader, restores them on exit, and falls back to focus mode',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();
+  payload.interactions=[{id:'modal-1',issueId:'A',page:1,type:'popup',label:'Read note',body:'Authored fullscreen note',x:1,y:1,width:20,height:8}];
+  await app.boot(payload);
+  const {document:d,window:w}=app,reader=d.getElementById('voyReader'),modal=d.getElementById('readerModal'),status=d.getElementById('status');
+  const modalHome=modal.parentNode,statusHome=status.parentNode;
+  let fullscreen=null;
+  Object.defineProperty(d,'fullscreenElement',{configurable:true,get:()=>fullscreen});
+  reader.requestFullscreen=async()=>{fullscreen=reader;d.dispatchEvent(new w.Event('fullscreenchange'))};
+  d.exitFullscreen=async()=>{fullscreen=null;d.dispatchEvent(new w.Event('fullscreenchange'))};
+  d.getElementById('fullscreenBtn').click();await delay();
+  assert.equal(d.getElementById('fullscreenBtn').getAttribute('aria-pressed'),'true');
+  assert.equal(modal.parentNode,reader);assert.equal(status.parentNode,reader);
+  d.querySelector('.mag-hotspot').click();assert.equal(modal.hidden,false);
+  assert.match(modal.textContent,/Authored fullscreen note/);
+  await d.exitFullscreen();await delay();
+  assert.equal(modal.parentNode,modalHome);assert.equal(status.parentNode,statusHome);
+  assert.equal(d.getElementById('fullscreenBtn').getAttribute('aria-pressed'),'false');
+  d.getElementById('readerModalClose').click();
+  reader.requestFullscreen=async()=>{throw new Error('Denied')};
+  d.getElementById('fullscreenBtn').click();await delay();
+  assert.equal(d.body.classList.contains('focus-reader'),true);
+  assert.match(status.textContent,/Focus mode is active/);
+  d.getElementById('focusModeBtn').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.equal(d.body.classList.contains('focus-reader'),false);
   assert.deepEqual(app.errors,[]);
 });
