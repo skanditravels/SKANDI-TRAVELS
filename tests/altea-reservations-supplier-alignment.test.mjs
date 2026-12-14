@@ -6,7 +6,7 @@ const core=read('src/backend/SKANDI_CORE/reservations.js');
 const ui=read('altea-embeds/altea-reservations/skandi-altea-reservations.part-06.js');
 const generic=read('altea-embeds/altea-reservations/skandi-altea-reservations.js');
 const sql=read('supabase/migrations/20261213033000_reservations_supplier_sale_guard.sql');
-const helpers=core.slice(core.indexOf('function reservationAffiliateTicket('),core.indexOf('export async function searchReservationInventoryCore('));
+const helpers=core.slice(core.indexOf('function reservationAffiliateTicket('),core.indexOf('const EXPERIENCE_OFFER_TABLE='));
 const identity='b7d1899b-2ffa-4884-90e0-ad77ae49ae12';
 const row={id:identity,entity_type:'PARTNER_TICKET',source:'TIQETS',source_reference:'975245',code:'TIQ-975245',status:'PUBLISHED',active:true,customer_visible:true,altea_visible:true,details:{distributionMode:'AFFILIATE_REDIRECT'},operations:{bookingAvailable:false}};
 const clean=(v,n=200)=>String(v??'').trim().slice(0,n);
@@ -51,7 +51,7 @@ test('affiliate and unquoted package/ancillary additions are blocked before any 
 test('supplier check is scoped to partner ticket and no native reservation action appears',()=>{
  assert.match(core,/supplierEntityId&&\(!isUuid\(supplierEntityId\)\|\|type!=="PARTNER_TICKET"\)/);
  assert.match(core,/dated:affiliate\?\[\]/);
- assert.match(ui,/Continue to Tiqets/);assert.match(ui,/No SKANDI capacity is allocated and no PNR component is created/);
+ assert.match(ui,/Continue to Tiqets/);assert.match(ui,/No SKANDI capacity is allocated/);assert.match(ui,/separate external offer/);
  const markup=ui.slice(ui.indexOf('function renderAffiliateExperience('),ui.indexOf('function renderExperiences('));
  assert.doesNotMatch(markup,/data-experience-entity/);
  assert.match(generic,/inventoryComponentIsExternal\(item\)/);
