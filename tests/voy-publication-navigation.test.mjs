@@ -363,3 +363,18 @@ test('publication preflight validates five explicit target aliases and treats co
   ]);
   await blankPrimary.publish();
 });
+
+
+test('five new editorial layouts use the existing snapshot and approval contracts',async()=>{
+  const templates=['advertisement','photo-essay','interview','culinary','itinerary'];
+  const row=publication();
+  row.payload.pages=templates.map((template,index)=>({...row.payload.pages[0],template,pageId:'new-layout-'+index,pageNo:index+1,blocks:[{title:'Authored item',body:'Authored body',imageCredit:'Authored credit',caption:'Authored caption',internalNotes:'PRIVATE'}]}));
+  const result=plain(await harness({publications:[row]}).api.getVoyPublicBootstrapCore({}));
+  assert.deepEqual(result.pages.map(page=>page.template),templates);
+  assert.equal(result.pages[1].blocks[0].imageCredit,'Authored credit');
+  assert.equal(result.pages[1].blocks[0].caption,'Authored caption');
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE/);
+  const valid=publisher(templates.map((template,index)=>draftPage({template,page_no:index+1,page_id:'new-layout-'+index})));
+  await valid.publish();
+  assert.equal(valid.calls.filter(call=>call.functionName==='publish_voy_issue').length,1);
+});
