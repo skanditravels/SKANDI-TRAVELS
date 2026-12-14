@@ -85,7 +85,12 @@ const templates=[
   {id:"route-map",title:"Route Map",sub:"Route directory and connection map",cls:"spread"},
   {id:"transfer-promise",title:"Transfer Promise",sub:"SKANDI transfer safety and service standards",cls:"feature"},
   {id:"signature-collection",title:"Signature Collection",sub:"Curated hotel and partner collection",cls:"feature"},
-  {id:"back-cover",title:"Back Cover",sub:"Closing campaign and call to action",cls:"ad"}
+  {id:"back-cover",title:"Back Cover",sub:"Closing campaign and call to action",cls:"ad"},
+  {id:"advertisement",title:"Full-page Advertisement",sub:"Labeled advertising creative and advertiser link",cls:"ad"},
+  {id:"photo-essay",title:"Photo Essay",sub:"Image-led story with captions and credits",cls:"feature"},
+  {id:"interview",title:"Interview",sub:"Portrait and question-and-answer blocks",cls:"feature"},
+  {id:"culinary",title:"Food & Lifestyle",sub:"Local food, design and lifestyle features",cls:"feature"},
+  {id:"itinerary",title:"Itinerary",sub:"Ordered day-by-day or stop-by-stop guide",cls:"spread"}
 ];
 const templateCopy={
   cover:["The Blue Issue","Dream deeper. Travel further.","Aegean light, Nordic calm and the journeys worth taking now."],
@@ -105,7 +110,12 @@ const templateCopy={
   "route-map":["Across the Atlantic, Into the Aegean","Routes featured in this issue","New York to Copenhagen and Athens, with onward island connections."],
   "transfer-promise":["Always With SKANDI","The SKANDI Transfer Promise","Safety, comfort and care continue after the flight, whether the journey is operated by SKANDI or a contracted transfer partner."],
   "signature-collection":["The SKANDI Signature Collection","Places we would choose ourselves","Hotels, airlines and partners selected for character, quality and care."],
-  "back-cover":["Your next story starts here.","Explore the journey with SKANDI","Signature Travels, Unforgettable Moments."]
+  "back-cover":["Your next story starts here.","Explore the journey with SKANDI","Signature Travels, Unforgettable Moments."],
+  advertisement:["Full-page Advertisement","",""],
+  "photo-essay":["Photo Essay","",""],
+  interview:["Interview","",""],
+  culinary:["Food & Lifestyle","",""],
+  itinerary:["Itinerary","",""]
 };
 
 const BLOCK_SCHEMAS={
@@ -121,7 +131,12 @@ const BLOCK_SCHEMAS={
   "airport-guide":[["code","IATA code","text"],["title","Airport name","text"],["location","Location","text"],["logoUrl","Airport logo asset","text"],["meta","Role label","text"],["role","Role","textarea"],["plan","Plan for","textarea"],["note","VOY note","textarea"]],
   "route-map":[["title","Route","text"],["subtitle","Description","text"],["meta","Type","text"]],
   "transfer-promise":[["title","Promise / standard","text"],["subtitle","Short label","text"],["body","Description","textarea"]],
-  "signature-collection":[["title","Partner / stay","text"],["subtitle","Location / category","text"],["imageUrl","Image asset","text"],["meta","Collection label","text"]]
+  "signature-collection":[["title","Partner / stay","text"],["subtitle","Location / category","text"],["imageUrl","Image asset","text"],["meta","Collection label","text"]],
+  advertisement:[["title","Advertiser / creative heading","text"],["subtitle","Advertiser copy","textarea"],["body","Terms or additional copy","textarea"],["logoUrl","Approved logo asset","text"],["cta","Advertiser action label","text"],["href","Advertiser URL","text"]],
+  "photo-essay":[["title","Image title","text"],["imageUrl","Photo asset","text"],["imageAlt","Alternative text","text"],["caption","Caption","textarea"],["imageCredit","Photographer / credit","text"],["body","Story text","textarea"]],
+  interview:[["title","Question","text"],["meta","Speaker / role","text"],["body","Answer","textarea"],["imageUrl","Optional portrait asset","text"],["imageCredit","Portrait credit","text"]],
+  culinary:[["title","Place / dish / subject","text"],["meta","Location / category","text"],["imageUrl","Image asset","text"],["subtitle","Introduction","textarea"],["body","Editorial copy","textarea"],["tip","VOY tip","textarea"],["imageCredit","Image credit","text"]],
+  itinerary:[["meta","Day / time / stop label","text"],["title","Stop title","text"],["location","Location","text"],["body","Suggested activity","textarea"],["gettingThere","Getting there","textarea"],["tip","VOY tip","textarea"],["imageUrl","Image asset","text"]]
 };
 function defaultBlocksForTemplate(template){
   const d={
@@ -203,8 +218,9 @@ function collectVisualBlocks(){
 
 function makeTemplatePage(template,index,issueId){
   const copy=templateCopy[template.id]||[template.title,template.sub,"Start writing here."];
-  const dark=["cover","section-opener","nightlife","back-cover"].includes(template.id);
-  return {pageId:uid("PAGE"),issueId,pageNo:index+1,template:template.id,status:"DRAFT",category:"VOY Magazine",kicker:"VOY by SKANDI",title:copy[0],deck:copy[1],body:copy[2],imageUrl:"",secondaryImageUrl:"",imageCredit:"",imageFit:"cover",imagePosition:"center center",destination:"",ctaLabel:template.id==="back-cover"?"Explore SKANDI":"Explore more",ctaPath:"/",backgroundColor:dark?"#07162c":"#ffffff",textColor:dark?"#ffffff":"#103154",accentColor:"#4dcad6",headingFont:"Montserrat",bodyFont:"Inter",footerText:"VOY by SKANDI · skanditravels.com",blocks:defaultBlocksForTemplate(template.id),seoNotes:"",updatedAt:new Date().toISOString()};
+  const dark=["cover","section-opener","nightlife","back-cover","advertisement"].includes(template.id);
+  const newEditorial=["advertisement","photo-essay","interview","culinary","itinerary"].includes(template.id);
+  return {pageId:uid("PAGE"),issueId,pageNo:index+1,template:template.id,status:"DRAFT",category:"VOY Magazine",kicker:newEditorial?"":"VOY by SKANDI",title:copy[0],deck:copy[1],body:copy[2],imageUrl:"",secondaryImageUrl:"",imageCredit:"",imageFit:"cover",imagePosition:"center center",destination:"",ctaLabel:newEditorial?"":template.id==="back-cover"?"Explore SKANDI":"Explore more",ctaPath:newEditorial?"":"/",backgroundColor:dark?"#07162c":"#ffffff",textColor:dark?"#ffffff":"#103154",accentColor:"#4dcad6",headingFont:"Montserrat",bodyFont:"Inter",footerText:"VOY by SKANDI · skanditravels.com",blocks:defaultBlocksForTemplate(template.id),seoNotes:"",updatedAt:new Date().toISOString()};
 }
 function init(){
   const legacy={management:"voy",production:"voy",contacts:"newsroom",reports:"review",tools:"review",nonadmin:"voy",chargebrite:"marketing",governance:"review",communications:"marketing",circulation:"review"};
