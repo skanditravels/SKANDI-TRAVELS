@@ -1565,3 +1565,9 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 
 /* Local, internal VOY source worksheet */
 .voy-localization{grid-column:1/-1;min-width:0}.voy-localization .row{flex-wrap:wrap;gap:8px;margin:8px 0}.voy-localization textarea{width:100%;min-width:0;font:12px/1.5 ui-monospace,monospace;resize:vertical}.voy-localization .help{overflow-wrap:anywhere}
+
+/* VOY local translation review — no additional content store. */
+.voy-local-review{margin-top:12px;padding-top:12px;border-top:1px solid rgba(120,135,150,.35);display:grid;gap:6px;min-width:0}
+.voy-localization #voyLocalizationSourceText,.voy-localization #voyLocalizationTranslation{font:inherit;line-height:1.5;white-space:pre-wrap}
+.voy-localization #voyLocalizationUnitNo{width:86px;min-width:0}
+.voy-local-review-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;min-width:0}.voy-local-review-columns .field{min-width:0}
