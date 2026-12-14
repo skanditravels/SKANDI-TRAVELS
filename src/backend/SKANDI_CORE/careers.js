@@ -794,7 +794,8 @@ async function publicCareerDocument(row = {}) {
     status: clean(first(row.verification_status, "PENDING"), 100),
     fileUrl: await signedDocumentUrl(row),
     bodyHtml: clean(first(payload.bodyHtml, payload.body_html), 30000),
-    instructions: clean(payload.instructions, 3000)
+    instructions: clean(payload.instructions, 3000),
+    action: clean(payload.action||"SIGN",30)
   };
 }
 
@@ -917,6 +918,45 @@ export async function getCareerDocumentPacketCore(input = {}) {
   };
 }
 
+async function requestedUploadDocument(input) {
+  const auth=await packetAuthorization(input);
+  if(!auth.session)fail("CAREERS_SESSION_REQUIRED","Sign in to upload requested documents.",401);
+  const documents=await documentsForPacket(auth);
+  const document=documents.find(doc=>doc.documentId===clean(input.documentId,180));
+  if(!document||document.action!=="UPLOAD"||!["REQUESTED","REJECTED"].includes(upper(document.status,40)))fail("CAREERS_UPLOAD_REQUEST_CLOSED","This document request is not open for upload.",409);
+  return {auth,document};
+}
+
+export async function prepareCareerRequestedUploadCore(input={}) {
+  const {auth,document}=await requestedUploadDocument(input);
+  const file=validateApplicationFile(input.file||{});
+  const uploadId=businessKey("REQUESTFILE"),storagePath=`careers/requested/${auth.candidate.id}/${randomUUID()}-${file.fileName}`;
+  const expiresAt=new Date(Date.now()+UPLOAD_TTL_MS).toISOString();
+  const signed=await storageCreateSignedUploadUrl({bucket:PRIVATE_BUCKET,path:storagePath,upsert:false});
+  await insert("career_application_files",{title:file.fileName,entity_id:uploadId,status:"UPLOAD_PENDING",member_id:auth.candidate.applicant_id,active:true,file_url:storageReference(PRIVATE_BUCKET,storagePath),
+    payload:{purpose:"REQUESTED_DOCUMENT",candidateId:auth.candidate.id,documentId:document.documentId,packetId:auth.packet.packet_id,bucket:PRIVATE_BUCKET,storagePath,mimeType:file.mimeType,sizeBytes:file.sizeBytes,expiresAt},updated_at:new Date().toISOString()});
+  return {ok:true,uploadId,documentId:document.documentId,packetId:auth.packet.packet_id,signedUrl:signed.signedUrl,contentType:file.mimeType,method:"PUT"};
+}
+
+export async function completeCareerRequestedUploadCore(input={}) {
+  const {auth,document}=await requestedUploadDocument(input);
+  const upload=(await select("career_application_files",{entity_id:`eq.${clean(input.uploadId,180)}`,status:"eq.UPLOAD_PENDING",active:"eq.true",limit:"1"}))[0];
+  const p=obj(upload?.payload);
+  if(!upload||p.purpose!=="REQUESTED_DOCUMENT"||p.candidateId!==auth.candidate.id||p.documentId!==document.documentId||p.packetId!==auth.packet.packet_id||Date.parse(p.expiresAt)<=Date.now()||p.bucket!==PRIVATE_BUCKET||!clean(p.storagePath,3000).startsWith(`careers/requested/${auth.candidate.id}/`))fail("CAREERS_UPLOAD_OWNERSHIP_MISMATCH","The upload could not be verified.",403);
+  const info=await storageGetObjectInfo({bucket:p.bucket,path:p.storagePath});
+  const actualSize=Number(info?.metadata?.size??info?.metadata?.contentLength??info?.size??0);
+  if(!Number.isFinite(actualSize)||actualSize<=0||actualSize>MAX_APPLICATION_FILE_BYTES||actualSize!==Number(p.sizeBytes))fail("CAREERS_UPLOAD_SIZE_MISMATCH","The uploaded file could not be verified.");
+  const stored=(await select("career_documents",{id:`eq.${document.id}`,candidate_id:auth.candidateFilter,limit:"1"}))[0];
+  if(!stored||!["REQUESTED","REJECTED"].includes(upper(stored.verification_status,40)))fail("CAREERS_UPLOAD_REQUEST_CLOSED","The document request is no longer open.",409);
+  const now=new Date().toISOString();
+  const saved=await patch("career_documents",{id:`eq.${stored.id}`,verification_status:`eq.${stored.verification_status}`,updated_at:`eq.${stored.updated_at}`},{file_url:storageReference(p.bucket,p.storagePath),verification_status:"SUBMITTED",payload:{...obj(stored.payload),fileName:clean(upload.title,240),submittedAt:now},updated_at:now});
+  if(!saved.length)fail("CAREERS_UPLOAD_REQUEST_CHANGED","The document request changed. Refresh the portal.",409);
+  await patch("career_application_files",{id:`eq.${upload.id}`,status:"eq.UPLOAD_PENDING"},{status:"UPLOADED",updated_at:now});
+  await patch("career_document_packets",{id:`eq.${auth.packet.id}`},{status:"IN_PROGRESS",updated_at:now});
+  await audit("APPLICANT_DOCUMENT_UPLOADED",document.documentId,{packetId:auth.packet.packet_id});
+  return {ok:true,documentId:document.documentId,status:"SUBMITTED",message:"Document submitted for HR review."};
+}
+
 export async function submitCareerDocumentExecutionCore(input = {}) {
   const auth = await packetAuthorization(input);
   const docs = await documentsForPacket(auth);
@@ -924,7 +964,7 @@ export async function submitCareerDocumentExecutionCore(input = {}) {
   const document = docs.find(item => item.documentId === documentId || item.id === documentId);
 
   if (!document) fail("CAREERS_DOCUMENT_NOT_FOUND", "The selected applicant document could not be found.", 404);
-  if(["ACKNOWLEDGED","VERIFIED","NOT_APPROVED","REJECTED"].includes(upper(document.status,40))) fail("CAREERS_DOCUMENT_DECISION_CLOSED","This document has already been reviewed.",409);
+  if(document.action!=="SIGN"||["ACKNOWLEDGED","VERIFIED","NOT_APPROVED","REJECTED"].includes(upper(document.status,40))) fail("CAREERS_DOCUMENT_DECISION_CLOSED","This document has already been reviewed.",409);
   if (input.electronicConsent !== true) {
     fail("CAREERS_DOCUMENT_CONSENT_REQUIRED", "Electronic consent is required.");
   }
