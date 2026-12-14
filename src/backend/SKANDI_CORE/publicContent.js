@@ -950,7 +950,7 @@ async function saveVoyIssueWithContext(context, input = {}) {
   if (!saved) throw new Error("VOY_SERVICE_UNAVAILABLE:save_issue");
   return mapVoyIssue(saved);
 }
-async function saveVoyPagesWithContext(context, inputPages, fallbackIssueId = "") {
+async function saveVoyPagesWithContext(context, inputPages, fallbackIssueId = "", { singlePage = false } = {}) {
   if (!Array.isArray(inputPages) || !inputPages.length || inputPages.length > 500) throw new Error("VOY_INVALID_PAGES");
   const output = [];
   for (const raw of inputPages) {
@@ -958,6 +958,27 @@ async function saveVoyPagesWithContext(context, inputPages, fallbackIssueId = ""
     const existing = await editorialFirst("voy_pages", {
       select: "*", organization_id: editorialEq(context.organizationId), page_id: editorialEq(page.page_id)
     });
+    if (singlePage) {
+      const issue = await editorialFirst("voy_issues", {
+        select: "organization_id,issue_id,publish_status", organization_id: editorialEq(context.organizationId), issue_id: editorialEq(page.issue_id)
+      });
+      if (!issue || issue.organization_id !== context.organizationId || issue.issue_id !== page.issue_id || issue.publish_status === "ARCHIVED") {
+        throw new Error("VOY_INVALID_PAGE_ISSUE: Choose a current issue in your organization.");
+      }
+      if (existing && (existing.organization_id !== context.organizationId || existing.issue_id !== page.issue_id)) {
+        throw new Error("VOY_PAGE_OWNERSHIP_MISMATCH");
+      }
+      const occupied = await editorialRows("voy_pages", {
+        select: "organization_id,issue_id,page_id,page_no", organization_id: editorialEq(context.organizationId),
+        issue_id: editorialEq(page.issue_id), page_no: editorialEq(page.page_no), limit: "2"
+      });
+      if (occupied.some(row => row.organization_id !== context.organizationId || row.issue_id !== page.issue_id || row.page_id !== page.page_id)) {
+        throw new Error("VOY_DUPLICATE_PAGE_NUMBER: Another page already uses this number.");
+      }
+      // A new page is always a draft. Copying a previously approved page
+      // cannot transfer its approval or publication state.
+      if (!existing) page.status = "DRAFT";
+    }
     const body = {
       organization_id: context.organizationId, ...page, revision: Number(existing?.revision || 1),
       created_by_wix_member_id: existing?.created_by_wix_member_id || context.wixMemberId,
@@ -993,7 +1014,7 @@ export async function saveVoyIssuePackageCore(input = {}) {
 }
 export async function saveVoyPageCore(input = {}) {
   const context = await ensureEditorialContext();
-  const pages = await saveVoyPagesWithContext(context, [input.page || input.item || input]);
+  const pages = await saveVoyPagesWithContext(context, [input.page || input.item || input], "", { singlePage: true });
   return { ok: true, page: pages[0] };
 }
 export async function saveVoyPagesCore(input = {}) {
