@@ -381,3 +381,39 @@ test('a spread cannot be duplicated as an invalid isolated page',t=>{
   assert.match(d.querySelector('.mc-inline-error').textContent,/matched pair/);
   assert.equal(sent.filter(x=>x.type==='VOY_ADMIN_SAVE_PAGE').length,0);assert.deepEqual(errors,[]);
 });
+
+
+test('issue production QA checks numbering, approval, links and spreads without stale cross-issue results',t=>{
+  const cover={...fixture('cover'),status:'APPROVED',pageNo:1};
+  const bad={...fixture('contents'),pageNo:3,status:'REVIEW',blocks:[{title:'Bad target',targetPage:20}]};
+  const spread={...fixture('spread-left'),pageNo:3,status:'APPROVED'};
+  const {w,d,sent,errors}=editor(t,[cover,bad,spread]);
+  d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="printqa"]').click();
+  d.querySelector('[data-action="run-print-qa"]').click();
+  const qa=d.getElementById('panel-printqa');
+  assert.match(qa.textContent,/Page numbering must be consecutive/);
+  assert.match(qa.textContent,/Duplicate page number/);
+  assert.match(qa.textContent,/requires editorial approval/);
+  assert.match(qa.textContent,/target page is missing or invalid/);
+  assert.match(qa.textContent,/spread starts on an even-numbered left page/);
+  assert.doesNotMatch(qa.textContent,/100%|press-ready file certified/);
+  assert.equal(sent.filter(x=>x.type==='VOY_PRINT_QA_REQUEST').length,0);
+  w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type:'VOY_ADMIN_BOOTSTRAP_RESULT',payload:{issues:[{issueId:'other-issue',title:'Other issue'}],pages:[],articles:[],assets:[]}}}));
+  assert.match(qa.textContent,/Other issue/);assert.match(qa.textContent,/No saved pages/);assert.doesNotMatch(qa.textContent,/Duplicate page number/);
+  assert.deepEqual(errors,[]);
+});
+
+test('unsaved block edits and drafts never enter the loaded issue flatplan or publication request',t=>{
+  const {w,d,sent,errors}=editor(t,[{...fixture('feature'),status:'APPROVED'}]);
+  d.querySelector('[data-action="add-block"]').click();
+  d.querySelector('[data-action="copy-page"]').click();
+  d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="printqa"]').click();
+  assert.match(d.getElementById('panel-printqa').textContent,/Unsaved or pending page changes exist/);
+  d.querySelector('[data-action="export-print"]').click();assert.equal(d.getElementById('voy-print-root'),null);
+  d.querySelector('[data-module="voy"]').click();d.querySelector('[data-panel="dashboard"]').click();
+  d.querySelector('#panel-dashboard [data-action="publish-issue"]').click();
+  assert.equal(sent.filter(x=>x.type==='VOY_ADMIN_PUBLISH_ISSUE').length,0);
+  d.querySelector('[data-panel="builder"]').click();d.querySelector('[data-action="delete-current-page"]').click();
+  assert.equal(d.querySelectorAll('#panel-builder [data-block-field="title"]').length,1,'Discard restores original structured items');
+  assert.deepEqual(errors,[]);
+});
