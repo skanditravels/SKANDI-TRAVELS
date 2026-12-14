@@ -934,6 +934,95 @@
       if(conflicts.length)issues.push({severity:'blocked',message:conflicts.length+' overlapping scheduled service(s)'});
       return {state:issues.some(i=>i.severity==='blocked')?'BLOCKED':issues.length?'REVIEW':'REGISTERED AVAILABLE',issues,conflicts};
     }
+    // OPS-02: derive timeline geometry from real timestamps, never demo percentages.
+    const fleetPlan={date:new Date().toISOString().slice(0,10),base:'',status:'ALL',selectedId:'',scenario:null};
+    function fleetWindow(date) {
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return null;
+      const start=Date.parse(date+'T00:00:00Z');
+      return Number.isFinite(start)&&new Date(start).toISOString().slice(0,10)===date?{start,end:start+86400000}:null;
+    }
+    function fleetLaneKey(service) {
+      if(service.operatorType==='THIRD_PARTY'){
+        const reg=String(service.externalRegistration||service.registration||'').trim().toUpperCase();
+        return reg?'external:'+service.supplierId+':'+reg:'external-service:'+service.id;
+      }
+      return service.vehicleId?'vehicle:'+service.vehicleId:'unassigned';
+    }
+    function fleetServiceIntervals(assignments,win) {
+      return asArray(assignments).filter(a=>!['CANCELLED','COMPLETED'].includes(a.status)).map(a=>({...a,start:Date.parse(a.startAt),end:Date.parse(a.endAt)})).filter(a=>Number.isFinite(a.start)&&Number.isFinite(a.end)&&a.start<a.end&&a.start<win.end&&a.end>win.start);
+    }
+    function fleetOverlap(a,b) {return a.start<b.end&&a.end>b.start;}
+    function fleetStaffIds(a) {return [...new Set([...asArray(a.staff).filter(x=>!x.status||['SCHEDULED','CONFIRMED'].includes(x.status)).map(x=>x.employeeId),a.employeeId].filter(Boolean))];}
+    function fleetConflicts(service,assignments) {
+      const active=asArray(assignments).filter(a=>a.id!==service.id&&['SCHEDULED','CONFIRMED','DRAFT'].includes(a.status)).map(a=>({...a,start:Date.parse(a.startAt),end:Date.parse(a.endAt)}));
+      const staff=fleetStaffIds(service),key=fleetLaneKey(service);
+      return active.filter(a=>Number.isFinite(a.start)&&Number.isFinite(a.end)&&a.start<a.end&&fleetOverlap(service,a)&&(key!=='unassigned'&&fleetLaneKey(a)===key||fleetStaffIds(a).some(id=>staff.includes(id))));
+    }
+    function fleetLayout(services,win) {
+      const ends=[];
+      const blocks=services.slice().sort((a,b)=>a.start-b.start||a.end-b.end||String(a.id).localeCompare(String(b.id))).map(a=>{
+        let row=ends.findIndex(end=>end<=a.start);if(row<0)row=ends.length;
+        ends[row]=a.end;
+        const left=(Math.max(win.start,a.start)-win.start)/86400000*100,width=(Math.min(win.end,a.end)-Math.max(win.start,a.start))/86400000*100;
+        return {...a,row,left,width};
+      });
+      return {blocks,height:Math.max(36,ends.length*30+6)};
+    }
+    function fleetDelayScenario(service,delay,assignments){
+      if(!Number.isInteger(delay)||delay<0||delay>720||!service||!['SCHEDULED','CONFIRMED','DRAFT'].includes(service.status))return null;
+      const start=Date.parse(service.startAt),end=Date.parse(service.endAt);if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end)return null;
+      const revised={...service,start:start+delay*60000,end:end+delay*60000};
+      return {id:service.id,revision:service.updatedAt,delay,start:revised.start,end:revised.end,conflicts:fleetConflicts(revised,assignments).map(a=>({id:a.id,label:a.label,status:a.status}))};
+    }
+    function fleetTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toISOString().replace('T',' ').slice(0,16)+'Z':'Unknown';}
+    function renderFleetPlanner(){
+      const t=STATE.transport,dateEl=document.getElementById('fleetPlanDate'),baseEl=document.getElementById('fleetPlanBase'),statusEl=document.getElementById('fleetPlanStatus'),summary=document.getElementById('fleetPlanSummary'),mount=document.getElementById('fleetPlanTimeline'),inspector=document.getElementById('fleetPlanInspector'),sim=document.getElementById('fleetSimResult');
+      if(!mount||!dateEl||!baseEl||!statusEl||!summary||!inspector||!sim)return;
+      dateEl.value=fleetPlan.date;statusEl.value=fleetPlan.status;
+      const vehicles=asArray(t.vehicles),assignments=asArray(t.assignments);
+      const bases=[...new Set([...vehicles.map(v=>v.baseCode),...assignments.map(a=>a.baseCode)].filter(Boolean))].sort();
+      if(fleetPlan.base&&!bases.includes(fleetPlan.base))fleetPlan.base='';
+      baseEl.innerHTML='<option value="">All bases</option>'+bases.map(b=>'<option value="'+escapeHtml(b)+'">'+escapeHtml(b)+'</option>').join('');baseEl.value=fleetPlan.base;
+      const win=fleetWindow(fleetPlan.date);
+      if(t.available!==true||!win){summary.textContent='Fleet data unavailable. Refresh OPS.';mount.innerHTML='';inspector.innerHTML='';sim.textContent='';return;}
+      const visibleVehicles=vehicles.filter(v=>!fleetPlan.base||v.baseCode===fleetPlan.base);
+      const vehicleMap=new Map(vehicles.map(v=>[v.id,v]));
+      const allServices=fleetServiceIntervals(assignments,win);
+      const services=allServices.filter(a=>(!fleetPlan.base||(vehicleMap.get(a.vehicleId)?.baseCode||a.baseCode)===fleetPlan.base)&&(fleetPlan.status==='ALL'||fleetPlan.status==='DRAFT'&&a.status==='DRAFT'||fleetPlan.status==='LIVE'&&['SCHEDULED','CONFIRMED'].includes(a.status)));
+      const lanes=new Map(visibleVehicles.map(v=>['vehicle:'+v.id,{label:v.name,sub:[v.registration,v.baseCode,v.capacity+' seats'].filter(Boolean).join(' · '),vehicle:v,services:[]}]));
+      for(const a of services){const k=fleetLaneKey(a);if(!lanes.has(k))lanes.set(k,{label:a.operatorType==='THIRD_PARTY'?(a.externalVehicleName||a.vehicleName||'Third-party service'):(a.vehicleName||'Unassigned vehicle'),sub:a.operatorType==='THIRD_PARTY'?(a.externalRegistration||'Registration pending'):'Vehicle not in loaded register',services:[]});lanes.get(k).services.push(a);}
+      const rowMarkup=[ '<div class="fleet-gantt-label"><b>Vehicle / UTC</b></div><div class="fleet-hours">'+Array.from({length:24},(_,i)=>'<span>'+String(i).padStart(2,'0')+':00</span>').join('')+'</div>' ];
+      for(const lane of lanes.values()){
+        const availability=lane.vehicle?fleetAvailability(lane.vehicle,fleetPlan.date,assignments):null;
+        const layout=fleetLayout(lane.services,win);
+        rowMarkup.push('<div class="fleet-gantt-label"><b>'+escapeHtml(lane.label)+'</b><small>'+escapeHtml(lane.sub)+'</small>'+(availability?'<small>'+escapeHtml(availability.state)+'</small>':'')+'</div><div class="fleet-track'+(availability?.state==='BLOCKED'?' blocked':'')+'" style="height:'+layout.height+'px">'+layout.blocks.map(a=>{
+          const conflicts=fleetConflicts(a,assignments),title=[a.label,a.status,fleetTime(a.start),fleetTime(a.end),a.passengerCount==null?'Passenger count unknown':a.passengerCount+' passengers',conflicts.length?'Scheduling conflict':''].filter(Boolean).join(' · ');
+          return '<button type="button" class="fleet-block '+(a.status==='DRAFT'?'draft ':'')+(conflicts.length?'conflict ':'')+(a.id===fleetPlan.selectedId?'selected':'')+'" style="left:'+a.left+'%;width:'+a.width+'%;top:'+(4+a.row*30)+'px" title="'+escapeHtml(title)+'" aria-label="'+escapeHtml(title)+'" data-fleet-plan-service="'+escapeHtml(a.id)+'">'+escapeHtml(a.label||a.id)+'</button>';
+        }).join('')+'</div>');
+      }
+      summary.textContent=services.length+' service(s) · '+lanes.size+' vehicle/resource lane(s) · '+services.filter(a=>a.status==='DRAFT').length+' draft(s). Times are UTC; based on loaded OPS records only. Not live GPS or certified dispatch clearance.';
+      mount.innerHTML=lanes.size?'<div class="fleet-gantt">'+rowMarkup.join('')+'</div>':'<div class="empty-state">No vehicle or service records for this selection.</div>';
+      const selected=assignments.find(a=>a.id===fleetPlan.selectedId);
+      if(!selected){fleetPlan.selectedId='';fleetPlan.scenario=null;inspector.textContent='Select a service block to inspect its route, load, staff and readiness.';sim.textContent='';return;}
+      const vehicle=vehicleMap.get(selected.vehicleId),date=String(selected.startAt||'').slice(0,10);
+      const availability=vehicle?fleetAvailability(vehicle,date,assignments.filter(a=>a.id!==selected.id),selected.startAt,selected.endAt):null;
+      const conflicts=fleetConflicts({...selected,start:Date.parse(selected.startAt),end:Date.parse(selected.endAt)},assignments);
+      const staffMap=new Map(asArray(t.staff).map(x=>[x.id,x.name||x.id]));
+      const names=asArray(selected.staff).map(x=>(staffMap.get(x.employeeId)||x.employeeId)+' ('+x.role+')').join(', ')||staffMap.get(selected.employeeId)||selected.employeeId||'Unassigned';
+      inspector.innerHTML='<b>'+escapeHtml(selected.label)+'</b> · '+escapeHtml(selected.status)+'<br>'+escapeHtml(fleetTime(selected.startAt)+' → '+fleetTime(selected.endAt))+'<br>'+escapeHtml(asArray(selected.stops).join(' → ')||'Route stops not recorded')+'<br>Load: '+escapeHtml(selected.passengerCount??'Unknown')+' / '+escapeHtml(selected.capacity??vehicle?.capacity??'Unknown')+' seats · '+escapeHtml(names)+'<br>'+escapeHtml([...asArray(selected.readiness?.issues).map(x=>x.message),...asArray(availability?.issues).map(x=>x.message),...conflicts.map(x=>'Overlap: '+x.label)].join(' · ')||'No loaded scheduling exception; verify operational readiness.')+'<div class="toolbar-actions">'+(t.canEdit?'<button class="btn" data-transport-service="'+escapeHtml(selected.id)+'">Edit service</button>':'')+'</div>';
+      if(fleetPlan.scenario&&(fleetPlan.scenario.id!==selected.id||fleetPlan.scenario.revision!==selected.updatedAt))fleetPlan.scenario=null;
+      // Recalculate against the current loaded schedule instead of retaining old conflicts.
+      if(fleetPlan.scenario)fleetPlan.scenario=fleetDelayScenario(selected,fleetPlan.scenario.delay,assignments);
+      const sc=fleetPlan.scenario;
+      sim.textContent=sc?'SIMULATION ONLY · '+fleetTime(sc.start)+' → '+fleetTime(sc.end)+' · '+(sc.conflicts.length?sc.conflicts.map(x=>'Conflict: '+x.label+' ('+x.status+')').join(' · '):'No overlap in loaded services')+'. Other services remain unchanged.':'';
+    }
+    document.getElementById('fleetPlanDate')?.addEventListener('change',e=>{if(fleetWindow(e.target.value)){fleetPlan.date=e.target.value;fleetPlan.selectedId='';fleetPlan.scenario=null;renderFleetPlanner();}});
+    document.getElementById('fleetPlanBase')?.addEventListener('change',e=>{fleetPlan.base=e.target.value;fleetPlan.selectedId='';fleetPlan.scenario=null;renderFleetPlanner();});
+    document.getElementById('fleetPlanStatus')?.addEventListener('change',e=>{fleetPlan.status=e.target.value;fleetPlan.selectedId='';fleetPlan.scenario=null;renderFleetPlanner();});
+    document.getElementById('fleetPlanToday')?.addEventListener('click',()=>{fleetPlan.date=new Date().toISOString().slice(0,10);fleetPlan.selectedId='';fleetPlan.scenario=null;renderFleetPlanner();});
+    document.getElementById('fleetPlanTimeline')?.addEventListener('click',e=>{const b=e.target.closest('[data-fleet-plan-service]');if(b){fleetPlan.selectedId=b.dataset.fleetPlanService;fleetPlan.scenario=null;renderFleetPlanner();}});
+    document.getElementById('fleetSimPreview')?.addEventListener('click',()=>{const selected=asArray(STATE.transport.assignments).find(a=>a.id===fleetPlan.selectedId),delay=Number(document.getElementById('fleetSimDelay').value);fleetPlan.scenario=fleetDelayScenario(selected,delay,STATE.transport.assignments);renderFleetPlanner();if(!fleetPlan.scenario)document.getElementById('fleetSimResult').textContent='Select a scheduled or draft service and enter a delay from 0 to 720 minutes.';});
+    document.getElementById('fleetSimClear')?.addEventListener('click',()=>{fleetPlan.scenario=null;renderFleetPlanner();});
     function renderTransport() {
       const t=STATE.transport, ready=t.available===true, editable=ready&&t.canEdit===true;
       const status=document.getElementById('transportStatus');
@@ -956,6 +1045,7 @@
       status.textContent+=(status.textContent?' · ':'')+(Number.isFinite(lastScan)&&scanAge>=0&&scanAge<180000?'Alerts last checked '+new Date(lastScan).toLocaleString():'Timed alert monitor is not responding. Review services manually.');
 
       serviceBody.innerHTML=asArray(t.assignments).map(a=>`<tr><td><b>${escapeHtml(a.label)}</b><br>${escapeHtml(asArray(a.stops).join(' → '))}</td><td>${escapeHtml([a.vehicleName,a.registration].filter(Boolean).join(' · '))}</td><td>${escapeHtml(asArray(a.staff).map(m=>`${staff.get(m.employeeId)||m.employeeId} (${m.role})`).join(', ')||staff.get(a.employeeId)||a.employeeId||'Unassigned')}</td><td>${escapeHtml(date(a.startAt))}<br>${escapeHtml(date(a.endAt))}</td><td>${escapeHtml(a.passengerCount??'—')} / ${escapeHtml(a.capacity??'—')}</td><td>${escapeHtml(a.status)}<br>${escapeHtml(serviceAlerts(a))}${a.noHostApproved?' · No-Host approved':''}</td><td>${editable?`<button class="btn" data-transport-service="${escapeHtml(a.id)}">Edit</button>${a.version===2&&a.operatorType==='OWN'&&!asArray(a.staff).some(m=>m.role==='HOST')?`<button class="btn" data-transport-approve="${escapeHtml(a.id)}">Approve no Host</button>`:''}`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="empty-state">No bus services available.</td></tr>';
+      renderFleetPlanner();
       const vehicleBody=document.getElementById('transportVehicleBody');
       vehicleBody.innerHTML=asArray(t.vehicles).map(v=>`<tr><td><b>${escapeHtml(v.name)}</b></td><td>${escapeHtml(v.registration)} · ${escapeHtml(v.countryCode)}</td><td>${escapeHtml(v.baseCode)}</td><td>${escapeHtml(suppliers.get(v.supplierId)||'—')}</td><td>${escapeHtml(v.capacity)}</td><td>${escapeHtml(due(v.inspectionDue))} / ${escapeHtml(due(v.insuranceDue))}</td><td>${escapeHtml(v.status)}<br><small>${escapeHtml(fleetAvailability(v,localDay,t.assignments).state)}${fleetAvailability(v,localDay,t.assignments).issues.length?' · '+escapeHtml(fleetAvailability(v,localDay,t.assignments).issues.map(i=>i.message).join(' · ')):''}</small></td><td>${editable?`<button class="btn" data-transport-vehicle="${escapeHtml(v.id)}">Edit</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty-state">No vehicles available.</td></tr>';
     }
