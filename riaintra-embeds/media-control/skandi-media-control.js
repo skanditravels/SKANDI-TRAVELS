@@ -14,7 +14,7 @@ function today(){return new Date().toISOString().slice(0,10)}
 function post(type,payload={}){
   if(/^(?:VOY_ADMIN_SAVE_|VOY_BRAND_KIT_SAVE|VOY_DISTRIBUTION_KIT_SAVE|NEWSROOM_SAVE_|NEWSROOM_PUBLISH_POST|NEWSROOM_ARCHIVE_POST)/.test(type)){
     const requestId=`mc-save-${Date.now()}-${++saveSequence}`,panel=state.activePanel,key=actionKey(lastActionOrigin);
-    payload={...payload,requestId};pendingActions.set(requestId,{type,panel,key,version:editVersions.get(panel)||0,campaignId:type==="VOY_ADMIN_SAVE_CAMPAIGN"?payload.campaign?.campaignId||"":""});
+    payload={...payload,requestId};pendingActions.set(requestId,{type,panel,key,version:editVersions.get(panel)||0,campaignId:type==="VOY_ADMIN_SAVE_CAMPAIGN"?payload.campaign?.campaignId||"":"",pageId:type==="VOY_ADMIN_SAVE_PAGE"?payload.page?.pageId||"":"",issueId:type==="VOY_ADMIN_SAVE_PAGE"?payload.page?.issueId||"":""});
     if(lastActionOrigin?.isConnected){let slot=lastActionOrigin.parentElement?.querySelector(":scope > .mc-action-state");if(!slot){slot=document.createElement("span");slot.className="mc-action-state";slot.setAttribute("role","status");lastActionOrigin.insertAdjacentElement("afterend",slot)}slot.textContent="Saving…"}
   }
   window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*");
@@ -52,6 +52,9 @@ const baseState={
   editingCategoryId:"", editingBannerId:"", editingCardId:"", editingIssueId:"", editingWebContentId:"", editingWebMediaId:"", editingWebPlanId:""
 };
 let state={...baseState,...loadLocal()};
+// One transient builder draft. Keep it separate from the confirmed issue pages
+// so refresh, print and publication never treat an unsaved copy as persisted.
+let builderDraft=null,builderSaveNotice="";
 const modules=[
   {id:"overview",title:"Overview",icon:"⌂",panels:["controlhome"]},
   {id:"website",title:"Website",icon:"▣",panels:["websiteeditor","webcontent","webmedia","siteplan"]},
@@ -309,7 +312,43 @@ function issuePages(issueId=currentIssueId()){
   return state.pages.filter(p=>String(p.issueId||p.issueRef||"")===String(issueId)).sort((a,b)=>Number(a.pageNo||0)-Number(b.pageNo||0));
 }
 function currentPage(){
-  return state.pages.find(p=>p.pageId===state.selectedPageId||p._id===state.selectedPageId) || issuePages()[0] || null;
+  if(builderDraft&&builderDraft.issueId===currentIssueId()&&builderDraft.pageId===state.selectedPageId)return builderDraft;
+  const pages=issuePages();
+  return pages.find(p=>p.pageId===state.selectedPageId||p._id===state.selectedPageId)||pages[0]||null;
+}
+function builderSavePending(){return [...pendingActions.values()].some(item=>item.type==="VOY_ADMIN_SAVE_PAGE")}
+function markBuilderDirty(){dirtyPanels.add("builder");editVersions.set("builder",(editVersions.get("builder")||0)+1)}
+function discardBuilderDraft(){if(builderDraft&&state.selectedPageId===builderDraft.pageId)state.selectedPageId="";builderDraft=null;builderSaveNotice=""}
+function openBuilderDraft(page){
+  builderDraft=page;state.selectedPageId=page.pageId;builderSaveNotice="Unsaved draft. Save before publication or issue printing.";
+  markBuilderDirty();setPanel("builder");renderBuilder();
+}
+function prepareBuilderDraft(mode){
+  if(!state.voyLoaded||!currentIssueId()||currentIssue()?.publishStatus==="ARCHIVED"){actionError("Select a loaded, non-archived issue first.");return}
+  if(builderSavePending()){actionError("Wait for the current page save to finish.");return}
+  const pageNo=nextPageNo();
+  if(!Number.isInteger(pageNo)||pageNo>500){actionError("The issue has reached its page-number limit. Review the flatplan first.");return}
+  let page;
+  if(mode==="new"){
+    if(dirtyPanels.has("builder")&&!confirm("Discard unsaved page changes and create a new draft?"))return;
+    page=makeTemplatePage(templates[0],pageNo-1,currentIssueId());
+    Object.assign(page,{title:"New VOY page",deck:"",body:"",imageUrl:"",secondaryImageUrl:"",imageCredit:"",ctaLabel:"",ctaPath:"",blocks:[],seoNotes:""});
+  }else{
+    if(!currentPage()){actionError("Select a page first.");return}
+    let source;try{source=collectPage()}catch(error){actionError(error.message||"Check the page fields.");return}
+    if(["spread-left","spread-right"].includes(source.template)){actionError("A facing-page spread must be recreated as a matched pair.");return}
+    if(dirtyPanels.has("builder")&&!confirm(mode==="copy"?"Use the current editor content in the new copy and discard unsaved changes to the original?":"Create a style-only draft and discard unsaved changes to the original?"))return;
+    if(mode==="copy")page={...source,title:(source.title||"Untitled page").slice(0,295)+" copy",blocks:JSON.parse(JSON.stringify(source.blocks))};
+    else {
+      // Reuse presentation only, never article text, commercial details,
+      // assets, credits, structured content, approval or CTA destinations.
+      page=makeTemplatePage(templates.find(item=>item.id===source.template)||templates[0],pageNo-1,currentIssueId());
+      for(const field of ["template","imageFit","imagePosition","backgroundColor","textColor","accentColor","headingFont","bodyFont","footerText"])page[field]=source[field];
+      Object.assign(page,{category:"",kicker:"",title:"New VOY page",deck:"",body:"",imageUrl:"",secondaryImageUrl:"",imageCredit:"",destination:"",ctaLabel:"",ctaPath:"",blocks:[],seoNotes:""});
+    }
+  }
+  Object.assign(page,{pageId:uid("PAGE"),issueId:currentIssueId(),pageNo,status:"DRAFT",updatedAt:new Date().toISOString()});
+  openBuilderDraft(page);
 }
 function currentArticle(){
   return state.articles.find(a=>a.articleId===state.selectedArticleId||a._id===state.selectedArticleId) || state.articles[0] || null;
@@ -513,7 +552,8 @@ function renderBuilder(){
     </div>
     <div class="panel scroll">
       <h3>Page editor</h3>
-      <div class="mm-page-actions"><button class="btn" data-action="move-page-up">Move up</button><button class="btn" data-action="move-page-down">Move down</button><button class="btn" data-action="copy-page">Duplicate</button><button class="btn bad" data-action="delete-current-page">Remove page</button></div>
+      <p id="builderSaveNotice" class="help" role="status">${esc(builderSaveNotice)}</p>
+      <div class="mm-page-actions"><button class="btn" data-action="move-page-up" ${builderDraft||builderSavePending()?"disabled":""}>Move up</button><button class="btn" data-action="move-page-down" ${builderDraft||builderSavePending()?"disabled":""}>Move down</button><button class="btn" data-action="copy-page" ${!p.pageId||builderSavePending()?"disabled":""}>Duplicate as draft</button><button class="btn" data-action="reuse-page-layout" ${!p.pageId||builderSavePending()?"disabled":""}>Reuse layout</button><button class="btn bad" data-action="delete-current-page" ${builderSavePending()?"disabled":""}>${builderDraft?"Discard draft":"Remove page"}</button></div>
       ${pageEditorForm(p)}
     </div>
     <div class="stack">
@@ -532,9 +572,9 @@ function renderBuilder(){
 function templateCard(t,active){return `<div class="template-card ${t.cls} ${active===t.id?"active":""}" data-template="${esc(t.id)}"><div class="template-thumb"><span class="t-block dark"></span><span class="t-block light"></span><span class="t-block"></span></div><div class="template-title">${esc(t.title)}</div><div class="template-sub">${esc(t.sub)}</div></div>`}
 function pageEditorForm(p={}){
   return `<div class="admin-grid">
-    <div class="field"><label class="label">Page No.</label><input id="pageNo" class="input" type="number" value="${esc(p.pageNo||nextPageNo())}"></div>
+    <div class="field"><label class="label">Page No.</label><input id="pageNo" class="input" type="number" min="1" max="500" step="1" value="${esc(p.pageNo||nextPageNo())}"></div>
     <div class="field"><label class="label">Template</label><select id="pageTemplate">${templates.map(t=>`<option value="${t.id}" ${String(p.template||"cover")===t.id?"selected":""}>${esc(t.title)}</option>`).join("")}</select></div>
-    <div class="field"><label class="label">Status</label><select id="pageStatus">${["DRAFT","IN PROGRESS","REVIEW","APPROVED","PUBLISHED"].map(s=>`<option ${String(p.status||"DRAFT")===s?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div class="field"><label class="label">Status</label><select id="pageStatus" ${builderDraft?"disabled":""}>${(builderDraft?["DRAFT"]:["DRAFT","IN PROGRESS","REVIEW","APPROVED","PUBLISHED"]).map(s=>`<option ${String(p.status||"DRAFT")===s?"selected":""}>${s}</option>`).join("")}</select></div>
     <div class="field"><label class="label">Category</label><input id="pageCategory" class="input" value="${esc(p.category||"")}" placeholder="Destinations"></div>
     <div class="field wide"><label class="label">Kicker</label><input id="pageKicker" class="input" value="${esc(p.kicker||"")}" placeholder="Mediterranean Escape"></div>
     <div class="field wide"><label class="label">Title / headline</label><input id="pageTitle" class="input" value="${esc(p.title||"")}" placeholder="Island light, slow mornings and blue horizons"></div>
@@ -561,7 +601,7 @@ function pageEditorForm(p={}){
     </div>
     <div class="field full"><label class="label">SEO / social notes</label><textarea id="pageSeoNotes">${esc(p.seoNotes||"")}</textarea></div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="btn primary" data-action="save-page">Save page</button><button class="btn" type="button" data-media-writing="pageBody">Writing assistant</button><button class="btn" data-panel="quality">Review SEO</button></div>`;
+  <div class="row" style="margin-top:8px"><button class="btn primary" data-action="save-page" ${!state.voyLoaded||builderSavePending()?"disabled":""}>Save page</button><button class="btn" type="button" data-media-writing="pageBody">Writing assistant</button><button class="btn" data-panel="quality">Review SEO</button></div>`;
 }
 function normalizeHex(value,fallback){const v=String(value||"").trim();return /^#[0-9a-f]{6}$/i.test(v)?v:fallback}
 function fontOptions(selected){return ["Montserrat","Inter","Playfair Display","Cormorant Garamond","Georgia","Arial"].map(f=>`<option ${selected===f?"selected":""}>${f}</option>`).join("")}
@@ -1066,6 +1106,7 @@ function collectPressContact(){
   };
 }
 function upsert(listName,idField,item){
+  if(listName==="pages"&&builderDraft?.pageId===item.pageId){builderDraft={...builderDraft,...item,status:"DRAFT"};markBuilderDirty();return}
   const list=state[listName]||[];
   const id=item[idField]||item._id;
   const i=list.findIndex(x=>(x[idField]||x._id)===id);
@@ -1091,6 +1132,7 @@ function handleAction(action){
     post(action==="save-issue-upload"?"VOY_ADMIN_SAVE_ISSUE_WITH_UPLOAD":"VOY_ADMIN_SAVE_ISSUE_METADATA",{issue});toast("Issue saved to local draft and sent to backend.","ok");refreshAfterSave("save-issue");renderAll();return;
   }
   if(action==="publish-issue"){
+    if(builderDraft||dirtyPanels.has("builder")||builderSavePending()){actionError("Save or discard unsaved magazine page changes before publication.");return}
     const issue=currentIssue();const pages=issuePages();
     if(!issue){toast("Create or select an issue first.","bad");return}
     if(!pages.length){toast("Add at least one page before publishing.","bad");return}
@@ -1102,27 +1144,36 @@ function handleAction(action){
     post("VOY_ADMIN_ARCHIVE_ISSUE",{issueId:currentIssueId()});status("Archiving issue…");return;
   }
   if(action==="load-current-voy"){
+    if(builderDraft||dirtyPanels.has("builder")||builderSavePending()){actionError("Save or discard page changes before replacing the issue.");return}
     if(!currentIssueId()){toast("Create or select an issue first.","bad");return}
     if(issuePages().length&&!confirm("Replace the selected issue pages with the current VOY edition?"))return;
     const issueId=currentIssueId();const existingIds=new Set(issuePages().map(x=>x.pageId||x._id));state.pages=state.pages.filter(x=>!existingIds.has(x.pageId||x._id));const pages=currentVoyBlueprint(issueId);state.pages.push(...pages);state.selectedPageId=pages[0].pageId;
     post("VOY_ADMIN_SAVE_PAGES",{issueId,pages,replaceIssuePages:true});toast(`Loaded ${pages.length} editable VOY pages into this issue.`,"ok");renderAll();return;
   }
   if(action==="add-standard-pages"){
+    if(builderDraft||dirtyPanels.has("builder")||builderSavePending()){actionError("Save or discard page changes before adding layouts.");return}
     if(!currentIssueId()){toast("Create or select an issue first.","bad");return}
     const existing=new Set(issuePages().map(p=>p.template));const additions=templates.filter(t=>!existing.has(t.id)&&!["spread-left","spread-right"].includes(t.id)).map((t,i)=>makeTemplatePage(t,issuePages().length+i,currentIssueId()));
     if(!additions.length){toast("All layout types are already in this issue.");return}
     state.pages.push(...additions);post("VOY_ADMIN_SAVE_PAGES",{issueId:currentIssueId(),pages:additions});state.selectedPageId=additions[0].pageId;toast(`Added ${additions.length} missing page layouts.`,"ok");renderAll();return;
   }
-  if(action==="new-page"){
-    if(!currentIssueId()){toast("Create/select an issue first.","bad");setPanel("issues");return}
-    const p=makeTemplatePage(templates[0],nextPageNo()-1,currentIssueId());p.title="New VOY page";
-    state.pages.push(p);state.selectedPageId=p.pageId;setPanel("builder");return;
-  }
+  if(action==="new-page"){prepareBuilderDraft("new");return}
+  if(action==="copy-page"||action==="reuse-page-layout"){prepareBuilderDraft(action==="copy-page"?"copy":"layout");return}
   if(action==="add-block"){
     let page;try{page=collectPage()}catch(error){page={...currentPage(),blocks:parseBlocks(currentPage()?.blocks)}}if(!page)return;page.blocks=parseBlocks(page.blocks);const schema=BLOCK_SCHEMAS[page.template]||[];const item={};schema.forEach(([key])=>item[key]="");page.blocks.push(item);upsert("pages","pageId",page);state.selectedPageId=page.pageId;renderBuilder();return;
   }
   if(action==="save-page"||action==="save-current"){
-    if(state.activePanel==="builder"){let page;try{page=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}if(!page.title){toast("Page title is required.","bad");return}upsert("pages","pageId",page);state.selectedPageId=page.pageId;post("VOY_ADMIN_SAVE_PAGE",{page});toast("Page saved and sent to backend.","ok");refreshAfterSave("save-page");renderAll();return}
+    if(state.activePanel==="builder"){
+      if(!state.voyLoaded||builderSavePending())return;
+      let page;try{page=collectPage()}catch(error){actionError(error.message||"Check the page fields.");return}
+      if(!page.title||!page.issueId||!Number.isInteger(page.pageNo)||page.pageNo<1||page.pageNo>500){actionError("Enter a page title and a page number from 1 to 500 in a saved issue.");return}
+      if(issuePages().some(item=>(item.pageId||item._id)!==page.pageId&&Number(item.pageNo)===page.pageNo)){actionError("Another page already uses this page number.");return}
+      if(builderDraft?.pageId===page.pageId){page.status="DRAFT";builderDraft={...page}}
+      state.selectedPageId=page.pageId;markBuilderDirty();builderSaveNotice="Saving page…";if($("builderSaveNotice"))$("builderSaveNotice").textContent=builderSaveNotice;
+      post("VOY_ADMIN_SAVE_PAGE",{page});
+      const button=$("panel-builder")?.querySelector('[data-action="save-page"]');if(button)button.disabled=true;
+      return
+    }
     if(state.activePanel==="articles"){handleAction("save-article");return}
     if(state.activePanel==="issues"){handleAction("save-issue");return}
     if(state.activePanel==="brandkit"){handleAction("save-brand-kit");return}
@@ -1131,17 +1182,22 @@ function handleAction(action){
     if(state.activePanel==="presscontacts"){handleAction("save-press-contact");return}
     toast("Nothing active to save.");return;
   }
-  if(action==="copy-page"){let p;try{p=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}p.pageId=uid("PAGE");p.pageNo=nextPageNo();p.title=p.title+" copy";state.pages.push(p);state.selectedPageId=p.pageId;post("VOY_ADMIN_SAVE_PAGE",{page:p});renderAll();return}
   if(action==="move-page-up"||action==="move-page-down"){
+    if(builderDraft||builderSavePending()||dirtyPanels.has("builder")){actionError("Save or discard page changes before reordering.");return}
     const current=currentPage();if(!current)return;const ordered=issuePages();const index=ordered.findIndex(p=>(p.pageId||p._id)===(current.pageId||current._id));const target=action==="move-page-up"?index-1:index+1;if(index<0||target<0||target>=ordered.length)return;
     [ordered[index].pageNo,ordered[target].pageNo]=[ordered[target].pageNo,ordered[index].pageNo];post("VOY_ADMIN_REORDER_PAGES",{issueId:currentIssueId(),pages:ordered.map(p=>({pageId:p.pageId||p._id,pageNo:p.pageNo}))});renderAll();return;
   }
   if(action==="delete-current-page"){
+    if(builderSavePending())return;
+    if(builderDraft){if(confirm("Discard this unsaved draft?")){discardBuilderDraft();dirtyPanels.delete("builder");renderBuilder()}return}
     const p=currentPage();if(!p||!confirm("Remove this page from the issue?"))return;const id=p.pageId||p._id;state.pages=state.pages.filter(x=>(x.pageId||x._id)!==id);state.selectedPageId=issuePages()[0]?.pageId||"";post("VOY_ADMIN_DELETE_PAGE",{pageId:id,issueId:currentIssueId()});renderAll();return;
   }
   if(action==="toggle-bleed"){document.querySelectorAll(".mag-page").forEach(p=>p.classList.toggle("bleed"));return}
   if(action==="print-page"||action==="export-page-pdf"||action==="print-page-text"){let page;try{page=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}printVoyPages([page],action==="print-page-text");return}
-  if(action==="export-print"||action==="export-print-text"){printVoyPages(issuePages(),action==="export-print-text");return}
+  if(action==="export-print"||action==="export-print-text"){
+    if(builderDraft||dirtyPanels.has("builder")||builderSavePending()){actionError("Save or discard page changes before printing the issue. Use page preview to review unsaved work.");return}
+    printVoyPages(issuePages(),action==="export-print-text");return
+  }
   if(action==="new-article"){const a={articleId:uid("ARTICLE"),issueId:currentIssueId(),title:"New article brief",status:"DRAFT",contentType:"Feature",targetWords:900};state.articles.unshift(a);state.selectedArticleId=a.articleId;setPanel("articles");return}
   if(action==="save-article"){const a=collectArticle();if(!a.title){toast("Article title is required.","bad");return}upsert("articles","articleId",a);state.selectedArticleId=a.articleId;post("VOY_ADMIN_SAVE_ARTICLE",{article:a});toast("Article saved.","ok");refreshAfterSave("save-article");renderAll();return}
   if(action==="send-approval"){const a=collectArticle();post("VOY_APPROVAL_SEND_REQUEST",{article:a,issueId:currentIssueId()});toast("Approval request sent.");return}
@@ -1219,18 +1275,31 @@ function handleAction(action){
 // workspace is opened. Switching the record itself may discard those inputs.
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");if(button){lastActionOrigin=button;button.parentElement?.querySelectorAll(":scope > .mc-inline-error").forEach(el=>el.remove())}
+  const builderSwitch=event.target.closest("[data-edit-page],[data-select-issue],[data-edit-issue],[data-publish-issue],[data-delete-page]");
+  if(builderSwitch&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){
+    if(builderSavePending()||!confirm("Discard unsaved page changes before switching records?")){event.preventDefault();event.stopImmediatePropagation();return}
+    discardBuilderDraft();dirtyPanels.delete("builder");
+  }
   const changingRecord=event.target.closest("[data-edit-page],[data-select-issue],[data-edit-article],[data-edit-web-content],[data-edit-web-media],[data-web-plan-page],[data-edit-press-contact],[data-edit-news-post]");
-  const fresh=button?.dataset.action&&["new-issue","new-page","new-article","clear-issue","new-news-post","new-company-news","clear-news-post","clear-press-contact"].includes(button.dataset.action);
+  const fresh=button?.dataset.action&&["new-issue","new-article","clear-issue","new-news-post","new-company-news","clear-news-post","clear-press-contact"].includes(button.dataset.action);
   if((changingRecord||fresh)&&dirtyPanels.has(state.activePanel)){
     if(!confirm("Discard the unsaved changes in this editor and open another record?")){event.preventDefault();event.stopImmediatePropagation();return}
-    dirtyPanels.delete(state.activePanel);
+    if(state.activePanel==="builder")discardBuilderDraft();dirtyPanels.delete(state.activePanel);
   }
 },true);
 const editablePanels=new Set(["siteplan","webcontent","webmedia","issues","builder","articles","pressreleases","presscontacts","brandkit","categories","banners","travelcards","campaign"]);
-const selectionIds=new Set(["builderIssueSelect","pageTemplate","webPlanPage","webContentPage","webContentSection","webContentField","webMediaPage","webMediaSection","webMediaSlotSelect","releasePage"]);
+const selectionIds=new Set(["builderIssueSelect","webPlanPage","webContentPage","webContentSection","webContentField","webMediaPage","webMediaSection","webMediaSlotSelect","releasePage"]);
 const originalSelections=new WeakMap();
 document.addEventListener("focusin",event=>{if(selectionIds.has(event.target.id))originalSelections.set(event.target,event.target.value)},true);
-document.addEventListener("change",event=>{if(selectionIds.has(event.target.id)&&dirtyPanels.has(state.activePanel)){if(!confirm("Discard unsaved changes before changing this selection?")){event.target.value=originalSelections.get(event.target)??event.target.value;event.stopImmediatePropagation()}else dirtyPanels.delete(state.activePanel)}},true);
+document.addEventListener("change",event=>{
+  if(event.target.id==="builderIssueSelect"&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){
+    if(builderSavePending()||!confirm("Discard unsaved page changes before changing issues?")){event.target.value=currentIssueId();event.stopImmediatePropagation();return}
+    discardBuilderDraft();dirtyPanels.delete("builder");return
+  }
+  if(selectionIds.has(event.target.id)&&dirtyPanels.has(state.activePanel)){
+    if(!confirm("Discard unsaved changes before changing this selection?")){event.target.value=originalSelections.get(event.target)??event.target.value;event.stopImmediatePropagation()}else dirtyPanels.delete(state.activePanel)
+  }
+},true);
 function markEditorDirty(event){const field=event.target;if(!field?.matches?.("input,textarea,select,[contenteditable=true]")||selectionIds.has(field.id))return;const panel=field.closest(".panel-view");if(!panel||!editablePanels.has(panel.id.replace(/^panel-/,""))||field.type==="search"||/query|search|filter/i.test(field.id||""))return;const id=panel.id.replace(/^panel-/,"");dirtyPanels.add(id);editVersions.set(id,(editVersions.get(id)||0)+1)}
 document.addEventListener("input",markEditorDirty,true);document.addEventListener("change",markEditorDirty,true);
 document.addEventListener("change",event=>{
@@ -1245,7 +1314,12 @@ document.addEventListener("click",e=>{
   const module=e.target.closest("[data-module]");if(module){setModule(module.dataset.module);return}
   const nav=e.target.closest("[data-panel]");if(nav){setPanel(nav.dataset.panel);return}
   const act=e.target.closest("[data-action]");if(act){handleAction(act.dataset.action);return}
-  const tmpl=e.target.closest("[data-template]");if(tmpl){const p=currentPage();if(!p){handleAction("new-page");return}p.template=tmpl.dataset.template;renderBuilder();return}
+  const tmpl=e.target.closest("[data-template]");if(tmpl){
+    if(builderSavePending())return;
+    if(!currentPage()){handleAction("new-page");return}
+    let page;try{page=collectPage()}catch(error){actionError(error.message);return}
+    page.template=tmpl.dataset.template;upsert("pages","pageId",page);markBuilderDirty();renderBuilder();return
+  }
   const blockRemove=e.target.closest("[data-block-remove]");if(blockRemove){let p;try{p=collectPage()}catch(_){p=currentPage()}if(p){const b=parseBlocks(p.blocks);b.splice(Number(blockRemove.dataset.blockRemove),1);p.blocks=b;upsert("pages","pageId",p);renderBuilder()}return}
   const blockMove=e.target.closest("[data-block-move]");if(blockMove){let p;try{p=collectPage()}catch(_){p=currentPage()}if(p){const b=parseBlocks(p.blocks),i=Number(blockMove.dataset.blockIndexAction),j=blockMove.dataset.blockMove==="up"?i-1:i+1;if(i>=0&&j>=0&&j<b.length){[b[i],b[j]]=[b[j],b[i]];p.blocks=b;upsert("pages","pageId",p);renderBuilder()}}return}
   const page=e.target.closest("[data-edit-page]");if(page){state.selectedPageId=page.dataset.editPage;setPanel("builder");return}
@@ -1309,7 +1383,11 @@ document.addEventListener("change",e=>{
   if(e.target.id==="pageBlocks"){try{const page=collectPage();upsert("pages","pageId",page);renderBuilder()}catch(error){actionError(error.message||"Check template data.")}}
   if(e.target.closest("#panel-builder"))scheduleVoyPreview();
   if(e.target.id==="builderIssueSelect"){state.selectedIssueId=e.target.value;state.selectedPageId="";renderAll()}
-  if(e.target.id==="pageTemplate"){const p=currentPage();if(p){p.template=e.target.value;if(!parseBlocks(p.blocks).length)p.blocks=defaultBlocksForTemplate(p.template);renderBuilder()}}
+  if(e.target.id==="pageTemplate"){
+    if(builderSavePending())return;
+    let page;try{page=collectPage()}catch(error){actionError(error.message);return}
+    upsert("pages","pageId",page);markBuilderDirty();renderBuilder();
+  }
   if(e.target.id==="webPlanPage"){state.editorialSelection.planPageKey=e.target.value;renderSitePlanner()}
   if(e.target.id==="webContentPage"){state.editorialSelection.copyPageKey=e.target.value;state.editorialSelection.copySectionId="";state.editorialSelection.copyFieldId="";renderWebContent()}
   if(e.target.id==="webContentSection"){state.editorialSelection.copySectionId=e.target.value;state.editorialSelection.copyFieldId="";renderWebContent()}
@@ -1417,6 +1495,18 @@ window.addEventListener("message",e=>{
   }
   if(m.type==="VOY_ADMIN_SAVED"){
     const pending=p.requestId?pendingActions.get(p.requestId):null;
+    if(pending?.type==="VOY_ADMIN_SAVE_PAGE"&&pending.panel==="builder"){
+      if(p.ok!==true||p.page?.pageId!==pending.pageId||p.page?.issueId!==pending.issueId){
+        pendingActions.delete(p.requestId);const button=$("panel-builder")?.querySelector('[data-action="save-page"]');if(button)button.disabled=false;
+        builderSaveNotice="Save not confirmed. Review and retry.";if($("builderSaveNotice"))$("builderSaveNotice").textContent=builderSaveNotice;
+        actionError(builderSaveNotice,pending.key);return
+      }
+      if(builderDraft?.pageId===pending.pageId)builderDraft=null;
+      upsert("pages","pageId",p.page);state.selectedPageId=p.page.pageId;settleSave("VOY_",p);
+      builderSaveNotice=dirtyPanels.has("builder")?"Page saved. More unsaved edits remain.":"Page saved.";
+      if(!dirtyPanels.has("builder"))renderBuilder();else {const button=$("panel-builder")?.querySelector('[data-action="save-page"]');if(button)button.disabled=false;if($("builderSaveNotice"))$("builderSaveNotice").textContent=builderSaveNotice}
+      requestLiveRefresh("backend-saved");return
+    }
     if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){
       if(p.ok!==true||!p.entity||p.entity.entityType!=="campaign"||recordId(p.entity)!==pending.campaignId){pendingActions.delete(p.requestId);const button=findAction(pending.key);if(button)button.disabled=false;actionError("Save was not confirmed. Refresh the records before retrying.",pending.key);return}
       const saved=p.entity;upsert("campaigns","campaignId",saved);
@@ -1450,7 +1540,7 @@ window.addEventListener("message",e=>{
     state.adReport={...report,status:"error",result:null,message:p.message||"Placement report unavailable. Try again."};
     if(state.campaignView==="report")renderCampaign();return;
   }
-  if(m.type==="VOY_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){const button=findAction(pending.key);if(button)button.disabled=false}actionError(m.message||p.message||"The action could not be completed.",pending?.key);return}
+  if(m.type==="VOY_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);if(pending?.type==="VOY_ADMIN_SAVE_PAGE"&&pending.panel==="builder"){const button=$("panel-builder")?.querySelector('[data-action="save-page"]');if(button)button.disabled=false;builderSaveNotice="Page save failed. Your edits are retained.";if($("builderSaveNotice"))$("builderSaveNotice").textContent=builderSaveNotice}if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){const button=findAction(pending.key);if(button)button.disabled=false}actionError(m.message||p.message||"The action could not be completed.",pending?.key);return}
   if(m.type==="NEWSROOM_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The newsroom action could not be completed.",pending?.key);return}
   if(m.type==="VOY_ASSET_SEARCH_RESULT"){state.assetResults=p.results||p.assets||[];status(`${state.assetResults.length} asset results loaded.`,"ok");setPanel("assets");return}
   if(m.type==="VOY_DESTINATION_RESEARCH_RESULT"){state.destinationResearch=p.result||p;status("Destination research loaded.","ok");setPanel("research");return}
