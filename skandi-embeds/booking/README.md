@@ -1,5 +1,7 @@
 # Booking page source
 
+- **2026-12-14 UTC** Guest confirmation actions use the canonical help route. Member confirmations still open upcoming trips. No reservation or payment transition was added. See [email release and rollback](../../docs/email-templates/automation-release.md).
+
 ## 2026-12-12 — Optional travel cards
 
 The member payment preparation path uses the existing Stripe client and existing authorized cart. Guests and single-use payments retain their regular flow. Checkout never creates a wallet. A member can start setup from My SKANDI → My Wallet → Travel cards. The optional portal and checkout session require the Wix secret `STRIPE_TRAVEL_WALLET_CONFIG` identifying a dedicated Stripe Billing Portal configuration for payment-method management only. Leave this unset until the appropriate environment and feature settings are approved. No provider configuration is committed here.

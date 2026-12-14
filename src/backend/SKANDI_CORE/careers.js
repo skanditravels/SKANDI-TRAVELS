@@ -10,6 +10,8 @@ import {
 } from "backend/SKANDI_CORE/supabaseServer";
 import { createHash, randomBytes, randomInt, randomUUID } from "crypto";
 
+import { notifyApplicationRecorded, notifyApplicantChallenge } from "backend/SKANDI_CORE/automationEmailEvents";
+
 export const CAREERS_VERSION = "B-011.1";
 
 const PRIVATE_BUCKET = "skandi-private-assets";
@@ -400,6 +402,7 @@ export async function submitCareerApplicationCore(input = {}) {
   }
 
   await audit("PUBLIC_APPLICATION_SUBMITTED", applicantId, { positionId: position.positionId, status: "APPLIED" });
+  await notifyApplicationRecorded({ applicationId:applicantId, positionId:position.positionId, email });
 
   return {
     ok: true,
@@ -412,7 +415,7 @@ export async function submitCareerApplicationCore(input = {}) {
 }
 
 function genericAccessMessage() {
-  return "If this email matches a SKANDI Careers application, the access-code request has been queued for Careers.";
+  return "If you have a SKANDI Careers application, check your inbox for a code. If it doesn’t arrive, contact Careers.";
 }
 
 export async function requestApplicantPortalCodeCore(input = {}) {
@@ -472,37 +475,13 @@ export async function requestApplicantPortalCodeCore(input = {}) {
     updated_at: new Date().toISOString()
   });
 
-  await insert("career_mailbox_messages", {
-    message_key: businessKey("CAREER-MAIL"),
-    candidate_id: clean(applicants[0]?.applicant_id, 160) || null,
-    direction: "OUTBOUND",
-    subject: "Your SKANDI Careers applicant portal access code",
-    body: `Your SKANDI Careers access code is ${code}. It expires in 15 minutes.`,
-    from_address: null,
-    received_at: null,
-    payload: {
-      type: "APPLICANT_ACCESS_CODE",
-      toAddress: email,
-      deliveryStatus: "PENDING_PROVIDER",
-      expiresAt,
-      portalVisible: false
-    },
-    created_by_agent_user_id: null,
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString()
+  // The access code only enters the verified private trigger. Never persist it
+  // as readable mailbox text or include delivery state in a public response.
+  const providerStatus = await notifyApplicantChallenge({
+    email, code, codeHash, applicantId: applicants[0].applicant_id
   });
-
-  await audit("APPLICANT_ACCESS_CODE_REQUESTED", sha(email).slice(0, 24), {
-    queued: true,
-    providerStatus: "PENDING_PROVIDER"
-  });
-
-  return {
-    ok: true,
-    queued: true,
-    deliveryStatus: "PENDING_PROVIDER",
-    message: genericAccessMessage()
-  };
+  await audit("APPLICANT_ACCESS_CODE_REQUESTED", sha(email).slice(0, 24), { providerStatus });
+  return { ok: true, queued: true, message: genericAccessMessage() };
 }
 
 export async function verifyApplicantPortalCodeCore(input = {}) {

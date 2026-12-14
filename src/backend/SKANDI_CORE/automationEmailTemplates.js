@@ -238,7 +238,20 @@ function clubMessageMjml(key, copy, audience) {
   </mjml>`;
 }
 
-export function compileAutomationEmailContent({ workflowKey, audience, copyOverrides = {} } = {}) {
+function packageContent(key, definition, audience, locale) {
+  const item = definition.localized?.[audience + "/" + locale];
+  if (!item) throw new Error("No approved locale mapping for this audience");
+  const mjml = item.markup().replace(/\{\{(\w+)\}\}/g, (_, field) => wixPlaceholder(field));
+  if (mjml.includes("{{") || mjml.includes("preview.invalid")) throw new Error("Incomplete email mapping");
+  return Object.freeze({
+    workflowKey: key, audience, locale, emailType: definition.emailType,
+    triggerKey: "", requiredPlaceholders: [...item.fields],
+    content: { emailSubject: item.subject, emailPreheader: item.preheader,
+      composer: { composerDataJson: JSON.stringify({ mjml }) }, editorType: "MJML" }
+  });
+}
+
+export function compileAutomationEmailContent({ workflowKey, audience, copyOverrides = {}, packageLocale } = {}) {
   const key = normalizeWorkflowKey(workflowKey);
   const definition = EMAIL_WORKFLOWS[key];
   if (!definition) throw new Error(`Unknown SKANDI email workflow: ${key || "(empty)"}`);
@@ -246,6 +259,12 @@ export function compileAutomationEmailContent({ workflowKey, audience, copyOverr
   const normalizedAudience = normalizeAudience(audience);
   if (!definition.audiences.includes(normalizedAudience)) {
     throw new Error(`Audience ${normalizedAudience} is not allowed for workflow ${key}`);
+  }
+
+  if (packageLocale !== undefined || definition.template === "PACKAGE") {
+    if (audience !== normalizedAudience) throw new Error("An explicit package audience is required");
+    if (Object.keys(copyOverrides).length) throw new Error("Package copy overrides are not supported");
+    return packageContent(key, definition, normalizedAudience, packageLocale ?? "en-US");
   }
 
   const copy = mergeCopy(definition, normalizedAudience, copyOverrides);
@@ -289,6 +308,7 @@ export function emailCatalogSnapshot() {
     workflowKey: key,
     category: value.category,
     audiences: [...value.audiences],
+    packageVariants: Object.keys(value.localized || {}),
     emailType: value.emailType,
     triggerKey: value.triggerKey,
     secure: value.secure,

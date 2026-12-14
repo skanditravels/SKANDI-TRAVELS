@@ -3,6 +3,8 @@
 // Booking state, supplier identities and payment remain owned by customerBooking/bookingCart.
 // This component dispatches only; Wix Automations owns the branded email and delivery.
 
+import { SITE_MAP, APP_ROUTES } from "public/siteMap";
+import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { customTrigger } from "@wix/automations";
 import { auth } from "@wix/essentials";
 import { secrets } from "wix-secrets-backend.v2";
@@ -18,8 +20,9 @@ const DELIVERY_TABLE = "customer_notifications";
 const SECRET_NAME = "SKANDI_BOOKING_CONFIRMATION_TRIGGER_ID";
 const GUEST_READY_SECRET = "SKANDI_GUEST_BOOKING_CONFIRMATION_READY";
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const MANAGE_BOOKING_URL = "https://www.skanditravels.com/my-profile?section=trips&view=upcoming";
-const GUEST_HELP_URL = "https://www.skanditravels.com/about/support";
+const MANAGE_BOOKING_PATH = APP_ROUTES.myProfile + "?section=trips&view=upcoming";
+const MANAGE_BOOKING_URL = new URL(MANAGE_BOOKING_PATH, EMAIL_PLATFORM.siteUrl).href;
+const GUEST_HELP_URL = new URL(SITE_MAP.support, EMAIL_PLATFORM.siteUrl).href;
 
 const array = value => Array.isArray(value) ? value : [];
 const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -228,7 +231,7 @@ async function claim(id, context, row, bookingRef) {
     message: "Booking confirmation delivery was requested.",
     entity_type: "BOOKING_CART",
     entity_id: str(row.cart_id, 50),
-    action_path: context.memberId ? "/my-profile?section=trips&view=upcoming" : "/about/support",
+    action_path: context.memberId ? MANAGE_BOOKING_PATH : SITE_MAP.support,
     read: true,
     payload: { deliveryState:"DISPATCHING", reference:bookingRef, startedAt:new Date().toISOString() }
   };

@@ -85,9 +85,11 @@ export async function generateAutomationEmailActionMapping({
   triggerSchemaContactIdPath = "contactId",
   notificationTopicId = "",
   senderDetailsId = "",
+  packageLocale,
   copyOverrides = {}
 } = {}) {
-  const compiled = compileAutomationEmailContent({ workflowKey, audience, copyOverrides });
+  const compiled = compileAutomationEmailContent({ workflowKey, audience, copyOverrides, packageLocale });
+  if (compiled.locale) throw new SkandiError("PACKAGE_BINDING_REQUIRED", "Prepare a scoped package mapping against the verified event schema first.");
   const action = {
     emailType: compiled.emailType,
     recipients: {
@@ -159,12 +161,14 @@ export async function syncAutomationEmailAction({
   audience,
   copyOverrides = {},
   expectedTriggerKey = "",
+  packageLocale,
   dryRun = false
 } = {}) {
   const aid = assertGuid(automationId, "automationId");
   const xid = assertGuid(actionId, "actionId");
   const target = await verifiedSendEmailTarget(aid, xid);
-  const compiled = compileAutomationEmailContent({ workflowKey, audience, copyOverrides });
+  const compiled = compileAutomationEmailContent({ workflowKey, audience, copyOverrides, packageLocale });
+  if (compiled.locale && dryRun !== true) throw new SkandiError("PACKAGE_DRAFT_REQUIRED", "Use a verified builder draft. Never convert native sections during a package sync.");
 
   const expected = clean(expectedTriggerKey || compiled.triggerKey, 200);
   if (expected && target.triggerKey && expected !== target.triggerKey) {

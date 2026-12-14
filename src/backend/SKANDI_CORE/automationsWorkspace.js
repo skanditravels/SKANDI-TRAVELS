@@ -320,7 +320,7 @@ export async function getAutomationGraphCore({automationId}={}){
 // Draft changes are made against a freshly retrieved provider revision. Sensitive
 // values stay on the server and are restored when a retained field is saved.
 const PROTECTED_VALUE='[protected]';
-const SENSITIVE_KEY=/(?:authorization|password|passphrase|secret|credential|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key)/i;
+const SENSITIVE_KEY=/(?:authorization|password|passphrase|secret|credential|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key|^hook[_-]?id$)/i;
 function protectedString(value){return typeof value==='string'&&(/\bBearer\s+\S+/i.test(value)||/[?&](?:token|secret|api[_-]?key|password)=/i.test(value)||/^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value));}
 function redactDefinition(value,key='',depth=0){
   if(depth>30)problem('AUTOMATION_DEFINITION_DEPTH','The workflow definition is too deeply nested.');
@@ -383,13 +383,68 @@ async function standaloneDraft(id){
   }
   problem('AUTOMATION_DRAFT_NOT_FOUND','The selected draft was not found. Refresh the list.');
 }
+// The builder projection can omit trigger and action schemas, including on a
+// standalone draft. Never save a projection over the full provider revision.
+async function completeDraftRevision(row) {
+  const id=row?._id||row?.id,revision=String(row?.revision||'');
+  if(!id||!revision||!row.draftInfo)problem('AUTOMATION_DRAFT_CHANGED','Reload the selected draft.');
+  let full;
+  try {full=(await getAutomationRevision(id,{revision,fields:['OVERRIDE_SCHEMA']}))?.automation;}
+  catch(_){problem('AUTOMATION_REVISION_UNAVAILABLE','Could not verify the entire draft. Refresh before continuing.');}
+  if((full?._id||full?.id)!==id||String(full?.revision)!==revision||!full?.draftInfo||
+    (full.draftInfo.originalAutomationId||'')!==(row.draftInfo.originalAutomationId||'')||!full.configuration)
+    problem('AUTOMATION_REVISION_CHANGED','The complete draft revision could not be confirmed.');
+  return full;
+}
+function preserveSchemas(current,next) {
+  function retain(before,after){
+    if(!before||!after)return;
+    for(const key of ['overrideSchema','overrideOutputSchema']){
+      if(before[key]!==undefined){
+        if(after[key]!==undefined&&JSON.stringify(before[key])!==JSON.stringify(after[key]))
+          problem('AUTOMATION_SCHEMA_CHANGED','Review field schema changes in the provider editor.');
+        after[key]=before[key];
+      }
+    }
+  }
+  if(current.trigger?.triggerKey===next.trigger?.triggerKey&&current.trigger?.appId===next.trigger?.appId)
+    retain(current.trigger,next.trigger);
+  for(const [id,action] of Object.entries(dict(current.actions))){
+    const edited=next.actions?.[id];
+    if(!edited||action.type!==edited.type||action.appDefinedInfo?.actionKey!==edited.appDefinedInfo?.actionKey||
+       action.appDefinedInfo?.appId!==edited.appDefinedInfo?.appId)continue;
+    retain(action,edited);
+    retain(action.appDefinedInfo,edited.appDefinedInfo);
+  }
+}
+async function checkPublishedSchema(original,draft){
+  const target=draft.configuration.trigger;
+  const source=original.configuration?.trigger;
+  const custom=trigger=>/(?:-custom_trigger|-webhook)$/.test(trigger?.triggerKey||'');
+  if(!custom(source)&&!custom(target))return;
+  const id=original._id||original.id,revision=String(original.revision||'');
+  if(!id||!revision)problem('AUTOMATION_REVISION_CHANGED','Refresh the live version before publishing.');
+  const full=(await getAutomationRevision(id,{revision,fields:['OVERRIDE_SCHEMA']}))?.automation;
+  const before=full?.configuration?.trigger;
+  if((full?._id||full?.id)!==id||String(full.revision)!==revision||!before||
+     before.triggerKey!==target?.triggerKey||before.appId!==target.appId||
+     before.automationConfigMapping?.hookId!==target.automationConfigMapping?.hookId)
+    problem('AUTOMATION_TRIGGER_CHANGED','Review trigger changes in the provider editor.');
+  for(const schema of ['overrideSchema','overrideOutputSchema']){
+    for(const [name,field] of Object.entries(before[schema]?.properties||{})){
+      const next=target[schema]?.properties?.[name];
+      if(!next||['type','format','identityType'].some(k=>field[k]!==next[k]))
+        problem('AUTOMATION_SCHEMA_CHANGED','A live trigger field is missing or changed. Review the schema before publishing.');
+    }
+  }
+}
 async function currentDraft({draftId,originalId}={}){
   const id=requireId(draftId,'Draft ID');
   if(originalId){
     const original=requireId(originalId,'Automation ID');
     const response=await getOrCreateDraftAutomation(original);const row=response?.automation||response;
     if(String(row?._id||row?.id)!==id)problem('AUTOMATION_DRAFT_CHANGED','The selected draft changed. Refresh before continuing.');
-    return row;
+    return completeDraftRevision(row);
   }
   // The list response is used only to verify that this is a standalone draft.
   // Fetch the complete draft before an update; list projections may omit fields.
@@ -397,7 +452,7 @@ async function currentDraft({draftId,originalId}={}){
   const response=await getOrCreateDraftAutomation(id),row=response?.automation||response;
   if(String(row?._id||row?.id)!==id||!row?.draftInfo)
     problem('AUTOMATION_DRAFT_CHANGED','The selected draft changed. Refresh before continuing.');
-  return row;
+  return completeDraftRevision(row);
 }
 export async function openAutomationDraftCore(input={}){
   await session({manage:true});
@@ -426,6 +481,7 @@ export async function saveAutomationDraftCore(input={}){
   const submitted=dict(input.definition);
   if(JSON.stringify(submitted).length>250000||!submitted.name||!submitted.configuration||Array.isArray(submitted.configuration))problem('AUTOMATION_DEFINITION_INVALID','Enter a name and a valid workflow configuration.');
   const config=restoreDefinition(submitted.configuration,current.configuration);
+  preserveSchemas(current.configuration,config);
   config.status=current.configuration?.status||'INACTIVE';
   if(current.origin!=='USER'){
     if(JSON.stringify(config.trigger)!==JSON.stringify(current.configuration?.trigger))problem('AUTOMATION_TRIGGER_RESTRICTED','The event for this installed workflow is controlled by its provider.');
@@ -459,7 +515,12 @@ export async function publishAutomationDraftCore(input={}){
     const found=await getAutomation(draft.draftInfo.originalAutomationId),original=found?.automation||found;
     if(original?.settings?.readonly||original?.settings?.disableStatusChange)problem('AUTOMATION_CONTROL_RESTRICTED','This workflow cannot be published or activated by this account.');
     if(input.originalRevision&&String(input.originalRevision)!==String(original?.revision))problem('AUTOMATION_REVISION_CHANGED','The live workflow changed since the draft was opened. Review it again.');
+    await checkPublishedSchema(original,draft);
   }
+  const trigger=draft.configuration.trigger;
+  if(/(?:-custom_trigger|-webhook)$/.test(trigger?.triggerKey||'')&&
+     !Object.keys(trigger.overrideSchema?.properties||trigger.overrideOutputSchema?.properties||{}).length)
+    problem('AUTOMATION_SCHEMA_REQUIRED','The stored trigger fields are missing. Restore the verified schema before publishing.');
   const validation=await validateAutomation(draft);
   if(!validationPasses(validation,input.acceptWarnings===true))return {ok:false,hasWarnings:validation?.status==='VALID_WITH_WARNINGS',validation:redactDefinition(validation),reason:validation?.status==='VALID_WITH_WARNINGS'?'Review the validation warnings before publishing.':'Validation did not pass; the draft was not published.'};
   const response=await publishDraftAutomation(String(draft._id||draft.id)),row=response?.automation||response;

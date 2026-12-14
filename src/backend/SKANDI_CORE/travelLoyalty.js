@@ -2,6 +2,7 @@
 // SKANDI V12 — deferred travel loyalty release.
 // Booking truth remains in ALTEA/Supabase. Wix Loyalty is the external points account authority.
 
+import { notifyTravelPoints } from "backend/SKANDI_CORE/automationEmailEvents";
 import { accounts } from "wix-loyalty.v2";
 import { elevate } from "wix-auth";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
@@ -259,6 +260,15 @@ async function releaseBookingAccrual(booking) {
     errorCode: null
   });
 
+  if (ledger?.id) {
+    await notifyTravelPoints({ transactionId, memberId:profile.member_id,
+      wixMemberId:profile.wix_member_id || profile.member_id, accountId:loyaltyAccountId,
+      bookingId:clean(booking.id,80) }, async () => {
+      const current = await customerProfile(profile.member_id);
+      if (!current?.is_loyalty_member || current.wix_member_id !== profile.wix_member_id) return null;
+      return resolveWixLoyaltyAccount(current);
+    });
+  }
   return { posted: true, transactionId, pointsAmount };
 }
 

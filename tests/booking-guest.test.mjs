@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { SITE_MAP, APP_ROUTES } from '../src/public/siteMap.js';
+import { EMAIL_PLATFORM } from '../src/backend/SKANDI_CORE/automationEmailConfig.js';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {createRequire} from 'node:module';
@@ -22,7 +24,7 @@ async function moduleInVm(path, bindings, exports) {
     code = code.slice(0,node.start) + code.slice(node.end);
   }
   code = code.replace(/^export\s+/gm,'');
-  const context = vm.createContext({console,URL,URLSearchParams,Date,Map,Set,Promise,setTimeout,clearTimeout,...bindings});
+  const context = vm.createContext({console,URL,URLSearchParams,Date,Map,Set,Promise,setTimeout,clearTimeout,APP_ROUTES,SITE_MAP,EMAIL_PLATFORM,...bindings});
   vm.runInContext(code + '\n;globalThis.__exports = {' + exports.join(',') + '};',context,{filename:path});
   return context.__exports;
 }
@@ -463,7 +465,8 @@ test('guest confirmation payload includes only verified itinerary and fare data'
   assert.match(data.flightDetails,/JFK → ARN/);
   assert.match(data.cancellationTerms,/Refund before departure: not allowed/);
   assert.match(data.cancellationTerms,/USD 30.00/);
-  assert.equal(data.manageBookingUrl,'https://www.skanditravels.com/about/support');
+  assert.equal(data.manageBookingUrl,'https://www.skanditravels.com/help');
+  assert.equal(data.documentCenterUrl,data.manageBookingUrl);
   assert.equal('contactId' in data,false);
   assert.equal('memberId' in data,false);
   row.created_at='2026-11-09T23:30:00.987-05:00';

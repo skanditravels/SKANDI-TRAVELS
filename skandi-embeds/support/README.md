@@ -5,6 +5,8 @@
 
 ## INFO / LOG
 
+- **2026-12-14 UTC** Verified member cases can notify the owner on creation, public agent replies and status changes. Private notes and unverified recipients are excluded. Delivery is disabled by default. See [email release and rollback](../../docs/email-templates/automation-release.md).
+
 - **Current status:** `V12 SUPPORT SOURCE / ROUTING CONVERGENCE — STATICALLY VERIFIED / LIVE WIX TEST REQUIRED`
 - **System:** SKANDI customer website
 - **Route:** `/help`

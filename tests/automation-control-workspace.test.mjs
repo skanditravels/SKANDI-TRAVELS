@@ -52,13 +52,14 @@ async function workspaceHarness({role='OWNER',record,revisionRecord}={}){
   getAutomationRevision:async(...args)=>{calls.push(['revision',...args]);return {automation:structuredClone(revisionRecord||current)}},
   updateAutomation:async(...args)=>{calls.push(['update',...args]);current.configuration=args[1].configuration;if(typeof args[1].archived==='boolean')current.archived=args[1].archived;return structuredClone(current)},
   validateAutomation:async()=>({status:'VALID'}),
+  updateDraftAutomation:async(...args)=>{calls.push(['update',...args]);return structuredClone({...current,...args[1]})},
   getOrCreateDraftAutomation:async()=>structuredClone(current),
   queryAutomationsWithDrafts:async()=>({automations:[structuredClone(current)],pagingMetadata:{hasNext:false}})
  };
  const provider=new Proxy(mock,{get:(o,k)=>o[k]||async function(){throw new Error('Unexpected provider call: '+String(k))}});
  const ctx={auth:{elevate:x=>x},automationsV2:provider,triggerCatalog:provider,actionCatalog:provider,automationEmailAction:provider,randomUUID:()=>id,
  requireStaffPortalSessionCore:async()=>({accessRole:role,profile:{}}),getVoyAdminBootstrapCore:async()=>({campaigns:[]}),saveVoyEntityCore:async()=>({ok:true,entity:{}}),deleteVoyEntityCore:async()=>({ok:true}),getAutomationAdminSnapshotCore:async()=>({automations:[]}),EMAIL_PLATFORM:{},EMAIL_WORKFLOWS:{},COMMON_DYNAMIC_VARIABLE_KEYS:[],console};
- vm.createContext(ctx);vm.runInContext(source+'\nthis.exposed={redactDefinition,restoreDefinition,connectionFields,content,setAutomationStatusCore,setAutomationArchivedCore,saveAutomationDraftCore};',ctx);
+ vm.createContext(ctx);vm.runInContext(source+'\nthis.exposed={redactDefinition,restoreDefinition,connectionFields,content,setAutomationStatusCore,setAutomationArchivedCore,saveAutomationDraftCore,completeDraftRevision,preserveSchemas,checkPublishedSchema,publishAutomationDraftCore};',ctx);
  return {api:ctx.exposed,calls,current};
 }
 
@@ -180,4 +181,39 @@ test('visual workflow editor displays branches and preserves unrelated protected
   const slot=w.document.querySelector('[data-flow-slot="a"][data-flow-key="falsePostActionIds"]');assert.ok(slot);slot.click();w.document.querySelector('#addStep').click();await tick();
   const actual=JSON.parse(w.document.querySelector('#draftDefinition').value);assert.equal(actual.configuration.actions.a.conditionInfo.orExpressionGroups[0].booleanExpressions[0],'{{false}}');assert.equal(actual.configuration.actions.b.appDefinedInfo.inputMapping.apiKey,'[protected]');assert.deepEqual(actual.configuration.actions.a.conditionInfo.falsePostActionIds,['cccccccc-cccc-4ccc-8ccc-cccccccccccc']);assert.equal(actual.configuration.actions['cccccccc-cccc-4ccc-8ccc-cccccccccccc'].id,'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
  }finally{dom.window.close()}
+});
+
+test('draft saves retain trigger and action schemas omitted by the builder',async()=>{
+ const record={_id:draftId,revision:'4',origin:'USER',draftInfo:{originalAutomationId:id},
+   configuration:{status:'INACTIVE',trigger:{appId:id,triggerKey:'wix_automations-custom_trigger',automationConfigMapping:{hookId:id}},
+     rootActionIds:['a'],actions:{a:{type:'APP_DEFINED',appDefinedInfo:{appId:id,actionKey:'triggered-emails'}}}}};
+ const full=structuredClone(record);
+ const schema={type:'object',properties:{message:{type:'string'}}};
+ full.configuration.trigger.overrideSchema=schema;
+ full.configuration.actions.a.appDefinedInfo.overrideOutputSchema=schema;
+ const {api,calls}=await workspaceHarness({record,revisionRecord:full});
+ const definition={name:'Mail',configuration:api.redactDefinition(record.configuration)};
+ assert.equal(definition.configuration.trigger.automationConfigMapping.hookId,'[protected]');
+ await api.saveAutomationDraftCore({draftId,originalId:id,revision:'4',definition});
+ const updated=calls.find(c=>c[0]==='update')[2].configuration;
+ assert.equal(updated.trigger.automationConfigMapping.hookId,id);
+ assert.equal(updated.trigger.overrideSchema.properties.message.type,'string');
+ assert.equal(updated.actions.a.appDefinedInfo.overrideOutputSchema.properties.message.type,'string');
+ assert.deepEqual(Array.from(calls[0][2].fields),['OVERRIDE_SCHEMA']);
+ const stale=await workspaceHarness({record,revisionRecord:{...full,revision:'5'}});
+ await assert.rejects(stale.api.completeDraftRevision(record),/could not be confirmed/);
+ assert.throws(()=>api.preserveSchemas(full.configuration,{trigger:{...full.configuration.trigger,overrideSchema:{}}}),/schema changes/);
+});
+
+test('a partial live schema cannot be published even if warnings are accepted',async()=>{
+ const trigger={appId:id,triggerKey:'wix_automations-custom_trigger',overrideSchema:{properties:{a:{type:'string'},b:{type:'string'}}}};
+ const original={_id:id,revision:'7',configuration:{trigger}};
+ const {api}=await workspaceHarness({record:original});
+ const draft=structuredClone(original);
+ await api.checkPublishedSchema(original,draft);
+ delete draft.configuration.trigger.overrideSchema.properties.b;
+ await assert.rejects(api.checkPublishedSchema(original,draft),/field is missing/);
+ delete draft.configuration.trigger.overrideSchema;
+ const standalone=await workspaceHarness({record:{...draft,_id:draftId,draftInfo:{}}});
+ await assert.rejects(standalone.api.publishAutomationDraftCore({confirm:true,revision:'7',draftId,acceptWarnings:true}),/trigger fields are missing/);
 });
