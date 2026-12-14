@@ -527,3 +527,26 @@ test('advertising report uses a SiteMember facade and is not publicly exported',
   assert.match(facade,/export const getVoyAdvertisingReport = webMethod\(\s*Permissions\.SiteMember/);
   assert.doesNotMatch(publicFacade,/getVoyAdvertisingReport|getVoyPlacementSnapshotCore/);
 });
+
+
+const singlePageFactory=vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation){'+editorialSource+';return saveVoyPageCore;})',{URL});
+function singlePageHarness(options={}){
+  const calls=[];
+  const save=singlePageFactory(async req=>{
+    calls.push(plain(req));
+    if(req.method==='GET'){
+      if(req.table==='organizations')return [organization];
+      if(req.table==='voy_issues')return options.issues??[gate()];
+      if(req.table==='voy_pages')return req.query.page_id?(options.existing?[options.existing]:[]):(options.occupied||[]);
+    }
+    if(req.table==='voy_pages'&&['POST','PATCH'].includes(req.method))return [{...req.body,id:'stored'}];
+    throw Error('Unexpected operation');
+  },async()=>{throw Error('Unexpected RPC')},{getMember:async()=>({_id:'staff-fixture'})},async()=>({isSystemAdmin:true}),resolveVoyNavigation);
+  return {calls,run:()=>save({page:{pageId:'new-copy',issueId:'issue-public',pageNo:2,title:'Copied page',status:'APPROVED',template:'feature',blocks:[]}})};
+}
+test('single page save checks issue and slot ownership and forces a new page to DRAFT',async()=>{
+  const valid=singlePageHarness();const result=await valid.run();assert.equal(result.page.status,'DRAFT');assert.equal(result.page.pageId,'new-copy');
+  for(const options of [{issues:[]},{issues:[gate('issue-public',{publish_status:'ARCHIVED'})]},{issues:[gate('issue-public',{organization_id:'foreign'})]},{existing:draftPage({issue_id:'other-issue',page_id:'new-copy'})},{occupied:[draftPage({page_id:'different',page_no:2})]}]){
+    const h=singlePageHarness(options);await assert.rejects(h.run(),/VOY_/);assert(h.calls.every(x=>x.method==='GET'));
+  }
+});
