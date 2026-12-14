@@ -285,6 +285,22 @@ async function ancillaryPresentation(organization, issueIds) {
     interactions: entities.filter(row => row.entityType === "interaction" || row.entityType === "hotspot")
   };
 }
+// Backend-only evidence helper for the authorized Media Control report.
+// Reuse the public catalogue validator; never infer publication from editable
+// pages, expose campaign data publicly, or claim live delivery.
+export async function getVoyPlacementSnapshotCore(organizationId, issueId) {
+  if (!id(organizationId) || !id(issueId)) throw new Error("VOY_PUBLICATION_INVALID");
+  const organization = await publicOrg();
+  if (organization.id !== organizationId) throw new Error("VOY_PUBLICATION_UNAVAILABLE");
+  const catalog = await publishedCatalog(organization, { requestedIssue: issueId, onlyIssueId: issueId });
+  const issue = catalog.issues.find(row => row.issueId === issueId);
+  if (!issue) return null;
+  return {
+    revision: issue.snapshotRevision, publishedAt: issue.publishedAt,
+    pages: catalog.pages.filter(page => page.issueId === issueId).map(({pageId,pageNo,template}) => ({pageId,pageNo,template}))
+  };
+}
+
 export async function getVoyPublicBootstrapCore(input = {}) {
   const organization = await publicOrg();
   const catalog = await publishedCatalog(organization, { requestedIssue: clean(input.requestedIssue, 180) });
