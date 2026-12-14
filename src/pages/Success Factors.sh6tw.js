@@ -489,7 +489,7 @@ async function handleMessage(type, payload) {
       careerOk("Document packet created.", await createRecruitingDocumentPacket(payload));
       return;
     case "CAREERS_RESEND_DOCUMENT_PACKET":
-      careerOk("Document packet queued for the configured dispatcher.", await resendRecruitingDocumentPacket(payload));
+      careerOk("Document packet resend recorded; external email delivery is not configured.", await resendRecruitingDocumentPacket(payload));
       return;
     case "CAREERS_OPEN_DOCUMENT_EXECUTION":
       careerUnsupported("Secure packet execution belongs to the candidate-facing Careers flow and is not opened from the internal SuccessFactors embed.");
