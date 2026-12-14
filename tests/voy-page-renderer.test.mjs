@@ -312,3 +312,27 @@ test('Media Control advertising planning saves a stable campaign ID only on back
   assert.equal(messages()[2].payload.campaign.expectedUpdatedAt,entity.updatedAt);
   assert.deepEqual(errors,[]);
 });
+
+
+test('placement report uses correlated requests, displays missing measurement honestly, and clears stale issue results',t=>{
+  const {w,d,sent,errors}=editor(t,[fixture('advertisement')]);
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  receive('VOY_ADMIN_BOOTSTRAP_RESULT',{issues:[{issueId:'test-issue',title:'Test issue'},{issueId:'second-issue',title:'Second issue'}],pages:[],articles:[],assets:[]});
+  d.querySelector('[data-module="marketing"]').click();d.querySelector('[data-panel="campaign"]').click();d.querySelector('[data-action="open-ad-report"]').click();
+  d.querySelector('[data-action="load-ad-report"]').click();
+  const first=sent.filter(x=>x.type==='VOY_ADVERTISING_REPORT_REQUEST').at(-1).payload;
+  assert.equal(first.issueId,'test-issue');
+  const result={ok:true,requestId:first.requestId,issueId:first.issueId,issueStatus:'PUBLISHED',snapshotStatus:'AVAILABLE',revision:3,publishedAt:'2026-12-01T00:00:00Z',placements:[{advertiserName:'Synthetic advertiser',name:'Synthetic campaign',placement:'FULL_PAGE',planningStatus:'REVIEW',publishedPageNo:2,evidence:'SNAPSHOT_MATCH',duplicateAssignment:true}],measurement:{status:'NOT_MEASURED',impressions:null,clicks:null,ctr:null}};
+  receive('VOY_ADVERTISING_REPORT_RESULT',{...result,requestId:'unrelated'});assert.equal(d.querySelector('.voy-ad-report-table'),null);
+  receive('VOY_ADVERTISING_REPORT_RESULT',result);
+  const section=d.querySelector('.voy-ad-report');assert.match(section.textContent,/Published placement matches/);assert.match(section.textContent,/Impressions: Not measured/);assert.match(section.textContent,/Review duplicate assignment/);
+  const select=d.getElementById('adReportIssueFilter');select.value='second-issue';select.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(d.querySelector('.voy-ad-report-table'),null);
+  d.querySelector('[data-action="load-ad-report"]').click();
+  const second=sent.filter(x=>x.type==='VOY_ADVERTISING_REPORT_REQUEST').at(-1).payload;
+  receive('VOY_ADVERTISING_REPORT_RESULT',result);assert.equal(d.querySelector('.voy-ad-report-table'),null);
+  receive('VOY_ADMIN_ERROR',{action:'VOY_ADVERTISING_REPORT_REQUEST',requestId:second.requestId,message:'Synthetic report failure'});
+  assert.match(d.getElementById('adReportStatus').textContent,/Synthetic report failure/);
+  assert.equal(d.querySelector('[data-action="load-ad-report"]').disabled,false);
+  assert.deepEqual(errors,[]);
+});
