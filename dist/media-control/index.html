@@ -1573,6 +1573,12 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 
 /* Local, internal VOY source worksheet */
 .voy-localization{grid-column:1/-1;min-width:0}.voy-localization .row{flex-wrap:wrap;gap:8px;margin:8px 0}.voy-localization textarea{width:100%;min-width:0;font:13px/1.5 ui-monospace,monospace;resize:vertical}.voy-localization .help{overflow-wrap:anywhere}
+
+/* VOY local translation review — no additional content store. */
+.voy-local-review{margin-top:12px;padding-top:12px;border-top:1px solid rgba(120,135,150,.35);display:grid;gap:6px;min-width:0}
+.voy-localization #voyLocalizationSourceText,.voy-localization #voyLocalizationTranslation{font:inherit;line-height:1.5;white-space:pre-wrap}
+.voy-localization #voyLocalizationUnitNo{width:86px;min-width:0}
+.voy-local-review-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;min-width:0}.voy-local-review-columns .field{min-width:0}
 </style>
 
 <style id="voy-template-studio-integration">
@@ -3976,7 +3982,20 @@ function makeQualityReport(kind){
 const VOY_WORKSHEET_LANGUAGES=[["EN","English"],["SV","Swedish"],["NO","Norwegian"],["DA","Danish"],["FI","Finnish"]];
 const VOY_WORKSHEET_PAGE_FIELDS=["category","kicker","title","deck","body","destination","ctaLabel","footerText"];
 const VOY_WORKSHEET_BLOCK_FIELDS=["title","subtitle","body","meta","kicker","stay","do","eat","gettingThere","seat","baggage","food","wifi","airport","loyalty","tip","booking","location","role","plan","note","label","caption","alt","imageAlt","cta","ctaLabel"];
-let localizationDraft={source:"",target:"",worksheet:null,message:""};
+const VOY_LOCALIZATION_LIMIT=4000000;
+function emptyVoyLocalization(source="",target="",message=""){
+  return {source,target,worksheet:null,entries:[],index:0,importText:"",previewReview:false,stale:false,message};
+}
+let localizationDraft=emptyVoyLocalization();
+function hasVoyLocalizationWork(){
+  return Boolean(localizationDraft.importText||localizationDraft.entries.some(entry=>entry.translation!==""));
+}
+function voyLocalizationBytes(text){
+  return new TextEncoder().encode(text).byteLength;
+}
+function validVoyLocalizationStamp(record){
+  return Number.isInteger(record?.revision)&&record.revision>=1&&typeof record.updatedAt==="string"&&Number.isFinite(Date.parse(record.updatedAt));
+}
 function localizationBlocked(){
   return !state.voyLoaded||!currentIssueId()||!issuePages().length||currentIssue()?.publishStatus==="ARCHIVED"||
     builderDraft||dirtyPanels.has("builder")||dirtyPanels.has("issues")||Boolean(publishJob)||
@@ -3987,6 +4006,7 @@ function buildVoyLocalizationWorksheet(){
   const {source,target}=localizationDraft,allowed=VOY_WORKSHEET_LANGUAGES.map(row=>row[0]);
   if(!allowed.includes(source)||!allowed.includes(target)||source===target)throw new Error("Select two different source and target languages.");
   const issue=currentIssue(),issueId=currentIssueId(),pages=issuePages();
+  if(!validVoyLocalizationStamp(issue)||pages.some(page=>!validVoyLocalizationStamp(page)||typeof page.title!=="string"||!page.title.trim()))throw new Error("Reload the saved issue and all page version stamps before localization.");
   if(pages.length>500||new Set(pages.map(page=>page.pageId||page._id)).size!==pages.length||
     pages.some((page,index)=>Number(page.pageNo)!==index+1||!(page.pageId||page._id)))throw new Error("Fix missing, duplicate or nonconsecutive page records before export.");
   const units=[];
@@ -4009,40 +4029,148 @@ function buildVoyLocalizationWorksheet(){
   const worksheet={format:"SKANDI_VOY_LOCALIZATION_SOURCE_V1",status:"TRANSLATION_PENDING",issueId,issueRevision:issue.revision??null,issueUpdatedAt:issue.updatedAt??null,sourceLanguage:source,targetLanguage:target,pageCount:pages.length,
     instructions:"Internal editorial worksheet. Translate authored customer-facing text only. Preserve SKANDI terminology, proper names, factual meaning, amounts, references and links. Verify market-specific claims, rights and layout. Empty target text is not a translation or approval. This file cannot publish or modify an issue.",
     units};
-  if(JSON.stringify(worksheet).length>4000000)throw new Error("Worksheet exceeds the 4 MB review limit. Prepare this issue in smaller editorial batches.");
+  if(voyLocalizationBytes(JSON.stringify(worksheet,null,2))>VOY_LOCALIZATION_LIMIT)throw new Error("Worksheet exceeds the 4 MB local review limit. No worksheet was created.");
   return worksheet;
 }
 function prepareVoyLocalization(){
+  if(hasVoyLocalizationWork()&&!confirm("Replace this local translation workspace? Export or copy unfinished work first."))return;
   try{
     const worksheet=buildVoyLocalizationWorksheet();
-    localizationDraft={...localizationDraft,worksheet,message:worksheet.units.length+" source text units prepared. Translation and review are still pending."};
-  }catch(error){localizationDraft={...localizationDraft,worksheet:null,message:error.message||"Unable to prepare the source worksheet."}}
+    localizationDraft={...emptyVoyLocalization(worksheet.sourceLanguage,worksheet.targetLanguage),worksheet,entries:worksheet.units.map(()=>({translation:"",reviewStatus:"PENDING"})),message:worksheet.units.length+" source text units prepared. Import or enter translations for local review."};
+  }catch(error){localizationDraft.message=error.message||"Unable to prepare the source worksheet."}
   renderQualityLab();
 }
 function currentLocalizationWorksheet(){
-  if(!localizationDraft.worksheet)return null;
+  if(!localizationDraft.worksheet||localizationDraft.stale)return null;
   try{
     const fresh=buildVoyLocalizationWorksheet();
     if(JSON.stringify(fresh)===JSON.stringify(localizationDraft.worksheet))return fresh;
   }catch(_){}
-  localizationDraft={...localizationDraft,worksheet:null,message:"The selected source or saved content changed. Prepare a new worksheet."};
+  const message="The selected source or saved content changed. Prepare a new worksheet.";
+  if(hasVoyLocalizationWork()){
+    localizationDraft.stale=true;localizationDraft.message=message+" Local work is retained below as stale recovery text only.";
+  }else localizationDraft=emptyVoyLocalization(localizationDraft.source,localizationDraft.target,message);
   return null;
 }
-function downloadVoyLocalization(){
-  const worksheet=currentLocalizationWorksheet();
-  if(!worksheet){renderQualityLab();return}
+function voyLocalizationReviewPayload(source,entries=localizationDraft.entries,stale=false){
+  const units=source.units.map((unit,index)=>({...unit,translation:entries[index]?.translation||"",reviewStatus:entries[index]?.reviewStatus||"PENDING"}));
+  const complete=units.every(unit=>unit.translation.trim()&&unit.reviewStatus==="REVIEWED_LOCALLY");
+  const any=units.some(unit=>unit.translation.trim());
+  return {...source,status:stale?"STALE_SOURCE":complete?"LOCAL_REVIEW_COMPLETE":any?"LOCAL_REVIEW_IN_PROGRESS":"TRANSLATION_PENDING",units};
+}
+function voyLocalizationSameFields(actual,expected,editable=[]){
+  if(!actual||typeof actual!=="object"||Array.isArray(actual))return false;
+  const keys=Object.keys(expected);
+  return Object.keys(actual).length===keys.length&&keys.every(key=>Object.prototype.hasOwnProperty.call(actual,key)&&(editable.includes(key)||actual[key]===expected[key]));
+}
+function validateVoyLocalizationImport(raw,source){
+  if(!raw.trim())throw new Error("Paste a worksheet JSON file first.");
+  if(voyLocalizationBytes(raw)>VOY_LOCALIZATION_LIMIT)throw new Error("Import exceeds the 4 MB local review limit.");
+  let imported;try{imported=JSON.parse(raw)}catch(_){throw new Error("Invalid worksheet JSON. No translations were replaced.")}
+  // Compare the serialized canonical shape (including immutable source text,
+  // page/revision/time context and locale pair). Imported review is never authority.
+  const canonical=JSON.parse(JSON.stringify(source));
+  if(!voyLocalizationSameFields(imported,canonical,["status","units"])||
+     !["TRANSLATION_PENDING","LOCAL_REVIEW_IN_PROGRESS","LOCAL_REVIEW_COMPLETE"].includes(imported.status)||
+     !Array.isArray(imported.units)||imported.units.length!==canonical.units.length)throw new Error("Worksheet does not match the selected saved issue, languages or source versions. Prepare a fresh worksheet.");
+  const byPath=new Map();
+  for(const unit of imported.units){
+    if(!unit||typeof unit.path!=="string"||byPath.has(unit.path))throw new Error("Worksheet contains missing or duplicate text identifiers.");
+    byPath.set(unit.path,unit);
+  }
+  const entries=canonical.units.map(expected=>{
+    const actual=byPath.get(expected.path);
+    if(!voyLocalizationSameFields(actual,expected,["translation","reviewStatus"]))throw new Error("Worksheet source text or version context was modified. Import rejected.");
+    if(typeof actual.translation!=="string"||actual.translation.length>100000||!["PENDING","REVIEWED_LOCALLY"].includes(actual.reviewStatus))throw new Error("Worksheet contains an invalid translation or local review status.");
+    return {translation:actual.translation,reviewStatus:"PENDING"};
+  });
+  if(voyLocalizationBytes(JSON.stringify(voyLocalizationReviewPayload(source,entries),null,2))>VOY_LOCALIZATION_LIMIT)throw new Error("Translated worksheet exceeds the 4 MB local review limit.");
+  return entries;
+}
+function importVoyLocalization(){
+  const source=currentLocalizationWorksheet();
+  if(!source){renderQualityLab();return}
+  try{
+    const entries=validateVoyLocalizationImport(localizationDraft.importText,source);
+    if(localizationDraft.entries.some(entry=>entry.translation!=="")&&!confirm("Replace the current local translations with this import? All imported review markings will be reset."))return;
+    localizationDraft={...localizationDraft,entries,index:0,importText:"",previewReview:false,message:"Imported "+entries.filter(entry=>entry.translation.trim()).length+" translated text units. All review markings are pending; no issue was modified."};
+  }catch(error){localizationDraft.message=error.message||"Import rejected. Existing translations retained."}
+  renderQualityLab();
+}
+function downloadVoyLocalization(review=false){
+  const source=currentLocalizationWorksheet();
+  if(!source){renderQualityLab();return}
+  const worksheet=review?voyLocalizationReviewPayload(source):source;
   let url;
   try{
-    url=URL.createObjectURL(new Blob([JSON.stringify(worksheet,null,2)],{type:"application/json"}));
-    const anchor=document.createElement("a");anchor.href=url;anchor.download="voy-"+worksheet.issueId.replace(/[^A-Za-z0-9._-]/g,"-")+"-"+worksheet.sourceLanguage+"-"+worksheet.targetLanguage+"-source.json";
+    const json=JSON.stringify(worksheet,null,2);
+    if(voyLocalizationBytes(json)>VOY_LOCALIZATION_LIMIT)throw new Error("Worksheet exceeds the 4 MB local review limit.");
+    url=URL.createObjectURL(new Blob([json],{type:"application/json"}));
+    const anchor=document.createElement("a");anchor.href=url;anchor.download="voy-"+worksheet.issueId.replace(/[^A-Za-z0-9._-]/g,"-")+"-"+worksheet.sourceLanguage+"-"+worksheet.targetLanguage+(review?"-local-review.json":"-source.json");
     document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
     localizationDraft.message="Download requested. Confirm the file was saved by your browser.";
-  }catch(_){if(url)URL.revokeObjectURL(url);localizationDraft.message="Download unavailable. Copy the worksheet text instead."}
+  }catch(_){if(url)URL.revokeObjectURL(url);localizationDraft.message="Download unavailable. Select and copy the worksheet text instead."}
   renderQualityLab();
+}
+function voyLocalizationProgress(){
+  const translated=localizationDraft.entries.filter(entry=>entry.translation.trim()).length;
+  const reviewed=localizationDraft.entries.filter(entry=>entry.translation.trim()&&entry.reviewStatus==="REVIEWED_LOCALLY").length;
+  return translated+" / "+localizationDraft.entries.length+" translated · "+reviewed+" locally reviewed";
+}
+function updateVoyLocalizationUnit(action){
+  const source=currentLocalizationWorksheet();
+  if(!source){renderQualityLab();return}
+  const index=localizationDraft.index,entry=localizationDraft.entries[index];
+  if(action==="localization-review-unit"&&entry.translation.trim()){
+    const updated={...entry,reviewStatus:entry.reviewStatus==="REVIEWED_LOCALLY"?"PENDING":"REVIEWED_LOCALLY"};
+    const entries=localizationDraft.entries.map((item,i)=>i===index?updated:item);
+    if(voyLocalizationBytes(JSON.stringify(voyLocalizationReviewPayload(source,entries),null,2))>VOY_LOCALIZATION_LIMIT)localizationDraft.message="Local review worksheet exceeds the size limit. Shorten target text before marking reviewed.";
+    else localizationDraft.entries=entries;
+  }
+  if(action==="localization-prev")localizationDraft.index=Math.max(0,index-1);
+  if(action==="localization-next")localizationDraft.index=Math.min(source.units.length-1,index+1);
+  if(action==="localization-go"){
+    const next=Number($("voyLocalizationUnitNo")?.value);
+    if(!Number.isInteger(next)||next<1||next>source.units.length){localizationDraft.message="Enter a text unit number from 1 to "+source.units.length+".";renderQualityLab();return}
+    localizationDraft.index=next-1;
+  }
+  if(action==="localization-next-pending"){
+    const next=localizationDraft.entries.findIndex((item,i)=>i>index&&item.reviewStatus!=="REVIEWED_LOCALLY");
+    const first=localizationDraft.entries.findIndex(item=>item.reviewStatus!=="REVIEWED_LOCALLY");
+    if(next!==-1||first!==-1)localizationDraft.index=next!==-1?next:first;
+    else localizationDraft.message="All text units are locally reviewed. Formal approval and publication are still separate.";
+  }
+  renderQualityLab();
+}
+function handleVoyLocalizationInput(event){
+  const field=event.target;
+  if(field.id==="voyLocalizationImport"){
+    if(localizationDraft.worksheet&&!localizationDraft.stale)localizationDraft.importText=field.value;
+    return;
+  }
+  if(field.id!=="voyLocalizationTranslation"||!localizationDraft.worksheet||localizationDraft.stale)return;
+  const entry=localizationDraft.entries[localizationDraft.index];
+  if(!entry||entry.translation===field.value)return;
+  const next={translation:field.value,reviewStatus:"PENDING"};
+  const entries=localizationDraft.entries.map((item,index)=>index===localizationDraft.index?next:item);
+  if(next.translation.length>100000||voyLocalizationBytes(JSON.stringify(voyLocalizationReviewPayload(localizationDraft.worksheet,entries),null,2))>VOY_LOCALIZATION_LIMIT){
+    field.value=entry.translation;localizationDraft.message="Translation exceeds the local review size limit. Previous text retained.";
+  }else{
+    localizationDraft.entries=entries;localizationDraft.message="Local changes only. Export your work before leaving.";
+  }
+  if($("voyLocalizationStatus"))$("voyLocalizationStatus").textContent=localizationDraft.message;
+  if($("voyLocalizationProgress"))$("voyLocalizationProgress").textContent=voyLocalizationProgress();
+  const reviewButton=document.querySelector('[data-action="localization-review-unit"]'),current=localizationDraft.entries[localizationDraft.index];
+  if(reviewButton){reviewButton.disabled=!current.translation.trim();reviewButton.textContent=current.reviewStatus==="REVIEWED_LOCALLY"?"Return to pending":"Mark locally reviewed"}
+  if($("voyLocalizationReviewJson"))$("voyLocalizationReviewJson").value=JSON.stringify(voyLocalizationReviewPayload(localizationDraft.worksheet),null,2);
 }
 function renderVoyLocalization(){
   const worksheet=currentLocalizationWorksheet(),options=selected=>'<option value="">Choose language</option>'+VOY_WORKSHEET_LANGUAGES.map(([code,label])=>option(code,label+" ("+code+")",selected)).join("");
-  return `<div class="voy-tool-card voy-localization"><b>Localization worksheet</b><p class="help">Prepare source text for ${esc(currentIssue()?.title||"a saved issue")}. No automatic translation or language edition is created.</p><div class="admin-grid"><div class="field"><label class="label" for="voyLocaleSource">Source language</label><select id="voyLocaleSource">${options(localizationDraft.source)}</select></div><div class="field"><label class="label" for="voyLocaleTarget">Target language</label><select id="voyLocaleTarget">${options(localizationDraft.target)}</select></div></div><div class="row"><button class="btn primary" data-action="translate-package" ${localizationBlocked()||!localizationDraft.source||!localizationDraft.target||localizationDraft.source===localizationDraft.target?"disabled":""}>Prepare source worksheet</button><button class="btn" type="button" disabled>Automatic translation unavailable</button></div><p id="voyLocalizationStatus" class="help" role="status">${esc(localizationDraft.message)}</p>${worksheet?`<div class="row"><button class="btn" data-action="download-localization">Download JSON</button><button class="btn" data-action="select-localization">Select worksheet text</button></div><label class="label" for="voyLocalizationJson">Source worksheet (internal)</label><textarea id="voyLocalizationJson" rows="8" readonly spellcheck="false">${esc(JSON.stringify(worksheet,null,2))}</textarea>`:""}</div>`;
+  const unit=worksheet?.units[localizationDraft.index],entry=localizationDraft.entries[localizationDraft.index];
+  const recovery=localizationDraft.stale&&localizationDraft.worksheet;
+  return `<div class="voy-tool-card voy-localization"><b>Localization worksheet &amp; local review</b><p class="help">Prepare source text for ${esc(currentIssue()?.title||"a saved issue")}. Translation and review remain in this browser session. No automatic translation, formal approval, saved language edition or publication is created.</p><div class="admin-grid"><div class="field"><label class="label" for="voyLocaleSource">Source language</label><select id="voyLocaleSource">${options(localizationDraft.source)}</select></div><div class="field"><label class="label" for="voyLocaleTarget">Target language</label><select id="voyLocaleTarget">${options(localizationDraft.target)}</select></div></div><div class="row"><button class="btn primary" data-action="translate-package" ${localizationBlocked()||!localizationDraft.source||!localizationDraft.target||localizationDraft.source===localizationDraft.target?"disabled":""}>Prepare source worksheet</button><button class="btn" type="button" disabled>Automatic translation unavailable</button></div><p id="voyLocalizationStatus" class="help" role="status">${esc(localizationDraft.message)}</p>${worksheet?`<div class="row"><button class="btn" data-action="download-localization">Download source JSON</button><button class="btn" data-action="select-localization">Select source worksheet text</button></div><label class="label" for="voyLocalizationJson">Source worksheet (internal)</label><textarea id="voyLocalizationJson" rows="5" readonly spellcheck="false">${esc(JSON.stringify(worksheet,null,2))}</textarea>
+  <div class="voy-local-review"><b>Import completed or partial translations</b><p class="help">Paste the contents of a worksheet for this exact source version. Only target text is imported; all review markings are reset. Work in progress stays here until you export or discard it.</p><label class="label" for="voyLocalizationImport">Worksheet JSON</label><textarea id="voyLocalizationImport" rows="4" maxlength="4000000" spellcheck="false" placeholder="Paste worksheet JSON">${esc(localizationDraft.importText)}</textarea><div class="row"><button class="btn primary" data-action="import-localization">Validate &amp; import</button></div>
+  <b>Review text units</b><p id="voyLocalizationProgress" class="help" aria-live="polite">${esc(voyLocalizationProgress())}</p>${unit&&entry?`<p class="help">${esc(unit.pageNo?"Page "+unit.pageNo+(Number.isInteger(unit.blockIndex)?" · Item "+(unit.blockIndex+1):""):"Issue metadata")} · ${esc(unit.field)} · Unit ${localizationDraft.index+1} of ${worksheet.units.length}</p><div class="voy-local-review-columns"><div class="field"><label class="label" for="voyLocalizationSourceText">Source · ${esc(worksheet.sourceLanguage)}</label><textarea id="voyLocalizationSourceText" rows="5" readonly>${esc(unit.sourceText)}</textarea></div><div class="field"><label class="label" for="voyLocalizationTranslation">Translation · ${esc(worksheet.targetLanguage)}</label><textarea id="voyLocalizationTranslation" rows="5" maxlength="100000">${esc(entry.translation)}</textarea></div></div><div class="row"><button class="btn" data-action="localization-prev" ${localizationDraft.index===0?"disabled":""}>Previous</button><button class="btn" data-action="localization-next" ${localizationDraft.index===worksheet.units.length-1?"disabled":""}>Next</button><button class="btn" data-action="localization-next-pending">Next pending</button><button class="btn primary" data-action="localization-review-unit" ${entry.translation.trim()?"":"disabled"}>${entry.reviewStatus==="REVIEWED_LOCALLY"?"Return to pending":"Mark locally reviewed"}</button></div><div class="row"><label for="voyLocalizationUnitNo">Go to unit</label><input id="voyLocalizationUnitNo" type="number" min="1" max="${worksheet.units.length}" value="${localizationDraft.index+1}"><button class="btn" data-action="localization-go">Go</button></div>`:""}<div class="row"><button class="btn primary" data-action="download-localization-review">Download local review JSON</button><button class="btn" data-action="select-localization-review">Select local review JSON</button></div>${localizationDraft.previewReview?`<label class="label" for="voyLocalizationReviewJson">Local review worksheet (not approved)</label><textarea id="voyLocalizationReviewJson" rows="7" readonly spellcheck="false">${esc(JSON.stringify(voyLocalizationReviewPayload(worksheet),null,2))}</textarea>`:""}<p class="help">Local review is not formal approval. Reimporting any worksheet resets review markings.</p></div>`:recovery?`<div class="voy-local-review"><b>Stale source — recovery only</b><p class="help">Copy the retained translation text before preparing a fresh worksheet. This recovery JSON cannot be imported as current or published.</p><label class="label" for="voyLocalizationRecovery">Stale recovery JSON</label><textarea id="voyLocalizationRecovery" rows="7" readonly spellcheck="false">${esc(JSON.stringify(voyLocalizationReviewPayload(recovery,localizationDraft.entries,true),null,2))}</textarea>${localizationDraft.importText?`<label class="label" for="voyLocalizationUnvalidated">Unvalidated pasted text (copy before discard)</label><textarea id="voyLocalizationUnvalidated" rows="4" readonly>${esc(localizationDraft.importText)}</textarea>`:""}</div>`:""}</div>`;
 }
 function renderQualityLab(){
   const r=readinessStats(),qr=state.qualityResult||{},hasIssue=Boolean(r.issue&&r.pages.length);
@@ -4480,6 +4608,10 @@ function handleAction(action){
   if(action==="accessibility-seo-check"){makeQualityReport("accessibility");return}
   if(action==="translate-package"){prepareVoyLocalization();return}
   if(action==="download-localization"){downloadVoyLocalization();return}
+  if(action==="download-localization-review"){downloadVoyLocalization(true);return}
+  if(action==="import-localization"){importVoyLocalization();return}
+  if(["localization-review-unit","localization-prev","localization-next","localization-go","localization-next-pending"].includes(action)){updateVoyLocalizationUnit(action);return}
+  if(action==="select-localization-review"){if(currentLocalizationWorksheet()){localizationDraft.previewReview=true;}renderQualityLab();$("voyLocalizationReviewJson")?.focus();$("voyLocalizationReviewJson")?.select();return}
   if(action==="select-localization"){$("voyLocalizationJson")?.focus();$("voyLocalizationJson")?.select();return}
   if(action==="save-brand-kit"){state.brandKit=collectBrandKit();post("VOY_BRAND_KIT_SAVE",{brandKit:state.brandKit});toast("Brand kit saved locally and sent to backend.","ok");refreshAfterSave("save-brand-kit");renderAll();return}
   if(action==="run-brand-guard"){const kit=document.getElementById("brandName")?collectBrandKit():state.brandKit;post("VOY_BRAND_GUARD_REQUEST",{brandKit:kit,issue:currentIssue(),pages:issuePages(),articles:state.articles.filter(a=>String(a.issueId||a.issueRef||"")===String(currentIssueId()))});toast("Brand guard requested.");return}
@@ -4547,7 +4679,11 @@ document.addEventListener("change",event=>{
 function markEditorDirty(event){const field=event.target;if(!field?.matches?.("input,textarea,select,[contenteditable=true]")||selectionIds.has(field.id))return;const panel=field.closest(".panel-view");if(!panel||!editablePanels.has(panel.id.replace(/^panel-/,""))||field.type==="search"||/query|search|filter/i.test(field.id||""))return;const id=panel.id.replace(/^panel-/,"");dirtyPanels.add(id);editVersions.set(id,(editVersions.get(id)||0)+1)}
 document.addEventListener("input",markEditorDirty,true);document.addEventListener("change",markEditorDirty,true);
 document.addEventListener("change",event=>{
-  if(["voyLocaleSource","voyLocaleTarget"].includes(event.target.id)){localizationDraft={...localizationDraft,[event.target.id==="voyLocaleSource"?"source":"target"]:event.target.value,worksheet:null,message:""};renderQualityLab();return}
+  if(["voyLocaleSource","voyLocaleTarget"].includes(event.target.id)){
+    const key=event.target.id==="voyLocaleSource"?"source":"target",value=event.target.value;
+    if(hasVoyLocalizationWork()&&!confirm("Change languages and discard this local translation workspace? Export or copy your work first.")){event.target.value=localizationDraft[key];return}
+    localizationDraft=emptyVoyLocalization(key==="source"?value:localizationDraft.source,key==="target"?value:localizationDraft.target);renderQualityLab();return
+  }
   if(event.target.matches("[data-review-paper]")){reviewPaper=event.target.value==="letter"?"letter":"a4";document.querySelectorAll("[data-review-paper]").forEach(select=>select.value=reviewPaper);return}
   if(event.target.id==="revisionIssueFilter"){invalidateRevisionHistory("");publicationHistory.issueId=event.target.value;renderPublicationHistory();return}
   if(event.target.id==="revisionPageFilter"){publicationHistory.pageNo=Number(event.target.value);renderPublicationHistory();return}
@@ -4555,7 +4691,8 @@ document.addEventListener("change",event=>{
   if(event.target.id==="adIssueId")$("adPageId").innerHTML=adPageOptions(event.target.value);
   if(["adIssueId","adPageId","adPlacement","adStatus","adStartDate","adEndDate"].includes(event.target.id))updateAdPlacementHint();
 });
-window.addEventListener("beforeunload",event=>{if(dirtyPanels.size){event.preventDefault();event.returnValue=""}});
+document.addEventListener("input",handleVoyLocalizationInput);
+window.addEventListener("beforeunload",event=>{if(dirtyPanels.size||hasVoyLocalizationWork()){event.preventDefault();event.returnValue=""}});
 function settleSave(prefix,payload={}){const matching=[...pendingActions.entries()].filter(([,item])=>item.type.startsWith(prefix));const entry=payload.requestId?matching.find(([id])=>id===payload.requestId):null;if(!entry)return;const [id,item]=entry;pendingActions.delete(id);const button=findAction(item.key);button?.parentElement?.querySelectorAll(":scope > .mc-action-state").forEach(el=>el.remove());if((editVersions.get(item.panel)||0)===item.version&&![...pendingActions.values()].some(other=>other.panel===item.panel))dirtyPanels.delete(item.panel)}
 document.addEventListener("click",e=>{
   const inspectRevision=e.target.closest("[data-inspect-revision]");if(inspectRevision){requestRevisionHistory(Number(inspectRevision.dataset.inspectRevision));return}
