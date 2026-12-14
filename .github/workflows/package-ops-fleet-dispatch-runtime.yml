@@ -1,0 +1,38 @@
+name: Package OPS Fleet Dispatch Wix runtime
+on:
+  push:
+    branches: [delivery/ops-fleet-dispatch-runtime]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 908bc5bc788f35af0497b9743eafdb33ea97bdba
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify fleet planner
+        run: |
+          node --test tests/ops-fleet-dispatch-planning.test.mjs
+          node --input-type=module --check < src/backend/SKANDI_CORE/opsControl.js
+          node --check altea-embeds/ops-control/skandi-ops-control.js
+      - name: Package changed Wix runtime
+        run: |
+          mkdir -p wix-runtime/backend/SKANDI_CORE
+          cp src/backend/SKANDI_CORE/opsControl.js wix-runtime/backend/SKANDI_CORE/
+          cat > wix-runtime/README.md <<'EOF'
+          # OPS Fleet & Dispatch — increment 1
+          Source 908bc5bc788f35af0497b9743eafdb33ea97bdba; PR #251.
+          After approved merge and successful main build, replace backend/SKANDI_CORE/opsControl.js with this complete file and publish Wix. Existing OPS controller and HTML receiver stay unchanged. The current receiver uses the generated OPS page.
+          Existing vehicle register, service editor and staffing rules remain canonical. The new timeline uses UTC; the delay simulator is read-only. Confirmed transfer quantities are a demand worklist, not allocated passengers. No new database objects or migrations required by this increment.
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SKANDI-OPS-Fleet-Dispatch-Wix-Runtime
+          path: wix-runtime/
+          if-no-files-found: error
+          retention-days: 30
