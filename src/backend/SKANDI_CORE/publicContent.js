@@ -642,7 +642,8 @@ const EDITORIAL_PAGE_TEMPLATES = new Set([
   "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
   "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
   "airline-profile", "onboard-guide", "airport-guide", "route-map",
-  "transfer-promise", "signature-collection", "back-cover"
+  "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary"
 ]);
 const EDITORIAL_FONTS = new Set([
   "Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"
