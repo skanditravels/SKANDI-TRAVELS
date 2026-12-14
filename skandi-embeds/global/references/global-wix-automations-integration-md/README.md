@@ -200,3 +200,7 @@ Wix Git module resolution, booking reconciliation and actual email delivery.
 ## CHANGE LOG — continued
 
 - **2026-10-18** — Added V12 completed-booking customer-email dispatch at the existing customer booking web facade. Owner-verified confirmed-cart data is flattened into the existing branded `BOOKING_CONFIRMED` automation email content, including travelers, itinerary, booked services, amount and payment state. Reuses the unique `customer_notifications` delivery claim, preserves all existing Booking HTML_REF content and backend service boundaries, and does not alter external deployment. **STATICALLY VERIFIED — REQUIRES LIVE TEST.**
+
+## 2026-12-14 — CLUB points expiry V4
+
+The backend now has a proposed private expiry-specific action `SKANDI_CORE/automationEmailEvents.js → skandiClubExpiryHandler`. It is separate from the shared `skandiAutomationHandler` and does not alter the existing generic `invoke`. Wix Loyalty owns expiry and balance; the new private reader verifies identity and consent. Service and promotional V4 charter email actions share one delivery claim and retain their distinct notification topics. The release profiles remain disabled pending review of actual native trigger mapping, receiving automation revision, sender/market, content hash, topic and provider suppression. See [email automation release instructions](../../../../docs/email-templates/automation-release.md). No Wix HTML receiver changes or live activation are included.

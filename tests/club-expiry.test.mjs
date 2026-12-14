@@ -1,0 +1,30 @@
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+const source=readFileSync(new URL('../src/backend/SKANDI_CORE/clubExpiryData.js',import.meta.url),'utf8');
+const pure=source.replace(/^import .*;\n/gm,'').replace(/^const (getAccount|getProgram|getTiers|listRewards|getMember|querySubscriptions) = .*;\n/gm,'').replace(/export /g,'');
+const api=runInNewContext(pure+'\n;({projectExpiry,marketingAllowed})',{Intl,Date,Number});
+const now=Date.parse('2026-12-14T14:00:00Z');
+const acct=(balance=24500,amount=7500,end='2026-12-31T18:00:00Z')=>({points:{balance},pointsExpiration:{expiringPointsAmount:amount,expirationDate:end}});
+test('provider balance, expiry and countdown are consistent',()=>{const v=api.projectExpiry(acct(),now);assert.equal(v.fields.clubPoints,'24,500');assert.equal(v.fields.expiring,'7,500');assert.equal(v.fields.remainingPoints,'17,000');assert.equal(v.fields.daysUntilExpiry,'17 full days remaining');assert.equal(v.expirationKey,'2026-12-31T18:00:00.000Z');});
+test('fully expiring balance is not missing',()=>assert.equal(api.projectExpiry(acct(25,25),now).fields.remainingPoints,'0'));
+test('expired, distant and used events are suppressed',()=>{assert.equal(api.projectExpiry(acct(100,5,'2026-12-13T12:00:00Z'),now),null);assert.equal(api.projectExpiry(acct(100,5,'2027-02-01T12:00:00Z'),now),null);assert.equal(api.projectExpiry(acct(100,0),now),null);});
+test('short countdown has no false full day',()=>assert.equal(api.projectExpiry(acct(100,5,'2026-12-14T18:00:00Z'),now).fields.daysUntilExpiry,'Less than 24 hours remaining'));
+test('malformed points and ambiguous dates fail closed',()=>{for(const a of [acct(25,26),acct(25,-1),acct(25,'5'),acct(25,5,'2026-12-31'),acct(25,5,'bad'),{},acct(NaN,5)])assert.throws(()=>api.projectExpiry(a,now),/CLUB_EXPIRY_BINDING_UNVERIFIED/);});
+test('marketing requires both confirmed settings and exact address',()=>{let p={marketing_consent:true},s={email:'member@example.invalid',subscriptionStatus:'SUBSCRIBED'};assert.equal(api.marketingAllowed(p,s,s.email),true);for(const [pp,ss,e] of [[{},s,s.email],[{marketing_consent:false},s,s.email],[p,{...s,subscriptionStatus:'UNSUBSCRIBED'},s.email],[p,null,s.email],[p,s,'other@example.invalid']])assert.equal(api.marketingAllowed(pp,ss,e),false);});
+const dispatcher=readFileSync(new URL('../src/backend/SKANDI_CORE/automationEmailEvents.js',import.meta.url),'utf8');
+const extension=dispatcher.slice(dispatcher.indexOf('const CLUB_EXPIRY_FIELDS =')).replace(/export /g,'');
+const guid='00000000-0000-4000-8000-000000000001';
+const base={accountId:'A',memberId:'M',contactId:guid,expirationKey:'2026-12-31T18:00:00.000Z',fields:{greeting:'Dear Alex,'},promo:{membershipTier:'Silver'}};
+function harness({initial=base,fresh=initial,service=true,marketing=true,promoBlocked=false,language='en'}={}){let calls=[],reads=0;let claimed=new Set();let env={check:ok=>{if(!ok)throw Error('BLOCKED')},guid:x=>x===guid,readClubExpiry:async()=>++reads%2===1?initial:fresh,release:async(key)=>key.endsWith('MARKETING')?(marketing?{workflow:key,locale:'en-US'}:null):service?{workflow:key,locale:'en-US'}:null,memberLanguage:async()=>language,emailLocale:x=>x==='en'?'en-US':'sv-SE',verifyRoute:async p=>{if(promoBlocked&&p.workflow.endsWith('MARKETING'))throw Error('bad route');return 'trigger';},deliver:async (target,key,resolve,careers,group)=>{calls.push({route:target.profile.workflow,key,group});const dedup=group+'|'+key;if(claimed.has(dedup))return 'ALREADY_CLAIMED';claimed.add(dedup);try{await resolve();return 'TRIGGER_ACCEPTED'}catch{return 'BLOCKED'}},console:{warn(){},info(){}}};const f=runInNewContext(extension+'\n;notifyClubExpiryFromAutomation',env);return {f,calls};}
+test('approved marketing route and shared expiry claim',async()=>{const h=harness();assert.equal(await h.f({contactId:guid}),'TRIGGER_ACCEPTED');assert.equal(h.calls[0].route,'CLUB_EXPIRY_MARKETING');assert.equal(h.calls[0].group,'CLUB_EXPIRY_SHARED');assert.equal(await h.f({contactId:guid}),'ALREADY_CLAIMED');});
+test('opt-out and unavailable marketing use service only',async()=>{for(const opts of [{initial:{...base,promo:null}},{marketing:false},{promoBlocked:true}]){const h=harness(opts);assert.equal(await h.f({contactId:guid}),'TRIGGER_ACCEPTED');assert.equal(h.calls[0].route,'CLUB_EXPIRY_SERVICE');assert.equal(h.calls[0].group,'CLUB_EXPIRY_SHARED');}});
+test('changed expiry or consent after selection vetoes dispatch',async()=>{for(const fresh of [{...base,expirationKey:'changed'},{...base,promo:null},null]){const h=harness({fresh});assert.equal(await h.f({contactId:guid}),'BLOCKED');}});
+test('disabled routing, stale event, invalid and outgoing payload never send',async()=>{let h=harness({marketing:false,service:false});assert.equal(await h.f({contactId:guid}),'NOT_CONFIGURED');assert.equal(h.calls.length,0);h=harness({initial:null});assert.equal(await h.f({contactId:guid}),'NOT_APPLICABLE');assert.equal(h.calls.length,0);await assert.rejects(h.f({contactId:'bad'}));await assert.rejects(h.f({contactId:guid,eventId:'outgoing'}));});
+test('canonical dispatcher uses shared claim namespace but leaves old flows unchanged',()=>{
+  assert.match(dispatcher,/claimWorkflow \|\| key, eventKey/);
+  assert.match(dispatcher,/claimWorkflow = null/);
+  assert.match(dispatcher,/claimWorkflow === "CLUB_EXPIRY_SHARED" \? data\.greeting : profile\.greeting/);
+  assert.match(dispatcher,/compiled\.emailType === "PROMOTIONAL" && p\.workflow === "CLUB_EXPIRY_MARKETING"/);
+});
