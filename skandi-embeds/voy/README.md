@@ -91,3 +91,8 @@ Run 49355047812 still failed after the individual test assertions, with repeated
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)
+
+
+### 2026-12-14 — advertising planning boundary
+
+The Phase 4 internal advertising planning subtype is stored in Media Control's existing campaign entity, never in a public publication snapshot. Page content remains independently authored and approved. Planning status and dates do not confer approval, reserve space or modify/expire published magazine pages. Only labeled advertisement pages are assignable in this increment; financial terms, contract and billing records, consent-aware measured analytics and automatic campaign enforcement remain separate authorized work. See Media Control's README for scope and installation details.
