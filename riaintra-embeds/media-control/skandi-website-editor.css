@@ -441,3 +441,24 @@ body.mobile-drawer-open #skandi-shell-root #skandi-app-root .drawer-overlay{opac
  #skandi-shell-root[data-skandi-key="mediaControl"] #skandi-mobile-nav-root .mc-bottom-menu{display:flex;min-width:0;color:#d0e5f2}
  #skandi-shell-root[data-skandi-key="mediaControl"] #skandi-mobile-nav-root .mc-bottom-menu[aria-expanded="true"]{background:#ffffff1f;color:#fff}
 }
+
+/* Review proofs use named paper sizes and true per-sheet margins. The
+   underlying magazine layout remains the shared 46:65 authored canvas. */
+@media print{
+ @page voyTextA4{size:A4 portrait;margin:15mm}
+ @page voyTextLetter{size:letter portrait;margin:15mm}
+ @page voyProofA4{size:A4 portrait;margin:8mm}
+ @page voyProofLetter{size:letter portrait;margin:8mm}
+ body.voy-printing #voy-print-root.voy-print-text{page:voyTextA4;padding:0!important}
+ body.voy-printing #voy-print-root.voy-print-text[data-paper="letter"]{page:voyTextLetter}
+ body.voy-printing #voy-print-root.voy-print-review:not(.voy-print-text){page:voyProofA4;--proof-w:188mm;--proof-h:265.65mm}
+ body.voy-printing #voy-print-root.voy-print-review[data-paper="letter"]:not(.voy-print-text){page:voyProofLetter;--proof-w:174mm;--proof-h:245.87mm}
+ body.voy-printing #voy-print-root .voy-review-sheet{display:block!important;break-after:page;page-break-after:always;break-inside:avoid;margin:0 auto!important;width:var(--proof-w)!important;max-width:100%!important}
+ body.voy-printing #voy-print-root .voy-review-sheet:last-child{break-after:auto;page-break-after:auto}
+ body.voy-printing #voy-print-root .voy-review-sheet .mag-page{width:var(--proof-w)!important;height:var(--proof-h)!important;min-height:0!important;max-width:none!important;max-height:none!important;break-after:auto;page-break-after:auto}
+ body.voy-printing #voy-print-root .voy-proof-label{display:flex!important;align-items:center;gap:3mm;justify-content:space-between;font:8pt/1.3 Arial,sans-serif;color:#22364a!important;background:white!important;border-bottom:0.2mm solid #8696a6;padding:0 0 2mm;margin:0 0 2mm;min-height:6mm;break-after:avoid}
+ body.voy-printing #voy-print-root .voy-proof-label strong{flex:none}
+ body.voy-printing #voy-print-root .voy-proof-label span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right}
+ body.voy-printing #voy-print-root.voy-print-text .voy-proof-label span{white-space:normal;overflow-wrap:anywhere}
+ body.voy-printing #voy-print-root.voy-print-text .voyp-media{break-inside:avoid}
+}
