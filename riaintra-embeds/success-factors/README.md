@@ -12,6 +12,8 @@ The active source triplet adds responsive workspace, offer-editor and labeled HR
 
 ## INFO / LOG
 
+- 2026-12-14 — Draft PR #253 adds controlled recruiting offers, private attachment review, six required onboarding gates, idempotent plan preparation and staff-access release checks. No live deployment. [Release and acceptance](../../docs/recruiting/lifecycle-release.md). Historical references below are retained for provenance.
+
 - 2026-12-01 — The verified `SUPER_ADMIN` assignment projects system administrator access for the RIAINTRA and ALTEA application catalogs and their service entry checks, even when the active preset omits the administrator flag. Wix page roles and application availability are verified separately.
 
 - 2026-11-13 — The canonical staff application projection includes Automation Control for its existing system-administrator boundary, the document and help workspaces and the other verified internal routes. ALTEA applications appear in the Launchpad. Finance service actions now enforce role-derived access. No role presets were changed. Wix session and legacy page availability remain unverified.
