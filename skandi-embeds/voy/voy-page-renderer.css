@@ -123,3 +123,13 @@
 .voyp-rendered.voyp-itinerary .voyp-card,.voy-article[data-voy-template="itinerary"] .voyp-card{position:relative;border:0;border-bottom:1px solid color-mix(in srgb,var(--p-text) 18%,transparent);padding:6px 8px 11px}
 .voyp-rendered.voyp-itinerary .voyp-card::before,.voy-article[data-voy-template="itinerary"] .voyp-card::before{content:'';position:absolute;left:-18px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--p-accent);border:1px solid var(--p-text)}
 @container(max-width:330px){.voyp-rendered.voyp-interview .voyp-flow{padding:15px 12px}.voyp-rendered.voyp-photo-essay .voyp-card-image{height:80px}.voyp-rendered.voyp-photo-essay .voyp-flow{padding:12px}.voyp-rendered.voyp-advertisement .voyp-flow{margin:10px;padding:12px}}
+
+/* Facing-page panorama. Print and editor preview use the left/right crops;
+   public portrait or static fallback reading shows the complete panorama. */
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero{overflow:hidden}
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero img{position:absolute;inset:0 auto 0 0;width:200%;max-width:none;height:100%;object-fit:cover!important}
+.voyp-rendered.voyp-spread-right .voyp-hero img{left:-100%}
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-flow{margin:20px 18px 14px;padding:18px;border-top:2px solid var(--p-accent)}
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-blocks{grid-template-columns:minmax(0,1fr)}
+.voy-spread-single .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero img{width:100%;left:0;object-fit:contain!important}
+@container(max-width:330px){.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-flow{margin:10px;padding:12px}}
