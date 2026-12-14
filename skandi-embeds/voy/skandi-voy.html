@@ -29,6 +29,12 @@
 
 <div id="status" class="status show" role="status" aria-live="polite" aria-atomic="true">Loading VOY magazine...</div>
 
+    <section id="featuredIssue" class="voy-featured" aria-labelledby="featuredIssueTitle" hidden>
+      <div class="voy-featured-cover" id="featuredIssueCover"></div>
+      <div class="voy-featured-copy"><div class="eyebrow" id="featuredIssueEdition"></div><h2 id="featuredIssueTitle"></h2><p id="featuredIssueSummary"></p><div id="featuredIssueTags" class="reading-tags"></div><div class="voy-featured-actions"><button class="btn navy" id="featuredReadBtn" type="button">Read issue</button><button class="btn outline" id="featuredResumeBtn" type="button" hidden></button></div></div>
+      <div class="voy-featured-stories" id="featuredStories" hidden><h3>Inside this edition</h3><div id="featuredStoryList"></div></div>
+    </section>
+
     <section class="search-shell" aria-label="Search VOY magazine">
       <div class="search-topline"><span class="search-label">Search the magazine</span><span class="search-help">Find destinations, hotels, articles and words inside each issue</span></div>
       <div class="mag-toolbar">
@@ -85,6 +91,7 @@
             <div class="page-scrubber"><input id="pageRange" type="range" min="1" max="1" value="1" aria-label="Magazine page"><span id="indexInfo">Choose an issue to search its pages</span></div>
             <div class="page-jump"><input id="pageJumpInput" type="number" min="1" value="1" aria-label="Go to page"><button id="pageJumpBtn" type="button">Go</button></div>
           </div>
+          <div class="voy-reader-discovery"><div id="chapterControl" hidden><label for="chapterSelect">Contents &amp; chapters</label><select id="chapterSelect"><option value="">Choose a chapter</option></select></div><div class="voy-progress" id="readerProgress" hidden><label for="readingProgress">Reading position <span id="readingProgressLabel"></span></label><progress id="readingProgress" max="1" value="0"></progress><button id="restartReadingBtn" class="btn light" type="button" hidden>Start from cover</button></div></div>
           <div class="thumbnail-shell"><div id="thumbnailRail" class="thumbnail-rail" aria-label="Page thumbnails"></div></div>
         </div>
       </main>
