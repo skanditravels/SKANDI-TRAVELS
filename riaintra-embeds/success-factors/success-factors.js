@@ -4357,8 +4357,7 @@
                 ? `<label class="hr-field wide"><span>${label}</span><textarea class="hr-textarea" name="${name}"></textarea></label>`
                 : `<label class="hr-field"><span>${label}</span><input class="hr-input" type="${type}" name="${name}"></label>`
               ).join("")}
-              ${kind === "onboarding" ? `<label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="RECRUITING">Recruiting team</option>${requiredGate?"":'<option value="EMPLOYEE">Linked hired employee</option>'}</select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>
-            <label class="hr-field"><span>Review reference / notes</span><textarea class="hr-input" name="notes">${escapeHtml(task.payload?.notes||"")}</textarea><small>Required access gates need a verified evidence reference. Do not include sensitive document numbers.</small></label>` : ""}
+              ${kind === "onboarding" ? `<label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="RECRUITING">Recruiting team</option><option value="EMPLOYEE">Linked hired employee</option></select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>` : ""}
             </div>
           </form>
         `,
@@ -5321,7 +5320,8 @@
           body: `<form id="careerOnboardingForm">
             <input type="hidden" name="id" value="${escapeHtml(task.id)}">
             <label class="hr-field"><span>Status</span><select class="hr-select" name="status">${statuses.map(status => `<option value="${escapeHtml(status)}">${escapeHtml(status.replaceAll("_", " "))}</option>`).join("")}</select></label>
-            <label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="KEEP">Keep current owner</option><option value="RECRUITING">Recruiting team</option><option value="EMPLOYEE">Linked hired employee</option></select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>
+            <label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="KEEP">Keep current owner</option><option value="RECRUITING">Recruiting team</option>${requiredGate?"":'<option value="EMPLOYEE">Linked hired employee</option>'}</select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>
+            <label class="hr-field"><span>Review reference / notes</span><textarea class="hr-textarea" name="notes">${escapeHtml(task.payload?.notes||"")}</textarea><small>Required access gates need a verified evidence reference. Do not include sensitive document numbers.</small></label>
           </form>`,
           footer: '<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerOnboardingForm">Save</button>'
         });
