@@ -90,7 +90,7 @@ const REST_OBJECTS = new Set([
   "internal_mail_recipients", "internal_mail_entries", "internal_mail_attachments", "internal_mail_events",
 
   // Transitional / controlled-document objects
-  "career_applicant_accounts", "career_applicant_access_codes",
+  "career_candidate_profiles", "career_applicant_accounts", "career_applicant_access_codes",
   "career_applicant_sessions", "career_application_files", "career_positions",
   "career_audit_log", "career_candidate_history", "career_document_packets",
   "career_documents", "career_history_gaps", "career_integration_snapshots",
