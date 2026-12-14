@@ -23,6 +23,7 @@ const state={
   hasSignature:false,
   signatureContext:null,
   pendingUploadRequest:"",
+  pendingApply:false,
   uploadFiles:new Map()
 };
 
@@ -189,10 +190,12 @@ function openApply(){
   if(!state.selectedJob)return;
   closeJob();
   if(!state.sessionToken){
+    state.pendingApply=true;
     setHubView("portal");
     setStatus("portalLoginStatus","Create or sign in to your Careers account before applying.","");
     return;
   }
+  state.pendingApply=false;
   const applicant=state.portalData?.applicant||{};
   $("firstName").value=applicant.firstName||"";
   $("lastName").value=applicant.lastName||"";
@@ -324,6 +327,7 @@ function renderPortal(){
         <h3>${esc(item.positionTitle||"SKANDI opportunity")}</h3>
         <div class="meta">${esc([item.location,item.createdAt].filter(Boolean).join(" · "))}</div>
         <span class="pill">${esc(item.stage||item.status||"Application received")}</span>
+        ${Array.isArray(item.onboarding)&&item.onboarding.length?`<div class="status"><strong>Onboarding progress</strong>${item.onboarding.map(task=>`<p>${esc(task.title)} — ${esc(task.status)}</p>`).join("")}</div>`:""}
       </article>`).join("")}</div>`
     :`<div class="status">No applications were found for this applicant session.</div>`;
 
@@ -367,6 +371,20 @@ function renderPortal(){
 function portalLoggedOut(){
   state.sessionToken="";
   state.portalData=null;
+  state.pendingApply=false;
+  state.packet=null;
+  state.docs=[];
+  state.currentDoc=null;
+  state.uploadFiles.clear();
+  state.pendingUploadRequest="";
+  $("documentWorkspace").classList.add("hidden");
+  $("pdfViewer").src="about:blank";
+  $("bodyViewer").textContent="";
+  $("docChooser").textContent="";
+  ["docFirstName","docLastName","docEmail","docPhone","inviteEmail","inviteToken","firstName","lastName","email","phone","preferredBase","motivation","cvFile","coverFile"].forEach(id=>{if($(id))$(id).value="";});
+  ["applicationsPortalView","messagesPortalView","documentsPortalView","profilePortalView"].forEach(id=>{$(id).textContent="";});
+  closeApply();
+  resetSignature();
   $("portalDashboard").classList.add("hidden");
   $("portalLoginState").classList.remove("hidden");
   $("loginCode").value="";
@@ -627,7 +645,7 @@ window.addEventListener("message",event=>{
     state.sessionToken=payload.sessionToken||"";
     state.portalData=payload;
     renderPortal();
-    if(state.selectedJob)openApply();
+    if(state.pendingApply&&state.selectedJob)openApply();
     else if(!payload.applicant?.firstName)setPortalTab("profile");
     return;
   }
