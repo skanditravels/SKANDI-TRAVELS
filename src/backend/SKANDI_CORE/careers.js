@@ -374,7 +374,7 @@ async function verifiedApplicationUpload(uploadId, { emailHash, positionId, cand
   const info = await storageGetObjectInfo({ bucket: clean(payload.bucket, 180), path: clean(payload.storagePath, 3000) });
   const actualSize = Number(info?.metadata?.size ?? info?.metadata?.contentLength ?? info?.size ?? 0);
 
-  if (actualSize && Number(payload.sizeBytes || 0) && actualSize !== Number(payload.sizeBytes)) {
+  if (!Number.isFinite(actualSize) || actualSize<=0 || actualSize>MAX_APPLICATION_FILE_BYTES || actualSize !== Number(payload.sizeBytes)) {
     fail("CAREERS_UPLOAD_SIZE_MISMATCH", "An uploaded application document failed verification.");
   }
 
@@ -706,7 +706,7 @@ export async function getApplicantPortalDataCore(input = {}) {
   const applicantIds = candidateReferences(applications);
   const candidateFilter = `in.(${[...applicantIds].join(",")})`;
 
-  const [packetRows, documentRows, messageRows] = await Promise.all([
+  const [packetRows, documentRows, messageRows, onboardingRows] = await Promise.all([
     select("career_document_packets", { select: "*", candidate_id: candidateFilter, order: "updated_at.desc", limit: "1000" }),
     select("career_documents", {
       select: "document_id,candidate_id,verification_status,payload,updated_at",
@@ -719,7 +719,8 @@ export async function getApplicantPortalDataCore(input = {}) {
       candidate_id: candidateFilter,
       order: "created_at.desc",
       limit: "500"
-    })
+    }),
+    select("career_onboarding_tasks",{select:"candidate_id,task_name,status,payload",candidate_id:candidateFilter,order:"created_at.asc",limit:"1000"})
   ]);
 
   const relatedPackets = packetRows.filter(row => applicantIds.has(clean(row.candidate_id, 160)));
@@ -744,7 +745,10 @@ export async function getApplicantPortalDataCore(input = {}) {
     ok: true,
     version: CAREERS_VERSION,
     applicant,
-    applications: applications.map(row => applicantApplication(row, positionMap)),
+    applications: applications.map(row => ({
+      ...applicantApplication(row,positionMap),
+      onboarding:upper(row.status,40)==="HIRED"?onboardingRows.filter(task=>candidateReferences([row]).has(clean(task.candidate_id,160))&&obj(task.payload).applicantVisible===true).map(task=>({title:clean(task.task_name,180),status:clean(task.status,40)})):[]
+    })),
     documentRequests: relatedPackets.map(row =>
       packetSummary(row, documentCountByCandidate.get(clean(row.candidate_id, 160)) || 0)
     ),
@@ -882,9 +886,9 @@ async function documentsForPacket(auth) {
         requestedIds.has(clean(row.document_id, 180)) ||
         requestedIds.has(clean(row.id, 180))
       )
-    : rows;
+    : rows.filter(row=>obj(row.payload).applicantVisible===true);
 
-  return Promise.all(selected.map(publicCareerDocument));
+  return Promise.all(selected.filter(row=>obj(row.payload).applicantVisible!==false).map(publicCareerDocument));
 }
 
 export async function getCareerDocumentPacketCore(input = {}) {
@@ -920,6 +924,7 @@ export async function submitCareerDocumentExecutionCore(input = {}) {
   const document = docs.find(item => item.documentId === documentId || item.id === documentId);
 
   if (!document) fail("CAREERS_DOCUMENT_NOT_FOUND", "The selected applicant document could not be found.", 404);
+  if(["ACKNOWLEDGED","VERIFIED","NOT_APPROVED","REJECTED"].includes(upper(document.status,40))) fail("CAREERS_DOCUMENT_DECISION_CLOSED","This document has already been reviewed.",409);
   if (input.electronicConsent !== true) {
     fail("CAREERS_DOCUMENT_CONSENT_REQUIRED", "Electronic consent is required.");
   }
