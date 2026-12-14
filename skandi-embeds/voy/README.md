@@ -66,6 +66,14 @@ Reading position is stored only in browser-local storage after page navigation, 
 
 Source-only frontend increment: existing controller, snapshot API, shared renderer, receiver and database remain unchanged. Real-browser and live acceptance are separate from the regression suite. Merge may update installed receivers via generated main output; obtain applicable release approval.
 
+### 2026-12-14 — professional editorial templates (Phase 3 increment 2)
+
+Added five templates while preserving all existing 18 IDs: `advertisement`, `photo-essay`, `interview`, `culinary`, and `itinerary`. All use the same shared magazine, full-text, editor and print renderers; the advertisement template visibly identifies itself as Advertisement, but does not claim a paid contract, impression or revenue. Image-led story previews include the new editorial layouts and exclude the advertisement template. New publication revision refreshes reset the previous reading position.
+
+The current database was inspected read-only on 2026-12-14: `voy_pages.template` is text, `blocks` is JSONB, and no table check constraint enumerates templates. The existing backend save/preflight and public snapshot allowlists were extended together; no database migration or write was performed. The new layouts use existing public fields and block data contracts. New templates initialize without example pricing, claims or CTA destinations. A true coordinated double-page spread, advertiser contracts and analytics are separate work.
+
+Release dependency: the public/Media Control generated HTML and both Wix backend cores must be updated together before staff save or publish the new templates. Sync complete `src/backend/SKANDI_CORE/publicContent.js` and `src/backend/SKANDI_CORE/voyMagazine.js` from the reviewed release; preserve the previous VOY runtime installation order, existing facades, route registry and receivers. Do not use the new template IDs in production until the backend and compiled renderer are verified compatible.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)
