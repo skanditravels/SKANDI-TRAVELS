@@ -94,6 +94,12 @@
           <div class="voy-reader-discovery"><div id="chapterControl" hidden><label for="chapterSelect">Contents &amp; chapters</label><select id="chapterSelect"><option value="">Choose a chapter</option></select></div><div class="voy-progress" id="readerProgress" hidden><label for="readingProgress">Reading position <span id="readingProgressLabel"></span></label><progress id="readingProgress" max="1" value="0"></progress><button id="restartReadingBtn" class="btn light" type="button" hidden>Start from cover</button></div></div>
           <div class="thumbnail-shell"><div id="thumbnailRail" class="thumbnail-rail" aria-label="Page thumbnails"></div></div>
         </div>
+        <div id="readerModal" class="reader-modal" role="dialog" hidden aria-modal="true" aria-labelledby="readerModalTitle">
+          <div class="reader-modal-card">
+            <div class="reader-modal-head"><strong id="readerModalTitle">VOY interactive content</strong><button id="readerModalClose" class="reader-modal-close" type="button" aria-label="Close">×</button></div>
+            <div id="readerModalBody" class="reader-modal-body"></div>
+          </div>
+        </div>
       </main>
 
       <aside class="reader-sidebar">
@@ -135,12 +141,7 @@
   </div>
 </div>
 
-<div id="readerModal" class="reader-modal" role="dialog" hidden aria-modal="true" aria-labelledby="readerModalTitle">
-  <div class="reader-modal-card">
-    <div class="reader-modal-head"><strong id="readerModalTitle">VOY interactive content</strong><button id="readerModalClose" class="reader-modal-close" type="button" aria-label="Close">×</button></div>
-    <div id="readerModalBody" class="reader-modal-body"></div>
-  </div>
-</div>
+
 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
