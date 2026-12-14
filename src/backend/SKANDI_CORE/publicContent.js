@@ -1153,15 +1153,89 @@ export async function archiveVoyIssueCore(input = {}) {
   });
   return { ok: true, issueId };
 }
+// Advertising planning is a subtype of the existing campaign entity, not a
+// financial system. No contract terms, rates, personal contacts or tracking
+// data are accepted here. Approval and public page publication remain separate.
+const VOY_AD_SCOPE = "VOY_ADVERTISING";
+const VOY_AD_KIND = "ADVERTISING_CAMPAIGN";
+function isVoyAdvertising(item = {}) {
+  return String(item.scope || "").toUpperCase() === VOY_AD_SCOPE ||
+    String(item.presentationKind || "").toUpperCase() === VOY_AD_KIND;
+}
+function voyAdvertisingDate(value) {
+  if (value == null || value === "") return "";
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("VOY_AD_INVALID_DATE");
+  const date = new Date(value + "T00:00:00Z");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new Error("VOY_AD_INVALID_DATE");
+  return value;
+}
+async function normalizeVoyAdvertising(context, item, entityId, issueId, existing) {
+  if (item.scope !== VOY_AD_SCOPE || item.presentationKind !== VOY_AD_KIND ||
+      item.campaignId !== entityId || item.issueId !== issueId) throw new Error("VOY_AD_INVALID_IDENTITY");
+  const name = editorialText(item.name, 240), advertiserName = editorialText(item.advertiserName, 240);
+  if (!name || !advertiserName) throw new Error("VOY_AD_NAME_REQUIRED: Enter a campaign and public advertiser name.");
+  const status = String(item.status || "DRAFT");
+  if (!["DRAFT", "REVIEW", "ON_HOLD", "ARCHIVED"].includes(status)) throw new Error("VOY_AD_INVALID_STATUS: This workflow does not grant commercial or publication approval.");
+  if (status === "ARCHIVED" && !existing) throw new Error("VOY_AD_INVALID_STATUS");
+  const placement = String(item.placement || "FULL_PAGE");
+  if (!["FULL_PAGE", "INSIDE_FRONT", "BACK_COVER"].includes(placement)) throw new Error("VOY_AD_INVALID_PLACEMENT");
+  const startDate = voyAdvertisingDate(item.startDate), endDate = voyAdvertisingDate(item.endDate);
+  if (Boolean(startDate) !== Boolean(endDate) || (startDate && startDate > endDate)) throw new Error("VOY_AD_INVALID_DATE_RANGE");
+  const pageId = editorialOptionalId(item.pageId);
+  if (status === "REVIEW" && (!issueId || !pageId || !startDate)) throw new Error("VOY_AD_REVIEW_INCOMPLETE: Assign a saved advertisement page and both planning dates.");
+  if (pageId && !issueId) throw new Error("VOY_AD_ISSUE_REQUIRED");
+  // Archive is non-destructive and permits holding a historical plan even
+  // when the assigned draft page has subsequently been removed.
+  if (status === "ARCHIVED") {
+    const old = editorialObject(existing.data);
+    if (issueId !== (existing.issue_id || "") || pageId !== (old.pageId || "") ||
+        placement !== old.placement || startDate !== (old.startDate || "") || endDate !== (old.endDate || "")) {
+      throw new Error("VOY_AD_ARCHIVE_CHANGED: Save placement changes before archiving.");
+    }
+  } else if (issueId) {
+    const issue = await editorialFirst("voy_issues", {
+      select: "organization_id,issue_id,publish_status", organization_id: editorialEq(context.organizationId), issue_id: editorialEq(issueId)
+    });
+    if (!issue || issue.organization_id !== context.organizationId || issue.issue_id !== issueId || issue.publish_status === "ARCHIVED") {
+      throw new Error("VOY_AD_INVALID_ISSUE: Select a current issue in your organization.");
+    }
+    if (pageId) {
+      const pages = await editorialRows("voy_pages", {
+        select: "organization_id,issue_id,page_id,page_no,template,status", organization_id: editorialEq(context.organizationId),
+        issue_id: editorialEq(issueId), order: "page_no.asc", limit: "501"
+      });
+      if (pages.length > 500 || pages.some(page => page.organization_id !== context.organizationId || page.issue_id !== issueId)) throw new Error("VOY_AD_INVALID_ISSUE_PAGES");
+      const page = pages.find(row => row.page_id === pageId);
+      const last = Math.max(0, ...pages.map(row => Number(row.page_no) || 0));
+      if (!page || page.template !== "advertisement" || !Number.isInteger(Number(page.page_no)) || Number(page.page_no) < 2 ||
+          (placement === "INSIDE_FRONT" && Number(page.page_no) !== 2) ||
+          (placement === "BACK_COVER" && Number(page.page_no) !== last)) {
+        throw new Error("VOY_AD_INVALID_PAGE: Assign a saved, labeled advertisement page in the correct placement.");
+      }
+    }
+  }
+  // Explicit allowlist also prevents accidental storage of restricted
+  // commercial data supplied by a caller of the generic campaign endpoint.
+  return { scope: VOY_AD_SCOPE, presentationKind: VOY_AD_KIND, campaignId: entityId, issueId, name, advertiserName,
+    placement, pageId, startDate, endDate, status, channel: "VOY Magazine", published: false };
+}
 export async function saveVoyEntityCore(input = {}) {
   const context = await ensureEditorialContext();
   const entityType = normalizeVoyEntityType(input.entityType || input.type);
-  const item = editorialJsonObject(input.item || input.data || {});
+  let item = editorialJsonObject(input.item || input.data || {});
   const entityId = editorialRequiredId(input.entityId || inferVoyEntityId(entityType, item), "entityId");
   const issueId = editorialOptionalId(input.issueId || item.issueId || item.issue_id);
   const existing = await editorialFirst("voy_entities", {
     select: "*", organization_id: editorialEq(context.organizationId), entity_type: editorialEq(entityType), entity_id: editorialEq(entityId)
   });
+  const advertising = isVoyAdvertising(item), wasAdvertising = isVoyAdvertising(editorialObject(existing?.data));
+  if ((advertising || wasAdvertising) && entityType !== "campaign") throw new Error("VOY_AD_INVALID_ENTITY_TYPE");
+  if (existing && advertising !== wasAdvertising) throw new Error("VOY_AD_TYPE_IMMUTABLE");
+  if (advertising) {
+    if (input.isActive === false) throw new Error("VOY_AD_USE_ARCHIVE");
+    if (existing && (typeof item.expectedUpdatedAt !== "string" || item.expectedUpdatedAt !== existing.updated_at)) throw new Error("VOY_AD_EDIT_CONFLICT: Reload the campaign before saving again.");
+    item = await normalizeVoyAdvertising(context, item, entityId, issueId, existing);
+  }
   const body = {
     organization_id: context.organizationId, entity_type: entityType, entity_id: entityId,
     issue_id: issueId || null, data: { ...item, entityId }, is_active: input.isActive !== false,
@@ -1169,15 +1243,21 @@ export async function saveVoyEntityCore(input = {}) {
     updated_by_wix_member_id: context.wixMemberId, updated_at: editorialNow()
   };
   const saved = existing
-    ? await editorialPatch("voy_entities", { id: editorialEq(existing.id) }, body)
+    ? await editorialPatch("voy_entities", { id: editorialEq(existing.id), ...(advertising ? { organization_id: editorialEq(context.organizationId), updated_at: editorialEq(existing.updated_at) } : {}) }, body)
     : await editorialInsert("voy_entities", { ...body, created_at: editorialNow() });
-  if (!saved) throw new Error("VOY_SERVICE_UNAVAILABLE:save_entity");
+  if (!saved) throw new Error(advertising && existing ? "VOY_AD_EDIT_CONFLICT: Reload the campaign before saving again." : "VOY_SERVICE_UNAVAILABLE:save_entity");
   return { ok: true, entity: mapVoyEntity(saved) };
 }
 export async function deleteVoyEntityCore(input = {}) {
   const context = await ensureEditorialContext();
   const entityType = normalizeVoyEntityType(input.entityType || input.type);
   const entityId = editorialRequiredId(input.entityId, "entityId");
+  if (entityType === "campaign") {
+    const existing = await editorialFirst("voy_entities", {
+      select: "data", organization_id: editorialEq(context.organizationId), entity_type: editorialEq(entityType), entity_id: editorialEq(entityId)
+    });
+    if (isVoyAdvertising(editorialObject(existing?.data))) throw new Error("VOY_AD_USE_ARCHIVE: Archive advertising plans instead of deleting them.");
+  }
   await editorialDelete("voy_entities", {
     organization_id: editorialEq(context.organizationId), entity_type: editorialEq(entityType), entity_id: editorialEq(entityId)
   });
