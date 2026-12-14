@@ -403,3 +403,21 @@
 .transport-actions { flex-wrap:wrap; }
 .transport-error { flex-basis:100%; margin:0; color:#ef4444; font-size:12px; }
 @media(max-width:560px) { .transport-fields { grid-template-columns:1fr; } }
+
+/* Fleet & Dispatch: same OPS design tokens; timeline uses absolute UTC times. */
+.fleet-planner{border:1px solid var(--j-border,#cbd5e1);margin:12px 0;padding:10px;min-width:0}
+.fleet-planner-toolbar{flex-wrap:wrap;gap:8px;padding:0 0 8px}.fleet-planner-toolbar h2{margin:0}
+.fleet-planner-toolbar label,.fleet-sim-toolbar label{display:inline-flex;gap:5px;align-items:center;font-size:11px}
+.fleet-planner input,.fleet-planner select{font:inherit;max-width:100%;border:1px solid var(--j-border,#cbd5e1);border-radius:3px;padding:4px;background:var(--j-panel,#fff);color:inherit}
+.fleet-gantt-scroll{overflow:auto;max-height:420px;border:1px solid var(--j-border,#cbd5e1)}
+.fleet-gantt{min-width:1150px;display:grid;grid-template-columns:190px minmax(960px,1fr);font-size:11px}
+.fleet-gantt-label{position:sticky;left:0;z-index:2;background:var(--j-panel,#fff);border-right:1px solid var(--j-border,#cbd5e1);border-bottom:1px solid var(--j-border,#cbd5e1);padding:6px;overflow-wrap:anywhere}
+.fleet-gantt-label small{display:block;color:var(--j-text-muted);margin-top:3px}
+.fleet-hours{display:grid;grid-template-columns:repeat(24,1fr);border-bottom:1px solid var(--j-border,#cbd5e1);background:var(--j-panel,#fff)}
+.fleet-hours span{padding:6px 2px;border-right:1px solid var(--j-border,#cbd5e1);font-size:10px}
+.fleet-track{position:relative;min-height:36px;border-bottom:1px solid var(--j-border,#cbd5e1);background-image:repeating-linear-gradient(90deg,transparent,transparent calc(100% / 24 - 1px),#cbd5e155 calc(100% / 24 - 1px),#cbd5e155 calc(100% / 24))}
+.fleet-block{position:absolute;height:24px;min-width:3px;padding:2px 4px;overflow:hidden;white-space:nowrap;text-align:left;color:#fff;background:#315f8c;border:1px solid #274a70;border-radius:3px;font-size:10px;cursor:pointer}
+.fleet-block.draft{background:#64748b;border-style:dashed}.fleet-block.selected{outline:2px solid #0e7490;outline-offset:1px}.fleet-block.conflict{background:#b91c1c}
+.fleet-track.blocked{background-color:#dc262611}.fleet-inspector{padding:10px 0;overflow-wrap:anywhere}.fleet-inspector .toolbar-actions{margin-top:8px;flex-wrap:wrap}
+.fleet-sim-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fleet-sim-toolbar input{width:80px}
+#fleetPlanSummary,#fleetSimResult{font-size:11px;padding:5px 0}
