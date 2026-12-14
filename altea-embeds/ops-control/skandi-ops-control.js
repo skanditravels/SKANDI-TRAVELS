@@ -916,6 +916,24 @@
       const age=Date.now()-lastScan;
       return !Number.isFinite(lastScan)||age<0||age>=180000;
     }
+    // Fleet planning availability is advisory; existing RPCs remain the
+    // authoritative writer. Unknown compliance evidence is never a green light.
+    function fleetAvailability(vehicle,serviceDate,assignments,startAt='',endAt='') {
+      const issues=[],status=String(vehicle?.status||'').toUpperCase();
+      if(status!=='AVAILABLE')issues.push({severity:'blocked',message:status||'Vehicle status unknown'});
+      for(const [field,label] of [['inspectionDue','Inspection'],['insuranceDue','Insurance']]){
+        const value=String(vehicle?.[field]||'');
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)issues.push({severity:'review',message:label+' expiry not verified'});
+        else if(value<serviceDate)issues.push({severity:'blocked',message:label+' expired'});
+        else if(value===serviceDate)issues.push({severity:'review',message:label+' expires today'});
+      }
+      if(!Number.isInteger(Number(vehicle?.capacity))||Number(vehicle.capacity)<1)issues.push({severity:'blocked',message:'Seat capacity missing'});
+      const start=Date.parse(startAt),end=Date.parse(endAt);
+      const active=asArray(assignments).filter(a=>a.vehicleId===vehicle.id&&['SCHEDULED','CONFIRMED'].includes(a.status)&&Number.isFinite(Date.parse(a.startAt))&&Number.isFinite(Date.parse(a.endAt)));
+      const conflicts=Number.isFinite(start)&&Number.isFinite(end)&&start<end?active.filter(a=>Date.parse(a.startAt)<end&&Date.parse(a.endAt)>start):[];
+      if(conflicts.length)issues.push({severity:'blocked',message:conflicts.length+' overlapping scheduled service(s)'});
+      return {state:issues.some(i=>i.severity==='blocked')?'BLOCKED':issues.length?'REVIEW':'REGISTERED AVAILABLE',issues,conflicts};
+    }
     function renderTransport() {
       const t=STATE.transport, ready=t.available===true, editable=ready&&t.canEdit===true;
       const status=document.getElementById('transportStatus');
@@ -939,7 +957,7 @@
 
       serviceBody.innerHTML=asArray(t.assignments).map(a=>`<tr><td><b>${escapeHtml(a.label)}</b><br>${escapeHtml(asArray(a.stops).join(' → '))}</td><td>${escapeHtml([a.vehicleName,a.registration].filter(Boolean).join(' · '))}</td><td>${escapeHtml(asArray(a.staff).map(m=>`${staff.get(m.employeeId)||m.employeeId} (${m.role})`).join(', ')||staff.get(a.employeeId)||a.employeeId||'Unassigned')}</td><td>${escapeHtml(date(a.startAt))}<br>${escapeHtml(date(a.endAt))}</td><td>${escapeHtml(a.passengerCount??'—')} / ${escapeHtml(a.capacity??'—')}</td><td>${escapeHtml(a.status)}<br>${escapeHtml(serviceAlerts(a))}${a.noHostApproved?' · No-Host approved':''}</td><td>${editable?`<button class="btn" data-transport-service="${escapeHtml(a.id)}">Edit</button>${a.version===2&&a.operatorType==='OWN'&&!asArray(a.staff).some(m=>m.role==='HOST')?`<button class="btn" data-transport-approve="${escapeHtml(a.id)}">Approve no Host</button>`:''}`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="empty-state">No bus services available.</td></tr>';
       const vehicleBody=document.getElementById('transportVehicleBody');
-      vehicleBody.innerHTML=asArray(t.vehicles).map(v=>`<tr><td><b>${escapeHtml(v.name)}</b></td><td>${escapeHtml(v.registration)} · ${escapeHtml(v.countryCode)}</td><td>${escapeHtml(v.baseCode)}</td><td>${escapeHtml(suppliers.get(v.supplierId)||'—')}</td><td>${escapeHtml(v.capacity)}</td><td>${escapeHtml(due(v.inspectionDue))} / ${escapeHtml(due(v.insuranceDue))}</td><td>${escapeHtml(v.status)}</td><td>${editable?`<button class="btn" data-transport-vehicle="${escapeHtml(v.id)}">Edit</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty-state">No vehicles available.</td></tr>';
+      vehicleBody.innerHTML=asArray(t.vehicles).map(v=>`<tr><td><b>${escapeHtml(v.name)}</b></td><td>${escapeHtml(v.registration)} · ${escapeHtml(v.countryCode)}</td><td>${escapeHtml(v.baseCode)}</td><td>${escapeHtml(suppliers.get(v.supplierId)||'—')}</td><td>${escapeHtml(v.capacity)}</td><td>${escapeHtml(due(v.inspectionDue))} / ${escapeHtml(due(v.insuranceDue))}</td><td>${escapeHtml(v.status)}<br><small>${escapeHtml(fleetAvailability(v,localDay,t.assignments).state)}${fleetAvailability(v,localDay,t.assignments).issues.length?' · '+escapeHtml(fleetAvailability(v,localDay,t.assignments).issues.map(i=>i.message).join(' · ')):''}</small></td><td>${editable?`<button class="btn" data-transport-vehicle="${escapeHtml(v.id)}">Edit</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="empty-state">No vehicles available.</td></tr>';
     }
     document.addEventListener('click', event => {
       const service=event.target.closest('[data-transport-service]');
