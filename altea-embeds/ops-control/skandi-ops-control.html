@@ -259,6 +259,22 @@
       <div class="sub-toolbar"><div style="color:var(--j-text-muted)">Manage transport services and vehicles. Suppliers remain in Inventory Control.</div><div class="toolbar-actions"><button class="btn" id="addTransportVehicle" onclick="openTransportVehicle()">Add vehicle</button><button class="btn primary" id="addTransportService" onclick="openTransportService()">Add bus service</button></div></div>
       <div class="data-table-container transport-workspace">
         <p id="transportStatus" role="status"></p>
+        <section class="fleet-planner" aria-labelledby="fleetPlannerTitle">
+          <div class="sub-toolbar fleet-planner-toolbar">
+            <h2 id="fleetPlannerTitle">Fleet &amp; Dispatch Planning</h2>
+            <div class="toolbar-actions">
+              <label>UTC date <input type="date" id="fleetPlanDate"></label>
+              <label>Base <select id="fleetPlanBase"><option value="">All bases</option></select></label>
+              <label>View <select id="fleetPlanStatus"><option value="ALL">All active / draft</option><option value="LIVE">Scheduled / confirmed</option><option value="DRAFT">Draft</option></select></label>
+              <button class="btn" id="fleetPlanToday">Today</button>
+            </div>
+          </div>
+          <p id="fleetPlanSummary" role="status"></p>
+          <div class="fleet-gantt-scroll" id="fleetPlanTimeline" aria-label="Fleet scheduling timeline"></div>
+          <div id="fleetPlanInspector" class="fleet-inspector"></div>
+          <div class="fleet-sim-toolbar"><label>Scenario delay (minutes) <input id="fleetSimDelay" type="number" min="0" max="720" step="5" value="30"></label><button class="btn" id="fleetSimPreview">Preview selected service delay</button><button class="btn" id="fleetSimClear">Clear scenario</button></div>
+          <div id="fleetSimResult" role="status"></div>
+        </section>
         <h2>Bus services</h2><p class="transport-note">Published services appear in the assigned employee’s roster. Bus-to-bus conflicts are checked; review other duty types in the roster.</p>
         <div class="transport-table"><table class="j-table"><thead><tr><th>Service</th><th>Vehicle</th><th>Staff</th><th>Start / end (device time)</th><th>Passengers / seats</th><th>Status</th><th></th></tr></thead><tbody id="transportServiceBody"></tbody></table></div>
         <h2>Vehicles</h2><div class="transport-table"><table class="j-table"><thead><tr><th>Vehicle</th><th>Registration</th><th>Base</th><th>Supplier</th><th>Seats</th><th>Inspection / insurance</th><th>Status</th><th></th></tr></thead><tbody id="transportVehicleBody"></tbody></table></div>
