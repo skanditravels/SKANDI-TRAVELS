@@ -95,3 +95,31 @@
 .voy-article .voyp-edition,.voy-article .voyp-destination{font-size:14px;line-height:1.5;color:inherit}
 @media(max-width:520px){.voy-article .voyp-facts{grid-template-columns:1fr}.voy-article .voyp-card{padding:16px}}
 @media print{.voyp-rendered,.voy-article{print-color-adjust:exact;-webkit-print-color-adjust:exact}.voy-article{max-width:none;padding:0}.voy-article .voyp-card{break-inside:auto}.voy-article .voyp-article-image img,.voy-article .voyp-editorial-secondary img{max-height:none}}
+
+/* Phase 3 layouts — same authored page and full-text renderer in the reader,
+   editor and print. No authored field is suppressed by layout selection. */
+.voyp-rendered.voyp-advertisement .voyp-frame{align-items:flex-end}
+.voyp-rendered.voyp-advertisement .voyp-flow{margin:18px;padding:18px;background:color-mix(in srgb,var(--p-bg) 96%,transparent)}
+.voyp-rendered .voyp-ad-disclosure,.voy-article .voyp-ad-disclosure{display:table;border:1px solid currentColor;padding:4px 8px;font-size:11px;font-weight:800;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;margin:0 0 12px;color:inherit}
+.voyp-rendered.voyp-advertisement .voyp-blocks{grid-template-columns:1fr}
+.voyp-rendered.voyp-photo-essay .voyp-hero{height:44%}
+.voyp-rendered.voyp-photo-essay .voyp-flow{padding:14px 20px}
+.voyp-rendered.voyp-photo-essay .voyp-blocks{gap:9px}
+.voyp-rendered.voyp-photo-essay .voyp-card{border:0;padding:0;background:transparent}
+.voyp-rendered.voyp-photo-essay .voyp-card-image{height:120px;margin:0 0 6px}
+.voyp-rendered.voyp-photo-essay .voyp-facts{margin-top:5px}
+.voyp-rendered.voyp-interview .voyp-frame{display:grid;grid-template-columns:32% minmax(0,1fr)}
+.voyp-rendered.voyp-interview .voyp-hero{height:100%;grid-row:1}
+.voyp-rendered.voyp-interview .voyp-frame:not(:has(>.voyp-hero)){display:block}
+.voyp-rendered.voyp-interview .voyp-flow{padding:22px 19px;grid-column:2}
+.voyp-rendered.voyp-interview .voyp-blocks,.voyp-rendered.voyp-itinerary .voyp-blocks{grid-template-columns:minmax(0,1fr);gap:10px}
+.voyp-rendered.voyp-interview .voyp-card,.voy-article[data-voy-template="interview"] .voyp-card{border:0;border-left:3px solid var(--p-accent);padding:10px 13px}
+.voyp-rendered.voyp-interview .voyp-card h3{font-size:15px;font-weight:750}
+.voyp-rendered.voyp-culinary .voyp-hero{height:35%}
+.voyp-rendered.voyp-culinary .voyp-card{border:0;border-top:3px solid var(--p-accent);padding:10px 0}
+.voyp-rendered.voyp-culinary .voyp-card-image{margin:0 0 8px;height:98px}
+.voyp-rendered.voyp-itinerary .voyp-hero{height:23%}
+.voyp-rendered.voyp-itinerary .voyp-blocks,.voy-article[data-voy-template="itinerary"] .voyp-blocks{border-left:2px solid var(--p-accent);padding-left:12px}
+.voyp-rendered.voyp-itinerary .voyp-card,.voy-article[data-voy-template="itinerary"] .voyp-card{position:relative;border:0;border-bottom:1px solid color-mix(in srgb,var(--p-text) 18%,transparent);padding:6px 8px 11px}
+.voyp-rendered.voyp-itinerary .voyp-card::before,.voy-article[data-voy-template="itinerary"] .voyp-card::before{content:'';position:absolute;left:-18px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--p-accent);border:1px solid var(--p-text)}
+@container(max-width:330px){.voyp-rendered.voyp-interview .voyp-flow{padding:15px 12px}.voyp-rendered.voyp-photo-essay .voyp-card-image{height:80px}.voyp-rendered.voyp-photo-essay .voyp-flow{padding:12px}.voyp-rendered.voyp-advertisement .voyp-flow{margin:10px;padding:12px}}
