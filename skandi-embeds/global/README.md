@@ -45,3 +45,7 @@
 ## INFO / LOG — 2026-11-28
 
 The current public mobile navigation uses Home, Explore, Travel Info and Menu. The taller navy tab bar and matching slide-out provide direct access to trip search, My Trips and Alexandra. Navigation links use the master page’s route configuration. The staff and ALTEA tabs continue to use their authenticated navigation. Home’s mobile hero and Wix host use the menu navy. Existing compiled receivers load the shared build. Legacy and native routes with a standalone global navigation embed require the complete updated HTML in #skandiMobileAppNavEmbed.
+
+## INFO / LOG — 2026-12-14 · Shared master initialization and footer social assets
+
+The post-merge build for PR #261 (run 49380935171) failed seven regression tests because the shared master configuration referenced an undefined `brandIcons` variable. Restore the existing `instagram` asset key, consistent with Facebook and LinkedIn. The public footer resolves approved artwork from `brand.assets.icons` while preserving explicit URL and legacy flat-map fallback behavior; existing icon dimensions apply to image elements. Receiver regressions cover master configuration and compiled footer artwork. No route, external link, provider, auth, receiver or database change. Validate the complete PR build before merge; the generated dist and Wix controller deployment are separate release steps.

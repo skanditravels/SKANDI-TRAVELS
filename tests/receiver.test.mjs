@@ -205,7 +205,12 @@ test('customer footer preferences use the same browser storage and broadcast as 
   assert.deepEqual(content.messages.at(-1).payload.settings, expected);
   const nextPage = makeEmbed('flightsEmbed');
   startPage('/flights', [nextPage]).publish(nextPage);
-  assert.deepEqual(nextPage.messages.at(-1).payload.settings, expected);
+  const payload = nextPage.messages.at(-1).payload;
+  assert.deepEqual(payload.settings, expected);
+  assert.deepEqual(payload.customer.footer.socialLinks.map(item => item.iconAssetKey), ['instagram', 'facebook', 'linkedin']);
+  for (const item of payload.customer.footer.socialLinks) {
+    assert.match(payload.brand.assets.icons[item.iconAssetKey], /^https:\/\//);
+  }
 });
 
 test('compiled footer passes a single field through the existing header preferences bridge', async t => {
@@ -226,10 +231,14 @@ test('compiled footer passes a single field through the existing header preferen
   }
   const select = selector => w.document.querySelector(selector);
   assert.equal(select('#skf-lang-btn').disabled, true);
+  const icons = { instagram:'https://example.com/instagram.png', facebook:'https://example.com/facebook.png', linkedin:'https://example.com/linkedin.png' };
+  const socialLinks = Object.keys(icons).map(key => ({ label:key, url:`https://example.com/${key}`, iconAssetKey:key }));
   const receive = payload => w.dispatchEvent(new w.MessageEvent('message', {
-    source:parent, data:{ source:'SKANDI_WIX_PARENT', type:'SKANDI_MASTER_CONFIG', payload:{ settings:payload } }
+    source:parent, data:{ source:'SKANDI_WIX_PARENT', type:'SKANDI_MASTER_CONFIG', payload:{ settings:payload, brand:{ assets:{ icons } }, customer:{ footer:{ socialLinks } } } }
   }));
   receive({ language:'NO', currency:'NOK' });
+  assert.deepEqual(Array.from(w.document.querySelectorAll('#skf-social-links a img'), image => image.getAttribute('src')), Object.values(icons));
+  assert.deepEqual(Array.from(w.document.querySelectorAll('#skf-social-links a'), link => link.getAttribute('aria-label')), Object.keys(icons));
   assert.equal(select('#skf-lang-btn').disabled, false);
   select('#skf-lang-options [data-lang="SV"]').click();
   select('#skf-curr-options [data-curr="EUR"]').click();
