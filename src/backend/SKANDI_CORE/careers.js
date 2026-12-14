@@ -40,6 +40,49 @@ function sha(value) {
   return createHash("sha256").update(String(value ?? ""), "utf8").digest("hex");
 }
 
+async function candidateProfileForEmail(email) {
+  return (await select("career_candidate_profiles", { email: `eq.${email}`, limit: "1" }))[0] || null;
+}
+
+async function ensureVerifiedCandidateProfile(email) {
+  let profile = await candidateProfileForEmail(email);
+  if (!profile) {
+    const latest = (await select("career_applicant_accounts", {
+      select: "first_name,last_name,phone,payload", email: `eq.${email}`, order: "created_at.desc", limit: "1"
+    }))[0] || {};
+    const now = new Date().toISOString();
+    await restRequest({ table: "career_candidate_profiles", method: "POST", query: { on_conflict: "email" },
+      prefer: "resolution=ignore-duplicates,return=representation", body: {
+        email, first_name: clean(latest.first_name,120), last_name: clean(latest.last_name,120),
+        phone: clean(latest.phone,80), preferred_base: clean(obj(latest.payload).preferredBase,180),
+        email_verified_at: now, updated_at: now
+      } });
+    profile = await candidateProfileForEmail(email);
+  }
+  if (!profile?.id || !profile.email_verified_at) fail("CAREERS_PROFILE_UNAVAILABLE", "Your candidate profile could not be opened. Please try again.", 503);
+  // Link legacy applications only after mailbox ownership has been verified.
+  await patch("career_applicant_accounts", {email: `eq.${email}`, candidate_profile_id: "is.null"}, {candidate_profile_id: profile.id});
+  return profile;
+}
+
+async function requireCandidateProfile(input = {}) {
+  const session = await applicantSession(input.sessionToken);
+  const profile = await candidateProfileForEmail(session.email);
+  if (!profile?.id || !profile.email_verified_at) fail("CAREERS_SESSION_REQUIRED", "Sign in again to verify your candidate account.", 401);
+  return { session, profile };
+}
+
+export async function saveApplicantProfileCore(input = {}) {
+  const { profile } = await requireCandidateProfile(input);
+  const firstName = clean(input.firstName,120), lastName = clean(input.lastName,120), phone = clean(input.phone,80);
+  if (!firstName || !lastName || !phone) fail("CAREERS_PROFILE_REQUIRED_FIELDS", "First name, last name and phone are required.");
+  const updated = await patch("career_candidate_profiles", { id: `eq.${profile.id}` }, {
+    first_name:firstName, last_name:lastName, phone, preferred_base:clean(input.preferredBase,180), updated_at:new Date().toISOString()
+  });
+  if (!updated.length) fail("CAREERS_PROFILE_SAVE_FAILED", "Your profile was not saved. Please try again.");
+  return getApplicantPortalDataCore(input);
+}
+
 function candidateReferences(applications) {
   return new Set(applications.flatMap(row => [row.id, row.applicant_id])
     .map(value => clean(value, 160)).filter(value => /^[A-Za-z0-9_-]+$/.test(value)));
@@ -254,7 +297,9 @@ function validateApplicationFile(file = {}) {
 }
 
 export async function prepareCareerApplicationUploadsCore(input = {}) {
-  const email = normalizeEmail(input.email);
+  const {session, profile} = await requireCandidateProfile(input);
+  const email = session.email;
+  if (normalizeEmail(input.email) !== email) fail("CAREERS_EMAIL_MISMATCH", "Use your verified candidate email.", 403);
   const { mapped: position } = await activePositionRow(input.positionId);
   const files = arr(input.files).map(validateApplicationFile).slice(0, 2);
 
@@ -281,6 +326,7 @@ export async function prepareCareerApplicationUploadsCore(input = {}) {
         sizeBytes: file.sizeBytes,
         expiresAt,
         emailHash,
+        candidateProfileId: profile.id,
         positionId: position.positionId
       },
       entity_id: uploadId,
@@ -305,7 +351,7 @@ export async function prepareCareerApplicationUploadsCore(input = {}) {
   return { ok: true, version: CAREERS_VERSION, uploads };
 }
 
-async function verifiedApplicationUpload(uploadId, { emailHash, positionId } = {}) {
+async function verifiedApplicationUpload(uploadId, { emailHash, positionId, candidateProfileId } = {}) {
   const id = clean(uploadId, 180);
   const row = (await select("career_application_files", {
     select: "*",
@@ -317,7 +363,7 @@ async function verifiedApplicationUpload(uploadId, { emailHash, positionId } = {
   if (!row) fail("CAREERS_UPLOAD_NOT_FOUND", "An application upload could not be verified.");
 
   const payload = obj(row.payload);
-  if (payload.emailHash !== emailHash || clean(payload.positionId, 160) !== clean(positionId, 160)) {
+  if (row.status !== "UPLOAD_PENDING" || payload.emailHash !== emailHash || payload.candidateProfileId !== candidateProfileId || clean(payload.positionId, 160) !== clean(positionId, 160)) {
     fail("CAREERS_UPLOAD_OWNERSHIP_MISMATCH", "The uploaded document does not belong to this application.");
   }
   if (new Date(clean(payload.expiresAt, 80)).getTime() < Date.now()) {
@@ -336,7 +382,9 @@ async function verifiedApplicationUpload(uploadId, { emailHash, positionId } = {
 
 export async function submitCareerApplicationCore(input = {}) {
   const application = obj(input);
-  const email = normalizeEmail(application.email);
+  const { session, profile } = await requireCandidateProfile(application);
+  const email = session.email;
+  if (normalizeEmail(application.email) !== email) fail("CAREERS_EMAIL_MISMATCH", "Use your verified candidate email.", 403);
   const firstName = clean(application.firstName, 120);
   const lastName = clean(application.lastName, 120);
   const phone = clean(application.phone, 80);
@@ -353,7 +401,7 @@ export async function submitCareerApplicationCore(input = {}) {
   const verifiedUploads = [];
 
   for (const upload of arr(application.uploads).slice(0, 2)) {
-    const verified = await verifiedApplicationUpload(upload.uploadId, { emailHash, positionId: position.positionId });
+    const verified = await verifiedApplicationUpload(upload.uploadId, { emailHash, positionId: position.positionId, candidateProfileId: profile.id });
     verifiedUploads.push({
       kind: upper(upload.kind, 30) === "COVER" ? "COVER" : clean(verified.payload.kind, 30),
       ...verified
@@ -378,6 +426,8 @@ export async function submitCareerApplicationCore(input = {}) {
 
   await insert("career_applicant_accounts", {
     applicant_id: applicantId,
+    candidate_profile_id: profile.id,
+    submission_key: clean(cv.row.entity_id,180),
     wix_member_id: null,
     position_id: position.positionId,
     first_name: firstName,
@@ -411,6 +461,7 @@ export async function submitCareerApplicationCore(input = {}) {
     });
   }
 
+  await patch("career_candidate_profiles", {id: `eq.${profile.id}`}, {first_name:firstName,last_name:lastName,phone,preferred_base:clean(application.preferredBase,180),updated_at:appliedAt});
   await audit("PUBLIC_APPLICATION_SUBMITTED", applicantId, { positionId: position.positionId, status: "APPLIED" });
   await notifyApplicationRecorded({ applicationId:applicantId, positionId:position.positionId, email });
 
@@ -425,7 +476,8 @@ export async function submitCareerApplicationCore(input = {}) {
 }
 
 function genericAccessMessage() {
-  return "If you have a SKANDI Careers application, check your inbox for a code. If it doesn’t arrive, contact Careers.";
+  return "Check your inbox for a Careers access code. If it doesn’t arrive, contact Careers.";
+
 }
 
 export async function requestApplicantPortalCodeCore(input = {}) {
@@ -437,7 +489,10 @@ export async function requestApplicantPortalCodeCore(input = {}) {
     limit: "50"
   });
 
-  if (!applicants.length) return { ok: true, queued: true, message: genericAccessMessage() };
+  const recent = await select("career_applicant_access_codes", {
+    select: "id", member_id: `eq.${email}`, created_at: `gte.${new Date(Date.now()-60*60*1000).toISOString()}`, limit:"5"
+  });
+  if (recent.length >= 5) return { ok:true, queued:true, message:genericAccessMessage() };
 
   const existing = await select("career_applicant_access_codes", {
     select: "*",
@@ -479,6 +534,7 @@ export async function requestApplicantPortalCodeCore(input = {}) {
       attempts: 0,
       maxAttempts: 5,
       applicantIds: applicants.map(item => clean(item.applicant_id, 160)).filter(Boolean),
+      registration: applicants.length === 0,
       requestedAt: new Date().toISOString()
     },
     created_at: new Date().toISOString(),
@@ -488,7 +544,7 @@ export async function requestApplicantPortalCodeCore(input = {}) {
   // The access code only enters the verified private trigger. Never persist it
   // as readable mailbox text or include delivery state in a public response.
   const providerStatus = await notifyApplicantChallenge({
-    email, code, codeHash, applicantId: applicants[0].applicant_id
+    email, code, codeHash, applicantId: applicants[0]?.applicant_id || "", registration: applicants.length === 0
   });
   await audit("APPLICANT_ACCESS_CODE_REQUESTED", sha(email).slice(0, 24), { providerStatus });
   return { ok: true, queued: true, message: genericAccessMessage() };
@@ -554,6 +610,7 @@ export async function verifyApplicantPortalCodeCore(input = {}) {
     updated_at: new Date().toISOString()
   });
 
+  const profile = await ensureVerifiedCandidateProfile(email);
   const sessionToken = randomToken(32);
   const sessionHash = sha(sessionToken);
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
@@ -566,7 +623,7 @@ export async function verifyApplicantPortalCodeCore(input = {}) {
     body: null,
     file_url: null,
     active: true,
-    payload: { expiresAt, createdAt: new Date().toISOString() },
+    payload: { expiresAt, candidateProfileId:profile.id, createdAt: new Date().toISOString() },
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   });
@@ -655,17 +712,16 @@ function packetSummary(row = {}, documentCount = 0) {
 }
 
 export async function getApplicantPortalDataCore(input = {}) {
-  const session = await applicantSession(input.sessionToken);
+  const { session, profile } = await requireCandidateProfile(input);
   const applications = await select("career_applicant_accounts", {
     select: "*",
-    email: `eq.${session.email}`,
+    candidate_profile_id: `eq.${profile.id}`,
     order: "created_at.desc",
     limit: "50"
   });
 
-  if (!applications.length) {
-    fail("CAREERS_APPLICANT_NOT_FOUND", "No Careers application is linked to this portal session.", 404);
-  }
+  const applicant = { candidateId:profile.id, firstName:clean(profile.first_name,120),lastName:clean(profile.last_name,120),email:session.email,phone:clean(profile.phone,80),preferredBase:clean(profile.preferred_base,180) };
+  if (!applications.length) return {ok:true,version:CAREERS_VERSION,applicant,applications:[],documentRequests:[],messages:[],generatedAt:new Date().toISOString()};
 
   const positionRows = await select("career_positions", {
     select: "position_id,title,location,department,employment_type,payload",
@@ -710,19 +766,10 @@ export async function getApplicantPortalDataCore(input = {}) {
     .filter(row => upper(obj(row.payload).type, 80) !== "APPLICANT_ACCESS_CODE")
     .map(publicPortalMessage);
 
-  const latest = applications[0];
-  const latestPayload = obj(latest.payload);
-
-  return {
+   return {
     ok: true,
     version: CAREERS_VERSION,
-    applicant: {
-      firstName: clean(latest.first_name, 120),
-      lastName: clean(latest.last_name, 120),
-      email: session.email,
-      phone: clean(latest.phone, 80),
-      preferredBase: clean(latestPayload.preferredBase, 180)
-    },
+    applicant,
     applications: applications.map(row => applicantApplication(row, positionMap)),
     documentRequests: relatedPackets.map(row =>
       packetSummary(row, documentCountByCandidate.get(clean(row.candidate_id, 160)) || 0)
