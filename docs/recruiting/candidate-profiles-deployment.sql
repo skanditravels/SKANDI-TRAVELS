@@ -25,15 +25,14 @@ create unique index if not exists ux_career_active_access_code_email
   on public.career_applicant_access_codes(lower(member_id))
   where active is true and status='PENDING';
 create or replace function public.consume_career_applicant_code(p_id uuid, p_expected_hash text)
-returns boolean language plpgsql security invoker set search_path='' as $
+returns boolean language plpgsql security invoker set search_path='' as $career$
 declare
   challenge public.career_applicant_access_codes%rowtype;
   attempts int;
   max_attempts int;
   expires_at timestamptz;
 begin
-  if p_expected_hash is null or p_expected_hash !~ '^[0-9a-f]{64}
- then return false; end if;
+  if p_expected_hash is null or p_expected_hash !~ '^[0-9a-f]{64}$' then return false; end if;
   select * into challenge from public.career_applicant_access_codes where id=p_id for update;
   if not found or challenge.active is distinct from true or challenge.status is distinct from 'PENDING' then return false; end if;
   begin
@@ -54,13 +53,13 @@ begin
   end if;
   update public.career_applicant_access_codes set active=false,status='USED',payload=coalesce(payload,'{}'::jsonb)||jsonb_build_object('usedAt',clock_timestamp()),updated_at=clock_timestamp() where id=p_id;
   return true;
-end
-$;
+end;
+$career$;
 revoke all on function public.consume_career_applicant_code(uuid,text) from public, anon, authenticated;
 grant execute on function public.consume_career_applicant_code(uuid,text) to service_role;
 -- Offer issue and document decision are transactional and service-role-only.
 create or replace function public.issue_career_offer(p_candidate_id uuid,p_expected_updated_at timestamptz,p_actor uuid,p_offer_details jsonb,p_deadline date,p_start_date date,p_body_html text)
-returns jsonb language plpgsql security invoker set search_path='' as $
+returns jsonb language plpgsql security invoker set search_path='' as $career$
 declare c public.career_applicant_accounts%rowtype;
   doc_key text := 'OFFER-'||p_candidate_id::text;
   packet_key text := 'OFFER-PACKET-'||p_candidate_id::text;
@@ -75,13 +74,13 @@ begin
     values(packet_key,c.id::text,c.email,'CREATED',0,p_actor,jsonb_build_object('documentIds',jsonb_build_array(doc_key),'packetType','EMPLOYMENT_OFFER','title','Employment offer','dueAt',p_deadline),now_at);
   update public.career_applicant_accounts set status='offer',payload=coalesce(payload,'{}'::jsonb)||jsonb_build_object('recruitingOffer',jsonb_build_object('documentId',doc_key,'packetId',packet_key,'offerDetails',coalesce(p_offer_details,'{}'::jsonb),'acceptanceDeadline',p_deadline,'startDate',p_start_date,'issuedAt',now_at)),updated_at=now_at where id=c.id;
   return jsonb_build_object('ok',true,'packetId',packet_key,'documentId',doc_key);
-end
-$;
+end;
+$career$;
 revoke all on function public.issue_career_offer(uuid,timestamptz,uuid,jsonb,date,date,text) from public, anon, authenticated;
 grant execute on function public.issue_career_offer(uuid,timestamptz,uuid,jsonb,date,date,text) to service_role;
 
 create or replace function public.record_career_document_decision(p_candidate_id uuid,p_packet_id uuid,p_document_id uuid,p_decision text,p_signature_path text,p_comment text,p_signature_name text,p_relationship text,p_email text)
-returns jsonb language plpgsql security invoker set search_path='' as $
+returns jsonb language plpgsql security invoker set search_path='' as $career$
 declare c public.career_applicant_accounts%rowtype;
   p public.career_document_packets%rowtype;
   d public.career_documents%rowtype;
@@ -111,8 +110,8 @@ begin
     and upper(coalesce(x.verification_status,'')) not in ('ACKNOWLEDGED','VERIFIED','NOT_APPROVED','REJECTED')) into all_final;
   update public.career_document_packets set status=case when all_final then 'COMPLETED' else 'IN_PROGRESS' end,updated_at=now_at where id=p.id;
   return jsonb_build_object('ok',true,'acknowledgementId',ack_id);
-end
-$;
+end;
+$career$;
 revoke all on function public.record_career_document_decision(uuid,uuid,uuid,text,text,text,text,text,text) from public, anon, authenticated;
 grant execute on function public.record_career_document_decision(uuid,uuid,uuid,text,text,text,text,text,text) to service_role;
 commit;
