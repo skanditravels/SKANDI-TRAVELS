@@ -643,7 +643,7 @@ const EDITORIAL_PAGE_TEMPLATES = new Set([
   "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
   "airline-profile", "onboard-guide", "airport-guide", "route-map",
   "transfer-promise", "signature-collection", "back-cover",
-    "advertisement", "photo-essay", "interview", "culinary", "itinerary"
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary", "spread-left", "spread-right"
 ]);
 const EDITORIAL_FONTS = new Set([
   "Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"
@@ -1045,7 +1045,7 @@ function validateVoyPublishPages(pages, context, issueId) {
   if (!Array.isArray(pages) || !pages.length || pages.length > 500) {
     throw new Error("VOY_ISSUE_HAS_NO_PAGES: Add and approve the issue pages before publishing.");
   }
-  const numbers = new Set(), identifiers = new Set();
+  const numbers = new Set(), identifiers = new Set(), normalized = new Map();
   const validHttps = value => {
     if (typeof value !== "string" || /[\s\\<>]/.test(value)) return false;
     try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
@@ -1066,7 +1066,7 @@ function validateVoyPublishPages(pages, context, issueId) {
     if (numbers.has(page.page_no) || identifiers.has(page.page_id)) {
       throw new Error("VOY_DUPLICATE_PAGE_NUMBER: Give every page a unique number and identifier.");
     }
-    numbers.add(page.page_no); identifiers.add(page.page_id);
+    numbers.add(page.page_no); identifiers.add(page.page_id); normalized.set(page.page_no, page);
     if (Boolean(page.cta_label) !== Boolean(page.cta_path)) {
       throw new Error("VOY_INVALID_CTA: Supply both the CTA label and its public path, or clear both.");
     }
@@ -1099,6 +1099,18 @@ function validateVoyPublishPages(pages, context, issueId) {
   }
   if ([...numbers].some(number => number > pages.length)) {
     throw new Error("VOY_PAGE_ORDER_INCOMPLETE: Number issue pages consecutively from 1 before publishing.");
+  }
+  for (const page of normalized.values()) {
+    if (!["spread-left", "spread-right"].includes(page.template)) continue;
+    const leftNo = page.template === "spread-left" ? page.page_no : page.page_no - 1;
+    const left = normalized.get(leftNo), right = normalized.get(leftNo + 1);
+    if (leftNo < 2 || leftNo % 2 !== 0 || left?.template !== "spread-left" || right?.template !== "spread-right" ||
+        !validHttps(left.image_url) || !validHttps(right.image_url) ||
+        new URL(left.image_url).href !== new URL(right.image_url).href ||
+        left.image_fit !== "cover" || right.image_fit !== "cover" ||
+        left.image_position.toLowerCase() !== right.image_position.toLowerCase()) {
+      throw new Error("VOY_INVALID_SPREAD: Pair an even left page with the following right page and use the same hero image, cover fit and position.");
+    }
   }
 }
 export async function publishVoyIssueCore(input = {}) {
