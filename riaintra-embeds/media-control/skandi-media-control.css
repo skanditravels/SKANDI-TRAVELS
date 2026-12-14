@@ -1554,3 +1554,5 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 
 /* Production editor draft state and reuse actions. */
 #builderSaveNotice{min-height:1.2em;margin:0 0 8px;overflow-wrap:anywhere}.mm-page-actions{flex-wrap:wrap;gap:6px}.mm-page-actions .btn:disabled{opacity:.55;cursor:not-allowed}
+
+.voy-production-findings{border-left:3px solid #9c681b;padding:10px 14px;margin:12px 0;background:#fffaf0;overflow-wrap:anywhere}.voy-production-findings ul{padding-left:20px;margin:8px 0}.print-page-tile{overflow-wrap:anywhere;min-width:0}.print-page-tile .btn{margin-top:8px}.print-page-tile .news-meta{flex-wrap:wrap}
