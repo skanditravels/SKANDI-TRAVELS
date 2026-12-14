@@ -13,7 +13,7 @@ const source=await readFile(new URL('../skandi-embeds/voy/voy-page-renderer.js',
 const context=vm.createContext({window:{},URL});
 vm.runInContext(source,context);
 const renderer=context.window.SKANDI_VOY_RENDERER;
-const ids=['cover','contents','brand-feature','offers','section-opener','feature','destination-grid','nightlife','experiences','travel-well','airline-guide','airline-profile','onboard-guide','airport-guide','route-map','transfer-promise','signature-collection','back-cover'];
+const ids=['cover','contents','brand-feature','offers','section-opener','feature','destination-grid','nightlife','experiences','travel-well','airline-guide','airline-profile','onboard-guide','airport-guide','route-map','transfer-promise','signature-collection','back-cover','advertisement','photo-essay','interview','culinary','itinerary'];
 const fixture=(template='feature')=>({
   issueId:'test-issue',pageId:`page-${template}`,pageNo:1,template,status:'DRAFT',title:'Authored title',
   kicker:'Authored kicker',deck:'Authored standfirst',body:'PAGE_BODY_SENTINEL\nSecond authored line',
@@ -24,7 +24,7 @@ const fixture=(template='feature')=>({
   headingFont:'Playfair Display',bodyFont:'Inter',blocks:[{title:'Authored item',subtitle:'BLOCK_SUBTITLE_SENTINEL',body:'BLOCK_BODY_SENTINEL',booking:'Authored booking details',caption:'Authored caption',customNote:'UNMODELED_BLOCK_FIELD',imageUrl:'https://example.test/item.png'}]
 });
 
-test('the shared renderer retains all 18 existing template IDs',()=>{
+test('the shared renderer retains the 18 existing IDs and adds five editorial templates',()=>{
   assert.deepEqual(Array.from(renderer.templateIds),ids);
 });
 for(const template of ids)test(`${template}: page and full text retain body, item subtitle/body, imagery and CTA`,()=>{
@@ -167,7 +167,7 @@ function editor(t,pages){
   d.querySelector('[data-module="voy"]').click();d.querySelector('[data-panel="builder"]').click();
   return{w,d,sent,errors};
 }
-test('Media Control preview and print render the same 18 authored layouts as the public renderer',t=>{
+test('Media Control preview and print render the same 23 authored layouts as the public renderer',t=>{
   const {w,d,errors}=editor(t,ids.map((id,index)=>({...fixture(id),pageNo:index+1})));
   w.print=()=>{};
   for(const template of ids){
@@ -224,4 +224,22 @@ test('full-text review printing uses unconstrained article flow for long authore
   assert(print);assert(print.querySelector('.voy-article'));assert.equal(print.querySelector('.mag-page'),null);
   assert(print.textContent.includes('LAST_REVIEW_SENTINEL'));assert(print.textContent.includes('BLOCK_BODY_SENTINEL'));
   w.dispatchEvent(new w.Event('afterprint'));assert.equal(d.getElementById('voy-print-root'),null);
+});
+
+
+test('advertisement disclosures are explicit in magazine, article, preview and print, not inferred for editorial stories',t=>{
+  const page={...fixture('advertisement'),blocks:[{title:'Synthetic advertiser',body:'Authored ad text',cta:'Visit advertiser',href:'https://example.test/advertiser'}]};
+  for(const markup of [renderer.renderPage(page,{}),renderer.renderArticle(page,{})]){
+    const d=new JSDOM(markup).window.document;
+    assert.equal(d.querySelector('.voyp-ad-disclosure').textContent,'Advertisement');
+    assert.equal(d.querySelector('[data-structured-url]').getAttribute('data-structured-url'),'https://example.test/advertiser');
+    assert(!d.body.textContent.includes('Paid'));
+  }
+  assert.equal(new JSDOM(renderer.renderPage(fixture('feature'),{})).window.document.querySelector('.voyp-ad-disclosure'),null);
+  const {w,d,errors}=editor(t,[page]);w.print=()=>{};
+  d.querySelector('[data-edit-page="page-advertisement"]').click();
+  assert.equal(d.querySelector('#voyPagePreview .voyp-ad-disclosure').textContent,'Advertisement');
+  d.querySelector('[data-action="print-page"]').click();
+  assert.equal(d.querySelector('#voy-print-root .voyp-ad-disclosure').textContent,'Advertisement');
+  assert.deepEqual(errors,[]);
 });
