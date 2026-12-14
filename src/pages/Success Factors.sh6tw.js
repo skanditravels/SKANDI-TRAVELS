@@ -9,6 +9,7 @@ import { authentication } from "wix-members-frontend";
 import { APP_ROUTES, SITE_MAP } from "public/siteMap";
 import {
   completeRecruitingOnboarding,
+  prepareRecruitingOnboarding,
   createEmployee,
   createRecruitingDocumentPacket,
   detectRecruitingHistoryGaps,
@@ -223,7 +224,7 @@ function careerOk(message, result = {}) {
 
 function hireResultMessage(result = {}) {
   const state = result.hireAutomation?.state;
-  const prefix = result.passwordSetupPending ? "Staff account created; password setup email needs attention. " : "";
+  const prefix = (result.passwordSetupPending ? "Staff account created; password setup email needs attention. " : "") + (result.onboardingPlanPending ? "Onboarding plan incomplete; prepare it from Recruiting → Onboarding. " : "");
   if (state === "accepted") return prefix + (result.hireAutomation.contactLinked ? "Hire saved and the notification was queued." : "Hire saved, but the notification has no linked contact.");
   if (state === "not_configured") return prefix + "Hire saved, but the notification is not configured.";
   if (state === "unconfirmed") return prefix + "Hire saved; the notification was not confirmed. Check its history before retrying.";
@@ -454,6 +455,9 @@ async function handleMessage(type, payload) {
       return;
     case "CAREERS_SAVE_TRAINING_RECORD":
       careerOk("Training record saved.", await saveRecruitingTraining(payload.item || payload));
+      return;
+    case "CAREERS_PREPARE_ONBOARDING":
+      careerOk("Onboarding plan prepared.", await prepareRecruitingOnboarding(payload));
       return;
     case "CAREERS_COMPLETE_ONBOARDING": {
       const result = await completeRecruitingOnboarding(payload);
