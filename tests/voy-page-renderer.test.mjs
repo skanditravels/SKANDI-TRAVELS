@@ -286,7 +286,7 @@ test('Media Control facing-page proof joins the current unsaved page with its ma
 
 test('Media Control advertising planning saves a stable campaign ID only on backend confirmation and keeps failures editable',async t=>{
   const {w,d,sent,errors}=editor(t,[{...fixture('advertisement'),pageNo:2}]);
-  d.querySelector('[data-module="marketing"]').click();d.querySelector('[data-panel="campaign"]').click();
+  d.querySelector('[data-module="marketing"]').click();d.querySelector('[data-panel="campaign"]').click();d.querySelector('[data-action="open-ad-campaigns"]').click();
   const field=(id,value)=>{const node=d.getElementById(id);node.value=value;node.dispatchEvent(new w.Event('change',{bubbles:true}))};
   field('adCampaignName','Synthetic plan');field('adAdvertiserName','Synthetic advertiser');
   field('adIssueId','test-issue');field('adPageId','page-advertisement');field('adStartDate','2027-01-01');field('adEndDate','2027-02-01');field('adStatus','REVIEW');
@@ -296,6 +296,9 @@ test('Media Control advertising planning saves a stable campaign ID only on back
   save();save();assert.equal(messages().length,1);
   const first=messages()[0];assert.equal(first.payload.campaign.pageId,'page-advertisement');assert.equal(first.payload.campaign.scope,'VOY_ADVERTISING');
   assert.equal(d.querySelectorAll('[data-edit-ad-campaign]').length,0);
+  assert.equal(d.getElementById('campName'),null,'Separate campaign views prevent one save from discarding the other form');
+  receive('VOY_ADMIN_SAVED',{ok:true,requestId:'unrelated',entity:{entityType:'campaign',campaignId:'unrelated'}});
+  assert.equal(d.querySelector('[data-action="save-ad-campaign"]').disabled,true);
   receive('VOY_ADMIN_ERROR',{action:first.type,requestId:first.payload.requestId,message:'Synthetic save failure'});
   assert.equal(d.getElementById('adCampaignName').value,'Synthetic plan');
   save();assert.equal(messages().length,2);
