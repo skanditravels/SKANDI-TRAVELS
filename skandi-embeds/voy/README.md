@@ -116,3 +116,7 @@ Staff may copy the structured content of a validated historical revision into a 
 ### 2026-12-14 — localization preparation
 
 Media Control exports an internal source worksheet for human localization using the requested EN/SV/NO/DA/FI subset of the current website language options. It does not translate, create locale variants, change public routes, or publish content. The public reader remains current-snapshot-only. Atomic checked publication is a separate unapplied SQL candidate pending isolated validation and authorization.
+
+### 2026-12-14 — Phase 6: local translation review
+
+The existing internal source worksheet now accepts validated target text for the same saved issue and locale pair, supports per-unit local review and exports local review JSON without changing source records. Saved version changes invalidate the current worksheet; stale recovery is copy-only. Imported review flags are reset, and a local review-complete label is not formal approval. No public reader, route, provider or schema change; persistence, publication and language routing require separately approved contracts. See Media Control README for details.
