@@ -507,3 +507,38 @@ test('publication action submits only loaded version stamps, prevents duplicates
   button().click();assert.equal(requests().length,1);
   receive('VOY_ADMIN_BOOTSTRAP_RESULT',loaded);button().click();assert.equal(requests().length,2);assert.deepEqual(errors,[]);
 });
+
+
+test('localization prepares an actual allowlisted source worksheet without translation or provider requests',t=>{
+  const stamp='2026-12-14T12:00:00.000Z';
+  const page={...fixture('feature'),revision:2,updatedAt:stamp,seoNotes:'PRIVATE NOTES',blocks:[{title:'A useful heading',body:'A useful paragraph',price:'999 USD',path:'/destinations',imageUrl:'https://example.test/image.jpg',internalNotes:'PRIVATE BLOCK'}]};
+  const {w,d,sent,errors}=editor(t,[page]);
+  const receive=(payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type:'VOY_ADMIN_BOOTSTRAP_RESULT',payload}}));
+  const issue={issueId:'test-issue',title:'Test issue',edition:'Winter edition',publishStatus:'DRAFT',revision:1,updatedAt:stamp,searchText:'PRIVATE SEARCH'};
+  receive({issues:[issue],pages:[page],articles:[],assets:[],campaigns:[{advertiserName:'PRIVATE ADVERTISER'}]});
+  d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="quality"]').click();
+  const select=(id,value)=>{const element=d.getElementById(id);element.value=value;element.dispatchEvent(new w.Event('change',{bubbles:true}))};
+  const prepare=()=>d.querySelector('[data-action="translate-package"]');
+  assert.equal(prepare().disabled,true);
+  select('voyLocaleSource','EN');select('voyLocaleTarget','EN');assert.equal(prepare().disabled,true);
+  select('voyLocaleTarget','SV');prepare().click();
+  const worksheet=JSON.parse(d.getElementById('voyLocalizationJson').value);
+  assert.equal(worksheet.format,'SKANDI_VOY_LOCALIZATION_SOURCE_V1');assert.equal(worksheet.status,'TRANSLATION_PENDING');assert.equal(worksheet.sourceLanguage,'EN');assert.equal(worksheet.targetLanguage,'SV');assert.equal(worksheet.issueRevision,1);
+  assert.ok(worksheet.units.some(unit=>unit.sourceText==='A useful paragraph'&&unit.pageId===page.pageId&&unit.blockIndex===0));
+  assert.ok(worksheet.units.every(unit=>unit.translation===''&&unit.reviewStatus==='PENDING'));
+  assert.doesNotMatch(JSON.stringify(worksheet),/PRIVATE|999 USD|example\.test|\/destinations/);
+  assert.equal(sent.filter(message=>message.type==='VOY_TRANSLATION_PACKAGE_REQUEST').length,0);
+  let downloaded;w.URL.createObjectURL=blob=>{downloaded=blob;return 'blob:synthetic'};w.URL.revokeObjectURL=()=>{};w.HTMLAnchorElement.prototype.click=()=>{};
+  d.querySelector('[data-action="download-localization"]').click();assert(downloaded);assert.match(d.getElementById('voyLocalizationStatus').textContent,/Download requested/);
+  receive({issues:[issue],pages:[{...page,body:'Changed saved body',updatedAt:'2026-12-14T12:01:00.000Z'}],articles:[],assets:[]});
+  assert.equal(d.getElementById('voyLocalizationJson'),null);assert.match(d.getElementById('voyLocalizationStatus').textContent,/changed/);
+  assert.deepEqual(errors,[]);
+});
+test('localization blocks unsaved builder changes and missing page numbers',t=>{
+  const {w,d,sent,errors}=editor(t,[fixture('feature')]);
+  d.getElementById('pageBody').value='Unsaved text';d.getElementById('pageBody').dispatchEvent(new w.Event('input',{bubbles:true}));
+  d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="quality"]').click();
+  for(const [id,value] of [['voyLocaleSource','EN'],['voyLocaleTarget','FI']]){const select=d.getElementById(id);select.value=value;select.dispatchEvent(new w.Event('change',{bubbles:true}))}
+  assert.equal(d.querySelector('[data-action="translate-package"]').disabled,true);
+  assert.equal(d.getElementById('voyLocalizationJson'),null);assert.equal(sent.filter(message=>message.type==='VOY_TRANSLATION_PACKAGE_REQUEST').length,0);assert.deepEqual(errors,[]);
+});
