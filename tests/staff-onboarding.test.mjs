@@ -39,10 +39,11 @@ function fixture({ manage = true, taskStatus = "COMPLETE", candidateMember = nul
         career_applicant_accounts: query?.id?.startsWith("neq.") ? null : candidate,
         agent_users: employee,
         org_employee_assignments: assignment,
-        career_onboarding_tasks: { id: "task", status: taskStatus },
+        career_onboarding_tasks: null,
         org_access_roles: { restricted: false, preset_id: "sales" },
         org_job_roles: { role_id: "SALES-JOB" }
       }[table];
+      if (table==="career_onboarding_tasks" && method==="GET") return ["IDENTITY","EMPLOYMENT","REQUIREMENTS","ASSIGNMENT","ACCOUNT","RELEASE"].map(key=>({id:key,task_id:`ONB-${candidateId}-${key}`,status:taskStatus,payload:{systemRequired:true,notes:"Synthetic evidence"}}));
       if (method === "POST" && table === "career_audit_log") {
         audit.push(body.action);
         return [];

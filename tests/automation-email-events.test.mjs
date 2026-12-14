@@ -307,3 +307,17 @@ test('Swedish Careers and Club routes select exactly one localized action',async
   assert.equal(challenge.dispatch.length,1);
   assert.ok(!JSON.stringify([challenge.logs,Array.from(challenge.claims.values())]).includes(code));
 });
+
+
+test('first-time verified mailbox registration uses the localized private challenge without an application',async()=>{
+  const code='073924',codeHash=hash('salt:'+code);
+  for(const registration of [true,false]){
+    const s=setup('RECRUITING_ACCESS','sv-SE');
+    s.tables.career_applicant_accounts=[];
+    s.tables.career_applicant_access_codes={active:true,status:'PENDING',entity_id:codeHash,member_id:email,payload:{salt:'salt',applicantIds:[],registration,attempts:0,maxAttempts:5,expiresAt:new Date(Date.now()+60000).toISOString()}};
+    const result=await s.api.notifyApplicantChallenge({applicantId:'',email,code,codeHash,language:'SV',registration:true});
+    assert.equal(result,registration?'TRIGGER_ACCEPTED':'BLOCKED');
+    assert.equal(s.dispatch.length,registration?1:0);
+    assert.ok(!JSON.stringify([s.logs,Array.from(s.claims.values())]).includes(code));
+  }
+});

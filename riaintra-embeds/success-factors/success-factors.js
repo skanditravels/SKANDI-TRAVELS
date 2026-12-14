@@ -181,6 +181,7 @@
       ["interview", "Interview"],
       ["sra", "SRA"],
       ["dgr", "DGR"],
+      ["offer", "Offer"],
       ["hired", "Hired"]
     ]);
 
@@ -1261,6 +1262,14 @@
         return;
       }
 
+      if(data.type==="CAREERS_FILE_READY"){
+        if(!hasRecruitingAccess())return;
+        let url;try{url=new URL(payload.url);}catch{return;}
+        if(url.protocol!=="https:")return;
+        const link=$("careerReviewFileLink");
+        if(link){link.href=url.href;link.hidden=false;link.textContent="Download private attachment (5 minutes)";}
+        return;
+      }
       if (["CAREERS_BOOTSTRAP", "CAREERS_DATA", "CAREERS_REFRESH_RESULT"].includes(data.type)) {
         if (!hasRecruitingAccess()) return;
         portalState.hr = mergeHrData(portalState.hr, { careers: payload });
@@ -3820,7 +3829,9 @@
           <div class="hr-object-actions hr-action-row">
             <button class="secondary-button" type="button" data-action="careers-history" data-id="${escapeHtml(id)}">5-Year History</button>
             <button class="secondary-button" type="button" data-action="careers-documents" data-id="${escapeHtml(id)}">Documents</button>
-            ${canManageHrRecords() ? `<button class="secondary-button" type="button" data-action="careers-prepare-offer" data-id="${escapeHtml(id)}">Offer letter</button>` : ""}
+            <button class="secondary-button" type="button" data-action="careers-open-cv" data-id="${escapeHtml(id)}">CV</button>
+            <button class="secondary-button" type="button" data-action="careers-open-cover" data-id="${escapeHtml(id)}">Cover letter</button>
+            ${canManageHrRecords() ? `<button class="secondary-button" type="button" data-action="careers-prepare-offer" data-id="${escapeHtml(id)}">New York offer editor</button><button class="secondary-button" type="button" data-action="careers-approved-offer" data-id="${escapeHtml(id)}">Issue approved offer</button>` : ""}
             ${canRetryHire ? `<button class="secondary-button" type="button" data-action="careers-retry-hire-automation" data-id="${escapeHtml(id)}">Retry hire automation</button>` : ""}
             <button class="secondary-button" type="button" data-action="careers-start-sra" data-id="${escapeHtml(id)}">Start SRA</button>
             <button class="primary-button" type="button" data-action="careers-move-stage" data-id="${escapeHtml(id)}" data-stage="${escapeHtml(nextStage)}">Move to ${escapeHtml(RECRUITING_STAGES[nextIndex]?.[1] || "next stage")}</button>
@@ -4028,7 +4039,7 @@
       return `
         <div class="hr-action-row" style="margin-bottom:12px">
           <button class="primary-button" type="button" data-action="careers-new-onboarding" ${selectedRecruitingCandidate() ? "" : "disabled"}>Add onboarding task</button>
-          ${canComplete ? '<button class="secondary-button" type="button" data-action="careers-complete-onboarding">Complete onboarding</button>' : ""}
+          ${canComplete ? '<button class="secondary-button" type="button" data-action="careers-prepare-onboarding">Prepare onboarding plan</button><button class="secondary-button" type="button" data-action="careers-complete-onboarding">Complete onboarding</button>' : ""}
         </div>
         ${renderRecruitingPanel("Onboarding Tasks", careerRowsForCandidate(recruiting.onboardingTasks, candidate), getProfile()?.successFactorsAccess?.manageRecruiting === true ? "careers-edit-onboarding-task" : "")}
       `;
@@ -4181,7 +4192,7 @@
       openDialog({
         id: "recruiting-offer", title: "Prepare New York offer letter", subtitle: recordName(candidate),
         body: `<p class="hr-note">Drafts remain in this session. Download a copy before closing or refreshing. Review the terms for the employment location.</p><div id="sfOfferComposerMount"></div>`,
-        footer: `<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="button" data-action="careers-use-offer">Use offer details</button>`
+        footer: `<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="secondary-button" type="button" data-action="careers-use-offer">Use offer details</button><button class="primary-button" type="button" data-action="careers-issue-offer">Issue reviewed New York offer</button>`
       });
       $("modalRoot")?.querySelector(".dialog")?.classList.add("sf-offer-dialog");
       const mount = $("sfOfferComposerMount");
@@ -4245,12 +4256,12 @@
       form.addEventListener("input", renderOffer); form.addEventListener("change", renderOffer); form.addEventListener("submit", event => event.preventDefault());
       const now = new Date();
       inputs.offer_date.value = [now.getFullYear(), String(now.getMonth()+1).padStart(2,"0"), String(now.getDate()).padStart(2,"0")].join("-");
-      const savedOffer = candidate.payload?.staffOnboarding?.offerDetails;
+      const savedOffer = candidate.payload?.recruitingOffer?.offerDetails || candidate.payload?.staffOnboarding?.offerDetails;
       for (const [name, value] of Object.entries(recruitingOfferDrafts.get(String(id)) || savedOffer || offerCandidateDefaults(candidate))) {
         if (inputs[name]) inputs[name].value = value == null ? "" : String(value);
       }
       renderOffer();
-      activeOfferComposer = { candidateId:String(id), returnToHire, getData, validate:validateOffer };
+      activeOfferComposer = { candidateId:String(id), returnToHire, getData, validate:validateOffer,getOfferText:()=>{renderOffer();return letter.innerText;} };
     }
 
     function openHireCandidateDialog(id) {
@@ -5203,6 +5214,13 @@
         renderPortal();
       } else if (action === "careers-prepare-offer" || action === "careers-prepare-hire-offer") {
         openRecruitingOfferComposer(id || hrSelectedCandidateId, action === "careers-prepare-hire-offer");
+      } else if (action === "careers-approved-offer") {
+        if(!canManageHrRecords())return;
+        openDialog({id:"career-approved-offer",title:"Issue approved employment offer",subtitle:"Use the approved local employment terms",body:`<form id="careerApprovedOfferForm"><input type="hidden" name="candidateId" value="${escapeHtml(id||hrSelectedCandidateId)}"><label class="hr-field"><span>Approved offer text</span><textarea class="hr-textarea" name="approvedOfferText" required minlength="100" maxlength="24000"></textarea></label><label class="hr-field"><span>Acceptance deadline</span><input type="date" name="acceptanceDeadline" class="hr-input" required></label><label class="hr-field"><span>Employment start date</span><input type="date" name="startDate" class="hr-input" required></label><label><input type="checkbox" name="approved" required> I have verified the applicable jurisdiction, candidate and employment terms. Issue this exact approved text.</label></form>`,footer:'<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button type="submit" form="careerApprovedOfferForm" class="primary-button">Issue offer</button>'});
+      } else if (action === "careers-issue-offer") {
+        if(!activeOfferComposer||!canManageHrRecords()||!activeOfferComposer.validate())return;
+        if(!window.confirm("Confirm that this New York offer has been reviewed and is approved for the selected candidate. Issue the exact terms to the applicant portal?"))return;
+        post("CAREERS_ISSUE_OFFER",{candidateId:activeOfferComposer.candidateId,offerDetails:activeOfferComposer.getData(),approvedOfferText:activeOfferComposer.getOfferText(),approved:true});
       } else if (action === "careers-use-offer") {
         if (!activeOfferComposer || !hasRecruitingAccess() || !canManageHrRecords() || !activeOfferComposer.validate()) return;
         const { candidateId, returnToHire } = activeOfferComposer;
@@ -5225,6 +5243,7 @@
         if (!hasRecruitingAccess()) return;
         const candidateId = id || hrSelectedCandidateId;
         const targetStage = element.dataset.stage || "screening";
+        if(targetStage==="offer"){openRecruitingOfferComposer(candidateId);return;}
         if (targetStage === "hired") { openHireCandidateDialog(candidateId); return; }
         post("CAREERS_MOVE_CANDIDATE_STAGE", { candidateId, targetStage });
         closeDialog();
@@ -5242,12 +5261,20 @@
         post("CAREERS_RESOLVE_GAP_REQUEST", { gapId: id, candidateId: hrSelectedCandidateId });
       } else if (action === "careers-request-document") {
         if (!hasRecruitingAccess()) return;
-        post("CAREERS_DOCUMENT_UPLOAD_REQUEST", { candidateId: id || hrSelectedCandidateId });
+        openDialog({id:"career-request-document",title:"Request applicant document",body:`<form id="careerRequestDocumentForm"><input type="hidden" name="candidateId" value="${escapeHtml(id||recruitingCandidateId(selectedRecruitingCandidate()||{}))}"><label class="hr-field"><span>Document type</span><input class="hr-input" name="documentType" required maxlength="120" placeholder="e.g. CERTIFICATE"></label><label class="hr-field"><span>Document title</span><input class="hr-input" name="title" required maxlength="240" placeholder="e.g. Training certificate"></label></form>`,footer:'<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerRequestDocumentForm">Request</button>'});
+      } else if(action==="careers-open-cv"||action==="careers-open-cover"){
+        if(!hasRecruitingAccess())return;
+        openDialog({id:"career-private-file",title:"Private applicant file",body:'<p>Preparing the temporary download link.</p><a id="careerReviewFileLink" hidden target="_blank" rel="noopener noreferrer">Download</a>'});
+        post("CAREERS_OPEN_FILE",{candidateId:id,kind:action==="careers-open-cv"?"CV":"COVER"});
+      } else if(action==="careers-open-document-file"){
+        if(!hasRecruitingAccess())return;
+        const form=$("careerVerifyDocumentForm");
+        if(form)post("CAREERS_OPEN_FILE",serializeForm(form));
       } else if (action === "careers-verify-document") {
         if (!hasRecruitingAccess()) return;
         openDialog({
           id:"career-verify-document", title:"Verify document", subtitle:"Record the evidence you reviewed",
-          body:`<form id="careerVerifyDocumentForm"><input type="hidden" name="documentId" value="${escapeHtml(id)}"><input type="hidden" name="candidateId" value="${escapeHtml(hrSelectedCandidateId)}"><p>If no file is attached, enter the location or reference for the document you reviewed. Do not enter document numbers.</p><label class="hr-field"><span>Evidence reference</span><input class="hr-input" name="evidenceReference" maxlength="300" placeholder="For example, secure personnel file reference"></label></form>`,
+          body:`<form id="careerVerifyDocumentForm"><input type="hidden" name="documentId" value="${escapeHtml(id)}"><input type="hidden" name="candidateId" value="${escapeHtml(recruitingCandidateId(selectedRecruitingCandidate()||{}))}"><button class="secondary-button" type="button" data-action="careers-open-document-file">Prepare private download</button> <a id="careerReviewFileLink" hidden target="_blank" rel="noopener noreferrer">Download</a><p>If no file is attached, enter the location or reference for the document you reviewed. Do not enter document numbers.</p><label class="hr-field"><span>Evidence reference</span><input class="hr-input" name="evidenceReference" maxlength="300" placeholder="For example, secure personnel file reference"></label></form>`,
           footer:'<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerVerifyDocumentForm">Verify</button>'
         });
       } else if (action === "careers-create-packet") {
@@ -5289,6 +5316,9 @@
       } else if (action === "careers-new-training") {
         if (!hasRecruitingAccess()) return;
         openRecruitingRecordDialog("training");
+      } else if (action === "careers-prepare-onboarding") {
+        const candidate=selectedRecruitingCandidate();
+        if(canManageHrRecords() && String(candidate?.status||"").toUpperCase()==="HIRED")post("CAREERS_PREPARE_ONBOARDING",{candidateId:recruitingCandidateId(candidate)});
       } else if (action === "careers-complete-onboarding") {
         const candidate = selectedRecruitingCandidate();
         if (!canManageHrRecords() || String(candidate?.status || "").toUpperCase() !== "HIRED") return;
@@ -5299,7 +5329,7 @@
           body: `<form id="careerCompleteOnboardingForm">
             <input type="hidden" name="candidateId" value="${escapeHtml(recruitingCandidateId(candidate))}">
             <p>Enter the SK-ID from this hire’s SuccessFactors employee record. Completing onboarding grants their assigned staff access.</p>
-            <label class="hr-field"><span>Employee SK-ID</span><input class="hr-input" name="skId" pattern="[A-Za-z]{2}[0-9]{4}" maxlength="6" required></label>
+            <label class="hr-field"><span>Employee SK-ID</span><input class="hr-input" name="skId" value="${escapeHtml(candidate.payload?.staffOnboarding?.skId||"")}" pattern="[A-Za-z]{2}[0-9]{4}" maxlength="6" required></label>
           </form>`,
           footer: '<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerCompleteOnboardingForm">Complete onboarding</button>'
         });
@@ -5308,7 +5338,8 @@
         const task = portalState.hr.recruiting.onboardingTasks.find(item => String(item.id) === id);
         if (!task) return;
         const current = String(task.status || "OPEN").toUpperCase();
-        const statuses = [...new Set([current, "OPEN", "IN_PROGRESS", "COMPLETE", "CANCELLED"])];
+        const requiredGate=task.payload?.systemRequired===true;
+        const statuses = [...new Set([current, "OPEN", "IN_PROGRESS", "COMPLETE", ...(requiredGate?[]:["CANCELLED"])])];
         openDialog({
           id: "career-edit-onboarding-task",
           title: "Update onboarding task",
@@ -5316,7 +5347,8 @@
           body: `<form id="careerOnboardingForm">
             <input type="hidden" name="id" value="${escapeHtml(task.id)}">
             <label class="hr-field"><span>Status</span><select class="hr-select" name="status">${statuses.map(status => `<option value="${escapeHtml(status)}">${escapeHtml(status.replaceAll("_", " "))}</option>`).join("")}</select></label>
-            <label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="KEEP">Keep current owner</option><option value="RECRUITING">Recruiting team</option><option value="EMPLOYEE">Linked hired employee</option></select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>
+            <label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="KEEP">Keep current owner</option><option value="RECRUITING">Recruiting team</option>${requiredGate?"":'<option value="EMPLOYEE">Linked hired employee</option>'}</select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>
+            <label class="hr-field"><span>Review reference / notes</span><textarea class="hr-textarea" name="notes">${escapeHtml(task.payload?.notes||"")}</textarea><small>Required access gates need a verified evidence reference. Do not include sensitive document numbers.</small></label>
           </form>`,
           footer: '<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerOnboardingForm">Save</button>'
         });
@@ -5482,6 +5514,10 @@
         pendingEmployeeSave={key:draftKey,values:{...item}};
         post("HR_STAFF_SAVE", { item: { ...item, ...(recordId ? { id: recordId } : {}) }, isNew: hrEmployeeDraftMode });
         showToast("Saving employee", "The employee record was sent to the HR backend.");
+      } else if (form.id === "careerApprovedOfferForm") {
+        const item=serializeForm(form);
+        if(!form.querySelector('[name="approved"]').checked)return;
+        post("CAREERS_ISSUE_OFFER",{...item,approved:true});
       } else if (form.id === "careerHireForm") {
         if (!hasRecruitingAccess() || !canManageHrRecords()) return;
         const hire = serializeForm(form);
@@ -5515,6 +5551,9 @@
       } else if (form.id === "careerOnboardingForm") {
         if (!hasRecruitingAccess()) return;
         post("CAREERS_SAVE_ONBOARDING_TASK", { item: serializeForm(form) });
+      } else if(form.id==="careerRequestDocumentForm"){
+        if(!hasRecruitingAccess())return;
+        post("CAREERS_DOCUMENT_UPLOAD_REQUEST",serializeForm(form));
       } else if (form.id === "careerVerifyDocumentForm") {
         if (!hasRecruitingAccess()) return;
         post("CAREERS_VERIFY_DOCUMENT", serializeForm(form));

@@ -5,6 +5,8 @@
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
   completeRecruitingOnboardingCore,
+  issueRecruitingOfferCore,
+  prepareRecruitingOnboardingCore,
   createEmployeeCore,
   createRecruitingDocumentPacketCore,
   detectRecruitingHistoryGapsCore,
@@ -42,6 +44,7 @@ import {
   testRecruitingIntegrationsCore,
   updateEmployeeCore,
   updateRecruitingCandidateStageCore,
+  getRecruitingFileCore,
   verifyRecruitingDocumentCore,
   verifyRecruitingHistoryCore
 } from "backend/SKANDI_CORE/orgStructure";
@@ -154,6 +157,8 @@ export const saveRecruitingVetting = webMethod(Permissions.SiteMember, async (pa
   return saveRecruitingVettingCore(input(payload));
 });
 
+export const issueRecruitingOffer = webMethod(Permissions.SiteMember, async payload=>issueRecruitingOfferCore(input(payload)));
+export const prepareRecruitingOnboarding = webMethod(Permissions.SiteMember, async (payload) => prepareRecruitingOnboardingCore(input(payload)));
 export const completeRecruitingOnboarding = webMethod(Permissions.SiteMember, async (payload) => {
   return completeRecruitingOnboardingCore(input(payload));
 });
@@ -219,3 +224,5 @@ export const saveSuccessFactorsPortalState = webMethod(Permissions.SiteMember, a
 });
 
 
+
+export const getRecruitingFile = webMethod(Permissions.SiteMember, async (payload) => getRecruitingFileCore(input(payload)));

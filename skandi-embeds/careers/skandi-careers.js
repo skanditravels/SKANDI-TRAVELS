@@ -23,6 +23,8 @@ const state={
   hasSignature:false,
   signatureContext:null,
   pendingUploadRequest:"",
+  pendingApply:false,
+  pendingRequestedFile:null,
   uploadFiles:new Map()
 };
 
@@ -188,6 +190,20 @@ function closeJob(){
 function openApply(){
   if(!state.selectedJob)return;
   closeJob();
+  if(!state.sessionToken){
+    state.pendingApply=true;
+    setHubView("portal");
+    setStatus("portalLoginStatus","Create or sign in to your Careers account before applying.","");
+    return;
+  }
+  state.pendingApply=false;
+  const applicant=state.portalData?.applicant||{};
+  $("firstName").value=applicant.firstName||"";
+  $("lastName").value=applicant.lastName||"";
+  $("email").value=applicant.email||"";
+  $("email").readOnly=true;
+  $("phone").value=applicant.phone||"";
+  $("preferredBase").value=applicant.preferredBase||"";
   state.applyStep=1;
   $("applyTitle").textContent=`Apply: ${state.selectedJob.title}`;
   $("applyMeta").textContent=[state.selectedJob.location,state.selectedJob.category,state.selectedJob.contractType].filter(Boolean).join(" · ");
@@ -246,6 +262,7 @@ function prepareApplicationUpload(){
   showLoading(true,"Preparing application","Creating secure private upload links for your application documents.");
   post("CAREERS_UPLOAD_PREPARE",{
     requestId,
+    sessionToken:state.sessionToken,
     email:$("email").value.trim(),
     positionId:state.selectedJob?.positionId||"",
     files
@@ -268,6 +285,7 @@ async function uploadPreparedFiles(payload){
     $("loadingTitle").textContent="Submitting application";
     $("loadingCopy").textContent="Saving your application to SKANDI Recruiting.";
     post("CAREERS_APPLY",{application:{
+      sessionToken:state.sessionToken,
       positionId:state.selectedJob?.positionId||"",
       positionTitle:state.selectedJob?.title||"",
       firstName:$("firstName").value.trim(),
@@ -310,6 +328,7 @@ function renderPortal(){
         <h3>${esc(item.positionTitle||"SKANDI opportunity")}</h3>
         <div class="meta">${esc([item.location,item.createdAt].filter(Boolean).join(" · "))}</div>
         <span class="pill">${esc(item.stage||item.status||"Application received")}</span>
+        ${Array.isArray(item.onboarding)&&item.onboarding.length?`<div class="status"><strong>Onboarding progress</strong>${item.onboarding.map(task=>`<p>${esc(task.title)} — ${esc(task.status)}</p>`).join("")}</div>`:""}
       </article>`).join("")}</div>`
     :`<div class="status">No applications were found for this applicant session.</div>`;
 
@@ -336,12 +355,38 @@ function renderPortal(){
       <div class="profile-cell"><span>Phone</span><strong>${esc(applicant.phone||"—")}</strong></div>
       <div class="profile-cell"><span>Preferred base</span><strong>${esc(applicant.preferredBase||"—")}</strong></div>
     </div>
-    <div class="status" style="margin-top:12px">If your personal details need to be corrected, contact SKANDI Careers so the recruiting record remains controlled.</div>`;
+    <form id="candidateProfileForm" class="card" style="margin-top:12px"><div class="card-body grid2">
+      <div class="field"><label for="candidateFirst">First name</label><input id="candidateFirst" class="input" required value="${esc(applicant.firstName||"")}"></div>
+      <div class="field"><label for="candidateLast">Last name</label><input id="candidateLast" class="input" required value="${esc(applicant.lastName||"")}"></div>
+      <div class="field"><label for="candidatePhone">Phone</label><input id="candidatePhone" class="input" type="tel" required value="${esc(applicant.phone||"")}"></div>
+      <div class="field"><label for="candidateBase">Preferred base</label><input id="candidateBase" class="input" value="${esc(applicant.preferredBase||"")}"></div>
+      <button class="btn" type="submit">Save candidate profile</button>
+    </div></form>
+    <div class="status">Profile changes apply to future applications. Submitted applications remain historical records.</div>`;
+  $("candidateProfileForm").addEventListener("submit",event=>{
+    event.preventDefault();
+    post("APPLICANT_PROFILE_SAVE",{sessionToken:state.sessionToken,firstName:$("candidateFirst").value,lastName:$("candidateLast").value,phone:$("candidatePhone").value,preferredBase:$("candidateBase").value});
+  });
   setPortalTab(state.portalTab);
 }
 function portalLoggedOut(){
   state.sessionToken="";
   state.portalData=null;
+  state.pendingApply=false;
+  state.pendingRequestedFile=null;
+  state.packet=null;
+  state.docs=[];
+  state.currentDoc=null;
+  state.uploadFiles.clear();
+  state.pendingUploadRequest="";
+  $("documentWorkspace").classList.add("hidden");
+  $("pdfViewer").src="about:blank";
+  $("bodyViewer").textContent="";
+  $("docChooser").textContent="";
+  ["docFirstName","docLastName","docEmail","docPhone","inviteEmail","inviteToken","firstName","lastName","email","phone","preferredBase","motivation","cvFile","coverFile"].forEach(id=>{if($(id))$(id).value="";});
+  ["applicationsPortalView","messagesPortalView","documentsPortalView","profilePortalView"].forEach(id=>{$(id).textContent="";});
+  closeApply();
+  resetSignature();
   $("portalDashboard").classList.add("hidden");
   $("portalLoginState").classList.remove("hidden");
   $("loginCode").value="";
@@ -407,7 +452,18 @@ function openDocument(index){
   const doc=state.currentDoc;
   if(!doc)return;
   $("viewerTitle").textContent=doc.title||"Applicant document";
-  $("viewerStatus").textContent=doc.documentType||doc.status||"Review before signing";
+  $("viewerStatus").textContent=doc.status||doc.documentType||"Review before signing";
+  const employmentOffer=doc.documentType==="EMPLOYMENT_OFFER";
+  const yes=document.querySelector("input[name='decision'][value='approved']")?.closest("label")?.querySelector("span");
+  const no=document.querySelector("input[name='decision'][value='notApproved']")?.closest("label")?.querySelector("span");
+  if(yes)yes.textContent=employmentOffer?"Accept employment offer":"Acknowledge / approve";
+  if(no)no.textContent=employmentOffer?"Decline employment offer":"Do not approve";
+  const uploadMode=doc.action==="UPLOAD";
+  $("documentSignCard").classList.toggle("hidden",uploadMode);
+  $("documentUploadCard").classList.toggle("hidden",!uploadMode);
+  $("requestedFile").value="";
+  $("requestedFileBtn").disabled=!["REQUESTED","REJECTED"].includes(String(doc.status||"").toUpperCase());
+  setStatus("requestedFileStatus",$("requestedFileBtn").disabled?"Document already submitted or reviewed.":"", "");
   const url=safeUrl(doc.fileUrl);
   if(url){
     $("pdfViewer").classList.remove("hidden");
@@ -443,7 +499,7 @@ function collectDocumentExecution(){
 }
 function submitDocument(){
   const payload=collectDocumentExecution();
-  if(!state.currentDoc){setStatus("documentSubmitStatus","Select an assigned document first.","error");return}
+  if(!state.currentDoc||state.currentDoc.action==="UPLOAD"){setStatus("documentSubmitStatus","Select an assigned document for signing.","error");return}
   if(!payload.firstName||!payload.lastName||!payload.email){setStatus("documentSubmitStatus","Complete the identity fields.","error");return}
   if(!payload.electronicConsent){setStatus("documentSubmitStatus","Electronic consent is required.","error");return}
   if(!payload.signatureName){setStatus("documentSubmitStatus","Typed legal signature is required.","error");return}
@@ -528,7 +584,7 @@ $("applyNextBtn").onclick=()=>{
 
 $("requestCodeBtn").onclick=()=>{
   const email=$("careerApplicantLoginEmail").value.trim();
-  if(!email){setStatus("portalLoginStatus","Enter the email used in your application.","error");return}
+  if(!email){setStatus("portalLoginStatus","Enter your candidate email.","error");return}
   showLoading(true,"Requesting access","Checking the Careers applicant record.");
   post("APPLICANT_PORTAL_REQUEST_CODE",{email});
 };
@@ -547,6 +603,14 @@ $("loadDocumentBtn").onclick=loadDirectPacket;
 $("documentSupportBtn").onclick=()=>post("DOCUMENT_SUPPORT_REQUEST",{email:$("inviteEmail").value.trim()});
 $("clearSignatureBtn").onclick=resetSignature;
 $("submitDocumentBtn").onclick=submitDocument;
+$("requestedFileBtn").onclick=()=>{
+  if(!state.sessionToken||!state.currentDoc||!state.packet){toast("Sign in and open the document request.",true);return;}
+  const file=$("requestedFile").files?.[0];
+  if(!file){setStatus("requestedFileStatus","Choose a document file.","error");return;}
+  state.pendingRequestedFile={file,packetId:state.packet.packetId,documentId:state.currentDoc.documentId};
+  showLoading(true,"Preparing upload","Creating a private upload link.");
+  post("DOCUMENT_UPLOAD_PREPARE",{sessionToken:state.sessionToken,packetId:state.packet.packetId,documentId:state.currentDoc.documentId,file:{fileName:file.name,mimeType:file.type,sizeBytes:file.size}});
+};
 
 /* ---------- parent responses ---------- */
 window.addEventListener("message",event=>{
@@ -583,7 +647,7 @@ window.addEventListener("message",event=>{
     toast(payload.message||"Application received.");
     if($("email").value)$("careerApplicantLoginEmail").value=$("email").value;
     setHubView("portal");
-    setStatus("portalLoginStatus","Application submitted. Request an applicant access code when you want to return to your application.","ok");
+    if(state.sessionToken)post("APPLICANT_PORTAL_REFRESH",{sessionToken:state.sessionToken});
     return;
   }
 
@@ -602,6 +666,8 @@ window.addEventListener("message",event=>{
     state.sessionToken=payload.sessionToken||"";
     state.portalData=payload;
     renderPortal();
+    if(state.pendingApply&&state.selectedJob)openApply();
+    else if(!payload.applicant?.firstName)setPortalTab("profile");
     return;
   }
 
@@ -629,6 +695,25 @@ window.addEventListener("message",event=>{
     return;
   }
 
+  if(message.type==="DOCUMENT_UPLOAD_READY"){
+    const pending=state.pendingRequestedFile;
+    if(!pending||pending.packetId!==payload.packetId||pending.documentId!==payload.documentId||!state.sessionToken)return;
+    (async()=>{try{
+      const response=await fetch(payload.signedUrl,{method:"PUT",headers:{"Content-Type":payload.contentType||pending.file.type||"application/octet-stream"},body:pending.file});
+      if(!response.ok)throw new Error("Secure upload failed.");
+      post("DOCUMENT_UPLOAD_COMPLETE",{sessionToken:state.sessionToken,packetId:pending.packetId,documentId:pending.documentId,uploadId:payload.uploadId});
+    }catch(error){showLoading(false);setStatus("requestedFileStatus",error.message||"Upload failed.","error");}})();
+    return;
+  }
+  if(message.type==="DOCUMENT_UPLOAD_RESULT"){
+    state.pendingRequestedFile=null;
+    showLoading(false);
+    if(state.currentDoc&&state.currentDoc.documentId===payload.documentId)state.currentDoc.status=payload.status;
+    $("requestedFileBtn").disabled=true;
+    setStatus("requestedFileStatus",payload.message||"Document submitted.","ok");
+    toast(payload.message||"Document submitted.");
+    return;
+  }
   if(message.type==="DOCUMENT_EXECUTION_RESULT"){
     showLoading(false);
     setStatus("documentSubmitStatus",payload.message||"Document decision recorded.",payload.ok===false?"error":"ok");

@@ -90,7 +90,7 @@ const REST_OBJECTS = new Set([
   "internal_mail_recipients", "internal_mail_entries", "internal_mail_attachments", "internal_mail_events",
 
   // Transitional / controlled-document objects
-  "career_applicant_accounts", "career_applicant_access_codes",
+  "career_candidate_profiles", "career_applicant_accounts", "career_applicant_access_codes",
   "career_applicant_sessions", "career_application_files", "career_positions",
   "career_audit_log", "career_candidate_history", "career_document_packets",
   "career_documents", "career_history_gaps", "career_integration_snapshots",
@@ -119,6 +119,7 @@ const REST_OBJECTS = new Set([
 ]);
 
 const RPC_FUNCTIONS = new Set([
+  "consume_career_applicant_code", "issue_career_offer", "record_career_document_decision",
   "inventory_altea_add_component_v9",
   "inventory_altea_release_component_v9",
   "altea_sync_duffel_order_v1", "altea_reservation_sync_ready_v1",

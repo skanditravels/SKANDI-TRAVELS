@@ -354,7 +354,7 @@ export async function notifyApplicationRecorded(event) {
   ]);
 }
 
-export async function notifyApplicantChallenge({ email, code, codeHash, applicantId, language }) {
+export async function notifyApplicantChallenge({ email, code, codeHash, applicantId, language, registration = false }) {
   return notify("RECRUITING_ACCESS", codeHash, async () => {
     check(/^\d{6}$/.test(code) && /^[a-f0-9]{64}$/.test(codeHash) && mail(email) === email);
     const row = await readOne("career_applicant_access_codes", { member_id:"eq." + email, active:"eq.true" },
@@ -363,7 +363,7 @@ export async function notifyApplicantChallenge({ email, code, codeHash, applican
     check(row.member_id === email && row.active === true && row.status === "PENDING" &&
       row.entity_id === codeHash && plain(p?.salt) && sha(p.salt + ":" + code) === codeHash &&
       Number.isInteger(p.attempts) && p.attempts >= 0 && p.attempts < p.maxAttempts &&
-      Array.isArray(p.applicantIds) && p.applicantIds.includes(applicantId) &&
+      Array.isArray(p.applicantIds) && (registration === true ? p.registration === true && p.applicantIds.length === 0 && !applicantId : Boolean(applicantId) && p.applicantIds.includes(applicantId)) &&
       Date.parse(p.expiresAt) > Date.now());
     return { recipientEmail: email, applicantCode: code };
   }, { careers:true, email:true, language:() => language });

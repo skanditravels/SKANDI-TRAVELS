@@ -75,7 +75,7 @@
         <div class="job-list" id="jobList"></div>
       </div>
       <aside class="jobs-aside">
-        <section class="aside-card dark"><div class="label">Already applied?</div><h3>Continue in Applicant Portal.</h3><p>See application status, applicant-facing messages and document requests without creating a customer account.</p><button class="btn light" type="button" data-open-view="portal">Open portal</button></section>
+        <section class="aside-card dark"><div class="label">Already applied?</div><h3>Continue in Applicant Portal.</h3><p>Create your separate Careers account, manage your applications, messages and document requests.</p><button class="btn light" type="button" data-open-view="portal">Open portal</button></section>
         <section class="aside-card"><div class="label">Talent pool</div><h3>Future destination teams.</h3><p>When a role is not yet open for your preferred base, published talent-pool opportunities appear alongside current positions.</p></section>
       </aside>
     </div>
@@ -108,7 +108,7 @@
         </div>
       </div>
       <section class="card">
-        <div class="card-head"><h3>Applicant portal sign-in</h3><p>Enter the email used in your application and the six-digit access code provided by SKANDI Careers.</p></div>
+        <div class="card-head"><h3>Create or sign in to your candidate account</h3><p>Verify your email with a six-digit access code, then complete your profile and apply for jobs.</p></div>
         <div class="card-body">
           <div class="field"><label for="careerApplicantLoginEmail">Applicant email</label><input id="careerApplicantLoginEmail" class="input" type="email" autocomplete="email"></div>
           <div class="field" style="margin-top:12px"><label for="loginCode">Access code</label><input id="loginCode" class="input" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
@@ -195,7 +195,11 @@
             </div>
           </section>
 
-          <section class="card">
+          <section class="card hidden" id="documentUploadCard">
+            <div class="card-head"><h3>Upload requested document</h3><p>PDF, DOC or DOCX up to 10 MB. Only authorized Recruiting staff can review the uploaded file.</p></div>
+            <div class="card-body"><div class="field"><label for="requestedFile">Document file</label><input id="requestedFile" class="input" type="file" accept=".pdf,.doc,.docx"></div><button class="btn" id="requestedFileBtn" type="button" style="margin-top:12px">Submit for HR review</button><div id="requestedFileStatus" class="status hidden"></div></div>
+          </section>
+          <section class="card" id="documentSignCard">
             <div class="card-head"><h3>Decision & sign-off</h3><p>Complete this only after reviewing the selected document.</p></div>
             <div class="card-body">
               <div class="choice-group">

@@ -9,6 +9,8 @@ import { authentication } from "wix-members-frontend";
 import { APP_ROUTES, SITE_MAP } from "public/siteMap";
 import {
   completeRecruitingOnboarding,
+  issueRecruitingOffer,
+  prepareRecruitingOnboarding,
   createEmployee,
   createRecruitingDocumentPacket,
   detectRecruitingHistoryGaps,
@@ -45,6 +47,7 @@ import {
   testRecruitingIntegrations,
   updateEmployee,
   updateRecruitingCandidateStage,
+  getRecruitingFile,
   verifyRecruitingDocument,
   verifyRecruitingHistory
 } from "backend/SKANDI_CORE/orgStructure.web";
@@ -223,7 +226,7 @@ function careerOk(message, result = {}) {
 
 function hireResultMessage(result = {}) {
   const state = result.hireAutomation?.state;
-  const prefix = result.passwordSetupPending ? "Staff account created; password setup email needs attention. " : "";
+  const prefix = (result.passwordSetupPending ? "Staff account created; password setup email needs attention. " : "") + (result.onboardingPlanPending ? "Onboarding plan incomplete; prepare it from Recruiting → Onboarding. " : "");
   if (state === "accepted") return prefix + (result.hireAutomation.contactLinked ? "Hire saved and the notification was queued." : "Hire saved, but the notification has no linked contact.");
   if (state === "not_configured") return prefix + "Hire saved, but the notification is not configured.";
   if (state === "unconfirmed") return prefix + "Hire saved; the notification was not confirmed. Check its history before retrying.";
@@ -455,6 +458,12 @@ async function handleMessage(type, payload) {
     case "CAREERS_SAVE_TRAINING_RECORD":
       careerOk("Training record saved.", await saveRecruitingTraining(payload.item || payload));
       return;
+    case "CAREERS_ISSUE_OFFER":
+      careerOk("Reviewed offer published to Applicant Portal. External email delivery is not asserted.",await issueRecruitingOffer(payload));
+      return;
+    case "CAREERS_PREPARE_ONBOARDING":
+      careerOk("Onboarding plan prepared.", await prepareRecruitingOnboarding(payload));
+      return;
     case "CAREERS_COMPLETE_ONBOARDING": {
       const result = await completeRecruitingOnboarding(payload);
       careerOk(`Onboarding complete. Staff access role: ${result.accessRole}.`, result);
@@ -478,6 +487,9 @@ async function handleMessage(type, payload) {
     case "CAREERS_DOCUMENT_UPLOAD_REQUEST":
       careerOk("Document request created.", await requestRecruitingDocument(payload));
       return;
+    case "CAREERS_OPEN_FILE":
+      send("CAREERS_FILE_READY", await getRecruitingFile(payload));
+      return;
     case "CAREERS_VERIFY_DOCUMENT":
       careerOk("Document verified.", await verifyRecruitingDocument(payload));
       return;
@@ -485,7 +497,7 @@ async function handleMessage(type, payload) {
       careerOk("Document packet created.", await createRecruitingDocumentPacket(payload));
       return;
     case "CAREERS_RESEND_DOCUMENT_PACKET":
-      careerOk("Document packet queued for the configured dispatcher.", await resendRecruitingDocumentPacket(payload));
+      careerOk("Document packet resend recorded; external email delivery is not configured.", await resendRecruitingDocumentPacket(payload));
       return;
     case "CAREERS_OPEN_DOCUMENT_EXECUTION":
       careerUnsupported("Secure packet execution belongs to the candidate-facing Careers flow and is not opened from the internal SuccessFactors embed.");
