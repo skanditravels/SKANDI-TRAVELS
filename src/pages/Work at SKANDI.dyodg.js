@@ -15,6 +15,8 @@ import {
   logoutApplicantPortalSession,
   getCareerDocumentPacket,
   submitCareerDocumentExecution,
+  prepareCareerRequestedUpload,
+  completeCareerRequestedUpload,
   getCareerPublicForms
 } from "backend/SKANDI_CORE/careers.web";
 import { APP_ROUTES, SITE_MAP, isSafeInternalRoute } from "public/siteMap";
@@ -102,7 +104,9 @@ $w.onReady(async () => {
       "APPLICANT_PORTAL_LOGIN",
       "APPLICANT_PORTAL_LOGOUT",
       "APPLICANT_PROFILE_SAVE",
-      "DOCUMENT_EXEC_SUBMIT"
+      "DOCUMENT_EXEC_SUBMIT",
+      "DOCUMENT_UPLOAD_PREPARE",
+      "DOCUMENT_UPLOAD_COMPLETE"
     ]);
 
     if (mutationTypes.has(message.type) && mutationBusy) return;
@@ -172,6 +176,13 @@ $w.onReady(async () => {
           send("DOCUMENT_PACKET_DATA", await getCareerDocumentPacket(payload));
           return;
 
+        case "DOCUMENT_UPLOAD_PREPARE":
+          send("DOCUMENT_UPLOAD_READY",await prepareCareerRequestedUpload(payload));
+          return;
+        case "DOCUMENT_UPLOAD_COMPLETE":
+          send("DOCUMENT_UPLOAD_RESULT",await completeCareerRequestedUpload(payload));
+          await refreshPortal(payload.sessionToken);
+          return;
         case "DOCUMENT_EXEC_SUBMIT": {
           const result = await submitCareerDocumentExecution(payload);
           send("DOCUMENT_EXECUTION_RESULT", result);
