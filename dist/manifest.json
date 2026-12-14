@@ -1026,6 +1026,8 @@
         "ISSUE_SHARED",
         "SKANDI_VOY_MAGAZINE",
         "SKANDI_WIX_PARENT",
+        "VOY_ACTION_FAILED",
+        "VOY_BOOTSTRAP",
         "VOY_BOOTSTRAP_RESULT",
         "VOY_ERROR",
         "VOY_INTERACTION_CLICKED",
@@ -1035,7 +1037,10 @@
         "VOY_ISSUE_OPENED",
         "VOY_ISSUE_SAVED",
         "VOY_NAVIGATE",
+        "VOY_NAVIGATION_NOT_ALLOWED",
         "VOY_NOT_AUTHENTICATED",
+        "VOY_PUBLICATION_UNAVAILABLE",
+        "VOY_PUBLIC_ORGANIZATION_AMBIGUOUS",
         "VOY_PUBLIC_ORGANIZATION_NOT_CONFIGURED",
         "VOY_READY",
         "VOY_REFRESH",
@@ -1048,8 +1053,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/voy/skandi-voy.receiver.html",
       "receiverFile": "skandi-embeds/voy/skandi-voy.receiver.html",
-      "sha256": "7f436994fde6ca37bf69bb40189e1f4e810136cc41048acf21c3edac13288328",
-      "bytes": 280985
+      "sha256": "52bb0ede6c305d78b7b34cd9e6261064840b22594195529f6185dc3ffb75fe48",
+      "bytes": 271954
     },
     {
       "key": "club",
@@ -3337,8 +3342,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "639af3db85c1cbec256cb2bfb863c342ee9cbd5078cc12ef980f6019182ecb7b",
-      "bytes": 664306
+      "sha256": "0cec71bffafb3d433a4717f02eb296bfa26c1469626c92ada8169f18f58fd7e6",
+      "bytes": 669639
     },
     {
       "key": "storeControl",

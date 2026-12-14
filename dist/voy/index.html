@@ -1504,443 +1504,201 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   body.store-keyboard-open:has(#pageHost) #skandi-mobile-nav-container{display:none!important}
 }
 </style>
-<style data-skandi-part="voy">#skandi-app-root{
-  --skandi-night:#07162c;
-  --skandi-navy:#061a3e;
-  --skandi-blue:#022e64;
-  --skandi-panel:#0b2751;
-  --skandi-teal:#5fc7cf;
-  --skandi-teal-deep:#3faeb9;
-  --skandi-gold:#d4af37;
-  --skandi-gold-soft:#f1d47d;
-  --skandi-porcelain:#fbfaf6;
-  --skandi-ivory:#f5f1ea;
-  --skandi-paper:#fff;
-  --skandi-ink:#172033;
-  --skandi-muted:#697386;
-  --skandi-line:#e4ded4;
-  --skandi-shadow:0 18px 55px rgba(7,22,44,.12);
-  --skandi-shadow-deep:0 30px 90px rgba(0,0,0,.34);
-}
+<style data-skandi-part="voy">/* Public VOY reader shell. Authored page and article styles are shared with Media Control. */
+#skandi-app-root{--voy-ink:#07162c;--voy-navy:#022e64;--voy-aqua:#5fc7cf;--voy-paper:#fff;--voy-sand:#f5f2ed;--voy-line:#dce2e8;--voy-muted:#526478;--skandi-teal-deep:#246e78}
 #skandi-app-root *{box-sizing:border-box}
-#skandi-app-root{scroll-behavior:smooth}
-#skandi-app-root,#skandi-app-root{margin:0;width:100%;min-height:100%;overflow-x:hidden}
-#skandi-app-root{font-family:Inter,Arial,sans-serif;background:var(--skandi-porcelain);color:var(--skandi-ink)}
-#skandi-app-root button,#skandi-app-root input,#skandi-app-root select{font:inherit}
-#skandi-app-root button{cursor:pointer}
-#skandi-app-root button:focus-visible,#skandi-app-root input:focus-visible,#skandi-app-root select:focus-visible{outline:3px solid rgba(95,199,207,.38);outline-offset:2px}
-#skandi-app-root img{max-width:100%}
+#skandi-app-root,#skandi-app-root{margin:0;min-height:100%;width:100%}
+#skandi-app-root{font-family:Inter,Arial,sans-serif;background:var(--voy-sand);color:var(--voy-ink)}
+#skandi-app-root [hidden]{display:none!important}
+#skandi-app-root button,#skandi-app-root input,#skandi-app-root select{font:inherit}#skandi-app-root button{cursor:pointer}#skandi-app-root button:disabled{cursor:default;opacity:.5}
+#skandi-app-root button:focus-visible,#skandi-app-root a:focus-visible,#skandi-app-root input:focus-visible,#skandi-app-root select:focus-visible,#skandi-app-root [tabindex]:focus-visible{outline:3px solid var(--voy-aqua);outline-offset:3px}
+#skandi-app-root img{max-width:100%;display:block}#skandi-app-root p{line-height:1.65}
+#skandi-app-root .skandi-shell{min-height:100vh;background:var(--voy-sand)}
+#skandi-app-root .content-shell{width:100%;max-width:1640px;margin:0 auto;padding:0 36px 72px}
+#skandi-app-root .voy-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;padding:48px 0 32px;border-bottom:1px solid #cdd5dd;margin-bottom:22px}
+#skandi-app-root .voy-intro-copy{max-width:850px}#skandi-app-root .voy-eyebrow,#skandi-app-root .eyebrow{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.18em;color:var(--voy-navy)}
+#skandi-app-root .voy-master-slogan{margin-top:10px;color:var(--voy-muted)}#skandi-app-root .voy-master-slogan:empty{display:none}
+#skandi-app-root .voy-intro h1{font-family:'Cormorant Garamond',Georgia,serif;font-size:max(13px, clamp(40px,4.5vw,72px));font-weight:600;line-height:1.02;letter-spacing:-.035em;margin:12px 0 16px}
+#skandi-app-root .voy-intro p{max-width:690px;margin:0;font-size:16px;color:var(--voy-muted)}
+#skandi-app-root .voy-intro-actions{display:flex;flex-wrap:wrap;gap:10px;flex-shrink:0;padding-bottom:4px}
+#skandi-app-root .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:1px solid transparent;border-radius:6px;padding:9px 14px;font-size:13px;font-weight:700;line-height:1.25;background:#fff;color:var(--voy-ink);transition:background .15s ease,border-color .15s ease}
+#skandi-app-root .btn.navy{background:var(--voy-navy);color:white}#skandi-app-root .btn.navy:hover:not(:disabled){background:#10477d}
+#skandi-app-root .btn.light,#skandi-app-root .btn.outline{border-color:#cbd5df;background:white;color:var(--voy-navy)}#skandi-app-root .btn.outline{background:transparent}
+#skandi-app-root .btn.light:hover:not(:disabled),#skandi-app-root .btn.outline:hover:not(:disabled){border-color:#2c7382;background:#edf8f9}
+#skandi-app-root .btn[aria-pressed=true]{background:var(--voy-ink);border-color:var(--voy-ink);color:white}
+#skandi-app-root .status{display:none;padding:14px 18px;margin-bottom:18px;background:white;border:1px solid var(--voy-line);border-radius:7px;font-size:14px;line-height:1.6}
+#skandi-app-root .status.show{display:block}#skandi-app-root .status.ok{background:#f1fbf5;border-color:#a5d5b9;color:#175631}#skandi-app-root .status.warn{background:#fff8e8;border-color:#d9bc78;color:#624a0b}#skandi-app-root .status.error{background:#fff2f0;border-color:#edbbb4;color:#862a21}
+#skandi-app-root .search-shell{background:#fff;padding:16px;border:1px solid var(--voy-line);border-radius:8px;margin-bottom:24px}
+#skandi-app-root .search-topline{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:12px;font-size:13px}#skandi-app-root .search-label{font-weight:800;color:var(--voy-navy)}#skandi-app-root .search-help{color:var(--voy-muted)}
+#skandi-app-root .mag-toolbar{display:grid;grid-template-columns:minmax(180px,1.5fr) repeat(3,minmax(130px,1fr)) minmax(115px,.7fr) auto;gap:10px}
+#skandi-app-root .mag-toolbar input,#skandi-app-root .mag-toolbar select,#skandi-app-root .page-jump input,#skandi-app-root .article-tools select{min-width:0;width:100%;min-height:44px;border:1px solid #c6d1db;background:white;color:var(--voy-ink);border-radius:5px;padding:9px 11px;font-size:16px}
+#skandi-app-root .reader-layout{display:grid;grid-template-columns:minmax(0,1fr) 258px;gap:24px;align-items:start}
+#skandi-app-root .reader-panel{min-width:0;overflow:hidden;border:1px solid #c8d1db;border-radius:9px;background:#fff;box-shadow:0 16px 44px #07162c12}
+#skandi-app-root .reader-head{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border-bottom:1px solid var(--voy-line)}
+#skandi-app-root .reader-title-block{display:flex;align-items:center;gap:15px;min-width:0}#skandi-app-root .reader-title-block>div{min-width:0}
+#skandi-app-root .reader-mark{font-family:'Cormorant Garamond',Georgia,serif;font-size:35px;letter-spacing:-.06em;color:var(--voy-navy);padding-right:15px;border-right:1px solid var(--voy-line);line-height:1}
+#skandi-app-root .reader-title-block strong{font-size:19px;display:block;line-height:1.3;overflow-wrap:anywhere}#skandi-app-root .reader-title-block span:not(.reader-mark){font-size:13px;display:block;margin-top:5px;line-height:1.5;color:var(--voy-muted)}
+#skandi-app-root .reader-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px}#skandi-app-root .reader-actions .btn{flex:0 0 auto;min-height:40px;padding:8px 11px}
+#skandi-app-root .flip-stage{position:relative;display:flex;align-items:center;justify-content:center;padding:42px 16px 32px;background:radial-gradient(ellipse at center,#fcfbf8,#e6e1d9);min-height:540px;overflow:hidden}
+#skandi-app-root .flip-stage.is-article{padding:0;min-height:0;align-items:flex-start;background:#fff}
+#skandi-app-root .stage-watermark,#skandi-app-root .stage-hint{position:absolute;z-index:2;font-size:13px;color:#526478;pointer-events:none}#skandi-app-root .stage-watermark{top:13px;left:18px;font-weight:600}#skandi-app-root .stage-hint{bottom:10px;right:18px}
+#skandi-app-root .is-article .stage-watermark,#skandi-app-root .is-article .stage-hint{display:none}
+#skandi-app-root #bookMount{width:100%;max-width:1240px;min-width:0;height:clamp(460px,65vh,780px);position:relative}
+#skandi-app-root #flipBook{width:100%;height:100%;touch-action:pan-y;position:relative}
+#skandi-app-root .page{position:relative;isolation:isolate;overflow:hidden;background:white;user-select:none;-webkit-user-select:none;box-shadow:0 6px 25px #07162c30}
+#skandi-app-root .page>img,#skandi-app-root .page>canvas{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#skandi-app-root .structured-static{display:flex;align-items:center;justify-content:center}
+#skandi-app-root .structured-static>.page{width:min(460px,100%);aspect-ratio:460/650;max-height:100%;height:auto;flex:none}
+#skandi-app-root .structured-static>.page[hidden]{display:none!important}
+#skandi-app-root .reader-fallback{display:none;width:100%;height:70vh;min-height:460px;border:0;background:white}
+#skandi-app-root .reader-placeholder{text-align:center;max-width:480px;padding:34px 24px}#skandi-app-root .placeholder-monogram{font-family:'Cormorant Garamond',Georgia,serif;font-size:66px;line-height:1;color:var(--voy-navy);margin-bottom:18px}
+#skandi-app-root .reader-placeholder strong{display:block;font-size:22px}#skandi-app-root .reader-placeholder p{font-size:15px;color:var(--voy-muted)}
+#skandi-app-root .article-panel{width:100%;min-width:0;background:#fff}#skandi-app-root .article-tools{position:relative;display:flex;align-items:center;gap:10px;padding:14px 24px;border-bottom:1px solid var(--voy-line);background:#f7f9fb;font-size:13px}
+#skandi-app-root .article-tools>span{margin-right:auto;font-weight:700}#skandi-app-root .article-tools label{white-space:nowrap}#skandi-app-root .article-tools select{width:115px;min-height:40px;padding:7px;font-size:16px}
+#skandi-app-root #articleContent{max-width:850px;margin:0 auto;padding:34px clamp(18px,4vw,58px) 48px;--voy-reading-scale:1;user-select:text;-webkit-user-select:text}
+#skandi-app-root #articleContent .voy-article{padding:0;font-size:max(13px, calc(17px * var(--voy-reading-scale)));line-height:1.8}
+#skandi-app-root #articleContent .voy-article p,#skandi-app-root #articleContent .voy-article li,#skandi-app-root #articleContent .voy-article dd{font-size:inherit;line-height:inherit}
+#skandi-app-root #articleContent .voyp-body-copy,#skandi-app-root #articleContent .voyp-card-body,#skandi-app-root #articleContent .voyp-card-subtitle{font-size:inherit;line-height:inherit}
+#skandi-app-root .pdf-readable-text{white-space:pre-wrap;overflow-wrap:anywhere}#skandi-app-root .article-interactions{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;padding-top:20px;border-top:1px solid var(--voy-line)}
+#skandi-app-root .overflow-notice{padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;background:#fff8e8;border-top:1px solid #e3cb94;font-size:13px;line-height:1.5}
+#skandi-app-root .overflow-notice button{flex-shrink:0;min-height:42px;padding:8px 12px;border:1px solid #856926;border-radius:5px;background:#fff;color:#5c4510;font-weight:700}
+#skandi-app-root .reader-footer{border-top:1px solid var(--voy-line)}#skandi-app-root .page-nav{display:flex;align-items:center;gap:20px;padding:16px 18px;flex-wrap:wrap}
+#skandi-app-root .page-status-group{display:flex;flex-direction:column;gap:5px;min-width:132px}#skandi-app-root .page-count{font-size:14px;font-weight:800;color:var(--voy-navy)}#skandi-app-root .interactive-count{font-size:13px;color:var(--voy-muted)}
+#skandi-app-root .page-scrubber{flex:1;min-width:170px;display:flex;flex-direction:column;gap:5px}#skandi-app-root .page-scrubber input{width:100%;accent-color:var(--voy-navy);min-height:30px}#skandi-app-root .page-scrubber span{font-size:13px;color:var(--voy-muted)}
+#skandi-app-root .page-jump{display:flex;align-items:center;gap:6px}#skandi-app-root .page-jump input{width:68px}#skandi-app-root .page-jump button{border:1px solid #c6d1db;border-radius:5px;background:white;color:var(--voy-navy);padding:9px;min-height:44px}
+#skandi-app-root .thumbnail-shell{padding:12px 16px;background:#f5f7f9;border-top:1px solid var(--voy-line)}
+#skandi-app-root .thumbnail-rail{display:flex;gap:9px;overflow:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:3px 3px 9px;min-width:0}
+#skandi-app-root .page-thumb{position:relative;flex:0 0 68px;height:91px;overflow:hidden;padding:0;border:2px solid #d0d8e0;border-radius:3px;background:white;color:var(--voy-ink);text-align:left}
+#skandi-app-root .page-thumb.active{border-color:#277a8a;box-shadow:0 0 0 2px #5fc7cf4d}#skandi-app-root .page-thumb>img{width:100%;height:100%;object-fit:cover}
+#skandi-app-root .structured-thumb-view{display:block;padding:7px 6px 23px;font-size:13px;line-height:1.15;overflow:hidden;max-height:100%;overflow-wrap:anywhere}
+#skandi-app-root .thumb-number{position:absolute;right:0;bottom:0;left:0;padding:3px 5px;background:#07162c;color:white;font-size:13px;text-align:center}
+#skandi-app-root .reader-sidebar{display:grid;gap:18px;min-width:0}#skandi-app-root .side-card,#skandi-app-root .journey-card{background:white;border:1px solid var(--voy-line);border-radius:8px;overflow:hidden}
+#skandi-app-root .side-card-head{padding:18px 18px 12px;border-bottom:1px solid var(--voy-line)}#skandi-app-root .side-kicker{font-size:13px;font-weight:800;color:#32616d;letter-spacing:.08em;text-transform:uppercase}
+#skandi-app-root .side-card h2,#skandi-app-root .journey-card h2{font-family:'Cormorant Garamond',Georgia,serif;font-size:28px;line-height:1.1;margin:6px 0 0;font-weight:600}
+#skandi-app-root .reading-now{padding:18px}#skandi-app-root .reading-edition{color:#526478;font-size:13px;margin-bottom:8px}#skandi-app-root .reading-now strong{font-size:17px;line-height:1.4}#skandi-app-root .reading-now p{font-size:14px;color:var(--voy-muted);margin:10px 0}
+#skandi-app-root .reading-tags,#skandi-app-root .pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}#skandi-app-root .pill{display:inline-block;font-size:13px;line-height:1.4;background:#edf4f7;border:1px solid #d6e2e8;border-radius:3px;padding:4px 7px;color:#2c4a62}
+#skandi-app-root .reading-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}#skandi-app-root .search-results{display:grid;gap:8px;padding:12px;max-height:430px;overflow:auto}
+#skandi-app-root .result{display:block;text-align:left;width:100%;padding:12px;border:1px solid var(--voy-line);border-radius:5px;background:white;color:var(--voy-ink)}#skandi-app-root .result strong{display:block;font-size:14px;line-height:1.4}#skandi-app-root .result span{display:block;font-size:13px;color:var(--voy-muted);line-height:1.5;margin-top:5px}#skandi-app-root .result small{display:block;margin-top:8px;font-size:13px;color:#286c7d}
+#skandi-app-root .result:hover{background:#f0f8fa;border-color:#80b5c0}#skandi-app-root .empty-state{font-size:14px;color:var(--voy-muted);line-height:1.6;padding:12px}
+#skandi-app-root .banner-image{width:100%;aspect-ratio:4/3;object-fit:cover}#skandi-app-root .journey-copy{padding:20px}#skandi-app-root .journey-copy p{font-size:14px;color:var(--voy-muted);margin:14px 0}#skandi-app-root .journey-copy .btn{margin-top:4px}
+#skandi-app-root .below-reader{margin-top:48px}#skandi-app-root .section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:20px;padding-top:24px;border-top:1px solid #cdd5dd}#skandi-app-root .section-heading h2{font-family:'Cormorant Garamond',Georgia,serif;font-size:38px;font-weight:600;margin:4px 0 0;line-height:1.1}#skandi-app-root .section-heading p{font-size:14px;max-width:380px;color:var(--voy-muted);margin:0}
+#skandi-app-root .wide-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}#skandi-app-root .issue,#skandi-app-root .travel-card{padding:0;background:white;color:var(--voy-ink);border:1px solid #d0d9e1;border-radius:6px;overflow:hidden;text-align:left;min-width:0}#skandi-app-root .issue:hover,#skandi-app-root .travel-card:hover{border-color:#438695}
+#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:220px;background:#e5edf2 center/cover no-repeat;position:relative}#skandi-app-root .issue-cover>span{position:absolute;bottom:12px;left:12px;max-width:calc(100% - 24px);padding:5px 9px;background:#ffffffed;color:var(--voy-navy);font-size:13px;overflow-wrap:anywhere}
+#skandi-app-root .issue-body,#skandi-app-root .travel-body{padding:20px}#skandi-app-root .issue-body>strong,#skandi-app-root .travel-body>strong{display:block;font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;line-height:1.1;margin-bottom:10px}#skandi-app-root .issue-body>span,#skandi-app-root .travel-body>span{display:block;color:var(--voy-muted);font-size:14px;line-height:1.6}#skandi-app-root .travel-body>.pill{display:inline-block;margin-top:10px}
+#skandi-app-root .interactive-layer{position:absolute;inset:0;z-index:20;pointer-events:none}#skandi-app-root .mag-hotspot{position:absolute;pointer-events:auto;min-width:12px;min-height:12px;border:1px solid #3f8798;background:#5fc7cf26;border-radius:4px;color:#07162c;font-size:13px;overflow:visible;cursor:pointer}
+#skandi-app-root .mag-hotspot.is-button{padding:3px 6px;background:#ffffffed;border-color:#35889c;font-weight:700}#skandi-app-root .mag-hotspot.is-invisible{background:transparent;border-color:transparent}#skandi-app-root .mag-hotspot:focus-visible{outline:3px solid #073b5a;outline-offset:2px;background:#fff}
+#skandi-app-root .hotspot-tooltip{display:none;position:absolute;left:0;top:100%;min-width:130px;max-width:220px;padding:6px 8px;border-radius:4px;background:#07162c;color:white;font-size:13px;z-index:50}#skandi-app-root .mag-hotspot:hover .hotspot-tooltip,#skandi-app-root .mag-hotspot:focus .hotspot-tooltip{display:block}
+#skandi-app-root .hide-interactive-hints .mag-hotspot:not(:focus-visible){background:transparent;border-color:transparent;color:transparent}#skandi-app-root .hide-interactive-hints .mag-hotspot:hover{background:#ffffffed;color:#07162c}
+#skandi-app-root .reader-modal{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:#07162cbf;overscroll-behavior:contain}#skandi-app-root .reader-modal-card{max-width:850px;width:100%;max-height:90vh;overflow:auto;background:white;border-radius:9px;box-shadow:0 20px 80px #0005}
+#skandi-app-root .reader-modal-head{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 20px;border-bottom:1px solid var(--voy-line)}#skandi-app-root .reader-modal-close{border:1px solid #c6d1db;border-radius:4px;background:white;font-size:24px;line-height:1;width:42px;height:42px}
+#skandi-app-root .reader-modal-body{padding:24px}#skandi-app-root .reader-modal-body p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;line-height:1.7}#skandi-app-root .reader-modal-body img{width:100%;height:auto;max-height:50vh;object-fit:contain}#skandi-app-root .reader-video{position:relative;aspect-ratio:16/9;width:100%}#skandi-app-root .reader-video iframe{width:100%;height:100%;border:0}
+body.voy-modal-open #skandi-app-root{overflow:hidden}
+body.focus-reader #skandi-app-root .voy-intro,body.focus-reader #skandi-app-root .search-shell,body.focus-reader #skandi-app-root .reader-sidebar,body.focus-reader #skandi-app-root .below-reader{display:none!important}
+body.focus-reader #skandi-app-root .reader-layout{grid-template-columns:1fr}body.focus-reader #skandi-app-root .content-shell{padding-top:18px;max-width:1550px}body.focus-reader #skandi-app-root #bookMount{height:calc(100vh - 270px);min-height:420px}
+#skandi-app-root .reader-panel:fullscreen{height:100vh;width:100vw;overflow:auto;border:0;border-radius:0;background:#fff}#skandi-app-root .reader-panel:fullscreen #bookMount{height:calc(100vh - 280px);min-height:380px}#skandi-app-root .reader-panel:fullscreen .flip-stage{min-height:0}
+@media(max-width:1250px){#skandi-app-root .voy-intro{align-items:flex-start}#skandi-app-root .voy-intro-actions{flex-direction:column}#skandi-app-root .reader-layout{grid-template-columns:minmax(0,1fr)}#skandi-app-root .reader-sidebar{grid-template-columns:repeat(2,minmax(0,1fr))}#skandi-app-root .mag-toolbar{grid-template-columns:minmax(200px,1fr) repeat(2,minmax(140px,.8fr))}#skandi-app-root .wide-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#skandi-app-root .content-shell{padding:0 16px 55px}#skandi-app-root .voy-intro{padding:28px 0 24px;flex-direction:column;gap:20px}#skandi-app-root .voy-intro h1{font-size:45px}#skandi-app-root .voy-intro-actions{flex-direction:row;width:100%}#skandi-app-root .voy-intro-actions .btn{flex:1}#skandi-app-root .search-help{display:none}#skandi-app-root .mag-toolbar{grid-template-columns:1fr 1fr}#skandi-app-root .mag-toolbar #query{grid-column:1/-1}#skandi-app-root .search-shell{padding:12px;margin-bottom:18px}#skandi-app-root .reader-head{padding:14px 12px}#skandi-app-root .reader-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#skandi-app-root .reader-actions .btn{font-size:13px;padding:8px 5px;min-height:44px}#skandi-app-root .flip-stage{padding:38px 10px 28px;min-height:0}#skandi-app-root #bookMount{height:clamp(380px,128vw,690px)}#skandi-app-root .stage-watermark,#skandi-app-root .stage-hint{font-size:13px}#skandi-app-root .reader-sidebar{grid-template-columns:1fr 1fr;gap:14px}#skandi-app-root .page-nav{padding:12px;gap:12px}#skandi-app-root .page-status-group{min-width:0}#skandi-app-root .page-scrubber{order:3;flex-basis:100%}#skandi-app-root .page-jump{margin-left:auto}#skandi-app-root .thumbnail-shell{padding:9px}#skandi-app-root .page-thumb{flex-basis:56px;height:77px}#skandi-app-root .overflow-notice{align-items:flex-start;flex-direction:column;padding:12px}#skandi-app-root .overflow-notice button{width:100%}#skandi-app-root .article-tools{padding:12px;gap:7px}#skandi-app-root .article-tools label{font-size:13px}#skandi-app-root .article-tools select{width:100px}#skandi-app-root #articleContent{padding:24px 20px 36px}#skandi-app-root .wide-grid{grid-template-columns:1fr 1fr}#skandi-app-root .section-heading{align-items:flex-start;flex-direction:column;gap:10px}#skandi-app-root .section-heading h2{font-size:32px}#skandi-app-root .below-reader{margin-top:32px}#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:190px}#skandi-app-root .issue-body,#skandi-app-root .travel-body{padding:16px}#skandi-app-root .reader-modal{padding:12px}#skandi-app-root .reader-modal-body{padding:18px}#skandi-app-root .reader-panel:fullscreen #bookMount{height:calc(100dvh - 340px);min-height:300px}body.focus-reader #skandi-app-root #bookMount{height:clamp(380px,128vw,690px)}}
+@media(max-width:420px){#skandi-app-root .content-shell{padding-inline:10px}#skandi-app-root .voy-intro h1{font-size:40px}#skandi-app-root .voy-intro p{font-size:15px}#skandi-app-root .reader-title-block strong{font-size:17px}#skandi-app-root .reader-actions{grid-template-columns:repeat(3,minmax(0,1fr))}#skandi-app-root .reader-actions #readingModeBtn{background:#edf8f9}#skandi-app-root .reader-actions #readingModeBtn[aria-pressed=true]{background:var(--voy-ink)}#skandi-app-root .reader-sidebar{grid-template-columns:1fr}#skandi-app-root .reader-mark{font-size:30px;padding-right:10px}#skandi-app-root .reader-title-block{gap:10px}#skandi-app-root .mag-toolbar{gap:8px}#skandi-app-root .mag-toolbar select,#skandi-app-root .mag-toolbar input{padding:8px}#skandi-app-root #bookMount{height:calc((100vw - 44px)*1.413);min-height:360px}#skandi-app-root .wide-grid{gap:12px}#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:155px}#skandi-app-root .issue-body>strong,#skandi-app-root .travel-body>strong{font-size:23px}#skandi-app-root .article-tools{flex-wrap:wrap}#skandi-app-root .article-tools>span{flex-basis:100%}#skandi-app-root #articleContent{padding-inline:16px}}
+@media(prefers-reduced-motion:reduce){#skandi-app-root *,#skandi-app-root *::before,#skandi-app-root *::after{scroll-behavior:auto!important;transition:none!important}}
 
-#skandi-app-root .skandi-shell{min-height:100vh;background:linear-gradient(180deg,var(--skandi-night) 0 318px,var(--skandi-porcelain) 318px 100%)}
-#skandi-app-root .site-header{height:72px;background:rgba(7,22,44,.96);border-bottom:1px solid rgba(255,255,255,.10);color:#fff;position:sticky;top:0;z-index:300;backdrop-filter:blur(18px)}
-#skandi-app-root .site-header-inner{max-width:1500px;height:100%;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:24px}
-#skandi-app-root .skandi-brand{display:flex;align-items:center;gap:16px;min-width:0}
-#skandi-app-root .skandi-brand img{display:block;width:auto;height:34px;object-fit:contain}
-#skandi-app-root .brand-divider{width:1px;height:28px;background:rgba(255,255,255,.22)}
-#skandi-app-root .brand-section{font-family:Montserrat,sans-serif;font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--skandi-gold-soft);white-space:nowrap}
-#skandi-app-root .site-nav{display:flex;align-items:center;gap:6px}
-#skandi-app-root .nav-link{border:0;background:transparent;color:rgba(255,255,255,.80);padding:10px 12px;border-radius:999px;font-family:Montserrat,sans-serif;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-#skandi-app-root .nav-link:hover{background:rgba(255,255,255,.08);color:#fff}
-#skandi-app-root .nav-link.primary{background:var(--skandi-teal);color:var(--skandi-night);padding-inline:16px}
-#skandi-app-root .nav-link.primary:hover{background:#7ad5dc}
-#skandi-app-root .mobile-brand{display:none}
-
-#skandi-app-root .content-shell{max-width:1500px;margin:0 auto;padding:22px 24px 76px}
-#skandi-app-root .masthead{min-height:224px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.10);border-radius:26px;background:
-  radial-gradient(circle at 86% 12%,rgba(212,175,55,.22),transparent 28%),
-  radial-gradient(circle at 70% 115%,rgba(95,199,207,.18),transparent 35%),
-  linear-gradient(125deg,#07162c 0%,#0b2751 58%,#123c68 100%);
-  box-shadow:var(--skandi-shadow-deep);color:#fff;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(300px,.7fr);gap:28px;align-items:center;padding:30px 34px;margin-bottom:18px}
-#skandi-app-root .masthead:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.18),transparent 52%)}
-#skandi-app-root .masthead-copy,#skandi-app-root .masthead-logo{position:relative;z-index:1}
-#skandi-app-root .eyebrow{font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:var(--skandi-gold-soft);margin-bottom:12px}
-#skandi-app-root .masthead h1{font-family:Montserrat,sans-serif;font-size:max(13px, clamp(30px,4vw,58px));line-height:1;margin:0 0 12px;letter-spacing:-.045em;font-weight:800}
-#skandi-app-root .masthead p{max-width:760px;margin:0;color:rgba(255,255,255,.78);font-size:14px;line-height:1.72}
-#skandi-app-root .masthead-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
-#skandi-app-root .masthead-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-#skandi-app-root .meta-chip{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);border-radius:999px;padding:7px 10px;color:rgba(255,255,255,.76);font-size:13px;font-weight:600}
-#skandi-app-root .meta-chip:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--skandi-teal)}
-#skandi-app-root .masthead-logo{justify-self:end;width:min(380px,100%);background:rgba(255,255,255,.97);border:1px solid rgba(212,175,55,.34);border-radius:20px;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,.30)}
-#skandi-app-root .masthead-logo img{display:block;width:100%;height:auto}
-
-#skandi-app-root .btn{min-height:42px;border:0;border-radius:999px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;transition:transform .16s ease,background .16s ease,border-color .16s ease,color .16s ease}
-#skandi-app-root .btn:hover{transform:translateY(-1px)}
-#skandi-app-root .btn.gold{background:var(--skandi-gold);color:var(--skandi-night)}
-#skandi-app-root .btn.teal{background:var(--skandi-teal);color:var(--skandi-night)}
-#skandi-app-root .btn.navy{background:var(--skandi-blue);color:#fff}
-#skandi-app-root .btn.light{background:#fff;color:var(--skandi-blue);border:1px solid var(--skandi-line)}
-#skandi-app-root .btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.28)}
-#skandi-app-root .btn.icon-only{width:42px;padding:0;font-size:16px;letter-spacing:0}
-
-#skandi-app-root .status{display:none;border:1px solid var(--skandi-line);background:#fff;border-radius:14px;padding:12px 14px;color:var(--skandi-muted);font-size:13px;line-height:1.55;margin-bottom:14px;white-space:pre-line;box-shadow:0 10px 30px rgba(7,22,44,.06)}
-#skandi-app-root .status.show{display:block}#skandi-app-root .status.ok{background:#effbf6;border-color:#b7ead0;color:#087443}#skandi-app-root .status.warn{background:#fff8e8;border-color:#efd58e;color:#855b00}#skandi-app-root .status.error{background:#fff2f0;border-color:#ffc7c2;color:#a5261e}
-
-#skandi-app-root .search-shell{background:rgba(255,255,255,.98);border:1px solid var(--skandi-line);border-radius:20px;box-shadow:var(--skandi-shadow);padding:12px;margin-bottom:16px}
-#skandi-app-root .search-topline{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:2px 4px 10px}
-#skandi-app-root .search-label{font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--skandi-blue)}
-#skandi-app-root .search-help{font-size:13px;color:var(--skandi-muted)}
-#skandi-app-root .mag-toolbar{display:grid;grid-template-columns:minmax(220px,1.45fr) repeat(4,minmax(130px,.62fr)) auto;gap:9px;align-items:center}
-#skandi-app-root .mag-toolbar input,#skandi-app-root .mag-toolbar select{height:43px;width:100%;min-width:0;border:1px solid var(--skandi-line);border-radius:12px;background:#fff;padding:0 12px;color:var(--skandi-ink);font-size:13px}
-#skandi-app-root .mag-toolbar input:focus,#skandi-app-root .mag-toolbar select:focus{border-color:var(--skandi-teal-deep);box-shadow:0 0 0 3px rgba(95,199,207,.14);outline:0}
-
-#skandi-app-root .reader-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
-#skandi-app-root .reader-panel{background:#fff;border:1px solid var(--skandi-line);border-radius:24px;box-shadow:var(--skandi-shadow);overflow:hidden;min-width:0}
-#skandi-app-root .reader-head{background:#fff;border-bottom:1px solid var(--skandi-line);padding:13px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
-#skandi-app-root .reader-title-block{min-width:0;display:flex;align-items:center;gap:12px}
-#skandi-app-root .reader-mark{width:38px;height:38px;flex:0 0 auto;border-radius:11px;background:var(--skandi-night);display:grid;place-items:center;color:var(--skandi-gold);font-family:Montserrat,sans-serif;font-size:13px;font-weight:900;letter-spacing:.08em}
-#skandi-app-root .reader-head strong{display:block;color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:17px;font-weight:800;letter-spacing:-.025em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#skandi-app-root .reader-head span{display:block;color:var(--skandi-muted);font-size:13px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#skandi-app-root .reader-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
-#skandi-app-root .reader-actions .btn{min-height:38px;padding-inline:12px}
-
-#skandi-app-root .flip-stage{background:
-  radial-gradient(circle at 50% 20%,rgba(255,255,255,.10),transparent 24%),
-  radial-gradient(circle at 50% 58%,#1b3456 0%,#0a1930 58%,#050d1b 100%);
-  padding:22px;min-height:690px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
-#skandi-app-root .flip-stage:before{content:"";position:absolute;left:0;right:0;bottom:0;height:40%;background:linear-gradient(180deg,transparent,rgba(0,0,0,.24));pointer-events:none}
-#skandi-app-root .stage-watermark{position:absolute;top:16px;left:18px;display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.53);font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;z-index:2}
-#skandi-app-root .stage-watermark:before{content:"";width:19px;height:1px;background:var(--skandi-gold)}
-#skandi-app-root .stage-hint{position:absolute;right:16px;bottom:14px;color:rgba(255,255,255,.58);font-size:13px;z-index:2}
-#skandi-app-root #flipBook{width:min(1080px,100%);height:640px;display:none;touch-action:pan-y;position:relative;z-index:1}
-#skandi-app-root .page{position:relative;isolation:isolate;user-select:none;-webkit-user-select:none;background:#fff;box-shadow:0 12px 42px rgba(0,0,0,.38);overflow:hidden}
-#skandi-app-root .page img,#skandi-app-root .page canvas{width:100%;height:100%;object-fit:contain;display:block;background:#fff;pointer-events:none}
-#skandi-app-root .reader-fallback{display:none;width:100%;height:640px;border:0;background:#fff;border-radius:14px;position:relative;z-index:1}
-#skandi-app-root .reader-placeholder{position:relative;z-index:1;width:min(520px,100%);text-align:center;color:#fff;padding:28px}
-#skandi-app-root .placeholder-monogram{width:74px;height:74px;border:1px solid rgba(212,175,55,.60);border-radius:50%;display:grid;place-items:center;margin:0 auto 18px;color:var(--skandi-gold);font-family:Montserrat,sans-serif;font-size:20px;font-weight:900;letter-spacing:.10em}
-#skandi-app-root .reader-placeholder strong{display:block;font-family:Montserrat,sans-serif;font-size:29px;font-weight:800;margin-bottom:8px;letter-spacing:-.03em}
-#skandi-app-root .reader-placeholder p{color:rgba(255,255,255,.70);line-height:1.65;font-size:13px;margin:0}
-
-#skandi-app-root .interactive-layer{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
-#skandi-app-root .mag-hotspot{position:absolute;pointer-events:auto;border:0;padding:0;font:inherit;color:inherit;background:transparent;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
-#skandi-app-root .mag-hotspot:focus-visible{outline:3px solid var(--skandi-gold-soft);outline-offset:2px}
-#skandi-app-root .mag-hotspot.is-region{border:1.5px solid rgba(95,199,207,.78);background:rgba(95,199,207,.08);border-radius:7px;transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
-#skandi-app-root .mag-hotspot.is-region:hover,#skandi-app-root .mag-hotspot.is-region:focus-visible{background:rgba(95,199,207,.17);border-color:#9ae1e5;box-shadow:0 0 0 4px rgba(95,199,207,.14)}
-#skandi-app-root .mag-hotspot.is-region:after{content:attr(data-icon);position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--skandi-gold);color:var(--skandi-night);font-size:13px;font-weight:900;box-shadow:0 4px 12px rgba(7,22,44,.28)}
-#skandi-app-root .mag-hotspot.is-button{min-width:72px;min-height:30px;border-radius:999px;padding:7px 11px;background:var(--skandi-teal);color:var(--skandi-night);font-family:Montserrat,sans-serif;font-size:13px;font-weight:900;letter-spacing:.07em;text-transform:uppercase;box-shadow:0 7px 20px rgba(7,22,44,.24);text-align:center;line-height:1.15}
-#skandi-app-root .mag-hotspot.is-button:hover,#skandi-app-root .mag-hotspot.is-button:focus-visible{background:#83dbe0;transform:translateY(-1px)}
-#skandi-app-root .mag-hotspot.is-invisible{background:transparent;border:0}
-#skandi-app-root .mag-hotspot.is-invisible:after{content:attr(data-icon);position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(7,22,44,.88);color:#fff;font-size:13px;font-weight:900;opacity:.88}
-#skandi-app-root .hide-interactive-hints .mag-hotspot.is-region{border-color:transparent;background:transparent;box-shadow:none}
-#skandi-app-root .hide-interactive-hints .mag-hotspot.is-region:after,#skandi-app-root .hide-interactive-hints .mag-hotspot.is-invisible:after{opacity:0}
-#skandi-app-root .hotspot-tooltip{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);width:max-content;max-width:190px;padding:7px 9px;border-radius:8px;background:var(--skandi-night);color:#fff;font-size:13px;font-weight:700;line-height:1.35;opacity:0;pointer-events:none;transition:opacity .15s ease;box-shadow:0 6px 18px rgba(0,0,0,.28)}
-#skandi-app-root .mag-hotspot:hover .hotspot-tooltip,#skandi-app-root .mag-hotspot:focus-visible .hotspot-tooltip{opacity:1}
-
-#skandi-app-root .reader-footer{background:#fff;border-top:1px solid var(--skandi-line)}
-#skandi-app-root .page-nav{padding:10px 13px;display:grid;grid-template-columns:auto minmax(170px,1fr) auto;gap:13px;align-items:center}
-#skandi-app-root .page-nav span{color:var(--skandi-muted);font-size:13px;font-weight:700}
-#skandi-app-root .page-status-group{display:flex;align-items:center;gap:12px;min-width:0}
-#skandi-app-root .page-count{font-family:Montserrat,sans-serif;color:var(--skandi-blue)!important;font-size:13px!important;font-weight:800!important;white-space:nowrap}
-#skandi-app-root .interactive-count{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap}
-#skandi-app-root .interactive-count:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--skandi-teal);box-shadow:0 0 0 4px rgba(95,199,207,.15)}
-#skandi-app-root .page-scrubber{display:flex;align-items:center;gap:10px;min-width:0}
-#skandi-app-root .page-scrubber input[type="range"]{width:100%;accent-color:var(--skandi-teal)}
-#skandi-app-root .page-jump{display:flex;align-items:center;gap:6px}
-#skandi-app-root .page-jump input{width:58px;height:34px;border:1px solid var(--skandi-line);border-radius:9px;text-align:center;color:var(--skandi-blue);font-size:13px;font-weight:700}
-#skandi-app-root .page-jump button{height:34px;border:1px solid var(--skandi-line);background:#fff;border-radius:9px;color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:0 10px}
-#skandi-app-root .thumbnail-shell{border-top:1px solid var(--skandi-line);background:var(--skandi-ivory);padding:9px 10px}
-#skandi-app-root .thumbnail-rail{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:1px 1px 4px}
-#skandi-app-root .page-thumb{flex:0 0 58px;border:1px solid #d7d0c5;border-radius:8px;background:#fff;padding:3px;position:relative;transition:border-color .16s ease,transform .16s ease,box-shadow .16s ease}
-#skandi-app-root .page-thumb:hover{transform:translateY(-1px)}
-#skandi-app-root .page-thumb.active{border-color:var(--skandi-teal-deep);box-shadow:0 0 0 2px rgba(95,199,207,.19)}
-#skandi-app-root .page-thumb img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:5px;background:#fff}
-#skandi-app-root .page-thumb span{position:absolute;right:4px;bottom:4px;min-width:17px;height:17px;border-radius:999px;background:rgba(7,22,44,.88);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800}
-
-#skandi-app-root .reader-sidebar{display:grid;gap:13px;position:sticky;top:88px}
-#skandi-app-root .side-card,#skandi-app-root .journey-card{background:#fff;border:1px solid var(--skandi-line);border-radius:20px;box-shadow:0 14px 38px rgba(7,22,44,.08);overflow:hidden}
-#skandi-app-root .side-card-head{padding:15px 15px 10px;border-bottom:1px solid #eee8de}
-#skandi-app-root .side-kicker{font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--skandi-teal-deep);margin-bottom:6px}
-#skandi-app-root .side-card h2,#skandi-app-root .journey-card h2{font-family:Montserrat,sans-serif;color:var(--skandi-blue);font-size:18px;line-height:1.18;letter-spacing:-.025em;margin:0}
-#skandi-app-root .reading-now{padding:15px}
-#skandi-app-root .reading-edition{font-size:13px;color:var(--skandi-gold);font-weight:700;text-transform:uppercase;letter-spacing:.09em;margin-bottom:8px}
-#skandi-app-root .reading-now strong{display:block;color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:17px;line-height:1.25;margin-bottom:7px}
-#skandi-app-root .reading-now p{margin:0;color:var(--skandi-muted);font-size:13px;line-height:1.6}
-#skandi-app-root .reading-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:13px}
-#skandi-app-root .reading-actions .btn{min-height:37px;padding-inline:8px;font-size:13px}
-#skandi-app-root .reading-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
-#skandi-app-root .search-results{display:grid;gap:7px;padding:11px;max-height:350px;overflow:auto}
-#skandi-app-root .result{border:1px solid #e8e1d6;background:#fff;border-radius:12px;padding:10px;text-align:left;width:100%;transition:background .16s ease,border-color .16s ease}
-#skandi-app-root .result:hover{background:var(--skandi-ivory);border-color:#d6cdbf}
-#skandi-app-root .result strong{display:block;color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:13px;margin-bottom:4px}#skandi-app-root .result span{display:block;color:var(--skandi-muted);font-size:13px;line-height:1.5}
-#skandi-app-root .journey-card{padding:16px;background:linear-gradient(145deg,#07162c,#0b2751);color:#fff;border-color:rgba(212,175,55,.24)}
-#skandi-app-root .journey-card .side-kicker{color:var(--skandi-gold-soft)}
-#skandi-app-root .journey-card h2{color:#fff;font-size:17px}
-#skandi-app-root .journey-card span{display:block;color:rgba(255,255,255,.68);font-size:13px;line-height:1.55;margin-top:7px}
-#skandi-app-root .journey-card .btn{margin-top:13px}
-
-#skandi-app-root .below-reader{margin-top:28px}
-#skandi-app-root .section-heading{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:12px}
-#skandi-app-root .section-heading h2{font-family:Montserrat,sans-serif;font-size:26px;letter-spacing:-.045em;color:var(--skandi-blue);margin:0}
-#skandi-app-root .section-heading p{margin:0;color:var(--skandi-muted);font-size:13px}
-#skandi-app-root .wide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:13px}
-#skandi-app-root .issue,#skandi-app-root .travel-card{border:1px solid var(--skandi-line);background:#fff;border-radius:18px;padding:0;text-align:left;width:100%;overflow:hidden;box-shadow:0 11px 30px rgba(7,22,44,.06);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
-#skandi-app-root .issue:hover,#skandi-app-root .travel-card:hover{transform:translateY(-3px);box-shadow:0 20px 45px rgba(7,22,44,.10);border-color:#d4cabd}
-#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:150px;background:linear-gradient(145deg,#0b2751,#07162c);background-position:center;background-size:cover;position:relative}
-#skandi-app-root .issue-cover:after{content:"VOY";position:absolute;left:14px;bottom:12px;color:#fff;font-family:Montserrat,sans-serif;font-size:24px;font-weight:900;letter-spacing:.06em}
-#skandi-app-root .issue-body,#skandi-app-root .travel-body{padding:13px}
-#skandi-app-root .issue strong,#skandi-app-root .travel-card strong{display:block;color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:13px;line-height:1.35;margin-bottom:5px}#skandi-app-root .issue span,#skandi-app-root .travel-card span{display:block;color:var(--skandi-muted);font-size:13px;line-height:1.5}
-#skandi-app-root .pill-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:9px}#skandi-app-root .pill{display:inline-flex;border:1px solid #d7ebed;background:#effafb;color:#176d75;border-radius:999px;padding:4px 7px;font-size:13px;font-family:Montserrat,sans-serif;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-
-#skandi-app-root .reader-modal{position:fixed;inset:0;z-index:9999;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(3,10,24,.82);backdrop-filter:blur(10px)}
-#skandi-app-root .reader-modal.show{display:flex}
-#skandi-app-root .reader-modal-card{width:min(860px,100%);max-height:min(88vh,760px);overflow:auto;background:#fff;border:1px solid rgba(212,175,55,.45);border-radius:22px;box-shadow:0 28px 80px rgba(0,0,0,.46)}
-#skandi-app-root .reader-modal-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 15px;background:rgba(255,255,255,.97);border-bottom:1px solid var(--skandi-line);backdrop-filter:blur(8px)}
-#skandi-app-root .reader-modal-head strong{color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:15px}#skandi-app-root .reader-modal-close{width:36px;height:36px;border:1px solid var(--skandi-line);border-radius:50%;background:#fff;color:var(--skandi-blue);font-size:20px;line-height:1}
-#skandi-app-root .reader-modal-body{padding:17px;color:var(--skandi-ink);line-height:1.65}#skandi-app-root .reader-modal-body p{white-space:pre-wrap}#skandi-app-root .reader-modal-body img{display:block;width:100%;height:auto;border-radius:15px;margin-bottom:14px}#skandi-app-root .reader-video{position:relative;width:100%;aspect-ratio:16/9;border-radius:15px;overflow:hidden;background:var(--skandi-night)}#skandi-app-root .reader-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-
-#skandi-app-root .flip-stage:fullscreen{padding:24px;background:radial-gradient(circle at center,#1b3456 0%,#050a14 75%)}
-#skandi-app-root .flip-stage:fullscreen #flipBook{width:min(1540px,96vw);height:92vh}
-body.focus-reader #skandi-app-root .site-header,body.focus-reader #skandi-app-root .masthead,body.focus-reader #skandi-app-root .search-shell,body.focus-reader #skandi-app-root .reader-sidebar,body.focus-reader #skandi-app-root .below-reader,body.focus-reader #skandi-app-root #status{display:none!important}
-body.focus-reader #skandi-app-root .skandi-shell{background:var(--skandi-night)}
-body.focus-reader #skandi-app-root .content-shell{max-width:none;padding:0}
-body.focus-reader #skandi-app-root .reader-layout{display:block}
-body.focus-reader #skandi-app-root .reader-panel{border:0;border-radius:0;min-height:100vh}
-body.focus-reader #skandi-app-root .flip-stage{min-height:calc(100vh - 170px)}
-body.focus-reader #skandi-app-root .thumbnail-shell{display:none}
-
-@media(max-width:1150px){
-  #skandi-app-root .site-nav .nav-link:not(.primary){display:none}
-  #skandi-app-root .masthead{grid-template-columns:1fr 290px}
-  #skandi-app-root .reader-layout{grid-template-columns:1fr}
-  #skandi-app-root .reader-sidebar{position:static;grid-template-columns:repeat(3,1fr)}
-  #skandi-app-root .reader-sidebar .side-card:nth-child(2){grid-column:span 2}
-}
-@media(max-width:860px){
-  #skandi-app-root .site-header-inner{padding:0 16px}#skandi-app-root .brand-divider,#skandi-app-root .brand-section{display:none}#skandi-app-root .mobile-brand{display:block;font-family:Montserrat,sans-serif;font-size:13px;font-weight:800;letter-spacing:.14em}
-  #skandi-app-root .content-shell{padding:16px 14px 58px}
-  #skandi-app-root .masthead{grid-template-columns:1fr;min-height:auto;padding:24px;border-radius:21px}#skandi-app-root .masthead-logo{justify-self:start;width:min(290px,82%)}
-  #skandi-app-root .mag-toolbar{grid-template-columns:1fr 1fr}#skandi-app-root .mag-toolbar #query{grid-column:1/-1}#skandi-app-root .mag-toolbar .btn{grid-column:1/-1}
-  #skandi-app-root .reader-head{grid-template-columns:1fr}#skandi-app-root .reader-actions{justify-content:flex-start}
-  #skandi-app-root .flip-stage{min-height:590px;padding:12px}#skandi-app-root #flipBook,#skandi-app-root .reader-fallback{height:550px}
-  #skandi-app-root .reader-sidebar{grid-template-columns:1fr 1fr}#skandi-app-root .reader-sidebar .side-card:nth-child(2){grid-column:1/-1}
-  #skandi-app-root .page-nav{grid-template-columns:1fr}#skandi-app-root .page-status-group{justify-content:space-between}#skandi-app-root .page-jump{justify-content:flex-end}
-}
-@media(max-width:600px){
-  #skandi-app-root .site-header{height:60px}#skandi-app-root .site-header-inner{padding:0 12px}#skandi-app-root .skandi-brand img{height:27px}#skandi-app-root .site-nav .nav-link.primary{padding-inline:12px;font-size:13px}#skandi-app-root .mobile-brand{display:none}
-  #skandi-app-root .content-shell{padding:10px 8px 44px}#skandi-app-root .masthead{padding:20px 18px;border-radius:18px;margin-bottom:10px}#skandi-app-root .masthead h1{font-size:31px}#skandi-app-root .masthead p{font-size:13px}#skandi-app-root .masthead-logo{width:230px;padding:10px 12px}#skandi-app-root .masthead-meta{display:none}
-  #skandi-app-root .search-shell{border-radius:16px;padding:9px}#skandi-app-root .search-topline{display:none}#skandi-app-root .mag-toolbar{grid-template-columns:1fr}#skandi-app-root .mag-toolbar #query{grid-column:auto}#skandi-app-root .mag-toolbar .btn{grid-column:auto}
-  #skandi-app-root .reader-panel{border-radius:16px}#skandi-app-root .reader-head{padding:10px}#skandi-app-root .reader-title-block{align-items:flex-start}#skandi-app-root .reader-mark{width:34px;height:34px}#skandi-app-root .reader-head strong{font-size:14px}#skandi-app-root .reader-actions{display:grid;grid-template-columns:repeat(3,1fr);width:100%}#skandi-app-root .reader-actions .btn{font-size:0;min-height:38px;padding:0}#skandi-app-root .reader-actions .btn:before{font-size:15px;letter-spacing:0}#skandi-app-root .reader-actions #prevBtn:before{content:"←"}#skandi-app-root .reader-actions #nextBtn:before{content:"→"}#skandi-app-root .reader-actions #interactiveToggleBtn:before{content:"◎"}#skandi-app-root .reader-actions #focusModeBtn:before{content:"◱"}#skandi-app-root .reader-actions #shareBtn:before{content:"↗"}#skandi-app-root .reader-actions #fullscreenBtn:before{content:"⛶"}
-  #skandi-app-root .flip-stage{min-height:510px;padding:6px}#skandi-app-root #flipBook,#skandi-app-root .reader-fallback{height:490px}#skandi-app-root .stage-watermark{top:10px;left:10px}#skandi-app-root .stage-hint{display:none}
-  #skandi-app-root .thumbnail-shell{display:none}#skandi-app-root .page-nav{padding:9px}#skandi-app-root .page-scrubber{order:3}#skandi-app-root .page-status-group{gap:7px;flex-wrap:wrap}#skandi-app-root .interactive-count{white-space:normal}
-  #skandi-app-root .reader-sidebar{grid-template-columns:1fr}#skandi-app-root .reader-sidebar .side-card:nth-child(2){grid-column:auto}
-  #skandi-app-root .section-heading{align-items:start;flex-direction:column;gap:4px}#skandi-app-root .wide-grid{grid-template-columns:1fr 1fr}#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:120px}#skandi-app-root .issue-body,#skandi-app-root .travel-body{padding:10px}
-}
-@media(max-width:420px){#skandi-app-root .wide-grid{grid-template-columns:1fr}#skandi-app-root .reading-actions{grid-template-columns:1fr 1fr}}
-
-
-
-/* ==========================================================================\n   SKANDI embedded magazine presentation\n   The parent SKANDI site owns global navigation; this module starts with content.\n   ========================================================================== */
-#skandi-app-root{
-  --skandi-navy:#022e64;
-  --skandi-navy-soft:#0a417f;
-  --skandi-aqua:#5fc7cf;
-  --skandi-cream:#fffbea;
-  --skandi-bg:#f7f9fc;
-  --skandi-text:#102033;
-  --skandi-muted:#5b6b7e;
-  --skandi-line:rgba(2,46,100,.14);
-  --skandi-shadow:0 18px 48px rgba(2,46,100,.13);
-}
-#skandi-app-root,#skandi-app-root{background:var(--skandi-bg);color:var(--skandi-text);font-family:"Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-#skandi-app-root{min-height:100vh}
-#skandi-app-root .skandi-shell{min-height:100vh;background:var(--skandi-bg)}
-#skandi-app-root .content-shell{max-width:1320px;margin:0 auto;padding:0 30px 80px}
-
-#skandi-app-root .voy-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end;padding:54px 0 30px}
-#skandi-app-root .voy-intro-copy{max-width:800px}
-#skandi-app-root .voy-master-slogan{display:block;margin-top:10px;color:var(--skandi-navy);font-size:13px;font-weight:700;letter-spacing:.06em}#skandi-app-root .voy-eyebrow{display:inline-flex;align-items:center;gap:10px;margin-bottom:13px;color:var(--skandi-navy);font-size:13px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
-#skandi-app-root .voy-eyebrow:before{content:"";width:38px;height:1px;background:var(--skandi-aqua)}
-#skandi-app-root .voy-intro h1{margin:0 0 13px;color:var(--skandi-navy);font-size:max(13px, clamp(32px,4.2vw,48px));line-height:1.07;letter-spacing:-.035em;font-weight:800}
-#skandi-app-root .voy-intro p{max-width:760px;margin:0;color:#34465a;font-size:15px;line-height:1.7}
-#skandi-app-root .voy-intro-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
-
-#skandi-app-root .btn{min-height:42px;border-radius:12px;padding:0 16px;font-size:13px;letter-spacing:.07em;box-shadow:none}
-#skandi-app-root .btn:hover{transform:none;filter:brightness(.98)}
-#skandi-app-root .btn.navy{background:linear-gradient(180deg,var(--skandi-navy-soft),var(--skandi-navy));color:#fff}
-#skandi-app-root .btn.teal{background:var(--skandi-aqua);color:var(--skandi-navy)}
-#skandi-app-root .btn.gold{background:var(--skandi-cream);border:1px solid var(--skandi-line);color:var(--skandi-navy)}
-#skandi-app-root .btn.light,#skandi-app-root .btn.outline{background:#fff;color:var(--skandi-navy);border:1px solid var(--skandi-line)}
-#skandi-app-root .btn.ghost{background:#fff;color:var(--skandi-navy);border:1px solid var(--skandi-line)}
-
-#skandi-app-root .status{border-color:var(--skandi-line);border-radius:16px;box-shadow:none;margin-bottom:14px}
-#skandi-app-root .search-shell{background:#fff;border:1px solid var(--skandi-line);border-radius:20px;box-shadow:0 10px 28px rgba(2,46,100,.08);padding:15px;margin-bottom:18px}
-#skandi-app-root .search-topline{padding:1px 2px 12px}
-#skandi-app-root .search-label{color:var(--skandi-navy);font-size:13px}
-#skandi-app-root .search-help{color:var(--skandi-muted)}
-#skandi-app-root .mag-toolbar{grid-template-columns:minmax(230px,1.55fr) repeat(4,minmax(125px,.65fr)) auto;gap:9px}
-#skandi-app-root .mag-toolbar input,#skandi-app-root .mag-toolbar select{height:44px;border:1px solid var(--skandi-line);border-radius:12px;background:#fff;color:var(--skandi-text);font-family:inherit}
-#skandi-app-root .mag-toolbar input:focus,#skandi-app-root .mag-toolbar select:focus{border-color:var(--skandi-aqua);box-shadow:0 0 0 3px rgba(95,199,207,.16)}
-
-#skandi-app-root .reader-layout{grid-template-columns:minmax(0,1fr) 305px;gap:18px}
-#skandi-app-root .reader-panel,#skandi-app-root .side-card,#skandi-app-root .journey-card{border:1px solid var(--skandi-line);box-shadow:var(--skandi-shadow)}
-#skandi-app-root .reader-panel{border-radius:22px;background:#fff}
-#skandi-app-root .reader-head{padding:14px 15px;background:#fff;border-bottom:1px solid var(--skandi-line)}
-#skandi-app-root .reader-mark{width:40px;height:40px;border-radius:12px;background:#eaf8fa;color:var(--skandi-navy);border:1px solid rgba(95,199,207,.38)}
-#skandi-app-root .reader-head strong{color:var(--skandi-navy);font-size:17px}
-#skandi-app-root .reader-head span{color:var(--skandi-muted)}
-#skandi-app-root .reader-actions .btn{min-height:37px;border-radius:10px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:700;padding-inline:11px}
-#skandi-app-root .reader-actions .btn.navy{background:var(--skandi-navy)}
-
-#skandi-app-root .flip-stage{min-height:690px;padding:24px;background:radial-gradient(circle at 50% 35%,#ffffff 0%,#f4f8fb 42%,#e6eef4 100%)}
-#skandi-app-root .flip-stage:before{display:none}
-#skandi-app-root #flipBook{height:640px}
-#skandi-app-root .page{box-shadow:0 15px 42px rgba(2,46,100,.24)}
-#skandi-app-root .stage-watermark{top:17px;left:19px;color:rgba(2,46,100,.55);font-size:13px}
-#skandi-app-root .stage-watermark:before{background:var(--skandi-aqua)}
-#skandi-app-root .stage-hint{right:15px;bottom:14px;padding:7px 10px;border:1px solid rgba(2,46,100,.10);border-radius:999px;background:rgba(255,255,255,.88);color:var(--skandi-muted);box-shadow:0 8px 20px rgba(2,46,100,.08)}
-#skandi-app-root .reader-placeholder{color:var(--skandi-navy)}
-#skandi-app-root .placeholder-monogram{background:#fff;border-color:rgba(2,46,100,.20);color:var(--skandi-navy);box-shadow:0 12px 30px rgba(2,46,100,.10)}
-#skandi-app-root .reader-placeholder p{color:var(--skandi-muted)}
-
-#skandi-app-root .reader-footer{border-top:1px solid var(--skandi-line)}
-#skandi-app-root .page-count{color:var(--skandi-navy)!important}
-#skandi-app-root .interactive-count:before{background:var(--skandi-aqua)}
-#skandi-app-root .page-scrubber input[type="range"]{accent-color:var(--skandi-navy)}
-#skandi-app-root .thumbnail-shell{background:#f7f9fc;border-top:1px solid var(--skandi-line)}
-#skandi-app-root .page-thumb{border-color:var(--skandi-line);border-radius:8px}
-#skandi-app-root .page-thumb.active{border-color:var(--skandi-aqua);box-shadow:0 0 0 2px rgba(95,199,207,.20)}
-
-#skandi-app-root .reader-sidebar{top:20px;gap:14px}
-#skandi-app-root .side-card,#skandi-app-root .journey-card{border-radius:20px;background:#fff;overflow:hidden}
-#skandi-app-root .side-card-head{border-bottom:1px solid var(--skandi-line);padding:16px 16px 11px}
-#skandi-app-root .side-kicker{color:var(--skandi-navy-soft);font-size:13px}
-#skandi-app-root .side-card h2,#skandi-app-root .journey-card h2{color:var(--skandi-navy);font-size:18px}
-#skandi-app-root .reading-now{padding:16px}
-#skandi-app-root .reading-edition{color:var(--skandi-navy-soft)}
-#skandi-app-root .reading-now strong{color:var(--skandi-navy)}
-#skandi-app-root .reading-now p,#skandi-app-root .journey-card span{color:var(--skandi-muted)}
-#skandi-app-root .result{border-color:var(--skandi-line);border-radius:14px}
-#skandi-app-root .result:hover{background:#f7fbff;border-color:rgba(95,199,207,.55)}
-#skandi-app-root .result strong{color:var(--skandi-navy)}
-#skandi-app-root .journey-card{padding:17px;color:var(--skandi-text);border-color:var(--skandi-line)}
-#skandi-app-root .journey-card:nth-of-type(3){background:#eef9fa}
-#skandi-app-root .journey-card:nth-of-type(4){background:var(--skandi-cream)}
-#skandi-app-root .journey-card .side-kicker{color:var(--skandi-navy-soft)}
-#skandi-app-root .journey-card h2{color:var(--skandi-navy)}
-#skandi-app-root .journey-card .btn{margin-top:14px}
-
-#skandi-app-root .below-reader{margin-top:36px}
-#skandi-app-root .section-heading{align-items:end;margin-bottom:14px}
-#skandi-app-root .section-heading h2{color:var(--skandi-navy);font-size:27px}
-#skandi-app-root .section-heading p{color:var(--skandi-muted);font-size:13px}
-#skandi-app-root .eyebrow{color:var(--skandi-navy-soft)!important}
-#skandi-app-root .wide-grid{gap:16px}
-#skandi-app-root .issue,#skandi-app-root .travel-card{border-color:var(--skandi-line);border-radius:19px;box-shadow:0 9px 24px rgba(2,46,100,.07)}
-#skandi-app-root .issue:hover,#skandi-app-root .travel-card:hover{transform:translateY(-2px);box-shadow:0 16px 34px rgba(2,46,100,.12);border-color:rgba(95,199,207,.55)}
-#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:165px;background:linear-gradient(135deg,#e8f1ff,#f7fbff)}
-#skandi-app-root .issue-cover:after{color:var(--skandi-navy)}
-#skandi-app-root .issue strong,#skandi-app-root .travel-card strong{color:var(--skandi-navy);font-size:14px}
-#skandi-app-root .pill{background:var(--skandi-cream);border-color:rgba(2,46,100,.10);color:var(--skandi-navy)}
-
-#skandi-app-root .reader-modal{background:rgba(2,20,45,.68)}
-#skandi-app-root .reader-modal-card{border-color:var(--skandi-line);border-radius:20px}
-#skandi-app-root .flip-stage:fullscreen{background:radial-gradient(circle at center,#fff 0%,#e8eff5 100%)}
-body.focus-reader #skandi-app-root .voy-intro,body.focus-reader #skandi-app-root .search-shell,body.focus-reader #skandi-app-root .reader-sidebar,body.focus-reader #skandi-app-root .below-reader,body.focus-reader #skandi-app-root #status{display:none!important}
-body.focus-reader #skandi-app-root .skandi-shell{background:#e8eff5}
-
-@media(max-width:1100px){
-  #skandi-app-root .voy-intro{grid-template-columns:1fr;gap:20px;padding-top:42px}
-  #skandi-app-root .voy-intro-actions{justify-content:flex-start}
-  #skandi-app-root .reader-layout{grid-template-columns:1fr}
-  #skandi-app-root .reader-sidebar{position:static;grid-template-columns:repeat(3,1fr)}
-  #skandi-app-root .reader-sidebar .side-card:nth-child(2){grid-column:span 2}
-}
-@media(max-width:860px){
-  #skandi-app-root .content-shell{padding:0 18px 58px}
-  #skandi-app-root .voy-intro{padding:38px 0 24px}
-  #skandi-app-root .voy-intro h1{font-size:36px}
-  #skandi-app-root .mag-toolbar{grid-template-columns:1fr 1fr}
-  #skandi-app-root .mag-toolbar #query{grid-column:1/-1}
-  #skandi-app-root .mag-toolbar .btn{grid-column:1/-1}
-  #skandi-app-root .flip-stage{min-height:590px;padding:13px}
-  #skandi-app-root #flipBook,#skandi-app-root .reader-fallback{height:550px}
-}
-@media(max-width:600px){
-  #skandi-app-root .content-shell{padding:0 10px 46px}
-  #skandi-app-root .voy-intro{padding:29px 6px 20px}
-  #skandi-app-root .voy-intro h1{font-size:30px}
-  #skandi-app-root .voy-intro p{font-size:13px}
-  #skandi-app-root .voy-intro-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
-  #skandi-app-root .voy-intro-actions .btn{width:100%}
-  #skandi-app-root .search-shell{border-radius:16px;padding:10px}
-  #skandi-app-root .search-topline{display:none}
-  #skandi-app-root .mag-toolbar{grid-template-columns:1fr}
-  #skandi-app-root .mag-toolbar #query,#skandi-app-root .mag-toolbar .btn{grid-column:auto}
-  #skandi-app-root .reader-panel{border-radius:17px}
-  #skandi-app-root .reader-head{padding:11px}
-  #skandi-app-root .reader-title-block{align-items:flex-start}
-  #skandi-app-root .reader-mark{width:36px;height:36px}
-  #skandi-app-root .reader-actions{display:grid;grid-template-columns:repeat(3,1fr);width:100%}
-  #skandi-app-root .reader-actions .btn{width:100%;padding-inline:5px;font-size:13px}
-  #skandi-app-root .flip-stage{min-height:500px;padding:8px}
-  #skandi-app-root #flipBook,#skandi-app-root .reader-fallback{height:475px}
-  #skandi-app-root .stage-watermark{top:9px;left:11px}
-  #skandi-app-root .stage-hint{display:none}
-  #skandi-app-root .reader-sidebar{grid-template-columns:1fr}
-  #skandi-app-root .reader-sidebar .side-card:nth-child(2){grid-column:auto}
-  #skandi-app-root .page-nav{padding:9px}
-  #skandi-app-root .thumbnail-shell{padding-inline:7px}
-}
-
-/* Structured pages published by Magazine Manager. */
-#skandi-app-root .structured-page .voyp{position:relative;width:100%;height:100%;overflow:hidden;background:var(--p-bg,#fff);color:var(--p-text,#103154);font-family:var(--p-body,Inter),Arial,sans-serif;background-size:cover;background-position:center;pointer-events:auto}
-#skandi-app-root .voyp h1,#skandi-app-root .voyp h2,#skandi-app-root .voyp h3{font-family:var(--p-heading,Montserrat),Georgia,serif}#skandi-app-root .voyp p{margin:0;line-height:1.5}#skandi-app-root .voyp small{display:block;color:var(--p-accent,#4dcad6);font-size:13px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}#skandi-app-root .voyp h1{margin:7px 0 11px;font-size:42px;line-height:.94;letter-spacing:-.045em}#skandi-app-root .voyp h3{margin:5px 0;font-size:15px;line-height:1.1}#skandi-app-root .voyp-credit{position:absolute;right:15px;bottom:10px;z-index:5;color:rgba(255,255,255,.78);font-size:13px;text-transform:uppercase}#skandi-app-root .voyp-footer{position:absolute;right:0;bottom:0;left:0;display:flex;justify-content:space-between;padding:9px 22px;border-top:1px solid rgba(16,49,84,.18);background:var(--p-bg,#fff);color:rgba(16,49,84,.64);font-size:13px;letter-spacing:.08em;text-transform:uppercase}#skandi-app-root .voyp-heading{padding:34px 34px 14px}#skandi-app-root .voyp-heading h1{max-width:390px}#skandi-app-root .voyp-heading p{max-width:370px;color:color-mix(in srgb,var(--p-text,#103154) 74%,transparent);font-size:13px}#skandi-app-root .voyp-paper{padding-bottom:42px}
-#skandi-app-root .voyp-cover:before,#skandi-app-root .voyp-opener:before,#skandi-app-root .voyp-night:before,#skandi-app-root .voyp-back:before{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,19,43,.08),rgba(2,19,43,.88));content:""}#skandi-app-root .voyp-cover>*,#skandi-app-root .voyp-opener>*,#skandi-app-root .voyp-night>*,#skandi-app-root .voyp-back>*{position:relative}#skandi-app-root .voyp-cover-top{display:flex;align-items:flex-end;justify-content:space-between;padding:28px 31px;color:#fff}#skandi-app-root .voyp-cover-top b{font-size:58px;line-height:.8;letter-spacing:-.08em}#skandi-app-root .voyp-cover-top span{font-size:13px;font-weight:900;letter-spacing:.24em}#skandi-app-root .voyp-cover-copy{position:absolute;right:31px;bottom:35px;left:31px;color:#fff}#skandi-app-root .voyp-cover-copy h1{max-width:390px;font-size:49px}#skandi-app-root .voyp-cover-copy p{max-width:350px;font-size:13px}#skandi-app-root .voyp-cover-lines{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px}#skandi-app-root .voyp-cover-lines span{padding:5px 8px;border:1px solid rgba(255,255,255,.42);font-size:13px;text-transform:uppercase}#skandi-app-root .voyp-cover-copy em{font-size:13px;letter-spacing:.12em;text-transform:uppercase}
-#skandi-app-root .voyp-contents{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:5px 34px 20px;background:rgba(16,49,84,.16)}#skandi-app-root .voyp-contents>div{display:flex;gap:10px;min-height:61px;padding:11px;background:var(--p-bg,#fff)}#skandi-app-root .voyp-contents>div>b{color:var(--p-accent);font-size:21px}#skandi-app-root .voyp-contents span{display:flex;flex-direction:column}#skandi-app-root .voyp-contents strong{font-family:var(--p-heading);font-size:14px}#skandi-app-root .voyp-contents em{margin-top:3px;color:rgba(16,49,84,.58);font-size:13px}#skandi-app-root .voyp-note{margin:0 34px;padding:16px;border-left:3px solid var(--p-accent);background:color-mix(in srgb,var(--p-accent) 10%,var(--p-bg));font-family:var(--p-heading);font-size:14px;line-height:1.45}
-#skandi-app-root .voyp-split{display:grid;grid-template-columns:.85fr 1.15fr}#skandi-app-root .voyp-split-img,#skandi-app-root .voyp-feature-img{background:#dbe5ef center/cover no-repeat}#skandi-app-root .voyp-split-copy{padding:47px 31px}#skandi-app-root .voyp-split-copy h1{font-size:43px}#skandi-app-root .voyp-lead{margin-bottom:16px!important;font-family:var(--p-heading);font-size:14px;font-weight:700}#skandi-app-root .voyp-columns{column-count:2;column-gap:16px;font-size:13px;line-height:1.62}#skandi-app-root .voyp-rule{display:block;width:68px;height:3px;margin-top:20px;background:var(--p-accent)}
-#skandi-app-root .voyp-card-grid,#skandi-app-root .voyp-destination-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:5px 34px}#skandi-app-root .voyp-card{min-height:130px;padding:14px;border:1px solid rgba(16,49,84,.16);background:color-mix(in srgb,var(--p-bg) 94%,#fff)}#skandi-app-root .voyp-card-img{height:74px;margin:-14px -14px 10px;background:#dbe5ef center/cover}#skandi-app-root .voyp-card p{color:color-mix(in srgb,var(--p-text) 65%,transparent);font-size:13px}#skandi-app-root .voyp-price{display:block;margin-top:11px;color:var(--p-accent);font-size:15px}#skandi-app-root .voyp-cta{display:inline-block;margin-top:8px;padding:5px 8px;border:0;background:var(--p-text);color:var(--p-bg);font-size:13px;text-transform:uppercase}#skandi-app-root .voyp-offers .voyp-card{min-height:175px}#skandi-app-root .voyp-smallprint,#skandi-app-root .voyp-wide-copy{margin:16px 34px!important;color:color-mix(in srgb,var(--p-text) 70%,transparent);font-size:13px;line-height:1.55}
-#skandi-app-root .voyp-opener{display:flex;align-items:flex-end;padding:41px;color:#fff}#skandi-app-root .voyp-opener>div{max-width:380px}#skandi-app-root .voyp-opener h1{font-size:55px}#skandi-app-root .voyp-opener p{font-size:14px}#skandi-app-root .voyp-opener span{display:inline-block;margin-top:17px;padding-top:8px;border-top:2px solid var(--p-accent);font-size:13px;text-transform:uppercase}#skandi-app-root .voyp-feature{display:grid;grid-template-rows:260px 1fr}#skandi-app-root .voyp-feature article{padding:27px 34px}#skandi-app-root .voyp-feature h1{font-size:38px}#skandi-app-root .voyp-destination-grid .voyp-card{min-height:170px;background:linear-gradient(160deg,color-mix(in srgb,var(--p-accent) 12%,var(--p-bg)),var(--p-bg))}
-#skandi-app-root .voyp-night{padding:34px;color:#fff}#skandi-app-root .voyp-night-card{position:absolute;right:28px;bottom:47px;left:28px;padding:25px;border:1px solid rgba(255,255,255,.35);background:rgba(3,14,31,.76)}#skandi-app-root .voyp-night-card h1{font-size:46px}#skandi-app-root .voyp-night-card p{font-size:13px}#skandi-app-root .voyp-night-card>div{margin-top:14px;column-count:2;column-gap:18px;font-size:13px;line-height:1.55}#skandi-app-root .voyp-night .voyp-footer{background:rgba(3,14,31,.86);color:#fff;border-color:rgba(255,255,255,.25)}
-#skandi-app-root .voyp-experience-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:6px 34px}#skandi-app-root .voyp-experience-grid .voyp-card{min-height:212px}#skandi-app-root .voyp-experience-grid .voyp-card:nth-child(2){margin-top:20px}#skandi-app-root .voyp-tips{padding-bottom:42px}#skandi-app-root .voyp-tip-list{width:56%;padding:5px 0 0 34px}#skandi-app-root .voyp-tip-list article{display:flex;gap:11px;padding:12px 0;border-bottom:1px solid rgba(16,49,84,.18)}#skandi-app-root .voyp-tip-list article>b{color:var(--p-accent);font-size:23px}#skandi-app-root .voyp-tip-list h3{margin:0 0 3px}#skandi-app-root .voyp-tip-list p{font-size:13px}#skandi-app-root .voyp-tips>aside{position:absolute;right:0;bottom:42px;width:38%;height:371px;background:#dbe5ef center/cover}
-#skandi-app-root .voyp-guide-list{margin:5px 34px;border-top:1px solid rgba(16,49,84,.18)}#skandi-app-root .voyp-guide-list article{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 0;border-bottom:1px solid rgba(16,49,84,.18)}#skandi-app-root .voyp-guide-list article p{font-size:13px}#skandi-app-root .voyp-guide-list article>span{flex:0 0 auto;padding:6px 9px;background:var(--p-accent);color:#fff;font-size:13px;text-transform:uppercase}#skandi-app-root .voyp-onboard{display:grid;grid-template-rows:253px 1fr;padding-bottom:42px}#skandi-app-root .voyp-onboard>article{padding:24px 34px}#skandi-app-root .voyp-onboard h1{font-size:36px}#skandi-app-root .voyp-service-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:14px}#skandi-app-root .voyp-service-grid .voyp-card{min-height:126px;padding:10px}#skandi-app-root .voyp-service-grid .voyp-card h3{font-size:13px}
-#skandi-app-root .voyp-map{padding-bottom:42px}#skandi-app-root .voyp-map-art{position:relative;height:292px;margin:0 34px;border:1px solid rgba(16,49,84,.18);background:radial-gradient(circle at 20% 35%,color-mix(in srgb,var(--p-accent) 18%,transparent),transparent 20%),linear-gradient(145deg,#eaf2f7,#f9fbfd)}#skandi-app-root .voyp-map .dot{position:absolute;z-index:3;display:grid;width:42px;height:42px;place-items:center;border:3px solid #fff;border-radius:50%;background:var(--p-text);color:#fff;font-size:13px;font-weight:900}#skandi-app-root .voyp-map .nyc{left:12%;top:38%}#skandi-app-root .voyp-map .cph{left:48%;top:18%}#skandi-app-root .voyp-map .ath{left:66%;top:50%}#skandi-app-root .voyp-map .isl{right:7%;bottom:12%;width:53px;height:53px;background:var(--p-accent)}#skandi-app-root .voyp-map .route{position:absolute;height:2px;transform-origin:left;background:var(--p-accent)}#skandi-app-root .voyp-map .r1{left:19%;top:45%;width:169px;transform:rotate(-19deg)}#skandi-app-root .voyp-map .r2{left:54%;top:28%;width:101px;transform:rotate(32deg)}#skandi-app-root .voyp-map .r3{left:71%;top:59%;width:79px;transform:rotate(19deg)}#skandi-app-root .voyp-route-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:11px 34px}#skandi-app-root .voyp-route-list div{display:flex;flex-direction:column;padding:8px;border-left:2px solid var(--p-accent);background:color-mix(in srgb,var(--p-accent) 8%,var(--p-bg));font-size:13px}#skandi-app-root .voyp-route-list span{margin-top:2px;color:rgba(16,49,84,.64)}
-#skandi-app-root .voyp-signature{padding-bottom:42px}#skandi-app-root .voyp-signature-hero{position:relative;height:371px;padding:32px;color:#fff;background:#173747 center/cover}#skandi-app-root .voyp-signature-hero:before{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,19,43,.16),rgba(2,19,43,.72));content:""}#skandi-app-root .voyp-signature-hero>*{position:relative}#skandi-app-root .voyp-signature-hero h1{max-width:370px;font-size:43px}#skandi-app-root .voyp-signature-hero p{max-width:340px;font-size:13px}#skandi-app-root .voyp-signature-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:14px 34px}#skandi-app-root .voyp-signature-cards .voyp-card{min-height:135px}#skandi-app-root .voyp-back{display:grid;place-items:center;padding:45px;text-align:center;color:#fff}#skandi-app-root .voyp-back>div{z-index:2;max-width:370px}#skandi-app-root .voyp-back h1{font-size:52px}#skandi-app-root .voyp-back p{font-size:14px}#skandi-app-root .voyp-back-cta{display:inline-block;margin:20px 0 12px;padding:9px 17px;border:0;background:var(--p-accent);color:#07162c;font-size:13px;font-weight:900;text-transform:uppercase}#skandi-app-root .voyp-back em{display:block;font-size:13px;letter-spacing:.12em}
-#skandi-app-root .structured-page-thumb{height:82px}#skandi-app-root .structured-thumb-view{display:flex;height:100%;flex-direction:column;justify-content:flex-end;padding:5px;background:linear-gradient(145deg,#eaf3f9,#fff);overflow:hidden;text-align:left}#skandi-app-root .structured-thumb-view small{color:var(--skandi-teal-deep);font-size:13px;font-weight:900;text-transform:uppercase}#skandi-app-root .structured-thumb-view strong{margin-top:2px;color:var(--skandi-blue);font-family:Montserrat,sans-serif;font-size:13px;line-height:1.05}#skandi-app-root .structured-static{display:flex!important;gap:16px;overflow-x:auto}#skandi-app-root .structured-static>.page{flex:0 0 min(460px,90vw);height:650px}
-
-
-/* V12 VOY READER 2026.10.13 — immersive travel-magazine reader */
-#skandi-app-root{--voy-ink:#07162c;--voy-navy:#022e64;--voy-aqua:#5fc7cf;--voy-gold:#c6a56a;--voy-paper:#fffdf8;--voy-sand:#f2ede5;--voy-line:#ddd7cc}
-#skandi-app-root .skandi-shell{background:linear-gradient(180deg,#07162c 0 390px,#f5f2ed 390px 100%)}
-#skandi-app-root .site-header{display:none!important}#skandi-app-root .content-shell{max-width:1440px;padding:24px 28px 90px}#skandi-app-root .masthead{min-height:310px;border-radius:12px;padding:46px 50px;margin-bottom:24px;grid-template-columns:minmax(0,1.35fr) minmax(260px,.55fr);background:radial-gradient(circle at 80% 18%,rgba(198,165,106,.20),transparent 28%),linear-gradient(120deg,#07162c 0%,#0a2c55 65%,#0f4772 100%)}#skandi-app-root .masthead h1{font-family:"Cormorant Garamond",Georgia,serif;font-size:max(13px, clamp(56px,7vw,94px));font-weight:600;letter-spacing:-.035em}#skandi-app-root .masthead p{font-size:15px;max-width:720px}#skandi-app-root .masthead-logo{background:rgba(255,253,248,.96);border-radius:6px;border-color:rgba(198,165,106,.42)}#skandi-app-root .masthead-meta{display:none}
-#skandi-app-root .search-shell{border-radius:7px;padding:10px 12px;box-shadow:0 12px 36px rgba(7,22,44,.07)}#skandi-app-root .search-topline{padding-bottom:8px}#skandi-app-root .mag-toolbar{grid-template-columns:minmax(260px,1.5fr) repeat(3,minmax(125px,.55fr)) auto}#skandi-app-root .mag-toolbar select:nth-of-type(4){display:none}
-#skandi-app-root .reader-layout{grid-template-columns:minmax(0,1fr) 290px;gap:18px}#skandi-app-root .reader-panel{border-radius:8px;border-color:var(--voy-line);box-shadow:0 20px 56px rgba(7,22,44,.10)}#skandi-app-root .reader-head{padding:12px 14px}#skandi-app-root .reader-mark{border-radius:50%;background:#07162c;color:var(--voy-gold)}#skandi-app-root .reader-head strong{font-family:"Cormorant Garamond",Georgia,serif;font-size:22px;font-weight:700}#skandi-app-root .reader-actions .btn{border-radius:4px;letter-spacing:.07em}#skandi-app-root .flip-stage{min-height:760px;padding:30px;background:radial-gradient(circle at 50% 36%,#fff 0%,#f7f4ee 48%,#e9e4dc 100%)}#skandi-app-root #flipBook{height:700px;max-width:1180px}#skandi-app-root .reader-fallback{height:700px}#skandi-app-root .stage-watermark{color:#42566d}#skandi-app-root .stage-watermark:before{background:var(--voy-gold)}#skandi-app-root .stage-hint{color:#596b7d}
-#skandi-app-root .reader-footer{border-color:var(--voy-line)}#skandi-app-root .thumbnail-shell{background:#f5f0e8}#skandi-app-root .page-thumb{border-radius:3px}#skandi-app-root .reader-sidebar{top:24px;gap:12px}#skandi-app-root .side-card,#skandi-app-root .journey-card{border-radius:7px;box-shadow:0 12px 34px rgba(7,22,44,.06)}#skandi-app-root .side-card h2,#skandi-app-root .journey-card h2{font-family:"Cormorant Garamond",Georgia,serif;font-size:23px}#skandi-app-root .journey-card{background:linear-gradient(145deg,#07162c,#0a3766);border-color:rgba(198,165,106,.30)}
-#skandi-app-root .section-heading{margin-bottom:18px;border-top:1px solid #d9d1c5;padding-top:24px}#skandi-app-root .section-heading h2{font-family:"Cormorant Garamond",Georgia,serif;font-size:36px}#skandi-app-root .wide-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}#skandi-app-root .issue,#skandi-app-root .travel-card{border-radius:5px;box-shadow:none}#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:185px}#skandi-app-root .issue strong,#skandi-app-root .travel-card strong{font-family:"Cormorant Garamond",Georgia,serif;font-size:19px}#skandi-app-root .pill{border-radius:3px;background:#edf7f7}
-body.focus-reader #skandi-app-root .flip-stage{min-height:calc(100vh - 126px)}body.focus-reader #skandi-app-root #flipBook{height:calc(100vh - 145px)}
-@media(max-width:1100px){#skandi-app-root .reader-layout{grid-template-columns:1fr}#skandi-app-root .reader-sidebar{display:grid;grid-template-columns:repeat(3,1fr);position:static}#skandi-app-root .wide-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){#skandi-app-root .content-shell{padding:12px 10px 54px}#skandi-app-root .masthead{grid-template-columns:1fr;padding:28px 24px;min-height:auto}#skandi-app-root .masthead h1{font-size:54px}#skandi-app-root .masthead-logo{width:230px}#skandi-app-root .mag-toolbar{grid-template-columns:1fr 1fr}#skandi-app-root .mag-toolbar #query{grid-column:1/-1}#skandi-app-root .reader-head{grid-template-columns:1fr}#skandi-app-root .flip-stage{min-height:610px;padding:8px}#skandi-app-root #flipBook,#skandi-app-root .reader-fallback{height:590px}#skandi-app-root .reader-sidebar{grid-template-columns:1fr}#skandi-app-root .wide-grid{grid-template-columns:1fr 1fr}}
-@media(max-width:480px){#skandi-app-root .masthead{padding:24px 18px}#skandi-app-root .masthead h1{font-size:46px}#skandi-app-root .mag-toolbar{grid-template-columns:1fr}#skandi-app-root .mag-toolbar #query{grid-column:auto}#skandi-app-root .flip-stage{min-height:520px}#skandi-app-root #flipBook,#skandi-app-root .reader-fallback{height:500px}#skandi-app-root .wide-grid{grid-template-columns:1fr}#skandi-app-root .reader-actions{grid-template-columns:repeat(3,1fr)}}
-
-
-
-#skandi-app-root .voyp-partner-logos{height:46px;display:flex;align-items:center;justify-content:flex-start;gap:10px;margin-bottom:8px;overflow:hidden}
-#skandi-app-root .voyp-partner-logos img{display:block;max-width:78%;max-height:100%;width:auto;height:auto;object-fit:contain;object-position:left center}
-#skandi-app-root .voyp-partner-logos.dual img{max-width:44%;max-height:86%}
-#skandi-app-root .voyp-partner-logo-fallback{min-height:40px;display:flex;align-items:center;color:var(--p-text);font-size:13px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
-#skandi-app-root .voyp-airline-directory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:2px 34px 44px}
-#skandi-app-root .voyp-airline-directory-card{min-height:112px;border:1px solid rgba(16,49,84,.16);padding:10px;background:#fff;overflow:hidden}
-#skandi-app-root .voyp-airline-directory-card h3{font-size:13px;margin:2px 0 4px;color:var(--p-text)}
-#skandi-app-root .voyp-airline-directory-card p{font-size:13px;color:rgba(16,49,84,.68)}
-#skandi-app-root .voyp-airline-profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:2px 34px 44px}
-#skandi-app-root .voyp-airline-profile-card{display:flex;flex-direction:column;min-height:440px;border:1px solid rgba(16,49,84,.16);background:#fff;overflow:hidden}
-#skandi-app-root .voyp-airline-profile-card>header{padding:13px;border-bottom:1px solid rgba(16,49,84,.14)}
-#skandi-app-root .voyp-airline-profile-card>header h3{font-size:19px;color:var(--p-text)}
-#skandi-app-root .voyp-airline-profile-card>header p{font-size:13px;color:rgba(16,49,84,.67)}
-#skandi-app-root .voyp-airline-facts{display:grid;grid-template-columns:1fr 1fr}
-#skandi-app-root .voyp-airline-facts>div{min-height:55px;padding:8px;border-right:1px solid rgba(16,49,84,.12);border-bottom:1px solid rgba(16,49,84,.12)}
-#skandi-app-root .voyp-airline-facts>div:nth-child(2n){border-right:0}
-#skandi-app-root .voyp-airline-facts b,#skandi-app-root .voyp-profile-tip b,#skandi-app-root .voyp-profile-booking b{display:block;margin-bottom:3px;color:var(--p-text);font-size:13px;text-transform:uppercase;letter-spacing:.08em}
-#skandi-app-root .voyp-airline-facts span,#skandi-app-root .voyp-profile-tip span,#skandi-app-root .voyp-profile-booking span{font-size:13px;line-height:1.35;color:rgba(16,49,84,.67)}
-#skandi-app-root .voyp-profile-tip{margin-top:auto;padding:9px 11px;background:var(--p-text)}
-#skandi-app-root .voyp-profile-tip b{color:var(--p-accent)}#skandi-app-root .voyp-profile-tip span{color:#fff}
-#skandi-app-root .voyp-profile-booking{padding:8px 11px;background:#f4f7fa}
-#skandi-app-root .voyp-airport-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:8px;padding:2px 34px 44px}
-#skandi-app-root .voyp-airport-card{display:grid;grid-template-columns:58px 1fr;gap:10px;min-height:122px;padding:9px;border:1px solid rgba(16,49,84,.16);background:#fff}
-#skandi-app-root .voyp-airport-code{display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--p-text);color:#fff}
-#skandi-app-root .voyp-airport-code strong{font-size:18px}#skandi-app-root .voyp-airport-code span{margin-top:4px;color:var(--p-accent);font-size:13px;text-transform:uppercase;text-align:center}
-#skandi-app-root .voyp-airport-content .voyp-partner-logos{height:29px;margin:0 0 4px}#skandi-app-root .voyp-airport-content h3{font-size:13px;margin:2px 0}#skandi-app-root .voyp-airport-content>small{font-size:13px}
-#skandi-app-root .voyp-airport-content dl{margin:6px 0 0;display:grid;gap:3px}#skandi-app-root .voyp-airport-content dl div{display:grid;grid-template-columns:43px 1fr;gap:4px}#skandi-app-root .voyp-airport-content dt{font-size:13px;font-weight:900;text-transform:uppercase;color:var(--p-text)}#skandi-app-root .voyp-airport-content dd{margin:0;font-size:13px;line-height:1.25;color:rgba(16,49,84,.67)}
-#skandi-app-root .voyp-transfer-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:4px 34px}#skandi-app-root .voyp-transfer-grid article{display:grid;grid-template-columns:36px 1fr;gap:10px;min-height:105px;padding:12px;border:1px solid rgba(16,49,84,.16);background:#fff}#skandi-app-root .voyp-transfer-grid article>b{font-size:24px;color:var(--p-accent)}#skandi-app-root .voyp-transfer-grid h3{font-size:15px}#skandi-app-root .voyp-transfer-grid p{font-size:13px;color:rgba(16,49,84,.67)}
-#skandi-app-root .voyp-destination-card{min-height:190px}#skandi-app-root .voyp-destination-facts{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin:8px 0 0}#skandi-app-root .voyp-destination-facts div{min-width:0}#skandi-app-root .voyp-destination-facts dt{color:var(--p-accent);font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.08em}#skandi-app-root .voyp-destination-facts dd{margin:2px 0 0;color:rgba(16,49,84,.68);font-size:13px;line-height:1.3}</style>
+/* One page layout for the public reader, editor preview and review print. */
+#skandi-app-root .voyp-rendered,#skandi-app-root .voy-article{box-sizing:border-box;background:var(--p-bg,#fff);color:var(--p-text,#103154);font-family:var(--p-body,Inter),Arial,sans-serif;overflow-wrap:anywhere;line-height:1.6}
+#skandi-app-root .voyp-rendered *,#skandi-app-root .voy-article *{box-sizing:border-box}
+#skandi-app-root .voyp-rendered{position:relative;width:100%;height:100%;min-height:0;container-type:inline-size;overflow:hidden;isolation:isolate}
+#skandi-app-root .voyp-rendered .voyp-frame{height:100%;padding-bottom:38px;position:relative}
+#skandi-app-root .voyp-rendered .voyp-flow{position:relative;padding:25px 28px 18px;min-width:0}
+#skandi-app-root .voyp-rendered .voyp-heading,#skandi-app-root .voy-article .voyp-heading{padding:0;margin:0 0 16px;color:inherit}
+#skandi-app-root .voyp-rendered h1,#skandi-app-root .voyp-rendered h3,#skandi-app-root .voy-article h1,#skandi-app-root .voy-article h3{font-family:var(--p-heading,Montserrat),Georgia,serif;color:inherit;overflow-wrap:anywhere}
+#skandi-app-root .voyp-rendered h1{font-size:max(13px, clamp(25px,7.8cqw,42px));line-height:1.08;letter-spacing:-.035em;margin:7px 0 12px}
+#skandi-app-root .voyp-rendered h3{font-size:16px;line-height:1.25;margin:5px 0 9px}
+#skandi-app-root .voyp-rendered p,#skandi-app-root .voy-article p{color:inherit;margin:0 0 12px;line-height:1.6}
+#skandi-app-root .voyp-rendered small,#skandi-app-root .voy-article small{color:inherit;display:block;font-size:13px;line-height:1.4}
+#skandi-app-root .voyp-rendered .voyp-kicker,#skandi-app-root .voy-article .voyp-kicker{font-family:var(--p-heading,Montserrat),sans-serif;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:inherit}
+#skandi-app-root .voyp-rendered .voyp-lead{font-size:15px;line-height:1.5;font-weight:600;margin:0}
+#skandi-app-root .voyp-rendered .voyp-body-copy{font-size:13px;line-height:1.65;margin:0 0 17px;white-space:normal;color:inherit}
+#skandi-app-root .voyp-rendered .voyp-media,#skandi-app-root .voy-article .voyp-media{margin:0;overflow:hidden;background:transparent}
+#skandi-app-root .voyp-rendered .voyp-media img,#skandi-app-root .voy-article .voyp-media img{display:block;width:100%;height:100%;max-width:100%;background:transparent;object-fit:cover;pointer-events:none}
+#skandi-app-root .voyp-rendered .voyp-hero{height:31%;min-height:0}
+#skandi-app-root .voyp-rendered .voyp-editorial-secondary{height:92px;margin:15px 0 12px}
+#skandi-app-root .voyp-rendered .voyp-blocks{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:16px 0}
+#skandi-app-root .voyp-rendered .voyp-card,#skandi-app-root .voy-article .voyp-card{min-width:0;border:1px solid color-mix(in srgb,var(--p-text) 18%,transparent);background:var(--p-bg);color:var(--p-text);padding:12px;margin:0;break-inside:avoid}
+#skandi-app-root .voyp-rendered .voyp-card-image{height:92px;margin:-12px -12px 10px}
+#skandi-app-root .voyp-rendered .voyp-card-secondary{height:70px;margin:12px 0 0}
+#skandi-app-root .voyp-rendered .voyp-card-subtitle,#skandi-app-root .voyp-rendered .voyp-card-body{font-size:13px;line-height:1.5;margin:8px 0;color:inherit}
+#skandi-app-root .voyp-rendered .voyp-item-meta{font-size:13px;text-transform:none;letter-spacing:0;margin:0 0 8px}
+#skandi-app-root .voyp-rendered .voyp-price,#skandi-app-root .voy-article .voyp-price{font-size:17px;font-weight:750;color:inherit;margin:12px 0}
+#skandi-app-root .voyp-rendered .voyp-facts,#skandi-app-root .voy-article .voyp-facts{margin:12px 0 0;display:grid;grid-template-columns:1fr;gap:9px;text-align:left}
+#skandi-app-root .voyp-rendered .voyp-facts div,#skandi-app-root .voy-article .voyp-facts div{min-width:0;border-top:1px solid color-mix(in srgb,var(--p-text) 16%,transparent);padding-top:7px}
+#skandi-app-root .voyp-rendered .voyp-facts dt,#skandi-app-root .voy-article .voyp-facts dt{font-size:13px;font-weight:750;margin:0 0 3px;color:inherit}
+#skandi-app-root .voyp-rendered .voyp-facts dd,#skandi-app-root .voy-article .voyp-facts dd{font-size:13px;line-height:1.5;margin:0;color:inherit}
+#skandi-app-root .voyp-rendered .voyp-partner-logos,#skandi-app-root .voy-article .voyp-partner-logos{display:flex;align-items:center;gap:10px;min-height:40px;margin:0 0 10px}
+#skandi-app-root .voyp-rendered .voyp-partner-logos img,#skandi-app-root .voy-article .voyp-partner-logos img{display:block;width:auto;height:auto;max-width:46%;max-height:42px;object-fit:contain;background:transparent}
+#skandi-app-root .voyp-rendered .voyp-cta,#skandi-app-root .voy-article .voyp-cta{display:inline-flex;align-items:center;justify-content:center;border:1px solid currentColor;border-radius:4px;min-height:38px;padding:8px 12px;margin:10px 0 0;background:var(--p-text);color:var(--p-bg);font:700 13px/1.3 var(--p-body,Inter),Arial,sans-serif;text-align:center;cursor:pointer;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-transform:none;letter-spacing:0}
+#skandi-app-root .voyp-rendered .voyp-content-link,#skandi-app-root .voy-article .voyp-content-link{border:0;padding:0;background:transparent;color:inherit;font:700 17px/1.35 var(--p-heading,Montserrat),sans-serif;text-align:left;text-decoration:underline;text-underline-offset:4px;cursor:pointer;overflow-wrap:anywhere}
+#skandi-app-root .voyp-rendered button:focus-visible,#skandi-app-root .voy-article button:focus-visible{outline:3px solid var(--p-accent);outline-offset:3px}
+#skandi-app-root .voyp-rendered .voyp-destination,#skandi-app-root .voyp-rendered .voyp-edition{font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 0;color:inherit}
+#skandi-app-root .voyp-rendered .voyp-footer{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;padding:7px 18px;border-top:1px solid color-mix(in srgb,var(--p-text) 18%,transparent);background:var(--p-bg);color:var(--p-text);font-size:13px;line-height:1.3;letter-spacing:0;text-transform:none}
+#skandi-app-root .voyp-rendered .voyp-footer b{margin-left:auto;white-space:nowrap}
+#skandi-app-root .voyp-rendered .voyp-image-credit,#skandi-app-root .voy-article .voyp-image-credit{position:static;display:block;color:inherit;font-size:13px;line-height:1.4;letter-spacing:0;text-transform:none}
+#skandi-app-root .voyp-rendered.voyp-overlay .voyp-hero{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#skandi-app-root .voyp-rendered.voyp-overlay .voyp-frame{display:flex;align-items:flex-end}
+#skandi-app-root .voyp-rendered.voyp-overlay .voyp-flow{width:100%;padding:24px;margin:28px 24px 16px;background:color-mix(in srgb,var(--p-bg) 94%,transparent);color:var(--p-text);border-top:3px solid var(--p-accent)}
+#skandi-app-root .voyp-rendered.voyp-overlay .voyp-flow *{color:inherit}
+#skandi-app-root .voyp-rendered.voyp-overlay .voyp-cta{color:var(--p-bg)}
+#skandi-app-root .voyp-rendered.voyp-cover .voyp-flow{margin-bottom:22px}
+#skandi-app-root .voyp-rendered.voyp-cover h1{font-size:max(13px, clamp(28px,9cqw,48px))}
+#skandi-app-root .voyp-rendered.voyp-cover .voyp-blocks{grid-template-columns:1fr;gap:8px}
+#skandi-app-root .voyp-rendered.voyp-cover .voyp-card{padding:8px 0;border:0;background:transparent}
+#skandi-app-root .voyp-rendered.voyp-cover .voyp-card h3{margin:0 0 4px}
+#skandi-app-root .voyp-rendered.voyp-back-cover .voyp-frame{align-items:center;text-align:center}
+#skandi-app-root .voyp-rendered.voyp-back-cover .voyp-flow{margin-block:24px}
+#skandi-app-root .voyp-rendered.voyp-contents .voyp-blocks{grid-template-columns:1fr;gap:0;border-top:1px solid color-mix(in srgb,var(--p-text) 20%,transparent)}
+#skandi-app-root .voyp-rendered.voyp-contents .voyp-card{border-width:0 0 1px;padding:10px 0}
+#skandi-app-root .voyp-rendered.voyp-contents .voyp-item-meta{font-weight:750;color:inherit}
+#skandi-app-root .voyp-rendered.voyp-brand-feature .voyp-frame{display:grid;grid-template-columns:38% minmax(0,1fr)}
+#skandi-app-root .voyp-rendered.voyp-brand-feature .voyp-hero{height:100%;grid-row:1}
+#skandi-app-root .voyp-rendered.voyp-brand-feature .voyp-flow{grid-column:2;padding:27px 22px}
+#skandi-app-root .voyp-rendered.voyp-brand-feature .voyp-frame:not(:has(>.voyp-hero)){display:block}
+#skandi-app-root .voyp-rendered.voyp-brand-feature h1{font-size:30px}
+#skandi-app-root .voyp-rendered.voyp-brand-feature .voyp-blocks{grid-template-columns:1fr}
+#skandi-app-root .voyp-rendered.voyp-feature .voyp-body-copy{column-count:2;column-gap:18px}
+#skandi-app-root .voyp-rendered.voyp-destination-grid .voyp-card{border-top:3px solid var(--p-accent)}
+#skandi-app-root .voyp-rendered.voyp-nightlife .voyp-flow{border-left:3px solid var(--p-accent);border-top:0}
+#skandi-app-root .voyp-rendered.voyp-experiences .voyp-blocks{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+#skandi-app-root .voyp-rendered.voyp-travel-well .voyp-blocks{grid-template-columns:1fr;gap:9px;counter-reset:voy-tip}
+#skandi-app-root .voyp-rendered.voyp-travel-well .voyp-card{border-width:0 0 1px;padding:10px 0}
+#skandi-app-root .voyp-rendered.voyp-travel-well .voyp-card:before{counter-increment:voy-tip;content:counter(voy-tip,decimal-leading-zero);font-weight:800;color:inherit;display:block}
+#skandi-app-root .voyp-rendered.voyp-airline-guide .voyp-blocks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#skandi-app-root .voyp-rendered.voyp-airline-profile .voyp-blocks{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#skandi-app-root .voyp-rendered.voyp-airport-guide .voyp-card{border-top:3px solid var(--p-accent)}
+#skandi-app-root .voyp-rendered.voyp-route-map .voyp-hero{height:39%;margin:0 22px}
+#skandi-app-root .voyp-rendered.voyp-route-map .voyp-blocks{gap:7px}
+#skandi-app-root .voyp-rendered.voyp-route-map .voyp-card{border-width:0 0 0 3px;border-color:var(--p-accent)}
+#skandi-app-root .voyp-rendered.voyp-transfer-promise .voyp-card{border-top:3px solid var(--p-accent)}
+#skandi-app-root .voyp-rendered.voyp-signature-collection .voyp-hero{height:42%}
+#skandi-app-root .voyp-rendered.voyp-signature-collection .voyp-flow{padding-top:18px}
+#skandi-app-root .voy-article{width:100%;max-width:820px;margin:0 auto;padding:clamp(18px,4vw,42px);height:auto;min-height:0;overflow:visible;user-select:text;-webkit-user-select:text}
+#skandi-app-root .voy-article .voyp-heading{margin-bottom:24px}
+#skandi-app-root .voy-article h1{font-size:max(13px, clamp(28px,5vw,46px));line-height:1.12;letter-spacing:-.03em;margin:9px 0 18px}
+#skandi-app-root .voy-article h3{font-size:23px;line-height:1.3;margin:10px 0}
+#skandi-app-root .voy-article .voyp-lead{font-size:19px;line-height:1.65;font-weight:600;margin:0}
+#skandi-app-root .voy-article .voyp-body-copy,#skandi-app-root .voy-article .voyp-card-subtitle,#skandi-app-root .voy-article .voyp-card-body{font-size:17px;line-height:1.8;column-count:auto;margin:0 0 24px;color:inherit;overflow-wrap:anywhere}
+#skandi-app-root .voy-article .voyp-article-image,#skandi-app-root .voy-article .voyp-editorial-secondary{height:auto;max-height:none;margin:24px 0}
+#skandi-app-root .voy-article .voyp-article-image img,#skandi-app-root .voy-article .voyp-editorial-secondary img{height:auto;max-height:65vh;object-fit:contain!important;object-position:center!important}
+#skandi-app-root .voy-article .voyp-blocks{display:grid;grid-template-columns:1fr;gap:20px;margin:28px 0}
+#skandi-app-root .voy-article .voyp-card{padding:22px}
+#skandi-app-root .voy-article .voyp-card-image,#skandi-app-root .voy-article .voyp-card-secondary{height:auto;margin:0 0 18px}
+#skandi-app-root .voy-article .voyp-card-image img,#skandi-app-root .voy-article .voyp-card-secondary img{height:auto;max-height:60vh;object-fit:contain!important}
+#skandi-app-root .voy-article .voyp-facts{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:18px 0}
+#skandi-app-root .voy-article .voyp-facts dt{font-size:15px}
+#skandi-app-root .voy-article .voyp-facts dd{font-size:16px;line-height:1.7}
+#skandi-app-root .voy-article .voyp-cta{font-size:16px;min-height:44px}
+#skandi-app-root .voy-article .voyp-footer{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:20px 0 0;margin-top:32px;border-top:1px solid color-mix(in srgb,var(--p-text) 20%,transparent);background:transparent;color:inherit;font-size:13px;letter-spacing:0;text-transform:none}
+#skandi-app-root .voy-article .voyp-footer b{margin-left:auto}
+#skandi-app-root .voy-article .voyp-edition,#skandi-app-root .voy-article .voyp-destination{font-size:14px;line-height:1.5;color:inherit}
+@media(max-width:520px){#skandi-app-root .voy-article .voyp-facts{grid-template-columns:1fr}#skandi-app-root .voy-article .voyp-card{padding:16px}}
+@media print{#skandi-app-root .voyp-rendered,#skandi-app-root .voy-article{print-color-adjust:exact;-webkit-print-color-adjust:exact}#skandi-app-root .voy-article{max-width:none;padding:0}#skandi-app-root .voy-article .voyp-card{break-inside:auto}#skandi-app-root .voy-article .voyp-article-image img,#skandi-app-root .voy-article .voyp-editorial-secondary img{max-height:none}}
+</style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
   --sk-shell-navy: #022e64;
@@ -2305,7 +2063,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
       </div>
     </section>
 
-<div id="status" class="status show">Loading VOY magazine...</div>
+<div id="status" class="status show" role="status" aria-live="polite" aria-atomic="true">Loading VOY magazine...</div>
 
     <section class="search-shell" aria-label="Search VOY magazine">
       <div class="search-topline"><span class="search-label">Search the magazine</span><span class="search-help">Find destinations, hotels, articles and words inside each issue</span></div>
@@ -2320,15 +2078,16 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
     </section>
 
     <section class="reader-layout">
-      <main class="reader-panel">
+      <main class="reader-panel" id="voyReader" aria-label="VOY reader" tabindex="-1">
         <div class="reader-head">
           <div class="reader-title-block">
-            <div class="reader-mark" data-master-logo="[LEAVE_PLACEHOLDER]" aria-hidden="true">[LEAVE_PLACEHOLDER]</div>
-            <div><strong id="issueTitle">VOY Atelier</strong><span id="issueMeta">Select an issue to begin reading.</span></div>
+            <span class="reader-mark" aria-hidden="true">VOY</span>
+            <div><strong id="issueTitle">VOY Magazine</strong><span id="issueMeta">Select an issue to begin reading.</span></div>
           </div>
           <div class="reader-actions" aria-label="Reader controls">
             <button class="btn light" id="prevBtn" type="button">Previous</button>
             <button class="btn light" id="nextBtn" type="button">Next</button>
+            <button class="btn light" id="readingModeBtn" type="button" aria-pressed="false" disabled="">Read text</button>
             <button class="btn light" id="interactiveToggleBtn" type="button" aria-pressed="true">Links visible</button>
             <button class="btn light" id="focusModeBtn" type="button" aria-pressed="false">Focus mode</button>
             <button class="btn light" id="shareBtn" type="button">Share</button>
@@ -2336,9 +2095,13 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
           </div>
         </div>
 
-        <div class="flip-stage">
+        <div class="flip-stage" id="readerStage" aria-busy="true">
           <div class="stage-watermark">VOY Magazine · SKANDI Travels</div>
-          <div id="flipBook"></div>
+          <div id="bookMount"><div id="flipBook"></div></div>
+          <section id="articlePanel" class="article-panel" hidden="" aria-label="Readable article">
+            <div class="article-tools"><span id="articlePageLabel"></span><label for="readingSize">Text size</label><select id="readingSize"><option value="100">Standard</option><option value="115">Large</option><option value="130">Larger</option></select></div>
+            <div id="articleContent" tabindex="-1"></div>
+          </section>
           <iframe id="fallbackFrame" class="reader-fallback" title="VOY PDF fallback reader"></iframe>
           <div id="placeholder" class="reader-placeholder">
             <div class="placeholder-monogram">VOY</div>
@@ -2348,13 +2111,14 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
           <div class="stage-hint">Drag, swipe or use the arrows</div>
         </div>
 
+        <div id="overflowNotice" class="overflow-notice" hidden=""><span>This magazine page contains more content than fits in the page view.</span><button type="button" id="readFullArticleBtn">Read the full text</button></div>
         <div class="reader-footer">
           <div class="page-nav">
             <div class="page-status-group">
               <span id="pageInfo" class="page-count">Page —</span>
               <span id="interactiveInfo" class="interactive-count">No interactive items</span>
             </div>
-            <div class="page-scrubber"><input id="pageRange" type="range" min="1" max="1" value="1" aria-label="Magazine page"><span id="indexInfo">PDF index not loaded</span></div>
+            <div class="page-scrubber"><input id="pageRange" type="range" min="1" max="1" value="1" aria-label="Magazine page"><span id="indexInfo">Choose an issue to search its pages</span></div>
             <div class="page-jump"><input id="pageJumpInput" type="number" min="1" value="1" aria-label="Go to page"><button id="pageJumpBtn" type="button">Go</button></div>
           </div>
           <div class="thumbnail-shell"><div id="thumbnailRail" class="thumbnail-rail" aria-label="Page thumbnails"></div></div>
@@ -2365,7 +2129,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
         <section class="side-card">
           <div class="side-card-head"><div class="side-kicker">Reading now</div><h2>Inside this issue</h2></div>
           <div class="reading-now">
-            <div id="activeIssueEdition" class="reading-edition">VOY Atelier</div>
+            <div id="activeIssueEdition" class="reading-edition">VOY Magazine</div>
             <strong id="activeIssueTitle">Select an issue</strong>
             <p id="activeIssueSummary">Destination stories, hotels and curated journeys will appear here.</p>
             <div id="activeIssueTags" class="reading-tags"></div>
@@ -2381,8 +2145,8 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
           <div id="searchResults" class="search-results"><div class="result"><strong>Search VOY</strong><span>Results from issues and PDF text will appear here.</span></div></div>
         </section>
 
-        <section class="journey-card" id="adTop"><div class="side-kicker">Featured by SKANDI</div><h2>Turn inspiration into a journey</h2><span>Open destinations, hotels, activities and curated packages featured in VOY.</span><button class="btn teal" data-banner="/destinations" type="button">Explore destinations</button></section>
-        <section class="journey-card" id="adSide"><div class="side-kicker">SKANDI Signature</div><h2>Travel, elevated</h2><span>Discover premium journeys created around memorable moments.</span><button class="btn gold" data-banner="/signature-collection" type="button">View Signature</button></section>
+        <section class="journey-card" id="adTop" hidden=""></section>
+        <section class="journey-card" id="adSide" hidden=""></section>
       </aside>
     </section>
 
@@ -2392,7 +2156,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
         <div id="issueList" class="wide-grid"></div>
       </section>
 
-      <section style="margin-top:28px">
+      <section id="travelSection" style="margin-top:28px" hidden="">
         <div class="section-heading"><div><div class="eyebrow" style="color:var(--skandi-teal-deep);margin-bottom:7px">From story to journey</div><h2>Travel with SKANDI</h2></div><p>Continue from editorial inspiration to planning and booking.</p></div>
         <div id="travelCards" class="wide-grid"></div>
       </section>
@@ -2400,13 +2164,12 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   </div>
 </div>
 
-<div id="readerModal" class="reader-modal" role="dialog" aria-modal="true" aria-labelledby="readerModalTitle">
+<div id="readerModal" class="reader-modal" role="dialog" hidden="" aria-modal="true" aria-labelledby="readerModalTitle">
   <div class="reader-modal-card">
     <div class="reader-modal-head"><strong id="readerModalTitle">VOY interactive content</strong><button id="readerModalClose" class="reader-modal-close" type="button" aria-label="Close">×</button></div>
     <div id="readerModalBody" class="reader-modal-body"></div>
   </div>
 </div>
-
 
 
 
@@ -4487,6 +4250,194 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
 <script data-skandi-part="voy">(function(){
 const __root=window.document.getElementById("skandi-app-root");
 const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+/* Shared VOY editorial renderer. The public reader, editor and review print use
+   the same authored content. This module performs no requests or publication. */
+(function (global) {
+  "use strict";
+  const templateIds = Object.freeze([
+    "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
+    "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
+    "airline-profile", "onboard-guide", "airport-guide", "route-map",
+    "transfer-promise", "signature-collection", "back-cover"
+  ]);
+  const templates = new Set(templateIds);
+  const fonts = new Set(["Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"]);
+  const fitValues = new Set(["cover", "contain", "fill", "scale-down", "none"]);
+  const factLabels = Object.freeze({
+    code: "Code", location: "Location", stay: "Stay", do: "Do", eat: "Eat",
+    gettingThere: "Getting there", seat: "Seat & comfort", baggage: "Baggage",
+    food: "Food & drink", wifi: "Wi-Fi & power", airport: "Airport benefits",
+    loyalty: "Loyalty", tip: "VOY tip", booking: "Know before you book",
+    role: "Role", plan: "Plan for", note: "VOY note", label: "Label", caption: "Caption", credit: "Credit"
+  });
+  const blockRendered = new Set([
+    "title", "kicker", "meta", "subtitle", "body", "price", "imageUrl", "secondaryImageUrl",
+    "imageAlt", "alt", "imageCredit", "imageFit", "imagePosition", "logoUrl", "secondaryLogoUrl",
+    "cta", "ctaLabel", "ctaPath", "path", "href", "url", "targetPage", "target_page", "pageTarget", "page", "pageNo",
+    ...Object.keys(factLabels)
+  ]);
+  const recordFields = new Set([
+    "id", "_id", "pageId", "issueId", "organizationId", "organization_id", "page_id", "issue_id",
+    "status", "revision", "createdAt", "updatedAt", "created_at", "updated_at", "seoNotes", "seo_notes",
+    "createdBy", "updatedBy", "created_by_wix_member_id", "updated_by_wix_member_id"
+  ]);
+  const text = value => value == null ? "" : String(value);
+  const present = value => value !== undefined && value !== null && text(value).trim() !== "";
+  const esc = value => text(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+  const object = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  function parseBlocks(value) {
+    let rows = value;
+    if (typeof rows === "string") { try { rows = JSON.parse(rows); } catch (_) { return []; } }
+    return Array.isArray(rows) ? rows.filter(row => row && typeof row === "object" && !Array.isArray(row)) : [];
+  }
+  function imageUrl(value) {
+    const raw = text(value).trim();
+    if (!raw || /[\u0000-\u0020\u007f\\]/.test(raw)) return "";
+    try { const url = new URL(raw); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; }
+    catch (_) { return ""; }
+  }
+  function destination(value) {
+    const raw = text(value).trim();
+    if (!raw || /[\u0000-\u0020\u007f\\]/.test(raw)) return null;
+    if (raw.startsWith("/") && !raw.startsWith("//")) {
+      try { const url = new URL(raw, "https://voy.invalid"); return url.origin === "https://voy.invalid" ? { type: "path", value: url.pathname + url.search + url.hash } : null; }
+      catch (_) { return null; }
+    }
+    try {
+      const url = new URL(raw);
+      return ["https:", "http:", "mailto:", "tel:"].includes(url.protocol) && !url.username && !url.password
+        ? { type: "url", value: url.href } : null;
+    } catch (_) { return null; }
+  }
+  function action(item, allowPageAlias = true) {
+    const target = [item.targetPage, item.target_page, item.pageTarget, ...(allowPageAlias ? [item.page, item.pageNo] : [])].find(present);
+    if (present(target)) {
+      const page = Number(target);
+      return ["number", "string"].includes(typeof target) && Number.isInteger(page) && page > 0 && page <= 500 ? { type: "page", value: page } : null;
+    }
+    return destination(item.href || item.url || item.path || item.ctaPath);
+  }
+  function hasActionTarget(item, allowPageAlias = true) {
+    return [item.href, item.url, item.path, item.ctaPath, item.targetPage, item.target_page, item.pageTarget, ...(allowPageAlias ? [item.page, item.pageNo] : [])].some(present);
+  }
+  function blockActionItem(block, page) {
+    // Existing authored card actions can share their page's configured path.
+    // An explicit but invalid card target is never replaced with another link.
+    return present(block.ctaLabel || block.cta) && !hasActionTarget(block) && present(page.ctaPath)
+      ? { ...block, ctaPath: page.ctaPath } : block;
+  }
+  function control(item, label = item.ctaLabel || item.cta, className = "voyp-cta", allowPageAlias = true) {
+    const target = action(item, allowPageAlias);
+    return target && present(label)
+      ? `<button type="button" class="${className}" data-structured-${target.type}="${esc(target.value)}">${esc(label)}</button>` : "";
+  }
+  function hex(value, fallback) { return /^#[0-9a-f]{6}$/i.test(text(value)) ? value : fallback; }
+  function vars(page) {
+    const heading = fonts.has(page.headingFont) ? page.headingFont : "Montserrat";
+    const body = fonts.has(page.bodyFont) ? page.bodyFont : "Inter";
+    return `style="--p-bg:${hex(page.backgroundColor, "#ffffff")};--p-text:${hex(page.textColor, "#103154")};--p-accent:${hex(page.accentColor, "#4dcad6")};--p-heading:'${heading}';--p-body:'${body}'"`;
+  }
+  function media(value, page, className, alt = "") {
+    const url = imageUrl(value);
+    if (!url) return "";
+    const fit = fitValues.has(page.imageFit) ? page.imageFit : "cover";
+    const position = /^[a-z0-9.% -]{1,60}$/i.test(text(page.imagePosition).trim()) ? text(page.imagePosition).trim() : "center center";
+    return `<figure class="voyp-media ${className}"><img src="${esc(url)}" alt="${esc(alt)}" loading="eager" decoding="async" style="object-fit:${fit};object-position:${position}"></figure>`;
+  }
+  function copy(value, className = "voyp-body-copy") {
+    return present(value) ? `<div class="${className}" data-voy-content>${esc(value).replace(/\r\n?/g, "\n").replace(/\n/g, "<br>")}</div>` : "";
+  }
+  function heading(page) {
+    return `<header class="voyp-heading" data-voy-content>${present(page.kicker) ? `<small class="voyp-kicker">${esc(page.kicker)}</small>` : ""}${present(page.title) ? `<h1>${esc(page.title)}</h1>` : ""}${present(page.deck) ? `<p class="voyp-lead">${esc(page.deck).replace(/\n/g, "<br>")}</p>` : ""}</header>`;
+  }
+  function logos(block) {
+    const sources = [block.logoUrl, block.secondaryLogoUrl].map(imageUrl).filter(Boolean);
+    return sources.length ? `<div class="voyp-partner-logos">${sources.map((url, index) => `<img src="${esc(url)}" alt="${index === 0 ? esc(block.title || "") : ""}" loading="eager" decoding="async">`).join("")}</div>` : "";
+  }
+  function valueText(value) {
+    if (value === null || value === undefined) return "";
+    return ["string", "number", "boolean"].includes(typeof value) ? text(value) : "";
+  }
+  function details(block) {
+    const entries = Object.entries(factLabels).filter(([key]) => present(block[key])).map(([key, label]) => [label, block[key]]);
+    return entries.length ? `<dl class="voyp-facts">${entries.map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(valueText(value)).replace(/\n/g, "<br>")}</dd></div>`).join("")}</dl>` : "";
+  }
+  function blockMarkup(block, index, options = {}) {
+    const title = present(block.title) ? (options.contents && action(block)
+      ? control(block, block.title, "voyp-content-link") : `<h3>${esc(block.title)}</h3>`) : "";
+    return `<section class="voyp-card" data-voy-block="${index}" data-voy-content>${media(block.imageUrl, block, "voyp-card-image", block.imageAlt || block.alt || "")}${logos(block)}${present(block.kicker) ? `<small>${esc(block.kicker)}</small>` : ""}${present(block.meta) ? `<small class="voyp-item-meta">${esc(block.meta)}</small>` : ""}${title}${copy(block.subtitle, "voyp-card-subtitle")}${copy(block.body, "voyp-card-body")}${present(block.price) ? `<p class="voyp-price">${esc(block.price)}</p>` : ""}${details(block)}${media(block.secondaryImageUrl, block, "voyp-card-secondary", block.imageAlt || block.alt || "")}${present(block.imageCredit) ? `<small class="voyp-image-credit">${esc(block.imageCredit)}</small>` : ""}${control(blockActionItem(block, options.page || {}))}</section>`;
+  }
+  function blocksMarkup(page) {
+    const rows = parseBlocks(page.blocks);
+    return rows.length ? `<div class="voyp-blocks">${rows.map((row, index) => blockMarkup(row, index, { contents: page.template === "contents", page })).join("")}</div>` : "";
+  }
+  function footer(page) {
+    return `<footer class="voyp-footer">${present(page.footerText) ? `<span>${esc(page.footerText)}</span>` : ""}${present(page.imageCredit) ? `<span class="voyp-image-credit">${esc(page.imageCredit)}</span>` : ""}${present(page.pageNo) ? `<b>${esc(page.pageNo)}</b>` : ""}</footer>`;
+  }
+  function pageEnd(page) {
+    return `${media(page.secondaryImageUrl, page, "voyp-editorial-secondary", page.secondaryImageAlt || page.imageAlt || "")}${present(page.destination) ? `<p class="voyp-destination" data-voy-content>${esc(page.destination)}</p>` : ""}${control(page, page.ctaLabel || page.cta, "voyp-cta", false)}`;
+  }
+  function renderPage(input = {}, issueInput = {}) {
+    const page = object(input), issue = object(issueInput);
+    const template = templates.has(page.template) ? page.template : "feature";
+    const overlay = ["cover", "section-opener", "nightlife", "back-cover"].includes(template);
+    const hero = media(page.imageUrl, page, "voyp-hero", page.imageAlt || "");
+    const flow = `${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
+    return `<section class="voyp voyp-rendered voyp-${template}${overlay ? " voyp-overlay" : ""}" data-voy-template="${esc(template)}" ${vars(page)}><div class="voyp-frame">${hero}<div class="voyp-flow">${flow}</div></div>${footer(page)}</section>`;
+  }
+  function renderArticle(input = {}, issueInput = {}) {
+    const page = object(input), issue = object(issueInput);
+    const template = templates.has(page.template) ? page.template : "feature";
+    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
+  }
+  function pageText(input = {}) {
+    const page = object(input);
+    const fields = [page.kicker, page.title, page.deck, page.body, page.destination, page.imageCredit, page.footerText, page.ctaLabel];
+    for (const block of parseBlocks(page.blocks)) for (const [key, value] of Object.entries(block)) {
+      if (blockRendered.has(key) && !recordFields.has(key) && !/url|imagefit|imageposition|target_?page|pagetarget|^page(no)?$/i.test(key)) fields.push(valueText(value));
+    }
+    return fields.filter(present).join("\n");
+  }
+  function validatePage(input = {}) {
+    const page = object(input), errors = [], warnings = [];
+    if (!present(page.title)) errors.push("Add a page title.");
+    if (present(page.template) && !templates.has(page.template)) errors.push("Select a supported page template.");
+    let rawBlocks = page.blocks;
+    if (typeof rawBlocks === "string") { try { rawBlocks = JSON.parse(rawBlocks); } catch (_) { rawBlocks = null; } }
+    if (present(page.blocks) && (!Array.isArray(rawBlocks) || rawBlocks.some(row => !row || typeof row !== "object" || Array.isArray(row)))) errors.push("Template items must be an array of objects.");
+    const check = (item, prefix) => {
+      for (const key of ["imageUrl", "secondaryImageUrl", "logoUrl", "secondaryLogoUrl"]) if (present(item[key]) && !imageUrl(item[key])) warnings.push(`${prefix}: an image URL is invalid and will not be displayed.`);
+      const label = item.ctaLabel || item.cta;
+      const actionable = item === page ? item : blockActionItem(item, page);
+      const hasTarget = hasActionTarget(actionable, item !== page);
+      if (hasTarget && !action(actionable, item !== page)) errors.push(`${prefix}: enter a valid link or positive target page number.`);
+      if (present(label) && !hasTarget) warnings.push(`${prefix}: add a target to display the button.`);
+      if (hasTarget && !present(label) && !(page.template === "contents" && item !== page && present(item.title))) warnings.push(`${prefix}: add a label to display the button.`);
+    };
+    check(page, "Page");
+    parseBlocks(page.blocks).forEach((item, index) => check(item, `Item ${index + 1}`));
+    if (!present(page.body) && !parseBlocks(page.blocks).length && !present(page.deck)) warnings.push("This page has no authored text beyond its heading.");
+    return { valid: errors.length === 0, errors, warnings };
+  }
+  function measureOverflow(container) {
+    const page = container?.matches?.(".voyp-rendered") ? container : container?.querySelector?.(".voyp-rendered");
+    if (!page) return null;
+    const box = page.getBoundingClientRect();
+    if (!box.width || !box.height) return null;
+    const foot = page.querySelector(".voyp-footer")?.getBoundingClientRect();
+    const bottom = foot?.height ? foot.top : box.bottom;
+    if (page.scrollWidth > page.clientWidth + 1 || page.scrollHeight > page.clientHeight + 1) return true;
+    return [...page.querySelectorAll("[data-voy-content], .voyp-editorial-secondary, .voyp-cta")].some(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && (rect.top < box.top - 1 || rect.bottom > bottom + 1 || rect.left < box.left - 1 || rect.right > box.right + 1);
+    });
+  }
+  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, measureOverflow, templateIds });
+})(window);
+
+// VOY public reader. Shared authored-page rendering lives in voy-page-renderer.js.
 const SOURCE="SKANDI_VOY_MAGAZINE";
 const PARENT="SKANDI_WIX_PARENT";
 let MASTER_CONFIG_STATE=null;
@@ -4498,7 +4449,7 @@ function renderMasterBranding(payload){
   if(target)target.textContent=slogans[language]||slogans.en||"";
   document.documentElement.lang=({en:"en",sv:"sv",no:"no",da:"da",fi:"fi"})[language]||"en";
 }
-let state={issues:[],structuredPages:[],categories:[],banners:[],travelCards:[],globalInteractions:[],activeInteractions:[],activeIssue:null,pdf:null,pages:[],totalPages:0,textIndex:[],flip:null,currentPage:0,pageInteractionCounts:{},showInteractiveHints:true};
+let state={issues:[],structuredPages:[],categories:[],banners:[],travelCards:[],globalInteractions:[],activeInteractions:[],activeIssue:null,pdf:null,pdfTask:null,pages:[],issuePages:[],pageElements:[],totalPages:0,textIndex:[],flip:null,currentPage:0,programmaticPage:null,pageInteractionCounts:{},showInteractiveHints:true,mode:'magazine',loadId:0,overflowPages:new Set(),saving:false,saveTimer:null};
 
 const $=id=>document.getElementById(id);
 function post(type,payload={}){window.parent.postMessage({source:SOURCE,type,...payload},"*")}
@@ -4506,7 +4457,6 @@ function esc(v=""){return String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":
 function status(msg,mode=""){const e=$("status");e.textContent=msg||"";e.className=msg?`status show ${mode}`:"status"}
 function arr(v){return Array.isArray(v)?v:String(v||"").split(",").map(x=>x.trim()).filter(Boolean)}
 function fmt(v){if(!v)return "";try{return new Date(v).toLocaleDateString(undefined,{month:"short",year:"numeric"})}catch(e){return String(v)}}
-function imageStyle(url){return url?`background-image:url('${String(url).replaceAll("'","\\'")}')`:""}
 
 function parseList(v){
   if(Array.isArray(v))return v;
@@ -4574,10 +4524,11 @@ function interactionIcon(type){
 }
 function safeOpenUrl(url,newTab=true){
   const value=String(url||"").trim();
-  if(!value)return false;
-  if(!/^(https?:|mailto:|tel:)/i.test(value))return false;
-  if(newTab&&/^https?:/i.test(value))window.open(value,"_blank","noopener,noreferrer");
-  else window.location.href=value;
+  if(!value||/[\u0000-\u001f\u007f]/.test(value))return false;
+  let target;try{target=new URL(value)}catch(_){return false}
+  if(!['https:','http:','mailto:','tel:'].includes(target.protocol)||target.username||target.password)return false;
+  if(newTab&&/^https?:$/i.test(target.protocol))window.open(target.href,"_blank","noopener,noreferrer");
+  else window.location.href=target.href;
   return true;
 }
 function videoEmbedUrl(url){
@@ -4590,8 +4541,9 @@ function videoEmbedUrl(url){
   return "";
 }
 function closeReaderModal(){
-  $("readerModal").classList.remove("show");
-  $("readerModalBody").replaceChildren();
+  $("readerModal").classList.remove("show");$("readerModal").hidden=true;
+  $("readerModalBody").replaceChildren();document.body.classList.remove("voy-modal-open");
+  if(modalReturnFocus?.isConnected)modalReturnFocus.focus({preventScroll:true});modalReturnFocus=null;
 }
 function openReaderModal(interaction){
   const modal=$("readerModal"),body=$("readerModalBody"),title=$("readerModalTitle");
@@ -4603,23 +4555,26 @@ function openReaderModal(interaction){
   }
   if(interaction.type.includes("video")){
     const src=videoEmbedUrl(interaction.videoUrl||interaction.url);
-    if(src){const box=document.createElement("div");box.className="reader-video";const frame=document.createElement("iframe");frame.src=src;frame.title=interaction.title||"VOY video";frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;box.appendChild(frame);body.appendChild(box)}
+    if(src){const box=document.createElement("div");box.className="reader-video";const frame=document.createElement("iframe");frame.src=src;frame.title=interaction.title||"VOY video";frame.allow="autoplay; encrypted-media; picture-in-picture";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";box.appendChild(frame);body.appendChild(box)}
   }
   const copy=interaction.body||interaction.description||interaction.summary;
   if(copy){const p=document.createElement("p");p.textContent=String(copy);body.appendChild(p)}
   const ctaUrl=interaction.ctaUrl||interaction.linkUrl;
   const ctaPath=interaction.ctaPath;
   if(ctaUrl||ctaPath){const b=document.createElement("button");b.type="button";b.className="btn navy";b.textContent=interaction.ctaLabel||"Continue";b.addEventListener("click",()=>{if(ctaPath)post("VOY_NAVIGATE",{path:ctaPath,issueId:issueKey(),page:interaction.page});else safeOpenUrl(ctaUrl,true)});body.appendChild(b)}
-  modal.classList.add("show");
+  modalReturnFocus=document.activeElement;modal.hidden=false;modal.classList.add("show");document.body.classList.add("voy-modal-open");$("readerModalClose").focus();
 }
 async function goToPdfDestination(dest){
+  const pdf=state.pdf,loadId=state.loadId;if(!pdf)return;
   try{
-    const resolved=typeof dest==="string"?await state.pdf.getDestination(dest):dest;
-    if(!resolved||!resolved[0])return;
+    const resolved=typeof dest==="string"?await pdf.getDestination(dest):dest;
+    if(!resolved||resolved[0]===undefined||resolved[0]===null)return;
     const ref=resolved[0];
-    const index=typeof ref==="number"?ref:await state.pdf.getPageIndex(ref);
+    const index=typeof ref==="number"?ref:await pdf.getPageIndex(ref);
+    if(loadId!==state.loadId)return;
+    if(index>=state.totalPages){status('Open the original PDF to read that page.','warn');return}
     goToPage(index+1);
-  }catch(e){status("That internal PDF destination could not be opened.","warn")}
+  }catch(e){if(loadId===state.loadId)status("That internal PDF destination could not be opened.","warn")}
 }
 function postInteraction(interaction){
   post("VOY_INTERACTION_CLICKED",{
@@ -4646,7 +4601,7 @@ function interactionForPage(pageNumber){return state.activeInteractions.filter(i
 function renderInteractionLayer(pageElement,pageNumber,interactions){
   const layer=document.createElement("div");layer.className="interactive-layer";layer.dataset.page=pageNumber;
   interactions.forEach((interaction,index)=>{
-    const i=normalizeInteraction(interaction,index);
+    const i=interaction;
     const b=document.createElement("button");b.type="button";
     const appearance=i.display.includes("button")?"is-button":i.display.includes("invisible")?"is-invisible":"is-region";
     b.className=`mag-hotspot ${appearance}`;
@@ -4678,363 +4633,380 @@ async function pdfAnnotationInteractions(page,viewport,pageNumber){
   }catch(e){return []}
 }
 function updateInteractiveInfo(){
-  const page=(state.flip&&state.flip.getCurrentPageIndex?state.flip.getCurrentPageIndex():state.currentPage)+1;
+  const page=state.currentPage+1;
   const count=state.pageInteractionCounts[page]||0;
   $("interactiveInfo").textContent=count?`${count} interactive feature${count===1?"":"s"}`:"No interactive features";
 }
 
-async function renderBootstrap(payload){
-  state.issues=payload.issues||[];
-  state.structuredPages=payload.pages||payload.voyPages||[];
-  state.categories=payload.categories||[];
-  state.banners=payload.banners||[];
-  state.travelCards=payload.travelCards||[];
-  state.globalInteractions=parseList(payload.interactions||payload.hotspots||payload.interactiveElements);
-  renderFilters();
-  renderIssues();
-  renderTravelCards();
-  renderBanners();
-  if($("issueCount"))$("issueCount").textContent=`${state.issues.length} issue${state.issues.length===1?"":"s"} in VOY`;
-  status("");
-  const requested=payload.requestedIssue||"";
-  const latest=state.issues.find(i=>String(i.issueId||i._id)===String(requested)||String(i.slug||"")===String(requested))||state.issues.find(i=>i.featured)||state.issues[0];
-  if (!latest) return;
-  const issueId = latest.issueId || latest._id;
-  await selectIssue(issueId);
-  const page = Number(payload.requestedPage);
-  const selected = state.activeIssue?.issueId || state.activeIssue?._id;
-  if (requested && selected === issueId && Number.isInteger(page) && page > 0 && page <= state.totalPages) goToPage(page);
+
+// Reader state is replaced atomically on issue changes; every asynchronous load
+// captures loadId so an earlier PDF cannot overwrite the newly selected issue.
+const narrowReader=window.matchMedia?window.matchMedia('(max-width:760px)'):null;
+const reducedMotion=window.matchMedia?window.matchMedia('(prefers-reduced-motion:reduce)'):null;
+const pageRenderer=()=>window.SKANDI_VOY_RENDERER;
+let readerResizeTimer=null,overflowFrame=null,modalReturnFocus=null;
+
+function safeHttpUrl(value){
+  try{const url=new URL(String(value||''));return url.protocol==='https:'&&!url.username&&!url.password?url.href:''}catch(_){return ''}
 }
+function imageStyle(url){const safe=safeHttpUrl(url);return safe?`background-image:url("${safe.replace(/["'()\\<>]/g,c=>encodeURIComponent(c))}")`:''}
+function setBusy(busy){$('readerStage').setAttribute('aria-busy',String(busy))}
+function resizeFlip(){
+  if(!state.flip||state.mode==='article')return;
+  const selected=state.currentPage;state.programmaticPage=selected;
+  try{state.flip.update();state.flip.turnToPage(selected)}catch(_){}finally{state.currentPage=selected;state.programmaticPage=null}
+}
+function readerError(error){status(error?.message||'This issue could not be loaded. Please choose it again.','error');setBusy(false)}
+function cancelPdf(){
+  const task=state.pdfTask,document=state.pdf;state.pdfTask=null;state.pdf=null;
+  try{Promise.resolve(task?.destroy?.()).catch(()=>{})}catch(_){}
+  try{Promise.resolve(document?.destroy?.()).catch(()=>{})}catch(_){}
+}
+function replaceBook(){
+  if(state.flip){try{state.flip.destroy()}catch(_){}state.flip=null}
+  const book=document.createElement('div');book.id='flipBook';
+  $('bookMount').replaceChildren(book);return book;
+}
+function resetReader({cancel=true}={}){
+  if(cancel)cancelPdf();replaceBook();closeReaderModal();
+  state.pages=[];state.pageElements=[];state.issuePages=[];state.totalPages=0;state.currentPage=0;
+  state.textIndex=[];state.pageInteractionCounts={};state.overflowPages=new Set();state.pdfMode=false;
+  $('thumbnailRail').replaceChildren();$('articleContent').replaceChildren();$('fallbackFrame').removeAttribute('src');$('fallbackFrame').style.display='none';
+  $('openPdfBtn').hidden=true;$('openPdfBtn').style.display='none';$('overflowNotice').hidden=true;
+  $('bookMount').hidden=false;$('articlePanel').hidden=true;$('readingModeBtn').disabled=true;$('readerStage').classList.remove('is-article');
+  $('readingModeBtn').setAttribute('aria-pressed','false');$('readingModeBtn').textContent='Read text';$('indexInfo').textContent='Choose an issue to search its pages';
+  updatePageInfo();
+}
+function showPlaceholder(title,copy){
+  $('placeholder').style.display='block';$('placeholder').querySelector('strong').textContent=title;
+  $('placeholder').querySelector('p').textContent=copy;$('bookMount').hidden=true;$('articlePanel').hidden=true;
+}
+function setMode(mode,{focus=false}={}){
+  state.mode=mode==='article'?'article':'magazine';
+  const article=state.mode==='article'&&state.totalPages>0;
+  $('readingModeBtn').setAttribute('aria-pressed',String(article));$('readingModeBtn').textContent=article?'Magazine view':'Read text';
+  $('articlePanel').hidden=!article;$('bookMount').hidden=article||!state.totalPages;
+  $('readerStage').classList.toggle('is-article',article);
+  if(article){renderCurrentArticle();if(focus)$('articleContent').focus({preventScroll:true})}
+  else if(state.flip){const selected=state.currentPage;state.programmaticPage=selected;try{state.flip.update();state.flip.turnToPage(selected)}catch(_){}finally{state.currentPage=selected;state.programmaticPage=null}}
+  scheduleOverflowCheck();updatePageInfo();
+}
+function pageNumberFromAuthored(value){
+  const n=Number(value);if(!Number.isInteger(n)||n<1)return 0;
+  const authored=state.issuePages.findIndex(page=>Number(page.pageNo||page.page_no)===n);
+  return authored>=0?authored+1:(n<=state.totalPages?n:0);
+}
+function bindStructuredActions(container){
+  container.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').forEach(button=>{
+    ['pointerdown','mousedown','touchstart'].forEach(type=>button.addEventListener(type,event=>event.stopPropagation(),{passive:true}));
+    button.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      const pageTarget=button.getAttribute('data-structured-page'),path=button.getAttribute('data-structured-path'),url=button.getAttribute('data-structured-url');
+      if(pageTarget){const page=pageNumberFromAuthored(pageTarget);if(page)goToPage(page);else status('That page is not available in this issue.','warn')}
+      else if(path)post('VOY_NAVIGATE',{path,issueId:issueKey(),page:state.currentPage+1});
+      else if(url&&!safeOpenUrl(url,true))status('That link is not available.','warn');
+    });
+  });
+}
+function renderCurrentArticle(){
+  const page=state.issuePages[state.currentPage],host=$('articleContent');
+  if(page)host.innerHTML=pageRenderer().renderArticle(page,state.activeIssue||{});
+  else{
+    const indexed=state.textIndex.find(x=>x.page===state.currentPage+1);
+    host.innerHTML=`<article class="voy-article"><header><p class="voy-article-kicker">${esc(state.activeIssue?.title||'VOY')}</p><h1>Page ${state.currentPage+1}</h1></header><p class="pdf-readable-text">${esc(indexed?.text||'Text is not available for this PDF page. Use magazine view or open the original PDF.')}</p></article>`;
+  }
+  bindStructuredActions(host);
+  const interactions=[...(state.pages[state.currentPage]?.nativeInteractions||[]),...interactionForPage(state.currentPage+1)];
+  if(interactions.length){const actions=document.createElement('div');actions.className='article-interactions';actions.setAttribute('aria-label','Page links');interactions.forEach(i=>{const button=document.createElement('button');button.type='button';button.className='btn light';button.textContent=i.label||i.tooltip||'Open page link';button.addEventListener('click',()=>activateInteraction(i));actions.appendChild(button)});host.appendChild(actions)}
+  $('articlePageLabel').textContent=`Page ${state.currentPage+1} of ${state.totalPages}`;
+}
+function scheduleOverflowCheck(){
+  if(overflowFrame!==null)cancelAnimationFrame(overflowFrame);
+  overflowFrame=requestAnimationFrame(()=>{overflowFrame=null;checkOverflow()});
+}
+function checkOverflow(){
+  if(state.mode==='article'||!state.issuePages.length){$('overflowNotice').hidden=true;return}
+  const indexes=visiblePageIndexes();let overflowing=false;
+  for(const index of indexes){
+    const element=state.pageElements[index];if(!element)continue;
+    const result=pageRenderer()?.measureOverflow?.(element);
+    if(result===true||result?.overflow===true)state.overflowPages.add(index);
+    else if(result===false||result?.overflow===false)state.overflowPages.delete(index);
+    if(state.overflowPages.has(index))overflowing=true;
+  }
+  $('overflowNotice').hidden=!overflowing;
+}
+function visiblePageIndexes(){
+  const total=state.totalPages;
+  if(state.mode==='article')return total?[state.currentPage]:[];
+  const index=state.flip?.getCurrentPageIndex?.()??state.currentPage;
+  if(state.flip?.getOrientation?.()==='landscape'&&index>0&&index<total-1)return [index,index+1].filter(i=>i<total);
+  return total?[index]:[];
+}
+function addThumbnail(pageNumber,title,image=''){
+  const button=document.createElement('button');button.type='button';button.className='page-thumb';button.dataset.page=pageNumber;
+  button.setAttribute('aria-label',`Page ${pageNumber}${title?': '+title:''}`);
+  if(image){const img=document.createElement('img');img.src=image;img.alt='';button.appendChild(img)}
+  else{const caption=document.createElement('span');caption.className='structured-thumb-view';caption.textContent=title||`Page ${pageNumber}`;button.appendChild(caption)}
+  const number=document.createElement('span');number.className='thumb-number';number.textContent=pageNumber;button.appendChild(number);
+  button.addEventListener('click',()=>goToPage(pageNumber));$('thumbnailRail').appendChild(button);
+}
+function initializeFlip(book,{ratio=650/460}={}){
+  if(window.St?.PageFlip){
+    try{
+      const flip=new window.St.PageFlip(book,{width:460,height:Math.round(460*ratio),size:'stretch',minWidth:250,maxWidth:620,minHeight:350,maxHeight:900,drawShadow:true,flippingTime:reducedMotion?.matches?1:650,usePortrait:true,startZIndex:1,autoSize:true,maxShadowOpacity:.28,showCover:true,mobileScrollSupport:true,swipeDistance:30,clickEventForward:true,useMouseEvents:true,disableFlipByClick:true});
+      state.flip=flip;flip.loadFromHTML(book.querySelectorAll(':scope > .page'));
+      flip.on('flip',event=>{state.currentPage=state.programmaticPage??clamp(Number(event.data)||0,0,Math.max(0,state.totalPages-1));if(state.mode==='article')renderCurrentArticle();updatePageInfo();scheduleOverflowCheck()});
+      flip.on('changeOrientation',()=>{updatePageInfo();scheduleOverflowCheck()});
+      flip.on('changeState',event=>{if(event.data==='read')scheduleOverflowCheck()});
+      return;
+    }catch(_){
+      const pages=state.pageElements;book=replaceBook();pages.forEach(element=>book.appendChild(element));
+    }
+  }
+  state.flip=null;book.classList.add('structured-static');showStaticPage();
+}
+function showStaticPage(){
+  if(state.flip)return;
+  state.pageElements.forEach((element,index)=>{element.hidden=index!==state.currentPage;element.setAttribute('aria-hidden',String(index!==state.currentPage))});
+}
+async function renderStructuredFlipPages(rows,loadId=state.loadId){
+  if(loadId!==state.loadId)return;
+  const book=$('flipBook');state.issuePages=rows;state.totalPages=rows.length;state.pageElements=[];
+  rows.forEach((page,index)=>{
+    const pageNumber=index+1,element=document.createElement('div');element.className='page structured-page';element.dataset.pageNumber=pageNumber;
+    if(index===0||index===rows.length-1)element.dataset.density='hard';
+    element.innerHTML=pageRenderer().renderPage(page,state.activeIssue||{});bindStructuredActions(element);
+    element.querySelectorAll('img').forEach(image=>image.addEventListener('load',scheduleOverflowCheck,{once:true}));
+    const interactions=interactionForPage(pageNumber);renderInteractionLayer(element,pageNumber,interactions);
+    state.pageInteractionCounts[pageNumber]=interactions.length+element.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').length;
+    book.appendChild(element);state.pageElements.push(element);state.pages.push({pageNumber,pageId:page.pageId});
+    state.textIndex.push({page:pageNumber,text:pageRenderer().pageText(page)});addThumbnail(pageNumber,page.title);
+  });
+  initializeFlip(book);$('readingModeBtn').disabled=false;$('indexInfo').textContent=`${rows.length} pages available to search`;
+  setMode(state.mode);setBusy(false);status('');scheduleOverflowCheck();
+  if(document.fonts?.ready)document.fonts.ready.then(()=>{if(loadId===state.loadId)scheduleOverflowCheck()});
+}
+async function loadPdf(url,loadId=state.loadId){
+  const safe=safeHttpUrl(url);
+  if(!safe){showPlaceholder('This issue is unavailable','Please choose another issue.');status('There are no published pages or a usable PDF for this issue.','warn');setBusy(false);return}
+  $('openPdfBtn').hidden=false;$('openPdfBtn').style.display='inline-flex';state.pdfMode=true;
+  try{
+    if(!window.pdfjsLib)throw new Error('PDF renderer unavailable');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const task=window.pdfjsLib.getDocument(safe);state.pdfTask=task;
+    const pdf=await task.promise;
+    if(loadId!==state.loadId){try{await pdf.destroy()}catch(_){}return}
+    state.pdf=pdf;state.pdfTask=null;
+    await renderFlipPages(pdf,loadId);
+    if(loadId!==state.loadId)return;
+    $('readingModeBtn').disabled=false;setMode(state.mode);setBusy(false);status('');
+  }catch(error){
+    if(loadId!==state.loadId)return;
+    cancelPdf();replaceBook();state.totalPages=0;state.pageElements=[];state.pages=[];state.textIndex=[];
+    $('thumbnailRail').replaceChildren();$('bookMount').hidden=true;$('articlePanel').hidden=true;$('readingModeBtn').disabled=true;
+    $('fallbackFrame').src=safe;$('fallbackFrame').style.display='block';setBusy(false);updatePageInfo();
+    status('The page-turn reader is unavailable. You can read this issue in the PDF viewer or open the original PDF.','warn');
+  }
+}
+async function renderFlipPages(pdf=state.pdf,loadId=state.loadId){
+  const book=$('flipBook');const total=Math.min(pdf.numPages,120);state.totalPages=total;let ratio=650/460;
+  for(let number=1;number<=total;number++){
+    if(loadId!==state.loadId)return;
+    const page=await pdf.getPage(number);if(loadId!==state.loadId)return;
+    const viewport=page.getViewport({scale:Math.min(1.55,1400/Math.max(page.getViewport({scale:1}).width,1))});
+    if(number===1)ratio=viewport.height/viewport.width;
+    const canvas=document.createElement('canvas');canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+    await page.render({canvasContext:canvas.getContext('2d',{alpha:false}),viewport,background:'#ffffff'}).promise;if(loadId!==state.loadId)return;
+    const element=document.createElement('div');element.className='page';element.dataset.pageNumber=number;
+    if(number===1||number===total)element.dataset.density='hard';
+    const image=document.createElement('img');image.src=canvas.toDataURL('image/jpeg',.9);image.alt=`${state.activeIssue?.title||'VOY'}, page ${number}`;element.appendChild(image);
+    const annotations=await pdfAnnotationInteractions(page,viewport,number);if(loadId!==state.loadId)return;
+    const interactions=[...annotations,...interactionForPage(number)];renderInteractionLayer(element,number,interactions);state.pageInteractionCounts[number]=interactions.length;
+    state.pages.push({pageNumber:number,nativeInteractions:annotations});state.pageElements.push(element);book.appendChild(element);
+    const thumbnail=document.createElement('canvas');thumbnail.width=92;thumbnail.height=Math.round(92*ratio);thumbnail.getContext('2d').drawImage(canvas,0,0,thumbnail.width,thumbnail.height);
+    addThumbnail(number,'',thumbnail.toDataURL('image/jpeg',.65));
+    try{const content=await page.getTextContent();if(loadId!==state.loadId)return;state.textIndex.push({page:number,text:content.items.map(item=>item.str+(item.hasEOL?'\n':' ')).join('').trim()})}catch(_){if(loadId!==state.loadId)return;state.textIndex.push({page:number,text:''})}
+    canvas.width=canvas.height=0;
+    $('indexInfo').textContent=`Preparing page ${number} of ${total}`;
+  }
+  if(loadId!==state.loadId)return;initializeFlip(book,{ratio});
+  $('indexInfo').textContent=pdf.numPages>total?`${total} pages in this reader; open PDF for all ${pdf.numPages} pages`:`${total} PDF pages available to search`;
+}
+async function renderBootstrap(payload){
+  const previousKey=issueKey(),previousPage=state.currentPage+1;
+  state.issues=Array.isArray(payload.issues)?payload.issues:[];state.structuredPages=Array.isArray(payload.pages||payload.voyPages)?(payload.pages||payload.voyPages):[];
+  state.categories=Array.isArray(payload.categories)?payload.categories:[];state.banners=Array.isArray(payload.banners)?payload.banners:[];state.travelCards=Array.isArray(payload.travelCards)?payload.travelCards:[];
+  state.globalInteractions=parseList(payload.interactions||payload.hotspots||payload.interactiveElements);
+  renderFilters();renderIssues();renderTravelCards();renderBanners();
+  const requested=String(payload.requestedIssue||previousKey||'');
+  const latest=(requested?state.issues.find(issue=>issueKey(issue)===requested||String(issue.slug||'')===requested):null)||state.issues.find(issue=>issue.featured)||sortedIssues()[0];
+  if(!latest){
+    ++state.loadId;state.activeIssue=null;state.activeInteractions=[];resetReader();
+    $('issueTitle').textContent='VOY Magazine';$('issueMeta').textContent='New editions will appear here.';
+    $('activeIssueTitle').textContent='VOY Magazine';$('activeIssueEdition').textContent='';$('activeIssueSummary').textContent='New editions will appear here.';$('activeIssueTags').replaceChildren();
+    $('searchResults').replaceChildren();showPlaceholder('No issues published yet','Please return soon for the next edition of VOY.');setBusy(false);status('');return;
+  }
+  const requestedPage=Number(payload.requestedPage)||((issueKey(latest)===previousKey)?previousPage:1);
+  const selected=await selectIssue(issueKey(latest),{page:requestedPage});
+  if(selected&&payload.publicationWarnings?.[0]?.message)status(payload.publicationWarnings[0].message,'warn');
+}
+function sortedIssues(){
+  const items=[...state.issues];return $('sort').value==='title'?items.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''))):items.sort((a,b)=>(Date.parse(b.publishDate||b.publishedAt)||0)-(Date.parse(a.publishDate||a.publishedAt)||0));
+}
+function matchesIssue(issue){return (!$('category').value||arr(issue.categories).includes($('category').value))&&(!$('destination').value||arr(issue.destinations||issue.destinationTags).includes($('destination').value))}
 function renderFilters(){
-  const cats=state.categories.length?state.categories:["Destinations","Hotels","Food & Culture","Family Travel","Signature Collection","City Breaks","Beach","Cruise","Travel Tips"];
-  $("category").innerHTML=`<option value="">All categories</option>`+cats.map(c=>`<option>${esc(c.title||c)}</option>`).join("");
-  const dests=[...new Set(state.issues.flatMap(i=>arr(i.destinations||i.destinationTags)))].filter(Boolean).sort();
-  $("destination").innerHTML=`<option value="">All destinations</option>`+dests.map(d=>`<option>${esc(d)}</option>`).join("");
-  $("issueSelect").innerHTML=`<option value="">Select issue</option>`+state.issues.map(i=>`<option value="${esc(i.issueId||i._id)}">${esc(i.title)}</option>`).join("");
+  const current={category:$('category').value,destination:$('destination').value};
+  const cats=[...new Set([...state.categories.map(c=>typeof c==='string'?c:(c.title||c.name||'')),...state.issues.flatMap(issue=>arr(issue.categories))])].filter(Boolean).sort();
+  $('category').innerHTML='<option value="">All categories</option>'+cats.map(c=>`<option>${esc(c)}</option>`).join('');
+  const destinations=[...new Set(state.issues.flatMap(issue=>arr(issue.destinations||issue.destinationTags)))].filter(Boolean).sort();
+  $('destination').innerHTML='<option value="">All destinations</option>'+destinations.map(d=>`<option>${esc(d)}</option>`).join('');
+  $('issueSelect').innerHTML='<option value="">Select issue</option>'+sortedIssues().map(issue=>`<option value="${esc(issueKey(issue))}">${esc(issue.title)}</option>`).join('');
+  for(const id of ['category','destination'])if([...$(id).options].some(option=>option.value===current[id]))$(id).value=current[id];
+  $('openLatestBtn').disabled=!state.issues.length;
 }
 function renderIssues(){
-  $("issueList").innerHTML=state.issues.map(i=>`
-    <button class="issue" data-issue="${esc(i.issueId||i._id)}">
-      <div class="issue-cover" style="${esc(imageStyle(i.coverImageUrl||i.coverImage||i.imageUrl||i.image))}"></div>
-      <div class="issue-body">
-        <strong>${esc(i.title)}</strong>
-        <span>${esc(i.subtitle||i.summary||"")}</span>
-        <div class="pill-row">${arr(i.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join("")}</div>
-      </div>
-    </button>`).join("") || `<div class="issue"><div class="issue-body"><strong>No issues published yet</strong><span>Upload a PDF in VOY Control.</span></div></div>`;
-  document.querySelectorAll("[data-issue]").forEach(b=>b.onclick=()=>selectIssue(b.dataset.issue));
+  $('issueList').innerHTML=sortedIssues().filter(matchesIssue).map(issue=>`<button type="button" class="issue" data-issue="${esc(issueKey(issue))}"><div class="issue-cover" style="${esc(imageStyle(issue.coverImageUrl||issue.imageUrl))}"><span>${esc(issue.edition||'VOY')}</span></div><div class="issue-body"><strong>${esc(issue.title)}</strong><span>${esc(issue.summary||issue.subtitle||'')}</span><div class="pill-row">${arr(issue.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join('')}</div></div></button>`).join('')||'<p class="empty-state">No published issues match these filters.</p>';
+  $('issueList').querySelectorAll('[data-issue]').forEach(button=>button.addEventListener('click',()=>openIssueForReading(button.dataset.issue).catch(readerError)));
+}
+async function openIssueForReading(issueId){
+  if(await selectIssue(issueId)){$('voyReader').scrollIntoView({behavior:reducedMotion?.matches?'auto':'smooth',block:'start'});$('voyReader').focus({preventScroll:true})}
 }
 function renderTravelCards(){
-  $("travelCards").innerHTML=(state.travelCards||[]).map(c=>`
-    <button class="travel-card" data-path="${esc(c.path||"")}">
-      <div class="travel-img" style="${esc(imageStyle(c.imageUrl||c.image))}"></div>
-      <div class="travel-body">
-        <strong>${esc(c.title)}</strong>
-        <span>${esc(c.summary||c.description||"")}</span>
-        <div class="pill-row">${arr(c.tags).slice(0,3).map(t=>`<span class="pill">${esc(t)}</span>`).join("")}</div>
-      </div>
-    </button>`).join("") || fallbackTravelCards();
-  document.querySelectorAll(".travel-card[data-path]").forEach(b=>b.onclick=()=>{if(b.dataset.path)post("VOY_NAVIGATE",{path:b.dataset.path})});
-}
-function fallbackTravelCards(){
-  return [
-    {title:"Signature Collection",summary:"Curated SKANDI journeys and premium escapes.",path:"/signature-collection"},
-    {title:"Our destinations",summary:"Explore places featured in VOY Atelier.",path:"/destinations"},
-    {title:"Hotels",summary:"Handpicked stays and destination hotels.",path:"/hotels"},
-    {title:"Tours & Activities",summary:"Local experiences and excursions.",path:"/tours-activities"}
-  ].map(c=>`<button class="travel-card" data-path="${c.path}"><div class="travel-img"></div><div class="travel-body"><strong>${c.title}</strong><span>${c.summary}</span></div></button>`).join("");
+  const cards=state.travelCards.filter(card=>card.title&&(card.path||safeHttpUrl(card.url||card.href)));
+  $('travelSection').hidden=!cards.length;
+  $('travelCards').innerHTML=cards.map(card=>`<button type="button" class="travel-card" ${card.path?`data-structured-path="${esc(card.path)}"`:`data-structured-url="${esc(safeHttpUrl(card.url||card.href))}"`}><div class="travel-img" style="${esc(imageStyle(card.imageUrl||card.image))}"></div><div class="travel-body"><strong>${esc(card.title)}</strong><span>${esc(card.summary||card.description||'')}</span>${arr(card.tags).map(tag=>`<span class="pill">${esc(tag)}</span>`).join('')}</div></button>`).join('');bindStructuredActions($('travelCards'));
 }
 function renderBanners(){
-  const top=state.banners.find(b=>b.slot==="top")||state.banners[0];
-  const side=state.banners.find(b=>b.slot==="side")||state.banners[1];
-  if(top)$("adTop").innerHTML=`<div class="side-kicker">Featured by SKANDI</div><h2>${esc(top.title)}</h2><span>${esc(top.summary||top.description||"")}</span>${top.path?`<button class="btn teal" data-banner="${esc(top.path)}" type="button">Explore journey</button>`:""}`;
-  if(side)$("adSide").innerHTML=`<div class="side-kicker">SKANDI recommendation</div><h2>${esc(side.title)}</h2><span>${esc(side.summary||side.description||"")}</span>${side.path?`<button class="btn gold" data-banner="${esc(side.path)}" type="button">View details</button>`:""}`;
-  document.querySelectorAll("[data-banner]").forEach(b=>b.onclick=()=>post("VOY_NAVIGATE",{path:b.dataset.banner}));
-}
-async function selectIssue(issueId){
-  const issue=state.issues.find(i=>String(i.issueId||i._id)===String(issueId));
-  if(!issue)return;
-  state.activeIssue=issue;
-  state.activeInteractions=getIssueInteractions(issue);
-  $("issueSelect").value=issue.issueId||issue._id;
-  $("issueTitle").textContent=issue.title||"VOY Atelier";
-  $("issueMeta").textContent=[issue.edition,fmt(issue.publishDate),arr(issue.categories).join(", ")].filter(Boolean).join(" · ");
-  if($("activeIssueTitle"))$("activeIssueTitle").textContent=issue.title||"VOY Atelier";
-  if($("activeIssueEdition"))$("activeIssueEdition").textContent=[issue.edition,fmt(issue.publishDate)].filter(Boolean).join(" · ")||"VOY Atelier";
-  if($("activeIssueSummary"))$("activeIssueSummary").textContent=issue.summary||issue.subtitle||"Destination stories, hotels and curated journeys from SKANDI.";
-  if($("activeIssueTags"))$("activeIssueTags").innerHTML=arr(issue.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join("");
-  $("placeholder").style.display="none";
-  status("Preparing the VOY page-turn reader...");
-  post("VOY_ISSUE_OPENED",{issueId:issue.issueId||issue._id});
-  const pages=state.structuredPages.filter(page=>String(page.issueId||page.issue_id||"")===String(issue.issueId||issue._id)).sort((a,b)=>Number(a.pageNo||a.page_no||0)-Number(b.pageNo||b.page_no||0));
-  if(pages.length)await renderStructuredFlipPages(pages);
-  else await loadPdf(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl);
-}
-function structuredBlocks(page){return parseList(page.blocks).filter(x=>x&&typeof x==='object'&&!Array.isArray(x))}
-function safeImageFit(value){return ["cover","contain","fill","scale-down","none"].includes(String(value||""))?String(value):"cover"}
-function safeImagePosition(value){const raw=String(value||"center center").trim();return /^[a-z0-9.% -]{1,60}$/i.test(raw)?raw:"center center"}
-function structuredImage(url,fit="cover",position="center center"){
-  const value=String(url||"").trim().replace(/["'()\\]/g,"");
-  return value?`style="background-image:url(${value});background-size:${safeImageFit(fit)};background-position:${safeImagePosition(position)}"`:""
-}
-function structuredVars(page,imageUrl=""){
-  const hex=(value,fallback)=>/^#[0-9a-f]{6}$/i.test(String(value||""))?value:fallback;
-  const allowed=["Montserrat","Inter","Playfair Display","Cormorant Garamond","Georgia","Arial"];
-  const heading=allowed.includes(page.headingFont)?page.headingFont:"Montserrat";
-  const body=allowed.includes(page.bodyFont)?page.bodyFont:"Inter";
-  const bg=String(imageUrl||"").trim().replace(/["'()\\]/g,"");
-  const fit=safeImageFit(page.imageFit);
-  const pos=safeImagePosition(page.imagePosition);
-  return `style="--p-bg:${hex(page.backgroundColor,"#ffffff")};--p-text:${hex(page.textColor,"#103154")};--p-accent:${hex(page.accentColor,"#4dcad6")};--p-heading:'${heading}';--p-body:'${body}';${bg?`background-image:url(${bg});background-size:${fit};background-position:${pos};`:""}"`;
-}
-function voyLogoMarkup(x){
-  const logos=[x.logoUrl,x.secondaryLogoUrl].filter(Boolean);
-  return logos.length?`<div class="voyp-partner-logos ${logos.length>1?"dual":""}">${logos.map((url,index)=>`<img src="${esc(url)}" alt="${esc(index===0?(x.title||"Partner logo"):"")}" loading="eager">`).join("")}</div>`:`<div class="voyp-partner-logo-fallback">${esc(x.code||x.title||"VOY")}</div>`;
-}
-
-function structuredPageHtml(page,issue){
-  const tpl=page.template||"feature";const title=esc(page.title||"Untitled VOY Page");const kicker=esc(page.kicker||"VOY by SKANDI");const deck=esc(page.deck||"");const body=esc(page.body||"").replace(/\n/g,"<br>");const cta=esc(page.ctaLabel||"Explore more");const vars=structuredVars(page);const hero=structuredImage(page.imageUrl,page.imageFit,page.imagePosition);const second=structuredImage(page.secondaryImageUrl||page.imageUrl,page.imageFit,page.imagePosition);
-  const credit=page.imageCredit?`<div class="voyp-credit">Image: ${esc(page.imageCredit)}</div>`:"";const footer=`<footer class="voyp-footer"><span>${esc(page.footerText||"VOY by SKANDI · skanditravels.com")}</span><b>${esc(page.pageNo||"")}</b></footer>`;
-  const items=()=>structuredBlocks(page);
-  const cards=(rows,cls="")=>rows.map(x=>`<article class="voyp-card ${cls}">${x.imageUrl?`<div class="voyp-card-img" ${structuredImage(x.imageUrl)}></div>`:""}<small>${esc(x.meta||x.kicker||"")}</small><h3>${esc(x.title||"Untitled")}</h3><p>${esc(x.subtitle||x.body||"")}</p>${x.price?`<b class="voyp-price">${esc(x.price)}</b>`:""}${x.cta?`<button class="voyp-cta" type="button" ${x.href?`data-structured-url="${esc(x.href)}"`:`data-structured-path="${esc(x.path||page.ctaPath||"")}"`}>${esc(x.cta)}</button>`:""}</article>`).join("");
-  if(tpl==="cover")return `<section class="voyp voyp-cover" ${structuredVars(page,page.imageUrl)}><div class="voyp-cover-top"><b>VOY</b><span>BY SKANDI</span></div><div class="voyp-cover-copy"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p><div class="voyp-cover-lines">${items().map(x=>`<span>${esc(x.title||"")}</span>`).join("")||body}</div><em>${esc(issue.edition||"Special Edition")}</em></div>${credit}</section>`;
-  if(tpl==="contents")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-contents">${items().map((x,i)=>`<div><b>${esc(x.meta||String(i+1).padStart(2,"0"))}</b><span><strong>${esc(x.title)}</strong><em>${esc(x.subtitle||"")}</em></span></div>`).join("")}</div><aside class="voyp-note">${body}</aside>${footer}</section>`;
-  if(tpl==="brand-feature")return `<section class="voyp voyp-split" ${vars}><div class="voyp-split-img" ${hero}></div><div class="voyp-split-copy"><small>${kicker}</small><h1>${title}</h1><p class="voyp-lead">${deck}</p><div class="voyp-columns">${body}</div><span class="voyp-rule"></span></div>${credit}${footer}</section>`;
-  if(tpl==="offers")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-card-grid voyp-offers">${cards(items(),"offer")}</div><p class="voyp-smallprint">${body}</p>${footer}</section>`;
-  if(tpl==="section-opener")return `<section class="voyp voyp-opener" ${structuredVars(page,page.imageUrl)}><div><small>${kicker}</small><h1>${title}</h1><p>${deck}</p>${body?`<div class="voyp-wide-copy">${body}</div>`:""}<span>${esc(page.destination||"Explore with SKANDI")}</span></div>${credit}</section>`;
-  if(tpl==="feature")return `<section class="voyp voyp-feature" ${vars}><div class="voyp-feature-img" ${hero}></div><article><small>${kicker}</small><h1>${title}</h1><p class="voyp-lead">${deck}</p><div class="voyp-columns">${body}</div></article>${credit}${footer}</section>`;
-  if(tpl==="destination-grid")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-destination-grid">${items().map(x=>`<article class="voyp-card voyp-destination-card">${x.imageUrl?`<div class="voyp-card-img" ${structuredImage(x.imageUrl)}></div>`:""}<small>${esc(x.meta||"")}</small><h3>${esc(x.title||"Destination")}</h3><p>${esc(x.subtitle||"")}</p><dl class="voyp-destination-facts">${x.stay?`<div><dt>Stay</dt><dd>${esc(x.stay)}</dd></div>`:""}${x.do?`<div><dt>Do</dt><dd>${esc(x.do)}</dd></div>`:""}${x.eat?`<div><dt>Eat</dt><dd>${esc(x.eat)}</dd></div>`:""}${x.gettingThere?`<div><dt>Getting there</dt><dd>${esc(x.gettingThere)}</dd></div>`:""}</dl></article>`).join("")}</div>${body?`<div class="voyp-wide-copy">${body}</div>`:""}${footer}</section>`;
-  if(tpl==="nightlife")return `<section class="voyp voyp-night" ${structuredVars(page,page.imageUrl)}><div class="voyp-night-card"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p><div>${body}</div></div>${credit}${footer}</section>`;
-  if(tpl==="experiences")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-experience-grid">${cards(items())}</div><div class="voyp-wide-copy">${body}</div>${footer}</section>`;
-  if(tpl==="travel-well")return `<section class="voyp voyp-tips" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-tip-list">${items().map((x,i)=>`<article><b>${String(i+1).padStart(2,"0")}</b><div><h3>${esc(x.title)}</h3><p>${esc(x.body||x.subtitle||"")}</p></div></article>`).join("")}</div><aside ${second}></aside>${body?`<div class="voyp-wide-copy">${body}</div>`:""}${footer}</section>`;
-  if(tpl==="airline-guide")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-airline-directory-grid">${items().map((x,i)=>`<article class="voyp-airline-directory-card">${voyLogoMarkup(x)}<div><small>${esc(x.meta||`PROFILE ${String(i+1).padStart(2,"0")}`)}</small><h3>${esc(x.title||"Airline")}</h3><p>${esc(x.subtitle||x.body||"")}</p></div></article>`).join("")}</div><div class="voyp-wide-copy">${body}</div>${footer}</section>`;
-  if(tpl==="airline-profile")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-airline-profile-grid">${items().map(x=>`<article class="voyp-airline-profile-card"><header>${voyLogoMarkup(x)}<small>${esc(x.subtitle||"Airline profile")}</small><h3>${esc(x.title||"Airline")}</h3><p>${esc(x.body||"")}</p></header><div class="voyp-airline-facts"><div><b>Cabins</b><span>${esc(x.meta||"Confirm for your route")}</span></div><div><b>Seat & comfort</b><span>${esc(x.seat||"Aircraft dependent")}</span></div><div><b>Baggage</b><span>${esc(x.baggage||"Fare dependent")}</span></div><div><b>Food & drink</b><span>${esc(x.food||"Route and cabin dependent")}</span></div><div><b>Wi-Fi & power</b><span>${esc(x.wifi||"Aircraft dependent")}</span></div><div><b>Airport benefits</b><span>${esc(x.airport||"Fare, cabin or status dependent")}</span></div><div><b>Loyalty</b><span>${esc(x.loyalty||"Check current program benefits")}</span></div></div><aside class="voyp-profile-tip"><b>VOY tip</b><span>${esc(x.tip||"")}</span></aside><aside class="voyp-profile-booking"><b>Know before you book</b><span>${esc(x.booking||"")}</span></aside></article>`).join("")}</div>${body?`<div class="voyp-wide-copy">${body}</div>`:""}${footer}</section>`;
-  if(tpl==="onboard-guide")return `<section class="voyp voyp-onboard" ${vars}><div class="voyp-feature-img" ${hero}></div><article><small>${kicker}</small><h1>${title}</h1><p class="voyp-lead">${deck}</p><div class="voyp-service-grid">${cards(items())}</div>${body?`<div class="voyp-wide-copy">${body}</div>`:""}</article>${footer}</section>`;
-  if(tpl==="airport-guide")return `<section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-airport-grid">${items().map(x=>`<article class="voyp-airport-card"><div class="voyp-airport-code"><strong>${esc(x.code||"")}</strong><span>${esc(x.meta||"Airport")}</span></div><div class="voyp-airport-content">${voyLogoMarkup(x)}<h3>${esc(x.title||"Airport")}</h3><small>${esc(x.location||x.subtitle||"")}</small><dl><div><dt>Role</dt><dd>${esc(x.role||x.body||"")}</dd></div><div><dt>Plan for</dt><dd>${esc(x.plan||"")}</dd></div><div><dt>VOY note</dt><dd>${esc(x.note||"")}</dd></div></dl></div></article>`).join("")}</div><div class="voyp-wide-copy">${body}</div>${footer}</section>`;
-  if(tpl==="route-map")return `<section class="voyp voyp-map" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header>${page.imageUrl?`<div class="voyp-map-art" ${hero}></div>`:""}<div class="voyp-route-list">${items().map(x=>`<div><b>${esc(x.title)}</b><span>${esc(x.subtitle||x.body||"")}</span></div>`).join("")}</div>${body?`<div class="voyp-wide-copy">${body}</div>`:""}${footer}</section>`;
-  if(tpl==="transfer-promise")return `<section class="voyp voyp-paper voyp-transfer" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-transfer-grid">${items().map((x,i)=>`<article><b>${String(i+1).padStart(2,"0")}</b><div><small>${esc(x.subtitle||x.meta||"SKANDI standard")}</small><h3>${esc(x.title||"Transfer standard")}</h3><p>${esc(x.body||"")}</p></div></article>`).join("")}</div><div class="voyp-wide-copy">${body}</div>${footer}</section>`;
-  if(tpl==="signature-collection")return `<section class="voyp voyp-signature" ${vars}><div class="voyp-signature-hero" ${hero}><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></div><div class="voyp-signature-cards">${cards(items())}</div>${body?`<div class="voyp-wide-copy">${body}</div>`:""}${footer}</section>`;
-  return `<section class="voyp voyp-back" ${structuredVars(page,page.imageUrl)}><div><small>${kicker}</small><h1>${title}</h1><p>${deck}</p>${body?`<div class="voyp-wide-copy">${body}</div>`:""}${page.ctaPath&&page.ctaLabel?`<button class="voyp-back-cta" type="button" data-structured-path="${esc(page.ctaPath)}">${cta}</button>`:""}</div>${credit}</section>`;
-}
-async function renderStructuredFlipPages(rows){
-  const container=$("flipBook"),thumbnails=$("thumbnailRail");
-  if(state.flip&&state.flip.destroy){try{state.flip.destroy()}catch(e){}}
-  state.flip=null;state.pdf=null;state.pages=[];state.totalPages=rows.length;state.textIndex=[];state.currentPage=0;state.pageInteractionCounts={};
-  container.innerHTML="";container.classList.remove("structured-static");if(thumbnails)thumbnails.innerHTML="";container.style.display="block";$("fallbackFrame").style.display="none";$("openPdfBtn").style.display="none";
-  rows.forEach((page,index)=>{
-    const pageNumber=index+1;const div=document.createElement("div");div.className="page structured-page";if(index===0||index===rows.length-1)div.dataset.density="hard";div.dataset.pageNumber=pageNumber;div.innerHTML=structuredPageHtml(page,state.activeIssue||{});
-    const interactions=interactionForPage(pageNumber);state.pageInteractionCounts[pageNumber]=interactions.length;renderInteractionLayer(div,pageNumber,interactions);container.appendChild(div);state.pages.push({pageNumber,interactionCount:interactions.length,pageId:page.pageId});
-    state.textIndex.push({page:pageNumber,text:[page.kicker,page.title,page.deck,page.body,page.destination,JSON.stringify(page.blocks||[])].filter(Boolean).join(" ")});
-    if(thumbnails){const thumb=document.createElement("button");thumb.type="button";thumb.className="page-thumb structured-page-thumb";thumb.dataset.page=pageNumber;thumb.innerHTML=`<div class="structured-thumb-view"><small>${esc(page.kicker||"VOY")}</small><strong>${esc(page.title||`Page ${pageNumber}`)}</strong></div><span>${pageNumber}</span>`;thumb.addEventListener("click",()=>goToPage(pageNumber));thumbnails.appendChild(thumb)}
-    div.querySelectorAll("[data-structured-path]").forEach(button=>button.addEventListener("click",event=>{event.stopPropagation();const path=button.getAttribute("data-structured-path");if(path)post("VOY_NAVIGATE",{path,issueId:issueKey(),page:pageNumber})}));
-    div.querySelectorAll("[data-structured-url]").forEach(button=>button.addEventListener("click",event=>{event.stopPropagation();safeOpenUrl(button.getAttribute("data-structured-url"),true)}));
-  });
-  $("indexInfo").textContent=`Search index ready · ${rows.length} structured pages`;if($("pageRange")){ $("pageRange").max=rows.length;$("pageRange").value=1 }if($("pageJumpInput")){ $("pageJumpInput").max=rows.length;$("pageJumpInput").value=1 }
-  if(window.St&&window.St.PageFlip){state.flip=new St.PageFlip(container,{width:460,height:650,size:"stretch",minWidth:270,maxWidth:620,minHeight:382,maxHeight:900,drawShadow:true,flippingTime:980,usePortrait:true,startZIndex:1,autoSize:true,maxShadowOpacity:.48,showCover:true,mobileScrollSupport:false,swipeDistance:18,clickEventForward:true,useMouseEvents:true,disableFlipByClick:false});state.flip.loadFromHTML(container.querySelectorAll(":scope > .page"));state.flip.on("flip",e=>{state.currentPage=e.data;updatePageInfo();updateInteractiveInfo()});state.flip.on("changeOrientation",()=>{updatePageInfo();updateInteractiveInfo()});updatePageInfo();updateInteractiveInfo();status("")}else{container.classList.add("structured-static");status("Page flip library did not load. Showing the digital pages without animation.","warn")}
-}
-async function loadPdf(url){
-  if(!url){status("This issue does not have a PDF URL yet.","warn");return;}
-  try{
-    if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";}
-    state.pdf=await pdfjsLib.getDocument(url).promise;
-    state.pages=[];state.totalPages=Math.min(state.pdf.numPages,120);state.textIndex=[];state.currentPage=0;state.pageInteractionCounts={};
-    $("openPdfBtn").style.display="inline-flex";
-    $("indexInfo").textContent=`Reading ${state.pdf.numPages} PDF pages...`;
-    await renderFlipPages();
-    extractTextIndex();
-    status("");
-  }catch(error){
-    $("fallbackFrame").src=url;
-    $("fallbackFrame").style.display="block";
-    $("flipBook").style.display="none";
-    status("Animated reader could not load this PDF. Showing the standard PDF reader instead. Check PDF URL/CORS settings for animated mode.","warn");
+  const available=state.banners.filter(banner=>banner.title&&banner.active!==false);const used=new Set();
+  for(const [id,slot] of [['adTop','top'],['adSide','side']]){
+    const banner=available.find(b=>b.slot===slot&&!used.has(b))||available.find(b=>!used.has(b));const host=$(id);host.replaceChildren();host.hidden=!banner;
+    if(!banner)continue;used.add(banner);
+    const image=safeHttpUrl(banner.imageUrl||banner.assetUrl||banner.image),url=safeHttpUrl(banner.url||banner.href),path=String(banner.path||banner.ctaPath||'');
+    const label=banner.sponsored===true||banner.isAdvertisement===true?'Advertisement':(banner.label||banner.kicker||'Featured in VOY');
+    host.innerHTML=`${image?`<img class="banner-image" src="${esc(image)}" alt="${esc(banner.imageAlt||'')}" loading="lazy">`:''}<div class="journey-copy"><div class="side-kicker">${esc(label)}</div><h2>${esc(banner.title)}</h2><p>${esc(banner.summary||banner.description||'')}</p>${path||url?`<button class="btn light" type="button" ${path?`data-structured-path="${esc(path)}"`:`data-structured-url="${esc(url)}"`}>${esc(banner.ctaLabel||banner.cta||'Explore')}</button>`:''}</div>`;bindStructuredActions(host);
   }
 }
-async function renderFlipPages(){
-  const container=$("flipBook");
-  const thumbnails=$("thumbnailRail");
-  container.innerHTML="";container.classList.remove("structured-static");
-  if(thumbnails)thumbnails.innerHTML="";
-  container.style.display="block";
-  $("fallbackFrame").style.display="none";
-  const maxPages=Math.min(state.pdf.numPages,120);
-  let bookRatio=600/420;
-  for(let p=1;p<=maxPages;p++){
-    const page=await state.pdf.getPage(p);
-    const viewport=page.getViewport({scale:1.55});
-    if(p===1)bookRatio=viewport.height/viewport.width;
-    const canvas=document.createElement("canvas");
-    canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-    await page.render({canvasContext:canvas.getContext("2d",{alpha:false}),viewport,background:"#ffffff"}).promise;
-    const div=document.createElement("div");
-    div.className="page";if(p===1||p===maxPages)div.dataset.density="hard";div.dataset.pageNumber=p;
-    const img=document.createElement("img");
-    img.src=canvas.toDataURL("image/jpeg",0.92);
-    img.alt=`VOY page ${p}`;
-    div.appendChild(img);
-    if(thumbnails){
-      const thumb=document.createElement("button");thumb.type="button";thumb.className="page-thumb";thumb.dataset.page=p;thumb.setAttribute("aria-label",`Go to page ${p}`);
-      const thumbImg=document.createElement("img");thumbImg.src=img.src;thumbImg.alt="";
-      const thumbNo=document.createElement("span");thumbNo.textContent=p;
-      thumb.append(thumbImg,thumbNo);thumb.addEventListener("click",()=>goToPage(p));thumbnails.appendChild(thumb);
-    }
-    const nativeLinks=await pdfAnnotationInteractions(page,viewport,p);
-    const interactions=[...nativeLinks,...interactionForPage(p)];
-    state.pageInteractionCounts[p]=interactions.length;
-    renderInteractionLayer(div,p,interactions);
-    container.appendChild(div);
-    state.pages.push({pageNumber:p,interactionCount:interactions.length});
-    if(p%4===0||p===maxPages)$("indexInfo").textContent=`Prepared ${p} / ${maxPages} pages`;
-  }
-  if($("pageRange")){ $("pageRange").max=maxPages; $("pageRange").value=1; }
-  if($("pageJumpInput")){ $("pageJumpInput").max=maxPages; $("pageJumpInput").value=1; }
-  if(state.flip&&state.flip.destroy){try{state.flip.destroy()}catch(e){}}
-  if(window.St&&window.St.PageFlip){
-    const baseWidth=460;
-    const baseHeight=Math.round(baseWidth*bookRatio);
-    state.flip=new St.PageFlip(container,{
-      width:baseWidth,height:baseHeight,size:"stretch",
-      minWidth:270,maxWidth:620,minHeight:380,maxHeight:900,
-      drawShadow:true,flippingTime:980,usePortrait:true,startZIndex:1,
-      autoSize:true,maxShadowOpacity:.58,showCover:true,mobileScrollSupport:false,
-      swipeDistance:18,clickEventForward:true,useMouseEvents:true,disableFlipByClick:false
-    });
-    state.flip.loadFromHTML(container.querySelectorAll(":scope > .page"));
-    state.flip.on("flip",e=>{state.currentPage=e.data;updatePageInfo();updateInteractiveInfo()});
-    state.flip.on("changeOrientation",()=>{updatePageInfo();updateInteractiveInfo()});
-    updatePageInfo();updateInteractiveInfo();
-  }else{
-    status("Page flip library did not load. Showing rendered pages without flip animation.","warn");
-  }
-}
-
-async function extractTextIndex(){
-  const issue=state.activeIssue||{};
-  const cmsText=[issue.searchText,issue.summary,arr(issue.categories).join(" "),arr(issue.destinations||issue.destinationTags).join(" ")].filter(Boolean).join(" ");
-  state.textIndex=[];
-  for(let p=1;p<=state.pdf.numPages;p++){
-    try{
-      const page=await state.pdf.getPage(p);
-      const tc=await page.getTextContent();
-      const text=tc.items.map(x=>x.str).join(" ").replace(/\s+/g," ").trim();
-      state.textIndex.push({page:p,text});
-      if(p%5===0)$("indexInfo").textContent=`Indexed ${p} / ${state.pdf.numPages} pages`;
-    }catch(e){state.textIndex.push({page:p,text:""})}
-  }
-  if(cmsText)state.textIndex.push({page:1,text:cmsText,cms:true});
-  $("indexInfo").textContent=`Search index ready · ${state.textIndex.length} entries`;
+async function selectIssue(issueId,{page=1}={}){
+  const issue=state.issues.find(item=>issueKey(item)===String(issueId));if(!issue)return false;
+  const loadId=++state.loadId;resetReader();state.activeIssue=issue;state.activeInteractions=getIssueInteractions(issue);setBusy(true);
+  $('issueSelect').value=issueKey(issue);$('issueTitle').textContent=issue.title||'VOY Magazine';
+  $('issueMeta').textContent=[issue.edition,fmt(issue.publishDate),arr(issue.categories).join(', ')].filter(Boolean).join(' · ');
+  $('activeIssueTitle').textContent=issue.title||'VOY Magazine';$('activeIssueEdition').textContent=[issue.edition,fmt(issue.publishDate)].filter(Boolean).join(' · ')||'VOY Magazine';
+  $('activeIssueSummary').textContent=issue.summary||issue.subtitle||'';$('activeIssueTags').innerHTML=arr(issue.categories).map(c=>`<span class="pill">${esc(c)}</span>`).join('');
+  $('placeholder').style.display='none';status('Preparing your issue…');post('VOY_ISSUE_OPENED',{issueId:issueKey(issue)});
+  const rows=state.structuredPages.filter(item=>String(item.issueId||item.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no||0)-Number(b.pageNo||b.page_no||0));
+  try{if(rows.length)await renderStructuredFlipPages(rows,loadId);else await loadPdf(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl,loadId);if(loadId!==state.loadId)return false;if(state.totalPages)goToPage(page);return true}catch(error){if(loadId===state.loadId){resetReader();showPlaceholder('Unable to open this issue','Choose the issue again to retry.');readerError(error)}return false}
 }
 function updatePageInfo(){
-  const n=(state.flip&&state.flip.getCurrentPageIndex)?state.flip.getCurrentPageIndex()+1:state.currentPage+1;
-  const total=state.totalPages|| (state.pdf?Math.min(state.pdf.numPages,120):"—");
-  $("pageInfo").textContent=`Page ${n} / ${total}`;
-  if($("pageRange")){ $("pageRange").max=total==="—"?1:total; $("pageRange").value=Math.min(n,Number($("pageRange").max)); }
-  if($("pageJumpInput"))$("pageJumpInput").value=n;
-  document.querySelectorAll(".page-thumb").forEach(t=>t.classList.toggle("active",Number(t.dataset.page)===n));
-  const active=document.querySelector(`.page-thumb[data-page="${n}"]`);if(active)active.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});
+  const total=state.totalPages,index=clamp(state.currentPage||0,0,Math.max(total-1,0)),page=total?index+1:0;state.currentPage=index;
+  const visible=visiblePageIndexes();const visibleStart=(visible[0]??index)+1;$('pageInfo').textContent=total?`Page ${visible.length===2?`${visibleStart}–${visibleStart+1}`:visibleStart} / ${total}`:'Page —';
+  $('pageRange').max=String(total||1);$('pageRange').value=String(page||1);$('pageRange').disabled=!total;
+  $('pageJumpInput').max=String(total||1);$('pageJumpInput').value=String(page||1);$('pageJumpInput').disabled=!total;$('pageJumpBtn').disabled=!total;
+  $('prevBtn').disabled=!total||index===0;$('nextBtn').disabled=!total||visible.includes(total-1);$('saveIssueBtn').disabled=!state.activeIssue||state.saving;$('shareBtn').disabled=!state.activeIssue;
+  $('thumbnailRail').querySelectorAll('.page-thumb').forEach(thumb=>{const selected=Number(thumb.dataset.page)===page;thumb.classList.toggle('active',selected);if(selected)thumb.setAttribute('aria-current','page');else thumb.removeAttribute('aria-current')});
+  const thumb=$('thumbnailRail').querySelector(`[data-page="${page}"]`),rail=$('thumbnailRail');
+  if(thumb&&rail.clientWidth){const left=thumb.offsetLeft-rail.offsetLeft,right=left+thumb.offsetWidth;if(left<rail.scrollLeft)rail.scrollLeft=left;else if(right>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=right-rail.clientWidth}
   updateInteractiveInfo();
 }
+function goToPage(value){
+  const raw=Number(value);if(!state.totalPages||!Number.isFinite(raw))return false;
+  const index=clamp(Math.trunc(raw),1,state.totalPages)-1;state.currentPage=index;
+  if(state.flip&&state.mode==='magazine'){state.programmaticPage=index;try{state.flip.turnToPage(index)}catch(_){}finally{state.currentPage=index;state.programmaticPage=null}}
+  else if(!state.flip)showStaticPage();
+  if(state.mode==='article')renderCurrentArticle();updatePageInfo();scheduleOverflowCheck();return true;
+}
+function stepPage(direction){
+  if(!state.totalPages)return;
+  if(state.flip&&state.mode==='magazine'){try{if(direction<0)state.flip.flipPrev();else state.flip.flipNext();return}catch(_){}}
+  goToPage(state.currentPage+1+direction);
+}
 function doSearch(){
-  const q=$("query").value.trim().toLowerCase();
-  const cat=$("category").value;
-  const dest=$("destination").value;
-  const results=[];
-  for(const issue of state.issues){
-    const meta=[issue.title,issue.subtitle,issue.summary,arr(issue.categories).join(" "),arr(issue.destinations||issue.destinationTags).join(" "),issue.searchText].join(" ").toLowerCase();
-    if(cat && !arr(issue.categories).includes(cat))continue;
-    if(dest && !arr(issue.destinations||issue.destinationTags).includes(dest))continue;
-    if(!q || meta.includes(q))results.push({type:"issue",issueId:issue.issueId||issue._id,title:issue.title,summary:issue.summary||issue.subtitle||"Open issue"});
+  const query=$('query').value.trim().toLowerCase(),results=[];renderIssues();
+  for(const issue of sortedIssues().filter(matchesIssue)){
+    const text=[issue.title,issue.summary,issue.subtitle,...arr(issue.categories),...arr(issue.destinations)].filter(Boolean).join(' ').toLowerCase();
+    if(!query||text.includes(query))results.push({issueId:issueKey(issue),title:issue.title,summary:issue.summary||issue.subtitle||'Open issue'});
   }
-  if(q && state.textIndex.length){
-    state.textIndex.forEach(hit=>{
-      const idx=hit.text.toLowerCase().indexOf(q);
-      if(idx>=0){
-        results.push({type:"page",issueId:state.activeIssue?.issueId||state.activeIssue?._id,title:`Page ${hit.page}`,summary:hit.text.slice(Math.max(0,idx-60),idx+140),page:hit.page});
-      }
-    });
+  if(query&&state.activeIssue&&matchesIssue(state.activeIssue))state.textIndex.forEach(hit=>{const index=hit.text.toLowerCase().indexOf(query);if(index>=0)results.push({issueId:issueKey(),title:state.issuePages[hit.page-1]?.title||`Page ${hit.page}`,summary:hit.text.slice(Math.max(0,index-60),index+160),page:hit.page})});
+  $('searchResults').innerHTML=results.slice(0,40).map(result=>`<button type="button" class="result" data-result-issue="${esc(result.issueId)}" data-result-page="${result.page||''}"><strong>${esc(result.title)}</strong><span>${esc(result.summary)}</span>${result.page?`<small>Page ${result.page}</small>`:''}</button>`).join('')||'<p class="empty-state">No matches. Try another phrase or change the filters.</p>';
+  $('searchResults').querySelectorAll('[data-result-issue]').forEach(button=>button.addEventListener('click',async()=>{if(issueKey()!==button.dataset.resultIssue){const selected=await selectIssue(button.dataset.resultIssue);if(!selected)return}if(button.dataset.resultPage)goToPage(Number(button.dataset.resultPage))}));
+}
+function refreshInteractions(){
+  state.activeInteractions=getIssueInteractions(state.activeIssue);
+  state.pageElements.forEach((element,index)=>{
+    element.querySelector('.interactive-layer')?.remove();const interactions=[...(state.pages[index]?.nativeInteractions||[]),...interactionForPage(index+1)];renderInteractionLayer(element,index+1,interactions);
+    state.pageInteractionCounts[index+1]=interactions.length+element.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').length;
+  });if(state.mode==='article')renderCurrentArticle();updatePageInfo();
+}
+$('searchBtn').addEventListener('click',doSearch);$('query').addEventListener('keydown',event=>{if(event.key==='Enter')doSearch()});
+['category','destination','sort'].forEach(id=>$(id).addEventListener('change',doSearch));
+$('issueSelect').addEventListener('change',event=>selectIssue(event.target.value).catch(readerError));
+$('openLatestBtn').addEventListener('click',()=>{const latest=[...state.issues].sort((a,b)=>(Date.parse(b.publishDate||b.publishedAt)||0)-(Date.parse(a.publishDate||a.publishedAt)||0))[0];if(latest)openIssueForReading(issueKey(latest)).catch(readerError)});
+$('scrollIssuesBtn').addEventListener('click',()=>$('issuesBlock').scrollIntoView({behavior:reducedMotion?.matches?'auto':'smooth'}));
+$('prevBtn').addEventListener('click',()=>stepPage(-1));$('nextBtn').addEventListener('click',()=>stepPage(1));
+$('readingModeBtn').addEventListener('click',()=>setMode(state.mode==='article'?'magazine':'article',{focus:true}));
+$('readFullArticleBtn').addEventListener('click',()=>setMode('article',{focus:true}));
+$('readingSize').addEventListener('change',event=>{const size=[100,115,130].includes(Number(event.target.value))?Number(event.target.value):100;$('articleContent').style.setProperty('--voy-reading-scale',String(size/100));scheduleOverflowCheck()});
+$('pageRange').addEventListener('input',event=>goToPage(event.target.value));$('pageJumpBtn').addEventListener('click',()=>goToPage($('pageJumpInput').value));$('pageJumpInput').addEventListener('keydown',event=>{if(event.key==='Enter')goToPage(event.target.value)});
+$('interactiveToggleBtn').addEventListener('click',()=>{state.showInteractiveHints=!state.showInteractiveHints;document.body.classList.toggle('hide-interactive-hints',!state.showInteractiveHints);$('interactiveToggleBtn').textContent=state.showInteractiveHints?'Links visible':'Links hidden';$('interactiveToggleBtn').setAttribute('aria-pressed',String(state.showInteractiveHints))});
+$('focusModeBtn').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-reader');$('focusModeBtn').textContent=active?'Exit focus':'Focus mode';$('focusModeBtn').setAttribute('aria-pressed',String(active));requestAnimationFrame(()=>{resizeFlip();scheduleOverflowCheck()})});
+$('fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if($('voyReader').requestFullscreen)await $('voyReader').requestFullscreen();else status('Use focus mode for a larger reading area.','warn')}catch(_){status('Full screen is unavailable here. You can use focus mode instead.','warn')}});
+document.addEventListener('fullscreenchange',()=>{$('fullscreenBtn').textContent=document.fullscreenElement?'Exit full screen':'Full screen';resizeFlip();scheduleOverflowCheck()});
+$('shareBtn').addEventListener('click',async()=>{
+  const issue=state.activeIssue;if(!issue)return;
+  // Public issue URLs come from the owning backend; never share the iframe URL.
+  const supplied=String(issue.publicUrl||issue.shareUrl||'');let url=safeHttpUrl(supplied);
+  const base=safeHttpUrl(MASTER_CONFIG_STATE?.baseUrl);
+  if(!url&&base&&supplied.startsWith('/')&&!supplied.startsWith('//')){try{const resolved=new URL(supplied,base);if(resolved.origin===new URL(base).origin)url=resolved.href}catch(_){}}
+  if(!url){status('The share link is unavailable. Open this issue on the SKANDI website to share it.','warn');return}
+  const shared=new URL(url);shared.searchParams.set('page',String(state.currentPage+1));url=shared.href;
+  try{if(navigator.share)await navigator.share({title:issue.title||'VOY Magazine',text:issue.summary||'',url});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);status('Issue link copied.','ok')}else{openReaderModal({title:'Share this issue',body:url,type:'info'});return}post('VOY_SHARE_ISSUE',{issueId:issueKey(),page:state.currentPage+1})}catch(error){if(error?.name!=='AbortError')status('The link could not be shared. Please try again.','warn')}
+});
+$('saveIssueBtn').addEventListener('click',()=>{
+  if(!state.activeIssue||state.saving)return;
+  const pending={issueId:issueKey(),title:state.activeIssue.title||'VOY issue',requestId:`voy-save-${Date.now()}-${state.saveSequence=(state.saveSequence||0)+1}`};
+  state.pendingSave=pending;state.saving=true;$('saveIssueBtn').disabled=true;
+  post('VOY_SAVE_ISSUE',{issueId:pending.issueId,requestId:pending.requestId});status('Saving this issue to your SKANDI profile…');
+  clearTimeout(state.saveTimer);state.saveTimer=setTimeout(()=>{if(state.pendingSave===pending){state.saving=false;state.pendingSave=null;$('saveIssueBtn').disabled=!state.activeIssue;status('Saving is taking longer than expected. Please check your profile before trying again.','warn')}},15000);
+});
+$('openPdfBtn').addEventListener('click',()=>{const issue=state.activeIssue||{};safeOpenUrl(safeHttpUrl(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl),true)});
+$('readerModalClose').addEventListener('click',closeReaderModal);$('readerModal').addEventListener('click',event=>{if(event.target===$('readerModal'))closeReaderModal()});
+document.addEventListener('keydown',event=>{
+  if(!$('readerModal').hidden){
+    if(event.key==='Escape'){event.preventDefault();closeReaderModal();return}
+    if(event.key==='Tab'){const nodes=[...$('readerModal').querySelectorAll('button,a[href],input,select,textarea,iframe,[tabindex="0"]')].filter(el=>!el.disabled);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}
+    return;
   }
-  renderSearchResults(results.slice(0,30));
-}
-function renderSearchResults(results){
-  $("searchResults").innerHTML=results.length?results.map(r=>`
-    <button class="result" data-type="${esc(r.type)}" data-issue="${esc(r.issueId||"")}" data-page="${esc(r.page||"")}">
-      <strong>${esc(r.title)}</strong><span>${esc(r.summary||"")}</span>
-    </button>`).join(""):`<div class="result"><strong>No matches yet</strong><span>Try a destination, hotel, topic or phrase from the PDF.</span></div>`;
-  document.querySelectorAll(".result").forEach(b=>b.onclick=async()=>{
-    if(b.dataset.issue && (!state.activeIssue || String(state.activeIssue.issueId||state.activeIssue._id)!==String(b.dataset.issue)))await selectIssue(b.dataset.issue);
-    if(b.dataset.page)goToPage(Number(b.dataset.page));
-  });
-}
-function goToPage(page){
-  if(!page)return;
-  const index=Math.max(0,page-1);
-  if(state.flip && state.flip.turnToPage)state.flip.turnToPage(index);
-  state.currentPage=index;updatePageInfo();
-}
-$("searchBtn").onclick=doSearch;
-$("query").addEventListener("keydown",e=>{if(e.key==="Enter")doSearch()});
-["category","destination","sort"].forEach(id=>$(id).onchange=doSearch);
-$("issueSelect").onchange=e=>selectIssue(e.target.value);
-$("openLatestBtn").onclick=()=>{const latest=state.issues.find(i=>i.featured)||state.issues[0];if(latest)selectIssue(latest.issueId||latest._id)};
-$("scrollIssuesBtn").onclick=()=>$("issuesBlock").scrollIntoView({behavior:"smooth"});
-$("prevBtn").onclick=()=>state.flip&&state.flip.flipPrev?state.flip.flipPrev():goToPage(Math.max(1,state.currentPage));
-$("nextBtn").onclick=()=>state.flip&&state.flip.flipNext?state.flip.flipNext():goToPage(state.currentPage+2);
-$("interactiveToggleBtn").onclick=()=>{
-  state.showInteractiveHints=!state.showInteractiveHints;
-  document.body.classList.toggle("hide-interactive-hints",!state.showInteractiveHints);
-  $("interactiveToggleBtn").textContent=state.showInteractiveHints?"Links visible":"Links hidden";
-  $("interactiveToggleBtn").setAttribute("aria-pressed",String(state.showInteractiveHints));
-};
-$("fullscreenBtn").onclick=async()=>{
-  const stage=document.querySelector(".flip-stage");
-  try{
-    if(!document.fullscreenElement&&stage.requestFullscreen)await stage.requestFullscreen();
-    else if(document.fullscreenElement&&document.exitFullscreen)await document.exitFullscreen();
-    else post("VOY_REQUEST_FULLSCREEN",{issueId:issueKey()});
-  }catch(e){post("VOY_REQUEST_FULLSCREEN",{issueId:issueKey()})}
-};
-$("pageRange").addEventListener("input",e=>goToPage(Number(e.target.value)));
-$("pageJumpBtn").onclick=()=>goToPage(Number($("pageJumpInput").value));
-$("pageJumpInput").addEventListener("keydown",e=>{if(e.key==="Enter")goToPage(Number(e.target.value))});
-$("focusModeBtn").onclick=()=>{
-  const active=document.body.classList.toggle("focus-reader");
-  $("focusModeBtn").textContent=active?"Exit focus":"Focus mode";
-  $("focusModeBtn").setAttribute("aria-pressed",String(active));
-  setTimeout(()=>state.flip&&state.flip.update?state.flip.update():null,120);
-};
-$("shareBtn").onclick=async()=>{
-  const issue=state.activeIssue||{};
-  const shareData={title:issue.title||"VOY by SKANDI",text:issue.summary||"Read VOY, the travel magazine from SKANDI.",url:issue.shareUrl||issue.publicUrl||window.location.href};
-  post("VOY_SHARE_ISSUE",{issueId:issueKey(),shareData});
-  try{if(navigator.share)await navigator.share(shareData);else status("Share request sent to SKANDI.","ok")}catch(e){}
-};
-$("saveIssueBtn").onclick=()=>{post("VOY_SAVE_ISSUE",{issueId:issueKey(),issue:state.activeIssue});status("Saving this issue to your SKANDI profile...")};
-$("openPdfBtn").onclick=()=>{const u=state.activeIssue?.pdfUrl||state.activeIssue?.fileUrl||state.activeIssue?.latestFileUrl;if(u)window.open(u,"_blank","noopener,noreferrer")};
-const navMap={destinationsBtn:"/destinations",signatureBtn:"/signature-collection",myTripBtn:"/my-trip",planTripBtn:"/plan-your-trip",mastheadPlanBtn:"/destinations"};
-Object.entries(navMap).forEach(([id,path])=>$(id)?.addEventListener("click",()=>post("VOY_NAVIGATE",{path})));
-$("readerModalClose").onclick=closeReaderModal;
-$("readerModal").addEventListener("click",e=>{if(e.target===$("readerModal"))closeReaderModal()});
-document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"&&$("readerModal").classList.contains("show")){closeReaderModal();return}
-  if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
-  if(e.key==="ArrowLeft"||e.key==="PageUp")$("prevBtn").click();
-  if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){e.preventDefault();$("nextBtn").click()}
-  if(e.key==="Home")goToPage(1);
-  if(e.key==="End"&&state.totalPages)goToPage(state.totalPages);
+  if(event.altKey||event.ctrlKey||event.metaKey||event.target?.closest?.('input,select,textarea,button,a,[contenteditable="true"]'))return;
+  if(!$('voyReader').contains(event.target)&&!$('voyReader').contains(document.activeElement))return;
+  if(state.mode==='article')return;
+  if(['ArrowLeft','PageUp'].includes(event.key)){event.preventDefault();stepPage(-1)}
+  else if(['ArrowRight','PageDown',' '].includes(event.key)){event.preventDefault();stepPage(1)}
+  else if(event.key==='Home'){event.preventDefault();goToPage(1)}else if(event.key==='End'){event.preventDefault();goToPage(state.totalPages)}
 });
-document.addEventListener("fullscreenchange",()=>{$("fullscreenBtn").textContent=document.fullscreenElement?"Exit full screen":"Full screen"});
-window.addEventListener("message",e=>{
-  const m=e.data||{};if(m.source!==PARENT)return;
-  if(m.type==="SKANDI_MASTER_CONFIG"){renderMasterBranding(m.payload||{});return}
-  if(m.type==="VOY_BOOTSTRAP_RESULT")renderBootstrap(m.payload||{});
-  if(m.type==="VOY_INTERACTIONS_UPDATE"){state.globalInteractions=parseList(m.payload?.interactions||m.interactions);if(state.activeIssue){state.activeInteractions=getIssueInteractions(state.activeIssue);selectIssue(issueKey())}}
-  if(m.type==="VOY_GO_TO_PAGE")goToPage(Number(m.page||m.payload?.page));
-  if(m.type==="VOY_ISSUE_SAVED")status("Issue saved to your SKANDI profile.","ok");
-  if(m.type==="VOY_ERROR")status(m.message||m.payload?.message||"VOY magazine error.","error");
+window.addEventListener('resize',()=>{clearTimeout(readerResizeTimer);readerResizeTimer=setTimeout(()=>{resizeFlip();scheduleOverflowCheck()},100)});
+window.addEventListener('message',event=>{
+  const message=event.data||{};if(message.source!==PARENT||event.source!==window.parent)return;
+  if(message.type==='SKANDI_MASTER_CONFIG'){renderMasterBranding(message.payload||{});return}
+  if(message.type==='VOY_BOOTSTRAP_RESULT'){renderBootstrap(message.payload||{}).catch(readerError);return}
+  if(message.type==='VOY_INTERACTIONS_UPDATE'){state.globalInteractions=parseList(message.payload?.interactions||message.interactions);if(state.activeIssue)refreshInteractions();return}
+  if(message.type==='VOY_GO_TO_PAGE'){goToPage(message.page||message.payload?.page);return}
+  if(message.type==='VOY_ISSUE_SAVED'){
+    const result=message.payload||message,pending=state.pendingSave;
+    if(!pending||result.issueId!==pending.issueId||(result.requestId&&result.requestId!==pending.requestId))return;
+    state.saving=false;state.pendingSave=null;clearTimeout(state.saveTimer);$('saveIssueBtn').disabled=!state.activeIssue;
+    const sameIssue=issueKey()===pending.issueId;
+    if(result.saved===true)status(sameIssue?'Issue saved to your SKANDI profile.':`Saved “${pending.title}” to your SKANDI profile.`,'ok');
+    else status(sameIssue?'This issue was not saved. Sign in and complete your SKANDI profile, then try again.':`“${pending.title}” was not saved. Sign in and complete your SKANDI profile, then try again.`,'warn');return;
+  }
+  if(message.type==='VOY_ERROR'){
+    const result=message.payload||message;
+    if(result.action==='VOY_SAVE_ISSUE'&&state.pendingSave&&(!result.requestId||result.requestId===state.pendingSave.requestId)){state.saving=false;state.pendingSave=null;clearTimeout(state.saveTimer);$('saveIssueBtn').disabled=!state.activeIssue}
+    if(result.action==='VOY_BOOTSTRAP'||result.action==='VOY_READY'||result.action==='VOY_REFRESH')setBusy(false);
+    status(message.message||result.message||'VOY could not complete that action. Please try again.','error');
+  }
 });
-post("MASTER_CONFIG_REQUEST",{context:"voy"});
-post("VOY_READY");
-
+updatePageInfo();post('MASTER_CONFIG_REQUEST',{context:'voy'});post('VOY_READY');
 
 /* SKANDI V12 Presentation Runtime — Magazine Manager controlled presentation only. */
 (function(){
@@ -5047,9 +5019,10 @@ post("VOY_READY");
     blocks.forEach(item=>{const id=String(item.contentId||"");if(!id)return;document.querySelectorAll(`[data-content-id="${CSS.escape(id)}"]`).forEach(el=>{if(item.value!==undefined)el.textContent=String(item.value??"")})});
     media.forEach(item=>{const slot=String(item.slotId||"");if(!slot||String(item.ownership||"").toUpperCase()==="INVENTORY")return;const url=safeUrl(item.assetUrl||item.imageUrl);if(!url)return;document.querySelectorAll(`[data-media-slot="${CSS.escape(slot)}"]`).forEach(el=>{if(el.tagName==="IMG"){el.src=url;if(item.alt)el.alt=String(item.alt)}else{el.style.backgroundImage=`url("${url.replace(/"/g,"%22")}")`}})});
   }
-  window.addEventListener("message",e=>{const m=e.data||{};if(m.source===PARENT&&m.type==="SKANDI_PRESENTATION_DATA")apply(m.payload||{})});
+  window.addEventListener("message",e=>{const m=e.data||{};if(e.source===window.parent&&m.source===PARENT&&m.type==="SKANDI_PRESENTATION_DATA")apply(m.payload||{})});
   window.parent.postMessage({source:"SKANDI_PRESENTATION_RUNTIME",type:"SKANDI_PRESENTATION_READY",payload:{path:location.pathname}},"*");
 })();
+
 
 })();</script>
 <script data-skandi-part="website-design">window.SKANDI_WEBSITE_DESIGN_CONFIG={"pageKey":"voy","path":"/voy-magazine"};window.SKANDIWebsiteDesignRuntime = function () {
