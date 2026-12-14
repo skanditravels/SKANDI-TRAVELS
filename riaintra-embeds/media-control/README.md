@@ -68,3 +68,13 @@ Contents items support an explicit target page number; the displayed page label 
 Contents number inputs save numeric targets, including when older drafts used strings. A block CTA may inherit its page's explicitly configured public path only when the block has no target of its own; an invalid explicit target is never replaced. The page CTA field identifies registered public SKANDI paths, while external booking links remain item URLs. Empty CTA labels remain empty. Editor panel heading rules exclude magazine and full-text descendants so authored fonts, colors, letter case and spacing also match the public renderer on dark pages.
 
 Validation: `tests/voy-page-renderer.test.mjs` exercises all 18 templates, editor/print parity, long text, body-plus-block preservation, CTA targeting, escaping, safe URLs, private-field exclusion and unsaved-form preservation; existing Media Control workspace tests also pass locally. The rendered-layout/browser acceptance and live Wix state must be reported separately. No live database, schema, asset, approval, or publishing operation is performed by this change. Existing receivers remain installed; the builder includes the shared companion files automatically.
+
+
+## 2026-12-14 — VOY professional layouts (Phase 3)
+
+Media Control's existing VOY template gallery and structured item editor now recognize full-page Advertisement, Photo Essay, Interview, Food & Lifestyle, and Itinerary. They use existing page and block fields and the shared preview/print renderer. New template pages start as drafts with no fabricated commercial offer, CTA, or advertiser. Advertisement is an editorial disclosure only, not a contract or billing record. Existing page IDs and saved content are not migrated. Deploy the matching `publicContent.js` and `voyMagazine.js` cores before using the new template IDs in production. No database schema or provider permissions changed.
+
+
+## 2026-12-14 — VOY facing-page proof
+
+The two new spread templates form an even-left/next-odd-right pair. Staff select the same panoramic hero, cover fit and matching image position for both pages; their editorial content stays independent. The facing-page proof uses the current unsaved editor page and its existing issue partner. A mismatch is shown in the preview and print QA; publication preflight rejects it. The single-page batch layout action excludes paired templates. No database migration or record changes are included. Deploy the matching backend cores and generated pages together; visual proofing and live acceptance remain distinct gates.

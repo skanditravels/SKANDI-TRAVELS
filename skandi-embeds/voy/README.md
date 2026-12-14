@@ -58,6 +58,36 @@ See `docs/releases/voy-reader-2026-12-14.md` for complete runtime paths, install
 
 Continues the initial editorial cleanup merged in PR #254 and the image/CTA work on `fix/voy-reader-layout`. Supersedes the incomplete earlier assumption that adding a body slot alone proved full content preservation. Shared rendering and targeted tests now cover body-plus-block combinations, preview/print parity, reader lifecycle, readable text, public routes and published snapshot isolation. Active inline code/styles were consolidated into the source triplet and shared companions. No template IDs, database schema, permissions, provider client or receiver were replaced.
 
+### 2026-12-14 — editorial discovery, thumbnails and reading position (Phase 3 increment 1)
+
+Featured issue and story links derive only from the public bootstrap and its structured pages. The reader offers a chapter selector based on authored cover/contents/section openers and explicit in-issue contents links; unlinked display numbers are not inferred. Structured thumbnails use authored hero or secondary imagery plus the page title; they are image-led navigation previews, not exact page facsimiles. PDF thumbnails retain the actual rendered page image. Missing/broken imagery has a title-only fallback.
+
+Reading position is stored only in browser-local storage after page navigation, keyed by public issue ID and publication revision (12 issues, 90-day expiry). No account identifier, editorial text, or tracking request is added. Storage denial is nonfatal. A new publication revision does not restore the old position. Explicit page links take precedence; Start from cover clears that issue's position. The initial bootstrap does not overwrite a saved position. This is a browser preference, not synchronized member history.
+
+Source-only frontend increment: existing controller, snapshot API, shared renderer, receiver and database remain unchanged. Real-browser and live acceptance are separate from the regression suite. Merge may update installed receivers via generated main output; obtain applicable release approval.
+
+### 2026-12-14 — professional editorial templates (Phase 3 increment 2)
+
+Added five templates while preserving all existing 18 IDs: `advertisement`, `photo-essay`, `interview`, `culinary`, and `itinerary`. All use the same shared magazine, full-text, editor and print renderers; the advertisement template visibly identifies itself as Advertisement, but does not claim a paid contract, impression or revenue. Image-led story previews include the new editorial layouts and exclude the advertisement template. New publication revision refreshes reset the previous reading position.
+
+The current database was inspected read-only on 2026-12-14: `voy_pages.template` is text, `blocks` is JSONB, and no table check constraint enumerates templates. The existing backend save/preflight and public snapshot allowlists were extended together; no database migration or write was performed. The new layouts use existing public fields and block data contracts. New templates initialize without example pricing, claims or CTA destinations. A true coordinated double-page spread, advertiser contracts and analytics are separate work.
+
+Release dependency: the public/Media Control generated HTML and both Wix backend cores must be updated together before staff save or publish the new templates. Sync complete `src/backend/SKANDI_CORE/publicContent.js` and `src/backend/SKANDI_CORE/voyMagazine.js` from the reviewed release; preserve the previous VOY runtime installation order, existing facades, route registry and receivers. Do not use the new template IDs in production until the backend and compiled renderer are verified compatible.
+
+### 2026-12-14 — coordinated spreads and fullscreen (Phase 3 increment 3)
+
+Added `spread-left` and `spread-right` to the existing template set (25 identifiers total). An even-numbered left page and the immediately following odd-numbered right page must use the same HTTPS panoramic hero, cover fit and matching image position. Each page retains its own title, body, blocks, credits, page number and actions. Desktop landscape and layout print crop opposite halves of a shared image; portrait/static reading displays the complete panorama, and full-text mode remains unconstrained. Media Control provides a facing-page proof and warns on mismatched pairs. The batch single-page template action deliberately excludes paired spread templates. Publish preflight and public snapshot validation reject invalid pairs; drafts can be edited individually.
+
+Fullscreen keeps its status and interactive dialog inside the fullscreen reader, restores their original locations on exit, and falls back to focus mode when unsupported. Escape exits focus mode after dialogs close. No new routes, receiver, database columns, permission grants or provider calls are introduced. The existing template text/JSONB contract remains in use. Fullscreen and panoramic crop geometry need actual browser visual acceptance in addition to synthetic tests. Deploy the matching backend cores and generated VOY/Media Control pages together per the prior release instructions.
+
+### 2026-12-14 — fullscreen review correction
+
+CI run 49353367459 failed after individual assertions completed due to an asynchronous JSDOM teardown error. The fixture now supplies an inert local video-frame response, waits for document/frame completion and drains scheduled layout callbacks before disposal. The dialog stays mounted inside the reader rather than moving a potentially live video iframe into and out of fullscreen; only status is relocated. The regression test checks the permanent mount and open-dialog preservation. Final CI and actual browser acceptance remain required.
+
+### 2026-12-14 — test fixture disposal follow-up
+
+Run 49355047812 still failed after the individual test assertions, with repeated asynchronous `_location` errors during fixture teardown. The earlier video-resource-only correction was insufficient. Inspection of the compiled global observers and pinned JSDOM v26.1.0 window/iframe disposal implementation identified additional lifecycle risks. The test fixture now dispatches pagehide, disconnects its tracked native MutationObservers only after assertions, stops pending resources and detaches nested frames before closing the top-level document. Uncaught-exception stack diagnostics are emitted without suppressing failures. No runtime feature, test assertion or build gate was removed. This is a test-harness change; the next CI run must establish whether it resolves the failure.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)

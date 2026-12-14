@@ -363,3 +363,51 @@ test('publication preflight validates five explicit target aliases and treats co
   ]);
   await blankPrimary.publish();
 });
+
+
+test('five new editorial layouts use the existing snapshot and approval contracts',async()=>{
+  const templates=['advertisement','photo-essay','interview','culinary','itinerary'];
+  const row=publication();
+  row.payload.pages=templates.map((template,index)=>({...row.payload.pages[0],template,pageId:'new-layout-'+index,pageNo:index+1,blocks:[{title:'Authored item',body:'Authored body',imageCredit:'Authored credit',caption:'Authored caption',internalNotes:'PRIVATE'}]}));
+  const result=plain(await harness({publications:[row]}).api.getVoyPublicBootstrapCore({}));
+  assert.deepEqual(result.pages.map(page=>page.template),templates);
+  assert.equal(result.pages[1].blocks[0].imageCredit,'Authored credit');
+  assert.equal(result.pages[1].blocks[0].caption,'Authored caption');
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE/);
+  const valid=publisher(templates.map((template,index)=>draftPage({template,page_no:index+1,page_id:'new-layout-'+index})));
+  await valid.publish();
+  assert.equal(valid.calls.filter(call=>call.functionName==='publish_voy_issue').length,1);
+});
+
+
+test('facing-page spreads enforce the same pairing contract at preflight and public snapshot read',async()=>{
+  const image='https://example.test/panorama.jpg';
+  const buildRows=()=>[
+    draftPage({template:'cover'}),
+    draftPage({template:'spread-left',page_no:2,page_id:'spread-l',image_url:image,image_fit:'cover',image_position:'center center'}),
+    draftPage({template:'spread-right',page_no:3,page_id:'spread-r',image_url:image,image_fit:'cover',image_position:'center center'}),
+    draftPage({template:'back-cover',page_no:4,page_id:'closing'})
+  ];
+  const buildPublication=rows=>{
+    const row=publication();
+    row.payload.pages=rows.map(page=>({issueId:page.issue_id,pageId:page.page_id,pageNo:page.page_no,template:page.template,status:'PUBLISHED',title:page.title,body:page.body,blocks:[],imageUrl:page.image_url,imageFit:page.image_fit,imagePosition:page.image_position}));
+    return row;
+  };
+  const valid=publisher(buildRows());await valid.publish();
+  assert.equal(valid.calls.filter(call=>call.functionName==='publish_voy_issue').length,1);
+  const snapshot=plain(await harness({publications:[buildPublication(buildRows())]}).api.getVoyPublicBootstrapCore({}));
+  assert.deepEqual(snapshot.pages.map(page=>page.template),['cover','spread-left','spread-right','back-cover']);
+  for(const change of [
+    rows=>{rows[1].template='spread-right'},
+    rows=>{rows[2].template='feature'},
+    rows=>{rows[2].image_url='https://example.test/other.jpg'},
+    rows=>{rows[2].image_fit='contain'},
+    rows=>{rows[2].image_position='top left'},
+    rows=>{rows[1].image_url=''}
+  ]){
+    const rows=buildRows();change(rows);
+    const invalid=publisher(rows);await assert.rejects(invalid.publish(),/VOY_INVALID_SPREAD/);
+    assert.ok(!invalid.calls.some(call=>call.functionName==='publish_voy_issue'));
+    await assert.rejects(harness({publications:[buildPublication(rows)]}).api.getVoyPublicBootstrapCore({}),/VOY_PUBLICATION_UNAVAILABLE/);
+  }
+});

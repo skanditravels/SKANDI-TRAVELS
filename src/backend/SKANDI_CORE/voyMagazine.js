@@ -18,7 +18,8 @@ const PAGE_TEMPLATES = new Set([
   "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
   "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
   "airline-profile", "onboard-guide", "airport-guide", "route-map",
-  "transfer-promise", "signature-collection", "back-cover"
+  "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary", "spread-left", "spread-right"
 ]);
 const PAGE_TEXT_FIELDS = [
   "category", "kicker", "title", "deck", "body", "imageCredit", "imageFit", "imagePosition",
@@ -134,6 +135,16 @@ function publicPublication(row, organizationId) {
   const pageIds = new Set(), pageNumbers = new Set();
   const pages = payload.pages.map(raw => publicPage(raw, row, pageIds, pageNumbers)).sort((a, b) => a.pageNo - b.pageNo);
   if (pages.some((page, index) => page.pageNo !== index + 1)) throw new Error("VOY_PUBLICATION_INVALID");
+  const position = value => typeof value === "string" && /^[a-z0-9.% -]{1,60}$/i.test(value.trim()) ? value.trim().toLowerCase() : "center center";
+  for (const page of pages) {
+    if (!["spread-left", "spread-right"].includes(page.template)) continue;
+    const leftNo = page.template === "spread-left" ? page.pageNo : page.pageNo - 1;
+    const left = pages[leftNo - 1], right = pages[leftNo];
+    if (leftNo < 2 || leftNo % 2 !== 0 || left?.template !== "spread-left" || right?.template !== "spread-right" ||
+        !left.imageUrl || left.imageUrl !== right.imageUrl ||
+        (left.imageFit || "cover") !== "cover" || (right.imageFit || "cover") !== "cover" ||
+        position(left.imagePosition) !== position(right.imagePosition)) throw new Error("VOY_PUBLICATION_INVALID");
+  }
   for (const page of pages) for (const block of page.blocks) {
     if (["targetPage", "target_page", "pageTarget", "page", "pageNo"].some(field => block[field] > pages.length)) {
       throw new Error("VOY_PUBLICATION_INVALID");

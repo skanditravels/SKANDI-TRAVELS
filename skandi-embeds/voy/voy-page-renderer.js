@@ -6,7 +6,8 @@
     "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
     "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
     "airline-profile", "onboard-guide", "airport-guide", "route-map",
-    "transfer-promise", "signature-collection", "back-cover"
+    "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary", "spread-left", "spread-right"
   ]);
   const templates = new Set(templateIds);
   const fonts = new Set(["Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"]);
@@ -130,15 +131,16 @@
   function renderPage(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    const overlay = ["cover", "section-opener", "nightlife", "back-cover"].includes(template);
+    const overlay = ["cover", "section-opener", "nightlife", "back-cover", "advertisement", "spread-left", "spread-right"].includes(template);
     const hero = media(page.imageUrl, page, "voyp-hero", page.imageAlt || "");
-    const flow = `${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
+    const disclosure = template === "advertisement" ? '<p class="voyp-ad-disclosure" data-voy-content>Advertisement</p>' : "";
+    const flow = `${disclosure}${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
     return `<section class="voyp voyp-rendered voyp-${template}${overlay ? " voyp-overlay" : ""}" data-voy-template="${esc(template)}" ${vars(page)}><div class="voyp-frame">${hero}<div class="voyp-flow">${flow}</div></div>${footer(page)}</section>`;
   }
   function renderArticle(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
+    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${template === "advertisement" ? '<p class="voyp-ad-disclosure">Advertisement</p>' : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
   }
   function pageText(input = {}) {
     const page = object(input);
@@ -169,6 +171,32 @@
     if (!present(page.body) && !parseBlocks(page.blocks).length && !present(page.deck)) warnings.push("This page has no authored text beyond its heading.");
     return { valid: errors.length === 0, errors, warnings };
   }
+  // A spread uses two individually addressable pages. An even-numbered left
+  // page and its following odd-numbered right page share a panoramic hero.
+  function validateSpread(input, issuePages = []) {
+    const page = object(input);
+    if (!["spread-left", "spread-right"].includes(page.template)) return null;
+    const invalid = message => ({ valid: false, message, pages: [] });
+    const number = Number(page.pageNo);
+    const leftNo = page.template === "spread-left" ? number : number - 1;
+    if (!Number.isInteger(leftNo) || leftNo < 2 || leftNo % 2 !== 0 || leftNo + 1 > 500) {
+      return invalid("A spread starts on an even-numbered left page (2, 4, 6…) and continues on the following odd page.");
+    }
+    const peers = (Array.isArray(issuePages) ? issuePages : []).filter(row => row && row.issueId === page.issueId && row.pageId !== page.pageId);
+    const rows = [...peers, page];
+    const left = rows.filter(row => Number(row.pageNo) === leftNo);
+    const right = rows.filter(row => Number(row.pageNo) === leftNo + 1);
+    if (left.length !== 1 || right.length !== 1 || left[0].template !== "spread-left" || right[0].template !== "spread-right") {
+      return invalid("Add the matching Spread — Left and Spread — Right pages, with consecutive unique page numbers.");
+    }
+    const hero = imageUrl(left[0].imageUrl), other = imageUrl(right[0].imageUrl);
+    const position = value => /^[a-z0-9.% -]{1,60}$/i.test(text(value).trim()) ? text(value).trim().toLowerCase() : "center center";
+    if (!hero || hero !== other || (left[0].imageFit || "cover") !== "cover" || (right[0].imageFit || "cover") !== "cover" ||
+        position(left[0].imagePosition) !== position(right[0].imagePosition)) {
+      return invalid("Use the same HTTPS panoramic hero image, cover fit and image position on both facing pages.");
+    }
+    return { valid: true, message: "Facing pages match. The preview joins their panoramic image; each page keeps its own text.", pages: [left[0], right[0]] };
+  }
   function measureOverflow(container) {
     const page = container?.matches?.(".voyp-rendered") ? container : container?.querySelector?.(".voyp-rendered");
     if (!page) return null;
@@ -182,5 +210,5 @@
       return rect.width > 0 && rect.height > 0 && (rect.top < box.top - 1 || rect.bottom > bottom + 1 || rect.left < box.left - 1 || rect.right > box.right + 1);
     });
   }
-  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, measureOverflow, templateIds });
+  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, validateSpread, measureOverflow, templateIds });
 })(window);

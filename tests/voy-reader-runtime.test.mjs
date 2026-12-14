@@ -6,7 +6,18 @@ import {inventory} from '../scripts/lib/inventory.mjs';
 import {compilePage} from '../scripts/lib/compile.mjs';
 
 const require=createRequire(new URL('../scripts/package.json',import.meta.url));
-const {JSDOM,VirtualConsole}=require('jsdom');
+const {JSDOM,VirtualConsole,ResourceLoader}=require('jsdom');
+// Provide only a deterministic, inert video-frame document. No synthetic test
+// depends on a remote resource or on an uncompleted iframe navigation.
+class FixtureResources extends ResourceLoader {
+  fetch(url,options){
+    if(options?.element?.localName==='iframe'&&url==='https://example.test/synthetic-video')return Promise.resolve(Buffer.from('<!doctype html><title>Video fixture</title>'));
+    return null;
+  }
+}
+// Keep the native Node failure path intact, but retain the underlying stack
+// if an asynchronous browser-fixture error reaches the test runner.
+process.on('uncaughtExceptionMonitor', error=>console.error('VOY fixture uncaught exception:',error.stack||error));
 const root=fileURLToPath(new URL('..',import.meta.url));
 const compiled=(async()=>{
   const row=(await inventory(root)).rows.find(item=>item.key==='voy');
@@ -35,12 +46,18 @@ function fixture(){
     interactions:[],categories:[],banners:[],travelCards:[]
   };
 }
-async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf}={}){
-  const sent=[],errors=[],lifecycle={created:0,destroyed:0},log=new VirtualConsole();
+async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf,orientation='landscape'}={}){
+  const sent=[],errors=[],observers=new Set(),lifecycle={created:0,destroyed:0},log=new VirtualConsole();
   log.on('jsdomError',error=>{if(error.type!=='css parsing')errors.push(error.message);});
   const dom=new JSDOM(await compiled,{
-    url:'https://embed.example/voy',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,
+    url:'https://embed.example/voy',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,resources:new FixtureResources(),
     beforeParse(window){
+      // Run native observers unchanged throughout the assertions. Track their
+      // handles so teardown can dispose them before JSDOM empties the body.
+      const NativeMutationObserver=window.MutationObserver;
+      window.MutationObserver=class extends NativeMutationObserver{
+        constructor(callback){super(callback);observers.add(this);}
+      };
       window.postMessage=message=>sent.push(message);
       window.scrollTo=()=>{};
       window.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -59,7 +76,7 @@ async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf}={}){
         update(){}
         getCurrentPageIndex(){return this.current;}
         getPageCount(){return this.pages.length;}
-        getOrientation(){return 'landscape';}
+        getOrientation(){return orientation;}
         getSettings(){return this.options;}
         turnToPage(index){
           assert.ok(Number.isInteger(index)&&index>=0&&index<this.pages.length,'Only an existing integer page may reach PageFlip');
@@ -71,7 +88,23 @@ async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf}={}){
     }
   });
   const window=dom.window,document=window.document;
-  t.after(()=>window.close());
+  t.after(async()=>{
+    // JSDOM 26.1 window.close() clears the document body and recursively
+    // closes child windows, but does not dispatch the browser's pagehide or
+    // disconnect DOM observers. Dispose the compiled-page lifecycle before
+    // that operation; otherwise body removal queues callbacks in a dead realm.
+    await until(()=>document.readyState==='complete','Fixture document must finish loading');
+    await new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve)));
+    window.dispatchEvent(new window.Event('pagehide'));
+    observers.forEach(observer=>observer.disconnect());
+    window.stop();
+    // Detach frames while the parent document is still alive. This avoids
+    // JSDOM's recursive child close followed by a second close on detachment.
+    for(const frame of document.querySelectorAll('iframe,frame'))frame.remove();
+    await delay();
+    window.close();
+  });
+  await until(()=>document.readyState==='complete','Fixture document must finish loading');
   const receive=(type,payload,source=window)=>window.dispatchEvent(new window.MessageEvent('message',{source,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
   const boot=async(payload=fixture())=>{receive('VOY_BOOTSTRAP_RESULT',payload);await until(()=>document.getElementById('issueSelect').options.length>0,'Issue options should be available');await delay();};
   const select=async value=>{const input=document.getElementById('issueSelect');input.value=value;input.dispatchEvent(new window.Event('change',{bubbles:true}));await delay();};
@@ -194,6 +227,7 @@ test('VOY keyboard shortcuts leave focused buttons and an open modal in control'
   app.receive('VOY_INTERACTIONS_UPDATE',{interactions:[{id:'video',issueId:'A',page:1,type:'video',label:'Play fixture video',url:'https://example.test/synthetic-video',x:'20%',y:'20%',width:'20%',height:'8%'}]});await delay();
   app.document.querySelector('.mag-hotspot').click();
   const frame=app.document.querySelector('#readerModal iframe');assert.ok(frame);
+  await until(()=>frame.contentDocument?.readyState==='complete'&&frame.contentDocument?.title==='Video fixture','Synthetic video frame must complete its fixture navigation');
   const close=app.document.getElementById('readerModalClose');close.focus();
   close.dispatchEvent(new app.window.KeyboardEvent('keydown',{key:'Tab',shiftKey:true,bubbles:true,cancelable:true}));
   assert.equal(app.document.activeElement,frame,'The focus loop must include embedded video controls');
@@ -288,5 +322,125 @@ test('VOY identifies a pending save result for the original issue after the read
   assert.doesNotMatch(app.document.getElementById('status').textContent,/Synthetic second issue/);
   button.click();assert.equal(app.sent.filter(message=>message.type==='VOY_SAVE_ISSUE').length,2);
   assert.equal(app.sent.filter(message=>message.type==='VOY_SAVE_ISSUE')[1].issueId,'B');
+  assert.deepEqual(app.errors,[]);
+});
+
+
+test('featured issue discovery uses only published authored images, titles and page targets',async t=>{
+  const app=await mount(t);const payload=fixture();payload.issues[0].snapshotRevision=1;
+  payload.issues[0].coverImageUrl='https://example.test/cover.jpg';
+  payload.pages[2].template='section-opener';payload.pages[2].imageUrl='https://example.test/hero.jpg';
+  payload.pages[3].imageUrl='javascript:alert(1)';
+  await app.boot(payload);
+  assert.equal(app.document.getElementById('featuredIssueTitle').textContent,payload.issues[0].title);
+  assert.equal(app.document.querySelector('#featuredIssueCover img').src,payload.issues[0].coverImageUrl);
+  const thumb=app.document.querySelector('.page-thumb[data-page="3"]');
+  assert.equal(thumb.querySelector('img').src,payload.pages[2].imageUrl);
+  assert.equal(thumb.querySelector('.structured-thumb-view').textContent,payload.pages[2].title);
+  assert.equal(app.document.querySelector('.page-thumb[data-page="4"] img'),null);
+  thumb.querySelector('img').dispatchEvent(new app.window.Event('error'));assert.equal(thumb.querySelector('img'),null);
+  const story=app.document.querySelector('[data-featured-page="3"]');assert(story);story.click();await delay();
+  app.document.getElementById('readingModeBtn').click();await delay();
+  assert.match(app.document.getElementById('articleContent').textContent,/Complete body A3/);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('chapter navigation is derived from authored sections and explicit contents targets and clears on issue change',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.pages[2].template='section-opener';
+  payload.pages[1].blocks.push({title:'Unlinked display only',meta:'99'});
+  await app.boot(payload);const select=app.document.getElementById('chapterSelect');
+  assert.deepEqual(Array.from(select.options).map(option=>option.value),['','1','2','3','4']);
+  assert.doesNotMatch(select.textContent,/Unlinked display only/);
+  select.value='3';select.dispatchEvent(new app.window.Event('change',{bubbles:true}));await delay();
+  assert.match(app.document.getElementById('pageInfo').textContent,/3\s*\/\s*4/);
+  assert.equal(app.document.getElementById('readingProgress').value,3);
+  await app.select('B');assert.equal(app.document.getElementById('chapterControl').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('reading position restores only the same publication revision and explicit page links take precedence',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.issues[0].snapshotRevision=3;payload.issues[1].snapshotRevision=1;
+  const key='skandi.voy.reading-position.v1';
+  app.window.localStorage.setItem(key,JSON.stringify([{issueId:'A',revision:3,page:3,updatedAt:Date.now()}]));
+  await app.boot(payload);assert.match(app.document.getElementById('pageInfo').textContent,/3\s*\/\s*4/);
+  assert.match(app.document.getElementById('featuredResumeBtn').textContent,/page 3/);
+  await app.go(4);assert.equal(JSON.parse(app.window.localStorage.getItem(key))[0].page,4);
+  await app.select('B');await app.select('A');assert.match(app.document.getElementById('pageInfo').textContent,/4\s*\/\s*4/);
+  await app.boot({...payload,requestedIssue:'A',requestedPage:2});assert.match(app.document.getElementById('pageInfo').textContent,/2\s*\/\s*4/);
+  app.document.getElementById('restartReadingBtn').click();await delay();
+  assert.equal(app.window.localStorage.getItem(key),null);
+  await app.go(3);await app.select('B');
+  const revised=fixture();revised.issues[0].snapshotRevision=4;revised.issues[1].snapshotRevision=1;
+  await app.boot({...revised,requestedIssue:'A'});
+  assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  assert.equal(app.document.getElementById('featuredResumeBtn').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
+
+test('expired, malformed and unavailable browser reading preferences do not block issue loading',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.issues[0].snapshotRevision=1;
+  const key='skandi.voy.reading-position.v1';
+  app.window.localStorage.setItem(key,JSON.stringify([{issueId:'A',revision:1,page:4,updatedAt:Date.now()-91*86400000}]));
+  await app.boot(payload);assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  Object.defineProperty(app.window,'localStorage',{configurable:true,get(){throw new Error('Storage denied')}});
+  await app.go(2);assert.match(app.document.getElementById('pageInfo').textContent,/2\s*\/\s*4/);
+  await app.select('B');await app.select('A');assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  assert.deepEqual(app.errors,[]);
+});
+
+
+test('refresh of the active issue with a new publication revision does not restore the old page',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();payload.issues[0].snapshotRevision=1;
+  await app.boot(payload);await app.go(3);
+  const refreshed=fixture();refreshed.issues[0].snapshotRevision=2;
+  await app.boot(refreshed);
+  assert.match(app.document.getElementById('pageInfo').textContent,/1\s*\/\s*4/);
+  assert.equal(app.document.getElementById('featuredResumeBtn').hidden,true);
+  assert.deepEqual(app.errors,[]);
+});
+
+
+test('paired spread navigation preserves each page and switches to a full panorama in portrait/static reading',async t=>{
+  const payload=fixture();const image='https://example.test/panorama.jpg';
+  Object.assign(payload.pages[1],{template:'spread-left',imageUrl:image,imageFit:'cover'});
+  Object.assign(payload.pages[2],{template:'spread-right',imageUrl:image,imageFit:'cover'});
+  for(const options of [{paired:true},{orientation:'portrait'},{flip:false}]){
+    const app=await mount(t,options);await app.boot(payload);await app.go(3);
+    assert.equal(app.document.getElementById('bookMount').classList.contains('voy-spread-single'),!options.paired);
+    assert.equal(app.document.querySelector('[data-voy-template="spread-left"] .voyp-hero img').src,image);
+    assert.equal(app.document.querySelector('[data-voy-template="spread-right"] .voyp-hero img').src,image);
+    app.document.getElementById('readingModeBtn').click();await delay();
+    assert.match(app.document.getElementById('articleContent').textContent,/Complete body A3/);
+    assert.deepEqual(app.errors,[]);
+  }
+});
+
+test('fullscreen keeps status and interactive dialogs inside the reader, restores them on exit, and falls back to focus mode',async t=>{
+  const app=await mount(t,{flip:false});const payload=fixture();
+  payload.interactions=[{id:'modal-1',issueId:'A',page:1,type:'popup',label:'Read note',body:'Authored fullscreen note',x:1,y:1,width:20,height:8}];
+  await app.boot(payload);
+  const {document:d,window:w}=app,reader=d.getElementById('voyReader'),modal=d.getElementById('readerModal'),status=d.getElementById('status');
+  const modalHome=modal.parentNode,statusHome=status.parentNode;
+  let fullscreen=null;
+  Object.defineProperty(d,'fullscreenElement',{configurable:true,get:()=>fullscreen});
+  reader.requestFullscreen=async()=>{fullscreen=reader;d.dispatchEvent(new w.Event('fullscreenchange'))};
+  d.exitFullscreen=async()=>{fullscreen=null;d.dispatchEvent(new w.Event('fullscreenchange'))};
+  d.getElementById('fullscreenBtn').click();await delay();
+  assert.equal(d.getElementById('fullscreenBtn').getAttribute('aria-pressed'),'true');
+  assert.equal(modalHome,reader,'The modal is mounted permanently inside the reader');
+  assert.equal(modal.parentNode,reader);assert.equal(status.parentNode,reader);
+  d.querySelector('.mag-hotspot').click();assert.equal(modal.hidden,false);
+  assert.match(modal.textContent,/Authored fullscreen note/);
+  await d.exitFullscreen();await delay();
+  assert.equal(modal.parentNode,modalHome);assert.equal(status.parentNode,statusHome);
+  assert.equal(modal.hidden,false,'Exiting fullscreen does not dismiss or remount an open dialog');
+  assert.equal(d.getElementById('fullscreenBtn').getAttribute('aria-pressed'),'false');
+  d.getElementById('readerModalClose').click();
+  reader.requestFullscreen=async()=>{throw new Error('Denied')};
+  d.getElementById('fullscreenBtn').click();await delay();
+  assert.equal(d.body.classList.contains('focus-reader'),true);
+  assert.match(status.textContent,/Focus mode is active/);
+  d.getElementById('focusModeBtn').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.equal(d.body.classList.contains('focus-reader'),false);
   assert.deepEqual(app.errors,[]);
 });
