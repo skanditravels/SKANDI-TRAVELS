@@ -2129,8 +2129,12 @@
         "CAREERS_DUPLICATE_JOB_POSTING",
         "CAREERS_ERROR",
         "CAREERS_EXPORT_AUDIT",
+        "CAREERS_FILE_READY",
+        "CAREERS_ISSUE_OFFER",
         "CAREERS_MOVE_CANDIDATE_STAGE",
         "CAREERS_OPEN_DOCUMENT_EXECUTION",
+        "CAREERS_OPEN_FILE",
+        "CAREERS_PREPARE_ONBOARDING",
         "CAREERS_PUBLISH_JOB_POSTING",
         "CAREERS_READY",
         "CAREERS_REFRESH",
@@ -2213,8 +2217,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/success-factors/success-factors.receiver.html",
       "receiverFile": "riaintra-embeds/success-factors/success-factors.receiver.html",
-      "sha256": "5709d326e8e4a64409ad2f833548380d81a8701dc915b2956fe0c6a03be6132d",
-      "bytes": 556049
+      "sha256": "b11348cf4739e25be51f4dfa69af30983886523e0343175d224313bd5567abc3",
+      "bytes": 561719
     },
     {
       "key": "legalInternal",
@@ -4147,6 +4151,7 @@
         "APPLICANT_PORTAL_LOGOUT_RESULT",
         "APPLICANT_PORTAL_REFRESH",
         "APPLICANT_PORTAL_REQUEST_CODE",
+        "APPLICANT_PROFILE_SAVE",
         "CAREERS_APPLICATION_RESULT",
         "CAREERS_APPLY",
         "CAREERS_DATA",
@@ -4166,6 +4171,10 @@
         "DOCUMENT_PACKET_DATA",
         "DOCUMENT_PACKET_LOAD_REQUEST",
         "DOCUMENT_SUPPORT_REQUEST",
+        "DOCUMENT_UPLOAD_COMPLETE",
+        "DOCUMENT_UPLOAD_PREPARE",
+        "DOCUMENT_UPLOAD_READY",
+        "DOCUMENT_UPLOAD_RESULT",
         "SKANDI_CAREERS_HUB",
         "SKANDI_WIX_PARENT"
       ],
@@ -4175,8 +4184,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/careers/skandi-careers.receiver.html",
       "receiverFile": "skandi-embeds/careers/skandi-careers.receiver.html",
-      "sha256": "5a8a82e6a28836a6cd6d5d0b58ed8fe21039568d9392b465794aeec7b2598e03",
-      "bytes": 241270
+      "sha256": "4572f8825373114dc074ab312da805345c03d87b6b9c53e58b8eae521ff428c8",
+      "bytes": 247512
     },
     {
       "key": "clubSupport",
