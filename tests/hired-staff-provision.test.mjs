@@ -21,7 +21,7 @@ function harness(options={}) {
     safeAgent:a=>({id:a.id,skId:a.sk_id}),provisionWixMemberForAgent:async()=>{throw new Error('unexpected recovery')},
     restRequest:async req=>{patches++;candidate={...candidate,...req.body};return [candidate]},recruitingAudit:async()=>{},
     portalObject:value=>value && typeof value==='object' && !Array.isArray(value)?value:{},
-    normalizeHireOffer:input=>input||null,dispatchRecruitingHireAutomation:async saved=>{assert.equal(saved.status,'hired');automationRuns++;if(options.automationFails)throw Error('timeout');return {state:'accepted',contactLinked:true}},
+    normalizeHireOffer:input=>input||null,ensureHireOnboardingPlan:async()=>({ok:true}),dispatchRecruitingHireAutomation:async saved=>{assert.equal(saved.status,'hired');automationRuns++;if(options.automationFails)throw Error('timeout');return {state:'accepted',contactLinked:true}},
   };
   vm.createContext(c);vm.runInContext(functionSource('plannedCorporateEmail')+'\n'+functionSource('safeRecruitingCandidate')+'\n'+functionSource('updateRecruitingCandidateStageCore')+'\nthis.run=updateRecruitingCandidateStageCore;this.plan=plannedCorporateEmail',c);
   return {run:c.run,plan:c.plan,state:()=>({candidate,agent,created,patches,lastCreate,automationRuns}),candidate:()=>candidate};
