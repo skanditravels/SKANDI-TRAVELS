@@ -8,6 +8,10 @@
 - After the build publishes `dist/document-control/index.html` and its manifest entry, use the complete generated `skandi-document-control.receiver.html` in the existing Wix HTML component. Preserve the component ID and install the receiver only if the universal receiver is absent.
 - Publish through Wix and check the route as an authorized staff member. The backend still checks the staff session and application permission.
 
+## INFO / LOG · 2026-12-14 · Document access
+
+Staff issuance checks the current record and staff identity before issuing. A stale update fails and Transport Compliance alone no longer grants the document register. Customer access and acknowledgement now share booking, definition and revision checks. See [Phase 1 and acceptance checks](../../docs/releases/document-access-phase-1.md).
+
 ## Change log
 
 - 2026-12-01 — Registered the existing route, controller, and source triplet with the RIAINTRA compiler. The app uses unique drawer IDs alongside shared navigation, displays record fields as text, and opens the record selected in a filtered list. The original import and version notes below are retained for history.

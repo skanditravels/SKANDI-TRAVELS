@@ -12,6 +12,10 @@ Live baseline: 353 active assets, 303 public images, 223 images without tags, 30
 
 Wix runtime: src/backend/SKANDI_CORE/assets.js, inventory.web.js, mediaControl.web.js, src/pages/Media Control.chm91.js. Existing Inventory and Media Control universal receivers remain unchanged; generated embed outputs are built by GitHub Actions. Tests: tests/shared-asset-manager.test.mjs plus existing media workspace and navigation/asset suites. Authenticated Wix acceptance requires synchronization/publication.
 
+## INFO / LOG · 2026-12-14 · Document access
+
+Private previews in the shared library are limited to the original uploader with current write access and compatible usage. DocuNet and ALTEA control their own documents. This supersedes the general private preview guidance below. Upload duplicates cannot silently change visibility. See [Phase 1 and acceptance checks](../../docs/releases/document-access-phase-1.md).
+
 ## INFO / LOG
 
 - 2026-12-10 — Asset Library opens across all logical folders and loads every page of active records. Staff can search nested locations, filter by file type and access, preview private files on demand, and choose public images in VOY and Newsroom. Staff with asset write access can rename an asset, move up to 24 selected assets, and upload files into existing or new folders. The changes reuse the existing asset metadata and signed Storage URLs. The light theme now pairs readable text with the VOY and review panels. See the Asset Library section in `docs/media-control-website-editor.md` for Wix runtime files and publishing checks.

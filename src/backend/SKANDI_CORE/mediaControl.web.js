@@ -54,6 +54,7 @@ const ASSET_WORKSPACE_ACTIONS = new Set(["LIST_ASSETS","GET_ASSET_DETAILS","ORGA
 const ASSET_ERRORS = Object.freeze({
   ASSET_AUTH_REQUIRED:"Sign in to RIAINTRA to use the Asset Library.",
   ASSET_WRITE_ACCESS_DENIED:"Your staff account has read-only access to this library.",
+  ASSET_VISIBILITY_MISMATCH:"A matching file has a different access setting. No file was linked.",
   ASSET_NOT_FOUND:"This asset is no longer available. Refresh the library.",
   ASSET_NOT_ACTIVE:"This asset is no longer available. Refresh the library.",
   ASSET_DIMENSIONS_INVALID:"Image dimensions could not be confirmed.",
