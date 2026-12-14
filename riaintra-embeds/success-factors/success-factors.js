@@ -1262,6 +1262,14 @@
         return;
       }
 
+      if(data.type==="CAREERS_FILE_READY"){
+        if(!hasRecruitingAccess())return;
+        let url;try{url=new URL(payload.url);}catch{return;}
+        if(url.protocol!=="https:")return;
+        const link=$("careerReviewFileLink");
+        if(link){link.href=url.href;link.hidden=false;link.textContent="Download private attachment (5 minutes)";}
+        return;
+      }
       if (["CAREERS_BOOTSTRAP", "CAREERS_DATA", "CAREERS_REFRESH_RESULT"].includes(data.type)) {
         if (!hasRecruitingAccess()) return;
         portalState.hr = mergeHrData(portalState.hr, { careers: payload });
@@ -3821,6 +3829,8 @@
           <div class="hr-object-actions hr-action-row">
             <button class="secondary-button" type="button" data-action="careers-history" data-id="${escapeHtml(id)}">5-Year History</button>
             <button class="secondary-button" type="button" data-action="careers-documents" data-id="${escapeHtml(id)}">Documents</button>
+            <button class="secondary-button" type="button" data-action="careers-open-cv" data-id="${escapeHtml(id)}">CV</button>
+            <button class="secondary-button" type="button" data-action="careers-open-cover" data-id="${escapeHtml(id)}">Cover letter</button>
             ${canManageHrRecords() ? `<button class="secondary-button" type="button" data-action="careers-prepare-offer" data-id="${escapeHtml(id)}">New York offer editor</button><button class="secondary-button" type="button" data-action="careers-approved-offer" data-id="${escapeHtml(id)}">Issue approved offer</button>` : ""}
             ${canRetryHire ? `<button class="secondary-button" type="button" data-action="careers-retry-hire-automation" data-id="${escapeHtml(id)}">Retry hire automation</button>` : ""}
             <button class="secondary-button" type="button" data-action="careers-start-sra" data-id="${escapeHtml(id)}">Start SRA</button>
@@ -5251,12 +5261,20 @@
         post("CAREERS_RESOLVE_GAP_REQUEST", { gapId: id, candidateId: hrSelectedCandidateId });
       } else if (action === "careers-request-document") {
         if (!hasRecruitingAccess()) return;
-        post("CAREERS_DOCUMENT_UPLOAD_REQUEST", { candidateId: id || hrSelectedCandidateId });
+        openDialog({id:"career-request-document",title:"Request applicant document",body:`<form id="careerRequestDocumentForm"><input type="hidden" name="candidateId" value="${escapeHtml(id||recruitingCandidateId(selectedRecruitingCandidate()||{}))}"><label class="hr-field"><span>Document type</span><input class="hr-input" name="documentType" required maxlength="120" placeholder="e.g. CERTIFICATE"></label><label class="hr-field"><span>Document title</span><input class="hr-input" name="title" required maxlength="240" placeholder="e.g. Training certificate"></label></form>`,footer:'<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerRequestDocumentForm">Request</button>'});
+      } else if(action==="careers-open-cv"||action==="careers-open-cover"){
+        if(!hasRecruitingAccess())return;
+        openDialog({id:"career-private-file",title:"Private applicant file",body:'<p>Preparing the temporary download link.</p><a id="careerReviewFileLink" hidden target="_blank" rel="noopener noreferrer">Download</a>'});
+        post("CAREERS_OPEN_FILE",{candidateId:id,kind:action==="careers-open-cv"?"CV":"COVER"});
+      } else if(action==="careers-open-document-file"){
+        if(!hasRecruitingAccess())return;
+        const form=$("careerVerifyDocumentForm");
+        if(form)post("CAREERS_OPEN_FILE",serializeForm(form));
       } else if (action === "careers-verify-document") {
         if (!hasRecruitingAccess()) return;
         openDialog({
           id:"career-verify-document", title:"Verify document", subtitle:"Record the evidence you reviewed",
-          body:`<form id="careerVerifyDocumentForm"><input type="hidden" name="documentId" value="${escapeHtml(id)}"><input type="hidden" name="candidateId" value="${escapeHtml(hrSelectedCandidateId)}"><p>If no file is attached, enter the location or reference for the document you reviewed. Do not enter document numbers.</p><label class="hr-field"><span>Evidence reference</span><input class="hr-input" name="evidenceReference" maxlength="300" placeholder="For example, secure personnel file reference"></label></form>`,
+          body:`<form id="careerVerifyDocumentForm"><input type="hidden" name="documentId" value="${escapeHtml(id)}"><input type="hidden" name="candidateId" value="${escapeHtml(recruitingCandidateId(selectedRecruitingCandidate()||{}))}"><button class="secondary-button" type="button" data-action="careers-open-document-file">Prepare private download</button> <a id="careerReviewFileLink" hidden target="_blank" rel="noopener noreferrer">Download</a><p>If no file is attached, enter the location or reference for the document you reviewed. Do not enter document numbers.</p><label class="hr-field"><span>Evidence reference</span><input class="hr-input" name="evidenceReference" maxlength="300" placeholder="For example, secure personnel file reference"></label></form>`,
           footer:'<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerVerifyDocumentForm">Verify</button>'
         });
       } else if (action === "careers-create-packet") {
@@ -5533,6 +5551,9 @@
       } else if (form.id === "careerOnboardingForm") {
         if (!hasRecruitingAccess()) return;
         post("CAREERS_SAVE_ONBOARDING_TASK", { item: serializeForm(form) });
+      } else if(form.id==="careerRequestDocumentForm"){
+        if(!hasRecruitingAccess())return;
+        post("CAREERS_DOCUMENT_UPLOAD_REQUEST",serializeForm(form));
       } else if (form.id === "careerVerifyDocumentForm") {
         if (!hasRecruitingAccess()) return;
         post("CAREERS_VERIFY_DOCUMENT", serializeForm(form));
