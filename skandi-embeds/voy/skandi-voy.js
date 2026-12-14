@@ -85,7 +85,7 @@ function renderFeatured(){
   if(image){const img=document.createElement('img');img.src=image;img.alt='';img.addEventListener('error',()=>{img.remove();cover.classList.add('is-empty')},{once:true});cover.appendChild(img);cover.classList.remove('is-empty')}
   else cover.classList.add('is-empty');
   const entries=state.structuredPages.filter(row=>String(row.issueId||row.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no)-Number(b.pageNo||b.page_no));
-  entries.map((row,index)=>({row,index})).filter(({row})=>['feature','section-opener','destination-grid','experiences','nightlife'].includes(row.template)&&String(row.title||'').trim()).slice(0,4).forEach(({row,index})=>{
+  entries.map((row,index)=>({row,index})).filter(({row})=>['feature','section-opener','destination-grid','experiences','nightlife','photo-essay','interview','culinary','itinerary'].includes(row.template)&&String(row.title||'').trim()).slice(0,4).forEach(({row,index})=>{
     const button=document.createElement('button');button.type='button';button.className='voy-featured-story';button.dataset.featuredPage=String(index+1);
     const title=document.createElement('strong');title.textContent=row.title;const label=document.createElement('span');label.textContent='Page '+(index+1);
     button.append(title,label);button.addEventListener('click',()=>openIssueForReading(issueKey(issue),{page:index+1}).catch(readerError));stories.appendChild(button);
@@ -474,7 +474,7 @@ async function renderFlipPages(pdf=state.pdf,loadId=state.loadId){
   $('indexInfo').textContent=pdf.numPages>total?`${total} pages in this reader; open PDF for all ${pdf.numPages} pages`:`${total} PDF pages available to search`;
 }
 async function renderBootstrap(payload){
-  const previousKey=issueKey(),previousPage=state.currentPage+1;
+  const previousKey=issueKey(),previousRevision=issueRevision(state.activeIssue),previousPage=state.currentPage+1;
   state.issues=Array.isArray(payload.issues)?payload.issues:[];state.structuredPages=Array.isArray(payload.pages||payload.voyPages)?(payload.pages||payload.voyPages):[];
   state.categories=Array.isArray(payload.categories)?payload.categories:[];state.banners=Array.isArray(payload.banners)?payload.banners:[];state.travelCards=Array.isArray(payload.travelCards)?payload.travelCards:[];
   state.globalInteractions=parseList(payload.interactions||payload.hotspots||payload.interactiveElements);
@@ -488,7 +488,7 @@ async function renderBootstrap(payload){
     $('searchResults').replaceChildren();showPlaceholder('No issues published yet','Please return soon for the next edition of VOY.');setBusy(false);status('');return;
   }
   const explicitPage=Number(payload.requestedPage),matchedRequest=!payload.requestedIssue||issueKey(latest)===String(payload.requestedIssue)||String(latest.slug||'')===String(payload.requestedIssue);
-  const requestedPage=matchedRequest&&Number.isInteger(explicitPage)&&explicitPage>0?explicitPage:(issueKey(latest)===previousKey?previousPage:undefined);
+  const requestedPage=matchedRequest&&Number.isInteger(explicitPage)&&explicitPage>0?explicitPage:(issueKey(latest)===previousKey&&issueRevision(latest)===previousRevision?previousPage:undefined);
   const selected=await selectIssue(issueKey(latest),{page:requestedPage});
   if(selected&&payload.publicationWarnings?.[0]?.message)status(payload.publicationWarnings[0].message,'warn');
 }
