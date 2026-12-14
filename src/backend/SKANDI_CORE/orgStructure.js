@@ -2299,11 +2299,16 @@ export async function requestRecruitingDocumentCore({ candidateId = "", document
   const session = await requireRecruiting({ manage: true });
   const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
   const candidate = text(candidateId, 120);
-  if (!candidate) throw new SkandiError("RECRUITING_CANDIDATE_REQUIRED", "Candidate is required.");
-  const documentId = generateBusinessKey("DOC");
-  const saved = firstRow(await restRequest({ table: "career_documents", method: "POST", body: { document_id: documentId, candidate_id: candidate, document_type: text(documentType,120), title: text(title,240), file_url: null, verification_status: "REQUESTED", requested_by_agent_user_id: actorId, payload: {}, updated_at: new Date().toISOString() } }));
-  await recruitingAudit(actorId, "DOCUMENT_REQUESTED", "document", documentId, { candidateId: candidate });
-  return { ok: true, document: saved };
+  if (!/^[A-Za-z0-9_-]+$/.test(candidate)) throw new SkandiError("RECRUITING_CANDIDATE_REQUIRED", "Candidate is required.");
+  const applicant=firstRow(await select("career_applicant_accounts",{select:"id,applicant_id,email",...(UUID.test(candidate)?{id:`eq.${candidate}`}:{applicant_id:`eq.${candidate}`}),limit:1}));
+  if(!applicant)throw new SkandiError("RECRUITING_CANDIDATE_NOT_FOUND","Candidate not found.");
+  const documentId=generateBusinessKey("DOC"),packetId=generateBusinessKey("PACKET");
+  const saved = firstRow(await restRequest({ table: "career_documents", method: "POST", body: { document_id: documentId, candidate_id: applicant.id, document_type: text(documentType,120), title: text(title,240), file_url: null, verification_status: "REQUESTED", requested_by_agent_user_id: actorId, payload: {applicantVisible:true,action:"UPLOAD",instructions:"Upload the requested document as PDF, DOC or DOCX."}, updated_at: new Date().toISOString() } }));
+  if(!saved)throw new SkandiError("RECRUITING_DOCUMENT_CREATE_FAILED","Document request could not be saved.");
+  const packet=firstRow(await restRequest({table:"career_document_packets",method:"POST",body:{packet_id:packetId,candidate_id:applicant.id,email:applicant.email,status:"CREATED",resend_count:0,created_by_agent_user_id:actorId,payload:{documentIds:[documentId],title:text(title,240),packetType:"UPLOAD"},updated_at:new Date().toISOString()}}));
+  if(!packet)throw new SkandiError("RECRUITING_PACKET_CREATE_FAILED","The document request was saved but its packet was not created. Re-create the packet in Recruiting.");
+  await recruitingAudit(actorId, "DOCUMENT_REQUESTED", "document", documentId, { candidateId: applicant.id,packetId });
+  return { ok: true, document: saved,packet };
 }
 
 export async function verifyRecruitingDocumentCore({ documentId = "", candidateId = "", evidenceReference = "" } = {}) {
