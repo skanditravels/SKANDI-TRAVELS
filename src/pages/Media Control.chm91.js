@@ -117,7 +117,8 @@ function localTool(type, payload = {}) {
   if (type === "VOY_PRINT_QA_REQUEST") return ["VOY_PRINT_QA_RESULT", { result:payload.qa || {} }];
   if (type === "VOY_BRAND_GUARD_REQUEST") return ["VOY_BRAND_GUARD_RESULT", { result:checkVoyBrandCopy(payload) }];
   if (type === "VOY_DISTRIBUTION_KIT_REQUEST") return ["VOY_DISTRIBUTION_KIT_RESULT", { result:createVoyMarketingKit(payload) }];
-  if (type === "VOY_TRANSLATION_PACKAGE_REQUEST") return ["VOY_TRANSLATION_PACKAGE_RESULT", { result:{ issueId:payload.issue?.issueId || "", languages:Array.isArray(payload.languages) ? payload.languages : [], pageCount:Array.isArray(payload.pages) ? payload.pages.length : 0, status:"PACKAGE_PREPARED" } }];
+  // The local source worksheet is prepared in Media Control. No configured
+  // translation service exists; legacy requests reach the unsupported handler.
   return null;
 }
 function unsupported(type) {
