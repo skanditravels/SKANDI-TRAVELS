@@ -1,0 +1,365 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import { SITE_MAP, APP_ROUTES, getPageFamily } from '../src/public/siteMap.js';
+import { resolveVoyNavigation } from '../src/public/voyNavigation.js';
+
+const read = name => fs.readFile(new URL('../' + name, import.meta.url), 'utf8');
+const coreSource = (await read('src/backend/SKANDI_CORE/voyMagazine.js')).replace(/^import .*;\n/gm, '').replace(/export /g, '');
+const coreFactory = vm.runInNewContext('(function(restRequest,SITE_MAP,resolveVoyNavigation){' + coreSource + ';return {getVoyPublicBootstrapCore,getVoyFeaturedStoryCore,saveVoyIssueForMemberCore};})', { URL });
+const plain = value => JSON.parse(JSON.stringify(value));
+const organization = { id: 'org-public', is_active: true };
+const publishedAt = '2026-12-01T12:00:00.000Z';
+
+// Synthetic fixture shape matches the existing publish_voy_issue definition,
+// inspected via read-only pg_get_functiondef on 2026-12-14. No live rows used.
+function publication(issueId = 'issue-public', overrides = {}) {
+  return {
+    organization_id: organization.id, issue_id: issueId, revision: 3, is_current: true, published_at: publishedAt,
+    payload: {
+      issue: {
+        issueId, title: 'Approved public title', edition: 'Test edition', slug: issueId,
+        publishStatus: 'PUBLISHED', revision: 3, publishedAt, featured: true,
+        summary: 'Approved summary', coverImageUrl: 'https://example.test/approved.jpg', pdfUrl: '',
+        searchText: 'PRIVATE SEARCH NOTES', printSettings: 'PRIVATE PRINT NOTES', categories: ['Travel'], destinations: ['Test place']
+      },
+      pages: [{
+        issueId, pageId: 'page-1', pageNo: 1, template: 'feature', status: 'PUBLISHED', title: 'Approved feature',
+        body: 'Approved body', blocks: [{ title: 'Public block', body: 'Public block body', internalNotes: 'PRIVATE BLOCK NOTES', nested: { restricted: 'SECRET' } }],
+        seoNotes: 'PRIVATE SEO NOTES', created_by_wix_member_id: 'PRIVATE STAFF ID'
+      }]
+    },
+    ...overrides
+  };
+}
+function gate(issueId = 'issue-public', overrides = {}) {
+  return { organization_id: organization.id, issue_id: issueId, slug: issueId, publish_status: 'PUBLISHED', title: 'UNPUBLISHED TITLE EDIT', ...overrides };
+}
+function harness(options = {}) {
+  const requests = [];
+  const request = async input => {
+    requests.push(plain(input));
+    if (options.handle) {
+      const handled = await options.handle(input);
+      if (handled !== undefined) return handled;
+    }
+    if (input.method !== 'GET') throw new Error('Unexpected mutation');
+    if (input.table === 'organizations') return options.organizations || [organization];
+    if (input.table === 'voy_issues') return options.issues || [gate()];
+    if (input.table === 'voy_publications') return options.publications || [publication()];
+    if (input.table === 'voy_entities') return options.entities || [];
+    if (input.table === 'customer_profiles') return options.profiles || [];
+    if (input.table === 'customer_favorites') return options.favorites || [];
+    throw new Error('Unexpected source ' + input.table);
+  };
+  return { api: coreFactory(request, SITE_MAP, resolveVoyNavigation), requests };
+}
+
+test('public issues and features use immutable publication content, never editable pages or notes', async () => {
+  const { api, requests } = harness();
+  const result = plain(await api.getVoyPublicBootstrapCore({}));
+  assert.equal(result.issues[0].title, 'Approved public title');
+  assert.equal(result.issues[0].revision, 3);
+  assert.equal(result.pages[0].body, 'Approved body');
+  assert.equal(result.pages[0].snapshotRevision, 3);
+  assert.equal(result.publicationMode, 'SNAPSHOT');
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE|SECRET|UNPUBLISHED|seoNotes|printSettings|searchText/);
+  const featured = plain(await api.getVoyFeaturedStoryCore());
+  assert.equal(featured.title, 'Approved feature');
+  assert.equal(featured.revision, 3);
+  assert.equal(featured.index, 1);
+  assert.ok(!requests.some(request => request.table === 'voy_pages'));
+  for (const request of requests.filter(request => ['voy_issues', 'voy_publications', 'voy_entities'].includes(request.table))) {
+    assert.equal(request.query.organization_id, 'eq.org-public');
+    assert.notEqual(request.query.select, '*');
+  }
+});
+
+test('draft, archived, foreign-organization and noncurrent publications do not enter the public catalogue', async () => {
+  const { api } = harness({
+    issues: [gate(), gate('issue-draft', { publish_status: 'DRAFT' }), gate('issue-archived', { publish_status: 'ARCHIVED' }), gate('issue-foreign', { organization_id: 'other-org' })],
+    publications: [publication(), publication('issue-draft'), publication('issue-archived'), publication('issue-foreign', { organization_id: 'other-org' }), publication('stale', { is_current: false })]
+  });
+  const result = plain(await api.getVoyPublicBootstrapCore({}));
+  assert.deepEqual(result.issues.map(item => item.issueId), ['issue-public']);
+  assert.deepEqual(result.pages.map(item => item.issueId), ['issue-public']);
+});
+
+test('missing, malformed, READY or cross-issue snapshots fail closed without falling back to drafts', async () => {
+  const variants = [
+    [],
+    [publication('issue-public', { payload: null })],
+    [publication('issue-public', { payload: { issue: { issue_id: 'issue-public' }, pages: [] } })],
+    [publication('issue-public', { organization_id: 'other-org' })],
+    [publication('issue-public', { revision: 4 })]
+  ];
+  for (const mutate of [
+    row => { row.payload.pages[0].status = 'READY'; },
+    row => { row.payload.issue.publishStatus = 'DRAFT'; },
+    row => { row.payload.pages[0].issueId = 'other-issue'; },
+    row => { row.payload.pages[0].template = 'unknown-template'; },
+    row => { row.payload.pages[0].pageNo = 2; },
+    row => { row.payload.pages[0].blocks = [{ page: 99 }]; },
+    row => { row.payload.pages[0].blocks = [{ targetPage: true }]; },
+    row => { row.payload.pages[0].blocks = 'unknown-shape'; },
+    row => { row.payload.pages.push({ ...row.payload.pages[0], pageId: 'page-2' }); }
+  ]) { const row = publication(); mutate(row); variants.push([row]); }
+  variants.push([publication(), publication()]);
+  for (const publications of variants) {
+    const { api, requests } = harness({ publications });
+    await assert.rejects(api.getVoyPublicBootstrapCore({}), /VOY_PUBLICATION_UNAVAILABLE/);
+    assert.ok(!requests.some(request => request.table === 'voy_pages'));
+  }
+});
+
+test('one unavailable issue cannot reveal its draft or hide other valid publications', async () => {
+  const { api } = harness({ issues: [gate(), gate('issue-missing')], publications: [publication()] });
+  const result = plain(await api.getVoyPublicBootstrapCore({}));
+  assert.equal(result.issues.length, 1);
+  assert.equal(result.publicationWarnings[0].code, 'VOY_PUBLICATION_UNAVAILABLE');
+  assert.doesNotMatch(JSON.stringify(result), /issue-missing|UNPUBLISHED/);
+  await assert.rejects(api.getVoyPublicBootstrapCore({ requestedIssue: 'issue-missing' }), /VOY_PUBLICATION_UNAVAILABLE/);
+});
+
+test('published PDF snapshots remain readable with no structured pages', async () => {
+  const row = publication();
+  row.payload.pages = [];
+  row.payload.issue.pdfUrl = 'https://example.test/approved.pdf';
+  const { api } = harness({ publications: [row] });
+  const result = plain(await api.getVoyPublicBootstrapCore({}));
+  assert.equal(result.issues[0].pdfUrl, 'https://example.test/approved.pdf');
+  assert.deepEqual(result.pages, []);
+  row.payload.issue.pdfUrl = 'javascript:alert(1)';
+  await assert.rejects(api.getVoyPublicBootstrapCore({}), /VOY_PUBLICATION_UNAVAILABLE/);
+});
+
+test('published block targets preserve all explicit aliases and legacy numeric strings without inferring metadata', async () => {
+  const row = publication();
+  row.payload.pages.push({ ...row.payload.pages[0], pageId: 'page-2', pageNo: 2, blocks: [] });
+  const aliases = ['targetPage', 'target_page', 'pageTarget', 'page', 'pageNo'];
+  row.payload.pages[0].blocks = aliases.map(field => ({ title: field, cta: 'Read', [field]: '2' }));
+  row.payload.pages[0].blocks.push({ title: 'Display label', meta: '99' }, { title: 'Blank primary alias', targetPage: '', page: '2' });
+  const result = plain(await harness({ publications: [row] }).api.getVoyPublicBootstrapCore({}));
+  const blocks = result.pages[0].blocks;
+  aliases.forEach((field, index) => assert.equal(blocks[index][field], 2, field));
+  assert.deepEqual(blocks[5], { title: 'Display label', meta: '99' });
+  assert.equal(blocks[6].page, 2);
+  assert.ok(!Object.hasOwn(blocks[6], 'targetPage'));
+});
+
+test('invalid explicit legacy links cannot disappear into a different page CTA fallback', async () => {
+  for (const [field, value] of [
+    ['path', '/riaintra'], ['ctaPath', '/unknown-public-route'],
+    ['href', 'javascript:alert(1)'], ['url', '//untrusted.test'],
+    ['path', true], ['href', { private: 'PRIVATE' }]
+  ]) {
+    const row = publication();
+    Object.assign(row.payload.pages[0], { ctaLabel: 'Page action', ctaPath: '/skandi-club' });
+    row.payload.pages[0].blocks = [{ title: 'Explicit block action', cta: 'Read', [field]: value }];
+    await assert.rejects(harness({ publications: [row] }).api.getVoyPublicBootstrapCore({}), /VOY_PUBLICATION_UNAVAILABLE/, field);
+  }
+  const row = publication();
+  Object.assign(row.payload.pages[0], { ctaLabel: 'Page action', ctaPath: '/skandi-club' });
+  row.payload.pages[0].blocks = [{ title: 'Intentional page fallback', cta: 'Read', path: '', ctaPath: '  ', href: null, url: undefined }];
+  const result = plain(await harness({ publications: [row] }).api.getVoyPublicBootstrapCore({}));
+  assert.equal(result.pages[0].ctaPath, '/skandi-club');
+  assert.deepEqual(result.pages[0].blocks[0], { title: 'Intentional page fallback', cta: 'Read' });
+});
+
+test('ambiguous tenant selection and unknown publication API shape are explicit errors', async () => {
+  await assert.rejects(harness({ organizations: [organization, { id: 'other-org', is_active: true }] }).api.getVoyPublicBootstrapCore({}), /VOY_PUBLIC_ORGANIZATION_AMBIGUOUS/);
+  for (const response of [{ payload: 'unknown' }, null]) {
+    const { api } = harness({ handle: request => request.table === 'voy_publications' ? response : undefined });
+    await assert.rejects(api.getVoyPublicBootstrapCore({}), /VOY_PUBLICATION_UNAVAILABLE/);
+  }
+  const { api, requests } = harness({ handle: request => { if (request.table === 'voy_publications') throw new Error('schema not exposed'); } });
+  await assert.rejects(api.getVoyPublicBootstrapCore({}), /VOY_PUBLICATION_UNAVAILABLE/);
+  assert.ok(!requests.some(request => request.table === 'voy_pages'));
+});
+
+test('ancillary Active presentation keeps only public fields and valid published-issue associations', async () => {
+  const record = (entity_id, data = {}, overrides = {}) => ({ organization_id: organization.id, entity_type: 'banner', entity_id, is_active: true, issue_id: null, data: { title: entity_id, slot: 'top', active: true, path: '/skandi-club', ...data }, ...overrides });
+  const entities = [
+    record('public-banner', { internalNotes: 'PRIVATE', privateFile: { value: 'SECRET' } }),
+    record('published-issue-banner', {}, { issue_id: 'issue-public' }),
+    record('draft-issue-banner', {}, { issue_id: 'issue-draft' }),
+    record('inactive-data', { active: false }), record('inactive-row', {}, { is_active: false }),
+    record('website', { scope: 'WEBSITE' }), record('staff', { scope: 'INTERNAL' }),
+    record('draft-status', { status: 'DRAFT' }), record('ready-status', { status: 'READY' }),
+    record('other-org', {}, { organization_id: 'other-org' }),
+    record('approval', { decision: 'PRIVATE' }, { entity_type: 'approval' }),
+    record('conflicting-issue', { issueId: 'other-issue' }, { issue_id: 'issue-public' })
+  ];
+  const { api, requests } = harness({ entities });
+  const result = plain(await api.getVoyPublicBootstrapCore({}));
+  assert.deepEqual(result.banners.map(item => item.title), ['public-banner', 'published-issue-banner']);
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE|SECRET|privateFile|internalNotes|approval/);
+  assert.equal(requests.find(request => request.table === 'voy_entities').query.entity_type, 'in.(category,banner,travel_card,interaction,hotspot)');
+});
+
+test('public ad projection preserves explicit sponsorship and supported display aliases', async () => {
+  const data = {
+    title: 'Approved advertiser', description: 'Approved description', label: 'Partner story', kicker: 'Travel',
+    cta: 'Explore', ctaPath: '/skandi-club#benefits', image: 'https://example.test/partner.jpg',
+    imageAlt: 'Partner scene', alt: 'Image alternative', sponsored: true, isAdvertisement: false,
+    internalNotes: 'PRIVATE', rawPrivateMetadata: { value: 'SECRET' }
+  };
+  const entities = [{ organization_id: organization.id, entity_type: 'banner', entity_id: 'ad-1', is_active: true, data }];
+  const result = plain(await harness({ entities }).api.getVoyPublicBootstrapCore({}));
+  const ad = result.banners[0];
+  for (const key of ['description', 'label', 'kicker', 'cta', 'ctaPath', 'image', 'imageAlt', 'alt', 'sponsored', 'isAdvertisement']) assert.equal(ad[key], data[key], key);
+  assert.equal(ad.imageUrl, data.image);
+  assert.doesNotMatch(JSON.stringify(ad), /PRIVATE|SECRET|rawPrivateMetadata|internalNotes/);
+  data.sponsored = 'true'; data.isAdvertisement = 1;
+  const invalidFlags = plain(await harness({ entities }).api.getVoyPublicBootstrapCore({})).banners[0];
+  assert.ok(!Object.hasOwn(invalidFlags, 'sponsored'));
+  assert.ok(!Object.hasOwn(invalidFlags, 'isAdvertisement'));
+});
+
+test('member favorites use the approved snapshot and cannot patch another member record', async () => {
+  const profiles = [{ id: 'profile-1', member_id: 'customer-1', wix_member_id: 'member-1' }];
+  const favorites = [{ id: 'favorite-1', member_id: 'customer-1', item_type: 'VOY_ISSUE', item_id: 'issue-public' }];
+  const { api, requests } = harness({ profiles, favorites, handle: request => request.method === 'PATCH' ? [{ id: 'favorite-1' }] : undefined });
+  const result = plain(await api.saveVoyIssueForMemberCore({ memberId: 'member-1' }, { issueId: 'issue-public' }));
+  assert.equal(result.saved, true);
+  const patch = requests.find(request => request.method === 'PATCH');
+  assert.equal(patch.body.item_title, 'Approved public title');
+  assert.equal(patch.query.member_id, 'eq.customer-1');
+  assert.equal(patch.query.item_id, 'eq.issue-public');
+  const unlinked = harness({ profiles: [{ ...profiles[0], wix_member_id: 'different-member' }] });
+  assert.equal((await unlinked.api.saveVoyIssueForMemberCore({ memberId: 'member-1' }, { issueId: 'issue-public' })).saved, false);
+  assert.ok(unlinked.requests.every(request => request.method === 'GET'));
+});
+
+test('favorite read failures do not turn into duplicate inserts and empty inserts are not reported saved', async () => {
+  const profiles = [{ id: 'profile-1', member_id: 'customer-1', wix_member_id: 'member-1' }];
+  const broken = harness({ profiles, handle: request => { if (request.table === 'customer_favorites') throw new Error('read unavailable'); } });
+  await assert.rejects(broken.api.saveVoyIssueForMemberCore({ memberId: 'member-1' }, { issueId: 'issue-public' }), /read unavailable/);
+  assert.ok(broken.requests.every(request => request.method === 'GET'));
+  const empty = harness({ profiles, handle: request => request.method === 'POST' ? [] : undefined });
+  await assert.rejects(empty.api.saveVoyIssueForMemberCore({ memberId: 'member-1' }, { issueId: 'issue-public' }), /VOY_SAVE_FAILED/);
+  const noUpdate = harness({ profiles, favorites: [{ id: 'favorite-1', member_id: 'customer-1', item_type: 'VOY_ISSUE', item_id: 'issue-public' }], handle: request => request.method === 'PATCH' ? [] : undefined });
+  await assert.rejects(noUpdate.api.saveVoyIssueForMemberCore({ memberId: 'member-1' }, { issueId: 'issue-public' }), /VOY_SAVE_FAILED/);
+});
+
+test('VOY navigation follows canonical public routes, including home, Club and Help', () => {
+  for (const route of new Set(Object.values({ ...SITE_MAP, ...APP_ROUTES }))) {
+    assert.equal(Boolean(resolveVoyNavigation(route)), getPageFamily(route) === 'public', route);
+  }
+  assert.equal(resolveVoyNavigation('/'), '/');
+  assert.equal(resolveVoyNavigation('/about/support?from=voy#contact'), '/help?from=voy#contact');
+  assert.equal(resolveVoyNavigation('/skandi-club?from=voy#benefits'), '/skandi-club?from=voy#benefits');
+  for (const route of ['/riaintra', '/altea', '/_functions/test', '/help/private-made-up', '/signature-collection', '//evil.test', 'https://evil.test', 'javascript:alert(1)', '/%72iaintra', '/help/../riaintra', '/%2f%2fevil.test', '/help\\evil', '/help\n', '/help%00', '/help/%252e%252e/riaintra']) {
+    assert.equal(resolveVoyNavigation(route), '', route);
+  }
+});
+
+const bridgeSource = (await read('src/pages/VOY Magazine.gecp7.js')).replace(/^import .*;\n/gm, '');
+async function bridge(bootstrap = async () => ({ ok: true, issues: [], pages: [] })) {
+  let receive, ready;
+  const sent = [], navigated = [];
+  const embed = { postMessage: value => sent.push(plain(value)), onMessage: fn => { receive = fn; } };
+  const $w = () => embed; $w.onReady = fn => { ready = fn; };
+  vm.runInNewContext(bridgeSource, {
+    $w, resolveVoyNavigation, wixLocation: { query: {}, to: value => navigated.push(value) },
+    getVoyPublicBootstrap: bootstrap, trackVoyInteraction: async () => ({ ok: true, recorded: false }),
+    saveVoyIssueForMember: async () => ({ ok: true, saved: false, reason: 'CUSTOMER_PROFILE_NOT_LINKED' }),
+    console: { warn() {}, error() {} }
+  });
+  ready(); await new Promise(resolve => setImmediate(resolve));
+  return { sent, navigated, receive: (type, payload = {}, source = 'SKANDI_VOY_MAGAZINE') => receive({ data: { source, type, payload } }) };
+}
+
+test('page bridge explicitly reports blocked navigation and honest save results', async () => {
+  const page = await bridge();
+  await page.receive('VOY_NAVIGATE', { path: '/skandi-club' });
+  await page.receive('VOY_NAVIGATE', { path: '/help' });
+  await page.receive('VOY_NAVIGATE', { path: '/riaintra', requestId: 'test-request' });
+  await page.receive('VOY_NAVIGATE', { path: '/' }, 'FOREIGN_SOURCE');
+  assert.deepEqual(page.navigated, ['/skandi-club', '/help']);
+  const error = page.sent.find(message => message.type === 'VOY_ERROR');
+  assert.equal(error.payload.code, 'VOY_NAVIGATION_NOT_ALLOWED');
+  assert.equal(error.payload.requestId, 'test-request');
+  assert.match(error.payload.message, /not available/);
+  await page.receive('VOY_SAVE_ISSUE', { issueId: 'issue-public', requestId: 'save-request-1' });
+  const saved = page.sent.find(message => message.type === 'VOY_ISSUE_SAVED').payload;
+  assert.equal(saved.saved, false);
+  assert.equal(saved.reason, 'CUSTOMER_PROFILE_NOT_LINKED');
+  assert.equal(saved.requestId, 'save-request-1');
+  await page.receive('VOY_SAVE_ISSUE', { issueId: 'issue-public', requestId: '\n' + 'r'.repeat(200) + '\u0000' });
+  assert.equal(page.sent.filter(message => message.type === 'VOY_ISSUE_SAVED').at(-1).payload.requestId, 'r'.repeat(180));
+});
+
+test('startup failures reach the reader and a stale bootstrap cannot replace a refreshed issue list', async () => {
+  const failed = await bridge(async () => { throw new Error('VOY_PUBLICATION_UNAVAILABLE'); });
+  assert.equal(failed.sent[0].payload.code, 'VOY_PUBLICATION_UNAVAILABLE');
+  const pending = [];
+  const page = await bridge(() => new Promise(resolve => pending.push(resolve)));
+  const refresh = page.receive('VOY_REFRESH');
+  pending[1]({ ok: true, issues: [{ issueId: 'current' }] }); await refresh;
+  pending[0]({ ok: true, issues: [{ issueId: 'stale' }] }); await new Promise(resolve => setImmediate(resolve));
+  const results = page.sent.filter(message => message.type === 'VOY_BOOTSTRAP_RESULT');
+  assert.equal(results.length, 1);
+  assert.equal(results[0].payload.issues[0].issueId, 'current');
+});
+
+const editorialSource = (await read('src/backend/SKANDI_CORE/publicContent.js')).replace(/^import .*;\n/gm, '').replace(/export /g, '');
+const publishFactory = vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation){' + editorialSource + ';return publishVoyIssueCore;})', { URL });
+function draftPage(overrides = {}) {
+  return { organization_id: organization.id, issue_id: 'issue-public', page_id: 'page-1', page_no: 1, template: 'feature', status: 'APPROVED', title: 'Approved feature', body: 'body', blocks: [], ...overrides };
+}
+function publisher(pages) {
+  const calls = [];
+  const publish = publishFactory(
+    async request => { calls.push(request); if (request.table === 'organizations') return [organization]; if (request.table === 'voy_pages') return pages; throw new Error('Unexpected write'); },
+    async request => { calls.push(request); return { revision: 4, published_at: publishedAt, payload: { issue: { slug: 'issue-public' } } }; },
+    { getMember: async () => ({ _id: 'synthetic-staff' }) }, async () => ({ isSystemAdmin: true }), resolveVoyNavigation
+  );
+  return { publish: () => publish({ issueId: 'issue-public' }), calls };
+}
+test('publication preflight uses persisted approval, ownership, page order and links before the RPC', async () => {
+  for (const pages of [
+    [], [draftPage({ status: 'DRAFT' })], [draftPage({ status: 'READY' })],
+    [draftPage({ organization_id: 'other-org' })], [draftPage({ page_no: 2 })],
+    [draftPage(), draftPage({ page_id: 'page-2' })],
+    [draftPage({ cta_label: 'Explore', cta_path: '/riaintra' })],
+    [draftPage({ cta_label: 'Explore' })], [draftPage({ image_url: 'javascript:alert(1)' })],
+    [draftPage({ blocks: [{ title: 'Link', cta: 'Open', href: '//evil.test' }] })],
+    [draftPage({ blocks: [{ title: 'Jump', targetPage: 2 }] })]
+  ]) {
+    const { publish, calls } = publisher(pages);
+    await assert.rejects(publish(), /VOY_/);
+    assert.ok(!calls.some(call => call.functionName === 'publish_voy_issue'));
+  }
+  const valid = publisher([draftPage({ body: 'Long approved copy. '.repeat(2500), cta_label: 'Club', cta_path: '/skandi-club#benefits' })]);
+  const result = await valid.publish();
+  assert.equal(result.revision, 4);
+  assert.equal(valid.calls.filter(call => call.functionName === 'publish_voy_issue').length, 1);
+});
+
+test('publication preflight validates five explicit target aliases and treats contents metadata only as text', async () => {
+  const aliases = ['targetPage', 'target_page', 'pageTarget', 'page', 'pageNo'];
+  for (const field of aliases) {
+    const valid = publisher([
+      draftPage({ template: 'contents', blocks: [{ title: 'Read next', cta: 'Read', meta: '99', [field]: '2' }] }),
+      draftPage({ page_id: 'page-2', page_no: 2 })
+    ]);
+    await valid.publish();
+    assert.equal(valid.calls.filter(call => call.functionName === 'publish_voy_issue').length, 1, field);
+    for (const value of [99, '2', 'bad', true]) {
+      const invalid = publisher([draftPage({ blocks: [{ title: 'Out of range or invalid', [field]: value }] })]);
+      await assert.rejects(invalid.publish(), /VOY_INVALID_PAGE_TARGET/, field + ':' + value);
+      assert.ok(!invalid.calls.some(call => call.functionName === 'publish_voy_issue'));
+    }
+  }
+  const displayOnly = publisher([draftPage({ template: 'contents', blocks: [{ title: 'Section label', meta: '99' }] })]);
+  await displayOnly.publish();
+  const missingTarget = publisher([draftPage({ template: 'contents', blocks: [{ title: 'No link target', meta: '1', cta: 'Read' }] })]);
+  await assert.rejects(missingTarget.publish(), /VOY_INVALID_BLOCK_CTA/);
+  const blankPrimary = publisher([
+    draftPage({ blocks: [{ title: 'Explicit page alias', targetPage: '', page: '2', cta: 'Read' }] }),
+    draftPage({ page_id: 'page-2', page_no: 2 })
+  ]);
+  await blankPrimary.publish();
+});

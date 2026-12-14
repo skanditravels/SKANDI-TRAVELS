@@ -14,6 +14,7 @@ import { rpcRequest, restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { checkExternalTravelRequirements } from "backend/SKANDI_CORE/travelRequirements";
 import { inventoryCardImage, referenceInventoryBrand } from "public/inventoryMedia";
+import { resolveVoyNavigation } from "public/voyNavigation";
 
 export const PUBLIC_CONTENT_VERSION = "SKANDI-PUBLIC-CONTENT-V12";
 
@@ -688,7 +689,9 @@ function editorialUrlOrPath(value) {
 function editorialPath(value) {
   const v = editorialText(value, 1000);
   if (!v) return "";
-  return /^\/[A-Za-z0-9/_?&=.%+-]*$/.test(v) ? v : "";
+  const route = resolveVoyNavigation(v);
+  if (!route) throw new Error("VOY_INVALID_CTA_PATH: Choose a registered public SKANDI route.");
+  return route;
 }
 function editorialHex(value, fallback) {
   const v = editorialText(value, 20);
@@ -1037,11 +1040,79 @@ export async function deleteVoyIssueCore(input = {}) {
   await editorialDelete("voy_issues", { id: editorialEq(existing.id) });
   return { ok: true, issueId };
 }
+function validateVoyPublishPages(pages, context, issueId) {
+  if (!Array.isArray(pages) || !pages.length || pages.length > 500) {
+    throw new Error("VOY_ISSUE_HAS_NO_PAGES: Add and approve the issue pages before publishing.");
+  }
+  const numbers = new Set(), identifiers = new Set();
+  const validHttps = value => {
+    if (typeof value !== "string" || /[\s\\<>]/.test(value)) return false;
+    try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password; }
+    catch (_) { return false; }
+  };
+  const validLink = value => resolveVoyNavigation(value) || validHttps(value) ||
+    typeof value === "string" && /^(mailto:[^<>\s\\]+|tel:\+?[0-9(). -]+)$/.test(value);
+  for (const raw of pages) {
+    if (raw.organization_id !== context.organizationId || raw.issue_id !== issueId) {
+      throw new Error("VOY_PUBLICATION_OWNERSHIP_MISMATCH");
+    }
+    // APPROVED is the existing VOY page-editor status; READY belongs to the
+    // separate website-presentation workflow and is not publication authority.
+    if (!["APPROVED", "PUBLISHED"].includes(raw.status)) {
+      throw new Error("VOY_PAGES_NOT_APPROVED: Review every page and set its status to APPROVED before publishing.");
+    }
+    const page = normalizeVoyPage(raw);
+    if (numbers.has(page.page_no) || identifiers.has(page.page_id)) {
+      throw new Error("VOY_DUPLICATE_PAGE_NUMBER: Give every page a unique number and identifier.");
+    }
+    numbers.add(page.page_no); identifiers.add(page.page_id);
+    if (Boolean(page.cta_label) !== Boolean(page.cta_path)) {
+      throw new Error("VOY_INVALID_CTA: Supply both the CTA label and its public path, or clear both.");
+    }
+    for (const field of ["image_url", "secondary_image_url"]) {
+      if (raw[field] && !validHttps(raw[field])) throw new Error("VOY_INVALID_PAGE_IMAGE: Choose an HTTPS image from the approved asset library.");
+    }
+    if (!Array.isArray(raw.blocks) || raw.blocks.length > 100) throw new Error("VOY_INVALID_PAGE_BLOCKS");
+    for (const block of raw.blocks) {
+      if (!block || typeof block !== "object" || Array.isArray(block)) throw new Error("VOY_INVALID_PAGE_BLOCKS");
+      for (const field of ["imageUrl", "secondaryImageUrl", "logoUrl", "secondaryLogoUrl"]) {
+        if (block[field] && !validHttps(block[field])) throw new Error("VOY_INVALID_BLOCK_IMAGE: Choose an HTTPS image from the approved asset library.");
+      }
+      for (const field of ["path", "ctaPath"]) {
+        if (block[field] && !resolveVoyNavigation(block[field])) throw new Error("VOY_INVALID_CTA_PATH: Choose a registered public SKANDI route.");
+      }
+      for (const field of ["href", "url"]) {
+        if (block[field] && !validLink(block[field])) throw new Error("VOY_INVALID_BLOCK_LINK: Correct the block link before publishing.");
+      }
+      const targets = ["targetPage", "target_page", "pageTarget", "page", "pageNo"].map(field => block[field])
+        .filter(value => value != null && !(typeof value === "string" && !value.trim()));
+      for (const target of targets) {
+        if (!["number", "string"].includes(typeof target) || !Number.isInteger(Number(target)) || Number(target) < 1 || Number(target) > pages.length) {
+          throw new Error("VOY_INVALID_PAGE_TARGET: Link only to a page in this issue.");
+        }
+      }
+      if ((block.cta || block.ctaLabel) && !block.path && !block.ctaPath && !block.href && !block.url && !targets.length && !page.cta_path) {
+        throw new Error("VOY_INVALID_BLOCK_CTA: Add a destination for the block action or clear its label.");
+      }
+    }
+  }
+  if ([...numbers].some(number => number > pages.length)) {
+    throw new Error("VOY_PAGE_ORDER_INCOMPLETE: Number issue pages consecutively from 1 before publishing.");
+  }
+}
 export async function publishVoyIssueCore(input = {}) {
   const context = await ensureEditorialContext();
   if (input.issue) await saveVoyIssueWithContext(context, input.issue);
   if (editorialArray(input.pages).length) await saveVoyPagesWithContext(context, input.pages, input.issueId || input.issue?.issueId);
   const issueId = editorialRequiredId(input.issueId || input.issue?.issueId, "issueId");
+  const pages = await editorialRows("voy_pages", {
+    select: "*", organization_id: editorialEq(context.organizationId), issue_id: editorialEq(issueId),
+    order: "page_no.asc", limit: "501"
+  });
+  validateVoyPublishPages(pages, context, issueId);
+  // The existing RPC creates the immutable snapshot transactionally. It has no
+  // expected-revision argument: concurrent editor changes between this preflight
+  // and the RPC remain a provider-contract limitation, not a claimed lock.
   const result = await rpcRequest({
     schema: EDITORIAL_SCHEMA,
     functionName: "publish_voy_issue",

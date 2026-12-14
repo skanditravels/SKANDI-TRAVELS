@@ -109,7 +109,7 @@ const templateCopy={
 };
 
 const BLOCK_SCHEMAS={
-  contents:[["meta","Page","text"],["title","Title","text"],["subtitle","Description","textarea"]],
+  contents:[["meta","Page label","text"],["targetPage","Target page number","number"],["title","Title","text"],["subtitle","Description","textarea"]],
   offers:[["meta","Badge / duration","text"],["title","Offer title","text"],["subtitle","Description","textarea"],["imageUrl","Image asset","text"],["price","Price","text"],["cta","CTA label","text"],["href","Booking URL","text"]],
   "destination-grid":[["title","Destination","text"],["meta","Best for","text"],["imageUrl","Image asset","text"],["subtitle","Introduction","textarea"],["stay","Stay","textarea"],["do","Do","textarea"],["eat","Eat","textarea"],["gettingThere","Getting there","textarea"]],
   nightlife:[["meta","Time / label","text"],["title","Stop title","text"],["body","Copy","textarea"]],
@@ -185,16 +185,20 @@ function currentVoyBlueprint(issueId){
     p("route-map",21,{kicker:"Issue 01 route guide",title:"Across the Atlantic, Into the Aegean",deck:"An illustrated view of the gateways and connections featured in this Greece issue.",blocks:defaultBlocksForTemplate("route-map")}),
     p("transfer-promise",22,{kicker:"The SKANDI Transfer Promise",title:"Always With SKANDI.",deck:"When you step off the airplane, safety, comfort and peace of mind remain part of the journey.",body:"These standards apply to SKANDI-operated transfers and the contracted operators selected for our journeys.",blocks:defaultBlocksForTemplate("transfer-promise")}),
     p("signature-collection",23,{kicker:"Selected with purpose",title:"The SKANDI Signature Collection",deck:"Stays, routes and local partners chosen for character, comfort and a genuine sense of place.",imageUrl:"https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1800&q=90",blocks:defaultBlocksForTemplate("signature-collection")}),
-    p("back-cover",24,{kicker:"VOY · By SKANDI",title:"Your next story starts here.",deck:"Explore considered journeys, selected stays and experiences shaped around the way you want to travel.",ctaLabel:"Scan to explore",ctaPath:"https://www.skanditravels.com",backgroundColor:"#022e64",textColor:"#ffffff",accentColor:"#5fc7cf"})
+    p("back-cover",24,{kicker:"VOY · By SKANDI",title:"Your next story starts here.",deck:"Explore considered journeys, selected stays and experiences shaped around the way you want to travel.",ctaLabel:"Scan to explore",ctaPath:"/",backgroundColor:"#022e64",textColor:"#ffffff",accentColor:"#5fc7cf"})
   ];
 }
 function renderBlockEditor(p={}){
   const blocks=parseBlocks(p.blocks);const schema=BLOCK_SCHEMAS[p.template]||[["meta","Label / meta","text"],["title","Title","text"],["subtitle","Subtitle","textarea"],["body","Body","textarea"],["imageUrl","Image asset","text"],["logoUrl","Logo asset","text"],["price","Price","text"],["cta","CTA","text"]];
-  const fields=(b,i)=>schema.map(([key,label,type])=>`<div class="field ${type==="textarea"?"full":""}"><label class="label">${esc(label)}</label>${type==="textarea"?`<textarea data-block-index="${i}" data-block-field="${esc(key)}">${esc(b[key]||"")}</textarea>`:`<input class="input" data-block-index="${i}" data-block-field="${esc(key)}" value="${esc(b[key]||"")}">`}</div>`).join("");
+  const fields=(b,i)=>schema.map(([key,label,type])=>`<div class="field ${type==="textarea"?"full":""}"><label class="label">${esc(label)}</label>${type==="textarea"?`<textarea data-block-index="${i}" data-block-field="${esc(key)}">${esc(b[key]||"")}</textarea>`:`<input class="input" type="${type==="number"?"number":"text"}" ${type==="number"?'min="1" step="1"':""} data-block-index="${i}" data-block-field="${esc(key)}" value="${esc(b[key]??"")}">`}</div>`).join("");
   return `<div class="mm-block-editor"><div class="mm-block-toolbar"><strong>Structured ${esc(templates.find(t=>t.id===p.template)?.title||"page")} content</strong><button type="button" class="btn primary" data-action="add-block">Add item</button></div><div class="mm-block-list">${blocks.length?blocks.map((b,i)=>`<article class="mm-block-item"><div class="mm-block-head"><b>Item ${i+1}</b><div class="mm-block-actions"><button type="button" class="btn" data-block-move="up" data-block-index-action="${i}">↑</button><button type="button" class="btn" data-block-move="down" data-block-index-action="${i}">↓</button><button type="button" class="btn bad" data-block-remove="${i}">Remove</button></div></div><div class="mm-block-fields">${fields(b,i)}</div></article>`).join(""):`<div class="empty">No structured items on this page. Add an item or load the template defaults.</div>`}</div></div>`;
 }
 function collectVisualBlocks(){
-  const nodes=[...document.querySelectorAll("[data-block-field]")];if(!nodes.length)return null;const blocks=[];for(const node of nodes){const i=Number(node.dataset.blockIndex);if(!blocks[i])blocks[i]={};blocks[i][node.dataset.blockField]=node.value.trim()}return blocks.filter(Boolean);
+  const source=$("pageBlocks");if(source?.dataset.sourceEdited==="true")return null;
+  const nodes=[...document.querySelectorAll("[data-block-field]")];if(!nodes.length)return null;
+  const original=parseBlocks(source?.value||currentPage()?.blocks),blocks=[];
+  for(const node of nodes){const i=Number(node.dataset.blockIndex);if(!blocks[i])blocks[i]={...original[i]};const value=node.value.trim();blocks[i][node.dataset.blockField]=node.type==="number"&&value!==""?Number(value):value}
+  return blocks.filter(Boolean);
 }
 
 function makeTemplatePage(template,index,issueId){
@@ -495,11 +499,14 @@ function renderBuilder(){
     <div class="stack">
       <div class="panel" style="display:flex;flex-direction:column;min-height:0">
         <h3>Live page preview</h3>
-        <div class="row" style="margin-bottom:8px"><button class="btn" data-action="toggle-bleed">Bleed / safety</button><button class="btn primary" data-action="print-page">Print / save page as PDF</button></div>
-        <div class="mag-preview-wrap">${magPreview(p)}</div>
+        <div class="row" style="margin-bottom:8px"><button class="btn" data-action="toggle-bleed">Bleed / safety</button><button class="btn primary" data-action="print-page">Print page layout</button><button class="btn" data-action="print-page-text">Print full-text review</button></div>
+        <p id="voyPreviewStatus" class="voy-preview-status" role="status" hidden></p>
+        <div class="mag-preview-wrap" id="voyPagePreview">${magPreview(p)}</div>
+        <details class="voy-preview-article"><summary>Read full text</summary><div id="voyArticlePreviewContent">${window.SKANDI_VOY_RENDERER?.renderArticle(p,issue||{})||""}</div></details>
       </div>
     </div>
   </div>`;
+  scheduleVoyPreview();
 }
 function templateCard(t,active){return `<div class="template-card ${t.cls} ${active===t.id?"active":""}" data-template="${esc(t.id)}"><div class="template-thumb"><span class="t-block dark"></span><span class="t-block light"></span><span class="t-block"></span></div><div class="template-title">${esc(t.title)}</div><div class="template-sub">${esc(t.sub)}</div></div>`}
 function pageEditorForm(p={}){
@@ -518,8 +525,8 @@ function pageEditorForm(p={}){
     <div class="field wide"><label class="label">Secondary image asset</label><input id="pageSecondaryImageUrl" class="input" value="${esc(p.secondaryImageUrl||"")}" placeholder="Select or upload a Supabase asset" readonly></div>
     <div class="field wide"><label class="label">Image credit / license</label><input id="pageImageCredit" class="input" value="${esc(p.imageCredit||"")}" placeholder="Photographer / Provider / License"></div>
     <div class="field"><label class="label">Destination</label><input id="pageDestination" class="input" value="${esc(p.destination||"")}" placeholder="Mallorca"></div>
-    <div class="field"><label class="label">CTA label</label><input id="pageCtaLabel" class="input" value="${esc(p.ctaLabel||"Book the journey")}"></div>
-    <div class="field wide"><label class="label">CTA path / URL</label><input id="pageCtaPath" class="input" value="${esc(p.ctaPath||"")}"></div>
+    <div class="field"><label class="label">CTA label</label><input id="pageCtaLabel" class="input" value="${esc(p.ctaLabel||"")}"></div>
+    <div class="field wide"><label class="label" for="pageCtaPath">CTA public SKANDI path</label><input id="pageCtaPath" class="input" value="${esc(p.ctaPath||"")}" placeholder="/destinations" aria-describedby="pageCtaPathHelp"><small id="pageCtaPathHelp">Use a registered public SKANDI path, such as /destinations, /skandi-club or /. For an external booking link, use the item's Booking URL.</small></div>
     <div class="mm-page-style-grid">
       <div class="field"><label class="label">Background color</label><input id="pageBackgroundColor" class="input" type="color" value="${esc(normalizeHex(p.backgroundColor,"#ffffff"))}"></div>
       <div class="field"><label class="label">Text color</label><input id="pageTextColor" class="input" type="color" value="${esc(normalizeHex(p.textColor,"#103154"))}"></div>
@@ -550,69 +557,50 @@ function collectPage(){
   return {pageId:p.pageId||p._id||state.selectedPageId||uid("PAGE"),issueId,pageNo:Number($("pageNo").value||0),template:$("pageTemplate").value,status:$("pageStatus").value,category:$("pageCategory").value.trim(),kicker:$("pageKicker").value.trim(),title:$("pageTitle").value.trim(),deck:$("pageDeck").value.trim(),body:$("pageBody").value.trim(),imageUrl:$("pageImageUrl").value.trim(),secondaryImageUrl:$("pageSecondaryImageUrl").value.trim(),imageCredit:$("pageImageCredit").value.trim(),imageFit:$("pageImageFit")?.value||"cover",imagePosition:$("pageImagePosition")?.value.trim()||"center center",destination:$("pageDestination").value.trim(),ctaLabel:$("pageCtaLabel").value.trim(),ctaPath:$("pageCtaPath").value.trim(),backgroundColor:$("pageBackgroundColor").value,textColor:$("pageTextColor").value,accentColor:$("pageAccentColor").value,headingFont:$("pageHeadingFont").value,bodyFont:$("pageBodyFont").value,footerText:$("pageFooterText").value.trim(),blocks,seoNotes:$("pageSeoNotes").value.trim(),updatedAt:new Date().toISOString()};
 }
 function nextPageNo(){return issuePages().reduce((m,p)=>Math.max(m,Number(p.pageNo||0)),0)+1}
-function magPreview(p={},exportMode=false){
-  const tpl=p.template||"cover";
-  const title=esc(p.title||"Untitled VOY Page");
-  const kicker=esc(p.kicker||"VOY Magazine");
-  const deck=esc(p.deck||(exportMode?"":"Travel inspiration, destination stories and curated SKANDI recommendations."));
-  const body=esc(p.body||(exportMode?"":"Start writing the article copy here. Build a destination feature, hotel spotlight, onboard magazine story, or campaign-ready catalogue page.")).replace(/\n/g,"<br>");
-  const cta=esc(p.ctaLabel||"Explore more");
-  const vars=previewVars(p);
-  const hero=previewImage(p.imageUrl);
-  const second=previewImage(p.secondaryImageUrl||p.imageUrl);
-  const credit=p.imageCredit?`<div class="voyp-credit">Image: ${esc(p.imageCredit)}</div>`:"";
-  const footer=`<footer class="voyp-footer"><span>${esc(p.footerText||"VOY by SKANDI · skanditravels.com")}</span><b>${esc(p.pageNo||"")}</b></footer>`;
-  const defaults={
-    contents:[{title:"Welcome aboard",meta:"03"},{title:"The blue issue",meta:"06"},{title:"Greece, four ways",meta:"07"},{title:"Worth the detour",meta:"09"},{title:"Travel well",meta:"10"},{title:"Airline & airport guide",meta:"11"}],
-    offers:[{title:"Athens city break",subtitle:"3 nights · selected hotel",price:"From $899"},{title:"Santorini escape",subtitle:"5 nights · breakfast",price:"From $1,249"},{title:"Crete family week",subtitle:"7 nights · transfers",price:"From $1,499"},{title:"Rhodes adults escape",subtitle:"7 nights · selected resort",price:"From $1,329"}],
-    destinations:[{title:"Athens",subtitle:"Culture and city energy"},{title:"Santorini",subtitle:"Clifftop views and slow evenings"},{title:"Crete",subtitle:"Beaches, villages and food"},{title:"Rhodes",subtitle:"History and clear water"}],
-    experiences:[{title:"Cook with a local",subtitle:"A market-to-table afternoon"},{title:"Sail into sunset",subtitle:"Small-group Aegean cruise"},{title:"Walk ancient paths",subtitle:"History beyond the guidebook"}],
-    tips:[{title:"Before you fly",body:"Check documents, baggage and transfer details."},{title:"Pack lighter",body:"Choose pieces that work from beach to dinner."},{title:"Arrive ready",body:"Save key numbers and the SKANDI support line."}],
-    airlines:[{title:"SKANDI partner airline",subtitle:"New York · Copenhagen · Athens",meta:"Economy · Premium · Business"},{title:"Regional connection",subtitle:"Athens · Crete · Rhodes",meta:"Cabin baggage included"}],
-    airports:[{title:"JFK · New York",subtitle:"Departure terminal and check-in details"},{title:"CPH · Copenhagen",subtitle:"Easy Nordic connection"},{title:"ATH · Athens",subtitle:"Gateway to the islands"}],
-    signature:[{title:"The Aegean House",subtitle:"Santorini",meta:"SKANDI Signature Collection"},{title:"Cretan Coast Retreat",subtitle:"Crete",meta:"SKANDI Signature Collection"}]
-  };
-  const items=(fallback)=>previewBlocks(p,exportMode?[]:fallback);
-  const cards=(rows,cls="")=>rows.map(x=>`<article class="voyp-card ${cls}">${x.imageUrl?`<div class="voyp-card-img" ${previewImage(x.imageUrl)}></div>`:""}<small>${esc(x.meta||x.kicker||"")}</small><h3>${esc(x.title||"Untitled")}</h3><p>${esc(x.subtitle||x.body||"")}</p>${x.price?`<b class="voyp-price">${esc(x.price)}</b>`:""}${x.cta?`<span class="voyp-cta">${esc(x.cta)}</span>`:""}</article>`).join("");
-  if(tpl==="cover")return `<div class="mag-page bleed"><section class="voyp voyp-cover" ${previewVars(p,p.imageUrl)}><div class="voyp-cover-top"><b>VOY</b><span>BY SKANDI</span></div><div class="voyp-cover-copy"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p><div class="voyp-cover-lines">${items(defaults.contents).slice(0,3).map(x=>`<span>${esc(x.title)}</span>`).join("")}</div><em>${esc(currentIssue()?.edition||"Special Edition")}</em></div>${credit}</section></div>`;
-  if(tpl==="contents")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title||"Inside VOY"}</h1><p>${deck}</p></header><div class="voyp-contents">${items(defaults.contents).map((x,i)=>`<div><b>${esc(x.meta||String(i+1).padStart(2,"0"))}</b><span><strong>${esc(x.title)}</strong><em>${esc(x.subtitle||"")}</em></span></div>`).join("")}</div><aside class="voyp-note">${body}</aside>${footer}</section></div>`;
-  if(tpl==="brand-feature")return `<div class="mag-page bleed"><section class="voyp voyp-split" ${vars}><div class="voyp-split-img" ${hero}></div><div class="voyp-split-copy"><small>${kicker}</small><h1>${title}</h1><p class="voyp-lead">${deck}</p><div class="voyp-columns">${body}</div><span class="voyp-rule"></span></div>${credit}${footer}</section></div>`;
-  if(tpl==="offers")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-card-grid voyp-offers">${cards(items(defaults.offers),"offer")}</div><p class="voyp-smallprint">${body}</p>${footer}</section></div>`;
-  if(tpl==="section-opener")return `<div class="mag-page bleed"><section class="voyp voyp-opener" ${previewVars(p,p.imageUrl)}><div><small>${kicker}</small><h1>${title}</h1><p>${deck}</p><span>${esc(p.destination||"Explore with SKANDI")}</span></div>${credit}</section></div>`;
-  if(tpl==="feature")return `<div class="mag-page bleed"><section class="voyp voyp-feature" ${vars}><div class="voyp-feature-img" ${hero}></div><article><small>${kicker}</small><h1>${title}</h1><p class="voyp-lead">${deck}</p><div class="voyp-columns">${body}</div></article>${credit}${footer}</section></div>`;
-  if(tpl==="destination-grid")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-destination-grid">${cards(items(defaults.destinations))}</div>${footer}</section></div>`;
-  if(tpl==="nightlife")return `<div class="mag-page bleed"><section class="voyp voyp-night" ${previewVars(p,p.imageUrl)}><div class="voyp-night-card"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p><div>${body}</div></div>${credit}${footer}</section></div>`;
-  if(tpl==="experiences")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-experience-grid">${cards(items(defaults.experiences))}</div><div class="voyp-wide-copy">${body}</div>${footer}</section></div>`;
-  if(tpl==="travel-well")return `<div class="mag-page bleed"><section class="voyp voyp-tips" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-tip-list">${items(defaults.tips).map((x,i)=>`<article><b>${String(i+1).padStart(2,"0")}</b><div><h3>${esc(x.title)}</h3><p>${esc(x.body||x.subtitle||"")}</p></div></article>`).join("")}</div><aside ${second}></aside>${footer}</section></div>`;
-  if(tpl==="airline-guide")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-guide-list">${items(defaults.airlines).map(x=>`<article><div>${logoAssetValue(x.logoUrl)||logoAssetValue(x.secondaryLogoUrl)?`<div class="voyp-logo-pair">${logoAssetValue(x.logoUrl)?`<img class="voyp-logo" src="${esc(logoAssetValue(x.logoUrl))}" alt="${esc(x.title||"Airline")} logo">`:""}${logoAssetValue(x.secondaryLogoUrl)?`<img class="voyp-logo" src="${esc(logoAssetValue(x.secondaryLogoUrl))}" alt="${esc(x.title||"Airline")} secondary logo">`:""}</div>`:""}<small>${esc(x.meta||"")}</small><h3>${esc(x.title)}</h3><p>${esc(x.subtitle||x.body||"")}</p></div><span>${esc(x.cta||"Profile")}</span></article>`).join("")}</div><div class="voyp-wide-copy">${body}</div>${footer}</section></div>`;
-  if(tpl==="onboard-guide")return `<div class="mag-page bleed"><section class="voyp voyp-onboard" ${vars}><div class="voyp-feature-img" ${hero}></div><article><small>${kicker}</small><h1>${title}</h1><p class="voyp-lead">${deck}</p><div class="voyp-service-grid">${cards(items(defaults.tips))}</div></article>${footer}</section></div>`;
-  if(tpl==="airport-guide")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-guide-list">${items(defaults.airports).map(x=>`<article class="voyp-airport-row">${logoAssetValue(x.logoUrl)?`<div class="voyp-airport-logo"><img src="${esc(logoAssetValue(x.logoUrl))}" alt="${esc(x.title||x.code||"Airport")} logo"></div>`:`<div class="voyp-airport-logo"><b>${esc(x.code||"APT")}</b></div>`}<div><small>${esc([x.code,x.location,x.meta].filter(Boolean).join(" · "))}</small><h3>${esc(x.title||x.code||"Airport")}</h3><p>${esc(x.role||x.subtitle||x.body||"")}</p></div><span>${esc(x.meta||"Airport")}</span></article>`).join("")}</div><div class="voyp-wide-copy">${body}</div>${footer}</section></div>`;
-  if(tpl==="route-map")return `<div class="mag-page bleed"><section class="voyp voyp-map" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header>${exportMode?"":'<div class="voyp-map-art"><span class="dot nyc">NYC</span><span class="dot cph">CPH</span><span class="dot ath">ATH</span><span class="dot isl">ISLANDS</span><i class="route r1"></i><i class="route r2"></i><i class="route r3"></i></div>'}<div class="voyp-route-list">${items(defaults.airlines).map(x=>`<div><b>${esc(x.title)}</b><span>${esc(x.subtitle||x.body||"")}</span></div>`).join("")}</div>${footer}</section></div>`;
-  if(tpl==="airline-profile")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-airline-profiles">${items([]).map(x=>`<article class="voyp-airline-profile">${logoAssetValue(x.logoUrl)||logoAssetValue(x.secondaryLogoUrl)?`<div class="voyp-logo-pair">${logoAssetValue(x.logoUrl)?`<img class="voyp-logo" src="${esc(logoAssetValue(x.logoUrl))}" alt="${esc(x.title||"Airline")} logo">`:""}${logoAssetValue(x.secondaryLogoUrl)?`<img class="voyp-logo" src="${esc(logoAssetValue(x.secondaryLogoUrl))}" alt="${esc(x.title||"Airline")} secondary logo">`:""}</div>`:""}<small>${esc(x.subtitle||"")}</small><h3>${esc(x.title||"Airline")}</h3><p>${esc(x.body||"")}</p><div class="cabins">${String(x.meta||"").split("·").map(c=>c.trim()).filter(Boolean).map(c=>`<span>${esc(c)}</span>`).join("")}</div><div class="voyp-factgrid"><div><b>Seat & comfort</b><span>${esc(x.seat||"")}</span></div><div><b>Baggage</b><span>${esc(x.baggage||"")}</span></div><div><b>Food & drink</b><span>${esc(x.food||"")}</span></div><div><b>Wi-Fi & power</b><span>${esc(x.wifi||"")}</span></div><div><b>Airport benefits</b><span>${esc(x.airport||"")}</span></div><div><b>Loyalty</b><span>${esc(x.loyalty||"")}</span></div></div><div class="voyp-profile-tip"><b>VOY tip</b>${esc(x.tip||x.booking||"")}</div></article>`).join("")}</div>${footer}</section></div>`;
-  if(tpl==="transfer-promise")return `<div class="mag-page bleed"><section class="voyp voyp-paper" ${vars}><header class="voyp-heading"><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></header><div class="voyp-transfer-grid">${cards(items(defaultBlocksForTemplate("transfer-promise")))}</div><div class="voyp-transfer-banner">${body}</div>${footer}</section></div>`;
-  if(tpl==="signature-collection")return `<div class="mag-page bleed"><section class="voyp voyp-signature" ${vars}><div class="voyp-signature-hero" ${hero}><small>${kicker}</small><h1>${title}</h1><p>${deck}</p></div><div class="voyp-signature-cards">${cards(items(defaults.signature))}</div>${footer}</section></div>`;
-  return `<div class="mag-page bleed"><section class="voyp voyp-back" ${previewVars(p,p.imageUrl)}><div><small>${kicker}</small><h1>${title}</h1><p>${deck}</p><span class="voyp-back-cta">${cta}</span><em>${esc(p.ctaPath||"skanditravels.com")}</em></div>${credit}</section></div>`;
+function magPreview(p={}){
+  const renderer=window.SKANDI_VOY_RENDERER;
+  if(!renderer)return '<div class="empty">The magazine preview could not load. Refresh and try again.</div>';
+  return `<div class="mag-page bleed">${renderer.renderPage(p,currentIssue()||{})}</div>`;
 }
-function printVoyPages(pages){
+let voyPreviewFrame=0,voyPreviewObserver=null;
+function measureVoyPreview(){
+  const host=$("voyPagePreview"),statusEl=$("voyPreviewStatus");
+  if(!host||!statusEl)return;
+  const clipped=window.SKANDI_VOY_RENDERER?.measureOverflow(host);
+  const messages=JSON.parse(statusEl.dataset.validation||"[]");
+  if(clipped===true)messages.push("Content exceeds this page. Read the full text and adjust the layout before publishing.");
+  statusEl.textContent=messages.join(" ");statusEl.hidden=!messages.length;
+  statusEl.dataset.overflow=clipped===null?"unmeasured":String(clipped);
+}
+function refreshVoyPreview(){
+  const host=$("voyPagePreview"),statusEl=$("voyPreviewStatus"),article=$("voyArticlePreviewContent"),renderer=window.SKANDI_VOY_RENDERER;
+  if(!host||!statusEl||!renderer)return;
+  let page;try{page=collectPage()}catch(error){statusEl.textContent=error.message||"Check the page fields.";statusEl.hidden=false;return}
+  host.innerHTML=magPreview(page);
+  if(article)article.innerHTML=renderer.renderArticle(page,currentIssue()||{});
+  const validation=renderer.validatePage(page);
+  statusEl.dataset.validation=JSON.stringify([...validation.errors,...validation.warnings]);
+  for(const image of host.querySelectorAll("img"))image.addEventListener("load",measureVoyPreview,{once:true});
+  if(voyPreviewObserver)voyPreviewObserver.disconnect();
+  if(typeof ResizeObserver==="function"){voyPreviewObserver=new ResizeObserver(measureVoyPreview);voyPreviewObserver.observe(host)}
+  measureVoyPreview();
+  if(document.fonts?.ready)document.fonts.ready.then(measureVoyPreview);
+}
+function scheduleVoyPreview(){
+  if(voyPreviewFrame)cancelAnimationFrame(voyPreviewFrame);
+  voyPreviewFrame=requestAnimationFrame(()=>{voyPreviewFrame=0;refreshVoyPreview()});
+}
+function printVoyPages(pages,fullText=false){
   if(!Array.isArray(pages)||!pages.length){actionError("Add a page to this issue before printing.");return}
   if(pages.some(page=>!String(page.title||"").trim())){actionError("Add a title to every page before printing.");return}
   if(typeof window.print!=="function"){actionError("Printing is not available in this browser.");return}
   document.getElementById("voy-print-root")?.remove();const root=document.createElement("div");root.id="voy-print-root";
-  root.innerHTML=pages.map(page=>magPreview(page,true)).join("");document.body.appendChild(root);document.body.classList.add("voy-printing");
+  if(fullText){root.className="voy-print-text";root.innerHTML=pages.map(page=>`<section class="voy-print-article">${window.SKANDI_VOY_RENDERER.renderArticle(page,currentIssue()||{})}</section>`).join("")}
+  else root.innerHTML=pages.map(page=>magPreview(page)).join("");
+  document.body.appendChild(root);document.body.classList.add("voy-printing");
   const cleanup=()=>{document.body.classList.remove("voy-printing");root.remove();window.removeEventListener("afterprint",cleanup)};
   window.addEventListener("afterprint",cleanup,{once:true});
   try{window.print()}catch(error){cleanup();actionError("Unable to open the browser print dialog.")}
-}
-function previewBlocks(p,fallback){const rows=parseBlocks(p.blocks);return rows.length?rows:fallback}
-function previewImage(url,p=currentPage()||{}){const value=String(url||"").trim().replace(/["'()]/g,"");const fit=String(p.imageFit||"cover")==="contain"?"contain":"cover";const pos=String(p.imagePosition||"center center").replace(/["'<>]/g,"");return value?`style="background-image:url(${value});background-size:${fit};background-position:${pos};background-repeat:no-repeat"`:""}
-function previewVars(p,imageUrl=""){
-  const fonts=["Montserrat","Inter","Playfair Display","Cormorant Garamond","Georgia","Arial"];
-  const heading=fonts.includes(p.headingFont)?p.headingFont:"Montserrat";
-  const body=fonts.includes(p.bodyFont)?p.bodyFont:"Inter";
-  const bg=String(imageUrl||"").trim().replace(/["'()]/g,"");
-  const fit=String(p.imageFit||"cover")==="contain"?"contain":"cover";
-  const pos=String(p.imagePosition||"center center").replace(/["'<>]/g,"");
-  return `style="--p-bg:${normalizeHex(p.backgroundColor,"#ffffff")};--p-text:${normalizeHex(p.textColor,"#103154")};--p-accent:${normalizeHex(p.accentColor,"#4dcad6")};--p-heading:'${heading}';--p-body:'${body}';${bg?`background-image:url(${bg});background-size:${fit};background-position:${pos};background-repeat:no-repeat;`:""}"`;
 }
 function renderArticles(){
   const q=String($("globalQuery")?.value||"").toLowerCase();
@@ -830,7 +818,7 @@ function renderPrintQa(){
         <div class="qa-card"><small>Page warnings</small><b>${esc(qa.pageWarnings||0)}</b><span>Layout and content gaps.</span></div>
         <div class="qa-card"><small>Asset warnings</small><b>${esc(qa.assetWarnings||0)}</b><span>License and credit gaps.</span></div>
       </div>
-      <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="run-print-qa">Run print QA</button><button class="btn" data-action="export-print">Print / save issue as PDF</button></div>
+      <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="run-print-qa">Run print QA</button><button class="btn" data-action="export-print">Print issue layouts</button><button class="btn" data-action="export-print-text">Print full-text review</button></div>
       <p class="help">Use your browser’s Save as PDF option for a review copy. This does not verify press-ready color, bleed or image resolution.</p><div class="print-flatplan">${(qa.pages||[]).map(p=>`<div class="print-page-tile"><b>Page ${esc(p.pageNo||"—")} · ${esc(p.template||"feature")}</b><span>${esc(p.title||"Untitled")}</span><div style="margin-top:6px">${(p.warnings||[]).length?pill("WARN"):pill("OK")}</div><span>${esc((p.warnings||[]).join(", ")||"Ready")}</span></div>`).join("")||`<div class="empty">No pages in active issue.</div>`}</div>
     </div>
     <div class="panel scroll"><h3>Production checklist</h3>
@@ -1052,8 +1040,8 @@ function handleAction(action){
     const p=currentPage();if(!p||!confirm("Remove this page from the issue?"))return;const id=p.pageId||p._id;state.pages=state.pages.filter(x=>(x.pageId||x._id)!==id);state.selectedPageId=issuePages()[0]?.pageId||"";post("VOY_ADMIN_DELETE_PAGE",{pageId:id,issueId:currentIssueId()});renderAll();return;
   }
   if(action==="toggle-bleed"){document.querySelectorAll(".mag-page").forEach(p=>p.classList.toggle("bleed"));return}
-  if(action==="print-page"||action==="export-page-pdf"){let page;try{page=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}printVoyPages([page]);return}
-  if(action==="export-print"){printVoyPages(issuePages());return}
+  if(action==="print-page"||action==="export-page-pdf"||action==="print-page-text"){let page;try{page=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}printVoyPages([page],action==="print-page-text");return}
+  if(action==="export-print"||action==="export-print-text"){printVoyPages(issuePages(),action==="export-print-text");return}
   if(action==="new-article"){const a={articleId:uid("ARTICLE"),issueId:currentIssueId(),title:"New article brief",status:"DRAFT",contentType:"Feature",targetWords:900};state.articles.unshift(a);state.selectedArticleId=a.articleId;setPanel("articles");return}
   if(action==="save-article"){const a=collectArticle();if(!a.title){toast("Article title is required.","bad");return}upsert("articles","articleId",a);state.selectedArticleId=a.articleId;post("VOY_ADMIN_SAVE_ARTICLE",{article:a});toast("Article saved.","ok");refreshAfterSave("save-article");renderAll();return}
   if(action==="send-approval"){const a=collectArticle();post("VOY_APPROVAL_SEND_REQUEST",{article:a,issueId:currentIssueId()});toast("Approval request sent.");return}
@@ -1194,6 +1182,8 @@ document.addEventListener("click",e=>{
 });
 
 document.addEventListener("change",e=>{
+  if(e.target.id==="pageBlocks"){try{const page=collectPage();upsert("pages","pageId",page);renderBuilder()}catch(error){actionError(error.message||"Check template data.")}}
+  if(e.target.closest("#panel-builder"))scheduleVoyPreview();
   if(e.target.id==="builderIssueSelect"){state.selectedIssueId=e.target.value;state.selectedPageId="";renderAll()}
   if(e.target.id==="pageTemplate"){const p=currentPage();if(p){p.template=e.target.value;if(!parseBlocks(p.blocks).length)p.blocks=defaultBlocksForTemplate(p.template);renderBuilder()}}
   if(e.target.id==="webPlanPage"){state.editorialSelection.planPageKey=e.target.value;renderSitePlanner()}
@@ -1207,7 +1197,9 @@ document.addEventListener("change",e=>{
 });
 document.addEventListener("input",e=>{
   if(e.target.matches("[data-kit-draft]")){const draft=(state.distributionKit?.drafts||[]).find(x=>x.channel===e.target.dataset.kitDraft);if(draft)draft.copy=e.target.value}
-  if(e.target.matches("[data-block-field]")){const box=$("pageBlocks");if(box){const blocks=collectVisualBlocks();if(blocks)box.value=JSON.stringify(blocks,null,2)}}
+  if(e.target.id==="pageBlocks")e.target.dataset.sourceEdited="true";
+  if(e.target.matches("[data-block-field]")){const box=$("pageBlocks");if(box){box.dataset.sourceEdited="false";const blocks=collectVisualBlocks();if(blocks)box.value=JSON.stringify(blocks,null,2)}}
+  if(e.target.closest("#panel-builder"))scheduleVoyPreview();
   if(e.target.id==="webContentValue"&&$("webContentCount"))$("webContentCount").textContent=String(e.target.value||"").length;
 });
 $("globalQuery").addEventListener("input",()=>renderAll());
