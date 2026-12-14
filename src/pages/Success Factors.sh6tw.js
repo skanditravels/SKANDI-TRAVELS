@@ -47,6 +47,7 @@ import {
   testRecruitingIntegrations,
   updateEmployee,
   updateRecruitingCandidateStage,
+  getRecruitingFile,
   verifyRecruitingDocument,
   verifyRecruitingHistory
 } from "backend/SKANDI_CORE/orgStructure.web";
@@ -485,6 +486,9 @@ async function handleMessage(type, payload) {
       return;
     case "CAREERS_DOCUMENT_UPLOAD_REQUEST":
       careerOk("Document request created.", await requestRecruitingDocument(payload));
+      return;
+    case "CAREERS_OPEN_FILE":
+      send("CAREERS_FILE_READY", await getRecruitingFile(payload));
       return;
     case "CAREERS_VERIFY_DOCUMENT":
       careerOk("Document verified.", await verifyRecruitingDocument(payload));
