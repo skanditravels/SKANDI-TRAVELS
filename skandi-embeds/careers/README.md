@@ -1,5 +1,7 @@
 # Careers — INFO / LOG
 
+- **2026-12-14 UTC** The site preference now selects English or Swedish for application receipts and portal codes. A private generic notice to each verified current manager supersedes the earlier position-specific reviewer notice. Candidate data stays in SuccessFactors. No access grants or activation. See [release setup](../../docs/email-templates/automation-release.md).
+
 - 2026-12-14 — Draft PR #253 implements account-first verified candidate identity, private application/document uploads, scoped packet authorization and approved offer decisions. Deploy staged SQL and coordinated runtime only after review. [Release and acceptance](../../docs/recruiting/lifecycle-release.md). The embedded HTML snapshot below is historical, not the updated active source.
 
 - **2026-12-14 UTC** Application receipts, position-specific reviewer notices and applicant codes use separate, disabled-by-default private actions. Codes no longer enter the mailbox as readable text. No hiring decisions or portal permissions change. See [email release and rollback](../../docs/email-templates/automation-release.md).

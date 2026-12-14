@@ -68,6 +68,7 @@ export function getAutomationEmailPlatformSnapshot() {
     senderEmail: EMAIL_PLATFORM.senderEmail,
     companyLegalName: EMAIL_PLATFORM.companyLegalName,
     companyMailingAddress: EMAIL_PLATFORM.companyMailingAddress,
+    emailFooters: EMAIL_PLATFORM.emailFooters,
     employeeRouting: {
       emailDomain: EMAIL_PLATFORM.employeeEmailDomain,
       companyMarker: EMAIL_PLATFORM.employeeCompanyMarker,

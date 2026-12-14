@@ -3,6 +3,7 @@
 // Canonical route: /about/careers
 // Canonical HTML Component: #careersEmbed
 
+import { local } from "wix-storage-frontend";
 import wixLocationFrontend from "wix-location-frontend";
 import {
   getPublicCareerData,
@@ -59,6 +60,15 @@ function initialRouteState() {
 
 async function sendPublicData() {
   send("CAREERS_DATA", await getPublicCareerData());
+}
+
+// The same preference used by the global site header. It has no authority
+// over recipient, market, sender, application or access rights.
+function emailLanguage() {
+  try {
+    const settings = JSON.parse(local.getItem("skandi_customer_settings_v1") || "{}");
+    return settings?.language || "EN";
+  } catch (_) { return "EN"; }
 }
 
 async function sendPublicForms() {
@@ -132,12 +142,12 @@ $w.onReady(async () => {
         }
 
         case "CAREERS_APPLY":
-          send("CAREERS_APPLICATION_RESULT", await submitCareerApplication(payload.application || payload));
+          send("CAREERS_APPLICATION_RESULT", await submitCareerApplication({ ...(payload.application || payload), language: emailLanguage() }));
           await sendPublicData();
           return;
 
         case "APPLICANT_PORTAL_REQUEST_CODE":
-          send("APPLICANT_PORTAL_CODE_RESULT", await requestApplicantPortalCode(payload));
+          send("APPLICANT_PORTAL_CODE_RESULT", await requestApplicantPortalCode({ ...payload, language: emailLanguage() }));
           return;
 
         case "APPLICANT_PORTAL_LOGIN": {

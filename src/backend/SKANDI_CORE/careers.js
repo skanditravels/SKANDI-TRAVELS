@@ -464,7 +464,7 @@ export async function submitCareerApplicationCore(input = {}) {
 
   await patch("career_candidate_profiles", {id: `eq.${profile.id}`}, {first_name:firstName,last_name:lastName,phone,preferred_base:clean(application.preferredBase,180),updated_at:appliedAt});
   await audit("PUBLIC_APPLICATION_SUBMITTED", applicantId, { positionId: position.positionId, status: "APPLIED" });
-  await notifyApplicationRecorded({ applicationId:applicantId, positionId:position.positionId, email });
+  await notifyApplicationRecorded({ applicationId:applicantId, positionId:position.positionId, email, language:application.language });
 
   return {
     ok: true,
@@ -545,7 +545,7 @@ export async function requestApplicantPortalCodeCore(input = {}) {
   // The access code only enters the verified private trigger. Never persist it
   // as readable mailbox text or include delivery state in a public response.
   const providerStatus = await notifyApplicantChallenge({
-    email, code, codeHash, applicantId: applicants[0]?.applicant_id || "", registration: applicants.length === 0
+    email, code, codeHash, applicantId: applicants[0]?.applicant_id || "", registration: applicants.length === 0, language: input.language
   });
   await audit("APPLICANT_ACCESS_CODE_REQUESTED", sha(email).slice(0, 24), { providerStatus });
   return { ok: true, queued: true, message: genericAccessMessage() };
