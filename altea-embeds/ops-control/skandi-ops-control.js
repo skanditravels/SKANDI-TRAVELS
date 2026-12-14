@@ -975,6 +975,25 @@
       return {id:service.id,revision:service.updatedAt,delay,start:revised.start,end:revised.end,conflicts:fleetConflicts(revised,assignments).map(a=>({id:a.id,label:a.label,status:a.status}))};
     }
     function fleetTime(value){const d=new Date(value);return Number.isFinite(d.getTime())?d.toISOString().replace('T',' ').slice(0,16)+'Z':'Unknown';}
+    // OPS-03: proposed assignment is an isolated planning exercise, never a
+    // manifest write. Demand without a canonical allocation stays unallocated.
+    function fleetDemandCandidates(demand,service,vehicle,existingCount){
+      if(!demand?.verifiedDatedInventory||!service||!vehicle||service.operatorType!=='OWN'||service.status!=='DRAFT')return false;
+      if(demand.serviceDate!==String(service.startAt||'').slice(0,10))return false;
+      // Existing service records can link an explicit booking reference. Do not
+      // infer a route from similar hotel names or count every PNR passenger.
+      if(!service.bookingReference||service.bookingReference!==demand.bookingReference)return false;
+      const seats=Number(vehicle.capacity),count=Number(existingCount);
+      return Number.isInteger(seats)&&Number.isInteger(count)&&count>=0&&count+demand.quantity<=seats;
+    }
+    function renderFleetDemand(selected,vehicleMap){
+      const mount=document.getElementById('fleetDemandPanel');if(!mount)return;
+      const data=STATE.transport.demand;
+      if(data?.available!==true){mount.innerHTML='<p>Confirmed transfer demand unavailable. No manifest or assignment inferred.</p>';return;}
+      const rows=asArray(data.items).filter(d=>d.serviceDate===fleetPlan.date);
+      const vehicle=selected&&vehicleMap.get(selected.vehicleId);
+      mount.innerHTML='<h3>Confirmed transfer demand</h3><p>'+escapeHtml(rows.reduce((n,d)=>n+d.quantity,0))+' booked transfer places · '+rows.length+' components on '+escapeHtml(fleetPlan.date)+' (supplier service date). '+(data.complete?'Loaded confirmed components.':'Partial result; refresh or review source coverage.')+' These counts are not a coach manifest; coach allocation is not established by this view.</p>'+(data.excludedCount?'<p>'+escapeHtml(data.excludedCount)+' source components excluded because booking/date/quantity could not be verified.</p>':'')+(rows.length?'<div class="transport-table"><table class="j-table"><thead><tr><th>Booking</th><th>Transfer</th><th>Time</th><th>Places</th><th>Planning reference</th></tr></thead><tbody>'+rows.map(d=>'<tr><td>'+escapeHtml(d.bookingReference||'Not recorded')+'</td><td>'+escapeHtml(d.title||'Transfer')+'<br>'+escapeHtml([d.origin,d.destination].filter(Boolean).join(' → '))+'</td><td>'+escapeHtml(d.serviceTime||'Not recorded')+'</td><td>'+escapeHtml(d.quantity)+'</td><td>'+escapeHtml(!d.verifiedDatedInventory?'Dated inventory link unverified':fleetDemandCandidates(d,selected,vehicle,selected?.passengerCount??NaN)?'Reference matches selected draft; verify existing allocation before editing':'Requires explicit allocation')+'</td></tr>').join('')+'</tbody></table></div>':'<p>No confirmed transfer components loaded for this date.</p>');
+    }
     function renderFleetPlanner(){
       const t=STATE.transport,dateEl=document.getElementById('fleetPlanDate'),baseEl=document.getElementById('fleetPlanBase'),statusEl=document.getElementById('fleetPlanStatus'),summary=document.getElementById('fleetPlanSummary'),mount=document.getElementById('fleetPlanTimeline'),inspector=document.getElementById('fleetPlanInspector'),sim=document.getElementById('fleetSimResult');
       if(!mount||!dateEl||!baseEl||!statusEl||!summary||!inspector||!sim)return;
@@ -984,7 +1003,7 @@
       if(fleetPlan.base&&!bases.includes(fleetPlan.base))fleetPlan.base='';
       baseEl.innerHTML='<option value="">All bases</option>'+bases.map(b=>'<option value="'+escapeHtml(b)+'">'+escapeHtml(b)+'</option>').join('');baseEl.value=fleetPlan.base;
       const win=fleetWindow(fleetPlan.date);
-      if(t.available!==true||!win){summary.textContent='Fleet data unavailable. Refresh OPS.';mount.innerHTML='';inspector.innerHTML='';sim.textContent='';return;}
+      if(t.available!==true||!win){summary.textContent='Fleet data unavailable. Refresh OPS.';mount.innerHTML='';inspector.innerHTML='';sim.textContent='';const demandMount=document.getElementById('fleetDemandPanel');if(demandMount)demandMount.textContent='Transfer demand unavailable.';return;}
       const visibleVehicles=vehicles.filter(v=>!fleetPlan.base||v.baseCode===fleetPlan.base);
       const vehicleMap=new Map(vehicles.map(v=>[v.id,v]));
       const allServices=fleetServiceIntervals(assignments,win);
@@ -1000,9 +1019,10 @@
           return '<button type="button" class="fleet-block '+(a.status==='DRAFT'?'draft ':'')+(conflicts.length?'conflict ':'')+(a.id===fleetPlan.selectedId?'selected':'')+'" style="left:'+a.left+'%;width:'+a.width+'%;top:'+(4+a.row*30)+'px" title="'+escapeHtml(title)+'" aria-label="'+escapeHtml(title)+'" data-fleet-plan-service="'+escapeHtml(a.id)+'">'+escapeHtml(a.label||a.id)+'</button>';
         }).join('')+'</div>');
       }
-      summary.textContent=services.length+' service(s) · '+lanes.size+' vehicle/resource lane(s) · '+services.filter(a=>a.status==='DRAFT').length+' draft(s). Times are UTC; based on loaded OPS records only. Not live GPS or certified dispatch clearance.';
+      summary.textContent=services.length+' service(s) · '+lanes.size+' vehicle/resource lane(s) · '+services.filter(a=>a.status==='DRAFT').length+' draft(s). Times are UTC; based on loaded OPS records only. '+(t.assignmentCoverageComplete===false?'Schedule coverage is incomplete. ':'')+'Not live GPS or certified dispatch clearance.';
       mount.innerHTML=lanes.size?'<div class="fleet-gantt">'+rowMarkup.join('')+'</div>':'<div class="empty-state">No vehicle or service records for this selection.</div>';
       const selected=assignments.find(a=>a.id===fleetPlan.selectedId);
+      renderFleetDemand(selected,vehicleMap);
       if(!selected){fleetPlan.selectedId='';fleetPlan.scenario=null;inspector.textContent='Select a service block to inspect its route, load, staff and readiness.';sim.textContent='';return;}
       const vehicle=vehicleMap.get(selected.vehicleId),date=String(selected.startAt||'').slice(0,10);
       const availability=vehicle?fleetAvailability(vehicle,date,assignments.filter(a=>a.id!==selected.id),selected.startAt,selected.endAt):null;
