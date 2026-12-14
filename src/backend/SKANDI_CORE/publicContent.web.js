@@ -18,6 +18,7 @@ import {
   getVoyAdminBootstrapCore,
   getVoyAdvertisingReportCore,
   getVoyRevisionHistoryCore,
+  recoverVoyRevisionDraftCore,
   saveVoyIssueCore,
   saveVoyIssuePackageCore,
   saveVoyPageCore,
@@ -94,6 +95,11 @@ export const getPublicNewsroomData = webMethod(
 export const getVoyAdminBootstrap = webMethod(
   Permissions.SiteMember,
   input => getVoyAdminBootstrapCore(normalizeInput(input))
+);
+
+export const recoverVoyRevisionDraft = webMethod(
+  Permissions.SiteMember,
+  input => recoverVoyRevisionDraftCore(normalizeInput(input))
 );
 
 export const getVoyRevisionHistory = webMethod(
