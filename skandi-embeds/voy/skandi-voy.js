@@ -85,7 +85,7 @@ function renderFeatured(){
   if(image){const img=document.createElement('img');img.src=image;img.alt='';img.addEventListener('error',()=>{img.remove();cover.classList.add('is-empty')},{once:true});cover.appendChild(img);cover.classList.remove('is-empty')}
   else cover.classList.add('is-empty');
   const entries=state.structuredPages.filter(row=>String(row.issueId||row.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no)-Number(b.pageNo||b.page_no));
-  entries.map((row,index)=>({row,index})).filter(({row})=>['feature','section-opener','destination-grid','experiences','nightlife','photo-essay','interview','culinary','itinerary'].includes(row.template)&&String(row.title||'').trim()).slice(0,4).forEach(({row,index})=>{
+  entries.map((row,index)=>({row,index})).filter(({row})=>['feature','section-opener','destination-grid','experiences','nightlife','photo-essay','interview','culinary','itinerary','spread-left'].includes(row.template)&&String(row.title||'').trim()).slice(0,4).forEach(({row,index})=>{
     const button=document.createElement('button');button.type='button';button.className='voy-featured-story';button.dataset.featuredPage=String(index+1);
     const title=document.createElement('strong');title.textContent=row.title;const label=document.createElement('span');label.textContent='Page '+(index+1);
     button.append(title,label);button.addEventListener('click',()=>openIssueForReading(issueKey(issue),{page:index+1}).catch(readerError));stories.appendChild(button);
@@ -541,6 +541,7 @@ async function selectIssue(issueId,{page}={}){
 }
 function updatePageInfo(){
   const total=state.totalPages,index=clamp(state.currentPage||0,0,Math.max(total-1,0)),page=total?index+1:0;state.currentPage=index;
+  $('bookMount').classList.toggle('voy-spread-single',state.flip?.getOrientation?.()!=='landscape');
   const visible=visiblePageIndexes();const visibleStart=(visible[0]??index)+1;$('pageInfo').textContent=total?`Page ${visible.length===2?`${visibleStart}–${visibleStart+1}`:visibleStart} / ${total}`:'Page —';
   $('pageRange').max=String(total||1);$('pageRange').value=String(page||1);$('pageRange').disabled=!total;
   $('pageJumpInput').max=String(total||1);$('pageJumpInput').value=String(page||1);$('pageJumpInput').disabled=!total;$('pageJumpBtn').disabled=!total;
@@ -594,9 +595,34 @@ $('readFullArticleBtn').addEventListener('click',()=>setMode('article',{focus:tr
 $('readingSize').addEventListener('change',event=>{const size=[100,115,130].includes(Number(event.target.value))?Number(event.target.value):100;$('articleContent').style.setProperty('--voy-reading-scale',String(size/100));scheduleOverflowCheck()});
 $('pageRange').addEventListener('input',event=>goToPage(event.target.value));$('pageJumpBtn').addEventListener('click',()=>goToPage($('pageJumpInput').value));$('pageJumpInput').addEventListener('keydown',event=>{if(event.key==='Enter')goToPage(event.target.value)});
 $('interactiveToggleBtn').addEventListener('click',()=>{state.showInteractiveHints=!state.showInteractiveHints;document.body.classList.toggle('hide-interactive-hints',!state.showInteractiveHints);$('interactiveToggleBtn').textContent=state.showInteractiveHints?'Links visible':'Links hidden';$('interactiveToggleBtn').setAttribute('aria-pressed',String(state.showInteractiveHints))});
-$('focusModeBtn').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-reader');$('focusModeBtn').textContent=active?'Exit focus':'Focus mode';$('focusModeBtn').setAttribute('aria-pressed',String(active));requestAnimationFrame(()=>{resizeFlip();scheduleOverflowCheck()})});
-$('fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if($('voyReader').requestFullscreen)await $('voyReader').requestFullscreen();else status('Use focus mode for a larger reading area.','warn')}catch(_){status('Full screen is unavailable here. You can use focus mode instead.','warn')}});
-document.addEventListener('fullscreenchange',()=>{$('fullscreenBtn').textContent=document.fullscreenElement?'Exit full screen':'Full screen';resizeFlip();scheduleOverflowCheck()});
+function setFocusMode(active){
+  document.body.classList.toggle('focus-reader',active);
+  $('focusModeBtn').textContent=active?'Exit focus':'Focus mode';$('focusModeBtn').setAttribute('aria-pressed',String(active));
+  requestAnimationFrame(()=>{resizeFlip();scheduleOverflowCheck()});
+}
+const fullscreenSlots=['status','readerModal'].map(id=>{const node=$(id),slot=document.createComment('VOY '+id+' home');node.before(slot);return {node,slot}});
+function syncFullscreen(){
+  const reader=$('voyReader'),active=document.fullscreenElement===reader,focused=document.activeElement;
+  fullscreenSlots.forEach(({node,slot})=>{
+    const preserve=node.contains(focused);
+    if(active&&node.parentNode!==reader){if(node.id==='status')reader.insertBefore(node,$('readerStage'));else reader.appendChild(node)}
+    else if(!active&&node.parentNode!==slot.parentNode)slot.after(node);
+    if(preserve&&focused.isConnected)focused.focus({preventScroll:true});
+  });
+  $('fullscreenBtn').textContent=active?'Exit full screen':'Full screen';
+  $('fullscreenBtn').setAttribute('aria-pressed',String(active));
+  requestAnimationFrame(()=>{resizeFlip();updatePageInfo();scheduleOverflowCheck()});
+}
+$('focusModeBtn').addEventListener('click',()=>setFocusMode(!document.body.classList.contains('focus-reader')));
+$('fullscreenBtn').addEventListener('click',async()=>{
+  const reader=$('voyReader');
+  try{
+    if(document.fullscreenElement===reader){await document.exitFullscreen();return}
+    if(reader.requestFullscreen){await reader.requestFullscreen();return}
+  }catch(_){}
+  if(document.fullscreenElement!==reader){setFocusMode(true);status('Full screen is unavailable here. Focus mode is active.','warn');$('focusModeBtn').focus({preventScroll:true})}
+});
+document.addEventListener('fullscreenchange',syncFullscreen);
 $('shareBtn').addEventListener('click',async()=>{
   const issue=state.activeIssue;if(!issue)return;
   // Public issue URLs come from the owning backend; never share the iframe URL.
@@ -622,6 +648,7 @@ document.addEventListener('keydown',event=>{
     if(event.key==='Tab'){const nodes=[...$('readerModal').querySelectorAll('button,a[href],input,select,textarea,iframe,[tabindex="0"]')].filter(el=>!el.disabled);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}
     return;
   }
+  if(event.key==='Escape'&&!document.fullscreenElement&&document.body.classList.contains('focus-reader')){event.preventDefault();setFocusMode(false);$('focusModeBtn').focus({preventScroll:true});return}
   if(event.altKey||event.ctrlKey||event.metaKey||event.target?.closest?.('input,select,textarea,button,a,[contenteditable="true"]'))return;
   if(!$('voyReader').contains(event.target)&&!$('voyReader').contains(document.activeElement))return;
   if(state.mode==='article')return;
