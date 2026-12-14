@@ -11,6 +11,7 @@ import {
   requestApplicantPortalCode,
   verifyApplicantPortalCode,
   getApplicantPortalData,
+  saveApplicantProfile,
   logoutApplicantPortalSession,
   getCareerDocumentPacket,
   submitCareerDocumentExecution,
@@ -100,6 +101,7 @@ $w.onReady(async () => {
       "APPLICANT_PORTAL_REQUEST_CODE",
       "APPLICANT_PORTAL_LOGIN",
       "APPLICANT_PORTAL_LOGOUT",
+      "APPLICANT_PROFILE_SAVE",
       "DOCUMENT_EXEC_SUBMIT"
     ]);
 
@@ -146,6 +148,11 @@ $w.onReady(async () => {
             sessionToken: login.sessionToken,
             expiresAt: login.expiresAt
           });
+          return;
+        }
+
+        case "APPLICANT_PROFILE_SAVE": {
+          send("APPLICANT_PORTAL_DATA", await saveApplicantProfile(payload));
           return;
         }
 
