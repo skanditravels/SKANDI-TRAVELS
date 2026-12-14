@@ -84,6 +84,10 @@ Fullscreen keeps its status and interactive dialog inside the fullscreen reader,
 
 CI run 49353367459 failed after individual assertions completed due to an asynchronous JSDOM teardown error. The fixture now supplies an inert local video-frame response, waits for document/frame completion and drains scheduled layout callbacks before disposal. The dialog stays mounted inside the reader rather than moving a potentially live video iframe into and out of fullscreen; only status is relocated. The regression test checks the permanent mount and open-dialog preservation. Final CI and actual browser acceptance remain required.
 
+### 2026-12-14 — test fixture disposal follow-up
+
+Run 49355047812 still failed after the individual test assertions, with repeated asynchronous `_location` errors during fixture teardown. The earlier video-resource-only correction was insufficient. Inspection of the compiled global observers and pinned JSDOM v26.1.0 window/iframe disposal implementation identified additional lifecycle risks. The test fixture now dispatches pagehide, disconnects its tracked native MutationObservers only after assertions, stops pending resources and detaches nested frames before closing the top-level document. Uncaught-exception stack diagnostics are emitted without suppressing failures. No runtime feature, test assertion or build gate was removed. This is a test-harness change; the next CI run must establish whether it resolves the failure.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)
