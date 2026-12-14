@@ -15,8 +15,8 @@ function decodedMjml(compiled) {
 }
 
 assert.equal(EMAIL_PLATFORM.siteId, "97bf5405-2507-4744-b53a-0f1a5a61796d");
-assert.equal(EMAIL_PLATFORM.senderEmail, "contact@skanditravels.com");
-assert.equal(EMAIL_PLATFORM.companyMailingAddress, "450 Lexington Avenue, New York, NY 10163, United States");
+assert.equal(EMAIL_PLATFORM.senderEmail, "noreply@skanditravels.com");
+assert.equal(EMAIL_PLATFORM.companyMailingAddress, "450 Lexington Avenue, New York, NY 10017, United States");
 assert.equal(wixPlaceholder("createSignupLink"), "${createSignupLink}");
 
 const employeeCreate = compileAutomationEmailContent({
@@ -71,7 +71,9 @@ for (const [key, definition] of Object.entries(EMAIL_WORKFLOWS)) {
     if (definition.template === "PACKAGE") {
       for (const field of ["legalName", "postalAddress"]) assert.ok(mjml.includes("$" + "{" + field + "}"));
     } else {
-      assert.match(mjml, /450 Lexington Avenue/, `${key}/${audience} legal address`);
+      assert.match(mjml, /SKANDI GROUP Inc\.<\/strong><br\/>450 Lexington Avenue, New York, NY 10017, United States/);
+      assert.match(mjml, /SKANDI GROUP Aktiebolag<\/strong><br\/>Biblioteksgatan 11, 111 46 Stockholm, Sweden/);
+      assert.doesNotMatch(mjml, /mailto:noreply@|10163/);
     }
     assert.doesNotMatch(mjml, /undefined|null/, `${key}/${audience} no nullish strings`);
     if (definition.emailType !== EMAIL_TYPES.PROMOTIONAL) {

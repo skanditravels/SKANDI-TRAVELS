@@ -13,6 +13,8 @@
 
 ## LOG
 
+- **2026-12-14 UTC** Email setup uses the confirmed US and Swedish footer pairs, the verified no-reply sender and independent EN/SV actions. New hiring alerts require effective manager access and a verified corporate account. No action is activated by this change. See [release setup](../../docs/email-templates/automation-release.md).
+
 - **2026-12-14 UTC** Draft saves, validation and publication retrieve the complete Wix revision. Custom trigger field loss blocks publication. The email compiler now exposes the 532 localized variants through the existing catalog. See [email release and rollback](../../docs/email-templates/automation-release.md).
 
 - **2026-11-13:** Added a visual tree for events, actions, delays, conditions and existing parallel paths. Users can inspect branches, edit supported fields, append steps at empty connections and remove end steps. Complex structures remain available in the advanced definition; provider-controlled connections and protected values remain restricted. Source and automated checks only; provider operations and live publication require verification.

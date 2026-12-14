@@ -84,15 +84,17 @@ function footerMjml(workflowKey, audience) {
     ? "You are receiving this email because it relates to your SKANDI employment, employee account, assigned work, or internal service."
     : "You are receiving this email because it relates to your SKANDI account, booking, purchase, support request, membership, or travel service.";
   const year = new Date().getUTCFullYear();
+  const addresses = Object.values(EMAIL_PLATFORM.emailFooters).map(({legalName, postalAddress}) =>
+    '<strong style="color:#344054">' + esc(legalName) + '</strong><br/>' + esc(postalAddress)
+  ).join("<br/><br/>");
   return `
     <mj-section background-color="#f8fafc" padding="22px 38px 26px 38px" border-top="1px solid ${EMAIL_PLATFORM.brand.line}">
       <mj-column>
         <mj-text font-family="Arial,Helvetica,sans-serif" font-size="11px" line-height="18px" color="${EMAIL_PLATFORM.brand.muted}" padding="0">
-          <strong style="color:#344054">${esc(EMAIL_PLATFORM.companyLegalName)}</strong><br/>
-          ${esc(EMAIL_PLATFORM.companyMailingAddress)}<br/><br/>
+          ${addresses}<br/><br/>
           ${esc(reason)}<br/><br/>
           This is an automated message. Please do not reply to this email. For assistance, use Contact Support.<br/>
-          To help ensure future SKANDI messages reach you, add <a href="mailto:${esc(EMAIL_PLATFORM.senderEmail)}" style="color:${EMAIL_PLATFORM.brand.navy};text-decoration:underline">${esc(EMAIL_PLATFORM.senderEmail)}</a> to your address book or safe-sender list.
+          To help ensure future SKANDI messages reach you, add <strong>${esc(EMAIL_PLATFORM.senderEmail)}</strong> to your address book or safe-sender list.
         </mj-text>
         <mj-text font-family="Arial,Helvetica,sans-serif" font-size="11px" line-height="18px" padding="16px 0 0 0">
           <a href="${esc(EMAIL_PLATFORM.privacyPolicyUrl)}" style="color:${EMAIL_PLATFORM.brand.navy}">Privacy Policy</a>&#160;&#160;·&#160;&#160;

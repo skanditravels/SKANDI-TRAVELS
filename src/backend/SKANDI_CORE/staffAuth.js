@@ -172,30 +172,40 @@ async function loadAssignment(agentId) {
   });
   return rows.find(row => row?.active === true) || null;
 }
-async function loadAccessRole(code) {
+// Private, read-only eligibility check. A role or preset revoked since the
+// last portal login must stop new mail immediately. Never link or edit users.
+export async function isCurrentManagerForEmail(agent, companyCode) {
+  const access = await resolveAuthorization(agent, true);
+  return access.canManage === true && !!companyCode &&
+    (access.assignment?.company_code || agent.company_code) === companyCode;
+}
+function controlValue(key, fresh, load) {
+  return fresh ? load() : controlCache.getOrLoad(key, load);
+}
+async function loadAccessRole(code, fresh) {
   const key = upper(code, 80); if (!key) return null;
-  return controlCache.getOrLoad(`role:${key}`, async () => firstRow(await select(ACCESS_ROLE_TABLE, {
+  return controlValue(`role:${key}`, fresh, async () => firstRow(await select(ACCESS_ROLE_TABLE, {
     select: "access_role_code,purpose,preset_id,provisioning_rule,restricted,active", access_role_code: `eq.${key}`, limit: 1
   })));
 }
-async function loadPreset(id) {
+async function loadPreset(id, fresh) {
   const key = text(id, 100); if (!key) return null;
-  return controlCache.getOrLoad(`preset:${key}`, async () => firstRow(await select(PRESET_TABLE, {
+  return controlValue(`preset:${key}`, fresh, async () => firstRow(await select(PRESET_TABLE, {
     select: "preset_id,name,description,permission_keys,allowed_apps,permission_groups,grouptalk_group_keys,can_manage,can_access_payroll,can_access_grouptalk,is_hr,is_payroll_admin,is_system_admin,active",
     preset_id: `eq.${key}`, limit: 1
   })));
 }
-async function resolveAuthorization(agent) {
+async function resolveAuthorization(agent, fresh = false) {
   assertIdentity(agent);
   const assignment = await loadAssignment(agent.id);
   const onboarding = upper(agent.employment_status || agent.status, 80) === "ONBOARDING";
   const accessRoleCode = onboarding ? "READ_ONLY" : upper(assignment?.access_role || agent.access_role || agent.role, 80);
   if (!accessRoleCode) throw new SkandiError("STAFF_ACCESS_ROLE_MISSING");
-  const accessRole = await loadAccessRole(accessRoleCode);
+  const accessRole = await loadAccessRole(accessRoleCode, fresh);
   if (!accessRole || accessRole.active !== true) throw new SkandiError("STAFF_ACCESS_ROLE_INVALID");
   const presetId = text((!onboarding && assignment?.permission_preset_id) || accessRole.preset_id || (!onboarding && agent.permission_preset), 100);
   if (!presetId) throw new SkandiError("STAFF_PERMISSION_PRESET_MISSING");
-  const preset = await loadPreset(presetId);
+  const preset = await loadPreset(presetId, fresh);
   if (!preset || preset.active !== true) throw new SkandiError("STAFF_PERMISSION_PRESET_INVALID");
   const superAdmin = !onboarding && accessRoleCode === "SUPER_ADMIN";
   const permissionKeys = onboarding ? [] : stringArray(preset.permission_keys);
