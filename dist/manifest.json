@@ -1053,8 +1053,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/voy/skandi-voy.receiver.html",
       "receiverFile": "skandi-embeds/voy/skandi-voy.receiver.html",
-      "sha256": "52bb0ede6c305d78b7b34cd9e6261064840b22594195529f6185dc3ffb75fe48",
-      "bytes": 271954
+      "sha256": "7470eab72f6282cfe44842357731a625fed91ea81ba808d54fd995a5d8917322",
+      "bytes": 293831
     },
     {
       "key": "club",
@@ -3342,8 +3342,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "0cec71bffafb3d433a4717f02eb296bfa26c1469626c92ada8169f18f58fd7e6",
-      "bytes": 669639
+      "sha256": "6b717a95f55f50d590099339fb3fa05a634266e72d972afcb1cfb9b41936ec15",
+      "bytes": 679973
     },
     {
       "key": "storeControl",

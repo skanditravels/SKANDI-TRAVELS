@@ -1601,6 +1601,18 @@ body.focus-reader #skandi-app-root .reader-layout{grid-template-columns:1fr}body
 @media(max-width:420px){#skandi-app-root .content-shell{padding-inline:10px}#skandi-app-root .voy-intro h1{font-size:40px}#skandi-app-root .voy-intro p{font-size:15px}#skandi-app-root .reader-title-block strong{font-size:17px}#skandi-app-root .reader-actions{grid-template-columns:repeat(3,minmax(0,1fr))}#skandi-app-root .reader-actions #readingModeBtn{background:#edf8f9}#skandi-app-root .reader-actions #readingModeBtn[aria-pressed=true]{background:var(--voy-ink)}#skandi-app-root .reader-sidebar{grid-template-columns:1fr}#skandi-app-root .reader-mark{font-size:30px;padding-right:10px}#skandi-app-root .reader-title-block{gap:10px}#skandi-app-root .mag-toolbar{gap:8px}#skandi-app-root .mag-toolbar select,#skandi-app-root .mag-toolbar input{padding:8px}#skandi-app-root #bookMount{height:calc((100vw - 44px)*1.413);min-height:360px}#skandi-app-root .wide-grid{gap:12px}#skandi-app-root .issue-cover,#skandi-app-root .travel-img{height:155px}#skandi-app-root .issue-body>strong,#skandi-app-root .travel-body>strong{font-size:23px}#skandi-app-root .article-tools{flex-wrap:wrap}#skandi-app-root .article-tools>span{flex-basis:100%}#skandi-app-root #articleContent{padding-inline:16px}}
 @media(prefers-reduced-motion:reduce){#skandi-app-root *,#skandi-app-root *::before,#skandi-app-root *::after{scroll-behavior:auto!important;transition:none!important}}
 
+/* Phase 3: published editorial discovery and accessible issue navigation. */
+#skandi-app-root .voy-featured{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr) minmax(0,.8fr);gap:clamp(20px,3vw,52px);align-items:center;margin:0 0 28px;padding:clamp(20px,3vw,44px);background:#fff;border:1px solid var(--voy-line);border-radius:8px;box-shadow:0 12px 30px #07162c0a}
+#skandi-app-root .voy-featured-cover{aspect-ratio:3/4;max-height:350px;min-width:0;justify-self:center;width:100%;max-width:262px;background:var(--voy-navy);overflow:hidden;box-shadow:7px 10px 22px #07162c22;border-radius:2px}#skandi-app-root .voy-featured-cover img{width:100%;height:100%;object-fit:contain}#skandi-app-root .voy-featured-cover.is-empty{display:grid;place-items:center}#skandi-app-root .voy-featured-cover.is-empty::before{content:'VOY';font-family:'Cormorant Garamond',Georgia,serif;font-size:max(13px, clamp(45px,7vw,88px));color:#fff;letter-spacing:-.06em}
+#skandi-app-root .voy-featured-copy{min-width:0}#skandi-app-root .voy-featured-copy h2{font-family:'Cormorant Garamond',Georgia,serif;font-size:max(13px, clamp(34px,4vw,64px));line-height:1.02;letter-spacing:-.03em;font-weight:600;margin:12px 0 14px;overflow-wrap:anywhere}#skandi-app-root .voy-featured-copy p{font-size:15px;color:var(--voy-muted);overflow-wrap:anywhere}#skandi-app-root .voy-featured-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}#skandi-app-root .voy-featured-stories{min-width:0;border-left:1px solid var(--voy-line);padding-left:20px}#skandi-app-root .voy-featured-stories h3{font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--voy-muted);margin:0 0 10px}#skandi-app-root .voy-featured-story{display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--voy-line);text-align:left;background:transparent;color:var(--voy-navy);overflow-wrap:anywhere}#skandi-app-root .voy-featured-story strong{font-size:15px;line-height:1.4}#skandi-app-root .voy-featured-story span{font-size:13px;color:var(--voy-muted)}
+#skandi-app-root .voy-reader-discovery{display:flex;flex-wrap:wrap;gap:14px;padding:0 18px 12px;align-items:end}#skandi-app-root .voy-reader-discovery>div{flex:1 1 180px;min-width:0}#skandi-app-root .voy-reader-discovery label{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;color:var(--voy-muted);margin-bottom:6px}#skandi-app-root .voy-reader-discovery select{display:block;min-width:0;width:100%;max-width:100%;min-height:42px;padding:8px;border:1px solid #c6d1db;border-radius:5px;background:white;color:var(--voy-ink);font-size:16px}#skandi-app-root .voy-progress progress{display:block;width:100%;height:7px;accent-color:var(--voy-navy)}#skandi-app-root .voy-progress .btn{margin-top:8px;min-height:36px;font-size:13px}#skandi-app-root .page-thumb.structured-thumbnail{flex-basis:82px;height:112px}#skandi-app-root .page-thumb.structured-thumbnail.image-led>img{width:100%;height:68%;object-fit:cover}#skandi-app-root .page-thumb.structured-thumbnail .structured-thumb-view{display:block;overflow:hidden;padding:5px;font-size:13px;line-height:1.2;text-align:left;max-height:100%;overflow-wrap:anywhere}#skandi-app-root .page-thumb.structured-thumbnail.image-led .structured-thumb-view{height:32%;max-height:32%}
+body.focus-reader #skandi-app-root .voy-featured{display:none!important}@media(max-width:1000px){#skandi-app-root .voy-featured{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}#skandi-app-root .voy-featured-stories{grid-column:1/-1;border-left:0;padding-left:0}#skandi-app-root .voy-featured-stories>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}}@media(max-width:560px){#skandi-app-root .voy-featured{grid-template-columns:minmax(0,1fr);gap:18px;padding:20px}#skandi-app-root .voy-featured-cover{max-width:170px}#skandi-app-root .voy-featured-stories>div{grid-template-columns:minmax(0,1fr)}#skandi-app-root .voy-featured-actions .btn{flex:1 1 auto}#skandi-app-root .voy-reader-discovery{padding:0 10px 10px}#skandi-app-root .voy-reader-discovery>div{flex-basis:100%}}
+
+/* Keep controls and interactive dialogs available in the fullscreen top layer. */
+#skandi-app-root .reader-panel:fullscreen .reader-head{position:sticky;top:0;z-index:10;background:#fff;box-shadow:0 2px 8px #07162c12}
+#skandi-app-root .reader-panel:fullscreen>.status{margin:8px 14px}#skandi-app-root .reader-panel:fullscreen .reader-modal{z-index:9999}#skandi-app-root .reader-panel:fullscreen #bookMount{height:clamp(300px,calc(100vh - 300px),900px);height:clamp(300px,calc(100dvh - 300px),900px);min-height:300px}
+@media(max-height:650px){#skandi-app-root .reader-panel:fullscreen .reader-head{position:relative}#skandi-app-root .reader-panel:fullscreen .reader-head{padding:9px 12px;gap:8px}#skandi-app-root .reader-panel:fullscreen .reader-actions .btn{min-height:36px}}
+
 /* One page layout for the public reader, editor preview and review print. */
 #skandi-app-root .voyp-rendered,#skandi-app-root .voy-article{box-sizing:border-box;background:var(--p-bg,#fff);color:var(--p-text,#103154);font-family:var(--p-body,Inter),Arial,sans-serif;overflow-wrap:anywhere;line-height:1.6}
 #skandi-app-root .voyp-rendered *,#skandi-app-root .voy-article *{box-sizing:border-box}
@@ -1698,6 +1710,44 @@ body.focus-reader #skandi-app-root .reader-layout{grid-template-columns:1fr}body
 #skandi-app-root .voy-article .voyp-edition,#skandi-app-root .voy-article .voyp-destination{font-size:14px;line-height:1.5;color:inherit}
 @media(max-width:520px){#skandi-app-root .voy-article .voyp-facts{grid-template-columns:1fr}#skandi-app-root .voy-article .voyp-card{padding:16px}}
 @media print{#skandi-app-root .voyp-rendered,#skandi-app-root .voy-article{print-color-adjust:exact;-webkit-print-color-adjust:exact}#skandi-app-root .voy-article{max-width:none;padding:0}#skandi-app-root .voy-article .voyp-card{break-inside:auto}#skandi-app-root .voy-article .voyp-article-image img,#skandi-app-root .voy-article .voyp-editorial-secondary img{max-height:none}}
+
+/* Phase 3 layouts — same authored page and full-text renderer in the reader,
+   editor and print. No authored field is suppressed by layout selection. */
+#skandi-app-root .voyp-rendered.voyp-advertisement .voyp-frame{align-items:flex-end}
+#skandi-app-root .voyp-rendered.voyp-advertisement .voyp-flow{margin:18px;padding:18px;background:color-mix(in srgb,var(--p-bg) 96%,transparent)}
+#skandi-app-root .voyp-rendered .voyp-ad-disclosure,#skandi-app-root .voy-article .voyp-ad-disclosure{display:table;border:1px solid currentColor;padding:4px 8px;font-size:13px;font-weight:800;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;margin:0 0 12px;color:inherit}
+#skandi-app-root .voyp-rendered.voyp-advertisement .voyp-blocks{grid-template-columns:1fr}
+#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-hero{height:44%}
+#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-flow{padding:14px 20px}
+#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-blocks{gap:9px}
+#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-card{border:0;padding:0;background:transparent}
+#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-card-image{height:120px;margin:0 0 6px}
+#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-facts{margin-top:5px}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-frame{display:grid;grid-template-columns:32% minmax(0,1fr)}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-hero{height:100%;grid-row:1}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-frame:not(:has(>.voyp-hero)){display:block}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-flow{padding:22px 19px;grid-column:2}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-blocks,#skandi-app-root .voyp-rendered.voyp-itinerary .voyp-blocks{grid-template-columns:minmax(0,1fr);gap:10px}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-card,#skandi-app-root .voy-article[data-voy-template="interview"] .voyp-card{border:0;border-left:3px solid var(--p-accent);padding:10px 13px}
+#skandi-app-root .voyp-rendered.voyp-interview .voyp-card h3{font-size:15px;font-weight:750}
+#skandi-app-root .voyp-rendered.voyp-culinary .voyp-hero{height:35%}
+#skandi-app-root .voyp-rendered.voyp-culinary .voyp-card{border:0;border-top:3px solid var(--p-accent);padding:10px 0}
+#skandi-app-root .voyp-rendered.voyp-culinary .voyp-card-image{margin:0 0 8px;height:98px}
+#skandi-app-root .voyp-rendered.voyp-itinerary .voyp-hero{height:23%}
+#skandi-app-root .voyp-rendered.voyp-itinerary .voyp-blocks,#skandi-app-root .voy-article[data-voy-template="itinerary"] .voyp-blocks{border-left:2px solid var(--p-accent);padding-left:12px}
+#skandi-app-root .voyp-rendered.voyp-itinerary .voyp-card,#skandi-app-root .voy-article[data-voy-template="itinerary"] .voyp-card{position:relative;border:0;border-bottom:1px solid color-mix(in srgb,var(--p-text) 18%,transparent);padding:6px 8px 11px}
+#skandi-app-root .voyp-rendered.voyp-itinerary .voyp-card::before,#skandi-app-root .voy-article[data-voy-template="itinerary"] .voyp-card::before{content:'';position:absolute;left:-18px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--p-accent);border:1px solid var(--p-text)}
+@container(max-width:330px){#skandi-app-root .voyp-rendered.voyp-interview .voyp-flow{padding:15px 12px}#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-card-image{height:80px}#skandi-app-root .voyp-rendered.voyp-photo-essay .voyp-flow{padding:12px}#skandi-app-root .voyp-rendered.voyp-advertisement .voyp-flow{margin:10px;padding:12px}}
+
+/* Facing-page panorama. Print and editor preview use the left/right crops;
+   public portrait or static fallback reading shows the complete panorama. */
+#skandi-app-root .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero{overflow:hidden}
+#skandi-app-root .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero img{position:absolute;inset:0 auto 0 0;width:200%;max-width:none;height:100%;object-fit:cover!important}
+#skandi-app-root .voyp-rendered.voyp-spread-right .voyp-hero img{left:-100%}
+#skandi-app-root .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-flow{margin:20px 18px 14px;padding:18px;border-top:2px solid var(--p-accent)}
+#skandi-app-root .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-blocks{grid-template-columns:minmax(0,1fr)}
+#skandi-app-root .voy-spread-single .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero img{width:100%;left:0;object-fit:contain!important}
+@container(max-width:330px){#skandi-app-root .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-flow{margin:10px;padding:12px}}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -2065,6 +2115,12 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 
 <div id="status" class="status show" role="status" aria-live="polite" aria-atomic="true">Loading VOY magazine...</div>
 
+    <section id="featuredIssue" class="voy-featured" aria-labelledby="featuredIssueTitle" hidden="">
+      <div class="voy-featured-cover" id="featuredIssueCover"></div>
+      <div class="voy-featured-copy"><div class="eyebrow" id="featuredIssueEdition"></div><h2 id="featuredIssueTitle"></h2><p id="featuredIssueSummary"></p><div id="featuredIssueTags" class="reading-tags"></div><div class="voy-featured-actions"><button class="btn navy" id="featuredReadBtn" type="button">Read issue</button><button class="btn outline" id="featuredResumeBtn" type="button" hidden=""></button></div></div>
+      <div class="voy-featured-stories" id="featuredStories" hidden=""><h3>Inside this edition</h3><div id="featuredStoryList"></div></div>
+    </section>
+
     <section class="search-shell" aria-label="Search VOY magazine">
       <div class="search-topline"><span class="search-label">Search the magazine</span><span class="search-help">Find destinations, hotels, articles and words inside each issue</span></div>
       <div class="mag-toolbar">
@@ -2091,7 +2147,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
             <button class="btn light" id="interactiveToggleBtn" type="button" aria-pressed="true">Links visible</button>
             <button class="btn light" id="focusModeBtn" type="button" aria-pressed="false">Focus mode</button>
             <button class="btn light" id="shareBtn" type="button">Share</button>
-            <button class="btn navy" id="fullscreenBtn" type="button">Full screen</button>
+            <button class="btn navy" id="fullscreenBtn" type="button" aria-pressed="false">Full screen</button>
           </div>
         </div>
 
@@ -2121,7 +2177,14 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
             <div class="page-scrubber"><input id="pageRange" type="range" min="1" max="1" value="1" aria-label="Magazine page"><span id="indexInfo">Choose an issue to search its pages</span></div>
             <div class="page-jump"><input id="pageJumpInput" type="number" min="1" value="1" aria-label="Go to page"><button id="pageJumpBtn" type="button">Go</button></div>
           </div>
+          <div class="voy-reader-discovery"><div id="chapterControl" hidden=""><label for="chapterSelect">Contents &amp; chapters</label><select id="chapterSelect"><option value="">Choose a chapter</option></select></div><div class="voy-progress" id="readerProgress" hidden=""><label for="readingProgress">Reading position <span id="readingProgressLabel"></span></label><progress id="readingProgress" max="1" value="0"></progress><button id="restartReadingBtn" class="btn light" type="button" hidden="">Start from cover</button></div></div>
           <div class="thumbnail-shell"><div id="thumbnailRail" class="thumbnail-rail" aria-label="Page thumbnails"></div></div>
+        </div>
+        <div id="readerModal" class="reader-modal" role="dialog" hidden="" aria-modal="true" aria-labelledby="readerModalTitle">
+          <div class="reader-modal-card">
+            <div class="reader-modal-head"><strong id="readerModalTitle">VOY interactive content</strong><button id="readerModalClose" class="reader-modal-close" type="button" aria-label="Close">×</button></div>
+            <div id="readerModalBody" class="reader-modal-body"></div>
+          </div>
         </div>
       </main>
 
@@ -2164,12 +2227,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   </div>
 </div>
 
-<div id="readerModal" class="reader-modal" role="dialog" hidden="" aria-modal="true" aria-labelledby="readerModalTitle">
-  <div class="reader-modal-card">
-    <div class="reader-modal-head"><strong id="readerModalTitle">VOY interactive content</strong><button id="readerModalClose" class="reader-modal-close" type="button" aria-label="Close">×</button></div>
-    <div id="readerModalBody" class="reader-modal-body"></div>
-  </div>
-</div>
+
 
 
 
@@ -4258,7 +4316,8 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
     "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
     "airline-profile", "onboard-guide", "airport-guide", "route-map",
-    "transfer-promise", "signature-collection", "back-cover"
+    "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary", "spread-left", "spread-right"
   ]);
   const templates = new Set(templateIds);
   const fonts = new Set(["Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"]);
@@ -4382,15 +4441,16 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   function renderPage(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    const overlay = ["cover", "section-opener", "nightlife", "back-cover"].includes(template);
+    const overlay = ["cover", "section-opener", "nightlife", "back-cover", "advertisement", "spread-left", "spread-right"].includes(template);
     const hero = media(page.imageUrl, page, "voyp-hero", page.imageAlt || "");
-    const flow = `${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
+    const disclosure = template === "advertisement" ? '<p class="voyp-ad-disclosure" data-voy-content>Advertisement</p>' : "";
+    const flow = `${disclosure}${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
     return `<section class="voyp voyp-rendered voyp-${template}${overlay ? " voyp-overlay" : ""}" data-voy-template="${esc(template)}" ${vars(page)}><div class="voyp-frame">${hero}<div class="voyp-flow">${flow}</div></div>${footer(page)}</section>`;
   }
   function renderArticle(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
+    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${template === "advertisement" ? '<p class="voyp-ad-disclosure">Advertisement</p>' : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
   }
   function pageText(input = {}) {
     const page = object(input);
@@ -4421,6 +4481,32 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if (!present(page.body) && !parseBlocks(page.blocks).length && !present(page.deck)) warnings.push("This page has no authored text beyond its heading.");
     return { valid: errors.length === 0, errors, warnings };
   }
+  // A spread uses two individually addressable pages. An even-numbered left
+  // page and its following odd-numbered right page share a panoramic hero.
+  function validateSpread(input, issuePages = []) {
+    const page = object(input);
+    if (!["spread-left", "spread-right"].includes(page.template)) return null;
+    const invalid = message => ({ valid: false, message, pages: [] });
+    const number = Number(page.pageNo);
+    const leftNo = page.template === "spread-left" ? number : number - 1;
+    if (!Number.isInteger(leftNo) || leftNo < 2 || leftNo % 2 !== 0 || leftNo + 1 > 500) {
+      return invalid("A spread starts on an even-numbered left page (2, 4, 6…) and continues on the following odd page.");
+    }
+    const peers = (Array.isArray(issuePages) ? issuePages : []).filter(row => row && row.issueId === page.issueId && row.pageId !== page.pageId);
+    const rows = [...peers, page];
+    const left = rows.filter(row => Number(row.pageNo) === leftNo);
+    const right = rows.filter(row => Number(row.pageNo) === leftNo + 1);
+    if (left.length !== 1 || right.length !== 1 || left[0].template !== "spread-left" || right[0].template !== "spread-right") {
+      return invalid("Add the matching Spread — Left and Spread — Right pages, with consecutive unique page numbers.");
+    }
+    const hero = imageUrl(left[0].imageUrl), other = imageUrl(right[0].imageUrl);
+    const position = value => /^[a-z0-9.% -]{1,60}$/i.test(text(value).trim()) ? text(value).trim().toLowerCase() : "center center";
+    if (!hero || hero !== other || (left[0].imageFit || "cover") !== "cover" || (right[0].imageFit || "cover") !== "cover" ||
+        position(left[0].imagePosition) !== position(right[0].imagePosition)) {
+      return invalid("Use the same HTTPS panoramic hero image, cover fit and image position on both facing pages.");
+    }
+    return { valid: true, message: "Facing pages match. The preview joins their panoramic image; each page keeps its own text.", pages: [left[0], right[0]] };
+  }
   function measureOverflow(container) {
     const page = container?.matches?.(".voyp-rendered") ? container : container?.querySelector?.(".voyp-rendered");
     if (!page) return null;
@@ -4434,7 +4520,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       return rect.width > 0 && rect.height > 0 && (rect.top < box.top - 1 || rect.bottom > bottom + 1 || rect.left < box.left - 1 || rect.right > box.right + 1);
     });
   }
-  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, measureOverflow, templateIds });
+  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, validateSpread, measureOverflow, templateIds });
 })(window);
 
 // VOY public reader. Shared authored-page rendering lives in voy-page-renderer.js.
@@ -4476,6 +4562,84 @@ function pct(v,fallback=0){
   return clamp(n,0,100);
 }
 function issueKey(issue=state.activeIssue){return String(issue?.issueId||issue?._id||"")}
+// Browser-local, public-issue reading positions; never transmitted to the parent/provider.
+const VOY_POSITION_KEY='skandi.voy.reading-position.v1';
+const VOY_POSITION_MAX=12, VOY_POSITION_AGE=90*24*60*60*1000;
+function issueRevision(issue){
+  const value=Number(issue?.snapshotRevision||issue?.revision);
+  return Number.isSafeInteger(value)&&value>0?value:0;
+}
+function readPositions(){
+  try{
+    const rows=JSON.parse(window.localStorage.getItem(VOY_POSITION_KEY)||'[]');
+    if(!Array.isArray(rows))return [];
+    const now=Date.now();
+    return rows.filter(row=>row&&typeof row.issueId==='string'&&row.issueId.length<=180&&Number.isSafeInteger(row.revision)&&row.revision>0&&Number.isInteger(row.page)&&row.page>1&&row.page<=500&&Number.isFinite(row.updatedAt)&&row.updatedAt<=now&&now-row.updatedAt<=VOY_POSITION_AGE).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,VOY_POSITION_MAX);
+  }catch(_){return []}
+}
+function savedPosition(issue){
+  const revision=issueRevision(issue);if(!revision)return 0;
+  return readPositions().find(row=>row.issueId===issueKey(issue)&&row.revision===revision)?.page||0;
+}
+function storePositions(rows){
+  try{if(rows.length)window.localStorage.setItem(VOY_POSITION_KEY,JSON.stringify(rows.slice(0,VOY_POSITION_MAX)));else window.localStorage.removeItem(VOY_POSITION_KEY)}catch(_){}
+}
+function rememberPosition(){
+  const issue=state.activeIssue,revision=issueRevision(issue),key=issueKey(issue),page=state.currentPage+1;
+  if(!state.positionReady||!key||!revision||!state.totalPages||page>state.totalPages)return;
+  const rows=readPositions().filter(row=>row.issueId!==key);
+  if(page>1)rows.unshift({issueId:key,revision,page,updatedAt:Date.now()});
+  storePositions(rows);updateDiscovery();renderFeaturedResume();
+}
+function renderFeaturedResume(){
+  const issue=featuredIssue(),page=savedPosition(issue),button=$('featuredResumeBtn');
+  button.hidden=!issue||!page;button.textContent=page?'Continue reading · page '+page:'';
+}
+function featuredIssue(){
+  return state.issues.find(issue=>issue.featured)||[...state.issues].sort((a,b)=>(Date.parse(b.publishDate||b.publishedAt)||0)-(Date.parse(a.publishDate||a.publishedAt)||0))[0];
+}
+function renderFeatured(){
+  const issue=featuredIssue(),section=$('featuredIssue'),cover=$('featuredIssueCover'),stories=$('featuredStoryList');
+  section.hidden=!issue;cover.replaceChildren();stories.replaceChildren();$('featuredStories').hidden=true;
+  if(!issue){renderFeaturedResume();return}
+  $('featuredIssueTitle').textContent=issue.title||'VOY Magazine';
+  $('featuredIssueEdition').textContent=['Featured issue',issue.edition,fmt(issue.publishDate)].filter(Boolean).join(' · ');
+  $('featuredIssueSummary').textContent=issue.summary||issue.subtitle||'';
+  $('featuredIssueTags').innerHTML=arr(issue.destinations||issue.destinationTags).slice(0,6).map(tag=>'<span class="pill">'+esc(tag)+'</span>').join('');
+  const image=safeHttpUrl(issue.coverImageUrl||issue.imageUrl);
+  if(image){const img=document.createElement('img');img.src=image;img.alt='';img.addEventListener('error',()=>{img.remove();cover.classList.add('is-empty')},{once:true});cover.appendChild(img);cover.classList.remove('is-empty')}
+  else cover.classList.add('is-empty');
+  const entries=state.structuredPages.filter(row=>String(row.issueId||row.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no)-Number(b.pageNo||b.page_no));
+  entries.map((row,index)=>({row,index})).filter(({row})=>['feature','section-opener','destination-grid','experiences','nightlife','photo-essay','interview','culinary','itinerary','spread-left'].includes(row.template)&&String(row.title||'').trim()).slice(0,4).forEach(({row,index})=>{
+    const button=document.createElement('button');button.type='button';button.className='voy-featured-story';button.dataset.featuredPage=String(index+1);
+    const title=document.createElement('strong');title.textContent=row.title;const label=document.createElement('span');label.textContent='Page '+(index+1);
+    button.append(title,label);button.addEventListener('click',()=>openIssueForReading(issueKey(issue),{page:index+1}).catch(readerError));stories.appendChild(button);
+  });
+  $('featuredStories').hidden=!stories.children.length;renderFeaturedResume();
+}
+function renderChapters(){
+  const select=$('chapterSelect'),items=new Map();select.replaceChildren(new Option('Choose a chapter',''));
+  state.issuePages.forEach((row,index)=>{
+    if(['cover','contents','section-opener'].includes(row.template)&&String(row.title||'').trim())items.set(index+1,row.title);
+  });
+  state.issuePages.forEach((row,index)=>{
+    if(row.template!=='contents')return;
+    state.pageElements[index]?.querySelectorAll('[data-structured-page]').forEach(link=>{
+      const page=pageNumberFromAuthored(link.getAttribute('data-structured-page')),title=link.textContent.trim();
+      if(page&&title&&!items.has(page))items.set(page,title);
+    });
+  });
+  [...items].sort((a,b)=>a[0]-b[0]).forEach(([page,title])=>select.add(new Option(title+' · '+page,String(page))));
+  $('chapterControl').hidden=!items.size;
+}
+function updateDiscovery(){
+  const total=state.totalPages,page=total?state.currentPage+1:0,progress=$('readingProgress'),select=$('chapterSelect');
+  $('readerProgress').hidden=!total;progress.max=total||1;progress.value=page;
+  $('readingProgressLabel').textContent=total?page+' / '+total:'';
+  $('restartReadingBtn').hidden=!total||(!savedPosition(state.activeIssue)&&page===1);
+  const choices=Array.from(select.options).map(option=>Number(option.value)).filter(value=>value>0&&value<=page);
+  select.value=choices.length?String(Math.max(...choices)):'';
+}
 function normalizeInteraction(raw,index=0){
   const type=String(raw.type||raw.actionType||raw.kind||"link").toLowerCase().replace(/[ _]+/g,"-");
   return {
@@ -4668,14 +4832,14 @@ function replaceBook(){
   $('bookMount').replaceChildren(book);return book;
 }
 function resetReader({cancel=true}={}){
-  if(cancel)cancelPdf();replaceBook();closeReaderModal();
+  state.positionReady=false;if(cancel)cancelPdf();replaceBook();closeReaderModal();
   state.pages=[];state.pageElements=[];state.issuePages=[];state.totalPages=0;state.currentPage=0;
   state.textIndex=[];state.pageInteractionCounts={};state.overflowPages=new Set();state.pdfMode=false;
   $('thumbnailRail').replaceChildren();$('articleContent').replaceChildren();$('fallbackFrame').removeAttribute('src');$('fallbackFrame').style.display='none';
   $('openPdfBtn').hidden=true;$('openPdfBtn').style.display='none';$('overflowNotice').hidden=true;
   $('bookMount').hidden=false;$('articlePanel').hidden=true;$('readingModeBtn').disabled=true;$('readerStage').classList.remove('is-article');
   $('readingModeBtn').setAttribute('aria-pressed','false');$('readingModeBtn').textContent='Read text';$('indexInfo').textContent='Choose an issue to search its pages';
-  updatePageInfo();
+  renderChapters();updatePageInfo();
 }
 function showPlaceholder(title,copy){
   $('placeholder').style.display='block';$('placeholder').querySelector('strong').textContent=title;
@@ -4743,11 +4907,12 @@ function visiblePageIndexes(){
   if(state.flip?.getOrientation?.()==='landscape'&&index>0&&index<total-1)return [index,index+1].filter(i=>i<total);
   return total?[index]:[];
 }
-function addThumbnail(pageNumber,title,image=''){
+function addThumbnail(pageNumber,title,image='',structured=false){
   const button=document.createElement('button');button.type='button';button.className='page-thumb';button.dataset.page=pageNumber;
   button.setAttribute('aria-label',`Page ${pageNumber}${title?': '+title:''}`);
-  if(image){const img=document.createElement('img');img.src=image;img.alt='';button.appendChild(img)}
-  else{const caption=document.createElement('span');caption.className='structured-thumb-view';caption.textContent=title||`Page ${pageNumber}`;button.appendChild(caption)}
+  if(image){const img=document.createElement('img');img.src=image;img.alt='';if(structured){img.loading='lazy';img.decoding='async';img.addEventListener('error',()=>{img.remove();button.classList.remove('image-led')},{once:true})}button.appendChild(img)}
+  if(structured||!image){const caption=document.createElement('span');caption.className='structured-thumb-view';caption.textContent=title||'Page '+pageNumber;button.appendChild(caption)}
+  if(structured){button.classList.add('structured-thumbnail');if(image)button.classList.add('image-led')}
   const number=document.createElement('span');number.className='thumb-number';number.textContent=pageNumber;button.appendChild(number);
   button.addEventListener('click',()=>goToPage(pageNumber));$('thumbnailRail').appendChild(button);
 }
@@ -4756,7 +4921,7 @@ function initializeFlip(book,{ratio=650/460}={}){
     try{
       const flip=new window.St.PageFlip(book,{width:460,height:Math.round(460*ratio),size:'stretch',minWidth:250,maxWidth:620,minHeight:350,maxHeight:900,drawShadow:true,flippingTime:reducedMotion?.matches?1:650,usePortrait:true,startZIndex:1,autoSize:true,maxShadowOpacity:.28,showCover:true,mobileScrollSupport:true,swipeDistance:30,clickEventForward:true,useMouseEvents:true,disableFlipByClick:true});
       state.flip=flip;flip.loadFromHTML(book.querySelectorAll(':scope > .page'));
-      flip.on('flip',event=>{state.currentPage=state.programmaticPage??clamp(Number(event.data)||0,0,Math.max(0,state.totalPages-1));if(state.mode==='article')renderCurrentArticle();updatePageInfo();scheduleOverflowCheck()});
+      flip.on('flip',event=>{if(state.flip!==flip)return;state.currentPage=state.programmaticPage??clamp(Number(event.data)||0,0,Math.max(0,state.totalPages-1));if(state.mode==='article')renderCurrentArticle();updatePageInfo();if(state.programmaticPage===null)rememberPosition();scheduleOverflowCheck()});
       flip.on('changeOrientation',()=>{updatePageInfo();scheduleOverflowCheck()});
       flip.on('changeState',event=>{if(event.data==='read')scheduleOverflowCheck()});
       return;
@@ -4781,9 +4946,9 @@ async function renderStructuredFlipPages(rows,loadId=state.loadId){
     const interactions=interactionForPage(pageNumber);renderInteractionLayer(element,pageNumber,interactions);
     state.pageInteractionCounts[pageNumber]=interactions.length+element.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').length;
     book.appendChild(element);state.pageElements.push(element);state.pages.push({pageNumber,pageId:page.pageId});
-    state.textIndex.push({page:pageNumber,text:pageRenderer().pageText(page)});addThumbnail(pageNumber,page.title);
+    state.textIndex.push({page:pageNumber,text:pageRenderer().pageText(page)});addThumbnail(pageNumber,page.title,safeHttpUrl(page.imageUrl)||safeHttpUrl(page.secondaryImageUrl)||(index===0?safeHttpUrl(state.activeIssue?.coverImageUrl):''),true);
   });
-  initializeFlip(book);$('readingModeBtn').disabled=false;$('indexInfo').textContent=`${rows.length} pages available to search`;
+  renderChapters();initializeFlip(book);$('readingModeBtn').disabled=false;$('indexInfo').textContent=`${rows.length} pages available to search`;
   setMode(state.mode);setBusy(false);status('');scheduleOverflowCheck();
   if(document.fonts?.ready)document.fonts.ready.then(()=>{if(loadId===state.loadId)scheduleOverflowCheck()});
 }
@@ -4834,11 +4999,11 @@ async function renderFlipPages(pdf=state.pdf,loadId=state.loadId){
   $('indexInfo').textContent=pdf.numPages>total?`${total} pages in this reader; open PDF for all ${pdf.numPages} pages`:`${total} PDF pages available to search`;
 }
 async function renderBootstrap(payload){
-  const previousKey=issueKey(),previousPage=state.currentPage+1;
+  const previousKey=issueKey(),previousRevision=issueRevision(state.activeIssue),previousPage=state.currentPage+1;
   state.issues=Array.isArray(payload.issues)?payload.issues:[];state.structuredPages=Array.isArray(payload.pages||payload.voyPages)?(payload.pages||payload.voyPages):[];
   state.categories=Array.isArray(payload.categories)?payload.categories:[];state.banners=Array.isArray(payload.banners)?payload.banners:[];state.travelCards=Array.isArray(payload.travelCards)?payload.travelCards:[];
   state.globalInteractions=parseList(payload.interactions||payload.hotspots||payload.interactiveElements);
-  renderFilters();renderIssues();renderTravelCards();renderBanners();
+  renderFilters();renderIssues();renderFeatured();renderTravelCards();renderBanners();
   const requested=String(payload.requestedIssue||previousKey||'');
   const latest=(requested?state.issues.find(issue=>issueKey(issue)===requested||String(issue.slug||'')===requested):null)||state.issues.find(issue=>issue.featured)||sortedIssues()[0];
   if(!latest){
@@ -4847,7 +5012,8 @@ async function renderBootstrap(payload){
     $('activeIssueTitle').textContent='VOY Magazine';$('activeIssueEdition').textContent='';$('activeIssueSummary').textContent='New editions will appear here.';$('activeIssueTags').replaceChildren();
     $('searchResults').replaceChildren();showPlaceholder('No issues published yet','Please return soon for the next edition of VOY.');setBusy(false);status('');return;
   }
-  const requestedPage=Number(payload.requestedPage)||((issueKey(latest)===previousKey)?previousPage:1);
+  const explicitPage=Number(payload.requestedPage),matchedRequest=!payload.requestedIssue||issueKey(latest)===String(payload.requestedIssue)||String(latest.slug||'')===String(payload.requestedIssue);
+  const requestedPage=matchedRequest&&Number.isInteger(explicitPage)&&explicitPage>0?explicitPage:(issueKey(latest)===previousKey&&issueRevision(latest)===previousRevision?previousPage:undefined);
   const selected=await selectIssue(issueKey(latest),{page:requestedPage});
   if(selected&&payload.publicationWarnings?.[0]?.message)status(payload.publicationWarnings[0].message,'warn');
 }
@@ -4869,8 +5035,8 @@ function renderIssues(){
   $('issueList').innerHTML=sortedIssues().filter(matchesIssue).map(issue=>`<button type="button" class="issue" data-issue="${esc(issueKey(issue))}"><div class="issue-cover" style="${esc(imageStyle(issue.coverImageUrl||issue.imageUrl))}"><span>${esc(issue.edition||'VOY')}</span></div><div class="issue-body"><strong>${esc(issue.title)}</strong><span>${esc(issue.summary||issue.subtitle||'')}</span><div class="pill-row">${arr(issue.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join('')}</div></div></button>`).join('')||'<p class="empty-state">No published issues match these filters.</p>';
   $('issueList').querySelectorAll('[data-issue]').forEach(button=>button.addEventListener('click',()=>openIssueForReading(button.dataset.issue).catch(readerError)));
 }
-async function openIssueForReading(issueId){
-  if(await selectIssue(issueId)){$('voyReader').scrollIntoView({behavior:reducedMotion?.matches?'auto':'smooth',block:'start'});$('voyReader').focus({preventScroll:true})}
+async function openIssueForReading(issueId,options={}){
+  if(await selectIssue(issueId,options)){$('voyReader').scrollIntoView({behavior:reducedMotion?.matches?'auto':'smooth',block:'start'});$('voyReader').focus({preventScroll:true})}
 }
 function renderTravelCards(){
   const cards=state.travelCards.filter(card=>card.title&&(card.path||safeHttpUrl(card.url||card.href)));
@@ -4887,7 +5053,7 @@ function renderBanners(){
     host.innerHTML=`${image?`<img class="banner-image" src="${esc(image)}" alt="${esc(banner.imageAlt||'')}" loading="lazy">`:''}<div class="journey-copy"><div class="side-kicker">${esc(label)}</div><h2>${esc(banner.title)}</h2><p>${esc(banner.summary||banner.description||'')}</p>${path||url?`<button class="btn light" type="button" ${path?`data-structured-path="${esc(path)}"`:`data-structured-url="${esc(url)}"`}>${esc(banner.ctaLabel||banner.cta||'Explore')}</button>`:''}</div>`;bindStructuredActions(host);
   }
 }
-async function selectIssue(issueId,{page=1}={}){
+async function selectIssue(issueId,{page}={}){
   const issue=state.issues.find(item=>issueKey(item)===String(issueId));if(!issue)return false;
   const loadId=++state.loadId;resetReader();state.activeIssue=issue;state.activeInteractions=getIssueInteractions(issue);setBusy(true);
   $('issueSelect').value=issueKey(issue);$('issueTitle').textContent=issue.title||'VOY Magazine';
@@ -4896,10 +5062,11 @@ async function selectIssue(issueId,{page=1}={}){
   $('activeIssueSummary').textContent=issue.summary||issue.subtitle||'';$('activeIssueTags').innerHTML=arr(issue.categories).map(c=>`<span class="pill">${esc(c)}</span>`).join('');
   $('placeholder').style.display='none';status('Preparing your issue…');post('VOY_ISSUE_OPENED',{issueId:issueKey(issue)});
   const rows=state.structuredPages.filter(item=>String(item.issueId||item.issue_id||'')===issueKey(issue)).sort((a,b)=>Number(a.pageNo||a.page_no||0)-Number(b.pageNo||b.page_no||0));
-  try{if(rows.length)await renderStructuredFlipPages(rows,loadId);else await loadPdf(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl,loadId);if(loadId!==state.loadId)return false;if(state.totalPages)goToPage(page);return true}catch(error){if(loadId===state.loadId){resetReader();showPlaceholder('Unable to open this issue','Choose the issue again to retry.');readerError(error)}return false}
+  try{if(rows.length)await renderStructuredFlipPages(rows,loadId);else await loadPdf(issue.pdfUrl||issue.fileUrl||issue.latestFileUrl,loadId);if(loadId!==state.loadId)return false;if(state.totalPages){const saved=savedPosition(issue);const requested=page===undefined?(saved<=state.totalPages&&saved>0?saved:1):page;goToPage(requested,{remember:false});state.positionReady=true;updateDiscovery()}return true}catch(error){if(loadId===state.loadId){resetReader();showPlaceholder('Unable to open this issue','Choose the issue again to retry.');readerError(error)}return false}
 }
 function updatePageInfo(){
   const total=state.totalPages,index=clamp(state.currentPage||0,0,Math.max(total-1,0)),page=total?index+1:0;state.currentPage=index;
+  $('bookMount').classList.toggle('voy-spread-single',state.flip?.getOrientation?.()!=='landscape');
   const visible=visiblePageIndexes();const visibleStart=(visible[0]??index)+1;$('pageInfo').textContent=total?`Page ${visible.length===2?`${visibleStart}–${visibleStart+1}`:visibleStart} / ${total}`:'Page —';
   $('pageRange').max=String(total||1);$('pageRange').value=String(page||1);$('pageRange').disabled=!total;
   $('pageJumpInput').max=String(total||1);$('pageJumpInput').value=String(page||1);$('pageJumpInput').disabled=!total;$('pageJumpBtn').disabled=!total;
@@ -4907,14 +5074,14 @@ function updatePageInfo(){
   $('thumbnailRail').querySelectorAll('.page-thumb').forEach(thumb=>{const selected=Number(thumb.dataset.page)===page;thumb.classList.toggle('active',selected);if(selected)thumb.setAttribute('aria-current','page');else thumb.removeAttribute('aria-current')});
   const thumb=$('thumbnailRail').querySelector(`[data-page="${page}"]`),rail=$('thumbnailRail');
   if(thumb&&rail.clientWidth){const left=thumb.offsetLeft-rail.offsetLeft,right=left+thumb.offsetWidth;if(left<rail.scrollLeft)rail.scrollLeft=left;else if(right>rail.scrollLeft+rail.clientWidth)rail.scrollLeft=right-rail.clientWidth}
-  updateInteractiveInfo();
+  updateInteractiveInfo();updateDiscovery();
 }
-function goToPage(value){
+function goToPage(value,{remember=true}={}){
   const raw=Number(value);if(!state.totalPages||!Number.isFinite(raw))return false;
   const index=clamp(Math.trunc(raw),1,state.totalPages)-1;state.currentPage=index;
   if(state.flip&&state.mode==='magazine'){state.programmaticPage=index;try{state.flip.turnToPage(index)}catch(_){}finally{state.currentPage=index;state.programmaticPage=null}}
   else if(!state.flip)showStaticPage();
-  if(state.mode==='article')renderCurrentArticle();updatePageInfo();scheduleOverflowCheck();return true;
+  if(state.mode==='article')renderCurrentArticle();updatePageInfo();if(remember)rememberPosition();scheduleOverflowCheck();return true;
 }
 function stepPage(direction){
   if(!state.totalPages)return;
@@ -4938,6 +5105,10 @@ function refreshInteractions(){
     state.pageInteractionCounts[index+1]=interactions.length+element.querySelectorAll('[data-structured-path],[data-structured-url],[data-structured-page]').length;
   });if(state.mode==='article')renderCurrentArticle();updatePageInfo();
 }
+$('featuredReadBtn').addEventListener('click',()=>{const issue=featuredIssue();if(issue)openIssueForReading(issueKey(issue),{page:1}).catch(readerError)});
+$('featuredResumeBtn').addEventListener('click',()=>{const issue=featuredIssue();if(issue)openIssueForReading(issueKey(issue)).catch(readerError)});
+$('chapterSelect').addEventListener('change',event=>{if(event.target.value)goToPage(Number(event.target.value))});
+$('restartReadingBtn').addEventListener('click',()=>goToPage(1));
 $('searchBtn').addEventListener('click',doSearch);$('query').addEventListener('keydown',event=>{if(event.key==='Enter')doSearch()});
 ['category','destination','sort'].forEach(id=>$(id).addEventListener('change',doSearch));
 $('issueSelect').addEventListener('change',event=>selectIssue(event.target.value).catch(readerError));
@@ -4949,9 +5120,33 @@ $('readFullArticleBtn').addEventListener('click',()=>setMode('article',{focus:tr
 $('readingSize').addEventListener('change',event=>{const size=[100,115,130].includes(Number(event.target.value))?Number(event.target.value):100;$('articleContent').style.setProperty('--voy-reading-scale',String(size/100));scheduleOverflowCheck()});
 $('pageRange').addEventListener('input',event=>goToPage(event.target.value));$('pageJumpBtn').addEventListener('click',()=>goToPage($('pageJumpInput').value));$('pageJumpInput').addEventListener('keydown',event=>{if(event.key==='Enter')goToPage(event.target.value)});
 $('interactiveToggleBtn').addEventListener('click',()=>{state.showInteractiveHints=!state.showInteractiveHints;document.body.classList.toggle('hide-interactive-hints',!state.showInteractiveHints);$('interactiveToggleBtn').textContent=state.showInteractiveHints?'Links visible':'Links hidden';$('interactiveToggleBtn').setAttribute('aria-pressed',String(state.showInteractiveHints))});
-$('focusModeBtn').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-reader');$('focusModeBtn').textContent=active?'Exit focus':'Focus mode';$('focusModeBtn').setAttribute('aria-pressed',String(active));requestAnimationFrame(()=>{resizeFlip();scheduleOverflowCheck()})});
-$('fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if($('voyReader').requestFullscreen)await $('voyReader').requestFullscreen();else status('Use focus mode for a larger reading area.','warn')}catch(_){status('Full screen is unavailable here. You can use focus mode instead.','warn')}});
-document.addEventListener('fullscreenchange',()=>{$('fullscreenBtn').textContent=document.fullscreenElement?'Exit full screen':'Full screen';resizeFlip();scheduleOverflowCheck()});
+function setFocusMode(active){
+  document.body.classList.toggle('focus-reader',active);
+  $('focusModeBtn').textContent=active?'Exit focus':'Focus mode';$('focusModeBtn').setAttribute('aria-pressed',String(active));
+  requestAnimationFrame(()=>{resizeFlip();scheduleOverflowCheck()});
+}
+// The modal is always inside the reader: reparenting an active iframe can
+// restart its document and playback. Only the live status moves in fullscreen.
+const fullscreenStatus=$('status'),fullscreenStatusHome=document.createComment('VOY status home');
+fullscreenStatus.before(fullscreenStatusHome);
+function syncFullscreen(){
+  const reader=$('voyReader'),active=document.fullscreenElement===reader;
+  if(active&&fullscreenStatus.parentNode!==reader)reader.insertBefore(fullscreenStatus,$('readerStage'));
+  else if(!active&&fullscreenStatus.parentNode!==fullscreenStatusHome.parentNode)fullscreenStatusHome.after(fullscreenStatus);
+  $('fullscreenBtn').textContent=active?'Exit full screen':'Full screen';
+  $('fullscreenBtn').setAttribute('aria-pressed',String(active));
+  requestAnimationFrame(()=>{resizeFlip();updatePageInfo();scheduleOverflowCheck()});
+}
+$('focusModeBtn').addEventListener('click',()=>setFocusMode(!document.body.classList.contains('focus-reader')));
+$('fullscreenBtn').addEventListener('click',async()=>{
+  const reader=$('voyReader');
+  try{
+    if(document.fullscreenElement===reader){await document.exitFullscreen();return}
+    if(reader.requestFullscreen){await reader.requestFullscreen();return}
+  }catch(_){}
+  if(document.fullscreenElement!==reader){setFocusMode(true);status('Full screen is unavailable here. Focus mode is active.','warn');$('focusModeBtn').focus({preventScroll:true})}
+});
+document.addEventListener('fullscreenchange',syncFullscreen);
 $('shareBtn').addEventListener('click',async()=>{
   const issue=state.activeIssue;if(!issue)return;
   // Public issue URLs come from the owning backend; never share the iframe URL.
@@ -4977,6 +5172,7 @@ document.addEventListener('keydown',event=>{
     if(event.key==='Tab'){const nodes=[...$('readerModal').querySelectorAll('button,a[href],input,select,textarea,iframe,[tabindex="0"]')].filter(el=>!el.disabled);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}}
     return;
   }
+  if(event.key==='Escape'&&!document.fullscreenElement&&document.body.classList.contains('focus-reader')){event.preventDefault();setFocusMode(false);$('focusModeBtn').focus({preventScroll:true});return}
   if(event.altKey||event.ctrlKey||event.metaKey||event.target?.closest?.('input,select,textarea,button,a,[contenteditable="true"]'))return;
   if(!$('voyReader').contains(event.target)&&!$('voyReader').contains(document.activeElement))return;
   if(state.mode==='article')return;

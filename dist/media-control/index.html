@@ -1550,6 +1550,9 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 .voy-preview-article>summary{padding:11px 0;font-size:14px;font-weight:700;color:var(--mm-blue-900);cursor:pointer}
 .voy-preview-article .voy-article{padding:18px;font-size:16px}
 #panel-builder .voyp-rendered p,#panel-builder .voy-article p{color:inherit!important}
+
+/* Facing-page review: adjacent equal-width pages use the same shared renderer. */
+.voy-preview-spread{margin-top:12px;min-width:0}.voy-preview-spread summary{cursor:pointer;font-weight:650}.voy-spread-preview-pair{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:8px;align-items:start}.voy-spread-preview-pair[hidden]{display:none!important}.voy-spread-preview-pair .mag-page{width:100%!important;max-width:100%!important;min-height:0!important;min-width:0!important;height:auto!important;aspect-ratio:46/65;margin:0!important;border:0!important}
 </style>
 
 <style id="voy-template-studio-integration">
@@ -1664,6 +1667,44 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 .voy-article .voyp-edition,.voy-article .voyp-destination{font-size:14px;line-height:1.5;color:inherit}
 @media(max-width:520px){.voy-article .voyp-facts{grid-template-columns:1fr}.voy-article .voyp-card{padding:16px}}
 @media print{.voyp-rendered,.voy-article{print-color-adjust:exact;-webkit-print-color-adjust:exact}.voy-article{max-width:none;padding:0}.voy-article .voyp-card{break-inside:auto}.voy-article .voyp-article-image img,.voy-article .voyp-editorial-secondary img{max-height:none}}
+
+/* Phase 3 layouts — same authored page and full-text renderer in the reader,
+   editor and print. No authored field is suppressed by layout selection. */
+.voyp-rendered.voyp-advertisement .voyp-frame{align-items:flex-end}
+.voyp-rendered.voyp-advertisement .voyp-flow{margin:18px;padding:18px;background:color-mix(in srgb,var(--p-bg) 96%,transparent)}
+.voyp-rendered .voyp-ad-disclosure,.voy-article .voyp-ad-disclosure{display:table;border:1px solid currentColor;padding:4px 8px;font-size:13px;font-weight:800;line-height:1.3;letter-spacing:.14em;text-transform:uppercase;margin:0 0 12px;color:inherit}
+.voyp-rendered.voyp-advertisement .voyp-blocks{grid-template-columns:1fr}
+.voyp-rendered.voyp-photo-essay .voyp-hero{height:44%}
+.voyp-rendered.voyp-photo-essay .voyp-flow{padding:14px 20px}
+.voyp-rendered.voyp-photo-essay .voyp-blocks{gap:9px}
+.voyp-rendered.voyp-photo-essay .voyp-card{border:0;padding:0;background:transparent}
+.voyp-rendered.voyp-photo-essay .voyp-card-image{height:120px;margin:0 0 6px}
+.voyp-rendered.voyp-photo-essay .voyp-facts{margin-top:5px}
+.voyp-rendered.voyp-interview .voyp-frame{display:grid;grid-template-columns:32% minmax(0,1fr)}
+.voyp-rendered.voyp-interview .voyp-hero{height:100%;grid-row:1}
+.voyp-rendered.voyp-interview .voyp-frame:not(:has(>.voyp-hero)){display:block}
+.voyp-rendered.voyp-interview .voyp-flow{padding:22px 19px;grid-column:2}
+.voyp-rendered.voyp-interview .voyp-blocks,.voyp-rendered.voyp-itinerary .voyp-blocks{grid-template-columns:minmax(0,1fr);gap:10px}
+.voyp-rendered.voyp-interview .voyp-card,.voy-article[data-voy-template="interview"] .voyp-card{border:0;border-left:3px solid var(--p-accent);padding:10px 13px}
+.voyp-rendered.voyp-interview .voyp-card h3{font-size:15px;font-weight:750}
+.voyp-rendered.voyp-culinary .voyp-hero{height:35%}
+.voyp-rendered.voyp-culinary .voyp-card{border:0;border-top:3px solid var(--p-accent);padding:10px 0}
+.voyp-rendered.voyp-culinary .voyp-card-image{margin:0 0 8px;height:98px}
+.voyp-rendered.voyp-itinerary .voyp-hero{height:23%}
+.voyp-rendered.voyp-itinerary .voyp-blocks,.voy-article[data-voy-template="itinerary"] .voyp-blocks{border-left:2px solid var(--p-accent);padding-left:12px}
+.voyp-rendered.voyp-itinerary .voyp-card,.voy-article[data-voy-template="itinerary"] .voyp-card{position:relative;border:0;border-bottom:1px solid color-mix(in srgb,var(--p-text) 18%,transparent);padding:6px 8px 11px}
+.voyp-rendered.voyp-itinerary .voyp-card::before,.voy-article[data-voy-template="itinerary"] .voyp-card::before{content:'';position:absolute;left:-18px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--p-accent);border:1px solid var(--p-text)}
+@container(max-width:330px){.voyp-rendered.voyp-interview .voyp-flow{padding:15px 12px}.voyp-rendered.voyp-photo-essay .voyp-card-image{height:80px}.voyp-rendered.voyp-photo-essay .voyp-flow{padding:12px}.voyp-rendered.voyp-advertisement .voyp-flow{margin:10px;padding:12px}}
+
+/* Facing-page panorama. Print and editor preview use the left/right crops;
+   public portrait or static fallback reading shows the complete panorama. */
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero{overflow:hidden}
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero img{position:absolute;inset:0 auto 0 0;width:200%;max-width:none;height:100%;object-fit:cover!important}
+.voyp-rendered.voyp-spread-right .voyp-hero img{left:-100%}
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-flow{margin:20px 18px 14px;padding:18px;border-top:2px solid var(--p-accent)}
+.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-blocks{grid-template-columns:minmax(0,1fr)}
+.voy-spread-single .voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-hero img{width:100%;left:0;object-fit:contain!important}
+@container(max-width:330px){.voyp-rendered:is(.voyp-spread-left,.voyp-spread-right) .voyp-flow{margin:10px;padding:12px}}
 </style>
 <style data-skandi-part="header">
 #riaintra-global-header-root {
@@ -2763,7 +2804,8 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
     "cover", "contents", "brand-feature", "offers", "section-opener", "feature",
     "destination-grid", "nightlife", "experiences", "travel-well", "airline-guide",
     "airline-profile", "onboard-guide", "airport-guide", "route-map",
-    "transfer-promise", "signature-collection", "back-cover"
+    "transfer-promise", "signature-collection", "back-cover",
+    "advertisement", "photo-essay", "interview", "culinary", "itinerary", "spread-left", "spread-right"
   ]);
   const templates = new Set(templateIds);
   const fonts = new Set(["Montserrat", "Inter", "Playfair Display", "Cormorant Garamond", "Georgia", "Arial"]);
@@ -2887,15 +2929,16 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   function renderPage(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    const overlay = ["cover", "section-opener", "nightlife", "back-cover"].includes(template);
+    const overlay = ["cover", "section-opener", "nightlife", "back-cover", "advertisement", "spread-left", "spread-right"].includes(template);
     const hero = media(page.imageUrl, page, "voyp-hero", page.imageAlt || "");
-    const flow = `${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
+    const disclosure = template === "advertisement" ? '<p class="voyp-ad-disclosure" data-voy-content>Advertisement</p>' : "";
+    const flow = `${disclosure}${heading(page)}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${template === "cover" && present(issue.edition) ? `<p class="voyp-edition" data-voy-content>${esc(issue.edition)}</p>` : ""}`;
     return `<section class="voyp voyp-rendered voyp-${template}${overlay ? " voyp-overlay" : ""}" data-voy-template="${esc(template)}" ${vars(page)}><div class="voyp-frame">${hero}<div class="voyp-flow">${flow}</div></div>${footer(page)}</section>`;
   }
   function renderArticle(input = {}, issueInput = {}) {
     const page = object(input), issue = object(issueInput);
     const template = templates.has(page.template) ? page.template : "feature";
-    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
+    return `<article class="voy-article" data-voy-template="${esc(template)}" ${vars(page)}>${present(issue.edition) ? `<p class="voyp-edition">${esc(issue.edition)}</p>` : ""}${template === "advertisement" ? '<p class="voyp-ad-disclosure">Advertisement</p>' : ""}${heading(page)}${media(page.imageUrl, page, "voyp-article-image", page.imageAlt || "")}${copy(page.body)}${blocksMarkup(page)}${pageEnd(page)}${footer(page)}</article>`;
   }
   function pageText(input = {}) {
     const page = object(input);
@@ -2926,6 +2969,32 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
     if (!present(page.body) && !parseBlocks(page.blocks).length && !present(page.deck)) warnings.push("This page has no authored text beyond its heading.");
     return { valid: errors.length === 0, errors, warnings };
   }
+  // A spread uses two individually addressable pages. An even-numbered left
+  // page and its following odd-numbered right page share a panoramic hero.
+  function validateSpread(input, issuePages = []) {
+    const page = object(input);
+    if (!["spread-left", "spread-right"].includes(page.template)) return null;
+    const invalid = message => ({ valid: false, message, pages: [] });
+    const number = Number(page.pageNo);
+    const leftNo = page.template === "spread-left" ? number : number - 1;
+    if (!Number.isInteger(leftNo) || leftNo < 2 || leftNo % 2 !== 0 || leftNo + 1 > 500) {
+      return invalid("A spread starts on an even-numbered left page (2, 4, 6…) and continues on the following odd page.");
+    }
+    const peers = (Array.isArray(issuePages) ? issuePages : []).filter(row => row && row.issueId === page.issueId && row.pageId !== page.pageId);
+    const rows = [...peers, page];
+    const left = rows.filter(row => Number(row.pageNo) === leftNo);
+    const right = rows.filter(row => Number(row.pageNo) === leftNo + 1);
+    if (left.length !== 1 || right.length !== 1 || left[0].template !== "spread-left" || right[0].template !== "spread-right") {
+      return invalid("Add the matching Spread — Left and Spread — Right pages, with consecutive unique page numbers.");
+    }
+    const hero = imageUrl(left[0].imageUrl), other = imageUrl(right[0].imageUrl);
+    const position = value => /^[a-z0-9.% -]{1,60}$/i.test(text(value).trim()) ? text(value).trim().toLowerCase() : "center center";
+    if (!hero || hero !== other || (left[0].imageFit || "cover") !== "cover" || (right[0].imageFit || "cover") !== "cover" ||
+        position(left[0].imagePosition) !== position(right[0].imagePosition)) {
+      return invalid("Use the same HTTPS panoramic hero image, cover fit and image position on both facing pages.");
+    }
+    return { valid: true, message: "Facing pages match. The preview joins their panoramic image; each page keeps its own text.", pages: [left[0], right[0]] };
+  }
   function measureOverflow(container) {
     const page = container?.matches?.(".voyp-rendered") ? container : container?.querySelector?.(".voyp-rendered");
     if (!page) return null;
@@ -2939,7 +3008,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
       return rect.width > 0 && rect.height > 0 && (rect.top < box.top - 1 || rect.bottom > bottom + 1 || rect.left < box.left - 1 || rect.right > box.right + 1);
     });
   }
-  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, measureOverflow, templateIds });
+  global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, validateSpread, measureOverflow, templateIds });
 })(window);
 </script>
 <script>
@@ -3029,7 +3098,14 @@ const templates=[
   {id:"route-map",title:"Route Map",sub:"Route directory and connection map",cls:"spread"},
   {id:"transfer-promise",title:"Transfer Promise",sub:"SKANDI transfer safety and service standards",cls:"feature"},
   {id:"signature-collection",title:"Signature Collection",sub:"Curated hotel and partner collection",cls:"feature"},
-  {id:"back-cover",title:"Back Cover",sub:"Closing campaign and call to action",cls:"ad"}
+  {id:"back-cover",title:"Back Cover",sub:"Closing campaign and call to action",cls:"ad"},
+  {id:"advertisement",title:"Full-page Advertisement",sub:"Labeled advertising creative and advertiser link",cls:"ad"},
+  {id:"photo-essay",title:"Photo Essay",sub:"Image-led story with captions and credits",cls:"feature"},
+  {id:"interview",title:"Interview",sub:"Portrait and question-and-answer blocks",cls:"feature"},
+  {id:"culinary",title:"Food & Lifestyle",sub:"Local food, design and lifestyle features",cls:"feature"},
+  {id:"itinerary",title:"Itinerary",sub:"Ordered day-by-day or stop-by-stop guide",cls:"spread"},
+  {id:"spread-left",title:"Spread — Left",sub:"Even page; use the same panoramic hero as the following right page",cls:"spread"},
+  {id:"spread-right",title:"Spread — Right",sub:"Odd page; use the same panoramic hero as the preceding left page",cls:"spread"}
 ];
 const templateCopy={
   cover:["The Blue Issue","Dream deeper. Travel further.","Aegean light, Nordic calm and the journeys worth taking now."],
@@ -3049,7 +3125,14 @@ const templateCopy={
   "route-map":["Across the Atlantic, Into the Aegean","Routes featured in this issue","New York to Copenhagen and Athens, with onward island connections."],
   "transfer-promise":["Always With SKANDI","The SKANDI Transfer Promise","Safety, comfort and care continue after the flight, whether the journey is operated by SKANDI or a contracted transfer partner."],
   "signature-collection":["The SKANDI Signature Collection","Places we would choose ourselves","Hotels, airlines and partners selected for character, quality and care."],
-  "back-cover":["Your next story starts here.","Explore the journey with SKANDI","Signature Travels, Unforgettable Moments."]
+  "back-cover":["Your next story starts here.","Explore the journey with SKANDI","Signature Travels, Unforgettable Moments."],
+  advertisement:["Full-page Advertisement","",""],
+  "photo-essay":["Photo Essay","",""],
+  interview:["Interview","",""],
+  culinary:["Food & Lifestyle","",""],
+  itinerary:["Itinerary","",""],
+  "spread-left":["Spread — Left","",""],
+  "spread-right":["Spread — Right","",""]
 };
 
 const BLOCK_SCHEMAS={
@@ -3065,7 +3148,12 @@ const BLOCK_SCHEMAS={
   "airport-guide":[["code","IATA code","text"],["title","Airport name","text"],["location","Location","text"],["logoUrl","Airport logo asset","text"],["meta","Role label","text"],["role","Role","textarea"],["plan","Plan for","textarea"],["note","VOY note","textarea"]],
   "route-map":[["title","Route","text"],["subtitle","Description","text"],["meta","Type","text"]],
   "transfer-promise":[["title","Promise / standard","text"],["subtitle","Short label","text"],["body","Description","textarea"]],
-  "signature-collection":[["title","Partner / stay","text"],["subtitle","Location / category","text"],["imageUrl","Image asset","text"],["meta","Collection label","text"]]
+  "signature-collection":[["title","Partner / stay","text"],["subtitle","Location / category","text"],["imageUrl","Image asset","text"],["meta","Collection label","text"]],
+  advertisement:[["title","Advertiser / creative heading","text"],["subtitle","Advertiser copy","textarea"],["body","Terms or additional copy","textarea"],["logoUrl","Approved logo asset","text"],["cta","Advertiser action label","text"],["href","Advertiser URL","text"]],
+  "photo-essay":[["title","Image title","text"],["imageUrl","Photo asset","text"],["imageAlt","Alternative text","text"],["caption","Caption","textarea"],["imageCredit","Photographer / credit","text"],["body","Story text","textarea"]],
+  interview:[["title","Question","text"],["meta","Speaker / role","text"],["body","Answer","textarea"],["imageUrl","Optional portrait asset","text"],["imageCredit","Portrait credit","text"]],
+  culinary:[["title","Place / dish / subject","text"],["meta","Location / category","text"],["imageUrl","Image asset","text"],["subtitle","Introduction","textarea"],["body","Editorial copy","textarea"],["tip","VOY tip","textarea"],["imageCredit","Image credit","text"]],
+  itinerary:[["meta","Day / time / stop label","text"],["title","Stop title","text"],["location","Location","text"],["body","Suggested activity","textarea"],["gettingThere","Getting there","textarea"],["tip","VOY tip","textarea"],["imageUrl","Image asset","text"]]
 };
 function defaultBlocksForTemplate(template){
   const d={
@@ -3147,8 +3235,9 @@ function collectVisualBlocks(){
 
 function makeTemplatePage(template,index,issueId){
   const copy=templateCopy[template.id]||[template.title,template.sub,"Start writing here."];
-  const dark=["cover","section-opener","nightlife","back-cover"].includes(template.id);
-  return {pageId:uid("PAGE"),issueId,pageNo:index+1,template:template.id,status:"DRAFT",category:"VOY Magazine",kicker:"VOY by SKANDI",title:copy[0],deck:copy[1],body:copy[2],imageUrl:"",secondaryImageUrl:"",imageCredit:"",imageFit:"cover",imagePosition:"center center",destination:"",ctaLabel:template.id==="back-cover"?"Explore SKANDI":"Explore more",ctaPath:"/",backgroundColor:dark?"#07162c":"#ffffff",textColor:dark?"#ffffff":"#103154",accentColor:"#4dcad6",headingFont:"Montserrat",bodyFont:"Inter",footerText:"VOY by SKANDI · skanditravels.com",blocks:defaultBlocksForTemplate(template.id),seoNotes:"",updatedAt:new Date().toISOString()};
+  const dark=["cover","section-opener","nightlife","back-cover","advertisement","spread-left","spread-right"].includes(template.id);
+  const newEditorial=["advertisement","photo-essay","interview","culinary","itinerary","spread-left","spread-right"].includes(template.id);
+  return {pageId:uid("PAGE"),issueId,pageNo:index+1,template:template.id,status:"DRAFT",category:"VOY Magazine",kicker:newEditorial?"":"VOY by SKANDI",title:copy[0],deck:copy[1],body:copy[2],imageUrl:"",secondaryImageUrl:"",imageCredit:"",imageFit:"cover",imagePosition:"center center",destination:"",ctaLabel:newEditorial?"":template.id==="back-cover"?"Explore SKANDI":"Explore more",ctaPath:newEditorial?"":"/",backgroundColor:dark?"#07162c":"#ffffff",textColor:dark?"#ffffff":"#103154",accentColor:"#4dcad6",headingFont:"Montserrat",bodyFont:"Inter",footerText:"VOY by SKANDI · skanditravels.com",blocks:defaultBlocksForTemplate(template.id),seoNotes:"",updatedAt:new Date().toISOString()};
 }
 function init(){
   const legacy={management:"voy",production:"voy",contacts:"newsroom",reports:"review",tools:"review",nonadmin:"voy",chargebrite:"marketing",governance:"review",communications:"marketing",circulation:"review"};
@@ -3430,7 +3519,7 @@ function renderBuilder(){
   <div class="split wide">
     <div class="stack">
       <div class="panel scroll"><h3>Issue pages</h3>
-        <div class="row" style="margin-bottom:8px"><select id="builderIssueSelect">${state.issues.map(i=>`<option value="${esc(i.issueId||i._id)}" ${currentIssueId()===(i.issueId||i._id)?"selected":""}>${esc(i.edition||i.title||i.issueId)}</option>`).join("")}</select><button class="btn primary" data-action="new-page">Add page</button><button class="btn" data-action="add-standard-pages">Add all layout types</button><button class="btn ok" data-action="load-current-voy">Load Current VOY</button></div>
+        <div class="row" style="margin-bottom:8px"><select id="builderIssueSelect">${state.issues.map(i=>`<option value="${esc(i.issueId||i._id)}" ${currentIssueId()===(i.issueId||i._id)?"selected":""}>${esc(i.edition||i.title||i.issueId)}</option>`).join("")}</select><button class="btn primary" data-action="new-page">Add page</button><button class="btn" data-action="add-standard-pages">Add single-page layouts</button><button class="btn ok" data-action="load-current-voy">Load Current VOY</button></div>
         <div class="admin-table">${pages.length?pages.map(pageRow).join(""):`<div class="empty">No pages in this issue yet.</div>`}</div>
       </div>
       <div class="panel scroll"><h3>Layout templates</h3><div class="template-grid">${templates.map(t=>templateCard(t,activeTemplate)).join("")}</div></div>
@@ -3446,6 +3535,7 @@ function renderBuilder(){
         <div class="row" style="margin-bottom:8px"><button class="btn" data-action="toggle-bleed">Bleed / safety</button><button class="btn primary" data-action="print-page">Print page layout</button><button class="btn" data-action="print-page-text">Print full-text review</button></div>
         <p id="voyPreviewStatus" class="voy-preview-status" role="status" hidden></p>
         <div class="mag-preview-wrap" id="voyPagePreview">${magPreview(p)}</div>
+        <details class="voy-preview-spread" id="voySpreadPreviewDetails" hidden><summary>Preview facing pages</summary><p id="voySpreadStatus" class="help" role="status"></p><div class="mag-preview-wrap voy-spread-preview-pair" id="voySpreadPreview"></div></details>
         <details class="voy-preview-article"><summary>Read full text</summary><div id="voyArticlePreviewContent">${window.SKANDI_VOY_RENDERER?.renderArticle(p,issue||{})||""}</div></details>
       </div>
     </div>
@@ -3523,7 +3613,10 @@ function refreshVoyPreview(){
   host.innerHTML=magPreview(page);
   if(article)article.innerHTML=renderer.renderArticle(page,currentIssue()||{});
   const validation=renderer.validatePage(page);
-  statusEl.dataset.validation=JSON.stringify([...validation.errors,...validation.warnings]);
+  const spread=renderer.validateSpread(page,issuePages());
+  const details=$("voySpreadPreviewDetails"),pair=$("voySpreadPreview"),spreadStatus=$("voySpreadStatus");
+  if(details&&pair&&spreadStatus){details.hidden=!spread;spreadStatus.textContent=spread?.message||"";pair.hidden=!spread?.valid;pair.innerHTML=spread?.valid?spread.pages.map(item=>magPreview(item)).join(""):"";}
+  statusEl.dataset.validation=JSON.stringify([...validation.errors,...validation.warnings,...(spread&&!spread.valid?[spread.message]:[])]);
   for(const image of host.querySelectorAll("img"))image.addEventListener("load",measureVoyPreview,{once:true});
   if(voyPreviewObserver)voyPreviewObserver.disconnect();
   if(typeof ResizeObserver==="function"){voyPreviewObserver=new ResizeObserver(measureVoyPreview);voyPreviewObserver.observe(host)}
@@ -3650,6 +3743,7 @@ function printQaData(){
     if(p.imageUrl&&!p.imageCredit)warnings.push("Missing image credit");
     if(String(p.body||"").length<180&&!["cover","ad"].includes(String(p.template||"")))warnings.push("Body may be too short for print");
     if(!p.status||String(p.status).toUpperCase()==="DRAFT")warnings.push("Not approved");
+    const spread=window.SKANDI_VOY_RENDERER?.validateSpread(p,r.pages);if(spread&&!spread.valid)warnings.push(spread.message);
     return {pageId:p.pageId||p._id,pageNo:p.pageNo,title:p.title,template:p.template,status:p.status||"DRAFT",warnings};
   });
   return {issueId:currentIssueId(),generatedAt:new Date().toISOString(),readinessScore:r.score,pageWarnings:r.pageWarnings,assetWarnings:r.assetWarnings,articleDrafts:r.articleDrafts,pages};
@@ -3953,7 +4047,7 @@ function handleAction(action){
   }
   if(action==="add-standard-pages"){
     if(!currentIssueId()){toast("Create or select an issue first.","bad");return}
-    const existing=new Set(issuePages().map(p=>p.template));const additions=templates.filter(t=>!existing.has(t.id)).map((t,i)=>makeTemplatePage(t,issuePages().length+i,currentIssueId()));
+    const existing=new Set(issuePages().map(p=>p.template));const additions=templates.filter(t=>!existing.has(t.id)&&!["spread-left","spread-right"].includes(t.id)).map((t,i)=>makeTemplatePage(t,issuePages().length+i,currentIssueId()));
     if(!additions.length){toast("All layout types are already in this issue.");return}
     state.pages.push(...additions);post("VOY_ADMIN_SAVE_PAGES",{issueId:currentIssueId(),pages:additions});state.selectedPageId=additions[0].pageId;toast(`Added ${additions.length} missing page layouts.`,"ok");renderAll();return;
   }
