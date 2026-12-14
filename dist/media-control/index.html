@@ -1570,6 +1570,9 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 
 /* Historical recovery notice: separate from the immutable snapshot. */
 .voy-recovery-notice{border:1px solid #c3d3e3;background:#f5f8fc;padding:12px;margin:12px 0;overflow-wrap:anywhere}.voy-recovery-notice p{margin:6px 0}.voy-recovery-notice .row{margin-top:8px;flex-wrap:wrap}
+
+/* Local, internal VOY source worksheet */
+.voy-localization{grid-column:1/-1;min-width:0}.voy-localization .row{flex-wrap:wrap;gap:8px;margin:8px 0}.voy-localization textarea{width:100%;min-width:0;font:13px/1.5 ui-monospace,monospace;resize:vertical}.voy-localization .help{overflow-wrap:anywhere}
 </style>
 
 <style id="voy-template-studio-integration">
@@ -3967,6 +3970,80 @@ function makeQualityReport(kind){
   }
   renderQualityLab();
 }
+// Translation preparation is a local source worksheet, not a second
+// edition registry or a claim of automatic translation. The locale subset
+// is the requested EN/SV/NO/DA/FI scope of the current site's language list.
+const VOY_WORKSHEET_LANGUAGES=[["EN","English"],["SV","Swedish"],["NO","Norwegian"],["DA","Danish"],["FI","Finnish"]];
+const VOY_WORKSHEET_PAGE_FIELDS=["category","kicker","title","deck","body","destination","ctaLabel","footerText"];
+const VOY_WORKSHEET_BLOCK_FIELDS=["title","subtitle","body","meta","kicker","stay","do","eat","gettingThere","seat","baggage","food","wifi","airport","loyalty","tip","booking","location","role","plan","note","label","caption","alt","imageAlt","cta","ctaLabel"];
+let localizationDraft={source:"",target:"",worksheet:null,message:""};
+function localizationBlocked(){
+  return !state.voyLoaded||!currentIssueId()||!issuePages().length||currentIssue()?.publishStatus==="ARCHIVED"||
+    builderDraft||dirtyPanels.has("builder")||dirtyPanels.has("issues")||Boolean(publishJob)||
+    [...pendingActions.values()].some(item=>/VOY_ADMIN_SAVE_(PAGE|ISSUE)/.test(item.type));
+}
+function buildVoyLocalizationWorksheet(){
+  if(localizationBlocked())throw new Error("Select a saved, non-archived issue and finish or discard pending edits first.");
+  const {source,target}=localizationDraft,allowed=VOY_WORKSHEET_LANGUAGES.map(row=>row[0]);
+  if(!allowed.includes(source)||!allowed.includes(target)||source===target)throw new Error("Select two different source and target languages.");
+  const issue=currentIssue(),issueId=currentIssueId(),pages=issuePages();
+  if(pages.length>500||new Set(pages.map(page=>page.pageId||page._id)).size!==pages.length||
+    pages.some((page,index)=>Number(page.pageNo)!==index+1||!(page.pageId||page._id)))throw new Error("Fix missing, duplicate or nonconsecutive page records before export.");
+  const units=[];
+  function add(path,value,context){
+    if(typeof value==="string"&&value.trim())units.push({path,...context,sourceText:value,translation:"",reviewStatus:"PENDING"});
+  }
+  for(const field of ["title","edition","summary"])add("issue."+field,issue[field],{field});
+  for(const field of ["categories","destinations"]){
+    if(Array.isArray(issue[field]))issue[field].forEach((value,index)=>add("issue."+field+"["+index+"]",value,{field,index}));
+  }
+  for(const page of pages){
+    const pageId=page.pageId||page._id,context={pageId,pageNo:Number(page.pageNo),template:page.template,revision:page.revision??null,updatedAt:page.updatedAt??null};
+    for(const field of VOY_WORKSHEET_PAGE_FIELDS)add("page."+pageId+"."+field,page[field],{...context,field});
+    let blocks=page.blocks;
+    if(typeof blocks==="string"){try{blocks=JSON.parse(blocks)}catch(_){throw new Error("Fix structured items on page "+page.pageNo+".")}}
+    if(!Array.isArray(blocks)||blocks.length>100||blocks.some(block=>!block||typeof block!=="object"||Array.isArray(block)))throw new Error("Fix structured items on page "+page.pageNo+".");
+    blocks.forEach((block,index)=>{for(const field of VOY_WORKSHEET_BLOCK_FIELDS)add("page."+pageId+".blocks["+index+"]."+field,block[field],{...context,blockIndex:index,field})});
+  }
+  if(!units.length)throw new Error("No authored text is available for localization.");
+  const worksheet={format:"SKANDI_VOY_LOCALIZATION_SOURCE_V1",status:"TRANSLATION_PENDING",issueId,issueRevision:issue.revision??null,issueUpdatedAt:issue.updatedAt??null,sourceLanguage:source,targetLanguage:target,pageCount:pages.length,
+    instructions:"Internal editorial worksheet. Translate authored customer-facing text only. Preserve SKANDI terminology, proper names, factual meaning, amounts, references and links. Verify market-specific claims, rights and layout. Empty target text is not a translation or approval. This file cannot publish or modify an issue.",
+    units};
+  if(JSON.stringify(worksheet).length>4000000)throw new Error("Worksheet exceeds the 4 MB review limit. Prepare this issue in smaller editorial batches.");
+  return worksheet;
+}
+function prepareVoyLocalization(){
+  try{
+    const worksheet=buildVoyLocalizationWorksheet();
+    localizationDraft={...localizationDraft,worksheet,message:worksheet.units.length+" source text units prepared. Translation and review are still pending."};
+  }catch(error){localizationDraft={...localizationDraft,worksheet:null,message:error.message||"Unable to prepare the source worksheet."}}
+  renderQualityLab();
+}
+function currentLocalizationWorksheet(){
+  if(!localizationDraft.worksheet)return null;
+  try{
+    const fresh=buildVoyLocalizationWorksheet();
+    if(JSON.stringify(fresh)===JSON.stringify(localizationDraft.worksheet))return fresh;
+  }catch(_){}
+  localizationDraft={...localizationDraft,worksheet:null,message:"The selected source or saved content changed. Prepare a new worksheet."};
+  return null;
+}
+function downloadVoyLocalization(){
+  const worksheet=currentLocalizationWorksheet();
+  if(!worksheet){renderQualityLab();return}
+  let url;
+  try{
+    url=URL.createObjectURL(new Blob([JSON.stringify(worksheet,null,2)],{type:"application/json"}));
+    const anchor=document.createElement("a");anchor.href=url;anchor.download="voy-"+worksheet.issueId.replace(/[^A-Za-z0-9._-]/g,"-")+"-"+worksheet.sourceLanguage+"-"+worksheet.targetLanguage+"-source.json";
+    document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+    localizationDraft.message="Download requested. Confirm the file was saved by your browser.";
+  }catch(_){if(url)URL.revokeObjectURL(url);localizationDraft.message="Download unavailable. Copy the worksheet text instead."}
+  renderQualityLab();
+}
+function renderVoyLocalization(){
+  const worksheet=currentLocalizationWorksheet(),options=selected=>'<option value="">Choose language</option>'+VOY_WORKSHEET_LANGUAGES.map(([code,label])=>option(code,label+" ("+code+")",selected)).join("");
+  return `<div class="voy-tool-card voy-localization"><b>Localization worksheet</b><p class="help">Prepare source text for ${esc(currentIssue()?.title||"a saved issue")}. No automatic translation or language edition is created.</p><div class="admin-grid"><div class="field"><label class="label" for="voyLocaleSource">Source language</label><select id="voyLocaleSource">${options(localizationDraft.source)}</select></div><div class="field"><label class="label" for="voyLocaleTarget">Target language</label><select id="voyLocaleTarget">${options(localizationDraft.target)}</select></div></div><div class="row"><button class="btn primary" data-action="translate-package" ${localizationBlocked()||!localizationDraft.source||!localizationDraft.target||localizationDraft.source===localizationDraft.target?"disabled":""}>Prepare source worksheet</button><button class="btn" type="button" disabled>Automatic translation unavailable</button></div><p id="voyLocalizationStatus" class="help" role="status">${esc(localizationDraft.message)}</p>${worksheet?`<div class="row"><button class="btn" data-action="download-localization">Download JSON</button><button class="btn" data-action="select-localization">Select worksheet text</button></div><label class="label" for="voyLocalizationJson">Source worksheet (internal)</label><textarea id="voyLocalizationJson" rows="8" readonly spellcheck="false">${esc(JSON.stringify(worksheet,null,2))}</textarea>`:""}</div>`;
+}
 function renderQualityLab(){
   const r=readinessStats(),qr=state.qualityResult||{},hasIssue=Boolean(r.issue&&r.pages.length);
   $("panel-quality").innerHTML=`
@@ -3979,7 +4056,7 @@ function renderQualityLab(){
    <div class="voy-tool-card"><b>Asset information</b><div class="help">Review available source, credit and license fields.</div><button class="btn" data-action="audit-asset-licenses">Review asset information</button></div>
    <div class="voy-tool-card"><b>Issue production QA</b><div class="help">Check page order, approvals, structured content, links and facing-page pairs.</div><button class="btn primary" data-panel="printqa">Open issue QA</button></div>
    <div class="voy-tool-card"><b>Editorial checklist</b><div class="help">Review the loaded page and article information together.</div><button class="btn" data-action="run-quality-lab">Run checklist</button></div>
-   <div class="voy-tool-card"><b>Translation</b><div class="help">Translation requires a configured translation service.</div><button class="btn" type="button" disabled>Unavailable</button></div>
+   ${renderVoyLocalization()}
   </div></div><div class="panel scroll"><h3>Results</h3>${qr.summary?`<div class="mc-quality-result"><b>${esc(qr.summary)}</b><p>${esc(qr.note||"")}</p><ul>${(qr.findings||[]).map(item=>`<li>${esc(item)}</li>`).join("")}</ul></div>`:'<div class="empty">Choose a check to see its results here.</div>'}</div></div>`;
 }
 function renderBrandKit(){
@@ -4401,7 +4478,9 @@ function handleAction(action){
   if(action==="copy-chief-review"){makeQualityReport("copy");return}
   if(action==="fact-check-claims"){makeQualityReport("facts");return}
   if(action==="accessibility-seo-check"){makeQualityReport("accessibility");return}
-  if(action==="translate-package"){post("VOY_TRANSLATION_PACKAGE_REQUEST",{issue:currentIssue(),pages:issuePages(),languages:arr($("qualityLangs")?.value||"sv,no,da,fi,de"),brandKit:state.brandKit});toast("Translation package requested.");return}
+  if(action==="translate-package"){prepareVoyLocalization();return}
+  if(action==="download-localization"){downloadVoyLocalization();return}
+  if(action==="select-localization"){$("voyLocalizationJson")?.focus();$("voyLocalizationJson")?.select();return}
   if(action==="save-brand-kit"){state.brandKit=collectBrandKit();post("VOY_BRAND_KIT_SAVE",{brandKit:state.brandKit});toast("Brand kit saved locally and sent to backend.","ok");refreshAfterSave("save-brand-kit");renderAll();return}
   if(action==="run-brand-guard"){const kit=document.getElementById("brandName")?collectBrandKit():state.brandKit;post("VOY_BRAND_GUARD_REQUEST",{brandKit:kit,issue:currentIssue(),pages:issuePages(),articles:state.articles.filter(a=>String(a.issueId||a.issueRef||"")===String(currentIssueId()))});toast("Brand guard requested.");return}
   if(action==="run-print-qa"){renderPrintQa();return}
@@ -4468,6 +4547,7 @@ document.addEventListener("change",event=>{
 function markEditorDirty(event){const field=event.target;if(!field?.matches?.("input,textarea,select,[contenteditable=true]")||selectionIds.has(field.id))return;const panel=field.closest(".panel-view");if(!panel||!editablePanels.has(panel.id.replace(/^panel-/,""))||field.type==="search"||/query|search|filter/i.test(field.id||""))return;const id=panel.id.replace(/^panel-/,"");dirtyPanels.add(id);editVersions.set(id,(editVersions.get(id)||0)+1)}
 document.addEventListener("input",markEditorDirty,true);document.addEventListener("change",markEditorDirty,true);
 document.addEventListener("change",event=>{
+  if(["voyLocaleSource","voyLocaleTarget"].includes(event.target.id)){localizationDraft={...localizationDraft,[event.target.id==="voyLocaleSource"?"source":"target"]:event.target.value,worksheet:null,message:""};renderQualityLab();return}
   if(event.target.matches("[data-review-paper]")){reviewPaper=event.target.value==="letter"?"letter":"a4";document.querySelectorAll("[data-review-paper]").forEach(select=>select.value=reviewPaper);return}
   if(event.target.id==="revisionIssueFilter"){invalidateRevisionHistory("");publicationHistory.issueId=event.target.value;renderPublicationHistory();return}
   if(event.target.id==="revisionPageFilter"){publicationHistory.pageNo=Number(event.target.value);renderPublicationHistory();return}
@@ -4768,7 +4848,7 @@ window.addEventListener("message",e=>{
   if(m.type==="VOY_BRAND_GUARD_RESULT"){state.brandGuardResult=p.result||p;status("Brand guard result received.","ok");setPanel("brandkit");return}
   if(m.type==="VOY_PRINT_QA_RESULT"){if(state.activePanel==="printqa")renderPrintQa();return}
   if(m.type==="VOY_DISTRIBUTION_KIT_RESULT"){state.distributionKit=p.result||p;status("Distribution kit received.","ok");setPanel("distribution");return}
-  if(m.type==="VOY_TRANSLATION_PACKAGE_RESULT"){state.translationResult=p.result||p;status("Translation package received.","ok");setPanel("quality");return}
+  if(m.type==="VOY_TRANSLATION_PACKAGE_RESULT")return; // Legacy echo is not a translation or export.
   if(m.type==="VOY_MEDIA_ENHANCE_RESULT"){state.assets=p.assets||state.assets;status("Media enhancement result received.","ok");setPanel("assets");return}
 });
 init();
