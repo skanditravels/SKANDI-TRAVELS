@@ -1880,7 +1880,11 @@ export async function saveRecruitingPositionCore(input = {}) {
   const session = await requireRecruiting({ manage: true });
   const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
   const id = text(input.id, 80);
-  const positionId = text(input.positionId, 120) || generateBusinessKey("JOB");
+  const previous=id?firstRow(await select("career_positions",{id:`eq.${id}`,limit:1})):null;
+  if(id&&!previous)throw new SkandiError("RECRUITING_POSITION_NOT_FOUND","Position not found.");
+  const positionId=previous?.position_id||text(input.positionId,120)||generateBusinessKey("JOB");
+  const status=upper(input.status||input.payload?.status||previous?.payload?.status||(previous?.active?"PUBLISHED":"DRAFT"),40);
+  if(!["DRAFT","PUBLISHED","CLOSED","HIDDEN","SUSPENDED","ARCHIVED"].includes(status))throw new SkandiError("RECRUITING_POSITION_STATUS_INVALID","Choose a valid posting status.");
   const title = text(input.title, 180);
   if (!title) throw new SkandiError("RECRUITING_POSITION_TITLE_REQUIRED", "Position title is required.");
   const body = {
@@ -1891,8 +1895,8 @@ export async function saveRecruitingPositionCore(input = {}) {
     employment_type: text(input.employmentType, 80) || null,
     salary_range: text(input.salaryRange, 120) || null,
     description: text(input.description, 5000) || null,
-    active: input.active !== false && upper(input.status || "PUBLISHED", 40) !== "ARCHIVED",
-    payload: input.payload && typeof input.payload === "object" ? input.payload : {},
+    active: input.active !== false && status==="PUBLISHED",
+    payload:{...portalObject(previous?.payload),...portalObject(input.payload),status},
     updated_at: new Date().toISOString()
   };
   const saved = id
@@ -2322,14 +2326,17 @@ export async function createRecruitingDocumentPacketCore({ candidateId = "", ema
   const session = await requireRecruiting({ manage: true });
   const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
   const candidate = text(candidateId, 120);
-  if (!candidate) throw new SkandiError("RECRUITING_CANDIDATE_REQUIRED", "Candidate is required.");
-  let targetEmail = text(email, 320);
-  if (!targetEmail) {
-    const applicant = firstRow(await select("career_applicant_accounts", { select: "email", or: `(id.eq.${candidate},applicant_id.eq.${candidate})`, limit: 1 }));
-    targetEmail = text(applicant?.email, 320);
-  }
+  if (!/^[A-Za-z0-9_-]+$/.test(candidate)) throw new SkandiError("RECRUITING_CANDIDATE_REQUIRED", "Candidate is required.");
+  const applicant=firstRow(await select("career_applicant_accounts",{select:"id,applicant_id,email",...(UUID.test(candidate)?{id:`eq.${candidate}`}:{applicant_id:`eq.${candidate}`}),limit:1}));
+  if(!applicant)throw new SkandiError("RECRUITING_CANDIDATE_NOT_FOUND","Candidate not found.");
+  const targetEmail=normalizeCorporateEmail(applicant.email);
+  if(email&&normalizeCorporateEmail(email)!==targetEmail)throw new SkandiError("RECRUITING_PACKET_EMAIL_MISMATCH","Use the candidate's verified email.");
+  const refs=[applicant.id,applicant.applicant_id].filter(value=>/^[A-Za-z0-9_-]+$/.test(String(value||"")));
+  const docs=await selectAllPaged("career_documents",{select:"document_id,payload",candidate_id:`in.(${refs.join(",")})`,order:"id.asc"});
+  const documentIds=docs.filter(doc=>doc.payload?.applicantVisible===true).map(doc=>doc.document_id).filter(Boolean);
+  if(!documentIds.length)throw new SkandiError("RECRUITING_PACKET_DOCUMENTS_REQUIRED","No applicant-visible documents are assigned. Review the documents before creating a packet.");
   const packetId = generateBusinessKey("PACKET");
-  const saved = firstRow(await restRequest({ table: "career_document_packets", method: "POST", body: { packet_id: packetId, candidate_id: candidate, email: targetEmail || null, status: "CREATED", resend_count: 0, created_by_agent_user_id: actorId, payload: {}, updated_at: new Date().toISOString() } }));
+  const saved = firstRow(await restRequest({ table: "career_document_packets", method: "POST", body: { packet_id: packetId, candidate_id: applicant.id, email: targetEmail, status: "CREATED", resend_count: 0, created_by_agent_user_id: actorId, payload: {documentIds}, updated_at: new Date().toISOString() } }));
   await recruitingAudit(actorId, "DOCUMENT_PACKET_CREATED", "packet", packetId, { candidateId: candidate });
   return { ok: true, packet: saved };
 }
@@ -2342,7 +2349,7 @@ export async function resendRecruitingDocumentPacketCore({ packetId = "" } = {})
   if (!existing) throw new SkandiError("RECRUITING_PACKET_NOT_FOUND", "Document packet not found.");
   const saved = firstRow(await restRequest({ table: "career_document_packets", method: "PATCH", query: { id: `eq.${existing.id}` }, body: { status: "PENDING_SEND", resend_count: Number(existing.resend_count || 0) + 1, updated_at: new Date().toISOString() } }));
   await recruitingAudit(actorId, "DOCUMENT_PACKET_RESEND_QUEUED", "packet", existing.packet_id || id, {});
-  return { ok: true, packet: saved, message: "Packet was queued for the configured external dispatcher." };
+  return { ok: true, packet: saved, message: "Packet resend recorded. External email delivery is not configured in this runtime." };
 }
 
 export async function publishRecruitingPositionCore({ item = {} } = {}) {
