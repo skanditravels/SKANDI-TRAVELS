@@ -58,6 +58,14 @@ See `docs/releases/voy-reader-2026-12-14.md` for complete runtime paths, install
 
 Continues the initial editorial cleanup merged in PR #254 and the image/CTA work on `fix/voy-reader-layout`. Supersedes the incomplete earlier assumption that adding a body slot alone proved full content preservation. Shared rendering and targeted tests now cover body-plus-block combinations, preview/print parity, reader lifecycle, readable text, public routes and published snapshot isolation. Active inline code/styles were consolidated into the source triplet and shared companions. No template IDs, database schema, permissions, provider client or receiver were replaced.
 
+### 2026-12-14 — editorial discovery, thumbnails and reading position (Phase 3 increment 1)
+
+Featured issue and story links derive only from the public bootstrap and its structured pages. The reader offers a chapter selector based on authored cover/contents/section openers and explicit in-issue contents links; unlinked display numbers are not inferred. Structured thumbnails use authored hero or secondary imagery plus the page title; they are image-led navigation previews, not exact page facsimiles. PDF thumbnails retain the actual rendered page image. Missing/broken imagery has a title-only fallback.
+
+Reading position is stored only in browser-local storage after page navigation, keyed by public issue ID and publication revision (12 issues, 90-day expiry). No account identifier, editorial text, or tracking request is added. Storage denial is nonfatal. A new publication revision does not restore the old position. Explicit page links take precedence; Start from cover clears that issue's position. The initial bootstrap does not overwrite a saved position. This is a browser preference, not synchronized member history.
+
+Source-only frontend increment: existing controller, snapshot API, shared renderer, receiver and database remain unchanged. Real-browser and live acceptance are separate from the regression suite. Merge may update installed receivers via generated main output; obtain applicable release approval.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)
