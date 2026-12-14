@@ -336,3 +336,48 @@ test('placement report uses correlated requests, displays missing measurement ho
   assert.equal(d.querySelector('[data-action="load-ad-report"]').disabled,false);
   assert.deepEqual(errors,[]);
 });
+
+
+test('duplicate creates an isolated draft, preserves original approval and waits for confirmed save',async t=>{
+  const original={...fixture('feature'),status:'APPROVED'};
+  const {w,d,sent,errors}=editor(t,[original]);
+  const send=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  d.getElementById('pageBody').value='Copy from the editor';
+  d.getElementById('pageBody').dispatchEvent(new w.Event('input',{bubbles:true}));
+  d.querySelector('[data-action="copy-page"]').click();
+  assert.equal(d.getElementById('pageNo').value,'2');
+  assert.equal(d.getElementById('pageStatus').value,'DRAFT');
+  assert.equal(d.getElementById('pageBody').value,'Copy from the editor');
+  assert.equal(sent.filter(x=>x.type==='VOY_ADMIN_SAVE_PAGE').length,0);
+  assert.equal(d.querySelectorAll('#panel-builder [data-edit-page]').length,1);
+  const save=()=>d.querySelector('[data-action="save-page"]').click();
+  save();save();const messages=()=>sent.filter(x=>x.type==='VOY_ADMIN_SAVE_PAGE');assert.equal(messages().length,1);
+  const first=messages()[0].payload;assert.notEqual(first.page.pageId,original.pageId);assert.equal(first.page.status,'DRAFT');
+  send('VOY_ADMIN_BOOTSTRAP_RESULT',{issues:[{issueId:'test-issue',title:'Test issue'}],pages:[original],articles:[],assets:[]});
+  assert.equal(d.getElementById('pageBody').value,'Copy from the editor');
+  send('VOY_ADMIN_ERROR',{action:'VOY_ADMIN_SAVE_PAGE',requestId:first.requestId,message:'Synthetic failure'});
+  save();assert.equal(messages().length,2);const second=messages()[1].payload;assert.equal(second.page.pageId,first.page.pageId);
+  send('VOY_ADMIN_SAVED',{ok:true,requestId:second.requestId,page:second.page});
+  assert.equal(d.querySelectorAll('#panel-builder [data-edit-page]').length,2);
+  assert.match(d.getElementById('builderSaveNotice').textContent,/Page saved/);
+  d.querySelector('[data-edit-page="page-feature"]').click();
+  assert.equal(d.getElementById('pageStatus').value,'APPROVED');assert.equal(d.getElementById('pageBody').value,original.body);
+  assert.deepEqual(errors,[]);
+});
+test('reuse layout copies presentation only and draft discard never posts a delete',t=>{
+  const {d,sent,errors}=editor(t,[{...fixture('feature'),status:'PUBLISHED'}]);
+  d.querySelector('[data-action="reuse-page-layout"]').click();
+  assert.equal(d.getElementById('pageTemplate').value,'feature');assert.equal(d.getElementById('pageStatus').value,'DRAFT');
+  assert.equal(d.getElementById('pageBackgroundColor').value,'#07162c');assert.equal(d.getElementById('pageHeadingFont').value,'Playfair Display');
+  for(const id of ['pageDeck','pageBody','pageImageUrl','pageSecondaryImageUrl','pageImageCredit','pageCtaLabel','pageCtaPath','pageSeoNotes'])assert.equal(d.getElementById(id).value,'',id);
+  assert.equal(d.getElementById('pageBlocks').value,'[]');
+  d.querySelector('[data-action="delete-current-page"]').click();
+  assert.equal(sent.filter(x=>x.type==='VOY_ADMIN_DELETE_PAGE'||x.type==='VOY_ADMIN_SAVE_PAGE').length,0);
+  assert.equal(d.getElementById('pageTitle').value,'Authored title');assert.deepEqual(errors,[]);
+});
+test('a spread cannot be duplicated as an invalid isolated page',t=>{
+  const {d,sent,errors}=editor(t,[{...fixture('spread-left'),pageNo:2}]);
+  d.querySelector('[data-action="copy-page"]').click();
+  assert.match(d.querySelector('.mc-inline-error').textContent,/matched pair/);
+  assert.equal(sent.filter(x=>x.type==='VOY_ADMIN_SAVE_PAGE').length,0);assert.deepEqual(errors,[]);
+});
