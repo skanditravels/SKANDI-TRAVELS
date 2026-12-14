@@ -66,16 +66,26 @@ test('only authorized OPS writers can submit a vehicle; actor comes from the ses
   assert.equal(requests[0].body.p_data.actor,'SK-ADMIN');
 });
 
-test('document verification requires an attachment or an explicit review reference',async()=>{
+test('document verification requires ownership, an attachment or an explicit review reference',async()=>{
   const src=await readCore('orgStructure.js');
-  const node=parse(src,{ecmaVersion:'latest',sourceType:'module'}).body.map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n).find(n=>n?.id?.name==='verifyRecruitingDocumentCore');
-  const id='11111111-1111-4111-8111-111111111111';let changes=0,record={id,file_url:null,payload:{},updated_at:'2026-11-10T00:00:00Z'};
-  const ctx=vm.createContext({requireRecruiting:async()=>({profile:{id}}),text:(x,n)=>String(x??'').trim().slice(0,n),UUID:/^[0-9a-f-]{36}$/i,SkandiError:class extends Error{},select:async()=>[record],firstRow:x=>x[0],portalObject:x=>x||{},recruitingAudit:async()=>{},restRequest:async({body})=>{changes++;return [{...record,...body}]}});
-  vm.runInContext(src.slice(node.start,node.end)+';this.verify=verifyRecruitingDocumentCore',ctx);
-  await assert.rejects(ctx.verify({documentId:id}),/RECRUITING_DOCUMENT_EVIDENCE_REQUIRED/);
+  const declarations=parse(src,{ecmaVersion:'latest',sourceType:'module'}).body.map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n);
+  const sourceFor=name=>{const node=declarations.find(n=>n?.id?.name===name);assert(node,name);return src.slice(node.start,node.end);};
+  const id='11111111-1111-4111-8111-111111111111',candidateId='22222222-2222-4222-8222-222222222222',otherId='33333333-3333-4333-8333-333333333333';
+  let changes=0,record={id,candidate_id:candidateId,file_url:null,payload:{},updated_at:'2026-11-10T00:00:00Z'};
+  const ctx=vm.createContext({requireRecruiting:async()=>({profile:{id}}),text:(x,n)=>String(x??'').trim().slice(0,n),upper:(x,n)=>String(x??'').trim().slice(0,n).toUpperCase(),UUID:/^[0-9a-f-]{36}$/i,SkandiError:class extends Error{},select:async(table,query)=>table==='career_documents'?[record]:table==='career_applicant_accounts'?[{id:candidateId,applicant_id:'CAND-TEST'},{id:otherId,applicant_id:'CAND-OTHER'}].filter(row=>query.id==='eq.'+row.id||query.applicant_id==='eq.'+row.applicant_id):[],firstRow:x=>x[0],portalObject:x=>x||{},recruitingAudit:async()=>{},restRequest:async({body})=>{changes++;return [{...record,...body}]}});
+  vm.runInContext(sourceFor('recruitingFileCandidate')+'\n'+sourceFor('verifyRecruitingDocumentCore')+';this.verify=verifyRecruitingDocumentCore',ctx);
+  await assert.rejects(ctx.verify({documentId:id}),/RECRUITING_CANDIDATE_REQUIRED/);
+  await assert.rejects(ctx.verify({documentId:id,candidateId:otherId,evidenceReference:'Secure file ref'}),/RECRUITING_DOCUMENT_NOT_FOUND/);
+  await assert.rejects(ctx.verify({documentId:id,candidateId}),/RECRUITING_DOCUMENT_EVIDENCE_REQUIRED/);
   assert.equal(changes,0);
-  const out=await ctx.verify({documentId:id,evidenceReference:'Secure personnel file ref 53'});
+  record.payload={action:'UPLOAD'};record.verification_status='REQUESTED';
+  await assert.rejects(ctx.verify({documentId:id,candidateId,evidenceReference:'Secure file ref'}),/RECRUITING_UPLOAD_REQUIRED/);
+  assert.equal(changes,0);
+  record.payload={};record.verification_status='REQUESTED';
+  const out=await ctx.verify({documentId:id,candidateId:'CAND-TEST',evidenceReference:'Secure personnel file ref 53'});
   assert.equal(out.document.verification_status,'VERIFIED');assert.equal(out.document.payload.verificationEvidenceReference,'Secure personnel file ref 53');
+  record.payload={action:'UPLOAD'};record.verification_status='SUBMITTED';record.file_url='storage://skandi-private-assets/careers/requested/test.pdf';
+  assert.equal((await ctx.verify({documentId:id,candidateId})).document.verification_status,'VERIFIED');
 });
 
 test('deployment dates are validated against existing dates on partial updates',async()=>{
@@ -114,12 +124,14 @@ test('a task can be assigned only to the candidate’s linked employee, without 
   const node=parse(src,{ecmaVersion:'latest',sourceType:'module'}).body.map(n=>n.type==='ExportNamedDeclaration'?n.declaration:n).find(n=>n?.id?.name==='saveRecruitingOnboardingTaskCore');
   const candidateId='11111111-1111-4111-8111-111111111111',employeeId='22222222-2222-4222-8222-222222222222';
   let linked=false,saved=null;
-  const ctx=vm.createContext({requireRecruiting:async()=>({profile:{id:'33333333-3333-4333-8333-333333333333'}}),text:(x,n)=>String(x??'').trim().slice(0,n),upper:(x,n)=>String(x??'').trim().slice(0,n).toUpperCase(),UUID:/^[0-9a-f-]{36}$/i,firstRow:x=>x?.[0],portalObject:x=>x||{},generateBusinessKey:()=> 'ONB-TEST',COMPLETE_ONBOARDING_TASK:new Set(['COMPLETE','COMPLETED']),SkandiError:class extends Error{},recruitingAudit:async()=>{},select:async table=>table==='career_applicant_accounts'?[{id:candidateId,status:'HIRED',payload:{staffOnboarding:{agentUserId:employeeId}}}]:[],findAgent:async()=>linked?{id:employeeId,active:true,payload:{successFactors:{recruitingApplicantId:candidateId}}}:null,restRequest:async({body})=>{saved=body;return [{id:'task-1',...body}]}});
+  const ctx=vm.createContext({requireRecruiting:async()=>({profile:{id:'33333333-3333-4333-8333-333333333333'}}),text:(x,n)=>String(x??'').trim().slice(0,n),upper:(x,n)=>String(x??'').trim().slice(0,n).toUpperCase(),UUID:/^[0-9a-f-]{36}$/i,firstRow:x=>x?.[0],portalObject:x=>x||{},generateBusinessKey:()=> 'ONB-TEST',COMPLETE_ONBOARDING_TASK:new Set(['COMPLETE','COMPLETED','DONE']),CANCELED_ONBOARDING_TASK:new Set(['CANCELLED','CANCELED','ARCHIVED']),SkandiError:class extends Error{},recruitingAudit:async()=>{},select:async table=>table==='career_applicant_accounts'?[{id:candidateId,status:'HIRED',payload:{staffOnboarding:{agentUserId:employeeId}}}]:[],findAgent:async()=>linked?{id:employeeId,active:true,payload:{successFactors:{recruitingApplicantId:candidateId}}}:null,restRequest:async({body})=>{saved=body;return [{id:'task-1',...body}]}});
   vm.runInContext(src.slice(node.start,node.end)+';this.saveTask=saveRecruitingOnboardingTaskCore',ctx);
   await assert.rejects(ctx.saveTask({candidateId,taskName:'Induction',assignee:'EMPLOYEE'}),/RECRUITING_ONBOARDING_EMPLOYEE_NOT_LINKED/);
   assert.equal(saved,null);
   linked=true;
   await ctx.saveTask({candidateId,taskName:'Induction',assignee:'EMPLOYEE',notes:'Arrange uniform pickup'});
   assert.equal(saved.owner_agent_user_id,employeeId);assert.equal(saved.payload.notes,'Arrange uniform pickup');
+  assert.equal(saved.status,'OPEN');
+  await assert.rejects(ctx.saveTask({candidateId,taskName:'Induction',status:'INVALID'}),/HR_ONBOARDING_STATUS_INVALID/);
   assert.equal(saved.status,'OPEN');
 });
