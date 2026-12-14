@@ -74,6 +74,12 @@ The current database was inspected read-only on 2026-12-14: `voy_pages.template`
 
 Release dependency: the public/Media Control generated HTML and both Wix backend cores must be updated together before staff save or publish the new templates. Sync complete `src/backend/SKANDI_CORE/publicContent.js` and `src/backend/SKANDI_CORE/voyMagazine.js` from the reviewed release; preserve the previous VOY runtime installation order, existing facades, route registry and receivers. Do not use the new template IDs in production until the backend and compiled renderer are verified compatible.
 
+### 2026-12-14 — coordinated spreads and fullscreen (Phase 3 increment 3)
+
+Added `spread-left` and `spread-right` to the existing template set (25 identifiers total). An even-numbered left page and the immediately following odd-numbered right page must use the same HTTPS panoramic hero, cover fit and matching image position. Each page retains its own title, body, blocks, credits, page number and actions. Desktop landscape and layout print crop opposite halves of a shared image; portrait/static reading displays the complete panorama, and full-text mode remains unconstrained. Media Control provides a facing-page proof and warns on mismatched pairs. The batch single-page template action deliberately excludes paired spread templates. Publish preflight and public snapshot validation reject invalid pairs; drafts can be edited individually.
+
+Fullscreen keeps its status and interactive dialog inside the fullscreen reader, restores their original locations on exit, and falls back to focus mode when unsupported. Escape exits focus mode after dialogs close. No new routes, receiver, database columns, permission grants or provider calls are introduced. The existing template text/JSONB contract remains in use. Fullscreen and panoramic crop geometry need actual browser visual acceptance in addition to synthetic tests. Deploy the matching backend cores and generated VOY/Media Control pages together per the prior release instructions.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)
