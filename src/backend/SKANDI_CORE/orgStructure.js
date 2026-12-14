@@ -608,6 +608,7 @@ export async function saveSuccessFactorsPortalStateCore(input = {}) {
   const task = taskRows.find((row) => String(row.id) === String(input.id || ""));
   if (action.startsWith("INTRANET_TASK_") && !task) throw new SkandiError("INTRANET_TASK_NOT_FOUND", "This task is not assigned to you.");
   if (action === "INTRANET_TASK_COMPLETE") {
+    if (task.payload?.systemRequired===true) throw new SkandiError("HR_ONBOARDING_GATE_REVIEW_REQUIRED","Complete required access gates through the HR Recruiting workflow with evidence.");
     if (CANCELED_ONBOARDING_TASK.has(upper(task.status, 40))) throw new SkandiError("INTRANET_TASK_CLOSED", "This task is closed and cannot be completed.");
     if (!COMPLETE_ONBOARDING_TASK.has(upper(task.status, 40))) {
       const saved = firstRow(await restRequest({
@@ -1484,6 +1485,7 @@ export async function setEmployeeActiveCore({ agentId = "", agentUserUuid = "", 
   if (!target) throw new SkandiError("HR_EMPLOYEE_NOT_FOUND", "Employee not found.");
   const managed = portalObject(portalObject(target.payload).successFactors).wixStaffOnboarding;
   const employmentState = upper(target.employment_status || target.status, 40);
+  if (active && employmentState !== "ACTIVE" && target.payload?.successFactors?.recruitingApplicantId && managed?.completed !== true) throw new SkandiError("HR_ONBOARDING_RELEASE_REQUIRED","Complete the required recruiting onboarding gates before activating this employee.");
   if (active && managed?.candidateId && employmentState !== "ACTIVE") {
     const assignment = await currentAssignment(target.id);
     const memberId = text(target.wix_member_id || target.member_id, 80);
