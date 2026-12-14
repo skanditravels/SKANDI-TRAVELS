@@ -1559,3 +1559,6 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 
 /* Revision evidence and review export controls. */
 .voy-review-export{align-items:end;flex-wrap:wrap;gap:8px;padding:10px 0}.voy-review-paper{min-width:155px;max-width:100%}.voy-revision-detail{min-width:0}.voy-revision-detail .voy-review-export>.field{min-width:0;max-width:100%}.voy-revision-detail select{max-width:100%}.voy-revision-preview{overflow:auto}.voy-revision-detail h3,.voy-revision-detail .help{overflow-wrap:anywhere}
+
+/* Historical recovery notice: separate from the immutable snapshot. */
+.voy-recovery-notice{border:1px solid #c3d3e3;background:#f5f8fc;padding:12px;margin:12px 0;overflow-wrap:anywhere}.voy-recovery-notice p{margin:6px 0}.voy-recovery-notice .row{margin-top:8px;flex-wrap:wrap}
