@@ -1,5 +1,63 @@
 # voy
 
+## INFO — current runtime
+
+Canonical route: `/voy-magazine` (`SITE_MAP.voy` in `src/public/siteMap.js`). Owning Wix component: `#voyMagazineEmbed` in `src/pages/VOY Magazine.gecp7.js`. The existing receiver and message identities are retained.
+
+Active public source triplet:
+
+- `skandi-embeds/voy/skandi-voy.html` — reader markup and explicit dependency order.
+- `skandi-embeds/voy/skandi-voy.css` — public reader shell, desktop spread, phone layout, modal and reading controls.
+- `skandi-embeds/voy/skandi-voy.js` — issue/PDF lifecycle, navigation, search, interactions and parent bridge.
+
+`voy-page-renderer.js` and `voy-page-renderer.css` in this directory are shared by the public reader and Media Control. They preserve the 18 existing template identifiers. Local links are inlined by the normal compiler; no extra network service or iframe is introduced. Inline HTML is no longer the active runtime/style source. Retained HTML_REF and reference copies are historical contracts only.
+
+### Reading and editorial integrity
+
+- Magazine view keeps PageFlip 2.0.7 and desktop spreads/phone portrait pages. The container is recreated after teardown because PageFlip removes it from the DOM.
+- A stable logical page is retained when selecting the right page of a spread, entering full-text mode, resizing or changing focus mode.
+- **Read text** provides an unconstrained article view with selectable text and three text sizes. It preserves page body, block subtitles/bodies, configured imagery, captions/credits and supported editorial facts. PDF text uses the existing PDF.js extraction; image-only PDFs may have no extractable text and retain the original PDF option.
+- Actual layout measurement flags magazine content extending outside its page/footer. The reader offers full text; Media Control shows an editor warning and full-text review. No character-count estimate is presented as proof of fit.
+- The same renderer supplies Media Control preview and layout print. A separate full-text review print preserves long copy without page clipping. Empty fields do not create invented offers, prices, airlines, routes or partner benefits.
+- Contents targets, configured page buttons, PDF annotations and authored hotspots remain usable. Public navigation is validated against the canonical route registry; disallowed routes report a recovery message.
+- The no-library fallback displays the selected page and clamps navigation. Missing content clears the previous issue. Load generations prevent slow/cancelled PDFs from replacing a newer selection. The reader renders/indexes at most 120 PDF pages and clearly offers the original PDF for longer issues.
+- Reader shortcuts respect focused controls, modal focus and normal article scrolling. Automatic thumbnail updates scroll only the thumbnail rail. Full screen includes the reader controls.
+- Banners and travel cards use the existing active presentation data, including configured media and advertisement labels; no fallback campaign content is invented.
+- Share uses the supplied public URL, resolving relative paths only against the trusted master `baseUrl`. Success is reported after actual share/copy completion. Favorites respect `saved:false`, prevent repeated in-flight clicks and correlate results with the originating issue/request.
+
+### Published data boundary
+
+`src/backend/SKANDI_CORE/voyMagazine.js` reads current immutable `magazine_manager.voy_publications.payload` snapshots for issue/page content, the featured story and saved-issue metadata. Editable `voy_issues` rows provide publication/archive membership only. Public loading does not query editable `voy_pages`.
+
+The existing schema and `publish_voy_issue` function definition were inspected read-only on **2026-12-14** (PostgreSQL 17.6). The verified payload is camelCase `{issue,pages}` with matching publication revision/time and `PUBLISHED` statuses. A counts-only readiness check found one active organization, one published issue and one current publication snapshot, with no missing, duplicate or orphan current snapshot and a matching issue/revision envelope. No editorial content, record identifiers or personal data were retrieved, and no schema was changed. These aggregate checks do not validate every published page/link or establish live Wix behavior.
+
+Malformed, missing, ambiguous or cross-organization snapshots fail closed. A valid catalogue can continue with a generic partial-availability warning. Legacy issues without a valid snapshot require reconciliation through the approved publishing workflow; they are not silently reconstructed from draft rows. Valid published PDF snapshots remain supported. Exactly one active organization is required because the existing schema has no explicit public-tenant selector.
+
+Global categories, banners, travel cards and interactions retain their separate explicit **Active** presentation contract. They are projected through a public-field allowlist, and issue-linked entities require an available published issue. The publishing RPC does not snapshot these entities; they are not represented as part of an immutable issue revision.
+
+The existing publication action now checks persisted page ownership, existing `APPROVED`/`PUBLISHED` statuses, supported templates, consecutive unique page numbers, valid links/images and in-issue targets before invoking the RPC. **Provider limitation:** the RPC has no expected-revision argument or approval-state guard. Application preflight cannot atomically prevent a concurrent edit between checking and publishing. An atomic database change requires separate authorization and is not part of this branch.
+
+### Validation and deployment
+
+Regression suites: `tests/voy-page-renderer.test.mjs`, `tests/voy-reader-runtime.test.mjs`, `tests/voy-publication-navigation.test.mjs`, plus the existing Media Control, compiler, receiver and Wix syntax suites. Synthetic fixtures contain no real bookings or customer data. Browser acceptance uses compiled pages, the pinned PageFlip/PDF.js libraries, a simulated Wix parent and synthetic structured/PDF issues. It does not establish live Wix installation or provider data readiness.
+
+Run the repository's standard gates:
+
+```sh
+npm ci --prefix scripts --ignore-scripts
+node scripts/build-skandi-app.mjs --inventory
+node --test tests/*.test.mjs
+node scripts/build-skandi-app.mjs --fail-on-public
+```
+
+See `docs/releases/voy-reader-2026-12-14.md` for complete runtime paths, installation order and remaining live checks. Generated `dist/` is not hand edited. The existing receiver needs no replacement. A merge/build can update an already installed receiver's content from GitHub main even when Wix CLI publication is skipped.
+
+## LOG
+
+### 2026-12-14 — reader, editorial preview and publication integrity
+
+Continues the initial editorial cleanup merged in PR #254 and the image/CTA work on `fix/voy-reader-layout`. Supersedes the incomplete earlier assumption that adding a body slot alone proved full content preservation. Shared rendering and targeted tests now cover body-plus-block combinations, preview/print parity, reader lifecycle, readable text, public routes and published snapshot isolation. Active inline code/styles were consolidated into the source triplet and shared companions. No template IDs, database schema, permissions, provider client or receiver were replaced.
+
 ## Reference documents
 
 - [HTML_REF/skandi/VOY.md](references/skandi-voy-md/README.md)

@@ -1,0 +1,227 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import vm from 'node:vm';
+import {inventory} from '../scripts/lib/inventory.mjs';
+import {compilePage} from '../scripts/lib/compile.mjs';
+
+const require=createRequire(new URL('../scripts/package.json',import.meta.url));
+const {JSDOM,VirtualConsole}=require('jsdom');
+const source=await readFile(new URL('../skandi-embeds/voy/voy-page-renderer.js',import.meta.url),'utf8');
+const context=vm.createContext({window:{},URL});
+vm.runInContext(source,context);
+const renderer=context.window.SKANDI_VOY_RENDERER;
+const ids=['cover','contents','brand-feature','offers','section-opener','feature','destination-grid','nightlife','experiences','travel-well','airline-guide','airline-profile','onboard-guide','airport-guide','route-map','transfer-promise','signature-collection','back-cover'];
+const fixture=(template='feature')=>({
+  issueId:'test-issue',pageId:`page-${template}`,pageNo:1,template,status:'DRAFT',title:'Authored title',
+  kicker:'Authored kicker',deck:'Authored standfirst',body:'PAGE_BODY_SENTINEL\nSecond authored line',
+  imageUrl:'https://example.test/hero.png',secondaryImageUrl:'https://example.test/secondary.png',
+  imageCredit:'Authored photographer',imageFit:'contain',imagePosition:'center 40%',
+  ctaLabel:'Explore this story',ctaPath:'/destinations',destination:'Authored destination',
+  footerText:'Authored footer',backgroundColor:'#07162c',textColor:'#ffffff',accentColor:'#5fc7cf',
+  headingFont:'Playfair Display',bodyFont:'Inter',blocks:[{title:'Authored item',subtitle:'BLOCK_SUBTITLE_SENTINEL',body:'BLOCK_BODY_SENTINEL',booking:'Authored booking details',caption:'Authored caption',customNote:'UNMODELED_BLOCK_FIELD',imageUrl:'https://example.test/item.png'}]
+});
+
+test('the shared renderer retains all 18 existing template IDs',()=>{
+  assert.deepEqual(Array.from(renderer.templateIds),ids);
+});
+for(const template of ids)test(`${template}: page and full text retain body, item subtitle/body, imagery and CTA`,()=>{
+  const page=fixture(template);
+  for(const markup of [renderer.renderPage(page,{}),renderer.renderArticle(page,{})]){
+    const d=new JSDOM(markup).window.document;
+    assert.equal(d.querySelector('[data-voy-template]').dataset.voyTemplate,template);
+    for(const phrase of ['PAGE_BODY_SENTINEL','BLOCK_SUBTITLE_SENTINEL','BLOCK_BODY_SENTINEL','Authored booking details','Authored photographer'])assert(d.body.textContent.includes(phrase),`${template}: missing ${phrase}`);
+    assert(d.querySelector('img[src="https://example.test/secondary.png"]'));
+    assert.equal(d.querySelector('[data-structured-path]').getAttribute('data-structured-path'),'/destinations');
+  }
+  assert(renderer.renderArticle(page,{}).includes('Authored caption'));
+  assert(!renderer.renderArticle(page,{}).includes('UNMODELED_BLOCK_FIELD'));
+  assert(renderer.pageText(page).includes('BLOCK_BODY_SENTINEL'));
+});
+
+test('empty editorial data has no invented offers, partner facts or routes',()=>{
+  for(const template of ids){
+    const markup=renderer.renderPage({template,title:'Only authored title',blocks:[]},{});
+    assert.doesNotMatch(markup,/From \$|Athens city break|Santorini|Cabin baggage included|Special Edition|Untitled|Aircraft dependent|SKANDI partner airline/);
+    assert.equal(new JSDOM(markup).window.document.querySelectorAll('.voyp-card').length,0);
+  }
+});
+
+test('cover body is preserved alongside contents items rather than used only as a fallback',()=>{
+  const markup=renderer.renderPage({...fixture('cover'),blocks:[{}]},{});
+  assert(markup.includes('PAGE_BODY_SENTINEL'));
+});
+
+test('authored copy is escaped and unsafe image/link targets never become executable markup',()=>{
+  const attack='<img src=x onerror="alert(1)"><script>alert(2)</script>';
+  const page={...fixture(),title:attack,body:attack,ctaPath:'javascript:alert(1)',imageUrl:'data:image/svg+xml,<svg onload=alert(1)>',secondaryImageUrl:'https://example.test/a" onerror="alert(1)',blocks:[{title:attack,subtitle:attack,body:attack,href:'javascript:alert(1)',cta:'Bad target',imageUrl:'//untrusted.test/photo.jpg',customNote:attack}]};
+  for(const markup of [renderer.renderPage(page,{}),renderer.renderArticle(page,{})]){
+    const d=new JSDOM(markup).window.document;
+    assert.equal(d.querySelector('script,[onerror],[onload],img'),null);
+    assert.equal(d.querySelector('[data-structured-path],[data-structured-url]'),null);
+    assert(d.body.textContent.includes(attack));
+  }
+  assert.equal(renderer.validatePage(page).valid,false);
+});
+
+test('safe URL query characters remain literal data and do not break image attributes',()=>{
+  const page={...fixture(),imageUrl:'https://example.test/photo.png?a=1&b=%22test%22',secondaryImageUrl:''};
+  const d=new JSDOM(renderer.renderPage(page,{})).window.document;
+  assert.equal(d.querySelector('.voyp-hero img').getAttribute('src'),page.imageUrl);
+  assert.equal(d.querySelector('[onerror]'),null);
+});
+
+test('contents navigation requires an explicit target; display page labels are not inferred',()=>{
+  const page={...fixture('contents'),blocks:[{title:'Explicit destination',meta:'02',targetPage:2},{title:'Unlinked heading',meta:'03'},{title:'Bad target',targetPage:-1}],ctaLabel:'',ctaPath:''};
+  const d=new JSDOM(renderer.renderPage(page,{})).window.document;
+  assert.equal(d.querySelectorAll('[data-structured-page]').length,1);
+  assert.equal(d.querySelector('[data-structured-page]').textContent,'Explicit destination');
+  assert.equal(d.querySelector('[data-structured-page]').getAttribute('data-structured-page'),'2');
+  assert.equal(renderer.validatePage(page).valid,false);
+});
+
+test('explicit target aliases skip blank inputs and reject nonnumeric target types',()=>{
+  const page={...fixture('contents'),ctaLabel:'',ctaPath:'',blocks:[
+    {title:'Legacy target',targetPage:'',page:'2'},
+    {title:'Invalid target',targetPage:true,page:2}
+  ]};
+  const d=new JSDOM(renderer.renderPage(page,{})).window.document;
+  assert.equal(d.querySelectorAll('[data-structured-page]').length,1);
+  assert.equal(d.querySelector('[data-structured-page]').textContent,'Legacy target');
+  assert.equal(d.querySelector('[data-structured-page]').getAttribute('data-structured-page'),'2');
+  assert.equal(renderer.validatePage(page).valid,false);
+});
+
+test('card actions inherit only an authored page path and never replace an explicit target',()=>{
+  const page={...fixture('offers'),blocks:[
+    {title:'Shared destination',cta:'Read shared story'},
+    {title:'External destination',cta:'Open partner',href:'https://example.test/booking'},
+    {title:'Invalid destination',cta:'Invalid link',href:'javascript:alert(1)'},
+    {title:'Page destination',cta:'Open page',targetPage:2}
+  ]};
+  for(const markup of [renderer.renderPage(page,{}),renderer.renderArticle(page,{})]){
+    const d=new JSDOM(markup).window.document;
+    assert.equal(d.querySelector('[data-voy-block="0"] .voyp-cta').getAttribute('data-structured-path'),'/destinations');
+    assert.equal(d.querySelector('[data-voy-block="1"] .voyp-cta').getAttribute('data-structured-url'),'https://example.test/booking');
+    assert.equal(d.querySelector('[data-voy-block="2"] .voyp-cta'),null);
+    assert.equal(d.querySelector('[data-voy-block="3"] .voyp-cta').getAttribute('data-structured-page'),'2');
+  }
+  assert(!renderer.validatePage(page).warnings.some(warning=>warning.startsWith('Item 1:')));
+  const unconfigured={...page,ctaLabel:'',ctaPath:'',blocks:[{title:'No path',cta:'Unconfigured'}]};
+  assert.equal(new JSDOM(renderer.renderArticle(unconfigured,{})).window.document.querySelector('.voyp-cta'),null);
+});
+
+test('page CTA destinations distinguish local paths and safe external links',()=>{
+  for(const [target,attribute] of [['/skandi-club','path'],['/','path'],['https://example.test/story','url'],['mailto:editor@example.test','url']]){
+    const d=new JSDOM(renderer.renderPage({...fixture(),ctaPath:target},{})).window.document;
+    assert.equal(d.querySelector('.voyp-cta').getAttribute(`data-structured-${attribute}`),target);
+  }
+  for(const target of ['//example.test','/\\example.test','javascript:alert(1)','https://user:password@example.test']){
+    assert.equal(new JSDOM(renderer.renderPage({...fixture(),ctaPath:target},{})).window.document.querySelector('.voyp-cta'),null);
+  }
+});
+
+test('validation rejects malformed items and unsupported templates without imposing a text-length limit',()=>{
+  assert.equal(renderer.validatePage({...fixture(),blocks:'not JSON'}).valid,false);
+  assert.equal(renderer.validatePage({...fixture(),blocks:[null,[]]}).valid,false);
+  assert.equal(renderer.validatePage({...fixture(),template:'unknown-template'}).valid,false);
+  assert.equal(renderer.validatePage({...fixture(),body:'Long authored text. '.repeat(2000)}).valid,true);
+  const d=new JSDOM(renderer.renderPage({...fixture(),template:'unknown-template'},{})).window.document;
+  assert.equal(d.querySelector('[data-voy-template]').dataset.voyTemplate,'feature');
+});
+
+test('approved font/color choices survive rendering while CSS injection is discarded',()=>{
+  const good=new JSDOM(renderer.renderPage(fixture(),{})).window.document.querySelector('.voyp');
+  assert.equal(good.style.getPropertyValue('--p-bg'),'#07162c');
+  assert.equal(good.style.getPropertyValue('--p-text'),'#ffffff');
+  assert.equal(good.style.getPropertyValue('--p-heading'),"'Playfair Display'");
+  const bad=new JSDOM(renderer.renderPage({...fixture(),headingFont:"Inter';background:url(evil)",backgroundColor:'#000000;display:none',imageFit:'constructor'},{})).window.document;
+  assert.equal(bad.querySelector('.voyp').style.getPropertyValue('--p-heading'),"'Montserrat'");
+  assert.equal(bad.querySelector('.voyp').style.getPropertyValue('--p-bg'),'#ffffff');
+  assert.equal(bad.querySelector('img').style.objectFit,'cover');
+});
+
+test('full text and search omit record identifiers and internal notes',()=>{
+  const page={...fixture(),seoNotes:'PRIVATE_SEO',blocks:[{title:'Public title',body:'Public body',caption:'Public detail',internalNotes:'PRIVATE_INTERNAL',customNote:'PRIVATE_UNMODELED',updated_by_wix_member_id:'PRIVATE_ACTOR'}]};
+  for(const value of [renderer.renderArticle(page,{}),renderer.pageText(page)]){
+    assert(value.includes('Public detail'));assert.doesNotMatch(value,/PRIVATE_SEO|PRIVATE_ACTOR|PRIVATE_INTERNAL|PRIVATE_UNMODELED/);
+  }
+});
+
+test('overflow measurement does not claim a hidden or zero-size preview fits',()=>{
+  const d=new JSDOM(renderer.renderPage(fixture(),{})).window.document;
+  assert.equal(renderer.measureOverflow(d.body),null);
+});
+
+const root=fileURLToPath(new URL('..',import.meta.url));
+const {rows}=await inventory(root);
+const mediaHtml=await compilePage(root,rows.find(row=>row.key==='mediaControl'));
+function editor(t,pages){
+  const errors=[],sent=[],virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',error=>errors.push(error.message));
+  const dom=new JSDOM(mediaHtml,{url:'https://example.test/riaintra/success-factors/media-control',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole,beforeParse(w){w.TextDecoder=globalThis.TextDecoder;w.TextEncoder=globalThis.TextEncoder;w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.CSS={supports:()=>true};w.confirm=()=>true;w.postMessage=message=>sent.push(message);}});
+  const w=dom.window,d=w.document;
+  t.after(()=>w.close());
+  w.dispatchEvent(new w.MessageEvent('message',{source:w,origin:'https://example.test',data:{source:'SKANDI_WIX_PARENT',type:'VOY_ADMIN_BOOTSTRAP_RESULT',payload:{issues:[{issueId:'test-issue',title:'Test issue'}],pages,articles:[],assets:[]}}}));
+  d.querySelector('[data-module="voy"]').click();d.querySelector('[data-panel="builder"]').click();
+  return{w,d,sent,errors};
+}
+test('Media Control preview and print render the same 18 authored layouts as the public renderer',t=>{
+  const {w,d,errors}=editor(t,ids.map((id,index)=>({...fixture(id),pageNo:index+1})));
+  w.print=()=>{};
+  for(const template of ids){
+    d.querySelector(`[data-edit-page="page-${template}"]`).click();
+    const preview=d.querySelector('#voyPagePreview .voyp');
+    assert.equal(preview.dataset.voyTemplate,template);
+    for(const phrase of ['PAGE_BODY_SENTINEL','BLOCK_SUBTITLE_SENTINEL','BLOCK_BODY_SENTINEL'])assert(preview.textContent.includes(phrase),`${template}: preview missing ${phrase}`);
+    assert(preview.querySelector('img[src="https://example.test/secondary.png"]'));
+    d.querySelector('[data-action="print-page"]').click();
+    const print=d.querySelector('#voy-print-root .voyp');
+    assert(print,`${template}: print did not render`);
+    for(const phrase of ['PAGE_BODY_SENTINEL','BLOCK_SUBTITLE_SENTINEL','BLOCK_BODY_SENTINEL'])assert(print.textContent.includes(phrase),`${template}: print missing ${phrase}`);
+    assert(print.querySelector('img[src="https://example.test/secondary.png"]'));
+    assert(print.querySelector('[data-structured-path="/destinations"]'));
+    w.dispatchEvent(new w.Event('afterprint'));
+  }
+  assert.deepEqual(errors,[]);
+});
+test('unsaved editor changes refresh the shared preview and preserve unmodeled item fields when saved',async t=>{
+  const {w,d,sent,errors}=editor(t,[fixture('offers')]);
+  const field=d.getElementById('pageBody');field.value='Unsaved review text';field.dispatchEvent(new w.Event('input',{bubbles:true}));
+  await new Promise(resolve=>w.requestAnimationFrame(resolve));
+  assert(d.querySelector('#voyPagePreview').textContent.includes('Unsaved review text'));
+  assert(!d.querySelector('#voyArticlePreviewContent').textContent.includes('UNMODELED_BLOCK_FIELD'));
+  assert(d.querySelector('#voyArticlePreviewContent').textContent.includes('Authored caption'));
+  d.querySelector('[data-action="save-page"]').click();
+  const saved=sent.find(message=>message.type==='VOY_ADMIN_SAVE_PAGE');
+  assert(saved);assert.equal(saved.payload.page.body,'Unsaved review text');
+  assert.equal(saved.payload.page.blocks[0].body,'BLOCK_BODY_SENTINEL');
+  assert.equal(saved.payload.page.blocks[0].customNote,'UNMODELED_BLOCK_FIELD');
+  assert.deepEqual(errors,[]);
+});
+
+test('the contents editor saves numeric targets and describes the public page CTA contract',t=>{
+  const {w,d,sent,errors}=editor(t,[{...fixture('contents'),ctaLabel:'',ctaPath:'',blocks:[{title:'Next story',targetPage:2}]}]);
+  const target=d.querySelector('[data-block-field="targetPage"]');
+  assert.equal(target.type,'number');target.value='3';target.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(d.getElementById('pageCtaLabel').value,'');
+  assert.match(d.querySelector('label[for="pageCtaPath"]').textContent,/public SKANDI path/);
+  assert.match(d.getElementById('pageCtaPathHelp').textContent,/registered public SKANDI path/);
+  d.querySelector('[data-action="save-page"]').click();
+  const saved=sent.find(message=>message.type==='VOY_ADMIN_SAVE_PAGE');
+  assert(saved);assert.equal(saved.payload.page.blocks[0].targetPage,3);
+  assert.equal(saved.payload.page.ctaLabel,'');assert.equal(saved.payload.page.ctaPath,'');
+  assert.deepEqual(errors,[]);
+});
+
+
+test('full-text review printing uses unconstrained article flow for long authored copy',t=>{
+  const {w,d}=editor(t,[{...fixture(),body:'Long authored paragraph. '.repeat(500)+'LAST_REVIEW_SENTINEL'}]);
+  w.print=()=>{};
+  d.querySelector('[data-action="print-page-text"]').click();
+  const print=d.querySelector('#voy-print-root.voy-print-text');
+  assert(print);assert(print.querySelector('.voy-article'));assert.equal(print.querySelector('.mag-page'),null);
+  assert(print.textContent.includes('LAST_REVIEW_SENTINEL'));assert(print.textContent.includes('BLOCK_BODY_SENTINEL'));
+  w.dispatchEvent(new w.Event('afterprint'));assert.equal(d.getElementById('voy-print-root'),null);
+});

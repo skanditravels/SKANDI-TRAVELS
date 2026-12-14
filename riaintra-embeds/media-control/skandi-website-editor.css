@@ -212,6 +212,12 @@
  body.voy-printing #voy-print-root .mag-page:last-child{break-after:auto;page-break-after:auto}
  body.voy-printing #voy-print-root .mag-page:before{display:none!important}
  body.voy-printing #voy-print-root .voyp{height:100%!important;min-height:0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ body.voy-printing #voy-print-root.voy-print-text{padding:15mm!important;overflow:visible!important;height:auto!important}
+ body.voy-printing #voy-print-root.voy-print-text .voy-print-article{display:block!important;height:auto!important;overflow:visible!important;break-after:page}
+ body.voy-printing #voy-print-root.voy-print-text .voy-print-article:last-child{break-after:auto}
+ body.voy-printing #voy-print-root.voy-print-text .voy-article{height:auto!important;min-height:0!important;max-width:none!important;overflow:visible!important;padding:0!important}
+ body.voy-printing #voy-print-root.voy-print-text .voyp-card{break-inside:auto!important}
+
  @page{size:A4;margin:0}
 }
 
