@@ -101,3 +101,8 @@ The Phase 4 internal advertising planning subtype is stored in Media Control's e
 ### 2026-12-14 — staff placement evidence
 
 The backend-only placement helper reuses the canonical public catalogue validator and returns only revision/date and page IDs, numbers and template identifiers to the authorized staff report. It is not a public web method. Public output and tracking remain unchanged. The staff report verifies page assignment, not creative approval or actual customer impressions. No schema or permission change is included.
+
+
+### 2026-12-14 — publication revision evidence
+
+The staff-only history facade lists stored publication metadata without fetching raw payloads, and validates one requested snapshot using the canonical projection with an explicit historical-read option. Public bootstrap retains its strict current-snapshot requirement. Historical preview/print returns only authorized, projected magazine content, not internal notes, staff IDs, or direct historical PDF links. No restore, republish, current-flag update or schema change occurs. See Media Control README for review export and installation scope.

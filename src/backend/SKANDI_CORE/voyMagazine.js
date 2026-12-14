@@ -120,10 +120,10 @@ function publicPage(raw, publication, pageIds, pageNumbers) {
     snapshotRevision: publication.revision
   };
 }
-function publicPublication(row, organizationId) {
+function publicPublication(row, organizationId, { historical = false } = {}) {
   const payload = object(row?.payload), source = object(payload?.issue);
   const publishedAt = Date.parse(row?.published_at || "");
-  if (!object(row) || row.organization_id !== organizationId || row.is_current !== true ||
+  if (!object(row) || row.organization_id !== organizationId || typeof row.is_current !== "boolean" || (!historical && row.is_current !== true) ||
       !id(row.issue_id) || !Number.isInteger(row.revision) || row.revision < 1 ||
       !Number.isFinite(publishedAt) || !source || source.issueId !== row.issue_id ||
       source.publishStatus !== "PUBLISHED" || source.revision !== row.revision ||
@@ -298,6 +298,40 @@ export async function getVoyPlacementSnapshotCore(organizationId, issueId) {
   return {
     revision: issue.snapshotRevision, publishedAt: issue.publishedAt,
     pages: catalog.pages.filter(page => page.issueId === issueId).map(({pageId,pageNo,template}) => ({pageId,pageNo,template}))
+  };
+}
+
+// Backend-only history access. The staff facade verifies issue ownership and
+// supplies the organization ID; public readers still accept current rows only.
+// List metadata separately from the potentially large immutable payload.
+export async function getVoyRevisionEvidenceCore(organizationId, issueId, revision = null) {
+  if (!id(organizationId) || !id(issueId) || (revision !== null && (!Number.isSafeInteger(revision) || revision < 1 || revision > 2147483647))) throw new Error("VOY_INVALID_REVISION");
+  const organization = await publicOrg();
+  if (organization.id !== organizationId) throw new Error("VOY_PUBLICATION_UNAVAILABLE");
+  const scope = {organization_id:qeq(organizationId),issue_id:qeq(issueId)};
+  const metadata = row => {
+    if (!object(row) || row.organization_id !== organizationId || row.issue_id !== issueId ||
+        !Number.isSafeInteger(row.revision) || row.revision < 1 || row.revision > 2147483647 ||
+        typeof row.is_current !== "boolean" || !Number.isFinite(Date.parse(row.published_at || ""))) {
+      throw new Error("VOY_REVISION_HISTORY_INVALID");
+    }
+    return {revision:row.revision,publishedAt:row.published_at,isCurrent:row.is_current};
+  };
+  if (revision === null) {
+    const records = await rows("voy_publications",{select:"organization_id,issue_id,revision,published_at,is_current",...scope,order:"revision.desc",limit:"101"});
+    if (records.length > 101) throw new Error("VOY_REVISION_HISTORY_INVALID");
+    const revisions = records.map(metadata).sort((left,right)=>right.revision-left.revision);
+    if (new Set(revisions.map(row=>row.revision)).size !== revisions.length || revisions.filter(row=>row.isCurrent).length > 1) throw new Error("VOY_REVISION_HISTORY_INVALID");
+    return {revisions:revisions.slice(0,100),truncated:revisions.length > 100};
+  }
+  const records = await rows("voy_publications",{select:"organization_id,issue_id,revision,published_at,is_current,payload",...scope,revision:qeq(revision),limit:"2"});
+  if (records.length !== 1 || metadata(records[0]).revision !== revision) throw new Error("VOY_REVISION_UNAVAILABLE");
+  const record = records[0], validated = publicPublication(record,organizationId,{historical:true});
+  const {issue,pages}=validated;
+  return {
+    revision, publishedAt:issue.publishedAt, isCurrent:record.is_current,
+    issue:{issueId:issue.issueId,title:issue.title,edition:issue.edition,revision,publishedAt:issue.publishedAt},
+    pages, hasPdf:Boolean(issue.pdfUrl)
   };
 }
 

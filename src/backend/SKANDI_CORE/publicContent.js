@@ -15,7 +15,7 @@ import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { checkExternalTravelRequirements } from "backend/SKANDI_CORE/travelRequirements";
 import { inventoryCardImage, referenceInventoryBrand } from "public/inventoryMedia";
 import { resolveVoyNavigation } from "public/voyNavigation";
-import { getVoyPlacementSnapshotCore } from "backend/SKANDI_CORE/voyMagazine";
+import { getVoyPlacementSnapshotCore, getVoyRevisionEvidenceCore } from "backend/SKANDI_CORE/voyMagazine";
 
 export const PUBLIC_CONTENT_VERSION = "SKANDI-PUBLIC-CONTENT-V12";
 
@@ -1244,6 +1244,24 @@ async function normalizeVoyAdvertising(context, item, entityId, issueId, existin
 // Read-only, issue-scoped placement evidence. Planning and publication are
 // independent authorities; a matching page ID does not prove that the
 // advertiser approved the creative or that a reader saw the advertisement.
+// Revision history is inspection only: it does not restore, republish,
+ // change the current flag or return raw snapshots/staff identifiers.
+export async function getVoyRevisionHistoryCore(input = {}) {
+  const context = await ensureEditorialContext();
+  const issueId = editorialRequiredId(input.issueId,"issueId");
+  const revision = input.revision == null ? null : (
+    typeof input.revision === "number" && Number.isSafeInteger(input.revision) &&
+    input.revision >= 1 && input.revision <= 2147483647 ? input.revision : null
+  );
+  if (input.revision != null && revision === null) throw new Error("VOY_INVALID_REVISION");
+  const issue = await editorialFirst("voy_issues",{
+    select:"organization_id,issue_id,title,publish_status",organization_id:editorialEq(context.organizationId),issue_id:editorialEq(issueId)
+  });
+  if (!issue || issue.organization_id !== context.organizationId || issue.issue_id !== issueId) throw new Error("VOY_INVALID_ISSUE");
+  const evidence = await getVoyRevisionEvidenceCore(context.organizationId,issueId,revision);
+  return {ok:true,issueId,issueTitle:editorialText(issue.title,240),issueStatus:editorialText(issue.publish_status,30),...evidence};
+}
+
 export async function getVoyAdvertisingReportCore(input = {}) {
   const context = await ensureEditorialContext();
   const issueId = editorialRequiredId(input.issueId, "issueId");

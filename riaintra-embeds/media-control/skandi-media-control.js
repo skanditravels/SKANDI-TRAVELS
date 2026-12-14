@@ -55,18 +55,20 @@ let state={...baseState,...loadLocal()};
 // One transient builder draft. Keep it separate from the confirmed issue pages
 // so refresh, print and publication never treat an unsaved copy as persisted.
 let builderDraft=null,builderWorking=null,builderSaveNotice="";
+let reviewPaper="a4",voyPrintCleanup=null,revisionSequence=0;
+let publicationHistory={issueId:"",status:"idle",message:"",requestId:"",requestedRevision:null,list:null,snapshot:null,pageNo:1};
 const modules=[
   {id:"overview",title:"Overview",icon:"⌂",panels:["controlhome"]},
   {id:"website",title:"Website",icon:"▣",panels:["websiteeditor","webcontent","webmedia","siteplan"]},
   {id:"assets",title:"Asset Library",icon:"▧",panels:["assets"]},
-  {id:"voy",title:"VOY Magazine",icon:"▤",panels:["dashboard","issues","builder","articles","workflow","categories"]},
+  {id:"voy",title:"VOY Magazine",icon:"▤",panels:["dashboard","issues","builder","articles","workflow","categories","publicationhistory"]},
   {id:"newsroom",title:"Newsroom",icon:"✎",panels:["pressreleases","presscontacts"]},
   {id:"marketing",title:"Marketing",icon:"◇",panels:["campaign","banners","travelcards","emailstudio","brandkit"]},
   {id:"review",title:"Review & tools",icon:"✓",panels:["presentationmatrix","contentaudit","releasecenter","quality","printqa","distribution","research","api"]}
 ];
 const panels=[
   ["controlhome","Overview","HOME"],["websiteeditor","Visual Website Editor","EDIT"],["dashboard","Studio Desk","F1"],["issues","Issues","F2"],["builder","Magazine Builder","F3"],["articles","Articles","F4"],["assets","Assets / Media","F5"],
-  ["research","Destination Research","F6"],["campaign","Campaigns","F7"],["quality","Quality Lab","QA"],["brandkit","Brand Kit","BK"],["printqa","Print QA","PQ"],["distribution","Distribution","DS"],["workflow","Workflow","F8"],["categories","Categories","F9"],["banners","Banners","F10"],["travelcards","Travel Cards","F11"],["api","API Connectors","F12"],
+  ["research","Destination Research","F6"],["campaign","Campaigns","F7"],["quality","Quality Lab","QA"],["brandkit","Brand Kit","BK"],["printqa","Print QA","PQ"],["publicationhistory","Publication history","REV"],["distribution","Distribution","DS"],["workflow","Workflow","F8"],["categories","Categories","F9"],["banners","Banners","F10"],["travelcards","Travel Cards","F11"],["api","API Connectors","F12"],
   ["pressreleases","Company News & Public Newsroom","PR"],["presscontacts","Press Contacts","PC"],["siteplan","Website Planner","WEB"],["webcontent","Page Copy","TXT"],["webmedia","Hero / Card Media","IMG"],
   ["presentationmatrix","Presentation Matrix","PM"],["contentaudit","Content Audit","CA"],["releasecenter","Release Center","RC"],["emailstudio","Email Template Studio","EM"]
 ];
@@ -275,7 +277,7 @@ function renderShell(){
 }
 function renderAll(){
   renderNav();
-  const views={controlhome:renderControlHome,dashboard:renderDashboard,issues:renderIssues,builder:renderBuilder,articles:renderArticles,assets:renderAssets,research:renderResearch,campaign:renderCampaign,quality:renderQualityLab,brandkit:renderBrandKit,printqa:renderPrintQa,distribution:renderDistribution,workflow:renderWorkflow,categories:renderCategories,banners:renderBanners,travelcards:renderTravelCards,api:renderApi,pressreleases:renderPressReleases,presscontacts:renderPressContacts,siteplan:renderSitePlanner,webcontent:renderWebContent,webmedia:renderWebMedia,presentationmatrix:renderPresentationMatrix,contentaudit:renderContentAudit,releasecenter:renderReleaseCenter};
+  const views={controlhome:renderControlHome,dashboard:renderDashboard,issues:renderIssues,builder:renderBuilder,articles:renderArticles,assets:renderAssets,research:renderResearch,campaign:renderCampaign,quality:renderQualityLab,brandkit:renderBrandKit,printqa:renderPrintQa,publicationhistory:renderPublicationHistory,distribution:renderDistribution,workflow:renderWorkflow,categories:renderCategories,banners:renderBanners,travelcards:renderTravelCards,api:renderApi,pressreleases:renderPressReleases,presscontacts:renderPressContacts,siteplan:renderSitePlanner,webcontent:renderWebContent,webmedia:renderWebMedia,presentationmatrix:renderPresentationMatrix,contentaudit:renderContentAudit,releasecenter:renderReleaseCenter};
   Object.entries(views).forEach(([id,render])=>{if(!dirtyPanels.has(id))render()});
   saveLocal();window.SKANDIEmailStudioHostMount?.();window.SKANDIWebsiteStudioMount?.({pages:state.catalog,assets:state.libraryAssets});
 }
@@ -490,7 +492,7 @@ function renderDashboard(){
       <div class="panel scroll"><h3>Current issue page plan</h3>${pages.length?pages.map(pageRow).join(""):`<div class="empty">No pages yet. Open Magazine Builder and add cover/feature/catalogue pages.</div>`}</div>
       <div class="stack">
         <div class="panel"><h3>Production actions</h3>
-          <div class="row"><button class="btn primary" data-action="new-issue">New issue</button><button class="btn" data-action="new-page">New page</button><button class="btn" data-action="new-article">New article brief</button><button class="btn ok" data-action="publish-issue">Publish to VOY Magazine</button><button class="btn" data-action="export-print">Export print package</button></div>
+          <div class="row"><button class="btn primary" data-action="new-issue">New issue</button><button class="btn" data-action="new-page">New page</button><button class="btn" data-action="new-article">New article brief</button><button class="btn ok" data-action="publish-issue">Publish to VOY Magazine</button><button class="btn" data-panel="printqa">Review PDF &amp; QA</button></div>
         </div>
         <div class="panel"><h3>PR / marketing readiness</h3>
           <div class="kv"><div class="k">SEO status</div><div class="v">${esc(state.seoResult?.score || "Not checked")}</div><div class="k">Campaigns</div><div class="v">${state.campaigns.length}</div><div class="k">Approvals</div><div class="v">${state.approvals.filter(a=>a.status!=="APPROVED").length} open</div></div>
@@ -620,10 +622,10 @@ function collectPage(){
   return {pageId:p.pageId||p._id||uid("PAGE"),issueId,pageNo:Number($("pageNo").value||0),template:$("pageTemplate").value,status:$("pageStatus").value,category:$("pageCategory").value.trim(),kicker:$("pageKicker").value.trim(),title:$("pageTitle").value.trim(),deck:$("pageDeck").value.trim(),body:$("pageBody").value.trim(),imageUrl:$("pageImageUrl").value.trim(),secondaryImageUrl:$("pageSecondaryImageUrl").value.trim(),imageCredit:$("pageImageCredit").value.trim(),imageFit:$("pageImageFit")?.value||"cover",imagePosition:$("pageImagePosition")?.value.trim()||"center center",destination:$("pageDestination").value.trim(),ctaLabel:$("pageCtaLabel").value.trim(),ctaPath:$("pageCtaPath").value.trim(),backgroundColor:$("pageBackgroundColor").value,textColor:$("pageTextColor").value,accentColor:$("pageAccentColor").value,headingFont:$("pageHeadingFont").value,bodyFont:$("pageBodyFont").value,footerText:$("pageFooterText").value.trim(),blocks,seoNotes:$("pageSeoNotes").value.trim(),updatedAt:new Date().toISOString()};
 }
 function nextPageNo(){return issuePages().reduce((m,p)=>Math.max(m,Number(p.pageNo||0)),0)+1}
-function magPreview(p={}){
+function magPreview(p={},issue=currentIssue()||{}){
   const renderer=window.SKANDI_VOY_RENDERER;
   if(!renderer)return '<div class="empty">The magazine preview could not load. Refresh and try again.</div>';
-  return `<div class="mag-page bleed">${renderer.renderPage(p,currentIssue()||{})}</div>`;
+  return `<div class="mag-page bleed">${renderer.renderPage(p,issue)}</div>`;
 }
 let voyPreviewFrame=0,voyPreviewObserver=null;
 function measureVoyPreview(){
@@ -656,17 +658,27 @@ function scheduleVoyPreview(){
   if(voyPreviewFrame)cancelAnimationFrame(voyPreviewFrame);
   voyPreviewFrame=requestAnimationFrame(()=>{voyPreviewFrame=0;refreshVoyPreview()});
 }
-function printVoyPages(pages,fullText=false){
+function printVoyPages(pages,fullText=false,options={}){
   if(!Array.isArray(pages)||!pages.length){actionError("Add a page to this issue before printing.");return}
   if(pages.some(page=>!String(page.title||"").trim())){actionError("Add a title to every page before printing.");return}
-  if(typeof window.print!=="function"){actionError("Printing is not available in this browser.");return}
-  document.getElementById("voy-print-root")?.remove();const root=document.createElement("div");root.id="voy-print-root";
-  if(fullText){root.className="voy-print-text";root.innerHTML=pages.map(page=>`<section class="voy-print-article">${window.SKANDI_VOY_RENDERER.renderArticle(page,currentIssue()||{})}</section>`).join("")}
-  else root.innerHTML=pages.map(page=>magPreview(page)).join("");
+  const renderer=window.SKANDI_VOY_RENDERER;
+  if(!renderer||typeof window.print!=="function"){actionError("Review printing is not available in this browser.");return}
+  if(voyPrintCleanup)voyPrintCleanup();
+  const issue=options.issue||currentIssue()||{},paper=options.paper==="letter"?"letter":"a4",review=options.review===true;
+  const root=document.createElement("div");root.id="voy-print-root";
+  if(fullText)root.classList.add("voy-print-text");
+  if(review){root.classList.add("voy-print-review");root.dataset.paper=paper;root.dataset.source=options.source==="snapshot"?"snapshot":"editorial";}
+  const header=page=>`<header class="voy-proof-label"><strong>VOY · REVIEW COPY</strong><span>${esc(issue.title||"VOY Magazine")} · ${options.source==="snapshot"?"Publication revision "+esc(issue.revision):"Loaded editorial pages"} · Page ${esc(page.pageNo||"—")}${options.source==="snapshot"?"":" · "+esc(page.status||"DRAFT")}</span></header>`;
+  if(review)root.innerHTML=pages.map(page=>`<section class="${fullText?"voy-print-article":"voy-review-sheet"}">${header(page)}${fullText?renderer.renderArticle(page,issue):magPreview(page,issue)}</section>`).join("");
+  else if(fullText)root.innerHTML=pages.map(page=>`<section class="voy-print-article">${renderer.renderArticle(page,issue)}</section>`).join("");
+  else root.innerHTML=pages.map(page=>magPreview(page,issue)).join("");
   document.body.appendChild(root);document.body.classList.add("voy-printing");
-  const cleanup=()=>{document.body.classList.remove("voy-printing");root.remove();window.removeEventListener("afterprint",cleanup)};
-  window.addEventListener("afterprint",cleanup,{once:true});
+  const cleanup=()=>{document.body.classList.remove("voy-printing");root.remove();window.removeEventListener("afterprint",cleanup);if(voyPrintCleanup===cleanup)voyPrintCleanup=null};
+  voyPrintCleanup=cleanup;window.addEventListener("afterprint",cleanup,{once:true});
   try{window.print()}catch(error){cleanup();actionError("Unable to open the browser print dialog.")}
+}
+function reviewPaperControl(){
+  return `<div class="field voy-review-paper"><label class="label">Review paper</label><select data-review-paper aria-label="Review paper size"><option value="a4" ${reviewPaper==="a4"?"selected":""}>A4 (210 × 297 mm)</option><option value="letter" ${reviewPaper==="letter"?"selected":""}>US Letter (8.5 × 11 in)</option></select></div>`;
 }
 function renderArticles(){
   const q=String($("globalQuery")?.value||"").toLowerCase();
@@ -980,6 +992,42 @@ function collectBrandKit(){
     updatedAt:new Date().toISOString()
   };
 }
+
+function invalidateRevisionHistory(message="Refresh publication history."){
+  publicationHistory={...publicationHistory,status:"idle",message,requestId:"",requestedRevision:null,list:null,snapshot:null,pageNo:1};
+}
+function renderPublicationHistory(){
+  const history=publicationHistory,issueId=history.issueId||currentIssueId(),issue=state.issues.find(item=>(item.issueId||item._id)===issueId);
+  const host=$("panel-publicationhistory");if(!host)return;
+  const options='<option value="">Select issue</option>'+state.issues.map(i=>`<option value="${esc(i.issueId||i._id)}" ${(i.issueId||i._id)===issueId?"selected":""}>${esc(i.title||i.issueId)}</option>`).join("");
+  const list=history.issueId===issueId?history.list:null,snapshot=history.issueId===issueId?history.snapshot:null;
+  const revisions=Array.isArray(list?.revisions)?list.revisions:[];
+  const pages=Array.isArray(snapshot?.pages)?snapshot.pages:[],page=pages.find(item=>item.pageNo===history.pageNo)||pages[0];
+  const busy=history.status==="loading";
+  const listMarkup=list?`<p class="help">Issue status: ${esc(list.issueStatus||"Unknown")} · ${revisions.length} stored revision(s)${list.truncated?" · Latest 100 shown":""}</p><div class="admin-table">${revisions.map(row=>`<article class="admin-row"><div><div class="news-meta">${pill(row.isCurrent?"CURRENT SNAPSHOT FLAG":"HISTORICAL")}</div><strong>Revision ${esc(row.revision)}</strong><div class="item-sub">${esc(row.publishedAt)} (UTC)</div></div><button class="btn" data-inspect-revision="${esc(row.revision)}" ${busy?"disabled":""}>Inspect</button></article>`).join("")||'<div class="empty">No stored publication revisions found.</div>'}</div>`:"";
+  const preview=snapshot?`<h3>Revision ${esc(snapshot.revision)} · ${esc(snapshot.issue.title)}</h3><p class="help">${esc(snapshot.publishedAt)} (UTC) · ${snapshot.isCurrent?"Current snapshot flag":"Historical snapshot"} · ${pages.length} structured pages. This is a read-only review, not live delivery or restored content.</p>
+  ${pages.length?`<div class="row voy-review-export"><div class="field"><label for="revisionPageFilter" class="label">Page</label><select id="revisionPageFilter">${pages.map(item=>`<option value="${item.pageNo}" ${page?.pageNo===item.pageNo?"selected":""}>${esc(item.pageNo)} · ${esc(item.title)}</option>`).join("")}</select></div>${reviewPaperControl()}<button class="btn primary" data-action="print-revision-layout">Review PDF — layouts</button><button class="btn" data-action="print-revision-text">Review PDF — full text</button></div>
+  <div class="mag-preview-wrap voy-revision-preview">${magPreview(page,snapshot.issue)}</div><details class="voy-preview-article"><summary>Read selected page text</summary><div class="voy-revision-text">${window.SKANDI_VOY_RENDERER?.renderArticle(page,snapshot.issue)||""}</div></details>`:'<div class="empty">No structured pages are stored in this revision.'+(snapshot.hasPdf?' A PDF is recorded; historical PDF rendering is not provided here.':'')+'</div>'}`:'<div class="empty">Select a stored revision to inspect its published page content.</div>';
+  host.innerHTML=`<div class="split"><section class="panel scroll"><h3>Publication history</h3><p class="help">Immutable publication records only. Draft edits, campaign records and staff identifiers are not shown. Revision inspection does not restore or publish an issue.</p><div class="row"><div class="field"><label class="label" for="revisionIssueFilter">Issue</label><select id="revisionIssueFilter">${options}</select></div><button class="btn primary" data-action="load-revision-history" ${!state.voyLoaded||!issue||busy?"disabled":""}>Load revisions</button></div><p class="help" id="revisionHistoryStatus" role="status">${esc(history.message)}</p>${listMarkup}</section><section class="panel scroll voy-revision-detail">${preview}</section></div>`;
+  // Preview uses the canonical renderer, but its customer actions are not
+  // executable in this staff-only historical proof.
+  host.querySelectorAll(".voy-revision-preview button,.voy-revision-text button").forEach(button=>{button.disabled=true});
+  host.querySelectorAll(".voy-revision-preview a,.voy-revision-text a").forEach(link=>{link.removeAttribute("href");link.setAttribute("aria-disabled","true")});
+}
+function requestRevisionHistory(revision=null){
+  const issueId=$("revisionIssueFilter")?.value||"";
+  if(!state.voyLoaded||!state.issues.some(i=>(i.issueId||i._id)===issueId)||publicationHistory.status==="loading")return;
+  if(revision!==null&&(!Number.isSafeInteger(revision)||!publicationHistory.list?.revisions?.some(row=>row.revision===revision)))return;
+  const requestId="voy-revision-"+Date.now()+"-"+(++revisionSequence);
+  publicationHistory={...publicationHistory,issueId,status:"loading",requestId,requestedRevision:revision,list:revision===null?null:publicationHistory.list,snapshot:null,pageNo:1,message:revision===null?"Loading stored revisions…":"Validating selected revision…"};
+  renderPublicationHistory();post("VOY_REVISION_HISTORY_REQUEST",{issueId,revision,requestId});
+}
+function printRevision(fullText){
+  const history=publicationHistory,snapshot=history.snapshot;
+  if(history.status!=="ready"||!snapshot||snapshot.issueId!==history.issueId||!snapshot.pages?.length){actionError("Inspect a revision with structured pages first.");return}
+  printVoyPages(snapshot.pages,fullText,{review:true,paper:reviewPaper,issue:snapshot.issue,source:"snapshot"});
+}
+
 function renderPrintQa(){
   const qa=printQaData();
   $("panel-printqa").innerHTML=`
@@ -993,7 +1041,8 @@ function renderPrintQa(){
       </div>
       ${qa.issueErrors.length||qa.issueWarnings.length?`<div class="voy-production-findings" role="status"><strong>Issue findings</strong><ul>${qa.issueErrors.map(item=>`<li><b>Blocker:</b> ${esc(item)}</li>`).join("")}${qa.issueWarnings.map(item=>`<li><b>Review:</b> ${esc(item)}</li>`).join("")}</ul></div>`:""}
       <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="run-print-qa">Recheck issue</button><button class="btn" data-action="export-print">Print issue layouts</button><button class="btn" data-action="export-print-text">Print full-text review</button></div>
-      <p class="help">These checks do not establish publish approval, live delivery, factual accuracy, rights, registered route validity or press readiness. Use browser Save as PDF for a review copy only.</p>
+      <div class="voy-review-export row">${reviewPaperControl()}<button class="btn primary" data-action="export-review-layout">Review PDF — layouts</button><button class="btn" data-action="export-review-text">Review PDF — full text</button></div>
+      <p class="help">These checks do not establish publish approval, live delivery, factual accuracy, rights, registered route validity or press readiness. Use browser Save as PDF for a review copy only. The review PDF controls add source labels and paper margins; review the actual printed proof, including images and text overflow.</p>
       <div class="print-flatplan">${qa.pages.map(p=>`<div class="print-page-tile"><b>Page ${esc(p.pageNo||"—")} · ${esc(p.template||"—")}</b><span>${esc(p.title||"Untitled")}</span><div class="news-meta">${pill(p.status)}${p.errors.length?pill("BLOCKED"):p.warnings.length?pill("REVIEW"):pill("CHECKED")}</div>${p.errors.map(item=>`<div><b>Blocker:</b> ${esc(item)}</div>`).join("")}${p.warnings.map(item=>`<div><b>Review:</b> ${esc(item)}</div>`).join("")}${!p.errors.length&&!p.warnings.length?"<span>No structural flags detected.</span>":""}${p.pageId?`<button type="button" class="btn" data-edit-page="${esc(p.pageId)}">Open page</button>`:""}</div>`).join("")||'<div class="empty">No pages in active issue.</div>'}</div>
     </div>
     <div class="panel scroll"><h3>Manual production acceptance</h3>
@@ -1147,6 +1196,8 @@ function upsert(listName,idField,item){
   state[listName]=list;
 }
 function handleAction(action){
+  if(action==="load-revision-history"){requestRevisionHistory();return}
+  if(action==="print-revision-layout"||action==="print-revision-text"){printRevision(action==="print-revision-text");return}
   if(["new-standard-issue","save-issue","save-issue-upload","archive-issue"].includes(action)&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){actionError("Save or discard unsaved page changes first.");return}
   if(action==="refresh"){status("Refreshing VOY data...");requestLiveRefresh("manual");return}
   if(action==="public-preview"){post("VOY_PUBLIC_PREVIEW_REQUEST",{issueId:currentIssueId()});toast("Public preview requested.");return}
@@ -1229,9 +1280,9 @@ function handleAction(action){
   }
   if(action==="toggle-bleed"){document.querySelectorAll(".mag-page").forEach(p=>p.classList.toggle("bleed"));return}
   if(action==="print-page"||action==="export-page-pdf"||action==="print-page-text"){let page;try{page=collectPage()}catch(error){toast(error.message||"Check the page fields.","bad");return}printVoyPages([page],action==="print-page-text");return}
-  if(action==="export-print"||action==="export-print-text"){
+  if(["export-print","export-print-text","export-review-layout","export-review-text"].includes(action)){
     if(builderDraft||dirtyPanels.has("builder")||builderSavePending()){actionError("Save or discard page changes before printing the issue. Use page preview to review unsaved work.");return}
-    printVoyPages(issuePages(),action==="export-print-text");return
+    printVoyPages(issuePages(),action==="export-print-text"||action==="export-review-text",{review:action.startsWith("export-review-"),paper:reviewPaper,source:"editorial"});return
   }
   if(action==="new-article"){const a={articleId:uid("ARTICLE"),issueId:currentIssueId(),title:"New article brief",status:"DRAFT",contentType:"Feature",targetWords:900};state.articles.unshift(a);state.selectedArticleId=a.articleId;setPanel("articles");return}
   if(action==="save-article"){const a=collectArticle();if(!a.title){toast("Article title is required.","bad");return}upsert("articles","articleId",a);state.selectedArticleId=a.articleId;post("VOY_ADMIN_SAVE_ARTICLE",{article:a});toast("Article saved.","ok");refreshAfterSave("save-article");renderAll();return}
@@ -1347,6 +1398,9 @@ document.addEventListener("change",event=>{
 function markEditorDirty(event){const field=event.target;if(!field?.matches?.("input,textarea,select,[contenteditable=true]")||selectionIds.has(field.id))return;const panel=field.closest(".panel-view");if(!panel||!editablePanels.has(panel.id.replace(/^panel-/,""))||field.type==="search"||/query|search|filter/i.test(field.id||""))return;const id=panel.id.replace(/^panel-/,"");dirtyPanels.add(id);editVersions.set(id,(editVersions.get(id)||0)+1)}
 document.addEventListener("input",markEditorDirty,true);document.addEventListener("change",markEditorDirty,true);
 document.addEventListener("change",event=>{
+  if(event.target.matches("[data-review-paper]")){reviewPaper=event.target.value==="letter"?"letter":"a4";document.querySelectorAll("[data-review-paper]").forEach(select=>select.value=reviewPaper);return}
+  if(event.target.id==="revisionIssueFilter"){invalidateRevisionHistory("");publicationHistory.issueId=event.target.value;renderPublicationHistory();return}
+  if(event.target.id==="revisionPageFilter"){publicationHistory.pageNo=Number(event.target.value);renderPublicationHistory();return}
   if(event.target.id==="adReportIssueFilter"){state.adReport={issueId:event.target.value,requestId:"",status:"idle",result:null,message:""};renderCampaign();return}
   if(event.target.id==="adIssueId")$("adPageId").innerHTML=adPageOptions(event.target.value);
   if(["adIssueId","adPageId","adPlacement","adStatus","adStartDate","adEndDate"].includes(event.target.id))updateAdPlacementHint();
@@ -1354,6 +1408,7 @@ document.addEventListener("change",event=>{
 window.addEventListener("beforeunload",event=>{if(dirtyPanels.size){event.preventDefault();event.returnValue=""}});
 function settleSave(prefix,payload={}){const matching=[...pendingActions.entries()].filter(([,item])=>item.type.startsWith(prefix));const entry=payload.requestId?matching.find(([id])=>id===payload.requestId):null;if(!entry)return;const [id,item]=entry;pendingActions.delete(id);const button=findAction(item.key);button?.parentElement?.querySelectorAll(":scope > .mc-action-state").forEach(el=>el.remove());if((editVersions.get(item.panel)||0)===item.version&&![...pendingActions.values()].some(other=>other.panel===item.panel))dirtyPanels.delete(item.panel)}
 document.addEventListener("click",e=>{
+  const inspectRevision=e.target.closest("[data-inspect-revision]");if(inspectRevision){requestRevisionHistory(Number(inspectRevision.dataset.inspectRevision));return}
   const openKit=e.target.closest("[data-open-distribution-kit]");if(openKit){const kit=state.distributionKits.find(x=>String(x.kitId||x._id||"")===openKit.dataset.openDistributionKit);if(kit){state.distributionKit=JSON.parse(JSON.stringify(kit));renderDistribution()}return}
   const module=e.target.closest("[data-module]");if(module){setModule(module.dataset.module);return}
   const nav=e.target.closest("[data-panel]");if(nav){setPanel(nav.dataset.panel);return}
@@ -1519,7 +1574,7 @@ window.addEventListener("message",e=>{
   if(m.type==="MEDIA_CONTROL_EDITORIAL_CATALOG"){state.catalog=Array.isArray(p.pages)?p.pages:[];ensureCatalogSelections();if($("mmSyncState"))$("mmSyncState").textContent="Catalog";renderAll();return}
   if(m.type==="MEDIA_CONTROL_LIBRARY"){updateLibraryAssets(p.assets);return}
   if(m.type==="MEDIA_CONTROL_ERROR"){if(!p.requestId)actionError(p.message||"Media Control action failed.");return}
-  if(m.type==="VOY_ADMIN_BOOTSTRAP_RESULT"){state={...state,...p,voyLoaded:true,voyIssuesLoaded:Array.isArray(p.issues),voyArticlesLoaded:Array.isArray(p.articles)};status("Loaded VOY data.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return}
+  if(m.type==="VOY_ADMIN_BOOTSTRAP_RESULT"){const old=state.issues.find(i=>(i.issueId||i._id)===publicationHistory.issueId),fresh=Array.isArray(p.issues)?p.issues.find(i=>(i.issueId||i._id)===publicationHistory.issueId):null;if(old&&Array.isArray(p.issues)&&(!fresh||old.publishStatus!==fresh.publishStatus||old.revision!==fresh.revision||old.publishedAt!==fresh.publishedAt))invalidateRevisionHistory("Issue publication changed. Reload history.");state={...state,...p,voyLoaded:true,voyIssuesLoaded:Array.isArray(p.issues),voyArticlesLoaded:Array.isArray(p.articles)};status("Loaded VOY data.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return}
   if(m.type==="NEWSROOM_ADMIN_BOOTSTRAP"||m.type==="NEWSROOM_ADMIN_DATA"){
     const d=p.data||p;
     if(Array.isArray(d.posts)||Array.isArray(d.newsroomPosts)){state.newsroomLoaded=true;state.newsChannelsReady=d.publicationChannels===true;}
@@ -1528,6 +1583,15 @@ window.addEventListener("message",e=>{
     state.newsroomMedia=d.mediaAssets||d.media||d.assets||state.newsroomMedia;
     state.pressContacts=d.pressContacts||d.contacts||state.pressContacts;
     if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return;
+  }
+  if(m.type==="VOY_REVISION_HISTORY_RESULT"){
+    const history=publicationHistory;
+    if(history.status!=="loading"||p.requestId!==history.requestId||p.issueId!==history.issueId)return;
+    const listResult=history.requestedRevision===null;
+    const valid=listResult?Array.isArray(p.revisions)&&p.revisions.every(row=>Number.isSafeInteger(row.revision)&&row.revision>0&&typeof row.isCurrent==="boolean"):p.revision===history.requestedRevision&&p.issue?.issueId===history.issueId&&p.issue?.revision===p.revision&&Array.isArray(p.pages)&&p.pages.every(page=>page.issueId===history.issueId&&page.snapshotRevision===p.revision);
+    if(p.ok!==true||!valid){publicationHistory={...history,status:"error",snapshot:null,message:"Revision evidence could not be verified."}}
+    else publicationHistory={...history,status:"ready",list:listResult?p:history.list,snapshot:listResult?null:p,pageNo:1,message:listResult?"Revision metadata loaded.":"Selected revision validated."};
+    if(state.activePanel==="publicationhistory")renderPublicationHistory();return
   }
   if(m.type==="VOY_ADVERTISING_REPORT_RESULT"){
     const report=state.adReport;
@@ -1566,10 +1630,11 @@ window.addEventListener("message",e=>{
     settleSave("VOY_",p);status("");requestLiveRefresh("backend-saved");return
   }
   if(m.type==="VOY_ADMIN_PUBLISHED"){
+    invalidateRevisionHistory("Publication changed. Reload history.");
     const result=p.result||p;const issue=state.issues.find(i=>String(i.issueId||i._id)===String(result.issueId||result.issue_id||currentIssueId()));if(issue){issue.publishStatus="PUBLISHED";issue.publicUrl=result.publicUrl||result.public_url||issue.publicUrl;issue.publishedAt=result.publishedAt||result.published_at||new Date().toISOString()}
     status("Published. This issue is now available on the public VOY Magazine page.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Published";renderAll();return;
   }
-  if(m.type==="VOY_ADMIN_ARCHIVED"){const issue=state.issues.find(i=>String(i.issueId||i._id)===String(p.issueId||p.issue_id||currentIssueId()));if(issue)issue.publishStatus="ARCHIVED";status("Issue archived and removed from the public reader.","ok");renderAll();return}
+  if(m.type==="VOY_ADMIN_ARCHIVED"){invalidateRevisionHistory("Issue archived. Reload history.");const issue=state.issues.find(i=>String(i.issueId||i._id)===String(p.issueId||p.issue_id||currentIssueId()));if(issue)issue.publishStatus="ARCHIVED";status("Issue archived and removed from the public reader.","ok");renderAll();return}
   if(m.type==="NEWSROOM_ADMIN_SAVED"){
     const pending=p.requestId?pendingActions.get(p.requestId):null;
     if(pending&&p.post&&["NEWSROOM_SAVE_POST","NEWSROOM_PUBLISH_POST"].includes(pending.type)&&pending.panel==="pressreleases"&&state.activePanel==="pressreleases"){
@@ -1577,6 +1642,12 @@ window.addEventListener("message",e=>{
       if(!state.editingPostId||state.editingPostId===newsroomPostId(p.post)){state.editingPostId=newsroomPostId(p.post);upsert("newsroomPosts","postId",p.post);}
     }
     settleSave("NEWSROOM_",p);status("");post("NEWSROOM_ADMIN_REFRESH",{});return
+  }
+  if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_REVISION_HISTORY_REQUEST"){
+    const history=publicationHistory;
+    if(history.status!=="loading"||p.requestId!==history.requestId)return;
+    publicationHistory={...history,status:"error",snapshot:null,message:p.message||"Publication history unavailable. Try again."};
+    if(state.activePanel==="publicationhistory")renderPublicationHistory();return
   }
   if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_ADVERTISING_REPORT_REQUEST"){
     const report=state.adReport;

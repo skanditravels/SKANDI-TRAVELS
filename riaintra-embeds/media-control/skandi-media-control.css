@@ -1556,3 +1556,6 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 #builderSaveNotice{min-height:1.2em;margin:0 0 8px;overflow-wrap:anywhere}.mm-page-actions{flex-wrap:wrap;gap:6px}.mm-page-actions .btn:disabled{opacity:.55;cursor:not-allowed}
 
 .voy-production-findings{border-left:3px solid #9c681b;padding:10px 14px;margin:12px 0;background:#fffaf0;overflow-wrap:anywhere}.voy-production-findings ul{padding-left:20px;margin:8px 0}.print-page-tile{overflow-wrap:anywhere;min-width:0}.print-page-tile .btn{margin-top:8px}.print-page-tile .news-meta{flex-wrap:wrap}
+
+/* Revision evidence and review export controls. */
+.voy-review-export{align-items:end;flex-wrap:wrap;gap:8px;padding:10px 0}.voy-review-paper{min-width:155px;max-width:100%}.voy-revision-detail{min-width:0}.voy-revision-detail .voy-review-export>.field{min-width:0;max-width:100%}.voy-revision-detail select{max-width:100%}.voy-revision-preview{overflow:auto}.voy-revision-detail h3,.voy-revision-detail .help{overflow-wrap:anywhere}

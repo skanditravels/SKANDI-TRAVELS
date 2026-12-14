@@ -6,7 +6,7 @@ import { local } from "wix-storage-frontend";
 import { createStaffActivitySession } from "public/riaintraSession.js";
 import { getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import {
-  getVoyAdminBootstrap, getVoyAdvertisingReport, saveVoyIssue, saveVoyIssuePackage, saveVoyPage, saveVoyPages,
+  getVoyAdminBootstrap, getVoyAdvertisingReport, getVoyRevisionHistory, saveVoyIssue, saveVoyIssuePackage, saveVoyPage, saveVoyPages,
   reorderVoyPages, deleteVoyPage, deleteVoyIssue, publishVoyIssue, archiveVoyIssue,
   saveVoyEntity, deleteVoyEntity, listNewsroomAdminData, getNewsroomAdminBootstrap,
   saveNewsroomCategory, saveNewsroomPost, publishNewsroomPost, archiveNewsroomPost,
@@ -219,6 +219,12 @@ $w.onReady(function () {
       if (type === "VOY_OPEN_MEDIA_CONTROL") { wixLocation.to(SITE_MAP.mediaControl); return; }
 
       if (type === "NEWSROOM_ADMIN_READY" || type === "VOY_ADMIN_BOOTSTRAP") { await bootstrap(type === "VOY_ADMIN_BOOTSTRAP" && payload.reason === "manual"); return; }
+      if (type === "VOY_REVISION_HISTORY_REQUEST") {
+        const result = await getVoyRevisionHistory({issueId:payload.issueId,revision:payload.revision});
+        if (!result || result.ok !== true) throw new Error("VOY_REVISION_UNAVAILABLE");
+        send("VOY_REVISION_HISTORY_RESULT",{...result,requestId:String(payload.requestId || "").slice(0,180)});
+        return;
+      }
       if (type === "VOY_ADVERTISING_REPORT_REQUEST") {
         const result = await getVoyAdvertisingReport({ issueId: payload.issueId });
         if (!result || result.ok !== true) throw new Error("VOY_AD_REPORT_UNAVAILABLE");
