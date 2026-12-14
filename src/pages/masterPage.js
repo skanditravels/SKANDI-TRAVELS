@@ -243,7 +243,7 @@ const MASTER_CONFIG = Object.freeze({
         placeholder:"Email address"
       }),
       socialLinks:Object.freeze([
-        Object.freeze({ label:"Instagram", url:"https://www.instagram.com/skanditravels", iconAssetKey:"instagram" }),
+        Object.freeze({ label:"Instagram", url:"https://www.instagram.com/skanditravels", iconAssetKey:brandIcons.instagram }),
         Object.freeze({ label:"Facebook", url:"https://www.facebook.com/skanditravels", iconAssetKey:"facebook" }),
         Object.freeze({ label:"LinkedIn", url:"https://www.linkedin.com/en/skanditravels", iconAssetKey:"linkedin" })
       ]),
