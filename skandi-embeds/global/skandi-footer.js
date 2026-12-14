@@ -188,7 +188,7 @@ function render() {
       anchor.target = "_blank";
       anchor.rel = "noopener noreferrer";
 
-      const icon = safeExternal(item.iconUrl || master.brand?.assets?.[item.iconAssetKey] || "");
+      const icon = safeExternal(item.iconUrl || master.brand?.assets?.icons?.[item.iconAssetKey] || master.brand?.assets?.[item.iconAssetKey] || "");
       if (icon) {
         const image = document.createElement("img");
         image.src = icon;
