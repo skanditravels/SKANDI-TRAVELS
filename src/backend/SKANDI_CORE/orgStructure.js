@@ -12,7 +12,7 @@
 // - This core does not read or write staff_payroll_profiles. Payroll owns all payroll state.
 
 import { randomInt } from "crypto";
-import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { getSuccessFactorsApps, requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { members, authentication as memberAuthentication } from "@wix/members";
 import { auth } from "@wix/essentials";
@@ -1623,8 +1623,8 @@ export async function getRecruitingBootstrapCore() {
     positions,
     jobPostings: positions,
     interviews,
-    documents,
-    documentPackets: packets,
+    documents:documents.filter(row=>upper(row.document_type,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)),
+    documentPackets: packets.filter(row=>upper(row.payload?.packetType,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)).map(row=>{const {access_token,...safe}=row;return safe;}),
     history,
     historySegments: history,
     gaps,
@@ -1697,6 +1697,42 @@ function normalizeHireOffer(input, candidate) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result.contact_email)) throw new SkandiError("HR_OFFER_EMAIL_INVALID", "The offer contact email is invalid.");
   if (!["Exempt", "Nonexempt"].includes(result.classification)) throw new SkandiError("HR_OFFER_CLASSIFICATION_INVALID", "The offer classification is invalid.");
   return result;
+}
+
+function approvedOfferHtml(value) {
+  return String(value||"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch])).replace(/\r?\n/g,"<br>");
+}
+
+export async function issueRecruitingOfferCore(input={}) {
+  const session=await requireHr({manage:true});
+  const candidateId=text(input.candidateId,80);
+  if(!UUID.test(candidateId))throw new SkandiError("RECRUITING_CANDIDATE_REQUIRED","Select a candidate.");
+  const candidate=firstRow(await select("career_applicant_accounts",{id:`eq.${candidateId}`,limit:1}));
+  if(!candidate||["HIRED","REJECTED","WITHDRAWN"].includes(upper(candidate.status,40)))throw new SkandiError("HR_OFFER_CANDIDATE_INVALID","This application cannot receive an offer.");
+  const details=input.offerDetails?normalizeHireOffer(input.offerDetails,candidate):null;
+  const deadline=text(details?.acceptance_deadline||input.acceptanceDeadline,32), startDate=text(details?.start_date||input.startDate,32);
+  const approvedText=text(input.approvedOfferText,24000);
+  if(input.approved!==true||approvedText.length<100||!approvedText.toLowerCase().includes([candidate.first_name,candidate.last_name].join(" ").toLowerCase()))throw new SkandiError("HR_OFFER_REVIEW_REQUIRED","Approve the jurisdiction-specific offer, including the candidate's name, before issuing.");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(deadline)||isoDateOnly(deadline)!==deadline||deadline<isoDateOnly()||!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||isoDateOnly(startDate)!==startDate)throw new SkandiError("HR_OFFER_DATE_INVALID","Enter valid offer acceptance and employment start dates.");
+  const actorId=text(session.profile?.agentUserId||session.profile?.id,80);
+  if(!UUID.test(actorId))throw new SkandiError("HR_ACTOR_REQUIRED","Verified HR identity is required.");
+  const result=await rpcRequest({functionName:"issue_career_offer",body:{p_candidate_id:candidateId,p_expected_updated_at:candidate.updated_at,p_actor:actorId,p_offer_details:details||{},p_deadline:deadline,p_start_date:startDate,p_body_html:`<div>${approvedOfferHtml(approvedText)}</div>`}});
+  if(result?.ok!==true)throw new SkandiError("HR_OFFER_ISSUE_FAILED","The offer could not be issued. Refresh the candidate and check the current offer.");
+  await recruitingAudit(actorId,"EMPLOYMENT_OFFER_ISSUED","candidate",candidate.applicant_id||candidate.id,{packetId:result.packetId,documentId:result.documentId});
+  return {ok:true,packetId:result.packetId,documentId:result.documentId};
+}
+
+async function acceptedRecruitingOffer(candidate) {
+  const offer=portalObject(candidate.payload?.recruitingOffer);
+  if(!offer.documentId||!offer.packetId||!offer.acceptanceDeadline)throw new SkandiError("HR_OFFER_ACCEPTANCE_REQUIRED","Issue the approved employment offer and record candidate acceptance before hiring.");
+  const [packet,doc,acknowledgements]=await Promise.all([
+    select("career_document_packets",{packet_id:`eq.${offer.packetId}`,candidate_id:`eq.${candidate.id}`,limit:1}).then(firstRow),
+    select("career_documents",{document_id:`eq.${offer.documentId}`,candidate_id:`eq.${candidate.id}`,limit:1}).then(firstRow),
+    select("document_acknowledgements",{entity_id:`eq.${offer.documentId}`,status:"eq.ACKNOWLEDGED",active:"eq.true",limit:10})
+  ]);
+  const signed=acknowledgements.some(ack=>ack.payload?.domain==="CAREERS"&&ack.payload?.packetId===offer.packetId&&ack.payload?.candidateId===candidate.id&&ack.payload?.electronicConsent===true&&ack.member_id===candidate.email&&Boolean(ack.file_url)&&Number.isFinite(Date.parse(ack.payload?.executedAt))&&String(ack.payload.executedAt).slice(0,10)<=offer.acceptanceDeadline);
+  if(!signed||packet?.status!=="COMPLETED"||!["ACKNOWLEDGED","VERIFIED"].includes(upper(doc?.verification_status,40)))throw new SkandiError("HR_OFFER_ACCEPTANCE_REQUIRED","Candidate acceptance of the issued offer is required before hiring.");
+  return offer;
 }
 
 // Claim a persisted hire event before calling Wix. This is deliberately a
@@ -1774,6 +1810,7 @@ export async function saveRecruitingCandidateCore(input = {}) {
   if (!firstName || !lastName) throw new SkandiError("RECRUITING_CANDIDATE_NAME_REQUIRED", "Candidate name is required.");
   const candidatePayload = { ...portalObject(input.payload) };
   delete candidatePayload.staffOnboarding;
+  delete candidatePayload.recruitingOffer;
   const body = {
     ...(!id ? { applicant_id: applicantId } : {}),
     position_id: text(input.positionId || input.positionApplied, 120) || null,
@@ -1809,6 +1846,7 @@ export async function updateRecruitingCandidateStageCore({ id = "", status = "",
   if (!["APPLIED","SCREENING","INTERVIEW","SRA","DGR","OFFER","REJECTED","WITHDRAWN","HIRED"].includes(upper(cleanStatus,80))) throw new SkandiError("RECRUITING_STAGE_INVALID","Choose a valid recruiting stage.");
   if (upper(candidate.status,80)==="HIRED" && upper(cleanStatus,80)!=="HIRED") throw new SkandiError("HR_HIRED_RECORD_IMMUTABLE","Use the employee lifecycle workflow to change a hired employee.");
   if (upper(cleanStatus, 80) !== "HIRED") {
+    if(upper(cleanStatus,80)==="OFFER")throw new SkandiError("HR_OFFER_ISSUE_REQUIRED","Use the approved offer action to issue the candidate offer.");
     const saved = firstRow(await restRequest({ table:"career_applicant_accounts", method:"PATCH", query:{id:`eq.${cleanId}`}, body:{status:cleanStatus,updated_at:new Date().toISOString()} }));
     if (!saved) throw new SkandiError("RECRUITING_STAGE_SAVE_FAILED", "Candidate stage could not be saved.");
     await recruitingAudit(actorId,"CANDIDATE_STAGE_CHANGED","candidate",saved.applicant_id || cleanId,{status:cleanStatus});
@@ -1816,7 +1854,8 @@ export async function updateRecruitingCandidateStageCore({ id = "", status = "",
   }
   await requireHr({ manage:true });
   const isNewHire = upper(candidate.status, 80) !== "HIRED";
-  const preparedOffer = normalizeHireOffer(offerDetails, candidate);
+  const issuedOffer=candidate.candidate_profile_id && isNewHire ? await acceptedRecruitingOffer(candidate) : null;
+  const preparedOffer = normalizeHireOffer(issuedOffer ? (Object.keys(portalObject(issuedOffer.offerDetails)).length?issuedOffer.offerDetails:null) : offerDetails, candidate);
   const loginEmail = normalizeCorporateEmail(staffEmail || candidate.email);
   const personalEmail = normalizeCorporateEmail(candidate.email);
   const corporateEmail = plannedCorporateEmail(candidate.first_name, candidate.last_name);
@@ -1844,7 +1883,7 @@ export async function updateRecruitingCandidateStageCore({ id = "", status = "",
     passwordSetupPending = recovered.created === true && recovered.passwordEmailSent !== true;
   }
   if (!matched) {
-    const created = await createEmployeeCore({firstName:candidate.first_name,lastName:candidate.last_name,phone:candidate.phone||"",corporateEmail,personalEmail,wixLoginEmail:loginEmail,recruitingApplicantId:cleanId,passwordEmailForNewMemberOnly:true});
+    const created = await createEmployeeCore({firstName:candidate.first_name,lastName:candidate.last_name,phone:candidate.phone||"",corporateEmail,personalEmail,wixLoginEmail:loginEmail,recruitingApplicantId:cleanId,passwordEmailForNewMemberOnly:true,...(issuedOffer?{employmentStartDate:issuedOffer.startDate,employmentOfferReference:issuedOffer.documentId}:{})});
     memberId = created.wixMember?.member?.id || "";
     employee = created.employee;
     passwordSetupPending = created.wixMember?.created === true && created.wixMember?.passwordEmailSent !== true;
