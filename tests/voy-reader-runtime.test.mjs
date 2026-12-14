@@ -15,6 +15,9 @@ class FixtureResources extends ResourceLoader {
     return null;
   }
 }
+// Keep the native Node failure path intact, but retain the underlying stack
+// if an asynchronous browser-fixture error reaches the test runner.
+process.on('uncaughtExceptionMonitor', error=>console.error('VOY fixture uncaught exception:',error.stack||error));
 const root=fileURLToPath(new URL('..',import.meta.url));
 const compiled=(async()=>{
   const row=(await inventory(root)).rows.find(item=>item.key==='voy');
@@ -44,11 +47,17 @@ function fixture(){
   };
 }
 async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf,orientation='landscape'}={}){
-  const sent=[],errors=[],lifecycle={created:0,destroyed:0},log=new VirtualConsole();
+  const sent=[],errors=[],observers=new Set(),lifecycle={created:0,destroyed:0},log=new VirtualConsole();
   log.on('jsdomError',error=>{if(error.type!=='css parsing')errors.push(error.message);});
   const dom=new JSDOM(await compiled,{
     url:'https://embed.example/voy',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:log,resources:new FixtureResources(),
     beforeParse(window){
+      // Run native observers unchanged throughout the assertions. Track their
+      // handles so teardown can dispose them before JSDOM empties the body.
+      const NativeMutationObserver=window.MutationObserver;
+      window.MutationObserver=class extends NativeMutationObserver{
+        constructor(callback){super(callback);observers.add(this);}
+      };
       window.postMessage=message=>sent.push(message);
       window.scrollTo=()=>{};
       window.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -80,11 +89,20 @@ async function mount(t,{flip=true,paired=false,reducedMotion=false,pdf,orientati
   });
   const window=dom.window,document=window.document;
   t.after(async()=>{
-    // Let iframe load/focus tasks and scheduled layout work settle before
-    // disposing the document. Do not swallow post-test errors.
+    // JSDOM 26.1 window.close() clears the document body and recursively
+    // closes child windows, but does not dispatch the browser's pagehide or
+    // disconnect DOM observers. Dispose the compiled-page lifecycle before
+    // that operation; otherwise body removal queues callbacks in a dead realm.
     await until(()=>document.readyState==='complete','Fixture document must finish loading');
     await new Promise(resolve=>window.requestAnimationFrame(()=>window.requestAnimationFrame(resolve)));
-    await delay();window.close();
+    window.dispatchEvent(new window.Event('pagehide'));
+    observers.forEach(observer=>observer.disconnect());
+    window.stop();
+    // Detach frames while the parent document is still alive. This avoids
+    // JSDOM's recursive child close followed by a second close on detachment.
+    for(const frame of document.querySelectorAll('iframe,frame'))frame.remove();
+    await delay();
+    window.close();
   });
   await until(()=>document.readyState==='complete','Fixture document must finish loading');
   const receive=(type,payload,source=window)=>window.dispatchEvent(new window.MessageEvent('message',{source,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
