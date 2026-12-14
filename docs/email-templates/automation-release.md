@@ -19,6 +19,8 @@ The first two exports produce editor content and the expected schema and recipie
 
 The compiler reads the localized variant only for an explicit package locale or a new package-only definition. Existing defaults remain available. The catalog has 140 workflow keys and 532 variants. External copy covers five languages. Availability of copy does not establish a site's enabled markets. Use en-US on this installation until another event-specific configuration is approved. Staff copy is en-US. No implicit language fallback is used when an explicit locale is supplied.
 
+The Wix validator requires a UUID format for the contactId mapping. The exporter includes that constraint, a field title and a synthetic example for each trigger property. Keep examples inside the schema. Do not use them as event defaults. For Generate Action Input Mapping, extract content from the exported action and supply it alongside action at the request root. Add a verified sender and the correct topic to the action first. Confirm the topic label in the Wix editor. The expiry reminder topic is unsuitable for travel points credits.
+
 The source copy is generated. To reproduce it, extract the original SKANDI Email Kit 1.0 on a trusted machine and run `node installer/import-email-kit.mjs /path/to/SKANDI-Email-Kit --check`. The importer pins the manifest fingerprint and checks each contributing file. Omitting `--check` regenerates the resource. Review changes before updating a pinned manifest.
 
 ## Event and recipient contract

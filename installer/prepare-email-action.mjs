@@ -5,6 +5,17 @@ import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 import { compileAutomationEmailContent } from '../src/backend/SKANDI_CORE/automationEmailTemplates.js';
 
+// Only for the Wix builder's override schema. Never use examples as event data.
+const examples = Object.freeze({
+  eventId: createHash('sha256').update('synthetic-testing-event').digest('hex'),
+  contactId:'00000000-0000-4000-8000-000000000001', recipientEmail:'applicant@example.invalid',
+  actionUrl:'https://example.invalid/account', privacyUrl:'https://example.invalid/privacy',
+  supportUrl:'https://example.invalid/help', legalName:'Example Company', postalAddress:'Example Address',
+  greeting:'Hello', clubPoints:'125', clubPointsChange:'+25', applicantCode:'000000',
+  caseReference:'SKS-2026-0000000-TST', caseStatus:'pending', time:'Dec 14, 2026, 12:00 UTC',
+  reference:'CAND-0000000000000-00000000', applicationRef:'CAND-0000000000000-00000000'
+});
+
 export function prepare(workflowKey, audience, packageLocale) {
   assert.ok(workflowKey && audience && packageLocale, 'Provide WORKFLOW AUDIENCE LOCALE');
   const compiled = compileAutomationEmailContent({ workflowKey, audience, packageLocale });
@@ -23,10 +34,16 @@ export function prepare(workflowKey, audience, packageLocale) {
         participants:[{type:'EMAIL',value:'{{var("recipientEmail")}}'}]}}
     ]}};
   } else {
-    properties.contactId = {type:'string',identityType:'contact'};
+    properties.contactId = {type:'string',format:'uuid',identityType:'contact'};
     action.recipients = {recipientType:'TRIGGER_CONTACT',triggerContactOptions:{contactIdPath:'contactId'}};
   }
-  result.overrideSchema = { type:'object', properties, required:Object.keys(properties) };
+  for (const [key, field] of Object.entries(properties)) {
+    assert.ok(Object.hasOwn(examples,key), 'Missing schema example for ' + key);
+    field.title = key.replace(/([A-Z])/g,' $1').replace(/^./,s=>s.toUpperCase()).replace(/ Url$/,' URL').replace(/ Id$/,' ID');
+    field.examples = [examples[key]];
+  }
+  result.overrideSchema = { $schema:'http://json-schema.org/draft-07/schema',
+    type:'object', properties, required:Object.keys(properties) };
   return result;
 }
 
