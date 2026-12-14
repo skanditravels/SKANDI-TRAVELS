@@ -96,3 +96,8 @@ Run 49355047812 still failed after the individual test assertions, with repeated
 ### 2026-12-14 — advertising planning boundary
 
 The Phase 4 internal advertising planning subtype is stored in Media Control's existing campaign entity, never in a public publication snapshot. Page content remains independently authored and approved. Planning status and dates do not confer approval, reserve space or modify/expire published magazine pages. Only labeled advertisement pages are assignable in this increment; financial terms, contract and billing records, consent-aware measured analytics and automatic campaign enforcement remain separate authorized work. See Media Control's README for scope and installation details.
+
+
+### 2026-12-14 — staff placement evidence
+
+The backend-only placement helper reuses the canonical public catalogue validator and returns only revision/date and page IDs, numbers and template identifiers to the authorized staff report. It is not a public web method. Public output and tracking remain unchanged. The staff report verifies page assignment, not creative approval or actual customer impressions. No schema or permission change is included.
