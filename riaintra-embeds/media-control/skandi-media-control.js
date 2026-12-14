@@ -44,7 +44,7 @@ function saveLocal(){try{const {activeModule,activePanel,selectedIssueId,selecte
 const baseState={
   session:{}, voyLoaded:false, voyIssuesLoaded:false, voyArticlesLoaded:false, libraryLoaded:false, activeModule:"overview", activePanel:"controlhome", selectedIssueId:"", selectedPageId:"", selectedArticleId:"",
   issues:[], pages:[], articles:[], categories:[], banners:[], travelCards:[], assets:[], libraryAssets:[], assetResults:[],
-  campaigns:[], campaignView:"marketing", campaignSaveNotice:"", editingCampaignId:"", editingAdCampaignId:"", approvals:[], connectors:{}, destinationResearch:null, seoResult:null, apiStatus:[],
+  campaigns:[], campaignView:"marketing", campaignSaveNotice:"", adReport:{issueId:"",requestId:"",status:"idle",result:null,message:""}, editingCampaignId:"", editingAdCampaignId:"", approvals:[], connectors:{}, destinationResearch:null, seoResult:null, apiStatus:[],
   newsroomPosts:[], newsroomCategories:[], newsroomMedia:[], pressContacts:[], newsroomLoaded:false, editingPostId:"", newsChannel:"INTERNAL", newsChannelsReady:false, editingContactId:"",
   brandKit:{name:"SKANDI VOY",tone:"Premium, warm, practical and commercially sharp",fonts:"Montserrat / Tahoma",colors:"#022e64, #0b3a7a, #5FC7CF, #ffffff",requiredWords:"SKANDI Travels, curated, destination, experience",blockedWords:"cheap, guaranteed, best in the world",defaultCta:"Explore destination"},
   qualityResult:null, brandGuardResult:null, printQa:null, distributionKit:null, distributionKits:[],
@@ -730,8 +730,29 @@ function changeCampaignEditor(field,id){
   if(dirtyPanels.has("campaign")&&!confirm("Discard unsaved campaign changes?"))return;
   dirtyPanels.delete("campaign");state[field]=id;state.campaignSaveNotice="";renderCampaign();
 }
+const AD_EVIDENCE_LABELS={UNASSIGNED:"No page assigned",ISSUE_ARCHIVED:"Issue archived",ISSUE_NOT_PUBLISHED:"Issue not published",SNAPSHOT_UNAVAILABLE:"Snapshot unavailable",PAGE_NOT_PUBLISHED:"Page not in current publication",NOT_ADVERTISEMENT:"Published page is not an advertisement",PLACEMENT_MISMATCH:"Published page position differs",SNAPSHOT_MATCH:"Published placement matches"};
+let adReportSequence=0;
+function renderAdReport(){
+  const report=state.adReport,issueId=report.issueId||currentIssueId(),result=report.result;
+  const issues=state.issues.map(i=>({id:i.issueId||i._id,title:i.title||i.issueId})).filter(i=>i.id);
+  const options='<option value="">Select issue</option>'+issues.map(i=>`<option value="${esc(i.id)}" ${i.id===issueId?"selected":""}>${esc(i.title)}</option>`).join("");
+  const rows=Array.isArray(result?.placements)?result.placements:[];
+  const summary=result?`<div class="voy-ad-report-summary"><div><span class="label">Issue status</span><strong>${esc(result.issueStatus||"Unknown")}</strong></div><div><span class="label">Current publication revision</span><strong>${result.revision==null?"Unavailable":esc(result.revision)}</strong></div><div><span class="label">Publication date (UTC)</span><strong>${esc(result.publishedAt?.slice(0,10)||"Unavailable")}</strong></div><div><span class="label">Matching page assignments</span><strong>${rows.filter(row=>row.evidence==="SNAPSHOT_MATCH").length} / ${rows.length}</strong></div></div>
+  <p class="help">Snapshot: ${esc(result.snapshotStatus||"Unknown")} · Checked: ${esc(result.generatedAt||"")}</p>
+  <div class="voy-ad-report-measurement"><strong>Engagement</strong><span>Impressions: Not measured</span><span>Clicks: Not measured</span><span>CTR: Not measured</span></div>
+  ${rows.length?`<div class="voy-ad-report-table-wrap"><table class="voy-ad-report-table"><thead><tr><th>Advertiser / campaign</th><th>Plan</th><th>Published placement evidence</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${esc(row.advertiserName)}</strong><div>${esc(row.name)}</div></td><td>${esc(adPlacementLabel(row.placement))}<div>${esc(row.planningStatus)}</div><div>${esc([row.startDate,row.endDate].filter(Boolean).join(" to ")||"Unscheduled")}</div></td><td><strong>${esc(AD_EVIDENCE_LABELS[row.evidence]||"Evidence unavailable")}</strong><div>${row.publishedPageNo==null?"No published page verified":"Page "+esc(row.publishedPageNo)}</div>${row.duplicateAssignment?'<div>Review duplicate assignment</div>':""}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">No saved advertising plans for this issue.</div>'}`:"";
+  return `<section class="panel voy-ad-report"><h3>Published placement report</h3><p class="help">Internal snapshot evidence, not proof of live delivery or advertiser creative approval. Planning dates do not change published content.</p><div class="row"><div class="field"><label class="label" for="adReportIssueFilter">Issue</label><select id="adReportIssueFilter">${options}</select></div><button class="btn primary" data-action="load-ad-report" ${!state.voyLoaded||!issues.some(i=>i.id===issueId)||report.status==="loading"?"disabled":""}>Check published placements</button></div><p id="adReportStatus" role="status" class="help">${esc(report.message||"")}</p>${summary}</section>`;
+}
+function requestAdReport(){
+  const issueId=$("adReportIssueFilter")?.value||"";
+  if(!issueId||!state.voyLoaded)return;
+  const requestId="voy-ad-report-"+Date.now()+"-"+(++adReportSequence);
+  state.adReport={issueId,requestId,status:"loading",result:null,message:"Checking current publication…"};
+  renderCampaign();post("VOY_ADVERTISING_REPORT_REQUEST",{issueId,requestId});
+}
 function renderCampaign(){
-  const tabs=`<div class="row" role="group" aria-label="Campaign workspace" style="margin-bottom:12px"><button class="btn" data-action="open-marketing-campaigns" aria-pressed="${state.campaignView!=="advertising"}">Marketing campaigns</button><button class="btn" data-action="open-ad-campaigns" aria-pressed="${state.campaignView==="advertising"}">VOY advertising</button></div>`;
+  const tabs=`<div class="row" role="group" aria-label="Campaign workspace" style="margin-bottom:12px"><button class="btn" data-action="open-marketing-campaigns" aria-pressed="${state.campaignView==="marketing"}">Marketing campaigns</button><button class="btn" data-action="open-ad-campaigns" aria-pressed="${state.campaignView==="advertising"}">VOY advertising</button><button class="btn" data-action="open-ad-report" aria-pressed="${state.campaignView==="report"}">Placement report</button></div>`;
+  if(state.campaignView==="report"){$("panel-campaign").innerHTML=tabs+renderAdReport();return}
   if(state.campaignView==="advertising"){$("panel-campaign").innerHTML=tabs+renderAdvertisingCampaigns();return}
   const issue=currentIssue(),existing=state.campaigns.find(c=>recordId(c)===state.editingCampaignId&&!isAdCampaign(c))||{};
   $("panel-campaign").innerHTML=tabs+`
@@ -1133,7 +1154,11 @@ function handleAction(action){
   if(action==="make-travel-card-from-research"){const r=state.destinationResearch;if(!r){toast("Run research first.","bad");return}const c={cardId:uid("CARD"),title:r.destination,path:`/destinations/${String(r.destination).toLowerCase().replace(/[^a-z0-9]+/g,"-")}`,imageUrl:"",active:true,tags:arr(r.bestFor),summary:r.summary};state.travelCards.unshift(c);post("VOY_ADMIN_SAVE_TRAVEL_CARD",{card:c});refreshAfterSave("save-travel-card");setPanel("travelcards");return}
   if(action==="generate-pr-brief"||action==="request-pr-brief"){post("VOY_PR_BRIEF_GENERATE_REQUEST",{campaign:collectCampaign(),issue:currentIssue(),pages:issuePages()});toast("PR brief generation requested.");return}
   if(action==="generate-social-pack"){post("VOY_SOCIAL_PACK_GENERATE_REQUEST",{campaign:collectCampaign(),issue:currentIssue()});toast("Social pack requested.");return}
-  if(action==="open-marketing-campaigns"||action==="open-ad-campaigns"){const view=action==="open-ad-campaigns"?"advertising":"marketing";if(view!==state.campaignView)changeCampaignEditor("campaignView",view);return}
+  if(["open-marketing-campaigns","open-ad-campaigns","open-ad-report"].includes(action)){
+    const view=action==="open-ad-report"?"report":action==="open-ad-campaigns"?"advertising":"marketing";
+    if(view!==state.campaignView)changeCampaignEditor("campaignView",view);return
+  }
+  if(action==="load-ad-report"){requestAdReport();return}
   if(action==="new-campaign"){changeCampaignEditor("editingCampaignId","");return}
   if(action==="new-ad-campaign"){changeCampaignEditor("editingAdCampaignId","");return}
   if(action==="save-campaign"||action==="save-ad-campaign"){
@@ -1209,6 +1234,7 @@ document.addEventListener("change",event=>{if(selectionIds.has(event.target.id)&
 function markEditorDirty(event){const field=event.target;if(!field?.matches?.("input,textarea,select,[contenteditable=true]")||selectionIds.has(field.id))return;const panel=field.closest(".panel-view");if(!panel||!editablePanels.has(panel.id.replace(/^panel-/,""))||field.type==="search"||/query|search|filter/i.test(field.id||""))return;const id=panel.id.replace(/^panel-/,"");dirtyPanels.add(id);editVersions.set(id,(editVersions.get(id)||0)+1)}
 document.addEventListener("input",markEditorDirty,true);document.addEventListener("change",markEditorDirty,true);
 document.addEventListener("change",event=>{
+  if(event.target.id==="adReportIssueFilter"){state.adReport={issueId:event.target.value,requestId:"",status:"idle",result:null,message:""};renderCampaign();return}
   if(event.target.id==="adIssueId")$("adPageId").innerHTML=adPageOptions(event.target.value);
   if(["adIssueId","adPageId","adPlacement","adStatus","adStartDate","adEndDate"].includes(event.target.id))updateAdPlacementHint();
 });
@@ -1381,11 +1407,20 @@ window.addEventListener("message",e=>{
     state.pressContacts=d.pressContacts||d.contacts||state.pressContacts;
     if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return;
   }
+  if(m.type==="VOY_ADVERTISING_REPORT_RESULT"){
+    const report=state.adReport;
+    if(report.status!=="loading"||p.requestId!==report.requestId||p.issueId!==report.issueId)return;
+    if(p.ok!==true||!Array.isArray(p.placements)){
+      state.adReport={...report,status:"error",result:null,message:"Placement report could not be verified."};
+    }else state.adReport={...report,status:"ready",result:p,message:"Current snapshot check complete."};
+    if(state.campaignView==="report")renderCampaign();return;
+  }
   if(m.type==="VOY_ADMIN_SAVED"){
     const pending=p.requestId?pendingActions.get(p.requestId):null;
     if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){
       if(p.ok!==true||!p.entity||p.entity.entityType!=="campaign"||recordId(p.entity)!==pending.campaignId){pendingActions.delete(p.requestId);const button=findAction(pending.key);if(button)button.disabled=false;actionError("Save was not confirmed. Refresh the records before retrying.",pending.key);return}
       const saved=p.entity;upsert("campaigns","campaignId",saved);
+      if(isAdCampaign(saved)){state.adReport={issueId:state.adReport.issueId,requestId:"",status:"idle",result:null,message:"Campaign changed. Check placements again."}}
       if(isAdCampaign(saved)&&state.editingAdCampaignId===recordId(saved)&&$("adExpectedUpdatedAt"))$("adExpectedUpdatedAt").value=saved.updatedAt||"";
       const button=findAction(pending.key);if(button)button.disabled=false;
       settleSave("VOY_",p);
@@ -1408,6 +1443,12 @@ window.addEventListener("message",e=>{
       if(!state.editingPostId||state.editingPostId===newsroomPostId(p.post)){state.editingPostId=newsroomPostId(p.post);upsert("newsroomPosts","postId",p.post);}
     }
     settleSave("NEWSROOM_",p);status("");post("NEWSROOM_ADMIN_REFRESH",{});return
+  }
+  if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_ADVERTISING_REPORT_REQUEST"){
+    const report=state.adReport;
+    if(report.status!=="loading"||p.requestId!==report.requestId)return;
+    state.adReport={...report,status:"error",result:null,message:p.message||"Placement report unavailable. Try again."};
+    if(state.campaignView==="report")renderCampaign();return;
   }
   if(m.type==="VOY_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);if(pending?.type==="VOY_ADMIN_SAVE_CAMPAIGN"&&pending.panel==="campaign"){const button=findAction(pending.key);if(button)button.disabled=false}actionError(m.message||p.message||"The action could not be completed.",pending?.key);return}
   if(m.type==="NEWSROOM_ADMIN_ERROR"){const match=p.requestId?[p.requestId,pendingActions.get(p.requestId)]:[...pendingActions.entries()].find(([,item])=>item.type===p.action)||[];const pending=match[1];if(match[0])pendingActions.delete(match[0]);actionError(m.message||p.message||"The newsroom action could not be completed.",pending?.key);return}
