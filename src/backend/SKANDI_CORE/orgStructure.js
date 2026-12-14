@@ -12,7 +12,7 @@
 // - This core does not read or write staff_payroll_profiles. Payroll owns all payroll state.
 
 import { randomInt } from "crypto";
-import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { restRequest, rpcRequest, storageCreateSignedReadUrl } from "backend/SKANDI_CORE/supabaseServer";
 import { getSuccessFactorsApps, requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { members, authentication as memberAuthentication } from "@wix/members";
 import { auth } from "@wix/essentials";
@@ -2350,6 +2350,33 @@ export async function requestRecruitingDocumentCore({ candidateId = "", document
   return { ok: true, document: saved,packet };
 }
 
+async function recruitingFileCandidate(candidateId) {
+  const id=text(candidateId,160);
+  if(!/^[A-Za-z0-9_-]+$/.test(id))throw new SkandiError("RECRUITING_CANDIDATE_REQUIRED","Select a candidate.");
+  const candidate=firstRow(await select("career_applicant_accounts",{select:"*",...(UUID.test(id)?{id:`eq.${id}`}:{applicant_id:`eq.${id}`}),limit:1}));
+  if(!candidate)throw new SkandiError("RECRUITING_CANDIDATE_NOT_FOUND","Candidate not found.");
+  return candidate;
+}
+
+export async function getRecruitingFileCore({candidateId="",documentId="",kind=""}={}) {
+  const session=await requireRecruiting({manage:false});
+  const candidate=await recruitingFileCandidate(candidateId);
+  let reference="", label="Applicant file";
+  if(documentId){
+    const id=text(documentId,160);
+    if(!/^[A-Za-z0-9_-]+$/.test(id))throw new SkandiError("RECRUITING_DOCUMENT_ID_REQUIRED","Select a document.");
+    const doc=firstRow(await select("career_documents",{select:"*",...(UUID.test(id)?{id:`eq.${id}`}:{document_id:`eq.${id}`}),limit:1}));
+    if(!doc||![candidate.id,candidate.applicant_id].filter(Boolean).includes(doc.candidate_id))throw new SkandiError("RECRUITING_DOCUMENT_NOT_FOUND","Document not found for this candidate.");
+    reference=doc.file_url;label=text(doc.title,240)||label;
+  } else if(kind==="CV"){reference=candidate.resume_url;label="CV / résumé";}
+  else if(kind==="COVER"){reference=candidate.cover_letter_url;label="Cover letter";}
+  const match=String(reference||"").match(/^storage:\/\/skandi-private-assets\/(careers\/[^?#]+)$/);
+  if(!match||match[1].split("/").some(part=>part===".."||part==="."))throw new SkandiError("RECRUITING_PRIVATE_FILE_REQUIRED","No supported private attachment is available. Ask HR to review the original record.");
+  const signed=await storageCreateSignedReadUrl({bucket:"skandi-private-assets",path:match[1],expiresIn:300,download:true});
+  await recruitingAudit(text(session.profile?.agentUserId||session.profile?.id,80)||null,"RECRUITING_FILE_ACCESSED","candidate",candidate.id,{documentId:text(documentId,160),kind:text(kind,20)});
+  return {ok:true,label,url:signed.signedUrl,expiresIn:300};
+}
+
 export async function verifyRecruitingDocumentCore({ documentId = "", candidateId = "", evidenceReference = "" } = {}) {
   const session = await requireRecruiting({ manage: true });
   const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
@@ -2358,6 +2385,10 @@ export async function verifyRecruitingDocumentCore({ documentId = "", candidateI
   if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new SkandiError("RECRUITING_DOCUMENT_ID_REQUIRED", "Document is required.");
   const existing = firstRow(await select("career_documents", {select:"*", ...(UUID.test(id) ? {id:`eq.${id}`} : {document_id:`eq.${id}`}), limit:1}));
   if (!existing) throw new SkandiError("RECRUITING_DOCUMENT_NOT_FOUND", "Document not found.");
+  const candidate=await recruitingFileCandidate(candidateId);
+  if(![candidate.id,candidate.applicant_id].filter(Boolean).includes(existing.candidate_id))throw new SkandiError("RECRUITING_DOCUMENT_NOT_FOUND","Document not found for this candidate.");
+  if(portalObject(existing.payload).action==="UPLOAD" && (!existing.file_url||upper(existing.verification_status)!=="SUBMITTED"))throw new SkandiError("RECRUITING_UPLOAD_REQUIRED","Wait for the applicant to submit this attachment.");
+  if(upper(existing.document_type)==="EMPLOYMENT_OFFER"&&upper(existing.verification_status)!=="ACCEPTED")throw new SkandiError("RECRUITING_OFFER_ACCEPTANCE_REQUIRED","The applicant must accept the offer first.");
   const reference = text(evidenceReference,300);
   if (!existing.file_url && reference.length < 4) throw new SkandiError("RECRUITING_DOCUMENT_EVIDENCE_REQUIRED", "Attach the document or enter a reference to the record you reviewed.");
   const saved = firstRow(await restRequest({ table: "career_documents", method: "PATCH", query: { id:`eq.${existing.id}`, updated_at:existing.updated_at?`eq.${existing.updated_at}`:"is.null" }, body: { verification_status: "VERIFIED", verified_by_agent_user_id: actorId, verified_at: new Date().toISOString(), payload:{...portalObject(existing.payload), ...(reference?{verificationEvidenceReference:reference}:{})}, updated_at: new Date().toISOString() } }));
