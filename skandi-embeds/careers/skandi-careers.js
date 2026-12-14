@@ -453,6 +453,11 @@ function openDocument(index){
   if(!doc)return;
   $("viewerTitle").textContent=doc.title||"Applicant document";
   $("viewerStatus").textContent=doc.status||doc.documentType||"Review before signing";
+  const employmentOffer=doc.documentType==="EMPLOYMENT_OFFER";
+  const yes=document.querySelector("input[name='decision'][value='approved']")?.closest("label")?.querySelector("span");
+  const no=document.querySelector("input[name='decision'][value='notApproved']")?.closest("label")?.querySelector("span");
+  if(yes)yes.textContent=employmentOffer?"Accept employment offer":"Acknowledge / approve";
+  if(no)no.textContent=employmentOffer?"Decline employment offer":"Do not approve";
   const uploadMode=doc.action==="UPLOAD";
   $("documentSignCard").classList.toggle("hidden",uploadMode);
   $("documentUploadCard").classList.toggle("hidden",!uploadMode);
