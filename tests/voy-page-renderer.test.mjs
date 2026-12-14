@@ -417,3 +417,51 @@ test('unsaved block edits and drafts never enter the loaded issue flatplan or pu
   assert.equal(d.querySelectorAll('#panel-builder [data-block-field="title"]').length,1,'Discard restores original structured items');
   assert.deepEqual(errors,[]);
 });
+
+
+test('review PDF proof supports A4 and Letter, with explicit editorial provenance and cleanup',t=>{
+  const {w,d,errors}=editor(t,[{...fixture('feature'),status:'APPROVED'}]);
+  let prints=0;w.print=()=>prints++;
+  d.querySelector('[data-module="review"]').click();d.querySelector('[data-panel="printqa"]').click();
+  const paper=d.querySelector('#panel-printqa [data-review-paper]');
+  paper.value='letter';paper.dispatchEvent(new w.Event('change',{bubbles:true}));
+  d.querySelector('[data-action="export-review-layout"]').click();
+  const root=d.getElementById('voy-print-root');assert(root);assert.equal(root.dataset.paper,'letter');assert.equal(root.dataset.source,'editorial');
+  assert.equal(root.querySelectorAll('.voy-review-sheet').length,1);assert.match(root.querySelector('.voy-proof-label').textContent,/REVIEW COPY.*Loaded editorial pages.*APPROVED/);
+  assert.match(root.textContent,/PAGE_BODY_SENTINEL/);
+  w.dispatchEvent(new w.Event('afterprint'));assert.equal(d.getElementById('voy-print-root'),null);
+  paper.value='a4';paper.dispatchEvent(new w.Event('change',{bubbles:true}));
+  d.querySelector('[data-action="export-review-text"]').click();
+  assert(d.querySelector('#voy-print-root.voy-print-review.voy-print-text'));assert.equal(d.getElementById('voy-print-root').dataset.paper,'a4');
+  assert.equal(prints,2);assert.deepEqual(errors,[]);
+  w.dispatchEvent(new w.Event('afterprint'));
+});
+test('publication history correlates requests and prints only the inspected historical snapshot',t=>{
+  const {w,d,sent,errors}=editor(t,[{...fixture('feature'),title:'Mutable draft title'}]);
+  let prints=0;w.print=()=>prints++;
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  receive('VOY_ADMIN_BOOTSTRAP_RESULT',{issues:[{issueId:'test-issue',title:'Mutable issue'},{issueId:'second-issue',title:'Second issue'}],pages:[fixture('feature')],articles:[],assets:[]});
+  d.querySelector('[data-panel="publicationhistory"]').click();d.querySelector('[data-action="load-revision-history"]').click();
+  const requests=()=>sent.filter(x=>x.type==='VOY_REVISION_HISTORY_REQUEST');
+  const listRequest=requests().at(-1).payload;assert.equal(listRequest.issueId,'test-issue');assert.equal(listRequest.revision,null);
+  const list={ok:true,issueId:'test-issue',issueStatus:'PUBLISHED',requestId:listRequest.requestId,revisions:[{revision:3,isCurrent:true,publishedAt:'2026-12-01T12:00:00Z'},{revision:2,isCurrent:false,publishedAt:'2026-11-01T12:00:00Z'}]};
+  receive('VOY_REVISION_HISTORY_RESULT',{...list,requestId:'wrong'});assert.equal(d.querySelector('[data-inspect-revision="2"]'),null);
+  receive('VOY_REVISION_HISTORY_RESULT',list);d.querySelector('[data-inspect-revision="2"]').click();
+  const request=requests().at(-1).payload;assert.equal(request.revision,2);
+  const historicalPage={...fixture('feature'),title:'Historical published title',body:'HISTORICAL_SNAPSHOT_BODY',status:'PUBLISHED',snapshotRevision:2};
+  const snapshot={ok:true,issueId:'test-issue',requestId:request.requestId,revision:2,isCurrent:false,publishedAt:'2026-11-01T12:00:00Z',issue:{issueId:'test-issue',title:'Historical issue title',revision:2},pages:[historicalPage]};
+  receive('VOY_REVISION_HISTORY_RESULT',snapshot);
+  assert.match(d.querySelector('.voy-revision-preview').textContent,/Historical published title/);
+  assert.doesNotMatch(d.querySelector('.voy-revision-preview').textContent,/Mutable draft title/);
+  d.querySelector('[data-action="print-revision-layout"]').click();
+  const root=d.getElementById('voy-print-root');assert.equal(root.dataset.source,'snapshot');assert.match(root.textContent,/Publication revision 2/);assert.match(root.textContent,/HISTORICAL_SNAPSHOT_BODY/);assert.doesNotMatch(root.textContent,/Mutable issue|Mutable draft title/);assert.equal(prints,1);
+  w.dispatchEvent(new w.Event('afterprint'));
+  const select=d.getElementById('revisionIssueFilter');select.value='second-issue';select.dispatchEvent(new w.Event('change',{bubbles:true}));
+  assert.equal(d.querySelector('.voy-revision-preview'),null);
+  receive('VOY_REVISION_HISTORY_RESULT',snapshot);assert.equal(d.querySelector('.voy-revision-preview'),null);
+  d.querySelector('[data-action="load-revision-history"]').click();const second=requests().at(-1).payload;
+  receive('VOY_ADMIN_ERROR',{action:'VOY_REVISION_HISTORY_REQUEST',requestId:second.requestId,message:'Synthetic error'});
+  assert.match(d.getElementById('revisionHistoryStatus').textContent,/Synthetic error/);
+  assert.equal(d.querySelector('[data-action="load-revision-history"]').disabled,false);
+  assert.equal(sent.filter(x=>/VOY_ADMIN_(SAVE|PUBLISH|DELETE|ARCHIVE)/.test(x.type)).length,0);assert.deepEqual(errors,[]);
+});
