@@ -188,6 +188,18 @@ function closeJob(){
 function openApply(){
   if(!state.selectedJob)return;
   closeJob();
+  if(!state.sessionToken){
+    setHubView("portal");
+    setStatus("portalLoginStatus","Create or sign in to your Careers account before applying.","");
+    return;
+  }
+  const applicant=state.portalData?.applicant||{};
+  $("firstName").value=applicant.firstName||"";
+  $("lastName").value=applicant.lastName||"";
+  $("email").value=applicant.email||"";
+  $("email").readOnly=true;
+  $("phone").value=applicant.phone||"";
+  $("preferredBase").value=applicant.preferredBase||"";
   state.applyStep=1;
   $("applyTitle").textContent=`Apply: ${state.selectedJob.title}`;
   $("applyMeta").textContent=[state.selectedJob.location,state.selectedJob.category,state.selectedJob.contractType].filter(Boolean).join(" · ");
@@ -246,6 +258,7 @@ function prepareApplicationUpload(){
   showLoading(true,"Preparing application","Creating secure private upload links for your application documents.");
   post("CAREERS_UPLOAD_PREPARE",{
     requestId,
+    sessionToken:state.sessionToken,
     email:$("email").value.trim(),
     positionId:state.selectedJob?.positionId||"",
     files
@@ -268,6 +281,7 @@ async function uploadPreparedFiles(payload){
     $("loadingTitle").textContent="Submitting application";
     $("loadingCopy").textContent="Saving your application to SKANDI Recruiting.";
     post("CAREERS_APPLY",{application:{
+      sessionToken:state.sessionToken,
       positionId:state.selectedJob?.positionId||"",
       positionTitle:state.selectedJob?.title||"",
       firstName:$("firstName").value.trim(),
@@ -336,7 +350,18 @@ function renderPortal(){
       <div class="profile-cell"><span>Phone</span><strong>${esc(applicant.phone||"—")}</strong></div>
       <div class="profile-cell"><span>Preferred base</span><strong>${esc(applicant.preferredBase||"—")}</strong></div>
     </div>
-    <div class="status" style="margin-top:12px">If your personal details need to be corrected, contact SKANDI Careers so the recruiting record remains controlled.</div>`;
+    <form id="candidateProfileForm" class="card" style="margin-top:12px"><div class="card-body grid2">
+      <div class="field"><label for="candidateFirst">First name</label><input id="candidateFirst" class="input" required value="${esc(applicant.firstName||"")}"></div>
+      <div class="field"><label for="candidateLast">Last name</label><input id="candidateLast" class="input" required value="${esc(applicant.lastName||"")}"></div>
+      <div class="field"><label for="candidatePhone">Phone</label><input id="candidatePhone" class="input" type="tel" required value="${esc(applicant.phone||"")}"></div>
+      <div class="field"><label for="candidateBase">Preferred base</label><input id="candidateBase" class="input" value="${esc(applicant.preferredBase||"")}"></div>
+      <button class="btn" type="submit">Save candidate profile</button>
+    </div></form>
+    <div class="status">Profile changes apply to future applications. Submitted applications remain historical records.</div>`;
+  $("candidateProfileForm").addEventListener("submit",event=>{
+    event.preventDefault();
+    post("APPLICANT_PROFILE_SAVE",{sessionToken:state.sessionToken,firstName:$("candidateFirst").value,lastName:$("candidateLast").value,phone:$("candidatePhone").value,preferredBase:$("candidateBase").value});
+  });
   setPortalTab(state.portalTab);
 }
 function portalLoggedOut(){
@@ -528,7 +553,7 @@ $("applyNextBtn").onclick=()=>{
 
 $("requestCodeBtn").onclick=()=>{
   const email=$("careerApplicantLoginEmail").value.trim();
-  if(!email){setStatus("portalLoginStatus","Enter the email used in your application.","error");return}
+  if(!email){setStatus("portalLoginStatus","Enter your candidate email.","error");return}
   showLoading(true,"Requesting access","Checking the Careers applicant record.");
   post("APPLICANT_PORTAL_REQUEST_CODE",{email});
 };
@@ -583,7 +608,7 @@ window.addEventListener("message",event=>{
     toast(payload.message||"Application received.");
     if($("email").value)$("careerApplicantLoginEmail").value=$("email").value;
     setHubView("portal");
-    setStatus("portalLoginStatus","Application submitted. Request an applicant access code when you want to return to your application.","ok");
+    if(state.sessionToken)post("APPLICANT_PORTAL_REFRESH",{sessionToken:state.sessionToken});
     return;
   }
 
@@ -602,6 +627,8 @@ window.addEventListener("message",event=>{
     state.sessionToken=payload.sessionToken||"";
     state.portalData=payload;
     renderPortal();
+    if(state.selectedJob)openApply();
+    else if(!payload.applicant?.firstName)setPortalTab("profile");
     return;
   }
 
