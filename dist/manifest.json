@@ -3345,8 +3345,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "559170c438bf60aaa2765088ee31a806b0bbd30e5aa48fd0e6553abefeadf8ca",
-      "bytes": 698797
+      "sha256": "74cebf87caaa34f406a7e9b5d632480396cbfd32c25d1776759bb36bd91691a3",
+      "bytes": 711955
     },
     {
       "key": "storeControl",
