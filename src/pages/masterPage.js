@@ -97,8 +97,10 @@ const MASTER_CONFIG = Object.freeze({
       }),
       // Approved application artwork, kept with the shared brand assets.
       appLogos:Object.freeze({
-        altea:brandLogo("app-logos/2C9337D6-2A48-49E0-B6A3-E4D44042A872.png"),
-        grouptalk:brandLogo("app-logos/214AF9A4-BFBE-4D4F-80F5-EE81AD8E867D.png")
+        altea:brandLogo("app-logos/ALTEA-BG.png"),
+        successFactors:brandLogo("app-logos/SUCCESS_FACTORS.png"),
+        grouptalk:brandLogo("app-logos/GROUPTALK_BY_ALTEA.png")
+        
       }),
       logos: Object.freeze({
         groupMemberLoader:brandLogo("SKANDI_GROUP-MEMBER-LIGHT.svg"),
@@ -110,7 +112,7 @@ const MASTER_CONFIG = Object.freeze({
         groupMemberNavy:brandLogo("SKANDI_GROUP-MEMBER-NAVY.svg"),
         skandiSoloNavy:brandLogo("SKANDI-NAVY.svg"),
         customerHeader:brandLogo("SKANDI_TRAVELS-NAVY-SIDE-WAVE.svg"),
-        customerFooter:brandLogo("SKANDI_TRAVELS_LIGHT-WORDMARK.svg"),
+        customerFooter:brandLogo("SKANDI_TRAVELS-NAVY-TEXTMARK.svg"),
         customerLoader:brandLogo("SKANDI_TRAVELS_LIGHT-WORDMARK.svg"),
         skandiNavyStacked:brandLogo("SKANDI_TRAVELS_LIGHT.svg"),
         skandiWhiteStacked:brandLogo("SKANDI_TRAVELS-LIGHT-STACKED-WAVE.svg"),
@@ -124,8 +126,6 @@ const MASTER_CONFIG = Object.freeze({
         storeWhite:brandLogo("THE_STORE_LIGHT.svg"),
         clubPremium:brandLogo("SKANDI-CLUB__club-premium-travel-logo__2172x724.png"),
         clubWhite:brandLogo("SKANDI_CLUB-LIGHT.svg"),
-        clubNavy:brandLogo("SKANDI_CLUB-NAVY-STACKED-SLOGAN.svg"),
-        clubWordmark:brandLogo("CLUB-TEXTMARK.svg"),
         collectionWhite:brandLogo("SKANDI_COLLECTION-LIGHT.svg"),
         collectionNavy:brandLogo("SKANDI_COLECTION-NAVY.svg"),
         collectionWaveNavy:brandLogo("SKANDI_COLLECTION-NAV-WAVE.svg"),
