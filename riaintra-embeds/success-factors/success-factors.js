@@ -4028,7 +4028,7 @@
       return `
         <div class="hr-action-row" style="margin-bottom:12px">
           <button class="primary-button" type="button" data-action="careers-new-onboarding" ${selectedRecruitingCandidate() ? "" : "disabled"}>Add onboarding task</button>
-          ${canComplete ? '<button class="secondary-button" type="button" data-action="careers-complete-onboarding">Complete onboarding</button>' : ""}
+          ${canComplete ? '<button class="secondary-button" type="button" data-action="careers-prepare-onboarding">Prepare onboarding plan</button><button class="secondary-button" type="button" data-action="careers-complete-onboarding">Complete onboarding</button>' : ""}
         </div>
         ${renderRecruitingPanel("Onboarding Tasks", careerRowsForCandidate(recruiting.onboardingTasks, candidate), getProfile()?.successFactorsAccess?.manageRecruiting === true ? "careers-edit-onboarding-task" : "")}
       `;
@@ -4357,7 +4357,8 @@
                 ? `<label class="hr-field wide"><span>${label}</span><textarea class="hr-textarea" name="${name}"></textarea></label>`
                 : `<label class="hr-field"><span>${label}</span><input class="hr-input" type="${type}" name="${name}"></label>`
               ).join("")}
-              ${kind === "onboarding" ? `<label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="RECRUITING">Recruiting team</option><option value="EMPLOYEE">Linked hired employee</option></select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>` : ""}
+              ${kind === "onboarding" ? `<label class="hr-field"><span>Assigned to</span><select class="hr-select" name="assignee"><option value="RECRUITING">Recruiting team</option>${requiredGate?"":'<option value="EMPLOYEE">Linked hired employee</option>'}</select><small>The employee sees their task after staff access is granted. Recruiting must complete required pre-access tasks.</small></label>
+            <label class="hr-field"><span>Review reference / notes</span><textarea class="hr-input" name="notes">${escapeHtml(task.payload?.notes||"")}</textarea><small>Required access gates need a verified evidence reference. Do not include sensitive document numbers.</small></label>` : ""}
             </div>
           </form>
         `,
@@ -5289,6 +5290,9 @@
       } else if (action === "careers-new-training") {
         if (!hasRecruitingAccess()) return;
         openRecruitingRecordDialog("training");
+      } else if (action === "careers-prepare-onboarding") {
+        const candidate=selectedRecruitingCandidate();
+        if(canManageHrRecords() && String(candidate?.status||"").toUpperCase()==="HIRED")post("CAREERS_PREPARE_ONBOARDING",{candidateId:recruitingCandidateId(candidate)});
       } else if (action === "careers-complete-onboarding") {
         const candidate = selectedRecruitingCandidate();
         if (!canManageHrRecords() || String(candidate?.status || "").toUpperCase() !== "HIRED") return;
@@ -5299,7 +5303,7 @@
           body: `<form id="careerCompleteOnboardingForm">
             <input type="hidden" name="candidateId" value="${escapeHtml(recruitingCandidateId(candidate))}">
             <p>Enter the SK-ID from this hire’s SuccessFactors employee record. Completing onboarding grants their assigned staff access.</p>
-            <label class="hr-field"><span>Employee SK-ID</span><input class="hr-input" name="skId" pattern="[A-Za-z]{2}[0-9]{4}" maxlength="6" required></label>
+            <label class="hr-field"><span>Employee SK-ID</span><input class="hr-input" name="skId" value="${escapeHtml(candidate.payload?.staffOnboarding?.skId||"")}" pattern="[A-Za-z]{2}[0-9]{4}" maxlength="6" required></label>
           </form>`,
           footer: '<button class="ghost-button" type="button" data-action="close-dialog">Cancel</button><button class="primary-button" type="submit" form="careerCompleteOnboardingForm">Complete onboarding</button>'
         });
@@ -5308,7 +5312,8 @@
         const task = portalState.hr.recruiting.onboardingTasks.find(item => String(item.id) === id);
         if (!task) return;
         const current = String(task.status || "OPEN").toUpperCase();
-        const statuses = [...new Set([current, "OPEN", "IN_PROGRESS", "COMPLETE", "CANCELLED"])];
+        const requiredGate=task.payload?.systemRequired===true;
+        const statuses = [...new Set([current, "OPEN", "IN_PROGRESS", "COMPLETE", ...(requiredGate?[]:["CANCELLED"])])];
         openDialog({
           id: "career-edit-onboarding-task",
           title: "Update onboarding task",
