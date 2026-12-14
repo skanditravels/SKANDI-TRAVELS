@@ -195,7 +195,11 @@
             </div>
           </section>
 
-          <section class="card">
+          <section class="card hidden" id="documentUploadCard">
+            <div class="card-head"><h3>Upload requested document</h3><p>PDF, DOC or DOCX up to 10 MB. Only authorized Recruiting staff can review the uploaded file.</p></div>
+            <div class="card-body"><div class="field"><label for="requestedFile">Document file</label><input id="requestedFile" class="input" type="file" accept=".pdf,.doc,.docx"></div><button class="btn" id="requestedFileBtn" type="button" style="margin-top:12px">Submit for HR review</button><div id="requestedFileStatus" class="status hidden"></div></div>
+          </section>
+          <section class="card" id="documentSignCard">
             <div class="card-head"><h3>Decision & sign-off</h3><p>Complete this only after reviewing the selected document.</p></div>
             <div class="card-body">
               <div class="choice-group">
