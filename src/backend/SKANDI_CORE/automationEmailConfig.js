@@ -15,6 +15,13 @@ export const EMAIL_TYPES = Object.freeze({
   PROMOTIONAL: "PROMOTIONAL"
 });
 
+// Email footers confirmed for this site. A display language never determines
+// which entity handles an event.
+const emailFooters = Object.freeze({
+  US: Object.freeze({ legalName: "SKANDI GROUP Inc.", postalAddress: "450 Lexington Avenue, New York, NY 10017, United States" }),
+  SE: Object.freeze({ legalName: "SKANDI GROUP Aktiebolag", postalAddress: "Biblioteksgatan 11, 111 46 Stockholm, Sweden" })
+});
+
 export const EMAIL_PLATFORM = Object.freeze({
   version: "12.0.0",
   siteId: "97bf5405-2507-4744-b53a-0f1a5a61796d",
@@ -32,10 +39,14 @@ export const EMAIL_PLATFORM = Object.freeze({
   myProfileUrl: "https://www.skanditravels.com/my-profile",
   bookingUrl: "https://www.skanditravels.com/booking",
   careersUrl: "https://www.skanditravels.com/about/careers",
-  senderEmail: "contact@skanditravels.com",
+  senderEmail: "noreply@skanditravels.com",
+  // Wix sender profile identifier for this site, never an API credential.
+  senderDetailsId: "98c7107b-ad9f-47ef-b84f-d17c54c817fe",
+  hiringCompanyCode: "SK01",
   supportPhone: "+1 646 583 1610",
   companyLegalName: "SKANDI GROUP Inc. (United States) & SKANDI GROUP Aktiebolag (Sweden)",
-  companyMailingAddress: "450 Lexington Avenue, New York, NY 10163, United States",
+  companyMailingAddress: emailFooters.US.postalAddress,
+  emailFooters,
   copyrightOwner: "SKANDI GROUP Inc. (United States) & SKANDI GROUP Aktiebolag (Sweden)",
   trademarkLine: "SKANDI TRAVELS™ is a trademark of the SKANDI GROUP.",
   employeeEmailDomain: "@skanditravels.com",
@@ -300,7 +311,24 @@ const workflows = {
 
 // Attach the localized content to the original workflow entries. New entries
 // have no implicit provider trigger, topic, opt-in or authority to deliver.
-forEachEmailCopy(row => {
+// Keep the generated kit reproducible. All current managers can receive the
+// generic alert, but only assigned reviewers may act inside SuccessFactors.
+function managerAlert(original) {
+  const subject = "New job application received";
+  const preheader = "Assigned reviewers can sign in to SuccessFactors.";
+  const body = "If you’re on the hiring team for this role, sign in to SuccessFactors to review your assigned applications. Other managers can disregard this notice.";
+  const markup = original.markup().split("\n").filter(line => !line.includes("{{reference}}")).join("\n")
+    .replaceAll(original.subject, subject)
+    .replace(original.preheader, preheader)
+    .replace("Open the assigned application in SuccessFactors. Check the role requirements and record the next step in the candidate record.", body)
+    .replace("Review application", "Open SuccessFactors");
+  if (!markup.includes(body) || !markup.includes(preheader) || !markup.includes("Open SuccessFactors") ||
+      markup.includes("{{reference}}")) throw new Error("Review the manager notification mapping");
+  return { ...original, subject, preheader, fields: original.fields.filter(k => k !== "reference"), markup: () => markup };
+}
+
+forEachEmailCopy(original => {
+  const row = original.key === "HIRING_APPLICATION" ? managerAlert(original) : original;
   const { key, audience, locale, type, group, referenceCode, subject, preheader, fields, markup } = row;
   const old = workflows[key];
   if (old && (old.emailType !== type || !old.audiences.includes(audience))) {

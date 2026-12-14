@@ -8,6 +8,7 @@ import { auth } from "@wix/essentials";
 import { secrets } from "wix-secrets-backend.v2";
 import { SITE_MAP, APP_ROUTES } from "public/siteMap";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { isCurrentManagerForEmail } from "backend/SKANDI_CORE/staffAuth";
 import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { compileAutomationEmailContent } from "backend/SKANDI_CORE/automationEmailTemplates";
 
@@ -35,16 +36,53 @@ async function readOne(table, query, select) {
   check(rows?.length === 1);
   return rows[0];
 }
-async function release(key) {
+function emailLocale(language) {
+  const code = String(language ?? "").trim().toLowerCase();
+  if (["", "en", "en-us"].includes(code)) return "en-US";
+  if (["sv", "se", "sv-se"].includes(code)) return "sv-SE";
+  return null;
+}
+
+async function memberLanguage(id) {
+  check(guid(id));
+  const profiles = await restRequest({ table:"customer_profiles", method:"GET", prefer:"", query:{
+    wix_member_id:"eq." + id, select:"wix_member_id,preferred_language_id", limit:2
+  } });
+  check(Array.isArray(profiles) && profiles.length <= 1);
+  if (!profiles.length) return "en";
+  check(profiles[0].wix_member_id === id);
+  const languageId = profiles[0].preferred_language_id;
+  if (!languageId) return "en";
+  check(guid(languageId));
+  const language = await readOne("languages", { id:"eq." + languageId, active:"eq.true" }, "id,active,language_code");
+  check(language.id === languageId && language.active === true && plain(language.language_code));
+  return language.language_code;
+}
+
+const caseLabels = {
+  "en-US": { open:"Open", "on-hold":"On hold", pending:"Pending", solved:"Resolved", closed:"Closed" },
+  "sv-SE": { open:"Öppet", "on-hold":"Pausat", pending:"Väntar", solved:"Löst", closed:"Stängt" }
+};
+
+// First check the switch. Disabled workflows never look up staff or preferences.
+// The operator must verify a single market. Language alone cannot choose one.
+async function release(key, language = () => "en") {
   let value;
   try { value = await secret("SKANDI_EMAIL_" + key); } catch (_) { return null; }
   const raw = typeof value === "string" ? value : value?.value || value?.secretValue || value?.secret?.value;
   if (!raw) return null;
-  const profile = JSON.parse(raw);
-  if (profile?.ready !== true) return null;
-  check(profile.siteId === EMAIL_PLATFORM.siteId && profile.workflow === key &&
-    profile.singleMarketApproved === true && typeof profile.market === "string" && /^[A-Z]{2}$/.test(profile.market) &&
-    plain(profile.legalName) && plain(profile.postalAddress) && plain(profile.locale) &&
+  const config = JSON.parse(raw);
+  if (config?.ready !== true) return null;
+  const locale = emailLocale(await language());
+  if (!locale) return null;
+  const profile = config.locales ? config.locales[locale] : config;
+  if (profile?.ready !== true || profile.locale !== locale) return null;
+  const footer = EMAIL_PLATFORM.emailFooters[config.market];
+  check(config.singleMarketApproved === true && typeof config.market === "string" &&
+    /^[A-Z]{2}$/.test(config.market) && footer && (!config.locales || !profile.market || profile.market === config.market) &&
+    profile.siteId === EMAIL_PLATFORM.siteId && profile.workflow === key &&
+    profile.legalName === footer.legalName && profile.postalAddress === footer.postalAddress &&
+    profile.senderEmail === EMAIL_PLATFORM.senderEmail && profile.senderDetailsId === EMAIL_PLATFORM.senderDetailsId &&
     guid(profile.automationId) && guid(profile.actionId) && guid(profile.senderDetailsId) &&
     /^\d+$/.test(profile.revision) && /^[a-f0-9]{64}$/.test(profile.contentHash));
   return profile;
@@ -105,13 +143,13 @@ async function verifiedContact(id, expectedEmail) {
 
 // No guest, legacy email-only match, staff case, chat transcript or private
 // note is a valid customer notification source.
-async function caseRecipient(key, event) {
+async function caseRecipient(key, event, owner, locale) {
   const { caseId, messageId, status, changedAt } = event;
   check(/^case_[a-f0-9]{32}$/.test(caseId));
   const row = await readOne("customer_support_cases", { case_id: "eq." + caseId },
     "case_id,member_id,wix_member_id,email,status,payload,updated_at,source");
   const ref = row.payload?.caseRef;
-  check(row.case_id === caseId && row.wix_member_id && row.member_id === row.wix_member_id &&
+  check(row.case_id === caseId && row.wix_member_id === owner && row.member_id === row.wix_member_id &&
     !!row.email && row.payload?.requesterType === "CUSTOMER" &&
     !/whatsapp|internal|helpdesk/i.test([row.source,row.payload.sourceChannel].join(" ")) &&
     /^SKS-\d{4}-\d{7}-[A-Z0-9]{1,3}$/.test(ref) && row.status === status);
@@ -126,30 +164,32 @@ async function caseRecipient(key, event) {
     check(changedAt && Date.parse(changedAt) === Date.parse(row.updated_at));
   }
   return { contactId: await verifiedContact(row.wix_member_id, row.email),
-    caseReference: ref, caseStatus: status, time: row.updated_at,
+    caseReference: ref, caseStatus: caseLabels[locale][status], time: row.updated_at,
     actionUrl: website(APP_ROUTES.myProfile + "?section=support&view=cases") };
 }
 
-async function applicationRecipient(key, event, profile) {
+async function applicationRecipient(event) {
   check(/^CAND-\d{13}-[A-F0-9]{8}$/.test(event.applicationId));
   const applicant = await readOne("career_applicant_accounts", { applicant_id: "eq." + event.applicationId },
     "applicant_id,status,email,position_id");
   check(applicant.applicant_id === event.applicationId && applicant.status === "APPLIED" &&
     applicant.position_id === event.positionId && mail(applicant.email) === event.email);
-  if (key === "RECRUITING_APPLICATION_RECEIVED") {
-    return { recipientEmail: mail(applicant.email), applicationRef: event.applicationId, actionUrl: website(APP_ROUTES.careers) };
-  }
-  // An explicitly designated reviewer must still have access to this position.
-  check(guid(profile.reviewerId) && profile.positionIds?.includes(applicant.position_id) &&
-    Array.isArray(profile.positionIds) && profile.locale === "en-US");
-  const staff = await readOne("agent_users", { id: "eq." + profile.reviewerId },
-    "id,wix_member_id,contact_id,corporate_email_address,active,authorized,portal_access,permission_keys");
-  check(staff.id === profile.reviewerId && staff.active === true && staff.authorized === true &&
-    staff.portal_access === true && !!staff.corporate_email_address && Array.isArray(staff.permission_keys) &&
-    staff.permission_keys.some(v => ["recruiting.read","recruiting.manage","careers.read","careers.manage"].includes(v)));
-  const contactId = await verifiedContact(staff.wix_member_id, staff.corporate_email_address);
-  check(contactId === staff.contact_id);
-  return { contactId, reference: applicant.applicant_id, actionUrl: website(SITE_MAP.successFactors) };
+  return { recipientEmail: mail(applicant.email), applicationRef: event.applicationId, actionUrl: website(APP_ROUTES.careers) };
+}
+
+// Keep the alert generic. Knowing that a new application exists confers no
+// right to view it. Check each current identity against its corporate account.
+async function managerContact(id, companyCode) {
+  check(guid(id));
+  const staff = await readOne("agent_users", { id:"eq." + id },
+    "id,company_code,wix_member_id,member_id,contact_id,corporate_email_address,active,authorized,portal_access,employment_status,status,access_role,role,permission_preset");
+  check(staff.id === id && guid(staff.contact_id) && guid(staff.wix_member_id) &&
+    (!staff.member_id || staff.member_id === staff.wix_member_id));
+  const address = mail(staff.corporate_email_address);
+  check(/^[^@\s]+@[^@\s]+$/.test(address) && address.endsWith(EMAIL_PLATFORM.employeeEmailDomain));
+  if (!await isCurrentManagerForEmail(staff, companyCode)) return null;
+  check(await verifiedContact(staff.wix_member_id, address) === staff.contact_id);
+  return staff.contact_id;
 }
 
 // Use the existing delivery and private Careers tables. A database without
@@ -175,13 +215,33 @@ async function claim(key, id, careers) {
   };
 }
 
-async function notify(key, eventKey, resolve, { careers = false, staff = false, email = false } = {}) {
+async function route(key, { staff = false, email = false, language } = {}) {
+  const profile = await release(key, language);
+  if (!profile) return null;
+  if (staff) check(profile.recipientMode === "ACTIVE_MANAGERS" &&
+    profile.companyCode === EMAIL_PLATFORM.hiringCompanyCode && profile.locale === "en-US");
+  const compiled = compileAutomationEmailContent({
+    workflowKey: key, audience: staff ? "EMPLOYEE" : "CUSTOMER", packageLocale: profile.locale
+  });
+  const triggerId = await verifyRoute(profile, compiled, email);
+  return { profile, compiled, triggerId, staff, email };
+}
+
+async function notify(key, eventKey, resolve, options) {
+  try {
+    const target = await route(key, options);
+    if (!target) return "NOT_CONFIGURED";
+    return await deliver(target, eventKey, resolve, options?.careers);
+  } catch (_) {
+    console.warn("[SKANDI][Email]", key, "BLOCKED");
+    return "BLOCKED";
+  }
+}
+
+async function deliver({ profile, compiled, triggerId, staff, email }, eventKey, resolve, careers) {
+  const key = profile.workflow;
   let finish, attempted = false, accepted = false;
   try {
-    const profile = await release(key);
-    if (!profile) return "NOT_CONFIGURED";
-    const compiled = compileAutomationEmailContent({ workflowKey: key, audience: staff ? "EMPLOYEE" : "CUSTOMER", packageLocale: profile.locale });
-    const triggerId = await verifyRoute(profile, compiled, email);
     const eventId = sha([EMAIL_PLATFORM.siteId, key, eventKey].join("|"));
     finish = await claim(key, eventId, careers);
     if (!finish) return "ALREADY_CLAIMED";
@@ -232,17 +292,69 @@ export async function notifySupportEvent(event) {
   }
   if (!key) return "SUPPRESSED";
   const revision = kind === "created" ? "open" : messageId || changedAt;
-  return notify(key, caseId + "/" + revision, () => caseRecipient(key,event));
+  let owner;
+  const language = async () => {
+    check(/^case_[a-f0-9]{32}$/.test(caseId));
+    const row = await readOne("customer_support_cases", { case_id:"eq." + caseId }, "case_id,wix_member_id,member_id");
+    check(row.case_id === caseId && row.member_id === row.wix_member_id);
+    owner = row.wix_member_id;
+    return memberLanguage(owner);
+  };
+  return notify(key, caseId + "/" + revision, p => caseRecipient(key,event,owner,p.locale), { language });
+}
+
+async function notifyManagers(event) {
+  const key = "HIRING_APPLICATION";
+  try {
+    const target = await route(key, { staff:true });
+    if (!target) return "NOT_CONFIGURED";
+    await applicationRecipient(event);
+    const seen = new Set();
+    let after, blocked = false, accepted = false;
+    while (true) {
+      const rows = await restRequest({ table:"agent_users", method:"GET", prefer:"", query:{
+        active:"eq.true", authorized:"eq.true", portal_access:"eq.true", corporate_email_address:"not.is.null",
+        select:"id", order:"id.asc", limit:100, ...(after ? { id:"gt." + after } : {})
+      } });
+      check(Array.isArray(rows));
+      for (let i = 0; i < rows.length; i += 4) {
+        await Promise.all(rows.slice(i,i+4).map(async ({id}) => {
+          try {
+            const contactId = await managerContact(id, target.profile.companyCode);
+            if (!contactId || seen.has(contactId)) return;
+            seen.add(contactId);
+            const result = await deliver(target, event.applicationId + "|" + contactId, async () => {
+              await applicationRecipient(event);
+              check(await managerContact(id, target.profile.companyCode) === contactId);
+              return { contactId, actionUrl:website(SITE_MAP.successFactors) };
+            }, true);
+            if (result === "TRIGGER_ACCEPTED") accepted = true;
+            else if (result !== "ALREADY_CLAIMED") blocked = true;
+          } catch (_) { blocked = true; }
+        }));
+      }
+      if (rows.length < 100) break;
+      const last = rows[rows.length-1].id;
+      check(guid(last) && (!after || last > after));
+      after = last;
+    }
+    if (blocked) return "REQUIRES_REVIEW";
+    return accepted ? "TRIGGER_ACCEPTED" : seen.size ? "ALREADY_CLAIMED" : "SUPPRESSED";
+  } catch (_) {
+    console.warn("[SKANDI][Email]", key, "BLOCKED");
+    return "BLOCKED";
+  }
 }
 
 export async function notifyApplicationRecorded(event) {
-  const options = { careers: true };
-  return Promise.all(["RECRUITING_APPLICATION_RECEIVED","HIRING_APPLICATION"].map(key =>
-    notify(key, event.applicationId, p => applicationRecipient(key,event,p),
-      { ...options, staff:key === "HIRING_APPLICATION", email:key === "RECRUITING_APPLICATION_RECEIVED" })));
+  return Promise.all([
+    notify("RECRUITING_APPLICATION_RECEIVED", event.applicationId, () => applicationRecipient(event),
+      { careers:true, email:true, language:() => event.language }),
+    notifyManagers(event)
+  ]);
 }
 
-export async function notifyApplicantChallenge({ email, code, codeHash, applicantId }) {
+export async function notifyApplicantChallenge({ email, code, codeHash, applicantId, language }) {
   return notify("RECRUITING_ACCESS", codeHash, async () => {
     check(/^\d{6}$/.test(code) && /^[a-f0-9]{64}$/.test(codeHash) && mail(email) === email);
     const row = await readOne("career_applicant_access_codes", { member_id:"eq." + email, active:"eq.true" },
@@ -254,7 +366,7 @@ export async function notifyApplicantChallenge({ email, code, codeHash, applican
       Array.isArray(p.applicantIds) && p.applicantIds.includes(applicantId) &&
       Date.parse(p.expiresAt) > Date.now());
     return { recipientEmail: email, applicantCode: code };
-  }, { careers:true, email:true });
+  }, { careers:true, email:true, language:() => language });
 }
 
 export async function notifyTravelPoints(event, readAccount) {
@@ -270,5 +382,5 @@ export async function notifyTravelPoints(event, readAccount) {
     check((account?._id || account?.id) === accountId && Number.isSafeInteger(account.points?.balance));
     return { contactId: await verifiedContact(wixMemberId), clubPoints: String(account.points.balance),
       clubPointsChange: "+" + ledger.amount, actionUrl: website(APP_ROUTES.myProfile + "?section=club&view=activity") };
-  });
+  }, { language:() => memberLanguage(event.wixMemberId) });
 }
