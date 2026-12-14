@@ -307,16 +307,16 @@ test('startup failures reach the reader and a stale bootstrap cannot replace a r
 const editorialSource = (await read('src/backend/SKANDI_CORE/publicContent.js')).replace(/^import .*;\n/gm, '').replace(/export /g, '');
 const publishFactory = vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation){' + editorialSource + ';return publishVoyIssueCore;})', { URL });
 function draftPage(overrides = {}) {
-  return { organization_id: organization.id, issue_id: 'issue-public', page_id: 'page-1', page_no: 1, template: 'feature', status: 'APPROVED', title: 'Approved feature', body: 'body', blocks: [], ...overrides };
+  return { organization_id: organization.id, issue_id: 'issue-public', page_id: 'page-1', page_no: 1, template: 'feature', status: 'APPROVED', title: 'Approved feature', body: 'body', blocks: [], revision:2,updated_at:publishedAt,...overrides };
 }
-function publisher(pages) {
-  const calls = [];
+function publisher(pages,options={}) {
+  const calls = [],issue=gate('issue-public',{revision:3,updated_at:publishedAt,...options.issue});
   const publish = publishFactory(
-    async request => { calls.push(request); if (request.table === 'organizations') return [organization]; if (request.table === 'voy_pages') return pages; throw new Error('Unexpected write'); },
+    async request => { calls.push(request); if (request.table === 'organizations') return [organization]; if(request.table==='voy_issues')return [issue]; if (request.table === 'voy_pages') return pages; throw new Error('Unexpected write'); },
     async request => { calls.push(request); return { revision: 4, published_at: publishedAt, payload: { issue: { slug: 'issue-public' } } }; },
     { getMember: async () => ({ _id: 'synthetic-staff' }) }, async () => ({ isSystemAdmin: true }), resolveVoyNavigation
   );
-  return { publish: () => publish({ issueId: 'issue-public' }), calls };
+  return { publish: (input={}) => publish({issueId:'issue-public',expected:{issueRevision:issue.revision,issueUpdatedAt:issue.updated_at,pages:pages.map(page=>({pageId:page.page_id,revision:page.revision,updatedAt:page.updated_at}))},...input}), calls };
 }
 test('publication preflight uses persisted approval, ownership, page order and links before the RPC', async () => {
   for (const pages of [
@@ -613,4 +613,56 @@ test('revision list caps metadata, archived issues stay inspectable and public b
   const facade=await read('src/backend/SKANDI_CORE/publicContent.web.js'),publicFacade=await read('src/backend/SKANDI_CORE/voyMagazine.web.js');
   assert.match(facade,/export const getVoyRevisionHistory = webMethod\(\s*Permissions\.SiteMember/);
   assert.doesNotMatch(publicFacade,/getVoyRevisionHistory|getVoyRevisionEvidenceCore/);
+});
+
+
+test('publication rejects implicit writes, archived issues and stale or incomplete loaded version stamps',async()=>{
+  for(const input of [{issue:{}},{pages:[]},{expected:null},{expected:{issueRevision:1,issueUpdatedAt:publishedAt,pages:[]}},{expected:{issueRevision:3,issueUpdatedAt:publishedAt,pages:[{pageId:'page-1',revision:1,updatedAt:publishedAt}]}},{expected:{issueRevision:3,issueUpdatedAt:publishedAt,pages:[{pageId:'page-1',revision:2,updatedAt:'2026-11-01T12:00:00Z'}]}}]){
+    const h=publisher([draftPage()]);await assert.rejects(h.publish(input),/VOY_PUBLISH_/);assert(h.calls.every(req=>req.method==='GET'));
+  }
+  const archived=publisher([draftPage()],{issue:{publish_status:'ARCHIVED'}});await assert.rejects(archived.publish(),/VOY_INVALID_ISSUE/);
+});
+const recoveryFactory=vm.runInNewContext('(function(restRequest,rpcRequest,currentMember,requireStaffPortalSessionCore,resolveVoyNavigation,getVoyRevisionEvidenceCore){'+editorialSource+';return recoverVoyRevisionDraftCore;})',{URL});
+function recoveryHarness(options={}){
+  const target='RECOVERY-1797270000000-abcde',calls=[],drafts=[],pages=[];
+  const api=coreFactory(async req=>{
+    if(req.table==='organizations')return [organization];
+    if(req.table==='voy_publications')return options.snapshots??[revisionRow(2)];
+    throw Error('Unexpected snapshot read');
+  },SITE_MAP,resolveVoyNavigation);
+  let failPages=options.failPages===true;
+  const recover=recoveryFactory(async req=>{
+    calls.push(plain(req));
+    if(req.method==='GET'){
+      if(req.table==='organizations')return [organization];
+      if(req.table==='voy_issues')return req.query.issue_id==='eq.issue-public'?(options.source??[gate()]):drafts;
+      if(req.table==='voy_pages')return pages;
+    }
+    if(req.method==='POST'&&req.table==='voy_issues'){drafts.push(plain(req.body));return drafts}
+    if(req.method==='POST'&&req.table==='voy_pages'){if(failPages){failPages=false;throw Error('Synthetic interrupted bulk insert')}pages.push(...plain(req.body));return pages}
+    throw Error('Unexpected mutation '+req.method);
+  },async()=>{throw Error('No RPC authorized')},{getMember:async()=>({_id:'staff-fixture'})},async()=>options.session??({isSystemAdmin:true}),resolveVoyNavigation,api.getVoyRevisionEvidenceCore);
+  return {target,calls,drafts,pages,run:overrides=>recover({issueId:'issue-public',revision:2,targetIssueId:target,...overrides})};
+}
+test('historical recovery creates a fresh isolated draft and retries without duplicate writes',async()=>{
+  const h=recoveryHarness();const result=await h.run();
+  assert.equal(result.issueId,h.target);assert.equal(result.publishStatus,'DRAFT');assert.equal(result.pageCount,1);
+  assert.equal(h.drafts[0].publish_status,'DRAFT');assert.equal(h.drafts[0].featured,false);assert.equal(h.drafts[0].pdf_url,'');
+  assert.equal(h.pages[0].page_id,h.target+'-p1');assert.equal(h.pages[0].status,'DRAFT');assert.equal(h.pages[0].body,'Approved body');
+  assert.doesNotMatch(JSON.stringify(h.pages),/PRIVATE|SECRET/);
+  await h.run();assert.equal(h.calls.filter(req=>req.method==='POST').length,2);
+  h.pages[0].title='Edited after recovery';await assert.rejects(h.run(),/VOY_RECOVERY_CONFLICT/);
+  assert.equal(h.calls.filter(req=>req.method==='POST').length,2);
+});
+test('interrupted recovery preserves the original and resumes the same empty draft safely',async()=>{
+  const h=recoveryHarness({failPages:true});await assert.rejects(h.run(),/VOY_RECOVERY_INCOMPLETE/);
+  assert.equal(h.drafts.length,1);assert.equal(h.pages.length,0);
+  await h.run();assert.equal(h.drafts.length,1);assert.equal(h.pages.length,1);
+  assert.equal(h.calls.filter(req=>req.method==='POST'&&req.table==='voy_issues').length,1);
+  assert(h.calls.every(req=>['GET','POST'].includes(req.method)));
+});
+test('recovery rejects denied staff, foreign issues, invalid target identities and missing snapshots before writes',async()=>{
+  for(const [options,input,pattern] of [[{session:{allowedApps:[]}}, {}, /VOY_EDITOR_ACCESS_DENIED/],[{source:[gate('issue-public',{organization_id:'foreign'})]}, {}, /VOY_INVALID_ISSUE/],[{}, {targetIssueId:'issue-public'}, /VOY_INVALID_RECOVERY_ID/],[{snapshots:[]}, {}, /VOY_REVISION_UNAVAILABLE/]]){
+    const h=recoveryHarness(options);await assert.rejects(h.run(input),pattern);assert(h.calls.every(req=>req.method==='GET'));
+  }
 });

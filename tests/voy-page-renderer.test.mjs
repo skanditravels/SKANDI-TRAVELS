@@ -465,3 +465,45 @@ test('publication history correlates requests and prints only the inspected hist
   assert.equal(d.querySelector('[data-action="load-revision-history"]').disabled,false);
   assert.equal(sent.filter(x=>/VOY_ADMIN_(SAVE|PUBLISH|DELETE|ARCHIVE)/.test(x.type)).length,0);assert.deepEqual(errors,[]);
 });
+
+
+test('revision recovery uses one stable draft ID, retries failure and opens only a confirmed saved issue',t=>{
+  const {w,d,sent,errors}=editor(t,[fixture('feature')]);
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  d.querySelector('[data-panel="publicationhistory"]').click();d.querySelector('[data-action="load-revision-history"]').click();
+  const listReq=sent.filter(x=>x.type==='VOY_REVISION_HISTORY_REQUEST').at(-1).payload;
+  receive('VOY_REVISION_HISTORY_RESULT',{ok:true,issueId:'test-issue',requestId:listReq.requestId,issueStatus:'PUBLISHED',revisions:[{revision:2,isCurrent:false,publishedAt:'2026-11-01T12:00:00Z'}]});
+  d.querySelector('[data-inspect-revision="2"]').click();const req=sent.filter(x=>x.type==='VOY_REVISION_HISTORY_REQUEST').at(-1).payload;
+  receive('VOY_REVISION_HISTORY_RESULT',{ok:true,issueId:'test-issue',requestId:req.requestId,revision:2,isCurrent:false,publishedAt:'2026-11-01T12:00:00Z',issue:{issueId:'test-issue',title:'Old issue',revision:2},pages:[{...fixture('feature'),snapshotRevision:2,status:'PUBLISHED'}]});
+  const requests=()=>sent.filter(x=>x.type==='VOY_RECOVER_REVISION_REQUEST');
+  d.querySelector('[data-action="recover-revision-draft"]').click();d.querySelector('[data-action="recover-revision-draft"]').click();
+  assert.equal(requests().length,1);const first=requests()[0].payload;assert.match(first.targetIssueId,/^RECOVERY-/);assert.equal(first.revision,2);assert.equal(first.pages,undefined);
+  receive('VOY_ADMIN_ERROR',{action:'VOY_RECOVER_REVISION_REQUEST',requestId:first.requestId,message:'Synthetic interruption'});
+  d.querySelector('[data-action="retry-revision-recovery"]').click();
+  const second=requests()[1].payload;assert.equal(second.targetIssueId,first.targetIssueId);
+  const result={ok:true,issueId:second.targetIssueId,sourceIssueId:'test-issue',sourceRevision:2,pageCount:1,publishStatus:'DRAFT'};
+  receive('VOY_RECOVER_REVISION_RESULT',{...result,requestId:first.requestId});assert.match(d.querySelector('.voy-recovery-notice').textContent,/Recovering revision/);
+  receive('VOY_RECOVER_REVISION_RESULT',{...result,requestId:second.requestId});
+  assert.match(d.querySelector('.voy-recovery-notice').textContent,/Draft created with 1 pages/);assert.equal(d.querySelector('[data-action="open-recovered-draft"]'),null);
+  const newIssue={issueId:second.targetIssueId,title:'Recovered draft',publishStatus:'DRAFT'};
+  receive('VOY_ADMIN_BOOTSTRAP_RESULT',{issues:[{issueId:'test-issue',title:'Original'},newIssue],pages:[fixture('feature'),{...fixture('feature'),issueId:newIssue.issueId,pageId:newIssue.issueId+'-p1',title:'Recovered page',status:'DRAFT'}],articles:[],assets:[]});
+  d.querySelector('[data-action="open-recovered-draft"]').click();assert.equal(d.getElementById('pageTitle').value,'Recovered page');assert.equal(d.getElementById('pageStatus').value,'DRAFT');
+  assert.equal(sent.filter(x=>/VOY_ADMIN_(SAVE|PUBLISH|DELETE|ARCHIVE)/.test(x.type)).length,0);assert.deepEqual(errors,[]);
+});
+
+test('publication action submits only loaded version stamps, prevents duplicates and requires refresh after failure',t=>{
+  const stamp='2026-12-14T10:00:00.000Z',page={...fixture('feature'),status:'APPROVED',revision:2,updatedAt:stamp};
+  const {w,d,sent,errors}=editor(t,[page]);
+  const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+  const loaded={issues:[{issueId:'test-issue',title:'Test issue',publishStatus:'DRAFT',revision:1,updatedAt:stamp}],pages:[page],articles:[],assets:[]};
+  receive('VOY_ADMIN_BOOTSTRAP_RESULT',loaded);d.querySelector('[data-panel="dashboard"]').click();
+  const button=()=>d.querySelector('#panel-dashboard [data-action="publish-issue"]');
+  button().click();button().click();
+  const requests=()=>sent.filter(x=>x.type==='VOY_ADMIN_PUBLISH_ISSUE');
+  assert.equal(requests().length,1);const req=requests()[0].payload;
+  assert.equal(req.issue,undefined);assert.equal(req.pages,undefined);assert.deepEqual(JSON.parse(JSON.stringify(req.expected)),{issueRevision:1,issueUpdatedAt:stamp,pages:[{pageId:page.pageId,revision:2,updatedAt:stamp}]});
+  receive('VOY_ADMIN_PUBLISHED',{ok:true,requestId:'wrong',issueId:'test-issue',revision:2,publishedAt:stamp});assert.equal(button().disabled,true);
+  receive('VOY_ADMIN_ERROR',{action:'VOY_ADMIN_PUBLISH_ISSUE',requestId:req.requestId,message:'Synthetic conflict'});
+  button().click();assert.equal(requests().length,1);
+  receive('VOY_ADMIN_BOOTSTRAP_RESULT',loaded);button().click();assert.equal(requests().length,2);assert.deepEqual(errors,[]);
+});

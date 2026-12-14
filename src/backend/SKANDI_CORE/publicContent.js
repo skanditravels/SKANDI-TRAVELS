@@ -1135,16 +1135,42 @@ function validateVoyPublishPages(pages, context, issueId) {
     }
   }
 }
+async function strictVoyRead(table,query) {
+  const rows = await restRequest({table,schema:EDITORIAL_SCHEMA,method:"GET",query,prefer:""});
+  if (!Array.isArray(rows)) throw new Error("VOY_READ_UNAVAILABLE");
+  return rows;
+}
+function assertVoyPublicationStamp(expected,issue,pages) {
+  const validStamp = value => typeof value === "string" && Number.isFinite(Date.parse(value));
+  const validRevision = value => Number.isSafeInteger(value) && value >= 1;
+  if (!expected || !validRevision(expected.issueRevision) || !validStamp(expected.issueUpdatedAt) ||
+      !Array.isArray(expected.pages) || expected.pages.length > 500 ||
+      expected.pages.some(page=>!page||typeof page.pageId!=="string"||!validRevision(page.revision)||!validStamp(page.updatedAt))) {
+    throw new Error("VOY_PUBLISH_REFRESH_REQUIRED: Reload the issue and all pages before publishing.");
+  }
+  const stamps = new Map(expected.pages.map(page=>[page.pageId,page]));
+  if (issue.revision !== expected.issueRevision || issue.updated_at !== expected.issueUpdatedAt ||
+      stamps.size !== expected.pages.length || stamps.size !== pages.length ||
+      pages.some(page=>{const stamp=stamps.get(page.page_id);return !stamp||stamp.revision!==page.revision||stamp.updatedAt!==page.updated_at;})) {
+    throw new Error("VOY_PUBLISH_CONFLICT: The saved issue or its pages changed. Reload and review before publishing.");
+  }
+}
 export async function publishVoyIssueCore(input = {}) {
   const context = await ensureEditorialContext();
-  if (input.issue) await saveVoyIssueWithContext(context, input.issue);
-  if (editorialArray(input.pages).length) await saveVoyPagesWithContext(context, input.pages, input.issueId || input.issue?.issueId);
-  const issueId = editorialRequiredId(input.issueId || input.issue?.issueId, "issueId");
-  const pages = await editorialRows("voy_pages", {
+  if (input.issue != null || input.pages != null) throw new Error("VOY_PUBLISH_SAVE_FIRST: Save and review the issue separately before publishing.");
+  const issueId = editorialRequiredId(input.issueId, "issueId");
+  const issues = await strictVoyRead("voy_issues",{
+    select:"organization_id,issue_id,publish_status,revision,updated_at",
+    organization_id:editorialEq(context.organizationId),issue_id:editorialEq(issueId),limit:"2"
+  });
+  if (issues.length!==1 || issues[0].organization_id!==context.organizationId || issues[0].issue_id!==issueId ||
+      !["DRAFT","REVIEW","PUBLISHED"].includes(issues[0].publish_status)) throw new Error("VOY_INVALID_ISSUE");
+  const pages = await strictVoyRead("voy_pages", {
     select: "*", organization_id: editorialEq(context.organizationId), issue_id: editorialEq(issueId),
     order: "page_no.asc", limit: "501"
   });
   validateVoyPublishPages(pages, context, issueId);
+  assertVoyPublicationStamp(input.expected,issues[0],pages);
   // The existing RPC creates the immutable snapshot transactionally. It has no
   // expected-revision argument: concurrent editor changes between this preflight
   // and the RPC remain a provider-contract limitation, not a claimed lock.
@@ -1155,7 +1181,7 @@ export async function publishVoyIssueCore(input = {}) {
   });
   const published = Array.isArray(result) ? result[0] : result;
   if (!published) throw new Error("VOY_PUBLISH_EMPTY_RESULT");
-  const slug = published.payload?.issue?.slug || input.issue?.slug || issueId;
+  const slug = published.payload?.issue?.slug || issueId;
   return {
     ok: true, issueId, revision: published.revision,
     publishedAt: published.published_at || editorialNow(),
@@ -1260,6 +1286,68 @@ export async function getVoyRevisionHistoryCore(input = {}) {
   if (!issue || issue.organization_id !== context.organizationId || issue.issue_id !== issueId) throw new Error("VOY_INVALID_ISSUE");
   const evidence = await getVoyRevisionEvidenceCore(context.organizationId,issueId,revision);
   return {ok:true,issueId,issueTitle:editorialText(issue.title,240),issueStatus:editorialText(issue.publish_status,30),...evidence};
+}
+
+// Recovery creates a fresh draft only. The original issue, publication flags,
+// campaign records and approvals are never written. Bulk page INSERT is one
+// statement, but issue and page creation are two provider requests. An empty
+// recovered issue after interruption is safe to retry with the same identifier.
+function recoveryCanonical(value) {
+  if(Array.isArray(value)) return value.map(recoveryCanonical);
+  if(value && typeof value==="object") return Object.fromEntries(Object.keys(value).sort().map(key=>[key,recoveryCanonical(value[key])]));
+  return value;
+}
+function recoveryMatches(row,expected,context) {
+  return row?.organization_id===context.organizationId &&
+    row.created_by_wix_member_id===context.wixMemberId &&
+    Object.keys(expected).every(key=>JSON.stringify(recoveryCanonical(row[key]))===JSON.stringify(recoveryCanonical(expected[key])));
+}
+export async function recoverVoyRevisionDraftCore(input = {}) {
+  const context=await ensureEditorialContext();
+  const issueId=editorialRequiredId(input.issueId,"issueId");
+  const targetIssueId=editorialRequiredId(input.targetIssueId,"targetIssueId");
+  if(!/^RECOVERY-[0-9]{10,17}-[a-z0-9]{5,30}$/.test(targetIssueId)||targetIssueId===issueId) throw new Error("VOY_INVALID_RECOVERY_ID");
+  const revision=input.revision;
+  if(!Number.isSafeInteger(revision)||revision<1||revision>2147483647) throw new Error("VOY_INVALID_REVISION");
+  const source=await strictVoyRead("voy_issues",{select:"organization_id,issue_id",organization_id:editorialEq(context.organizationId),issue_id:editorialEq(issueId),limit:"2"});
+  if(source.length!==1||source[0].organization_id!==context.organizationId||source[0].issue_id!==issueId) throw new Error("VOY_INVALID_ISSUE");
+  const evidence=await getVoyRevisionEvidenceCore(context.organizationId,issueId,revision);
+  if(evidence.issue?.issueId!==issueId||evidence.revision!==revision||!Array.isArray(evidence.pages)||!evidence.pages.length||evidence.pages.length>500) throw new Error("VOY_RECOVERY_NO_STRUCTURED_PAGES");
+  const marker=" — recovery r"+revision;
+  const expectedIssue=normalizeVoyIssue({
+    issueId:targetIssueId,slug:targetIssueId.toLowerCase(),title:editorialText(evidence.issue.title,240-marker.length)+marker,
+    edition:editorialText(evidence.issue.edition,160-marker.length)+marker,
+    summary:evidence.issue.summary,coverImageUrl:evidence.issue.coverImageUrl,
+    categories:evidence.issue.categories,destinations:evidence.issue.destinations,
+    publishStatus:"DRAFT",featured:false,publishDate:null,pdfUrl:"",publicUrl:""
+  });
+  const expectedPages=evidence.pages.map((page,index)=>{
+    if(page.issueId!==issueId||page.pageNo!==index+1||page.snapshotRevision!==revision) throw new Error("VOY_RECOVERY_INVALID_SNAPSHOT");
+    return normalizeVoyPage({...page,issueId:targetIssueId,pageId:targetIssueId+"-p"+page.pageNo,status:"DRAFT",seoNotes:""});
+  });
+  if(JSON.stringify(expectedPages).length>4000000) throw new Error("VOY_RECOVERY_TOO_LARGE: Review this revision using the history viewer.");
+  const scope={organization_id:editorialEq(context.organizationId),issue_id:editorialEq(targetIssueId)};
+  const matches=await strictVoyRead("voy_issues",{select:"*",...scope,limit:"2"});
+  if(matches.length>1||matches.length===1&&!recoveryMatches(matches[0],expectedIssue,context)) throw new Error("VOY_RECOVERY_CONFLICT: The target draft already exists and differs from this recovery.");
+  let existingPages=await strictVoyRead("voy_pages",{select:"*",...scope,order:"page_no.asc",limit:"501"});
+  const verified=rows=>rows.length===expectedPages.length&&rows.every((row,index)=>recoveryMatches(row,expectedPages[index],context));
+  if(existingPages.length&&(!matches.length||!verified(existingPages))) throw new Error("VOY_RECOVERY_CONFLICT: Existing target pages differ; no overwrite was attempted.");
+  if(!matches.length){
+    const now=editorialNow();
+    const saved=await editorialInsert("voy_issues",{...expectedIssue,organization_id:context.organizationId,revision:1,created_by_wix_member_id:context.wixMemberId,updated_by_wix_member_id:context.wixMemberId,created_at:now,updated_at:now});
+    if(!recoveryMatches(saved,expectedIssue,context)) throw new Error("VOY_RECOVERY_UNCONFIRMED: Reload or retry using the same recovery ID.");
+  }
+  if(!existingPages.length){
+    const now=editorialNow();
+    try {
+      const inserted=await restRequest({table:"voy_pages",schema:EDITORIAL_SCHEMA,method:"POST",prefer:"return=representation",
+        body:expectedPages.map(page=>({...page,organization_id:context.organizationId,revision:1,created_by_wix_member_id:context.wixMemberId,updated_by_wix_member_id:context.wixMemberId,created_at:now,updated_at:now}))});
+      if(!Array.isArray(inserted)||!verified([...inserted].sort((a,b)=>a.page_no-b.page_no))) throw new Error("VOY_RECOVERY_UNCONFIRMED");
+    } catch (_) {
+      throw new Error("VOY_RECOVERY_INCOMPLETE: A draft issue may exist. Retry this recovery using the same ID; no original issue was modified.");
+    }
+  }
+  return {ok:true,issueId:targetIssueId,sourceIssueId:issueId,sourceRevision:revision,pageCount:expectedPages.length,publishStatus:"DRAFT"};
 }
 
 export async function getVoyAdvertisingReportCore(input = {}) {

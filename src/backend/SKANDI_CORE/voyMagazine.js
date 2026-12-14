@@ -330,7 +330,7 @@ export async function getVoyRevisionEvidenceCore(organizationId, issueId, revisi
   const {issue,pages}=validated;
   return {
     revision, publishedAt:issue.publishedAt, isCurrent:record.is_current,
-    issue:{issueId:issue.issueId,title:issue.title,edition:issue.edition,revision,publishedAt:issue.publishedAt},
+    issue:{issueId:issue.issueId,title:issue.title,edition:issue.edition,summary:issue.summary,coverImageUrl:issue.coverImageUrl,categories:issue.categories,destinations:issue.destinations,revision,publishedAt:issue.publishedAt},
     pages, hasPdf:Boolean(issue.pdfUrl)
   };
 }
