@@ -1048,8 +1048,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/voy/skandi-voy.receiver.html",
       "receiverFile": "skandi-embeds/voy/skandi-voy.receiver.html",
-      "sha256": "6bfc41a894b921ae38ca32bf8abe111fb72f501da7bb443b17d6d3e47b740a07",
-      "bytes": 283032
+      "sha256": "7f436994fde6ca37bf69bb40189e1f4e810136cc41048acf21c3edac13288328",
+      "bytes": 280985
     },
     {
       "key": "club",
