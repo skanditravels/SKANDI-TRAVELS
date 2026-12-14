@@ -9,6 +9,7 @@ import {
   requestApplicantPortalCodeCore,
   verifyApplicantPortalCodeCore,
   getApplicantPortalDataCore,
+  saveApplicantProfileCore,
   logoutApplicantPortalSessionCore,
   getCareerDocumentPacketCore,
   submitCareerDocumentExecutionCore,
@@ -23,6 +24,7 @@ export const submitCareerApplication = anyone(submitCareerApplicationCore);
 export const requestApplicantPortalCode = anyone(requestApplicantPortalCodeCore);
 export const verifyApplicantPortalCode = anyone(verifyApplicantPortalCodeCore);
 export const getApplicantPortalData = anyone(getApplicantPortalDataCore);
+export const saveApplicantProfile = anyone(saveApplicantProfileCore);
 export const logoutApplicantPortalSession = anyone(logoutApplicantPortalSessionCore);
 export const getCareerDocumentPacket = anyone(getCareerDocumentPacketCore);
 export const submitCareerDocumentExecution = anyone(submitCareerDocumentExecutionCore);
