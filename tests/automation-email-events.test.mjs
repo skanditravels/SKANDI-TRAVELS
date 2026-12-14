@@ -173,3 +173,30 @@ test('travel credit requires the posted ledger, its member and the current Wix a
     }else assert.equal(s.dispatch.length,0);
   }
 });
+
+test('all nine exports declare typed Wix recipient fields and complete builder metadata',()=>{
+  let contracts=0;
+  for(const [key,d] of Object.entries(EMAIL_WORKFLOWS)){
+    for(const audience of d.audiences){
+      const {overrideSchema:s,action}=prepare(key,audience,'en-US');
+      if(!s)continue;
+      contracts++;
+      assert.equal(s.$schema,'http://json-schema.org/draft-07/schema');
+      assert.deepEqual(s.required,Object.keys(s.properties));
+      for(const field of Object.values(s.properties)){
+        assert.ok(field.title);
+        assert.equal(field.examples.length,1);
+        assert.equal(typeof field.examples[0],field.type);
+      }
+      if(action.recipients.recipientType==='TRIGGER_CONTACT'){
+        assert.equal(s.properties.contactId.format,'uuid',key);
+        assert.equal(s.properties.contactId.identityType,'contact');
+        assert.equal(s.properties.recipientEmail,undefined);
+      }else{
+        assert.equal(s.properties.recipientEmail.format,'email');
+        assert.equal(s.properties.contactId,undefined);
+      }
+    }
+  }
+  assert.equal(contracts,9);
+});
