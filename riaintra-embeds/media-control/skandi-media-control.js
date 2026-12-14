@@ -57,6 +57,7 @@ let state={...baseState,...loadLocal()};
 let builderDraft=null,builderWorking=null,builderSaveNotice="";
 let reviewPaper="a4",voyPrintCleanup=null,revisionSequence=0;
 let publicationHistory={issueId:"",status:"idle",message:"",requestId:"",requestedRevision:null,list:null,snapshot:null,pageNo:1};
+let recoveryJob=null,publishJob=null,publishSequence=0,publicationRefreshRequired="";
 const modules=[
   {id:"overview",title:"Overview",icon:"⌂",panels:["controlhome"]},
   {id:"website",title:"Website",icon:"▣",panels:["websiteeditor","webcontent","webmedia","siteplan"]},
@@ -492,7 +493,7 @@ function renderDashboard(){
       <div class="panel scroll"><h3>Current issue page plan</h3>${pages.length?pages.map(pageRow).join(""):`<div class="empty">No pages yet. Open Magazine Builder and add cover/feature/catalogue pages.</div>`}</div>
       <div class="stack">
         <div class="panel"><h3>Production actions</h3>
-          <div class="row"><button class="btn primary" data-action="new-issue">New issue</button><button class="btn" data-action="new-page">New page</button><button class="btn" data-action="new-article">New article brief</button><button class="btn ok" data-action="publish-issue">Publish to VOY Magazine</button><button class="btn" data-panel="printqa">Review PDF &amp; QA</button></div>
+          <div class="row"><button class="btn primary" data-action="new-issue">New issue</button><button class="btn" data-action="new-page">New page</button><button class="btn" data-action="new-article">New article brief</button><button class="btn ok" data-action="publish-issue" ${publishJob?"disabled":""}>Publish to VOY Magazine</button><button class="btn" data-panel="printqa">Review PDF &amp; QA</button></div>
         </div>
         <div class="panel"><h3>PR / marketing readiness</h3>
           <div class="kv"><div class="k">SEO status</div><div class="v">${esc(state.seoResult?.score || "Not checked")}</div><div class="k">Campaigns</div><div class="v">${state.campaigns.length}</div><div class="k">Approvals</div><div class="v">${state.approvals.filter(a=>a.status!=="APPROVED").length} open</div></div>
@@ -511,7 +512,7 @@ function renderIssues(){
     <div class="panel scroll">
       <h3>VOY issues</h3>
       <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="new-issue">New issue</button><button class="btn" data-action="new-standard-issue">New VOY issue from current edition</button></div>
-      <div class="admin-table">${items.length?items.map(i=>`<article class="admin-row ${currentIssueId()===(i.issueId||i._id)?"selected":""}"><div><div class="news-meta">${pill(i.publishStatus)}${arr(i.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join("")}</div><div class="item-title">${esc(i.title||"Untitled issue")}</div><div class="item-sub">${esc(i.edition||"")} · ${esc(i.summary||"")}</div></div><div class="row"><button class="btn" data-select-issue="${esc(i.issueId||i._id)}">Select</button><button class="btn" data-edit-issue="${esc(i.issueId||i._id)}">Adjust</button><button class="btn ok" data-publish-issue="${esc(i.issueId||i._id)}">Publish</button><button class="btn warn" data-archive-issue="${esc(i.issueId||i._id)}">Archive</button><button class="btn bad" data-delete-issue="${esc(i.issueId||i._id)}">Delete</button></div></article>`).join(""):`<div class="empty">No issues found.</div>`}</div>
+      <div class="admin-table">${items.length?items.map(i=>`<article class="admin-row ${currentIssueId()===(i.issueId||i._id)?"selected":""}"><div><div class="news-meta">${pill(i.publishStatus)}${arr(i.categories).slice(0,4).map(c=>`<span class="pill">${esc(c)}</span>`).join("")}</div><div class="item-title">${esc(i.title||"Untitled issue")}</div><div class="item-sub">${esc(i.edition||"")} · ${esc(i.summary||"")}</div></div><div class="row"><button class="btn" data-select-issue="${esc(i.issueId||i._id)}">Select</button><button class="btn" data-edit-issue="${esc(i.issueId||i._id)}">Adjust</button><button class="btn ok" data-publish-issue="${esc(i.issueId||i._id)}" ${publishJob?"disabled":""}>Publish</button><button class="btn warn" data-archive-issue="${esc(i.issueId||i._id)}">Archive</button><button class="btn bad" data-delete-issue="${esc(i.issueId||i._id)}">Delete</button></div></article>`).join(""):`<div class="empty">No issues found.</div>`}</div>
     </div>
     <div class="panel scroll">
       <h3 id="issueEditorTitle">${state.editingIssueId?"Adjust issue":"Add VOY issue"}</h3>
@@ -535,7 +536,7 @@ function issueEditorForm(i={}){
     <div class="field full"><label class="label">Search text / article topics</label><textarea id="issueSearchText" placeholder="Add keywords, article titles, topics and OCR text.">${esc(i.searchText||"")}</textarea></div>
     <div class="field full"><label class="label">Print settings</label><input class="input" id="issuePrintSettings" value="${esc(i.printSettings||"A4, 3mm bleed, CMYK export by backend")}"></div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="btn primary" data-action="save-issue">Save issue metadata</button><button class="btn" data-action="save-issue-upload">Upload PDF and save</button><button class="btn ok" data-action="publish-issue">Publish to VOY Magazine</button><button class="btn" data-action="clear-issue">Clear</button></div>`;
+  <div class="row" style="margin-top:8px"><button class="btn primary" data-action="save-issue">Save issue metadata</button><button class="btn" data-action="save-issue-upload">Upload PDF and save</button><button class="btn ok" data-action="publish-issue" ${publishJob?"disabled":""}>Publish to VOY Magazine</button><button class="btn" data-action="clear-issue">Clear</button></div>`;
 }
 function collectIssue(){
   return {issueId:state.editingIssueId||state.selectedIssueId||uid("ISSUE"),title:$("issueTitle").value.trim(),edition:$("issueEdition").value.trim(),slug:$("issueSlug").value.trim(),publishDate:$("issuePublishDate").value,publishStatus:$("issuePublishStatus").value,featured:$("issueFeatured").value==="true",categories:arr($("issueCategories").value),destinations:arr($("issueDestinations").value),coverImageUrl:$("issueCoverImage").value.trim(),summary:$("issueSummary").value.trim(),searchText:$("issueSearchText").value.trim(),printSettings:$("issuePrintSettings").value.trim()};
@@ -1004,11 +1005,13 @@ function renderPublicationHistory(){
   const revisions=Array.isArray(list?.revisions)?list.revisions:[];
   const pages=Array.isArray(snapshot?.pages)?snapshot.pages:[],page=pages.find(item=>item.pageNo===history.pageNo)||pages[0];
   const busy=history.status==="loading";
+  const sameRecovery=recoveryJob?.sourceIssueId===issueId&&recoveryJob?.sourceRevision===snapshot?.revision;
+  const recoveryBlocked=recoveryJob?.status==="pending"||recoveryJob?.status==="error"||sameRecovery&&recoveryJob?.status==="ready";
   const listMarkup=list?`<p class="help">Issue status: ${esc(list.issueStatus||"Unknown")} · ${revisions.length} stored revision(s)${list.truncated?" · Latest 100 shown":""}</p><div class="admin-table">${revisions.map(row=>`<article class="admin-row"><div><div class="news-meta">${pill(row.isCurrent?"CURRENT SNAPSHOT FLAG":"HISTORICAL")}</div><strong>Revision ${esc(row.revision)}</strong><div class="item-sub">${esc(row.publishedAt)} (UTC)</div></div><button class="btn" data-inspect-revision="${esc(row.revision)}" ${busy?"disabled":""}>Inspect</button></article>`).join("")||'<div class="empty">No stored publication revisions found.</div>'}</div>`:"";
   const preview=snapshot?`<h3>Revision ${esc(snapshot.revision)} · ${esc(snapshot.issue.title)}</h3><p class="help">${esc(snapshot.publishedAt)} (UTC) · ${snapshot.isCurrent?"Current snapshot flag":"Historical snapshot"} · ${pages.length} structured pages. This is a read-only review, not live delivery or restored content.</p>
-  ${pages.length?`<div class="row voy-review-export"><div class="field"><label for="revisionPageFilter" class="label">Page</label><select id="revisionPageFilter">${pages.map(item=>`<option value="${item.pageNo}" ${page?.pageNo===item.pageNo?"selected":""}>${esc(item.pageNo)} · ${esc(item.title)}</option>`).join("")}</select></div>${reviewPaperControl()}<button class="btn primary" data-action="print-revision-layout">Review PDF — layouts</button><button class="btn" data-action="print-revision-text">Review PDF — full text</button></div>
+  ${pages.length?`<div class="row voy-review-export"><div class="field"><label for="revisionPageFilter" class="label">Page</label><select id="revisionPageFilter">${pages.map(item=>`<option value="${item.pageNo}" ${page?.pageNo===item.pageNo?"selected":""}>${esc(item.pageNo)} · ${esc(item.title)}</option>`).join("")}</select></div>${reviewPaperControl()}<button class="btn primary" data-action="print-revision-layout">Review PDF — layouts</button><button class="btn" data-action="print-revision-text">Review PDF — full text</button><button class="btn" data-action="recover-revision-draft" ${recoveryBlocked?"disabled":""}>Recover as new draft</button></div><p class="help">Recovery creates a separate draft issue with new page IDs and resets approvals. The original publication and advertising plans are unchanged. PDF files are not copied.</p>
   <div class="mag-preview-wrap voy-revision-preview">${magPreview(page,snapshot.issue)}</div><details class="voy-preview-article"><summary>Read selected page text</summary><div class="voy-revision-text">${window.SKANDI_VOY_RENDERER?.renderArticle(page,snapshot.issue)||""}</div></details>`:'<div class="empty">No structured pages are stored in this revision.'+(snapshot.hasPdf?' A PDF is recorded; historical PDF rendering is not provided here.':'')+'</div>'}`:'<div class="empty">Select a stored revision to inspect its published page content.</div>';
-  host.innerHTML=`<div class="split"><section class="panel scroll"><h3>Publication history</h3><p class="help">Immutable publication records only. Draft edits, campaign records and staff identifiers are not shown. Revision inspection does not restore or publish an issue.</p><div class="row"><div class="field"><label class="label" for="revisionIssueFilter">Issue</label><select id="revisionIssueFilter">${options}</select></div><button class="btn primary" data-action="load-revision-history" ${!state.voyLoaded||!issue||busy?"disabled":""}>Load revisions</button></div><p class="help" id="revisionHistoryStatus" role="status">${esc(history.message)}</p>${listMarkup}</section><section class="panel scroll voy-revision-detail">${preview}</section></div>`;
+  host.innerHTML=`<div class="split"><section class="panel scroll"><h3>Publication history</h3><p class="help">Immutable publication records only. Draft edits, campaign records and staff identifiers are not shown. Revision inspection does not restore or publish an issue.</p><div class="row"><div class="field"><label class="label" for="revisionIssueFilter">Issue</label><select id="revisionIssueFilter">${options}</select></div><button class="btn primary" data-action="load-revision-history" ${!state.voyLoaded||!issue||busy?"disabled":""}>Load revisions</button></div><p class="help" id="revisionHistoryStatus" role="status">${esc(history.message)}</p>${renderRecoveryNotice()}${listMarkup}</section><section class="panel scroll voy-revision-detail">${preview}</section></div>`;
   // Preview uses the canonical renderer, but its customer actions are not
   // executable in this staff-only historical proof.
   host.querySelectorAll(".voy-revision-preview button,.voy-revision-text button").forEach(button=>{button.disabled=true});
@@ -1021,6 +1024,31 @@ function requestRevisionHistory(revision=null){
   const requestId="voy-revision-"+Date.now()+"-"+(++revisionSequence);
   publicationHistory={...publicationHistory,issueId,status:"loading",requestId,requestedRevision:revision,list:revision===null?null:publicationHistory.list,snapshot:null,pageNo:1,message:revision===null?"Loading stored revisions…":"Validating selected revision…"};
   renderPublicationHistory();post("VOY_REVISION_HISTORY_REQUEST",{issueId,revision,requestId});
+}
+function renderRecoveryNotice(){
+  const job=recoveryJob;if(!job)return "";
+  const loaded=state.issues.some(issue=>(issue.issueId||issue._id)===job.targetIssueId&&issue.publishStatus==="DRAFT");
+  return `<div class="voy-recovery-notice" role="status"><strong>${esc(job.status==="ready"?"Recovered draft":job.status==="pending"?"Recovering revision":"Recovery not confirmed")}</strong><p>${esc(job.message)}</p><div class="help">Draft ID: ${esc(job.targetIssueId)}</div><div class="row">${job.status==="error"?'<button class="btn" data-action="retry-revision-recovery">Retry same recovery</button><button class="btn" data-action="dismiss-revision-recovery">Dismiss notice</button>':job.status==="ready"?(loaded?'<button class="btn primary" data-action="open-recovered-draft">Open recovered draft</button>':'<button class="btn" data-action="refresh">Refresh saved issues</button>'):""}</div></div>`;
+}
+function sendRevisionRecovery(retry=false){
+  if(recoveryJob?.status==="pending")return;
+  if(dirtyPanels.has("builder")||dirtyPanels.has("issues")||builderDraft||builderSavePending()||publishJob){actionError("Save or discard editor changes and finish any publication before recovery.");return}
+  if(!retry){
+    const snapshot=publicationHistory.snapshot;
+    if(publicationHistory.status!=="ready"||!snapshot?.pages?.length||snapshot.issueId!==publicationHistory.issueId||recoveryJob?.status==="error")return;
+    if(recoveryJob?.status==="ready"&&recoveryJob.sourceIssueId===snapshot.issueId&&recoveryJob.sourceRevision===snapshot.revision)return;
+    if(!confirm("Create a separate DRAFT issue from revision "+snapshot.revision+"? All pages need fresh review and approval. The existing issue remains unchanged."))return;
+    recoveryJob={sourceIssueId:snapshot.issueId,sourceRevision:snapshot.revision,pageCount:snapshot.pages.length,targetIssueId:"RECOVERY-"+Date.now()+"-"+Math.random().toString(36).slice(2,12).padEnd(10,"0")};
+  }else if(recoveryJob?.status!=="error")return;
+  const requestId="voy-recovery-"+Date.now()+"-"+(++revisionSequence);
+  recoveryJob={...recoveryJob,status:"pending",requestId,message:"Creating a separate draft from the saved publication snapshot…"};
+  renderPublicationHistory();
+  post("VOY_RECOVER_REVISION_REQUEST",{issueId:recoveryJob.sourceIssueId,revision:recoveryJob.sourceRevision,targetIssueId:recoveryJob.targetIssueId,requestId});
+}
+function openRecoveredDraft(){
+  if(recoveryJob?.status!=="ready"||!state.issues.some(issue=>(issue.issueId||issue._id)===recoveryJob.targetIssueId&&issue.publishStatus==="DRAFT")){actionError("Refresh saved issues before opening the recovered draft.");return}
+  if(builderDraft||dirtyPanels.has("builder")||dirtyPanels.has("issues")||builderSavePending()){actionError("Save or discard editor changes before opening the recovered draft.");return}
+  discardBuilderDraft();state.selectedIssueId=recoveryJob.targetIssueId;state.selectedPageId="";setPanel("builder");
 }
 function printRevision(fullText){
   const history=publicationHistory,snapshot=history.snapshot;
@@ -1196,6 +1224,10 @@ function upsert(listName,idField,item){
   state[listName]=list;
 }
 function handleAction(action){
+  if(publishJob&&["save-page","save-current","save-issue","save-issue-upload","new-standard-issue","load-current-voy","add-standard-pages","move-page-up","move-page-down","delete-current-page","archive-issue"].includes(action)){actionError("Wait for the pending publication request before changing issue records.");return}
+  if(action==="recover-revision-draft"||action==="retry-revision-recovery"){sendRevisionRecovery(action==="retry-revision-recovery");return}
+  if(action==="dismiss-revision-recovery"){if(recoveryJob?.status==="error"&&confirm("Dismiss this recovery ID? A partial draft may still exist; check Issues before starting another recovery.")){recoveryJob=null;renderPublicationHistory()}return}
+  if(action==="open-recovered-draft"){openRecoveredDraft();return}
   if(action==="load-revision-history"){requestRevisionHistory();return}
   if(action==="print-revision-layout"||action==="print-revision-text"){printRevision(action==="print-revision-text");return}
   if(["new-standard-issue","save-issue","save-issue-upload","archive-issue"].includes(action)&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){actionError("Save or discard unsaved page changes first.");return}
@@ -1217,12 +1249,19 @@ function handleAction(action){
     post(action==="save-issue-upload"?"VOY_ADMIN_SAVE_ISSUE_WITH_UPLOAD":"VOY_ADMIN_SAVE_ISSUE_METADATA",{issue});toast("Issue saved to local draft and sent to backend.","ok");refreshAfterSave("save-issue");renderAll();return;
   }
   if(action==="publish-issue"){
-    if(builderDraft||dirtyPanels.has("builder")||builderSavePending()){actionError("Save or discard unsaved magazine page changes before publication.");return}
-    const issue=currentIssue();const pages=issuePages();
-    if(!issue){toast("Create or select an issue first.","bad");return}
-    if(!pages.length){toast("Add at least one page before publishing.","bad");return}
-    const invalid=pages.find(p=>!String(p.title||"").trim());if(invalid){toast(`Page ${invalid.pageNo||"—"} needs a title.`,"bad");return}
-    post("VOY_ADMIN_PUBLISH_ISSUE",{issueId:currentIssueId(),issue,pages});status("Publishing issue to the public VOY Magazine page…");return;
+    if(publishJob){actionError("A publication request is already awaiting confirmation.");return}
+    if(builderDraft||dirtyPanels.has("builder")||dirtyPanels.has("issues")||builderSavePending()||[...pendingActions.values()].some(item=>/VOY_ADMIN_SAVE_(PAGE|ISSUE)/.test(item.type))){actionError("Save or discard unsaved issue and page changes before publication.");return}
+    const issue=currentIssue(),issueId=currentIssueId(),pages=issuePages();
+    if(!state.voyLoaded||!issue||issue.publishStatus==="ARCHIVED"){actionError("Select a saved, non-archived issue.");return}
+    if(publicationRefreshRequired===issueId){actionError("Refresh saved issues and pages before another publication attempt.");return}
+    if(!pages.length||pages.length>500||pages.some(page=>!String(page.title||"").trim()||!["APPROVED","PUBLISHED"].includes(page.status))){actionError("Every saved page requires a title and editorial approval.");return}
+    const expected={issueRevision:issue.revision,issueUpdatedAt:issue.updatedAt,pages:pages.map(page=>({pageId:page.pageId||page._id,revision:page.revision,updatedAt:page.updatedAt}))};
+    const validStamp=(revision,updatedAt)=>Number.isSafeInteger(revision)&&revision>=1&&typeof updatedAt==="string"&&Number.isFinite(Date.parse(updatedAt));
+    if(!validStamp(expected.issueRevision,expected.issueUpdatedAt)||expected.pages.some(page=>!page.pageId||!validStamp(page.revision,page.updatedAt))){actionError("Refresh the issue and all page records before publishing.");return}
+    if(!confirm("Publish the saved, approved pages of "+issue.title+"? No unsaved edits will be included."))return;
+    const requestId="voy-publish-"+Date.now()+"-"+(++publishSequence);
+    publishJob={issueId,requestId};renderAll();
+    post("VOY_ADMIN_PUBLISH_ISSUE",{issueId,expected,requestId});toast("Publication requested; awaiting backend confirmation.");return;
   }
   if(action==="archive-issue"){
     if(!currentIssueId()){toast("Select an issue first.","bad");return}
@@ -1369,6 +1408,7 @@ function handleAction(action){
 // workspace is opened. Switching the record itself may discard those inputs.
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");if(button){lastActionOrigin=button;button.parentElement?.querySelectorAll(":scope > .mc-inline-error").forEach(el=>el.remove())}
+  if(publishJob&&event.target.closest("[data-delete-page],[data-delete-issue],[data-archive-issue],[data-publish-issue]")){event.preventDefault();event.stopImmediatePropagation();actionError("Wait for the pending publication request.");return}
   const builderSwitch=event.target.closest("[data-edit-page],[data-select-issue],[data-edit-issue],[data-delete-page]");
   if(event.target.closest("[data-publish-issue],[data-archive-issue]")&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){event.preventDefault();event.stopImmediatePropagation();actionError("Save or discard unsaved page changes first.");return}
   if(builderSwitch&&(builderDraft||dirtyPanels.has("builder")||builderSavePending())){
@@ -1574,7 +1614,7 @@ window.addEventListener("message",e=>{
   if(m.type==="MEDIA_CONTROL_EDITORIAL_CATALOG"){state.catalog=Array.isArray(p.pages)?p.pages:[];ensureCatalogSelections();if($("mmSyncState"))$("mmSyncState").textContent="Catalog";renderAll();return}
   if(m.type==="MEDIA_CONTROL_LIBRARY"){updateLibraryAssets(p.assets);return}
   if(m.type==="MEDIA_CONTROL_ERROR"){if(!p.requestId)actionError(p.message||"Media Control action failed.");return}
-  if(m.type==="VOY_ADMIN_BOOTSTRAP_RESULT"){const old=state.issues.find(i=>(i.issueId||i._id)===publicationHistory.issueId),fresh=Array.isArray(p.issues)?p.issues.find(i=>(i.issueId||i._id)===publicationHistory.issueId):null;if(old&&Array.isArray(p.issues)&&(!fresh||old.publishStatus!==fresh.publishStatus||old.revision!==fresh.revision||old.publishedAt!==fresh.publishedAt))invalidateRevisionHistory("Issue publication changed. Reload history.");state={...state,...p,voyLoaded:true,voyIssuesLoaded:Array.isArray(p.issues),voyArticlesLoaded:Array.isArray(p.articles)};status("Loaded VOY data.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return}
+  if(m.type==="VOY_ADMIN_BOOTSTRAP_RESULT"){const old=state.issues.find(i=>(i.issueId||i._id)===publicationHistory.issueId),fresh=Array.isArray(p.issues)?p.issues.find(i=>(i.issueId||i._id)===publicationHistory.issueId):null;if(old&&Array.isArray(p.issues)&&(!fresh||old.publishStatus!==fresh.publishStatus||old.revision!==fresh.revision||old.publishedAt!==fresh.publishedAt))invalidateRevisionHistory("Issue publication changed. Reload history.");state={...state,...p,voyLoaded:true,voyIssuesLoaded:Array.isArray(p.issues),voyArticlesLoaded:Array.isArray(p.articles)};if(!publishJob&&Array.isArray(p.issues)&&Array.isArray(p.pages))publicationRefreshRequired="";status("Loaded VOY data.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return}
   if(m.type==="NEWSROOM_ADMIN_BOOTSTRAP"||m.type==="NEWSROOM_ADMIN_DATA"){
     const d=p.data||p;
     if(Array.isArray(d.posts)||Array.isArray(d.newsroomPosts)){state.newsroomLoaded=true;state.newsChannelsReady=d.publicationChannels===true;}
@@ -1583,6 +1623,16 @@ window.addEventListener("message",e=>{
     state.newsroomMedia=d.mediaAssets||d.media||d.assets||state.newsroomMedia;
     state.pressContacts=d.pressContacts||d.contacts||state.pressContacts;
     if($("mmSyncState"))$("mmSyncState").textContent="Live";renderAll();return;
+  }
+  if(m.type==="VOY_RECOVER_REVISION_RESULT"){
+    const job=recoveryJob;if(job?.status!=="pending"||p.requestId!==job.requestId)return;
+    if(p.ok!==true||p.issueId!==job.targetIssueId||p.sourceIssueId!==job.sourceIssueId||p.sourceRevision!==job.sourceRevision||p.pageCount!==job.pageCount||p.publishStatus!=="DRAFT"){
+      recoveryJob={...job,status:"error",message:"Recovery response could not be verified. Retry using the same ID."};
+    }else{
+      recoveryJob={...job,status:"ready",message:"Draft created with "+p.pageCount+" pages. Review and approve each page independently."};
+      requestLiveRefresh("backend-saved");
+    }
+    if(state.activePanel==="publicationhistory")renderPublicationHistory();return
   }
   if(m.type==="VOY_REVISION_HISTORY_RESULT"){
     const history=publicationHistory;
@@ -1630,9 +1680,17 @@ window.addEventListener("message",e=>{
     settleSave("VOY_",p);status("");requestLiveRefresh("backend-saved");return
   }
   if(m.type==="VOY_ADMIN_PUBLISHED"){
+    const job=publishJob,result=p.result||p;
+    if(!job||p.requestId!==job.requestId)return;
+    publishJob=null;publicationRefreshRequired=job.issueId;
+    if(result.ok!==true||result.issueId!==job.issueId||!Number.isSafeInteger(result.revision)||!Number.isFinite(Date.parse(result.publishedAt||""))){
+      renderAll();actionError("Publication was not confirmed. Refresh before retrying.");requestLiveRefresh("backend-saved");return
+    }
     invalidateRevisionHistory("Publication changed. Reload history.");
-    const result=p.result||p;const issue=state.issues.find(i=>String(i.issueId||i._id)===String(result.issueId||result.issue_id||currentIssueId()));if(issue){issue.publishStatus="PUBLISHED";issue.publicUrl=result.publicUrl||result.public_url||issue.publicUrl;issue.publishedAt=result.publishedAt||result.published_at||new Date().toISOString()}
-    status("Published. This issue is now available on the public VOY Magazine page.","ok");if($("mmSyncState"))$("mmSyncState").textContent="Published";renderAll();return;
+    const issue=state.issues.find(i=>(i.issueId||i._id)===job.issueId);
+    if(issue){issue.publishStatus="PUBLISHED";issue.publicUrl=result.publicUrl||issue.publicUrl;issue.publishedAt=result.publishedAt;issue.revision=result.revision}
+    toast("Publication snapshot revision "+result.revision+" recorded. Live reader delivery has not been checked.","ok");
+    if($("mmSyncState"))$("mmSyncState").textContent="Published snapshot";requestLiveRefresh("backend-saved");renderAll();return
   }
   if(m.type==="VOY_ADMIN_ARCHIVED"){invalidateRevisionHistory("Issue archived. Reload history.");const issue=state.issues.find(i=>String(i.issueId||i._id)===String(p.issueId||p.issue_id||currentIssueId()));if(issue)issue.publishStatus="ARCHIVED";status("Issue archived and removed from the public reader.","ok");renderAll();return}
   if(m.type==="NEWSROOM_ADMIN_SAVED"){
@@ -1642,6 +1700,16 @@ window.addEventListener("message",e=>{
       if(!state.editingPostId||state.editingPostId===newsroomPostId(p.post)){state.editingPostId=newsroomPostId(p.post);upsert("newsroomPosts","postId",p.post);}
     }
     settleSave("NEWSROOM_",p);status("");post("NEWSROOM_ADMIN_REFRESH",{});return
+  }
+  if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_RECOVER_REVISION_REQUEST"){
+    const job=recoveryJob;if(job?.status!=="pending"||p.requestId!==job.requestId)return;
+    recoveryJob={...job,status:"error",message:p.message||"Recovery not confirmed. Retry using the same ID."};
+    if(state.activePanel==="publicationhistory")renderPublicationHistory();return
+  }
+  if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_ADMIN_PUBLISH_ISSUE"){
+    if(!publishJob||p.requestId!==publishJob.requestId)return;
+    publicationRefreshRequired=publishJob.issueId;publishJob=null;renderAll();
+    actionError(p.message||"Publication failed. Refresh before retrying.");requestLiveRefresh("backend-saved");return
   }
   if(m.type==="VOY_ADMIN_ERROR"&&p.action==="VOY_REVISION_HISTORY_REQUEST"){
     const history=publicationHistory;
