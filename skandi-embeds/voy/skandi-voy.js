@@ -600,15 +600,14 @@ function setFocusMode(active){
   $('focusModeBtn').textContent=active?'Exit focus':'Focus mode';$('focusModeBtn').setAttribute('aria-pressed',String(active));
   requestAnimationFrame(()=>{resizeFlip();scheduleOverflowCheck()});
 }
-const fullscreenSlots=['status','readerModal'].map(id=>{const node=$(id),slot=document.createComment('VOY '+id+' home');node.before(slot);return {node,slot}});
+// The modal is always inside the reader: reparenting an active iframe can
+// restart its document and playback. Only the live status moves in fullscreen.
+const fullscreenStatus=$('status'),fullscreenStatusHome=document.createComment('VOY status home');
+fullscreenStatus.before(fullscreenStatusHome);
 function syncFullscreen(){
-  const reader=$('voyReader'),active=document.fullscreenElement===reader,focused=document.activeElement;
-  fullscreenSlots.forEach(({node,slot})=>{
-    const preserve=node.contains(focused);
-    if(active&&node.parentNode!==reader){if(node.id==='status')reader.insertBefore(node,$('readerStage'));else reader.appendChild(node)}
-    else if(!active&&node.parentNode!==slot.parentNode)slot.after(node);
-    if(preserve&&focused.isConnected)focused.focus({preventScroll:true});
-  });
+  const reader=$('voyReader'),active=document.fullscreenElement===reader;
+  if(active&&fullscreenStatus.parentNode!==reader)reader.insertBefore(fullscreenStatus,$('readerStage'));
+  else if(!active&&fullscreenStatus.parentNode!==fullscreenStatusHome.parentNode)fullscreenStatusHome.after(fullscreenStatus);
   $('fullscreenBtn').textContent=active?'Exit full screen':'Full screen';
   $('fullscreenBtn').setAttribute('aria-pressed',String(active));
   requestAnimationFrame(()=>{resizeFlip();updatePageInfo();scheduleOverflowCheck()});
