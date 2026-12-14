@@ -3,6 +3,7 @@
 
 import {
   restRequest,
+  rpcRequest,
   storageCreateSignedUploadUrl,
   storageCreateSignedReadUrl,
   storageGetObjectInfo,
@@ -68,7 +69,7 @@ async function ensureVerifiedCandidateProfile(email) {
 async function requireCandidateProfile(input = {}) {
   const session = await applicantSession(input.sessionToken);
   const profile = await candidateProfileForEmail(session.email);
-  if (!profile?.id || !profile.email_verified_at) fail("CAREERS_SESSION_REQUIRED", "Sign in again to verify your candidate account.", 401);
+  if (!profile?.id || !profile.email_verified_at || obj(session.row.payload).candidateProfileId !== profile.id) fail("CAREERS_SESSION_REQUIRED", "Sign in again to verify your candidate account.", 401);
   return { session, profile };
 }
 
@@ -570,39 +571,12 @@ export async function verifyApplicantPortalCodeCore(input = {}) {
   if (!row) return { ok: false, code: "CAREERS_ACCESS_CODE_INVALID", error: "The access code is invalid or expired." };
 
   const payload = obj(row.payload);
-  const attempts = Number(payload.attempts || 0);
-  const maxAttempts = Math.max(1, Number(payload.maxAttempts || 5));
-  const expired = !payload.expiresAt || new Date(payload.expiresAt).getTime() < Date.now();
-
-  if (expired || attempts >= maxAttempts) {
-    await patch("career_applicant_access_codes", { id: `eq.${row.id}` }, {
-      status: expired ? "EXPIRED" : "LOCKED",
-      active: false,
-      updated_at: new Date().toISOString()
-    });
-    return { ok: false, code: "CAREERS_ACCESS_CODE_INVALID", error: "The access code is invalid or expired." };
-  }
-
-  const valid = sameSecret(sha(`${clean(payload.salt, 200)}:${code}`), clean(row.entity_id, 128));
-  if (!valid) {
-    const nextAttempts = attempts + 1;
-    await patch("career_applicant_access_codes", { id: `eq.${row.id}`, active: "eq.true", updated_at: `eq.${row.updated_at}` }, {
-      payload: { ...payload, attempts: nextAttempts },
-      status: nextAttempts >= maxAttempts ? "LOCKED" : "PENDING",
-      active: nextAttempts < maxAttempts,
-      updated_at: new Date().toISOString()
-    });
-    return { ok: false, code: "CAREERS_ACCESS_CODE_INVALID", error: "The access code is invalid or expired." };
-  }
-
-  const consumed = await patch("career_applicant_access_codes", { id: `eq.${row.id}`, active: "eq.true", status: "eq.PENDING", updated_at: `eq.${row.updated_at}` }, {
-    status: "USED",
-    active: false,
-    payload: { ...payload, usedAt: new Date().toISOString() },
-    updated_at: new Date().toISOString()
-  });
-
-  if (!consumed.length) return { ok: false, code: "CAREERS_ACCESS_CODE_INVALID", error: "The access code is invalid or expired." };
+  // Serialize attempts and consumption in the database. A concurrent wrong
+  // guess counts toward the same five-attempt budget; a code is used once.
+  const valid = await rpcRequest({functionName:"consume_career_applicant_code",body:{
+    p_id:row.id,p_expected_hash:sha(`${clean(payload.salt,200)}:${code}`)
+  }});
+  if (valid!==true) return {ok:false,code:"CAREERS_ACCESS_CODE_INVALID",error:"The access code is invalid or expired."};
 
   await patch("career_applicant_sessions", { member_id: `eq.${email}`, active: "eq.true" }, {
     status: "SUPERSEDED",
@@ -827,16 +801,16 @@ async function packetAuthorization(input = {}) {
   const directToken = clean(input.token, 500);
 
   let session = null;
-  let applicantIds = new Set();
+  let applications = [];
 
   if (sessionToken) {
-    session = await applicantSession(sessionToken);
-    const applications = await select("career_applicant_accounts", {
-      select: "id,applicant_id,email",
-      email: `eq.${session.email}`,
+    const access=await requireCandidateProfile({sessionToken});
+    session=access.session;
+    applications = await select("career_applicant_accounts", {
+      select: "id,applicant_id,email,first_name,last_name,phone",
+      candidate_profile_id: `eq.${access.profile.id}`,
       limit: "50"
     });
-    applicantIds = candidateReferences(applications);
   }
 
   let packet = null;
@@ -866,7 +840,7 @@ async function packetAuthorization(input = {}) {
   if (!packet) fail("CAREERS_DOCUMENT_PACKET_NOT_FOUND", "The document request could not be found.", 404);
 
   if (session) {
-    if (!applicantIds.has(clean(packet.candidate_id, 160))) {
+    if (!candidateReferences(applications).has(clean(packet.candidate_id, 160))) {
       fail("CAREERS_DOCUMENT_ACCESS_DENIED", "This document request does not belong to your applicant session.", 403);
     }
   } else {
@@ -879,22 +853,25 @@ async function packetAuthorization(input = {}) {
         lower(packet.email, 254) !== directEmail) {
       fail("CAREERS_DOCUMENT_ACCESS_DENIED", "The document email and access token do not match or the link expired. Sign in to the applicant portal.", 403);
     }
-    const applications = await select("career_applicant_accounts", {
-      select: "id,applicant_id,email", email: `eq.${directEmail}`, limit: "50"
+    applications = await select("career_applicant_accounts", {
+      select: "id,applicant_id,email,first_name,last_name,phone", email: `eq.${directEmail}`, limit: "50"
     });
     if (!candidateReferences(applications).has(clean(packet.candidate_id, 160))) {
       fail("CAREERS_DOCUMENT_ACCESS_DENIED", "The document request does not belong to this applicant.", 403);
     }
   }
 
-  return { packet, session, email: session?.email || directEmail };
+  const candidate=applications.find(row=>candidateReferences([row]).has(clean(packet.candidate_id,160)));
+  if (!candidate) fail("CAREERS_DOCUMENT_ACCESS_DENIED","This document request does not belong to your applicant account.",403);
+  return { packet, session, candidate, candidateFilter:`in.(${[...candidateReferences([candidate])].join(",")})`, email: session?.email || directEmail };
 }
 
-async function documentsForPacket(packet = {}) {
+async function documentsForPacket(auth) {
+  const packet=auth.packet;
   const payload = obj(packet.payload);
   const rows = await select("career_documents", {
     select: "*",
-    candidate_id: `eq.${clean(packet.candidate_id, 160)}`,
+    candidate_id: auth.candidateFilter,
     order: "created_at.asc",
     limit: "100"
   });
@@ -912,12 +889,8 @@ async function documentsForPacket(packet = {}) {
 
 export async function getCareerDocumentPacketCore(input = {}) {
   const auth = await packetAuthorization(input);
-  const docs = await documentsForPacket(auth.packet);
-  const candidates = await select("career_applicant_accounts", {
-    select: "id,first_name,last_name,email,phone,applicant_id",
-    email: `eq.${auth.email}`, limit: "50"
-  });
-  const candidate = candidates.find(row => candidateReferences([row]).has(clean(auth.packet.candidate_id, 160))) || {};
+  const docs = await documentsForPacket(auth);
+  const candidate=auth.candidate;
 
   const payload = obj(auth.packet.payload);
 
@@ -942,7 +915,7 @@ export async function getCareerDocumentPacketCore(input = {}) {
 
 export async function submitCareerDocumentExecutionCore(input = {}) {
   const auth = await packetAuthorization(input);
-  const docs = await documentsForPacket(auth.packet);
+  const docs = await documentsForPacket(auth);
   const documentId = clean(input.documentId, 180);
   const document = docs.find(item => item.documentId === documentId || item.id === documentId);
 
@@ -1000,7 +973,7 @@ export async function submitCareerDocumentExecutionCore(input = {}) {
 
   const documentRows = await select("career_documents", {
     select: "id,document_id,candidate_id,verification_status",
-    candidate_id: `eq.${clean(auth.packet.candidate_id, 160)}`,
+    candidate_id: auth.candidateFilter,
     limit: "100"
   });
 
