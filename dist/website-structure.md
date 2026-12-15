@@ -64,6 +64,8 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | hotelList | /destinations/explore/hotel-list | skandi-embeds/hotel-list/skandi-hotel-list.{html,css,js} | public / public | src/pages/Hotel List.iqhpp.js | BUILT |
 | bookingFlow | /booking | skandi-embeds/booking/skandi-booking-flow.{html,css,js} | public / none | src/pages/Booking.e8twe.js | BUILT |
 | myProfile | /my-profile | skandi-embeds/my-profile/skandi-my-profile.{html,css,js} | public / public | src/pages/My Club Profile.u4k31.js | BUILT |
+| customerDocumentCenter | /travel-info/docu-sign | skandi-embeds/customer-document-center/skandi-customer-document-center.{html,css,js} | public / public | src/pages/Customer Document Center.jtp4b.js | BUILT |
+| documentFiller | /travel-info/documen-filler | skandi-embeds/document-filler/skandi-document-filler.{html,css,js} | public / public | src/pages/Document Filler.hz1s8.js | BUILT |
 | myTrips | /my-profile?tab=trips | Alias of myProfile | public / public | src/pages/My Club Profile.u4k31.js | ALIAS |
 | careers | /about/careers | skandi-embeds/careers/skandi-careers.{html,css,js} | public / public | src/pages/Work at SKANDI.dyodg.js | BUILT |
 | clubSupport | /my-profile/club-support | skandi-embeds/club-support/skandi-club-support.{html,css,js} | public / public | UNVERIFIED | PENDING SOURCE |
@@ -89,9 +91,7 @@ These actual repository controllers are preserved. No new route or build is inve
 - `src/pages/Cart Page.yke8o.js`
 - `src/pages/Category Page.agxr7.js`
 - `src/pages/Checkout.lof54.js`
-- `src/pages/Customer Document Center.jtp4b.js`
 - `src/pages/Destination.u4y1p.js`
-- `src/pages/Document Filler.hz1s8.js`
 - `src/pages/EOS.f6tx1.js`
 - `src/pages/Error404.yt0r0.js`
 - `src/pages/Event notifications.vs8dh.js`
