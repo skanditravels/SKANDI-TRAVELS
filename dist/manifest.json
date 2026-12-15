@@ -4174,6 +4174,7 @@
         "src/backend/SKANDI_CORE/documentControl.web.js"
       ],
       "messages": [
+        "BOOKING_REQUIRED",
         "CLOSE",
         "COMPLETE_DOCUMENT",
         "CUSTOMER_DOCUMENTS_ERROR",
@@ -4194,8 +4195,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/customer-document-center/skandi-customer-document-center.receiver.html",
       "receiverFile": "skandi-embeds/customer-document-center/skandi-customer-document-center.receiver.html",
-      "sha256": "991fe87111eb514ebccc0c7e9e67aa113de32f440d4f6481ad2c95e33b7e7b15",
-      "bytes": 172718
+      "sha256": "eead09448495b94d776113bab986f3ff2a1510ffade36b229ad05ee1bf48008e",
+      "bytes": 172944
     },
     {
       "key": "documentFiller",
@@ -4268,8 +4269,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/document-filler/skandi-document-filler.receiver.html",
       "receiverFile": "skandi-embeds/document-filler/skandi-document-filler.receiver.html",
-      "sha256": "13e4c88534b92dec143d50a62495a68666d16bc825ffaac4fc6a3f0373419188",
-      "bytes": 179240
+      "sha256": "e481b87d130e318029a7045b3c1f0bf43ede6465a2cea08be82defa47e6951ca",
+      "bytes": 180070
     },
     {
       "key": "myTrips",

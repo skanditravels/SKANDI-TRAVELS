@@ -1497,7 +1497,8 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   body.store-keyboard-open:has(#pageHost) #skandi-mobile-nav-container{display:none!important}
 }
 </style>
-<style data-skandi-part="customer-document-center">#skandi-app-root .docs{margin:0 auto;max-width:1040px;padding:30px 5% 85px;color:#122f52;font:500 15px/1.55 Montserrat,Arial,sans-serif}
+<style data-skandi-part="customer-document-center">#skandi-app-root{background:#fff;color:#122f52;color-scheme:light}
+#skandi-app-root .docs{margin:0 auto;max-width:1040px;padding:30px 5% 85px;color:#122f52;font:500 15px/1.55 Montserrat,Arial,sans-serif}
 #skandi-app-root .utility,#skandi-app-root .docitem,#skandi-app-root .docactions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #skandi-app-root .utility{margin-bottom:30px}
 #skandi-app-root button{color:#064e91;background:white;border:1px solid #c6d9eb;font:700 14px Montserrat,Arial,sans-serif;border-radius:9px;min-height:44px;padding:10px 18px;cursor:pointer}
@@ -4008,6 +4009,7 @@ window.addEventListener("message", event => {
   if (message?.source !== PARENT) return;
   const payload = message.payload || {};
   if (message.type === "CUSTOMER_DOCUMENTS_LOAD") {
+    $("refreshBtn").hidden=false;
     bookingId = String(payload.bookingId || "");
     clearTimeout(timer);
     docs = Array.isArray(payload.documents) ? payload.documents : [];
@@ -4017,7 +4019,9 @@ window.addEventListener("message", event => {
     docs = [];
     render();
     const notice = document.createElement("div");
-    notice.className = "notice bad";
+    const missingBooking=payload.code==="BOOKING_REQUIRED";
+    $("refreshBtn").hidden=missingBooking;
+    notice.className=missingBooking?"notice":"notice bad";
     notice.textContent = String(payload.message || "Travel documents are unavailable.");
     $("documents").replaceChildren(notice);
   }
