@@ -1,0 +1,39 @@
+#panel-filecontrol{overflow:auto;overscroll-behavior:contain;padding:clamp(10px,2vw,28px);background:#f1f5fa;color:#132c48;font:14px/1.5 Inter,Arial,sans-serif}
+#panel-filecontrol .fc-wrap{width:100%;max-width:1000px;margin:0 auto;min-width:0;overflow-wrap:anywhere}
+#panel-filecontrol [hidden]{display:none!important}
+#panel-filecontrol p{color:#455e75;margin:6px 0 12px;font:inherit}
+#panel-filecontrol strong{font-size:19px;letter-spacing:-.02em;color:#123664}
+#panel-filecontrol :is(.fc-top,.fc-line){display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#panel-filecontrol .fc-line{justify-content:start;margin:14px 0}
+#panel-filecontrol :is(button,input,select){box-sizing:border-box;font:inherit;color:#163962;background:white;border:1px solid #bbcadb;border-radius:8px;min-height:42px;min-width:0;max-width:100%;padding:9px 13px;margin:0}
+#panel-filecontrol :is(input,select){width:100%}
+#panel-filecontrol button{cursor:pointer;font-weight:600}
+#panel-filecontrol button.fc-primary{background:#09396c;color:white;border-color:#09396c}
+#panel-filecontrol button:disabled{opacity:.6;cursor:wait}
+#panel-filecontrol button:hover:not(:disabled){border-color:#16718d;box-shadow:0 1px 5px #1139621a}
+#panel-filecontrol :focus-visible{outline:3px solid #25879c;outline-offset:2px}
+#panel-filecontrol #fc-find input{flex:2 1 220px}
+#panel-filecontrol #fc-find select{flex:1 1 150px}
+#panel-filecontrol :is(.fc-list,.fc-card,.fc-note){border:1px solid #cfdbe7;background:white;border-radius:12px;margin:12px 0;padding:clamp(12px,2vw,22px)}
+#panel-filecontrol .fc-list{padding:4px}
+#panel-filecontrol .fc-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:14px;border:0;border-radius:6px}
+#panel-filecontrol .fc-list button+button{border-top:1px solid #e3ebf2}
+#panel-filecontrol .fc-list button:hover{background:#eff7fd}
+#panel-filecontrol .fc-list small{display:block;font-size:13px;color:#51687c;font-weight:400;margin-top:3px}
+#panel-filecontrol .fc-tag{border-radius:7px;padding:5px 9px;font-weight:600;color:#084f62;background:#e2f5f7;flex:none}
+#panel-filecontrol .fc-tag[data-state=REVIEW]{background:#fff1ca;color:#775314}
+#panel-filecontrol .fc-tag:is([data-state=RESTRICTED],[data-state=ERROR]){background:#ffebeb;color:#982f32}
+#panel-filecontrol .fc-card form,#panel-filecontrol #fc-history:not(:empty){border-top:1px solid #dce6ed;padding:18px 0 6px;margin-top:16px}
+#panel-filecontrol .fc-card label{display:grid;gap:5px;font-weight:600;margin-bottom:12px}
+#panel-filecontrol .fc-card .fc-confirm{display:flex;align-items:center;gap:10px;margin-top:15px}
+#panel-filecontrol .fc-confirm input{width:20px;height:20px;min-height:20px;flex:none}
+#panel-filecontrol .fc-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#panel-filecontrol #fc-status{font-weight:600}
+#panel-filecontrol .fc-error{color:#a72930}
+@media(max-width:680px){
+ #panel-filecontrol .fc-list button{align-items:start;flex-direction:column;padding:12px}
+ #panel-filecontrol .fc-pair{display:block}
+ #panel-filecontrol :is(input,select){font-size:16px}
+ #panel-filecontrol #fc-find :is(input,select){flex-basis:100%}
+ #panel-filecontrol :is(.fc-top,.fc-line) button{flex:auto;min-height:44px}
+}
