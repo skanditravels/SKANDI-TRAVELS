@@ -1,0 +1,136 @@
+-- OPS-03 staged deployment. No production changes until approved.
+-- Whole-component allocation: selected passengers consume exactly the purchased
+-- quantity. Canonical dated inventory is the route reference. No ticket/payment writes.
+begin;
+create table public.ops_transfer_allocations (
+ component_id uuid primary key references public.altea_booking_components(id) on delete restrict,
+ service_id uuid not null references public.vehicle_assignments(id) on delete restrict,
+ dated_inventory_id uuid not null references public.inventory_dated_inventory(id) on delete restrict,
+ booking_id uuid not null references public.altea_bookings(id) on delete restrict,
+ passenger_ids uuid[] not null check(cardinality(passenger_ids)>0),
+ quantity integer not null check(quantity=cardinality(passenger_ids)),
+ allocated_by text not null,
+ allocated_at timestamptz not null default clock_timestamp()
+);
+create index ops_transfer_allocations_service on public.ops_transfer_allocations(service_id);
+create index ops_transfer_allocations_booking on public.ops_transfer_allocations(booking_id);
+alter table public.ops_transfer_allocations enable row level security;
+revoke all on public.ops_transfer_allocations from public,anon,authenticated;
+grant select,insert,delete on public.ops_transfer_allocations to service_role;
+
+-- Lock order matches existing service editor (vehicle before service).
+-- Serialize manifest changes and reject stale source revisions. Existing manual
+-- loads are never silently added to or replaced; start with a zero-count draft.
+create function public.ops_transport_allocate_transfer(p_data jsonb)
+returns jsonb language plpgsql security invoker set search_path=pg_catalog,public as $$
+declare
+ sid uuid:=(p_data->>'serviceId')::uuid;
+ cid uuid:=(p_data->>'componentId')::uuid;
+ actor text:=trim(coalesce(p_data->>'actor',''));
+ s public.vehicle_assignments%rowtype;
+ v public.ops_transport_vehicles%rowtype;
+ c public.altea_booking_components%rowtype;
+ b public.altea_bookings%rowtype;
+ d public.inventory_dated_inventory%rowtype;
+ a public.ops_transfer_allocations%rowtype;
+ ids uuid[];
+ current_count integer;
+ new_count integer;
+ zone text;
+ release_only boolean:=coalesce((p_data->>'release')::boolean,false);
+begin
+ if actor='' then raise exception 'OPS_TRANSPORT_ACTOR_REQUIRED'; end if;
+ perform pg_advisory_xact_lock(hashtextextended('ops-transfer-allocation',0));
+ select * into s from public.vehicle_assignments where id=sid;
+ if not found or s.payload->>'operatorType' is distinct from 'OWN' then raise exception 'OPS_TRANSPORT_ALLOCATION_OWN_ONLY'; end if;
+ select * into strict v from public.ops_transport_vehicles where id=nullif(s.payload->>'vehicleId','')::uuid for update;
+ select * into strict s from public.vehicle_assignments where id=sid for update;
+ if s.payload->>'kind' is distinct from 'BUS' or s.payload->>'opsTransportVersion' is distinct from '2' or s.payload->>'operatorType' is distinct from 'OWN' or s.payload->>'vehicleId' is distinct from v.id::text or s.status not in ('DRAFT','SCHEDULED','CONFIRMED') or s.end_time<=now() or s.updated_at is distinct from nullif(p_data->>'expectedUpdatedAt','')::timestamptz then raise exception 'OPS_TRANSPORT_ASSIGNMENT_CHANGED'; end if;
+ select * into strict c from public.altea_booking_components where id=cid for update;
+ select * into strict b from public.altea_bookings where id=c.booking_id for update;
+ select * into a from public.ops_transfer_allocations where component_id=cid;
+ select coalesce(sum(quantity),0)::integer into current_count from public.ops_transfer_allocations where service_id=sid;
+ if coalesce((s.payload->>'passengerCount')::integer,-1)<>current_count then raise exception 'OPS_TRANSPORT_ALLOCATION_MANUAL_LOAD'; end if;
+ if release_only then
+   if a.component_id is null or a.service_id<>sid then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_FOUND'; end if;
+   -- Never remove an operational manifest that has already been used.
+   if exists(select 1 from public.altea_passengers p where p.id=any(a.passenger_ids) and coalesce(p.payload->'transferDcs'->cid::text,'{}'::jsonb)<>'{}'::jsonb)
+      or coalesce(c.payload->'transferDcsState','{}'::jsonb)<>'{}'::jsonb then raise exception 'OPS_TRANSPORT_ALLOCATION_DCS_ACTIVE'; end if;
+   delete from public.ops_transfer_allocations where component_id=cid;
+   new_count:=current_count-a.quantity;
+ else
+   if a.component_id is not null then
+     if a.service_id=sid then return jsonb_build_object('alreadyAllocated',true,'componentId',cid,'serviceId',sid); end if;
+     raise exception 'OPS_TRANSPORT_ALLOCATION_EXISTS';
+   end if;
+   if c.component_type is distinct from 'TRANSFER' or c.supplier is distinct from 'SKANDI' or c.status is distinct from 'CONFIRMED' or c.payload->>'source' is distinct from 'INVENTORY_CONTROL_V9_12' or lower(b.status) in ('cancelled','canceled','void') or c.quantity is null or c.quantity<1 then raise exception 'OPS_TRANSPORT_ALLOCATION_SOURCE_INVALID'; end if;
+   select * into strict d from public.inventory_dated_inventory where id=nullif(c.payload->>'datedInventoryId','')::uuid and entity_id=c.source_entity_id for share;
+   -- The route reference is an explicit selection, never a name match.
+   zone:=nullif(s.payload->>'timeZone','');
+   if zone is null or s.route_id is distinct from d.id::text or d.service_date is distinct from (s.start_time at time zone zone)::date or d.start_time is null or d.service_date+d.start_time not between (s.start_time at time zone zone) and (s.end_time at time zone zone) then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
+   if s.booking_reference is not null and s.booking_reference is distinct from b.booking_reference and s.booking_reference is distinct from b.pnr_locator then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
+   if v.status is distinct from 'AVAILABLE' or v.inspection_due is null or v.insurance_due is null or v.inspection_due<d.service_date or v.insurance_due<d.service_date then raise exception 'OPS_TRANSPORT_VEHICLE_UNAVAILABLE'; end if;
+   if jsonb_typeof(p_data->'passengerIds') is distinct from 'array' then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID'; end if;
+   select array_agg(value::uuid order by value) into ids from jsonb_array_elements_text(p_data->'passengerIds');
+   if cardinality(ids) is distinct from c.quantity or (select count(distinct x) from unnest(ids) x)<>c.quantity then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID'; end if;
+   perform 1 from public.altea_passengers where id=any(ids) and booking_id=b.id order by id for update;
+   if (select count(*) from public.altea_passengers where id=any(ids) and booking_id=b.id)<>c.quantity then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID'; end if;
+   if exists(select 1 from public.ops_transfer_allocations x join public.vehicle_assignments z on z.id=x.service_id where x.passenger_ids&&ids and (x.dated_inventory_id=d.id or (z.start_time<s.end_time and z.end_time>s.start_time))) then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGER_CONFLICT'; end if;
+   new_count:=current_count+c.quantity;
+   if new_count>v.seat_capacity then raise exception 'OPS_TRANSPORT_CAPACITY_EXCEEDED'; end if;
+   insert into public.ops_transfer_allocations(component_id,service_id,dated_inventory_id,booking_id,passenger_ids,quantity,allocated_by) values(cid,sid,d.id,b.id,ids,c.quantity,actor);
+ end if;
+ update public.vehicle_assignments set payload=payload||jsonb_build_object('passengerCount',new_count),updated_at=clock_timestamp() where id=sid;
+ insert into public.ops_transport_events(vehicle_id,assignment_id,action,actor_staff_id,after_state) values(v.id,sid,case when release_only then 'TRANSFER_ALLOCATION_RELEASED' else 'TRANSFER_ALLOCATED' end,actor,jsonb_build_object('componentId',cid,'quantity',case when release_only then a.quantity else c.quantity end,'allocatedCount',new_count));
+ return jsonb_build_object('componentId',cid,'serviceId',sid,'allocatedCount',new_count,'released',release_only);
+end $$;
+revoke all on function public.ops_transport_allocate_transfer(jsonb) from public,anon,authenticated;
+grant execute on function public.ops_transport_allocate_transfer(jsonb) to service_role;
+
+-- Prevent legacy service editor, inventory edits, or booking servicing from
+-- silently invalidating a manifest. Release/replan first; completed services
+-- retain their historical manifest. No deletion of active allocations.
+create function public.ops_guard_allocated_service() returns trigger language plpgsql security invoker set search_path=pg_catalog,public as $$
+declare n integer;
+begin
+ select coalesce(sum(quantity),0)::integer into n from public.ops_transfer_allocations where service_id=old.id;
+ if n=0 then return new; end if;
+ if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ if new.route_id is distinct from old.route_id or new.start_time is distinct from old.start_time or new.end_time is distinct from old.end_time or new.booking_reference is distinct from old.booking_reference or new.payload->>'vehicleId' is distinct from old.payload->>'vehicleId' or new.payload->>'operatorType' is distinct from old.payload->>'operatorType' or new.payload->>'timeZone' is distinct from old.payload->>'timeZone' or new.status='CANCELLED' or coalesce((new.payload->>'passengerCount')::integer,-1)<>n or coalesce((new.payload->>'seatCapacity')::integer,0)<n then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ return new;
+end $$;
+create trigger ops_guard_allocated_service before update or delete on public.vehicle_assignments for each row execute function public.ops_guard_allocated_service();
+create function public.ops_guard_allocated_component() returns trigger language plpgsql security invoker set search_path=pg_catalog,public as $$
+begin
+ if not exists(select 1 from public.ops_transfer_allocations where component_id=old.id) then return new; end if;
+ if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ if new.status is distinct from old.status or new.quantity is distinct from old.quantity or new.booking_id is distinct from old.booking_id or new.component_type is distinct from old.component_type or new.supplier is distinct from old.supplier or new.source_entity_id is distinct from old.source_entity_id or new.payload->>'datedInventoryId' is distinct from old.payload->>'datedInventoryId' or new.payload->>'source' is distinct from old.payload->>'source' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ return new;
+end $$;
+create trigger ops_guard_allocated_component before update or delete on public.altea_booking_components for each row execute function public.ops_guard_allocated_component();
+create function public.ops_guard_allocated_passenger() returns trigger language plpgsql security invoker set search_path=pg_catalog,public as $$
+begin
+ if exists(select 1 from public.ops_transfer_allocations where old.id=any(passenger_ids)) then
+   if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+   if new.booking_id is distinct from old.booking_id then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ end if;
+ return new;
+end $$;
+create trigger ops_guard_allocated_passenger before update or delete on public.altea_passengers for each row execute function public.ops_guard_allocated_passenger();
+create function public.ops_guard_allocated_departure() returns trigger language plpgsql security invoker set search_path=pg_catalog,public as $$
+begin
+ if exists(select 1 from public.ops_transfer_allocations where dated_inventory_id=old.id) then
+   if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+   if new.entity_id is distinct from old.entity_id or new.service_date is distinct from old.service_date or new.start_time is distinct from old.start_time or new.end_time is distinct from old.end_time then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ end if;
+ return new;
+end $$;
+create trigger ops_guard_allocated_departure before update or delete on public.inventory_dated_inventory for each row execute function public.ops_guard_allocated_departure();
+create function public.ops_guard_allocated_booking() returns trigger language plpgsql security invoker set search_path=pg_catalog,public as $$
+begin
+ if lower(new.status) in ('cancelled','canceled','void') and new.status is distinct from old.status and exists(select 1 from public.ops_transfer_allocations where booking_id=old.id) then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ return new;
+end $$;
+create trigger ops_guard_allocated_booking before update on public.altea_bookings for each row execute function public.ops_guard_allocated_booking();
+revoke all on function public.ops_guard_allocated_service(),public.ops_guard_allocated_component(),public.ops_guard_allocated_passenger(),public.ops_guard_allocated_departure(),public.ops_guard_allocated_booking() from public,anon,authenticated;
+commit;
