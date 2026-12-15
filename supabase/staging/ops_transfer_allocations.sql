@@ -73,12 +73,13 @@ begin
    if entity_zone is null or zone is distinct from entity_zone then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
    if zone is null or s.route_id is distinct from d.id::text or d.service_date is distinct from (s.start_time at time zone zone)::date or d.start_time is null or d.service_date+d.start_time not between (s.start_time at time zone zone) and (s.end_time at time zone zone) then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
    if s.booking_reference is not null and s.booking_reference is distinct from b.booking_reference and s.booking_reference is distinct from b.pnr_locator then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
-   if v.status is distinct from 'AVAILABLE' or v.inspection_due is null or v.insurance_due is null or v.inspection_due<d.service_date or v.insurance_due<d.service_date then raise exception 'OPS_TRANSPORT_VEHICLE_UNAVAILABLE'; end if;
+   if v.status is distinct from 'AVAILABLE' or v.inspection_due is null or v.insurance_due is null or v.inspection_due<(s.end_time at time zone zone)::date or v.insurance_due<(s.end_time at time zone zone)::date then raise exception 'OPS_TRANSPORT_VEHICLE_UNAVAILABLE'; end if;
    if jsonb_typeof(p_data->'passengerIds') is distinct from 'array' then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID'; end if;
    select array_agg(value::uuid order by value) into ids from jsonb_array_elements_text(p_data->'passengerIds');
    if cardinality(ids) is distinct from c.quantity or (select count(distinct x) from unnest(ids) x)<>c.quantity then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID'; end if;
    perform 1 from public.altea_passengers where id=any(ids) and booking_id=b.id order by id for update;
    if (select count(*) from public.altea_passengers where id=any(ids) and booking_id=b.id)<>c.quantity then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID'; end if;
+   if exists(select 1 from public.altea_passengers p where p.id=any(ids) and coalesce(p.payload->'transferDcs'->cid::text,'{}'::jsonb)<>'{}'::jsonb) or coalesce(c.payload->'transferDcsState','{}'::jsonb)<>'{}'::jsonb then raise exception 'OPS_TRANSPORT_ALLOCATION_DCS_ACTIVE'; end if;
    if exists(select 1 from public.ops_transfer_allocations x join public.vehicle_assignments z on z.id=x.service_id where x.passenger_ids&&ids and (x.dated_inventory_id=d.id or (z.start_time<s.end_time and z.end_time>s.start_time))) then raise exception 'OPS_TRANSPORT_ALLOCATION_PASSENGER_CONFLICT'; end if;
    new_count:=current_count+c.quantity;
    if new_count>v.seat_capacity then raise exception 'OPS_TRANSPORT_CAPACITY_EXCEEDED'; end if;
@@ -108,6 +109,7 @@ create function public.ops_guard_allocated_component() returns trigger language 
 begin
  if not exists(select 1 from public.ops_transfer_allocations where component_id=old.id) then if tg_op='DELETE' then return old; end if; return new; end if;
  if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ if new.payload->'transferDcsState' is distinct from old.payload->'transferDcsState' then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
  if new.status is distinct from old.status or new.quantity is distinct from old.quantity or new.booking_id is distinct from old.booking_id or new.component_type is distinct from old.component_type or new.supplier is distinct from old.supplier or new.source_entity_id is distinct from old.source_entity_id or new.payload->>'datedInventoryId' is distinct from old.payload->>'datedInventoryId' or new.payload->>'source' is distinct from old.payload->>'source' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  return new;
 end $$;
@@ -152,6 +154,7 @@ declare
  p public.altea_passengers%rowtype;
  c public.altea_booking_components%rowtype;
  changes jsonb:=p_data->'patch';
+ v public.ops_transport_vehicles%rowtype;
  current_state jsonb;
 begin
  perform pg_advisory_xact_lock(hashtextextended('ops-transfer-allocation',0));
@@ -159,7 +162,8 @@ begin
  if not found then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_FOUND'; end if;
  select * into strict s from public.vehicle_assignments where id=a.service_id for share;
  select * into strict c from public.altea_booking_components where id=cid for share;
- if s.status not in ('SCHEDULED','CONFIRMED') or c.status<>'CONFIRMED' or s.end_time<=now() then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_PUBLISHED'; end if;
+ select * into strict v from public.ops_transport_vehicles where id=nullif(s.payload->>'vehicleId','')::uuid for share;
+ if nullif(p_data->>'agentId','') is null or s.status not in ('SCHEDULED','CONFIRMED') or c.status<>'CONFIRMED' or s.end_time<=now() or v.status<>'AVAILABLE' or v.inspection_due is null or v.insurance_due is null or v.inspection_due<(s.end_time at time zone (s.payload->>'timeZone'))::date or v.insurance_due<(s.end_time at time zone (s.payload->>'timeZone'))::date then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_PUBLISHED'; end if;
  select * into strict p from public.altea_passengers where id=pid and booking_id=bid for update;
  if jsonb_typeof(changes) is distinct from 'object' or changes='{}'::jsonb or exists(select 1 from jsonb_object_keys(changes) k where k not in ('acceptance','bags','weight','remarks','voucherVerified')) then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
  if changes ? 'acceptance' and coalesce(changes->>'acceptance','') not in ('BOOKED','ACCEPTED','NO_SHOW') then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
