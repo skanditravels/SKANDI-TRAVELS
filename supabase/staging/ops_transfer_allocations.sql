@@ -100,7 +100,7 @@ begin
  select coalesce(sum(quantity),0)::integer into n from public.ops_transfer_allocations where service_id=old.id;
  if n=0 then if tg_op='DELETE' then return old; end if; return new; end if;
  if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
- if new.route_id is distinct from old.route_id or new.start_time is distinct from old.start_time or new.end_time is distinct from old.end_time or new.booking_reference is distinct from old.booking_reference or new.payload->>'vehicleId' is distinct from old.payload->>'vehicleId' or new.payload->>'operatorType' is distinct from old.payload->>'operatorType' or new.payload->>'timeZone' is distinct from old.payload->>'timeZone' or new.status='CANCELLED' or coalesce((new.payload->>'passengerCount')::integer,-1)<>n or coalesce((new.payload->>'seatCapacity')::integer,0)<n then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
+ if new.route_id is distinct from old.route_id or new.start_time is distinct from old.start_time or new.end_time is distinct from old.end_time or new.booking_reference is distinct from old.booking_reference or new.payload->>'vehicleId' is distinct from old.payload->>'vehicleId' or new.payload->>'operatorType' is distinct from old.payload->>'operatorType' or new.payload->>'timeZone' is distinct from old.payload->>'timeZone' or new.status='CANCELLED' or (old.status in ('SCHEDULED','CONFIRMED','COMPLETED') and new.status='DRAFT') or (old.status='COMPLETED' and new.status<>'COMPLETED') or coalesce((new.payload->>'passengerCount')::integer,-1)<>n or coalesce((new.payload->>'seatCapacity')::integer,0)<n then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  return new;
 end $$;
 create trigger ops_guard_allocated_service before update or delete on public.vehicle_assignments for each row execute function public.ops_guard_allocated_service();
@@ -139,4 +139,41 @@ begin
 end $$;
 create trigger ops_guard_allocated_booking before update on public.altea_bookings for each row execute function public.ops_guard_allocated_booking();
 revoke all on function public.ops_guard_allocated_service(),public.ops_guard_allocated_component(),public.ops_guard_allocated_passenger(),public.ops_guard_allocated_departure(),public.ops_guard_allocated_booking() from public,anon,authenticated;
+-- Check-off and luggage recording for a single allocated traveler. No coach
+-- seat assignment or per-booking dispatch: those require a whole-coach DCS.
+create function public.ops_transfer_checkoff(p_data jsonb)
+returns jsonb language plpgsql security invoker set search_path=pg_catalog,public as $
+declare
+ cid uuid:=(p_data->>'componentId')::uuid;
+ pid uuid:=(p_data->>'passengerId')::uuid;
+ bid uuid:=(p_data->>'bookingId')::uuid;
+ a public.ops_transfer_allocations%rowtype;
+ s public.vehicle_assignments%rowtype;
+ p public.altea_passengers%rowtype;
+ c public.altea_booking_components%rowtype;
+ changes jsonb:=p_data->'patch';
+ current_state jsonb;
+begin
+ perform pg_advisory_xact_lock(hashtextextended('ops-transfer-allocation',0));
+ select * into a from public.ops_transfer_allocations where component_id=cid and booking_id=bid and pid=any(passenger_ids);
+ if not found then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_FOUND'; end if;
+ select * into strict s from public.vehicle_assignments where id=a.service_id for share;
+ select * into strict c from public.altea_booking_components where id=cid for share;
+ if s.status not in ('SCHEDULED','CONFIRMED') or c.status<>'CONFIRMED' or s.end_time<=now() then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_PUBLISHED'; end if;
+ select * into strict p from public.altea_passengers where id=pid and booking_id=bid for update;
+ if jsonb_typeof(changes) is distinct from 'object' or changes='{}'::jsonb or exists(select 1 from jsonb_object_keys(changes) k where k not in ('acceptance','bags','weight','remarks','voucherVerified')) then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
+ if changes ? 'acceptance' and coalesce(changes->>'acceptance','') not in ('BOOKED','ACCEPTED','NO_SHOW') then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
+ if changes ? 'bags' and (jsonb_typeof(changes->'bags')<>'number' or (changes->>'bags')::numeric<0 or (changes->>'bags')::numeric>100 or trunc((changes->>'bags')::numeric)<>(changes->>'bags')::numeric) then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
+ if changes ? 'weight' and (jsonb_typeof(changes->'weight')<>'number' or (changes->>'weight')::numeric<0 or (changes->>'weight')::numeric>1000) then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
+ if changes ? 'remarks' and (jsonb_typeof(changes->'remarks')<>'string' or length(changes->>'remarks')>500) then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
+ if changes ? 'voucherVerified' and jsonb_typeof(changes->'voucherVerified')<>'boolean' then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
+ current_state:=coalesce(p.payload->'transferDcs'->cid::text,'{}'::jsonb);
+ if current_state->>'boarding'='BOARDED' then raise exception 'OPS_TRANSPORT_ALLOCATION_DCS_ACTIVE'; end if;
+ update public.altea_passengers set payload=coalesce(payload,'{}'::jsonb)||jsonb_build_object('transferDcs',coalesce(payload->'transferDcs','{}'::jsonb)||jsonb_build_object(cid::text,current_state||changes||jsonb_build_object('updatedAt',clock_timestamp()))),updated_at=clock_timestamp() where id=pid;
+ insert into public.altea_pnr_history(booking_id,pnr_locator,event_type,payload,supplier,created_by_agent_user_id)
+ select bid,b.pnr_locator,'OPS_TRANSFER_CHECKOFF',jsonb_build_object('componentId',cid,'serviceId',s.id,'passengerId',pid,'patch',changes),'SKANDI',nullif(p_data->>'agentId','')::uuid from public.altea_bookings b where b.id=bid;
+ return jsonb_build_object('ok',true,'passengerId',pid,'componentId',cid);
+end $;
+revoke all on function public.ops_transfer_checkoff(jsonb) from public,anon,authenticated;
+grant execute on function public.ops_transfer_checkoff(jsonb) to service_role;
 commit;
