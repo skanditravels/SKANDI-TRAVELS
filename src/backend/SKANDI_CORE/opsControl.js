@@ -95,14 +95,16 @@ async function loadTransportDemand(){
     const byComponent=new Map(allocations.map(a=>[a.component_id,a]));
     if(allocationAvailable){
       // Only travelers of the confirmed transfer bookings, no passport/contact data.
-      const ids=[...new Set(components.filter(c=>items.some(x=>x.id===c.id&&x.verifiedDatedInventory)).map(c=>c.booking_id))];
+      const eligible=new Set(items.filter(x=>x.verifiedDatedInventory&&x.supplier==="SKANDI"&&x.serviceDate>=new Date(Date.now()-86400000).toISOString().slice(0,10)&&!byComponent.has(x.id)).map(x=>x.id));
+      const ids=[...new Set(components.filter(c=>eligible.has(c.id)).map(c=>c.booking_id))];
       for(let i=0;i<ids.length;i+=50){
         const page=await getRows("altea_passengers",{select:"id,booking_id,first_name,last_name,passenger_ref",booking_id:"in.("+ids.slice(i,i+50).join(",")+")",order:"id.asc"},10001);
         if(page.length>=10001){allocationAvailable=false;break;}passengers.push(...page);
       }
     }
-    const cb=new Map(components.map(c=>[c.id,c]));
-    return {available:true,complete,allocationAvailable,items:items.map(x=>{const a=byComponent.get(x.id),c=cb.get(x.id);return {...x,allocation:a?{serviceId:a.service_id,quantity:a.quantity,passengerIds:a.passenger_ids,allocatedAt:a.allocated_at}:null,passengers:allocationAvailable&&x.verifiedDatedInventory?passengers.filter(p=>p.booking_id===c.booking_id).map(p=>({id:p.id,label:clean([p.first_name,p.last_name].filter(Boolean).join(" ")||p.passenger_ref,160)})):[]};}),excludedCount:components.length-items.length};
+    const cb=new Map(components.map(c=>[c.id,c])),paxByBooking=new Map();
+    for(const p of passengers){if(!paxByBooking.has(p.booking_id))paxByBooking.set(p.booking_id,[]);paxByBooking.get(p.booking_id).push(p);}
+    return {available:true,complete,allocationAvailable,items:items.map(x=>{const a=byComponent.get(x.id),c=cb.get(x.id);return {...x,allocation:a?{serviceId:a.service_id,quantity:a.quantity,passengerIds:a.passenger_ids,allocatedAt:a.allocated_at}:null,passengers:allocationAvailable&&x.verifiedDatedInventory?(paxByBooking.get(c.booking_id)||[]).map(p=>({id:p.id,label:clean([p.first_name,p.last_name].filter(Boolean).join(" ")||p.passenger_ref,160)})):[]};}),excludedCount:components.length-items.length};
   }catch(_){return {available:false,complete:false,items:[],excludedCount:null};}
 }
 async function transportBootstrap(agents, vehicleAssignments, session){
