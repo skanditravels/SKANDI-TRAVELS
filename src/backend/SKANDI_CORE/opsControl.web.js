@@ -36,6 +36,16 @@ function publicError(error) {
     OPS_TRANSPORT_USE_TRANSPORT_EDITOR: "Edit this bus service in Accommodations & Logistics.",
     OPS_TRANSPORT_LABEL_REQUIRED: "Enter a service name.",
     OPS_TRANSPORT_ACTOR_REQUIRED: "Your staff identity could not be confirmed.",
+    OPS_TRANSPORT_ALLOCATION_OWN_ONLY: "Select a registered SKANDI-operated coach service.",
+    OPS_TRANSPORT_ALLOCATION_MANUAL_LOAD: "The service has a manual passenger count. Reconcile and set it to zero before adding the first manifest allocation.",
+    OPS_TRANSPORT_ALLOCATION_NOT_FOUND: "This transfer is no longer allocated to the selected coach. Refresh.",
+    OPS_TRANSPORT_ALLOCATION_DCS_ACTIVE: "Transfer DCS activity already exists. Reconcile operations before releasing the allocation.",
+    OPS_TRANSPORT_ALLOCATION_EXISTS: "The transfer already belongs to another service. Release it first.",
+    OPS_TRANSPORT_ALLOCATION_SOURCE_INVALID: "Only confirmed SKANDI dated transfer inventory can be allocated.",
+    OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH: "Set the service route reference to the exact dated inventory ID and match its local time zone and departure window.",
+    OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID: "Choose exactly the purchased number of distinct passengers from this booking.",
+    OPS_TRANSPORT_ALLOCATION_PASSENGER_CONFLICT: "A selected passenger already has an overlapping coach assignment or is assigned to this dated departure.",
+    OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST: "An allocated manifest protects these records. Release/reconcile the allocation before changing the route, timing, capacity, booking or vehicle.",
     OPS_TRANSPORT_SAVE_FAILED: "The transport change could not be saved. Refresh before retrying."
   };
   const message = code.startsWith("OPS_TRANSPORT_") ? (transportMessages[code] || "The transport request could not be completed.") : (error?.publicMessage || error?.message || "OPS Control request failed.");
