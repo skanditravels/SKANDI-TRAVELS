@@ -19,7 +19,7 @@ $w.onReady(() => {
     const cycle = ++sequence;
     ids.clear();
     if (!bookingId) {
-      send("CUSTOMER_DOCUMENTS_ERROR",{message:"Open a trip in My SKANDI and select Booking forms & acknowledgements."});
+      send("CUSTOMER_DOCUMENTS_ERROR",{code:"BOOKING_REQUIRED",message:"Open a trip in My SKANDI and select Booking forms & acknowledgements."});
       return;
     }
     try {

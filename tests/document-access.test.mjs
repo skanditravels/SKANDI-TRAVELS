@@ -719,3 +719,71 @@ test("staff PDF uses the frozen staff copy and repeats station and lifecycle che
   f.session.profile.station="XXX";f.session.permissionKeys=[];
   await assert.rejects(f.downloadControlledDocumentCore(revisionOf(f)),/DOCUMENT_NOT_FOUND/);
 });
+
+// Connect the two real embeds to their page controllers and the existing
+// in-memory document services. A denied reload must also clear the old DOM.
+async function customerPage(t,f,key,query={}) {
+  const {APP_ROUTES}=await import("../src/public/siteMap.js");
+  const center=key==="customer-document-center";
+  const stem="skandi-embeds/"+key+"/skandi-"+key,nav=[];
+  const {window}=new JSDOM(read(stem+".html"),{url:"https://widget.example",runScripts:"outside-only"});
+  t.after(()=>window.close());
+  const $w=id=>{
+    assert.equal(id,center?"#customerDocumentCenterHtml":"#documentViewerHtml");
+    return {
+      onMessage:fn=>{window.postMessage=data=>fn({data});},
+      postMessage:data=>window.dispatchEvent(new window.MessageEvent("message",{source:window.parent,data}))
+    };
+  };
+  $w.onReady=fn=>fn();
+  load("src/pages/"+(center?"Customer Document Center.jtp4b.js":"Document Filler.hz1s8.js"),{
+    $w,APP_ROUTES,wixLocationFrontend:{query,to:path=>nav.push(path)},wixWindowFrontend:{lightbox:{getContext:()=>null}},
+    listMyBookingDocuments:f.listMyBookingDocumentsCore,getDocumentFillerPayload:f.getDocumentFillerPayloadCore
+  });
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  window.eval(read(stem+".js"));
+  await tick();
+  return {doc:window.document,tick,nav,APP_ROUTES};
+}
+
+test("direct document links offer a valid route back with no internal parameter names",async t=>{
+  const f=fixture();
+  const center=await customerPage(t,f,"customer-document-center");
+  assert(center.doc.querySelector("#refreshBtn").hidden);
+  center.doc.querySelector("#closeBtn").click();
+  assert.deepEqual(center.nav,[center.APP_ROUTES.myTrips]);
+  for(const query of [{},{bookingId:input.bookingId}]){
+    const {doc,nav,APP_ROUTES}=await customerPage(t,f,"document-filler",query);
+    assert(doc.querySelector("#bookingForm").hidden);
+    assert(doc.querySelector("#formsRetry").hidden);
+    assert.doesNotMatch(doc.body.textContent,/bookingId|documentId/);
+    assert.match(doc.querySelector("#formsBack").textContent,query.bookingId?/Travel documents/:/My trips/);
+    doc.querySelector("#formsBack").click();
+    assert.deepEqual(nav,[query.bookingId?APP_ROUTES.customerDocumentCenter+"?bookingId="+query.bookingId:APP_ROUTES.myTrips]);
+  }
+  assert.equal(f.writes.length,0);
+});
+
+test("a member can follow the center link and a change of member clears both views on refresh",async t=>{
+  const f=fixture();
+  f.doc.live_payload.fields.name="Tove";
+  const center=await customerPage(t,f,"customer-document-center",{bookingId:input.bookingId});
+  center.doc.querySelector("[data-open]").click();
+  const link=new URL(center.nav[0],"https://widget.example");
+  assert.equal(link.pathname,center.APP_ROUTES.documentFiller);
+  assert.equal(link.searchParams.get("documentId"),documentId);
+  const {doc,tick}=await customerPage(t,f,"document-filler",Object.fromEntries(link.searchParams));
+  assert.equal(doc.querySelector("#bookingAnswers input").value,"Tove");
+  assert.match(doc.querySelector("#formNumber").textContent,/TEST-123/);
+  f.member._id="member-B";
+  center.doc.querySelector("#refreshBtn").click();
+  doc.querySelector("#formsRetry").click();
+  await tick();
+  assert.equal(center.doc.querySelector("[data-open]"),null);
+  assert.doesNotMatch(center.doc.body.textContent,/TEST-123/);
+  assert(doc.querySelector("#bookingForm").hidden);
+  assert.equal(doc.querySelector("#bookingAnswers").childElementCount,0);
+  assert.equal(doc.querySelector("#formNumber").textContent,"");
+  assert.match(doc.querySelector("#formMessage").textContent,/unavailable/);
+  assert.equal(f.writes.length,0);
+});

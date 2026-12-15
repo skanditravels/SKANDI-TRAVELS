@@ -1,5 +1,9 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-15 · Document acceptance
+
+Keep the merged Reservations backend with both the operational document controls and the OPS-03 passenger allocation and check-off paths. The Phase 6 ZIP alone predates OPS-03. The shared transport now recognizes the fixed allocation table and RPC names. The provider migration is a separate deployment. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).
+
 ## INFO / LOG · 2026-12-15 · Operational documents
 
 In the active part-03 companion, staff choose the specific stored confirmation or service voucher before requesting email delivery. Reservations rechecks the lead recipient, booking, service, issued revision, active link and stored asset. The historical ALTEA_DOCUMENT_SENT reply now carries REQUEST_RECORDED only after a confirmed PNR history insert. This updates the request history without sending email or marking a document delivered.

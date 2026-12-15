@@ -57,7 +57,10 @@ $w.onReady(() => {
     if (!context.bookingId || !context.documentId) {
       send(html, "DOCUMENT_FILLER_ERROR", {
         code: "DOCUMENT_CONTEXT_REQUIRED",
-        message: "Document Filler requires both bookingId and documentId."
+        hasBooking: Boolean(context.bookingId),
+        message: context.bookingId
+          ? "Choose a form from your travel documents."
+          : "Open a trip in My SKANDI and choose a booking form."
       });
       return;
     }

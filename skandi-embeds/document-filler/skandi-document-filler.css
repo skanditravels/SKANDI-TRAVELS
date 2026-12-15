@@ -1,3 +1,4 @@
+body{background:#fff;color:#122f52;color-scheme:light}
 .booking-form{max-width:780px;margin:0 auto;padding:30px 5% 95px;color:#122f52;font:500 15px/1.55 Montserrat,Arial,sans-serif;overflow-wrap:anywhere}
 .utility,.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .utility{justify-content:space-between;margin-bottom:28px}

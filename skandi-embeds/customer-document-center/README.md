@@ -1,5 +1,9 @@
 # Customer Document Center
 
+## INFO / LOG · 2026-12-15 · Document acceptance
+
+The customer page now sets a light background inside the shared receiver. A link without a booking directs the traveler to My trips and hides Refresh until a booking is available. The existing component, route and message types remain in use. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).
+
 ## INFO / LOG · 2026-12-15 · Document execution
 
 A document awaiting the member’s signature now offers **Review & sign**. The existing Document Filler handoff uses the booking and document identifiers. Document Filler rechecks ownership, displayed revision and answers. The center’s controller and receiver are unchanged.

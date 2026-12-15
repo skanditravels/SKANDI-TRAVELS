@@ -42,7 +42,7 @@ const REST_OBJECTS = new Set([
   "roster_shifts", "roster_clock_events", "roster_time_ledger", "schedule_change_requests",
   "time_off_balances", "vacation_sick_leave_ledger", "crew_assignments", "driver_assignments",
   "tour_assignments", "airport_duty_assignments", "vehicle_assignments",
-  "ops_transport_vehicles", "ops_transport_events", "ops_transport_staff",
+  "ops_transport_vehicles", "ops_transport_events", "ops_transport_staff", "ops_transfer_allocations",
   "ops_transport_alerts", "ops_transport_no_host_approvals", "ops_transport_worker_state",
 
   // Inventory
@@ -124,6 +124,7 @@ const RPC_FUNCTIONS = new Set([
   "inventory_altea_release_component_v9",
   "altea_sync_duffel_order_v1", "altea_reservation_sync_ready_v1",
   "ops_transport_save_vehicle", "ops_transport_save_assignment",
+  "ops_transport_allocate_transfer", "ops_transfer_checkoff",
   "ops_transport_save_service_v2", "ops_transport_approve_no_host_v2", "ops_transport_scan_alerts_v2",
   "skandi_record_twilio_whatsapp_inbound", "skandi_record_twilio_whatsapp_status",
   "get_public_about_payload",
