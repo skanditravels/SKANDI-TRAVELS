@@ -284,7 +284,7 @@
     $("pageNumber").value=pageIndex()+1;$("pageTotal").textContent=`of ${manual.pages}`;$("zoomValue").textContent=`${state.zoom}%`;
     document.querySelector(".viewer").classList.toggle("docunet-pdf-mode",!!manual.isLiveDocument);
     renderBreadcrumbs();renderInspector();renderTabs();renderLibraryTree();updateBookmarkButton();updateHistoryButtons();
-    $("viewerScroll").scrollTop=0;$("ackBtn").style.display=manual.requiresAcknowledgement?"flex":"none";$("ackBtn").textContent=manual.acknowledgedAt?"Acknowledged":"Acknowledge";$("ackBtn").disabled=Boolean(manual.acknowledgedAt)||!!docunetPendingAck;syncDocunetActions();
+    $("viewerScroll").scrollTop=0;$("ackBtn").style.display=manual.requiresAcknowledgement?"flex":"none";$("ackBtn").textContent=manual.acknowledgedAt?"Acknowledged":"Acknowledge";$("ackBtn").disabled=!canAcknowledge(manual);syncDocunetActions();
   }
 
   function renderBreadcrumbs(){
@@ -336,7 +336,7 @@
     }
     if(rec.manual.liveUrl&&rec.manual.liveUntil&&Date.now()>=rec.manual.liveUntil){rec.manual.liveUrl="";rec.manual.liveUntil=0}
     renderDocument(searchTerm);
-    if(!rec.manual.liveUrl){post("DOCUNET_OPEN_DOCUMENT",{documentId:rec.manual.id});const requested=rec.manual.id;window.setTimeout(()=>{const m=manualById(requested);if(m&&!m.liveUrl&&state.activeManualId===requested)$("documentPage").innerHTML='<div class="docunet-empty"><h1>Document not opened</h1><p>The document request is taking longer than expected.</p><button type="button" id="docunetRetryOpen">Try again</button></div>'},16000)}
+    if(!rec.manual.liveUrl){post("DOCUNET_OPEN_DOCUMENT",{documentId:rec.manual.id,revisionId:rec.manual.revisionId});const requested=rec.manual.id;window.setTimeout(()=>{const m=manualById(requested);if(m&&!m.liveUrl&&state.activeManualId===requested)$("documentPage").innerHTML='<div class="docunet-empty"><h1>Document not opened</h1><p>The document request is taking longer than expected.</p><button type="button" id="docunetRetryOpen">Try again</button></div>'},16000)}
     if(window.innerWidth<=920) $("sidebar").classList.remove("mobile-open");
   }
 
@@ -494,7 +494,21 @@
     $("expandAllBtn").onclick=()=>document.querySelectorAll("#libraryTree .tree-node").forEach(node=>node.classList.add("expanded"));
     $("collapseAllBtn").onclick=()=>document.querySelectorAll("#libraryTree .tree-node").forEach(node=>node.classList.remove("expanded"));
     $("bookmarkBtn").onclick=toggleBookmark; $("printBtn").onclick=()=>window.print();
-    $("ackBtn").onclick=()=>{const manual=currentManual();if(!manual||!manual.requiresAcknowledgement||manual.acknowledgedAt||docunetPendingAck)return;docunetPendingAck=manual.id;$("ackBtn").disabled=true;syncDocunetActions();post("DOCUNET_ACKNOWLEDGE",{documentId:manual.id});window.setTimeout(()=>{if(docunetPendingAck===manual.id){docunetPendingAck="";if(currentManual()?.id===manual.id)renderDocument();toast("Acknowledgement was not confirmed. Refresh before retrying.")}},20000);toast("Recording acknowledgement…");};
+    $("ackBtn").onclick=()=>{
+      const manual=currentManual();
+      if(!canAcknowledge(manual))return;
+      const pending={documentId:manual.id,revisionId:manual.revisionId};
+      docunetPendingAck=pending;
+      $("ackBtn").disabled=true;syncDocunetActions();
+      post("DOCUNET_ACKNOWLEDGE",pending);
+      window.setTimeout(()=>{
+        if(docunetPendingAck!==pending)return;
+        docunetPendingAck="";
+        if(currentManual())renderDocument();
+        toast("Acknowledgement was not confirmed. Refresh before retrying.");
+      },20000);
+      toast("Recording acknowledgement…");
+    };
     $("nightModeBtn").onclick=()=>{document.body.classList.toggle("night");$("nightModeBtn").classList.toggle("active",document.body.classList.contains("night"));};
     $("serviceFilter").onchange=setApplicability; $("marketFilter").onchange=setApplicability; $("audienceFilter").onchange=setApplicability;
     $("previousSectionBtn").onclick=()=>adjacentSection(-1); $("nextSectionBtn").onclick=()=>adjacentSection(1); $("firstSectionBtn").onclick=()=>jumpSection("first"); $("lastSectionBtn").onclick=()=>jumpSection("last");
@@ -527,8 +541,12 @@
   function openCommand(){ $("commandBackdrop").classList.add("open"); $("commandInput").value=""; commandSearch(""); setTimeout(()=>$("commandInput").focus(),0); }
   function closeCommand(){ $("commandBackdrop").classList.remove("open"); }
 
+  function canAcknowledge(manual){
+    return !!(manual?.requiresAcknowledgement && manual.liveUrl && manual.revisionId &&
+      !manual.acknowledgedAt && !docunetPendingAck);
+  }
   function syncDocunetActions(){
-    const manual=currentManual(),ack=$('dnQuickAck');if(ack){ack.hidden=!manual?.requiresAcknowledgement;ack.disabled=!!manual?.acknowledgedAt||!!docunetPendingAck}
+    const manual=currentManual(),ack=$('dnQuickAck');if(ack){ack.hidden=!manual?.requiresAcknowledgement;ack.disabled=!canAcknowledge(manual)}
     for(const id of ['dnQuickBookmark','dnQuickInfo']){const el=$(id);if(el)el.disabled=!manual}
     const mark=$('dnQuickBookmark');if(mark)mark.textContent=state.bookmarks.includes(state.activeSectionId)?'Remove bookmark':'Bookmark';
     const library=$('dnQuickLibrary');if(library)library.setAttribute('aria-expanded',String($('sidebar').classList.contains('mobile-open')));
@@ -568,7 +586,15 @@
       else toast('The refresh is taking longer than expected.');
     },16000);
   }
-  function docunetSafeUrl(value){try{const u=new URL(String(value||''));return u.protocol==='https:'?u.href:''}catch{return ''}}
+function docunetSafeUrl(value){
+  try{
+    const url=new URL(String(value||""));
+    if(url.protocol!=="https:"||url.username||url.password||
+      !url.pathname.startsWith("/storage/v1/object/sign/docunet-controlled/")||
+      !url.searchParams.get("token"))return "";
+    url.hash="";return url.href;
+  }catch(_){return "";}
+}
   function loadLiveLibrary(payload){
     docunetBootstrapPending=false;if(!Array.isArray(payload?.documents)){$('syncStateText').textContent='Connection error';$('documentPage').innerHTML='<div class="docunet-empty"><h1>Library unavailable</h1><p>The server did not return a document list.</p><button type="button" id="docunetRetry">Try again</button></div>';return}
     docunetBootstrapReceived=true;const previous=state.activeManualId,previousTabs=state.openTabs.slice();
@@ -588,7 +614,9 @@
     state.openTabs=previousTabs.filter(id=>!!manualById(id));if(!state.openTabs.includes(selected.id))state.openTabs.push(selected.id);
     state.history=state.history.filter(item=>!!sectionRecord(item.sectionId));state.historyIndex=Math.min(state.historyIndex,state.history.length-1);
     for(const [prop,id] of [['service','serviceFilter'],['market','marketFilter'],['audience','audienceFilter']]){
-      const proposed=previous&&manualById(previous)?state[prop]:actor[prop]||'ALL';const options=[...$(id).options];state[prop]=options.some(o=>o.value===proposed)?proposed:'ALL';$(id).value=state[prop];
+      const assigned=actor[prop];
+      if(assigned&&![...$(id).options].some(o=>o.value===assigned))$(id).add(new Option(assigned,assigned));
+      const proposed=previous&&manualById(previous)?state[prop]:assigned||'ALL';const options=[...$(id).options];state[prop]=options.some(o=>o.value===proposed)?proposed:'ALL';$(id).value=state[prop];
     }
     renderTabs();renderLibraryTree();renderUpdates();renderBookmarks();openSection(state.activeSectionId);setApplicability();
   }
@@ -598,14 +626,24 @@
     if(message.type==='DOCUNET_DOCUMENT_ACCESS_RESULT'){
       const result=message.payload||{},manual=manualById(result.documentId);if(!manual)return;
       const url=docunetSafeUrl(result.signedUrl);if(!url){toast('The document link was unavailable. Please try again.');return}
-      if(manual.revision&&result.revision&&manual.revision!==result.revision)manual.acknowledgedAt=null;
+      if(!result.revisionId || manual.revisionId!==result.revisionId){
+        toast('The revision changed. Refresh DocuNet before continuing.');return;
+      }
       manual.liveUrl=url;manual.liveUntil=Date.now()+Math.max(1,Number(result.expiresIn||600)-15)*1000;
       for(const key of ['revision','revisionDate','pages','requiresAcknowledgement'])if(result[key]!==undefined&&result[key]!==null)manual[key]=result[key];
       if(state.activeManualId===manual.id)renderDocument();return;
     }
     if(message.type==='DOCUNET_ACKNOWLEDGE_RESULT'){
-      const result=message.payload||{},manual=manualById(result.documentId);docunetPendingAck='';
-      if(result.ok===true&&manual&&result.acknowledgedAt){toast('Checking acknowledgement for the current revision…');requestDocunetBootstrap({forceRefresh:true})}else{if(manual&&state.activeManualId===manual.id)renderDocument();toast('Acknowledgement was not confirmed.')}return;
+      const result=message.payload||{},pending=docunetPendingAck;
+      if(!pending || result.documentId!==pending.documentId || result.revisionId!==pending.revisionId)return;
+      docunetPendingAck='';
+      const manual=manualById(result.documentId);
+      if(result.ok===true && manual?.revisionId===result.revisionId && result.acknowledgedAt){
+        manual.acknowledgedAt=result.acknowledgedAt;
+        toast('Acknowledgement recorded.');
+        requestDocunetBootstrap({forceRefresh:true});
+      }else toast('Acknowledgement was not confirmed.');
+      if(currentManual())renderDocument();return;
     }
     if(message.type==='DOCUNET_ERROR'){
       docunetBootstrapPending=false;if(docunetPendingAck){docunetPendingAck='';if(currentManual())renderDocument()}$('syncStateText').textContent='Request failed';const detail=String(message.message||'DocuNet request failed.');toast(detail);

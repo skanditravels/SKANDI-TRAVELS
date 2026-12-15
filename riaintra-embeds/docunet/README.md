@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## 2026-12-15 · DocuNet registration and revision control
+
+Staff access now checks the current document, published revision, definition and staff assignments together. The open and acknowledgement messages carry the revision ID. Only a confirmed view receipt for the same employee and revision can be acknowledged. A replacement requires a new acknowledgement. This supersedes older guidance on document-only acknowledgement. The receiver and page binding are unchanged.
+
+See [Phase 4 verification and deployment](../../docs/releases/docunet-governance-phase-4.md). Local tests use fixtures. Verify authenticated staff actions in Wix after installation.
+
 ## 2026-11-11 — Mobile document viewer
 
 The active source adds mobile navigation, filters and viewer controls. Acknowledgements remain pending until confirmed by the existing backend and are not invented on failure. Signed document access links are refreshed after expiry, and missing or delayed requests provide retry states. Existing document permissions and server-owned records remain unchanged. Controlled tests only; authenticated Wix access and document acknowledgement require live verification.

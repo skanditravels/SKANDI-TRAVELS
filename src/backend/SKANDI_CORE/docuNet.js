@@ -18,13 +18,11 @@ const clean = (v, n = 500) => String(v ?? "").trim().slice(0, n);
 const arr = v => Array.isArray(v) ? v : [];
 const first = v => Array.isArray(v) && v.length ? v[0] : null;
 const lower = v => clean(v, 300).toLowerCase();
-const codes = (v, fallback = "ALL") => {
-  const out = [...new Set(
-    (Array.isArray(v) ? v : String(v || "").split(","))
-      .map(x => clean(x, 24).toUpperCase())
-      .filter(x => x === "ALL" || /^[A-Z0-9_-]{2,24}$/.test(x))
-  )];
-  return !out.length || out.includes("ALL") ? [fallback] : out;
+const codes = v => {
+  const values = [...new Set(arr(v).map(x => clean(x, 100).toUpperCase()))];
+  if (!values.length || values.some(x => !/^[A-Z0-9_-]{2,24}$/.test(x)) ||
+      (values.length > 1 && values.includes("ALL"))) throw new Error("DOCUNET_SCOPE_REQUIRED");
+  return values;
 };
 
 // Use the same server-computed application grant as the RIAINTRA launchpad
@@ -47,16 +45,16 @@ function actor(s = {}) {
     name: clean(s.displayName || a.displayName || a.name || p.displayName || p.name || "Staff", 180),
     email: clean(s.email || a.email || p.email, 254),
     service: clean(s.service || a.service || p.service || "ALL", 30).toUpperCase(),
-    market: clean(s.market || a.market || p.market || "ALL", 30).toUpperCase(),
-    audience: clean(s.audience || a.audience || p.audience || "ALL", 40).toUpperCase()
+    market: clean(s.market || a.market || p.market || p.baseCode || "ALL", 30).toUpperCase(),
+    audience: clean(s.audience || a.audience || p.audience || p.departmentId || "ALL", 40).toUpperCase()
   };
 }
 
 function applies(doc, a) {
-  const match = (xs, v) => arr(xs).includes("ALL") || v === "ALL" || arr(xs).includes(v);
-  return match(doc.services || ["ALL"], a.service) &&
-    match(doc.markets || ["ALL"], a.market) &&
-    match(doc.audiences || ["ALL"], a.audience);
+  const match = (xs, v) => arr(xs).includes("ALL") || (v !== "ALL" && arr(xs).includes(v));
+  return match(doc.services, a.service) &&
+    match(doc.markets, a.market) &&
+    match(doc.audiences, a.audience);
 }
 
 function matchesFilter(values, filter) {
@@ -72,7 +70,7 @@ async function defs(codesList = []) {
   const rows = await restRequest({
     table: "document_definitions",
     query: {
-      select: "code,public_template_access,customer_instance_access,allow_blank_fill,allow_blank_download,allow_self_start,reservations_available,departure_control_available,docunet_available,docunet_admin_available,sensitivity_class,official_source_url",
+      select: "code,active,template_version,generation_mode,settings->>source,public_template_access,customer_instance_access,allow_blank_fill,allow_blank_download,allow_self_start,reservations_available,departure_control_available,docunet_available,docunet_admin_available,sensitivity_class,official_source_url",
       code: `in.(${list.join(",")})`,
       limit: 1000
     }
@@ -119,8 +117,10 @@ function adminDoc(d, r) {
     isCritical: d.is_critical,
     pageCount: d.page_count,
     pages: d.page_count,
+    revisionId: r?.id || "",
     revision: r?.revision || "",
     effectiveDate: r?.effective_date || "",
+    revisionStatus: r?.revision_status || "",
     latestFileName: r?.file_name || "",
     latestStoragePath: r?.storage_path || "",
     createdAt: d.created_at,
@@ -156,12 +156,13 @@ async function audit(a, event, payload = {}, documentId = null, revisionId = nul
 
 export async function getDocuNetAdminBootstrapCore() {
   const s = await access(true);
-  const cats = await restRequest({
-    table: "docunet_categories",
-    query: { select: "*", order: "sort_order.asc", limit: 500 }
-  });
+  const [cats, departments, bases] = await Promise.all([
+    restRequest({ table: "docunet_categories", query: { select: "*", order: "sort_order.asc", limit: 500 } }),
+    restRequest({ table: "org_departments", query: { select: "id,name", active: "eq.true", order: "name.asc", limit: 500 } }),
+    restRequest({ table: "org_bases", query: { select: "code,name", active: "eq.true", order: "name.asc", limit: 500 } })
+  ]);
   return {
-    session: actor(s),
+    session: actor(s), departments, bases,
     categories: cats.map(c => ({
       _id: c.id,
       id: c.id,
@@ -203,6 +204,7 @@ export async function searchDocuNetAdminDocumentsCore(filters = {}) {
     documents: rows
       .map(d => ({
         ...adminDoc(d, rm.get(d.current_revision_id)),
+        distributed: released(d, rm.get(d.current_revision_id), dm.get(d.document_code)),
         accessPolicy: accessPolicy(dm.get(d.document_code))
       }))
       .filter(d => d.accessPolicy.docunetAdminAvailable !== false)
@@ -215,28 +217,33 @@ function safeFile(name) {
 }
 
 function metadata(m = {}) {
-  const code = clean(m.documentCode, 40).toUpperCase().replace(/[^A-Z0-9._-]/g, "");
-  if (!code) throw new Error("DOCUNET_DOCUMENT_CODE_REQUIRED");
+  const code = String(m.documentCode || "").trim().toUpperCase();
+  const revision = String(m.revision || "").trim();
+  if (!/^[A-Z0-9][A-Z0-9._-]{0,39}$/.test(code)) throw new Error("DOCUNET_DOCUMENT_CODE_REQUIRED");
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(revision)) throw new Error("DOCUNET_REVISION_REQUIRED");
   const title = clean(m.title, 240);
   if (!title) throw new Error("DOCUNET_TITLE_REQUIRED");
+  if (!clean(m.category, 120) || !clean(m.owner, 120)) throw new Error("DOCUNET_CATEGORY_AND_OWNER_REQUIRED");
+  const date = clean(m.effectiveDate, 10);
+  if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) ||
+      new Date(date).toISOString().slice(0, 10) !== date)) throw new Error("DOCUNET_EFFECTIVE_DATE_INVALID");
   return {
     documentId: clean(m.documentId, 80),
+    expectedRevisionId: clean(m.expectedRevisionId, 80),
+    expectedUpdatedAt: clean(m.expectedUpdatedAt, 80),
+    revision,
     title,
     shortTitle: clean(m.shortTitle || title, 100),
     documentCode: code,
-    owner: clean(m.owner || "SKANDI Travels", 120),
-    revision: clean(m.revision || "1.0", 40).replace(/[^A-Za-z0-9._-]/g, ""),
+    owner: clean(m.owner, 120),
     documentType: clean(m.documentType || "Manual", 40),
-    category: clean(m.category || "Operations", 120),
+    category: clean(m.category, 120),
     group: clean(m.group || m.category || "Company Manuals", 120),
     services: codes(m.services),
     markets: codes(m.markets),
     audiences: codes(m.audiences || m.audience),
     effectiveDate: clean(m.effectiveDate, 10) || null,
-    publishStatus: ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(String(m.publishStatus).toUpperCase())
-      ? String(m.publishStatus).toUpperCase()
-      : "DRAFT",
-    pageCount: Math.max(1, Math.min(100000, Number(m.pageCount || m.pages || 1))),
+    publishStatus: "DRAFT",
     tags: arr(m.tags).length
       ? arr(m.tags).map(x => clean(x, 60)).filter(Boolean)
       : String(m.tags || "").split(",").map(x => clean(x, 60)).filter(Boolean),
@@ -253,11 +260,12 @@ export async function createDocuNetUploadCore({ requestId, metadata: meta, file 
   const a = actor(s);
   const m = metadata(meta);
   const request = clean(requestId, 100);
-  if (!request) throw new Error("DOCUNET_REQUEST_ID_REQUIRED");
-  if (!file || file.type !== "application/pdf" || !Number(file.size) || Number(file.size) > 50 * 1024 * 1024) {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(request)) throw new Error("DOCUNET_REQUEST_ID_REQUIRED");
+  if (!file || file.type !== "application/pdf" || !Number.isSafeInteger(Number(file.size)) || Number(file.size) <= 0 || Number(file.size) > 50 * 1024 * 1024) {
     throw new Error("DOCUNET_VALID_PDF_REQUIRED");
   }
-  const path = `${m.documentCode.toLowerCase()}/${m.revision}/${request}-${safeFile(file.name)}`;
+  await checkIntake(m);
+  const path = safeStoragePdfPath(`${m.documentCode.toLowerCase()}/${m.revision}/${request}-${safeFile(file.name)}`);
   await restRequest({
     table: "docunet_upload_sessions",
     method: "POST",
@@ -289,11 +297,30 @@ export async function createDocuNetUploadCore({ requestId, metadata: meta, file 
   };
 }
 
-async function syncDefinition(m) {
-  const existing = first(await restRequest({
+function owned(def) {
+  return def?.generation_mode === "CONTROLLED_PDF" && (def.settings?.source || def.source) === "DOCUNET_CONTROLLED_PDF";
+}
+
+async function definitionForEdit(code) {
+  const def = first(await restRequest({
     table: "document_definitions",
-    query: { select: "id,code", code: `eq.${m.documentCode}`, limit: 1 }
+    query: { select: "id,code,generation_mode,settings->>source,docunet_admin_available,updated_at", code: `eq.${code}`, limit: 1 }
   }));
+  if (def && (!owned(def) || def.docunet_admin_available === false)) throw new Error("DOCUNET_DEFINITION_MANAGED_ELSEWHERE");
+  return def;
+}
+
+async function updateDefinition(def, body) {
+  const rows = await restRequest({
+    table: "document_definitions", method: "PATCH",
+    query: { id: `eq.${def.id}`, code: `eq.${def.code}`, generation_mode: "eq.CONTROLLED_PDF",
+      "settings->>source": "eq.DOCUNET_CONTROLLED_PDF", updated_at: def.updated_at ? `eq.${def.updated_at}` : "is.null" },
+    body: { ...body, updated_at: new Date().toISOString() }
+  });
+  if (!first(rows)?.id) throw new Error("DOCUNET_DEFINITION_CHANGED_REFRESH");
+}
+
+async function syncDefinition(m, existing, active = false) {
   const ap = m.accessPolicy || {};
   const patch = {
     name: m.title,
@@ -307,237 +334,278 @@ async function syncDefinition(m) {
     reservations_available: ap.reservationsAvailable === true,
     departure_control_available: ap.departureControlAvailable === true,
     docunet_available: ap.docunetAvailable !== false,
-    docunet_admin_available: ap.docunetAdminAvailable !== false,
+    docunet_admin_available: true,
     sensitivity_class: clean(ap.sensitivityClass || "STANDARD", 60).toUpperCase(),
     official_source_url: clean(ap.officialSourceUrl, 1500) || null,
-    active: true,
+    active,
+    owner: m.owner,
+    template_version: m.revision,
+    category: m.category.toUpperCase().replace(/[^A-Z0-9_]+/g, "_"),
+    document_type: m.documentType.toUpperCase().replace(/[^A-Z0-9_]+/g, "_"),
     updated_at: new Date().toISOString()
   };
   if (existing) {
-    await restRequest({
-      table: "document_definitions",
-      method: "PATCH",
-      query: { id: `eq.${existing.id}` },
-      body: patch
-    });
+    await updateDefinition(existing, patch);
   } else {
-    await restRequest({
+    const created = await restRequest({
       table: "document_definitions",
       method: "POST",
       body: {
         code: m.documentCode,
         ...patch,
-        category: m.category.toUpperCase().replace(/[^A-Z0-9_]+/g, "_"),
-        document_type: m.documentType.toUpperCase().replace(/[^A-Z0-9_]+/g, "_"),
         generation_mode: "CONTROLLED_PDF",
-        owner: m.owner,
         render_profile: "pdf",
-        template_version: m.revision,
         field_schema: {},
         settings: { source: "DOCUNET_CONTROLLED_PDF" },
         retention_years: 7
       }
     });
+    if (!first(created)?.id) throw new Error("DOCUNET_DEFINITION_WRITE_FAILED");
   }
+}
+
+async function findDocument(id) {
+  const doc = first(await restRequest({
+    table: "docunet_documents",
+    query: { select: "*", id: `eq.${clean(id, 80)}`, deleted_at: "is.null", limit: 1 }
+  }));
+  if (!doc) throw new Error("DOCUNET_DOCUMENT_NOT_FOUND");
+  return doc;
+}
+
+function checkVersion(doc, expected) {
+  if (!expected.expectedUpdatedAt || doc.updated_at !== expected.expectedUpdatedAt ||
+      (doc.current_revision_id || "") !== (expected.expectedRevisionId || "")) {
+    throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+  }
+}
+
+async function changeDocument(doc, a, fields) {
+  const rows = await restRequest({
+    table: "docunet_documents", method: "PATCH",
+    query: { id: `eq.${doc.id}`, deleted_at: "is.null", updated_at: `eq.${doc.updated_at}`,
+      current_revision_id: doc.current_revision_id ? `eq.${doc.current_revision_id}` : "is.null" },
+    body: { ...fields, updated_by: a.skId || a.id, updated_at: new Date().toISOString() }
+  });
+  if (!first(rows)?.id) throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+  return first(rows);
+}
+
+async function checkCategory(category) {
+  const row = first(await restRequest({ table: "docunet_categories",
+    query: { select: "id", title: `eq.${category}`, active: "eq.true", limit: 1 } }));
+  if (!row) throw new Error("DOCUNET_ACTIVE_CATEGORY_REQUIRED");
+  return row.id;
+}
+
+async function checkIntake(m) {
+  const doc = first(await restRequest({ table: "docunet_documents",
+    query: { select: "*", document_code: `eq.${m.documentCode}`, limit: 1 } }));
+  if (doc && (!m.documentId || doc.deleted_at)) throw new Error("DOCUNET_DOCUMENT_CODE_ALREADY_EXISTS");
+  if (m.documentId && doc?.id !== m.documentId) throw new Error("DOCUNET_DOCUMENT_ID_CODE_MISMATCH");
+  const definition = await definitionForEdit(m.documentCode);
+  if (!doc && definition) throw new Error("DOCUNET_DOCUMENT_CODE_ALREADY_EXISTS");
+  if (doc) {
+    checkVersion(doc, m);
+    if (doc.publish_status === "ARCHIVED") throw new Error("DOCUNET_RESTORE_AS_DRAFT_FIRST");
+    const existing = await restRequest({ table: "docunet_revisions",
+      query: { select: "id", document_id: `eq.${doc.id}`, revision: `eq.${m.revision}`, limit: 1 } });
+    if (existing.length) throw new Error("DOCUNET_REVISION_ALREADY_EXISTS");
+  }
+  return { doc, definition, categoryId: await checkCategory(m.category) };
+}
+
+function documentFields(m, categoryId) {
+  return {
+    title: m.title, short_title: m.shortTitle, owner: m.owner,
+    document_type: m.documentType, category_text: m.category, category_id: categoryId,
+    group_name: m.group, summary: m.summary, tags: m.tags,
+    services: m.services, markets: m.markets, audiences: m.audiences,
+    requires_acknowledgement: m.requiresAcknowledgement, is_critical: m.isCritical
+  };
+}
+
+function objectStamp(info) {
+  const metadata = info?.metadata || {};
+  const tag = metadata.eTag || metadata.etag || info?.etag;
+  return JSON.stringify([info?.id, tag || Date.parse(info?.updated_at || info?.updatedAt), Number(metadata.size || info?.size)]);
+}
+
+async function verifyPdf(path, stamp, expectedSize) {
+  safeStoragePdfPath(path);
+  const info = await storageGetObjectInfo({ bucket: BUCKET, path });
+  mimePdf(info);
+  const size = Number(info?.metadata?.size || info?.size);
+  if (!Number.isSafeInteger(size) || size < 1 || size > 50 * 1024 * 1024) throw new Error("DOCUNET_VALID_PDF_REQUIRED");
+  if ((expectedSize && size !== Number(expectedSize)) || (stamp && objectStamp(info) !== stamp)) {
+    throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
+  }
+  const signed = await storageCreateSignedReadUrl({ bucket: BUCKET, path, expiresIn: 900 });
+  const adobe = await getAdobePdfPropertiesFromUrl({ url: signed.signedUrl, pageLevel: false });
+  const pages = Number(adobe.pageCount);
+  if (!Number.isSafeInteger(pages) || pages < 1) throw new Error("DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED");
+  if (objectStamp(await storageGetObjectInfo({ bucket: BUCKET, path })) !== objectStamp(info)) {
+    throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
+  }
+  return { pages, size, adobe };
+}
+
+async function ingestDraft(a, m, path, stamp, upload = null) {
+  const checkReferences = async () => {
+    const refs = await referenceReport(path);
+    if (refs.revisions.length) throw new Error("DOCUNET_STORAGE_ALREADY_REGISTERED_OR_PENDING");
+    if (upload) {
+      if (!refs.activeUploads.some(u => u.request_id === upload.request_id)) throw new Error("DOCUNET_UPLOAD_SESSION_EXPIRED");
+      refs.activeUploads = refs.activeUploads.filter(u => u.request_id !== upload.request_id);
+    }
+    assertNoExternalReferences(refs);
+  };
+  await checkReferences();
+  if (!upload) await checkIntake(m);
+  const { pages, size, adobe } = await verifyPdf(path, stamp, upload?.metadata.file.size);
+  await checkReferences();
+  const { doc, definition, categoryId } = await checkIntake(m);
+  const who = a.skId || a.id;
+  const now = new Date().toISOString();
+  const fields = documentFields(m, categoryId);
+  // Hold a replacement separately while the published revision and its audience remain unchanged.
+  const staged = doc?.publish_status === "PUBLISHED";
+  const target = doc || first(await restRequest({ table: "docunet_documents", method: "POST", body: {
+    ...fields, document_code: m.documentCode, publish_status: "DRAFT", page_count: pages,
+    created_by: who, created_at: now, updated_by: who, updated_at: now
+  }}));
+  if (!target?.id) throw new Error("DOCUNET_STORAGE_DOCUMENT_WRITE_FAILED");
+  const rev = first(await restRequest({ table: "docunet_revisions", method: "POST", body: {
+    document_id: target.id, revision: m.revision, effective_date: m.effectiveDate,
+    revision_status: "DRAFT", storage_bucket: BUCKET, storage_path: path,
+    file_name: upload?.metadata.file.name || path.split("/").pop(), file_size: size,
+    mime_type: "application/pdf", search_text: m.searchText, checksum_sha256: null, created_by: who
+  }}));
+  if (!rev?.id) throw new Error("DOCUNET_STORAGE_REVISION_WRITE_FAILED");
+  if (!staged) {
+    await changeDocument(target, a, { ...fields, page_count: pages, current_revision_id: rev.id });
+    await syncDefinition(m, definition);
+    if (target.current_revision_id) await supersede(target.id, target.current_revision_id);
+  }
+  if (upload) {
+    const changed = await restRequest({ table: "docunet_upload_sessions", method: "PATCH",
+      query: { request_id: `eq.${upload.request_id}`, completed_at: "is.null" }, body: { completed_at: now } });
+    if (!first(changed)) throw new Error("DOCUNET_UPLOAD_SESSION_CHANGED_REFRESH");
+  }
+  const pdfValidation = { provider: "ADOBE_PDF_SERVICES", pdfVersion: adobe.pdfVersion || "", encrypted: adobe.encrypted === true };
+  await audit(a, upload ? "DOCUNET_REVISION_CREATED" : "DOCUNET_STORAGE_REGISTERED",
+    { path, revision: m.revision, staged, pageCount: pages, ...pdfValidation }, target.id, rev.id);
+  return { ok: true, documentId: target.id, revisionId: rev.id, status: "DRAFT", staged, pageCount: pages, pdfValidation };
 }
 
 export async function finalizeDocuNetUploadCore({ requestId } = {}) {
-  const s = await access(true);
-  const a = actor(s);
-  const request = clean(requestId, 100);
-  const session = first(await restRequest({
-    table: "docunet_upload_sessions",
-    query: { select: "*", request_id: `eq.${request}`, limit: 1 }
-  }));
-  if (!session) throw new Error("DOCUNET_UPLOAD_SESSION_NOT_FOUND");
+  const a = actor(await access(true));
+  const session = first(await restRequest({ table: "docunet_upload_sessions",
+    query: { select: "*", request_id: `eq.${clean(requestId, 100)}`, limit: 1 } }));
+  if (!session || session.storage_bucket !== BUCKET) throw new Error("DOCUNET_UPLOAD_SESSION_NOT_FOUND");
   if (session.actor_id !== (a.id || a.skId)) throw new Error("DOCUNET_UPLOAD_SESSION_OWNER_MISMATCH");
   if (session.completed_at) throw new Error("DOCUNET_UPLOAD_ALREADY_FINALIZED");
-
-  const info = await storageGetObjectInfo({ bucket: session.storage_bucket, path: session.storage_path });
-  const source = await storageCreateSignedReadUrl({
-    bucket: session.storage_bucket,
-    path: session.storage_path,
-    expiresIn: 900
-  });
-  const adobe = await getAdobePdfPropertiesFromUrl({ url: source.signedUrl, pageLevel: false });
-
-  const m = session.metadata || {};
-  const f = m.file || {};
-  const verifiedPageCount = Math.max(1, Math.min(100000, Number(adobe.pageCount || m.pageCount || 1)));
-  const now = new Date().toISOString();
-
-  let doc = m.documentId ? first(await restRequest({
-    table: "docunet_documents",
-    query: { select: "*", id: `eq.${m.documentId}`, deleted_at: "is.null", limit: 1 }
-  })) : null;
-  if (!doc) {
-    doc = first(await restRequest({
-      table: "docunet_documents",
-      query: { select: "*", document_code: `eq.${m.documentCode}`, deleted_at: "is.null", limit: 1 }
-    }));
-  }
-
-  const docBody = {
-    document_code: m.documentCode,
-    title: m.title,
-    short_title: m.shortTitle,
-    owner: m.owner,
-    document_type: m.documentType,
-    category_text: m.category,
-    group_name: m.group,
-    summary: m.summary || "",
-    tags: m.tags || [],
-    services: m.services || ["ALL"],
-    markets: m.markets || ["ALL"],
-    audiences: m.audiences || ["ALL"],
-    publish_status: m.publishStatus,
-    requires_acknowledgement: m.requiresAcknowledgement === true,
-    is_critical: m.isCritical === true,
-    page_count: verifiedPageCount,
-    updated_by: a.skId || a.id,
-    updated_at: now
-  };
-
-  if (doc) {
-    doc = first(await restRequest({
-      table: "docunet_documents",
-      method: "PATCH",
-      query: { id: `eq.${doc.id}` },
-      body: docBody
-    })) || { ...doc, ...docBody };
-  } else {
-    doc = first(await restRequest({
-      table: "docunet_documents",
-      method: "POST",
-      body: { ...docBody, created_by: a.skId || a.id, created_at: now }
-    }));
-  }
-
-  const rev = first(await restRequest({
-    table: "docunet_revisions",
-    method: "POST",
-    body: {
-      document_id: doc.id,
-      revision: m.revision || "1.0",
-      effective_date: m.effectiveDate,
-      revision_status: m.publishStatus === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
-      storage_bucket: session.storage_bucket,
-      storage_path: session.storage_path,
-      file_name: f.name || safeFile("document.pdf"),
-      file_size: Number(adobe.fileSize || info?.metadata?.size || info?.size || f.size || 1),
-      mime_type: "application/pdf",
-      search_text: m.searchText || "",
-      checksum_sha256: null,
-      created_by: a.skId || a.id,
-      published_at: m.publishStatus === "PUBLISHED" ? now : null
-    }
-  }));
-
-  await restRequest({
-    table: "docunet_documents",
-    method: "PATCH",
-    query: { id: `eq.${doc.id}` },
-    body: { current_revision_id: rev.id, updated_at: now }
-  });
-  await restRequest({
-    table: "docunet_upload_sessions",
-    method: "PATCH",
-    query: { request_id: `eq.${request}` },
-    body: { completed_at: now }
-  });
-  await syncDefinition({ ...m, pageCount: verifiedPageCount });
-  await audit(a, "DOCUNET_REVISION_CREATED", {
-    revision: m.revision,
-    fileName: f.name,
-    pdfProvider: "ADOBE_PDF_SERVICES",
-    pageCount: verifiedPageCount,
-    pdfVersion: adobe.pdfVersion || "",
-    providerFileSize: adobe.fileSize || null,
-    encrypted: adobe.encrypted === true
-  }, doc.id, rev.id);
-
-  return {
-    ok: true,
-    documentId: doc.id,
-    revisionId: rev.id,
-    pageCount: verifiedPageCount,
-    pdfValidation: {
-      provider: "ADOBE_PDF_SERVICES",
-      pdfVersion: adobe.pdfVersion || "",
-      encrypted: adobe.encrypted === true
-    }
-  };
+  if (!(Date.parse(session.expires_at) > Date.now())) throw new Error("DOCUNET_UPLOAD_SESSION_EXPIRED");
+  return ingestDraft(a, metadata(session.metadata), safeStoragePdfPath(session.storage_path), "", session);
 }
 
 export async function saveDocuNetMetadataCore(meta = {}) {
-  const s = await access(true);
-  const a = actor(s);
+  const a = actor(await access(true));
   const m = metadata(meta);
-  const id = clean(m.documentId, 80);
-  if (!id) throw new Error("DOCUNET_DOCUMENT_ID_REQUIRED");
-  const rows = await restRequest({
-    table: "docunet_documents",
-    method: "PATCH",
-    query: { id: `eq.${id}`, deleted_at: "is.null" },
-    body: {
-      title: m.title,
-      short_title: m.shortTitle,
-      owner: m.owner,
-      document_type: m.documentType,
-      category_text: m.category,
-      group_name: m.group,
-      summary: m.summary,
-      tags: m.tags,
-      services: m.services,
-      markets: m.markets,
-      audiences: m.audiences,
-      publish_status: m.publishStatus,
-      requires_acknowledgement: m.requiresAcknowledgement,
-      is_critical: m.isCritical,
-      page_count: m.pageCount,
-      updated_by: a.skId || a.id,
-      updated_at: new Date().toISOString()
-    }
-  });
-  await syncDefinition(m);
-  return { ok: true, documentId: first(rows)?.id || id };
+  const doc = await findDocument(m.documentId);
+  checkVersion(doc, m);
+  if (doc.document_code !== m.documentCode) throw new Error("DOCUNET_DOCUMENT_ID_CODE_MISMATCH");
+  const rev = await findRevision(doc, doc.current_revision_id);
+  if (rev.revision !== m.revision) throw new Error("DOCUNET_REVISION_MISMATCH");
+  const def = await definitionForEdit(doc.document_code);
+  const categoryId = await checkCategory(m.category);
+  await changeDocument(doc, a, documentFields(m, categoryId));
+  await syncDefinition(m, def, doc.publish_status === "PUBLISHED");
+  await audit(a, "DOCUNET_METADATA_SAVED", { services: m.services, markets: m.markets, audiences: m.audiences }, doc.id, rev.id);
+  return { ok: true, documentId: doc.id };
 }
 
-export async function setDocuNetDocumentStatusCore({ documentId, publishStatus } = {}) {
-  const s = await access(true);
-  const a = actor(s);
-  const status = String(publishStatus || "").toUpperCase();
+function controlledRevision(doc, rev) {
+  if (!rev || rev.document_id !== doc.id || rev.storage_bucket !== BUCKET || rev.mime_type !== "application/pdf") return false;
+  try { return safeStoragePdfPath(rev.storage_path) === rev.storage_path; } catch { return false; }
+}
+
+async function findRevision(doc, id) {
+  if (!id) throw new Error("DOCUNET_REVISION_NOT_FOUND");
+  const rev = first(await restRequest({ table: "docunet_revisions",
+    query: { select: "*", id: `eq.${id}`, document_id: `eq.${doc.id}`, limit: 1 } }));
+  if (!controlledRevision(doc, rev)) throw new Error("DOCUNET_REVISION_NOT_FOUND");
+  return rev;
+}
+
+async function setRevisionStatus(documentId, id, fields, condition = {}) {
+  const rows = await restRequest({ table: "docunet_revisions", method: "PATCH",
+    query: { id: `eq.${id}`, document_id: `eq.${documentId}`, ...condition }, body: fields });
+  if (!first(rows)?.id) throw new Error("DOCUNET_REVISION_CHANGED_REFRESH");
+}
+
+async function supersede(documentId, id) {
+  return setRevisionStatus(documentId, id, { revision_status: "SUPERSEDED" });
+}
+
+export async function getDocuNetRevisionHistoryCore({ documentId } = {}) {
+  await access(true);
+  const doc = await findDocument(documentId);
+  await definitionForEdit(doc.document_code);
+  const rows = await restRequest({ table: "docunet_revisions", query: {
+    select: "id,revision,effective_date,revision_status,file_name,created_at,published_at",
+    document_id: `eq.${doc.id}`, order: "created_at.desc", limit: 501
+  }});
+  return { documentId: doc.id, updatedAt: doc.updated_at, truncated: rows.length > 500,
+    revisions: rows.slice(0, 500).map(r => ({ revisionId: r.id, revision: r.revision, status: r.revision_status,
+      current: r.id === doc.current_revision_id, fileName: r.file_name, effectiveDate: r.effective_date,
+      createdAt: r.created_at, publishedAt: r.published_at })) };
+}
+
+export async function setDocuNetDocumentStatusCore(input = {}) {
+  const a = actor(await access(true));
+  const status = clean(input.publishStatus, 20).toUpperCase();
   if (!["DRAFT", "PUBLISHED", "ARCHIVED"].includes(status)) throw new Error("DOCUNET_STATUS_INVALID");
-  const rows = await restRequest({
-    table: "docunet_documents",
-    method: "PATCH",
-    query: { id: `eq.${clean(documentId, 80)}` },
-    body: {
-      publish_status: status,
-      updated_by: a.skId || a.id,
-      updated_at: new Date().toISOString(),
-      ...(status === "ARCHIVED" ? { archived_at: new Date().toISOString() } : {})
-    }
-  });
-  return { ok: true, document: first(rows) || null };
+  const doc = await findDocument(input.documentId);
+  checkVersion(doc, input);
+  const def = await definitionForEdit(doc.document_code);
+  const rev = await findRevision(doc, input.revisionId || doc.current_revision_id);
+  const switching = rev.id !== doc.current_revision_id;
+  const now = new Date().toISOString();
+  const publishing = status === "PUBLISHED";
+  if (switching && (!publishing || rev.revision_status !== "DRAFT")) throw new Error("DOCUNET_REVISION_MISMATCH");
+  const change = { current_revision_id: rev.id, publish_status: status, archived_at: status === "ARCHIVED" ? now : null };
+  if (publishing) {
+    if (!def) throw new Error("DOCUNET_SAVE_METADATA_FIRST");
+    if (doc.publish_status === "ARCHIVED" || rev.revision_status !== "DRAFT") throw new Error("DOCUNET_DRAFT_REQUIRED");
+    if (rev.effective_date && rev.effective_date > now.slice(0, 10)) throw new Error("DOCUNET_NOT_YET_EFFECTIVE");
+    await checkCategory(doc.category_text);
+    codes(doc.services); codes(doc.markets); codes(doc.audiences);
+    assertNoExternalReferences(await referenceReport(rev.storage_path));
+    const { pages } = await verifyPdf(rev.storage_path, "", rev.file_size);
+    assertNoExternalReferences(await referenceReport(rev.storage_path));
+    change.page_count = pages;
+  }
+  // A reader requires the document pointer, revision state and owned definition to agree.
+  const changed = await changeDocument(doc, a, change);
+  await setRevisionStatus(doc.id, rev.id, { revision_status: status, ...(publishing ? { published_at: now } : {}) },
+    { revision_status: `eq.${rev.revision_status}`, storage_path: `eq.${rev.storage_path}` });
+  if (def) await updateDefinition(def, { active: publishing, template_version: rev.revision });
+  if (switching && doc.current_revision_id) await supersede(doc.id, doc.current_revision_id);
+  await audit(a, "DOCUNET_STATUS_CHANGED", { from: doc.publish_status, to: status,
+    previousRevisionId: doc.current_revision_id, revision: rev.revision }, doc.id, rev.id);
+  return { ok: true, document: adminDoc(changed, rev) };
 }
 
-export async function deleteDocuNetDocumentCore({ documentId } = {}) {
-  const s = await access(true);
-  const a = actor(s);
-  const id = clean(documentId, 80);
-  await restRequest({
-    table: "docunet_documents",
-    method: "PATCH",
-    query: { id: `eq.${id}` },
-    body: {
-      deleted_at: new Date().toISOString(),
-      updated_by: a.skId || a.id,
-      updated_at: new Date().toISOString()
-    }
-  });
-  await audit(a, "DOCUNET_DOCUMENT_DELETED", {}, id, null);
-  return { ok: true, documentId: id };
+export async function deleteDocuNetDocumentCore(input = {}) {
+  const a = actor(await access(true));
+  const doc = await findDocument(input.documentId);
+  checkVersion(doc, input);
+  const def = await definitionForEdit(doc.document_code);
+  await changeDocument(doc, a, { deleted_at: new Date().toISOString() });
+  if (def) await updateDefinition(def, { active: false });
+  await audit(a, "DOCUNET_DOCUMENT_DELETED", {}, doc.id, doc.current_revision_id);
+  return { ok: true, documentId: doc.id };
 }
 
 export async function saveDocuNetCategoryCore(category = {}) {
@@ -584,35 +652,37 @@ export async function searchDocuNetAuditCore() {
   };
 }
 
-export async function getDocuNetAdminPreviewCore({ documentId } = {}) {
-  await access(true);
-  return documentAccess(documentId, true);
+export async function getDocuNetAdminPreviewCore({ documentId, revisionId } = {}) {
+  return documentAccess(documentId, true, revisionId);
 }
 
-async function documentAccess(documentId, admin = false) {
-  const s = await access(admin);
-  const a = actor(s);
-  const id = clean(documentId, 80);
-  const doc = first(await restRequest({
-    table: "docunet_documents",
-    query: { select: "*", id: `eq.${id}`, deleted_at: "is.null", limit: 1 }
-  }));
-  if (!doc) throw new Error("DOCUNET_DOCUMENT_NOT_FOUND");
-  if (!admin && doc.publish_status !== "PUBLISHED") throw new Error("DOCUNET_DOCUMENT_NOT_PUBLISHED");
-  if (!admin && !applies(doc, a)) throw new Error("DOCUNET_DOCUMENT_NOT_APPLICABLE");
+function published(doc, rev, def, a) {
+  return applies(doc, a) && released(doc, rev, def);
+}
 
-  let rev = doc.current_revision_id ? first(await restRequest({
-    table: "docunet_revisions",
-    query: { select: "*", id: `eq.${doc.current_revision_id}`, limit: 1 }
-  })) : null;
-  if (!rev) {
-    rev = first(await restRequest({
-      table: "docunet_revisions",
-      query: { select: "*", document_id: `eq.${id}`, order: "created_at.desc", limit: 1 }
-    }));
+function released(doc, rev, def) {
+  return doc.publish_status === "PUBLISHED" && !doc.deleted_at &&
+    controlledRevision(doc, rev) && doc.current_revision_id === rev.id && rev.revision_status === "PUBLISHED" &&
+    (!rev.effective_date || rev.effective_date <= new Date().toISOString().slice(0, 10)) &&
+    owned(def) && def.active === true && def.docunet_available === true && def.template_version === rev.revision;
+}
+
+async function resolveRevision(a, documentId, admin, revisionId) {
+  const doc = await findDocument(documentId);
+  if (admin) await definitionForEdit(doc.document_code);
+  const rev = await findRevision(doc, (admin && revisionId) || doc.current_revision_id);
+  if (!admin) {
+    const def = (await defs([doc.document_code])).get(doc.document_code);
+    if (!published(doc, rev, def, a)) throw new Error("DOCUNET_DOCUMENT_UNAVAILABLE");
+    if (revisionId && rev.id !== revisionId) throw new Error("DOCUNET_REVISION_CHANGED_REFRESH");
   }
-  if (!rev) throw new Error("DOCUNET_REVISION_NOT_FOUND");
+  return { doc, rev };
+}
 
+async function documentAccess(documentId, admin = false, revisionId) {
+  const a = actor(await access(admin));
+  const { doc, rev } = await resolveRevision(a, documentId, admin, revisionId);
+  const id = doc.id;
   const signed = await storageCreateSignedReadUrl({
     bucket: rev.storage_bucket,
     path: rev.storage_path,
@@ -664,6 +734,7 @@ async function documentAccess(documentId, admin = false) {
     documentId: id,
     title: doc.title,
     code: doc.document_code,
+    revisionId: rev.id,
     revision: rev.revision,
     revisionDate: rev.effective_date || "",
     pages: doc.page_count,
@@ -698,7 +769,7 @@ export async function getDocuNetViewerBootstrapCore() {
     }
   });
   const rec = new Map(receipts.map(r => [`${r.document_id}:${r.revision_id}`, r]));
-  const documents = rows.map(d => {
+  const documents = rows.filter(d => published(d, rm.get(d.current_revision_id), dm.get(d.document_code), a)).map(d => {
     const r = rm.get(d.current_revision_id);
     const receipt = r ? rec.get(`${d.id}:${r.id}`) : null;
     const ap = accessPolicy(dm.get(d.document_code));
@@ -709,7 +780,8 @@ export async function getDocuNetViewerBootstrapCore() {
       short: d.short_title || d.title,
       group: d.group_name || d.category_text || "Company Manuals",
       owner: d.owner,
-      revision: r?.revision || "",
+      revisionId: r.id,
+      revision: r.revision,
       revisionDate: r?.effective_date || "",
       status: "Active",
       updated: Boolean(r?.published_at && Date.parse(r.published_at) > Date.now() - 30 * 86400000),
@@ -733,38 +805,27 @@ export async function getDocuNetViewerBootstrapCore() {
   };
 }
 
-export async function getDocuNetDocumentAccessCore({ documentId } = {}) {
-  return documentAccess(documentId, false);
+export async function getDocuNetDocumentAccessCore({ documentId, revisionId } = {}) {
+  return documentAccess(documentId, false, revisionId);
 }
 
 export async function acknowledgeDocuNetDocumentCore({ documentId, revisionId } = {}) {
-  const s = await access(false);
-  const a = actor(s);
-  const id = clean(documentId, 80);
-  const rev = clean(revisionId, 80);
-  const receipt = first(await restRequest({
-    table: "docunet_receipts",
-    query: {
-      select: "*",
-      document_id: `eq.${id}`,
-      staff_id: `eq.${a.skId || a.id}`,
-      limit: 1
-    }
-  }));
-  if (!receipt) throw new Error("DOCUNET_VIEW_REQUIRED_BEFORE_ACKNOWLEDGEMENT");
+  const a = actor(await access(false));
+  if (!revisionId) throw new Error("DOCUNET_REVISION_REQUIRED");
+  const { doc, rev } = await resolveRevision(a, documentId, false, revisionId);
+  if (!doc.requires_acknowledgement) throw new Error("DOCUNET_ACKNOWLEDGEMENT_NOT_REQUIRED");
+  const key = { document_id: `eq.${doc.id}`, revision_id: `eq.${rev.id}`, staff_id: `eq.${a.skId || a.id}` };
+  const receipt = first(await restRequest({ table: "docunet_receipts", query: { select: "*", ...key, limit: 1 } }));
+  if (!receipt?.last_viewed_at || !(receipt.view_count > 0)) throw new Error("DOCUNET_VIEW_REQUIRED_BEFORE_ACKNOWLEDGEMENT");
+  const result = { ok: true, documentId: doc.id, revisionId: rev.id };
+  if (receipt.acknowledged_at) return { ...result, acknowledgedAt: receipt.acknowledged_at };
   const now = new Date().toISOString();
-  await restRequest({
-    table: "docunet_receipts",
-    method: "PATCH",
-    query: { id: `eq.${receipt.id}` },
-    body: {
-      acknowledged_at: now,
-      acknowledgement_revision: rev || null,
-      updated_at: now
-    }
-  });
-  await audit(a, "DOCUNET_ACKNOWLEDGED", { revision: rev }, id, receipt.revision_id);
-  return { ok: true, documentId: id, acknowledgedAt: now };
+  const saved = first(await restRequest({ table: "docunet_receipts", method: "PATCH",
+    query: { ...key, id: `eq.${receipt.id}`, acknowledged_at: "is.null" },
+    body: { acknowledged_at: now, acknowledgement_revision: rev.revision, updated_at: now } }));
+  if (!saved?.acknowledged_at) throw new Error("DOCUNET_RECEIPT_CHANGED_REFRESH");
+  await audit(a, "DOCUNET_ACKNOWLEDGED", { revision: rev.revision }, doc.id, rev.id);
+  return { ...result, acknowledgedAt: saved.acknowledged_at };
 }
 
 // V12 controlled bucket administration. Raw files are NOT automatically approved staff documents.
@@ -782,24 +843,37 @@ function standardPath(path) {
   return `supabase://${BUCKET}/${path}`;
 }
 async function referenceReport(path) {
-  const [revisions, sessions, legal, attachments, templates] = await Promise.all([
+  const [revisions, sessions, legal, current, prior, attachments, templates] = await Promise.all([
     restRequest({ table: "docunet_revisions", query: { select: "id,document_id,revision,revision_status,storage_path", storage_bucket: `eq.${BUCKET}`, storage_path: `eq.${path}`, limit: 100 } }),
-    restRequest({ table: "docunet_upload_sessions", query: { select: "request_id,completed_at,expires_at", storage_bucket: `eq.${BUCKET}`, storage_path: `eq.${path}`, limit: 100 } }),
+    restRequest({ table: "docunet_upload_sessions", query: { select: "request_id,completed_at,expires_at", completed_at: "is.null", expires_at: `gt.${new Date().toISOString()}`, storage_bucket: `eq.${BUCKET}`, storage_path: `eq.${path}`, limit: 100 } }),
     restRequest({ table: "legal_policies", query: { select: "policy_id,status", pdf_file_url: `eq.${standardPath(path)}`, limit: 100 } }),
-    restRequest({ table: "document_attachments", query: { select: "id,storage_provider,storage_key", storage_key: `in.("${path}","${BUCKET}/${path}")`, limit: 100 } }),
+    restRequest({ table: "legal_policy_revisions", query: { select: "revision_id", "snapshot->>pdf_file_url": `eq.${standardPath(path)}`, limit: 1 } }),
+    restRequest({ table: "legal_policy_revisions", query: { select: "revision_id", "previous_snapshot->>pdf_file_url": `eq.${standardPath(path)}`, limit: 1 } }),
+    restRequest({ table: "document_attachments", query: { select: "id", storage_key: `in.("${path}","${BUCKET}/${path}","${standardPath(path)}")`, limit: 1 } }),
     restRequest({ table: "document_templates", query: { select: "id", file_url: `eq.${standardPath(path)}`, limit: 100 } })
   ]);
   const activeUploads = arr(sessions).filter(v => !v.completed_at && Date.parse(v.expires_at || "") > Date.now());
-  return { revisions: arr(revisions), activeUploads, legal: arr(legal), attachments: arr(attachments), templates: arr(templates) };
+  return { revisions: arr(revisions), activeUploads, legal: arr(legal), history: [...current, ...prior], attachments: arr(attachments), templates: arr(templates) };
 }
 function assertNoExternalReferences(report) {
-  if (report.legal.length || report.attachments.length || report.templates.length || report.activeUploads.length) {
+  if (report.legal.length || report.history.length || report.attachments.length || report.templates.length || report.activeUploads.length) {
     throw new Error("DOCUNET_STORAGE_REFERENCED_BY_OTHER_SYSTEM");
   }
 }
 function mimePdf(info) {
-  const type = lower(info?.mimetype || info?.mime_type || info?.metadata?.mimetype || info?.metadata?.mime_type || "application/pdf");
+  const type = lower(info?.mimetype || info?.mime_type || info?.metadata?.mimetype || info?.metadata?.mime_type);
   if (type !== "application/pdf") throw new Error("DOCUNET_STORAGE_EXPECTED_PDF");
+}
+
+// Fetch only link fields. A database page limit must never make older policy evidence look free.
+async function linkRows(table, select, order, filters = {}) {
+  const rows = [];
+  for (let offset = 0; offset < 50000; offset += 500) {
+    const page = await restRequest({ table, query: { select, order, ...filters, limit: 500, offset } });
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
+  throw new Error("DOCUNET_REFERENCE_SCAN_INCOMPLETE");
 }
 
 export async function listDocuNetStorageCore({ prefix = "", search = "" } = {}) {
@@ -832,31 +906,41 @@ export async function listDocuNetStorageCore({ prefix = "", search = "" } = {}) 
         if (!path.toLowerCase().endsWith(".pdf") || seenPaths.has(path)) continue;
         seenPaths.add(path);
         if (match && !path.toLowerCase().includes(match)) continue;
-        files.push({ path, name: path.split("/").pop(), bytes: Number(obj.metadata?.size || 0), createdAt: obj.created_at || "", mimeType: obj.metadata?.mimetype || "application/pdf" });
+        files.push({ path, name: path.split("/").pop(), bytes: Number(obj.metadata?.size || 0), createdAt: obj.created_at || "", mimeType: obj.metadata?.mimetype || "", objectStamp: objectStamp(obj) });
       }
       if (batch.length < 100) break;
       if (offset === 900) truncated = true;
     }
   }
-  const [revisions, legal, attachments] = await Promise.all([
-    restRequest({ table: "docunet_revisions", query: { select: "id,document_id,storage_path", storage_bucket: `eq.${BUCKET}`, limit: 5000 } }),
-    restRequest({ table: "legal_policies", query: { select: "policy_id,pdf_file_url", limit: 500 } }),
-    restRequest({ table: "document_attachments", query: { select: "storage_key", limit: 5000 } })
+  const [revisions, legal, history, attachments, templates, sessions] = await Promise.all([
+    linkRows("docunet_revisions", "storage_path", "id.asc", { storage_bucket: `eq.${BUCKET}` }),
+    linkRows("legal_policies", "pdf_file_url", "policy_id.asc", { pdf_file_url: "not.is.null" }),
+    linkRows("legal_policy_revisions", "current:snapshot->>pdf_file_url,prior:previous_snapshot->>pdf_file_url", "revision_id.asc"),
+    linkRows("document_attachments", "storage_key", "id.asc"),
+    linkRows("document_templates", "file_url", "id.asc", { file_url: "not.is.null" }),
+    linkRows("docunet_upload_sessions", "storage_path", "request_id.asc", {
+      storage_bucket: `eq.${BUCKET}`, completed_at: "is.null", expires_at: `gt.${new Date().toISOString()}` })
   ]);
-  const revisionMap = new Map();
-  for (const r of arr(revisions)) revisionMap.set(r.storage_path, [...(revisionMap.get(r.storage_path) || []), r.id]);
-  const legalPaths = new Set(arr(legal).map(r => clean(r.pdf_file_url, 1500)).filter(Boolean));
-  const attachmentKeys = new Set(arr(attachments).map(r => clean(r.storage_key, 1500)).filter(Boolean));
+  const registeredPaths = new Set(revisions.map(r => r.storage_path));
+  const legalPaths = new Set(legal.map(r => r.pdf_file_url));
+  const historicPaths = new Set(history.flatMap(r => [r.current, r.prior]));
+  const attachmentKeys = new Set(attachments.map(r => r.storage_key));
+  const templatePaths = new Set(templates.map(r => r.file_url));
+  const pending = new Set(sessions.map(r => r.storage_path));
   return {
-    bucket: BUCKET,
-    private: true,
-    truncated,
-    files: files.map(f => ({
-      ...f,
-      registered: Boolean(revisionMap.get(f.path)?.length),
-      revisionCount: (revisionMap.get(f.path) || []).length,
-      linkedElsewhere: legalPaths.has(standardPath(f.path)) || attachmentKeys.has(f.path) || attachmentKeys.has(`${BUCKET}/${f.path}`)
-    }))
+    bucket: BUCKET, private: true, truncated,
+    files: files.map(f => {
+      const url = standardPath(f.path);
+      const registered = registeredPaths.has(f.path);
+      const reference = legalPaths.has(url) ? "Current legal policy" : historicPaths.has(url) ? "Legal policy history" :
+        templatePaths.has(url) ? "Document template" :
+        [url, f.path, `${BUCKET}/${f.path}`].some(k => attachmentKeys.has(k)) ? "Document attachment" :
+        pending.has(f.path) ? "Upload in progress" : "";
+      let valid = f.bytes > 0 && f.bytes <= 50 * 1024 * 1024 && lower(f.mimeType) === "application/pdf";
+      try { safeStoragePdfPath(f.path); } catch { valid = false; }
+      return { ...f, registered, revisionCount: registered ? 1 : 0,
+        linkedElsewhere: !!reference, reference, canRegister: valid && !registered && !reference };
+    })
   };
 }
 
@@ -868,49 +952,10 @@ export async function getDocuNetStoragePreviewCore({ path } = {}) {
   return { path: source, title: source.split("/").pop(), signedUrl: signed.signedUrl, expiresIn: 600 };
 }
 
-export async function registerDocuNetStoredPdfCore({ path, metadata: raw } = {}) {
-  const session = await access(true);
-  const a = actor(session);
-  const sourcePath = safeStoragePdfPath(path);
-  const m = metadata({ ...raw, publishStatus: "DRAFT" });
-  const refs = await referenceReport(sourcePath);
-  if (refs.revisions.length || refs.activeUploads.length) throw new Error("DOCUNET_STORAGE_ALREADY_REGISTERED_OR_PENDING");
-  const info = await storageGetObjectInfo({ bucket: BUCKET, path: sourcePath });
-  mimePdf(info);
-  const signed = await storageCreateSignedReadUrl({ bucket: BUCKET, path: sourcePath, expiresIn: 900 });
-  const properties = await getAdobePdfPropertiesFromUrl({ url: signed.signedUrl, pageLevel: false });
-  const pages = Number(properties.pageCount);
-  if (!Number.isInteger(pages) || pages < 1) throw new Error("DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED");
-  const existing = first(await restRequest({ table: "docunet_documents", query: { select: "id", document_code: `eq.${m.documentCode}`, deleted_at: "is.null", limit: 2 } }));
-  if (existing && existing.id !== m.documentId) throw new Error("DOCUNET_DOCUMENT_CODE_ALREADY_EXISTS");
-  if (m.documentId && (!existing || existing.id !== m.documentId)) throw new Error("DOCUNET_DOCUMENT_ID_CODE_MISMATCH");
-  const now = new Date().toISOString();
-  const docData = {
-    document_code: m.documentCode, title: m.title, short_title: m.shortTitle, owner: m.owner,
-    document_type: m.documentType, category_text: m.category, group_name: m.group, summary: m.summary,
-    tags: m.tags, services: m.services, markets: m.markets, audiences: m.audiences,
-    publish_status: "DRAFT", requires_acknowledgement: m.requiresAcknowledgement, is_critical: m.isCritical,
-    page_count: pages, updated_by: a.skId || a.id, updated_at: now
-  };
-  const rows = existing
-    ? await restRequest({ table: "docunet_documents", method: "PATCH", query: { id: `eq.${existing.id}` }, body: docData })
-    : await restRequest({ table: "docunet_documents", method: "POST", body: { ...docData, created_by: a.skId || a.id, created_at: now } });
-  const doc = first(rows) || { ...docData, id: existing?.id };
-  if (!doc.id) throw new Error("DOCUNET_STORAGE_DOCUMENT_WRITE_FAILED");
-  const revs = await restRequest({ table: "docunet_revisions", query: { select: "id", document_id: `eq.${doc.id}`, revision: `eq.${m.revision}`, limit: 1 } });
-  if (revs.length) throw new Error("DOCUNET_REVISION_ALREADY_EXISTS");
-  const revRows = await restRequest({ table: "docunet_revisions", method: "POST", body: {
-    document_id: doc.id, revision: m.revision, effective_date: m.effectiveDate,
-    revision_status: "DRAFT", storage_bucket: BUCKET, storage_path: sourcePath,
-    file_name: sourcePath.split("/").pop(), file_size: Number(info?.metadata?.size || info?.size || properties.fileSize || 0),
-    mime_type: "application/pdf", search_text: m.searchText || "", checksum_sha256: null, created_by: a.skId || a.id
-  }});
-  const revision = first(revRows);
-  if (!revision?.id) throw new Error("DOCUNET_STORAGE_REVISION_WRITE_FAILED");
-  await restRequest({ table: "docunet_documents", method: "PATCH", query: { id: `eq.${doc.id}` }, body: { current_revision_id: revision.id, updated_at: now } });
-  await syncDefinition({ ...m, pageCount: pages });
-  await audit(a, "DOCUNET_STORAGE_REGISTERED", { path: sourcePath, source: "EXISTING_BUCKET_PDF", revision: m.revision }, doc.id, revision.id);
-  return { ok: true, documentId: doc.id, revisionId: revision.id, status: "DRAFT", pageCount: pages };
+export async function registerDocuNetStoredPdfCore({ path, objectStamp: stamp, metadata: raw } = {}) {
+  const a = actor(await access(true));
+  if (!stamp || typeof stamp !== "string") throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
+  return ingestDraft(a, metadata(raw), safeStoragePdfPath(path), stamp);
 }
 
 export async function renameDocuNetStorageObjectCore({ path, destinationPath } = {}) {
@@ -923,7 +968,8 @@ export async function renameDocuNetStorageObjectCore({ path, destinationPath } =
   const refs = await referenceReport(source);
   assertNoExternalReferences(refs);
   const targetRefs = await referenceReport(target);
-  if (targetRefs.revisions.length || targetRefs.legal.length || targetRefs.attachments.length || targetRefs.activeUploads.length) {
+  assertNoExternalReferences(targetRefs);
+  if (targetRefs.revisions.length) {
     throw new Error("DOCUNET_STORAGE_DESTINATION_REFERENCED");
   }
   // Copy first, preserve the old object until the authoritative revision path has been updated.

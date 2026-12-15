@@ -1,5 +1,13 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## 2026-12-15 · DocuNet registration and revision control
+
+The active storage review protects current and historical policy PDFs, templates, attachments and uploads. The register separates PDF intake, metadata edits and publication. Published replacements are staged under Revisions. Restoration returns to draft. Base and department choices come from the staff organization. This supersedes earlier descriptions of publishing during upload or restoring directly to published status.
+
+The existing admin controller adds ADMIN_DOC_HISTORY and ADMIN_DOC_HISTORY_RESULT. Mutations carry the reviewed document version or file stamp. The existing member-only backend checks the DocuNet admin grant. The receiver and page binding are unchanged.
+
+See [Phase 4 verification and deployment](../../docs/releases/docunet-governance-phase-4.md). Local tests use fixtures. Verify authenticated staff actions in Wix after installation.
+
 > Current document: `riaintra-embeds/docunet-admin/README.md`. Original reference: `HTML_REF/riaintra/DocuNet Administration.md`.
 
 
