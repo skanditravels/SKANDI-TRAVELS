@@ -9,7 +9,7 @@ import {
   getDocumentFillerPayload,
   saveDocumentFillerDraft,
   submitDocumentFiller,
-  acknowledgeDocumentFiller
+  acknowledgeDocumentFiller, signDocumentFiller, downloadDocumentFiller
 } from "backend/SKANDI_CORE/documentFiller.web";
 
 const HTML_ID = "#documentViewerHtml";
@@ -95,6 +95,10 @@ $w.onReady(() => {
       DOCUMENT_FIELD_VALUE_INVALID: "Check the format and length of your answers.",
       DOCUMENT_NO_EDITABLE_FIELDS: "This form is currently read-only.",
       DOCUMENT_INSTANCE_NOT_EDITABLE: "This document is no longer open for editing.",
+      DOCUMENT_SIGNATURE_CONSENT_REQUIRED: "Type your name and confirm your intent to sign.",
+      DOCUMENT_NOT_ISSUED: "This document has no issued PDF available.",
+      DOCUMENT_PDF_FONT_UNSUPPORTED: "A character could not be printed accurately. Use the web copy and contact SKANDI.",
+      DOCUMENT_EVIDENCE_INVALID: "The receipt could not be verified. Reload the document.",
       DOCUMENT_NOT_ACKNOWLEDGEABLE: "This document is unavailable for acknowledgement."
     };
     send(html, "DOCUMENT_FILLER_ERROR", Object.hasOwn(messages, code) ? { code, message: messages[code] } :
@@ -134,6 +138,26 @@ $w.onReady(() => {
           if (result?.ok !== true) throw new Error("DOCUMENT_FILLER_ACTION_FAILED");
           send(html, "DOCUMENT_FILLER_SUBMIT_RESULT", result, result?.message || "Document submitted.");
           await load(requestContext);
+          return;
+        }
+
+        case "DOCUMENT_FILLER_SIGN": {
+          const result=await signDocumentFiller({...writeContext(requestContext,payload),
+            name:payload.name,consent:payload.consent===true,digest:payload.digest});
+          if (cycle!==sequence) return;
+          if (!result?.ok) throw new Error("DOCUMENT_FILLER_ACTION_FAILED");
+          send(html,"DOCUMENT_FILLER_SIGN_RESULT",result);
+          await load(requestContext);
+          return;
+        }
+
+        case "DOCUMENT_FILLER_PDF":
+        case "DOCUMENT_FILLER_PDF_RECEIVED": {
+          const received=message.type==="DOCUMENT_FILLER_PDF_RECEIVED";
+          const result=await downloadDocumentFiller({...writeContext(requestContext,payload),
+            action:received?"RECEIVED":"PREPARE",deliveryId:payload.deliveryId,sha256:payload.sha256});
+          if (cycle!==sequence) return;
+          send(html,received?"DOCUMENT_FILLER_PDF_CONFIRMED":"DOCUMENT_FILLER_PDF_RESULT",result);
           return;
         }
 

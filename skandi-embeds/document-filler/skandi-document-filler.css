@@ -21,3 +21,9 @@ textarea{resize:vertical;min-height:100px}
 [hidden]{display:none!important}
 @media(max-width:540px){.actions button{flex-basis:100%}.booking-form{padding-top:16px}}
 @media print{.utility,.actions,#formMessage{display:none!important}.booking-form{margin:0;padding:0}}
+
+#signing{padding:22px 18px;background:#f3f7fa;margin-top:24px;border:1px solid #c5d7e4;border-radius:12px;gap:16px}
+#signing legend{font-weight:700;color:#123e66;padding:0 6px}
+#signing .consent{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.55}
+#signing input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;margin:1px 0;accent-color:#064e91}
+@media print{#signing{display:none}}

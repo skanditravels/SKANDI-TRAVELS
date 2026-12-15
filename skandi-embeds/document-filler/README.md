@@ -1,5 +1,11 @@
 # Document Filler
 
+## INFO / LOG · 2026-12-15 · Document execution
+
+Document Filler presents a pending signature to the booking member and requires a typed name and explicit consent to the displayed answers. Issued managed forms offer a customer-only PDF. The browser hashes the downloaded bytes for a separate receipt. Viewing, printing and acknowledging remain distinct. Keep `#documentViewerHtml` and the current receiver.
+
+See [Phase 5 deployment and checks](../../docs/releases/document-execution-phase-5.md).
+
 ## INFO / LOG · 2026-12-14 · Registered page
 
 The standalone page at `/travel-info/documen-filler` (hz1s8, existing spelling) uses `#documentViewerHtml`, child `SKANDI_DOCUMENT_FILLER` and parent `SKANDI_WIX_PARENT`. The controller also accepts `SKANDI_DOCUMENT_VIEWER`. The page uses the server projection, typed draft and submit actions, frozen issued answers, receipt acknowledgement and a return link to the same booking.

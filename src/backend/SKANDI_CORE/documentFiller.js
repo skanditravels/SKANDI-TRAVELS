@@ -4,6 +4,8 @@ import {
   ownedCustomerDocument, customerDocumentSummary, assertDocumentRevision,
   updateCurrentDocument, canAcknowledgeDocument, acknowledgeCustomerDocumentCore
 } from "backend/SKANDI_CORE/documentControl";
+import { signatureOffer, signRevision, prepareDelivery, confirmDelivery } from "backend/SKANDI_CORE/documentExecution";
+import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 import { SkandiError } from "backend/SKANDI_CORE/platformErrors";
 
 const isRecord = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -83,6 +85,7 @@ function customerInstance(doc, definition, policy) {
 export async function getDocumentFillerPayloadCore(input = {}) {
   const { doc, definition } = await ownedCustomerDocument(input);
   const policy = await fieldPolicy(definition);
+  if (doc.live_payload?.form?.version && doc.live_payload.definitionName) definition.name=doc.live_payload.definitionName;
   const schema = Array.isArray(definition.field_schema) ? [...policy.visible.values()] : {
     properties: Object.fromEntries(policy.visible),
     required: [...policy.required].filter(name => policy.visible.has(name))
@@ -94,6 +97,8 @@ export async function getDocumentFillerPayloadCore(input = {}) {
     fieldMappings: [...policy.locked].filter(name => policy.visible.has(name))
       .map(field_name => ({ field_name, required: policy.required.has(field_name) })),
     editable: canEdit(doc) && policy.editable.size > 0,
+    signature: signatureOffer(doc,policy.visible),
+    canDownload: canDownload(doc,policy),
     canAcknowledge: canAcknowledgeDocument(doc)
   };
 }
@@ -143,4 +148,43 @@ export async function submitDocumentFillerCore(input = {}) {
 }
 export async function acknowledgeDocumentFillerCore(input = {}) {
   return acknowledgeCustomerDocumentCore(input);
+}
+
+export async function signDocumentFillerCore(input={}) {
+  const {doc,memberId,definition}=await ownedCustomerDocument(input);
+  assertDocumentRevision(doc,input);
+  const policy=await fieldPolicy(definition);
+  const changes=await signRevision(doc,memberId,policy.visible,input);
+  const updated=await updateCurrentDocument(doc,changes,{action:"Signed by booking member",by:memberId});
+  return {ok:true,documentId:doc.id,version:updated.version,message:"Signature recorded."};
+}
+
+function canDownload(doc,policy) {
+  return ["ISSUED","SENT","ACKNOWLEDGED"].includes(doc.status) && !!doc.issued_at && managedForm(doc.issued_payload?.form?.schema) &&
+    doc.requires_signature===false && doc.requires_approval===false && policy.visible.size>0;
+}
+
+export async function downloadDocumentFillerCore(input={}) {
+  const {doc,memberId,definition}=await ownedCustomerDocument(input);
+  assertDocumentRevision(doc,input);
+  const policy=await fieldPolicy(definition);
+  if (!canDownload(doc,policy)) throw new Error("DOCUMENT_NOT_ISSUED");
+  if (input.action==="RECEIVED") return confirmDelivery(doc,memberId,input);
+  if (input.action!=="PREPARE") throw new Error("DOCUMENT_TRANSITION_DENIED");
+  const customer=customerInstance(doc,definition,policy);
+  const fields=customer.issued_payload.fields;
+  const payload=doc.issued_payload;
+  const signed=payload.execution?.signed;
+  const sections=[...policy.visible].map(([key,rule])=>({
+    label:rule.label, text:fields[key]===true?"Yes":fields[key]===false?"No":String(fields[key]??"—")
+  }));
+  if (signed) sections.push({label:"Electronically signed",text:signed.name+" · "+signed.at});
+  const pdf=await renderDocumentPdf({title:payload.definitionName || definition.name,number:doc.document_number,
+    version:payload.form?.version || definition.template_version,date:doc.issued_at,
+    classification:"Issued · Customer copy",sections});
+  // Re-read the authorized record after rendering, before releasing the copy.
+  const current=await ownedCustomerDocument(input);
+  assertDocumentRevision(current.doc,input);
+  if (memberId!==current.memberId || !canDownload(current.doc,policy)) throw new Error("DOCUMENT_NOT_ISSUED");
+  return prepareDelivery(doc,memberId,pdf);
 }

@@ -1,5 +1,11 @@
 # RIAINTRA Policies
 
+## INFO / LOG · 2026-12-15 · Document execution
+
+The internal policy detail service resolves a controlled PDF after staff and current internal publication checks. Reopen the detail for a new five-minute private link. A missing link leaves the policy text available. The controller and receiver are unchanged.
+
+See [Phase 5 deployment and checks](../../docs/releases/document-execution-phase-5.md).
+
 ## INFO / LOG · 2026-12-14 · Registered internal page
 
 The existing Wix page k053q uses `#internalLegalPolicyEmbed` at `/riaintra/success-factors/legal-internal/policies-internal`. The active skandi-internal-policies triplet retains section numbering, print layout, staff classification and table of contents. Its controller uses the Wix slug and the existing staff-only getInternalLegalDocument method. Missing slugs and the library button return to the internal hub. Only active, published, internal policies matching the requested slug render. Failed refresh clears the previous document. Only ready HTTPS PDFs are offered.

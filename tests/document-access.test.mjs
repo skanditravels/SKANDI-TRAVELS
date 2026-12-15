@@ -1,3 +1,4 @@
+import {createHash,randomUUID} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -17,11 +18,11 @@ const stamp = "2026-12-01T01:00:00.000Z";
 const input = { bookingId: "CART-123", documentId, expectedVersion: 2, expectedUpdatedAt: stamp };
 const issued = {status:"ISSUED", issued_at:stamp, issued_payload:{fields:{name:"Issued copy",secret:"internal"}}};
 const values = {name:"Tove", kids:0, assistance:false};
-const calls = ["listMyBookingDocumentsCore", "acknowledgeCustomerDocumentCore", "ownedCustomerDocument",
+const calls = ["downloadControlledDocumentCore","listMyBookingDocumentsCore", "acknowledgeCustomerDocumentCore", "ownedCustomerDocument",
   "customerDocumentSummary", "canAcknowledgeDocument", "assertDocumentRevision", "updateCurrentDocument", "issueControlledDocumentCore",
   "getDocumentControlBootstrapCore", "listDocumentControlDataCore", "createControlledDocumentCore",
   "getDocumentControlRecordCore","saveDocumentDefinitionCore","changeControlledDocumentCore"];
-const formCalls = ["getDocumentFillerPayloadCore","saveDocumentFillerDraftCore","submitDocumentFillerCore","acknowledgeDocumentFillerCore"];
+const formCalls = ["getDocumentFillerPayloadCore","saveDocumentFillerDraftCore","submitDocumentFillerCore","acknowledgeDocumentFillerCore","signDocumentFillerCore","downloadDocumentFillerCore"];
 
 function fixture() {
   const state = {
@@ -43,9 +44,20 @@ function fixture() {
         locked:{readOnly:true,customerEditable:true}, staff:{type:"string"}
       }}},
     mappings:[{field_name:"price",source_path:"private.internal.price",required:true}],
-    writes:[],reads:[],versions:[]
+    writes:[],reads:[],versions:[],document_approvals:[],document_signatures:[],document_delivery_log:[]
   };
   async function restRequest({table,method = "GET",query,body,prefer}) {
+    if (["document_approvals","document_signatures","document_delivery_log"].includes(table)) {
+      if (method==="POST") {
+        const row={id:randomUUID(),...structuredClone(body)};
+        state[table].push(row);
+        return [structuredClone(row)];
+      }
+      const rows=state[table].filter(row=>Object.entries(query).every(([k,v])=>
+        ["order","select","limit"].includes(k)||v===(row[k]==null?"is.null":"eq."+row[k])));
+      if (method==="PATCH") for (const row of rows) Object.assign(row,body);
+      return structuredClone(rows);
+    }
     if (table==="document_versions") {
       if (method==="POST") {
         assert.equal(prefer,"resolution=ignore-duplicates,return=representation");
@@ -95,16 +107,25 @@ function fixture() {
   }
   const forms = load(core+"documentForms.js",{restRequest,SkandiError:Error},
     ["activeMappings","validateValue","managedForm","formFields","buildForm","editableDefinition","staffAnswers","pinDefinition"]);
-  const control = load(core+"documentControl.js",{...forms,getCurrentCustomerMemberCore:async()=>state.member,
+  const execution=load(core+"documentExecution.js",{restRequest,createHash},[
+    "executionSettings","prepareExecution","mayDecide","signRevision","signatureOffer","decideRevision",
+    "reopenRevision","executionSummary","verifyExecution","prepareDelivery","confirmDelivery"
+  ]);
+  const control = load(core+"documentControl.js",{...execution,...forms,
+    renderDocumentPdf:async data=>{state.staffCopy=data;return {fileName:"sample.pdf",base64:"Ynl0ZXM="};},getCurrentCustomerMemberCore:async()=>state.member,
     requireStaffPortalSessionCore:async()=>state.session,restRequest},calls);
-  const filler = load(core+"documentFiller.js",{...control,...forms,restRequest,SkandiError:Error},formCalls);
+  const filler = load(core+"documentFiller.js",{...control,...forms,...execution,restRequest,SkandiError:Error,
+    renderDocumentPdf:async data=>{
+      state.rendered=data;
+      return {fileName:"test.pdf",base64:"Ynl0ZXM=",sha256:createHash("sha256").update("bytes").digest("hex")};
+    }},formCalls);
   return Object.assign(state,control,filler);
 }
 
 test("the document web methods stay member-only and internal helpers stay server-side",()=>{
   for (const file of ["documentControl", "documentFiller"]) {
     const web=read(core+file+".web.js");
-    assert.equal((web.match(/webMethod\(Permissions.SiteMember/g)||[]).length,file==="documentControl"?11:4);
+    assert.equal((web.match(/webMethod\(Permissions.SiteMember/g)||[]).length,file==="documentControl"?12:6);
     assert.doesNotMatch(web,/ownedCustomerDocument|updateCurrentDocument|Permissions.Anyone/);
     for (const name of web.match(/\b\w+Core\b/g)) assert.match(read(core+file+".js"),new RegExp("export async function "+name+"\\("));
   }
@@ -169,6 +190,9 @@ test("acknowledgement needs an issued snapshot and matches the exact displayed r
   Object.assign(f.doc,issued,{status:"SENT",sent_at:stamp});
   const view=await f.getDocumentFillerPayloadCore(input);
   assert.equal(view.instance.issued_payload.fields.name,"Issued copy");
+  // Legacy snapshots have no frozen schema to prove the original audience for a new PDF.
+  assert.equal(view.canDownload,false);
+  await assert.rejects(f.downloadDocumentFillerCore({...revisionOf(f),action:"PREPARE"}),/NOT_ISSUED/);
   assert.ok(!view.instance.live_payload && !view.editable && view.canAcknowledge);
   await assert.rejects(f.acknowledgeCustomerDocumentCore({...input,expectedVersion:1}),/CHANGED_RELOAD/);
   const result=await f.acknowledgeDocumentFillerCore(input);
@@ -588,4 +612,110 @@ test("customer editor and Wix bridge round trip a draft, typed submission and re
   assert.equal(doc.querySelector("#ackReceipt").hidden,true);
   doc.querySelector("#formsBack").click();
   assert.deepEqual(nav,["/center?bookingId=CART-123"]);
+});
+
+async function pendingExecution({signature=true,approval=true}={}) {
+  const f=emptyForm();
+  await f.saveDocumentDefinitionCore({code:"C01",fields:[memberField,staffField],reason:"Review settings",
+    expectedTemplateVersion:"1.0",expectedUpdatedAt:stamp,requirements:{signature,approval}});
+  await f.createControlledDocumentCore({code:"C01",bookingId:cartId});
+  f.act=(action,fields={},reason="Reviewed answers")=>f.changeControlledDocumentCore({...revisionOf(f),action,fields,reason});
+  await f.submitDocumentFillerCore({...revisionOf(f),fields:{form_seat:"Aisle"}});
+  await f.act("READY",{form_count:123456});
+  const offer=(await f.getDocumentFillerPayloadCore(input)).signature;
+  f.signInput={...revisionOf(f),digest:offer?.digest,name:"Test Member",consent:true,signerId:"ignored"};
+  return f;
+}
+
+test("approval and signature evidence is specific to a revision, member, content and independent staff actor",async()=>{
+  const f=await pendingExecution();
+  assert.equal(f.doc.status,"WAITING_FOR_SIGNATURE");
+  await assert.rejects(f.act("APPROVE"),/TRANSITION_DENIED/);
+  await assert.rejects(f.signDocumentFillerCore({...f.signInput,consent:false}),/CONSENT_REQUIRED/);
+  await assert.rejects(f.signDocumentFillerCore({...f.signInput,digest:"wrong"}),/CHANGED_RELOAD/);
+  f.member._id="another";
+  await assert.rejects(f.signDocumentFillerCore(f.signInput),/BOOKING_ACCESS_DENIED/);
+  f.member._id="member-A";
+  await f.signDocumentFillerCore(f.signInput);
+  await assert.rejects(f.signDocumentFillerCore(f.signInput),/CHANGED_RELOAD/);
+  assert.equal(f.document_signatures.length,1);
+  assert.equal(f.document_signatures[0].signer_id,"member-A");
+  assert.equal(f.doc.status,"WAITING_FOR_APPROVAL");
+  await assert.rejects(f.act("APPROVE"),/TRANSITION_DENIED/);
+  f.session.profile.skId="CD5678";
+  f.session.permissionKeys=[];
+  await assert.rejects(f.act("APPROVE"),/TRANSITION_DENIED/);
+  f.session.permissionKeys=["documents.manage"];
+  await assert.rejects(f.act("APPROVE",{},""),/REASON_REQUIRED/);
+  await f.act("APPROVE");
+  assert.equal(f.document_approvals[0].approver_id,"CD5678");
+  assert.equal(f.doc.status,"READY");
+  f.doc.live_payload.fields.form_count=7;
+  await assert.rejects(f.issueControlledDocumentCore(revisionOf(f)),/EVIDENCE_INVALID/);
+  f.doc.live_payload.fields.form_count=123456;
+  const approval=f.document_approvals.pop();
+  await assert.rejects(f.issueControlledDocumentCore(revisionOf(f)),/EVIDENCE_INVALID/);
+  f.document_approvals.push(approval);
+  await f.issueControlledDocumentCore(revisionOf(f));
+  assert.equal(f.doc.status,"ISSUED");
+  const view=await f.getDocumentFillerPayloadCore(input);
+  assert.equal(view.canDownload,true);
+  assert.doesNotMatch(JSON.stringify(view),/123456|CD5678|member-A|signature_data|approver_id/);
+});
+test("rejection restores gates and old consent cannot sign corrected answers",async()=>{
+  const f=await pendingExecution();
+  await f.signDocumentFillerCore(f.signInput);
+  f.session.profile.skId="CD5678";
+  await f.act("REJECT");
+  assert.equal(f.document_approvals[0].decision,"REJECTED");
+  assert.equal(f.doc.status,"DRAFT");
+  assert.equal(f.doc.requires_signature,true);assert.equal(f.doc.requires_approval,true);
+  assert.equal(f.doc.live_payload.execution,undefined);
+  await f.submitDocumentFillerCore({...revisionOf(f),fields:{form_seat:"Window"}});
+  await f.act("READY");
+  await assert.rejects(f.signDocumentFillerCore({...f.signInput,...revisionOf(f)}),/CHANGED_RELOAD/);
+  assert.ok(f.versions.some(v=>v.payload.live_payload.execution?.signed));
+});
+test("a losing signature attempt cannot release a revision or be reused",async()=>{
+  const f=await pendingExecution({approval:false});
+  f.change={updated_at:"2026-12-02T10:00:00Z"};
+  await assert.rejects(f.signDocumentFillerCore(f.signInput),/CHANGED_RELOAD/);
+  assert.equal(f.doc.live_payload.execution.signed,undefined);
+  assert.equal(f.doc.requires_signature,true);
+  await assert.rejects(f.issueControlledDocumentCore(revisionOf(f)),/SIGNATURE_REQUIRED/);
+});
+test("delivery requires an issued customer projection and a matching browser hash",async()=>{
+  const f=await pendingExecution({signature:false});
+  const download=(action="PREPARE",extra={})=>f.downloadDocumentFillerCore({...revisionOf(f),action,...extra});
+  await assert.rejects(download(),/NOT_ISSUED/);
+  f.session.profile.skId="CD5678";await f.act("APPROVE");await f.issueControlledDocumentCore(revisionOf(f));
+  const pdf=await download();
+  assert.deepEqual(f.rendered.sections,[{label:"Preference",text:"Aisle"}]);
+  const row=f.document_delivery_log[0];
+  assert.equal(row.delivery_status,"PREPARED");assert.equal(row.delivered_at,null);
+  const proof={deliveryId:pdf.deliveryId,sha256:createHash("sha256").update("bytes").digest("hex")};
+  await assert.rejects(download("RECEIVED",{...proof,sha256:"0".repeat(64)}),/EVIDENCE_INVALID/);
+  f.member._id="wrong";await assert.rejects(download("RECEIVED",proof),/BOOKING_ACCESS_DENIED/);
+  f.member._id="member-A";await download("RECEIVED",proof);
+  assert.equal(row.delivery_status,"BROWSER_RECEIVED");assert.ok(row.delivered_at);
+  await assert.rejects(download("RECEIVED",proof),/EVIDENCE_INVALID/);
+  const view=await f.getDocumentControlRecordCore(input);
+  assert.equal(view.execution.delivery[0].status,"BROWSER_RECEIVED");
+  assert.ok(!f.doc.sent_at && !f.doc.acknowledged_at);
+  await f.act("REVOKE");
+  await assert.rejects(download(),/NOT_ACCESSIBLE/);
+});
+
+test("staff PDF uses the frozen staff copy and repeats station and lifecycle checks",async()=>{
+  const f=await pendingExecution({signature:true,approval:false});
+  await assert.rejects(f.downloadControlledDocumentCore(revisionOf(f)),/NOT_ISSUED/);
+  await f.signDocumentFillerCore(f.signInput);
+  await f.issueControlledDocumentCore(revisionOf(f));
+  f.doc.live_payload.fields.form_count=999;
+  const file=await f.downloadControlledDocumentCore(revisionOf(f));
+  assert.equal(file.fileName,"internal-sample.pdf");
+  assert.equal(f.staffCopy.sections[1].text,"123456");
+  assert.match(f.staffCopy.sections[2].text,/Test Member/);
+  f.session.profile.station="XXX";f.session.permissionKeys=[];
+  await assert.rejects(f.downloadControlledDocumentCore(revisionOf(f)),/DOCUMENT_NOT_FOUND/);
 });

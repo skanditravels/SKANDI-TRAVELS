@@ -8,7 +8,7 @@ const send=(html,type,payload={})=>html.postMessage({source:PARENT,type,payload,
 $w.onReady(()=>{
   const html=$w(HTML_ID);
   html.onMessage(async event=>{
-    const m=event.data||{}; if(m.source&&m.source!==CHILD)return;
+    const m=event.data||{}; if(m.source!==CHILD)return;
     try{
       let result;
       switch(m.type){
@@ -22,6 +22,20 @@ $w.onReady(()=>{
         case "POLICY_PDF_REGENERATE_REQUEST": result=await regeneratePolicyPdf(m.payload||{}); send(html,"POLICY_SAVED",result); return;
         case "POLICY_PDF_PARSE_REQUEST": result=await parsePolicyPdfText(m.payload||{}); send(html,"POLICY_PDF_PARSED",result); return;
       }
-    }catch(error){send(html,"POLICY_ERROR",{message:error?.message||"Policy Control action failed."})}
+    }catch(error){
+      const errors={
+        POLICY_CHANGED_RELOAD:"The policy has changed. Reopen it before continuing.",
+        POLICY_PDF_VERIFICATION_FAILED:"PDF verification failed. The previous file was retained.",
+        POLICY_PDF_UPDATE_NOT_CONFIRMED:"The PDF could not be linked to this version. Reload and check its status.",
+        POLICY_CONTROL_ACCESS_REQUIRED:"Policy administration access is required.",
+        POLICY_REQUIRED_FIELDS:"Enter the document ID and policy title.",
+        POLICY_NOT_FOUND:"This policy is no longer available for the selected action.",
+        DOCUMENT_PDF_FONT_UNSUPPORTED:"A character cannot be rendered accurately. The web policy is still available.",
+        DOCUMENT_PDF_CONTENT_INVALID:"Add a policy title, identifier, version and body before generating a PDF.",
+        DOCUMENT_PDF_TOO_LARGE:"This policy exceeds the PDF size limit."
+      };
+      const code=String(error?.code||error?.message||"");
+      send(html,"POLICY_ERROR",{message:Object.hasOwn(errors,code)?errors[code]:"The policy action could not be confirmed. Reload and check the revision history."});
+    }
   });
 });

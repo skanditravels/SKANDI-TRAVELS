@@ -7,6 +7,7 @@
 //
 // No browser Supabase access, no HTTP-function bypass, no parallel registry.
 
+import { policyFileUrl } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { SITE_MAP } from "public/siteMap";
 
@@ -87,7 +88,7 @@ function publicDocument(row = {}) {
 
 const PUBLIC_META_SELECT =
   "policy_id,document_id,title,slug,scope,brand,public_type,status,category,summary," +
-  "effective_date,version,pdf_file_url,pdf_file_name,featured,active,sort_order," +
+  "effective_date,version,pdf_status,pdf_file_url,pdf_file_name,featured,active,sort_order," +
   "published_at,updated_at,deleted_at";
 
 const PUBLIC_DOCUMENT_SELECT =
@@ -337,9 +338,11 @@ export async function getPublicLegalDocumentCore(input = {}) {
   ]);
 
   const row = Array.isArray(documentRows) ? documentRows[0] : null;
-  if (!row) throw new Error("LEGAL_DOCUMENT_NOT_FOUND");
-
+  if (!row || row.scope!=="external" || row.status!=="Published" || row.active!==true || row.deleted_at) {
+    throw new Error("LEGAL_DOCUMENT_NOT_FOUND");
+  }
   const document = publicDocument(row);
+  if (row.pdf_file_url?.startsWith("supabase://")) document.pdfUrl=await policyFileUrl(row);
 
   const suggestedDocuments = (Array.isArray(suggestionRows) ? suggestionRows : [])
     .map(publicPolicy)

@@ -43,6 +43,7 @@ function render(){
        complete.textContent = "Complete";
        actions.appendChild(complete);
      }
+     if (doc.status==="WAITING_FOR_SIGNATURE") {open.textContent="Review and sign";open.className="btn primary";}
      if (doc.status==="DRAFT") open.textContent="Open draft";
      item.append(icon, info, actions);
      root.appendChild(item);

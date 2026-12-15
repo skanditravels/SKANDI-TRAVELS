@@ -1,6 +1,6 @@
 import {
   getDocumentControlBootstrap, listDocumentControlData, issueControlledDocument, createControlledDocument,
-  getDocumentControlRecord, saveDocumentDefinition, changeControlledDocument
+  downloadControlledDocument, getDocumentControlRecord, saveDocumentDefinition, changeControlledDocument
 } from "backend/SKANDI_CORE/documentControl.web";
 
 const HTML_ID = "#documentControlHtml", CHILD = "SKANDI_DOCUMENT_CONTROL", PARENT = "SKANDI_WIX_PARENT";
@@ -19,6 +19,10 @@ const errors = {
   DOCUMENT_REQUIRED_FIELDS_MISSING:"Complete the required answers and check any missing source data.",
   DOCUMENT_BOOKING_REQUIRED:"Enter an existing, unambiguous booking cart ID.",
   DOCUMENT_REASON_REQUIRED:"Enter a reason of up to 400 characters.",
+  DOCUMENT_PDF_FONT_UNSUPPORTED:"A character cannot be rendered accurately. Use the web copy.",
+  DOCUMENT_NOT_ISSUED:"There is no current issued PDF for this document.",
+  DOCUMENT_EVIDENCE_INVALID:"The sign-off record could not be verified. Return the document for review.",
+  DOCUMENT_SIGNER_REQUIRED:"A signature requires an editable customer field on a booking document.",
   DOCUMENT_SIGNATURE_REQUIRED:"A signature is still required.",
   DOCUMENT_APPROVAL_REQUIRED:"Approval is still required.",
   DOCUMENT_NOT_READY:"This document cannot be issued in its current state.",
@@ -53,6 +57,9 @@ $w.onReady(() => {
           break;
         case "DOCUMENT_CONTROL_CHANGE":
           send("DOCUMENT_CONTROL_SAVED",await changeControlledDocument(request));
+          break;
+        case "DOCUMENT_CONTROL_PDF":
+          send("DOCUMENT_CONTROL_PDF_RESULT",await downloadControlledDocument(request));
           break;
         case "DOCUMENT_CONTROL_ISSUE":
           send("DOCUMENT_CONTROL_SAVED",await issueControlledDocument(request));

@@ -1,5 +1,11 @@
 # Customer Document Center
 
+## INFO / LOG · 2026-12-15 · Document execution
+
+A document awaiting the member’s signature now offers **Review & sign**. The existing Document Filler handoff uses the booking and document identifiers. Document Filler rechecks ownership, displayed revision and answers. The center’s controller and receiver are unchanged.
+
+See [Phase 5 deployment and checks](../../docs/releases/document-execution-phase-5.md).
+
 ## INFO / LOG · 2026-12-14 · Registered page
 
 The standalone page at `/travel-info/docu-sign` (jtp4b) uses `#customerDocumentCenterHtml`, child `SKANDI_CUSTOMER_DOCUMENT_CENTER` and parent `SKANDI_WIX_PARENT`. Verify the component ID in Wix before rollout. My SKANDI passes the linked cart key. Only documents returned by the current owned-booking request can open. The original lightbox returns actions when given booking context.
