@@ -1,6 +1,7 @@
 \set ON_ERROR_STOP on
 -- Isolated PostgreSQL acceptance fixture only; never run against production.
-create role service_role nologin;
+-- Match the verified Supabase service_role; anon/authenticated do not bypass RLS.
+create role service_role nologin bypassrls;
 create role anon nologin;
 create role authenticated nologin;
 create table public.altea_bookings(id uuid primary key,booking_reference text,pnr_locator text,status text);
