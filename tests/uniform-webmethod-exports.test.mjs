@@ -8,7 +8,7 @@ const facade=read('src/backend/SKANDI_CORE/uniform.web.js');
 const employee=read('src/pages/Uniform Center.lukfc.js');
 const admin=read('src/pages/Uniform Control.yx92b.js');
 const plain=source=>source.replace(/^import\b[\s\S]*?;/gm,'').replace(/^export /gm,'');
-const methodNames=['handleUniformAction','getUniformEmployeeBootstrap','checkUniformAdminAccess','submitUniformEmployeeOrder','acknowledgeUniformPolicy'];
+const methodNames=['handleUniformAction','getUniformEmployeeBootstrap','checkUniformAdminAccess','submitUniformEmployeeOrder','acknowledgeUniformPolicy','getUniformPolicyPdf'];
 function fixture(){
   const calls=[],permissions=[],session={authorized:true,admin:true};
   const context={UNIFORM_CORE_VERSION:'test',Permissions:{SiteMember:'SiteMember'},webMethod:(permission,fn)=>{permissions.push(permission);return fn;}};
@@ -40,7 +40,7 @@ test('Wix proxy exports are direct explicit SiteMember webMethods for both Unifo
 });
 test('explicit web methods preserve existing action response contracts and restrict employee calls to fixed actions',async()=>{
   const f=fixture();
-  assert.equal(f.permissions.length,5);assert.ok(f.permissions.every(p=>p==='SiteMember'));
+  assert.equal(f.permissions.length,6);assert.ok(f.permissions.every(p=>p==='SiteMember'));
   const bootstrap=await f.methods.getUniformEmployeeBootstrap({type:'UNIFORM_ADMIN_BOOTSTRAP'});
   assert.equal(bootstrap.responseType,'UNIFORM_EMPLOYEE_BOOTSTRAP_RESULT');assert.equal(bootstrap.ok,true);
   assert.equal(f.calls[0].name,'getUniformEmployeeBootstrapCore');

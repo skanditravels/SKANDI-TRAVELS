@@ -1,5 +1,11 @@
 # Uniform Control — INFO / LOG
 
+## INFO / LOG · 2026-12-15 · Operational documents
+
+When editing regulations, supply a new version for changes to the content, title, effective date, document ID or PDF link. Earlier acknowledged versions cannot be reused. Saving checks the displayed timestamp. The active React editor is in skandi-uniform-control.html. The archived HTML reference remains historical.
+
+Keep the existing Wix component and receiver. See [Phase 6 release notes](../../docs/releases/operational-documents-phase-6.md).
+
 ## 2026-12-10 — Wix web-method proxy repair
 
 The reported live Uniform Center failures were `handleUniformAction is not a function` on employee bootstrap and the Admin Login access check. This is a frontend proxy/export failure, not a database permission error. The earlier facade used an indirect permission alias and dispatcher reference; the new facade explicitly declares each `webMethod(Permissions.SiteMember, async ...)` export, preserves the legacy dispatcher and routes employee operations through four fixed-action named methods. Admin access verification requests only the lightweight server-authorized check; navigation requires explicit authorization. Missing/invalid proxies produce a deployment diagnostic and do not grant access. No Uniform business rules, database data, permissions, HTML receivers or page bindings changed.

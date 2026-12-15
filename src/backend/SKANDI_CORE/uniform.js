@@ -6,7 +6,8 @@
 // platform assets and cross-system authorization remain in shared SKANDI_CORE services.
 // Existing Uniform tables and JSON payloads are preserved; no third data model is created.
 
-import { randomUUID } from "crypto";
+import { randomUUID, createHash } from "crypto";
+import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import {
   getStaffPortalSessionCore,
@@ -420,6 +421,7 @@ function mapPolicy(row = {}) {
     policyKey: text(row.policy_key, 120),
     title: text(row.title, 240),
     policyVersion: text(row.policy_version, 80),
+    updatedAt: text(row.updated_at, 80),
     effectiveDate: text(row.effective_date, 40),
     documentId: text(row.document_id, 120),
     pdfUrl: text(row.pdf_url, 5000),
@@ -461,11 +463,16 @@ async function writeAudit(session, eventType, input = {}) {
   }, "return=minimal");
 }
 
-async function latestPolicy() {
+async function latestPolicy(admin=false) {
   const rows = await select(TABLE.policies, {
-    select: "*", active: "eq.true", order: "created_at.desc", limit: "1"
+    select: "*", ...(admin ? {} : { active:"eq.true",or:"(effective_date.is.null,effective_date.lte."+now().slice(0,10)+")" }),
+    order: "updated_at.desc,id.asc", limit: "1"
   });
-  return mapPolicy(rows[0]);
+  const p=mapPolicy(rows[0]);
+  if (admin) return p;
+  if (!p || !p.active || !p.body || !p.policyVersion || !p.updatedAt || p.effectiveDate>now().slice(0,10)) return null;
+  const {payload,...visible}=p;
+  return visible;
 }
 
 async function orderItemsByOrder(ids = []) {
@@ -722,7 +729,7 @@ export async function getUniformAdminBootstrapCore(input = {}) {
     select(TABLE.wallets, { select: "*", order: "updated_at.desc", limit: "1000" }),
     listOrders(),
     select(TABLE.audit, { select: "*", order: "created_at.desc", limit: "500" }),
-    latestPolicy(),
+    latestPolicy(true),
     uniformEligibilityOptions(),
     select(TABLE.walletLedger, { select: "*", order: "created_at.desc", limit: "500" }),
     listAssetsCore({ search: "uniform" }).catch(() => ({ assets: [] }))
@@ -927,9 +934,22 @@ export async function saveUniformPolicyCore(input = {}) {
     payload: mergePayload(existing?.payload, policy.payload, policy),
     updated_at: now()
   };
+  if (body.pdf_url && !/^https:\/\//i.test(body.pdf_url)) throw new SkandiError("UNIFORM_POLICY_URL","Use a secure PDF link or leave it blank.");
+  if (existing) {
+    if (!policy.expectedUpdatedAt || existing.updated_at!==policy.expectedUpdatedAt)
+      throw new SkandiError("UNIFORM_POLICY_CHANGED","Reload Uniform Regulations before saving.",{publicMessage:"The regulations changed. Reload before saving."});
+    const changed=["title","body","document_id","effective_date","pdf_url"].some(k=>(body[k]||"")!==(existing[k]||""));
+    if (changed && body.policy_version===existing.policy_version)
+      throw new SkandiError("UNIFORM_POLICY_NEW_VERSION","Change the regulation version.",{publicMessage:"Use a new version when editing the regulations."});
+    if (!changed && body.policy_version===existing.policy_version && existing.active===body.active) return {ok:true,policy:mapPolicy(existing)};
+  }
+  if ((!existing || body.policy_version!==existing.policy_version) && (await select(TABLE.acknowledgements,{
+    select:"id",policy_key:qeq(key),policy_version:qeq(body.policy_version),limit:1
+  })).length) throw new SkandiError("UNIFORM_POLICY_VERSION_USED","This version has existing acknowledgements.",{publicMessage:"Use a new version. Staff have already acknowledged this one."});
   const saved = existing?.id
-    ? (await patch(TABLE.policies, { id: qeq(existing.id) }, body))[0]
+    ? (await patch(TABLE.policies, { id: qeq(existing.id),updated_at:qeq(existing.updated_at) }, body))[0]
     : (await insert(TABLE.policies, body))[0];
+  if (!saved?.id || saved.policy_version!==body.policy_version) throw new SkandiError("UNIFORM_POLICY_CHANGED","Refresh and check the current regulations.");
   await writeAudit(session, "uniform_policy_saved", { entityTable: TABLE.policies, entityId: saved?.id, message: "Uniform Regulations saved.", payload: { before: existing || null, after: saved || body } });
   return { ok: true, policy: mapPolicy(saved || body) };
 }
@@ -1117,6 +1137,7 @@ export async function getUniformEmployeeBootstrapCore() {
     categories: categoriesRaw.map(mapCategory),
     orders,
     policy,
+    policyAcknowledged:!!(await policyReceipt(policy,profile.agentUserId)),
     lastSync: now()
   };
 }
@@ -1223,37 +1244,52 @@ export async function submitUniformEmployeeOrderCore(input = {}) {
   return { ok: true, order: mapOrder(order, savedLines.map(mapOrderItem)), wallet: mapWallet(wallet) };
 }
 
+function policyFingerprint(policy) {
+  return createHash("sha256").update(JSON.stringify([policy.id,policy.policyKey,policy.policyVersion,
+    policy.title,policy.body,policy.effectiveDate,policy.documentId,policy.pdfUrl])).digest("hex");
+}
+function matchesPolicy(row,policy,agent) {
+  return !!row?.id && row.policy_id===policy.id && row.policy_version===policy.policyVersion &&
+    row.policy_key===policy.policyKey && row.agent_user_id===agent && !!row.acknowledged_at &&
+    row.payload?.digest===policyFingerprint(policy);
+}
+async function policyReceipt(policy,agent) {
+  if (!policy || !isUuid(agent)) return null;
+  const [row]=await select(TABLE.acknowledgements,{select:"id,policy_id,policy_key,policy_version,agent_user_id,acknowledged_at,payload",
+    policy_id:qeq(policy.id),policy_key:qeq(policy.policyKey),policy_version:qeq(policy.policyVersion),agent_user_id:qeq(agent),limit:1});
+  return matchesPolicy(row,policy,agent) ? row : null;
+}
+async function reviewedPolicy(input) {
+  const policy=await latestPolicy();
+  if (!policy || policy.id!==input.policyId || policy.policyVersion!==input.policyVersion || policy.updatedAt!==input.updatedAt)
+    throw new SkandiError("UNIFORM_POLICY_CHANGED","Refresh the current regulations.",{publicMessage:"Refresh Uniform Center and read the latest regulations."});
+  return policy;
+}
+export async function getUniformPolicyPdfCore(input={}) {
+  await requireUniformSession();
+  const policy=await reviewedPolicy(input);
+  const file=await renderDocumentPdf({title:policy.title,number:policy.documentId||policy.policyKey,version:policy.policyVersion,
+    date:policy.effectiveDate||policy.updatedAt,classification:"Uniform · Staff copy",sections:[{text:policy.body}]});
+  return {policyId:policy.id,updatedAt:policy.updatedAt,fileName:file.fileName,base64:file.base64};
+}
 export async function acknowledgeUniformPolicyCore(input = {}) {
-  const session = await requireUniformSession();
-  const profile = profileFromSession(session);
-  let policy = null;
-  const policyId = text(input.policyId || input.id, 80);
-  if (isUuid(policyId)) policy = (await select(TABLE.policies, { select: "*", id: qeq(policyId), limit: "1" }))[0] || null;
-  if (!policy) {
-    const mapped = await latestPolicy();
-    if (mapped?.id) policy = (await select(TABLE.policies, { select: "*", id: qeq(mapped.id), limit: "1" }))[0] || null;
-  }
-  if (!policy?.id) return { ok: true, acknowledged: false, message: "No active Uniform policy exists." };
-  const key = text(policy.policy_key, 120);
-  const version = text(input.policyVersion || input.policy_version || policy.policy_version, 80);
-  const existing = (await select(TABLE.acknowledgements, {
-    select: "*", policy_key: qeq(key), policy_version: qeq(version), agent_user_id: qeq(profile.agentUserId), limit: "1"
-  }))[0];
-  let saved = existing;
+  const session=await requireUniformSession(), profile=profileFromSession(session), agent=profile.agentUserId;
+  if (!isUuid(agent) || input.confirmed!==true) throw new SkandiError("UNIFORM_CONFIRM_REQUIRED","Confirm that you have read the regulations.");
+  const policy=await reviewedPolicy(input);
+  let saved=await policyReceipt(policy,agent);
   if (!saved) {
-    saved = (await insert(TABLE.acknowledgements, {
-      policy_id: policy.id,
-      policy_key: key,
-      policy_version: version,
-      agent_user_id: isUuid(profile.agentUserId) ? profile.agentUserId : null,
-      sk_id: profile.skId || null,
-      email: profile.email || null,
-      acknowledged_at: now(),
-      payload: mergePayload({}, input.payload, input)
-    }))[0];
+    const [row]=await insert(TABLE.acknowledgements,{
+      policy_id:policy.id,policy_key:policy.policyKey,policy_version:policy.policyVersion,
+      agent_user_id:agent,sk_id:profile.skId||null,email:profile.email||null,acknowledged_at:now(),
+      payload:{digest:policyFingerprint(policy),policyUpdatedAt:policy.updatedAt,confirmed:true}
+    });
+    if (!matchesPolicy(row,policy,agent)) throw new SkandiError("UNIFORM_ACK_UNCONFIRMED","Could not verify the receipt.");
+    saved=row;
+    await writeAudit(session,"uniform_policy_acknowledged",{entityTable:TABLE.acknowledgements,entityId:row.id,
+      message:"Uniform Regulations "+policy.policyVersion+" acknowledged.",payload:{policyId:policy.id,policyVersion:policy.policyVersion}});
   }
-  await writeAudit(session, "uniform_policy_acknowledged", { entityTable: TABLE.acknowledgements, entityId: saved?.id, message: `Uniform Regulations ${version} acknowledged.`, payload: { policyId: policy.id, policyKey: key, policyVersion: version } });
-  return { ok: true, acknowledged: true, acknowledgement: saved, policy: mapPolicy(policy) };
+  await reviewedPolicy(input);
+  return {ok:true,acknowledged:true,acknowledgedAt:saved.acknowledged_at,policy};
 }
 
 export async function getUniformRegulationsBootstrapCore() {

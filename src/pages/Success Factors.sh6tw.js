@@ -48,6 +48,7 @@ import {
   updateEmployee,
   updateRecruitingCandidateStage,
   getRecruitingFile,
+  getRecruitingPacketReview,
   verifyRecruitingDocument,
   verifyRecruitingHistory
 } from "backend/SKANDI_CORE/orgStructure.web";
@@ -500,7 +501,7 @@ async function handleMessage(type, payload) {
       careerOk("Document packet resend recorded; external email delivery is not configured.", await resendRecruitingDocumentPacket(payload));
       return;
     case "CAREERS_OPEN_DOCUMENT_EXECUTION":
-      careerUnsupported("Secure packet execution belongs to the candidate-facing Careers flow and is not opened from the internal SuccessFactors embed.");
+      send("CAREERS_PACKET_REVIEW",await getRecruitingPacketReview(payload));
       return;
     case "CAREERS_SAVE_SETTINGS":
       careerOk("Recruiting settings saved.", await saveRecruitingSettings(payload.item || payload));

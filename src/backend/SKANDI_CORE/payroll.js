@@ -6,6 +6,7 @@
 // adjustments and provider-export state. SuccessFactors may synchronize only the
 // derived employee/jurisdiction mirror needed to place an employee in Payroll.
 
+import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import { SkandiError } from "backend/SKANDI_CORE/platformErrors";
@@ -194,22 +195,60 @@ async function ownProfile(session) {
   return firstRow(await select("staff_payroll_profiles", { select: "*", agent_user_id: `eq.${agentUserId}`, limit: 1 }));
 }
 
-async function ownLines(session, profile) {
-  const agentUserId = text(session.profile?.agentUserId || session.profile?.id, 80);
-  if (!agentUserId) return [];
-  return select("staff_payroll_run_lines", {
-    select: "*",
-    agent_user_id: `eq.${agentUserId}`,
-    order: "created_at.desc",
-    limit: 100
-  });
+// Employee copies use only the session identity and the finalized run. Admin
+// workspace access never changes whose statement this operation can return.
+const payrollUuid = value => /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(String(value || ""));
+async function ownStatements(session, lineId = "") {
+  const owner = text(session.profile?.agentUserId || session.profile?.id, 80);
+  if (!payrollUuid(owner) || (lineId && !payrollUuid(lineId))) return [];
+  const lines = (await select("staff_payroll_run_lines", {
+    select: "id,payroll_run_id,staff_key,agent_user_id,sk_id,display_name,currency,hours,earnings,deductions,net_pay,status,created_at,updated_at",
+    agent_user_id: "eq." + owner, status: "eq.calculated",
+    ...(lineId ? {id:"eq."+lineId} : {}), order:"created_at.desc", limit:lineId ? 1 : 100
+  })).filter(r => r.agent_user_id===owner && r.status==="calculated" && payrollUuid(r.payroll_run_id) &&
+    (!lineId || r.id===lineId) && r.updated_at && /^[A-Z]{3}$/.test(r.currency) &&
+    [r.hours,r.earnings,r.deductions,r.net_pay].every(n=>n!=null && String(n).trim() && Number.isFinite(Number(n))));
+  const ids = [...new Set(lines.map(r=>r.payroll_run_id))];
+  const runs = new Map();
+  for (let i=0;i<ids.length;i+=30) {
+    const rows = await select("staff_payroll_runs", {
+      select:"id,run_code,period_code,status,currency,finalized_at",
+      id:"in.("+ids.slice(i,i+30).join(",")+")",status:"in.(finalized,sent,closed)",finalized_at:"not.is.null"
+    });
+    for (const run of rows) if (["finalized","sent","closed"].includes(run.status) && run.run_code &&
+      run.period_code && Number.isFinite(Date.parse(run.finalized_at))) runs.set(run.id,run);
+  }
+  return lines.flatMap(row=>{
+    const run=runs.get(row.payroll_run_id);
+    if (!run || row.currency!==run.currency) return [];
+    return [{...lineDto(row,{includeRates:false}),period:run.period_code,runCode:run.run_code,finalizedAt:run.finalized_at}];
+  }).sort((a,b)=>Date.parse(b.finalizedAt)-Date.parse(a.finalizedAt));
+}
+
+export async function downloadMyPayrollStatementCore(input={}) {
+  const session=await requirePayroll();
+  const id=text(input.lineId,80);
+  const row=payrollUuid(id) && (await ownStatements(session,id))[0];
+  if (!row || row.updatedAt!==input.updatedAt || row.finalizedAt!==input.finalizedAt) {
+    throw new SkandiError("PAYROLL_STATEMENT_UNAVAILABLE","Refresh your finalized pay statements.");
+  }
+  const amount=value=>row.currency+" "+value.toFixed(2);
+  const file=await renderDocumentPdf({title:"Pay statement",number:row.runCode,version:row.updatedAt.slice(0,10),
+    date:row.finalizedAt,classification:"Payroll · Private employee copy",sections:[
+      {label:"Employee",text:[row.displayName,row.skId].filter(Boolean).join(" · ")},
+      {label:"Pay period",text:row.period},{label:"Hours",text:String(row.hours)},
+      {label:"Earnings",text:amount(row.earnings)},{label:"Deductions",text:amount(row.deductions)},
+      {label:"Net pay",text:amount(row.netPay)},
+      {text:"This summary reflects the finalized SKANDI payroll run. Payment confirmation is separate."}
+    ]});
+  return {lineId:id,fileName:file.fileName,base64:file.base64};
 }
 
 export async function getPayrollWorkspaceCore() {
   const session = await requirePayroll({ admin: false });
   const admin = canAdminPayroll(session);
   const selfProfile = await ownProfile(session);
-  const selfLines = await ownLines(session, selfProfile);
+  const payslips = await ownStatements(session);
 
   if (!admin) {
     return {
@@ -219,7 +258,7 @@ export async function getPayrollWorkspaceCore() {
       mode: "EMPLOYEE",
       self: {
         profile: payrollProfileDto(selfProfile, { includeCompensation: false }),
-        payslips: selfLines.map((row) => lineDto(row, { includeRates: false })).filter(Boolean)
+        payslips
       },
       admin: null,
       controls: {
@@ -252,7 +291,7 @@ export async function getPayrollWorkspaceCore() {
     mode: "ADMIN",
     self: {
       profile: payrollProfileDto(selfProfile, { includeCompensation: false }),
-      payslips: selfLines.map((row) => lineDto(row, { includeRates: false })).filter(Boolean)
+      payslips
     },
     admin: {
       profiles: profiles.map((row) => payrollProfileDto(row, { includeCompensation: true })).filter(Boolean),

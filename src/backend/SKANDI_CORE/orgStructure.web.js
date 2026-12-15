@@ -45,6 +45,7 @@ import {
   updateEmployeeCore,
   updateRecruitingCandidateStageCore,
   getRecruitingFileCore,
+  getRecruitingPacketReviewCore,
   verifyRecruitingDocumentCore,
   verifyRecruitingHistoryCore
 } from "backend/SKANDI_CORE/orgStructure";
@@ -225,4 +226,5 @@ export const saveSuccessFactorsPortalState = webMethod(Permissions.SiteMember, a
 
 
 
+export const getRecruitingPacketReview = webMethod(Permissions.SiteMember, async (payload) => getRecruitingPacketReviewCore(input(payload)));
 export const getRecruitingFile = webMethod(Permissions.SiteMember, async (payload) => getRecruitingFileCore(input(payload)));

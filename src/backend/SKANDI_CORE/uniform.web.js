@@ -16,6 +16,7 @@ import {
   getUniformEmployeeBootstrapCore,
   submitUniformEmployeeOrderCore,
   acknowledgeUniformPolicyCore,
+  getUniformPolicyPdfCore,
   getUniformRegulationsBootstrapCore,
   listUniformAssetsCore,
   checkUniformAssetDuplicateCore,
@@ -35,6 +36,7 @@ const ACTIONS = Object.freeze({
   UNIFORM_EMPLOYEE_READY: action("UNIFORM_EMPLOYEE_BOOTSTRAP_RESULT", getUniformEmployeeBootstrapCore),
   UNIFORM_EMPLOYEE_BOOTSTRAP: action("UNIFORM_EMPLOYEE_BOOTSTRAP_RESULT", getUniformEmployeeBootstrapCore),
   UNIFORM_EMPLOYEE_SUBMIT_ORDER: action("UNIFORM_EMPLOYEE_ORDER_SUBMITTED", submitUniformEmployeeOrderCore, { refreshBootstrap: true }),
+  UNIFORM_EMPLOYEE_POLICY_PDF: action("UNIFORM_EMPLOYEE_POLICY_PDF_READY", getUniformPolicyPdfCore),
   UNIFORM_EMPLOYEE_ACK_POLICY: action("UNIFORM_EMPLOYEE_ACK_OK", acknowledgeUniformPolicyCore),
   UNIFORM_REGULATIONS_BOOTSTRAP: action("UNIFORM_REGULATIONS_BOOTSTRAP_RESULT", getUniformRegulationsBootstrapCore),
 
@@ -119,6 +121,10 @@ export const checkUniformAdminAccess = webMethod(Permissions.SiteMember, async (
 export const submitUniformEmployeeOrder = webMethod(Permissions.SiteMember, async (input = {}) =>
   dispatch({ type: "UNIFORM_EMPLOYEE_SUBMIT_ORDER", payload: input || {} })
 );
+export const getUniformPolicyPdf = webMethod(Permissions.SiteMember, async (input = {}) =>
+  dispatch({type:"UNIFORM_EMPLOYEE_POLICY_PDF",payload:input||{}})
+);
+
 export const acknowledgeUniformPolicy = webMethod(Permissions.SiteMember, async (input = {}) =>
   dispatch({ type: "UNIFORM_EMPLOYEE_ACK_POLICY", payload: input || {} })
 );

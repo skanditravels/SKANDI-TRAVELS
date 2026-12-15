@@ -1698,12 +1698,39 @@ export async function finalizeGeneratedReservationsAssetCore(input={}){
   const workspace=isUuid(input.bookingId)?(await getAlteaBookingWorkspaceCore({bookingId:input.bookingId})).workspace:null;
   return{ok:true,asset:finalized.asset,workspace};
 }
+// A PNR event is a staff request only. Delivery requires separate provider evidence.
 export async function requestAlteaDocumentDeliveryCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
-  const id=clean(input.bookingId,80);if(!isUuid(id))throw new Error("BOOKING_REQUIRED");
-  await history(id,"DOCUMENT_DELIVERY_REQUESTED",{documentType:upper(input.documentType,80),documentId:input.documentId||null,
-    componentId:input.componentId||null,recipient:clean(input.recipient,400)},session);
-  return{ok:true,status:"QUEUED",message:"Document delivery request recorded for the SKANDI mail/document workflow."};
+  const id=clean(input.bookingId,80), documentId=clean(input.documentId,80);
+  const invalid=()=>{throw experienceError("DOCUMENT_REQUEST_STALE","Refresh the booking and select an issued document for this service.");};
+  if (!isUuid(id)||!isUuid(documentId)||!input.updatedAt) invalid();
+  const [booking,docs,links]=await Promise.all([
+    bookingRow(id),
+    select("altea_documents",{select:"id,booking_id,document_type,document_number,status,issued_at,updated_at,payload",
+      booking_id:qeq(id),id:qeq(documentId),limit:"1"}),
+    select("altea_booking_documents",{select:"booking_id,provider_document_id,provider,status,payload",
+      booking_id:qeq(id),provider_document_id:qeq(documentId),provider:"eq.SKANDI",status:"eq.ACTIVE",limit:"2"})
+  ]);
+  const doc=docs[0],p=obj(doc?.payload),link=links[0];
+  if (booking?.id!==id || doc?.booking_id!==id || doc.id!==documentId || !doc.issued_at ||
+      !["issued","sent"].includes(doc.status) || doc.updated_at!==input.updatedAt ||
+      p.provider!=="SKANDI" || p.assetStatus!=="STORED" || !p.assetId ||
+      links.length!==1 || link.provider_document_id!==documentId || link.booking_id!==id ||
+      link.provider!=="SKANDI" || link.status!=="ACTIVE" || link.payload?.assetId!==p.assetId) invalid();
+  const componentId=clean(input.componentId,80);
+  if (doc.document_type==="voucher") {
+    if (!isUuid(componentId) || componentId!==p.componentId ||
+        !["TOUR_TICKET","TRANSFER_TICKET","SERVICE_VOUCHER"].includes(p.renderVariant) ||
+        (await componentRow(componentId))?.booking_id!==id) invalid();
+  } else if (doc.document_type!=="booking_confirmation" || p.renderVariant!=="BOOKING_CONFIRMATION" || componentId || p.componentId) invalid();
+  const recipient=experienceRecipient(booking);
+  if (recipient!==lower(input.recipient,400)) invalid();
+  const [event]=await history(id,"DOCUMENT_DELIVERY_REQUESTED",{documentId,documentType:p.renderVariant,documentNumber:doc.document_number,
+    documentUpdatedAt:doc.updated_at,assetId:p.assetId,componentId:componentId||null,recipient},session);
+  if (!event?.id || event.booking_id!==id || event.event_type!=="DOCUMENT_DELIVERY_REQUESTED" || event.payload?.documentId!==documentId)
+    throw experienceError("DOCUMENT_REQUEST_UNCONFIRMED","Check booking history before requesting delivery again.");
+  return {ok:true,status:"REQUEST_RECORDED",bookingId:id,request:historyView(event),
+    message:"Request recorded in booking history. Email delivery has not been confirmed."};
 }
 export async function updateAlteaDcsPassengerCore(input={}){
   const session=await requireReservationsAccessCore({write:true});

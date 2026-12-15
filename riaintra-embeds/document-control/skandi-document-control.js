@@ -409,6 +409,7 @@ window.addEventListener("message",e=>{
     ready=true;
     $("newBtn").disabled=!state.definitions.some(d=>d.active);
     filters();
+    if (p.openDocumentId) request("VIEW",{documentId:p.openDocumentId});
   } else if (operation==="TAB" || operation==="REFRESH") {
     if (p.tab===tab && Array.isArray(p.rows)) {state[tab]=p.rows;filters();}
   } else if (operation==="VIEW") {

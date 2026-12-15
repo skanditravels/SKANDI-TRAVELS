@@ -7,7 +7,8 @@ export const ENTERPRISE_SOURCES = Object.freeze([
   ["departments","org_departments","code.asc,id.asc","id,code,name,division,active"],
   ["bases","org_bases","code.asc","code,name,country_code,active"],
   ["policies","legal_policies","updated_at.desc,policy_id.asc","policy_id,document_id,title,scope,brand,status,category,effective_date,review_mode,review_date,owner,version,pdf_status,active,deleted_at,updated_at"],
-  ["documentInstances","document_instances","updated_at.desc,id.asc","id,document_number,document_code,booking_id,supplier_id,contract_id,status,version,requires_signature,requires_approval,issued_at,acknowledged_at,updated_at"],
+  ["documentInstances","document_instances","updated_at.desc,id.asc","id,document_number,document_code,booking_id,supplier_id,contract_id,status,version,requires_signature,requires_approval,issued_at,acknowledged_at,updated_at,live_signed:live_payload->execution->signed->>id,live_approved:live_payload->execution->approved->>id,issued_signed:issued_payload->execution->signed->>id,issued_approved:issued_payload->execution->approved->>id"],
+  ["documentApprovals","document_approvals","decided_at.desc,id.asc","id,document_id,decision,decided_at"],
   ["documentSignatures","document_signatures","signed_at.desc,id.asc","id,document_id,signed_at"],
   ["controlledDocuments","docunet_documents","updated_at.desc,id.asc","id,document_code,title,owner,document_type,category_text,publish_status,current_revision_id,deleted_at,updated_at"],
   ["uniformOrders","uniform_orders","updated_at.desc,id.asc","id,order_number,status,cash_total,cash_deduction,cash_deduction_required,payroll_deduction_status,points_total,total_points,updated_at"],
@@ -103,12 +104,29 @@ export function buildFinanceEnterprise(sources={},sourceStatus={},date=new Date(
   for(const r of rows("payrollExports"))observation("PAYROLL_EXPORT",r.id,r.provider,r.status,null,"",r.provider_reference||r.payroll_run_id,r.updated_at);
   for(const r of rows("payrollAdjustments"))observation("PAYROLL_ADJUSTMENT",r.id,r.adjustment_type,r.status,r.amount,"",r.payroll_run_id,r.updated_at);
   const definitions=new Map(rows("financeDocuments").map(r=>[text(r.code),r]));
-  const signatures=new Set(rows("documentSignatures").filter(r=>r.signed_at).map(r=>text(r.document_id)));
+  // Only the owner-selected evidence ID for this revision counts. Historical
+  // signatures and decisions can remain in the ledgers after a return to draft.
+  const signatures=new Map(rows("documentSignatures").filter(r=>r.signed_at).map(r=>[r.id,r.document_id]));
+  const approvals=new Map(rows("documentApprovals").filter(r=>r.decided_at&&r.decision==="APPROVED").map(r=>[r.id,r.document_id]));
+  function evidence(r,key,source,ledger,required) {
+    const id=r[(r.issued_at?"issued_":"live_")+key];
+    if (!required && !id) return "No current link";
+    if (!complete(source)) return "Unknown";
+    if (required) return "Pending";
+    return r.id && ledger.get(id)===r.id ? "Recorded" : "Check link";
+  }
   const agreements=rows("documentInstances").filter(r=>text(r.contract_id)||contractPattern.test(r.document_code)||contractPattern.test(definitions.get(text(r.document_code))?.document_type||"")||contractPattern.test(definitions.get(text(r.document_code))?.name||"")).map(r=>{
     const d=definitions.get(text(r.document_code));
-    const hasSignature=signatures.has(text(r.id));
-    if(r.requires_signature===true&&complete("documentSignatures")&&!hasSignature&&!terminal.has(upper(r.status)))warn("AGREEMENT_SIGNATURE_REVIEW","documentInstances",r.document_number||r.id,"Required signature evidence not found; verify in Document Control.","REVIEW","agreements");
-    return {id:r.id,number:r.document_number,code:r.document_code,title:d?.name||r.document_code,supplierId:r.supplier_id,contractId:r.contract_id,status:r.status,requiresSignature:r.requires_signature,signatureEvidence:hasSignature?"RECORDED":complete("documentSignatures")?"NOT FOUND":"UNKNOWN",requiresApproval:r.requires_approval,issuedAt:r.issued_at};
+    const signatureEvidence=evidence(r,"signed","documentSignatures",signatures,r.requires_signature);
+    const approvalEvidence=evidence(r,"approved","documentApprovals",approvals,r.requires_approval);
+    if (!terminal.has(upper(r.status))) {
+      for(const [name,state] of [["Signature",signatureEvidence],["Approval",approvalEvidence]]) {
+        if (state==="Pending" || state==="Check link") warn("AGREEMENT_"+upper(name)+"_REVIEW","documentInstances",r.document_number||r.id,
+          name+(state==="Pending"?" is pending.":" evidence could not be matched.")+" Review the current revision in Document Control.","REVIEW","agreements");
+      }
+    }
+    return {id:r.id,number:r.document_number,code:r.document_code,title:d?.name||r.document_code,supplierId:r.supplier_id,contractId:r.contract_id,status:r.status,
+      version:r.version,requiresSignature:r.requires_signature,signatureEvidence,requiresApproval:r.requires_approval,approvalEvidence,issuedAt:r.issued_at};
   });
   const policies=rows("policies").filter(r=>r.active!==false&&!r.deleted_at&&!terminal.has(upper(r.status)));
   for(const r of policies)if(r.review_date&&r.review_date<date)warn("POLICY_REVIEW_DUE","policies",r.policy_id,"Policy review date has passed: "+text(r.title),"REVIEW","agreements");

@@ -1,5 +1,11 @@
 # success-factors
 
+## INFO / LOG · 2026-12-15 · Operational documents
+
+Review packet replaces the unavailable staff execution link. Staff can review assigned document statuses and matching candidate decisions without receiving signature files or execution tokens. The Applicant Portal retains signing authority. Offer review requires HR management access. Completed packets stay closed and a resend request has no delivery guarantee.
+
+Keep the existing Wix component and receiver. See [Phase 6 release notes](../../docs/releases/operational-documents-phase-6.md).
+
 ## 2026-11-11 — Mobile workspace presentation
 
 The active source triplet adds responsive workspace, offer-editor and labeled HR record layouts, plus shortcuts to the existing My Work, Applications and My Profile routes. A delayed bootstrap now offers a retry; a subsequent valid response can still load the workspace. Identity, authorization, data ownership and message contracts are unchanged. Authenticated Wix staff verification remains required.
