@@ -1,3 +1,4 @@
+body{background:#fff;color:#122f52;color-scheme:light}
 .docs{margin:0 auto;max-width:1040px;padding:30px 5% 85px;color:#122f52;font:500 15px/1.55 Montserrat,Arial,sans-serif}
 .utility,.docitem,.docactions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .utility{margin-bottom:30px}

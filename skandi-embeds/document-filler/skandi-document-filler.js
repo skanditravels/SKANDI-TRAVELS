@@ -12,6 +12,23 @@ function notice(text,error=false) {
 function post(type,payload={}) {
   window.parent.postMessage({source:SOURCE,type:"DOCUMENT_FILLER_"+type,payload,timestamp:new Date().toISOString()},"*");
 }
+function clearDocument() {
+  revision=null;
+  signature=null;
+  download=null;
+  dirty=false;
+  resultMessage="";
+  inputs.clear();
+  $("bookingForm").hidden=true;
+  $("bookingAnswers").replaceChildren();
+  $("signing").hidden=true;
+  $("signer").value="";
+  $("consent").checked=false;
+  $("consentText").textContent="";
+  $("formStatus").textContent="My SKANDI";
+  $("formTitle").textContent="Booking form";
+  $("formNumber").textContent="";
+}
 function busy(active) {
   clearTimeout(timer);
   waiting=active;
@@ -20,8 +37,7 @@ function busy(active) {
   for (const button of document.querySelectorAll(".booking-form button")) button.disabled=active;
   if (active) timer=setTimeout(()=>{
     busy(false);
-    revision=null;
-    $("bookingForm").hidden=true;
+    clearDocument();
     notice("The request could not be confirmed. Reload to check your document.",true);
   },20000);
 }
@@ -68,8 +84,7 @@ function field(name,rule,value,editable) {
 function load(data) {
   const doc=data.instance, def=data.definition;
   if (!doc?.id || !doc.updated_at || !Number.isSafeInteger(doc.version) || !def) {
-    $("bookingForm").hidden=true;
-    revision=null;
+    clearDocument();
     notice("Document details are incomplete. Reload to try again.",true);
     return;
   }
@@ -169,7 +184,7 @@ function leave(action) {
   } else action();
 }
 $("formsBack").onclick=()=>leave(()=>post("BACK"));
-$("formsRetry").onclick=()=>leave(()=>{revision=null;request("LOAD_REQUEST");});
+$("formsRetry").onclick=()=>leave(()=>{clearDocument();request("LOAD_REQUEST");});
 window.addEventListener("message",event=>{
   if (event.source!==window.parent) return;
   let m=event.data;
@@ -181,16 +196,21 @@ window.addEventListener("message",event=>{
   if (m.type==="DOCUMENT_FILLER_LOAD") {
     if (!waiting && dirty) return;
     busy(false);
+    $("formsRetry").hidden=false;
+    $("formsBack").textContent="‹ Travel documents";
     load(p);
   } else if (m.type==="DOCUMENT_FILLER_ERROR") {
     busy(false);
     resultMessage="";
     if (!["DOCUMENT_REQUIRED_FIELDS_MISSING","DOCUMENT_FIELD_VALUE_INVALID"].includes(p.code)) {
-      revision=null;
-      $("bookingForm").hidden=true;
-      dirty=false;
+      clearDocument();
     }
-    notice(p.message || "The request failed. Reload before continuing.",true);
+    const incomplete=p.code==="DOCUMENT_CONTEXT_REQUIRED";
+    $("formsRetry").hidden=incomplete;
+    $("formsBack").textContent=incomplete&&!p.hasBooking?"‹ My trips":"‹ Travel documents";
+    notice(incomplete
+      ? (p.hasBooking?"Choose a form from your travel documents.":"Open a trip in My SKANDI and choose a booking form.")
+      : (p.message || "The request failed. Reload before continuing."),!incomplete);
   } else if (["DOCUMENT_FILLER_SIGN_RESULT","DOCUMENT_FILLER_SAVE_RESULT","DOCUMENT_FILLER_ACKNOWLEDGE_RESULT","DOCUMENT_FILLER_SUBMIT_RESULT"].includes(m.type) && p.ok) {
     // The controller reloads the newly committed version before accepting edits.
     revision=null;

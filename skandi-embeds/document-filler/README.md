@@ -1,5 +1,9 @@
 # Document Filler
 
+## INFO / LOG · 2026-12-15 · Document acceptance
+
+A direct link without a booking now offers My trips. A link with a booking but no form returns to Travel documents. Reload remains available for recoverable errors. Clearing an inaccessible form also removes its title, number, answers, signer and in-memory download. The form supplies a light background inside the common receiver. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).
+
 ## INFO / LOG · 2026-12-15 · Document execution
 
 Document Filler presents a pending signature to the booking member and requires a typed name and explicit consent to the displayed answers. Issued managed forms offer a customer-only PDF. The browser hashes the downloaded bytes for a separate receipt. Viewing, printing and acknowledging remain distinct. Keep `#documentViewerHtml` and the current receiver.

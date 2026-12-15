@@ -604,7 +604,13 @@ export async function handleOpsControlActionCore({type="",payload={}}={}){
   const session=action==="REFRESH"?await requireOpsSession():await requireOpsSession({write:true,requestReview:action==="RESOLVE_MYROSTER_REQUEST"});
   if(action==="REFRESH") return loadBootstrap(session,p);
   if(action==="ALLOCATE_TRANSPORT_DEMAND"){
-    await allocateTransportDemand(session,p);
+    const saved=await allocateTransportDemand(session,p);
+    // The allocation RPC returns the two UUIDs on both a write and an idempotent retry.
+    const confirmed=saved?.componentId===clean(p.componentId,80).toLowerCase() &&
+      saved?.serviceId===clean(p.serviceId,80).toLowerCase() &&
+      ((p.release!==true && saved.alreadyAllocated===true) ||
+       (saved.released===(p.release===true) && Number.isSafeInteger(saved.allocatedCount) && saved.allocatedCount>=0));
+    if(!confirmed)throw transportError("OPS_TRANSPORT_ALLOCATION_UNVERIFIED");
   }else if(action==="SAVE_TRANSPORT_VEHICLE"){
     await saveTransportVehicle(session,p);
   }else if(action==="SAVE_TRANSPORT_SERVICE_V2"){

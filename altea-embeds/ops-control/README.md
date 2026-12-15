@@ -1,5 +1,9 @@
 # INFO / LOG — OPS CONTROL
 
+## INFO / LOG · 2026-12-15 · Document acceptance
+
+The canonical server transport now recognizes the OPS-03 allocation table and both allocation and check-off RPCs. Allocation and release responses must identify the requested service and component. An ambiguous response asks the operator to refresh. Provider provisioning is still required. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).
+
 > Current document: `altea-embeds/ops-control/README.md`. Original reference: `HTML_REF/altea/OPS Control.md`.
 
 

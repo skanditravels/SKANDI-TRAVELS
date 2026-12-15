@@ -62,6 +62,7 @@ window.addEventListener("message", event => {
   if (message?.source !== PARENT) return;
   const payload = message.payload || {};
   if (message.type === "CUSTOMER_DOCUMENTS_LOAD") {
+    $("refreshBtn").hidden=false;
     bookingId = String(payload.bookingId || "");
     clearTimeout(timer);
     docs = Array.isArray(payload.documents) ? payload.documents : [];
@@ -71,7 +72,9 @@ window.addEventListener("message", event => {
     docs = [];
     render();
     const notice = document.createElement("div");
-    notice.className = "notice bad";
+    const missingBooking=payload.code==="BOOKING_REQUIRED";
+    $("refreshBtn").hidden=missingBooking;
+    notice.className=missingBooking?"notice":"notice bad";
     notice.textContent = String(payload.message || "Travel documents are unavailable.");
     $("documents").replaceChildren(notice);
   }

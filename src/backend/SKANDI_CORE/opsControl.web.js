@@ -38,6 +38,7 @@ function publicError(error) {
     OPS_TRANSPORT_ACTOR_REQUIRED: "Your staff identity could not be confirmed.",
     OPS_TRANSPORT_ALLOCATION_OWN_ONLY: "Select a registered SKANDI-operated coach service.",
     OPS_TRANSPORT_ALLOCATION_MANUAL_LOAD: "The service has a manual passenger count. Reconcile and set it to zero before adding the first manifest allocation.",
+    OPS_TRANSPORT_ALLOCATION_UNVERIFIED: "The service and passenger allocation could not be confirmed. Refresh the service before trying again.",
     OPS_TRANSPORT_ALLOCATION_NOT_FOUND: "This transfer is no longer allocated to the selected coach. Refresh.",
     OPS_TRANSPORT_ALLOCATION_DCS_ACTIVE: "Transfer DCS activity already exists. Reconcile operations before releasing the allocation.",
     OPS_TRANSPORT_ALLOCATION_EXISTS: "The transfer already belongs to another service. Release it first.",
