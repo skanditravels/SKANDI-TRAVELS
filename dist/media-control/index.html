@@ -3037,6 +3037,296 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   global.SKANDI_VOY_RENDERER = Object.freeze({ renderPage, renderArticle, pageText, validatePage, validateSpread, measureOverflow, templateIds });
 })(window);
 </script>
+<style>#panel-filecontrol{overflow:auto;overscroll-behavior:contain;padding:clamp(10px,2vw,28px);background:#f1f5fa;color:#132c48;font:14px/1.5 Inter,Arial,sans-serif}
+#panel-filecontrol .fc-wrap{width:100%;max-width:1000px;margin:0 auto;min-width:0;overflow-wrap:anywhere}
+#panel-filecontrol [hidden]{display:none!important}
+#panel-filecontrol p{color:#455e75;margin:6px 0 12px;font:inherit}
+#panel-filecontrol strong{font-size:19px;letter-spacing:-.02em;color:#123664}
+#panel-filecontrol :is(.fc-top,.fc-line){display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#panel-filecontrol .fc-line{justify-content:start;margin:14px 0}
+#panel-filecontrol :is(button,input,select){box-sizing:border-box;font:inherit;color:#163962;background:white;border:1px solid #bbcadb;border-radius:8px;min-height:42px;min-width:0;max-width:100%;padding:9px 13px;margin:0}
+#panel-filecontrol :is(input,select){width:100%}
+#panel-filecontrol button{cursor:pointer;font-weight:600}
+#panel-filecontrol button.fc-primary{background:#09396c;color:white;border-color:#09396c}
+#panel-filecontrol button:disabled{opacity:.6;cursor:wait}
+#panel-filecontrol button:hover:not(:disabled){border-color:#16718d;box-shadow:0 1px 5px #1139621a}
+#panel-filecontrol :focus-visible{outline:3px solid #25879c;outline-offset:2px}
+#panel-filecontrol #fc-find input{flex:2 1 220px}
+#panel-filecontrol #fc-find select{flex:1 1 150px}
+#panel-filecontrol :is(.fc-list,.fc-card,.fc-note){border:1px solid #cfdbe7;background:white;border-radius:12px;margin:12px 0;padding:clamp(12px,2vw,22px)}
+#panel-filecontrol .fc-list{padding:4px}
+#panel-filecontrol .fc-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:14px;border:0;border-radius:6px}
+#panel-filecontrol .fc-list button+button{border-top:1px solid #e3ebf2}
+#panel-filecontrol .fc-list button:hover{background:#eff7fd}
+#panel-filecontrol .fc-list small{display:block;font-size:13px;color:#51687c;font-weight:400;margin-top:3px}
+#panel-filecontrol .fc-tag{border-radius:7px;padding:5px 9px;font-weight:600;color:#084f62;background:#e2f5f7;flex:none}
+#panel-filecontrol .fc-tag[data-state=REVIEW]{background:#fff1ca;color:#775314}
+#panel-filecontrol .fc-tag:is([data-state=RESTRICTED],[data-state=ERROR]){background:#ffebeb;color:#982f32}
+#panel-filecontrol .fc-card form,#panel-filecontrol #fc-history:not(:empty){border-top:1px solid #dce6ed;padding:18px 0 6px;margin-top:16px}
+#panel-filecontrol .fc-card label{display:grid;gap:5px;font-weight:600;margin-bottom:12px}
+#panel-filecontrol .fc-card .fc-confirm{display:flex;align-items:center;gap:10px;margin-top:15px}
+#panel-filecontrol .fc-confirm input{width:20px;height:20px;min-height:20px;flex:none}
+#panel-filecontrol .fc-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#panel-filecontrol #fc-status{font-weight:600}
+#panel-filecontrol .fc-error{color:#a72930}
+@media(max-width:680px){
+ #panel-filecontrol .fc-list button{align-items:start;flex-direction:column;padding:12px}
+ #panel-filecontrol .fc-pair{display:block}
+ #panel-filecontrol :is(input,select){font-size:16px}
+ #panel-filecontrol #fc-find :is(input,select){flex-basis:100%}
+ #panel-filecontrol :is(.fc-top,.fc-line) button{flex:auto;min-height:44px}
+}
+</style>
+<script>// The existing Media Control host owns navigation. Intake data lives in this panel only.
+(()=>{
+ "use strict";
+ const origins=new Set(["https://www.skanditravels.com","https://skanditravels.com","https://skanditravels-my-site-2.editor.wix.com"]);
+ const states={UPLOADING:"Upload incomplete",QUEUED:"Queued",PROCESSING:"Checking file",AWAITING_SCAN:"Awaiting scan",REVIEW:"Needs review",FILED:"Reviewed",DUPLICATE:"Duplicate",RESTRICTED:"Restricted",ERROR:"Failed",ARCHIVED:"Archived",ROUTING:"Checking handoff",LINKED:"Linked",RELEASED:"Intake copy removed"};
+ const errors={
+  FILE_CONTROL_ACCESS_DENIED:"Your account cannot use File Control.",
+  FILE_CONTROL_NOT_CONFIGURED:"File Control is not configured. Uploads are paused.",
+  FILE_CONTROL_REQUEST_FAILED:"File Control is unavailable. Refresh to check the current status.",
+  INVALID_UPLOAD:"Choose a supported file within the size limit.",INVALID_FOLDER:"Choose a folder and check the subfolder path.",
+  INVALID_NAME:"Check the filename. Hidden files and paths are blocked.",UPLOAD_SIZE_MISMATCH:"The stored file has a different size.",
+  TECHNICAL_FILENAME_PROTECTED:"Keep the original file extension.",FILE_CHANGED_RELOAD:"The record changed. Reload the queue before continuing.",
+  FILE_NOT_AVAILABLE:"This file has not cleared all checks.",FILE_CHANGED_OR_RESTRICTED:"This action is unavailable. Reload the queue.",
+  TARGET_NOT_VERIFIED:"The destination could not be verified. Check access, record IDs and matching file content.",
+  CHECK_MEDIA_DUPLICATE:"Review the possible duplicate in Asset Library, then link the matching asset by ID.",
+  PREPARATION_FAILED:"Check destination permissions, file type and required fields. Reload before retrying.",
+  CHECK_DESTINATION:"The handoff could not be confirmed. Check the destination before linking an existing record.",
+  RELEASE_NOT_READY:"The intake copy can be removed 24 hours after upload.",RELEASE_NOT_CONFIRMED:"Removal could not be confirmed. Contact an administrator.",
+  TIMEOUT:"The request timed out. Reload to check its status.",UPLOAD_FAILED:"Upload failed. Check the queue before trying again."
+ };
+ const pending=new Map();
+ let origin="",seq=0,panel,active=false,epoch=0,busy=false,ready=false,timer,items=[],roots=[],offset=0,next=null,current=null;
+ const $=s=>panel.querySelector(s);
+ const reveal=el=>el.scrollIntoView?.({block:"nearest"});
+ const esc=v=>String(v??"").replace(/[<>&"']/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&#39;"}[c]));
+ const button=(id,label,primary=false)=>'<button type="button" data-fc="'+id+'" class="'+(primary?"fc-primary":"")+'">'+esc(label)+'</button>';
+ const option=(v,label=v)=>'<option value="'+esc(v)+'">'+esc(label)+'</option>';
+ const field=(label,name,value="",max=120,required=true)=>'<label>'+esc(label)+'<input name="'+name+'" maxlength="'+max+'" value="'+esc(value)+'" '+(required?'required':'')+'></label>';
+ const size=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.ceil(n/1024)+" KB";
+ const date=v=>new Date(v).toLocaleString();
+ function status(message="",error=false){
+  const el=$("#fc-status");el.textContent=message;el.classList.toggle("fc-error",error);
+ }
+ function request(action,input={}){
+  return new Promise((resolve,reject)=>{
+   if(!origin||!active)return reject(Error("FILE_CONTROL_ACCESS_DENIED"));
+   const requestId=++seq;
+   const wait=setTimeout(()=>{pending.delete(requestId);reject(Error("TIMEOUT"));},60000);
+   pending.set(requestId,{resolve,reject,wait});
+   parent.postMessage({source:"SKANDI_FILE_CONTROL",type:"FILE_CONTROL_ACTION",payload:{requestId,action,input}},origin);
+  });
+ }
+ window.addEventListener("message",e=>{
+  const m=e.data||{},p=m.payload||{};
+  if(!origin||e.source!==parent||e.origin!==origin||m.source!=="SKANDI_WIX_PARENT"||m.type!=="FILE_CONTROL_RESULT")return;
+  const entry=pending.get(p.requestId);
+  if(!entry)return;
+  pending.delete(p.requestId);clearTimeout(entry.wait);
+  if(p.result?.ok===true)entry.resolve(p.result);
+  else entry.reject(Error(p.result?.error||"FILE_CONTROL_REQUEST_FAILED"));
+ });
+ function reset(){
+  epoch++;active=false;busy=false;ready=false;items=[];roots=[];offset=0;next=null;current=null;
+  clearTimeout(timer);
+  for(const entry of pending.values()){clearTimeout(entry.wait);entry.reject(Error("FILE_CONTROL_ACCESS_DENIED"));}
+  pending.clear();
+  if(panel)panel.replaceChildren();
+ }
+ function lock(on){
+  busy=on;panel.setAttribute("aria-busy",String(on));
+  panel.querySelectorAll("button,input,select").forEach(el=>{el.disabled=on;});
+  $("#fc-add").disabled=on||!ready;
+ }
+ async function run(fn){
+  if(busy||!active)return;
+  const generation=epoch;
+  clearTimeout(timer);lock(true);status("Working…");
+  try{
+   const msg=await fn(generation);
+   if(generation===epoch)status(msg||"");
+  }catch(error){
+   if(generation===epoch){
+    if(error.message==="FILE_CONTROL_ACCESS_DENIED"){reset();panel.textContent=errors.FILE_CONTROL_ACCESS_DENIED;return;}
+    status(errors[error.message]||errors.FILE_CONTROL_REQUEST_FAILED,true);
+    reveal($("#fc-status"));
+   }
+  }finally{
+   if(generation===epoch){
+    lock(false);
+    if(!current&&ready&&items.some(i=>["QUEUED","PROCESSING","AWAITING_SCAN"].includes(i.state))){
+     timer=setTimeout(()=>{if(!document.hidden)run(()=>list(offset));},15000);
+    }
+   }
+  }
+ }
+ function mount(show){
+  if(!show||!origin){if(active)reset();return;}
+  if(active)return;
+  panel=document.getElementById("panel-filecontrol");if(!panel)return;
+  active=true;
+  panel.innerHTML='<div class="fc-wrap"><div class="fc-top"><div><strong>Private intake</strong><p>Only your files appear here. Review each file before sending it to another workspace.</p></div>'+
+   '<button type="button" class="fc-primary" id="fc-add" data-fc="add" disabled>Add files</button><input hidden type="file" multiple id="fc-input" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.tsv"></div>'+
+   '<p>PDF, PNG, JPEG or WebP up to 16 MB. UTF-8 text, CSV or TSV up to 256 KB. Exclude staff and customer records, credentials and source code.</p>'+
+   '<form id="fc-find" class="fc-line"><input aria-label="Search intake" placeholder="Search files, folders or brands" maxlength="120" type="search" name="query">'+
+   '<select name="state" aria-label="Status">'+option("","All statuses")+Object.entries(states).map(([v,l])=>option(v,l)).join("")+'</select>'+
+   '<button type="submit">Search</button>'+button("refresh","Refresh")+'</form>'+
+   '<div id="fc-status" role="status" aria-live="polite"></div><div id="fc-report"></div><div id="fc-result"></div></div>';
+  const root=$(".fc-wrap");
+  root.addEventListener("click",click);
+  root.addEventListener("submit",submit);
+  root.addEventListener("change",e=>{
+   if(e.target.id==="fc-input"){
+    const files=Array.from(e.target.files);e.target.value="";
+    if(files.length)run(g=>upload(files,g));
+   }else if(e.target.name==="state")run(()=>list(0));
+   else if(e.target.name==="route")run(routeFields);
+  });
+  run(()=>list(0));
+ }
+ async function list(start){
+  const form=$("#fc-find").elements;
+  const result=await request("LIST",{query:form.query.value,state:form.state.value,offset:start});
+  ready=true;items=result.items;roots=result.roots;offset=start;next=result.nextOffset;
+  queue();
+ }
+ function queue(){
+  current=null;$("#fc-find").hidden=false;$("#fc-add").hidden=false;
+  $("#fc-result").innerHTML=(items.length?'<div class="fc-list">'+items.map((i,n)=>
+   '<button type="button" data-fc="item" data-n="'+n+'"><span><b>'+esc(i.display_name)+'</b><small>'+esc(i.classification?.brand||i.classification?.category||"Unclassified")+' · '+size(i.bytes)+' · '+esc(date(i.created_at))+'</small></span>'+
+   '<span class="fc-tag" data-state="'+esc(i.state)+'">'+esc(states[i.state])+'</span></button>').join("")+'</div>':
+   '<p class="fc-note">No files match this view.</p>')+
+   '<div class="fc-line">'+(offset?button("prev","Previous"):"")+(next!=null?button("next","Next"):"")+'</div>';
+ }
+ async function upload(files,generation){
+  const report=$("#fc-report");report.replaceChildren();
+  for(const [n,f] of files.entries()){
+   if(generation!==epoch)return;
+   status("Checking "+(n+1)+" of "+files.length+" · "+f.name);
+   const line=document.createElement("div");report.append(line);
+   try{
+    if(!f.size||f.size>16777216||!/\.(pdf|jpe?g|png|webp|txt|csv|tsv)$/i.test(f.name)||(/\.(txt|csv|tsv)$/i.test(f.name)&&f.size>262144))throw Error("INVALID_UPLOAD");
+    const digest=await crypto.subtle.digest("SHA-256",await f.arrayBuffer());
+    if(generation!==epoch)return;
+    const sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    const r=await request("PREPARE",{name:f.name,bytes:f.size,sha256});
+    if(r.duplicate){line.textContent=f.name+" · Already in intake history as "+r.item.display_name+" ("+states[r.item.state]+")";continue;}
+    const u=new URL(r.signedUrl);
+    if(u.protocol!=="https:"||!/^[a-z0-9-]+\.supabase\.co$/.test(u.hostname)||!u.pathname.startsWith("/storage/v1/object/upload/sign/skandi-file-control-intake/")||!u.pathname.endsWith("/"+r.id))throw Error("UPLOAD_FAILED");
+    const result=await fetch(u,{method:"PUT",headers:{"Content-Type":"application/octet-stream","x-upsert":"false"},body:f,credentials:"omit",redirect:"error",signal:AbortSignal.timeout(90000)});
+    if(generation!==epoch)return;
+    if(!result.ok)throw Error("UPLOAD_FAILED");
+    await request("FINALIZE",{id:r.id,revision:r.revision});
+    line.textContent=f.name+" · Queued for checks";
+   }catch(error){
+    if(generation!==epoch)return;
+    line.className="fc-error";line.textContent=f.name+" · "+(errors[error.message]||errors.UPLOAD_FAILED);
+    if(error.message==="FILE_CONTROL_ACCESS_DENIED")throw error;
+   }
+  }
+  $("#fc-find").reset();await list(0);
+ }
+ function show(i){
+  current=i;$("#fc-find").hidden=true;$("#fc-add").hidden=true;$("#fc-report").replaceChildren();
+  const c=i.classification||{},review=["REVIEW","FILED"].includes(i.state),readable=review||["DUPLICATE","ARCHIVED"].includes(i.state);
+  const path=(i.state==="FILED"?i.folder_path:c.proposedFolder)||i.folder_path;
+  const [root,...sub]=path.split("/");
+  let body=button("back","‹ Back to intake")+'<div class="fc-card"><div class="fc-top"><strong>'+esc(i.display_name)+'</strong><span class="fc-tag">'+esc(states[i.state])+'</span></div>'+
+   '<p>'+esc(i.original_name)+' · '+size(i.bytes)+' · '+esc(date(i.created_at))+'</p><p>'+esc(i.folder_path)+'</p>';
+  if(i.duplicate_of)body+='<p>Matches intake record '+esc(i.duplicate_of)+'</p>';
+  if(i.error_code)body+='<p class="fc-error">'+esc(i.error_code.replaceAll("_"," "))+'</p>';
+  if(i.state==="RESTRICTED")body+='<p>Blocked by the format, sensitivity or malware checks. Contact an administrator.</p>';
+  if(["QUEUED","PROCESSING","AWAITING_SCAN"].includes(i.state))body+='<p>Access stays locked until all checks finish. Return to the queue for updates.</p>';
+  if(review)body+='<form id="fc-review"><p>Check the suggested name and location. Classification confidence is '+esc((c.confidence||"low").toLowerCase())+'. Verify usage rights separately.</p>'+
+   field("Display name","fileName",i.state==="FILED"?i.display_name:c.proposedName||i.original_name,240)+
+   '<label>Folder<select name="root">'+roots.map(v=>option(v,v.replace(/_/g," "))).join("")+'</select></label>'+
+   field("Subfolders, separated by /","sub",sub.join("/"),500,false)+'<div class="fc-pair">'+field("Brand","brand",c.brand,120,false)+field("Category","category",c.category)+'</div>'+
+   '<button class="fc-primary" type="submit">Save review</button></form>';
+  if(["FILED","ROUTING"].includes(i.state)){
+   const recover=i.state==="ROUTING";
+   const modes=[["MEDIA-EXISTING","Link an existing media asset"],["INVENTORY-EXISTING","Link assigned Inventory media"]];
+   if(!recover&&c.mimeType!=="text/tab-separated-values")modes.unshift(["MEDIA-CREATE","Save as private media"]);
+   if(c.mimeType==="application/pdf"){
+    modes.push(["DOCUNET-EXISTING","Link a DocuNet revision"]);
+    if(!recover)modes.push(["DOCUNET-CREATE","Create a DocuNet draft"]);
+   }
+   body+='<form id="fc-handoff"><strong>Handoff</strong><p>'+(recover?"Check the destination first. After five minutes you can verify an existing record.":"Only saved changes are used. Existing records must contain the same file.")+'</p>'+
+    '<label>Destination<select name="route" required>'+option("","Choose destination")+modes.filter(([v])=>!recover||v.startsWith(i.destination+"-")).map(([v,l])=>option(v,l)).join("")+'</select></label>'+
+    '<div id="fc-fields"></div></form>';
+  }
+  if(i.target_id)body+='<p>'+esc(i.destination)+' · '+esc(i.target_id)+'</p><p>'+esc(i.target_revision_id||i.canonical_asset_id||"")+'</p>';
+  body+='<div class="fc-line">'+(i.state==="UPLOADING"?button("FINALIZE","Check uploaded file"):"")+(readable?button("DOWNLOAD","Download"):"")+
+   (i.state==="FILED"||i.state==="ARCHIVED"?button("RETURN","Return to review"):"")+
+   (readable&&i.state!=="ARCHIVED"?button("ARCHIVE","Archive"):"")+button("HISTORY","History")+'</div>';
+  if(i.state==="LINKED")body+='<p>After 24 hours you can remove the intake copy. The destination will be verified again.</p>'+
+   (Date.parse(i.created_at)<Date.now()-86400000?'<form id="fc-release">'+confirmation("Permanently remove only the private intake copy.")+'<button type="submit">Remove intake copy</button></form>':"");
+  $("#fc-result").innerHTML=body+'<div id="fc-history"></div></div>';
+  if(review)$("#fc-review").elements.root.value=roots.includes(root)?root:"99_INBOX_AND_TRIAGE";
+  panel.scrollTop=0;reveal($("#fc-result").firstElementChild);
+ }
+ const confirmation=label=>'<label class="fc-confirm"><input type="checkbox" required name="confirm">'+esc(label)+'</label>';
+ async function routeFields(){
+  const route=$("#fc-handoff").elements.route.value;
+  const box=$("#fc-fields");box.replaceChildren();
+  if(!route)return;
+  let body="";
+  if(route==="DOCUNET-CREATE"){
+   const {categories}=await request("CATEGORIES");
+   body=field("Document code","documentCode","",40)+field("Revision","documentRevision","",40)+field("Title","title","",240)+field("Owner","owner")+
+    '<label>Category<select required name="category">'+option("","Choose category")+categories.map(v=>option(v)).join("")+'</select></label>';
+  }else if(route==="DOCUNET-EXISTING")body=field("Document ID","targetId")+field("Revision ID","revisionId");
+  else if(route==="INVENTORY-EXISTING")body=field("Inventory record ID","targetId")+field("Assigned media asset ID","assetId");
+  else if(route==="MEDIA-EXISTING")body=field("Media asset ID","assetId");
+  box.innerHTML=body+confirmation("I verified the content, usage rights and destination.")+'<button class="fc-primary" type="submit">Confirm handoff</button>';
+ }
+ async function change(action,input={}){
+  const {item}=await request(action,{...input,id:current.id,revision:current.revision});
+  items=items.map(i=>i.id===item.id?item:i);show(item);
+  reveal($("#fc-status"));return "Saved · "+states[item.state];
+ }
+ function submit(e){
+  e.preventDefault();
+  const form=e.target,data=Object.fromEntries(new FormData(form));
+  if(form.id==="fc-find")run(()=>list(0));
+  if(form.id==="fc-review")run(()=>change("CORRECT",{name:data.fileName,folder:data.root+(data.sub?"/"+data.sub:""),category:data.category,brand:data.brand}));
+  if(form.id==="fc-handoff"&&data.confirm){
+   const [destination,mode]=data.route.split("-");
+   run(()=>change("HANDOFF",{...data,destination,mode,confirmed:true}));
+  }
+  if(form.id==="fc-release"&&data.confirm)run(()=>change("RELEASE",{confirmed:true}));
+ }
+ function click(e){
+  const btn=e.target.closest("[data-fc]");if(!btn||busy)return;
+  const action=btn.dataset.fc;
+  if(action==="add")return $("#fc-input").click();
+  run(async()=>{
+   if(action==="item")return show(items[Number(btn.dataset.n)]);
+   if(action==="prev")return list(Math.max(0,offset-100));
+   if(action==="next")return list(next);
+   if(["back","refresh"].includes(action)){await list(offset);reveal($("#fc-find"));return;}
+   if(action==="HISTORY"){
+    const {events}=await request(action,{id:current.id});
+    $("#fc-history").innerHTML='<strong>Recent history</strong>'+events.map(r=>'<p>'+esc(date(r.created_at))+" · "+esc(r.event)+"<br>"+esc(r.name)+" · "+esc(r.folder)+'</p>').join("");
+    return;
+   }
+   if(action==="DOWNLOAD"){
+    const {url}=await request(action,{id:current.id,revision:current.revision});
+    const u=new URL(url);
+    if(u.protocol!=="https:"||!/^[a-z0-9-]+\.supabase\.co$/.test(u.hostname)||!u.pathname.startsWith("/storage/v1/object/sign/skandi-file-control-intake/"))throw Error("FILE_NOT_AVAILABLE");
+    const a=document.createElement("a");a.href=url;a.rel="noreferrer";a.download=current.display_name;a.click();return;
+   }
+   if(["FINALIZE","RETURN","ARCHIVE"].includes(action))return change(action);
+  });
+ }
+ window.SKANDIFileControl={mount,access(value,enabled){
+  if(!origins.has(value))return false;
+  if(!enabled||value!==origin)reset();
+  origin=enabled?value:"";return enabled;
+ }};
+})();
+</script>
 <script>
 (function(){
 "use strict";
@@ -3110,7 +3400,7 @@ const panels=[
   ["controlhome","Overview","HOME"],["websiteeditor","Visual Website Editor","EDIT"],["dashboard","Studio Desk","F1"],["issues","Issues","F2"],["builder","Magazine Builder","F3"],["articles","Articles","F4"],["assets","Assets / Media","F5"],
   ["research","Destination Research","F6"],["campaign","Campaigns","F7"],["quality","Quality Lab","QA"],["brandkit","Brand Kit","BK"],["printqa","Print QA","PQ"],["publicationhistory","Publication history","REV"],["distribution","Distribution","DS"],["workflow","Workflow","F8"],["categories","Categories","F9"],["banners","Banners","F10"],["travelcards","Travel Cards","F11"],["api","API Connectors","F12"],
   ["pressreleases","Company News & Public Newsroom","PR"],["presscontacts","Press Contacts","PC"],["siteplan","Website Planner","WEB"],["webcontent","Page Copy","TXT"],["webmedia","Hero / Card Media","IMG"],
-  ["presentationmatrix","Presentation Matrix","PM"],["contentaudit","Content Audit","CA"],["releasecenter","Release Center","RC"],["emailstudio","Email Template Studio","EM"]
+  ["presentationmatrix","Presentation Matrix","PM"],["contentaudit","Content Audit","CA"],["releasecenter","Release Center","RC"],["emailstudio","Email Template Studio","EM"],["filecontrol","File Control","FC"]
 ];
 const templates=[
   {id:"cover",title:"VOY Cover",sub:"Masthead, lead stories and cover image",cls:"cover"},
@@ -3319,7 +3609,7 @@ function renderAll(){
   renderNav();
   const views={controlhome:renderControlHome,dashboard:renderDashboard,issues:renderIssues,builder:renderBuilder,articles:renderArticles,assets:renderAssets,research:renderResearch,campaign:renderCampaign,quality:renderQualityLab,brandkit:renderBrandKit,printqa:renderPrintQa,publicationhistory:renderPublicationHistory,distribution:renderDistribution,workflow:renderWorkflow,categories:renderCategories,banners:renderBanners,travelcards:renderTravelCards,api:renderApi,pressreleases:renderPressReleases,presscontacts:renderPressContacts,siteplan:renderSitePlanner,webcontent:renderWebContent,webmedia:renderWebMedia,presentationmatrix:renderPresentationMatrix,contentaudit:renderContentAudit,releasecenter:renderReleaseCenter};
   Object.entries(views).forEach(([id,render])=>{if(!dirtyPanels.has(id))render()});
-  saveLocal();window.SKANDIEmailStudioHostMount?.();window.SKANDIWebsiteStudioMount?.({pages:state.catalog,assets:state.libraryAssets});
+  saveLocal();window.SKANDIFileControl?.mount(state.activePanel==="filecontrol");window.SKANDIEmailStudioHostMount?.();window.SKANDIWebsiteStudioMount?.({pages:state.catalog,assets:state.libraryAssets});
 }
 function setPanel(panel){
   if(!panels.some(p=>p[0]===panel))return;
@@ -4854,6 +5144,16 @@ document.addEventListener("keydown",event=>{
 });
 window.addEventListener("message",e=>{
   const m=e.data||{};if(e.source!==window.parent||m.source!==PARENT)return;const p=m.payload||{};
+  if(m.type==="FILE_CONTROL_ACCESS"){
+    const enabled=window.SKANDIFileControl?.access(e.origin,p.enabled===true);
+    const index=modules.findIndex(x=>x.id==="filecontrol");
+    if(enabled&&index<0)modules.splice(3,0,{id:"filecontrol",title:"File Control",icon:"⇣",panels:["filecontrol"]});
+    if(!enabled&&index>=0){
+      modules.splice(index,1);
+      if(state.activeModule==="filecontrol")setModule("overview");
+    }
+    renderNav();return;
+  }
   if(m.type==="INTERNAL_CHROME_BOOTSTRAP"){
     const profile=p.profile||{};const name=profile.name||profile.fullName||[profile.firstName,profile.lastName].filter(Boolean).join(" ")||profile.email||"SKANDI Editor";
     if($("mmUserName"))$("mmUserName").textContent=name;if($("mmUserRole"))$("mmUserRole").textContent=profile.position||profile.jobTitle||profile.role||"Editorial access";if($("mmUserInitials"))$("mmUserInitials").textContent=name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"SK";return;

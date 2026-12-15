@@ -7253,6 +7253,20 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
         return;
       }
 
+      if(data.type==="CAREERS_PACKET_REVIEW"){
+        const box=$("packetReviewDetails");
+        if(!hasRecruitingAccess() || !box || box.dataset.packet!==payload.packetId ||
+            recruitingCandidateId(selectedRecruitingCandidate()||{})!==payload.candidateId || box.dataset.revision!==payload.updatedAt)return;
+        box.innerHTML='<p>Packet status · '+escapeHtml(payload.status)+'</p>'+
+          (payload.incomplete?'<p>Some assigned documents are unavailable. Check this packet with HR.</p>':'')+
+          renderRecordTable(payload.items,[
+            ["Document",["title"]],["Document status",["status"],"status"],
+            ["Applicant decision",row=>row.decision ? row.decision.replace(/_/g," ") : "No signed decision"],
+            ["Recorded",row=>row.at?row.at.slice(0,10):"—"]
+          ],{emptyTitle:"No accessible documents",emptyMessage:"Check this packet with HR."})+
+          '<p>Applicants sign in the Applicant Portal. Document verification is a separate staff action.</p>';
+        return;
+      }
       if(data.type==="CAREERS_FILE_READY"){
         if(!hasRecruitingAccess())return;
         let url;try{url=new URL(payload.url);}catch{return;}
@@ -9894,8 +9908,9 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     function renderRecruitingDocuments(recruiting) {
       const candidate = selectedRecruitingCandidate();
       const candidateId = recruitingCandidateId(candidate || {});
-      const documents = careerRowsForCandidate(recruiting.documents, candidate);
-      const packets = careerRowsForCandidate(recruiting.documentPackets, candidate);
+      const belongs=row=>!!(row.candidate_id||row.candidateId);
+      const documents = candidate?careerRowsForCandidate(recruiting.documents, candidate).filter(belongs):[];
+      const packets = candidate?careerRowsForCandidate(recruiting.documentPackets, candidate).filter(belongs):[];
       return `
         <div class="hr-workbench-grid equal">
           <section class="hr-panel" style="box-shadow:none">
@@ -9909,9 +9924,9 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
             <div class="hr-panel-body flush">
               ${renderRecordTable(documents, [
                 ["Document", ["title", "documentType", "document_type"]],
-                ["ID", ["documentId", "id"]],
-                ["Status", ["verificationStatus", "status"], "status"],
-                ["File", record => record.fileUrl || record.file_url || record.url ? "Available" : "—"]
+                ["ID", ["document_id","documentId","id"]],
+                ["Status", ["verification_status","verificationStatus","status"], "status"],
+                ["File", record => record.hasFile ? "Available" : "—"]
               ], {
                 action: "careers-verify-document",
                 id: record => String(record.documentId || record.id || record._id || ""),
@@ -9925,14 +9940,14 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
             <div class="hr-panel-header"><div><h3>Document Packets</h3><p>${packets.length} packet${packets.length === 1 ? "" : "s"}</p></div></div>
             <div class="hr-panel-body">
               ${packets.length ? packets.map(packet => {
-                const packetId = String(packet.packetId || packet.id || packet._id || "");
+                const packetId = String(packet.id || packet.packetId || packet._id || "");
                 return `
                   <div class="hr-note" style="margin-bottom:8px">
-                    <strong>${escapeHtml(recordName(packet) || "Document packet")}</strong><br>
+                    <strong>${escapeHtml(packet.title || packet.packet_id || "Document packet")}</strong><br>
                     ${escapeHtml(displayPortalValue(packet.email))} · ${escapeHtml(displayPortalValue(packet.status))}
                     <div class="hr-action-row" style="justify-content:flex-start;margin-top:8px">
-                      <button class="secondary-button" type="button" data-action="careers-resend-packet" data-id="${escapeHtml(packetId)}">Resend</button>
-                      <button class="secondary-button" type="button" data-action="careers-open-execution" data-id="${escapeHtml(packetId)}">Secure link</button>
+                      <button class="secondary-button" type="button" data-action="careers-open-execution" data-id="${escapeHtml(packetId)}">Review packet</button>
+                      ${packet.canResend?`<button class="secondary-button" type="button" data-action="careers-resend-packet" data-id="${escapeHtml(packetId)}">Request resend</button>`:""}
                     </div>
                   </div>
                 `;
@@ -11275,12 +11290,21 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
           candidateId: id || recruitingCandidateId(candidate || {}),
           email: candidate?.email || ""
         });
-      } else if (action === "careers-resend-packet") {
-        if (!hasRecruitingAccess()) return;
-        post("CAREERS_RESEND_DOCUMENT_PACKET", { packetId: id });
-      } else if (action === "careers-open-execution") {
-        if (!hasRecruitingAccess()) return;
-        post("CAREERS_OPEN_DOCUMENT_EXECUTION", { packetId: id });
+      } else if (action === "careers-resend-packet" || action==="careers-open-execution") {
+        const candidate=selectedRecruitingCandidate();
+        if(!hasRecruitingAccess()||!candidate)return;
+        const packet=careerRowsForCandidate(portalState.hr.recruiting.documentPackets,candidate).find(p=>p.id===id);
+        if (!packet) return;
+        const request={candidateId:recruitingCandidateId(candidate),packetId:id,updatedAt:packet.updated_at};
+        if(action==="careers-resend-packet"){
+          if(packet.canResend) post("CAREERS_RESEND_DOCUMENT_PACKET",request);
+          return;
+        }
+        openDialog({id:"packet-review",title:packet.title||"Document packet",subtitle:"Recruiting · Applicant Portal",
+          body:`<div id="packetReviewDetails" data-packet="${escapeHtml(id)}" data-revision="${escapeHtml(packet.updated_at)}">Loading document status…</div>`});
+        const target=$("packetReviewDetails");
+        setTimeout(()=>{if(target && target===$("packetReviewDetails") && !target.childElementCount)target.textContent="Review unavailable. Refresh the candidate and try again."},15000);
+        post("CAREERS_OPEN_DOCUMENT_EXECUTION",request);
       } else if (action === "careers-open-job") {
         if (!hasRecruitingAccess()) return;
         hrSelectedJobId = id;

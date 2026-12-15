@@ -2139,6 +2139,7 @@
         "CAREERS_MOVE_CANDIDATE_STAGE",
         "CAREERS_OPEN_DOCUMENT_EXECUTION",
         "CAREERS_OPEN_FILE",
+        "CAREERS_PACKET_REVIEW",
         "CAREERS_PREPARE_ONBOARDING",
         "CAREERS_PUBLISH_JOB_POSTING",
         "CAREERS_READY",
@@ -2222,8 +2223,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/success-factors/success-factors.receiver.html",
       "receiverFile": "riaintra-embeds/success-factors/success-factors.receiver.html",
-      "sha256": "b11348cf4739e25be51f4dfa69af30983886523e0343175d224313bd5567abc3",
-      "bytes": 561719
+      "sha256": "cf637cc5b137c83b2d0fba11e019c5b8c6af2f369800fc5df07075508f693bbc",
+      "bytes": 563778
     },
     {
       "key": "legalInternal",
@@ -2387,8 +2388,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
       "receiverFile": "altea-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
-      "sha256": "89388279a889c7f058068d4230d926a17c8d042841889010a79c4cbb58aa5d0b",
-      "bytes": 676838
+      "sha256": "288ab45d59fc3a07bd34aaca1c26505ae83ac31a41e20e085797ce0046332f4f",
+      "bytes": 684608
     },
     {
       "key": "opsControl",
@@ -2443,8 +2444,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/ops-control/skandi-ops-control.receiver.html",
       "receiverFile": "altea-embeds/ops-control/skandi-ops-control.receiver.html",
-      "sha256": "5b858a2813bbe4d9b9b35d3490804a7ad325a46f99464646487a0efab1c18cd0",
-      "bytes": 265434
+      "sha256": "51c4c47e760ef7b9906879f15b08e78a2883a2872650ac6abb3ffe1a4a7bb315",
+      "bytes": 268724
     },
     {
       "key": "eos",
@@ -2722,6 +2723,7 @@
         "UNIFORM_EMPLOYEE_ERROR",
         "UNIFORM_EMPLOYEE_HOST_READY",
         "UNIFORM_EMPLOYEE_NAVIGATE",
+        "UNIFORM_EMPLOYEE_POLICY_PDF",
         "UNIFORM_EMPLOYEE_READY",
         "UNIFORM_EMPLOYEE_SUBMIT_ORDER",
         "UNIFORM_WEB_FACADE_MISMATCH"
@@ -2732,8 +2734,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/uniform-center/skandi-uniform-center.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-center/skandi-uniform-center.receiver.html",
-      "sha256": "88a2a14e38b2923f2df1b342c4c4e47babd4a885219d7fa8338b2964a4802de5",
-      "bytes": 203504
+      "sha256": "d717252f60dae3a0f405782d2889df5ad82fd90546532c8755912593e71d964b",
+      "bytes": 193021
     },
     {
       "key": "uniformControl",
@@ -2787,8 +2789,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
-      "sha256": "f7f9d10ea1a3d0c00b6f0fd12713cd15cd835915432dfa83e814a104323df3be",
-      "bytes": 194867
+      "sha256": "9d918b03dfc3a8a5ab86baf17eb7d07d76e3adf45c1e71b44bef465f0f5169eb",
+      "bytes": 194919
     },
     {
       "key": "alteaTimatic",
@@ -3206,6 +3208,7 @@
       "missing": [],
       "issues": [],
       "backend": [
+        "src/backend/SKANDI_CORE/fileControl.web.js",
         "src/backend/SKANDI_CORE/staffAuth.web.js",
         "src/backend/SKANDI_CORE/publicContent.web.js",
         "src/backend/SKANDI_CORE/mediaControl.web.js",
@@ -3222,6 +3225,10 @@
         "EMAIL_STUDIO_REFRESH",
         "EMAIL_STUDIO_RESULT",
         "EMAIL_STUDIO_RESULT_UNAVAILABLE",
+        "FILE_CONTROL_ACCESS",
+        "FILE_CONTROL_ACTION",
+        "FILE_CONTROL_REQUEST_FAILED",
+        "FILE_CONTROL_RESULT",
         "FINALIZE_UPLOAD",
         "GET_ACCESS_URL",
         "GET_ASSET_DETAILS",
@@ -3289,6 +3296,7 @@
         "SAVE_HOME_CARD_MANAGER",
         "SAVE_WEBSITE_DESIGN",
         "SEARCH_MEDIA_SOURCES",
+        "SKANDI_FILE_CONTROL",
         "SKANDI_INTERNAL_CHROME",
         "SKANDI_MEDIA_CONTROL",
         "SKANDI_MEDIA_EMAIL_STUDIO",
@@ -3349,8 +3357,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "db75cfe780bd41dc88e9982511f81784c66af9e2d0f9ee7f098555f8cb379445",
-      "bytes": 755583
+      "sha256": "1662bbf97ea9807816db2e6fa38504fb3a79b940d6b2c11ce881e0baac9ea0e2",
+      "bytes": 776511
     },
     {
       "key": "storeControl",
@@ -3591,8 +3599,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
       "receiverFile": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
-      "sha256": "54288139530ce5f6734a259ba351a9f6d9ade1ce5a2381ab33f39c1ca31c2321",
-      "bytes": 158667
+      "sha256": "8f5919150dbccba7b7ed5b1028c4a4d4372729be1a8a7e0d1c570759357d3933",
+      "bytes": 160203
     },
     {
       "key": "documentControl",
@@ -3651,8 +3659,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
       "receiverFile": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
-      "sha256": "f3f59a4cfa46876f9a047dc0d94574c082db72d3e27a2d08266d03c0afaf3144",
-      "bytes": 129910
+      "sha256": "7b7a0aae3df15ba003f3aadf7d1016ccee0c46170ee02fb6bee4c753e47ab2de",
+      "bytes": 129983
     },
     {
       "key": "transportCompliance",
@@ -3836,6 +3844,8 @@
         "PAYROLL_NAVIGATE",
         "PAYROLL_READY",
         "PAYROLL_REFRESH",
+        "PAYROLL_STATEMENT",
+        "PAYROLL_STATEMENT_READY",
         "PAYROLL_WORKSPACE",
         "READ_ONLY_MASTER",
         "SKANDI_WIX_PARENT",
@@ -3847,8 +3857,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/payroll/skandi-payroll.receiver.html",
       "receiverFile": "riaintra-embeds/payroll/skandi-payroll.receiver.html",
-      "sha256": "06c9366fc9ad4d1039c903edf94898220f10691b554d18789c629b5ee606513f",
-      "bytes": 129819
+      "sha256": "a257b8f5e7aaf7e709642012077195ab2b8d6f814633d2dcb74855f123537d71",
+      "bytes": 131855
     },
     {
       "key": "country",
