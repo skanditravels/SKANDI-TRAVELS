@@ -1521,6 +1521,12 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root [hidden]{display:none!important}
 @media(max-width:540px){#skandi-app-root .actions button{flex-basis:100%}#skandi-app-root .booking-form{padding-top:16px}}
 @media print{#skandi-app-root .utility,#skandi-app-root .actions,#skandi-app-root #formMessage{display:none!important}#skandi-app-root .booking-form{margin:0;padding:0}}
+
+#skandi-app-root #signing{padding:22px 18px;background:#f3f7fa;margin-top:24px;border:1px solid #c5d7e4;border-radius:12px;gap:16px}
+#skandi-app-root #signing legend{font-weight:700;color:#123e66;padding:0 6px}
+#skandi-app-root #signing .consent{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.55}
+#skandi-app-root #signing input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;margin:1px 0;accent-color:#064e91}
+@media print{#skandi-app-root #signing{display:none}}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -1878,7 +1884,14 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   <p id="formMessage" role="status" aria-live="polite"></p>
   <form id="bookingForm" hidden="">
     <fieldset id="bookingAnswers"></fieldset>
+    <fieldset id="signing" hidden="">
+      <legend>Electronic signature</legend>
+      <label>Full name<input id="signer" maxlength="150" autocomplete="name"></label>
+      <label class="consent"><input type="checkbox" id="consent"><span id="consentText"></span></label>
+      <button type="button" id="signCopy" class="primary">Sign this version</button>
+    </fieldset>
     <div class="actions">
+      <button type="button" id="downloadCopy" hidden="">Download issued PDF</button>
       <button type="submit" id="submitAnswers" class="primary">Submit for review</button>
       <button type="button" id="saveAnswers">Save draft</button>
       <button type="button" id="ackReceipt" class="primary">Confirm receipt</button>
@@ -3963,7 +3976,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 "use strict";
 const SOURCE="SKANDI_DOCUMENT_FILLER", PARENT="SKANDI_WIX_PARENT";
 const $=id=>document.getElementById(id);
-let revision, timer, waiting=false, dirty=false, resultMessage="";
+let revision, signature, download, timer, waiting=false, dirty=false, resultMessage="";
 const inputs=new Map();
 const display=v=>v===false?"No":v===true?"Yes":v==null||v===""?"—":String(v);
 function notice(text,error=false) {
@@ -3977,6 +3990,7 @@ function busy(active) {
   clearTimeout(timer);
   waiting=active;
   $("bookingAnswers").disabled=active;
+  $("signing").disabled=active;
   for (const button of document.querySelectorAll(".booking-form button")) button.disabled=active;
   if (active) timer=setTimeout(()=>{
     busy(false);
@@ -4035,6 +4049,13 @@ function load(data) {
   }
   revision={documentId:doc.id,expectedVersion:doc.version,expectedUpdatedAt:doc.updated_at};
   dirty=false;
+  signature=data.signature;
+  download=null;
+  $("signing").hidden=!signature?.digest;
+  $("signer").value="";
+  $("consent").checked=false;
+  $("consentText").textContent=signature?.consent||"";
+  $("downloadCopy").hidden=!data.canDownload;
   inputs.clear();
   $("bookingAnswers").replaceChildren();
   $("formTitle").textContent=def.name||doc.definition_name||"Booking form";
@@ -4050,7 +4071,8 @@ function load(data) {
   $("ackReceipt").hidden=!receipt;
   $("printAnswers").hidden=edit || !entries.length;
   $("bookingForm").hidden=false;
-  const hint=edit?"Complete the required fields marked * or save a draft to finish later.":
+  const hint=signature?.digest?"Review these answers before signing. You can contact SKANDI to request corrections.":
+    doc.status==="WAITING_FOR_APPROVAL"?"Your document is awaiting staff approval.":edit?"Complete the required fields marked * or save a draft to finish later.":
     !entries.length?"There are no fields to display for this version. Contact SKANDI if you expected a document.":
     receipt?"Review this copy before confirming that you received it. This records receipt only.":
     doc.status==="ACKNOWLEDGED"?"Receipt confirmed.":doc.status==="UNDER_REVIEW"?"Your answers are with our team for review.":
@@ -4073,6 +4095,43 @@ $("bookingForm").onsubmit=e=>{e.preventDefault();save(true);};
 $("saveAnswers").onclick=()=>save(false);
 $("ackReceipt").onclick=()=>{if (revision && !$("ackReceipt").hidden) request("ACKNOWLEDGE");};
 $("printAnswers").onclick=()=>window.print();
+$("signCopy").onclick=()=>{
+  if(waiting||!revision||!signature?.digest)return;
+  const name=$("signer").value.trim();
+  if (!name || !$("consent").checked) return notice("Enter your full name and confirm your intent to sign.",true);
+  busy(true);notice("Recording your signature…");
+  post("SIGN",{...revision,name,digest:signature.digest,consent:true});
+};
+$("downloadCopy").onclick=()=>{
+  if(waiting||!revision||$("downloadCopy").hidden)return;
+  download=revision;busy(true);notice("Preparing your issued PDF…");
+  post("PDF",revision);
+};
+async function receivePdf(p) {
+  const stamp=download;
+  if(!waiting || !stamp || stamp!==revision || p.documentId!==stamp.documentId || p.version!==stamp.expectedVersion)return;
+  try {
+    const bytes=Uint8Array.from(atob(p.base64),s=>s.charCodeAt(0));
+    if(String.fromCharCode(...bytes.slice(0,5))!=="%PDF-"||!p.deliveryId)throw new Error();
+    const hash=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+    if(!waiting || stamp!==revision || download!==stamp)return;
+    const sha256=Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("");
+    download={stamp,deliveryId:p.deliveryId,bytes,fileName:p.fileName};
+    post("PDF_RECEIVED",{...stamp,deliveryId:p.deliveryId,sha256});
+  } catch {
+    download=null;busy(false);notice("This PDF could not be verified. Try again.",true);
+  }
+}
+function releasePdf(p){
+  if(!waiting||!download?.stamp||download.stamp!==revision||!p.ok||p.deliveryId!==download.deliveryId||
+    p.documentId!==revision.documentId||p.version!==revision.expectedVersion)return;
+  const link=document.createElement("a");
+  const url=URL.createObjectURL(new Blob([download.bytes],{type:"application/pdf"}));
+  link.href=url;link.download=download.fileName;link.textContent="Save PDF";
+  download=null;busy(false);notice("PDF received. ");
+  $("formMessage").append(link);link.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},60000);
+}
 function leave(action) {
   if (dirty) {
     notice("You have unsaved changes. ");
@@ -4091,6 +4150,8 @@ window.addEventListener("message",event=>{
   if (typeof m==="string") {try {m=JSON.parse(m);} catch {return;}}
   if (m?.source!==PARENT) return;
   const p=m.payload||{};
+  if (m.type==="DOCUMENT_FILLER_PDF_RESULT") return receivePdf(p);
+  if (m.type==="DOCUMENT_FILLER_PDF_CONFIRMED") return releasePdf(p);
   if (m.type==="DOCUMENT_FILLER_LOAD") {
     if (!waiting && dirty) return;
     busy(false);
@@ -4104,7 +4165,7 @@ window.addEventListener("message",event=>{
       dirty=false;
     }
     notice(p.message || "The request failed. Reload before continuing.",true);
-  } else if (["DOCUMENT_FILLER_SAVE_RESULT","DOCUMENT_FILLER_ACKNOWLEDGE_RESULT","DOCUMENT_FILLER_SUBMIT_RESULT"].includes(m.type) && p.ok) {
+  } else if (["DOCUMENT_FILLER_SIGN_RESULT","DOCUMENT_FILLER_SAVE_RESULT","DOCUMENT_FILLER_ACKNOWLEDGE_RESULT","DOCUMENT_FILLER_SUBMIT_RESULT"].includes(m.type) && p.ok) {
     // The controller reloads the newly committed version before accepting edits.
     revision=null;
     dirty=false;

@@ -2140,7 +2140,7 @@ const headings = {document_number:"Document",booking_id:"Booking",station_code:"
   template_version:"Version",field_count:"Form fields",document_code:"Code",service_id:"Service",occurred_at:"Occurred"};
 const typeNames = {string:"Text",choice:"Choice",boolean:"Yes or no",integer:"Whole number",number:"Decimal",date:"Date"};
 const actions = {SAVE:"Save answers",REVIEW:"Send for review",READY:"Mark ready",RETURN:"Return to draft",
-  ISSUE:"Issue document",REVOKE:"Revoke",ARCHIVE:"Archive",CANCEL:"Cancel document"};
+  APPROVE:"Approve",REJECT:"Reject",ISSUE:"Issue document",REVOKE:"Revoke",ARCHIVE:"Archive",CANCEL:"Cancel document"};
 const state = {instances:[],definitions:[],rules:[],events:[],compliance:[]};
 const size = 25;
 let tab = "instances", visible = [], page = 0, ready = false, sequence = 0, pending, dirty = false, editor, returnTo;
@@ -2181,7 +2181,7 @@ function request(type,payload={}) {
     message(write ? "The change could not be confirmed. Refresh before retrying." :
       "No response from Document Control. Close this view and refresh the register.",true);
   },20000);
-  pending = {id:requestId,type,write,timer};
+  pending = {id:requestId,type,write,timer,stamp:type==="PDF"?payload:null};
   if (write) {
     body.setAttribute("inert","");
     body.setAttribute("aria-busy","true");
@@ -2343,6 +2343,10 @@ function definitionView(data) {
     (data.mappings.length?'<section><h3>Source fields · read only</h3>'+data.mappings.map(m=>pair(m.field_name,m.required?"Required":"Optional")).join("")+'</section>':"")+
     (data.canConfigure ? note("Changes apply to new documents. Existing drafts and issued copies keep their original fields.")+
       '<form id="templateEditor"><div id="fieldRows" class="stack"></div><button type="button" id="addField">+ Add field</button>'+
+      '<section><h3>Before issuance</h3>'+
+      '<label class="check"><input id="requireSignature" type="checkbox"'+(data.requirements?.signature?' checked':'')+'>Booking member signature</label>'+
+      '<label class="check"><input id="requireApproval" type="checkbox"'+(data.requirements?.approval?' checked':'')+'>Independent administrator approval</label>'+
+      note("Signatures require a customer field and a linked booking. Approval must come from someone other than the creator or preparer.")+'</section>'+
       '<label>Reason for this revision<textarea id="revisionReason" required maxlength="400" placeholder="Describe what changed and why"></textarea></label>'+
       '<button class="primary" id="saveTemplate">Save new version</button></form>' :
       note(d.configurable?"A document administrator can edit these fields.":"This definition is read only in Document Control.")+
@@ -2380,7 +2384,9 @@ function definitionView(data) {
   $("templateEditor").onsubmit=e=>{
     e.preventDefault();
     const fields=editor.fields.map(f=>({...f,options:f.options.map(v=>v.trim()).filter(Boolean)}));
-    request("SAVE_DEFINITION",{code:d.code,fields,reason:$("revisionReason").value.trim(),
+    const requirements={approval:$("requireApproval").checked,signature:$("requireSignature").checked};
+    if(requirements.signature && !fields.some(f=>f.audience==="customer"))return message("Add a customer field before requiring a booking signature.",true);
+    request("SAVE_DEFINITION",{code:d.code,fields,requirements,reason:$("revisionReason").value.trim(),
       expectedTemplateVersion:d.template_version,expectedUpdatedAt:d.updated_at});
   };
 }
@@ -2403,25 +2409,40 @@ function answer(field,writable) {
   }
   return "<label>"+esc(field.label)+(field.required?" *":"")+control+"</label>";
 }
+function executionPanel(data) {
+  const {signature,approval,delivery=[]}=data.execution||{};
+  const d=data.document;
+  const entries=[
+    signature?pair("Signed by",signature.name+" · Revision "+signature.revision+" · "+date(signature.at)):"",
+    approval?pair("Approved by",approval.by+" · "+date(approval.at)):"",
+    d.status==="WAITING_FOR_SIGNATURE"?note("The booking member can review and sign in Travel documents."):"",
+    d.status==="WAITING_FOR_APPROVAL"&&!data.actions.includes("APPROVE")?note("Waiting for an independent document administrator."):"",
+    ...delivery.map(row=>pair("Member portal · v"+row.version,
+      (row.status==="BROWSER_RECEIVED"?"Received by browser":"Prepared only")+" · "+date(row.at)))
+  ].filter(Boolean);
+  return entries.length?"<section><h3>Sign-off and delivery</h3>"+entries.join("")+"</section>":"";
+}
 function instanceView(data) {
   const d=data.document, allowed=data.actions;
   show(d.document_number);
-  const guarded=["RETURN","REVOKE","ARCHIVE","CANCEL"];
+  const guarded=["RETURN","REVOKE","ARCHIVE","CANCEL","APPROVE","REJECT"];
   const writable=allowed.includes("SAVE");
   const controls=allowed.map(a=>'<button type="button" data-action="'+a+'"'+(a==="ISSUE"?' data-issue="true"':"")+
-    ' class="'+(guarded.includes(a)?"danger":a==="SAVE" && allowed.length>1?"":"primary")+'">'+actions[a]+'</button>').join("");
+    ' class="'+(guarded.includes(a)&&a!=="APPROVE"?"danger":a==="SAVE" && allowed.length>1?"":"primary")+'">'+(a==="READY"&&(d.requires_approval||d.requires_signature)?"Request sign-off":actions[a])+'</button>').join("");
   body.innerHTML='<section><div class="field-head"><h3>'+esc(data.name)+'</h3>'+status(d.status)+'</div>'+
     pair("Version",d.version)+(data.template?pair("Form version",data.template):"")+pair("Booking",d.booking_id||"Unlinked")+
     pair("Station",d.station_code)+pair("Updated",date(d.updated_at))+'</section>'+
     (d.requires_signature||d.requires_approval?note("Issuance blocked pending "+[d.requires_approval?"approval":"",d.requires_signature?"signature":""].filter(Boolean).join(" and ")+".",true):"")+
+    executionPanel(data)+
     (data.missingMappings.length?note("Missing source values · "+data.missingMappings.join(", "),true):"")+
     (!data.fields.length?note("This record has no editable form. New fields apply only to new documents."):"")+
     (data.fields.some(f=>f.audience==="customer") && d.status==="DRAFT"?note("The booking customer must submit this draft before staff review."):"")+
     '<form id="answers">'+data.fields.map(f=>answer(f,writable)).join("")+
-    '<div class="buttons">'+controls+'</div><div id="reasonPanel" hidden class="stack"><label>Reason for the change<textarea id="actionReason" maxlength="400"></textarea></label>'+
+    '<div class="buttons">'+(data.canDownload?'<button type="button" id="staffPdf">Download staff PDF</button>':"")+controls+'</div><div id="reasonPanel" hidden class="stack"><label>Reason for the change<textarea id="actionReason" maxlength="400"></textarea></label>'+
     '<div class="buttons"><button type="button" class="danger" id="confirmAction"></button><button type="button" id="back">Go back</button></div></div></form>'+
     log(data.history);
   const stamp={documentId:d.id,expectedVersion:d.version,expectedUpdatedAt:d.updated_at};
+  if ($("staffPdf")) $("staffPdf").onclick=()=>request("PDF",stamp);
   $("answers").onsubmit=e=>e.preventDefault();
   $("back").onclick=()=>{$("reasonPanel").hidden=true;};
   $("answers").onclick=e=>{
@@ -2430,6 +2451,7 @@ function instanceView(data) {
     if (guarded.includes(action)) {
       $("reasonPanel").hidden=false;
       $("actionReason").focus();
+      $("confirmAction").className=action==="APPROVE"?"primary":"danger";
       $("confirmAction").textContent="Confirm · "+actions[action];
       $("confirmAction").onclick=()=>{
         const reason=$("actionReason").value.trim();
@@ -2481,8 +2503,8 @@ window.addEventListener("message",e=>{
   if (typeof m==="string") {try {m=JSON.parse(m);} catch {return;}}
   if (m?.source!==PARENT || !pending || (m.requestId!=null && m.requestId!==pending.id)) return;
   const p=m.payload || {};
-  const replies={READY:"BOOTSTRAP",TAB:"DATA",REFRESH:"DATA",VIEW:"OPEN_VIEWER",CREATE:"CREATED",ISSUE:"SAVED",CHANGE:"SAVED",SAVE_DEFINITION:"SAVED"};
-  const operation=pending.type;
+  const replies={PDF:"PDF_RESULT",READY:"BOOTSTRAP",TAB:"DATA",REFRESH:"DATA",VIEW:"OPEN_VIEWER",CREATE:"CREATED",ISSUE:"SAVED",CHANGE:"SAVED",SAVE_DEFINITION:"SAVED"};
+  const operation=pending.type,stamp=pending.stamp;
   if (m.type==="DOCUMENT_CONTROL_ERROR") {
     finish();
     message(p.message || "The action could not be confirmed.",true);
@@ -2491,6 +2513,19 @@ window.addEventListener("message",e=>{
   if (m.type!=="DOCUMENT_CONTROL_"+replies[operation]) return;
   finish();
   message();
+  if (operation==="PDF") {
+    try {
+      if (p.documentId!==stamp.documentId || p.version!==stamp.expectedVersion || !drawer.classList.contains("open"))return;
+      const bytes=Uint8Array.from(atob(p.base64),c=>c.charCodeAt(0));
+      if(String.fromCharCode(...bytes.slice(0,5))!=="%PDF-")throw new Error();
+      const link=document.createElement("a");
+      const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+      link.href=url;link.download=p.fileName;link.textContent="Save internal PDF";
+      message("Internal staff copy · ");$("drawerStatus").append(link);link.click();
+      setTimeout(()=>{URL.revokeObjectURL(url);link.remove();},60000);
+    } catch {message("The staff PDF could not be opened. Refresh and retry.",true);}
+    return;
+  }
   if (operation==="READY") {
     for (const key of Object.keys(tabs)) state[key]=Array.isArray(p[key])?p[key]:[];
     state.agent=p.agent;
