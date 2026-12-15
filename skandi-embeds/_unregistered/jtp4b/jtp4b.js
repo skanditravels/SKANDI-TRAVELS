@@ -12,11 +12,67 @@ function render(){
  const groups={"Action required":[],"Upcoming / preparing":[],"Issued documents":[],"Travel changes":[]};
  docs.forEach(d=>(groups[groupFor(d)]||groups["Upcoming / preparing"]).push(d));
  $("mAction").textContent=groups["Action required"].length;$("mReady").textContent=groups["Upcoming / preparing"].filter(d=>["READY","DRAFT"].includes(String(d.status).toUpperCase())).length;$("mIssued").textContent=groups["Issued documents"].length;$("mChanges").textContent=groups["Travel changes"].length;
- Object.entries(groups).forEach(([name,rows])=>{if(!rows.length)return;const h=document.createElement("div");h.className="sectiontitle";h.textContent=name;root.appendChild(h);rows.forEach(doc=>{const item=document.createElement("div");item.className="docitem";item.innerHTML=`<div class="docicon">${String(doc.document_code||"DOC").slice(0,3)}</div><div><h3>${doc.definition_name||doc.document_code||"Document"}</h3><p>${doc.document_number||"Preparing"} · ${friendlyStatus(doc.status)}</p></div><div class="docactions"><button class="btn secondary" data-open="${doc.id}">Open</button>${["WAITING_FOR_SIGNATURE","WAITING_FOR_DATA","REQUIRED"].includes(String(doc.status).toUpperCase())?`<button class="btn primary" data-action="${doc.id}">Complete</button>`:""}</div>`;root.appendChild(item)})});
+ Object.entries(groups).forEach(([name,rows])=>{
+   if (!rows.length) return;
+   const heading = document.createElement("div");
+   heading.className = "sectiontitle";
+   heading.textContent = name;
+   root.appendChild(heading);
+   rows.forEach(doc => {
+     const item = document.createElement("div");
+     item.className = "docitem";
+     const icon = document.createElement("div");
+     icon.className = "docicon";
+     icon.textContent = String(doc.document_code || "DOC").slice(0,3);
+     const info = document.createElement("div");
+     const title = document.createElement("h3");
+     title.textContent = doc.definition_name || doc.document_code || "Document";
+     const subtitle = document.createElement("p");
+     subtitle.textContent = (doc.document_number || "Preparing") + " · " + friendlyStatus(doc.status);
+     info.append(title, subtitle);
+     const actions = document.createElement("div");
+     actions.className = "docactions";
+     const open = document.createElement("button");
+     open.className = "btn secondary";
+     open.dataset.open = doc.id;
+     open.textContent = "Open";
+     actions.appendChild(open);
+     if (["WAITING_FOR_SIGNATURE","WAITING_FOR_DATA","REQUIRED"].includes(String(doc.status).toUpperCase())) {
+       const complete = document.createElement("button");
+       complete.className = "btn primary";
+       complete.dataset.action = doc.id;
+       complete.textContent = "Complete";
+       actions.appendChild(complete);
+     }
+     item.append(icon, info, actions);
+     root.appendChild(item);
+   });
+ });
  if(!docs.length)root.innerHTML='<div class="empty">No travel documents have been created for this booking yet.</div>';
 }
 const rootClick=e=>{const open=e.target.closest("[data-open]"),action=e.target.closest("[data-action]");if(open)post("CUSTOMER_DOCUMENT_OPEN",{documentId:open.dataset.open});if(action)post("CUSTOMER_DOCUMENT_COMPLETE",{documentId:action.dataset.action})};
 $("documents").addEventListener("click",rootClick);$("refreshBtn").addEventListener("click",()=>post("CUSTOMER_DOCUMENT_REFRESH",{bookingId}));$("closeBtn").addEventListener("click",()=>post("CUSTOMER_DOCUMENT_CLOSE"));
-window.addEventListener("message",e=>{let m=e.data;if(typeof m==="string"){try{m=JSON.parse(m)}catch{return}}if(!m||typeof m!=="object")return;if(m.source&&m.source!==PARENT)return;const p=m.payload||{};if(m.type==="CUSTOMER_DOCUMENTS_LOAD"){bookingId=String(p.bookingId||"");$("bookingBadge").textContent=bookingId||"BOOKING";docs=Array.isArray(p.documents)?p.documents:[];render()}if(m.type==="CUSTOMER_DOCUMENTS_ERROR"){document.getElementById("documents").innerHTML=`<div class="notice bad">${String(p.message||"Travel documents are unavailable.")}</div>`}});
+window.addEventListener("message", event => {
+  if (event.source !== window.parent) return;
+  let message = event.data;
+  if (typeof message === "string") {
+    try { message = JSON.parse(message); } catch { return; }
+  }
+  if (message?.source !== PARENT) return;
+  const payload = message.payload || {};
+  if (message.type === "CUSTOMER_DOCUMENTS_LOAD") {
+    bookingId = String(payload.bookingId || "");
+    $("bookingBadge").textContent = bookingId || "BOOKING";
+    docs = Array.isArray(payload.documents) ? payload.documents : [];
+    render();
+  } else if (message.type === "CUSTOMER_DOCUMENTS_ERROR") {
+    docs = [];
+    render();
+    const notice = document.createElement("div");
+    notice.className = "notice bad";
+    notice.textContent = String(payload.message || "Travel documents are unavailable.");
+    $("documents").replaceChildren(notice);
+  }
+});
 post("CUSTOMER_DOCUMENT_CENTER_READY");
 })();

@@ -11,7 +11,7 @@ const core=raw.replace(/^import\s+[^;]+;\n/gm,'').replace(/^export /gm,'');
 const id=n=>'13b7f361-f47e-4a28-93bf-'+String(n).padStart(12,'0');
 function fixture(){
   let canManage=true;const calls=[],writes=[];
-  const rows=Array.from({length:504},(_,n)=>({id:id(n),status:'ACTIVE',visibility:'PUBLIC',asset_type:'IMAGE',display_name:n===503?'Luleå winter hotel':'Unrelated '+n,original_name:'image.png',library_root:'HOTELS',library_folder:n===503?'Bodensia':'Other',tags:n===503?['collection:Scandinavia','snow']:[],width_px:1920,height_px:1080,updated_at:'2026-12-10T00:00:00Z',storage_path:'stable/'+n+'.png',public_url:'https://example.test/'+n+'.png'}));
+  const rows=Array.from({length:504},(_,n)=>({id:id(n),status:'ACTIVE',visibility:'PUBLIC',bucket:'skandi-public-assets',asset_type:'IMAGE',display_name:n===503?'Luleå winter hotel':'Unrelated '+n,original_name:'image.png',library_root:'HOTELS',library_folder:n===503?'Bodensia':'Other',tags:n===503?['collection:Scandinavia','snow']:[],width_px:1920,height_px:1080,updated_at:'2026-12-10T00:00:00Z',storage_path:'stable/'+n+'.png',public_url:'https://example.test/'+n+'.png'}));
   const context=vm.createContext({getStaffPortalSessionCore:async()=>({loggedIn:true,authorized:true,canManage,profile:{id:id(42)}}),restRequest:async req=>{
     calls.push(req);
     if(req.table==='platform_asset_usages')return [{asset_id:id(503),record_id:id(42),system:'Inventory Control',record_type:'HOTEL',usage_role:'HERO'}];

@@ -98,7 +98,7 @@ function classifyAssetType(mime,name=""){
   return"OTHER";
 }
 function publicAssetUrl(asset){
-  return clean(asset.public_url,5000);
+  return asset.visibility === "PUBLIC" && PUBLIC_BUCKETS.has(asset.bucket) ? clean(asset.public_url,5000) : "";
 }
 function normalizeAsset(row={}){
   return{
@@ -150,10 +150,45 @@ async function select(table,query={}){
   const rows=await restRequest({table,method:"GET",query,prefer:""});
   return arr(rows);
 }
-async function readAsset(id){
-  const row=(await select("platform_assets",{select:"*",id:qeq(id),limit:"1"}))[0];
-  if(!row)throw new Error("ASSET_NOT_FOUND");
+// Public metadata and private staff uploads share a table. Document stores
+// authorize their own reads (DocuNet revisions and ALTEA booking workspaces).
+// A supplied asset id, folder, usage label or manager flag cannot stand in for
+// ownership. Keep the database filter and the row check in sync.
+const PUBLIC_BUCKETS = new Set([PUBLIC_BUCKET, "aircraft-assets", "inventory-media", "uniform-assets"]);
+const LIBRARY_SYSTEMS = new Set(["MEDIA_CONTROL", "Media Control", "Inventory Control", "Platform"]);
+function libraryScope(session){
+  const clauses = ["and(visibility.eq.PUBLIC,bucket.in.(" + [...PUBLIC_BUCKETS].join(",") + "))"];
+  const owner = actorId(session);
+  if(owner && canWriteAssets(session)){
+    const systems = [...LIBRARY_SYSTEMS].map(value => '"' + value + '"').join(",");
+    clauses.push("and(visibility.eq.PRIVATE,bucket.eq." + PRIVATE_BUCKET +
+      ",created_by_agent_user_id.eq." + owner + ",source.eq.SKANDI_ASSET_LIBRARY,system.in.(" + systems + "))");
+  }
+  return {or:"(" + clauses.join(",") + ")"};
+}
+function readableAsset(row, session){
+  if(!row || row.status !== ACTIVE) return false;
+  if(row.visibility === "PUBLIC") return PUBLIC_BUCKETS.has(row.bucket);
+  const owner = actorId(session);
+  return row.visibility === "PRIVATE" && row.bucket === PRIVATE_BUCKET &&
+    row.source === "SKANDI_ASSET_LIBRARY" && LIBRARY_SYSTEMS.has(row.system) &&
+    !!owner && owner === row.created_by_agent_user_id && canWriteAssets(session);
+}
+async function readAsset(id, session){
+  if(!isUuid(id)) throw new Error("ASSET_ID_INVALID");
+  const row = (await select("platform_assets",{
+    select:"*", id:qeq(id), status:"eq.ACTIVE", ...libraryScope(session), limit:"1"
+  }))[0];
+  if(row?.id !== id || !readableAsset(row, session)) throw new Error("ASSET_NOT_FOUND");
   return row;
+}
+async function assertPrivateUsage(row){
+  // A usage can veto access, never grant it. Reject incomplete evidence too.
+  const links = await restRequest({table:"platform_asset_usages", method:"GET", prefer:"",
+    query:{select:"system,record_type",asset_id:qeq(row.id),active:"eq.true",limit:"251"}});
+  if(!Array.isArray(links) || links.length > 250 || links.some(link =>
+    link.system !== row.system || ["ALTEA_DOCUMENT","OPERATIONAL_MANIFEST"].includes(upper(link.record_type,120))
+  )) throw new Error("ASSET_NOT_FOUND");
 }
 function dedupeKey(row={}){
   if(clean(row.sha256,80))return`SHA:${lower(row.sha256,80)}`;
@@ -162,14 +197,14 @@ function dedupeKey(row={}){
   }
   return"";
 }
-async function possibleLegacyMatches({sizeBytes,mimeType,originalName}){
+async function possibleLegacyMatches(session,{sizeBytes,mimeType,originalName}){
   if(!Number(sizeBytes))return[];
   const rows=await select("platform_assets",{
-    select:"*",status:"eq.ACTIVE",size_bytes:`eq.${Number(sizeBytes)}`,limit:"80"
+    select:"*",status:"eq.ACTIVE",...libraryScope(session),size_bytes:`eq.${Number(sizeBytes)}`,limit:"80"
   });
   const mime=lower(mimeType,180),name=lower(originalName,300);
   return rows
-    .filter(r=>!r.sha256)
+    .filter(r=>readableAsset(r,session)&&!r.sha256)
     .filter(r=>!mime||lower(r.mime_type,180)===mime)
     .sort((a,b)=>{
       const an=lower(a.original_name,300)===name?1:0;
@@ -179,12 +214,17 @@ async function possibleLegacyMatches({sizeBytes,mimeType,originalName}){
     .slice(0,20)
     .map(normalizeAsset);
 }
-async function exactShaMatches(sha256){
+async function exactShaMatches(session,sha256,visibility){
   const hash=lower(sha256,80);
   if(!/^[a-f0-9]{64}$/.test(hash))return[];
-  return (await select("platform_assets",{
-    select:"*",status:"eq.ACTIVE",sha256:qeq(hash),order:"created_at.asc",limit:"50"
-  })).map(normalizeAsset);
+  const rows = (await select("platform_assets",{
+    select:"*",status:"eq.ACTIVE",...libraryScope(session),sha256:qeq(hash),order:"created_at.asc",limit:"50"
+  })).filter(row=>readableAsset(row,session));
+  // A private upload must never resolve to an existing public URL, or vice versa.
+  if(visibility && rows.length && !rows.some(row=>row.visibility===visibility)){
+    throw new Error("ASSET_VISIBILITY_MISMATCH");
+  }
+  return rows.filter(row=>!visibility||row.visibility===visibility).map(normalizeAsset);
 }
 
 // Search terms are accent-insensitive and conjunctive, across the complete
@@ -248,7 +288,7 @@ export async function listAssetsCore(input={}){
   const pageSize=Math.min(1000,Math.max(1,Math.floor(Number(input.limit)||1000)));
   const offset=Math.min(1000000,Math.max(0,Math.floor(Number(input.offset)||0)));
   const order=input.workspace===true?"id.asc":"library_root.asc,library_folder.asc,display_name.asc,id.asc";
-  const query={select:"*",status:"eq.ACTIVE",order,limit:String(pageSize),offset:String(offset)};
+  const query={select:"*",status:"eq.ACTIVE",...libraryScope(session),order,limit:String(pageSize),offset:String(offset)};
   if(clean(input.visibility))query.visibility=qeq(upper(input.visibility,20));
   if(clean(input.assetType))query.asset_type=qeq(upper(input.assetType,30));
   if(clean(input.libraryRoot))query.library_root=qeq(clean(input.libraryRoot,180));
@@ -262,7 +302,7 @@ export async function listAssetsCore(input={}){
     const found=[],seen=new Set();let complete=false;
     for(let start=0;start<50000;start+=500){
       const batch=await select("platform_assets",{...query,order:"id.asc",limit:"500",offset:String(start)});
-      let candidates=batch.map(normalizeAsset);
+      let candidates=batch.filter(row=>readableAsset(row,session)).map(normalizeAsset);
       if(input.workspace===true)candidates=await enrichInventoryAssetLinks(candidates);
       for(const asset of candidates){
         if(seen.has(asset.id))throw new Error("ASSET_SEARCH_CHANGED_RELOAD");
@@ -275,7 +315,7 @@ export async function listAssetsCore(input={}){
     found.sort((a,b)=>a.displayName.localeCompare(b.displayName,undefined,{numeric:true})||a.id.localeCompare(b.id));
     total=found.length;rows=found.slice(offset,offset+pageSize);hasMore=offset+rows.length<total;
   }else{
-    rows=(await select("platform_assets",query)).map(normalizeAsset);
+    rows=(await select("platform_assets",query)).filter(row=>readableAsset(row,session)).map(normalizeAsset);
     hasMore=rows.length===pageSize;total=rows.length;
     if(input.workspace===true)rows=await enrichInventoryAssetLinks(rows);
   }
@@ -307,16 +347,16 @@ export async function listAssetsCore(input={}){
 export async function getAssetDetailsCore(input={}){
   const session=await requireAssetAccess();
   const id=clean(input.assetId,80);if(!isUuid(id))throw new Error("ASSET_ID_INVALID");
-  const row=await readAsset(id);if(row.status!==ACTIVE)throw new Error("ASSET_NOT_ACTIVE");
+  const row=await readAsset(id,session);
   const allowed=canWriteAssets(session);
   const usages=allowed?await select("platform_asset_usages",{select:"id,system,record_type,usage_role,field_name,updated_at",asset_id:qeq(id),active:"eq.true",order:"id.asc",limit:"251"}):[];
   return{ok:true,asset:decorateAsset(normalizeAsset(row)),usageVisible:allowed,usages:usages.slice(0,250),usageTruncated:usages.length>250};
 }
 export async function checkAssetDuplicateCore(input={}){
-  await requireAssetAccess();
+  const session=await requireAssetAccess();
   const sha256=lower(input.sha256,80);
-  const exact=await exactShaMatches(sha256);
-  const possible=exact.length?[]:await possibleLegacyMatches({
+  const exact=await exactShaMatches(session,sha256);
+  const possible=exact.length?[]:await possibleLegacyMatches(session,{
     sizeBytes:Number(input.sizeBytes||0),
     mimeType:input.mimeType,
     originalName:input.originalName
@@ -341,8 +381,7 @@ function locationPatch(input){
 async function organizeAsset(input,session,location){
   const id=clean(input.assetId,80);
   if(!isUuid(id))throw new Error("ASSET_ID_INVALID");
-  const current=await readAsset(id);
-  if(upper(current.status,30)!==ACTIVE)throw new Error("ASSET_NOT_FOUND");
+  const current=await readAsset(id,session);
   if(!input.expectedUpdatedAt||String(current.updated_at||"")!==String(input.expectedUpdatedAt))throw new Error("ASSET_CHANGED_RELOAD");
   const changes={...location};
   if(input.displayName!==undefined){
@@ -366,7 +405,7 @@ async function organizeAsset(input,session,location){
     changes.tags=uniqueStrings(meta.tags).slice(0,100);
   }
   if(!Object.keys(changes).length)throw new Error("ASSET_CHANGES_REQUIRED");
-  const rows=await restRequest({table:"platform_assets",method:"PATCH",query:{id:qeq(id),updated_at:qeq(current.updated_at),status:"eq.ACTIVE"},prefer:"return=representation",body:{
+  const rows=await restRequest({table:"platform_assets",method:"PATCH",query:{id:qeq(id),updated_at:qeq(current.updated_at),status:"eq.ACTIVE",...libraryScope(session)},prefer:"return=representation",body:{
     ...changes,updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()
   }});
   if(!Array.isArray(rows)||!rows[0])throw new Error("ASSET_CHANGED_RELOAD");
@@ -404,6 +443,7 @@ export async function prepareAssetUploadCore(input={}){
   const file=obj(input.file);
   const visibility=upper(input.visibility||"PUBLIC",20);
   if(!["PUBLIC","PRIVATE"].includes(visibility))throw new Error("ASSET_VISIBILITY_INVALID");
+  if(visibility==="PRIVATE"&&!actorId(session))throw new Error("ASSET_WRITE_ACCESS_DENIED");
 
   const originalName=clean(file.name||input.originalName,300);
   const mimeType=lower(file.type||input.mimeType,180);
@@ -418,12 +458,12 @@ export async function prepareAssetUploadCore(input={}){
   if(!allowed.has(mimeType))throw new Error("ASSET_MIME_NOT_ALLOWED");
   if(sizeBytes>maxBytes)throw new Error("ASSET_FILE_TOO_LARGE");
 
-  const exact=await exactShaMatches(sha256);
+  const exact=await exactShaMatches(session,sha256,visibility);
   if(exact.length){
     return{ok:true,duplicate:true,exactDuplicates:exact,upload:null};
   }
 
-  const possible=await possibleLegacyMatches({sizeBytes,mimeType,originalName});
+  const possible=await possibleLegacyMatches(session,{sizeBytes,mimeType,originalName});
   if(possible.length&&!input.allowPossibleDuplicate){
     return{ok:true,needsReview:true,possibleLegacyDuplicates:possible,upload:null};
   }
@@ -487,11 +527,13 @@ export async function finalizeAssetUploadCore(input={}){
   const upload=(await select("platform_asset_upload_sessions",{
     select:"*",request_id:qeq(requestId),actor_agent_user_id:qeq(actorId(session)),limit:"1"
   }))[0];
-  if(!upload)throw new Error("ASSET_UPLOAD_SESSION_NOT_FOUND");
+  if(!upload || (upload.visibility==="PRIVATE" && (!actorId(session) || upload.actor_agent_user_id!==actorId(session)))){
+    throw new Error("ASSET_UPLOAD_SESSION_NOT_FOUND");
+  }
   if(upload.finalized_at)throw new Error("ASSET_UPLOAD_ALREADY_FINALIZED");
   if(new Date(upload.expires_at).getTime()<Date.now())throw new Error("ASSET_UPLOAD_SESSION_EXPIRED");
 
-  const exact=await exactShaMatches(upload.sha256);
+  const exact=await exactShaMatches(session,upload.sha256,upload.visibility);
   if(exact.length){
     return{ok:true,duplicate:true,asset:exact[0]};
   }
@@ -532,7 +574,7 @@ export async function finalizeAssetUploadCore(input={}){
     }))?.[0];
   }catch(error){
     // Database-level unique hash guard wins concurrent races.
-    const race=await exactShaMatches(upload.sha256);
+    const race=await exactShaMatches(session,upload.sha256,upload.visibility);
     if(race.length){
       await restRequest({
         table:"platform_asset_upload_sessions",method:"PATCH",query:{request_id:qeq(requestId)},
@@ -562,15 +604,15 @@ export async function finalizeAssetUploadCore(input={}){
 }
 
 export async function getAssetAccessUrlCore(input={}){
-  await requireAssetAccess();
-  const row=await readAsset(clean(input.assetId,80));
-  if(row.status!==ACTIVE)throw new Error("ASSET_NOT_ACTIVE");
+  const session=await requireAssetAccess();
+  const row=await readAsset(clean(input.assetId,80),session);
   if(row.visibility==="PUBLIC"){
     const publicUrl=row.public_url||(await storageGetPublicUrl({bucket:row.bucket,path:row.storage_path})).publicUrl;
     return{ok:true,url:publicUrl,expiresIn:null,visibility:"PUBLIC"};
   }
+  await assertPrivateUsage(row);
   const signed=await storageCreateSignedReadUrl({
-    bucket:row.bucket,path:row.storage_path,expiresIn:Number(input.expiresIn)||600,
+    bucket:row.bucket,path:row.storage_path,expiresIn:Math.max(30,Math.min(600,Number(input.expiresIn)||600)),
     download:input.download===true
   });
   return{ok:true,url:signed.signedUrl,expiresIn:signed.expiresIn,visibility:"PRIVATE"};
@@ -580,10 +622,22 @@ export async function registerAssetUsageCore(input={},sessionOverride=null){
   const session=sessionOverride||await requireAssetAccess({write:true});
   const assetId=clean(input.assetId,80);
   if(!isUuid(assetId))throw new Error("ASSET_ID_INVALID");
-  await readAsset(assetId);
-
   const system=clean(input.system,180);
   if(!system)throw new Error("ASSET_USAGE_SYSTEM_REQUIRED");
+
+  // Only the backend upload and reservation flows supply this second argument.
+  // Keep generated file registration possible without granting a library read.
+  if(sessionOverride && system==="ALTEA Reservations"){
+    const row=(await select("platform_assets",{select:"id,system,bucket,visibility,status",id:qeq(assetId),limit:"1"}))[0];
+    if(!row || row.id!==assetId || row.status!==ACTIVE || row.system!==system ||
+        row.bucket!==PRIVATE_BUCKET || row.visibility!=="PRIVATE")throw new Error("ASSET_NOT_FOUND");
+  }else{
+    const row=await readAsset(assetId,session);
+    if(row.visibility==="PRIVATE" && (system!==row.system ||
+        ["ALTEA_DOCUMENT","OPERATIONAL_MANIFEST"].includes(upper(input.recordType,120)))){
+      throw new Error("ASSET_NOT_FOUND");
+    }
+  }
 
   const recordType=clean(input.recordType,120);
   const recordId=clean(input.recordId,180);
@@ -619,9 +673,10 @@ export async function registerAssetUsageCore(input={},sessionOverride=null){
 }
 
 export async function deactivateAssetUsageCore(input={}){
-  await requireAssetAccess({write:true});
+  const session=await requireAssetAccess({write:true});
   const assetId=clean(input.assetId,80);
-  if(!isUuid(assetId))throw new Error("ASSET_ID_INVALID");
+  const row=await readAsset(assetId,session);
+  if(row.visibility==="PRIVATE")await assertPrivateUsage(row);
   const system=clean(input.system,180),recordType=clean(input.recordType,120),recordId=clean(input.recordId,180);
   const usageRole=clean(input.usageRole,120),fieldName=clean(input.fieldName,180);
   if(!system||!recordType||!recordId||!usageRole||!fieldName)throw new Error("ASSET_USAGE_IDENTITY_REQUIRED");
@@ -641,15 +696,17 @@ export async function deactivateAssetUsageCore(input={}){
 export async function archiveAssetCore(input={}){
   const session=await requireAssetAccess({write:true});
   const id=clean(input.assetId,80);
-  const asset=await readAsset(id);
+  const asset=await readAsset(id,session);
+  if(asset.visibility==="PRIVATE")await assertPrivateUsage(asset);
   const usages=await select("platform_asset_usages",{select:"id,system,record_type,record_id,usage_role",asset_id:qeq(id),active:"eq.true",limit:"250"});
   if(usages.length&&!input.force){
     return{ok:true,blocked:true,reason:"ASSET_IN_USE",asset:normalizeAsset(asset),usages};
   }
-  await restRequest({
-    table:"platform_assets",method:"PATCH",query:{id:qeq(id)},
+  const archived=await restRequest({
+    table:"platform_assets",method:"PATCH",query:{id:qeq(id),status:"eq.ACTIVE",...libraryScope(session)},
     body:{status:"ARCHIVED",updated_by_agent_user_id:actorId(session),updated_at:new Date().toISOString()},
-    prefer:"return=minimal"
+    prefer:"return=representation"
   });
+  if(!archived?.length)throw new Error("ASSET_CHANGED_RELOAD");
   return{ok:true,blocked:false,assetId:id};
 }

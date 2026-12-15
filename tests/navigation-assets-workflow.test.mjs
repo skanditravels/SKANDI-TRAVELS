@@ -87,7 +87,7 @@ test('the effective SUPER_ADMIN assignment gives application access with a minim
 test('asset organization keeps physical links intact, requires write permission and rejects stale edits',async()=>{
  let s=await read('src/backend/SKANDI_CORE/assets.js');s=s.replace(/import[\s\S]*?from\s+["'][^"']+["'];\s*/g,'').replace(/export\s+/g,'');
  const id='13b7f361-f47e-4a28-93bf-1cbcc8ce6624';let writes=[];let canWrite=true;
- const row={id,status:'ACTIVE',updated_at:'2026-01-01T00:00:00Z',library_root:'SKANDI',library_folder:'Old',display_name:'Old name',bucket:'skandi-public-assets',storage_path:'old/stable.png',public_url:'https://example.test/stable.png'};
+ const row={id,status:'ACTIVE',visibility:'PUBLIC',updated_at:'2026-01-01T00:00:00Z',library_root:'SKANDI',library_folder:'Old',display_name:'Old name',bucket:'skandi-public-assets',storage_path:'old/stable.png',public_url:'https://example.test/stable.png'};
  const ctx={getStaffPortalSessionCore:async()=>({loggedIn:true,authorized:true,canManage:canWrite,profile:{id}}),restRequest:async req=>{if(req.method==='GET')return [row];writes.push(req);return [{...row,...req.body}]},randomUUID:()=>id,console};
  vm.createContext(ctx);vm.runInContext(s+'\nthis.organize=organizeAssetCore;',ctx);
  const input={assetId:id,expectedUpdatedAt:row.updated_at,displayName:'New name',libraryRoot:'SKANDI',libraryFolder:'Photos',librarySubfolder:'Trips / Sweden'};
@@ -101,7 +101,7 @@ test('asset workspace renames legacy rows and moves matching versions without to
  source=source.replace(/^import\s+[^;]+;\n/gm,'').replace(/^export /gm,'');
  const first='13b7f361-f47e-4a28-93bf-1cbcc8ce6624',second='13b7f361-f47e-4a28-93bf-1cbcc8ce6625';
  const version='2026-01-01T00:00:00Z',writes=[];
- const rows=new Map([first,second].map(id=>[id,{id,status:'ACTIVE',updated_at:version,library_root:'SKANDI',
+ const rows=new Map([first,second].map(id=>[id,{id,status:'ACTIVE',visibility:'PUBLIC',bucket:'skandi-public-assets',updated_at:version,library_root:'SKANDI',
    library_folder:'Legacy/Photos',display_name:id,storage_path:'legacy/photo.png',public_url:'https://example.test/photo.png'}]));
  let authorizedWrites=true;
  const session={loggedIn:true,authorized:true,profile:{id:first}};
