@@ -987,7 +987,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 }
 #skandi-app-root .compliance-list{list-style:none;margin:0;padding:4px 8px 8px}
 #skandi-app-root .compliance-list li{position:relative;padding:5px 0 5px 17px;border-bottom:1px solid #e2e7eb;font-size:13px;color:#445867}
-#skandi-app-root .compliance-list li::before{content:"✓";position:absolute;left:0;color:#1d6b42;font-weight:800}
+#skandi-app-root .compliance-list li::before{content:"•";position:absolute;left:0;color:#1d6b42;font-weight:800}
 #skandi-app-root .note{
   background:#eef3f7;border:1px solid #91a3b2;border-left:4px solid #174e79;border-radius:0;
   padding:7px 9px;color:#435767;font-size:13px;line-height:1.45;margin:8px 0
@@ -1275,6 +1275,26 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 @media(max-width:850px){
  #skandi-app-root .command-strip{overflow-x:auto;scrollbar-width:thin}#skandi-app-root .command-item:nth-child(n+3){display:flex}#skandi-app-root .command-item,#skandi-app-root .side-nav .tabs button{min-height:44px;flex-shrink:0}#skandi-app-root .workspace-head{gap:8px;flex-wrap:wrap}#skandi-app-root .content{padding:12px}#skandi-app-root .panel{min-width:0}#skandi-app-root .actions .btn{min-height:44px}#skandi-app-root .field input,#skandi-app-root .field select,#skandi-app-root .field textarea{font-size:16px}
 }
+
+#skandi-app-root #panel-editor [hidden], #skandi-app-root .revision-history[hidden] { display: none; }
+#skandi-app-root #panel-editor input:read-only, #skandi-app-root #panel-editor select:disabled { color: #465d71; background: #f2f6fa; }
+#skandi-app-root #panel-storage .card-body { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+#skandi-app-root #panel-storage .card-body > :is(p, .note) { grid-column: 1/-1; margin: 0; }
+#skandi-app-root #storageTable .row, #skandi-app-root #docTable .row { grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 12px; }
+#skandi-app-root :is(#storageTable, #docTable) .row > .actions { flex-wrap: wrap; }
+#skandi-app-root :is(#storageTable, #docTable) .row > div, #skandi-app-root #uploadEngineStatus { overflow-wrap: anywhere; min-width: 0; }
+#skandi-app-root .revision-history { grid-column: 1/-1; padding: 0 12px; background: #f2f6fa; color: #264b68; }
+#skandi-app-root .revision-item { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 0; }
+#skandi-app-root .revision-item + .revision-item { border-top: 1px solid #c8d5df; }
+@media(max-width: 850px) {
+  #skandi-app-root #panel-storage .card-body, #skandi-app-root #storageTable .row, #skandi-app-root #docTable .row { grid-template-columns: minmax(0, 1fr); }
+  #skandi-app-root :is(#storageTable, #docTable) .row .actions .btn { min-height: 42px; font-size: 13px; padding: 8px 12px; }
+}
+
+#skandi-app-root #panel-documents .register-head { grid-template-columns: minmax(0,1fr) 45%; }
+#skandi-app-root #pdfEngine.no-upload { min-height: 0; align-self: start; grid-template-rows: auto auto; }
+#skandi-app-root #pdfEngine.no-upload .upload-engine-head span, #skandi-app-root #pdfEngine.no-upload .upload-engine-foot span + span { display: none; }
+#skandi-app-root #pdfEngine.no-upload .upload-engine-foot { padding: 14px; }
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -1701,10 +1721,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
             </div>
           </div>
           <div class="register-head" aria-hidden="true">
-            <span>Document identity / description</span>
-            <span>Category</span>
-            <span>Revision</span>
-            <span>Status</span>
+            <span>Document and distribution</span>
             <span>Publisher actions</span>
           </div>
           <div id="docTable" class="table"></div>
@@ -1721,9 +1738,9 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
             </div>
             <div class="card-body">
               <div class="ingestion-layout">
-                <div class="upload-engine">
+                <div id="pdfEngine" class="upload-engine">
                   <div class="upload-engine-head">
-                    <b>PDF ingestion engine</b>
+                    <b id="pdfHeading">PDF upload</b>
                     <span>ACCEPTED: APPLICATION/PDF · SINGLE FILE</span>
                   </div>
                   <div class="upload-target" id="pdfDropzone" tabindex="0" role="button" aria-label="Select or drop a PDF file">
@@ -1737,20 +1754,20 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
                   </div>
                   <div class="upload-engine-foot">
                     <span id="uploadEngineStatus">PDF validation occurs before the Supabase upload request.</span>
-                    <span>One PDF per publication action.</span>
+                    <span>One PDF per revision.</span>
                   </div>
                 </div>
                 <aside class="compliance-box">
-                  <h3>Pre-publication control check</h3>
+                  <h3>Before publication</h3>
                   <ul class="compliance-list">
-                    <li>Source file is an approved PDF.</li>
-                    <li>Document code matches the controlled register.</li>
-                    <li>Revision identifier is unique and verified.</li>
-                    <li>Effective date and audience are confirmed.</li>
-                    <li>Critical and acknowledgement flags are reviewed.</li>
+                    <li>Confirm the approved PDF source.</li>
+                    <li>Check the document code.</li>
+                    <li>Verify the revision identifier.</li>
+                    <li>Confirm the effective date and audience.</li>
+                    <li>Review critical and acknowledgement settings.</li>
                   </ul>
                   <div class="note">
-                    The HTML file input <strong>#docControlUploadButton</strong> is the upload control. Secure Supabase upload authorization is requested automatically before the selected PDF is transferred.
+                    Save the PDF as a draft. Review its contents and distribution in the document register before publishing.
                   </div>
                 </aside>
               </div>
@@ -1765,8 +1782,8 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
                     <div class="field"><label>Document owner</label><input id="owner" value="SKANDI Travels" placeholder="SKANDI Travels"></div>
                     <div class="field"><label>Revision</label><input id="revision" placeholder="14"></div>
                     <div class="field"><label>Effective date</label><input id="effectiveDate" type="date"></div>
-                    <div class="field"><label>Publication status</label><select id="publishStatus"><option>PUBLISHED</option><option>DRAFT</option></select></div>
-                    <div class="field"><label>Viewer page count</label><input id="pageCount" type="number" min="1" value="1"></div>
+                    <div class="field"><label>Publication status</label><select id="publishStatus" disabled=""><option>DRAFT</option><option>PUBLISHED</option><option>ARCHIVED</option></select></div>
+                    <div class="field"><label>Verified pages</label><input id="pageCount" type="number" readonly="" placeholder="Checked on save"></div>
                   </div>
                 </div>
               </div>
@@ -1777,7 +1794,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
                   <div class="grid">
                     <div class="field"><label>Document type</label><select id="documentType"><option>Manual</option><option>Procedure</option><option>Notice</option><option>Training</option><option>Form</option><option>Checklist</option><option>Policy</option></select></div>
                     <div class="field"><label>Category</label><select id="category"></select></div>
-                    <div class="field"><label>Service applicability</label><select id="services" multiple=""><option value="ALL">All Services</option><option value="DESTINATION">Destination Services</option><option value="TRANSFERS">Transfers</option><option value="TOURS">Tours &amp; Activities</option><option value="PACKAGES">Travel Packages</option></select><div class="field-hint">Select one or more. Use All Services only for company-wide documents.</div></div>
+                    <div class="field"><label>Service applicability</label><select id="services" multiple=""><option value="ALL">All Services</option><option value="DESTINATION">Destination Services</option><option value="TRANSFERS">Transfers</option><option value="TOURS">Tours &amp; Activities</option><option value="PACKAGES">Travel Packages</option></select><div class="field-hint">A specific service requires an explicit staff service assignment. Use All Services to distribute by department and base.</div></div>
                     <div class="field"><label>Operating markets</label><select id="markets" multiple=""><option value="ALL">All Markets</option>
 <optgroup label="Headquarters &amp; Admin">
 <option value="NYCXEC">NYCXEC · New York City Global HQ</option>
@@ -1834,8 +1851,8 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <option value="HKTGOP">HKTGOP · Phuket</option>
 <option value="KBVGOP">KBVGOP · Krabi</option>
 <option value="USMGOP">USMGOP · Koh Samui</option>
-</optgroup></select><div class="field-hint">Matches the market codes used by the staff viewer.</div></div>
-                    <div class="field"><label>Staff audiences</label><select id="audiences" multiple=""><option value="ALL">All Teams</option><option value="OPERATIONS">Operations</option><option value="DESTINATION_STAFF">Destination Staff</option><option value="CUSTOMER_CARE">Customer Care</option><option value="PARTNER_MANAGEMENT">Partner Management</option></select><div class="field-hint">Controls staff assignment and viewer applicability.</div></div>
+</optgroup></select><div class="field-hint">Matches the employee’s assigned base.</div></div>
+                    <div class="field"><label>Staff audiences</label><select id="audiences" multiple=""><option value="ALL">All Teams</option><option value="OPERATIONS">Operations</option><option value="DESTINATION_STAFF">Destination Staff</option><option value="CUSTOMER_CARE">Customer Care</option><option value="PARTNER_MANAGEMENT">Partner Management</option></select><div class="field-hint">Matches the employee’s assigned department.</div></div>
                     <div class="field"><label>Requires acknowledgement</label><select id="requiresAcknowledgement"><option value="false">No</option><option value="true">Yes</option></select></div>
                     <div class="field"><label>Critical document</label><select id="isCritical"><option value="false">No</option><option value="true">Yes</option></select></div>
                     <div class="field wide"><label>Tags</label><input id="tags" placeholder="destination services, transfers, guest care"></div>
@@ -1875,7 +1892,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <div class="editor-actions">
                 <button class="btn secondary" id="clearDocBtn">Clear form</button>
                 <button class="btn secondary" id="saveMetaBtn">Save metadata only</button>
-                <button class="btn" id="saveDocBtn">Upload PDF and publish record</button>
+                <button class="btn" id="saveDocBtn">Upload PDF as draft</button>
               </div>
             </div>
           </div>
@@ -1887,8 +1904,11 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
               <div class="actions"><button class="btn secondary" id="storageRefreshBtn">Refresh bucket files</button></div>
             </div>
             <div class="card-body">
-              <div class="field"><label>Filter by file name or path</label><input id="storageQuery" placeholder="Search PDF files in the private bucket"></div>
-              <p>Registration creates a DRAFT record. Relocation updates DocuNet revision paths. Linked legal/operational files are protected; only unreferenced files can be permanently removed.</p>
+              <div class="field"><label>Filter by file name or path and press Enter</label><input id="storageQuery" placeholder="Search PDF files in the private bucket"></div>
+              <div class="field"><label for="storageFilter">Registration status</label>
+                <select id="storageFilter"><option value="">All PDFs</option><option value="ready">Ready for review</option><option value="protected">Protected</option><option value="registered">Registered</option><option value="invalid">Check file</option></select>
+              </div>
+              <p>Current and historical policy PDFs belong to Policy Control. Only unclaimed PDFs can be registered as drafts.</p>
               <div id="storageSummary" class="note" aria-live="polite">Open this tab to discover stored PDFs.</div>
             </div>
           </div>
@@ -2949,11 +2969,13 @@ function esc(v=""){return String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":
 function arr(v){return Array.isArray(v)?v:String(v||"").split(",").map(x=>x.trim()).filter(Boolean)}
 function selectedCodes(id){
   const values=[...$(id).selectedOptions].map(o=>o.value).filter(Boolean);
-  if(values.includes("ALL"))return ["ALL"];
-  return values.length?values:["ALL"];
+  return values;
 }
 function setSelectedCodes(id,values){
   const selected=arr(values);const normalized=selected.length?selected:["ALL"];
+  for(const value of normalized){
+    if(![...$(id).options].some(option=>option.value===value)&&$(id).add)$(id).add(new Option(value+" (previous assignment)",value));
+  }
   [...$(id).options].forEach(option=>option.selected=normalized.includes(option.value));
 }
 function labels(values,map){return arr(values).map(value=>map[value]||value)}
@@ -2963,7 +2985,11 @@ function normalizedAudienceValues(d){
   return values.length?values.map(value=>aliases[value]||value):["ALL"];
 }
 function status(msg,mode=""){const e=$("status");e.textContent=msg||"";e.className=msg?`status show ${mode}`:"status"}
-function fmt(v){if(!v)return "";try{return new Date(v).toLocaleDateString()}catch(e){return String(v)}}
+function fmt(v){
+  if(!v)return "";
+  if(/^\d{4}-\d{2}-\d{2}$/.test(v))return String(v);
+  try{return new Date(v).toLocaleDateString()}catch(e){return String(v)}
+}
 function activePanel(name){
   if(name==="storage")refreshStorage();
   document.querySelectorAll("[data-panel]").forEach(b=>b.classList.toggle("active",b.dataset.panel===name));
@@ -2973,7 +2999,10 @@ function categoryTitles(){return state.categories.map(c=>c.title||c.name||c.cate
 function setCategoryOptions(){
   const opts=`<option value="">All</option>`+categoryTitles().map(c=>`<option>${esc(c)}</option>`).join("");
   $("docCategory").innerHTML=opts;
-  $("category").innerHTML=categoryTitles().map(c=>`<option>${esc(c)}</option>`).join("");
+  const selected=$("category").value;
+  const active=state.categories.filter(c=>c.active!==false).map(c=>c.title||c.name).filter(Boolean);
+  $("category").innerHTML='<option value="">Select a category</option>'+active.map(c=>`<option>${esc(c)}</option>`).join("");
+  if(active.includes(selected))$("category").value=selected;
 }
 function docFilters(){return {query:$("docQuery").value.trim(),category:$("docCategory").value,publishStatus:$("docStatus").value,documentType:$("docType").value,service:$("docService").value,market:$("docMarket").value,audience:$("docAudience").value,admin:true,schemaVersion:SCHEMA_VERSION}}
 function load(){
@@ -2987,7 +3016,25 @@ function load(){
   sendBootstrap();
 }
 function searchDocs(){status("Searching documents...");post("ADMIN_SEARCH_DOCS",{filters:docFilters()})}
+function distributionOptions(payload){
+  for(const [field,filter,map,rows,key] of [
+    ["audiences","docAudience",AUDIENCE_LABELS,payload.departments,"id"],
+    ["markets","docMarket",MARKET_LABELS,payload.bases,"code"]
+  ]){
+    if(!Array.isArray(rows)||!rows.length)continue;
+    const options=rows.map(row=>{
+      const code=row[key];
+      map[code]=row.name+" · "+code;
+      return `<option value="${esc(code)}">${esc(map[code])}</option>`;
+    }).join("");
+    const values=selectedCodes(field),selected=$(filter).value;
+    $(field).innerHTML=`<option value="ALL">${map.ALL}</option>`+options;
+    $(filter).innerHTML='<option value="">All</option>'+options;
+    setSelectedCodes(field,values);$(filter).value=selected;
+  }
+}
 function renderBootstrap(payload){
+  distributionOptions(payload);
   state.session=payload.session||{};state.categories=payload.categories||[];setCategoryOptions();
   renderCategories();
   post("ADMIN_SEARCH_DOCS",{filters:docFilters()});
@@ -3006,6 +3053,7 @@ function pills(d){
   if(marketValues.length)p.push(`<span class="pill gray">${esc(labels(marketValues,MARKET_LABELS).join(", "))}</span>`);
   if(audienceValues.length)p.push(`<span class="pill gray">${esc(labels(audienceValues,AUDIENCE_LABELS).join(", "))}</span>`);
   if(d.requiresAcknowledgement)p.push(`<span class="pill orange">Ack required</span>`);
+  if(d.publishStatus==="PUBLISHED"&&d.distributed===false)p.push(`<span class="pill orange">Unavailable in staff viewer</span>`);
   if(d.isCritical)p.push(`<span class="pill red">Critical</span>`);
   return p.join("");
 }
@@ -3031,18 +3079,81 @@ function renderDocs(payload){
       <div class="actions">
         ${(d.latestStoragePath||d.publishStatus==="PUBLISHED")?`<button class="btn secondary" data-preview-id="${esc(d._id)}" data-title="${esc(d.title)}">Read/preview</button>`:""}
         <button class="btn secondary" data-edit="${esc(d._id)}">Adjust</button>
-        <button class="btn" data-revise="${esc(d._id)}">New revision</button>
-        ${d.publishStatus==="ARCHIVED"?`<button class="btn green" data-restore="${esc(d._id)}">Restore</button>`:`<button class="btn warn" data-archive="${esc(d._id)}">Archive</button>`}
+        <button class="btn secondary" data-history="${esc(d._id)}" aria-expanded="false">Revisions</button>
+        ${d.publishStatus==="ARCHIVED"?'<button class="btn" data-status="DRAFT">Restore as draft</button>':`
+          <button class="btn" data-revise="${esc(d._id)}">New revision</button>
+          ${d.publishStatus==="DRAFT"&&d.revisionId?'<button class="btn green" data-status="PUBLISHED">Review &amp; publish</button>':""}
+          ${d.publishStatus==="PUBLISHED"?'<button class="btn secondary" data-status="DRAFT">Unpublish</button>':""}
+          <button class="btn warn" data-status="ARCHIVED">Archive</button>`}
         <button class="btn danger" data-delete="${esc(d._id)}">Delete</button>
       </div>
+      <div class="revision-history" hidden aria-live="polite"></div>
     </article>`).join("");
   document.querySelectorAll("[data-preview-id]").forEach(b=>b.onclick=()=>post("ADMIN_DOC_PREVIEW",{documentId:b.dataset.previewId,title:b.dataset.title}));
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>editDoc(b.dataset.edit,false));
   document.querySelectorAll("[data-revise]").forEach(b=>b.onclick=()=>editDoc(b.dataset.revise,true));
-  document.querySelectorAll("[data-archive]").forEach(b=>b.onclick=()=>post("ADMIN_DOC_STATUS",{documentId:b.dataset.archive,publishStatus:"ARCHIVED"}));
-  document.querySelectorAll("[data-restore]").forEach(b=>b.onclick=()=>post("ADMIN_DOC_STATUS",{documentId:b.dataset.restore,publishStatus:"PUBLISHED"}));
-  document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{if(confirm("Remove this document from the active register? The PDFs and revision/audit history are retained."))post("ADMIN_DOC_DELETE",{documentId:b.dataset.delete})});
+  document.querySelectorAll("[data-history]").forEach(button=>{
+    const doc=state.documents.find(d=>d._id===button.dataset.history);
+    const row=button.closest("article"),history=row.querySelector(".revision-history");
+    row.querySelectorAll("[data-status]").forEach(b=>b.onclick=()=>changeStatus(doc,b.dataset.status));
+    row.querySelector("[data-delete]").onclick=()=>{
+      if(confirm("Remove this document from the register? Revisions and audit history will be retained."))
+        post("ADMIN_DOC_DELETE",{documentId:doc.id,...versionOf(doc)});
+    };
+    button.onclick=()=>{
+      history.hidden=!history.hidden;
+      button.setAttribute("aria-expanded",String(!history.hidden));
+      if(!history.hidden){
+        history.textContent="Loading revisions…";
+        post("ADMIN_DOC_HISTORY",{documentId:doc.id});
+        setTimeout(()=>{if(history.textContent==="Loading revisions…")history.textContent="Revisions unavailable. Close and reopen to retry.";},20000);
+      }
+    };
+  });
   status("");
+}
+function versionOf(d){
+  return {expectedUpdatedAt:d.updatedAt,expectedRevisionId:d.revisionId};
+}
+function changeStatus(doc,publishStatus,revision=doc){
+  const distribution=[labels(doc.services,SERVICE_LABELS),labels(doc.markets,MARKET_LABELS),labels(doc.audiences,AUDIENCE_LABELS)]
+    .map(values=>values.join(", ")).join(" · ");
+  const action=publishStatus==="PUBLISHED"?"Publish":publishStatus==="ARCHIVED"?"Archive":doc.publishStatus==="ARCHIVED"?"Restore as draft":"Unpublish";
+  const ap=doc.accessPolicy||{};
+  const channels=[ap.docunetAvailable!==false&&"DocuNet",ap.publicTemplateAccess==="OPEN"&&"Public template",
+    ap.customerInstanceAccess==="SECURE_MEMBER_OR_ACCESS_CODE"&&"Customer",ap.reservationsAvailable&&"Reservations",
+    ap.departureControlAvailable&&"Departure Control"].filter(Boolean).join(", ");
+  const summary=[action+" "+doc.documentCode+" · Rev "+revision.revision+"?",doc.title,distribution,
+    "Channels · "+(channels||"None"),doc.requiresAcknowledgement?"Acknowledgement required":"Acknowledgement optional",
+    revision.effectiveDate?"Effective "+revision.effectiveDate:"",revision!==doc?"Replaces the current PDF.":""].filter(Boolean);
+  if(publishStatus==="PUBLISHED"&&!doc.services.includes("ALL"))summary.push("Only profiles with an explicit service assignment will match. Use departments for staff assigned by team.");
+  if(!confirm(summary.join("\n")))return;
+  status("Checking the selected revision…");
+  clearTimeout(state.releaseDeadline);
+  state.releaseDeadline=setTimeout(()=>status("Status change not confirmed. Refresh the register before retrying.","error"),120000);
+  post("ADMIN_DOC_STATUS",{documentId:doc.id,...versionOf(doc),publishStatus,revisionId:revision.revisionId});
+}
+function renderHistory(payload){
+  const button=[...document.querySelectorAll("[data-history]")].find(b=>b.dataset.history===payload.documentId);
+  if(!button)return;
+  const history=button.closest("article").querySelector(".revision-history");
+  const doc=state.documents.find(d=>d.id===payload.documentId);
+  if(!doc||doc.updatedAt!==payload.updatedAt){history.textContent="The document changed. Refresh the register.";return;}
+  history.innerHTML=payload.revisions.map((r,i)=>`
+    <div class="revision-item">
+      <div><b>Rev ${esc(r.revision)}</b> · ${esc(r.status)}${r.current?" · Current":""}
+        <p>${esc(r.fileName)} · Saved ${esc(fmt(r.createdAt))}${r.effectiveDate?" · Effective "+esc(r.effectiveDate):""}</p>
+      </div>
+      <div class="actions"><button class="btn secondary" data-view-rev="${i}">Preview PDF</button>
+        ${r.status==="DRAFT"&&doc.publishStatus!=="ARCHIVED"?`<button class="btn green" data-publish-rev="${i}">Review &amp; publish</button>`:""}
+      </div>
+    </div>`).join("")||"No revisions recorded.";
+  if(payload.truncated)history.insertAdjacentText("beforeend","Showing the latest 500 revisions.");
+  history.querySelectorAll("[data-view-rev]").forEach(b=>b.onclick=()=>{
+    const r=payload.revisions[b.dataset.viewRev];
+    post("ADMIN_DOC_PREVIEW",{documentId:doc.id,revisionId:r.revisionId,title:doc.title+" · Rev "+r.revision});
+  });
+  history.querySelectorAll("[data-publish-rev]").forEach(b=>b.onclick=()=>changeStatus(doc,"PUBLISHED",payload.revisions[b.dataset.publishRev]));
 }
 // The universal receiver rejects nested frames in initial HTML.
 // Only create the native PDF viewer after the authenticated parent returns
@@ -3097,21 +3208,38 @@ function validatePdf(file){
 function selectPdf(file){
   const error=validatePdf(file);
   if(error){state.selectedPdfFile=null;fileState(error,"error");status(error,"warn");return false;}
-  state.existingStoragePath="";$("saveDocBtn").textContent="Upload PDF and publish record";state.selectedPdfFile=file;
+  state.existingStoragePath="";$("saveDocBtn").textContent="Upload PDF as draft";state.selectedPdfFile=file;
   fileState(`${file.name} · ${bytesLabel(file.size)} · PDF READY`,"ready");
   $("uploadEngineStatus").textContent="PDF selected and ready for secure Supabase upload.";
-  status("PDF selected. Complete the metadata and publish when ready.","ok");
+  status("PDF selected. Complete the metadata and save the draft for review.","ok");
   return true;
 }
 function setUploadBusy(busy,message=""){
   state.uploadInFlight=busy;
+  clearTimeout(state.uploadDeadline);
+  if(busy)state.uploadDeadline=setTimeout(()=>{
+    setUploadBusy(false);
+    state.pendingUpload=null;
+    status("Save not confirmed. Refresh and check the register and storage files before retrying.","error");
+  },120000);
+  $("clearDocBtn").disabled=busy;
   $("saveDocBtn").disabled=busy;
-  $("docControlUploadButton").disabled=busy;
+  $("docControlUploadButton").disabled=busy||!!state.existingStoragePath||$("saveDocBtn").hidden;
   if(message)fileState(message,busy?"uploading":"ready");
+}
+function validMetadata(meta){
+  const problems=[];
+  if(!meta.title||!meta.documentCode||!meta.revision||!meta.category||!$("owner").value.trim())problems.push("Enter the title, code, revision, owner and an active category.");
+  for(const key of ["services","markets","audiences"]){
+    const list=meta[key];
+    if(!list.length || (list.length>1&&list.includes("ALL")))problems.push("Choose either all "+key+" or specific "+key+".");
+  }
+  if(problems.length)status(problems.join(" "),"warn");
+  return !problems.length;
 }
 function requestSupabaseUpload(){
   const meta=collectDoc();
-  if(!meta.title||!meta.documentCode||!meta.revision)return status("Title, code and revision are required.","warn");
+  if(!validMetadata(meta))return;
   const input=$("docControlUploadButton");
   const file=state.selectedPdfFile||input.files?.[0];
   const error=validatePdf(file);
@@ -3139,7 +3267,8 @@ async function uploadToSupabase(payload){
     setUploadBusy(true,`UPLOADING TO SUPABASE · ${pending.file.name} · ${bytesLabel(pending.file.size)}`);
     status("Uploading PDF directly to Supabase Storage...","warn");
     const response=await fetch(uploadUrl,{method:payload.method||"PUT",headers,body:pending.file});
-    if(!response.ok){let detail="";try{detail=await response.text()}catch(_e){}throw new Error(`Upload failed (${response.status})${detail?`: ${detail.slice(0,240)}`:""}`);}
+    if(state.pendingUpload!==pending)return;
+    if(!response.ok)throw new Error(`Upload failed (${response.status})`);
     fileState(`${pending.file.name} · UPLOAD COMPLETE · WAITING FOR RECORD SAVE`,"ready");
     status("PDF uploaded. Saving the controlled document record...","warn");
     post("ADMIN_DOC_SAVE_WITH_UPLOAD",{
@@ -3164,10 +3293,27 @@ function bindPdfUpload(){
   drop.addEventListener("drop",e=>{if(state.uploadInFlight)return;const file=e.dataTransfer?.files?.[0];if(file&&selectPdf(file)){try{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files}catch(_e){}}});
   drop.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&!state.uploadInFlight&&e.target===drop){e.preventDefault();input.click()}});
 }
-function clearDoc(){state.existingStoragePath="";$("saveDocBtn").textContent="Upload PDF and publish record";
+function configureEditor(mode){
+  const upload=mode==="upload"||mode==="revision";
+  const locked=mode==="revision"&&state.editingDoc?.publishStatus==="PUBLISHED";
+  document.querySelectorAll("#panel-editor .form-section input,#panel-editor .form-section select,#panel-editor .form-section textarea").forEach(field=>{
+    field.disabled=locked && !["revision","effectiveDate","searchText"].includes(field.id);
+  });
+  $("pdfDropzone").hidden=!upload;
+  $("pdfEngine").classList.toggle("no-upload",!upload);
+  $("pdfHeading").textContent=upload?"PDF upload":mode==="storage"?"Stored PDF":"Current PDF";
+  $("docControlUploadButton").disabled=!upload;
+  $("saveMetaBtn").hidden=mode!=="metadata";
+  $("saveDocBtn").hidden=mode==="metadata";
+  $("publishStatus").disabled=true;
+  $("pageCount").readOnly=true;
+  $("documentCode").readOnly=!!state.editingDocId;
+  for(const id of ["revision","effectiveDate","searchText"])$(id).readOnly=mode==="metadata";
+}
+function clearDoc(){clearTimeout(state.uploadDeadline);$("clearDocBtn").disabled=false;state.existingStoragePath="";state.storageStamp="";state.editingDoc=null;$("saveDocBtn").textContent="Upload PDF as draft";
   state.editingDocId="";state.selectedPdfFile=null;state.pendingUpload=null;state.uploadRequestId="";state.uploadInFlight=false;$("editorTitle").textContent="Add document / new revision";
   ["title","shortTitle","documentCode","revision","effectiveDate","tags","summary","searchText"].forEach(id=>$(id).value="");
-  $("owner").value="SKANDI Travels";$("pageCount").value="1";$("documentType").value="Manual";$("publishStatus").value="PUBLISHED";$("requiresAcknowledgement").value="false";$("isCritical").value="false";
+  $("owner").value="SKANDI Travels";$("pageCount").value="";$("documentType").value="Manual";$("publishStatus").value="DRAFT";$("category").value="";$("requiresAcknowledgement").value="false";$("isCritical").value="false";
   setSelectedCodes("services",["ALL"]);setSelectedCodes("markets",["ALL"]);setSelectedCodes("audiences",["ALL"]);
   const input=$("docControlUploadButton");if(input){input.value="";input.disabled=false;}$("saveDocBtn").disabled=false;
   fileState("No PDF selected");$("uploadEngineStatus").textContent="PDF validation occurs before the Supabase upload request.";
@@ -3181,22 +3327,29 @@ function clearDoc(){state.existingStoragePath="";$("saveDocBtn").textContent="Up
   if($("docunetAvailable"))$("docunetAvailable").value="true";
   if($("sensitivityClass"))$("sensitivityClass").value="STANDARD";
   if($("officialSourceUrl"))$("officialSourceUrl").value="";
+  configureEditor("upload");
 }
-function editDoc(id,revisionMode){state.existingStoragePath="";$("saveDocBtn").textContent="Upload PDF and publish record";
+function editDoc(id,revisionMode){
+  clearDoc();
   const d=state.documents.find(x=>x._id===id)||{};
-  activePanel("editor");state.editingDocId=id;
+  activePanel("editor");state.editingDocId=id;state.editingDoc=d;
+  configureEditor(revisionMode?"revision":"metadata");
   $("editorTitle").textContent=revisionMode?"Add new revision":"Adjust document";
   $("title").value=d.title||"";$("shortTitle").value=d.shortTitle||d.short||"";$("documentCode").value=d.documentCode||d.code||"";$("owner").value=d.owner||"SKANDI Travels";$("revision").value=revisionMode?"":(d.revision||"");$("pageCount").value=Number(d.pageCount||d.pages||1);
   $("documentType").value=d.documentType||"Manual";$("category").value=d.category||d.group||"";
   setSelectedCodes("services",d.services||d.applicability?.services||["ALL"]);setSelectedCodes("markets",d.markets||d.applicability?.markets||["ALL"]);setSelectedCodes("audiences",normalizedAudienceValues(d));
-  $("effectiveDate").value=d.effectiveDate?String(d.effectiveDate).slice(0,10):"";$("publishStatus").value=d.publishStatus==="ARCHIVED"?"DRAFT":(d.publishStatus||"PUBLISHED");
+  $("effectiveDate").value=d.effectiveDate?String(d.effectiveDate).slice(0,10):"";$("publishStatus").value=revisionMode?"DRAFT":d.publishStatus;
   $("tags").value=arr(d.tags).join(", ");$("requiresAcknowledgement").value=String(!!d.requiresAcknowledgement);$("isCritical").value=String(!!d.isCritical);$("summary").value=d.summary||"";$("searchText").value=d.searchText||"";const ap=d.accessPolicy||{};if($("publicTemplateAccess"))$("publicTemplateAccess").value=ap.publicTemplateAccess||d.publicTemplateAccess||"HIDDEN";if($("customerInstanceAccess"))$("customerInstanceAccess").value=ap.customerInstanceAccess||d.customerInstanceAccess||"NONE";if($("allowBlankDownload"))$("allowBlankDownload").value=String(!!(ap.allowBlankDownload??d.allowBlankDownload));if($("allowBlankFill"))$("allowBlankFill").value=String(!!(ap.allowBlankFill??d.allowBlankFill));if($("allowSelfStart"))$("allowSelfStart").value=String(!!(ap.allowSelfStart??d.allowSelfStart));if($("reservationsAvailable"))$("reservationsAvailable").value=String(!!(ap.reservationsAvailable??d.reservationsAvailable));if($("departureControlAvailable"))$("departureControlAvailable").value=String(!!(ap.departureControlAvailable??d.departureControlAvailable));if($("docunetAvailable"))$("docunetAvailable").value=String(ap.docunetAvailable??d.docunetAvailable??true);if($("sensitivityClass"))$("sensitivityClass").value=ap.sensitivityClass||d.sensitivityClass||"STANDARD";if($("officialSourceUrl"))$("officialSourceUrl").value=ap.officialSourceUrl||d.officialSourceUrl||"";
-  status(revisionMode?"Select a PDF and enter the new revision before saving.":"Adjust metadata, or select a PDF to replace/add a revision.","warn");
+  const note=revisionMode?(d.publishStatus==="PUBLISHED"?"The current PDF stays published. This draft uses the document’s existing distribution. Publish it from Revisions.":"Select a PDF and enter its new revision."):"Use New revision to replace the PDF, change its effective date or update its search text.";
+  $("uploadEngineStatus").textContent=note;
+  if(revisionMode){$("effectiveDate").value="";$("pageCount").value="";}
+  status(note,"warn");
 }
 function collectDoc(){
   const services=selectedCodes("services"),markets=selectedCodes("markets"),audiences=selectedCodes("audiences");
   const metadata={documentId:state.editingDocId,title:$("title").value.trim(),shortTitle:$("shortTitle").value.trim(),documentCode:$("documentCode").value.trim(),owner:$("owner").value.trim()||"SKANDI Travels",revision:$("revision").value.trim(),documentType:$("documentType").value,category:$("category").value,group:$("category").value,services,markets,audiences,audience:audiences.join(","),applicability:{services,markets,audiences},effectiveDate:$("effectiveDate").value,publishStatus:$("publishStatus").value,pageCount:Math.max(1,Number($("pageCount").value||1)),pages:Math.max(1,Number($("pageCount").value||1)),tags:arr($("tags").value),requiresAcknowledgement:$("requiresAcknowledgement").value==="true",isCritical:$("isCritical").value==="true",summary:$("summary").value.trim(),searchText:$("searchText").value.trim(),schemaVersion:SCHEMA_VERSION};
   metadata.accessPolicy={publicTemplateAccess:$("publicTemplateAccess")?.value||"HIDDEN",customerInstanceAccess:$("customerInstanceAccess")?.value||"NONE",allowBlankDownload:$("allowBlankDownload")?.value==="true",allowBlankFill:$("allowBlankFill")?.value==="true",allowSelfStart:$("allowSelfStart")?.value==="true",reservationsAvailable:$("reservationsAvailable")?.value==="true",departureControlAvailable:$("departureControlAvailable")?.value==="true",docunetAvailable:$("docunetAvailable")?.value!=="false",docunetAdminAvailable:true,sensitivityClass:$("sensitivityClass")?.value||"STANDARD",officialSourceUrl:$("officialSourceUrl")?.value.trim()||""};metadata.viewerMapping={id:metadata.documentId||metadata.documentCode.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),code:metadata.documentCode,title:metadata.title,short:metadata.shortTitle||metadata.title,group:metadata.group,owner:metadata.owner,revision:metadata.revision,revisionDate:metadata.effectiveDate,status:metadata.publishStatus==="PUBLISHED"?"Active":metadata.publishStatus==="ARCHIVED"?"Archived":"Draft",updated:true,services,markets,audiences,pages:metadata.pages};
+  if(state.editingDoc)Object.assign(metadata,versionOf(state.editingDoc));
   return metadata;
 }
 function renderCategories(){
@@ -3219,34 +3372,51 @@ function collectCat(){return {categoryId:state.editingCatId,title:$("catTitle").
 
 function refreshStorage(){
   const query=$('storageQuery').value.trim();
-  $('storageSummary').textContent='Reading the private Supabase bucket…';
+  state.storageFiles=[];$("storageTable").innerHTML="";
+  $('storageSummary').textContent='Checking PDF ownership and registration…';
+  clearTimeout(state.storageDeadline);
+  state.storageDeadline=setTimeout(()=>{$('storageSummary').textContent='The file check timed out. Refresh to try again.';},30000);
   post('ADMIN_STORAGE_LIST',{filters:{search:query}});
 }
 function storagePreview(path){post('ADMIN_STORAGE_PREVIEW',{path});}
 function renderStorage(data={}){
+  clearTimeout(state.storageDeadline);
   state.storageFiles=data.files||[];
-  $('storageSummary').textContent=`${state.storageFiles.length} PDF object(s) found in ${data.bucket||'docunet-controlled'}${data.truncated?' · listing capped; narrow the search':''}. Published DocuNet documents are managed in Document register.`;
-  $('storageTable').innerHTML=state.storageFiles.length?state.storageFiles.map(f=>`
-    <article class="row">
-      <div><h3>${esc(f.name)}</h3><p>${esc(f.path)} · ${Number(f.bytes||0).toLocaleString()} bytes</p>
-        <p>${f.registered?'Registered revision':'Not in DocuNet'}${f.linkedElsewhere?' · Linked in another system':''}</p></div>
+  state.storageTruncated=data.truncated;
+  filterStorage();
+}
+function filterStorage(){
+  const files=state.storageFiles;
+  const group=f=>f.linkedElsewhere?"protected":f.registered?"registered":f.canRegister?"ready":"invalid";
+  const filter=$("storageFilter").value;
+  const selected=files.filter(f=>!filter||group(f)===filter);
+  const count=key=>files.filter(f=>group(f)===key).length;
+  $("storageSummary").textContent=`${selected.length} of ${files.length} PDFs · ${count("ready")} ready to review · ${count("protected")} protected · ${count("registered")} registered`+(state.storageTruncated?" · Partial listing":"");
+  $("storageTable").innerHTML=selected.length?selected.map(f=>{
+    const label=f.reference||(f.registered?"Registered revision":f.canRegister?"Ready for review":"Check PDF type, path or size");
+    return `<article class="row">
+      <div><div class="meta"><span class="pill ${f.canRegister?"green":"gray"}">${esc(label)}</span> ${esc(bytesLabel(f.bytes))}</div>
+        <h3>${esc(f.name)}</h3><p>${esc(f.path)}</p></div>
       <div class="actions">
         <button class="btn secondary" data-store-preview="${esc(f.path)}">Preview</button>
-        <button class="btn secondary" data-store-register="${esc(f.path)}" ${f.registered?'disabled':''}>Register draft</button>
-        <button class="btn secondary" data-store-move="${esc(f.path)}" ${f.linkedElsewhere?'disabled':''}>Rename / move</button>
-        <button class="btn danger" data-store-delete="${esc(f.path)}" ${(f.registered||f.linkedElsewhere)?'disabled':''}>Delete PDF</button>
+        ${f.canRegister?`<button class="btn" data-store-register="${esc(f.path)}">Register draft</button>`:""}
+        ${!f.linkedElsewhere?`<button class="btn secondary" data-store-move="${esc(f.path)}">Rename / move</button>`:""}
+        ${!f.registered&&!f.linkedElsewhere?`<button class="btn danger" data-store-delete="${esc(f.path)}">Delete PDF</button>`:""}
       </div>
-    </article>`).join(''):'<div class="card"><p>No PDF objects match this search.</p></div>';
+    </article>`;
+  }).join(""):'<div class="card"><div class="card-body">No PDFs match this selection.</div></div>';
   document.querySelectorAll('[data-store-preview]').forEach(b=>b.onclick=()=>storagePreview(b.dataset.storePreview));
   document.querySelectorAll('[data-store-register]').forEach(b=>b.onclick=()=>{
-    const path=b.dataset.storeRegister,filename=path.split('/').pop();
-    clearDoc();state.existingStoragePath=path;activePanel('editor');
-    $('title').value=filename.replace(/\.pdf$/i,'').replace(/[-_]/g,' ');
-    $('documentCode').value=filename.replace(/\.pdf$/i,'').replace(/[^a-z0-9]/gi,'-').replace(/^-|-$/g,'').toUpperCase().slice(0,40);
-    $('revision').value='1.0';$('publishStatus').value='DRAFT';
-    $('editorTitle').textContent='Register existing Supabase PDF as draft';
-    $('saveDocBtn').textContent='Register existing PDF as draft';
-    status('Review document metadata and audience settings. This action does not re-upload or automatically publish the source PDF.','warn');
+    const file=files.find(f=>f.path===b.dataset.storeRegister);
+    if(!file?.canRegister)return;
+    clearDoc();state.existingStoragePath=file.path;state.storageStamp=file.objectStamp;
+    activePanel('editor');configureEditor("storage");
+    $('title').value=file.name.replace(/\.pdf$/i,'').replace(/[-_]/g,' ');
+    $('pageCount').value="";
+    $('uploadEngineStatus').textContent=file.path;
+    $('editorTitle').textContent='Register a stored PDF';
+    $('saveDocBtn').textContent='Register as draft';
+    status('Confirm the document code, revision, category and distribution. Publication is a separate step.','warn');
   });
   document.querySelectorAll('[data-store-move]').forEach(b=>b.onclick=()=>{
     const path=b.dataset.storeMove;
@@ -3264,10 +3434,11 @@ function renderStorage(data={}){
 }
 function registerExistingStoragePdf(){
   const metadata=collectDoc();
-  if(!metadata.documentCode||!metadata.title||!metadata.revision)return status('Document code, title and revision are required.','warn');
+  if(!validMetadata(metadata)||state.uploadInFlight)return;
   if(!confirm(`Register ${state.existingStoragePath} as a DRAFT? It will not be automatically published.`))return;
   status('Validating stored PDF with Adobe and registering a controlled draft…');
-  post('ADMIN_STORAGE_REGISTER',{path:state.existingStoragePath,metadata:{...metadata,publishStatus:'DRAFT'}});
+  setUploadBusy(true);
+  post('ADMIN_STORAGE_REGISTER',{path:state.existingStoragePath,objectStamp:state.storageStamp,metadata:{...metadata,publishStatus:'DRAFT'}});
 }
 
 function renderAudit(payload){
@@ -3278,8 +3449,11 @@ document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>activePanel(b
 $("refreshBtn").onclick=load;$("staffPageBtn").onclick=()=>post("ADMIN_NAVIGATE_STAFF");$("searchDocsBtn").onclick=searchDocs;$("docQuery").addEventListener("keydown",e=>{if(e.key==="Enter")searchDocs()});
 ["docCategory","docStatus","docType","docService","docMarket","docAudience"].forEach(id=>$(id).onchange=searchDocs);
 $("saveDocBtn").onclick=()=>state.existingStoragePath?registerExistingStoragePdf():requestSupabaseUpload();
+$("storageFilter").onchange=filterStorage;
 $("storageRefreshBtn").onclick=refreshStorage;$("storageQuery").addEventListener("keydown",e=>{if(e.key==="Enter")refreshStorage()});
-$("saveMetaBtn").onclick=()=>{const meta=collectDoc();if(!meta.title||!meta.documentCode)return status("Title and code are required.","warn");status("Saving metadata...");post("ADMIN_DOC_SAVE_METADATA",{metadata:meta})};
+$("saveMetaBtn").onclick=()=>{const meta=collectDoc();if(!validMetadata(meta))return;
+  if(state.editingDoc?.publishStatus==="PUBLISHED"&&!confirm("Save changes to the published document? Audience and channel changes take effect immediately."))return;
+  status("Saving metadata...");post("ADMIN_DOC_SAVE_METADATA",{metadata:meta})};
 $("clearDocBtn").onclick=clearDoc;$("saveCatBtn").onclick=()=>{const category=collectCat();if(!category.title)return status("Category title is required.","warn");post("ADMIN_CATEGORY_SAVE",{category})};$("clearCatBtn").onclick=clearCat;
 $("closeViewerBtn").onclick=closePreview;$("openFullBtn").onclick=()=>state.previewUrl?window.open(state.previewUrl,"_blank","noopener,noreferrer"):"";
 window.addEventListener("message",e=>{
@@ -3290,9 +3464,11 @@ window.addEventListener("message",e=>{
   }
   if(m.type==="ADMIN_SUPABASE_UPLOAD_READY")uploadToSupabase(m.payload||m);
   if(m.type==="ADMIN_SUPABASE_UPLOAD_ERROR"){setUploadBusy(false);fileState(m.message||"Supabase upload authorization failed.","error");status(m.message||"Supabase upload authorization failed.","error");}
+  if(m.type==="ADMIN_DOC_HISTORY_RESULT")renderHistory(m.payload||{});
   if(m.type==="ADMIN_DOC_SEARCH_RESULT")renderDocs(m.payload||{documents:[]});
   if(m.type==="ADMIN_DOC_PREVIEW_RESULT"){const p=m.payload||{};if(p.signedUrl)preview(p.signedUrl,p.title||"Document preview");else status("Preview URL was not returned.","error");}
   if(m.type==="ADMIN_CATEGORIES_RESULT"){state.categories=m.payload.categories||[];renderCategories();status(m.message||"Categories updated.","ok");}
+  if(m.type==="ADMIN_DOC_RESULT"||m.action==="ADMIN_DOC_STATUS")clearTimeout(state.releaseDeadline);
   if(m.type==="ADMIN_DOC_RESULT"){status(m.message||"Document saved.","ok");clearDoc();activePanel("documents");searchDocs();post("ADMIN_AUDIT_SEARCH",{});}
   if(m.type==="ADMIN_STORAGE_LIST_RESULT")renderStorage(m.payload||{});
   if(m.type==="ADMIN_STORAGE_PREVIEW_RESULT"){const p=m.payload||{};if(p.signedUrl)preview(p.signedUrl,p.title||"PDF preview");else status("Storage PDF preview URL unavailable.","error");}
@@ -3302,12 +3478,17 @@ window.addEventListener("message",e=>{
   if(m.type==="ADMIN_ERROR"){
     const bootError=["ADMIN_READY","ADMIN_BOOTSTRAP"].includes(m.action);
     if(bootError){if(!bootstrapMatches(m))return;stopBootstrap();}
-    if(m.action==="ADMIN_STORAGE_LIST")$("storageSummary").textContent="Could not load private storage. Select Refresh to try again.";
-    setUploadBusy(false);status(m.message||"Admin action failed.","error");
+    if(m.action==="ADMIN_STORAGE_LIST"){
+      clearTimeout(state.storageDeadline);
+      $("storageSummary").textContent="Could not load private storage. Select Refresh to try again.";
+    }
+    if(["ADMIN_DOC_SAVE_WITH_UPLOAD","ADMIN_STORAGE_REGISTER"].includes(m.action))setUploadBusy(false);
+    status(m.message||"Admin action failed.","error");
   }
 });
 bindPdfUpload();
 initLocalUtilities();
+clearDoc();
 load();
 
 
