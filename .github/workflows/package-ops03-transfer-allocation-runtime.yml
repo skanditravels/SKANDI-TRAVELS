@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ac3e86dcc5d666c6f2bf29c12585dab451ce6118
+          ref: 4bcddabd9d1bfab1cbb444d0a19ad96e74d6f571
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +48,7 @@ jobs:
           done
           cat > wix-runtime/README.md <<'EOF'
           # OPS-03 allocation and published DCS check-off
-          Source ac3e86dcc5d666c6f2bf29c12585dab451ce6118; PR #270.
+          Source 4bcddabd9d1bfab1cbb444d0a19ad96e74d6f571; PR #270.
           After approved merge, successful main build and authorized database deployment of supabase/staging/ops_transfer_allocations.sql, replace the four complete backend/SKANDI_CORE files in this archive and publish Wix. Existing OPS and Reservations page controllers and receivers stay unchanged.
           Create an OWN version-2 service with zero manual count, matching dated inventory UUID route reference and canonical transfer time zone; select passengers in OPS. Published services expose allocated booking groups for DCS check-off. No coach-wide boarding or dispatch from a booking group.
           Verify in an approved test environment before live use. No customer bookings or production migrations have been created by this package.
