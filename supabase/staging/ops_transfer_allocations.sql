@@ -37,6 +37,7 @@ declare
  current_count integer;
  new_count integer;
  zone text;
+ entity_zone text;
  release_only boolean:=coalesce((p_data->>'release')::boolean,false);
 begin
  if actor='' then raise exception 'OPS_TRANSPORT_ACTOR_REQUIRED'; end if;
@@ -53,6 +54,7 @@ begin
  if coalesce((s.payload->>'passengerCount')::integer,-1)<>current_count then raise exception 'OPS_TRANSPORT_ALLOCATION_MANUAL_LOAD'; end if;
  if release_only then
    if a.component_id is null or a.service_id<>sid then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_FOUND'; end if;
+   perform 1 from public.altea_passengers where id=any(a.passenger_ids) order by id for update;
    -- Never remove an operational manifest that has already been used.
    if exists(select 1 from public.altea_passengers p where p.id=any(a.passenger_ids) and coalesce(p.payload->'transferDcs'->cid::text,'{}'::jsonb)<>'{}'::jsonb)
       or coalesce(c.payload->'transferDcsState','{}'::jsonb)<>'{}'::jsonb then raise exception 'OPS_TRANSPORT_ALLOCATION_DCS_ACTIVE'; end if;
@@ -67,6 +69,8 @@ begin
    select * into strict d from public.inventory_dated_inventory where id=nullif(c.payload->>'datedInventoryId','')::uuid and entity_id=c.source_entity_id for share;
    -- The route reference is an explicit selection, never a name match.
    zone:=nullif(s.payload->>'timeZone','');
+   select nullif(details->>'timezone','') into entity_zone from public.inventory_master_entities where id=d.entity_id and entity_type='TRANSFER' for share;
+   if entity_zone is null or zone is distinct from entity_zone then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
    if zone is null or s.route_id is distinct from d.id::text or d.service_date is distinct from (s.start_time at time zone zone)::date or d.start_time is null or d.service_date+d.start_time not between (s.start_time at time zone zone) and (s.end_time at time zone zone) then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
    if s.booking_reference is not null and s.booking_reference is distinct from b.booking_reference and s.booking_reference is distinct from b.pnr_locator then raise exception 'OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH'; end if;
    if v.status is distinct from 'AVAILABLE' or v.inspection_due is null or v.insurance_due is null or v.inspection_due<d.service_date or v.insurance_due<d.service_date then raise exception 'OPS_TRANSPORT_VEHICLE_UNAVAILABLE'; end if;
@@ -94,7 +98,7 @@ create function public.ops_guard_allocated_service() returns trigger language pl
 declare n integer;
 begin
  select coalesce(sum(quantity),0)::integer into n from public.ops_transfer_allocations where service_id=old.id;
- if n=0 then return new; end if;
+ if n=0 then if tg_op='DELETE' then return old; end if; return new; end if;
  if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  if new.route_id is distinct from old.route_id or new.start_time is distinct from old.start_time or new.end_time is distinct from old.end_time or new.booking_reference is distinct from old.booking_reference or new.payload->>'vehicleId' is distinct from old.payload->>'vehicleId' or new.payload->>'operatorType' is distinct from old.payload->>'operatorType' or new.payload->>'timeZone' is distinct from old.payload->>'timeZone' or new.status='CANCELLED' or coalesce((new.payload->>'passengerCount')::integer,-1)<>n or coalesce((new.payload->>'seatCapacity')::integer,0)<n then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  return new;
@@ -102,7 +106,7 @@ end $$;
 create trigger ops_guard_allocated_service before update or delete on public.vehicle_assignments for each row execute function public.ops_guard_allocated_service();
 create function public.ops_guard_allocated_component() returns trigger language plpgsql security invoker set search_path=pg_catalog,public as $$
 begin
- if not exists(select 1 from public.ops_transfer_allocations where component_id=old.id) then return new; end if;
+ if not exists(select 1 from public.ops_transfer_allocations where component_id=old.id) then if tg_op='DELETE' then return old; end if; return new; end if;
  if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  if new.status is distinct from old.status or new.quantity is distinct from old.quantity or new.booking_id is distinct from old.booking_id or new.component_type is distinct from old.component_type or new.supplier is distinct from old.supplier or new.source_entity_id is distinct from old.source_entity_id or new.payload->>'datedInventoryId' is distinct from old.payload->>'datedInventoryId' or new.payload->>'source' is distinct from old.payload->>'source' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  return new;
@@ -114,6 +118,7 @@ begin
    if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
    if new.booking_id is distinct from old.booking_id then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  end if;
+ if tg_op='DELETE' then return old; end if;
  return new;
 end $$;
 create trigger ops_guard_allocated_passenger before update or delete on public.altea_passengers for each row execute function public.ops_guard_allocated_passenger();
@@ -123,6 +128,7 @@ begin
    if tg_op='DELETE' then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
    if new.entity_id is distinct from old.entity_id or new.service_date is distinct from old.service_date or new.start_time is distinct from old.start_time or new.end_time is distinct from old.end_time then raise exception 'OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST'; end if;
  end if;
+ if tg_op='DELETE' then return old; end if;
  return new;
 end $$;
 create trigger ops_guard_allocated_departure before update or delete on public.inventory_dated_inventory for each row execute function public.ops_guard_allocated_departure();
