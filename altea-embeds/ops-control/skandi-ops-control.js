@@ -96,6 +96,7 @@
         STATE.pendingActions.delete(requestId);
         setSyncState('Error', 'error');
         if ((action.startsWith('SAVE_TRANSPORT_') || action==='APPROVE_TRANSPORT_NO_HOST')) transportError(action, 'OPS did not confirm the change. Refresh before retrying.');
+        if(action==='ALLOCATE_TRANSPORT_DEMAND')requestBootstrap('ALLOCATION_TIMEOUT_RECONCILE');
         else showToast('OPS did not confirm the change. Refresh before retrying.', 'error');
       }, 20000);
       return requestId;
@@ -330,7 +331,7 @@
         if (payload.ok === false) {
           setSyncState('Error', 'error');
           if ((pending?.action?.startsWith('SAVE_TRANSPORT_') || pending?.action==='APPROVE_TRANSPORT_NO_HOST')) transportError(pending.action, payload.error?.message ?? payload.message ?? 'Operation failed.');
-          else showToast(payload.error?.message ?? payload.message ?? 'Operation failed.', 'error');
+          else {showToast(payload.error?.message ?? payload.message ?? 'Operation failed.', 'error');if(pending?.action==='ALLOCATE_TRANSPORT_DEMAND')renderFleetPlanner();}
           return;
         }
         closeModal(false);
@@ -346,7 +347,7 @@
         STATE.loading = false;
         setSyncState('Error', 'error');
         if ((pending?.action?.startsWith('SAVE_TRANSPORT_') || pending?.action==='APPROVE_TRANSPORT_NO_HOST')) transportError(pending.action, message.payload?.message ?? 'Operation failed.');
-        else showToast(message.payload?.message ?? 'OPS synchronization failed.', 'error');
+        else {showToast(message.payload?.message ?? 'OPS synchronization failed.', 'error');if(pending?.action==='ALLOCATE_TRANSPORT_DEMAND')renderFleetPlanner();}
       }
     });
 
@@ -988,13 +989,13 @@
     }
     function allocationPending(){return [...STATE.pendingActions.values()].some(x=>x.action==='ALLOCATE_TRANSPORT_DEMAND');}
     function fleetAllocationEligible(d,service,vehicle){
-      return Boolean(STATE.transport.canEdit&&STATE.transport.demand?.allocationAvailable&&STATE.transport.demand?.complete&&STATE.transport.assignmentCoverageComplete!==false&&d.verifiedDatedInventory&&service?.version===2&&service.operatorType==='OWN'&&['DRAFT','SCHEDULED','CONFIRMED'].includes(service.status)&&service.routeId===d.datedInventoryId&&vehicle?.status==='AVAILABLE');
+      return Boolean(STATE.transport.canEdit&&STATE.transport.demand?.allocationAvailable&&STATE.transport.demand?.complete&&STATE.transport.assignmentCoverageComplete!==false&&d.verifiedDatedInventory&&d.supplier==='SKANDI'&&service?.version===2&&service.operatorType==='OWN'&&['DRAFT','SCHEDULED','CONFIRMED'].includes(service.status)&&service.routeId===d.datedInventoryId&&vehicle?.status==='AVAILABLE');
     }
     function renderFleetDemand(selected,vehicleMap){
       const mount=document.getElementById('fleetDemandPanel');if(!mount)return;
       const data=STATE.transport.demand;
       if(data?.available!==true){mount.innerHTML='<p>Confirmed transfer demand unavailable. No manifest or assignment inferred.</p>';return;}
-      const rows=asArray(data.items).filter(d=>d.serviceDate===fleetPlan.date||selected&&d.allocation?.serviceId===selected.id);
+      const rows=asArray(data.items).filter(d=>d.serviceDate===fleetPlan.date||selected&&(d.allocation?.serviceId===selected.id||d.datedInventoryId&&selected.routeId===d.datedInventoryId));
       const vehicle=selected&&vehicleMap.get(selected.vehicleId),ready=data.allocationAvailable===true;
       mount.innerHTML='<h3>Confirmed transfer demand &amp; allocations</h3><p>'+escapeHtml(rows.reduce((n,d)=>n+d.quantity,0))+' booked transfer places · '+rows.length+' components (supplier service date or selected coach). '+(data.complete?'Loaded confirmed components.':'Partial result; review source coverage.')+' '+(ready?'Select a coach with the matching dated inventory route reference, then choose passengers. A draft allocation is not a published DCS manifest.':'Allocation ledger unavailable. Read-only demand; coach allocation is not established.')+'</p>'+(data.excludedCount?'<p>'+escapeHtml(data.excludedCount)+' source components excluded because booking/date/quantity could not be verified.</p>':'')+(rows.length?'<div class="transport-table"><table class="j-table"><thead><tr><th>Booking</th><th>Transfer / dated departure ID</th><th>Time</th><th>Places</th><th>Allocation</th></tr></thead><tbody>'+rows.map(d=>{
         const a=d.allocation,assigned=asArray(STATE.transport.assignments).find(x=>x.id===a?.serviceId),canRelease=ready&&STATE.transport.canEdit&&a&&selected?.id===a.serviceId&&['DRAFT','SCHEDULED','CONFIRMED'].includes(selected.status);
