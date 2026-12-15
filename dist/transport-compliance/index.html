@@ -1,0 +1,2210 @@
+<!doctype html>
+<html lang="en" data-skandi-mobile-navigation>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#022e64">
+<title>SKANDI Transport Compliance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+
+
+
+
+
+
+
+
+
+
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style data-skandi-part="header">
+#altea-global-header-root {
+  --altea-blue: #005eb8; /* Modern Amadeus Blue */
+  --altea-cyan: #5fc7cf; /* Modern Accent Cyan */
+  --text-main: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.75);
+  --border-color: rgba(255, 255, 255, 0.2);
+  --font-main: Arial, "Segoe UI", sans-serif;
+  --font-mono: "Consolas", "Courier New", monospace;
+}
+
+#altea-global-header-root * { box-sizing: border-box; }
+#altea-global-header-root,#altea-global-header-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-main);
+  user-select: none;
+}
+
+/* Toolbar container */
+#altea-global-header-root .altea-toolbar {
+  height: 48px;
+  background: var(--altea-blue);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Left: Branding & Environment */
+#altea-global-header-root .toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+#altea-global-header-root .logo {
+  height: 26px;
+  width: auto;
+  object-fit: contain;
+  display: none;
+}
+#altea-global-header-root .logo[src] {
+  display: block;
+}
+#altea-global-header-root .mobile-logo { display:none !important; }
+#altea-global-header-root .brand-title {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border-color);
+  padding-right: 12px;
+}
+#altea-global-header-root .brand-title strong {
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+}
+#altea-global-header-root .brand-title span {
+  font-size: 13px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-top: 1px;
+}
+#altea-global-header-root .env-badge {
+  background: #0e703e; /* Flatter modern green */
+  color: white;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 3px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.03em;
+  cursor: default;
+}
+
+/* Center: Dynamic Navigation */
+#altea-global-header-root .toolbar-nav {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+  padding-left: 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#altea-global-header-root .toolbar-nav::-webkit-scrollbar {
+  display: none;
+}
+#altea-global-header-root .toolbar-nav button {
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+#altea-global-header-root .toolbar-nav button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+#altea-global-header-root .toolbar-nav button.active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Right: System & Credentials */
+#altea-global-header-root .toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 0 0 auto;
+}
+
+#altea-global-header-root .utility-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#altea-global-header-root .utility-action {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: rgba(255,255,255,.06);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#altea-global-header-root .utility-action:hover { background: rgba(255,255,255,.14); }
+#altea-global-header-root .utility-action[hidden] { display: none !important; }
+
+/* Credentials */
+
+#altea-global-header-root .credentials {
+  display: none;
+  grid-template-columns: auto auto;
+  column-gap: 8px;
+  row-gap: 2px;
+  font-size: 13px;
+  font-family: var(--font-mono);
+}
+#altea-global-header-root .cred-lbl {
+  color: var(--text-muted);
+  text-align: right;
+}
+#altea-global-header-root .cred-val {
+  font-weight: bold;
+  color: #fff;
+}
+#altea-global-header-root .cred-val.link {
+  color: var(--altea-cyan);
+  text-decoration: underline;
+  cursor: pointer;
+}
+#altea-global-header-root .cred-val.link:hover {
+  color: #fff;
+}
+
+/* Clock */
+#altea-global-header-root .sys-clock {
+  text-align: right;
+  cursor: pointer;
+  border-left: 1px solid var(--border-color);
+  padding-left: 16px;
+}
+#altea-global-header-root .clock-time {
+  display: block;
+  font-size: 13px;
+  font-weight: bold;
+}
+#altea-global-header-root .clock-lbl {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: bold;
+  margin-top: 1px;
+}
+
+@media(max-width: 950px) {
+}
+@media(max-width: 750px) {
+  #altea-global-header-root .credentials, #altea-global-header-root .sys-clock { display: none; }
+  #altea-global-header-root .toolbar-nav button { font-size: 13px; padding: 8px; }
+  #altea-global-header-root .env-badge { display: none; }
+  #altea-global-header-root .utility-action { padding: 0 8px; font-size: 13px; }
+  #altea-global-header-root .desktop-logo { display:none !important; }
+  #altea-global-header-root .mobile-logo[src] { display:block !important; }
+}
+</style>
+<style data-skandi-part="footer">
+#altea-global-footer-root {
+  --altea-blue: #005eb8;
+  --text-main: #ffffff;
+  --text-muted: rgba(255, 255, 255, 0.75);
+  --status-ok: #5fc7cf;
+  --status-err: #ff6b6b;
+  --status-warn: #ffb900;
+  --border-color: rgba(255, 255, 255, 0.2);
+  --font-main: Arial, sans-serif;
+}
+
+#altea-global-footer-root * { box-sizing: border-box; }
+#altea-global-footer-root,#altea-global-footer-root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-main);
+  user-select: none;
+}
+
+#altea-global-footer-root .status-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 30px;
+  background: var(--altea-blue);
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 13px;
+  letter-spacing: 0.03em;
+  border-top: 1px solid var(--border-color);
+}
+#altea-global-footer-root .section {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+#altea-global-footer-root .footer-brand-logo{display:block;width:auto;max-width:92px;height:16px;object-fit:contain}
+#altea-global-footer-root .footer-brand-logo[hidden]{display:none!important}
+#altea-global-footer-root .divider {
+  width: 1px;
+  height: 14px;
+  background: var(--border-color);
+}
+#altea-global-footer-root .sys-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+}
+#altea-global-footer-root .network-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-ok);
+}
+#altea-global-footer-root .network-dot.offline { background: var(--status-err); }
+#altea-global-footer-root .sys-text {
+  text-transform: uppercase;
+  font-size: 13px;
+}
+#altea-global-footer-root .sys-text.error { color: var(--status-err); }
+#altea-global-footer-root .sys-text.success { color: var(--status-ok); }
+#altea-global-footer-root .context-area {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-weight: bold;
+  color: var(--text-main);
+  font-size: 13px;
+}
+#altea-global-footer-root .mode-badge {
+  display: none;
+  background: var(--status-warn);
+  color: #000;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 900;
+  margin-left: 8px;
+}
+#altea-global-footer-root .mode-badge.active { display: inline-block; }
+#altea-global-footer-root .indicator {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-weight: bold;
+  font-size: 13px;
+}
+#altea-global-footer-root .val { color: #fff; }
+#altea-global-footer-root .footer-link {
+  border: 0;
+  background: transparent;
+  color: rgba(255,255,255,.82);
+  padding: 2px 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#altea-global-footer-root .footer-link:hover { color: #fff; text-decoration: underline; }
+#altea-global-footer-root .clock-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-weight: bold;
+}
+#altea-global-footer-root .clock-time { font-size: 13px; }
+#altea-global-footer-root .clock-lbl {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+@media(max-width: 700px) {
+  #altea-global-footer-root .context-area { display: none; }
+  #altea-global-footer-root .indicator { display: none; }
+  #altea-global-footer-root .section { gap: 10px; }
+}
+</style>
+<style data-skandi-part="mobile-nav">#skandi-mobile-nav-container{--navy:#022e64;--cyan:#5fc7cf;--ice:#f6faff;--ink:#122744;--muted:#667991;--line:#dfebf3;--safe:env(safe-area-inset-bottom,0px)}
+#skandi-mobile-nav-container *{box-sizing:border-box}#skandi-mobile-nav-container,#skandi-mobile-nav-container{width:100%;height:100%;overflow:hidden;margin:0;background:transparent;overscroll-behavior:none;font-family:Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}#skandi-mobile-nav-container{display:flex;align-items:flex-end;color:var(--ink)}#skandi-mobile-nav-container button,#skandi-mobile-nav-container input,#skandi-mobile-nav-container textarea{font:inherit}#skandi-mobile-nav-container button{cursor:pointer;-webkit-tap-highlight-color:transparent}#skandi-mobile-nav-container button:focus-visible,#skandi-mobile-nav-container input:focus-visible,#skandi-mobile-nav-container textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}#skandi-mobile-nav-container svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#skandi-mobile-nav-container #app-nav{position:relative;z-index:3;width:100%;min-height:88px;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px;align-items:center;padding:7px 7px max(10px,var(--safe));background:rgba(255,255,255,.98);border-top:1px solid #d5e5f0;box-shadow:0 -9px 30px rgba(2,46,100,.08);backdrop-filter:blur(14px)}
+#skandi-mobile-nav-container .nav-item{min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px solid transparent;border-radius:13px;background:transparent;color:#58718b;font-weight:700;font-size:13px;letter-spacing:.005em;white-space:nowrap;transition:color .18s,background .18s,border-color .18s,transform .18s}#skandi-mobile-nav-container .nav-item:hover{background:#f3f9fc;color:var(--navy)}#skandi-mobile-nav-container .nav-item.active{background:linear-gradient(180deg,#edf8fc,#f5faff);border-color:rgba(95,199,207,.25);color:var(--navy)}#skandi-mobile-nav-container .nav-item.active svg{stroke-width:2.15}#skandi-mobile-nav-container .nav-item:active{transform:scale(.97)}
+#skandi-mobile-nav-container #overlay{position:fixed;inset:0;z-index:5;background:rgba(3,21,42,.36);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s}#skandi-mobile-nav-container #drawer{position:fixed;z-index:6;top:0;bottom:0;right:0;width:min(360px,calc(100% - 20px));display:flex;flex-direction:column;background:#fff;box-shadow:18px 0 60px rgba(2,46,100,.16);border-left:1px solid #e0edf3;transform:translateX(105%);visibility:hidden;pointer-events:none;transition:transform .27s cubic-bezier(.22,1,.36,1),visibility .27s}body.drawer-open #skandi-mobile-nav-container #overlay{opacity:1;visibility:visible;pointer-events:auto}body.drawer-open #skandi-mobile-nav-container #drawer{transform:translateX(0);visibility:visible;pointer-events:auto}
+#skandi-mobile-nav-container .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:21px 19px 18px;background:linear-gradient(135deg,#fff,#eef8fd);border-bottom:1px solid var(--line)}#skandi-mobile-nav-container .eyebrow{font-size:13px;font-weight:800;color:#428892;letter-spacing:.18em}#skandi-mobile-nav-container .drawer-head h2{margin:5px 0 0;font-size:20px;letter-spacing:-.04em;color:var(--navy);font-weight:800}#skandi-mobile-nav-container #skandi-mobile-closeBtn,#skandi-mobile-nav-container #chatBack{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;background:#fff;border:1px solid #d9e6ef;border-radius:11px;color:var(--navy)}#skandi-mobile-nav-container .drawer-scroll{flex:1;overflow:auto;overscroll-behavior:contain;padding:15px 13px 20px}#skandi-mobile-nav-container .group-heading{padding:13px 9px 7px;color:#6a7c8e;font-size:13px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}#skandi-mobile-nav-container .drawer-link{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;min-height:44px;padding:10px 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);font-size:13px;font-weight:650;transition:background .18s,border .18s,color .18s}#skandi-mobile-nav-container .drawer-link:hover,#skandi-mobile-nav-container .drawer-link:focus-visible{background:var(--ice);border-color:#dceef6;color:var(--navy)}#skandi-mobile-nav-container .drawer-link b{font-size:19px;color:#70aeb7;font-weight:500}#skandi-mobile-nav-container .drawer-foot{border-top:1px solid var(--line);padding:12px 16px max(17px,var(--safe));background:#f9fcfe;display:grid;gap:9px}#skandi-mobile-nav-container .drawer-cta{min-height:43px;border-radius:10px;border:1px solid #022e64;background:var(--navy);color:#fff;font-size:13px;font-weight:800}#skandi-mobile-nav-container .drawer-cta:hover{background:#08457e}#skandi-mobile-nav-container .drawer-cta.secondary{color:var(--navy);background:#fff;border-color:#d4e4ee}
+#skandi-mobile-nav-container #chat{display:none;flex:1;min-height:0;flex-direction:column}#skandi-mobile-nav-container .chat-mode .drawer-scroll,#skandi-mobile-nav-container .chat-mode .drawer-foot{display:none}#skandi-mobile-nav-container .chat-mode #chat{display:flex}#skandi-mobile-nav-container .chat-log{flex:1;overflow-y:auto;padding:17px 13px;display:flex;flex-direction:column;gap:11px;background:#f6faff}#skandi-mobile-nav-container .bubble{max-width:90%;padding:11px 13px;border-radius:14px 14px 14px 4px;font-size:13px;line-height:1.5;background:#fff;border:1px solid #e2edf3;color:#1a3350;white-space:pre-wrap;overflow-wrap:anywhere}#skandi-mobile-nav-container .bubble.mine{align-self:flex-end;border-color:var(--navy);background:var(--navy);color:#fff;border-radius:14px 14px 4px 14px}#skandi-mobile-nav-container .chat-compose{display:flex;gap:7px;padding:10px;background:#fff;border-top:1px solid var(--line)}#skandi-mobile-nav-container .chat-compose input{flex:1;min-width:0;min-height:43px;padding:0 12px;border-radius:9px;border:1px solid #d8e6ef;font-size:16px}#skandi-mobile-nav-container .chat-compose button{border:0;border-radius:9px;padding:0 13px;background:var(--navy);color:#fff;font-weight:800;font-size:13px}#skandi-mobile-nav-container #skandi-mobile-status{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}#skandi-mobile-nav-container #chatStatus{font-size:13px;color:#61788d;padding:0 12px 9px}
+@media(max-width:360px){#skandi-mobile-nav-container .nav-item{font-size:13px}#skandi-mobile-nav-container .nav-item svg{width:20px;height:20px}#skandi-mobile-nav-container #app-nav{padding-left:3px;padding-right:3px}}
+@media(prefers-reduced-motion:reduce){#skandi-mobile-nav-container *,#skandi-mobile-nav-container *::before,#skandi-mobile-nav-container *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* GRAPHITE / RADIANT BLUE — CONSOLIDATED MOBILE NAV 2026-10-23
+   Preserves canonical drawer/resize and Alexandra message flow. */
+#skandi-mobile-nav-container{--navy:#022e64;--cyan:#8fbddd;--ice:#20384e;--ink:#f0f6fc;--muted:#b2c5d5;--line:rgba(189,213,236,.20)}
+#skandi-mobile-nav-container,#skandi-mobile-nav-container{color:#f3f7fb;font-family:Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif}
+#skandi-mobile-nav-container #app-nav{
+  min-height:88px;gap:3px;padding:7px 6px max(10px,var(--safe));
+  border-top:1px solid rgba(167,202,232,.25);
+  background:linear-gradient(112deg,#17212e 0%,#1a2e42 63%,#174978 100%);
+  box-shadow:0 -5px 20px rgba(9,24,40,.18);
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+}
+#skandi-mobile-nav-container .nav-item{position:relative;min-height:62px;gap:5px;
+  color:#c6d7e7;font-size:13px;font-weight:680;letter-spacing:0;
+  background:transparent;border:1px solid transparent;border-radius:14px;
+  transform:none!important;transition:background .16s ease,color .16s ease,border-color .16s ease}
+#skandi-mobile-nav-container .nav-item svg{color:inherit}
+#skandi-mobile-nav-container .nav-item:hover{color:#fff;background:rgba(87,142,192,.22)}
+#skandi-mobile-nav-container .nav-item.active{
+  color:#fff;background:rgba(51,109,169,.52);
+  border:1px solid rgba(164,205,240,.28);
+  box-shadow:none;border-radius:14px;
+}
+#skandi-mobile-nav-container .nav-item.active::before{content:"";position:absolute;bottom:6px;left:50%;height:2px;width:19px;
+  transform:translateX(-50%);border-radius:3px;background:#a7d1ed;top:auto}
+#skandi-mobile-nav-container .nav-item.active svg{stroke-width:2.05}
+#skandi-mobile-nav-container #overlay{background:rgba(7,16,26,.66)}
+#skandi-mobile-nav-container #drawer{
+  background:linear-gradient(120deg,#182431 0%,#1d3851 100%);
+  border-left:1px solid rgba(196,221,239,.19);
+  box-shadow:-12px 0 40px rgba(0,12,25,.28);
+  border-radius:21px 0 0 21px;
+}
+#skandi-mobile-nav-container .drawer-head{
+  padding:22px 19px 18px;
+  background:linear-gradient(120deg,#1c2a3a,#234b70);
+  border-bottom:1px solid rgba(199,220,239,.19);
+  border-radius:20px 0 0 0;
+}
+#skandi-mobile-nav-container .eyebrow{color:#aacde7;letter-spacing:.12em;font-size:13px;font-weight:780}
+#skandi-mobile-nav-container .drawer-head h2{color:#fff;font-size:21px;letter-spacing:-.027em;font-weight:735}
+#skandi-mobile-nav-container #skandi-mobile-closeBtn,#skandi-mobile-nav-container #chatBack{background:rgba(51,103,151,.31);color:#fff;
+  border:1px solid rgba(199,220,243,.32);border-radius:12px}
+#skandi-mobile-nav-container .drawer-scroll{background:transparent;padding:16px 13px 20px}
+#skandi-mobile-nav-container .group-heading{color:#a5c7e1;font-size:13px;letter-spacing:.09em;font-weight:760;padding:15px 10px 8px}
+#skandi-mobile-nav-container .drawer-link{min-height:46px;padding:10px 12px;border:1px solid transparent;border-radius:11px;
+  background:transparent;color:#e4eef8;font-size:13.5px;line-height:1.4;font-weight:570}
+#skandi-mobile-nav-container .drawer-link:hover,#skandi-mobile-nav-container .drawer-link:focus-visible{background:rgba(64,122,177,.37);border-color:rgba(168,207,239,.23);color:#fff}
+#skandi-mobile-nav-container .drawer-link b{color:#a7c8e4}
+#skandi-mobile-nav-container .drawer-foot{background:rgba(10,23,36,.26);border-top:1px solid rgba(192,215,236,.18);padding:13px 16px max(17px,var(--safe));gap:9px}
+#skandi-mobile-nav-container .drawer-cta{min-height:44px;background:linear-gradient(118deg,#3679b9,#285f9c);border:1px solid rgba(164,205,235,.48);
+  border-radius:12px;color:#fff;font-size:13px;font-weight:720;box-shadow:none}
+#skandi-mobile-nav-container .drawer-cta:hover{background:linear-gradient(118deg,#4689c7,#3071b0)}
+#skandi-mobile-nav-container .drawer-cta.secondary{color:#edf7ff;background:rgba(60,111,159,.25);border-color:rgba(182,213,240,.3)}
+#skandi-mobile-nav-container .chat-log{background:rgba(12,29,45,.24)}
+#skandi-mobile-nav-container .bubble{background:#203c55;border:1px solid rgba(191,215,239,.22);color:#f0f6fc;
+  border-radius:13px 13px 13px 5px;font-size:13px;line-height:1.53}
+#skandi-mobile-nav-container .bubble.mine{background:#2f6ca6;border-color:rgba(192,216,237,.24);color:#fff;border-radius:13px 13px 5px 13px}
+#skandi-mobile-nav-container .chat-compose{background:#1a2d3f;border-top:1px solid rgba(192,215,238,.22)}
+#skandi-mobile-nav-container .chat-compose input{background:#233d53;border-color:rgba(183,209,233,.4);color:#fff;border-radius:11px;font-size:16px}
+#skandi-mobile-nav-container .chat-compose input::placeholder{color:#b7cbdc}
+#skandi-mobile-nav-container .chat-compose button{background:#3679b9;border:1px solid rgba(178,213,243,.38);border-radius:10px;color:#fff;font-size:13px}
+#skandi-mobile-nav-container #chatStatus{color:#c1d7e8;font-size:13px}
+#skandi-mobile-nav-container button:focus-visible,#skandi-mobile-nav-container input:focus-visible,#skandi-mobile-nav-container textarea:focus-visible{outline:2px solid #a4cce8;outline-offset:2px}
+@media(max-width:360px){#skandi-mobile-nav-container .nav-item{font-size:13px}#skandi-mobile-nav-container .nav-item svg{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){#skandi-mobile-nav-container .nav-item,#skandi-mobile-nav-container .drawer-link{transition:none!important}}
+/* V12 parent-coordinated mobile embed sizing. Wix host has final geometry authority. */
+#skandi-mobile-nav-container,#skandi-mobile-nav-container{min-height:0}
+body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
+#skandi-mobile-nav-container #overlay,#skandi-mobile-nav-container #drawer{height:100%;max-height:100%;min-height:0}
+#skandi-mobile-nav-container #app-nav{flex:0 0 auto}
+
+/* Five-tab bar (SKANDI mobile navigation, approved replacement layout). */
+#skandi-mobile-nav-container .skmn {
+  display:grid;
+  grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  width:100%;
+  height:68px;
+  min-height:68px;
+  flex:0 0 68px;
+  gap:0;
+  padding:2px 6px 0;
+  background:#022e64;
+  font-family:Montserrat,system-ui,sans-serif;
+}
+#skandi-mobile-nav-container .skmn-btn {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:4px;
+  border:0;
+  background:transparent;
+  color:#d0e5f2;
+  padding:5px 2px;
+  min-width:0;
+  font:700 13px/1.15 Montserrat,system-ui,sans-serif;
+  cursor:pointer;
+  touch-action:manipulation;
+  border-radius:6px;
+}
+#skandi-mobile-nav-container .skmn-btn svg {
+  width:21px;height:21px;fill:none;stroke:currentColor;
+  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+#skandi-mobile-nav-container .skmn-btn[aria-current="page"] { color:#81dde5; }
+#skandi-mobile-nav-container .skmn-btn:focus-visible {
+  outline:2px solid #5fc7cf;
+  outline-offset:-2px;
+  border-radius:6px;
+}
+#skandi-mobile-nav-container .skmn-primary svg { color:#81dde5; }
+#skandi-mobile-nav-container .skmn-btn[aria-expanded="true"] { background:rgba(255,255,255,.12);color:#ffffff; }
+#skandi-mobile-nav-container .skmn-btn[aria-expanded="true"] svg { color:#81dde5; }
+@media(min-width:1021px) { #skandi-mobile-nav-container .skmn { display:none!important; } }
+/* The V12 masterPage and global.css own the iframe itself: 88px closed,
+   expandable above the tab bar through HOME_APP_DRAWER_RESIZE. */
+#skandi-mobile-nav-container #overlay{cursor:pointer}
+#skandi-mobile-nav-container #drawer{overflow:hidden}
+#skandi-mobile-nav-container #drawer[aria-hidden="true"]{visibility:hidden}
+#skandi-mobile-nav-container #drawer:focus-visible{outline:none}
+#skandi-mobile-nav-container .drawer-link[aria-current="page"]{background:rgba(64,122,177,.25);border-color:rgba(168,207,239,.24)}
+@media(prefers-reduced-motion:reduce){#skandi-mobile-nav-container .skmn-btn{transition:none!important}}
+
+
+#skandi-mobile-nav-container .drawer-group { border-bottom: 1px solid var(--line); }
+#skandi-mobile-nav-container .drawer-group .group-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 46px; padding: 9px 11px; cursor: pointer; list-style: none;
+  font-size: 14px; letter-spacing: 0; text-transform: none;
+}
+#skandi-mobile-nav-container .drawer-group .group-heading::-webkit-details-marker { display: none; }
+#skandi-mobile-nav-container .drawer-group .group-heading::after { content: "›"; font-size: 21px; }
+#skandi-mobile-nav-container .drawer-group[open] .group-heading::after { transform: rotate(90deg); }
+#skandi-mobile-nav-container .drawer-group .drawer-link { padding-inline-start: 19px; font-size: 15px; }
+#skandi-mobile-nav-container .drawer-foot[hidden], #skandi-mobile-nav-container .skmn-btn[hidden] { display: none; }
+#skandi-mobile-nav-container #drawer[data-staff-menu] .drawer-head { background: var(--staff-nav-heading, #234b70); }
+#skandi-mobile-nav-container .skmn-btn { font-size: 13px; }
+#skandi-mobile-nav-container #skandi-mobile-closeBtn { min-width: 44px; min-height: 44px; }
+
+#skandi-mobile-nav-container .drawer-scroll, #skandi-mobile-nav-container .chat-log { touch-action: manipulation; }
+
+#skandi-mobile-nav-container .drawer-logo { display: block; height: 19px; max-width: 145px; width: auto; }
+#skandi-mobile-nav-container .drawer-logo[hidden] { display: none; }
+
+/* Staff-only home screen guidance */
+#skandi-mobile-nav-container #staff-drawer-actions .staff-home-guide{color:#dceaf5;font-size:13px;line-height:1.45}
+#skandi-mobile-nav-container #staff-drawer-actions .staff-home-guide summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;color:#f1f8ff}
+#skandi-mobile-nav-container #staff-drawer-actions .staff-home-guide summary::after{content:"+";margin-left:auto;font-size:20px}
+#skandi-mobile-nav-container #staff-drawer-actions .staff-home-guide[open] summary::after{content:"−"}
+#skandi-mobile-nav-container #staff-drawer-actions .staff-home-guide p{margin:0 0 10px}
+
+
+/* Customer navigation uses the translucent header and footer palette. */
+#skandi-mobile-nav-container .skandi-public-bar,
+#skandi-mobile-nav-container #drawer.skandi-public-drawer {
+  --skmn-navy: #022e64;
+  --skmn-navy-gradient: linear-gradient(135deg, #011432, #022e64);
+  --skmn-accent: #005eb8;
+  --skmn-electric: #00d2ff;
+  --skmn-ink: #0f172a;
+  --skmn-muted: #475569;
+  --skmn-active: #022e64;
+  --skmn-border: rgba(2, 46, 100, .16);
+  --skmn-glass: rgba(255, 255, 255, .9);
+  --skmn-card: #fff;
+  --skmn-hover: #eef5fb;
+  --skmn-selected: #e7f3fd;
+  --skmn-drawer: linear-gradient(180deg, #f8fafc, #edf2f7);
+  --skmn-shadow: 0 12px 32px rgba(2, 46, 100, .14);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  #skandi-mobile-nav-container .skandi-public-bar,
+  #skandi-mobile-nav-container #drawer.skandi-public-drawer {
+    --skmn-ink: #f8fafc;
+    --skmn-muted: #cbd5e1;
+    --skmn-active: #a6e6ed;
+    --skmn-accent: #5fc7cf;
+    --skmn-border: rgba(226, 232, 240, .19);
+    --skmn-glass: rgba(11, 17, 30, .94);
+    --skmn-card: #111827;
+    --skmn-hover: #19263a;
+    --skmn-selected: #162e4b;
+    --skmn-drawer: linear-gradient(180deg, #0b111e, #050b14);
+    --skmn-shadow: 0 16px 40px rgba(0, 0, 0, .44);
+    color-scheme: dark;
+  }
+}
+#skandi-mobile-nav-container .skandi-public-bar::before,
+#skandi-mobile-nav-container #drawer.skandi-public-drawer::before {
+  content: "";
+  position: absolute;
+  inset: 0 22px auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--skmn-accent), var(--skmn-electric), var(--skmn-accent), transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+#skandi-mobile-nav-container .skmn.skandi-public-bar {
+  position: relative;
+  height: 80px;
+  min-height: 80px;
+  flex: 0 0 100%;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  padding: 5px 7px 12px;
+  border: 1px solid var(--skmn-border);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--skmn-glass);
+  box-shadow: var(--skmn-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn {
+  min-height: 55px;
+  gap: 5px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--skmn-muted);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn:hover {
+  background: var(--skmn-hover);
+  color: var(--skmn-ink);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-current="page"],
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-expanded="true"] {
+  color: var(--skmn-active);
+  background: var(--skmn-selected);
+  border-color: var(--skmn-border);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-current="page"] svg,
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn[aria-expanded="true"] svg {
+  color: inherit;
+  stroke-width: 2.2;
+}
+#skandi-mobile-nav-container #overlay.skandi-public-overlay {
+  background: rgba(15, 23, 42, .42);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+#skandi-mobile-nav-container #drawer.skandi-public-drawer {
+  width: min(384px, calc(100% - 16px));
+  background: var(--skmn-drawer);
+  border-left: 1px solid var(--skmn-border);
+  box-shadow: var(--skmn-shadow);
+  color: var(--skmn-ink);
+}
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-head {
+  align-items: start;
+  padding: max(18px, env(safe-area-inset-top, 0px)) 18px 11px;
+  background: transparent;
+  border: 0;
+}
+#skandi-mobile-nav-container .skandi-public-drawer .eyebrow { color: var(--skmn-accent); font-size: 13px; letter-spacing: .08em; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-head h2 { color: var(--skmn-ink); margin-top: 8px; font-size: 26px; font-weight: 700; }
+#skandi-mobile-nav-container .skandi-public-drawer #skandi-mobile-closeBtn {
+  color: var(--skmn-ink);
+  background: var(--skmn-card);
+  border-color: var(--skmn-border);
+  border-radius: 50%;
+}
+#skandi-mobile-nav-container .skandi-public-drawer #drawer-actions {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 7px;
+  row-gap: 6px;
+  padding: 4px 16px 13px;
+  background: transparent;
+  border: 0;
+}
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta {
+  min-height: 44px;
+  border-radius: 12px;
+  color: #fff;
+  border-color: var(--skmn-navy);
+  background: var(--skmn-navy-gradient);
+}
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta:hover { background: #033d82; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta.secondary {
+  color: var(--skmn-ink);
+  background: var(--skmn-card);
+  border-color: var(--skmn-border);
+}
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-cta.secondary:hover,
+#skandi-mobile-nav-container .skandi-public-drawer #skandi-mobile-closeBtn:hover { background: var(--skmn-hover); }
+#skandi-mobile-nav-container .skandi-public-drawer #alexandraLink { grid-column: 1 / -1; }
+#skandi-mobile-nav-container .skandi-public-drawer.chat-mode #drawer-actions { display: none; }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-scroll { padding: 0 16px max(16px, var(--safe)); }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-group { border: 0; border-top: 1px solid var(--skmn-border); }
+#skandi-mobile-nav-container .skandi-public-drawer .group-heading { min-height: 48px; padding-inline: 7px; color: var(--skmn-ink); }
+#skandi-mobile-nav-container .skandi-public-drawer .group-heading::after,
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link b { color: var(--skmn-accent); }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link { min-height: 44px; padding-inline: 13px 7px; color: var(--skmn-ink); }
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link:hover, #skandi-mobile-nav-container .skandi-public-drawer .drawer-link:focus-visible,
+#skandi-mobile-nav-container .skandi-public-drawer .drawer-link[aria-current="page"] {
+  color: var(--skmn-active);
+  background: var(--skmn-selected);
+  border-color: var(--skmn-border);
+}
+#skandi-mobile-nav-container .skandi-public-bar .skmn-btn:focus-visible,
+#skandi-mobile-nav-container .skandi-public-drawer :is(button, summary, input):focus-visible {
+  outline: 2px solid var(--skmn-accent);
+  outline-offset: -2px;
+}
+#skandi-mobile-nav-container .skandi-public-drawer .chat-log { background: transparent; }
+#skandi-mobile-nav-container .skandi-public-drawer .bubble,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose input {
+  background: var(--skmn-card);
+  border-color: var(--skmn-border);
+  color: var(--skmn-ink);
+}
+#skandi-mobile-nav-container .skandi-public-drawer .bubble.mine,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose button {
+  background: var(--skmn-navy-gradient);
+  border-color: var(--skmn-navy);
+  color: #fff;
+}
+#skandi-mobile-nav-container .skandi-public-drawer #chatStatus,
+#skandi-mobile-nav-container .skandi-public-drawer .chat-compose input::placeholder { color: var(--skmn-muted); }
+@media(max-width: 360px) {
+  #skandi-mobile-nav-container .skandi-public-bar .skmn-btn { font-size: 13px; }
+}
+
+/* The Store temporarily hides its shared navigation while a Store overlay or keyboard is open. */
+@media(max-width:1020px){
+  body.locked:has(#pageHost) #skandi-mobile-nav-container{visibility:hidden;pointer-events:none}
+  body.store-keyboard-open:has(#pageHost) #skandi-mobile-nav-container{display:none!important}
+}
+</style>
+<style data-skandi-part="transport-compliance">
+#skandi-app-root{
+  --navy:#022e64;
+  --navy2:#011f45;
+  --cyan:#5fc7cf;
+  --bg:#eef2f6;
+  --panel:#ffffff;
+  --line:#d7dde5;
+  --line-dark:#aeb8c4;
+  --text:#101828;
+  --muted:#667085;
+  --ok:#087443;
+  --warn:#986b16;
+  --danger:#b42318;
+  --soft:#f7f9fb;
+  --sk-blue:#022e64;
+  --sk-blue-soft:#285ca8;
+  --sk-blue2:#0b3a7a;
+  --sk-light:#d7e6ff;
+  --sk-pale:#f6faff;
+  --sk-bg:#f7faff;
+  --sk-border:#dbe3ef;
+  --sk-border-soft:#eef2f7;
+  --sk-text:#111;
+  --sk-body:#555;
+  --sk-muted:#667085;
+  --sk-cyan:#5FC7CF;
+  --sk-ok:#087443;
+  --sk-danger:#8a1f1f;
+  --sk-warning-bg:#fffbeb;
+  --sk-warning-border:#fde68a;
+  --sk-warning-text:#92400e;
+  --sk-shadow:0 8px 26px rgba(0,0,0,.08);
+  --sk-shadow-strong:0 14px 34px rgba(0,0,0,.12);
+}
+#skandi-app-root *{box-sizing:border-box;margin:0;padding:0}
+#skandi-app-root,#skandi-app-root{  width:100%;
+  min-height:100%;
+  font-family:"Montserrat",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:#fff;
+  color:var(--sk-text);
+  overflow-x:hidden;}
+#skandi-app-root button,#skandi-app-root input,#skandi-app-root select,#skandi-app-root textarea{font:inherit}
+#skandi-app-root button{cursor:pointer}
+#skandi-app-root .shell{background:var(--soft);color:var(--text);min-height:100vh;font:500 14px/1.5 Montserrat,Arial,sans-serif}
+#skandi-app-root .content{max-width:1380px;margin:auto;padding:28px 4% 100px}
+#skandi-app-root .pagehead,#skandi-app-root .cardhead,#skandi-app-root .actions,#skandi-app-root .req{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#skandi-app-root .eyebrow,#skandi-app-root label{color:var(--navy);font-size:13px;font-weight:700}
+#skandi-app-root .eyebrow{letter-spacing:1px;text-transform:uppercase;color:#096970;font-size:13px}
+#skandi-app-root h1,#skandi-app-root h2,#skandi-app-root p{margin:0}
+#skandi-app-root h1{color:var(--navy);font-size:max(13px, clamp(23px,3vw,31px));letter-spacing:-.7px}
+#skandi-app-root h2{font-size:17px}
+#skandi-app-root p,#skandi-app-root .subject-list span,#skandi-app-root .empty{color:#52657a;font-size:13px}
+#skandi-app-root button,#skandi-app-root select,#skandi-app-root input{min-width:0;background:white;border-radius:7px;border:1px solid #b8c8da;color:var(--navy);font:inherit;min-height:42px;padding:9px 12px}
+#skandi-app-root input:not([type=checkbox]),#skandi-app-root select{display:block;width:100%;margin:5px 0 12px;color:var(--text);font-weight:500}
+#skandi-app-root button{font-weight:700;cursor:pointer}
+#skandi-app-root button:hover,#skandi-app-root .subject-list .active{background:#e8f5f8;border-color:#16838c}
+#skandi-app-root button.primary{background:var(--navy);color:white}
+#skandi-app-root button:disabled{opacity:.55;cursor:wait}
+#skandi-app-root :focus-visible{outline:3px solid #1799aa;outline-offset:1px}
+#skandi-app-root .notice,#skandi-app-root #feedback:not(:empty),#skandi-app-root #reviewError:not(:empty){margin:17px 0;padding:13px 16px;border-left:3px solid #087f86;background:#ecf6fa;font-size:13px}
+#skandi-app-root .warn,#skandi-app-root #feedback.error:not(:empty),#skandi-app-root #reviewError:not(:empty){color:#704808;background:#fff5e0;border-color:#bd872b}
+#skandi-app-root .compliance-grid{display:grid;grid-template-columns:minmax(240px,29%) minmax(0,1fr);gap:16px;align-items:start}
+#skandi-app-root .card{background:white;border:1px solid var(--line);border-radius:11px;padding:18px;min-width:0;overflow-wrap:anywhere}
+#skandi-app-root .cardhead{color:var(--navy);margin-bottom:12px;flex-wrap:wrap}
+#skandi-app-root .subject-list{overflow:auto;max-height:65vh}
+#skandi-app-root .subject-list button{display:grid;gap:3px;width:100%;text-align:left;margin-bottom:6px;border-left:4px solid var(--line)}
+#skandi-app-root .subject-list .active{border-left-color:#087f86}
+#skandi-app-root .req{border-top:1px solid var(--line);padding:16px 0}
+#skandi-app-root .req p{margin-top:5px}
+#skandi-app-root .req>div{min-width:0}
+#skandi-app-root .status{display:inline-block;font-size:13px;font-weight:700;line-height:1.4;padding:4px 8px;border-radius:5px;background:#e9eff5;color:#33516a}
+#skandi-app-root .ok{background:#ddf5eb;color:#076047}
+#skandi-app-root .bad{background:#fcebe8;color:#9c2a1e}
+#skandi-app-root #review form{border:1px solid #b6cfdf;background:#f6fafc;border-radius:9px;padding:16px;margin-bottom:18px}
+#skandi-app-root #review p{margin:6px 0 12px}
+#skandi-app-root .check{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+#skandi-app-root input[type=checkbox]{height:18px;width:18px;min-height:18px;flex:none}
+#skandi-app-root .dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#skandi-app-root .actions{justify-content:flex-start;flex-wrap:wrap}
+@media(max-width:760px){
+ #skandi-app-root .compliance-grid,#skandi-app-root .dates{grid-template-columns:1fr}
+ #skandi-app-root .subject-list{max-height:165px}
+ #skandi-app-root .content{padding-top:18px}
+ #skandi-app-root .card{padding:14px}
+ #skandi-app-root .req,#skandi-app-root .pagehead{flex-wrap:wrap}
+ #skandi-app-root input:not([type=checkbox]),#skandi-app-root select{font-size:16px;max-width:100%}
+ #skandi-app-root .req button{width:100%}
+}
+</style>
+<style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
+:root {
+  --sk-shell-navy: #022e64;
+  --sk-shell-nav: 68px;
+  --skandi-css-viewport-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+@supports (height: 100svh) { :root { --skandi-css-viewport-height: 100svh; } }
+@supports (height: 100dvh) { :root { --skandi-css-viewport-height: 100dvh; } }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100% !important; margin: 0 !important; max-width: none !important; }
+#skandi-shell-root { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; min-height: 100vh; min-height: 100dvh; }
+#skandi-app-root { grid-row: 2; position: relative; min-width: 0; min-height: 0; touch-action: manipulation; }
+#skandi-mobile-nav-container { display: none; }
+.skandi-back-to-top { display: none; }
+#skandi-global-header-root,
+#riaintra-global-header-root,
+#altea-global-header-root { grid-row: 1; position: relative; min-width: 0; }
+#skandi-global-footer-root,
+#riaintra-global-footer-root,
+#altea-global-footer-root { grid-row: 3; min-width: 0; }
+#skandi-global-header-root { position: sticky; top: 0; height: 88px; z-index: 20; }
+[data-skandi-chrome="public"] #skandi-app-root { height: auto !important; max-height: none !important; overflow: visible; }
+
+[data-skandi-chrome="riaintra"],
+[data-skandi-chrome="altea"] { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+[data-skandi-chrome="riaintra"] #skandi-app-root,
+[data-skandi-chrome="altea"] #skandi-app-root { overflow: auto; }
+#riaintra-global-header-root { height: 52px; z-index: 20; }
+#altea-global-header-root { height: 48px; z-index: 20; }
+#riaintra-global-header-root .shellbar { position: absolute; }
+#altea-global-footer-root .status-bar { position: relative; }
+
+/* Desktop internal chrome follows the document instead of framing a fixed viewport. */
+@media (min-width: 1021px) {
+  [data-skandi-chrome="riaintra"], [data-skandi-chrome="altea"] {
+    height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible;
+  }
+  [data-skandi-chrome="riaintra"] #skandi-app-root,
+  [data-skandi-chrome="altea"] #skandi-app-root { height: auto; overflow: visible; }
+}
+
+
+/* Important declarations in this layer also override important page-specific control styles. */
+@layer skandi-form-size {
+  input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"] {
+    font-size: max(16px, 1em) !important;
+  }
+}
+#skandi-shell-root :is(input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
+  font-size: max(16px, 1em) !important;
+}
+
+@media (max-width: 1020px) and (pointer: coarse) {
+  /* Allow one-finger scrolling while suppressing browser zoom gestures. */
+  #skandi-shell-root[data-skandi-family="public"],
+  #skandi-shell-root[data-skandi-family="public"] :is(#skandi-app-root, .drawer-scroll, .chat-log) {
+    touch-action: pan-x pan-y;
+  }
+}
+
+@media (max-width: 1020px) {
+  html[data-skandi-mobile-navigation], html[data-skandi-mobile-navigation] body {
+    height: 100% !important; min-height: 0 !important; max-height: none !important; overflow: hidden !important;
+  }
+  html[data-skandi-mobile-navigation] #skandi-shell-root {
+    position: fixed !important;
+    inset: var(--skandi-visible-top, 0px) 0 auto;
+    height: var(--skandi-visible-height, var(--skandi-css-viewport-height)) !important;
+    min-height: 0 !important; max-height: none !important; overflow: hidden !important;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #skandi-global-header-root, #skandi-global-footer-root,
+  #riaintra-global-header-root, #riaintra-global-footer-root,
+  #altea-global-header-root, #altea-global-footer-root { display: none !important; }
+  html[data-skandi-mobile-navigation] #skandi-app-root {
+    grid-row: 1; height: 100% !important; min-height: 0 !important;
+    overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior-y: contain;
+  }
+  #skandi-mobile-nav-container {
+    grid-row: 2; display: block; width: 100%; min-height: var(--sk-shell-nav);
+    padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--sk-shell-navy);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    z-index: 2100;
+  }
+  [data-skandi-family="public"] { --sk-shell-nav: 80px; }
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #f8fafc; }
+  [data-skandi-key="home"] #skandi-app-root { background: #f4f7fa; }
+  html[data-skandi-mobile-navigation] [data-skandi-key]:not([data-skandi-key="support"]) #skandi-support-chat-root {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  /* The drawer and backdrop are children of the navigation mount, but are
+     positioned against the measured shell, not the layout viewport. */
+  #skandi-mobile-nav-container > :is(#overlay, #drawer) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    height: 100%;
+    max-height: 100%;
+  }
+  #skandi-mobile-nav-container > #drawer > :is(.drawer-head, .drawer-foot) {
+    flex: 0 0 auto;
+  }
+  #skandi-mobile-nav-container > #drawer :is(.drawer-scroll, .chat-log) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  html[data-skandi-mobile-navigation] body.skandi-mobile-keyboard #skandi-shell-root {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.skandi-mobile-keyboard:not(.drawer-open) #skandi-mobile-nav-container { display: none; }
+  /* A keyboard inside the modal must not hide the modal itself. The absolute
+     drawer stays visible in a zero-height navigation row. */
+  body.skandi-mobile-keyboard.drawer-open #skandi-shell-root {
+    grid-template-rows: minmax(0, 1fr) 0;
+  }
+  body.skandi-mobile-keyboard.drawer-open #skandi-mobile-nav-container {
+    min-height: 0;
+    padding: 0;
+  }
+  body.skandi-mobile-keyboard.drawer-open #skandi-mobile-nav-root { display: none; }
+  html[data-skandi-mobile-navigation] body:not(.drawer-open, .skandi-mobile-keyboard) .skandi-back-to-top:not([hidden]) {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset-inline-start: max(16px, env(safe-area-inset-left, 0px));
+    bottom: calc(var(--sk-shell-nav) + env(safe-area-inset-bottom, 0px) + 12px);
+    width: 44px;
+    height: 44px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: var(--sk-shell-navy);
+    color: #fff;
+    font: 700 21px/1 system-ui, sans-serif;
+    cursor: pointer;
+    z-index: 21;
+  }
+  .skandi-back-to-top:focus-visible { outline: 3px solid #5fc7cf; outline-offset: 2px; }
+  [data-skandi-family="riaintra"] { --sk-shell-navy: #173451; }
+  [data-skandi-family="altea"] { --sk-shell-navy: #142640; }
+}
+@media (max-width: 1020px) and (prefers-color-scheme: dark) {
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #0b111e; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #skandi-app-root { scroll-behavior: auto !important; }
+}
+
+[data-skandi-family="riaintra"] #skandi-mobile-nav-container { --staff-nav-heading: #244b6d; }
+[data-skandi-family="altea"] #skandi-mobile-nav-container { --staff-nav-heading: #163e72; }
+[data-skandi-family="riaintra"] .skmn { background: #173451; }
+[data-skandi-family="altea"] .skmn { background: #142640; }
+[data-skandi-family="riaintra"] .skmn-btn[aria-current="page"] { color: #add6ff; }
+[data-skandi-family="altea"] .skmn-btn[aria-current="page"] { color: #90c8ff; }
+
+.skandi-app-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #112c48, #224b70);
+  color: #f2f7ff;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.skandi-app-wordmark img {
+  display: block;
+  width: auto;
+  max-width: min(35%, 92px);
+  height: 18px;
+  object-fit: contain;
+}
+.skandi-app-software {
+  min-width: 0;
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid #7692af;
+  overflow-wrap: anywhere;
+}
+.skandi-app-software span { color: #ffb454; }
+
+#skandi-shell-root small { font-size: max(13px, .875em); }
+
+@media (max-width: 1020px) {
+  [data-skandi-family="riaintra"] #skandi-mobile-nav-container { background:#092f51; }
+  [data-skandi-family="riaintra"] .skmn { background:#092f51; border-top:1px solid rgba(255,255,255,.14); }
+  [data-skandi-family="riaintra"] .skmn-btn { min-height:54px; }
+  [data-skandi-family="riaintra"] .skmn-btn[aria-current="page"] { color:#8fe0e4; }
+}
+
+/* A repeated card photo falls back to a neutral surface, not another entity's photo. */
+#skandi-shell-root img.skandi-duplicate-card-image { visibility: hidden !important; }
+#skandi-shell-root :not(img).skandi-duplicate-card-image { background-image: linear-gradient(135deg, #071b44, #315a78) !important; }
+
+/* Flight Status kiosk hides only the generated chrome for this page. */
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-template-rows:minmax(0,1fr)!important; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
+</style>
+</head>
+<body>
+<div id="skandi-shell-root" data-skandi-page="transport-compliance" data-skandi-key="transportCompliance" data-skandi-family="altea" data-skandi-chrome="altea">
+<div id="altea-global-header-root">
+
+<header class="altea-toolbar">
+  <div class="toolbar-left">
+    <img id="logo" class="logo desktop-logo" data-master-logo="alteaHeader" alt="ALTEA">
+    <img id="mobileLogo" class="logo mobile-logo" data-master-logo="alteaIconLight" alt="ALTEA">
+    <div class="brand-title">
+      <strong id="productName">Loading...</strong>
+      <span id="productContext">SKANDI SYSTEMS</span>
+    </div>
+    <div class="env-badge" id="envBadge" title="Environment">PRD</div>
+  </div>
+
+  <nav class="toolbar-nav" id="navLinks" aria-label="Navigation"></nav>
+
+  <div class="toolbar-right">
+    <div class="utility-actions">
+      <button class="utility-action" id="returnDashboardBtn" type="button">Return to Dashboard</button>
+      <button class="utility-action" id="logoutBtn" type="button">Logout</button>
+    </div>
+
+    <div class="credentials" id="userProfile">
+      <span class="cred-lbl">User:</span>
+      <span class="cred-val" id="userName">--</span>
+      <span class="cred-lbl">Office:</span>
+      <span class="cred-val link" id="officeId">--</span>
+    </div>
+
+    <div class="sys-clock" id="sysClock" title="Click to toggle UTC / Local">
+      <span class="clock-time" id="clockTime">--:--:--</span>
+      <span class="clock-lbl" id="clockDate">LOCAL</span>
+    </div>
+  </div>
+</header>
+
+
+
+
+</div>
+<div id="skandi-app-root"><div class="shell">
+<main class="content">
+<div class="pagehead"><div><div class="eyebrow">ALTEA &nbsp; / &nbsp; Operations</div><h1>Transport compliance</h1><p>Review company, driver and vehicle evidence for transfers and tours.</p></div><div class="actions"><button class="btn" id="refreshBtn">Refresh</button></div></div>
+<div class="notice warn">These checks record evidence only. Operations must confirm which requirements apply and check validity for the service date before dispatch.</div>
+<div id="feedback" role="status"></div>
+<div class="compliance-grid">
+<div class="card"><div class="cardhead"><label for="subjectSearch">Fleet, drivers and companies</label></div><input type="search" id="subjectSearch" placeholder="Search by name, ID or base"><div class="subject-list" id="subjects"></div></div>
+<div class="card"><div class="cardhead"><strong id="subjectTitle">Select a subject</strong><span id="dispatchState" class="status">—</span></div><div class="cardbody"><div id="review"></div><label for="filter">Requirements</label>
+<select id="filter"><option value="">All requirements</option><option value="attention">Needs evidence</option><option value="unclassified">Applicability to review</option><option value="verified">Current evidence</option></select>
+<div id="requirements"><div class="empty">Select a company, driver or vehicle.</div></div></div></div>
+</div>
+</main></div>
+
+</div>
+<div id="altea-global-footer-root">
+
+<footer class="status-bar">
+  <div class="section left-section">
+    <img id="alteaFooterLogo" class="footer-brand-logo" data-master-logo="alteaFooter" alt="ALTEA" hidden="">
+    <div class="sys-message" title="Host Connection Status">
+      <div class="network-dot" id="networkDot"></div>
+      <span class="sys-text" id="sysMessage">READY</span>
+    </div>
+  </div>
+
+  <div class="context-area">
+    <span id="activeContext">ALTEA DASHBOARD</span>
+    <span id="lmcBadge" class="mode-badge">LMC</span>
+  </div>
+
+  <div class="section right-section">
+    <button class="footer-link" id="legalPoliciesBtn" type="button">Legal &amp; Policies</button>
+    <div class="divider"></div>
+    <div class="indicator">ENV: <span class="val" id="envState">PRD</span></div>
+    <div class="divider"></div>
+    <div class="clock-group" id="altea-footer-sysClock" title="Click to toggle UTC / Local">
+      <span class="clock-time" id="altea-footer-clockTime">--:--:--</span>
+      <span class="clock-lbl" id="altea-footer-clockDate">LOCAL</span>
+    </div>
+  </div>
+</footer>
+
+
+
+
+</div>
+<div id="skandi-mobile-nav-container"><div id="overlay" class="skandi-public-overlay" aria-hidden="true"></div>
+<aside id="drawer" class="skandi-public-drawer" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="drawer-title" aria-hidden="true">
+  <div class="drawer-head">
+    <div>
+      <picture>
+        <source id="drawer-logo-dark" media="(prefers-color-scheme: dark)">
+        <img id="drawer-logo" class="drawer-logo" alt="" hidden="">
+      </picture>
+      <div class="eyebrow" id="drawer-brand">SKANDI TRAVELS</div>
+      <h2 id="drawer-title">Menu</h2>
+    </div>
+    <button id="skandi-mobile-closeBtn" aria-label="Close menu" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"></path></svg>
+    </button>
+  </div>
+  <div class="drawer-foot" id="drawer-actions"><button type="button" class="drawer-cta" id="searchLink">Search trips</button><button type="button" class="drawer-cta secondary" id="profileLink">My Trips</button><button type="button" class="drawer-cta secondary" id="alexandraLink">Chat with Alexandra</button></div>
+  <div class="drawer-scroll" id="drawerLinks"></div>
+  <div class="drawer-foot" id="staff-drawer-actions" hidden=""><details class="staff-home-guide"><summary>Add RIAINTRA to your Home Screen</summary><p>On iPhone or iPad, open the Share menu in Safari and choose Add to Home Screen. On Android, open the browser menu and choose Add to Home screen or Install, if offered.</p><p>This adds a shortcut to RIAINTRA; an internet connection and a valid staff session are still required.</p></details><button type="button" class="drawer-cta secondary" id="staffSignOut">Sign out</button></div>
+  <section id="chat" aria-label="Alexandra customer support"><div class="chat-log" id="chatLog" role="log" aria-live="polite"><div class="bubble">How can I help with your trip?</div></div><div id="chatStatus" role="status">SKANDI Customer Service</div><form class="chat-compose" id="chatForm"><input id="chatInput" type="text" maxlength="1000" autocomplete="off" placeholder="Write your message" aria-label="Message to Alexandra"><button type="submit">Send</button></form></section>
+</aside>
+<nav id="skandi-mobile-nav-root" class="skmn skandi-public-bar" aria-label="SKANDI mobile navigation">
+  <button type="button" class="skmn-btn" data-skandi-mobile-route="home" aria-label="Home" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"></path></svg><span>Home</span>
+  </button>
+  <button type="button" class="skmn-btn" data-skandi-mobile-route="destinations" aria-label="Explore">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 15 3-8 3 5-6 3z"></path></svg><span>Explore</span>
+  </button>
+  <button type="button" class="skmn-btn" data-skandi-mobile-route="travelInfo" aria-label="Travel Info">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5m0-8h.01"></path></svg><span>Travel Info</span>
+  </button>
+  <button type="button" class="skmn-btn" data-skandi-mobile-route="staff" data-staff-only="" hidden="">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="2"></rect><path d="M9 6V4a3 3 0 0 1 6 0v2M3 13h18"></path></svg><span>Trips</span>
+  </button>
+  <button type="button" class="skmn-btn" data-skandi-mobile-route="menu" aria-label="Menu" aria-expanded="false" aria-controls="drawer" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg><span>Menu</span>
+  </button>
+</nav>
+<div id="skandi-mobile-status" role="status" aria-live="polite"></div>
+</div>
+
+</div>
+<script data-skandi-part="skandi-shell-runtime">/** SKANDI compiled public-shell runtime — no alternate backend, no local cart. */
+const SKANDI_SHELL_SOURCE = 'SKANDI_SHELL';
+const SKANDI_SHELL_PARENT = 'SKANDI_WIX_PARENT';
+const shellRoot = document.getElementById('skandi-shell-root');
+if (!shellRoot) throw new Error('SKANDI shell mount missing');
+const appRoot = document.getElementById('skandi-app-root');
+function scrollContainer() {
+  return appRoot && /^(auto|scroll)$/.test(getComputedStyle(appRoot).overflowY)
+    ? appRoot : document.scrollingElement || document.documentElement;
+}
+function setScrollPosition(top, container = scrollContainer()) {
+  if (container.scrollTo) container.scrollTo({top,behavior:'instant'});
+  else container.scrollTop = top;
+}
+let toolWordmarks = {};
+function appWordmark(system, label) {
+  const logo = Object.hasOwn(toolWordmarks, system) ? toolWordmarks[system] : '';
+  if (!/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(logo || '')) return '';
+  const mark = document.createElement('span');
+  mark.className = 'skandi-app-wordmark';
+  mark.setAttribute('aria-hidden','true');
+  const systemLogo = document.createElement('img');
+  systemLogo.src = logo;
+  systemLogo.alt = '';
+  const software = document.createElement('strong');
+  software.className = 'skandi-app-software';
+  if (label === 'GroupTalk') {
+    const accent = document.createElement('span');
+    accent.textContent = 'talk';
+    software.append('group', accent);
+  } else {
+    software.textContent = label;
+  }
+  mark.append(systemLogo,software);
+  return mark.outerHTML;
+}
+window.__SKANDI_SHELL__ = Object.freeze({
+  mode:'compiled-single-embed',
+  page:shellRoot.dataset.skandiPage || '',
+  root:shellRoot,
+  scrollContainer,
+  setScrollPosition,
+  appWordmark
+});
+// A single iframe passes Home, Header, Footer and Mobile messages to the
+// same Wix Velo HtmlComponent. Existing message source/type values remain.
+// The Wix master controller supplies canonical route and session data.
+window.addEventListener('message', event => {
+  if (event.source !== window.parent) return;
+  let message = event.data;
+  if (typeof message === 'string') {
+    try { message = JSON.parse(message); } catch (_) { return; }
+  }
+  if (!message || message.source !== SKANDI_SHELL_PARENT) return;
+  if (message.type === 'SKANDI_MASTER_CONFIG') {
+    shellRoot.dataset.skandiPath = String(message.payload?.currentPath || '/');
+    const marks = message.payload?.brand?.assets?.toolWordmarks;
+    if (marks && typeof marks === 'object') toolWordmarks = marks;
+  }
+  if (message.type === 'SKANDI_SCROLL_TOP' || message.type === 'MASTER_SCROLL_TOP') {
+    setScrollPosition(0);
+  }
+});
+window.parent?.postMessage({
+  source:SKANDI_SHELL_SOURCE,
+  type:'SKANDI_SHELL_READY',
+  payload:{page:shellRoot.dataset.skandiPage || ''},
+  timestamp:new Date().toISOString()
+}, '*');
+
+if (appRoot && document.documentElement.hasAttribute('data-skandi-mobile-navigation') && window.matchMedia) {
+  const mobile = window.matchMedia('(max-width: 1020px)');
+  const backToTop = document.createElement('button');
+  backToTop.type = 'button';
+  backToTop.className = 'skandi-back-to-top';
+  backToTop.hidden = true;
+  backToTop.textContent = '↑';
+  const labels = {EN:'Back to top',SV:'Till toppen',NO:'Til toppen',DA:'Til toppen',FI:'Takaisin ylös'};
+  const setLabel = language => {
+    const label = labels[String(language || '').toUpperCase()] || labels.EN;
+    backToTop.setAttribute('aria-label', label);
+    backToTop.title = label;
+  };
+  setLabel('EN');
+  const nav = document.getElementById('skandi-mobile-nav-container');
+  shellRoot.insertBefore(backToTop, nav);
+  backToTop.addEventListener('click', () => {
+    if (!appRoot.hasAttribute('tabindex')) appRoot.tabIndex = -1;
+    appRoot.focus({preventScroll:true});
+    setScrollPosition(0, appRoot);
+  });
+  const updateBackToTop = () => { backToTop.hidden = !mobile.matches || appRoot.scrollTop < 500; };
+  appRoot.addEventListener('scroll', updateBackToTop, {passive:true});
+  mobile.addEventListener?.('change', updateBackToTop);
+
+  // A standalone top document can measure browser chrome and keyboard through
+  // VisualViewport. In Wix, the outer HtmlComponent owns the browser viewport:
+  // use its actual frame size, never try to read a cross-origin parent document.
+  const viewport = window.top === window ? window.visualViewport : null;
+  const embedded = window.top !== window;
+  const textEntry = 'input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="tel"],input[type="url"],input[type="password"],input[type="number"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]';
+  let frameWidth = window.innerWidth;
+  let frameHeight = Number(viewport?.height) || window.innerHeight;
+  let wasEditing = false;
+  let pendingFrame = 0;
+  function updateMobileViewport() {
+    const active = document.activeElement;
+    const editingInApp = appRoot.contains(active);
+    const editingInDrawer = document.body.classList.contains('drawer-open') && Boolean(nav?.contains(active));
+    const editing = (editingInApp || editingInDrawer) && active?.matches(textEntry) && !active.readOnly && active.inputMode !== 'none';
+    const normalScale = !viewport || Math.abs((viewport.scale ?? 1) - 1) < .02;
+    const measuredHeight = Number(viewport?.height ?? window.innerHeight);
+    const heightValid = Number.isFinite(measuredHeight) && measuredHeight > 0;
+    const visibleHeight = heightValid ? measuredHeight : window.innerHeight;
+    const widthChanged = frameWidth !== window.innerWidth;
+    // Reset the baseline on rotation or once editing ends. A toolbar resize
+    // while not editing is geometry only, not a software keyboard.
+    if (normalScale && (widthChanged || !editing || !wasEditing && visibleHeight > frameHeight)) frameHeight = visibleHeight;
+    frameWidth = window.innerWidth;
+    wasEditing = Boolean(editing);
+    const keyboard = mobile.matches && editing && normalScale && frameHeight - visibleHeight > 120;
+    document.body.classList.toggle('skandi-mobile-keyboard', Boolean(keyboard));
+    // Follow address-bar expansion/collapse as well as the keyboard. At a
+    // non-default zoom, leave sizing to CSS rather than snapping the viewport.
+    if (mobile.matches && normalScale && heightValid && (viewport || embedded)) {
+      const measuredTop = Number(viewport?.offsetTop ?? 0);
+      const top = Number.isFinite(measuredTop) ? Math.max(0, Math.round(measuredTop)) : 0;
+      shellRoot.style.setProperty('--skandi-visible-height', `${Math.round(visibleHeight)}px`);
+      shellRoot.style.setProperty('--skandi-visible-top', `${top}px`);
+    } else {
+      shellRoot.style.removeProperty('--skandi-visible-height');
+      shellRoot.style.removeProperty('--skandi-visible-top');
+    }
+    // The drawer has its own flex scroll area. Do not scroll the inert page
+    // underneath it when a drawer input receives focus.
+    if (keyboard && editingInApp) {
+      const field = active.getBoundingClientRect();
+      const bounds = appRoot.getBoundingClientRect();
+      if (field.bottom > bounds.bottom - 12) setScrollPosition(appRoot.scrollTop + field.bottom - bounds.bottom + 12, appRoot);
+      else if (field.top < bounds.top + 12) setScrollPosition(appRoot.scrollTop + field.top - bounds.top - 12, appRoot);
+    }
+    updateBackToTop();
+  }
+  function queueMobileViewportUpdate() {
+    if (pendingFrame) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      updateMobileViewport();
+    });
+  }
+  document.addEventListener('focusin', queueMobileViewportUpdate);
+  document.addEventListener('focusout', queueMobileViewportUpdate);
+  mobile.addEventListener?.('change', queueMobileViewportUpdate);
+  window.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
+  viewport?.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
+  viewport?.addEventListener('scroll', queueMobileViewportUpdate, {passive:true});
+  window.addEventListener('pageshow', queueMobileViewportUpdate);
+  window.addEventListener('message', event => {
+    const message = event.data;
+    if (event.source === window.parent && message?.source === SKANDI_SHELL_PARENT &&
+      ['SKANDI_MASTER_CONFIG','CUSTOMER_SETTINGS_STATE'].includes(message.type)) {
+      setLabel(message.payload?.settings?.language || message.payload?.language);
+    }
+  });
+  updateMobileViewport();
+}
+
+// Renew staff sessions only in response to real interactions, never a timer.
+if (shellRoot.dataset.skandiFamily === 'riaintra' || shellRoot.dataset.skandiFamily === 'altea') {
+  let lastStaffActivity = 0;
+  const reportStaffActivity = event => {
+    if (!event.isTrusted || Date.now() - lastStaffActivity < 5000) return;
+    const context = window.__SKANDI_RECEIVER_CONTEXT__;
+    if (!context?.allowed || context.key !== shellRoot.dataset.skandiKey) return;
+    lastStaffActivity = Date.now();
+    window.parent.postMessage({source:SKANDI_SHELL_SOURCE,type:'SKANDI_STAFF_ACTIVITY',payload:{key:context.key}}, '*');
+  };
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+    window.addEventListener(type, reportStaffActivity, {passive:true});
+  }
+}
+
+// The universal receiver supplies this context only after canonical parent,
+// manifest and digest validation. Legacy Home never opts into this handshake.
+let shellAttempts = 0;
+let shellConfigReceived = false;
+let shellTimer;
+function requestShellConfig() {
+  if (++shellAttempts > 40 || shellConfigReceived) { clearInterval(shellTimer); return; }
+  window.parent.postMessage({source:SKANDI_SHELL_SOURCE,type:'MASTER_CONFIG_REQUEST',payload:{context:'compiled-shell'}},'*');
+}
+window.addEventListener('message', event => {
+  if (event.source !== window.parent) return;
+  let message=event.data;
+  if(typeof message==='string'){try{message=JSON.parse(message);}catch(_){return;}}
+  if(message?.source===SKANDI_SHELL_PARENT && message.type==='SKANDI_MASTER_CONFIG') {
+    shellConfigReceived=true;clearInterval(shellTimer);
+  }
+});
+function startCompiledShell() {
+  const context=window.__SKANDI_RECEIVER_CONTEXT__;
+  if(context?.allowed===true && context.key===shellRoot.dataset.skandiKey) {
+    window.parent.postMessage({source:SKANDI_SHELL_SOURCE,type:'SKANDI_COMPILED_READY',payload:{key:context.key}},'*');
+  }
+  shellTimer=setInterval(requestShellConfig,500);requestShellConfig();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCompiledShell,{once:true});
+else startCompiledShell();
+
+// Keep automatically populated photo cards distinct on the currently visible
+// public page. Leave the card and its actions intact when no unique image exists.
+if (shellRoot.dataset.skandiFamily === 'public') {
+  (() => {
+    const selectors = [
+      '.mixed-card', '.dest-card .card-img', '.hotel-card .hotel-img',
+      '.offer-card .offer-img', '.inspo-card', '.route-feature',
+      '.route-stack-card', '.recent-card .recent-img', '.season-card',
+      '.flight-card .flight-card-image', '.destination-card .destination-image',
+      '.feature-card .feature-image', '.cruise-card .cruise-media > img',
+      '.ta-dest-card > img', '.ta-exp-card .ta-exp-img > img', '.hs-card > img',
+      '.product-card .product-media > img', '.category-orb-media',
+      '.campaign-card', '.editorial-card', '.spotlight-card .spotlight-image',
+      '.story-card .story-image', '.region-card > img', '.inspire-card > img',
+      '.offer > img', '.collection-card-media > img',
+      '#featuredDestinations .feature-card > img', '.saved-card > img',
+      '.commerce-card .commerce-card-media',
+      '.ti-entity-media:not(.ti-logo-media) > img', '.result-card .result-image'
+    ].join(',');
+    const duplicateClass = 'skandi-duplicate-card-image';
+    const identity = raw => {
+      if (!raw) return '';
+      try {
+        const u = new URL(raw, document.baseURI);
+        if (u.protocol === 'data:') return raw;
+        if (!['http:', 'https:'].includes(u.protocol)) return '';
+        // Wix and Supabase can deliver the same asset at multiple image sizes.
+        if (u.hostname === 'static.wixstatic.com') u.pathname = u.pathname.replace(/(\/media\/[^/]+)\/v1\/.*$/, '$1');
+        const supabaseImage = u.pathname.includes('/storage/v1/render/image/public/') || u.pathname.includes('/storage/v1/object/public/');
+        u.pathname = u.pathname.replace('/storage/v1/render/image/public/', '/storage/v1/object/public/');
+        if (supabaseImage || u.hostname === 'static.wixstatic.com' || u.hostname === 'images.unsplash.com') {
+          for (const key of ['width','height','quality','format','resize','fit','auto','w','h','q']) u.searchParams.delete(key);
+        }
+        u.searchParams.sort();
+        u.hash = '';
+        return u.href;
+      } catch (_) { return ''; }
+    };
+    const visible = el => {
+      for (let node = el; node && node !== shellRoot; node = node.parentElement) {
+        if (node.hidden || getComputedStyle(node).display === 'none' || getComputedStyle(node).visibility === 'hidden' && !node.classList.contains(duplicateClass)) return false;
+      }
+      return true;
+    };
+    const source = el => {
+      if (el.tagName === 'IMG') return el.currentSrc || el.getAttribute('src') || '';
+      const value = el.style.backgroundImage || '';
+      const match = value.match(/url\(\s*["']?([^"')]+)["']?\s*\)/i);
+      return match ? match[1] : '';
+    };
+    let scheduled = false;
+    const observer = new MutationObserver(schedule);
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      (window.requestAnimationFrame || (callback => window.setTimeout(callback, 0)))(reconcile);
+    }
+    function reconcile() {
+      scheduled = false;
+      observer.disconnect();
+      const used = new Set();
+      shellRoot.querySelectorAll(selectors).forEach(el => {
+        const key = identity(source(el));
+        const show = visible(el);
+        const duplicate = !!key && show && used.has(key);
+        if (key && show && !duplicate) used.add(key);
+        el.classList.toggle(duplicateClass, duplicate);
+      });
+      observer.observe(shellRoot, {subtree:true, childList:true, attributes:true, attributeFilter:['src','srcset','style','class','hidden']});
+    }
+    shellRoot.addEventListener('load', schedule, true);
+    window.addEventListener('resize', schedule, {passive:true});
+    schedule();
+  })();
+}
+</script>
+<script data-skandi-part="header">(function(){
+const __root=window.document.getElementById("altea-global-header-root");
+const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+
+(()=>{
+  "use strict";
+
+  const SOURCE = "SKANDI_ALTEA_HEADER";
+  const PARENT = "SKANDI_WIX_PARENT";
+  const GROUPTALK_PATH = "/riaintra/success-factors/altea/grouptalk";
+  let config = null;
+  let staff = {};
+  let runtime = { officeId:"" };
+
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, s => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[s]));
+
+  function post(type, payload = {}) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        source:SOURCE,
+        type,
+        payload,
+        timestamp:new Date().toISOString()
+      }, "*");
+    }
+  }
+
+  function profile() {
+    return staff.profile || config?.staff?.profile || runtime.profile || {};
+  }
+
+  function headerConfig() {
+    return config?.altea?.header || config?.internal?.header || {};
+  }
+
+  function applyRuntime(value = {}) {
+    const next = value && typeof value === "object" ? value : {};
+    runtime = { ...runtime, ...next };
+    if (next.profile && typeof next.profile === "object") {
+      staff.profile = { ...staff.profile, ...next.profile };
+    }
+  }
+
+  function render() {
+    const header = headerConfig();
+    const altea = config?.altea || {};
+    const p = profile();
+    const logos = config?.brand?.assets?.logos || {};
+    const logo = String(logos.alteaHeader || "");
+    const mobileLogo = String(logos.alteaIconLight || "");
+
+    if (logo && $("logo")) $("logo").src = logo;
+    if (mobileLogo && $("mobileLogo")) $("mobileLogo").src = mobileLogo;
+    if ($("productName")) $("productName").textContent = header.productName || altea.systemName || "ALTEA";
+    const language = String(config?.settings?.language || "EN").trim().toLowerCase();
+    const slogans = config?.brand?.slogans?.altea || {};
+    if ($("productContext")) $("productContext").textContent = slogans[language] || slogans.en || header.productContext || altea.systemContext || "SKANDI SYSTEMS";
+
+    const env = runtime.env || altea.env || config?.env || "PRD";
+    if ($("envBadge")) $("envBadge").textContent = String(env).trim().toUpperCase() || "PRD";
+
+    const current = config?.currentPath || "";
+    const items = Array.isArray(header.primaryNav) ? header.primaryNav : [];
+    if ($("navLinks")) {
+      $("navLinks").innerHTML = items.map(item => {
+        const path = String(item?.path || "");
+        const active = current === path || (path && current.startsWith(path + "/"));
+        return `<button type="button" class="${active ? "active" : ""}" data-route="${esc(path)}">${esc(item?.label || "")}</button>`;
+      }).join("");
+    }
+
+    const hasData = Boolean(
+      p.skId || p.skID || p.sk_id || p.employeeId || p.employee_id ||
+      p.displayName || p.display_name || p.firstName || p.first_name
+    );
+    if ($("userProfile")) $("userProfile").style.display = hasData ? "grid" : "none";
+    if (hasData) {
+      const userId = String(
+        p.skId || p.skID || p.sk_id || p.employeeId || p.employee_id ||
+        p.displayName || p.display_name || "USER"
+      ).trim();
+      const office = String(
+        runtime.officeId || altea.officeId || p.officeId || p.office_id ||
+        p.baseCode || p.base_code || p.base || p.station || ""
+      ).trim().toUpperCase();
+      if ($("userName")) $("userName").textContent = userId;
+      if ($("officeId")) $("officeId").textContent = office || "—";
+    }
+
+    const normalizedCurrent = String(current || "").split("?")[0].replace(/\/$/, "") || "/";
+    if ($("returnDashboardBtn")) {
+      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/success-factors";
+    }
+  }
+
+  document.addEventListener("click", event => {
+    const btn = event.target.closest("[data-route]");
+    if (!btn) return;
+    const path = btn.dataset.route;
+    if (path === GROUPTALK_PATH) {
+      const base = String(config?.baseUrl || "").trim();
+      let target = path;
+      if (base) {
+        try {
+          target = new URL(path.replace(/^\//, ""), base.replace(/\/+$/, "") + "/").href;
+        } catch (_) {}
+      }
+      window.open(target, "_blank", "noopener,noreferrer");
+      return;
+    }
+    document.querySelectorAll("#navLinks button").forEach(item => item.classList.remove("active"));
+    btn.classList.add("active");
+    if (config) config.currentPath = path;
+    post("RIAINTRA_NAVIGATE", { path });
+  });
+
+  $("returnDashboardBtn")?.addEventListener("click", () => {
+    post("RIAINTRA_NAVIGATE", {
+      path:config?.routes?.successFactors || "/riaintra/success-factors"
+    });
+  });
+
+  $("logoutBtn")?.addEventListener("click", () => {
+    post("RIAINTRA_LOGOUT", {});
+  });
+
+  let clockUsesUtc = false;
+  function updateClock() {
+    const now = new Date();
+    const opts = {
+      hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false,
+      ...(clockUsesUtc ? { timeZone:"UTC" } : {})
+    };
+    if ($("clockTime")) $("clockTime").textContent = new Intl.DateTimeFormat(undefined, opts).format(now);
+    if ($("clockDate")) {
+      $("clockDate").textContent = clockUsesUtc
+        ? `${now.toISOString().slice(0, 10)} UTC`
+        : new Intl.DateTimeFormat(undefined, { weekday:"short", day:"2-digit", month:"short" }).format(now).toUpperCase();
+    }
+  }
+  $("sysClock")?.addEventListener("click", () => {
+    clockUsesUtc = !clockUsesUtc;
+    updateClock();
+  });
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  window.addEventListener("message", event => {
+    let message = event.data;
+    if (typeof message === "string") {
+      try { message = JSON.parse(message); } catch (_) { return; }
+    }
+    if (!message || typeof message !== "object" || message.source !== PARENT) return;
+
+    if (message.type === "SKANDI_MASTER_CONFIG") {
+      config = message.payload || {};
+      applyRuntime(config?.altea || {});
+      render();
+      return;
+    }
+
+    if (message.type === "ALTEA_HEADER_STATE" || message.type === "ALTEA_HEADER_CONTEXT") {
+      applyRuntime(message.payload || {});
+      render();
+      return;
+    }
+
+    if (["RIAINTRA_HEADER_STATE", "UPDATE_PROFILE", "INTERNAL_CHROME_BOOTSTRAP", "GLOBAL_HEADER_BOOTSTRAP"].includes(message.type)) {
+      const payloadProfile =
+        message.payload?.profile ||
+        message.payload?.session?.profile ||
+        message.payload?.session ||
+        message.payload ||
+        {};
+      staff.profile = { ...staff.profile, ...payloadProfile };
+      render();
+    }
+  });
+
+  post("MASTER_CONFIG_REQUEST", { context:"altea-header" });
+  post("ALTEA_HEADER_READY", {});
+  /* Compiled shell owns internal chrome geometry. */
+})();
+
+
+})();</script>
+<script data-skandi-part="footer">(function(){
+const __root=window.document.getElementById("altea-global-footer-root");
+const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+
+(()=>{
+  "use strict";
+
+  const SOURCE = "SKANDI_ALTEA_FOOTER";
+  const PARENT = "SKANDI_WIX_PARENT";
+  const LEGAL_PATH = "/riaintra/success-factors/legal-internal";
+  let legalPath = LEGAL_PATH;
+  const $ = id => document.getElementById(id);
+
+  function post(type, payload = {}) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        source:SOURCE,
+        type,
+        payload,
+        timestamp:new Date().toISOString()
+      }, "*");
+    }
+  }
+
+  function setSystemMessage(text, type = "info") {
+    const target = $("sysMessage");
+    if (!target) return;
+    target.textContent = String(text || "READY");
+    target.className = "sys-text";
+    if (type === "error") target.classList.add("error");
+    if (type === "success") target.classList.add("success");
+  }
+
+  function renderState(state = {}) {
+    if (state.connected !== undefined && $("networkDot")) {
+      $("networkDot").className = state.connected ? "network-dot" : "network-dot offline";
+      if (!state.connected && !state.systemMessage) setSystemMessage("HOST DISCONNECTED", "error");
+    }
+    if (state.systemMessage) setSystemMessage(state.systemMessage.text, state.systemMessage.type);
+    if (state.context !== undefined && $("activeContext")) {
+      $("activeContext").textContent = state.context ? String(state.context) : "ALTEA DASHBOARD";
+    }
+    if (state.env && $("envState")) $("envState").textContent = String(state.env).toUpperCase();
+    if (state.lmcMode !== undefined && $("lmcBadge")) {
+      $("lmcBadge").classList.toggle("active", Boolean(state.lmcMode));
+    }
+  }
+
+  let clockUsesUtc = false;
+  function updateClock() {
+    const now = new Date();
+    const opts = {
+      hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false,
+      ...(clockUsesUtc ? { timeZone:"UTC" } : {})
+    };
+    if ($("altea-footer-clockTime")) $("altea-footer-clockTime").textContent = new Intl.DateTimeFormat(undefined, opts).format(now);
+    if ($("altea-footer-clockDate")) {
+      $("altea-footer-clockDate").textContent = clockUsesUtc
+        ? `${now.toISOString().slice(0, 10)} UTC`
+        : new Intl.DateTimeFormat(undefined, { weekday:"short", day:"2-digit", month:"short" }).format(now).toUpperCase();
+    }
+  }
+
+  $("altea-footer-sysClock")?.addEventListener("click", () => {
+    clockUsesUtc = !clockUsesUtc;
+    updateClock();
+  });
+
+  $("legalPoliciesBtn")?.addEventListener("click", () => {
+    post("RIAINTRA_NAVIGATE", { path:legalPath });
+  });
+
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  window.addEventListener("message", event => {
+    let message = event.data;
+    if (typeof message === "string") {
+      try { message = JSON.parse(message); } catch (_) { return; }
+    }
+    if (!message || typeof message !== "object" || message.source !== PARENT) return;
+
+    if (message.type === "ALTEA_FOOTER_STATE") {
+      renderState(message.payload || {});
+      return;
+    }
+
+    if (message.type === "SKANDI_MASTER_CONFIG") {
+      const payload = message.payload || {};
+      const logo = String(payload?.brand?.assets?.logos?.alteaFooter || "");
+      const logoElement = $("alteaFooterLogo");
+      if (logoElement && logo) { logoElement.src = logo; logoElement.hidden = false; }
+      legalPath = String(payload?.routes?.legalInternal || LEGAL_PATH);
+      renderState({
+        env:payload?.altea?.env || payload?.env || "PRD",
+        context:payload?.altea?.systemContext || payload?.altea?.pageName || payload?.altea?.systemName || "ALTEA DASHBOARD",
+        lmcMode:Boolean(payload?.altea?.lmcMode)
+      });
+    }
+  });
+
+  post("MASTER_CONFIG_REQUEST", { context:"altea-footer" });
+  post("ALTEA_FOOTER_READY", {});
+  /* Compiled shell owns internal chrome geometry. */
+})();
+
+
+})();</script>
+<script data-skandi-part="mobile-nav">(function(){
+const __root=window.document.getElementById("skandi-mobile-nav-container");
+const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+const SOURCE='SKANDI_HOME_MOBILE_APP';
+  const PARENT='SKANDI_WIX_PARENT';
+  const ROUTE_FALLBACKS=Object.freeze({
+    home:'/', destinations:'/destinations',
+    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/booking'
+  });
+  const defaults={
+    ...ROUTE_FALLBACKS,
+    travelInfo:'/travel-info',flights:'/flights',hotels:'/hotels',packages:'/packages',
+    cruises:'/cruises',tours:'/tours-activities',carRental:'/car-rental',transfers:'/travel-info?section=transfers',
+    skandiCollection:'/skandi-collection',voy:'/voy-magazine',club:'/skandi-club',
+    support:'/about/support',theStore:'/the-store',about:'/about'
+  };
+  const publicGroups=[
+    {title:'Book & travel',keys:[['Flights','flights'],['Hotels','hotels'],['Packages','packages'],['Cruises','cruises'],['Tours & Activities','tours'],['Car rental','carRental'],['Transfers','transfers']]},
+    {title:'Explore',keys:[['Destinations','destinations'],['SKANDI Collection','skandiCollection'],['VOY Magazine','voy']]},
+    {title:'Travel help',keys:[['Travel information','travelInfo'],['Flight status','flightStatus'],['Passport & visa','passportVisa'],['Baggage allowance','baggageAllowance'],['Travel insurance','travelInsurance'],['Special assistance','specialAssistance'],['Help Center','support']]},
+    {title:'My SKANDI',keys:[['SKANDI Club','club'],['My Profile','myProfile'],['The Store','theStore']]},
+    {title:'About SKANDI',keys:[['About','about'],['Newsroom','newsroom'],['Careers','careers'],['Legal','legal'],['Policies','policies'],['Cookie preferences','cookiePreferences'],['Staff login','riaintra']]}
+  ];
+  const $=id=>document.getElementById(id);
+  const bar=$('skandi-mobile-nav-root');
+  const drawer=$('drawer');
+  const status=$("skandi-mobile-status");
+  const shell=window.__SKANDI_SHELL__?.root;
+  const family=shell?.dataset.skandiFamily||'public';
+  const isStaff=family==='riaintra'||family==='altea';
+  if(!isStaff)bar.querySelector('[data-staff-only]').remove();
+  const BUTTONS=Array.from(bar.querySelectorAll('[data-skandi-mobile-route]'));
+  const menuButton=BUTTONS.find(btn=>btn.dataset.skandiMobileRoute==='menu');
+  const brand=family==='altea'?'ALTEA':family==='riaintra'?'RIAINTRA':'SKANDI TRAVELS';
+  const staffIcons={
+    workspace:'M3 9l9-6 9 6v11H3z M9 20v-7h6v7',
+    mail:'M3 5h18v14H3z M3 6l9 7 9-7',
+    docs:'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h8',
+    altea:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
+    reservations:'M3 7h18v10H3z M8 7v10 M13 11h5',
+    eos:'M7 3h10v18H7z M10 17h4'
+  };
+  const drawerTitle=isStaff?brand+' menu':'Menu';
+  const state={routes:{...defaults},currentPath:'/',request:0,drawerOpen:false,drawerPending:'',drawerTimer:null,chatOpen:false,lastFocused:null,staffNavigation:null};
+  bar.setAttribute('aria-label',brand+' mobile navigation');
+  $('drawer-brand').textContent=brand;
+  $('drawer-title').textContent=drawerTitle;
+  if(isStaff) {
+    drawer.dataset.staffMenu='';
+    drawer.classList.remove('skandi-public-drawer');
+    $('overlay').classList.remove('skandi-public-overlay');
+    bar.classList.remove('skandi-public-bar');
+    $('drawer-actions').hidden=true;
+  }
+  let focusTransitionToken=0;
+  const safePath=value=>{
+    const path=String(value||'').trim();
+    return /^\/(?!\/)/.test(path) && !/[\\\u0000-\u0020]/.test(path) && !/%5c|%0[0-9a-f]|%1[0-9a-f]/i.test(path)?path:'';
+  };
+  const nextId=key=>key+'-'+Date.now()+'-'+(++state.request);
+  function post(type,payload={},requestId=''){
+    const message={source:SOURCE,type,payload,timestamp:new Date().toISOString()};
+    if(requestId)message.requestId=requestId;
+    window.parent.postMessage(message,'*');
+  }
+  function pathFor(key){return safePath(state.routes[key])||safePath(defaults[key]);}
+  function updateActive(){
+    const current=safePath(state.currentPath)||'/';
+    const normalized=current.split(/[?#]/)[0].replace(/\/+$/,'')||'/';
+    for(const button of BUTTONS){
+      const key=button.dataset.skandiMobileRoute;
+      const path=isStaff?safePath(button.dataset.path):pathFor(key);
+      const active=path&&(path.includes('?')?current===path:normalized===path
+        || !isStaff && key==='home' && normalized==='/home'
+        || !isStaff && ['destinations','travelInfo'].includes(key) && normalized.startsWith(path+'/'));
+      if(active)button.setAttribute('aria-current','page');
+      else button.removeAttribute('aria-current');
+    }
+  }
+  function navigatePath(path){
+    if(!safePath(path))return;
+    closeDrawer();
+    post('MASTER_NAVIGATE',{path},nextId('nav'));
+  }
+  function navigate(key){navigatePath(pathFor(key));}
+  function renderMenu(){
+    const root=$('drawerLinks');
+    const openTitles=new Set(Array.from(root.querySelectorAll('details[open] summary'),item=>item.textContent));
+    const focused=document.activeElement;
+    const focusedKey=root.contains(focused)?focused.dataset.menuKey:'';
+    const renderedItems=new Map();
+    const groups=isStaff?(state.staffNavigation?.groups||[]):publicGroups.map(group=>({
+      title:group.title, links:group.keys.map(([label,key])=>({label,path:pathFor(key)}))
+    }));
+    root.replaceChildren();
+    for(const group of groups){
+      const links=(group.links||[]).filter(link=>safePath(link.path));
+      if(!links.length)continue;
+      const section=document.createElement('details');
+      section.className='drawer-group';
+      section.open=openTitles.has(group.title)||(!openTitles.size&&links.some(link=>link.path===state.currentPath));
+      const heading=document.createElement('summary');
+      heading.className='group-heading';heading.textContent=group.title;
+      heading.dataset.menuKey=group.title;renderedItems.set(group.title,heading);
+      section.appendChild(heading);
+      for(const link of links){
+        const button=document.createElement('button');
+        button.type='button';button.className='drawer-link';
+        button.dataset.menuKey=link.path;renderedItems.set(link.path,button);
+        if(link.path===state.currentPath)button.setAttribute('aria-current','page');
+        const text=document.createElement('span');text.textContent=link.label;
+        const chevron=document.createElement('b');chevron.textContent='›';chevron.setAttribute('aria-hidden','true');
+        button.append(text,chevron);
+        button.addEventListener('click',()=>navigatePath(link.path));
+        section.appendChild(button);
+      }
+      root.appendChild(section);
+    }
+    if(isStaff&&!root.childElementCount){
+      const notice=document.createElement('p');
+      notice.textContent=state.staffNavigation?'No navigation is available for this session.':'Loading navigation…';
+      root.appendChild(notice);
+    }
+    if(isStaff){
+      const tabs=state.staffNavigation?.tabs||[];
+      BUTTONS.filter(button=>button!==menuButton).forEach((button,index)=>{
+        const tab=tabs[index];
+        button.hidden=!safePath(tab?.path);
+        button.dataset.path=safePath(tab?.path);
+        button.querySelector('span').textContent=tab?.shortLabel||tab?.label||'';
+        const icon=staffIcons[tab?.icon];
+        const svg=button.querySelector('svg');
+        if(icon){
+          const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+          path.setAttribute('d',icon);
+          svg.replaceChildren(path);
+        }
+        button.setAttribute('aria-label',tab?.label||'Navigation');
+      });
+    }
+    if(focusedKey)renderedItems.get(focusedKey)?.focus({preventScroll:true});
+    updateActive();
+  }
+  function preferredHeight(open){
+    if(!open)return 88; // Canonical V12 host closed geometry: 88px; visual bar is 68px.
+    return Math.max(220,Math.round(window.visualViewport?.height||window.innerHeight||844)-52);
+  }
+  function requestSize(open,requestId){
+    post('HOME_APP_DRAWER_RESIZE',{open,height:preferredHeight(open)},requestId);
+  }
+  function announce(message){status.textContent=String(message||'');}
+  function setDrawerVisible(open){
+    state.drawerOpen=Boolean(open);
+    document.body.classList.toggle('drawer-open',state.drawerOpen);
+    drawer.setAttribute('aria-hidden',String(!state.drawerOpen));
+    menuButton.setAttribute('aria-expanded',String(state.drawerOpen));
+    $('overlay').setAttribute('aria-hidden',String(!state.drawerOpen));
+    // The drawer is modal inside a compiled embed. Keep page controls out of its focus order.
+    const app=shell?.querySelector('#skandi-app-root');
+    if(app)app.inert=state.drawerOpen;
+    if(!state.drawerOpen)stopChat();
+  }
+  function openDrawer(){
+    if(state.drawerOpen||state.drawerPending)return;
+    state.lastFocused=document.activeElement;
+    announce('');
+    if((window.parent===window||Boolean(window.__SKANDI_SHELL__))){setDrawerVisible(true);$("skandi-mobile-closeBtn").focus({preventScroll:true});return;}
+    const requestId=nextId('drawer-open');
+    state.drawerPending=requestId;
+    requestSize(true,requestId);
+    clearTimeout(state.drawerTimer);
+    state.drawerTimer=setTimeout(()=>{
+      if(state.drawerPending!==requestId)return;
+      state.drawerPending='';
+      announce('The menu could not open. Please try again.');
+    },5000);
+  }
+  function closeDrawer(){
+    const wasOpen=state.drawerOpen||Boolean(state.drawerPending);
+    if(!wasOpen)return;
+    ++focusTransitionToken;
+    clearTimeout(state.drawerTimer);
+    state.drawerPending='';
+    setDrawerVisible(false);
+    if((window.parent!==window&&!window.__SKANDI_SHELL__))requestSize(false,nextId('drawer-close'));
+    const target=state.lastFocused instanceof HTMLElement?state.lastFocused:menuButton;
+    target.focus({preventScroll:true});
+    state.lastFocused=null;
+  }
+  function forceCloseDrawer(){
+    ++focusTransitionToken;
+    clearTimeout(state.drawerTimer);
+    state.drawerPending='';
+    setDrawerVisible(false);
+  }
+  function acceptOpenWhenResized(requestId){
+    const token=++focusTransitionToken;
+    const started=Date.now();
+    function check(){
+      if(token!==focusTransitionToken||state.drawerPending!==requestId)return;
+      if(window.innerHeight>=220){
+        clearTimeout(state.drawerTimer);
+        state.drawerPending='';
+        setDrawerVisible(true);
+        $("skandi-mobile-closeBtn").focus({preventScroll:true});
+        return;
+      }
+      if(Date.now()-started>=1100){
+        state.drawerPending='';
+        clearTimeout(state.drawerTimer);
+        announce('The menu needs a page-level mobile embed that can expand.');
+        requestSize(false,nextId('drawer-recover'));
+        return;
+      }
+      requestAnimationFrame(check);
+    }
+    requestAnimationFrame(check);
+  }
+  function chatSend(type,payload={}){post('SKANDI_SUPPORT_CHAT',{type,payload},nextId('chat'));}
+  function stopChat(){
+    if(!state.chatOpen)return;
+    chatSend('SUPPORT_CHAT_PANEL_CLOSE');
+    state.chatOpen=false;
+    drawer.classList.remove('chat-mode');
+    $('drawer-title').textContent=drawerTitle;
+  }
+  function openChat(){
+    state.chatOpen=true;
+    drawer.classList.add('chat-mode');
+    $('drawer-title').textContent='Alexandra';
+    $('chatStatus').textContent='Connecting to Alexandra…';
+    chatSend('SUPPORT_CHAT_START_ALEXANDRA',{requestId:nextId('alexandra-open')});
+    $('chatInput').focus({preventScroll:true});
+  }
+  function bubble(message,mine=false){
+    const div=document.createElement('div');
+    div.className='bubble'+(mine?' mine':'');
+    div.textContent=String(message||'').slice(0,4000);
+    $('chatLog').appendChild(div);
+    div.scrollIntoView({block:'end'});
+  }
+  for(const button of BUTTONS){
+    button.addEventListener('click',()=>{
+      if(button.dataset.skandiMobileRoute==='menu'){
+        if(state.drawerOpen)closeDrawer();else openDrawer();
+      } else if(isStaff)navigatePath(button.dataset.path);
+      else navigate(button.dataset.skandiMobileRoute);
+    });
+  }
+  $('overlay').addEventListener('click',closeDrawer);
+  $("skandi-mobile-closeBtn").addEventListener('click',()=>state.chatOpen?stopChat():closeDrawer());
+  $('staffSignOut').addEventListener('click',()=>{
+    closeDrawer();
+    post('RIAINTRA_LOGOUT',{},nextId('sign-out'));
+  });
+  $('profileLink').addEventListener('click',()=>navigate('myTrips'));
+  $('searchLink').addEventListener('click',()=>{
+    closeDrawer();
+    post('HOME_APP_FOCUS_SEARCH',{},nextId('focus'));
+  });
+  $('alexandraLink').addEventListener('click',openChat);
+  $('chatForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    const input=$('chatInput');
+    const message=input.value.trim();
+    if(!message)return;
+    bubble(message,true);
+    input.value='';
+    chatSend('SUPPORT_CHAT_SUBMIT_FORM',{message,text:message});
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){
+      if(state.chatOpen)stopChat();else closeDrawer();
+    }
+    if(event.key==='Tab'&&state.drawerOpen){
+      const visible=Array.from(drawer.querySelectorAll('summary,button:not([disabled]),input:not([disabled]),textarea:not([disabled])'))
+        .filter(el=>el.getClientRects().length>0);
+      if(!visible.length){event.preventDefault();drawer.focus();return;}
+      const first=visible[0],last=visible[visible.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    }
+  });
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent)return;
+    let message=event.data;
+    if(typeof message==='string'){try{message=JSON.parse(message);}catch(_){return;}}
+    if(!message||typeof message!=='object'||message.source!==PARENT)return;
+    if(message.type==='SKANDI_MASTER_CONFIG'){
+      const config=message.payload||{};
+      for(const key of Object.keys(config.routes||{})){
+        const candidate=safePath(config.routes?.[key]);
+        if(candidate)state.routes[key]=candidate;
+      }
+      state.currentPath=safePath(config.currentPath)||state.currentPath;
+      if(isStaff&&config.mobileNavigation?.family===family){
+        state.staffNavigation=config.mobileNavigation;
+        $('staff-drawer-actions').hidden=!state.staffNavigation.groups?.length;
+      }
+      if(isStaff){
+        const logo=config.brand?.assets?.toolWordmarks?.[family];
+        if(/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(logo||'')){
+          $('drawer-logo').src=logo;
+          $('drawer-logo').hidden=false;
+          $('drawer-brand').hidden=true;
+        }
+      } else {
+        const {customerHeader:logo,customerFooter:darkLogo}=config.brand?.assets?.logos||{};
+        if(/^https:\/\/[^\s,]+$/i.test(logo||'')){
+          $('drawer-logo').src=logo;
+          $('drawer-logo').alt=brand;
+          $('drawer-logo').hidden=false;
+          $('drawer-brand').hidden=true;
+          if(/^https:\/\/[^\s,]+$/i.test(darkLogo||''))$('drawer-logo-dark').srcset=darkLogo;
+        }
+      }
+      renderMenu();
+      return;
+    }
+    if(message.type==='HOME_APP_DRAWER_RESIZE_ACK'){
+      const requestId=String(message.requestId||'');
+      if(message.payload?.open===true){
+        if(state.drawerPending&&requestId===state.drawerPending)acceptOpenWhenResized(requestId);
+        else if(!state.drawerOpen&&!state.drawerPending)requestSize(false,nextId('drawer-stale-ack'));
+      }
+      return;
+    }
+    if(message.type==='HOME_APP_DRAWER_FORCE_CLOSE'){forceCloseDrawer();return;}
+    if(message.type==='HOME_APP_DRAWER_RESIZE_ERROR'){
+      clearTimeout(state.drawerTimer);
+      state.drawerPending='';
+      announce(message.payload?.message||'The menu could not open.');
+      return;
+    }
+    if(message.type==='SUPPORT_CHAT_OPEN'){if(state.chatOpen)$('chatStatus').textContent='Connected to Alexandra';return;}
+    if(message.type==='SUPPORT_CHAT_ERROR'){if(state.chatOpen)$('chatStatus').textContent=message.payload?.message||'Chat connection unavailable';return;}
+    if(message.type==='SUPPORT_CHAT_SNAPSHOT'&&state.chatOpen){
+      const data=message.payload||{};
+      if(Array.isArray(data.messages))for(const item of data.messages.slice(-15))if(item?.text||item?.message)bubble(item.text||item.message,Boolean(item.mine));
+      return;
+    }
+    if(message.type==='SUPPORT_CHAT_CASE_CREATED'&&state.chatOpen){$('chatStatus').textContent='Case created';return;}
+  });
+  window.addEventListener('resize',()=>{
+    if(state.drawerOpen&&window.innerWidth>1020)closeDrawer();
+    // The compiled shell or standalone Wix host owns the frame height.
+    // Resizing an already open drawer must not start another open/ACK cycle.
+  },{passive:true});
+  renderMenu();
+  post('MASTER_CONFIG_REQUEST',{context:'mobile-navigation'});
+  post('HOME_APP_READY',{},nextId('ready'));
+
+
+})();</script>
+<script data-skandi-part="transport-compliance">(function(){
+const __root=window.document.getElementById("skandi-app-root");
+const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+(() => {
+"use strict";
+const SOURCE="SKANDI_TRANSPORT_COMPLIANCE_CONTROL", PARENT="SKANDI_WIX_PARENT";
+const $=id=>document.getElementById(id);
+const label=value=>String(value||"").replaceAll("_"," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
+const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let subjects=[],records=[],requirements=[],selected=null,asOf="",pending=null,seq=0,confirmed=false;
+function feedback(text,error=false){
+  $("feedback").textContent=text;
+  $("feedback").classList.toggle("error",error);
+}
+function unlock(){
+  clearTimeout(pending?.timer);
+  pending=null;
+  document.querySelectorAll(".compliance-grid, #refreshBtn").forEach(el=>el.removeAttribute("inert"));
+  $("refreshBtn").disabled=false;
+}
+function fail(message){
+  const action=pending?.action;
+  unlock();
+  if (action==="REFRESH" || action==="READY") {
+    subjects=[]; records=[]; requirements=[]; selected=null;
+    $("review").replaceChildren();
+    $("subjects").replaceChildren();
+    $("requirements").replaceChildren();
+    $("dispatchState").textContent="Unavailable";
+    $("subjectTitle").textContent="Register unavailable";
+  }
+  if ($("reviewError")) $("reviewError").textContent=message;
+  else feedback((confirmed?"Verification saved. ":"")+message,true);
+}
+function post(action,payload={}){
+  if(pending)return;
+  const requestId=++seq;
+  pending={action,id:requestId,timer:setTimeout(()=>fail("No confirmation received. Refresh the register before retrying."),20000)};
+  $("refreshBtn").disabled=true;
+  document.querySelector(".compliance-grid").setAttribute("inert","");
+  feedback(action==="VERIFY"?"Saving verification…":action==="OPEN"?"Opening requirement…":"Loading register…");
+  window.parent.postMessage({source:SOURCE,type:"TRANSPORT_COMPLIANCE_"+action,payload,requestId,timestamp:new Date().toISOString()},"*");
+}
+function same(a,b){return a && b && a.id===b.id && a.type===b.type;}
+function applicable(q){return selected && (!q.subjectTypes.length || q.subjectTypes.includes("ALL") || q.subjectTypes.includes(selected.type));}
+function evidence(q){
+  return records.find(r=>r.subject_id===selected.id && r.subject_type===selected.type && r.requirement_code===q.code);
+}
+function renderSubjects(){
+  const search=$("subjectSearch").value.trim().toLowerCase();
+  $("subjects").innerHTML=subjects.map((s,i)=>{
+    if(![s.name,s.id,s.station,s.type].some(v=>String(v||"").toLowerCase().includes(search)))return "";
+    return '<button data-subject="'+i+'" aria-pressed="'+!!same(s,selected)+'" class="'+(same(s,selected)?"active":"")+'"><strong>'+
+      esc(s.name||s.id)+'</strong><span>'+esc([label(s.type),s.station].filter(Boolean).join(" · "))+'</span></button>';
+  }).join("") || '<p class="empty">'+(subjects.length?"No matching subjects.":"No registered subjects. You can still review the requirements.")+'</p>';
+}
+function renderRequirements(){
+  $("subjectTitle").textContent=selected?[label(selected.type),selected.name].join(" · "):"Requirement catalog";
+  $("dispatchState").textContent=!selected?"Read only":selected.dispatchBlocked?"Review required":"Evidence current";
+  $("dispatchState").className="status "+(!selected?"":selected.dispatchBlocked?"warn":"ok");
+  $("filter").disabled=!selected;
+  $("requirements").innerHTML=requirements.map((q,i)=>{
+    if(selected && !applicable(q))return "";
+    const record=selected?evidence(q):null, status=record?.effectiveStatus || "MISSING";
+    const valid=["VALID","VERIFIED"].includes(status),filter=$("filter").value;
+    if(selected && ((filter==="verified" && !valid) || (filter==="attention" && valid) ||
+       (filter==="unclassified" && q.subjectTypes.length)))return "";
+    const details=[q.code,q.authority,q.jurisdiction].filter(Boolean).join(" · ");
+    return '<div class="req"><div><strong>'+esc(q.name)+'</strong><p>'+esc(details)+'</p>'+
+      (selected?'<p><span class="status '+(valid?"ok":status==="EXPIRED"?"bad":"warn")+'">'+esc(label(status))+'</span>'+
+      (record?.expires_at?" · Expires "+esc(record.expires_at):"")+'</p>':"")+
+      (!q.subjectTypes.length?'<p>Check applicability for this subject and service.</p>':"")+
+      (!selected?'<p>'+esc(q.notes)+'</p>':"")+'</div>'+
+      (selected?'<button data-req="'+i+'">Review</button>':"")+'</div>';
+  }).join("") || '<p class="empty">No matching requirements.</p>';
+}
+function openRecord(payload){
+  const q=requirements.find(r=>r.code===payload.requirementCode);
+  if(!same(payload.subject,selected) || !q || !applicable(q))return fail("Refresh and select the requirement again.");
+  const rec=evidence(q);
+  const url=/^https:\/\/[^\s]+$/i.test(q.sourceUrl||"")?q.sourceUrl:"";
+  $("review").innerHTML='<form id="reviewEvidence"><h2 tabindex="-1" id="reviewTitle">'+esc(q.name)+'</h2>'+
+    '<p>'+esc([q.code,q.authority,label(q.evidenceType)].filter(Boolean).join(" · "))+'</p>'+
+    (q.notes?'<p>'+esc(q.notes)+'</p>':"")+
+    (url?'<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">View source</a></p>':"")+
+    (rec?'<p>'+esc([label(rec.effectiveStatus),rec.verified_by,rec.verified_at?.slice(0,10)].filter(Boolean).join(" · "))+'</p>':"")+
+    '<label>Evidence reference<input id="reference" required maxlength="160" autocomplete="off" value="'+esc(rec?.reference_number)+'"></label>'+
+    '<div class="dates"><label>Issued on (optional)<input id="issued" type="date" max="'+esc(asOf)+'" value="'+esc(rec?.issued_at)+'"></label>'+
+    '<label>Expires on<input id="expires" type="date" required min="'+esc(asOf)+'" value="'+esc(rec?.expires_at)+'"></label></div>'+
+    '<label class="check"><input type="checkbox" id="noExpiry">The evidence has no expiry date</label>'+
+    '<label class="check"><input type="checkbox" required id="checked">I reviewed the evidence and confirmed this requirement applies to the selected subject.</label>'+
+    '<div id="reviewError" role="alert"></div><div class="actions"><button class="primary" type="submit">Verify evidence</button>'+
+    '<button type="button" id="cancelReview">Cancel</button></div></form>';
+  $("reviewTitle").focus();
+  $("reviewTitle").scrollIntoView?.({block:"center"});
+  $("noExpiry").onchange=()=>{$("expires").disabled=$("noExpiry").checked;};
+  $("cancelReview").onclick=()=>{$("review").replaceChildren();};
+  $("reviewEvidence").onsubmit=e=>{
+    e.preventDefault();
+    $("reviewError").textContent="";
+    post("VERIFY",{subject:{id:selected.id,type:selected.type},requirementCode:q.code,
+      referenceNumber:$("reference").value.trim(),issuedAt:$("issued").value||null,
+      expiresAt:$("noExpiry").checked?null:$("expires").value,noExpiry:$("noExpiry").checked,
+      evidenceReviewed:$("checked").checked,expectedId:rec?.id??null,expectedVerifiedAt:rec?.verified_at??null});
+  };
+}
+$("subjectSearch").oninput=renderSubjects;
+$("filter").onchange=renderRequirements;
+$("subjects").onclick=e=>{
+  const b=e.target.closest("[data-subject]");
+  if(!b || pending)return;
+  selected=subjects[Number(b.dataset.subject)];
+  $("review").replaceChildren();
+  renderSubjects();
+  renderRequirements();
+};
+$("requirements").onclick=e=>{
+  const b=e.target.closest("[data-req]");
+  if(b && selected)post("OPEN",{subject:{type:selected.type,id:selected.id},requirementCode:requirements[Number(b.dataset.req)].code});
+};
+$("refreshBtn").onclick=()=>post("REFRESH");
+window.addEventListener("message",e=>{
+  if(e.source!==window.parent || !pending)return;
+  let m=e.data;
+  if(typeof m==="string"){try{m=JSON.parse(m);}catch{return;}}
+  if(m?.source!==PARENT || m.requestId!==pending.id)return;
+  const p=m.payload||{};
+  if(m.type==="TRANSPORT_COMPLIANCE_ERROR")return fail(p.message||"Refresh and try again.");
+  const reply={READY:"LOAD",REFRESH:"LOAD",OPEN:"OPEN_RECORD",VERIFY:"VERIFIED"}[pending.action];
+  if(m.type!=="TRANSPORT_COMPLIANCE_"+reply)return;
+  unlock();
+  feedback("");
+  if(reply==="OPEN_RECORD")return openRecord(p);
+  if(reply==="VERIFIED"){
+    if(!p.ok || !p.record?.id)return fail("Verification was not confirmed. Refresh before retrying.");
+    confirmed=true;
+    $("review").replaceChildren();
+    post("REFRESH");
+    return;
+  }
+  if(![p.subjects,p.records,p.requirements].every(Array.isArray))return fail("Incomplete register. Refresh to retry.");
+  subjects=p.subjects;
+  records=p.records;
+  requirements=p.requirements;
+  asOf=p.asOf;
+  selected=subjects.find(s=>same(s,selected)) || subjects[0] || null;
+  $("review").replaceChildren();
+  renderSubjects();
+  renderRequirements();
+  feedback((confirmed?"Verification saved. ":"")+"Register date · "+asOf+" (UTC).");
+  confirmed=false;
+});
+post("READY");
+})();
+
+
+})();</script>
+
+</body>
+</html>

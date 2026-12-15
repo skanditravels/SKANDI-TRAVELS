@@ -3654,81 +3654,103 @@
       "key": "transportCompliance",
       "route": "/riaintra/success-factors/altea/transport-compliance",
       "slug": "transport-compliance",
-      "title": "transportCompliance",
+      "title": "Transport Compliance Control",
       "family": "altea",
       "chrome": "altea",
       "mobileNavigation": true,
       "sourceDirectory": "altea-embeds/transport-compliance",
       "stem": "skandi-transport-compliance",
-      "controller": null,
-      "embedIds": [],
-      "sources": [],
+      "controller": "src/pages/Transport Compliance Control.bsgb8.js",
+      "embedIds": [
+        "#transportComplianceHtml"
+      ],
+      "sources": [
+        "SKANDI_TRANSPORT_COMPLIANCE_CONTROL"
+      ],
       "components": [],
       "binding": "explicit",
       "requiresStaff": true,
-      "status": "PENDING SOURCE",
+      "status": "BUILT",
       "files": [
         "altea-embeds/transport-compliance/skandi-transport-compliance.html",
         "altea-embeds/transport-compliance/skandi-transport-compliance.css",
         "altea-embeds/transport-compliance/skandi-transport-compliance.js"
       ],
-      "missing": [
-        "altea-embeds/transport-compliance/skandi-transport-compliance.html",
-        "altea-embeds/transport-compliance/skandi-transport-compliance.css",
-        "altea-embeds/transport-compliance/skandi-transport-compliance.js"
+      "missing": [],
+      "issues": [],
+      "backend": [
+        "src/backend/SKANDI_CORE/documentControl.web.js"
       ],
-      "issues": [
-        "No verified canonical controller mapping."
+      "messages": [
+        "SKANDI_TRANSPORT_COMPLIANCE_CONTROL",
+        "SKANDI_WIX_PARENT",
+        "TRANSPORT_COMPLIANCE_ERROR",
+        "TRANSPORT_COMPLIANCE_LOAD",
+        "TRANSPORT_COMPLIANCE_OPEN",
+        "TRANSPORT_COMPLIANCE_OPEN_RECORD",
+        "TRANSPORT_COMPLIANCE_READY",
+        "TRANSPORT_COMPLIANCE_REFRESH",
+        "TRANSPORT_COMPLIANCE_VERIFIED",
+        "TRANSPORT_COMPLIANCE_VERIFY"
       ],
-      "backend": [],
-      "messages": [],
-      "output": null,
+      "output": "dist/transport-compliance/index.html",
       "dynamic": false,
-      "sourceStatus": "PENDING SOURCE",
-      "blockers": [
-        "No verified canonical controller mapping."
-      ],
-      "retainedArtifact": false
+      "sourceStatus": "COMPLETE SOURCE",
+      "blockers": [],
+      "receiver": "altea-embeds/transport-compliance/skandi-transport-compliance.receiver.html",
+      "receiverFile": "altea-embeds/transport-compliance/skandi-transport-compliance.receiver.html",
+      "sha256": "5878899d292d00c773f026c092bc7b934164c04aa938bdb7f2906f742465f446",
+      "bytes": 109354
     },
     {
       "key": "internalPolicies",
       "route": "/riaintra/success-factors/legal-internal/policies-internal",
       "slug": "internal-policies",
-      "title": "internalPolicies",
+      "title": "RIAINTRA Policies",
       "family": "riaintra",
       "chrome": "riaintra",
       "mobileNavigation": true,
       "sourceDirectory": "riaintra-embeds/internal-policies",
       "stem": "skandi-internal-policies",
-      "controller": null,
-      "embedIds": [],
-      "sources": [],
+      "controller": "src/pages/RIAINTRA Policies.k053q.js",
+      "embedIds": [
+        "#internalLegalPolicyEmbed"
+      ],
+      "sources": [
+        "SKANDI_LEGAL_DOCUMENT"
+      ],
       "components": [],
       "binding": "explicit",
       "requiresStaff": true,
-      "status": "PENDING SOURCE",
+      "status": "BUILT",
       "files": [
         "riaintra-embeds/internal-policies/skandi-internal-policies.html",
         "riaintra-embeds/internal-policies/skandi-internal-policies.css",
         "riaintra-embeds/internal-policies/skandi-internal-policies.js"
       ],
-      "missing": [
-        "riaintra-embeds/internal-policies/skandi-internal-policies.html",
-        "riaintra-embeds/internal-policies/skandi-internal-policies.css",
-        "riaintra-embeds/internal-policies/skandi-internal-policies.js"
+      "missing": [],
+      "issues": [],
+      "backend": [
+        "src/backend/SKANDI_CORE/policyControl.web.js"
       ],
-      "issues": [
-        "No verified canonical controller mapping."
+      "messages": [
+        "LEGAL_DOCUMENT_BACK",
+        "LEGAL_DOCUMENT_DATA",
+        "LEGAL_DOCUMENT_HEIGHT",
+        "LEGAL_DOCUMENT_READY",
+        "LEGAL_DOCUMENT_REFRESH",
+        "LEGAL_ERROR",
+        "SKANDI_LEGAL_DOCUMENT",
+        "SKANDI_WIX_PARENT"
       ],
-      "backend": [],
-      "messages": [],
-      "output": null,
+      "output": "dist/internal-policies/index.html",
       "dynamic": false,
-      "sourceStatus": "PENDING SOURCE",
-      "blockers": [
-        "No verified canonical controller mapping."
-      ],
-      "retainedArtifact": false
+      "sourceStatus": "COMPLETE SOURCE",
+      "blockers": [],
+      "receiver": "riaintra-embeds/internal-policies/skandi-internal-policies.receiver.html",
+      "receiverFile": "riaintra-embeds/internal-policies/skandi-internal-policies.receiver.html",
+      "sha256": "b44a71412a8dbb092687d34896a42e8a0795d3dd1b334c7fb19158a8a100b7b4",
+      "bytes": 116080
     },
     {
       "key": "infoControl",

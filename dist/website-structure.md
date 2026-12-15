@@ -56,8 +56,8 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | helpDesk | /riaintra/success-factors/helpdesk | riaintra-embeds/help-desk/skandi-help-desk.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
 | financeControl | /riaintra/success-factors/finance-control | riaintra-embeds/finance-control/skandi-finance-control.{html,css,js} | riaintra / riaintra | src/pages/Finance Control.gboi3.js | BUILT |
 | documentControl | /riaintra/success-factors/document-control | riaintra-embeds/document-control/skandi-document-control.{html,css,js} | riaintra / riaintra | src/pages/Staff Document Control.ycgof.js | BUILT |
-| transportCompliance | /riaintra/success-factors/altea/transport-compliance | altea-embeds/transport-compliance/skandi-transport-compliance.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
-| internalPolicies | /riaintra/success-factors/legal-internal/policies-internal | riaintra-embeds/internal-policies/skandi-internal-policies.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
+| transportCompliance | /riaintra/success-factors/altea/transport-compliance | altea-embeds/transport-compliance/skandi-transport-compliance.{html,css,js} | altea / altea | src/pages/Transport Compliance Control.bsgb8.js | BUILT |
+| internalPolicies | /riaintra/success-factors/legal-internal/policies-internal | riaintra-embeds/internal-policies/skandi-internal-policies.{html,css,js} | riaintra / riaintra | src/pages/RIAINTRA Policies.k053q.js | BUILT |
 | infoControl | /riaintra/success-factors/altea/info-control | altea-embeds/info-control/skandi-info-control.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
 | payroll | /riaintra/success-factors/payroll | riaintra-embeds/payroll/skandi-payroll.{html,css,js} | riaintra / riaintra | src/pages/Payroll.rzo0a.js | BUILT |
 | country | /destinations/explore | skandi-embeds/country/skandi-country.{html,css,js} | public / public | src/pages/Explore.nxtpn.js | BUILT |
@@ -103,7 +103,6 @@ These actual repository controllers are preserved. No new route or build is inve
 - `src/pages/My Subscriptions.dhnz8.js`
 - `src/pages/Notifications.blgc5.js`
 - `src/pages/Policy Documents.bd8ok.js`
-- `src/pages/RIAINTRA Policies.k053q.js`
 - `src/pages/SKANDI Club Log In.bytg4.js`
 - `src/pages/SKANDI Club Support.yk7x3.js`
 - `src/pages/SKANDI Language & Currency.m4h84.js`
@@ -112,7 +111,6 @@ These actual repository controllers are preserved. No new route or build is inve
 - `src/pages/Side Cart.m1dgm.js`
 - `src/pages/Success Popup.hdnsk.js`
 - `src/pages/Thank You Page.jyzh7.js`
-- `src/pages/Transport Compliance Control.bsgb8.js`
 - `src/pages/Travel Assistant.elfkf.js`
 
 ## Readiness details
@@ -121,8 +119,6 @@ These actual repository controllers are preserved. No new route or build is inve
 - **packages**: NOT READY: No verified canonical controller mapping.
 - **alteaTimatic**: NOT READY: No verified canonical controller mapping.
 - **helpDesk**: NOT READY: No verified canonical controller mapping.
-- **transportCompliance**: NOT READY: No verified canonical controller mapping.
-- **internalPolicies**: NOT READY: No verified canonical controller mapping.
 - **infoControl**: NOT READY: No verified canonical controller mapping.
 - **clubSupport**: NOT READY: No verified canonical controller mapping.
 - **travelAssistant**: NOT READY: No verified canonical controller mapping.
