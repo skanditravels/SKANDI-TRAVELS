@@ -7433,3 +7433,8 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
 </body>
 </html>
 ```
+
+
+## INFO / LOG — OPS-03 Transfer DCS projection
+
+Confirmed managed SKANDI transfer components use the OPS allocation ledger, not the full booking passenger list. Published allocations expose only the allocated group and current coach registration/capacity. Draft or missing ledger records are held; no invented coach/date/flight/passengers. Group check-off is server-confirmed via ops_transfer_checkoff. No group-level boarding, seat assignment, dispatch or official coach documents. Existing nonmanaged workflows remain separate; same receiver and controller. See OPS Control INFO / LOG and staged SQL.

@@ -634,7 +634,7 @@ function passengerPatch(input={},before={}){
   if(p.boardingStatus!==undefined)payload.boardingStatus=upper(p.boardingStatus,80);
   if(p.baggageCount!==undefined)payload.baggageCount=Math.max(0,Number(p.baggageCount||0));
   if(p.baggageWeight!==undefined)payload.baggageWeight=Math.max(0,Number(p.baggageWeight||0));
-  if(p.payload&&typeof p.payload==="object")Object.assign(payload,p.payload);
+  if(p.payload&&typeof p.payload==="object"){if(Object.prototype.hasOwnProperty.call(p.payload,"transferDcs"))throw new Error("TRANSFER_DCS_REQUIRES_SERVICE");Object.assign(payload,p.payload);}
   body.payload=payload;body.updated_at=now();
   return body;
 }
@@ -1718,6 +1718,33 @@ export async function updateAlteaDcsPassengerCore(input={}){
 }
 
 
+function opsManagedTransfer(component){
+  const p=obj(component?.payload);
+  return upper(component?.component_type,80)==="TRANSFER"&&upper(component?.supplier,80)==="SKANDI"&&(p.source==="INVENTORY_CONTROL_V9_12"||!!p.datedInventoryId);
+}
+async function loadOpsTransferAllocationProjection(components){
+  const managed=components.filter(opsManagedTransfer),rows=[],services=[],vehicles=[];
+  if(!managed.length)return {available:true,allocations:new Map(),services:new Map(),vehicles:new Map()};
+  try{
+    for(let i=0;i<managed.length;i+=100){
+      const ids=managed.slice(i,i+100).map(c=>c.id).filter(isUuid);
+      if(ids.length)rows.push(...await select("ops_transfer_allocations",{select:"component_id,service_id,booking_id,dated_inventory_id,passenger_ids,quantity",component_id:"in.("+ids.join(",")+")",limit:"100"}));
+    }
+    const serviceIds=[...new Set(rows.map(a=>a.service_id).filter(isUuid))];
+    for(let i=0;i<serviceIds.length;i+=100)services.push(...await select("vehicle_assignments",{select:"id,payload,route_id,start_time,end_time,status",id:"in.("+serviceIds.slice(i,i+100).join(",")+")",limit:"100"}));
+    const vehicleIds=[...new Set(services.map(s=>obj(s.payload).vehicleId).filter(isUuid))];
+    for(let i=0;i<vehicleIds.length;i+=100)vehicles.push(...await select("ops_transport_vehicles",{select:"id,display_name,registration,seat_capacity,status,inspection_due,insurance_due",id:"in.("+vehicleIds.slice(i,i+100).join(",")+")",limit:"100"}));
+    return {available:true,allocations:new Map(rows.map(a=>[a.component_id,a])),services:new Map(services.map(a=>[a.id,a])),vehicles:new Map(vehicles.map(a=>[a.id,a]))};
+  }catch(_){return {available:false,allocations:new Map(),services:new Map(),vehicles:new Map()};}
+}
+function projectOpsTransferDeparture(component,booking,passengers,projection){
+  const p=obj(component.payload),base=transferDeparture(component,booking,[]),a=projection.allocations.get(component.id),s=a&&projection.services.get(a.service_id),sp=obj(s?.payload),v=projection.vehicles.get(sp.vehicleId);
+  const selected=a?passengers.filter(x=>arr(a.passenger_ids).includes(x.id)&&x.booking_id===component.booking_id):[];
+  const valid=projection.available&&a&&s&&v&&a.booking_id===component.booking_id&&a.dated_inventory_id===p.datedInventoryId&&s.route_id===a.dated_inventory_id&&sp.kind==="BUS"&&sp.operatorType==="OWN"&&upper(component.status,80)==="CONFIRMED"&&!!booking&&!["CANCELLED","CANCELED","VOID"].includes(upper(booking.status,80))&&Number(a.quantity)===Number(component.quantity)&&selected.length===Number(a.quantity)&&Number(sp.passengerCount)>=Number(a.quantity)&&Number(v.seat_capacity)>=Number(sp.passengerCount);
+  const status=!projection.available?"UNAVAILABLE":!a?"UNALLOCATED":!valid?"REVIEW":s.status==="DRAFT"?"PLANNED":s.status==="COMPLETED"?"COMPLETED":["SCHEDULED","CONFIRMED"].includes(s.status)?"PUBLISHED":"REVIEW";
+  const published=status==="PUBLISHED"||status==="COMPLETED";
+  return {...base,opsAllocationManaged:true,opsAllocationStatus:status,opsServiceId:valid?s.id:"",serviceNumber:valid?clean(sp.label||s.id,120):base.serviceNumber,date:clean(p.serviceDate||p.startDate||"",20),scheduled:valid?clean(s.start_time,80):"—",estimated:valid?clean(s.start_time,80):"—",bay:clean(p.meetingPoint||p.bay||"",300),vehicle:valid?clean(v.display_name,300):"Not allocated",vehicleRegistration:valid?clean(v.registration,100):"",capacity:valid?Number(v.seat_capacity):0,booked:published?selected.length:0,driver:"See OPS roster",guide:"See OPS roster",associatedFlight:clean(p.associatedFlight||p.flightNumber,80),status:published?(status==="COMPLETED"?"CLOSED":"OPEN"):"HOLD",passengers:published?selected.map(x=>({...passengerView(x),transferDcs:obj(x.payload?.transferDcs)})):[],raw:{...component,payload:p,passengers:[]}};
+}
 function transferDeparture(component,booking,passengers){
   const p=obj(component.payload),state=obj(p.transferDcsState);
   const service=clean(p.serviceNumber||p.transferNumber||component.supplier_reference||`TRF-${String(component.id).slice(0,8).toUpperCase()}`,120);
@@ -1739,7 +1766,7 @@ function transferDeparture(component,booking,passengers){
 }
 export async function getTransferDcsBootstrapCore(input={}){
   await requireReservationsAccessCore();
-  const rows=await select("altea_booking_components",{select:"*",order:"created_at.desc",limit:"1200"});
+  const rows=await select("altea_booking_components",{select:"*",...(isUuid(input.bookingId)?{booking_id:qeq(input.bookingId)}:{}),order:"created_at.desc",limit:"1200"});
   let transfers=rows.filter(c=>upper(c.component_type,80).includes("TRANSFER")&&!["REMOVED","CANCELLED"].includes(upper(c.status,80)));
   if(isUuid(input.bookingId))transfers=transfers.filter(c=>c.booking_id===input.bookingId);
   const bids=[...new Set(transfers.map(c=>c.booking_id).filter(Boolean))];
@@ -1749,12 +1776,26 @@ export async function getTransferDcsBootstrapCore(input={}){
     select("altea_passengers",{select:"*",booking_id:`in.(${bids.join(",")})`,limit:"5000"})
   ]);
   const bm=new Map(bookings.map(b=>[b.id,b]));
-  return{ok:true,departures:transfers.map(c=>transferDeparture(c,bm.get(c.booking_id),pax.filter(x=>x.booking_id===c.booking_id))),persistenceAvailable:true};
+  const opsProjection=await loadOpsTransferAllocationProjection(transfers);
+  return{ok:true,departures:transfers.map(c=>{const b=bm.get(c.booking_id),people=pax.filter(x=>x.booking_id===c.booking_id);return opsManagedTransfer(c)?projectOpsTransferDeparture(c,b,people,opsProjection):transferDeparture(c,b,people);}),persistenceAvailable:true};
 }
 export async function updateTransferDcsPassengerCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const p=await passengerRow(input.passengerId);if(!p)throw new Error("PASSENGER_NOT_FOUND");
-  const dep=clean(input.departureId||input.componentId,100);if(!dep)throw new Error("TRANSFER_DEPARTURE_REQUIRED");
+  const dep=clean(input.departureId||input.componentId,100);if(!isUuid(dep))throw new Error("TRANSFER_DEPARTURE_REQUIRED");
+  const c=await componentRow(dep);
+  if(!c||!upper(c.component_type,80).includes("TRANSFER")||c.booking_id!==p.booking_id||input.bookingId&&input.bookingId!==p.booking_id||input.componentId&&input.componentId!==dep||["REMOVED","CANCELLED","CANCELED"].includes(upper(c.status,80)))throw new Error("TRANSFER_PASSENGER_COMPONENT_MISMATCH");
+  if(opsManagedTransfer(c)){
+    if(!actor(session))throw new Error("OPS_TRANSPORT_ACTOR_REQUIRED");
+    const changes=obj(input.patch);
+    if(Object.keys(changes).some(k=>!["acceptance","bags","weight","remarks","voucherVerified","boarding"].includes(k))||changes.boarding!==undefined&&changes.boarding!=="NOT_BOARDED")throw new Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
+    const allowed=Object.fromEntries(Object.entries(changes).filter(([k])=>k!=="boarding"));
+    if(!Object.keys(allowed).length)throw new Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
+    const result=await rpcRequest({functionName:"ops_transfer_checkoff",body:{p_data:{componentId:c.id,bookingId:c.booking_id,passengerId:p.id,agentId:actor(session),patch:allowed}}});
+    const row=Array.isArray(result)?result[0]:result;
+    if(row?.ok!==true||row.passengerId!==p.id||row.componentId!==c.id)throw new Error("OPS_TRANSPORT_CHECKOFF_UNVERIFIED");
+    return {ok:true,passengerId:p.id,opsManaged:true};
+  }
   const payload=obj(p.payload),td=obj(payload.transferDcs);
   td[dep]={...obj(td[dep]),...obj(input.patch),updatedAt:now()};payload.transferDcs=td;
   if(input.patch?.bags!==undefined)payload.baggageCount=Math.max(0,Number(input.patch.bags||0));
@@ -1767,6 +1808,8 @@ export async function updateTransferDcsDepartureCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const c=await componentRow(input.componentId||input.departureId);if(!c)throw new Error("TRANSFER_COMPONENT_NOT_FOUND");
   if(!upper(c.component_type,80).includes("TRANSFER"))throw new Error("TRANSFER_COMPONENT_REQUIRED");
+  if(input.bookingId&&input.bookingId!==c.booking_id)throw new Error("TRANSFER_PASSENGER_COMPONENT_MISMATCH");
+  if(opsManagedTransfer(c))throw new Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
   const payload={...obj(c.payload),transferDcsState:{...obj(c.payload?.transferDcsState),...obj(input.patch),updatedAt:now()}};
   if(["REMOVED","CANCELLED","CANCELED"].includes(upper(c.status,80)))throw new Error("Transfer component is no longer active.");
   const updated=await patch("altea_booking_components",{id:qeq(c.id),updated_at:qeq(c.updated_at)},{payload,updated_at:now()});
@@ -1775,6 +1818,10 @@ export async function updateTransferDcsDepartureCore(input={}){
   return{ok:true,componentId:c.id};
 }
 export async function recordTransferDcsDocumentCore(input={}){
+  await requireReservationsAccessCore({write:true});
+  const c=await componentRow(input.componentId||input.departureId);
+  if(!c||c.booking_id!==input.bookingId||!upper(c.component_type,80).includes("TRANSFER"))throw new Error("TRANSFER_COMPONENT_REQUIRED");
+  if(opsManagedTransfer(c))throw new Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
   return generateAlteaBookingDocumentCore({...input,componentId:input.componentId||input.departureId,
     documentType:input.documentType||"TRANSFER_DOCUMENT"});
 }

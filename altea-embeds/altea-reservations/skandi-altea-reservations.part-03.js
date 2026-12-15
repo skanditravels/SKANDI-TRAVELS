@@ -689,6 +689,11 @@ function openSkandiCheckout(){
   function normalizeTransferDeparture(raw, index = 0) {
     const p = raw?.payload || {}; 
     const b = booking();
+    const managed=raw?.opsAllocationManaged===true||((raw?.supplier==="SKANDI"||raw?.supplier==null)&&(p.source==="INVENTORY_CONTROL_V9_12"||!!p.datedInventoryId)&&normalizedType(raw?.componentType||raw?.entityType)==="TRANSFER");
+    if(managed){
+      const verified=raw?.opsAllocationManaged===true,allocationStatus=verified?raw.opsAllocationStatus:"UNAVAILABLE",published=["PUBLISHED","COMPLETED"].includes(allocationStatus);
+      return {id:String(raw.id||raw.componentId||""),componentId:raw.componentId||raw.id||"",bookingId:raw.bookingId||"",serviceNumber:String(raw.serviceNumber||raw.title||"Unallocated transfer"),direction:String(raw.direction||raw.raw?.payload?.direction||p.direction||"UNKNOWN").toUpperCase(),origin:String(raw.origin||p.pickupLocation||p.origin||"Not recorded"),destination:String(raw.destination||p.dropoffLocation||p.destination||"Not recorded"),date:String(raw.date||p.serviceDate||""),scheduled:String(raw.scheduled||"—"),estimated:String(raw.estimated||"—"),bay:String(raw.bay||"Not recorded"),vehicle:String(raw.vehicle||"Not allocated"),vehicleRegistration:String(raw.vehicleRegistration||""),capacity:verified?Number(raw.capacity||0):0,booked:published?Number(raw.booked||0):0,driver:String(raw.driver||"See OPS roster"),guide:String(raw.guide||"See OPS roster"),associatedFlight:String(raw.associatedFlight||"Not recorded"),status:published?(allocationStatus==="COMPLETED"?"CLOSED":"OPEN"):"HOLD",opsManaged:true,allocationStatus,opsServiceId:verified?raw.opsServiceId:"",raw};
+    }
     
     let status = normalizedType(raw?.transferStatus || raw?.operationalStatus || p.transferStatus || p.operationalStatus || raw?.status || "OPEN");
     if (["CONFIRMED","BOOKED","ACTIVE","PUBLISHED"].includes(status)) status = "OPEN";
@@ -755,6 +760,7 @@ function openSkandiCheckout(){
   function transferPassengers(dep) {
     if (!dep) return [];
     const raw = dep.raw || {};
+    if(dep.opsManaged)return raw.opsAllocationManaged===true&&["PUBLISHED","COMPLETED"].includes(dep.allocationStatus)&&Array.isArray(raw.passengers)?raw.passengers:[];
     if (Array.isArray(raw.passengers) && raw.passengers.length) return raw.passengers;
     if (Array.isArray(raw.payload?.passengers) && raw.payload.passengers.length) return raw.payload.passengers;
     if (!workspace()?.booking) return [];
@@ -764,14 +770,14 @@ function openSkandiCheckout(){
   function transferPaxState(dep, p) {
     if (!dep || !p) return { acceptance: "BOOKED", boarding: "NOT_BOARDED", seat: "", bags: 0, weight: 0, boardedAt: "" };
     const depId = dep.id, pid = p.id || p.passengerId || p.passengerRef || paxName(p);
-    const saved = state.transferDcsPassengerState[depId]?.[pid] || {};
+    const saved = dep.opsManaged?{}:state.transferDcsPassengerState[depId]?.[pid] || {};
     const source = p.transferDcs?.[depId] || p.payload?.transferDcs?.[depId] || {};
     return {
       acceptance: normalizedType(saved.acceptance || source.acceptance || source.status || "BOOKED"),
       boarding: normalizedType(saved.boarding || source.boarding || "NOT_BOARDED"),
       seat: String(saved.seat || source.seat || ""),
-      bags: Number(saved.bags ?? source.bags ?? p.baggageCount ?? p.payload?.baggageCount ?? 0) || 0,
-      weight: Number(saved.weight ?? source.weight ?? p.baggageWeight ?? p.payload?.baggageWeight ?? 0) || 0,
+      bags: Number(saved.bags ?? source.bags ?? (dep.opsManaged?0:(p.baggageCount ?? p.payload?.baggageCount ?? 0))) || 0,
+      weight: Number(saved.weight ?? source.weight ?? (dep.opsManaged?0:(p.baggageWeight ?? p.payload?.baggageWeight ?? 0))) || 0,
       boardedAt: String(saved.boardedAt || source.boardedAt || ""),
       voucherVerified: Boolean(saved.voucherVerified ?? source.voucherVerified ?? false),
       remarks: String(saved.remarks || source.remarks || "")
@@ -825,9 +831,16 @@ function openSkandiCheckout(){
       ${renderTransferDcsTab(dep)}`;
   }
 
+  function renderOpsTransferCheckoff(dep){
+    const list=transferPassengers(dep),p=transferSelectedPax(dep),active=dep.allocationStatus==="PUBLISHED"&&state.transferDcsPersistence;
+    const note=dep.allocationStatus==="PLANNED"?"Draft allocation — publish the service in OPS before check-off.":dep.allocationStatus==="COMPLETED"?"Completed service — historical passenger group.":active?"This is the allocated booking group, not the whole coach manifest. Seat assignment, boarding and dispatch must be controlled at coach level.":"No verified published allocation. Return to OPS Fleet & Dispatch.";
+    const st=p?transferPaxState(dep,p):null;
+    return `<section class="panel"><div class="panel-head">OPS allocation · ${escapeHTML(dep.allocationStatus)}</div><div class="panel-body"><p class="muted">${escapeHTML(note)}</p><div class="money-line"><span>Coach</span><strong>${escapeHTML(dep.vehicle)} · ${escapeHTML(dep.vehicleRegistration||"—")}</strong></div><div class="money-line"><span>Allocated group</span><strong>${list.length} passengers · coach capacity ${dep.capacity||"—"}</strong></div></div><div class="panel-body" style="padding:0"><table class="data-table"><thead><tr><th>Passenger</th><th>Check-off</th><th>Luggage</th><th></th></tr></thead><tbody>${list.map(x=>{const v=transferPaxState(dep,x);return `<tr><td>${escapeHTML(paxName(x))}</td><td>${escapeHTML(v.acceptance)}</td><td>${v.bags} pc · ${v.weight} kg</td><td><button class="link" data-action="select-transfer-passenger" data-passenger-id="${escapeAttr(transferPaxId(x))}">Select</button></td></tr>`}).join("")}</tbody></table></div>${active&&p?`<div class="panel-body"><strong>${escapeHTML(paxName(p))}</strong><div class="action-stack"><button class="primary" data-action="transfer-accept">Check off</button><button class="secondary" data-action="transfer-voucher-verify">${st.voucherVerified?"Voucher verified":"Verify voucher"}</button><button class="secondary" data-action="transfer-bag">Record luggage</button><button class="secondary" data-action="transfer-noshow">Mark no-show</button></div></div>`:""}</section>`;
+  }
   function renderTransferDcsTab(dep) {
     if (state.transferDcsTab === "departures") return renderTransferDepartures();
     if (!dep) return `<section class="panel"><div class="panel-head">${escapeHTML(humanize(state.transferDcsTab))}</div><div class="panel-body">${emptyState("▰", "No transfer departure selected", "Load today's transfer departures from the Airport Day Dashboard.")}</div></section>`;
+    if(dep.opsManaged)return renderOpsTransferCheckoff(dep);
     if (state.transferDcsTab === "acceptance") return renderTransferAcceptance(dep);
     if (state.transferDcsTab === "seats") return renderTransferSeatControl(dep);
     if (state.transferDcsTab === "boarding") return renderTransferBoarding(dep);
@@ -837,7 +850,7 @@ function openSkandiCheckout(){
   function renderTransferDepartures() {
     const list = transferDepartures();
     const dir = state.transferDcsDirection;
-    const filtered = list.filter(d => d.direction === dir);
+    const filtered = list.filter(d => d.direction === dir || d.opsManaged&&d.direction==="UNKNOWN");
     
     return `<section class="panel">
       <div class="panel-head">Airport Day Operations</div>
@@ -1131,6 +1144,12 @@ function openSkandiCheckout(){
   }
   function transferSavePassenger(dep, p, patch, message) {
     if (!dep || !p) return;
+    if(dep.opsManaged){
+      if(dep.allocationStatus!=="PUBLISHED"||!state.transferDcsPersistence||!transferPassengers(dep).some(x=>x.id===p.id))return toast("OPS allocation required","Refresh the published coach allocation first.","warning");
+      if(Object.keys(patch).some(k=>!["acceptance","bags","weight","remarks","voucherVerified","boarding"].includes(k))||patch.boarding&&patch.boarding!=="NOT_BOARDED"||patch.acceptance==="WAITLIST")return toast("Coach-level control required","Seat, boarding and dispatch changes are not supported on a booking-group manifest.","warning");
+      post("ALTEA_TRANSFER_DCS_UPDATE_PASSENGER",{departureId:dep.id,componentId:dep.componentId,bookingId:dep.bookingId,passengerId:p.id,patch});
+      return;
+    }
     const depId = dep.id, pid = transferPaxId(p);
     state.transferDcsPassengerState[depId] = state.transferDcsPassengerState[depId] || {};
     state.transferDcsPassengerState[depId][pid] = { ...transferPaxState(dep, p), ...patch };
@@ -1141,6 +1160,7 @@ function openSkandiCheckout(){
   }
   function transferSaveDeparture(dep, patch, message) {
     if (!dep) return;
+    if(dep.opsManaged)return toast("Coach-level control required","Use OPS; a booking group cannot dispatch a whole coach.","warning");
     state.transferDcsDepartureState[dep.id] = { ...(state.transferDcsDepartureState[dep.id] || {}), ...patch };
     transferLog(dep, message);
     if (state.transferDcsPersistence) post("ALTEA_TRANSFER_DCS_UPDATE_DEPARTURE", { departureId: dep.id, componentId: dep.componentId, bookingId: dep.bookingId || booking()?.id, patch }, { busy: false });
@@ -1152,11 +1172,11 @@ function openSkandiCheckout(){
   function openTransferBagModal(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const st=transferPaxState(dep,p);openModal("Coach Luggage",`<div class="grid grid-2"><div class="field"><label>Pieces</label><input id="transferBagPieces" type="number" min="0" value="${escapeAttr(String(st.bags))}"></div><div class="field"><label>Total weight kg</label><input id="transferBagWeight" type="number" min="0" step="0.1" value="${escapeAttr(String(st.weight))}"></div></div><div class="field"><label>Notes (e.g. Golf bag, Stroller)</label><textarea id="transferBagNotes">${escapeHTML(st.remarks||"")}</textarea></div>`,[{label:"Cancel",className:"secondary",close:true},{label:"Save luggage",className:"primary",onClick:()=>{const bags=Math.max(0,Number($("#transferBagPieces")?.value||0)),weight=Math.max(0,Number($("#transferBagWeight")?.value||0)),remarks=$("#transferBagNotes")?.value||"";closeModal();transferSavePassenger(dep,p,{bags,weight,remarks},`Luggage updated: ${bags} pc${weight?`, ${weight} kg`:""}`)}}])}
   function assignTransferSeat(seat){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const occupied=transferPassengers(dep).find(x=>x!==p&&transferPaxState(dep,x).seat===seat&&transferPaxState(dep,x).acceptance!=="NO_SHOW");if(occupied)return toast("Seat occupied",`${seat} is assigned to ${paxName(occupied)}.`,"warning");transferSavePassenger(dep,p,{seat},`Seat ${seat} assigned`)}
   function autoTransferSeat(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const used=new Set(transferPassengers(dep).filter(x=>transferPaxId(x)!==transferPaxId(p)).map(x=>transferPaxState(dep,x).seat).filter(Boolean));const rows=Math.ceil(dep.capacity/4);for(let r=1;r<=rows;r++)for(const l of ["A","D","B","C"]){const seat=`${r}${l}`;const position=(r-1)*4+["A","B","C","D"].indexOf(l)+1;if(position<=dep.capacity&&!used.has(seat))return assignTransferSeat(seat)}toast("Coach full","No unassigned seats remain.","warning")}
-  function transferScan(){const dep=selectedTransferDeparture();if(!dep)return;const input=$("#transferScannerInput");const val=String(input?.value||"").trim().toUpperCase();if(!val)return;const depState=state.transferDcsDepartureState[dep.id]||{};if(!depState.boardingStarted&&dep.status!=="BOARDING")return transferScanResult(false,"Boarding not started","Start boarding before scanning vouchers.");if(dep.status==="CLOSED"||depState.closed)return transferScanResult(false,"Departure closed","Coach has been dispatched.");const list=transferPassengers(dep);const p=list.find((x,i)=>{const st=transferPaxState(dep,x),ref=String(x.bookingReference||x.pnrLocator||masterReference()).toUpperCase();return String(i+1).padStart(3,"0")===val||String(st.seat).toUpperCase()===val||ref===val||String(x.lastName||x.last||"").toUpperCase()===val||paxName(x).toUpperCase()===val});if(!p)return transferScanResult(false,"Customer not found",`No match for ${val} on this coach.`);const st=transferPaxState(dep,p);if(st.boarding==="BOARDED")return transferScanResult(false,"Already boarded",`${paxName(p)} is already on the coach.`);if(!["ACCEPTED","BOARDED"].includes(st.acceptance))return transferScanResult(false,"Not checked off",`${paxName(p)} must check-in with the rep first.`);state.transferDcsSelectedPassengerId=transferPaxId(p);transferSavePassenger(dep,p,{boarding:"BOARDED",acceptance:"BOARDED",boardedAt:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})},`Boarded coach`);setTimeout(()=>transferScanResult(true,"Boarding OK",`${paxName(p)} · Seat ${transferPaxState(dep,p).seat||"unassigned"}`),0)}
+  function transferScan(){const dep=selectedTransferDeparture();if(!dep)return;if(dep.opsManaged)return toast("Coach-level control required","Boarding is not enabled for booking-group manifests.","warning");const input=$("#transferScannerInput");const val=String(input?.value||"").trim().toUpperCase();if(!val)return;const depState=state.transferDcsDepartureState[dep.id]||{};if(!depState.boardingStarted&&dep.status!=="BOARDING")return transferScanResult(false,"Boarding not started","Start boarding before scanning vouchers.");if(dep.status==="CLOSED"||depState.closed)return transferScanResult(false,"Departure closed","Coach has been dispatched.");const list=transferPassengers(dep);const p=list.find((x,i)=>{const st=transferPaxState(dep,x),ref=String(x.bookingReference||x.pnrLocator||masterReference()).toUpperCase();return String(i+1).padStart(3,"0")===val||String(st.seat).toUpperCase()===val||ref===val||String(x.lastName||x.last||"").toUpperCase()===val||paxName(x).toUpperCase()===val});if(!p)return transferScanResult(false,"Customer not found",`No match for ${val} on this coach.`);const st=transferPaxState(dep,p);if(st.boarding==="BOARDED")return transferScanResult(false,"Already boarded",`${paxName(p)} is already on the coach.`);if(!["ACCEPTED","BOARDED"].includes(st.acceptance))return transferScanResult(false,"Not checked off",`${paxName(p)} must check-in with the rep first.`);state.transferDcsSelectedPassengerId=transferPaxId(p);transferSavePassenger(dep,p,{boarding:"BOARDED",acceptance:"BOARDED",boardedAt:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})},`Boarded coach`);setTimeout(()=>transferScanResult(true,"Boarding OK",`${paxName(p)} · Seat ${transferPaxState(dep,p).seat||"unassigned"}`),0)}
   function transferScanResult(ok,title,message){const el=$("#transferScanResult");if(!el){toast(title,message,ok?"success":"danger");return}el.className=`transfer-scan-result ${ok?"success":"error"}`;el.innerHTML=`<strong>${escapeHTML(title)}</strong><div>${escapeHTML(message)}</div>`;if(ok){const i=$("#transferScannerInput");if(i){i.value="";i.focus()}}}
   
-  function printTransferCard(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const st=transferPaxState(dep,p);const no=`TC-${dep.serviceNumber}-${String(transferPassengers(dep).indexOf(p)+1).padStart(3,"0")}`;printHtml(`Transfer Card ${paxName(p)}`,transferCardHtml(dep,p,st,no))}
-  function printTransferLuggageTag(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const tag=`TRF-${String(masterReference()).replace(/[^A-Z0-9]/gi,"").slice(-6).toUpperCase()}-${String(transferPassengers(dep).indexOf(p)+1).padStart(3,"0")}`;printHtml(`Transfer Luggage Tag ${tag}`,transferLuggageTagHtml(dep,p,tag));if(state.transferDcsPersistence)post("ALTEA_TRANSFER_DCS_RECORD_DOCUMENT",{departureId:dep.id,bookingId:dep.bookingId||booking()?.id,passengerId:p.id||transferPaxId(p),documentType:"TRANSFER_LUGGAGE_TAG",documentNumber:tag},{busy:false})}
+  function printTransferCard(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;if(dep.opsManaged)return toast("Coach-level document required","No booking-group boarding card is issued.","warning");const st=transferPaxState(dep,p);const no=`TC-${dep.serviceNumber}-${String(transferPassengers(dep).indexOf(p)+1).padStart(3,"0")}`;printHtml(`Transfer Card ${paxName(p)}`,transferCardHtml(dep,p,st,no))}
+  function printTransferLuggageTag(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;if(dep.opsManaged)return toast("Coach-level document required","No booking-group baggage tag is issued.","warning");const tag=`TRF-${String(masterReference()).replace(/[^A-Z0-9]/gi,"").slice(-6).toUpperCase()}-${String(transferPassengers(dep).indexOf(p)+1).padStart(3,"0")}`;printHtml(`Transfer Luggage Tag ${tag}`,transferLuggageTagHtml(dep,p,tag));if(state.transferDcsPersistence)post("ALTEA_TRANSFER_DCS_RECORD_DOCUMENT",{departureId:dep.id,bookingId:dep.bookingId||booking()?.id,passengerId:p.id||transferPaxId(p),documentType:"TRANSFER_LUGGAGE_TAG",documentNumber:tag},{busy:false})}
   
   function transferCardBarcodeSvg(value){
     const input=String(value||"");
@@ -1324,7 +1344,7 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
       if(a==="transfer-close"){const dep=selectedTransferDeparture(),st=transferStats(dep);const remaining=Math.max(0,st.accepted-st.boarded);if(remaining>0&&!confirm(`${remaining} accepted customer(s) remain unboarded. Close and dispatch anyway?`))return;transferSaveDeparture(dep,{closed:true,status:"CLOSED"},`Coach ${dep?.serviceNumber||""} closed and dispatched`);}
       if(a==="transfer-scan")transferScan();
       if(a==="transfer-clear-activity"){state.transferDcsActivity=[];render();}
-      if(a==="print-transfer-manifest"){const dep=selectedTransferDeparture();if(dep)printHtml(`Transfer Manifest ${dep.serviceNumber}`,transferManifestHtml(dep));}
+      if(a==="print-transfer-manifest"){const dep=selectedTransferDeparture();if(dep?.opsManaged)return toast("Coach-level manifest required","This booking group is not a whole-coach manifest.","warning");if(dep)printHtml(`Transfer Manifest ${dep.serviceNumber}`,transferManifestHtml(dep));}
       if(a==="print-passenger-manifest")printPassengerManifest();
       if(a==="send-operations-manifest")post("ALTEA_SEND_MANIFEST",{bookingId:booking()?.id,bookingReference:masterReference(),manifestType:state.manifestMode});
       if(a==="view-generated-document")post("ALTEA_GET_DOCUMENT",{bookingId:booking()?.id||"",documentId:element.dataset.documentId});
@@ -1520,7 +1540,7 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
     if(event.source!==window.parent)return;const m=event.data||{};if(m.source!==PARENT_SOURCE)return;const p=m.payload||{};
     if(m.type==="ALTEA_UNIFIED_BOOTSTRAP_RESULT"){state.travelRequirementsProvider=p.travelRequirementsProvider||p.timaticProvider||state.travelRequirementsProvider||null;if(Array.isArray(p.transferDepartures))state.transferDcsDepartures=p.transferDepartures;state.transferDcsPersistence=Boolean(p.transferDcsPersistence||p.capabilities?.transferDcsPersistence||p.capabilities?.transferDcs);}
     if(m.type==="ALTEA_TRANSFER_DCS_BOOTSTRAP_RESULT"){state.transferDcsDepartures=Array.isArray(p.departures)?p.departures:[];state.transferDcsPersistence=Boolean(p.persistenceAvailable??true);if(state.activeView==="departure"||state.activeView==="baggage")render();}
-    if(m.type==="ALTEA_TRANSFER_DCS_PASSENGER_UPDATED"||m.type==="ALTEA_TRANSFER_DCS_DEPARTURE_UPDATED"){if(p.workspace)state.alteaWorkspace=p.workspace;if(Array.isArray(p.departures))state.transferDcsDepartures=p.departures;if(state.activeView==="departure"||state.activeView==="baggage")render();}
+    if(m.type==="ALTEA_TRANSFER_DCS_PASSENGER_UPDATED"||m.type==="ALTEA_TRANSFER_DCS_DEPARTURE_UPDATED"){if(p.workspace)state.alteaWorkspace=p.workspace;if(Array.isArray(p.departures)){const scope=p.workspace?.booking?.id||p.departures[0]?.bookingId;state.transferDcsDepartures=scope?[...state.transferDcsDepartures.filter(d=>d.bookingId!==scope),...p.departures]:p.departures;}if(p.opsManaged)toast("Transfer check-off saved","Confirmed by OPS allocation service.","success");if(state.activeView==="departure"||state.activeView==="baggage")render();}
     if(m.type==="ALTEA_BOOKING_RESULT"||m.type==="ALTEA_LOCAL_BOOKING_CREATED"||m.type==="ALTEA_BOOKING_UPDATED"||m.type==="ALTEA_DCS_PASSENGER_UPDATED"){if(p.workspace){state.alteaWorkspace=p.workspace;if(p.workspace.booking)upsertAlteaBooking(p.workspace.booking)}if(["booking","packagebuilder","departure","manifests"].includes(state.activeView))render();}
     if(m.type==="ALTEA_CLUB_SEARCH_RESULT"){state.clubSearchResults=p.members||p.items||[];state.clubSearchLoaded=true;if(!state.clubSelectedCustomerId&&state.clubSearchResults[0])state.clubSelectedCustomerId=state.clubSearchResults[0].customerProfileId||state.clubSearchResults[0].id||"";if(state.activeView==="club")render();}
     if(m.type==="ALTEA_CLUB_MEMBER_LINKED"||m.type==="ALTEA_CLUB_MEMBER_UPDATED"){const passengerId=p.passengerId||state.selectedPassengerId;if(passengerId&&(p.customerProfile||p.member))state.clubProfiles[passengerId]=p.customerProfile||p.member;if(p.workspace)state.alteaWorkspace=p.workspace;state.clubSelectedCustomerId=(p.customerProfile||p.member)?.customerProfileId||(p.customerProfile||p.member)?.id||state.clubSelectedCustomerId;if(state.activeView==="club"||state.activeView==="passengers")render();toast("Customer connection updated",p.message||"Passenger customer profile updated.","success")}

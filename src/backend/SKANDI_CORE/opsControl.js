@@ -81,12 +81,30 @@ async function loadTransportDemand(){
     const rows=await getRows("altea_booking_components",{select:"id,booking_id,component_type,status,quantity,title,source_entity_id,supplier,payload",component_type:"eq.TRANSFER",status:"eq.CONFIRMED",order:"created_at.desc,id.asc"},10001);
     const complete=rows.length<10001;
     const components=rows.slice(0,10000),bookingIds=[...new Set(components.map(c=>c.booking_id).filter(id=>TRANSPORT_ID.test(id)))],datedIds=[...new Set(components.map(c=>obj(c.payload).datedInventoryId).filter(id=>TRANSPORT_ID.test(id)))];
-    const bookings=[],departures=[];
+    const bookings=[],departures=[],passengers=[];
     for(let i=0;i<bookingIds.length;i+=100)bookings.push(...await getRows("altea_bookings",{select:"id,booking_reference,pnr_locator,status",id:"in.("+bookingIds.slice(i,i+100).join(",")+")"},100));
     for(let i=0;i<datedIds.length;i+=100)departures.push(...await getRows("inventory_dated_inventory",{select:"id,entity_id,service_date,start_time",id:"in.("+datedIds.slice(i,i+100).join(",")+")"},100));
     const bm=new Map(bookings.map(b=>[b.id,b])),dm=new Map(departures.map(d=>[d.id,d]));
     const items=components.map(c=>transportDemandView(c,bm.get(c.booking_id),dm.get(obj(c.payload).datedInventoryId))).filter(Boolean);
-    return {available:true,complete,items,excludedCount:components.length-items.length};
+    // Optional staged ledger. Legacy demand remains readable before deployment.
+    let allocations=[],allocationAvailable=false;
+    try{
+      allocations=await getRows("ops_transfer_allocations",{select:"component_id,service_id,booking_id,dated_inventory_id,quantity,passenger_ids,allocated_at",order:"component_id.asc"},10001);
+      allocationAvailable=allocations.length<10001;
+    }catch(_){/* staged schema not installed */}
+    const byComponent=new Map(allocations.map(a=>[a.component_id,a]));
+    if(allocationAvailable){
+      // Only travelers of the confirmed transfer bookings, no passport/contact data.
+      const eligible=new Set(items.filter(x=>x.verifiedDatedInventory&&x.supplier==="SKANDI"&&x.serviceDate>=new Date(Date.now()-86400000).toISOString().slice(0,10)&&!byComponent.has(x.id)).map(x=>x.id));
+      const ids=[...new Set(components.filter(c=>eligible.has(c.id)).map(c=>c.booking_id))];
+      for(let i=0;i<ids.length;i+=50){
+        const page=await getRows("altea_passengers",{select:"id,booking_id,first_name,last_name,passenger_ref",booking_id:"in.("+ids.slice(i,i+50).join(",")+")",order:"id.asc"},10001);
+        if(page.length>=10001){allocationAvailable=false;break;}passengers.push(...page);
+      }
+    }
+    const cb=new Map(components.map(c=>[c.id,c])),paxByBooking=new Map();
+    for(const p of passengers){if(!paxByBooking.has(p.booking_id))paxByBooking.set(p.booking_id,[]);paxByBooking.get(p.booking_id).push(p);}
+    return {available:true,complete,allocationAvailable,items:items.map(x=>{const a=byComponent.get(x.id),c=cb.get(x.id);return {...x,allocation:a?{serviceId:a.service_id,quantity:a.quantity,passengerIds:a.passenger_ids,allocatedAt:a.allocated_at}:null,passengers:allocationAvailable&&x.verifiedDatedInventory?(paxByBooking.get(c.booking_id)||[]).map(p=>({id:p.id,label:clean([p.first_name,p.last_name].filter(Boolean).join(" ")||p.passenger_ref,160)})):[]};}),excludedCount:components.length-items.length};
   }catch(_){return {available:false,complete:false,items:[],excludedCount:null};}
 }
 async function transportBootstrap(agents, vehicleAssignments, session){
@@ -113,6 +131,12 @@ async function transportBootstrap(agents, vehicleAssignments, session){
     console.error("[OPS transport bootstrap]", clean(error?.code||"OPS_TRANSPORT_UNAVAILABLE",100));
     return {available:false,vehicles:[],suppliers:[],staff:[],assignments:[],message:"Transport data is unavailable. Check that the approved transport setup is installed and try again."};
   }
+}
+async function allocateTransportDemand(session,input={}){
+  const p=obj(input),actor=transportActor(session),serviceId=clean(p.serviceId,80),componentId=clean(p.componentId,80),expectedUpdatedAt=clean(p.expectedUpdatedAt,80);
+  const passengerIds=arr(p.passengerIds).map(x=>clean(x,80));
+  if(!actor||!TRANSPORT_ID.test(serviceId)||!TRANSPORT_ID.test(componentId)||!expectedUpdatedAt||!Number.isFinite(Date.parse(expectedUpdatedAt))||p.release!==true&&(!passengerIds.length||passengerIds.length>150||passengerIds.some(x=>!TRANSPORT_ID.test(x))||new Set(passengerIds).size!==passengerIds.length))throw transportError("OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID");
+  return transportRpc("ops_transport_allocate_transfer",{actor,serviceId,componentId,expectedUpdatedAt,passengerIds,release:p.release===true});
 }
 async function saveTransportServiceV2(session,input={}){
   const p=obj(input),actor=transportActor(session),id=clean(p.id,80),vehicleId=clean(p.vehicleId,80),supplierId=clean(p.supplierId,80),operatorType=upper(p.operatorType,30),label=clean(p.label,160),status=upper(p.status||"DRAFT",30),passengerCount=Number(p.passengerCount),start=new Date(p.startAt),end=new Date(p.endAt),timeZone=clean(p.timeZone,80);
@@ -579,7 +603,9 @@ export async function handleOpsControlActionCore({type="",payload={}}={}){
   const action=upper(type,100), p=obj(payload);
   const session=action==="REFRESH"?await requireOpsSession():await requireOpsSession({write:true,requestReview:action==="RESOLVE_MYROSTER_REQUEST"});
   if(action==="REFRESH") return loadBootstrap(session,p);
-  if(action==="SAVE_TRANSPORT_VEHICLE"){
+  if(action==="ALLOCATE_TRANSPORT_DEMAND"){
+    await allocateTransportDemand(session,p);
+  }else if(action==="SAVE_TRANSPORT_VEHICLE"){
     await saveTransportVehicle(session,p);
   }else if(action==="SAVE_TRANSPORT_SERVICE_V2"){
     await saveTransportServiceV2(session,p);
@@ -611,7 +637,7 @@ export async function handleOpsControlActionCore({type="",payload={}}={}){
   }else{
     const error=new Error("OPS_CONTROL_ACTION_UNSUPPORTED"); error.code="OPS_CONTROL_ACTION_UNSUPPORTED"; throw error;
   }
-  if(["SAVE_TRANSPORT_VEHICLE","SAVE_TRANSPORT_ASSIGNMENT","SAVE_TRANSPORT_SERVICE_V2","APPROVE_TRANSPORT_NO_HOST"].includes(action)){
+  if(["ALLOCATE_TRANSPORT_DEMAND","SAVE_TRANSPORT_VEHICLE","SAVE_TRANSPORT_ASSIGNMENT","SAVE_TRANSPORT_SERVICE_V2","APPROVE_TRANSPORT_NO_HOST"].includes(action)){
     // The RPC transaction has committed. A later refresh failure must not be
     // reported as a failed save, which could lead to duplicate retries.
     try { return {ok:true,bootstrap:await loadBootstrap(session,p)}; }
