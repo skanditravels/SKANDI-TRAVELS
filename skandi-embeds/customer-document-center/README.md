@@ -1,4 +1,12 @@
-# Unregistered Wix controller
+# Customer Document Center
+
+## INFO / LOG · 2026-12-14 · Registered page
+
+The standalone page at `/travel-info/docu-sign` (jtp4b) uses `#customerDocumentCenterHtml`, child `SKANDI_CUSTOMER_DOCUMENT_CENTER` and parent `SKANDI_WIX_PARENT`. Verify the component ID in Wix before rollout. My SKANDI passes the linked cart key. Only documents returned by the current owned-booking request can open. The original lightbox returns actions when given booking context.
+
+Current sources are `skandi-customer-document-center.{html,css,js}` in this directory. Registration in `src/public/siteMap.js` supersedes the unregistered status below. Keep the universal receiver if installed. See [Phase 2](../../docs/releases/document-lifecycle-phase-2.md).
+
+## Historical unregistered notes
 
 > Current document: `skandi-embeds/_unregistered/jtp4b/README.md`. Original reference: `HTML_REF/skandi/Customer Document Center.md`.
 
@@ -9,7 +17,7 @@ Canonical route and HTML component mapping are unverified. These source slots ca
 
 ## INFO / LOG · 2026-12-14 · Document access
 
-The Wix directory lists the standalone path `/travel-info/docu-sign`. The existing controller still uses a lightbox. The retained script now displays customer summaries and errors as text. The historical HTML below predates this change. The route remains unregistered and no receiver is installed by this change. See [Phase 1 and acceptance checks](../../../docs/releases/document-access-phase-1.md).
+The Wix directory lists the standalone path `/travel-info/docu-sign`. The existing controller still uses a lightbox. The retained script now displays customer summaries and errors as text. The historical HTML below predates this change. The route remains unregistered and no receiver is installed by this change. See [Phase 1 and acceptance checks](../../docs/releases/document-access-phase-1.md).
 
 ## Imported source
 

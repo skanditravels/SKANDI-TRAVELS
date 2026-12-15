@@ -373,11 +373,11 @@
     "originalSource": "HTML_REF/skandi/Country.md"
   },
   {
-    "source": "skandi-embeds/_unregistered/jtp4b/README.md",
-    "directory": "skandi-embeds/_unregistered/jtp4b",
-    "stem": "jtp4b",
-    "disposition": "UNREGISTERED CONTROLLER",
-    "note": "Existing controller is preserved; this source is not assigned a new canonical route.",
+    "source": "skandi-embeds/customer-document-center/README.md",
+    "directory": "skandi-embeds/customer-document-center",
+    "stem": "skandi-customer-document-center",
+    "disposition": "IMPORTED",
+    "note": "Standalone booking document center with legacy lightbox support. Current behavior is documented in INFO / LOG.",
     "originalSource": "HTML_REF/skandi/Customer Document Center.md"
   },
   {

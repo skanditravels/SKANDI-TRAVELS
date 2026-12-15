@@ -7,7 +7,7 @@ import vm from "node:vm";
 import test from "node:test";
 import { inventory } from "../scripts/lib/inventory.mjs";
 import { compilePage } from "../scripts/lib/compile.mjs";
-import { isSafeInternalRoute } from "../src/public/siteMap.js";
+import { APP_ROUTES, isSafeInternalRoute } from "../src/public/siteMap.js";
 
 const require = createRequire(new URL("../scripts/package.json", import.meta.url));
 const { JSDOM } = require("jsdom");
@@ -76,7 +76,7 @@ function setup(t, { query = {}, handlers = {} } = {}) {
     window.close();
   });
   vm.runInNewContext(controller, {
-    $w, wixLocationFrontend: location, isSafeInternalRoute, URL, console,
+    $w, wixLocationFrontend: location, APP_ROUTES, isSafeInternalRoute, URL, console,
     setTimeout: (callback, delay) => {
       const timer = setTimeout(() => { timers.delete(timer); callback(); }, delay);
       timers.add(timer);
@@ -145,7 +145,7 @@ test("the profile opens a legacy trip link, shows one greeting, and keeps the ac
 test("My SKANDI shows the real next action and opens a deep-linked itinerary with a preparation checklist", async t => {
   const query = {};
   const detail = {
-    ok: true, booking: { ...trip, title: "Stockholm" },
+    ok: true, booking: { ...trip, title: "Stockholm" }, documentCartId:"CART-123",
     provider: { air: { id: "ord_test", status: "confirmed", slices: [{ segments: [{
       id: "seg_test", origin: { iataCode: "EWR", timeZone: "America/New_York" },
       destination: { iataCode: "ARN", timeZone: "Europe/Stockholm" },
@@ -171,6 +171,8 @@ test("My SKANDI shows the real next action and opens a deep-linked itinerary wit
   await setImmediate();
   assert.equal(site.current(), "trips-detail");
   assert.equal(query.trip, trip.id);
+  const link=site.find('#trip-documents [data-route]');
+  assert.equal(link.dataset.route,APP_ROUTES.customerDocumentCenter+"?bookingId=CART-123");
   assert.match(site.find("#trip-itinerary").textContent, /EWR → ARN/);
   assert.match(site.find("#trip-preparation").textContent, /Complete traveler details/);
   assert.ok(site.find('[data-trip-download="calendar"]'));

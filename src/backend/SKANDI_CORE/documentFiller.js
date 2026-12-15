@@ -1,5 +1,5 @@
 // V12 Document Filler. The database definition grants field access, never the browser.
-import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { validateValue, activeMappings, managedForm } from "backend/SKANDI_CORE/documentForms";
 import {
   ownedCustomerDocument, customerDocumentSummary, assertDocumentRevision,
   updateCurrentDocument, canAcknowledgeDocument, acknowledgeCustomerDocumentCore
@@ -25,20 +25,20 @@ async function fieldPolicy(definition) {
   const properties = object(schema?.properties);
   const entries = Array.isArray(schema)
     ? schema.map(field => [field?.name || field?.id, field])
-    : Object.entries(properties);
+    : managedForm(schema) ? schema.order.map(name => [name,properties[name]]) : Object.entries(properties);
   const required = new Set(Array.isArray(schema?.required) ? schema.required : []);
-  const mapped = await restRequest({
-    table: "document_field_mappings",
-    query: { select: "field_name,required", document_code: "eq." + definition.code, active: "eq.true", limit: 1000 }
-  });
-  if (!Array.isArray(mapped) || mapped.length >= 1000) throw new SkandiError("DOCUMENT_FIELD_CONFIGURATION_INVALID");
+  const mapped = await activeMappings(definition.code);
   const locked = new Set(mapped.map(row => row.field_name));
-  for (const row of mapped) if (row.required === true) required.add(row.field_name);
+  for (const row of mapped) if (!managedForm(schema) && row.required === true) required.add(row.field_name);
   const seen = new Set(), visible = new Map(), editable = new Map();
   for (const [name, field] of entries) {
     if (!fieldName(name) || seen.has(name) || !isRecord(field)) throw new SkandiError("DOCUMENT_FIELD_CONFIGURATION_INVALID");
     seen.add(name);
     if (field.required === true) required.add(name);
+    if (managedForm(schema) && (field.internal || locked.has(name))) {
+      required.delete(name);
+      continue;
+    }
     if (field.hidden === true || field.internal === true || field.customerVisible === false || field.writeOnly === true) continue;
     const writable = field.customerEditable === true && field.readOnly !== true && field.readonly !== true &&
       field.editable !== false && field.disabled !== true && field.computed !== true &&
@@ -72,24 +72,6 @@ async function fieldPolicy(definition) {
   return { visible, editable, required, locked };
 }
 
-function validateValue(rule, value) {
-  const invalid = () => { throw new SkandiError("DOCUMENT_FIELD_VALUE_INVALID"); };
-  if (value === null || value === "") return; // A draft may clear a value. Submission checks required fields.
-  if (rule.enum && !rule.enum.includes(value)) invalid();
-  if (rule.type === "boolean") {
-    if (typeof value !== "boolean") invalid();
-  } else if (rule.type === "number" || rule.type === "integer") {
-    if (!Number.isFinite(value) || (rule.type === "integer" && !Number.isSafeInteger(value)) ||
-        value < rule.minimum || value > rule.maximum) invalid();
-  } else {
-    if (typeof value !== "string" || value.length > Math.min(rule.maxLength ?? 10000, 10000) ||
-        value.length < rule.minLength) invalid();
-    if ((rule.type === "date" || rule.format === "date") &&
-        (!/^\d{4}-\d\d-\d\d$/.test(value) || !Number.isFinite(Date.parse(value)) ||
-          new Date(value).toISOString().slice(0, 10) !== value)) invalid();
-  }
-}
-
 function customerInstance(doc, definition, policy) {
   const issued = ["ISSUED", "SENT", "ACKNOWLEDGED"].includes(doc.status);
   const fields = object((issued ? doc.issued_payload : doc.live_payload)?.fields);
@@ -117,7 +99,7 @@ export async function getDocumentFillerPayloadCore(input = {}) {
 }
 
 async function saveFields(input, submit) {
-  const { doc, definition } = await ownedCustomerDocument(input);
+  const { doc, definition, memberId } = await ownedCustomerDocument(input);
   if (!canEdit(doc)) throw new SkandiError("DOCUMENT_INSTANCE_NOT_EDITABLE");
   assertDocumentRevision(doc, input);
   if (input.expectedTemplateVersion !== undefined && input.expectedTemplateVersion !== definition.template_version) {
@@ -146,8 +128,9 @@ async function saveFields(input, submit) {
     }
   }
   const updated = await updateCurrentDocument(doc, {
-    live_payload: { ...payload, fields: merged }, status: submit ? "READY" : "DRAFT"
-  });
+    live_payload: { ...payload, fields: merged },
+    status: submit ? (managedForm(definition.field_schema) ? "UNDER_REVIEW" : "READY") : "DRAFT"
+  }, { by: memberId, action: submit ? "Customer submitted" : "Customer saved a draft" });
   return { ok: true, instance: customerInstance(updated, definition, policy),
     message: submit ? "Document submitted for review." : "Document draft saved." };
 }

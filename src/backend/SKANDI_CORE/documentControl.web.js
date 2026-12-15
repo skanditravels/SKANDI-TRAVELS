@@ -1,5 +1,6 @@
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
+ getDocumentControlRecordCore,saveDocumentDefinitionCore,changeControlledDocumentCore,
  getDocumentControlBootstrapCore,listDocumentControlDataCore,createControlledDocumentCore,issueControlledDocumentCore,
  listMyBookingDocumentsCore,acknowledgeCustomerDocumentCore,getTransportComplianceBootstrapCore,verifyTransportComplianceCore
 } from "backend/SKANDI_CORE/documentControl";
@@ -11,3 +12,6 @@ export const listMyBookingDocuments=webMethod(Permissions.SiteMember,listMyBooki
 export const acknowledgeCustomerDocument=webMethod(Permissions.SiteMember,acknowledgeCustomerDocumentCore);
 export const getTransportComplianceBootstrap=webMethod(Permissions.SiteMember,getTransportComplianceBootstrapCore);
 export const verifyTransportCompliance=webMethod(Permissions.SiteMember,verifyTransportComplianceCore);
+export const getDocumentControlRecord=webMethod(Permissions.SiteMember,getDocumentControlRecordCore);
+export const saveDocumentDefinition=webMethod(Permissions.SiteMember,saveDocumentDefinitionCore);
+export const changeControlledDocument=webMethod(Permissions.SiteMember,changeControlledDocumentCore);

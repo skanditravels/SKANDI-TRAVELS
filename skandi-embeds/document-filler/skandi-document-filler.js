@@ -1,0 +1,156 @@
+(() => {
+"use strict";
+const SOURCE="SKANDI_DOCUMENT_FILLER", PARENT="SKANDI_WIX_PARENT";
+const $=id=>document.getElementById(id);
+let revision, timer, waiting=false, dirty=false, resultMessage="";
+const inputs=new Map();
+const display=v=>v===false?"No":v===true?"Yes":v==null||v===""?"—":String(v);
+function notice(text,error=false) {
+  $("formMessage").textContent=text;
+  $("formMessage").classList.toggle("error",error);
+}
+function post(type,payload={}) {
+  window.parent.postMessage({source:SOURCE,type:"DOCUMENT_FILLER_"+type,payload,timestamp:new Date().toISOString()},"*");
+}
+function busy(active) {
+  clearTimeout(timer);
+  waiting=active;
+  $("bookingAnswers").disabled=active;
+  for (const button of document.querySelectorAll(".booking-form button")) button.disabled=active;
+  if (active) timer=setTimeout(()=>{
+    busy(false);
+    revision=null;
+    $("bookingForm").hidden=true;
+    notice("The request could not be confirmed. Reload to check your document.",true);
+  },20000);
+}
+function request(type,fields) {
+  if (waiting) return;
+  busy(true);
+  notice(type==="READY" || type==="LOAD_REQUEST" ? "Loading document…" : "Saving…");
+  post(type,revision ? {...revision,fields} : {});
+}
+function field(name,rule,value,editable) {
+  const writable=editable && rule.customerEditable===true && !rule.readOnly;
+  const row=document.createElement(writable?"label":"div");
+  row.textContent=(rule.label||name)+(writable && rule.required?" *":"");
+  $("bookingAnswers").append(row);
+  if (!writable) {
+    row.className="entry";
+    const text=document.createElement("span");
+    text.textContent=display(value);
+    row.append(text);
+    return;
+  }
+  const choices=rule.enum || (rule.type==="boolean"?[true,false]:null);
+  const multiline=rule.type==="text" || (rule.type==="string" && rule.maxLength>200);
+  const node=document.createElement(choices?"select":multiline?"textarea":"input");
+  node.required=!!rule.required;
+  node.autocomplete="off";
+  if (choices) {
+    node.add(new Option("Choose an answer",""));
+    choices.forEach((v,i)=>node.add(new Option(display(v),String(i),false,v===value)));
+  } else {
+    if (!multiline) {
+      node.type=rule.type==="date" || rule.format==="date" ? "date" :
+        ["number","integer"].includes(rule.type) ? "number":"text";
+      if (node.type==="number") node.step=rule.type==="integer"?"1":"any";
+    }
+    for (const [from,to] of [["maxLength","maxLength"],["minLength","minLength"],["minimum","min"],["maximum","max"]]) {
+      if (rule[from]!=null) node[to]=rule[from];
+    }
+    node.value=value??"";
+  }
+  row.append(node);
+  inputs.set(name,{node,choices});
+}
+function load(data) {
+  const doc=data.instance, def=data.definition;
+  if (!doc?.id || !doc.updated_at || !Number.isSafeInteger(doc.version) || !def) {
+    $("bookingForm").hidden=true;
+    revision=null;
+    notice("Document details are incomplete. Reload to try again.",true);
+    return;
+  }
+  revision={documentId:doc.id,expectedVersion:doc.version,expectedUpdatedAt:doc.updated_at};
+  dirty=false;
+  inputs.clear();
+  $("bookingAnswers").replaceChildren();
+  $("formTitle").textContent=def.name||doc.definition_name||"Booking form";
+  $("formStatus").textContent=String(doc.status||"").replaceAll("_"," ");
+  $("formNumber").textContent=[doc.document_number,"Version "+doc.version].filter(Boolean).join(" · ");
+  const schema=def.field_schema||{};
+  const entries=Array.isArray(schema)?schema.map(r=>[r.name,r]):Object.entries(schema.properties||{});
+  const values=(doc.issued_payload||doc.live_payload)?.fields||{};
+  for (const [name,r] of entries) field(name,r,Object.hasOwn(values,name)?values[name]:null,data.editable);
+  const edit=inputs.size>0;
+  const receipt=data.canAcknowledge===true && !!doc.issued_payload && entries.length>0;
+  $("submitAnswers").hidden=$("saveAnswers").hidden=!edit;
+  $("ackReceipt").hidden=!receipt;
+  $("printAnswers").hidden=edit || !entries.length;
+  $("bookingForm").hidden=false;
+  const hint=edit?"Complete the required fields marked * or save a draft to finish later.":
+    !entries.length?"There are no fields to display for this version. Contact SKANDI if you expected a document.":
+    receipt?"Review this copy before confirming that you received it. This records receipt only.":
+    doc.status==="ACKNOWLEDGED"?"Receipt confirmed.":doc.status==="UNDER_REVIEW"?"Your answers are with our team for review.":
+    "This version is read only.";
+  notice([resultMessage,hint].filter(Boolean).join(" "));
+  resultMessage="";
+}
+function save(submit) {
+  if (!revision || !inputs.size || waiting) return;
+  const fields={};
+  for (const [key,{node,choices}] of inputs) {
+    if ((submit || node.value || node.validity.badInput) && !node.reportValidity()) return;
+    fields[key]=node.value==="" ? null : choices ? choices[Number(node.value)] :
+      node.type==="number"?node.valueAsNumber:node.value;
+  }
+  request(submit?"SUBMIT":"SAVE_DRAFT",fields);
+}
+$("bookingForm").oninput=()=>{dirty=true;};
+$("bookingForm").onsubmit=e=>{e.preventDefault();save(true);};
+$("saveAnswers").onclick=()=>save(false);
+$("ackReceipt").onclick=()=>{if (revision && !$("ackReceipt").hidden) request("ACKNOWLEDGE");};
+$("printAnswers").onclick=()=>window.print();
+function leave(action) {
+  if (dirty) {
+    notice("You have unsaved changes. ");
+    const discard=document.createElement("button");
+    discard.type="button";
+    discard.textContent="Discard changes and continue";
+    discard.onclick=()=>{dirty=false;action();};
+    $("formMessage").append(discard);
+  } else action();
+}
+$("formsBack").onclick=()=>leave(()=>post("BACK"));
+$("formsRetry").onclick=()=>leave(()=>{revision=null;request("LOAD_REQUEST");});
+window.addEventListener("message",event=>{
+  if (event.source!==window.parent) return;
+  let m=event.data;
+  if (typeof m==="string") {try {m=JSON.parse(m);} catch {return;}}
+  if (m?.source!==PARENT) return;
+  const p=m.payload||{};
+  if (m.type==="DOCUMENT_FILLER_LOAD") {
+    if (!waiting && dirty) return;
+    busy(false);
+    load(p);
+  } else if (m.type==="DOCUMENT_FILLER_ERROR") {
+    busy(false);
+    resultMessage="";
+    if (!["DOCUMENT_REQUIRED_FIELDS_MISSING","DOCUMENT_FIELD_VALUE_INVALID"].includes(p.code)) {
+      revision=null;
+      $("bookingForm").hidden=true;
+      dirty=false;
+    }
+    notice(p.message || "The request failed. Reload before continuing.",true);
+  } else if (["DOCUMENT_FILLER_SAVE_RESULT","DOCUMENT_FILLER_ACKNOWLEDGE_RESULT","DOCUMENT_FILLER_SUBMIT_RESULT"].includes(m.type) && p.ok) {
+    // The controller reloads the newly committed version before accepting edits.
+    revision=null;
+    dirty=false;
+    resultMessage=m.type==="DOCUMENT_FILLER_ACKNOWLEDGE_RESULT"?"":p.message||m.message||"";
+    notice("Updating this copy…");
+    busy(true);
+  }
+});
+request("READY");
+})();

@@ -7,7 +7,7 @@ import wixLocationFrontend from "wix-location-frontend";
 import { getCustomerSupportBootstrap, listCustomerSupportCases, getCustomerSupportCase, addCustomerSupportMessage, createCustomerSupportCase } from "backend/SKANDI_CORE/customerSupport.web";
 import { getCustomerEmailPreferences, updateCustomerEmailPreferences } from "backend/SKANDI_CORE/customerSession.web";
 import { authentication } from "wix-members-frontend";
-import { isSafeInternalRoute } from "public/siteMap";
+import { APP_ROUTES, isSafeInternalRoute } from "public/siteMap";
 import {
   getCustomerProfileBootstrap,
   openCustomerTravelWallet,
@@ -330,6 +330,10 @@ async function run(type, payload = {}) {
         break;
       case "MY_PROFILE_BOOKING_DETAIL":
         result = await getCustomerBookingDetail(payload);
+        if (result?.documentCartId) {
+          result = { ...result, documentCenterUrl: APP_ROUTES.customerDocumentCenter +
+            "?bookingId=" + encodeURIComponent(result.documentCartId) };
+        }
         break;
       case "MY_PROFILE_FLIGHT_CANCEL_QUOTE":
         result = await quoteCustomerFlightCancellation(payload);

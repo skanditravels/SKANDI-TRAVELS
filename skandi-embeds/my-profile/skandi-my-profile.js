@@ -1218,6 +1218,7 @@ function tripDocuments(detail){
     <button class="btn small soft" type="button" data-${action?"complete":"open"}-doc="${esc(doc.id)}">${action?"Review":"Open"} <span class="visually-hidden">${esc(doc.definition_name||"document")}</span></button>
   </li>`).join("");
   return `<section class="profile-panel" id="trip-documents"><h3 tabindex="-1">Documents &amp; receipts</h3>
+    ${detail.documentCenterUrl?`<button class="btn soft" type="button" data-route="${esc(detail.documentCenterUrl)}">Booking forms &amp; acknowledgements</button>`:""}
     <div id="bookingDocumentStatus" class="trip-file-status" role="status" hidden></div>
     ${required.length?`<h4>Before you travel</h4><ul class="profile-list trip-files">${rows(required,true)}</ul>`:""}
     ${available.length?`<ul class="profile-list trip-files">${rows(available,false)}</ul>`:""}

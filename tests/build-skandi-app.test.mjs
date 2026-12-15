@@ -281,7 +281,7 @@ test('repository outputs preserve IDs and contracts; failed sources are unadvert
     } else {
       const payload = { instances: [
         { id: 'one', document_number: 'DOC-1' },
-        { id: 'two', document_number: 'DOC-2', name: '<em>Second record</em>' }
+        { id: 'two', document_number: 'DOC-2', name: '<em>Second record</em>', status:'READY',version:3,updated_at:'2026-12-01T00:00:00Z' }
       ] };
       send('DOCUMENT_CONTROL_BOOTSTRAP', payload, null);
       assert.equal(document.querySelector('#tbody').textContent, '');
@@ -290,11 +290,17 @@ test('repository outputs preserve IDs and contracts; failed sources are unadvert
       search.value = 'DOC-2';
       search.dispatchEvent(new window.Event('input', { bubbles: true }));
       document.querySelector('#tbody [data-row]').click();
+      assert.equal(messages.at(-1).type, 'DOCUMENT_CONTROL_VIEW');
+      assert.equal(messages.at(-1).payload.documentId, 'two');
+      send('DOCUMENT_CONTROL_OPEN_VIEWER',{kind:'instance',document:payload.instances[1],name:payload.instances[1].name,
+        fields:[],actions:['ISSUE'],history:[],missingMappings:[]});
       assert.equal(document.querySelector('#drawerTitle').textContent, 'DOC-2');
       assert.equal(document.querySelector('#drawerBody em'), null);
       document.querySelector('#drawerBody [data-issue]').click();
       assert.equal(messages.at(-1).type, 'DOCUMENT_CONTROL_ISSUE');
       assert.equal(messages.at(-1).payload.documentId, 'two');
+      assert.equal(messages.at(-1).payload.expectedVersion, 3);
+      assert.equal(messages.at(-1).payload.expectedUpdatedAt, payload.instances[1].updated_at);
       document.querySelector('#staffDocumentDrawerClose').click();
       assert.equal(document.querySelector('#staffDocumentDrawer').classList.contains('open'), false);
     }

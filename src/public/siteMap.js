@@ -36,6 +36,8 @@ export const SITE_MAP = Object.freeze({
 export const APP_ROUTES = Object.freeze({
   country: "/destinations/explore", hotelList: "/destinations/explore/hotel-list", bookingFlow: "/booking",
   myProfile: "/my-profile",
+  customerDocumentCenter: "/travel-info/docu-sign",
+  documentFiller: "/travel-info/documen-filler",
   myTrips: "/my-profile?tab=trips", careers: "/about/careers",
   clubSupport: "/my-profile/club-support", travelAssistant: "/my-profile/travel-assistant",
   myRoster: "/riaintra/success-factors/altea/my-roster", groupTalk: "/riaintra/success-factors/altea/grouptalk",
@@ -560,6 +562,16 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     "sources": [
       "SKANDI_FORGOT_PASSWORD"
     ]
+  },
+  "customerDocumentCenter": {
+    "controller": "src/pages/Customer Document Center.jtp4b.js",
+    "embedIds": ["#customerDocumentCenterHtml"],
+    "sources": ["SKANDI_CUSTOMER_DOCUMENT_CENTER"]
+  },
+  "documentFiller": {
+    "controller": "src/pages/Document Filler.hz1s8.js",
+    "embedIds": ["#documentViewerHtml"],
+    "sources": ["SKANDI_DOCUMENT_FILLER", "SKANDI_DOCUMENT_VIEWER"]
   },
   "myProfile": {
     "controller": "src/pages/My Club Profile.u4k31.js",

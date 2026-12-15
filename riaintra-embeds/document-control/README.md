@@ -8,6 +8,12 @@
 - After the build publishes `dist/document-control/index.html` and its manifest entry, use the complete generated `skandi-document-control.receiver.html` in the existing Wix HTML component. Preserve the component ID and install the receiver only if the universal receiver is absent.
 - Publish through Wix and check the route as an authorized staff member. The backend still checks the staff session and application permission.
 
+## INFO / LOG · 2026-12-14 · Form editor and lifecycle
+
+The active triplet now uses a register, form editor and revision history. The current controller handles `DOCUMENT_CONTROL_VIEW`, `DOCUMENT_CONTROL_SAVE_DEFINITION` and `DOCUMENT_CONTROL_CHANGE` in addition to register, creation and issue requests. Issuance requires the displayed version and update time. Install the updated controller and backend together. The existing receiver remains compatible.
+
+Staff access follows the verified session and station. System administrators and holders of an explicit document management or wildcard permission key may configure fields and manage withdrawals. The earlier HTML below is historical. See [Phase 2 acceptance and limitations](../../docs/releases/document-lifecycle-phase-2.md).
+
 ## INFO / LOG · 2026-12-14 · Document access
 
 Staff issuance checks the current record and staff identity before issuing. A stale update fails and Transport Compliance alone no longer grants the document register. Customer access and acknowledgement now share booking, definition and revision checks. See [Phase 1 and acceptance checks](../../docs/releases/document-access-phase-1.md).

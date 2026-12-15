@@ -4,14 +4,13 @@
 const SOURCE="SKANDI_CUSTOMER_DOCUMENT_CENTER",PARENT="SKANDI_WIX_PARENT"; const $=id=>document.getElementById(id);
 let bookingId="",docs=[];
 function post(type,payload={}){window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*")}
-function statusClass(s){s=String(s||"").toUpperCase();if(["ISSUED","SENT","ACKNOWLEDGED","READY"].includes(s))return"ok";if(["WAITING_FOR_DATA","WAITING_FOR_SIGNATURE","WAITING_FOR_APPROVAL","REQUIRED"].includes(s))return"warn";if(["CANCELLED","REJECTED"].includes(s))return"bad";return""}
-function friendlyStatus(s){return String(s||"DRAFT").replaceAll("_"," ")}
-function groupFor(doc){const s=String(doc.status||"").toUpperCase();if(["WAITING_FOR_DATA","WAITING_FOR_SIGNATURE","WAITING_FOR_APPROVAL","REQUIRED"].includes(s))return"Action required";if(["ISSUED","SENT","ACKNOWLEDGED"].includes(s))return"Issued documents";if(String(doc.document_code||"").startsWith("F")||String(doc.document_code||"").startsWith("P10"))return"Travel changes";return"Upcoming / preparing"}
+function friendlyStatus(s){return String(s||"").toLowerCase().replaceAll("_"," ").replace(/^./,c=>c.toUpperCase())}
+function groupFor(doc){const s=String(doc.status||"").toUpperCase();if(["WAITING_FOR_DATA","WAITING_FOR_SIGNATURE","REQUIRED"].includes(s))return"Action required";if(["ISSUED","SENT","ACKNOWLEDGED"].includes(s))return"Issued documents";if(String(doc.document_code||"").startsWith("F")||String(doc.document_code||"").startsWith("P10"))return"Travel changes";return"Upcoming / preparing"}
 function render(){
  const root=$("documents");root.innerHTML="";
  const groups={"Action required":[],"Upcoming / preparing":[],"Issued documents":[],"Travel changes":[]};
  docs.forEach(d=>(groups[groupFor(d)]||groups["Upcoming / preparing"]).push(d));
- $("mAction").textContent=groups["Action required"].length;$("mReady").textContent=groups["Upcoming / preparing"].filter(d=>["READY","DRAFT"].includes(String(d.status).toUpperCase())).length;$("mIssued").textContent=groups["Issued documents"].length;$("mChanges").textContent=groups["Travel changes"].length;
+
  Object.entries(groups).forEach(([name,rows])=>{
    if (!rows.length) return;
    const heading = document.createElement("div");
@@ -37,13 +36,14 @@ function render(){
      open.dataset.open = doc.id;
      open.textContent = "Open";
      actions.appendChild(open);
-     if (["WAITING_FOR_SIGNATURE","WAITING_FOR_DATA","REQUIRED"].includes(String(doc.status).toUpperCase())) {
+     if (["WAITING_FOR_DATA","REQUIRED"].includes(String(doc.status).toUpperCase())) {
        const complete = document.createElement("button");
        complete.className = "btn primary";
        complete.dataset.action = doc.id;
        complete.textContent = "Complete";
        actions.appendChild(complete);
      }
+     if (doc.status==="DRAFT") open.textContent="Open draft";
      item.append(icon, info, actions);
      root.appendChild(item);
    });
@@ -51,7 +51,7 @@ function render(){
  if(!docs.length)root.innerHTML='<div class="empty">No travel documents have been created for this booking yet.</div>';
 }
 const rootClick=e=>{const open=e.target.closest("[data-open]"),action=e.target.closest("[data-action]");if(open)post("CUSTOMER_DOCUMENT_OPEN",{documentId:open.dataset.open});if(action)post("CUSTOMER_DOCUMENT_COMPLETE",{documentId:action.dataset.action})};
-$("documents").addEventListener("click",rootClick);$("refreshBtn").addEventListener("click",()=>post("CUSTOMER_DOCUMENT_REFRESH",{bookingId}));$("closeBtn").addEventListener("click",()=>post("CUSTOMER_DOCUMENT_CLOSE"));
+$("documents").addEventListener("click",rootClick);$("refreshBtn").addEventListener("click",()=>load("CUSTOMER_DOCUMENT_REFRESH"));$("closeBtn").addEventListener("click",()=>post("CUSTOMER_DOCUMENT_CLOSE"));
 window.addEventListener("message", event => {
   if (event.source !== window.parent) return;
   let message = event.data;
@@ -62,10 +62,11 @@ window.addEventListener("message", event => {
   const payload = message.payload || {};
   if (message.type === "CUSTOMER_DOCUMENTS_LOAD") {
     bookingId = String(payload.bookingId || "");
-    $("bookingBadge").textContent = bookingId || "BOOKING";
+    clearTimeout(timer);
     docs = Array.isArray(payload.documents) ? payload.documents : [];
     render();
   } else if (message.type === "CUSTOMER_DOCUMENTS_ERROR") {
+    clearTimeout(timer);
     docs = [];
     render();
     const notice = document.createElement("div");
@@ -74,5 +75,12 @@ window.addEventListener("message", event => {
     $("documents").replaceChildren(notice);
   }
 });
-post("CUSTOMER_DOCUMENT_CENTER_READY");
+let timer;
+function load(type) {
+  clearTimeout(timer);
+  $("documents").textContent="Loading your documents…";
+  timer=setTimeout(()=>{$("documents").textContent="The request timed out. Select Refresh to try again.";},20000);
+  post(type,{bookingId});
+}
+load("CUSTOMER_DOCUMENT_CENTER_READY");
 })();

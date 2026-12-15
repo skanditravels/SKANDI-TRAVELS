@@ -3,6 +3,7 @@
 // This bridge is V12 canonical and supports the legacy viewer contract plus the forward Document Filler contract.
 
 import wixWindowFrontend from "wix-window-frontend";
+import { APP_ROUTES } from "public/siteMap";
 import wixLocationFrontend from "wix-location-frontend";
 import {
   getDocumentFillerPayload,
@@ -146,6 +147,13 @@ $w.onReady(() => {
           return;
         }
 
+        case "DOCUMENT_FILLER_BACK":
+          if (context.bookingId) {
+            wixLocationFrontend.to(APP_ROUTES.customerDocumentCenter+"?bookingId="+encodeURIComponent(context.bookingId));
+          } else {
+            wixLocationFrontend.to(APP_ROUTES.myTrips);
+          }
+          return;
         case "DOCUMENT_VIEWER_DOWNLOAD":
         case "DOCUMENT_FILLER_DOWNLOAD":
           send(html, "DOCUMENT_VIEWER_USE_PRINT_PDF", requestContext);
