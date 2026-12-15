@@ -4,6 +4,7 @@ import wixLocation from "wix-location";
 import { authentication } from "wix-members-frontend";
 import { local } from "wix-storage-frontend";
 import { createStaffActivitySession } from "public/riaintraSession.js";
+import { handleFileControlAction } from "backend/SKANDI_CORE/fileControl.web";
 import { getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import {
   getVoyAdminBootstrap, getVoyAdvertisingReport, getVoyRevisionHistory, recoverVoyRevisionDraft, saveVoyIssue, saveVoyIssuePackage, saveVoyPage, saveVoyPages,
@@ -25,7 +26,8 @@ import { createVoyMarketingKit } from "public/voyMarketingKit.js";
 
 const EMBED_ID = "#mediaControlEmbed";
 const EMAIL_STUDIO_SOURCE = "SKANDI_MEDIA_EMAIL_STUDIO";
-const CHILD_SOURCES = new Set(["SKANDI_MEDIA_CONTROL", "SKANDI_NEWSROOM_CONTROL", "SKANDI_INTERNAL_CHROME", EMAIL_STUDIO_SOURCE]);
+const FILE_CONTROL_SOURCE = "SKANDI_FILE_CONTROL";
+const CHILD_SOURCES = new Set([FILE_CONTROL_SOURCE, "SKANDI_MEDIA_CONTROL", "SKANDI_NEWSROOM_CONTROL", "SKANDI_INTERNAL_CHROME", EMAIL_STUDIO_SOURCE]);
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
 const LOGIN_PATH = SITE_MAP.riaintra || "/riaintra";
 const PUBLIC_VOY_PATH = SITE_MAP.voy || "/voy-magazine";
@@ -65,7 +67,7 @@ function chromePayload(session = {}) {
     profile:{ ...profile, name:profileName(profile) }, apps:session.apps || [], isAltea:false
   };
 }
-async function logout() { createStaffActivitySession(local).clear(); try { await authentication.logout(); } catch (_) {} wixLocation.to("/"); }
+async function logout() { send("FILE_CONTROL_ACCESS",{enabled:false}); createStaffActivitySession(local).clear(); try { await authentication.logout(); } catch (_) {} wixLocation.to("/"); }
 async function assetAction(action, payload = {}) {
   return handleMediaControlAssetAction({ action, payload:obj(payload) });
 }
@@ -73,12 +75,18 @@ function sendEditorialCatalog() {
   send("MEDIA_CONTROL_EDITORIAL_CATALOG", { version:VERSION, pages:EDITORIAL_PAGE_CATALOG, styleProperties:WEBSITE_STYLE_PROPERTIES });
 }
 
+function sendFileControlAccess(session) {
+  const enabled = session?.loggedIn === true && session.authorized === true &&
+    (session.isSystemAdmin === true || String(session.permissionPreset || "").toLowerCase() === "all");
+  send("FILE_CONTROL_ACCESS", {enabled});
+}
 async function bootstrap(force = false) {
   if (bootstrapPromise && !force) return bootstrapPromise;
   bootstrapPromise = (async () => {
     const session = await getStaffPortalSession();
-    if (!session?.loggedIn || !session?.authorized) { wixLocation.to(LOGIN_PATH); return null; }
+    if (!session?.loggedIn || !session?.authorized) { send("FILE_CONTROL_ACCESS",{enabled:false}); wixLocation.to(LOGIN_PATH); return null; }
     lastSession = session;
+    sendFileControlAccess(session);
     send("INTERNAL_CHROME_BOOTSTRAP", chromePayload(session));
     sendEditorialCatalog();
     try { send("VOY_ADMIN_BOOTSTRAP_RESULT", (await getVoyAdminBootstrap({})) || {}); }
@@ -175,6 +183,15 @@ $w.onReady(function () {
     const type = String(message.type || "");
     const payload = payloadOf(message);
     if (source && !CHILD_SOURCES.has(source)) return;
+    if (source === FILE_CONTROL_SOURCE || type === "FILE_CONTROL_ACTION") {
+      const {requestId,action,input} = payload;
+      if (source !== FILE_CONTROL_SOURCE || type !== "FILE_CONTROL_ACTION" || !Number.isSafeInteger(requestId) || requestId < 1) return;
+      let result;
+      try { result = await handleFileControlAction({ action, input }); }
+      catch (_) { result = {ok:false,error:"FILE_CONTROL_REQUEST_FAILED"}; }
+      send("FILE_CONTROL_RESULT",{requestId,result});
+      return;
+    }
     try {
       if (source === EMAIL_STUDIO_SOURCE) { await handleEmailStudio(type, payload, message.requestId); return; }
       if (source === "SKANDI_INTERNAL_CHROME") {
@@ -182,7 +199,7 @@ $w.onReady(function () {
         if (type === "INTERNAL_LOGOUT") { await logout(); return; }
         if (type === "INTERNAL_NAVIGATE") { const path = payload.path || message.path || ""; if (isSafeInternalRoute(path)) wixLocation.to(path); return; }
       }
-      if (type === "MEDIA_CONTROL_READY") { sendEditorialCatalog(); await bootstrap(); return; }
+      if (type === "MEDIA_CONTROL_READY") { sendEditorialCatalog(); sendFileControlAccess(await bootstrap()); return; }
       if (type === "MEDIA_CONTROL_CATALOG_REQUEST") { sendEditorialCatalog(); return; }
       if (type === 'MEDIA_CONTROL_WEBSITE_ACTION') {
         const allowed = ['GET_WEBSITE_DESIGN','SAVE_WEBSITE_DESIGN','GET_WEBSITE_PREVIEW','SEARCH_MEDIA_SOURCES','IMPORT_MEDIA_SOURCE','IMPORT_WEBSITE_IMAGE','GET_WEBSITE_FONT','GET_HOME_CARD_MANAGER','SAVE_HOME_CARD_MANAGER','TEST_MEDIA_CONNECTOR','LIST_CANVA_TEMPLATES','CREATE_EDITORIAL_SUGGESTION','RESEARCH_DESTINATION','GET_SEARCH_CONSOLE_REPORT'];

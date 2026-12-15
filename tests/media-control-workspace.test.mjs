@@ -397,3 +397,43 @@ test('bulk rename previews before sending any writes and preserves extensions',a
  receive('MEDIA_CONTROL_ORGANIZED',{requestId:req.requestId,assets:[{...a,displayName:'Photo - Approved.png'},{...b,displayName:'Icon - Approved.png'}],failures:[]});await tick();
  assert.match(d.querySelector('[data-sk-media-status]').textContent,/2 renamed/);
 });
+
+test('File Control requires the approved parent and clears private records when access ends',async t=>{
+ const {w,d,sent,receive}=setup(t);
+ const module=()=>d.querySelector('[data-module="filecontrol"]');
+ const post=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,origin:'https://www.skanditravels.com',data:{source:'SKANDI_WIX_PARENT',type,payload}}));
+ assert(!module());
+ receive("FILE_CONTROL_ACCESS",{enabled:true});assert(!module());
+ post("FILE_CONTROL_ACCESS",{enabled:true});module().click();
+ const req=sent.find(m=>m.source==="SKANDI_FILE_CONTROL"&&m.payload.action==="LIST");
+ assert(req);assert.equal(req.type,"FILE_CONTROL_ACTION");
+ const result={ok:true,items:[{id:"restricted",state:"RESTRICTED",display_name:'<img id="fc-test">',bytes:1024,created_at:"2026-01-01"}],roots:[]};
+ receive("FILE_CONTROL_RESULT",{requestId:req.payload.requestId,result});await tick();
+ assert(!d.querySelector('[data-fc="item"]'));
+ post("FILE_CONTROL_RESULT",{requestId:req.payload.requestId,result});await tick();
+ assert(!d.getElementById("fc-test"));
+ d.querySelector('[data-fc="item"]').click();await tick();
+ const panel=d.getElementById("panel-filecontrol");
+ assert.match(panel.textContent,/Restricted/);
+ assert(!panel.querySelector('[data-fc="DOWNLOAD"],#fc-review,#fc-handoff'));
+ assert(!JSON.stringify(w.localStorage).includes("fc-test"));
+ post("FILE_CONTROL_ACCESS",{enabled:false});assert(!module());assert.equal(panel.textContent,"");
+});
+
+test('Media Control Wix bridge isolates File Control messages and preserves request IDs',async()=>{
+ const page=await readFile(new URL('../src/pages/Media Control.chm91.js',import.meta.url),'utf8');
+ const sent=[],calls=[];let receive;
+ const $w=Object.assign(id=>{assert.equal(id,"#mediaControlEmbed");return {postMessage:m=>sent.push(m),onMessage:h=>{receive=h;}};},{onReady:f=>f()});
+ vm.runInNewContext(page.replace(/^import\s+[^;]+;\n/gm,''),{
+  $w,console,SITE_MAP:{},EDITORIAL_PAGE_CATALOG:[],WEBSITE_STYLE_PROPERTIES:[],
+  wixLocation:{path:["riaintra","success-factors","media-control"]},
+  getStaffPortalSession:async()=>({loggedIn:true,authorized:true,permissionPreset:"all"}),getVoyAdminBootstrap:async()=>({}),getNewsroomAdminBootstrap:async()=>({}),
+  deleteAutomationTemplate:async()=>({}),createAutomationDraft:async()=>({}),
+  handleFileControlAction:async input=>{calls.push(input);return {ok:true,items:[]};}
+ });
+ await tick();assert(sent.some(s=>s.type==="FILE_CONTROL_ACCESS"&&s.payload.enabled));
+ const send=(source,requestId)=>receive({data:{source,type:"FILE_CONTROL_ACTION",payload:{requestId,action:"LIST",input:{}}}});
+ await send("SKANDI_MEDIA_CONTROL",1);await send("",1);await send("SKANDI_FILE_CONTROL","bad");assert.equal(calls.length,0);
+ await send("SKANDI_FILE_CONTROL",17);assert.equal(calls.length,1);
+ assert.equal(sent.at(-1).type,"FILE_CONTROL_RESULT");assert.equal(sent.at(-1).payload.requestId,17);
+});

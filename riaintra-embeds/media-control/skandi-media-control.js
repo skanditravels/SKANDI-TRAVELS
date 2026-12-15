@@ -71,7 +71,7 @@ const panels=[
   ["controlhome","Overview","HOME"],["websiteeditor","Visual Website Editor","EDIT"],["dashboard","Studio Desk","F1"],["issues","Issues","F2"],["builder","Magazine Builder","F3"],["articles","Articles","F4"],["assets","Assets / Media","F5"],
   ["research","Destination Research","F6"],["campaign","Campaigns","F7"],["quality","Quality Lab","QA"],["brandkit","Brand Kit","BK"],["printqa","Print QA","PQ"],["publicationhistory","Publication history","REV"],["distribution","Distribution","DS"],["workflow","Workflow","F8"],["categories","Categories","F9"],["banners","Banners","F10"],["travelcards","Travel Cards","F11"],["api","API Connectors","F12"],
   ["pressreleases","Company News & Public Newsroom","PR"],["presscontacts","Press Contacts","PC"],["siteplan","Website Planner","WEB"],["webcontent","Page Copy","TXT"],["webmedia","Hero / Card Media","IMG"],
-  ["presentationmatrix","Presentation Matrix","PM"],["contentaudit","Content Audit","CA"],["releasecenter","Release Center","RC"],["emailstudio","Email Template Studio","EM"]
+  ["presentationmatrix","Presentation Matrix","PM"],["contentaudit","Content Audit","CA"],["releasecenter","Release Center","RC"],["emailstudio","Email Template Studio","EM"],["filecontrol","File Control","FC"]
 ];
 const templates=[
   {id:"cover",title:"VOY Cover",sub:"Masthead, lead stories and cover image",cls:"cover"},
@@ -280,7 +280,7 @@ function renderAll(){
   renderNav();
   const views={controlhome:renderControlHome,dashboard:renderDashboard,issues:renderIssues,builder:renderBuilder,articles:renderArticles,assets:renderAssets,research:renderResearch,campaign:renderCampaign,quality:renderQualityLab,brandkit:renderBrandKit,printqa:renderPrintQa,publicationhistory:renderPublicationHistory,distribution:renderDistribution,workflow:renderWorkflow,categories:renderCategories,banners:renderBanners,travelcards:renderTravelCards,api:renderApi,pressreleases:renderPressReleases,presscontacts:renderPressContacts,siteplan:renderSitePlanner,webcontent:renderWebContent,webmedia:renderWebMedia,presentationmatrix:renderPresentationMatrix,contentaudit:renderContentAudit,releasecenter:renderReleaseCenter};
   Object.entries(views).forEach(([id,render])=>{if(!dirtyPanels.has(id))render()});
-  saveLocal();window.SKANDIEmailStudioHostMount?.();window.SKANDIWebsiteStudioMount?.({pages:state.catalog,assets:state.libraryAssets});
+  saveLocal();window.SKANDIFileControl?.mount(state.activePanel==="filecontrol");window.SKANDIEmailStudioHostMount?.();window.SKANDIWebsiteStudioMount?.({pages:state.catalog,assets:state.libraryAssets});
 }
 function setPanel(panel){
   if(!panels.some(p=>p[0]===panel))return;
@@ -1815,6 +1815,16 @@ document.addEventListener("keydown",event=>{
 });
 window.addEventListener("message",e=>{
   const m=e.data||{};if(e.source!==window.parent||m.source!==PARENT)return;const p=m.payload||{};
+  if(m.type==="FILE_CONTROL_ACCESS"){
+    const enabled=window.SKANDIFileControl?.access(e.origin,p.enabled===true);
+    const index=modules.findIndex(x=>x.id==="filecontrol");
+    if(enabled&&index<0)modules.splice(3,0,{id:"filecontrol",title:"File Control",icon:"⇣",panels:["filecontrol"]});
+    if(!enabled&&index>=0){
+      modules.splice(index,1);
+      if(state.activeModule==="filecontrol")setModule("overview");
+    }
+    renderNav();return;
+  }
   if(m.type==="INTERNAL_CHROME_BOOTSTRAP"){
     const profile=p.profile||{};const name=profile.name||profile.fullName||[profile.firstName,profile.lastName].filter(Boolean).join(" ")||profile.email||"SKANDI Editor";
     if($("mmUserName"))$("mmUserName").textContent=name;if($("mmUserRole"))$("mmUserRole").textContent=profile.position||profile.jobTitle||profile.role||"Editorial access";if($("mmUserInitials"))$("mmUserInitials").textContent=name.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"SK";return;
