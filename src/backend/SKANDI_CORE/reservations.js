@@ -634,7 +634,7 @@ function passengerPatch(input={},before={}){
   if(p.boardingStatus!==undefined)payload.boardingStatus=upper(p.boardingStatus,80);
   if(p.baggageCount!==undefined)payload.baggageCount=Math.max(0,Number(p.baggageCount||0));
   if(p.baggageWeight!==undefined)payload.baggageWeight=Math.max(0,Number(p.baggageWeight||0));
-  if(p.payload&&typeof p.payload==="object")Object.assign(payload,p.payload);
+  if(p.payload&&typeof p.payload==="object"){if(Object.prototype.hasOwnProperty.call(p.payload,"transferDcs"))throw new Error("TRANSFER_DCS_REQUIRES_SERVICE");Object.assign(payload,p.payload);}
   body.payload=payload;body.updated_at=now();
   return body;
 }
@@ -1766,7 +1766,7 @@ function transferDeparture(component,booking,passengers){
 }
 export async function getTransferDcsBootstrapCore(input={}){
   await requireReservationsAccessCore();
-  const rows=await select("altea_booking_components",{select:"*",order:"created_at.desc",limit:"1200"});
+  const rows=await select("altea_booking_components",{select:"*",...(isUuid(input.bookingId)?{booking_id:qeq(input.bookingId)}:{}),order:"created_at.desc",limit:"1200"});
   let transfers=rows.filter(c=>upper(c.component_type,80).includes("TRANSFER")&&!["REMOVED","CANCELLED"].includes(upper(c.status,80)));
   if(isUuid(input.bookingId))transfers=transfers.filter(c=>c.booking_id===input.bookingId);
   const bids=[...new Set(transfers.map(c=>c.booking_id).filter(Boolean))];
@@ -1786,6 +1786,7 @@ export async function updateTransferDcsPassengerCore(input={}){
   const c=await componentRow(dep);
   if(!c||!upper(c.component_type,80).includes("TRANSFER")||c.booking_id!==p.booking_id||input.bookingId&&input.bookingId!==p.booking_id||input.componentId&&input.componentId!==dep||["REMOVED","CANCELLED","CANCELED"].includes(upper(c.status,80)))throw new Error("TRANSFER_PASSENGER_COMPONENT_MISMATCH");
   if(opsManagedTransfer(c)){
+    if(!actor(session))throw new Error("OPS_TRANSPORT_ACTOR_REQUIRED");
     const changes=obj(input.patch);
     if(Object.keys(changes).some(k=>!["acceptance","bags","weight","remarks","voucherVerified","boarding"].includes(k))||changes.boarding!==undefined&&changes.boarding!=="NOT_BOARDED")throw new Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
     const allowed=Object.fromEntries(Object.entries(changes).filter(([k])=>k!=="boarding"));
