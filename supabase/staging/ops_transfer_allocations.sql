@@ -144,7 +144,7 @@ revoke all on function public.ops_guard_allocated_service(),public.ops_guard_all
 -- Check-off and luggage recording for a single allocated traveler. No coach
 -- seat assignment or per-booking dispatch: those require a whole-coach DCS.
 create function public.ops_transfer_checkoff(p_data jsonb)
-returns jsonb language plpgsql security invoker set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security invoker set search_path=pg_catalog,public as $$
 declare
  cid uuid:=(p_data->>'componentId')::uuid;
  pid uuid:=(p_data->>'passengerId')::uuid;
@@ -179,7 +179,7 @@ begin
  insert into public.altea_pnr_history(booking_id,pnr_locator,event_type,payload,supplier,created_by_agent_user_id)
  select bid,b.pnr_locator,'OPS_TRANSFER_CHECKOFF',jsonb_build_object('componentId',cid,'serviceId',s.id,'passengerId',pid,'patch',changes),'SKANDI',nullif(p_data->>'agentId','')::uuid from public.altea_bookings b where b.id=bid;
  return jsonb_build_object('ok',true,'passengerId',pid,'componentId',cid);
-end $;
+end $$;
 revoke all on function public.ops_transfer_checkoff(jsonb) from public,anon,authenticated;
 grant execute on function public.ops_transfer_checkoff(jsonb) to service_role;
 commit;
