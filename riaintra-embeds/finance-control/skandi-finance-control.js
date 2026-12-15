@@ -44,7 +44,7 @@ function opts(collection,key,label,fallback=[]){let arr=[...new Set(col(collecti
 function pill(v){let u=String(v||"").toUpperCase(),c=u.includes("APPROVED")||u.includes("POSTED")||u.includes("PAID")||u.includes("ACTIVE")||u.includes("CLEARED")?"ok":u.includes("REJECT")||u.includes("BLOCK")||u.includes("ERROR")||u.includes("OVERDUE")?"bad":u.includes("PEND")||u.includes("DRAFT")||u.includes("OPEN")||u.includes("REVIEW")?"warn":"info";return `<span class="pill ${c}">${esc(v||"—")}</span>`}
 function table(items, cols, empty="No records.", rowAction=""){
   const head=cols.map(c=>`<th style="width:${c.w||"auto"}">${esc(c.h)}</th>`).join("");
-  const body=items.length?items.map((x,i)=>`<tr ${rowAction?`data-row-action="${esc(rowAction)}" data-row-index="${i}"`:""}>${cols.map(c=>`<td>${c.f?c.f(x,i):esc(x[c.k])}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length}"><div class="notice">${esc(empty)}</div></td></tr>`;
+  const body=items.length?items.map((x,i)=>`<tr ${rowAction?`data-row-action="${esc(rowAction)}" data-row-index="${i}"`:""}>${cols.map(c=>`<td data-field="${esc(c.h)}">${c.f?c.f(x,i):esc(x[c.k])}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length}"><div class="notice">${esc(empty)}</div></td></tr>`;
   return `<div class="table-shell"><table class="grid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function filtered(items, fields){const q=$("globalSearch").value.toLowerCase(), co=$("companyFilter").value;return items.filter(x=>(co==="all"||!x.companyCode||x.companyCode===co)&&(!q||fields.map(f=>String(x[f]||"")).join(" ").toLowerCase().includes(q)))}
@@ -119,8 +119,8 @@ function pnlView(){
 }
 function agreementsView(){
   const e=enterprise();
-  return '<div class="stack"><div class="panel"><h3>Legal agreement evidence</h3><div class="panel-body"><div class="notice">Document Control owns agreement issuance and signatures. A recorded signature is evidence of a signature event, not a legal determination or proof of complete execution.</div><div class="row">'+ownerLink("documentControl","Document Control")+ownerLink("policyControl","Policy Control")+ownerLink("docunetAdmin","DocuNet Administration")+'</div>'+
-    table(e.agreements||[],[{h:"Document",k:"number"},{h:"Agreement",k:"title"},{h:"Supplier",k:"supplierId"},{h:"Contract",k:"contractId"},{h:"Status",f:x=>pill(x.status)},{h:"Signature evidence",k:"signatureEvidence"},{h:"Issued",k:"issuedAt"}],"No agreement instances found in the loaded document register.")+'</div></div>'+
+  return '<div class="stack"><div class="panel"><h3>Legal agreement evidence</h3><div class="panel-body"><div class="notice">Document Control owns issuance. Recorded means this revision links to matching evidence. Open the record to review its terms and history.</div><div class="row">'+ownerLink("documentControl","Document Control")+ownerLink("policyControl","Policy Control")+ownerLink("docunetAdmin","DocuNet Administration")+'</div>'+
+    table(e.agreements||[],[{h:"Document",k:"number"},{h:"Agreement",k:"title"},{h:"Supplier",k:"supplierId"},{h:"Contract",k:"contractId"},{h:"Status",f:x=>pill(x.status)},{h:"Revision",k:"version"},{h:"Signature",k:"signatureEvidence"},{h:"Approval",k:"approvalEvidence"},{h:"Issued",k:"issuedAt"},{h:"Review",f:x=>'<button class="btn" data-action="open-owner" data-owner="documentControl" data-document-id="'+esc(x.id)+'">Open record</button>'}],"No agreement instances found in the loaded document register.")+'</div></div>'+
     '<div class="panel"><h3>Active policies & review dates</h3><div class="panel-body">'+table(e.policies||[],[{h:"Title",k:"title"},{h:"Category",k:"category"},{h:"Owner",k:"owner"},{h:"Version",k:"version"},{h:"Effective",k:"effective_date"},{h:"Review",k:"review_date"},{h:"Status",f:x=>pill(x.status)}],"No active policies loaded.")+'</div></div>'+
     '<div class="panel"><h3>Supplier master</h3><div class="panel-body">'+ownerLink("inventoryControl","Inventory Control")+table(e.suppliers||[],[{h:"Code",k:"code"},{h:"Supplier",k:"name"},{h:"Status",f:x=>pill(x.status)}],"No suppliers loaded.")+'<div class="notice">Contract amounts, renewals and payment terms need a verified agreement register; supplier status is not contract approval.</div></div></div>'+
     '<div class="panel"><h3>Controlled documents</h3><div class="panel-body">'+table(e.controlledDocuments||[],[{h:"Code",k:"document_code"},{h:"Title",k:"title"},{h:"Owner",k:"owner"},{h:"Status",f:x=>pill(x.publish_status)}],"No controlled documents registered.")+'</div></div></div>';
@@ -275,7 +275,7 @@ document.addEventListener("click",e=>{
   if(a==="print")window.print();
   else if(a==="logout")post("INTERNAL_LOGOUT",{});
   else if(a==="refresh")refresh();
-  else if(a==="open-owner")post("CORPORATE_FINANCE_OPEN_OWNER",{owner:action.dataset.owner});
+  else if(a==="open-owner")post("CORPORATE_FINANCE_OPEN_OWNER",{owner:action.dataset.owner,documentId:action.dataset.documentId});
   else if(a==="save-current")currentSave();
   else if(a==="save-expense-report")saveComplex("FINANCE_SAVE_EXPENSE_REPORT",collectExpense("Draft"),"expense report");
   else if(a==="submit-expense-report")status("Expense approval authority is not configured. Save a draft instead.","warn");

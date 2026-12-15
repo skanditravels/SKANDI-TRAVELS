@@ -1,3 +1,4 @@
+import wixLocationFrontend from "wix-location-frontend";
 import {
   getDocumentControlBootstrap, listDocumentControlData, issueControlledDocument, createControlledDocument,
   downloadControlledDocument, getDocumentControlRecord, saveDocumentDefinition, changeControlledDocument
@@ -40,7 +41,8 @@ $w.onReady(() => {
     try {
       switch (m.type) {
         case "DOCUMENT_CONTROL_READY":
-          send("DOCUMENT_CONTROL_BOOTSTRAP",await getDocumentControlBootstrap());
+          send("DOCUMENT_CONTROL_BOOTSTRAP",{...await getDocumentControlBootstrap(),
+            openDocumentId:String(wixLocationFrontend.query?.documentId || "").slice(0,80)});
           break;
         case "DOCUMENT_CONTROL_TAB":
         case "DOCUMENT_CONTROL_REFRESH":

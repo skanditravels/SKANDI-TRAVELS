@@ -411,7 +411,7 @@ function openSkandiCheckout(){
       <div class="workspace-layout" style="margin-top:10px"><div>
         <section class="panel"><div class="panel-head">Package classification</div><div class="panel-body"><div class="grid grid-3"><div class="field"><label>Booking type</label><select id="packageBookingType">${["FLIGHT_ONLY","LAND_ONLY","DYNAMIC_PACKAGE","SKANDI_PACKAGE","GROUP_BOOKING"].map(v=>option(v,humanize(v),bookingType())).join("")}</select></div><div class="field"><label>Trip / package title</label><input id="packageTitle" value="${escapeAttr(b.tripTitle||b.payload?.tripTitle||"")}"></div><div class="field"><label>Transfer operations</label><select id="packageTransferControl"><option value="SKANDI" ${String(b.transferControl||"SKANDI")==="SKANDI"?"selected":""}>SKANDI Transfer Control</option><option value="SUPPLIER" ${String(b.transferControl||"")==="SUPPLIER"?"selected":""}>External transfer supplier</option></select></div></div><div class="grid grid-3"><div class="field"><label>Start date</label><input id="packageStart" type="date" value="${escapeAttr(b.departureDate||b.startDate||"")}"></div><div class="field"><label>End date</label><input id="packageEnd" type="date" value="${escapeAttr(b.returnDate||b.endDate||"")}"></div><div class="field"><label>Package status</label><select id="packageStatus">${["DRAFT","OPTION","CONFIRMED","CANCELLED"].map(v=>option(v,humanize(v),normalizedType(b.packageStatus||b.status||"DRAFT"))).join("")}</select></div></div><button class="primary" data-action="save-package">Save package setup</button></div></section>
         <section class="panel" style="margin-top:10px"><div class="panel-head"><span>Package contents</span><span>${comps.length} component(s)</span></div><div class="panel-body"><div class="component-cards">${airComponentCard()}${comps.map(componentCard).join("")||'<div class="muted">No land components selected yet.</div>'}</div></div></section>
-      </div><aside class="panel sticky"><div class="panel-head">Customer package</div><div class="panel-body"><div class="master-ref">${escapeHTML(masterReference())}</div><div class="money-line"><span>Passengers</span><strong>${passengers().length}</strong></div><div class="money-line"><span>Air / booking</span><strong>${money(Number(b.totalAmount)||0,b.currency)}</strong></div><div class="money-line"><span>Land components</span><strong>${money(totalComponents(),b.currency)}</strong></div><div class="money-line"><span>Recorded total</span><strong class="price-total">${money(packageTotal(),b.currency)}</strong></div><div class="action-stack" style="margin-top:10px"><button class="primary" data-action="checkout-skandi-balance">Payment review</button><button class="secondary" data-action="generate-booking-document" data-doc-type="BOOKING_CONFIRMATION">Generate confirmation</button><button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Email confirmation</button><button class="secondary" data-view="manifests">Operational manifests</button></div></div></aside></div>`;
+      </div><aside class="panel sticky"><div class="panel-head">Customer package</div><div class="panel-body"><div class="master-ref">${escapeHTML(masterReference())}</div><div class="money-line"><span>Passengers</span><strong>${passengers().length}</strong></div><div class="money-line"><span>Air / booking</span><strong>${money(Number(b.totalAmount)||0,b.currency)}</strong></div><div class="money-line"><span>Land components</span><strong>${money(totalComponents(),b.currency)}</strong></div><div class="money-line"><span>Recorded total</span><strong class="price-total">${money(packageTotal(),b.currency)}</strong></div><div class="action-stack" style="margin-top:10px"><button class="primary" data-action="checkout-skandi-balance">Payment review</button><button class="secondary" data-action="generate-booking-document" data-doc-type="BOOKING_CONFIRMATION">Generate confirmation</button><button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Request confirmation email</button><button class="secondary" data-view="manifests">Operational manifests</button></div></div></aside></div>`;
   }
 
 
@@ -611,17 +611,18 @@ function openSkandiCheckout(){
         <section class="panel">
           <div class="panel-head"><span>SKANDI document register</span><span>${internalDocs.length}</span></div>
           <div class="panel-body" style="padding:0">${internalDocumentTable(internalDocs)}</div>
+          ${(w.history||[]).filter(x=>x.eventType==="DOCUMENT_DELIVERY_REQUESTED").slice(0,5).map(x=>`<div class="panel-body"><strong>Delivery requested</strong> · ${escapeHTML(x.payload?.documentNumber||x.payload?.documentType||"Document")} · ${escapeHTML(String(x.createdAt||"").slice(0,10))}<br>Check delivery separately.</div>`).join("")}
         </section>
       </div>
 
       <section class="panel" style="margin-top:10px">
-        <div class="panel-head">Generate / send customer documents</div>
+        <div class="panel-head">Generate documents or request email delivery</div>
         <div class="panel-body">
           <div class="document-actions">
             <button class="secondary" data-action="generate-booking-document" data-doc-type="BOOKING_CONFIRMATION">Booking confirmation</button>
             <button class="secondary" data-action="generate-booking-document" data-doc-type="ITINERARY">Trip itinerary</button>
             <button class="secondary" data-action="generate-booking-document" data-doc-type="INVOICE">Invoice / receipt</button>
-            <button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Email confirmation</button>
+            <button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Request confirmation email</button>
             <button class="secondary" data-action="print-passenger-manifest">Passenger list</button>
           </div>
         </div>
@@ -630,7 +631,7 @@ function openSkandiCheckout(){
       <section class="panel" style="margin-top:10px">
         <div class="panel-head">Component vouchers</div>
         <div class="panel-body" style="padding:0">
-          ${comps.length ? `<table class="data-table"><thead><tr><th>Service</th><th>Supplier</th><th>Status</th><th>Voucher</th></tr></thead><tbody>${comps.map(c=>`<tr><td>${escapeHTML(serviceLabel(c))}</td><td>${escapeHTML(c.supplier||"SKANDI")}</td><td>${escapeHTML(c.status||"")}</td><td><button class="link" data-action="print-component-voucher" data-component-id="${escapeAttr(c.id)}">Print</button> · <button class="link" data-action="send-component-voucher" data-component-id="${escapeAttr(c.id)}">Send</button></td></tr>`).join("")}</tbody></table>` : '<div class="empty">No package components require vouchers.</div>'}
+          ${comps.length ? `<table class="data-table"><thead><tr><th>Service</th><th>Supplier</th><th>Status</th><th>Voucher</th></tr></thead><tbody>${comps.map(c=>`<tr><td>${escapeHTML(serviceLabel(c))}</td><td>${escapeHTML(c.supplier||"SKANDI")}</td><td>${escapeHTML(c.status||"")}</td><td><button class="link" data-action="print-component-voucher" data-component-id="${escapeAttr(c.id)}">Print</button> · <button class="link" data-action="send-component-voucher" data-component-id="${escapeAttr(c.id)}">Request email</button></td></tr>`).join("")}</tbody></table>` : '<div class="empty">No package components require vouchers.</div>'}
         </div>
       </section>
     `;
@@ -1392,9 +1393,26 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
 
 
   function generateBookingDocument(type){if(!booking()?.id)return;post("ALTEA_GENERATE_DOCUMENT",{bookingId:booking().id,documentType:type,bookingReference:masterReference()})}
-  function sendBookingDocument(type){if(!booking()?.id)return;post("ALTEA_SEND_DOCUMENT",{bookingId:booking().id,documentType:type,bookingReference:masterReference(),recipient:booking().customerEmail||""})}
-  function sendComponentVoucher(id){const c=components().find(x=>x.id===id);if(!c)return;post("ALTEA_SEND_DOCUMENT",{bookingId:booking()?.id,componentId:id,documentType:"VOUCHER",bookingReference:masterReference(),recipient:booking()?.customerEmail||""})}
-
+  function sendBookingDocument(type){if(type==="BOOKING_CONFIRMATION") requestDelivery("")}
+  function sendComponentVoucher(id){if(id)requestDelivery(id)}
+  function requestDelivery(componentId){
+    const b=booking(),w=workspace();
+    if(!b?.id||!b.customerEmail)return toast("Delivery request","Save the lead customer email first.","warning");
+    const choices=(w.documents||[]).filter(d=>d.bookingId===b.id && d.issuedAt && d.updatedAt && d.assetId && d.assetStatus==="STORED" &&
+      ["issued","sent"].includes(d.storageStatus) &&
+      (componentId ? d.payload?.componentId===componentId && ["TOUR_TICKET","TRANSFER_TICKET","SERVICE_VOUCHER"].includes(d.documentType)
+                   : d.documentType==="BOOKING_CONFIRMATION" && !d.payload?.componentId) &&
+      (w.bookingDocuments||[]).some(l=>l.provider_document_id===d.id && l.status==="ACTIVE" && l.provider==="SKANDI" && l.payload?.assetId===d.assetId));
+    if(!choices.length)return toast("Delivery request","Generate and store the document for this booking or service first.","warning");
+    openModal("Request email delivery",`<p>Record a request for <strong>${escapeHTML(b.customerEmail)}</strong> in booking history. The request does not send an email.</p>
+      <div class="field"><label for="deliveryDocument">Issued document</label><select id="deliveryDocument">${choices.map(d=>`<option value="${escapeAttr(d.id)}">${escapeHTML(d.documentNumber)} · ${escapeHTML(d.issuedAt.slice(0,10))} · ${escapeHTML(humanize(d.documentType))}</option>`).join("")}</select></div>`,
+      [{label:"Cancel",close:true},{label:"Record request",className:"primary",onClick:()=>{
+        const d=choices.find(row=>row.id===document.getElementById("deliveryDocument")?.value);
+        closeModal();
+        if(!d||booking()?.id!==b.id)return;
+        post("ALTEA_SEND_DOCUMENT",{bookingId:b.id,documentId:d.id,componentId,updatedAt:d.updatedAt,recipient:b.customerEmail});
+      }}]);
+  }
 
   function printBookingConfirmation(){
     const id=booking()?.id;
@@ -1527,7 +1545,13 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
     if(m.type==="ALTEA_DOCUMENT_RESULT"){const d=p.document||null;if(d?.htmlSnapshot){const w=window.open("","_blank","noopener,noreferrer");if(w){w.document.open();w.document.write(d.htmlSnapshot);w.document.close()}else toast("Document blocked","Allow pop-ups to view or print this generated document.","warning")}else toast("Document unavailable","No generated HTML is stored for this document.","warning");}
     if(m.type==="ALTEA_TRAVEL_REQUIREMENTS_RESULT"){state.travelDecision=p.decision||p.result||p;state.travelRequirementsProvider=p.provider||state.travelRequirementsProvider;if(p.workspace)state.alteaWorkspace=p.workspace;if(state.activeView==="requirements")render();}
     if(m.type==="ALTEA_DOCUMENT_GENERATED"){if(p.document)state.generatedDocuments.unshift(p.document);if(p.workspace)state.alteaWorkspace=p.workspace;if(state.activeView==="ticketing")render();toast("Document generated",p.document?.documentType||"SKANDI document created.","success")}
-    if(m.type==="ALTEA_DOCUMENT_SENT"){toast("Delivery",p.message||"The document workflow was recorded in booking history.","success")}
+    if(m.type==="ALTEA_DOCUMENT_SENT"){
+      if(p.status==="REQUEST_RECORDED" && p.request?.id && booking()?.id===p.bookingId){
+        const w=workspace();w.history=[p.request,...(w.history||[]).filter(x=>x.id!==p.request.id)];
+        if(state.activeView==="ticketing")render();
+        toast("Delivery requested",p.message,"info");
+      }else toast("Delivery unconfirmed","Check booking history before retrying.","warning");
+    }
     if(m.type==="ALTEA_MANIFEST_SENT"){toast("Manifest generated",p.message||"The manifest was generated and recorded.","success")}
     if(m.type==="ALTEA_DCS_DOCUMENT_RECORDED"){if(p.workspace)state.alteaWorkspace=p.workspace}
     if(m.type==="ALTEA_GENERATED_ASSET_FINALIZED"){if(p.workspace)state.alteaWorkspace=p.workspace;if(state.activeView==="ticketing"||state.activeView==="manifests")render();toast("Asset Library","Generated file stored in the private SKANDI Asset Library.","success")}

@@ -4,7 +4,7 @@ import wixLocation from "wix-location-frontend";
 import { getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import {
   getUniformEmployeeBootstrap, checkUniformAdminAccess,
-  submitUniformEmployeeOrder, acknowledgeUniformPolicy
+  submitUniformEmployeeOrder, acknowledgeUniformPolicy, getUniformPolicyPdf
 } from "backend/SKANDI_CORE/uniform.web";
 import { SITE_MAP, isSafeInternalRoute } from "public/siteMap";
 
@@ -77,8 +77,10 @@ $w.onReady(function(){
         const result=await callUniform(submitUniformEmployeeOrder,{items:msg.items||payload.items||[],note:msg.note||payload.note||""});
         sendResult(html,result);return;
       }
-      if(type==="UNIFORM_EMPLOYEE_ACK_POLICY"){
-        const result=await callUniform(acknowledgeUniformPolicy,{policyId:msg.policyId||payload.policyId||"",policyVersion:msg.policyVersion||payload.policyVersion||""});
+      if(type==="UNIFORM_EMPLOYEE_ACK_POLICY"||type==="UNIFORM_EMPLOYEE_POLICY_PDF"){
+        const result=await callUniform(type==="UNIFORM_EMPLOYEE_ACK_POLICY"?acknowledgeUniformPolicy:getUniformPolicyPdf,{
+          policyId:msg.policyId||payload.policyId||"",policyVersion:msg.policyVersion||payload.policyVersion||"",
+          updatedAt:msg.updatedAt||payload.updatedAt||"",confirmed:(msg.confirmed??payload.confirmed)===true});
         sendResult(html,result);return;
       }
       if(type==="UNIFORM_EMPLOYEE_NAVIGATE"){

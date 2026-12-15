@@ -73,7 +73,7 @@ test('document verification requires ownership, an attachment or an explicit rev
   const id='11111111-1111-4111-8111-111111111111',candidateId='22222222-2222-4222-8222-222222222222',otherId='33333333-3333-4333-8333-333333333333';
   let changes=0,record={id,candidate_id:candidateId,file_url:null,payload:{},updated_at:'2026-11-10T00:00:00Z'};
   const ctx=vm.createContext({requireRecruiting:async()=>({profile:{id}}),text:(x,n)=>String(x??'').trim().slice(0,n),upper:(x,n)=>String(x??'').trim().slice(0,n).toUpperCase(),UUID:/^[0-9a-f-]{36}$/i,SkandiError:class extends Error{},select:async(table,query)=>table==='career_documents'?[record]:table==='career_applicant_accounts'?[{id:candidateId,applicant_id:'CAND-TEST'},{id:otherId,applicant_id:'CAND-OTHER'}].filter(row=>query.id==='eq.'+row.id||query.applicant_id==='eq.'+row.applicant_id):[],firstRow:x=>x[0],portalObject:x=>x||{},recruitingAudit:async()=>{},restRequest:async({body})=>{changes++;return [{...record,...body}]}});
-  vm.runInContext(sourceFor('recruitingFileCandidate')+'\n'+sourceFor('verifyRecruitingDocumentCore')+';this.verify=verifyRecruitingDocumentCore',ctx);
+  vm.runInContext(sourceFor('recruitingDocumentSummary')+'\n'+sourceFor('recruitingFileCandidate')+'\n'+sourceFor('verifyRecruitingDocumentCore')+';this.verify=verifyRecruitingDocumentCore',ctx);
   await assert.rejects(ctx.verify({documentId:id}),/RECRUITING_CANDIDATE_REQUIRED/);
   await assert.rejects(ctx.verify({documentId:id,candidateId:otherId,evidenceReference:'Secure file ref'}),/RECRUITING_DOCUMENT_NOT_FOUND/);
   await assert.rejects(ctx.verify({documentId:id,candidateId}),/RECRUITING_DOCUMENT_EVIDENCE_REQUIRED/);
@@ -85,7 +85,9 @@ test('document verification requires ownership, an attachment or an explicit rev
   const out=await ctx.verify({documentId:id,candidateId:'CAND-TEST',evidenceReference:'Secure personnel file ref 53'});
   assert.equal(out.document.verification_status,'VERIFIED');assert.equal(out.document.payload.verificationEvidenceReference,'Secure personnel file ref 53');
   record.payload={action:'UPLOAD'};record.verification_status='SUBMITTED';record.file_url='storage://skandi-private-assets/careers/requested/test.pdf';
-  assert.equal((await ctx.verify({documentId:id,candidateId})).document.verification_status,'VERIFIED');
+  const verified=(await ctx.verify({documentId:id,candidateId})).document;
+  assert.equal(verified.verification_status,'VERIFIED');
+  assert.equal(verified.hasFile,true);assert.equal(verified.file_url,undefined);
 });
 
 test('deployment dates are validated against existing dates on partial updates',async()=>{

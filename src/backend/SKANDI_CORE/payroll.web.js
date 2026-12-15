@@ -8,12 +8,14 @@ import {
   createPayrollRunFromPeriodCore,
   finalizePayrollRunCore,
   getPayrollWorkspaceCore,
+  downloadMyPayrollStatementCore,
   markPayrollProviderExportSentCore,
   savePayrollAdjustmentCore,
   savePayrollEmployeeProfileCore,
   savePayrollRunLineCore
 } from "backend/SKANDI_CORE/payroll";
 
+export const downloadMyPayrollStatement = webMethod(Permissions.SiteMember, downloadMyPayrollStatementCore);
 export const getPayrollWorkspace = webMethod(Permissions.SiteMember, getPayrollWorkspaceCore);
 export const savePayrollEmployeeProfile = webMethod(Permissions.SiteMember, savePayrollEmployeeProfileCore);
 export const createPayrollPeriod = webMethod(Permissions.SiteMember, createPayrollPeriodCore);

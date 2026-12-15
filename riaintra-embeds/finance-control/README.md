@@ -1,5 +1,11 @@
 # Finance Control
 
+## INFO / LOG · 2026-12-15 · Operational documents
+
+Agreement review now reports signature and approval evidence linked to the displayed revision. The projection reads only the linked evidence IDs. No document bodies, signers or comments are exposed to Finance. The review button opens the record through the existing Document Control route and its staff access checks.
+
+Keep the existing Wix component and receiver. See [Phase 6 release notes](../../docs/releases/operational-documents-phase-6.md).
+
 ## Current build and Wix installation
 
 - Staff route `/riaintra/success-factors/finance-control`.

@@ -1,5 +1,11 @@
 # SKANDI Payroll
 
+## INFO / LOG · 2026-12-15 · Operational documents
+
+My Payslips now shows only calculated employee lines from finalized, sent or closed runs with a finalization timestamp. Payroll checks the session employee and displayed revision again before rendering a private PDF summary. The existing administrator workspace still handles draft runs and exports separately.
+
+Keep the existing Wix component and receiver. See [Phase 6 release notes](../../docs/releases/operational-documents-phase-6.md).
+
 > Current document: `riaintra-embeds/payroll/README.md`. Original reference: `HTML_REF/riaintra/Payroll.md`.
 
 

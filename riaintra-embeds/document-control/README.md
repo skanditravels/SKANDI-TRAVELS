@@ -1,5 +1,11 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-15 · Operational documents
+
+Finance can open an agreement with the documentId query parameter. The existing DOCUMENT_CONTROL_VIEW operation checks the current staff session and station before returning a record. A review link grants no additional access.
+
+Keep the existing Wix component and receiver. See [Phase 6 release notes](../../docs/releases/operational-documents-phase-6.md).
+
 ## INFO / LOG · 2026-12-15 · Document execution
 
 Document administrators can require member signatures and independent approval on new instances of a managed form. Review forwards a completed revision to the required sign-off steps. Approval or rejection requires a separate administrator and a reason. Issuance remains explicit. Staff can retrieve a marked internal PDF from a frozen form and distinguish prepared downloads from browser receipts. Keep `#documentControlHtml` and the existing receiver.

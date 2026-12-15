@@ -4,8 +4,7 @@
        ========================================= */
     const SOURCE = "SKANDI_UNIFORM_EMPLOYEE";
     const PARENT = "SKANDI_WIX_PARENT";
-    const EMBEDDED_REGULATIONS_PDF_BASE64 = "JVBERi0xLjQKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSIC9GMiAzIDAgUgo+PgplbmRvYmoKMiAwIG9iago8PAovQmFzZUZvbnQgL0hlbHZldGljYSAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjEgL1N1YnR5cGUgL1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iagozIDAgb2JqCjw8Ci9CYXNlRm9udCAvSGVsdmV0aWNhLUJvbGQgL0VuY29kaW5nIC9XaW5BbnNpRW5jb2RpbmcgL05hbWUgL0YyIC9TdWJ0eXBlIC9UeXBlMSAvVHlwZSAvRm9udAo+PgplbmRvYmoKNCAwIG9iago8PAovQ29udGVudHMgMTAgMCBSIC9NZWRpYUJveCBbIDAgMCA1OTUuMjc1NiA4NDEuODg5OCBdIC9QYXJlbnQgOSAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNSAwIG9iago8PAovQ29udGVudHMgMTEgMCBSIC9NZWRpYUJveCBbIDAgMCA1OTUuMjc1NiA4NDEuODg5OCBdIC9QYXJlbnQgOSAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNiAwIG9iago8PAovQ29udGVudHMgMTIgMCBSIC9NZWRpYUJveCBbIDAgMCA1OTUuMjc1NiA4NDEuODg5OCBdIC9QYXJlbnQgOSAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNyAwIG9iago8PAovUGFnZU1vZGUgL1VzZU5vbmUgL1BhZ2VzIDkgMCBSIC9UeXBlIC9DYXRhbG9nCj4+CmVuZG9iago4IDAgb2JqCjw8Ci9BdXRob3IgKFNLQU5ESSBUUkFWRUxTKSAvQ3JlYXRpb25EYXRlIChEOjIwMjYwOTA4MTIxMjMwKzAwJzAwJykgL0NyZWF0b3IgKFwodW5zcGVjaWZpZWRcKSkgL0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMjYwOTA4MTIxMjMwKzAwJzAwJykgL1Byb2R1Y2VyIChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKFwodW5zcGVjaWZpZWRcKSkgL1RpdGxlIChTS0FOREkgVW5pZm9ybSBSZWd1bGF0aW9ucykgL1RyYXBwZWQgL0ZhbHNlCj4+CmVuZG9iago5IDAgb2JqCjw8Ci9Db3VudCAzIC9LaWRzIFsgNCAwIFIgNSAwIFIgNiAwIFIgXSAvVHlwZSAvUGFnZXMKPj4KZW5kb2JqCjEwIDAgb2JqCjw8Ci9GaWx0ZXIgWyAvQVNDSUk4NURlY29kZSAvRmxhdGVEZWNvZGUgXSAvTGVuZ3RoIDIyNTcKPj4Kc3RyZWFtCkdhdTBEZ04pJSwmOk86U2xzJjspTCU2XlZPKUY+cWdxKCZLOShFQmZPRyY5MjxKJVNJUj05TW81YGQwKTkyVEleVCVHNGUvcD5SNDRVXT1XIz0jQmVTWltjdFNeOSRuPyNpKXNiZkw7cjVhLVErU1F1KThfJk9oWyIudHIiNCs/MCRfXzNzLVcqRVRnR1dCcTZMQEtmMixcMTNxTmxgQkwzNWNBbksnJzZoP2tiaC1ENzhwXmVpUC1uQ2NCLy5DT0hMcGsnNmtCOUFHPWw4YStXNjdAMCdiPmVkdF9VV0xGSFZxXyk9cU85W19dbUtfR2lENGQwSUltIi5IPy9jSm1HbE1McSpMOUhnKV5YV0FGLjdRSmZvKk5LTlJHR0AtPCY1JklYUis3aV8iYig6bkRNPXBKcTdmUTJgRTdcOFkiN250Z1sqNE5DaWhoOjBzKzpjOF5NPilCQFc7ampCIThHMSJmajFCImREdUpeYUZPTWRoXnBnVlIlP1lUKSZQNyU/RC0/UCtydHBoLD9dUjpAPUJ1dDVsUi5vR3U6YS41cU07Wz0wZm5JbGgibGNMNUZrbC1jXGcsR0xAIzgsXUprVTpPZ2dXODdHNzZFNzM5TlIyWygkZSlha0FNKSs2M2VeY0JSblUvQCIpPCRGUmNYTzwtTVFJRykhOktzPyouWy5ecVonLHIoQV0ySSUkUzIqIThlSVUzc1oiY25NZyRVK0RJNVNhSEpATSw7PkJQR1xIO2k0PWQ5LylaRjAzbWcnYi1BQ3E0MkhrTjdXcms0c0VaWTdEPixCZD40TExdbCJSY1oyQ1AoJnQ3YmcudUlRPl9ZZj9BWj1oXTo1L19nMCs+bl10TWQ6aG1HUSVjSz9DUmpISDVTWUplVz5tdTJFQmE2MyVSW15OQmtsViVYUzxVaGhXPkMzaHJtPnQ7SSg6LE5RcG9ka2VAWVFJSixDIksmVyYuZ15iRyg2WVJjMSEyTTY/Xi9iKjgvbm9kYGlUZkMvTTdqYXRIUE9DS0w9cGAlNC1WIS1iSFskaW1pLkJQISg0UVxYaVVuOURnMV9XVzZnX2dNXl02MWUlY15QZSJyPFlUbyc+XzFDSlohXC5vRDkyR0MqcE5EZi9uKmNHLEdrK0Y9MyJMOW47O3RZX1FfZD5CJTBYSFZHODVIWCxHVGg2Yl4qUWRQXUE+U2chRCJIc25VQFAqJFtPLmRBcEVSME90cl4/dEMjZ2daTjlyIUk/P0QoQUhTVHFMJ3I4OUBVaSQxV0k3YjV0MjJLVXJeJE1hM2RNa1FRK2I/UmxPS1ktUG09Wmg3S0hpLldEP1EmK3MxblFcTEppSyJoKT8uJkY0KGU1XkEwLnRCcj47TFZwJzE9UiU0VTJeYS9XZDdkYnFxOCpAL0VEZ1ZVZFwhJUs6M0FANGZUW289LTIoZ1IwSTIocEpeXTZLXWBWOG5oWVdsWF5dLmpaIkJTUSd0aFdpWzxHJlRpQ0ZbMixhM2JIcWBNO1dhdS9sYTU+SS9XMz11MUBHa0tTJ1lILmQ6YDZKa3FrNkZFdUkmKFJTJnVXM0hCdEFlSWs0V09jJ2k4SHRGPjpRLVN1PW1tRylFclk9WydRUWQvI09mLShXKkVGXHNzIV1yOGowUj0kYTY4S2xWMW4nWlA0QWBnRSNedVVCakgvbFQ7Zm10UCFeTyphRD44dVE1IUZZWC9rV1FpREg0OkwpdWRTWEdhNixJb1dQLFZScU1YUkdkbis6NW0mKkkmYkdlNz5YLSxuNz01USRAP0dyLmtXUDBvcDAhTCcnNTxOS2pLaSVxK1UnIVQ5KUsrRzVkN2haVWoyKixuVF1iVSVPJHAnTkU5Yz4yTD5bOWdmRilabWotO19CXFdCZzFaXi5ZYC51Z2VHLEAjQEs3Q286YCE8MDwnPTZIWFFpREI5TThMPSsoLTNDPGA9WDtXVi49PmduZjIxOTpbQipVI2BTM0ZdL1ZyV2JlQlQiKW8sayRaMnA6SUNKYG0lQmFbImNtYTJFQkM1ZWU2UU9Sclk8WTpSZ2JOL2U4JlluYlVQdCQjLVNAMkImTDZpZG88JEZzXG8maistRUY4YkdIKUQsJDRhVCNCXUUpL3A1W21lNkZIcnBPW19EYE5RZSZfRCU/NlU7dC5VPENqXF1QblFEYjZGRyJPMz5DSXMwaW8kOilZPl1TTi9pcF1pM0wudClUV0NVNCcxKmUnTkhdK2Q7J2lOQT5aVnJqQklicyJNTzQjRzk/Ll5Nb3FNSzc8S0QuZ1JeKyxFWms1LFxwI0U4NVdZSWlZPi5RRl9EQGcjJiJYKjU8MCdcME1SUkRwN2Y8NFZzUDZUMTxAV15MS1Y8OjY2STRaNF8hRXA6QjEjMj02ISgyZ2RrQE1SZ2o1M1xAODloREoiXU9UUEcyP2NgRkhQQylpc0wlLz1PSzkuWnEwazpIT0NiPCE0ZjNyS0AndUtsTC5nImJFOCteTzxrSTM8Ik9xajlqWExnS2ZPVVVPKEYkcnE2ZS5kNmspNEQ2UUFZKmJSR3NFUDcpKUk4dDBMKTdrNzpDaTQ7RDVkMC1ARFVZaHNpQ04sW1shOldrZSQ/MCJsPldaKTNnXiU7WlFYaWchZzg4XFIwQGBnVVsmZWQsTDI8bVNdPV86c1NUSWoyPDhZaVtsLFAwaVpaZi8sNlRkQVlnP3NhRkNLM3EjTVddP2ZZLWw2ZV06J1QvVkxCT09PPUoxZSNlPylfUFwwP1RyUj8qayhvPlpJLklEMyFiSUs3cDhkXW82QyNWImVBcjUnLkNAJkBKJ1tGQTRaPTs7KD5nclpXMjclYzdrbUdEZDZyJlFtRVIzQDc2VCIldSxXck8uciwrW21MQGotbU5rL11aa2M+VGQzOlpbblVtbydDaDQ3ZmNnLiUmWWVaNHJgWGFvLmZLL29Ub2slQVNJXSlTJUQzVT9PN2Q7RWZ1NC5BKlIyOCE1KGEwX0pnT2RqPDI6aXU0PEk5X0ZNfj5lbmRzdHJlYW0KZW5kb2JqCjExIDAgb2JqCjw8Ci9GaWx0ZXIgWyAvQVNDSUk4NURlY29kZSAvRmxhdGVEZWNvZGUgXSAvTGVuZ3RoIDIzNjcKPj4Kc3RyZWFtCkdhdG08PyRGYVcmOk8jTlFvRFVIYCtxR1g0cnQoQGQnTWhEZ1RaKixDYUJcNztOVTcybStFSnExUW9OJGR0LypgNj43SEMpVnFyRm1tbiVEcF9DQC49VFMjLCJiNDdDK0dzVThKTENnOz1DJmdiRm5ZMlIjZkc9WFI2Vj4uX29YKlchNUN0ZSUqXEU9aVFMZ0glSWVXRWtvcFNyPVpWOFkxbWszOSNSbEw1Yjs1WSZeTXBQYSwpLytbWVIlLSEhcitVUEBuRUY8TiRoT0QnJFokXSwrWk5MSkZoTzEvajxOSF88VTFCVEI1X3RyIS9pWT5lVHJYbyxfZThEYS5UOVhLRmE5XEdaTTE/WFdQaWpwUj5jMGIqOlcsZnFUMihEKkFjNTNOJyg/bCNPaktIQz0uVmEyNGlvO0UvV0VmPWRvRVA2PzNgbVxxOyhsKVBMPkktT18qIVhNSThXVGVFYDNwWkZoQV5xaFlqRXNJSElaLlIkX2hsKGBJcDUrVnRhbS82K0JJKSwvY14qblleW1g7NEJlZy5dLFhKQ1EkIWtEYU9KMkEqQkZjWGRCNWdvIm1eamZiMmpVLmEpbls4ZmYrWU4pM18sRzkhXCckZWctZkYyTFVyU25YSUo7SjlXTUstKjVCNygvbCwjQE5wKFtiaSRQY2dxLSMudE88L2JtKUwkQ0syOSlUalMsSEciZ2xfZmZeIjNYYkBKTiFTNyU0PVxhbjpJKllKaEUpa29pPl8xQkJgcXM5UEw0PzYsWHQuWlEjZzAnXU4kaCwnNSJqbFswT3MqM2lIVTUmM2hBYSJXVFZfMWhJcDFZRStYUjVwaUkpUFpdZiJsNF1hOWZmVE41KFIyZFtlMytnLWIiTiVWM0pAL3FAPS0vcVxWRyZxRTtOYjYoIystOGxbWDRVJk5RPExRUT5KVG5WOGVqQmQ6U1E9J0tPNGNQXWtOYFg2O11YQU8lVD5rcmI/JydUPitaMyZvVm9HKz9gOitSPnRvUCxSP2IsLF08TC86PDI6LlJbRFA/V1hrIl4kbS5ETSZZZCo2ImowKyFGLTlXPjsvMDcsQyQvXGBGSnRUPGMiJl1ZR2ljSixwMWRVNkhRdCRQIicrUEtaQWYzJ2VHXDYpaT5WbWFQcyM6SUFFVFUpM0c8PVFnRE0lKFZsbSJNUkNDbjtHQjxsQ1tSaT1NVVpgViZncUBkLD5mVE5rXmJ1Rk50ViZXTk05UlRcNkpuJ2BmNy5DM3M6J2YzV2U1YE1nLSNRN0AlP3M/cmU4RkYxQU5hX09XNj9xWU5KSlQrPEVCL3FXX2s9aC81OFpsKFtvZ2xBJURfU1tIPFBARXVwaCROaC4uIUwobjsoJTowOyFfPmktQmJGIjtOOCNHJltZXVdfSlYwbFZWUSRlXzx1dCptPTYxUVA+ZipFNClJWEYmQlJpWWoiQzNkPjtsXyQnWTZJLCRmSWQxYU83Oz5YS2FZOywpM0RXRFRSKjpfbVEqcjA0XUo4KHVGOSEiNHVka25CPmlKZGRONlNfWEAmS0ZdIjozJyVeb1dQQypYTkA8LGg0R1VLcjNuXCkwJHA9THJRYCtNampZTUVPImBlSS1AMUFGZ0k1U2hSOFgoajwvYWY5JzlhSCFJPmVcKlpqZj0+ZDluR0xBNUlDbDFoQnJbal5RY3ROSG5vcS1eTmNfM1I3OERsVnBUTSFLYSo0cSk1Tyk2dCY2PGdkaGZBI1pSKT9LRW9hMGw5QScoT0A3WU88ZWIsYihFXm4lczswM0E6ZzcqOzlpamdOWmM5U0ZMcHE1RmdATk8mI24zNGlaamVBcW9pYG4wcDlCPi1AQDxwTUYmPSY8WWBaJlAyMW5XRUtpbzVNVmVQNDNfZCReLVc3JFl0TT9FTEhHTUYsI1VMbFNjQUtub2BBXTsjYUwwRihma0BoV1hxRVlnJCVBby9QPihGSCpOIm9WWUwuK1ptVGpjbWNUUDcwKWVdPGZOaTIqbUVFXS8zXj5LKiZVRFkpYzpMT1VbN1RcNSNDU1RoXllNLyIjQD4iZFcoV2pIYDdPR2o0R3BqIj8hLlA3JlosU2U8Z2xUXHFab0ZKNm1GXGAwTWBBR2lKIyU6ZnRCQDVFJTtMNl9QcihBZGZdJkhsSCVjQzhTRFxhZDhRTiktcSonU1dWRiIsXDVXQCltSy9FViYiXCgzSypJbEBtPmYrXGArazVGdCVeMiRRK0ltMWQvXz5HTSptZ2ZPJiZUYXQoWW1mcnNHamsrKHRNcDduNzgnZWIkNFVOZmZcZz9zaHFCWFIvZ1tlMGc0KD81bHA9aCFYdVFVOCpWRFNjJkovZkRbJCZtQ2RDNXUiNzQhO0xlYkNBMnBTW3FFOydxXHBIYmc9M2s0cEZaOT47Vmg+RDNTOnFwaWMrclstPWVpczFOMzA5UUNcNkIkTmFkQWFlP0EqUExDRyEnRXJILmcrZTMmbVBdVypJbW9cNGJLY1JdS0dMMDVvVG91Wzc4ST5pRGdlWmdsUXA6WUJnaCpKNiI9cmpGXCYyPEoncFcpbEwmRSpmK1QlK2A8b05oJycqP1NgYUMlJG9JTnNcRUlIWj9rRlRlUTZjIzFiP0JwZSNrLy5LVyxzS3BPQmVtallPTENQdE9NWV0tLmknb0lLNGlDIk5jJ0AlcCtdPihuRT1lcE1dOWhsZHFVLDknYyxaaWZOSzlQL2I3OCsmMEw2PiVfXS4nKi1AT3Jvcm45VF90VDlWYmM6aDo7MkA3YmNCQCU1XjpJU0NvNzkkMUFaYDpFQz5kUzwubltZQ2MpblU9Qm9XOzBuOFBaW2JaNGhsZDZ0OUdFcyglSD9bajZOVGIwLlFWRFBVM1BALVktLUUkUlBBSjlMREF0Xl5MMkBDJCtbQk8rJUNVJyh0JTEyWSRiZ11GJUkzJiI1JSFyZGNdYGRgIWE5OHI+aF9SSWdnKm1BKUNpNDRtPTFINXBkO0UuNClkbUVlJC9LLWYtZDlVVUNlN1hsJF9AIiJWQzBQJioqI2tdRitGPG1vcWVuKSRjRCU6cGxUS2BnTT0qaS51IUNKaT0+cGA/TT9bWVtNaHJxQidiPVtcUlJzSVY8RmJwOWBcO21NZC5BIlBJN1NMSHFLQyw0KkQmInA+RzplTypDYXJ+PmVuZHN0cmVhbQplbmRvYmoKMTIgMCBvYmoKPDwKL0ZpbHRlciBbIC9BU0NJSTg1RGVjb2RlIC9GbGF0ZURlY29kZSBdIC9MZW5ndGggMTk5Ngo+PgpzdHJlYW0KR2F1MEQ/JCJeaCdSZl9aXDhRTEc9SHUtPG5FQGVjTFQrZF1SLlBmaCg+KVQiYWZeO1A6NElaOz8lIWkjZ2VndWdjXjpxP21HPDM4XFIsaWZhJXRXQi1YMz4+JGk5KnQ1ZiZOdC5nZVRyVXI8R2wwPFcjcEgra0ByX0BfKDBgI2heL2pQYS9PYEZSUCQzRjg8UE9iYFVrVTFyWnRqKE0sXVlyQE5ENnE1VmloJV5GPSVzR1E4TCxAai5WVlxocyEzOEQmOSwpWE1FJj5TIytTT2YvMW5xc1RZK0wzU0lDdSZzQFhlNC9yUExHaThSRU5PKy5xXGZCUl4hUVFcWD43bS00Jzk3cDo7OmBCLTkwJFxSXXJUOSdrRFlvY11eTWdSJnElMSJCVSwlbmJXKGJnb10talYuY0Q4PXM6bV8kQWEyYWAnU15AQSpbXilxSWJsbEluUl1sNFRSVmFsK01DSXQ7SCludUkscDZFLyUyJUYrTChyZyVzaWMkIiI/VkklVSU8MnNLTywhRjptNz5VcCNIV1otJCtpK2cuZk1wOHEqPFE8Nj5nYC46KnNfUCcoRS5ZMUpvUWs+N3Imay8rUVhSZylPZSYlMkJnWk9NVkFIYnVYVGRZc1ZxRSxzI0NFLk9qUk0nY1ZPLWI/UHNKT1kkXVpiOGJIXmZUM19GOi5laDAxbkokV0ZJKS8tNTBZKnJjNSkhSEhxLD8hYEtzaUdRN1tPI0dHP3JsLm5WUipwbSNTTURUU19LQWE1aFpHb2s7amtRSzNqRmFTZihPUUVgaTs/YChVLlkvOSEyODdLRCMqKDs3LFpKKms+aV5iLkA+UjU+VlozKzxuMUBnLipgNyhSYl02cFQxOSRZSyl1WXBdN1xyWDZabmpiXixOYnAuKERLSSRdXGsiSTRzQ1k1Uj84bzVfRkEhP10xNlhGUipRZ1VPNW4kNi91bV9oOXQ7bVRbJCE7NjhXZyckNGVVOkVnbnVvcihDNUpJJS43KmNmWkladWRvc3AxOi4mLGFmbio1aGpOQ2xbT1NpSzpmMlcnaGYkaXJxZ2hCXGAuXmc+L21RZSRcYWVWMG1sdWw4REFxISFHWENRPFkvJChSU1B0OC9aUjQ4XHArQEVZL1FddS5IZD9ALnVFVk9xNGQmMiIzX2oqbkAvbFsxIidncmo1NkIxPkhmVzNlO2pMOCQ9KFpybShFa1FiI2NJK0pbOVVGUSYxND41c0kkTXJSbGw3VEdgWyNlTl0sKXJ0SktJaSU+OTRHcCRcbmRjMU88RWtYZzU1VldSPUhFMVI8Z0phZW9BdGQ6RElbKEJzLTg+XSpQPVlqXDplJCRmTlMoQ1lVQ05EVixZYWphS28lXllqZ1tzJDY0cFU8USUnYUpSTSROMUktSEQkUzdhQFguNCRyO2ReRi8uMzJIWW9LQ187UTRyaCpRXWxQMHQwVzBZT08pJjBVUjFhdUlaITUhWSx1aGlVK1o5VFU6NiVxKDojW1ptJmxXTiRGKjxmNFEqKFYlUT0vMSZ0aWFuVGlDQ1U+aT5kPy5KITElPyhhOyhPTStNOVkjXiRbbVVqKUdNayhvVDtXU09TRkBvPmMoLUhicUZAM04qbWhnIU9kYnByaFs1ZmItKEFNPSpcN1YnP2kiNk9NRjFmWkYyYV1HNElzL1xDIUM1Y3U7aDslcTZdRWYnMEJiWGFYVzQwXCcwViIndCIiNidZSj0/QTInTy1YW2VeMzFtVXQndD5XRGdlWSQ9NiNASG8oSlkxdEtAZz5DNSlba00iMFB0b1dFQFpPb04oXFBNcmxASFdZWHJ1Z2VmUEYxL0QzJ2JoSkdCNz1AanFiK09BU0pqYjRTJz1NPzFUPUZma2VOPzxWWzFQREtZJFRMXEI7aSVZRVtPT1hMJTlTISpEPy4wLFdKI1w+ck0uW2xLRVI1UFcoQmw2VlRLTzFIZTxAclFAWk5BKSNTO0hKT2EoNSxCOWxRTEczK2BgZmRxKXM2NS9eVChLMWkqbk82clhbSjFYXWxrcTAlWj4lMys1UyFZbzRZUDw1KklGRThmJCdcKWBvRDMxInAxaVMiXD8wI0MjNURVIytFZCo6ME5oKCNaW0ZkS2hrM19wa1swLHNSb2QvaSZMIT1GJEJUbUNbck9rOUsnKGU5cGApLkciX2JHWD9lRVlbWG5xKiE9X2tXLjNXPkklK05rcTsjMVE9XE8nZmNAUURTPFRGOixQT2dFMiFuQENoJkY+Wl0yTjZHJkEmQjsyMVArb0wwViZkQmRwP1JlVl81P2AnR0JgPE5rXT82OjUkY1xGJSxcRTtEYCpDPzBfW2BxKF1ZY0FZQ2MtRXQiP0xNZ0hrKW80XihERUF1X1MndGxKZT1fVDpibFhLc0kuPl4jUT9bX1NrKHJGVmRjX2FDQmpMPGFZYCU0IVpyUyMvXTpGYzVfWkpwSHBIcGdwbFxhSDZAIUdjTUciZlQoI0huQCo1KjFnWT8vNjkkZlVaU005O1pgVDxhcCNnNS5kWkVqJ21LJ2dnWDZwU1lqcjY4Ui9xL0VsSCZzb2c0MDlqYk5vRC5KMCFBT2lnRmllJTVeWSRNMGRtWm5jcjNGVnVSSGU7T2o4by9EVzc0L3RNUVNFWVVOJVtKdWhGUy1HM285KiZ+PmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDEzCjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDA2MSAwMDAwMCBuIAowMDAwMDAwMTAyIDAwMDAwIG4gCjAwMDAwMDAyMDkgMDAwMDAgbiAKMDAwMDAwMDMyMSAwMDAwMCBuIAowMDAwMDAwNTI1IDAwMDAwIG4gCjAwMDAwMDA3MjkgMDAwMDAgbiAKMDAwMDAwMDkzMyAwMDAwMCBuIAowMDAwMDAxMDAxIDAwMDAwIG4gCjAwMDAwMDEyOTUgMDAwMDAgbiAKMDAwMDAwMTM2NiAwMDAwMCBuIAowMDAwMDAzNzE1IDAwMDAwIG4gCjAwMDAwMDYxNzQgMDAwMDAgbiAKdHJhaWxlcgo8PAovSUQgCls8MDE4NjMyNDY1Mzc1YmZkNDM3NWU1ODUzMTY3OTk5OWI+PDAxODYzMjQ2NTM3NWJmZDQzNzVlNTg1MzE2Nzk5OTliPl0KJSBSZXBvcnRMYWIgZ2VuZXJhdGVkIFBERiBkb2N1bWVudCAtLSBkaWdlc3QgKG9wZW5zb3VyY2UpCgovSW5mbyA4IDAgUgovUm9vdCA3IDAgUgovU2l6ZSAxMwo+PgpzdGFydHhyZWYKODI2MgolJUVPRgo=";
-    
+    let policyWait;
     let state = {
       profile: {},
       wallet: {},
@@ -878,7 +877,7 @@
     function downloadUniformRegulations() {
       const policyUrl = String(state.policy?.pdfUrl || "").trim();
 
-      if(policyUrl){
+      if(/^https:\/\//i.test(policyUrl)){
         const a = document.createElement("a");
         a.href = policyUrl;
         a.target = "_blank";
@@ -890,28 +889,28 @@
         return;
       }
 
+      if(!state.policy?.updatedAt)return showToast("No current policy is available.");
+      post("UNIFORM_EMPLOYEE_POLICY_PDF",{policyId:state.policy.id,policyVersion:state.policy.policyVersion,updatedAt:state.policy.updatedAt});
+    }
+
+    function receiveRegulations(file){
+      if(!state.policy || file?.policyId!==state.policy.id || file.updatedAt!==state.policy.updatedAt) return;
       try{
-        const binary = atob(EMBEDDED_REGULATIONS_PDF_BASE64);
-        const bytes = new Uint8Array(binary.length);
-        for(let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
-        const blob = new Blob([bytes], { type:"application/pdf" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        const version = String(state.policy?.policyVersion || "current").replace(/[^A-Za-z0-9._-]/g,"-");
-        a.href = url;
-        a.download = `SKANDI_Uniform_Regulations_${version}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(()=>URL.revokeObjectURL(url), 1500);
-      }catch(err){
-        showToast("Could not prepare the Uniform Regulations PDF.");
-      }
+        const raw=atob(file.base64);
+        if(!raw.startsWith("%PDF-")) throw Error();
+        const url=URL.createObjectURL(new Blob([Uint8Array.from(raw,c=>c.charCodeAt(0))],{type:"application/pdf"}));
+        const a=document.createElement("a");a.href=url;a.download=file.fileName;a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+      }catch{showToast("Could not open the current regulations PDF.")}
     }
 
     function renderRegulations() {
       const root = byId("regulations-root");
       const policy = state.policy || {};
+      if(!policy.updatedAt || !policy.body){
+        root.innerHTML='<div class="reg-card"><h3>Uniform Regulations</h3><p>No current regulations are available for acknowledgement.</p><button class="btn" data-action="route-category" data-category="">Back to catalog</button></div>';
+        return;
+      }
 
       root.innerHTML =
         '<div class="regulations-shell">' +
@@ -1051,8 +1050,11 @@
           btn.disabled = true;
           post("UNIFORM_EMPLOYEE_ACK_POLICY", {
             policyId: state.policy.policyId || state.policy.id,
-            policyVersion: state.policy.policyVersion || ""
+            policyVersion: state.policy.policyVersion || "",
+            updatedAt:state.policy.updatedAt,confirmed:true
           });
+          clearTimeout(policyWait);
+          policyWait=setTimeout(()=>{if(state.currentView==="regulations")renderRegulations();showToast("Receipt unconfirmed. Refresh to check.")},20000);
         }
       }
       if (action === "route-orders") navigate("orders");
@@ -1176,7 +1178,7 @@
       if(m.type === "UNIFORM_EMPLOYEE_BOOTSTRAP_RESULT") {
         if(!Array.isArray(m.payload?.catalog)){setStatus("Uniform Center received an incomplete catalog response. Refresh and try again.","error");return;}
         const previousProductId=state.activeProduct?itemId(state.activeProduct):"";
-        state = { ...state, ...(m.payload || {}) };
+        state = { ...state, ...(m.payload || {}),policyAcknowledged:m.payload?.policyAcknowledged===true };
         state.cart = state.cart || [];
         if(previousProductId)state.activeProduct=getProductById(previousProductId)||null;
         state.bootstrapReceived = true;
@@ -1205,13 +1207,22 @@
         post("UNIFORM_EMPLOYEE_BOOTSTRAP");
       }
       
+      if(m.type==="UNIFORM_EMPLOYEE_POLICY_PDF_READY") receiveRegulations(m.payload);
       if(m.type === "UNIFORM_EMPLOYEE_ACK_OK") {
+        clearTimeout(policyWait);
+        const p=m.payload;
+        if(!p?.acknowledged || !p.acknowledgedAt || !state.policy || p.policy?.id!==state.policy.id ||
+           p.policy.updatedAt!==state.policy.updatedAt || p.policy.policyVersion!==state.policy.policyVersion){
+          post("UNIFORM_EMPLOYEE_BOOTSTRAP");return;
+        }
         state.policyAcknowledged = true;
         if(state.currentView === "regulations") renderRegulations();
         showToast("Uniform Regulations acknowledged.");
       }
 
       if(m.type === "UNIFORM_EMPLOYEE_ERROR") {
+        clearTimeout(policyWait);
+        if(state.currentView==="regulations")renderRegulations();
         const message=m.payload?.message||m.message||"Uniform Center synchronization failed.";
         setStatus(message, "error");
         showToast(message);

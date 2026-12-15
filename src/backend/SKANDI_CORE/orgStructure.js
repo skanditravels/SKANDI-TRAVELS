@@ -1590,6 +1590,19 @@ async function careerRows(table, order = "updated_at.desc", limit = 500) {
   return select(table, { select: "*", order, limit });
 }
 
+// Return only staff-facing fields. Candidate execution tokens, original files
+// and signatures stay with Careers and its private download endpoint.
+function recruitingDocumentSummary(row) {
+  const {id,document_id,candidate_id,document_type,title,verification_status,verified_at,updated_at}=row;
+  return {id,document_id,candidate_id,document_type,title,verification_status,verified_at,updated_at,hasFile:!!row.file_url};
+}
+function recruitingPacketSummary(row,manage=true) {
+  const {id,packet_id,candidate_id,email,status,updated_at,resend_count,sent_at}=row;
+  return {id,packet_id,candidate_id,email,status,updated_at,resend_count,sent_at,
+    title:text(row.payload?.title,240)||packet_id,canResend:manage && ["CREATED","SENT"].includes(status) &&
+      (!row.payload?.dueAt || String(row.payload.dueAt).slice(0,10)>=new Date().toISOString().slice(0,10)) &&
+      (!row.payload?.accessTokenExpiresAt || Date.parse(row.payload.accessTokenExpiresAt)>Date.now())};
+}
 export async function getRecruitingBootstrapCore() {
   const session = await requireRecruiting({ manage: false });
   const canManage = canManageRecruiting(session);
@@ -1623,8 +1636,8 @@ export async function getRecruitingBootstrapCore() {
     positions,
     jobPostings: positions,
     interviews,
-    documents:documents.filter(row=>upper(row.document_type,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)),
-    documentPackets: packets.filter(row=>upper(row.payload?.packetType,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)).map(row=>{const {access_token,...safe}=row;return safe;}),
+    documents:documents.filter(row=>upper(row.document_type,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)).map(recruitingDocumentSummary),
+    documentPackets: packets.filter(row=>upper(row.payload?.packetType,80)!=="EMPLOYMENT_OFFER"||canManageHr(session)).map(row=>recruitingPacketSummary(row,canManage)),
     history,
     historySegments: history,
     gaps,
@@ -2347,7 +2360,7 @@ export async function requestRecruitingDocumentCore({ candidateId = "", document
   const packet=firstRow(await restRequest({table:"career_document_packets",method:"POST",body:{packet_id:packetId,candidate_id:applicant.id,email:applicant.email,status:"CREATED",resend_count:0,created_by_agent_user_id:actorId,payload:{documentIds:[documentId],title:text(title,240),packetType:"UPLOAD"},updated_at:new Date().toISOString()}}));
   if(!packet)throw new SkandiError("RECRUITING_PACKET_CREATE_FAILED","The document request was saved but its packet was not created. Re-create the packet in Recruiting.");
   await recruitingAudit(actorId, "DOCUMENT_REQUESTED", "document", documentId, { candidateId: applicant.id,packetId });
-  return { ok: true, document: saved,packet };
+  return { ok: true, document:recruitingDocumentSummary(saved),packet:recruitingPacketSummary(packet) };
 }
 
 async function recruitingFileCandidate(candidateId) {
@@ -2367,6 +2380,7 @@ export async function getRecruitingFileCore({candidateId="",documentId="",kind="
     if(!/^[A-Za-z0-9_-]+$/.test(id))throw new SkandiError("RECRUITING_DOCUMENT_ID_REQUIRED","Select a document.");
     const doc=firstRow(await select("career_documents",{select:"*",...(UUID.test(id)?{id:`eq.${id}`}:{document_id:`eq.${id}`}),limit:1}));
     if(!doc||![candidate.id,candidate.applicant_id].filter(Boolean).includes(doc.candidate_id))throw new SkandiError("RECRUITING_DOCUMENT_NOT_FOUND","Document not found for this candidate.");
+    if(upper(doc.document_type)==="EMPLOYMENT_OFFER"&&!canManageHr(session)) throw new SkandiError("HR_ACCESS_REQUIRED","HR access required.");
     reference=doc.file_url;label=text(doc.title,240)||label;
   } else if(kind==="CV"){reference=candidate.resume_url;label="CV / résumé";}
   else if(kind==="COVER"){reference=candidate.cover_letter_url;label="Cover letter";}
@@ -2388,13 +2402,15 @@ export async function verifyRecruitingDocumentCore({ documentId = "", candidateI
   const candidate=await recruitingFileCandidate(candidateId);
   if(![candidate.id,candidate.applicant_id].filter(Boolean).includes(existing.candidate_id))throw new SkandiError("RECRUITING_DOCUMENT_NOT_FOUND","Document not found for this candidate.");
   if(portalObject(existing.payload).action==="UPLOAD" && (!existing.file_url||upper(existing.verification_status)!=="SUBMITTED"))throw new SkandiError("RECRUITING_UPLOAD_REQUIRED","Wait for the applicant to submit this attachment.");
+  if(upper(existing.document_type)==="EMPLOYMENT_OFFER"&&!canManageHr(session)) throw new SkandiError("HR_ACCESS_REQUIRED","HR access required.");
   if(upper(existing.document_type)==="EMPLOYMENT_OFFER"&&!["ACKNOWLEDGED","VERIFIED"].includes(upper(existing.verification_status)))throw new SkandiError("RECRUITING_OFFER_ACCEPTANCE_REQUIRED","The applicant must accept the offer first.");
   const reference = text(evidenceReference,300);
   if (!existing.file_url && reference.length < 4) throw new SkandiError("RECRUITING_DOCUMENT_EVIDENCE_REQUIRED", "Attach the document or enter a reference to the record you reviewed.");
   const saved = firstRow(await restRequest({ table: "career_documents", method: "PATCH", query: { id:`eq.${existing.id}`, updated_at:existing.updated_at?`eq.${existing.updated_at}`:"is.null" }, body: { verification_status: "VERIFIED", verified_by_agent_user_id: actorId, verified_at: new Date().toISOString(), payload:{...portalObject(existing.payload), ...(reference?{verificationEvidenceReference:reference}:{})}, updated_at: new Date().toISOString() } }));
   if (!saved) throw new SkandiError("RECRUITING_DOCUMENT_CHANGED", "The document changed. Refresh and try again.");
   await recruitingAudit(actorId, "DOCUMENT_VERIFIED", "document", id, { candidateId, evidence:existing.file_url?"attached_file":"review_reference" });
-  return { ok: true, document: saved };
+  const payload=reference?{verificationEvidenceReference:saved.payload?.verificationEvidenceReference}:{};
+  return {ok:true,document:{...recruitingDocumentSummary(saved),payload}};
 }
 
 export async function createRecruitingDocumentPacketCore({ candidateId = "", email = "" } = {}) {
@@ -2407,24 +2423,67 @@ export async function createRecruitingDocumentPacketCore({ candidateId = "", ema
   const targetEmail=normalizeCorporateEmail(applicant.email);
   if(email&&normalizeCorporateEmail(email)!==targetEmail)throw new SkandiError("RECRUITING_PACKET_EMAIL_MISMATCH","Use the candidate's verified email.");
   const refs=[applicant.id,applicant.applicant_id].filter(value=>/^[A-Za-z0-9_-]+$/.test(String(value||"")));
-  const docs=await selectAllPaged("career_documents",{select:"document_id,payload",candidate_id:`in.(${refs.join(",")})`,order:"id.asc"});
-  const documentIds=docs.filter(doc=>doc.payload?.applicantVisible===true).map(doc=>doc.document_id).filter(Boolean);
+  const docs=await selectAllPaged("career_documents",{select:"document_id,document_type,payload",candidate_id:`in.(${refs.join(",")})`,order:"id.asc"});
+  const documentIds=docs.filter(doc=>doc.payload?.applicantVisible===true && upper(doc.document_type)!=="EMPLOYMENT_OFFER").map(doc=>doc.document_id).filter(Boolean);
   if(!documentIds.length)throw new SkandiError("RECRUITING_PACKET_DOCUMENTS_REQUIRED","No applicant-visible documents are assigned. Review the documents before creating a packet.");
   const packetId = generateBusinessKey("PACKET");
   const saved = firstRow(await restRequest({ table: "career_document_packets", method: "POST", body: { packet_id: packetId, candidate_id: applicant.id, email: targetEmail, status: "CREATED", resend_count: 0, created_by_agent_user_id: actorId, payload: {documentIds}, updated_at: new Date().toISOString() } }));
+  if (!saved?.id) throw new SkandiError("RECRUITING_PACKET_CREATE_FAILED","The packet could not be confirmed.");
   await recruitingAudit(actorId, "DOCUMENT_PACKET_CREATED", "packet", packetId, { candidateId: candidate });
-  return { ok: true, packet: saved };
+  return { ok: true, packet: recruitingPacketSummary(saved) };
 }
 
-export async function resendRecruitingDocumentPacketCore({ packetId = "" } = {}) {
-  const session = await requireRecruiting({ manage: true });
-  const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
-  const id = text(packetId, 120);
-  const existing = firstRow(await select("career_document_packets", { select: "*", or: `(id.eq.${id},packet_id.eq.${id})`, limit: 1 }));
-  if (!existing) throw new SkandiError("RECRUITING_PACKET_NOT_FOUND", "Document packet not found.");
-  const saved = firstRow(await restRequest({ table: "career_document_packets", method: "PATCH", query: { id: `eq.${existing.id}` }, body: { status: "PENDING_SEND", resend_count: Number(existing.resend_count || 0) + 1, updated_at: new Date().toISOString() } }));
-  await recruitingAudit(actorId, "DOCUMENT_PACKET_RESEND_QUEUED", "packet", existing.packet_id || id, {});
-  return { ok: true, packet: saved, message: "Packet resend recorded. External email delivery is not configured in this runtime." };
+async function staffPacket(session,input) {
+  const candidate=await recruitingFileCandidate(input.candidateId);
+  const id=text(input.packetId,120);
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new SkandiError("RECRUITING_PACKET_NOT_FOUND","Select a packet.");
+  const packet=firstRow(await select("career_document_packets",{select:"id,candidate_id,packet_id,status,email,updated_at,resend_count,payload",
+    ...(UUID.test(id)?{id:"eq."+id}:{packet_id:"eq."+id}),limit:1}));
+  const refs=[candidate.id,candidate.applicant_id].filter(v=>v && /^[A-Za-z0-9_-]+$/.test(v));
+  if (!packet || !refs.includes(packet.candidate_id) || !candidate.email ||
+      normalizeCorporateEmail(packet.email)!==normalizeCorporateEmail(candidate.email) ||
+      (upper(packet.payload?.packetType)==="EMPLOYMENT_OFFER"&&!canManageHr(session))) {
+    throw new SkandiError("RECRUITING_PACKET_NOT_FOUND","Packet unavailable for this candidate.");
+  }
+  if (!packet.updated_at || packet.updated_at!==input.updatedAt)
+    throw new SkandiError("RECRUITING_PACKET_CHANGED","Refresh the candidate and review the current packet.");
+  return {packet,candidate,refs};
+}
+
+export async function getRecruitingPacketReviewCore(input={}) {
+  const session=await requireRecruiting({manage:false});
+  const {packet,candidate,refs}=await staffPacket(session,input);
+  const ids=portalIds(packet.payload?.documentIds||packet.payload?.document_ids);
+  const docs=await selectAllPaged("career_documents",{select:"id,document_id,document_type,candidate_id,title,verification_status,payload",
+    candidate_id:"in.("+refs.join(",")+")",order:"id.asc"});
+  const assigned=docs.filter(d=>refs.includes(d.candidate_id) && d.payload?.applicantVisible!==false &&
+    (ids.length ? ids.includes(d.document_id)||ids.includes(d.id) : d.payload?.applicantVisible===true) &&
+    (upper(d.document_type)!=="EMPLOYMENT_OFFER"||canManageHr(session)));
+  const acks=await selectAllPaged("document_acknowledgements",{select:"entity_id,member_id,status,active,file_url,payload",
+    "payload->>packetId":"eq."+packet.packet_id,"payload->>candidateId":"eq."+candidate.id,active:"eq.true",order:"created_at.desc,id.asc"});
+  return {packetId:packet.id,candidateId:candidate.id,status:packet.status,updatedAt:packet.updated_at,
+    incomplete:ids.some(id=>!assigned.some(doc=>id===doc.document_id || id===doc.id)),
+    items:assigned.map(d=>{
+      const ack=acks.find(a=>a.active===true&&a.entity_id===d.document_id&&a.member_id===candidate.email &&
+        a.payload?.domain==="CAREERS"&&a.payload?.candidateId===candidate.id&&a.payload?.packetId===packet.packet_id &&
+        a.payload?.electronicConsent===true&&a.file_url&&Number.isFinite(Date.parse(a.payload.executedAt))&&
+        ["ACKNOWLEDGED","NOT_APPROVED"].includes(a.status));
+      return {title:d.title||d.document_id,status:d.verification_status,decision:ack?.status||"",at:ack?.payload?.executedAt||""};
+    })};
+}
+
+export async function resendRecruitingDocumentPacketCore(input={}) {
+  const session=await requireRecruiting({manage:true});
+  const {packet:existing}=await staffPacket(session,input);
+  if (!recruitingPacketSummary(existing).canResend)
+    throw new SkandiError("RECRUITING_PACKET_CLOSED","This packet cannot be resent.");
+  const saved=firstRow(await restRequest({table:"career_document_packets",method:"PATCH",
+    query:{id:"eq."+existing.id,candidate_id:"eq."+existing.candidate_id,status:"eq."+existing.status,updated_at:"eq."+existing.updated_at},
+    body:{status:"PENDING_SEND",resend_count:Number(existing.resend_count||0)+1,updated_at:new Date().toISOString()}}));
+  if (!saved?.id || saved.id!==existing.id || saved.status!=="PENDING_SEND")
+    throw new SkandiError("RECRUITING_PACKET_CHANGED","Refresh the candidate before retrying.");
+  await recruitingAudit(text(session.profile?.agentUserId || session.profile?.id,80)||null,"DOCUMENT_PACKET_RESEND_QUEUED","packet",existing.packet_id,{});
+  return {ok:true,packet:recruitingPacketSummary(saved),message:"Resend request recorded. Email delivery is unconfirmed."};
 }
 
 export async function publishRecruitingPositionCore({ item = {} } = {}) {

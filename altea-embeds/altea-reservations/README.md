@@ -1,5 +1,11 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-15 · Operational documents
+
+In the active part-03 companion, staff choose the specific stored confirmation or service voucher before requesting email delivery. Reservations rechecks the lead recipient, booking, service, issued revision, active link and stored asset. The historical ALTEA_DOCUMENT_SENT reply now carries REQUEST_RECORDED only after a confirmed PNR history insert. This updates the request history without sending email or marking a document delivered.
+
+Keep the existing Wix component and receiver. See [Phase 6 release notes](../../docs/releases/operational-documents-phase-6.md).
+
 ## 2026-12-13 — Reservations Tour Operator Edition / agent-assisted supplier sales
 
 New protected workflow: open/create a master booking (EXCURSION_ONLY for standalone), save the lead customer's email and traveler records, search Attraction & Partner Tickets, verify supplier, select a recommended ticket variant, date, passenger IDs and customer language, Save offer or Save & request email. Existing visual styles and navigation are unchanged. The new External supplier experience offers panel on Booking File displays the persisted offer and delivery request status, with send action only for OFFER_CREATED. A saved offer never creates a confirmed component, local inventory allocation, payment, invoice, ticket, receivable or SKANDI balance. Server-owned Tiqets Essential product URL/attribution and provider availability are revalidated on save and on dispatch; requested date and variant are recommendations, not a guaranteed hold or URL parameters. Passenger selection and known variant age restrictions are verified. Agent identity and recipient are from the existing session/booking, not the client. Unique selection key prevents duplicate offers; service-only SQL locks booking and offer and claims dispatch once. LINK_REQUESTED means Wix accepted the trigger, not email delivered. DELIVERY_UNKNOWN or DISPATCHING requires reconciliation; no blind retries. No native booking, provider order IDs, payment confirmation, individual affiliate attribution, confirmed commissions, or automated reminders are inferred. Supplier confirmation and commission reconciliation need approved reporting evidence/entitlement; separate follow-up.

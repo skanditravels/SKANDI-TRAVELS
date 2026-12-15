@@ -10,3 +10,10 @@
 @media(max-width:620px){
  .shell .menu{min-width:44px;min-height:44px}.sidebar{width:min(310px,88%);bottom:0}.nav-btn{min-height:44px}.card{border-radius:11px}.card-head{gap:8px;flex-wrap:wrap}.card-body{min-width:0}.toolbar .btn,.actions .btn{min-height:44px}.input,.select,.field input,.field select,.field textarea{font-size:16px}.table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
+
+.pay-statement + .pay-statement{margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+.pay-statement header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.pay-statement header p{margin:4px 0;color:var(--muted)}
+.pay-statement header button{border:0;border-radius:7px;background:#124d61;color:white;padding:10px 14px;min-height:44px;cursor:pointer}
+.pay-statement .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.pay-statement .summary>div{display:grid;gap:5px;overflow-wrap:anywhere}

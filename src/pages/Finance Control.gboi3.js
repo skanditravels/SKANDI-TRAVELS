@@ -107,7 +107,10 @@ $w.onReady(() => {
           return;
 
         case "CORPORATE_FINANCE_OPEN_OWNER":
-          if (OWNER_KEYS.has(payload.owner) && SITE_MAP[payload.owner]) wixLocationFrontend.to(SITE_MAP[payload.owner]);
+          if (OWNER_KEYS.has(payload.owner) && SITE_MAP[payload.owner]) {
+            const id=payload.owner==="documentControl" && /^[a-f0-9-]{36}$/i.test(payload.documentId||"") ? payload.documentId : "";
+            wixLocationFrontend.to(SITE_MAP[payload.owner]+(id?"?documentId="+encodeURIComponent(id):""));
+          }
           return;
 
         case "CORPORATE_FINANCE_OPEN_PATH":

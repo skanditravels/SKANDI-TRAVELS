@@ -44,7 +44,7 @@ test('finance bootstrap is staff-gated and draft invoices cannot bypass posting'
   await assert.rejects(ctx.getFinanceControlBootstrapCore(),/Finance access/);
   session={apps:[{id:'finance-control'}]};
   const data=await ctx.getFinanceControlBootstrapCore();
-  assert.ok(data.data.FinanceEnterprise.complete);assert.equal(Object.keys(data.sourceStatus).length,30);
+  assert.ok(data.data.FinanceEnterprise.complete);assert.equal(Object.keys(data.sourceStatus).length,31);assert.equal(data.sourceStatus.documentApprovals.source,"document_approvals");
   await assert.rejects(ctx.saveFinanceInvoiceCore({header:{postingStatus:'POSTED',netAmount:100,taxAmount:0,grossAmount:100}}),/balanced-journal/);
   await assert.rejects(ctx.saveFinanceRecordCore({collection:'FinanceCorporateSettings',item:{settingKey:'arbitrary'}}),/no verified canonical storage contract/);
   assert.equal(writes,0);
