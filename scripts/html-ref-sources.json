@@ -190,11 +190,11 @@
     "originalSource": "HTML_REF/riaintra/RIAINTRA Login.md"
   },
   {
-    "source": "skandi-embeds/_unregistered/k053q/README.md",
-    "directory": "skandi-embeds/_unregistered/k053q",
-    "stem": "k053q",
-    "disposition": "UNREGISTERED CONTROLLER",
-    "note": "Existing controller is preserved; this source is not assigned a new canonical route.",
+    "source": "riaintra-embeds/internal-policies/README.md",
+    "directory": "riaintra-embeds/internal-policies",
+    "stem": "skandi-internal-policies",
+    "disposition": "IMPORTED",
+    "note": "Registered staff page. See INFO / LOG for current controller and behavior.",
     "originalSource": "HTML_REF/riaintra/RIAINTRA Policies.md"
   },
   {
@@ -224,11 +224,11 @@
     "originalSource": "HTML_REF/riaintra/The Store Control.md"
   },
   {
-    "source": "skandi-embeds/_unregistered/bsgb8/README.md",
-    "directory": "skandi-embeds/_unregistered/bsgb8",
-    "stem": "bsgb8",
-    "disposition": "UNREGISTERED CONTROLLER",
-    "note": "Existing controller is preserved; this source is not assigned a new canonical route.",
+    "source": "altea-embeds/transport-compliance/README.md",
+    "directory": "altea-embeds/transport-compliance",
+    "stem": "skandi-transport-compliance",
+    "disposition": "IMPORTED",
+    "note": "Registered staff page. See INFO / LOG for current controller and behavior.",
     "originalSource": "HTML_REF/riaintra/Transport Compliance.md"
   },
   {

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SKANDI Transport Compliance</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="skandi-transport-compliance.css"></head>
+<body><div class="shell">
+<main class="content">
+<div class="pagehead"><div><div class="eyebrow">ALTEA &nbsp; / &nbsp; Operations</div><h1>Transport compliance</h1><p>Review company, driver and vehicle evidence for transfers and tours.</p></div><div class="actions"><button class="btn" id="refreshBtn">Refresh</button></div></div>
+<div class="notice warn">These checks record evidence only. Operations must confirm which requirements apply and check validity for the service date before dispatch.</div>
+<div id="feedback" role="status"></div>
+<div class="compliance-grid">
+<div class="card"><div class="cardhead"><label for="subjectSearch">Fleet, drivers and companies</label></div><input type="search" id="subjectSearch" placeholder="Search by name, ID or base"><div class="subject-list" id="subjects"></div></div>
+<div class="card"><div class="cardhead"><strong id="subjectTitle">Select a subject</strong><span id="dispatchState" class="status">—</span></div><div class="cardbody"><div id="review"></div><label for="filter">Requirements</label>
+<select id="filter"><option value="">All requirements</option><option value="attention">Needs evidence</option><option value="unclassified">Applicability to review</option><option value="verified">Current evidence</option></select>
+<div id="requirements"><div class="empty">Select a company, driver or vehicle.</div></div></div></div>
+</div>
+</main></div>
+<script src="skandi-transport-compliance.js"></script></body></html>

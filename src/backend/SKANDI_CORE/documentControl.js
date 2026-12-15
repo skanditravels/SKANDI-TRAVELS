@@ -429,6 +429,119 @@ export async function issueControlledDocumentCore(input = {}) {
   return {ok:true,document:project(updated,instanceColumns),issuedBy:user.skId};
 }
 
-function subjectTypes(app={}){const raw=arr(app.subjectTypes||app.subject_types);return raw.map(x=>clean(x,40).toUpperCase()).filter(Boolean)}
-export async function getTransportComplianceBootstrapCore(){await transportStaff();const [requirements,records]=await Promise.all([restRequest({table:"compliance_requirements",query:{select:"*",active:"eq.true",order:"requirement_code.asc",limit:1000}}),restRequest({table:"compliance_records",query:{select:"*",limit:2000}})]);const subjects=new Map();for(const r of records){const key=`${r.subject_type}:${r.subject_id}`;if(!subjects.has(key))subjects.set(key,{type:r.subject_type,id:r.subject_id,name:clean(r.metadata?.subject_name||r.metadata?.name||r.subject_id,180),station:clean(r.metadata?.station||"",40),dispatchBlocked:false})}const req=requirements.map(q=>({code:q.requirement_code,name:q.name,authority:q.authority,jurisdiction:q.jurisdiction,evidenceType:q.evidence_type,renewalPeriodDays:q.renewal_period_days,sourceUrl:q.source_url,notes:q.notes,subjectTypes:subjectTypes(q.applicability||{})}));for(const sub of subjects.values()){const applicable=req.filter(q=>!q.subjectTypes.length||q.subjectTypes.includes(String(sub.type).toUpperCase()));sub.dispatchBlocked=applicable.some(q=>!records.some(r=>r.subject_type===sub.type&&r.subject_id===sub.id&&r.requirement_code===q.code&&["VALID","VERIFIED"].includes(String(r.status).toUpperCase())&&(!r.expires_at||Date.parse(`${r.expires_at}T23:59:59Z`)>=Date.now())))}return{subjects:[...subjects.values()],records,requirements:req}}
-export async function verifyTransportComplianceCore(input={}){const s=await transportStaff(),a=actor(s),subject=input.subject||{},code=clean(input.requirementCode,80).toUpperCase();if(!subject.type||!subject.id||!code)throw new Error("COMPLIANCE_SUBJECT_AND_REQUIREMENT_REQUIRED");const req=first(await restRequest({table:"compliance_requirements",query:{select:"*",requirement_code:`eq.${code}`,active:"eq.true",limit:1}}));if(!req)throw new Error("COMPLIANCE_REQUIREMENT_NOT_FOUND");const existing=first(await restRequest({table:"compliance_records",query:{select:"*",subject_type:`eq.${clean(subject.type,40)}`,subject_id:`eq.${clean(subject.id,160)}`,requirement_code:`eq.${code}`,limit:1}}));const now=new Date().toISOString(),body={requirement_code:code,subject_type:clean(subject.type,40),subject_id:clean(subject.id,160),status:"VERIFIED",reference_number:clean(input.referenceNumber,160)||existing?.reference_number||null,issued_at:clean(input.issuedAt,10)||existing?.issued_at||null,expires_at:clean(input.expiresAt,10)||existing?.expires_at||null,verified_at:now,verified_by:a.skId||a.name,evidence_document_id:uuid(input.evidenceDocumentId)?input.evidenceDocumentId:(existing?.evidence_document_id||null),metadata:{...(existing?.metadata||{}),subject_name:clean(subject.name||existing?.metadata?.subject_name||subject.id,180),station:clean(subject.station||existing?.metadata?.station||"",40)}};const out=existing?await restRequest({table:"compliance_records",method:"PATCH",query:{id:`eq.${existing.id}`},body}):await restRequest({table:"compliance_records",method:"POST",body});return{ok:true,record:first(out)}}
+// OPS owns subjects. Compliance owns the evidence attached to each subject.
+// Unclassified requirements need human applicability review, never clearance.
+function requirementView(row) {
+  const app=row.applicability || {};
+  const types=arr(app.subjectTypes || app.subject_types).map(t=>clean(t,40).toUpperCase()).filter(Boolean);
+  return {code:row.requirement_code,name:row.name,authority:row.authority,jurisdiction:row.jurisdiction,
+    evidenceType:row.evidence_type,renewalPeriodDays:row.renewal_period_days,sourceUrl:row.source_url,
+    notes:row.notes,subjectTypes:types};
+}
+function applies(req,subject) {
+  return !req.subjectTypes.length || req.subjectTypes.includes(subject.type) || req.subjectTypes.includes("ALL");
+}
+function evidenceStatus(rec,today) {
+  if (!rec) return "MISSING";
+  if (rec.issued_at && rec.issued_at>today) return "NOT_YET_VALID";
+  if (rec.expires_at && rec.expires_at<today) return "EXPIRED";
+  if (!["VALID","VERIFIED"].includes(rec.status)) return rec.status || "NOT_VERIFIED";
+  if (!clean(rec.reference_number) && !rec.evidence_document_id) return "NOT_VERIFIED";
+  return rec.status;
+}
+async function complianceRows(table,select,order,filters={}) {
+  const rows=await restRequest({table,query:{select,order,...filters,limit:1000}});
+  if (!Array.isArray(rows) || rows.length>=1000) throw new Error("COMPLIANCE_INCOMPLETE");
+  return rows;
+}
+const evidenceColumns="id,requirement_code,subject_type,subject_id,status,reference_number,issued_at,expires_at,verified_at,verified_by,evidence_document_id";
+const subjectKey=(type,id)=>type+":"+id;
+async function complianceRegister() {
+  const [rules,stored,fleet,staffRows]=await Promise.all([
+    complianceRows("compliance_requirements","requirement_code,name,authority,jurisdiction,applicability,evidence_type,renewal_period_days,source_url,notes","requirement_code.asc",{active:"eq.true"}),
+    complianceRows("compliance_records",evidenceColumns+",metadata","id.asc"),
+    complianceRows("ops_transport_vehicles","id,display_name,registration,base_code,supplier_entity_id","id.asc",{status:"neq.RETIRED"}),
+    complianceRows("ops_transport_staff","employee_id,role,status","employee_id.asc",{role:"eq.DRIVER",status:"in.(SCHEDULED,CONFIRMED)"})
+  ]);
+  const requirements=rules.map(requirementView);
+  const subjects=new Map();
+  function add(type,id,name,station) {
+    if (!type || !id) return;
+    const key=subjectKey(type,id);
+    if (!subjects.has(key)) subjects.set(key,{type,id,name:name||id,station:station||""});
+  }
+  for (const row of fleet) add("VEHICLE",row.id,row.display_name || row.registration,row.base_code);
+  for (const row of staffRows) add("DRIVER",row.employee_id,row.employee_id);
+  const suppliers=[...new Set(fleet.map(v=>v.supplier_entity_id).filter(uuid))];
+  for (let i=0;i<suppliers.length;i+=50) {
+    const rows=await complianceRows("inventory_master_entities","id,name","id.asc",
+      {entity_type:"eq.SUPPLIER",active:"eq.true",id:"in.("+suppliers.slice(i,i+50).join(",")+")"});
+    for (const row of rows) add("COMPANY",row.id,row.name);
+  }
+  const today=new Date().toISOString().slice(0,10), index=new Map();
+  const records=stored.map(row=>{
+    add(row.subject_type,row.subject_id,row.metadata?.subject_name || row.metadata?.name,row.metadata?.station);
+    const key=subjectKey(row.subject_type,row.subject_id);
+    if (!index.has(key)) index.set(key,new Map());
+    const record={...project(row,evidenceColumns),effectiveStatus:evidenceStatus(row,today)};
+    index.get(key).set(row.requirement_code,record);
+    return record;
+  });
+  for (const [key,subject] of subjects) {
+    const applicable=requirements.filter(req=>applies(req,subject));
+    subject.dispatchBlocked=!applicable.length || applicable.some(req=>!req.subjectTypes.length ||
+      !["VALID","VERIFIED"].includes(index.get(key)?.get(req.code)?.effectiveStatus));
+  }
+  return {subjects:[...subjects.values()],records,requirements,asOf:today};
+}
+export async function getTransportComplianceBootstrapCore() {
+  await transportStaff();
+  return complianceRegister();
+}
+function evidenceDate(value) {
+  if (!value) return null;
+  if (typeof value!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+      !Number.isFinite(Date.parse(value)) || new Date(value).toISOString().slice(0,10)!==value) {
+    throw new Error("COMPLIANCE_DATE_INVALID");
+  }
+  return value;
+}
+export async function verifyTransportComplianceCore(input={}) {
+  const user=actor(await transportStaff());
+  if (!user.skId) throw new Error("DOCUMENT_CONTROL_ACCESS_REQUIRED");
+  const register=await complianceRegister();
+  const subject=register.subjects.find(s=>s.id===input.subject?.id && s.type===input.subject?.type);
+  const req=register.requirements.find(r=>r.code===input.requirementCode);
+  if (!subject || !req || !applies(req,subject)) throw new Error("COMPLIANCE_SUBJECT_AND_REQUIREMENT_REQUIRED");
+  const existing=register.records.find(r=>r.subject_id===subject.id && r.subject_type===subject.type &&
+    r.requirement_code===req.code);
+  if (input.expectedId!==(existing?.id ?? null) || input.expectedVerifiedAt!==(existing?.verified_at ?? null)) {
+    throw new Error("COMPLIANCE_CHANGED");
+  }
+  const reference=typeof input.referenceNumber==="string" ? input.referenceNumber.trim() : "";
+  if (!reference || reference.length>160 || input.evidenceReviewed!==true) throw new Error("COMPLIANCE_EVIDENCE_REQUIRED");
+  const issued=evidenceDate(input.issuedAt), expires=evidenceDate(input.expiresAt);
+  if ((issued && issued>register.asOf) || (expires && expires<register.asOf) || (issued && expires && issued>expires) ||
+      Boolean(expires)===(input.noExpiry===true)) throw new Error("COMPLIANCE_DATE_INVALID");
+  const body={status:"VERIFIED",reference_number:reference,issued_at:issued,expires_at:expires,
+    verified_at:new Date().toISOString(),verified_by:user.skId};
+  // Never accept a replacement attachment or subject metadata from the browser.
+  // The unique requirement/subject key prevents simultaneous first inserts.
+  let result;
+  if (existing) {
+    const match=v=>v==null?"is.null":"eq."+v;
+    result=await restRequest({table:"compliance_records",method:"PATCH",query:{select:evidenceColumns,
+      id:match(existing.id),subject_id:match(subject.id),subject_type:match(subject.type),
+      requirement_code:match(req.code),verified_at:match(existing.verified_at),status:match(existing.status),
+      evidence_document_id:match(existing.evidence_document_id),issued_at:match(existing.issued_at),
+      expires_at:match(existing.expires_at)},body});
+  } else {
+    result=await restRequest({table:"compliance_records",method:"POST",
+      prefer:"resolution=ignore-duplicates,return=representation",
+      query:{select:evidenceColumns,on_conflict:"requirement_code,subject_type,subject_id"},
+      body:{...body,subject_type:subject.type,subject_id:subject.id,requirement_code:req.code,
+        metadata:{subject_name:subject.name,station:subject.station}}});
+  }
+  if (result?.length!==1 || !result[0]?.id) throw new Error("COMPLIANCE_CHANGED");
+  return {ok:true,record:project(result[0],evidenceColumns)};
+}
