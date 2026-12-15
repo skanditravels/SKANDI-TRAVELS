@@ -1,5 +1,11 @@
 # Policies
 
+## INFO / LOG · 2026-12-15 · Document execution
+
+The external policy detail service resolves a controlled PDF only for an active, published external policy. Reopen the detail for a fresh five-minute private link. A missing link leaves the policy text available. The controller and receiver are unchanged.
+
+See [Phase 5 deployment and checks](../../docs/releases/document-execution-phase-5.md).
+
 > Current document: `skandi-embeds/policies/README.md`. Original reference: `HTML_REF/skandi/Policies.md`.
 
 

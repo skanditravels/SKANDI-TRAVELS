@@ -1,5 +1,11 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-15 · Document execution
+
+Document administrators can require member signatures and independent approval on new instances of a managed form. Review forwards a completed revision to the required sign-off steps. Approval or rejection requires a separate administrator and a reason. Issuance remains explicit. Staff can retrieve a marked internal PDF from a frozen form and distinguish prepared downloads from browser receipts. Keep `#documentControlHtml` and the existing receiver.
+
+See [Phase 5 deployment and checks](../../docs/releases/document-execution-phase-5.md).
+
 ## Current build and Wix installation
 
 - Staff route `/riaintra/success-factors/document-control`.

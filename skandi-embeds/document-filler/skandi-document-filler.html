@@ -14,7 +14,14 @@
   <p id="formMessage" role="status" aria-live="polite"></p>
   <form id="bookingForm" hidden>
     <fieldset id="bookingAnswers"></fieldset>
+    <fieldset id="signing" hidden>
+      <legend>Electronic signature</legend>
+      <label>Full name<input id="signer" maxlength="150" autocomplete="name"></label>
+      <label class="consent"><input type="checkbox" id="consent"><span id="consentText"></span></label>
+      <button type="button" id="signCopy" class="primary">Sign this version</button>
+    </fieldset>
     <div class="actions">
+      <button type="button" id="downloadCopy" hidden>Download issued PDF</button>
       <button type="submit" id="submitAnswers" class="primary">Submit for review</button>
       <button type="button" id="saveAnswers">Save draft</button>
       <button type="button" id="ackReceipt" class="primary">Confirm receipt</button>

@@ -5,6 +5,8 @@ import { getCurrentCustomerMemberCore } from "backend/SKANDI_CORE/customerSessio
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 
+import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
+import { executionSettings, prepareExecution, mayDecide, decideRevision, reopenRevision, verifyExecution, executionSummary } from "backend/SKANDI_CORE/documentExecution";
 import { activeMappings, buildForm, editableDefinition, formFields, managedForm, pinDefinition, staffAnswers } from "backend/SKANDI_CORE/documentForms";
 
 const clean=(v,n=500)=>String(v??"").trim().slice(0,n);
@@ -88,7 +90,8 @@ function reason(input) {
 }
 function definitionView(def,mappings,user) {
   const definition = catalogItem(def);
-  return {kind:"definition",definition,canConfigure:user.manage && definition.configurable,
+  return {kind:"definition",definition,
+    requirements:{signature:def.settings?.requires_signature===true,approval:def.settings?.requires_approval===true},canConfigure:user.manage && definition.configurable,
     mappings:mappings.map(m=>project(m,"field_name,required")),fields:formFields(def.field_schema),
     history:arr(def.settings?.formRevisions).map(r=>({
       version:r.version, at:r.at, by:r.by, reason:r.reason, fields:formFields(r.schema)
@@ -104,6 +107,7 @@ export async function saveDocumentDefinitionCore(input={}) {
   }
   const mappings = await activeMappings(def.code);
   const schema = buildForm(input.fields,def,mappings);
+  const settings=executionSettings(def.settings,input.requirements,formFields(schema).some(f=>f.audience==="customer"));
   const [major,minor] = def.template_version.split(".");
   if (Number(minor) >= 999999 || (def.settings.formRevisions != null && !Array.isArray(def.settings.formRevisions))) {
     throw new Error("DOCUMENT_FORM_LOCKED");
@@ -111,12 +115,12 @@ export async function saveDocumentDefinitionCore(input={}) {
   // Archive the old schema in the same conditional row update. Changing a
   // definition never migrates existing answers or rewrites an issued copy.
   const at = currentTime(def.updated_at);
-  const previous = {version:def.template_version,schema:def.field_schema,at,by:user.skId,reason:reason(input)};
+  const previous = {version:def.template_version,schema:def.field_schema,approval:def.settings.requires_approval===true,signature:def.settings.requires_signature===true,at,by:user.skId,reason:reason(input)};
   const revisions = [...arr(def.settings.formRevisions),previous];
   const result = await restRequest({table:"document_definitions",method:"PATCH",prefer:"return=representation",
     query:{id:"eq."+def.id,code:"eq."+def.code,active:"eq.true",updated_at:"eq."+def.updated_at,
       template_version:"eq."+def.template_version,customer_instance_access:"eq."+def.customer_instance_access},
-    body:{field_schema:schema,settings:{...def.settings,formRevisions:revisions},
+    body:{field_schema:schema,settings:{...settings,formRevisions:revisions},
       template_version:major+"."+(Number(minor)+1),updated_at:at}});
   if (result?.length !== 1 || result[0]?.id !== def.id) throw new Error("DOCUMENT_CHANGED_RELOAD");
   return {ok:true,definition:catalogItem(result[0])};
@@ -173,11 +177,13 @@ function allowedActions(doc,user,def) {
     if (draft && !fields.some(f=>f.audience==="customer")) actions.push("REVIEW");
     if (review) actions.push("READY");
   }
-  if (review || doc.status === "READY") actions.push("RETURN");
+  if (def.active && mayDecide(doc,user)) actions.push("APPROVE","REJECT");
+  const waiting=["WAITING_FOR_APPROVAL","WAITING_FOR_SIGNATURE"].includes(doc.status) && !!doc.live_payload.execution;
+  if (review || doc.status === "READY" || waiting) actions.push("RETURN");
   if (def.active && doc.status === "READY" && doc.requires_approval === false && doc.requires_signature === false) {
     actions.unshift("ISSUE");
   }
-  if (draft || review || doc.status === "READY") actions.push("CANCEL");
+  if (draft || review || doc.status === "READY" || waiting) actions.push("CANCEL");
   return actions;
 }
 function snapshot(doc) {
@@ -205,7 +211,30 @@ async function instanceView(doc,def,user) {
   return {kind:"instance",document:project(doc,instanceColumns),name:payload?.definitionName || def.name,
     template:payload?.form?.version,fields,actions:allowedActions(doc,user,def),
     missingMappings:mappings.filter(m=>m.required && !String(payload?.fields?.[m.field_name] ?? "").trim()).map(m=>m.field_name),
-    history:[revision(doc,doc.version),...history]};
+    canDownload:staffPdfAvailable(doc),execution:await executionSummary(doc),history:[revision(doc,doc.version),...history]};
+}
+function staffPdfAvailable(doc) {
+  return ["ISSUED","SENT","ACKNOWLEDGED"].includes(doc.status) && !!doc.issued_at &&
+    !doc.superseded_by_document_id && doc.requires_signature===false && doc.requires_approval===false &&
+    managedForm(doc.issued_payload?.form?.schema);
+}
+export async function downloadControlledDocumentCore(input={}) {
+  const user=await documentStaff();
+  const doc=await readInstance(user,input.documentId);
+  assertDocumentRevision(doc,input);
+  if (!staffPdfAvailable(doc)) throw new Error("DOCUMENT_NOT_ISSUED");
+  const payload=doc.issued_payload;
+  const sections=formFields(payload.form.schema).map(f=>{
+    const value=payload.fields?.[f.key];
+    return {label:f.label,text:value===true?"Yes":value===false?"No":String(value??"—")};
+  });
+  const {signed,approved}=payload.execution||{};
+  if (signed) sections.push({label:"Booking member signature",text:signed.name+" · "+signed.at});
+  if (approved) sections.push({label:"Approved by",text:approved.by+" · "+approved.at});
+  const file=await renderDocumentPdf({title:payload.definitionName,number:doc.document_number,
+    version:payload.form.version,date:doc.issued_at,classification:"Issued · Internal staff copy",sections});
+  assertDocumentRevision(await readInstance(user,doc.id),input);
+  return {documentId:doc.id,version:doc.version,fileName:"internal-"+file.fileName,base64:file.base64};
 }
 export async function getDocumentControlRecordCore(input={}) {
   const user = await documentStaff();
@@ -233,6 +262,17 @@ export async function changeControlledDocumentCore(input={}) {
     const fields = staffAnswers(payload.form.schema,payload.fields,input.fields ?? {},
       await activeMappings(doc.document_code),action !== "SAVE");
     changes.live_payload = {...payload,fields};
+    if (action==="READY" && (doc.requires_signature || doc.requires_approval)) {
+      Object.assign(changes,prepareExecution(doc,changes.live_payload,user.skId));
+    }
+  } else if (action==="APPROVE" || action==="REJECT") {
+    audit.reason=reason(input);
+    const {decisionId,...next}=await decideRevision(doc,user,action==="APPROVE",audit.reason);
+    audit.decisionId=decisionId;
+    Object.assign(changes,next);
+  } else if (action==="RETURN" && doc.live_payload.execution) {
+    audit.reason=reason(input);
+    Object.assign(changes,reopenRevision(doc));
   } else {
     audit.reason = reason(input);
   }
@@ -422,9 +462,11 @@ export async function issueControlledDocumentCore(input = {}) {
   if (managedForm(doc.live_payload.form?.schema)) {
     staffAnswers(doc.live_payload.form.schema, doc.live_payload.fields, {}, await activeMappings(doc.document_code), true);
   }
+  await verifyExecution(doc);
   const audit = {by:user.skId,action:"Issued"};
+  const issued=JSON.parse(JSON.stringify({...doc.live_payload,lastChange:audit}));
   const updated = await updateCurrentDocument(doc, {
-    status:"ISSUED", issued_payload:{...doc.live_payload,lastChange:audit}, issued_at:new Date().toISOString()
+    status:"ISSUED", issued_payload:issued, issued_at:new Date().toISOString()
   },audit);
   return {ok:true,document:project(updated,instanceColumns),issuedBy:user.skId};
 }

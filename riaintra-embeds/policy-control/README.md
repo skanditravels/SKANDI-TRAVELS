@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-15 · Document execution
+
+The Generate PDF action uses the saved revision and verifies the private PDF by reading the stored bytes back before linking it to that policy. Content changes invalidate the current PDF. This supersedes the historical placeholder for the renderer. Keep `#policyControlEmbed` and the current receiver.
+
+See [Phase 5 deployment and checks](../../docs/releases/document-execution-phase-5.md).
+
 > Current document: `riaintra-embeds/policy-control/README.md`. Original reference: `HTML_REF/riaintra/Policy Control.md`.
 
 
