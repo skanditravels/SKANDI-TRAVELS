@@ -168,10 +168,7 @@
             </div>
           </div>
           <div class="register-head" aria-hidden="true">
-            <span>Document identity / description</span>
-            <span>Category</span>
-            <span>Revision</span>
-            <span>Status</span>
+            <span>Document and distribution</span>
             <span>Publisher actions</span>
           </div>
           <div id="docTable" class="table"></div>
@@ -188,9 +185,9 @@
             </div>
             <div class="card-body">
               <div class="ingestion-layout">
-                <div class="upload-engine">
+                <div id="pdfEngine" class="upload-engine">
                   <div class="upload-engine-head">
-                    <b>PDF ingestion engine</b>
+                    <b id="pdfHeading">PDF upload</b>
                     <span>ACCEPTED: APPLICATION/PDF · SINGLE FILE</span>
                   </div>
                   <div class="upload-target" id="pdfDropzone" tabindex="0" role="button" aria-label="Select or drop a PDF file">
@@ -204,20 +201,20 @@
                   </div>
                   <div class="upload-engine-foot">
                     <span id="uploadEngineStatus">PDF validation occurs before the Supabase upload request.</span>
-                    <span>One PDF per publication action.</span>
+                    <span>One PDF per revision.</span>
                   </div>
                 </div>
                 <aside class="compliance-box">
-                  <h3>Pre-publication control check</h3>
+                  <h3>Before publication</h3>
                   <ul class="compliance-list">
-                    <li>Source file is an approved PDF.</li>
-                    <li>Document code matches the controlled register.</li>
-                    <li>Revision identifier is unique and verified.</li>
-                    <li>Effective date and audience are confirmed.</li>
-                    <li>Critical and acknowledgement flags are reviewed.</li>
+                    <li>Confirm the approved PDF source.</li>
+                    <li>Check the document code.</li>
+                    <li>Verify the revision identifier.</li>
+                    <li>Confirm the effective date and audience.</li>
+                    <li>Review critical and acknowledgement settings.</li>
                   </ul>
                   <div class="note">
-                    The HTML file input <strong>#docControlUploadButton</strong> is the upload control. Secure Supabase upload authorization is requested automatically before the selected PDF is transferred.
+                    Save the PDF as a draft. Review its contents and distribution in the document register before publishing.
                   </div>
                 </aside>
               </div>
@@ -232,8 +229,8 @@
                     <div class="field"><label>Document owner</label><input id="owner" value="SKANDI Travels" placeholder="SKANDI Travels"></div>
                     <div class="field"><label>Revision</label><input id="revision" placeholder="14"></div>
                     <div class="field"><label>Effective date</label><input id="effectiveDate" type="date"></div>
-                    <div class="field"><label>Publication status</label><select id="publishStatus"><option>PUBLISHED</option><option>DRAFT</option></select></div>
-                    <div class="field"><label>Viewer page count</label><input id="pageCount" type="number" min="1" value="1"></div>
+                    <div class="field"><label>Publication status</label><select id="publishStatus" disabled><option>DRAFT</option><option>PUBLISHED</option><option>ARCHIVED</option></select></div>
+                    <div class="field"><label>Verified pages</label><input id="pageCount" type="number" readonly placeholder="Checked on save"></div>
                   </div>
                 </div>
               </div>
@@ -244,7 +241,7 @@
                   <div class="grid">
                     <div class="field"><label>Document type</label><select id="documentType"><option>Manual</option><option>Procedure</option><option>Notice</option><option>Training</option><option>Form</option><option>Checklist</option><option>Policy</option></select></div>
                     <div class="field"><label>Category</label><select id="category"></select></div>
-                    <div class="field"><label>Service applicability</label><select id="services" multiple><option value="ALL">All Services</option><option value="DESTINATION">Destination Services</option><option value="TRANSFERS">Transfers</option><option value="TOURS">Tours &amp; Activities</option><option value="PACKAGES">Travel Packages</option></select><div class="field-hint">Select one or more. Use All Services only for company-wide documents.</div></div>
+                    <div class="field"><label>Service applicability</label><select id="services" multiple><option value="ALL">All Services</option><option value="DESTINATION">Destination Services</option><option value="TRANSFERS">Transfers</option><option value="TOURS">Tours &amp; Activities</option><option value="PACKAGES">Travel Packages</option></select><div class="field-hint">A specific service requires an explicit staff service assignment. Use All Services to distribute by department and base.</div></div>
                     <div class="field"><label>Operating markets</label><select id="markets" multiple><option value="ALL">All Markets</option>
 <optgroup label="Headquarters & Admin">
 <option value="NYCXEC">NYCXEC · New York City Global HQ</option>
@@ -301,8 +298,8 @@
 <option value="HKTGOP">HKTGOP · Phuket</option>
 <option value="KBVGOP">KBVGOP · Krabi</option>
 <option value="USMGOP">USMGOP · Koh Samui</option>
-</optgroup></select><div class="field-hint">Matches the market codes used by the staff viewer.</div></div>
-                    <div class="field"><label>Staff audiences</label><select id="audiences" multiple><option value="ALL">All Teams</option><option value="OPERATIONS">Operations</option><option value="DESTINATION_STAFF">Destination Staff</option><option value="CUSTOMER_CARE">Customer Care</option><option value="PARTNER_MANAGEMENT">Partner Management</option></select><div class="field-hint">Controls staff assignment and viewer applicability.</div></div>
+</optgroup></select><div class="field-hint">Matches the employee’s assigned base.</div></div>
+                    <div class="field"><label>Staff audiences</label><select id="audiences" multiple><option value="ALL">All Teams</option><option value="OPERATIONS">Operations</option><option value="DESTINATION_STAFF">Destination Staff</option><option value="CUSTOMER_CARE">Customer Care</option><option value="PARTNER_MANAGEMENT">Partner Management</option></select><div class="field-hint">Matches the employee’s assigned department.</div></div>
                     <div class="field"><label>Requires acknowledgement</label><select id="requiresAcknowledgement"><option value="false">No</option><option value="true">Yes</option></select></div>
                     <div class="field"><label>Critical document</label><select id="isCritical"><option value="false">No</option><option value="true">Yes</option></select></div>
                     <div class="field wide"><label>Tags</label><input id="tags" placeholder="destination services, transfers, guest care"></div>
@@ -342,7 +339,7 @@
 <div class="editor-actions">
                 <button class="btn secondary" id="clearDocBtn">Clear form</button>
                 <button class="btn secondary" id="saveMetaBtn">Save metadata only</button>
-                <button class="btn" id="saveDocBtn">Upload PDF and publish record</button>
+                <button class="btn" id="saveDocBtn">Upload PDF as draft</button>
               </div>
             </div>
           </div>
@@ -354,8 +351,11 @@
               <div class="actions"><button class="btn secondary" id="storageRefreshBtn">Refresh bucket files</button></div>
             </div>
             <div class="card-body">
-              <div class="field"><label>Filter by file name or path</label><input id="storageQuery" placeholder="Search PDF files in the private bucket"></div>
-              <p>Registration creates a DRAFT record. Relocation updates DocuNet revision paths. Linked legal/operational files are protected; only unreferenced files can be permanently removed.</p>
+              <div class="field"><label>Filter by file name or path and press Enter</label><input id="storageQuery" placeholder="Search PDF files in the private bucket"></div>
+              <div class="field"><label for="storageFilter">Registration status</label>
+                <select id="storageFilter"><option value="">All PDFs</option><option value="ready">Ready for review</option><option value="protected">Protected</option><option value="registered">Registered</option><option value="invalid">Check file</option></select>
+              </div>
+              <p>Current and historical policy PDFs belong to Policy Control. Only unclaimed PDFs can be registered as drafts.</p>
               <div id="storageSummary" class="note" aria-live="polite">Open this tab to discover stored PDFs.</div>
             </div>
           </div>

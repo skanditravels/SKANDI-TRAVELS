@@ -1,6 +1,6 @@
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
- getDocuNetAdminBootstrapCore,searchDocuNetAdminDocumentsCore,createDocuNetUploadCore,finalizeDocuNetUploadCore,
+ getDocuNetRevisionHistoryCore,getDocuNetAdminBootstrapCore,searchDocuNetAdminDocumentsCore,createDocuNetUploadCore,finalizeDocuNetUploadCore,
  saveDocuNetMetadataCore,setDocuNetDocumentStatusCore,deleteDocuNetDocumentCore,saveDocuNetCategoryCore,
  deleteDocuNetCategoryCore,searchDocuNetAuditCore,getDocuNetAdminPreviewCore,getDocuNetViewerBootstrapCore,
  getDocuNetDocumentAccessCore,acknowledgeDocuNetDocumentCore,
@@ -26,3 +26,5 @@ export const getDocuNetStoragePreview=webMethod(Permissions.SiteMember,getDocuNe
 export const registerDocuNetStoredPdf=webMethod(Permissions.SiteMember,registerDocuNetStoredPdfCore);
 export const renameDocuNetStorageObject=webMethod(Permissions.SiteMember,renameDocuNetStorageObjectCore);
 export const deleteDocuNetUnregisteredStorageObject=webMethod(Permissions.SiteMember,deleteDocuNetUnregisteredStorageObjectCore);
+
+export const getDocuNetRevisionHistory=webMethod(Permissions.SiteMember,getDocuNetRevisionHistoryCore);

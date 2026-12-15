@@ -240,7 +240,7 @@ p{font-size:11px;line-height:1.45;color:#566978;margin:0 0 7px}
 }
 .compliance-list{list-style:none;margin:0;padding:4px 8px 8px}
 .compliance-list li{position:relative;padding:5px 0 5px 17px;border-bottom:1px solid #e2e7eb;font-size:10px;color:#445867}
-.compliance-list li::before{content:"✓";position:absolute;left:0;color:#1d6b42;font-weight:800}
+.compliance-list li::before{content:"•";position:absolute;left:0;color:#1d6b42;font-weight:800}
 .note{
   background:#eef3f7;border:1px solid #91a3b2;border-left:4px solid #174e79;border-radius:0;
   padding:7px 9px;color:#435767;font-size:10px;line-height:1.45;margin:8px 0
@@ -528,3 +528,23 @@ html,body{background:#d8dde2;font-size:13px}
 @media(max-width:850px){
  .command-strip{overflow-x:auto;scrollbar-width:thin}.command-item:nth-child(n+3){display:flex}.command-item,.side-nav .tabs button{min-height:44px;flex-shrink:0}.workspace-head{gap:8px;flex-wrap:wrap}.content{padding:12px}.panel{min-width:0}.actions .btn{min-height:44px}.field input,.field select,.field textarea{font-size:16px}
 }
+
+#panel-editor [hidden], .revision-history[hidden] { display: none; }
+#panel-editor input:read-only, #panel-editor select:disabled { color: #465d71; background: #f2f6fa; }
+#panel-storage .card-body { display: grid; gap: 12px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+#panel-storage .card-body > :is(p, .note) { grid-column: 1/-1; margin: 0; }
+#storageTable .row, #docTable .row { grid-template-columns: minmax(0, 1fr) minmax(0, 45%); gap: 12px; }
+:is(#storageTable, #docTable) .row > .actions { flex-wrap: wrap; }
+:is(#storageTable, #docTable) .row > div, #uploadEngineStatus { overflow-wrap: anywhere; min-width: 0; }
+.revision-history { grid-column: 1/-1; padding: 0 12px; background: #f2f6fa; color: #264b68; }
+.revision-item { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 10px 0; }
+.revision-item + .revision-item { border-top: 1px solid #c8d5df; }
+@media(max-width: 850px) {
+  #panel-storage .card-body, #storageTable .row, #docTable .row { grid-template-columns: minmax(0, 1fr); }
+  :is(#storageTable, #docTable) .row .actions .btn { min-height: 42px; font-size: 12px; padding: 8px 12px; }
+}
+
+#panel-documents .register-head { grid-template-columns: minmax(0,1fr) 45%; }
+#pdfEngine.no-upload { min-height: 0; align-self: start; grid-template-rows: auto auto; }
+#pdfEngine.no-upload .upload-engine-head span, #pdfEngine.no-upload .upload-engine-foot span + span { display: none; }
+#pdfEngine.no-upload .upload-engine-foot { padding: 14px; }
