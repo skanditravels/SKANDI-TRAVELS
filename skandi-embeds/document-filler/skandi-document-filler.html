@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Booking form | SKANDI Travels</title>
+<link rel="stylesheet" href="skandi-document-filler.css">
+</head>
+<body>
+<main class="booking-form">
+  <div class="utility"><button type="button" id="formsBack">‹ Travel documents</button><button type="button" id="formsRetry">Reload</button></div>
+  <div class="kicker" id="formStatus">My SKANDI</div>
+  <h1 id="formTitle">Booking form</h1>
+  <p id="formNumber"></p>
+  <p id="formMessage" role="status" aria-live="polite"></p>
+  <form id="bookingForm" hidden>
+    <fieldset id="bookingAnswers"></fieldset>
+    <div class="actions">
+      <button type="submit" id="submitAnswers" class="primary">Submit for review</button>
+      <button type="button" id="saveAnswers">Save draft</button>
+      <button type="button" id="ackReceipt" class="primary">Confirm receipt</button>
+      <button type="button" id="printAnswers">Print</button>
+    </div>
+  </form>
+</main>
+<script src="skandi-document-filler.js"></script>
+</body></html>

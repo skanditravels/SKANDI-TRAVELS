@@ -1,5 +1,9 @@
 # SKANDI CLUB MY PROFILE — V12.1 REPAIR LOG
 
+## INFO / LOG · 2026-12-14 · Booking forms
+
+Trip details now offer Booking forms & acknowledgements when a trip has a cart link. The server resolves the trip first. Customer Document Center checks the linked cart independently. Existing profile documents, tickets and receipts keep their original providers. The universal receiver is unchanged. See [document lifecycle](../../docs/releases/document-lifecycle-phase-2.md).
+
 ## 2026-12-12 — My SKANDI, Club card and Wallet
 
 ### INFO

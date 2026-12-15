@@ -19,19 +19,20 @@ const issued = {status:"ISSUED", issued_at:stamp, issued_payload:{fields:{name:"
 const values = {name:"Tove", kids:0, assistance:false};
 const calls = ["listMyBookingDocumentsCore", "acknowledgeCustomerDocumentCore", "ownedCustomerDocument",
   "customerDocumentSummary", "canAcknowledgeDocument", "assertDocumentRevision", "updateCurrentDocument", "issueControlledDocumentCore",
-  "getDocumentControlBootstrapCore"];
+  "getDocumentControlBootstrapCore", "listDocumentControlDataCore", "createControlledDocumentCore",
+  "getDocumentControlRecordCore","saveDocumentDefinitionCore","changeControlledDocumentCore"];
 const formCalls = ["getDocumentFillerPayloadCore","saveDocumentFillerDraftCore","submitDocumentFillerCore","acknowledgeDocumentFillerCore"];
 
 function fixture() {
   const state = {
     member: {_id:"member-A",loginEmail:"guest@example.test",loginEmailVerified:true},
-    session: {allowedApps:["document-control"],profile:{skId:"AB1234"}},
+    session: {allowedApps:["document-control"],profile:{skId:"AB1234",station:"ARN"}},
     cart: {id:cartId, cart_id:input.bookingId, member_id:"member-A", email:"guest@example.test"},
-    doc: {id:documentId, document_number:"TEST-123", document_code:"C01", booking_id:cartId,
+    doc: {station_code:"ARN",id:documentId, document_number:"TEST-123", document_code:"C01", booking_id:cartId,
       version:2, updated_at:stamp, status:"DRAFT", requires_signature:false, requires_approval:false,
       issued_at:null, sent_at:null, acknowledged_at:null, superseded_by_document_id:null, traveler_id:otherId,
       source_event_ids:[otherId], live_payload:{internal:"hidden",fields:{price:75,secret:"hidden"}}},
-    definition:{code:"C01",name:"Booking form",category:"Bookings",active:true,settings:{internal:true},
+    definition:{id:otherId,updated_at:stamp,code:"C01",name:"Booking form",category:"Bookings",active:true,settings:{internal:true},
       customer_instance_access:"SECURE_MEMBER_OR_ACCESS_CODE",template_version:"1",
       field_schema:{required:["name","kids","assistance"],properties:{
         name:{customerEditable:true,type:"string",maxLength:12},
@@ -42,9 +43,33 @@ function fixture() {
         locked:{readOnly:true,customerEditable:true}, staff:{type:"string"}
       }}},
     mappings:[{field_name:"price",source_path:"private.internal.price",required:true}],
-    writes:[],reads:[]
+    writes:[],reads:[],versions:[]
   };
-  async function restRequest({table,method = "GET",query,body}) {
+  async function restRequest({table,method = "GET",query,body,prefer}) {
+    if (table==="document_versions") {
+      if (method==="POST") {
+        assert.equal(prefer,"resolution=ignore-duplicates,return=representation");
+        assert.equal(query.on_conflict,"document_id,version");
+        if(state.failArchive) throw new Error("ARCHIVE_UNAVAILABLE");
+        if(state.versions.some(v=>v.version===body.version)) return [];
+        state.versions.push(structuredClone(body));
+        return [structuredClone(body)];
+      }
+      if(query.version.startsWith("eq.")) return state.versions.filter(v=>"eq."+v.version===query.version);
+      return [...state.versions].reverse();
+    }
+    if (method==="POST" && table==="document_instances") {
+      state.doc={id:documentId,...structuredClone(body)};
+      return [structuredClone(state.doc)];
+    }
+    if (method==="PATCH" && table==="document_definitions") {
+      if(state.changeTemplate) state.definition.updated_at="changed";
+      for (const [key,value] of Object.entries(query)) {
+        if(value!=="eq."+state.definition[key]) return [];
+      }
+      Object.assign(state.definition,structuredClone(body));
+      return [structuredClone(state.definition)];
+    }
     if (method === "PATCH") {
       assert.equal(table,"document_instances");
       state.writes.push({query,body});
@@ -64,19 +89,22 @@ function fixture() {
     // Deliberately return more columns than requested to test output filtering.
     if (table === "document_instances") return [structuredClone(state.doc)];
     if (table === "document_definitions") return state.definition ? [state.definition] : [];
+    if (["document_events","document_rules","compliance_records"].includes(table)) return [];
     if (table === "document_field_mappings") return state.mappings;
     throw new Error("Unexpected table " + table);
   }
-  const control = load(core+"documentControl.js",{getCurrentCustomerMemberCore:async()=>state.member,
+  const forms = load(core+"documentForms.js",{restRequest,SkandiError:Error},
+    ["activeMappings","validateValue","managedForm","formFields","buildForm","editableDefinition","staffAnswers","pinDefinition"]);
+  const control = load(core+"documentControl.js",{...forms,getCurrentCustomerMemberCore:async()=>state.member,
     requireStaffPortalSessionCore:async()=>state.session,restRequest},calls);
-  const filler = load(core+"documentFiller.js",{...control,restRequest,SkandiError:Error},formCalls);
+  const filler = load(core+"documentFiller.js",{...control,...forms,restRequest,SkandiError:Error},formCalls);
   return Object.assign(state,control,filler);
 }
 
 test("the document web methods stay member-only and internal helpers stay server-side",()=>{
   for (const file of ["documentControl", "documentFiller"]) {
     const web=read(core+file+".web.js");
-    assert.equal((web.match(/webMethod\(Permissions.SiteMember/g)||[]).length,file==="documentControl"?8:4);
+    assert.equal((web.match(/webMethod\(Permissions.SiteMember/g)||[]).length,file==="documentControl"?11:4);
     assert.doesNotMatch(web,/ownedCustomerDocument|updateCurrentDocument|Permissions.Anyone/);
     for (const name of web.match(/\b\w+Core\b/g)) assert.match(read(core+file+".js"),new RegExp("export async function "+name+"\\("));
   }
@@ -203,7 +231,7 @@ test("draft and submission keep system values on the server and require the last
   assert.deepEqual(draft.instance.live_payload.fields,{name:"Tove"});
   assert.equal(f.doc.live_payload.fields.price,75);
   await assert.rejects(f.submitDocumentFillerCore({...input,fields:values}),/CHANGED_RELOAD/);
-  const next={...input,expectedUpdatedAt:draft.instance.updated_at};
+  const next={...input,expectedUpdatedAt:draft.instance.updated_at,expectedVersion:draft.instance.version};
   await assert.rejects(f.submitDocumentFillerCore({...next,fields:{name:"  "}}),/REQUIRED_FIELDS_MISSING/);
   const submitted=await f.submitDocumentFillerCore({...next,fields:{kids:0,assistance:false}});
   assert.equal(submitted.instance.status,"READY");
@@ -228,7 +256,7 @@ test("issuance uses the staff session and cannot bypass pending signatures or ap
   f.session={allowedApps:["transport-compliance"]};
   await assert.rejects(f.getDocumentControlBootstrapCore(),/ACCESS_REQUIRED/);
   assert.equal(f.reads.length,0);
-  f.session={allowedApps:["document-control"],profile:{skId:"AB1234"}};
+  f.session={allowedApps:["document-control"],profile:{skId:"AB1234",station:"ARN"}};
   Object.assign(f.doc,{status:"READY",requires_signature:true});
   await assert.rejects(f.issueControlledDocumentCore(input),/SIGNATURE_REQUIRED/);
   Object.assign(f.doc,{requires_signature:false,requires_approval:true});
@@ -237,7 +265,9 @@ test("issuance uses the staff session and cannot bypass pending signatures or ap
   const result=await f.issueControlledDocumentCore({...input,issuedBy:"other"});
   assert.equal(result.issuedBy,"AB1234");
   assert.equal(result.document.status,"ISSUED");
-  assert.deepEqual(result.document.issued_payload,f.doc.live_payload);
+  assert.deepEqual(f.doc.issued_payload,f.doc.live_payload);
+  assert.equal(result.document.version,3);
+  assert.ok(!result.document.issued_payload);
   assert.equal(f.writes.length,1);
 });
 
@@ -265,8 +295,8 @@ test("Wix preserves the viewer and filler messages, binding actions to the displ
   assert.ok(sent.some(x=>x.type==="DOCUMENT_FILLER_ACKNOWLEDGE_RESULT"));
 });
 
-test("retained Document Center renders document names and error messages as plain text",()=>{
-  const path="skandi-embeds/_unregistered/jtp4b/jtp4b";
+test("registered Document Center renders document names and error messages as plain text",()=>{
+  const path="skandi-embeds/customer-document-center/skandi-customer-document-center";
   const {window}=new JSDOM(read(path+".html"),{runScripts:"outside-only"});
   const posts=[];
   window.postMessage=data=>posts.push(data);
@@ -296,4 +326,266 @@ test("stale forms, missing edit stamps and unresolved sign-off flags cannot adva
   assert.equal((await f.getDocumentFillerPayloadCore(input)).canAcknowledge,false);
   await assert.rejects(f.acknowledgeCustomerDocumentCore(input),/NOT_ACKNOWLEDGEABLE/);
   assert.equal(f.writes.length,0);
+});
+
+const staffField={key:"form_count",type:"integer",label:"Bags",required:true,audience:"staff"};
+const memberField={key:"form_seat",type:"choice",label:"Preference",required:true,audience:"customer",options:["Window","Aisle"]};
+const revisionOf=f=>({...input,expectedUpdatedAt:f.doc.updated_at,expectedVersion:f.doc.version});
+const configure=(f,fields=[staffField])=>f.saveDocumentDefinitionCore({code:f.definition.code,fields,reason:"Add field",
+  expectedTemplateVersion:f.definition.template_version,expectedUpdatedAt:f.definition.updated_at});
+function emptyForm(){
+  const f=fixture();
+  f.session.permissionKeys=["documents.manage"];
+  Object.assign(f.definition,{field_schema:{},template_version:"1.0"});
+  f.mappings=[];
+  return f;
+}
+test("station scope is enforced for register, detail, transitions and issuance before reading answers",async()=>{
+  const f=fixture();
+  const data=await f.getDocumentControlBootstrapCore();
+  assert.equal(data.agent,"AB1234");
+  assert.equal(data.canConfigure,false);
+  assert.equal(data.instances.length,1);
+  assert.doesNotMatch(JSON.stringify(data),/settings|source_path|secret|live_payload|field_schema/);
+  assert.ok(f.reads.every(r=>!r.query.select.includes("*")));
+  assert.equal(f.reads.find(r=>r.table==="document_events").query.station_code,"eq.ARN");
+  assert.equal(f.reads.find(r=>r.table==="compliance_records").query["metadata->>station"],"eq.ARN");
+  await assert.rejects(configure(f),/ACCESS_REQUIRED/);
+  Object.assign(f.doc,{station_code:"JFK",status:"READY"});
+  assert.deepEqual((await f.listDocumentControlDataCore({tab:"instances",station:"JFK"})).rows,[]);
+  for (const name of ["getDocumentControlRecordCore","changeControlledDocumentCore","issueControlledDocumentCore"]) {
+    await assert.rejects(f[name]({...input,station:"JFK",action:"RETURN",reason:"Check"}),/DOCUMENT_NOT_FOUND/);
+  }
+  assert.ok(f.reads.filter(r=>r.table==="document_instances").every(r=>r.query.station_code==="eq.ARN"));
+  f.session.profile.station="";
+  await assert.rejects(f.getDocumentControlBootstrapCore(),/STATION_REQUIRED/);
+  assert.equal(f.writes.length,0);
+});
+test("definition editor rejects collisions, incompatible grants, DocuNet templates and concurrent updates",async()=>{
+  const f=emptyForm();
+  for(const fields of [[],[staffField,staffField],[{...staffField,key:"constructor"}],[{...staffField,type:"html"}],
+    [{...memberField,options:["A","a"]}],[{...staffField,type:"string",maxLength:6000}]]){
+    await assert.rejects(configure(f,fields),/CONFIGURATION_INVALID/);
+  }
+  f.mappings=[{field_name:staffField.key}];
+  await assert.rejects(configure(f),/CONFIGURATION_INVALID/);
+  f.mappings=[];
+  f.definition.customer_instance_access="NONE";
+  await assert.rejects(configure(f,[memberField]),/CONFIGURATION_INVALID/);
+  f.definition.generation_mode="CONTROLLED_PDF";
+  await assert.rejects(configure(f),/FORM_LOCKED/);
+  f.definition.generation_mode="MANUAL";
+  f.changeTemplate=true;
+  await assert.rejects(configure(f),/CHANGED_RELOAD/);
+  assert.equal(f.definition.template_version,"1.0");
+  assert.equal(f.definition.settings.formRevisions,undefined);
+});
+test("form versions apply to new drafts only and never grant access to legacy answers",async()=>{
+  const f=emptyForm();
+  f.doc.live_payload.fields.form_seat="Window";
+  const saved=await configure(f,[staffField,memberField]);
+  assert.equal(saved.definition.template_version,"1.1");
+  assert.equal(saved.definition.booking_required,true);
+  assert.equal(f.definition.settings.internal,true);
+  assert.equal((await f.getDocumentFillerPayloadCore(input)).editable,false);
+  await assert.rejects(f.createControlledDocumentCore({code:"C01"}),/BOOKING_REQUIRED/);
+  await assert.rejects(f.createControlledDocumentCore({code:"C01",bookingId:"OTHER"}),/BOOKING_REQUIRED/);
+  await f.createControlledDocumentCore({code:"C01",bookingId:cartId,station:"JFK"});
+  assert.equal(f.doc.station_code,"ARN");
+  await configure(f,[staffField]);
+  const view=await f.getDocumentControlRecordCore({code:"C01"});
+  assert.deepEqual(view.history.map(r=>r.version),["1.1","1.0"]);
+  assert.deepEqual(view.history[0].fields.map(field=>field.key),["form_count","form_seat"]);
+  assert.doesNotMatch(JSON.stringify(view),/settings|private.internal|source_path/);
+  const member=await f.getDocumentFillerPayloadCore(input);
+  assert.equal(member.definition.template_version,"1.1");
+  assert.deepEqual(Object.keys(member.definition.field_schema.properties),["form_seat"]);
+  assert.doesNotMatch(JSON.stringify(member),/form_count|formRevisions|AB1234/);
+});
+test("customer submission, staff review, issue and acknowledgement keep one immutable revision sequence",async()=>{
+  const f=emptyForm();
+  await configure(f,[memberField,staffField]);
+  await f.createControlledDocumentCore({code:"C01",bookingId:cartId});
+  const act=(action,fields,reason)=>f.changeControlledDocumentCore({...revisionOf(f),action,fields,reason});
+  await assert.rejects(act("REVIEW"),/TRANSITION_DENIED/);
+  await assert.rejects(act("SAVE",{form_seat:"Window"}),/NOT_EDITABLE/);
+  await assert.rejects(f.submitDocumentFillerCore({...revisionOf(f),fields:{form_count:0}}),/NOT_EDITABLE/);
+  await assert.rejects(f.submitDocumentFillerCore({...revisionOf(f),fields:{form_seat:"Invalid"}}),/VALUE_INVALID/);
+  const submitted=await f.submitDocumentFillerCore({...revisionOf(f),fields:{form_seat:"Window"}});
+  assert.equal(submitted.instance.status,"UNDER_REVIEW");
+  await assert.rejects(act("READY"),/REQUIRED_FIELDS_MISSING/);
+  await act("READY",{form_count:0});
+  const ready=revisionOf(f);
+  await assert.rejects(act("ISSUE"),/TRANSITION_DENIED/);
+  await f.issueControlledDocumentCore(ready);
+  const issuedCopy=structuredClone(f.doc.issued_payload);
+  assert.equal(issuedCopy.fields.form_count,0);
+  assert.equal(issuedCopy.fields.form_seat,"Window");
+  await assert.rejects(f.issueControlledDocumentCore(ready),/CHANGED_RELOAD/);
+  const ack=await f.acknowledgeCustomerDocumentCore(revisionOf(f));
+  assert.equal(ack.version,4);
+  assert.equal(ack.currentVersion,5);
+  await assert.rejects(act("REVOKE"),/REASON_REQUIRED/);
+  await act("REVOKE",{},"Withdrawn");
+  assert.deepEqual((await f.listMyBookingDocumentsCore(input)).documents,[]);
+  await act("ARCHIVE",{},"Closed");
+  assert.deepEqual(f.doc.issued_payload,issuedCopy);
+  assert.equal(f.doc.version,7);
+  assert.deepEqual(f.versions.map(v=>v.payload.status),["DRAFT","UNDER_REVIEW","READY","ISSUED","ACKNOWLEDGED","REVOKED"]);
+  assert.equal(f.versions[1].payload.live_payload.fields.form_count,undefined);
+  const view=await f.getDocumentControlRecordCore(input);
+  assert.deepEqual(view.history.map(v=>v.version),[7,6,5,4,3,2,1]);
+  assert.deepEqual(view.actions,[]);
+  assert.doesNotMatch(JSON.stringify(view),/live_payload|issued_payload|settings/);
+});
+test("staff review requires source fields, preserves false and zero and never clears approval or signature gates",async()=>{
+  const f=emptyForm();
+  f.definition.settings.requires_approval=true;
+  f.definition.settings.requires_signature=true;
+  f.mappings=[{field_name:"imported",required:true}];
+  await configure(f,[staffField,{key:"form_paid",type:"boolean",label:"Paid",required:true,audience:"staff"}]);
+  await f.createControlledDocumentCore({code:"C01"});
+  const act=(action,fields={},reason="Reviewed")=>f.changeControlledDocumentCore({...revisionOf(f),action,fields,reason});
+  await act("SAVE",{form_count:0,form_paid:false});
+  await assert.rejects(act("READY"),/TRANSITION_DENIED/);
+  await assert.rejects(act("REVIEW",{imported:true}),/NOT_EDITABLE/);
+  await assert.rejects(act("REVIEW"),/REQUIRED_FIELDS_MISSING/);
+  f.doc.live_payload.fields.imported="Value from source";
+  await act("REVIEW");
+  await act("READY");
+  await assert.rejects(f.issueControlledDocumentCore(revisionOf(f)),/SIGNATURE_REQUIRED/);
+  assert.deepEqual((await f.getDocumentControlRecordCore(input)).actions,["RETURN","CANCEL"]);
+  await act("RETURN");
+  await act("CANCEL");
+  assert.equal(f.doc.requires_approval,true);
+  assert.equal(f.doc.requires_signature,true);
+  assert.equal(f.doc.status,"CANCELLED");
+});
+test("failed archive blocks a mutation, and retries reuse only an identical captured version",async()=>{
+  const f=fixture();
+  const save=()=>f.saveDocumentFillerDraftCore({...input,fields:{name:"Tove"}});
+  f.failArchive=true;
+  await assert.rejects(save(),/ARCHIVE_UNAVAILABLE/);
+  assert.equal(f.writes.length,0);
+  f.failArchive=false;
+  f.change={station_code:"JFK"};
+  await assert.rejects(save(),/CHANGED_RELOAD/);
+  assert.equal(f.versions.length,1);
+  assert.equal(f.doc.version,2);
+  delete f.change;
+  await assert.rejects(save(),/VERSION_CONFLICT/);
+  f.doc.station_code="ARN";
+  const view=await f.getDocumentControlRecordCore(input);
+  assert.deepEqual(view.history.map(v=>v.version),[2]);
+  await save();
+  assert.equal(f.versions.length,1);
+  assert.equal(f.doc.version,3);
+  assert.equal(f.versions[0].payload.live_payload.fields.name,undefined);
+});
+
+function pageBridge(path,embed,bindings) {
+  let handler;
+  const replies=[];
+  const $w=id=>{
+    assert.equal(id,embed);
+    return {onMessage:fn=>{handler=fn;},postMessage:m=>replies.push(m)};
+  };
+  $w.onReady=fn=>fn();
+  load("src/pages/"+path,{$w,...bindings});
+  const send=(source,type,payload={},requestId=1)=>handler({data:{source,type,payload,requestId}});
+  return {send,replies};
+}
+test("standalone center links only the returned owned IDs, retains lightbox and fails closed on refresh",async()=>{
+  const source="SKANDI_CUSTOMER_DOCUMENT_CENTER";
+  for (const popup of [false,true]) {
+    const f=fixture(),nav=[],closed=[];
+    const {send,replies}=pageBridge("Customer Document Center.jtp4b.js","#customerDocumentCenterHtml",{
+      APP_ROUTES:{customerDocumentCenter:"/center",documentFiller:"/fill",myTrips:"/trips"},
+      wixLocationFrontend:{query:{bookingId:input.bookingId},to:path=>nav.push(path)},
+      wixWindowFrontend:{lightbox:{getContext:()=>popup?{cartId:cartId}:null,close:v=>closed.push(v)}},
+      listMyBookingDocuments:f.listMyBookingDocumentsCore
+    });
+    await send(source,"CUSTOMER_DOCUMENT_CENTER_READY");
+    assert.equal(replies[0].type,"CUSTOMER_DOCUMENTS_LOAD");
+    await send(source,"CUSTOMER_DOCUMENT_OPEN",{documentId:otherId});
+    assert.equal(nav.length+closed.length,0);
+    await send(source,"CUSTOMER_DOCUMENT_COMPLETE",{documentId,bookingId:"ignored"});
+    if (popup) assert.deepEqual(closed,[{action:"COMPLETE_DOCUMENT",documentId,bookingId:cartId}]);
+    else assert.deepEqual(nav,["/fill?bookingId=CART-123&documentId="+documentId]);
+    f.cart.member_id="other";
+    await send(source,"CUSTOMER_DOCUMENT_REFRESH");
+    assert.equal(replies.at(-1).type,"CUSTOMER_DOCUMENTS_ERROR");
+    await send(source,"CUSTOMER_DOCUMENT_OPEN",{documentId});
+    assert.equal(nav.length+closed.length,1);
+  }
+});
+test("staff page guards its message source, carries the issue revision and sanitizes backend errors",async()=>{
+  const f=fixture(),source="SKANDI_DOCUMENT_CONTROL";
+  f.doc.status="READY";
+  const {send,replies}=pageBridge("Staff Document Control.ycgof.js","#documentControlHtml",{
+    issueControlledDocument:f.issueControlledDocumentCore,getDocumentControlRecord:f.getDocumentControlRecordCore,
+    changeControlledDocument:async()=>{throw new Error("private operator details");}
+  });
+  await send("UNKNOWN","DOCUMENT_CONTROL_ISSUE",input);
+  assert.equal(replies.length,0);
+  await send(source,"DOCUMENT_CONTROL_VIEW",input,7);
+  assert.equal(replies[0].requestId,7);
+  assert.equal(replies[0].payload.actions.includes("ISSUE"),true);
+  await send(source,"DOCUMENT_CONTROL_ISSUE",{documentId});
+  assert.equal(replies.at(-1).type,"DOCUMENT_CONTROL_ERROR");
+  assert.equal(f.writes.length,0);
+  await send(source,"DOCUMENT_CONTROL_ISSUE",input);
+  assert.equal(replies.at(-1).payload.document.status,"ISSUED");
+  await send(source,"DOCUMENT_CONTROL_CHANGE",input);
+  assert.doesNotMatch(JSON.stringify(replies.at(-1)),/private operator details/);
+});
+test("customer editor and Wix bridge round trip a draft, typed submission and receipt on the same pinned form",async t=>{
+  const f=emptyForm();
+  const numeric={...staffField,audience:"customer"};
+  const checkbox={...memberField,key:"form_confirm",label:"<em>Confirm</em>",type:"boolean"};
+  await configure(f,[numeric,memberField,checkbox]);
+  await f.createControlledDocumentCore({code:"C01",bookingId:cartId});
+  const path="skandi-embeds/document-filler/skandi-document-filler";
+  const {window}=new JSDOM(read(path+".html"),{url:"https://widget.example",runScripts:"outside-only"});
+  t.after(()=>window.close());
+  const doc=window.document,nav=[],posts=[];
+  const $w=id=>{
+    assert.equal(id,"#documentViewerHtml");
+    return {
+      onMessage:fn=>{window.postMessage=m=>{posts.push(m);fn({data:m});};},
+      postMessage:data=>window.dispatchEvent(new window.MessageEvent("message",{source:window.parent,data}))
+    };
+  };
+  $w.onReady=fn=>fn();
+  load("src/pages/Document Filler.hz1s8.js",{$w,APP_ROUTES:{customerDocumentCenter:"/center"},
+    wixLocationFrontend:{query:input,to:path=>nav.push(path)},wixWindowFrontend:{lightbox:{getContext:()=>null}},
+    getDocumentFillerPayload:f.getDocumentFillerPayloadCore,saveDocumentFillerDraft:f.saveDocumentFillerDraftCore,
+    submitDocumentFiller:f.submitDocumentFillerCore,acknowledgeDocumentFiller:f.acknowledgeDocumentFillerCore});
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  window.eval(read(path+".js"));
+  await tick();
+  assert.equal(doc.querySelector("#bookingAnswers em"),null);
+  doc.querySelector("input").value="0";
+  doc.querySelectorAll("select")[0].value="1";
+  doc.querySelectorAll("select")[1].value="1";
+  doc.querySelector("#saveAnswers").click();
+  await tick();
+  assert.deepEqual(f.doc.live_payload.fields,{form_count:0,form_seat:"Aisle",form_confirm:false});
+  assert.equal(f.doc.version,2);
+  doc.querySelector("#submitAnswers").click();
+  await tick();
+  assert.equal(f.doc.status,"UNDER_REVIEW");
+  assert.equal(posts.at(-1).payload.expectedVersion,2);
+  assert.equal(doc.querySelector("#bookingAnswers input"),null);
+  await f.changeControlledDocumentCore({...revisionOf(f),action:"READY"});
+  await f.issueControlledDocumentCore(revisionOf(f));
+  doc.querySelector("#formsRetry").click();
+  await tick();
+  assert.equal(doc.querySelector("#ackReceipt").hidden,false);
+  doc.querySelector("#ackReceipt").click();
+  await tick();
+  assert.equal(f.doc.status,"ACKNOWLEDGED");
+  assert.equal(doc.querySelector("#ackReceipt").hidden,true);
+  doc.querySelector("#formsBack").click();
+  assert.deepEqual(nav,["/center?bookingId=CART-123"]);
 });

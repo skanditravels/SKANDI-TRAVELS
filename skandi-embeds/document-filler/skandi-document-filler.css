@@ -1,0 +1,23 @@
+.booking-form{max-width:780px;margin:0 auto;padding:30px 5% 95px;color:#122f52;font:500 15px/1.55 Montserrat,Arial,sans-serif;overflow-wrap:anywhere}
+.utility,.actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.utility{justify-content:space-between;margin-bottom:28px}
+.actions{margin-top:22px}
+button,input,select,textarea{font:inherit;font-size:16px;background:white;color:#122f52;border:1px solid #a3bbd2;border-radius:8px;padding:11px 14px;box-sizing:border-box;max-width:100%;min-height:46px}
+button{font-size:14px;font-weight:700;color:#064e91;cursor:pointer}
+button:hover{background:#ebf6ff}
+button.primary{background:#022e64;color:white;border-color:#022e64}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #078695;outline-offset:3px}
+.kicker{font-size:12px;letter-spacing:1.3px;font-weight:700;text-transform:uppercase;color:#006469}
+h1{font-size:clamp(26px,4vw,36px);margin:5px 0;letter-spacing:-.8px;line-height:1.25}
+#formNumber{color:#48627f;font-size:13px;margin:8px 0}
+#formMessage:not(:empty){padding:15px 17px;margin:20px 0;background:#eef7fa;border-left:3px solid #228b9a}
+#formMessage.error{background:#fff6e9;color:#873e1e;border-color:#ba6936}
+fieldset{margin:0;padding:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;border:none}
+label,.entry{display:grid;gap:6px;font-size:14px;font-weight:700}
+.entry{border-bottom:1px solid #d8e3ed;padding:0 0 14px;break-inside:avoid}
+.entry span{font-weight:500;font-size:16px;white-space:pre-wrap}
+textarea{resize:vertical;min-height:100px}
+[hidden]{display:none!important}
+@media(max-width:540px){.actions button{flex-basis:100%}.booking-form{padding-top:16px}}
+@media print{.utility,.actions,#formMessage{display:none!important}.booking-form{margin:0;padding:0}}

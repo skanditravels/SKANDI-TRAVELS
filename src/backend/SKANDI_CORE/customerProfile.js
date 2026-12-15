@@ -779,6 +779,8 @@ export async function getCustomerBookingDetailCore(context, input = {}) {
   const booking = bookingView(bundle.row, bundle.components);
   return {
     ok: true, booking, provider: result, providerIds: bundle.ids, baggage, airlineChanges, airlineLinks,
+    // This trip is owned. Document Control independently checks the linked cart.
+    documentCartId: /^[a-zA-Z0-9_-]{1,160}$/.test(bundle.row.cart_id || "") ? bundle.row.cart_id : "",
     capabilities: {
       flightCancel: flightActions.includes("cancel"), flightChange: flightActions.includes("change"),
       flightUpdate: flightActions.includes("update"), postBookingBaggage: baggage.length > 0,
