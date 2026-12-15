@@ -1,6 +1,14 @@
-# Unregistered Wix controller
+# RIAINTRA Policies
 
-> Current document: `skandi-embeds/_unregistered/k053q/README.md`. Original reference: `HTML_REF/riaintra/RIAINTRA Policies.md`.
+## INFO / LOG · 2026-12-14 · Registered internal page
+
+The existing Wix page k053q uses `#internalLegalPolicyEmbed` at `/riaintra/success-factors/legal-internal/policies-internal`. The active skandi-internal-policies triplet retains section numbering, print layout, staff classification and table of contents. Its controller uses the Wix slug and the existing staff-only getInternalLegalDocument method. Missing slugs and the library button return to the internal hub. Only active, published, internal policies matching the requested slug render. Failed refresh clears the previous document. Only ready HTTPS PDFs are offered.
+
+The current mapping in `src/public/siteMap.js` supersedes the unregistered status below. Keep an installed universal receiver. Confirm Wix preview and access before release. See [acceptance steps](../../docs/releases/internal-document-pages-phase-3.md).
+
+## Historical source notes
+
+> Current document: `riaintra-embeds/internal-policies/README.md`. Original reference: `HTML_REF/riaintra/RIAINTRA Policies.md`.
 
 
 Existing controller: src/pages/RIAINTRA Policies.k053q.js.

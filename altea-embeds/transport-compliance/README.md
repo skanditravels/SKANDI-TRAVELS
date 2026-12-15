@@ -1,6 +1,14 @@
-# Unregistered Wix controller
+# Transport Compliance Control
 
-> Current document: `skandi-embeds/_unregistered/bsgb8/README.md`. Original reference: `HTML_REF/riaintra/Transport Compliance.md`.
+## INFO / LOG · 2026-12-14 · Registered internal page
+
+The existing Wix page bsgb8 uses `#transportComplianceHtml` at `/riaintra/success-factors/altea/transport-compliance`. The active skandi-transport-compliance triplet uses ALTEA chrome. Retained prompts and client-only dispatch labels are superseded by an evidence review form. The backend checks OPS subjects, applicability, evidence reference, dates, staff identity and revision. A saved verification records a staff review only. It does not authorize dispatch.
+
+The current mapping in `src/public/siteMap.js` supersedes the unregistered status below. Keep an installed universal receiver. Confirm Wix preview and access before release. See [acceptance steps](../../docs/releases/internal-document-pages-phase-3.md).
+
+## Historical source notes
+
+> Current document: `altea-embeds/transport-compliance/README.md`. Original reference: `HTML_REF/riaintra/Transport Compliance.md`.
 
 
 Existing controller: src/pages/Transport Compliance Control.bsgb8.js.

@@ -495,6 +495,16 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     "sources": ["SKANDI_CORPORATE_FINANCE_CONTROL"],
     "note": "Use the universal receiver in the existing Finance Control HTML component."
   },
+  "internalPolicies": {
+    "controller": "src/pages/RIAINTRA Policies.k053q.js",
+    "embedIds": ["#internalLegalPolicyEmbed"],
+    "sources": ["SKANDI_LEGAL_DOCUMENT"]
+  },
+  "transportCompliance": {
+    "controller": "src/pages/Transport Compliance Control.bsgb8.js",
+    "embedIds": ["#transportComplianceHtml"],
+    "sources": ["SKANDI_TRANSPORT_COMPLIANCE_CONTROL"]
+  },
   "documentControl": {
     "controller": "src/pages/Staff Document Control.ycgof.js",
     "embedIds": ["#documentControlHtml"],

@@ -50,7 +50,7 @@ test('transport compliance is denied before any database read to ordinary staff'
   assert.equal(reads,0);
   session={permissionKeys:['transport-compliance'],profile:{}};
   assert.deepEqual(Array.from((await ctx.getTransportComplianceBootstrapCore()).records),[]);
-  assert.equal(reads,2);
+  assert.equal(reads,4); // Requirements, records, OPS vehicles and driver assignments.
 });
 
 test('only authorized OPS writers can submit a vehicle; actor comes from the session',async()=>{
