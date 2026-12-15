@@ -160,9 +160,11 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('ops-transfer-allocation',0));
  select * into a from public.ops_transfer_allocations where component_id=cid and booking_id=bid and pid=any(passenger_ids);
  if not found then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_FOUND'; end if;
- select * into strict s from public.vehicle_assignments where id=a.service_id for share;
- select * into strict c from public.altea_booking_components where id=cid for share;
+ select * into strict s from public.vehicle_assignments where id=a.service_id;
  select * into strict v from public.ops_transport_vehicles where id=nullif(s.payload->>'vehicleId','')::uuid for share;
+ select * into strict s from public.vehicle_assignments where id=a.service_id for share;
+ if s.payload->>'vehicleId' is distinct from v.id::text then raise exception 'OPS_TRANSPORT_ASSIGNMENT_CHANGED'; end if;
+ select * into strict c from public.altea_booking_components where id=cid for share;
  if nullif(p_data->>'agentId','') is null or s.status not in ('SCHEDULED','CONFIRMED') or c.status<>'CONFIRMED' or s.end_time<=now() or v.status<>'AVAILABLE' or v.inspection_due is null or v.insurance_due is null or v.inspection_due<(s.end_time at time zone (s.payload->>'timeZone'))::date or v.insurance_due<(s.end_time at time zone (s.payload->>'timeZone'))::date then raise exception 'OPS_TRANSPORT_ALLOCATION_NOT_PUBLISHED'; end if;
  select * into strict p from public.altea_passengers where id=pid and booking_id=bid for update;
  if jsonb_typeof(changes) is distinct from 'object' or changes='{}'::jsonb or exists(select 1 from jsonb_object_keys(changes) k where k not in ('acceptance','bags','weight','remarks','voucherVerified')) then raise exception 'OPS_TRANSPORT_DCS_CHECKOFF_ONLY'; end if;
