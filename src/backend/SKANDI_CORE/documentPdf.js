@@ -51,16 +51,53 @@ async function approvedLogo(key){
     return {label:entry[0],png:bytes};
   }
   const svg=bytes.toString("utf8");
-  // No external resource resolution, entities, scripts, or embedded images in PDF logos.
-  if(!/<svg[\s>]/i.test(svg)||/<!DOCTYPE|<!ENTITY|<script\b|<image\b|<foreignObject\b|@import|(?:href|src)\s*=\s*["'](?!#)|url\(\s*["']?(?!#)/i.test(svg.replace(/url\(\s*#[^)]+\)/gi,"")))
+  // Existing brand SVGs may contain embedded PNG/JPEG artwork. Allow only local
+  // fragment references and bounded, self-contained raster data; never read files
+  // or resolve a URL supplied by the SVG or a document author.
+  if(!/<svg[\s>]/i.test(svg)||/<!DOCTYPE|<!ENTITY|<script\b|<foreignObject\b|@import/i.test(svg))
     throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+  for(const match of svg.matchAll(/(?:href|src)\s*=\s*(["'])([\s\S]*?)\1/gi)){
+    const value=match[2].replace(/\s+/g,"");
+    if(!/^#[A-Za-z0-9_.:-]+$/.test(value)&&!rasterData(value))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+  }
+  const withoutLocal=svg.replace(/url\(\s*(["']?)#[A-Za-z0-9_.:-]+\1\s*\)/gi,"");
+  if(/url\(/i.test(withoutLocal))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
   return {label:entry[0],svg};
 }
+function rasterData(value){
+  return typeof value==="string"&&value.length<=2000000&&/^data:image\/(?:png|jpe?g);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value);
+}
+const logoImages=new WeakMap();
 function drawLogo(doc,asset,x,y,width,height){
+  let cache=logoImages.get(doc);
+  if(!cache){cache=new Map();logoImages.set(doc,cache);}
+  const openImage=doc.openImage;
+  const cached=(key,source)=>{
+    if(!cache.has(key))cache.set(key,openImage.call(doc,source));
+    return cache.get(key);
+  };
   doc.save();
-  if(asset.png)doc.image(asset.png,x,y,{fit:[width,height],align:"left",valign:"center"});
-  else SVGtoPDF(doc,asset.svg,x,y,{width,height,preserveAspectRatio:"xMinYMid meet"});
-  doc.restore();
+  try{
+    if(asset.png)doc.image(cached(asset,asset.png),x,y,{fit:[width,height],align:"left",valign:"center"});
+    else {
+      // SVG-to-PDFKit calls openImage for every embedded image. Reuse the
+      // decoded PDF image object and prevent any local-path resolution.
+      doc.openImage=function(source){
+        if(!rasterData(source))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+        return cached(source,source);
+      };
+      SVGtoPDF(doc,asset.svg,x,y,{width,height,preserveAspectRatio:"xMinYMid meet",
+        imageCallback:link=>{
+          const source=String(link).replace(/\s+/g,"");
+          if(!rasterData(source))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+          return source;
+        },
+        documentCallback:()=>{throw new Error("DOCUMENT_BRAND_ASSET_INVALID");},
+        warningCallback:message=>{if(/failed to open image|does not look like a valid SVG|can't be rendered/i.test(message))
+          throw new Error("DOCUMENT_BRAND_ASSET_INVALID");}
+      });
+    }
+  }finally{doc.openImage=openImage;doc.restore();}
 }
 function sectionNumbers(sections){
   const counters=[];
