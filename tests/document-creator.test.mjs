@@ -252,3 +252,50 @@ test("the pinned heading, signature digest, preview and member layout use only p
   const second=(await f.getDocumentFillerPayloadCore(args)).signature;
   assert.notEqual(first.digest,second.digest);
 });
+
+test("manual section hierarchy and letterhead survive drafts, preview, DocuNet staging and a new revision",async()=>{
+  const f=fixture(),d={...design("MAN-TEST","MANUAL",[]),services:["ALL"],markets:["ALL"],audiences:["ALL"],
+    revision:"1.0",toc:true,brand:"altea",footerStyle:"group",contact:"Operations desk",
+    footerText:"Approved company details",recipient:"Operations staff",reference:"OPS-01",classification:"Internal",
+    confidential:true,sections:[
+      {title:"First",body:"Start",depth:0},{title:"First detail",body:"Detail",depth:1},
+      {title:"Third level",body:"More",depth:2},{title:"Next chapter",body:"End",depth:0}
+    ]};
+  const list=await f.run("LIST");
+  assert.equal(list.manualLetterhead,true);
+  await assert.rejects(f.save({...d,sections:[{title:"Invalid",body:"",depth:1}]}),/CREATOR_SECTION_DEPTH/);
+  await assert.rejects(f.save({...d,sections:[d.sections[0],{title:"Skipped",body:"",depth:2}]}),/CREATOR_SECTION_DEPTH/);
+  await assert.rejects(f.save({...d,brand:"https://example.com/logo.svg"}),/CREATOR_LETTERHEAD/);
+  await assert.rejects(f.save({...d,footerStyle:"unapproved"}),/CREATOR_LETTERHEAD/);
+  const draft=await f.save(d);
+  assert.deepEqual(draft.design.sections,d.sections);
+  assert.equal(draft.design.toc,true);
+  await f.run("PDF",draft);
+  const layout=f.pdfs.at(-1).layout;
+  assert.deepEqual(layout.sections,d.sections);
+  assert.equal(layout.toc,true);
+  assert.equal(layout.letterhead.brand,"altea");
+  assert.equal(layout.letterhead.footerStyle,"group");
+  assert.equal(layout.letterhead.footerText,d.footerText);
+  assert.equal(layout.letterhead.owner,d.owner);
+  const staged=(await f.run("STAGE",draft)).row;
+  const published=(await f.run("PUBLISH",staged)).row;
+  const revised=(await f.run("REVISE",published)).row;
+  assert.equal(revised.design.brand,"altea");
+  assert.equal(revised.design.toc,true);
+  assert.deepEqual(revised.design.sections,d.sections);
+});
+test("agreement letterhead is pinned with the template and survives its issuance",async()=>{
+  const f=fixture(),d={...design("AG-TEST","AGREEMENT",[field("parties")]),brand:"group",
+    footerStyle:"minimal",classification:"Confidential",footerText:"Approved footer",confidential:true};
+  const draft=await f.save(d);
+  await f.run("PUBLISH",draft);
+  const def=f.db.document_definitions.at(-1);
+  assert.equal(def.field_schema.layout.letterhead.brand,"group");
+  assert.equal(def.field_schema.layout.letterhead.footerText,"Approved footer");
+  assert.equal(def.field_schema.layout.letterhead.confidential,true);
+  assert.equal(def.customer_instance_access,"NONE");
+  await f.createControlledDocumentCore({code:d.code});
+  const doc=f.db.document_instances.at(-1);
+  assert.equal(doc.live_payload.form.schema.layout.letterhead.brand,"group");
+});
