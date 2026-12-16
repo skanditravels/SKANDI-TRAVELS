@@ -73,15 +73,27 @@ function sectionNumbers(sections){
 function letterheadGeometry(doc,head,kind){
   const w=doc.page.width-96,half=w/2;
   const left=printable(head.recipient||(kind==="AGREEMENT"?"Agreement parties":"Controlled distribution"));
+  const contact=printable(head.contact||head.owner||letterheadBrands[head.brand][0]);
+  doc.font("Helvetica").fontSize(9);
+  if(doc.heightOfString(contact,{width:w-190,lineGap:1})>69)throw new Error("DOCUMENT_LETTERHEAD_CONTACT_TOO_LONG");
+  const footer=printable(head.footerText||(head.footerStyle==="minimal"?"":letterheadBrands[head.brand][0]+(head.owner?" · "+head.owner:"")));
+  doc.font("Helvetica").fontSize(7.6);
+  if(doc.heightOfString(footer,{width:head.footerStyle==="group"?w-128:w,lineGap:1})>48)throw new Error("DOCUMENT_LETTERHEAD_FOOTER_TOO_LONG");
   const right=[["DOCUMENT ID",head.number],["DEPARTMENT / OWNER",head.owner],
     ["CLASSIFICATION",head.confidential?"CONFIDENTIAL":head.classification||"CONTROLLED DOCUMENT"],
     ["ISSUE / EFFECTIVE DATE",head.date||"—"],["REFERENCE / CASE",head.reference||"—"],
-    ["VERSION / PAGE",head.version||"—"]];
+    ["VERSION / PAGE",(head.version?"v"+head.version+" · ":"")+"Page 1 of 200"]];
   doc.font("Helvetica").fontSize(9);
   const leftH=doc.heightOfString(left,{width:half-24,lineGap:2});
   doc.font("Helvetica-Bold").fontSize(8);
-  const rows=right.map(([k,v])=>({k,v:printable(v||"—"),height:Math.max(15,doc.heightOfString(printable(v||"—"),{width:half-116,lineGap:1})+5)}));
-  return {w,half,left,rows,height:Math.max(42+leftH,32+rows.reduce((n,x)=>n+x.height,0))};
+  const rows=right.map(([k,v])=>{
+    const labelH=doc.fontSize(7.4).heightOfString(k,{width:91,lineGap:1});
+    const valueH=doc.fontSize(8).heightOfString(printable(v||"—"),{width:half-116,lineGap:1});
+    return {k,v:printable(v||"—"),height:Math.max(15,labelH+5,valueH+5)};
+  });
+  const height=Math.max(42+leftH,32+rows.reduce((n,x)=>n+x.height,0));
+  if(height>270)throw new Error("DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG");
+  return {w,half,left,rows,height};
 }
 function drawLetterhead(doc,head,asset,member,geo,index,count,classification){
   const navy="#022e64",muted="#516a86",left=48,w=geo.w,y=doc.page.height-89;
@@ -115,7 +127,7 @@ function drawLetterhead(doc,head,asset,member,geo,index,count,classification){
   const fw=member?w-128:w;
   font(7.6).fillColor(muted).text(footer,left,y+8,{width:fw,lineGap:1});
   if(member){
-    font(7,true).fillColor(muted).text("MEMBER OF",left+w-118,y+8,{width:118,align:"center"});
+    font(7,true).fillColor(muted).text(head.brand==="group"?"GROUP IDENTIFICATION":"MEMBER OF",left+w-118,y+8,{width:118,align:"center"});
     drawLogo(doc,member,left+w-118,y+20,118,26);
   }
   font(8).fillColor(navy).text(printable(head.number),left,doc.page.height-25,{width:w-100,ellipsis:true,height:12});
@@ -262,6 +274,10 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
   const titleH=measure(title,middle-19,17,true);
   const h=Math.max(66,measure(who,first-16,9)+33,measure(where,last-16,9)+33,
     23+titleH+(instructions?measure(instructions,middle-19,9)+5:0)+(required?16:0));
+  if(startY!==undefined&&y+h>doc.page.height-doc.page.margins.bottom){
+    doc.addPage();y=doc.page.margins.top;
+    if(y+h>doc.page.height-doc.page.margins.bottom)throw new Error("DOCUMENT_LETTERHEAD_FORM_HEADING_TOO_LONG");
+  }
   box(left,y,first,h,"#ffffff");box(left+first,y,middle,h,"#ffffff");box(left+first+middle,y,last,h,"#ffffff");
   write("COMPLETED BY",left+8,y+10,first-16,7.3,true,navy);
   write(who,left+8,y+24,first-16,9);
@@ -273,7 +289,7 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
   write(where,left+w-last+8,y+24,last-16,9);
   y+=h;
   const room=height=>{
-    if(y+height>doc.page.height-doc.page.margins.bottom){doc.addPage();y=doc.page.margins.top;return true;}
+    if(y+height>doc.page.height-(startY===undefined?61:doc.page.margins.bottom)){doc.addPage();y=doc.page.margins.top;return true;}
     return false;
   };
   function paragraph(label,body){
@@ -300,7 +316,7 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
       return {...item,width,labelHeight,height:labelHeight+body+10};
     });
     const height=Math.max(...cells.map(cell=>cell.height));
-    if(height+headH>doc.page.height-doc.page.margins.top-doc.page.margins.bottom){
+    if(height+headH>doc.page.height-doc.page.margins.top-(startY===undefined?62:doc.page.margins.bottom)){
       // An unusually long issued answer flows across pages without clipping.
       paragraph(String(part).padStart(2,"0")+"  "+group,"");
       for(const cell of cells)paragraph(cell.label,cell.text);
