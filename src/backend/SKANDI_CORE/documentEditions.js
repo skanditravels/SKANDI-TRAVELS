@@ -55,6 +55,85 @@ export function localizedSchema(schema,requested){
   return {...schema,properties,layout:{...layout,language,title:t.title,sections:t.sections,grid,
     ...(layout.header?{header:{...layout.header,...t.header}}:{})}};
 }
+
+// Single allowlist for the insert menu, the private cart projection, conditional
+// sections and issued values. Client data never supplies a property path.
+export const bookingSources=Object.freeze({
+  reference:"Booking reference",date:"Booking created",status:"Booking status",currency:"Currency",total:"Booking total",
+  product:"Product type",payment:"Payment status",airReference:"Airline reference",carrier:"First marketing carrier",
+  flight:"First flight number",origin:"First departure airport",destination:"First arrival airport",
+  departure:"First departure time",arrival:"First arrival time",hotel:"Hotel name",hotelReference:"Hotel reference",
+  checkIn:"Hotel check-in",checkOut:"Hotel check-out",room:"First room type",transfer:"Transfer service",
+  car:"Rental vehicle",carReference:"Rental reference",pickup:"Car pickup",dropoff:"Car return"
+});
+const segment="airOrder.slices.0.segments.0.";
+const paths={
+  product:"productType",payment:"payment.status",airReference:"airOrder.bookingReference",
+  carrier:segment+"marketingCarrier.iataCode",flight:segment+"marketingFlightNumber",flightAlternative:segment+"flightNumber",
+  origin:segment+"origin.iataCode",destination:segment+"destination.iataCode",departure:segment+"departingAt",arrival:segment+"arrivingAt",
+  hotel:"stayBooking.accommodation.name",hotelReference:"stayBooking.reference",checkIn:"stayBooking.checkInDate",
+  checkOut:"stayBooking.checkOutDate",room:"stayBooking.rooms.0.name",roomAlternative:"stayBooking.rooms.0.roomName",
+  transfer:"transfer.title",transferName:"transfer.name",transferService:"transfer.serviceName",
+  car:"carBooking.car.name",carReference:"carBooking.reference",pickup:"carBooking.pickupDateTime",dropoff:"carBooking.dropoffDateTime"
+};
+// Select only the permitted scalar leaves, never complete passenger, payment or order objects.
+const alias=key=>"dc_"+key.toLowerCase();
+export function bookingProjection(schema){
+  const keys=new Set(Object.values(schema.properties||{}).map(field=>field.bookingSource));
+  for(const section of schema.layout?.sections||[])if(section.when)keys.add(section.when.source);
+  if(keys.has("room"))keys.add("roomAlternative");
+  if(keys.has("flight"))keys.add("flightAlternative");
+  if(keys.has("transfer")){keys.add("transferName");keys.add("transferService");}
+  // Preserve JSON scalar types. An unexpected object must be rejected by scalar(),
+  // never serialized into the document as if it were a string.
+  return Object.entries(paths).filter(([key])=>keys.has(key)).map(([key,path])=>
+    alias(key)+":payload->"+path.split(".").join("->")).join(",");
+}
+
+function scalar(value){
+  if(typeof value==="number"&&Number.isFinite(value))return String(value);
+  if(typeof value!=="string")return "";
+  const clean=value.trim();
+  return clean.length<=240&&!/[\u0000-\u001f]/.test(clean)?clean:"";
+}
+export function documentFacts(row){
+  const read=key=>scalar(Object.hasOwn(row,alias(key))?row[alias(key)]:paths[key].split(".").reduce((v,k)=>v?.[k],row.payload));
+  const facts={reference:scalar(row.booking_reference||row.pnr||row.cart_id||row.booking_id),
+    date:scalar(row.created_at).slice(0,10),status:scalar(row.status),currency:scalar(row.currency),
+    total:scalar(row.total??row.total_amount)};
+  for(const key of Object.keys(bookingSources))if(Object.hasOwn(paths,key))facts[key]=read(key);
+  facts.room ||= read("roomAlternative");
+  facts.flight ||= read("flightAlternative");
+  facts.transfer ||= read("transferName")||read("transferService");
+  return facts;
+}
+
+export function validateCondition(when,strict=true){
+  if(!when||typeof when.source!=="string"||!Object.hasOwn(bookingSources,when.source)||
+    !["present","missing","equals","above","below"].includes(when.op))throw Error("CREATOR_CONDITION");
+  const value=["present","missing"].includes(when.op)?"":scalar(when.value);
+  if((["above","below"].includes(when.op)&&(when.source!=="total"||value&&!/^-?\d+(\.\d+)?$/.test(value)))||
+    (strict&&["equals","above","below"].includes(when.op)&&!value))throw Error("CREATOR_CONDITION");
+  return {source:when.source,op:when.op,value};
+}
+export function resolveBookingSections(layout,facts){
+  if(!layout.sections?.some(s=>s.when))return layout;
+  const sections=[];
+  for(const {when,...section} of layout.sections){
+    if(when){
+      const rule=validateCondition(when),value=scalar(facts[rule.source]);
+      if(rule.op==="missing"?!!value:!value)continue;
+      if(rule.op==="equals"&&value.toLowerCase()!==rule.value.toLowerCase())continue;
+      if(rule.op==="above"&&!(Number(value)>Number(rule.value)))continue;
+      if(rule.op==="below"&&!(Number(value)<Number(rule.value)))continue;
+    }
+    sections.push(section);
+  }
+  // Pin only applicable text. A member cannot infer omitted conditions or read hidden sections.
+  return {...layout,sections};
+}
+
+
 // Only customer-visible, server-owned booking facts may enter an automatic
 // confirmation. Issued or approval-bound copies take a separate path.
 export function bookingEdition(def,booking,{preview=false}={}){
@@ -65,8 +144,8 @@ export function bookingEdition(def,booking,{preview=false}={}){
     def.customer_instance_access!=="SECURE_MEMBER_OR_ACCESS_CODE")throw new Error("DOCUMENT_FORM_LOCKED");
   const local=localizedSchema(schema,bookingLanguage(booking));
   if(!preview&&(def.settings?.requires_signature||def.settings?.requires_approval))throw new Error("DOCUMENT_APPROVAL_REQUIRED");
-  const facts={reference:booking.booking_reference||booking.pnr||booking.cart_id||booking.booking_id,
-    status:booking.status,date:booking.created_at?.slice(0,10),currency:booking.currency,total:booking.total??booking.total_amount};
+  const facts=documentFacts(booking);
+  local.layout=resolveBookingSections(local.layout,facts);
   const fields=[];
   for(const key of local.order){
     const f=local.properties[key];

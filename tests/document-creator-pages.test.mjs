@@ -95,3 +95,154 @@ test("a staff sheet edits only staff answers and preserves the selected document
   assert.equal(events.at(-1).payload.expectedVersion,3);
   assert.deepEqual({...events.at(-1).payload.fields},{form_notes:"Follow up"});
 });
+
+async function workspace(t){
+  const p=page(t,"riaintra-embeds/policy-control/skandi-policy-control");
+  const {w,reply,events,start,q}=p;
+  w.confirm=()=>true;
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  w.eval(read("riaintra-embeds/policy-control/skandi-rich-sections.js"));
+  w.eval(read("riaintra-embeds/policy-control/skandi-document-creator.js"));
+  start();
+  const policy={_id:"policy",title:"Uniform policy",documentId:"UC1",owner:"Uniform team",status:"Published",
+    scope:"internal",updatedAt:"2025-01-01",reviewDate:"2025-03-01",sections:[]};
+  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},policies:[policy]});
+  const complete=async result=>{
+    const requestId=events.at(-1).payload.requestId;
+    reply("CREATOR_RESULT",{requestId,result:{ok:true,...result}});
+    await tick();
+  };
+  await complete({rows:[{id:"one",kind:"MANUAL",status:"DRAFT",title:"Service manual",owner:"Crew",code:"TRAIN-2"}],
+    categories:["Operations"],caps:{manual:true,template:true},editions:true,manualLetterhead:true,formHeadings:true,
+    actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Total",
+      date:"Date",status:"Status",hotel:"Hotel name"}});
+  const click=action=>q('[data-dc="'+action+'"]').click();
+  const input=(sel,text)=>{
+    const el=q(sel);el.focus();
+    if(el.dataset.live)el.textContent=text;
+    else el.value=text;
+    el.dispatchEvent(new w.Event("input",{bubbles:true}));
+  };
+  return {...p,complete,click,input,policy};
+}
+
+test("library filters surface a due policy and open that exact record in the existing editor",async t=>{
+  const {q,input,doc,policy,events,reply}=await workspace(t);
+  assert.equal(doc.querySelectorAll(".dc-record").length,2);
+  input("#dcSearch","crew TRAIN");
+  assert.equal(q(".dc-record").dataset.id,"one");
+  input("#dcSearch","");
+  q('[data-key="attention"]').click();
+  assert.equal(doc.querySelectorAll(".dc-record").length,1);
+  assert.match(q(".dc-record").textContent,/Review due/);
+  q(".dc-record").click();
+  assert.equal(events.at(-1).type,"POLICY_GET_REQUEST");
+  assert.equal(events.at(-1).payload._id,policy._id);
+  reply("POLICY_DETAIL",{ok:true,policy,revisions:[]});
+  assert.equal(q("#policyApp").hidden,false);
+  assert.equal(q("#content #title").value,"Uniform policy");
+});
+
+test("canvas editing, undo and a data condition reach the draft. Test values stay out of SAVE",async t=>{
+  const {q,events,click,input,doc,complete}=await workspace(t);
+  q('[data-key="booking"]').click();
+  input('[data-live="title"]',"Sample confirmation");
+  assert.equal(q('[data-prop="title"]').value,"Sample confirmation");
+  click("undo");assert.equal(q("#dcName").textContent,"Booking Confirmation");
+  click("redo");assert.equal(q("#dcName").textContent,"Sample confirmation");
+  click("binding");
+  q('[data-key="hotel"]').click();
+  assert.equal(doc.querySelectorAll("[data-live=label]").length,6);
+  input('[data-live="label"][data-pos="5"]',"Your hotel");
+  click("insert");
+  input('[data-part=sections][data-live=title]',"Arrival");
+  input('[data-live=body]',"Check in at reception.");
+  input('[data-when=source]',"hotel");
+  click("test");
+  input('[data-sample=hotel]',"Sample address");
+  click("test-pdf");
+  const preview=events.at(-1).payload;
+  assert.equal(preview.action,"DRAFT_PDF");
+  assert.equal(preview.input.sample.hotel,"Sample address");
+  await complete({ok:false,error:"CREATOR_UNCONFIRMED"});
+  click("save");
+  const {action,input:data}=events.at(-1).payload;
+  assert.equal(action,"SAVE");
+  assert.equal(data.design.sections[0].when.source,"hotel");
+  assert.match(data.design.sections[0].bodyHtml,/Check in at reception/);
+  assert.equal(data.design.fields.at(-1).source,"hotel");
+  assert.equal(data.design.fields.at(-1).label,"Your hotel");
+  assert.doesNotMatch(JSON.stringify(data),/Sample address/);
+  await complete({row:{id:"new",kind:"CONFIRMATION",status:"DRAFT",updatedAt:"first",design:data.design}});
+  click("copy");
+  assert.equal(q("[data-live]"),null);
+});
+
+test("private autosave uses the current revision and keeps typing during a save after a conflict",async t=>{
+  const {q,w,click,input,complete,events}=await workspace(t);
+  let fire;
+  const timeout=w.setTimeout.bind(w);
+  w.setTimeout=(cb,ms,...rest)=>ms===2400?(fire=cb,888):timeout(cb,ms,...rest);
+  q('[data-key="agreement"]').click();
+  input(".sf-title","Original");
+  assert.equal(fire,undefined);
+  click("save");
+  const first=structuredClone(events.at(-1).payload.input.design);
+  const row={id:"saved",status:"DRAFT",updatedAt:"first",kind:"AGREEMENT",design:first};
+  await complete({row});
+  input(".sf-title","Revision two");
+  const saving=fire();
+  const next=events.at(-1).payload.input;
+  assert.equal(next.updatedAt,"first");
+  input(".sf-title","Revision three");
+  assert.equal(next.design.title,"Revision two");
+  await complete({row:{...row,updatedAt:"second",design:next.design}});
+  await saving;
+  assert.equal(q("#dcName").textContent,"Revision three");
+  const retry=fire();
+  assert.equal(events.at(-1).payload.input.updatedAt,"second");
+  await complete({ok:false,error:"DOCUMENT_CHANGED_RELOAD"});
+  await retry;
+  assert.match(q("#dcNotice").textContent,/Autosave paused/);
+  assert.equal(q(".sf-title").textContent,"Revision three");
+  assert.match(q("#dcState").textContent,/Unsaved/);
+});
+
+test("reuse copies page design without taking ownership, workflow, content or identity from the other document",async t=>{
+  const {q,click,complete,events}=await workspace(t);
+  q('[data-key="incident"]').click();
+  click("reuse");click("reuse-open");
+  assert.equal(events.at(-1).payload.input.id,"one");
+  await complete({row:{id:"one",design:{kind:"MANUAL",style:"letter",brand:"group",owner:"Private owner",
+    title:"Unrelated",code:"TRAIN-2",sections:[{title:"Other text",body:"Private text"}],fields:[],
+    issuerDetails:{region:"US",issuer:"Example"}}}});
+  click("reuse-design");click("save");
+  const {design:d}=events.at(-1).payload.input;
+  assert.equal(d.kind,"REPORT");assert.equal(d.code,"OPS01");
+  assert.equal(d.brand,"group");assert.equal(d.style,"letter");assert.equal(d.issuerDetails.issuer,"Example");
+  assert.equal(d.approval,true);
+  assert.doesNotMatch(JSON.stringify(d),/Private|TRAIN-2|Unrelated/);
+});
+
+test("dragging a chapter carries its subsections and translations, then undo restores both editions",async t=>{
+  const {q,w,click,complete,events}=await workspace(t);
+  q('.dc-record[data-id="one"]').click();
+  const sections=["First","Child","Last"].map((title,i)=>({title,body:"Text",depth:i===1?1:0}));
+  const sv={title:"Handbok",header:{},fields:{},sections:sections.map(s=>({...s,title:"SV "+s.title}))};
+  await complete({row:{id:"one",status:"DRAFT",updatedAt:"first",kind:"MANUAL",design:{
+    kind:"MANUAL",language:"en",brand:"travels",title:"Service manual",fields:[],sections,translations:{sv},
+    services:["ALL"],audiences:["ALL"],markets:["ALL"]}}});
+  const item=i=>q('.dc-item[data-pos="'+i+'"]');
+  const start=new w.Event("dragstart",{bubbles:true});
+  start.dataTransfer={setData(){}};
+  item(0).dispatchEvent(start);
+  item(2).dispatchEvent(new w.Event("drop",{bubbles:true,cancelable:true}));
+  assert.match(item(0).textContent,/Last/);
+  click("undo");
+  assert.match(item(0).textContent,/First/);
+  click("redo");click("save");
+  const {design}=events.at(-1).payload.input;
+  assert.deepEqual(Array.from(design.sections,s=>s.title),["Last","First","Child"]);
+  assert.deepEqual(Array.from(design.translations.sv.sections,s=>s.title),["SV Last","SV First","SV Child"]);
+});

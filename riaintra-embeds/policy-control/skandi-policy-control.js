@@ -4,6 +4,7 @@ const SOURCE='SKANDI_POLICY_CONTROL',PARENT='SKANDI_WIX_PARENT';
 const $=id=>document.getElementById(id);const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=v=>String(v??'').trim(),uid=()=>`SEC-${Math.random().toString(36).slice(2,10).toUpperCase()}`, slugify=v=>clean(v).toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
 const STATES=['Draft','In Review','Approved','Published','Archived','Superseded','Deleted'],NAV=[['documents','Documents'],['editor','Editor'],['preview','Website Preview'],['import','Document Import'],['history','History']];
+let policyCatalog=[];
 let profile={},policies=[],current=null,revisions=[],reviewSummary={overdue:0,dueSoon:0},filterState={search:'',scope:'all',status:'all'},view='documents',dirty=false,pendingAction='',busy=false,bootstrapped=false,selectedEditor=null,savedSelection=null,importState=null,requestStamp=0,leaveTarget=null,saveIntent='',requestContext='',lastSaveNotice='',documentGeneration=0,editorRevision=0,saveRevision=0;
 const post=(type,payload={})=>window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},'*');
 const safeUrl=v=>{const s=clean(v);if(!s)return "";if(s.startsWith('/')&&!s.startsWith('//'))return s;try{const u=new URL(s,location.origin);return ['https:','http:','mailto:','tel:'].includes(u.protocol)?u.href:''}catch{return''}};
@@ -24,7 +25,7 @@ function refreshDocumentState(){
 }
 const setDirty=b=>{dirty=!!b;if(dirty)editorRevision++;$('dirtyState').textContent=dirty?'Unsaved edits':(current?._id?'Saved':'New document');updateButtons();refreshDocumentState()};
 function closeLeaveGuard(){leaveTarget=null;$('leaveGuard').classList.add('hidden')}
-function performDestination(target){if(!target)return;if(target.kind==='creator'){current=null;revisions=[];view='documents';setDirty(false);window.SKANDICreator.show();return}if(target.kind==='policy'){post('POLICY_GET_REQUEST',{_id:target.id});status('Loading controlled policy…');return}if(target.kind==='new'){current=defaultPolicy();documentGeneration++;revisions=[];view='editor';importState=null;setDirty(true);render();status('New document: not saved or published.','warning');return}if(target.kind==='view'){if(view==='editor')syncEditor();if(target.id==='documents'&&isNew()){current=null;revisions=[];setDirty(false)}view=target.id;status('');render()}}
+function performDestination(target){if(!target)return;if(target.kind==='creator'){current=null;revisions=[];view='documents';setDirty(false);window.SKANDICreator.show();filterState={search:"",scope:"all",status:"all"};requestList();return}if(target.kind==='policy'){post('POLICY_GET_REQUEST',{_id:target.id});status('Loading controlled policy…');return}if(target.kind==='new'){current=defaultPolicy();documentGeneration++;revisions=[];view='editor';importState=null;setDirty(true);render();status('New document: not saved or published.','warning');return}if(target.kind==='view'){if(view==='editor')syncEditor();if(target.id==='documents'&&isNew()){current=null;revisions=[];setDirty(false)}view=target.id;status('');render()}}
 function attemptLeave(target){if(busy){toast('Finish the current policy action before switching.');return}if(view==='editor')syncEditor();if(current&&(dirty||isNew())){leaveTarget=target;$('leaveGuard').classList.remove('hidden');$('guardCancel').focus();return}performDestination(target)}
 const fmtDate=v=>{if(!v)return'—';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString()};
 const flatten=(items,depth=0,path=[],out=[])=>{(items||[]).forEach((s,i)=>{const nums=[...path,i+1];out.push({s,number:nums.join('.'),depth});flatten(s.children,depth+1,nums,out)});return out};
@@ -136,17 +137,23 @@ function pdfGenerate(){
 function download(){if(!current)return;if(view==='editor')syncEditor();const doc=document.implementation.createHTMLDocument(current.title||'Policy');doc.body.innerHTML=`<style>body{font:10.5pt Arial;color:#17283b;margin:0;padding:18mm;border-top:8mm solid #022e64}h1,h2,h3{color:#022e64}@media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:7mm solid #022e64}}</style><strong>${esc(current.brand)} · ${esc(current.documentId)}</strong><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}`;const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function renderLinkOptions(){const q=clean($('linkSearch').value).toLowerCase();const items=policies.filter(p=>[p.title,p.documentId,p.category].join(' ').toLowerCase().includes(q)).filter(p=>p.slug&&p._id&&p.status==='Published'&&((current?.scope==='internal')||p.scope==='external'));$('linkOptions').innerHTML=items.slice(0,70).map(p=>`<button class="button" style="width:100%;justify-content:flex-start;margin-bottom:7px" data-insert-policy="${esc(p._id)}">${esc(p.title)} <small class="muted">${esc(p.documentId)} · ${esc(p.scope)}</small></button>`).join('')||'<p class="muted">No matching policies with published routes.</p>'}
 function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route|| (p.scope==='internal'?'/riaintra/success-factors/legal-internal/policies-internal?slug=':'/about/legal/policies?slug=')+encodeURIComponent(p.slug);const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
-function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){policyEditionsEnabled=p.editions===true;bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
+function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){policyEditionsEnabled=p.editions===true;bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
   window.SKANDICreator.init({post,extractFile,analyzeDocument,flatten,richPlain,canOpen:()=>!current&&!dirty,
-    openPolicy(create){
-      if(create)attemptLeave({kind:'new'});
+    policyRows:()=>policyCatalog,
+    refreshPolicies:()=>{filterState={search:"",scope:"all",status:"all"};requestList()},
+    openPolicy(create,id){
+      if(id){view="editor";render();attemptLeave({kind:"policy",id})}
+      else if(create)attemptLeave({kind:'new'});
       else {view='documents';render();requestList()}
       syncToolbarOffset();
     }
   });
 
   $('creatorBtn').onclick=()=>attemptLeave({kind:'creator'});
-}else if(!current&&policies[0])post('POLICY_GET_REQUEST' ,{_id:policies[0]._id});return}if(m.type==='POLICY_LIST'){policies=p.policies||[];reviewSummary=p.reviewSummary||reviewSummary;if(view==='documents')render();return}if(m.type==='POLICY_DETAIL'){if(dirty||isNew())return;busy=false;current=p.policy||null;documentGeneration++;revisions=p.revisions||[];setDirty(false);status('');if(current)render();return}if(m.type==='POLICY_SAVED'){
+}else if(!current&&policies[0])post('POLICY_GET_REQUEST' ,{_id:policies[0]._id});return}if(m.type==='POLICY_LIST'){policies=p.policies||[];
+ if(!filterState.search&&filterState.scope==='all'&&filterState.status==='all'){
+  policyCatalog=policies;window.SKANDICreator.refreshLibrary();
+ }reviewSummary=p.reviewSummary||reviewSummary;if(view==='documents')render();return}if(m.type==='POLICY_DETAIL'){if(dirty||isNew())return;busy=false;current=p.policy||null;documentGeneration++;revisions=p.revisions||[];setDirty(false);status('');if(current)render();return}if(m.type==='POLICY_SAVED'){
  if(!saveIntent || (current?._id && p.policy?._id && current._id!==p.policy._id))return;
  clearTimeout(pdfTimer);
  const intent=saveIntent;saveIntent='';busy=false;

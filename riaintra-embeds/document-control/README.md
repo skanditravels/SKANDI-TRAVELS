@@ -1,5 +1,9 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-16 · Document Creator workspace
+
+Published booking layouts can now use approved saved cart values and conditional sections. Both need document management access when creating a staff instance, even if only a condition reads a booking. The issuing service chooses the language, applies the rule and pins the resulting text and read-only values to the instance. Signed forms retain the member-only answer flow. Existing issued copies and the page controller remain unchanged.
+
 ## INFO / LOG · 2026-12-16 · Document Creator language editions
 
 Assignments can select a published language for staff documents. Booking assignments use the stored checkout language. Each instance pins the selected fields, labels and heading for review and issuance. See [release notes](../../docs/releases/document-creator.md).

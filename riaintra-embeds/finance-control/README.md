@@ -1,5 +1,9 @@
 # Finance Control
 
+## INFO / LOG · 2026-12-16 · Document Creator workspace
+
+Finance Control still previews the saved customer invoice using C02. Section conditions are evaluated against the invoice and its saved payload. An optional itinerary value can be absent here. Keep itinerary-specific values optional on shared invoice designs. Check required values on an isolated invoice before release. No additional invoice or booking is created.
+
 ## INFO / LOG · 2026-12-16 · Document Creator language editions
 
 Preview a saved customer invoice using the current C02 edition. The server checks the invoice version and finance permission. Posting and accounting stay with Finance. See [release notes](../../docs/releases/document-creator.md).

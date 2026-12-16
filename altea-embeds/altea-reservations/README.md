@@ -1,5 +1,9 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-16 · Document Creator workspace
+
+The shared C01 and C02 edition service now requests only the additional cart fields referenced by the published design, with the existing saved language. It resolves conditional text before building the reservation document. The reservation and itinerary remain authoritative. Verify a matching cart, absent optional values, required data and approval gates before live use. No receiver or controller change.
+
 ## INFO / LOG · 2026-12-16 · Document Creator language editions
 
 The server resolves approved C01 and C02 content for reservation confirmations and invoices, preserving operational details. Issuance metadata includes the selected template revision and language when configured. See [release notes](../../docs/releases/document-creator.md).

@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Document Creator workspace
+
+The existing `/riaintra/home/policy-control` route and `#policyControlEmbed` now open a searchable library of the user's own designs and authorized policies. Selecting a policy opens the existing controlled editor. Other designs open in the outline, canvas and properties workspace. Only editable drafts accept direct text changes. Save once to enable private revision-checked autosave. Review, staging and publishing stay explicit. Use Design to reuse approved branding or copy blocks from another saved design. The rendered PDF determines final pagination.
+
+The LIST response advertises supported booking fields. This enables section conditions, the field picker and test PDFs through the existing CREATOR_REQUEST bridge. Sample values are transient. Keep the current controller, receiver, master configuration and build order. See `docs/releases/document-creator.md` for release and test steps.
+
 ## INFO / LOG · 2026-12-16 · Document Creator language editions
 
 The current route is `/riaintra/home/policy-control` under RIAINTRA Home. The Design and Languages tabs use the same draft and revision. Author approved language editions, choose a layout and individual block styles, then review the actual PDF. Every page retains the navy band. Published policy readers now render approved content directly even before the retained file is regenerated. See [release notes](../../docs/releases/document-creator.md).
