@@ -1,6 +1,7 @@
 // Controlled rich-text grammar for document sections. No browser HTML, scripts,
 // external requests or author-supplied styles are passed into the PDF engine.
 import { parseDocument } from "htmlparser2";
+import { Buffer } from "buffer";
 const tags=new Set("p div span br b strong i em u s del sub sup a blockquote pre code ul ol li hr h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr th td caption img".split(" "));
 const voids=new Set(["br","hr","img"]);
 const blocked=new Set("script style iframe object embed form input button textarea select meta link base svg math template video audio source picture".split(" "));
@@ -168,6 +169,7 @@ export function renderRichSection(doc,html,left,width,printable){
     doc.y+=8;
   }
   function flow(items,x=left,w=width,level=0,style={}){
+    if(w<30||level>30)throw Error("DOCUMENT_RICH_CONTENT_INVALID");
     let inline=[];
     const flush=()=>{if(inline.length&&inline.some(n=>n.tag==="br"||n.text?.trim()||n.children?.length))paragraph(inline,x,w,10.5,style);inline=[];};
     for(const n of items){
