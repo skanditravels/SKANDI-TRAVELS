@@ -2128,8 +2128,8 @@
       "slug": "staff-home",
       "title": "RIAINTRA · Staff Home",
       "family": "riaintra",
-      "chrome": "riaintra",
-      "mobileNavigation": true,
+      "chrome": "none",
+      "mobileNavigation": false,
       "sourceDirectory": "riaintra-embeds/staff-home",
       "stem": "skandi-staff-home",
       "controller": "src/pages/masterPage.js",
@@ -2306,8 +2306,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/staff-home/skandi-staff-home.receiver.html",
       "receiverFile": "riaintra-embeds/staff-home/skandi-staff-home.receiver.html",
-      "sha256": "89e6fa59ff26c59cf4f77ddea7a7a3a7e993dbde0b78e246681f21e44ddbe377",
-      "bytes": 109278
+      "sha256": "11d6c4d02951f8e642d0455ddafd4534c447a233f078cc3f4e4f012b41657129",
+      "bytes": 67724
     },
     {
       "key": "successFactors",
@@ -3587,8 +3587,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "fb671e1da8166e6ef3d79033282cca3b9a6aa466094762fe1a3ba1dc19653362",
-      "bytes": 776450
+      "sha256": "dc667e6cff7d4e15ea98d0bcaf20c87f7ba42c0e8be3b9d241eb855cb4e9b0fe",
+      "bytes": 776426
     },
     {
       "key": "storeControl",
