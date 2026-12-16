@@ -1,5 +1,6 @@
 // PDFKit and html-to-text are existing site dependencies. No external rendering service receives answers.
 import PDFDocument from "pdfkit";
+import { renderRichSection } from "backend/SKANDI_CORE/documentRich";
 import SVGtoPDF from "svg-to-pdfkit";
 import { convert } from "html-to-text";
 import { Buffer } from "buffer";
@@ -188,7 +189,8 @@ function renderManualBody(doc,title,layout,startY){
     }
     doc.addPage();
   }
-  if(layout.introduction)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(layout.introduction),left,doc.y,{width:w,lineGap:3,paragraphGap:4}).moveDown(.7);
+  if(layout.introductionHtml)renderRichSection(doc,layout.introductionHtml,left,w,printable);
+  else if(layout.introduction)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(layout.introduction),left,doc.y,{width:w,lineGap:3,paragraphGap:4}).moveDown(.7);
   const pageNumbers=[];
   for(const [i,item] of sections.entries()){
     const size=Math.max(10,15-item.depth),label=printable(item.number+". "+item.title);
@@ -197,7 +199,8 @@ function renderManualBody(doc,title,layout,startY){
     pageNumbers.push(doc.bufferedPageRange().count);
     doc.addNamedDestination("section-"+i,"XYZ",left,doc.y,null);
     doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:2}).moveDown(.3);
-    if(item.body)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(item.body),left,doc.y,{width:w,lineGap:3,paragraphGap:4});
+    if(item.bodyHtml)renderRichSection(doc,item.bodyHtml,left,w,printable);
+    else if(item.body)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(item.body),left,doc.y,{width:w,lineGap:3,paragraphGap:4});
     doc.moveDown(.7);
   }
   for(const [i,row] of toc.entries()){
@@ -208,7 +211,7 @@ function renderManualBody(doc,title,layout,startY){
   }
 }
 export async function renderDocumentPdf({title,number,version,date,classification,sections=[],layout,metadata=[]}) {
-  if (!title || !number || (!sections.length && !layout?.sections?.length && !layout?.introduction) || JSON.stringify([layout,sections]).length>500000) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
+  if (!title || !number || (!sections.length && !layout?.sections?.length && !layout?.introduction && !layout?.introductionHtml) || JSON.stringify([layout,sections]).length>500000) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
   const cleanTitle=printable(title);
   const heading=printable(classification);
   const meta=printable([number,version && "Version "+version,date && String(date).slice(0,10)].filter(Boolean).join("   /   "));
@@ -331,14 +334,15 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
     if(y+height>doc.page.height-(startY===undefined?61:doc.page.margins.bottom)){doc.addPage();y=doc.page.margins.top;return true;}
     return false;
   };
-  function paragraph(label,body){
+  function paragraph(label,body,bodyHtml){
     room(measure(label,w,11,true)+42);
     write(label,left,y+10,w,11,true,navy);
-    if(body)write(body,left,doc.y+4,w,10);
+    if(bodyHtml){doc.y+=4;renderRichSection(doc,bodyHtml,left,w,printable);}
+    else if(body)write(body,left,doc.y+4,w,10);
     y=doc.y+11;
   }
   function narrative(){
-    for(const [i,s] of (layout.sections||[]).entries())paragraph((i+1)+". "+printable(s.title),printable(s.body));
+    for(const [i,s] of (layout.sections||[]).entries())paragraph((i+1)+". "+printable(s.title),s.bodyHtml?"":printable(s.body),s.bodyHtml);
   }
   const termsLast=layout.kind==="AGREEMENT";
   if(!termsLast)narrative();
@@ -435,17 +439,18 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks) {
     }
     doc.y+=16;
   }else type(9).fillColor("#526985").text(meta,left,doc.y,{width:w,align:"center"}).moveDown(1);
-  function paragraph(label,body){
+  function paragraph(label,body,bodyHtml){
     if(label){
       type(12,true);
       room(height(label,w)+42);
       doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:1}).moveDown(0.35);
     }
-    if(body)type(10).fillColor(ink).text(body,left,doc.y,{width:w,lineGap:2,paragraphGap:3});
+    if(bodyHtml)renderRichSection(doc,bodyHtml,left,w,printable);
+    else if(body)type(10).fillColor(ink).text(body,left,doc.y,{width:w,lineGap:2,paragraphGap:3});
     doc.y+=10;
   }
   function narrative(){
-    (layout?.sections||[]).forEach((s,i)=>paragraph((i+1)+". "+printable(s.title),printable(s.body)));
+    (layout?.sections||[]).forEach((s,i)=>paragraph((i+1)+". "+printable(s.title),s.bodyHtml?"":printable(s.body),s.bodyHtml));
   }
   const form=!!layout?.grid,termsLast=layout?.kind==="AGREEMENT";
   if(!termsLast)narrative();
@@ -517,7 +522,7 @@ function policyBlocks(row) {
     blocks.length=0;
     blocks.push({text:htmlText(row.body_html) || row.body_plain_text});
   }
-  if (!blocks.some(s=>s.text?.trim()) || (!row.sections?.length&&!row.body_html&&!row.body_plain_text&&!row.introduction_html)) {
+  if (!blocks.some(s=>s.text?.trim())&&!/data:image\/(?:png|jpeg);base64,/.test(JSON.stringify([row.sections,row.introduction_html,row.body_html])) || (!row.sections?.length&&!row.body_html&&!row.body_plain_text&&!row.introduction_html)) {
     throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
   }
   return blocks;
@@ -530,7 +535,8 @@ function policyLayout(row){
   const items=[];
   function visit(sections,depth=0){
     for(const item of sections||[]){
-      items.push({title:item.title,body:htmlText(item.bodyHtml||item.body_html),depth});
+      const html=item.bodyHtml||item.body_html||"";
+      items.push({title:item.title,body:htmlText(html),...( /<[a-z]/i.test(html)?{bodyHtml:html}:{}),depth});
       visit(item.children,depth+1);
     }
   }
@@ -539,6 +545,7 @@ function policyLayout(row){
   return {kind:"POLICY",toc:items.length>0,sections:items,
     summary:items.length?row.summary||"":"",
     introduction:items.length?htmlText(row.introduction_html):blocks.map(x=>x.text).filter(Boolean).join("\n\n"),
+    ...(/<[a-z]/i.test(items.length?row.introduction_html||"":row.body_html||row.introduction_html||"")?{introductionHtml:items.length?row.introduction_html:row.body_html||row.introduction_html}:{}),
     letterhead:{brand:String(row.brand||"").toUpperCase()==="ALTEA"?"altea":"travels",
       footerStyle:"standard",owner:row.owner||"Legal / Compliance",
       recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
@@ -569,12 +576,15 @@ function verifyBytes(url,file) {
   });
 }
 
+export async function renderPolicyPdf(row,preview=false){
+  if(!safeId(row.document_id)||!row.version)throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
+  return renderDocumentPdf({title:row.title,number:row.document_id,version:row.version,
+    date:row.effective_date,classification:(preview?"Preview · ":"")+(row.scope==="internal"?"Policy · Internal":"Policy · External"),
+    layout:policyLayout(row)});
+}
 export async function generatePolicyFile(row) {
   const key=safeId(row.document_id);
-  if (!key || !row.version) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
-  const file=await renderDocumentPdf({title:row.title,number:row.document_id,version:row.version,
-    date:row.effective_date,classification:row.scope==="internal"?"Policy · Internal":"Policy · External",
-    layout:policyLayout(row)});
+  const file=await renderPolicyPdf(row);
   const path="policies/"+key+"/"+Date.now()+"-"+file.sha256+".pdf";
   const upload=await storageUploadBase64Object({bucket,path,dataBase64:file.base64,mimeType:"application/pdf",upsert:false});
   if (!upload.ok || upload.sizeBytes!==file.size || upload.path!==path) throw new Error("POLICY_PDF_VERIFICATION_FAILED");
