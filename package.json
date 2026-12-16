@@ -28,6 +28,7 @@
     "@wix/stores": "1.0.823",
     "amadeus": "11.0.0",
     "html-to-text": "9.0.5",
+    "htmlparser2": "8.0.2",
     "livekit-server-sdk": "2.15.5",
     "pdfkit": "0.19.1",
     "svg-to-pdfkit": "0.1.8",
