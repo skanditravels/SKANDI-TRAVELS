@@ -1,3 +1,4 @@
+import { prepareConfirmation, saveConfirmation } from "backend/SKANDI_CORE/bookingDocuments";
 // /src/backend/SKANDI_CORE/bookingConfirmationEmail.js
 // SKANDI V12 — confirmed customer-cart -> Wix Booking Confirmation automation.
 // Booking state, supplier identities and payment remain owned by customerBooking/bookingCart.
@@ -270,10 +271,23 @@ export async function dispatchConfirmedBookingEmailCore(context, bookingId) {
   const data = confirmedPayload(row, loaded.cart, str(context.contactId,100), str(context.memberId,180));
   const configuredTrigger = await triggerId();
   const deliveryId = `SKANDI_BOOKING_CONFIRMED:${row.cart_id}`;
+  if(await claimed(deliveryId))return {status:"ALREADY_DISPATCH_REQUESTED",bookingId:row.cart_id};
+  const prepared=await prepareConfirmation(row,context.memberId,data.bookingReference);
   const reserved = await claim(deliveryId, context, row, data.bookingReference);
   if (!reserved.claimed) return {status:"ALREADY_DISPATCH_REQUESTED", bookingId:row.cart_id};
 
   try {
+    if(prepared){
+      const file=await saveConfirmation(row,prepared,data.bookingReference);
+      // Only the hash or controlled document ID is retained, never a signed URL.
+      reserved.record.payload={...reserved.record.payload,document:file.receipt};
+      const saved=await restRequest({table:DELIVERY_TABLE,method:"PATCH",prefer:"return=representation",
+        query:{notification_id:eq(deliveryId),id:eq(reserved.record.id)},body:{payload:reserved.record.payload}});
+      if(saved?.length!==1||saved[0].payload?.document?.language!==file.receipt.language||
+        (saved[0].payload.document.hash||saved[0].payload.document.id)!==(file.receipt.hash||file.receipt.id))throw Error("DOCUMENT_FILE_INVALID");
+      Object.assign(data,{documentLanguage:file.receipt.language,documentVersion:file.receipt.version,
+        documentTitle:str(file.title,200),documentCenterUrl:new URL(file.url,EMAIL_PLATFORM.siteUrl).href});
+    }
     await runTrigger({triggerId:configuredTrigger, payload:data});
   } catch (cause) {
     try { await recordOutcome(deliveryId, reserved.record, "REQUIRES_REVIEW", cause?.code || cause?.message || "Trigger outcome unknown"); }

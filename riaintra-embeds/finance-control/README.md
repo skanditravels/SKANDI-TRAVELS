@@ -1,5 +1,9 @@
 # Finance Control
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Preview a saved customer invoice using the current C02 edition. The server checks the invoice version and finance permission. Posting and accounting stay with Finance. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Operational documents
 
 Agreement review now reports signature and approval evidence linked to the displayed revision. The projection reads only the linked evidence IDs. No document bodies, signers or comments are exposed to Finance. The review button opens the record through the existing Document Control route and its staff access checks.

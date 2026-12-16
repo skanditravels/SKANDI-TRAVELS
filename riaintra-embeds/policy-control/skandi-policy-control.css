@@ -17,3 +17,6 @@
 .preview.controlled-policy-sheet .toc{border:1px solid #c9d4e2;border-left:3px solid #022e64;background:#f4f7fa;border-radius:0}
 .preview.controlled-policy-sheet h2,.preview.controlled-policy-sheet h3{color:#022e64}
 @media print{@page{size:A4;margin:15mm 17mm}}
+#policyLanguages summary{cursor:pointer;color:#022e64;font-weight:700;padding:14px}
+#policyLanguages label{display:grid;gap:6px;margin:12px 0}
+#policyLanguages select,#policyLanguages input,#policyLanguages textarea{width:100%}

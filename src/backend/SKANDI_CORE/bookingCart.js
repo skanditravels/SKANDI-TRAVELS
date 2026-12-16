@@ -100,6 +100,8 @@ export async function createOwnedCart(context = {}, input = {}) {
     } : record(input.payload),
     source: text(input.source || "customer", 80)
   };
+  if(typeof context.documentLanguage==="string"&&/^[a-z]{2}([-_][a-z]{2})?$/i.test(context.documentLanguage))
+    body.payload={...body.payload,documentLanguage:context.documentLanguage};
   const created = await restRequest({ table: CARTS, method: "POST", body });
   const result = row(created);
   if (!result?.cart_id) throw new Error("BOOKING_CART_CREATE_FAILED");

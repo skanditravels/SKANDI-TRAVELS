@@ -1,3 +1,4 @@
+import { preferredDocumentLanguage } from "public/documentLanguage";
 // /src/pages/Explore.nxtpn.js — /destinations/explore, #exploreEmbed.
 // Country V12 — public Inventory content and canonical customer booking.
 // Shared header/footer/session/settings remain owned by masterPage.js.
@@ -214,11 +215,11 @@ async function selectOffer(message) {
   selectionJob=job;
   job.promise=(async()=>{
     try {
-      let result=await createBookingCartFromOffer({offer,search:query});
+      let result=await createBookingCartFromOffer({documentLanguage:preferredDocumentLanguage(),offer,search:query});
       if(result?.requiresLogin) {
         try { await openCustomerLogin({sourcePage:"COUNTRY",reason:"BOOKING_CART_AUTH"}); }
         catch(_) { throw fail("LOGIN_CANCELLED","Sign in was cancelled. The offer was not saved."); }
-        result=await createBookingCartFromOffer({offer,search:query});
+        result=await createBookingCartFromOffer({documentLanguage:preferredDocumentLanguage(),offer,search:query});
       }
       if(result?.requiresLogin) throw fail("LOGIN_REQUIRED","Sign in to continue with this offer.");
       if(!result?.cartId) throw fail("COUNTRY_CART_UNCONFIRMED","The booking cart could not be confirmed. Please check My Booking.");

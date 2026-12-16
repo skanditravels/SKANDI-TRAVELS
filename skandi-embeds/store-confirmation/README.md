@@ -1,5 +1,9 @@
 # INFO / LOG — Order Confirmation
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Both locally generated order PDF paths include the mandatory navy top band. The store remains the source for order data. See [release notes](../../docs/releases/document-creator.md).
+
 > Current document: `skandi-embeds/store-confirmation/README.md`. Original reference: `HTML_REF/skandi/The Store Order Confirmation.md`.
 
 

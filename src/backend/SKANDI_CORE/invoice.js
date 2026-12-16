@@ -1,3 +1,4 @@
+import { editionHtml } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/invoice.js
 // SKANDI R-006.6 — canonical SKANDI Customer Invoice renderer. 
 // Visual source of truth: user-approved skandi_invoice_pdf_sample.html.
@@ -276,5 +277,7 @@ function buildInvoiceData({ booking = {}, passengers = [], components = [], docu
 export function renderInvoice(input = {}) {
   const data = buildInvoiceData(input);
   const injection = `<script>window.SKANDI_INVOICE_DATA=${safeJson(data)};</script>`;
-  return TEMPLATE.replace("</head>", `${injection}</head>`);
+  const head='<style>body{border-top:22px solid #022e64;print-color-adjust:exact}@media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:6mm solid #022e64}}</style>';
+  const output=TEMPLATE.replace("</head>", `${injection}${head}</head>`);
+  return input.edition?output.replace(/<body[^>]*>/i,tag=>tag+editionHtml(input.edition,true)):output;
 }

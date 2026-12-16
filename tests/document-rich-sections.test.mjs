@@ -22,7 +22,7 @@ class PdfDouble{
   fontSize(size){this.size=size;return this;}
   widthOfString(s){return String(s).length*this.size*.5;}
   fillColor(){return this;}
-  text(s,x,y){this.log.push({s,x,y,font:this.name,page:this.pages});return this;}
+  text(s,x,y,options){this.log.push({s,x,y,options,font:this.name,page:this.pages});return this;}
   rect(){return this;}fill(){return this;}stroke(){return this;}lineWidth(){return this;}
   openImage(){return {width:400,height:200};}
   image(asset,x,y,options){this.log.push({image:true,x,y,...options,page:this.pages});return this;}
@@ -38,4 +38,15 @@ test("rich PDF flow measures styled text and preserves rows and proportional ima
   assert.ok(image.y+image.height<=255);
   assert.ok(doc.log.filter(v=>v.s==="Header").length>1);
   assert.throws(()=>rich.renderRichSection(new PdfDouble(),'<img src="https://example.test/image.jpg">',20,200,String),/DOCUMENT_RICH_IMAGE_REIMPORT/);
+});
+test("underlined PDF runs retain the measured width without PDFKit line wrapping",()=>{
+  const doc=new PdfDouble();
+  rich.renderRichSection(doc,'<p><a href="https://example.test">Terms</a> <u>Notes</u></p>',20,200,String);
+  for(const label of ["Terms","Notes"]){
+    const run=doc.log.find(v=>v.s===label);
+    assert.equal(run.options.underline,true);
+    assert.equal(run.options.lineBreak,false);
+    assert.ok(Number.isFinite(run.options.textWidth)&&run.options.textWidth>0);
+    assert.equal(run.options.wordCount,1);
+  }
 });

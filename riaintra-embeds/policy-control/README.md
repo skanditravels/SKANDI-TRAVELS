@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+The current route is `/riaintra/home/policy-control` under RIAINTRA Home. The Design and Languages tabs use the same draft and revision. Author approved language editions, choose a layout and individual block styles, then review the actual PDF. Every page retains the navy band. Published policy readers now render approved content directly even before the retained file is regenerated. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Rich sections and true A4 preview
 
 Sections and Terms now support a formatted editor, editable tables and local image import with proportional widths. Policies use the same table/image controls. The responsive quick view is explicitly distinguished from the actual server-generated A4 preview, which shows real page boundaries and supports zoom/download without saving or publishing. Rich content is stored in the existing versioned records and rendered in generated PDFs and document readers. See [release notes](../../docs/releases/document-creator.md) for limits, dependency and deployment instructions.

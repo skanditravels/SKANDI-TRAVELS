@@ -1,6 +1,6 @@
 # Document Creator in Policy Control
 
-Open **Success Factors → Document Creator** or search for Policy Control. The existing route is /riaintra/success-factors/policy-control. The existing policy register is available from the top of the workspace. The new start page shows the destinations permitted for the current staff session.
+Open **RIAINTRA Home → Connected systems → Document Creator** at `/riaintra/home/policy-control`. The same application is available under Administration for authorized staff. The existing policy register is available from the top of the workspace. The new start page shows the destinations permitted for the current staff session.
 
 | Start with | Published destination | What happens next |
 | --- | --- | --- |
@@ -85,3 +85,23 @@ For a site current through PR #278, synchronize the complete backend files:
 - `src/backend/SKANDI_CORE/policyControl.js`
 
 The root manifest explicitly declares `htmlparser2@8.0.2` (already present in the lockfile as a transitive dependency). Install it in the Wix site dependencies together with the existing PDF dependencies. The existing Policy Control bridge uses CREATOR_REQUEST/RESULT for both new non-writing preview operations, so no controller or receiver change is required. The build includes the new browser companion and shared reader CSS/JS. No Supabase migration or permissions change is needed. Full CI, true PDF rendering with production logos and browser/Wix visual verification are release checks; do not claim that a successful source build proves live operation.
+
+## Document design and language editions · 2026-12-16
+
+This update replaces the earlier navigation path, A4-only description and requirement to regenerate a stored file before a reader can see the new policy design. Historical release notes above describe earlier versions.
+
+### Authoring and review
+
+- In Design, choose a grouped form, sections, a letter, or a confidential record where available. The record style adds identification and a confidentiality marking. Existing access controls still determine who can see the document. Set a section to a numbered heading, plain heading, paragraph or page break. Check the actual PDF before publication.
+- Use the approved brand and verified issuer. The navy band (#022E64) remains on every generated page, including continuation pages. Sweden uses A4 with issuer, registered office and organisation number. The US uses Letter with issuer, office and contact. General A4 avoids inventing a local entity. Existing records keep their approved metadata. Select the intended legal issuer before releasing a local document.
+- Languages offers English, Swedish, Norwegian, Danish and Finnish on one version. Enter and review translations of text, section titles, field labels, choices and instructions. Field identity, permissions, data bindings and layout stay shared. The approved copy chosen on assignment is pinned to the instance. Manuals enter DocuNet as one reviewed PDF with all editions.
+- The policy editor stores its edition information in the existing revisioned sections. Public and staff readers render the selected approved version when opened. Browsing falls back to the original. No batch write or silent replacement of archives, signed records or acknowledgements occurs. Existing external links to archived files keep their old bytes. The separate Generate PDF command remains available for a controlled archive refresh.
+
+### Consumers and release
+
+- Deploy the changed Wix runtime as a set after merging and building the source. Keep the current receiver, page IDs and master settings. The staff-home route from #280 and the rich PDF dependencies from #279 must be present. No new database table, permission, trigger or dependency is installed by this change.
+- Publish the reviewed C01 confirmation and C02 invoice in Document Creator. Until configured, empty catalogue entries keep the existing operational documents. Reservations selects their approved content alongside itinerary and financial facts. Finance Control previews an existing customer invoice from C02 and checks its saved version. Provider-owned tickets, orders and financial postings retain their established sources.
+- Checkout stores the site preference on the cart. An explicit missing language blocks automatic document delivery. A cart without a language uses the original. Automatic C01 requires customer-visible booking sources, no signature or approval requirement, and a booking reference. A restricted confirmation requires a matching issued member copy. A blocked send does not cancel the booking or initiate an automatic retry.
+- Map the existing confirmed-booking automation button to `documentCenterUrl`. Allow `documentLanguage`, `documentTitle` and `documentVersion` alongside the existing payload. Verify the trigger mapping and delivery in an isolated test before activation. Automatic PDFs are byte-checked private copies with a one-hour signed link. Booking Documents can renew the link after ownership verification. Issued member copies require sign-in. The receipt retains a hash or controlled ID, never the signed link.
+- In Uniform Control link the published internal policy ID and version explicitly. Uniform Center checks the saved fingerprint when reading and acknowledging. Older regulations stay in place until linked. When revising a linked policy, review and update the link.
+- The templates localize the approved document copy. Automated translations, translated supplier data, full email-body translation and reissuance of historical records are outside this change.

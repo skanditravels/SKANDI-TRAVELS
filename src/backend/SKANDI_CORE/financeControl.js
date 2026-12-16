@@ -1,3 +1,6 @@
+import { bookingEdition, documentLanguage } from "backend/SKANDI_CORE/documentEditions";
+import { publishedBookingDefinition } from "backend/SKANDI_CORE/bookingDocuments";
+import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 // /src/backend/SKANDI_CORE/financeControl.js
 // SKANDI V12 Corporate Finance Control — canonical domain core.
 // Uses only schema-verified public objects through the canonical Supabase transport.
@@ -120,7 +123,7 @@ function invoiceView(rows = []) {
       _id: row.id,
       invoiceId: row.invoice_id || row.id,
       invoiceNumber: row.invoice_number || row.invoice_id || row.id,
-      invoiceType,
+      invoiceType,updatedAt:row.updated_at,
       companyCode: payload.companyCode || payload.company_code || "SKANDI",
       customerId: row.customer_member_id || row.customer_email || "",
       partnerId: payload.partnerId || payload.partner_id || row.customer_member_id || row.customer_email || "",
@@ -180,7 +183,7 @@ function receiptView(rows = []) {
   }));
 }
 function financeDocumentDefinitions(rows = []) {
-  return (rows || []).filter(row => String(row.category || "").toUpperCase() === "FINANCE");
+  return (rows || []).filter(row => row.code==="C02" || String(row.category || "").toUpperCase() === "FINANCE");
 }
 function payrollTaxProfiles(rows = []) {
   return rows.map(row => ({
@@ -340,6 +343,25 @@ export async function saveFinanceExpenseReportCore(input = {}) {
   return { ok: true, record: first(result), message: "Expense report saved." };
 }
 
+export async function getFinanceInvoicePreviewCore(input={}){
+  await requireFinanceAccess();
+  if(!/^[a-f0-9-]{36}$/i.test(input.id)||!input.updatedAt)throw new Error("FINANCE_INVOICE_CHANGED");
+  const rows=await restRequest({table:ACTUAL_TABLES.invoices,query:{id:"eq."+input.id,limit:2,
+    select:"id,invoice_id,invoice_number,issue_date,created_at,status,currency,total,subtotal,tax_total,balance_due,payload,updated_at"}});
+  const r=rows?.[0];
+  if(rows?.length!==1||r.id!==input.id||r.updated_at!==input.updatedAt||
+    (r.payload?.invoiceType||r.payload?.invoice_type||r.payload?.type||"CUSTOMER").toUpperCase()!=="CUSTOMER")
+    throw new Error("FINANCE_INVOICE_CHANGED");
+  const def=await publishedBookingDefinition("C02");
+  if(!def)throw new Error("FINANCE_INVOICE_TEMPLATE_REQUIRED");
+  const reference=r.invoice_number||r.invoice_id;
+  const {layout,fields,version}=bookingEdition(def,{booking_reference:reference,created_at:r.issue_date||r.created_at,
+    status:r.status,total:r.total,currency:r.currency,payload:r.payload},{preview:true});
+  const file=await renderDocumentPdf({title:layout.title,number:reference,version,date:r.issue_date,
+    layout,classification:"Finance · Preview only · C02",sections:[...fields,
+      {label:"Subtotal",text:r.subtotal},{label:"Tax",text:r.tax_total},{label:"Balance due",text:r.balance_due}]});
+  return {id:r.id,fileName:"preview-"+file.fileName,base64:file.base64};
+}
 export async function saveFinanceInvoiceCore(input = {}) {
   const session = await requireFinanceAccess();
   const header = input.header || input.invoice || input;
@@ -373,6 +395,7 @@ export async function saveFinanceInvoiceCore(input = {}) {
     buyer: { id: clean(header.partnerId || "", 200), name: clean(header.customerName || "", 200) },
     pdf_url: clean(pdf.fileUrl || header.pdfUrl || "", 3000) || null,
     payload: {
+      documentLanguage:documentLanguage(header.documentLanguage),
       invoiceType: clean(header.invoiceType || "CUSTOMER", 30).toUpperCase(),
       companyCode: clean(header.companyCode || "SKANDI", 40),
       costCenterId: clean(line.costCenterId || header.costCenterId || "", 100),

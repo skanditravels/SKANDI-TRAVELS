@@ -95,8 +95,10 @@ function wrap(doc,runs,width,size,printable){
 function drawLine(doc,line,x,y,size,color){
   let pos=x;
   for(const item of line){
+    // These runs are already wrapped. PDFKit does not compute the width or
+    // word count with lineBreak:false. Links, underlines and strikes need both.
     doc.font(font(item.style)).fontSize(size).fillColor(item.style.link?"#145b8b":color)
-      .text(item.text,pos,y,{lineBreak:false,underline:!!item.style.underline,strike:!!item.style.strike,
+      .text(item.text,pos,y,{lineBreak:false,textWidth:item.width,wordCount:1,underline:!!item.style.underline,strike:!!item.style.strike,
         ...(item.style.link?{link:item.style.link}:{})});
     pos+=item.width;
   }

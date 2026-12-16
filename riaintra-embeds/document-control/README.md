@@ -1,5 +1,9 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Assignments can select a published language for staff documents. Booking assignments use the stored checkout language. Each instance pins the selected fields, labels and heading for review and issuance. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Staff forms
 
 The drawer uses the shared form sheet for creator forms, reports and agreements. It reads the pinned layout, including group names and answer sizes, and preserves locking and the existing action messages. The drawer expands for a form and the grid stacks on small screens. Signed and issued copies have no editable PDF controls.

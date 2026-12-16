@@ -261,5 +261,5 @@ export function renderAtbTicket({
     BARCODE_CAPTION: esc(data.barcodeCaption),
     PDF417_URL: pdf417Url(data.barcodePayload)
   };
-  return fill(TEMPLATE, values);
+  return fill(TEMPLATE, values).replace("</head>", '<style>body:before{content:"";position:fixed;z-index:2;top:0;left:0;right:0;border-top:2mm solid #022e64;print-color-adjust:exact}</style></head>');
 }

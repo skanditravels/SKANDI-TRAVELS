@@ -1,5 +1,9 @@
 # Document Filler
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+The authorized member projection uses the assigned language, document layout and translated labels. Staff-only answer fields remain excluded. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Member form layout
 
 The creator, staff drawer and member view share skandi-form-sheet.js and skandi-form-sheet.css. Only the group labels and widths of permitted fields reach the member, with the form heading and instructions. A new signature offer covers the saved heading. Legacy layouts remain supported. A failed access check clears the sheet and answers.

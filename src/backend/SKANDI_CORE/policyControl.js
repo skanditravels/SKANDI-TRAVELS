@@ -1,3 +1,4 @@
+import { policyEdition, policyLabel, letterhead } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/policyControl.js
 // V12 canonical Policy Control + internal legal read model.
 
@@ -8,7 +9,7 @@ import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 
 const POLICY="legal_policies", REVISIONS="legal_policy_revisions";
 // Registry reads are intentionally lightweight. Full sections/content are fetched on document selection.
-const POLICY_REGISTRY_COLUMNS="policy_id,document_id,title,slug,scope,brand,public_type,status,category,summary,effective_date,review_mode,review_interval_months,review_date,owner,approved_by_sk_id,approved_by_name,version,pdf_file_url,pdf_file_name,pdf_status,pdf_error,source_pdf_name,acknowledgement_required,featured,active,sort_order,published_at,updated_at";
+const POLICY_REGISTRY_COLUMNS="edition_index:sections->0->editions->index,policy_id,document_id,title,slug,scope,brand,public_type,status,category,summary,effective_date,review_mode,review_interval_months,review_date,owner,approved_by_sk_id,approved_by_name,version,pdf_file_url,pdf_file_name,pdf_status,pdf_error,source_pdf_name,acknowledgement_required,featured,active,sort_order,published_at,updated_at";
 const REVISION_HISTORY_COLUMNS="revision_id,policy_id,action,version_from,version_to,change_summary,created_by_sk_id,created_by_name,created_at";
 const STATUSES=new Set(["Draft","In Review","Approved","Published","Archived","Superseded","Deleted"]);
 const SCOPES=new Set(["external","internal"]);
@@ -39,15 +40,47 @@ function map(r={}){return{_id:r.policy_id,policyId:r.policy_id,documentId:r.docu
 function reviewSummary(rows=[]){const now=Date.now(),soon=now+31*86400000;let overdue=0,dueSoon=0;for(const r of rows){const t=Date.parse(r.review_date||"");if(Number.isFinite(t)){if(t<now)overdue++;else if(t<=soon)dueSoon++}}return{overdue,dueSoon}}
 async function listRows(filters={}){let q={select:POLICY_REGISTRY_COLUMNS,deleted_at:"is.null",order:"sort_order.asc,title.asc",limit:500};if(filters.scope&&filters.scope!=="all")q.scope=`eq.${filters.scope}`;if(filters.status&&filters.status!=="all")q.status=`eq.${filters.status}`;let rows=await restRequest({table:POLICY,query:q});const s=lower(filters.search);if(s)rows=rows.filter(r=>[r.title,r.document_id,r.slug,r.brand,r.category,r.summary].join(" ").toLowerCase().includes(s));return rows}
 async function revision(action,before,after,who,summary="",details={}){await restRequest({table:REVISIONS,method:"POST",body:{revision_id:uid("REV"),policy_id:after?.policy_id||before?.policy_id,action,version_from:before?.version||null,version_to:after?.version||null,change_summary:clean(summary,2000),changed_fields:details,previous_snapshot:before||{},snapshot:after||{},created_by_sk_id:who.skId||null,created_by_name:who.name||null},prefer:"return=minimal"})}
-function toDb(input={},who,existing=null){const p=input.policy||input;const ss=sections(p.sections),built=doc(sanitizeHtml(p.introductionHtml),ss),status=STATUSES.has(p.status)?p.status:(existing?.status||"Draft"),scope=SCOPES.has(p.scope)?p.scope:"external",brand=BRANDS.has(p.brand)?p.brand:"SKANDI TRAVELS";const id=clean(p._id||p.policyId||existing?.policy_id,100)||uid("POL");const documentId=clean(p.documentId||existing?.document_id,120);const title=clean(p.title,300);if(!documentId||!title)throw new Error("POLICY_REQUIRED_FIELDS");return{policy_id:id,document_id:documentId,title,slug:slug(p.slug||title),scope,brand,public_type:clean(p.publicType||"custom",60)||null,status,category:clean(p.category||"Legal",120),summary:clean(p.summary,8000),introduction_html:sanitizeHtml(p.introductionHtml),sections:ss,toc:built.toc,body_html:built.bodyHtml,body_plain_text:built.bodyPlainText,effective_date:clean(p.effectiveDate,10)||null,review_mode:REVIEW.has(p.reviewMode)?p.reviewMode:"none",review_interval_months:p.reviewMode==="months"?Math.max(1,Math.min(120,Number(p.reviewIntervalMonths)||12)):null,review_date:clean(p.reviewDate,10)||null,owner:clean(p.owner||"Legal / Compliance",180),approved_by_sk_id:clean(p.approvedBySkId||who.skId,40)||null,approved_by_name:clean(p.approvedByName||who.name,180)||null,version:clean(p.version||existing?.version||"1.0",30),content_hash:hash({title,ss,built}),pdf_status:existing?.pdf_status||"pending",pdf_file_url:existing?.pdf_file_url||null,pdf_file_name:existing?.pdf_file_name||null,pdf_generated_at:existing?.pdf_generated_at||null,pdf_error:existing?.pdf_error||null,source_pdf_name:clean(p.sourcePdfName||existing?.source_pdf_name,240)||null,acknowledgement_required:p.acknowledgementRequired===true,featured:p.featured===true,active:p.active===true,sort_order:Math.max(0,Number(p.sortOrder)||999),updated_at:new Date().toISOString(),updated_by_sk_id:who.skId||null,updated_by_name:who.name||null}}
-async function withPdf(row) {
-  return {...map(row),pdfUrl:await policyFileUrl(row)};
+function attachEditions(ss,p,existing){
+  const old=existing?.sections?.[0]?.editions;
+  if(!p.editions&&!old)return ss;
+  if(!ss.length||!p.editions)throw new Error("POLICY_RELOAD_EDITIONS");
+  const {language="en",translations={},letterhead:head}=p.editions;
+  const valid=["en","sv","no","da","fi"],root={language,translations:{},index:{},
+    letterhead:letterhead({...head,brand:p.brand==="ALTEA"?"ALTEA":"TRAVELS"},true)};
+  if(!valid.includes(language)||JSON.stringify(translations).length>750000)throw new Error("POLICY_LANGUAGE_INVALID");
+  for(const [key,t] of Object.entries(translations)){
+    if(!valid.includes(key)||key===language||!t?.title?.trim())throw new Error("POLICY_LANGUAGE_INVALID");
+    const local=sections(t.sections);
+    const source=flatten(ss),target=flatten(local);
+    if(!target.length||target.length!==source.length||target.some((s,i)=>s.id!==source[i].id||s.number!==source[i].number||
+      s.title==="Untitled Section"||plain(source[i].bodyHtml)&&!plain(s.bodyHtml))||
+      p.summary&&!t.summary?.trim()||plain(p.introductionHtml)&&!plain(t.introductionHtml))throw new Error("POLICY_TRANSLATION_INCOMPLETE");
+    const title=clean(t.title,300),summary=clean(t.summary,8000);
+    root.translations[key]={title,summary,introductionHtml:sanitizeHtml(t.introductionHtml),sections:local};
+    root.index[key]={title,summary:summary.slice(0,3000)};
+  }
+  ss[0].editions=root;
+  return ss;
+}
+function toDb(input={},who,existing=null){const p=input.policy||input;const ss=attachEditions(sections(p.sections),p,existing),built=doc(sanitizeHtml(p.introductionHtml),ss),status=STATUSES.has(p.status)?p.status:(existing?.status||"Draft"),scope=SCOPES.has(p.scope)?p.scope:"external",brand=BRANDS.has(p.brand)?p.brand:"SKANDI TRAVELS";const id=clean(p._id||p.policyId||existing?.policy_id,100)||uid("POL");const documentId=clean(p.documentId||existing?.document_id,120);const title=clean(p.title,300);if(!documentId||!title)throw new Error("POLICY_REQUIRED_FIELDS");return{policy_id:id,document_id:documentId,title,slug:slug(p.slug||title),scope,brand,public_type:clean(p.publicType||"custom",60)||null,status,category:clean(p.category||"Legal",120),summary:clean(p.summary,8000),introduction_html:sanitizeHtml(p.introductionHtml),sections:ss,toc:built.toc,body_html:built.bodyHtml,body_plain_text:built.bodyPlainText,effective_date:clean(p.effectiveDate,10)||null,review_mode:REVIEW.has(p.reviewMode)?p.reviewMode:"none",review_interval_months:p.reviewMode==="months"?Math.max(1,Math.min(120,Number(p.reviewIntervalMonths)||12)):null,review_date:clean(p.reviewDate,10)||null,owner:clean(p.owner||"Legal / Compliance",180),approved_by_sk_id:clean(p.approvedBySkId||who.skId,40)||null,approved_by_name:clean(p.approvedByName||who.name,180)||null,version:clean(p.version||existing?.version||"1.0",30),content_hash:hash({title,ss,built}),pdf_status:existing?.pdf_status||"pending",pdf_file_url:existing?.pdf_file_url||null,pdf_file_name:existing?.pdf_file_name||null,pdf_generated_at:existing?.pdf_generated_at||null,pdf_error:existing?.pdf_error||null,source_pdf_name:clean(p.sourcePdfName||existing?.source_pdf_name,240)||null,acknowledgement_required:p.acknowledgementRequired===true,featured:p.featured===true,active:p.active===true,sort_order:Math.max(0,Number(p.sortOrder)||999),updated_at:new Date().toISOString(),updated_by_sk_id:who.skId||null,updated_by_name:who.name||null}}
+async function withPdf(row,reader=false,requested) {
+  const selected=policyEdition(row,requested),policy=map(selected);
+  if(!reader)policy.editions=row.sections?.[0]?.editions||{language:"en",translations:{}};
+  policy.language=selected.language;
+  policy.languages=selected.languages;
+  policy.letterhead=selected.letterhead;
+  if(reader){
+    try{policy.currentPdf=await renderPolicyPdf(selected);}
+    catch(_){policy.downloadError=true;}
+  }
+  policy.pdfUrl=await policyFileUrl(row);
+  return policy;
 }
 function policyVersion(before,expected) {
   if (!before || before.deleted_at || !expected || before.updated_at!==expected) throw new Error("POLICY_CHANGED_RELOAD");
   return {policy_id:"eq."+before.policy_id,updated_at:"eq."+before.updated_at,deleted_at:"is.null"};
 }
-export async function getPolicyControlBootstrapCore(){const s=await staff(true),rows=await listRows();return{ok:true,profile:actor(s),policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
+export async function getPolicyControlBootstrapCore(){const s=await staff(true),rows=await listRows();return{ok:true,editions:true,profile:actor(s),policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
 export async function listPolicyDocumentsCore(filters={}){await staff(true);const rows=await listRows(filters);return{ok:true,policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
 export async function getPolicyDocumentCore(input={}){await staff(true);const id=clean(input._id||input.policyId,100);const row=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));if(!row)throw new Error("POLICY_NOT_FOUND");const revisions=await restRequest({table:REVISIONS,query:{select:REVISION_HISTORY_COLUMNS,policy_id:`eq.${id}`,order:"created_at.desc",limit:100}});return{ok:true,policy:await withPdf(row),revisions}}
 export async function savePolicyDocumentCore(input={}){const s=await staff(true),who=actor(s),p=input.policy||input,id=clean(p._id||p.policyId,100);let before=id?first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}})):null;const body=toDb(input,who,before);let rows;
@@ -79,7 +112,7 @@ export async function previewPolicyPdfCore(input={}){
   if(!policy.title)throw Error("POLICY_REQUIRED_FIELDS");
   if(!policy.documentId)policy.documentId="DRAFT";
   if(!policy.version)policy.version="1.0";
-  return renderPolicyPdf(toDb({policy},actor(session)),true);
+  return renderPolicyPdf(policyEdition(toDb({policy},actor(session)),input.language),true);
 }
 export async function regeneratePolicyPdfCore(input={}) {
   const who=actor(await staff(true));
@@ -88,7 +121,7 @@ export async function regeneratePolicyPdfCore(input={}) {
   const before=first(await restRequest({table:POLICY,query:{select:"*",policy_id:"eq."+id,deleted_at:"is.null",limit:1}}));
   const query=policyVersion(before,input.expectedUpdatedAt);
   if (before.policy_id!==id || !["Draft","In Review","Approved","Published"].includes(before.status)) throw new Error("POLICY_NOT_FOUND");
-  const file=await generatePolicyFile(before);
+  const file=await generatePolicyFile(policyEdition(before));
   const now=new Date().toISOString();
   const patch={pdf_status:"ready",pdf_file_url:file.url,pdf_file_name:file.fileName,pdf_generated_at:now,
     pdf_error:null,updated_at:now,updated_by_sk_id:who.skId,updated_by_name:who.name};
@@ -103,5 +136,5 @@ export async function regeneratePolicyPdfCore(input={}) {
   return {ok:true,policy,message:policy.pdfUrl?"PDF generated and verified.":"PDF verified. Reopen the policy for a new download link."};
 }
 export async function parsePolicyPdfTextCore(input={}){await staff(true);const raw=clean(input.text,100000),fileName=clean(input.fileName,240);if(!raw)throw new Error("POLICY_PDF_TEXT_REQUIRED");const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);const title=lines[0]||"Imported Policy";const sec=[];let cur=null;for(const line of lines.slice(1)){const heading=/^(?:\d+(?:\.\d+)*[.)]?\s+)?([A-Z][A-Z0-9 /&()'-]{4,}|.{1,90}:)$/.test(line)&&line.length<120;if(heading){cur={id:uid("SEC"),title:line.replace(/^\d+(?:\.\d+)*[.)]?\s*/,"").replace(/:$/,""),bodyHtml:"",children:[]};sec.push(cur)}else{if(!cur){cur={id:uid("SEC"),title:"Policy Content",bodyHtml:"",children:[]};sec.push(cur)}cur.bodyHtml+=`<p>${line.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}</p>`}}return{ok:true,prefill:{title,documentId:"",slug:slug(title),summary:"",sections:sec.length?sec:[{id:uid("SEC"),title:"Policy Content",bodyHtml:`<p>${plain(raw)}</p>`,children:[]}],sourcePdfName:fileName},message:"PDF text extracted into an editable draft. Verify structure and content before publishing."}}
-export async function getInternalLegalHubCore(){await staff(false);const rows=await restRequest({table:POLICY,query:{select:"*",scope:"eq.internal",status:"eq.Published",active:"eq.true",deleted_at:"is.null",order:"sort_order.asc,title.asc",limit:500}});return{ok:true,policies:rows.map(map)}}
-export async function getInternalLegalDocumentCore(input={}){await staff(false);const key=clean(input.slug,140);const row=first(await restRequest({table:POLICY,query:{select:"*",scope:"eq.internal",status:"eq.Published",active:"eq.true",deleted_at:"is.null",slug:`eq.${key}`,limit:1}}));return row?.scope==="internal"&&row.active===true&&row.status==="Published"&&!row.deleted_at?{ok:true,document:await withPdf(row)}:{ok:false,message:"Internal policy unavailable."}}
+export async function getInternalLegalHubCore(input={}){await staff(false);const rows=await restRequest({table:POLICY,query:{select:POLICY_REGISTRY_COLUMNS,scope:"eq.internal",status:"eq.Published",active:"eq.true",deleted_at:"is.null",order:"sort_order.asc,title.asc",limit:500}});return{ok:true,policies:rows.map(r=>map(policyLabel(r,input.language)))}}
+export async function getInternalLegalDocumentCore(input={}){await staff(false);const key=clean(input.slug,140);const row=first(await restRequest({table:POLICY,query:{select:"*",scope:"eq.internal",status:"eq.Published",active:"eq.true",deleted_at:"is.null",slug:`eq.${key}`,limit:1}}));return row?.scope==="internal"&&row.active===true&&row.status==="Published"&&!row.deleted_at?{ok:true,document:await withPdf(row,true,input.language)}:{ok:false,message:"Internal policy unavailable."}}

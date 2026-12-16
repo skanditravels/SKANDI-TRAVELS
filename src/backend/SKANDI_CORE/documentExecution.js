@@ -46,10 +46,13 @@ export function signatureOffer(doc,visible) {
   const e=doc.live_payload?.execution;
   if (!pending(doc) || doc.status!=="WAITING_FOR_SIGNATURE" || !doc.requires_signature ||
       !e?.signature || e.revision!==doc.version || e.signed || !doc.booking_id) return null;
+  const p=doc.live_payload;
   const answers=customerCopy(doc);
   if (!answers.length || answers.length!==visible.size || answers.some(a=>!visible.has(a.key))) return null;
   return {consent,digest:digest({id:doc.id,number:doc.document_number,version:doc.version,
     title:doc.live_payload.definitionName,formVersion:doc.live_payload.form.version,
+    ...(p.form.schema.layout?.language?{language:p.form.schema.layout.language,style:p.form.schema.layout.style,
+      letterhead:p.form.schema.layout.letterhead}:{}),
     instructions:doc.live_payload.form.schema.layout?.sections,header:doc.live_payload.form.schema.layout?.header,answers,consent})};
 }
 

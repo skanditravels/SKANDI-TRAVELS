@@ -1,3 +1,4 @@
+import { preferredDocumentLanguage } from "public/documentLanguage";
 // /src/pages/Booking.e8twe.js
 // SKANDI V12 — single HTML booking journey using the existing canonical booking API.
 // The complete offer-to-confirmation journey is mounted inside the Home embed.
@@ -190,7 +191,7 @@ async function selectOffer(msg){
     persistCart('',started.cartToken);
     session.setItem('SKANDI_BOOKING_GUEST_OFFER',id);
   }
-  const result=await bounded(createBookingCartFromOffer({offer:item,search:searchContext.search,cartToken}),80000);
+  const result=await bounded(createBookingCartFromOffer({documentLanguage:preferredDocumentLanguage(),offer:item,search:searchContext.search,cartToken}),80000);
   if(!result?.cartId)throw new Error('A booking could not be created. Verify My Booking before selecting another offer.');
   persistCart(result.cartId,result.cartToken||'');selectedSearchItem=item;
   if(!result.cartToken)session.removeItem('SKANDI_BOOKING_GUEST_OFFER');

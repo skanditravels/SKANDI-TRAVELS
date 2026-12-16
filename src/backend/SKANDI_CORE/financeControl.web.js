@@ -4,7 +4,7 @@
 
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
-  getFinanceControlBootstrapCore,
+  getFinanceControlBootstrapCore, getFinanceInvoicePreviewCore,
   saveFinanceExpenseReportCore,
   saveFinanceInvoiceCore,
   saveFinanceRecordCore,
@@ -29,4 +29,8 @@ export const saveFinancePurchaseRequest = webMethod(Permissions.SiteMember, asyn
 );
 export const getFinanceControlDiagnostics = webMethod(Permissions.SiteMember, async () =>
   getFinanceControlDiagnosticsCore()
+);
+
+export const getFinanceInvoicePreview = webMethod(Permissions.SiteMember, async (input = {}) =>
+  getFinanceInvoicePreviewCore(input)
 );

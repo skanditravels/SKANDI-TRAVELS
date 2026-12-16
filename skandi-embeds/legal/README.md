@@ -1,5 +1,9 @@
 # Legal
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+The public controller passes the saved site language to the shared policy reader and handles edition changes. The publication scope check remains on the server. See [release notes](../../docs/releases/document-creator.md).
+
 > Current document: `skandi-embeds/legal/README.md`. Original reference: `HTML_REF/skandi/Legal.md`.
 
 

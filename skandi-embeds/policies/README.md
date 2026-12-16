@@ -1,5 +1,9 @@
 # Policies
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Readers can select a published language. The download comes from the same approved source in the shared current layout, including policies with no stored PDF. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Controlled policy letterhead
 
 Public policies use the shared corporate letterhead, navy band, plain routing panel and footer, retaining public document navigation, signed PDF access and acknowledgement behavior. The public viewer continues to receive only external published policies. See [release notes](../../docs/releases/document-creator.md).

@@ -1,3 +1,4 @@
+import { letterhead, translateDesign } from "backend/SKANDI_CORE/documentEditions";
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
 import { randomUUID } from "crypto";
@@ -28,6 +29,36 @@ function scope(v){
     !(v.includes("ALL")&&v.length>1),"DOCUNET_SCOPE_REQUIRED");
   return [...new Set(v)];
 }
+function editionSettings(d,sections,fields,strict){
+  const languages=["en","sv","no","da","fi"],language=d.language||"en",translations={};
+  const sheet=["FORM","REPORT","AGREEMENT","BLANK"].includes(d.kind);
+  const style=d.style||(sheet?"form":"sections");
+  requireThat(languages.includes(language)&&["form","sections","letter","record"].includes(style),"DOCUMENT_LANGUAGE_UNAVAILABLE");
+  const head=letterhead(d.issuerDetails,strict);
+  if(strict&&style==="record")requireThat(!d.booking&&!["CONFIRMATION","INVOICE"].includes(d.kind)&&head.issuer,"DOCUMENT_ISSUER_INVALID");
+  for(const [code,t] of Object.entries(d.translations||{})){
+    requireThat(code!==language&&languages.includes(code)&&t&&Array.isArray(t.sections)&&t.sections.length<=150,"DOCUMENT_LANGUAGE_UNAVAILABLE");
+    const header={},labels={};
+    if(sheet||style==="form")for(const [key,max] of [["instructions",600],["completedBy",100],["returnTo",160]])
+      header[key]=text(t.header?.[key],max,strict&&!!d[key]);
+    for(const f of fields){
+      const v=t.fields?.[f.key]||{},choice=f.type==="choice";
+      requireThat(!choice||Array.isArray(v.options||[])&&(v.options||[]).length<=40);
+      const options=choice?(v.options||[]).map(o=>text(o,100,strict)):[];
+      if(strict&&choice)requireThat(options.length===f.options.length,"DOCUMENT_TRANSLATION_INCOMPLETE");
+      labels[f.key]={label:text(v.label,120,strict),group:text(v.group,100,strict&&!!f.group),options};
+    }
+    if(strict)requireThat(sections.length===t.sections.length,"DOCUMENT_TRANSLATION_INCOMPLETE");
+    translations[code]={title:text(t.title,200,strict),header,fields:labels,
+      sections:t.sections.map((s,i)=>{
+        const original=sections[i]||{},rich=s.bodyHtml===undefined?null:normalizeRichHtml(text(s.bodyHtml,200000));
+        return {title:text(s.title,200,strict&&original.format!=="paragraph"),body:text(rich===null?s.body:richPlainText(rich),60000,strict),
+          ...(rich===null?{}:{bodyHtml:rich}),...blockFormat(original),...(original.depth!==undefined?{depth:original.depth}:{})};
+      })};
+  }
+  return {issuerDetails:head,style,language,translations};
+}
+function blockFormat(s){return ["heading","paragraph","break"].includes(s.format)?{format:s.format}:{};}
 function normalize(data,strict=false){
   const d=data||{},kind=d.kind;
   requireThat(kinds.includes(kind)&&JSON.stringify(d).length<350000);
@@ -40,12 +71,12 @@ function normalize(data,strict=false){
   const sections=d.sections||[],fields=d.fields||[];
   requireThat(Array.isArray(sections)&&sections.length<=150&&Array.isArray(fields)&&fields.length<=60);
   // This header is printed on both copies. Staff-only notes belong in private fields.
-  const header=["FORM","REPORT","AGREEMENT","BLANK"].includes(kind)?{
+  const header=d.style==="form"||["FORM","REPORT","AGREEMENT","BLANK"].includes(kind)?{
     completedBy:text(d.completedBy,100),instructions:text(d.instructions,600),
     returnTo:text(d.returnTo,160),confidential:d.confidential===true
   }:{};
   const hierarchy=["MANUAL","HANDBOOK","SOP"].includes(kind);
-  const branded=hierarchy||kind==="AGREEMENT";
+  const branded=hierarchy||kind==="AGREEMENT"||d.brand!==undefined;
   let priorDepth=0;
   const cleanSections=sections.map((s,i)=>{
     const depth=s.depth??0;
@@ -53,7 +84,7 @@ function normalize(data,strict=false){
     priorDepth=depth;
     const rich=s.bodyHtml!==undefined?normalizeRichHtml(text(s.bodyHtml,200000)):null;
     const body=text(rich===null?s.body:richPlainText(rich),60000,strict);
-    return {title:text(s.title,200,strict),body,...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
+    return {title:text(s.title,200,strict&&s.format!=="paragraph"),...blockFormat(s),body,...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
   });
   const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
   requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
@@ -73,19 +104,20 @@ function normalize(data,strict=false){
       options:(f.options||[]).map(v=>text(v,100))};
   });
   requireThat(!manual || kind==="BLANK" || !fields.length);
+  const editions=editionSettings(d,cleanSections,cleanFields,strict);
   const signature=d.signature===true,approval=d.approval===true;
   if(strict){
     requireThat(manual&&kind!=="BLANK"?sections.length:fields.length,"CREATOR_EMPTY");
     if(booking)requireThat(cleanFields.some(f=>f.audience==="customer"||f.source),"CREATOR_RECIPIENT");
     if(signature)requireThat(booking&&cleanFields.some(f=>f.audience==="customer")&&!cleanFields.some(f=>f.source),"DOCUMENT_SIGNER_REQUIRED");
     if(["CONFIRMATION","INVOICE"].includes(kind))requireThat(cleanFields.some(f=>f.source==="reference"),"CREATOR_RECIPIENT");
-    if(fields.length)buildForm(cleanFields,{customer_instance_access:booking?"SECURE_MEMBER_OR_ACCESS_CODE":"NONE"},[]);
+    if(fields.length)for(const language of [editions.language,...Object.keys(editions.translations)])buildForm(translateDesign({...editions,fields:cleanFields},language).fields,{customer_instance_access:booking?"SECURE_MEMBER_OR_ACCESS_CODE":"NONE"},[]);
   }
   const dnet=manual?{services:scope(d.services),markets:scope(d.markets),audiences:scope(d.audiences),
     effectiveDate:text(d.effectiveDate,10),requiresAcknowledgement:d.requiresAcknowledgement===true,
     revision:text(d.revision,40,strict)}:{};
   if(manual&&strict)requireThat(/^\d{1,6}\.\d{1,6}$/.test(dnet.revision),"CREATOR_VERSION");
-  return {kind,title,code,booking,signature,approval,...header,...letterhead,...(hierarchy?{toc:d.toc===true}:{}),sections:cleanSections,fields:cleanFields,
+  return {kind,title,code,booking,signature,approval,...header,...editions,...letterhead,...(hierarchy?{toc:d.toc===true}:{}),sections:cleanSections,fields:cleanFields,
     owner:text(d.owner,100,strict),category:text(d.category,100,strict),...dnet};
 }
 function access(d,caps){
@@ -133,23 +165,32 @@ async function target(d,prior){
   return {newCode:false,expectedTemplateVersion:def.template_version,expectedUpdatedAt:def.updated_at};
 }
 function layout(d,id){
-  return {creator:id,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
-    ...(d.brand?{letterhead:{brand:d.brand,footerStyle:d.footerStyle,contact:d.contact,footerText:d.footerText,recipient:d.recipient,reference:d.reference,classification:d.classification,owner:d.owner,confidential:d.confidential===true}}:{}),
+  return {creator:id,language:d.language,translations:d.translations,style:d.style,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
+    letterhead:{...d.issuerDetails,registeredContact:d.issuerDetails?.contact,brand:d.brand||"travels",footerStyle:d.footerStyle||"standard",contact:d.contact||d.issuerDetails?.contact,
+      footerText:d.footerText,recipient:d.recipient,reference:d.reference,classification:d.classification,owner:d.owner,
+      confidential:d.confidential===true||d.style==="record"},
     ...(d.toc===true?{toc:true}:{}),
     ...(d.completedBy!==undefined?{header:{completedBy:d.completedBy,instructions:d.instructions,returnTo:d.returnTo,confidential:d.confidential}}:{}),
     grid:Object.fromEntries(d.fields.map(f=>[f.key,{group:f.group,width:f.width,box:f.box}]))};
 }
-function pdf(d,id,preview=false,customerCopy=false){
+function pdfInput(d,id,preview=false,customerCopy=false){
   const isManual=publications.includes(d.kind);
   const member=d.booking&&customerCopy;
   const fields=d.fields.filter(f=>!member||f.audience==="customer"||f.source);
   const sections=fields.map(f=>({key:f.key,label:f.label+(f.required?" *":""),
     text:f.type==="choice"&&["CONFIRMATION","INVOICE"].includes(d.kind)?f.options.join(" / "):"",
     entry:{type:f.type,source:f.source,options:f.options,maxLength:f.maxLength,required:f.required}}));
-  return renderDocumentPdf({title:d.title,number:d.code,version:isManual?d.revision:"",date:d.effectiveDate,
+  return {title:d.title,number:d.code,version:isManual?d.revision:"",date:d.effectiveDate,
     classification:(preview?"Preview · ":"")+(member?"Member copy":d.kind.replace("BLANK","Blank form")),
     metadata:isManual?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],
-      ["Applies to",d.audiences.join(", ")]]:[],layout:layout(d,id),sections});
+      ["Applies to",d.audiences.join(", ")]]:[],layout:layout(d,id),sections};
+}
+function pdf(d,id,preview=false,member=false,language){
+  const args=lang=>pdfInput(translateDesign(d,lang),id,preview,member);
+  // DocuNet stores one verified binary per revision. Keep every language in
+  // that binary so every recipient reviews the exact same version and hash.
+  const editions=preview?[]:Object.keys(d.translations||{}).map(args);
+  return renderDocumentPdf({...args(language),editions});
 }
 async function stage(d,id,previous){
   const file=await pdf(d,id),requestId="creator-"+randomUUID();
@@ -186,7 +227,7 @@ async function publishManual(receipt){
 async function publishTemplate(row,d){
   const target=row.payload.target;
   requireThat(target,"CREATOR_CODE");
-  await pdf(d,row.id,true); // Check all layout text with the actual renderer before activation.
+  for(const lang of [d.language,...Object.keys(d.translations)])await pdf(d,row.id,true,false,lang); // Check all layout text with the actual renderer before activation.
   const mappings=await activeMappings(d.code);
   requireThat(!mappings.some(m=>m.required),"CREATOR_MAPPING_REQUIRED");
   const r=await publishCreatorDefinitionCore({...target,code:d.code,title:d.title,category:d.category,owner:d.owner,
@@ -205,7 +246,7 @@ export async function documentCreatorCore({action,input={}}={}){
     access(draft,caps);
     if(input.id){const saved=await read(input.id,skId,caps);requireThat(saved.status==="DRAFT"&&saved.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");}
     requireThat(draft.sections.length||draft.fields.length,"CREATOR_EMPTY");
-    return {file:await pdf({...draft,code:draft.code||"DRAFT",revision:draft.revision||"1.0"},"preview",true,input.customerCopy===true)};
+    return {file:await pdf({...draft,code:draft.code||"DRAFT",revision:draft.revision||"1.0"},"preview",true,input.customerCopy===true,input.language)};
   }
   if(action==="LIST"){
     // A missing category or draft listing must not hide the authorized workspace.
@@ -216,7 +257,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,formHeadings:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -241,7 +282,7 @@ export async function documentCreatorCore({action,input={}}={}){
   if(action==="OPEN")return {row:detail(row)};
   requireThat(row.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");
   const d=normalize(row.payload.design,true),manual=publications.includes(d.kind);
-  if(action==="PDF")return {file:await pdf(d,row.id,true,input.customerCopy===true)};
+  if(action==="PDF")return {file:await pdf(d,row.id,true,input.customerCopy===true,input.language)};
   if(action==="REVISE"){
     requireThat(row.status==="PUBLISHED","DOCUMENT_CHANGED_RELOAD");
     const previous=row.payload.receipt;

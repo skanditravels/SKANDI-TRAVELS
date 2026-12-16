@@ -1,3 +1,4 @@
+import { policyEdition } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/uniform.js
 // SKANDI Uniform Domain — canonical business core.
 // B-011.28 — employee Uniform Center + Apparel-ERP Uniform Control convergence.
@@ -7,7 +8,7 @@
 // Existing Uniform tables and JSON payloads are preserved; no third data model is created.
 
 import { randomUUID, createHash } from "crypto";
-import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
+import { renderDocumentPdf, policyBlocks, renderPolicyPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import {
   getStaffPortalSessionCore,
@@ -463,7 +464,23 @@ async function writeAudit(session, eventType, input = {}) {
   }, "return=minimal");
 }
 
-async function latestPolicy(admin=false) {
+// An administrator explicitly links a published internal policy by the exact
+// document ID and version. Never match by text or replace an acknowledgement.
+async function uniformSource(id,version,language){
+  if(!/^[A-Za-z0-9_-]{1,120}$/.test(id)||!/^\d+(?:\.\d+)*$/.test(version))throw new Error("UNIFORM_POLICY_REFERENCE_INVALID");
+  const rows=await select("legal_policies",{select:"*",document_id:qeq(id),version:qeq(version),
+    active:"eq.true",status:"eq.Published",scope:"eq.internal",deleted_at:"is.null",limit:2});
+  const row=rows[0];
+  if(rows.length!==1||row.document_id!==id||row.version!==version||row.deleted_at||!row.active||
+    row.scope!=="internal"||row.status!=="Published"||!row.content_hash)throw new Error("UNIFORM_POLICY_SOURCE_UNAVAILABLE");
+  const selected=policyEdition(row,language);
+  const body=policyBlocks(selected).map(s=>[s.label,s.text].filter(Boolean).join("\n")).join("\n\n");
+  if(body.length>50000)throw new Error("UNIFORM_POLICY_TOO_LONG");
+  const fingerprint=createHash("sha256").update(JSON.stringify([id,version,row.policy_id,row.content_hash,
+    row.title,row.summary,row.introduction_html,row.effective_date,row.sections])).digest("hex");
+  return {selected,body,fingerprint};
+}
+async function latestPolicy(admin=false,language="") {
   const rows = await select(TABLE.policies, {
     select: "*", ...(admin ? {} : { active:"eq.true",or:"(effective_date.is.null,effective_date.lte."+now().slice(0,10)+")" }),
     order: "updated_at.desc,id.asc", limit: "1"
@@ -472,6 +489,12 @@ async function latestPolicy(admin=false) {
   if (admin) return p;
   if (!p || !p.active || !p.body || !p.policyVersion || !p.updatedAt || p.effectiveDate>now().slice(0,10)) return null;
   const {payload,...visible}=p;
+  if(payload?.controlledHash){
+    const source=await uniformSource(p.documentId,p.policyVersion,language);
+    if(source.fingerprint!==payload.controlledHash)throw new Error("UNIFORM_POLICY_CHANGED");
+    return {...visible,body:source.body,title:source.selected.title,language:source.selected.language,
+      controlledHash:source.fingerprint,pdfUrl:""};
+  }
   return visible;
 }
 
@@ -920,7 +943,8 @@ export async function saveUniformPolicyCore(input = {}) {
   const policy = record(input.policy || input);
   const key = upper(policy.policyKey || policy.policy_key || "SKANDI_UNIFORM_REGULATIONS", 120) || "SKANDI_UNIFORM_REGULATIONS";
   const existing = (await select(TABLE.policies, { select: "*", policy_key: qeq(key), order: "created_at.desc", limit: "1" }))[0];
-  const bodyText = text(policy.body, 50000);
+  const linked=policy.useCreator===true?await uniformSource(text(policy.documentId,120),text(policy.policyVersion,80)):null;
+  const bodyText = linked?.body||text(policy.body, 50000);
   if (!bodyText) throw new SkandiError("UNIFORM_POLICY_BODY_REQUIRED", "Uniform Regulations text is required.", { publicMessage: "Uniform Regulations text is required." });
   const body = {
     policy_key: key,
@@ -934,11 +958,17 @@ export async function saveUniformPolicyCore(input = {}) {
     payload: mergePayload(existing?.payload, policy.payload, policy),
     updated_at: now()
   };
+  if(linked){
+    body.title=linked.selected.title;
+    body.effective_date=linked.selected.effective_date||null;
+    body.pdf_url=null;
+  }
+  body.payload.controlledHash=linked?.fingerprint||null;
   if (body.pdf_url && !/^https:\/\//i.test(body.pdf_url)) throw new SkandiError("UNIFORM_POLICY_URL","Use a secure PDF link or leave it blank.");
   if (existing) {
     if (!policy.expectedUpdatedAt || existing.updated_at!==policy.expectedUpdatedAt)
       throw new SkandiError("UNIFORM_POLICY_CHANGED","Reload Uniform Regulations before saving.",{publicMessage:"The regulations changed. Reload before saving."});
-    const changed=["title","body","document_id","effective_date","pdf_url"].some(k=>(body[k]||"")!==(existing[k]||""));
+    const changed=(existing.payload?.controlledHash||null)!==body.payload.controlledHash||["title","body","document_id","effective_date","pdf_url"].some(k=>(body[k]||"")!==(existing[k]||""));
     if (changed && body.policy_version===existing.policy_version)
       throw new SkandiError("UNIFORM_POLICY_NEW_VERSION","Change the regulation version.",{publicMessage:"Use a new version when editing the regulations."});
     if (!changed && body.policy_version===existing.policy_version && existing.active===body.active) return {ok:true,policy:mapPolicy(existing)};
@@ -1116,7 +1146,7 @@ export async function archiveUniformItemCore(input = {}) {
   return { ok: true, archived: true, deleted: false, itemId: id, item: mapCatalogItem(saved || existing, assets) };
 }
 
-export async function getUniformEmployeeBootstrapCore() {
+export async function getUniformEmployeeBootstrapCore(input={}) {
   const session = await requireUniformSession();
   const profile = profileFromSession(session);
   if (!isUuid(profile.agentUserId)) throw new SkandiError("UNIFORM_STAFF_ID_REQUIRED", "Staff identity is required.", { publicMessage:"Your staff identity could not be verified. Sign in again." });
@@ -1125,7 +1155,7 @@ export async function getUniformEmployeeBootstrapCore() {
     loadCatalog({ includeInactive: false }),
     select(TABLE.categories, { select: "*", active: "eq.true", order: "sort_order.asc,title.asc", limit: "1000" }),
     listOrders({ agentUserId: profile.agentUserId, limit: 300 }),
-    latestPolicy()
+    latestPolicy(false,input.language)
   ]);
   const employeeCatalog=employeeCatalogForSession(catalog,profile,orders,session);
   return {
@@ -1245,6 +1275,7 @@ export async function submitUniformEmployeeOrderCore(input = {}) {
 }
 
 function policyFingerprint(policy) {
+  if(policy.controlledHash)return policy.controlledHash;
   return createHash("sha256").update(JSON.stringify([policy.id,policy.policyKey,policy.policyVersion,
     policy.title,policy.body,policy.effectiveDate,policy.documentId,policy.pdfUrl])).digest("hex");
 }
@@ -1260,7 +1291,7 @@ async function policyReceipt(policy,agent) {
   return matchesPolicy(row,policy,agent) ? row : null;
 }
 async function reviewedPolicy(input) {
-  const policy=await latestPolicy();
+  const policy=await latestPolicy(false,input.language);
   if (!policy || policy.id!==input.policyId || policy.policyVersion!==input.policyVersion || policy.updatedAt!==input.updatedAt)
     throw new SkandiError("UNIFORM_POLICY_CHANGED","Refresh the current regulations.",{publicMessage:"Refresh Uniform Center and read the latest regulations."});
   return policy;
@@ -1268,6 +1299,12 @@ async function reviewedPolicy(input) {
 export async function getUniformPolicyPdfCore(input={}) {
   await requireUniformSession();
   const policy=await reviewedPolicy(input);
+  if(policy.controlledHash){
+    const source=await uniformSource(policy.documentId,policy.policyVersion,policy.language);
+    if(source.fingerprint!==policy.controlledHash)throw new Error("UNIFORM_POLICY_CHANGED");
+    const file=await renderPolicyPdf(source.selected);
+    return {policyId:policy.id,updatedAt:policy.updatedAt,fileName:file.fileName,base64:file.base64};
+  }
   const file=await renderDocumentPdf({title:policy.title,number:policy.documentId||policy.policyKey,version:policy.policyVersion,
     date:policy.effectiveDate||policy.updatedAt,classification:"Uniform · Staff copy",sections:[{text:policy.body}]});
   return {policyId:policy.id,updatedAt:policy.updatedAt,fileName:file.fileName,base64:file.base64};
@@ -1281,7 +1318,7 @@ export async function acknowledgeUniformPolicyCore(input = {}) {
     const [row]=await insert(TABLE.acknowledgements,{
       policy_id:policy.id,policy_key:policy.policyKey,policy_version:policy.policyVersion,
       agent_user_id:agent,sk_id:profile.skId||null,email:profile.email||null,acknowledged_at:now(),
-      payload:{digest:policyFingerprint(policy),policyUpdatedAt:policy.updatedAt,confirmed:true}
+      payload:{digest:policyFingerprint(policy),language:policy.language||"en",policyUpdatedAt:policy.updatedAt,confirmed:true}
     });
     if (!matchesPolicy(row,policy,agent)) throw new SkandiError("UNIFORM_ACK_UNCONFIRMED","Could not verify the receipt.");
     saved=row;

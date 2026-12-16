@@ -110,6 +110,7 @@ function load(data) {
   const values=(doc.issued_payload||doc.live_payload)?.fields||{};
   const sheet=window.SkandiForm?.applies(def.layout);
   const answer=(r,cell)=>field(r.key,r,Object.hasOwn(values,r.key)?values[r.key]:null,data.editable,cell);
+  $("bookingAnswers").style.borderTop=sheet?"":"18px solid #022e64";
   if(sheet){
     $("formNumber").textContent="Document revision "+doc.version;
     $("bookingAnswers").classList.add("has-sheet");

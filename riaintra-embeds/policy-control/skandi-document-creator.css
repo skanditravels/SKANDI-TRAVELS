@@ -130,3 +130,8 @@
 .doc-pdf-viewport canvas{display:block;max-width:none;margin:0 auto;background:#fff;box-shadow:0 2px 12px #152f4d38}
 @media(max-width:650px){.doc-pdf-overlay{padding:0}.doc-pdf-toolbar{gap:6px;padding:8px}.doc-pdf-toolbar strong{flex-basis:100%}.doc-rich-toolbar button,.rich-toolbar button[data-rich-action]{min-height:38px}.doc-rich-input{font-size:16px}}
 @media print{.doc-pdf-overlay{display:none!important}}
+#creator .dc-edit nav{flex-wrap:wrap}
+#creator .dc-lang{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+#creator .dc-lang select{width:auto;color:#022e64;border:1px solid #bbcbdc;border-radius:6px;padding:6px;background:white}
+#creator .dc-actions [aria-pressed=true]{background:#022e64;color:white}
+#creator .dc-panel [data-copy]{width:100%}

@@ -4,7 +4,7 @@ let config={},data=null,timeout,apps=[],mediaSlots=[];
 const post=(type,payload={})=>window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*");
 const safePath=p=>typeof p==="string"&&p.startsWith("/riaintra/home/")&&!p.includes("\\")&&!p.includes("..")&&!/[?#]/.test(p);
 const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=String(value);if(cls)n.className=cls;return n;};
-function appButton(app){const b=el("button",app.title);b.type="button";b.onclick=()=>post("STAFF_HOME_NAVIGATE",{path:app.path});return b;}
+function appButton(app){const b=el("button",app.id==="policies"&&app.title==="Policy Control"?"Document Creator":app.title);b.type="button";b.onclick=()=>post("STAFF_HOME_NAVIGATE",{path:app.path});return b;}
 function fill(id,items){$(id).replaceChildren(...items);}
 function note(s){return el("p",s,"sh-muted");}
 const find=id=>apps.find(a=>a.id===id);
@@ -30,7 +30,7 @@ function render(){
  const news=data.news||[],operational=news.filter(n=>/operat|safety|station|bulletin/i.test(n.category||""));fill("shNotices",operational.length?operational.slice(0,6).map(newsArticle):[note("No published operational notices returned.")]);
  const lead=news[0];fill("shLeadNews",lead?[newsArticle(lead)]:[note("No published company news returned.")]);if(lead&&/^https:\/\//i.test(lead.imageUrl||"")){const img=el("img");img.alt="";img.src=lead.imageUrl;$("shLeadNews").prepend(img);}
  fill("shNews",news.length>1?news.slice(1,7).map(newsArticle):[note("No additional news.")]);
- fill("shSystems",apps.filter(a=>["hr","hr-self","altea","myroster","docunet-viewer","mail","grouptalk","payroll","uniform"].includes(a.id)).map(appButton));
+ fill("shSystems",apps.filter(a=>["hr","hr-self","policies","altea","myroster","docunet-viewer","mail","grouptalk","payroll","uniform"].includes(a.id)).map(appButton));
  fill("shServices",apps.filter(a=>["helpdesk","legal-internal","service-desk","uniform","payroll"].includes(a.id)).map(appButton));
  $("shWorkspace").hidden=false;$("shLogout").hidden=false;$("shStatus").textContent="";$("shStatus").dataset.error="false";
 }

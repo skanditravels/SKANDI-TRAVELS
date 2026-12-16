@@ -1,3 +1,4 @@
+import { preferredDocumentLanguage } from "public/documentLanguage";
 // /src/pages/Car Rental.i9rnb.js
 // SKANDI Car Rental — B-011.1 page bridge.
 // Route: /car-rental
@@ -57,7 +58,7 @@ async function ensureCarCart(payload = {}) {
     throw new Error("Select a current rental quote before booking.");
   }
 
-  const created = await createCarCart({ quoteId: payload.quoteId });
+  const created = await createCarCart({ documentLanguage:preferredDocumentLanguage(),quoteId: payload.quoteId });
   setCartId(created.cartId);
   return currentCartId;
 }

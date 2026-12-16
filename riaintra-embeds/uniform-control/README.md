@@ -1,5 +1,9 @@
 # Uniform Control — INFO / LOG
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+An administrator may link an exact internal published policy ID and version. The existing uniform regulation remains in effect until explicitly replaced. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Operational documents
 
 When editing regulations, supply a new version for changes to the content, title, effective date, document ID or PDF link. Earlier acknowledged versions cannot be reused. Saving checks the displayed timestamp. The active React editor is in skandi-uniform-control.html. The archived HTML reference remains historical.

@@ -7,7 +7,8 @@
 //
 // No browser Supabase access, no HTTP-function bypass, no parallel registry.
 
-import { policyFileUrl } from "backend/SKANDI_CORE/documentPdf";
+import { policyLabel, policyEdition } from "backend/SKANDI_CORE/documentEditions";
+import { policyFileUrl, renderPolicyPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { SITE_MAP } from "public/siteMap";
 
@@ -87,7 +88,7 @@ function publicDocument(row = {}) {
 }
 
 const PUBLIC_META_SELECT =
-  "policy_id,document_id,title,slug,scope,brand,public_type,status,category,summary," +
+  "edition_index:sections->0->editions->index,policy_id,document_id,title,slug,scope,brand,public_type,status,category,summary," +
   "effective_date,version,pdf_status,pdf_file_url,pdf_file_name,featured,active,sort_order," +
   "published_at,updated_at,deleted_at";
 
@@ -225,6 +226,7 @@ function acknowledgementPayload(input = {}, document = {}) {
     policyTitle: document.title,
     policySlug: document.slug,
     policyVersion: document.version,
+    language:document.language,policyUpdatedAt:document.updatedAt,
     policyCategory: document.category,
     decision,
     relationship,
@@ -252,7 +254,7 @@ async function getAcknowledgementPolicy(input = {}) {
       ...publicBaseQuery(
         "policy_id,document_id,title,slug,scope,brand,public_type,status,category," +
         "summary,effective_date,version,featured,active,sort_order,published_at,updated_at," +
-        "deleted_at,acknowledgement_required"
+        "deleted_at,acknowledgement_required,sections"
       ),
       ...filter,
       acknowledgement_required: "eq.true",
@@ -264,8 +266,11 @@ async function getAcknowledgementPolicy(input = {}) {
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) throw new Error("LEGAL_ACK_NOT_REQUIRED");
 
+  const selected=policyEdition(row,input.language);
+  if(input.language&&input.language!==selected.language||input.policyUpdatedAt&&input.policyUpdatedAt!==row.updated_at)
+    throw new Error("LEGAL_ACK_POLICY_VERSION_CHANGED");
   const document = {
-    ...publicPolicy(row),
+    ...publicPolicy(selected),language:selected.language,
     acknowledgementRequired: row.acknowledgement_required === true
   };
 
@@ -273,7 +278,7 @@ async function getAcknowledgementPolicy(input = {}) {
   return document;
 }
 
-export async function getPublicLegalHubCore() {
+export async function getPublicLegalHubCore(input={}) {
   const rows = await restRequest({
     table: "legal_policies",
     method: "GET",
@@ -286,7 +291,7 @@ export async function getPublicLegalHubCore() {
   });
 
   const policies = (Array.isArray(rows) ? rows : [])
-    .map(publicPolicy)
+    .map(item=>publicPolicy(policyLabel(item,input.language)))
     .filter(item => item.active && item.scope === "external" && lower(item.status, 80) === "published");
 
   const directPages = policies
@@ -341,11 +346,14 @@ export async function getPublicLegalDocumentCore(input = {}) {
   if (!row || row.scope!=="external" || row.status!=="Published" || row.active!==true || row.deleted_at) {
     throw new Error("LEGAL_DOCUMENT_NOT_FOUND");
   }
-  const document = publicDocument(row);
+  const selected=policyEdition(row,input.language);
+  const document = {...publicDocument(selected),language:selected.language,languages:selected.languages,letterhead:selected.letterhead};
+  try{document.currentPdf=await renderPolicyPdf(selected);}
+  catch(_){document.downloadError=true;}
   if (row.pdf_file_url?.startsWith("supabase://")) document.pdfUrl=await policyFileUrl(row);
 
   const suggestedDocuments = (Array.isArray(suggestionRows) ? suggestionRows : [])
-    .map(publicPolicy)
+    .map(item=>publicPolicy(policyLabel(item,input.language)))
     .filter(item =>
       item.active &&
       item.scope === "external" &&

@@ -875,22 +875,8 @@
     }
 
     function downloadUniformRegulations() {
-      const policyUrl = String(state.policy?.pdfUrl || "").trim();
-
-      if(/^https:\/\//i.test(policyUrl)){
-        const a = document.createElement("a");
-        a.href = policyUrl;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.download = "";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        return;
-      }
-
       if(!state.policy?.updatedAt)return showToast("No current policy is available.");
-      post("UNIFORM_EMPLOYEE_POLICY_PDF",{policyId:state.policy.id,policyVersion:state.policy.policyVersion,updatedAt:state.policy.updatedAt});
+      post("UNIFORM_EMPLOYEE_POLICY_PDF",{language:state.policy.language,policyId:state.policy.id,policyVersion:state.policy.policyVersion,updatedAt:state.policy.updatedAt});
     }
 
     function receiveRegulations(file){
@@ -913,7 +899,7 @@
       }
 
       root.innerHTML =
-        '<div class="regulations-shell">' +
+        '<div class="regulations-shell" style="border-top:22px solid #022e64">' +
           '<section class="regulations-hero">' +
             '<div>' +
               '<p class="regulations-kicker">SKANDI Staff Uniform</p>' +
@@ -1049,7 +1035,7 @@
           btn.textContent = "RECORDING...";
           btn.disabled = true;
           post("UNIFORM_EMPLOYEE_ACK_POLICY", {
-            policyId: state.policy.policyId || state.policy.id,
+            language:state.policy.language,policyId: state.policy.policyId || state.policy.id,
             policyVersion: state.policy.policyVersion || "",
             updatedAt:state.policy.updatedAt,confirmed:true
           });
