@@ -104,3 +104,7 @@ summary{cursor:pointer;font-weight:700;color:var(--navy)}
  .field-card{padding:11px}
  .paging{flex-wrap:wrap}
 }
+
+.drawer:has(.sf-sheet){width:min(860px,100%)}
+#drawerBody:has(.sf-sheet) .pair span{min-width:0}
+@media(max-width:560px){#drawerBody:has(.sf-sheet){padding-inline:10px}}

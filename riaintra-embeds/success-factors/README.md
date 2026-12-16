@@ -1,5 +1,9 @@
 # success-factors
 
+## INFO / LOG · 2026-12-16 · Document Creator
+
+The authorized policies application now appears as Document Creator and remains searchable by Policy Control. Earlier session responses with the old label are recognized. The existing app ID, favorites, routes, staff grants and the separate Document Control application are unchanged.
+
 ## INFO / LOG · 2026-12-15 · Operational documents
 
 Review packet replaces the unavailable staff execution link. Staff can review assigned document statuses and matching candidate decisions without receiving signature files or execution tokens. The Applicant Portal retains signing authority. Offer review requires HR management access. Completed packets stay closed and a resend request has no delivery guarantee.

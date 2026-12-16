@@ -49,7 +49,7 @@ const APP_CATALOG = Object.freeze({
   "media-control": Object.freeze({ id:"media-control", title:"Media Control", subtitle:"Supabase asset library and controlled media uploads", path:SITE_MAP.mediaControl, group:"Administration", icon:"D" }),
   "store-control": Object.freeze({ id:"store-control", title:"Store Control", subtitle:"The Store catalog, inventory and order operations", path:SITE_MAP.storeControl, group:"Administration", icon:"S" }),
   hr: Object.freeze({ id:"hr", title:"SuccessFactors", subtitle:"Staff and organization management", path:SITE_MAP.successFactors, group:"Administration", icon:"H" }),
-  policies: Object.freeze({ id:"policies", title:"Policy Control", subtitle:"Internal policies and controlled documents", path:SITE_MAP.policyControl, group:"Administration", icon:"P" }),
+  policies: Object.freeze({ id:"policies", title:"Document Creator", subtitle:"Policy Control, manuals, forms and templates", path:SITE_MAP.policyControl, group:"Administration", icon:"document" }),
   "automation-control": Object.freeze({ id:"automation-control", title:"Automation Control", subtitle:"Workflows and system messages", path:SITE_MAP.automationControl, group:"Administration", icon:"A", systemAdminOnly:true }),
   "docunet-viewer": Object.freeze({ id:"docunet-viewer", title:"DocuNet", subtitle:"Staff documents and resources", path:SITE_MAP.docunet, group:"Resources", icon:"D", allStaff:true }),
   "docunet-admin": Object.freeze({ id:"docunet-admin", title:"DocuNet Administration", subtitle:"Manage document resources", path:SITE_MAP.docunetAdmin, group:"Administration", icon:"D", permissionAliases:["docunet","document-control","documents.manage"], managerAccess:true }),

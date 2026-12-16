@@ -48,12 +48,13 @@ const errors={
   TIMEOUT:"No confirmation arrived. Check the saved record and destination before retrying."
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
+let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
 function request(action,input={}){
   return new Promise((resolve,reject)=>{
     const requestId=++seq;
-    const timer=setTimeout(()=>{pending=null;reject(Error("TIMEOUT"));},action==="LIST"?15000:75000);
+    const timer=setTimeout(()=>{pending=null;reject(Error("TIMEOUT"));},action==="LIST"?9000:75000);
     pending={requestId,resolve,reject,timer};
     shared.post("CREATOR_REQUEST",{action,input,requestId});
   });
@@ -123,6 +124,21 @@ function starter(key){
     Object.assign(model,{title:kind==="INVOICE"?"Booking Invoice":"Booking Confirmation",owner:"Customer Operations",category:"Customer",code:kind==="INVOICE"?"C02":"C01",booking:true,approval:true});
     for(const source of ["reference","date","status","currency","total"])f.push(field(sourceNames[source],"Booking",source==="status"?12:6,"string","staff",true,source));
   }else if(hasFields(model))f.push(field("","Details",12));
+  const headers={
+    minor:["Booking member","Complete the journey and contact details. SKANDI staff complete the handover review separately.","Travel documents",true],
+    incident:["Reporting employee","Record what you observed and the action you took. Identify any follow-up still required.","Document Control",true],
+    employment:["Employer and employee","Check the employment details and the attached terms before signing. Both parties sign and date the form.","Human Resources",true],
+    agreement:["Parties to the agreement","Review the details and terms before signing. Keep a copy of the signed agreement.","Document Control",true],
+    form:["","Complete the applicable fields and check your answers before submitting.","",false],
+    blank:["","Use one form for each submission. Write clearly or complete the fields electronically.","",false]
+  };
+  if(headers[key]){
+    [model.completedBy,model.instructions,model.returnTo,model.confidential]=headers[key];
+    for(const item of f){
+      if(item.group.startsWith("Signatures"))item.box="signature";
+      else if(["What happened?","Immediate action taken","Handover review","Main duties"].includes(item.label))item.box="long";
+    }
+  }
   return model;
 }
 function button(action,label,extra="",style=""){
@@ -153,9 +169,15 @@ function landing(){
       <span><small>${tag}</small><strong>${title}</strong><span>${help}</span></span></button>`;
   }
   return `<div class="dc-head"><div><small>RIAINTRA &nbsp; / &nbsp; POLICY CONTROL</small><h1>Document Creator</h1></div>${button("policies","Policy register")}</div>
-    <div class="dc-landing"><section><h2>Start a document</h2><div class="dc-cards">${cards.filter(x=>presets.indexOf(x)<4).map(x=>card(x)).join("")}</div></section>
+    <div class="dc-landing">
+    ${state==="offline"?`<section class="dc-connection" role="alert"><h2>Document Creator could not connect</h2><p>${esc(listWarning)}</p>
+    <p>The policy register is available. New templates and saved documents need the Wix page code and backend for Document Creator.</p>
+    ${button("refresh","Retry connection","","dc-primary")}</section>`:""}
+    ${state==="online"&&(!caps.manual||!caps.template)?`<p class="dc-hint">${!caps.manual?"Manuals and printable forms require DocuNet Administration. ":""}${!caps.template?"Operational templates require document management access.":""}</p>`:""}
+    <section><h2>Start a document</h2><div class="dc-cards">${cards.filter(x=>presets.indexOf(x)<4).map(x=>card(x)).join("")}</div></section>
     ${caps.manual||caps.template?`<section><h2>Use a template</h2><div class="dc-cards">${cards.filter(x=>presets.indexOf(x)>=4).map(x=>card(x,true)).join("")}</div></section>`:""}
-    <section><div class="dc-between"><h2>My documents</h2><div class="dc-actions"><input type="search" id="dcSearch" placeholder="Search title, code or type" aria-label="Search documents">${button("refresh","Refresh")}</div></div><div id="dcRows">${listRows()}</div></section></div>`;
+    ${state==="online"?`<section><div class="dc-between"><h2>My documents</h2><div class="dc-actions"><input type="search" id="dcSearch" placeholder="Search title, code or type" aria-label="Search documents">${button("refresh","Refresh")}</div></div>${listWarning?`<p class="dc-hint" role="alert">${esc(listWarning)}</p>`:""}
+    <div id="dcRows">${listWarning&&rows.length===0?"":listRows()}</div></section>`:""}</div>`;
 }
 function route(){
   return manual(d)?"DocuNet Administration → DocuNet":d.booking?"Document Control → Booking member":"Document Control → Staff only";
@@ -181,6 +203,13 @@ function details(){
     `${d.kind==="FORM"?control("Who completes the form?","booking",String(d.booking),{false:"Staff only",true:"Booking member and staff"}):""}
     ${check("approval","Require independent approval before issue",d.approval)}
     ${d.kind==="FORM"&&d.booking?check("signature","Request the booking member’s signature",d.signature):""}`}
+    ${window.SkandiForm.applies(d)&&!formHeadings?'<p class="dc-hint">This Wix backend cannot save new form headings or spacing. Existing versions remain available.</p>':""}
+    ${window.SkandiForm.applies(d)?`<h3>Form heading</h3>
+    <p>These details appear on every copy. Keep internal notes in staff fields.</p>
+    ${control("To be completed by","completedBy",d.completedBy||"",null,"text",'maxlength="100"')}
+    ${control("Instructions","instructions",d.instructions||"",null,"textarea",'maxlength="600" rows="3"')}
+    ${control("Return to","returnTo",d.returnTo||"",null,"text",'maxlength="160"')}
+    ${check("confidential","Mark as confidential",d.confidential)}`:""}
     <p class="dc-hint">${esc(route())}</p>${button("next","Continue","","dc-primary")}`;
 }
 function tools(i,n){
@@ -207,6 +236,8 @@ function fields(){
     ${!f.source?`<div class="dc-pair">${control("Answer type","type",f.type,types)}
     ${f.type==="string"?control("Character limit","maxLength",f.maxLength,null,"number",'min="1" max="4000"'):""}</div>
     ${f.type==="choice"?control("Options, one per line","options",f.options.join("\n"),null,"textarea"):""}`:""}
+    ${window.SkandiForm.applies(d)&&!f.source&&f.type==="string"?control("Answer space","box",f.box||"standard",
+      {standard:"Single line",long:"Multiple lines",signature:"Manual signature area"}):""}
     ${check("required","Required",f.required)}</article>`).join("")}
     <div class="dc-between">${button("add","Add field")}${button("next","Review","","dc-primary")}</div>`;
 }
@@ -243,6 +274,7 @@ function review(){
   return `<h2>${done?"Publication record":"Review & publish"}</h2><p class="dc-hint">${esc(route())}</p><p>${msg}</p>
     ${manual(d)?`<dl>${["services","markets","audiences"].map(k=>`<dt>${k}</dt><dd>${esc(d[k].join(", "))}</dd>`).join("")}</dl>`:
     `<p>${d.booking?"Create a copy for a verified booking. A document manager is required to copy booking values. Booking members can fill in assigned forms and receive issued documents.":"Staff create and review a copy in Document Control."} Publishing sends no email.</p>`}
+    ${window.SkandiForm.applies(d)?'<p>Fillable previews are for checking the layout. PDF entries stay in the file. Submit assigned forms in the portal.</p>':""}
     ${d.kind==="AGREEMENT"||d.kind==="BLANK"?'<p>Signature boxes are for manual completion. Use the separate approved HR process for employment offers.</p>':""}
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label])=>button("tab",label,`data-step="${tab}"`)).join("")}</div>`:""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
@@ -251,7 +283,14 @@ function review(){
     ${done?button("revise","New revision","","dc-primary"):state==="PROCESSING"?"Check the destination before retrying.":button(manual(d)&&!staged?"stage":"publish",manual(d)?staged?"Publish to DocuNet":"Send to DocuNet review":"Publish template",disabled,"dc-primary")}</div>`;
 }
 let customerCopy=false;
+function renderSheet(){
+  if(!window.SkandiForm.applies(d))return;
+  window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
+    fields:d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer"),sections:d.sections,
+    mode:customerCopy?"Member preview":"Layout preview"});
+}
 function sheet(){
+  if(window.SkandiForm.applies(d))return "";
   const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
   const sections=d.sections.map((s,i)=>`<h3>${i+1}. ${esc(s.title||"Section heading")}</h3><p>${text(s.body)}</p>`).join("");
   let last="";
@@ -280,12 +319,13 @@ function editor(){
 function draw(){
   const html=d?editor():landing();
   root.innerHTML=`<div id="dcNotice" role="status" aria-live="polite" hidden></div>${html}`;
+  if(d)renderSheet();
 }
 function update(){
   dirty=true;
   $("dcState").textContent="Unsaved changes";
   $("dcName").textContent=d.title||"New "+kinds[d.kind].toLowerCase();
-  $("dcPage").innerHTML=sheet();
+  $("dcPage").innerHTML=sheet();renderSheet();
 }
 function navigate(target){step=target;draw();window.scrollTo(0,0);}
 function select(saved){
@@ -293,10 +333,21 @@ function select(saved){
   rows=[saved,...rows.filter(x=>x.id!==saved.id)];
 }
 async function load(){
-  const result=await request("LIST");
-  $("creatorBtn").classList.remove("hidden");
-  caps=result.caps;rows=result.rows;categories=result.categories;
-  if(!root.hidden||shared.canOpen())show();
+  state="checking";listWarning="";
+  draw();notice("Loading templates and saved documents…");
+  try{
+    const result=await request("LIST");
+    if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
+    state="online";caps=result.caps;rows=result.rows;categories=result.categories;
+    formHeadings=result.formHeadings===true;
+    if(!formHeadings)listWarning="The Wix backend is an earlier version. Update the Document Creator runtime to save form headings and answer spacing.";
+    if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
+    if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
+  }catch(err){
+    state="offline";caps={};rows=[];categories=[];
+    listWarning=err.message==="TIMEOUT"?"The Wix controller did not answer the Document Creator request.":errors[err.message]||"The authoring service did not confirm access.";
+  }
+  if(!root.hidden)draw();
 }
 function pdfLink(file){
   if(!file?.base64||!file.base64.startsWith("JVBER"))throw Error("CREATOR_UNCONFIRMED");
@@ -338,11 +389,11 @@ root.addEventListener("input",e=>{
   if(key==="origin"){
     record.source=Object.hasOwn(sourceNames,value)?value:"";
     record.audience=value==="customer"?"customer":"staff";
-    if(record.source)record.type="string";
+    if(record.source){record.type="string";record.box="standard";}
   }else if(key==="booking"){
     d.booking=value==="true";
     if(!d.booking){d.signature=false;customerCopy=false;d.fields.forEach(f=>{f.audience="staff";f.source="";});}
-  }else record[key]=value;
+  }else {record[key]=value;if(key==="type"&&value!=="string")record.box="standard";}
   update();
   if(["type","origin","booking"].includes(key))draw();
 });
@@ -351,8 +402,10 @@ root.addEventListener("change",e=>{
 });
 window.addEventListener("beforeunload",e=>{if(dirty||waiting&&d){e.preventDefault();e.returnValue="";}});
 root.addEventListener("click",e=>{
-  const btn=e.target.closest("[data-dc]");if(!btn||waiting)return;
+  const btn=e.target.closest("[data-dc]");if(!btn)return;
+  if(waiting&&!(state==="checking"&&["policies","start"].includes(btn.dataset.dc)))return;
   const {dc:action,key,id}=btn.dataset;
+  if(action==="reconnect"){window.location.reload();return;}
   if(action==="policies")return policies(false);
   if(action==="start"){
     if(key==="policy")return policies(true);
@@ -381,12 +434,16 @@ root.addEventListener("click",e=>{
     if(action==="add")root.querySelector(".dc-panel article:last-of-type input")?.focus();
     return;
   }
+  if(action==="save"&&window.SkandiForm.applies(d)&&!formHeadings&&
+      (d.completedBy||d.instructions||d.returnTo||d.confidential||d.fields.some(f=>f.box&&f.box!=="standard"))){
+    return notice("This Wix backend cannot preserve the new form layout. Update the Document Creator runtime and reload before saving this layout.",true);
+  }
   const stamp={id:row?.id,updatedAt:row?.updatedAt};
   if(action==="open")return run("Opening…",async()=>{select((await request("OPEN",{id})).row);navigate("details");});
   if(action==="save")return run("Saving private draft…",async()=>{
     select((await request("SAVE",{...stamp,design:d})).row);draw();return "Draft saved. Nothing has been published.";
   });
-  if(action==="pdf")return run("Preparing PDF…",async()=>{pdfLink((await request("PDF",stamp)).file);return "Preview ready.";});
+  if(action==="pdf")return run("Preparing PDF…",async()=>{pdfLink((await request("PDF",{...stamp,customerCopy})).file);return "Preview ready.";});
   if(action==="revise")return run("Creating a revision…",async()=>{
     select((await request("REVISE",stamp)).row);navigate("details");return "New draft created. The current publication remains in place.";
   });
@@ -405,13 +462,15 @@ root.addEventListener("click",e=>{
     });
   }
 });
-window.SKANDICreator={show,init(api){
-  if(started)return;started=true;shared=api;
-  run("Loading…",load).then(()=>{
-    if(root.hidden&&$("creatorBtn").classList.contains("hidden")){
-      $("creatorBtn").classList.add("hidden");
-      const info=$("status");info.className="notice warning";info.textContent="Document Creator could not load. The policy register is still available.";
-    }
-  });
+window.SKANDICreator={show,connection(reason){
+  if(started)return;
+  root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>
+    <div class="dc-landing"><section role="alert"><p>${esc(reason)}</p>${button("reconnect","Retry connection")}</section></div>`;
+},init(api){
+  if(started)return;
+  started=true;shared=api;
+  $("creatorBtn").classList.remove("hidden");
+  if(shared.canOpen())show();
+  run("Loading…",load);
 }};
 })();

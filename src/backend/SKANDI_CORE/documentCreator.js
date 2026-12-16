@@ -38,6 +38,11 @@ function normalize(data,strict=false){
   requireThat(!["C01","C02","PA01"].includes(code)||booking,"CREATOR_CODE");
   const sections=d.sections||[],fields=d.fields||[];
   requireThat(Array.isArray(sections)&&sections.length<=150&&Array.isArray(fields)&&fields.length<=60);
+  // This header is printed on both copies. Staff-only notes belong in private fields.
+  const header=["FORM","REPORT","AGREEMENT","BLANK"].includes(kind)?{
+    completedBy:text(d.completedBy,100),instructions:text(d.instructions,600),
+    returnTo:text(d.returnTo,160),confidential:d.confidential===true
+  }:{};
   const cleanSections=sections.map(s=>({title:text(s.title,200,strict),body:text(s.body,60000,strict)}));
   const cleanFields=fields.map(f=>{
     const type=f.type,origin=f.source||"",audience=f.audience;
@@ -48,7 +53,7 @@ function normalize(data,strict=false){
       (audience!=="customer"||booking&&kind==="FORM"),"DOCUMENT_FIELD_CONFIGURATION_INVALID");
     requireThat(Array.isArray(f.options||[])&&(f.options||[]).length<=40);
     return {key:text(f.key,65,true),group:text(f.group,100),label:text(f.label,120,strict),width:f.width,
-      source:origin,type,audience,required:f.required===true,maxLength:origin?240:Number(f.maxLength||500),
+      box:!origin&&type==="string"&&["long","signature"].includes(f.box)?f.box:"standard",source:origin,type,audience,required:f.required===true,maxLength:origin?240:Number(f.maxLength||500),
       options:(f.options||[]).map(v=>text(v,100))};
   });
   requireThat(!manual || kind==="BLANK" || !fields.length);
@@ -64,7 +69,7 @@ function normalize(data,strict=false){
     effectiveDate:text(d.effectiveDate,10),requiresAcknowledgement:d.requiresAcknowledgement===true,
     revision:text(d.revision,40,strict)}:{};
   if(manual&&strict)requireThat(/^\d{1,6}\.\d{1,6}$/.test(dnet.revision),"CREATOR_VERSION");
-  return {kind,title,code,booking,signature,approval,sections:cleanSections,fields:cleanFields,
+  return {kind,title,code,booking,signature,approval,...header,sections:cleanSections,fields:cleanFields,
     owner:text(d.owner,100,strict),category:text(d.category,100,strict),...dnet};
 }
 function access(d,caps){
@@ -113,13 +118,18 @@ async function target(d,prior){
 }
 function layout(d,id){
   return {creator:id,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
-    grid:Object.fromEntries(d.fields.map(f=>[f.key,{group:f.group,width:f.width}]))};
+    ...(d.completedBy!==undefined?{header:{completedBy:d.completedBy,instructions:d.instructions,returnTo:d.returnTo,confidential:d.confidential}}:{}),
+    grid:Object.fromEntries(d.fields.map(f=>[f.key,{group:f.group,width:f.width,box:f.box}]))};
 }
-function pdf(d,id,preview=false){
+function pdf(d,id,preview=false,customerCopy=false){
   const isManual=publications.includes(d.kind);
-  const sections=d.fields.map(f=>({key:f.key,label:f.label+(f.required?" *":""),text:f.type==="choice"?f.options.join(" / "):""}));
+  const member=d.booking&&customerCopy;
+  const fields=d.fields.filter(f=>!member||f.audience==="customer"||f.source);
+  const sections=fields.map(f=>({key:f.key,label:f.label+(f.required?" *":""),
+    text:f.type==="choice"&&["CONFIRMATION","INVOICE"].includes(d.kind)?f.options.join(" / "):"",
+    entry:{type:f.type,source:f.source,options:f.options,maxLength:f.maxLength,required:f.required}}));
   return renderDocumentPdf({title:d.title,number:d.code,version:isManual?d.revision:"",date:d.effectiveDate,
-    classification:(preview?"Preview · ":"")+d.kind.replace("BLANK","Blank form"),
+    classification:(preview?"Preview · ":"")+(member?"Member copy":d.kind.replace("BLANK","Blank form")),
     metadata:isManual?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],
       ["Applies to",d.audiences.join(", ")]]:[],layout:layout(d,id),sections});
 }
@@ -172,10 +182,17 @@ export async function documentCreatorCore({action,input={}}={}){
   const caps={manual:session.apps?.some(a=>a?.id==="docunet-admin")===true,
     template:session.isSystemAdmin===true||keys.some(k=>["*","all","documents.manage"].includes(k))};
   if(action==="LIST"){
-    const rows=await restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,version:payload->receipt->>version",
-      order:"updated_at.desc",limit:500}});
-    const categories=caps.manual?(await getDocuNetAdminBootstrapCore()).categories.filter(c=>c.active===true).map(c=>c.title):[];
-    return {caps,categories,rows:rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template)};
+    // A missing category or draft listing must not hide the authorized workspace.
+    // All save and publish calls recheck access and destination independently.
+    const [listing,admin]=await Promise.allSettled([
+      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,version:payload->receipt->>version",
+        order:"updated_at.desc",limit:500}}),
+      caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
+    ]);
+    const rows=listing.value,categories=admin.value?.categories;
+    return {caps,formHeadings:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+      categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
+      rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
   if(action==="SAVE"){
     const d=normalize(input.design);
@@ -198,7 +215,7 @@ export async function documentCreatorCore({action,input={}}={}){
   if(action==="OPEN")return {row:detail(row)};
   requireThat(row.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");
   const d=normalize(row.payload.design,true),manual=publications.includes(d.kind);
-  if(action==="PDF")return {file:await pdf(d,row.id,true)};
+  if(action==="PDF")return {file:await pdf(d,row.id,true,input.customerCopy===true)};
   if(action==="REVISE"){
     requireThat(row.status==="PUBLISHED","DOCUMENT_CHANGED_RELOAD");
     const previous=row.payload.receipt;

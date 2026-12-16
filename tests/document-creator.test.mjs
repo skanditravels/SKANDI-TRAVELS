@@ -13,7 +13,7 @@ const instant="2026-12-16T00:00:00.000Z";
 function fixture() {
   const session={profile:{skId:"TE1234",station:"ARN"},isSystemAdmin:true,apps:[{id:"docunet-admin"}]};
   const cart={id:randomUUID(),cart_id:"TEST-01",status:"PAID",currency:"SEK",created_at:instant,total:0,member_id:"member"};
-  const db={document_templates:[],document_instances:[],document_field_mappings:[],booking_carts:[cart],
+  const db={document_versions:[],document_delivery_log:[],document_templates:[],document_instances:[],document_field_mappings:[],booking_carts:[cart],
     document_definitions:["C01","OPS01","PA01","C02"].map(code=>({
       id:randomUUID(),name:code,code,settings:{},field_schema:{},updated_at:instant,active:true,template_version:"1.0",
       customer_instance_access:code==="OPS01"?"NONE":"SECURE_MEMBER_OR_ACCESS_CODE"
@@ -74,9 +74,9 @@ function fixture() {
   for(const [name,exports] of [
     ["policyControl","policyCreatorSessionCore"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
-    ["documentExecution","executionSettings,signatureOffer"],
-    ["documentControl","publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
-    ["documentFiller","getDocumentFillerPayloadCore"],
+    ["documentExecution","executionSettings,signatureOffer,mayDecide,executionSummary,prepareDelivery"],
+    ["documentControl","getDocumentControlRecordCore,publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
+    ["documentFiller","getDocumentFillerPayloadCore,downloadDocumentFillerCore"],
     ["documentCreator","documentCreatorCore"]
   ])Object.assign(services,core(name,exports,services));
   const run=async(action,row={},extra={})=>services.documentCreatorCore({action,input:{
@@ -209,4 +209,46 @@ test("DocuNet requires valid scope, a verified upload and a separate explicit pu
   const revision=(await f.run("REVISE",live)).row;
   assert.equal(revision.design.revision,"1.1");
   await assert.rejects(f.save({...revision.design,audiences:["ALL"]},revision),/CREATOR_METADATA/);
+});
+
+test("a failed draft query or category read does not remove authorized tools or imply an empty register",async()=>{
+  const creator=core("documentCreator","documentCreatorCore",{
+    policyCreatorSessionCore:async()=>({skId:"TE1234",session:{isSystemAdmin:true,apps:[{id:"docunet-admin"}]}}),
+    restRequest:async()=>{throw Error("storage unavailable");},
+    getDocuNetAdminBootstrapCore:async()=>{throw Error("category service unavailable");}
+  });
+  const result=await creator.documentCreatorCore({action:"LIST"});
+  assert.deepEqual(result.caps,{manual:true,template:true});
+  assert.equal(result.draftsUnavailable,true);
+  assert.equal(result.categoriesUnavailable,true);
+  assert.doesNotMatch(JSON.stringify(result),/service unavailable|storage unavailable/);
+});
+
+test("the pinned heading, signature digest, preview and member layout use only permitted content",async()=>{
+  const f=fixture();
+  const d={...design("PA01","FORM",[field("guardian",{audience:"customer",group:"Contact",width:8}),
+    field("review",{group:"Restricted staff review",box:"long"})]),
+    booking:true,signature:true,confidential:true,completedBy:"Booking member",returnTo:"Travel documents",
+    instructions:"Review each contact before signing."};
+  const draft=await f.save(d);
+  await f.run("PDF",draft,{customerCopy:true});
+  assert.deepEqual(f.pdfs.at(-1).sections.map(x=>x.key),["form_guardian"]);
+  await f.run("PUBLISH",draft);
+  await f.createControlledDocumentCore({code:"PA01",bookingId:"TEST-01"});
+  const doc=f.db.document_instances[0],args={documentId:doc.id,bookingId:"TEST-01"};
+  doc.live_payload.fields.form_review="Internal only";
+  const staff=await f.getDocumentControlRecordCore(args);
+  assert.equal(staff.layout.grid.form_review.box,"long");
+  assert.equal(staff.layout.header.completedBy,d.completedBy);
+  const view=await f.getDocumentFillerPayloadCore(args);
+  assert.deepEqual(Object.keys(view.definition.layout.grid),["form_guardian"]);
+  assert.equal(view.definition.layout.grid.form_guardian.width,8);
+  assert.equal(view.definition.layout.header.instructions,d.instructions);
+  assert.doesNotMatch(JSON.stringify(view),/Restricted staff|form_review|Internal only|creator|TE1234/);
+  doc.status="WAITING_FOR_SIGNATURE";
+  doc.live_payload.execution={signature:true,revision:doc.version};
+  const first=(await f.getDocumentFillerPayloadCore(args)).signature;
+  doc.live_payload.form.schema.layout.header.instructions="Updated instructions";
+  const second=(await f.getDocumentFillerPayloadCore(args)).signature;
+  assert.notEqual(first.digest,second.digest);
 });

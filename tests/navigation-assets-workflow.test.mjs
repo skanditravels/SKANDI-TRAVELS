@@ -22,6 +22,12 @@ test('portal exposes the automation editor only to its backend-authorized admini
  assert.ok(ids(ctx.api.portalApps({...auth,permissionGroups:['system-admin']})).includes('automation-control'));
  assert.ok(!ids(ctx.api.portalApps({...auth,allowedApps:['*']})).includes('automation-control'));
  const general=ctx.api.portalApps(auth);assert.ok(ids(general).includes('docunet-viewer'));assert.ok(!ids(general).includes('docunet'));assert.ok(!ids(general).includes('docunet-admin'));
+ assert.ok(!ids(general).includes('policies'));
+ const creators=ctx.api.getSuccessFactorsApps({apps:ctx.api.portalApps({...auth,allowedApps:['policies']})}).filter(app=>app.id==='policies');
+ assert.equal(creators.length,1);
+ assert.equal(creators[0].title,'Document Creator');
+ assert.ok(creators[0].subtitle.includes('Policy Control'));
+ assert.equal(creators[0].path,paths.policyControl);
  const rosterAuth={...auth,allowedApps:['myroster']};assert.ok(ids(ctx.api.portalApps(rosterAuth)).includes('altea'));
  assert.ok(ids(ctx.api.alteaApps({...rosterAuth,accessRole:'STAFF'})).includes('myroster'));
 });

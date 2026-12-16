@@ -21,6 +21,7 @@ function clearDocument() {
   inputs.clear();
   $("bookingForm").hidden=true;
   $("bookingAnswers").replaceChildren();
+  $("bookingAnswers").classList.remove("has-sheet");
   $("signing").hidden=true;
   $("signer").value="";
   $("consent").checked=false;
@@ -47,20 +48,20 @@ function request(type,fields) {
   notice(type==="READY" || type==="LOAD_REQUEST" ? "Loading document…" : "Saving…");
   post(type,revision ? {...revision,fields} : {});
 }
-function field(name,rule,value,editable) {
+function field(name,rule,value,editable,cell) {
   const writable=editable && rule.customerEditable===true && !rule.readOnly;
   const row=document.createElement(writable?"label":"div");
   row.textContent=(rule.label||name)+(writable && rule.required?" *":"");
-  $("bookingAnswers").append(row);
+
   if (!writable) {
     row.className="entry";
     const text=document.createElement("span");
     text.textContent=display(value);
     row.append(text);
-    return;
+    return row;
   }
   const choices=rule.enum || (rule.type==="boolean"?[true,false]:null);
-  const multiline=rule.type==="text" || (rule.type==="string" && rule.maxLength>200);
+  const multiline=cell?cell.box==="long":rule.type==="text" || (rule.type==="string" && rule.maxLength>200);
   const node=document.createElement(choices?"select":multiline?"textarea":"input");
   node.required=!!rule.required;
   node.autocomplete="off";
@@ -80,6 +81,7 @@ function field(name,rule,value,editable) {
   }
   row.append(node);
   inputs.set(name,{node,choices});
+  return row;
 }
 function load(data) {
   const doc=data.instance, def=data.definition;
@@ -99,22 +101,32 @@ function load(data) {
   $("downloadCopy").hidden=!data.canDownload;
   inputs.clear();
   $("bookingAnswers").replaceChildren();
+  $("bookingAnswers").classList.remove("has-sheet");
   $("formTitle").textContent=def.name||doc.definition_name||"Booking form";
   $("formStatus").textContent=String(doc.status||"").replaceAll("_"," ");
   $("formNumber").textContent=[doc.document_number,"Version "+doc.version].filter(Boolean).join(" · ");
   const schema=def.field_schema||{};
   const entries=Array.isArray(schema)?schema.map(r=>[r.name,r]):Object.entries(schema.properties||{});
   const values=(doc.issued_payload||doc.live_payload)?.fields||{};
-  for(const [i,section] of (def.instructions||[]).entries()){
-    const wrap=document.createElement("section");
-    const title=document.createElement("h3"),copy=document.createElement("p");
-    title.textContent=(i+1)+". "+section.title;
-    copy.textContent=section.body;
-    copy.style.whiteSpace="pre-wrap";
-    wrap.style.gridColumn="1 / -1";
-    wrap.append(title,copy);$("bookingAnswers").append(wrap);
+  const sheet=window.SkandiForm?.applies(def.layout);
+  const answer=(r,cell)=>field(r.key,r,Object.hasOwn(values,r.key)?values[r.key]:null,data.editable,cell);
+  if(sheet){
+    $("formNumber").textContent="Document revision "+doc.version;
+    $("bookingAnswers").classList.add("has-sheet");
+    window.SkandiForm.mount($("bookingAnswers"),{layout:def.layout,title:def.name,number:doc.document_number,
+      version:def.template_version,mode:"Booking member",sections:def.instructions,answer,
+      fields:entries.map(([key,rule])=>({...rule,key}))});
+  }else{
+    for(const [i,section] of (def.instructions||[]).entries()){
+      const wrap=document.createElement("section");
+      const title=document.createElement("h3"),copy=document.createElement("p");
+      title.textContent=(i+1)+". "+section.title;
+      copy.textContent=section.body;
+      copy.style.whiteSpace="pre-wrap";
+      wrap.append(title,copy);$("bookingAnswers").append(wrap);
+    }
+    for(const [key,r] of entries)$("bookingAnswers").append(answer({...r,key}));
   }
-  for (const [name,r] of entries) field(name,r,Object.hasOwn(values,name)?values[name]:null,data.editable);
   const edit=inputs.size>0;
   const receipt=data.canAcknowledge===true && !!doc.issued_payload && entries.length>0;
   $("submitAnswers").hidden=$("saveAnswers").hidden=!edit;
