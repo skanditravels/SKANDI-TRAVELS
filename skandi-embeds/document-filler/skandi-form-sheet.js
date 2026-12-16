@@ -139,5 +139,17 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   else sheet.append(footer);
   host.replaceChildren(sheet);
 }
-window.SkandiForm=Object.freeze({applies,mount,decorate});
+// Policies use their canonical brand, owner, category and audience. Never include
+// staff identities, example company registration values or private routing notes.
+function decoratePolicy(headHost,footHost,policy){
+  const internal=policy.scope==="internal",brand=String(policy.brand||"").toUpperCase()==="ALTEA"?"altea":"travels";
+  const layout={kind:"POLICY",letterhead:{brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
+    recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
+    classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
+  decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
+    mode:internal?"Internal Use Only":"External Publication"});
+  const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
+  headHost.prepend(band);
+}
+window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy});
 })();
