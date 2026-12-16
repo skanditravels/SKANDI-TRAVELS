@@ -116,7 +116,7 @@
       }
     }
 
-    // Return to Dashboard is hidden only on the Success Factors dashboard itself.
+    // Return to Dashboard is hidden only on RIAINTRA Home.
     const normalizedCurrent = String(current || "").split("?")[0].replace(/\/$/, "") || "/";
     if ($("returnDashboardBtn")) {
       $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/home";
