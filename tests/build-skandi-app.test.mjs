@@ -19,9 +19,9 @@ const postcss=require('postcss');
 const write=async(root,file,text)=>{await fs.mkdir(path.dirname(path.join(root,file)),{recursive:true});await fs.writeFile(path.join(root,file),text);};
 async function fixture(t, extra={}) {
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'skandi-builder-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
-  const routes={home:'/',search:'/search',successFactors:'/riaintra/success-factors',alteaLaunchpad:'/riaintra/success-factors/altea',alteaReservations:'/riaintra/success-factors/altea/reservations',bookingFlow:'/booking',...extra};
+  const routes={home:'/',search:'/search',successFactors:'/riaintra/home/success-factors',alteaLaunchpad:'/riaintra/home/altea',alteaReservations:'/riaintra/home/altea/reservations',bookingFlow:'/booking',...extra};
   const metadata=Object.fromEntries(Object.keys(routes).map(key=>[key,{controller:`src/pages/${key}.test.js`,embedIds:['#'+key+'Embed'],sources:['TEST_'+key.toUpperCase()]}]));
-  const code=`export const SITE_MAP=${JSON.stringify(routes)};export const APP_ROUTES={};export const PAGE_BUILD_INTEGRATIONS=${JSON.stringify(metadata)};export const EDITORIAL_PAGE_CATALOG=[];export const INTERNAL_PATH_PREFIXES=['/riaintra','/altea','/_functions'];export const ALTEA_PATH_PREFIXES=['/riaintra/success-factors/altea','/riaintra/altea','/altea'];export const CHROME_FREE_PATHS=['/booking'];\n`+
+  const code=`export const SITE_MAP=${JSON.stringify(routes)};export const APP_ROUTES={};export const PAGE_BUILD_INTEGRATIONS=${JSON.stringify(metadata)};export const EDITORIAL_PAGE_CATALOG=[];export const INTERNAL_PATH_PREFIXES=['/riaintra','/altea','/_functions'];export const ALTEA_PATH_PREFIXES=['/riaintra/home/altea','/riaintra/altea','/altea'];export const CHROME_FREE_PATHS=['/booking'];\n`+
   ['isSafeInternalRoute','normalizeSitePath','getPageFamily','getPageChrome','resolveBuildRoute'].map(k=>'export '+canonical[k].toString()).join('\n');
   await write(root,'src/public/siteMap.js',code);await write(root,'package.json','{"type":"module"}');
   await write(root,'skandi-embeds/receiver/skandi-wix-universal-receiver.html',await fs.readFile(path.join(ROOT,'skandi-embeds/receiver/skandi-wix-universal-receiver.html'),'utf8'));
@@ -74,7 +74,7 @@ test('page receiver generation returns the same universal receiver for every pag
 });
 
 test('Media Control retains interleaved execution, stylesheet attributes and inert email payload',async t=>{
-  const root=await fixture(t,{mediaControl:'/riaintra/success-factors/media-control'});
+  const root=await fixture(t,{mediaControl:'/riaintra/home/media-control'});
   await page(root,'mediaControl',{html:'<!doctype html><html><head><link rel="stylesheet" href="skandi-media-control.css" id="theme" media="screen"></head><body><div id="before"></div><script src="skandi-media-control.js"></script><div id="after"></div><script id="email" type="application/octet-stream">PGRpdj5FbWFpbDwvZGl2Pg==</script></body></html>',css:'body{color:navy}',js:'window.correctOrder=!!document.getElementById("before")&&!document.getElementById("after");'});
   const result=await run(root);assert.deepEqual(result.errors,[]);
   const dom=new JSDOM(await htmlOf(root,'media-control'),{runScripts:'dangerously'});t.after(()=>dom.window.close());
@@ -163,7 +163,7 @@ test('route aliases and query views share a build; nested and explicit template 
   const file=path.join(root,'src/public/siteMap.js');let source=await fs.readFile(file,'utf8');source=source.replace('export const APP_ROUTES={};','export const APP_ROUTES={homeAlias:"/",myTrips:"/my-profile?tab=trips"};');await fs.writeFile(file,source);
   await page(root,'country');await page(root,'alteaReservations');const {manifest,errors}=await run(root);assert.deepEqual(errors,[]);
   assert.equal(manifest.pages.find(p=>p.key==='homeAlias').aliasOf,'home');assert.equal(manifest.pages.find(p=>p.key==='myTrips').aliasOf,'myProfile');assert.equal(manifest.pages.find(p=>p.key==='country').dynamic,true);
-  const {reg}=await inventory(root);assert.equal(reg.resolveBuildRoute('/destinations/sweden').key,'country');assert.equal(reg.resolveBuildRoute('/unknown'),null);assert.equal(reg.resolveBuildRoute('/riaintra/success-factors/altea/reservations').key,'alteaReservations');
+  const {reg}=await inventory(root);assert.equal(reg.resolveBuildRoute('/destinations/sweden').key,'country');assert.equal(reg.resolveBuildRoute('/unknown'),null);assert.equal(reg.resolveBuildRoute('/riaintra/home/altea/reservations').key,'alteaReservations');
 });
 
 test('conflicting routes, unverified controllers and multi-component mappings cannot produce runnable output',async t=>{
