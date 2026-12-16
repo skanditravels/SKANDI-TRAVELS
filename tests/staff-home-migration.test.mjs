@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
+import {createRequire} from "node:module";
+const require=createRequire(new URL("../scripts/package.json",import.meta.url));
+const {JSDOM}=require("jsdom");
 import {fileURLToPath} from "node:url";
 import {inventory} from "../scripts/lib/inventory.mjs";
 import {compilePage} from "../scripts/lib/compile.mjs";
@@ -30,4 +32,31 @@ test("new staff homepage compiles without static demo records",async()=>{
  assert.match(html,/My day &amp; roster|My day & roster/);
  assert.match(html,/STAFF_HOME_NAVIGATE/);
  assert.doesNotMatch(html,/CREW_PROFILES|NOV_ROSTER/);
+});
+
+test("Staff Home renders protected data and published images, refreshes, navigates and clears denied access",async()=>{
+ const {rows}=await inventory(root);
+ const markup=await compilePage(root,rows.find(x=>x.key==="staffHome"));
+ const dom=new JSDOM(markup,{url:"https://example.test/riaintra/home",runScripts:"outside-only"});
+ const w=dom.window,d=w.document,sent=[];
+ w.postMessage=m=>sent.push(m);
+ w.eval(d.querySelector('script[data-skandi-part="staff-home"]').textContent);
+ const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent("message",{source:w,data:{source:"SKANDI_WIX_PARENT",type,payload}}));
+ assert(d.getElementById("shWorkspace").hidden);
+ assert(sent.some(m=>m.type==="STAFF_HOME_READY"));
+ receive("SKANDI_MASTER_CONFIG",{routes:SITE_MAP});
+ receive("SKANDI_PRESENTATION_DATA",{mediaSlots:[{slotId:"riaintra-welcome",assetUrl:"https://assets.example.test/welcome.png"},{slotId:"riaintra-team",assetUrl:"https://assets.example.test/team.png"}]});
+ receive("STAFF_HOME_DATA",{profile:{firstName:"Test"},apps:[{id:"docunet-viewer",title:"DocuNet",path:SITE_MAP.docunet}],tasks:[],news:[],notifications:[]});
+ assert(!d.getElementById("shWorkspace").hidden);
+ assert.match(d.getElementById("shGreeting").textContent,/Welcome, Test/);
+ assert.equal(d.getElementById("shWelcomeImage").src,"https://assets.example.test/welcome.png");
+ assert.equal(d.getElementById("shTeamImage").src,"https://assets.example.test/team.png");
+ [...d.getElementById("shNav").querySelectorAll("button")].find(x=>x.textContent==="DocuNet").click();
+ assert(sent.some(m=>m.type==="STAFF_HOME_NAVIGATE"&&m.payload.path===SITE_MAP.docunet));
+ d.getElementById("shRefresh").click();
+ assert(sent.some(m=>m.type==="STAFF_HOME_REFRESH"));
+ receive("STAFF_HOME_ERROR",{message:"Access denied"});
+ assert(d.getElementById("shWorkspace").hidden);
+ assert.equal(d.getElementById("shNav").children.length,0);
+ dom.window.close();
 });
