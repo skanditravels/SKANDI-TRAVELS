@@ -2338,6 +2338,7 @@ function purchasesView(){
 function invoicesView(){
   const co=opts("FinanceCompanyCode","companyCode","companyName",["SK01"]), cur=opts("FinanceCurrency","currencyCode","currencyName",["USD","EUR","SEK"]), cc=opts("FinanceCostCenter","costCenterId","costCenterName",["CORP-FIN"]);
   return `<div class="split"><div class="stack"><div class="panel"><h3>Invoice Studio</h3><div class="panel-body"><div class="form-grid">
+    <div class="field"><label class="label">Document language</label><select id="invLanguage"><option value="">Template default</option><option value="en">English</option><option value="sv">Svenska</option><option value="no">Norsk</option><option value="da">Dansk</option><option value="fi">Suomi</option></select></div>
     <div class="field"><label class="label">Invoice type</label><select id="invType"><option value="CUSTOMER">Customer invoice</option><option value="SUPPLIER">Supplier invoice</option></select></div>
     <div class="field"><label class="label">Company</label><select id="invCompany">${co}</select></div><div class="field"><label class="label">Partner ID</label><input id="invPartner" class="input" placeholder="Customer or supplier ID"></div>
     <div class="field"><label class="label">Invoice date</label><input id="invDate" class="input" type="date"></div><div class="field"><label class="label">Due date</label><input id="invDue" class="input" type="date"></div><div class="field"><label class="label">Currency</label><select id="invCurrency">${cur}</select></div>
@@ -2347,7 +2348,8 @@ function invoicesView(){
     <div class="field full"><label class="label">Invoice note</label><textarea id="invNote"></textarea></div>
   </div><div class="row" style="margin-top:10px"><button class="btn primary" data-action="save-invoice">Save invoice</button><button class="btn ok" data-action="post-invoice">Save + post invoice</button><button class="btn" data-action="view-invoice-pdf">View PDF</button><button class="btn" data-action="print-pdf">Print PDF</button></div></div></div>
   <div class="panel"><h3>Invoices</h3><div class="panel-body">${table(filtered(col("FinanceCustomerInvoice").map(x=>({...x,type:"Customer"})).concat(col("FinanceSupplierInvoice").map(x=>({...x,type:"Supplier"}))),["invoiceNumber","customerId","supplierId","paymentStatus","postingStatus","companyCode"]),[
-    {h:"Type",w:".55fr",f:x=>esc(x.type)},{h:"Invoice",w:".8fr",f:x=>esc(x.invoiceNumber||x.customerInvoiceId||x.supplierInvoiceId)},{h:"Partner",w:".8fr",f:x=>esc(x.customerId||x.supplierId)},{h:"Date",w:".55fr",f:x=>esc(String(x.invoiceDate||"").slice(0,10))},{h:"Amount",w:".7fr",f:x=>money(x.grossAmount,x.currency)},{h:"Status",w:".7fr",f:x=>pill(x.paymentStatus||x.postingStatus)}
+    {h:"Type",w:".55fr",f:x=>esc(x.type)},{h:"Invoice",w:".8fr",f:x=>esc(x.invoiceNumber||x.customerInvoiceId||x.supplierInvoiceId)},{h:"Partner",w:".8fr",f:x=>esc(x.customerId||x.supplierId)},{h:"Date",w:".55fr",f:x=>esc(String(x.invoiceDate||"").slice(0,10))},{h:"Amount",w:".7fr",f:x=>money(x.grossAmount,x.currency)},{h:"Status",w:".7fr",f:x=>pill(x.paymentStatus||x.postingStatus)},
+    {h:"Document",w:".7fr",f:x=>x.type==="Customer"&&x.updatedAt?'<button class="btn" data-action="invoice-preview" data-id="'+esc(x._id)+'" data-updated="'+esc(x.updatedAt)+'">C02 preview</button>':"—"}
   ],"No invoices received.","invoice")}</div></div></div>
   <div class="panel"><h3>PDF / receipt viewer</h3><div class="panel-body">${viewerHtml()}</div></div></div>`;
 }
@@ -2426,7 +2428,7 @@ function collectPurchase(createPo=false){
 }
 function collectInvoice(postIt=false){
   const type=val("invType"), id=uid(type==="CUSTOMER"?"AR":"AP"), net=num("invNet"), tax=num("invTax"), gross=net+tax;
-  return {invoiceType:type,postIt,invoice:{invoiceType:type,partnerId:val("invPartner"),[type==="CUSTOMER"?"customerInvoiceId":"supplierInvoiceId"]:id,invoiceNumber:id,companyCode:val("invCompany"),[type==="CUSTOMER"?"customerId":"supplierId"]:val("invPartner"),invoiceDate:val("invDate"),dueDate:val("invDue"),currency:val("invCurrency"),netAmount:net,taxAmount:tax,grossAmount:gross,referenceNumber:val("invRef"),note:val("invNote"),paymentStatus:"Open",postingStatus:postIt?"POSTED":"DRAFT"},
+  return {invoiceType:type,postIt,invoice:{documentLanguage:val("invLanguage"),invoiceType:type,partnerId:val("invPartner"),[type==="CUSTOMER"?"customerInvoiceId":"supplierInvoiceId"]:id,invoiceNumber:id,companyCode:val("invCompany"),[type==="CUSTOMER"?"customerId":"supplierId"]:val("invPartner"),invoiceDate:val("invDate"),dueDate:val("invDue"),currency:val("invCurrency"),netAmount:net,taxAmount:tax,grossAmount:gross,referenceNumber:val("invRef"),note:val("invNote"),paymentStatus:"Open",postingStatus:postIt?"POSTED":"DRAFT"},
     line:{invoiceId:id,lineNo:1,description:val("invLineText"),netAmount:net,taxAmount:tax,grossAmount:gross,costCenterId:val("invCostCenter"),currency:val("invCurrency")},
     pdf:{invoicePdfId:uid("PDF"),invoiceId:id,invoiceNumber:id,documentType:type==="CUSTOMER"?"Customer invoice":"Supplier invoice",fileUrl:val("invPdfUrl"),status:"Attached"}};
 }
@@ -2454,6 +2456,7 @@ document.addEventListener("click",e=>{
   else if(a==="view-purchase-receipt")showPdf(val("prReceiptUrl"));
   else if(a==="save-invoice")saveComplex("FINANCE_SAVE_INVOICE",collectInvoice(false),"invoice");
   else if(a==="post-invoice")status("Posting requires approved balanced journal support. Save the invoice draft.","warn");
+  else if(a==="invoice-preview")post("FINANCE_INVOICE_PREVIEW",{id:action.dataset.id,updatedAt:action.dataset.updated});
   else if(a==="view-invoice-pdf")showPdf(val("invPdfUrl"));
   else if(a==="print-pdf"&&state.pdfUrl){
     window.open(state.pdfUrl,"_blank","noopener,noreferrer");
@@ -2482,6 +2485,11 @@ window.addEventListener("message", e => {
 
   const p = m.payload || {};
 
+  if(m.type==="FINANCE_INVOICE_FILE"&&p.base64){
+    const url=URL.createObjectURL(new Blob([Uint8Array.from(atob(p.base64),c=>c.charCodeAt(0))],{type:"application/pdf"}));
+    const a=document.createElement("a");a.href=url;a.download=p.fileName;a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);return;
+  }
   if (m.type === "CORPORATE_FINANCE_BOOTSTRAP") {
     clearTimeout(refreshTimer);
     state.connected = true;
