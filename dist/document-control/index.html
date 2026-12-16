@@ -21,11 +21,6 @@
 
 
 
-
-
-
-
-
 <style data-skandi-part="header">
 #riaintra-global-header-root {
   --shell-h: 52px;
@@ -856,6 +851,67 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
  #skandi-app-root .field-card{padding:11px}
  #skandi-app-root .paging{flex-wrap:wrap}
 }
+
+#skandi-app-root .drawer:has(.sf-sheet){width:min(860px,100%)}
+#skandi-app-root #drawerBody:has(.sf-sheet) .pair span{min-width:0}
+@media(max-width:560px){#skandi-app-root #drawerBody:has(.sf-sheet){padding-inline:10px}}
+
+#skandi-app-root .sf-sheet{--sf-navy:#022e64;--sf-ink:#121d2c;--sf-rule:#354358;--sf-pale:#eef3f9;--sf-space:clamp(7px,1.3cqw,12px);container-type:inline-size;min-width:0;width:100%;color:var(--sf-ink);font:14px/1.4 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;background:#fff;text-align:left}
+#skandi-app-root .sf-sheet *{box-sizing:border-box;min-width:0}
+#skandi-app-root .sf-sheet.sf-preview{padding:4%;box-shadow:0 2px 14px #0d2a471a}
+#skandi-app-root .sf-top,#skandi-app-root .sf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#skandi-app-root .sf-top{padding:2.2% 2.5%;margin-bottom:1.7%;border-top:4px solid var(--sf-navy);background:linear-gradient(105deg,#d7e6ff,#f6faff);color:var(--sf-navy)}
+#skandi-app-root .sf-brand{font:bold clamp(12px,2.25cqw,19px)/1.05 Arial;letter-spacing:.035em;flex:0 0 39%}
+#skandi-app-root .sf-brand img{display:block;width:100%;max-width:152px;height:clamp(26px,6.5cqw,50px);object-fit:contain;object-position:left center}
+#skandi-app-root .sf-ref{text-align:right;display:grid}
+#skandi-app-root .sf-number{font-size:max(13px, clamp(11px,1.9cqw,17px));letter-spacing:.02em}
+#skandi-app-root .sf-privacy{font-size:max(13px, clamp(11px,1.75cqw,15px));color:var(--sf-ink)}
+#skandi-app-root .sf-summary{display:grid;grid-template-columns:19fr 56fr 25fr;border:1px solid var(--sf-rule)}
+#skandi-app-root .sf-summary>div{padding:var(--sf-space);display:grid;align-content:center;gap:6px}
+#skandi-app-root .sf-summary>div+div{border-left:1px solid var(--sf-rule)}
+#skandi-app-root .sf-cap,#skandi-app-root .sf-label,#skandi-app-root .sf-sheet .sf-cell :is(label,.entry){font:bold clamp(10px,1.45cqw,12px)/1.32 Arial;letter-spacing:.025em;text-transform:uppercase;color:var(--sf-navy)}
+#skandi-app-root .sf-title{font:bold clamp(17px,3.25cqw,27px)/1.07 Arial;letter-spacing:-.029em;color:#111c2b}
+#skandi-app-root .sf-sheet .sf-instructions,#skandi-app-root .sf-value,#skandi-app-root .sf-required{font-size:max(13px, clamp(12px,1.68cqw,15px));line-height:1.45;margin:0;white-space:pre-wrap}
+#skandi-app-root .sf-sheet .sf-instructions{color:var(--sf-ink)}
+#skandi-app-root .sf-required,#skandi-app-root .sf-heading{color:var(--sf-navy)}
+#skandi-app-root .sf-prose{padding:var(--sf-space);border:solid var(--sf-rule);border-width:0 1px 1px}
+#skandi-app-root .sf-group{display:grid;grid-template-columns:8.5% minmax(0,1fr);border:solid var(--sf-rule);border-width:0 1px 1px}
+#skandi-app-root .sf-index{display:grid;place-items:center;font-weight:700;color:var(--sf-navy);background:#eaf0f7;border-right:1px solid var(--sf-rule);font-size:max(13px, clamp(12px,1.7cqw,16px))}
+#skandi-app-root .sf-group-title{font-size:max(13px, clamp(11px,1.5cqw,13px));font-weight:700;letter-spacing:.055em;line-height:1.35;text-transform:uppercase;padding:6px var(--sf-space);background:var(--sf-navy);color:white}
+#skandi-app-root .sf-line{display:flex;background:var(--sf-pale);align-items:stretch}
+#skandi-app-root .sf-line+.sf-line{border-top:1px solid var(--sf-rule)}
+#skandi-app-root .sf-cell{flex:1 0 0;display:grid;align-items:stretch}
+#skandi-app-root .sf-cell+.sf-cell{border-left:1px solid var(--sf-rule)}
+#skandi-app-root .sf-cell .sf-sample,#skandi-app-root .sf-sheet .sf-cell :is(label,.entry,.pair){display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:4px;border:0;padding:var(--sf-space);justify-content:flex-start;min-height:56px}
+#skandi-app-root .sf-sheet .sf-cell :is(span:not(.sf-hint),input,select,textarea,.pair strong){font:400 16px/1.38 Arial;letter-spacing:normal;text-transform:none;text-align:left;white-space:pre-wrap;color:#111820}
+#skandi-app-root .sf-sheet .sf-cell :is(input,select,textarea){border:1px solid #a2b3c7;border-radius:2px;padding:7px;min-width:0;width:100%;max-width:100%;min-height:44px;box-shadow:none;background:white;margin-top:auto}
+#skandi-app-root .sf-sheet .sf-cell textarea{min-height:92px;resize:vertical}
+#skandi-app-root .sf-sheet .sf-cell :is(input,select,textarea):focus{outline:2px solid #006469;outline-offset:1px}
+#skandi-app-root .sf-hint{font:normal 13px/1.4 Arial;color:#475f76}
+#skandi-app-root .sf-cell.sf-long{min-height:94px}
+#skandi-app-root .sf-cell.sf-signature{min-height:76px}
+#skandi-app-root .sf-signature .sf-hint{margin-top:auto;border-top:1px solid #748499;padding-top:3px}
+#skandi-app-root .sf-foot{margin-top:14px;padding-top:8px;border-top:1px solid #9db3cb;color:#4a607a;font-size:13px}
+#skandi-app-root .sf-preview .sf-cell .sf-sample{min-height:clamp(42px,8cqw,66px);padding:clamp(5px,1.1cqw,10px)}
+#skandi-app-root .sf-preview .sf-label{font-size:max(13px, clamp(9px,1.52cqw,12px))}
+@container (max-width:510px){
+  #skandi-app-root .sf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skandi-app-root .sf-summary .sf-purpose{grid-row:1;grid-column:1/-1;border:0;border-bottom:1px solid var(--sf-rule);padding:14px 10px}
+  #skandi-app-root .sf-title{font-size:21px}
+  #skandi-app-root .sf-instructions,#skandi-app-root .sf-value{font-size:13px}
+  #skandi-app-root .sf-sheet .sf-group{display:block;position:relative}
+  #skandi-app-root .sf-index{position:absolute;top:0;left:0;height:30px;width:36px;background:transparent;border-right:1px solid #7a9ec7;color:#fff}
+  #skandi-app-root .sf-group-title{padding:7px 8px 7px 44px;min-height:30px}
+  #skandi-app-root .sf-line{display:grid;grid-template-columns:minmax(0,1fr)}
+  #skandi-app-root .sf-cell+.sf-cell{border-left:0;border-top:1px solid var(--sf-rule)}
+  #skandi-app-root .sf-label,#skandi-app-root .sf-sheet .sf-cell :is(label,.entry){font-size:13px}
+  #skandi-app-root .sf-sheet .sf-cell :is(label,.entry){padding:10px}
+}
+@media print{
+  #skandi-app-root .sf-sheet{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #skandi-app-root .sf-top,#skandi-app-root .sf-summary,#skandi-app-root .sf-group,#skandi-app-root .sf-line,#skandi-app-root .sf-words,#skandi-app-root .sf-cell{break-inside:avoid}
+  #skandi-app-root .sf-group-title{break-after:avoid}
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -1162,6 +1218,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   <div id="drawerStatus" role="status" aria-live="polite"></div>
   <div id="drawerBody"></div>
 </dialog>
+
 
 
 </div>
@@ -2124,6 +2181,111 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
 <script data-skandi-part="document-control">(function(){
 const __root=window.document.getElementById("skandi-app-root");
 const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+// Presentation only. Staff and member controllers create and validate their own inputs.
+// Callers must pass the fields visible to this viewer, in their pinned order.
+(()=>{
+"use strict";
+const names={BLANK:"Printable form",REPORT:"Incident report",FORM:"Form",AGREEMENT:"Agreement"};
+const applies=layout=>!!layout&&Object.hasOwn(names,layout.kind);
+function part(tag,style,value){
+  const el=document.createElement(tag);
+  el.className="sf-"+style;
+  if(value)el.textContent=value;
+  return el;
+}
+let logo="";
+function applyLogo(box){
+  if(!logo||box.querySelector("img"))return;
+  const img=document.createElement("img");
+  img.alt="SKANDI Travels";
+  img.onload=()=>{box.replaceChildren(img);};
+  img.src=logo;
+}
+window.addEventListener("message",e=>{
+  if(e.source!==window.parent||e.data?.source!=="SKANDI_WIX_PARENT")return;
+  const {type,payload}=e.data;
+  const assets=type==="SKANDI_MASTER_CONFIG"?payload?.brand?.assets:type==="SKANDI_MASTER_ASSETS"?payload:null;
+  const src=assets?.logos?.skandiNavySide||assets?.logos?.customerHeader;
+  if(typeof src!=="string"||!src.startsWith("https://"))return;
+  logo=src;
+  document.querySelectorAll(".sf-brand").forEach(applyLogo);
+});
+function groupRows(fields,layout){
+  const groups=[];
+  let group,row;
+  for(const field of fields){
+    const cell=layout.grid?.[field.key]||field;
+    const title=cell.group||"Details";
+    if(!group||title!==group.title){
+      group={title,rows:[]};groups.push(group);row=null;
+    }
+    const width=[2,3,4,6,8,9,12].includes(cell.width)?cell.width:12;
+    if(!row||row.used+width>12){row={used:0,cells:[]};group.rows.push(row);}
+    row.cells.push({field,cell,width});row.used+=width;
+  }
+  return groups;
+}
+function preview(field,cell){
+  const el=part("div","sample");
+  el.append(part("b","label",(field.label||"Field")+(field.required?" *":"")));
+  const hint=field.type==="choice"?field.options.join("   /   "):field.type==="boolean"?"Yes   /   No":
+    field.type==="date"?"YYYY-MM-DD":field.source?"From booking":cell.box==="signature"?"Signature and date":"";
+  el.append(part("span","hint",hint));
+  return el;
+}
+function mount(host,{layout,title,number,version,fields,sections=[],mode="",answer=preview}){
+  const h=layout.header||layout;
+  const sheet=part("article","sheet");
+  if(answer===preview)sheet.classList.add("sf-preview");
+  const top=part("div","top"),brand=part("div","brand","SKANDI TRAVELS"),id=part("div","ref");
+  applyLogo(brand);
+  const ref=[number,version&&"Version "+version].filter(Boolean).join("   /   ");
+  id.append(part("b","number",ref||names[layout.kind]));
+  if(h.confidential)id.append(part("span","privacy","Confidential"));
+  top.append(brand,id);
+  const header=part("div","summary");
+  const who=part("div","party"),purpose=part("div","purpose"),destination=part("div","route");
+  who.append(part("b","cap","To be completed by"),part("span","value",h.completedBy||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff")));
+  purpose.append(part("div","title",title||names[layout.kind]));
+  if(h.instructions)purpose.append(part("p","instructions",h.instructions));
+  if(fields.some(f=>f.required))purpose.append(part("b","required","* Required fields"));
+  destination.append(part("b","cap","Return to"),part("span","value",h.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control")));
+  header.append(who,purpose,destination);
+  sheet.append(top,header);
+  const prose=()=>{
+    for(const [i,s] of sections.entries()){
+      const block=part("div","prose");
+      block.append(part("strong","heading",(i+1)+". "+s.title),part("p","instructions",s.body));
+      sheet.append(block);
+    }
+  };
+  if(layout.kind!=="AGREEMENT")prose();
+  for(const [i,g] of groupRows(fields,layout).entries()){
+    const section=part("section","group");
+    const label=String(i+1).padStart(2,"0");
+    section.setAttribute("aria-label",label+" "+g.title);
+    const track=part("div","track");
+    track.append(part("div","group-title",g.title));
+    for(const row of g.rows){
+      const line=part("div","line");
+      for(const {field,cell,width} of row.cells){
+        const box=part("div","cell");
+        box.style.flexGrow=String(width);
+        if(cell.box==="long"||cell.box==="signature")box.classList.add("sf-"+cell.box);
+        box.append(answer(field,cell));line.append(box);
+      }
+      track.append(line);
+    }
+    section.append(part("div","index",label),track);sheet.append(section);
+  }
+  if(layout.kind==="AGREEMENT")prose();
+  const footer=part("div","foot");
+  footer.append(part("span","code",ref),part("span","copy",mode));
+  sheet.append(footer);host.replaceChildren(sheet);
+}
+window.SkandiForm=Object.freeze({applies,mount});
+})();
+
 (() => {
 "use strict";
 const SOURCE = "SKANDI_DOCUMENT_CONTROL", PARENT = "SKANDI_WIX_PARENT";
@@ -2390,7 +2552,7 @@ function definitionView(data) {
       expectedTemplateVersion:d.template_version,expectedUpdatedAt:d.updated_at});
   };
 }
-function answer(field,writable) {
+function answer(field,writable,cell) {
   const value=field.value;
   if (!writable || field.locked || field.audience!=="staff") {
     return pair(field.label+(field.required?" *":"")+" · "+(field.locked?"Source":words(field.audience)),
@@ -2402,6 +2564,8 @@ function answer(field,writable) {
     const options=field.type==="choice"?field.options:[true,false];
     control='<select'+attr+'>'+option("","Choose an answer")+options.map(v=>option(String(v),
       v===true?"Yes":v===false?"No":v,value==null?null:String(value))).join("")+'</select>';
+  } else if (field.type==="string" && cell && cell.box!=="long") {
+    control='<input'+attr+' type="text" maxlength="'+esc(field.maxLength)+'" value="'+esc(value)+'">';
   } else if (field.type==="string") {
     control='<textarea'+attr+' maxlength="'+esc(field.maxLength)+'">'+esc(value)+'</textarea>';
   } else {
@@ -2437,14 +2601,26 @@ function instanceView(data) {
     (data.missingMappings.length?note("Missing source values · "+data.missingMappings.join(", "),true):"")+
     (!data.fields.length?note("This record has no editable form. New fields apply only to new documents."):"")+
     (data.fields.some(f=>f.audience==="customer") && d.status==="DRAFT"?note("The booking customer must submit this draft before staff review."):"")+
-    (data.layout?.sections||[]).map((s,i)=>'<section><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div style="white-space:pre-wrap">'+esc(s.body)+'</div></section>').join("")+
-    '<form id="answers">'+data.fields.map((f,i)=>{
-      const group=data.layout?.grid?.[f.key]?.group;
-      return (group&&group!==data.layout?.grid?.[data.fields[i-1]?.key]?.group?'<h3>'+esc(group)+'</h3>':'')+answer(f,writable);
-    }).join("")+
+    '<form id="answers"><div id="documentFields" class="stack"></div>'+
     '<div class="buttons">'+(data.canDownload?'<button type="button" id="staffPdf">Download staff PDF</button>':"")+controls+'</div><div id="reasonPanel" hidden class="stack"><label>Reason for the change<textarea id="actionReason" maxlength="400"></textarea></label>'+
     '<div class="buttons"><button type="button" class="danger" id="confirmAction"></button><button type="button" id="back">Go back</button></div></div></form>'+
     log(data.history);
+  const fields=$("documentFields");
+  if(window.SkandiForm?.applies(data.layout)){
+    window.SkandiForm.mount(fields,{layout:data.layout,fields:data.fields,sections:data.layout.sections,
+      number:d.document_number,version:data.template,title:data.name,mode:"Staff copy",
+      answer:(field,cell)=>{
+        const wrap=document.createElement("div");
+        wrap.innerHTML=answer(field,writable,cell);
+        return wrap.firstElementChild;
+      }});
+  }else{
+    fields.innerHTML=(data.layout?.sections||[]).map((s,i)=>'<section><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div style="white-space:pre-wrap">'+esc(s.body)+'</div></section>').join("")+
+      data.fields.map((f,i)=>{
+        const group=data.layout?.grid?.[f.key]?.group;
+        return (group&&group!==data.layout?.grid?.[data.fields[i-1]?.key]?.group?'<h3>'+esc(group)+'</h3>':'')+answer(f,writable);
+      }).join("");
+  }
   const stamp={documentId:d.id,expectedVersion:d.version,expectedUpdatedAt:d.updated_at};
   if ($("staffPdf")) $("staffPdf").onclick=()=>request("PDF",stamp);
   $("answers").onsubmit=e=>e.preventDefault();

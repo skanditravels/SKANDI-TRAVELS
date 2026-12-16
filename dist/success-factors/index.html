@@ -6540,7 +6540,13 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       };
     }
 
+    // Older Wix sessions still use the original name. Only relabel a granted app.
+    function creatorLabel(item) {
+      return item.id === "policies" && item.title === "Policy Control"
+        ? {...item,title:"Document Creator",subtitle:"Policy Control, manuals, forms and templates"} : item;
+    }
     function normalizeAppItem(item = {}, index = 0, fallbackRole = currentUserRole) {
+      item=creatorLabel(item);
       const palette = [
         ["#0057d2", "#eaf3fc"],
         ["#046c7a", "#e2f4f6"],
@@ -6569,6 +6575,9 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     }
 
     function normalizeQuickAction(item = {}, index = 0, fallbackRole = currentUserRole) {
+      if ((item.target || item.appId || item.id) === "policies" && item.title === "Policy Control") {
+        item={...item,title:"Document Creator",subtitle:"Policy Control, manuals, forms and templates"};
+      }
       const title = String(item.title || item.label || "").trim();
       const target = String(item.target || item.appId || item.id || "").trim();
       const path = String(item.path || item.href || item.route || "").trim();
