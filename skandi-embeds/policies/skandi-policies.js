@@ -75,52 +75,14 @@ function safeInternalPath(value){
 }
 
 function cleanHtml(value){
-  const doc=new DOMParser().parseFromString(`<div>${String(value||"")}</div>`,"text/html");
-  const root=doc.body.firstElementChild;
-  if(!root)return"";
-
-  root.querySelectorAll(
-    "script,style,iframe,object,embed,form,input,button,textarea,select,meta,link,base"
-  ).forEach(node=>node.remove());
-
-  root.querySelectorAll("*").forEach(node=>{
-    [...node.attributes].forEach(attr=>{
-      const name=attr.name.toLowerCase();
-      const raw=String(attr.value||"");
-
-      if(name.startsWith("on")||name==="style"||name==="srcdoc"||name==="id"){
-        node.removeAttribute(attr.name);
-        return;
-      }
-
-      if(name==="href"||name==="src"){
-        const safe=safeUrl(raw);
-        if(safe)node.setAttribute(attr.name,safe);
-        else node.removeAttribute(attr.name);
-        return;
-      }
-
-      if(![
-        "class","title","colspan","rowspan","scope","rel","target","aria-label"
-      ].includes(name)&&!name.startsWith("data-")){
-        node.removeAttribute(attr.name);
-      }
-    });
-
-    if(node.tagName==="A"&&node.getAttribute("href")){
-      const href=node.getAttribute("href")||"";
-      node.setAttribute("rel","noopener noreferrer");
-      if(href.startsWith("/")){
-        node.removeAttribute("target");
-      }else if(/^https?:/i.test(href)){
-        node.setAttribute("target","_blank");
-      }
-    }
-  });
-
-  return root.innerHTML;
+  const template=document.createElement("template");
+  template.innerHTML=window.SkandiForm.richHtml(value,true);
+  for(const link of template.content.querySelectorAll("a[href]")){
+    const href=link.getAttribute("href");
+    if(/^https?:/i.test(href))link.setAttribute("target","_blank");
+  }
+  return template.innerHTML;
 }
-
 function formatDate(value){
   if(!value)return"Not set";
   const date=new Date(`${String(value).slice(0,10)}T12:00:00Z`);
@@ -588,10 +550,10 @@ function render(){
 
       <div class="document-body">
         ${current.introductionHtml
-          ?`<div class="introduction">${cleanHtml(current.introductionHtml)}</div>`
+          ?`<div class="introduction document-rich-content">${cleanHtml(current.introductionHtml)}</div>`
           :""}
 
-        <div class="policy-body" id="policyBody">
+        <div class="policy-body document-rich-content" id="policyBody">
           ${body}
         </div>
 
