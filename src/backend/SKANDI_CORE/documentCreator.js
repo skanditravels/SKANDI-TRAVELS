@@ -50,11 +50,11 @@ function normalize(data,strict=false){
     const depth=s.depth??0;
     requireThat(!hierarchy||(Number.isInteger(depth)&&depth>=0&&depth<=11&&depth<=(i?priorDepth+1:0)),"CREATOR_SECTION_DEPTH");
     priorDepth=depth;
-    return {title:text(s.title,200,strict),body:text(s.body,60000,strict),...(hierarchy?{depth}:{})};
+    return {title:text(s.title,200,strict),body:text(s.body,60000,strict),...(hierarchy&&s.depth!==undefined?{depth}:{})};
   });
   const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
   requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
-  const letterhead=branded?{brand,footerStyle,contact:text(d.contact,300),footerText:text(d.footerText,500),
+  const letterhead=branded&&(d.brand!==undefined||!strict)?{brand,footerStyle,contact:text(d.contact,300),footerText:text(d.footerText,500),
     recipient:text(d.recipient,240),reference:text(d.reference,80),classification:text(d.classification,60),...(!manual?{}:{confidential:d.confidential===true})}:{};
 
   const cleanFields=fields.map(f=>{
