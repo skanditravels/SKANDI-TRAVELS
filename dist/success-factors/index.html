@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#022e64">
-<title>RIAINTRA · SuccessFactors | SKANDI</title>
+<title>SuccessFactors · Employee Central | SKANDI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
@@ -5498,10 +5498,10 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       }
     }
 
-    // Return to Dashboard is hidden only on the Success Factors dashboard itself.
+    // Return to Dashboard is hidden only on RIAINTRA Home.
     const normalizedCurrent = String(current || "").split("?")[0].replace(/\/$/, "") || "/";
     if ($("returnDashboardBtn")) {
-      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/success-factors";
+      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/home";
     }
   }
 
@@ -5524,7 +5524,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
   $("returnDashboardBtn")?.addEventListener("click", () => {
     post("RIAINTRA_NAVIGATE", {
-      path:config?.routes?.successFactors || "/riaintra/success-factors"
+      path:config?.routes?.staffHome || "/riaintra/home"
     });
   });
 
@@ -5596,7 +5596,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
 (()=>{
   const SOURCE="SKANDI_RIAINTRA_FOOTER",PARENT="SKANDI_WIX_PARENT";
-  const LEGAL_PATH="/riaintra/success-factors/legal-internal";
+  const LEGAL_PATH="/riaintra/home/legal-internal";
   let config=null;
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]));
@@ -7938,14 +7938,12 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
     function navItems() {
       const items = [
-        { id: "home", label: "Home", icon: "home" }
+        { id: "home", label: "Employee Central", icon: "home" }
       ];
       if (!portalState.connected) return items;
       const connectedItems = [
         ...items,
         { id: "tasks", label: "My Work", icon: "task" },
-        { id: "apps", label: "Applications", icon: "apps" },
-        { id: "news", label: "Company News", icon: "news" },
         { id: "profile", label: "My Profile", icon: "profile" },
         { id: "directory", label: "Colleagues", icon: "directory" }
       ];
@@ -7964,7 +7962,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       return "#/" + view;
     }
 
-    const rememberedWorkspaceViews = new Set(["home", "tasks", "apps", "news", "directory"]);
+    const rememberedWorkspaceViews = new Set(["home", "tasks", "profile", "directory"]);
     function workspacePreferenceKey() {
       const id = String(portalState.profile?.agentUserId || portalState.profile?.id || "");
       if (!portalState.connected || !id) return "";
@@ -7999,6 +7997,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
           currentHrView = modules[0][0];
         }
       }
+      if (["app","apps","news"].includes(view)) { view="home"; appId=null; }
       currentView = view;
       currentAppId = appId;
       rememberWorkspaceView(view);
@@ -8030,19 +8029,9 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       }
       const raw = window.location.hash.replace(/^#\/?/, "");
       const parts = raw.split("/").filter(Boolean);
-      const validViews = ["home", "tasks", "apps", "news", "profile", "directory"];
+      const validViews = ["home", "tasks", "profile", "directory"];
       const modules = allowedHrModules();
       if (modules.length && portalState.hr.authorized !== false) validViews.push("hr");
-
-      if (parts[0] === "app" && parts[1]) {
-        const candidate = decodeURIComponent(parts[1]);
-        const app = roleItems("applicationTiles").find(item => item.id === candidate);
-        if (app) {
-          currentView = "app";
-          currentAppId = candidate;
-          return;
-        }
-      }
 
       if (parts[0] === "hr" && validViews.includes("hr")) {
         const requestedModule = decodeURIComponent(parts[1] || "");
@@ -8245,70 +8234,14 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
     function renderHome() {
       if (!portalState.connected) return renderConnectionState();
-      const role = getRole();
-      const ctx = role.org;
-      const tasks = roleItems("toDoTasks").filter(item => !completedTasks.has(item.id) && !dismissedTasks.has(item.id));
-      const notifications = roleItems("notifications").filter(item => !readNotifications.has(item.id));
-      const news = roleItems("newsItems");
-      const apps = recommendedApps(4);
-      const visibleAppIds = new Set(apps.map(app => String(app.id)));
-      const quickActions = roleItems("quickActions")
-        .filter(action => !visibleAppIds.has(String(action.target || action.id)))
-        .slice(0, 3);
-      const secondaryNews = news.filter((_,index)=>index!==currentNewsIndex).slice(0,4);
-      const links = portalState.usefulLinks.filter(scopeAllows).slice(0,6);
-      const today = new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric"}).format(new Date());
-      const chips = orgContextPills(ctx);
-
-      return `
-        <main class="page intranet-home" id="mainContent">
-          <section class="welcome-band">
-            ${intranetMedia.welcome ? `<img class="sf-welcome-image" src="${escapeHtml(intranetMedia.welcome)}" alt="">` : ""}
-            <div>
-              <div class="welcome-kicker">${icon("home",15)} RIA INTRA · SKANDI Employee Intranet</div>
-              <h1>${escapeHtml(greetingForNow())}${role.firstName ? ", " + escapeHtml(role.firstName) : ""}</h1>
-              <p>${escapeHtml(today)} · Welcome to your personalized SKANDI workspace. Find your news, colleagues and tools in one place.</p>
-              <div class="identity-chips">${chips.map(value=>`<span class="identity-chip">${icon("check",12)} ${escapeHtml(value)}</span>`).join("")}</div>
-            </div>
-            <details class="welcome-profile-details" ${window.matchMedia && window.matchMedia("(max-width: 680px)").matches ? "" : "open"}><summary>My organization</summary><aside class="welcome-profile" aria-label="Your organization context">
-              <div class="profile-line"><span>Job title</span><strong>${escapeHtml(ctx.jobTitle||role.title)}</strong></div>
-              <div class="profile-line"><span>Department</span><strong>${escapeHtml(ctx.departmentName||"—")}</strong></div>
-              <div class="profile-line"><span>Base / market</span><strong>${escapeHtml(ctx.baseName||"—")}</strong></div>
-              <div class="profile-line"><span>SK-ID</span><strong>${escapeHtml(role.employeeId)}</strong></div>
-              <div class="profile-line"><span>Access profile</span><strong>${escapeHtml(ctx.accessRole||"Assigned access")}</strong></div>
-            </aside></details>
-          </section>
-
-          <section class="sf-mobile-shortcuts" aria-label="Quick access">
-            <button class="sf-shortcut" type="button" data-route="tasks"><span class="sf-shortcut-icon">${icon("task",18)}</span><strong>My Work</strong><small>${tasks.length === 1 ? "1 open item" : tasks.length + " open items"}</small></button>
-            <button class="sf-shortcut" type="button" data-route="apps"><span class="sf-shortcut-icon">${icon("apps",18)}</span><strong>Applications</strong><small>Your tools</small></button>
-            <button class="sf-shortcut" type="button" data-route="profile"><span class="sf-shortcut-icon">${icon("profile",18)}</span><strong>My Profile</strong><small>View details</small></button>
-          </section>
-
-          <div class="intranet-columns">
-            <div class="intranet-stack">
-              ${news.length ? `<section aria-labelledby="companyNewsHeading"><div class="section-header"><div class="section-title-group"><h2 id="companyNewsHeading">Company News</h2><p>Corporate, department and local announcements relevant to you.</p></div><button class="text-button" type="button" data-route="news">All news ${icon("arrowRight",14)}</button></div>${renderHero()}</section>` : `<section class="intranet-panel"><div class="intranet-panel-head"><div><h2>Company News</h2><p>Corporate, department and local announcements.</p></div></div><div class="intranet-panel-body">${renderMiniNews([])}</div></section>`}
-
-              <section class="section tool-section" aria-labelledby="workspaceHeading">
-                <div class="section-header"><div class="section-title-group"><h2 id="workspaceHeading">Your workspace</h2><p>Applications you already have access to, prioritized for ${escapeHtml(ctx.departmentCode||ctx.jobTitle||"your role")}.</p></div><button class="text-button" type="button" data-route="apps">Application library ${icon("arrowRight",14)}</button></div>
-                ${quickActions.length ? `<div class="quick-actions-card" style="margin-bottom:11px">${quickActions.map(action=>`<button class="quick-action" type="button" data-action="${action.path?"navigate-parent":"open-app"}" data-id="${escapeHtml(action.target)}" data-path="${escapeHtml(action.path||"")}"><span class="quick-action-icon">${icon(action.icon,20)}</span><span><strong>${escapeHtml(action.title)}</strong><span>${escapeHtml(action.subtitle)}</span></span></button>`).join("")}</div>` : ""}
-                ${apps.length ? `<div class="launchpad-grid">${apps.map(renderAppTile).join("")}</div>` : `<div class="empty-card"><span class="empty-icon">${icon("apps",24)}</span><strong>No applications assigned</strong><span>Your available applications will appear here.</span></div>`}
-                <div class="scope-access-note">${icon("lock",12)} Applications shown are based on your assigned access.</div>
-              </section>
-
-              <section class="section" aria-labelledby="aroundHeading"><div class="section-header"><div class="section-title-group"><h2 id="aroundHeading">Around SKANDI</h2><p>More updates across the company and your organization.</p></div></div>${renderMiniNews(secondaryNews)}</section>
-
-              <section class="section" aria-labelledby="teamHeading"><div class="section-header"><div class="section-title-group"><h2 id="teamHeading">People & Organization</h2><p>Colleagues connected to your department or work location.</p></div><button class="text-button" type="button" data-route="directory">Directory ${icon("arrowRight",14)}</button></div>${intranetMedia.team ? `<img class="sf-team-image" src="${escapeHtml(intranetMedia.team)}" alt="">` : ""}${renderTeamStrip(ctx)}</section>
-            </div>
-
-            <aside class="intranet-stack">
-              ${renderFocusPanel(tasks,notifications)}
-              <section class="intranet-panel"><div class="intranet-panel-head"><div><h2>Your SKANDI context</h2><p>Your team and work location.</p></div></div><div class="intranet-panel-body">${renderContextCards(ctx)}</div></section>
-              <section class="intranet-panel"><div class="intranet-panel-head"><div><h2>Useful links</h2><p>Quick access to your services.</p></div></div><div class="side-list">${links.length?links.map(link=>`<button class="side-action" type="button" data-action="navigate-parent" data-path="${escapeHtml(link.path)}"><span class="side-action-icon">${icon(link.icon,18)}</span><span><strong>${escapeHtml(link.title)}</strong><span>${escapeHtml(link.subtitle)}</span></span></button>`).join(""):`<div class="search-empty">No additional links were returned for this profile.</div>`}</div></section>
-              <section class="intranet-panel"><div class="intranet-panel-head"><div><h2>My profile</h2><p>Employment and organization details.</p></div><button class="text-button" type="button" data-route="profile">Open ${icon("arrowRight",13)}</button></div><div class="intranet-panel-body"><div class="scope-pills">${chips.map(value=>`<span class="scope-pill">${icon("check",10)} ${escapeHtml(value)}</span>`).join("")||'<span class="scope-pill">Authenticated employee</span>'}</div></div></section>
-            </aside>
-          </div>
-        </main>`;
+      const role = getRole(), ctx = role.org;
+      return `<main class="page" id="mainContent">
+        <section class="hr-admin-header"><div><span class="hr-admin-kicker">SKANDI · HUMAN RESOURCES</span><h1>SuccessFactors</h1><p>Employee Central, employment records and HR self-service.</p></div><button class="secondary-button" type="button" data-action="navigate-parent" data-path="/riaintra/home">RIAINTRA Home</button></section>
+        <section class="section"><div class="section-header"><div class="section-title-group"><h2>My employee file</h2><p>${escapeHtml(role.firstName||"Employee")} · ${escapeHtml(ctx.jobTitle||role.title||"")}</p></div><button class="primary-button" type="button" data-route="profile">Open employee profile</button></div>${renderContextCards(ctx)}</section>
+        <section class="section"><div class="section-header"><div class="section-title-group"><h2>People &amp; Organization</h2><p>Find your colleagues and organizational information.</p></div><button class="text-button" type="button" data-route="directory">Employee directory</button></div>${renderTeamStrip(ctx)}</section>
+        <section class="section"><div class="section-header"><div class="section-title-group"><h2>HR tasks</h2><p>Assigned employee and onboarding actions.</p></div><button class="secondary-button" type="button" data-route="tasks">My Work</button></div></section>
+        ${hasHrAccess()&&portalState.hr.authorized!==false?`<section class="section"><div class="section-header"><div class="section-title-group"><h2>HR Administration</h2><p>Employee records, organization, recruiting and authorized HR modules.</p></div><button class="primary-button" type="button" data-route="hr">Open HR Administration</button></div></section>`:""}
+      </main>`;
     }
 
     function renderHero() {
@@ -10879,7 +10812,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
           </div>
         `,
         footer: `
-          <button class="ghost-button" type="button" data-action="navigate-parent" data-path="/riaintra/success-factors/helpdesk">Open ServiceDesk</button>
+          <button class="ghost-button" type="button" data-action="navigate-parent" data-path="/riaintra/home/helpdesk">Open ServiceDesk</button>
           <button class="primary-button" type="button" data-action="close-dialog">Close</button>
         `
       });

@@ -35,31 +35,32 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | cookiePreferences | /about/legal/cookie-preferences | skandi-embeds/cookie-preferences/skandi-cookie-preferences.{html,css,js} | public / public | src/pages/masterPage.js | BUILT |
 | riaintra | /riaintra | riaintra-embeds/riaintra/riaintra.{html,css,js} | riaintra / none | src/pages/RIAINTRA.rc14z.js | BUILT |
 | staffLogin | /riaintra | Alias of riaintra | riaintra / none | src/pages/RIAINTRA.rc14z.js | ALIAS |
-| successFactors | /riaintra/success-factors | riaintra-embeds/success-factors/success-factors.{html,css,js} | riaintra / riaintra | src/pages/Success Factors.sh6tw.js | BUILT |
-| legalInternal | /riaintra/success-factors/legal-internal | riaintra-embeds/legal-internal/skandi-legal-internal.{html,css,js} | riaintra / riaintra | src/pages/RIAINTRA Legal.xvi17.js | BUILT |
-| alteaLaunchpad | /riaintra/success-factors/altea | altea-embeds/altea-launchpad/skandi-altea-launchpad.{html,css,js} | altea / altea | src/pages/ALTEA Launchpad.ajs4y.js | BUILT |
-| alteaReservations | /riaintra/success-factors/altea/reservations | altea-embeds/altea-reservations/skandi-altea-reservations.{html,css,js} | altea / altea | src/pages/Reservations.ly2n8.js | BUILT |
-| opsControl | /riaintra/success-factors/altea/ops | altea-embeds/ops-control/skandi-ops-control.{html,css,js} | altea / altea | src/pages/OPS Control.uposx.js | BUILT |
-| eos | /riaintra/success-factors/altea/eos | altea-embeds/eos/skandi-eos.{html,css,js} | altea / altea | src/pages/masterPage.js | BUILT |
-| inventoryControl | /riaintra/success-factors/altea/inventory-control | altea-embeds/inventory-control/skandi-inventory-control.{html,css,js} | altea / altea | src/pages/Inventory Control.jsdik.js | BUILT |
-| uniformCenter | /riaintra/success-factors/uniform | riaintra-embeds/uniform-center/skandi-uniform-center.{html,css,js} | riaintra / riaintra | src/pages/Uniform Center.lukfc.js | BUILT |
-| uniformControl | /riaintra/success-factors/uniform/admin-control | riaintra-embeds/uniform-control/skandi-uniform-control.{html,css,js} | riaintra / riaintra | src/pages/Uniform Control.yx92b.js | BUILT |
-| alteaTimatic | /riaintra/success-factors/altea/timatic | altea-embeds/altea-timatic/skandi-altea-timatic.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
-| mail | /riaintra/success-factors/mail | riaintra-embeds/mail/skandi-mail.{html,css,js} | riaintra / riaintra | src/pages/Mail.ecik8.js | BUILT |
-| docunet | /riaintra/success-factors/docunet | riaintra-embeds/docunet/skandi-docunet.{html,css,js} | riaintra / riaintra | src/pages/DocuNet.twh13.js | BUILT |
-| docunetAdmin | /riaintra/success-factors/docunet/admin | riaintra-embeds/docunet-admin/skandi-docunet-admin.{html,css,js} | riaintra / riaintra | src/pages/DocuNet Administration.u5a64.js | BUILT |
-| serviceDesk | /riaintra/success-factors/service-desk | riaintra-embeds/service-desk/skandi-service-desk.{html,css,js} | riaintra / riaintra | src/pages/Customer Service Desk.benbs.js | BUILT |
-| policyControl | /riaintra/success-factors/policy-control | riaintra-embeds/policy-control/skandi-policy-control.{html,css,js} | riaintra / riaintra | src/pages/Policy Control.ec9p4.js | BUILT |
-| mediaControl | /riaintra/success-factors/media-control | riaintra-embeds/media-control/skandi-media-control.{html,css,js} | riaintra / riaintra | src/pages/Media Control.chm91.js | BUILT |
-| storeControl | /riaintra/success-factors/store-control | riaintra-embeds/store-control/skandi-store-control.{html,css,js} | riaintra / riaintra | src/pages/The Store Control.y10le.js | BUILT |
-| automationControl | /riaintra/success-factors/automation-control | riaintra-embeds/automation-control/skandi-automation-control.{html,css,js} | riaintra / riaintra | src/pages/Automation Control.ometk.js | BUILT |
-| helpDesk | /riaintra/success-factors/helpdesk | riaintra-embeds/help-desk/skandi-help-desk.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
-| financeControl | /riaintra/success-factors/finance-control | riaintra-embeds/finance-control/skandi-finance-control.{html,css,js} | riaintra / riaintra | src/pages/Finance Control.gboi3.js | BUILT |
-| documentControl | /riaintra/success-factors/document-control | riaintra-embeds/document-control/skandi-document-control.{html,css,js} | riaintra / riaintra | src/pages/Staff Document Control.ycgof.js | BUILT |
-| transportCompliance | /riaintra/success-factors/altea/transport-compliance | altea-embeds/transport-compliance/skandi-transport-compliance.{html,css,js} | altea / altea | src/pages/Transport Compliance Control.bsgb8.js | BUILT |
-| internalPolicies | /riaintra/success-factors/legal-internal/policies-internal | riaintra-embeds/internal-policies/skandi-internal-policies.{html,css,js} | riaintra / riaintra | src/pages/RIAINTRA Policies.k053q.js | BUILT |
-| infoControl | /riaintra/success-factors/altea/info-control | altea-embeds/info-control/skandi-info-control.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
-| payroll | /riaintra/success-factors/payroll | riaintra-embeds/payroll/skandi-payroll.{html,css,js} | riaintra / riaintra | src/pages/Payroll.rzo0a.js | BUILT |
+| staffHome | /riaintra/home | riaintra-embeds/staff-home/skandi-staff-home.{html,css,js} | riaintra / riaintra | src/pages/masterPage.js | BUILT |
+| successFactors | /riaintra/home/success-factors | riaintra-embeds/success-factors/success-factors.{html,css,js} | riaintra / riaintra | src/pages/Success Factors.sh6tw.js | BUILT |
+| legalInternal | /riaintra/home/legal-internal | riaintra-embeds/legal-internal/skandi-legal-internal.{html,css,js} | riaintra / riaintra | src/pages/RIAINTRA Legal.xvi17.js | BUILT |
+| alteaLaunchpad | /riaintra/home/altea | altea-embeds/altea-launchpad/skandi-altea-launchpad.{html,css,js} | altea / altea | src/pages/ALTEA Launchpad.ajs4y.js | BUILT |
+| alteaReservations | /riaintra/home/altea/reservations | altea-embeds/altea-reservations/skandi-altea-reservations.{html,css,js} | altea / altea | src/pages/Reservations.ly2n8.js | BUILT |
+| opsControl | /riaintra/home/altea/ops | altea-embeds/ops-control/skandi-ops-control.{html,css,js} | altea / altea | src/pages/OPS Control.uposx.js | BUILT |
+| eos | /riaintra/home/altea/eos | altea-embeds/eos/skandi-eos.{html,css,js} | altea / altea | src/pages/masterPage.js | BUILT |
+| inventoryControl | /riaintra/home/altea/inventory-control | altea-embeds/inventory-control/skandi-inventory-control.{html,css,js} | altea / altea | src/pages/Inventory Control.jsdik.js | BUILT |
+| uniformCenter | /riaintra/home/uniform | riaintra-embeds/uniform-center/skandi-uniform-center.{html,css,js} | riaintra / riaintra | src/pages/Uniform Center.lukfc.js | BUILT |
+| uniformControl | /riaintra/home/uniform/admin-control | riaintra-embeds/uniform-control/skandi-uniform-control.{html,css,js} | riaintra / riaintra | src/pages/Uniform Control.yx92b.js | BUILT |
+| alteaTimatic | /riaintra/home/altea/timatic | altea-embeds/altea-timatic/skandi-altea-timatic.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
+| mail | /riaintra/home/mail | riaintra-embeds/mail/skandi-mail.{html,css,js} | riaintra / riaintra | src/pages/Mail.ecik8.js | BUILT |
+| docunet | /riaintra/home/docunet | riaintra-embeds/docunet/skandi-docunet.{html,css,js} | riaintra / riaintra | src/pages/DocuNet.twh13.js | BUILT |
+| docunetAdmin | /riaintra/home/docunet/admin | riaintra-embeds/docunet-admin/skandi-docunet-admin.{html,css,js} | riaintra / riaintra | src/pages/DocuNet Administration.u5a64.js | BUILT |
+| serviceDesk | /riaintra/home/service-desk | riaintra-embeds/service-desk/skandi-service-desk.{html,css,js} | riaintra / riaintra | src/pages/Customer Service Desk.benbs.js | BUILT |
+| policyControl | /riaintra/home/policy-control | riaintra-embeds/policy-control/skandi-policy-control.{html,css,js} | riaintra / riaintra | src/pages/Policy Control.ec9p4.js | BUILT |
+| mediaControl | /riaintra/home/media-control | riaintra-embeds/media-control/skandi-media-control.{html,css,js} | riaintra / riaintra | src/pages/Media Control.chm91.js | BUILT |
+| storeControl | /riaintra/home/store-control | riaintra-embeds/store-control/skandi-store-control.{html,css,js} | riaintra / riaintra | src/pages/The Store Control.y10le.js | BUILT |
+| automationControl | /riaintra/home/automation-control | riaintra-embeds/automation-control/skandi-automation-control.{html,css,js} | riaintra / riaintra | src/pages/Automation Control.ometk.js | BUILT |
+| helpDesk | /riaintra/home/helpdesk | riaintra-embeds/help-desk/skandi-help-desk.{html,css,js} | riaintra / riaintra | UNVERIFIED | PENDING SOURCE |
+| financeControl | /riaintra/home/finance-control | riaintra-embeds/finance-control/skandi-finance-control.{html,css,js} | riaintra / riaintra | src/pages/Finance Control.gboi3.js | BUILT |
+| documentControl | /riaintra/home/document-control | riaintra-embeds/document-control/skandi-document-control.{html,css,js} | riaintra / riaintra | src/pages/Staff Document Control.ycgof.js | BUILT |
+| transportCompliance | /riaintra/home/altea/transport-compliance | altea-embeds/transport-compliance/skandi-transport-compliance.{html,css,js} | altea / altea | src/pages/Transport Compliance Control.bsgb8.js | BUILT |
+| internalPolicies | /riaintra/home/legal-internal/policies-internal | riaintra-embeds/internal-policies/skandi-internal-policies.{html,css,js} | riaintra / riaintra | src/pages/RIAINTRA Policies.k053q.js | BUILT |
+| infoControl | /riaintra/home/altea/info-control | altea-embeds/info-control/skandi-info-control.{html,css,js} | altea / altea | UNVERIFIED | PENDING SOURCE |
+| payroll | /riaintra/home/payroll | riaintra-embeds/payroll/skandi-payroll.{html,css,js} | riaintra / riaintra | src/pages/Payroll.rzo0a.js | BUILT |
 | country | /destinations/explore | skandi-embeds/country/skandi-country.{html,css,js} | public / public | src/pages/Explore.nxtpn.js | BUILT |
 | hotelList | /destinations/explore/hotel-list | skandi-embeds/hotel-list/skandi-hotel-list.{html,css,js} | public / public | src/pages/Hotel List.iqhpp.js | BUILT |
 | bookingFlow | /booking | skandi-embeds/booking/skandi-booking-flow.{html,css,js} | public / none | src/pages/Booking.e8twe.js | BUILT |
@@ -70,8 +71,8 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | careers | /about/careers | skandi-embeds/careers/skandi-careers.{html,css,js} | public / public | src/pages/Work at SKANDI.dyodg.js | BUILT |
 | clubSupport | /my-profile/club-support | skandi-embeds/club-support/skandi-club-support.{html,css,js} | public / public | UNVERIFIED | PENDING SOURCE |
 | travelAssistant | /my-profile/travel-assistant | skandi-embeds/travel-assistant/skandi-travel-assistant.{html,css,js} | public / public | UNVERIFIED | PENDING SOURCE |
-| myRoster | /riaintra/success-factors/altea/my-roster | altea-embeds/my-roster/skandi-my-roster.{html,css,js} | altea / altea | src/pages/MyRoster.l8p5m.js | BUILT |
-| groupTalk | /riaintra/success-factors/altea/grouptalk | altea-embeds/group-talk/skandi-group-talk.{html,css,js} | altea / none | src/pages/GroupTalk.wi4iw.js | BUILT |
+| myRoster | /riaintra/home/altea/my-roster | altea-embeds/my-roster/skandi-my-roster.{html,css,js} | altea / altea | src/pages/MyRoster.l8p5m.js | BUILT |
+| groupTalk | /riaintra/home/altea/grouptalk | altea-embeds/group-talk/skandi-group-talk.{html,css,js} | altea / none | src/pages/GroupTalk.wi4iw.js | BUILT |
 | passportVisa | /travel-info/passport-visa | skandi-embeds/passport-visa/skandi-passport-visa.{html,css,js} | public / public | src/pages/Passport & Visa.zohjw.js | BUILT |
 | baggageAllowance | /travel-info/baggage-allowance | skandi-embeds/baggage-allowance/skandi-baggage-allowance.{html,css,js} | public / public | src/pages/Baggage Allowance.tf8xc.js | BUILT |
 | travelInsurance | /travel-info/insurance | skandi-embeds/travel-insurance/skandi-travel-insurance.{html,css,js} | public / public | src/pages/Insurance.ojo62.js | BUILT |

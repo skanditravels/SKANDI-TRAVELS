@@ -1506,10 +1506,10 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       }
     }
 
-    // Return to Dashboard is hidden only on the Success Factors dashboard itself.
+    // Return to Dashboard is hidden only on RIAINTRA Home.
     const normalizedCurrent = String(current || "").split("?")[0].replace(/\/$/, "") || "/";
     if ($("returnDashboardBtn")) {
-      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/success-factors";
+      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/home";
     }
   }
 
@@ -1532,7 +1532,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
   $("returnDashboardBtn")?.addEventListener("click", () => {
     post("RIAINTRA_NAVIGATE", {
-      path:config?.routes?.successFactors || "/riaintra/success-factors"
+      path:config?.routes?.staffHome || "/riaintra/home"
     });
   });
 
@@ -1604,7 +1604,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
 (()=>{
   const SOURCE="SKANDI_RIAINTRA_FOOTER",PARENT="SKANDI_WIX_PARENT";
-  const LEGAL_PATH="/riaintra/success-factors/legal-internal";
+  const LEGAL_PATH="/riaintra/home/legal-internal";
   let config=null;
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]));
