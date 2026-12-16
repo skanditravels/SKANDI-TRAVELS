@@ -119,10 +119,10 @@ function load(data) {
   }else{
     for(const [i,section] of (def.instructions||[]).entries()){
       const wrap=document.createElement("section");
-      const title=document.createElement("h3"),copy=document.createElement("p");
+      const title=document.createElement("h3"),copy=document.createElement("div");
       title.textContent=(i+1)+". "+section.title;
-      copy.textContent=section.body;
-      copy.style.whiteSpace="pre-wrap";
+      if(section.bodyHtml){copy.className="document-rich-content";copy.innerHTML=window.SkandiForm.richHtml(section.bodyHtml);}
+      else{copy.textContent=section.body;copy.style.whiteSpace="pre-wrap";}
       wrap.append(title,copy);$("bookingAnswers").append(wrap);
     }
     for(const [key,r] of entries)$("bookingAnswers").append(answer({...r,key}));
