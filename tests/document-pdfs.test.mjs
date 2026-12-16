@@ -1,3 +1,4 @@
+import { parseDocument } from "./helpers/document-rich-parser.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,7 +34,7 @@ function fixture() {
   class PDFDocument extends EventEmitter {
     constructor(){super();this.pages=0;this.y=140;}
     addPage(){this.pages++;this.page={width:595,height:842,margins:{top:140,bottom:110}};this.y=140;return this;}
-    heightOfString(){return 10;}
+    heightOfString(){return 10;}widthOfString(v){return String(v).length*5;}
     font(){return this;}fontSize(){return this;}fillColor(){return this;}text(){return this;}moveDown(){return this;}
     rect(){return this;}fill(){return this;}switchToPage(){return this;}bufferedPageRange(){return {count:this.pages};}
     save(){return this;}restore(){return this;}lineWidth(){return this;}stroke(){return this;}moveTo(){return this;}lineTo(){return this;}
@@ -41,7 +42,8 @@ function fixture() {
     image(){return this;}
     end(){this.emit("data",Buffer.from("%PDF-1.7\nSample\n%%EOF\n"));this.emit("end");}
   }
-  const pdf=backend("documentPdf",{PDFDocument,SVGtoPDF:()=>{},convert:v=>v,Buffer,createHash,
+  const rich=backend("documentRich",{parseDocument,Buffer},["normalizeRichHtml","richPlainText","renderRichSection"]);
+  const pdf=backend("documentPdf",{...rich,PDFDocument,SVGtoPDF:()=>{},convert:v=>v,Buffer,createHash,
     storageGetPublicUrl:async ({path})=>({publicUrl:"https://example.test/brand/"+path}),
     storageUploadBase64Object:async input=>{
       f.files.push(input);
@@ -61,9 +63,9 @@ function fixture() {
         stream.emit("end");
       });
       return request;
-    }}},["generatePolicyFile","policyFileUrl","policyBlocks","policyLayout","printable"]);
-  const api=backend("policyControl",{...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
-    ["getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
+    }}},["generatePolicyFile","renderPolicyPdf","policyFileUrl","policyBlocks","policyLayout","printable"]);
+  const api=backend("policyControl",{...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
+    ["previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
   return Object.assign(f,api,publicApi,pdf);
 }
@@ -139,4 +141,15 @@ test("policy letterhead derives only from the canonical audience and brand and p
   const legacy=f.policyLayout({...policy,sections:[],body_html:"Existing policy text"});
   assert.equal(legacy.toc,false);
   assert.equal(legacy.introduction,"Existing policy text");
+});
+
+test("rich policy preview renders without changing the policy or uploading a file",async()=>{
+  const f=fixture();
+  const draft={documentId:"ST-123",title:"Draft preview",scope:"external",brand:"SKANDI TRAVELS",version:"1.0",
+    sections:[{title:"Content",bodyHtml:"<p><strong>Bold</strong> and <em>italic</em></p><table><tr><th>Item</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>"}]};
+  const preview=await f.previewPolicyPdfCore({policy:draft});
+  assert.match(preview.base64,/^JVBER/);
+  assert.equal(f.files.length,0);assert.equal(f.writes.length,0);assert.equal(f.history.length,0);
+  f.session.apps=[];
+  await assert.rejects(f.previewPolicyPdfCore({policy:draft}),/ACCESS_REQUIRED/);
 });
