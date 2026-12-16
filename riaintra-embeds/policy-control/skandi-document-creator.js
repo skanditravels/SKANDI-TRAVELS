@@ -24,6 +24,16 @@ const presets=[
   ["blank","Field form","Printable sections and answer boxes","DocuNet"]
 ];
 const errors={
+  CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
+  CREATOR_LETTERHEAD:"Select an approved brand and footer layout.",
+  DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
+  DOCUMENT_BRAND_ASSET_INVALID:"The approved brand asset is not suitable for secure PDF rendering. Check the asset in Media Control.",
+  DOCUMENT_BRAND_ASSET_TOO_LARGE:"The selected brand asset is too large for a document.",
+  DOCUMENT_LETTERHEAD_CONTACT_TOO_LONG:"Shorten the issuing office or contact information to fit the letterhead.",
+  DOCUMENT_LETTERHEAD_FOOTER_TOO_LONG:"Shorten the footer text to fit the footer area.",
+  DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG:"Shorten the recipient or routing information to fit the first page.",
+  DOCUMENT_LETTERHEAD_FORM_HEADING_TOO_LONG:"Shorten the form instructions to fit the document.",
+
   CREATOR_ACCESS:"Your account cannot author documents for this destination.",
   CREATOR_CODE:"Use a unique document code with letters, numbers, underscores or hyphens. Reserved codes require their matching starter.",
   CREATOR_EMPTY:"Add at least one complete section or form field.",
@@ -245,7 +255,14 @@ function details(){
     <p class="dc-hint">${esc(route())}</p>${button("next","Continue","","dc-primary")}`;
 }
 function tools(i,n){
-  return `<div class="dc-actions">${i>0?button("up","↑",'aria-label="Move up"'):""}${i<n-1?button("down","↓",'aria-label="Move down"'):""}${button("remove","Remove","","dc-link")}</div>`;
+  let up=i>0,down=i<n-1;
+  if(step==="sections"&&hierarchy(d)){
+    const depth=d.sections[i].depth||0,end=subtreeEnd(d.sections,i);
+    up=false;
+    for(let j=i-1;j>=0;j--){const n=d.sections[j].depth||0;if(n<depth)break;if(n===depth){up=true;break;}}
+    down=end<d.sections.length&&(d.sections[end].depth||0)===depth;
+  }
+  return `<div class="dc-actions">${up?button("up","↑",'aria-label="Move up"'):""}${down?button("down","↓",'aria-label="Move down"'):""}${button("remove","Remove","","dc-link")}</div>`;
 }
 function chapters(){
   return `<div class="dc-between"><h2>Sections</h2>${button("import","Import text")}</div>
@@ -318,7 +335,7 @@ function review(){
 let customerCopy=false;
 function renderSheet(){
   if(!window.SkandiForm.applies(d)){
-    if(letterheaded(d))window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
+    if(letterheaded(d)&&d.brand)window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
     return;
   }
   window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
@@ -337,10 +354,10 @@ function sheet(){
     return `${group?`<h4>${esc(group)}</h4>`:""}<div style="grid-column:span ${Number(f.width)}"><b>${esc(f.label||"Field")}${f.required?" *":""}</b>
       <span>${esc(f.source?sourceNames[f.source]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
   }).join("");
-  return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${letterheaded(d)?'<div id="dcLetterhead"></div>':""}
-    <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length&&!letterheaded(d)?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
+  return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${letterheaded(d)&&d.brand?'<div id="dcLetterhead"></div>':""}
+    <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length&&!(letterheaded(d)&&d.brand)?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
     ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
-    </article>${letterheaded(d)?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
+    </article>${letterheaded(d)&&d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
 }
 function tabs(){return {details:"Details",sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),review:"Review"};}
 function editor(){
@@ -368,6 +385,9 @@ function update(){
 function navigate(target){step=target;draw();window.scrollTo(0,0);}
 function select(saved){
   row=saved;d=structuredClone(saved.design);dirty=false;customerCopy=false;
+  if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
+    Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
+  }
   rows=[saved,...rows.filter(x=>x.id!==saved.id)];
 }
 async function load(){
