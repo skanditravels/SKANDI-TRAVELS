@@ -1339,11 +1339,11 @@ function renderPressReleases(){
     <div class="panel scroll"><h3>Publication channels</h3>
       <div class="row" style="margin-bottom:8px"><button class="btn primary" data-action="new-company-news" ${available?"":"disabled"}>New company news</button><button class="btn" data-action="new-news-post" ${available?"":"disabled"}>New public release</button><button class="btn" data-action="refresh-newsroom">Refresh</button></div>
       ${available?"":'<p role="alert">Publishing disabled until the channel-aware backend is available. Existing misplaced public articles may still be archived.</p>'}
-      <h4>Company News · SuccessFactors · employees only</h4><div class="admin-table">${list(rows.filter(p=>p.publicationChannel==="INTERNAL"))}</div>
+      <h4>Company News · RIAINTRA Home · employees only</h4><div class="admin-table">${list(rows.filter(p=>p.publicationChannel==="INTERNAL"))}</div>
       <h4>Public Newsroom · website visitors</h4><div class="admin-table">${list(rows.filter(p=>p.publicationChannel!=="INTERNAL"))}</div>
     </div>
     <div class="panel scroll"><h3>${state.editingPostId?"Edit":"Create"} ${internal?"employee announcement":"public release"}</h3>
-      <p class="item-sub" role="status">${legacy?"This legacy Company News article is stored in the public channel. Archive it, then create an employee-only article.":internal?"Destination: SuccessFactors → Company News. Visible only to authorized employees. Existing audience restrictions are retained.":"Destination: public Newsroom. Content is intended for website visitors."}</p>
+      <p class="item-sub" role="status">${legacy?"This legacy Company News article is stored in the public channel. Archive it, then create an employee-only article.":internal?"Published stories appear in Company news on RIAINTRA Home. Existing employee audience restrictions apply.":"Destination: public Newsroom. Content is intended for website visitors."}</p>
       <div class="admin-grid">
         <div class="field wide"><label class="label">Headline</label><input id="newsPostTitle" class="input" value="${esc(item.title||"")}" placeholder="SKANDI launches…"></div>
         <div class="field" ${internal?"hidden":""}><label class="label">Slug</label><input id="newsPostSlug" class="input" value="${esc(item.slug||"")}" placeholder="skandi-launches"></div>

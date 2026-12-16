@@ -26,7 +26,7 @@ When sources are removed or invalidated, the manifest stops advertising their ou
 | ALTEA | `altea-embeds/global/altea-{header,footer}.*` and shared mobile navigation | Operational header and footer on desktop, ALTEA bottom bar with authorized tools at narrow widths |
 | Chrome-free | Canonical master rules | No injected global chrome |
 
-The separate RIAINTRA and ALTEA global components are now extracted from HTML_REF. Public components are never substituted. The [HTML_REF migration report](docs/html-ref-migration.md) maps all 75 HTML payloads to their split source folders and records source conflicts and pages that need additional integration work. RIAINTRA login, GroupTalk, Booking and the Store checkout routes retain their task-specific layouts. The Store keeps its own desktop header and footer and adds the shared SKANDI bottom bar on mobile.
+The separate RIAINTRA and ALTEA global components are now extracted from HTML_REF. Public components are never substituted. The [HTML_REF migration report](docs/html-ref-migration.md) maps all 75 HTML payloads to their split source folders and records source conflicts and pages that need additional integration work. RIAINTRA login, RIAINTRA Home, GroupTalk, Booking and the Store checkout routes use their own layouts. Home uses its app list on desktop and an Apps button on mobile. Staff child pages retain their existing navigation. The Store keeps its own desktop header and footer and adds the shared SKANDI bottom bar on mobile.
 
 
 ### Mobile typography and navigation

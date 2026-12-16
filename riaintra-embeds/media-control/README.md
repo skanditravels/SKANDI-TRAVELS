@@ -1,5 +1,9 @@
 # media-control
 
+## INFO / LOG · 2026-12-16 · Company News on RIAINTRA Home
+
+The internal publication editor now identifies RIAINTRA Home as a destination. Publishing and archiving still use the existing employee channel, staff audience and image picker. The staff home reads published company stories separately from operational notices. Public Newsroom remains separate.
+
 ## INFO / LOG — 2026-12-15, File Control intake
 
 Content → File Control opens a separate private queue for an authorized administrator. The active source links `skandi-file-control.css` and `skandi-file-control.js` alongside the existing module host. The Wix controller for `#mediaControlEmbed` sends `FILE_CONTROL_ACCESS`, accepts `FILE_CONTROL_ACTION` only from `SKANDI_FILE_CONTROL` and correlates `FILE_CONTROL_RESULT` by request ID. The owner-scoped service enforces access independently of navigation. The panel clears its data on exit and never stores file records in local preferences.

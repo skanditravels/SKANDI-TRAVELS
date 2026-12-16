@@ -750,7 +750,7 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
 export const INTERNAL_PATH_PREFIXES = Object.freeze(["/riaintra", "/altea", "/_functions"]);
 export const ALTEA_PATH_PREFIXES = Object.freeze([SITE_MAP.alteaLaunchpad, "/riaintra/altea", "/altea"]);
 export const CHROME_FREE_PATHS = Object.freeze([
-  APP_ROUTES.groupTalk, APP_ROUTES.bookingFlow, SITE_MAP.riaintra,
+  APP_ROUTES.groupTalk, APP_ROUTES.bookingFlow, SITE_MAP.riaintra, SITE_MAP.staffHome,
   SITE_MAP.storeConfirmation, SITE_MAP.storeCheckout, SITE_MAP.theStore
 ]);
 export function normalizeSitePath(value = "") {
