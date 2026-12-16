@@ -14,23 +14,23 @@ export const SITE_MAP = Object.freeze({
   theStore: "/the-store", storeCheckout: "/the-store/store-checkout",
   storeConfirmation: "/the-store/store-checkout/order-confirmation", ourNetwork: "/destinations",
   legal: "/about/legal", policies: "/about/legal/policies", cookiePreferences: "/about/legal/cookie-preferences", riaintra: "/riaintra",
-  staffLogin: "/riaintra", successFactors: "/riaintra/success-factors",
-  legalInternal: "/riaintra/success-factors/legal-internal", alteaLaunchpad: "/riaintra/success-factors/altea",
-  alteaReservations: "/riaintra/success-factors/altea/reservations", opsControl: "/riaintra/success-factors/altea/ops",
-  eos: "/riaintra/success-factors/altea/eos",
-  inventoryControl: "/riaintra/success-factors/altea/inventory-control", uniformCenter: "/riaintra/success-factors/uniform",
-  uniformControl: "/riaintra/success-factors/uniform/admin-control", alteaTimatic: "/riaintra/success-factors/altea/timatic",
-  mail: "/riaintra/success-factors/mail", docunet: "/riaintra/success-factors/docunet",
-  docunetAdmin: "/riaintra/success-factors/docunet/admin", serviceDesk: "/riaintra/success-factors/service-desk", policyControl: "/riaintra/success-factors/policy-control",
-  mediaControl: "/riaintra/success-factors/media-control", storeControl: "/riaintra/success-factors/store-control",
-  automationControl: "/riaintra/success-factors/automation-control",
-  helpDesk: "/riaintra/success-factors/helpdesk",
-  financeControl: "/riaintra/success-factors/finance-control",
-  documentControl: "/riaintra/success-factors/document-control",
-  transportCompliance: "/riaintra/success-factors/altea/transport-compliance",
-  internalPolicies: "/riaintra/success-factors/legal-internal/policies-internal",
-  infoControl: "/riaintra/success-factors/altea/info-control",
-  payroll: "/riaintra/success-factors/payroll"
+  staffLogin: "/riaintra", staffHome: "/riaintra/home", successFactors: "/riaintra/home/success-factors",
+  legalInternal: "/riaintra/home/legal-internal", alteaLaunchpad: "/riaintra/home/altea",
+  alteaReservations: "/riaintra/home/altea/reservations", opsControl: "/riaintra/home/altea/ops",
+  eos: "/riaintra/home/altea/eos",
+  inventoryControl: "/riaintra/home/altea/inventory-control", uniformCenter: "/riaintra/home/uniform",
+  uniformControl: "/riaintra/home/uniform/admin-control", alteaTimatic: "/riaintra/home/altea/timatic",
+  mail: "/riaintra/home/mail", docunet: "/riaintra/home/docunet",
+  docunetAdmin: "/riaintra/home/docunet/admin", serviceDesk: "/riaintra/home/service-desk", policyControl: "/riaintra/home/policy-control",
+  mediaControl: "/riaintra/home/media-control", storeControl: "/riaintra/home/store-control",
+  automationControl: "/riaintra/home/automation-control",
+  helpDesk: "/riaintra/home/helpdesk",
+  financeControl: "/riaintra/home/finance-control",
+  documentControl: "/riaintra/home/document-control",
+  transportCompliance: "/riaintra/home/altea/transport-compliance",
+  internalPolicies: "/riaintra/home/legal-internal/policies-internal",
+  infoControl: "/riaintra/home/altea/info-control",
+  payroll: "/riaintra/home/payroll"
 });
 
 export const APP_ROUTES = Object.freeze({
@@ -40,7 +40,7 @@ export const APP_ROUTES = Object.freeze({
   documentFiller: "/travel-info/documen-filler",
   myTrips: "/my-profile?tab=trips", careers: "/about/careers",
   clubSupport: "/my-profile/club-support", travelAssistant: "/my-profile/travel-assistant",
-  myRoster: "/riaintra/success-factors/altea/my-roster", groupTalk: "/riaintra/success-factors/altea/grouptalk",
+  myRoster: "/riaintra/home/altea/my-roster", groupTalk: "/riaintra/home/altea/grouptalk",
   passportVisa: "/travel-info/passport-visa", baggageAllowance: "/travel-info/baggage-allowance",
   travelInsurance: "/travel-info/insurance", specialAssistance: "/travel-info/special-assistance",
   flightStatus: "/travel-info/flight-status"
@@ -60,12 +60,13 @@ const page = (key, label, path, authority, sections = [], options = {}) => Objec
 // Only static Presentation Registry hooks are exposed as editable fields. Inventory, legal-policy bodies,
 // commerce data, bookings, customer data and provider-owned facts remain with their existing owners.
 export const EDITORIAL_PAGE_CATALOG = Object.freeze([
-  page("successFactors", "RIAINTRA · SuccessFactors", SITE_MAP.successFactors, "INTERNAL_PRESENTATION", [
+  page("staffHome", "RIAINTRA · Staff Home", SITE_MAP.staffHome, "INTERNAL_PRESENTATION", [
     section("riaintra-editorial", "Intranet imagery", [], [
       Object.freeze({id:"riaintra-welcome",label:"Welcome image"}),
       Object.freeze({id:"riaintra-team",label:"Our team image"})
     ])
   ]),
+  page("successFactors", "SuccessFactors · Employee Central", SITE_MAP.successFactors, "INTERNAL_PRESENTATION"),
   page("home", "Home", SITE_MAP.home, "PUBLIC_PRESENTATION", [
     section("home-hero", "Hero", [field("home-hero-title","Headline"),field("home-hero-intro","Intro","LONG_TEXT")], [Object.freeze({id:"home-hero",label:"Home hero photo"})]),
     section("home-offers", "Featured packages", [field("home-offers-title","Headline"),field("home-offers-copy","Intro","LONG_TEXT")]),
@@ -358,6 +359,11 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     "sourceDirectory": "riaintra-embeds/riaintra",
     "stem": "riaintra",
     "publicEntry": true
+  },
+  "staffHome": {
+    "controller": "src/pages/masterPage.js",
+    "embedIds": ["#staffHomeEmbed"],
+    "sources": ["SKANDI_STAFF_HOME"]
   },
   "successFactors": {
     "controller": "src/pages/Success Factors.sh6tw.js",
