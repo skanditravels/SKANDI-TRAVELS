@@ -51,7 +51,7 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   const copy=part("div","footer-copy",h.footerText||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
   footer.append(copy);
   if(h.footerStyle==="group"){
-    const member=part("div","member");member.append(part("b","cap","Member of"));
+    const member=part("div","member");member.append(part("b","cap",h.brand==="group"?"Group identification":"Member of"));
     const mark=part("div","brand","SKANDI Group");mark.dataset.brand="group";applyLogo(mark);member.append(mark);footer.append(member);
   }
   const line=part("div","letter-page");line.append(part("span","code",number),part("span","copy",mode));
