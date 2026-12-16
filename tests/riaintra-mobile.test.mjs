@@ -11,7 +11,7 @@ const {rows}=await inventory(root);
 const pages={};
 for(const key of ['successFactors','mail','docunet','serviceDesk']) pages[key]=await compilePage(root,rows.find(row=>row.key===key));
 function mount(key,part,{mobile=true,hook}={}){
- const dom=new JSDOM(pages[key],{url:'https://example.test/riaintra/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM(pages[key],{url:'https://example.test/riaintra/home/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,sent=[];w.matchMedia=q=>({matches:mobile&&/max-width/.test(q),addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.postMessage=m=>sent.push(m);
  let code=w.document.querySelector(`script[data-skandi-part="${part}"]`).textContent;
  if(hook) code=code.replace('    initializePortal();',hook+'\n    initializePortal();');
@@ -72,5 +72,5 @@ test('remembered workspace views are allowlisted, scoped to authenticated staff 
  w.history.replaceState(null,'',w.location.pathname);t.boot('employee-B');t.restore();assert.equal(t.view(),'home');assert.notEqual(t.key(),keyA);
  w.history.replaceState(null,'',w.location.pathname);t.boot('employee-A');t.restore();assert.equal(t.view(),'tasks');w.localStorage.setItem(keyA,'hr');w.history.replaceState(null,'',w.location.pathname);t.restore();assert.equal(t.view(),'home');
  w.history.replaceState(null,'','#/hr/workforce');t.restore();assert.equal(t.view(),'home');
- w.history.replaceState(null,'','#/news');w.localStorage.setItem(keyA,'tasks');t.restore();assert.equal(t.view(),'news');dom.window.close();
+ w.history.replaceState(null,'','#/profile');w.localStorage.setItem(keyA,'tasks');t.restore();assert.equal(t.view(),'profile');dom.window.close();
 });

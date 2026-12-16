@@ -1,6 +1,6 @@
 import { SITE_MAP, isSafeInternalRoute } from "public/siteMap";
 // /src/pages/Mail.js
-// Route: /riaintra/success-factors/mail
+// Route: /riaintra/home/mail
 // Embed: #mailEmbed
 // R-003.9 canonical RIA Mail page bridge.
 

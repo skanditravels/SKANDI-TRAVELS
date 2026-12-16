@@ -1,5 +1,5 @@
 // /src/pages/HelpDesk.js
-// Route: /riaintra/success-factors/helpdesk
+// Route: /riaintra/home/helpdesk
 // HTML Component: #helpDeskEmbed
 // R-007.3 unified internal HelpDesk entry. Server decides Support vs GroupTalk routing.
 

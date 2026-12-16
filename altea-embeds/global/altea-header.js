@@ -4,7 +4,7 @@
 
   const SOURCE = "SKANDI_ALTEA_HEADER";
   const PARENT = "SKANDI_WIX_PARENT";
-  const GROUPTALK_PATH = "/riaintra/success-factors/altea/grouptalk";
+  const GROUPTALK_PATH = "/riaintra/home/altea/grouptalk";
   let config = null;
   let staff = {};
   let runtime = { officeId:"" };
@@ -89,7 +89,7 @@
 
     const normalizedCurrent = String(current || "").split("?")[0].replace(/\/$/, "") || "/";
     if ($("returnDashboardBtn")) {
-      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/success-factors";
+      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/home";
     }
   }
 
@@ -116,7 +116,7 @@
 
   $("returnDashboardBtn")?.addEventListener("click", () => {
     post("RIAINTRA_NAVIGATE", {
-      path:config?.routes?.successFactors || "/riaintra/success-factors"
+      path:config?.routes?.staffHome || "/riaintra/home"
     });
   });
 

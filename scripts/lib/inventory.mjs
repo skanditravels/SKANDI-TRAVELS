@@ -72,7 +72,7 @@ export async function inventory(root) {
     }
     if(/[?#]/.test(route)) throw new Error(`Query view ${key} has no canonical base route ${pathname}`);
     const slug=meta.slug||kebab(key);
-    const sourceRoot=pathname==='/riaintra/success-factors/altea'||pathname.startsWith('/riaintra/success-factors/altea/')?'altea-embeds':pathname==='/riaintra'||pathname.startsWith('/riaintra/')?'riaintra-embeds':'skandi-embeds';
+    const sourceRoot=reg.getPageFamily(route)==='altea'?'altea-embeds':pathname==='/riaintra'||pathname.startsWith('/riaintra/')?'riaintra-embeds':'skandi-embeds';
     const directory=meta.sourceDirectory||`${sourceRoot}/${slug}`;
     const stem=meta.stem||`skandi-${slug}`;
     if(!/^[a-z0-9-]+$/.test(slug) || !/^[a-z0-9-]+$/.test(stem) || !/^(?:skandi-embeds|riaintra-embeds|altea-embeds)\/[a-z0-9/-]+$/.test(directory) || directory.includes('..')) throw new Error(`Unsafe source mapping: ${key}`);

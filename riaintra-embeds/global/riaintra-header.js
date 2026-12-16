@@ -116,10 +116,10 @@
       }
     }
 
-    // Return to Dashboard is hidden only on the Success Factors dashboard itself.
+    // Return to Dashboard is hidden only on RIAINTRA Home.
     const normalizedCurrent = String(current || "").split("?")[0].replace(/\/$/, "") || "/";
     if ($("returnDashboardBtn")) {
-      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/success-factors";
+      $("returnDashboardBtn").hidden = normalizedCurrent === "/riaintra/home";
     }
   }
 
@@ -142,7 +142,7 @@
 
   $("returnDashboardBtn")?.addEventListener("click", () => {
     post("RIAINTRA_NAVIGATE", {
-      path:config?.routes?.successFactors || "/riaintra/success-factors"
+      path:config?.routes?.staffHome || "/riaintra/home"
     });
   });
 

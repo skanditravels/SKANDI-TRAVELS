@@ -1,5 +1,5 @@
 // /src/pages/Customer Service Desk.benbs.js
-// Route: /riaintra/success-factors/service-desk
+// Route: /riaintra/home/service-desk
 // R-007.4 canonical Customer Service Center bridge with parent-owned Supabase synchronization.
 // Supabase remains the persistent Support source of truth through customerSupport.web.js.
 // V12 Wix Automations connection: authorized Admin Center bootstrap metadata comes from automationControl.web.js.

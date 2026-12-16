@@ -1,7 +1,7 @@
 
 (()=>{
   const SOURCE="SKANDI_RIAINTRA_FOOTER",PARENT="SKANDI_WIX_PARENT";
-  const LEGAL_PATH="/riaintra/success-factors/legal-internal";
+  const LEGAL_PATH="/riaintra/home/legal-internal";
   let config=null;
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[s]));

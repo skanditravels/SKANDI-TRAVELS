@@ -93,8 +93,12 @@ A confirmed trigger is not retried automatically. If Wix does not confirm an att
 - Existing employee saves submit changed fields only. Drafts survive tab switches and background updates, and personal email is projected consistently in employee and self-service views. Identity document last-four values and dates are validated without replacing legacy full document values.
 - The employee directory and recruiting bootstrap are staggered after sign-in. Repeated bootstrap responses preserve the current workspace; background updates do not replace an edited form. Action failures are shown beside their originating control.
 - Address suggestions use Mapbox Geocoding v6 through a staff-authorized backend method. Configure the backend secret `SKANDI_MAPBOX_ADDRESS_TOKEN` with a valid Mapbox token; suggestions may still be entered manually. The API request uses permanent geocoding because a selected address can be stored. The Mapbox account must support permanent geocoding, including any applicable billing requirements and charges. This repository change alone does not verify the account, API response or live Wix deployment.
-- Media Control's existing presentation catalog registers `riaintra-welcome` and `riaintra-team` for `/riaintra/success-factors`. Upload the approved images and publish each slot in Media Control. These are presentation assets only; employee and organization data remain in their established systems. The existing universal receiver remains in use.
+- Media Control's existing presentation catalog registers `riaintra-welcome` and `riaintra-team` for `/riaintra/home/success-factors`. Upload the approved images and publish each slot in Media Control. These are presentation assets only; employee and organization data remain in their established systems. The existing universal receiver remains in use.
 - `tests/success-factors-workspace.test.mjs` exercises the compiled page's assignment, drafts, refresh, identity, image, address and error contracts. Live authenticated verification is still required after publishing.
 
 
 - 2026-11-09 — The phone workspace uses a compact welcome with expandable organization details. The last allowlisted non-sensitive workspace view is stored under a hashed employee-specific browser key only after authenticated bootstrap; explicit links and server authorization take precedence. HR pages, employee records and drafts are not stored as these preferences.
+
+
+## INFO / LOG · 2026-12-16
+The general staff dashboard moved to RIAINTRA Home. SuccessFactors is now Employee Central and HR self-service. Existing HR modules, employee data, roles and `#staffHrEmbed` remain in place. See [route migration](../../docs/releases/riaintra-staff-home.md).

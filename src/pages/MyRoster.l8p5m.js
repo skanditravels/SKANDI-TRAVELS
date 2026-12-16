@@ -63,7 +63,7 @@ $w.onReady(function () {
     wixLocation.to(wixWindowFrontend.formFactor === "Mobile" ? SITE_MAP.eos : SITE_MAP.alteaLaunchpad);
     return;
   }
-  if (currentPath().toLowerCase() === "/riaintra/success-factors/my-roster") {
+  if (currentPath().toLowerCase() === "/riaintra/home/my-roster") {
     wixLocation.to(APP_ROUTES.myRoster);
     return;
   }

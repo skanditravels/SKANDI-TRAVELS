@@ -208,7 +208,7 @@ test('internal navigation blocks the widget and a new member cannot see the old 
   await panel.receive('SUPPORT_CHAT_READY');
   await panel.receive('SUPPORT_CHAT_START_ALEXANDRA');
   await panel.receive('SUPPORT_CHAT_SNAPSHOT', { messages:[{ role:'user', content:'Prior member transcript' }], draft:'Private draft' });
-  bridge.onRouteChange('/riaintra/success-factors');
+  bridge.onRouteChange('/riaintra/home/success-factors');
   assert.equal(panel.visible, false);
   assert.equal(await bridge.open(), false);
   assert.equal(requests.length, 1);

@@ -11,7 +11,7 @@ const manifest=JSON.parse(await fs.readFile(new URL('../dist/manifest.json',impo
 const markup=await compilePage(root,manifest.pages.find(p=>p.key==='successFactors'));
 
 function setup(){
-  const dom=new JSDOM(markup,{url:'https://example.test/riaintra/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
+  const dom=new JSDOM(markup,{url:'https://example.test/riaintra/home/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
   const w=dom.window, sent=[], diagnostics=[];
   const code=w.document.querySelector('script[data-skandi-part="success-factors"]').textContent;
   w.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});

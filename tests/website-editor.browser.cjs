@@ -10,7 +10,7 @@ window.saved=[];let revision=0;let draft={version:1,elements:[]};const iframe=do
 function send(type,payload){iframe.contentWindow.postMessage({source:'SKANDI_WIX_PARENT',type,payload},'*')}
 window.addEventListener('message',e=>{const m=e.data||{},p=m.payload||{};if(e.source!==iframe.contentWindow)return;
 if(m.type==='MEDIA_CONTROL_READY'||m.type==='MEDIA_CONTROL_CATALOG_REQUEST'){send('MEDIA_CONTROL_EDITORIAL_CATALOG',{pages:catalog,styleProperties:properties});send('MEDIA_CONTROL_LIBRARY',{assets:[]})}
-if(m.type==='MASTER_CONFIG_REQUEST')send('SKANDI_MASTER_CONFIG',{currentPath:'/riaintra/success-factors/media-control'});
+if(m.type==='MASTER_CONFIG_REQUEST')send('SKANDI_MASTER_CONFIG',{currentPath:'/riaintra/home/media-control'});
 if(m.type==='MEDIA_CONTROL_WEBSITE_ACTION'){let result;const input=p.input||{};
 if(p.action==='GET_WEBSITE_DESIGN')result={ok:true,page:{key:input.pageKey,path:'/'},revision,draft};
 if(p.action==='GET_WEBSITE_PREVIEW')result={ok:true,html:${JSON.stringify(preview)}};

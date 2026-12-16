@@ -1869,8 +1869,8 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         if (action === "export-orders") exportOrders();
         if (action === "save-preferences") savePreferences();
         if (action === "view-generated-document") post("ALTEA_GET_DOCUMENT",{bookingId:booking()?.id||state.alteaWorkspace?.booking?.id||"",documentId:element.dataset.documentId});
-        if (action === "open-advanced-ticketing") masterNavigate("/riaintra/success-factors/altea/ticketing");
-        if (action === "open-timatic-desk") masterNavigate("/riaintra/success-factors/altea/timatic");
+        if (action === "open-advanced-ticketing") masterNavigate("/riaintra/home/altea/ticketing");
+        if (action === "open-timatic-desk") masterNavigate("/riaintra/home/altea/timatic");
       });
     }
 

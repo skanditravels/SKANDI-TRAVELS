@@ -24,7 +24,7 @@ test('mobile map detail opens at medium height and closes accessibly',async()=>{
 });
 
 test('staff workspace timeout can be retried and accepts a later authorized bootstrap',async()=>{
- const dom=new JSDOM(await page('successFactors'),{url:'https://example.test/riaintra/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM(await page('successFactors'),{url:'https://example.test/riaintra/home/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,sent=[];let timeout;
  w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.postMessage=m=>sent.push(m);
  const realTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,delay,...rest)=>delay===18000?(timeout=fn,123):realTimeout(fn,delay,...rest);
@@ -33,8 +33,8 @@ test('staff workspace timeout can be retried and accepts a later authorized boot
  code=code.replace('    initializePortal();',`    window.__workspaceTest={boot(){importBootstrap({profile:{id:'synthetic',role:'Driver'},currentUserRole:'Driver',tasks:[]});renderPortal()}, table(){return renderRecordTable([{name:'Example'}],[["Employee",["name"]]],{action:'open-record'})}};\n    initializePortal();`);
  w.eval(code);assert(timeout);timeout();assert.match(w.document.body.textContent,/Taking longer than expected/);
  sent.length=0;w.document.querySelector('[data-action="request-bootstrap"]').click();assert(sent.some(m=>m.type==='INTRANET_READY'));assert.match(w.document.body.textContent,/Connecting to RIAINTRA/);
- w.__workspaceTest.boot();assert.equal(w.document.querySelectorAll('.sf-shortcut').length,3);assert.match(w.document.body.textContent,/0 open items/);
- w.document.querySelector('.sf-shortcut[data-route="tasks"]').click();assert.equal(w.location.hash,'#/tasks');
+ w.__workspaceTest.boot();assert.match(w.document.body.textContent,/Employee Central/);assert(w.document.querySelector('[data-route="profile"]'));assert.equal(w.document.querySelectorAll('.sf-shortcut').length,0);
+ w.document.querySelector('[data-route="tasks"]').click();assert.equal(w.location.hash,'#/tasks');
  const holder=w.document.createElement('div');holder.innerHTML=w.__workspaceTest.table();assert.equal(holder.querySelector('td').dataset.label,'Employee');assert.equal(holder.querySelector('td').textContent,'Example');assert.equal(holder.querySelector('tr[data-action]').dataset.action,'open-record');dom.window.close();
 });
 
