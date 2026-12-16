@@ -1,5 +1,19 @@
 # RIAINTRA staff homepage and route migration — 2026-12-16
 
+## Illustrated Home and Company News · 2026-12-16
+
+This update follows the route migration below. Only `/riaintra/home` drops the shared RIAINTRA header, footer and mobile navigation. The page keeps its own staff account controls, clock, sign out, role-based app navigation and footer. Apps opens the list on small screens. Select a calendar date to see its duties. The embedded artwork comes from the supplied `intra(1).html`. The reference’s sample identities, credentials, duties and stories are excluded.
+
+### Content owners
+
+- In Media Control, choose **Company News & Public Newsroom → New company news**. Add a headline, excerpt, hero image and article body. Publish the employee article. The existing portal service reads active, published, due `intranet_news` rows after session and audience checks. Home selects the Company news category, leads with the newest story and opens full text inside the staff page. Refresh retrieves the current feed and removes archived items. Other announcements appear separately on the notice board.
+- In **RIAINTRA · Staff Home → Intranet imagery**, the published Welcome image replaces the aircraft backdrop and Our team supplies the team photograph. The supplied illustrations remain available for a missing welcome or lead photograph. The team panel hides when its image is missing. Select appropriate wide artwork for the welcome image.
+- The existing master page and `#staffHomeEmbed` exchange the same authenticated messages. SuccessFactors, MyRoster, DocuNet and the Public Newsroom retain their existing data and access rules.
+
+### Release and checks
+
+For a site already on the route migration below, synchronize only the changed `src/public/siteMap.js` with Wix and use the normal generated build for both embeds. Retain their current receivers and IDs. No backend or database migration is required. In staging, verify an authorized employee and a restricted employee see the correct stories, test archive followed by Refresh, and check the mobile Apps list, article reader and sign out. Child applications must retain their own shared navigation.
+
 ## Scope
 
 The supplied `intra.html` is a visual reference only: the new responsive staff homepage adopts its compact navigation rail, operational accordions, notices, editorial column and connected-systems grid. It does not use the historical flight/employee sample data or airline-specific workflow simulations. Current SKANDI shared assets, staff session, role-derived apps, portal news/tasks/notifications, MyRoster and DocuNet own the real data. SuccessFactors is the Employee Central / HR workspace and retains the existing employee record, recruiting, HR administration, self-service and organizational controls.

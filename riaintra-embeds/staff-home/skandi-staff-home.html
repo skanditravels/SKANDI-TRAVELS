@@ -1,9 +1,173 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RIAINTRA Home</title><link rel="stylesheet" href="skandi-staff-home.css"></head>
-<body><main id="staffHome" class="sh" aria-label="RIAINTRA staff homepage"><header class="sh-banner"><div><img id="shLogo" alt="RIAINTRA" hidden><strong id="shWordmark">RIAINTRA</strong><p>One Team. One Platform.</p></div><div class="sh-identity"><strong id="shUser">Staff workspace</strong><span id="shMeta"></span><time id="shClock"></time><button id="shLogout" type="button" hidden>Sign out</button></div></header>
-<div class="sh-layout"><aside class="sh-nav"><h2>Staff navigation</h2><nav id="shNav" aria-label="Staff applications"></nav></aside><section class="sh-content"><div class="sh-heading"><div><small>STAFF PORTAL / HOME</small><h1 id="shGreeting">RIAINTRA Home</h1></div><button id="shRefresh" type="button">Refresh</button></div><p id="shStatus" role="status">Connecting to your staff session…</p><div id="shWorkspace" hidden><div class="sh-columns"><section class="sh-main">
-<details class="sh-panel" open><summary>My day &amp; roster</summary><div class="sh-body"><div id="shRoster"></div><div id="shDutyLinks" class="sh-links"></div></div></details>
-<details class="sh-panel" open><summary>Action required</summary><div id="shActions" class="sh-body"></div></details>
-<details class="sh-panel"><summary>Messages &amp; notifications</summary><div id="shMessages" class="sh-body"></div></details>
-<section class="sh-panel"><h2>Operational notice board</h2><div id="shNotices" class="sh-body"></div></section>
-</section><section class="sh-side"><section id="shEditorial" class="sh-editorial"><img id="shWelcomeImage" alt="" hidden><small>SKANDI GROUP</small><h2>Company news</h2><div id="shLeadNews"></div></section><div class="sh-subcolumns"><section class="sh-panel"><h2>Latest news</h2><div id="shNews" class="sh-body"></div></section><div><section class="sh-panel"><h2>Connected systems</h2><div id="shSystems" class="sh-body sh-systems"></div></section><section class="sh-panel"><h2>Staff services</h2><div id="shServices" class="sh-body sh-links"></div></section><section id="shTeamPanel" class="sh-panel" hidden><h2>Our team</h2><div class="sh-body"><img id="shTeamImage" alt="" hidden style="display:block;width:100%;height:auto"></div></section></div></div></section></div></div></section></div><footer class="sh-footer">SKANDI Group · RIAINTRA · Internal staff workspace</footer></main><script src="skandi-staff-home.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RIAINTRA Home</title>
+  <link rel="stylesheet" href="skandi-staff-home.css">
+</head>
+<body>
+<main id="staffHome" class="sh" aria-label="RIAINTRA staff homepage">
+  <header class="sh-banner">
+    <!-- Aircraft and mosaic from the supplied RIAINTRA artwork. The welcome slot can replace the backdrop. -->
+    <svg class="sh-art" viewBox="0 0 980 98" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="tailBlue" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#021e53" />
+            <stop offset="52%" stop-color="#074588" />
+            <stop offset="100%" stop-color="#1E4B9E" />
+          </linearGradient>
+          <linearGradient id="fuselageMetal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="48%" stop-color="#E7EAEF" />
+            <stop offset="80%" stop-color="#B9C1CC" />
+            <stop offset="100%" stop-color="#6F7782" />
+          </linearGradient>
+          <linearGradient id="skyFade" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#D6DDE8" />
+            <stop offset="45%" stop-color="#F7F8FA" />
+            <stop offset="100%" stop-color="#FFFFFF" />
+          </linearGradient>
+          <linearGradient id="wingEdge" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#22262E" />
+            <stop offset="55%" stop-color="#4A5260" />
+            <stop offset="100%" stop-color="#9BA3AE" />
+          </linearGradient>
+        </defs>
+
+        <rect width="980" height="98" fill="url(#skyFade)" />
+
+        <polygon points="0,0 595,0 412,98 0,98" fill="url(#tailBlue)" />
+        <polygon points="180,0 480,0 350,98 90,98" fill="#FFFFFF" fill-opacity="0.08" />
+
+        <g class="sh-tail" transform="translate(204, 43) rotate(-5)">
+          <text x="0" y="0" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-style="italic" font-weight="900" font-size="33" letter-spacing="-2" opacity="0.96">SKANDI</text>
+        </g>
+
+        <path d="M 0,72 Q 250,48 615,0 L 980,0 L 980,98 L 0,98 Z" fill="url(#fuselageMetal)" opacity="0.93" />
+        <polygon points="0,42 355,98 0,98" fill="url(#wingEdge)" opacity="0.88" />
+        <line x1="0" y1="42" x2="355" y2="98" stroke="#E5ECF5" stroke-width="1.5" opacity="0.7" />
+        <g fill="#424C5C" opacity="0.45">
+          <rect x="465" y="72" width="6" height="9" rx="2.5" transform="rotate(-8 465 72)" />
+          <rect x="484" y="69" width="6" height="9" rx="2.5" transform="rotate(-8 484 69)" />
+          <rect x="503" y="66" width="6" height="9" rx="2.5" transform="rotate(-8 503 66)" />
+          <rect x="522" y="63" width="6" height="9" rx="2.5" transform="rotate(-8 522 63)" />
+          <rect x="541" y="60" width="6" height="9" rx="2.5" transform="rotate(-8 541 60)" />
+          <rect x="560" y="57" width="6" height="9" rx="2.5" transform="rotate(-8 560 57)" />
+          <rect x="579" y="54" width="6" height="9" rx="2.5" transform="rotate(-8 579 54)" />
+        </g>
+
+        <g opacity="0.92">
+          <rect x="745" y="6" width="8" height="8" fill="#E6E6DE" />
+          <rect x="757" y="6" width="8" height="8" fill="#D9691E" />
+          <rect x="769" y="6" width="8" height="8" fill="#7A2484" />
+          <rect x="781" y="6" width="8" height="8" fill="#F2C200" />
+          <rect x="793" y="6" width="8" height="8" fill="#008CC9" />
+          <rect x="805" y="6" width="8" height="8" fill="#002f70" />
+          <rect x="817" y="6" width="8" height="8" fill="#E3006E" />
+          <rect x="829" y="6" width="8" height="8" fill="#5CB82F" />
+          <rect x="841" y="6" width="8" height="8" fill="#F4A100" />
+          <rect x="853" y="6" width="8" height="8" fill="#008CC9" />
+          <rect x="865" y="6" width="8" height="8" fill="#D4D4CC" />
+          <rect x="733" y="18" width="8" height="8" fill="#F2C200" />
+          <rect x="757" y="18" width="8" height="8" fill="#002f70" />
+          <rect x="769" y="18" width="8" height="8" fill="#E3006E" />
+          <rect x="793" y="18" width="8" height="8" fill="#5CB82F" />
+          <rect x="805" y="18" width="8" height="8" fill="#D9691E" />
+          <rect x="817" y="18" width="8" height="8" fill="#008CC9" />
+          <rect x="829" y="18" width="8" height="8" fill="#7A2484" />
+          <rect x="853" y="18" width="8" height="8" fill="#E3006E" />
+          <rect x="877" y="18" width="8" height="8" fill="#002f70" />
+          <rect x="721" y="30" width="8" height="8" fill="#008CC9" />
+          <rect x="745" y="30" width="8" height="8" fill="#7A2484" />
+          <rect x="769" y="30" width="8" height="8" fill="#5CB82F" />
+          <rect x="781" y="30" width="8" height="8" fill="#D9691E" />
+          <rect x="817" y="30" width="8" height="8" fill="#F2C200" />
+          <rect x="841" y="30" width="8" height="8" fill="#002f70" />
+          <rect x="865" y="30" width="8" height="8" fill="#5CB82F" />
+          <rect x="709" y="42" width="8" height="8" fill="#D4D4CC" />
+          <rect x="733" y="42" width="8" height="8" fill="#E3006E" />
+          <rect x="757" y="42" width="8" height="8" fill="#F4A100" />
+        </g>
+
+        <rect x="0" y="0" width="980" height="98" fill="none" stroke="#E0E0D8" stroke-width="1" />
+      </svg>
+    <img id="shWelcomeImage" class="sh-cover" alt="" referrerpolicy="no-referrer" hidden>
+    <div class="sh-brand">
+      <img id="shLogo" alt="RIAINTRA" hidden>
+      <strong id="shWordmark">RIA<span>INTRA</span></strong>
+    </div>
+    <div class="sh-identity">
+      <div><strong id="shUser">Staff workspace</strong><button id="shLogout" type="button" hidden>Sign out</button></div>
+      <span id="shMeta"></span>
+      <time id="shClock"></time>
+    </div>
+  </header>
+  <div class="sh-greetings">
+    <button id="shToggle" type="button" aria-expanded="false" aria-controls="shNav" hidden>Apps</button>
+    <h1 id="shGreeting">RIAINTRA Home</h1>
+    <button id="shRefresh" type="button">Refresh</button>
+  </div>
+  <p id="shStatus" role="status" aria-live="polite">Connecting to your staff session…</p>
+  <div id="shWorkspace" class="sh-layout" hidden>
+    <nav id="shNav" aria-label="Staff applications"></nav>
+    <div class="sh-main">
+      <details class="sh-panel sh-fold">
+        <summary>Messages &amp; notifications <span id="shUnread"></span></summary>
+        <div id="shMessages" class="sh-body"></div>
+      </details>
+      <details class="sh-panel sh-fold sh-planner" open>
+        <summary>My day &amp; roster</summary>
+        <section class="sh-body" aria-label="Duty calendar">
+          <div id="shRoster"></div>
+          <div id="shDutyLinks" class="sh-links"></div>
+        </section>
+      </details>
+      <details class="sh-panel sh-fold">
+        <summary>Action required <span id="shPending"></span></summary>
+        <div id="shActions" class="sh-body"></div>
+      </details>
+      <section class="sh-panel sh-board"><h2>Operational notice board</h2><div id="shNotices" class="sh-body"></div></section>
+    </div>
+    <div class="sh-side">
+      <section id="shEditorial" aria-labelledby="shCompany">
+        <h2 id="shCompany">Company news</h2>
+        <div id="shLeadNews"></div>
+      </section>
+      <div class="sh-subcolumns">
+        <div class="sh-feed">
+          <section id="shNewsPanel" hidden><h2>More company news</h2><div id="shNews"></div>
+            <button id="shMore" type="button" hidden>Show more stories</button>
+          </section>
+          <section id="shTeamPanel" class="sh-team" hidden>
+            <h2>Our team</h2><img id="shTeamImage" alt="" referrerpolicy="no-referrer" hidden>
+          </section>
+          <div id="shShortcuts"></div>
+        </div>
+        <div class="sh-tools">
+          <section class="sh-panel"><h2>Staff services</h2><div id="shServices" class="sh-body sh-links"></div></section>
+          <section class="sh-panel"><h2>Connected systems</h2><div id="shSystems" class="sh-body sh-systems"></div></section>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="sh-footer"><strong>SKANDI Group</strong> · RIAINTRA <span>For staff use only</span></footer>
+  <dialog id="shArticle" aria-labelledby="shArticleTitle">
+    <div class="sh-dialog-bar"><strong id="shArticleSection"></strong><button type="button" id="shClose" autofocus>Close</button></div>
+    <div id="shArticleContent"></div>
+  </dialog>
+  <template id="shWing"><svg width="118" height="88" viewBox="0 0 118 88" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="sh-wing">
+                  <circle cx="64" cy="46" r="38" fill="#FFFFFF" stroke="#D4D4CC" stroke-width="1" />
+                  <circle cx="64" cy="46" r="31" fill="#EDF3FA" />
+                  <path d="M 10,64 L 84,48 L 96,15 L 106,15 L 94,54 L 18,74 Z" fill="#002f70" />
+                  <path d="M 10,64 L 84,48 L 87,52 L 14,69 Z" fill="#B8C4D4" />
+                  <text x="89" y="34" fill="#FFFFFF" font-family="Arial" font-style="italic" font-weight="900" font-size="7" transform="rotate(-70 89 34)">SKANDI</text>
+                  <rect x="28" y="28" width="4" height="6" rx="2" fill="#008CC9" opacity="0.65" />
+                  <rect x="36" y="28" width="4" height="6" rx="2" fill="#008CC9" opacity="0.65" />
+                  <rect x="44" y="28" width="4" height="6" rx="2" fill="#008CC9" opacity="0.65" />
+                  <rect x="52" y="28" width="4" height="6" rx="2" fill="#7A2484" opacity="0.65" />
+                </svg></template>
+</main>
+<script src="skandi-staff-home.js"></script>
+</body>
+</html>

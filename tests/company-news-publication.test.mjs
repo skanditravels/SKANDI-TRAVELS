@@ -63,3 +63,36 @@ test('public drafts require explicit publish and store canonical edited fields',
  assert.equal(draft.post.status,'DRAFT');assert.equal(draft.post.excerpt,'Edited excerpt');assert.equal(draft.post.body,'Edited body');assert.equal(draft.post.imageUrl,'https://example.test/a.png');
  const published=await api.publishNewsroomPostCore({id:draft.post.postId});assert.equal(published.post.status,'PUBLISHED');
 });
+
+test("RIAINTRA Home receives published Media Control stories and images only for their employee audience",async()=>{
+ const {api,db}=backend();
+ const source=await fs.readFile(new URL('../src/backend/SKANDI_CORE/orgStructure.js',import.meta.url),'utf8');
+ const ctx={
+  text:(v,max=5000)=>String(v??'').trim().slice(0,max),
+  stringArray:v=>Array.isArray(v)?v:[],
+  selectAllPaged:async(table,q)=>{
+   assert.equal(table,'intranet_news');
+   assert.equal(q.active,'eq.true');
+   assert.equal(q.status,'ilike.PUBLISHED');
+   assert.match(q.or,/published_at\.lte\./);
+   assert.match(q.order,/^published_at\.desc/);
+   assert.match(q.select,/image_url/);
+   return db.intranet_news.filter(r=>r.active&&r.status==='PUBLISHED'&&(!r.published_at||Date.parse(r.published_at)<=Date.now()));
+  }
+ };
+ vm.runInNewContext(source.slice(source.indexOf('function portalObject('),source.indexOf('async function loadPortalTasks('))+'\nglobalThis.read=loadPortalNews;',ctx);
+ const staff=()=>ctx.read({profile:{departmentCode:'OPS'}});
+ const saved=await api.saveNewsroomPostCore({publicationChannel:'INTERNAL',contentType:'Company news',title:'Staff story',
+   summary:'Short description',bodyPlainText:'Full employee story',heroImage:'https://example.test/team.png'});
+ assert.equal((await staff()).length,0);
+ await api.publishNewsroomPostCore({id:saved.post.postId});
+ const stories=await staff();
+ assert.equal(stories.length,1);
+ assert.equal(stories[0].category,'Company news');
+ assert.equal(stories[0].imageUrl,'https://example.test/team.png');
+ assert.equal(stories[0].summary,'Short description');
+ assert.equal(stories[0].details,'Full employee story');
+ assert.equal((await ctx.read({profile:{departmentCode:'HR'}})).length,2);
+ await api.archiveNewsroomPostCore({id:saved.post.postId});
+ assert.equal((await staff()).length,0);
+});

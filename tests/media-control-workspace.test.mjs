@@ -337,7 +337,7 @@ test('news editor requires channel-aware backend and separates staff and public 
  ]});
  assert.equal(d.querySelector('[data-publish-news-post="LEGACY-1"]').disabled,true);
  d.querySelector('[data-action="new-company-news"]').click();
- assert.match(d.querySelector('#panel-pressreleases').textContent,/employees only/);
+ assert.match(d.querySelector('#panel-pressreleases').textContent,/RIAINTRA Home · employees only/);
  d.getElementById('newsPostTitle').value='Staff update';
  d.querySelector('[data-action="save-news-post"]').click();
  const save=sent.find(x=>x.type==='NEWSROOM_SAVE_POST');
