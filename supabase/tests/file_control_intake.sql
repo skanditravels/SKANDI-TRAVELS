@@ -62,4 +62,32 @@ begin
    end if;
  end loop;
 end $$;
+
+-- Both files can finish hashing before the first scan. An accepted verdict
+-- on the copy does not imply that the database released it for download.
+do $$
+declare
+ owner_id uuid:=current_setting('test.owner');
+ h text:=repeat('b',64);
+ original_id uuid:=gen_random_uuid();
+ copy_id uuid:=gen_random_uuid();
+ item uuid;
+ job public.file_control_items%rowtype;
+begin
+ foreach item in array array[original_id,copy_id] loop
+   insert into public.file_control_items(id,owner_agent_user_id,original_name,display_name,object_path,bytes,expected_sha256)
+    values(item,owner_id,'copy.txt','copy.txt',owner_id::text||'/'||item::text,5,h);
+   update public.file_control_items set state='QUEUED' where id=item;
+   select * into strict job from public.file_control_claim();
+   if not public.file_control_finish(item,job.lease_token,h,5,'{"restricted":false}',null) then raise exception 'Copy lease lost'; end if;
+ end loop;
+ select * into strict job from public.file_control_items where id=copy_id;
+ if job.duplicate_of is distinct from original_id or public.file_control_scan_result(copy_id,job.revision,h,true,'fixture')
+ then raise exception 'Copy must wait for the original'; end if;
+ if not public.file_control_scan_result(original_id,(select revision from public.file_control_items where id=original_id),h,false,'fixture')
+ then raise exception 'Original scan failed'; end if;
+ if not public.file_control_scan_result(copy_id,job.revision,h,true,'fixture') then raise exception 'Copy scan failed'; end if;
+ if not exists(select from public.file_control_items where id=copy_id and revision=job.revision+1 and state='RESTRICTED')
+ then raise exception 'Copy must inherit the original restriction'; end if;
+end $$;
 rollback;

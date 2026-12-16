@@ -1,5 +1,9 @@
 # INFO / LOG — OPS CONTROL
 
+## INFO / LOG · 2026-12-16 · Transfer manifest checks
+
+The staged allocation function compares the selected passengers with the saved manifest before acknowledging a retry. Reordering the same passengers is safe. A different selection returns the existing refresh error and preserves the original list. Allocation requires an active service with a complete time window and a current revision. Check-off requires a published service with valid vehicle dates. These changes affect the [staged SQL](../../supabase/staging/ops_transfer_allocations.sql) only. The existing controller, action names and Wix receiver are unchanged.
+
 ## INFO / LOG · 2026-12-15 · Document acceptance
 
 The canonical server transport now recognizes the OPS-03 allocation table and both allocation and check-off RPCs. Allocation and release responses must identify the requested service and component. An ambiguous response asks the operator to refresh. Provider provisioning is still required. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).
