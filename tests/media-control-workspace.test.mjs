@@ -14,7 +14,7 @@ const catalog=[{key:'home',path:'/',label:'Home',editorial:true,presentationRunt
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 function setup(t){
  const sent=[],errors=[],virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',e=>errors.push(e.message));
- const dom=new JSDOM(html,{url:'https://example.test/riaintra/success-factors/media-control',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole,beforeParse(w){w.TextDecoder=globalThis.TextDecoder;w.TextEncoder=globalThis.TextEncoder;w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.CSS={supports:()=>true};w.confirm=()=>true;w.postMessage=m=>sent.push(m)}});
+ const dom=new JSDOM(html,{url:'https://example.test/riaintra/home/media-control',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole,beforeParse(w){w.TextDecoder=globalThis.TextDecoder;w.TextEncoder=globalThis.TextEncoder;w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.CSS={supports:()=>true};w.confirm=()=>true;w.postMessage=m=>sent.push(m)}});
  const w=dom.window,d=w.document;
  t.after(async()=>{
   if(d.readyState!=='complete')await new Promise(resolve=>w.addEventListener('load',resolve,{once:true}));
