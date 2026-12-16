@@ -362,7 +362,7 @@ function redirectAfterStaffLogin() {
   if (redirecting) return;
   redirecting = true;
   const returnPath = getSuccessFactorsReturnPath(wixLocationFrontend.query?.returnTo);
-  wixLocationFrontend.to(returnPath || SITE_MAP.successFactors);
+  wixLocationFrontend.to(returnPath || SITE_MAP.staffHome);
 }
 
 function cleanSkId(value) {
