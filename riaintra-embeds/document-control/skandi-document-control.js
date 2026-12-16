@@ -155,7 +155,7 @@ function openRow(row) {
     .map(k=>pair(headings[k]||words(k),display(row,k))).join("")+"</div>";
 }
 function newDraft() {
-  const defs = state.definitions.filter(r=>r.active);
+  const defs = state.definitions.filter(r=>r.active && (!r.requires_booking_facts || state.canConfigure));
   show("New document",'<form id="createDocument"><label>Definition<select id="newCode" required>'+
     option("","Choose a definition")+defs.map(r=>option(r.code,r.code+" · "+r.name)).join("")+
     '</select></label><div id="templateInfo" class="muted"></div><label>Booking cart ID<input id="newBooking" maxlength="160" pattern="[a-zA-Z0-9_\\-]+" autocomplete="off"></label>'+
@@ -311,7 +311,11 @@ function instanceView(data) {
     (data.missingMappings.length?note("Missing source values · "+data.missingMappings.join(", "),true):"")+
     (!data.fields.length?note("This record has no editable form. New fields apply only to new documents."):"")+
     (data.fields.some(f=>f.audience==="customer") && d.status==="DRAFT"?note("The booking customer must submit this draft before staff review."):"")+
-    '<form id="answers">'+data.fields.map(f=>answer(f,writable)).join("")+
+    (data.layout?.sections||[]).map((s,i)=>'<section><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div style="white-space:pre-wrap">'+esc(s.body)+'</div></section>').join("")+
+    '<form id="answers">'+data.fields.map((f,i)=>{
+      const group=data.layout?.grid?.[f.key]?.group;
+      return (group&&group!==data.layout?.grid?.[data.fields[i-1]?.key]?.group?'<h3>'+esc(group)+'</h3>':'')+answer(f,writable);
+    }).join("")+
     '<div class="buttons">'+(data.canDownload?'<button type="button" id="staffPdf">Download staff PDF</button>':"")+controls+'</div><div id="reasonPanel" hidden class="stack"><label>Reason for the change<textarea id="actionReason" maxlength="400"></textarea></label>'+
     '<div class="buttons"><button type="button" class="danger" id="confirmAction"></button><button type="button" id="back">Go back</button></div></div></form>'+
     log(data.history);
@@ -403,6 +407,7 @@ window.addEventListener("message",e=>{
   if (operation==="READY") {
     for (const key of Object.keys(tabs)) state[key]=Array.isArray(p[key])?p[key]:[];
     state.agent=p.agent;
+    state.canConfigure=p.canConfigure===true;
     state.station=p.station;
     $("agent").textContent=p.agent||"";
     $("station").textContent=p.station||"";

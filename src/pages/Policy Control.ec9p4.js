@@ -1,5 +1,5 @@
 import {
-  getPolicyControlBootstrap,listPolicyDocuments,getPolicyDocument,savePolicyDocument,
+  runDocumentCreator,getPolicyControlBootstrap,listPolicyDocuments,getPolicyDocument,savePolicyDocument,
   publishPolicyDocument,archivePolicyDocument,deletePolicyDocument,regeneratePolicyPdf,parsePolicyPdfText
 } from "backend/SKANDI_CORE/policyControl.web";
 
@@ -9,6 +9,15 @@ $w.onReady(()=>{
   const html=$w(HTML_ID);
   html.onMessage(async event=>{
     const m=event.data||{}; if(m.source!==CHILD)return;
+    if(m.type==="CREATOR_REQUEST"){
+      const {requestId,action,input}=m.payload||{};
+      if(!Number.isSafeInteger(requestId)||requestId<1)return;
+      let result;
+      try{result=await runDocumentCreator({action,input});}
+      catch(_){result={ok:false,error:"CREATOR_UNCONFIRMED"};}
+      send(html,"CREATOR_RESULT",{requestId,result});
+      return;
+    }
     try{
       let result;
       switch(m.type){

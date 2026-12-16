@@ -105,6 +105,15 @@ function load(data) {
   const schema=def.field_schema||{};
   const entries=Array.isArray(schema)?schema.map(r=>[r.name,r]):Object.entries(schema.properties||{});
   const values=(doc.issued_payload||doc.live_payload)?.fields||{};
+  for(const [i,section] of (def.instructions||[]).entries()){
+    const wrap=document.createElement("section");
+    const title=document.createElement("h3"),copy=document.createElement("p");
+    title.textContent=(i+1)+". "+section.title;
+    copy.textContent=section.body;
+    copy.style.whiteSpace="pre-wrap";
+    wrap.style.gridColumn="1 / -1";
+    wrap.append(title,copy);$("bookingAnswers").append(wrap);
+  }
   for (const [name,r] of entries) field(name,r,Object.hasOwn(values,name)?values[name]:null,data.editable);
   const edit=inputs.size>0;
   const receipt=data.canAcknowledge===true && !!doc.issued_payload && entries.length>0;

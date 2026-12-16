@@ -1,0 +1,212 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+// Load the real Wix cores, replacing only platform services and storage.
+function core(name, exports, services) {
+  const source=readFileSync(new URL("../src/backend/SKANDI_CORE/"+name+".js",import.meta.url),"utf8")
+    .replace(/^import\s+[^;]+;\n/gm,"").replace(/^export /gm,"");
+  return Function(...Object.keys(services),source+"\nreturn {"+exports+"};")(...Object.values(services));
+}
+const instant="2026-12-16T00:00:00.000Z";
+function fixture() {
+  const session={profile:{skId:"TE1234",station:"ARN"},isSystemAdmin:true,apps:[{id:"docunet-admin"}]};
+  const cart={id:randomUUID(),cart_id:"TEST-01",status:"PAID",currency:"SEK",created_at:instant,total:0,member_id:"member"};
+  const db={document_templates:[],document_instances:[],document_field_mappings:[],booking_carts:[cart],
+    document_definitions:["C01","OPS01","PA01","C02"].map(code=>({
+      id:randomUUID(),name:code,code,settings:{},field_schema:{},updated_at:instant,active:true,template_version:"1.0",
+      customer_instance_access:code==="OPS01"?"NONE":"SECURE_MEMBER_OR_ACCESS_CODE"
+    }))};
+  const uploads=[],pdfs=[],net={valid:true};
+  async function restRequest({table,method="GET",query={},body}) {
+    assert.ok(db[table],table);
+    let rows=db[table].filter(r=>Object.entries(query).every(([k,v])=>{
+      const prop=k==="payload->>source"?r.payload?.source:r[k];
+      if(String(v).startsWith("eq.")) return String(prop)===v.slice(3);
+      if(String(v).startsWith("neq.")) return String(prop)!==v.slice(4);
+      if(String(v).startsWith("in.("))return v.slice(4,-1).split(",").includes(prop);
+      return true;
+    }));
+    if(method==="POST"){
+      const r={id:randomUUID(),updated_at:instant,...structuredClone(body)};
+      db[table].push(r);rows=[r];
+    }
+    if(method==="PATCH")rows.forEach(r=>Object.assign(r,structuredClone(body)));
+    if(table==="document_templates"&&method==="GET"){
+      assert.equal(query.active,"eq.false");
+      assert.equal(query["payload->>source"],"eq.SKANDI_CREATOR_V1");
+      assert.ok(query.member_id);
+    }
+    if(table==="document_definitions"&&query.select?.includes("creator_kind:"))
+      rows=rows.map(r=>({...r,creator_kind:r.field_schema.layout.kind,field_schema:undefined}));
+    return structuredClone(rows);
+  }
+  const services={restRequest,createHash,randomUUID,SkandiError:Error,
+    getCurrentCustomerMemberCore:async()=>({_id:"member"}),requireStaffPortalSessionCore:async()=>session,
+    renderDocumentPdf:async args=>{
+      pdfs.push(args);
+      return {size:4,fileName:"example.pdf",base64:"JVBERg=="};
+    },
+    getDocuNetAdminBootstrapCore:async()=>({categories:[{title:"Operations",active:true},{title:"Old",active:false}]}),
+    createDocuNetUploadCore:async data=>{
+      uploads.push(data);
+      return {requestId:data.requestId,bucket:"docunet-controlled",path:"test.pdf"};
+    },
+    storageUploadBase64Object:async args=>{
+      assert.equal(args.upsert,false);
+      return {ok:true,sizeBytes:net.valid?4:3,path:args.path};
+    },
+    finalizeDocuNetUploadCore:async({requestId})=>{
+      assert.equal(requestId,uploads.at(-1).requestId);
+      net.revision={revisionId:randomUUID(),current:true,revision:"1.0",status:"DRAFT"};
+      return {ok:true,status:"DRAFT",documentId:"doc",revisionId:net.revision.revisionId};
+    },
+    getDocuNetRevisionHistoryCore:async()=>({updatedAt:instant,revisions:[net.revision]}),
+    setDocuNetDocumentStatusCore:async input=>{
+      assert.equal(input.expectedRevisionId,net.revision.revisionId);
+      assert.equal(input.expectedUpdatedAt,instant);
+      assert.equal(input.publishStatus,"PUBLISHED");
+      net.revision.status="PUBLISHED";
+      return {ok:true,document:{id:"doc",publishStatus:"PUBLISHED",revisionId:net.revision.revisionId}};
+    }
+  };
+  for(const [name,exports] of [
+    ["policyControl","policyCreatorSessionCore"],
+    ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
+    ["documentExecution","executionSettings,signatureOffer"],
+    ["documentControl","publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
+    ["documentFiller","getDocumentFillerPayloadCore"],
+    ["documentCreator","documentCreatorCore"]
+  ])Object.assign(services,core(name,exports,services));
+  const run=async(action,row={},extra={})=>services.documentCreatorCore({action,input:{
+    id:row.id,updatedAt:row.updatedAt,confirmed:true,...extra}});
+  const save=async(design,row)=> (await run("SAVE",row,{design})).row;
+  return {session,db,net,uploads,pdfs,cart,run,save,...services};
+}
+const field=(name,options={})=>({label:name,key:"form_"+name,type:"string",width:6,group:"Details",audience:"staff",...options});
+const design=(code,kind,fields)=>({code,kind,title:"Sample",category:"Operations",owner:"Staff",fields,
+  sections:[{title:"Purpose",body:"Read before completing."}]});
+
+test("a private author draft checks identity, destination permissions and concurrent revisions before activation",async()=>{
+  const f=fixture(), d=design("OPS01","REPORT",[field("action")]);
+  const first=await f.save(d);
+  assert.equal(f.db.document_templates[0].active,false);
+  assert.deepEqual(f.db.document_definitions[1].field_schema,{});
+  f.session.profile.skId="TE4321";
+  assert.equal((await f.run("LIST")).rows.length,0);
+  await assert.rejects(f.run("OPEN",first),/CREATOR_ACCESS/);
+  f.session.profile.skId="TE1234";
+  f.session.permissionPreset="read-only";
+  await assert.rejects(f.run("PUBLISH",first),/POLICY_CONTROL_ACCESS_REQUIRED/);
+  f.session.permissionPreset="";
+  f.session.isSystemAdmin=false;f.session.permissionKeys=["policy.manage"];
+  await assert.rejects(f.run("PUBLISH",first),/CREATOR_ACCESS/);
+  f.session.permissionKeys.push("documents.manage");
+  const latest=await f.save(d,first);
+  await assert.rejects(f.run("PUBLISH",first),/DOCUMENT_CHANGED_RELOAD/);
+  await assert.rejects(f.run("PUBLISH",latest,{confirmed:false}),/DOCUMENT_CHANGED_RELOAD/);
+  const published=(await f.run("PUBLISH",latest)).row;
+  assert.equal(published.receipt.version,"1.1");
+  await assert.rejects(f.save(d),/CREATOR_EXISTS/);
+  await assert.rejects(f.saveDocumentDefinitionCore({code:d.code}),/DOCUMENT_FORM_LOCKED/);
+  assert.equal((await f.run("LIST")).rows.length,1);
+  assert.equal(f.db.document_instances.length,0);
+});
+
+test("read-only booking facts are manager controlled, held until issue and pinned across later revisions",async()=>{
+  const f=fixture(),d={...design("C01","CONFIRMATION",[
+    field("reference",{source:"reference",required:true}),field("amount",{source:"total"}),field("internal")
+  ]),booking:true};
+  const live=(await f.run("PUBLISH",await f.save(d))).row;
+  const input={code:"C01",bookingId:f.cart.cart_id};
+  f.session.isSystemAdmin=false;f.session.permissionKeys=["document-control"];
+  await assert.rejects(f.createControlledDocumentCore(input),/DOCUMENT_CONTROL_ACCESS_REQUIRED/);
+  f.session.isSystemAdmin=true;
+  await assert.rejects(f.createControlledDocumentCore({code:"C01"}),/DOCUMENT_BOOKING_REQUIRED/);
+  await f.createControlledDocumentCore(input);
+  const doc=f.db.document_instances[0], args={documentId:doc.id,bookingId:f.cart.cart_id};
+  const payload=doc.live_payload;
+  assert.deepEqual(payload.fields,{form_reference:"TEST-01",form_amount:"0"});
+  assert.throws(()=>f.staffAnswers(payload.form.schema,payload.fields,{form_amount:"200"},[],false),/NOT_EDITABLE/);
+  assert.deepEqual((await f.listMyBookingDocumentsCore(args)).documents,[]);
+  await assert.rejects(f.getDocumentFillerPayloadCore(args),/NOT_ACCESSIBLE/);
+  payload.fields.form_internal="staff only";
+  doc.status="ISSUED";doc.issued_payload=structuredClone(payload);doc.issued_at=instant;
+  const revision=(await f.run("REVISE",live)).row;
+  d.sections[0].body="Replacement text";
+  const next=(await f.run("PUBLISH",await f.save(d,revision))).row;
+  assert.equal(next.receipt.version,"1.2");
+  const copy=await f.getDocumentFillerPayloadCore(args);
+  assert.equal(copy.definition.template_version,"1.1");
+  assert.equal(copy.definition.instructions[0].body,"Read before completing.");
+  assert.equal(copy.editable,false);
+  assert.ok(copy.definition.field_schema.properties.form_amount.readOnly);
+  assert.doesNotMatch(JSON.stringify(copy),/staff only|form_internal/);
+  assert.equal((await f.listMyBookingDocumentsCore(args)).documents.length,1);
+  f.cart.member_id="another";
+  await assert.rejects(f.getDocumentFillerPayloadCore(args),/BOOKING_ACCESS_DENIED/);
+});
+
+test("member forms show the assigned fields and sign the reviewed terms, with staff notes kept private",async()=>{
+  const f=fixture(),d={...design("PA01","FORM",[field("guardian",{audience:"customer"}),field("handover")]),
+    booking:true,signature:true,approval:true};
+  await f.run("PUBLISH",await f.save(d));
+  await f.createControlledDocumentCore({code:d.code,bookingId:"TEST-01"});
+  const doc=f.db.document_instances[0],args={bookingId:"TEST-01",documentId:doc.id};
+  const form=await f.getDocumentFillerPayloadCore(args);
+  assert.ok(form.editable);
+  assert.deepEqual(Object.keys(form.definition.field_schema.properties),["form_guardian"]);
+  assert.ok(doc.requires_approval && doc.requires_signature);
+  doc.status="WAITING_FOR_SIGNATURE";
+  doc.live_payload.execution={signature:true,revision:doc.version};
+  const before=await f.getDocumentFillerPayloadCore(args);
+  doc.live_payload.form.schema.layout.sections[0].body="Different terms";
+  const after=await f.getDocumentFillerPayloadCore(args);
+  assert.notEqual(before.signature.digest,after.signature.digest);
+});
+test("custom templates start staff-only, reject protected codes, invalid fields and required provider mappings",async()=>{
+  const f=fixture(),d=design("AG-101","AGREEMENT",[field("parties")]);
+  await assert.rejects(f.save({...d,code:"PA01"}),/CREATOR_CODE/);
+  await assert.rejects(f.save({...d,fields:[field("name",{audience:"customer"})]}),/FIELD_CONFIGURATION/);
+  const draft=await f.save(d);
+  f.db.document_field_mappings.push({document_code:d.code,active:true,field_name:"code",required:true});
+  await assert.rejects(f.run("PUBLISH",draft),/CREATOR_MAPPING_REQUIRED/);
+  const reopened=(await f.run("OPEN",draft)).row;
+  assert.equal(reopened.status,"DRAFT");
+  f.db.document_field_mappings=[];
+  await f.run("PUBLISH",reopened);
+  const def=f.db.document_definitions.at(-1);
+  assert.equal(def.code,d.code);
+  assert.equal(def.public_template_access,"HIDDEN");
+  assert.equal(def.customer_instance_access,"NONE");
+  assert.equal(def.allow_self_start,false);
+  assert.equal(def.template_version,"1.0");
+});
+test("DocuNet requires valid scope, a verified upload and a separate explicit publish of that revision",async()=>{
+  const f=fixture(),d={...design("OPS-101","MANUAL",[]),services:["ALL"],markets:["SE"],audiences:["OPS"],
+    requiresAcknowledgement:true,revision:"1.0"};
+  assert.deepEqual((await f.run("LIST")).categories,["Operations"]);
+  await assert.rejects(f.save({...d,audiences:["ALL","OPS"]}),/DOCUNET_SCOPE_REQUIRED/);
+  const draft=await f.save(d);
+  await assert.rejects(f.run("PUBLISH",draft),/DOCUMENT_CHANGED_RELOAD/);
+  f.net.valid=false;
+  await assert.rejects(f.run("STAGE",draft),/CREATOR_UNCONFIRMED/);
+  assert.equal(f.net.revision,undefined);
+  f.net.valid=true;
+  const staged=(await f.run("STAGE",(await f.run("OPEN",draft)).row)).row;
+  assert.equal(staged.status,"STAGED");
+  assert.equal(f.net.revision.status,"DRAFT");
+  assert.equal(f.uploads.at(-1).metadata.requiresAcknowledgement,true);
+  assert.deepEqual(f.uploads.at(-1).metadata.audiences,["OPS"]);
+  assert.deepEqual(f.pdfs.at(-1).layout.sections,d.sections);
+  f.session.apps=[];
+  await assert.rejects(f.run("PUBLISH",staged),/CREATOR_ACCESS/);
+  f.session.apps=[{id:"docunet-admin"}];
+  const live=(await f.run("PUBLISH",staged)).row;
+  assert.equal(live.receipt.destination,"DocuNet");
+  assert.equal(live.receipt.revisionId,f.net.revision.revisionId);
+  const revision=(await f.run("REVISE",live)).row;
+  assert.equal(revision.design.revision,"1.1");
+  await assert.rejects(f.save({...revision.design,audiences:["ALL"]},revision),/CREATOR_METADATA/);
+});
