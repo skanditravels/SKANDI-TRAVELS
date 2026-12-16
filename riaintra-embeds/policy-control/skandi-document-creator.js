@@ -4,11 +4,12 @@
 const root=document.getElementById("creator"),app=document.getElementById("policyApp");
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const text=x=>esc(x).replace(/\n/g,"<br>");
-const kinds={MANUAL:"Manual",HANDBOOK:"Handbook",SOP:"Operating procedure",BLANK:"Printable form",FORM:"Form",REPORT:"Incident report",AGREEMENT:"Agreement",CONFIRMATION:"Booking confirmation",INVOICE:"Booking invoice"};
+const kinds={POLICY:"Policy",MANUAL:"Manual",HANDBOOK:"Handbook",SOP:"Operating procedure",BLANK:"Printable form",FORM:"Form",REPORT:"Incident report",AGREEMENT:"Agreement",CONFIRMATION:"Booking confirmation",INVOICE:"Booking invoice"};
 const manual=d=>["MANUAL","HANDBOOK","SOP","BLANK"].includes(d.kind);
 const hasFields=d=>!manual(d)||d.kind==="BLANK";
-const labels={DRAFT:"Draft",STAGED:"In DocuNet review",PUBLISHED:"Published",PROCESSING:"Check destination"};
-const sourceNames={reference:"Booking reference",date:"Booking created",currency:"Currency",total:"Booking total",status:"Booking status"};
+const labels={DRAFT:"Draft","IN REVIEW":"In review",APPROVED:"Approved",ARCHIVED:"Archived",SUPERSEDED:"Superseded",DELETED:"Deleted",STAGED:"In DocuNet review",PUBLISHED:"Published",PROCESSING:"Check destination"};
+const baseSources={reference:"Booking reference",date:"Booking created",currency:"Currency",total:"Booking total",status:"Booking status"};
+let sourceNames=baseSources,bindings=false;
 const presets=[
   ["policy","Policy","Internal or public legal pages","Policy register"],
   ["manual","Manual","Numbered chapters and instructions","DocuNet"],
@@ -24,6 +25,7 @@ const presets=[
   ["blank","Field form","Printable sections and answer boxes","DocuNet"]
 ];
 const errors={
+  CREATOR_CONDITION:"Check the booking condition and comparison value.",
   DOCUMENT_RICH_CONTENT_TOO_LARGE:"The rich section or document exceeds its supported size. Reduce the number or size of images.",
   DOCUMENT_RICH_CONTENT_INVALID:"This section contains an unsupported rich-text structure.",
   DOCUMENT_RICH_IMAGE_INVALID:"An image is invalid or too large. Import it again.",
@@ -70,6 +72,7 @@ let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
 function request(action,input={}){
+  if(pending)return Promise.reject(Error("CREATOR_BUSY"));
   return new Promise((resolve,reject)=>{
     const requestId=++seq;
     const timer=setTimeout(()=>{pending=null;reject(Error("TIMEOUT"));},action==="LIST"?9000:75000);
@@ -90,12 +93,21 @@ function notice(message,bad=false){
 }
 async function run(message,task){
   if(waiting)return;
+  if(saving){notice("A draft save is in progress. Please retry shortly.");return;}
   waiting=true;notice(message);root.setAttribute("aria-busy","true");
   const controls=root.querySelectorAll("button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled)");
   controls.forEach(el=>el.disabled=true);
+  const page=$("dcPage"),panel=root.querySelector(".dc-panel");
+  if(page)page.inert=true;
+  if(panel)panel.inert=true;
   try{const done=await task();notice(done||"");}
   catch(err){notice(errors[err.message]||unknown,true);}
-  finally{waiting=false;root.removeAttribute("aria-busy");controls.forEach(el=>el.disabled=false);}
+  finally{
+    waiting=false;root.removeAttribute("aria-busy");controls.forEach(el=>el.disabled=false);
+    if(page)page.inert=false;
+    if(panel)panel.inert=false;
+    historyControls();
+  }
 }
 function field(label,group="Details",width=6,type="string",audience="staff",required=false,source=""){
   return {key:"form_"+crypto.randomUUID().replaceAll("-",""),label,group,width,type,audience,required,source,maxLength:500,options:[]};
@@ -184,41 +196,89 @@ function starter(key){
 function button(action,label,extra="",style=""){
   return `<button type="button" class="dc-btn ${style}" data-dc="${action}" ${extra}>${esc(label)}</button>`;
 }
+// Focus can pan the fixed mobile shell toward the offscreen drawer. Only
+// the outline and toolbar should scroll horizontally during editing.
+const shell=root.closest('#skandi-shell-root[data-skandi-key="policyControl"]');
+shell?.addEventListener("scroll",()=>{
+  if(!root.hidden&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
+    shell.scrollLeft=0;
+},{passive:true});
+function scrollHome(){
+  const container=root.closest("#skandi-app-root");
+  if(container)container.scrollTop=0;
+  window.scrollTo(0,0);
+}
 function show(){
   app.hidden=true;root.hidden=false;root.closest(".app")?.removeAttribute("hidden");
-  window.scrollTo(0,0);
+  scrollHome();
   draw();
 }
-function policies(create){
+function policies(create,id){
   if(!leave())return;
-  root.hidden=true;app.hidden=false;shared.openPolicy(create);window.scrollTo(0,0);
+  root.hidden=true;app.hidden=false;shared.openPolicy(create,id);scrollHome();
 }
 function leave(){
+  if(saving){notice("Wait for the current draft save to finish.");return false;}
   if(dirty&&!window.confirm("Discard unsaved changes and leave this document?"))return false;
-  row=null;d=null;dirty=false;return true;
+  resetWorkspace();row=null;d=null;dirty=false;return true;
 }
-function listRows(filter=""){
-  const all=rows.filter(r=>[r.title,r.code,kinds[r.kind],labels[r.status]].join(" ").toLowerCase().includes(filter.trim().toLowerCase()));
-  return all.map(r=>`<button class="dc-row" data-dc="open" data-id="${esc(r.id)}"><span><strong>${esc(r.title)}</strong><small>${esc(r.code||"No code yet")} · ${esc(kinds[r.kind])}${r.version?" · v"+esc(r.version):""}</small></span><span class="dc-pill ${r.status==="PUBLISHED"?"is-published":""}">${esc(labels[r.status])}</span><time>${esc(new Date(r.updatedAt).toLocaleDateString())}</time><span>›</span></button>`).join("")||`<p class="dc-muted">${filter?"No matching documents.":"Your drafts and published editions will appear here."}</p>`;
+
+const filters={query:"",status:"all",type:"all"};
+function catalog(){
+  const today=new Date().toISOString().slice(0,10);
+  const policies=(shared?.policyRows?.()||[]).map(p=>({
+    id:p._id,kind:"POLICY",title:p.title,code:p.documentId,owner:p.owner,version:p.version,
+    status:String(p.status||"").toUpperCase(),updatedAt:p.updatedAt,
+    destination:p.scope==="internal"?"Internal Policies":"Public Policies",
+    issue:p.status==="In Review"?"Policy awaiting review":p.status==="Published"&&p.reviewDate&&p.reviewDate.slice(0,10)<=today?"Review due · "+p.reviewDate.slice(0,10):""
+  }));
+  return [...rows.map(r=>({...r,destination:manual(r)?"DocuNet":"Document Control",
+    issue:r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
+    .sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+}
+function listRows(){
+  const words=filters.query.trim().toLowerCase().split(/\s+/);
+  const matches=catalog().filter(r=>{
+    const parts=[r.title,r.code,r.owner,kinds[r.kind],r.destination,r.language,labels[r.status]||r.status].join(" ").toLowerCase();
+    return (filters.type==="all"||r.kind===filters.type)&&words.every(s=>parts.includes(s))&&
+      (filters.status==="all"||filters.status===r.status||filters.status==="STAGED"&&r.status==="IN REVIEW"||filters.status==="attention"&&r.issue);
+  });
+  return matches.map(r=>`<button type="button" class="dc-row dc-record" data-dc="${r.kind==="POLICY"?"open-policy":"open"}" data-id="${esc(r.id)}">
+    <span><strong>${esc(r.title)}</strong><small>${esc([r.code||"No code yet",kinds[r.kind],r.version&&"v"+r.version].filter(Boolean).join(" · "))}</small></span>
+    <span>${esc(r.owner||"Unassigned")}<small>${esc(r.destination)}</small></span>
+    <span><span class="dc-pill ${esc(r.status)}">${esc(labels[r.status]||r.status)}</span>${r.issue?`<small class="dc-due">${esc(r.issue)}</small>`:""}</span>
+    <span>${esc(r.updatedAt?.slice(0,10)||"—")}</span></button>`).join("")||
+    `<p class="dc-empty">${listWarning?"Some documents could not be loaded. Refresh to retry.":filters.status==="attention"?"No items in this view need review.":"No matching documents."}</p>`;
+}
+function library(){
+  const count=catalog().filter(r=>r.issue).length;
+  return `<section class="dc-library"><div class="dc-between"><h2>Document library</h2>${button("refresh","Refresh")}</div>
+    <nav class="dc-filters" aria-label="Document status">${Object.entries({all:"All documents",attention:"Needs attention"+(count?" ("+count+")":""),DRAFT:"Drafts",STAGED:"In review",PUBLISHED:"Published",ARCHIVED:"Archived"}).map(([k,label])=>button("filter",label,`data-key="${k}" aria-pressed="${filters.status===k}"`)).join("")}</nav>
+    <div class="dc-search"><input type="search" id="dcSearch" placeholder="Search title, code, owner or destination" value="${esc(filters.query)}" aria-label="Search documents">
+      <select id="dcKind" aria-label="Filter by type">${options({all:"All document types",...kinds},filters.type)}</select></div>
+    <p class="dc-muted">Your own documents and the authorized policy register. Select a title to open it.</p>
+    ${listWarning?`<p class="dc-hint">${esc(listWarning)}</p>`:""}
+    <div id="dcRows" aria-live="polite">${listRows()}</div></section>`;
 }
 function landing(){
-  const cards=presets.filter(([k])=>k==="policy"||(["manual","handbook","sop","employment","blank"].includes(k)?caps.manual:caps.template));
-  function card([id,title,help,tag],compact=false){
-    return `<button type="button" class="dc-card ${compact?"compact":""}" data-dc="start" data-key="${id}">
-      <span aria-hidden="true" class="dc-paper-icon ${id}"><i></i><i></i><i></i></span>
-      <span><small>${tag}</small><strong>${title}</strong><span>${help}</span></span></button>`;
-  }
-  return `<div class="dc-head"><div><small>RIAINTRA &nbsp; / &nbsp; POLICY CONTROL</small><h1>Document Creator</h1></div>${button("policies","Policy register")}</div>
+  const permitted=presets.filter(([k])=>k==="policy"||(["manual","handbook","sop","employment","blank"].includes(k)?caps.manual:caps.template));
+  const card=([id,title,help,tag])=>`<button type="button" class="dc-card" data-dc="start" data-key="${id}">
+    <span aria-hidden="true" class="dc-paper-icon ${id}"><i></i><i></i><i></i></span>
+    <span><small>${esc(tag)}</small><strong>${esc(title)}</strong><span>${esc(help)}</span></span></button>`;
+  return `<div class="dc-head"><div><small>RIAINTRA &nbsp; / &nbsp; DOCUMENTS</small><h1>Document Creator</h1></div>
+    <div class="dc-actions">${button("policies","Policy register")}${button("templates","New document","","dc-primary")}</div></div>
     <div class="dc-landing">
-    ${state==="offline"?`<section class="dc-connection" role="alert"><h2>Document Creator could not connect</h2><p>${esc(listWarning)}</p>
-    <p>The policy register is available. New templates and saved documents need the Wix page code and backend for Document Creator.</p>
-    ${button("refresh","Retry connection","","dc-primary")}</section>`:""}
-    ${state==="online"&&(!caps.manual||!caps.template)?`<p class="dc-hint">${!caps.manual?"Manuals and printable forms require DocuNet Administration. ":""}${!caps.template?"Operational templates require document management access.":""}</p>`:""}
-    <section><h2>Start a document</h2><div class="dc-cards">${cards.filter(x=>presets.indexOf(x)<4).map(x=>card(x)).join("")}</div></section>
-    ${caps.manual||caps.template?`<section><h2>Use a template</h2><div class="dc-cards">${cards.filter(x=>presets.indexOf(x)>=4).map(x=>card(x,true)).join("")}</div></section>`:""}
-    ${state==="online"?`<section><div class="dc-between"><h2>My documents</h2><div class="dc-actions"><input type="search" id="dcSearch" placeholder="Search title, code or type" aria-label="Search documents">${button("refresh","Refresh")}</div></div>${listWarning?`<p class="dc-hint" role="alert">${esc(listWarning)}</p>`:""}
-    <div id="dcRows">${listWarning&&rows.length===0?"":listRows()}</div></section>`:""}</div>`;
+      ${state==="offline"?`<section class="dc-connection" role="alert"><h2>Document Creator could not connect</h2><p>${esc(listWarning)}</p>
+        <p>The policy register is available. New templates and saved documents need the Wix page code and backend for Document Creator.</p>
+        ${button("refresh","Retry connection","","dc-primary")}</section>`:""}
+      ${state==="online"&&(!caps.manual||!caps.template)?`<p class="dc-hint">${!caps.manual?"Manuals and printable forms require DocuNet Administration. ":""}${!caps.template?"Operational templates require document management access.":""}</p>`:""}
+      <section id="dcStart"><h2>Start a document</h2>
+        <div class="dc-cards">${permitted.filter(x=>presets.indexOf(x)<4).map(card).join("")}</div>
+        ${permitted.length>1?`<details id="dcTemplates" ${!rows.length?"open":""}><summary>More templates</summary>
+        <div class="dc-cards">${permitted.filter(x=>presets.indexOf(x)>=4).map(card).join("")}</div></details>`:""}
+      </section>${state==="online"?library():""}</div>`;
 }
+
 function route(){
   return manual(d)?"DocuNet Administration → DocuNet":d.booking?"Document Control → Booking member":"Document Control → Staff only";
 }
@@ -237,7 +297,7 @@ const defaultLanguage=()=>d.language||"en";
 const variant=()=>d.translations?.[viewLanguage];
 function designPanel(){
   const h=d.issuerDetails||{};
-  return `<h2>Page design</h2><p>The navy band, page number and issuer footer appear on every PDF page.</p>
+  return `<h2>Page design</h2>${rows.some(r=>r.id!==row?.id)?button("reuse","Reuse a saved design"):""}<p>The navy band, page number and issuer footer appear on every PDF page.</p>
     ${control("Layout","style",d.style||(window.SkandiForm.applies(d)?"form":"sections"),
       {sections:"Numbered sections",form:"Form with grouped answer boxes",letter:"Letter with plain headings",...(d.booking||["CONFIRMATION","INVOICE"].includes(d.kind)?{}:{record:"Confidential record"})})}
     <div class="dc-pair">${letterheaded(d)?"":control("Brand / logo","brand",d.brand||"travels",brandChoices)}
@@ -286,7 +346,6 @@ function previewDesign(){
     fields:d.fields.map(f=>({...f,...t.fields[f.key],label:t.fields[f.key]?.label||"",group:t.fields[f.key]?.group||""}))}:d;
 }
 
-
 function details(){
   const basic=`<div class="dc-pair">${control("Document code","code",d.code,null,"text",'maxlength="40" placeholder="e.g. OPS-ARR-01"')}
     ${control("Owner","owner",d.owner,null,"text",'maxlength="100" placeholder="Team or department"')}</div>`;
@@ -328,14 +387,15 @@ function tools(i,n){
     for(let j=i-1;j>=0;j--){const n=d.sections[j].depth||0;if(n<depth)break;if(n===depth){up=true;break;}}
     down=end<d.sections.length&&(d.sections[end].depth||0)===depth;
   }
-  return `<div class="dc-actions">${up?button("up","↑",'aria-label="Move up"'):""}${down?button("down","↓",'aria-label="Move down"'):""}${button("remove","Remove","","dc-link")}</div>`;
+  return `<div class="dc-actions">${up?button("up","↑",'aria-label="Move up"'):""}${down?button("down","↓",'aria-label="Move down"'):""}${button("clone-block","Duplicate")}${button("remove","Remove","","dc-link")}</div>`;
 }
 function chapters(){
   return `<div class="dc-between"><h2>Sections</h2>${button("import","Import text")}</div>
-    <p>${d.booking?"Booking members can read every section. Keep private notes in staff fields.":"Write the text that will appear on the document."} Import a PDF, Word file, HTML, Markdown or plain text to append sections for review.</p>
+    <p>${d.booking?"Any included section is visible to booking members. Keep private notes in staff fields.":"Write the text that will appear on the document."} Import a PDF, Word file, HTML, Markdown or plain text to append sections for review.</p>
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
     ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>Section ${esc(s.number)}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
+      ${condition(s)}
       ${editions?control("Block style","format",s.format||"numbered",{numbered:"Numbered section",heading:"Plain heading",paragraph:"Paragraph",break:"Start on a new page"}):""}
       ${s.format==="paragraph"?"":control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
@@ -346,6 +406,7 @@ function fields(){
   if(d.booking&&d.kind==="FORM")origins.customer="Booking member";
   if(d.booking&&!d.signature)for(const [k,name] of Object.entries(sourceNames))origins[k]="Booking · "+name;
   return `<h2>Form layout</h2><p>Use the same section label on consecutive fields to group them. Each row has 12 columns. ${d.kind==="BLANK"?"Print or download blank copies for completion.":"Only booking fields and booking member answers appear on customer copies."}</p>
+    ${d.booking&&!d.signature&&bindings?button("binding","Insert data field"):""}
     ${d.fields.map((f,i)=>`<article data-index="${i}"><div class="dc-between"><h3>Field ${i+1}</h3>${tools(i,d.fields.length)}</div>
     ${control("Field label","label",f.label,null,"text",'maxlength="120"')+control("Section label","group",f.group,null,"text",'maxlength="100"')}
     <div class="dc-pair">${control("Filled by","origin",f.source||f.audience,origins)}
@@ -356,7 +417,7 @@ function fields(){
     ${window.SkandiForm.applies(d)&&!f.source&&f.type==="string"?control("Answer space","box",f.box||"standard",
       {standard:"Single line",long:"Multiple lines",signature:"Manual signature area"}):""}
     ${check("required","Required",f.required)}</article>`).join("")}
-    <div class="dc-between">${button("add","Add field")}${button("next","Review","","dc-primary")}</div>`;
+    <div class="dc-between">${button("add","Add field")}${button("next",editions?"Languages":"Review","","dc-primary")}</div>`;
 }
 function missingItems(){
   const todo=[];
@@ -374,14 +435,18 @@ function missingItems(){
   if(manual(d)&&!d.revision?.trim())todo.push(["details","Enter the revision"]);
   if(!hasFields(d)&&!d.sections.length)todo.push(["sections","Add at least one section"]);
   d.sections.forEach((s,i)=>{
-    if((s.format!=="paragraph"&&!s.title.trim())||!s.body.trim())todo.push(["sections","Complete or remove section "+(i+1)]);
+    if(s.when&&(!d.booking||d.signature||!sourceNames[s.when.source]||
+      ["equals","above","below"].includes(s.when.op)&&!s.when.value?.trim()||
+      ["above","below"].includes(s.when.op)&&!Number.isFinite(Number(s.when.value))))
+      todo.push(["sections","Check the condition for section "+(i+1),i]);
+    if((s.format!=="paragraph"&&!s.title.trim())||!s.body.trim())todo.push(["sections","Complete or remove section "+(i+1),i]);
   });
   if(hasFields(d)&&!d.fields.length)todo.push(["fields","Add at least one field"]);
   const seen=new Set();
   d.fields.forEach((f,i)=>{
     const label=f.label.trim().toLowerCase();
-    if(!label||seen.has(label))todo.push(["fields","Give field "+(i+1)+" a unique label"]);
-    if(f.type==="choice"&&(f.options.length<2||f.options.some(v=>!v.trim())))todo.push(["fields","Complete the choices for field "+(i+1)]);
+    if(!label||seen.has(label))todo.push(["fields","Give field "+(i+1)+" a unique label",i]);
+    if(f.type==="choice"&&(f.options.length<2||f.options.some(v=>!v.trim())))todo.push(["fields","Complete the choices for field "+(i+1),i]);
     seen.add(label);
   });
   if(d.booking&&d.kind==="FORM"&&!d.fields.some(f=>f.audience==="customer"||(!d.signature&&f.source)))
@@ -403,7 +468,7 @@ function review(){
     `<p>${d.booking?"Create a copy for a verified booking. A document manager is required to copy booking values. Booking members can fill in assigned forms and receive issued documents.":"Staff create and review a copy in Document Control."} Publishing sends no email.</p>`}
     ${window.SkandiForm.applies(d)?'<p>Fillable previews are for checking the layout. PDF entries stay in the file. Submit assigned forms in the portal.</p>':""}
     ${d.kind==="AGREEMENT"||d.kind==="BLANK"?'<p>Signature boxes are for manual completion. Use the separate approved HR process for employment offers.</p>':""}
-    ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label])=>button("tab",label,`data-step="${tab}"`)).join("")}</div>`:""}
+    ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label,index])=>button("tab",label,`data-step="${tab}" data-pos="${index??0}"`)).join("")}</div>`:""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
     <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
     ${row&&!dirty?button("duplicate","Use as template"):""}
@@ -431,7 +496,7 @@ function sheet(){
   const sections=numbered.map((s,i)=>{
     const start=s.format==="break"&&i?'<hr><small>New page</small>':"";
     const title=s.format==="paragraph"?"":`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(heading(s))}</h3>`;
-    return `${start}${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div>`;
+    return `<div class="dc-prose">${start}${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div></div>`;
   }).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
@@ -444,31 +509,384 @@ function sheet(){
     ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
     </article>${d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
 }
+
+// Work on the same design object the existing editor previews and publishes.
+// Snapshots are private to this page and are discarded when it closes.
+let position={sections:0,fields:0},undo=[],redo=[],previous="",baseline="",lastEdit=0,editTarget=null;
+let autosaveTimer,saving=false,savePaused=false,reuse=null,drag=null;
+const editable=()=>d&&(!row||row.status==="DRAFT");
+const activeIndex=type=>Math.min(position[type]||0,Math.max(0,(d[type]?.length||0)-1));
+const blockName=(type,item,i)=>type==="sections"?item.title||item.body?.slice(0,40)||"Section "+(i+1):item.label||"Field "+(i+1);
+function resetWorkspace(){
+  clearTimeout(autosaveTimer);
+  position={sections:0,fields:0};undo=[];redo=[];previous="";baseline="";
+  reuse=null;editTarget=null;savePaused=false;drag=null;
+}
+function historyControls(){
+  for(const [action,stack] of [["undo",undo],["redo",redo]]){
+    const b=root.querySelector('[data-dc="'+action+'"]');
+    if(b)b.disabled=!stack.length;
+  }
+  const status=$("dcState");
+  if(status&&editable())status.textContent=saving?"Saving draft…":dirty?(savePaused?"Unsaved · check draft":"Unsaved changes"):row?"Saved draft":"New document";
+}
+function rememberChange(target=null){
+  if(!editable())return;
+  const now=Date.now(),snapshot=JSON.stringify(d);
+  if(snapshot!==previous){
+    if(previous&&(!target||target!==editTarget||now-lastEdit>850)){
+      undo.push(previous);
+      if(undo.length>24)undo.shift();
+    }
+    previous=snapshot;
+    redo=[];editTarget=target;lastEdit=now;
+  }
+  dirty=snapshot!==baseline;
+  historyControls();
+  scheduleSave();
+}
+function travelHistory(back){
+  const source=back?undo:redo;
+  if(!editable()||!source.length)return;
+  (back?redo:undo).push(previous);
+  previous=source.pop();d=JSON.parse(previous);editTarget=null;
+  if(!d.translations?.[viewLanguage])viewLanguage="";
+  if(!d.booking)customerCopy=false;
+  dirty=previous!==baseline;draw();
+}
+function scheduleSave(){
+  clearTimeout(autosaveTimer);
+  if(!bindings||!richSections||!editions||!formHeadings||!manualLetterhead||!editable()||!row||!dirty||saving||savePaused||!d.title?.trim())return;
+  autosaveTimer=setTimeout(autosave,2400);
+}
+async function autosave(){
+  if(waiting||pending)return scheduleSave();
+  if(!editable()||!row||!dirty||savePaused||saving)return;
+  const snapshot=JSON.stringify(d),id=row.id;
+  saving=true;historyControls();
+  try{
+    const result=await request("SAVE",{id,updatedAt:row.updatedAt,design:JSON.parse(snapshot)});
+    if(result.row?.id!==id||!result.row.updatedAt||result.row.status!=="DRAFT")throw Error("CREATOR_UNCONFIRMED");
+    row=result.row;rows=[row,...rows.filter(x=>x.id!==id)];
+    // Do not redraw the canvas while typing, even when the server normalizes whitespace.
+    baseline=snapshot;dirty=JSON.stringify(d)!==baseline;
+    if(step==="review")root.querySelector(".dc-panel").innerHTML=review();
+  }catch(err){
+    savePaused=true;dirty=true;
+    notice("Autosave paused. "+(errors[err.message]||unknown),true);
+  }finally{
+    saving=false;historyControls();scheduleSave();
+  }
+}
+function outlineGroup(type,label){
+  return `<section><div class="dc-between"><h3>${label}</h3>${button("insert","+ Add",`data-key="${type}" aria-label="Add to ${label}"`)}</div>
+    ${d[type].map((item,i)=>`<button type="button" class="dc-item" data-dc="locate" data-key="${type}" data-pos="${i}" draggable="true"
+      aria-pressed="${step===type&&i===activeIndex(type)}" style="padding-left:${6+Math.min(item.depth||0,8)*9}px">
+      <span aria-hidden="true">⠿</span><span>${esc(blockName(type,item,i))}${item.when?" · If":""}</span></button>`).join("")}
+  </section>`;
+}
+function outline(){
+  const sections=outlineGroup("sections",d.kind==="AGREEMENT"?"Terms":"Sections");
+  const fields=hasFields(d)?outlineGroup("fields","Fields"):"";
+  return `<aside class="dc-outline"><h2>Outline</h2>
+    ${d.kind==="AGREEMENT"?fields+sections:sections+fields}
+    <div class="dc-insert">${button("paragraph","Add paragraph")}
+      ${d.booking&&!d.signature&&bindings?button("binding","Insert data field"):""}
+      ${rows.some(r=>r.id!==row?.id)?button("reuse","From another document"):""}
+    </div>
+    <p class="dc-muted">Drag within a group or use the move buttons. Subsections move with their heading.</p>
+  </aside>`;
+}
+function inspector(){
+  if(!editable())return;
+  const page=$("dcPage");
+  const direct=!variant()&&!customerCopy&&step!=="languages"&&step!=="review";
+  const bind=(element,type,i,key,value)=>{
+    if(!element)return;
+    const rich=key==="body"&&richSections;
+    if(rich&&element.tagName==="P"){
+      const block=document.createElement("div");
+      block.className="sf-rich-content";block.textContent=element.textContent;
+      element.replaceWith(block);element=block;
+    }
+    element.dataset.live=key;element.dataset.part=type;element.dataset.pos=String(i);
+    element.setAttribute("contenteditable",rich?"true":"plaintext-only");
+    element.setAttribute("role","textbox");
+    element.setAttribute("aria-label",type==="details"?"Document title":(type==="sections"?"Section ":"Field ")+(i+1)+" "+key);
+    if(key!=="body"){
+      element.textContent=value||"";
+      element.dataset.placeholder=key==="label"?"Field label":type==="details"?"Document title":"Section heading";
+    }else{
+      element.dataset.placeholder="Write here…";
+      if(!value&&!element.querySelector("img,table"))element.replaceChildren();
+      if(rich){
+        element.dataset.dcRich="";
+        element.insertAdjacentHTML("beforebegin",window.SkandiRich.toolbar());
+      }else element.textContent=value||"";
+    }
+    if(step===type&&i===activeIndex(type))element.classList.add("dc-selected");
+  };
+  if(direct){
+    if(!row?.revising||!manual(d))bind(page.querySelector(".sf-title,.dc-sheet>article>h2"),"details",0,"title",d.title);
+    const headings=sectionNumbers(d.sections);
+    page.querySelectorAll(".sf-prose,.dc-prose").forEach((node,i)=>{
+      const item=headings[i],heading=node.querySelector(":scope > .sf-heading,:scope > h3");
+      if(!item)return;
+      if(heading&&item.format!=="heading"&&d.style!=="letter")heading.dataset.prefix=item.number+". ";
+      bind(heading,"sections",i,"title",item.title);
+      const content=node.querySelector(".sf-rich-content,.sf-instructions,.document-rich-content");
+      bind(content,"sections",i,"body",item.body);
+    });
+    page.querySelectorAll(".sf-cell .sf-label,.dc-boxes>div>b").forEach((node,i)=>{
+      const f=d.fields[i];if(!f)return;
+      if(f.required)node.dataset.required="true";
+      bind(node,"fields",i,"label",f.label);
+    });
+  }
+  selectBlock();
+}
+function selectBlock(){
+  const pane=root.querySelector(".dc-panel");
+  if(!pane||!editable())return;
+  if(step==="fields"||step==="sections"){
+    const active=activeIndex(step);
+    pane.querySelectorAll("article[data-index]").forEach(node=>node.hidden=Number(node.dataset.index)!==active);
+  }
+  for(const node of root.querySelectorAll(".dc-item")){
+    const selected=step===node.dataset.key&&Number(node.dataset.pos)===activeIndex(step);
+    node.setAttribute("aria-pressed",String(selected));
+  }
+  for(const node of root.querySelectorAll("[data-live]")){
+    node.classList.toggle("dc-selected",step===node.dataset.part&&(step==="details"||Number(node.dataset.pos)===activeIndex(step)));
+  }
+}
+function focusBlock(type,i){
+  if(!editable()||waiting)return;
+  if(type!=="details")position[type]=i;
+  if(step!==type){
+    step=type;
+    root.querySelector(".dc-panel").innerHTML=panel();
+    for(const tab of root.querySelectorAll('nav [data-step]'))tab.setAttribute("aria-pressed",String(tab.dataset.step===step));
+  }
+  selectBlock();
+}
+function liveInput(el){
+  if(!editable()||waiting)return;
+  const {live:key,part:type,pos}=el.dataset,i=Number(pos);
+  const record=type==="details"?d:d[type][i];
+  if(!record||row?.revising&&manual(d)&&type==="details")return;
+  const prop=key==="body"&&richSections?root.querySelector('.dc-panel article[data-index="'+i+'"] [data-dc-rich]'):
+    root.querySelector('.dc-panel '+(type==="details"?"":'article[data-index="'+i+'"] ')+'[data-prop="'+key+'"]');
+  if(key==="body"&&richSections){
+    record.bodyHtml=window.SkandiForm.richHtml(el.innerHTML);
+    record.body=el.innerText||el.textContent||"";
+    if(prop)prop.innerHTML=record.bodyHtml;
+  }else{
+    record[key]=key==="body"?el.textContent:el.textContent.replace(/[\r\n]+/g," ");
+    if(prop)prop.value=record[key];
+  }
+  $("dcName").textContent=d.title||"Untitled document";
+  if(type==="sections"&&key==="title"){
+    const link=root.querySelector('.dc-toc a[href="#dc-heading-'+i+'"]');
+    if(link)link.textContent=(el.dataset.prefix||"")+(record.title||"Section heading");
+  }
+  const item=root.querySelector('.dc-item[data-key="'+type+'"][data-pos="'+i+'"] span:last-child');
+  if(item)item.textContent=blockName(type,record,i)+(record.when?" · If":"");
+  rememberChange(el);
+}
+root.addEventListener("focusin",e=>{
+  const node=e.target.closest("[data-live]");
+  if(node)focusBlock(node.dataset.part,Number(node.dataset.pos));
+});
+root.addEventListener("keydown",e=>{
+  if(e.target.dataset.live&&e.target.dataset.live!=="body"&&e.key==="Enter"){e.preventDefault();e.target.blur();}
+  if(!editable()||waiting||e.target.closest("dialog")||!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  const key=e.key.toLowerCase();
+  if(key==="s"){e.preventDefault();if(!saving)root.querySelector('[data-dc="save"]')?.click();}
+  if(key==="z"||key==="y"){e.preventDefault();travelHistory(key==="z"&&!e.shiftKey);}
+});
+function insertBlock(type,item){
+  if(!editable()||type==="fields"&&!hasFields(d))return;
+  if(d[type].length>=(type==="sections"?150:60))return notice("The document has reached its field or section limit.",true);
+  position[type]=d[type].length;
+  d[type].push(item);
+  syncVariants();viewLanguage="";customerCopy=false;step=type;draw();
+  scrollToBlock(type);
+}
+function scrollToBlock(type){
+  const selected=root.querySelector('[data-live][data-part="'+type+'"][data-pos="'+activeIndex(type)+'"]');
+  selected?.scrollIntoView?.({block:"nearest"});
+  if(!selected||window.innerWidth>790)root.querySelector(".dc-panel article:not([hidden])")?.scrollIntoView?.({block:"nearest"});
+}
+function moveGroup(type,from,to){
+  if(!editable()||from===to||!d[type]?.[from]||!d[type][to])return;
+  const group=type==="sections"&&hierarchy(d);
+  const data=d[type],depth=data[from].depth||0;
+  const end=group?subtreeEnd(data,from):from+1;
+  // Only siblings can trade places. Crossing a parent would change the hierarchy.
+  if(group&&(depth!==(data[to].depth||0)||data.slice(Math.min(from,to),Math.max(from,to)).some(s=>(s.depth||0)<depth)))
+    return notice("Move between sibling headings. Use Indent or Outdent to change the parent.",true);
+  const dest=to<from?to:(group?subtreeEnd(data,to):to+1)-(end-from);
+  const move=items=>{const moved=items.splice(from,end-from);items.splice(dest,0,...moved);};
+  move(data);
+  if(type==="sections")for(const t of Object.values(d.translations||{}))move(t.sections);
+  position[type]=dest;step=type;viewLanguage="";customerCopy=false;draw();
+}
+root.addEventListener("dragstart",e=>{
+  const node=e.target.closest(".dc-item");
+  if(!node||waiting)return;
+  drag={type:node.dataset.key,index:Number(node.dataset.pos)};
+  e.dataTransfer.setData("text/plain",node.textContent);
+  e.dataTransfer.effectAllowed="move";
+});
+root.addEventListener("dragover",e=>{if(drag&&e.target.closest(".dc-item")?.dataset.key===drag.type)e.preventDefault();});
+root.addEventListener("drop",e=>{
+  if(!drag)return;
+  e.preventDefault();
+  const node=e.target.closest(".dc-item");
+  if(node?.dataset.key===drag.type&&!waiting)moveGroup(drag.type,drag.index,Number(node.dataset.pos));
+  drag=null;
+});
+root.addEventListener("dragend",()=>{drag=null;});
+
+function condition(s){
+  if(!bindings||!d.booking||d.signature)return "";
+  const w=s.when||{},compare=["equals","above","below"].includes(w.op);
+  const operators={present:"Has a value",missing:"Has no value",equals:"Equals",...(w.source==="total"?{above:"Greater than",below:"Less than"}:{})};
+  return `<fieldset class="dc-condition"><legend>Show this section</legend>
+    <label>Booking field<select data-when="source">${options({"":"Always show",...sourceNames},w.source||"")}</select></label>
+    ${w.source?`<label>Condition<select data-when="op">${options(operators,w.op)}</select></label>
+    ${compare?`<label>Compare with<input data-when="value" maxlength="240" value="${esc(w.value)}"></label>`:""}
+    <small>Checked when the document is created. Preview shows all sections until you test a booking.</small>`:""}
+  </fieldset>`;
+}
+function panel(){
+  return ({details,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]();
+}
+function openPicker(title,html){
+  const dialog=$("dcPicker");
+  dialog.innerHTML=`<div class="dc-between"><h2 id="dcPickerTitle">${esc(title)}</h2>${button("cancel-picker","Close")}</div>${html}`;
+  if(!dialog.open)dialog.showModal();
+}
+function bindingPicker(){
+  const used=new Set(d.fields.map(f=>f.source));
+  openPicker("Insert a booking field",`<p>Values are read from the saved booking and are visible to the customer. Optional values are blank when unavailable.</p>
+    <input id="dcFindSource" type="search" placeholder="Find a booking field" aria-label="Find a booking field">
+    <div class="dc-choices">${Object.entries(sourceNames).map(([k,v])=>button("add-binding",v+(used.has(k)?" · in use":""),`data-key="${k}" ${used.has(k)?"disabled":""}`)).join("")}</div>`);
+}
+function reusePicker(){
+  openPicker("Reuse saved content",`<p>Choose one of your own documents to copy its page design, a section or a field. The original stays unchanged.</p>
+    <div class="dc-choices">${rows.filter(r=>r.id!==row?.id&&["DRAFT","PUBLISHED","STAGED"].includes(r.status)).map(r=>button("reuse-open",[r.code,r.title].filter(Boolean).join(" · "),`data-id="${esc(r.id)}"`)).join("")||"<p>No other eligible documents.</p>"}</div>`);
+}
+// A page layout carries no content, recipients, workflow, distribution or document IDs.
+function copyableLayout(){
+  if(!editions||!reuse)return null;
+  const style=reuse.style||(window.SkandiForm.applies(reuse)?"form":"sections");
+  if(style==="record"&&d.booking)return null;
+  const layout={style,brand:reuse.brand||"travels",issuerDetails:structuredClone(reuse.issuerDetails||{})};
+  if(letterheaded(d)){
+    layout.footerStyle=reuse.footerStyle||"standard";
+    layout.footerText=reuse.footerText||"";
+    layout.contact=reuse.contact||"";
+  }
+  if(hierarchy(d)&&hierarchy(reuse))layout.toc=!!reuse.toc;
+  return layout;
+}
+function choicesForReuse(){
+  const compatible=!!reuse.booking===!!d.booking&&(reuse.language||"en")===defaultLanguage();
+  const sections=compatible?reuse.sections.map((s,i)=>s.when&&(!bindings||d.signature)?"":button("reuse-block",blockName("sections",s,i),`data-key="sections" data-pos="${i}"`)).join(""):"";
+  const fields=compatible&&hasFields(d)?reuse.fields.map((f,i)=>{
+    if(f.source&&(!d.booking||d.signature||!Object.hasOwn(sourceNames,f.source)))return "";
+    if(f.audience==="customer"&&(!d.booking||d.kind!=="FORM"))return "";
+    return button("reuse-block",f.label||"Field "+(i+1),`data-key="fields" data-pos="${i}"`);
+  }).join(""):"";
+  const layout=copyableLayout();
+  openPicker(reuse.title,`${layout?`<h3>Page design</h3><p>${esc(brandChoices[layout.brand])} · ${esc(layout.style)} · ${esc(layout.issuerDetails.region==="US"?"Letter":"A4")}</p>
+      ${button("reuse-design","Apply layout, branding and issuer")}`:""}
+    <h3>Content</h3><p>${compatible?"Choose a block to copy. Review its label, translations and any required fields.":"Choose a document with the same audience and original language for content."}</p>
+    ${sections?`<h3>Sections</h3><div class="dc-choices">${sections}</div>`:""}
+    ${fields?`<h3>Fields</h3><div class="dc-choices">${fields}</div>`:""}
+    ${compatible&&!sections&&!fields?"<p>No compatible blocks.</p>":""}${button("reuse","Back to documents")}`);
+}
+function copyBlock(source,type,i){
+  const item=structuredClone(source[type][i]),original=item?.key;
+  if(!item||!!source.booking!==!!d.booking)return;
+  if(d[type].length>=(type==="sections"?150:60))return notice("The document has reached its block limit.",true);
+  if(type==="fields"){
+    item.key=field("").key;
+    if(d.fields.some(f=>f.label===item.label))item.label=(item.label+" copy").slice(0,120);
+  }else item.depth=0;
+  // Language copies follow the source block, never its position in the target.
+  const base=source.language||"en";
+  if(base!==defaultLanguage())return notice("Choose a document with the same original language.",true);
+  const copies={};
+  for(const lang of Object.keys(d.translations||{})){
+    const t=source.translations?.[lang];
+    copies[lang]=structuredClone((type==="fields"?t?.fields?.[original]:t?.sections?.[i])||{});
+  }
+  d[type].push(item);
+  for(const [lang,translation] of Object.entries(d.translations||{})){
+    if(type==="fields")translation.fields[item.key]=copies[lang];
+    else translation.sections.push(copies[lang]);
+  }
+  position[type]=d[type].length-1;
+  reuse=null;step=type;customerCopy=false;viewLanguage="";syncVariants();draw();scrollToBlock(type);
+}
+function testPicker(){
+  const seen=new Set(d.fields.map(f=>f.source).filter(Boolean));
+  for(const s of d.sections)if(s.when)seen.add(s.when.source);
+  openPicker("Test a booking",`<p>Use example values only. Leave a field blank to test missing information. Missing required values can prevent delivery. These values appear only in this preview.</p>
+    <div class="dc-sample">${[...seen].map(key=>`<label>${esc(sourceNames[key])}<input type="text" data-sample="${esc(key)}" maxlength="240" autocomplete="off"></label>`).join("")}</div>
+    ${button("test-pdf","Preview test PDF","","dc-primary")}`);
+}
+
 function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review"};}
 function editor(){
   const locked=row&&row.status!=="DRAFT";
   if(locked)step="review";
   return `<div class="dc-head"><div><small>${esc(kinds[d.kind].toUpperCase())} &nbsp; / &nbsp; <span id="dcState">${dirty?"Unsaved changes":esc(labels[row?.status])}</span></small>
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
-    ${locked?"":button("save","Save draft","","dc-primary")}</div></div>
-    <div class="dc-work"><div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
-      <div class="dc-panel">${({details,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]()}</div></div>
-    <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():"<strong>Quick layout preview</strong>"}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
-    <p class="dc-hint">Quick view is responsive. Actual PDF preview shows the generated PDF at its real page dimensions, including breaks, tables and images.</p><div id="dcPage">${sheet()}</div></aside></div>`;
+    ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
+    <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
+    <div class="dc-work ${locked?"":"dc-studio"}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
+      ${locked?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
+    <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():(locked?"<strong>Preview</strong>":"<strong>Document canvas</strong>")}${!locked&&d.booking&&bindings&&actualPreview&&!d.signature?button("test","Test booking"):""}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}${locked?"":button("properties","Properties","","dc-jump")}</div>
+    <p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use the PDF for exact page breaks.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
+  const pageTop=root.querySelector(".dc-preview")?.scrollTop||0;
+  const outlineLeft=root.querySelector(".dc-outline")?.scrollLeft||0;
+  const outlineTop=root.querySelector(".dc-outline")?.scrollTop||0;
   const html=d?editor():landing();
   root.innerHTML=`<div id="dcNotice" role="status" aria-live="polite" hidden></div>${html}`;
-  if(d)renderSheet();
+  if(d){
+    renderSheet();inspector();rememberChange();
+    root.querySelector(".dc-preview").scrollTop=pageTop;
+    const nav=root.querySelector(".dc-outline");
+    if(nav){nav.scrollTop=outlineTop;nav.scrollLeft=outlineLeft;}
+  }
 }
-function update(){
-  dirty=true;
-  $("dcState").textContent="Unsaved changes";
+function update(target=document.activeElement){
+  rememberChange(target);
   $("dcName").textContent=d.title||"New "+kinds[d.kind].toLowerCase();
-  $("dcPage").innerHTML=sheet();renderSheet();
+  $("dcPage").innerHTML=sheet();renderSheet();inspector();
+  const nav=root.querySelector(".dc-outline");
+  if(nav){
+    const top=nav.scrollTop,left=nav.scrollLeft;nav.outerHTML=outline();
+    const next=root.querySelector(".dc-outline");next.scrollTop=top;next.scrollLeft=left;
+  }
 }
-function navigate(target){step=target;draw();window.scrollTo(0,0);}
+function navigate(target){
+  const switching=!!root.querySelector(".dc-work");
+  step=target;draw();
+  if(switching&&window.innerWidth<=790)root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});
+  else scrollHome();
+}
 function select(saved){
+  if(saved.id!==row?.id)resetWorkspace();
+  savePaused=false;
+  baseline=JSON.stringify(saved.design);
+  previous=baseline;
   row=saved;d=structuredClone(saved.design);if(!variant())viewLanguage="";dirty=false;customerCopy=false;
   if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
     Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
@@ -483,7 +901,9 @@ async function load(){
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     editions=result.editions===true;
-    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true;actualPreview=result.actualPreview===true;
+    bindings=!!result.bookingSources;
+    sourceNames=bindings?result.bookingSources:baseSources;
+    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true&&!!window.SkandiRich;actualPreview=result.actualPreview===true&&!!window.SkandiRich;
     if(!formHeadings)listWarning="The Wix backend is an earlier version. Update the Document Creator runtime to save form headings and answer spacing.";
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
@@ -520,7 +940,27 @@ async function importFile(file){
 }
 root.addEventListener("input",e=>{
   const el=e.target;
-  if(el.id==="dcSearch"){$("dcRows").innerHTML=listRows(el.value);return;}
+
+  if(el.id==="dcFindSource"){
+    for(const b of root.querySelectorAll('[data-dc="add-binding"]'))b.hidden=!b.textContent.toLowerCase().includes(el.value.trim().toLowerCase());
+    return;
+  }
+  if(el.dataset.live){liveInput(el);return;}
+  if(el.dataset.when&&editable()&&!waiting){
+    const item=d.sections[Number(el.closest("[data-index]").dataset.index)];
+    const k=el.dataset.when;
+    if(k==="source"){
+      if(el.value)item.when={source:el.value,op:"present",value:""};
+      else delete item.when;
+    }else if(k==="op")Object.assign(item.when,{op:el.value,value:""});
+    else item.when.value=el.value;
+    if(k==="value")update(el);else draw();
+    return;
+  }
+
+  if(el.id==="dcSearch"||el.id==="dcKind"){
+    filters[el.id==="dcSearch"?"query":"type"]=el.value;$("dcRows").innerHTML=listRows();return;
+  }
   if(el.matches("[data-dc-rich]")&&d&&step==="sections"&&!waiting){
     const record=d.sections[Number(el.closest("[data-index]").dataset.index)];
     record.bodyHtml=window.SkandiForm.richHtml(el.innerHTML);record.body=el.innerText||el.textContent||"";update();return;
@@ -538,21 +978,24 @@ root.addEventListener("input",e=>{
   if(key==="options")value=value.split("\n");
   if(["markets","audiences","services"].includes(key))value=value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);
   if(key==="width"||key==="maxLength")value=Number(value);
-  if(key==="signature"&&value&&d.fields.some(f=>f.source)){
-    el.checked=false;notice("Remove booking values before requesting a member signature. Only answers entered by the member can be signed.",true);return;
+  if(key==="signature"&&value&&(d.fields.some(f=>f.source)||d.sections.some(s=>s.when))){
+    el.checked=false;notice("Remove booking values and conditional sections before requesting a member signature. Only answers entered by the member can be signed.",true);return;
   }
   if(key==="origin"){
     record.source=Object.hasOwn(sourceNames,value)?value:"";
     record.audience=value==="customer"?"customer":"staff";
     if(record.source){record.type="string";record.box="standard";}
   }else if(key==="booking"){
+    if(value==="false"&&d.sections.some(s=>s.when)){
+      el.value="true";notice("Remove booking conditions before switching to a staff form.",true);return;
+    }
     d.booking=value==="true";
     if(!d.booking){d.signature=false;customerCopy=false;d.fields.forEach(f=>{f.audience="staff";f.source="";});}
   }else {record[key]=value;if(key==="type"&&value!=="string")record.box="standard";}
   update();
   if(key==="language")viewLanguage="";
   if(key==="format")syncVariants();
-  if(["type","origin","booking","style","language","region","format"].includes(key))draw();
+  if(["type","origin","booking","signature","style","language","region","format"].includes(key))draw();
 });
 root.addEventListener("change",e=>{
   if(e.target.dataset.lang&&!waiting){
@@ -572,33 +1015,110 @@ root.addEventListener("click",e=>{
   const btn=e.target.closest("[data-dc]");if(!btn)return;
   if(waiting&&!(state==="checking"&&["policies","start"].includes(btn.dataset.dc)))return;
   const {dc:action,key,id}=btn.dataset;
+  if(saving&&["save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
+    notice("A private draft save is in progress. Try again in a moment.");return;
+  }
+
+  if(action==="undo"||action==="redo")return travelHistory(action==="undo");
+  if(action==="properties"){
+    root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});return;
+  }
+  if(action==="locate"){
+    viewLanguage="";customerCopy=false;
+    step=key;position[key]=Number(btn.dataset.pos);draw();scrollToBlock(key);return;
+  }
+  if(action==="insert"||action==="paragraph"){
+    const type=action==="paragraph"?"sections":key;
+    return insertBlock(type,type==="fields"?field("",d.fields.at(-1)?.group||"Details"):{title:"",body:"",depth:0,...(action==="paragraph"?{format:"paragraph"}:{})});
+  }
+  if(action==="binding")return bindingPicker();
+  if(action==="cancel-picker"){$("dcPicker").close();reuse=null;return;}
+  if(action==="test")return testPicker();
+  if(action==="test-pdf"){
+    const sample=Object.fromEntries([...root.querySelectorAll("[data-sample]")].map(x=>[x.dataset.sample,x.value]));
+    $("dcPicker").close();
+    return run("Generating test copy…",async()=>{
+      const {file}=await request("DRAFT_PDF",{id:row?.id,updatedAt:row?.updatedAt,design:d,language:viewLanguage||defaultLanguage(),customerCopy:true,sample});
+      await window.SkandiRich.showPdf(file);
+      return "Test PDF only. No document was issued or sent.";
+    });
+  }
+  if(action==="add-binding"&&Object.hasOwn(sourceNames,key)){
+    $("dcPicker").close();
+    const group=["carrier","flight","origin","destination","departure","arrival","airReference"].includes(key)?"Flight":
+      ["hotel","room","hotelReference","checkIn","checkOut"].includes(key)?"Accommodation":
+      ["car","carReference","pickup","dropoff"].includes(key)?"Car rental":key==="transfer"?"Transfer":"Booking";
+    return insertBlock("fields",field(sourceNames[key],group,6,"string","staff",false,key));
+  }
+  if(action==="reuse")return reusePicker();
+  if(action==="reuse-design"&&reuse&&editions){
+    const layout=copyableLayout();
+    if(!layout)return;
+    $("dcPicker").close();
+    Object.assign(d,layout);
+    reuse=null;viewLanguage="";customerCopy=false;step="design";draw();
+    notice("Layout applied. Check the issuer and contact details before publishing.");
+    return;
+  }
+  if(action==="reuse-open"){
+    $("dcPicker").close();
+    return run("Loading the selected document…",async()=>{
+      reuse=(await request("OPEN",{id})).row.design;
+      choicesForReuse();
+    });
+  }
+  if(action==="reuse-block"&&reuse){
+    $("dcPicker").close();return copyBlock(reuse,key,Number(btn.dataset.pos));
+  }
+  if(action==="clone-block")return copyBlock(d,step,Number(btn.closest("[data-index]").dataset.index));
+
   if(action==="reconnect"){window.location.reload();return;}
   if(action==="policies")return policies(false);
+  if(action==="open-policy")return policies(false,id);
+  if(action==="filter"){
+    filters.status=key;
+    for(const b of root.querySelectorAll('[data-dc="filter"]'))b.setAttribute("aria-pressed",String(b===btn));
+    $("dcRows").innerHTML=listRows();return;
+  }
+  if(action==="canvas"){
+    root.querySelector(".dc-preview")?.scrollIntoView?.({block:"start"});return;
+  }
+  if(action==="templates"){
+    const templates=$("dcTemplates");
+    if(templates)templates.open=true;
+    $("dcStart").scrollIntoView?.({block:"start"});
+    root.querySelector('[data-dc="start"]')?.focus({preventScroll:true});return;
+  }
   if(action==="start"){
     if(key==="policy")return policies(true);
-    viewLanguage="";d=starter(key);dirty=true;customerCopy=false;return navigate("details");
+    resetWorkspace();viewLanguage="";d=starter(key);dirty=true;customerCopy=false;return navigate("details");
   }
-  if(action==="home"){if(leave()){draw();window.scrollTo(0,0);}return;}
-  if(action==="refresh")return run("Loading documents…",load);
+  if(action==="home"){if(leave()){draw();scrollHome();}return;}
+  if(action==="refresh"){shared.refreshPolicies?.();return run("Loading documents…",load);}
   if(action==="language"){viewLanguage=key;draw();return;}
   if(action==="drop-language"&&variant()&&window.confirm("Remove this edition from the draft?")){
     delete d.translations[viewLanguage];viewLanguage="";dirty=true;draw();return;
   }
   if(action==="tab"){
+    if(btn.dataset.pos!==undefined)position[btn.dataset.step]=Number(btn.dataset.pos);
     if(!["review","languages"].includes(btn.dataset.step))viewLanguage="";
     return navigate(btn.dataset.step);
   }
   if(action==="next"){const keys=Object.keys(tabs());return navigate(keys[keys.indexOf(step)+1]);}
   if(action==="duplicate"){
     if(!row||dirty)return;
+    viewLanguage="";
     d={...structuredClone(d),code:"",title:("Copy of "+d.title).slice(0,200),revision:"1.0",effectiveDate:""};
-    row=null;dirty=true;customerCopy=false;navigate("details");
+    resetWorkspace();row=null;dirty=true;customerCopy=false;navigate("details");
     notice("Enter a new code for this copy. The original document stays unchanged.");return;
   }
   if(action==="copy"){customerCopy=!customerCopy;draw();return;}
   if(action==="import")return $("dcFile").click();
   if(["add","up","down","remove","indent","outdent","child"].includes(action)){
     const data=d[step],previous=data.slice(),i=Number(btn.closest("[data-index]")?.dataset.index);
+    if(action==="add")position[step]=data.length;
+    if(action==="remove")position[step]=Math.max(0,i-1);
+    if(action==="down"||action==="up")position[step]=i+(action==="up"?-1:1);
     if(step==="sections"&&hierarchy(d)&&action!=="add"){
       const end=subtreeEnd(data,i),depth=data[i].depth||0;
       if(action==="child"){
@@ -625,6 +1145,7 @@ root.addEventListener("click",e=>{
         data.splice(target,0,...group);
       }
       for(const t of Object.values(d.translations||{}))t.sections=data.map(s=>t.sections[previous.indexOf(s)]||{});
+      if(action!=="remove")position.sections=action==="child"?end:data.indexOf(previous[i]);
       repairDepth();syncVariants();dirty=true;draw();return;
     }
     if(action==="add"){
@@ -639,9 +1160,11 @@ root.addEventListener("click",e=>{
       }
     }
     syncVariants();dirty=true;draw();
-    if(action==="add")root.querySelector(".dc-panel article:last-of-type input")?.focus();
+    if(action==="add")scrollToBlock(step);
     return;
   }
+  if(action==="save"&&!bindings&&(d.sections.some(s=>s.when)||d.fields.some(f=>f.source&&!Object.hasOwn(baseSources,f.source))))
+    return notice("Update the Document Creator runtime before saving booking fields or conditions.",true);
   if(action==="save"&&d.sections.some(s=>s.bodyHtml!==undefined)&&!richSections)return notice("Update the Wix backend before saving rich sections.",true);
   if(action==="save"&&letterheaded(d)&&!manualLetterhead)return notice("Update the Wix Document Creator backend before saving letterhead or hierarchy changes.",true);
   if(action==="save"&&!editions&&(d.style||d.language||d.translations||d.issuerDetails))return notice("Update the Wix runtime to preserve this layout and its languages.",true);
@@ -678,7 +1201,13 @@ root.addEventListener("click",e=>{
     });
   }
 });
-window.SKANDICreator={show,async previewPolicy(policy){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy})).file;},supportsRich:()=>richSections,connection(reason){
+window.SKANDICreator={show,refreshLibrary(){
+  if(!d&&$("dcRows")){
+    $("dcRows").innerHTML=listRows();
+    const count=catalog().filter(r=>r.issue).length;
+    root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
+  }
+},async previewPolicy(policy){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy})).file;},supportsRich:()=>richSections,connection(reason){
   if(started)return;
   root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>
     <div class="dc-landing"><section role="alert"><p>${esc(reason)}</p>${button("reconnect","Retry connection")}</section></div>`;

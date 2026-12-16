@@ -17,7 +17,7 @@ Publishing a template sends no email and creates no booking, invoice entry, paym
 
 1. Give the draft a title and a unique code. Fill in owner and category. Use an existing starter code only for its matching empty definition. A code already configured elsewhere is protected.
 2. Write sections or import text. Check the extraction, especially tables, before publication. Rebuild structured answer boxes in Fields. A row has 12 columns. Consecutive fields with the same group label share a heading.
-3. Keep confidential material out of booking document sections. Every section appears on the member copy. Set individual answers to staff only where needed. Switch between staff and member previews. Only member-entered answers can be signed.
+3. Keep confidential material out of booking document sections. Members can read every section included in their copy. Set individual answers to staff only where needed. Switch between staff and member previews. Only member-entered answers can be signed.
 4. Save the draft and open Review. Resolve any missing items and inspect the PDF. For DocuNet, ALL means every recipient in that dimension. Select narrower service, market and audience codes for restricted material.
 5. Publish the template or send a PDF for DocuNet review. For the latter, confirm publication separately. Check the returned version and destination. If the request times out or remains in processing, check the destination and refresh the saved record before trying again.
 6. Choose **New revision** to update an existing publication. Existing working copies keep their original schema, terms and version. Choose **Use as template** to start a separate draft with a new code.
@@ -105,3 +105,27 @@ This update replaces the earlier navigation path, A4-only description and requir
 - Map the existing confirmed-booking automation button to `documentCenterUrl`. Allow `documentLanguage`, `documentTitle` and `documentVersion` alongside the existing payload. Verify the trigger mapping and delivery in an isolated test before activation. Automatic PDFs are byte-checked private copies with a one-hour signed link. Booking Documents can renew the link after ownership verification. Issued member copies require sign-in. The receipt retains a hash or controlled ID, never the signed link.
 - In Uniform Control link the published internal policy ID and version explicitly. Uniform Center checks the saved fingerprint when reading and acknowledging. Older regulations stay in place until linked. When revising a linked policy, review and update the link.
 - The templates localize the approved document copy. Automated translations, translated supplier data, full email-body translation and reissuance of historical records are outside this change.
+
+## Document Creator workspace · 2026-12-16
+
+This entry supersedes the earlier start screen and five-field booking menu. Keep the language, brand, permissions and approval setup above. The library combines authorized policies with the signed-in author's designs. Each result shows its destination. **Needs attention** includes policies awaiting review, published policies due for review, documents staged in DocuNet and publication states that need checking. Select the row to open the existing workflow.
+
+### Editing and reuse
+
+1. Start with a document type or expand **More templates**. Select a heading, paragraph, document title or field label on the page to edit it. Use **Properties** on phones to reach the selected block. The outline scrolls horizontally on narrow screens.
+2. Move sibling headings and their children together by dragging or using the arrows. The order is shared across translations. Duplicate copies one block. Use **From another document** to copy compatible content from one of your own designs in the same original language and audience. Check new labels and translations. **Reuse a saved design** copies page style, issuer and branding separately from content, workflow, distribution and identity. Confirm the issuer before release.
+3. Save a private draft once to enable autosave. Undo and redo apply to this editing session. A failed or conflicting save pauses autosave and keeps the editor open. Preserve your edits before refreshing. Saving does not stage or publish. Published and staged copies open read-only. Policies continue to use their own register and save controls.
+4. Select **Actual PDF preview** to check pagination. The continuous editing canvas does not calculate page breaks. Use **Review** to find missing information. Publishing a revised template affects future documents.
+
+### Booking fields and conditions
+
+- On unsigned booking templates choose **Insert data field** for approved booking, payment status, first flight, accommodation, transfer or rental facts. Sources are read-only and visible to members. Data availability depends on the saved record. The first flight and room describe only the first segment and room. Finance previews use the saved invoice. Keep itinerary-specific inputs optional on shared C02 templates.
+- Under **Sections**, set **Show this section** to a presence, absence or case-insensitive equality test. Booking total also supports strict upper and lower comparisons in the booking currency. Each section uses one rule shared by all languages. Omit the rule to show the section every time. Conditions control relevance. Keep confidential notes in staff-only fields.
+- **Test booking** renders the selected language with manually supplied examples. Test both sides of a rule. Blank required fields may prevent actual delivery. The marked PDF preview reads no customer record, stores no example values and triggers no issuance, approval, upload or email. Ordinary layout previews show every section.
+- The server validates sources and conditions before publication. Staff creation with a source or rule requires document management access. C01, C02 and Document Control select the applicable language and filter the copy before rendering or pinning. Published versions, other editions and prior instances remain intact.
+
+### Release from the current editions build
+
+After review and merge, verify the main website build and synchronize `documentEditions.js`, `documentCreator.js`, `documentControl.js` and `bookingDocuments.js` in `src/backend/SKANDI_CORE/` together. No new dependencies, database changes, receiver replacement, route or page-code changes. Older backends retain the basic menu until updated.
+
+In staging, check a policy link, an edited form label, an unsaved conflict, a language change and a multi-page PDF. Exercise a C01 booking with and without hotel data and a C02 invoice against the site's saved data shapes. Check the actual cart projections, the manager boundary, the selected language and missing required values before enabling any automated delivery. No live change accompanies this release.

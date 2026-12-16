@@ -2,7 +2,7 @@
 // pass a client-supplied booking, template, recipient or storage path here.
 import { createHash } from "crypto";
 import { restRequest, storageCreateSignedReadUrl, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
-import { bookingEdition, bookingLanguage, chooseEdition } from "backend/SKANDI_CORE/documentEditions";
+import { bookingEdition, bookingLanguage, chooseEdition, bookingProjection } from "backend/SKANDI_CORE/documentEditions";
 import { renderDocumentPdf, verifyBytes } from "backend/SKANDI_CORE/documentPdf";
 import { SITE_MAP } from "public/siteMap";
 
@@ -26,11 +26,16 @@ export async function reservationEdition(booking,variant,preview=false){
   if(!def)return null;
   let source=booking;
   if(booking.cart_id){
-    const carts=await restRequest({table:"booking_carts",query:{cart_id:"eq."+booking.cart_id,limit:2,
-      select:"cart_id,payload->>documentLanguage,payload->>language,payload->>customerLanguage,payload->>locale,searchLanguage:payload->search->>language"}});
+    const select=["cart_id,payload->>documentLanguage,payload->>language,payload->>customerLanguage,payload->>locale",
+      "searchLanguage:payload->search->>language",bookingProjection(def.field_schema)].filter(Boolean).join(",");
+    const carts=await restRequest({table:"booking_carts",query:{cart_id:"eq."+booking.cart_id,limit:2,select}});
     if(carts.length>1)throw new Error("DOCUMENT_BOOKING_REQUIRED");
     const locale=carts[0]&&bookingLanguage({payload:carts[0]})||carts[0]?.searchLanguage;
-    if(locale)source={...booking,payload:{...booking.payload,documentLanguage:locale}};
+    if(carts[0]){
+      if(carts[0].cart_id!==booking.cart_id)throw Error("DOCUMENT_BOOKING_REQUIRED");
+      const projected=Object.fromEntries(Object.entries(carts[0]).filter(([key])=>key.startsWith("dc_")));
+      source={...booking,...projected,payload:{...booking.payload,...(locale?{documentLanguage:locale}:{})}};
+    }
   }
   return bookingEdition(def,source,{preview});
 }

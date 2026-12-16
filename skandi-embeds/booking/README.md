@@ -1,5 +1,9 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-16 · Document Creator workspace
+
+For automatic C01, the shared edition service evaluates conditions on the confirmed cart and returns the matching language with eligible sections and visible fields. Document Creator test values do not enter checkout. Existing approval, signature, delivery and access checks still apply. This change neither issues new copies nor modifies the checkout receiver.
+
 ## INFO / LOG · 2026-12-16 · Document Creator language editions
 
 Checkout records the site language. The existing documents step can renew access to a verified confirmation PDF or open the issued member copy after booking access checks. See [release notes](../../docs/releases/document-creator.md).

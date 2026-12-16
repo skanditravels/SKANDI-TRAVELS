@@ -1,4 +1,4 @@
-import { localizedSchema, bookingLanguage } from "backend/SKANDI_CORE/documentEditions";
+import { localizedSchema, bookingLanguage, documentFacts, resolveBookingSections, bookingProjection } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/documentControl.js
 // V12 canonical document-instance, customer-document and transport-compliance core.
 
@@ -35,7 +35,7 @@ const currentTime = previous => new Date(Math.max(Date.now(),Date.parse(previous
 function catalogItem(row) {
   const l=row.field_schema?.layout;
   return {...project(row,catalogColumns),...(l?.language?{languages:[l.language,...Object.keys(l.translations||{})]}:{}),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
-    ...(row.field_schema?.layout?.creator && Object.values(row.field_schema.properties).some(f=>f.bookingSource) ? {requires_booking_facts:true} : {}),
+    ...(row.field_schema?.layout?.creator && (Object.values(row.field_schema.properties).some(f=>f.bookingSource)||row.field_schema.layout.sections?.some(s=>s.when)) ? {requires_booking_facts:true} : {}),
     configurable:!row.field_schema?.layout?.creator && editableDefinition(row) && row.source !== "DOCUNET_CONTROLLED_PDF",
     field_count:managedForm(row.field_schema) ? row.field_schema.order.length : null};
 }
@@ -163,12 +163,14 @@ async function writeDefinition(input,layout) {
   if (result?.length !== 1 || result[0]?.id !== def.id || (layout && (result[0].field_schema?.layout?.creator!==layout.creator || result[0].template_version===def.template_version))) throw new Error("DOCUMENT_CHANGED_RELOAD");
   return {ok:true,definition:catalogItem(result[0])};
 }
-async function bookingReference(value,withFacts=false) {
+async function bookingReference(value,withFacts=false,projection="") {
   if (!value) return null;
   const key = identifier(value,160);
   const clauses = ["cart_id.eq."+key];
   if (uuid(key)) clauses.push("id.eq."+key);
-  const matches = await restRequest({table:"booking_carts",query:{select:withFacts?"id,cart_id,status,total,currency,created_at,payload->>language,payload->>documentLanguage,payload->>customerLanguage,payload->>locale,searchLanguage:payload->search->>language":"id,cart_id",or:"("+clauses.join(",")+")",limit:2}});
+  const select=withFacts?["id,cart_id,status,total,currency,created_at,payload->>language,payload->>documentLanguage",
+    "payload->>customerLanguage,payload->>locale,searchLanguage:payload->search->>language",projection].filter(Boolean).join(","):"id,cart_id";
+  const matches = await restRequest({table:"booking_carts",query:{select,or:"("+clauses.join(",")+")",limit:2}});
   if (matches?.length !== 1 || ![matches[0].id,matches[0].cart_id].includes(key)) throw new Error("DOCUMENT_BOOKING_REQUIRED");
   return withFacts?matches[0]:key;
 }
@@ -184,10 +186,10 @@ export async function createControlledDocumentCore(input={}) {
   const number = code+"-"+now.slice(0,10).replace(/-/g,"")+"-"+Math.random().toString(36).slice(2,8).toUpperCase();
   const layout=def.field_schema?.layout;
   // The cart has no station binding. Only a document manager can copy its facts.
-  const copyFacts=layout?.creator && Object.values(def.field_schema.properties).some(f=>f.bookingSource);
+  const copyFacts=layout?.creator && (Object.values(def.field_schema.properties).some(f=>f.bookingSource)||layout.sections?.some(s=>s.when));
   if(copyFacts && !user.manage) throw new Error("DOCUMENT_CONTROL_ACCESS_REQUIRED");
   const includeLocale=!!(layout?.booking&&layout.language);
-  const linked=await bookingReference(input.bookingId,!!copyFacts||includeLocale);
+  const linked=await bookingReference(input.bookingId,!!copyFacts||includeLocale,copyFacts?bookingProjection(def.field_schema):"");
   const booking=copyFacts||includeLocale ? linked?.cart_id || linked?.id : linked;
   if ((layout?.booking || formFields(def.field_schema).some(f=>f.audience==="customer")) &&
       (!booking || def.customer_instance_access !== "SECURE_MEMBER_OR_ACCESS_CODE")) throw new Error("DOCUMENT_BOOKING_REQUIRED");
@@ -200,14 +202,14 @@ export async function createControlledDocumentCore(input={}) {
     }
     payload.definitionName=def.field_schema.layout.title;
     if(copyFacts) {
-      const facts={reference:booking,status:linked.status,currency:linked.currency,total:linked.total,
-        date:linked.created_at?.slice(0,10)};
+      const facts=documentFacts({...linked,booking_reference:booking});
+      def.field_schema.layout=resolveBookingSections(def.field_schema.layout,facts);
       for(const key of def.field_schema.order){
         const field=def.field_schema.properties[key];
         if(!field.bookingSource)continue;
         if(!Object.hasOwn(facts,field.bookingSource))throw new Error("DOCUMENT_FORM_LOCKED");
         const value=facts[field.bookingSource];
-        if(value!=null)payload.fields[key]=String(value);
+        if(value!=null&&value!=="")payload.fields[key]=String(value);
         else if(def.field_schema.required.includes(key))throw new Error("DOCUMENT_REQUIRED_FIELDS_MISSING");
       }
     }

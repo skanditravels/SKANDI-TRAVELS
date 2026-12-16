@@ -75,7 +75,7 @@ function fixture() {
   Object.assign(services,core("documentRich","normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["policyControl","policyCreatorSessionCore"],
-    ["documentEditions","letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage"],
+    ["documentEditions","letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
     ["documentExecution","executionSettings,signatureOffer,mayDecide,executionSummary,prepareDelivery"],
     ["documentControl","getDocumentControlRecordCore,publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
@@ -216,6 +216,7 @@ test("DocuNet requires valid scope, a verified upload and a separate explicit pu
 
 test("a failed draft query or category read does not remove authorized tools or imply an empty register",async()=>{
   const creator=core("documentCreator","documentCreatorCore",{
+    ...core("documentEditions","bookingSources",{}),
     policyCreatorSessionCore:async()=>({skId:"TE1234",session:{isSystemAdmin:true,apps:[{id:"docunet-admin"}]}}),
     restRequest:async()=>{throw Error("storage unavailable");},
     getDocuNetAdminBootstrapCore:async()=>{throw Error("category service unavailable");}
@@ -430,4 +431,92 @@ test("finance C02 preview uses saved invoice facts, checks authorization and rej
   assert.equal(f.pdfs.at(-1).layout.language,"sv");
   assert.equal(f.pdfs.at(-1).sections[1].text,"123");
   await assert.rejects(api.getFinanceInvoicePreviewCore({...input,updatedAt:"old"}),/CHANGED/);
+});
+
+test("test booking renders the selected edition with sample facts only, leaving the author draft and storage untouched",async()=>{
+  const f=fixture(),d=multilingual();
+  d.sections[0].when={source:"hotel",op:"present"};
+  const {bookingSources}=await f.run("LIST");
+  assert.equal(bookingSources.hotel,"Hotel name");
+  assert.ok(!Object.hasOwn(bookingSources,"passengers"));
+  const sample={hotel:"Example Inn",reference:"EXAMPLE",total:"0"};
+  const before=structuredClone(f.db);
+  await f.run("DRAFT_PDF",{}, {language:"sv",design:d,sample});
+  const args=f.pdfs.at(-1);
+  assert.match(args.classification,/TEST/);
+  assert.deepEqual(args.sections.map(s=>s.text),["EXAMPLE","0"]);
+  assert.equal(args.layout.sections[0].title,"Resa");
+  assert.doesNotMatch(JSON.stringify(args),/Intern anteckning|Example Inn|"when"/);
+  await f.run("DRAFT_PDF",{}, {language:"sv",design:d,sample:{reference:"SECOND"}});
+  assert.deepEqual(f.pdfs.at(-1).layout.sections,[]);
+  for(const invalid of [null,[],{email:"someone"},{hotel:{}},{total:"1\n2"},{reference:"A".repeat(241)}]){
+    await assert.rejects(f.run("DRAFT_PDF",{}, {design:d,sample:invalid}),/CREATOR_CONDITION/);
+  }
+  assert.deepEqual(f.db,before);
+  assert.equal(f.uploads.length,0);
+});
+
+test("the published rule belongs to the primary document and is evaluated before pinning a translated copy",async()=>{
+  const f=fixture(),d=multilingual();
+  d.fields.push(field("hotel",{source:"hotel"}));
+  d.translations.sv.fields.form_hotel={group:"Boende",label:"Hotellnamn"};
+  d.sections[0].when={source:"hotel",op:"present"};
+  d.translations.sv.sections[0].when={source:"hotel",op:"missing"};
+  await f.run("PUBLISH",await f.save(d));
+  const def=f.db.document_definitions[0];
+  f.cart.payload={documentLanguage:"sv-SE",passengers:[{name:"Private person"}],payment:{secret:"Private key"}};
+  const empty=f.bookingEdition(def,f.cart);
+  assert.equal(empty.layout.sections.length,0);
+  assert.doesNotMatch(JSON.stringify(empty),/Kontrollera|Private person|Private key|"when"/);
+  f.cart.payload.stayBooking={accommodation:{name:"Sample Lodge"}};
+  const complete=f.bookingEdition(def,f.cart);
+  assert.equal(complete.layout.sections[0].title,"Resa");
+  assert.deepEqual(complete.fields.at(-1),{key:"form_hotel",label:"Hotellnamn",text:"Sample Lodge"});
+  delete f.cart.payload.stayBooking;
+  await f.createControlledDocumentCore({code:"C01",bookingId:f.cart.cart_id,sample:{hotel:"Injected"}});
+  const doc=f.db.document_instances.at(-1);
+  f.cart.dc_hotel="Saved lodging";
+  await f.createControlledDocumentCore({code:"C01",bookingId:f.cart.cart_id});
+  assert.deepEqual(doc.live_payload.form.schema.layout.sections,[]);
+  assert.doesNotMatch(JSON.stringify(doc.live_payload),/Kontrollera|Injected/);
+  assert.equal(f.db.document_instances.at(-1).live_payload.fields.form_hotel,"Saved lodging");
+  const {reservationEdition}=core("bookingDocuments","reservationEdition",f);
+  const reservation=await reservationEdition({cart_id:f.cart.cart_id,booking_reference:"ABCD"},"BOOKING_CONFIRMATION");
+  assert.equal(reservation.fields.at(-1).text,"Saved lodging");
+  assert.equal(reservation.layout.sections.length,1);
+});
+
+test("conditions never grant access to booking data on staff, signed or non-manager workflows",async()=>{
+  const f=fixture(),d={...design("PA01","FORM",[field("answer",{audience:"customer"})]),booking:true};
+  d.sections[0].when={source:"transfer",op:"present"};
+  await assert.rejects(f.save({...d,signature:true}),/CREATOR_CONDITION/);
+  await assert.rejects(f.save({...d,code:"STAFF",booking:false}),/CREATOR_CONDITION/);
+  await f.run("PUBLISH",await f.save(d));
+  f.session.isSystemAdmin=false;f.session.permissionKeys=["document-control"];
+  await assert.rejects(f.createControlledDocumentCore({code:"PA01",bookingId:f.cart.cart_id}),/DOCUMENT_CONTROL_ACCESS_REQUIRED/);
+  assert.equal(f.db.document_instances.length,0);
+});
+
+test("only approved booking leaves, operators and decimal thresholds can drive conditional content",async()=>{
+  const f=fixture();
+  const facts=f.documentFacts({total:0,payload:{stayBooking:{rooms:[{roomName:"Studio"}]},
+    transfer:{name:"Shared transfer"},airOrder:{slices:[{segments:[{flightNumber:"123",origin:{iataCode:"ARN"}}]}]},
+    payment:{status:{card:"not a scalar"}},carBooking:{car:{name:"x".repeat(241)}}}});
+  assert.equal(facts.origin,"ARN");assert.equal(facts.flight,"123");assert.equal(facts.room,"Studio");
+  assert.equal(facts.payment,"");assert.equal(facts.car,"");
+  const projection=f.bookingProjection({properties:{start:{bookingSource:"origin"}},layout:{sections:[{when:{source:"room"}}]}});
+  assert.match(projection,/dc_origin:payload->airOrder->slices->0->segments->0->origin->iataCode/);
+  assert.match(projection,/dc_roomalternative:payload->stayBooking->rooms->0->roomName/);
+  assert.equal(f.bookingProjection({properties:{ref:{bookingSource:"reference"}}}),"");
+  assert.doesNotMatch(projection,/passenger|email|phone|security|card|payment|hotel/i);
+  const show=(source,op,value)=>f.resolveBookingSections({sections:[{when:{source,op,value}}]},facts).sections.length;
+  assert.equal(show("total","above","0"),0);
+  assert.equal(show("total","below","0.01"),1);
+  assert.equal(show("transfer","equals","SHARED transfer"),1);
+  assert.equal(show("hotel","missing"),1);
+  assert.equal(show("total","present"),1);
+  for(const args of [["passengers","present"],["constructor","missing"],["hotel","above","2"],
+    ["hotel","contains","hotel"],["total","above","1e3"],["hotel","equals",""]]){
+    assert.throws(()=>show(...args),/CREATOR_CONDITION/);
+  }
 });

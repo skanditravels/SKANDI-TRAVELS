@@ -1,4 +1,4 @@
-import { letterhead, translateDesign } from "backend/SKANDI_CORE/documentEditions";
+import { letterhead, translateDesign, bookingSources, validateCondition, resolveBookingSections } from "backend/SKANDI_CORE/documentEditions";
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
 import { randomUUID } from "crypto";
@@ -15,7 +15,6 @@ const table="document_templates", source="SKANDI_CREATOR_V1";
 const publications=["MANUAL","HANDBOOK","SOP","BLANK"];
 const kinds=[...publications,"FORM","REPORT","AGREEMENT","CONFIRMATION","INVOICE"];
 const reserved={C01:"CONFIRMATION",C02:"INVOICE",PA01:"FORM",OPS01:"REPORT",D19:"REPORT"};
-const factNames=["reference","date","status","currency","total"];
 const requireThat=(ok,code="CREATOR_INVALID")=>{if(!ok)throw new Error(code);};
 const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v);
 function text(value,max,required=false){
@@ -53,7 +52,7 @@ function editionSettings(d,sections,fields,strict){
       sections:t.sections.map((s,i)=>{
         const original=sections[i]||{},rich=s.bodyHtml===undefined?null:normalizeRichHtml(text(s.bodyHtml,200000));
         return {title:text(s.title,200,strict&&original.format!=="paragraph"),body:text(rich===null?s.body:richPlainText(rich),60000,strict),
-          ...(rich===null?{}:{bodyHtml:rich}),...blockFormat(original),...(original.depth!==undefined?{depth:original.depth}:{})};
+          ...(rich===null?{}:{bodyHtml:rich}),...blockFormat(original),...(original.when?{when:original.when}:{}),...(original.depth!==undefined?{depth:original.depth}:{})};
       })};
   }
   return {issuerDetails:head,style,language,translations};
@@ -84,7 +83,8 @@ function normalize(data,strict=false){
     priorDepth=depth;
     const rich=s.bodyHtml!==undefined?normalizeRichHtml(text(s.bodyHtml,200000)):null;
     const body=text(rich===null?s.body:richPlainText(rich),60000,strict);
-    return {title:text(s.title,200,strict&&s.format!=="paragraph"),...blockFormat(s),body,...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
+    if(s.when)requireThat(booking&&!d.signature,"CREATOR_CONDITION");
+    return {title:text(s.title,200,strict&&s.format!=="paragraph"),...blockFormat(s),body,...(s.when?{when:validateCondition(s.when,strict)}:{}),...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
   });
   const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
   requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
@@ -94,7 +94,7 @@ function normalize(data,strict=false){
   const cleanFields=fields.map(f=>{
     const type=f.type,origin=f.source||"",audience=f.audience;
     requireThat(["date","string","integer","number","boolean","choice"].includes(type)&&
-      ["staff","customer"].includes(audience)&&(!origin||factNames.includes(origin))&&
+      ["staff","customer"].includes(audience)&&(!origin||typeof origin==="string"&&Object.hasOwn(bookingSources,origin))&&
       ([2,3,4,6,8,9,12].includes(f.width)),"DOCUMENT_FIELD_CONFIGURATION_INVALID");
     requireThat((!origin||(booking&&type==="string"&&audience==="staff"))&&
       (audience!=="customer"||booking&&kind==="FORM"),"DOCUMENT_FIELD_CONFIGURATION_INVALID");
@@ -126,6 +126,7 @@ function access(d,caps){
 const who=key=>({member_id:"eq."+key,active:"eq.false","payload->>source":"eq."+source});
 function summary(r){
   return {id:r.id,title:r.title,code:r.entity_id,status:r.status,updatedAt:r.updated_at,
+    owner:r.payload?.design?.owner||r.owner||"",language:r.payload?.design?.language||r.language||"en",
     kind:r.payload?.design?.kind||r.kind,version:r.payload?.receipt?.version||r.version};
 }
 function detail(r){return {...summary(r),revising:!!r.payload.previous,design:r.payload.design,receipt:r.payload.receipt||null};}
@@ -246,18 +247,37 @@ export async function documentCreatorCore({action,input={}}={}){
     access(draft,caps);
     if(input.id){const saved=await read(input.id,skId,caps);requireThat(saved.status==="DRAFT"&&saved.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");}
     requireThat(draft.sections.length||draft.fields.length,"CREATOR_EMPTY");
-    return {file:await pdf({...draft,code:draft.code||"DRAFT",revision:draft.revision||"1.0"},"preview",true,input.customerCopy===true,input.language)};
+    const design={...draft,code:draft.code||"DRAFT",revision:draft.revision||"1.0"};
+    if(input.sample!==undefined){
+      // Render directly without loading a booking, creating a document or persisting test values.
+      const values=input.sample;
+      requireThat(draft.booking&&!draft.signature&&values&&typeof values==="object"&&!Array.isArray(values)&&
+        Object.entries(values).every(([key,v])=>Object.hasOwn(bookingSources,key)&&typeof v==="string"&&v.length<=240&&!/[\u0000-\u001f]/.test(v)),"CREATOR_CONDITION");
+      const args=pdfInput(translateDesign(design,input.language),"preview",true,true);
+      args.layout=resolveBookingSections(args.layout,values);
+      args.classification="TEST · Sample booking";
+      const automatic=["CONFIRMATION","INVOICE"].includes(draft.kind);
+      if(automatic&&values.reference?.trim())args.number=values.reference.trim();
+      args.sections=args.sections.flatMap(({entry,...block})=>{
+        const text=entry?.source?(values[entry.source]||"").trim():"";
+        if(automatic&&entry?.source&&!text&&!entry.required)return [];
+        if(automatic&&entry?.required)block.label=block.label.replace(/ \*$/,"");
+        return [{...block,text}];
+      });
+      return {file:await renderDocumentPdf(args)};
+    }
+    return {file:await pdf(design,"preview",true,input.customerCopy===true,input.language)};
   }
   if(action==="LIST"){
     // A missing category or draft listing must not hide the authorized workspace.
     // All save and publish calls recheck access and destination independently.
     const [listing,admin]=await Promise.allSettled([
-      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,version:payload->receipt->>version",
+      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,version:payload->receipt->>version",
         order:"updated_at.desc",limit:500}}),
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
