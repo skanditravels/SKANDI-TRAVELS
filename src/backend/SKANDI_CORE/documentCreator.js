@@ -43,7 +43,20 @@ function normalize(data,strict=false){
     completedBy:text(d.completedBy,100),instructions:text(d.instructions,600),
     returnTo:text(d.returnTo,160),confidential:d.confidential===true
   }:{};
-  const cleanSections=sections.map(s=>({title:text(s.title,200,strict),body:text(s.body,60000,strict)}));
+  const hierarchy=["MANUAL","HANDBOOK","SOP"].includes(kind);
+  const branded=hierarchy||kind==="AGREEMENT";
+  let priorDepth=0;
+  const cleanSections=sections.map((s,i)=>{
+    const depth=s.depth??0;
+    requireThat(!hierarchy||(Number.isInteger(depth)&&depth>=0&&depth<=11&&depth<=(i?priorDepth+1:0)),"CREATOR_SECTION_DEPTH");
+    priorDepth=depth;
+    return {title:text(s.title,200,strict),body:text(s.body,60000,strict),...(hierarchy?{depth}:{})};
+  });
+  const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
+  requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
+  const letterhead=branded?{brand,footerStyle,contact:text(d.contact,300),footerText:text(d.footerText,500),
+    recipient:text(d.recipient,240),reference:text(d.reference,80),classification:text(d.classification,60),...(!manual?{}:{confidential:d.confidential===true})}:{};
+
   const cleanFields=fields.map(f=>{
     const type=f.type,origin=f.source||"",audience=f.audience;
     requireThat(["date","string","integer","number","boolean","choice"].includes(type)&&
@@ -69,7 +82,7 @@ function normalize(data,strict=false){
     effectiveDate:text(d.effectiveDate,10),requiresAcknowledgement:d.requiresAcknowledgement===true,
     revision:text(d.revision,40,strict)}:{};
   if(manual&&strict)requireThat(/^\d{1,6}\.\d{1,6}$/.test(dnet.revision),"CREATOR_VERSION");
-  return {kind,title,code,booking,signature,approval,...header,sections:cleanSections,fields:cleanFields,
+  return {kind,title,code,booking,signature,approval,...header,...letterhead,...(hierarchy?{toc:d.toc===true}:{}),sections:cleanSections,fields:cleanFields,
     owner:text(d.owner,100,strict),category:text(d.category,100,strict),...dnet};
 }
 function access(d,caps){
@@ -118,6 +131,8 @@ async function target(d,prior){
 }
 function layout(d,id){
   return {creator:id,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
+    ...(d.brand?{letterhead:{brand:d.brand,footerStyle:d.footerStyle,contact:d.contact,footerText:d.footerText,recipient:d.recipient,reference:d.reference,classification:d.classification,owner:d.owner,confidential:d.confidential===true}}:{}),
+    ...(d.toc===true?{toc:true}:{}),
     ...(d.completedBy!==undefined?{header:{completedBy:d.completedBy,instructions:d.instructions,returnTo:d.returnTo,confidential:d.confidential}}:{}),
     grid:Object.fromEntries(d.fields.map(f=>[f.key,{group:f.group,width:f.width,box:f.box}]))};
 }
@@ -190,7 +205,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,formHeadings:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,formHeadings:true,manualLetterhead:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
