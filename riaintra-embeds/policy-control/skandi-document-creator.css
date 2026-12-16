@@ -100,3 +100,14 @@
 .dc-connection{background:white;padding:20px;border-left:4px solid #bc6724}
 #creator .dc-connection p{margin:10px 0}
 .dc-preview .sf-sheet .sf-instructions{font-size:clamp(11px,1.8cqw,14px)}
+
+/* Numbered manual outline and the same letterhead component used by agreements. */
+#creator .dc-sheet .dc-toc{border:1px solid #c9d4e2;border-left:3px solid #022e64;padding:10px;margin:12px 0 18px;background:#f4f7fa}
+#creator .dc-sheet .dc-toc h3{margin:0 0 8px}
+#creator .dc-sheet .dc-toc a{display:block;color:#022e64;text-decoration:none;font-size:clamp(10px,1.9cqw,13px);padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere}
+#creator .dc-sheet .dc-toc a:hover,#creator .dc-sheet .dc-toc a:focus{text-decoration:underline}
+#creator .dc-sheet .dc-toc small{display:block;margin-top:8px;color:#516a86}
+#creator .dc-sheet #dcLetterFooter{margin:0 8% 4%}
+#creator .dc-sheet #dcLetterhead{margin-bottom:18px}
+#creator .dc-sheet #dcLetterhead+.dc-boxes{margin-top:12px}
+#creator .dc-panel article .dc-actions{flex-wrap:wrap}
