@@ -22,8 +22,8 @@ test("staff home owns the canonical staff route hierarchy and the new component"
  assert.equal(PAGE_BUILD_INTEGRATIONS.staffHome.controller,"src/pages/masterPage.js");
 });
 test("new staff homepage compiles without static demo records",async()=>{
- const manifest=await inventory(root);
- const row=manifest.pages.find(x=>x.key==="staffHome");
+ const {rows}=await inventory(root);
+ const row=rows.find(x=>x.key==="staffHome");
  assert.ok(row);
  const html=await compilePage(root,row);
  assert.match(html,/SKANDI_STAFF_HOME/);
