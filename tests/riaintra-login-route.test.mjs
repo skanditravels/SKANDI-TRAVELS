@@ -29,7 +29,7 @@ test('the Wix controller carries one strong device token through code verificati
  const posts=[],navigations=[],stored=new Map([['skandi_device_token_v1','legacy-weak-token']]);
  const token=`v2_${'ab'.repeat(32)}`;let handler,issued=0,applied='',started=0,submitted='';
  const session={active:()=>false,clear(){},start(){started++},touch:()=>true};
- const requested='/riaintra/success-factors/altea/reservations?tab=queue#results';
+ const requested='/riaintra/home/altea/reservations?tab=queue#results';
  const context={console,setTimeout,Date,Math,SITE_MAP,getSuccessFactorsReturnPath,navigator:{userAgent:'test browser'},
   $w:Object.assign(()=>({onMessage(cb){handler=cb},postMessage(msg){posts.push(msg)}}),{onReady(cb){cb()}}),
   wixLocationFrontend:{query:{returnTo:requested},to:path=>navigations.push(path)},
@@ -50,18 +50,19 @@ test('the Wix controller carries one strong device token through code verificati
 });
 
 test('staff return targets preserve the path, query, and fragment within Success Factors', () => {
-  const target = '/riaintra/success-factors/docunet?tab=personal#folders';
+  const target = '/riaintra/home/docunet?tab=personal#folders';
   assert.equal(getSuccessFactorsLocation('https://www.skanditravels.com' + target), target);
   assert.equal(new URL(getRiaintraLoginPath(target), 'https://www.skanditravels.com').searchParams.get('returnTo'), target);
+  assert.equal(getSuccessFactorsReturnPath(SITE_MAP.staffHome), SITE_MAP.staffHome);
   assert.equal(getSuccessFactorsReturnPath(SITE_MAP.successFactors), SITE_MAP.successFactors);
   for (const invalid of [
-    'https://other.example/riaintra/success-factors',
-    '//other.example/riaintra/success-factors',
-    '/riaintra/success-factors-preview',
-    '/riaintra/success-factors/admin/../../outside',
-    '/riaintra/success-factors/%2e%2e/elsewhere',
-    '/riaintra/success-factors/a%2fb',
-    '/riaintra/success-factors/%255cnot-a-path',
+    'https://other.example/riaintra/home',
+    '//other.example/riaintra/home',
+    '/riaintra/home-preview',
+    '/riaintra/home/admin/../../outside',
+    '/riaintra/home/%2e%2e/elsewhere',
+    '/riaintra/home/a%2fb',
+    '/riaintra/home/%255cnot-a-path',
     '/my-profile',
     '/riaintra'
   ]) {
@@ -89,7 +90,7 @@ test('the Wix Club popup hands staff URLs to RIAINTRA while initializing normal 
     });
     return { navigations, selected };
   };
-  const target = '/riaintra/success-factors/altea?tab=ops#apps';
+  const target = '/riaintra/home/altea?tab=ops#apps';
   assert.deepEqual(launch(target), { navigations:[getRiaintraLoginPath(target)], selected:[] });
   assert.deepEqual(launch(target, 'backend'), { navigations:[], selected:[] });
   const customer = launch('/my-profile?returnTo=' + encodeURIComponent(target));
@@ -100,7 +101,7 @@ test('the Wix Club popup hands staff URLs to RIAINTRA while initializing normal 
 test('the master gate retains the requested route during expiry and sends signed-out site links to staff login', async () => {
   const source = await fs.readFile(new URL('../src/pages/masterPage.js', import.meta.url), 'utf8');
   const runnable = source.replace(/^import\s+[\s\S]*?\s+from\s+["'][^"']+["'];\s*/gm, '');
-  const path = '/riaintra/success-factors/docunet';
+  const path = '/riaintra/home/docunet';
   const target = path + '?tab=shared#folders';
   const navigations = [], scrollOptions = [];
   let active = false, logouts = 0;
