@@ -24,7 +24,7 @@ test('mobile map detail opens at medium height and closes accessibly',async()=>{
 });
 
 test('staff workspace timeout can be retried and accepts a later authorized bootstrap',async()=>{
- const dom=new JSDOM(await page('successFactors'),{url:'https://example.test/riaintra/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
+ const dom=new JSDOM(await page('successFactors'),{url:'https://example.test/riaintra/home/success-factors',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window,sent=[];let timeout;
  w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.scrollTo=()=>{};w.postMessage=m=>sent.push(m);
  const realTimeout=w.setTimeout.bind(w);w.setTimeout=(fn,delay,...rest)=>delay===18000?(timeout=fn,123):realTimeout(fn,delay,...rest);
