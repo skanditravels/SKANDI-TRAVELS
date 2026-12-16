@@ -66,12 +66,14 @@ test('a repeated bootstrap keeps the current employee view and form',()=>{
   t.dom.window.close();
 });
 
-test('intranet images come from the registered presentation slots',()=>{
+test('Employee Central does not repeat the intranet homepage and retains HR self-service',()=>{
   const t=setup(),d=t.w.document;
   t.w.__workspaceTest.home();
-  t.w.__workspaceTest.receive({data:{source:'SKANDI_WIX_PARENT',type:'SKANDI_PRESENTATION_DATA',payload:{mediaSlots:[{slotId:'riaintra-welcome',assetUrl:'https://assets.example.test/welcome.png'},{slotId:'riaintra-team',assetUrl:'https://assets.example.test/team.png'}]}},source:t.w,origin:'https://example.test'});
-  assert.equal(d.querySelector('.sf-welcome-image')?.src,'https://assets.example.test/welcome.png');
-  assert.equal(d.querySelector('.sf-team-image')?.src,'https://assets.example.test/team.png');
+  assert.match(d.body.textContent,/Employee Central/);
+  assert(d.querySelector('[data-route="profile"]'));
+  assert(d.querySelector('[data-route="directory"]'));
+  assert.equal(d.querySelector('.sf-welcome-image'),null);
+  assert.equal(d.querySelector('.sf-team-image'),null);
   t.dom.window.close();
 });
 
