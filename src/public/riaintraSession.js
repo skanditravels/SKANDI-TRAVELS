@@ -6,7 +6,7 @@ export function getSuccessFactorsReturnPath(value) {
   const decoded = decodeURIComponent(pathname);
   if (/[%?#]/.test(decoded) || decoded.split('/').length !== pathname.split('/').length) return '';
   const route = normalizeSitePath(pathname);
-  if (route !== SITE_MAP.successFactors && !route.startsWith(SITE_MAP.successFactors + '/')) return '';
+  if (route !== SITE_MAP.staffHome && !route.startsWith(SITE_MAP.staffHome + '/')) return '';
   return pathname + search + hash;
 }
 
