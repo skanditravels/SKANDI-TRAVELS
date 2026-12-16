@@ -4,7 +4,7 @@
 "use strict";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ranges=new WeakMap();
-const editorFor=el=>el.closest("[data-dc-rich], [data-rich-id]");
+const editorFor=el=>el?.closest("[data-dc-rich], [data-rich-id]");
 function remember(){
   const selection=window.getSelection();
   if(!selection?.rangeCount)return;
@@ -141,7 +141,7 @@ async function showPdf(file){
     overlay.remove();document.removeEventListener("keydown",key);if(activePreview?.close===close)activePreview=null;
   };
   const key=e=>{if(e.key==="Escape")close();};
-  activePreview={close};document.addEventListener("keydown",key);document.body.append(overlay);
+  activePreview={close};document.addEventListener("keydown",key);(document.getElementById("creator")?.parentElement||document.body).append(overlay);
   get("download").href=url;get("download").download="preview-"+(file.fileName||"document.pdf");get("close").onclick=close;get("close").focus();
   async function draw(){
     if(!pdf||closed)return;
