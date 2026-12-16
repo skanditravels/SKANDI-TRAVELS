@@ -15,27 +15,11 @@ function safeUrl(value){
   return "";
 }
 function cleanHtml(value){
-  // Copy only document markup. Template contents remain inert during parsing.
   const template=document.createElement("template");
-  template.innerHTML=String(value||"");
-  const allowed=new Set("p br div span b strong em i u del s sub sup a blockquote code pre ul ol li hr table thead tbody tfoot th tr td caption h2 h3 h4 h5 h6".split(" "));
-  for(const node of template.content.querySelectorAll("*")){
-    const tag=node.localName;
-    if(node.namespaceURI!=="http://www.w3.org/1999/xhtml" || !allowed.has(tag)){
-      if(["script","style","iframe","object","form","template","svg","math"].includes(tag))node.remove();
-      else node.replaceWith(...node.childNodes);
-      continue;
-    }
-    const href=tag==="a"?safeUrl(node.getAttribute("href")):"";
-    for(const a of Array.from(node.attributes)){
-      if(["td","th"].includes(tag) && ["colspan","rowspan"].includes(a.name) && /^[1-9]\d?$/.test(a.value))continue;
-      node.removeAttribute(a.name);
-    }
-    if(href){
-      node.setAttribute("href",href);
-      if(!href.startsWith("#"))node.setAttribute("target","_top");
-      node.setAttribute("rel","noopener noreferrer");
-    }
+  template.innerHTML=window.SkandiForm.richHtml(value,false);
+  for(const link of template.content.querySelectorAll("a[href]")){
+    const href=link.getAttribute("href");
+    if(!href.startsWith("#"))link.setAttribute("target","_top");
   }
   return template.innerHTML;
 }
@@ -44,7 +28,7 @@ function normalize(payload){const v=payload?.document||payload?.policy||payload|
 function flatten(items,prefix=[]){const out=[];(Array.isArray(items)?items:[]).forEach((item,index)=>{const path=[...prefix,index+1],number=path.join(".");out.push({...item,number,label:path.length===1?`${number}.`:number,depth:path.length-1,anchor:`section-${number.replace(/\./g,"-")}`});out.push(...flatten(item.children||[],path))});return out}
 function sectionHtml(item){const level=Math.min(5,2+item.depth);return`<section id="${esc(item.anchor)}"><h${level}><span>${esc(item.label)}</span> ${esc(item.title||"Untitled Section")}</h${level}>${cleanHtml(item.bodyHtml||item.body_html||"")}</section>`}
 function renderSidebar(flat){$("sidebarToc").innerHTML=flat.length?flat.map(item=>`<li class="toc-item depth-${Math.min(item.depth,3)}"><a class="toc-link" href="#${esc(item.anchor)}"><span class="toc-number">${esc(item.label)}</span><span>${esc(item.title||"Untitled Section")}</span></a></li>`).join(""):`<li class="toc-empty">This document does not contain numbered sections.</li>`;const rows=[["Document ID",current.documentId||"—"],["Version",current.version||"—"],["Effective",formatDate(current.effectiveDate)],["Last Updated",formatDate(current.updatedAt)],["Approved By",current.approvedBySkId||"—"]];$("sidebarMeta").innerHTML=rows.map(([l,v])=>`<div class="toc-meta-row"><span>${esc(l)}</span><strong>${esc(v)}</strong></div>`).join("")}
-function render(){if(!current)return;const flat=flatten(current.sections),internal=current.scope==="internal",approved=[current.approvedBySkId,current.approvedByName].filter(Boolean).join(" · ")||"Not set",toc=flat.length?`<nav class="document-toc"><h2>Table of Contents</h2><ol class="document-toc-list">${flat.map(item=>`<li class="document-toc-item depth-${Math.min(item.depth,3)}"><span class="number">${esc(item.label)}</span><a href="#${esc(item.anchor)}">${esc(item.title||"Untitled Section")}</a></li>`).join("")}</ol></nav>`:"";$("documentPage").innerHTML=`<article id="policyContent" class="controlled-policy-sheet"><div id="policyLetterhead"></div><h1>${esc(current.title)}</h1>${current.summary?`<p class="document-summary">${esc(current.summary)}</p>`:""}${current.introductionHtml?`<div class="document-introduction">${cleanHtml(current.introductionHtml)}</div>`:""}${toc}<div class="policy-body">${flat.map(sectionHtml).join("")||cleanHtml(current.bodyHtml)||`<div class="document-error">The published document does not contain any sections.</div>`}</div><section class="document-control"><h2>Document Control</h2><table class="control-table"><tr><th>Document ID:</th><td>${esc(current.documentId||"Not set")}</td></tr><tr><th>Version:</th><td>${esc(current.version)}</td></tr><tr><th>Effective Date:</th><td>${esc(formatDate(current.effectiveDate))}</td></tr><tr><th>Last Updated:</th><td>${esc(formatDate(current.updatedAt))}</td></tr><tr><th>Approved By:</th><td>${esc(approved)}</td></tr><tr><th>Owner:</th><td>${esc(current.owner)}</td></tr><tr><th>Classification:</th><td>${internal?"Internal Use Only":"External Publication"}</td></tr></table></section><div id="policyLetterFooter"></div></article>`;window.SkandiForm.decoratePolicy($("policyLetterhead"),$("policyLetterFooter"),current);renderSidebar(flat);$("workspaceEyebrow").textContent=internal?`${current.brand} Internal Legal`:"SKANDI Legal";$("classificationLabel").classList.toggle("visible",internal);$("pageTitle").textContent=current.title;$("pageSubtitle").textContent=current.summary||"";$("documentPanelTitle").textContent="Published policy";$("documentPanelMeta").textContent=[current.documentId||"Document ID not set",`Version ${current.version}`,`Effective ${formatDate(current.effectiveDate)}`].join(" · ");$("printBtn").disabled=false;$("downloadBtn").hidden=!/^https:\/\//i.test(current.pdfUrl);$("downloadBtn").href=current.pdfUrl||"#";document.title=`${current.title} | ${current.brand}`;requestHeight()}
+function render(){if(!current)return;const flat=flatten(current.sections),internal=current.scope==="internal",approved=[current.approvedBySkId,current.approvedByName].filter(Boolean).join(" · ")||"Not set",toc=flat.length?`<nav class="document-toc"><h2>Table of Contents</h2><ol class="document-toc-list">${flat.map(item=>`<li class="document-toc-item depth-${Math.min(item.depth,3)}"><span class="number">${esc(item.label)}</span><a href="#${esc(item.anchor)}">${esc(item.title||"Untitled Section")}</a></li>`).join("")}</ol></nav>`:"";$("documentPage").innerHTML=`<article id="policyContent" class="controlled-policy-sheet"><div id="policyLetterhead"></div><h1>${esc(current.title)}</h1>${current.summary?`<p class="document-summary">${esc(current.summary)}</p>`:""}${current.introductionHtml?`<div class="document-introduction document-rich-content">${cleanHtml(current.introductionHtml)}</div>`:""}${toc}<div class="policy-body document-rich-content">${flat.map(sectionHtml).join("")||cleanHtml(current.bodyHtml)||`<div class="document-error">The published document does not contain any sections.</div>`}</div><section class="document-control"><h2>Document Control</h2><table class="control-table"><tr><th>Document ID:</th><td>${esc(current.documentId||"Not set")}</td></tr><tr><th>Version:</th><td>${esc(current.version)}</td></tr><tr><th>Effective Date:</th><td>${esc(formatDate(current.effectiveDate))}</td></tr><tr><th>Last Updated:</th><td>${esc(formatDate(current.updatedAt))}</td></tr><tr><th>Approved By:</th><td>${esc(approved)}</td></tr><tr><th>Owner:</th><td>${esc(current.owner)}</td></tr><tr><th>Classification:</th><td>${internal?"Internal Use Only":"External Publication"}</td></tr></table></section><div id="policyLetterFooter"></div></article>`;window.SkandiForm.decoratePolicy($("policyLetterhead"),$("policyLetterFooter"),current);renderSidebar(flat);$("workspaceEyebrow").textContent=internal?`${current.brand} Internal Legal`:"SKANDI Legal";$("classificationLabel").classList.toggle("visible",internal);$("pageTitle").textContent=current.title;$("pageSubtitle").textContent=current.summary||"";$("documentPanelTitle").textContent="Published policy";$("documentPanelMeta").textContent=[current.documentId||"Document ID not set",`Version ${current.version}`,`Effective ${formatDate(current.effectiveDate)}`].join(" · ");$("printBtn").disabled=false;$("downloadBtn").hidden=!/^https:\/\//i.test(current.pdfUrl);$("downloadBtn").href=current.pdfUrl||"#";document.title=`${current.title} | ${current.brand}`;requestHeight()}
 let timer;
 function reset(text) {
   current=null;
