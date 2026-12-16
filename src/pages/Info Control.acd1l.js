@@ -1,4 +1,4 @@
-// Route: /riaintra/success-factors/altea/info-control
+// Route: /riaintra/home/altea/info-control
 // HTML component: #infoControlHtml
 
 import wixLocationFrontend from "wix-location-frontend";
