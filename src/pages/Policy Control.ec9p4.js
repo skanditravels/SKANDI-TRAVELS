@@ -33,6 +33,10 @@ $w.onReady(()=>{
       }
     }catch(error){
       const errors={
+        DOCUMENT_TRANSLATION_INCOMPLETE:"Complete all translation fields in the Translation Center before approval or publication.",
+        DOCUMENT_TRANSLATION_REVIEW:"Open the Translation Center and approve the changed language editions before publishing.",
+        POLICY_TRANSLATION_INCOMPLETE:"Refresh the translated sections in the Translation Center to match the policy outline.",
+        POLICY_RELOAD_EDITIONS:"Check the current policy outline and reload its saved language editions.",
         POLICY_CHANGED_RELOAD:"The policy has changed. Reopen it before continuing.",
         POLICY_PDF_VERIFICATION_FAILED:"PDF verification failed. The previous file was retained.",
         POLICY_PDF_UPDATE_NOT_CONFIRMED:"The PDF could not be linked to this version. Reload and check its status.",

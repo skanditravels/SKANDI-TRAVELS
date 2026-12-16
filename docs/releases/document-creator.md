@@ -129,3 +129,23 @@ This entry supersedes the earlier start screen and five-field booking menu. Keep
 After review and merge, verify the main website build and synchronize `documentEditions.js`, `documentCreator.js`, `documentControl.js` and `bookingDocuments.js` in `src/backend/SKANDI_CORE/` together. No new dependencies, database changes, receiver replacement, route or page-code changes. Older backends retain the basic menu until updated.
 
 In staging, check a policy link, an edited form label, an unsaved conflict, a language change and a multi-page PDF. Exercise a C01 booking with and without hotel data and a C02 invoice against the site's saved data shapes. Check the actual cart projections, the manager boundary, the selected language and missing required values before enabling any automated delivery. No live change accompanies this release.
+
+## Translation Center · 2026-12-16
+
+### Authoring and review
+
+Open **RIAINTRA Home → Connected systems → Document Creator**. In a design choose **Translation Center**. In a policy, expand the language and letterhead panel. Choose the original in the editor. Choose any other language in the center to add an edition or review its text.
+
+- Compare headings, paragraphs, form instructions, field groups, labels and choice lists. Keep choices in their original order. Filter by **Needs review** or **Outdated** to see which parts need attention. An edit to a translated value requires review of that value. A source edit marks the corresponding item in each previously approved language as outdated.
+- **Terminology and translation memory** offers exact matches from SKANDI terms and approved wording. You may also select one of your accessible published designs of the same type, audience and language pair. Bulk fill skips nonempty values. No external service receives document text. Authors review all suggestions.
+- **Preview PDF** renders the selected edition. **Apply to draft** returns edits to the existing editor. Save the draft or wait for its confirmed autosave. **Approve & save draft** saves all edits and records approval for the selected language alone. An authorized author can perform this review. Publishing, staging and approval of an issued document remain separate actions.
+- A held language stays in the private creator design for the next revision. It is excluded from Document Control, issued copies and the DocuNet PDF. A booking requesting an unavailable language still fails closed. Check all intended booking languages before releasing.
+- Policies share their current policy record and have no private hold. **Approve on policy save** queues approval. Choose **Apply to policy** and save the policy. A later wording change invalidates the pending approval. Draft policies can store unfinished editions. Saving an active or published policy may change what readers see immediately, so all its translations must be reviewed.
+
+### Deployment from the workspace release
+
+After the main builder completes, keep the existing route, universal receiver, shared configuration and web methods. Install `src/backend/SKANDI_CORE/documentTranslations.js`, update `documentCreator.js` and `policyControl.js` there, and update `src/pages/Policy Control.ec9p4.js` together in Wix. The current UI uses the new editor only when the corresponding bootstrap or LIST advertises `translationCenter`.
+
+The existing private design payload and policy sections store the review evidence. The server derives it from the normalized source and target, the current staff session and a revision-checked save. Public readers, released templates and issued documents receive no review records. No database migration, provider changes or bulk republication are required. Previously released editions serve as a baseline when revised without inventing approval dates or reviewers. Existing draft translations require explicit approval. A previously staged manual retains its existing verified file.
+
+In an isolated test, approve two languages independently, edit a paragraph, check the affected rows and confirm that publication blocks until review. Check a held language against a matching booking request, then open the next revision. Test policy preview, save conflicts and publication separately. Confirm the navy band and selected language on every preview page.

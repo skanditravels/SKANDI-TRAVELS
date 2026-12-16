@@ -1,5 +1,13 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Translation Center
+
+The Translation Center replaces the inline edition forms when the backend advertises support. Open a design and choose **Translation Center** or **Languages**. For a policy, open its language and letterhead panel. The original and translations share the same document, structure and version. Authors can compare text, review individual changes and preview a selected edition. English, Swedish, Norwegian, Danish and Finnish can each be the original.
+
+The current page still uses `/riaintra/home/policy-control`, `#policyControlEmbed` and the existing creator and policy requests. Load the new CSS and script with the other source companions before the editor scripts. Keep the universal receiver. `documentTranslations.js` compares server-side review records against the current wording. An explicit approval records the staff identity and time. Approval grants no new access and never initiates delivery.
+
+Release requires approval of every included translation. Creator designs can hold a language out of an entire release. Policies have no private hold and use the existing policy save and publication controls. See `docs/releases/document-creator.md` for the rollout from the workspace release. Earlier inline translation instructions below apply to the legacy editor.
+
 ## INFO / LOG · 2026-12-16 · Document Creator workspace
 
 The existing `/riaintra/home/policy-control` route and `#policyControlEmbed` now open a searchable library of the user's own designs and authorized policies. Selecting a policy opens the existing controlled editor. Other designs open in the outline, canvas and properties workspace. Only editable drafts accept direct text changes. Save once to enable private revision-checked autosave. Review, staging and publishing stay explicit. Use Design to reuse approved branding or copy blocks from another saved design. The rendered PDF determines final pagination.

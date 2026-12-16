@@ -74,6 +74,7 @@ function fixture() {
   };
   Object.assign(services,core("documentRich","normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
+    ["documentTranslations","reviewEditions,requireReviewedEditions"],
     ["policyControl","policyCreatorSessionCore"],
     ["documentEditions","letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
@@ -85,7 +86,9 @@ function fixture() {
   const run=async(action,row={},extra={})=>services.documentCreatorCore({action,input:{
     id:row.id,updatedAt:row.updatedAt,confirmed:true,...extra}});
   const save=async(design,row)=> (await run("SAVE",row,{design})).row;
-  return {session,db,net,uploads,pdfs,cart,run,save,...services};
+  const approve=async (design,row,language="sv")=>
+    (await run("SAVE",row,{design,approveLanguages:[language]})).row;
+  return {session,db,net,uploads,pdfs,cart,run,save,approve,...services};
 }
 const field=(name,options={})=>({label:name,key:"form_"+name,type:"string",width:6,group:"Details",audience:"staff",...options});
 const design=(code,kind,fields)=>({code,kind,title:"Sample",category:"Operations",owner:"Staff",fields,
@@ -330,7 +333,7 @@ function multilingual(code="C01"){
 test("one published definition selects the saved booking language, pins the selected strings and keeps field grants",async()=>{
   const f=fixture(),d=multilingual();
   d.translations.sv.fields.form_private.audience="customer";
-  const draft=await f.save(d);
+  const draft=await f.approve(d);
   await f.run("PDF",draft,{language:"sv-SE",customerCopy:true});
   assert.equal(f.pdfs.at(-1).title,"Bokningsbekräftelse");
   assert.ok(!f.pdfs.at(-1).sections.some(s=>s.label.includes("Intern")));
@@ -372,7 +375,10 @@ test("a multilingual manual stages one reviewed PDF with translated headings at 
     services:["ALL"],markets:["ALL"],audiences:["OPS"],language:"en",
     sections:[{title:"Arrival",body:"Check the time.",depth:0},{title:"At the hotel",body:"Check in.",depth:1}],
     translations:{sv:{title:"Ankomst",sections:[{title:"Ankomst",body:"Kontrollera tiden."},{title:"På hotellet",body:"Checka in."}]}}};
-  await f.run("STAGE",await f.save(d));
+  const draft=await f.save(d);
+  await assert.rejects(f.run("STAGE",draft),/TRANSLATION_REVIEW/);
+  assert.equal(f.uploads.length,0);
+  await f.run("STAGE",await f.approve(draft.design,draft));
   assert.equal(f.uploads.length,1);
   const [sv]=f.pdfs.at(-1).editions;
   assert.equal(sv.title,"Ankomst");
@@ -381,7 +387,7 @@ test("a multilingual manual stages one reviewed PDF with translated headings at 
 });
 test("checkout sends a scoped verified document link only once, entirely from the confirmed cart and published C01",async()=>{
   const f=fixture(),calls=[],verified=[],stored=[];
-  await f.run("PUBLISH",await f.save(multilingual()));
+  await f.run("PUBLISH",await f.approve(multilingual()));
   f.db.customer_notifications=[];
   Object.assign(f.cart,{status:"Confirmed",email:"guest@example.test",payload:{documentLanguage:"sv-SE",
     bookingReference:"TEST",payment:{status:"succeeded"}}});
@@ -420,7 +426,7 @@ test("checkout sends a scoped verified document link only once, entirely from th
 });
 test("finance C02 preview uses saved invoice facts, checks authorization and rejects a stale invoice",async()=>{
   const f=fixture();
-  await f.run("PUBLISH",await f.save(multilingual("C02")));
+  await f.run("PUBLISH",await f.approve(multilingual("C02")));
   f.db.invoices=[{id:randomUUID(),invoice_number:"INV001",currency:"SEK",total:123,updated_at:instant,payload:{documentLanguage:"sv"}}];
   const services={...f,...core("bookingDocuments","publishedBookingDefinition",f)};
   const api=core("financeControl","getFinanceInvoicePreviewCore",services);
@@ -462,7 +468,7 @@ test("the published rule belongs to the primary document and is evaluated before
   d.translations.sv.fields.form_hotel={group:"Boende",label:"Hotellnamn"};
   d.sections[0].when={source:"hotel",op:"present"};
   d.translations.sv.sections[0].when={source:"hotel",op:"missing"};
-  await f.run("PUBLISH",await f.save(d));
+  await f.run("PUBLISH",await f.approve(d));
   const def=f.db.document_definitions[0];
   f.cart.payload={documentLanguage:"sv-SE",passengers:[{name:"Private person"}],payment:{secret:"Private key"}};
   const empty=f.bookingEdition(def,f.cart);
@@ -519,4 +525,109 @@ test("only approved booking leaves, operators and decimal thresholds can drive c
     ["hotel","contains","hotel"],["total","above","1e3"],["hotel","equals",""]]){
     assert.throws(()=>show(...args),/CREATOR_CONDITION/);
   }
+});
+
+test("approval follows the signed-in author and isolates changed paragraphs and labels",async()=>{
+  const f=fixture(),d=multilingual();
+  d.sections[0].bodyHtml="<p>Before travel</p><p>Keep this receipt.</p>";
+  d.translations.sv.sections[0].bodyHtml="<p>Inför resan</p><p>Spara kvittot.</p>";
+  d.translations.sv.approved=true;
+  d.reviews={sv:{by:"XX1234"}};
+  const draft=await f.save(d);
+  assert.equal(draft.translationReview.sv.state,"review");
+  await assert.rejects(f.run("PUBLISH",draft),/DOCUMENT_TRANSLATION_REVIEW/);
+  await assert.rejects(f.run("SAVE",draft,{design:d,approveLanguages:["sv"],confirmed:false}),/DOCUMENT_TRANSLATION_REVIEW/);
+  f.session.profile.skId="TE4321";
+  await assert.rejects(f.approve(d,draft),/CREATOR_ACCESS/);
+  f.session.profile.skId="TE1234";
+  const signed=await f.approve(draft.design,draft);
+  const sv=signed.translationReview.sv;
+  assert.equal(sv.by,"TE1234");
+  assert.ok(Date.parse(sv.at));
+  assert.equal(sv.approved,sv.total);
+  await assert.rejects(f.approve(d,draft),/DOCUMENT_CHANGED_RELOAD/);
+  const next=structuredClone(signed.design);
+  next.sections[0].bodyHtml="<p>Before travel</p><p>Keep both receipts.</p>";
+  const edited=await f.save(next,signed),report=edited.translationReview.sv;
+  const key="section/"+next.sections[0].reviewId+"/body";
+  assert.equal(report.state,"outdated");
+  assert.equal(report.changed,1);
+  assert.equal(report.approved,report.total-1);
+  assert.equal(report.flags[key],"outdated");
+  assert.deepEqual(report.paragraphChanges[key],[1]);
+  await assert.rejects(f.run("PUBLISH",edited),/DOCUMENT_TRANSLATION_REVIEW/);
+  assert.deepEqual(f.db.document_definitions[0].field_schema,{});
+  next.translations.sv.sections[0].bodyHtml="<p>Inför resan</p><p>Spara båda kvittona.</p>";
+  const revised=await f.approve(next,edited);
+  next.translations.sv.fields.form_reference.label="Bokningsreferens";
+  const relabelled=await f.save(next,revised);
+  assert.equal(relabelled.translationReview.sv.flags["field/form_reference/label"],"review");
+  assert.equal(relabelled.translationReview.sv.flags[key],"approved");
+  await assert.rejects(f.run("PUBLISH",relabelled),/DOCUMENT_TRANSLATION_REVIEW/);
+  await f.run("PUBLISH",await f.approve(next,relabelled));
+  assert.doesNotMatch(JSON.stringify(f.db.document_definitions[0].field_schema),/reviewId|TE1234|translationReview|approved|XX1234/);
+});
+
+test("holding a draft language excludes it from delivery and preserves it for the next revision",async()=>{
+  const f=fixture(),d=multilingual();
+  d.translations.fi={title:"Kesken",sections:[],fields:{},hold:true};
+  const draft=await f.approve(d);
+  assert.equal(draft.translationStatus.fi,"held");
+  await assert.rejects(f.approve(draft.design,draft,"fi"),/DOCUMENT_TRANSLATION_INCOMPLETE/);
+  const {row:live}=await f.run("PUBLISH",draft);
+  const def=f.db.document_definitions[0];
+  assert.deepEqual(Object.keys(def.field_schema.layout.translations),["sv"]);
+  assert.doesNotMatch(JSON.stringify(def),/Kesken/);
+  f.cart.payload={language:"fi-FI"};
+  assert.throws(()=>f.bookingEdition(def,f.cart),/LANGUAGE_UNAVAILABLE/);
+  const {row:next}=await f.run("REVISE",live);
+  assert.equal(next.design.translations.fi.title,"Kesken");
+  assert.equal(next.design.translations.fi.hold,true);
+  assert.equal(next.translationReview.sv.state,"approved");
+  const resume=structuredClone(next.design);
+  delete resume.translations.fi.hold;
+  const active=await f.save(resume,next);
+  await assert.rejects(f.run("PUBLISH",active),/CREATOR_INVALID|TRANSLATION_INCOMPLETE/);
+  assert.deepEqual(Object.keys(def.field_schema.layout.translations),["sv"]);
+});
+
+test("reordering sections keeps the reviews and a change to choices only affects those choices",async()=>{
+  const f=fixture(),d=multilingual();
+  d.fields.push(field("meal",{type:"choice",options:["Yes","No"]}));
+  d.translations.sv.fields.form_meal={label:"Måltid",group:"Resa",options:["Ja","Nej"]};
+  d.sections.push({title:"Travel",body:"Departure"});
+  d.translations.sv.sections.push({title:"Resa",body:"Avresa"});
+  const row=await f.approve(d),edit=structuredClone(row.design);
+  edit.sections.reverse();
+  edit.translations.sv.sections.reverse();
+  edit.fields.at(-1).options.reverse();
+  const result=await f.save(edit,row),sv=result.translationReview.sv;
+  assert.equal(sv.flags["field/form_meal/options"],"outdated");
+  assert.equal(sv.approved,sv.total-1);
+  assert.equal(sv.changed,1);
+});
+
+
+test("approval is independent for each language even when both editions are complete",async()=>{
+  const f=fixture(),d=multilingual();
+  d.translations.da={title:"Bookingbekræftelse",sections:[{title:"Rejse",body:"Kontrollér din booking."}],
+    fields:{form_reference:{group:"Rejse",label:"Bookingnummer"},form_total:{group:"Pris",label:"I alt"},
+      form_private:{group:"Internt",label:"Intern note"}}};
+  const first=await f.approve(d);
+  assert.equal(first.translationReview.sv.state,"approved");
+  assert.equal(first.translationReview.da.state,"review");
+  await assert.rejects(f.run("PUBLISH",first),/TRANSLATION_REVIEW/);
+  const both=await f.approve(first.design,first,"da");
+  const next=structuredClone(both.design);
+  next.title="Travel confirmation";
+  const stale=await f.save(next,both);
+  assert.equal(stale.translationReview.da.changed,1);
+  assert.equal(stale.translationReview.sv.changed,1);
+  const signed=await f.approve(stale.design,stale,"da");
+  assert.equal(signed.translationReview.da.state,"approved");
+  assert.equal(signed.translationReview.sv.state,"outdated");
+  await assert.rejects(f.run("PUBLISH",signed),/TRANSLATION_REVIEW/);
+  await f.run("PUBLISH",await f.approve(signed.design,signed));
+  f.cart.payload={language:"dk"};
+  assert.equal(f.bookingEdition(f.db.document_definitions[0],f.cart).layout.title,"Bookingbekræftelse");
 });

@@ -64,7 +64,8 @@ function fixture() {
       });
       return request;
     }}},["generatePolicyFile","renderPolicyPdf","policyFileUrl","policyBlocks","policyLayout","printable"]);
-  Object.assign(pdf,backend("documentEditions",{},["letterhead","policyLabel","policyEdition"]));
+  Object.assign(pdf,backend("documentEditions",{},["letterhead","policyLabel","policyEdition","documentLanguage"]));
+  Object.assign(pdf,backend("documentTranslations",{createHash},["reviewEditions","requireReviewedEditions"]));
   const api=backend("policyControl",{...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
     ["previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
@@ -178,4 +179,49 @@ test("current published editions have a fresh scoped PDF even with no archived f
   await assert.rejects(f.getPublicLegalDocumentCore(input),/LEGAL_DOCUMENT_NOT_FOUND/);
   check(await f.getInternalLegalDocumentCore(input));
   assert.equal(f.writes.length+f.files.length+f.history.length,0);
+});
+
+test("a policy can save unfinished translations but publication and active edits require current approval",async()=>{
+  const f=fixture();
+  Object.assign(f.policy,{active:false,status:"Draft",summary:"At the airport",sections:[
+    {id:"arrival",title:"Arrival",bodyHtml:"<p>Follow the signs</p>",children:[
+      {id:"meeting",title:"Meeting",bodyHtml:"<p>Terminal 2</p>",children:[]}
+    ]}
+  ]});
+  const {policy:p}=await f.getPolicyDocumentCore({_id:"p1"});
+  p.editions.translations.sv={title:"Ankomst",summary:"På flygplatsen",sections:[
+    {id:"arrival",title:"Ankomst",bodyHtml:"<p>Följ skyltarna</p>",children:[
+      {id:"meeting",title:"",bodyHtml:"",children:[]}
+    ]}
+  ]};
+  const {policy:partial}=await f.savePolicyDocumentCore({policy:p});
+  assert.equal(partial.translationReview.sv.state,"incomplete");
+  assert.equal(partial.editions.translations.sv.sections[0].children[0].title,"");
+  const publish=p=>f.publishPolicyDocumentCore({_id:p._id,expectedUpdatedAt:p.updatedAt});
+  const approve=policy=>f.savePolicyDocumentCore({policy,approveLanguages:["sv"],confirmTranslation:true});
+  await assert.rejects(publish(partial),/TRANSLATION_INCOMPLETE/);
+  await assert.rejects(approve(partial),/TRANSLATION_INCOMPLETE/);
+  Object.assign(partial.editions.translations.sv.sections[0].children[0],{title:"Möte",bodyHtml:"<p>Terminal 2</p>"});
+  partial.editions.reviews={sv:{by:"ZZ1234"}};
+  const {policy:complete}=await f.savePolicyDocumentCore({policy:partial});
+  assert.equal(complete.translationReview.sv.state,"review");
+  assert.equal(complete.editions.reviews,undefined);
+  await assert.rejects(publish(complete),/TRANSLATION_REVIEW/);
+  await assert.rejects(f.savePolicyDocumentCore({policy:{...complete,status:"Published"}}),/TRANSLATION_REVIEW/);
+  const pdf=await f.previewPolicyPdfCore({policy:complete,language:"sv-SE"});
+  assert.match(pdf.base64,/^JVBER/);
+  await assert.rejects(f.previewPolicyPdfCore({policy:complete,language:"da"}),/LANGUAGE_UNAVAILABLE/);
+  f.session.permissionPreset="read-only";
+  await assert.rejects(approve(complete),/ACCESS_REQUIRED/);
+  delete f.session.permissionPreset;
+  const {policy:signed}=await approve(complete);
+  assert.equal(signed.translationReview.sv.by,"AA1111");
+  assert.equal(signed.translationReview.sv.state,"approved");
+  const {policy:live}=await publish(signed);
+  live.sections[0].children[0].bodyHtml="<p>Terminal 3</p>";
+  await assert.rejects(f.savePolicyDocumentCore({policy:live}),/TRANSLATION_REVIEW/);
+  assert.equal(f.policy.sections[0].children[0].bodyHtml,"<p>Terminal 2</p>");
+  const {document}=await f.getPublicLegalDocumentCore({slug:"sample",language:"sv"});
+  assert.equal(document.sections[0].children[0].title,"Möte");
+  assert.doesNotMatch(JSON.stringify(document),/reviews|translationReview|AA1111|ZZ1234/);
 });

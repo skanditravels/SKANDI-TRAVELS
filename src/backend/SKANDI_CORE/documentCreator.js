@@ -1,3 +1,4 @@
+import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
 import { letterhead, translateDesign, bookingSources, validateCondition, resolveBookingSections } from "backend/SKANDI_CORE/documentEditions";
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
@@ -39,19 +40,19 @@ function editionSettings(d,sections,fields,strict){
     requireThat(code!==language&&languages.includes(code)&&t&&Array.isArray(t.sections)&&t.sections.length<=150,"DOCUMENT_LANGUAGE_UNAVAILABLE");
     const header={},labels={};
     if(sheet||style==="form")for(const [key,max] of [["instructions",600],["completedBy",100],["returnTo",160]])
-      header[key]=text(t.header?.[key],max,strict&&!!d[key]);
+      header[key]=text(d[key],max)?text(t.header?.[key],max,strict):"";
     for(const f of fields){
       const v=t.fields?.[f.key]||{},choice=f.type==="choice";
       requireThat(!choice||Array.isArray(v.options||[])&&(v.options||[]).length<=40);
       const options=choice?(v.options||[]).map(o=>text(o,100,strict)):[];
       if(strict&&choice)requireThat(options.length===f.options.length,"DOCUMENT_TRANSLATION_INCOMPLETE");
-      labels[f.key]={label:text(v.label,120,strict),group:text(v.group,100,strict&&!!f.group),options};
+      labels[f.key]={label:text(v.label,120,strict),group:f.group?text(v.group,100,strict):"",options};
     }
     if(strict)requireThat(sections.length===t.sections.length,"DOCUMENT_TRANSLATION_INCOMPLETE");
-    translations[code]={title:text(t.title,200,strict),header,fields:labels,
+    translations[code]={...(!strict&&t.hold===true?{hold:true}:{}),title:text(t.title,200,strict),header,fields:labels,
       sections:t.sections.map((s,i)=>{
         const original=sections[i]||{},rich=s.bodyHtml===undefined?null:normalizeRichHtml(text(s.bodyHtml,200000));
-        return {title:text(s.title,200,strict&&original.format!=="paragraph"),body:text(rich===null?s.body:richPlainText(rich),60000,strict),
+        return {title:original.format==="paragraph"?"":text(s.title,200,strict),body:text(rich===null?s.body:richPlainText(rich),60000,strict),
           ...(rich===null?{}:{bodyHtml:rich}),...blockFormat(original),...(original.when?{when:original.when}:{}),...(original.depth!==undefined?{depth:original.depth}:{})};
       })};
   }
@@ -124,12 +125,34 @@ function access(d,caps){
   requireThat(publications.includes(d.kind)?caps.manual:caps.template,"CREATOR_ACCESS");
 }
 const who=key=>({member_id:"eq."+key,active:"eq.false","payload->>source":"eq."+source});
+// Release only the selected editions. Held work stays in the author's private
+// design and can be resumed on the next revision, never in the delivered schema.
+function included(design){
+  return {...design,translations:Object.fromEntries(Object.entries(design.translations||{}).filter(([,t])=>!t.hold))};
+}
+function identifySections(design,source){
+  if(!Object.keys(design.translations||{}).length)return;
+  const seen=new Set();
+  design.sections.forEach((s,i)=>{
+    const key=source.sections[i]?.reviewId;
+    s.reviewId=uuid(key)&&!seen.has(key)?key:randomUUID();
+    seen.add(s.reviewId);
+  });
+}
+function reviewInfo(payload,published=false){
+  const {design,reviews}=payload;
+  if(!Object.keys(design.translations||{}).length)return {};
+  if(published&&!reviews)
+    return reviewEditions(design,{},Object.keys(included(design).translations),"",true).report;
+  return reviewEditions(design,reviews).report;
+}
 function summary(r){
   return {id:r.id,title:r.title,code:r.entity_id,status:r.status,updatedAt:r.updated_at,
+    translationStatus:r.payload?.translationStatus||r.translationStatus||{},
     owner:r.payload?.design?.owner||r.owner||"",language:r.payload?.design?.language||r.language||"en",
     kind:r.payload?.design?.kind||r.kind,version:r.payload?.receipt?.version||r.version};
 }
-function detail(r){return {...summary(r),revising:!!r.payload.previous,design:r.payload.design,receipt:r.payload.receipt||null};}
+function detail(r){return {...summary(r),revising:!!r.payload.previous,translationReview:reviewInfo(r.payload,r.status==="PUBLISHED"),design:r.payload.design,receipt:r.payload.receipt||null};}
 async function read(id,key,caps){
   requireThat(uuid(id));
   const [r]=await restRequest({table,query:{...who(key),id:"eq."+id,select:"*",limit:1}});
@@ -139,8 +162,11 @@ async function read(id,key,caps){
 }
 async function write(key,row,status,payload){
   const updated_at=new Date(Math.max(Date.now(),row?Date.parse(row.updated_at)+1:0)).toISOString();
+  const report=reviewInfo(payload);
+  const translationStatus=Object.fromEntries(Object.entries(report).map(([code,entry])=>
+    [code,payload.design.translations[code].hold?"held":entry.state]));
   const body={member_id:key,title:payload.design.title,entity_id:payload.design.code||null,active:false,
-    updated_at,status,payload:{...payload,source}};
+    updated_at,status,payload:{...payload,translationStatus,source}};
   const rows=await restRequest({table,method:row?"PATCH":"POST",body,prefer:"return=representation",
     query:row?{...who(key),id:"eq."+row.id,status:"eq."+row.status,updated_at:"eq."+row.updated_at}:{}});
   const r=rows?.[0];
@@ -272,12 +298,12 @@ export async function documentCreatorCore({action,input={}}={}){
     // A missing category or draft listing must not hide the authorized workspace.
     // All save and publish calls recheck access and destination independently.
     const [listing,admin]=await Promise.allSettled([
-      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,version:payload->receipt->>version",
+      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,translationStatus:payload->translationStatus,version:payload->receipt->>version",
         order:"updated_at.desc",limit:500}}),
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -296,12 +322,17 @@ export async function documentCreatorCore({action,input={}}={}){
     }
     const binding=existing?.design.code===d.code&&existing.design.booking===d.booking&&existing.design.kind===d.kind?
       existing.target:await target(d);
-    return {row:detail(await write(skId,row,"DRAFT",{...existing,design:d,target:binding}))};
+    identifySections(d,input.design);
+    const approve=input.approveLanguages||[];
+    requireThat(!approve.length||input.confirmed===true,"DOCUMENT_TRANSLATION_REVIEW");
+    const {reviews}=reviewEditions(d,existing?.reviews,approve,skId);
+    return {row:detail(await write(skId,row,"DRAFT",{...existing,design:d,target:binding,reviews}))};
   }
   const row=await read(input.id,skId,caps);
   if(action==="OPEN")return {row:detail(row)};
   requireThat(row.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");
-  const d=normalize(row.payload.design,true),manual=publications.includes(d.kind);
+  const selected=included(row.payload.design);
+  const d=normalize(selected,true),manual=publications.includes(d.kind);
   if(action==="PDF")return {file:await pdf(d,row.id,true,input.customerCopy===true,input.language)};
   if(action==="REVISE"){
     requireThat(row.status==="PUBLISHED","DOCUMENT_CHANGED_RELOAD");
@@ -310,11 +341,18 @@ export async function documentCreatorCore({action,input={}}={}){
       const [major,minor]=d.revision.split(".");
       d.revision=major+"."+(Number(minor)+1);
     }
-    return {row:detail(await write(skId,null,"DRAFT",{design:d,previous,target:await target(d,row)}))};
+    const design=normalize(row.payload.design);
+    identifySections(design,row.payload.design);
+    if(manual)design.revision=d.revision;
+    // Only a real published predecessor may provide a legacy review baseline.
+    const reviews=row.payload.reviews??reviewEditions(design,{},Object.keys(d.translations),"",true).reviews;
+    return {row:detail(await write(skId,null,"DRAFT",{design,reviews,previous,target:await target(d,row)}))};
   }
   requireThat(input.confirmed===true&&(
     (action==="STAGE"&&manual&&row.status==="DRAFT")||
     (action==="PUBLISH"&&row.status===(manual?"STAGED":"DRAFT"))),"DOCUMENT_CHANGED_RELOAD");
+  // Staged manuals already have a verified immutable PDF. Do not re-author it.
+  if(row.status==="DRAFT")requireReviewedEditions(selected,row.payload.reviews);
   const lock=await write(skId,row,"PROCESSING",row.payload);
   let receipt;
   try{

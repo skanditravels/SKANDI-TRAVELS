@@ -8,8 +8,10 @@
 <link rel="stylesheet" href="skandi-policy-control.css">
 <link rel="stylesheet" href="skandi-document-creator.css">
 <link rel="stylesheet" href="../../skandi-embeds/document-filler/skandi-form-sheet.css">
+<link rel="stylesheet" href="skandi-translation-center.css">
 </head>
 <body>
+<div id="translationCenter" hidden></div>
 <div id="creator"><div class="dc-head"><h1>Document Creator</h1></div><div id="dcNotice" role="status">Checking staff access…</div></div>
 <div class="app" id="policyApp" hidden>
 <div class="toolbar no-print"><button id="creatorBtn" class="button hidden">‹ Document Creator</button><button id="newBtn" class="button primary">New Policy</button><button id="saveBtn" class="button">Save Draft</button><button id="publishBtn" class="button primary">Publish</button><button id="archiveBtn" class="button">Archive</button><button id="deleteBtn" class="button danger">Delete</button><div class="grow"></div><button id="pdfBtn" class="button">Regenerate PDF</button><a id="downloadBtn" class="button hidden" target="_blank" rel="noopener noreferrer" href="#">Download PDF</a><button id="exportHtmlBtn" class="button">Export HTML</button><span class="state-text" id="dirtyState" role="status" aria-live="polite"></span></div>
@@ -20,6 +22,7 @@
 <div id="leaveGuard" class="policy-guard hidden no-print" role="presentation"><div class="policy-guard-dialog" role="dialog" aria-modal="true" aria-labelledby="guardTitle" aria-describedby="guardDescription"><h2 id="guardTitle">Unsaved policy changes</h2><p id="guardDescription">Your changes have not been saved. Save this document before leaving, or discard your changes.</p><div class="policy-guard-actions"><button type="button" id="guardCancel" class="button">Keep editing</button><button type="button" id="guardDiscard" class="button danger">Discard changes</button><button type="button" id="guardSave" class="button primary">Save draft &amp; continue</button></div></div></div>
 <script src="../../skandi-embeds/document-filler/skandi-form-sheet.js"></script>
 <script src="skandi-rich-sections.js"></script>
+<script src="skandi-translation-center.js"></script>
 <script src="skandi-document-creator.js"></script>
 <script src="skandi-policy-control.js"></script>
 </body>

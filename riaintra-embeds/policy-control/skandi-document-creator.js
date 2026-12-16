@@ -43,6 +43,7 @@ const errors={
 
   DOCUMENT_LANGUAGE_UNAVAILABLE:"Select a supported language and check the document editions.",
   DOCUMENT_ISSUER_INVALID:"Check the registered issuer and office. A US letter needs a contact and a Swedish letter needs an organisation number.",
+  DOCUMENT_TRANSLATION_REVIEW:"Review changed translations in the Translation Center or hold them out of this release.",
   DOCUMENT_TRANSLATION_INCOMPLETE:"Finish the translated fields and sections in Languages.",
   CREATOR_ACCESS:"Your account cannot author documents for this destination.",
   CREATOR_CODE:"Use a unique document code with letters, numbers, underscores or hyphens. Reserved codes require their matching starter.",
@@ -200,7 +201,7 @@ function button(action,label,extra="",style=""){
 // the outline and toolbar should scroll horizontally during editing.
 const shell=root.closest('#skandi-shell-root[data-skandi-key="policyControl"]');
 shell?.addEventListener("scroll",()=>{
-  if(!root.hidden&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
+  if((!root.hidden||window.SkandiTranslations?.active)&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
     shell.scrollLeft=0;
 },{passive:true});
 function scrollHome(){
@@ -233,7 +234,8 @@ function catalog(){
     issue:p.status==="In Review"?"Policy awaiting review":p.status==="Published"&&p.reviewDate&&p.reviewDate.slice(0,10)<=today?"Review due · "+p.reviewDate.slice(0,10):""
   }));
   return [...rows.map(r=>({...r,destination:manual(r)?"DocuNet":"Document Control",
-    issue:r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
+    issue:r.status==="DRAFT"&&Object.values(r.translationStatus||{}).some(s=>["outdated","incomplete","review"].includes(s))?
+      "Translation review needed":r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
     .sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
 }
 function listRows(){
@@ -292,7 +294,7 @@ function control(label,key,value,choices=null,type="text",extra=""){
 const check=(name,label,v)=>`<label class="dc-check"><input type="checkbox" data-prop="${name}" ${row?.revising&&name==="requiresAcknowledgement"?"disabled":""} ${v?"checked":""}>${esc(label)}</label>`;
 
 const languages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
-let editions=false,viewLanguage="";
+let editions=false,viewLanguage="",translationCenter=false;
 const defaultLanguage=()=>d.language||"en";
 const variant=()=>d.translations?.[viewLanguage];
 function designPanel(){
@@ -310,14 +312,50 @@ function designPanel(){
     ${button("next","Continue","","dc-primary")}`;
 }
 function languageMenu(){
-  const options=[defaultLanguage(),...Object.keys(d.translations||{})];
+  const options=[defaultLanguage(),...Object.keys(d.translations||{}).filter(code=>editable()||!d.translations[code].hold)];
   return `<label class="dc-lang">Preview language<select data-lang="preview">${options.map(v=>`<option value="${v}" ${v===(viewLanguage||defaultLanguage())?"selected":""}>${languages[v]}</option>`).join("")}</select></label>`;
 }
 function copyField(label,key,value="",multi=false){
   const attr=`data-copy="${esc(key)}"`;
   return `<label>${esc(label)}${multi?`<textarea ${attr} rows="4">${esc(value)}</textarea>`:`<input ${attr} value="${esc(value)}">`}</label>`;
 }
+function openTranslations(){
+  if(!translationCenter||saving||waiting||pending||window.SkandiTranslations.active)return;
+  clearTimeout(autosaveTimer);
+  const locked=!editable();
+  window.SkandiTranslations.open({
+    root,design:d,saved:row?.design,report:row?.translationReview,locked,published:row?.status==="PUBLISHED",
+    language:viewLanguage,sources:rows.filter(item=>item.id!==row?.id),
+    error:message=>errors[message]||unknown,
+    load:async id=>(await request("OPEN",{id})).row,
+    preview:actualPreview?async(design,language)=>{
+      const stamp={id:row?.id,updatedAt:row?.updatedAt,language,customerCopy};
+      const {file}=await request(locked?"PDF":"DRAFT_PDF",locked?stamp:{...stamp,design});
+      await window.SkandiRich.showPdf(file);
+    }:null,
+    save:async(design,code)=>{
+      const {row:saved}=await request("SAVE",{design,id:row?.id,updatedAt:row?.updatedAt,approveLanguages:[code],confirmed:true});
+      if(saved?.status!=="DRAFT"||!saved.updatedAt||saved.translationReview?.[code]?.state!=="approved")throw Error("CREATOR_UNCONFIRMED");
+      select(saved);viewLanguage=code;step="languages";return saved;
+    },
+    apply:(design,code)=>{
+      d.translations=design.translations;
+      if(!Object.keys(d.translations).length&&!row?.design?.translations)delete d.translations;
+      viewLanguage=d.translations?.[code]?code:"";step="languages";
+    },
+    done:()=>{draw();if(!locked)scheduleSave();}
+  });
+}
 function languagesPanel(){
+  if(translationCenter){
+    return `<h2>Languages</h2>
+      ${control("Original language","language",defaultLanguage(),Object.fromEntries(Object.entries(languages).filter(([key])=>!d.translations?.[key])))}
+      <p>Edit each edition alongside the original. Changing approved wording flags it for review.</p>
+      ${window.SkandiTranslations.summary(d,row?.design,row?.translationReview)}
+      ${button("translations","Open Translation Center","","dc-primary")}
+      <p>Automatic delivery needs an approved edition in the requested language. Held languages stay in this draft.</p>
+      ${button("next","Review")}`;
+  }
   const t=variant(),available=Object.keys(languages).filter(k=>!d.translations?.[k]&&k!==defaultLanguage());
   return `<h2>Languages</h2><p>Each edition uses this document’s code, fields and permissions. Enter reviewed translations. Automated delivery requires a matching edition.</p>
     ${control("Original language","language",defaultLanguage(),Object.fromEntries(Object.entries(languages).filter(([key])=>!d.translations?.[key])))}
@@ -424,7 +462,10 @@ function missingItems(){
   const h=d.issuerDetails||{};
   if((d.style==="record"&&!h.issuer)||(["SE","US"].includes(h.region)&&(!h.issuer||!h.office||
     (h.region==="US"?!h.contact:!/^\d{6}-?\d{4}$/.test(h.registration)))))todo.push(["design","Complete the legal issuer details"]);
-  for(const [code,t] of Object.entries(d.translations||{})){
+  if(translationCenter){
+    for(const code of window.SkandiTranslations.blockers(d,row?.design,row?.translationReview))
+      todo.push(["languages","Review "+languages[code]]);
+  }else for(const [code,t] of Object.entries(d.translations||{})){
     if(!t.title?.trim()||["returnTo","completedBy","instructions"].some(k=>d[k]&&!t.header[k]?.trim())||
       t.sections.some(s=>!s.body?.trim()||s.format!=="paragraph"&&!s.title?.trim())||
       d.fields.some(f=>!t.fields[f.key]?.label?.trim()||f.group&&!t.fields[f.key].group?.trim()||
@@ -469,6 +510,7 @@ function review(){
     ${window.SkandiForm.applies(d)?'<p>Fillable previews are for checking the layout. PDF entries stay in the file. Submit assigned forms in the portal.</p>':""}
     ${d.kind==="AGREEMENT"||d.kind==="BLANK"?'<p>Signature boxes are for manual completion. Use the separate approved HR process for employment offers.</p>':""}
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label,index])=>button("tab",label,`data-step="${tab}" data-pos="${index??0}"`)).join("")}</div>`:""}
+    ${Object.values(d.translations||{}).some(t=>t.hold)?"<p>Held languages stay in the private design and are excluded from this release.</p>":""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
     <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
     ${row&&!dirty?button("duplicate","Use as template"):""}
@@ -556,7 +598,7 @@ function travelHistory(back){
 }
 function scheduleSave(){
   clearTimeout(autosaveTimer);
-  if(!bindings||!richSections||!editions||!formHeadings||!manualLetterhead||!editable()||!row||!dirty||saving||savePaused||!d.title?.trim())return;
+  if(window.SkandiTranslations?.active||!bindings||!richSections||!editions||!formHeadings||!manualLetterhead||!editable()||!row||!dirty||saving||savePaused||!d.title?.trim())return;
   autosaveTimer=setTimeout(autosave,2400);
 }
 async function autosave(){
@@ -815,7 +857,7 @@ function copyBlock(source,type,i){
   if(type==="fields"){
     item.key=field("").key;
     if(d.fields.some(f=>f.label===item.label))item.label=(item.label+" copy").slice(0,120);
-  }else item.depth=0;
+  }else {item.depth=0;delete item.reviewId;}
   // Language copies follow the source block, never its position in the target.
   const base=source.language||"en";
   if(base!==defaultLanguage())return notice("Choose a document with the same original language.",true);
@@ -846,6 +888,7 @@ function editor(){
   if(locked)step="review";
   return `<div class="dc-head"><div><small>${esc(kinds[d.kind].toUpperCase())} &nbsp; / &nbsp; <span id="dcState">${dirty?"Unsaved changes":esc(labels[row?.status])}</span></small>
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
+    ${translationCenter?button("translations","Translation Center"):""}
     ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
     <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
     <div class="dc-work ${locked?"":"dc-studio"}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
@@ -887,7 +930,7 @@ function select(saved){
   savePaused=false;
   baseline=JSON.stringify(saved.design);
   previous=baseline;
-  row=saved;d=structuredClone(saved.design);if(!variant())viewLanguage="";dirty=false;customerCopy=false;
+  row=saved;d=structuredClone(saved.design);if(!variant()||!editable()&&variant()?.hold)viewLanguage="";dirty=false;customerCopy=false;
   if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
     Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
   }
@@ -901,6 +944,7 @@ async function load(){
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     editions=result.editions===true;
+    translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
     sourceNames=bindings?result.bookingSources:baseSources;
     formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true&&!!window.SkandiRich;actualPreview=result.actualPreview===true&&!!window.SkandiRich;
@@ -968,6 +1012,7 @@ root.addEventListener("input",e=>{
   if(el.dataset.copy&&variant()&&!waiting){
     const keys=el.dataset.copy.split("/"),key=keys.pop();
     const target=keys.reduce((v,k)=>v[k],variant());
+    if(key==="body")delete target.bodyHtml;
     target[key]=key==="options"?el.value.split("\n"):el.value;
     update();return;
   }
@@ -1015,10 +1060,11 @@ root.addEventListener("click",e=>{
   const btn=e.target.closest("[data-dc]");if(!btn)return;
   if(waiting&&!(state==="checking"&&["policies","start"].includes(btn.dataset.dc)))return;
   const {dc:action,key,id}=btn.dataset;
-  if(saving&&["save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
+  if(saving&&["translations","save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
     notice("A private draft save is in progress. Try again in a moment.");return;
   }
 
+  if(action==="translations")return openTranslations();
   if(action==="undo"||action==="redo")return travelHistory(action==="undo");
   if(action==="properties"){
     root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});return;
@@ -1207,7 +1253,7 @@ window.SKANDICreator={show,refreshLibrary(){
     const count=catalog().filter(r=>r.issue).length;
     root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
   }
-},async previewPolicy(policy){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy})).file;},supportsRich:()=>richSections,connection(reason){
+},async previewPolicy(policy,language){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy,language})).file;},supportsRich:()=>richSections,connection(reason){
   if(started)return;
   root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>
     <div class="dc-landing"><section role="alert"><p>${esc(reason)}</p>${button("reconnect","Retry connection")}</section></div>`;
