@@ -33,8 +33,8 @@ test('staff workspace timeout can be retried and accepts a later authorized boot
  code=code.replace('    initializePortal();',`    window.__workspaceTest={boot(){importBootstrap({profile:{id:'synthetic',role:'Driver'},currentUserRole:'Driver',tasks:[]});renderPortal()}, table(){return renderRecordTable([{name:'Example'}],[["Employee",["name"]]],{action:'open-record'})}};\n    initializePortal();`);
  w.eval(code);assert(timeout);timeout();assert.match(w.document.body.textContent,/Taking longer than expected/);
  sent.length=0;w.document.querySelector('[data-action="request-bootstrap"]').click();assert(sent.some(m=>m.type==='INTRANET_READY'));assert.match(w.document.body.textContent,/Connecting to RIAINTRA/);
- w.__workspaceTest.boot();assert.equal(w.document.querySelectorAll('.sf-shortcut').length,3);assert.match(w.document.body.textContent,/0 open items/);
- w.document.querySelector('.sf-shortcut[data-route="tasks"]').click();assert.equal(w.location.hash,'#/tasks');
+ w.__workspaceTest.boot();assert.match(w.document.body.textContent,/Employee Central/);assert(w.document.querySelector('[data-route="profile"]'));assert.equal(w.document.querySelectorAll('.sf-shortcut').length,0);
+ w.document.querySelector('[data-route="tasks"]').click();assert.equal(w.location.hash,'#/tasks');
  const holder=w.document.createElement('div');holder.innerHTML=w.__workspaceTest.table();assert.equal(holder.querySelector('td').dataset.label,'Employee');assert.equal(holder.querySelector('td').textContent,'Example');assert.equal(holder.querySelector('tr[data-action]').dataset.action,'open-record');dom.window.close();
 });
 
