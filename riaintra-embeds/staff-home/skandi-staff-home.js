@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const SOURCE="SKANDI_STAFF_HOME",PARENT="SKANDI_WIX_PARENT",$=id=>document.getElementById(id);
-let config={},data=null,timeout,apps=[];
+let config={},data=null,timeout,apps=[],mediaSlots=[];
 const post=(type,payload={})=>window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},"*");
 const safePath=p=>typeof p==="string"&&p.startsWith("/riaintra/home/")&&!p.includes("\\")&&!p.includes("..")&&!/[?#]/.test(p);
 const el=(tag,value,cls)=>{const n=document.createElement(tag);if(value!=null)n.textContent=String(value);if(cls)n.className=cls;return n;};
@@ -10,6 +10,8 @@ function note(s){return el("p",s,"sh-muted");}
 const find=id=>apps.find(a=>a.id===id);
 function clock(){const now=new Date();$("shClock").textContent=new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:"UTC"}).format(now)+" UTC · "+new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Stockholm",timeZoneName:"short"}).format(now);}
 function logo(){const url=config?.brand?.assets?.logos?.riaLight||config?.brand?.assets?.riaLight||config?.brand?.assets?.logos?.riaHeader;if(typeof url==="string"&&/^(https:\/\/|data:image\/)/.test(url)){$("shLogo").onload=()=>{$("shLogo").hidden=false;$("shWordmark").hidden=true;};$("shLogo").src=url;}}
+function editorialImage(id,slotId){const img=$(id),slot=mediaSlots.find(s=>s.slotId===slotId);if(slot&&/^https:\/\//i.test(slot.assetUrl||"")){img.src=slot.assetUrl;img.alt=slot.alt||"";img.hidden=false;}else{img.hidden=true;img.removeAttribute("src");img.alt="";}}
+function renderEditorial(){editorialImage("shWelcomeImage","riaintra-welcome");editorialImage("shTeamImage","riaintra-team");$("shTeamPanel").hidden=$("shTeamImage").hidden;}
 function calendar(offset){const now=new Date(),start=new Date(now.getFullYear(),now.getMonth()+offset,1),end=new Date(start.getFullYear(),start.getMonth()+1,0),box=el("div",null,"sh-month"),grid=el("div",null,"sh-days");box.append(el("strong",new Intl.DateTimeFormat("en",{month:"long",year:"numeric"}).format(start)));["M","T","W","T","F","S","S"].forEach(x=>grid.append(el("span",x)));for(let i=0;i<(start.getDay()+6)%7;i++)grid.append(el("span",""));for(let day=1;day<=end.getDate();day++){const date=new Date(start.getFullYear(),start.getMonth(),day),key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(day).padStart(2,"0")].join("-");const active=(data.roster||[]).some(x=>String(x.date||x.start||x.startAt||"").slice(0,10)===key);grid.append(el("span",day,date.toDateString()===now.toDateString()?"sh-today":active?"sh-duty":""));}box.append(grid);return box;}
 function entry(title,body,meta){const a=el("article",null,"sh-entry");a.append(el("strong",title));if(meta)a.append(el("small",meta));if(body)a.append(el("p",body));return a;}
 function newsArticle(n){const d=el("details",null,"sh-news-details sh-entry");d.append(el("summary",n.title),el("small",[n.category,n.publishDate?.slice(0,10)].filter(Boolean).join(" · ")),el("p",n.details||n.body||n.summary||""));return d;}
@@ -32,7 +34,7 @@ function render(){
  fill("shServices",apps.filter(a=>["helpdesk","legal-internal","service-desk","uniform","payroll"].includes(a.id)).map(appButton));
  $("shWorkspace").hidden=false;$("shLogout").hidden=false;$("shStatus").textContent="";$("shStatus").dataset.error="false";
 }
-function request(){clearTimeout(timeout);$("shStatus").dataset.error="false";$("shStatus").textContent="Refreshing staff information…";post("STAFF_HOME_READY");timeout=setTimeout(()=>{$("shStatus").textContent="Staff information could not be confirmed. Refresh to retry.";$("shStatus").dataset.error="true";},18000);}
-window.addEventListener("message",e=>{if(e.source!==window.parent||e.data?.source!==PARENT)return;const m=e.data;if(m.type==="SKANDI_MASTER_CONFIG"){config=m.payload||{};logo();if(data)render();}if(m.type==="STAFF_HOME_DATA"){clearTimeout(timeout);data=m.payload||{};render();}if(m.type==="STAFF_HOME_ERROR"){clearTimeout(timeout);data=null;$("shWorkspace").hidden=true;$("shLogout").hidden=true;fill("shNav",[]);$("shStatus").textContent=m.payload?.message||"Staff access unavailable.";$("shStatus").dataset.error="true";}});
-$("shRefresh").onclick=request;$("shLogout").onclick=()=>post("STAFF_HOME_LOGOUT");clock();setInterval(clock,1000);request();
+function request(refresh=false){clearTimeout(timeout);$("shStatus").dataset.error="false";$("shStatus").textContent="Refreshing staff information…";post(refresh?"STAFF_HOME_REFRESH":"STAFF_HOME_READY");timeout=setTimeout(()=>{$("shStatus").textContent="Staff information could not be confirmed. Refresh to retry.";$("shStatus").dataset.error="true";},18000);}
+window.addEventListener("message",e=>{if(e.source!==window.parent||e.data?.source!==PARENT)return;const m=e.data;if(m.type==="SKANDI_MASTER_CONFIG"){config=m.payload||{};logo();if(data)render();}if(m.type==="SKANDI_PRESENTATION_DATA"){mediaSlots=Array.isArray(m.payload?.mediaSlots)?m.payload.mediaSlots:[];renderEditorial();}if(m.type==="STAFF_HOME_DATA"){clearTimeout(timeout);data=m.payload||{};render();}if(m.type==="STAFF_HOME_ERROR"){clearTimeout(timeout);data=null;$("shWorkspace").hidden=true;$("shLogout").hidden=true;fill("shNav",[]);$("shStatus").textContent=m.payload?.message||"Staff access unavailable.";$("shStatus").dataset.error="true";}});
+$("shRefresh").onclick=()=>request(true);$("shLogout").onclick=()=>post("STAFF_HOME_LOGOUT");clock();setInterval(clock,1000);request();
 })();
