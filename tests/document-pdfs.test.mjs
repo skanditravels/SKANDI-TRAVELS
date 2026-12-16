@@ -31,13 +31,18 @@ function fixture() {
   };
   // The normal build isolates compiler dependencies. Use a byte stream double for storage checks.
   class PDFDocument extends EventEmitter {
-    addPage(){this.page={width:595,height:842,margins:{}};return this;}
+    constructor(){super();this.pages=0;this.y=140;}
+    addPage(){this.pages++;this.page={width:595,height:842,margins:{top:140,bottom:110}};this.y=140;return this;}
     heightOfString(){return 10;}
     font(){return this;}fontSize(){return this;}fillColor(){return this;}text(){return this;}moveDown(){return this;}
-    rect(){return this;}fill(){return this;}switchToPage(){return this;}bufferedPageRange(){return {count:1};}
+    rect(){return this;}fill(){return this;}switchToPage(){return this;}bufferedPageRange(){return {count:this.pages};}
+    save(){return this;}restore(){return this;}lineWidth(){return this;}stroke(){return this;}moveTo(){return this;}lineTo(){return this;}
+    addNamedDestination(){return this;}goTo(){return this;}openImage(){return {};}
+    image(){return this;}
     end(){this.emit("data",Buffer.from("%PDF-1.7\nSample\n%%EOF\n"));this.emit("end");}
   }
-  const pdf=backend("documentPdf",{PDFDocument,convert:v=>v,Buffer,createHash,
+  const pdf=backend("documentPdf",{PDFDocument,SVGtoPDF:()=>{},convert:v=>v,Buffer,createHash,
+    storageGetPublicUrl:async ({path})=>({publicUrl:"https://example.test/brand/"+path}),
     storageUploadBase64Object:async input=>{
       f.files.push(input);
       return {ok:true,sizeBytes:Buffer.from(input.dataBase64,"base64").length,path:input.path};
@@ -52,11 +57,11 @@ function fixture() {
       queueMicrotask(()=>{
         const stream=Object.assign(new EventEmitter(),{headers:{"content-type":"application/pdf"},statusCode:200});
         read(stream);
-        stream.emit("data",f.corrupt?Buffer.from("bad"):Buffer.from(f.files.at(-1).dataBase64,"base64"));
+        stream.emit("data",url.includes("/brand/")?Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>'):f.corrupt?Buffer.from("bad"):Buffer.from(f.files.at(-1).dataBase64,"base64"));
         stream.emit("end");
       });
       return request;
-    }}},["generatePolicyFile","policyFileUrl","policyBlocks","printable"]);
+    }}},["generatePolicyFile","policyFileUrl","policyBlocks","policyLayout","printable"]);
   const api=backend("policyControl",{...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
     ["getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
@@ -113,4 +118,25 @@ test("PDF supports Nordic text and nesting, fails visibly for unrenderable text"
   assert.equal(f.printable("Ångström · Malmö · Ærø · €"),"Ångström · Malmö · Ærø · €");
   assert.throws(()=>f.printable("東京"),/FONT_UNSUPPORTED/);
   assert.deepEqual(f.policyBlocks(policy).map(s=>s.label),["1  Arrival","1.1  Meeting"]);
+});
+
+test("policy letterhead derives only from the canonical audience and brand and preserves the hierarchy",()=>{
+  const f=fixture(),layout=f.policyLayout({...policy,brand:"ALTEA",scope:"internal",owner:"Operations",
+    summary:"Overview",introduction_html:"Introduction",category:"Safety"});
+  assert.equal(layout.kind,"POLICY");
+  assert.equal(layout.letterhead.brand,"altea");
+  assert.equal(layout.letterhead.classification,"Internal Use Only");
+  assert.equal(layout.letterhead.recipient,"Authorized SKANDI staff");
+  assert.equal(layout.letterhead.owner,"Operations");
+  assert.equal(layout.toc,true);
+  assert.deepEqual(layout.sections.map(s=>s.depth),[0,1]);
+  assert.equal(layout.summary,"Overview");
+  assert.equal(layout.introduction,"Introduction");
+  const external=f.policyLayout({...policy,brand:"SKANDI TRAVELS"});
+  assert.equal(external.letterhead.brand,"travels");
+  assert.equal(external.letterhead.classification,"External Publication");
+  assert.equal(external.letterhead.recipient,"Customers and public readers");
+  const legacy=f.policyLayout({...policy,sections:[],body_html:"Existing policy text"});
+  assert.equal(legacy.toc,false);
+  assert.equal(legacy.introduction,"Existing policy text");
 });

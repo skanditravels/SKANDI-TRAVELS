@@ -1043,3 +1043,24 @@ html,body{background:#f8fafd;color:var(--sk-text);font-size:15px}
   .document h1{font-size:27pt}
 }
 
+
+/* The legal document is a corporate sheet, not a promotional hero. */
+.controlled-policy-sheet .policy-letterhead{padding:0 43px}
+.controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:-43px;margin-right:-43px;padding:12px 43px}
+.controlled-policy-sheet .policy-letterfooter{margin:0 43px 28px}
+.controlled-policy-sheet .document-head{background:#fff;padding-top:0;padding-bottom:20px}
+.controlled-policy-sheet .document-head::after{display:none}
+.controlled-policy-sheet .document-head .eyebrow{display:none}
+.controlled-policy-sheet .document-head h1{font:700 clamp(27px,3.1vw,38px)/1.17 Arial,Helvetica,sans-serif;color:#022e64;letter-spacing:-.025em}
+.controlled-policy-sheet .document-body{padding-top:16px}
+@media(max-width:650px){
+ .controlled-policy-sheet .policy-letterhead{padding:0 20px}
+ .controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:-20px;margin-right:-20px;padding:12px 20px}
+ .controlled-policy-sheet .policy-letterfooter{margin:0 20px 22px}
+}
+@media print{
+ .controlled-policy-sheet .policy-letterhead{padding:0}
+ .controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:0;margin-right:0;padding:10px}
+ .controlled-policy-sheet .policy-letterfooter{margin:20px 0 0}
+ .controlled-policy-sheet .document-head h1{font-size:23pt}
+}

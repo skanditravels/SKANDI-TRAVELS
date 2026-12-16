@@ -1,5 +1,9 @@
 # Policies
 
+## INFO / LOG · 2026-12-16 · Controlled policy letterhead
+
+Public policies use the shared corporate letterhead, navy band, plain routing panel and footer, retaining public document navigation, signed PDF access and acknowledgement behavior. The public viewer continues to receive only external published policies. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Document execution
 
 The external policy detail service resolves a controlled PDF only for an active, published external policy. Reopen the detail for a fresh five-minute private link. A missing link leaves the policy text available. The controller and receiver are unchanged.

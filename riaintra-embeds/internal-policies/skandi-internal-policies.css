@@ -12,3 +12,11 @@
  .document-toc{margin-top:0}
  .button{min-height:42px}
 }
+
+#policyContent.controlled-policy-sheet>h1{display:block;color:#022e64;font-family:Arial,Helvetica,sans-serif;font-size:clamp(23px,3vw,32px)}
+#policyContent.controlled-policy-sheet>.document-summary{display:block}
+#policyContent.controlled-policy-sheet .document-toc{border-color:#c9d4e2;border-left:3px solid #022e64;background:#f4f7fa}
+#policyContent.controlled-policy-sheet .policy-body h2,#policyContent.controlled-policy-sheet .policy-body h3,#policyContent.controlled-policy-sheet .policy-body h4{color:#022e64}
+#policyContent.controlled-policy-sheet .control-table{font-family:Arial,Helvetica,sans-serif;border-color:#c9d4e2}
+#policyContent.controlled-policy-sheet .control-table th,#policyContent.controlled-policy-sheet .control-table td{border-color:#c9d4e2;background:#f4f7fa}
+@media print{@page{size:A4;margin:15mm 17mm}}

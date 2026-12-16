@@ -174,6 +174,7 @@ function renderManualBody(doc,title,layout,startY){
   const left=48,w=doc.page.width-96,navy="#022e64",ink="#27384c";
   const sections=sectionNumbers(layout.sections||[]);
   doc.font("Helvetica-Bold").fontSize(23).fillColor(navy).text(title,left,startY,{width:w,lineGap:2}).moveDown(.65);
+  if(layout.summary)doc.font("Helvetica").fontSize(11).fillColor(ink).text(printable(layout.summary),left,doc.y,{width:w,lineGap:3,paragraphGap:4}).moveDown(.6);
   const toc=[];
   if(layout.toc&&sections.length){
     doc.font("Helvetica-Bold").fontSize(15).fillColor(navy).text("Table of Contents",left,doc.y,{width:w}).moveDown(.5);
@@ -187,6 +188,7 @@ function renderManualBody(doc,title,layout,startY){
     }
     doc.addPage();
   }
+  if(layout.introduction)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(layout.introduction),left,doc.y,{width:w,lineGap:3,paragraphGap:4}).moveDown(.7);
   const pageNumbers=[];
   for(const [i,item] of sections.entries()){
     const size=Math.max(10,15-item.depth),label=printable(item.number+". "+item.title);
@@ -206,7 +208,7 @@ function renderManualBody(doc,title,layout,startY){
   }
 }
 export async function renderDocumentPdf({title,number,version,date,classification,sections=[],layout,metadata=[]}) {
-  if (!title || !number || (!sections.length && !layout?.sections?.length) || JSON.stringify([layout,sections]).length>500000) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
+  if (!title || !number || (!sections.length && !layout?.sections?.length && !layout?.introduction) || JSON.stringify([layout,sections]).length>500000) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
   const cleanTitle=printable(title);
   const heading=printable(classification);
   const meta=printable([number,version && "Version "+version,date && String(date).slice(0,10)].filter(Boolean).join("   /   "));
@@ -521,6 +523,29 @@ function policyBlocks(row) {
   return blocks;
 }
 
+// The legal register remains the owner of policy metadata and scope. Its brand
+// is not a separate document-brand preference or a new publication channel.
+function policyLayout(row){
+  const blocks=policyBlocks(row);
+  const items=[];
+  function visit(sections,depth=0){
+    for(const item of sections||[]){
+      items.push({title:item.title,body:htmlText(item.bodyHtml||item.body_html),depth});
+      visit(item.children,depth+1);
+    }
+  }
+  visit(row.sections);
+  const internal=row.scope==="internal";
+  return {kind:"POLICY",toc:items.length>0,sections:items,
+    summary:items.length?row.summary||"":"",
+    introduction:items.length?htmlText(row.introduction_html):blocks.map(x=>x.text).filter(Boolean).join("\n\n"),
+    letterhead:{brand:String(row.brand||"").toUpperCase()==="ALTEA"?"altea":"travels",
+      footerStyle:"standard",owner:row.owner||"Legal / Compliance",
+      recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
+      classification:internal?"Internal Use Only":"External Publication",
+      reference:row.category||"",footerText:""}
+  };
+}
 function verifyBytes(url,file) {
   return new Promise((resolve,reject)=>{
     const fail=()=>reject(new Error("POLICY_PDF_VERIFICATION_FAILED"));
@@ -549,9 +574,7 @@ export async function generatePolicyFile(row) {
   if (!key || !row.version) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
   const file=await renderDocumentPdf({title:row.title,number:row.document_id,version:row.version,
     date:row.effective_date,classification:row.scope==="internal"?"Policy · Internal":"Policy · External",
-    metadata:[["Version",row.version],["Document ID",row.document_id],["Effective date",row.effective_date||"—"],
-      ["Applies to",row.scope==="internal"?"Internal staff":"External readers"]],
-    sections:policyBlocks(row)});
+    layout:policyLayout(row)});
   const path="policies/"+key+"/"+Date.now()+"-"+file.sha256+".pdf";
   const upload=await storageUploadBase64Object({bucket,path,dataBase64:file.base64,mimeType:"application/pdf",upsert:false});
   if (!upload.ok || upload.sizeBytes!==file.size || upload.path!==path) throw new Error("POLICY_PDF_VERIFICATION_FAILED");

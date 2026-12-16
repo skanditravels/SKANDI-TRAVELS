@@ -80,3 +80,17 @@
 .sf-letter-page{margin-top:9px;color:#022e64}
 @container (max-width:390px){.sf-routing{grid-template-columns:1fr}.sf-routing-data{border-left:0;border-top:1px solid #c9d4e2}.sf-letterhead{gap:8px}.sf-routing-row{grid-template-columns:45% minmax(0,1fr)}}
 @media print{.sf-letterhead,.sf-routing,.sf-letter-foot{break-inside:avoid}}
+
+/* Shared policy document sheet. Page navigation and acknowledgement stay outside
+   the letterhead; avoid badge treatments for routing values. */
+.controlled-policy-sheet{container-type:inline-size}
+.controlled-policy-sheet #policyLetterhead{margin-bottom:24px;font-family:Arial,Helvetica,sans-serif}
+.controlled-policy-sheet #policyLetterhead .sf-letter-band{margin-bottom:10px;color:white;background:#022e64}
+.controlled-policy-sheet #policyLetterhead .sf-letterhead{padding:12px 0}
+.controlled-policy-sheet #policyLetterFooter{font-family:Arial,Helvetica,sans-serif;margin-top:24px}
+.controlled-policy-sheet .sf-routing-value{font-weight:600}
+.controlled-policy-sheet .sf-routing-row .sf-routing-key{letter-spacing:.02em}
+@media print{
+  .controlled-policy-sheet #policyLetterhead,.controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
+}
