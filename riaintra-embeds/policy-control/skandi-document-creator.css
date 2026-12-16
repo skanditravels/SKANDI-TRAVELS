@@ -96,3 +96,7 @@
   .dc-head>.dc-actions{width:100%;justify-content:space-between}
   .dc-panel article{padding:11px}.dc-panel .dc-btn{font-size:12px}
 }
+
+.dc-connection{background:white;padding:20px;border-left:4px solid #bc6724}
+#creator .dc-connection p{margin:10px 0}
+.dc-preview .sf-sheet .sf-instructions{font-size:clamp(11px,1.8cqw,14px)}

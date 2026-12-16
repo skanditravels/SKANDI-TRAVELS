@@ -264,7 +264,7 @@ function definitionView(data) {
       expectedTemplateVersion:d.template_version,expectedUpdatedAt:d.updated_at});
   };
 }
-function answer(field,writable) {
+function answer(field,writable,cell) {
   const value=field.value;
   if (!writable || field.locked || field.audience!=="staff") {
     return pair(field.label+(field.required?" *":"")+" · "+(field.locked?"Source":words(field.audience)),
@@ -276,6 +276,8 @@ function answer(field,writable) {
     const options=field.type==="choice"?field.options:[true,false];
     control='<select'+attr+'>'+option("","Choose an answer")+options.map(v=>option(String(v),
       v===true?"Yes":v===false?"No":v,value==null?null:String(value))).join("")+'</select>';
+  } else if (field.type==="string" && cell && cell.box!=="long") {
+    control='<input'+attr+' type="text" maxlength="'+esc(field.maxLength)+'" value="'+esc(value)+'">';
   } else if (field.type==="string") {
     control='<textarea'+attr+' maxlength="'+esc(field.maxLength)+'">'+esc(value)+'</textarea>';
   } else {
@@ -311,14 +313,26 @@ function instanceView(data) {
     (data.missingMappings.length?note("Missing source values · "+data.missingMappings.join(", "),true):"")+
     (!data.fields.length?note("This record has no editable form. New fields apply only to new documents."):"")+
     (data.fields.some(f=>f.audience==="customer") && d.status==="DRAFT"?note("The booking customer must submit this draft before staff review."):"")+
-    (data.layout?.sections||[]).map((s,i)=>'<section><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div style="white-space:pre-wrap">'+esc(s.body)+'</div></section>').join("")+
-    '<form id="answers">'+data.fields.map((f,i)=>{
-      const group=data.layout?.grid?.[f.key]?.group;
-      return (group&&group!==data.layout?.grid?.[data.fields[i-1]?.key]?.group?'<h3>'+esc(group)+'</h3>':'')+answer(f,writable);
-    }).join("")+
+    '<form id="answers"><div id="documentFields" class="stack"></div>'+
     '<div class="buttons">'+(data.canDownload?'<button type="button" id="staffPdf">Download staff PDF</button>':"")+controls+'</div><div id="reasonPanel" hidden class="stack"><label>Reason for the change<textarea id="actionReason" maxlength="400"></textarea></label>'+
     '<div class="buttons"><button type="button" class="danger" id="confirmAction"></button><button type="button" id="back">Go back</button></div></div></form>'+
     log(data.history);
+  const fields=$("documentFields");
+  if(window.SkandiForm?.applies(data.layout)){
+    window.SkandiForm.mount(fields,{layout:data.layout,fields:data.fields,sections:data.layout.sections,
+      number:d.document_number,version:data.template,title:data.name,mode:"Staff copy",
+      answer:(field,cell)=>{
+        const wrap=document.createElement("div");
+        wrap.innerHTML=answer(field,writable,cell);
+        return wrap.firstElementChild;
+      }});
+  }else{
+    fields.innerHTML=(data.layout?.sections||[]).map((s,i)=>'<section><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div style="white-space:pre-wrap">'+esc(s.body)+'</div></section>').join("")+
+      data.fields.map((f,i)=>{
+        const group=data.layout?.grid?.[f.key]?.group;
+        return (group&&group!==data.layout?.grid?.[data.fields[i-1]?.key]?.group?'<h3>'+esc(group)+'</h3>':'')+answer(f,writable);
+      }).join("");
+  }
   const stamp={documentId:d.id,expectedVersion:d.version,expectedUpdatedAt:d.updated_at};
   if ($("staffPdf")) $("staffPdf").onclick=()=>request("PDF",stamp);
   $("answers").onsubmit=e=>e.preventDefault();

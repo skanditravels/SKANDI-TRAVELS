@@ -82,6 +82,18 @@ function customerInstance(doc, definition, policy) {
     [issued ? "issued_payload" : "live_payload"]: { fields: exposed } };
 }
 
+// Only the geometry for visible answers may cross the member boundary. In
+// particular, never forward the author ID or hidden group labels.
+function memberLayout(layout,visible){
+  if(!layout?.creator||layout.kind!=="FORM")return {};
+  const grid={};
+  for(const key of visible.keys()){
+    const cell=layout.grid?.[key];
+    if(cell)grid[key]={group:cell.group,width:cell.width,box:cell.box};
+  }
+  const {completedBy,instructions,returnTo,confidential}=layout.header||{};
+  return {layout:{kind:layout.kind,booking:true,header:{completedBy,instructions,returnTo,confidential},grid}};
+}
 export async function getDocumentFillerPayloadCore(input = {}) {
   const { doc, definition } = await ownedCustomerDocument(input);
   const policy = await fieldPolicy(definition);
@@ -93,7 +105,7 @@ export async function getDocumentFillerPayloadCore(input = {}) {
   return {
     ok: true, instance: customerInstance(doc, definition, policy),
     definition: { code: definition.code, name: definition.name, category: definition.category,
-      ...(definition.field_schema?.layout?.creator ? {instructions:definition.field_schema.layout.sections} : {}),
+      ...(definition.field_schema?.layout?.creator ? {instructions:definition.field_schema.layout.sections,...memberLayout(definition.field_schema.layout,policy.visible)} : {}),
       template_version: definition.template_version, field_schema: schema },
     fieldMappings: [...policy.locked].filter(name => policy.visible.has(name))
       .map(field_name => ({ field_name, required: policy.required.has(field_name) })),

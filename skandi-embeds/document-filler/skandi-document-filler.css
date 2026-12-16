@@ -28,3 +28,8 @@ textarea{resize:vertical;min-height:100px}
 #signing .consent{display:flex;align-items:flex-start;gap:10px;font-weight:500;line-height:1.55}
 #signing input[type=checkbox]{flex:none;width:20px;height:20px;min-height:0;margin:1px 0;accent-color:#064e91}
 @media print{#signing{display:none}}
+
+.booking-form:has(.has-sheet){max-width:990px;padding-inline:clamp(12px,4%,42px)}
+.booking-form:has(.has-sheet) #formTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.booking-form:has(.has-sheet) #formNumber{margin:2px 0 10px}
+.booking-form:has(.has-sheet) #formMessage{margin:10px 0 18px;padding:10px 14px}

@@ -1,5 +1,9 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-16 · Staff forms
+
+The drawer uses the shared form sheet for creator forms, reports and agreements. It reads the pinned layout, including group names and answer sizes, and preserves locking and the existing action messages. The drawer expands for a form and the grid stacks on small screens. Signed and issued copies have no editable PDF controls.
+
 ## INFO / LOG · 2026-12-16 · Document Creator templates
 
 New instances of a published creator template include its version, layout and instructions. Use Document Creator to change these layouts. The existing field editor remains available for other editable definitions. Managers can populate locked values from a saved booking. Station staff keep their existing document access. Publishing a template does not create an instance or issue a document.

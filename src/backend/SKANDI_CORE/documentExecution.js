@@ -50,7 +50,7 @@ export function signatureOffer(doc,visible) {
   if (!answers.length || answers.length!==visible.size || answers.some(a=>!visible.has(a.key))) return null;
   return {consent,digest:digest({id:doc.id,number:doc.document_number,version:doc.version,
     title:doc.live_payload.definitionName,formVersion:doc.live_payload.form.version,
-    instructions:doc.live_payload.form.schema.layout?.sections,answers,consent})};
+    instructions:doc.live_payload.form.schema.layout?.sections,header:doc.live_payload.form.schema.layout?.header,answers,consent})};
 }
 
 async function record(table,body) {

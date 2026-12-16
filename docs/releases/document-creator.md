@@ -1,6 +1,6 @@
 # Document Creator in Policy Control
 
-Open Policy Control at /riaintra/success-factors/policy-control. The existing policy register is available from the top of the workspace. The new start page shows the destinations permitted for the current staff session.
+Open **Success Factors → Document Creator** or search for Policy Control. The existing route is /riaintra/success-factors/policy-control. The existing policy register is available from the top of the workspace. The new start page shows the destinations permitted for the current staff session.
 
 | Start with | Published destination | What happens next |
 | --- | --- | --- |
@@ -22,10 +22,23 @@ Publishing a template sends no email and creates no booking, invoice entry, paym
 5. Publish the template or send a PDF for DocuNet review. For the latter, confirm publication separately. Check the returned version and destination. If the request times out or remains in processing, check the destination and refresh the saved record before trying again.
 6. Choose **New revision** to update an existing publication. Existing working copies keep their original schema, terms and version. Choose **Use as template** to start a separate draft with a new code.
 
+## Forms for completion
+
+Use Details to specify who completes the form, where it should be returned, instructions and any confidentiality marking. These appear on both copies. Do not place personal information or staff notes in reusable headings. The return destination is a printed instruction. Access and publication continue to follow the selected document type.
+
+The web views and A4 PDFs use numbered sections, a three-part information panel and grouped fields. Blank forms and layout previews have fillable PDF fields. Signing areas are for manual completion. Edits in a downloaded PDF remain local to that file. Booking members submit assigned forms through Travel documents. Issued records are read-only.
+
+## Visibility and release order
+
+1. A successful website build on a pull request or on main does not establish that the Wix controllers were published. Check the Wix publishing step separately.
+2. After staff authorization, Document Creator opens even if the document list is unavailable. A missing creator response leaves the policy register accessible. Retry after checking the controller and backend version. On older Wix versions, saving new heading and answer-space details is blocked to prevent data loss.
+3. For a Wix site current through #274, synchronize the eight runtime files from #275 and the revised staffAuth.js using the combined package. For a site already running #275, synchronize just staffAuth.js, documentCreator.js, documentExecution.js, documentFiller.js and documentPdf.js in src/backend/SKANDI_CORE. Keep the existing receivers. The builder compiles Success Factors, Policy Control, Staff Document Control and Document Filler.
+4. In an isolated site, use an authorized session to open Document Creator. Check a policy-only user and a denied session independently. Create a form with a private field group, switch to the member copy, and check the PDF and the member view before publication.
+
 ## Integration and isolated verification
 
 - Policy authoring permission is required. DocuNet publications also require DocuNet Administration. Operational templates require document management permission. No grant is added by this release.
 - Private authoring rows use inactive document_templates records scoped to the staff ID and SKANDI_CREATOR_V1. Their source is separate from the active DocuNet revisions and document_definitions. Source saves and publication check the stored revision before accepting changes.
 - The approved forms service validates field grants, unique labels, data types and choices. Existing system mappings cannot be replaced. The member view checks booking ownership and exposes only permitted fields. Template copies containing booking facts require a manager because booking carts have no station restriction.
-- With the prior document system installed, apply the seven changed backend modules and the Policy Control page controller from the matching runtime package. Keep the three existing receivers and component IDs. The website builder compiles Policy Control, Document Control and Document Filler from their active sources. No schema migration is included.
+- No schema migration, new receiver or permission change is included.
 - Run the inventory, Node test suite and website builder. In an isolated environment, check a private draft from two sessions, a stale save, a changed definition, a failed upload, a new DocuNet revision, an assigned member form and an issued copy. Verify that another member cannot open the copy. A successful build alone does not verify Wix, provider validation or delivery.

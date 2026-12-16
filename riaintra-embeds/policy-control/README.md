@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Finding Document Creator and reviewing forms
+
+The existing authorized policies application now displays **Document Creator** in Success Factors. Its route and component remain unchanged. The landing page opens before the creator list request finishes. A failed controller response offers a retry and a way into the policy register. A failed draft or category read displays a warning independently. Check the Wix controller and backend version if the server cannot store form headings.
+
+The authoring preview uses the same form presentation as the member and staff views. Choose the completed-by label, instructions, return destination and confidentiality marking in Details. Fields support single-line, multiline and manual signature spaces. Preview PDF respects the selected staff or member copy. See [deployment notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Document Creator
 
 Policy Control opens the authoring workspace after the existing staff bootstrap. **Policy register** returns to policy imports, drafts, reviews, PDFs and internal or external publication. This replaces the earlier policy-only landing screen. The controller, route, component and receiver stay in place.
