@@ -1,3 +1,4 @@
+import { preferredDocumentLanguage } from "public/documentLanguage";
 // /src/pages/Legal.nvnld.js
 // SKANDI Legal — B-011.1 canonical public bridge.
 // Route: /about/legal
@@ -61,7 +62,7 @@ async function load(force = false) {
   if (loadPromise && !force) return loadPromise;
 
   loadPromise = (async () => {
-    const result = await getPublicLegalHub({});
+    const result = await getPublicLegalHub({language:preferredDocumentLanguage()});
     if (!result || result.ok === false) {
       throw new Error(result?.message || "LEGAL_HUB_LOAD_FAILED");
     }

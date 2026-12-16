@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — OUR NETWORK + DESTINATIONS MERGED DISCOVERY
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+The Explore controller passes the saved site language to new booking carts for document selection. See [release notes](../../docs/releases/document-creator.md).
+
 ## 2026-11-30 Travel planning update
 
 The full-viewport map exposes the published directory as List. Map filters and place labels use full country names for country codes. Existing shared pin IDs remain stable. Published destination search results open their scoped Explore guides, and map pins still open their place panels.

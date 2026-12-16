@@ -1,5 +1,9 @@
 # Car Rental
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Cart creation carries the same site language as the booking host so a published confirmation can match the customer preference. See [release notes](../../docs/releases/document-creator.md).
+
 > Current document: `skandi-embeds/car-rental/README.md`. Original reference: `HTML_REF/skandi/Car Rental.md`.
 
 

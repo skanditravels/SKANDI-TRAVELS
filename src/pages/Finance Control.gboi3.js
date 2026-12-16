@@ -6,7 +6,7 @@ import wixLocationFrontend from "wix-location-frontend";
 import { authentication } from "wix-members-frontend";
 import { SITE_MAP, isSafeInternalRoute } from "public/siteMap";
 import {
-  getFinanceControlBootstrap,
+  getFinanceControlBootstrap, getFinanceInvoicePreview,
   saveFinanceExpenseReport,
   saveFinanceInvoice,
   saveFinanceRecord,
@@ -75,6 +75,10 @@ $w.onReady(() => {
           return;
         }
 
+        case "FINANCE_INVOICE_PREVIEW": {
+          send(embed,"FINANCE_INVOICE_FILE",await getFinanceInvoicePreview({id:payload.id,updatedAt:payload.updatedAt}));
+          return;
+        }
         case "FINANCE_SAVE_INVOICE": {
           const result = await saveFinanceInvoice(payload);
           send(embed, invoiceResultType(payload), result, result?.message || "Invoice saved.");

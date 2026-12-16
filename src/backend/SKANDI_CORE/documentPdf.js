@@ -1,3 +1,4 @@
+import { travelsMark } from "backend/SKANDI_CORE/documentArtwork";
 // PDFKit and html-to-text are existing site dependencies. No external rendering service receives answers.
 import PDFDocument from "pdfkit";
 import { renderRichSection } from "backend/SKANDI_CORE/documentRich";
@@ -13,7 +14,7 @@ const prefix="supabase://"+bucket+"/policies/";
 const sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 const safeId=value=>String(value || "").toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,120);
 function printable(value) {
-  const text=String(value??"").normalize("NFC").replace(/\r\n?/g,"\n").replace(/\t/g,"    ");
+  const text=String(value??"").normalize("NFC").replace(/\u02bc/g,"’").replace(/\r\n?/g,"\n").replace(/\t/g,"    ");
   // Built-in Helvetica uses WinAnsi. Refuse to issue text with silently substituted characters.
   if (/[^\n\x20-\x7e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/u.test(text)) {
     throw new Error("DOCUMENT_PDF_FONT_UNSUPPORTED");
@@ -109,7 +110,7 @@ function sectionNumbers(sections){
   });
 }
 function letterheadGeometry(doc,head,kind){
-  const w=doc.page.width-96,half=w/2;
+  const w=doc.page.width-108,half=w/2;
   const left=printable(head.recipient||(kind==="AGREEMENT"?"Agreement parties":"Controlled distribution"));
   const contact=printable(head.contact||head.owner||letterheadBrands[head.brand][0]);
   doc.font("Helvetica").fontSize(9);
@@ -133,17 +134,26 @@ function letterheadGeometry(doc,head,kind){
   if(height>270)throw new Error("DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG");
   return {w,half,left,rows,height};
 }
-function drawLetterhead(doc,head,asset,member,geo,index,count,classification){
-  const navy="#022e64",muted="#516a86",left=48,w=geo.w,y=doc.page.height-89;
+function drawLetterhead(doc,head,asset,member,geo,index,count,classification,first){
+  const navy="#022e64",muted="#516a86",left=54,w=geo.w,y=doc.page.height-89;
   const font=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
-  doc.rect(0,0,doc.page.width,39).fill(navy);
-  font(8,true).fillColor("#ffffff").text(asset.label.toUpperCase()+"  |  "+printable(classification).toUpperCase(),left,16,{width:w,height:12,ellipsis:true});
-  drawLogo(doc,asset,left,49,176,45);
-  const contact=printable(head.contact||head.owner||asset.label);
-  font(9).fillColor(navy).text(contact,left+190,51,{width:w-190,align:"right",lineGap:1});
-  doc.rect(left,125,w,1).fill(navy);
-  if(index===0){
-    const top=136;
+  const c=captions[head.language]||captions.en;
+  const page=c[0]+" "+(index+1)+" / "+count;
+  doc.rect(0,0,doc.page.width,first?26:17).fill(navy);
+  const tag=[asset.label,head.confidential?c[4]:"",classification,head.language].filter(Boolean).join("   /   ");
+  if(first){
+    font(8,true).fillColor("#ffffff").text(printable(tag).toUpperCase(),left,10,{width:w,height:12,ellipsis:true});
+    drawLogo(doc,asset,left,37,154,40);
+    if(head.brand!=="group")font(6.7,true).fillColor(navy).text("A SKANDI GROUP MEMBER",left,85,{width:168});
+    const contact=printable(head.contact||head.issuer||head.owner||asset.label);
+    font(9).fillColor(navy).text(contact,left+190,35,{width:w-190,align:"right",lineGap:1});
+  }else{
+    font(8,true).fillColor(navy).text(printable(head.issuer||asset.label),left,35,{width:w*.44,height:31,ellipsis:true});
+    font(8.5).fillColor(muted).text(printable(head.title)+"  /  "+head.language.toUpperCase(),left+w*.45,35,{width:w*.55,height:31,align:"right",ellipsis:true});
+  }
+  doc.rect(left,first?106:71,w,.65).fill("#b1c1cf");
+  if(first&&head.routing){
+    const top=118;
     doc.rect(left,top,w,geo.height).fill("#f4f7fa");
     doc.lineWidth(.55).rect(left,top,w,geo.height).stroke("#c9d4e2");
     doc.rect(left,top,3,geo.height).fill(navy);
@@ -155,12 +165,12 @@ function drawLetterhead(doc,head,asset,member,geo,index,count,classification){
     let ry=top+26;
     for(const row of geo.rows){
       font(7.4,true).fillColor(muted).text(row.k,rx,ry,{width:91,lineGap:1});
-      const value=row.k==="VERSION / PAGE"?(head.version?"v"+head.version+" · ":"")+"Page 1 of "+count:row.v;
+      const value=row.k==="VERSION / PAGE"?(head.version?"v"+head.version+" · ":"")+page:row.v;
       font(8,true).fillColor(navy).text(value,rx+92,ry,{width:geo.half-116,align:"right",lineGap:1});
       ry+=row.height;
     }
   }
-  doc.rect(left,y,w,1).fill(navy);
+  doc.rect(left,y,w,.65).fill("#b1c1cf");
   const footer=printable(head.footerText||(head.footerStyle==="minimal"?"":asset.label+(head.owner?" · "+head.owner:"")));
   const fw=member?w-128:w;
   font(7.6).fillColor(muted).text(footer,left,y+8,{width:fw,lineGap:1});
@@ -168,109 +178,115 @@ function drawLetterhead(doc,head,asset,member,geo,index,count,classification){
     font(7,true).fillColor(muted).text(head.brand==="group"?"GROUP IDENTIFICATION":"MEMBER OF",left+w-118,y+8,{width:118,align:"center"});
     drawLogo(doc,member,left+w-118,y+20,118,26);
   }
-  font(8).fillColor(navy).text(printable(head.number),left,doc.page.height-25,{width:w-100,ellipsis:true,height:12});
-  font(8,true).fillColor(navy).text("Page "+(index+1)+" of "+count,left,doc.page.height-25,{width:w,align:"right",lineBreak:false});
+  font(8).fillColor(navy).text(printable([head.number,head.version&&"v"+head.version].filter(Boolean).join("  /  ")),left,doc.page.height-25,{width:w-100,ellipsis:true,height:12});
+  font(8,true).fillColor(navy).text(page,left,doc.page.height-25,{width:w,align:"right",lineBreak:false});
 }
 function renderManualBody(doc,title,layout,startY){
-  const left=48,w=doc.page.width-96,navy="#022e64",ink="#27384c";
+  const left=54,w=doc.page.width-108,navy="#022e64",ink="#27384c";
   const sections=sectionNumbers(layout.sections||[]);
-  doc.font("Helvetica-Bold").fontSize(23).fillColor(navy).text(title,left,startY,{width:w,lineGap:2}).moveDown(.65);
-  if(layout.summary)doc.font("Helvetica").fontSize(11).fillColor(ink).text(printable(layout.summary),left,doc.y,{width:w,lineGap:3,paragraphGap:4}).moveDown(.6);
+  doc.font("Helvetica-Bold").fontSize(18).fillColor(navy).text(title,left,startY,{width:w,lineGap:2}).moveDown(.65);
+  if(layout.summary)doc.font("Helvetica").fontSize(11).fillColor(ink).text(printable(layout.summary),left,doc.y,{width:w,lineGap:1.5,paragraphGap:6}).moveDown(.6);
   const toc=[];
-  if(layout.toc&&sections.length){
-    doc.font("Helvetica-Bold").fontSize(15).fillColor(navy).text("Table of Contents",left,doc.y,{width:w}).moveDown(.5);
-    for(const item of sections){
+  if(layout.toc&&sections.some(s=>s.format!=="paragraph")){
+    doc.font("Helvetica-Bold").fontSize(15).fillColor(navy).text(({sv:"Innehåll",no:"Innhold",da:"Indhold",fi:"Sisällys"})[layout.language]||"Table of Contents",left,doc.y,{width:w}).moveDown(.5);
+    for(const [idx,item] of sections.entries()){
+      if(item.format==="paragraph")continue;
       const indent=Math.min(item.depth*9,75),label=printable(item.number+"  "+item.title);
       doc.font("Helvetica").fontSize(10);
       const h=Math.max(15,doc.heightOfString(label,{width:w-indent-50,lineGap:2})+6);
       if(doc.y+h>doc.page.height-doc.page.margins.bottom)doc.addPage();
-      toc.push({page:doc.bufferedPageRange().count-1,y:doc.y,indent,label,h});
+      toc.push({idx,page:doc.bufferedPageRange().count-1,y:doc.y,indent,label,h});
       doc.y+=h;
     }
     doc.addPage();
   }
   if(layout.introductionHtml)renderRichSection(doc,layout.introductionHtml,left,w,printable);
-  else if(layout.introduction)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(layout.introduction),left,doc.y,{width:w,lineGap:3,paragraphGap:4}).moveDown(.7);
+  else if(layout.introduction)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(layout.introduction),left,doc.y,{width:w,lineGap:1.5,paragraphGap:6}).moveDown(.7);
   const pageNumbers=[];
   for(const [i,item] of sections.entries()){
-    const size=Math.max(10,15-item.depth),label=printable(item.number+". "+item.title);
+    const size=Math.max(10,15-item.depth),label=sectionHeading(item,item.number,layout);
+    if(item.format==="break"&&i)doc.addPage();
     doc.font("Helvetica-Bold").fontSize(size);
     if(doc.y+doc.heightOfString(label,{width:w,lineGap:2})+36>doc.page.height-doc.page.margins.bottom)doc.addPage();
     pageNumbers.push(doc.bufferedPageRange().count);
-    doc.addNamedDestination("section-"+i,"XYZ",left,doc.y,null);
-    doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:2}).moveDown(.3);
+    doc.addNamedDestination((layout.language||"en")+"-section-"+i,"XYZ",left,doc.y,null);
+    if(label)doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:2}).moveDown(.3);
     if(item.bodyHtml)renderRichSection(doc,item.bodyHtml,left,w,printable);
-    else if(item.body)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(item.body),left,doc.y,{width:w,lineGap:3,paragraphGap:4});
+    else if(item.body)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(item.body),left,doc.y,{width:w,lineGap:1.5,paragraphGap:6});
     doc.moveDown(.7);
   }
   for(const [i,row] of toc.entries()){
     doc.switchToPage(row.page);
     doc.font("Helvetica").fontSize(10).fillColor(navy).text(row.label,left+row.indent,row.y,{width:w-row.indent-50,lineGap:2});
-    doc.font("Helvetica-Bold").fontSize(10).text(String(pageNumbers[i]),left+w-42,row.y,{width:42,align:"right",lineBreak:false});
-    doc.goTo(left+row.indent,row.y,w-row.indent,row.h,"section-"+i);
+    doc.font("Helvetica-Bold").fontSize(10).text(String(pageNumbers[row.idx]),left+w-42,row.y,{width:42,align:"right",lineBreak:false});
+    doc.goTo(left+row.indent,row.y,w-row.indent,row.h,(layout.language||"en")+"-section-"+row.idx);
   }
 }
-export async function renderDocumentPdf({title,number,version,date,classification,sections=[],layout,metadata=[]}) {
-  if (!title || !number || (!sections.length && !layout?.sections?.length && !layout?.introduction && !layout?.introductionHtml) || JSON.stringify([layout,sections]).length>500000) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
-  const cleanTitle=printable(title);
-  const heading=printable(classification);
-  const meta=printable([number,version && "Version "+version,date && String(date).slice(0,10)].filter(Boolean).join("   /   "));
-  const blocks=sections.map(s=>({key:s.key,label:printable(s.label),text:printable(s.text),entry:s.entry}));
-  const branded=!!layout || metadata.length>0;
-  const formSheet=["AGREEMENT","FORM","REPORT","BLANK"].includes(layout?.kind);
-  const letter=layout?.letterhead;
-  const asset=letter?await approvedLogo(letter.brand):null;
-  const member=letter?.footerStyle==="group"?(letter.brand==="group"?asset:await approvedLogo("group")):null;
-  const head=letter?{...letter,number,version,date:String(date||"").slice(0,10)}:null;
-  const doc=new PDFDocument({size:"A4",bufferPages:true,autoFirstPage:false,
-    margins:{left:48,right:48,top:letter?140:84,bottom:letter?110:68},info:{Title:cleanTitle,Author:asset?.label||"SKANDI Travels"}});
-  const chunks=[];
+const captions={
+  en:["Page","Completed by","Return to","Required fields","Confidential","Yes","No","Version","Document ID","Effective date","Applies to","Form","Agreement","Incident report","Printable form","Details","Internal staff","External readers"],
+  sv:["Sida","Fylls i av","Skickas till","Obligatoriska fält","Konfidentiellt","Ja","Nej","Version","Dokument-ID","Gäller från","Gäller för","Blankett","Avtal","Incidentrapport","Blankett","Uppgifter","Personal","Externa läsare"],
+  no:["Side","Fylles ut av","Sendes til","Obligatoriske felt","Konfidensielt","Ja","Nei","Versjon","Dokument-ID","Gyldig fra","Gjelder for","Skjema","Avtale","Hendelsesrapport","Skjema","Opplysninger","Ansatte","Eksterne lesere"],
+  da:["Side","Udfyldes af","Sendes til","Obligatoriske felter","Fortroligt","Ja","Nej","Version","Dokument-ID","Gældende fra","Gælder for","Formular","Aftale","Hændelsesrapport","Formular","Oplysninger","Medarbejdere","Eksterne læsere"],
+  fi:["Sivu","Täyttäjä","Palautus","Pakolliset kentät","Luottamuksellinen","Kyllä","Ei","Versio","Asiakirjan tunnus","Voimassa alkaen","Kohderyhmä","Lomake","Sopimus","Poikkeamaraportti","Lomake","Tiedot","Henkilöstö","Ulkoiset lukijat"]
+};
+async function pdfLogo(brand){
+  try{return await approvedLogo(brand);}
+  catch(error){
+    // The approved Travels textmark is also packaged for offline operation.
+    // Never substitute the identity of a different branch.
+    if(brand!=="travels")throw error;
+    return {label:letterheadBrands.travels[0],png:Buffer.from(travelsMark,"base64")};
+  }
+}
+function sectionHeading(s,n,layout){
+  if(s.format==="paragraph")return "";
+  return (s.format==="heading"||layout.style==="letter"?"":n+". ")+printable(s.title);
+}
+export async function renderDocumentPdf(input){
+  const {title,number,version}=input,parts=[input,...(input.editions||[])];
+  if(parts.length>5||parts.some(({title,number,sections=[],layout})=>!title||!number||
+    (!sections.length&&!layout?.sections?.length&&!layout?.introduction&&!layout?.introductionHtml)||
+    JSON.stringify([layout,sections]).length>500000))throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
+  const base=input.layout?.letterhead||{},brand=base.brand||"travels";
+  const asset=await pdfLogo(brand);
+  const member=base.footerStyle==="group"?(brand==="group"?asset:await pdfLogo("group")):null;
+  const doc=new PDFDocument({size:base.region==="US"?"LETTER":"A4",bufferPages:true,autoFirstPage:false,
+    margins:{left:54,right:54,top:90,bottom:102},info:{Title:printable(title),Author:printable(base.issuer||asset.label)}});
+  const chunks=[],pages=[];
   const finished=new Promise((resolve,reject)=>{
     doc.on("data",chunk=>chunks.push(chunk));
     doc.on("end",()=>resolve(Buffer.concat(chunks)));
     doc.on("error",reject);
   });
-  doc.addPage();
-  const geometry=head?letterheadGeometry(doc,head,layout.kind):null;
-  const startY=geometry?136+geometry.height+18:undefined;
-  if(letter&&!formSheet){
-    renderManualBody(doc,cleanTitle,layout,startY);
-  } else if (formSheet) {
-    renderFormBody(doc,cleanTitle,meta,layout,blocks,startY);
-  } else if (branded) {
-    renderBrandedBody(doc,cleanTitle,metadata,meta,layout,blocks);
-  } else {
-    doc.fillColor("#1D2244").font("Helvetica-Bold").fontSize(23).text(cleanTitle,{lineGap:2});
-    doc.moveDown(0.45).font("Helvetica").fontSize(10).fillColor("#355c78").text(meta).moveDown(1);
-    for (const block of blocks) {
-      if (doc.y>doc.page.height-140) doc.addPage();
-      if (block.label) doc.font("Helvetica-Bold").fontSize(12).fillColor("#124d61").text(block.label,{lineGap:2}).moveDown(0.25);
-      if (block.text) doc.font("Helvetica").fontSize(11).fillColor("#222e42").text(block.text,{lineGap:3,paragraphGap:4});
-      doc.moveDown(0.8);
-    }
+  for(const part of parts){
+    const {title,date,classification,sections=[],layout={},metadata=[]}=part;
+    const language=layout.language||"en",c=captions[language]||captions.en;
+    const meta=printable([number,version&&c[7]+" "+version,date&&String(date).slice(0,10)].filter(Boolean).join("   /   "));
+    const blocks=sections.map(s=>({key:s.key,label:printable(s.label),text:printable(s.boolean===true?c[5]:s.boolean===false?c[6]:s.text),entry:s.entry}));
+    const form=layout.style?layout.style==="form":["AGREEMENT","FORM","REPORT","BLANK"].includes(layout.kind);
+    const manual=["POLICY","MANUAL","HANDBOOK","SOP"].includes(layout.kind);
+    const head={...base,number,version,brand,date:String(date||"").slice(0,10),language,title,
+      footerText:[base.issuer,base.region!=="INT"&&base.region,base.office,base.registration&&"Org.nr "+base.registration,
+        base.registeredContact,base.footerText].filter(Boolean).join("  ·  "),
+      routing:manual||layout.kind==="AGREEMENT"||layout.style==="record"||!!base.recipient||!!base.reference};
+    doc.addPage();
+    const geometry=letterheadGeometry(doc,head,layout.kind);
+    const startY=head.routing?140+geometry.height:124;
+    if(form)renderFormBody(doc,printable(title),meta,layout,blocks,startY,c);
+    else if(manual)renderManualBody(doc,printable(title),layout,startY);
+    else renderBrandedBody(doc,printable(title),metadata,meta,layout,blocks,startY,c);
+    const count=doc.bufferedPageRange().count;
+    if(!count||count>200)throw new Error("DOCUMENT_PDF_TOO_LARGE");
+    const start=pages.length;
+    while(pages.length<count)pages.push({head,geometry,first:pages.length===start,heading:printable(classification)});
+    doc.switchToPage(count-1);
   }
-  const {count}=doc.bufferedPageRange();
-  if (!count || count>200) throw new Error("DOCUMENT_PDF_TOO_LARGE");
-  for (let i=0;i<count;i++) {
+  const count=pages.length;
+  for(let i=0;i<count;i++){
     doc.switchToPage(i);
-    const page=doc.page, w=page.width-96, y=page.height-51;
-    page.margins.bottom=0;
-    if(head){drawLetterhead(doc,head,asset,member,geometry,i,count,heading);continue;}
-    if(branded) {
-      doc.rect(0,0,page.width,39).fill("#022e64");
-      doc.font("Helvetica-Bold").fontSize(8).fillColor("#ffffff")
-        .text("SKANDI TRAVELS  |  "+heading.toUpperCase(),48,16,{width:w,ellipsis:true,height:12});
-      doc.font("Helvetica").fontSize(8).fillColor("#516a86");
-      doc.text(printable(number),48,y+12,{width:w-90,height:13,ellipsis:true});
-      doc.text("Page "+(i+1)+" / "+count,48,y+12,{width:w,align:"right",lineBreak:false});
-      continue;
-    }
-    doc.rect(48,60,w,1.5).fill("#157981");
-    doc.font("Helvetica-Bold").fontSize(13).fillColor("#1D2244").text("SKANDI Travels",48,34,{lineBreak:false});
-    doc.font("Helvetica").fontSize(9).fillColor("#355c78").text(heading,48,37,{width:w,align:"right",lineBreak:false});
-    doc.rect(48,y,w,0.6).fill("#a7bdc9");
-    doc.fillColor("#355c78").fontSize(9).text(printable(number),48,y+12,{width:w-90,ellipsis:true,height:14});
-    doc.text((i+1)+" / "+count,48,y+12,{width:w,align:"right",lineBreak:false});
+    doc.page.margins.bottom=0;
+    const {head,geometry,first,heading}=pages[i];
+    drawLetterhead(doc,head,asset,member,geometry,i,count,heading,first);
   }
   doc.end();
   const bytes=await finished;
@@ -283,8 +299,21 @@ export async function renderDocumentPdf({title,number,version,date,classificatio
 // One sheet for paper completion, member and staff answers, and frozen copies.
 // Only blank authoring fields can create widgets. Never put editable controls
 // or document actions in an issued record.
-function renderFormBody(doc,title,meta,layout,blocks,startY){
-  const navy="#022e64",ink="#111820",pale="#edf2f8",line="#34445a",left=34;
+function canFill(b){return !!b.entry&&!b.entry.source&&!b.text&&b.box!=="signature";}
+function writeWidget(doc,layout,cell,x,top,bottom,c){
+  const {type,required,options,maxLength}=cell.entry;
+  doc.font("Helvetica").fontSize(10);
+  const opts={TU:new String(cell.label),required:!!required};
+  const args=[(layout.language||"en")+"_"+cell.key,x+5,top,cell.width-10,bottom-top-3];
+  if(type==="choice"||type==="boolean"){
+    doc.formCombo(...args,{...opts,select:["",...(type==="boolean"?[c[5],c[6]]:options.map(printable))]});
+  }else{
+    doc.formText(...args,{...opts,multiline:cell.box==="long",
+      ...(type==="string"&&Number.isSafeInteger(maxLength)?{MaxLen:maxLength}:{})});
+  }
+}
+function renderFormBody(doc,title,meta,layout,blocks,startY,c){
+  const navy="#022e64",ink="#111820",pale="#edf2f8",line="#34445a",left=54;
   const w=doc.page.width-2*left,rail=37,inside=w-rail;
   const font=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
   const measure=(value,width,size,bold=false)=>font(size,bold).heightOfString(value,{width,lineGap:1});
@@ -296,19 +325,19 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
     doc.lineWidth(.58).rect(x,y,width,height).stroke(line);
   };
   const header=layout.header||{};
-  const who=printable(header.completedBy||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff"));
-  const where=printable(header.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control"));
+  const defaults=({sv:["Resenär","Mottagare","Personal","Resedokument","Utfärdande avdelning"],da:["Rejsende","Modtager","Personale","Rejsedokumenter","Udstedende afdeling"],no:["Reisende","Mottaker","Ansatte","Reisedokumenter","Utstedende avdeling"],fi:["Matkustaja","Vastaanottaja","Henkilöstö","Matkustusasiakirjat","Myöntävä osasto"]})[layout.language];
+  const who=printable(header.completedBy||defaults?.[layout.booking?0:layout.kind==="BLANK"?1:2]||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff"));
+  const where=printable(header.returnTo||defaults?.[layout.booking?3:layout.kind==="BLANK"?4:5]||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control"));
   const instructions=printable(header.instructions);
-  const family={BLANK:"Printable form",AGREEMENT:"Agreement",FORM:"Form",REPORT:"Incident report"}[layout.kind];
+  const family=c[({BLANK:14,AGREEMENT:12,FORM:11,REPORT:13})[layout.kind]||11];
   const required=blocks.some(item=>item.label.endsWith(" *"));
-  const widget=b=>b.entry && !b.entry.source && b.box!=="signature";
-  const fillable=blocks.some(item=>widget({...item,box:layout.grid?.[item.key]?.box}));
-  if(fillable)font(10).initForm();
+  const fillable=blocks.some(item=>canFill({...item,box:layout.grid?.[item.key]?.box}));
+  if(fillable&&!doc._root.data.AcroForm)font(10).initForm();
   let y=startY??54;
   const mastHeight=Math.max(34,measure(meta,w*.54-10,9,true)+17);
   if(startY===undefined){
   doc.rect(left,y,w,mastHeight).fill("#e0ecfc");
-  write(family.toUpperCase()+(header.confidential?"   /   CONFIDENTIAL":""),left+9,y+12,w*.44,8,true,navy);
+  write(family.toUpperCase()+(header.confidential?"   /   "+c[4].toUpperCase():""),left+9,y+12,w*.44,8,true,navy);
   font(9,true).fillColor(navy).text(meta,left+w*.46,y+11,{width:w*.54-10,align:"right",lineGap:1});
   y+=mastHeight+9;
   }
@@ -321,13 +350,13 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
     if(y+h>doc.page.height-doc.page.margins.bottom)throw new Error("DOCUMENT_LETTERHEAD_FORM_HEADING_TOO_LONG");
   }
   box(left,y,first,h,"#ffffff");box(left+first,y,middle,h,"#ffffff");box(left+first+middle,y,last,h,"#ffffff");
-  write("COMPLETED BY",left+8,y+10,first-16,7.3,true,navy);
+  write(c[1].toUpperCase(),left+8,y+10,first-16,7.3,true,navy);
   write(who,left+8,y+24,first-16,9);
   const tx=left+first+9;
   write(title,tx,y+9,middle-19,17,true);
   if(instructions)write(instructions,tx,y+14+titleH,middle-19,9);
-  if(required)write("* Required fields",tx,y+h-17,middle-19,8,true,navy);
-  write("RETURN TO",left+w-last+8,y+10,last-16,7.3,true,navy);
+  if(required)write("* "+c[3],tx,y+h-17,middle-19,8,true,navy);
+  write(c[2].toUpperCase(),left+w-last+8,y+10,last-16,7.3,true,navy);
   write(where,left+w-last+8,y+24,last-16,9);
   y+=h;
   const room=height=>{
@@ -342,7 +371,10 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
     y=doc.y+11;
   }
   function narrative(){
-    for(const [i,s] of (layout.sections||[]).entries())paragraph((i+1)+". "+printable(s.title),s.bodyHtml?"":printable(s.body),s.bodyHtml);
+    for(const [i,s] of (layout.sections||[]).entries()){
+      if(s.format==="break"&&i){doc.addPage();y=doc.page.margins.top;}
+      paragraph(sectionHeading(s,i+1,layout),s.bodyHtml?"":printable(s.body),s.bodyHtml);
+    }
   }
   const termsLast=layout.kind==="AGREEMENT";
   if(!termsLast)narrative();
@@ -380,17 +412,8 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
         write(cell.label,x+6,y+5,cell.width-12,7.35,true,navy);
         const top=y+8+cell.labelHeight;
         if(cell.text)write(cell.text,x+6,top,cell.width-12,10);
-        else if(widget(cell)){
-          const {type,required,options,maxLength}=cell.entry;
-          font(10);
-          const opts={TU:new String(cell.label),required:!!required};
-          const args=[cell.key,x+5,top,cell.width-10,y+height-top-3];
-          if(type==="choice"||type==="boolean"){
-            doc.formCombo(...args,{...opts,select:["",...(type==="boolean"?["Yes","No"]:options.map(printable))]});
-          }else{
-            doc.formText(...args,{...opts,multiline:cell.box==="long",
-              ...(type==="string"&&Number.isSafeInteger(maxLength)?{MaxLen:maxLength}:{})});
-          }
+        else if(canFill(cell)){
+          writeWidget(doc,layout,cell,x,top,y+height,c);
         }else if(cell.box==="signature"){
           doc.rect(x+7,y+height-11,cell.width-14,.55).fill("#7a8b9d");
         }
@@ -403,10 +426,10 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
   for(const block of blocks){
     const cell=block.key&&layout.grid?.[block.key];
     if(!cell){completeRow();paragraph(block.label,block.text);continue;}
-    const name=printable(cell.group||"Details");
+    const name=printable(cell.group||c[15]);
     if(name!==group||used+cell.width>12)completeRow();
     if(name!==group){group=name;part++;newGroup=true;}
-    const suffix=block.entry?.type==="date"?"  (YYYY-MM-DD)":block.entry?.type==="boolean"?"  (YES / NO)":"";
+    const suffix=block.entry?.type==="date"?"  (YYYY-MM-DD)":block.entry?.type==="boolean"?"  ("+c[5]+" / "+c[6]+")":"";
     row.push({...block,label:block.label.toUpperCase()+suffix,width:cell.width,box:cell.box});
     used+=cell.width;
   }
@@ -414,16 +437,18 @@ function renderFormBody(doc,title,meta,layout,blocks,startY){
   if(termsLast)narrative();
 }
 
-function renderBrandedBody(doc,title,metadata,meta,layout,blocks) {
-  const navy="#022e64",ink="#27384c",line="#b9c8d8",left=48,w=doc.page.width-96;
-  const room=height=>{ if(doc.y+height>doc.page.height-70)doc.addPage(); };
+function renderBrandedBody(doc,title,metadata,meta,layout,blocks,startY,captions) {
+  if(blocks.some(item=>canFill({...item,box:layout.grid?.[item.key]?.box}))&&!doc._root.data.AcroForm)
+    doc.font("Helvetica").fontSize(10).initForm();
+  const navy="#022e64",ink="#27384c",line="#b9c8d8",left=54,w=doc.page.width-108;
+  const room=height=>{ if(doc.y+height>doc.page.height-doc.page.margins.bottom)doc.addPage(); };
   const type=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
   const height=(v,width)=>doc.heightOfString(v,{width,lineGap:1});
   const box=(x,y,width,h)=>{
     doc.rect(x,y,width,0.6).fill(line).rect(x,y+h,width,0.6).fill(line);
     doc.rect(x,y,0.6,h).fill(line).rect(x+width,y,0.6,h).fill(line);
   };
-  type(22,true).fillColor(navy).text(title,left,78,{align:"center",width:w,lineGap:2}).moveDown(0.55);
+  type(18,true).fillColor(navy).text(title,left,startY,{align:layout.style==="letter"?"left":"center",width:w,lineGap:2}).moveDown(0.55);
   if(metadata.length){
     for(const [k,v] of metadata){
       const label=printable(k),value=printable(v||"—");
@@ -450,7 +475,10 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks) {
     doc.y+=10;
   }
   function narrative(){
-    (layout?.sections||[]).forEach((s,i)=>paragraph((i+1)+". "+printable(s.title),s.bodyHtml?"":printable(s.body),s.bodyHtml));
+    (layout?.sections||[]).forEach((s,i)=>{
+      if(s.format==="break"&&i)doc.addPage();
+      paragraph(sectionHeading(s,i+1,layout),s.bodyHtml?"":printable(s.body),s.bodyHtml);
+    });
   }
   const form=!!layout?.grid,termsLast=layout?.kind==="AGREEMENT";
   if(!termsLast)narrative();
@@ -461,7 +489,7 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks) {
     const heading=group!==printedGroup&&group?group:"";
     type(10,true);
     const headerHeight=heading?height(heading,w)+13:0;
-    if(h+headerHeight>doc.page.height-160){
+    if(h+headerHeight>doc.page.height-200){
       if(heading)paragraph(heading,"");
       for(const c of row)paragraph(c.label,c.text);
     }else{
@@ -476,6 +504,8 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks) {
         box(x,y,c.width,h);
         type(8,true).fillColor(navy).text(c.label,x+6,y+6,{width:c.width-12,lineGap:1});
         if(c.text)type(10).fillColor(ink).text(c.text,x+6,y+10+c.labelH,{width:c.width-12,lineGap:1});
+        else if(canFill(c))writeWidget(doc,layout,c,x,y+10+c.labelH,y+h,captions);
+        else if(c.box==="signature")doc.rect(x+7,y+h-11,c.width-14,.55).fill(line);
         x+=c.width;
       }
       doc.y=y+h;
@@ -491,7 +521,7 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks) {
     const width=w*cell.width/12;
     type(8,true);const labelH=height(item.label,width-12);
     type(10);
-    row.push({...item,width,labelH,height:labelH+height(item.text,width-12)+18});
+    row.push({...item,width,labelH,box:cell.box,height:labelH+Math.max(item.entry?(cell.box==="long"?58:18):0,height(item.text,width-12))+18});
     used+=cell.width;
   }
   flush();
@@ -506,7 +536,7 @@ function htmlText(html) {
     limits:{maxInputLength:500001}}).trim();
 }
 
-function policyBlocks(row) {
+export function policyBlocks(row) {
   const blocks=[];
   if (row.summary) blocks.push({text:row.summary});
   if (row.introduction_html) blocks.push({text:htmlText(row.introduction_html)});
@@ -542,18 +572,18 @@ function policyLayout(row){
   }
   visit(row.sections);
   const internal=row.scope==="internal";
-  return {kind:"POLICY",toc:items.length>0,sections:items,
+  return {kind:"POLICY",language:row.language||"en",toc:items.length>0,sections:items,
     summary:items.length?row.summary||"":"",
     introduction:items.length?htmlText(row.introduction_html):blocks.map(x=>x.text).filter(Boolean).join("\n\n"),
     ...(/<[a-z]/i.test(items.length?row.introduction_html||"":row.body_html||row.introduction_html||"")?{introductionHtml:items.length?row.introduction_html:row.body_html||row.introduction_html}:{}),
-    letterhead:{brand:String(row.brand||"").toUpperCase()==="ALTEA"?"altea":"travels",
+    letterhead:{...row.letterhead,registeredContact:row.letterhead?.contact,brand:String(row.brand||"").toUpperCase()==="ALTEA"?"altea":"travels",
       footerStyle:"standard",owner:row.owner||"Legal / Compliance",
       recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
       classification:internal?"Internal Use Only":"External Publication",
       reference:row.category||"",footerText:""}
   };
 }
-function verifyBytes(url,file) {
+export function verifyBytes(url,file) {
   return new Promise((resolve,reject)=>{
     const fail=()=>reject(new Error("POLICY_PDF_VERIFICATION_FAILED"));
     const request=https.get(url,response=>{

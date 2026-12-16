@@ -112,8 +112,8 @@ async function dispatch(input = {}) {
 export const handleUniformAction = webMethod(Permissions.SiteMember, async (input = {}) =>
   dispatch(input || {})
 );
-export const getUniformEmployeeBootstrap = webMethod(Permissions.SiteMember, async () =>
-  dispatch({ type: "UNIFORM_EMPLOYEE_BOOTSTRAP" })
+export const getUniformEmployeeBootstrap = webMethod(Permissions.SiteMember, async (input={}) =>
+  dispatch({ type: "UNIFORM_EMPLOYEE_BOOTSTRAP",payload:{language:input.language} })
 );
 export const checkUniformAdminAccess = webMethod(Permissions.SiteMember, async () =>
   dispatch({ type: "UNIFORM_ADMIN_BOOTSTRAP", payload: { accessCheckOnly: true } })

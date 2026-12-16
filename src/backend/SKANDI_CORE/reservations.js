@@ -1,3 +1,4 @@
+import { reservationEdition } from "backend/SKANDI_CORE/bookingDocuments";
 // /src/backend/SKANDI_CORE/reservations.js
 // SKANDI ALTEA Reservations — canonical SKANDI-owned booking/operations logic.
 // SKANDI Backend Base 1.0 — B-007 Reservations core.
@@ -1509,10 +1510,10 @@ function bagTagSegmentsFromFlightDetails(booking,context){
     aircraft:segment.aircraftCode?{iataCode:segment.aircraftCode,name:segment.aircraft||""}:null
   }));
 }
-function renderGeneratedDocument({spec,booking,context,documentNumber,authority,input}){
+function renderGeneratedDocument({spec,booking,context,documentNumber,authority,input,edition}){
   if(spec.variant==="BOOKING_CONFIRMATION"){
     return renderBookingConfirmation({
-      booking,passengers:context.passengers,segments:context.segments,
+      edition,booking,passengers:context.passengers,segments:context.segments,
       components:context.components,documents:context.documents,
       documentNumber,generatedAt:now(),preview:false
     });
@@ -1547,7 +1548,7 @@ function renderGeneratedDocument({spec,booking,context,documentNumber,authority,
   }
   if(spec.variant==="INVOICE"){
     return renderInvoice({
-      booking,passengers:context.passengers,components:context.components,
+      edition,booking,passengers:context.passengers,components:context.components,
       documentNumber,generatedAt:now()
     });
   }
@@ -1584,7 +1585,7 @@ export async function previewAlteaBookingConfirmationCore(input={}){
   const booking=await bookingRow(id);if(!booking)throw new Error("BOOKING_NOT_FOUND");
   const context=await generatedDocumentContext(id,input);
   return{ok:true,bookingId:id,bookingReference:booking.booking_reference||booking.pnr_locator||id,
-    html:renderBookingConfirmation({booking,passengers:context.passengers,segments:context.segments,
+    html:renderBookingConfirmation({edition:await reservationEdition(booking,"BOOKING_CONFIRMATION",true),booking,passengers:context.passengers,segments:context.segments,
       components:context.components,documents:context.documents,documentNumber:"PREVIEW",generatedAt:now(),preview:true})};
 }
 
@@ -1616,12 +1617,13 @@ export async function generateAlteaBookingDocumentCore(input={}){
   }
 
   const number=requestedDocNumber(input.documentNumber,spec.variant);
-  const html=renderGeneratedDocument({spec,booking:b,context,documentNumber:number,authority,input});
+  const edition=await reservationEdition(b,spec.variant);
+  const html=renderGeneratedDocument({edition,spec,booking:b,context,documentNumber:number,authority,input});
   const rows=await insert("altea_documents",{
     booking_id:id,passenger_id:context.passenger?.id||null,document_type:spec.storageType,document_number:number,
     status:"draft",pdf_url:null,html_snapshot:html,issued_at:null,issued_by_agent_user_id:actor(session),
     payload:{source:"SKANDI_CORE_RESERVATIONS",bookingReference:b.booking_reference,provider:"SKANDI",
-      authority,renderVariant:spec.variant,
+      authority,renderVariant:spec.variant,...(edition?{documentCode:edition.code,templateVersion:edition.version,language:edition.layout.language}:{}),
       contentType:spec.variant==="BAGGAGE_TAG"?"text/plain":"text/html",
       renderFormat:spec.variant==="BAGGAGE_TAG"?"ZPL":"HTML",
       componentId:input.componentId||input.departureId||null,
@@ -1854,7 +1856,7 @@ export async function recordTransferDcsDocumentCore(input={}){
 }
 function manifestHtml(type,b,passengers,components,number){
   const rows=passengers.map((p,i)=>`<tr><td>${i+1}</td><td>${clean(p.display_name||`${p.first_name||""} ${p.last_name||""}`,300)}</td><td>${clean(p.pax_type,12)}</td><td>${clean(p.seat_number||"",20)}</td><td>${clean(p.checkin_status||"",80)}</td></tr>`).join("");
-  return`<!doctype html><html><head><meta charset="utf-8"><title>${number}</title></head><body style="font-family:Arial,sans-serif;padding:28px"><h1>SKANDI TRAVELS</h1><h2>${clean(type,100)} MANIFEST</h2><p><b>${number}</b> · Booking ${clean(b.booking_reference||b.pnr_locator||b.id,120)}</p><p>${clean(b.origin,12)} → ${clean(b.destination,12)} · ${clean(b.departure_date,20)}</p><table border="1" cellspacing="0" cellpadding="6"><tr><th>#</th><th>Passenger</th><th>Type</th><th>Seat</th><th>Status</th></tr>${rows}</table><p>Components: ${components.length}</p></body></html>`;
+  return`<!doctype html><html><head><meta charset="utf-8"><title>${number}</title></head><body style="margin:0;border-top:22px solid #022e64;font-family:Arial,sans-serif;padding:28px"><h1>SKANDI TRAVELS</h1><h2>${clean(type,100)} MANIFEST</h2><p><b>${number}</b> · Booking ${clean(b.booking_reference||b.pnr_locator||b.id,120)}</p><p>${clean(b.origin,12)} → ${clean(b.destination,12)} · ${clean(b.departure_date,20)}</p><table border="1" cellspacing="0" cellpadding="6"><tr><th>#</th><th>Passenger</th><th>Type</th><th>Seat</th><th>Status</th></tr>${rows}</table><p>Components: ${components.length}</p></body></html>`;
 }
 export async function sendAlteaManifestCore(input={}){
   const session=await requireReservationsAccessCore({write:true});

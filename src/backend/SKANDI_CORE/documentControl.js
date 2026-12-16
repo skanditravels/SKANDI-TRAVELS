@@ -1,3 +1,4 @@
+import { localizedSchema, bookingLanguage } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/documentControl.js
 // V12 canonical document-instance, customer-document and transport-compliance core.
 
@@ -32,7 +33,8 @@ const tabs = {
 const project = (row,columns) => Object.fromEntries(columns.split(",").map(key => [key, row[key]]));
 const currentTime = previous => new Date(Math.max(Date.now(),Date.parse(previous)+1)).toISOString();
 function catalogItem(row) {
-  return {...project(row,catalogColumns),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
+  const l=row.field_schema?.layout;
+  return {...project(row,catalogColumns),...(l?.language?{languages:[l.language,...Object.keys(l.translations||{})]}:{}),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
     ...(row.field_schema?.layout?.creator && Object.values(row.field_schema.properties).some(f=>f.bookingSource) ? {requires_booking_facts:true} : {}),
     configurable:!row.field_schema?.layout?.creator && editableDefinition(row) && row.source !== "DOCUNET_CONTROLLED_PDF",
     field_count:managedForm(row.field_schema) ? row.field_schema.order.length : null};
@@ -166,7 +168,7 @@ async function bookingReference(value,withFacts=false) {
   const key = identifier(value,160);
   const clauses = ["cart_id.eq."+key];
   if (uuid(key)) clauses.push("id.eq."+key);
-  const matches = await restRequest({table:"booking_carts",query:{select:withFacts?"id,cart_id,status,total,currency,created_at":"id,cart_id",or:"("+clauses.join(",")+")",limit:2}});
+  const matches = await restRequest({table:"booking_carts",query:{select:withFacts?"id,cart_id,status,total,currency,created_at,payload->>language,payload->>documentLanguage,payload->>customerLanguage,payload->>locale,searchLanguage:payload->search->>language":"id,cart_id",or:"("+clauses.join(",")+")",limit:2}});
   if (matches?.length !== 1 || ![matches[0].id,matches[0].cart_id].includes(key)) throw new Error("DOCUMENT_BOOKING_REQUIRED");
   return withFacts?matches[0]:key;
 }
@@ -184,13 +186,19 @@ export async function createControlledDocumentCore(input={}) {
   // The cart has no station binding. Only a document manager can copy its facts.
   const copyFacts=layout?.creator && Object.values(def.field_schema.properties).some(f=>f.bookingSource);
   if(copyFacts && !user.manage) throw new Error("DOCUMENT_CONTROL_ACCESS_REQUIRED");
-  const linked=await bookingReference(input.bookingId,!!copyFacts);
-  const booking=copyFacts ? linked?.cart_id || linked?.id : linked;
+  const includeLocale=!!(layout?.booking&&layout.language);
+  const linked=await bookingReference(input.bookingId,!!copyFacts||includeLocale);
+  const booking=copyFacts||includeLocale ? linked?.cart_id || linked?.id : linked;
   if ((layout?.booking || formFields(def.field_schema).some(f=>f.audience==="customer")) &&
       (!booking || def.customer_instance_access !== "SECURE_MEMBER_OR_ACCESS_CODE")) throw new Error("DOCUMENT_BOOKING_REQUIRED");
   const payload = {createdBy:user.skId,definitionName:def.name,fields:{},lastChange:{by:user.skId,action:"Created"}};
   if (layout?.creator) {
-    payload.definitionName=layout.title;
+    if(layout.language){
+      const lang=includeLocale?bookingLanguage({payload:{...linked,...linked?.payload}})||linked?.searchLanguage:input.language;
+      def.field_schema=localizedSchema(def.field_schema,lang);
+      payload.documentLanguage=def.field_schema.layout.language;
+    }
+    payload.definitionName=def.field_schema.layout.title;
     if(copyFacts) {
       const facts={reference:booking,status:linked.status,currency:linked.currency,total:linked.total,
         date:linked.created_at?.slice(0,10)};
@@ -282,7 +290,7 @@ export async function downloadControlledDocumentCore(input={}) {
   const payload=doc.issued_payload;
   const sections=formFields(payload.form.schema).map(f=>{
     const value=payload.fields?.[f.key];
-    return {...(payload.form.schema.layout?{key:f.key}:{}),label:f.label,text:value===true?"Yes":value===false?"No":String(value??"—")};
+    return {...(payload.form.schema.layout?{key:f.key}:{}),label:f.label,...(typeof value==="boolean"?{boolean:value}:{}),text:value===true?"Yes":value===false?"No":String(value??"—")};
   });
   const {signed,approved}=payload.execution||{};
   if (signed) sections.push({label:"Booking member signature",text:signed.name+" · "+signed.at});
@@ -416,7 +424,7 @@ function customerVisible(doc, definition, keys) {
 export function customerDocumentSummary(doc, definition) {
   return {
     id: doc.id, document_code: doc.document_code, document_number: doc.document_number,
-    definition_name: definition.name || doc.document_code, category: definition.category || "",
+    definition_name: doc.issued_name || doc.assigned_name || definition.name || doc.document_code, category: definition.category || "",
     status: doc.status, version: doc.version, updated_at: doc.updated_at,
     issued_at: doc.issued_at, sent_at: doc.sent_at, acknowledged_at: doc.acknowledged_at
   };
@@ -426,7 +434,7 @@ export async function listMyBookingDocumentsCore({ bookingId } = {}) {
   const {keys} = await ownedBookingKeys(bookingId);
   const documents = await restRequest({
     table: "document_instances",
-    query: { select: customerColumns, booking_id: "in.(" + keys.join(",") + ")",
+    query: { select: customerColumns+",issued_name:issued_payload->>definitionName,assigned_name:live_payload->>definitionName", booking_id: "in.(" + keys.join(",") + ")",
       superseded_by_document_id: "is.null", order: "updated_at.desc", limit: 500 }
   });
   const codes = [...new Set(documents.map(doc => doc.document_code).filter(code => /^[a-zA-Z0-9_-]{1,80}$/.test(code)))];

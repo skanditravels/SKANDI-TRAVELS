@@ -1,5 +1,9 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Checkout records the site language. The existing documents step can renew access to a verified confirmation PDF or open the issued member copy after booking access checks. See [release notes](../../docs/releases/document-creator.md).
+
 - **2026-12-14 UTC** Guest confirmation actions use the canonical help route. Member confirmations still open upcoming trips. No reservation or payment transition was added. See [email release and rollback](../../docs/email-templates/automation-release.md).
 
 ## 2026-12-12 — Optional travel cards

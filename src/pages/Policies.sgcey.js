@@ -1,3 +1,4 @@
+import { preferredDocumentLanguage } from "public/documentLanguage";
 // /src/pages/Policies.sgcey.js
 // SKANDI Public Policy Document — B-011.3 canonical bridge.
 // Route: /about/legal/policies
@@ -86,7 +87,7 @@ function publicError(error) {
   return "This legal document is temporarily unavailable.";
 }
 
-async function load(force = false) {
+async function load(force = false,language="") {
   const context = contextPayload();
   const key = contextKey(context);
 
@@ -105,7 +106,7 @@ async function load(force = false) {
   if (loadPromise && !force) return loadPromise;
 
   loadPromise = (async () => {
-    const result = await getPublicLegalDocument(context);
+    const result = await getPublicLegalDocument({...context,language:language||preferredDocumentLanguage()});
     if (!result || result.ok === false) {
       throw new Error(result?.message || "LEGAL_DOCUMENT_LOAD_FAILED");
     }
@@ -176,7 +177,7 @@ $w.onReady(() => {
     if (message.type === "LEGAL_DOCUMENT_REFRESH") {
       cachedKey = "";
       cachedPayload = null;
-      await load(true);
+      await load(true,payload.language);
       return;
     }
 

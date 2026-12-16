@@ -1,3 +1,4 @@
+import { confirmationDownload } from "backend/SKANDI_CORE/bookingDocuments";
 // /src/backend/SKANDI_CORE/customerBooking.js
 // SKANDI Backend Base V12 canonical customer booking orchestration.
 // Owns the single customer-facing search/cart boundary plus Air/Hotel/Cars checkout state.
@@ -1263,6 +1264,7 @@ export async function loadBookingDocumentsCore(context, input = {}) {
     cartId: row.cart_id,
     provider: "Duffel",
     documents: {
+      controlled:await confirmationDownload(row),
       confirmation,
       itinerary: { title: "SKANDI itinerary", bookingReference: confirmation.bookingReference, orderId: order.id || null, status: confirmation.status, slices: arr(order.slices) },
       eTickets: {

@@ -39,6 +39,9 @@ const errors={
   DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG:"Shorten the recipient or routing information to fit the first page.",
   DOCUMENT_LETTERHEAD_FORM_HEADING_TOO_LONG:"Shorten the form instructions to fit the document.",
 
+  DOCUMENT_LANGUAGE_UNAVAILABLE:"Select a supported language and check the document editions.",
+  DOCUMENT_ISSUER_INVALID:"Check the registered issuer and office. A US letter needs a contact and a Swedish letter needs an organisation number.",
+  DOCUMENT_TRANSLATION_INCOMPLETE:"Finish the translated fields and sections in Languages.",
   CREATOR_ACCESS:"Your account cannot author documents for this destination.",
   CREATOR_CODE:"Use a unique document code with letters, numbers, underscores or hyphens. Reserved codes require their matching starter.",
   CREATOR_EMPTY:"Add at least one complete section or form field.",
@@ -227,6 +230,63 @@ function control(label,key,value,choices=null,type="text",extra=""){
   return `<label><span>${esc(label)}</span>${choices?`<select ${attrs}>${options(choices,value)}</select>`:type==="textarea"?`<textarea ${attrs}>${esc(value)}</textarea>`:`<input type="${type}" value="${esc(value)}" ${attrs}>`}</label>`;
 }
 const check=(name,label,v)=>`<label class="dc-check"><input type="checkbox" data-prop="${name}" ${row?.revising&&name==="requiresAcknowledgement"?"disabled":""} ${v?"checked":""}>${esc(label)}</label>`;
+
+const languages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
+let editions=false,viewLanguage="";
+const defaultLanguage=()=>d.language||"en";
+const variant=()=>d.translations?.[viewLanguage];
+function designPanel(){
+  const h=d.issuerDetails||{};
+  return `<h2>Page design</h2><p>The navy band, page number and issuer footer appear on every PDF page.</p>
+    ${control("Layout","style",d.style||(window.SkandiForm.applies(d)?"form":"sections"),
+      {sections:"Numbered sections",form:"Form with grouped answer boxes",letter:"Letter with plain headings",...(d.booking||["CONFIRMATION","INVOICE"].includes(d.kind)?{}:{record:"Confidential record"})})}
+    <div class="dc-pair">${letterheaded(d)?"":control("Brand / logo","brand",d.brand||"travels",brandChoices)}
+    ${control("Issuer location and paper","region",h.region||"INT",{INT:"General · A4",US:"United States · Letter",SE:"Sweden · A4"})}</div>
+    ${control("Registered issuer","issuer",h.issuer||"",null,"text",'maxlength="100"')}
+    ${control(h.region==="SE"?"Registered municipality and office":"Registered office and address","office",h.office||"",null,"text",'maxlength="120"')}
+    ${h.region==="SE"?control("Organisationsnummer","registration",h.registration||"",null,"text",'maxlength="16"'):""}
+    ${control("Registered contact","contact",h.contact||"",null,"text",'maxlength="90"')}
+    <p>Use verified company details. Do not include personal identifiers in a reusable heading. Distribution and access are set under Details.</p>
+    ${button("next","Continue","","dc-primary")}`;
+}
+function languageMenu(){
+  const options=[defaultLanguage(),...Object.keys(d.translations||{})];
+  return `<label class="dc-lang">Preview language<select data-lang="preview">${options.map(v=>`<option value="${v}" ${v===(viewLanguage||defaultLanguage())?"selected":""}>${languages[v]}</option>`).join("")}</select></label>`;
+}
+function copyField(label,key,value="",multi=false){
+  const attr=`data-copy="${esc(key)}"`;
+  return `<label>${esc(label)}${multi?`<textarea ${attr} rows="4">${esc(value)}</textarea>`:`<input ${attr} value="${esc(value)}">`}</label>`;
+}
+function languagesPanel(){
+  const t=variant(),available=Object.keys(languages).filter(k=>!d.translations?.[k]&&k!==defaultLanguage());
+  return `<h2>Languages</h2><p>Each edition uses this document’s code, fields and permissions. Enter reviewed translations. Automated delivery requires a matching edition.</p>
+    ${control("Original language","language",defaultLanguage(),Object.fromEntries(Object.entries(languages).filter(([key])=>!d.translations?.[key])))}
+    <div class="dc-actions">${[defaultLanguage(),...Object.keys(d.translations||{})].map(lang=>button("language",languages[lang],`data-key="${lang}" aria-pressed="${(viewLanguage||defaultLanguage())===lang}"`)).join("")}</div>
+    ${available.length?`<label>Add an edition<select data-lang="add"><option value="">Select a language</option>${available.map(lang=>`<option value="${lang}">${languages[lang]}</option>`).join("")}</select></label>`:""}
+    ${!t?"<p>Edit the original under Details, Sections and Fields.</p>":`<h3>${languages[viewLanguage]}</h3>${copyField("Title · "+d.title,"title",t.title)}
+      ${["completedBy","instructions","returnTo"].filter(k=>d[k]).map(k=>copyField(d[k],"header/"+k,t.header[k],k==="instructions")).join("")}
+      ${d.sections.map((s,i)=>`<article><h3>${i+1} · ${esc(s.title)}</h3><p>${text(s.body)}</p>
+        ${s.format==="paragraph"?"":copyField("Heading","sections/"+i+"/title",t.sections[i]?.title)}
+        ${copyField("Text","sections/"+i+"/body",t.sections[i]?.body,true)}</article>`).join("")}
+      ${d.fields.map(f=>`<article><h3>${esc(f.label)}</h3>${copyField("Label","fields/"+f.key+"/label",t.fields[f.key]?.label)}
+        ${f.group?copyField("Group · "+f.group,"fields/"+f.key+"/group",t.fields[f.key]?.group):""}
+        ${f.type==="choice"?copyField("One option per line · "+f.options.join(" / "),"fields/"+f.key+"/options",t.fields[f.key]?.options?.join("\n"),true):""}</article>`).join("")}
+      ${button("drop-language","Remove "+languages[viewLanguage])}`}
+      ${button("next","Review","","dc-primary")}`;
+}
+function syncVariants(){
+  for(const t of Object.values(d.translations||{})){
+    t.sections=d.sections.map((s,i)=>({...t.sections[i],format:s.format,depth:s.depth}));
+    t.fields=Object.fromEntries(d.fields.map(f=>[f.key,t.fields[f.key]||{}]));
+  }
+}
+function previewDesign(){
+  const t=variant();
+  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections,...t.header,
+    fields:d.fields.map(f=>({...f,...t.fields[f.key],label:t.fields[f.key]?.label||"",group:t.fields[f.key]?.group||""}))}:d;
+}
+
+
 function details(){
   const basic=`<div class="dc-pair">${control("Document code","code",d.code,null,"text",'maxlength="40" placeholder="e.g. OPS-ARR-01"')}
     ${control("Owner","owner",d.owner,null,"text",'maxlength="100" placeholder="Team or department"')}</div>`;
@@ -239,6 +299,7 @@ function details(){
     ${check("requiresAcknowledgement","Require staff acknowledgement",d.requiresAcknowledgement)}`:
     `${d.kind==="FORM"?control("Who completes the form?","booking",String(d.booking),{false:"Staff only",true:"Booking member and staff"}):""}
     ${check("approval","Require independent approval before issue",d.approval)}
+    ${d.code==="C01"?'<p class="dc-hint">If approval is required, a matching approved member copy must already exist at checkout. There is no automatic retry. For automatic delivery, turn off approval, use booking fields only and publish each customer language.</p>':""}
     ${d.kind==="FORM"&&d.booking?check("signature","Request the booking member’s signature",d.signature):""}`}
     ${window.SkandiForm.applies(d)&&!formHeadings?'<p class="dc-hint">This Wix backend cannot save new form headings or spacing. Existing versions remain available.</p>':""}
     ${window.SkandiForm.applies(d)?`<h3>Form heading</h3>
@@ -275,7 +336,8 @@ function chapters(){
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
     ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>Section ${esc(s.number)}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
-      ${control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
+      ${editions?control("Block style","format",s.format||"numbered",{numbered:"Numbered section",heading:"Plain heading",paragraph:"Paragraph",break:"Start on a new page"}):""}
+      ${s.format==="paragraph"?"":control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
 }
 function fields(){
@@ -298,11 +360,21 @@ function fields(){
 }
 function missingItems(){
   const todo=[];
+  const h=d.issuerDetails||{};
+  if((d.style==="record"&&!h.issuer)||(["SE","US"].includes(h.region)&&(!h.issuer||!h.office||
+    (h.region==="US"?!h.contact:!/^\d{6}-?\d{4}$/.test(h.registration)))))todo.push(["design","Complete the legal issuer details"]);
+  for(const [code,t] of Object.entries(d.translations||{})){
+    if(!t.title?.trim()||["returnTo","completedBy","instructions"].some(k=>d[k]&&!t.header[k]?.trim())||
+      t.sections.some(s=>!s.body?.trim()||s.format!=="paragraph"&&!s.title?.trim())||
+      d.fields.some(f=>!t.fields[f.key]?.label?.trim()||f.group&&!t.fields[f.key].group?.trim()||
+        f.type==="choice"&&t.fields[f.key].options?.length!==f.options.length))
+      todo.push(["languages","Complete "+languages[code]]);
+  }
   for(const key of ["title","code","owner","category"])if(!d[key]?.trim())todo.push(["details","Enter the document "+key]);
   if(manual(d)&&!d.revision?.trim())todo.push(["details","Enter the revision"]);
   if(!hasFields(d)&&!d.sections.length)todo.push(["sections","Add at least one section"]);
   d.sections.forEach((s,i)=>{
-    if(!s.title.trim()||!s.body.trim())todo.push(["sections","Complete or remove section "+(i+1)]);
+    if((s.format!=="paragraph"&&!s.title.trim())||!s.body.trim())todo.push(["sections","Complete or remove section "+(i+1)]);
   });
   if(hasFields(d)&&!d.fields.length)todo.push(["fields","Add at least one field"]);
   const seen=new Set();
@@ -339,8 +411,9 @@ function review(){
 }
 let customerCopy=false;
 function renderSheet(){
+  const d=previewDesign();
   if(!window.SkandiForm.applies(d)){
-    if(letterheaded(d)&&d.brand)window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
+    if(d.brand)window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
     return;
   }
   window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
@@ -348,23 +421,30 @@ function renderSheet(){
     mode:customerCopy?"Member preview":"Layout preview"});
 }
 function sheet(){
+  const d=previewDesign();
   if(window.SkandiForm.applies(d))return "";
   const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
   const numbered=sectionNumbers(d.sections);
-  const contents=hierarchy(d)&&d.toc?`<nav class="dc-toc"><h3>Table of Contents</h3>${numbered.map((s,i)=>`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(s.number+" "+(s.title||"Section heading"))}</a>`).join("")}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
-  const sections=numbered.map((s,i)=>`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(s.number)}. ${esc(s.title||"Section heading")}</h3><div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div>`).join("");
+  const heading=s=>(s.format==="heading"||d.style==="letter"?"":s.number+". ")+(s.title||"Section heading");
+  const links=numbered.map((s,i)=>s.format==="paragraph"?"":`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(heading(s))}</a>`).join("");
+  const contents=hierarchy(d)&&d.toc&&links?`<nav class="dc-toc"><h3>Table of Contents</h3>${links}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
+  const sections=numbered.map((s,i)=>{
+    const start=s.format==="break"&&i?'<hr><small>New page</small>':"";
+    const title=s.format==="paragraph"?"":`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(heading(s))}</h3>`;
+    return `${start}${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div>`;
+  }).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
     const group=last!==f.group?f.group:"";last=f.group;
     return `${group?`<h4>${esc(group)}</h4>`:""}<div style="grid-column:span ${Number(f.width)}"><b>${esc(f.label||"Field")}${f.required?" *":""}</b>
-      <span>${esc(f.source?sourceNames[f.source]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
+      <span>${esc(f.source?({sv:"Hämtas från bokningen",no:"Hentes fra bestillingen",da:"Hentes fra bookingen",fi:"Varauksesta",en:"From booking"})[d.language||"en"]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
   }).join("");
-  return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${letterheaded(d)&&d.brand?'<div id="dcLetterhead"></div>':""}
+  return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${d.brand?'<div id="dcLetterhead"></div>':""}
     <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length&&!(letterheaded(d)&&d.brand)?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
     ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
-    </article>${letterheaded(d)&&d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
+    </article>${d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
 }
-function tabs(){return {details:"Details",sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),review:"Review"};}
+function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review"};}
 function editor(){
   const locked=row&&row.status!=="DRAFT";
   if(locked)step="review";
@@ -372,9 +452,9 @@ function editor(){
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
     ${locked?"":button("save","Save draft","","dc-primary")}</div></div>
     <div class="dc-work"><div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
-      <div class="dc-panel">${({details,sections:chapters,fields,review})[step]()}</div></div>
-    <aside class="dc-preview"><div class="dc-between"><strong>Quick layout preview</strong>${actualPreview?button("actual-pdf","Actual A4 preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
-    <p class="dc-hint">Quick view is responsive. Actual A4 preview shows the generated PDF at its real page dimensions, including breaks, tables and images.</p><div id="dcPage">${sheet()}</div></aside></div>`;
+      <div class="dc-panel">${({details,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]()}</div></div>
+    <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():"<strong>Quick layout preview</strong>"}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
+    <p class="dc-hint">Quick view is responsive. Actual PDF preview shows the generated PDF at its real page dimensions, including breaks, tables and images.</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
   const html=d?editor():landing();
@@ -389,7 +469,7 @@ function update(){
 }
 function navigate(target){step=target;draw();window.scrollTo(0,0);}
 function select(saved){
-  row=saved;d=structuredClone(saved.design);dirty=false;customerCopy=false;
+  row=saved;d=structuredClone(saved.design);if(!variant())viewLanguage="";dirty=false;customerCopy=false;
   if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
     Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
   }
@@ -402,6 +482,7 @@ async function load(){
     const result=await request("LIST");
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
+    editions=result.editions===true;
     formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true;actualPreview=result.actualPreview===true;
     if(!formHeadings)listWarning="The Wix backend is an earlier version. Update the Document Creator runtime to save form headings and answer spacing.";
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
@@ -433,7 +514,8 @@ async function importFile(file){
   const before=d.sections.filter(s=>s.title.trim()||s.body.trim());
   if(before.length&&before.every(s=>!s.body.trim())&&window.confirm("Replace the empty section headings with imported headings? Cancel keeps both."))before.length=0;
   if(before.length+added.length>150)return "Too many sections. Split the source into smaller documents.";
-  d.sections=[...before,...added];repairDepth();dirty=true;draw();
+  for(const t of Object.values(d.translations||{}))t.sections=before.map(s=>t.sections[d.sections.indexOf(s)]);
+  d.sections=[...before,...added];repairDepth();syncVariants();dirty=true;draw();
   return `${added.length} sections imported for review. Check headings, tables and extracted text before saving. ${(result.warnings||[]).join(" ")}`;
 }
 root.addEventListener("input",e=>{
@@ -443,9 +525,15 @@ root.addEventListener("input",e=>{
     const record=d.sections[Number(el.closest("[data-index]").dataset.index)];
     record.bodyHtml=window.SkandiForm.richHtml(el.innerHTML);record.body=el.innerText||el.textContent||"";update();return;
   }
+  if(el.dataset.copy&&variant()&&!waiting){
+    const keys=el.dataset.copy.split("/"),key=keys.pop();
+    const target=keys.reduce((v,k)=>v[k],variant());
+    target[key]=key==="options"?el.value.split("\n"):el.value;
+    update();return;
+  }
   const key=el.dataset.prop;if(!d||!key||waiting)return;
   const parent=el.closest("[data-index]");
-  const record=parent?d[step][Number(parent.dataset.index)]:d;
+  const record=step==="design"&&!["style","brand"].includes(key)?(d.issuerDetails??={}):parent?d[step][Number(parent.dataset.index)]:d;
   let value=el.type==="checkbox"?el.checked:el.value;
   if(key==="options")value=value.split("\n");
   if(["markets","audiences","services"].includes(key))value=value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);
@@ -462,9 +550,21 @@ root.addEventListener("input",e=>{
     if(!d.booking){d.signature=false;customerCopy=false;d.fields.forEach(f=>{f.audience="staff";f.source="";});}
   }else {record[key]=value;if(key==="type"&&value!=="string")record.box="standard";}
   update();
-  if(["type","origin","booking"].includes(key))draw();
+  if(key==="language")viewLanguage="";
+  if(key==="format")syncVariants();
+  if(["type","origin","booking","style","language","region","format"].includes(key))draw();
 });
 root.addEventListener("change",e=>{
+  if(e.target.dataset.lang&&!waiting){
+    const code=e.target.value;
+    if(!Object.hasOwn(languages,code))return;
+    if(e.target.dataset.lang==="add"){
+      d.translations??={};
+      d.translations[code]={title:"",header:{},sections:[],fields:{}};
+      syncVariants();dirty=true;
+    }
+    viewLanguage=code;draw();return;
+  }
   if(e.target.id==="dcFile")run("Reading document…",()=>importFile(e.target.files?.[0]));
 });
 window.addEventListener("beforeunload",e=>{if(dirty||waiting&&d){e.preventDefault();e.returnValue="";}});
@@ -476,11 +576,18 @@ root.addEventListener("click",e=>{
   if(action==="policies")return policies(false);
   if(action==="start"){
     if(key==="policy")return policies(true);
-    d=starter(key);dirty=true;customerCopy=false;return navigate("details");
+    viewLanguage="";d=starter(key);dirty=true;customerCopy=false;return navigate("details");
   }
   if(action==="home"){if(leave()){draw();window.scrollTo(0,0);}return;}
   if(action==="refresh")return run("Loading documents…",load);
-  if(action==="tab")return navigate(btn.dataset.step);
+  if(action==="language"){viewLanguage=key;draw();return;}
+  if(action==="drop-language"&&variant()&&window.confirm("Remove this edition from the draft?")){
+    delete d.translations[viewLanguage];viewLanguage="";dirty=true;draw();return;
+  }
+  if(action==="tab"){
+    if(!["review","languages"].includes(btn.dataset.step))viewLanguage="";
+    return navigate(btn.dataset.step);
+  }
   if(action==="next"){const keys=Object.keys(tabs());return navigate(keys[keys.indexOf(step)+1]);}
   if(action==="duplicate"){
     if(!row||dirty)return;
@@ -491,7 +598,7 @@ root.addEventListener("click",e=>{
   if(action==="copy"){customerCopy=!customerCopy;draw();return;}
   if(action==="import")return $("dcFile").click();
   if(["add","up","down","remove","indent","outdent","child"].includes(action)){
-    const data=d[step],i=Number(btn.closest("[data-index]")?.dataset.index);
+    const data=d[step],previous=data.slice(),i=Number(btn.closest("[data-index]")?.dataset.index);
     if(step==="sections"&&hierarchy(d)&&action!=="add"){
       const end=subtreeEnd(data,i),depth=data[i].depth||0;
       if(action==="child"){
@@ -517,29 +624,37 @@ root.addEventListener("click",e=>{
         const target=action==="up"?neighbor:subtreeEnd(data,i);
         data.splice(target,0,...group);
       }
-      repairDepth();dirty=true;draw();return;
+      for(const t of Object.values(d.translations||{}))t.sections=data.map(s=>t.sections[previous.indexOf(s)]||{});
+      repairDepth();syncVariants();dirty=true;draw();return;
     }
     if(action==="add"){
       if(data.length>=(step==="fields"?60:150))return notice("The document has reached its field or section limit.",true);
       data.push(step==="fields"?field("",data.at(-1)?.group||"Details"):{title:"",body:"",...(hierarchy(d)?{depth:0}:{})});
     }else if(action==="remove")data.splice(i,1);
     else {const n=i+(action==="up"?-1:1);[data[i],data[n]]=[data[n],data[i]];}
-    dirty=true;draw();
+    if(step==="sections")for(const t of Object.values(d.translations||{})){
+      if(action==="remove")t.sections.splice(i,1);
+      if(action==="up"||action==="down"){
+        const n=i+(action==="up"?-1:1);[t.sections[i],t.sections[n]]=[t.sections[n],t.sections[i]];
+      }
+    }
+    syncVariants();dirty=true;draw();
     if(action==="add")root.querySelector(".dc-panel article:last-of-type input")?.focus();
     return;
   }
   if(action==="save"&&d.sections.some(s=>s.bodyHtml!==undefined)&&!richSections)return notice("Update the Wix backend before saving rich sections.",true);
   if(action==="save"&&letterheaded(d)&&!manualLetterhead)return notice("Update the Wix Document Creator backend before saving letterhead or hierarchy changes.",true);
+  if(action==="save"&&!editions&&(d.style||d.language||d.translations||d.issuerDetails))return notice("Update the Wix runtime to preserve this layout and its languages.",true);
   if(action==="save"&&window.SkandiForm.applies(d)&&!formHeadings&&
       (d.completedBy||d.instructions||d.returnTo||d.confidential||d.fields.some(f=>f.box&&f.box!=="standard"))){
     return notice("This Wix backend cannot preserve the new form layout. Update the Document Creator runtime and reload before saving this layout.",true);
   }
-  const stamp={id:row?.id,updatedAt:row?.updatedAt};
+  const stamp={language:d?(viewLanguage||defaultLanguage()):"",id:row?.id,updatedAt:row?.updatedAt};
   if(action==="open")return run("Opening…",async()=>{select((await request("OPEN",{id})).row);navigate("details");});
   if(action==="save")return run("Saving private draft…",async()=>{
     select((await request("SAVE",{...stamp,design:d})).row);draw();return "Draft saved. Nothing has been published.";
   });
-  if(action==="actual-pdf")return run("Preparing exact A4 preview…",async()=>{
+  if(action==="actual-pdf")return run("Preparing exact PDF preview…",async()=>{
     const saved= row&&row.status!=="DRAFT";
     const result=await request(saved?"PDF":"DRAFT_PDF",saved?{...stamp,customerCopy}:{...stamp,customerCopy,design:d});
     await window.SkandiRich.showPdf(result.file);return "Actual PDF preview ready. Nothing was published.";

@@ -159,13 +159,15 @@ function newDraft() {
   show("New document",'<form id="createDocument"><label>Definition<select id="newCode" required>'+
     option("","Choose a definition")+defs.map(r=>option(r.code,r.code+" · "+r.name)).join("")+
     '</select></label><div id="templateInfo" class="muted"></div><label>Booking cart ID<input id="newBooking" maxlength="160" pattern="[a-zA-Z0-9_\\-]+" autocomplete="off"></label>'+
-    '<label>Service ID (optional)<input id="newService" maxlength="160"></label>'+
+    '<label id="newLanguageBox" hidden>Language<select id="newLanguage"></select></label><label>Service ID (optional)<input id="newService" maxlength="160"></label>'+
     '<p class="muted">The document will be created at '+esc(state.station)+'. A linked customer form needs a valid booking.</p>'+
     '<button class="primary">Create draft</button></form>');
   $("newCode").onchange=()=>{
     const d = defs.find(x=>x.code===$("newCode").value);
     $("templateInfo").textContent = d ? "Version "+d.template_version+" · "+(d.field_count ? d.field_count+" fields" :
       "No managed fields. Configure the definition before creating an editable form.") : "";
+    $("newLanguageBox").hidden=!!d?.booking_required||!d?.languages?.length;
+    $("newLanguage").innerHTML=(d?.languages||[]).map(k=>option(k,({en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"})[k])).join("");
     $("newBooking").required=!!d?.booking_required;
     $("newBooking").parentElement.firstChild.textContent=d?.booking_required ? "Booking cart ID (required)" : "Booking cart ID (optional)";
   };
@@ -173,7 +175,7 @@ function newDraft() {
     e.preventDefault();
     const def=defs.find(x=>x.code===$("newCode").value);
     if (def) request("CREATE",{documentCode:def.code,expectedTemplateVersion:def.template_version,
-      bookingId:$("newBooking").value.trim(),serviceId:$("newService").value.trim()});
+      language:$("newLanguage").value,bookingId:$("newBooking").value.trim(),serviceId:$("newService").value.trim()});
   };
 }
 function fieldCard(field,index,canShare) {
@@ -318,6 +320,7 @@ function instanceView(data) {
     '<div class="buttons"><button type="button" class="danger" id="confirmAction"></button><button type="button" id="back">Go back</button></div></div></form>'+
     log(data.history);
   const fields=$("documentFields");
+  fields.style.borderTop=window.SkandiForm?.applies(data.layout)?"":"18px solid #022e64";
   if(window.SkandiForm?.applies(data.layout)){
     window.SkandiForm.mount(fields,{layout:data.layout,fields:data.fields,sections:data.layout.sections,
       number:d.document_number,version:data.template,title:data.name,mode:"Staff copy",

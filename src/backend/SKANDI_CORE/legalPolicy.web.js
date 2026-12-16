@@ -10,7 +10,7 @@ import {
 
 export const getPublicLegalHub = webMethod(
   Permissions.Anyone,
-  () => getPublicLegalHubCore()
+  (input={}) => getPublicLegalHubCore(input)
 );
 
 export const getPublicLegalDocument = webMethod(

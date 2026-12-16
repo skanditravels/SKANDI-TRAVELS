@@ -1,5 +1,9 @@
 # SKANDI Uniform Center
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+For linked regulations the signed-in reader displays the approved internal edition and its controlled PDF. The acknowledgment checks that the linked content is still current. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Operational documents
 
 Uniform Center restores the employee’s acknowledgement for the current regulations. Confirmation requires the policy ID, version, displayed update time and staff session. The PDF action opens the configured secure link or renders the saved regulations. This supersedes the bundled historical PDF fallback.

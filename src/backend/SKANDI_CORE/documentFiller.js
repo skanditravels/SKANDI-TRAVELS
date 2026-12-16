@@ -85,14 +85,14 @@ function customerInstance(doc, definition, policy) {
 // Only the geometry for visible answers may cross the member boundary. In
 // particular, never forward the author ID or hidden group labels.
 function memberLayout(layout,visible){
-  if(!layout?.creator||layout.kind!=="FORM")return {};
+  if(!layout?.creator)return {};
   const grid={};
   for(const key of visible.keys()){
     const cell=layout.grid?.[key];
     if(cell)grid[key]={group:cell.group,width:cell.width,box:cell.box};
   }
   const {completedBy,instructions,returnTo,confidential}=layout.header||{};
-  return {layout:{kind:layout.kind,booking:true,header:{completedBy,instructions,returnTo,confidential},grid}};
+  return {layout:{kind:layout.kind,booking:true,style:layout.style,letterhead:layout.letterhead,language:layout.language,header:{completedBy,instructions,returnTo,confidential},grid}};
 }
 export async function getDocumentFillerPayloadCore(input = {}) {
   const { doc, definition } = await ownedCustomerDocument(input);
@@ -189,7 +189,7 @@ export async function downloadDocumentFillerCore(input={}) {
   const payload=doc.issued_payload;
   const signed=payload.execution?.signed;
   const sections=[...policy.visible].map(([key,rule])=>({
-    ...(payload.form?.schema?.layout?{key}:{}),label:rule.label, text:fields[key]===true?"Yes":fields[key]===false?"No":String(fields[key]??"—")
+    ...(payload.form?.schema?.layout?{key}:{}),label:rule.label,...(typeof fields[key]==="boolean"?{boolean:fields[key]}:{}), text:fields[key]===true?"Yes":fields[key]===false?"No":String(fields[key]??"—")
   }));
   if (signed) sections.push({label:"Electronically signed",text:signed.name+" · "+signed.at});
   const pdf=await renderDocumentPdf({title:payload.definitionName || definition.name,number:doc.document_number,

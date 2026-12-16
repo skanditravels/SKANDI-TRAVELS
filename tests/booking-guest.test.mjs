@@ -141,6 +141,7 @@ async function hostHarness(query,store,handlers={}) {
     {session:storage,local:storage,APP_ROUTES:{bookingFlow:'/booking'}},
     ['startBookingSearch','readBookingSearch','readRecentTravelSearch','readResumableBooking','rememberResumableBooking','shiftedBookingDates']);
   const api=await moduleInVm('src/public/bookingFlowHost.js',{
+    preferredDocumentLanguage:()=> 'SV',
     ...defaults,...planning,
     readBookingSearch:id=>planning.readBookingSearch(id)||{search:{origin:'JFK',destination:'ARN'}},
     ...handlers,session:storage,

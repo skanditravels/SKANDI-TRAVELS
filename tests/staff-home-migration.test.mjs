@@ -53,6 +53,12 @@ test("Staff Home renders protected data and published images, refreshes, navigat
  assert.equal(d.getElementById("shTeamImage").src,"https://assets.example.test/team.png");
  [...d.getElementById("shNav").querySelectorAll("button")].find(x=>x.textContent==="DocuNet").click();
  assert(sent.some(m=>m.type==="STAFF_HOME_NAVIGATE"&&m.payload.path===SITE_MAP.docunet));
+ assert.doesNotMatch(d.getElementById("shSystems").textContent,/Document Creator/);
+ receive("STAFF_HOME_DATA",{profile:{firstName:"Test"},apps:[{id:"policies",title:"Policy Control",path:SITE_MAP.policyControl}]});
+ const creator=[...d.querySelectorAll("#shSystems button")].find(x=>x.textContent==="Document Creator");
+ assert.ok(creator);
+ creator.click();
+ assert(sent.some(m=>m.type==="STAFF_HOME_NAVIGATE"&&m.payload.path===SITE_MAP.policyControl));
  d.getElementById("shRefresh").click();
  assert(sent.some(m=>m.type==="STAFF_HOME_REFRESH"));
  receive("STAFF_HOME_ERROR",{message:"Access denied"});

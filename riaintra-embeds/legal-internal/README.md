@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+The existing internal reader controller now passes the saved language and accepts edition changes after staff authentication. See [release notes](../../docs/releases/document-creator.md).
+
 > Current document: `riaintra-embeds/legal-internal/README.md`. Original reference: `HTML_REF/riaintra/RIAINTRA Legal.md`.
 
 

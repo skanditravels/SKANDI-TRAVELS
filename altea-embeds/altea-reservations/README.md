@@ -1,5 +1,9 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+The server resolves approved C01 and C02 content for reservation confirmations and invoices, preserving operational details. Issuance metadata includes the selected template revision and language when configured. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Document acceptance
 
 Keep the merged Reservations backend with both the operational document controls and the OPS-03 passenger allocation and check-off paths. The Phase 6 ZIP alone predates OPS-03. The shared transport now recognizes the fixed allocation table and RPC names. The provider migration is a separate deployment. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).

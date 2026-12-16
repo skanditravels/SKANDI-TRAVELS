@@ -142,7 +142,8 @@ test("the customer list recognizes both saved keys and emits only summary fields
     assert.doesNotMatch(JSON.stringify(documents),/payload|hidden|source_event|traveler|booking_id|settings/);
     const read=f.reads.find(x=>x.table==="document_instances").query;
     assert.equal(read.booking_id,"in.("+cartId+",CART-123)");
-    assert.doesNotMatch(read.select,/\*|payload/);
+    // Only the pinned title scalar may be read from either private payload.
+    assert.doesNotMatch(read.select.replace(",issued_name:issued_payload->>definitionName,assigned_name:live_payload->>definitionName",""),/\*|payload/);
   }
 });
 

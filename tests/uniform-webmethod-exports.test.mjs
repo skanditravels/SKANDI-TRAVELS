@@ -59,7 +59,7 @@ function browser(methods,session={authorized:true}){
   let listener;const replies=[],routes=[];
   const component={onMessage:fn=>{listener=fn;},postMessage:m=>replies.push(m)};
   const $w=id=>{assert.equal(id,'#uniformCenterEmbed');return component;};$w.onReady=fn=>fn();
-  const ctx=vm.createContext({$w,SITE_MAP,isSafeInternalRoute,wixLocation:{to:path=>routes.push(path)},getStaffPortalSession:async()=>session,...methods});
+  const ctx=vm.createContext({preferredDocumentLanguage:()=>"SV",$w,SITE_MAP,isSafeInternalRoute,wixLocation:{to:path=>routes.push(path)},getStaffPortalSession:async()=>session,...methods});
   vm.runInContext(plain(employee),ctx);
   const send=(type,payload={})=>listener({data:{source:'SKANDI_UNIFORM_EMPLOYEE',type,payload}});
   return {replies,routes,send};

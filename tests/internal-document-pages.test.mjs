@@ -66,7 +66,7 @@ test("internal policy deep link accepts published staff content only, clears fai
     sections:[{title:"<b>Section</b>",bodyHtml:'<p onclick="bad()">Hello <strong>team</strong></p><svg onload="bad()"></svg><script>bad()</script><a href="javascript:bad()">Unsafe</a>',
       children:[{title:"Child",bodyHtml:"<p>Details</p>"}]}]}};
   const {doc,handler}=await page(t,"internalPolicies","#internalLegalPolicyEmbed",{
-    wixLocation:{query:{slug:"travel"},to:path=>paths.push(path)},
+    preferredDocumentLanguage:()=>"en",wixLocation:{query:{slug:"travel"},to:path=>paths.push(path)},
     getInternalLegalDocument:async({slug})=>{slugs.push(slug);return result;}
   });
   assert.deepEqual(slugs,["travel"]);

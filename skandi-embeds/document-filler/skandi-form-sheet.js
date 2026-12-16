@@ -3,7 +3,7 @@
 (()=>{
 "use strict";
 const names={BLANK:"Printable form",REPORT:"Incident report",FORM:"Form",AGREEMENT:"Agreement"};
-const applies=layout=>!!layout&&Object.hasOwn(names,layout.kind);
+const applies=layout=>!!layout&&(layout.style?layout.style==="form":Object.hasOwn(names,layout.kind));
 function part(tag,style,value){
   const el=document.createElement(tag);
   el.className="sf-"+style;
@@ -37,7 +37,8 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   const label=(brandKeys[h.brand]||brandKeys.travels)[0],brand=part("div","brand",label);
   brand.dataset.brand=h.brand||"travels";applyLogo(brand);
   const top=part("div","letterhead");
-  top.append(brand,part("div","office",h.contact||h.owner||label));
+  const legal=layout.issuerDetails||h;
+  top.append(brand,part("div","office",h.contact||legal.issuer||h.owner||label));
   const panel=part("div","routing");
   const left=part("div","routing-party");
   left.append(part("b","cap","Recipient / Addressee"),part("div","routing-value",h.recipient||(layout.kind==="AGREEMENT"?"Agreement parties":"Controlled distribution")));
@@ -48,7 +49,8 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   }
   panel.append(left,right);headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top,panel);
   const footer=part("div","letter-footer");
-  const copy=part("div","footer-copy",h.footerText||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
+  const identity=[legal.issuer,legal.region!=="INT"&&legal.region,legal.office,legal.registration,legal.registeredContact||legal.contact,h.footerText].filter(Boolean).join(" · ");
+  const copy=part("div","footer-copy",identity||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
   footer.append(copy);
   if(h.footerStyle==="group"){
     const member=part("div","member");member.append(part("b","cap",h.brand==="group"?"Group identification":"Member of"));
@@ -86,30 +88,33 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   const sheet=part("article","sheet");
   if(answer===preview)sheet.classList.add("sf-preview");
   const top=part("div","top"),brand=part("div","brand","SKANDI TRAVELS"),id=part("div","ref");
+  const copy=({sv:["Fylls i av","Skickas till","Obligatoriska fält","Konfidentiellt"],no:["Fylles ut av","Sendes til","Obligatoriske felt","Konfidensielt"],da:["Udfyldes af","Sendes til","Obligatoriske felter","Fortroligt"],fi:["Täyttäjä","Palautus","Pakolliset kentät","Luottamuksellinen"]})[layout.language]||["To be completed by","Return to","Required fields","Confidential"];
+  brand.dataset.brand=selected?.brand||"travels";
   applyLogo(brand);
   const ref=[number,version&&"Version "+version].filter(Boolean).join("   /   ");
   id.append(part("b","number",ref||names[layout.kind]));
-  if(h.confidential)id.append(part("span","privacy","Confidential"));
+  if(h.confidential)id.append(part("span","privacy",copy[3]));
   top.append(brand,id);
   const header=part("div","summary");
   const who=part("div","party"),purpose=part("div","purpose"),destination=part("div","route");
-  who.append(part("b","cap","To be completed by"),part("span","value",h.completedBy||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff")));
+  who.append(part("b","cap",copy[0]),part("span","value",h.completedBy||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff")));
   purpose.append(part("div","title",title||names[layout.kind]));
   if(h.instructions)purpose.append(part("p","instructions",h.instructions));
-  if(fields.some(f=>f.required))purpose.append(part("b","required","* Required fields"));
-  destination.append(part("b","cap","Return to"),part("span","value",h.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control")));
+  if(fields.some(f=>f.required))purpose.append(part("b","required","* "+copy[2]));
+  destination.append(part("b","cap",copy[1]),part("span","value",h.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control")));
   header.append(who,purpose,destination);
   let headHost,footHost;
   if(selected){
     sheet.classList.add("sf-letter-sheet");
-    const band=part("div","letter-band",(brandKeys[selected.brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+names[layout.kind].toUpperCase());
+    const band=part("div","letter-band",(brandKeys[selected.brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(names[layout.kind]||layout.kind||"Document").toUpperCase());
     headHost=part("div","letter-wrap");footHost=part("div","letter-foot");
     sheet.append(band,headHost,header);
   }else sheet.append(top,header);
   const prose=()=>{
     for(const [i,s] of sections.entries()){
       const block=part("div","prose");
-      block.append(part("strong","heading",(i+1)+". "+s.title));
+      if(s.format==="break")block.classList.add("sf-break");
+      if(s.format!=="paragraph")block.append(part("strong","heading",(s.format==="heading"?"":(i+1)+". ")+(s.title||"")));
       if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
       else block.append(part("p","instructions",s.body));
       sheet.append(block);
@@ -145,13 +150,23 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
 // staff identities, example company registration values or private routing notes.
 function decoratePolicy(headHost,footHost,policy){
   const internal=policy.scope==="internal",brand=String(policy.brand||"").toUpperCase()==="ALTEA"?"altea":"travels";
-  const layout={kind:"POLICY",letterhead:{brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
+  const layout={kind:"POLICY",letterhead:{...policy.letterhead,...policy.editions?.letterhead,brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
     recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
     classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
   decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
     mode:internal?"Internal Use Only":"External Publication"});
   const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
   headHost.prepend(band);
+  const languages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
+  if(policy.languages?.length>1){
+    const input=part("select","read-language");
+    input.id="readEdition";input.setAttribute("aria-label","Document language");
+    for(const code of policy.languages){
+      if(Object.hasOwn(languages,code))input.add(new Option(languages[code],code,false,policy.language===code));
+    }
+    headHost.append(input);
+  }
+  if(policy.downloadError)headHost.append(part("p","instructions","PDF unavailable. The published text is below."));
 }
 // Inert, allowlisted document markup. Keep imported images self-contained;
 // allow existing HTTPS policy images only in the explicitly selected read view.

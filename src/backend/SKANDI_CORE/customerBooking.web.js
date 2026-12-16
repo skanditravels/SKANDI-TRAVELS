@@ -87,8 +87,11 @@ async function publicCall(handler, input = {}) {
   try { return await handler(input || {}); }
   catch (error) { throw publicMessage(error); }
 }
-async function memberCall(handler, input = {}) {
-  try { return await handler(await memberContext(), input || {}); }
+async function memberCall(handler, input = {}, cart=false) {
+  try {
+    const member=await memberContext();
+    return await handler(cart?{...member,documentLanguage:input?.documentLanguage}:member, input || {});
+  }
   catch (error) { throw publicMessage(error); }
 }
 function guestContext(token) {
@@ -183,7 +186,7 @@ export const createBookingCartFromOffer = webMethod(Permissions.Anyone, async (i
   try {
     const member = await optionalMemberContext();
     const context = member || guestContext(input.cartToken);
-    const result = await createBookingCartFromOfferCore(context, input || {});
+    const result = await createBookingCartFromOfferCore({...context,documentLanguage:input.documentLanguage}, input || {});
     return {...result,cartToken:context.guestHash ? String(input.cartToken) : ""};
   }
   catch (error) { throw publicMessage(error); }
@@ -196,7 +199,7 @@ export const quoteCar = webMethod(Permissions.Anyone, (input = {}) => publicCall
 export const getCarQuote = webMethod(Permissions.Anyone, (input = {}) => publicCall(getCarQuoteCore, input));
 
 
-export const createFlightCart = webMethod(Permissions.SiteMember, (input = {}) => memberCall(createFlightCartCore, input));
+export const createFlightCart = webMethod(Permissions.SiteMember, (input = {}) => memberCall(createFlightCartCore, input, true));
 export const loadBookingCart = webMethod(Permissions.Anyone, (input = {}) => bookingCall(async (context, input) => {
   const loaded = await loadBookingCartCore(context, input, { includeTravelers: input.view === "apis" });
   if (input.view === "apis" && loaded.sensitive) {
@@ -226,13 +229,13 @@ export const loadBookingConfirmation = webMethod(Permissions.Anyone, (input = {}
 export const loadBookingDocuments = webMethod(Permissions.Anyone, (input = {}) => bookingCall(loadBookingDocumentsCore, input));
 
 
-export const createHotelCart = webMethod(Permissions.SiteMember, (input = {}) => memberCall(createHotelCartCore, input));
+export const createHotelCart = webMethod(Permissions.SiteMember, (input = {}) => memberCall(createHotelCartCore, input, true));
 export const saveHotelGuests = webMethod(Permissions.Anyone, (input = {}) => bookingCall(saveHotelGuestsCore, input));
 export const prepareHotelPayment = webMethod(Permissions.Anyone, (input = {}) => bookingCall(prepareHotelPaymentCore, input, {preflightEmail:true}));
 export const commitHotelBooking = webMethod(Permissions.Anyone, (input = {}) => confirmedBookingCall(commitHotelBookingCore, input));
 
 
-export const createCarCart = webMethod(Permissions.SiteMember, (input = {}) => memberCall(createCarCartCore, input));
+export const createCarCart = webMethod(Permissions.SiteMember, (input = {}) => memberCall(createCarCartCore, input, true));
 export const saveCarDriver = webMethod(Permissions.SiteMember, (input = {}) => memberCall(saveCarDriverCore, input));
 export const prepareCarCheckout = webMethod(Permissions.SiteMember, (input = {}) => memberCall(prepareCarCheckoutCore, input));
 export const commitCarBooking = webMethod(Permissions.SiteMember, (input = {}) => confirmedMemberCall(commitCarBookingCore, input));

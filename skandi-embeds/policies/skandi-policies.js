@@ -116,6 +116,20 @@ function flatten(items,prefix=[]){
   return out;
 }
 
+
+let editionUrl="";
+function editionFile(v){
+  if(editionUrl){URL.revokeObjectURL(editionUrl);editionUrl="";}
+  if(!v.currentPdf?.base64)return "";
+  const bytes=Uint8Array.from(atob(v.currentPdf.base64),c=>c.charCodeAt(0));
+  editionUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  return editionUrl;
+}
+document.addEventListener("change",e=>{
+  if(e.target.id==="readEdition")post("LEGAL_DOCUMENT_REFRESH",{language:e.target.value});
+});
+
+
 function normalizeDocument(payload={}){
   const value=payload.document||payload.policy||payload||{};
   return{
@@ -138,7 +152,7 @@ function normalizeDocument(payload={}){
     approvedByName:value.approvedByName||value.approved_by_name||"",
     version:value.version||"1.0",
     updatedAt:value.updatedAt||value.updated_at||value.publishedAt||value.published_at||"",
-    pdfUrl:safeUrl(value.pdfUrl||value.pdf_file_url||""),
+    pdfUrl:editionFile(value),languages:value.languages,language:value.language,letterhead:value.letterhead,downloadError:value.downloadError,
     pdfFileName:value.pdfFileName||value.pdf_file_name||"",
     acknowledgementRequired:
       value.acknowledgementRequired===true ||
@@ -381,7 +395,7 @@ function acknowledgementMarkup(){
 
 function collectAcknowledgement(){
   return{
-    submissionId:ackSubmissionId,
+    submissionId:ackSubmissionId,language:current.language,policyUpdatedAt:current.updatedAt,
     policyId:current?.policyId||"",
     documentId:current?.documentId||"",
     slug:current?.slug||"",
@@ -541,8 +555,8 @@ function render(){
 
         ${current.pdfUrl?`
           <div class="head-actions">
-            <a class="action-btn secondary" href="${esc(current.pdfUrl)}" target="_blank" rel="noopener noreferrer">
-              Open published PDF
+            <a class="action-btn secondary" href="${esc(current.pdfUrl)}" download="${esc(current.documentId)}-${esc(current.language)}.pdf" rel="noopener noreferrer">
+              Download PDF
             </a>
           </div>
         `:""}

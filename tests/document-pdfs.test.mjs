@@ -64,6 +64,7 @@ function fixture() {
       });
       return request;
     }}},["generatePolicyFile","renderPolicyPdf","policyFileUrl","policyBlocks","policyLayout","printable"]);
+  Object.assign(pdf,backend("documentEditions",{},["letterhead","policyLabel","policyEdition"]));
   const api=backend("policyControl",{...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
     ["previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
@@ -152,4 +153,29 @@ test("rich policy preview renders without changing the policy or uploading a fil
   assert.equal(f.files.length,0);assert.equal(f.writes.length,0);assert.equal(f.history.length,0);
   f.session.apps=[];
   await assert.rejects(f.previewPolicyPdfCore({policy:draft}),/ACCESS_REQUIRED/);
+});
+
+test("current published editions have a fresh scoped PDF even with no archived file",async()=>{
+  const f=fixture();
+  Object.assign(f.policy,{pdf_file_url:null,pdf_status:"pending"});
+  f.policy.sections[0].editions={language:"en",translations:{sv:{title:"Ankomst",summary:"Resan",sections:[
+    {title:"Möte",bodyHtml:"Terminal 2",children:[]}
+  ]}}};
+  const input={slug:"sample",language:"sv-SE"};
+  const check=({document:d})=>{
+    assert.equal(d.language,"sv");
+    assert.equal(d.title,"Ankomst");
+    assert.equal(d.sections[0].title,"Möte");
+    assert.equal(d.version,f.policy.version);
+    assert.equal(d.editions,undefined);
+    assert.ok(d.currentPdf?.base64);
+  };
+  check(await f.getPublicLegalDocumentCore(input));
+  const fallback=await f.getPublicLegalDocumentCore({...input,language:"fi"});
+  assert.equal(fallback.document.language,"en");
+  assert.equal(fallback.document.sections[0].editions,undefined);
+  f.policy.scope="internal";
+  await assert.rejects(f.getPublicLegalDocumentCore(input),/LEGAL_DOCUMENT_NOT_FOUND/);
+  check(await f.getInternalLegalDocumentCore(input));
+  assert.equal(f.writes.length+f.files.length+f.history.length,0);
 });

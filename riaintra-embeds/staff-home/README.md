@@ -1,5 +1,9 @@
 # RIAINTRA Home
 
+## INFO / LOG · 2026-12-16 · Document Creator language editions
+
+Connected systems now includes Document Creator for sessions that already have the policies application. Both the current and older Policy Control label navigate to the same server-provided path. See [release notes](../../docs/releases/document-creator.md).
+
 Canonical route `/riaintra/home`, component `#staffHomeEmbed`, masterPage owner. The standard universal receiver builds `skandi-staff-home.{html,css,js}`. Existing staff and HR services remain authoritative. Layout reference: supplied intra.html, interpreted for current SKANDI branding and real staff data. No static demonstration records.
 
 ## INFO / LOG · 2026-12-16

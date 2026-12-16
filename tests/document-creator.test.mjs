@@ -75,6 +75,7 @@ function fixture() {
   Object.assign(services,core("documentRich","normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["policyControl","policyCreatorSessionCore"],
+    ["documentEditions","letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
     ["documentExecution","executionSettings,signatureOffer,mayDecide,executionSummary,prepareDelivery"],
     ["documentControl","getDocumentControlRecordCore,publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
@@ -315,4 +316,118 @@ test("rich sections remain pinned and unsaved draft preview has no storage side 
   assert.match(draft.design.sections[0].body,/Important terms/);
   await f.run("PUBLISH",draft);
   assert.match(f.db.document_definitions.at(-1).field_schema.layout.sections[0].bodyHtml,/<table>/);
+});
+
+function multilingual(code="C01"){
+  return {...design(code,code==="C02"?"INVOICE":"CONFIRMATION",[
+    field("reference",{source:"reference",required:true}),field("total",{source:"total"}),field("private")]),
+    language:"en",style:"sections",booking:true,translations:{sv:{
+      title:"Bokningsbekräftelse",sections:[{title:"Resa",body:"Kontrollera din bokning."}],
+      fields:{form_reference:{group:"Resa",label:"Bokningsnummer"},form_total:{group:"Pris",label:"Totalt"},
+        form_private:{group:"Internt",label:"Intern anteckning"}}}}};
+}
+test("one published definition selects the saved booking language, pins the selected strings and keeps field grants",async()=>{
+  const f=fixture(),d=multilingual();
+  d.translations.sv.fields.form_private.audience="customer";
+  const draft=await f.save(d);
+  await f.run("PDF",draft,{language:"sv-SE",customerCopy:true});
+  assert.equal(f.pdfs.at(-1).title,"Bokningsbekräftelse");
+  assert.ok(!f.pdfs.at(-1).sections.some(s=>s.label.includes("Intern")));
+  await f.run("PUBLISH",draft);
+  const def=f.db.document_definitions[0];
+  assert.equal(f.db.document_templates.length,1);
+  assert.equal(def.field_schema.layout.language,"en");
+  f.cart.payload={documentLanguage:"sv-SE"};
+  await f.createControlledDocumentCore({code:"C01",bookingId:"TEST-01",language:"en"});
+  const copy=f.db.document_instances[0].live_payload;
+  assert.equal(copy.definitionName,"Bokningsbekräftelse");
+  assert.equal(copy.form.schema.properties.form_reference.label,"Bokningsnummer");
+  assert.equal(copy.form.schema.properties.form_private.customerVisible,false);
+  assert.equal(copy.form.schema.layout.translations,undefined);
+  assert.equal(copy.documentLanguage,"sv");
+  const delivery=f.bookingEdition(def,f.cart);
+  assert.equal(delivery.fields.length,2);
+  assert.equal(delivery.fields[1].text,"0");
+  assert.equal(f.editionHtml(delivery).includes("Intern anteckning"),false);
+  def.field_schema.layout.translations.sv.title="Revision";
+  assert.equal(copy.definitionName,"Bokningsbekräftelse");
+  f.cart.payload.documentLanguage="FI";
+  await assert.rejects(f.createControlledDocumentCore({code:"C01",bookingId:"TEST-01"}),/LANGUAGE_UNAVAILABLE/);
+  assert.throws(()=>f.bookingEdition(def,f.cart),/LANGUAGE_UNAVAILABLE/);
+  assert.equal(f.db.document_instances.length,1);
+  assert.deepEqual(["nb-NO","nn","dk","da-DK","fi_FI","sv-SE","en-US"].map(f.documentLanguage),["no","no","da","da","fi","sv","en"]);
+});
+test("incomplete translations may be saved but cannot be published, and a Swedish issuer requires registration",async()=>{
+  const f=fixture(),d=multilingual();
+  delete d.translations.sv.fields.form_total;
+  const draft=await f.save(d);
+  await assert.rejects(f.run("PUBLISH",draft),/CREATOR_INVALID|TRANSLATION_INCOMPLETE/);
+  assert.deepEqual(f.db.document_definitions[0].field_schema,{});
+  const second=await f.save({...multilingual(),issuerDetails:{region:"SE",issuer:"Example",office:"Stockholm"}},draft);
+  await assert.rejects(f.run("PUBLISH",second),/ISSUER_INVALID/);
+});
+test("a multilingual manual stages one reviewed PDF with translated headings at the same depth",async()=>{
+  const f=fixture(),d={...design("MAN-01","MANUAL",[]),toc:true,brand:"travels",revision:"1.0",
+    services:["ALL"],markets:["ALL"],audiences:["OPS"],language:"en",
+    sections:[{title:"Arrival",body:"Check the time.",depth:0},{title:"At the hotel",body:"Check in.",depth:1}],
+    translations:{sv:{title:"Ankomst",sections:[{title:"Ankomst",body:"Kontrollera tiden."},{title:"På hotellet",body:"Checka in."}]}}};
+  await f.run("STAGE",await f.save(d));
+  assert.equal(f.uploads.length,1);
+  const [sv]=f.pdfs.at(-1).editions;
+  assert.equal(sv.title,"Ankomst");
+  assert.equal(sv.layout.sections[1].depth,1);
+  assert.equal(sv.layout.toc,true);
+});
+test("checkout sends a scoped verified document link only once, entirely from the confirmed cart and published C01",async()=>{
+  const f=fixture(),calls=[],verified=[],stored=[];
+  await f.run("PUBLISH",await f.save(multilingual()));
+  f.db.customer_notifications=[];
+  Object.assign(f.cart,{status:"Confirmed",email:"guest@example.test",payload:{documentLanguage:"sv-SE",
+    bookingReference:"TEST",payment:{status:"succeeded"}}});
+  const services={...f,SITE_MAP:{support:"/help",documentFiller:"/fill"},APP_ROUTES:{myProfile:"/member"},
+    EMAIL_PLATFORM:{siteUrl:"https://example.test"},text:(x,n)=>String(x??"").slice(0,n),auth:{elevate:fn=>fn},elevate:fn=>fn,
+    loadBookingCartCore:async()=>({row:f.cart,cart:{}}),customTrigger:{runTrigger:async x=>calls.push(x)},
+    secrets:{getSecretValue:async()=>"11111111-1111-4111-8111-111111111111"},
+    renderDocumentPdf:async args=>{stored.push(args);return {size:4,sha256:"a".repeat(64),base64:"JVBERg=="};},
+    verifyBytes:async(url,file)=>verified.push(file.sha256),
+    storageCreateSignedReadUrl:async({path,bucket})=>{
+      assert.equal(bucket,"skandi-private-assets");assert.match(path,/^booking-confirmations\/[a-f0-9]{64}\/[a-f0-9]{64}\.pdf$/);
+      return {public:false,signedUrl:"https://example.test/pdf?token=short-lived"};
+    }};
+  Object.assign(services,core("bookingDocuments","prepareConfirmation,saveConfirmation,confirmationDownload,reservationEdition",services));
+  const api=core("bookingConfirmationEmail","dispatchConfirmedBookingEmailCore",services);
+  const send=()=>api.dispatchConfirmedBookingEmailCore({memberId:"member"},f.cart.cart_id);
+  f.db.document_definitions[0].settings.requires_approval=true;
+  await assert.rejects(send(),/APPROVAL_REQUIRED/);
+  f.db.document_definitions[0].settings.requires_approval=false;
+  f.cart.payload.documentLanguage="fi";
+  await assert.rejects(send(),/LANGUAGE_UNAVAILABLE/);
+  assert.equal(calls.length,0);
+  f.cart.payload.documentLanguage="sv";
+  assert.equal((await send()).status,"TRIGGER_ACCEPTED");
+  assert.equal((await send()).status,"ALREADY_DISPATCH_REQUESTED");
+  assert.equal(verified.length,1);
+  assert.equal(stored[0].sections[0].text,"TEST");
+  assert.equal(calls.length,1);
+  const data=calls[0].payload;
+  assert.equal(data.documentLanguage,"sv");
+  assert.equal(data.documentTitle,"Bokningsbekräftelse");
+  assert.equal(data.documentCenterUrl,"https://example.test/pdf?token=short-lived");
+  assert.doesNotMatch(JSON.stringify(f.db.customer_notifications),/token=|base64/);
+  assert.equal((await services.confirmationDownload(f.cart)).version,"1.1");
+  assert.equal((await services.reservationEdition(f.cart,"BOOKING_CONFIRMATION",true)).layout.title,data.documentTitle);
+});
+test("finance C02 preview uses saved invoice facts, checks authorization and rejects a stale invoice",async()=>{
+  const f=fixture();
+  await f.run("PUBLISH",await f.save(multilingual("C02")));
+  f.db.invoices=[{id:randomUUID(),invoice_number:"INV001",currency:"SEK",total:123,updated_at:instant,payload:{documentLanguage:"sv"}}];
+  const services={...f,...core("bookingDocuments","publishedBookingDefinition",f)};
+  const api=core("financeControl","getFinanceInvoicePreviewCore",services);
+  const input={id:f.db.invoices[0].id,updatedAt:instant,total:999};
+  await assert.rejects(api.getFinanceInvoicePreviewCore(input),/FINANCE_ACCESS_DENIED/);
+  f.session.apps.push({id:"finance-control"});
+  await api.getFinanceInvoicePreviewCore(input);
+  assert.equal(f.pdfs.at(-1).layout.language,"sv");
+  assert.equal(f.pdfs.at(-1).sections[1].text,"123");
+  await assert.rejects(api.getFinanceInvoicePreviewCore({...input,updatedAt:"old"}),/CHANGED/);
 });

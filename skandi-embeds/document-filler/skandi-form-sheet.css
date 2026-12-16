@@ -2,7 +2,7 @@
 .sf-sheet *{box-sizing:border-box;min-width:0}
 .sf-sheet.sf-preview{padding:4%;box-shadow:0 2px 14px #0d2a471a}
 .sf-top,.sf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.sf-top{padding:2.2% 2.5%;margin-bottom:1.7%;border-top:4px solid var(--sf-navy);background:linear-gradient(105deg,#d7e6ff,#f6faff);color:var(--sf-navy)}
+.sf-top{padding:2.2% 2.5%;margin-bottom:1.7%;border-bottom:1px solid #b4c1d1;background:white;color:var(--sf-navy)}
 .sf-brand{font:bold clamp(12px,2.25cqw,19px)/1.05 Arial;letter-spacing:.035em;flex:0 0 39%}
 .sf-brand img{display:block;width:100%;max-width:152px;height:clamp(26px,6.5cqw,50px);object-fit:contain;object-position:left center}
 .sf-ref{text-align:right;display:grid}
@@ -107,3 +107,11 @@ img[data-width="25"]{width:25%}
 img[data-width="50"]{width:50%}
 img[data-width="75"]{width:75%}
 img[data-width="100"]{width:100%}
+
+.sf-sheet:not(.sf-letter-sheet){border-top:18px solid #022e64;print-color-adjust:exact}
+.sf-break{border-top:12px solid #022e64;break-before:page}
+
+.sf-letter-band{background:#022e64;color:#fff;print-color-adjust:exact}
+.sf-brand:not([data-brand=group])::after{content:"A SKANDI GROUP MEMBER";display:block;font:bold 7px Arial;margin-top:6px;letter-spacing:.055em}
+.sf-read-language{margin:12px 0;background:#fff;color:#022e64;padding:8px 14px;border:1px solid #9cacc0;border-radius:6px;font-size:14px}
+@media print{.sf-read-language{display:none}.controlled-policy-sheet::before{content:"";position:fixed;top:0;left:0;right:0;border-top:5mm solid #022e64}}

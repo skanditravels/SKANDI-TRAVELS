@@ -1,3 +1,4 @@
+import { preferredDocumentLanguage } from "public/documentLanguage";
 // /src/pages/Uniform Center.lukfc.js
 // Direct Wix Uniform employee methods; all authorization remains server-side.
 import wixLocation from "wix-location-frontend";
@@ -44,7 +45,7 @@ async function bootstrap(html){
   if(!bootstrapPromise){
     bootstrapPromise=(async()=>{
       const session=await requirePortalSession();if(!session)return null;
-      return callUniform(getUniformEmployeeBootstrap);
+      return callUniform(getUniformEmployeeBootstrap,{language:preferredDocumentLanguage()});
     })().finally(()=>{bootstrapPromise=null;});
   }
   const result=await bootstrapPromise;
@@ -79,7 +80,7 @@ $w.onReady(function(){
       }
       if(type==="UNIFORM_EMPLOYEE_ACK_POLICY"||type==="UNIFORM_EMPLOYEE_POLICY_PDF"){
         const result=await callUniform(type==="UNIFORM_EMPLOYEE_ACK_POLICY"?acknowledgeUniformPolicy:getUniformPolicyPdf,{
-          policyId:msg.policyId||payload.policyId||"",policyVersion:msg.policyVersion||payload.policyVersion||"",
+          language:msg.language||payload.language||preferredDocumentLanguage(),policyId:msg.policyId||payload.policyId||"",policyVersion:msg.policyVersion||payload.policyVersion||"",
           updatedAt:msg.updatedAt||payload.updatedAt||"",confirmed:(msg.confirmed??payload.confirmed)===true});
         sendResult(html,result);return;
       }
