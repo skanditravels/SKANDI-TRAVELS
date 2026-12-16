@@ -570,17 +570,12 @@ function render(){
         :'<div class="error">The published document does not contain any content.</div>';
 
   $("documentHost").innerHTML=`
-    <article class="document" id="policyContent">
+    <article class="document controlled-policy-sheet" id="policyContent">
+      <div class="policy-letterhead" id="policyLetterhead"></div>
       <header class="document-head" data-section-id="policy-document-head">
         <div class="eyebrow" data-content-id="policy-document-eyebrow">SKANDI LEGAL DOCUMENT</div>
         <h1>${esc(current.title)}</h1>
         ${current.summary?`<p class="summary">${esc(current.summary)}</p>`:""}
-
-        <div class="meta-row">
-          <span class="meta-pill"><strong>Effective</strong> ${esc(formatDate(current.effectiveDate))}</span>
-          <span class="meta-pill"><strong>Version</strong> ${esc(current.version)}</span>
-          <span class="meta-pill"><strong>Document</strong> ${esc(current.documentId||"Public policy")}</span>
-        </div>
 
         ${current.pdfUrl?`
           <div class="head-actions">
@@ -615,7 +610,9 @@ function render(){
           </table>
         </section>
       </div>
+      <div class="policy-letterfooter" id="policyLetterFooter"></div>
     </article>`;
+  window.SkandiForm.decoratePolicy($("policyLetterhead"),$("policyLetterFooter"),current);
 
   renderToc(flat);
   renderSuggestions();
