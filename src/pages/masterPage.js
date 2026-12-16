@@ -9,6 +9,7 @@ import { currentMember, authentication } from "wix-members-frontend";
 import { local, memory, session } from "wix-storage-frontend";
 import { createStaffActivitySession, getRiaintraLoginPath, getSuccessFactorsLocation, getSuccessFactorsReturnPath } from "public/riaintraSession.js";
 import { getCustomerHeaderSession, subscribeCustomerNewsletter } from "backend/SKANDI_CORE/customerSession.web";
+import { getSuccessFactorsPortalBootstrap } from "backend/SKANDI_CORE/orgStructure.web";
 import { getAlteaLaunchpadApps, getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import { getPublicTravelInfoPayload } from "backend/SKANDI_CORE/publicContent.web";
 import { getPublicPagePresentation } from "backend/SKANDI_CORE/presentation.web";
@@ -320,23 +321,23 @@ const MOBILE_FOOTER_GATE_PATHS = Object.freeze(new Set([
   "/tours-activities",
   "/activities",
   "/my-profile/support",
-  "/riaintra/success-factors",
-  "/riaintra/success-factors/legal-internal",
-  "/riaintra/success-factors/legal-internal/policies-internal",
-  "/riaintra/success-factors/policy-control",
-  "/riaintra/success-factors/altea",
-  "/riaintra/success-factors/altea/reservations",
-  "/riaintra/success-factors/altea/inventory-control",
-  "/riaintra/success-factors/altea/info-control",
-  "/riaintra/success-factors/altea/timatic",
-  "/riaintra/success-factors/mail",
-  "/riaintra/success-factors/docunet",
-  "/riaintra/success-factors/helpdesk",
-  "/riaintra/success-factors/media-control",
-  "/riaintra/success-factors/store-control",
-  "/riaintra/success-factors/payroll",
-  "/riaintra/success-factors/uniform",
-  "/riaintra/success-factors/uniform/admin-control",
+  "/riaintra/home",
+  "/riaintra/home/legal-internal",
+  "/riaintra/home/legal-internal/policies-internal",
+  "/riaintra/home/policy-control",
+  "/riaintra/home/altea",
+  "/riaintra/home/altea/reservations",
+  "/riaintra/home/altea/inventory-control",
+  "/riaintra/home/altea/info-control",
+  "/riaintra/home/altea/timatic",
+  "/riaintra/home/mail",
+  "/riaintra/home/docunet",
+  "/riaintra/home/helpdesk",
+  "/riaintra/home/media-control",
+  "/riaintra/home/store-control",
+  "/riaintra/home/payroll",
+  "/riaintra/home/uniform",
+  "/riaintra/home/uniform/admin-control",
   "/my-profile",
   APP_ROUTES.myRoster,
   "/travel-info/flight-status"
@@ -856,7 +857,7 @@ async function staffMobileNavigation(staff) {
   const navigation = { family, tabs:[], groups:[] };
   if (!staff.authorized) return navigation;
 
-  const workspace = { label:"Success Factors", shortLabel:"Workspace", icon:"workspace", path:SITE_MAP.successFactors };
+  const workspace = { label:"RIAINTRA Home", shortLabel:"Home", icon:"workspace", path:SITE_MAP.staffHome };
   const launchpad = { label:"ALTEA Launchpad", shortLabel:"ALTEA", icon:"altea", path:SITE_MAP.alteaLaunchpad };
   const shared = [
     workspace,
@@ -1019,6 +1020,40 @@ async function handleMasterMessage(embed, message = {}) {
       flightsHosts.set(embed, host);
     }
     await host(message);
+    return true;
+  }
+
+  if (source === "SKANDI_STAFF_HOME") {
+    if ("#" + String(embed.id || "").replace(/^#/, "") !== "#staffHomeEmbed") return true;
+    if (!["STAFF_HOME_READY","STAFF_HOME_REFRESH","STAFF_HOME_NAVIGATE","STAFF_HOME_LOGOUT"].includes(type)) return true;
+    const staff = await getStaffState();
+    const identity = compiledIdentity(embed, staff);
+    if (!identity.allowed || identity.key !== "staffHome" || !hasManualRiaintraSession()) {
+      postToEmbed(embed,"STAFF_HOME_ERROR",{message:"An authorized RIAINTRA session is required."}); return true;
+    }
+    const allowedApps = (staff.apps || []).filter(app=>app.path && isSafeRoute(app.path));
+    if(type==="STAFF_HOME_NAVIGATE"){
+      const path=String(payload.path||"");
+      if(path===SITE_MAP.successFactors || allowedApps.some(app=>app.path===path)) navigate(path);
+      return true;
+    }
+    if(type==="STAFF_HOME_LOGOUT"){
+      await logoutRiaintraSession(); alexandraGlobal?.clear?.();
+      wixLocationFrontend.to(SITE_MAP.staffLogin,{disableScrollToTop:false}); return true;
+    }
+    try {
+      const portal = await getSuccessFactorsPortalBootstrap();
+      if (portal?.ok !== true) throw new Error("Staff portal unavailable");
+      if (resolveBuildRoute(currentPathString())?.key !== "staffHome" || !hasManualRiaintraSession()) return true;
+      pushMasterConfig(embed);
+      const p = staff.profile || {};
+      postToEmbed(embed,"STAFF_HOME_DATA",{
+        profile:{displayName:p.displayName||p.name||p.firstName,firstName:p.firstName,skId:p.skId,baseCode:p.baseCode||p.station,jobTitle:p.jobTitle},
+        apps:allowedApps,news:portal.news||[],tasks:portal.tasks||[],notifications:portal.notifications||[],
+        readNotificationIds:portal.readNotificationIds||[],completedTaskIds:portal.completedTaskIds||[],
+        dismissedTaskIds:portal.dismissedTaskIds||[],favoriteApps:portal.favoriteApps||[]
+      });
+    } catch (_) { postToEmbed(embed,"STAFF_HOME_ERROR",{message:"The staff homepage could not load. Refresh to try again."}); }
     return true;
   }
 
