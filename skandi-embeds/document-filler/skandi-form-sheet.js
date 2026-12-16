@@ -109,7 +109,9 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   const prose=()=>{
     for(const [i,s] of sections.entries()){
       const block=part("div","prose");
-      block.append(part("strong","heading",(i+1)+". "+s.title),part("p","instructions",s.body));
+      block.append(part("strong","heading",(i+1)+". "+s.title));
+      if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
+      else block.append(part("p","instructions",s.body));
       sheet.append(block);
     }
   };
@@ -151,5 +153,30 @@ function decoratePolicy(headHost,footHost,policy){
   const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
   headHost.prepend(band);
 }
-window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy});
+// Inert, allowlisted document markup. Keep imported images self-contained;
+// allow existing HTTPS policy images only in the explicitly selected read view.
+const richTags=new Set("p div span br b strong i em u s del sub sup a blockquote pre code ul ol li hr h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr th td caption img".split(" "));
+const richBlocked=new Set("script style iframe object embed form input button textarea select meta link base svg math template video audio source picture".split(" "));
+const richImage=s=>typeof s==="string"&&s.length<=100000&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
+function richHtml(value,allowExternal=false){
+  const template=document.createElement("template");template.innerHTML=String(value||"");
+  for(const el of [...template.content.querySelectorAll("*")]){
+    const tag=el.localName;
+    if(el.namespaceURI!=="http://www.w3.org/1999/xhtml"||richBlocked.has(tag)){el.remove();continue;}
+    if(!richTags.has(tag)){el.replaceWith(...el.childNodes);continue;}
+    const a=Object.fromEntries([...el.attributes].map(x=>[x.name,x.value]));
+    for(const attr of [...el.attributes])el.removeAttribute(attr.name);
+    if(tag==="a"&&a.href&&!/[\x00-\x20\\]/.test(a.href)&&(/^(?:https?:\/\/|mailto:|tel:|#)/i.test(a.href)||/^\/(?!\/)/.test(a.href))){
+      el.setAttribute("href",a.href);el.setAttribute("rel","noopener noreferrer");
+    }
+    if(["td","th"].includes(tag))for(const key of ["colspan","rowspan"])if(/^[1-9]\d?$/.test(a[key]||""))el.setAttribute(key,a[key]);
+    if(tag==="img"){
+      if(!richImage(a.src)&&!(allowExternal&&/^https:\/\/[^\x00-\x20\\]+$/i.test(a.src||"")&&(a.src||"").length<=2000)){el.replaceWith(document.createTextNode(a.alt||""));continue;}
+      el.setAttribute("src",a.src);el.setAttribute("alt",(a.alt||"").slice(0,160));
+      el.setAttribute("data-width",["25","50","75","100"].includes(a["data-width"])?a["data-width"]:"100");
+    }
+  }
+  return template.innerHTML;
+}
+window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy,richHtml,richImage});
 })();
