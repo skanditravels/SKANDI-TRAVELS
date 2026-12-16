@@ -1044,12 +1044,14 @@ async function handleMasterMessage(embed, message = {}) {
       wixLocationFrontend.to(SITE_MAP.staffLogin,{disableScrollToTop:false}); return true;
     }
     try {
-      const [portal,roster,docs] = await Promise.all([getSuccessFactorsPortalBootstrap(),
+      const [portal,roster,docs,presentation] = await Promise.all([getSuccessFactorsPortalBootstrap(),
         allowedApps.some(app=>app.id==="myroster")?getMyRosterBootstrap({}).catch(()=>null):Promise.resolve(null),
-        allowedApps.some(app=>app.id==="docunet-viewer")?getDocuNetViewerBootstrap().catch(()=>null):Promise.resolve(null)]);
+        allowedApps.some(app=>app.id==="docunet-viewer")?getDocuNetViewerBootstrap().catch(()=>null):Promise.resolve(null),
+        currentPagePresentation({force:type==="STAFF_HOME_REFRESH"}).catch(()=>null)]);
       if (portal?.ok !== true) throw new Error("Staff portal unavailable");
       if (resolveBuildRoute(currentPathString())?.key !== "staffHome" || !hasManualRiaintraSession()) return true;
       pushMasterConfig(embed);
+      postToEmbed(embed,"SKANDI_PRESENTATION_DATA",{mediaSlots:presentation?.mediaSlots||[]});
       const p = staff.profile || {};
       postToEmbed(embed,"STAFF_HOME_DATA",{
         profile:{displayName:p.displayName||p.name||p.firstName,firstName:p.firstName,skId:p.skId,baseCode:p.baseCode||p.station,jobTitle:p.jobTitle},
