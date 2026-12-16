@@ -160,7 +160,7 @@ const {rows}=await inventory(root);
 const mediaHtml=await compilePage(root,rows.find(row=>row.key==='mediaControl'));
 function editor(t,pages){
   const errors=[],sent=[],virtualConsole=new VirtualConsole();virtualConsole.on('jsdomError',error=>errors.push(error.message));
-  const dom=new JSDOM(mediaHtml,{url:'https://example.test/riaintra/success-factors/media-control',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole,beforeParse(w){w.TextDecoder=globalThis.TextDecoder;w.TextEncoder=globalThis.TextEncoder;w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.CSS={supports:()=>true};w.confirm=()=>true;w.postMessage=message=>sent.push(message);}});
+  const dom=new JSDOM(mediaHtml,{url:'https://example.test/riaintra/home/media-control',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole,beforeParse(w){w.TextDecoder=globalThis.TextDecoder;w.TextEncoder=globalThis.TextEncoder;w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});w.CSS={supports:()=>true};w.confirm=()=>true;w.postMessage=message=>sent.push(message);}});
   const w=dom.window,d=w.document;
   t.after(()=>w.close());
   w.dispatchEvent(new w.MessageEvent('message',{source:w,origin:'https://example.test',data:{source:'SKANDI_WIX_PARENT',type:'VOY_ADMIN_BOOTSTRAP_RESULT',payload:{issues:[{issueId:'test-issue',title:'Test issue'}],pages,articles:[],assets:[]}}}));
