@@ -336,7 +336,7 @@ $("refreshOrdersBtn").onclick=()=>refresh("SKANDI_STOREFRONT_ORDERS_REFRESH");
 if($("refreshProductsBtn")) $("refreshProductsBtn").onclick=()=>refresh("SKANDI_STOREFRONT_PRODUCTS_REFRESH");
 $("refreshInventoryBtn").onclick=()=>refresh("SKANDI_STOREFRONT_INVENTORY_REFRESH");
 if($("refreshCollectionsBtn")) $("refreshCollectionsBtn").onclick=()=>refresh("SKANDI_STOREFRONT_COLLECTIONS_REFRESH");
-$("openMediaControlBtn")?.addEventListener("click",()=>post("STORE_CONTROL_NAVIGATE",{path:"/riaintra/success-factors/media-control"}));
+$("openMediaControlBtn")?.addEventListener("click",()=>post("STORE_CONTROL_NAVIGATE",{path:"/riaintra/home/media-control"}));
 $("saveProductBtn").onclick=saveProduct;
 $("clearProductBtn").onclick=clearProduct;
 $("deleteProductBtn").onclick=deleteProduct;
