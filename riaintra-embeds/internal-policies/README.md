@@ -1,5 +1,9 @@
 # RIAINTRA Policies
 
+## INFO / LOG · 2026-12-16 · Controlled policy letterhead
+
+The internal policy reader uses the shared approved logo, navy top band, routing panel and corporate footer. Scope is still verified by the existing internal policy bridge; no authorization change. Source companion files compile with the current receiver. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Document execution
 
 The internal policy detail service resolves a controlled PDF after staff and current internal publication checks. Reopen the detail for a new five-minute private link. A missing link leaves the policy text available. The controller and receiver are unchanged.
