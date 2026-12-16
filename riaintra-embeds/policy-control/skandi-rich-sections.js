@@ -1,0 +1,176 @@
+// Shared authoring controls. Source images stay in the document, never in a
+// public media bucket. The exact preview is the server-generated PDF, not CSS.
+(()=>{
+"use strict";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ranges=new WeakMap();
+const editorFor=el=>el.closest("[data-dc-rich], [data-rich-id]");
+function remember(){
+  const selection=window.getSelection();
+  if(!selection?.rangeCount)return;
+  const node=selection.anchorNode;
+  const editor=editorFor(node?.nodeType===1?node:node?.parentElement);
+  if(editor&&editor.contains(selection.focusNode))ranges.set(editor,selection.getRangeAt(0).cloneRange());
+}
+document.addEventListener("selectionchange",remember);
+function restore(editor){
+  editor.focus();
+  const selection=window.getSelection(),range=ranges.get(editor);
+  if(range&&editor.contains(range.commonAncestorContainer)){
+    selection.removeAllRanges();selection.addRange(range);
+  }else{
+    const next=document.createRange();next.selectNodeContents(editor);next.collapse(false);selection.removeAllRanges();selection.addRange(next);
+  }
+}
+function changed(editor){editor.dispatchEvent(new Event("input",{bubbles:true}));remember();}
+function insert(editor,html){
+  if(!editor.isConnected||editor.getAttribute("contenteditable")!=="true")return;
+  restore(editor);document.execCommand("insertHTML",false,html);changed(editor);
+}
+function command(editor,cmd,value){
+  restore(editor);document.execCommand("styleWithCSS",false,false);
+  document.execCommand(cmd,false,value||null);changed(editor);
+}
+const button=(action,label,title=label)=>'<button type="button" data-rich-action="'+esc(action)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+label+'</button>';
+function extraToolbar(){return button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
+function toolbar(){return '<div class="doc-rich-toolbar">'+button("bold","<b>B</b>","Bold")+button("italic","<i>I</i>","Italic")+button("underline","<u>U</u>","Underline")+button("strikeThrough","<s>S</s>","Strikethrough")+button("heading","Heading")+button("paragraph","Paragraph")+button("insertUnorderedList","• List","Bulleted list")+button("insertOrderedList","1. List","Numbered list")+button("link","Link")+extraToolbar()+button("undo","Undo")+button("redo","Redo")+button("removeFormat","Clear formatting")+'</div>';}
+function table(editor){
+  const rows=Number(window.prompt("Number of rows (including header, 2–30)","4"));
+  if(!Number.isInteger(rows)||rows<2||rows>30)return;
+  const cols=Number(window.prompt("Number of columns (1–8)","3"));
+  if(!Number.isInteger(cols)||cols<1||cols>8)return;
+  const header="<thead><tr>"+Array.from({length:cols},(_,i)=>"<th>Column "+(i+1)+"</th>").join("")+"</tr></thead>";
+  const body="<tbody>"+Array.from({length:rows-1},()=>"<tr>"+Array.from({length:cols},()=>"<td><br></td>").join("")+"</tr>").join("")+"</tbody>";
+  insert(editor,"<table>"+header+body+"</table><p><br></p>");
+}
+function selectedElement(editor,selector){
+  const node=ranges.get(editor)?.startContainer;
+  const el=node?.nodeType===1?node:node?.parentElement;
+  const match=el?.closest(selector);
+  return match&&editor.contains(match)?match:null;
+}
+function expandTable(editor,kind){
+  const cell=selectedElement(editor,"td,th"),row=cell?.parentElement,table=row?.closest("table");
+  if(!table){window.alert("Place the cursor inside a table cell first.");return;}
+  if([...table.querySelectorAll("td,th")].some(c=>c.colSpan!==1||c.rowSpan!==1)){window.alert("Merged-cell tables cannot be resized here.");return;}
+  if(kind==="row"){
+    if(table.rows.length>=150){window.alert("The table has reached its row limit.");return;}
+    const target=table.tBodies[0]||table.createTBody(),newRow=target.insertRow();
+    for(let i=0;i<row.cells.length;i++)newRow.insertCell().append(document.createElement("br"));
+  }else{
+    if([...table.rows].some(r=>r.cells.length>=12)){window.alert("The table has reached its column limit.");return;}
+    for(const r of table.rows){const newCell=document.createElement(r.parentElement.tagName==="THEAD"?"th":"td");newCell.append(document.createElement("br"));r.append(newCell);}
+  }
+  changed(editor);
+}
+function widthChoice(fallback="100"){
+  const raw=window.prompt("Image width as a percentage of the text area (25, 50, 75 or 100)",fallback);
+  if(raw===null)return null;
+  if(!["25","50","75","100"].includes(raw)){window.alert("Choose 25, 50, 75 or 100.");return null;}
+  return raw;
+}
+async function compressedImage(file){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024)throw Error("Choose a JPG, PNG or WebP image up to 12 MB.");
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("This image could not be opened."));img.src=url;});
+    if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>40000000)throw Error("Choose a smaller image.");
+    let scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight)),quality=.85;
+    for(let i=0;i<12;i++){
+      const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const encoded=canvas.toDataURL("image/jpeg",quality);
+      if(window.SkandiForm.richImage(encoded))return encoded;
+      if(quality>.58)quality-=.12;else{scale*=.8;quality=.8;}
+    }
+    throw Error("The image could not fit the document image limit. Use a smaller image.");
+  }finally{URL.revokeObjectURL(url);}
+}
+function importImage(editor){
+  const picker=document.createElement("input");picker.type="file";picker.accept="image/jpeg,image/png,image/webp";
+  picker.addEventListener("change",async()=>{
+    const file=picker.files?.[0];if(!file)return;
+    const width=widthChoice();if(!width)return;
+    const alt=window.prompt("Image description (alternative text)",file.name.replace(/\.[^.]+$/,""));
+    if(alt===null)return;
+    try{const src=await compressedImage(file);if(editor.isConnected)insert(editor,'<p><img src="'+esc(src)+'" alt="'+esc(alt.slice(0,160))+'" data-width="'+width+'"></p><p><br></p>');}
+    catch(e){window.alert(e.message||"Image import failed.");}
+  },{once:true});picker.click();
+}
+document.addEventListener("mousedown",e=>{if(e.target.closest("[data-rich-action]")){remember();e.preventDefault();}});
+document.addEventListener("click",e=>{
+  const action=e.target.closest("[data-rich-action]");
+  if(!action)return;
+  const toolbar=action.closest(".doc-rich-toolbar,.rich-toolbar"),editor=toolbar?.nextElementSibling;
+  if(!editor||editor.getAttribute("contenteditable")!=="true")return;
+  const kind=action.dataset.richAction;
+  if(kind==="table")return table(editor);
+  if(kind==="row"||kind==="column")return expandTable(editor,kind);
+  if(kind==="image")return importImage(editor);
+  if(kind==="resize-image"){
+    const range=ranges.get(editor),node=range?.startContainer,index=range?.startOffset;
+    const image=selectedElement(editor,"img")||(node?.nodeType===1?node.childNodes[index]:null);
+    if(image?.tagName!=="IMG"||!editor.contains(image)){window.alert("Select an image in this section first.");return;}
+    const width=widthChoice(image.dataset.width||"100");if(width){image.dataset.width=width;changed(editor);}return;
+  }
+  if(kind==="heading"||kind==="paragraph")return command(editor,"formatBlock",kind==="heading"?"h3":"p");
+  if(kind==="link"){
+    const url=window.prompt("HTTPS link");if(url&&/^https:\/\/[^\s\\]+$/i.test(url))command(editor,"createLink",url);return;
+  }
+  if(["bold","italic","underline","strikeThrough","insertUnorderedList","insertOrderedList","undo","redo","removeFormat"].includes(kind))command(editor,kind);
+});
+document.addEventListener("paste",e=>{
+  const editor=editorFor(e.target);if(!editor)return;
+  const html=e.clipboardData?.getData("text/html"),text=e.clipboardData?.getData("text/plain");
+  if(!html&&!text)return;
+  e.preventDefault();remember();
+  insert(editor,html?window.SkandiForm.richHtml(html):esc(text).replace(/\r?\n/g,"<br>"));
+});
+let activePreview=null;
+async function showPdf(file){
+  if(!file?.base64?.startsWith("JVBER"))throw Error("CREATOR_UNCONFIRMED");
+  activePreview?.close();
+  const bytes=Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  const overlay=document.createElement("div");overlay.className="doc-pdf-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Actual PDF preview");
+  overlay.innerHTML='<section class="doc-pdf-dialog"><header class="doc-pdf-toolbar"><strong>Actual A4 PDF preview</strong><button type="button" data-pdf="prev" aria-label="Previous page">Previous</button><span data-pdf="count">Loading…</span><button type="button" data-pdf="next">Next</button><label>Zoom <select data-pdf="zoom"><option value="fit">Fit page</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><a data-pdf="download">Download PDF</a><button type="button" data-pdf="close">Close</button></header><p class="doc-pdf-status" role="status">Rendering the actual generated PDF…</p><div class="doc-pdf-viewport"><canvas aria-label="Rendered PDF page"></canvas></div></section>';
+  const get=k=>overlay.querySelector('[data-pdf="'+k+'"]'),canvas=overlay.querySelector("canvas"),viewport=overlay.querySelector(".doc-pdf-viewport"),status=overlay.querySelector(".doc-pdf-status");
+  let pdf=null,task=null,index=1,serial=0,closed=false,resizeObserver;
+  const close=()=>{
+    if(closed)return;closed=true;serial++;task?.cancel();resizeObserver?.disconnect();pdf?.destroy();URL.revokeObjectURL(url);
+    overlay.remove();document.removeEventListener("keydown",key);if(activePreview?.close===close)activePreview=null;
+  };
+  const key=e=>{if(e.key==="Escape")close();};
+  activePreview={close};document.addEventListener("keydown",key);document.body.append(overlay);
+  get("download").href=url;get("download").download="preview-"+(file.fileName||"document.pdf");get("close").onclick=close;get("close").focus();
+  async function draw(){
+    if(!pdf||closed)return;
+    const version=++serial;
+    if(task){task.cancel();try{await task.promise;}catch{}}
+    if(closed||version!==serial)return;
+    const page=await pdf.getPage(index);if(closed||version!==serial)return;
+    const natural=page.getViewport({scale:96/72}),zoom=get("zoom").value;
+    const fit=Math.min(1,Math.max(.15,(viewport.clientWidth-28)/natural.width),Math.max(.15,(viewport.clientHeight-28)/natural.height));
+    const cssScale=zoom==="fit"?fit:Number(zoom),dpr=Math.min(2,window.devicePixelRatio||1);
+    const v=page.getViewport({scale:96/72*cssScale*dpr});
+    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);canvas.style.width=(natural.width*cssScale)+"px";canvas.style.height=(natural.height*cssScale)+"px";
+    get("count").textContent=index+" / "+pdf.numPages;get("prev").disabled=index===1;get("next").disabled=index===pdf.numPages;
+    const mm=(n=>Math.round(n*25.4/72));status.textContent=mm(page.view[2]-page.view[0])+" × "+mm(page.view[3]-page.view[1])+" mm · "+(zoom==="fit"?"Fit page":Math.round(cssScale*100)+"% CSS print scale")+" · Draft preview, not published";
+    task=page.render({canvasContext:canvas.getContext("2d"),viewport:v});
+    try{await task.promise;}catch(e){if(e.name!=="RenderingCancelledException"&&!closed)status.textContent="Preview rendering failed. Download the PDF to inspect it.";}
+  }
+  get("prev").onclick=()=>{if(index>1){index--;void draw();}};
+  get("next").onclick=()=>{if(pdf&&index<pdf.numPages){index++;void draw();}};
+  get("zoom").onchange=()=>void draw();
+  try{
+    const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+    if(closed)return;
+    pdf=await pdfjs.getDocument({data:bytes,useSystemFonts:true}).promise;
+    if(closed){pdf.destroy();return;}
+    await draw();
+    if("ResizeObserver" in window){resizeObserver=new ResizeObserver(()=>{if(get("zoom").value==="fit")void draw();});resizeObserver.observe(viewport);}
+  }catch(e){if(!closed)status.textContent="The PDF viewer is unavailable. Download the generated PDF to inspect exact pagination.";}
+}
+window.SkandiRich=Object.freeze({toolbar,extraToolbar,showPdf});
+})();
