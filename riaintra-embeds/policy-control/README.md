@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Policy corporate layout
+
+The policy preview, public and internal readers, and generated A4 policy PDF share the corporate controlled-document letterhead standard. The existing policy brand and publication scope determine branding, routing and classification. The existing published PDF is not silently replaced. Use Generate PDF under the existing version guard after Wix deployment. See [release notes](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Manual structure and selected corporate letterhead
 
 Document Creator adds a numbered outline with up to 12 heading levels, subtree moves, subsection import and optional linked PDF Table of Contents for manuals, handbooks and procedures. Manuals and agreements offer a selectable approved brand and footer with editable office and routing information, preserving the navy top band. The supplied letterhead reference is the visual basis; IATA/station pills and unverified sample legal details are deliberately excluded. Saved source layouts retain these settings, and new agreement definitions pin them for issue. Previously published files are not overwritten.
