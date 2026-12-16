@@ -54,3 +54,29 @@
   .sf-top,.sf-summary,.sf-group,.sf-line,.sf-words,.sf-cell{break-inside:avoid}
   .sf-group-title{break-after:avoid}
 }
+
+/* Controlled letterhead: plain routing text, no station or IATA badges. */
+.sf-letter-band{padding:12px 4%;background:#022e64;color:white;font-weight:700;letter-spacing:.04em;font-size:11px}
+.sf-letter-sheet.sf-preview{padding:0 0 4%}
+.sf-letter-sheet.sf-preview>:not(.sf-letter-band){margin-left:4%;margin-right:4%}
+.sf-letter-wrap{color:#022e64;font:12px/1.35 Arial,Helvetica,sans-serif;text-align:left;margin-bottom:16px}
+.sf-letterhead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1.5px solid #022e64;margin-bottom:12px}
+.sf-letterhead .sf-brand{flex:0 0 38%}
+.sf-letterhead .sf-brand img{max-width:180px;object-fit:contain}
+.sf-office{text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;color:#253e5b;font-size:11px;flex:1}
+.sf-routing{display:grid;grid-template-columns:1fr 1fr;background:#f4f7fa;border:1px solid #c9d4e2;border-left:3px solid #022e64}
+.sf-routing-party,.sf-routing-data{padding:10px;min-width:0;overflow-wrap:anywhere}
+.sf-routing-data{border-left:1px solid #c9d4e2}
+.sf-routing-value{white-space:pre-wrap;color:#022e64;font-size:11px}
+.sf-routing-party>.sf-routing-value{margin-top:8px}
+.sf-routing-row{display:grid;grid-template-columns:43% minmax(0,1fr);gap:5px;padding-top:5px;align-items:baseline}
+.sf-routing-row .sf-routing-key{font-size:9px;text-transform:uppercase;font-weight:bold;color:#516a86}
+.sf-routing-row b{text-align:right}
+.sf-letter-foot{border-top:1.5px solid #022e64;padding-top:8px;margin-top:20px;color:#516a86;font:10px/1.35 Arial}
+.sf-letter-footer,.sf-letter-page{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.sf-footer-copy{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.sf-letter-footer .sf-member{width:115px;text-align:center;flex:0 0 115px}
+.sf-letter-footer .sf-member img{width:100%;height:24px;object-fit:contain}
+.sf-letter-page{margin-top:9px;color:#022e64}
+@container (max-width:390px){.sf-routing{grid-template-columns:1fr}.sf-routing-data{border-left:0;border-top:1px solid #c9d4e2}.sf-letterhead{gap:8px}.sf-routing-row{grid-template-columns:45% minmax(0,1fr)}}
+@media print{.sf-letterhead,.sf-routing,.sf-letter-foot{break-inside:avoid}}
