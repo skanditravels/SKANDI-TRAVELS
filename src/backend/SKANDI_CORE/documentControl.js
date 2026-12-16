@@ -32,8 +32,9 @@ const tabs = {
 const project = (row,columns) => Object.fromEntries(columns.split(",").map(key => [key, row[key]]));
 const currentTime = previous => new Date(Math.max(Date.now(),Date.parse(previous)+1)).toISOString();
 function catalogItem(row) {
-  return {...project(row,catalogColumns),booking_required:formFields(row.field_schema).some(f=>f.audience==="customer"),
-    configurable:editableDefinition(row) && row.source !== "DOCUNET_CONTROLLED_PDF",
+  return {...project(row,catalogColumns),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
+    ...(row.field_schema?.layout?.creator && Object.values(row.field_schema.properties).some(f=>f.bookingSource) ? {requires_booking_facts:true} : {}),
+    configurable:!row.field_schema?.layout?.creator && editableDefinition(row) && row.source !== "DOCUNET_CONTROLLED_PDF",
     field_count:managedForm(row.field_schema) ? row.field_schema.order.length : null};
 }
 async function documentStaff() {
@@ -98,41 +99,76 @@ function definitionView(def,mappings,user) {
     })).reverse()};
 }
 export async function saveDocumentDefinitionCore(input={}) {
+  return writeDefinition(input);
+}
+
+// Only the server-side creator can attach a document layout. The ordinary field
+// editor cannot erase grouped fields or downgrade a booking value to user input.
+export async function publishCreatorDefinitionCore(input,layout) {
+  return writeDefinition(input,layout);
+}
+async function writeDefinition(input,layout) {
   const user = await documentStaff();
   if (!user.manage) throw new Error("DOCUMENT_CONTROL_ACCESS_REQUIRED");
-  const def = await readDefinition(input.code);
+  const create=layout && input.newCode===true;
+  const def=create ? {code:input.code,name:input.title,active:true,template_version:"1.0",
+    customer_instance_access:layout.booking?"SECURE_MEMBER_OR_ACCESS_CODE":"NONE",settings:{},field_schema:{}}
+    : await readDefinition(input.code);
+  if (!layout && def.field_schema?.layout?.creator) throw new Error("DOCUMENT_FORM_LOCKED");
   if (!editableDefinition(def)) throw new Error("DOCUMENT_FORM_LOCKED");
-  if (input.expectedTemplateVersion !== def.template_version || input.expectedUpdatedAt !== def.updated_at) {
+  if (!create && (input.expectedTemplateVersion !== def.template_version || input.expectedUpdatedAt !== def.updated_at)) {
     throw new Error("DOCUMENT_CHANGED_RELOAD");
   }
   const mappings = await activeMappings(def.code);
   const schema = buildForm(input.fields,def,mappings);
+  if (layout) {
+    if (layout.booking !== (def.customer_instance_access==="SECURE_MEMBER_OR_ACCESS_CODE")) throw new Error("DOCUMENT_FORM_LOCKED");
+    schema.layout=layout;
+    for (const field of input.fields) {
+      if (field.source) Object.assign(schema.properties[field.key],{
+        bookingSource:field.source,internal:false,customerVisible:true,customerEditable:false,readOnly:true
+      });
+    }
+  }
   const settings=executionSettings(def.settings,input.requirements,formFields(schema).some(f=>f.audience==="customer"));
+  if (create) {
+    const rows=await restRequest({table:"document_definitions",method:"POST",prefer:"return=representation",body:{
+      code:def.code,name:def.name,category:input.category,owner:input.owner,document_type:layout.kind,
+      generation_mode:layout.booking?"AUTO_PREFILL":"AUTO_PREFILL_STAFF",render_profile:"form",
+      field_schema:schema,settings:{...settings,source:"DOCUMENT_CREATOR",createdBy:user.skId},template_version:"1.0",
+      public_template_access:"HIDDEN",customer_instance_access:def.customer_instance_access,active:true,
+      allow_blank_fill:false,allow_blank_download:false,allow_self_start:false,docunet_available:false,
+      docunet_admin_available:false,reservations_available:false,departure_control_available:false
+    }});
+    if(rows?.length!==1||!rows[0].id||rows[0].code!==def.code||!rows[0].active||
+      rows[0].field_schema?.layout?.creator!==layout.creator)throw new Error("CREATOR_UNCONFIRMED");
+    return {ok:true,definition:catalogItem(rows[0])};
+  }
   const [major,minor] = def.template_version.split(".");
-  if (Number(minor) >= 999999 || (def.settings.formRevisions != null && !Array.isArray(def.settings.formRevisions))) {
+  if (Number(minor) >= 999999 || (def.settings?.formRevisions != null && !Array.isArray(def.settings?.formRevisions))) {
     throw new Error("DOCUMENT_FORM_LOCKED");
   }
   // Archive the old schema in the same conditional row update. Changing a
   // definition never migrates existing answers or rewrites an issued copy.
   const at = currentTime(def.updated_at);
-  const previous = {version:def.template_version,schema:def.field_schema,approval:def.settings.requires_approval===true,signature:def.settings.requires_signature===true,at,by:user.skId,reason:reason(input)};
-  const revisions = [...arr(def.settings.formRevisions),previous];
+  const previous = {version:def.template_version,schema:def.field_schema,approval:def.settings?.requires_approval===true,signature:def.settings?.requires_signature===true,at,by:user.skId,reason:reason(input)};
+  const revisions = [...arr(def.settings?.formRevisions),previous];
   const result = await restRequest({table:"document_definitions",method:"PATCH",prefer:"return=representation",
     query:{id:"eq."+def.id,code:"eq."+def.code,active:"eq.true",updated_at:"eq."+def.updated_at,
       template_version:"eq."+def.template_version,customer_instance_access:"eq."+def.customer_instance_access},
     body:{field_schema:schema,settings:{...settings,formRevisions:revisions},
       template_version:major+"."+(Number(minor)+1),updated_at:at}});
-  if (result?.length !== 1 || result[0]?.id !== def.id) throw new Error("DOCUMENT_CHANGED_RELOAD");
+  if (result?.length !== 1 || result[0]?.id !== def.id || (layout && (result[0].field_schema?.layout?.creator!==layout.creator || result[0].template_version===def.template_version))) throw new Error("DOCUMENT_CHANGED_RELOAD");
   return {ok:true,definition:catalogItem(result[0])};
 }
-async function bookingReference(value) {
+async function bookingReference(value,withFacts=false) {
   if (!value) return null;
   const key = identifier(value,160);
   const clauses = ["cart_id.eq."+key];
   if (uuid(key)) clauses.push("id.eq."+key);
-  const matches = await restRequest({table:"booking_carts",query:{select:"id,cart_id",or:"("+clauses.join(",")+")",limit:2}});
+  const matches = await restRequest({table:"booking_carts",query:{select:withFacts?"id,cart_id,status,total,currency,created_at":"id,cart_id",or:"("+clauses.join(",")+")",limit:2}});
   if (matches?.length !== 1 || ![matches[0].id,matches[0].cart_id].includes(key)) throw new Error("DOCUMENT_BOOKING_REQUIRED");
-  return key;
+  return withFacts?matches[0]:key;
 }
 export async function createControlledDocumentCore(input={}) {
   const user = await documentStaff();
@@ -144,10 +180,30 @@ export async function createControlledDocumentCore(input={}) {
   }
   const now = new Date().toISOString();
   const number = code+"-"+now.slice(0,10).replace(/-/g,"")+"-"+Math.random().toString(36).slice(2,8).toUpperCase();
-  const booking = await bookingReference(input.bookingId);
-  if (formFields(def.field_schema).some(f=>f.audience==="customer") &&
+  const layout=def.field_schema?.layout;
+  // The cart has no station binding. Only a document manager can copy its facts.
+  const copyFacts=layout?.creator && Object.values(def.field_schema.properties).some(f=>f.bookingSource);
+  if(copyFacts && !user.manage) throw new Error("DOCUMENT_CONTROL_ACCESS_REQUIRED");
+  const linked=await bookingReference(input.bookingId,!!copyFacts);
+  const booking=copyFacts ? linked?.cart_id || linked?.id : linked;
+  if ((layout?.booking || formFields(def.field_schema).some(f=>f.audience==="customer")) &&
       (!booking || def.customer_instance_access !== "SECURE_MEMBER_OR_ACCESS_CODE")) throw new Error("DOCUMENT_BOOKING_REQUIRED");
   const payload = {createdBy:user.skId,definitionName:def.name,fields:{},lastChange:{by:user.skId,action:"Created"}};
+  if (layout?.creator) {
+    payload.definitionName=layout.title;
+    if(copyFacts) {
+      const facts={reference:booking,status:linked.status,currency:linked.currency,total:linked.total,
+        date:linked.created_at?.slice(0,10)};
+      for(const key of def.field_schema.order){
+        const field=def.field_schema.properties[key];
+        if(!field.bookingSource)continue;
+        if(!Object.hasOwn(facts,field.bookingSource))throw new Error("DOCUMENT_FORM_LOCKED");
+        const value=facts[field.bookingSource];
+        if(value!=null)payload.fields[key]=String(value);
+        else if(def.field_schema.required.includes(key))throw new Error("DOCUMENT_REQUIRED_FIELDS_MISSING");
+      }
+    }
+  }
   if (managedForm(def.field_schema)) payload.form = {schema:def.field_schema,version:def.template_version};
   const links = {};
   for (const key of ["traveler","service","supplier","driver","vehicle","contract","incident"]) {
@@ -203,13 +259,13 @@ async function instanceView(doc,def,user) {
   const payload = doc.issued_payload || doc.live_payload;
   const fields = formFields(payload?.form?.schema).map(field=>{
     const value = payload.fields?.[field.key];
-    return {...field,locked:mappings.some(m=>m.field_name===field.key),
+    return {...field,locked:!!payload.form.schema.properties[field.key].bookingSource || mappings.some(m=>m.field_name===field.key),
       value:["number","string","boolean"].includes(typeof value) ? value : null};
   });
   const history = versions.filter(v => v.version < doc.version && v.payload?.document_code === doc.document_code)
     .map(v => revision(v.payload,v.version));
   return {kind:"instance",document:project(doc,instanceColumns),name:payload?.definitionName || def.name,
-    template:payload?.form?.version,fields,actions:allowedActions(doc,user,def),
+    template:payload?.form?.version,layout:payload?.form?.schema?.layout,fields,actions:allowedActions(doc,user,def),
     missingMappings:mappings.filter(m=>m.required && !String(payload?.fields?.[m.field_name] ?? "").trim()).map(m=>m.field_name),
     canDownload:staffPdfAvailable(doc),execution:await executionSummary(doc),history:[revision(doc,doc.version),...history]};
 }
@@ -226,13 +282,13 @@ export async function downloadControlledDocumentCore(input={}) {
   const payload=doc.issued_payload;
   const sections=formFields(payload.form.schema).map(f=>{
     const value=payload.fields?.[f.key];
-    return {label:f.label,text:value===true?"Yes":value===false?"No":String(value??"—")};
+    return {...(payload.form.schema.layout?{key:f.key}:{}),label:f.label,text:value===true?"Yes":value===false?"No":String(value??"—")};
   });
   const {signed,approved}=payload.execution||{};
   if (signed) sections.push({label:"Booking member signature",text:signed.name+" · "+signed.at});
   if (approved) sections.push({label:"Approved by",text:approved.by+" · "+approved.at});
   const file=await renderDocumentPdf({title:payload.definitionName,number:doc.document_number,
-    version:payload.form.version,date:doc.issued_at,classification:"Issued · Internal staff copy",sections});
+    version:payload.form.version,date:doc.issued_at,classification:"Issued · Internal staff copy",layout:payload.form.schema.layout,sections});
   assertDocumentRevision(await readInstance(user,doc.id),input);
   return {documentId:doc.id,version:doc.version,fileName:"internal-"+file.fileName,base64:file.base64};
 }
@@ -350,6 +406,8 @@ const customerColumns = "id,document_code,document_number,booking_id,status,vers
 const definitionColumns = "code,name,category,active,customer_instance_access";
 
 function customerVisible(doc, definition, keys) {
+  const kind=definition?.creator_kind || definition?.field_schema?.layout?.kind;
+  if (["CONFIRMATION","INVOICE"].includes(kind) && !["ISSUED","SENT","ACKNOWLEDGED"].includes(doc.status)) return false;
   return Boolean(doc && definition && definition.code === doc.document_code &&
     definition.active === true && definition.customer_instance_access === "SECURE_MEMBER_OR_ACCESS_CODE" &&
     keys.includes(doc.booking_id) && !doc.superseded_by_document_id && customerStates.has(doc.status));
@@ -374,7 +432,7 @@ export async function listMyBookingDocumentsCore({ bookingId } = {}) {
   const codes = [...new Set(documents.map(doc => doc.document_code).filter(code => /^[a-zA-Z0-9_-]{1,80}$/.test(code)))];
   const definitions = codes.length ? await restRequest({
     table: "document_definitions",
-    query: { select: definitionColumns, code: "in.(" + codes.join(",") + ")", active: "eq.true",
+    query: { select: definitionColumns + ",creator_kind:field_schema->layout->>kind", code: "in.(" + codes.join(",") + ")", active: "eq.true",
       customer_instance_access: "eq.SECURE_MEMBER_OR_ACCESS_CODE", limit: 500 }
   }) : [];
   const byCode = new Map(definitions.map(def => [def.code, def]));

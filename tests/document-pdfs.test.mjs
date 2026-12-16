@@ -32,6 +32,7 @@ function fixture() {
   // The normal build isolates compiler dependencies. Use a byte stream double for storage checks.
   class PDFDocument extends EventEmitter {
     addPage(){this.page={width:595,height:842,margins:{}};return this;}
+    heightOfString(){return 10;}
     font(){return this;}fontSize(){return this;}fillColor(){return this;}text(){return this;}moveDown(){return this;}
     rect(){return this;}fill(){return this;}switchToPage(){return this;}bufferedPageRange(){return {count:1};}
     end(){this.emit("data",Buffer.from("%PDF-1.7\nSample\n%%EOF\n"));this.emit("end");}

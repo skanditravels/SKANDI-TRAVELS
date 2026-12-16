@@ -1,5 +1,13 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Document Creator
+
+Policy Control opens the authoring workspace after the existing staff bootstrap. **Policy register** returns to policy imports, drafts, reviews, PDFs and internal or external publication. This replaces the earlier policy-only landing screen. The controller, route, component and receiver stay in place.
+
+The builder includes the Document Creator companions before the legacy script. The same SKANDI_POLICY_CONTROL and SKANDI_WIX_PARENT endpoints correlate CREATOR_REQUEST and CREATOR_RESULT by requestId. The controller calls the site-member method runDocumentCreator and the server derives access at both ends. Staff can save private drafts, preview a PDF, duplicate a design with a new code or revise a published edition.
+
+See [authoring, routing and installation](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Document execution
 
 The Generate PDF action uses the saved revision and verifies the private PDF by reading the stored bytes back before linking it to that policy. Content changes invalidate the current PDF. This supersedes the historical placeholder for the renderer. Keep `#policyControlEmbed` and the current receiver.

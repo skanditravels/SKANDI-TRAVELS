@@ -49,7 +49,8 @@ export function signatureOffer(doc,visible) {
   const answers=customerCopy(doc);
   if (!answers.length || answers.length!==visible.size || answers.some(a=>!visible.has(a.key))) return null;
   return {consent,digest:digest({id:doc.id,number:doc.document_number,version:doc.version,
-    title:doc.live_payload.definitionName,formVersion:doc.live_payload.form.version,answers,consent})};
+    title:doc.live_payload.definitionName,formVersion:doc.live_payload.form.version,
+    instructions:doc.live_payload.form.schema.layout?.sections,answers,consent})};
 }
 
 async function record(table,body) {

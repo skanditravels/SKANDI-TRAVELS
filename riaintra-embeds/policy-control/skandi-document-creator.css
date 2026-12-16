@@ -1,0 +1,98 @@
+/* Document Creator shares Policy Control's typography and shell. */
+#policyApp[hidden],#creator[hidden],#creator [hidden]{display:none!important}
+#creator{--ink:#17355a;--blue:#064d92;--stroke:#d1dce8;--navy:#022e64;color:#142f4d;min-height:100vh;background:#f1f5f9;font:14px/1.45 Arial,sans-serif;overflow-wrap:anywhere}
+#creator :is(h1,h2,h3,h4,p){margin:0;color:inherit;letter-spacing:normal}
+#creator h1{font-size:clamp(22px,3vw,32px);line-height:1.2;font-weight:700}
+#creator h2{font-size:19px;line-height:1.35}
+#creator h3{font-size:15px}
+#creator :is(button,input,select,textarea){font:inherit;color:inherit;min-width:0;max-width:100%}
+#creator :focus-visible{outline:3px solid #2787cc;outline-offset:2px}
+#creator :is(input:not([type=checkbox]),select,textarea){border:1px solid #aebfd2;background:white;padding:10px 11px;border-radius:6px;width:100%;min-height:42px}
+#creator textarea{resize:vertical;min-height:86px}
+#creator button{cursor:pointer}
+#creator button:disabled{opacity:.53;cursor:default}
+#creator .dc-btn{font-size:13px;font-weight:650;border:1px solid #b9cadd;border-radius:6px;background:white;padding:9px 14px;min-height:39px}
+#creator .dc-btn:hover:enabled{background:#e5f2ff;color:var(--navy)}
+#creator .dc-btn.dc-primary{background:var(--blue);color:white;border-color:var(--blue)}
+#creator .dc-btn.dc-primary:hover:enabled{background:var(--navy);color:white}
+#creator .dc-link{color:#962929;border-color:transparent;background:none}
+.dc-head,.dc-between,.dc-actions{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+.dc-actions{gap:7px;justify-content:flex-start}
+.dc-head{background:white;padding:22px max(4%,calc((100% - 1250px)/2));border-bottom:1px solid var(--stroke)}
+.dc-head>div{min-width:0}
+.dc-head small,#creator .dc-card small{color:var(--blue);text-transform:uppercase;display:block;letter-spacing:1.15px;font-size:10px;font-weight:700;margin-bottom:6px}
+.dc-landing,.dc-work{width:min(92%,1250px);margin:auto;padding:26px 0 72px}
+.dc-landing>section+section{margin-top:28px}
+.dc-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:14px}
+#creator .dc-card{display:flex;gap:15px;padding:20px 16px;align-items:center;text-align:left;background:white;border:1px solid var(--stroke);border-radius:10px;box-shadow:0 2px 3px #163d6805}
+#creator .dc-card:hover,#creator .dc-row:hover{border-color:#2470b9;background:#f8fbff}
+#creator .dc-card strong{display:block;font-size:17px;line-height:1.25;color:var(--navy)}
+#creator .dc-card>span>span,.dc-row small,.dc-muted{display:block;margin-top:4px;font-size:12px;line-height:1.4;color:#51657e}
+#creator .dc-card.compact{padding:15px;gap:12px}
+#creator .compact strong{font-size:15px}
+.dc-paper-icon{width:51px;height:66px;flex:none;border-radius:3px;border:1px solid #bccde1;border-top:8px solid var(--navy);box-shadow:3px 4px 0 #e6eff9;background:#fff;display:flex;flex-direction:column;padding:9px 6px;gap:5px}
+.dc-paper-icon i{height:3px;background:#c3d2e3}
+.dc-paper-icon i:first-child{background:#476a92;width:70%}
+.dc-paper-icon i:last-child{height:12px;background:repeating-linear-gradient(#c3d2e3 0 2px,transparent 2px 5px)}
+.dc-paper-icon:is(.form,.agreement,.minor,.employment,.blank,.invoice,.incident) i:last-child{background:linear-gradient(90deg,transparent 48%,#adbfda 48% 52%,transparent 52%);border:1px solid #adbfda}
+.compact .dc-paper-icon{width:33px;height:44px;padding:5px 4px;gap:3px;border-top-width:5px}
+#creator #dcSearch{width:265px;max-width:100%}
+#dcRows{margin-top:12px;background:white;border:1px solid var(--stroke);border-radius:9px;overflow:hidden}
+#dcRows p{padding:22px}
+#creator .dc-row{display:grid;grid-template-columns:1fr 150px 110px 18px;text-align:left;background:white;align-items:center;gap:12px;min-height:68px;width:100%;padding:13px 20px;border:none;border-bottom:1px solid #e2e9ef}
+.dc-pill{font-size:12px;background:#e4edf8;color:#234872;padding:5px 9px;border-radius:5px;justify-self:start}
+.dc-pill.is-published{background:#dcf3e9;color:#16563d}
+.dc-work{display:grid;grid-template-columns:minmax(340px,.93fr) minmax(0,1.07fr);gap:26px;align-items:start}
+.dc-edit,.dc-preview{min-width:0}
+.dc-edit{border:1px solid var(--stroke);border-radius:10px;background:white}
+.dc-edit nav{display:flex;overflow:auto;gap:6px;border-bottom:1px solid var(--stroke);padding:8px 13px 0}
+#creator .dc-edit nav button{border:none;white-space:nowrap;border-bottom:3px solid transparent;border-radius:0}
+#creator .dc-edit nav [aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
+.dc-panel,.dc-panel article,.dc-panel label{display:flex;flex-direction:column;gap:16px}
+.dc-panel{padding:22px}
+.dc-panel article{padding:14px;border:1px solid var(--stroke);border-radius:8px;background:#f7faff;gap:12px}
+.dc-panel label{gap:6px;min-width:0}
+.dc-panel label>span{font-size:13px;font-weight:650}
+.dc-panel .dc-check{align-items:center;flex-direction:row;gap:9px}
+#creator .dc-check input{width:18px;height:18px;accent-color:var(--navy)}
+.dc-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dc-hint{border-left:3px solid #3882bd;background:#eff6ff;padding:13px}
+.dc-panel dt{font-weight:700;text-transform:capitalize}
+.dc-panel dd{margin:3px 0 10px}
+#dcNotice{position:sticky;top:0;z-index:15;border-bottom:1px solid #add6c5;padding:12px 4%;background:#e9f9f3;color:#12563d;font-weight:600}
+#dcNotice.dc-bad{background:#fff0e9;color:#8f2e18;border-color:#f5c2ac}
+.dc-preview{position:sticky;top:14px;max-height:calc(100vh - 26px);overflow:auto;padding:0 6px 10px 2px}
+.dc-preview>.dc-between{min-height:42px;margin-bottom:9px}
+.dc-sheet{min-height:0;background:white;box-shadow:0 3px 10px #243d5c1a;color:#263747;aspect-ratio:210/297;font:12px/1.48 Arial,sans-serif;display:flex;flex-direction:column;container-type:inline-size}
+.dc-sheet>div:first-child{background:#022e64;color:white;font-size:9px;font-weight:700;letter-spacing:.25px;padding:2.35% 8%}
+.dc-sheet>article{padding:7% 8%;flex:1}
+#creator .dc-sheet h2{text-align:center;margin-bottom:4%;font-size:clamp(16px,3.8cqw,24px);color:#022e64}
+#creator .dc-sheet h3{font-size:clamp(12px,2.35cqw,16px);color:#022e64;margin:4% 0 1.2%}
+#creator .dc-sheet article>small{display:block;margin-bottom:12px;text-align:center}
+#creator .dc-sheet p{font-size:clamp(10px,1.9cqw,13px)}
+.dc-sheet footer{display:flex;justify-content:space-between;padding:3% 8%;font-size:10px;color:#526985}
+.dc-sheet table{border-collapse:collapse;font-size:11px;width:100%}
+.dc-sheet :is(td,th){text-align:left;border:1px solid #b9c8d8;padding:5px;color:#223958}
+.dc-sheet th{width:31%;color:#022e64;background:#f1f4f8}
+.dc-boxes{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:8px}
+#creator .dc-boxes h4{grid-column:1/-1;text-transform:uppercase;color:#022e64;font-size:11px;margin:13px 0 5px}
+.dc-boxes>div{border:1px solid #b9c8d8;padding:6px;min-height:46px;margin:0 -1px -1px 0;color:#022e64;font-size:10px}
+.dc-boxes>div span{display:block;color:#536e89;margin-top:3px}
+@media(max-width:1050px){.dc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.dc-work{gap:15px}}
+@media(max-width:790px){
+  .dc-work{grid-template-columns:1fr}.dc-preview{position:static;max-height:none;padding:0}.dc-head{padding-block:15px}
+  #creator .dc-card{padding:14px;gap:10px}#creator .dc-row{grid-template-columns:minmax(0,1fr) auto 8px;padding:12px;gap:7px}
+  .dc-row time{display:none}#creator .dc-btn{padding-inline:11px;min-height:42px}
+  #creator input,#creator select,#creator textarea{font-size:16px}.dc-panel{padding:16px}
+  #creator .dc-edit nav button{font-size:12px;padding-inline:9px}
+  #creator #dcSearch{width:calc(100% - 90px)}.dc-landing,.dc-work{padding-top:16px}
+}
+@media(max-width:560px){
+  .dc-cards{gap:8px}.dc-landing .dc-card{flex-direction:column;align-items:start}
+  #creator .dc-card strong{font-size:15px}#creator .dc-card.compact{padding:11px}
+  #creator .dc-card small{letter-spacing:.5px;font-size:9px}
+  .dc-card:not(.compact) .dc-paper-icon{width:33px;height:43px;gap:3px;padding:4px;border-top-width:5px}
+  .compact .dc-paper-icon{display:none}.dc-panel article .dc-pair{grid-template-columns:1fr}
+  .dc-head>.dc-actions{width:100%;justify-content:space-between}
+  .dc-panel article{padding:11px}.dc-panel .dc-btn{font-size:12px}
+}

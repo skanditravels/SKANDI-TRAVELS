@@ -1,5 +1,11 @@
 # Document Filler
 
+## INFO / LOG · 2026-12-16 · Booking member copies
+
+Document Filler shows the instructions saved with the assigned form. Member consent includes those instructions. Staff-only answers stay out of the member view and issued PDF. Creator confirmations and invoices appear after issue. Assigned forms can still collect answers and signatures earlier. The existing component and message contract are unchanged.
+
+See [authoring and release checks](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Document acceptance
 
 A direct link without a booking now offers My trips. A link with a booking but no form returns to Travel documents. Reload remains available for recoverable errors. Clearing an inaccessible form also removes its title, number, answers, signer and in-memory download. The form supplies a light background inside the common receiver. See [verification and rollout](../../docs/releases/document-acceptance-phase-8.md).

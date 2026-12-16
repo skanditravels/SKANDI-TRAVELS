@@ -21,6 +21,12 @@ const uid=p=>`${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice
 const first=v=>Array.isArray(v)&&v.length?v[0]:null;
 function values(session={}){const p=session.profile||{};return [...arr(session.permissionKeys),...arr(session.permissions),...arr(session.allowedApps),...arr(session.permissionGroups),...arr(session.apps),...arr(p.permissionKeys),...arr(p.allowedApps),...arr(p.permissionGroups)].map(x=>lower(typeof x==="string"?x:(x?.id||x?.key||x?.permission))).filter(Boolean)}
 async function staff(write=false){const s=await requireStaffPortalSessionCore();if(!write)return s;const k=new Set(values(s));if(!(s.isSystemAdmin===true||s.canManage===true||k.has("*")||k.has("all")||k.has("policies")||k.has("policy-control")||k.has("policy.manage")||k.has("legal.manage")))throw new Error("POLICY_CONTROL_ACCESS_REQUIRED");return s}
+// Internal entry point. The creator also checks each destination's own grant.
+export async function policyCreatorSessionCore(){
+  const session=await staff(true);
+  if(lower(session.permissionPreset)==="read-only" || !actor(session).skId) throw new Error("POLICY_CONTROL_ACCESS_REQUIRED");
+  return {session,skId:actor(session).skId};
+}
 function actor(s={}){const p=s.profile||{},a=s.staff||{};return{skId:clean(s.skId||a.skId||p.skId||p.sk_id,40).toUpperCase(),name:clean(s.displayName||a.displayName||a.name||p.displayName||p.name||"Staff",180)}}
 function sanitizeHtml(v){return String(v||"").replace(/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,"").replace(/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*\/?>/gi,"").replace(/\son[a-z]+\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi,"").replace(/\sstyle\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi,"").replace(/javascript\s*:/gi,"").slice(0,200000)}
 function sections(items,depth=0){if(depth>3)return[];return arr(items).slice(0,150).map(i=>({id:clean(i?.id,80)||uid("SEC"),title:clean(i?.title,300)||"Untitled Section",bodyHtml:sanitizeHtml(i?.bodyHtml||i?.body_html||""),children:sections(i?.children,depth+1)}))}

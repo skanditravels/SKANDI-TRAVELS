@@ -1,3 +1,4 @@
+import { documentCreatorCore } from "backend/SKANDI_CORE/documentCreator";
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
   getPolicyControlBootstrapCore,listPolicyDocumentsCore,getPolicyDocumentCore,savePolicyDocumentCore,
@@ -15,3 +16,12 @@ export const regeneratePolicyPdf=webMethod(Permissions.SiteMember,regeneratePoli
 export const parsePolicyPdfText=webMethod(Permissions.SiteMember,parsePolicyPdfTextCore);
 export const getInternalLegalHub=webMethod(Permissions.SiteMember,getInternalLegalHubCore);
 export const getInternalLegalDocument=webMethod(Permissions.SiteMember,getInternalLegalDocumentCore);
+
+export const runDocumentCreator=webMethod(Permissions.SiteMember,async request=>{
+  try{return {ok:true,...await documentCreatorCore(request)};}
+  catch(error){
+    const code=String(error?.code||error?.message||"");
+    const safe=/^(CREATOR|DOCUNET|DOCUMENT|POLICY_CONTROL)_[A-Z0-9_]+$/.test(code);
+    return {ok:false,error:safe?code:"CREATOR_UNCONFIRMED"};
+  }
+});

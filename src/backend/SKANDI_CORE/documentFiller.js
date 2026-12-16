@@ -93,6 +93,7 @@ export async function getDocumentFillerPayloadCore(input = {}) {
   return {
     ok: true, instance: customerInstance(doc, definition, policy),
     definition: { code: definition.code, name: definition.name, category: definition.category,
+      ...(definition.field_schema?.layout?.creator ? {instructions:definition.field_schema.layout.sections} : {}),
       template_version: definition.template_version, field_schema: schema },
     fieldMappings: [...policy.locked].filter(name => policy.visible.has(name))
       .map(field_name => ({ field_name, required: policy.required.has(field_name) })),
@@ -176,12 +177,12 @@ export async function downloadDocumentFillerCore(input={}) {
   const payload=doc.issued_payload;
   const signed=payload.execution?.signed;
   const sections=[...policy.visible].map(([key,rule])=>({
-    label:rule.label, text:fields[key]===true?"Yes":fields[key]===false?"No":String(fields[key]??"—")
+    ...(payload.form?.schema?.layout?{key}:{}),label:rule.label, text:fields[key]===true?"Yes":fields[key]===false?"No":String(fields[key]??"—")
   }));
   if (signed) sections.push({label:"Electronically signed",text:signed.name+" · "+signed.at});
   const pdf=await renderDocumentPdf({title:payload.definitionName || definition.name,number:doc.document_number,
     version:payload.form?.version || definition.template_version,date:doc.issued_at,
-    classification:"Issued · Customer copy",sections});
+    classification:"Issued · Customer copy",layout:payload.form?.schema?.layout,sections});
   // Re-read the authorized record after rendering, before releasing the copy.
   const current=await ownedCustomerDocument(input);
   assertDocumentRevision(current.doc,input);

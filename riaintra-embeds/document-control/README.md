@@ -1,5 +1,11 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-16 · Document Creator templates
+
+New instances of a published creator template include its version, layout and instructions. Use Document Creator to change these layouts. The existing field editor remains available for other editable definitions. Managers can populate locked values from a saved booking. Station staff keep their existing document access. Publishing a template does not create an instance or issue a document.
+
+See [authoring and release checks](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-15 · Operational documents
 
 Finance can open an agreement with the documentId query parameter. The existing DOCUMENT_CONTROL_VIEW operation checks the current staff session and station before returning a record. A review link grants no additional access.
