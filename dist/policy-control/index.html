@@ -768,6 +768,12 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
  #skandi-app-root .toolbar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}#skandi-app-root .toolbar .button,#skandi-app-root .mobile-nav button{flex:0 0 auto;min-height:44px}#skandi-app-root .mobile-nav{scrollbar-width:thin}#skandi-app-root .main{min-width:0}#skandi-app-root .card{border-radius:10px}#skandi-app-root .input,#skandi-app-root select,#skandi-app-root textarea{font-size:16px}#skandi-app-root .modal-window{max-height:calc(100dvh - 32px);overflow:auto}#skandi-app-root .policy-guard-dialog{max-height:calc(100dvh - 32px);overflow:auto}
 }
 
+#skandi-app-root .preview.controlled-policy-sheet{background:#fff;color:#27384c}
+#skandi-app-root .preview.controlled-policy-sheet h1{color:#022e64;font:700 clamp(22px,3vw,32px)/1.2 Arial,Helvetica,sans-serif}
+#skandi-app-root .preview.controlled-policy-sheet .toc{border:1px solid #c9d4e2;border-left:3px solid #022e64;background:#f4f7fa;border-radius:0}
+#skandi-app-root .preview.controlled-policy-sheet h2,#skandi-app-root .preview.controlled-policy-sheet h3{color:#022e64}
+@media print{@page{size:A4;margin:15mm 17mm}}
+
 /* Document Creator shares Policy Control's typography and shell. */
 #skandi-app-root #policyApp[hidden],#skandi-app-root #creator[hidden],#skandi-app-root #creator [hidden]{display:none!important}
 #skandi-app-root #creator{--ink:#17355a;--blue:#064d92;--stroke:#d1dce8;--navy:#022e64;color:#142f4d;min-height:100vh;background:#f1f5f9;font:14px/1.45 Arial,sans-serif;overflow-wrap:anywhere}
@@ -964,6 +970,20 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .sf-letter-page{margin-top:9px;color:#022e64}
 @container (max-width:390px){#skandi-app-root .sf-routing{grid-template-columns:1fr}#skandi-app-root .sf-routing-data{border-left:0;border-top:1px solid #c9d4e2}#skandi-app-root .sf-letterhead{gap:8px}#skandi-app-root .sf-routing-row{grid-template-columns:45% minmax(0,1fr)}}
 @media print{#skandi-app-root .sf-letterhead,#skandi-app-root .sf-routing,#skandi-app-root .sf-letter-foot{break-inside:avoid}}
+
+/* Shared policy document sheet. Page navigation and acknowledgement stay outside
+   the letterhead; avoid badge treatments for routing values. */
+#skandi-app-root .controlled-policy-sheet{container-type:inline-size}
+#skandi-app-root .controlled-policy-sheet #policyLetterhead{margin-bottom:24px;font-family:Arial,Helvetica,sans-serif}
+#skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letter-band{margin-bottom:10px;color:white;background:#022e64}
+#skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letterhead{padding:12px 0}
+#skandi-app-root .controlled-policy-sheet #policyLetterFooter{font-family:Arial,Helvetica,sans-serif;margin-top:24px}
+#skandi-app-root .controlled-policy-sheet .sf-routing-value{font-weight:600}
+#skandi-app-root .controlled-policy-sheet .sf-routing-row .sf-routing-key{letter-spacing:.02em}
+@media print{
+  #skandi-app-root .controlled-policy-sheet #policyLetterhead,#skandi-app-root .controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -2344,7 +2364,19 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   else sheet.append(footer);
   host.replaceChildren(sheet);
 }
-window.SkandiForm=Object.freeze({applies,mount,decorate});
+// Policies use their canonical brand, owner, category and audience. Never include
+// staff identities, example company registration values or private routing notes.
+function decoratePolicy(headHost,footHost,policy){
+  const internal=policy.scope==="internal",brand=String(policy.brand||"").toUpperCase()==="ALTEA"?"altea":"travels";
+  const layout={kind:"POLICY",letterhead:{brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
+    recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
+    classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
+  decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
+    mode:internal?"Internal Use Only":"External Publication"});
+  const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
+  headHost.prepend(band);
+}
+window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy});
 })();
 
 // This module shares Policy Control's Wix component and import pipeline.
@@ -2969,7 +3001,7 @@ function bindRichHandlers(){document.querySelectorAll('[data-rich-id]').forEach(
 function saveSelection(){const s=window.getSelection();if(!s?.rangeCount||!selectedEditor?.contains(s.anchorNode))return;savedSelection=s.getRangeAt(0).cloneRange()}
 function restoreSelection(){if(!selectedEditor)return;selectedEditor.focus();if(savedSelection){const s=window.getSelection();s.removeAllRanges();try{s.addRange(savedSelection)}catch{}}}
 function editCommand(cmd,val){restoreSelection();document.execCommand(cmd,false,val||null);setDirty(true);saveSelection()}
-function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content').innerHTML='<div class="card empty">No document selected.</div>';return}const p=current;const sections=flatten(p.sections||[]);$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Live-format website preview</h2><div class="flex"><button id="printPreview" class="button">Print</button><button id="editPreview" class="button primary">Back to editor</button></div></div><article class="preview" aria-label="Policy website preview"><div class="small muted">${esc(p.documentId)} · ${esc(p.brand)} · Version ${esc(p.version)}</div><h1>${esc(p.title||'Untitled policy')}</h1><p>${esc(p.summary||'')}</p><p class="small muted">Effective: ${esc(fmtDate(p.effectiveDate))} · Last status: ${esc(p.status)}</p>${sections.length?`<nav class="toc"><strong>Contents</strong>${sections.map(x=>`<a style="padding-left:${x.depth*13}px" href="#pv-${esc(x.number.replaceAll('.','-'))}">${esc(x.number)} ${esc(x.s.title)}</a>`).join('')}</nav>`:''}${p.scope==='internal'?'<p class="small"><b>Internal Use Only</b></p>':''}${sanitize(p.introductionHtml||'')}${sections.map(x=>`<section id="pv-${esc(x.number.replaceAll('.','-'))}"><h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml||'')}</section>`).join('')}<hr><h2>Document control</h2><div class="small">Approved by: ${esc(p.approvedBySkId||profile.skId||'Not set')} · Owner: ${esc(p.owner||'')} · Classification: ${p.scope==='internal'?'Internal use':'External publication'}</div></article></div>`;$('editPreview').onclick=()=>{view='editor';render()};$('printPreview').onclick=()=>window.print();}
+function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content').innerHTML='<div class="card empty">No document selected.</div>';return}const p=current;const sections=flatten(p.sections||[]);$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Live-format website preview</h2><div class="flex"><button id="printPreview" class="button">Print</button><button id="editPreview" class="button primary">Back to editor</button></div></div><article class="preview controlled-policy-sheet" aria-label="Policy website preview"><div id="policyLetterhead"></div><h1>${esc(p.title||'Untitled policy')}</h1><p>${esc(p.summary||'')}</p><p class="small muted">Effective: ${esc(fmtDate(p.effectiveDate))} · Last status: ${esc(p.status)}</p>${sections.length?`<nav class="toc"><strong>Contents</strong>${sections.map(x=>`<a style="padding-left:${x.depth*13}px" href="#pv-${esc(x.number.replaceAll('.','-'))}">${esc(x.number)} ${esc(x.s.title)}</a>`).join('')}</nav>`:''}${p.scope==='internal'?'<p class="small"><b>Internal Use Only</b></p>':''}${sanitize(p.introductionHtml||'')}${sections.map(x=>`<section id="pv-${esc(x.number.replaceAll('.','-'))}"><h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml||'')}</section>`).join('')}<hr><h2>Document control</h2><div class="small">Approved by: ${esc(p.approvedBySkId||profile.skId||'Not set')} · Owner: ${esc(p.owner||'')} · Classification: ${p.scope==='internal'?'Internal use':'External publication'}</div><div id="policyLetterFooter"></div></article></div>`;$('editPreview').onclick=()=>{view='editor';render()};window.SkandiForm.decoratePolicy($('policyLetterhead'),$('policyLetterFooter'),p);$('printPreview').onclick=()=>window.print();}
 function renderHistory(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy to inspect its version history.</div>';return}$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Controlled revision history</h2><span class="small muted">Read-only Supabase revision log</span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Version</th><th>Changed by</th><th>Summary</th></tr></thead><tbody>${revisions.map(r=>`<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.action)}</td><td>${esc(r.version_from||'—')} → ${esc(r.version_to||'—')}</td><td>${esc(r.created_by_name||r.created_by_sk_id||'System')}</td><td>${esc(r.change_summary||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No revision events have been recorded.</td></tr>'}</tbody></table></div></div>`;}
 function openPolicy(id){if(current?._id===id){view='editor';render();return}attemptLeave({kind:'policy',id})}
 function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',{policy:current,changeSummary:'Saved from Policy Control V12 responsive editor.'})}

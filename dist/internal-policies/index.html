@@ -28,6 +28,7 @@
 
 
 
+
 <style data-skandi-part="header">
 #riaintra-global-header-root {
   --shell-h: 52px;
@@ -752,7 +753,104 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   body.store-keyboard-open:has(#pageHost) #skandi-mobile-nav-container{display:none!important}
 }
 </style>
-<style data-skandi-part="internal-policies">
+<style data-skandi-part="internal-policies">#skandi-app-root .sf-sheet{--sf-navy:#022e64;--sf-ink:#121d2c;--sf-rule:#354358;--sf-pale:#eef3f9;--sf-space:clamp(7px,1.3cqw,12px);container-type:inline-size;min-width:0;width:100%;color:var(--sf-ink);font:14px/1.4 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;background:#fff;text-align:left}
+#skandi-app-root .sf-sheet *{box-sizing:border-box;min-width:0}
+#skandi-app-root .sf-sheet.sf-preview{padding:4%;box-shadow:0 2px 14px #0d2a471a}
+#skandi-app-root .sf-top,#skandi-app-root .sf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#skandi-app-root .sf-top{padding:2.2% 2.5%;margin-bottom:1.7%;border-top:4px solid var(--sf-navy);background:linear-gradient(105deg,#d7e6ff,#f6faff);color:var(--sf-navy)}
+#skandi-app-root .sf-brand{font:bold clamp(12px,2.25cqw,19px)/1.05 Arial;letter-spacing:.035em;flex:0 0 39%}
+#skandi-app-root .sf-brand img{display:block;width:100%;max-width:152px;height:clamp(26px,6.5cqw,50px);object-fit:contain;object-position:left center}
+#skandi-app-root .sf-ref{text-align:right;display:grid}
+#skandi-app-root .sf-number{font-size:max(13px, clamp(11px,1.9cqw,17px));letter-spacing:.02em}
+#skandi-app-root .sf-privacy{font-size:max(13px, clamp(11px,1.75cqw,15px));color:var(--sf-ink)}
+#skandi-app-root .sf-summary{display:grid;grid-template-columns:19fr 56fr 25fr;border:1px solid var(--sf-rule)}
+#skandi-app-root .sf-summary>div{padding:var(--sf-space);display:grid;align-content:center;gap:6px}
+#skandi-app-root .sf-summary>div+div{border-left:1px solid var(--sf-rule)}
+#skandi-app-root .sf-cap,#skandi-app-root .sf-label,#skandi-app-root .sf-sheet .sf-cell :is(label,.entry){font:bold clamp(10px,1.45cqw,12px)/1.32 Arial;letter-spacing:.025em;text-transform:uppercase;color:var(--sf-navy)}
+#skandi-app-root .sf-title{font:bold clamp(17px,3.25cqw,27px)/1.07 Arial;letter-spacing:-.029em;color:#111c2b}
+#skandi-app-root .sf-sheet .sf-instructions,#skandi-app-root .sf-value,#skandi-app-root .sf-required{font-size:max(13px, clamp(12px,1.68cqw,15px));line-height:1.45;margin:0;white-space:pre-wrap}
+#skandi-app-root .sf-sheet .sf-instructions{color:var(--sf-ink)}
+#skandi-app-root .sf-required,#skandi-app-root .sf-heading{color:var(--sf-navy)}
+#skandi-app-root .sf-prose{padding:var(--sf-space);border:solid var(--sf-rule);border-width:0 1px 1px}
+#skandi-app-root .sf-group{display:grid;grid-template-columns:8.5% minmax(0,1fr);border:solid var(--sf-rule);border-width:0 1px 1px}
+#skandi-app-root .sf-index{display:grid;place-items:center;font-weight:700;color:var(--sf-navy);background:#eaf0f7;border-right:1px solid var(--sf-rule);font-size:max(13px, clamp(12px,1.7cqw,16px))}
+#skandi-app-root .sf-group-title{font-size:max(13px, clamp(11px,1.5cqw,13px));font-weight:700;letter-spacing:.055em;line-height:1.35;text-transform:uppercase;padding:6px var(--sf-space);background:var(--sf-navy);color:white}
+#skandi-app-root .sf-line{display:flex;background:var(--sf-pale);align-items:stretch}
+#skandi-app-root .sf-line+.sf-line{border-top:1px solid var(--sf-rule)}
+#skandi-app-root .sf-cell{flex:1 0 0;display:grid;align-items:stretch}
+#skandi-app-root .sf-cell+.sf-cell{border-left:1px solid var(--sf-rule)}
+#skandi-app-root .sf-cell .sf-sample,#skandi-app-root .sf-sheet .sf-cell :is(label,.entry,.pair){display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:4px;border:0;padding:var(--sf-space);justify-content:flex-start;min-height:56px}
+#skandi-app-root .sf-sheet .sf-cell :is(span:not(.sf-hint),input,select,textarea,.pair strong){font:400 16px/1.38 Arial;letter-spacing:normal;text-transform:none;text-align:left;white-space:pre-wrap;color:#111820}
+#skandi-app-root .sf-sheet .sf-cell :is(input,select,textarea){border:1px solid #a2b3c7;border-radius:2px;padding:7px;min-width:0;width:100%;max-width:100%;min-height:44px;box-shadow:none;background:white;margin-top:auto}
+#skandi-app-root .sf-sheet .sf-cell textarea{min-height:92px;resize:vertical}
+#skandi-app-root .sf-sheet .sf-cell :is(input,select,textarea):focus{outline:2px solid #006469;outline-offset:1px}
+#skandi-app-root .sf-hint{font:normal 13px/1.4 Arial;color:#475f76}
+#skandi-app-root .sf-cell.sf-long{min-height:94px}
+#skandi-app-root .sf-cell.sf-signature{min-height:76px}
+#skandi-app-root .sf-signature .sf-hint{margin-top:auto;border-top:1px solid #748499;padding-top:3px}
+#skandi-app-root .sf-foot{margin-top:14px;padding-top:8px;border-top:1px solid #9db3cb;color:#4a607a;font-size:13px}
+#skandi-app-root .sf-preview .sf-cell .sf-sample{min-height:clamp(42px,8cqw,66px);padding:clamp(5px,1.1cqw,10px)}
+#skandi-app-root .sf-preview .sf-label{font-size:max(13px, clamp(9px,1.52cqw,12px))}
+@container (max-width:510px){
+  #skandi-app-root .sf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skandi-app-root .sf-summary .sf-purpose{grid-row:1;grid-column:1/-1;border:0;border-bottom:1px solid var(--sf-rule);padding:14px 10px}
+  #skandi-app-root .sf-title{font-size:21px}
+  #skandi-app-root .sf-instructions,#skandi-app-root .sf-value{font-size:13px}
+  #skandi-app-root .sf-sheet .sf-group{display:block;position:relative}
+  #skandi-app-root .sf-index{position:absolute;top:0;left:0;height:30px;width:36px;background:transparent;border-right:1px solid #7a9ec7;color:#fff}
+  #skandi-app-root .sf-group-title{padding:7px 8px 7px 44px;min-height:30px}
+  #skandi-app-root .sf-line{display:grid;grid-template-columns:minmax(0,1fr)}
+  #skandi-app-root .sf-cell+.sf-cell{border-left:0;border-top:1px solid var(--sf-rule)}
+  #skandi-app-root .sf-label,#skandi-app-root .sf-sheet .sf-cell :is(label,.entry){font-size:13px}
+  #skandi-app-root .sf-sheet .sf-cell :is(label,.entry){padding:10px}
+}
+@media print{
+  #skandi-app-root .sf-sheet{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #skandi-app-root .sf-top,#skandi-app-root .sf-summary,#skandi-app-root .sf-group,#skandi-app-root .sf-line,#skandi-app-root .sf-words,#skandi-app-root .sf-cell{break-inside:avoid}
+  #skandi-app-root .sf-group-title{break-after:avoid}
+}
+
+/* Controlled letterhead: plain routing text, no station or IATA badges. */
+#skandi-app-root .sf-letter-band{padding:12px 4%;background:#022e64;color:white;font-weight:700;letter-spacing:.04em;font-size:13px}
+#skandi-app-root .sf-letter-sheet.sf-preview{padding:0 0 4%}
+#skandi-app-root .sf-letter-sheet.sf-preview>:not(.sf-letter-band){margin-left:4%;margin-right:4%}
+#skandi-app-root .sf-letter-wrap{color:#022e64;font:13px/1.35 Arial,Helvetica,sans-serif;text-align:left;margin-bottom:16px}
+#skandi-app-root .sf-letterhead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1.5px solid #022e64;margin-bottom:12px}
+#skandi-app-root .sf-letterhead .sf-brand{flex:0 0 38%}
+#skandi-app-root .sf-letterhead .sf-brand img{max-width:180px;object-fit:contain}
+#skandi-app-root .sf-office{text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;color:#253e5b;font-size:13px;flex:1}
+#skandi-app-root .sf-routing{display:grid;grid-template-columns:1fr 1fr;background:#f4f7fa;border:1px solid #c9d4e2;border-left:3px solid #022e64}
+#skandi-app-root .sf-routing-party,#skandi-app-root .sf-routing-data{padding:10px;min-width:0;overflow-wrap:anywhere}
+#skandi-app-root .sf-routing-data{border-left:1px solid #c9d4e2}
+#skandi-app-root .sf-routing-value{white-space:pre-wrap;color:#022e64;font-size:13px}
+#skandi-app-root .sf-routing-party>.sf-routing-value{margin-top:8px}
+#skandi-app-root .sf-routing-row{display:grid;grid-template-columns:43% minmax(0,1fr);gap:5px;padding-top:5px;align-items:baseline}
+#skandi-app-root .sf-routing-row .sf-routing-key{font-size:13px;text-transform:uppercase;font-weight:bold;color:#516a86}
+#skandi-app-root .sf-routing-row b{text-align:right}
+#skandi-app-root .sf-letter-foot{border-top:1.5px solid #022e64;padding-top:8px;margin-top:20px;color:#516a86;font:13px/1.35 Arial}
+#skandi-app-root .sf-letter-footer,#skandi-app-root .sf-letter-page{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#skandi-app-root .sf-footer-copy{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+#skandi-app-root .sf-letter-footer .sf-member{width:115px;text-align:center;flex:0 0 115px}
+#skandi-app-root .sf-letter-footer .sf-member img{width:100%;height:24px;object-fit:contain}
+#skandi-app-root .sf-letter-page{margin-top:9px;color:#022e64}
+@container (max-width:390px){#skandi-app-root .sf-routing{grid-template-columns:1fr}#skandi-app-root .sf-routing-data{border-left:0;border-top:1px solid #c9d4e2}#skandi-app-root .sf-letterhead{gap:8px}#skandi-app-root .sf-routing-row{grid-template-columns:45% minmax(0,1fr)}}
+@media print{#skandi-app-root .sf-letterhead,#skandi-app-root .sf-routing,#skandi-app-root .sf-letter-foot{break-inside:avoid}}
+
+/* Shared policy document sheet. Page navigation and acknowledgement stay outside
+   the letterhead; avoid badge treatments for routing values. */
+#skandi-app-root .controlled-policy-sheet{container-type:inline-size}
+#skandi-app-root .controlled-policy-sheet #policyLetterhead{margin-bottom:24px;font-family:Arial,Helvetica,sans-serif}
+#skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letter-band{margin-bottom:10px;color:white;background:#022e64}
+#skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letterhead{padding:12px 0}
+#skandi-app-root .controlled-policy-sheet #policyLetterFooter{font-family:Arial,Helvetica,sans-serif;margin-top:24px}
+#skandi-app-root .controlled-policy-sheet .sf-routing-value{font-weight:600}
+#skandi-app-root .controlled-policy-sheet .sf-routing-row .sf-routing-key{letter-spacing:.02em}
+@media print{
+  #skandi-app-root .controlled-policy-sheet #policyLetterhead,#skandi-app-root .controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
+}
+
+
 #skandi-app-root{--blue:#005eb8;--blue-dark:#004783;--blue-deep:#003b70;--blue-soft:#e8f3fc;--canvas:#f4f5f6;--surface:#fff;--slate:#707070;--text:#1d2a35;--text-soft:#52616d;--border:#d8dee3;--border-strong:#bcc7d0;--warning-soft:#fff4e5;--danger:#b42318;--danger-soft:#fef0ef;--shadow:0 2px 7px rgba(24,39,53,.09);--font:"72","Inter","Segoe UI",Roboto,Arial,sans-serif;--doc:Georgia,"Times New Roman",serif}#skandi-app-root *{box-sizing:border-box}#skandi-app-root{min-height:100%;scroll-behavior:smooth;background:var(--canvas)}#skandi-app-root{min-width:320px;min-height:100vh;margin:0;color:var(--text);background:linear-gradient(180deg,rgba(0,94,184,.055),transparent 230px),var(--canvas);font-family:var(--font);-webkit-font-smoothing:antialiased}#skandi-app-root .skip-link{position:fixed;left:-9999px;top:8px;z-index:20;padding:10px 14px;color:var(--blue-deep);background:#fff;border:2px solid var(--blue);border-radius:3px;font-size:13px;font-weight:800;text-decoration:none}#skandi-app-root .skip-link:focus{left:12px}#skandi-app-root .main-workspace{width:min(1240px,calc(100% - 48px));margin:0 auto;padding:38px 0 62px}#skandi-app-root .workspace-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:24px}#skandi-app-root .workspace-eyebrow{display:flex;align-items:center;gap:8px;margin-bottom:7px;color:var(--blue-dark);font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}#skandi-app-root .workspace-eyebrow:before{width:24px;height:2px;background:var(--blue);content:""}#skandi-app-root .workspace-intro h1{margin:0;color:#172531;font-size:max(13px, clamp(26px,3.1vw,38px));font-weight:650;letter-spacing:-.025em;line-height:1.14}#skandi-app-root .workspace-intro p{max-width:760px;margin:9px 0 0;color:var(--text-soft);font-size:14px;line-height:1.55}#skandi-app-root .classification-label{display:none;align-items:center;gap:8px;min-height:32px;padding:0 12px;color:#8b4300;background:var(--warning-soft);border:1px solid #e9a75b;border-radius:3px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}#skandi-app-root .classification-label.visible{display:inline-flex}#skandi-app-root .classification-label:before{width:7px;height:7px;background:#d97706;border-radius:50%;box-shadow:0 0 0 3px rgba(217,119,6,.14);content:""}#skandi-app-root .workspace-panel{overflow:hidden;background:rgba(255,255,255,.72);border:1px solid var(--border);border-radius:6px;box-shadow:var(--shadow)}#skandi-app-root .panel-toolbar{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px 18px;background:#fff;border-bottom:1px solid var(--border)}#skandi-app-root .panel-heading h2{margin:0;color:#172531;font-size:16px}#skandi-app-root .panel-heading span{display:block;margin-top:3px;color:var(--slate);font-size:13px}#skandi-app-root .toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}#skandi-app-root .button{min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 14px;border:1px solid var(--border-strong);border-radius:3px;background:#fff;color:var(--text);font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}#skandi-app-root .button.primary{color:#fff;background:var(--blue);border-color:var(--blue)}#skandi-app-root .button:hover{background:#edf1f3}#skandi-app-root .button.primary:hover{background:var(--blue-dark)}#skandi-app-root .button[hidden]{display:none!important}#skandi-app-root .document-layout{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:700px;background:#eef1f3}#skandi-app-root .toc-sidebar{min-width:0;padding:18px 14px;background:#f8fafb;border-right:1px solid var(--border)}#skandi-app-root .toc-sticky{position:sticky;top:14px}#skandi-app-root .toc-title{margin:0 0 10px;color:#44535f;font-size:13px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}#skandi-app-root .toc-list{max-height:calc(100vh - 120px);margin:0;padding:0;overflow-y:auto;list-style:none}#skandi-app-root .toc-link{display:grid;grid-template-columns:42px minmax(0,1fr);gap:7px;align-items:baseline;padding:7px 8px;color:#40515f;border-left:3px solid transparent;border-radius:0 3px 3px 0;font-size:13px;line-height:1.35;text-decoration:none}#skandi-app-root .toc-link:hover{color:var(--blue-deep);background:var(--blue-soft);border-left-color:var(--blue)}#skandi-app-root .toc-item.depth-1 .toc-link{padding-left:18px}#skandi-app-root .toc-item.depth-2 .toc-link{padding-left:28px}#skandi-app-root .toc-item.depth-3 .toc-link{padding-left:38px}#skandi-app-root .toc-number{color:var(--blue-deep);font-weight:800}#skandi-app-root .toc-empty{padding:12px;color:var(--slate);background:#fff;border:1px dashed var(--border-strong);border-radius:4px;font-size:13px;line-height:1.5}#skandi-app-root .toc-meta{display:grid;gap:7px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}#skandi-app-root .toc-meta-row{display:grid;gap:2px}#skandi-app-root .toc-meta-row span{color:var(--slate);font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}#skandi-app-root .toc-meta-row strong{color:#233746;font-size:13px;line-height:1.4}#skandi-app-root .document-stage{min-width:0;padding:24px;overflow:hidden}#skandi-app-root .document-page{width:min(850px,100%);min-height:1056px;margin:0 auto;padding:54px 64px 48px;color:#161616;background:#fff;box-shadow:0 8px 24px rgba(24,39,53,.14);font-family:var(--doc)}#skandi-app-root .document-loading,#skandi-app-root .document-error{min-height:360px;display:grid;place-items:center;padding:28px;color:var(--text-soft);background:#fff;border:1px solid var(--border);border-radius:4px;font-family:var(--font);font-size:13px;line-height:1.6;text-align:center}#skandi-app-root .document-error{color:#8c1d18;background:var(--danger-soft);border-color:#efaaa5}#skandi-app-root .document-page h1{margin:0 0 20px;font-size:32px;line-height:1.15}#skandi-app-root .effective-date{margin-bottom:28px;font-size:16px}#skandi-app-root .document-summary,#skandi-app-root .document-introduction{font-size:15px;line-height:1.62}#skandi-app-root .document-summary{margin:0 0 18px}#skandi-app-root .document-introduction{margin-bottom:28px}#skandi-app-root .document-introduction p{margin:0 0 15px}#skandi-app-root .document-introduction a,#skandi-app-root .policy-body a{color:#005bd7;text-decoration:underline}#skandi-app-root .classification-notice{margin:0 0 26px;padding:10px 12px;color:#7c2d12;background:#fff7ed;border-left:4px solid #c2410c;font-family:var(--font);font-size:13px;font-weight:800}#skandi-app-root .document-toc{margin:30px 0 38px;padding:22px 24px;background:#fafafa;border:1px solid #aeb4ba}#skandi-app-root .document-toc h2{margin:0 0 14px;font-size:20px}#skandi-app-root .document-toc-list{margin:0;padding:0;list-style:none}#skandi-app-root .document-toc-item{display:grid;grid-template-columns:54px minmax(0,1fr);gap:8px;align-items:baseline;margin:7px 0;font-size:13px}#skandi-app-root .document-toc-item.depth-1{padding-left:18px}#skandi-app-root .document-toc-item.depth-2{padding-left:36px}#skandi-app-root .document-toc-item.depth-3{padding-left:54px}#skandi-app-root .document-toc-item .number{font-weight:700}#skandi-app-root .document-toc-item a{color:#161616;border-bottom:1px dotted #999;text-decoration:none}#skandi-app-root .policy-body section{scroll-margin-top:18px}#skandi-app-root .policy-body h2,#skandi-app-root .policy-body h3,#skandi-app-root .policy-body h4,#skandi-app-root .policy-body h5{margin:31px 0 12px;line-height:1.3}#skandi-app-root .policy-body h2{font-size:20px}#skandi-app-root .policy-body h3{font-size:18px}#skandi-app-root .policy-body h4{font-size:16px}#skandi-app-root .policy-body h5{font-size:15px}#skandi-app-root .policy-body p{margin:0 0 16px;font-size:15px;line-height:1.62}#skandi-app-root .policy-body ul,#skandi-app-root .policy-body ol{margin:0 0 18px 26px;padding:0}#skandi-app-root .policy-body li{margin:5px 0;font-size:15px;line-height:1.58}#skandi-app-root .policy-body blockquote{margin:18px 0;padding:12px 16px;background:#f3fbfc;border-left:4px solid #5fc7cf}#skandi-app-root .policy-body table{width:100%;margin:18px 0;border-collapse:collapse;font-family:var(--font);font-size:13px}#skandi-app-root .policy-body th,#skandi-app-root .policy-body td{padding:8px;border:1px solid #8e9398;text-align:left;vertical-align:top}#skandi-app-root .policy-body th{background:#ededed}#skandi-app-root .document-control{margin-top:38px;padding-top:24px;border-top:1px solid #777}#skandi-app-root .document-control h2{margin:0 0 18px;font-size:18px}#skandi-app-root .control-table{width:min(490px,100%);border-collapse:collapse;font-family:"Courier New",monospace;font-size:13px}#skandi-app-root .control-table th,#skandi-app-root .control-table td{padding:10px;border:1px solid #333;text-align:left}#skandi-app-root .control-table th{width:38%;background:#eee;font-weight:400}#skandi-app-root .control-table td{background:#f7f7f7}#skandi-app-root .toast-region{position:fixed;right:22px;bottom:22px;width:min(360px,calc(100% - 44px));display:grid;gap:10px;z-index:30;pointer-events:none}#skandi-app-root .toast{padding:13px 14px;color:#fff;background:#263844;border-left:4px solid #69c594;border-radius:4px;box-shadow:0 13px 30px rgba(20,34,45,.25);font-size:13px;line-height:1.45}#skandi-app-root .toast.error{border-left-color:#ef6a62}@media(max-width:900px){#skandi-app-root .main-workspace{width:min(100% - 30px,900px);padding-top:28px}#skandi-app-root .workspace-intro{align-items:flex-start}#skandi-app-root .document-layout{grid-template-columns:1fr}#skandi-app-root .toc-sidebar{border-right:0;border-bottom:1px solid var(--border)}#skandi-app-root .toc-sticky{position:static}#skandi-app-root .toc-list{max-height:260px}#skandi-app-root .document-stage{padding:18px}}@media(max-width:680px){#skandi-app-root .main-workspace{width:min(100% - 24px,620px);padding:24px 0 40px}#skandi-app-root .workspace-intro{display:block}#skandi-app-root .workspace-intro h1{font-size:27px}#skandi-app-root .classification-label{margin-top:14px}#skandi-app-root .panel-toolbar{align-items:stretch;flex-direction:column;padding:14px;gap:12px}#skandi-app-root .toolbar-actions{justify-content:flex-start}#skandi-app-root .button{flex:1 1 auto}#skandi-app-root .document-stage{padding:0}#skandi-app-root .document-page{width:100%;min-height:0;padding:34px 22px;box-shadow:none}#skandi-app-root .document-page h1{font-size:27px}#skandi-app-root .document-toc{padding:18px}#skandi-app-root .document-summary,#skandi-app-root .document-introduction,#skandi-app-root .policy-body p,#skandi-app-root .policy-body li{font-size:14px}}@media print{@page{size:Letter;margin:.62in .72in .55in}#skandi-app-root .workspace-intro,#skandi-app-root .panel-toolbar,#skandi-app-root .toc-sidebar,#skandi-app-root .toast-region,#skandi-app-root .skip-link{display:none!important}#skandi-app-root,#skandi-app-root{background:#fff!important}#skandi-app-root .main-workspace{width:auto;margin:0;padding:0}#skandi-app-root .workspace-panel{border:0;box-shadow:none}#skandi-app-root .document-layout{display:block;background:#fff}#skandi-app-root .document-stage{padding:0}#skandi-app-root .document-page{width:auto;min-height:0;margin:0;padding:0;box-shadow:none}#skandi-app-root .document-toc{break-after:page}#skandi-app-root .policy-body h2,#skandi-app-root .policy-body h3,#skandi-app-root .policy-body h4{break-after:avoid}#skandi-app-root .document-control{break-inside:avoid}}
 
 #skandi-app-root .workspace-intro>div,#skandi-app-root .panel-heading,#skandi-app-root .document-stage,#skandi-app-root .document-page{min-width:0;overflow-wrap:anywhere}
@@ -766,6 +864,14 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
  #skandi-app-root .document-toc{margin-top:0}
  #skandi-app-root .button{min-height:42px}
 }
+
+#skandi-app-root #policyContent.controlled-policy-sheet>h1{display:block;color:#022e64;font-family:Arial,Helvetica,sans-serif;font-size:max(13px, clamp(23px,3vw,32px))}
+#skandi-app-root #policyContent.controlled-policy-sheet>.document-summary{display:block}
+#skandi-app-root #policyContent.controlled-policy-sheet .document-toc{border-color:#c9d4e2;border-left:3px solid #022e64;background:#f4f7fa}
+#skandi-app-root #policyContent.controlled-policy-sheet .policy-body h2,#skandi-app-root #policyContent.controlled-policy-sheet .policy-body h3,#skandi-app-root #policyContent.controlled-policy-sheet .policy-body h4{color:#022e64}
+#skandi-app-root #policyContent.controlled-policy-sheet .control-table{font-family:Arial,Helvetica,sans-serif;border-color:#c9d4e2}
+#skandi-app-root #policyContent.controlled-policy-sheet .control-table th,#skandi-app-root #policyContent.controlled-policy-sheet .control-table td{border-color:#c9d4e2;background:#f4f7fa}
+@media print{@page{size:A4;margin:15mm 17mm}}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -1037,6 +1143,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <section class="workspace-panel"><div class="panel-toolbar"><div class="panel-heading"><h2 id="documentPanelTitle">Published document</h2><span id="documentPanelMeta">Loading document metadata…</span></div><div class="toolbar-actions"><button class="button" id="backLink" type="button">Internal policy library</button><button class="button" id="refreshBtn" type="button">Refresh</button><button class="button" id="printBtn" disabled="" type="button">Print</button><a class="button primary" id="downloadBtn" href="#" target="_top" hidden="">Download PDF</a></div></div><div class="document-layout"><aside class="toc-sidebar" aria-label="Document navigation"><div class="toc-sticky"><h2 class="toc-title">Table of Contents</h2><ol class="toc-list" id="sidebarToc"><li class="toc-empty">The table of contents will appear when the policy loads.</li></ol><div class="toc-meta" id="sidebarMeta"></div></div></aside><div class="document-stage"><article class="document-page" id="documentPage" aria-live="polite"><div class="document-loading">Loading legal document…</div></article></div></div></section>
 </main>
 <div class="toast-region" id="toastRegion" aria-live="polite"></div>
+
 
 
 
@@ -2000,6 +2107,162 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
 <script data-skandi-part="internal-policies">(function(){
 const __root=window.document.getElementById("skandi-app-root");
 const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+// Presentation only. Staff and member controllers create and validate their own inputs.
+// Callers must pass the fields visible to this viewer, in their pinned order.
+(()=>{
+"use strict";
+const names={BLANK:"Printable form",REPORT:"Incident report",FORM:"Form",AGREEMENT:"Agreement"};
+const applies=layout=>!!layout&&Object.hasOwn(names,layout.kind);
+function part(tag,style,value){
+  const el=document.createElement(tag);
+  el.className="sf-"+style;
+  if(value)el.textContent=value;
+  return el;
+}
+const brandKeys={travels:["SKANDI Travels","skandiNavySide"],group:["SKANDI Group","groupNavy"],altea:["ALTEA","alteaNavy"],riaintra:["RIA INTRA","riaNavy"],eos:["EOS ALTEA","eosNavy"],collection:["SKANDI Collection","collectionWaveNavy"],club:["SKANDI Club","clubPremium"],store:["The Store","storeNavy"],voy:["VOY","voyBySkNavy"]};
+let logos={};
+function applyLogo(box){
+  const [label,key]=brandKeys[box.dataset.brand]||brandKeys.travels;
+  const src=logos[key]||(key==="skandiNavySide"?logos.customerHeader:"");
+  if(typeof src!=="string"||!src.startsWith("https://")||box.querySelector("img")?.src===src)return;
+  const img=document.createElement("img");img.alt=label;
+  img.onload=()=>{if(box.dataset.brand===undefined||brandKeys[box.dataset.brand]?.[1]===key)box.replaceChildren(img);};
+  img.src=src;
+}
+window.addEventListener("message",e=>{
+  if(e.source!==window.parent||e.data?.source!=="SKANDI_WIX_PARENT")return;
+  const {type,payload}=e.data;
+  const assets=type==="SKANDI_MASTER_CONFIG"?payload?.brand?.assets:type==="SKANDI_MASTER_ASSETS"?payload:null;
+  if(!assets?.logos)return;
+  logos={...logos,...assets.logos};
+  document.querySelectorAll(".sf-brand").forEach(applyLogo);
+});
+function letterhead(layout){
+  return layout.letterhead||(layout.brand?layout:null);
+}
+function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
+  const h=letterhead(layout);
+  if(!h||!headHost||!footHost)return;
+  const label=(brandKeys[h.brand]||brandKeys.travels)[0],brand=part("div","brand",label);
+  brand.dataset.brand=h.brand||"travels";applyLogo(brand);
+  const top=part("div","letterhead");
+  top.append(brand,part("div","office",h.contact||h.owner||label));
+  const panel=part("div","routing");
+  const left=part("div","routing-party");
+  left.append(part("b","cap","Recipient / Addressee"),part("div","routing-value",h.recipient||(layout.kind==="AGREEMENT"?"Agreement parties":"Controlled distribution")));
+  const right=part("div","routing-data");
+  right.append(part("b","cap","Document Control & Routing"));
+  for(const [key,value] of [["Document ID",number],["Department / Owner",h.owner],["Classification",h.confidential?"CONFIDENTIAL":h.classification||"CONTROLLED DOCUMENT"],["Issue / effective date",date],["Reference / Case",h.reference],["Version / Page",version?"v"+version+" · Page numbering in PDF":"Page numbering in PDF"]]){
+    const row=part("div","routing-row");row.append(part("span","routing-key",key),part("b","routing-value",value||"—"));right.append(row);
+  }
+  panel.append(left,right);headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top,panel);
+  const footer=part("div","letter-footer");
+  const copy=part("div","footer-copy",h.footerText||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
+  footer.append(copy);
+  if(h.footerStyle==="group"){
+    const member=part("div","member");member.append(part("b","cap",h.brand==="group"?"Group identification":"Member of"));
+    const mark=part("div","brand","SKANDI Group");mark.dataset.brand="group";applyLogo(mark);member.append(mark);footer.append(member);
+  }
+  const line=part("div","letter-page");line.append(part("span","code",number),part("span","copy",mode));
+  footHost.classList.add("sf-letter-foot");footHost.replaceChildren(footer,line);
+}
+function groupRows(fields,layout){
+  const groups=[];
+  let group,row;
+  for(const field of fields){
+    const cell=layout.grid?.[field.key]||field;
+    const title=cell.group||"Details";
+    if(!group||title!==group.title){
+      group={title,rows:[]};groups.push(group);row=null;
+    }
+    const width=[2,3,4,6,8,9,12].includes(cell.width)?cell.width:12;
+    if(!row||row.used+width>12){row={used:0,cells:[]};group.rows.push(row);}
+    row.cells.push({field,cell,width});row.used+=width;
+  }
+  return groups;
+}
+function preview(field,cell){
+  const el=part("div","sample");
+  el.append(part("b","label",(field.label||"Field")+(field.required?" *":"")));
+  const hint=field.type==="choice"?field.options.join("   /   "):field.type==="boolean"?"Yes   /   No":
+    field.type==="date"?"YYYY-MM-DD":field.source?"From booking":cell.box==="signature"?"Signature and date":"";
+  el.append(part("span","hint",hint));
+  return el;
+}
+function mount(host,{layout,title,number,version,fields,sections=[],mode="",answer=preview}){
+  const h=layout.header||layout;
+  const selected=letterhead(layout);
+  const sheet=part("article","sheet");
+  if(answer===preview)sheet.classList.add("sf-preview");
+  const top=part("div","top"),brand=part("div","brand","SKANDI TRAVELS"),id=part("div","ref");
+  applyLogo(brand);
+  const ref=[number,version&&"Version "+version].filter(Boolean).join("   /   ");
+  id.append(part("b","number",ref||names[layout.kind]));
+  if(h.confidential)id.append(part("span","privacy","Confidential"));
+  top.append(brand,id);
+  const header=part("div","summary");
+  const who=part("div","party"),purpose=part("div","purpose"),destination=part("div","route");
+  who.append(part("b","cap","To be completed by"),part("span","value",h.completedBy||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff")));
+  purpose.append(part("div","title",title||names[layout.kind]));
+  if(h.instructions)purpose.append(part("p","instructions",h.instructions));
+  if(fields.some(f=>f.required))purpose.append(part("b","required","* Required fields"));
+  destination.append(part("b","cap","Return to"),part("span","value",h.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control")));
+  header.append(who,purpose,destination);
+  let headHost,footHost;
+  if(selected){
+    sheet.classList.add("sf-letter-sheet");
+    const band=part("div","letter-band",(brandKeys[selected.brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+names[layout.kind].toUpperCase());
+    headHost=part("div","letter-wrap");footHost=part("div","letter-foot");
+    sheet.append(band,headHost,header);
+  }else sheet.append(top,header);
+  const prose=()=>{
+    for(const [i,s] of sections.entries()){
+      const block=part("div","prose");
+      block.append(part("strong","heading",(i+1)+". "+s.title),part("p","instructions",s.body));
+      sheet.append(block);
+    }
+  };
+  if(layout.kind!=="AGREEMENT")prose();
+  for(const [i,g] of groupRows(fields,layout).entries()){
+    const section=part("section","group");
+    const label=String(i+1).padStart(2,"0");
+    section.setAttribute("aria-label",label+" "+g.title);
+    const track=part("div","track");
+    track.append(part("div","group-title",g.title));
+    for(const row of g.rows){
+      const line=part("div","line");
+      for(const {field,cell,width} of row.cells){
+        const box=part("div","cell");
+        box.style.flexGrow=String(width);
+        if(cell.box==="long"||cell.box==="signature")box.classList.add("sf-"+cell.box);
+        box.append(answer(field,cell));line.append(box);
+      }
+      track.append(line);
+    }
+    section.append(part("div","index",label),track);sheet.append(section);
+  }
+  if(layout.kind==="AGREEMENT")prose();
+  const footer=part("div","foot");
+  footer.append(part("span","code",ref),part("span","copy",mode));
+  if(selected){sheet.append(footHost);decorate(headHost,footHost,{layout,number,version,date:layout.effectiveDate,mode});}
+  else sheet.append(footer);
+  host.replaceChildren(sheet);
+}
+// Policies use their canonical brand, owner, category and audience. Never include
+// staff identities, example company registration values or private routing notes.
+function decoratePolicy(headHost,footHost,policy){
+  const internal=policy.scope==="internal",brand=String(policy.brand||"").toUpperCase()==="ALTEA"?"altea":"travels";
+  const layout={kind:"POLICY",letterhead:{brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
+    recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
+    classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
+  decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
+    mode:internal?"Internal Use Only":"External Publication"});
+  const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
+  headHost.prepend(band);
+}
+window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy});
+})();
+
 
 (()=>{
 "use strict";
@@ -2046,7 +2309,7 @@ function normalize(payload){const v=payload?.document||payload?.policy||payload|
 function flatten(items,prefix=[]){const out=[];(Array.isArray(items)?items:[]).forEach((item,index)=>{const path=[...prefix,index+1],number=path.join(".");out.push({...item,number,label:path.length===1?`${number}.`:number,depth:path.length-1,anchor:`section-${number.replace(/\./g,"-")}`});out.push(...flatten(item.children||[],path))});return out}
 function sectionHtml(item){const level=Math.min(5,2+item.depth);return`<section id="${esc(item.anchor)}"><h${level}><span>${esc(item.label)}</span> ${esc(item.title||"Untitled Section")}</h${level}>${cleanHtml(item.bodyHtml||item.body_html||"")}</section>`}
 function renderSidebar(flat){$("sidebarToc").innerHTML=flat.length?flat.map(item=>`<li class="toc-item depth-${Math.min(item.depth,3)}"><a class="toc-link" href="#${esc(item.anchor)}"><span class="toc-number">${esc(item.label)}</span><span>${esc(item.title||"Untitled Section")}</span></a></li>`).join(""):`<li class="toc-empty">This document does not contain numbered sections.</li>`;const rows=[["Document ID",current.documentId||"—"],["Version",current.version||"—"],["Effective",formatDate(current.effectiveDate)],["Last Updated",formatDate(current.updatedAt)],["Approved By",current.approvedBySkId||"—"]];$("sidebarMeta").innerHTML=rows.map(([l,v])=>`<div class="toc-meta-row"><span>${esc(l)}</span><strong>${esc(v)}</strong></div>`).join("")}
-function render(){if(!current)return;const flat=flatten(current.sections),internal=current.scope==="internal",approved=[current.approvedBySkId,current.approvedByName].filter(Boolean).join(" · ")||"Not set",toc=flat.length?`<nav class="document-toc"><h2>Table of Contents</h2><ol class="document-toc-list">${flat.map(item=>`<li class="document-toc-item depth-${Math.min(item.depth,3)}"><span class="number">${esc(item.label)}</span><a href="#${esc(item.anchor)}">${esc(item.title||"Untitled Section")}</a></li>`).join("")}</ol></nav>`:"";$("documentPage").innerHTML=`<article id="policyContent"><h1>${esc(current.title)}</h1><div class="effective-date"><strong>Effective Date:</strong> ${esc(formatDate(current.effectiveDate))}</div>${internal?`<div class="classification-notice">Internal Use Only</div>`:""}${current.summary?`<p class="document-summary">${esc(current.summary)}</p>`:""}${current.introductionHtml?`<div class="document-introduction">${cleanHtml(current.introductionHtml)}</div>`:""}${toc}<div class="policy-body">${flat.map(sectionHtml).join("")||cleanHtml(current.bodyHtml)||`<div class="document-error">The published document does not contain any sections.</div>`}</div><section class="document-control"><h2>Document Control</h2><table class="control-table"><tr><th>Document ID:</th><td>${esc(current.documentId||"Not set")}</td></tr><tr><th>Version:</th><td>${esc(current.version)}</td></tr><tr><th>Effective Date:</th><td>${esc(formatDate(current.effectiveDate))}</td></tr><tr><th>Last Updated:</th><td>${esc(formatDate(current.updatedAt))}</td></tr><tr><th>Approved By:</th><td>${esc(approved)}</td></tr><tr><th>Owner:</th><td>${esc(current.owner)}</td></tr><tr><th>Classification:</th><td>${internal?"Internal Use Only":"External Publication"}</td></tr></table></section></article>`;renderSidebar(flat);$("workspaceEyebrow").textContent=internal?`${current.brand} Internal Legal`:"SKANDI Legal";$("classificationLabel").classList.toggle("visible",internal);$("pageTitle").textContent=current.title;$("pageSubtitle").textContent=current.summary||"";$("documentPanelTitle").textContent="Published policy";$("documentPanelMeta").textContent=[current.documentId||"Document ID not set",`Version ${current.version}`,`Effective ${formatDate(current.effectiveDate)}`].join(" · ");$("printBtn").disabled=false;$("downloadBtn").hidden=!/^https:\/\//i.test(current.pdfUrl);$("downloadBtn").href=current.pdfUrl||"#";document.title=`${current.title} | ${current.brand}`;requestHeight()}
+function render(){if(!current)return;const flat=flatten(current.sections),internal=current.scope==="internal",approved=[current.approvedBySkId,current.approvedByName].filter(Boolean).join(" · ")||"Not set",toc=flat.length?`<nav class="document-toc"><h2>Table of Contents</h2><ol class="document-toc-list">${flat.map(item=>`<li class="document-toc-item depth-${Math.min(item.depth,3)}"><span class="number">${esc(item.label)}</span><a href="#${esc(item.anchor)}">${esc(item.title||"Untitled Section")}</a></li>`).join("")}</ol></nav>`:"";$("documentPage").innerHTML=`<article id="policyContent" class="controlled-policy-sheet"><div id="policyLetterhead"></div><h1>${esc(current.title)}</h1>${current.summary?`<p class="document-summary">${esc(current.summary)}</p>`:""}${current.introductionHtml?`<div class="document-introduction">${cleanHtml(current.introductionHtml)}</div>`:""}${toc}<div class="policy-body">${flat.map(sectionHtml).join("")||cleanHtml(current.bodyHtml)||`<div class="document-error">The published document does not contain any sections.</div>`}</div><section class="document-control"><h2>Document Control</h2><table class="control-table"><tr><th>Document ID:</th><td>${esc(current.documentId||"Not set")}</td></tr><tr><th>Version:</th><td>${esc(current.version)}</td></tr><tr><th>Effective Date:</th><td>${esc(formatDate(current.effectiveDate))}</td></tr><tr><th>Last Updated:</th><td>${esc(formatDate(current.updatedAt))}</td></tr><tr><th>Approved By:</th><td>${esc(approved)}</td></tr><tr><th>Owner:</th><td>${esc(current.owner)}</td></tr><tr><th>Classification:</th><td>${internal?"Internal Use Only":"External Publication"}</td></tr></table></section><div id="policyLetterFooter"></div></article>`;window.SkandiForm.decoratePolicy($("policyLetterhead"),$("policyLetterFooter"),current);renderSidebar(flat);$("workspaceEyebrow").textContent=internal?`${current.brand} Internal Legal`:"SKANDI Legal";$("classificationLabel").classList.toggle("visible",internal);$("pageTitle").textContent=current.title;$("pageSubtitle").textContent=current.summary||"";$("documentPanelTitle").textContent="Published policy";$("documentPanelMeta").textContent=[current.documentId||"Document ID not set",`Version ${current.version}`,`Effective ${formatDate(current.effectiveDate)}`].join(" · ");$("printBtn").disabled=false;$("downloadBtn").hidden=!/^https:\/\//i.test(current.pdfUrl);$("downloadBtn").href=current.pdfUrl||"#";document.title=`${current.title} | ${current.brand}`;requestHeight()}
 let timer;
 function reset(text) {
   current=null;
