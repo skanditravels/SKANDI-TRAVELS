@@ -4,7 +4,7 @@
 
   const SOURCE = "SKANDI_ALTEA_FOOTER";
   const PARENT = "SKANDI_WIX_PARENT";
-  const LEGAL_PATH = "/riaintra/success-factors/legal-internal";
+  const LEGAL_PATH = "/riaintra/home/legal-internal";
   let legalPath = LEGAL_PATH;
   const $ = id => document.getElementById(id);
 
