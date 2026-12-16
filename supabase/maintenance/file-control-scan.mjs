@@ -30,7 +30,7 @@ export async function scanOne({env=process.env,request=fetch,scan=clamScan}={}){
   if(!res.ok)throw Error("SERVICE_UNAVAILABLE");
   return res;
  };
- const rows=await (await send("/rest/v1/file_control_items?state=eq.AWAITING_SCAN&select=id,owner_agent_user_id,object_path,bytes,sha256,revision&order=updated_at.asc,id.asc&limit=1")).json();
+ const rows=await (await send("/rest/v1/file_control_items?state=eq.AWAITING_SCAN&select=id,owner_agent_user_id,object_path,bytes,sha256,revision,duplicate_of&order=updated_at.asc,id.asc&limit=1")).json();
  if(!Array.isArray(rows))throw Error("BAD_QUEUE");
  const job=rows[0];
  if(!job)return "EMPTY";
@@ -54,7 +54,17 @@ export async function scanOne({env=process.env,request=fetch,scan=clamScan}={}){
   await send("/rest/v1/file_control_items?id=eq."+job.id+"&revision=eq."+job.revision+"&state=eq.AWAITING_SCAN",change,"PATCH");
   throw error;
  }
- return clean?"CLEARED":"BLOCKED";
+ if(!clean)return "BLOCKED";
+ if(job.duplicate_of===null)return "CLEARED";
+ // The RPC confirms receipt. A duplicate can still inherit a blocked original.
+ // Read only this committed revision. Never retry a verdict after acceptance.
+ const revision=job.revision+1;
+ const saved=await (await send("/rest/v1/file_control_items?id=eq."+job.id+"&revision=eq."+revision+"&select=id,revision,sha256,state")).json();
+ const item=Array.isArray(saved)&&saved.length===1?saved[0]:null;
+ if(item?.id!==job.id||item.revision!==revision||item.sha256!==hash)throw Error("SCAN_UNVERIFIED");
+ if(item.state==="RESTRICTED")return "BLOCKED";
+ if(item.state==="DUPLICATE")return "CLEARED";
+ throw Error("SCAN_UNVERIFIED");
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  scanOne().then(console.log).catch(()=>{console.error("Intake scan failed. Inspect the queue and scanner health.");process.exitCode=1;});

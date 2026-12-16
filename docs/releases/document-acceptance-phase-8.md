@@ -2,6 +2,15 @@
 
 15 December 2026 · Reviewed main `0eb7b47`, including #270, #271 and #272.
 
+## Isolated follow-up on 16 December 2026
+
+Tested against the post-merge build at `fc20327` with the staging SQL and scanner corrections described below. No hosted services, accounts, permissions, schedules or stored documents were changed. The original observations and outstanding live checks below remain applicable.
+
+- OPS previously acknowledged a different passenger selection as a retry. It also accepted some incomplete service records. The [allocation fixture](../../tests/sql/ops-transfer-allocation-acceptance.sql) now checks reordered and changed passengers, missing status, time and revision, and a legacy allocation against an unpublished service. In local PostgreSQL, the backend allocated two of three synthetic passengers. Only those two appeared after publication. An unassigned check-off was refused and the assigned check-off produced one history record.
+- File Control kept a blocked duplicate inaccessible but the scanner logged it as cleared. The [scanner](../../supabase/maintenance/file-control-scan.mjs) now checks the stored decision for that revision. With two synthetic owners, a blocked original kept its copy restricted. A separate owner's file followed its own review path. The worker and scanner also handled changed bytes and a transient scanner failure.
+- The database tests used disposable PGlite instances. The application checks used local HTTP adapters, synthetic identities and simulated scan verdicts. The compiled pages ran in Chromium at 390 and 1280 pixels. Hosted Storage, ClamAV, real staff and customer sessions, physical devices and publication remain unverified.
+- There is no additional Wix runtime or receiver change. Keep the Phase 8 package. The OPS script remains staged and the File Control scanner remains a separate server process.
+
 ## Release decision
 
 Source checks passed. Live acceptance is incomplete. The Wix page directory and a site revision cannot identify the Velo source installed in an individual page or backend module. No Wix publication, Supabase migration, worker deployment, new access grant, document registration or customer communication was performed during these checks.

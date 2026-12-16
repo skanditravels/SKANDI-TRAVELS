@@ -10,7 +10,7 @@ import { scanOne } from "../supabase/maintenance/file-control-scan.mjs";
 
 const owner=randomUUID(),id=randomUUID(),assetId=randomUUID(),targetId=randomUUID(),revisionId=randomUUID();
 const data=Buffer.from("A short note"),sha256=createHash("sha256").update(data).digest("hex");
-const clean={id,owner_agent_user_id:owner,object_path:owner+"/"+id,state:"FILED",bytes:data.length,original_name:"a.txt",
+const clean={id,duplicate_of:null,owner_agent_user_id:owner,object_path:owner+"/"+id,state:"FILED",bytes:data.length,original_name:"a.txt",
  display_name:"a.txt",sha256,expected_sha256:sha256,classification:{restricted:false,mimeType:"text/plain"},
  revision:5,scanned_at:"2026-01-01",created_at:"2026-01-01",scan_engine:"fixture"};
 const env={SUPABASE_URL:"https://fixture.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"fixture",FILE_CONTROL_WORKER_TOKEN:"t".repeat(36)};
@@ -88,6 +88,34 @@ test("only a definite scanner verdict on unchanged bytes submits a revision-boun
    await assert.rejects(task);assert.equal(results.length,0);
    assert.deepEqual(blocked,[content===data?{error_code:"SCAN_RETRY"}:{state:"ERROR",error_code:"SCAN_INTEGRITY"}]);
   }
+ }
+});
+
+test("clean bytes cannot override a blocked original or an unverified duplicate receipt",async()=>{
+ const job={...clean,duplicate_of:randomUUID(),state:"AWAITING_SCAN"};
+ const saved={id,revision:6,sha256,state:"DUPLICATE"};
+ for(const [row,expected] of [[saved,"CLEARED"],[{...saved,state:"RESTRICTED"},"BLOCKED"],
+   [null,null],[{...saved,state:"AWAITING_SCAN"},null],[{...saved,id:randomUUID()},null],
+   [{...saved,revision:7},null],[{...saved,sha256:"b".repeat(64)},null]]){
+  const calls=[];
+  const request=async(url,opts)=>{
+   calls.push(opts.method);
+   const {pathname,searchParams}=new URL(url);
+   if(searchParams.has("state")){
+    assert(searchParams.get("select").split(",").includes("duplicate_of"));
+    return Response.json([job]);
+   }
+   if(pathname.startsWith("/storage/"))return new Response(data);
+   if(pathname.endsWith("/rpc/file_control_scan_result"))return Response.json(true);
+   assert.equal(pathname,"/rest/v1/file_control_items");
+   assert.equal(searchParams.get("id"),"eq."+id);
+   assert.equal(searchParams.get("revision"),"eq.6");
+   return Response.json(row?[row]:[]);
+  };
+  const task=scanOne({request,scan:async()=>true,env});
+  if(expected)assert.equal(await task,expected);
+  else await assert.rejects(task,/SCAN_UNVERIFIED/);
+  assert.deepEqual(calls,["GET","GET","POST","GET"]);
  }
 });
 

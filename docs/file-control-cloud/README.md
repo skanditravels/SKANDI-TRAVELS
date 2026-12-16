@@ -1,5 +1,11 @@
 # File Control Cloud
 
+## INFO / LOG — 2026-12-16, duplicate scan results
+
+When two copies finish hashing before the original is scanned, both wait for a verdict. The database can accept the second scanner report and still restrict the copy because its original was blocked. The scanner now checks the stored file ID, next revision, hash and state before logging a clean result for a duplicate. A restricted copy logs `BLOCKED`. If confirmation fails, the job exits with an error. Check the stored revision and audit history before taking further action. The scanner does not resubmit a recorded verdict.
+
+The existing migration, web methods, storage policy and Wix files are unchanged. The [SQL fixture](../../supabase/tests/file_control_intake.sql) covers the blocked original and the waiting duplicate. The [scanner tests](../../tests/file-control-intake.test.mjs) exercise missing and mismatched confirmations.
+
 ## INFO / LOG — 2026-12-15, Phase 7
 
 File Control is an administrator workspace in Media Control at `/riaintra/success-factors/media-control`. Use Content → File Control. The existing Media Control page, `#mediaControlEmbed`, receiver and site map remain authoritative. The private intake queue has its own message source, service, tables and bucket. The Asset Library, DocuNet and Inventory remain the owners of permanent records.

@@ -50,12 +50,35 @@ $$;
 select test_require(not has_table_privilege('anon','public.ops_transfer_allocations','SELECT'),'anon read denied');
 select test_require(not has_function_privilege('authenticated','public.ops_transport_allocate_transfer(jsonb)','EXECUTE'),'authenticated execution denied');
 set role service_role;
+-- The shared assignment table allows partial rows. An absent status, window or
+-- revision must not qualify as an active service, even when the other inputs match.
+begin;
+savepoint complete_assignment;
+update public.vehicle_assignments set status=null where id=test_id(30);
+select test_reject('select test_allocate(30,40,array[50,51])','OPS_TRANSPORT_ASSIGNMENT_CHANGED');
+-- Simulate an existing allocation on incomplete service data to test DCS independently.
+insert into public.ops_transfer_allocations(component_id,service_id,dated_inventory_id,booking_id,passenger_ids,quantity,allocated_by)
+ values(test_id(40),test_id(30),test_id(11),test_id(1),array[test_id(50),test_id(51)],2,'TEST-OPS');
+select test_reject('select test_checkoff(40,1,50,''{"acceptance":"ACCEPTED"}'')','OPS_TRANSPORT_ALLOCATION_NOT_PUBLISHED');
+rollback to complete_assignment;
+update public.vehicle_assignments set end_time=null where id=test_id(30);
+select test_reject('select test_allocate(30,40,array[50,51])','OPS_TRANSPORT_ASSIGNMENT_CHANGED');
+rollback to complete_assignment;
+update public.vehicle_assignments set updated_at=null where id=test_id(30);
+select test_reject('select test_allocate(30,40,array[50,51])','OPS_TRANSPORT_ASSIGNMENT_CHANGED');
+rollback to complete_assignment;
+commit;
 select test_reject('select test_allocate(31,40,array[50,51])','OPS_TRANSPORT_ALLOCATION_ROUTE_MISMATCH');
 select test_reject('select test_allocate(32,40,array[50,51])','OPS_TRANSPORT_ALLOCATION_MANUAL_LOAD');
 select test_reject('select test_allocate(30,40,array[50,53])','OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID');
 select test_reject('select test_allocate(30,40,array[50,50])','OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID');
 select test_require((test_allocate(30,40,array[50,51])->>'allocatedCount')::int=2,'two actual selected passengers');
 select test_require((test_allocate(30,40,array[50,51])->>'alreadyAllocated')::boolean,'retry does not consume seats');
+select test_require((test_allocate(30,40,array[51,50])->>'alreadyAllocated')::boolean,'order does not change a retry');
+select test_reject('select test_allocate(30,40,array[50,52])','OPS_TRANSPORT_ALLOCATION_UNVERIFIED');
+select test_reject('select test_allocate(30,40,array[50,50])','OPS_TRANSPORT_ALLOCATION_PASSENGERS_INVALID');
+select test_require((select passenger_ids=array[test_id(50),test_id(51)] from public.ops_transfer_allocations where component_id=test_id(40)),'mismatched retry preserves original passengers');
+select test_reject('update public.vehicle_assignments set status=null where id=test_id(30)','OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST');
 select test_reject('select test_allocate(30,41,array[53,54])','OPS_TRANSPORT_CAPACITY_EXCEEDED');
 select test_reject('select test_allocate(30,42,array[50])','OPS_TRANSPORT_ALLOCATION_PASSENGER_CONFLICT');
 select test_reject('update public.vehicle_assignments set route_id=''other'' where id=test_id(30)','OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST');
