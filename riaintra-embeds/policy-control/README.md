@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Manual structure and selected corporate letterhead
+
+Document Creator adds a numbered outline with up to 12 heading levels, subtree moves, subsection import and optional linked PDF Table of Contents for manuals, handbooks and procedures. Manuals and agreements offer a selectable approved brand and footer with editable office and routing information, preserving the navy top band. The supplied letterhead reference is the visual basis; IATA/station pills and unverified sample legal details are deliberately excluded. Saved source layouts retain these settings, and new agreement definitions pin them for issue. Previously published files are not overwritten.
+
+See [authoring and Wix runtime installation](../../docs/releases/document-creator.md). Existing source triplets, controller, authorization, receiver and database schema are unchanged. PDF logo rendering, package installation and live Wix remain subject to release checks.
+
 ## INFO / LOG · 2026-12-16 · Finding Document Creator and reviewing forms
 
 The existing authorized policies application now displays **Document Creator** in Success Factors. Its route and component remain unchanged. The landing page opens before the creator list request finishes. A failed controller response offers a retry and a way into the policy register. A failed draft or category read displays a warning independently. Check the Wix controller and backend version if the server cannot store form headings.
