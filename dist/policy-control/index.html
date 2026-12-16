@@ -888,6 +888,25 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root #creator .dc-sheet #dcLetterhead+.dc-boxes{margin-top:12px}
 #skandi-app-root #creator .dc-panel article .dc-actions{flex-wrap:wrap}
 
+/* Document section authoring and actual PDF preview. */
+#skandi-app-root .doc-rich-editor{border:1px solid #b7c7da;border-radius:4px;background:#fff;min-width:0}
+#skandi-app-root .doc-rich-toolbar{display:flex;flex-wrap:wrap;gap:4px;padding:7px;background:#edf2f7;border-bottom:1px solid #b7c7da}
+#skandi-app-root .doc-rich-toolbar button,#skandi-app-root .rich-toolbar button[data-rich-action]{background:#fff;color:#022e64;border:1px solid #c0cbd8;border-radius:3px;min-height:32px;padding:4px 8px;font:600 13px Arial,sans-serif;cursor:pointer}
+#skandi-app-root .doc-rich-toolbar button:hover,#skandi-app-root .rich-toolbar button[data-rich-action]:hover{background:#dce8f6}
+#skandi-app-root .doc-rich-input{min-height:155px;max-height:65vh;overflow:auto;padding:12px;font:14px/1.5 Arial,sans-serif}
+#skandi-app-root .doc-rich-input:focus{outline:2px solid #6b9bc8;outline-offset:-2px}
+#skandi-app-root .doc-pdf-overlay{position:fixed;inset:0;z-index:10000;display:flex;align-items:stretch;justify-content:center;background:#17243bdc;padding:12px;box-sizing:border-box}
+#skandi-app-root .doc-pdf-dialog{background:#f2f5f9;width:min(1200px,100%);min-width:0;display:flex;flex-direction:column;overflow:hidden;border-radius:6px}
+#skandi-app-root .doc-pdf-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#022e64;color:white;padding:10px 12px;font:13px/1.3 Arial,sans-serif}
+#skandi-app-root .doc-pdf-toolbar strong{margin-right:auto}
+#skandi-app-root .doc-pdf-toolbar button,#skandi-app-root .doc-pdf-toolbar select,#skandi-app-root .doc-pdf-toolbar a{background:white;color:#022e64;border:1px solid #d4e0ef;border-radius:3px;padding:6px 10px;font:600 13px Arial,sans-serif;text-decoration:none;cursor:pointer}
+#skandi-app-root .doc-pdf-toolbar button:disabled{opacity:.45;cursor:default}
+#skandi-app-root .doc-pdf-status{margin:0;padding:9px 12px;font:13px Arial,sans-serif;color:#25384f;background:#fff;border-bottom:1px solid #d3deea}
+#skandi-app-root .doc-pdf-viewport{flex:1;min-height:0;overflow:auto;padding:14px;text-align:center;background:#d8dfe8}
+#skandi-app-root .doc-pdf-viewport canvas{display:block;max-width:none;margin:0 auto;background:#fff;box-shadow:0 2px 12px #152f4d38}
+@media(max-width:650px){#skandi-app-root .doc-pdf-overlay{padding:0}#skandi-app-root .doc-pdf-toolbar{gap:6px;padding:8px}#skandi-app-root .doc-pdf-toolbar strong{flex-basis:100%}#skandi-app-root .doc-rich-toolbar button,#skandi-app-root .rich-toolbar button[data-rich-action]{min-height:38px}#skandi-app-root .doc-rich-input{font-size:16px}}
+@media print{#skandi-app-root .doc-pdf-overlay{display:none!important}}
+
 #skandi-app-root .sf-sheet{--sf-navy:#022e64;--sf-ink:#121d2c;--sf-rule:#354358;--sf-pale:#eef3f9;--sf-space:clamp(7px,1.3cqw,12px);container-type:inline-size;min-width:0;width:100%;color:var(--sf-ink);font:14px/1.4 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;background:#fff;text-align:left}
 #skandi-app-root .sf-sheet *{box-sizing:border-box;min-width:0}
 #skandi-app-root .sf-sheet.sf-preview{padding:4%;box-shadow:0 2px 14px #0d2a471a}
@@ -984,6 +1003,19 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root .controlled-policy-sheet #policyLetterhead,#skandi-app-root .controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   #skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
 }
+
+/* Consistent rich section reading surface, including document-width image choices. */
+#skandi-app-root .sf-rich-content,#skandi-app-root .document-rich-content{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#skandi-app-root .sf-rich-content p,#skandi-app-root .document-rich-content p{margin:0 0 .75em}
+#skandi-app-root .sf-rich-content ul,#skandi-app-root .sf-rich-content ol,#skandi-app-root .document-rich-content ul,#skandi-app-root .document-rich-content ol{padding-left:1.5em}
+#skandi-app-root .sf-rich-content table,#skandi-app-root .document-rich-content table{border-collapse:collapse;width:100%;table-layout:fixed;margin:12px 0}
+#skandi-app-root .sf-rich-content td,#skandi-app-root .sf-rich-content th,#skandi-app-root .document-rich-content td,#skandi-app-root .document-rich-content th{border:1px solid #b7c7da;padding:7px;vertical-align:top;overflow-wrap:anywhere}
+#skandi-app-root .sf-rich-content th,#skandi-app-root .document-rich-content th{background:#e8eff7;color:#022e64}
+#skandi-app-root .sf-rich-content img,#skandi-app-root .document-rich-content img{display:block;height:auto;max-width:100%;margin:10px auto;object-fit:contain}
+#skandi-app-root img[data-width="25"]{width:25%}
+#skandi-app-root img[data-width="50"]{width:50%}
+#skandi-app-root img[data-width="75"]{width:75%}
+#skandi-app-root img[data-width="100"]{width:100%}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -1257,6 +1289,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal hidden" id="policyLinkModal" role="dialog" aria-modal="true" aria-label="Insert policy link"><div class="modal-window"><div class="modal-title"><h2>Insert policy link</h2><button type="button" class="button ghost" id="closeLinkModal">Close</button></div><div class="modal-body"><label class="field"><span class="field-title">Find a policy</span><input class="input" id="linkSearch" placeholder="Title, category or document ID"></label><div id="linkOptions" style="margin-top:12px"></div></div></div></div>
 <div id="leaveGuard" class="policy-guard hidden no-print" role="presentation"><div class="policy-guard-dialog" role="dialog" aria-modal="true" aria-labelledby="guardTitle" aria-describedby="guardDescription"><h2 id="guardTitle">Unsaved policy changes</h2><p id="guardDescription">Your changes have not been saved. Save this document before leaving, or discard your changes.</p><div class="policy-guard-actions"><button type="button" id="guardCancel" class="button">Keep editing</button><button type="button" id="guardDiscard" class="button danger">Discard changes</button><button type="button" id="guardSave" class="button primary">Save draft &amp; continue</button></div></div></div>
+
 
 
 
@@ -2334,7 +2367,9 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   const prose=()=>{
     for(const [i,s] of sections.entries()){
       const block=part("div","prose");
-      block.append(part("strong","heading",(i+1)+". "+s.title),part("p","instructions",s.body));
+      block.append(part("strong","heading",(i+1)+". "+s.title));
+      if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
+      else block.append(part("p","instructions",s.body));
       sheet.append(block);
     }
   };
@@ -2376,7 +2411,209 @@ function decoratePolicy(headHost,footHost,policy){
   const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
   headHost.prepend(band);
 }
-window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy});
+// Inert, allowlisted document markup. Keep imported images self-contained;
+// allow existing HTTPS policy images only in the explicitly selected read view.
+const richTags=new Set("p div span br b strong i em u s del sub sup a blockquote pre code ul ol li hr h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr th td caption img".split(" "));
+const richBlocked=new Set("script style iframe object embed form input button textarea select meta link base svg math template video audio source picture".split(" "));
+const richImage=s=>typeof s==="string"&&s.length<=100000&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
+function richHtml(value,allowExternal=false){
+  const template=document.createElement("template");template.innerHTML=String(value||"");
+  for(const el of [...template.content.querySelectorAll("*")]){
+    const tag=el.localName;
+    if(el.namespaceURI!=="http://www.w3.org/1999/xhtml"||richBlocked.has(tag)){el.remove();continue;}
+    if(!richTags.has(tag)){el.replaceWith(...el.childNodes);continue;}
+    const a=Object.fromEntries([...el.attributes].map(x=>[x.name,x.value]));
+    for(const attr of [...el.attributes])el.removeAttribute(attr.name);
+    if(tag==="a"&&a.href&&!/[\x00-\x20\\]/.test(a.href)&&(/^(?:https?:\/\/|mailto:|tel:|#)/i.test(a.href)||/^\/(?!\/)/.test(a.href))){
+      el.setAttribute("href",a.href);el.setAttribute("rel","noopener noreferrer");
+    }
+    if(["td","th"].includes(tag))for(const key of ["colspan","rowspan"])if(/^[1-9]\d?$/.test(a[key]||""))el.setAttribute(key,a[key]);
+    if(tag==="img"){
+      if(!richImage(a.src)&&!(allowExternal&&/^https:\/\/[^\x00-\x20\\]+$/i.test(a.src||"")&&(a.src||"").length<=2000)){el.replaceWith(document.createTextNode(a.alt||""));continue;}
+      el.setAttribute("src",a.src);el.setAttribute("alt",(a.alt||"").slice(0,160));
+      el.setAttribute("data-width",["25","50","75","100"].includes(a["data-width"])?a["data-width"]:"100");
+    }
+  }
+  return template.innerHTML;
+}
+window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy,richHtml,richImage});
+})();
+
+// Shared authoring controls. Source images stay in the document, never in a
+// public media bucket. The exact preview is the server-generated PDF, not CSS.
+(()=>{
+"use strict";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ranges=new WeakMap();
+const editorFor=el=>el?.closest("[data-dc-rich], [data-rich-id]");
+function remember(){
+  const selection=window.getSelection();
+  if(!selection?.rangeCount)return;
+  const node=selection.anchorNode;
+  const editor=editorFor(node?.nodeType===1?node:node?.parentElement);
+  if(editor&&editor.contains(selection.focusNode))ranges.set(editor,selection.getRangeAt(0).cloneRange());
+}
+document.addEventListener("selectionchange",remember);
+function restore(editor){
+  editor.focus();
+  const selection=window.getSelection(),range=ranges.get(editor);
+  if(range&&editor.contains(range.commonAncestorContainer)){
+    selection.removeAllRanges();selection.addRange(range);
+  }else{
+    const next=document.createRange();next.selectNodeContents(editor);next.collapse(false);selection.removeAllRanges();selection.addRange(next);
+  }
+}
+function changed(editor){editor.dispatchEvent(new Event("input",{bubbles:true}));remember();}
+function insert(editor,html){
+  if(!editor.isConnected||editor.getAttribute("contenteditable")!=="true")return;
+  restore(editor);document.execCommand("insertHTML",false,html);changed(editor);
+}
+function command(editor,cmd,value){
+  restore(editor);document.execCommand("styleWithCSS",false,false);
+  document.execCommand(cmd,false,value||null);changed(editor);
+}
+const button=(action,label,title=label)=>'<button type="button" data-rich-action="'+esc(action)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+label+'</button>';
+function extraToolbar(){return button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
+function toolbar(){return '<div class="doc-rich-toolbar">'+button("bold","<b>B</b>","Bold")+button("italic","<i>I</i>","Italic")+button("underline","<u>U</u>","Underline")+button("strikeThrough","<s>S</s>","Strikethrough")+button("heading","Heading")+button("paragraph","Paragraph")+button("insertUnorderedList","• List","Bulleted list")+button("insertOrderedList","1. List","Numbered list")+button("link","Link")+extraToolbar()+button("undo","Undo")+button("redo","Redo")+button("removeFormat","Clear formatting")+'</div>';}
+function table(editor){
+  const rows=Number(window.prompt("Number of rows (including header, 2–30)","4"));
+  if(!Number.isInteger(rows)||rows<2||rows>30)return;
+  const cols=Number(window.prompt("Number of columns (1–8)","3"));
+  if(!Number.isInteger(cols)||cols<1||cols>8)return;
+  const header="<thead><tr>"+Array.from({length:cols},(_,i)=>"<th>Column "+(i+1)+"</th>").join("")+"</tr></thead>";
+  const body="<tbody>"+Array.from({length:rows-1},()=>"<tr>"+Array.from({length:cols},()=>"<td><br></td>").join("")+"</tr>").join("")+"</tbody>";
+  insert(editor,"<table>"+header+body+"</table><p><br></p>");
+}
+function selectedElement(editor,selector){
+  const node=ranges.get(editor)?.startContainer;
+  const el=node?.nodeType===1?node:node?.parentElement;
+  const match=el?.closest(selector);
+  return match&&editor.contains(match)?match:null;
+}
+function expandTable(editor,kind){
+  const cell=selectedElement(editor,"td,th"),row=cell?.parentElement,table=row?.closest("table");
+  if(!table){window.alert("Place the cursor inside a table cell first.");return;}
+  if([...table.querySelectorAll("td,th")].some(c=>c.colSpan!==1||c.rowSpan!==1)){window.alert("Merged-cell tables cannot be resized here.");return;}
+  if(kind==="row"){
+    if(table.rows.length>=150){window.alert("The table has reached its row limit.");return;}
+    const target=table.tBodies[0]||table.createTBody(),newRow=target.insertRow();
+    for(let i=0;i<row.cells.length;i++)newRow.insertCell().append(document.createElement("br"));
+  }else{
+    if([...table.rows].some(r=>r.cells.length>=12)){window.alert("The table has reached its column limit.");return;}
+    for(const r of table.rows){const newCell=document.createElement(r.parentElement.tagName==="THEAD"?"th":"td");newCell.append(document.createElement("br"));r.append(newCell);}
+  }
+  changed(editor);
+}
+function widthChoice(fallback="100"){
+  const raw=window.prompt("Image width as a percentage of the text area (25, 50, 75 or 100)",fallback);
+  if(raw===null)return null;
+  if(!["25","50","75","100"].includes(raw)){window.alert("Choose 25, 50, 75 or 100.");return null;}
+  return raw;
+}
+async function compressedImage(file){
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>12*1024*1024)throw Error("Choose a JPG, PNG or WebP image up to 12 MB.");
+  const url=URL.createObjectURL(file),img=new Image();
+  try{
+    await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error("This image could not be opened."));img.src=url;});
+    if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>40000000)throw Error("Choose a smaller image.");
+    let scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight)),quality=.85;
+    for(let i=0;i<12;i++){
+      const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      const ctx=canvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const encoded=canvas.toDataURL("image/jpeg",quality);
+      if(window.SkandiForm.richImage(encoded))return encoded;
+      if(quality>.58)quality-=.12;else{scale*=.8;quality=.8;}
+    }
+    throw Error("The image could not fit the document image limit. Use a smaller image.");
+  }finally{URL.revokeObjectURL(url);}
+}
+function importImage(editor){
+  const picker=document.createElement("input");picker.type="file";picker.accept="image/jpeg,image/png,image/webp";
+  picker.addEventListener("change",async()=>{
+    const file=picker.files?.[0];if(!file)return;
+    const width=widthChoice();if(!width)return;
+    const alt=window.prompt("Image description (alternative text)",file.name.replace(/\.[^.]+$/,""));
+    if(alt===null)return;
+    try{const src=await compressedImage(file);if(editor.isConnected)insert(editor,'<p><img src="'+esc(src)+'" alt="'+esc(alt.slice(0,160))+'" data-width="'+width+'"></p><p><br></p>');}
+    catch(e){window.alert(e.message||"Image import failed.");}
+  },{once:true});picker.click();
+}
+document.addEventListener("mousedown",e=>{if(e.target.closest("[data-rich-action]")){remember();e.preventDefault();}});
+document.addEventListener("click",e=>{
+  const action=e.target.closest("[data-rich-action]");
+  if(!action)return;
+  const toolbar=action.closest(".doc-rich-toolbar,.rich-toolbar"),editor=toolbar?.nextElementSibling;
+  if(!editor||editor.getAttribute("contenteditable")!=="true")return;
+  const kind=action.dataset.richAction;
+  if(kind==="table")return table(editor);
+  if(kind==="row"||kind==="column")return expandTable(editor,kind);
+  if(kind==="image")return importImage(editor);
+  if(kind==="resize-image"){
+    const range=ranges.get(editor),node=range?.startContainer,index=range?.startOffset;
+    const image=selectedElement(editor,"img")||(node?.nodeType===1?node.childNodes[index]:null);
+    if(image?.tagName!=="IMG"||!editor.contains(image)){window.alert("Select an image in this section first.");return;}
+    const width=widthChoice(image.dataset.width||"100");if(width){image.dataset.width=width;changed(editor);}return;
+  }
+  if(kind==="heading"||kind==="paragraph")return command(editor,"formatBlock",kind==="heading"?"h3":"p");
+  if(kind==="link"){
+    const url=window.prompt("HTTPS link");if(url&&/^https:\/\/[^\s\\]+$/i.test(url))command(editor,"createLink",url);return;
+  }
+  if(["bold","italic","underline","strikeThrough","insertUnorderedList","insertOrderedList","undo","redo","removeFormat"].includes(kind))command(editor,kind);
+});
+document.addEventListener("paste",e=>{
+  const editor=editorFor(e.target);if(!editor)return;
+  const html=e.clipboardData?.getData("text/html"),text=e.clipboardData?.getData("text/plain");
+  if(!html&&!text)return;
+  e.preventDefault();remember();
+  insert(editor,html?window.SkandiForm.richHtml(html):esc(text).replace(/\r?\n/g,"<br>"));
+});
+let activePreview=null;
+async function showPdf(file){
+  if(!file?.base64?.startsWith("JVBER"))throw Error("CREATOR_UNCONFIRMED");
+  activePreview?.close();
+  const bytes=Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+  const overlay=document.createElement("div");overlay.className="doc-pdf-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Actual PDF preview");
+  overlay.innerHTML='<section class="doc-pdf-dialog"><header class="doc-pdf-toolbar"><strong>Actual A4 PDF preview</strong><button type="button" data-pdf="prev" aria-label="Previous page">Previous</button><span data-pdf="count">Loading…</span><button type="button" data-pdf="next">Next</button><label>Zoom <select data-pdf="zoom"><option value="fit">Fit page</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><a data-pdf="download">Download PDF</a><button type="button" data-pdf="close">Close</button></header><p class="doc-pdf-status" role="status">Rendering the actual generated PDF…</p><div class="doc-pdf-viewport"><canvas aria-label="Rendered PDF page"></canvas></div></section>';
+  const get=k=>overlay.querySelector('[data-pdf="'+k+'"]'),canvas=overlay.querySelector("canvas"),viewport=overlay.querySelector(".doc-pdf-viewport"),status=overlay.querySelector(".doc-pdf-status");
+  let pdf=null,task=null,index=1,serial=0,closed=false,resizeObserver;
+  const close=()=>{
+    if(closed)return;closed=true;serial++;task?.cancel();resizeObserver?.disconnect();pdf?.destroy();URL.revokeObjectURL(url);
+    overlay.remove();document.removeEventListener("keydown",key);if(activePreview?.close===close)activePreview=null;
+  };
+  const key=e=>{if(e.key==="Escape")close();};
+  activePreview={close};document.addEventListener("keydown",key);(document.getElementById("creator")?.parentElement||document.body).append(overlay);
+  get("download").href=url;get("download").download="preview-"+(file.fileName||"document.pdf");get("close").onclick=close;get("close").focus();
+  async function draw(){
+    if(!pdf||closed)return;
+    const version=++serial;
+    if(task){task.cancel();try{await task.promise;}catch{}}
+    if(closed||version!==serial)return;
+    const page=await pdf.getPage(index);if(closed||version!==serial)return;
+    const natural=page.getViewport({scale:96/72}),zoom=get("zoom").value;
+    const fit=Math.min(1,Math.max(.15,(viewport.clientWidth-28)/natural.width),Math.max(.15,(viewport.clientHeight-28)/natural.height));
+    const cssScale=zoom==="fit"?fit:Number(zoom),dpr=Math.min(2,window.devicePixelRatio||1);
+    const v=page.getViewport({scale:96/72*cssScale*dpr});
+    canvas.width=Math.ceil(v.width);canvas.height=Math.ceil(v.height);canvas.style.width=(natural.width*cssScale)+"px";canvas.style.height=(natural.height*cssScale)+"px";
+    get("count").textContent=index+" / "+pdf.numPages;get("prev").disabled=index===1;get("next").disabled=index===pdf.numPages;
+    const mm=(n=>Math.round(n*25.4/72));status.textContent=mm(page.view[2]-page.view[0])+" × "+mm(page.view[3]-page.view[1])+" mm · "+(zoom==="fit"?"Fit page":Math.round(cssScale*100)+"% CSS print scale")+" · Draft preview, not published";
+    task=page.render({canvasContext:canvas.getContext("2d"),viewport:v});
+    try{await task.promise;}catch(e){if(e.name!=="RenderingCancelledException"&&!closed)status.textContent="Preview rendering failed. Download the PDF to inspect it.";}
+  }
+  get("prev").onclick=()=>{if(index>1){index--;void draw();}};
+  get("next").onclick=()=>{if(pdf&&index<pdf.numPages){index++;void draw();}};
+  get("zoom").onchange=()=>void draw();
+  try{
+    const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+    if(closed)return;
+    pdf=await pdfjs.getDocument({data:bytes,useSystemFonts:true}).promise;
+    if(closed){pdf.destroy();return;}
+    await draw();
+    if("ResizeObserver" in window){resizeObserver=new ResizeObserver(()=>{if(get("zoom").value==="fit")void draw();});resizeObserver.observe(viewport);}
+  }catch(e){if(!closed)status.textContent="The PDF viewer is unavailable. Download the generated PDF to inspect exact pagination.";}
+}
+window.SkandiRich=Object.freeze({toolbar,extraToolbar,showPdf});
 })();
 
 // This module shares Policy Control's Wix component and import pipeline.
@@ -2405,6 +2642,11 @@ const presets=[
   ["blank","Field form","Printable sections and answer boxes","DocuNet"]
 ];
 const errors={
+  DOCUMENT_RICH_CONTENT_TOO_LARGE:"The rich section or document exceeds its supported size. Reduce the number or size of images.",
+  DOCUMENT_RICH_CONTENT_INVALID:"This section contains an unsupported rich-text structure.",
+  DOCUMENT_RICH_IMAGE_INVALID:"An image is invalid or too large. Import it again.",
+  DOCUMENT_RICH_IMAGE_REIMPORT:"An external image must be imported as a local image for the PDF.",
+  DOCUMENT_RICH_TABLE_COMPLEX:"Simplify the table to 12 columns or fewer and remove merged rows or embedded objects.",
   CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
   CREATOR_LETTERHEAD:"Select an approved brand and footer layout.",
   DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
@@ -2476,7 +2718,7 @@ function field(label,group="Details",width=6,type="string",audience="staff",requ
 const hierarchy=d=>["MANUAL","HANDBOOK","SOP"].includes(d.kind);
 const letterheaded=d=>hierarchy(d)||d.kind==="AGREEMENT";
 const brandChoices={travels:"SKANDI Travels",group:"SKANDI Group",altea:"ALTEA",riaintra:"RIA INTRA",eos:"EOS ALTEA",collection:"SKANDI Collection",club:"SKANDI Club",store:"The Store",voy:"VOY"};
-let manualLetterhead=false;
+let manualLetterhead=false,richSections=false,actualPreview=false;
 function sectionNumbers(sections){
   const n=[];
   return sections.map(s=>{
@@ -2651,7 +2893,7 @@ function chapters(){
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
     ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>Section ${esc(s.number)}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
-      ${control("Heading","title",s.title,null,"text",'maxlength="200"')}${control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
+      ${control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
 }
 function fields(){
@@ -2709,7 +2951,7 @@ function review(){
     ${d.kind==="AGREEMENT"||d.kind==="BLANK"?'<p>Signature boxes are for manual completion. Use the separate approved HR process for employment offers.</p>':""}
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label])=>button("tab",label,`data-step="${tab}"`)).join("")}</div>`:""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
-    <div class="dc-actions">${button("pdf","Preview PDF",disabled)}
+    <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
     ${row&&!dirty?button("duplicate","Use as template"):""}
     ${done?button("revise","New revision","","dc-primary"):state==="PROCESSING"?"Check the destination before retrying.":button(manual(d)&&!staged?"stage":"publish",manual(d)?staged?"Publish to DocuNet":"Send to DocuNet review":"Publish template",disabled,"dc-primary")}</div>`;
 }
@@ -2728,7 +2970,7 @@ function sheet(){
   const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
   const numbered=sectionNumbers(d.sections);
   const contents=hierarchy(d)&&d.toc?`<nav class="dc-toc"><h3>Table of Contents</h3>${numbered.map((s,i)=>`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(s.number+" "+(s.title||"Section heading"))}</a>`).join("")}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
-  const sections=numbered.map((s,i)=>`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(s.number)}. ${esc(s.title||"Section heading")}</h3><p>${text(s.body)}</p>`).join("");
+  const sections=numbered.map((s,i)=>`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(s.number)}. ${esc(s.title||"Section heading")}</h3><div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div>`).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
     const group=last!==f.group?f.group:"";last=f.group;
@@ -2749,8 +2991,8 @@ function editor(){
     ${locked?"":button("save","Save draft","","dc-primary")}</div></div>
     <div class="dc-work"><div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
       <div class="dc-panel">${({details,sections:chapters,fields,review})[step]()}</div></div>
-    <aside class="dc-preview"><div class="dc-between"><strong>Layout preview</strong>${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
-    <div id="dcPage">${sheet()}</div></aside></div>`;
+    <aside class="dc-preview"><div class="dc-between"><strong>Quick layout preview</strong>${actualPreview?button("actual-pdf","Actual A4 preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
+    <p class="dc-hint">Quick view is responsive. Actual A4 preview shows the generated PDF at its real page dimensions, including breaks, tables and images.</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
   const html=d?editor():landing();
@@ -2778,7 +3020,7 @@ async function load(){
     const result=await request("LIST");
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
-    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;
+    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true;actualPreview=result.actualPreview===true;
     if(!formHeadings)listWarning="The Wix backend is an earlier version. Update the Document Creator runtime to save form headings and answer spacing.";
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
@@ -2802,9 +3044,9 @@ async function importFile(file){
   if(result.source.length>200000)return "This source is too long. Import it in chapters.";
   const a=shared.analyzeDocument(result.source,file.name,result.hints||[]);
   const plain=html=>shared.richPlain(String(html||"").replace(/<br\s*\/?>|<\/(?:p|li|div|tr)>/gi,"\n").replace(/<\/(?:td|th)>/gi,"  ")).trim();
-  const added=shared.flatten(a.sections).map(({s,depth})=>({title:s.title,body:plain(s.bodyHtml),...(hierarchy(d)?{depth:Math.min(11,depth)}:{})}));
+  const added=shared.flatten(a.sections).map(({s,depth})=>({title:s.title,body:plain(s.bodyHtml),...(richSections?{bodyHtml:window.SkandiForm.richHtml(s.bodyHtml)}:{}),...(hierarchy(d)?{depth:Math.min(11,depth)}:{})}));
   const intro=plain(a.introductionHtml);
-  if(intro)added.unshift({title:"Introduction",body:intro});
+  if(intro)added.unshift({title:"Introduction",body:intro,...(richSections?{bodyHtml:window.SkandiForm.richHtml(a.introductionHtml)}:{})});
   if(!added.length)added.push({title:"Source text",body:result.source});
   const before=d.sections.filter(s=>s.title.trim()||s.body.trim());
   if(before.length&&before.every(s=>!s.body.trim())&&window.confirm("Replace the empty section headings with imported headings? Cancel keeps both."))before.length=0;
@@ -2815,6 +3057,10 @@ async function importFile(file){
 root.addEventListener("input",e=>{
   const el=e.target;
   if(el.id==="dcSearch"){$("dcRows").innerHTML=listRows(el.value);return;}
+  if(el.matches("[data-dc-rich]")&&d&&step==="sections"&&!waiting){
+    const record=d.sections[Number(el.closest("[data-index]").dataset.index)];
+    record.bodyHtml=window.SkandiForm.richHtml(el.innerHTML);record.body=el.innerText||el.textContent||"";update();return;
+  }
   const key=el.dataset.prop;if(!d||!key||waiting)return;
   const parent=el.closest("[data-index]");
   const record=parent?d[step][Number(parent.dataset.index)]:d;
@@ -2900,6 +3146,7 @@ root.addEventListener("click",e=>{
     if(action==="add")root.querySelector(".dc-panel article:last-of-type input")?.focus();
     return;
   }
+  if(action==="save"&&d.sections.some(s=>s.bodyHtml!==undefined)&&!richSections)return notice("Update the Wix backend before saving rich sections.",true);
   if(action==="save"&&letterheaded(d)&&!manualLetterhead)return notice("Update the Wix Document Creator backend before saving letterhead or hierarchy changes.",true);
   if(action==="save"&&window.SkandiForm.applies(d)&&!formHeadings&&
       (d.completedBy||d.instructions||d.returnTo||d.confidential||d.fields.some(f=>f.box&&f.box!=="standard"))){
@@ -2910,7 +3157,12 @@ root.addEventListener("click",e=>{
   if(action==="save")return run("Saving private draft…",async()=>{
     select((await request("SAVE",{...stamp,design:d})).row);draw();return "Draft saved. Nothing has been published.";
   });
-  if(action==="pdf")return run("Preparing PDF…",async()=>{pdfLink((await request("PDF",{...stamp,customerCopy})).file);return "Preview ready.";});
+  if(action==="actual-pdf")return run("Preparing exact A4 preview…",async()=>{
+    const saved= row&&row.status!=="DRAFT";
+    const result=await request(saved?"PDF":"DRAFT_PDF",saved?{...stamp,customerCopy}:{...stamp,customerCopy,design:d});
+    await window.SkandiRich.showPdf(result.file);return "Actual PDF preview ready. Nothing was published.";
+  });
+  if(action==="pdf")return run("Preparing PDF…",async()=>{const result=await request("PDF",{...stamp,customerCopy});if(actualPreview)await window.SkandiRich.showPdf(result.file);else pdfLink(result.file);return "Preview ready.";});
   if(action==="revise")return run("Creating a revision…",async()=>{
     select((await request("REVISE",stamp)).row);navigate("details");return "New draft created. The current publication remains in place.";
   });
@@ -2929,7 +3181,7 @@ root.addEventListener("click",e=>{
     });
   }
 });
-window.SKANDICreator={show,connection(reason){
+window.SKANDICreator={show,async previewPolicy(policy){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy})).file;},supportsRich:()=>richSections,connection(reason){
   if(started)return;
   root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>
     <div class="dc-landing"><section role="alert"><p>${esc(reason)}</p>${button("reconnect","Retry connection")}</section></div>`;
@@ -2951,7 +3203,7 @@ const STATES=['Draft','In Review','Approved','Published','Archived','Superseded'
 let profile={},policies=[],current=null,revisions=[],reviewSummary={overdue:0,dueSoon:0},filterState={search:'',scope:'all',status:'all'},view='documents',dirty=false,pendingAction='',busy=false,bootstrapped=false,selectedEditor=null,savedSelection=null,importState=null,requestStamp=0,leaveTarget=null,saveIntent='',requestContext='',lastSaveNotice='',documentGeneration=0,editorRevision=0,saveRevision=0;
 const post=(type,payload={})=>window.parent.postMessage({source:SOURCE,type,payload,timestamp:new Date().toISOString()},'*');
 const safeUrl=v=>{const s=clean(v);if(!s)return "";if(s.startsWith('/')&&!s.startsWith('//'))return s;try{const u=new URL(s,location.origin);return ['https:','http:','mailto:','tel:'].includes(u.protocol)?u.href:''}catch{return''}};
-const sanitize=v=>{const d=document.createElement('template');d.innerHTML=String(v||'');d.content.querySelectorAll('script,style,iframe,object,embed,form,button,input,textarea,select,link,meta,base,svg,math').forEach(n=>n.remove());d.content.querySelectorAll('*').forEach(n=>{[...n.attributes].forEach(a=>{if(/^on/i.test(a.name)||a.name==='style'||a.name==='srcdoc'||(a.name==='href'&&!safeUrl(a.value))||(a.name==='src'&&!safeUrl(a.value)))n.removeAttribute(a.name)});if(n.tagName==='A'){n.setAttribute('rel','noopener noreferrer')}});return d.innerHTML};
+const sanitize=v=>window.SkandiForm.richHtml(v,true);
 const richPlain=v=>{const d=document.createElement('div');d.innerHTML=sanitize(v);return d.textContent||''};
 const makeSection=(title='',bodyHtml='<p></p>',children=[])=>({id:uid(),title,bodyHtml,children});
 const defaultPolicy=()=>({_id:'',policyId:'',documentId:'',title:'',slug:'',scope:'external',brand:'SKANDI TRAVELS',publicType:'custom',status:'Draft',category:'Legal',summary:'',introductionHtml:'',sections:[makeSection('Purpose')],effectiveDate:'',reviewMode:'none',reviewIntervalMonths:12,reviewDate:'',owner:'Legal / Compliance',approvedBySkId:'',approvedByName:'',version:'1.0',acknowledgementRequired:false,featured:false,active:false,sortOrder:999});
@@ -2986,7 +3238,7 @@ function requestList(){post('POLICY_LIST_REQUEST',{search:filterState.search,sco
 function field(id,title,value,type='text',hint=''){return `<div class="field"><label for="${id}">${esc(title)}</label><input class="input" id="${id}" type="${type}" value="${esc(value??'')}">${hint?`<small>${esc(hint)}</small>`:''}</div>`}
 function selectField(id,title,value,options){return `<div class="field"><label for="${id}">${esc(title)}</label><select class="select" id="${id}">${options.map(s=>{const op=typeof s==='string'?{value:s,label:s}:s;return `<option value="${esc(op.value)}" ${String(value)===String(op.value)?'selected':''}>${esc(op.label)}</option>`}).join('')}</select></div>`}
 function checklistField(id,title,on){return `<label class="check"><input id="${id}" type="checkbox" ${on?'checked':''}>${esc(title)}</label>`}
-function richToolbar(id){return `<div class="rich-toolbar" data-editor="${esc(id)}"><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="insertUnorderedList">• List</button><button type="button" data-cmd="insertOrderedList">1. List</button><button type="button" data-cmd="formatBlock" data-value="h3">Heading</button><button type="button" data-cmd="formatBlock" data-value="p">Paragraph</button><button type="button" data-special="link">Link</button><button type="button" data-special="policy-link">Policy Link</button><button type="button" data-cmd="undo" title="Undo">↶</button><button type="button" data-cmd="redo" title="Redo">↷</button><button type="button" data-cmd="removeFormat">Clear</button></div>`}
+function richToolbar(id){return `<div class="rich-toolbar" data-editor="${esc(id)}"><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="insertUnorderedList">• List</button><button type="button" data-cmd="insertOrderedList">1. List</button><button type="button" data-cmd="formatBlock" data-value="h3">Heading</button><button type="button" data-cmd="formatBlock" data-value="p">Paragraph</button><button type="button" data-special="link">Link</button><button type="button" data-special="policy-link">Policy Link</button><button type="button" data-cmd="undo" title="Undo">↶</button><button type="button" data-cmd="redo" title="Redo">↷</button><button type="button" data-cmd="removeFormat">Clear</button>${window.SKANDICreator?.supportsRich?.()?window.SkandiRich.extraToolbar():""}</div>`}
 function richArea(id,html,placeholder){return `${richToolbar(id)}<div class="rich" data-rich-id="${esc(id)}" data-placeholder="${esc(placeholder)}" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true">${sanitize(html)}</div>`}
 function sectionHTML(s,index=1,depth=0){return `<div class="section" data-section-id="${esc(s.id)}"><div class="section-head"><span class="small muted">${index}.</span><input class="input section-title" aria-label="Section title" data-title-id="${esc(s.id)}" value="${esc(s.title||'')}" placeholder="Section heading"><div class="section-actions"><button class="micro" data-op="child" data-id="${esc(s.id)}" title="Add subsection">+ Sub</button><button class="micro" data-op="up" data-id="${esc(s.id)}" title="Move up">↑</button><button class="micro" data-op="down" data-id="${esc(s.id)}" title="Move down">↓</button><button class="micro" data-op="remove" data-id="${esc(s.id)}">Delete</button></div></div><div class="section-body">${richArea(s.id,s.bodyHtml||'','Write policy text, tables and lists…')}${depth<3?(s.children||[]).map((x,i)=>sectionHTML(x,`${index}.${i+1}`,depth+1)).join(''):''}</div></div>`}
 function renderEditor(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy or create a new one to start editing.</div>';return}const p=current;const reconcileBanner=p.__controlledImportWarning?`<div class="notice warning">Source version ${esc(p.__controlledImportWarning.sourceVersion)} differs from the observed published version ${esc(p.__controlledImportWarning.liveVersion)} for ${esc(p.__controlledImportWarning.documentId)}. This is an unsaved review draft. Save is blocked until the matching current policy has been compared and the import re-applied with explicit reconciliation.</div>`:'';const metadata=`<div class="grid">${field('title','Policy Name',p.title)}${field('documentId','Document ID',p.documentId)}${field('slug','Web URL slug',p.slug||'')}${selectField('scope','Audience / scope',p.scope,['external','internal'])}${selectField('brand','Brand',p.brand,['SKANDI TRAVELS','ALTEA'])}${selectField('publicType','Public policy type',p.publicType||'custom',['custom','cookies','privacy','accessibility','terms','bookingTerms'])}${field('category','Category',p.category)}${field('owner','Policy owner',p.owner)}${field('version','Version',p.version)}${field('approvedBySkId','Approved by SK-ID',profile.skId||p.approvedBySkId||'')}${field('effectiveDate','Effective date',String(p.effectiveDate||'').slice(0,10),'date')}${selectField('statusField','Document status',p.status||'Draft',STATES)}${field('sortOrder','Sort order',p.sortOrder,'number')}<div class="field full"><label for="summary">Summary</label><textarea class="textarea" id="summary" rows="3">${esc(p.summary||'')}</textarea></div></div>`;
@@ -3001,10 +3253,16 @@ function bindRichHandlers(){document.querySelectorAll('[data-rich-id]').forEach(
 function saveSelection(){const s=window.getSelection();if(!s?.rangeCount||!selectedEditor?.contains(s.anchorNode))return;savedSelection=s.getRangeAt(0).cloneRange()}
 function restoreSelection(){if(!selectedEditor)return;selectedEditor.focus();if(savedSelection){const s=window.getSelection();s.removeAllRanges();try{s.addRange(savedSelection)}catch{}}}
 function editCommand(cmd,val){restoreSelection();document.execCommand(cmd,false,val||null);setDirty(true);saveSelection()}
-function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content').innerHTML='<div class="card empty">No document selected.</div>';return}const p=current;const sections=flatten(p.sections||[]);$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Live-format website preview</h2><div class="flex"><button id="printPreview" class="button">Print</button><button id="editPreview" class="button primary">Back to editor</button></div></div><article class="preview controlled-policy-sheet" aria-label="Policy website preview"><div id="policyLetterhead"></div><h1>${esc(p.title||'Untitled policy')}</h1><p>${esc(p.summary||'')}</p><p class="small muted">Effective: ${esc(fmtDate(p.effectiveDate))} · Last status: ${esc(p.status)}</p>${sections.length?`<nav class="toc"><strong>Contents</strong>${sections.map(x=>`<a style="padding-left:${x.depth*13}px" href="#pv-${esc(x.number.replaceAll('.','-'))}">${esc(x.number)} ${esc(x.s.title)}</a>`).join('')}</nav>`:''}${p.scope==='internal'?'<p class="small"><b>Internal Use Only</b></p>':''}${sanitize(p.introductionHtml||'')}${sections.map(x=>`<section id="pv-${esc(x.number.replaceAll('.','-'))}"><h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml||'')}</section>`).join('')}<hr><h2>Document control</h2><div class="small">Approved by: ${esc(p.approvedBySkId||profile.skId||'Not set')} · Owner: ${esc(p.owner||'')} · Classification: ${p.scope==='internal'?'Internal use':'External publication'}</div><div id="policyLetterFooter"></div></article></div>`;$('editPreview').onclick=()=>{view='editor';render()};window.SkandiForm.decoratePolicy($('policyLetterhead'),$('policyLetterFooter'),p);$('printPreview').onclick=()=>window.print();}
+function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content').innerHTML='<div class="card empty">No document selected.</div>';return}const p=current;const sections=flatten(p.sections||[]);$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Policy preview</h2><div class="flex"><button id="actualPolicyPreview" class="button primary">Actual A4 preview</button><button id="printPreview" class="button">Print web view</button><button id="editPreview" class="button primary">Back to editor</button></div></div><p class="small muted">Website view is responsive. Actual A4 preview uses the final PDF renderer and includes true page sizes and breaks.</p><article class="preview controlled-policy-sheet document-rich-content" aria-label="Policy website preview"><div id="policyLetterhead"></div><h1>${esc(p.title||'Untitled policy')}</h1><p>${esc(p.summary||'')}</p><p class="small muted">Effective: ${esc(fmtDate(p.effectiveDate))} · Last status: ${esc(p.status)}</p>${sections.length?`<nav class="toc"><strong>Contents</strong>${sections.map(x=>`<a style="padding-left:${x.depth*13}px" href="#pv-${esc(x.number.replaceAll('.','-'))}">${esc(x.number)} ${esc(x.s.title)}</a>`).join('')}</nav>`:''}${p.scope==='internal'?'<p class="small"><b>Internal Use Only</b></p>':''}${sanitize(p.introductionHtml||'')}${sections.map(x=>`<section id="pv-${esc(x.number.replaceAll('.','-'))}"><h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml||'')}</section>`).join('')}<hr><h2>Document control</h2><div class="small">Approved by: ${esc(p.approvedBySkId||profile.skId||'Not set')} · Owner: ${esc(p.owner||'')} · Classification: ${p.scope==='internal'?'Internal use':'External publication'}</div><div id="policyLetterFooter"></div></article></div>`;$('editPreview').onclick=()=>{view='editor';render()};window.SkandiForm.decoratePolicy($('policyLetterhead'),$('policyLetterFooter'),p);$('printPreview').onclick=()=>window.print();$('actualPolicyPreview').onclick=async()=>{
+ const button=$('actualPolicyPreview');if(busy)return;button.disabled=true;const generation=documentGeneration;
+ status('Generating actual A4 preview without saving or publishing…');
+ try{const file=await window.SKANDICreator.previewPolicy(structuredClone(p));if(generation!==documentGeneration||view!=='preview')return;await window.SkandiRich.showPdf(file);status('Draft PDF preview prepared. No policy record was changed.','success');}
+ catch(error){const messages={DOCUMENT_RICH_IMAGE_REIMPORT:'Import external images from a local file before rendering.',DOCUMENT_RICH_TABLE_COMPLEX:'Simplify merged or nested tables before rendering.',DOCUMENT_RICH_CONTENT_TOO_LARGE:'Reduce the size of the document and its images.',DOCUMENT_PDF_CONTENT_INVALID:'Enter a title and complete the policy content.'};status(messages[error.message]||error.message||'Preview could not be generated.','error');}
+ finally{button.disabled=false;}
+};}
 function renderHistory(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy to inspect its version history.</div>';return}$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Controlled revision history</h2><span class="small muted">Read-only Supabase revision log</span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Version</th><th>Changed by</th><th>Summary</th></tr></thead><tbody>${revisions.map(r=>`<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.action)}</td><td>${esc(r.version_from||'—')} → ${esc(r.version_to||'—')}</td><td>${esc(r.created_by_name||r.created_by_sk_id||'System')}</td><td>${esc(r.change_summary||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No revision events have been recorded.</td></tr>'}</tbody></table></div></div>`;}
 function openPolicy(id){if(current?._id===id){view='editor';render();return}attemptLeave({kind:'policy',id})}
-function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',{policy:current,changeSummary:'Saved from Policy Control V12 responsive editor.'})}
+function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(!window.SKANDICreator?.supportsRich?.()&&/data:image\/(?:jpeg|png);base64,/.test(JSON.stringify(p))){status('Update the Wix backend before saving embedded images.','error');return}if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',{policy:current,changeSummary:'Saved from Policy Control V12 responsive editor.'})}
 function changeStatus(kind){if(!current?._id)return;if(view==='editor')syncEditor();if(dirty){savePolicy(kind==='publish'?'publish':'');return}const messages={publish:['POLICY_PUBLISH_REQUEST','Publishing'],archive:['POLICY_ARCHIVE_REQUEST','Archiving'],delete:['POLICY_DELETE_REQUEST','Deleting']};const [type,verb]=messages[kind];if((kind==='delete'||kind==='archive')&&!confirm(`${verb} ${current.title}? ${kind==='delete'?'Audit history will be retained.':''}`))return;busy=true;saveIntent=kind;updateButtons();refreshDocumentState();status(`${verb} policy…`);post(type,{_id:current._id,expectedUpdatedAt:current.updatedAt,changeSummary:`${verb} from Policy Control editor.`})}
 let pdfTimer;
 function pdfGenerate(){
