@@ -10,6 +10,8 @@ import { local, memory, session } from "wix-storage-frontend";
 import { createStaffActivitySession, getRiaintraLoginPath, getSuccessFactorsLocation, getSuccessFactorsReturnPath } from "public/riaintraSession.js";
 import { getCustomerHeaderSession, subscribeCustomerNewsletter } from "backend/SKANDI_CORE/customerSession.web";
 import { getSuccessFactorsPortalBootstrap } from "backend/SKANDI_CORE/orgStructure.web";
+import { getDocuNetViewerBootstrap } from "backend/SKANDI_CORE/docuNet.web";
+import { getMyRosterBootstrap } from "backend/SKANDI_CORE/myRoster.web";
 import { getAlteaLaunchpadApps, getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import { getPublicTravelInfoPayload } from "backend/SKANDI_CORE/publicContent.web";
 import { getPublicPagePresentation } from "backend/SKANDI_CORE/presentation.web";
@@ -1042,7 +1044,9 @@ async function handleMasterMessage(embed, message = {}) {
       wixLocationFrontend.to(SITE_MAP.staffLogin,{disableScrollToTop:false}); return true;
     }
     try {
-      const portal = await getSuccessFactorsPortalBootstrap();
+      const [portal,roster,docs] = await Promise.all([getSuccessFactorsPortalBootstrap(),
+        allowedApps.some(app=>app.id==="myroster")?getMyRosterBootstrap({}).catch(()=>null):Promise.resolve(null),
+        allowedApps.some(app=>app.id==="docunet-viewer")?getDocuNetViewerBootstrap().catch(()=>null):Promise.resolve(null)]);
       if (portal?.ok !== true) throw new Error("Staff portal unavailable");
       if (resolveBuildRoute(currentPathString())?.key !== "staffHome" || !hasManualRiaintraSession()) return true;
       pushMasterConfig(embed);
@@ -1050,6 +1054,8 @@ async function handleMasterMessage(embed, message = {}) {
       postToEmbed(embed,"STAFF_HOME_DATA",{
         profile:{displayName:p.displayName||p.name||p.firstName,firstName:p.firstName,skId:p.skId,baseCode:p.baseCode||p.station,jobTitle:p.jobTitle},
         apps:allowedApps,news:portal.news||[],tasks:portal.tasks||[],notifications:portal.notifications||[],
+        rosterStatus:roster?.ok===true?"ready":"unavailable",roster:roster?.ok===true?(roster.assignments||[]).map(a=>({startAt:a.startAt,endAt:a.endAt,label:a.label,status:a.status})):[],
+        documentsStatus:Array.isArray(docs?.documents)?"ready":"unavailable",documents:(docs?.documents||[]).filter(d=>d.requiresAcknowledgement===true&&!d.acknowledgedAt).map(d=>({code:d.code,title:d.title})),
         readNotificationIds:portal.readNotificationIds||[],completedTaskIds:portal.completedTaskIds||[],
         dismissedTaskIds:portal.dismissedTaskIds||[],favoriteApps:portal.favoriteApps||[]
       });
