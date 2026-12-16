@@ -10,23 +10,53 @@ function part(tag,style,value){
   if(value)el.textContent=value;
   return el;
 }
-let logo="";
+const brandKeys={travels:["SKANDI Travels","skandiNavySide"],group:["SKANDI Group","groupNavy"],altea:["ALTEA","alteaNavy"],riaintra:["RIA INTRA","riaNavy"],eos:["EOS ALTEA","eosNavy"],collection:["SKANDI Collection","collectionWaveNavy"],club:["SKANDI Club","clubPremium"],store:["The Store","storeNavy"],voy:["VOY","voyBySkNavy"]};
+let logos={};
 function applyLogo(box){
-  if(!logo||box.querySelector("img"))return;
-  const img=document.createElement("img");
-  img.alt="SKANDI Travels";
-  img.onload=()=>{box.replaceChildren(img);};
-  img.src=logo;
+  const [label,key]=brandKeys[box.dataset.brand]||brandKeys.travels;
+  const src=logos[key]||(key==="skandiNavySide"?logos.customerHeader:"");
+  if(typeof src!=="string"||!src.startsWith("https://")||box.querySelector("img")?.src===src)return;
+  const img=document.createElement("img");img.alt=label;
+  img.onload=()=>{if(box.dataset.brand===undefined||brandKeys[box.dataset.brand]?.[1]===key)box.replaceChildren(img);};
+  img.src=src;
 }
 window.addEventListener("message",e=>{
   if(e.source!==window.parent||e.data?.source!=="SKANDI_WIX_PARENT")return;
   const {type,payload}=e.data;
   const assets=type==="SKANDI_MASTER_CONFIG"?payload?.brand?.assets:type==="SKANDI_MASTER_ASSETS"?payload:null;
-  const src=assets?.logos?.skandiNavySide||assets?.logos?.customerHeader;
-  if(typeof src!=="string"||!src.startsWith("https://"))return;
-  logo=src;
+  if(!assets?.logos)return;
+  logos={...logos,...assets.logos};
   document.querySelectorAll(".sf-brand").forEach(applyLogo);
 });
+function letterhead(layout){
+  return layout.letterhead||(layout.brand?layout:null);
+}
+function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
+  const h=letterhead(layout);
+  if(!h||!headHost||!footHost)return;
+  const label=(brandKeys[h.brand]||brandKeys.travels)[0],brand=part("div","brand",label);
+  brand.dataset.brand=h.brand||"travels";applyLogo(brand);
+  const top=part("div","letterhead");
+  top.append(brand,part("div","office",h.contact||h.owner||label));
+  const panel=part("div","routing");
+  const left=part("div","routing-party");
+  left.append(part("b","cap","Recipient / Addressee"),part("div","routing-value",h.recipient||(layout.kind==="AGREEMENT"?"Agreement parties":"Controlled distribution")));
+  const right=part("div","routing-data");
+  right.append(part("b","cap","Document Control & Routing"));
+  for(const [key,value] of [["Document ID",number],["Department / Owner",h.owner],["Classification",h.confidential?"CONFIDENTIAL":h.classification||"CONTROLLED DOCUMENT"],["Issue / effective date",date],["Reference / Case",h.reference],["Version / Page",version?"v"+version+" · Page numbering in PDF":"Page numbering in PDF"]]){
+    const row=part("div","routing-row");row.append(part("span","routing-key",key),part("b","routing-value",value||"—"));right.append(row);
+  }
+  panel.append(left,right);headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top,panel);
+  const footer=part("div","letter-footer");
+  const copy=part("div","footer-copy",h.footerText||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
+  footer.append(copy);
+  if(h.footerStyle==="group"){
+    const member=part("div","member");member.append(part("b","cap",h.brand==="group"?"Group identification":"Member of"));
+    const mark=part("div","brand","SKANDI Group");mark.dataset.brand="group";applyLogo(mark);member.append(mark);footer.append(member);
+  }
+  const line=part("div","letter-page");line.append(part("span","code",number),part("span","copy",mode));
+  footHost.classList.add("sf-letter-foot");footHost.replaceChildren(footer,line);
+}
 function groupRows(fields,layout){
   const groups=[];
   let group,row;
@@ -52,6 +82,7 @@ function preview(field,cell){
 }
 function mount(host,{layout,title,number,version,fields,sections=[],mode="",answer=preview}){
   const h=layout.header||layout;
+  const selected=letterhead(layout);
   const sheet=part("article","sheet");
   if(answer===preview)sheet.classList.add("sf-preview");
   const top=part("div","top"),brand=part("div","brand","SKANDI TRAVELS"),id=part("div","ref");
@@ -68,7 +99,13 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   if(fields.some(f=>f.required))purpose.append(part("b","required","* Required fields"));
   destination.append(part("b","cap","Return to"),part("span","value",h.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control")));
   header.append(who,purpose,destination);
-  sheet.append(top,header);
+  let headHost,footHost;
+  if(selected){
+    sheet.classList.add("sf-letter-sheet");
+    const band=part("div","letter-band",(brandKeys[selected.brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+names[layout.kind].toUpperCase());
+    headHost=part("div","letter-wrap");footHost=part("div","letter-foot");
+    sheet.append(band,headHost,header);
+  }else sheet.append(top,header);
   const prose=()=>{
     for(const [i,s] of sections.entries()){
       const block=part("div","prose");
@@ -98,7 +135,9 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   if(layout.kind==="AGREEMENT")prose();
   const footer=part("div","foot");
   footer.append(part("span","code",ref),part("span","copy",mode));
-  sheet.append(footer);host.replaceChildren(sheet);
+  if(selected){sheet.append(footHost);decorate(headHost,footHost,{layout,number,version,date:layout.effectiveDate,mode});}
+  else sheet.append(footer);
+  host.replaceChildren(sheet);
 }
-window.SkandiForm=Object.freeze({applies,mount});
+window.SkandiForm=Object.freeze({applies,mount,decorate});
 })();

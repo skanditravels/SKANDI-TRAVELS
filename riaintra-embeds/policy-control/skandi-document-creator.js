@@ -24,6 +24,16 @@ const presets=[
   ["blank","Field form","Printable sections and answer boxes","DocuNet"]
 ];
 const errors={
+  CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
+  CREATOR_LETTERHEAD:"Select an approved brand and footer layout.",
+  DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
+  DOCUMENT_BRAND_ASSET_INVALID:"The approved brand asset is not suitable for secure PDF rendering. Check the asset in Media Control.",
+  DOCUMENT_BRAND_ASSET_TOO_LARGE:"The selected brand asset is too large for a document.",
+  DOCUMENT_LETTERHEAD_CONTACT_TOO_LONG:"Shorten the issuing office or contact information to fit the letterhead.",
+  DOCUMENT_LETTERHEAD_FOOTER_TOO_LONG:"Shorten the footer text to fit the footer area.",
+  DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG:"Shorten the recipient or routing information to fit the first page.",
+  DOCUMENT_LETTERHEAD_FORM_HEADING_TOO_LONG:"Shorten the form instructions to fit the document.",
+
   CREATOR_ACCESS:"Your account cannot author documents for this destination.",
   CREATOR_CODE:"Use a unique document code with letters, numbers, underscores or hyphens. Reserved codes require their matching starter.",
   CREATOR_EMPTY:"Add at least one complete section or form field.",
@@ -82,11 +92,33 @@ async function run(message,task){
 function field(label,group="Details",width=6,type="string",audience="staff",required=false,source=""){
   return {key:"form_"+crypto.randomUUID().replaceAll("-",""),label,group,width,type,audience,required,source,maxLength:500,options:[]};
 }
+const hierarchy=d=>["MANUAL","HANDBOOK","SOP"].includes(d.kind);
+const letterheaded=d=>hierarchy(d)||d.kind==="AGREEMENT";
+const brandChoices={travels:"SKANDI Travels",group:"SKANDI Group",altea:"ALTEA",riaintra:"RIA INTRA",eos:"EOS ALTEA",collection:"SKANDI Collection",club:"SKANDI Club",store:"The Store",voy:"VOY"};
+let manualLetterhead=false;
+function sectionNumbers(sections){
+  const n=[];
+  return sections.map(s=>{
+    const depth=Math.min(11,Math.max(0,Number(s.depth)||0),n.length);
+    n[depth]=(n[depth]||0)+1;n.length=depth+1;
+    return {...s,depth,number:n.join(".")};
+  });
+}
+function repairDepth(){
+  if(!hierarchy(d))return;
+  d.sections=sectionNumbers(d.sections).map(({number,...s})=>s);
+}
+function subtreeEnd(sections,i){
+  const depth=sections[i].depth||0;let end=i+1;
+  while(end<sections.length&&(sections[end].depth||0)>depth)end++;
+  return end;
+}
 function starter(key){
   const kind={manual:"MANUAL",handbook:"HANDBOOK",sop:"SOP",form:"FORM",agreement:"AGREEMENT",blank:"BLANK",employment:"BLANK",minor:"FORM",booking:"CONFIRMATION",invoice:"INVOICE",incident:"REPORT"}[key];
   const model={kind,title:"",code:"",owner:"",category:"",revision:"1.0",effectiveDate:"",fields:[],sections:[],
     audiences:["ALL"],markets:["ALL"],services:["ALL"],booking:false,signature:false,approval:false,requiresAcknowledgement:false};
-  const chapters=(...names)=>names.map(title=>({title,body:""}));
+  if(letterheaded(model))Object.assign(model,{brand:"travels",footerStyle:"standard",contact:"",footerText:"",recipient:"",reference:"",classification:"",toc:hierarchy(model)});
+  const chapters=(...names)=>names.map(title=>({title,body:"",...(hierarchy(model)?{depth:0}:{})}));
   const f=model.fields;
   if(manual(model)){
     model.category=categories.includes("Operations")?"Operations":categories[0]||"";
@@ -210,16 +242,34 @@ function details(){
     ${control("Instructions","instructions",d.instructions||"",null,"textarea",'maxlength="600" rows="3"')}
     ${control("Return to","returnTo",d.returnTo||"",null,"text",'maxlength="160"')}
     ${check("confidential","Mark as confidential",d.confidential)}`:""}
+    ${letterheaded(d)?`<h3>Letterhead and footer</h3>
+      ${!manualLetterhead?'<p class="dc-hint">Update the Wix backend before saving these settings.</p>':""}
+      ${control("Brand / logo","brand",d.brand||"travels",brandChoices)}
+      ${control("Issuing office / contact information","contact",d.contact||"",null,"textarea",'maxlength="300" rows="4"')}
+      ${control("Recipient / addressee","recipient",d.recipient||"",null,"textarea",'maxlength="240" rows="3"')}
+      <div class="dc-pair">${control("Classification","classification",d.classification||"",null,"text",'maxlength="60"')}${control("Reference / case","reference",d.reference||"",null,"text",'maxlength="80"')}</div>
+      ${hierarchy(d)?check("confidential","Mark as confidential",d.confidential):""}
+      ${control("Footer layout","footerStyle",d.footerStyle||"standard",{standard:"Standard letterhead",group:"Group affiliation",minimal:"Minimal / page numbering"})}
+      ${control("Footer text / legal information","footerText",d.footerText||"",null,"textarea",'maxlength="500" rows="4"')}
+      <p class="dc-hint">Use approved legal entity and contact information. Sample registration numbers and addresses are not automatically added.</p>`:""}
     <p class="dc-hint">${esc(route())}</p>${button("next","Continue","","dc-primary")}`;
 }
 function tools(i,n){
-  return `<div class="dc-actions">${i>0?button("up","↑",'aria-label="Move up"'):""}${i<n-1?button("down","↓",'aria-label="Move down"'):""}${button("remove","Remove","","dc-link")}</div>`;
+  let up=i>0,down=i<n-1;
+  if(step==="sections"&&hierarchy(d)){
+    const depth=d.sections[i].depth||0,end=subtreeEnd(d.sections,i);
+    up=false;
+    for(let j=i-1;j>=0;j--){const n=d.sections[j].depth||0;if(n<depth)break;if(n===depth){up=true;break;}}
+    down=end<d.sections.length&&(d.sections[end].depth||0)===depth;
+  }
+  return `<div class="dc-actions">${up?button("up","↑",'aria-label="Move up"'):""}${down?button("down","↓",'aria-label="Move down"'):""}${button("remove","Remove","","dc-link")}</div>`;
 }
 function chapters(){
   return `<div class="dc-between"><h2>Sections</h2>${button("import","Import text")}</div>
     <p>${d.booking?"Booking members can read every section. Keep private notes in staff fields.":"Write the text that will appear on the document."} Import a PDF, Word file, HTML, Markdown or plain text to append sections for review.</p>
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
-    ${d.sections.map((s,i)=>`<article data-index="${i}"><div class="dc-between"><h3>Section ${i+1}</h3>${tools(i,d.sections.length)}</div>
+    ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
+    ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>Section ${esc(s.number)}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
       ${control("Heading","title",s.title,null,"text",'maxlength="200"')}${control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
 }
@@ -284,7 +334,10 @@ function review(){
 }
 let customerCopy=false;
 function renderSheet(){
-  if(!window.SkandiForm.applies(d))return;
+  if(!window.SkandiForm.applies(d)){
+    if(letterheaded(d)&&d.brand)window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
+    return;
+  }
   window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
     fields:d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer"),sections:d.sections,
     mode:customerCopy?"Member preview":"Layout preview"});
@@ -292,17 +345,19 @@ function renderSheet(){
 function sheet(){
   if(window.SkandiForm.applies(d))return "";
   const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
-  const sections=d.sections.map((s,i)=>`<h3>${i+1}. ${esc(s.title||"Section heading")}</h3><p>${text(s.body)}</p>`).join("");
+  const numbered=sectionNumbers(d.sections);
+  const contents=hierarchy(d)&&d.toc?`<nav class="dc-toc"><h3>Table of Contents</h3>${numbered.map((s,i)=>`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(s.number+" "+(s.title||"Section heading"))}</a>`).join("")}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
+  const sections=numbered.map((s,i)=>`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(s.number)}. ${esc(s.title||"Section heading")}</h3><p>${text(s.body)}</p>`).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
     const group=last!==f.group?f.group:"";last=f.group;
     return `${group?`<h4>${esc(group)}</h4>`:""}<div style="grid-column:span ${Number(f.width)}"><b>${esc(f.label||"Field")}${f.required?" *":""}</b>
       <span>${esc(f.source?sourceNames[f.source]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
   }).join("");
-  return `<section class="dc-sheet"><div>SKANDI TRAVELS &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>
-    <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
-    ${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
-    </article><footer>${esc(d.code)}<span>Layout preview</span></footer></section>`;
+  return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${letterheaded(d)&&d.brand?'<div id="dcLetterhead"></div>':""}
+    <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length&&!(letterheaded(d)&&d.brand)?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
+    ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
+    </article>${letterheaded(d)&&d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
 }
 function tabs(){return {details:"Details",sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),review:"Review"};}
 function editor(){
@@ -330,6 +385,9 @@ function update(){
 function navigate(target){step=target;draw();window.scrollTo(0,0);}
 function select(saved){
   row=saved;d=structuredClone(saved.design);dirty=false;customerCopy=false;
+  if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
+    Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
+  }
   rows=[saved,...rows.filter(x=>x.id!==saved.id)];
 }
 async function load(){
@@ -339,7 +397,7 @@ async function load(){
     const result=await request("LIST");
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
-    formHeadings=result.formHeadings===true;
+    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;
     if(!formHeadings)listWarning="The Wix backend is an earlier version. Update the Document Creator runtime to save form headings and answer spacing.";
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
@@ -363,14 +421,14 @@ async function importFile(file){
   if(result.source.length>200000)return "This source is too long. Import it in chapters.";
   const a=shared.analyzeDocument(result.source,file.name,result.hints||[]);
   const plain=html=>shared.richPlain(String(html||"").replace(/<br\s*\/?>|<\/(?:p|li|div|tr)>/gi,"\n").replace(/<\/(?:td|th)>/gi,"  ")).trim();
-  const added=shared.flatten(a.sections).map(({s})=>({title:s.title,body:plain(s.bodyHtml)}));
+  const added=shared.flatten(a.sections).map(({s,depth})=>({title:s.title,body:plain(s.bodyHtml),...(hierarchy(d)?{depth:Math.min(11,depth)}:{})}));
   const intro=plain(a.introductionHtml);
   if(intro)added.unshift({title:"Introduction",body:intro});
   if(!added.length)added.push({title:"Source text",body:result.source});
   const before=d.sections.filter(s=>s.title.trim()||s.body.trim());
   if(before.length&&before.every(s=>!s.body.trim())&&window.confirm("Replace the empty section headings with imported headings? Cancel keeps both."))before.length=0;
   if(before.length+added.length>150)return "Too many sections. Split the source into smaller documents.";
-  d.sections=[...before,...added];dirty=true;draw();
+  d.sections=[...before,...added];repairDepth();dirty=true;draw();
   return `${added.length} sections imported for review. Check headings, tables and extracted text before saving. ${(result.warnings||[]).join(" ")}`;
 }
 root.addEventListener("input",e=>{
@@ -423,17 +481,45 @@ root.addEventListener("click",e=>{
   }
   if(action==="copy"){customerCopy=!customerCopy;draw();return;}
   if(action==="import")return $("dcFile").click();
-  if(["add","up","down","remove"].includes(action)){
+  if(["add","up","down","remove","indent","outdent","child"].includes(action)){
     const data=d[step],i=Number(btn.closest("[data-index]")?.dataset.index);
+    if(step==="sections"&&hierarchy(d)&&action!=="add"){
+      const end=subtreeEnd(data,i),depth=data[i].depth||0;
+      if(action==="child"){
+        if(data.length>=150||depth>=11)return notice("Section limit reached.",true);
+        data.splice(end,0,{title:"",body:"",depth:depth+1});
+      }else if(action==="remove"){
+        if(end>i+1&&!window.confirm("Remove this heading and all of its subsections?"))return;
+        data.splice(i,end-i);
+      }else if(action==="indent"||action==="outdent"){
+        const change=action==="indent"?1:-1;
+        if(depth+change<0||data.slice(i,end).some(x=>(x.depth||0)+change>11))return notice("Section depth limit reached.",true);
+        if(change===1&&(i===0||depth>(data[i-1].depth||0)))return;
+        // Moving out of a parent must not absorb following siblings into the moved group.
+        if(change===-1){let dest=end;while(dest<data.length&&(data[dest].depth||0)>=depth)dest++;
+          const group=data.splice(i,end-i);group.forEach(x=>x.depth=(x.depth||0)-1);data.splice(dest-(end-i),0,...group);
+        }else data.slice(i,end).forEach(x=>x.depth=(x.depth||0)+1);
+      }else{
+        let neighbor=-1;
+        if(action==="up"){for(let j=i-1;j>=0;j--){const n=data[j].depth||0;if(n<depth)break;if(n===depth){neighbor=j;break;}}}
+        else if(end<data.length&&(data[end].depth||0)===depth)neighbor=end;
+        if(neighbor<0)return;
+        const group=data.splice(i,end-i);
+        const target=action==="up"?neighbor:subtreeEnd(data,i);
+        data.splice(target,0,...group);
+      }
+      repairDepth();dirty=true;draw();return;
+    }
     if(action==="add"){
       if(data.length>=(step==="fields"?60:150))return notice("The document has reached its field or section limit.",true);
-      data.push(step==="fields"?field("",data.at(-1)?.group||"Details"):{title:"",body:""});
+      data.push(step==="fields"?field("",data.at(-1)?.group||"Details"):{title:"",body:"",...(hierarchy(d)?{depth:0}:{})});
     }else if(action==="remove")data.splice(i,1);
     else {const n=i+(action==="up"?-1:1);[data[i],data[n]]=[data[n],data[i]];}
     dirty=true;draw();
     if(action==="add")root.querySelector(".dc-panel article:last-of-type input")?.focus();
     return;
   }
+  if(action==="save"&&letterheaded(d)&&!manualLetterhead)return notice("Update the Wix Document Creator backend before saving letterhead or hierarchy changes.",true);
   if(action==="save"&&window.SkandiForm.applies(d)&&!formHeadings&&
       (d.completedBy||d.instructions||d.returnTo||d.confidential||d.fields.some(f=>f.box&&f.box!=="standard"))){
     return notice("This Wix backend cannot preserve the new form layout. Update the Document Creator runtime and reload before saving this layout.",true);

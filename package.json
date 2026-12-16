@@ -30,6 +30,7 @@
     "html-to-text": "9.0.5",
     "livekit-server-sdk": "2.15.5",
     "pdfkit": "0.19.1",
+    "svg-to-pdfkit": "0.1.8",
     "pusher": "5.3.4",
     "sanitize-html": "2.18.1",
     "wix-data": "0.0.1-security",

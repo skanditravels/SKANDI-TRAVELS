@@ -1,10 +1,11 @@
 // PDFKit and html-to-text are existing site dependencies. No external rendering service receives answers.
 import PDFDocument from "pdfkit";
+import SVGtoPDF from "svg-to-pdfkit";
 import { convert } from "html-to-text";
 import { Buffer } from "buffer";
 import { createHash } from "crypto";
 import * as https from "https";
-import { storageCreateSignedReadUrl, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
+import { storageCreateSignedReadUrl, storageUploadBase64Object, storageGetPublicUrl } from "backend/SKANDI_CORE/supabaseServer";
 
 const bucket="docunet-controlled";
 const prefix="supabase://"+bucket+"/policies/";
@@ -19,6 +20,191 @@ function printable(value) {
   return text;
 }
 
+// Approved logo paths match the master-page brand asset catalogue. No caller-supplied URL.
+const letterheadBrands=Object.freeze({
+  travels:["SKANDI Travels","SKANDI_TRAVELS-NAVY-SIDE-WAVE.svg"],
+  group:["SKANDI Group","SKANDI_GROUP-NAVY.svg"],
+  altea:["ALTEA","ALTEA_LOGO-NAVY.svg"],
+  riaintra:["RIA INTRA","RIAINTRA-NAVY.svg"],
+  eos:["EOS ALTEA","ALTEAEOS_LOGO-NAVY.svg"],
+  collection:["SKANDI Collection","SKANDI_COLLECTION-NAV-WAVE.svg"],
+  club:["SKANDI Club","SKANDI-CLUB__club-premium-travel-logo__2172x724.png"],
+  store:["The Store","THE_STORE_NAVY.svg"],
+  voy:["VOY","VOY-NAVY-BY_SKANDI.svg"]
+});
+async function approvedLogo(key){
+  const entry=letterheadBrands[key];
+  if(!Object.hasOwn(letterheadBrands,key)||!entry)throw new Error("CREATOR_LETTERHEAD");
+  const {publicUrl}=await storageGetPublicUrl({bucket:"skandi-public-assets",path:"logos/"+entry[1]});
+  const bytes=await new Promise((resolve,reject)=>{
+    const request=https.get(publicUrl,res=>{
+      if(res.statusCode!==200){res.resume();reject(new Error("DOCUMENT_BRAND_ASSET_UNAVAILABLE"));return;}
+      const chunks=[];let total=0;
+      res.on("data",chunk=>{total+=chunk.length;if(total>2000000){res.destroy(new Error("DOCUMENT_BRAND_ASSET_TOO_LARGE"));return;}chunks.push(chunk);});
+      res.on("end",()=>resolve(Buffer.concat(chunks)));
+      res.on("error",reject);res.on("aborted",()=>reject(new Error("DOCUMENT_BRAND_ASSET_UNAVAILABLE")));
+    });
+    request.on("error",reject);request.setTimeout(10000,()=>request.destroy(new Error("DOCUMENT_BRAND_ASSET_UNAVAILABLE")));
+  });
+  if(entry[1].endsWith(".png")){
+    if(!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+    return {label:entry[0],png:bytes};
+  }
+  const svg=bytes.toString("utf8");
+  // Existing brand SVGs may contain embedded PNG/JPEG artwork. Allow only local
+  // fragment references and bounded, self-contained raster data; never read files
+  // or resolve a URL supplied by the SVG or a document author.
+  if(!/<svg[\s>]/i.test(svg)||/<!DOCTYPE|<!ENTITY|<script\b|<foreignObject\b|@import/i.test(svg))
+    throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+  for(const match of svg.matchAll(/(?:href|src)\s*=\s*(["'])([\s\S]*?)\1/gi)){
+    const value=match[2].replace(/\s+/g,"");
+    if(!/^#[A-Za-z0-9_.:-]+$/.test(value)&&!rasterData(value))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+  }
+  const withoutLocal=svg.replace(/url\(\s*(["']?)#[A-Za-z0-9_.:-]+\1\s*\)/gi,"");
+  if(/url\(/i.test(withoutLocal))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+  return {label:entry[0],svg};
+}
+function rasterData(value){
+  return typeof value==="string"&&value.length<=2000000&&/^data:image\/(?:png|jpe?g);base64,[A-Za-z0-9+/]+={0,2}$/i.test(value);
+}
+const logoImages=new WeakMap();
+function drawLogo(doc,asset,x,y,width,height){
+  let cache=logoImages.get(doc);
+  if(!cache){cache=new Map();logoImages.set(doc,cache);}
+  const openImage=doc.openImage;
+  const cached=(key,source)=>{
+    if(!cache.has(key))cache.set(key,openImage.call(doc,source));
+    return cache.get(key);
+  };
+  doc.save();
+  try{
+    if(asset.png)doc.image(cached(asset,asset.png),x,y,{fit:[width,height],align:"left",valign:"center"});
+    else {
+      // SVG-to-PDFKit calls openImage for every embedded image. Reuse the
+      // decoded PDF image object and prevent any local-path resolution.
+      doc.openImage=function(source){
+        if(!rasterData(source))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+        return cached(source,source);
+      };
+      SVGtoPDF(doc,asset.svg,x,y,{width,height,preserveAspectRatio:"xMinYMid meet",
+        imageCallback:link=>{
+          const source=String(link).replace(/\s+/g,"");
+          if(!rasterData(source))throw new Error("DOCUMENT_BRAND_ASSET_INVALID");
+          return source;
+        },
+        documentCallback:()=>{throw new Error("DOCUMENT_BRAND_ASSET_INVALID");},
+        warningCallback:message=>{if(/failed to open image|does not look like a valid SVG|can't be rendered/i.test(message))
+          throw new Error("DOCUMENT_BRAND_ASSET_INVALID");}
+      });
+    }
+  }finally{doc.openImage=openImage;doc.restore();}
+}
+function sectionNumbers(sections){
+  const counters=[];
+  return sections.map(s=>{
+    const depth=Math.min(11,Math.max(0,Number(s.depth)||0),counters.length);
+    counters[depth]=(counters[depth]||0)+1;counters.length=depth+1;
+    return {...s,depth,number:counters.join(".")};
+  });
+}
+function letterheadGeometry(doc,head,kind){
+  const w=doc.page.width-96,half=w/2;
+  const left=printable(head.recipient||(kind==="AGREEMENT"?"Agreement parties":"Controlled distribution"));
+  const contact=printable(head.contact||head.owner||letterheadBrands[head.brand][0]);
+  doc.font("Helvetica").fontSize(9);
+  if(doc.heightOfString(contact,{width:w-190,lineGap:1})>69)throw new Error("DOCUMENT_LETTERHEAD_CONTACT_TOO_LONG");
+  const footer=printable(head.footerText||(head.footerStyle==="minimal"?"":letterheadBrands[head.brand][0]+(head.owner?" · "+head.owner:"")));
+  doc.font("Helvetica").fontSize(7.6);
+  if(doc.heightOfString(footer,{width:head.footerStyle==="group"?w-128:w,lineGap:1})>48)throw new Error("DOCUMENT_LETTERHEAD_FOOTER_TOO_LONG");
+  const right=[["DOCUMENT ID",head.number],["DEPARTMENT / OWNER",head.owner],
+    ["CLASSIFICATION",head.confidential?"CONFIDENTIAL":head.classification||"CONTROLLED DOCUMENT"],
+    ["ISSUE / EFFECTIVE DATE",head.date||"—"],["REFERENCE / CASE",head.reference||"—"],
+    ["VERSION / PAGE",(head.version?"v"+head.version+" · ":"")+"Page 1 of 200"]];
+  doc.font("Helvetica").fontSize(9);
+  const leftH=doc.heightOfString(left,{width:half-24,lineGap:2});
+  doc.font("Helvetica-Bold").fontSize(8);
+  const rows=right.map(([k,v])=>{
+    const labelH=doc.fontSize(7.4).heightOfString(k,{width:91,lineGap:1});
+    const valueH=doc.fontSize(8).heightOfString(printable(v||"—"),{width:half-116,lineGap:1});
+    return {k,v:printable(v||"—"),height:Math.max(15,labelH+5,valueH+5)};
+  });
+  const height=Math.max(42+leftH,32+rows.reduce((n,x)=>n+x.height,0));
+  if(height>270)throw new Error("DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG");
+  return {w,half,left,rows,height};
+}
+function drawLetterhead(doc,head,asset,member,geo,index,count,classification){
+  const navy="#022e64",muted="#516a86",left=48,w=geo.w,y=doc.page.height-89;
+  const font=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
+  doc.rect(0,0,doc.page.width,39).fill(navy);
+  font(8,true).fillColor("#ffffff").text(asset.label.toUpperCase()+"  |  "+printable(classification).toUpperCase(),left,16,{width:w,height:12,ellipsis:true});
+  drawLogo(doc,asset,left,49,176,45);
+  const contact=printable(head.contact||head.owner||asset.label);
+  font(9).fillColor(navy).text(contact,left+190,51,{width:w-190,align:"right",lineGap:1});
+  doc.rect(left,125,w,1).fill(navy);
+  if(index===0){
+    const top=136;
+    doc.rect(left,top,w,geo.height).fill("#f4f7fa");
+    doc.lineWidth(.55).rect(left,top,w,geo.height).stroke("#c9d4e2");
+    doc.rect(left,top,3,geo.height).fill(navy);
+    doc.moveTo(left+geo.half,top).lineTo(left+geo.half,top+geo.height).stroke("#c9d4e2");
+    font(8,true).fillColor(muted).text("RECIPIENT / ADDRESSEE",left+12,top+10,{width:geo.half-24});
+    font(9).fillColor(navy).text(geo.left,left+12,top+27,{width:geo.half-24,lineGap:2});
+    const rx=left+geo.half+12;
+    font(8,true).fillColor(muted).text("DOCUMENT CONTROL & ROUTING",rx,top+10,{width:geo.half-24});
+    let ry=top+26;
+    for(const row of geo.rows){
+      font(7.4,true).fillColor(muted).text(row.k,rx,ry,{width:91,lineGap:1});
+      const value=row.k==="VERSION / PAGE"?(head.version?"v"+head.version+" · ":"")+"Page 1 of "+count:row.v;
+      font(8,true).fillColor(navy).text(value,rx+92,ry,{width:geo.half-116,align:"right",lineGap:1});
+      ry+=row.height;
+    }
+  }
+  doc.rect(left,y,w,1).fill(navy);
+  const footer=printable(head.footerText||(head.footerStyle==="minimal"?"":asset.label+(head.owner?" · "+head.owner:"")));
+  const fw=member?w-128:w;
+  font(7.6).fillColor(muted).text(footer,left,y+8,{width:fw,lineGap:1});
+  if(member){
+    font(7,true).fillColor(muted).text(head.brand==="group"?"GROUP IDENTIFICATION":"MEMBER OF",left+w-118,y+8,{width:118,align:"center"});
+    drawLogo(doc,member,left+w-118,y+20,118,26);
+  }
+  font(8).fillColor(navy).text(printable(head.number),left,doc.page.height-25,{width:w-100,ellipsis:true,height:12});
+  font(8,true).fillColor(navy).text("Page "+(index+1)+" of "+count,left,doc.page.height-25,{width:w,align:"right",lineBreak:false});
+}
+function renderManualBody(doc,title,layout,startY){
+  const left=48,w=doc.page.width-96,navy="#022e64",ink="#27384c";
+  const sections=sectionNumbers(layout.sections||[]);
+  doc.font("Helvetica-Bold").fontSize(23).fillColor(navy).text(title,left,startY,{width:w,lineGap:2}).moveDown(.65);
+  const toc=[];
+  if(layout.toc&&sections.length){
+    doc.font("Helvetica-Bold").fontSize(15).fillColor(navy).text("Table of Contents",left,doc.y,{width:w}).moveDown(.5);
+    for(const item of sections){
+      const indent=Math.min(item.depth*9,75),label=printable(item.number+"  "+item.title);
+      doc.font("Helvetica").fontSize(10);
+      const h=Math.max(15,doc.heightOfString(label,{width:w-indent-50,lineGap:2})+6);
+      if(doc.y+h>doc.page.height-doc.page.margins.bottom)doc.addPage();
+      toc.push({page:doc.bufferedPageRange().count-1,y:doc.y,indent,label,h});
+      doc.y+=h;
+    }
+    doc.addPage();
+  }
+  const pageNumbers=[];
+  for(const [i,item] of sections.entries()){
+    const size=Math.max(10,15-item.depth),label=printable(item.number+". "+item.title);
+    doc.font("Helvetica-Bold").fontSize(size);
+    if(doc.y+doc.heightOfString(label,{width:w,lineGap:2})+36>doc.page.height-doc.page.margins.bottom)doc.addPage();
+    pageNumbers.push(doc.bufferedPageRange().count);
+    doc.addNamedDestination("section-"+i,"XYZ",left,doc.y,null);
+    doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:2}).moveDown(.3);
+    if(item.body)doc.font("Helvetica").fontSize(10.5).fillColor(ink).text(printable(item.body),left,doc.y,{width:w,lineGap:3,paragraphGap:4});
+    doc.moveDown(.7);
+  }
+  for(const [i,row] of toc.entries()){
+    doc.switchToPage(row.page);
+    doc.font("Helvetica").fontSize(10).fillColor(navy).text(row.label,left+row.indent,row.y,{width:w-row.indent-50,lineGap:2});
+    doc.font("Helvetica-Bold").fontSize(10).text(String(pageNumbers[i]),left+w-42,row.y,{width:42,align:"right",lineBreak:false});
+    doc.goTo(left+row.indent,row.y,w-row.indent,row.h,"section-"+i);
+  }
+}
 export async function renderDocumentPdf({title,number,version,date,classification,sections=[],layout,metadata=[]}) {
   if (!title || !number || (!sections.length && !layout?.sections?.length) || JSON.stringify([layout,sections]).length>500000) throw new Error("DOCUMENT_PDF_CONTENT_INVALID");
   const cleanTitle=printable(title);
@@ -27,8 +213,12 @@ export async function renderDocumentPdf({title,number,version,date,classificatio
   const blocks=sections.map(s=>({key:s.key,label:printable(s.label),text:printable(s.text),entry:s.entry}));
   const branded=!!layout || metadata.length>0;
   const formSheet=["AGREEMENT","FORM","REPORT","BLANK"].includes(layout?.kind);
+  const letter=layout?.letterhead;
+  const asset=letter?await approvedLogo(letter.brand):null;
+  const member=letter?.footerStyle==="group"?(letter.brand==="group"?asset:await approvedLogo("group")):null;
+  const head=letter?{...letter,number,version,date:String(date||"").slice(0,10)}:null;
   const doc=new PDFDocument({size:"A4",bufferPages:true,autoFirstPage:false,
-    margins:{left:48,right:48,top:84,bottom:68},info:{Title:cleanTitle,Author:"SKANDI Travels"}});
+    margins:{left:48,right:48,top:letter?140:84,bottom:letter?110:68},info:{Title:cleanTitle,Author:asset?.label||"SKANDI Travels"}});
   const chunks=[];
   const finished=new Promise((resolve,reject)=>{
     doc.on("data",chunk=>chunks.push(chunk));
@@ -36,8 +226,12 @@ export async function renderDocumentPdf({title,number,version,date,classificatio
     doc.on("error",reject);
   });
   doc.addPage();
-  if (formSheet) {
-    renderFormBody(doc,cleanTitle,meta,layout,blocks);
+  const geometry=head?letterheadGeometry(doc,head,layout.kind):null;
+  const startY=geometry?136+geometry.height+18:undefined;
+  if(letter&&!formSheet){
+    renderManualBody(doc,cleanTitle,layout,startY);
+  } else if (formSheet) {
+    renderFormBody(doc,cleanTitle,meta,layout,blocks,startY);
   } else if (branded) {
     renderBrandedBody(doc,cleanTitle,metadata,meta,layout,blocks);
   } else {
@@ -56,6 +250,7 @@ export async function renderDocumentPdf({title,number,version,date,classificatio
     doc.switchToPage(i);
     const page=doc.page, w=page.width-96, y=page.height-51;
     page.margins.bottom=0;
+    if(head){drawLetterhead(doc,head,asset,member,geometry,i,count,heading);continue;}
     if(branded) {
       doc.rect(0,0,page.width,39).fill("#022e64");
       doc.font("Helvetica-Bold").fontSize(8).fillColor("#ffffff")
@@ -83,7 +278,7 @@ export async function renderDocumentPdf({title,number,version,date,classificatio
 // One sheet for paper completion, member and staff answers, and frozen copies.
 // Only blank authoring fields can create widgets. Never put editable controls
 // or document actions in an issued record.
-function renderFormBody(doc,title,meta,layout,blocks){
+function renderFormBody(doc,title,meta,layout,blocks,startY){
   const navy="#022e64",ink="#111820",pale="#edf2f8",line="#34445a",left=34;
   const w=doc.page.width-2*left,rail=37,inside=w-rail;
   const font=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
@@ -104,16 +299,22 @@ function renderFormBody(doc,title,meta,layout,blocks){
   const widget=b=>b.entry && !b.entry.source && b.box!=="signature";
   const fillable=blocks.some(item=>widget({...item,box:layout.grid?.[item.key]?.box}));
   if(fillable)font(10).initForm();
-  let y=54;
+  let y=startY??54;
   const mastHeight=Math.max(34,measure(meta,w*.54-10,9,true)+17);
+  if(startY===undefined){
   doc.rect(left,y,w,mastHeight).fill("#e0ecfc");
   write(family.toUpperCase()+(header.confidential?"   /   CONFIDENTIAL":""),left+9,y+12,w*.44,8,true,navy);
   font(9,true).fillColor(navy).text(meta,left+w*.46,y+11,{width:w*.54-10,align:"right",lineGap:1});
   y+=mastHeight+9;
+  }
   const first=100,last=119,middle=w-first-last;
   const titleH=measure(title,middle-19,17,true);
   const h=Math.max(66,measure(who,first-16,9)+33,measure(where,last-16,9)+33,
     23+titleH+(instructions?measure(instructions,middle-19,9)+5:0)+(required?16:0));
+  if(startY!==undefined&&y+h>doc.page.height-doc.page.margins.bottom){
+    doc.addPage();y=doc.page.margins.top;
+    if(y+h>doc.page.height-doc.page.margins.bottom)throw new Error("DOCUMENT_LETTERHEAD_FORM_HEADING_TOO_LONG");
+  }
   box(left,y,first,h,"#ffffff");box(left+first,y,middle,h,"#ffffff");box(left+first+middle,y,last,h,"#ffffff");
   write("COMPLETED BY",left+8,y+10,first-16,7.3,true,navy);
   write(who,left+8,y+24,first-16,9);
@@ -125,7 +326,7 @@ function renderFormBody(doc,title,meta,layout,blocks){
   write(where,left+w-last+8,y+24,last-16,9);
   y+=h;
   const room=height=>{
-    if(y+height>doc.page.height-61){doc.addPage();y=doc.page.margins.top;return true;}
+    if(y+height>doc.page.height-(startY===undefined?61:doc.page.margins.bottom)){doc.addPage();y=doc.page.margins.top;return true;}
     return false;
   };
   function paragraph(label,body){
@@ -152,7 +353,7 @@ function renderFormBody(doc,title,meta,layout,blocks){
       return {...item,width,labelHeight,height:labelHeight+body+10};
     });
     const height=Math.max(...cells.map(cell=>cell.height));
-    if(height+headH>doc.page.height-doc.page.margins.top-62){
+    if(height+headH>doc.page.height-doc.page.margins.top-(startY===undefined?62:doc.page.margins.bottom)){
       // An unusually long issued answer flows across pages without clipping.
       paragraph(String(part).padStart(2,"0")+"  "+group,"");
       for(const cell of cells)paragraph(cell.label,cell.text);
