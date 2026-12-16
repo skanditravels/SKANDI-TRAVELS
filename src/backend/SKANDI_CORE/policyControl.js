@@ -1,7 +1,8 @@
 // /src/backend/SKANDI_CORE/policyControl.js
 // V12 canonical Policy Control + internal legal read model.
 
-import { generatePolicyFile, policyFileUrl } from "backend/SKANDI_CORE/documentPdf";
+import { normalizeRichHtml } from "backend/SKANDI_CORE/documentRich";
+import { generatePolicyFile, policyFileUrl, renderPolicyPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 
@@ -28,7 +29,7 @@ export async function policyCreatorSessionCore(){
   return {session,skId:actor(session).skId};
 }
 function actor(s={}){const p=s.profile||{},a=s.staff||{};return{skId:clean(s.skId||a.skId||p.skId||p.sk_id,40).toUpperCase(),name:clean(s.displayName||a.displayName||a.name||p.displayName||p.name||"Staff",180)}}
-function sanitizeHtml(v){return String(v||"").replace(/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi,"").replace(/<\s*(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link|base)\b[^>]*\/?>/gi,"").replace(/\son[a-z]+\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi,"").replace(/\sstyle\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi,"").replace(/javascript\s*:/gi,"").slice(0,200000)}
+function sanitizeHtml(v){return normalizeRichHtml(String(v||""),true)}
 function sections(items,depth=0){if(depth>3)return[];return arr(items).slice(0,150).map(i=>({id:clean(i?.id,80)||uid("SEC"),title:clean(i?.title,300)||"Untitled Section",bodyHtml:sanitizeHtml(i?.bodyHtml||i?.body_html||""),children:sections(i?.children,depth+1)}))}
 function flatten(items,p=[]){const out=[];arr(items).forEach((i,n)=>{const path=[...p,n+1],number=path.join("."),entry={id:i.id,number,label:path.length===1?`${number}.`:number,depth:path.length-1,anchor:`section-${number.replace(/\./g,"-")}`,title:i.title,bodyHtml:i.bodyHtml};out.push(entry,...flatten(i.children,path))});return out}
 function plain(v){return clean(String(v||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(p|li)>/gi,"\n").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/\s{2,}/g," "),100000)}
@@ -69,6 +70,17 @@ export const archivePolicyDocumentCore=i=>statusCore(i,"Archived");
 export async function deletePolicyDocumentCore(input={}){const s=await staff(true),who=actor(s),id=clean(input._id||input.policyId,100),before=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));if(!before)throw new Error("POLICY_NOT_FOUND");const patch={status:"Deleted",active:false,deleted_at:new Date().toISOString(),deleted_by_sk_id:who.skId||null,deleted_by_name:who.name||null,updated_at:new Date().toISOString()};const rows=await restRequest({table:POLICY,method:"PATCH",query:policyVersion(before,input.expectedUpdatedAt),body:patch});const after=first(rows);
 if(!after||after.policy_id!==before.policy_id||after.status!=="Deleted"||after.active!==false||!after.deleted_at)throw new Error("POLICY_DELETE_NOT_CONFIRMED");
 await revision("DELETE",before,after,who,input.changeSummary);const left=await listRows();return{ok:true,policies:left.map(map),reviewSummary:reviewSummary(left),message:"Policy removed from use; audit history retained."}}
+// Render only the draft supplied by an authorized editor. No storage upload,
+// registry write, approval, or publication is performed by this operation.
+export async function previewPolicyPdfCore(input={}){
+  const {session}=await policyCreatorSessionCore();
+  if(JSON.stringify(input).length>450000)throw Error("DOCUMENT_RICH_CONTENT_TOO_LARGE");
+  const policy={...(input.policy||input)};
+  if(!policy.title)throw Error("POLICY_REQUIRED_FIELDS");
+  if(!policy.documentId)policy.documentId="DRAFT";
+  if(!policy.version)policy.version="1.0";
+  return renderPolicyPdf(toDb({policy},actor(session)),true);
+}
 export async function regeneratePolicyPdfCore(input={}) {
   const who=actor(await staff(true));
   const id=clean(input._id||input.policyId,100);

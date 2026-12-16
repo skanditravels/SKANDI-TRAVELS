@@ -1,7 +1,8 @@
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
 import { randomUUID } from "crypto";
-import { policyCreatorSessionCore } from "backend/SKANDI_CORE/policyControl";
+import { normalizeRichHtml, richPlainText } from "backend/SKANDI_CORE/documentRich";
+import { policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
 import { publishCreatorDefinitionCore } from "backend/SKANDI_CORE/documentControl";
 import { buildForm, activeMappings, editableDefinition } from "backend/SKANDI_CORE/documentForms";
 import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
@@ -50,7 +51,9 @@ function normalize(data,strict=false){
     const depth=s.depth??0;
     requireThat(!hierarchy||(Number.isInteger(depth)&&depth>=0&&depth<=11&&depth<=(i?priorDepth+1:0)),"CREATOR_SECTION_DEPTH");
     priorDepth=depth;
-    return {title:text(s.title,200,strict),body:text(s.body,60000,strict),...(hierarchy&&s.depth!==undefined?{depth}:{})};
+    const rich=s.bodyHtml!==undefined?normalizeRichHtml(text(s.bodyHtml,200000)):null;
+    const body=text(rich===null?s.body:richPlainText(rich),60000,strict);
+    return {title:text(s.title,200,strict),body,...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
   });
   const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
   requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
@@ -196,6 +199,14 @@ export async function documentCreatorCore({action,input={}}={}){
   const keys=[...(session.permissionKeys||[]),...(session.profile?.permissionKeys||[])].map(k=>String(k).toLowerCase());
   const caps={manual:session.apps?.some(a=>a?.id==="docunet-admin")===true,
     template:session.isSystemAdmin===true||keys.some(k=>["*","all","documents.manage"].includes(k))};
+  if(action==="POLICY_PREVIEW")return {file:await previewPolicyPdfCore(input)};
+  if(action==="DRAFT_PDF"){
+    const draft=normalize(input.design);
+    access(draft,caps);
+    if(input.id){const saved=await read(input.id,skId,caps);requireThat(saved.status==="DRAFT"&&saved.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");}
+    requireThat(draft.sections.length||draft.fields.length,"CREATOR_EMPTY");
+    return {file:await pdf({...draft,code:draft.code||"DRAFT",revision:draft.revision||"1.0"},"preview",true,input.customerCopy===true)};
+  }
   if(action==="LIST"){
     // A missing category or draft listing must not hide the authorized workspace.
     // All save and publish calls recheck access and destination independently.
@@ -205,7 +216,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,formHeadings:true,manualLetterhead:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,formHeadings:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }

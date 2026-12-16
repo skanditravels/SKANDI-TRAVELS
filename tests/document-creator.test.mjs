@@ -1,3 +1,4 @@
+import { parseDocument } from "./helpers/document-rich-parser.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
@@ -71,6 +72,7 @@ function fixture() {
       return {ok:true,document:{id:"doc",publishStatus:"PUBLISHED",revisionId:net.revision.revisionId}};
     }
   };
+  Object.assign(services,core("documentRich","normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["policyControl","policyCreatorSessionCore"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
@@ -298,4 +300,19 @@ test("agreement letterhead is pinned with the template and survives its issuance
   await f.createControlledDocumentCore({code:d.code});
   const doc=f.db.document_instances.at(-1);
   assert.equal(doc.live_payload.form.schema.layout.letterhead.brand,"group");
+});
+
+test("rich sections remain pinned and unsaved draft preview has no storage side effects",async()=>{
+  const f=fixture(),d=design("RICH-AG","AGREEMENT",[field("party")]);
+  d.sections=[{title:"Terms",body:"",bodyHtml:'<p><strong>Important</strong> <em>terms</em></p><script>bad()</script><table><tr><th>Item</th><th>Value</th></tr><tr><td>A</td><td>B</td></tr></table>'}];
+  const preview=await f.run("DRAFT_PDF",{}, {design:d});
+  assert.match(preview.file.base64,/^JVBER/);
+  assert.equal(f.db.document_templates.length,0);
+  assert.equal(f.db.document_instances.length,0);
+  const draft=await f.save(d);
+  assert.match(draft.design.sections[0].bodyHtml,/<strong>Important<\/strong>/);
+  assert.doesNotMatch(draft.design.sections[0].bodyHtml,/script|bad\(\)/);
+  assert.match(draft.design.sections[0].body,/Important terms/);
+  await f.run("PUBLISH",draft);
+  assert.match(f.db.document_definitions.at(-1).field_schema.layout.sections[0].bodyHtml,/<table>/);
 });

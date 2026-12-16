@@ -67,3 +67,21 @@ The Policy Control preview, public policy reader and authenticated internal poli
 The same PDF service generates A4 policy documents with a navy band, approved logo, document-control panel, hierarchical headings, linked contents and numbered footers. The saved summary, introduction and legacy flat policy body remain supported. Existing PDF files remain available until an authorized staff member uses Generate PDF on the saved policy; the original file and revision history are retained by the existing verified upload process. Regenerate and inspect each existing published policy after deployment. Do not bulk rewrite policy records or change their publication state.
 
 For Wix already current through #277, synchronize only `src/backend/SKANDI_CORE/documentPdf.js`. The existing universal receivers for Policy Control, public Policies and internal Policies remain installed; the builder compiles the shared browser companions. The existing pinned SVG renderer dependency from #277 remains necessary. Review on-screen and PDF output in both scopes, including the public acknowledgement flow, on desktop and mobile. No page controller, schema, authorization or published data change is included.
+
+## Rich sections and actual A4 preview (2026-12-16)
+
+The Document Creator Sections/Terms editor supports bold, italic, underline, strikethrough, headings, paragraphs, lists, links, editable tables, added table rows/columns and locally imported JPG/PNG/WebP images. Image width is selectable at 25/50/75/100 percent of the text area. Policies retain their existing rich editing and gain the same table and image tools. Plain-text legacy sections remain valid; new creator sections store sanitized bodyHtml alongside their plain-text search/fallback body. Published definition snapshots pin both. The public/internal policy and staff/member document readers display the supported markup.
+
+Images are compressed in the browser to bounded embedded JPEG data, not uploaded to public media storage. A single encoded image is limited to 100 KB; the existing creator document size cap of 350 KB and the PDF input/output caps still apply. The policy rich section limit is 200 KB. Large photographs may lose detail; external legacy image URLs must be reimported locally for PDF output. PDF tables support header rows, pagination, column spans and repeated headers; merged rows and nested objects are rejected with an explicit error rather than silently flattened. The supported markup is allowlisted on both client and server; scripts, event handlers, arbitrary styles and nonapproved image formats are excluded.
+
+Use **Actual A4 preview** to render the current draft through the same server renderer as publication/issuance. It does not save, upload, approve or publish. The PDF.js viewer displays each actual page, page count, dimensions, fit-page and 100/150/200% CSS print scale, and a download of the exact preview bytes. A physical screen's pixel density can differ from CSS print scale. If the CDN viewer fails, download the PDF. The responsive quick view is intentionally labeled as an approximation. Policy website preview remains available separately. Existing published PDFs and signed records remain untouched.
+
+### Runtime synchronization
+
+For a site current through PR #278, synchronize the complete backend files:
+- `src/backend/SKANDI_CORE/documentRich.js` (new)
+- `src/backend/SKANDI_CORE/documentPdf.js`
+- `src/backend/SKANDI_CORE/documentCreator.js`
+- `src/backend/SKANDI_CORE/policyControl.js`
+
+The root manifest explicitly declares `htmlparser2@8.0.2` (already present in the lockfile as a transitive dependency). Install it in the Wix site dependencies together with the existing PDF dependencies. The existing Policy Control bridge uses CREATOR_REQUEST/RESULT for both new non-writing preview operations, so no controller or receiver change is required. The build includes the new browser companion and shared reader CSS/JS. No Supabase migration or permissions change is needed. Full CI, true PDF rendering with production logos and browser/Wix visual verification are release checks; do not claim that a successful source build proves live operation.

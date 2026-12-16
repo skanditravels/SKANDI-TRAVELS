@@ -94,3 +94,16 @@
   .controlled-policy-sheet #policyLetterhead,.controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
 }
+
+/* Consistent rich section reading surface, including document-width image choices. */
+.sf-rich-content,.document-rich-content{white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.sf-rich-content p,.document-rich-content p{margin:0 0 .75em}
+.sf-rich-content ul,.sf-rich-content ol,.document-rich-content ul,.document-rich-content ol{padding-left:1.5em}
+.sf-rich-content table,.document-rich-content table{border-collapse:collapse;width:100%;table-layout:fixed;margin:12px 0}
+.sf-rich-content td,.sf-rich-content th,.document-rich-content td,.document-rich-content th{border:1px solid #b7c7da;padding:7px;vertical-align:top;overflow-wrap:anywhere}
+.sf-rich-content th,.document-rich-content th{background:#e8eff7;color:#022e64}
+.sf-rich-content img,.document-rich-content img{display:block;height:auto;max-width:100%;margin:10px auto;object-fit:contain}
+img[data-width="25"]{width:25%}
+img[data-width="50"]{width:50%}
+img[data-width="75"]{width:75%}
+img[data-width="100"]{width:100%}

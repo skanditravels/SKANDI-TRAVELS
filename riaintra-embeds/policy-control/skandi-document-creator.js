@@ -24,6 +24,11 @@ const presets=[
   ["blank","Field form","Printable sections and answer boxes","DocuNet"]
 ];
 const errors={
+  DOCUMENT_RICH_CONTENT_TOO_LARGE:"The rich section or document exceeds its supported size. Reduce the number or size of images.",
+  DOCUMENT_RICH_CONTENT_INVALID:"This section contains an unsupported rich-text structure.",
+  DOCUMENT_RICH_IMAGE_INVALID:"An image is invalid or too large. Import it again.",
+  DOCUMENT_RICH_IMAGE_REIMPORT:"An external image must be imported as a local image for the PDF.",
+  DOCUMENT_RICH_TABLE_COMPLEX:"Simplify the table to 12 columns or fewer and remove merged rows or embedded objects.",
   CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
   CREATOR_LETTERHEAD:"Select an approved brand and footer layout.",
   DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
@@ -95,7 +100,7 @@ function field(label,group="Details",width=6,type="string",audience="staff",requ
 const hierarchy=d=>["MANUAL","HANDBOOK","SOP"].includes(d.kind);
 const letterheaded=d=>hierarchy(d)||d.kind==="AGREEMENT";
 const brandChoices={travels:"SKANDI Travels",group:"SKANDI Group",altea:"ALTEA",riaintra:"RIA INTRA",eos:"EOS ALTEA",collection:"SKANDI Collection",club:"SKANDI Club",store:"The Store",voy:"VOY"};
-let manualLetterhead=false;
+let manualLetterhead=false,richSections=false,actualPreview=false;
 function sectionNumbers(sections){
   const n=[];
   return sections.map(s=>{
@@ -270,7 +275,7 @@ function chapters(){
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
     ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>Section ${esc(s.number)}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
-      ${control("Heading","title",s.title,null,"text",'maxlength="200"')}${control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
+      ${control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
 }
 function fields(){
@@ -328,7 +333,7 @@ function review(){
     ${d.kind==="AGREEMENT"||d.kind==="BLANK"?'<p>Signature boxes are for manual completion. Use the separate approved HR process for employment offers.</p>':""}
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label])=>button("tab",label,`data-step="${tab}"`)).join("")}</div>`:""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
-    <div class="dc-actions">${button("pdf","Preview PDF",disabled)}
+    <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
     ${row&&!dirty?button("duplicate","Use as template"):""}
     ${done?button("revise","New revision","","dc-primary"):state==="PROCESSING"?"Check the destination before retrying.":button(manual(d)&&!staged?"stage":"publish",manual(d)?staged?"Publish to DocuNet":"Send to DocuNet review":"Publish template",disabled,"dc-primary")}</div>`;
 }
@@ -347,7 +352,7 @@ function sheet(){
   const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
   const numbered=sectionNumbers(d.sections);
   const contents=hierarchy(d)&&d.toc?`<nav class="dc-toc"><h3>Table of Contents</h3>${numbered.map((s,i)=>`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(s.number+" "+(s.title||"Section heading"))}</a>`).join("")}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
-  const sections=numbered.map((s,i)=>`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(s.number)}. ${esc(s.title||"Section heading")}</h3><p>${text(s.body)}</p>`).join("");
+  const sections=numbered.map((s,i)=>`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(s.number)}. ${esc(s.title||"Section heading")}</h3><div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div>`).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
     const group=last!==f.group?f.group:"";last=f.group;
@@ -368,8 +373,8 @@ function editor(){
     ${locked?"":button("save","Save draft","","dc-primary")}</div></div>
     <div class="dc-work"><div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
       <div class="dc-panel">${({details,sections:chapters,fields,review})[step]()}</div></div>
-    <aside class="dc-preview"><div class="dc-between"><strong>Layout preview</strong>${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
-    <div id="dcPage">${sheet()}</div></aside></div>`;
+    <aside class="dc-preview"><div class="dc-between"><strong>Quick layout preview</strong>${actualPreview?button("actual-pdf","Actual A4 preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}</div>
+    <p class="dc-hint">Quick view is responsive. Actual A4 preview shows the generated PDF at its real page dimensions, including breaks, tables and images.</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
   const html=d?editor():landing();
@@ -397,7 +402,7 @@ async function load(){
     const result=await request("LIST");
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
-    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;
+    formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true;actualPreview=result.actualPreview===true;
     if(!formHeadings)listWarning="The Wix backend is an earlier version. Update the Document Creator runtime to save form headings and answer spacing.";
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
@@ -421,9 +426,9 @@ async function importFile(file){
   if(result.source.length>200000)return "This source is too long. Import it in chapters.";
   const a=shared.analyzeDocument(result.source,file.name,result.hints||[]);
   const plain=html=>shared.richPlain(String(html||"").replace(/<br\s*\/?>|<\/(?:p|li|div|tr)>/gi,"\n").replace(/<\/(?:td|th)>/gi,"  ")).trim();
-  const added=shared.flatten(a.sections).map(({s,depth})=>({title:s.title,body:plain(s.bodyHtml),...(hierarchy(d)?{depth:Math.min(11,depth)}:{})}));
+  const added=shared.flatten(a.sections).map(({s,depth})=>({title:s.title,body:plain(s.bodyHtml),...(richSections?{bodyHtml:window.SkandiForm.richHtml(s.bodyHtml)}:{}),...(hierarchy(d)?{depth:Math.min(11,depth)}:{})}));
   const intro=plain(a.introductionHtml);
-  if(intro)added.unshift({title:"Introduction",body:intro});
+  if(intro)added.unshift({title:"Introduction",body:intro,...(richSections?{bodyHtml:window.SkandiForm.richHtml(a.introductionHtml)}:{})});
   if(!added.length)added.push({title:"Source text",body:result.source});
   const before=d.sections.filter(s=>s.title.trim()||s.body.trim());
   if(before.length&&before.every(s=>!s.body.trim())&&window.confirm("Replace the empty section headings with imported headings? Cancel keeps both."))before.length=0;
@@ -434,6 +439,10 @@ async function importFile(file){
 root.addEventListener("input",e=>{
   const el=e.target;
   if(el.id==="dcSearch"){$("dcRows").innerHTML=listRows(el.value);return;}
+  if(el.matches("[data-dc-rich]")&&d&&step==="sections"&&!waiting){
+    const record=d.sections[Number(el.closest("[data-index]").dataset.index)];
+    record.bodyHtml=window.SkandiForm.richHtml(el.innerHTML);record.body=el.innerText||el.textContent||"";update();return;
+  }
   const key=el.dataset.prop;if(!d||!key||waiting)return;
   const parent=el.closest("[data-index]");
   const record=parent?d[step][Number(parent.dataset.index)]:d;
@@ -519,6 +528,7 @@ root.addEventListener("click",e=>{
     if(action==="add")root.querySelector(".dc-panel article:last-of-type input")?.focus();
     return;
   }
+  if(action==="save"&&d.sections.some(s=>s.bodyHtml!==undefined)&&!richSections)return notice("Update the Wix backend before saving rich sections.",true);
   if(action==="save"&&letterheaded(d)&&!manualLetterhead)return notice("Update the Wix Document Creator backend before saving letterhead or hierarchy changes.",true);
   if(action==="save"&&window.SkandiForm.applies(d)&&!formHeadings&&
       (d.completedBy||d.instructions||d.returnTo||d.confidential||d.fields.some(f=>f.box&&f.box!=="standard"))){
@@ -529,7 +539,12 @@ root.addEventListener("click",e=>{
   if(action==="save")return run("Saving private draft…",async()=>{
     select((await request("SAVE",{...stamp,design:d})).row);draw();return "Draft saved. Nothing has been published.";
   });
-  if(action==="pdf")return run("Preparing PDF…",async()=>{pdfLink((await request("PDF",{...stamp,customerCopy})).file);return "Preview ready.";});
+  if(action==="actual-pdf")return run("Preparing exact A4 preview…",async()=>{
+    const saved= row&&row.status!=="DRAFT";
+    const result=await request(saved?"PDF":"DRAFT_PDF",saved?{...stamp,customerCopy}:{...stamp,customerCopy,design:d});
+    await window.SkandiRich.showPdf(result.file);return "Actual PDF preview ready. Nothing was published.";
+  });
+  if(action==="pdf")return run("Preparing PDF…",async()=>{const result=await request("PDF",{...stamp,customerCopy});if(actualPreview)await window.SkandiRich.showPdf(result.file);else pdfLink(result.file);return "Preview ready.";});
   if(action==="revise")return run("Creating a revision…",async()=>{
     select((await request("REVISE",stamp)).row);navigate("details");return "New draft created. The current publication remains in place.";
   });
@@ -548,7 +563,7 @@ root.addEventListener("click",e=>{
     });
   }
 });
-window.SKANDICreator={show,connection(reason){
+window.SKANDICreator={show,async previewPolicy(policy){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy})).file;},supportsRich:()=>richSections,connection(reason){
   if(started)return;
   root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>
     <div class="dc-landing"><section role="alert"><p>${esc(reason)}</p>${button("reconnect","Retry connection")}</section></div>`;

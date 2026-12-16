@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {parseDocument} from "./helpers/document-rich-parser.mjs";
+const source=readFileSync(new URL("../src/backend/SKANDI_CORE/documentRich.js",import.meta.url),"utf8")
+  .replace(/^import\s+[^;]+;\n/gm,"").replace(/^export /gm,"");
+const rich=Function("parseDocument","Buffer",source+"\nreturn {normalizeRichHtml,richPlainText,renderRichSection};")(parseDocument,Buffer);
+test("rich document grammar preserves authored text, lists, table cells and image widths without executable markup",()=>{
+  const image="data:image/png;base64,iVBORw0KGgo=";
+  const html=rich.normalizeRichHtml('<p onclick="bad()"><b>Bold</b> <em>Italic</em> <a href="javascript:bad()">unsafe</a></p><script>bad()</script><svg onload="bad()"></svg><ul><li>List</li></ul><table><tr><th>Title</th><td>Value</td></tr></table><img src="'+image+'" alt="Example" data-width="50" onerror="bad()">');
+  assert.match(html,/<b>Bold<\/b> <em>Italic<\/em>/);
+  assert.match(html,/<table>/);assert.match(html,/data-width="50"/);
+  assert.doesNotMatch(html,/onclick|onerror|javascript:|<script|<svg|bad\(\)/);
+  assert.match(rich.richPlainText(html),/Bold Italic unsafe/);
+  assert.match(rich.richPlainText(html),/Example/);
+  assert.throws(()=>rich.normalizeRichHtml('<img src="data:image/svg+xml;base64,AAAA">'),/DOCUMENT_RICH_IMAGE_INVALID/);
+});
+class PdfDouble{
+  constructor(){this.page={height:280,margins:{top:25,bottom:25}};this.y=25;this.pages=1;this.log=[];}
+  addPage(){this.pages++;this.y=25;return this;}
+  font(name){this.name=name;return this;}
+  fontSize(size){this.size=size;return this;}
+  widthOfString(s){return String(s).length*this.size*.5;}
+  fillColor(){return this;}
+  text(s,x,y){this.log.push({s,x,y,font:this.name,page:this.pages});return this;}
+  rect(){return this;}fill(){return this;}stroke(){return this;}lineWidth(){return this;}
+  openImage(){return {width:400,height:200};}
+  image(asset,x,y,options){this.log.push({image:true,x,y,...options,page:this.pages});return this;}
+}
+test("rich PDF flow measures styled text and preserves rows and proportional images across pages",()=>{
+  const doc=new PdfDouble(),rows=Array.from({length:30},(_,i)=>"<tr><td>Row "+i+"</td><td>Content</td></tr>").join("");
+  rich.renderRichSection(doc,'<p><b>Bold</b> <i>Italic</i></p><table><tr><th>Header</th><th>Value</th></tr>'+rows+'</table><img src="data:image/png;base64,iVBORw0KGgo=" data-width="50">',20,200,v=>String(v));
+  assert.ok(doc.pages>1);
+  assert.ok(doc.log.some(v=>v.font==="Helvetica-Bold"&&v.s==="Bold"));
+  assert.ok(doc.log.some(v=>v.font==="Helvetica-Oblique"&&v.s==="Italic"));
+  for(let i=0;i<30;i++)assert.ok(doc.log.some((v,j)=>v.s==="Row"&&doc.log.slice(j+1,j+3).some(x=>x.s===String(i))));
+  const image=doc.log.find(v=>v.image);assert.equal(image.width,100);assert.equal(image.height,50);
+  assert.ok(image.y+image.height<=255);
+  assert.ok(doc.log.filter(v=>v.s==="Header").length>1);
+  assert.throws(()=>rich.renderRichSection(new PdfDouble(),'<img src="https://example.test/image.jpg">',20,200,String),/DOCUMENT_RICH_IMAGE_REIMPORT/);
+});
