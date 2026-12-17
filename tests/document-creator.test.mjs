@@ -23,7 +23,8 @@ function fixture() {
   async function restRequest({table,method="GET",query={},body}) {
     assert.ok(db[table],table);
     let rows=db[table].filter(r=>Object.entries(query).every(([k,v])=>{
-      const prop=k==="payload->>source"?r.payload?.source:r[k];
+      const prop=k.startsWith("payload->")?k.split(/->>?/).reduce((obj,name)=>obj?.[name],r):r[k];
+      if(String(v).startsWith("lte."))return !!prop&&prop<=v.slice(4);
       if(String(v).startsWith("eq.")) return String(prop)===v.slice(3);
       if(String(v).startsWith("neq.")) return String(prop)!==v.slice(4);
       if(String(v).startsWith("in.("))return v.slice(4,-1).split(",").includes(prop);
@@ -37,13 +38,16 @@ function fixture() {
     if(table==="document_templates"&&method==="GET"){
       assert.equal(query.active,"eq.false");
       assert.equal(query["payload->>source"],"eq.SKANDI_CREATOR_V1");
-      assert.ok(query.member_id);
+      assert.ok(query.member_id||query["payload->flow->>reviewer"]&&query["payload->flow->>state"]==="eq.IN_REVIEW"||
+        query["payload->flow->>state"]==="eq.SCHEDULED"&&query["payload->flow->>runAt"]);
     }
     if(table==="document_definitions"&&query.select?.includes("creator_kind:"))
       rows=rows.map(r=>({...r,creator_kind:r.field_schema.layout.kind,field_schema:undefined}));
     return structuredClone(rows);
   }
-  const services={restRequest,createHash,randomUUID,SkandiError:Error,
+  const peers=new Map();
+  const services={restRequest,createHash,randomUUID,SkandiError:Error,peers,
+    documentStaffProfileCore:async key=>peers.get(key),
     getCurrentCustomerMemberCore:async()=>({_id:"member"}),requireStaffPortalSessionCore:async()=>session,
     renderDocumentPdf:async args=>{
       pdfs.push(args);
@@ -64,6 +68,12 @@ function fixture() {
       return {ok:true,status:"DRAFT",documentId:"doc",revisionId:net.revision.revisionId};
     },
     getDocuNetRevisionHistoryCore:async()=>({updatedAt:instant,revisions:[net.revision]}),
+    publishScheduledDocuNetCore:async (input,author)=>{
+      assert.equal(author.profile.skId,"TE1234");
+      assert.equal(input.revisionId,net.revision.revisionId);
+      net.revision.status="PUBLISHED";
+      return {ok:true,document:{id:"doc",publishStatus:"PUBLISHED",revisionId:net.revision.revisionId,updatedAt:instant}};
+    },
     setDocuNetDocumentStatusCore:async input=>{
       assert.equal(input.expectedRevisionId,net.revision.revisionId);
       assert.equal(input.expectedUpdatedAt,instant);
@@ -75,13 +85,14 @@ function fixture() {
   Object.assign(services,core("documentRich","normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["documentTranslations","reviewEditions,requireReviewedEditions"],
-    ["policyControl","policyCreatorSessionCore"],
-    ["documentEditions","letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
+    ["documentWorkflow","releaseDate,reviewNote,recordEvent,publicFlow,assignedTo,checkDecision,checkedProfile,reviewTransition,requireRelease,scheduleRelease"],
+    ["policyControl","policyCreatorSessionCore,policyCreatorAccessCore"],
+    ["documentEditions","templateAvailable,letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
     ["documentExecution","executionSettings,signatureOffer,mayDecide,executionSummary,prepareDelivery"],
     ["documentControl","getDocumentControlRecordCore,publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
     ["documentFiller","getDocumentFillerPayloadCore,downloadDocumentFillerCore"],
-    ["documentCreator","documentCreatorCore"]
+    ["documentCreator","documentCreatorCore,runDocumentReleaseSchedule"]
   ])Object.assign(services,core(name,exports,services));
   const run=async(action,row={},extra={})=>services.documentCreatorCore({action,input:{
     id:row.id,updatedAt:row.updatedAt,confirmed:true,...extra}});
@@ -275,7 +286,8 @@ test("manual section hierarchy and letterhead survive drafts, preview, DocuNet s
   await assert.rejects(f.save({...d,brand:"https://example.com/logo.svg"}),/CREATOR_LETTERHEAD/);
   await assert.rejects(f.save({...d,footerStyle:"unapproved"}),/CREATOR_LETTERHEAD/);
   const draft=await f.save(d);
-  assert.deepEqual(draft.design.sections,d.sections);
+  assert.deepEqual(draft.design.sections.map(({reviewId,...s})=>s),d.sections);
+  assert.equal(new Set(draft.design.sections.map(s=>s.reviewId)).size,d.sections.length);
   assert.equal(draft.design.toc,true);
   await f.run("PDF",draft);
   const layout=f.pdfs.at(-1).layout;
@@ -290,7 +302,7 @@ test("manual section hierarchy and letterhead survive drafts, preview, DocuNet s
   const revised=(await f.run("REVISE",published)).row;
   assert.equal(revised.design.brand,"altea");
   assert.equal(revised.design.toc,true);
-  assert.deepEqual(revised.design.sections,d.sections);
+  assert.deepEqual(revised.design.sections,draft.design.sections);
 });
 test("agreement letterhead is pinned with the template and survives its issuance",async()=>{
   const f=fixture(),d={...design("AG-TEST","AGREEMENT",[field("parties")]),brand:"group",
@@ -630,4 +642,187 @@ test("approval is independent for each language even when both editions are comp
   await f.run("PUBLISH",await f.approve(signed.design,signed));
   f.cart.payload={language:"dk"};
   assert.equal(f.bookingEdition(f.db.document_definitions[0],f.cart).layout.title,"Bookingbekræftelse");
+});
+
+function governed(){
+  const f=fixture();
+  const actor=(skId,departmentId="ops",admin=false)=>({profile:{skId,departmentId,department:"Operations"},
+    authorized:true,isSystemAdmin:admin,permissionKeys:["policies","documents.manage"],apps:[{id:"docunet-admin"}]});
+  for(const id of ["TE1234","QA1234","OT1234"])f.peers.set(id,actor(id));
+  f.peers.set("HR1234",actor("HR1234","hr"));
+  f.become=id=>Object.assign(f.session,structuredClone(f.peers.get(id)));
+  f.become("TE1234");
+  f.submit=async row=>(await f.run("SUBMIT",row,{reviewer:"qa1234",comment:"Check this release"})).row;
+  f.accept=async row=>{
+    const pending=await f.submit(row);
+    f.become("QA1234");
+    await f.run("APPROVE",pending,{assigned:true,comment:"Ready for release"});
+    f.become("TE1234");
+    return (await f.run("OPEN",row)).row;
+  };
+  return f;
+}
+const bookingTemplate=()=>({...multilingual(),translations:{}});
+
+test("review is scoped to the named department reviewer, locks the exact draft and excludes private and held content",async()=>{
+  const f=governed(),d=bookingTemplate();
+  d.translations.fi={hold:true,title:"Not for reviewer",sections:[],fields:{}};
+  d.approval=true;
+  const draft=await f.save(d);
+  await assert.rejects(f.run("SUBMIT",draft,{reviewer:"TE1234"}),/SELF_APPROVAL/);
+  await assert.rejects(f.run("SUBMIT",draft,{reviewer:"HR1234"}),/REVIEWER/);
+  await assert.rejects(f.run("SUBMIT",draft,{reviewer:"XX1234"}),/REVIEWER/);
+  const pending=await f.submit(draft);
+  assert.equal(pending.status,"IN_REVIEW");
+  await assert.rejects(f.save(d,pending),/CHANGED_RELOAD/);
+  await assert.rejects(f.run("PUBLISH",pending),/APPROVAL_REQUIRED/);
+  await assert.rejects(f.run("APPROVE",pending,{assigned:true}),/CREATOR_ACCESS/);
+  f.become("OT1234");
+  assert.equal((await f.run("LIST")).inbox.length,0);
+  await assert.rejects(f.run("OPEN",pending,{assigned:true}),/CREATOR_ACCESS/);
+  f.become("QA1234");
+  const register=await f.run("LIST");
+  assert.equal(register.rows.length,0);
+  assert.equal(register.inbox[0].id,draft.id);
+  await assert.rejects(f.run("OPEN",pending),/CREATOR_ACCESS/);
+  const assigned=(await f.run("OPEN",pending,{assigned:true})).row;
+  assert.equal(assigned.assigned,true);
+  assert.doesNotMatch(JSON.stringify([assigned,register]),/fingerprint|Not for reviewer/);
+  await f.run("PDF",pending,{assigned:true});
+  await assert.rejects(f.run("PUBLISH",pending,{assigned:true}),/CREATOR_ACCESS/);
+  await assert.rejects(f.run("RETURN",pending,{assigned:true,comment:"  "}),/REVIEW_NOTE/);
+  const {row:commented}=await f.run("COMMENT",pending,{assigned:true,comment:"Which version?"});
+  await assert.rejects(f.run("APPROVE",pending,{assigned:true}),/CHANGED_RELOAD/);
+  await f.run("RETURN",commented,{assigned:true,comment:"Change the title"});
+  await assert.rejects(f.run("OPEN",pending,{assigned:true}),/CREATOR_ACCESS/);
+  f.become("TE1234");
+  const returned=(await f.run("OPEN",pending)).row;
+  assert.equal(returned.status,"DRAFT");
+  assert.equal(returned.flow.events.at(-1).comment,"Change the title");
+  const saved=await f.save({...d,title:"New title",flow:{}},returned);
+  await assert.rejects(f.run("PUBLISH",saved),/APPROVAL_REQUIRED/);
+  const approved=await f.accept(saved);
+  assert.equal(approved.status,"APPROVED");
+  assert.equal(approved.flow.events.at(-1).by,"QA1234");
+  await assert.rejects(f.save(d,approved),/CHANGED_RELOAD/);
+  f.peers.get("QA1234").profile.departmentId="other";
+  await assert.rejects(f.run("PUBLISH",approved),/CREATOR_REVIEWER/);
+  f.peers.get("QA1234").profile.departmentId="ops";
+  const {row:published}=await f.run("PUBLISH",approved);
+  const def=f.db.document_definitions[0];
+  assert.equal(def.settings.requires_approval,true);
+  assert.doesNotMatch(JSON.stringify(def),/QA1234|Change the title|Not for reviewer/);
+  const {row:revision}=await f.run("REVISE",published);
+  assert.equal(revision.flow.required,true);
+  await assert.rejects(f.run("PUBLISH",revision),/APPROVAL_REQUIRED/);
+  const {history}=await f.run("HISTORY",revision);
+  assert.deepEqual(history.map(v=>v.id),[revision.id,published.id]);
+  assert.deepEqual(history[1].events.map(e=>e.action),["CREATE","SUBMIT","COMMENT","RETURN","SUBMIT","APPROVE","PUBLISH"]);
+  const previous=await f.run("HISTORY",revision,{versionId:published.id});
+  assert.equal(previous.design.title,"New title");
+  assert.equal(previous.design.translations.fi,undefined);
+  await assert.rejects(f.run("HISTORY",revision,{versionId:randomUUID()}),/CREATOR_ACCESS/);
+});
+
+test("approval cannot survive source mutation, a recall or a change to the destination",async()=>{
+  const f=governed(),d=bookingTemplate(),draft=await f.save(d);
+  const approved=await f.accept(draft);
+  const p=f.db.document_templates[0].payload;
+  p.design.title="Changed after approval";
+  await assert.rejects(f.run("PUBLISH",approved),/CHANGED_RELOAD/);
+  p.design.title=d.title;
+  p.design=Object.fromEntries(Object.entries(p.design).reverse());
+  const {row:recalled}=await f.run("RECALL",approved);
+  assert.equal(recalled.status,"DRAFT");
+  await assert.rejects(f.run("PUBLISH",recalled),/APPROVAL_REQUIRED/);
+  const second=await f.accept(recalled);
+  f.db.document_definitions[0].template_version="3.1";
+  await assert.rejects(f.run("PUBLISH",second),/CHANGED_RELOAD/);
+  assert.deepEqual(f.db.document_definitions[0].field_schema,{});
+});
+
+test("scheduled releases recheck authorization, respect cancellation and publish only once",async()=>{
+  const f=governed(),d=bookingTemplate();
+  const approved=await f.accept(await f.save(d));
+  await assert.rejects(f.run("SCHEDULE",approved,{runAt:"2026-02-29"}),/RELEASE_DATE/);
+  const schedule=async row=>(await f.run("SCHEDULE",row,{runAt:"2099-01-01"})).row;
+  const pending=await schedule(approved);
+  assert.equal(pending.status,"SCHEDULED");
+  await assert.rejects(f.run("PUBLISH",pending),/APPROVAL_REQUIRED/);
+  assert.equal((await f.runDocumentReleaseSchedule()).published,0);
+  const {row:cancelled}=await f.run("UNSCHEDULE",pending);
+  assert.equal(cancelled.status,"APPROVED");
+  assert.equal((await f.runDocumentReleaseSchedule()).published,0);
+  await schedule(cancelled);
+  const due=()=>{f.db.document_templates[0].payload.flow.runAt="2025-01-01";};
+  due();
+  f.peers.get("TE1234").permissionKeys=["policies"];
+  await assert.rejects(f.runDocumentReleaseSchedule(),/SCHEDULE_FAILED/);
+  assert.deepEqual(f.db.document_definitions[0].field_schema,{});
+  const failed=(await f.run("OPEN",approved)).row;
+  assert.equal(failed.flow.events.at(-1).action,"RELEASE_FAILED");
+  f.peers.get("TE1234").permissionKeys.push("documents.manage");
+  await schedule(failed);due();
+  // No interactive staff session is available inside a scheduled job.
+  f.session.isSystemAdmin=false;f.session.permissionKeys=[];f.session.profile={};
+  assert.equal((await f.runDocumentReleaseSchedule()).published,1);
+  assert.equal((await f.runDocumentReleaseSchedule()).published,0);
+  assert.equal(f.db.document_definitions[0].field_schema.layout.creator,approved.id);
+  assert.equal(f.db.document_templates[0].status,"PUBLISHED");
+});
+
+test("future, expired and withdrawn versions cannot supply new bookings. Saved copies stay pinned",async()=>{
+  const f=governed(),d=bookingTemplate();
+  const future=await f.save({...d,effectiveDate:"2099-01-02"});
+  await assert.rejects(f.run("PUBLISH",future),/RELEASE_DATE/);
+  const old=await f.save({...d,expiresOn:"2025-01-02"},future);
+  await assert.rejects(f.run("PUBLISH",old),/RELEASE_DATE/);
+  const {row:live}=await f.run("PUBLISH",await f.save({...d,expiresOn:"2099-01-01"},old));
+  const def=f.db.document_definitions[0],layout=def.field_schema.layout;
+  assert.equal(f.templateAvailable(layout,"2099-01-01"),false);
+  await f.createControlledDocumentCore({code:"C01",bookingId:"TEST-01"});
+  const pinned=structuredClone(f.db.document_instances[0]);
+  const {row:withdrawn}=await f.run("WITHDRAW",live,{comment:"Replace with new revision"});
+  assert.equal(withdrawn.status,"WITHDRAWN");
+  assert.throws(()=>f.bookingEdition(def,f.cart),/DOCUMENT_RELEASE_CLOSED/);
+  await assert.rejects(f.createControlledDocumentCore({code:"C01",bookingId:"TEST-01"}),/DOCUMENT_RELEASE_CLOSED/);
+  assert.deepEqual(f.db.document_instances,[pinned]);
+  const {row:replacement}=await f.run("REVISE",withdrawn);
+  await f.run("PUBLISH",replacement);
+  assert.equal(f.templateAvailable(def.field_schema.layout),true);
+  assert.deepEqual(f.db.document_instances,[pinned]);
+});
+
+
+test("a governed manual must be approved before staging, then the job publishes only its registered DocuNet revision",async()=>{
+  const f=governed(),d={...design("MAN-01","MANUAL",[]),revision:"1.0",
+    services:["ALL"],markets:["ALL"],audiences:["OPS"],requiresAcknowledgement:true};
+  const pending=await f.submit(await f.save(d));
+  await assert.rejects(f.run("STAGE",pending),/APPROVAL_REQUIRED/);
+  assert.equal(f.uploads.length,0);
+  f.become("QA1234");
+  await f.run("APPROVE",pending,{assigned:true});
+  f.become("TE1234");
+  const {row:approved}=await f.run("OPEN",pending);
+  await assert.rejects(f.run("SCHEDULE",approved,{runAt:"2099-01-01"}),/REVIEW_STATE/);
+  const {row:staged}=await f.run("STAGE",approved);
+  assert.equal(f.uploads[0].metadata.requiresAcknowledgement,true);
+  await f.run("SCHEDULE",staged,{runAt:"2099-01-01"});
+  f.db.document_templates[0].payload.flow.runAt="2025-01-01";
+  assert.equal((await f.runDocumentReleaseSchedule()).published,1);
+  assert.equal(f.net.revision.status,"PUBLISHED");
+  const {row:published}=await f.run("OPEN",pending);
+  assert.equal(published.receipt.revisionId,staged.receipt.revisionId);
+  assert.equal(published.receipt.destination,"DocuNet");
+});
+
+test("archiving a private draft cannot activate, reopen or submit it",async()=>{
+  const f=governed(),d=bookingTemplate();
+  const draft=await f.save(d);
+  const {row}=await f.run("ARCHIVE",draft,{comment:"Duplicate draft"});
+  assert.equal(row.status,"ARCHIVED");
+  await assert.rejects(f.run("PUBLISH",row),/REVIEW_STATE/);
+  await assert.rejects(f.submit(row),/REVIEW_STATE/);
+  await assert.rejects(f.save(d,row),/CHANGED_RELOAD/);
+  assert.deepEqual(f.db.document_definitions[0].field_schema,{});
 });

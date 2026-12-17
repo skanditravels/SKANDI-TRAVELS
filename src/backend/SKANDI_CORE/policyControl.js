@@ -1,3 +1,4 @@
+import { checkedProfile, recordEvent, publicFlow, requireRelease, reviewTransition, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
 import { documentLanguage, policyEdition, policyLabel, letterhead } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/policyControl.js
@@ -23,12 +24,24 @@ const slug=v=>clean(v,180).toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9
 const uid=p=>`${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`.toUpperCase();
 const first=v=>Array.isArray(v)&&v.length?v[0]:null;
 function values(session={}){const p=session.profile||{};return [...arr(session.permissionKeys),...arr(session.permissions),...arr(session.allowedApps),...arr(session.permissionGroups),...arr(session.apps),...arr(p.permissionKeys),...arr(p.allowedApps),...arr(p.permissionGroups)].map(x=>lower(typeof x==="string"?x:(x?.id||x?.key||x?.permission))).filter(Boolean)}
-async function staff(write=false){const s=await requireStaffPortalSessionCore();if(!write)return s;const k=new Set(values(s));if(!(s.isSystemAdmin===true||s.canManage===true||k.has("*")||k.has("all")||k.has("policies")||k.has("policy-control")||k.has("policy.manage")||k.has("legal.manage")))throw new Error("POLICY_CONTROL_ACCESS_REQUIRED");return s}
-// Internal entry point. The creator also checks each destination's own grant.
-export async function policyCreatorSessionCore(){
-  const session=await staff(true);
-  if(lower(session.permissionPreset)==="read-only" || !actor(session).skId) throw new Error("POLICY_CONTROL_ACCESS_REQUIRED");
+function checkPolicyAccess(s){
+  const k=new Set(values(s));
+  if(!(s.isSystemAdmin===true||s.canManage===true||k.has("*")||k.has("all")||k.has("policies")||
+    k.has("policy-control")||k.has("policy.manage")||k.has("legal.manage")))throw Error("POLICY_CONTROL_ACCESS_REQUIRED");
+}
+async function staff(write=false){
+  const s=await requireStaffPortalSessionCore();
+  if(write)checkPolicyAccess(s);
+  return s;
+}
+// Internal only. Check the same policy permission for interactive and scheduled work.
+export function policyCreatorAccessCore(session){
+  checkPolicyAccess(session);
+  if(/^read[_-]only$/.test(lower(session.permissionPreset))||!actor(session).skId)throw Error("POLICY_CONTROL_ACCESS_REQUIRED");
   return {session,skId:actor(session).skId};
+}
+export async function policyCreatorSessionCore(){
+  return policyCreatorAccessCore(await staff(true));
 }
 function actor(s={}){const p=s.profile||{},a=s.staff||{};return{skId:clean(s.skId||a.skId||p.skId||p.sk_id,40).toUpperCase(),name:clean(s.displayName||a.displayName||a.name||p.displayName||p.name||"Staff",180)}}
 function sanitizeHtml(v){return normalizeRichHtml(String(v||""),true)}
@@ -37,9 +50,9 @@ function flatten(items,p=[]){const out=[];arr(items).forEach((i,n)=>{const path=
 function plain(v){return clean(String(v||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(p|li)>/gi,"\n").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/\s{2,}/g," "),100000)}
 function doc(intro,ss){const f=flatten(ss),body=[intro,...f.map(i=>`<section id="${i.anchor}"><h${Math.min(6,2+i.depth)}>${i.label} ${i.title}</h${Math.min(6,2+i.depth)}>${i.bodyHtml}</section>`)].join("");return{toc:f.map(({id,number,label,depth,anchor,title})=>({id,number,label,depth,anchor,title})),bodyHtml:body,bodyPlainText:[plain(intro),...f.map(i=>`${i.label} ${i.title}\n${plain(i.bodyHtml)}`)].filter(Boolean).join("\n\n")}}
 function hash(v){let h=2166136261,s=JSON.stringify(v);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return`fnv1a-${(h>>>0).toString(16).padStart(8,"0")}`}
-function map(r={}){return{_id:r.policy_id,policyId:r.policy_id,documentId:r.document_id,title:r.title,slug:r.slug,scope:r.scope,brand:r.brand,publicType:r.public_type||"custom",status:r.status,category:r.category,summary:r.summary,introductionHtml:r.introduction_html,sections:r.sections||[],toc:r.toc||[],bodyHtml:r.body_html||"",bodyPlainText:r.body_plain_text||"",effectiveDate:r.effective_date||"",reviewMode:r.review_mode||"none",reviewIntervalMonths:r.review_interval_months,reviewDate:r.review_date||"",owner:r.owner,approvedBySkId:r.approved_by_sk_id||"",approvedByName:r.approved_by_name||"",version:r.version,pdfUrl:"",pdfFileName:r.pdf_file_name||"",pdfStatus:r.pdf_status||"pending",pdfError:r.pdf_error||"",sourcePdfName:r.source_pdf_name||"",acknowledgementRequired:r.acknowledgement_required===true,featured:r.featured===true,active:r.active===true,sortOrder:Number(r.sort_order||999),publishedAt:r.published_at||"",updatedAt:r.updated_at||"",route:r.scope==="external"?`/about/legal/policies?slug=${encodeURIComponent(r.slug)}`:`/riaintra/success-factors/legal-internal/policies-internal?slug=${encodeURIComponent(r.slug)}`}}
+function map(r={}){return{...(r.review_state?{reviewState:r.review_state,reviewer:r.reviewer,due:r.due,runAt:r.run_at}:{}),_id:r.policy_id,policyId:r.policy_id,documentId:r.document_id,title:r.title,slug:r.slug,scope:r.scope,brand:r.brand,publicType:r.public_type||"custom",status:r.status,category:r.category,summary:r.summary,introductionHtml:r.introduction_html,sections:r.sections||[],toc:r.toc||[],bodyHtml:r.body_html||"",bodyPlainText:r.body_plain_text||"",effectiveDate:r.effective_date||"",reviewMode:r.review_mode||"none",reviewIntervalMonths:r.review_interval_months,reviewDate:r.review_date||"",owner:r.owner,approvedBySkId:r.approved_by_sk_id||"",approvedByName:r.approved_by_name||"",version:r.version,pdfUrl:"",pdfFileName:r.pdf_file_name||"",pdfStatus:r.pdf_status||"pending",pdfError:r.pdf_error||"",sourcePdfName:r.source_pdf_name||"",acknowledgementRequired:r.acknowledgement_required===true,featured:r.featured===true,active:r.active===true,sortOrder:Number(r.sort_order||999),publishedAt:r.published_at||"",updatedAt:r.updated_at||"",route:r.scope==="external"?`/about/legal/policies?slug=${encodeURIComponent(r.slug)}`:`/riaintra/success-factors/legal-internal/policies-internal?slug=${encodeURIComponent(r.slug)}`}}
 function reviewSummary(rows=[]){const now=Date.now(),soon=now+31*86400000;let overdue=0,dueSoon=0;for(const r of rows){const t=Date.parse(r.review_date||"");if(Number.isFinite(t)){if(t<now)overdue++;else if(t<=soon)dueSoon++}}return{overdue,dueSoon}}
-async function listRows(filters={}){let q={select:POLICY_REGISTRY_COLUMNS,deleted_at:"is.null",order:"sort_order.asc,title.asc",limit:500};if(filters.scope&&filters.scope!=="all")q.scope=`eq.${filters.scope}`;if(filters.status&&filters.status!=="all")q.status=`eq.${filters.status}`;let rows=await restRequest({table:POLICY,query:q});const s=lower(filters.search);if(s)rows=rows.filter(r=>[r.title,r.document_id,r.slug,r.brand,r.category,r.summary].join(" ").toLowerCase().includes(s));return rows}
+async function listRows(filters={}){let q={select:POLICY_REGISTRY_COLUMNS+",review_state:sections->0->editions->flow->>state,reviewer:sections->0->editions->flow->>reviewer,due:sections->0->editions->flow->>due,run_at:sections->0->editions->flow->>runAt",deleted_at:"is.null",order:"sort_order.asc,title.asc",limit:500};if(filters.scope&&filters.scope!=="all")q.scope=`eq.${filters.scope}`;if(filters.status&&filters.status!=="all")q.status=`eq.${filters.status}`;let rows=await restRequest({table:POLICY,query:q});const s=lower(filters.search);if(s)rows=rows.filter(r=>[r.title,r.document_id,r.slug,r.brand,r.category,r.summary].join(" ").toLowerCase().includes(s));return rows}
 async function revision(action,before,after,who,summary="",details={}){await restRequest({table:REVISIONS,method:"POST",body:{revision_id:uid("REV"),policy_id:after?.policy_id||before?.policy_id,action,version_from:before?.version||null,version_to:after?.version||null,change_summary:clean(summary,2000),changed_fields:details,previous_snapshot:before||{},snapshot:after||{},created_by_sk_id:who.skId||null,created_by_name:who.name||null},prefer:"return=minimal"})}
 function attachEditions(ss,p,existing){
   const old=existing?.sections?.[0]?.editions;
@@ -104,8 +117,10 @@ function reviewPolicy(body,before,input,who,session){
 async function withPdf(row,reader=false,requested) {
   const selected=policyEdition(row,requested),policy=map(selected);
   if(!reader){
-    const {reviews,...editions}=row.sections?.[0]?.editions||{language:"en",translations:{}};
+    const {reviews,flow,...editions}=row.sections?.[0]?.editions||{language:"en",translations:{}};
     policy.editions=editions;
+    if(flow)policy.releaseFlow=publicFlow(flow);
+    policy.reviewAuthor=flow?.author||row.updated_by_sk_id||row.created_by_sk_id;
     if(Object.keys(editions.translations).length)
       policy.translationReview=reviewEditions(policyDesign(row),previousReviews(row)).report;
   }
@@ -123,12 +138,14 @@ function policyVersion(before,expected) {
   if (!before || before.deleted_at || !expected || before.updated_at!==expected) throw new Error("POLICY_CHANGED_RELOAD");
   return {policy_id:"eq."+before.policy_id,updated_at:"eq."+before.updated_at,deleted_at:"is.null"};
 }
-export async function getPolicyControlBootstrapCore(){const s=await staff(true),rows=await listRows();return{ok:true,editions:true,translationCenter:true,profile:actor(s),policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
+export async function getPolicyControlBootstrapCore(){const s=await staff(true),rows=await listRows();return{ok:true,editions:true,translationCenter:true,releaseWorkflow:true,profile:actor(s),policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
 export async function listPolicyDocumentsCore(filters={}){await staff(true);const rows=await listRows(filters);return{ok:true,policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
 export async function getPolicyDocumentCore(input={}){await staff(true);const id=clean(input._id||input.policyId,100);const row=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));if(!row)throw new Error("POLICY_NOT_FOUND");const revisions=await restRequest({table:REVISIONS,query:{select:REVISION_HISTORY_COLUMNS,policy_id:`eq.${id}`,order:"created_at.desc",limit:100}});return{ok:true,policy:await withPdf(row),revisions}}
 export async function savePolicyDocumentCore(input={}){const s=await staff(true),who=actor(s),p=input.policy||input,id=clean(p._id||p.policyId,100);let before=id?first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}})):null;const body=toDb(input,who,before);let rows;
 if (id && !before) throw new Error("POLICY_CHANGED_RELOAD");
 const query=before?policyVersion(before,p.updatedAt):null;
+if(before)body.updated_at=policyStamp(before);
+carryPolicyReview(body,before,who);
 reviewPolicy(body,before,input,who,s);
 if (before) {
   if (["document_id","scope","title","summary","introduction_html","content_hash","version","effective_date","brand"]
@@ -139,12 +156,143 @@ if (before) {
 }else{body.created_by_sk_id=who.skId||null;body.created_by_name=who.name||null;rows=await restRequest({table:POLICY,method:"POST",body})}const after=first(rows);
 if(!after||after.policy_id!==body.policy_id||after.content_hash!==body.content_hash)throw new Error("POLICY_SAVE_NOT_CONFIRMED");
 await revision(before?"SAVE":"CREATE",before,after,who,input.changeSummary);return{ok:true,policy:await withPdf(after),message:"Policy saved.",pdfWarning:after.pdf_status!=="ready"?"Generate a PDF from the saved policy when ready.":""}}
-async function statusCore(input,status){const s=await staff(true),who=actor(s),id=clean(input._id||input.policyId,100),before=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));if(!before)throw new Error("POLICY_NOT_FOUND");if(status==="Published")checkPolicyEditions(before);const patch={status,active:status==="Published",updated_at:new Date().toISOString(),updated_by_sk_id:who.skId||null,updated_by_name:who.name||null,...(status==="Published"?{published_at:new Date().toISOString()}:{})};const rows=await restRequest({table:POLICY,method:"PATCH",query:policyVersion(before,input.expectedUpdatedAt),body:patch});const after=first(rows);
-if(!after||after.policy_id!==before.policy_id||after.status!==status||after.active!==(status==="Published")||(status==="Published"&&!after.published_at))throw new Error("POLICY_STATUS_NOT_CONFIRMED");
-await revision(status.toUpperCase(),before,after,who,input.changeSummary);return{ok:true,policy:await withPdf(after),message:`Policy ${status.toLowerCase()}.`}}
+// Review metadata stays in the private part of the same versioned policy.
+// policyEdition strips that envelope for all public and staff readers.
+const policyFlow=row=>row?.sections?.[0]?.editions?.flow;
+const policyStamp=row=>new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
+function policySnapshot(row){
+  const saved=map(policyEdition(row));
+  const root=row.sections?.[0]?.editions;
+  return {title:saved.title,documentId:saved.documentId,slug:saved.slug,version:saved.version,scope:saved.scope,
+    publicType:saved.publicType,brand:saved.brand,category:saved.category,owner:saved.owner,summary:saved.summary,
+    introductionHtml:saved.introductionHtml,sections:saved.sections,acknowledgementRequired:saved.acknowledgementRequired,
+    effectiveDate:saved.effectiveDate,reviewMode:saved.reviewMode,reviewDate:saved.reviewDate,
+    reviewIntervalMonths:saved.reviewIntervalMonths,featured:saved.featured,sortOrder:saved.sortOrder,
+    language:root?.language||"en",issuerDetails:root?.letterhead,translations:root?.translations||{}};
+}
+async function selectedPolicy(input){
+  const id=clean(input.policyId,100);
+  if(!id||!/^[-_a-z0-9]+$/i.test(id))throw Error("POLICY_NOT_FOUND");
+  const row=first(await restRequest({table:POLICY,query:{select:"*",policy_id:"eq."+id,deleted_at:"is.null",limit:1}}));
+  if(row?.policy_id!==id)throw Error("POLICY_NOT_FOUND");
+  policyVersion(row,input.updatedAt);
+  return row;
+}
+export async function comparePolicyRevisionCore(input){
+  await policyCreatorSessionCore();
+  const row=await selectedPolicy(input),id=clean(input.revisionId,100);
+  if(!id||!/^[-_a-z0-9]+$/i.test(id))throw Error("POLICY_NOT_FOUND");
+  const r=first(await restRequest({table:REVISIONS,query:{select:"revision_id,policy_id,snapshot",policy_id:"eq."+row.policy_id,
+    revision_id:"eq."+id,limit:1}}));
+  if(r?.revision_id!==id||r.policy_id!==row.policy_id||r.snapshot?.policy_id!==row.policy_id)
+    throw Error("POLICY_NOT_FOUND");
+  return {design:policySnapshot(r.snapshot),current:policySnapshot(row)};
+}
+function carryPolicyReview(body,before,who){
+  const f=policyFlow(before);
+  if(!f?.required)return;
+  if(!["CHANGES","ARCHIVED"].includes(f.state)||body.status!=="Draft"||body.active||!body.sections?.[0]?.editions)
+    throw Error("CREATOR_APPROVAL_REQUIRED");
+  // Saving a returned draft makes its latest editor the author. A new review
+  // must be requested even if the previous approver made the changes.
+  body.sections[0].editions.flow={...f,author:who.skId,state:"CHANGES",fingerprint:null};
+  body.approved_by_sk_id=null;body.approved_by_name=null;
+}
+async function changePolicyFlow(row,flow,who,summary){
+  const sections=structuredClone(row.sections);
+  sections[0].editions.flow=flow;
+  const status=flow.state==="IN_REVIEW"?"In Review":flow.state==="CHANGES"?"Draft":"Approved";
+  const patch={sections,status,updated_at:policyStamp(row),updated_by_sk_id:who.skId,updated_by_name:who.name};
+  if(flow.state==="CHANGES"||flow.state==="IN_REVIEW")Object.assign(patch,{approved_by_sk_id:null,approved_by_name:null});
+  else if(flow.events.at(-1).action==="APPROVE")Object.assign(patch,{approved_by_sk_id:who.skId,approved_by_name:who.name});
+  const saved=first(await restRequest({table:POLICY,method:"PATCH",query:policyVersion(row,row.updated_at),body:patch}));
+  if(saved?.policy_id!==row.policy_id||saved.status!==status||policyFlow(saved)?.state!==flow.state||saved.active)
+    throw Error("POLICY_CHANGED_RELOAD");
+  await revision("SAVE",row,saved,who,summary,{reviewAction:flow.events.at(-1).action});
+  return saved;
+}
+export async function policyReviewCore(input){
+  const {session,skId}=await policyCreatorSessionCore(),row=await selectedPolicy(input);
+  const flow=policyFlow(row)||{},action=input.decision;
+  if(row.active||!row.sections?.[0]?.editions||!["Draft","In Review","Approved"].includes(row.status))
+    throw Error("CREATOR_REVIEW_STATE");
+  const owner=flow.author||row.updated_by_sk_id||row.created_by_sk_id;
+  const content=policySnapshot(row);
+  if(action==="SUBMIT"||action==="APPROVE"){
+    if(!row.effective_date||!row.document_id||!row.title||action==="SUBMIT"&&row.status!=="Draft")throw Error("CREATOR_REVIEW_STATE");
+    checkPolicyEditions(row);
+  }
+  let next;
+  if(["SCHEDULE","UNSCHEDULE"].includes(action)){
+    if((action==="UNSCHEDULE")!==(flow.state==="SCHEDULED"))throw Error("CREATOR_REVIEW_STATE");
+    if(action==="SCHEDULE")await requireRelease(flow,content,skId,policyCreatorAccessCore,session);
+    next=scheduleRelease(flow,input,skId,content);
+  }else{
+    next=await reviewTransition({flow,action,input,content,session,actor:skId,owner,authorize:policyCreatorAccessCore});
+  }
+  const last=next.events.at(-1);
+  const saved=await changePolicyFlow(row,next,actor(session),[last.action,last.comment].filter(Boolean).join(" · "));
+  return {policy:await withPdf(saved)};
+}
+async function statusCore(input,status){
+  const s=await staff(true);
+  const id=clean(input._id||input.policyId,100);
+  const before=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));
+  if(!before)throw Error("POLICY_NOT_FOUND");
+  policyVersion(before,input.expectedUpdatedAt);
+  const after=await setPolicyStatus(before,status,s,input.changeSummary,false);
+  return {ok:true,policy:await withPdf(after),message:`Policy ${status.toLowerCase()}.`};
+}
+async function setPolicyStatus(before,status,session,summary,scheduled){
+  const who=actor(session),flow=policyFlow(before),publish=status==="Published",now=policyStamp(before);
+  if(publish)checkPolicyEditions(before);
+  const patch={status,active:publish,updated_at:now,updated_by_sk_id:who.skId||null,updated_by_name:who.name||null,
+    ...(publish?{published_at:now}:{})};
+  if(flow?.required){
+    policyCreatorAccessCore(session);
+    if(publish){
+      if(before.status!=="Approved"||before.active||before.effective_date>now.slice(0,10))throw Error("CREATOR_APPROVAL_REQUIRED");
+      await requireRelease(flow,policySnapshot(before),who.skId,policyCreatorAccessCore,session,scheduled);
+    }else if(flow.state==="SCHEDULED")throw Error("CREATOR_REVIEW_STATE");
+    patch.sections=structuredClone(before.sections);
+    patch.sections[0].editions.flow=recordEvent({...flow,state:status.toUpperCase(),runAt:""},
+      publish?"PUBLISH":"ARCHIVE",who.skId,"",{scheduled});
+  }else if(scheduled)throw Error("CREATOR_REVIEW_STATE");
+  const after=first(await restRequest({table:POLICY,method:"PATCH",query:policyVersion(before,before.updated_at),body:patch}));
+  if(!after||after.policy_id!==before.policy_id||after.status!==status||after.active!==publish||(publish&&!after.published_at))
+    throw Error("POLICY_STATUS_NOT_CONFIRMED");
+  await revision(status.toUpperCase(),before,after,who,summary);
+  return after;
+}
+// This job is separate from the public status web methods. A browser cannot
+// substitute a scheduled identity or override the current date.
+export async function runPolicyReleaseSchedule(){
+  const day=new Date().toISOString().slice(0,10);
+  const rows=await restRequest({table:POLICY,query:{select:"*",active:"eq.false",status:"eq.Approved",deleted_at:"is.null",
+    "sections->0->editions->flow->>state":"eq.SCHEDULED","sections->0->editions->flow->>runAt":"lte."+day,
+    order:"updated_at.asc,policy_id.asc",limit:20}});
+  let published=0,failed=0;
+  for(const row of rows){
+    const flow=policyFlow(row);
+    if(flow?.state!=="SCHEDULED"||!flow.required||!flow.runAt||flow.runAt>day||row.active||row.deleted_at)continue;
+    try{
+      const session=await checkedProfile(flow.author,policyCreatorAccessCore);
+      await setPolicyStatus(row,"Published",session,"Scheduled policy publication",true);
+      published++;
+    }catch(_){
+      failed++;
+      const next=recordEvent({...flow,state:"APPROVED",runAt:""},"RELEASE_FAILED",flow.author,"",{scheduled:true});
+      try{await changePolicyFlow(row,next,{skId:flow.author,name:"Scheduled release"},"Scheduled release needs attention");}
+      catch(error){if(error.message!=="POLICY_CHANGED_RELOAD")throw error;}
+    }
+  }
+  if(failed)throw Error("CREATOR_SCHEDULE_FAILED");
+  return {published};
+}
+
 export const publishPolicyDocumentCore=i=>statusCore(i,"Published");
 export const archivePolicyDocumentCore=i=>statusCore(i,"Archived");
-export async function deletePolicyDocumentCore(input={}){const s=await staff(true),who=actor(s),id=clean(input._id||input.policyId,100),before=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));if(!before)throw new Error("POLICY_NOT_FOUND");const patch={status:"Deleted",active:false,deleted_at:new Date().toISOString(),deleted_by_sk_id:who.skId||null,deleted_by_name:who.name||null,updated_at:new Date().toISOString()};const rows=await restRequest({table:POLICY,method:"PATCH",query:policyVersion(before,input.expectedUpdatedAt),body:patch});const after=first(rows);
+export async function deletePolicyDocumentCore(input={}){const s=await staff(true),who=actor(s),id=clean(input._id||input.policyId,100),before=first(await restRequest({table:POLICY,query:{select:"*",policy_id:`eq.${id}`,limit:1}}));if(!before)throw new Error("POLICY_NOT_FOUND");if(policyFlow(before)?.state==="SCHEDULED")throw Error("CREATOR_REVIEW_STATE");const patch={status:"Deleted",active:false,deleted_at:new Date().toISOString(),deleted_by_sk_id:who.skId||null,deleted_by_name:who.name||null,updated_at:new Date().toISOString()};const rows=await restRequest({table:POLICY,method:"PATCH",query:policyVersion(before,input.expectedUpdatedAt),body:patch});const after=first(rows);
 if(!after||after.policy_id!==before.policy_id||after.status!=="Deleted"||after.active!==false||!after.deleted_at)throw new Error("POLICY_DELETE_NOT_CONFIRMED");
 await revision("DELETE",before,after,who,input.changeSummary);const left=await listRows();return{ok:true,policies:left.map(map),reviewSummary:reviewSummary(left),message:"Policy removed from use; audit history retained."}}
 // Render only the draft supplied by an authorized editor. No storage upload,

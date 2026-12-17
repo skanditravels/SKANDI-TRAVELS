@@ -104,18 +104,19 @@ async function workspace(t){
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.eval(read("riaintra-embeds/policy-control/skandi-rich-sections.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-translation-center.js"));
+  w.eval(read("riaintra-embeds/policy-control/skandi-release-review.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-document-creator.js"));
   start();
   const policy={_id:"policy",title:"Uniform policy",documentId:"UC1",owner:"Uniform team",status:"Published",
     scope:"internal",updatedAt:"2025-01-01",reviewDate:"2025-03-01",sections:[]};
-  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,policies:[policy]});
+  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,releaseWorkflow:true,policies:[policy]});
   const complete=async result=>{
     const requestId=events.at(-1).payload.requestId;
     reply("CREATOR_RESULT",{requestId,result:{ok:true,...result}});
     await tick();
   };
   await complete({rows:[{id:"one",kind:"MANUAL",status:"DRAFT",title:"Service manual",owner:"Crew",code:"TRAIN-2"}],
-    categories:["Operations"],caps:{manual:true,template:true},editions:true,translationCenter:true,manualLetterhead:true,formHeadings:true,
+    categories:["Operations"],caps:{manual:true,template:true},editions:true,translationCenter:true,releaseWorkflow:true,manualLetterhead:true,formHeadings:true,
     actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Booking total",
       date:"Booking created",status:"Booking status",hotel:"Hotel name"}});
   const click=action=>q('[data-dc="'+action+'"]').click();
@@ -328,4 +329,77 @@ test("translation memory takes matching published wording only and does not sile
   assert.equal(q('[data-unit="0"]').value,"");
   q("[data-tc=suggest]").click();
   assert.equal(q('[data-unit="0"]').value,"Uppföljning");
+});
+
+test("the review action sends only a revision lock, assignment and comment, without changing the individual copy requirement",async t=>{
+  const {q,events,click,input,complete}=await workspace(t);
+  q('[data-key="booking"]').click();
+  click("save");
+  const design=events.at(-1).payload.input.design;
+  assert.equal(design.approval,true);
+  const row={id:"X",kind:design.kind,status:"DRAFT",design,updatedAt:"first",title:design.title,flow:{events:[]}};
+  await complete({row});
+  q('[data-step=review]').click();
+  input("#rvReviewer","QA1234");
+  input("#rvNote","Check wording");
+  q('[data-key="SUBMIT"]').click();
+  const {action,input:args}=events.at(-1).payload;
+  assert.equal(action,"SUBMIT");
+  assert.equal(args.reviewer,"QA1234");
+  assert.equal(args.comment,"Check wording");
+  assert.equal(args.updatedAt,"first");
+  assert.equal(args.design,undefined);
+  assert.equal(args.confirmed,true);
+  await complete({row:{...row,status:"IN_REVIEW",flow:{state:"IN_REVIEW",required:true,author:"AB1234",reviewer:"QA1234"}}});
+  assert.equal(q("[data-dc=publish]"),null);
+  assert.equal(q("[data-dc=save]"),null);
+  assert.ok(q('[data-key="RECALL"]'));
+  assert.match(q(".rv-panel").textContent,/individual copies · Required/);
+});
+
+test("policy review requests use the authenticated creator bridge and the locked editor cannot resave",async t=>{
+  const {q,events,reply,policy,complete,input}=await workspace(t);
+  q('[data-key="attention"]').click();q(".dc-record").click();
+  const saved={...policy,status:"Draft",reviewAuthor:"AB1234",effectiveDate:"2026-10-12",active:false,
+    sections:[{id:"one",title:"Arrival",bodyHtml:"<p>New text</p>",children:[]}]};
+  reply("POLICY_DETAIL",{ok:true,policy:saved,revisions:[{revision_id:"R1",action:"SAVE",version_to:"1.0",created_at:"2026-09-01"}]});
+  q('[data-view="history"]').click();
+  input("#prReviewer","QA1234");
+  q('[data-policy-review="SUBMIT"]').click();
+  const {action,input:args}=events.at(-1).payload;
+  assert.equal(action,"POLICY_REVIEW");
+  assert.equal(args.reviewer,"QA1234");
+  assert.equal(args.updatedAt,saved.updatedAt);
+  assert.equal(args.decision,"SUBMIT");
+  const pending={...saved,status:"In Review",releaseFlow:{state:"IN_REVIEW",required:true,reviewer:"QA1234",author:"AB1234"}};
+  await complete({policy:pending});
+  assert.ok(q('[data-policy-review="RECALL"]'));
+  q('[data-view="editor"]').click();
+  assert.equal(q("#title").disabled,true);
+  assert.equal(q("#saveBtn").disabled,true);
+  assert.equal(q("#publishBtn").disabled,true);
+});
+
+test("version comparison escapes both versions and highlights changes to choices, text, languages and approval rules",async t=>{
+  const {q,w}=await workspace(t);
+  const prev={title:"Terms",approval:true,sections:[{title:"Terms",body:"Bring your ID"}],
+    translations:{sv:{title:"Villkor",sections:[]}},fields:[{key:"a",type:"choice",label:"Meals",options:["One","Two"]}]};
+  const current=structuredClone(prev);
+  current.title="<img src=x onerror=alert(1)>";
+  current.approval=false;
+  current.translations.sv.title="Nya villkor";
+  current.fields[0].options.reverse();
+  current.sections[0].body="Bring your passport";
+  const saved={id:"A",title:current.title,design:current};
+  w.SkandiRelease.creatorHistory(saved,{history:[{id:"A",updatedAt:"2026-12-15",events:[]},
+    {id:"B",version:"2.1",updatedAt:"2026-12-12",events:[]}]},async id=>{
+    assert.equal(id,"B");return {design:prev};
+  });
+  await tick();
+  assert.equal(q("#rvDiff img"),null);
+  assert.match(q("#rvDiff").textContent,/Nya villkor/);
+  assert.match(q("#rvDiff").textContent,/Individual approval/);
+  assert.match(q("#rvDiff").textContent,/Choices/);
+  assert.match(q("#rvDiff").textContent,/passport/);
+  assert.equal(q("#rvDiff h3").textContent,"5 differences");
 });

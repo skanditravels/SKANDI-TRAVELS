@@ -134,10 +134,18 @@ export function resolveBookingSections(layout,facts){
 }
 
 
+// Check availability at creation time. Previously issued documents keep their
+// pinned schema and access rights even after a template has expired.
+export function templateAvailable(layout,day=new Date().toISOString().slice(0,10)){
+  const release=layout?.release;
+  return !release||(!release.withdrawnAt&&(!release.effectiveDate||release.effectiveDate<=day)&&
+    (!release.expiresOn||release.expiresOn>day));
+}
 // Only customer-visible, server-owned booking facts may enter an automatic
 // confirmation. Issued or approval-bound copies take a separate path.
 export function bookingEdition(def,booking,{preview=false}={}){
   if(!def?.field_schema?.layout?.creator)return null;
+  if(!templateAvailable(def.field_schema.layout))throw Error("DOCUMENT_RELEASE_CLOSED");
   const schema=def.field_schema, layout=schema.layout;
   if(!def.active||!["C01","C02"].includes(def.code)||!layout.booking||
     layout.kind!==(def.code==="C01"?"CONFIRMATION":"INVOICE")||

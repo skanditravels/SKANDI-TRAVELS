@@ -1,0 +1,48 @@
+/* Release decisions and the shared version comparison */
+#creator .rv-panel{background:#f5f9fd;border:1px solid #cbdbea;border-radius:9px;padding:14px;display:grid;gap:12px;min-width:0}
+#creator .rv-panel h3,#creator .rv-panel p{margin:0}
+#creator .rv-panel details{border-top:1px solid #d8e3ef;padding-top:11px}
+#creator .rv-panel summary,.rv-log summary{cursor:pointer;color:#124f84;font-weight:650}
+#creator .rv-panel details[open] summary{margin-bottom:12px}
+#creator .rv-panel label{margin-bottom:9px}
+#creator .rv-panel textarea{min-height:68px;max-width:100%}
+#creator .rv-panel .rv-danger{color:#982b1c}
+#creator .dc-pill.APPROVED{background:#d8f4e9;color:#005741}
+#creator .dc-pill.IN_REVIEW,#creator .dc-pill.SCHEDULED{background:#e6efff;color:#0c4789}
+#creator .dc-pill.WITHDRAWN,#creator .dc-pill.EXPIRED{background:#ffebe6;color:#91391f}
+#releaseHistory{font:14px/1.5 Arial,sans-serif;color:#193954;background:white;width:min(92vw,1060px);max-width:94vw;max-height:88dvh;box-sizing:border-box;padding:0;border:1px solid #bacde1;border-radius:12px;margin:auto;overflow:auto;overscroll-behavior:contain}
+#releaseHistory:not([open]){display:none}
+#releaseHistory::backdrop{background:rgba(6,27,55,.58)}
+#releaseHistory *{box-sizing:border-box;overflow-wrap:anywhere}
+#releaseHistory .rv-title{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#022e64;color:white;padding:16px 22px;z-index:1}
+#releaseHistory .rv-title h2,#releaseHistory .rv-title p{margin:2px 0;color:white}
+#releaseHistory .rv-title small{font-size:11px;letter-spacing:.1em;font-weight:bold;color:#cce1ff}
+#releaseHistory button,#releaseHistory select{font:inherit;padding:10px 14px;border-radius:6px;background:white;color:#022e64;border:1px solid #b8cce3;cursor:pointer}
+#releaseHistory select{display:block;width:100%;max-width:100%;margin:7px 0 15px}
+#releaseHistory .rv-body{padding:18px 22px 28px}
+#releaseHistory .rv-body label{display:block;font-weight:bold}
+#releaseHistory .rv-change{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #d1deed;border-radius:8px;overflow:hidden;margin:10px 0}
+#releaseHistory .rv-change h4{grid-column:1/-1;background:#f1f6fc;padding:10px 14px;margin:0;display:flex;justify-content:space-between;gap:8px}
+#releaseHistory .rv-change h4 small{color:#42617f;font-weight:normal}
+#releaseHistory .rv-change>div{padding:12px 14px;white-space:pre-wrap}
+#releaseHistory .rv-change>div+div{border-left:1px solid #d1deed}
+#releaseHistory .rv-change span,.rv-timeline time{display:block;font:600 12px/1.6 Arial;color:#476785;margin-bottom:6px}
+#releaseHistory mark{background:#ffe5df;color:#812907}
+#releaseHistory .rv-change div:last-child mark{background:#cef4e3;color:#09513b}
+#releaseHistory .rv-log{border-top:1px solid #d7e3f1;margin-top:14px;padding-top:14px}
+.rv-timeline{list-style:none;margin:0;padding:0;overflow-wrap:anywhere}
+.rv-timeline li{margin:11px 0;border-left:3px solid #6c9fd1;padding-left:11px;font-size:13px}
+.rv-timeline li b{display:block;color:#022e64}
+.rv-timeline li p{white-space:pre-wrap;margin:0}
+@media(max-width:680px){
+  #releaseHistory .rv-body,#releaseHistory .rv-title{padding:12px}
+  #releaseHistory .rv-change{grid-template-columns:1fr}
+  #releaseHistory .rv-change>div+div{border:0;border-top:1px solid #d1deed}
+  #releaseHistory select{font-size:16px}
+}
+#policyApp .pr-panel .card-body{display:block}
+#policyApp .pr-panel .button{margin:6px 8px 6px 0}
+#policyApp .pr-panel label{display:grid;gap:6px;min-width:0;margin-top:10px}
+#policyApp .pr-panel .pr-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px}
+#policyApp .pr-panel input,#policyApp .pr-panel textarea{min-width:0;width:100%;box-sizing:border-box}
+#policyApp .pr-panel .rv-timeline li{color:#294762}

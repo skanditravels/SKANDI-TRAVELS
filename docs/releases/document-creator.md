@@ -149,3 +149,31 @@ After the main builder completes, keep the existing route, universal receiver, s
 The existing private design payload and policy sections store the review evidence. The server derives it from the normalized source and target, the current staff session and a revision-checked save. Public readers, released templates and issued documents receive no review records. No database migration, provider changes or bulk republication are required. Previously released editions serve as a baseline when revised without inventing approval dates or reviewers. Existing draft translations require explicit approval. A previously staged manual retains its existing verified file.
 
 In an isolated test, approve two languages independently, edit a paragraph, check the affected rows and confirm that publication blocks until review. Check a held language against a matching booking request, then open the next revision. Test policy preview, save conflicts and publication separately. Confirm the navy band and selected language on every preview page.
+
+## Approval and version history · 2026-12-16
+
+### Reusable versions and issued copies
+
+**Review → Request independent review** locks the saved version and routes it to one staff ID. Existing direct release is available until an author chooses independent review for that design. Later revisions inherit the requirement. This supersedes the earlier direct publication instructions for those versions. Language approval remains a separate prerequisite for each included translation. Held editions are private and excluded from the reviewer's view.
+
+**Require approval for each issued copy** continues to control individual copies. A template approval never satisfies that requirement or creates a signature. For example, a C01 template can receive independent review while still generating confirmations automatically if its issuance settings permit this. Existing booking and approval safeguards still apply.
+
+1. Save the draft, check **Review**, and enter the reviewer's staff ID, an optional due date and a comment. The reviewer must be a different active staff member with Policy Control access, the applicable destination grant and a recorded department. The department must match the author's current department unless a system administrator routes the review. A department or job title alone cannot confer access.
+2. The reviewer opens **Assigned to me**, checks the saved PDF and **Version history**, then adds a comment, requests changes with a reason, or approves. Only the current assignment grants access to someone else's private submission. Returning or approving ends that access. The authorized policy register retains its shared access model.
+3. The author can recall a submitted or approved draft for editing. Changes require a new review. Publishing stays separate. Stage a manual, handbook, SOP or blank PDF in DocuNet after approval. DocuNet still owns the revision, audience, effective date, access checks and acknowledgement receipts.
+4. Publish explicitly or use **Schedule publication** after independent approval. Select a future UTC date on or after the effective date. DocuNet materials must already be staged. **Cancel schedule** returns to the approved state. **Needs attention** and **Assigned to me** give in-app reminders. No email or external notifications are sent.
+5. **New revision** preserves the existing distribution and checks the destination version. Earlier private versions stay linked by server-owned IDs. Legacy history is linked only where the previous receipt can be identified unambiguously. The history view compares the saved design with an earlier released version, highlights content and setting changes and records review decisions. The list is bounded to 500 released candidates per author and code. Edits between private saves are not separate published versions.
+
+Expiry stops new template use at the start of the selected UTC day. **Withdraw version** applies only to the current destination version. For Document Control it closes the template to new copies without altering pinned documents. For DocuNet it archives the current document through DocuNet Administration. **Archive draft** closes an unused private draft without affecting a published version. Reviewer comments, release history and private language review records are excluded from customer content.
+
+### Controlled policies
+
+Use **Review and history** in a saved, inactive Draft policy with an effective date. The last saving author can request independent review. The comparison uses verified snapshots of that same policy from its existing revision register. Publication and archiving continue through the existing policy service. A policy opted into independent review is locked while published. To revise such a policy, archive it first, which removes reader access, then save as Draft and resubmit. Existing published policies are left in place. The previous direct-edit behavior continues for policies outside independent review.
+
+### Runtime and checks
+
+This release builds on #284. Install the matched backend modules, page controller and `src/backend/jobs.config` together. The new internal `documentWorkflow.js` has no public web methods. The staff profile lookup resolves the current assignment and grants without creating a session. The existing RIAINTRA receiver and message types stay in place. No new database table, permission grant, dependency or data migration is needed.
+
+Wix checks up to 20 scheduled designs at minute 07 and 20 policies at minute 12 each hour. Only explicitly scheduled versions qualify. The jobs recheck grants, review fingerprints, dates and destination revision locks. A failed release must be inspected before retry. If an interruption leaves a source in Processing, verify the destination before taking further action. Review the Wix job log for errors. Reconcile unrelated jobs in a newer Wix configuration before installing this version.
+
+In isolation, test two authorized staff accounts, a stale tab, an invalid department, a returned revision, an approved language change, a cancelled schedule, a revoked staff grant, a scheduled manual and policy, and a previous member copy after withdrawal. Verify jobs, registry projections and staff assignments in a non-production Wix environment before scheduling real releases.

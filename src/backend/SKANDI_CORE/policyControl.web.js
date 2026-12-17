@@ -22,6 +22,7 @@ export const runDocumentCreator=webMethod(Permissions.SiteMember,async request=>
   catch(error){
     const code=String(error?.code||error?.message||"");
     const safe=/^(CREATOR|DOCUNET|DOCUMENT|POLICY_CONTROL)_[A-Z0-9_]+$/.test(code);
+    if(code==="POLICY_CHANGED_RELOAD")return {ok:false,error:"DOCUMENT_CHANGED_RELOAD"};
     return {ok:false,error:safe?code:"CREATOR_UNCONFIRMED"};
   }
 });
