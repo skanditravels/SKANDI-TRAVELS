@@ -38,16 +38,40 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   brand.dataset.brand=h.brand||"travels";applyLogo(brand);
   const top=part("div","letterhead");
   const legal=layout.issuerDetails||h;
-  top.append(brand,part("div","office",h.contact||legal.issuer||h.owner||label));
-  const panel=part("div","routing");
-  const left=part("div","routing-party");
-  left.append(part("b","cap","Recipient / Addressee"),part("div","routing-value",h.recipient||(layout.kind==="AGREEMENT"?"Agreement parties":"Controlled distribution")));
-  const right=part("div","routing-data");
-  right.append(part("b","cap","Document Control & Routing"));
-  for(const [key,value] of [["Document ID",number],["Department / Owner",h.owner],["Classification",h.confidential?"CONFIDENTIAL":h.classification||"CONTROLLED DOCUMENT"],["Issue / effective date",date],["Reference / Case",h.reference],["Version / Page",version?"v"+version+" · Page numbering in PDF":"Page numbering in PDF"]]){
-    const row=part("div","routing-row");row.append(part("span","routing-key",key),part("b","routing-value",value||"—"));right.append(row);
+  const labels=({
+    sv:["Dokumentstyrning","Dokument-ID","Version","Gäller från","Ansvarig","Klassificering","Referens","Mottagare","Giltigt till","Godkänd av","Uppdaterad"],
+    no:["Dokumentstyring","Dokument-ID","Versjon","Gyldig fra","Ansvarlig","Klassifisering","Referanse","Mottaker","Gyldig til","Godkjent av","Oppdatert"],
+    da:["Dokumentstyring","Dokument-ID","Version","Gældende fra","Ansvarlig","Klassifikation","Reference","Modtager","Udløber","Godkendt af","Opdateret"],
+    fi:["Asiakirjan hallinta","Asiakirjan tunnus","Versio","Voimassa alkaen","Omistaja","Luokitus","Viite","Vastaanottaja","Voimassa asti","Hyväksyjä","Päivitetty"]
+  })[layout.language]||["Document control","Document ID","Version","Effective date","Owner","Classification","Reference","Recipient","Expires","Approved by","Last updated"];
+  const office=part("div","office");
+  const identityLine=[number,version&&"v"+version,date].filter(Boolean).join("  /  ");
+  if(identityLine)office.append(part("b","identity",identityLine));
+  const contact=h.contact||legal.contact||legal.issuer||h.owner;
+  if(contact)office.append(part("div","contact",contact));
+  top.append(brand,office);
+  headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top);
+  if(h.recipient?.trim()){
+    const recipient=part("div","recipient");
+    recipient.append(part("b","cap",labels[7]),part("div","routing-value",h.recipient.trim()));
+    headHost.append(recipient);
   }
-  panel.append(left,right);headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top,panel);
+  const record=part("section","control");
+  record.append(part("strong","control-title",labels[0]));
+  const values=[number,version,date,h.owner,h.confidential||layout.style==="record"?"Confidential":h.classification,
+    h.reference,null,layout.expiresOn||layout.release?.expiresOn,h.approvedBy,h.updatedAt?.slice(0,10)];
+  values.forEach((v,i)=>{
+    if(!String(v??"").trim())return;
+    const row=part("div","routing-row");
+    row.append(part("span","routing-key",labels[i+1]),part("span","routing-value",String(v)));
+    record.append(row);
+  });
+  const host=headHost.closest(".sf-sheet,.dc-sheet,.controlled-policy-sheet,.sf-record");
+  if(host){
+    const size=Number(legal.fontSize);
+    if(size>=9&&size<=16)host.style.setProperty("--sf-body",size+"pt");
+    else host.style.removeProperty("--sf-body");
+  }
   const footer=part("div","letter-footer");
   const identity=[legal.issuer,legal.region!=="INT"&&legal.region,legal.office,legal.registration,legal.registeredContact||legal.contact,h.footerText].filter(Boolean).join(" · ");
   const copy=part("div","footer-copy",identity||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
@@ -58,6 +82,13 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   }
   const line=part("div","letter-page");line.append(part("span","code",number),part("span","copy",mode));
   footHost.classList.add("sf-letter-foot");footHost.replaceChildren(footer,line);
+  if(record.childElementCount>1)footHost.prepend(record);
+}
+function decorateRecord(host,options){
+  if(!options.layout?.letterhead)return;
+  const top=part("div","letter-wrap"),foot=part("div","letter-foot");
+  host.classList.add("sf-record");host.prepend(top);host.append(foot);
+  decorate(top,foot,{...options,date:options.layout.release?.effectiveDate});
 }
 function groupRows(fields,layout){
   const groups=[];
@@ -113,7 +144,8 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   const prose=()=>{
     for(const [i,s] of sections.entries()){
       const block=part("div","prose");
-      if(s.format==="break")block.classList.add("sf-break");
+      if(s.anchor)block.dataset.reference=s.anchor;
+      if(i&&s.format==="break")block.classList.add("sf-break");
       if(s.format!=="paragraph")block.append(part("strong","heading",(s.format==="heading"?"":(i+1)+". ")+(s.title||"")));
       if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
       else block.append(part("p","instructions",s.body));
@@ -150,8 +182,8 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
 // staff identities, example company registration values or private routing notes.
 function decoratePolicy(headHost,footHost,policy){
   const internal=policy.scope==="internal",brand=String(policy.brand||"").toUpperCase()==="ALTEA"?"altea":"travels";
-  const layout={kind:"POLICY",letterhead:{...policy.letterhead,...policy.editions?.letterhead,brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
-    recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
+  const layout={kind:"POLICY",language:policy.language||policy.editions?.language,letterhead:{...policy.letterhead,...policy.editions?.letterhead,brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
+    approvedBy:[internal&&policy.approvedBySkId,policy.approvedByName].filter(Boolean).join(" · "),updatedAt:policy.updatedAt,
     classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
   decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
     mode:internal?"Internal Use Only":"External Publication"});
@@ -182,7 +214,7 @@ function richHtml(value,allowExternal=false){
     const a=Object.fromEntries([...el.attributes].map(x=>[x.name,x.value]));
     for(const attr of [...el.attributes])el.removeAttribute(attr.name);
     if(tag==="a"&&a.href&&!/[\x00-\x20\\]/.test(a.href)&&(/^(?:https?:\/\/|mailto:|tel:|#)/i.test(a.href)||/^\/(?!\/)/.test(a.href))){
-      el.setAttribute("href",a.href);el.setAttribute("rel","noopener noreferrer");
+      el.setAttribute("href",a.href);if(/^https?:/i.test(a.href))el.setAttribute("target","_blank");el.setAttribute("rel","noopener noreferrer");
     }
     if(["td","th"].includes(tag))for(const key of ["colspan","rowspan"])if(/^[1-9]\d?$/.test(a[key]||""))el.setAttribute(key,a[key]);
     if(tag==="img"){
@@ -193,5 +225,18 @@ function richHtml(value,allowExternal=false){
   }
   return template.innerHTML;
 }
-window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy,richHtml,richImage});
+// Keep local jumps inside the current sheet, including when hosted in a Wix iframe.
+document.addEventListener("click",e=>{
+  const link=e.target.closest?.('a[href^="#ref-"]');
+  const sheet=link?.closest(".sf-sheet,.dc-sheet,.controlled-policy-sheet,.sf-record");
+  if(!sheet)return;
+  e.preventDefault();
+  const anchor=link.getAttribute("href").slice(1);
+  const target=[...sheet.querySelectorAll("[data-reference]")].find(n=>n.dataset.reference===anchor);
+  if(target){
+    target.scrollIntoView({block:"start",inline:"nearest"});
+    target.setAttribute("tabindex","-1");target.focus({preventScroll:true});
+  }
+});
+window.SkandiForm=Object.freeze({refreshLogos:host=>host.querySelectorAll(".sf-brand").forEach(applyLogo),applies,mount,decorate,decorateRecord,decoratePolicy,richHtml,richImage});
 })();

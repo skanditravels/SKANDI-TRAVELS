@@ -11,7 +11,7 @@ function core(name, exports, services) {
   return Function(...Object.keys(services),source+"\nreturn {"+exports+"};")(...Object.values(services));
 }
 const instant="2026-12-16T00:00:00.000Z";
-function fixture() {
+function fixture(references={}) {
   const session={profile:{skId:"TE1234",station:"ARN"},isSystemAdmin:true,apps:[{id:"docunet-admin"}]};
   const cart={id:randomUUID(),cart_id:"TEST-01",status:"PAID",currency:"SEK",created_at:instant,total:0,member_id:"member"};
   const db={document_versions:[],document_delivery_log:[],document_templates:[],document_instances:[],document_field_mappings:[],booking_carts:[cart],
@@ -46,7 +46,7 @@ function fixture() {
     return structuredClone(rows);
   }
   const peers=new Map();
-  const services={restRequest,createHash,randomUUID,SkandiError:Error,peers,
+  const services={restRequest,createHash,randomUUID,SkandiError:Error,peers,...references,
     documentStaffProfileCore:async key=>peers.get(key),
     getCurrentCustomerMemberCore:async()=>({_id:"member"}),requireStaffPortalSessionCore:async()=>session,
     renderDocumentPdf:async args=>{
@@ -82,7 +82,7 @@ function fixture() {
       return {ok:true,document:{id:"doc",publishStatus:"PUBLISHED",revisionId:net.revision.revisionId}};
     }
   };
-  Object.assign(services,core("documentRich","normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
+  Object.assign(services,core("documentRich","checkSectionReferences,normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["documentTranslations","reviewEditions,requireReviewedEditions"],
     ["documentWorkflow","releaseDate,reviewNote,recordEvent,publicFlow,assignedTo,checkDecision,checkedProfile,reviewTransition,requireRelease,scheduleRelease"],
@@ -825,4 +825,53 @@ test("archiving a private draft cannot activate, reopen or submit it",async()=>{
   await assert.rejects(f.submit(row),/REVIEW_STATE/);
   await assert.rejects(f.save(d,row),/CHANGED_RELOAD/);
   assert.deepEqual(f.db.document_definitions[0].field_schema,{});
+});
+
+test("body size and section targets survive publication and localize by the same stable key",async()=>{
+  const f=fixture(),d={...design("QA91","REPORT",[field("note")]),brand:"travels",issuerDetails:{fontSize:13}};
+  d.sections=[{title:"Introduction",bodyHtml:'<p>Read <a href="#ref-arrivals">Arrivals</a>.</p>'},
+    {title:"Arrivals",body:"Read the current instructions.",anchor:"ref-arrivals"}];
+  for(const fontSize of [8,17,11.5,"12"])await assert.rejects(f.save({...d,issuerDetails:{fontSize}}),/DOCUMENT_FONT_SIZE/);
+  await assert.rejects(f.save({...d,sections:[d.sections[1],d.sections[1]]}),/CREATOR_REFERENCE/);
+  const saved=await f.save(d);
+  assert.equal(saved.design.recipient,"");
+  assert.equal(saved.design.issuerDetails.fontSize,13);
+  const broken=await f.save({...d,sections:[d.sections[0]]},saved);
+  await assert.rejects(f.run("PUBLISH",broken),/CREATOR_REFERENCE/);
+  d.sections.reverse();
+  const restored=await f.save(d,broken);
+  await f.run("PUBLISH",restored);
+  const schema=f.db.document_definitions.find(r=>r.code==="QA91").field_schema;
+  assert.equal(schema.layout.letterhead.fontSize,13);
+  assert.equal(schema.layout.sections[0].anchor,"ref-arrivals");
+  assert.match(schema.layout.sections[1].bodyHtml,/#ref-arrivals/);
+  assert.doesNotMatch(JSON.stringify(schema),/reviewId/);
+  const html=f.editionHtml({code:"QA91",version:1,layout:schema.layout,fields:[]});
+  assert.match(html,/13pt/);assert.match(html,/id="ref-arrivals"/);assert.match(html,/href="#ref-arrivals"/);
+  const other=structuredClone(d);other.code="QA92";
+  other.translations={sv:{title:"Rapport",header:{},fields:{form_note:{label:"Namn",group:"Detaljer"}},
+    sections:[{title:"Ankomst",anchor:"ref-other",body:"Läs instruktionerna."},{title:"Inledning",bodyHtml:'<a href="#ref-arrivals">Ankomst</a>'}]}};
+  const copy=await f.save(other);
+  assert.equal(copy.design.translations.sv.sections[0].anchor,"ref-arrivals");
+});
+
+test("reference search projects active policy URLs and the current DocuNet viewer list without credentials",async()=>{
+  let views=0;
+  const f=fixture({EMAIL_PLATFORM:{siteUrl:"https://example.test"},SITE_MAP:{docunet:"/staff/reader"},
+    listPolicyDocumentsCore:async()=>({policies:[
+      {title:"Terms",documentId:"EX",slug:"terms",route:"/policies?slug=terms",status:"Published",active:true,scope:"external"},
+      {title:"Draft",documentId:"D",slug:"draft",status:"Draft",active:true,scope:"external"},
+      {title:"Withdrawn",slug:"expired",status:"Published",active:false,scope:"external"},
+      {title:"Badge",documentId:"IN",slug:"badge",route:"/staff/policy?slug=badge",status:"Published",active:true,scope:"internal"}
+    ]}),
+    getDocuNetViewerBootstrapCore:async()=>{views++;return {documents:[{id:"manual-id",title:"Guide",code:"M",signedUrl:"secret",revisionId:"private"}]};}});
+  assert.equal((await f.run("LIST")).layoutTools,true);
+  const published=await f.run("REFERENCES");
+  assert.deepEqual(published.documents.map(d=>d.href),["https://example.test/policies?slug=terms"]);
+  assert.equal(views,0);
+  const staff=await f.run("REFERENCES",{},{staff:true});
+  assert.deepEqual(staff.documents.map(d=>d.code),["EX","IN","M"]);
+  assert.equal(staff.documents.at(-1).href,"https://example.test/staff/reader?documentId=manual-id");
+  assert.doesNotMatch(JSON.stringify(staff),/signedUrl|secret|private/);
+  assert.equal(views,1);
 });

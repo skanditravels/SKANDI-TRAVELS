@@ -39,7 +39,7 @@ function fields(d,shared){
       add(key+prop,prefix+label,edition[prop]??edition.header?.[prop]);
     }
     for(const [prop,v] of Object.entries(edition.issuerDetails||{}))
-      add(key+"issuer/"+prop,prefix+"Issuer · "+prop,v);
+      add(key+"issuer/"+prop,prefix+(prop==="fontSize"?"Body font size (pt)":"Issuer · "+prop),v);
     if(edition.introductionHtml)add(key+"intro",prefix+"Introduction",plain(edition.introductionHtml),edition.introductionHtml);
     function sections(items,path=""){
       (items||[]).forEach((s,i)=>{

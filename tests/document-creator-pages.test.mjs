@@ -28,6 +28,7 @@ test("a legacy controller timeout leaves Document Creator visible and the policy
     if(ms===9000){expire=fn;return 9000;}
     return standard(fn,ms,...args);
   };
+  w.eval(read("riaintra-embeds/policy-control/skandi-document-pages.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-document-creator.js"));
   start();
   assert.equal(events.at(-1).type,"POLICY_READY");
@@ -105,6 +106,7 @@ async function workspace(t){
   w.eval(read("riaintra-embeds/policy-control/skandi-rich-sections.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-translation-center.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-release-review.js"));
+  w.eval(read("riaintra-embeds/policy-control/skandi-document-pages.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-document-creator.js"));
   start();
   const policy={_id:"policy",title:"Uniform policy",documentId:"UC1",owner:"Uniform team",status:"Published",
@@ -117,7 +119,7 @@ async function workspace(t){
   };
   await complete({rows:[{id:"one",kind:"MANUAL",status:"DRAFT",title:"Service manual",owner:"Crew",code:"TRAIN-2"}],
     categories:["Operations"],caps:{manual:true,template:true},editions:true,translationCenter:true,releaseWorkflow:true,manualLetterhead:true,formHeadings:true,
-    actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Booking total",
+    layoutTools:true,actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Booking total",
       date:"Booking created",status:"Booking status",hotel:"Hotel name"}});
   const click=action=>q('[data-dc="'+action+'"]').click();
   const input=(sel,text)=>{
@@ -402,4 +404,71 @@ test("version comparison escapes both versions and highlights changes to choices
   assert.match(q("#rvDiff").textContent,/Choices/);
   assert.match(q("#rvDiff").textContent,/passport/);
   assert.equal(q("#rvDiff h3").textContent,"5 differences");
+});
+
+test("the canvas keeps the header small, omits blank recipients and saves the selected point size",async t=>{
+  const {q,events,click,input}=await workspace(t);
+  q('[data-key="manual"]').click();
+  input('[data-prop="title"]',"Crew handbook");
+  input('[data-prop="code"]',"OPS01");
+  input('[data-prop="owner"]',"Guest services");
+  assert.match(q("#dcLetterhead .sf-identity").textContent,/OPS01.*1.0/);
+  assert.equal(q("#dcLetterhead .sf-control,.sf-recipient"),null);
+  assert.equal(q("#dcLetterFooter").firstElementChild.className,"sf-control");
+  assert.equal(q(".sf-control").querySelectorAll(".sf-routing-row").length,3);
+  assert.doesNotMatch(q(".sf-control").textContent,/Reference|Classification|—/);
+  input('[data-prop="recipient"]',"Crew training");
+  assert.equal(q(".sf-recipient .sf-routing-value").textContent,"Crew training");
+  input('[data-prop="recipient"]',"");
+  assert.equal(q(".sf-recipient"),null);
+  q('[data-step="design"]').click();
+  input('[data-prop="fontSize"]',"15");
+  assert.equal(q(".dc-sheet").style.getPropertyValue("--sf-body"),"15pt");
+  q('[data-step="sections"]').click();
+  q('.dc-panel [data-rich-action="reference"]').click();
+  assert.match(q(".dc-ref-results").textContent,/Responsibilities/);
+  q(".dc-references").remove();
+  click("save");
+  const request=events.at(-1).payload;
+  assert.equal(request.action,"SAVE");
+  assert.equal(request.input.design.issuerDetails.fontSize,15);
+  assert.equal(request.input.design.recipient,"");
+});
+
+test("forms keep document control after all answer boxes, without an addressee placeholder",async t=>{
+  const {q,input,doc}=await workspace(t);
+  q('[data-key="employment"]').click();
+  input('[data-prop="code"]',"HR001");
+  assert.equal(doc.querySelectorAll("#dcPage .sf-control").length,1);
+  const last=q(".sf-sheet .sf-letter-foot");
+  assert.ok(last.previousElementSibling.classList.contains("sf-group"));
+  assert.match(last.textContent,/HR001/);
+  assert.doesNotMatch(q(".sf-letter-wrap").textContent,/Controlled distribution|Recipient|Document control|Agreement parties/);
+});
+
+test("page count reflows in both directions without copying or replacing the live editor",async t=>{
+  const {w,q,doc}=await workspace(t);
+  let height=941,measure;
+  w.CSS={supports:()=>true};
+  w.ResizeObserver=class{constructor(callback){measure=callback;}observe(){}disconnect(){}};
+  w.requestAnimationFrame=fn=>w.setTimeout(fn,0);
+  w.cancelAnimationFrame=id=>w.clearTimeout(id);
+  Object.defineProperties(w.HTMLElement.prototype,{
+    clientWidth:{get(){return 794;}},
+    offsetHeight:{get(){return this.classList.contains("dc-flow")?height:30;}}
+  });
+  q('[data-key="manual"]').click();
+  const editor=q("#dcPage [data-live=body]");
+  assert.ok(editor);
+  for(const n of [1,3,2,1]){
+    height=941+(n-1)*1147;
+    measure();
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(doc.querySelectorAll("#dcPage .dc-paper").length,n);
+    assert.equal(doc.querySelectorAll("#dcPage .dc-band").length,n);
+    assert.equal(doc.querySelectorAll("#dcPage .sf-control").length,1);
+    assert.equal(q(".dc-flow").lastElementChild.className,"sf-control");
+    assert.equal(q("#dcPage [data-live=body]"),editor);
+    assert.equal(q(".dc-page-bar output").textContent,"1 / "+n);
+  }
 });

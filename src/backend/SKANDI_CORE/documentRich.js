@@ -1,3 +1,4 @@
+import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 // Controlled rich-text grammar for document sections. No browser HTML, scripts,
 // external requests or author-supplied styles are passed into the PDF engine.
 import { parseDocument } from "htmlparser2";
@@ -43,6 +44,20 @@ function serialize(n){
   return "<"+n.tag+attrs+">"+(voids.has(n.tag)?"":n.children.map(serialize).join("")+"</"+n.tag+">");
 }
 export function normalizeRichHtml(html,allowExternal=false){return nodes(html,allowExternal).map(serialize).join("");}
+// The creator writes stable #ref- targets. Other fragment syntax belongs to
+// existing content. Validate each language independently after sanitization.
+export function checkSectionReferences(sections=[],intro=""){
+  const targets=new Set(),ambiguous=new Set();
+  for(const {anchor,when} of sections){
+    if(!anchor||when)continue;
+    if(!/^ref-[a-zA-Z0-9_-]{1,80}$/.test(anchor)||targets.has(anchor))ambiguous.add(anchor);
+    targets.add(anchor);
+  }
+  for(const html of [intro,...sections.map(s=>s.bodyHtml)]){
+    for(const [,key] of String(html||"").matchAll(/href=["']#(ref-[^"']*)["']/g))
+      if(!targets.has(key)||ambiguous.has(key))throw Error("CREATOR_REFERENCE");
+  }
+}
 export function richPlainText(html){
   function extract(n){
     if(n.text!==undefined)return n.text;
@@ -64,7 +79,13 @@ function inlineRuns(items,style={}){
     if(["i","em"].includes(n.tag))next.italic=true;
     if(n.tag==="u")next.underline=true;
     if(["s","del"].includes(n.tag))next.strike=true;
-    if(n.tag==="a"&&n.attrs.href){next.underline=true;if(/^https?:\/\//i.test(n.attrs.href))next.link=n.attrs.href;}
+    if(n.tag==="a"&&n.attrs.href){
+      const href=n.attrs.href;
+      next.underline=true;
+      if(/^#ref-[a-zA-Z0-9_-]{1,80}$/.test(href))next.goTo=style.language+"-"+href.slice(1);
+      else if(/^https?:\/\//i.test(href))next.link=href;
+      else if(/^\/(?!\/)/.test(href))next.link=new URL(href,EMAIL_PLATFORM.siteUrl).href;
+    }
     return inlineRuns(n.children,next);
   });
 }
@@ -97,17 +118,17 @@ function drawLine(doc,line,x,y,size,color){
   for(const item of line){
     // These runs are already wrapped. PDFKit does not compute the width or
     // word count with lineBreak:false. Links, underlines and strikes need both.
-    doc.font(font(item.style)).fontSize(size).fillColor(item.style.link?"#145b8b":color)
+    doc.font(font(item.style)).fontSize(size).fillColor(item.style.link||item.style.goTo?"#145b8b":color)
       .text(item.text,pos,y,{lineBreak:false,textWidth:item.width,wordCount:1,underline:!!item.style.underline,strike:!!item.style.strike,
-        ...(item.style.link?{link:item.style.link}:{})});
+        ...(item.style.goTo?{goTo:item.style.goTo}:item.style.link?{link:item.style.link}:{})});
     pos+=item.width;
   }
 }
-export function renderRichSection(doc,html,left,width,printable){
+export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,language="en"){
   const root=nodes(html,true),ink="#27384c",navy="#022e64";
   const room=h=>{if(doc.y+h>doc.page.height-doc.page.margins.bottom)doc.addPage();};
-  function paragraph(items,x=left,w=width,size=10.5,style={},color=ink){
-    const lines=wrap(doc,inlineRuns(items,style),w,size,printable),height=size*1.45;
+  function paragraph(items,x=left,w=width,size=bodySize,style={},color=ink){
+    const lines=wrap(doc,inlineRuns(items,{...style,language}),w,size,printable),height=size*1.45;
     for(const line of lines){room(height);const y=doc.y;drawLine(doc,line,x,y,size,color);doc.y=y+height;}
     doc.y+=5;
   }
@@ -135,13 +156,13 @@ export function renderRichSection(doc,html,left,width,printable){
     const span=c=>Number(c.attrs.colspan||1);
     const cols=Math.max(...rows.map(row=>row.reduce((sum,c)=>sum+span(c),0)));
     if(cols>12||rows.length>150||rows.some(row=>row.some(c=>Number(c.attrs.rowspan||1)>1)))throw Error("DOCUMENT_RICH_TABLE_COMPLEX");
-    const size=9,lineHeight=13,pad=5;
+    const size=Math.max(9,bodySize-1.5),lineHeight=size*1.45,pad=5;
     const prepared=rows.map(row=>{
       let at=0;
       const cells=row.map(c=>{
         const cw=w*span(c)/cols;
         if(c.children.some(v=>["table","img"].includes(v.tag)))throw Error("DOCUMENT_RICH_TABLE_COMPLEX");
-        const item={x:x+at,width:cw,head:c.tag==="th",lines:wrap(doc,inlineRuns(c.children,{bold:c.tag==="th"}),cw-2*pad,size,printable)};
+        const item={x:x+at,width:cw,head:c.tag==="th",lines:wrap(doc,inlineRuns(c.children,{language,bold:c.tag==="th"}),cw-2*pad,size,printable)};
         at+=cw;return item;
       });
       return {cells,lines:Math.max(1,...cells.map(c=>c.lines.length)),header:cells.length>0&&cells.every(c=>c.head)};
@@ -173,21 +194,21 @@ export function renderRichSection(doc,html,left,width,printable){
   function flow(items,x=left,w=width,level=0,style={}){
     if(w<30||level>30)throw Error("DOCUMENT_RICH_CONTENT_INVALID");
     let inline=[];
-    const flush=()=>{if(inline.length&&inline.some(n=>n.tag==="br"||n.text?.trim()||n.children?.length))paragraph(inline,x,w,10.5,style);inline=[];};
+    const flush=()=>{if(inline.length&&inline.some(n=>n.tag==="br"||n.text?.trim()||n.children?.length))paragraph(inline,x,w,bodySize,style);inline=[];};
     for(const n of items){
       if(n.text!==undefined||inlineTags.has(n.tag)){inline.push(n);continue;}
       flush();
       if(n.tag==="img"){image(n,x,w);continue;}
       if(n.tag==="table"){table(n,x,w);continue;}
       if(n.tag==="hr"){room(12);doc.rect(x,doc.y+4,w,.6).fill("#b7c7da");doc.y+=12;continue;}
-      if(/^h[1-6]$/.test(n.tag)){room(38);paragraph(n.children,x,w,Math.max(11,16-Number(n.tag[1])),{...style,bold:true},navy);continue;}
+      if(/^h[1-6]$/.test(n.tag)){room(38);paragraph(n.children,x,w,Math.max(bodySize+1,16-Number(n.tag[1])),{...style,bold:true},navy);continue;}
       if(["ul","ol"].includes(n.tag)){
         let index=0;
         for(const li of n.children.filter(c=>c.tag==="li")){
           index++;
           const indent=Math.min(18,w/8),prefix=n.tag==="ol"?index+". ":"• ";
           const own=li.children.filter(c=>!["ul","ol"].includes(c.tag));
-          paragraph([{text:prefix},...own],x+indent,w-indent,10.5,style);
+          paragraph([{text:prefix},...own],x+indent,w-indent,bodySize,style);
           flow(li.children.filter(c=>["ul","ol"].includes(c.tag)),x+indent,w-indent,level+1,style);
         }
         continue;
@@ -195,7 +216,7 @@ export function renderRichSection(doc,html,left,width,printable){
       if(n.tag==="blockquote"){flow(n.children,x+12,w-12,level+1,{...style,italic:true});continue;}
       if(n.tag==="p"||n.tag==="div"||n.tag==="pre"||n.tag==="li"){
         if(n.children.some(c=>c.tag&&!inlineTags.has(c.tag)))flow(n.children,x,w,level+1,style);
-        else paragraph(n.children,x,w,10.5,style);
+        else paragraph(n.children,x,w,bodySize,style);
         continue;
       }
       flow(n.children,x,w,level+1,style);

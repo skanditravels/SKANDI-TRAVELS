@@ -33,6 +33,8 @@ $w.onReady(()=>{
       }
     }catch(error){
       const errors={
+        CREATOR_REFERENCE:"Update the broken section reference before publishing this policy.",
+        DOCUMENT_FONT_SIZE:"Choose a body font size between 9 and 16 pt.",
         CREATOR_APPROVAL_REQUIRED:"This policy requires review. Check the approval, publishing author and effective date in Version history.",
         CREATOR_REVIEW_STATE:"Check the current policy review and schedule before continuing.",
         CREATOR_REVIEWER:"The reviewer’s access or department changed. Recall this draft and request a new review.",

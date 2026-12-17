@@ -36,6 +36,8 @@ const errors={
   DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
   DOCUMENT_BRAND_ASSET_INVALID:"The approved brand asset is not suitable for secure PDF rendering. Check the asset in Media Control.",
   DOCUMENT_BRAND_ASSET_TOO_LARGE:"The selected brand asset is too large for a document.",
+  DOCUMENT_FONT_SIZE:"Choose a body font size between 9 and 16 pt.",
+  CREATOR_REFERENCE:"A section link no longer has a unique, visible target. Update it before publication.",
   DOCUMENT_LETTERHEAD_CONTACT_TOO_LONG:"Shorten the issuing office or contact information to fit the letterhead.",
   DOCUMENT_LETTERHEAD_FOOTER_TOO_LONG:"Shorten the footer text to fit the footer area.",
   DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG:"Shorten the recipient or routing information to fit the first page.",
@@ -123,7 +125,7 @@ function field(label,group="Details",width=6,type="string",audience="staff",requ
 const hierarchy=d=>["MANUAL","HANDBOOK","SOP"].includes(d.kind);
 const letterheaded=d=>hierarchy(d)||d.kind==="AGREEMENT";
 const brandChoices={travels:"SKANDI Travels",group:"SKANDI Group",altea:"ALTEA",riaintra:"RIA INTRA",eos:"EOS ALTEA",collection:"SKANDI Collection",club:"SKANDI Club",store:"The Store",voy:"VOY"};
-let manualLetterhead=false,richSections=false,actualPreview=false;
+let layoutTools=false,manualLetterhead=false,richSections=false,actualPreview=false;
 function sectionNumbers(sections){
   const n=[];
   return sections.map(s=>{
@@ -208,7 +210,7 @@ function button(action,label,extra="",style=""){
 // the outline and toolbar should scroll horizontally during editing.
 const shell=root.closest('#skandi-shell-root[data-skandi-key="policyControl"]');
 shell?.addEventListener("scroll",()=>{
-  if((!root.hidden||window.SkandiTranslations?.active)&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
+  if((!root.hidden||!app.hidden||window.SkandiTranslations?.active)&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
     shell.scrollLeft=0;
 },{passive:true});
 function scrollHome(){
@@ -320,6 +322,7 @@ function designPanel(){
   return `<h2>Page design</h2>${rows.some(r=>r.id!==row?.id)?button("reuse","Reuse a saved design"):""}<p>The navy band, page number and issuer footer appear on every PDF page.</p>
     ${control("Layout","style",d.style||(window.SkandiForm.applies(d)?"form":"sections"),
       {sections:"Numbered sections",form:"Form with grouped answer boxes",letter:"Letter with plain headings",...(d.booking||["CONFIRMATION","INVOICE"].includes(d.kind)?{}:{record:"Confidential record"})})}
+    ${layoutTools?`<label><span>Body font size</span><select data-prop="fontSize">${window.SkandiRich.fontSizes(h.fontSize)}</select></label>`:""}
     <div class="dc-pair">${letterheaded(d)?"":control("Brand / logo","brand",d.brand||"travels",brandChoices)}
     ${control("Issuer location and paper","region",h.region||"INT",{INT:"General · A4",US:"United States · Letter",SE:"Sweden · A4"})}</div>
     ${control("Registered issuer","issuer",h.issuer||"",null,"text",'maxlength="100"')}
@@ -357,6 +360,7 @@ function openTranslations(){
       select(saved);viewLanguage=code;step="languages";return saved;
     },
     apply:(design,code)=>{
+      design.sections.forEach((s,i)=>{if(s.anchor)d.sections[i].anchor=s.anchor;});
       d.translations=design.translations;
       if(!Object.keys(d.translations).length&&!row?.design?.translations)delete d.translations;
       viewLanguage=d.translations?.[code]?code:"";step="languages";
@@ -392,13 +396,13 @@ function languagesPanel(){
 }
 function syncVariants(){
   for(const t of Object.values(d.translations||{})){
-    t.sections=d.sections.map((s,i)=>({...t.sections[i],format:s.format,depth:s.depth}));
+    t.sections=d.sections.map((s,i)=>({...t.sections[i],anchor:s.anchor,format:s.format,depth:s.depth}));
     t.fields=Object.fromEntries(d.fields.map(f=>[f.key,t.fields[f.key]||{}]));
   }
 }
 function previewDesign(){
   const t=variant();
-  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections,...t.header,
+  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections.map((s,i)=>({...s,anchor:d.sections[i]?.anchor})),...t.header,
     fields:d.fields.map(f=>({...f,...t.fields[f.key],label:t.fields[f.key]?.label||"",group:t.fields[f.key]?.group||""}))}:d;
 }
 
@@ -429,7 +433,7 @@ function details(){
       ${!manualLetterhead?'<p class="dc-hint">Update the Wix backend before saving these settings.</p>':""}
       ${control("Brand / logo","brand",d.brand||"travels",brandChoices)}
       ${control("Issuing office / contact information","contact",d.contact||"",null,"textarea",'maxlength="300" rows="4"')}
-      ${control("Recipient / addressee","recipient",d.recipient||"",null,"textarea",'maxlength="240" rows="3"')}
+      ${control("Recipient / addressee (optional)","recipient",d.recipient||"",null,"textarea",'maxlength="240" rows="3"')}
       <div class="dc-pair">${control("Classification","classification",d.classification||"",null,"text",'maxlength="60"')}${control("Reference / case","reference",d.reference||"",null,"text",'maxlength="80"')}</div>
       ${hierarchy(d)?check("confidential","Mark as confidential",d.confidential):""}
       ${control("Footer layout","footerStyle",d.footerStyle||"standard",{standard:"Standard letterhead",group:"Group affiliation",minimal:"Minimal / page numbering"})}
@@ -479,6 +483,13 @@ function fields(){
 }
 function missingItems(){
   const todo=[];
+  const targets=new Set(d.sections.filter(s=>s.anchor&&!s.when).map(s=>s.anchor));
+  for(const [code,edition] of [[defaultLanguage(),d],...Object.entries(d.translations||{})]){
+    edition.sections.forEach((s,i)=>{
+      if(!edition.hold&&[...(s.bodyHtml||"").matchAll(/href="#(ref-[^"]*)"/g)].some(([,id])=>!targets.has(id)))
+        todo.push([edition===d?"sections":"languages","Repair the "+languages[code]+" link in section "+(i+1),i]);
+    });
+  }
   const h=d.issuerDetails||{};
   if((d.style==="record"&&!h.issuer)||(["SE","US"].includes(h.region)&&(!h.issuer||!h.office||
     (h.region==="US"?!h.contact:!/^\d{6}-?\d{4}$/.test(h.registration)))))todo.push(["design","Complete the legal issuer details"]);
@@ -613,9 +624,9 @@ function review(){
 }
 let customerCopy=false;
 function renderSheet(){
-  const d=previewDesign();
+  const d={brand:"travels",...previewDesign()};
   if(!window.SkandiForm.applies(d)){
-    if(d.brand)window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
+    window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:manual(d)?d.revision:row?.version,date:d.effectiveDate,mode:"Layout preview"});
     return;
   }
   window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
@@ -623,17 +634,16 @@ function renderSheet(){
     mode:customerCopy?"Member preview":"Layout preview"});
 }
 function sheet(){
-  const d=previewDesign();
+  const d={brand:"travels",...previewDesign()};
   if(window.SkandiForm.applies(d))return "";
-  const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
   const numbered=sectionNumbers(d.sections);
   const heading=s=>(s.format==="heading"||d.style==="letter"?"":s.number+". ")+(s.title||"Section heading");
   const links=numbered.map((s,i)=>s.format==="paragraph"?"":`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(heading(s))}</a>`).join("");
   const contents=hierarchy(d)&&d.toc&&links?`<nav class="dc-toc"><h3>Table of Contents</h3>${links}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
   const sections=numbered.map((s,i)=>{
-    const start=s.format==="break"&&i?'<hr><small>New page</small>':"";
-    const title=s.format==="paragraph"?"":`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(heading(s))}</h3>`;
-    return `<div class="dc-prose">${start}${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div></div>`;
+    const start=i?s.format==="break":!!contents;
+    const title=s.format==="paragraph"?"":`<h3 id="dc-heading-${i}" style="--heading:${Math.max((d.issuerDetails?.fontSize||10.5)+1,15-s.depth)}pt">${esc(heading(s))}</h3>`;
+    return `<div class="dc-prose${start?" dc-break":""}" data-reference="${esc(s.anchor||"")}">${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div></div>`;
   }).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
@@ -642,7 +652,7 @@ function sheet(){
       <span>${esc(f.source?({sv:"Hämtas från bokningen",no:"Hentes fra bestillingen",da:"Hentes fra bookingen",fi:"Varauksesta",en:"From booking"})[d.language||"en"]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
   }).join("");
   return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${d.brand?'<div id="dcLetterhead"></div>':""}
-    <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length&&!(letterheaded(d)&&d.brand)?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
+    <h2>${esc(d.title||kinds[d.kind])}</h2>
     ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
     </article>${d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
 }
@@ -952,7 +962,7 @@ function copyBlock(source,type,i){
   if(type==="fields"){
     item.key=field("").key;
     if(d.fields.some(f=>f.label===item.label))item.label=(item.label+" copy").slice(0,120);
-  }else {item.depth=0;delete item.reviewId;}
+  }else {item.depth=0;delete item.reviewId;delete item.anchor;}
   // Language copies follow the source block, never its position in the target.
   const base=source.language||"en";
   if(base!==defaultLanguage())return notice("Choose a document with the same original language.",true);
@@ -990,16 +1000,17 @@ function editor(){
     <div class="dc-work ${locked?"":"dc-studio"}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
       ${locked?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
     <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():(locked?"<strong>Preview</strong>":"<strong>Document canvas</strong>")}${!locked&&d.booking&&bindings&&actualPreview&&!d.signature?button("test","Test booking"):""}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}${locked?"":button("properties","Properties","","dc-jump")}</div>
-    <p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use the PDF for exact page breaks.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
+    ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
+  window.SkandiPages?.clear();
   const pageTop=root.querySelector(".dc-preview")?.scrollTop||0;
   const outlineLeft=root.querySelector(".dc-outline")?.scrollLeft||0;
   const outlineTop=root.querySelector(".dc-outline")?.scrollTop||0;
   const html=d?editor():landing();
   root.innerHTML=`<div id="dcNotice" role="status" aria-live="polite" hidden></div>${html}`;
   if(d){
-    renderSheet();inspector();rememberChange();
+    renderSheet();inspector();window.SkandiPages?.mount($("dcPage"),previewDesign());rememberChange();
     root.querySelector(".dc-preview").scrollTop=pageTop;
     const nav=root.querySelector(".dc-outline");
     if(nav){nav.scrollTop=outlineTop;nav.scrollLeft=outlineLeft;}
@@ -1008,7 +1019,9 @@ function draw(){
 function update(target=document.activeElement){
   rememberChange(target);
   $("dcName").textContent=d.title||"New "+kinds[d.kind].toLowerCase();
-  $("dcPage").innerHTML=sheet();renderSheet();inspector();
+  const oldScroll=$("dcPage").querySelector(".dc-viewport")?.scrollLeft;
+  $("dcPage").innerHTML=sheet();renderSheet();inspector();window.SkandiPages?.mount($("dcPage"),previewDesign());
+  if(oldScroll)$("dcPage").querySelector(".dc-viewport").scrollLeft=oldScroll;
   const nav=root.querySelector(".dc-outline");
   if(nav){
     const top=nav.scrollTop,left=nav.scrollLeft;nav.outerHTML=outline();
@@ -1044,6 +1057,7 @@ async function load(){
     inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
+    layoutTools=!!(result.layoutTools&&window.SkandiRich);
     translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
     sourceNames=bindings?result.bookingSources:baseSources;
@@ -1126,7 +1140,10 @@ root.addEventListener("input",e=>{
   if(key==="signature"&&value&&(d.fields.some(f=>f.source)||d.sections.some(s=>s.when))){
     el.checked=false;notice("Remove booking values and conditional sections before requesting a member signature. Only answers entered by the member can be signed.",true);return;
   }
-  if(key==="origin"){
+  if(key==="fontSize"){
+    if(value)record.fontSize=Number(value);
+    else delete record.fontSize;
+  }else if(key==="origin"){
     record.source=Object.hasOwn(sourceNames,value)?value:"";
     record.audience=value==="customer"?"customer":"staff";
     if(record.source){record.type="string";record.box="standard";}
@@ -1361,7 +1378,27 @@ root.addEventListener("click",e=>{
     });
   }
 });
-window.SKANDICreator={show,refreshLibrary(){
+function referenceContext(){
+  let context;
+  const translation=window.SkandiTranslations?.referenceSource;
+  const source=translation||d;
+  if((!root.hidden||translation)&&source&&source.kind!=="POLICY"){
+    const outline=sectionNumbers(source.sections);
+    context={staff:!source.booking,sections:outline.flatMap((s,i)=>{
+      if(s.when)return [];
+      return [{text:(s.format==="paragraph"?"Paragraph "+(i+1):s.number+" "+(s.title||"Section")),label:s.title,anchor:s.anchor,
+        assign(){
+          const anchor=source.sections[i].anchor??="ref-"+crypto.randomUUID();
+          const target=$("dcPage")?.querySelectorAll(".sf-prose,.dc-prose")[i];
+          if(target&&!translation)target.dataset.reference=anchor;
+          return anchor;
+        }}];
+    })};
+  }else context=shared.policyReferences?.();
+  if(!context)return null;
+  return {...context,list:()=>request("REFERENCES",{staff:context.staff})};
+}
+window.SKANDICreator={show,referenceContext,supportsLayout:()=>layoutTools,refreshLibrary(){
   if(!d&&$("dcRows")){
     $("dcRows").innerHTML=listRows();
     const count=catalog().filter(r=>r.issue).length;

@@ -1,3 +1,5 @@
+import { SITE_MAP } from "public/siteMap";
+import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { releaseDate, reviewNote, recordEvent, publicFlow, assignedTo, checkDecision, checkedProfile,
   reviewTransition, requireRelease, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
@@ -5,14 +7,14 @@ import { letterhead, translateDesign, bookingSources, validateCondition, resolve
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
 import { randomUUID } from "crypto";
-import { normalizeRichHtml, richPlainText } from "backend/SKANDI_CORE/documentRich";
-import { policyReviewCore, comparePolicyRevisionCore, policyCreatorAccessCore, policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
+import { checkSectionReferences, normalizeRichHtml, richPlainText } from "backend/SKANDI_CORE/documentRich";
+import { listPolicyDocumentsCore, policyReviewCore, comparePolicyRevisionCore, policyCreatorAccessCore, policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
 import { publishCreatorDefinitionCore } from "backend/SKANDI_CORE/documentControl";
 import { buildForm, activeMappings, editableDefinition } from "backend/SKANDI_CORE/documentForms";
 import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
 import { getDocuNetAdminBootstrapCore, createDocuNetUploadCore, finalizeDocuNetUploadCore,
-  getDocuNetRevisionHistoryCore, publishScheduledDocuNetCore, setDocuNetDocumentStatusCore } from "backend/SKANDI_CORE/docuNet";
+  getDocuNetRevisionHistoryCore, getDocuNetViewerBootstrapCore, publishScheduledDocuNetCore, setDocuNetDocumentStatusCore } from "backend/SKANDI_CORE/docuNet";
 
 const table="document_templates", source="SKANDI_CREATOR_V1";
 const publications=["MANUAL","HANDBOOK","SOP","BLANK"];
@@ -55,7 +57,7 @@ function editionSettings(d,sections,fields,strict){
       sections:t.sections.map((s,i)=>{
         const original=sections[i]||{},rich=s.bodyHtml===undefined?null:normalizeRichHtml(text(s.bodyHtml,200000));
         return {title:original.format==="paragraph"?"":text(s.title,200,strict),body:text(rich===null?s.body:richPlainText(rich),60000,strict),
-          ...(rich===null?{}:{bodyHtml:rich}),...blockFormat(original),...(original.when?{when:original.when}:{}),...(original.depth!==undefined?{depth:original.depth}:{})};
+          ...(rich===null?{}:{bodyHtml:rich}),...(original.anchor?{anchor:original.anchor}:{}),...blockFormat(original),...(original.when?{when:original.when}:{}),...(original.depth!==undefined?{depth:original.depth}:{})};
       })};
   }
   return {issuerDetails:head,style,language,translations};
@@ -80,14 +82,19 @@ function normalize(data,strict=false){
   const hierarchy=["MANUAL","HANDBOOK","SOP"].includes(kind);
   const branded=hierarchy||kind==="AGREEMENT"||d.brand!==undefined;
   let priorDepth=0;
+  const anchors=new Set();
   const cleanSections=sections.map((s,i)=>{
+    if(s.anchor!==undefined){
+      requireThat(typeof s.anchor==="string"&&/^ref-[a-zA-Z0-9_-]{1,80}$/.test(s.anchor)&&!anchors.has(s.anchor),"CREATOR_REFERENCE");
+      anchors.add(s.anchor);
+    }
     const depth=s.depth??0;
     requireThat(!hierarchy||(Number.isInteger(depth)&&depth>=0&&depth<=11&&depth<=(i?priorDepth+1:0)),"CREATOR_SECTION_DEPTH");
     priorDepth=depth;
     const rich=s.bodyHtml!==undefined?normalizeRichHtml(text(s.bodyHtml,200000)):null;
     const body=text(rich===null?s.body:richPlainText(rich),60000,strict);
     if(s.when)requireThat(booking&&!d.signature,"CREATOR_CONDITION");
-    return {title:text(s.title,200,strict&&s.format!=="paragraph"),...blockFormat(s),body,...(s.when?{when:validateCondition(s.when,strict)}:{}),...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
+    return {title:text(s.title,200,strict&&s.format!=="paragraph"),...blockFormat(s),body,...(s.anchor?{anchor:s.anchor}:{}),...(s.when?{when:validateCondition(s.when,strict)}:{}),...(rich===null?{}:{bodyHtml:rich}),...(hierarchy&&s.depth!==undefined?{depth}:{})};
   });
   const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
   requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
@@ -108,6 +115,10 @@ function normalize(data,strict=false){
   });
   requireThat(!manual || kind==="BLANK" || !fields.length);
   const editions=editionSettings(d,cleanSections,cleanFields,strict);
+  if(strict){
+    checkSectionReferences(cleanSections);
+    for(const t of Object.values(editions.translations))checkSectionReferences(t.sections);
+  }
   const signature=d.signature===true,approval=d.approval===true;
   if(strict){
     requireThat(manual&&kind!=="BLANK"?sections.length:fields.length,"CREATOR_EMPTY");
@@ -357,9 +368,30 @@ async function publishTemplate(row,d,scheduledActor){
   requireThat(r?.ok&&r.definition?.code===d.code&&r.definition.template_version&&r.definition.active===true,"CREATOR_UNCONFIRMED");
   return {destination:"Document Control",version:r.definition.template_version,code:d.code};
 }
+// Only stable reader routes. Never return signed files, instances or unpublished drafts.
+async function referenceOptions(includeStaff){
+  const {policies}=await listPolicyDocumentsCore();
+  const documents=policies.filter(p=>p.active&&p.status==="Published"&&p.slug&&
+    (p.scope==="external"||includeStaff&&p.scope==="internal")).map(p=>({
+    title:p.title,code:p.documentId,source:p.scope==="internal"?"Internal policy":"Public policy",
+    href:new URL(p.route,EMAIL_PLATFORM.siteUrl).href
+  }));
+  if(includeStaff){
+    let library;
+    try{library=await getDocuNetViewerBootstrapCore();}
+    catch{return {documents,libraryUnavailable:true};}
+    for(const item of library.documents){
+      const url=new URL(SITE_MAP.docunet,EMAIL_PLATFORM.siteUrl);
+      url.searchParams.set("documentId",item.id);
+      documents.push({title:item.title,code:item.code,source:"DocuNet",href:url.href});
+    }
+  }
+  return {documents};
+}
 export async function documentCreatorCore({action,input={}}={}){
   const {session,skId}=await policyCreatorSessionCore();
   const caps=destinationAccess(session);
+  if(action==="REFERENCES")return referenceOptions(input.staff===true);
   if(action==="POLICY_COMPARE")return comparePolicyRevisionCore(input);
   if(action==="POLICY_REVIEW")return policyReviewCore(input);
   if(action==="POLICY_PREVIEW")return {file:await previewPolicyPdfCore(input)};
@@ -398,7 +430,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }

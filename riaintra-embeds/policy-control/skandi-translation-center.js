@@ -473,6 +473,7 @@ window.addEventListener("beforeunload",e=>{
 });
 window.SkandiTranslations=Object.freeze({align,blockers,summary,snapshot,
   get active(){return !!session;},
+  get referenceSource(){return session?.d;},
   open(config){
     if(session)return;
     const d=copy(config.design),saved=copy(config.saved||d);

@@ -50,3 +50,12 @@ test("underlined PDF runs retain the measured width without PDFKit line wrapping
     assert.equal(run.options.wordCount,1);
   }
 });
+
+test("PDF links use language-specific section destinations and preserve absolute document URLs",()=>{
+  const doc=new PdfDouble();
+  const html='<p><a href="#ref-guide">Guiden</a> <a href="https://example.test/guide">DocuNet</a></p>';
+  rich.renderRichSection(doc,html,20,200,String,15,"sv");
+  assert.equal(doc.log.find(x=>x.s==="Guiden").options.goTo,"sv-ref-guide");
+  assert.equal(doc.log.find(x=>x.s==="DocuNet").options.link,"https://example.test/guide");
+  assert.equal(doc.size,15);
+});
