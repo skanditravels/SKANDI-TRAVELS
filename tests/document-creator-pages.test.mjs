@@ -103,20 +103,21 @@ async function workspace(t){
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;};
   w.eval(read("riaintra-embeds/policy-control/skandi-rich-sections.js"));
+  w.eval(read("riaintra-embeds/policy-control/skandi-translation-center.js"));
   w.eval(read("riaintra-embeds/policy-control/skandi-document-creator.js"));
   start();
   const policy={_id:"policy",title:"Uniform policy",documentId:"UC1",owner:"Uniform team",status:"Published",
     scope:"internal",updatedAt:"2025-01-01",reviewDate:"2025-03-01",sections:[]};
-  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},policies:[policy]});
+  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,policies:[policy]});
   const complete=async result=>{
     const requestId=events.at(-1).payload.requestId;
     reply("CREATOR_RESULT",{requestId,result:{ok:true,...result}});
     await tick();
   };
   await complete({rows:[{id:"one",kind:"MANUAL",status:"DRAFT",title:"Service manual",owner:"Crew",code:"TRAIN-2"}],
-    categories:["Operations"],caps:{manual:true,template:true},editions:true,manualLetterhead:true,formHeadings:true,
-    actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Total",
-      date:"Date",status:"Status",hotel:"Hotel name"}});
+    categories:["Operations"],caps:{manual:true,template:true},editions:true,translationCenter:true,manualLetterhead:true,formHeadings:true,
+    actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Booking total",
+      date:"Booking created",status:"Booking status",hotel:"Hotel name"}});
   const click=action=>q('[data-dc="'+action+'"]').click();
   const input=(sel,text)=>{
     const el=q(sel);el.focus();
@@ -245,4 +246,86 @@ test("dragging a chapter carries its subsections and translations, then undo res
   const {design}=events.at(-1).payload.input;
   assert.deepEqual(Array.from(design.sections,s=>s.title),["Last","First","Child"]);
   assert.deepEqual(Array.from(design.translations.sv.sections,s=>s.title),["SV Last","SV First","SV Child"]);
+});
+
+test("Translation Center preserves typed copy during fill, previews that language and keeps edits on stale save",async t=>{
+  const {q,click,input,events,complete}=await workspace(t);
+  q('[data-key="booking"]').click();
+  click("translations");
+  q('[data-tc="add"]').click();
+  input('[data-unit="0"]',"Min bokningsbekräftelse");
+  q('[data-tc="suggest"]').click();
+  assert.equal(q('[data-unit="0"]').value,"Min bokningsbekräftelse");
+  assert.equal(q('[data-unit="1"]').value,"Bokningsnummer");
+  q('[data-tc="preview"]').click();
+  const preview=events.at(-1).payload;
+  assert.equal(preview.action,"DRAFT_PDF");
+  assert.equal(preview.input.language,"sv");
+  assert.equal(preview.input.design.translations.sv.title,"Min bokningsbekräftelse");
+  await complete({ok:false,error:"CREATOR_EMPTY"});
+  q('[data-tc="approve"]').click();
+  const save=events.at(-1).payload;
+  assert.equal(save.action,"SAVE");
+  assert.equal(save.input.confirmed,true);
+  assert.deepEqual([...save.input.approveLanguages],["sv"]);
+  await complete({ok:false,error:"DOCUMENT_CHANGED_RELOAD"});
+  assert.match(q("#tcNotice").textContent,/Reopen/);
+  assert.equal(q('[data-unit="0"]').value,"Min bokningsbekräftelse");
+  q('[data-tc="cancel"]').click();
+  assert.equal(q("#translationCenter").hidden,true);
+  click("translations");
+  assert.ok(q('[data-tc="add"]'));
+});
+
+test("a policy approval is queued only for the exact reviewed text and sent with an explicit policy save",async t=>{
+  const {q,reply,policy,input,events}=await workspace(t);
+  q('[data-key="attention"]').click();q(".dc-record").click();
+  const detail={...policy,status:"Draft",effectiveDate:"2026-12-01",sections:[
+    {id:"A",title:"Purpose",bodyHtml:"",children:[]}
+  ]};
+  reply("POLICY_DETAIL",{ok:true,policy:detail,revisions:[]});
+  q("#policyTranslationCenter").click();
+  q('[data-tc="add"]').click();
+  input('[data-unit="0"]',"Uniformspolicy");
+  input('[data-unit="1"]',"Syfte");
+  q('[data-tc="approve"]').click();
+  q('[data-tc="apply"]').click();
+  assert.match(q("#policyLanguages").textContent,/Approve on save/);
+  assert.ok(!events.some(e=>e.type==="POLICY_SAVE_REQUEST"));
+  q("#editorSave").click();
+  const first=events.at(-1);
+  assert.equal(first.type,"POLICY_SAVE_REQUEST");
+  assert.deepEqual([...first.payload.approveLanguages],["sv"]);
+  assert.equal(first.payload.confirmTranslation,true);
+  assert.equal(first.payload.policy.editions.translations.sv.sections[0].title,"Syfte");
+  reply("POLICY_ERROR",{error:"POLICY_CHANGED_RELOAD"});
+  input("#content #title","Changed uniform policy");
+  q("#editorSave").click();
+  const retry=events.at(-1);
+  assert.notEqual(first,retry);
+  assert.equal(retry.type,"POLICY_SAVE_REQUEST");
+  assert.equal(retry.payload.approveLanguages,undefined);
+});
+
+test("translation memory takes matching published wording only and does not silently replace existing text",async t=>{
+  const {q,w}=await workspace(t);
+  const d={kind:"REPORT",title:"Follow up",fields:[],sections:[],language:"en",translations:{sv:{title:""}}};
+  const previous=structuredClone(d);
+  previous.translations.sv.title="Uppföljning";
+  let status="DRAFT";
+  w.SkandiTranslations.open({root:q("#creator"),design:d,sources:[{...previous,id:"old",status:"PUBLISHED"}],
+    load:async()=>({status,design:previous})});
+  const load=async()=>{
+    q("#tcMemory").value="old";
+    q("#tcMemory").dispatchEvent(new w.Event("change",{bubbles:true}));
+    await tick();
+  };
+  await load();
+  assert.match(q("#tcNotice").textContent,/published edition/);
+  assert.equal(q("[data-tc=suggest]"),null);
+  status="PUBLISHED";
+  await load();
+  assert.equal(q('[data-unit="0"]').value,"");
+  q("[data-tc=suggest]").click();
+  assert.equal(q('[data-unit="0"]').value,"Uppföljning");
 });
