@@ -2941,6 +2941,13 @@ const MARKET_LABELS={ALL:"All Markets",USNYC:"USNYC · New York",SESTO:"SESTO ·
 const AUDIENCE_LABELS={ALL:"All Teams",OPERATIONS:"Operations",DESTINATION_STAFF:"Destination Staff",CUSTOMER_CARE:"Customer Care",PARTNER_MANAGEMENT:"Partner Management"};
 let state={session:{},categories:[],documents:[],audit:[],storageFiles:[],existingStoragePath:"",editingDocId:"",editingCatId:"",previewUrl:"",selectedPdfFile:null,pendingUpload:null,uploadRequestId:"",uploadInFlight:false};
 const MAX_PDF_BYTES=50*1024*1024;
+const pdfErrors={
+  DOCUNET_STORAGE_EXPECTED_PDF:"DocuNet could not confirm the stored file is a PDF. Check the file type in the storage list.",
+  DOCUNET_VALID_PDF_REQUIRED:"DocuNet requires a nonempty PDF no larger than 50 MB.",
+  DOCUNET_STORAGE_CHANGED_REFRESH:"The stored file changed or its size differs from the upload. Refresh and review the PDF before trying again.",
+  DOCUNET_PDF_VALIDATION_FAILED:"DocuNet could not verify the file with Adobe PDF Services. Check the PDF and the service before retrying.",
+  DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED:"DocuNet could not verify the PDF page count. Check that the file opens and contains at least one page."
+};
 let bootstrapRequestId="",bootstrapRetryTimer=null,bootstrapDeadlineTimer=null,bootstrapAttempts=0;
 function stopBootstrap(){
   clearTimeout(bootstrapRetryTimer);clearTimeout(bootstrapDeadlineTimer);
@@ -3483,7 +3490,7 @@ window.addEventListener("message",e=>{
       $("storageSummary").textContent="Could not load private storage. Select Refresh to try again.";
     }
     if(["ADMIN_DOC_SAVE_WITH_UPLOAD","ADMIN_STORAGE_REGISTER"].includes(m.action))setUploadBusy(false);
-    status(m.message||"Admin action failed.","error");
+    status(Object.hasOwn(pdfErrors,m.message)?pdfErrors[m.message]:m.message||"Admin action failed.","error");
   }
 });
 bindPdfUpload();
