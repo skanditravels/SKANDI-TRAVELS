@@ -7,7 +7,7 @@ const text=x=>esc(x).replace(/\n/g,"<br>");
 const kinds={POLICY:"Policy",MANUAL:"Manual",HANDBOOK:"Handbook",SOP:"Operating procedure",BLANK:"Printable form",FORM:"Form",REPORT:"Incident report",AGREEMENT:"Agreement",CONFIRMATION:"Booking confirmation",INVOICE:"Booking invoice"};
 const manual=d=>["MANUAL","HANDBOOK","SOP","BLANK"].includes(d.kind);
 const hasFields=d=>!manual(d)||d.kind==="BLANK";
-const labels={DRAFT:"Draft","IN REVIEW":"In review",APPROVED:"Approved",ARCHIVED:"Archived",SUPERSEDED:"Superseded",DELETED:"Deleted",STAGED:"In DocuNet review",PUBLISHED:"Published",PROCESSING:"Check destination"};
+const labels={IN_REVIEW:"In review",SCHEDULED:"Scheduled",WITHDRAWN:"Withdrawn",EXPIRED:"Expired",DRAFT:"Draft","IN REVIEW":"In review",APPROVED:"Approved",ARCHIVED:"Archived",SUPERSEDED:"Superseded",DELETED:"Deleted",STAGED:"In DocuNet review",PUBLISHED:"Published",PROCESSING:"Check destination"};
 const baseSources={reference:"Booking reference",date:"Booking created",currency:"Currency",total:"Booking total",status:"Booking status"};
 let sourceNames=baseSources,bindings=false;
 const presets=[
@@ -45,6 +45,12 @@ const errors={
   DOCUMENT_ISSUER_INVALID:"Check the registered issuer and office. A US letter needs a contact and a Swedish letter needs an organisation number.",
   DOCUMENT_TRANSLATION_REVIEW:"Review changed translations in the Translation Center or hold them out of this release.",
   DOCUMENT_TRANSLATION_INCOMPLETE:"Finish the translated fields and sections in Languages.",
+  CREATOR_REVIEWER:"Choose a different, active staff reviewer with the right department and document permissions.",
+  CREATOR_SELF_APPROVAL:"A different staff member must approve this version.",
+  CREATOR_APPROVAL_REQUIRED:"Complete independent review for this version before publication.",
+  CREATOR_REVIEW_STATE:"This action is unavailable for the saved version. Reopen it to check its status.",
+  CREATOR_REVIEW_NOTE:"Enter a comment or reason before continuing.",
+  CREATOR_RELEASE_DATE:"Check the effective date, expiry and review dates. Scheduled publication must be on a future UTC date.",
   CREATOR_ACCESS:"Your account cannot author documents for this destination.",
   CREATOR_CODE:"Use a unique document code with letters, numbers, underscores or hyphens. Reserved codes require their matching starter.",
   CREATOR_EMPTY:"Add at least one complete section or form field.",
@@ -69,6 +75,7 @@ const errors={
   TIMEOUT:"No confirmation arrived. Check the saved record and destination before retrying."
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
+let releaseWorkflow=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
@@ -229,12 +236,23 @@ function catalog(){
   const today=new Date().toISOString().slice(0,10);
   const policies=(shared?.policyRows?.()||[]).map(p=>({
     id:p._id,kind:"POLICY",title:p.title,code:p.documentId,owner:p.owner,version:p.version,
-    status:String(p.status||"").toUpperCase(),updatedAt:p.updatedAt,
+    status:p.reviewState==="SCHEDULED"?"SCHEDULED":String(p.status||"").toUpperCase(),updatedAt:p.updatedAt,
+    assigned:p.reviewState==="IN_REVIEW"&&p.reviewer===reviewActor,
     destination:p.scope==="internal"?"Internal Policies":"Public Policies",
-    issue:p.status==="In Review"?"Policy awaiting review":p.status==="Published"&&p.reviewDate&&p.reviewDate.slice(0,10)<=today?"Review due · "+p.reviewDate.slice(0,10):""
+    issue:p.reviewState==="SCHEDULED"?"Release "+p.runAt:p.reviewState==="IN_REVIEW"?
+      (p.reviewer===reviewActor?"Assigned to you":"With "+p.reviewer)+(p.due?" · Due "+p.due:""):
+      p.reviewState==="CHANGES"?"Changes requested":p.reviewState==="APPROVED"?"Ready to release":
+      p.status==="In Review"?"Policy awaiting review":p.status==="Published"&&p.reviewDate&&p.reviewDate.slice(0,10)<=today?"Review due · "+p.reviewDate.slice(0,10):""
   }));
-  return [...rows.map(r=>({...r,destination:manual(r)?"DocuNet":"Document Control",
-    issue:r.status==="DRAFT"&&Object.values(r.translationStatus||{}).some(s=>["outdated","incomplete","review"].includes(s))?
+  const superseded=new Set(rows.filter(r=>r.parentId&&["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(r.status)).map(r=>r.parentId));
+  return [...[...inboxRows,...rows].map(r=>({...r,destination:manual(r)?"DocuNet":"Document Control",
+    status:superseded.has(r.id)?"SUPERSEDED":r.status==="PUBLISHED"&&r.expiresOn&&r.expiresOn<=today?"EXPIRED":r.status,
+    issue:superseded.has(r.id)?"":r.releaseFailed?"Check failed release":r.status==="IN_REVIEW"?(r.assigned?"Assigned to you":"With "+r.reviewer)+
+      (r.due?(r.due<today?" · Overdue ":" · Due ")+r.due:""):r.status==="SCHEDULED"?"Release "+r.releaseDate:
+      r.status==="APPROVED"?"Ready to release":r.reviewState==="CHANGES"?"Changes requested":
+      r.status==="PUBLISHED"&&r.expiresOn&&r.expiresOn<=new Date(Date.now()+7*86400000).toISOString().slice(0,10)?
+      (r.expiresOn<=today?"Expired ":"Expires ")+r.expiresOn:
+      r.status==="DRAFT"&&Object.values(r.translationStatus||{}).some(s=>["outdated","incomplete","review"].includes(s))?
       "Translation review needed":r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
     .sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
 }
@@ -243,9 +261,9 @@ function listRows(){
   const matches=catalog().filter(r=>{
     const parts=[r.title,r.code,r.owner,kinds[r.kind],r.destination,r.language,labels[r.status]||r.status].join(" ").toLowerCase();
     return (filters.type==="all"||r.kind===filters.type)&&words.every(s=>parts.includes(s))&&
-      (filters.status==="all"||filters.status===r.status||filters.status==="STAGED"&&r.status==="IN REVIEW"||filters.status==="attention"&&r.issue);
+      (filters.status==="all"||filters.status===r.status||filters.status==="STAGED"&&["IN REVIEW","IN_REVIEW"].includes(r.status)||filters.status==="assigned"&&r.assigned||filters.status==="ARCHIVED"&&["SUPERSEDED","WITHDRAWN","EXPIRED"].includes(r.status)||filters.status==="attention"&&r.issue);
   });
-  return matches.map(r=>`<button type="button" class="dc-row dc-record" data-dc="${r.kind==="POLICY"?"open-policy":"open"}" data-id="${esc(r.id)}">
+  return matches.map(r=>`<button type="button" class="dc-row dc-record" data-dc="${r.kind==="POLICY"?"open-policy":"open"}" data-id="${esc(r.id)}" data-assigned="${r.assigned?"yes":"no"}">
     <span><strong>${esc(r.title)}</strong><small>${esc([r.code||"No code yet",kinds[r.kind],r.version&&"v"+r.version].filter(Boolean).join(" · "))}</small></span>
     <span>${esc(r.owner||"Unassigned")}<small>${esc(r.destination)}</small></span>
     <span><span class="dc-pill ${esc(r.status)}">${esc(labels[r.status]||r.status)}</span>${r.issue?`<small class="dc-due">${esc(r.issue)}</small>`:""}</span>
@@ -255,10 +273,10 @@ function listRows(){
 function library(){
   const count=catalog().filter(r=>r.issue).length;
   return `<section class="dc-library"><div class="dc-between"><h2>Document library</h2>${button("refresh","Refresh")}</div>
-    <nav class="dc-filters" aria-label="Document status">${Object.entries({all:"All documents",attention:"Needs attention"+(count?" ("+count+")":""),DRAFT:"Drafts",STAGED:"In review",PUBLISHED:"Published",ARCHIVED:"Archived"}).map(([k,label])=>button("filter",label,`data-key="${k}" aria-pressed="${filters.status===k}"`)).join("")}</nav>
+    <nav class="dc-filters" aria-label="Document status">${Object.entries({all:"All documents",attention:"Needs attention"+(count?" ("+count+")":""),...(releaseWorkflow?{assigned:"Assigned to me"}:{}),DRAFT:"Drafts",STAGED:"In review",...(releaseWorkflow?{APPROVED:"Approved",SCHEDULED:"Scheduled"}:{}),PUBLISHED:"Published",ARCHIVED:"Archived"}).map(([k,label])=>button("filter",label,`data-key="${k}" aria-pressed="${filters.status===k}"`)).join("")}</nav>
     <div class="dc-search"><input type="search" id="dcSearch" placeholder="Search title, code, owner or destination" value="${esc(filters.query)}" aria-label="Search documents">
       <select id="dcKind" aria-label="Filter by type">${options({all:"All document types",...kinds},filters.type)}</select></div>
-    <p class="dc-muted">Your own documents and the authorized policy register. Select a title to open it.</p>
+    <p class="dc-muted">Your own documents, review assignments and the authorized policy register. Select a title to open it.</p>
     ${listWarning?`<p class="dc-hint">${esc(listWarning)}</p>`:""}
     <div id="dcRows" aria-live="polite">${listRows()}</div></section>`;
 }
@@ -329,7 +347,7 @@ function openTranslations(){
     error:message=>errors[message]||unknown,
     load:async id=>(await request("OPEN",{id})).row,
     preview:actualPreview?async(design,language)=>{
-      const stamp={id:row?.id,updatedAt:row?.updatedAt,language,customerCopy};
+      const stamp={id:row?.id,updatedAt:row?.updatedAt,assigned:row?.assigned===true,language,customerCopy};
       const {file}=await request(locked?"PDF":"DRAFT_PDF",locked?stamp:{...stamp,design});
       await window.SkandiRich.showPdf(file);
     }:null,
@@ -395,7 +413,9 @@ function details(){
     ${["services","markets","audiences"].map(k=>control(k[0].toUpperCase()+k.slice(1),k,d[k].join(", "))).join("")}
     ${check("requiresAcknowledgement","Require staff acknowledgement",d.requiresAcknowledgement)}`:
     `${d.kind==="FORM"?control("Who completes the form?","booking",String(d.booking),{false:"Staff only",true:"Booking member and staff"}):""}
-    ${check("approval","Require independent approval before issue",d.approval)}
+    ${releaseWorkflow?`<div class="dc-pair">${control("Effective date","effectiveDate",d.effectiveDate||"",null,"date")}${control("Expires on","expiresOn",d.expiresOn||"",null,"date")}</div>
+      <p class="dc-hint">New use stops at the start of the expiry date in UTC. Leave dates blank for immediate, open-ended use.</p>`:""}
+    ${check("approval","Require approval for each issued copy",d.approval)}
     ${d.code==="C01"?'<p class="dc-hint">If approval is required, a matching approved member copy must already exist at checkout. There is no automatic retry. For automatic delivery, turn off approval, use booking fields only and publish each customer language.</p>':""}
     ${d.kind==="FORM"&&d.booking?check("signature","Request the booking member’s signature",d.signature):""}`}
     ${window.SkandiForm.applies(d)&&!formHeadings?'<p class="dc-hint">This Wix backend cannot save new form headings or spacing. Existing versions remain available.</p>':""}
@@ -496,12 +516,86 @@ function missingItems(){
     todo.push(["fields","Add a booking reference from the saved cart"]);
   return todo;
 }
+function releasePanel(disabled){
+  if(!row)return "";
+  const {status,assigned,staged}=row,f=row.flow||{};
+  const action=(key,label,style="",attr="")=>button("workflow",label,`data-key="${key}" ${attr}`,style);
+  const note='<label><span>Comment or reason</span><textarea id="rvNote" maxlength="1000" rows="3" placeholder="Required when returning, withdrawing or archiving"></textarea></label>';
+  const when=new Date().toISOString().slice(0,10);
+  const later=d.effectiveDate&&d.effectiveDate>when;
+  const expired=d.expiresOn&&d.expiresOn<=when;
+  const locked=!["DRAFT","APPROVED","STAGED"].includes(status);
+  const ready=!locked&&(!f.required||f.state==="APPROVED");
+  const stage=manual(d)&&!staged;
+  const releaseButton=ready?button(stage?"stage":"publish",stage?"Send to DocuNet review":manual(d)?"Publish to DocuNet":"Publish template",
+    disabled||(!stage&&(later||expired)?"disabled":""),"dc-primary"):"";
+  const history=button("history","Version history",dirty?"disabled":"");
+  const dates=[d.effectiveDate&&"Effective "+d.effectiveDate,d.expiresOn&&"Expires "+d.expiresOn].filter(Boolean).join(" · ");
+  const info=f.reviewer?`<p>${esc(f.author)} → <b>${esc(f.reviewer)}</b> · ${esc(f.departmentName)}${f.due&&status==="IN_REVIEW"?" · Due "+esc(f.due):""}</p>`:"";
+  const log=f.events?.length?`<details ${["IN_REVIEW","CHANGES"].includes(f.state)?"open":""}><summary>Activity and comments</summary>${window.SkandiRelease.timeline(f.events)}</details>`:"";
+  let controls="";
+  if(status==="IN_REVIEW"){
+    controls=note+`<div class="dc-actions">${action("COMMENT","Add comment")}
+      ${assigned?action("RETURN","Request changes")+action("APPROVE","Approve version","dc-primary"):action("RECALL","Recall for editing")}</div>`;
+  }else if(status==="SCHEDULED"){
+    controls=`<p>Scheduled for ${esc(f.runAt)} UTC. The hourly job checks the current permissions and saved version before release.</p>${action("UNSCHEDULE","Cancel schedule")}`;
+  }else if(status==="DRAFT"){
+    controls=`<details ${f.required?"open":""}><summary>${f.required?"Independent review required":"Request independent review"}</summary>
+      <p>Send this saved version to one authorized reviewer. You can recall it for edits. Every later revision will need approval.</p>
+      <label><span>Reviewer staff ID</span><input id="rvReviewer" maxlength="6" autocapitalize="characters" placeholder="AB1234" value="${esc(f.reviewer)}"></label>
+      <label><span>Review due date (optional)</span><input type="date" id="rvDue" min="${when}"></label>${note}
+      ${action("SUBMIT","Send for review","dc-primary",disabled)}</details>
+      <details><summary>Archive draft</summary><label><span>Reason</span><textarea id="rvArchive" maxlength="1000" rows="2"></textarea></label>
+        ${action("ARCHIVE","Archive draft","rv-danger",dirty?"disabled":"")}</details>`;
+  }else if(status==="PUBLISHED"||status==="WITHDRAWN"){
+    controls=`<div class="dc-actions">${status!=="WITHDRAWN"||!manual(d)?button("revise","New revision","","dc-primary"):""}</div>
+      ${status==="PUBLISHED"?`<details><summary>Withdraw version</summary>
+      <p>${manual(d)?"Archive the current DocuNet revision.":"Stop new use of this version. Existing issued copies stay available."}</p>${note}
+      ${action("WITHDRAW","Withdraw version","rv-danger")}</details>`:""}`;
+  }else if(f.state==="APPROVED"){
+    controls=`${staged?"":action("RECALL","Reopen for editing")}
+      ${!stage?`<details ${later?"open":""}><summary>Schedule publication</summary>
+        <label><span>Publication date (UTC)</span><input type="date" id="rvRun" value="${later?esc(d.effectiveDate):""}"></label>
+        <p>Release at the first successful hourly check on or after this date.</p>${action("SCHEDULE","Schedule publication")}</details>`:""}`;
+  }
+  return `<section class="rv-panel"><h3>${assigned?"Assigned to you":f.state==="CHANGES"?"Changes requested":labels[status]||"Release"}</h3>
+    ${info}${dates?`<p>${esc(dates)} · UTC</p>`:""}
+    ${!manual(d)?`<p>Approval for individual copies · <b>${d.approval?"Required":"Not required"}</b></p>`:""}
+    ${expired?"<p>This version has expired. Create a revision to resume use.</p>":later&&!stage?"<p>Publication is unavailable before the effective date. An independently approved version can be scheduled.</p>":""}
+    <div class="dc-actions">${history}${releaseButton}</div>${controls}${log}</section>`;
+}
+function reviewAction(key){
+  const comment=$(key==="ARCHIVE"?"rvArchive":"rvNote")?.value.trim()||"";
+  const input={id:row.id,updatedAt:row.updatedAt,assigned:row.assigned===true,confirmed:true,comment,
+    reviewer:$("rvReviewer")?.value,due:$("rvDue")?.value,runAt:$("rvRun")?.value};
+  if(["RETURN","ARCHIVE","WITHDRAW","COMMENT"].includes(key)&&!comment)return notice(errors.CREATOR_REVIEW_NOTE,true);
+  const confirmation={SUBMIT:"Lock this version and send it for independent review?",APPROVE:"Approve this exact version? The author must publish it separately.",
+    RECALL:"Return this version to editing and clear any approval?",RETURN:"Send this version back for changes?",
+    SCHEDULE:"Authorize automatic publication on the selected UTC date?",WITHDRAW:"Withdraw this version from its destination?",
+    UNSCHEDULE:"Cancel the scheduled publication?",ARCHIVE:"Archive this private draft?"};
+  if(confirmation[key]&&!window.confirm(confirmation[key]))return;
+  return run("Checking the saved version…",async()=>{
+    const result=await request(key,input);
+    if(result.decided){
+      inboxRows=inboxRows.filter(item=>item.id!==input.id);leave();draw();scrollHome();
+      return key==="APPROVE"?"Version approved. Publication is a separate action.":"Changes requested.";
+    }
+    if(!result.row?.updatedAt)throw Error("CREATOR_UNCONFIRMED");
+    select(result.row);navigate("review");
+    return ({SUBMIT:"Sent for review.",COMMENT:"Comment added.",RECALL:"Ready for editing.",SCHEDULE:"Publication scheduled.",
+      UNSCHEDULE:"Schedule cancelled.",WITHDRAW:"Version withdrawn.",ARCHIVE:"Draft archived."})[key];
+  });
+}
+
 function review(){
   const state=row?.status,receipt=row?.receipt;
   const staged=state==="STAGED",done=state==="PUBLISHED";
   const todo=!state||state==="DRAFT"?missingItems():[];
-  const disabled=dirty||todo.length?"disabled":"";
-  const msg=done?`Published to ${esc(receipt.destination)} · version ${esc(receipt.version)}`:staged?"The PDF is registered in DocuNet Administration as a draft. Verify the audience and effective date before publication.":
+  const disabled=dirty||!row||todo.length?"disabled":"";
+  const msg=state==="SUPERSEDED"?"A newer revision has replaced this version.":row?.assigned?"Check this saved version and its changes. Approval returns it to the author for publication.":
+    state==="IN_REVIEW"?"Editing is locked while the reviewer checks this version.":
+    state==="WITHDRAWN"?"This version was withdrawn.":state==="ARCHIVED"?"This draft has been archived.":
+    done?`Published to ${esc(receipt.destination)} · version ${esc(receipt.version)}`:staged?"The PDF is registered in DocuNet Administration as a draft. Verify the audience and effective date before publication.":
     manual(d)?"Send the saved PDF for DocuNet validation. It stays private until you publish the registered revision.":
     "Publishing makes this template available for new instances in Document Control. Existing documents keep their original version.";
   return `<h2>${done?"Publication record":"Review & publish"}</h2><p class="dc-hint">${esc(route())}</p><p>${msg}</p>
@@ -512,9 +606,10 @@ function review(){
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label,index])=>button("tab",label,`data-step="${tab}" data-pos="${index??0}"`)).join("")}</div>`:""}
     ${Object.values(d.translations||{}).some(t=>t.hold)?"<p>Held languages stay in the private design and are excluded from this release.</p>":""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
+    ${releaseWorkflow?releasePanel(disabled):""}
     <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
-    ${row&&!dirty?button("duplicate","Use as template"):""}
-    ${done?button("revise","New revision","","dc-primary"):state==="PROCESSING"?"Check the destination before retrying.":button(manual(d)&&!staged?"stage":"publish",manual(d)?staged?"Publish to DocuNet":"Send to DocuNet review":"Publish template",disabled,"dc-primary")}</div>`;
+    ${row&&!dirty&&!row.assigned?button("duplicate","Use as template"):""}
+    ${releaseWorkflow?"":done?button("revise","New revision","","dc-primary"):state==="PROCESSING"?"Check the destination before retrying.":button(manual(d)&&!staged?"stage":"publish",manual(d)?staged?"Publish to DocuNet":"Send to DocuNet review":"Publish template",disabled,"dc-primary")}</div>`;
 }
 let customerCopy=false;
 function renderSheet(){
@@ -888,6 +983,7 @@ function editor(){
   if(locked)step="review";
   return `<div class="dc-head"><div><small>${esc(kinds[d.kind].toUpperCase())} &nbsp; / &nbsp; <span id="dcState">${dirty?"Unsaved changes":esc(labels[row?.status])}</span></small>
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
+    ${releaseWorkflow&&row&&step!=="review"?button("history","Version history"):""}
     ${translationCenter?button("translations","Translation Center"):""}
     ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
     <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
@@ -934,7 +1030,8 @@ function select(saved){
   if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
     Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
   }
-  rows=[saved,...rows.filter(x=>x.id!==saved.id)];
+  if(saved.assigned)inboxRows=[saved,...inboxRows.filter(x=>x.id!==saved.id)];
+  else rows=[saved,...rows.filter(x=>x.id!==saved.id)];
 }
 async function load(){
   state="checking";listWarning="";
@@ -943,6 +1040,9 @@ async function load(){
     const result=await request("LIST");
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
+    releaseWorkflow=!!(result.releaseWorkflow&&window.SkandiRelease);
+    inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
+    if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
     translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
@@ -1064,6 +1164,16 @@ root.addEventListener("click",e=>{
     notice("A private draft save is in progress. Try again in a moment.");return;
   }
 
+  if(action==="history"&&row&&releaseWorkflow){
+    if(dirty)return notice("Save this draft before comparing versions.",true);
+    const identity={id:row.id,updatedAt:row.updatedAt,assigned:row.assigned===true};
+    const fetchVersion=versionId=>request("HISTORY",{...identity,versionId});
+    return run("Loading version history…",async()=>{
+      const result=await fetchVersion();
+      window.SkandiRelease.creatorHistory(row,result,fetchVersion);
+    });
+  }
+  if(action==="workflow"&&row&&releaseWorkflow&&!dirty)return reviewAction(key);
   if(action==="translations")return openTranslations();
   if(action==="undo"||action==="redo")return travelHistory(action==="undo");
   if(action==="properties"){
@@ -1218,8 +1328,12 @@ root.addEventListener("click",e=>{
       (d.completedBy||d.instructions||d.returnTo||d.confidential||d.fields.some(f=>f.box&&f.box!=="standard"))){
     return notice("This Wix backend cannot preserve the new form layout. Update the Document Creator runtime and reload before saving this layout.",true);
   }
-  const stamp={language:d?(viewLanguage||defaultLanguage()):"",id:row?.id,updatedAt:row?.updatedAt};
-  if(action==="open")return run("Opening…",async()=>{select((await request("OPEN",{id})).row);navigate("details");});
+  const stamp={assigned:row?.assigned===true,language:d?(viewLanguage||defaultLanguage()):"",id:row?.id,updatedAt:row?.updatedAt};
+  if(action==="open")return run("Opening…",async()=>{
+    const saved=(await request("OPEN",{id,assigned:btn.dataset.assigned==="yes"})).row;
+    if(rows.some(r=>r.parentId===saved.id&&["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(r.status)))saved.status="SUPERSEDED";
+    select(saved);navigate("details");
+  });
   if(action==="save")return run("Saving private draft…",async()=>{
     select((await request("SAVE",{...stamp,design:d})).row);draw();return "Draft saved. Nothing has been published.";
   });
@@ -1253,6 +1367,10 @@ window.SKANDICreator={show,refreshLibrary(){
     const count=catalog().filter(r=>r.issue).length;
     root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
   }
+},async comparePolicy(policyId,updatedAt,revisionId){return request("POLICY_COMPARE",{policyId,updatedAt,revisionId});},
+async reviewPolicy(input){
+  try{return await request("POLICY_REVIEW",input);}
+  catch(error){throw Error(errors[error.message]||unknown);}
 },async previewPolicy(policy,language){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy,language})).file;},supportsRich:()=>richSections,connection(reason){
   if(started)return;
   root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>

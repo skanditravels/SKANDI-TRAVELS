@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Approval and version history
+
+Open **RIAINTRA Home → Connected systems → Document Creator** at `/riaintra/home/policy-control`. This supersedes the old path in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv`. The route, `#policyControlEmbed`, receiver, master page and SiteMember bridge stay in place. The active source adds `skandi-release-review.js` and `skandi-release-review.css` before the existing editor scripts.
+
+The Review tab now distinguishes approval of a version from the signature and approval requirements on individual copies. Independent review is optional until requested. After submission the author cannot release a returned draft or remove the requirement from a later revision. Use **Assigned to me** to find a review, **Version history** to compare saved content and **Review and history** for a policy. Only the author can schedule an approved version. Scheduled checks run in Wix after a separate Wix deployment. See `docs/releases/document-creator.md` for permissions, scope, dates and test steps.
+
 ## INFO / LOG · 2026-12-16 · Translation Center
 
 The Translation Center replaces the inline edition forms when the backend advertises support. Open a design and choose **Translation Center** or **Languages**. For a policy, open its language and letterhead panel. The original and translations share the same document, structure and version. Authors can compare text, review individual changes and preview a selected edition. English, Swedish, Norwegian, Danish and Finnish can each be the original.

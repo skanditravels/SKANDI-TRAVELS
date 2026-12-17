@@ -33,6 +33,9 @@ $w.onReady(()=>{
       }
     }catch(error){
       const errors={
+        CREATOR_APPROVAL_REQUIRED:"This policy requires review. Check the approval, publishing author and effective date in Version history.",
+        CREATOR_REVIEW_STATE:"Check the current policy review and schedule before continuing.",
+        CREATOR_REVIEWER:"The reviewer’s access or department changed. Recall this draft and request a new review.",
         DOCUMENT_TRANSLATION_INCOMPLETE:"Complete all translation fields in the Translation Center before approval or publication.",
         DOCUMENT_TRANSLATION_REVIEW:"Open the Translation Center and approve the changed language editions before publishing.",
         POLICY_TRANSLATION_INCOMPLETE:"Refresh the translated sections in the Translation Center to match the policy outline.",

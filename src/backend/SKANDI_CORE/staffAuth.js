@@ -390,6 +390,16 @@ export async function requireStaffPortalSessionCore() {
   if (!session.authorized) throw new SkandiError(session.reason || "STAFF_ACCESS_DENIED");
   return session;
 }
+// Backend-only lookup for a named reviewer or a previously scheduled release.
+// Resolve the current assignment and grants without logging in or linking a member.
+export async function documentStaffProfileCore(skId) {
+  const agent=await findAgentBySkId(skId);
+  assertIdentity(agent);
+  const session=authorized(agent,await resolveAuthorization(agent,true));
+  if(session.profile.skId!==skId)throw new SkandiError("STAFF_ACCESS_DENIED");
+  return session;
+}
+
 export async function getPortalAppsCore() {
   const session = await requireStaffPortalSessionCore();
   return { ok:true, profile:session.profile, apps:session.apps, allowedApps:session.allowedApps, permissionKeys:session.permissionKeys, permissionGroups:session.permissionGroups, accessRole:session.accessRole, permissionPreset:session.permissionPreset, canManage:session.canManage };

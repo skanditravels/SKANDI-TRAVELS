@@ -563,7 +563,15 @@ export async function getDocuNetRevisionHistoryCore({ documentId } = {}) {
 }
 
 export async function setDocuNetDocumentStatusCore(input = {}) {
-  const a = actor(await access(true));
+  return applyDocumentStatus(input,actor(await access(true)));
+}
+// Backend job only. Keep the web method above bound to the current session.
+export async function publishScheduledDocuNetCore(receipt,session) {
+  if(!session?.authorized||!arr(session.apps).some(app=>app?.id==="docunet-admin"))
+    throw Error("DOCUNET_ADMIN_ACCESS_REQUIRED");
+  return applyDocumentStatus({...receipt,publishStatus:"PUBLISHED"},actor(session));
+}
+async function applyDocumentStatus(input,a) {
   const status = clean(input.publishStatus, 20).toUpperCase();
   if (!["DRAFT", "PUBLISHED", "ARCHIVED"].includes(status)) throw new Error("DOCUNET_STATUS_INVALID");
   const doc = await findDocument(input.documentId);

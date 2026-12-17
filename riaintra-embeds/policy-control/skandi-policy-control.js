@@ -31,10 +31,27 @@ const fmtDate=v=>{if(!v)return'—';const d=new Date(v);return Number.isNaN(d.ge
 const flatten=(items,depth=0,path=[],out=[])=>{(items||[]).forEach((s,i)=>{const nums=[...path,i+1];out.push({s,number:nums.join('.'),depth});flatten(s.children,depth+1,nums,out)});return out};
 const searchNode=(id,items=current?.sections||[])=>{for(let i=0;i<items.length;i++){if(items[i].id===id)return{node:items[i],items,index:i};const child=searchNode(id,items[i].children||[]);if(child)return child}return null};
 const reviewDateSummary=()=>`${Number(reviewSummary.overdue||0)} overdue · ${Number(reviewSummary.dueSoon||0)} due within 31 days`;
-function updateButtons(){const has=!!current;for(const id of ['saveBtn','publishBtn','archiveBtn','deleteBtn','pdfBtn'])$(id).disabled=busy||!has; $('downloadBtn').classList.toggle('hidden',!has||dirty||!safeUrl(current?.pdfUrl));$('downloadBtn').href=has?safeUrl(current?.pdfUrl)||'#':'#';$('exportHtmlBtn').disabled=!has;}
+function updateButtons(){const has=!!current;for(const id of ['saveBtn','publishBtn','archiveBtn','deleteBtn','pdfBtn'])$(id).disabled=busy||!has; if(policyFrozen()){
+  $("saveBtn").disabled=true;$("publishBtn").disabled=busy||current.releaseFlow.state!=="APPROVED"||profile.skId!==current.reviewAuthor;
+  if(current.releaseFlow.state==="SCHEDULED")$("deleteBtn").disabled=$("archiveBtn").disabled=true;
+ }else if(current?.releaseFlow?.required)$("publishBtn").disabled=true;
+ $('downloadBtn').classList.toggle('hidden',!has||dirty||!safeUrl(current?.pdfUrl));$('downloadBtn').href=has?safeUrl(current?.pdfUrl)||'#':'#';$('exportHtmlBtn').disabled=!has;}
 function navigation(){const s=NAV.map(([id,title])=>`<button class="nav ${view===id?'active':''}" type="button" data-view="${id}">${esc(title)}</button>`).join('');$('desktopNav').innerHTML=s;$('mobileNav').innerHTML=s}
 function shell(){navigation();const titles={documents:'Policy documents',editor:'Document editor',preview:'Website preview',import:'Smart document import',history:'Policy history'};$('pageTitle').textContent=titles[view];$('pageSubtitle').textContent=({documents:'Search and manage the official policy register.',editor:'Edit metadata, formatting, sections and controlled links.',preview:'Preview the structured web policy before publication.',import:'Extract and review source evidence before applying any values.',history:'View authoritative revision and approval history.'})[view];$('counter').textContent=view==='documents'?`${policies.length} policies`:current?`${current.documentId||'Unsaved policy'} · ${current.status||'Draft'}`:'';updateButtons()}
-function render(){shell();const renderers={documents:renderDocuments,editor:renderEditor,preview:renderPreview,import:renderImport,history:renderHistory};renderers[view]();}
+function render(){shell();const renderers={documents:renderDocuments,editor:renderEditor,preview:renderPreview,import:renderImport,history:renderHistory};renderers[view]();
+  if(view==="history")policyReviewPanel();
+  if(view==="editor"&&reviewEnabled&&current?._id){
+    const frozen=policyFrozen();
+    if(frozen){
+      for(const el of $("content").querySelectorAll("input,select,textarea,button"))el.disabled=true;
+      for(const el of $("content").querySelectorAll("[contenteditable]"))el.contentEditable="false";
+    }
+    const bar=document.createElement("div");
+    bar.className="card card-head";bar.innerHTML='<span></span><button type="button" class="button" data-view="history">Review and history</button>';
+    bar.firstChild.textContent=frozen?"Locked policy · "+current.status:"Compare saved versions or request independent review.";
+    $("content").prepend(bar);
+  }
+}
 function renderDocuments(){const rows=filteredPolicies();$('content').innerHTML=`<div class="summary-cards"><div><strong>${policies.length}</strong><small>Controlled policies</small></div><div><strong>${Number(reviewSummary.overdue||0)}</strong><small>Overdue reviews</small></div><div><strong>${Number(reviewSummary.dueSoon||0)}</strong><small>Reviews due within 31 days</small></div></div><div class="card"><div class="card-head"><h2>Document register</h2><button id="refreshBtn" class="button">Refresh</button></div><div class="filters"><input class="input" id="search" value="${esc(filterState.search)}" placeholder="Search title, ID, description"><select class="select" id="scopeFilter"><option value="all">All scopes</option><option value="external">External</option><option value="internal">Internal</option></select><select class="select" id="statusFilter"><option value="all">All statuses</option>${STATES.map(s=>`<option>${esc(s)}</option>`).join('')}</select></div><div class="table-scroll"><table><thead><tr><th>Document</th><th>Status</th><th>Scope / brand</th><th>Effective</th><th>Review</th></tr></thead><tbody>${rows.map(p=>`<tr data-id="${esc(p._id)}"><td><strong>${esc(p.title||'Untitled')}</strong><div class="small muted">${esc(p.documentId||'No ID')} · v${esc(p.version||'1.0')}</div><div class="small muted">${esc(p.approvedBySkId||'')} · PDF: ${esc(p.pdfStatus||'pending')}</div></td><td class="tag">${esc(p.status||'Draft')}</td><td>${esc(p.scope||'')}<div class="small muted">${esc(p.brand||'')}</div></td><td>${esc(fmtDate(p.effectiveDate))}</td><td>${esc(fmtDate(p.reviewDate))}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No documents match the register filters.</td></tr>'}</tbody></table></div></div>`;
 $('scopeFilter').value=filterState.scope;$('statusFilter').value=filterState.status;$('refreshBtn').onclick=()=>requestList();const filter=()=>{filterState={search:$('search').value,scope:$('scopeFilter').value,status:$('statusFilter').value};requestList()};for(const id of ['search','scopeFilter','statusFilter'])$(id).addEventListener(id==='search'?'input':'change',debounce(filter,220));$('content').querySelectorAll('tr[data-id]').forEach(row=>row.onclick=()=>openPolicy(row.dataset.id));}
 function filteredPolicies(){return policies}
@@ -47,7 +64,7 @@ function richToolbar(id){return `<div class="rich-toolbar" data-editor="${esc(id
 function richArea(id,html,placeholder){return `${richToolbar(id)}<div class="rich" data-rich-id="${esc(id)}" data-placeholder="${esc(placeholder)}" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true">${sanitize(html)}</div>`}
 function sectionHTML(s,index=1,depth=0){return `<div class="section" data-section-id="${esc(s.id)}"><div class="section-head"><span class="small muted">${index}.</span><input class="input section-title" aria-label="Section title" data-title-id="${esc(s.id)}" value="${esc(s.title||'')}" placeholder="Section heading"><div class="section-actions"><button class="micro" data-op="child" data-id="${esc(s.id)}" title="Add subsection">+ Sub</button><button class="micro" data-op="up" data-id="${esc(s.id)}" title="Move up">↑</button><button class="micro" data-op="down" data-id="${esc(s.id)}" title="Move down">↓</button><button class="micro" data-op="remove" data-id="${esc(s.id)}">Delete</button></div></div><div class="section-body">${richArea(s.id,s.bodyHtml||'','Write policy text, tables and lists…')}${depth<3?(s.children||[]).map((x,i)=>sectionHTML(x,`${index}.${i+1}`,depth+1)).join(''):''}</div></div>`}
 
-let policyEditionsEnabled=false,centerEnabled=false;
+let policyEditionsEnabled=false,centerEnabled=false,reviewEnabled=false;
 let policyBaseline=null,approvalQueue={};
 function policySource(p){
   return {kind:"POLICY",title:p.title,documentId:p.documentId,sections:p.sections||[],
@@ -170,10 +187,64 @@ function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content
  catch(error){const messages={DOCUMENT_RICH_IMAGE_REIMPORT:'Import external images from a local file before rendering.',DOCUMENT_RICH_TABLE_COMPLEX:'Simplify merged or nested tables before rendering.',DOCUMENT_RICH_CONTENT_TOO_LARGE:'Reduce the size of the document and its images.',DOCUMENT_PDF_CONTENT_INVALID:'Enter a title and complete the policy content.'};status(messages[error.message]||error.message||'Preview could not be generated.','error');}
  finally{button.disabled=false;}
 };}
+function policyFrozen(){
+  return !!current?.releaseFlow?.required&&!["CHANGES","ARCHIVED"].includes(current.releaseFlow.state);
+}
+function policyReviewPanel(){
+  if(!reviewEnabled||!current?._id)return;
+  const p=current,f=p.releaseFlow||{},author=p.reviewAuthor===profile.skId;
+  const assigned=f.reviewer===profile.skId&&f.author!==profile.skId;
+  const action=(key,label)=>`<button class="button" data-policy-review="${key}" type="button">${label}</button>`;
+  const comment='<label>Comment or reason<textarea id="prComment" class="input" rows="3" maxlength="1000"></textarea></label>';
+  let controls="";
+  if(dirty)controls="<p>Save changes before opening a comparison or requesting a review.</p>";
+  else if(!p.active&&p.status==="Draft"&&author){
+    controls=`<p>Send this saved policy to another authorized reviewer. A reviewed release stays locked while published. Archive it before starting a new draft.</p>
+      <div class="pr-pair"><label>Reviewer staff ID<input type="text" maxlength="6" placeholder="AB1234" class="input" id="prReviewer" value="${esc(f.reviewer)}"></label>
+      <label>Review due date<input type="date" class="input" id="prDue"></label></div>${comment}${action("SUBMIT","Send for review")}`;
+  }else if(f.state==="IN_REVIEW"&&(assigned||author)){
+    controls=comment+action("COMMENT","Add comment")+(assigned?action("RETURN","Request changes")+action("APPROVE","Approve policy"):action("RECALL","Recall for editing"));
+  }else if(f.state==="APPROVED"&&author){
+    controls=`<p>Publish from the toolbar on or after the effective date, or schedule a future release.</p>
+      <label>Publication date (UTC)<input type="date" class="input" id="prRun" value="${esc(p.effectiveDate)}"></label>
+      ${action("SCHEDULE","Schedule publication")}${action("RECALL","Reopen for editing")}`;
+  }else if(f.state==="SCHEDULED"){
+    controls=`<p>Scheduled for ${esc(f.runAt)} UTC. The job checks the current grants and revision before release.</p>${author?action("UNSCHEDULE","Cancel schedule"):""}`;
+  }else if(f.state==="PUBLISHED")controls="<p>This controlled release is locked. Archiving removes reader access before you start a new draft.</p>";
+  else if(p.status==="Draft"&&!author)controls="<p>The person who saved the draft can submit it for review.</p>";
+  const card=document.createElement("section");
+  card.className="card pr-panel";
+  card.innerHTML=`<div class="card-head"><h2>Policy review</h2>
+    ${revisions.length&&!dirty?'<button class="button" id="prCompare">Compare versions</button>':""}</div>
+    <div class="card-body">${f.reviewer?`<p>${esc(f.author)} → ${esc(f.reviewer)} · ${esc(f.departmentName)}${f.state==="IN_REVIEW"&&f.due?" · Due "+esc(f.due):""}</p>`:""}
+      ${controls}${f.events?.length?window.SkandiRelease.timeline(f.events):""}</div>`;
+  $("content").prepend(card);
+  if($("prCompare"))$("prCompare").onclick=()=>window.SkandiRelease.policyHistory(p,revisions,
+    revisionId=>window.SKANDICreator.comparePolicy(p._id,p.updatedAt,revisionId));
+  for(const button of card.querySelectorAll("[data-policy-review]"))button.onclick=async()=>{
+    if(busy||dirty||current!==p)return;
+    const decision=button.dataset.policyReview;
+    const input={policyId:p._id,updatedAt:p.updatedAt,decision,confirmed:true,reviewer:$("prReviewer")?.value,
+      runAt:$("prRun")?.value,due:$("prDue")?.value,comment:$("prComment")?.value.trim()};
+    if(["COMMENT","RETURN"].includes(decision)&&!input.comment)return status("Enter a comment before continuing.","error");
+    if(decision!=="COMMENT"&&!window.confirm(button.textContent+" for “"+p.title+"”?"))return;
+    busy=true;card.inert=true;updateButtons();
+    try{
+      const result=await window.SKANDICreator.reviewPolicy(input);
+      if(current!==p)return;
+      if(result.policy?._id!==p._id)throw Error("The review could not be confirmed. Reopen the policy.");
+      current=result.policy;capturePolicy(current);setDirty(false);
+      status("Policy review updated.","success");render();requestList();
+      post("POLICY_GET_REQUEST",{_id:current._id});
+    }catch(error){status(error.message,"error");}
+    finally{busy=false;card.inert=false;updateButtons();}
+  };
+}
+
 function renderHistory(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy to inspect its version history.</div>';return}$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Controlled revision history</h2><span class="small muted">Read-only Supabase revision log</span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Version</th><th>Changed by</th><th>Summary</th></tr></thead><tbody>${revisions.map(r=>`<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.action)}</td><td>${esc(r.version_from||'—')} → ${esc(r.version_to||'—')}</td><td>${esc(r.created_by_name||r.created_by_sk_id||'System')}</td><td>${esc(r.change_summary||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No revision events have been recorded.</td></tr>'}</tbody></table></div></div>`;}
 function openPolicy(id){if(current?._id===id){view='editor';render();return}attemptLeave({kind:'policy',id})}
 function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(!window.SKANDICreator?.supportsRich?.()&&/data:image\/(?:jpeg|png);base64,/.test(JSON.stringify(p))){status('Update the Wix backend before saving embedded images.','error');return}if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',policyRequest(current))}
-function changeStatus(kind){if(!current?._id)return;if(view==='editor')syncEditor();if(dirty){savePolicy(kind==='publish'?'publish':'');return}const messages={publish:['POLICY_PUBLISH_REQUEST','Publishing'],archive:['POLICY_ARCHIVE_REQUEST','Archiving'],delete:['POLICY_DELETE_REQUEST','Deleting']};const [type,verb]=messages[kind];if((kind==='delete'||kind==='archive')&&!confirm(`${verb} ${current.title}? ${kind==='delete'?'Audit history will be retained.':''}`))return;busy=true;saveIntent=kind;updateButtons();refreshDocumentState();status(`${verb} policy…`);post(type,{_id:current._id,expectedUpdatedAt:current.updatedAt,changeSummary:`${verb} from Policy Control editor.`})}
+function changeStatus(kind){if(!current?._id)return;if(view==='editor'&&!policyFrozen())syncEditor();if(dirty){savePolicy(kind==='publish'?'publish':'');return}const messages={publish:['POLICY_PUBLISH_REQUEST','Publishing'],archive:['POLICY_ARCHIVE_REQUEST','Archiving'],delete:['POLICY_DELETE_REQUEST','Deleting']};const [type,verb]=messages[kind];if((kind==='delete'||kind==='archive')&&!confirm(`${verb} ${current.title}? ${kind==='delete'?'Audit history will be retained.':''}`))return;busy=true;saveIntent=kind;updateButtons();refreshDocumentState();status(`${verb} policy…`);post(type,{_id:current._id,expectedUpdatedAt:current.updatedAt,changeSummary:`${verb} from Policy Control editor.`})}
 let pdfTimer;
 function pdfGenerate(){
  if(busy||!current?._id)return;
@@ -189,7 +260,7 @@ function pdfGenerate(){
 function download(){if(!current)return;if(view==='editor')syncEditor();const doc=document.implementation.createHTMLDocument(current.title||'Policy');doc.body.innerHTML=`<style>body{font:10.5pt Arial;color:#17283b;margin:0;padding:18mm;border-top:8mm solid #022e64}h1,h2,h3{color:#022e64}@media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:7mm solid #022e64}}</style><strong>${esc(current.brand)} · ${esc(current.documentId)}</strong><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}`;const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function renderLinkOptions(){const q=clean($('linkSearch').value).toLowerCase();const items=policies.filter(p=>[p.title,p.documentId,p.category].join(' ').toLowerCase().includes(q)).filter(p=>p.slug&&p._id&&p.status==='Published'&&((current?.scope==='internal')||p.scope==='external'));$('linkOptions').innerHTML=items.slice(0,70).map(p=>`<button class="button" style="width:100%;justify-content:flex-start;margin-bottom:7px" data-insert-policy="${esc(p._id)}">${esc(p.title)} <small class="muted">${esc(p.documentId)} · ${esc(p.scope)}</small></button>`).join('')||'<p class="muted">No matching policies with published routes.</p>'}
 function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route|| (p.scope==='internal'?'/riaintra/success-factors/legal-internal/policies-internal?slug=':'/about/legal/policies?slug=')+encodeURIComponent(p.slug);const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
-function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){policyEditionsEnabled=p.editions===true;centerEnabled=!!(p.translationCenter&&window.SkandiTranslations&&window.SkandiRich);bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
+function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){reviewEnabled=!!(p.releaseWorkflow&&window.SkandiRelease);policyEditionsEnabled=p.editions===true;centerEnabled=!!(p.translationCenter&&window.SkandiTranslations&&window.SkandiRich);bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
   window.SKANDICreator.init({post,extractFile,analyzeDocument,flatten,richPlain,canOpen:()=>!current&&!dirty,
     policyRows:()=>policyCatalog,
     refreshPolicies:()=>{filterState={search:"",scope:"all",status:"all"};requestList()},

@@ -1,4 +1,4 @@
-import { localizedSchema, bookingLanguage, documentFacts, resolveBookingSections, bookingProjection } from "backend/SKANDI_CORE/documentEditions";
+import { templateAvailable, localizedSchema, bookingLanguage, documentFacts, resolveBookingSections, bookingProjection } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/documentControl.js
 // V12 canonical document-instance, customer-document and transport-compliance core.
 
@@ -34,13 +34,16 @@ const project = (row,columns) => Object.fromEntries(columns.split(",").map(key =
 const currentTime = previous => new Date(Math.max(Date.now(),Date.parse(previous)+1)).toISOString();
 function catalogItem(row) {
   const l=row.field_schema?.layout;
-  return {...project(row,catalogColumns),...(l?.language?{languages:[l.language,...Object.keys(l.translations||{})]}:{}),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
+  return {...project(row,catalogColumns),...(l?.release&&!templateAvailable(l)?{active:false}:{}),...(l?.language?{languages:[l.language,...Object.keys(l.translations||{})]}:{}),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
     ...(row.field_schema?.layout?.creator && (Object.values(row.field_schema.properties).some(f=>f.bookingSource)||row.field_schema.layout.sections?.some(s=>s.when)) ? {requires_booking_facts:true} : {}),
     configurable:!row.field_schema?.layout?.creator && editableDefinition(row) && row.source !== "DOCUNET_CONTROLLED_PDF",
     field_count:managedForm(row.field_schema) ? row.field_schema.order.length : null};
 }
 async function documentStaff() {
-  const s = await staff(true), keys = new Set([...arr(s.permissionKeys),...arr(s.profile?.permissionKeys)].map(lower));
+  return documentActor(await staff(true));
+}
+function documentActor(s) {
+  const keys = new Set([...arr(s.permissionKeys),...arr(s.profile?.permissionKeys)].map(lower));
   const manage = s.isSystemAdmin === true || keys.has("*") || keys.has("all") || keys.has("documents.manage");
   const {skId} = actor(s);
   const station = clean(s.station || s.staff?.station || s.profile?.station || s.profile?.baseCode,80).toUpperCase();
@@ -106,11 +109,13 @@ export async function saveDocumentDefinitionCore(input={}) {
 
 // Only the server-side creator can attach a document layout. The ordinary field
 // editor cannot erase grouped fields or downgrade a booking value to user input.
-export async function publishCreatorDefinitionCore(input,layout) {
-  return writeDefinition(input,layout);
+// Only the internal creator can provide a freshly resolved scheduled actor.
+// All public web methods still resolve the current staff session.
+export async function publishCreatorDefinitionCore(input,layout,scheduledActor) {
+  return writeDefinition(input,layout,scheduledActor);
 }
-async function writeDefinition(input,layout) {
-  const user = await documentStaff();
+async function writeDefinition(input,layout,scheduledActor) {
+  const user = scheduledActor ? documentActor(scheduledActor) : await documentStaff();
   if (!user.manage) throw new Error("DOCUMENT_CONTROL_ACCESS_REQUIRED");
   const create=layout && input.newCode===true;
   const def=create ? {code:input.code,name:input.title,active:true,template_version:"1.0",
@@ -179,6 +184,7 @@ export async function createControlledDocumentCore(input={}) {
   const code = identifier(input.documentCode || input.code,80).toUpperCase();
   const def = await readDefinition(code);
   if (!def.active) throw new Error("DOCUMENT_DEFINITION_NOT_FOUND");
+  if (def.field_schema?.layout?.release&&!templateAvailable(def.field_schema.layout)) throw new Error("DOCUMENT_RELEASE_CLOSED");
   if (input.expectedTemplateVersion != null && input.expectedTemplateVersion !== def.template_version) {
     throw new Error("DOCUMENT_CHANGED_RELOAD");
   }

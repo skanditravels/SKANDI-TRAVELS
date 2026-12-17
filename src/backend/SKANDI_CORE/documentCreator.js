@@ -1,16 +1,18 @@
+import { releaseDate, reviewNote, recordEvent, publicFlow, assignedTo, checkDecision, checkedProfile,
+  reviewTransition, requireRelease, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
 import { letterhead, translateDesign, bookingSources, validateCondition, resolveBookingSections } from "backend/SKANDI_CORE/documentEditions";
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
 import { randomUUID } from "crypto";
 import { normalizeRichHtml, richPlainText } from "backend/SKANDI_CORE/documentRich";
-import { policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
+import { policyReviewCore, comparePolicyRevisionCore, policyCreatorAccessCore, policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
 import { publishCreatorDefinitionCore } from "backend/SKANDI_CORE/documentControl";
 import { buildForm, activeMappings, editableDefinition } from "backend/SKANDI_CORE/documentForms";
 import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
 import { getDocuNetAdminBootstrapCore, createDocuNetUploadCore, finalizeDocuNetUploadCore,
-  getDocuNetRevisionHistoryCore, setDocuNetDocumentStatusCore } from "backend/SKANDI_CORE/docuNet";
+  getDocuNetRevisionHistoryCore, publishScheduledDocuNetCore, setDocuNetDocumentStatusCore } from "backend/SKANDI_CORE/docuNet";
 
 const table="document_templates", source="SKANDI_CREATOR_V1";
 const publications=["MANUAL","HANDBOOK","SOP","BLANK"];
@@ -115,10 +117,12 @@ function normalize(data,strict=false){
     if(fields.length)for(const language of [editions.language,...Object.keys(editions.translations)])buildForm(translateDesign({...editions,fields:cleanFields},language).fields,{customer_instance_access:booking?"SECURE_MEMBER_OR_ACCESS_CODE":"NONE"},[]);
   }
   const dnet=manual?{services:scope(d.services),markets:scope(d.markets),audiences:scope(d.audiences),
-    effectiveDate:text(d.effectiveDate,10),requiresAcknowledgement:d.requiresAcknowledgement===true,
+    requiresAcknowledgement:d.requiresAcknowledgement===true,
     revision:text(d.revision,40,strict)}:{};
   if(manual&&strict)requireThat(/^\d{1,6}\.\d{1,6}$/.test(dnet.revision),"CREATOR_VERSION");
-  return {kind,title,code,booking,signature,approval,...header,...editions,...letterhead,...(hierarchy?{toc:d.toc===true}:{}),sections:cleanSections,fields:cleanFields,
+  const effectiveDate=releaseDate(d.effectiveDate),expiresOn=manual?"":releaseDate(d.expiresOn);
+  if(strict&&expiresOn)requireThat(!effectiveDate||expiresOn>effectiveDate,"CREATOR_RELEASE_DATE");
+  return {kind,title,code,booking,signature,approval,effectiveDate,...(expiresOn?{expiresOn}:{}),...header,...editions,...letterhead,...(hierarchy?{toc:d.toc===true}:{}),sections:cleanSections,fields:cleanFields,
     owner:text(d.owner,100,strict),category:text(d.category,100,strict),...dnet};
 }
 function access(d,caps){
@@ -131,10 +135,9 @@ function included(design){
   return {...design,translations:Object.fromEntries(Object.entries(design.translations||{}).filter(([,t])=>!t.hold))};
 }
 function identifySections(design,source){
-  if(!Object.keys(design.translations||{}).length)return;
   const seen=new Set();
   design.sections.forEach((s,i)=>{
-    const key=source.sections[i]?.reviewId;
+    const key=source.sections?.[i]?.reviewId;
     s.reviewId=uuid(key)&&!seen.has(key)?key:randomUUID();
     seen.add(s.reviewId);
   });
@@ -146,13 +149,104 @@ function reviewInfo(payload,published=false){
     return reviewEditions(design,{},Object.keys(included(design).translations),"",true).report;
   return reviewEditions(design,reviews).report;
 }
-function summary(r){
-  return {id:r.id,title:r.title,code:r.entity_id,status:r.status,updatedAt:r.updated_at,
-    translationStatus:r.payload?.translationStatus||r.translationStatus||{},
-    owner:r.payload?.design?.owner||r.owner||"",language:r.payload?.design?.language||r.language||"en",
-    kind:r.payload?.design?.kind||r.kind,version:r.payload?.receipt?.version||r.version};
+function destinationAccess(session,kind){
+  if(kind)policyCreatorAccessCore(session);
+  const keys=[...(session.permissionKeys||[]),...(session.profile?.permissionKeys||[])].map(k=>String(k).toLowerCase());
+  const caps={manual:session.apps?.some(a=>a?.id==="docunet-admin")===true,
+    template:session.isSystemAdmin===true||keys.some(k=>["*","all","documents.manage"].includes(k))};
+  if(kind)access({kind},caps);
+  return caps;
 }
-function detail(r){return {...summary(r),revising:!!r.payload.previous,translationReview:reviewInfo(r.payload,r.status==="PUBLISHED"),design:r.payload.design,receipt:r.payload.receipt||null};}
+const today=()=>new Date().toISOString().slice(0,10);
+const envelope=payload=>({design:payload.design,target:payload.target||null,previous:payload.previous||null});
+const privateRows={active:"eq.false","payload->>source":"eq."+source};
+const assignedRows=key=>({...privateRows,status:"eq.DRAFT","payload->flow->>state":"eq.IN_REVIEW","payload->flow->>reviewer":"eq."+key});
+const previewState=(status,flow)=>status==="DRAFT"&&["APPROVED","IN_REVIEW","SCHEDULED","ARCHIVED"].includes(flow?.state)?flow.state:
+  status==="STAGED"&&flow?.state==="SCHEDULED"?"SCHEDULED":
+  status==="PUBLISHED"&&flow?.state==="WITHDRAWN"?"WITHDRAWN":status;
+function summary(r){
+  const f=r.payload?.flow||r,d=r.payload?.design;
+  return {id:r.id,title:r.title,code:r.entity_id,status:previewState(r.status,f),updatedAt:r.updated_at,
+    translationStatus:r.payload?.translationStatus||r.translationStatus||{},
+    reviewer:f.reviewer,due:f.due,releaseDate:f.runAt,reviewState:f.state,
+    releaseFailed:(f.events?.at(-1)?.action||r.lastAction)==="RELEASE_FAILED",
+    expiresOn:d?.expiresOn||r.expiresOn,parentId:r.payload?.parentId||r.parentId,
+    owner:d?.owner||r.owner||"",language:d?.language||r.language||"en",
+    kind:d?.kind||r.kind,version:r.payload?.receipt?.version||r.version};
+}
+function detail(r,assigned=false){
+  const payload=r.payload;
+  const design=assigned?included(payload.design):payload.design;
+  const data=summary(r);
+  if(assigned)delete data.translationStatus;
+  return {...data,assigned,flow:publicFlow(payload.flow),revising:!!payload.previous,
+    translationReview:reviewInfo({...payload,design},r.status==="PUBLISHED"),design,
+    receipt:payload.receipt||null,staged:r.status==="STAGED"};
+}
+async function readAssigned(id,session,caps){
+  requireThat(uuid(id));
+  const [r]=await restRequest({table,query:{...assignedRows(session.profile.skId),id:"eq."+id,select:"*",limit:1}});
+  requireThat(r?.id===id&&r.active===false&&r.status==="DRAFT"&&r.payload?.source===source&&
+    r.member_id===r.payload.flow?.author&&assignedTo(r.payload.flow,session),"CREATOR_ACCESS");
+  access(r.payload.design,caps);
+  checkDecision(r.payload.flow,envelope(r.payload));
+  return r;
+}
+async function inbox(session,caps){
+  const rows=await restRequest({table,query:{...assignedRows(session.profile.skId),
+    select:"id,title,entity_id,status,updated_at,member_id,kind:payload->design->>kind,owner:payload->design->>owner,author:payload->flow->>author,departmentId:payload->flow->>departmentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt",
+    order:"updated_at.asc,id.asc",limit:500}});
+  requireThat(Array.isArray(rows),"CREATOR_UNCONFIRMED");
+  return rows.flatMap(r=>{
+    const flow=r.payload?.flow||r;
+    if(r.status!=="DRAFT"||!assignedTo(flow,session)||flow.author!==r.member_id)return [];
+    const data=summary(r);
+    if(!(publications.includes(data.kind)?caps.manual:caps.template))return [];
+    delete data.translationStatus;
+    return [{...data,author:flow.author,assigned:true}];
+  });
+}
+async function history(row,caps,input,assigned){
+  // Read a thin index once. Never load every historical PDF, image or
+  // translation into the Wix function just to show the revision list.
+  const sourceDesign=row.payload.design,owner=row.member_id;
+  const records=row.payload.previous?await restRequest({table,query:{...who(owner),status:"eq.PUBLISHED",
+    entity_id:"eq."+sourceDesign.code,order:"updated_at.desc,id.desc",limit:500,
+    select:"id,member_id,active,title,entity_id,status,updated_at,kind:payload->design->>kind,previous:payload->previous,parentId:payload->>parentId,receipt:payload->receipt"+
+      (assigned?"":",events:payload->flow->events")}}):[];
+  const chain=[],seen=new Set();
+  let r=row,more=false,replaced=false;
+  while(r&&!seen.has(r.id)){
+    seen.add(r.id);
+    const p=r.payload||r;
+    const status=replaced?"SUPERSEDED":summary(r).status;
+    chain.push({id:r.id,title:r.title,version:p.receipt?.version||p.design?.revision||"",
+      status,updatedAt:r.updated_at,events:assigned?[]:p.flow?.events||r.events||[]});
+    if(input.versionId===r.id){
+      requireThat(r.id!==row.id&&r.status==="PUBLISHED","CREATOR_ACCESS");
+      const snapshot=await read(r.id,owner,caps);
+      requireThat(snapshot.status==="PUBLISHED"&&snapshot.payload.design.kind===sourceDesign.kind&&
+        snapshot.entity_id===sourceDesign.code&&snapshot.payload.receipt?.version===p.receipt.version,"DOCUMENT_CHANGED_RELOAD");
+      return {design:included(snapshot.payload.design),version:p.receipt.version};
+    }
+    more=!!p.previous;
+    if(!more)break;
+    if(r.status==="PUBLISHED")replaced=true;
+    // Legacy versions without a parent link must have a single matching
+    // publication receipt from this author, destination, code and version.
+    const match=records.filter(x=>{
+      const q=x.payload||x;
+      return x.active===false&&x.member_id===owner&&x.status==="PUBLISHED"&&
+        (q.design?.kind||x.kind)===sourceDesign.kind&&x.entity_id===sourceDesign.code&&
+        q.receipt?.version===p.previous.version&&q.receipt?.documentId===p.previous.documentId&&
+        (!p.parentId||x.id===p.parentId);
+    });
+    if(match.length!==1)break;
+    r=match[0];
+  }
+  requireThat(!input.versionId,"CREATOR_ACCESS");
+  return {history:chain,truncated:more};
+}
 async function read(id,key,caps){
   requireThat(uuid(id));
   const [r]=await restRequest({table,query:{...who(key),id:"eq."+id,select:"*",limit:1}});
@@ -166,7 +260,7 @@ async function write(key,row,status,payload){
   const translationStatus=Object.fromEntries(Object.entries(report).map(([code,entry])=>
     [code,payload.design.translations[code].hold?"held":entry.state]));
   const body={member_id:key,title:payload.design.title,entity_id:payload.design.code||null,active:false,
-    updated_at,status,payload:{...payload,translationStatus,source}};
+    updated_at,status,payload:{...payload,translationStatus,source,lastAction:payload.flow?.events?.at(-1)?.action||""}};
   const rows=await restRequest({table,method:row?"PATCH":"POST",body,prefer:"return=representation",
     query:row?{...who(key),id:"eq."+row.id,status:"eq."+row.status,updated_at:"eq."+row.updated_at}:{}});
   const r=rows?.[0];
@@ -192,7 +286,8 @@ async function target(d,prior){
   return {newCode:false,expectedTemplateVersion:def.template_version,expectedUpdatedAt:def.updated_at};
 }
 function layout(d,id){
-  return {creator:id,language:d.language,translations:d.translations,style:d.style,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
+  return {creator:id,...(!publications.includes(d.kind)&&(d.effectiveDate||d.expiresOn)?
+    {release:{effectiveDate:d.effectiveDate||"",expiresOn:d.expiresOn||""}}:{}),language:d.language,translations:d.translations,style:d.style,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
     letterhead:{...d.issuerDetails,registeredContact:d.issuerDetails?.contact,brand:d.brand||"travels",footerStyle:d.footerStyle||"standard",contact:d.contact||d.issuerDetails?.contact,
       footerText:d.footerText,recipient:d.recipient,reference:d.reference,classification:d.classification,owner:d.owner,
       confidential:d.confidential===true||d.style==="record"},
@@ -251,27 +346,27 @@ async function publishManual(receipt){
   requireThat(verified.revisions.some(published),"CREATOR_UNCONFIRMED");
   return {destination:"DocuNet",version,documentId,revisionId,expectedRevisionId:revisionId,expectedUpdatedAt:verified.updatedAt};
 }
-async function publishTemplate(row,d){
+async function publishTemplate(row,d,scheduledActor){
   const target=row.payload.target;
   requireThat(target,"CREATOR_CODE");
   for(const lang of [d.language,...Object.keys(d.translations)])await pdf(d,row.id,true,false,lang); // Check all layout text with the actual renderer before activation.
   const mappings=await activeMappings(d.code);
   requireThat(!mappings.some(m=>m.required),"CREATOR_MAPPING_REQUIRED");
   const r=await publishCreatorDefinitionCore({...target,code:d.code,title:d.title,category:d.category,owner:d.owner,
-    fields:d.fields,requirements:{signature:d.signature,approval:d.approval},reason:"Published from Document Creator "+row.id},layout(d,row.id));
+    fields:d.fields,requirements:{signature:d.signature,approval:d.approval},reason:"Published from Document Creator "+row.id},layout(d,row.id),scheduledActor);
   requireThat(r?.ok&&r.definition?.code===d.code&&r.definition.template_version&&r.definition.active===true,"CREATOR_UNCONFIRMED");
   return {destination:"Document Control",version:r.definition.template_version,code:d.code};
 }
 export async function documentCreatorCore({action,input={}}={}){
   const {session,skId}=await policyCreatorSessionCore();
-  const keys=[...(session.permissionKeys||[]),...(session.profile?.permissionKeys||[])].map(k=>String(k).toLowerCase());
-  const caps={manual:session.apps?.some(a=>a?.id==="docunet-admin")===true,
-    template:session.isSystemAdmin===true||keys.some(k=>["*","all","documents.manage"].includes(k))};
+  const caps=destinationAccess(session);
+  if(action==="POLICY_COMPARE")return comparePolicyRevisionCore(input);
+  if(action==="POLICY_REVIEW")return policyReviewCore(input);
   if(action==="POLICY_PREVIEW")return {file:await previewPolicyPdfCore(input)};
   if(action==="DRAFT_PDF"){
     const draft=normalize(input.design);
     access(draft,caps);
-    if(input.id){const saved=await read(input.id,skId,caps);requireThat(saved.status==="DRAFT"&&saved.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");}
+    if(input.id){const saved=await read(input.id,skId,caps);requireThat(summary(saved).status==="DRAFT"&&saved.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");}
     requireThat(draft.sections.length||draft.fields.length,"CREATOR_EMPTY");
     const design={...draft,code:draft.code||"DRAFT",revision:draft.revision||"1.0"};
     if(input.sample!==undefined){
@@ -297,13 +392,13 @@ export async function documentCreatorCore({action,input={}}={}){
   if(action==="LIST"){
     // A missing category or draft listing must not hide the authorized workspace.
     // All save and publish calls recheck access and destination independently.
-    const [listing,admin]=await Promise.allSettled([
-      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,translationStatus:payload->translationStatus,version:payload->receipt->>version",
+    const [listing,admin,assignedList]=await Promise.allSettled([
+      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,expiresOn:payload->design->>expiresOn,parentId:payload->>parentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt,translationStatus:payload->translationStatus,lastAction:payload->>lastAction,version:payload->receipt->>version",
         order:"updated_at.desc",limit:500}}),
-      caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]})
+      caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -311,7 +406,7 @@ export async function documentCreatorCore({action,input={}}={}){
     const d=normalize(input.design);
     access(d,caps);
     const row=input.id?await read(input.id,skId,caps):null;
-    if(row)requireThat(row.status==="DRAFT"&&input.updatedAt===row.updated_at,"DOCUMENT_CHANGED_RELOAD");
+    if(row)requireThat(summary(row).status==="DRAFT"&&input.updatedAt===row.updated_at,"DOCUMENT_CHANGED_RELOAD");
     const existing=row?.payload;
     if(existing?.previous){
       const old=existing.design;
@@ -326,43 +421,153 @@ export async function documentCreatorCore({action,input={}}={}){
     const approve=input.approveLanguages||[];
     requireThat(!approve.length||input.confirmed===true,"DOCUMENT_TRANSLATION_REVIEW");
     const {reviews}=reviewEditions(d,existing?.reviews,approve,skId);
-    return {row:detail(await write(skId,row,"DRAFT",{...existing,design:d,target:binding,reviews}))};
+    let flow=existing?.flow||recordEvent({},"CREATE",skId);
+    if(approve.length)flow=recordEvent(flow,"LANGUAGES",skId,"",{languages:approve});
+    return {row:detail(await write(skId,row,"DRAFT",{...existing,design:d,target:binding,reviews,flow}))};
   }
-  const row=await read(input.id,skId,caps);
-  if(action==="OPEN")return {row:detail(row)};
+  const assigned=input.assigned===true;
+  const row=assigned?await readAssigned(input.id,session,caps):await read(input.id,skId,caps);
+  if(action==="OPEN")return {row:detail(row,assigned)};
   requireThat(row.updated_at===input.updatedAt,"DOCUMENT_CHANGED_RELOAD");
-  const selected=included(row.payload.design);
+  const {design:sourceDesign,flow={},receipt}=row.payload,owner=row.member_id;
+  const authorize=peer=>destinationAccess(peer,sourceDesign.kind);
+  if(action==="HISTORY")return history(row,caps,input,assigned);
+  if(["SUBMIT","RETURN","APPROVE","COMMENT","RECALL"].includes(action)){
+    requireThat(row.status==="DRAFT"&&(action==="COMMENT"||assigned===["RETURN","APPROVE"].includes(action)),"CREATOR_ACCESS");
+    if(action==="SUBMIT"||action==="APPROVE"){
+      const selected=included(sourceDesign);
+      const clean=normalize(selected,true);
+      requireReviewedEditions(selected,row.payload.reviews);
+      requireThat(!clean.expiresOn||clean.expiresOn>today(),"CREATOR_RELEASE_DATE");
+    }
+    const next=await reviewTransition({flow,action,input,content:envelope(row.payload),actor:skId,session,owner,authorize});
+    const saved=await write(owner,row,row.status,{...row.payload,flow:next});
+    // A reviewer loses access as soon as the assignment ends.
+    return assigned&&next.state!=="IN_REVIEW"?{decided:true}:{row:detail(saved,assigned)};
+  }
+  requireThat(!assigned||action==="PDF","CREATOR_ACCESS");
+  if(action==="ARCHIVE"){
+    requireThat(input.confirmed===true&&row.status==="DRAFT"&&!["APPROVED","IN_REVIEW","SCHEDULED"].includes(flow.state),"CREATOR_REVIEW_STATE");
+    const next=recordEvent({...flow,state:"ARCHIVED"},action,skId,reviewNote(input.comment,true));
+    return {row:detail(await write(owner,row,"DRAFT",{...row.payload,flow:next}))};
+  }
+  if(action==="WITHDRAW"){
+    requireThat(input.confirmed===true&&row.status==="PUBLISHED"&&flow.state!=="WITHDRAWN"&&receipt,"CREATOR_REVIEW_STATE");
+    const next=recordEvent({...flow,state:"WITHDRAWN"},action,skId,reviewNote(input.comment,true));
+    return {row:detail(await withdraw(row,next))};
+  }
+  const selected=included(sourceDesign);
   const d=normalize(selected,true),manual=publications.includes(d.kind);
   if(action==="PDF")return {file:await pdf(d,row.id,true,input.customerCopy===true,input.language)};
   if(action==="REVISE"){
-    requireThat(row.status==="PUBLISHED","DOCUMENT_CHANGED_RELOAD");
-    const previous=row.payload.receipt;
+    requireThat(row.status==="PUBLISHED"&&!(manual&&flow.state==="WITHDRAWN"),"DOCUMENT_CHANGED_RELOAD");
+    const previous=receipt;
     if(manual){
       const [major,minor]=d.revision.split(".");
       d.revision=major+"."+(Number(minor)+1);
     }
-    const design=normalize(row.payload.design);
-    identifySections(design,row.payload.design);
+    const design=normalize(sourceDesign);
+    identifySections(design,sourceDesign);
     if(manual)design.revision=d.revision;
-    // Only a real published predecessor may provide a legacy review baseline.
     const reviews=row.payload.reviews??reviewEditions(design,{},Object.keys(d.translations),"",true).reviews;
-    return {row:detail(await write(skId,null,"DRAFT",{design,reviews,previous,target:await target(d,row)}))};
+    const revision=recordEvent({required:!!flow.required},"REVISE",skId,"",{version:previous.version});
+    return {row:detail(await write(skId,null,"DRAFT",{design,reviews,previous,parentId:row.id,flow:revision,target:await target(d,row)}))};
+  }
+  if(action==="SCHEDULE"||action==="UNSCHEDULE"){
+    requireThat(row.status===(manual?"STAGED":"DRAFT")&&(action==="UNSCHEDULE")===(flow.state==="SCHEDULED"),"CREATOR_REVIEW_STATE");
+    if(action==="SCHEDULE")await requireRelease(flow,envelope(row.payload),owner,authorize,session);
+    const next=scheduleRelease(flow,input,skId,d);
+    return {row:detail(await write(owner,row,row.status,{...row.payload,flow:next}))};
   }
   requireThat(input.confirmed===true&&(
     (action==="STAGE"&&manual&&row.status==="DRAFT")||
     (action==="PUBLISH"&&row.status===(manual?"STAGED":"DRAFT"))),"DOCUMENT_CHANGED_RELOAD");
-  // Staged manuals already have a verified immutable PDF. Do not re-author it.
-  if(row.status==="DRAFT")requireReviewedEditions(selected,row.payload.reviews);
-  const lock=await write(skId,row,"PROCESSING",row.payload);
+  return {row:detail(await dispatch(row,action,d,session))};
+}
+
+async function dispatch(row,action,d,session,scheduled=false){
+  const scheduledActor=scheduled?session:null;
+  const owner=row.member_id,p=row.payload,flow=p.flow||{};
+  if(row.status==="DRAFT")requireReviewedEditions(included(p.design),p.reviews);
+  await requireRelease(flow,envelope(p),owner,peer=>destinationAccess(peer,d.kind),session,scheduled);
+  if(action==="PUBLISH")requireThat((!d.effectiveDate||d.effectiveDate<=today())&&
+    (!d.expiresOn||today()<d.expiresOn),"CREATOR_RELEASE_DATE");
+  const lock=await write(owner,row,"PROCESSING",p);
   let receipt;
   try{
-    receipt=action==="STAGE"?await stage(d,row.id,row.payload.previous):
-      manual?await publishManual(row.payload.receipt):await publishTemplate(row,d);
+    if(action==="STAGE")receipt=await stage(d,row.id,p.previous);
+    else if(!publications.includes(d.kind))receipt=await publishTemplate(row,d,scheduledActor);
+    else if(!scheduledActor)receipt=await publishManual(p.receipt);
+    else{
+      const r=await publishScheduledDocuNetCore(p.receipt,scheduledActor);
+      const doc=r?.document;
+      requireThat(r?.ok&&doc?.id===p.receipt.documentId&&doc.revisionId===p.receipt.revisionId&&
+        doc.publishStatus==="PUBLISHED"&&doc.updatedAt,"CREATOR_UNCONFIRMED");
+      receipt={...p.receipt,destination:"DocuNet",expectedRevisionId:doc.revisionId,expectedUpdatedAt:doc.updatedAt};
+    }
   }catch(e){
-    // Destination writes have independent code and revision guards. Restore the
-    // editable source, never report success from the draft write alone.
-    await write(skId,lock,row.status,row.payload);
+    const failed=recordEvent({...flow,...(scheduledActor?{state:"APPROVED",runAt:""}:{})},
+      "RELEASE_FAILED",owner,"",{scheduled:!!scheduledActor});
+    await write(owner,lock,row.status,{...p,flow:failed});
     throw e;
   }
-  return {row:detail(await write(skId,lock,action==="STAGE"?"STAGED":"PUBLISHED",{...row.payload,receipt}))};
+  const next=recordEvent({...flow,...(action==="PUBLISH"?{state:"PUBLISHED",runAt:""}:{})},
+    action,owner,"",{scheduled:!!scheduledActor,version:receipt.version});
+  return write(owner,lock,action==="STAGE"?"STAGED":"PUBLISHED",{...p,flow:next,receipt});
+}
+
+async function withdraw(row,flow){
+  const {design:d,receipt}=row.payload,owner=row.member_id;
+  const lock=await write(owner,row,"PROCESSING",row.payload);
+  try{
+    if(publications.includes(d.kind)){
+      const result=await setDocuNetDocumentStatusCore({...receipt,publishStatus:"ARCHIVED"});
+      requireThat(result?.ok&&result.document?.revisionId===receipt.revisionId&&result.document.publishStatus==="ARCHIVED","CREATOR_UNCONFIRMED");
+    }else{
+      // Retire only new use of this exact version. Its active definition must
+      // remain readable by the owners of already issued, pinned documents.
+      const [def]=await restRequest({table:"document_definitions",query:{code:"eq."+d.code,limit:1,
+        select:"id,code,active,template_version,updated_at,field_schema"}});
+      const layout=def?.field_schema?.layout;
+      requireThat(def?.active&&def.updated_at&&layout?.creator===row.id&&def.template_version===receipt.version,"DOCUMENT_CHANGED_RELOAD");
+      const at=new Date(Math.max(Date.now(),Date.parse(def.updated_at)+1)).toISOString();
+      const fields={...def.field_schema,layout:{...layout,release:{...layout.release,withdrawnAt:at}}};
+      const rows=await restRequest({table:"document_definitions",method:"PATCH",prefer:"return=representation",
+        query:{id:"eq."+def.id,active:"eq.true",updated_at:"eq."+def.updated_at,template_version:"eq."+receipt.version},
+        body:{field_schema:fields,updated_at:at}});
+      requireThat(rows?.length===1&&rows[0].field_schema?.layout?.release?.withdrawnAt===at,"DOCUMENT_CHANGED_RELOAD");
+    }
+  }catch(e){
+    await write(owner,lock,row.status,row.payload);throw e;
+  }
+  return write(owner,lock,"PUBLISHED",{...row.payload,flow});
+}
+
+// Wix job only, never accepted as a CREATOR_REQUEST action. Resolve current
+// identities and permissions from staff records, without a browser session.
+export async function runDocumentReleaseSchedule(){
+  const rows=await restRequest({table,query:{...privateRows,"payload->flow->>state":"eq.SCHEDULED",
+    "payload->flow->>runAt":"lte."+today(),status:"in.(DRAFT,STAGED)",select:"*",order:"updated_at.asc,id.asc",limit:20}});
+  const counts={published:0,failed:0};
+  for(const row of rows){
+    const p=row.payload;
+    if(row.active!==false||p?.source!==source||p.flow?.state!=="SCHEDULED"||!uuid(row.id)||
+      row.member_id!==p.flow?.author||!p.flow.runAt||p.flow.runAt>today())continue;
+    try{
+      const d=normalize(included(p.design),true);
+      requireThat(row.status===(publications.includes(d.kind)?"STAGED":"DRAFT"),"CREATOR_REVIEW_STATE");
+      const author=await checkedProfile(row.member_id,peer=>destinationAccess(peer,d.kind));
+      await dispatch(row,"PUBLISH",d,author,true);
+      counts.published++;
+    }catch(_){
+      counts.failed++;
+      // A stale job can never undo a cancellation, a concurrent dispatch or a
+      // successful publication. A live failure must be reviewed before retry.
+      const failed=recordEvent({...p.flow,state:"APPROVED",runAt:""},"RELEASE_FAILED",row.member_id,"",{scheduled:true});
+      try{await write(row.member_id,row,row.status,{...p,flow:failed});}
+      catch(error){if(error.message!=="DOCUMENT_CHANGED_RELOAD")throw error;}
+    }
+  }
+  if(counts.failed)throw Error("CREATOR_SCHEDULE_FAILED");
+  return counts;
 }

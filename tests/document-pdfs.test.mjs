@@ -20,7 +20,8 @@ function fixture() {
   const f={policy:structuredClone(policy),writes:[],reads:[],history:[],files:[],session:{profile:{skId:"AA1111"},apps:[{id:"policy-control"}]}};
   const restRequest=async({table,method="GET",body,query})=>{
     if (table==="legal_policy_revisions") {
-      if (method==="POST") f.history.push(body);
+      if (method==="POST") f.history.push(structuredClone(body));
+      if(method==="GET"&&query.revision_id)return f.history.filter(r=>query.revision_id==="eq."+r.revision_id);
       return [];
     }
     assert.equal(table,"legal_policies");
@@ -66,8 +67,11 @@ function fixture() {
     }}},["generatePolicyFile","renderPolicyPdf","policyFileUrl","policyBlocks","policyLayout","printable"]);
   Object.assign(pdf,backend("documentEditions",{},["letterhead","policyLabel","policyEdition","documentLanguage"]));
   Object.assign(pdf,backend("documentTranslations",{createHash},["reviewEditions","requireReviewedEditions"]));
+  f.peers=new Map();
+  Object.assign(pdf,backend("documentWorkflow",{createHash,documentStaffProfileCore:async id=>f.peers.get(id)},
+    ["checkedProfile","recordEvent","publicFlow","requireRelease","reviewTransition","scheduleRelease"]));
   const api=backend("policyControl",{...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
-    ["previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
+    ["comparePolicyRevisionCore","policyReviewCore","archivePolicyDocumentCore","runPolicyReleaseSchedule","previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
   return Object.assign(f,api,publicApi,pdf);
 }
@@ -224,4 +228,94 @@ test("a policy can save unfinished translations but publication and active edits
   const {document}=await f.getPublicLegalDocumentCore({slug:"sample",language:"sv"});
   assert.equal(document.sections[0].children[0].title,"Möte");
   assert.doesNotMatch(JSON.stringify(document),/reviews|translationReview|AA1111|ZZ1234/);
+});
+
+async function policyReviewFixture(){
+  const f=fixture();
+  Object.assign(f.policy,{active:false,status:"Draft",effective_date:"2026-01-01",
+    sections:[{id:"A",title:"Service",bodyHtml:"<p>Old wording</p>",children:[]}]});
+  for(const skId of ["AA1111","BB2222","CC3333"])f.peers.set(skId,{
+    profile:{skId,departmentId:"Legal"},apps:[{id:"policy-control"}],authorized:true
+  });
+  f.as=skId=>{f.session=structuredClone(f.peers.get(skId));};
+  f.as("AA1111");
+  const {policy:p}=await f.getPolicyDocumentCore({_id:"p1"});
+  await f.savePolicyDocumentCore({policy:p});
+  f.decide=(decision,extra={})=>f.policyReviewCore({decision,policyId:"p1",updatedAt:f.policy.updated_at,confirmed:true,...extra});
+  f.go=()=>f.publishPolicyDocumentCore({_id:"p1",expectedUpdatedAt:f.policy.updated_at});
+  return f;
+}
+
+test("policy version comparison is bound to the selected policy and excludes staff notes, approval evidence and PDF paths",async()=>{
+  const f=await policyReviewFixture();
+  const {policy:p}=await f.getPolicyDocumentCore({_id:"p1"});
+  p.sections[0].bodyHtml="<p>Revised wording</p>";
+  await f.savePolicyDocumentCore({policy:p});
+  await f.decide("SUBMIT",{reviewer:"BB2222",comment:"Private comment"});
+  const params={policyId:"p1",updatedAt:f.policy.updated_at,revisionId:f.history[0].revision_id};
+  const result=await f.comparePolicyRevisionCore(params);
+  assert.match(result.design.sections[0].bodyHtml,/Old wording/);
+  assert.match(result.current.sections[0].bodyHtml,/Revised wording/);
+  assert.doesNotMatch(JSON.stringify(result),/Private comment|AA1111|fingerprint|pdf_file_url|supabase:/);
+  await assert.rejects(f.comparePolicyRevisionCore({...params,updatedAt:"stale"}),/CHANGED_RELOAD/);
+  f.history[0].snapshot.policy_id="someone-else";
+  await assert.rejects(f.comparePolicyRevisionCore(params),/NOT_FOUND/);
+});
+
+test("controlled policy approval locks the saved wording and preserves reader and publication boundaries",async()=>{
+  const f=await policyReviewFixture();
+  await f.decide("SUBMIT",{reviewer:"BB2222"});
+  const {policy:p}=await f.getPolicyDocumentCore({_id:"p1"});
+  assert.equal(p.status,"In Review");
+  await assert.rejects(f.go(),/APPROVAL_REQUIRED/);
+  await assert.rejects(f.savePolicyDocumentCore({policy:{...p,active:true,status:"Published"}}),/APPROVAL_REQUIRED/);
+  await assert.rejects(f.decide("APPROVE"),/REVIEWER/);
+  f.as("CC3333");
+  await assert.rejects(f.decide("APPROVE"),/REVIEWER/);
+  f.as("BB2222");
+  await f.decide("RETURN",{comment:"Confirm wording"});
+  f.as("AA1111");
+  const {policy:d}=await f.getPolicyDocumentCore({_id:"p1"});
+  assert.equal(d.status,"Draft");
+  await f.savePolicyDocumentCore({policy:{...d,title:"Confirmed wording"}});
+  await f.decide("SUBMIT",{reviewer:"BB2222"});
+  f.as("BB2222");
+  await f.decide("APPROVE",{comment:"Reviewed privately"});
+  assert.equal(f.policy.active,false);
+  assert.equal(f.policy.approved_by_sk_id,"BB2222");
+  await assert.rejects(f.go(),/APPROVAL_REQUIRED/);
+  f.as("AA1111");
+  const result=await f.go();
+  assert.equal(result.policy.status,"Published");
+  assert.equal(result.policy.releaseFlow.state,"PUBLISHED");
+  const {document}=await f.getPublicLegalDocumentCore({slug:"sample"});
+  assert.doesNotMatch(JSON.stringify(document),/Reviewed privately|releaseFlow|fingerprint|reviewer/);
+  await assert.rejects(f.savePolicyDocumentCore({policy:{...result.policy,title:"Bypass"}}),/APPROVAL_REQUIRED/);
+  const archived=await f.archivePolicyDocumentCore({_id:"p1",expectedUpdatedAt:f.policy.updated_at});
+  await f.savePolicyDocumentCore({policy:{...archived.policy,status:"Draft"}});
+  await assert.rejects(f.go(),/APPROVAL_REQUIRED/);
+});
+
+test("a scheduled policy release cannot run early, ignore cancellation, or bypass a revoked approval grant",async()=>{
+  const f=await policyReviewFixture();
+  await f.decide("SUBMIT",{reviewer:"BB2222"});
+  f.as("BB2222");
+  await f.decide("APPROVE");
+  f.as("AA1111");
+  const schedule=()=>f.decide("SCHEDULE",{runAt:"2099-01-01"});
+  const due=()=>{f.policy.sections[0].editions.flow.runAt="2025-01-01";};
+  await schedule();
+  assert.equal((await f.runPolicyReleaseSchedule()).published,0);
+  await assert.rejects(f.go(),/APPROVAL_REQUIRED/);
+  await f.decide("UNSCHEDULE");
+  await schedule();due();
+  f.peers.get("BB2222").apps=[];
+  await assert.rejects(f.runPolicyReleaseSchedule(),/SCHEDULE_FAILED/);
+  assert.equal(f.policy.active,false);
+  f.peers.get("BB2222").apps=[{id:"policy-control"}];
+  await schedule();due();
+  f.session={};
+  assert.equal((await f.runPolicyReleaseSchedule()).published,1);
+  assert.equal(f.policy.active,true);
+  assert.equal((await f.runPolicyReleaseSchedule()).published,0);
 });
