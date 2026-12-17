@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · DocuNet PDF verification
+
+The shared DocuNet backend now accepts the Storage object-info response when verifying a PDF. A successful upload alone cannot create a library entry. The reader still requires the current published revision, active definition, effective date and matching staff assignments. No viewer controller or receiver change is required for this fix.
+
 ## INFO / LOG · 2026-12-16 · Publication references
 
 A Document Creator reference can request `?documentId=…` on the DocuNet reader. The Wix controller forwards this as `openDocumentId` on the existing bootstrap response. Only an item from the current viewer’s assigned publications can open. The reader takes its revision from that response. An unavailable target leaves the library accessible with an explicit message. No URL supplies a revision, an acknowledgement or an access grant.

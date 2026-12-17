@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · DocuNet PDF verification
+
+DocuNet checks the Storage object’s top-level `content_type`, `size` and `etag` when validating uploads, existing PDFs and revisions. Storage list rows still carry system fields under `metadata`. On an object-info response, nested metadata belongs to the uploader and cannot override the system fields. File verification failures now have specific messages. See [verification and recovery](../../docs/releases/docunet-governance-phase-4.md#pdf-verification-and-retry).
+
 ## 2026-12-15 · DocuNet registration and revision control
 
 The active storage review protects current and historical policy PDFs, templates, attachments and uploads. The register separates PDF intake, metadata edits and publication. Published replacements are staged under Revisions. Restoration returns to draft. Base and department choices come from the staff organization. This supersedes earlier descriptions of publishing during upload or restoring directly to published status.
