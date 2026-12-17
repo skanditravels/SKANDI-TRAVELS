@@ -177,3 +177,23 @@ This release builds on #284. Install the matched backend modules, page controlle
 Wix checks up to 20 scheduled designs at minute 07 and 20 policies at minute 12 each hour. Only explicitly scheduled versions qualify. The jobs recheck grants, review fingerprints, dates and destination revision locks. A failed release must be inspected before retry. If an interruption leaves a source in Processing, verify the destination before taking further action. Review the Wix job log for errors. Reconcile unrelated jobs in a newer Wix configuration before installing this version.
 
 In isolation, test two authorized staff accounts, a stale tab, an invalid department, a returned revision, an approved language change, a cancelled schedule, a revoked staff grant, a scheduled manual and policy, and a previous member copy after withdrawal. Verify jobs, registry projections and staff assignments in a non-production Wix environment before scheduling real releases.
+
+## 2026-12-16 · Page layout and document references
+
+Open **RIAINTRA Home → Connected systems → Document Creator**. The new header replaces the full routing panel in older examples. The document ID, version and date sit above the contact at the top right. If the addressee is blank, the entire recipient area disappears. Booking ownership, required booking fields and signature rules are unchanged. Each language edition ends with one measured **Document control** block after its body and answer fields. The approved band, logo and repeated footer stay separate.
+
+### Editing
+
+- Choose **Design → Body font size**. Standard retains the existing type scale. Select 9–16 pt to set the body across all editions. The policy editor offers the same choice under **Letterhead and languages**. Small identifying text and page numbers stay compact.
+- Type on the canvas or in Properties. The same editable content flows into A4 or US Letter sheets. Previous and Next move between pages. Browsers supporting wrapped columns stack pages vertically. Other browsers move horizontally. Zoom changes the display scale only. Use **Actual PDF preview** to confirm printed breaks. Browser and PDF font metrics may differ.
+- In a policy, **Website preview** shows the responsive reader. Select **Page layout** for the paginated view.
+- Place the cursor or select text, then choose **Reference → This document**. Renaming or moving a section preserves its destination. Link text remains editable independently. Conditional booking sections cannot be link targets. Update or unlink a missing destination before release.
+- **Reference → Published documents** offers active published policies. Staff copies can also list assigned DocuNet publications and internal policies. Public policies and booking templates get the public list. The normal **Link** command still accepts an HTTPS address. The picker never inserts a signed PDF URL or a private instance.
+
+### Integration and checks
+
+The existing `CREATOR_REQUEST` bridge uses `LIST.layoutTools` and `REFERENCES`. Reader URLs use the canonical site map and configured site origin. The DocuNet controller passes only a document ID to the viewer. The viewer resolves the assigned current revision and requests access through the ordinary authenticated flow. The recipient needs independent access. If a publication is withdrawn or the recipient lacks access, the viewer does not substitute a different document.
+
+Point size is optional in `issuerDetails` and policy letterhead JSON. Stable public section anchors are independent of private review identifiers. PDF destinations include the language to keep jumps within the same edition. No schema change, data rewrite, new receiver or scheduled job is required. Existing archived, signed or issued PDF files are unchanged.
+
+Before release, check an empty recipient, a long recipient, a multi-page form, a table, a translated manual with a contents page and an internal policy. Change the body size, switch paper sizes and remove text to verify the page count contracts. Follow a section reference after an outline move. In DocuNet, verify both assigned and unavailable targets with authorized test accounts. Compare the PDF against the canvas, including the final control, page numbers and the navy band on continuation pages.

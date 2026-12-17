@@ -121,12 +121,16 @@ function load(data) {
     for(const [i,section] of (def.instructions||[]).entries()){
       const wrap=document.createElement("section");
       const title=document.createElement("h3"),copy=document.createElement("div");
+      if(section.anchor)wrap.dataset.reference=section.anchor;
+      copy.className="document-rich-content";
       title.textContent=(i+1)+". "+section.title;
       if(section.bodyHtml){copy.className="document-rich-content";copy.innerHTML=window.SkandiForm.richHtml(section.bodyHtml);}
       else{copy.textContent=section.body;copy.style.whiteSpace="pre-wrap";}
       wrap.append(title,copy);$("bookingAnswers").append(wrap);
     }
     for(const [key,r] of entries)$("bookingAnswers").append(answer({...r,key}));
+    window.SkandiForm?.decorateRecord?.($("bookingAnswers"),{layout:def.layout,number:doc.document_number,
+      version:def.template_version,mode:"Booking member"});
   }
   const edit=inputs.size>0;
   const receipt=data.canAcknowledge===true && !!doc.issued_payload && entries.length>0;

@@ -1,3 +1,4 @@
+import { normalizeRichHtml } from "backend/SKANDI_CORE/documentRich";
 // Shared by the creator, issuing services and booking dispatch. No network calls
 // here. Only the caller may load an authorized source, booking or definition.
 const locales=["en","sv","no","da","fi"];
@@ -28,7 +29,9 @@ export function letterhead(data={},strict=false){
   if(!["US","SE","INT"].includes(region)||strict&&(
     region!=="INT"&&(!issuer||!office)||region==="US"&&!contact||
     region==="SE"&&!/^\d{6}-?\d{4}$/.test(registration)))throw new Error("DOCUMENT_ISSUER_INVALID");
-  return {region,issuer,office,contact,registration:region==="SE"?registration:""};
+  const size=data.fontSize;
+  if(size!==undefined&&(!Number.isInteger(size)||size<9||size>16))throw new Error("DOCUMENT_FONT_SIZE");
+  return {region,issuer,office,contact,...(size!==undefined?{fontSize:size}:{}),registration:region==="SE"?registration:""};
 }
 // Translation content can never change permissions, source bindings, field keys,
 // order, mandatory answers, jurisdiction or workflow.
@@ -193,9 +196,10 @@ export function policyLabel(row,language){
 export function editionHtml({code,version,layout,fields},includeTitle=false){
   const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const h=layout.letterhead||{};
-  return `<section lang="${esc(layout.language)}" style="font:14px/1.4 Arial;color:#022e64;background:white;padding:20px;border-bottom:1px solid #bdc9d6">
+  const size=Number.isInteger(h.fontSize)&&h.fontSize>=9&&h.fontSize<=16?h.fontSize+"pt":"14px";
+  return `<section lang="${esc(layout.language)}" style="font:${size}/1.4 Arial;color:#022e64;background:white;padding:20px;border-bottom:1px solid #bdc9d6">
     ${includeTitle?`<h1>${esc(layout.title)}</h1>`:""}<small>${esc(code)} · v${esc(version)} · ${esc(layout.language.toUpperCase())}</small>
-    ${layout.sections.map((s,i)=>`<div style="${s.format==="break"?"break-before:page":""}">${s.format==="paragraph"?"":`<h3>${s.format==="heading"||layout.style==="letter"?"":(i+1)+". "}${esc(s.title)}</h3>`}<p style="white-space:pre-line">${esc(s.body)}</p></div>`).join("")}
+    ${layout.sections.map((s,i)=>`<div ${s.anchor?`id="${esc(s.anchor)}"`:""} style="${s.format==="break"?"break-before:page":""}">${s.format==="paragraph"?"":`<h3>${s.format==="heading"||layout.style==="letter"?"":(i+1)+". "}${esc(s.title)}</h3>`}${s.bodyHtml?normalizeRichHtml(s.bodyHtml):`<p style="white-space:pre-line">${esc(s.body)}</p>`}</div>`).join("")}
     <div style="display:grid;grid-template-columns:repeat(12,1fr)">${fields.map(f=>`<div style="grid-column:span ${Number(layout.grid?.[f.key]?.width)||12};border:1px solid #bdc9d6;padding:7px"><small>${esc(f.label)}</small><br>${esc(f.text)}</div>`).join("")}</div>
     <small>${esc([h.issuer,h.office,h.registration,h.contact].filter(Boolean).join(" · "))}</small></section>`;
 }

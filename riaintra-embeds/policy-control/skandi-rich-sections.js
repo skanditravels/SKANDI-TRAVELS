@@ -32,7 +32,68 @@ function command(editor,cmd,value){
   document.execCommand(cmd,false,value||null);changed(editor);
 }
 const button=(action,label,title=label)=>'<button type="button" data-rich-action="'+esc(action)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+label+'</button>';
-function extraToolbar(){return button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
+function fontSizes(value){
+  return [null,9,10,11,12,13,14,15,16].map(size=>`<option value="${size||""}" ${value===size?"selected":""}>${size?size+" pt":"Standard"}</option>`).join("");
+}
+function references(editor){
+  const context=window.SKANDICreator.referenceContext();
+  if(!context)return;
+  const dialog=document.createElement("dialog");
+  dialog.className="dc-references";
+  dialog.setAttribute("aria-label","Insert reference");
+  dialog.innerHTML=`<form method="dialog"><header><strong>Insert reference</strong><button>Close</button></header></form>
+    <div class="dc-ref-choices"><button type="button" aria-pressed="true">This document</button>
+      <button type="button" aria-pressed="false">Published documents</button></div>
+    <label>Link text<input maxlength="240" placeholder="Use the title of the destination"></label>
+    <input type="search" aria-label="Find a destination" placeholder="Search by title or code">
+    <p role="status"></p><div class="dc-ref-results"></div>`;
+  const [local,external]=dialog.querySelectorAll(".dc-ref-choices button");
+  const [label,filter]=dialog.querySelectorAll("input"),list=dialog.lastElementChild,note=dialog.querySelector("p");
+  const selected=ranges.get(editor)?.toString().trim()||"";
+  label.value=selected.slice(0,240);
+  let docs=null,other=false,loading=false,unavailable=false,error="";
+  function render(){
+    const query=filter.value.trim().toLowerCase();
+    local.setAttribute("aria-pressed",String(!other));external.setAttribute("aria-pressed",String(other));
+    list.replaceChildren();
+    const entries=other?docs||[]:context.sections;
+    for(const item of entries){
+      const title=item.text||item.title||item.code;
+      const meta=other?[item.source,item.code].filter(Boolean).join(" · "):"";
+      if(!title||!(title+" "+meta).toLowerCase().includes(query))continue;
+      const choice=document.createElement("button");choice.type="button";choice.textContent=title;
+      if(meta){const line=document.createElement("small");line.textContent=meta;choice.append(line);}
+      choice.onclick=()=>{
+        const href=other?item.href:"#"+(item.anchor||item.assign());
+        if(!/^(?:#ref-[a-zA-Z0-9_-]{1,80}|https:\/\/[^\s\\]+)$/.test(href)){
+          note.textContent="This destination is unavailable.";return;
+        }
+        dialog.close();
+        insert(editor,`<a href="${esc(href)}" rel="noopener noreferrer">${esc(label.value.trim()||item.label||title)}</a>`);
+      };
+      list.append(choice);
+    }
+    note.textContent=other&&loading?"Loading published documents…":other&&error?error:
+      other&&unavailable?"DocuNet could not be loaded. Only policies are available.":
+      !list.childElementCount?(other?"No matching published documents.":"No matching sections. Conditional sections cannot be targets."):
+      other?(context.staff?"Readers need their own permission to open staff documents.":"Only public documents are shown."):"Choose a section to jump to.";
+  }
+  external.onclick=async()=>{
+    other=true;filter.value="";
+    if(docs||loading)return render();
+    loading=true;error="";render();
+    try{
+      const result=await context.list();
+      if(!Array.isArray(result.documents))throw Error();
+      docs=result.documents;unavailable=!!result.libraryUnavailable;
+    }catch{error="Could not load the document list. Select Published documents to retry.";}
+    finally{loading=false;render();}
+  };
+  local.onclick=()=>{other=false;filter.value="";render();};filter.oninput=render;
+  dialog.onclose=()=>dialog.remove();
+  (document.getElementById("creator")?.parentElement||document.body).append(dialog);render();dialog.showModal();filter.focus();
+}
+function extraToolbar(){return (window.SKANDICreator?.supportsLayout?.()?button("reference","Reference","Link to a section or published document")+button("unlink","Unlink","Remove link"):"")+button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
 function toolbar(){return '<div class="doc-rich-toolbar">'+button("bold","<b>B</b>","Bold")+button("italic","<i>I</i>","Italic")+button("underline","<u>U</u>","Underline")+button("strikeThrough","<s>S</s>","Strikethrough")+button("heading","Heading")+button("paragraph","Paragraph")+button("insertUnorderedList","• List","Bulleted list")+button("insertOrderedList","1. List","Numbered list")+button("link","Link")+extraToolbar()+button("undo","Undo")+button("redo","Redo")+button("removeFormat","Clear formatting")+'</div>';}
 function table(editor){
   const rows=Number(window.prompt("Number of rows (including header, 2–30)","4"));
@@ -101,9 +162,12 @@ document.addEventListener("mousedown",e=>{if(e.target.closest("[data-rich-action
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-rich-action]");
   if(!action)return;
-  const toolbar=action.closest(".doc-rich-toolbar,.rich-toolbar"),editor=toolbar?.nextElementSibling;
+  const toolbar=action.closest(".doc-rich-toolbar,.rich-toolbar");
+  const editor=toolbar?.closest(".dc-canvas-tools")?document.querySelector("#dcPage [data-live=body].dc-selected"):toolbar?.nextElementSibling;
   if(!editor||editor.getAttribute("contenteditable")!=="true")return;
   const kind=action.dataset.richAction;
+  if(kind==="reference")return references(editor);
+  if(kind==="unlink")return command(editor,"unlink");
   if(kind==="table")return table(editor);
   if(kind==="row"||kind==="column")return expandTable(editor,kind);
   if(kind==="image")return importImage(editor);
@@ -133,7 +197,7 @@ async function showPdf(file){
   const bytes=Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0));
   const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
   const overlay=document.createElement("div");overlay.className="doc-pdf-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Actual PDF preview");
-  overlay.innerHTML='<section class="doc-pdf-dialog"><header class="doc-pdf-toolbar"><strong>Actual PDF preview</strong><button type="button" data-pdf="prev" aria-label="Previous page">Previous</button><span data-pdf="count">Loading…</span><button type="button" data-pdf="next">Next</button><label>Zoom <select data-pdf="zoom"><option value="fit">Fit page</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><a data-pdf="download">Download PDF</a><button type="button" data-pdf="close">Close</button></header><p class="doc-pdf-status" role="status">Rendering the actual generated PDF…</p><div class="doc-pdf-viewport"><canvas aria-label="Rendered PDF page"></canvas></div></section>';
+  overlay.innerHTML='<section class="doc-pdf-dialog"><header class="doc-pdf-toolbar"><strong>Actual PDF preview</strong><button type="button" data-pdf="prev" aria-label="Previous page">Previous</button><span data-pdf="count">Loading…</span><button type="button" data-pdf="next">Next</button><label>Zoom <select data-pdf="zoom"><option value="fit">Fit page</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><a data-pdf="download">Download PDF</a><button type="button" data-pdf="close">Close</button></header><p class="doc-pdf-status" role="status">Rendering the actual generated PDF…</p><div class="doc-pdf-viewport"><div class="doc-pdf-paper"><canvas aria-label="Rendered PDF page"></canvas><div class="doc-pdf-links"></div></div></div></section>';
   const get=k=>overlay.querySelector('[data-pdf="'+k+'"]'),canvas=overlay.querySelector("canvas"),viewport=overlay.querySelector(".doc-pdf-viewport"),status=overlay.querySelector(".doc-pdf-status");
   let pdf=null,task=null,index=1,serial=0,closed=false,resizeObserver;
   const close=()=>{
@@ -143,9 +207,41 @@ async function showPdf(file){
   const key=e=>{if(e.key==="Escape")close();};
   activePreview={close};document.addEventListener("keydown",key);(document.getElementById("creator")?.parentElement||document.body).append(overlay);
   get("download").href=url;get("download").download="preview-"+(file.fileName||"document.pdf");get("close").onclick=close;get("close").focus();
+  const layer=overlay.querySelector(".doc-pdf-links");
+  async function jump(dest,version){
+    try{
+      const target=typeof dest==="string"?await pdf.getDestination(dest):dest;
+      const pageNumber=(Number.isInteger(target[0])?target[0]:await pdf.getPageIndex(target[0]))+1;
+      if(closed||version!==serial||pageNumber<1||pageNumber>pdf.numPages)return;
+      index=pageNumber;
+      await draw();
+      const page=await pdf.getPage(index);
+      if(closed||serial!==version+1)return;
+      const view=page.getViewport({scale:canvas.clientWidth/page.view[2]});
+      viewport.scrollTop=target[1]?.name==="XYZ"&&Number.isFinite(target[3])?
+        Math.max(0,view.convertToViewportPoint(0,target[3])[1]-16):0;
+    }catch{if(!closed)status.textContent="This reference could not be opened.";}
+  }
+  async function linkLayer(page,view,version){
+    const annotations=await page.getAnnotations();
+    if(closed||version!==serial)return;
+    for(const a of annotations){
+      if(a.subtype!=="Link"||!a.rect||!a.dest&&!/^https?:\/\//i.test(a.url||""))continue;
+      const link=document.createElement("a");
+      const [x,y,x2,y2]=view.convertToViewportRectangle(a.rect);
+      Object.assign(link.style,{left:Math.min(x,x2)+"px",top:Math.min(y,y2)+"px",width:Math.abs(x2-x)+"px",height:Math.abs(y2-y)+"px"});
+      if(a.dest){
+        link.href="#";link.title="Go to referenced section";
+        link.onclick=e=>{e.preventDefault();void jump(a.dest,version);};
+      }else{
+        link.href=a.url;link.title=a.url;link.target="_blank";link.rel="noopener noreferrer";
+      }
+      link.setAttribute("aria-label",link.title);layer.append(link);
+    }
+  }
   async function draw(){
     if(!pdf||closed)return;
-    const version=++serial;
+    const version=++serial;layer.replaceChildren();
     if(task){task.cancel();try{await task.promise;}catch{}}
     if(closed||version!==serial)return;
     const page=await pdf.getPage(index);if(closed||version!==serial)return;
@@ -157,7 +253,9 @@ async function showPdf(file){
     get("count").textContent=index+" / "+pdf.numPages;get("prev").disabled=index===1;get("next").disabled=index===pdf.numPages;
     const mm=(n=>Math.round(n*25.4/72));status.textContent=mm(page.view[2]-page.view[0])+" × "+mm(page.view[3]-page.view[1])+" mm · "+(zoom==="fit"?"Fit page":Math.round(cssScale*100)+"% CSS print scale")+" · Draft preview, not published";
     task=page.render({canvasContext:canvas.getContext("2d"),viewport:v});
-    try{await task.promise;}catch(e){if(e.name!=="RenderingCancelledException"&&!closed)status.textContent="Preview rendering failed. Download the PDF to inspect it.";}
+    try{await task.promise;}catch(e){if(e.name!=="RenderingCancelledException"&&!closed)status.textContent="Preview rendering failed. Download the PDF to inspect it.";return;}
+    try{await linkLayer(page,page.getViewport({scale:96/72*cssScale}),version);}
+    catch{if(!closed&&version===serial)status.textContent+=" · Open the downloaded PDF to follow links.";}
   }
   get("prev").onclick=()=>{if(index>1){index--;void draw();}};
   get("next").onclick=()=>{if(pdf&&index<pdf.numPages){index++;void draw();}};
@@ -172,5 +270,5 @@ async function showPdf(file){
     if("ResizeObserver" in window){resizeObserver=new ResizeObserver(()=>{if(get("zoom").value==="fit")void draw();});resizeObserver.observe(viewport);}
   }catch(e){if(!closed)status.textContent="The PDF viewer is unavailable. Download the generated PDF to inspect exact pagination.";}
 }
-window.SkandiRich=Object.freeze({toolbar,extraToolbar,showPdf});
+window.SkandiRich=Object.freeze({fontSizes,toolbar,extraToolbar,showPdf});
 })();

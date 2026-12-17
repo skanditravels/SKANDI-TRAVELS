@@ -178,7 +178,7 @@ function documentRoute(item={}){
 
 function sectionHtml(item){
   const level=Math.min(5,2+item.depth);
-  return `<section id="${esc(item.anchor)}" data-policy-section="${esc(item.anchor)}">
+  return `<section id="${esc(item.anchor)}" data-policy-section="${esc(item.anchor)}" data-reference="ref-${esc(item.id)}">
     <h${level}><span class="section-number">${esc(item.label)}</span>${esc(item.title||"Untitled Section")}</h${level}>
     ${cleanHtml(item.bodyHtml||"")}
   </section>`;
@@ -536,7 +536,6 @@ function render(){
   if(!current)return;
 
   const flat=flatten(current.sections);
-  const approved=current.approvedByName||"SKANDI Legal / Compliance";
   const body=flat.length
     ?flat.map(sectionHtml).join("")
     :current.bodyHtml
@@ -573,18 +572,6 @@ function render(){
 
         ${acknowledgementMarkup()}
 
-        <section class="document-control" data-section-id="policy-document-control">
-          <h2>Document Control</h2>
-          <table class="control-table">
-            <tr><th>Document ID</th><td>${esc(current.documentId||"Not set")}</td></tr>
-            <tr><th>Version</th><td>${esc(current.version)}</td></tr>
-            <tr><th>Effective Date</th><td>${esc(formatDate(current.effectiveDate))}</td></tr>
-            <tr><th>Last Updated</th><td>${esc(formatDate(current.updatedAt))}</td></tr>
-            <tr><th>Approved By</th><td>${esc(approved)}</td></tr>
-            <tr><th>Owner</th><td>${esc(current.owner)}</td></tr>
-            <tr><th>Classification</th><td>External Publication</td></tr>
-          </table>
-        </section>
       </div>
       <div class="policy-letterfooter" id="policyLetterFooter"></div>
     </article>`;

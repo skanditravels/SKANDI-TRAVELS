@@ -127,6 +127,9 @@
 .doc-pdf-toolbar button:disabled{opacity:.45;cursor:default}
 .doc-pdf-status{margin:0;padding:9px 12px;font:12px Arial,sans-serif;color:#25384f;background:#fff;border-bottom:1px solid #d3deea}
 .doc-pdf-viewport{flex:1;min-height:0;overflow:auto;padding:14px;text-align:center;background:#d8dfe8}
+.doc-pdf-paper{position:relative;margin:auto;width:max-content}
+.doc-pdf-links a{position:absolute;display:block}
+.doc-pdf-links a:hover,.doc-pdf-links a:focus-visible{background:#317aba27;outline:1px solid #317aba}
 .doc-pdf-viewport canvas{display:block;max-width:none;margin:0 auto;background:#fff;box-shadow:0 2px 12px #152f4d38}
 @media(max-width:650px){.doc-pdf-overlay{padding:0}.doc-pdf-toolbar{gap:6px;padding:8px}.doc-pdf-toolbar strong{flex-basis:100%}.doc-rich-toolbar button,.rich-toolbar button[data-rich-action]{min-height:38px}.doc-rich-input{font-size:16px}}
 @media print{.doc-pdf-overlay{display:none!important}}
@@ -243,3 +246,66 @@
   #creator .dc-studio .dc-preview>.dc-between{gap:5px}
   #creator #dcPicker{padding:16px}
 }
+
+/* Paper dimensions at 96 dpi. Scale the sheet as a unit so a narrow device
+   never changes the printable width, field grid or line breaks. */
+:is(#creator,#policyApp) #dcPage{min-width:0;max-width:100%}
+:is(#creator,#policyApp) .dc-page-bar{display:flex;align-items:center;justify-content:center;gap:9px;padding:6px 0;background:#edf2f7;color:#153556;font:600 12px Arial;position:sticky;top:0;z-index:4}
+:is(#creator,#policyApp) .dc-page-bar output{font-variant-numeric:tabular-nums}
+:is(#creator,#policyApp) .dc-page-bar button{font:600 13px Arial;color:#022e64;background:#fff;border:1px solid #bccbda;border-radius:4px;min-width:34px;min-height:32px;padding:3px 8px;cursor:pointer}
+:is(#creator,#policyApp) .dc-page-bar button:disabled{opacity:.45;cursor:default}
+:is(#creator,#policyApp) .dc-viewport{width:100%;overflow:auto;overscroll-behavior-x:contain}
+:is(#creator,#policyApp) .dc-sleeve{position:relative;margin:0 auto;overflow:clip}
+:is(#creator,#policyApp) .dc-print{position:absolute;top:0;left:0;transform-origin:top left;display:block;aspect-ratio:auto;box-shadow:none;padding:0;background:transparent;overflow:visible;min-height:0;font:var(--sf-body,10.5pt)/1.44 Arial,Helvetica,sans-serif;color:#27384c;overflow-wrap:anywhere}
+:is(#creator,#policyApp) .dc-print>.dc-papers{position:absolute;inset:0;pointer-events:none;padding:0;margin:0;background:none;color:#022e64;font:11px Arial}
+:is(#creator,#policyApp) .dc-paper{position:absolute;top:0;left:0;box-sizing:border-box;width:100%;height:var(--paper-height);background:white;box-shadow:inset 0 0 0 1px #d8e0ea;scroll-margin-top:46px}
+:is(#creator,#policyApp) .dc-paper .dc-band{padding:0 72px;background:#022e64;color:white;font:700 11px/35px Arial;letter-spacing:.045em}
+:is(#creator,#policyApp) .dc-paper .dc-folio{position:absolute;left:72px;right:72px;bottom:23px;margin:0;padding:0;letter-spacing:normal}
+:is(#creator,#policyApp) .dc-paper .sf-letter-footer{margin-top:0}
+:is(#creator,#policyApp) .dc-print>.dc-flow{position:relative;top:52px;margin:0 72px;padding:0;column-count:1;column-fill:auto;column-gap:168px;height:calc(var(--paper-height) - 182px);orphans:2;widows:2}
+:is(#creator,#policyApp) .dc-print>.dc-flow.dc-stack{height:auto;column-height:calc(var(--paper-height) - 182px);column-wrap:wrap;row-gap:206px}
+:is(#creator,#policyApp) .dc-flow :is(.sf-control,.sf-summary,.sf-letter-wrap,.sf-line,.sf-cell,.dc-boxes>div,tr,img,.dc-toc a){break-inside:avoid}
+:is(#creator,#policyApp) .dc-flow :is(.dc-toc h3,h2,h3,h4,.sf-heading,.sf-group-title){break-after:avoid}
+:is(#creator,#policyApp) .dc-flow :is(.sf-break,.dc-break){break-before:column}
+:is(#creator,#policyApp) .dc-flow .sf-heading{display:block;margin:0 0 5px}
+:is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content,.sf-prose .sf-instructions,.document-rich-content :is(p,li,td,th,table),.sf-rich-content :is(p,li,td,th,table)){font-size:var(--sf-body,10.5pt);line-height:1.45}
+:is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) img{max-height:calc(var(--paper-height) - 220px)}
+:is(#creator,#policyApp) .dc-flow .dc-prose>h3{margin:14px 0 5px;font-size:var(--heading,14pt)}
+:is(#creator,#policyApp) .dc-flow .sf-title{font-size:17pt}
+:is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) :is(p,li){font-size:inherit}
+:is(#creator,#policyApp) .dc-flow h2{font-size:18pt;margin:0 0 16px}
+:is(#creator,#policyApp) .dc-flow .dc-toc{margin-bottom:0}
+:is(#creator,#policyApp) .dc-flow .dc-toc a{font-size:10pt}
+:is(#creator,#policyApp) .dc-flow .sf-control{margin-top:20px}
+:is(#creator,#policyApp) .dc-flow .dc-boxes:empty{display:none}
+:is(#creator,#policyApp) .dc-flow .dc-prose .document-rich-content{margin-bottom:12px}
+:is(#creator,#policyApp) .dc-flow .sf-group{display:block;position:relative;padding-left:8%;background:#eaf0f7;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+:is(#creator,#policyApp) .dc-flow .sf-index{position:absolute;left:0;top:0;width:8%;height:30px}
+:is(#creator,#policyApp) .dc-flow .sf-track{border-left:1px solid #354358}
+:is(#creator,#policyApp) .dc-flow .sf-cell .sf-hint{font-size:var(--sf-body,10pt)}
+:is(#creator,#policyApp) .dc-flow .dc-boxes>div span{font-size:var(--sf-body,10pt);overflow-wrap:anywhere}
+:is(#creator,#policyApp) .dc-flow a{color:#075b91;text-decoration:underline;cursor:pointer}
+:is(#creator,#policyApp) .dc-flow :is([id],[data-reference]){scroll-margin-top:54px}
+:is(#creator,#policyApp) .dc-studio .dc-flow .doc-rich-toolbar:has(+.dc-selected){display:none}
+:is(#creator,#policyApp) .dc-canvas-tools{display:none}
+:is(#creator,#policyApp) .dc-preview:has(.dc-flow [data-live=body].dc-selected) .dc-canvas-tools{display:block}
+@media(max-width:800px){:is(#creator,#policyApp) .dc-preview{overflow:visible}}
+
+#policyPaper.dc-preview{max-width:100%;width:min(100%,820px);margin:16px auto;position:relative;top:0}
+#policyPaper .dc-flow h1{font-size:18pt;color:#022e64}
+#policyPaper .dc-flow :is(p,li,section,td,th){font-size:var(--sf-body,10.5pt)}
+#policyPaper .dc-flow .toc a{display:block;color:#022e64;break-inside:avoid}
+.dc-references{width:min(490px,94vw);max-height:90vh;overflow:auto;padding:20px;border:1px solid #c3d2e0;border-radius:10px;background:#fff;color:#143457;font:14px/1.4 Arial;box-shadow:0 15px 65px #05214a32}
+.dc-references::backdrop{background:#061c39a1}
+.dc-references header,.dc-ref-choices{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:15px}
+.dc-references header strong{font-size:20px;color:#022e64}
+.dc-references :is(button,input){box-sizing:border-box;border-radius:5px;padding:9px 10px;border:1px solid #b0c3d6;background:#fff;color:#022e64;font:inherit}
+.dc-references input{width:100%;display:block;margin:4px 0 14px}
+.dc-references button{cursor:pointer;font-weight:600}
+.dc-ref-choices button{flex:1;align-self:stretch}
+.dc-references button:hover{background:#edf4ff}
+.dc-references button[aria-pressed=true]{background:#022e64;color:#fff}
+.dc-references p{font-size:13px;color:#4b6380}
+.dc-ref-results{display:grid;gap:6px;max-height:38vh;overflow:auto}
+.dc-ref-results button{text-align:left;overflow-wrap:anywhere}
+.dc-ref-results small{display:block;color:#4b6380;font-weight:400;margin-top:3px}

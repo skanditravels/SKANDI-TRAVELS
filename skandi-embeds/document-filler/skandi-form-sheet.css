@@ -15,6 +15,7 @@
 .sf-title{font:bold clamp(17px,3.25cqw,27px)/1.07 Arial;letter-spacing:-.029em;color:#111c2b}
 .sf-sheet .sf-instructions,.sf-value,.sf-required{font-size:clamp(12px,1.68cqw,15px);line-height:1.45;margin:0;white-space:pre-wrap}
 .sf-sheet .sf-instructions{color:var(--sf-ink)}
+.sf-sheet .sf-purpose .sf-instructions{font-size:var(--sf-body,1em)}
 .sf-required,.sf-heading{color:var(--sf-navy)}
 .sf-prose{padding:var(--sf-space);border:solid var(--sf-rule);border-width:0 1px 1px}
 .sf-group{display:grid;grid-template-columns:8.5% minmax(0,1fr);border:solid var(--sf-rule);border-width:0 1px 1px}
@@ -64,22 +65,28 @@
 .sf-letterhead .sf-brand{flex:0 0 38%}
 .sf-letterhead .sf-brand img{max-width:180px;object-fit:contain}
 .sf-office{text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;color:#253e5b;font-size:11px;flex:1}
-.sf-routing{display:grid;grid-template-columns:1fr 1fr;background:#f4f7fa;border:1px solid #c9d4e2;border-left:3px solid #022e64}
-.sf-routing-party,.sf-routing-data{padding:10px;min-width:0;overflow-wrap:anywhere}
-.sf-routing-data{border-left:1px solid #c9d4e2}
-.sf-routing-value{white-space:pre-wrap;color:#022e64;font-size:11px}
-.sf-routing-party>.sf-routing-value{margin-top:8px}
-.sf-routing-row{display:grid;grid-template-columns:43% minmax(0,1fr);gap:5px;padding-top:5px;align-items:baseline}
-.sf-routing-row .sf-routing-key{font-size:9px;text-transform:uppercase;font-weight:bold;color:#516a86}
-.sf-routing-row b{text-align:right}
-.sf-letter-foot{border-top:1.5px solid #022e64;padding-top:8px;margin-top:20px;color:#516a86;font:10px/1.35 Arial}
+.sf-identity{display:block;font-size:11px;letter-spacing:.025em;color:#022e64}
+.sf-contact{margin-top:3px}
+.sf-recipient{padding-bottom:4px}
+.sf-recipient .sf-routing-value{margin-top:4px;white-space:pre-wrap}
+.sf-control{break-inside:avoid;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 16px;border-top:1px solid #022e64;margin:18px 0 0;padding:9px 0;color:#022e64;font:11px/1.35 Arial;text-align:left}
+.sf-control-title{grid-column:1/-1;font-size:12px;letter-spacing:.045em;text-transform:uppercase;margin-bottom:2px}
+.sf-routing-value{overflow-wrap:anywhere;color:#022e64;font-size:11px}
+.sf-routing-row{display:grid;grid-template-columns:38% minmax(0,1fr);gap:5px;align-items:baseline}
+.sf-routing-key{color:#516a86;font-size:10px;font-weight:600;overflow-wrap:anywhere}
+.sf-letter-foot{color:#516a86;font:10px/1.35 Arial}
+.sf-letter-footer{border-top:1px solid #a5b7ca;padding-top:8px;margin-top:18px}
+.sf-record .document-rich-content,.sf-record .document-rich-content p,.sf-sheet .sf-prose :is(.sf-instructions,.sf-rich-content),.controlled-policy-sheet :is(.policy-body,.introduction,.document-introduction,.policy-body p,.policy-body li,.policy-body td,.policy-body th){font-size:var(--sf-body,inherit)}
+.sf-sheet .sf-prose .sf-heading{font-size:max(1em,var(--sf-body,1em))}
+.sf-sheet .sf-cell .sf-hint{font-size:var(--sf-body,11px)}
+[data-reference]:focus{outline:2px solid #317aba;outline-offset:2px}
 .sf-letter-footer,.sf-letter-page{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 .sf-footer-copy{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
 .sf-letter-footer .sf-member{width:115px;text-align:center;flex:0 0 115px}
 .sf-letter-footer .sf-member img{width:100%;height:24px;object-fit:contain}
 .sf-letter-page{margin-top:9px;color:#022e64}
-@container (max-width:390px){.sf-routing{grid-template-columns:1fr}.sf-routing-data{border-left:0;border-top:1px solid #c9d4e2}.sf-letterhead{gap:8px}.sf-routing-row{grid-template-columns:45% minmax(0,1fr)}}
-@media print{.sf-letterhead,.sf-routing,.sf-letter-foot{break-inside:avoid}}
+@container (max-width:490px){.sf-control{grid-template-columns:1fr}.sf-letterhead{gap:8px}}
+@media print{.sf-letterhead,.sf-recipient,.sf-control,.sf-letter-footer{break-inside:avoid}}
 
 /* Shared policy document sheet. Page navigation and acknowledgement stay outside
    the letterhead; avoid badge treatments for routing values. */
@@ -91,7 +98,7 @@
 .controlled-policy-sheet .sf-routing-value{font-weight:600}
 .controlled-policy-sheet .sf-routing-row .sf-routing-key{letter-spacing:.02em}
 @media print{
-  .controlled-policy-sheet #policyLetterhead,.controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .controlled-policy-sheet #policyLetterhead{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
 }
 

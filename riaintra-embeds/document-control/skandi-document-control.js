@@ -330,11 +330,12 @@ function instanceView(data) {
         return wrap.firstElementChild;
       }});
   }else{
-    fields.innerHTML=(data.layout?.sections||[]).map((s,i)=>'<section><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div class="document-rich-content">'+(s.bodyHtml?window.SkandiForm.richHtml(s.bodyHtml):esc(s.body).replace(/\n/g,'<br>'))+'</div></section>').join("")+
+    fields.innerHTML=(data.layout?.sections||[]).map((s,i)=>'<section data-reference="'+esc(s.anchor||"")+'"><h3>'+(i+1)+'. '+esc(s.title)+'</h3><div class="document-rich-content">'+(s.bodyHtml?window.SkandiForm.richHtml(s.bodyHtml):esc(s.body).replace(/\n/g,'<br>'))+'</div></section>').join("")+
       data.fields.map((f,i)=>{
         const group=data.layout?.grid?.[f.key]?.group;
         return (group&&group!==data.layout?.grid?.[data.fields[i-1]?.key]?.group?'<h3>'+esc(group)+'</h3>':'')+answer(f,writable);
       }).join("");
+    window.SkandiForm?.decorateRecord?.(fields,{layout:data.layout,number:d.document_number,version:data.template,mode:"Staff copy"});
   }
   const stamp={documentId:d.id,expectedVersion:d.version,expectedUpdatedAt:d.updated_at};
   if ($("staffPdf")) $("staffPdf").onclick=()=>request("PDF",stamp);

@@ -1,10 +1,11 @@
+import { SITE_MAP } from "public/siteMap";
 import { checkedProfile, recordEvent, publicFlow, requireRelease, reviewTransition, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
 import { documentLanguage, policyEdition, policyLabel, letterhead } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/policyControl.js
 // V12 canonical Policy Control + internal legal read model.
 
-import { normalizeRichHtml } from "backend/SKANDI_CORE/documentRich";
+import { checkSectionReferences, normalizeRichHtml } from "backend/SKANDI_CORE/documentRich";
 import { generatePolicyFile, policyFileUrl, renderPolicyPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
@@ -50,7 +51,7 @@ function flatten(items,p=[]){const out=[];arr(items).forEach((i,n)=>{const path=
 function plain(v){return clean(String(v||"").replace(/<br\s*\/?>/gi,"\n").replace(/<\/(p|li)>/gi,"\n").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/\s{2,}/g," "),100000)}
 function doc(intro,ss){const f=flatten(ss),body=[intro,...f.map(i=>`<section id="${i.anchor}"><h${Math.min(6,2+i.depth)}>${i.label} ${i.title}</h${Math.min(6,2+i.depth)}>${i.bodyHtml}</section>`)].join("");return{toc:f.map(({id,number,label,depth,anchor,title})=>({id,number,label,depth,anchor,title})),bodyHtml:body,bodyPlainText:[plain(intro),...f.map(i=>`${i.label} ${i.title}\n${plain(i.bodyHtml)}`)].filter(Boolean).join("\n\n")}}
 function hash(v){let h=2166136261,s=JSON.stringify(v);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return`fnv1a-${(h>>>0).toString(16).padStart(8,"0")}`}
-function map(r={}){return{...(r.review_state?{reviewState:r.review_state,reviewer:r.reviewer,due:r.due,runAt:r.run_at}:{}),_id:r.policy_id,policyId:r.policy_id,documentId:r.document_id,title:r.title,slug:r.slug,scope:r.scope,brand:r.brand,publicType:r.public_type||"custom",status:r.status,category:r.category,summary:r.summary,introductionHtml:r.introduction_html,sections:r.sections||[],toc:r.toc||[],bodyHtml:r.body_html||"",bodyPlainText:r.body_plain_text||"",effectiveDate:r.effective_date||"",reviewMode:r.review_mode||"none",reviewIntervalMonths:r.review_interval_months,reviewDate:r.review_date||"",owner:r.owner,approvedBySkId:r.approved_by_sk_id||"",approvedByName:r.approved_by_name||"",version:r.version,pdfUrl:"",pdfFileName:r.pdf_file_name||"",pdfStatus:r.pdf_status||"pending",pdfError:r.pdf_error||"",sourcePdfName:r.source_pdf_name||"",acknowledgementRequired:r.acknowledgement_required===true,featured:r.featured===true,active:r.active===true,sortOrder:Number(r.sort_order||999),publishedAt:r.published_at||"",updatedAt:r.updated_at||"",route:r.scope==="external"?`/about/legal/policies?slug=${encodeURIComponent(r.slug)}`:`/riaintra/success-factors/legal-internal/policies-internal?slug=${encodeURIComponent(r.slug)}`}}
+function map(r={}){return{...(r.review_state?{reviewState:r.review_state,reviewer:r.reviewer,due:r.due,runAt:r.run_at}:{}),_id:r.policy_id,policyId:r.policy_id,documentId:r.document_id,title:r.title,slug:r.slug,scope:r.scope,brand:r.brand,publicType:r.public_type||"custom",status:r.status,category:r.category,summary:r.summary,introductionHtml:r.introduction_html,sections:r.sections||[],toc:r.toc||[],bodyHtml:r.body_html||"",bodyPlainText:r.body_plain_text||"",effectiveDate:r.effective_date||"",reviewMode:r.review_mode||"none",reviewIntervalMonths:r.review_interval_months,reviewDate:r.review_date||"",owner:r.owner,approvedBySkId:r.approved_by_sk_id||"",approvedByName:r.approved_by_name||"",version:r.version,pdfUrl:"",pdfFileName:r.pdf_file_name||"",pdfStatus:r.pdf_status||"pending",pdfError:r.pdf_error||"",sourcePdfName:r.source_pdf_name||"",acknowledgementRequired:r.acknowledgement_required===true,featured:r.featured===true,active:r.active===true,sortOrder:Number(r.sort_order||999),publishedAt:r.published_at||"",updatedAt:r.updated_at||"",route:(r.scope==="external"?SITE_MAP.policies:SITE_MAP.internalPolicies)+"?slug="+encodeURIComponent(r.slug)}}
 function reviewSummary(rows=[]){const now=Date.now(),soon=now+31*86400000;let overdue=0,dueSoon=0;for(const r of rows){const t=Date.parse(r.review_date||"");if(Number.isFinite(t)){if(t<now)overdue++;else if(t<=soon)dueSoon++}}return{overdue,dueSoon}}
 async function listRows(filters={}){let q={select:POLICY_REGISTRY_COLUMNS+",review_state:sections->0->editions->flow->>state,reviewer:sections->0->editions->flow->>reviewer,due:sections->0->editions->flow->>due,run_at:sections->0->editions->flow->>runAt",deleted_at:"is.null",order:"sort_order.asc,title.asc",limit:500};if(filters.scope&&filters.scope!=="all")q.scope=`eq.${filters.scope}`;if(filters.status&&filters.status!=="all")q.status=`eq.${filters.status}`;let rows=await restRequest({table:POLICY,query:q});const s=lower(filters.search);if(s)rows=rows.filter(r=>[r.title,r.document_id,r.slug,r.brand,r.category,r.summary].join(" ").toLowerCase().includes(s));return rows}
 async function revision(action,before,after,who,summary="",details={}){await restRequest({table:REVISIONS,method:"POST",body:{revision_id:uid("REV"),policy_id:after?.policy_id||before?.policy_id,action,version_from:before?.version||null,version_to:after?.version||null,change_summary:clean(summary,2000),changed_fields:details,previous_snapshot:before||{},snapshot:after||{},created_by_sk_id:who.skId||null,created_by_name:who.name||null},prefer:"return=minimal"})}
@@ -100,10 +101,19 @@ function previousReviews(row){
   return row.status==="Published"&&row.active?
     reviewEditions(policyDesign(row),{},Object.keys(root.translations),"",true).reviews:{};
 }
+function checkPolicyLinks(row){
+  const translations=row.sections?.[0]?.editions?.translations||{};
+  for(const edition of [row,...Object.values(translations)]){
+    const targets=flatten(edition.sections).map(s=>({anchor:"ref-"+s.id,bodyHtml:s.bodyHtml}));
+    checkSectionReferences(targets,edition.introduction_html||edition.introductionHtml);
+  }
+}
 function checkPolicyEditions(row){
+  checkPolicyLinks(row);
   if(row.sections?.[0]?.editions)requireReviewedEditions(policyDesign(row),previousReviews(row));
 }
 function reviewPolicy(body,before,input,who,session){
+  if(body.status==="Published"||body.active)checkPolicyLinks(body);
   const root=body.sections?.[0]?.editions;
   if(!root)return;
   const approve=input.approveLanguages||[];

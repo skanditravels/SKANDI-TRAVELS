@@ -1,5 +1,13 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · Pages and references
+
+The large routing panel described in earlier entries is retired. The header shows the code, version and date when available. A recipient appears only when entered. One compact **Document control** block follows the last section or form row in each edition. This changes rendering. Existing signed records and stored PDFs retain their original bytes.
+
+Use **Design → Body font size** or the policy letterhead settings. **Reference** inserts a jump to a stable section or a link to a published reader. The canvas flows on A4 or US Letter sheets. For a policy, choose **Website preview → Page layout** to check paper layout. The generated PDF is authoritative for printed breaks.
+
+The existing `#policyControlEmbed` and `CREATOR_REQUEST` contract carry `REFERENCES`. The `LIST` capability `layoutTools` enables authoring after the matching Wix runtime is installed. The builder loads `skandi-document-pages.js` before the creator. Do not replace the universal receiver. See [release notes and checks](../../docs/releases/document-creator.md).
+
 ## INFO / LOG · 2026-12-16 · Approval and version history
 
 Open **RIAINTRA Home → Connected systems → Document Creator** at `/riaintra/home/policy-control`. This supersedes the old path in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv`. The route, `#policyControlEmbed`, receiver, master page and SiteMember bridge stay in place. The active source adds `skandi-release-review.js` and `skandi-release-review.css` before the existing editor scripts.

@@ -43,7 +43,7 @@ function fixture() {
     image(){return this;}
     end(){this.emit("data",Buffer.from("%PDF-1.7\nSample\n%%EOF\n"));this.emit("end");}
   }
-  const rich=backend("documentRich",{parseDocument,Buffer},["normalizeRichHtml","richPlainText","renderRichSection"]);
+  const rich=backend("documentRich",{parseDocument,Buffer},["checkSectionReferences","normalizeRichHtml","richPlainText","renderRichSection"]);
   const pdf=backend("documentPdf",{...rich,PDFDocument,SVGtoPDF:()=>{},convert:v=>v,Buffer,createHash,
     storageGetPublicUrl:async ({path})=>({publicUrl:"https://example.test/brand/"+path}),
     storageUploadBase64Object:async input=>{
@@ -70,7 +70,7 @@ function fixture() {
   f.peers=new Map();
   Object.assign(pdf,backend("documentWorkflow",{createHash,documentStaffProfileCore:async id=>f.peers.get(id)},
     ["checkedProfile","recordEvent","publicFlow","requireRelease","reviewTransition","scheduleRelease"]));
-  const api=backend("policyControl",{...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
+  const api=backend("policyControl",{SITE_MAP:{policies:"/about/legal/policies",internalPolicies:"/riaintra/home/legal-internal/policies-internal"},...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
     ["comparePolicyRevisionCore","policyReviewCore","archivePolicyDocumentCore","runPolicyReleaseSchedule","previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
   return Object.assign(f,api,publicApi,pdf);
@@ -134,7 +134,7 @@ test("policy letterhead derives only from the canonical audience and brand and p
   assert.equal(layout.kind,"POLICY");
   assert.equal(layout.letterhead.brand,"altea");
   assert.equal(layout.letterhead.classification,"Internal Use Only");
-  assert.equal(layout.letterhead.recipient,"Authorized SKANDI staff");
+  assert.equal(layout.letterhead.recipient,undefined);
   assert.equal(layout.letterhead.owner,"Operations");
   assert.equal(layout.toc,true);
   assert.deepEqual(layout.sections.map(s=>s.depth),[0,1]);
@@ -143,7 +143,7 @@ test("policy letterhead derives only from the canonical audience and brand and p
   const external=f.policyLayout({...policy,brand:"SKANDI TRAVELS"});
   assert.equal(external.letterhead.brand,"travels");
   assert.equal(external.letterhead.classification,"External Publication");
-  assert.equal(external.letterhead.recipient,"Customers and public readers");
+  assert.equal(external.letterhead.recipient,undefined);
   const legacy=f.policyLayout({...policy,sections:[],body_html:"Existing policy text"});
   assert.equal(legacy.toc,false);
   assert.equal(legacy.introduction,"Existing policy text");
@@ -318,4 +318,20 @@ test("a scheduled policy release cannot run early, ignore cancellation, or bypas
   assert.equal((await f.runPolicyReleaseSchedule()).published,1);
   assert.equal(f.policy.active,true);
   assert.equal((await f.runPolicyReleaseSchedule()).published,0);
+});
+
+test("policy references use stable nested IDs, reject missing destinations and honor the current internal route",async()=>{
+  const f=fixture(),draft={documentId:"ST-123",title:"Policy",scope:"internal",brand:"SKANDI TRAVELS",version:"1.0",
+    editions:{language:"en",letterhead:{fontSize:14},translations:{}},
+    introductionHtml:'<p>See <a href="#ref-desk">Arrival desk</a></p>',
+    sections:[{id:"start",title:"Arrival",bodyHtml:"Read this.",children:[{id:"desk",title:"Desk",bodyHtml:"Contact us."}]}]};
+  assert.match((await f.previewPolicyPdfCore({policy:draft})).base64,/^JVBER/);
+  draft.sections[0].children=[];
+  await assert.rejects(f.previewPolicyPdfCore({policy:draft}),/CREATOR_REFERENCE/);
+  f.policy.scope="internal";
+  const {policy:record}=await f.getPolicyDocumentCore({_id:"p1"});
+  assert.equal(record.route,"/riaintra/home/legal-internal/policies-internal?slug=sample");
+  record.introductionHtml=draft.introductionHtml;
+  await assert.rejects(f.savePolicyDocumentCore({policy:record}),/CREATOR_REFERENCE/);
+  assert.equal(f.writes.length,0);
 });
