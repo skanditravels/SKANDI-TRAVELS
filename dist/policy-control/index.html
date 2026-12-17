@@ -908,6 +908,9 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .doc-pdf-toolbar button:disabled{opacity:.45;cursor:default}
 #skandi-app-root .doc-pdf-status{margin:0;padding:9px 12px;font:13px Arial,sans-serif;color:#25384f;background:#fff;border-bottom:1px solid #d3deea}
 #skandi-app-root .doc-pdf-viewport{flex:1;min-height:0;overflow:auto;padding:14px;text-align:center;background:#d8dfe8}
+#skandi-app-root .doc-pdf-paper{position:relative;margin:auto;width:max-content}
+#skandi-app-root .doc-pdf-links a{position:absolute;display:block}
+#skandi-app-root .doc-pdf-links a:hover,#skandi-app-root .doc-pdf-links a:focus-visible{background:#317aba27;outline:1px solid #317aba}
 #skandi-app-root .doc-pdf-viewport canvas{display:block;max-width:none;margin:0 auto;background:#fff;box-shadow:0 2px 12px #152f4d38}
 @media(max-width:650px){#skandi-app-root .doc-pdf-overlay{padding:0}#skandi-app-root .doc-pdf-toolbar{gap:6px;padding:8px}#skandi-app-root .doc-pdf-toolbar strong{flex-basis:100%}#skandi-app-root .doc-rich-toolbar button,#skandi-app-root .rich-toolbar button[data-rich-action]{min-height:38px}#skandi-app-root .doc-rich-input{font-size:16px}}
 @media print{#skandi-app-root .doc-pdf-overlay{display:none!important}}
@@ -1025,6 +1028,69 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-app-root #creator #dcPicker{padding:16px}
 }
 
+/* Paper dimensions at 96 dpi. Scale the sheet as a unit so a narrow device
+   never changes the printable width, field grid or line breaks. */
+#skandi-app-root :is(#creator,#policyApp) #dcPage{min-width:0;max-width:100%}
+#skandi-app-root :is(#creator,#policyApp) .dc-page-bar{display:flex;align-items:center;justify-content:center;gap:9px;padding:6px 0;background:#edf2f7;color:#153556;font:600 13px Arial;position:sticky;top:0;z-index:4}
+#skandi-app-root :is(#creator,#policyApp) .dc-page-bar output{font-variant-numeric:tabular-nums}
+#skandi-app-root :is(#creator,#policyApp) .dc-page-bar button{font:600 13px Arial;color:#022e64;background:#fff;border:1px solid #bccbda;border-radius:4px;min-width:34px;min-height:32px;padding:3px 8px;cursor:pointer}
+#skandi-app-root :is(#creator,#policyApp) .dc-page-bar button:disabled{opacity:.45;cursor:default}
+#skandi-app-root :is(#creator,#policyApp) .dc-viewport{width:100%;overflow:auto;overscroll-behavior-x:contain}
+#skandi-app-root :is(#creator,#policyApp) .dc-sleeve{position:relative;margin:0 auto;overflow:clip}
+#skandi-app-root :is(#creator,#policyApp) .dc-print{position:absolute;top:0;left:0;transform-origin:top left;display:block;aspect-ratio:auto;box-shadow:none;padding:0;background:transparent;overflow:visible;min-height:0;font:var(--sf-body,10.5pt)/1.44 Arial,Helvetica,sans-serif;color:#27384c;overflow-wrap:anywhere}
+#skandi-app-root :is(#creator,#policyApp) .dc-print>.dc-papers{position:absolute;inset:0;pointer-events:none;padding:0;margin:0;background:none;color:#022e64;font:13px Arial}
+#skandi-app-root :is(#creator,#policyApp) .dc-paper{position:absolute;top:0;left:0;box-sizing:border-box;width:100%;height:var(--paper-height);background:white;box-shadow:inset 0 0 0 1px #d8e0ea;scroll-margin-top:46px}
+#skandi-app-root :is(#creator,#policyApp) .dc-paper .dc-band{padding:0 72px;background:#022e64;color:white;font:700 13px/35px Arial;letter-spacing:.045em}
+#skandi-app-root :is(#creator,#policyApp) .dc-paper .dc-folio{position:absolute;left:72px;right:72px;bottom:23px;margin:0;padding:0;letter-spacing:normal}
+#skandi-app-root :is(#creator,#policyApp) .dc-paper .sf-letter-footer{margin-top:0}
+#skandi-app-root :is(#creator,#policyApp) .dc-print>.dc-flow{position:relative;top:52px;margin:0 72px;padding:0;column-count:1;column-fill:auto;column-gap:168px;height:calc(var(--paper-height) - 182px);orphans:2;widows:2}
+#skandi-app-root :is(#creator,#policyApp) .dc-print>.dc-flow.dc-stack{height:auto;column-height:calc(var(--paper-height) - 182px);column-wrap:wrap;row-gap:206px}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is(.sf-control,.sf-summary,.sf-letter-wrap,.sf-line,.sf-cell,.dc-boxes>div,tr,img,.dc-toc a){break-inside:avoid}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is(.dc-toc h3,h2,h3,h4,.sf-heading,.sf-group-title){break-after:avoid}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is(.sf-break,.dc-break){break-before:column}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-heading{display:block;margin:0 0 5px}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content,.sf-prose .sf-instructions,.document-rich-content :is(p,li,td,th,table),.sf-rich-content :is(p,li,td,th,table)){font-size:max(13px, var(--sf-body,10.5pt));line-height:1.45}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) img{max-height:calc(var(--paper-height) - 220px)}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .dc-prose>h3{margin:14px 0 5px;font-size:max(13px, var(--heading,14pt))}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-title{font-size:17pt}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) :is(p,li){font-size:inherit}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow h2{font-size:18pt;margin:0 0 16px}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .dc-toc{margin-bottom:0}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .dc-toc a{font-size:10pt}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-control{margin-top:20px}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .dc-boxes:empty{display:none}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .dc-prose .document-rich-content{margin-bottom:12px}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-group{display:block;position:relative;padding-left:8%;background:#eaf0f7;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-index{position:absolute;left:0;top:0;width:8%;height:30px}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-track{border-left:1px solid #354358}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .sf-cell .sf-hint{font-size:max(13px, var(--sf-body,10pt))}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow .dc-boxes>div span{font-size:max(13px, var(--sf-body,10pt));overflow-wrap:anywhere}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow a{color:#075b91;text-decoration:underline;cursor:pointer}
+#skandi-app-root :is(#creator,#policyApp) .dc-flow :is([id],[data-reference]){scroll-margin-top:54px}
+#skandi-app-root :is(#creator,#policyApp) .dc-studio .dc-flow .doc-rich-toolbar:has(+.dc-selected){display:none}
+#skandi-app-root :is(#creator,#policyApp) .dc-canvas-tools{display:none}
+#skandi-app-root :is(#creator,#policyApp) .dc-preview:has(.dc-flow [data-live=body].dc-selected) .dc-canvas-tools{display:block}
+@media(max-width:800px){#skandi-app-root :is(#creator,#policyApp) .dc-preview{overflow:visible}}
+
+#skandi-app-root #policyPaper.dc-preview{max-width:100%;width:min(100%,820px);margin:16px auto;position:relative;top:0}
+#skandi-app-root #policyPaper .dc-flow h1{font-size:18pt;color:#022e64}
+#skandi-app-root #policyPaper .dc-flow :is(p,li,section,td,th){font-size:max(13px, var(--sf-body,10.5pt))}
+#skandi-app-root #policyPaper .dc-flow .toc a{display:block;color:#022e64;break-inside:avoid}
+#skandi-app-root .dc-references{width:min(490px,94vw);max-height:90vh;overflow:auto;padding:20px;border:1px solid #c3d2e0;border-radius:10px;background:#fff;color:#143457;font:14px/1.4 Arial;box-shadow:0 15px 65px #05214a32}
+#skandi-app-root .dc-references::backdrop{background:#061c39a1}
+#skandi-app-root .dc-references header,#skandi-app-root .dc-ref-choices{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:15px}
+#skandi-app-root .dc-references header strong{font-size:20px;color:#022e64}
+#skandi-app-root .dc-references :is(button,input){box-sizing:border-box;border-radius:5px;padding:9px 10px;border:1px solid #b0c3d6;background:#fff;color:#022e64;font:inherit}
+#skandi-app-root .dc-references input{width:100%;display:block;margin:4px 0 14px}
+#skandi-app-root .dc-references button{cursor:pointer;font-weight:600}
+#skandi-app-root .dc-ref-choices button{flex:1;align-self:stretch}
+#skandi-app-root .dc-references button:hover{background:#edf4ff}
+#skandi-app-root .dc-references button[aria-pressed=true]{background:#022e64;color:#fff}
+#skandi-app-root .dc-references p{font-size:13px;color:#4b6380}
+#skandi-app-root .dc-ref-results{display:grid;gap:6px;max-height:38vh;overflow:auto}
+#skandi-app-root .dc-ref-results button{text-align:left;overflow-wrap:anywhere}
+#skandi-app-root .dc-ref-results small{display:block;color:#4b6380;font-weight:400;margin-top:3px}
+
 #skandi-app-root .sf-sheet{--sf-navy:#022e64;--sf-ink:#121d2c;--sf-rule:#354358;--sf-pale:#eef3f9;--sf-space:clamp(7px,1.3cqw,12px);container-type:inline-size;min-width:0;width:100%;color:var(--sf-ink);font:14px/1.4 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;background:#fff;text-align:left}
 #skandi-app-root .sf-sheet *{box-sizing:border-box;min-width:0}
 #skandi-app-root .sf-sheet.sf-preview{padding:4%;box-shadow:0 2px 14px #0d2a471a}
@@ -1042,6 +1108,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .sf-title{font:bold clamp(17px,3.25cqw,27px)/1.07 Arial;letter-spacing:-.029em;color:#111c2b}
 #skandi-app-root .sf-sheet .sf-instructions,#skandi-app-root .sf-value,#skandi-app-root .sf-required{font-size:max(13px, clamp(12px,1.68cqw,15px));line-height:1.45;margin:0;white-space:pre-wrap}
 #skandi-app-root .sf-sheet .sf-instructions{color:var(--sf-ink)}
+#skandi-app-root .sf-sheet .sf-purpose .sf-instructions{font-size:max(13px, var(--sf-body,1em))}
 #skandi-app-root .sf-required,#skandi-app-root .sf-heading{color:var(--sf-navy)}
 #skandi-app-root .sf-prose{padding:var(--sf-space);border:solid var(--sf-rule);border-width:0 1px 1px}
 #skandi-app-root .sf-group{display:grid;grid-template-columns:8.5% minmax(0,1fr);border:solid var(--sf-rule);border-width:0 1px 1px}
@@ -1091,22 +1158,28 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .sf-letterhead .sf-brand{flex:0 0 38%}
 #skandi-app-root .sf-letterhead .sf-brand img{max-width:180px;object-fit:contain}
 #skandi-app-root .sf-office{text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;color:#253e5b;font-size:13px;flex:1}
-#skandi-app-root .sf-routing{display:grid;grid-template-columns:1fr 1fr;background:#f4f7fa;border:1px solid #c9d4e2;border-left:3px solid #022e64}
-#skandi-app-root .sf-routing-party,#skandi-app-root .sf-routing-data{padding:10px;min-width:0;overflow-wrap:anywhere}
-#skandi-app-root .sf-routing-data{border-left:1px solid #c9d4e2}
-#skandi-app-root .sf-routing-value{white-space:pre-wrap;color:#022e64;font-size:13px}
-#skandi-app-root .sf-routing-party>.sf-routing-value{margin-top:8px}
-#skandi-app-root .sf-routing-row{display:grid;grid-template-columns:43% minmax(0,1fr);gap:5px;padding-top:5px;align-items:baseline}
-#skandi-app-root .sf-routing-row .sf-routing-key{font-size:13px;text-transform:uppercase;font-weight:bold;color:#516a86}
-#skandi-app-root .sf-routing-row b{text-align:right}
-#skandi-app-root .sf-letter-foot{border-top:1.5px solid #022e64;padding-top:8px;margin-top:20px;color:#516a86;font:13px/1.35 Arial}
+#skandi-app-root .sf-identity{display:block;font-size:13px;letter-spacing:.025em;color:#022e64}
+#skandi-app-root .sf-contact{margin-top:3px}
+#skandi-app-root .sf-recipient{padding-bottom:4px}
+#skandi-app-root .sf-recipient .sf-routing-value{margin-top:4px;white-space:pre-wrap}
+#skandi-app-root .sf-control{break-inside:avoid;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 16px;border-top:1px solid #022e64;margin:18px 0 0;padding:9px 0;color:#022e64;font:13px/1.35 Arial;text-align:left}
+#skandi-app-root .sf-control-title{grid-column:1/-1;font-size:13px;letter-spacing:.045em;text-transform:uppercase;margin-bottom:2px}
+#skandi-app-root .sf-routing-value{overflow-wrap:anywhere;color:#022e64;font-size:13px}
+#skandi-app-root .sf-routing-row{display:grid;grid-template-columns:38% minmax(0,1fr);gap:5px;align-items:baseline}
+#skandi-app-root .sf-routing-key{color:#516a86;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#skandi-app-root .sf-letter-foot{color:#516a86;font:13px/1.35 Arial}
+#skandi-app-root .sf-letter-footer{border-top:1px solid #a5b7ca;padding-top:8px;margin-top:18px}
+#skandi-app-root .sf-record .document-rich-content,#skandi-app-root .sf-record .document-rich-content p,#skandi-app-root .sf-sheet .sf-prose :is(.sf-instructions,.sf-rich-content),#skandi-app-root .controlled-policy-sheet :is(.policy-body,.introduction,.document-introduction,.policy-body p,.policy-body li,.policy-body td,.policy-body th){font-size:max(13px, var(--sf-body,inherit))}
+#skandi-app-root .sf-sheet .sf-prose .sf-heading{font-size:max(13px, max(1em,var(--sf-body,1em)))}
+#skandi-app-root .sf-sheet .sf-cell .sf-hint{font-size:max(13px, var(--sf-body,11px))}
+#skandi-app-root [data-reference]:focus{outline:2px solid #317aba;outline-offset:2px}
 #skandi-app-root .sf-letter-footer,#skandi-app-root .sf-letter-page{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 #skandi-app-root .sf-footer-copy{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
 #skandi-app-root .sf-letter-footer .sf-member{width:115px;text-align:center;flex:0 0 115px}
 #skandi-app-root .sf-letter-footer .sf-member img{width:100%;height:24px;object-fit:contain}
 #skandi-app-root .sf-letter-page{margin-top:9px;color:#022e64}
-@container (max-width:390px){#skandi-app-root .sf-routing{grid-template-columns:1fr}#skandi-app-root .sf-routing-data{border-left:0;border-top:1px solid #c9d4e2}#skandi-app-root .sf-letterhead{gap:8px}#skandi-app-root .sf-routing-row{grid-template-columns:45% minmax(0,1fr)}}
-@media print{#skandi-app-root .sf-letterhead,#skandi-app-root .sf-routing,#skandi-app-root .sf-letter-foot{break-inside:avoid}}
+@container (max-width:490px){#skandi-app-root .sf-control{grid-template-columns:1fr}#skandi-app-root .sf-letterhead{gap:8px}}
+@media print{#skandi-app-root .sf-letterhead,#skandi-app-root .sf-recipient,#skandi-app-root .sf-control,#skandi-app-root .sf-letter-footer{break-inside:avoid}}
 
 /* Shared policy document sheet. Page navigation and acknowledgement stay outside
    the letterhead; avoid badge treatments for routing values. */
@@ -1118,7 +1191,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .controlled-policy-sheet .sf-routing-value{font-weight:600}
 #skandi-app-root .controlled-policy-sheet .sf-routing-row .sf-routing-key{letter-spacing:.02em}
 @media print{
-  #skandi-app-root .controlled-policy-sheet #policyLetterhead,#skandi-app-root .controlled-policy-sheet #policyLetterFooter{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #skandi-app-root .controlled-policy-sheet #policyLetterhead{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   #skandi-app-root .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
 }
 
@@ -1560,6 +1633,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal hidden" id="policyLinkModal" role="dialog" aria-modal="true" aria-label="Insert policy link"><div class="modal-window"><div class="modal-title"><h2>Insert policy link</h2><button type="button" class="button ghost" id="closeLinkModal">Close</button></div><div class="modal-body"><label class="field"><span class="field-title">Find a policy</span><input class="input" id="linkSearch" placeholder="Title, category or document ID"></label><div id="linkOptions" style="margin-top:12px"></div></div></div></div>
 <div id="leaveGuard" class="policy-guard hidden no-print" role="presentation"><div class="policy-guard-dialog" role="dialog" aria-modal="true" aria-labelledby="guardTitle" aria-describedby="guardDescription"><h2 id="guardTitle">Unsaved policy changes</h2><p id="guardDescription">Your changes have not been saved. Save this document before leaving, or discard your changes.</p><div class="policy-guard-actions"><button type="button" id="guardCancel" class="button">Keep editing</button><button type="button" id="guardDiscard" class="button danger">Discard changes</button><button type="button" id="guardSave" class="button primary">Save draft &amp; continue</button></div></div></div>
+
 
 
 
@@ -2569,16 +2643,40 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   brand.dataset.brand=h.brand||"travels";applyLogo(brand);
   const top=part("div","letterhead");
   const legal=layout.issuerDetails||h;
-  top.append(brand,part("div","office",h.contact||legal.issuer||h.owner||label));
-  const panel=part("div","routing");
-  const left=part("div","routing-party");
-  left.append(part("b","cap","Recipient / Addressee"),part("div","routing-value",h.recipient||(layout.kind==="AGREEMENT"?"Agreement parties":"Controlled distribution")));
-  const right=part("div","routing-data");
-  right.append(part("b","cap","Document Control & Routing"));
-  for(const [key,value] of [["Document ID",number],["Department / Owner",h.owner],["Classification",h.confidential?"CONFIDENTIAL":h.classification||"CONTROLLED DOCUMENT"],["Issue / effective date",date],["Reference / Case",h.reference],["Version / Page",version?"v"+version+" · Page numbering in PDF":"Page numbering in PDF"]]){
-    const row=part("div","routing-row");row.append(part("span","routing-key",key),part("b","routing-value",value||"—"));right.append(row);
+  const labels=({
+    sv:["Dokumentstyrning","Dokument-ID","Version","Gäller från","Ansvarig","Klassificering","Referens","Mottagare","Giltigt till","Godkänd av","Uppdaterad"],
+    no:["Dokumentstyring","Dokument-ID","Versjon","Gyldig fra","Ansvarlig","Klassifisering","Referanse","Mottaker","Gyldig til","Godkjent av","Oppdatert"],
+    da:["Dokumentstyring","Dokument-ID","Version","Gældende fra","Ansvarlig","Klassifikation","Reference","Modtager","Udløber","Godkendt af","Opdateret"],
+    fi:["Asiakirjan hallinta","Asiakirjan tunnus","Versio","Voimassa alkaen","Omistaja","Luokitus","Viite","Vastaanottaja","Voimassa asti","Hyväksyjä","Päivitetty"]
+  })[layout.language]||["Document control","Document ID","Version","Effective date","Owner","Classification","Reference","Recipient","Expires","Approved by","Last updated"];
+  const office=part("div","office");
+  const identityLine=[number,version&&"v"+version,date].filter(Boolean).join("  /  ");
+  if(identityLine)office.append(part("b","identity",identityLine));
+  const contact=h.contact||legal.contact||legal.issuer||h.owner;
+  if(contact)office.append(part("div","contact",contact));
+  top.append(brand,office);
+  headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top);
+  if(h.recipient?.trim()){
+    const recipient=part("div","recipient");
+    recipient.append(part("b","cap",labels[7]),part("div","routing-value",h.recipient.trim()));
+    headHost.append(recipient);
   }
-  panel.append(left,right);headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top,panel);
+  const record=part("section","control");
+  record.append(part("strong","control-title",labels[0]));
+  const values=[number,version,date,h.owner,h.confidential||layout.style==="record"?"Confidential":h.classification,
+    h.reference,null,layout.expiresOn||layout.release?.expiresOn,h.approvedBy,h.updatedAt?.slice(0,10)];
+  values.forEach((v,i)=>{
+    if(!String(v??"").trim())return;
+    const row=part("div","routing-row");
+    row.append(part("span","routing-key",labels[i+1]),part("span","routing-value",String(v)));
+    record.append(row);
+  });
+  const host=headHost.closest(".sf-sheet,.dc-sheet,.controlled-policy-sheet,.sf-record");
+  if(host){
+    const size=Number(legal.fontSize);
+    if(size>=9&&size<=16)host.style.setProperty("--sf-body",size+"pt");
+    else host.style.removeProperty("--sf-body");
+  }
   const footer=part("div","letter-footer");
   const identity=[legal.issuer,legal.region!=="INT"&&legal.region,legal.office,legal.registration,legal.registeredContact||legal.contact,h.footerText].filter(Boolean).join(" · ");
   const copy=part("div","footer-copy",identity||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
@@ -2589,6 +2687,13 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   }
   const line=part("div","letter-page");line.append(part("span","code",number),part("span","copy",mode));
   footHost.classList.add("sf-letter-foot");footHost.replaceChildren(footer,line);
+  if(record.childElementCount>1)footHost.prepend(record);
+}
+function decorateRecord(host,options){
+  if(!options.layout?.letterhead)return;
+  const top=part("div","letter-wrap"),foot=part("div","letter-foot");
+  host.classList.add("sf-record");host.prepend(top);host.append(foot);
+  decorate(top,foot,{...options,date:options.layout.release?.effectiveDate});
 }
 function groupRows(fields,layout){
   const groups=[];
@@ -2644,7 +2749,8 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   const prose=()=>{
     for(const [i,s] of sections.entries()){
       const block=part("div","prose");
-      if(s.format==="break")block.classList.add("sf-break");
+      if(s.anchor)block.dataset.reference=s.anchor;
+      if(i&&s.format==="break")block.classList.add("sf-break");
       if(s.format!=="paragraph")block.append(part("strong","heading",(s.format==="heading"?"":(i+1)+". ")+(s.title||"")));
       if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
       else block.append(part("p","instructions",s.body));
@@ -2681,8 +2787,8 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
 // staff identities, example company registration values or private routing notes.
 function decoratePolicy(headHost,footHost,policy){
   const internal=policy.scope==="internal",brand=String(policy.brand||"").toUpperCase()==="ALTEA"?"altea":"travels";
-  const layout={kind:"POLICY",letterhead:{...policy.letterhead,...policy.editions?.letterhead,brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
-    recipient:internal?"Authorized SKANDI staff":"Customers and public readers",
+  const layout={kind:"POLICY",language:policy.language||policy.editions?.language,letterhead:{...policy.letterhead,...policy.editions?.letterhead,brand,footerStyle:"standard",owner:policy.owner||"Legal / Compliance",
+    approvedBy:[internal&&policy.approvedBySkId,policy.approvedByName].filter(Boolean).join(" · "),updatedAt:policy.updatedAt,
     classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
   decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
     mode:internal?"Internal Use Only":"External Publication"});
@@ -2713,7 +2819,7 @@ function richHtml(value,allowExternal=false){
     const a=Object.fromEntries([...el.attributes].map(x=>[x.name,x.value]));
     for(const attr of [...el.attributes])el.removeAttribute(attr.name);
     if(tag==="a"&&a.href&&!/[\x00-\x20\\]/.test(a.href)&&(/^(?:https?:\/\/|mailto:|tel:|#)/i.test(a.href)||/^\/(?!\/)/.test(a.href))){
-      el.setAttribute("href",a.href);el.setAttribute("rel","noopener noreferrer");
+      el.setAttribute("href",a.href);if(/^https?:/i.test(a.href))el.setAttribute("target","_blank");el.setAttribute("rel","noopener noreferrer");
     }
     if(["td","th"].includes(tag))for(const key of ["colspan","rowspan"])if(/^[1-9]\d?$/.test(a[key]||""))el.setAttribute(key,a[key]);
     if(tag==="img"){
@@ -2724,7 +2830,20 @@ function richHtml(value,allowExternal=false){
   }
   return template.innerHTML;
 }
-window.SkandiForm=Object.freeze({applies,mount,decorate,decoratePolicy,richHtml,richImage});
+// Keep local jumps inside the current sheet, including when hosted in a Wix iframe.
+document.addEventListener("click",e=>{
+  const link=e.target.closest?.('a[href^="#ref-"]');
+  const sheet=link?.closest(".sf-sheet,.dc-sheet,.controlled-policy-sheet,.sf-record");
+  if(!sheet)return;
+  e.preventDefault();
+  const anchor=link.getAttribute("href").slice(1);
+  const target=[...sheet.querySelectorAll("[data-reference]")].find(n=>n.dataset.reference===anchor);
+  if(target){
+    target.scrollIntoView({block:"start",inline:"nearest"});
+    target.setAttribute("tabindex","-1");target.focus({preventScroll:true});
+  }
+});
+window.SkandiForm=Object.freeze({refreshLogos:host=>host.querySelectorAll(".sf-brand").forEach(applyLogo),applies,mount,decorate,decorateRecord,decoratePolicy,richHtml,richImage});
 })();
 
 // Shared authoring controls. Source images stay in the document, never in a
@@ -2761,7 +2880,68 @@ function command(editor,cmd,value){
   document.execCommand(cmd,false,value||null);changed(editor);
 }
 const button=(action,label,title=label)=>'<button type="button" data-rich-action="'+esc(action)+'" title="'+esc(title)+'" aria-label="'+esc(title)+'">'+label+'</button>';
-function extraToolbar(){return button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
+function fontSizes(value){
+  return [null,9,10,11,12,13,14,15,16].map(size=>`<option value="${size||""}" ${value===size?"selected":""}>${size?size+" pt":"Standard"}</option>`).join("");
+}
+function references(editor){
+  const context=window.SKANDICreator.referenceContext();
+  if(!context)return;
+  const dialog=document.createElement("dialog");
+  dialog.className="dc-references";
+  dialog.setAttribute("aria-label","Insert reference");
+  dialog.innerHTML=`<form method="dialog"><header><strong>Insert reference</strong><button>Close</button></header></form>
+    <div class="dc-ref-choices"><button type="button" aria-pressed="true">This document</button>
+      <button type="button" aria-pressed="false">Published documents</button></div>
+    <label>Link text<input maxlength="240" placeholder="Use the title of the destination"></label>
+    <input type="search" aria-label="Find a destination" placeholder="Search by title or code">
+    <p role="status"></p><div class="dc-ref-results"></div>`;
+  const [local,external]=dialog.querySelectorAll(".dc-ref-choices button");
+  const [label,filter]=dialog.querySelectorAll("input"),list=dialog.lastElementChild,note=dialog.querySelector("p");
+  const selected=ranges.get(editor)?.toString().trim()||"";
+  label.value=selected.slice(0,240);
+  let docs=null,other=false,loading=false,unavailable=false,error="";
+  function render(){
+    const query=filter.value.trim().toLowerCase();
+    local.setAttribute("aria-pressed",String(!other));external.setAttribute("aria-pressed",String(other));
+    list.replaceChildren();
+    const entries=other?docs||[]:context.sections;
+    for(const item of entries){
+      const title=item.text||item.title||item.code;
+      const meta=other?[item.source,item.code].filter(Boolean).join(" · "):"";
+      if(!title||!(title+" "+meta).toLowerCase().includes(query))continue;
+      const choice=document.createElement("button");choice.type="button";choice.textContent=title;
+      if(meta){const line=document.createElement("small");line.textContent=meta;choice.append(line);}
+      choice.onclick=()=>{
+        const href=other?item.href:"#"+(item.anchor||item.assign());
+        if(!/^(?:#ref-[a-zA-Z0-9_-]{1,80}|https:\/\/[^\s\\]+)$/.test(href)){
+          note.textContent="This destination is unavailable.";return;
+        }
+        dialog.close();
+        insert(editor,`<a href="${esc(href)}" rel="noopener noreferrer">${esc(label.value.trim()||item.label||title)}</a>`);
+      };
+      list.append(choice);
+    }
+    note.textContent=other&&loading?"Loading published documents…":other&&error?error:
+      other&&unavailable?"DocuNet could not be loaded. Only policies are available.":
+      !list.childElementCount?(other?"No matching published documents.":"No matching sections. Conditional sections cannot be targets."):
+      other?(context.staff?"Readers need their own permission to open staff documents.":"Only public documents are shown."):"Choose a section to jump to.";
+  }
+  external.onclick=async()=>{
+    other=true;filter.value="";
+    if(docs||loading)return render();
+    loading=true;error="";render();
+    try{
+      const result=await context.list();
+      if(!Array.isArray(result.documents))throw Error();
+      docs=result.documents;unavailable=!!result.libraryUnavailable;
+    }catch{error="Could not load the document list. Select Published documents to retry.";}
+    finally{loading=false;render();}
+  };
+  local.onclick=()=>{other=false;filter.value="";render();};filter.oninput=render;
+  dialog.onclose=()=>dialog.remove();
+  (document.getElementById("creator")?.parentElement||document.body).append(dialog);render();dialog.showModal();filter.focus();
+}
+function extraToolbar(){return (window.SKANDICreator?.supportsLayout?.()?button("reference","Reference","Link to a section or published document")+button("unlink","Unlink","Remove link"):"")+button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
 function toolbar(){return '<div class="doc-rich-toolbar">'+button("bold","<b>B</b>","Bold")+button("italic","<i>I</i>","Italic")+button("underline","<u>U</u>","Underline")+button("strikeThrough","<s>S</s>","Strikethrough")+button("heading","Heading")+button("paragraph","Paragraph")+button("insertUnorderedList","• List","Bulleted list")+button("insertOrderedList","1. List","Numbered list")+button("link","Link")+extraToolbar()+button("undo","Undo")+button("redo","Redo")+button("removeFormat","Clear formatting")+'</div>';}
 function table(editor){
   const rows=Number(window.prompt("Number of rows (including header, 2–30)","4"));
@@ -2830,9 +3010,12 @@ document.addEventListener("mousedown",e=>{if(e.target.closest("[data-rich-action
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-rich-action]");
   if(!action)return;
-  const toolbar=action.closest(".doc-rich-toolbar,.rich-toolbar"),editor=toolbar?.nextElementSibling;
+  const toolbar=action.closest(".doc-rich-toolbar,.rich-toolbar");
+  const editor=toolbar?.closest(".dc-canvas-tools")?document.querySelector("#dcPage [data-live=body].dc-selected"):toolbar?.nextElementSibling;
   if(!editor||editor.getAttribute("contenteditable")!=="true")return;
   const kind=action.dataset.richAction;
+  if(kind==="reference")return references(editor);
+  if(kind==="unlink")return command(editor,"unlink");
   if(kind==="table")return table(editor);
   if(kind==="row"||kind==="column")return expandTable(editor,kind);
   if(kind==="image")return importImage(editor);
@@ -2862,7 +3045,7 @@ async function showPdf(file){
   const bytes=Uint8Array.from(atob(file.base64),c=>c.charCodeAt(0));
   const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
   const overlay=document.createElement("div");overlay.className="doc-pdf-overlay";overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Actual PDF preview");
-  overlay.innerHTML='<section class="doc-pdf-dialog"><header class="doc-pdf-toolbar"><strong>Actual PDF preview</strong><button type="button" data-pdf="prev" aria-label="Previous page">Previous</button><span data-pdf="count">Loading…</span><button type="button" data-pdf="next">Next</button><label>Zoom <select data-pdf="zoom"><option value="fit">Fit page</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><a data-pdf="download">Download PDF</a><button type="button" data-pdf="close">Close</button></header><p class="doc-pdf-status" role="status">Rendering the actual generated PDF…</p><div class="doc-pdf-viewport"><canvas aria-label="Rendered PDF page"></canvas></div></section>';
+  overlay.innerHTML='<section class="doc-pdf-dialog"><header class="doc-pdf-toolbar"><strong>Actual PDF preview</strong><button type="button" data-pdf="prev" aria-label="Previous page">Previous</button><span data-pdf="count">Loading…</span><button type="button" data-pdf="next">Next</button><label>Zoom <select data-pdf="zoom"><option value="fit">Fit page</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option></select></label><a data-pdf="download">Download PDF</a><button type="button" data-pdf="close">Close</button></header><p class="doc-pdf-status" role="status">Rendering the actual generated PDF…</p><div class="doc-pdf-viewport"><div class="doc-pdf-paper"><canvas aria-label="Rendered PDF page"></canvas><div class="doc-pdf-links"></div></div></div></section>';
   const get=k=>overlay.querySelector('[data-pdf="'+k+'"]'),canvas=overlay.querySelector("canvas"),viewport=overlay.querySelector(".doc-pdf-viewport"),status=overlay.querySelector(".doc-pdf-status");
   let pdf=null,task=null,index=1,serial=0,closed=false,resizeObserver;
   const close=()=>{
@@ -2872,9 +3055,41 @@ async function showPdf(file){
   const key=e=>{if(e.key==="Escape")close();};
   activePreview={close};document.addEventListener("keydown",key);(document.getElementById("creator")?.parentElement||document.body).append(overlay);
   get("download").href=url;get("download").download="preview-"+(file.fileName||"document.pdf");get("close").onclick=close;get("close").focus();
+  const layer=overlay.querySelector(".doc-pdf-links");
+  async function jump(dest,version){
+    try{
+      const target=typeof dest==="string"?await pdf.getDestination(dest):dest;
+      const pageNumber=(Number.isInteger(target[0])?target[0]:await pdf.getPageIndex(target[0]))+1;
+      if(closed||version!==serial||pageNumber<1||pageNumber>pdf.numPages)return;
+      index=pageNumber;
+      await draw();
+      const page=await pdf.getPage(index);
+      if(closed||serial!==version+1)return;
+      const view=page.getViewport({scale:canvas.clientWidth/page.view[2]});
+      viewport.scrollTop=target[1]?.name==="XYZ"&&Number.isFinite(target[3])?
+        Math.max(0,view.convertToViewportPoint(0,target[3])[1]-16):0;
+    }catch{if(!closed)status.textContent="This reference could not be opened.";}
+  }
+  async function linkLayer(page,view,version){
+    const annotations=await page.getAnnotations();
+    if(closed||version!==serial)return;
+    for(const a of annotations){
+      if(a.subtype!=="Link"||!a.rect||!a.dest&&!/^https?:\/\//i.test(a.url||""))continue;
+      const link=document.createElement("a");
+      const [x,y,x2,y2]=view.convertToViewportRectangle(a.rect);
+      Object.assign(link.style,{left:Math.min(x,x2)+"px",top:Math.min(y,y2)+"px",width:Math.abs(x2-x)+"px",height:Math.abs(y2-y)+"px"});
+      if(a.dest){
+        link.href="#";link.title="Go to referenced section";
+        link.onclick=e=>{e.preventDefault();void jump(a.dest,version);};
+      }else{
+        link.href=a.url;link.title=a.url;link.target="_blank";link.rel="noopener noreferrer";
+      }
+      link.setAttribute("aria-label",link.title);layer.append(link);
+    }
+  }
   async function draw(){
     if(!pdf||closed)return;
-    const version=++serial;
+    const version=++serial;layer.replaceChildren();
     if(task){task.cancel();try{await task.promise;}catch{}}
     if(closed||version!==serial)return;
     const page=await pdf.getPage(index);if(closed||version!==serial)return;
@@ -2886,7 +3101,9 @@ async function showPdf(file){
     get("count").textContent=index+" / "+pdf.numPages;get("prev").disabled=index===1;get("next").disabled=index===pdf.numPages;
     const mm=(n=>Math.round(n*25.4/72));status.textContent=mm(page.view[2]-page.view[0])+" × "+mm(page.view[3]-page.view[1])+" mm · "+(zoom==="fit"?"Fit page":Math.round(cssScale*100)+"% CSS print scale")+" · Draft preview, not published";
     task=page.render({canvasContext:canvas.getContext("2d"),viewport:v});
-    try{await task.promise;}catch(e){if(e.name!=="RenderingCancelledException"&&!closed)status.textContent="Preview rendering failed. Download the PDF to inspect it.";}
+    try{await task.promise;}catch(e){if(e.name!=="RenderingCancelledException"&&!closed)status.textContent="Preview rendering failed. Download the PDF to inspect it.";return;}
+    try{await linkLayer(page,page.getViewport({scale:96/72*cssScale}),version);}
+    catch{if(!closed&&version===serial)status.textContent+=" · Open the downloaded PDF to follow links.";}
   }
   get("prev").onclick=()=>{if(index>1){index--;void draw();}};
   get("next").onclick=()=>{if(pdf&&index<pdf.numPages){index++;void draw();}};
@@ -2901,7 +3118,7 @@ async function showPdf(file){
     if("ResizeObserver" in window){resizeObserver=new ResizeObserver(()=>{if(get("zoom").value==="fit")void draw();});resizeObserver.observe(viewport);}
   }catch(e){if(!closed)status.textContent="The PDF viewer is unavailable. Download the generated PDF to inspect exact pagination.";}
 }
-window.SkandiRich=Object.freeze({toolbar,extraToolbar,showPdf});
+window.SkandiRich=Object.freeze({fontSizes,toolbar,extraToolbar,showPdf});
 })();
 
 // One language workspace for creator drafts and the existing controlled policy editor.
@@ -3379,6 +3596,7 @@ window.addEventListener("beforeunload",e=>{
 });
 window.SkandiTranslations=Object.freeze({align,blockers,summary,snapshot,
   get active(){return !!session;},
+  get referenceSource(){return session?.d;},
   open(config){
     if(session)return;
     const d=copy(config.design),saved=copy(config.saved||d);
@@ -3440,7 +3658,7 @@ function fields(d,shared){
       add(key+prop,prefix+label,edition[prop]??edition.header?.[prop]);
     }
     for(const [prop,v] of Object.entries(edition.issuerDetails||{}))
-      add(key+"issuer/"+prop,prefix+"Issuer · "+prop,v);
+      add(key+"issuer/"+prop,prefix+(prop==="fontSize"?"Body font size (pt)":"Issuer · "+prop),v);
     if(edition.introductionHtml)add(key+"intro",prefix+"Introduction",plain(edition.introductionHtml),edition.introductionHtml);
     function sections(items,path=""){
       (items||[]).forEach((s,i)=>{
@@ -3543,6 +3761,118 @@ function policyHistory(p,revisions,request){
 window.SkandiRelease=Object.freeze({creatorHistory,policyHistory,timeline});
 })();
 
+// One editable text flow. Native column fragmentation keeps selections, lists,
+// images and undo intact. Browsers without wrapped columns page horizontally.
+(()=>{
+"use strict";
+let dispose=()=>{},full=false;
+function clear(){dispose();dispose=()=>{};}
+function mount(host,layout){
+  clear();
+  const sheet=host?.firstElementChild;
+  if(!sheet||!window.ResizeObserver||!window.CSS?.supports("column-fill","auto"))return;
+  const wrapped=CSS.supports("column-height","300px")&&CSS.supports("column-wrap","wrap");
+  const letter=layout.issuerDetails?.region==="US";
+  const width=letter?816:794,height=letter?1056:1123,gap=24,step=(wrapped?height:width)+gap;
+  const band=sheet.firstElementChild,foot=sheet.lastElementChild;
+  const form=sheet.classList.contains("sf-sheet");
+  const flow=form?document.createElement("div"):sheet.querySelector("article");
+  const record=foot.querySelector(".sf-control");
+  if(form){
+    for(const node of [...sheet.children])if(node!==band&&node!==foot)flow.append(node);
+  }
+  if(record)flow.append(record);
+  const papers=document.createElement("div");
+  papers.className="dc-papers";
+  const sleeve=document.createElement("div"),viewport=document.createElement("div");
+  sleeve.className="dc-sleeve";viewport.className="dc-viewport";
+  sheet.classList.add("dc-print");
+  sheet.style.width=width+"px";
+  sheet.style.setProperty("--paper-height",height+"px");
+  flow.classList.add("dc-flow");
+  if(wrapped)flow.classList.add("dc-stack");
+  // The host raises form inputs to 16px. Only the print surface uses points.
+  // These styles stay on the editor wrappers, outside the saved section HTML.
+  for(const node of flow.querySelectorAll("[data-live],.sf-label,.sf-heading,.dc-prose>h3,.sf-rich-content,.document-rich-content")){
+    const key=node.dataset.live;
+    const size=node.matches(".sf-heading")?"max(11pt,calc(var(--sf-body,10pt) + 1pt))":
+      node.matches(".dc-prose>h3")?"var(--heading,14pt)":key==="title"?(form?"17pt":"18pt"):
+      key==="label"||node.matches(".sf-label")?"calc(var(--sf-body,10pt) * .75)":"var(--sf-body,10.5pt)";
+    node.style.setProperty("font-size",size,"important");
+  }
+  sheet.replaceChildren(papers,flow);
+  const bar=document.createElement("div");
+  bar.className="dc-page-bar";
+  bar.innerHTML='<span>'+(letter?"Letter":"A4")+'</span><button type="button" aria-label="Previous sheet">‹</button><output aria-label="Page number"></output><button type="button" aria-label="Next sheet">›</button><button type="button" aria-label="Change page zoom">100%</button>';
+  host.replaceChildren(bar,viewport);viewport.append(sleeve);sleeve.append(sheet);
+  const [prev,next,zoom]=bar.querySelectorAll("button"),counter=bar.querySelector("output");
+  const preview=host.closest(".dc-preview");
+  let count=0,current=0,scale=1,frame=0;
+  zoom.textContent=full?"Fit":"100%";
+  function position(){
+    const top=Math.max(0,Math.max(0,preview.getBoundingClientRect().top)+bar.offsetHeight-viewport.getBoundingClientRect().top);
+    const page=Math.round((wrapped?top:viewport.scrollLeft)/scale/step);
+    current=Math.min(count-1,Math.max(0,page));
+    const label=(current+1)+" / "+count;
+    if(counter.textContent!==label)counter.textContent=label;
+    prev.disabled=current===0;next.disabled=current>=count-1;
+  }
+  function measure(){
+    frame=0;
+    if(!host.isConnected||!viewport.clientWidth)return;
+    scale=full?1:Math.min(1,viewport.clientWidth/width);
+    sheet.style.transform="scale("+scale+")";
+    const extent=wrapped?flow.offsetHeight:flow.scrollWidth;
+    const n=Math.max(1,Math.ceil((extent+(wrapped?206:168)-1)/step));
+    sleeve.style.width=Math.floor((width+(wrapped?0:(n-1)*step))*scale)+"px";
+    sleeve.style.height=Math.ceil((height+(wrapped?(n-1)*step:0))*scale)+"px";
+    if(n!==count){
+      count=n;
+      while(papers.childElementCount>count)papers.lastElementChild.remove();
+      for(let i=papers.childElementCount;i<count;i++){
+        const paper=document.createElement("div");
+        paper.className="dc-paper";
+        paper.style[wrapped?"top":"left"]=i*step+"px";
+        const head=band.cloneNode(true),footer=i===0?foot:foot.cloneNode(true);
+        head.className="dc-band";
+        if(i)footer.removeAttribute("id");
+        footer.classList.add("dc-folio");
+        paper.append(head,footer);papers.append(paper);
+        window.SkandiForm.refreshLogos?.(paper);
+      }
+      [...papers.children].forEach((paper,i)=>{
+        const copy=paper.querySelector(".sf-copy,.dc-folio span:last-child");
+        if(copy)copy.textContent=(i+1)+" / "+count;
+      });
+    }
+    position();
+  }
+  function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
+  function go(i){
+    if(!wrapped)viewport.scrollLeft=i*step*scale;
+    else papers.children[i]?.scrollIntoView({block:"start",inline:"nearest"});
+    position();
+  }
+  prev.onclick=()=>go(current-1);next.onclick=()=>go(current+1);
+  zoom.onclick=()=>{const i=current;full=!full;zoom.textContent=full?"Fit":"100%";measure();go(i);};
+  const sizes=new ResizeObserver(schedule),edits=new MutationObserver(schedule);
+  sizes.observe(viewport);sizes.observe(flow);
+  edits.observe(flow,{subtree:true,childList:true,characterData:true,attributes:true});
+  flow.addEventListener("load",schedule,true);
+  viewport.addEventListener("scroll",position);
+  window.addEventListener("scroll",position,true);
+  document.fonts?.ready.then(()=>{if(sheet.isConnected)schedule();});
+  measure();
+  dispose=()=>{
+    sizes.disconnect();edits.disconnect();cancelAnimationFrame(frame);
+    flow.removeEventListener("load",schedule,true);
+    window.removeEventListener("scroll",position,true);
+    viewport.removeEventListener("scroll",position);
+  };
+}
+window.SkandiPages=Object.freeze({mount,clear});
+})();
+
 // This module shares Policy Control's Wix component and import pipeline.
 (()=>{
 "use strict";
@@ -3581,6 +3911,8 @@ const errors={
   DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
   DOCUMENT_BRAND_ASSET_INVALID:"The approved brand asset is not suitable for secure PDF rendering. Check the asset in Media Control.",
   DOCUMENT_BRAND_ASSET_TOO_LARGE:"The selected brand asset is too large for a document.",
+  DOCUMENT_FONT_SIZE:"Choose a body font size between 9 and 16 pt.",
+  CREATOR_REFERENCE:"A section link no longer has a unique, visible target. Update it before publication.",
   DOCUMENT_LETTERHEAD_CONTACT_TOO_LONG:"Shorten the issuing office or contact information to fit the letterhead.",
   DOCUMENT_LETTERHEAD_FOOTER_TOO_LONG:"Shorten the footer text to fit the footer area.",
   DOCUMENT_LETTERHEAD_ROUTING_TOO_LONG:"Shorten the recipient or routing information to fit the first page.",
@@ -3668,7 +4000,7 @@ function field(label,group="Details",width=6,type="string",audience="staff",requ
 const hierarchy=d=>["MANUAL","HANDBOOK","SOP"].includes(d.kind);
 const letterheaded=d=>hierarchy(d)||d.kind==="AGREEMENT";
 const brandChoices={travels:"SKANDI Travels",group:"SKANDI Group",altea:"ALTEA",riaintra:"RIA INTRA",eos:"EOS ALTEA",collection:"SKANDI Collection",club:"SKANDI Club",store:"The Store",voy:"VOY"};
-let manualLetterhead=false,richSections=false,actualPreview=false;
+let layoutTools=false,manualLetterhead=false,richSections=false,actualPreview=false;
 function sectionNumbers(sections){
   const n=[];
   return sections.map(s=>{
@@ -3753,7 +4085,7 @@ function button(action,label,extra="",style=""){
 // the outline and toolbar should scroll horizontally during editing.
 const shell=root.closest('#skandi-shell-root[data-skandi-key="policyControl"]');
 shell?.addEventListener("scroll",()=>{
-  if((!root.hidden||window.SkandiTranslations?.active)&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
+  if((!root.hidden||!app.hidden||window.SkandiTranslations?.active)&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
     shell.scrollLeft=0;
 },{passive:true});
 function scrollHome(){
@@ -3865,6 +4197,7 @@ function designPanel(){
   return `<h2>Page design</h2>${rows.some(r=>r.id!==row?.id)?button("reuse","Reuse a saved design"):""}<p>The navy band, page number and issuer footer appear on every PDF page.</p>
     ${control("Layout","style",d.style||(window.SkandiForm.applies(d)?"form":"sections"),
       {sections:"Numbered sections",form:"Form with grouped answer boxes",letter:"Letter with plain headings",...(d.booking||["CONFIRMATION","INVOICE"].includes(d.kind)?{}:{record:"Confidential record"})})}
+    ${layoutTools?`<label><span>Body font size</span><select data-prop="fontSize">${window.SkandiRich.fontSizes(h.fontSize)}</select></label>`:""}
     <div class="dc-pair">${letterheaded(d)?"":control("Brand / logo","brand",d.brand||"travels",brandChoices)}
     ${control("Issuer location and paper","region",h.region||"INT",{INT:"General · A4",US:"United States · Letter",SE:"Sweden · A4"})}</div>
     ${control("Registered issuer","issuer",h.issuer||"",null,"text",'maxlength="100"')}
@@ -3902,6 +4235,7 @@ function openTranslations(){
       select(saved);viewLanguage=code;step="languages";return saved;
     },
     apply:(design,code)=>{
+      design.sections.forEach((s,i)=>{if(s.anchor)d.sections[i].anchor=s.anchor;});
       d.translations=design.translations;
       if(!Object.keys(d.translations).length&&!row?.design?.translations)delete d.translations;
       viewLanguage=d.translations?.[code]?code:"";step="languages";
@@ -3937,13 +4271,13 @@ function languagesPanel(){
 }
 function syncVariants(){
   for(const t of Object.values(d.translations||{})){
-    t.sections=d.sections.map((s,i)=>({...t.sections[i],format:s.format,depth:s.depth}));
+    t.sections=d.sections.map((s,i)=>({...t.sections[i],anchor:s.anchor,format:s.format,depth:s.depth}));
     t.fields=Object.fromEntries(d.fields.map(f=>[f.key,t.fields[f.key]||{}]));
   }
 }
 function previewDesign(){
   const t=variant();
-  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections,...t.header,
+  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections.map((s,i)=>({...s,anchor:d.sections[i]?.anchor})),...t.header,
     fields:d.fields.map(f=>({...f,...t.fields[f.key],label:t.fields[f.key]?.label||"",group:t.fields[f.key]?.group||""}))}:d;
 }
 
@@ -3974,7 +4308,7 @@ function details(){
       ${!manualLetterhead?'<p class="dc-hint">Update the Wix backend before saving these settings.</p>':""}
       ${control("Brand / logo","brand",d.brand||"travels",brandChoices)}
       ${control("Issuing office / contact information","contact",d.contact||"",null,"textarea",'maxlength="300" rows="4"')}
-      ${control("Recipient / addressee","recipient",d.recipient||"",null,"textarea",'maxlength="240" rows="3"')}
+      ${control("Recipient / addressee (optional)","recipient",d.recipient||"",null,"textarea",'maxlength="240" rows="3"')}
       <div class="dc-pair">${control("Classification","classification",d.classification||"",null,"text",'maxlength="60"')}${control("Reference / case","reference",d.reference||"",null,"text",'maxlength="80"')}</div>
       ${hierarchy(d)?check("confidential","Mark as confidential",d.confidential):""}
       ${control("Footer layout","footerStyle",d.footerStyle||"standard",{standard:"Standard letterhead",group:"Group affiliation",minimal:"Minimal / page numbering"})}
@@ -4024,6 +4358,13 @@ function fields(){
 }
 function missingItems(){
   const todo=[];
+  const targets=new Set(d.sections.filter(s=>s.anchor&&!s.when).map(s=>s.anchor));
+  for(const [code,edition] of [[defaultLanguage(),d],...Object.entries(d.translations||{})]){
+    edition.sections.forEach((s,i)=>{
+      if(!edition.hold&&[...(s.bodyHtml||"").matchAll(/href="#(ref-[^"]*)"/g)].some(([,id])=>!targets.has(id)))
+        todo.push([edition===d?"sections":"languages","Repair the "+languages[code]+" link in section "+(i+1),i]);
+    });
+  }
   const h=d.issuerDetails||{};
   if((d.style==="record"&&!h.issuer)||(["SE","US"].includes(h.region)&&(!h.issuer||!h.office||
     (h.region==="US"?!h.contact:!/^\d{6}-?\d{4}$/.test(h.registration)))))todo.push(["design","Complete the legal issuer details"]);
@@ -4158,9 +4499,9 @@ function review(){
 }
 let customerCopy=false;
 function renderSheet(){
-  const d=previewDesign();
+  const d={brand:"travels",...previewDesign()};
   if(!window.SkandiForm.applies(d)){
-    if(d.brand)window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:d.revision,date:d.effectiveDate,mode:"Layout preview"});
+    window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:manual(d)?d.revision:row?.version,date:d.effectiveDate,mode:"Layout preview"});
     return;
   }
   window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
@@ -4168,17 +4509,16 @@ function renderSheet(){
     mode:customerCopy?"Member preview":"Layout preview"});
 }
 function sheet(){
-  const d=previewDesign();
+  const d={brand:"travels",...previewDesign()};
   if(window.SkandiForm.applies(d))return "";
-  const meta=manual(d)?[["Version",d.revision],["Document ID",d.code],["Effective date",d.effectiveDate||"On publication"],["Applies to",d.audiences.join(", ")]]:[];
   const numbered=sectionNumbers(d.sections);
   const heading=s=>(s.format==="heading"||d.style==="letter"?"":s.number+". ")+(s.title||"Section heading");
   const links=numbered.map((s,i)=>s.format==="paragraph"?"":`<a href="#dc-heading-${i}" style="padding-left:${Math.min(s.depth*9,70)}px">${esc(heading(s))}</a>`).join("");
   const contents=hierarchy(d)&&d.toc&&links?`<nav class="dc-toc"><h3>Table of Contents</h3>${links}<small>Page numbers are calculated in the PDF.</small></nav>`:"";
   const sections=numbered.map((s,i)=>{
-    const start=s.format==="break"&&i?'<hr><small>New page</small>':"";
-    const title=s.format==="paragraph"?"":`<h3 id="dc-heading-${i}" style="font-size:${Math.max(12,17-s.depth)}px">${esc(heading(s))}</h3>`;
-    return `<div class="dc-prose">${start}${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div></div>`;
+    const start=i?s.format==="break":!!contents;
+    const title=s.format==="paragraph"?"":`<h3 id="dc-heading-${i}" style="--heading:${Math.max((d.issuerDetails?.fontSize||10.5)+1,15-s.depth)}pt">${esc(heading(s))}</h3>`;
+    return `<div class="dc-prose${start?" dc-break":""}" data-reference="${esc(s.anchor||"")}">${title}<div class="document-rich-content">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):`<p>${text(s.body)}</p>`}</div></div>`;
   }).join("");
   let last="";
   const cells=d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer").map(f=>{
@@ -4187,7 +4527,7 @@ function sheet(){
       <span>${esc(f.source?({sv:"Hämtas från bokningen",no:"Hentes fra bestillingen",da:"Hentes fra bookingen",fi:"Varauksesta",en:"From booking"})[d.language||"en"]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
   }).join("");
   return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${d.brand?'<div id="dcLetterhead"></div>':""}
-    <h2>${esc(d.title||kinds[d.kind])}</h2>${meta.length&&!(letterheaded(d)&&d.brand)?`<table>${meta.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v||"—")}</td></tr>`).join("")}</table>`:`<small>${esc(d.code)}</small>`}
+    <h2>${esc(d.title||kinds[d.kind])}</h2>
     ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
     </article>${d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
 }
@@ -4497,7 +4837,7 @@ function copyBlock(source,type,i){
   if(type==="fields"){
     item.key=field("").key;
     if(d.fields.some(f=>f.label===item.label))item.label=(item.label+" copy").slice(0,120);
-  }else {item.depth=0;delete item.reviewId;}
+  }else {item.depth=0;delete item.reviewId;delete item.anchor;}
   // Language copies follow the source block, never its position in the target.
   const base=source.language||"en";
   if(base!==defaultLanguage())return notice("Choose a document with the same original language.",true);
@@ -4535,16 +4875,17 @@ function editor(){
     <div class="dc-work ${locked?"":"dc-studio"}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
       ${locked?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
     <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():(locked?"<strong>Preview</strong>":"<strong>Document canvas</strong>")}${!locked&&d.booking&&bindings&&actualPreview&&!d.signature?button("test","Test booking"):""}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}${locked?"":button("properties","Properties","","dc-jump")}</div>
-    <p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use the PDF for exact page breaks.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
+    ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
+  window.SkandiPages?.clear();
   const pageTop=root.querySelector(".dc-preview")?.scrollTop||0;
   const outlineLeft=root.querySelector(".dc-outline")?.scrollLeft||0;
   const outlineTop=root.querySelector(".dc-outline")?.scrollTop||0;
   const html=d?editor():landing();
   root.innerHTML=`<div id="dcNotice" role="status" aria-live="polite" hidden></div>${html}`;
   if(d){
-    renderSheet();inspector();rememberChange();
+    renderSheet();inspector();window.SkandiPages?.mount($("dcPage"),previewDesign());rememberChange();
     root.querySelector(".dc-preview").scrollTop=pageTop;
     const nav=root.querySelector(".dc-outline");
     if(nav){nav.scrollTop=outlineTop;nav.scrollLeft=outlineLeft;}
@@ -4553,7 +4894,9 @@ function draw(){
 function update(target=document.activeElement){
   rememberChange(target);
   $("dcName").textContent=d.title||"New "+kinds[d.kind].toLowerCase();
-  $("dcPage").innerHTML=sheet();renderSheet();inspector();
+  const oldScroll=$("dcPage").querySelector(".dc-viewport")?.scrollLeft;
+  $("dcPage").innerHTML=sheet();renderSheet();inspector();window.SkandiPages?.mount($("dcPage"),previewDesign());
+  if(oldScroll)$("dcPage").querySelector(".dc-viewport").scrollLeft=oldScroll;
   const nav=root.querySelector(".dc-outline");
   if(nav){
     const top=nav.scrollTop,left=nav.scrollLeft;nav.outerHTML=outline();
@@ -4589,6 +4932,7 @@ async function load(){
     inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
+    layoutTools=!!(result.layoutTools&&window.SkandiRich);
     translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
     sourceNames=bindings?result.bookingSources:baseSources;
@@ -4671,7 +5015,10 @@ root.addEventListener("input",e=>{
   if(key==="signature"&&value&&(d.fields.some(f=>f.source)||d.sections.some(s=>s.when))){
     el.checked=false;notice("Remove booking values and conditional sections before requesting a member signature. Only answers entered by the member can be signed.",true);return;
   }
-  if(key==="origin"){
+  if(key==="fontSize"){
+    if(value)record.fontSize=Number(value);
+    else delete record.fontSize;
+  }else if(key==="origin"){
     record.source=Object.hasOwn(sourceNames,value)?value:"";
     record.audience=value==="customer"?"customer":"staff";
     if(record.source){record.type="string";record.box="standard";}
@@ -4906,7 +5253,27 @@ root.addEventListener("click",e=>{
     });
   }
 });
-window.SKANDICreator={show,refreshLibrary(){
+function referenceContext(){
+  let context;
+  const translation=window.SkandiTranslations?.referenceSource;
+  const source=translation||d;
+  if((!root.hidden||translation)&&source&&source.kind!=="POLICY"){
+    const outline=sectionNumbers(source.sections);
+    context={staff:!source.booking,sections:outline.flatMap((s,i)=>{
+      if(s.when)return [];
+      return [{text:(s.format==="paragraph"?"Paragraph "+(i+1):s.number+" "+(s.title||"Section")),label:s.title,anchor:s.anchor,
+        assign(){
+          const anchor=source.sections[i].anchor??="ref-"+crypto.randomUUID();
+          const target=$("dcPage")?.querySelectorAll(".sf-prose,.dc-prose")[i];
+          if(target&&!translation)target.dataset.reference=anchor;
+          return anchor;
+        }}];
+    })};
+  }else context=shared.policyReferences?.();
+  if(!context)return null;
+  return {...context,list:()=>request("REFERENCES",{staff:context.staff})};
+}
+window.SKANDICreator={show,referenceContext,supportsLayout:()=>layoutTools,refreshLibrary(){
   if(!d&&$("dcRows")){
     $("dcRows").innerHTML=listRows();
     const count=catalog().filter(r=>r.issue).length;
@@ -4969,7 +5336,7 @@ function updateButtons(){const has=!!current;for(const id of ['saveBtn','publish
  $('downloadBtn').classList.toggle('hidden',!has||dirty||!safeUrl(current?.pdfUrl));$('downloadBtn').href=has?safeUrl(current?.pdfUrl)||'#':'#';$('exportHtmlBtn').disabled=!has;}
 function navigation(){const s=NAV.map(([id,title])=>`<button class="nav ${view===id?'active':''}" type="button" data-view="${id}">${esc(title)}</button>`).join('');$('desktopNav').innerHTML=s;$('mobileNav').innerHTML=s}
 function shell(){navigation();const titles={documents:'Policy documents',editor:'Document editor',preview:'Website preview',import:'Smart document import',history:'Policy history'};$('pageTitle').textContent=titles[view];$('pageSubtitle').textContent=({documents:'Search and manage the official policy register.',editor:'Edit metadata, formatting, sections and controlled links.',preview:'Preview the structured web policy before publication.',import:'Extract and review source evidence before applying any values.',history:'View authoritative revision and approval history.'})[view];$('counter').textContent=view==='documents'?`${policies.length} policies`:current?`${current.documentId||'Unsaved policy'} · ${current.status||'Draft'}`:'';updateButtons()}
-function render(){shell();const renderers={documents:renderDocuments,editor:renderEditor,preview:renderPreview,import:renderImport,history:renderHistory};renderers[view]();
+function render(){window.SkandiPages?.clear();shell();const renderers={documents:renderDocuments,editor:renderEditor,preview:renderPreview,import:renderImport,history:renderHistory};renderers[view]();
   if(view==="history")policyReviewPanel();
   if(view==="editor"&&reviewEnabled&&current?._id){
     const frozen=policyFrozen();
@@ -4991,7 +5358,7 @@ function requestList(){post('POLICY_LIST_REQUEST',{search:filterState.search,sco
 function field(id,title,value,type='text',hint=''){return `<div class="field"><label for="${id}">${esc(title)}</label><input class="input" id="${id}" type="${type}" value="${esc(value??'')}">${hint?`<small>${esc(hint)}</small>`:''}</div>`}
 function selectField(id,title,value,options){return `<div class="field"><label for="${id}">${esc(title)}</label><select class="select" id="${id}">${options.map(s=>{const op=typeof s==='string'?{value:s,label:s}:s;return `<option value="${esc(op.value)}" ${String(value)===String(op.value)?'selected':''}>${esc(op.label)}</option>`}).join('')}</select></div>`}
 function checklistField(id,title,on){return `<label class="check"><input id="${id}" type="checkbox" ${on?'checked':''}>${esc(title)}</label>`}
-function richToolbar(id){return `<div class="rich-toolbar" data-editor="${esc(id)}"><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="insertUnorderedList">• List</button><button type="button" data-cmd="insertOrderedList">1. List</button><button type="button" data-cmd="formatBlock" data-value="h3">Heading</button><button type="button" data-cmd="formatBlock" data-value="p">Paragraph</button><button type="button" data-special="link">Link</button><button type="button" data-special="policy-link">Policy Link</button><button type="button" data-cmd="undo" title="Undo">↶</button><button type="button" data-cmd="redo" title="Redo">↷</button><button type="button" data-cmd="removeFormat">Clear</button>${window.SKANDICreator?.supportsRich?.()?window.SkandiRich.extraToolbar():""}</div>`}
+function richToolbar(id){return `<div class="rich-toolbar" data-editor="${esc(id)}"><button type="button" data-cmd="bold" title="Bold"><b>B</b></button><button type="button" data-cmd="italic" title="Italic"><i>I</i></button><button type="button" data-cmd="underline" title="Underline"><u>U</u></button><button type="button" data-cmd="insertUnorderedList">• List</button><button type="button" data-cmd="insertOrderedList">1. List</button><button type="button" data-cmd="formatBlock" data-value="h3">Heading</button><button type="button" data-cmd="formatBlock" data-value="p">Paragraph</button><button type="button" data-special="link">Link</button>${window.SKANDICreator?.supportsLayout?.()?"":'<button type="button" data-special="policy-link">Policy Link</button>'}<button type="button" data-cmd="undo" title="Undo">↶</button><button type="button" data-cmd="redo" title="Redo">↷</button><button type="button" data-cmd="removeFormat">Clear</button>${window.SKANDICreator?.supportsRich?.()?window.SkandiRich.extraToolbar():""}</div>`}
 function richArea(id,html,placeholder){return `${richToolbar(id)}<div class="rich" data-rich-id="${esc(id)}" data-placeholder="${esc(placeholder)}" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true">${sanitize(html)}</div>`}
 function sectionHTML(s,index=1,depth=0){return `<div class="section" data-section-id="${esc(s.id)}"><div class="section-head"><span class="small muted">${index}.</span><input class="input section-title" aria-label="Section title" data-title-id="${esc(s.id)}" value="${esc(s.title||'')}" placeholder="Section heading"><div class="section-actions"><button class="micro" data-op="child" data-id="${esc(s.id)}" title="Add subsection">+ Sub</button><button class="micro" data-op="up" data-id="${esc(s.id)}" title="Move up">↑</button><button class="micro" data-op="down" data-id="${esc(s.id)}" title="Move down">↓</button><button class="micro" data-op="remove" data-id="${esc(s.id)}">Delete</button></div></div><div class="section-body">${richArea(s.id,s.bodyHtml||'','Write policy text, tables and lists…')}${depth<3?(s.children||[]).map((x,i)=>sectionHTML(x,`${index}.${i+1}`,depth+1)).join(''):''}</div></div>`}
 
@@ -5052,13 +5419,14 @@ function policyLanguagesEditor(p){
   panel.innerHTML=`<details class="card"><summary class="card-head">Letterhead and languages · ${Object.keys(translations).length+1} editions</summary><div class="card-body">
     <label>Original language<select class="input" id="policyLanguage">${choices(available,e.language)}</select></label>
     <label>Paper and issuer<select class="input" data-letter="region">${choices({INT:"General · A4",SE:"Sweden · A4",US:"United States · Letter"},h.region||"INT")}</select></label>
+    ${window.SKANDICreator?.supportsLayout?.()?`<label>Body font size<select class="input" data-letter="fontSize">${window.SkandiRich.fontSizes(h.fontSize)}</select></label>`:""}
     ${head("issuer","Registered issuer")}${head("office","Registered office or municipality")}${head("contact","Contact")}
     ${h.region==="SE"?head("registration","Organisationsnummer"):""}
     <p>Translations share the current version, audience and effective date. Review every section before saving.</p>
     <label>Add an edition<select class="input" id="policyAddLanguage"><option value="">Select language</option>${choices(Object.fromEntries(Object.entries(available).filter(([k])=>k!==e.language)))}</select></label>
     <div id="policyTranslations"></div></div></details>`;
   const refresh=()=>{policyLanguagesEditor(p);panel.querySelector("details").open=true;setDirty(true);};
-  panel.querySelectorAll("[data-letter]").forEach(el=>el.oninput=()=>{h[el.dataset.letter]=el.value;setDirty(true);if(el.dataset.letter==="region")refresh();});
+  panel.querySelectorAll("[data-letter]").forEach(el=>el.oninput=()=>{if(el.dataset.letter==="fontSize"){if(el.value)h.fontSize=Number(el.value);else delete h.fontSize;}else h[el.dataset.letter]=el.value;setDirty(true);if(el.dataset.letter==="region")refresh();});
   $("policyLanguage").onchange=ev=>{e.language=ev.target.value;refresh();};
   $("policyAddLanguage").onchange=ev=>{
     const key=ev.target.value;
@@ -5111,11 +5479,26 @@ function bindRichHandlers(){document.querySelectorAll('[data-rich-id]').forEach(
 function saveSelection(){const s=window.getSelection();if(!s?.rangeCount||!selectedEditor?.contains(s.anchorNode))return;savedSelection=s.getRangeAt(0).cloneRange()}
 function restoreSelection(){if(!selectedEditor)return;selectedEditor.focus();if(savedSelection){const s=window.getSelection();s.removeAllRanges();try{s.addRange(savedSelection)}catch{}}}
 function editCommand(cmd,val){restoreSelection();document.execCommand(cmd,false,val||null);setDirty(true);saveSelection()}
-function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content').innerHTML='<div class="card empty">No document selected.</div>';return}const p=current;const sections=flatten(p.sections||[]);$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Policy preview</h2><div class="flex"><button id="actualPolicyPreview" class="button primary">Actual A4 preview</button><button id="printPreview" class="button">Print web view</button><button id="editPreview" class="button primary">Back to editor</button></div></div><p class="small muted">Website view is responsive. Actual A4 preview uses the final PDF renderer and includes true page sizes and breaks.</p><article class="preview controlled-policy-sheet document-rich-content" aria-label="Policy website preview"><div id="policyLetterhead"></div><h1>${esc(p.title||'Untitled policy')}</h1><p>${esc(p.summary||'')}</p><p class="small muted">Effective: ${esc(fmtDate(p.effectiveDate))} · Last status: ${esc(p.status)}</p>${sections.length?`<nav class="toc"><strong>Contents</strong>${sections.map(x=>`<a style="padding-left:${x.depth*13}px" href="#pv-${esc(x.number.replaceAll('.','-'))}">${esc(x.number)} ${esc(x.s.title)}</a>`).join('')}</nav>`:''}${p.scope==='internal'?'<p class="small"><b>Internal Use Only</b></p>':''}${sanitize(p.introductionHtml||'')}${sections.map(x=>`<section id="pv-${esc(x.number.replaceAll('.','-'))}"><h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml||'')}</section>`).join('')}<hr><h2>Document control</h2><div class="small">Approved by: ${esc(p.approvedBySkId||profile.skId||'Not set')} · Owner: ${esc(p.owner||'')} · Classification: ${p.scope==='internal'?'Internal use':'External publication'}</div><div id="policyLetterFooter"></div></article></div>`;$('editPreview').onclick=()=>{view='editor';render()};window.SkandiForm.decoratePolicy($('policyLetterhead'),$('policyLetterFooter'),p);$('printPreview').onclick=()=>window.print();$('actualPolicyPreview').onclick=async()=>{
+function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content').innerHTML='<div class="card empty">No document selected.</div>';return}const p=current;const sections=flatten(p.sections||[]);$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Policy preview</h2><div class="flex">${window.SkandiPages?'<button id="policyPages" class="button">Page layout</button>':""}<button id="actualPolicyPreview" class="button primary">Actual PDF preview</button><button id="printPreview" class="button">Print web view</button><button id="editPreview" class="button primary">Back to editor</button></div></div><p class="small muted">Website view is responsive. Actual PDF preview uses the final PDF renderer and includes true page sizes and breaks.</p><article class="preview controlled-policy-sheet document-rich-content" aria-label="Policy website preview"><div id="policyLetterhead"></div><h1>${esc(p.title||'Untitled policy')}</h1><p>${esc(p.summary||'')}</p>${sections.length?`<nav class="toc"><strong>Contents</strong>${sections.map(x=>`<a style="padding-left:${x.depth*13}px" href="#pv-${esc(x.number.replaceAll('.','-'))}">${esc(x.number)} ${esc(x.s.title)}</a>`).join('')}</nav>`:''}${p.scope==='internal'?'<p class="small"><b>Internal Use Only</b></p>':''}${p.introductionHtml?`<div class="policy-intro">${sanitize(p.introductionHtml)}</div>`:''}${sections.map(x=>`<section data-reference="ref-${esc(x.s.id)}" id="pv-${esc(x.number.replaceAll('.','-'))}"><h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml||'')}</section>`).join('')}<div id="policyLetterFooter"></div></article></div>`;$('editPreview').onclick=()=>{view='editor';render()};window.SkandiForm.decoratePolicy($('policyLetterhead'),$('policyLetterFooter'),p);$('printPreview').onclick=()=>window.print();
+ if($('policyPages'))$('policyPages').onclick=()=>{
+   if($('policyPaper')){window.SkandiPages.clear();renderPreview();return;}
+   const original=$('policyLetterhead').closest('article');
+   const holder=document.createElement('div'),paper=document.createElement('section');
+   holder.id="policyPaper";holder.className="dc-preview";
+   paper.className="dc-sheet controlled-policy-sheet";paper.style.cssText=original.style.cssText;
+   original.replaceWith(holder);holder.append(paper);
+   const band=original.querySelector('.sf-letter-band'),footer=original.querySelector('#policyLetterFooter');
+   original.className='document-rich-content';paper.append(band,original,footer);
+   const toc=original.querySelector('.toc');
+   if(toc?.nextElementSibling)toc.nextElementSibling.classList.add('dc-break');
+   $('policyPages').textContent="Website view";$('printPreview').style.display='none';
+   window.SkandiPages.mount(holder,{issuerDetails:p.editions?.letterhead||p.letterhead});
+ };
+ $('actualPolicyPreview').onclick=async()=>{
  const button=$('actualPolicyPreview');if(busy)return;button.disabled=true;const generation=documentGeneration;
- status('Generating actual A4 preview without saving or publishing…');
+ status('Generating actual PDF preview without saving or publishing…');
  try{const file=await window.SKANDICreator.previewPolicy(structuredClone(p));if(generation!==documentGeneration||view!=='preview')return;await window.SkandiRich.showPdf(file);status('Draft PDF preview prepared. No policy record was changed.','success');}
- catch(error){const messages={DOCUMENT_RICH_IMAGE_REIMPORT:'Import external images from a local file before rendering.',DOCUMENT_RICH_TABLE_COMPLEX:'Simplify merged or nested tables before rendering.',DOCUMENT_RICH_CONTENT_TOO_LARGE:'Reduce the size of the document and its images.',DOCUMENT_PDF_CONTENT_INVALID:'Enter a title and complete the policy content.'};status(messages[error.message]||error.message||'Preview could not be generated.','error');}
+ catch(error){const messages={CREATOR_REFERENCE:'Update the missing section reference before rendering.',DOCUMENT_RICH_IMAGE_REIMPORT:'Import external images from a local file before rendering.',DOCUMENT_RICH_TABLE_COMPLEX:'Simplify merged or nested tables before rendering.',DOCUMENT_RICH_CONTENT_TOO_LARGE:'Reduce the size of the document and its images.',DOCUMENT_PDF_CONTENT_INVALID:'Enter a title and complete the policy content.'};status(messages[error.message]||error.message||'Preview could not be generated.','error');}
  finally{button.disabled=false;}
 };}
 function policyFrozen(){
@@ -5188,12 +5571,35 @@ function pdfGenerate(){
  },45000);
  post('POLICY_PDF_REGENERATE_REQUEST',{_id:current._id,expectedUpdatedAt:current.updatedAt});
 }
-function download(){if(!current)return;if(view==='editor')syncEditor();const doc=document.implementation.createHTMLDocument(current.title||'Policy');doc.body.innerHTML=`<style>body{font:10.5pt Arial;color:#17283b;margin:0;padding:18mm;border-top:8mm solid #022e64}h1,h2,h3{color:#022e64}@media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:7mm solid #022e64}}</style><strong>${esc(current.brand)} · ${esc(current.documentId)}</strong><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}`;const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function download(){
+  if(!current)return;
+  if(view==='editor')syncEditor();
+  const doc=document.implementation.createHTMLDocument(current.title||'Policy');
+  const size=current.editions?.letterhead?.fontSize||current.letterhead?.fontSize;
+  const points=Number.isInteger(size)&&size>=9&&size<=16?size:10.5;
+  doc.body.innerHTML=`<style>body{font:${points}pt Arial;color:#17283b;margin:0;padding:18mm;border-top:8mm solid #022e64}h1,h2,h3{color:#022e64}
+    .sf-letterhead,.sf-letter-page{display:flex;justify-content:space-between;gap:12px;color:#022e64}
+    .sf-letterhead,.sf-letter-footer,.sf-control{padding:10px 0;font:9pt Arial;border-bottom:1px solid #b1c1cf}
+    .sf-office{text-align:right}.sf-brand,.sf-control-title{font-weight:bold;color:#022e64}
+    .sf-control{break-inside:avoid;margin-top:18pt;border-top:1px solid #022e64;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+    .sf-control-title{grid-column:1/-1;text-transform:uppercase}.sf-routing-key{margin-right:8px;color:#516a86}
+    .sf-letter-page{font-size:8pt;margin-top:8pt}img{max-width:100%}
+    @media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:7mm solid #022e64}}</style><div id="exportHead"></div><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)} id="ref-${esc(x.s.id)}">${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}<div id="exportFoot"></div>`;
+  window.SkandiForm.decoratePolicy(doc.getElementById("exportHead"),doc.getElementById("exportFoot"),current);
+  doc.querySelectorAll(".sf-letter-band,.sf-read-language").forEach(el=>el.remove());
+  const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function renderLinkOptions(){const q=clean($('linkSearch').value).toLowerCase();const items=policies.filter(p=>[p.title,p.documentId,p.category].join(' ').toLowerCase().includes(q)).filter(p=>p.slug&&p._id&&p.status==='Published'&&((current?.scope==='internal')||p.scope==='external'));$('linkOptions').innerHTML=items.slice(0,70).map(p=>`<button class="button" style="width:100%;justify-content:flex-start;margin-bottom:7px" data-insert-policy="${esc(p._id)}">${esc(p.title)} <small class="muted">${esc(p.documentId)} · ${esc(p.scope)}</small></button>`).join('')||'<p class="muted">No matching policies with published routes.</p>'}
-function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route|| (p.scope==='internal'?'/riaintra/success-factors/legal-internal/policies-internal?slug=':'/about/legal/policies?slug=')+encodeURIComponent(p.slug);const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
+function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route;const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
 function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){reviewEnabled=!!(p.releaseWorkflow&&window.SkandiRelease);policyEditionsEnabled=p.editions===true;centerEnabled=!!(p.translationCenter&&window.SkandiTranslations&&window.SkandiRich);bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
   window.SKANDICreator.init({post,extractFile,analyzeDocument,flatten,richPlain,canOpen:()=>!current&&!dirty,
     policyRows:()=>policyCatalog,
+    policyReferences:()=>{
+      if(!current)return null;
+      syncEditor();
+      return {staff:current.scope==="internal",sections:flatten(current.sections||[]).map(({s,number})=>({
+        text:number+" "+s.title,label:s.title,anchor:"ref-"+s.id
+      }))};
+    },
     refreshPolicies:()=>{filterState={search:"",scope:"all",status:"all"};requestList()},
     openPolicy(create,id){
       if(id){view="editor";render();attemptLeave({kind:"policy",id})}

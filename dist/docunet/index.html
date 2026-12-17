@@ -3056,7 +3056,7 @@ function docunetSafeUrl(value){
 }
   function loadLiveLibrary(payload){
     docunetBootstrapPending=false;if(!Array.isArray(payload?.documents)){$('syncStateText').textContent='Connection error';$('documentPage').innerHTML='<div class="docunet-empty"><h1>Library unavailable</h1><p>The server did not return a document list.</p><button type="button" id="docunetRetry">Try again</button></div>';return}
-    docunetBootstrapReceived=true;const previous=state.activeManualId,previousTabs=state.openTabs.slice();
+    const previous=docunetBootstrapReceived?state.activeManualId:"";docunetBootstrapReceived=true;const previousTabs=state.openTabs.slice();
     manuals=payload.documents.filter(d=>d&&typeof d.id==='string'&&typeof d.title==='string').map(d=>{
       const sectionId=`${d.id}-pdf`;
       return {...d,short:d.short||d.title,code:String(d.code||''),group:d.group||'Company Manuals',
@@ -3069,7 +3069,15 @@ function docunetSafeUrl(value){
     if(!manuals.length){state.activeManualId='';state.activeSectionId='';state.openTabs=[];state.history=[];state.historyIndex=-1;
       $('documentPage').innerHTML='<div class="docunet-empty"><h1>No assigned publications</h1><p>No published documents currently match your staff profile.</p></div>';
       $('documentTabs').innerHTML='';$('breadcrumbs').textContent='';$('revisionBadge').textContent='';$('statusDocument').textContent='No document selected';$('inspectorContent').innerHTML='<div class="result-empty">Select a document to see its details.</div>';renderLibraryTree();renderUpdates();renderBookmarks();syncDocunetActions();return}
-    const actor=payload.session||{};const selected=manualById(previous)||manuals[0];state.activeManualId=selected.id;state.activeSectionId=selected.chapters[0].sections[0].id;
+    const requested=!previous&&payload.openDocumentId;
+    const selected=manualById(previous)||manualById(requested)||manuals[0];
+    if(requested&&selected.id!==requested){
+      state.activeManualId="";state.activeSectionId="";state.openTabs=[];
+      renderLibraryTree();renderTabs();
+      $("documentPage").innerHTML='<div class="docunet-empty"><h1>Document unavailable</h1><p>This publication is unavailable or is not assigned to you. Choose another document from your library.</p></div>';
+      return;
+    }
+    const actor=payload.session||{};state.activeManualId=selected.id;state.activeSectionId=selected.chapters[0].sections[0].id;
     state.openTabs=previousTabs.filter(id=>!!manualById(id));if(!state.openTabs.includes(selected.id))state.openTabs.push(selected.id);
     state.history=state.history.filter(item=>!!sectionRecord(item.sectionId));state.historyIndex=Math.min(state.historyIndex,state.history.length-1);
     for(const [prop,id] of [['service','serviceFilter'],['market','marketFilter'],['audience','audienceFilter']]){
