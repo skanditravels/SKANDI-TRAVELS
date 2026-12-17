@@ -23,7 +23,9 @@ function fixture(references={}) {
   async function restRequest({table,method="GET",query={},body}) {
     assert.ok(db[table],table);
     let rows=db[table].filter(r=>Object.entries(query).every(([k,v])=>{
-      const prop=k.startsWith("payload->")?k.split(/->>?/).reduce((obj,name)=>obj?.[name],r):r[k];
+      const prop=k.includes("->")?k.split(/->>?/).reduce((obj,name)=>obj?.[name],r):r[k];
+      if(v==="is.null")return prop==null;
+      if(String(v).startsWith("gt."))return prop>v.slice(3);
       if(String(v).startsWith("lte."))return !!prop&&prop<=v.slice(4);
       if(String(v).startsWith("eq.")) return String(prop)===v.slice(3);
       if(String(v).startsWith("neq.")) return String(prop)!==v.slice(4);
@@ -35,12 +37,14 @@ function fixture(references={}) {
       db[table].push(r);rows=[r];
     }
     if(method==="PATCH")rows.forEach(r=>Object.assign(r,structuredClone(body)));
-    if(table==="document_templates"&&method==="GET"){
+    if(table==="document_templates"&&method==="GET"&&!(query.select==="id"&&query.file_url)){
       assert.equal(query.active,"eq.false");
       assert.equal(query["payload->>source"],"eq.SKANDI_CREATOR_V1");
       assert.ok(query.member_id||query["payload->flow->>reviewer"]&&query["payload->flow->>state"]==="eq.IN_REVIEW"||
         query["payload->flow->>state"]==="eq.SCHEDULED"&&query["payload->flow->>runAt"]);
     }
+    if(table==="document_definitions"&&query.select?.includes("settings->>source"))
+      rows=rows.map(({settings,...r})=>({...r,source:settings?.source}));
     if(table==="document_definitions"&&query.select?.includes("creator_kind:"))
       rows=rows.map(r=>({...r,creator_kind:r.field_schema.layout.kind,field_schema:undefined}));
     return structuredClone(rows);
@@ -200,6 +204,64 @@ test("custom templates start staff-only, reject protected codes, invalid fields 
   assert.equal(def.allow_self_start,false);
   assert.equal(def.template_version,"1.0");
 });
+test("Creator stages a private storage object, publishes its exact revision and admits only assigned staff",async()=>{
+  const f=fixture(),{db,session}=f;
+  Object.assign(db,{docunet_categories:[{id:"ops",title:"Operations",active:true}],docunet_documents:[],
+    docunet_revisions:[],docunet_receipts:[],docunet_audit_events:[],docunet_upload_sessions:[],
+    legal_policies:[],legal_policy_revisions:[],document_attachments:[]});
+  let info,checks=0,missingType=true;
+  const docunet=core("docuNet",[
+    "createDocuNetUploadCore","finalizeDocuNetUploadCore","getDocuNetRevisionHistoryCore",
+    "setDocuNetDocumentStatusCore","getDocuNetViewerBootstrapCore","getDocuNetDocumentAccessCore"
+  ],{...f,storageCreateSignedUploadUrl:async()=>({signedUrl:"https://example.test/upload"}),
+    storageGetObjectInfo:async({bucket,path})=>{
+      assert.equal(bucket,info.bucket_id);
+      assert.equal(path,info.name);
+      return structuredClone(info);
+    },
+    storageCreateSignedReadUrl:async({path})=>({signedUrl:"https://example.test/"+path}),
+    getAdobePdfPropertiesFromUrl:async()=>{checks++;return {pageCount:7};}
+  });
+  const {documentCreatorCore}=core("documentCreator","documentCreatorCore",{...f,...docunet,
+    storageUploadBase64Object:async args=>{
+      const result=await f.storageUploadBase64Object(args);
+      info={id:randomUUID(),bucket_id:args.bucket,name:args.path,size:result.sizeBytes,
+        content_type:missingType?null:args.mimeType,etag:"file-version",metadata:null};
+      return result;
+    }
+  });
+  const send=async(action,row)=>(await documentCreatorCore({action,input:{
+    id:row.id,updatedAt:row.updatedAt,confirmed:true}})).row;
+  const draft=await f.save({...design("OPS-202","MANUAL",[]),revision:"1.0",requiresAcknowledgement:true,
+    services:["ALL"],markets:["ALL"],audiences:["OPS"]});
+  await assert.rejects(send("STAGE",draft),/STORAGE_EXPECTED_PDF/);
+  const restored=(await f.run("OPEN",draft)).row;
+  assert.equal(restored.status,"DRAFT");
+  assert.equal(restored.releaseFailed,true);
+  assert.equal(db.docunet_revisions.length,0);
+  assert.equal(checks,0);
+  missingType=false;
+  const staged=await send("STAGE",restored);
+  assert.equal(staged.status,"STAGED");
+  assert.equal(db.docunet_upload_sessions[0].completed_at,undefined);
+  assert.ok(db.docunet_upload_sessions[1].completed_at);
+  assert.equal(db.docunet_revisions.length,1);
+  assert.equal(db.docunet_revisions[0].storage_path,info.name);
+  session.profile.departmentId="OPS";
+  const library=async()=>(await docunet.getDocuNetViewerBootstrapCore()).documents;
+  assert.deepEqual(await library(),[]);
+  const live=await send("PUBLISH",staged);
+  assert.equal(live.status,"PUBLISHED");
+  assert.equal(live.receipt.revisionId,staged.receipt.revisionId);
+  assert.equal(checks,2);
+  session.apps=[{id:"docunet-viewer"}];
+  assert.equal((await library())[0].revisionId,live.receipt.revisionId);
+  assert.equal((await docunet.getDocuNetDocumentAccessCore(live.receipt)).pages,7);
+  session.profile.departmentId="OTHER";
+  assert.deepEqual(await library(),[]);
+  await assert.rejects(docunet.getDocuNetDocumentAccessCore(live.receipt),/UNAVAILABLE/);
+});
+
 test("DocuNet requires valid scope, a verified upload and a separate explicit publish of that revision",async()=>{
   const f=fixture(),d={...design("OPS-101","MANUAL",[]),services:["ALL"],markets:["SE"],audiences:["OPS"],
     requiresAcknowledgement:true,revision:"1.0"};

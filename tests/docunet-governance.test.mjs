@@ -56,10 +56,21 @@ function fixture(){
     return structuredClone(matches);
   };
   const api=load(source,{restRequest,requireStaffPortalSessionCore:async()=>session,
-    storageListObjects:async()=>files,storageGetObjectInfo:async({path})=>files.find(f=>f.name===path),
+    storageListObjects:async()=>files,
+    storageGetObjectInfo:async({path})=>{
+      const file=files.find(f=>f.name===path);
+      if(!file||hooks.legacy)return file;
+      // GET /object/info returns system facts at the top level. Only /object/list nests them.
+      const {size,mimetype,eTag}=file.metadata;
+      const info={id:file.id,name:path,bucket_id:bucket,size,content_type:mimetype,etag:eTag,metadata:null};
+      return hooks.info?hooks.info(info):info;
+    },
     storageCreateSignedReadUrl:async({path})=>{signs.push(path);return {signedUrl:"https://example.test/"+path};},
     storageCreateSignedUploadUrl:async()=>({signedUrl:"https://example.test/upload"}),
-    getAdobePdfPropertiesFromUrl:async()=>({pageCount:hooks.pages})},
+    getAdobePdfPropertiesFromUrl:async()=>{
+      if(hooks.error)throw hooks.error;
+      return {pageCount:hooks.pages};
+    }},
     "({"+functions.map(name=>name+":"+name+"Core").join(",")+"})");
   const register=async (options={},path="manual.pdf")=>{
     const file=(await api.listDocuNetStorage()).files.find(f=>f.path===path);
@@ -117,6 +128,9 @@ test("register and metadata always preserve draft status, verified pages, and in
 test("changed file, unverified pages, invalid scope and another owner's code all fail before writes",async()=>{
   const {api,db,hooks,register,writes}=fixture();
   await assert.rejects(api.registerDocuNetStoredPdf({path:"manual.pdf",objectStamp:"old",metadata:meta}),/CHANGED_REFRESH/);
+  hooks.error=Error("private provider detail");
+  await assert.rejects(register(),{message:"DOCUNET_PDF_VALIDATION_FAILED"});
+  hooks.error=null;
   hooks.pages=0;await assert.rejects(register(),/PAGE_COUNT/);
   hooks.pages=1;await assert.rejects(register({markets:[]}),/SCOPE_REQUIRED/);
   await assert.rejects(register({audiences:["ALL","DEPT-ABC"]}),/SCOPE_REQUIRED/);
@@ -188,6 +202,38 @@ test("signed uploads are single-use, time limited and cannot publish even when r
   assert.deepEqual((await api.getDocuNetViewerBootstrap()).documents,[]);
 });
 
+test("storage info uses authoritative type, size and ETag even when user metadata claims a PDF",async()=>{
+  const {hooks,register,writes,signs}=fixture();
+  const metadata={mimetype:"application/pdf",size:900,eTag:"stamp-manual.pdf"};
+  for(const content_type of ["text/plain",null,""]){
+    hooks.info=info=>({...info,content_type,metadata});
+    await assert.rejects(register(),/STORAGE_EXPECTED_PDF/);
+  }
+  for(const size of [null,0,[900],true,1.5,50*1024*1024+1]){
+    hooks.info=info=>({...info,size,metadata});
+    await assert.rejects(register(),/VALID_PDF_REQUIRED/);
+  }
+  hooks.info=info=>({...info,size:901,metadata});
+  await assert.rejects(register(),/STORAGE_CHANGED_REFRESH/);
+  assert.deepEqual(signs,[]);
+  let reads=0;
+  hooks.info=info=>({...info,etag:++reads===1?info.etag:"changed",metadata});
+  await assert.rejects(register(),/STORAGE_CHANGED_REFRESH/);
+  assert.equal(reads,2);
+  assert.deepEqual(writes,[]);
+});
+
+test("legacy nested system metadata still registers, and a replaced file cannot be published",async()=>{
+  const {hooks,register,publish,db}=fixture();
+  hooks.legacy=true;
+  const draft=await register();
+  hooks.legacy=false;
+  hooks.info=info=>({...info,size:901});
+  await assert.rejects(publish(draft.revisionId),/STORAGE_CHANGED_REFRESH/);
+  assert.equal(db.docunet_revisions[0].revision_status,"DRAFT");
+  assert.equal(db.document_definitions[0].active,false);
+});
+
 test("a lost compare-and-set or definition conflict cannot expose an incomplete release",async()=>{
   const {api,db,hooks,register,publish}=fixture();
   await register();hooks.block="docunet_documents";await assert.rejects(publish(),/CHANGED_REFRESH/);
@@ -239,6 +285,9 @@ test("admin review separates protected files, registration and revision release"
     find("#category").value="Operations";find("#revision").value="1";find("#documentCode").value="ABC";
     find("#saveDocBtn").click();assert.equal(sent.at(-1).objectStamp,"stamp");
     assert.equal(sent.at(-1).metadata.publishStatus,"DRAFT");
+    w.dispatchEvent(new w.MessageEvent("message",{source:w.parent,data:{source:"SKANDI_WIX_PARENT",
+      type:"ADMIN_ERROR",message:"DOCUNET_PDF_VALIDATION_FAILED",action:"ADMIN_STORAGE_REGISTER"}}));
+    assert.match(find("#status").textContent,/Adobe PDF Services/);
     send("ADMIN_DOC_SEARCH_RESULT",{documents:[{...meta,id:"doc",_id:"doc",updatedAt:"time",revisionId:"old"}]});
     find("[data-history]").click();assert.equal(sent.at(-1).type,"ADMIN_DOC_HISTORY");
     send("ADMIN_DOC_HISTORY_RESULT",{documentId:"doc",updatedAt:"time",revisions:[

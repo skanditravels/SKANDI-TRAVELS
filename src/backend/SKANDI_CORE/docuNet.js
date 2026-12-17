@@ -425,26 +425,48 @@ function documentFields(m, categoryId) {
   };
 }
 
-function objectStamp(info) {
-  const metadata = info?.metadata || {};
-  const tag = metadata.eTag || metadata.etag || info?.etag;
-  return JSON.stringify([info?.id, tag || Date.parse(info?.updated_at || info?.updatedAt), Number(metadata.size || info?.size)]);
+// /object/list nests system metadata. /object/info returns it at the top
+// level and reserves "metadata" for the uploader. Never mix the two sources.
+function storageFacts(info) {
+  const flat = info && ["content_type", "contentType", "size", "etag", "last_modified", "lastModified"]
+    .some(key => Object.hasOwn(info, key));
+  const system = flat ? info : info?.metadata;
+  const type = flat ? info.content_type ?? info.contentType ?? info.mimetype ?? info.mime_type
+    : info?.mimetype ?? info?.mime_type ?? system?.mimetype ?? system?.mime_type;
+  const bytes = system?.size;
+  const size = typeof bytes === "number" || (typeof bytes === "string" && /^\d+$/.test(bytes)) ? Number(bytes) : NaN;
+  const modified = info?.last_modified ?? info?.lastModified ?? info?.updated_at ?? info?.updatedAt;
+  const tag = system?.etag || system?.eTag || Date.parse(modified);
+  return { size, mimeType: typeof type === "string" ? lower(type) : "",
+    stamp: JSON.stringify([info?.id, tag, size]) };
+}
+
+async function storedPdf(path) {
+  const file = storageFacts(await storageGetObjectInfo({ bucket: BUCKET, path }));
+  if (file.mimeType !== "application/pdf") throw new Error("DOCUNET_STORAGE_EXPECTED_PDF");
+  if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > 50 * 1024 * 1024) {
+    throw new Error("DOCUNET_VALID_PDF_REQUIRED");
+  }
+  return file;
 }
 
 async function verifyPdf(path, stamp, expectedSize) {
   safeStoragePdfPath(path);
-  const info = await storageGetObjectInfo({ bucket: BUCKET, path });
-  mimePdf(info);
-  const size = Number(info?.metadata?.size || info?.size);
-  if (!Number.isSafeInteger(size) || size < 1 || size > 50 * 1024 * 1024) throw new Error("DOCUNET_VALID_PDF_REQUIRED");
-  if ((expectedSize && size !== Number(expectedSize)) || (stamp && objectStamp(info) !== stamp)) {
+  const { size, stamp: before } = await storedPdf(path);
+  if ((expectedSize && size !== Number(expectedSize)) || (stamp && before !== stamp)) {
     throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
   }
   const signed = await storageCreateSignedReadUrl({ bucket: BUCKET, path, expiresIn: 900 });
-  const adobe = await getAdobePdfPropertiesFromUrl({ url: signed.signedUrl, pageLevel: false });
-  const pages = Number(adobe.pageCount);
+  let adobe;
+  try {
+    adobe = await getAdobePdfPropertiesFromUrl({ url: signed.signedUrl, pageLevel: false });
+  } catch {
+    // Do not send provider messages or signed URLs to either authoring surface.
+    throw new Error("DOCUNET_PDF_VALIDATION_FAILED");
+  }
+  const pages = Number(adobe?.pageCount);
   if (!Number.isSafeInteger(pages) || pages < 1) throw new Error("DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED");
-  if (objectStamp(await storageGetObjectInfo({ bucket: BUCKET, path })) !== objectStamp(info)) {
+  if ((await storedPdf(path)).stamp !== before) {
     throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
   }
   return { pages, size, adobe };
@@ -868,10 +890,6 @@ function assertNoExternalReferences(report) {
     throw new Error("DOCUNET_STORAGE_REFERENCED_BY_OTHER_SYSTEM");
   }
 }
-function mimePdf(info) {
-  const type = lower(info?.mimetype || info?.mime_type || info?.metadata?.mimetype || info?.metadata?.mime_type);
-  if (type !== "application/pdf") throw new Error("DOCUNET_STORAGE_EXPECTED_PDF");
-}
 
 // Fetch only link fields. A database page limit must never make older policy evidence look free.
 async function linkRows(table, select, order, filters = {}) {
@@ -914,7 +932,8 @@ export async function listDocuNetStorageCore({ prefix = "", search = "" } = {}) 
         if (!path.toLowerCase().endsWith(".pdf") || seenPaths.has(path)) continue;
         seenPaths.add(path);
         if (match && !path.toLowerCase().includes(match)) continue;
-        files.push({ path, name: path.split("/").pop(), bytes: Number(obj.metadata?.size || 0), createdAt: obj.created_at || "", mimeType: obj.metadata?.mimetype || "", objectStamp: objectStamp(obj) });
+        const { size, mimeType, stamp } = storageFacts(obj);
+        files.push({ path, name: path.split("/").pop(), bytes: size || 0, createdAt: obj.created_at || "", mimeType, objectStamp: stamp });
       }
       if (batch.length < 100) break;
       if (offset === 900) truncated = true;

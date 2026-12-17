@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-16 · DocuNet PDF verification
+
+**Send to DocuNet review** registers one private PDF. **Publish to DocuNet** separately releases that revision. If verification failed before registration, reopen the saved design and check the code and revision in DocuNet Administration before retrying. Use the original draft. Registering an abandoned upload separately can create a conflicting document code.
+
+The editor now explains type, size, file change and Adobe verification failures. The existing `CREATOR_REQUEST` and `CREATOR_RESULT` messages and receiver stay in place. See [the verification and recovery notes](../../docs/releases/docunet-governance-phase-4.md#pdf-verification-and-retry).
+
 ## INFO / LOG · 2026-12-16 · Pages and references
 
 The large routing panel described in earlier entries is retired. The header shows the code, version and date when available. A recipient appears only when entered. One compact **Document control** block follows the last section or form row in each edition. This changes rendering. Existing signed records and stored PDFs retain their original bytes.

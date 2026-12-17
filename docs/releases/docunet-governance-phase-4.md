@@ -21,3 +21,15 @@ Keep the current receivers and page IDs. Update both page controllers and both D
 Use test records for authenticated Wix acceptance. Verify protected history links, denied administrative access, a changed file, stale editor actions, Adobe rejection, an out-of-scope employee, staged replacement, staff access to the selected revision and a fresh receipt after replacement. A preview checks access to the PDF. An acknowledgement records an explicit staff action and cannot prove the PDF was read in full.
 
 The existing backend uses separate REST writes for the document, revision, definition and audit event. No cross-table transaction is available through this workflow. If a request fails or times out, reload the register, history and audit before retrying. A missing or mismatched release is unavailable to staff. Investigate incomplete records before publishing. Retain the original files and audit history.
+
+## PDF verification and retry
+
+The 2026-12-16 fix changes only `src/backend/SKANDI_CORE/docuNet.js` in Wix. The normal website build supplies the error messages for Document Creator and DocuNet Administration. Retain the existing page controllers, web methods and receivers.
+
+The [Storage object-info response](https://github.com/supabase/storage/blob/master/src/storage/renderer/info.ts) returns the system content type, byte count and ETag at the top level. The old check expected the storage list format. It could reject a valid PDF before a signed read, page verification or draft registration. Both intake and publication now verify the system fields and recheck the file after Adobe returns the page count.
+
+1. Check the code and revision in DocuNet Administration, including **Revisions**. If a revision exists, review it before taking further action. Avoid a second upload.
+2. If a Creator draft failed before registration, reopen it and select **Review & publish → Send to DocuNet review**. Confirm the private draft, PDF, audience and effective date. Use **Publish to DocuNet** only for an approved release. For a direct administration upload, preview and register the matching unregistered PDF from **Supabase PDF files** once its upload session has expired.
+3. Confirm the current revision appears for assigned staff. The repair leaves old uploads, receipts, drafts and publication status unchanged. It never retries or publishes automatically.
+
+The isolated tests exercise a failed attempt, retry, publication, private access and staff assignment through both cores, with simulated providers. They also cover an altered object, invalid metadata, failed Adobe verification and the existing storage registration flow.

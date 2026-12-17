@@ -229,6 +229,28 @@ test("reuse copies page design without taking ownership, workflow, content or id
   assert.doesNotMatch(JSON.stringify(d),/Private|TRAIN-2|Unrelated/);
 });
 
+test("a failed DocuNet check explains the failure and reloads the saved draft before an explicit retry",async t=>{
+  const {q,click,complete,events}=await workspace(t);
+  q('.dc-record[data-id="one"]').click();
+  const design={kind:"MANUAL",language:"en",brand:"travels",title:"Service manual",revision:"1.0",
+    fields:[],sections:[{title:"Procedure",body:"Review the checklist."}],code:"TRAIN-2",owner:"Crew",
+    category:"Operations",services:["ALL"],audiences:["ALL"],markets:["ALL"]};
+  const row={id:"one",kind:design.kind,status:"DRAFT",design,updatedAt:"first",title:design.title,flow:{events:[]}};
+  await complete({row});
+  q("[data-step=review]").click();
+  click("stage");
+  assert.equal(events.at(-1).payload.action,"STAGE");
+  await complete({ok:false,error:"DOCUNET_STORAGE_EXPECTED_PDF"});
+  assert.equal(events.at(-1).payload.action,"OPEN");
+  await complete({row:{...row,updatedAt:"restored",releaseFailed:true}});
+  assert.match(q("#dcNotice").textContent,/could not confirm the stored file is a PDF/);
+  assert.equal(q("[data-dc=publish]"),null);
+  click("stage");
+  assert.equal(events.at(-1).payload.input.updatedAt,"restored");
+  await complete({row:{...row,staged:true,status:"STAGED",updatedAt:"verified"}});
+  assert.match(q("[data-dc=publish]").textContent,/Publish to DocuNet/);
+});
+
 test("dragging a chapter carries its subsections and translations, then undo restores both editions",async t=>{
   const {q,w,click,complete,events}=await workspace(t);
   q('.dc-record[data-id="one"]').click();
