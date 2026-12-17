@@ -30,6 +30,7 @@
 
 
 
+
 <style data-skandi-part="header">
 #riaintra-global-header-root {
   --shell-h: 52px;
@@ -1140,6 +1141,100 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .sf-brand:not([data-brand=group])::after{content:"A SKANDI GROUP MEMBER";display:block;font:bold 13px Arial;margin-top:6px;letter-spacing:.055em}
 #skandi-app-root .sf-read-language{margin:12px 0;background:#fff;color:#022e64;padding:8px 14px;border:1px solid #9cacc0;border-radius:6px;font-size:14px}
 @media print{#skandi-app-root .sf-read-language{display:none}#skandi-app-root .controlled-policy-sheet::before{content:"";position:fixed;top:0;left:0;right:0;border-top:5mm solid #022e64}}
+
+/* Document Creator language editions */
+#skandi-app-root #translationCenter[hidden],#skandi-app-root #translationCenter [hidden]{display:none!important}
+#skandi-app-root #translationCenter{--navy:#022e64;--accent:#064d92;--line:#d2dfea;background:#f2f6fa;color:#183558;font:14px/1.45 Arial,sans-serif;min-height:100vh;overflow-wrap:anywhere}
+#skandi-app-root #translationCenter :is(h1,h2,p){margin:0;color:inherit;letter-spacing:normal}
+#skandi-app-root #translationCenter h1{font-size:max(13px, clamp(23px,2.5vw,30px));line-height:1.25;color:var(--navy)}
+#skandi-app-root #translationCenter h2{font-size:19px}
+#skandi-app-root #translationCenter :is(button,input,textarea,select){font:inherit;min-width:0;max-width:100%;color:inherit}
+#skandi-app-root #translationCenter button,#skandi-app-root #translationCenter :is(input:not([type=checkbox]),textarea,select){background:white;border:1px solid #aec1d6;min-height:40px;border-radius:6px;padding:9px 12px}
+#skandi-app-root #translationCenter button{color:var(--navy);font-weight:600;font-size:13px;cursor:pointer}
+#skandi-app-root #translationCenter button:enabled:hover{background:#e6f1fc}
+#skandi-app-root #translationCenter .tc-primary{background:var(--accent);border-color:var(--accent);color:white}
+#skandi-app-root #translationCenter .tc-primary:hover{background:var(--navy)}
+#skandi-app-root #translationCenter button:disabled,#skandi-app-root #translationCenter[aria-busy=true] .tc-actions{opacity:.6}
+#skandi-app-root #translationCenter :focus-visible{outline:3px solid #227dc8;outline-offset:2px}
+#skandi-app-root #translationCenter small{display:block;font:600 13px/1.4 Arial;color:#4b6783}
+#skandi-app-root #translationCenter .tc-work{width:min(94%,1260px);margin:auto;padding:20px 0 112px}
+#skandi-app-root .tc-head,#skandi-app-root .tc-bar,#skandi-app-root .tc-actions,#skandi-app-root .tc-settings,#skandi-app-root .tc-controls,#skandi-app-root .tc-progress,#skandi-app-root .tc-unit>header,#skandi-app-root .tc-suggestion,#skandi-app-root .tc-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#skandi-app-root .tc-head{padding:6px 0 18px}
+#skandi-app-root .tc-head>div:first-child{min-width:0;flex:1 1 240px}
+#skandi-app-root #translationCenter .tc-head small{color:var(--accent);letter-spacing:1.1px;font-size:13px;margin-bottom:6px}
+#skandi-app-root #translationCenter .tc-head p{margin-top:4px;color:#4b6783}
+#skandi-app-root .tc-actions{gap:7px}
+#skandi-app-root #tcNotice{background:#e5f2ff;color:#174a77;border-left:3px solid #1376bd;padding:12px;margin-bottom:12px}
+#skandi-app-root #tcNotice.tc-error{background:#fff0ec;color:#872c1c;border-color:#b54535}
+#skandi-app-root .tc-languages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+#skandi-app-root #translationCenter .tc-languages>*{text-align:left;padding:13px;min-height:96px;background:white;border-radius:8px;border:1px solid var(--line)}
+#skandi-app-root #translationCenter .tc-languages .tc-original{background:var(--navy);color:white;border-color:var(--navy)}
+#skandi-app-root #translationCenter .tc-languages [aria-pressed=true]{box-shadow:0 0 0 1px var(--accent);border-color:var(--accent);background:#f4f9ff}
+#skandi-app-root #translationCenter .tc-languages b{display:block;font-size:16px;margin-bottom:5px}
+#skandi-app-root #translationCenter .tc-languages small{font-weight:400;margin-top:5px}
+#skandi-app-root .tc-state{display:inline-block;padding:3px 7px;font:600 13px/1.4 Arial;border-radius:5px;background:#e3ebf4;color:#425c76}
+#skandi-app-root .tc-state.tc-approved,#skandi-app-root .tc-state.tc-published{background:#dcf4eb;color:#14583f}
+#skandi-app-root .tc-state.tc-outdated,#skandi-app-root .tc-state.tc-missing,#skandi-app-root .tc-state.tc-incomplete{background:#fff0d3;color:#7a420d}
+#skandi-app-root .tc-state.tc-review,#skandi-app-root .tc-state.tc-queued{background:#e2efff;color:#144979}
+#skandi-app-root .tc-state.tc-source{background:#284c7b;color:white}
+#skandi-app-root .tc-bar{padding:22px 0 12px}
+#skandi-app-root .tc-progress{margin-top:5px;justify-content:flex-start;font-size:13px;color:#455f7d}
+#skandi-app-root .tc-progress progress{width:100px;height:7px;accent-color:#2064aa}
+#skandi-app-root .tc-settings{font-size:13px;padding-bottom:8px}
+#skandi-app-root .tc-settings label{display:flex;align-items:center;gap:8px}
+#skandi-app-root #translationCenter .tc-remove{border:0;background:none;color:#8f2b29}
+#skandi-app-root .tc-controls{justify-content:flex-start;gap:8px}
+#skandi-app-root .tc-controls input{flex:1 1 225px}
+#skandi-app-root #translationCenter .tc-vocabulary{margin:10px 0 14px;padding:12px 15px;background:white;border:1px solid var(--line);border-radius:8px}
+#skandi-app-root #translationCenter summary{font-weight:bold;color:var(--accent);cursor:pointer}
+#skandi-app-root #translationCenter .tc-vocabulary p{color:#49627e;margin:10px 0}
+#skandi-app-root #translationCenter .tc-vocabulary label{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0;font-size:13px}
+#skandi-app-root .tc-pairs{max-height:240px;overflow:auto;margin-top:10px}
+#skandi-app-root .tc-pairs>div{display:grid;grid-template-columns:1fr 1fr 150px;gap:10px;border-top:1px solid var(--line);padding:8px 3px}
+#skandi-app-root .tc-unit,#skandi-app-root .tc-blank{margin-bottom:14px;border:1px solid var(--line);background:white;border-radius:9px;overflow:hidden}
+#skandi-app-root .tc-blank{margin-top:16px;padding:26px;display:grid;justify-items:start;gap:12px}
+#skandi-app-root .tc-unit>header{background:#f9fbfe;color:#344f6e;font-size:13px;border-bottom:1px solid var(--line);padding:9px 16px}
+#skandi-app-root .tc-unit[data-state=outdated]{border-color:#c89447}
+#skandi-app-root .tc-columns{display:grid;grid-template-columns:1fr 1fr}
+#skandi-app-root .tc-columns .tc-source,#skandi-app-root .tc-target{min-width:0;padding:14px 16px 18px}
+#skandi-app-root .tc-columns .tc-source{border-right:1px solid var(--line)}
+#skandi-app-root .tc-source .document-rich-content{white-space:pre-wrap}
+#skandi-app-root #translationCenter .tc-source>small,#skandi-app-root #translationCenter .tc-target>small{margin-bottom:8px}
+#skandi-app-root #translationCenter .tc-source .tc-warning{color:#84480c;margin-top:8px}
+#skandi-app-root #translationCenter .tc-change{background:#ffedc4}
+#skandi-app-root #translationCenter .tc-target :is(input,textarea){width:100%;resize:vertical}
+#skandi-app-root #translationCenter .tc-target textarea{min-height:96px}
+#skandi-app-root #translationCenter .doc-rich-toolbar{border-radius:5px 5px 0 0;padding:5px}
+#skandi-app-root #translationCenter .doc-rich-toolbar button{min-height:30px;font-size:13px;padding:4px 7px}
+#skandi-app-root #translationCenter .tc-target .doc-rich-toolbar:not(:focus-within):not(:has(+.tc-text:focus)){display:none}
+#skandi-app-root #translationCenter .tc-text{border:1px solid #aec1d6;min-height:87px;max-height:54vh;overflow:auto;border-radius:5px;padding:10px}
+#skandi-app-root #translationCenter .tc-text:focus{outline-offset:0}
+#skandi-app-root #translationCenter .document-rich-content :is(img,table){max-width:100%}
+#skandi-app-root #translationCenter .document-rich-content td,#skandi-app-root #translationCenter .document-rich-content th{border:1px solid #b6c5d7;padding:6px}
+#skandi-app-root #translationCenter .document-rich-content table{border-collapse:collapse}
+#skandi-app-root #translationCenter .tc-suggestion{background:#eaf4ff;border-radius:5px;padding:9px;margin-top:9px}
+#skandi-app-root #translationCenter .tc-suggestion span{flex:1 1 160px}
+#skandi-app-root #translationCenter .tc-suggestion button{font-size:13px;padding:5px 8px;min-height:34px}
+#skandi-app-root #translationCenter .tc-suggestion small{color:#345d89}
+@media(max-width:920px){
+  #skandi-app-root .tc-languages{grid-template-columns:repeat(5,minmax(132px,1fr));overflow:auto;padding:3px}
+  #skandi-app-root #translationCenter .tc-languages>*{padding:10px}
+}
+@media(max-width:720px){
+  #skandi-app-root #translationCenter .tc-work{padding-top:12px}
+  #skandi-app-root #translationCenter .tc-head{gap:12px}
+  #skandi-app-root .tc-columns{grid-template-columns:1fr}
+  #skandi-app-root .tc-columns .tc-source,#skandi-app-root .tc-target{padding:12px}
+  #skandi-app-root .tc-columns .tc-source{border-right:0;border-bottom:1px dashed var(--line)}
+  #skandi-app-root #translationCenter .tc-settings{font-size:13px;gap:0}
+  #skandi-app-root .tc-pairs>div{grid-template-columns:1fr 1fr}
+  #skandi-app-root .tc-pairs small{grid-column:1/-1}
+  #skandi-app-root #translationCenter :is(input,textarea,select,.tc-text){font-size:16px}
+  #skandi-app-root #translationCenter .doc-rich-toolbar{flex-wrap:nowrap;overflow:auto}
+  #skandi-app-root #translationCenter .doc-rich-toolbar button{min-height:38px;flex:none}
+  #skandi-app-root .tc-progress{gap:6px}
+  #skandi-app-root .tc-bar{padding-top:12px}
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -1405,6 +1500,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 
 </div>
 <div id="skandi-app-root">
+<div id="translationCenter" hidden=""></div>
 <div id="creator"><div class="dc-head"><h1>Document Creator</h1></div><div id="dcNotice" role="status">Checking staff access…</div></div>
 <div class="app" id="policyApp" hidden="">
 <div class="toolbar no-print"><button id="creatorBtn" class="button hidden">‹ Document Creator</button><button id="newBtn" class="button primary">New Policy</button><button id="saveBtn" class="button">Save Draft</button><button id="publishBtn" class="button primary">Publish</button><button id="archiveBtn" class="button">Archive</button><button id="deleteBtn" class="button danger">Delete</button><div class="grow"></div><button id="pdfBtn" class="button">Regenerate PDF</button><a id="downloadBtn" class="button hidden" target="_blank" rel="noopener noreferrer" href="#">Download PDF</a><button id="exportHtmlBtn" class="button">Export HTML</button><span class="state-text" id="dirtyState" role="status" aria-live="polite"></span></div>
@@ -1413,6 +1509,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="modal hidden" id="policyLinkModal" role="dialog" aria-modal="true" aria-label="Insert policy link"><div class="modal-window"><div class="modal-title"><h2>Insert policy link</h2><button type="button" class="button ghost" id="closeLinkModal">Close</button></div><div class="modal-body"><label class="field"><span class="field-title">Find a policy</span><input class="input" id="linkSearch" placeholder="Title, category or document ID"></label><div id="linkOptions" style="margin-top:12px"></div></div></div></div>
 <div id="leaveGuard" class="policy-guard hidden no-print" role="presentation"><div class="policy-guard-dialog" role="dialog" aria-modal="true" aria-labelledby="guardTitle" aria-describedby="guardDescription"><h2 id="guardTitle">Unsaved policy changes</h2><p id="guardDescription">Your changes have not been saved. Save this document before leaving, or discard your changes.</p><div class="policy-guard-actions"><button type="button" id="guardCancel" class="button">Keep editing</button><button type="button" id="guardDiscard" class="button danger">Discard changes</button><button type="button" id="guardSave" class="button primary">Save draft &amp; continue</button></div></div></div>
+
 
 
 
@@ -2755,6 +2852,501 @@ async function showPdf(file){
 window.SkandiRich=Object.freeze({toolbar,extraToolbar,showPdf});
 })();
 
+// One language workspace for creator drafts and the existing controlled policy editor.
+// All edits stay in this view until the author applies them or explicitly saves.
+(()=>{
+"use strict";
+const host=document.getElementById("translationCenter");
+if(!host)return;
+const names={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
+const states={source:"Original",absent:"Missing",missing:"Missing text",review:"Awaiting review",
+  outdated:"Outdated",approved:"Approved",published:"Published",queued:"Approve on save",incomplete:"Incomplete"};
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const copy=value=>structuredClone(value);
+const safeHtml=html=>window.SkandiForm.richHtml(String(html||""));
+const asHtml=text=>esc(text).replace(/\r?\n/g,"<br>");
+const readHtml=html=>{
+  const template=document.createElement("template");
+  template.innerHTML=String(html||"").replace(/<br\s*\/?>|<\/(p|li|tr|div)>/gi,"\n");
+  return (template.content.textContent||"").replace(/\u00a0/g," ").trim();
+};
+const clean=text=>String(text??"").trim();
+const original=d=>d.language||"en";
+const policy=d=>d.kind==="POLICY";
+const flatten=items=>(items||[]).flatMap(s=>[s,...flatten(s.children)]);
+const button=(action,label,attrs="")=>`<button type="button" data-tc="${action}" ${attrs}>${esc(label)}</button>`;
+const chip=state=>`<span class="tc-state tc-${state}">${esc(states[state])}</span>`;
+
+// The shared starter vocabulary supplies exact matches in either direction.
+// Brand names stay unchanged. No document or customer data leaves this page.
+const vocabulary=[
+  ...["SKANDI Travels","SKANDI Group","SKANDI Club","RIAINTRA","ALTEA","DocuNet","The Store","VOY"].map(name=>Array(5).fill(name)),
+  ["Booking confirmation","Bokningsbekräftelse","Bestillingsbekreftelse","Bookingbekræftelse","Varausvahvistus"],
+  ["Booking reference","Bokningsnummer","Bestillingsnummer","Bookingnummer","Varausnumero"],
+  ["Booking","Bokning","Bestilling","Booking","Varaus"],
+  ["Booking status","Bokningsstatus","Bestillingsstatus","Bookingstatus","Varauksen tila"],
+  ["Booking created","Bokningsdatum","Bestillingsdato","Bookingdato","Varauspäivä"],
+  ["Booking total","Totalbelopp","Totalbeløp","Samlet beløb","Kokonaissumma"],
+  ["Currency","Valuta","Valuta","Valuta","Valuutta"],
+  ["Payment status","Betalningsstatus","Betalingsstatus","Betalingsstatus","Maksun tila"],
+  ["Hotel name","Hotellets namn","Hotellets navn","Hotellets navn","Hotellin nimi"],
+  ["Accommodation","Boende","Overnatting","Indkvartering","Majoitus"],
+  ["Flight","Flyg","Fly","Fly","Lento"],
+  ["Transfer","Transfer","Transport","Transfer","Kuljetus"],
+  ["Car rental","Hyrbil","Leiebil","Biludlejning","Autonvuokraus"],
+  ["Arrival","Ankomst","Ankomst","Ankomst","Saapuminen"],
+  ["Departure","Avresa","Avreise","Afrejse","Lähtö"],
+  ["Details","Uppgifter","Opplysninger","Oplysninger","Tiedot"],
+  ["Date","Datum","Dato","Dato","Päivämäärä"],
+  ["Date of travel","Resedatum","Reisedato","Rejsedato","Matkapäivä"],
+  ["Contact telephone","Telefonnummer","Telefonnummer","Telefonnummer","Puhelinnumero"],
+  ["Name","Namn","Navn","Navn","Nimi"],
+  ["Signature","Underskrift","Underskrift","Underskrift","Allekirjoitus"],
+  ["Signatures","Underskrifter","Underskrifter","Underskrifter","Allekirjoitukset"],
+  ["Purpose","Syfte","Formål","Formål","Tarkoitus"],
+  ["Scope","Omfattning","Omfang","Omfang","Soveltamisala"],
+  ["Responsibilities","Ansvar","Ansvar","Ansvar","Vastuut"],
+  ["Location","Plats","Sted","Sted","Paikka"],
+  ["Incident report","Incidentrapport","Hendelsesrapport","Hændelsesrapport","Poikkeamaraportti"]
+];
+
+function align(d){
+  d.translations??={};
+  for(const t of Object.values(d.translations)){
+    if(policy(d)){
+      const byID=new Map(flatten(t.sections).map(s=>[s.id,s]));
+      const walk=items=>(items||[]).map(s=>{
+        const old=byID.get(s.id);
+        return {id:s.id,title:old?.title||"",bodyHtml:old?.bodyHtml||"",children:walk(s.children)};
+      });
+      t.sections=walk(d.sections);
+    }else{
+      t.header??={};
+      t.sections=d.sections.map((s,i)=>({...t.sections?.[i],format:s.format,depth:s.depth}));
+      t.fields=Object.fromEntries(d.fields.map(f=>[f.key,t.fields?.[f.key]||{}]));
+    }
+  }
+}
+
+// Keep each source and target tied to a stable heading, field or policy ID.
+// Choices share one review unit because their order determines the answer.
+function units(d,code){
+  const t=d.translations?.[code],list=[];
+  if(!t)return list;
+  function add(key,label,source,obj,prop,kind="short",max=200,context=null){
+    const rich=kind==="rich",options=kind==="options";
+    const value=()=>options?(obj[prop]||[]).join("\n"):rich?obj.bodyHtml??asHtml(obj.body):obj[prop]||"";
+    const set=text=>{
+      if(rich){
+        obj.bodyHtml=safeHtml(text);
+        if(!policy(d))obj.body=readHtml(obj.bodyHtml);
+      }else obj[prop]=options?text.split(/\r?\n/):text;
+    };
+    list.push({key,label,kind,rich,max,context,source:String(source??""),value,set});
+  }
+  add("title","Document title",d.title,t,"title","short",policy(d)?300:200);
+  if(policy(d)){
+    if(d.summary)add("summary","Summary",d.summary,t,"summary","long",8000);
+    if(readHtml(d.introductionHtml)||/<img\b/i.test(d.introductionHtml)){
+      const intro={get bodyHtml(){return t.introductionHtml||"";},set bodyHtml(v){t.introductionHtml=v;}};
+      add("intro","Introduction",d.introductionHtml,intro,"bodyHtml","rich");
+    }
+  }else{
+    for(const [k,label,max] of [["completedBy","Completed by",100],["instructions","Instructions",600],["returnTo","Return to",160]])
+      if(d[k])add("header/"+k,label,d[k],t.header,k,k==="instructions"?"long":"short",max);
+  }
+  function visit(base,other,prefix=""){
+    base.forEach((section,i)=>{
+      const item=other[i],key="section/"+(section.id||section.reviewId||i)+"/",number=prefix+(i+1);
+      if(section.format!=="paragraph")add(key+"title","Section "+number+" · Heading",section.title,item,"title","short",policy(d)?300:200);
+      const body=section.bodyHtml??asHtml(section.body);
+      if(!policy(d)||readHtml(body)||/<img\b/i.test(body))
+        add(key+"body","Section "+number+" · Text",body,item,"bodyHtml","rich",60000,section.when||null);
+      if(section.children?.length)visit(section.children,item.children,number+".");
+    });
+  }
+  visit(d.sections,t.sections);
+  if(!policy(d))d.fields.forEach((f,i)=>{
+    const key="field/"+f.key+"/",name="Field "+(i+1)+" · ",field=t.fields[f.key];
+    add(key+"label",name+"Label",f.label,field,"label","short",120,[f.type,f.source,f.audience,f.required]);
+    if(f.group)add(key+"group",name+"Group",f.group,field,"group","short",100);
+    if(f.type==="choice")add(key+"options",name+"Choices in order",f.options.join("\n"),field,"options","options",4040);
+  });
+  return list;
+}
+
+const filled=(u,value)=>u.rich?!!readHtml(value)||/<img\b/i.test(value):u.kind==="options"?
+  value.split("\n").length===u.source.split("\n").length&&value.split("\n").every(v=>!!clean(v)&&v.length<=100):!!clean(value);
+const sameSource=(a,b)=>a.source===b.source&&JSON.stringify(a.context)===JSON.stringify(b.context);
+function inspect(d,code,saved,report){
+  const prior=new Map(units(saved,code).map(u=>[u.key,u]));
+  const items=units(d,code),stamp=report?.[code];
+  let changed=0;
+  for(const item of items){
+    const before=prior.get(item.key);
+    const sourceChanged=before&&(!sameSource(before,item)||original(d)!==original(saved));
+    const flag=stamp?.flags?.[item.key];
+    const outdated=sourceChanged||flag==="outdated";
+    const hasSource=filled(item,item.source);
+    const approved=flag==="approved"?before?.value():undefined;
+    item.check=()=>{
+      const value=item.value();
+      item.state=!hasSource||!filled(item,value)?"missing":outdated?"outdated":value===approved?"approved":"review";
+    };
+    item.check();
+    if(outdated)changed++;
+    if(sourceChanged&&item.rich){
+      const old=readHtml(before.source).split(/\n+/);
+      item.lines=readHtml(item.source).split(/\n+/).flatMap((v,i)=>old[i]!==v?[i]:[]);
+    }else if(flag==="outdated")item.lines=stamp?.paragraphChanges?.[item.key];
+  }
+  return progressFor(items,changed,stamp);
+}
+function progressFor(items,changed,stamp){
+  const complete=items.filter(item=>item.state!=="missing").length;
+  const remaining=items.filter(item=>item.state!=="approved").length;
+  const state=!items.length?"absent":complete<items.length?"incomplete":changed?"outdated":remaining?"review":"approved";
+  return {state,complete,remaining,changed,total:items.length,items,stamp};
+}
+function snapshot(d,code){
+  const data=copy(d);align(data);
+  return JSON.stringify([original(data),code,units(data,code).map(u=>[u.key,u.source,u.context,u.value()])]);
+}
+function blockers(d,saved,report){
+  const prior=copy(saved||d);align(prior);
+  const data=copy(d);align(data);
+  return Object.keys(data.translations).filter(code=>!data.translations[code].hold&&inspect(data,code,prior,report).state!=="approved");
+}
+function summary(d,saved,report,pending){
+  const prior=copy(saved||d);align(prior);
+  const data=copy(d);align(data);
+  return Object.keys(data.translations).map(code=>{
+    const info=inspect(data,code,prior,report);
+    if(pending?.[code]===snapshot(data,code))info.state='queued';
+    return `<div class="tc-line"><span>${names[code]}${data.translations[code].hold?" · Held":""}</span>${chip(info.state)}</div>`;
+  }).join("");
+}
+
+
+let session=null;
+const find=selector=>host.querySelector(selector);
+function note(message,bad=false){
+  const out=find("#tcNotice");
+  if(!out)return;
+  out.hidden=!message;out.textContent=message;out.classList.toggle("tc-error",bad);
+}
+function info(code){
+  const s=session;
+  const result=inspect(s.d,code,s.saved,s.report);
+  if(s.locked&&s.d.translations[code]&&!s.d.translations[code].hold&&s.published)result.state="published";
+  if(s.pending[code]&&s.pending[code]===snapshot(s.d,code))result.state="queued";
+  return result;
+}
+function memoryFor(s){
+  const phrases=new Map(),lang=s.code,base=original(s.d);
+  const sourceIndex=Object.keys(names).indexOf(base),targetIndex=Object.keys(names).indexOf(lang);
+  const normalize=text=>clean(text).replace(/\s+/g," ").toLowerCase();
+  const remember=(source,target,origin)=>{
+    if(!clean(source)||!clean(target)||source.length>600||target.length>600)return;
+    const k=normalize(source);
+    const old=phrases.get(k);
+    if(old?.origin==="SKANDI terminology")return;
+    if(phrases.has(k)&&old?.target!==target){phrases.set(k,null);return;}
+    phrases.set(k,{source,target,origin});
+  };
+  for(const values of vocabulary)remember(values[sourceIndex],values[targetIndex],"SKANDI terminology");
+  for(const doc of [s.saved,...s.memory]){
+    if(original(doc)!==base||!doc.translations?.[lang]||doc.translations[lang].hold)continue;
+    for(const u of units(doc,lang)){
+      if(doc===s.saved&&s.report?.[lang]?.flags?.[u.key]!=="approved")continue;
+      if(u.kind==="options"||u.rich&&/<(img|table|a|ul|ol)\b/i.test(u.source+u.value()))continue;
+      remember(u.rich?readHtml(u.source):u.source,u.rich?readHtml(u.value()):u.value(),"Translation memory");
+    }
+  }
+  const suggest=u=>{
+    if(u.kind==="options"||u.rich&&/<(?:img|table|a|ul|ol|strong|b|em|i|u|s|h[1-6])\b/i.test(u.source))return;
+    const match=phrases.get(normalize(u.rich?readHtml(u.source):u.source));
+    if(match&&match.target.length<=u.max&&match.target!==clean(u.rich?readHtml(u.value()):u.value()))return match;
+  };
+  return {phrases:[...phrases.values()].filter(Boolean),suggest};
+}
+function cards(only){
+  const s=session;
+  return Object.entries(names).map(([code,label])=>{
+    if(only&&only!==code)return "";
+    const primary=original(s.d)===code;
+    if(primary)return `<div class="tc-original"><b>${label}</b>${chip("source")}</div>`;
+    const {total,complete,state}=s.code===code?s.info:info(code);
+    return `<button type="button" data-tc="language" data-code="${code}" aria-pressed="${s.code===code}">
+      <b>${label}</b>${chip(state)}<small>${total?complete+" / "+total+" complete":"No edition"}${s.d.translations[code]?.hold?" · Held":""}</small></button>`;
+  }).join("");
+}
+function updateCard(){
+  const {code}=session;
+  find('.tc-languages [aria-pressed="true"]').outerHTML=cards(code);
+  revealLanguage();
+}
+function revealLanguage(){
+  const nav=find(".tc-languages"),active=nav?.querySelector('[aria-pressed="true"]');
+  if(!active||nav.scrollWidth<=nav.clientWidth)return;
+  const bounds=nav.getBoundingClientRect(),selected=active.getBoundingClientRect();
+  if(selected.left<bounds.left||selected.right>bounds.right)
+    nav.scrollLeft+=selected.left-bounds.left-16;
+}
+function rowHtml(item,i,suggestion){
+  const s=session,readonly=s.locked?"readonly":"";
+  const field=`data-unit="${i}" lang="${s.code}" aria-label="${esc(item.label+" in "+names[s.code])}"`;
+  const value=item.value();
+  const target=item.rich?`${s.locked?"":window.SkandiRich.toolbar()}<div class="tc-text document-rich-content" data-dc-rich ${field} role="textbox" aria-multiline="true" contenteditable="${!s.locked}">${safeHtml(value)}</div>`:
+    item.kind==="short"?`<input ${field} value="${esc(value)}" maxlength="${item.max}" ${readonly}>`:
+    `<textarea ${field} rows="4" maxlength="${item.max}" ${readonly}>${esc(value)}</textarea>`;
+  const originalText=item.rich?safeHtml(item.source):esc(item.source);
+  const hint=suggestion&&!s.locked&&item.state!=="approved"?`<div class="tc-suggestion"><span><small>${esc(suggestion.origin)}</small>${esc(suggestion.target)}</span>
+     ${button("use","Use suggestion",`data-index="${i}"`)}</div>`:"";
+  return `<section class="tc-unit" data-row="${i}" data-state="${item.state}">
+    <header><strong>${esc(item.label)}</strong>${chip(item.state)}</header>
+    <div class="tc-columns"><div class="tc-source" lang="${original(s.d)}"><small>${names[original(s.d)]}</small>
+      <div class="document-rich-content">${originalText}</div>
+      ${item.lines?.length?`<small class="tc-warning">Changed paragraphs · ${item.lines.map(i=>i+1).join(", ")}</small>`:""}</div>
+      <div class="tc-target"><small>${names[s.code]}${item.kind==="options"?" · One choice per line":""}</small>${target}${hint}</div></div>
+  </section>`;
+}
+function progress(summary){
+  const s=session,{total,complete,remaining,stamp}=summary;
+  const pct=total?Math.round(complete*100/total):0;
+  const reviewed=stamp?.at?"Last approved by "+stamp.by+" · "+stamp.at.slice(0,10):"";
+  return `<div class="tc-progress"><strong>${pct}% complete</strong><progress value="${complete}" max="${total}"></progress>
+    <span>${remaining?remaining+" to review":"All text reviewed"}</span>${reviewed?`<small>${esc(reviewed)}</small>`:""}</div>`;
+}
+function showRows(){
+  const s=session,search=s.search.toLowerCase().trim();
+  let visible=0;
+  for(const el of host.querySelectorAll("[data-row]")){
+    const item=s.info.items[+el.dataset.row];
+    const text=[item.label, item.rich?readHtml(item.source):item.source, item.rich?readHtml(item.value()):item.value()].join(" ").toLowerCase();
+    el.hidden=!text.includes(search)||!(s.filter==="all"||s.filter===item.state||s.filter==="todo"&&item.state!=="approved");
+    if(!el.hidden)visible++;
+  }
+  if(find("#tcEmpty"))find("#tcEmpty").hidden=visible>0;
+}
+function emptyMatches(s){
+  return s.suggestions.filter((v,i)=>v&&s.info.items[i].state==="missing"&&!clean(s.info.items[i].value())).length;
+}
+function render(){
+  const s=session,{d,code,locked}=s,t=d.translations[code],isPolicy=policy(d);
+  const {phrases,suggest}=memoryFor(s);
+  const data=s.info=info(code);
+  s.suggestions=data.items.map(suggest);
+  const listed=emptyMatches(s);
+  const label=locked?"Back to document":isPolicy?"Apply to policy":"Apply to draft";
+  const sources=(s.sources||[]).filter(row=>row.status==="PUBLISHED"&&row.kind===d.kind&&row.language===original(d));
+  const tools=`<details class="tc-vocabulary"><summary>Terminology and translation memory</summary>
+    <p>Exact matches come from SKANDI terms and reviewed text. Check each suggestion in context. No text is sent to an external translation service.</p>
+    ${sources.length&&!locked?`<label>Use wording from one of your published documents<select id="tcMemory">
+       <option value="">Choose a document</option>${sources.map(row=>`<option value="${esc(row.id)}">${esc(row.title)}</option>`).join("")}</select></label>`:""}
+    <input type="search" aria-label="Search terminology" id="tcTerm" placeholder="Find a term">
+    <div class="tc-pairs">${phrases.map(p=>`<div><span>${esc(p.source)}</span><strong>${esc(p.target)}</strong><small>${esc(p.origin)}</small></div>`).join("")}</div>
+    </details>`;
+  host.innerHTML=`<div class="tc-work">
+    <div class="tc-head"><div><small>DOCUMENT CREATOR &nbsp; / &nbsp; ${esc(d.documentId||d.code||"DRAFT")}</small>
+      <h1>Translation Center</h1><p>${esc(d.title||"Untitled document")}</p></div>
+      <div class="tc-actions">${locked?"":button("cancel","Cancel")}${button("apply",label,'class="tc-primary"')}</div>
+    </div>
+    <div id="tcNotice" role="status" hidden></div>
+    <nav class="tc-languages" aria-label="Document languages">${cards()}</nav>
+    ${!t?`<div class="tc-blank"><h2>${names[code]}</h2><p>This language is missing from the document.</p>
+       ${locked?"":button("add","Add "+names[code],'class="tc-primary"')}</div>`:
+    `<div class="tc-bar">
+      <div><h2>${names[original(d)]} → ${names[code]}</h2><div id="tcProgress">${progress(data)}</div></div>
+      <div class="tc-actions">
+        ${s.preview&&!(locked&&t.hold)?button("preview","Preview PDF"):""}
+        ${locked?"":button("approve",isPolicy?(data.state==="queued"?"Undo pending approval":"Approve on policy save"):"Approve & save draft",'class="tc-primary"')}
+      </div>
+    </div>
+    ${locked?"":`<div class="tc-settings">
+      ${isPolicy?"<span>Approvals apply when you save the policy. Saving a published policy can update the live copy.</span>":
+        `<label><input type="checkbox" id="tcHold" ${t.hold?"checked":""}> Hold this language out of publication</label>`}
+      ${button("remove","Remove "+names[code],'class="tc-remove"')}
+    </div>`}
+    <div class="tc-controls">
+      <input id="tcFind" type="search" aria-label="Search this edition" placeholder="Find source or translated text" value="${esc(s.search)}">
+      <select id="tcFilter" aria-label="Review status">${Object.entries({all:"All text",todo:"Needs review",missing:"Missing text",outdated:"Outdated",review:"Awaiting review",approved:"Approved"}).map(([value,label])=>`<option value="${value}" ${s.filter===value?"selected":""}>${label}</option>`).join("")}</select>
+      ${listed&&!locked?button("suggest","Fill "+listed+" empty "+(listed===1?"match":"matches")):""}
+    </div>
+    ${tools}
+    <div class="tc-list">${data.items.map((item,i)=>rowHtml(item,i,s.suggestions[i])).join("")}
+      <p id="tcEmpty" hidden>No text matches this view.</p></div>`}
+    </div>`;
+  revealLanguage();
+  showRows();
+  for(const [i,u] of data.items.entries())if(u.lines?.length){
+    const rows=find('[data-row="'+i+'"] .tc-source').querySelectorAll("p,li,tr");
+    for(const index of u.lines)rows[index]?.classList.add("tc-change");
+  }
+}
+
+
+function modified(){
+  return session&&session.initial!==JSON.stringify([session.d.translations,session.pending]);
+}
+function updateRow(index,el){
+  const s=session,item=s.info.items[index];
+  item.set(item.rich?el.innerHTML:el.value);
+  delete s.pending[s.code];
+  // Only the edited value can have changed. Avoid re-parsing every rich
+  // paragraph in all language editions on every keystroke.
+  item.check();
+  s.info=progressFor(s.info.items,s.info.changed,s.info.stamp);
+  const active=item,section=el.closest(".tc-unit");
+  section.dataset.state=active.state;
+  section.querySelector("header .tc-state").outerHTML=chip(active.state);
+  section.querySelector(".tc-suggestion")?.remove();
+  find("#tcProgress").innerHTML=progress(s.info);
+  const fill=find('[data-tc="suggest"]');
+  if(fill){
+    const count=emptyMatches(s);
+    fill.hidden=!count;
+    fill.textContent="Fill "+count+" empty "+(count===1?"match":"matches");
+  }
+  updateCard();
+  if(policy(s.d))find('[data-tc="approve"]').textContent="Approve on policy save";
+}
+function close(apply){
+  const s=session;
+  if(!apply&&modified()&&!window.confirm("Discard the edits you made in the Translation Center?"))return;
+  host.hidden=true;host.replaceChildren();session=null;s.root.hidden=false;
+  if(apply&&!s.locked)s.apply(s.d,s.code,s.pending);
+  s.done?.();
+  if(s.scroll)s.scroll.scrollTop=s.top;
+  const shell=host.closest("#skandi-shell-root");
+  if(shell)shell.scrollLeft=0;
+}
+async function run(task){
+  const s=session;
+  if(!s||s.busy)return;
+  s.busy=true;
+  host.setAttribute("aria-busy","true");find(".tc-work").inert=true;
+  try{await task();}
+  catch(err){
+    if(session===s)note(s.error?.(err.message)||"The action could not be confirmed. Your text is still here.",true);
+  }finally{
+    host.removeAttribute("aria-busy");
+    if(session===s){s.busy=false;find(".tc-work").inert=false;}
+  }
+}
+host.addEventListener("input",event=>{
+  const el=event.target,s=session;
+  if(!s||s.busy)return;
+  if(el.id==="tcFind"){s.search=el.value;showRows();return;}
+  if(el.id==="tcFilter"){s.filter=el.value;showRows();return;}
+  if(el.id==="tcTerm"){
+    for(const row of host.querySelectorAll(".tc-pairs>div"))row.hidden=!row.textContent.toLowerCase().includes(el.value.trim().toLowerCase());
+    return;
+  }
+  if(s.locked)return;
+  if(el.id==="tcHold"){
+    const t=s.d.translations[s.code];
+    if(el.checked)t.hold=true;else delete t.hold;
+    updateCard();
+    note(el.checked?"This edition stays in the authoring draft. A booking requesting this language cannot receive this release.":"This edition must be approved before publication.");
+  }
+  if(el.dataset.unit!==undefined)updateRow(Number(el.dataset.unit),el);
+});
+host.addEventListener("change",event=>{
+  const el=event.target,s=session;
+  if(!s||s.locked||el.id!=="tcMemory"||!el.value)return;
+  run(async()=>{
+    const row=await s.load(el.value),doc=row.design;
+    if(row.status!=="PUBLISHED"||doc.kind!==s.d.kind||!!doc.booking!==!!s.d.booking||
+      original(doc)!==original(s.d)||!doc.translations?.[s.code]||doc.translations[s.code].hold){
+      note("Use a published edition with the same document type, audience and language pair.",true);return;
+    }
+    align(doc);s.memory=[doc];render();find(".tc-vocabulary").open=true;
+    note("Loaded matching wording from "+doc.title+". No fields were replaced.");
+  });
+});
+host.addEventListener("click",event=>{
+  const s=session,btn=event.target.closest("[data-tc]");
+  if(!s||s.busy)return;
+  if(event.target.closest("a"))event.preventDefault();
+  if(!btn)return;
+  const action=btn.dataset.tc,{d,code}=s;
+  if(action==="cancel"||action==="apply")return close(action==="apply");
+  if(action==="language"){
+    s.code=btn.dataset.code;s.search="";s.filter="all";render();return;
+  }
+  if(action==="preview")return run(async()=>{
+    note("Preparing the selected PDF…");
+    await s.preview(d,code);note("Preview only. No document was issued.");
+  });
+  if(s.locked)return;
+  if(action==="add"){
+    d.translations[code]={title:"",sections:[],...(policy(d)?{summary:"",introductionHtml:""}:{fields:{},header:{}})};
+    align(d);render();return;
+  }
+  if(action==="remove"&&window.confirm("Remove "+names[code]+" from this draft?")){
+    delete d.translations[code];delete s.pending[code];render();return;
+  }
+  if(action==="suggest"||action==="use"){
+    let count=0;
+    for(const [i,item] of s.info.items.entries()){
+      const match=s.suggestions[i];
+      if(!match||item.state==="approved"||item.state==="queued")continue;
+      if(action==="use"){
+        if(+btn.dataset.index!==i)continue;
+        if(clean(item.value())&&!window.confirm("Replace this translation with the suggested wording?"))return;
+      }else if(clean(item.value())||item.state!=="missing")continue;
+      item.set(item.rich?asHtml(match.target):match.target);count++;
+    }
+    if(count)delete s.pending[code];
+    render();note("Filled "+count+" matching fields. Review the wording before approval.");return;
+  }
+  if(action==="approve"){
+    if(s.info.state==="queued"){delete s.pending[code];render();return;}
+    if(s.info.total!==s.info.complete){
+      s.filter="missing";s.search="";render();
+      note("Complete the missing source and translated text before approval. Edit the original in the document editor.",true);return;
+    }
+    if(policy(d)){
+      s.pending[code]=snapshot(d,code);
+      render();note("Apply to policy and save the policy to record this approval. Further changes require review.");return;
+    }
+    if(!window.confirm("Approve the "+names[code]+" text and save all changes to the private draft? This does not publish or send anything."))return;
+    return run(async()=>{
+      note("Saving the reviewed edition…");
+      const row=await s.save(copy(d),code);
+      if(row?.translationReview?.[code]?.state!=="approved")throw Error("CREATOR_UNCONFIRMED");
+      s.d=copy(row.design);align(s.d);s.saved=copy(s.d);s.report=row.translationReview;
+      s.initial=JSON.stringify([s.d.translations,s.pending]);s.search="";s.filter="all";
+      render();note(names[code]+" approved. All changes saved to your private draft.");
+    });
+  }
+});
+window.addEventListener("beforeunload",e=>{
+  if(modified()||session?.busy){e.preventDefault();e.returnValue="";}
+});
+window.SkandiTranslations=Object.freeze({align,blockers,summary,snapshot,
+  get active(){return !!session;},
+  open(config){
+    if(session)return;
+    const d=copy(config.design),saved=copy(config.saved||d);
+    align(d);align(saved);
+    const available=Object.keys(names).filter(code=>code!==original(d));
+    const code=available.includes(config.language)?config.language:Object.keys(d.translations)[0]||available[0];
+    const scroll=host.closest("#skandi-app-root")||document.scrollingElement;
+    session={...config,d,saved,code,scroll,top:scroll?.scrollTop,filter:"all",search:"",pending:{...config.pending},memory:[],busy:false};
+    session.initial=JSON.stringify([d.translations,session.pending]);
+    render();
+    config.root.hidden=true;host.hidden=false;
+    const shell=host.closest("#skandi-shell-root");
+    if(shell)shell.scrollLeft=0;
+    revealLanguage();
+    if(scroll)scroll.scrollTop=0;
+    find("h1").setAttribute("tabindex","-1");find("h1").focus({preventScroll:true});
+  }
+});
+})();
+
 // This module shares Policy Control's Wix component and import pipeline.
 (()=>{
 "use strict";
@@ -2800,6 +3392,7 @@ const errors={
 
   DOCUMENT_LANGUAGE_UNAVAILABLE:"Select a supported language and check the document editions.",
   DOCUMENT_ISSUER_INVALID:"Check the registered issuer and office. A US letter needs a contact and a Swedish letter needs an organisation number.",
+  DOCUMENT_TRANSLATION_REVIEW:"Review changed translations in the Translation Center or hold them out of this release.",
   DOCUMENT_TRANSLATION_INCOMPLETE:"Finish the translated fields and sections in Languages.",
   CREATOR_ACCESS:"Your account cannot author documents for this destination.",
   CREATOR_CODE:"Use a unique document code with letters, numbers, underscores or hyphens. Reserved codes require their matching starter.",
@@ -2957,7 +3550,7 @@ function button(action,label,extra="",style=""){
 // the outline and toolbar should scroll horizontally during editing.
 const shell=root.closest('#skandi-shell-root[data-skandi-key="policyControl"]');
 shell?.addEventListener("scroll",()=>{
-  if(!root.hidden&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
+  if((!root.hidden||window.SkandiTranslations?.active)&&shell.scrollLeft&&document.documentElement.hasAttribute("data-skandi-mobile-navigation"))
     shell.scrollLeft=0;
 },{passive:true});
 function scrollHome(){
@@ -2990,7 +3583,8 @@ function catalog(){
     issue:p.status==="In Review"?"Policy awaiting review":p.status==="Published"&&p.reviewDate&&p.reviewDate.slice(0,10)<=today?"Review due · "+p.reviewDate.slice(0,10):""
   }));
   return [...rows.map(r=>({...r,destination:manual(r)?"DocuNet":"Document Control",
-    issue:r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
+    issue:r.status==="DRAFT"&&Object.values(r.translationStatus||{}).some(s=>["outdated","incomplete","review"].includes(s))?
+      "Translation review needed":r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
     .sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
 }
 function listRows(){
@@ -3049,7 +3643,7 @@ function control(label,key,value,choices=null,type="text",extra=""){
 const check=(name,label,v)=>`<label class="dc-check"><input type="checkbox" data-prop="${name}" ${row?.revising&&name==="requiresAcknowledgement"?"disabled":""} ${v?"checked":""}>${esc(label)}</label>`;
 
 const languages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
-let editions=false,viewLanguage="";
+let editions=false,viewLanguage="",translationCenter=false;
 const defaultLanguage=()=>d.language||"en";
 const variant=()=>d.translations?.[viewLanguage];
 function designPanel(){
@@ -3067,14 +3661,50 @@ function designPanel(){
     ${button("next","Continue","","dc-primary")}`;
 }
 function languageMenu(){
-  const options=[defaultLanguage(),...Object.keys(d.translations||{})];
+  const options=[defaultLanguage(),...Object.keys(d.translations||{}).filter(code=>editable()||!d.translations[code].hold)];
   return `<label class="dc-lang">Preview language<select data-lang="preview">${options.map(v=>`<option value="${v}" ${v===(viewLanguage||defaultLanguage())?"selected":""}>${languages[v]}</option>`).join("")}</select></label>`;
 }
 function copyField(label,key,value="",multi=false){
   const attr=`data-copy="${esc(key)}"`;
   return `<label>${esc(label)}${multi?`<textarea ${attr} rows="4">${esc(value)}</textarea>`:`<input ${attr} value="${esc(value)}">`}</label>`;
 }
+function openTranslations(){
+  if(!translationCenter||saving||waiting||pending||window.SkandiTranslations.active)return;
+  clearTimeout(autosaveTimer);
+  const locked=!editable();
+  window.SkandiTranslations.open({
+    root,design:d,saved:row?.design,report:row?.translationReview,locked,published:row?.status==="PUBLISHED",
+    language:viewLanguage,sources:rows.filter(item=>item.id!==row?.id),
+    error:message=>errors[message]||unknown,
+    load:async id=>(await request("OPEN",{id})).row,
+    preview:actualPreview?async(design,language)=>{
+      const stamp={id:row?.id,updatedAt:row?.updatedAt,language,customerCopy};
+      const {file}=await request(locked?"PDF":"DRAFT_PDF",locked?stamp:{...stamp,design});
+      await window.SkandiRich.showPdf(file);
+    }:null,
+    save:async(design,code)=>{
+      const {row:saved}=await request("SAVE",{design,id:row?.id,updatedAt:row?.updatedAt,approveLanguages:[code],confirmed:true});
+      if(saved?.status!=="DRAFT"||!saved.updatedAt||saved.translationReview?.[code]?.state!=="approved")throw Error("CREATOR_UNCONFIRMED");
+      select(saved);viewLanguage=code;step="languages";return saved;
+    },
+    apply:(design,code)=>{
+      d.translations=design.translations;
+      if(!Object.keys(d.translations).length&&!row?.design?.translations)delete d.translations;
+      viewLanguage=d.translations?.[code]?code:"";step="languages";
+    },
+    done:()=>{draw();if(!locked)scheduleSave();}
+  });
+}
 function languagesPanel(){
+  if(translationCenter){
+    return `<h2>Languages</h2>
+      ${control("Original language","language",defaultLanguage(),Object.fromEntries(Object.entries(languages).filter(([key])=>!d.translations?.[key])))}
+      <p>Edit each edition alongside the original. Changing approved wording flags it for review.</p>
+      ${window.SkandiTranslations.summary(d,row?.design,row?.translationReview)}
+      ${button("translations","Open Translation Center","","dc-primary")}
+      <p>Automatic delivery needs an approved edition in the requested language. Held languages stay in this draft.</p>
+      ${button("next","Review")}`;
+  }
   const t=variant(),available=Object.keys(languages).filter(k=>!d.translations?.[k]&&k!==defaultLanguage());
   return `<h2>Languages</h2><p>Each edition uses this document’s code, fields and permissions. Enter reviewed translations. Automated delivery requires a matching edition.</p>
     ${control("Original language","language",defaultLanguage(),Object.fromEntries(Object.entries(languages).filter(([key])=>!d.translations?.[key])))}
@@ -3181,7 +3811,10 @@ function missingItems(){
   const h=d.issuerDetails||{};
   if((d.style==="record"&&!h.issuer)||(["SE","US"].includes(h.region)&&(!h.issuer||!h.office||
     (h.region==="US"?!h.contact:!/^\d{6}-?\d{4}$/.test(h.registration)))))todo.push(["design","Complete the legal issuer details"]);
-  for(const [code,t] of Object.entries(d.translations||{})){
+  if(translationCenter){
+    for(const code of window.SkandiTranslations.blockers(d,row?.design,row?.translationReview))
+      todo.push(["languages","Review "+languages[code]]);
+  }else for(const [code,t] of Object.entries(d.translations||{})){
     if(!t.title?.trim()||["returnTo","completedBy","instructions"].some(k=>d[k]&&!t.header[k]?.trim())||
       t.sections.some(s=>!s.body?.trim()||s.format!=="paragraph"&&!s.title?.trim())||
       d.fields.some(f=>!t.fields[f.key]?.label?.trim()||f.group&&!t.fields[f.key].group?.trim()||
@@ -3226,6 +3859,7 @@ function review(){
     ${window.SkandiForm.applies(d)?'<p>Fillable previews are for checking the layout. PDF entries stay in the file. Submit assigned forms in the portal.</p>':""}
     ${d.kind==="AGREEMENT"||d.kind==="BLANK"?'<p>Signature boxes are for manual completion. Use the separate approved HR process for employment offers.</p>':""}
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label,index])=>button("tab",label,`data-step="${tab}" data-pos="${index??0}"`)).join("")}</div>`:""}
+    ${Object.values(d.translations||{}).some(t=>t.hold)?"<p>Held languages stay in the private design and are excluded from this release.</p>":""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
     <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
     ${row&&!dirty?button("duplicate","Use as template"):""}
@@ -3313,7 +3947,7 @@ function travelHistory(back){
 }
 function scheduleSave(){
   clearTimeout(autosaveTimer);
-  if(!bindings||!richSections||!editions||!formHeadings||!manualLetterhead||!editable()||!row||!dirty||saving||savePaused||!d.title?.trim())return;
+  if(window.SkandiTranslations?.active||!bindings||!richSections||!editions||!formHeadings||!manualLetterhead||!editable()||!row||!dirty||saving||savePaused||!d.title?.trim())return;
   autosaveTimer=setTimeout(autosave,2400);
 }
 async function autosave(){
@@ -3572,7 +4206,7 @@ function copyBlock(source,type,i){
   if(type==="fields"){
     item.key=field("").key;
     if(d.fields.some(f=>f.label===item.label))item.label=(item.label+" copy").slice(0,120);
-  }else item.depth=0;
+  }else {item.depth=0;delete item.reviewId;}
   // Language copies follow the source block, never its position in the target.
   const base=source.language||"en";
   if(base!==defaultLanguage())return notice("Choose a document with the same original language.",true);
@@ -3603,6 +4237,7 @@ function editor(){
   if(locked)step="review";
   return `<div class="dc-head"><div><small>${esc(kinds[d.kind].toUpperCase())} &nbsp; / &nbsp; <span id="dcState">${dirty?"Unsaved changes":esc(labels[row?.status])}</span></small>
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
+    ${translationCenter?button("translations","Translation Center"):""}
     ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
     <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
     <div class="dc-work ${locked?"":"dc-studio"}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
@@ -3644,7 +4279,7 @@ function select(saved){
   savePaused=false;
   baseline=JSON.stringify(saved.design);
   previous=baseline;
-  row=saved;d=structuredClone(saved.design);if(!variant())viewLanguage="";dirty=false;customerCopy=false;
+  row=saved;d=structuredClone(saved.design);if(!variant()||!editable()&&variant()?.hold)viewLanguage="";dirty=false;customerCopy=false;
   if(saved.status==="DRAFT"&&letterheaded(d)&&!d.brand){
     Object.assign(d,{brand:"travels",footerStyle:"standard",toc:hierarchy(d)&&d.toc!==false});dirty=true;
   }
@@ -3658,6 +4293,7 @@ async function load(){
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     editions=result.editions===true;
+    translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
     sourceNames=bindings?result.bookingSources:baseSources;
     formHeadings=result.formHeadings===true;manualLetterhead=result.manualLetterhead===true;richSections=result.richSections===true&&!!window.SkandiRich;actualPreview=result.actualPreview===true&&!!window.SkandiRich;
@@ -3725,6 +4361,7 @@ root.addEventListener("input",e=>{
   if(el.dataset.copy&&variant()&&!waiting){
     const keys=el.dataset.copy.split("/"),key=keys.pop();
     const target=keys.reduce((v,k)=>v[k],variant());
+    if(key==="body")delete target.bodyHtml;
     target[key]=key==="options"?el.value.split("\n"):el.value;
     update();return;
   }
@@ -3772,10 +4409,11 @@ root.addEventListener("click",e=>{
   const btn=e.target.closest("[data-dc]");if(!btn)return;
   if(waiting&&!(state==="checking"&&["policies","start"].includes(btn.dataset.dc)))return;
   const {dc:action,key,id}=btn.dataset;
-  if(saving&&["save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
+  if(saving&&["translations","save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
     notice("A private draft save is in progress. Try again in a moment.");return;
   }
 
+  if(action==="translations")return openTranslations();
   if(action==="undo"||action==="redo")return travelHistory(action==="undo");
   if(action==="properties"){
     root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});return;
@@ -3964,7 +4602,7 @@ window.SKANDICreator={show,refreshLibrary(){
     const count=catalog().filter(r=>r.issue).length;
     root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
   }
-},async previewPolicy(policy){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy})).file;},supportsRich:()=>richSections,connection(reason){
+},async previewPolicy(policy,language){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy,language})).file;},supportsRich:()=>richSections,connection(reason){
   if(started)return;
   root.innerHTML=`<div class="dc-head"><h1>Document Creator</h1></div>
     <div class="dc-landing"><section role="alert"><p>${esc(reason)}</p>${button("reconnect","Retry connection")}</section></div>`;
@@ -4004,7 +4642,7 @@ function refreshDocumentState(){
 }
 const setDirty=b=>{dirty=!!b;if(dirty)editorRevision++;$('dirtyState').textContent=dirty?'Unsaved edits':(current?._id?'Saved':'New document');updateButtons();refreshDocumentState()};
 function closeLeaveGuard(){leaveTarget=null;$('leaveGuard').classList.add('hidden')}
-function performDestination(target){if(!target)return;if(target.kind==='creator'){current=null;revisions=[];view='documents';setDirty(false);window.SKANDICreator.show();filterState={search:"",scope:"all",status:"all"};requestList();return}if(target.kind==='policy'){post('POLICY_GET_REQUEST',{_id:target.id});status('Loading controlled policy…');return}if(target.kind==='new'){current=defaultPolicy();documentGeneration++;revisions=[];view='editor';importState=null;setDirty(true);render();status('New document: not saved or published.','warning');return}if(target.kind==='view'){if(view==='editor')syncEditor();if(target.id==='documents'&&isNew()){current=null;revisions=[];setDirty(false)}view=target.id;status('');render()}}
+function performDestination(target){if(!target)return;if(target.kind==='creator'){current=null;capturePolicy(null);revisions=[];view='documents';setDirty(false);window.SKANDICreator.show();filterState={search:"",scope:"all",status:"all"};requestList();return}if(target.kind==='policy'){post('POLICY_GET_REQUEST',{_id:target.id});status('Loading controlled policy…');return}if(target.kind==='new'){current=defaultPolicy();capturePolicy(null);documentGeneration++;revisions=[];view='editor';importState=null;setDirty(true);render();status('New document: not saved or published.','warning');return}if(target.kind==='view'){if(view==='editor')syncEditor();if(target.id==='documents'&&isNew()){current=null;revisions=[];setDirty(false)}view=target.id;status('');render()}}
 function attemptLeave(target){if(busy){toast('Finish the current policy action before switching.');return}if(view==='editor')syncEditor();if(current&&(dirty||isNew())){leaveTarget=target;$('leaveGuard').classList.remove('hidden');$('guardCancel').focus();return}performDestination(target)}
 const fmtDate=v=>{if(!v)return'—';const d=new Date(v);return Number.isNaN(d.getTime())?String(v):d.toLocaleDateString()};
 const flatten=(items,depth=0,path=[],out=[])=>{(items||[]).forEach((s,i)=>{const nums=[...path,i+1];out.push({s,number:nums.join('.'),depth});flatten(s.children,depth+1,nums,out)});return out};
@@ -4026,7 +4664,51 @@ function richToolbar(id){return `<div class="rich-toolbar" data-editor="${esc(id
 function richArea(id,html,placeholder){return `${richToolbar(id)}<div class="rich" data-rich-id="${esc(id)}" data-placeholder="${esc(placeholder)}" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true">${sanitize(html)}</div>`}
 function sectionHTML(s,index=1,depth=0){return `<div class="section" data-section-id="${esc(s.id)}"><div class="section-head"><span class="small muted">${index}.</span><input class="input section-title" aria-label="Section title" data-title-id="${esc(s.id)}" value="${esc(s.title||'')}" placeholder="Section heading"><div class="section-actions"><button class="micro" data-op="child" data-id="${esc(s.id)}" title="Add subsection">+ Sub</button><button class="micro" data-op="up" data-id="${esc(s.id)}" title="Move up">↑</button><button class="micro" data-op="down" data-id="${esc(s.id)}" title="Move down">↓</button><button class="micro" data-op="remove" data-id="${esc(s.id)}">Delete</button></div></div><div class="section-body">${richArea(s.id,s.bodyHtml||'','Write policy text, tables and lists…')}${depth<3?(s.children||[]).map((x,i)=>sectionHTML(x,`${index}.${i+1}`,depth+1)).join(''):''}</div></div>`}
 
-let policyEditionsEnabled=false;
+let policyEditionsEnabled=false,centerEnabled=false;
+let policyBaseline=null,approvalQueue={};
+function policySource(p){
+  return {kind:"POLICY",title:p.title,documentId:p.documentId,sections:p.sections||[],
+    summary:p.summary,introductionHtml:p.introductionHtml,language:p.editions?.language||"en",translations:p.editions?.translations||{}};
+}
+function capturePolicy(p){
+  policyBaseline=p?structuredClone(policySource(p)):null;
+  approvalQueue={};
+}
+function policyRequest(p){
+  const request={policy:p,changeSummary:"Saved from Policy Control V12 responsive editor."};
+  if(!centerEnabled||!p.editions)return request;
+  const d=policySource(p);
+  window.SkandiTranslations.align(d);
+  const approveLanguages=Object.keys(approvalQueue).filter(lang=>d.translations[lang]&&
+    approvalQueue[lang]===window.SkandiTranslations.snapshot(d,lang));
+  if(approveLanguages.length){
+    Object.assign(request,{approveLanguages,confirmTranslation:true,
+      changeSummary:"Reviewed language editions · "+approveLanguages.join(", ")});
+  }
+  return request;
+}
+function openPolicyTranslations(p){
+  if(busy||current!==p||window.SkandiTranslations.active)return;
+  syncEditor();
+  const source=policySource(p);
+  window.SkandiTranslations.open({
+    root:$("policyApp"),design:source,saved:policyBaseline||source,report:p.translationReview,pending:approvalQueue,
+    preview:async(design,language)=>{
+      const policy={...p,editions:{...p.editions,translations:design.translations}};
+      await window.SkandiRich.showPdf(await window.SKANDICreator.previewPolicy(policy,language));
+    },
+    error:()=> "The policy PDF could not be prepared. Check the language, headings and issuer details.",
+    apply:(d,code,pending)=>{
+      if(current!==p)return;
+      const changed=JSON.stringify([source.translations,approvalQueue])!==JSON.stringify([d.translations,pending]);
+      p.editions.translations=d.translations;approvalQueue=pending;
+      if(changed)setDirty(true);
+      policyLanguagesEditor(p);
+      $("policyLanguages").querySelector("details").open=true;
+      if(Object.keys(pending).length)status("Save the policy to record the reviewed language editions.","warning");
+    }
+  });
+}
 const policyLanguages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
 function policyLanguagesEditor(p){
   const panel=$("policyLanguages");
@@ -4052,6 +4734,14 @@ function policyLanguagesEditor(p){
     if(!key)return;
     syncEditor();translations[key]={title:"",summary:"",introductionHtml:"",sections:[]};refresh();
   };
+  if(centerEnabled){
+    const target=$("policyTranslations");
+    $("policyAddLanguage").parentElement.remove();
+    target.innerHTML=`<button class="button" type="button" id="policyTranslationCenter">Open Translation Center</button>
+      ${window.SkandiTranslations.summary(policySource(p),policyBaseline,p.translationReview,approvalQueue)}`;
+    $("policyTranslationCenter").onclick=()=>openPolicyTranslations(p);
+    return;
+  }
   for(const [code,t] of Object.entries(translations)){
     const box=document.createElement("details");
     box.innerHTML=`<summary class="card-head">${esc(policyLanguages[code])}</summary>`;
@@ -4099,7 +4789,7 @@ function renderPreview(){if(view==='editor')syncEditor();if(!current){$('content
 };}
 function renderHistory(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy to inspect its version history.</div>';return}$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Controlled revision history</h2><span class="small muted">Read-only Supabase revision log</span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Version</th><th>Changed by</th><th>Summary</th></tr></thead><tbody>${revisions.map(r=>`<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.action)}</td><td>${esc(r.version_from||'—')} → ${esc(r.version_to||'—')}</td><td>${esc(r.created_by_name||r.created_by_sk_id||'System')}</td><td>${esc(r.change_summary||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No revision events have been recorded.</td></tr>'}</tbody></table></div></div>`;}
 function openPolicy(id){if(current?._id===id){view='editor';render();return}attemptLeave({kind:'policy',id})}
-function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(!window.SKANDICreator?.supportsRich?.()&&/data:image\/(?:jpeg|png);base64,/.test(JSON.stringify(p))){status('Update the Wix backend before saving embedded images.','error');return}if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',{policy:current,changeSummary:'Saved from Policy Control V12 responsive editor.'})}
+function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(!window.SKANDICreator?.supportsRich?.()&&/data:image\/(?:jpeg|png);base64,/.test(JSON.stringify(p))){status('Update the Wix backend before saving embedded images.','error');return}if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',policyRequest(current))}
 function changeStatus(kind){if(!current?._id)return;if(view==='editor')syncEditor();if(dirty){savePolicy(kind==='publish'?'publish':'');return}const messages={publish:['POLICY_PUBLISH_REQUEST','Publishing'],archive:['POLICY_ARCHIVE_REQUEST','Archiving'],delete:['POLICY_DELETE_REQUEST','Deleting']};const [type,verb]=messages[kind];if((kind==='delete'||kind==='archive')&&!confirm(`${verb} ${current.title}? ${kind==='delete'?'Audit history will be retained.':''}`))return;busy=true;saveIntent=kind;updateButtons();refreshDocumentState();status(`${verb} policy…`);post(type,{_id:current._id,expectedUpdatedAt:current.updatedAt,changeSummary:`${verb} from Policy Control editor.`})}
 let pdfTimer;
 function pdfGenerate(){
@@ -4116,7 +4806,7 @@ function pdfGenerate(){
 function download(){if(!current)return;if(view==='editor')syncEditor();const doc=document.implementation.createHTMLDocument(current.title||'Policy');doc.body.innerHTML=`<style>body{font:10.5pt Arial;color:#17283b;margin:0;padding:18mm;border-top:8mm solid #022e64}h1,h2,h3{color:#022e64}@media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:7mm solid #022e64}}</style><strong>${esc(current.brand)} · ${esc(current.documentId)}</strong><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)}>${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}`;const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function renderLinkOptions(){const q=clean($('linkSearch').value).toLowerCase();const items=policies.filter(p=>[p.title,p.documentId,p.category].join(' ').toLowerCase().includes(q)).filter(p=>p.slug&&p._id&&p.status==='Published'&&((current?.scope==='internal')||p.scope==='external'));$('linkOptions').innerHTML=items.slice(0,70).map(p=>`<button class="button" style="width:100%;justify-content:flex-start;margin-bottom:7px" data-insert-policy="${esc(p._id)}">${esc(p.title)} <small class="muted">${esc(p.documentId)} · ${esc(p.scope)}</small></button>`).join('')||'<p class="muted">No matching policies with published routes.</p>'}
 function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route|| (p.scope==='internal'?'/riaintra/success-factors/legal-internal/policies-internal?slug=':'/about/legal/policies?slug=')+encodeURIComponent(p.slug);const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
-function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){policyEditionsEnabled=p.editions===true;bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
+function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){policyEditionsEnabled=p.editions===true;centerEnabled=!!(p.translationCenter&&window.SkandiTranslations&&window.SkandiRich);bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
   window.SKANDICreator.init({post,extractFile,analyzeDocument,flatten,richPlain,canOpen:()=>!current&&!dirty,
     policyRows:()=>policyCatalog,
     refreshPolicies:()=>{filterState={search:"",scope:"all",status:"all"};requestList()},
@@ -4132,11 +4822,12 @@ function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m
 }else if(!current&&policies[0])post('POLICY_GET_REQUEST' ,{_id:policies[0]._id});return}if(m.type==='POLICY_LIST'){policies=p.policies||[];
  if(!filterState.search&&filterState.scope==='all'&&filterState.status==='all'){
   policyCatalog=policies;window.SKANDICreator.refreshLibrary();
- }reviewSummary=p.reviewSummary||reviewSummary;if(view==='documents')render();return}if(m.type==='POLICY_DETAIL'){if(dirty||isNew())return;busy=false;current=p.policy||null;documentGeneration++;revisions=p.revisions||[];setDirty(false);status('');if(current)render();return}if(m.type==='POLICY_SAVED'){
+ }reviewSummary=p.reviewSummary||reviewSummary;if(view==='documents')render();return}if(m.type==='POLICY_DETAIL'){if(dirty||isNew())return;busy=false;current=p.policy||null;capturePolicy(current);documentGeneration++;revisions=p.revisions||[];setDirty(false);status('');if(current)render();return}if(m.type==='POLICY_SAVED'){
  if(!saveIntent || (current?._id && p.policy?._id && current._id!==p.policy._id))return;
  clearTimeout(pdfTimer);
  const intent=saveIntent;saveIntent='';busy=false;
  if(p.ok!==true||!p.policy){status(p.message||'The server did not confirm the policy action.','error');pendingAction='';refreshDocumentState();updateButtons();return}
+ capturePolicy(p.policy);
  const wasEditedDuringSave=editorRevision!==saveRevision&&['save','pdf'].includes(intent);
  if(wasEditedDuringSave){const persisted=p.policy;current._id=persisted._id;current.policyId=persisted.policyId;current.publishedAt=persisted.publishedAt;current.updatedAt=persisted.updatedAt;current.pdfUrl='';status('The previous version was saved; newer edits are still unsaved.','warning');setDirty(true)}
  else{current=p.policy;setDirty(false)}
