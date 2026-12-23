@@ -460,9 +460,17 @@ async function verifyPdf(path, stamp, expectedSize) {
   let adobe;
   try {
     adobe = await getAdobePdfPropertiesFromUrl({ url: signed.signedUrl, pageLevel: false });
-  } catch {
-    // Do not send provider messages or signed URLs to either authoring surface.
-    throw new Error("DOCUNET_PDF_VALIDATION_FAILED");
+  } catch (error) {
+    // Only these fixed codes can leave the backend through the authoring surfaces.
+    const errors = {
+      ADOBE_PDF_PAGE_COUNT_MISSING: "DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED",
+      ADOBE_PDF_SOURCE_FAILED: "DOCUNET_PDF_SOURCE_FAILED",
+      ADOBE_PDF_ACCESS_FAILED: "DOCUNET_PDF_ACCESS_FAILED",
+      ADOBE_PDF_UPLOAD_FAILED: "DOCUNET_PDF_UPLOAD_FAILED",
+      ADOBE_PDF_JOB_FAILED: "DOCUNET_PDF_JOB_FAILED",
+      ADOBE_PDF_TIMEOUT: "DOCUNET_PDF_TIMEOUT"
+    };
+    throw new Error(Object.hasOwn(errors, error?.message) ? errors[error.message] : "DOCUNET_PDF_VALIDATION_FAILED");
   }
   const pages = Number(adobe?.pageCount);
   if (!Number.isSafeInteger(pages) || pages < 1) throw new Error("DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED");

@@ -1,3 +1,4 @@
+import { adobeFixture } from "./helpers/adobe-pdf.mjs";
 import { parseDocument } from "./helpers/document-rich-parser.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -209,7 +210,9 @@ test("Creator stages a private storage object, publishes its exact revision and 
   Object.assign(db,{docunet_categories:[{id:"ops",title:"Operations",active:true}],docunet_documents:[],
     docunet_revisions:[],docunet_receipts:[],docunet_audit_events:[],docunet_upload_sessions:[],
     legal_policies:[],legal_policy_revisions:[],document_attachments:[]});
-  let info,checks=0,missingType=true;
+  const adobe=adobeFixture();
+  adobe.result.metadata.document.file_size=4;
+  let info,missingType=true;
   const docunet=core("docuNet",[
     "createDocuNetUploadCore","finalizeDocuNetUploadCore","getDocuNetRevisionHistoryCore",
     "setDocuNetDocumentStatusCore","getDocuNetViewerBootstrapCore","getDocuNetDocumentAccessCore"
@@ -220,7 +223,7 @@ test("Creator stages a private storage object, publishes its exact revision and 
       return structuredClone(info);
     },
     storageCreateSignedReadUrl:async({path})=>({signedUrl:"https://example.test/"+path}),
-    getAdobePdfPropertiesFromUrl:async()=>{checks++;return {pageCount:7};}
+    getAdobePdfPropertiesFromUrl:adobe.verify
   });
   const {documentCreatorCore}=core("documentCreator","documentCreatorCore",{...f,...docunet,
     storageUploadBase64Object:async args=>{
@@ -239,7 +242,7 @@ test("Creator stages a private storage object, publishes its exact revision and 
   assert.equal(restored.status,"DRAFT");
   assert.equal(restored.releaseFailed,true);
   assert.equal(db.docunet_revisions.length,0);
-  assert.equal(checks,0);
+  assert.equal(adobe.calls.length,0);
   missingType=false;
   const staged=await send("STAGE",restored);
   assert.equal(staged.status,"STAGED");
@@ -253,7 +256,12 @@ test("Creator stages a private storage object, publishes its exact revision and 
   const live=await send("PUBLISH",staged);
   assert.equal(live.status,"PUBLISHED");
   assert.equal(live.receipt.revisionId,staged.receipt.revisionId);
-  assert.equal(checks,2);
+  const checks=adobe.calls.filter(([,url])=>url.endsWith("/operation/pdfproperties"));
+  assert.equal(checks.length,2);
+  assert.deepEqual(JSON.parse(checks[0][2]),{assetID:"test-asset",pageLevel:false});
+  assert.equal(adobe.upload.toString(),"%PDF");
+  assert.equal(db.docunet_documents[0].page_count,7);
+  assert.equal(db.docunet_audit_events.find(e=>e.event_type==="DOCUNET_REVISION_CREATED").payload.pdfVersion,"1.7");
   session.apps=[{id:"docunet-viewer"}];
   assert.equal((await library())[0].revisionId,live.receipt.revisionId);
   assert.equal((await docunet.getDocuNetDocumentAccessCore(live.receipt)).pages,7);

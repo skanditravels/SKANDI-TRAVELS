@@ -33,3 +33,13 @@ The [Storage object-info response](https://github.com/supabase/storage/blob/mast
 3. Confirm the current revision appears for assigned staff. The repair leaves old uploads, receipts, drafts and publication status unchanged. It never retries or publishes automatically.
 
 The isolated tests exercise a failed attempt, retry, publication, private access and staff assignment through both cores, with simulated providers. They also cover an altered object, invalid metadata, failed Adobe verification and the existing storage registration flow.
+
+## Adobe PDF Properties
+
+The December 23 follow-up supersedes the single-file installation above. Sync both `src/backend/SKANDI_CORE/adobePdf.js` and `src/backend/SKANDI_CORE/docuNet.js` from the same commit. The website build updates messages in Document Creator and DocuNet Administration. Keep the existing receivers, page code, secrets, database and permissions.
+
+The [Adobe SDK](https://github.com/adobe/pdfservices-python-sdk/blob/master/src/adobe/pdfservices/operation/internal/pdf_services_helper.py) reads the completed PDF Properties job’s `metadata` object. [Adobe’s example](https://developer.adobe.com/document-services/apis/pdf-services/get-pdf-properties/) reads `document.page_count` from that result. The old parser missed this response. The corrected client also reads the camel-case form and earlier response formats. Only a positive integer count can pass. DocuNet still verifies the file before and after this check and repeats verification during publication.
+
+The authoring pages distinguish an unreadable source, Adobe service access, upload, processing, timeout and a missing page count. Never paste signed URLs or provider responses into support tickets. Record the document code, revision, time and displayed message.
+
+Use the retry steps above. The isolated transport tests simulate the network and credentials while exercising the production parser through staging, publication and staff access. A successful live release still requires authenticated verification in Wix.
