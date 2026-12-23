@@ -69,6 +69,7 @@ const errors={
   DOCUNET_STORAGE_EXPECTED_PDF:"DocuNet could not confirm the stored file is a PDF. Check the file type in DocuNet Administration.",
   DOCUNET_VALID_PDF_REQUIRED:"DocuNet requires a nonempty PDF no larger than 50 MB.",
   DOCUNET_STORAGE_CHANGED_REFRESH:"The stored file changed or its size differs from the upload. Refresh and review the PDF before trying again.",
+  DOCUNET_PDF_INVALID:"DocuNet could not read this PDF. Check that it opens without a password and that the file is complete.",
   DOCUNET_PDF_SOURCE_FAILED:"DocuNet could not read the private PDF. Check its storage preview before retrying.",
   DOCUNET_PDF_ACCESS_FAILED:"DocuNet could not authenticate with Adobe PDF Services. Ask an administrator to check the service connection.",
   DOCUNET_PDF_UPLOAD_FAILED:"The PDF could not be transferred to Adobe PDF Services for verification.",

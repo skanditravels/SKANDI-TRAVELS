@@ -1,5 +1,13 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-23 · Server-side PDF verification
+
+DocuNet now checks the stored PDF in the Wix backend before registration and again before release. This replaces the Adobe dependency described below. New revisions record a SHA-256 checksum. If the bytes change, publication stops. The controller requests specific errors from the existing staff-only web methods and keeps the form available on failure. Check the register and revision history after an unconfirmed action.
+
+Use `SITE_MAP.docunetAdmin` and `SITE_MAP.docunet` for current navigation. The earlier Success Factors route below is historical. Keep `#docuNetAdminEmbed` and its receiver.
+
+See [Wix installation and retry instructions](../../docs/releases/docunet-governance-phase-4.md#server-side-pdf-verification-in-wix).
+
 ## INFO / LOG · 2026-12-23 · Adobe verification during publication
 
 This extends the storage type fix below. Registration, Creator staging, manual publication and scheduled releases all read the Adobe PDF Properties job’s `metadata.document` result. A failed request or invalid count still prevents release. The existing receiver and web method contracts remain in place. Install the two backend files listed under [Adobe PDF Properties](../../docs/releases/docunet-governance-phase-4.md#adobe-pdf-properties).

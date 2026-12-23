@@ -1,4 +1,4 @@
-import { adobeFixture } from "./helpers/adobe-pdf.mjs";
+import { pdfFixture, objectUrl } from "./helpers/docunet-pdf.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {readFileSync} from "node:fs";
@@ -22,7 +22,7 @@ const eq=(value,filter)=>{
   if(filter.startsWith("in.("))return filter.slice(4,-1).replaceAll('"','').split(",").includes(value);
   throw new Error("Unexpected filter "+filter);
 };
-function fixture(verification){
+function fixture(pdf){
   const session={profile:{skId:"AA1111",id:"staff",departmentId:"DEPT-ABC",baseCode:"EXAMPLE"},
     apps:[{id:"docunet-viewer"},{id:"docunet-admin"}]};
   const db={docunet_categories:[{id:"c",title:"Operations",active:true}],org_departments:[],org_bases:[],
@@ -31,7 +31,7 @@ function fixture(verification){
     document_definitions:[],docunet_audit_events:[]};
   const files=[],writes=[],signs=[];
   function add(name){
-    const f={id:"id-"+name,name,metadata:{size:900,mimetype:"application/pdf",eTag:"stamp-"+name}};
+    const f={id:"id-"+name,name,metadata:{size:pdf?.bytes.length??900,mimetype:"application/pdf",eTag:"stamp-"+name}};
     files.push(f);return f;
   }
   add("manual.pdf");
@@ -66,11 +66,11 @@ function fixture(verification){
       const info={id:file.id,name:path,bucket_id:bucket,size,content_type:mimetype,etag:eTag,metadata:null};
       return hooks.info?hooks.info(info):info;
     },
-    storageCreateSignedReadUrl:async({path})=>{signs.push(path);return {signedUrl:"https://example.test/"+path};},
+    storageCreateSignedReadUrl:async({path})=>{signs.push(path);return {signedUrl:objectUrl(path)};},
     storageCreateSignedUploadUrl:async()=>({signedUrl:"https://example.test/upload"}),
-    getAdobePdfPropertiesFromUrl:verification??(async()=>{
+    inspectDocuNetPdf:pdf?.verify??(async()=>{
       if(hooks.error)throw hooks.error;
-      return {pageCount:hooks.pages};
+      return {pageCount:hooks.pages,sha256:"a".repeat(64),pdfVersion:"1.7"};
     })},
     "({"+functions.map(name=>name+":"+name+"Core").join(",")+"})");
   const register=async (options={},path="manual.pdf")=>{
@@ -129,8 +129,8 @@ test("register and metadata always preserve draft status, verified pages, and in
 test("changed file, unverified pages, invalid scope and another owner's code all fail before writes",async()=>{
   const {api,db,hooks,register,writes}=fixture();
   await assert.rejects(api.registerDocuNetStoredPdf({path:"manual.pdf",objectStamp:"old",metadata:meta}),/CHANGED_REFRESH/);
-  hooks.error=Error("private provider detail");
-  await assert.rejects(register(),{message:"DOCUNET_PDF_VALIDATION_FAILED"});
+  hooks.error=Error("DOCUNET_PDF_SOURCE_FAILED");
+  await assert.rejects(register(),{message:"DOCUNET_PDF_SOURCE_FAILED"});
   hooks.error=null;
   hooks.pages=0;await assert.rejects(register(),/PAGE_COUNT/);
   hooks.pages=1;await assert.rejects(register({markets:[]}),/SCOPE_REQUIRED/);
@@ -203,48 +203,62 @@ test("signed uploads are single-use, time limited and cannot publish even when r
   assert.deepEqual((await api.getDocuNetViewerBootstrap()).documents,[]);
 });
 
-test("Adobe job metadata determines the page count on registration and publication",async()=>{
-  const provider=adobeFixture();
-  const {register,publish,db}=fixture(provider.verify);
-  provider.pending=1;
-  const draft=await register({pageCount:500});
-  assert.equal(draft.pageCount,7);
-  assert.equal(draft.pdfValidation.pdfVersion,"1.7");
-  provider.result={status:"done",metadata:{document:{pageCount:7,pdfVersion:"1.7"}}};
-  await publish(draft.revisionId);
-  assert.equal(db.docunet_documents[0].page_count,7);
-});
-
-test("missing or invalid Adobe properties cannot register or release a PDF",async()=>{
-  const provider=adobeFixture();
-  const {register,publish,writes,db}=fixture(provider.verify);
-  for(const page_count of [undefined,null,0,1.5,true,[2],"abc"]){
-    provider.result={status:"done",metadata:{document:{page_count}},pageCount:123};
-    await assert.rejects(register(),/DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED/);
-  }
-  assert.deepEqual(writes,[]);
-  provider.result={status:"done",pdfProperties:{document:{pageCount:2}}};
-  const draft=await register();
-  provider.result={status:"done",metadata:{document:{}}};
-  await assert.rejects(publish(draft.revisionId),/DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED/);
+test("direct registration verifies real pages twice and detects a same-size substitution",async()=>{
+  const pdf=await pdfFixture(3,false);
+  const {register,publish,db,api}=fixture(pdf);
+  const draft=await register({pageCount:500,checksum:"ignored"});
+  assert.equal(draft.pageCount,3);
+  assert.equal(draft.pdfValidation.provider,"PDF_LIB");
+  assert.match(db.docunet_revisions[0].checksum_sha256,/^[0-9a-f]{64}$/);
+  const original=pdf.bytes;
+  pdf.bytes=Buffer.from(original);
+  pdf.bytes[7]=54;
+  await assert.rejects(publish(draft.revisionId),/DOCUNET_STORAGE_CHANGED_REFRESH/);
   assert.equal(db.docunet_revisions[0].revision_status,"DRAFT");
   assert.equal(db.document_definitions[0].active,false);
+  assert.deepEqual((await api.getDocuNetViewerBootstrap()).documents,[]);
+  pdf.bytes=original;
+  const result=await publish(draft.revisionId);
+  assert.equal(result.document.revisionStatus,"PUBLISHED");
+  assert.equal(db.docunet_documents[0].page_count,3);
+  assert.equal(pdf.reads.length,3);
 });
 
-test("DocuNet returns a safe, specific failure for each Adobe step and never creates a partial draft",async()=>{
-  for(const [scenario,code] of [
-    [{failBinary:"GET"},"SOURCE_FAILED"],
-    [{abortBinary:"GET"},"SOURCE_FAILED"],
-    [{deny:true},"ACCESS_FAILED"],
-    [{failBinary:"PUT"},"UPLOAD_FAILED"],
-    [{result:{status:"failed",error:{message:"private provider response"}}},"JOB_FAILED"],
-    [{result:{status:"in progress"}},"TIMEOUT"]
+test("a direct PDF upload verifies in the private draft and again on scheduled publication",async()=>{
+  const pdf=await pdfFixture(2);
+  const {api,db,session,add,current}=fixture(pdf);
+  const request={requestId:"pdf-test",metadata:meta,file:{type:"application/pdf",size:pdf.bytes.length,name:"new.pdf"}};
+  const {path}=await api.createDocuNetUpload(request);
+  add(path);
+  const draft=await api.finalizeDocuNetUpload(request);
+  assert.equal(draft.pageCount,2);
+  assert.equal(draft.status,"DRAFT");
+  assert.deepEqual((await api.getDocuNetViewerBootstrap()).documents,[]);
+  await api.publishScheduledDocuNet({...current(),revisionId:draft.revisionId},{...session,authorized:true});
+  assert.equal((await api.getDocuNetViewerBootstrap()).documents[0].revisionId,draft.revisionId);
+  assert.equal(pdf.reads.length,2);
+  assert.equal(db.docunet_revisions.length,1);
+});
+
+test("incomplete, empty, inaccessible and mislabeled PDFs fail before registration",async()=>{
+  const file=await pdfFixture(), empty=await pdfFixture(0);
+  for(const [options,code] of [
+    [{bytes:Buffer.from("%PDF-1.7\\nnot a document\\n%%EOF")},"PDF_INVALID"],
+    [{bytes:file.bytes.subarray(0,-18)},"PDF_INVALID"],
+    [{bytes:empty.bytes},"PAGE_COUNT_UNVERIFIED"],
+    [{type:"text/html"},"PDF_SOURCE_FAILED"],
+    [{status:403},"PDF_SOURCE_FAILED"],
+    [{abort:true},"PDF_SOURCE_FAILED"]
   ]){
-    const service=Object.assign(adobeFixture(),scenario);
-    const {register,writes}=fixture(service.verify);
-    await assert.rejects(register(),{message:"DOCUNET_PDF_"+code});
+    const pdf=Object.assign(await pdfFixture(),options);
+    const {register,writes}=fixture(pdf);
+    await assert.rejects(register(),new RegExp("DOCUNET_.*"+code));
     assert.deepEqual(writes,[]);
   }
+  const {register,writes}=fixture(file);
+  file.bytes=file.bytes.subarray(0,-1);
+  await assert.rejects(register(),/STORAGE_CHANGED_REFRESH/);
+  assert.deepEqual(writes,[]);
 });
 
 test("storage info uses authoritative type, size and ETag even when user metadata claims a PDF",async()=>{
@@ -306,8 +320,39 @@ test("Wix forwards the exact revision and storage stamp and requires the right c
     else if(type==="ADMIN_DOC_HISTORY")assert.equal(calls[0].documentId,"id");
     else assert.equal(calls[0].revisionId,"revision");
     if(type==="ADMIN_DOC_STATUS")assert.equal(calls[0].expectedRevisionId,"previous");
-    assert.ok(read("src/backend/SKANDI_CORE/docuNet.web.js").includes(method+"=webMethod(Permissions.SiteMember,"+method+"Core)"));
+    const facade=read("src/backend/SKANDI_CORE/docuNet.web.js").split("\n").find(line=>line.includes(method+"=webMethod("));
+    assert.ok(facade.includes("webMethod(Permissions.SiteMember,")&&facade.includes(method+"Core"));
   }
+});
+
+test("admin writes return safe codes through Wix without treating a rejected write as a success",async()=>{
+  let failure="DOCUNET_PDF_INVALID",listener;
+  const sent=[];
+  const bindings=Object.fromEntries(functions.map(name=>[name+"Core",async()=>{throw Error(failure);}]));
+  const facade=load(read("src/backend/SKANDI_CORE/docuNet.web.js"),{
+    ...bindings,Permissions:{SiteMember:"member"},webMethod:(permission,fn)=>{
+      assert.equal(permission,"member");
+      return fn;
+    }
+  },"({createDocuNetUpload,finalizeDocuNetUpload,saveDocuNetMetadata,registerDocuNetStoredPdf,setDocuNetDocumentStatus})");
+  // An older controller cannot misreport an error object as a successful write.
+  await assert.rejects(facade.registerDocuNetStoredPdf({}),/DOCUNET_PDF_INVALID/);
+  const $w=()=>({onMessage:fn=>listener=fn,postMessage:m=>sent.push(m)});
+  $w.onReady=fn=>fn();
+  load(read("src/pages/DocuNet Administration.u5a64.js"),{$w,...facade},"true");
+  for(const type of ["ADMIN_STORAGE_REGISTER","ADMIN_DOC_STATUS","ADMIN_DOC_SAVE_WITH_UPLOAD",
+    "ADMIN_SUPABASE_UPLOAD_INIT","ADMIN_DOC_SAVE_METADATA"]){
+    await listener({data:{source:"SKANDI_DOCUNET_ADMIN",type,requestId:"x"}});
+    const message=sent.at(-1);
+    assert.equal(message.type,type==="ADMIN_SUPABASE_UPLOAD_INIT"?"ADMIN_SUPABASE_UPLOAD_ERROR":"ADMIN_ERROR");
+    assert.equal(message.requestId,"x");
+    assert.equal(message.action,type);
+    assert.equal(message.message,"DOCUNET_PDF_INVALID");
+  }
+  failure="private URL and provider details";
+  await listener({data:{source:"SKANDI_DOCUNET_ADMIN",type:"ADMIN_DOC_STATUS"}});
+  assert.equal(sent.at(-1).message,"DOCUNET_ACTION_UNCONFIRMED");
+  assert.doesNotMatch(JSON.stringify(sent),/private URL/);
 });
 
 test("admin review separates protected files, registration and revision release",()=>{
@@ -336,6 +381,12 @@ test("admin review separates protected files, registration and revision release"
     w.dispatchEvent(new w.MessageEvent("message",{source:w.parent,data:{source:"SKANDI_WIX_PARENT",
       type:"ADMIN_ERROR",message:"DOCUNET_PDF_ACCESS_FAILED",action:"ADMIN_STORAGE_REGISTER"}}));
     assert.match(find("#status").textContent,/could not authenticate/);
+    w.dispatchEvent(new w.MessageEvent("message",{source:w.parent,data:{source:"SKANDI_WIX_PARENT",
+      type:"ADMIN_ERROR",message:"DOCUNET_PDF_INVALID",action:"ADMIN_STORAGE_REGISTER"}}));
+    assert.match(find("#status").textContent,/without a password/);
+    assert.match(find("#uploadFileState").textContent,/without a password/);
+    assert.equal(find("#saveDocBtn").disabled,false);
+    assert.equal(find("#documentCode").value,"ABC");
     send("ADMIN_DOC_SEARCH_RESULT",{documents:[{...meta,id:"doc",_id:"doc",updatedAt:"time",revisionId:"old"}]});
     find("[data-history]").click();assert.equal(sent.at(-1).type,"ADMIN_DOC_HISTORY");
     send("ADMIN_DOC_HISTORY_RESULT",{documentId:"doc",updatedAt:"time",revisions:[

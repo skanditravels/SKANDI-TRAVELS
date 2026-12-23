@@ -1,10 +1,20 @@
 # DocuNet registration and revision control · Phase 4
 
+## Server-side PDF verification in Wix
+
+The December 23 server-side check supersedes the Adobe and single-file deployment notes below. The private Wix backend reads the exact Storage object at intake and again at release, including scheduled publication. It verifies PDF structure and page count and compares Storage metadata before and after the read. Newly staged revisions save a SHA-256 checksum in the existing `checksum_sha256` field. A different file of the same size also stops release. Earlier revisions without a checksum still undergo the file and page checks. The Adobe client remains available to its other callers.
+
+1. After merging, confirm `pdf-lib@1.17.1` is installed in the Wix site’s npm packages before loading the code. Sync the repository package manifests or install the pinned dependency in Wix.
+2. Sync `src/backend/SKANDI_CORE/docuNetPdf.js`, `src/backend/SKANDI_CORE/docuNet.js`, `src/backend/SKANDI_CORE/docuNet.web.js` and `src/pages/DocuNet Administration.u5a64.js` together. The normal website build supplies the updated administration and Creator embeds. Keep both receivers. No database, permission or secret changes are needed.
+3. In an authenticated test environment, check the document code and **Revisions** first. For a failed Creator submission with no revision, open the saved design and choose **Review & publish → Send to DocuNet review**. For an existing standalone PDF, use **Supabase PDF files → Ready for review** once it is eligible. Avoid registering a Creator file separately.
+4. Confirm a private draft, PDF, page count, effective date and audience. Release only the approved revision. Confirm the assigned employee can open it and an unassigned employee cannot. Confirm a damaged PDF fails visibly without publication.
+5. The updated administration controller requests structured failure codes. If Wix cannot confirm a write, refresh the register and history before retrying. The backend retains the legacy rejection contract for older callers. Never send a signed URL or raw provider error to the browser as part of a failure.
+
 ## Ownership review
 
 A PDF in the shared private bucket may be part of Policy Control’s publication record. The storage review checks the current legal policy, both snapshots in legal policy history, templates, attachments, ongoing uploads and registered revisions. Each mutation checks references again on the server. The storage list is advisory. If the list is capped or the reference scan fails, investigate before acting.
 
-Use **Supabase PDF files → Ready for review** for an unclaimed staff PDF. Preview it and verify its owner, title, code, actual revision, active category, effective date and distribution. Registration validates the PDF through the existing Adobe integration and saves a draft. A filename cannot establish approval, a document code or a revision. Changes to the selected file require a refresh. Manage policy evidence through Policy Control.
+Use **Supabase PDF files → Ready for review** for an unclaimed staff PDF. Preview it and verify its owner, title, code, actual revision, active category, effective date and distribution. Registration validates the stored PDF in Wix and saves a draft. A filename cannot establish approval, a document code or a revision. Changes to the selected file require a refresh. Manage policy evidence through Policy Control.
 
 ## Review and distribution
 
@@ -18,11 +28,11 @@ Use **Supabase PDF files → Ready for review** for an unclaimed staff PDF. Prev
 
 Keep the current receivers and page IDs. Update both page controllers and both DocuNet backend files together. The generated embeds require these Wix changes for the revision, history and storage checks. No database migration, policy change, live document import or receiver replacement is included.
 
-Use test records for authenticated Wix acceptance. Verify protected history links, denied administrative access, a changed file, stale editor actions, Adobe rejection, an out-of-scope employee, staged replacement, staff access to the selected revision and a fresh receipt after replacement. A preview checks access to the PDF. An acknowledgement records an explicit staff action and cannot prove the PDF was read in full.
+Use test records for authenticated Wix acceptance. Verify protected history links, denied administrative access, a changed file, stale editor actions, a corrupt or password-protected PDF, an out-of-scope employee, staged replacement, staff access to the selected revision and a fresh receipt after replacement. A preview checks access to the PDF. An acknowledgement records an explicit staff action and cannot prove the PDF was read in full.
 
 The existing backend uses separate REST writes for the document, revision, definition and audit event. No cross-table transaction is available through this workflow. If a request fails or times out, reload the register, history and audit before retrying. A missing or mismatched release is unavailable to staff. Investigate incomplete records before publishing. Retain the original files and audit history.
 
-## PDF verification and retry
+## PDF verification and retry · December 16 history
 
 The 2026-12-16 fix changes only `src/backend/SKANDI_CORE/docuNet.js` in Wix. The normal website build supplies the error messages for Document Creator and DocuNet Administration. Retain the existing page controllers, web methods and receivers.
 
@@ -34,7 +44,7 @@ The [Storage object-info response](https://github.com/supabase/storage/blob/mast
 
 The isolated tests exercise a failed attempt, retry, publication, private access and staff assignment through both cores, with simulated providers. They also cover an altered object, invalid metadata, failed Adobe verification and the existing storage registration flow.
 
-## Adobe PDF Properties
+## Adobe PDF Properties · superseded for DocuNet
 
 The December 23 follow-up supersedes the single-file installation above. Sync both `src/backend/SKANDI_CORE/adobePdf.js` and `src/backend/SKANDI_CORE/docuNet.js` from the same commit. The website build updates messages in Document Creator and DocuNet Administration. Keep the existing receivers, page code, secrets, database and permissions.
 

@@ -51,7 +51,7 @@ test('admin stops with a retryable diagnostic instead of waiting forever; backen
   b.ids.get('refreshBtn').onclick();
   const requestId=b.posts.at(-1).requestId;
   b.deliver({type:'ADMIN_ERROR',action:'ADMIN_READY',requestId,message:'DOCUNET_ADMIN_ACCESS_REQUIRED'});
-  assert.equal(b.timers.size,0);assert.equal(b.ids.get('status').textContent,'DOCUNET_ADMIN_ACCESS_REQUIRED');
+  assert.equal(b.timers.size,0);assert.match(b.ids.get('status').textContent,/need DocuNet Administration access/);
   b.deliver({type:'ADMIN_ERROR',action:'ADMIN_STORAGE_LIST',message:'storage offline'});
   assert.match(b.ids.get('storageSummary').textContent,/Could not load/);
 });

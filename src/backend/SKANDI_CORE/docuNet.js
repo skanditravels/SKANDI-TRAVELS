@@ -11,7 +11,7 @@ import {
   storageRemoveObjects
 } from "backend/SKANDI_CORE/supabaseServer";
 import { requireStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
-import { getAdobePdfPropertiesFromUrl } from "backend/SKANDI_CORE/adobePdf";
+import { inspectDocuNetPdf } from "backend/SKANDI_CORE/docuNetPdf";
 
 const BUCKET = "docunet-controlled";
 const clean = (v, n = 500) => String(v ?? "").trim().slice(0, n);
@@ -450,34 +450,21 @@ async function storedPdf(path) {
   return file;
 }
 
-async function verifyPdf(path, stamp, expectedSize) {
+async function verifyPdf(path, stamp, expectedSize, checksum) {
   safeStoragePdfPath(path);
   const { size, stamp: before } = await storedPdf(path);
   if ((expectedSize && size !== Number(expectedSize)) || (stamp && before !== stamp)) {
     throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
   }
-  const signed = await storageCreateSignedReadUrl({ bucket: BUCKET, path, expiresIn: 900 });
-  let adobe;
-  try {
-    adobe = await getAdobePdfPropertiesFromUrl({ url: signed.signedUrl, pageLevel: false });
-  } catch (error) {
-    // Only these fixed codes can leave the backend through the authoring surfaces.
-    const errors = {
-      ADOBE_PDF_PAGE_COUNT_MISSING: "DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED",
-      ADOBE_PDF_SOURCE_FAILED: "DOCUNET_PDF_SOURCE_FAILED",
-      ADOBE_PDF_ACCESS_FAILED: "DOCUNET_PDF_ACCESS_FAILED",
-      ADOBE_PDF_UPLOAD_FAILED: "DOCUNET_PDF_UPLOAD_FAILED",
-      ADOBE_PDF_JOB_FAILED: "DOCUNET_PDF_JOB_FAILED",
-      ADOBE_PDF_TIMEOUT: "DOCUNET_PDF_TIMEOUT"
-    };
-    throw new Error(Object.hasOwn(errors, error?.message) ? errors[error.message] : "DOCUNET_PDF_VALIDATION_FAILED");
+  const signed = await storageCreateSignedReadUrl({ bucket: BUCKET, path, expiresIn: 120 });
+  const { pageCount: pages, pdfVersion, sha256 } = await inspectDocuNetPdf({ url: signed.signedUrl, size, checksum });
+  if (!Number.isSafeInteger(pages) || pages < 1 || !/^[0-9a-f]{64}$/.test(sha256)) {
+    throw new Error("DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED");
   }
-  const pages = Number(adobe?.pageCount);
-  if (!Number.isSafeInteger(pages) || pages < 1) throw new Error("DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED");
   if ((await storedPdf(path)).stamp !== before) {
     throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
   }
-  return { pages, size, adobe };
+  return { pages, size, sha256, pdfValidation: { provider: "PDF_LIB", pdfVersion, encrypted: false } };
 }
 
 async function ingestDraft(a, m, path, stamp, upload = null) {
@@ -492,7 +479,7 @@ async function ingestDraft(a, m, path, stamp, upload = null) {
   };
   await checkReferences();
   if (!upload) await checkIntake(m);
-  const { pages, size, adobe } = await verifyPdf(path, stamp, upload?.metadata.file.size);
+  const { pages, size, sha256, pdfValidation } = await verifyPdf(path, stamp, upload?.metadata.file.size);
   await checkReferences();
   const { doc, definition, categoryId } = await checkIntake(m);
   const who = a.skId || a.id;
@@ -509,7 +496,7 @@ async function ingestDraft(a, m, path, stamp, upload = null) {
     document_id: target.id, revision: m.revision, effective_date: m.effectiveDate,
     revision_status: "DRAFT", storage_bucket: BUCKET, storage_path: path,
     file_name: upload?.metadata.file.name || path.split("/").pop(), file_size: size,
-    mime_type: "application/pdf", search_text: m.searchText, checksum_sha256: null, created_by: who
+    mime_type: "application/pdf", search_text: m.searchText, checksum_sha256: sha256, created_by: who
   }}));
   if (!rev?.id) throw new Error("DOCUNET_STORAGE_REVISION_WRITE_FAILED");
   if (!staged) {
@@ -522,7 +509,6 @@ async function ingestDraft(a, m, path, stamp, upload = null) {
       query: { request_id: `eq.${upload.request_id}`, completed_at: "is.null" }, body: { completed_at: now } });
     if (!first(changed)) throw new Error("DOCUNET_UPLOAD_SESSION_CHANGED_REFRESH");
   }
-  const pdfValidation = { provider: "ADOBE_PDF_SERVICES", pdfVersion: adobe.pdfVersion || "", encrypted: adobe.encrypted === true };
   await audit(a, upload ? "DOCUNET_REVISION_CREATED" : "DOCUNET_STORAGE_REGISTERED",
     { path, revision: m.revision, staged, pageCount: pages, ...pdfValidation }, target.id, rev.id);
   return { ok: true, documentId: target.id, revisionId: rev.id, status: "DRAFT", staged, pageCount: pages, pdfValidation };
@@ -620,7 +606,7 @@ async function applyDocumentStatus(input,a) {
     await checkCategory(doc.category_text);
     codes(doc.services); codes(doc.markets); codes(doc.audiences);
     assertNoExternalReferences(await referenceReport(rev.storage_path));
-    const { pages } = await verifyPdf(rev.storage_path, "", rev.file_size);
+    const { pages } = await verifyPdf(rev.storage_path, "", rev.file_size, rev.checksum_sha256);
     assertNoExternalReferences(await referenceReport(rev.storage_path));
     change.page_count = pages;
   }
@@ -632,7 +618,7 @@ async function applyDocumentStatus(input,a) {
   if (switching && doc.current_revision_id) await supersede(doc.id, doc.current_revision_id);
   await audit(a, "DOCUNET_STATUS_CHANGED", { from: doc.publish_status, to: status,
     previousRevisionId: doc.current_revision_id, revision: rev.revision }, doc.id, rev.id);
-  return { ok: true, document: adminDoc(changed, rev) };
+  return { ok: true, document: adminDoc(changed, { ...rev, revision_status: status }) };
 }
 
 export async function deleteDocuNetDocumentCore(input = {}) {
