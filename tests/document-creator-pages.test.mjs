@@ -247,6 +247,11 @@ test("a failed DocuNet check explains the failure and reloads the saved draft be
   assert.equal(q("[data-dc=publish]"),null);
   click("stage");
   assert.equal(events.at(-1).payload.input.updatedAt,"restored");
+  await complete({ok:false,error:"DOCUNET_PDF_ACCESS_FAILED"});
+  await complete({row:{...row,updatedAt:"second",releaseFailed:true}});
+  assert.match(q("#dcNotice").textContent,/could not authenticate with Adobe PDF Services/);
+  assert.equal(q("[data-dc=publish]"),null);
+  click("stage");
   await complete({row:{...row,staged:true,status:"STAGED",updatedAt:"verified"}});
   assert.match(q("[data-dc=publish]").textContent,/Publish to DocuNet/);
 });

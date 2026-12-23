@@ -107,19 +107,29 @@ async function accessToken() {
 }
 
 async function adobeFetch(pathOrUrl, { method = "GET", body, contentType = "application/json" } = {}) {
-  const { clientId, baseUrl } = await config();
-  const token = await accessToken();
+  let clientId, baseUrl, token;
+  try {
+    ({ clientId, baseUrl } = await config());
+    token = await accessToken();
+  } catch {
+    throw new Error("ADOBE_PDF_ACCESS_FAILED");
+  }
   const url = /^https:\/\//i.test(pathOrUrl) ? pathOrUrl : `${baseUrl}${pathOrUrl}`;
   const headers = {
     "x-api-key": clientId,
     Authorization: `Bearer ${token}`
   };
   if (contentType) headers["Content-Type"] = contentType;
-  return fetch(url, {
+  const response = await fetch(url, {
     method,
     headers,
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body)
   });
+  if (response.status === 401 || response.status === 403) {
+    if (tokenCache?.token === token) tokenCache = null;
+    throw new Error("ADOBE_PDF_ACCESS_FAILED");
+  }
+  return response;
 }
 
 function binaryRequest(url, { method = "GET", headers = {}, body = null, redirects = 4 } = {}) {
@@ -140,6 +150,8 @@ function binaryRequest(url, { method = "GET", headers = {}, body = null, redirec
         resolve(binaryRequest(next, { method: status === 303 ? "GET" : method, headers, body, redirects: redirects - 1 }));
         return;
       }
+      response.on("error", reject);
+      response.on("aborted", () => reject(new Error("ADOBE_BINARY_ABORTED")));
       const chunks = [];
       let size = 0;
       response.on("data", chunk => {
@@ -161,6 +173,7 @@ function binaryRequest(url, { method = "GET", headers = {}, body = null, redirec
       });
     });
     request.on("error", reject);
+    request.setTimeout(15000, () => request.destroy(new Error("ADOBE_BINARY_TIMEOUT")));
     if (body) request.write(body);
     request.end();
   });
@@ -231,14 +244,18 @@ async function pollJob(location, operation) {
 }
 
 function normalizePdfProperties(payload = {}) {
-  const props = payload.pdfProperties || payload.result?.pdfProperties || payload.result || payload;
-  const document = props.document || props.Document || {};
-  const pageCount = Number(document.pageCount ?? document.page_count ?? props.pageCount ?? props.page_count ?? 0);
+  // PDF Properties jobs put the document under metadata. If that envelope
+  // exists, a missing count must not fall through to unrelated job fields.
+  const props = Object.hasOwn(payload, "metadata") ? payload.metadata :
+    payload.pdfProperties ?? payload.result?.metadata ?? payload.result?.pdfProperties ?? payload.result ?? payload;
+  const document = props?.document ?? props?.Document ?? {};
+  const count = document.pageCount ?? document.page_count ?? props?.pageCount ?? props?.page_count;
+  const pageCount = typeof count === "string" && /^[1-9]\d*$/.test(count) ? Number(count) : count;
   const fileSize = Number(document.fileSize ?? document.file_size ?? 0);
   const pdfVersion = clean(document.pdfVersion ?? document.pdf_version, 80);
   const encrypted = Boolean(document.encrypted ?? document.isEncrypted ?? document.is_encrypted ?? false);
   return {
-    pageCount: Number.isFinite(pageCount) && pageCount > 0 ? pageCount : 0,
+    pageCount: Number.isSafeInteger(pageCount) && pageCount > 0 ? pageCount : 0,
     fileSize: Number.isFinite(fileSize) && fileSize > 0 ? fileSize : 0,
     pdfVersion,
     encrypted,
@@ -249,10 +266,23 @@ function normalizePdfProperties(payload = {}) {
 export async function getAdobePdfPropertiesFromUrl({ url, pageLevel = false } = {}) {
   const sourceUrl = clean(url, 12000);
   if (!/^https:\/\//i.test(sourceUrl)) throw new Error("ADOBE_PDF_SOURCE_URL_INVALID");
-  const source = await loadBuffer(sourceUrl);
-  const assetID = await uploadBuffer(source, "application/pdf");
-  const location = await submitJob("pdfproperties", { assetID, pageLevel: pageLevel === true });
-  const result = await pollJob(location, "pdfproperties");
+  let result;
+  let failure = "ADOBE_PDF_SOURCE_FAILED";
+  try {
+    const source = await loadBuffer(sourceUrl);
+    failure = "ADOBE_PDF_UPLOAD_FAILED";
+    const assetID = await uploadBuffer(source, "application/pdf");
+    failure = "ADOBE_PDF_JOB_FAILED";
+    const location = await submitJob("pdfproperties", { assetID, pageLevel: pageLevel === true });
+    result = await pollJob(location, "pdfproperties");
+  } catch (error) {
+    // Never forward provider text, private URLs or the response body.
+    if (error?.message === "ADOBE_PDF_ACCESS_FAILED") throw new Error("ADOBE_PDF_ACCESS_FAILED");
+    if (error?.message === "ADOBE_PDFPROPERTIES_TIMEOUT" || error?.message === "ADOBE_BINARY_TIMEOUT") {
+      throw new Error("ADOBE_PDF_TIMEOUT");
+    }
+    throw new Error(failure);
+  }
   const properties = normalizePdfProperties(result);
   if (!properties.pageCount) throw new Error("ADOBE_PDF_PAGE_COUNT_MISSING");
   return properties;

@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-23 · Adobe verification during publication
+
+This extends the storage type fix below. Registration, Creator staging, manual publication and scheduled releases all read the Adobe PDF Properties job’s `metadata.document` result. A failed request or invalid count still prevents release. The existing receiver and web method contracts remain in place. Install the two backend files listed under [Adobe PDF Properties](../../docs/releases/docunet-governance-phase-4.md#adobe-pdf-properties).
+
 ## INFO / LOG · 2026-12-16 · DocuNet PDF verification
 
 DocuNet checks the Storage object’s top-level `content_type`, `size` and `etag` when validating uploads, existing PDFs and revisions. Storage list rows still carry system fields under `metadata`. On an object-info response, nested metadata belongs to the uploader and cannot override the system fields. File verification failures now have specific messages. See [verification and recovery](../../docs/releases/docunet-governance-phase-4.md#pdf-verification-and-retry).

@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-23 · Adobe verification during publication
+
+A PDF that reaches private storage still needs a verified page count. The shared Adobe client reads the completed PDF Properties job’s `metadata.document` fields. Creator now distinguishes storage access, authentication, transfer, job, timeout and page-count failures. A failed check leaves the last saved draft or staged version available for review. Check DocuNet revision history before retrying. See [verification and recovery](../../docs/releases/docunet-governance-phase-4.md#adobe-pdf-properties).
+
 ## INFO / LOG · 2026-12-16 · DocuNet PDF verification
 
 **Send to DocuNet review** registers one private PDF. **Publish to DocuNet** separately releases that revision. If verification failed before registration, reopen the saved design and check the code and revision in DocuNet Administration before retrying. Use the original draft. Registering an abandoned upload separately can create a conflicting document code.
