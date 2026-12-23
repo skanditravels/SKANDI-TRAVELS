@@ -8,9 +8,24 @@ const AUDIENCE_LABELS={ALL:"All Teams",OPERATIONS:"Operations",DESTINATION_STAFF
 let state={session:{},categories:[],documents:[],audit:[],storageFiles:[],existingStoragePath:"",editingDocId:"",editingCatId:"",previewUrl:"",selectedPdfFile:null,pendingUpload:null,uploadRequestId:"",uploadInFlight:false};
 const MAX_PDF_BYTES=50*1024*1024;
 const pdfErrors={
+  DOCUNET_ACTION_UNCONFIRMED:"DocuNet could not confirm this action. Refresh the register and check Revisions before trying again.",
+  DOCUNET_ADMIN_ACCESS_REQUIRED:"You need DocuNet Administration access for this action.",
+  DOCUNET_ACTIVE_CATEGORY_REQUIRED:"Choose an active DocuNet category.",
+  DOCUNET_SCOPE_REQUIRED:"Select services, markets and audiences. Use All on its own.",
+  DOCUNET_DOCUMENT_CODE_ALREADY_EXISTS:"This code is already registered. Open its revision history before uploading another copy.",
+  DOCUNET_REVISION_ALREADY_EXISTS:"This revision already exists. Open Revisions to review it.",
+  DOCUNET_DOCUMENT_CHANGED_REFRESH:"The document changed. Refresh the register and review the current revision.",
+  DOCUNET_REVISION_CHANGED_REFRESH:"The revision changed. Reopen the revision history.",
+  DOCUNET_NOT_YET_EFFECTIVE:"This revision can be published on or after its effective date.",
+  DOCUNET_DRAFT_REQUIRED:"Only a draft can be published. Check the current revision status.",
+  DOCUNET_SAVE_METADATA_FIRST:"Save the document details before publishing.",
+  DOCUNET_UPLOAD_SESSION_EXPIRED:"The upload session expired. Check Supabase PDF files before uploading again.",
+  DOCUNET_STORAGE_REFERENCED_BY_OTHER_SYSTEM:"The file is reserved by another record or an active upload. Check its reference in the storage list.",
+  DOCUNET_STORAGE_ALREADY_REGISTERED_OR_PENDING:"This PDF is already registered or pending. Check the register and its revision history.",
   DOCUNET_STORAGE_EXPECTED_PDF:"DocuNet could not confirm the stored file is a PDF. Check the file type in the storage list.",
   DOCUNET_VALID_PDF_REQUIRED:"DocuNet requires a nonempty PDF no larger than 50 MB.",
   DOCUNET_STORAGE_CHANGED_REFRESH:"The stored file changed or its size differs from the upload. Refresh and review the PDF before trying again.",
+  DOCUNET_PDF_INVALID:"DocuNet could not read this PDF. Check that it opens without a password and that the file is complete.",
   DOCUNET_PDF_SOURCE_FAILED:"DocuNet could not read the private PDF. Check its storage preview before retrying.",
   DOCUNET_PDF_ACCESS_FAILED:"DocuNet could not authenticate with Adobe PDF Services. Ask an administrator to check the service connection.",
   DOCUNET_PDF_UPLOAD_FAILED:"The PDF could not be transferred to Adobe PDF Services for verification.",
@@ -19,6 +34,13 @@ const pdfErrors={
   DOCUNET_PDF_VALIDATION_FAILED:"DocuNet could not verify the file with Adobe PDF Services. Check the PDF and the service before retrying.",
   DOCUNET_STORAGE_PDF_PAGE_COUNT_UNVERIFIED:"DocuNet could not verify the PDF page count. Check that the file opens and contains at least one page."
 };
+function adminMessage(m){
+  const message=m.message||"";
+  if(Object.hasOwn(pdfErrors,message))return pdfErrors[message];
+  if(/^DOCUNET_[A-Z0-9_]+$/.test(message))return "DocuNet stopped the action ("+message+"). Check the record before retrying.";
+  if(/unable to handle the request/i.test(message))return pdfErrors.DOCUNET_ACTION_UNCONFIRMED;
+  return message||"Admin action failed.";
+}
 let bootstrapRequestId="",bootstrapRetryTimer=null,bootstrapDeadlineTimer=null,bootstrapAttempts=0;
 function stopBootstrap(){
   clearTimeout(bootstrapRetryTimer);clearTimeout(bootstrapDeadlineTimer);
@@ -394,7 +416,7 @@ function clearDoc(){clearTimeout(state.uploadDeadline);$("clearDocBtn").disabled
   $("owner").value="SKANDI Travels";$("pageCount").value="";$("documentType").value="Manual";$("publishStatus").value="DRAFT";$("category").value="";$("requiresAcknowledgement").value="false";$("isCritical").value="false";
   setSelectedCodes("services",["ALL"]);setSelectedCodes("markets",["ALL"]);setSelectedCodes("audiences",["ALL"]);
   const input=$("docControlUploadButton");if(input){input.value="";input.disabled=false;}$("saveDocBtn").disabled=false;
-  fileState("No PDF selected");$("uploadEngineStatus").textContent="PDF validation occurs before the Supabase upload request.";
+  fileState("No PDF selected");$("uploadEngineStatus").textContent="File type and size are checked before upload. DocuNet verifies the stored PDF before saving a draft.";
   if($("publicTemplateAccess"))$("publicTemplateAccess").value="HIDDEN";
   if($("customerInstanceAccess"))$("customerInstanceAccess").value="NONE";
   if($("allowBlankDownload"))$("allowBlankDownload").value="false";
@@ -514,7 +536,7 @@ function registerExistingStoragePdf(){
   const metadata=collectDoc();
   if(!validMetadata(metadata)||state.uploadInFlight)return;
   if(!confirm(`Register ${state.existingStoragePath} as a DRAFT? It will not be automatically published.`))return;
-  status('Validating stored PDF with Adobe and registering a controlled draft…');
+  status('Checking the stored PDF and registering a private draft…');
   setUploadBusy(true);
   post('ADMIN_STORAGE_REGISTER',{path:state.existingStoragePath,objectStamp:state.storageStamp,metadata:{...metadata,publishStatus:'DRAFT'}});
 }
@@ -541,7 +563,10 @@ window.addEventListener("message",e=>{
     stopBootstrap();renderBootstrap(m.payload||{});
   }
   if(m.type==="ADMIN_SUPABASE_UPLOAD_READY")uploadToSupabase(m.payload||m);
-  if(m.type==="ADMIN_SUPABASE_UPLOAD_ERROR"){setUploadBusy(false);fileState(m.message||"Supabase upload authorization failed.","error");status(m.message||"Supabase upload authorization failed.","error");}
+  if(m.type==="ADMIN_SUPABASE_UPLOAD_ERROR"){
+    const message=adminMessage(m);
+    setUploadBusy(false);fileState(message,"error");status(message,"error");
+  }
   if(m.type==="ADMIN_DOC_HISTORY_RESULT")renderHistory(m.payload||{});
   if(m.type==="ADMIN_DOC_SEARCH_RESULT")renderDocs(m.payload||{documents:[]});
   if(m.type==="ADMIN_DOC_PREVIEW_RESULT"){const p=m.payload||{};if(p.signedUrl)preview(p.signedUrl,p.title||"Document preview");else status("Preview URL was not returned.","error");}
@@ -560,8 +585,11 @@ window.addEventListener("message",e=>{
       clearTimeout(state.storageDeadline);
       $("storageSummary").textContent="Could not load private storage. Select Refresh to try again.";
     }
-    if(["ADMIN_DOC_SAVE_WITH_UPLOAD","ADMIN_STORAGE_REGISTER"].includes(m.action))setUploadBusy(false);
-    status(Object.hasOwn(pdfErrors,m.message)?pdfErrors[m.message]:m.message||"Admin action failed.","error");
+    const message=adminMessage(m);
+    if(["ADMIN_DOC_SAVE_WITH_UPLOAD","ADMIN_STORAGE_REGISTER"].includes(m.action)){
+      setUploadBusy(false);fileState(message,"error");
+    }
+    status(message,"error");
   }
 });
 bindPdfUpload();

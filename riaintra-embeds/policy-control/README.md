@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-23 · Server-side PDF verification
+
+**Send to DocuNet review** and **Publish to DocuNet** now use the same private Wix PDF reader as DocuNet Administration. This supersedes the Adobe verification step below. A failed submission does not authorize release. Check the code and revision in DocuNet before retrying from the saved design. Existing Creator messages, approval rules, controller and receiver stay in place.
+
+See [Wix installation and retry instructions](../../docs/releases/docunet-governance-phase-4.md#server-side-pdf-verification-in-wix).
+
 ## INFO / LOG · 2026-12-23 · Adobe verification during publication
 
 A PDF that reaches private storage still needs a verified page count. The shared Adobe client reads the completed PDF Properties job’s `metadata.document` fields. Creator now distinguishes storage access, authentication, transfer, job, timeout and page-count failures. A failed check leaves the last saved draft or staged version available for review. Check DocuNet revision history before retrying. See [verification and recovery](../../docs/releases/docunet-governance-phase-4.md#adobe-pdf-properties).
