@@ -3255,8 +3255,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
       "receiverFile": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
-      "sha256": "6a31181f1f9eefd82b8be488bc5de884ededcdc538acede60208b11ec8a4aa57",
-      "bytes": 196485
+      "sha256": "9ec591aaad213c5fe58fdf9c1b94d3456d6484d0b5723a72617fbc0b39ff3820",
+      "bytes": 197069
     },
     {
       "key": "serviceDesk",
@@ -3408,8 +3408,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/policy-control/skandi-policy-control.receiver.html",
       "receiverFile": "riaintra-embeds/policy-control/skandi-policy-control.receiver.html",
-      "sha256": "ee84910f779b987adb5a5f4b6dad89ba6b21ceae9ed29a2f82b18f048de3eba6",
-      "bytes": 437454
+      "sha256": "7d6ec3018db5050f314685374dd4428a7ac3b75c0925f70548bcfe7163e336a0",
+      "bytes": 438038
     },
     {
       "key": "mediaControl",
