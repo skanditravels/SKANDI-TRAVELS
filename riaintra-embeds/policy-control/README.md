@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-24 · DC-04 booking tables
+
+**Insert booking table** appears for unsigned booking templates when the backend returns the `bookingTables` catalog. Reorder columns in **Sections**, translate headings and use **Test booking** for sample rows. The existing page binding is `#policyControlEmbed` at `/riaintra/home/policy-control`. The historical Success Factors route in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv` is superseded for this editor. See [DC-04](../../docs/releases/document-creator.md#dc-04-booking-tables).
+
 ## INFO / LOG · 2026-12-24 · DC-03 designs, blocks and form positions
 
 Open **Design → Choose a design** to set presentation across languages. **Outline → Add block** adds a movable block. **Block** in a text toolbar inserts content inside a section. In a grouped form, **Fields → Answer position** can place a field before the text, after an unconditional section or at the end. Existing drafts retain their current formatting and placement.

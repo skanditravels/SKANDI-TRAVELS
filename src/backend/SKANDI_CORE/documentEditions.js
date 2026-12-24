@@ -1,3 +1,4 @@
+import { expandBookingTables } from "backend/SKANDI_CORE/documentBookingTables";
 import { normalizeRichHtml } from "backend/SKANDI_CORE/documentRich";
 // Shared by the creator, issuing services and booking dispatch. No network calls
 // here. Only the caller may load an authorized source, booking or definition.
@@ -146,7 +147,7 @@ export function templateAvailable(layout,day=new Date().toISOString().slice(0,10
 }
 // Only customer-visible, server-owned booking facts may enter an automatic
 // confirmation. Issued or approval-bound copies take a separate path.
-export function bookingEdition(def,booking,{preview=false}={}){
+export function bookingEdition(def,booking,{preview=false,rows={}}={}){
   if(!def?.field_schema?.layout?.creator)return null;
   if(!templateAvailable(def.field_schema.layout))throw Error("DOCUMENT_RELEASE_CLOSED");
   const schema=def.field_schema, layout=schema.layout;
@@ -156,7 +157,7 @@ export function bookingEdition(def,booking,{preview=false}={}){
   const local=localizedSchema(schema,bookingLanguage(booking));
   if(!preview&&(def.settings?.requires_signature||def.settings?.requires_approval))throw new Error("DOCUMENT_APPROVAL_REQUIRED");
   const facts=documentFacts(booking);
-  local.layout=resolveBookingSections(local.layout,facts);
+  local.layout=expandBookingTables(resolveBookingSections(local.layout,facts),rows);
   const fields=[];
   for(const key of local.order){
     const f=local.properties[key];
@@ -200,6 +201,14 @@ export function editionHtml({code,version,layout,fields},includeTitle=false){
   // Booking and invoice HTML is delivered outside the editor stylesheet.
   // Only apply fixed presentation to tags that survived the document sanitizer.
   function rich(html){
+    const clean=normalizeRichHtml(html);
+    if(clean.startsWith("<table><thead>")){
+      // HTML confirmations and invoices do not load the shared form stylesheet.
+      const cell="border:1px solid #b7c7da;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere";
+      return clean.replace("<table>",'<table style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:90%">')
+        .replace(/<th>/g,'<th scope="col" style="'+cell+';background:#e8eff7">')
+        .replace(/<td>/g,'<td style="'+cell+'">');
+    }
     const styles={
       note:"background:#edf4fa;border-left:3px solid #022e64;padding:10px;margin:10px 0",
       important:"background:#fff6e7;border-left:3px solid #af7622;padding:10px;margin:10px 0",
@@ -209,7 +218,7 @@ export function editionHtml({code,version,layout,fields},includeTitle=false){
       caption:"color:#47617a;font-style:italic",
       signature:"margin-top:32px;padding-top:6px;border-top:1px solid #70869b;width:66%"
     };
-    return normalizeRichHtml(html).replace(/ data-block="([a-z]+)"/g,(attr,key)=>Object.hasOwn(styles,key)?attr+' style="'+styles[key]+'"':attr);
+    return clean.replace(/ data-block="([a-z]+)"/g,(attr,key)=>Object.hasOwn(styles,key)?attr+' style="'+styles[key]+'"':attr);
   }
   const fallback=layout.style==="form"&&layout.kind==="AGREEMENT"?"start":"end";
   const targets=new Set(layout.sections.map(s=>s.anchor).filter(Boolean));

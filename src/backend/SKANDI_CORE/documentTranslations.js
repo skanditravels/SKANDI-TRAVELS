@@ -38,6 +38,10 @@ function evidence(d,language){
   function visit(source,target){
     for(const [i,s] of source.entries()){
       const t=target?.[i],key="section/"+(s.id||s.reviewId||i)+"/";
+      if(s.repeat&&d.kind!=="POLICY"){
+        pair(key+"title",s.title,t?.title,[s.repeat,s.when||null]);
+        continue;
+      }
       if(s.format!=="paragraph")pair(key+"title",s.title,t?.title);
       const body=s.bodyHtml??s.body;
       if(d.kind!=="POLICY"||plain(body)||/<img\b/i.test(body))

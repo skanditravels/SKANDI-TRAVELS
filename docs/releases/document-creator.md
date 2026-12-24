@@ -1,5 +1,39 @@
 # Document Creator in Policy Control
 
+## DC-04 booking tables
+
+December 24, 2026 · Builds on DC-03 in #291. Existing templates and issued documents keep their current content.
+
+### Author a booking document
+
+1. Open **RIAINTRA Home → Document Creator** at `/riaintra/home/policy-control`. Open a draft confirmation (C01), invoice (C02) or a form for **Booking member and staff** without a signature request.
+2. Choose **Insert booking table** in **Outline** or **Sections**. Select the table, edit the heading, choose up to six columns and use the arrows to reorder them. Everyone with access to the booking copy can read these rows.
+3. Apply **Show this section** to control when a table appears. An optional table with no usable rows disappears with its heading. **Require booking rows** stops generation if no record is available or a returned record has no printable value in the selected columns. A missing individual cell displays a dash. An excluded section has no row requirement.
+4. Translate each heading in **Translation Center**. The service provides English, Swedish, Norwegian, Danish and Finnish column labels. Each language shares the same column order, condition and requirement. A change to these settings requires a fresh review of the translated heading.
+5. **Test booking** accepts up to 12 example rows per source for the sample PDF. Use synthetic data. Closing the preview discards these examples. The canvas and ordinary PDF preview show columns with a placeholder row. Only the test PDF evaluates sample rows and conditions. Check a missing row and a connecting flight before approving a revision.
+6. Release the revision through the existing review process. Installing DC-04 does not revise a published template, send a message or regenerate an issued PDF. Existing single-value fields remain available for summaries.
+
+### Sources and limits
+
+| Table | Booking confirmation and Document Control | ALTEA Reservations |
+| --- | --- | --- |
+| Passengers | Air order names, with stay guest names when the air list is empty | Active passenger records |
+| Flight itinerary | Each segment in each slice of the saved order, including connections | Recorded air segments or the synced order when segments are absent |
+| Hotel stays | Saved stay, dates, room count, board and hotel reference where present | Recorded stays or hotel components. New ground syncs retain supplied room counts and board types |
+| Booking items | Cart item titles and quantities | Service titles and quantities from active components |
+
+Reservations uses the authorized reservation context. A linked cart can supply missing sources. Cancelled segments do not reactivate an older itinerary. Times retain the supplier's clock and supplied UTC offset. A room count does not establish guest assignments. Finance Control's C02 preview uses the saved invoice's service descriptions and quantities for **Booking items**. It does not look up passengers, flights or hotels. Leave these optional if C02 is shared with Finance.
+
+The server accepts only catalog sources and columns. Saved templates contain no sample rows or database paths. Document managers can create an instance from the linked cart. Cart projections check the cart ID and revision and select only needed order fields and provider markers. The generated instance retains the selected language and escaped, read-only rows. Retrieving an issued copy does not requery current booking details. Existing checkout approval, private storage and notification checks still apply.
+
+Allow up to 149 data rows per table, 1,800 data cells and 160,000 generated markup characters across tables. The service stops on overflow. It never silently truncates a group. Keep the existing single-value booking reference on C01 and C02.
+
+### Release and verification
+
+Deploy the matching backend modules together under `src/backend/SKANDI_CORE/`. Add `documentBookingTables.js` and update `bookingDocuments.js`, `documentControl.js`, `documentCreator.js`, `documentEditions.js`, `documentTranslations.js`, `financeControl.js` and `reservations.js`. The website builder supplies the editor. The existing `CREATOR_REQUEST` and `CREATOR_RESULT` bridge exposes `bookingTables` on `LIST` and accepts optional `sampleRows` on `DRAFT_PDF`. No receiver, web method, page ID, dependency or database change is required.
+
+In an isolated environment, compare an approved locale across a checkout PDF, a Reservations preview and an issued member copy. Check a held language, a cancelled leg, a missing required table and duplicate dispatch. Confirm the Finance preview uses its saved invoice. Local fixtures and PDF checks do not verify Wix delivery or live data.
+
 ## DC-03 designs and document blocks
 
 December 24, 2026 · Builds on the DC-01 and DC-02 workspace and release checks.

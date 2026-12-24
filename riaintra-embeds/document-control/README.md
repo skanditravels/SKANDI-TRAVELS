@@ -1,5 +1,9 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-24 · DC-04 booking rows
+
+A manager creates a booking instance with tables under the existing document management grant. The service selects the language, evaluates conditions and saves the resulting rows in the instance. Missing required rows stop creation. Refresh after a cart revision conflict. See [DC-04](../../docs/releases/document-creator.md#dc-04-booking-tables).
+
 ## INFO / LOG · 2026-12-24 · DC-03 grouped answers
 
 The shared form sheet follows the section anchors in the pinned layout. The existing staff renderer still creates each input, and answers still save by key. Existing agreements default to fields before terms and other forms to fields after instructions. See [DC-03](../../docs/releases/document-creator.md#dc-03-designs-and-document-blocks).

@@ -104,6 +104,10 @@ function units(d,code){
   function visit(base,other,prefix=""){
     base.forEach((section,i)=>{
       const item=other[i],key="section/"+(section.id||section.reviewId||i)+"/",number=prefix+(i+1);
+      if(section.repeat&&!policy(d)){
+        add(key+"title","Section "+number+" · Table heading",section.title,item,"title","short",200,[section.repeat,section.when||null]);
+        return;
+      }
       if(section.format!=="paragraph")add(key+"title","Section "+number+" · Heading",section.title,item,"title","short",policy(d)?300:200);
       const body=section.bodyHtml??asHtml(section.body);
       if(!policy(d)||readHtml(body)||/<img\b/i.test(body))
