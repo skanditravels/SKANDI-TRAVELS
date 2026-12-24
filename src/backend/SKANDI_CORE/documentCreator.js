@@ -17,6 +17,18 @@ import { resumeCreatorUploadCore, checkCreatorDocuNetCore, getDocuNetAdminBootst
   getDocuNetRevisionHistoryCore, getDocuNetViewerBootstrapCore, publishScheduledDocuNetCore, setDocuNetDocumentStatusCore } from "backend/SKANDI_CORE/docuNet";
 
 const table="document_templates", source="SKANDI_CREATOR_V1";
+// Style defaults only. The author keeps the issuer, logo, language and release route.
+// Persist the applied values so changing a preset never restyles an existing release.
+const designProfiles={
+  corporate:{name:"Corporate",style:"letter",fontSize:11,footerStyle:"standard",description:"Plain headings for letters and notices"},
+  regulatory:{name:"Regulatory",style:"sections",fontSize:11,footerStyle:"standard",toc:true,description:"Numbered clauses and contents for manuals"},
+  operational:{name:"Operational",style:"sections",fontSize:12,footerStyle:"minimal",description:"Larger type for procedures and checklists"},
+  form:{name:"Form",style:"form",fontSize:11,footerStyle:"standard",description:"Grouped answers beside instructions"},
+  agreement:{name:"Agreement",style:"form",fontSize:10,footerStyle:"standard",description:"Compact terms and grouped signature fields"},
+  commercial:{name:"Commercial",style:"letter",fontSize:12,footerStyle:"group",description:"Open spacing and a group footer"},
+  financial:{name:"Financial",style:"sections",fontSize:10,footerStyle:"standard",description:"Compact numbered sections for statements"},
+  certificate:{name:"Certificate",style:"letter",fontSize:14,footerStyle:"minimal",description:"Centred title with a gold rule"}
+};
 const publications=["MANUAL","HANDBOOK","SOP","BLANK"];
 const kinds=[...publications,"FORM","REPORT","AGREEMENT","CONFIRMATION","INVOICE"];
 const reserved={C01:"CONFIRMATION",C02:"INVOICE",PA01:"FORM",OPS01:"REPORT",D19:"REPORT"};
@@ -62,7 +74,10 @@ function editionSettings(d,sections,fields,strict){
   }
   return {issuerDetails:head,style,language,translations};
 }
-function blockFormat(s){return ["heading","paragraph","break"].includes(s.format)?{format:s.format}:{};}
+function blockFormat(s){
+  if(s.format==="paragraph"&&s.standalone===true)return {format:s.format,standalone:true};
+  return ["heading","paragraph","break"].includes(s.format)?{format:s.format}:{};
+}
 function normalize(data,strict=false){
   const d=data||{},kind=d.kind;
   requireThat(kinds.includes(kind)&&JSON.stringify(d).length<350000);
@@ -80,7 +95,9 @@ function normalize(data,strict=false){
     returnTo:text(d.returnTo,160),confidential:d.confidential===true
   }:{};
   const hierarchy=["MANUAL","HANDBOOK","SOP"].includes(kind);
-  const branded=hierarchy||kind==="AGREEMENT"||d.brand!==undefined;
+  const profile=d.profile;
+  requireThat(profile===undefined||typeof profile==="string"&&Object.hasOwn(designProfiles,profile),"CREATOR_LETTERHEAD");
+  const branded=!!profile||hierarchy||kind==="AGREEMENT"||d.brand!==undefined;
   let priorDepth=0;
   const anchors=new Set();
   const cleanSections=sections.map((s,i)=>{
@@ -98,10 +115,13 @@ function normalize(data,strict=false){
   });
   const brand=d.brand||"travels",footerStyle=d.footerStyle||"standard";
   requireThat(!branded||(["travels","group","altea","riaintra","eos","collection","club","store","voy"].includes(brand)&&["standard","group","minimal"].includes(footerStyle)),"CREATOR_LETTERHEAD");
-  const letterhead=branded&&(d.brand!==undefined||!strict)?{brand,footerStyle,contact:text(d.contact,300),footerText:text(d.footerText,500),
+  const letterhead=branded&&(profile||d.brand!==undefined||!strict)?{...(profile?{profile}:{}),brand,footerStyle,contact:text(d.contact,300),footerText:text(d.footerText,500),
     recipient:text(d.recipient,240),reference:text(d.reference,80),classification:text(d.classification,60),...(!manual?{}:{confidential:d.confidential===true})}:{};
 
   const cleanFields=fields.map(f=>{
+    if(f.afterSection!==undefined){
+      requireThat(["start","end"].includes(f.afterSection)||cleanSections.some(s=>s.anchor===f.afterSection&&!s.when),"CREATOR_FIELD_POSITION");
+    }
     const type=f.type,origin=f.source||"",audience=f.audience;
     requireThat(["date","string","integer","number","boolean","choice"].includes(type)&&
       ["staff","customer"].includes(audience)&&(!origin||typeof origin==="string"&&Object.hasOwn(bookingSources,origin))&&
@@ -109,7 +129,7 @@ function normalize(data,strict=false){
     requireThat((!origin||(booking&&type==="string"&&audience==="staff"))&&
       (audience!=="customer"||booking&&kind==="FORM"),"DOCUMENT_FIELD_CONFIGURATION_INVALID");
     requireThat(Array.isArray(f.options||[])&&(f.options||[]).length<=40);
-    return {key:text(f.key,65,true),group:text(f.group,100),label:text(f.label,120,strict),width:f.width,
+    return {...(f.afterSection?{afterSection:f.afterSection}:{}),key:text(f.key,65,true),group:text(f.group,100),label:text(f.label,120,strict),width:f.width,
       box:!origin&&type==="string"&&["long","signature"].includes(f.box)?f.box:"standard",source:origin,type,audience,required:f.required===true,maxLength:origin?240:Number(f.maxLength||500),
       options:(f.options||[]).map(v=>text(v,100))};
   });
@@ -298,14 +318,14 @@ async function target(d,prior){
   return {newCode:false,expectedTemplateVersion:def.template_version,expectedUpdatedAt:def.updated_at};
 }
 function layout(d,id){
-  return {creator:id,...(!publications.includes(d.kind)&&(d.effectiveDate||d.expiresOn)?
+  return {creator:id,...(d.profile?{profile:d.profile}:{}),...(!publications.includes(d.kind)&&(d.effectiveDate||d.expiresOn)?
     {release:{effectiveDate:d.effectiveDate||"",expiresOn:d.expiresOn||""}}:{}),language:d.language,translations:d.translations,style:d.style,title:d.title,kind:d.kind,booking:d.booking,sections:d.sections,
     letterhead:{...d.issuerDetails,registeredContact:d.issuerDetails?.contact,brand:d.brand||"travels",footerStyle:d.footerStyle||"standard",contact:d.contact||d.issuerDetails?.contact,
       footerText:d.footerText,recipient:d.recipient,reference:d.reference,classification:d.classification,owner:d.owner,
       confidential:d.confidential===true||d.style==="record"},
     ...(d.toc===true?{toc:true}:{}),
     ...(d.completedBy!==undefined?{header:{completedBy:d.completedBy,instructions:d.instructions,returnTo:d.returnTo,confidential:d.confidential}}:{}),
-    grid:Object.fromEntries(d.fields.map(f=>[f.key,{group:f.group,width:f.width,box:f.box}]))};
+    grid:Object.fromEntries(d.fields.map(f=>[f.key,{group:f.group,width:f.width,box:f.box,...(f.afterSection?{afterSection:f.afterSection}:{})}]))};
 }
 function pdfInput(d,id,preview=false,customerCopy=false){
   const isManual=publications.includes(d.kind);
@@ -499,7 +519,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }

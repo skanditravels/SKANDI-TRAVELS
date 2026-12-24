@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-24 · DC-03 designs, blocks and form positions
+
+Open **Design → Choose a design** to set presentation across languages. **Outline → Add block** adds a movable block. **Block** in a text toolbar inserts content inside a section. In a grouped form, **Fields → Answer position** can place a field before the text, after an unconditional section or at the end. Existing drafts retain their current formatting and placement.
+
+The existing `LIST` reply advertises `designProfiles`. The editor waits for this capability before offering the new controls. Keep `#policyControlEmbed`, the page controller and all existing receiver IDs. See [DC-03 installation and checks](../../docs/releases/document-creator.md#dc-03-designs-and-document-blocks).
+
 ## INFO / LOG · 2026-12-24 · Publication recovery and workspace
 
 The library opens first. **New document** opens the permitted templates. Filter by destination and language, review the language states and open a flagged Creator record directly in Review or Languages. Use **Outline**, **Properties**, **Focus**, the page selector and zoom to work on the same canvas. The actual PDF remains the print reference.

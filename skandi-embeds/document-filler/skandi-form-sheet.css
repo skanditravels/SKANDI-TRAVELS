@@ -122,3 +122,20 @@ img[data-width="100"]{width:100%}
 .sf-brand:not([data-brand=group])::after{content:"A SKANDI GROUP MEMBER";display:block;font:bold 7px Arial;margin-top:6px;letter-spacing:.055em}
 .sf-read-language{margin:12px 0;background:#fff;color:#022e64;padding:8px 14px;border:1px solid #9cacc0;border-radius:6px;font-size:14px}
 @media print{.sf-read-language{display:none}.controlled-policy-sheet::before{content:"";position:fixed;top:0;left:0;right:0;border-top:5mm solid #022e64}}
+
+/* Only the document grammar may select these treatments. */
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) blockquote[data-block]{
+  margin:.55em 0 .8em;border:0;border-left:3px solid #022e64;background:#edf4fa;padding:.65em 1em;
+  color:#27384c;font-style:normal;box-decoration-break:clone;-webkit-box-decoration-break:clone
+}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) blockquote[data-block=important]{background:#fff6e7;border-color:#af7622}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) ul[data-block=checklist]{padding:0;list-style:none}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) ul[data-block=checklist]>li{position:relative;list-style:none;padding-left:1.65em;margin:.4em 0;break-inside:avoid}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) ul[data-block=checklist]>li::before{content:"";position:absolute;top:.26em;left:0;width:.8em;height:.8em;border:1px solid #022e64}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) table[data-block]{width:100%;table-layout:fixed;border-collapse:collapse}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) table[data-block=columns] :is(td,th){border:0;vertical-align:top;padding:.55em .8em}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) table[data-block=columns] td+td{border-left:1px solid #b7c7da}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) table[data-block=facts] th{text-align:left;background:#e8eff7;color:#022e64}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) p[data-block=caption]{color:#47617a;font-style:italic;break-before:avoid}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) p[data-block=signature]{color:#47617a;padding-top:24pt;break-inside:avoid}
+:is(.sf-rich-content,.document-rich-content,.rich,.policy-body) p[data-block=signature]::before{display:block;content:"";width:66%;height:1px;background:#70869b;margin-bottom:4pt}

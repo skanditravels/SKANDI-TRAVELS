@@ -89,10 +89,10 @@ function memberLayout(layout,visible){
   const grid={};
   for(const key of visible.keys()){
     const cell=layout.grid?.[key];
-    if(cell)grid[key]={group:cell.group,width:cell.width,box:cell.box};
+    if(cell)grid[key]={group:cell.group,width:cell.width,box:cell.box,...(cell.afterSection?{afterSection:cell.afterSection}:{})};
   }
   const {completedBy,instructions,returnTo,confidential}=layout.header||{};
-  return {layout:{kind:layout.kind,booking:true,style:layout.style,letterhead:layout.letterhead,language:layout.language,header:{completedBy,instructions,returnTo,confidential},grid}};
+  return {layout:{kind:layout.kind,...(layout.profile?{profile:layout.profile}:{}),booking:true,style:layout.style,letterhead:layout.letterhead,language:layout.language,header:{completedBy,instructions,returnTo,confidential},grid}};
 }
 export async function getDocumentFillerPayloadCore(input = {}) {
   const { doc, definition } = await ownedCustomerDocument(input);

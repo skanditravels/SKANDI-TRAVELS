@@ -578,3 +578,120 @@ test("page count reflows in both directions without copying or replacing the liv
     assert.equal(q(".dc-page-bar output").textContent,"1 / "+n);
   }
 });
+
+const designProfiles={
+  form:{name:"Form",style:"form",fontSize:11,footerStyle:"standard",description:"Grouped fields"},
+  certificate:{name:"Certificate",style:"letter",fontSize:14,footerStyle:"minimal",description:"Centred title"}
+};
+test("DC-03 tools stay hidden on older Wix backends",async t=>{
+  const {q}=await workspace(t);
+  q('[data-key="incident"]').click();
+  q('[data-step="design"]').click();
+  assert.equal(q('[data-dc="profiles"]'),null);
+  assert.equal(q('[data-dc="blocks"]'),null);
+  q('[data-step="fields"]').click();
+  assert.equal(q("[data-placement]"),null);
+});
+
+test("a preset can be customized and undone without changing the document identity or issuer",async t=>{
+  const {q,click,input,events}=await workspace(t,{designProfiles});
+  q('[data-key="manual"]').click();
+  input("[data-prop=title]","Training");
+  q('[data-step="design"]').click();
+  input("[data-prop=issuer]","Training team");
+  click("profiles");
+  assert.equal(q('[data-dc=profile][data-key=form]'),null);
+  click("profile");
+  assert.ok(q(".sf-certificate"));
+  assert.equal(q("[data-prop=fontSize]").value,"14");
+  click("undo");assert.equal(q(".sf-certificate"),null);
+  click("redo");input("[data-prop=fontSize]","13");
+  click("save");
+  const {design}=events.at(-1).payload.input;
+  assert.equal(design.kind,"MANUAL");
+  assert.equal(design.title,"Training");
+  assert.equal(design.brand,"travels");
+  assert.equal(design.issuerDetails.issuer,"Training team");
+  assert.equal(design.profile,"certificate");
+  assert.equal(design.issuerDetails.fontSize,13);
+  assert.equal(design.footerStyle,"minimal");
+  assert.equal(design.toc,false);
+});
+
+test("block dialog escapes text and field placement survives reordering and direct label edits",async t=>{
+  const {doc,q,input,click,events}=await workspace(t,{designProfiles});
+  q('[data-key="incident"]').click();
+  click("blocks");q('[data-kind=checklist]').click();
+  input(".dc-block-dialog [name=first]","Check times\n<img src=x onerror=bad()>");
+  q(".dc-block-dialog [type=submit]").click();
+  assert.equal(doc.querySelectorAll('#dcPage ul[data-block=checklist] li').length,2);
+  assert.equal(q("#dcPage li img"),null);
+  click("paragraph");
+  input('[data-live=body][data-pos="1"]',"Second instruction.");
+  q('[data-dc=locate][data-key=fields][data-pos="2"]').click();
+  input('.dc-panel [data-index="2"] [data-placement]',"section-0");
+  const shape=()=>[...doc.querySelectorAll("#dcPage .sf-prose,#dcPage .sf-group")].map(n=>n.className);
+  assert.deepEqual(shape().slice(0,3),["sf-prose","sf-group","sf-prose"]);
+  assert.equal(q("#dcPage .sf-label").dataset.pos,"2");
+  input("#dcPage .sf-label","Incident location");
+  q('[data-dc=locate][data-key=sections][data-pos="0"]').click();
+  click("remove");
+  assert.match(q("#dcNotice").textContent,/Move the attached fields/);
+  click("down");
+  assert.deepEqual(shape().slice(0,3),["sf-prose","sf-prose","sf-group"]);
+  click("save");
+  const {design}=events.at(-1).payload.input;
+  assert.equal(design.fields[0].label,"Incident date");
+  assert.equal(design.fields[2].label,"Incident location");
+  assert.match(design.fields[2].afterSection,/^ref-/);
+  assert.equal(design.fields[2].afterSection,design.sections[1].anchor);
+  assert.match(design.sections[1].bodyHtml,/data-block="checklist"/);
+  assert.doesNotMatch(design.sections[1].bodyHtml,/<img/);
+});
+
+test("member answers follow their selected section and save by key, even when display order changes",t=>{
+  const {reply,start,q,events,doc}=page(t,"skandi-embeds/document-filler/skandi-document-filler");
+  start();
+  const properties={form_end:{label:"Comment",type:"string",customerEditable:true},
+    form_start:{label:"Name",type:"string",customerEditable:true}};
+  const grid={form_end:{width:6,group:"Notes"},form_start:{width:6,group:"Traveler",afterSection:"ref-trip"}};
+  reply("DOCUMENT_FILLER_LOAD",{instance:{id:"x",version:1,updated_at:"now",status:"DRAFT"},
+    definition:{name:"Example",field_schema:{properties},layout:{kind:"FORM",style:"form",booking:true,grid},
+      instructions:[{title:"Travel",anchor:"ref-trip",bodyHtml:'<blockquote data-block="important" onclick="bad()">Read this</blockquote>'},
+        {title:"Other",bodyHtml:'<p data-block="important">Note</p>'}]},editable:true});
+  assert.equal(q(".sf-rich-content blockquote").dataset.block,"important");
+  assert.equal(q(".sf-rich-content p").hasAttribute("data-block"),false);
+  assert.equal(q(".sf-rich-content [onclick]"),null);
+  const cells=[...doc.querySelectorAll(".sf-cell")];
+  assert.deepEqual(cells.map(c=>c.dataset.fieldKey),["form_start","form_end"]);
+  cells[0].querySelector("input").value="Test traveler";
+  cells[1].querySelector("input").value="Confirmed";
+  q("#saveAnswers").click();
+  assert.deepEqual({...events.at(-1).payload.fields},{form_start:"Test traveler",form_end:"Confirmed"});
+});
+
+test("a standalone block leaves subsequent section numbers intact and can be inserted at a paragraph caret",async t=>{
+  const {q,doc,click,w,input,events}=await workspace(t,{designProfiles});
+  q('[data-key="manual"]').click();input("[data-prop=title]","Handout");
+  click("blocks");q("[data-kind=caption]").click();input(".dc-block-dialog [name=first]","Arrival");
+  q(".dc-block-dialog [type=submit]").click();
+  q(".dc-block-dialog").remove();
+  q('[data-dc=insert][data-key=sections]').click();
+  assert.equal(q('[data-live=title][data-pos="3"]').dataset.prefix,"3. ");
+  const editor=q('.dc-panel [data-index="3"] [data-dc-rich]');
+  editor.innerHTML="<p>BeforeAfter</p>";
+  const range=doc.createRange();
+  range.setStart(editor.firstChild.firstChild,6);range.collapse(true);
+  w.getSelection().removeAllRanges();w.getSelection().addRange(range);
+  doc.dispatchEvent(new w.Event("selectionchange"));
+  q('.dc-panel [data-index="3"] [data-rich-action=blocks]').click();
+  q("[data-kind=facts]").click();input(".dc-block-dialog [name=first]","Date\nCity");
+  input(".dc-block-dialog [name=second]","Today");
+  assert.equal(q(".dc-block-dialog [type=submit]").disabled,true);
+  input(".dc-block-dialog [name=second]","Today\nStockholm");
+  q(".dc-block-dialog [type=submit]").click();
+  click("save");
+  const sections=events.at(-1).payload.input.design.sections;
+  assert.equal(sections[2].standalone,true);
+  assert.match(sections[3].bodyHtml,/<p>Before<\/p><table data-block="facts">.*<th>City<\/th><td>Stockholm<\/td>.*<\/table><p>After<\/p>/);
+});

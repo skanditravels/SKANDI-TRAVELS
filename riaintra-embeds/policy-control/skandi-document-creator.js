@@ -41,6 +41,8 @@ const errors={
   DOCUMENT_RICH_IMAGE_REIMPORT:"An external image must be imported as a local image for the PDF.",
   DOCUMENT_RICH_TABLE_COMPLEX:"Simplify the table to 12 columns or fewer and remove merged rows or embedded objects.",
   CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
+  CREATOR_LAYOUT_VERSION:"Update the Wix Document Creator runtime and reload before saving or releasing advanced blocks.",
+  CREATOR_FIELD_POSITION:"Place each answer after a section that always appears, or use the default position.",
   CREATOR_LETTERHEAD:"Select an approved brand and footer layout.",
   DOCUMENT_BRAND_ASSET_UNAVAILABLE:"The approved brand logo could not be loaded. Retry after checking Media Control.",
   DOCUMENT_BRAND_ASSET_INVALID:"The approved brand asset is not suitable for secure PDF rendering. Check the asset in Media Control.",
@@ -97,12 +99,19 @@ const errors={
   TIMEOUT:"No confirmation arrived. Check the saved record and destination before retrying."
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
+let profiles=null;
 let releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
 function request(action,input={}){
   if(pending)return Promise.reject(Error("CREATOR_BUSY"));
+  if(!profiles&&["SAVE","DRAFT_PDF","STAGE","PUBLISH"].includes(action)){
+    const model=input.design||d;
+    if(model&&(model.profile||model.fields?.some(f=>f.afterSection)||
+      [model,...Object.values(model.translations||{})].some(v=>v.sections?.some(s=>s.standalone||s.bodyHtml?.includes("data-block=")))))
+      return Promise.reject(Error("CREATOR_LAYOUT_VERSION"));
+  }
   return new Promise((resolve,reject)=>{
     const requestId=++seq;
     const timer=setTimeout(()=>{pending=null;reject(Error("TIMEOUT"));},action==="LIST"?9000:75000);
@@ -148,8 +157,11 @@ const brandChoices={travels:"SKANDI Travels",group:"SKANDI Group",altea:"ALTEA",
 let layoutTools=false,manualLetterhead=false,richSections=false,actualPreview=false;
 function sectionNumbers(sections){
   const n=[];
-  return sections.map(s=>{
+  return sections.map((s,i)=>{
     const depth=Math.min(11,Math.max(0,Number(s.depth)||0),n.length);
+    // Free-standing inserts do not consume the next clause number. Keep
+    // existing paragraph numbering and any parent with nested subsections.
+    if(s.standalone&&s.format==="paragraph"&&!(sections[i+1]?.depth>depth))return {...s,depth,number:""};
     n[depth]=(n[depth]||0)+1;n.length=depth+1;
     return {...s,depth,number:n.join(".")};
   });
@@ -364,11 +376,21 @@ const languages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
 let editions=false,viewLanguage="",translationCenter=false;
 const defaultLanguage=()=>d.language||"en";
 const variant=()=>d.translations?.[viewLanguage];
+function profilePicker(){
+  const cards=Object.entries(profiles).filter(([,p])=>p.style!=="form"||hasFields(d)).map(([key,p])=>
+    `<button type="button" data-dc="profile" data-key="${esc(key)}" aria-pressed="${d.profile===key}">
+      <span class="dc-profile-sample" data-style="${esc(key)}" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><strong>${esc(p.name)}</strong><small>${esc(p.description)} · ${esc(p.fontSize)} pt</small></span></button>`).join("");
+  openPicker("Choose a design",`<p>Set the layout, type size, table of contents and footer for all languages. Your text, issuer, logo and access stay the same.</p><div class="dc-profiles">${cards}</div>`);
+}
 function designPanel(){
   const h=d.issuerDetails||{};
   return `<h2>Page design</h2>${rows.some(r=>r.id!==row?.id)?button("reuse","Reuse a saved design"):""}<p>The navy band, page number and issuer footer appear on every PDF page.</p>
+    ${profiles?`<div class="dc-profile-choice">${button("profiles",d.profile?"Change design":"Choose a design")}${profiles[d.profile]?`<span>Based on ${esc(profiles[d.profile].name)}</span>`:""}</div>`:""}
+    ${d.fields.some(f=>f.afterSection)&&!window.SkandiForm.applies(d)?'<p class="dc-hint">Switch to a grouped form to use the saved answer positions.</p>':""}
     ${control("Layout","style",d.style||(window.SkandiForm.applies(d)?"form":"sections"),
       {sections:"Numbered sections",form:"Form with grouped answer boxes",letter:"Letter with plain headings",...(d.booking||["CONFIRMATION","INVOICE"].includes(d.kind)?{}:{record:"Confidential record"})})}
+    ${profiles&&!letterheaded(d)?control("Footer","footerStyle",d.footerStyle||"standard",{standard:"Standard",minimal:"Minimal",group:"Group identification"}):""}
     ${layoutTools?`<label><span>Body font size</span><select data-prop="fontSize">${window.SkandiRich.fontSizes(h.fontSize)}</select></label>`:""}
     <div class="dc-pair">${letterheaded(d)?"":control("Brand / logo","brand",d.brand||"travels",brandChoices)}
     ${control("Issuer location and paper","region",h.region||"INT",{INT:"General · A4",US:"United States · Letter",SE:"Sweden · A4"})}</div>
@@ -443,13 +465,13 @@ function languagesPanel(){
 }
 function syncVariants(){
   for(const t of Object.values(d.translations||{})){
-    t.sections=d.sections.map((s,i)=>({...t.sections[i],anchor:s.anchor,format:s.format,depth:s.depth}));
+    t.sections=d.sections.map((s,i)=>({...t.sections[i],anchor:s.anchor,format:s.format,standalone:s.standalone,depth:s.depth}));
     t.fields=Object.fromEntries(d.fields.map(f=>[f.key,t.fields[f.key]||{}]));
   }
 }
 function previewDesign(){
   const t=variant();
-  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections.map((s,i)=>({...s,anchor:d.sections[i]?.anchor})),...t.header,
+  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections.map((s,i)=>({...s,anchor:d.sections[i]?.anchor,standalone:d.sections[i]?.standalone})),...t.header,
     fields:d.fields.map(f=>({...f,...t.fields[f.key],label:t.fields[f.key]?.label||"",group:t.fields[f.key]?.group||""}))}:d;
 }
 
@@ -503,11 +525,24 @@ function chapters(){
     <p>${d.booking?"Any included section is visible to booking members. Keep private notes in staff fields.":"Write the text that will appear on the document."} Import a PDF, Word file, HTML, Markdown or plain text to append sections for review.</p>
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
-    ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>Section ${esc(s.number)}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
+    ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>${s.number?"Section "+esc(s.number):"Content block"}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
       ${condition(s)}
       ${editions?control("Block style","format",s.format||"numbered",{numbered:"Numbered section",heading:"Plain heading",paragraph:"Paragraph",break:"Start on a new page"}):""}
       ${s.format==="paragraph"?"":control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
+}
+function placement(f){
+  if(!profiles||!window.SkandiForm.applies(d))return "";
+  const choices={"":d.kind==="AGREEMENT"?"Default · before terms":"Default · after sections",start:"Before all sections"};
+  let current=f.afterSection||"";
+  d.sections.forEach((s,i)=>{
+    if(s.when)return;
+    const key="section-"+i;
+    choices[key]="After "+(i+1)+" · "+blockName("sections",s,i).slice(0,58);
+    if(s.anchor&&s.anchor===f.afterSection)current=key;
+  });
+  choices.end="After all sections";
+  return `<label><span>Answer position</span><select data-placement>${options(choices,current)}</select></label>`;
 }
 function fields(){
   const types={string:"Text",date:"Date",number:"Number",integer:"Whole number",boolean:"Yes / No",choice:"Dropdown"};
@@ -517,7 +552,7 @@ function fields(){
   return `<h2>Form layout</h2><p>Use the same section label on consecutive fields to group them. Each row has 12 columns. ${d.kind==="BLANK"?"Print or download blank copies for completion.":"Only booking fields and booking member answers appear on customer copies."}</p>
     ${d.booking&&!d.signature&&bindings?button("binding","Insert data field"):""}
     ${d.fields.map((f,i)=>`<article data-index="${i}"><div class="dc-between"><h3>Field ${i+1}</h3>${tools(i,d.fields.length)}</div>
-    ${control("Field label","label",f.label,null,"text",'maxlength="120"')+control("Section label","group",f.group,null,"text",'maxlength="100"')}
+    ${placement(f)}${control("Field label","label",f.label,null,"text",'maxlength="120"')+control("Section label","group",f.group,null,"text",'maxlength="100"')}
     <div class="dc-pair">${control("Filled by","origin",f.source||f.audience,origins)}
     ${control("Width","width",f.width,{2:"2 / 12",3:"Quarter",4:"Third",6:"Half",8:"Two thirds",9:"Three quarters",12:"Full row"})}</div>
     ${!f.source?`<div class="dc-pair">${control("Answer type","type",f.type,types)}
@@ -825,7 +860,7 @@ function outline(){
   const fields=hasFields(d)?outlineGroup("fields","Fields"):"";
   return `<aside class="dc-outline"><h2>Outline</h2>
     ${d.kind==="AGREEMENT"?fields+sections:sections+fields}
-    <div class="dc-insert">${button("paragraph","Add paragraph")}
+    <div class="dc-insert">${profiles?button("blocks","Add block"):""}${button("paragraph","Add paragraph")}
       ${d.booking&&!d.signature&&bindings?button("binding","Insert data field"):""}
       ${rows.some(r=>r.id!==row?.id)?button("reuse","From another document"):""}
     </div>
@@ -873,6 +908,8 @@ function inspector(){
       bind(content,"sections",i,"body",item.body);
     });
     page.querySelectorAll(".sf-cell .sf-label,.dc-boxes>div>b").forEach((node,i)=>{
+      const fieldKey=node.closest(".sf-cell")?.dataset.fieldKey;
+      if(fieldKey)i=d.fields.findIndex(f=>f.key===fieldKey);
       const f=d.fields[i];if(!f)return;
       if(f.required)node.dataset.required="true";
       bind(node,"fields",i,"label",f.label);
@@ -1018,8 +1055,8 @@ function copyableLayout(){
   if(!editions||!reuse)return null;
   const style=reuse.style||(window.SkandiForm.applies(reuse)?"form":"sections");
   if(style==="record"&&d.booking)return null;
-  const layout={style,brand:reuse.brand||"travels",issuerDetails:structuredClone(reuse.issuerDetails||{})};
-  if(letterheaded(d)){
+  const layout={style,profile:profiles?reuse.profile:undefined,brand:reuse.brand||"travels",issuerDetails:structuredClone(reuse.issuerDetails||{})};
+  if(letterheaded(d)||profiles){
     layout.footerStyle=reuse.footerStyle||"standard";
     layout.footerText=reuse.footerText||"";
     layout.contact=reuse.contact||"";
@@ -1049,6 +1086,7 @@ function copyBlock(source,type,i){
   if(d[type].length>=(type==="sections"?150:60))return notice("The document has reached its block limit.",true);
   if(type==="fields"){
     item.key=field("").key;
+    if(source!==d&&item.afterSection?.startsWith("ref-"))delete item.afterSection;
     if(d.fields.some(f=>f.label===item.label))item.label=(item.label+" copy").slice(0,120);
   }else {item.depth=0;delete item.reviewId;delete item.anchor;}
   // Language copies follow the source block, never its position in the target.
@@ -1173,6 +1211,7 @@ async function load(){
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
     layoutTools=!!(result.layoutTools&&window.SkandiRich);
+    profiles=layoutTools&&editions&&result.richSections&&result.designProfiles&&window.SkandiRich.openBlocks?result.designProfiles:null;
     translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
     sourceNames=bindings?result.bookingSources:baseSources;
@@ -1181,7 +1220,7 @@ async function load(){
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
   }catch(err){
-    state="offline";caps={};rows=[];categories=[];
+    state="offline";profiles=null;caps={};rows=[];categories=[];
     listWarning=err.message==="TIMEOUT"?"The Wix controller did not answer the Document Creator request.":errors[err.message]||"The authoring service did not confirm access.";
   }
   if(!root.hidden)draw();
@@ -1219,10 +1258,24 @@ root.addEventListener("input",e=>{
     return;
   }
   if(el.dataset.live){liveInput(el);return;}
+  if(el.hasAttribute("data-placement")&&profiles&&editable()&&!waiting){
+    const field=d.fields[Number(el.closest("[data-index]").dataset.index)];
+    if(!el.value)delete field.afterSection;
+    else if(["start","end"].includes(el.value))field.afterSection=el.value;
+    else{
+      const section=d.sections[Number(el.value.slice("section-".length))];
+      if(!section||section.when)return;
+      field.afterSection=(section.anchor??="ref-"+crypto.randomUUID());
+    }
+    syncVariants();draw();scrollToBlock("fields");return;
+  }
   if(el.dataset.when&&editable()&&!waiting){
     const item=d.sections[Number(el.closest("[data-index]").dataset.index)];
     const k=el.dataset.when;
     if(k==="source"){
+      if(el.value&&item.anchor&&d.fields.some(f=>f.afterSection===item.anchor)){
+        el.value="";return notice("Move the attached fields to a different position before making this section conditional.",true);
+      }
       if(el.value)item.when={source:el.value,op:"present",value:""};
       else delete item.when;
     }else if(k==="op")Object.assign(item.when,{op:el.value,value:""});
@@ -1252,7 +1305,7 @@ root.addEventListener("input",e=>{
   }
   const key=el.dataset.prop;if(!d||!key||waiting)return;
   const parent=el.closest("[data-index]");
-  const record=step==="design"&&!["style","brand"].includes(key)?(d.issuerDetails??={}):parent?d[step][Number(parent.dataset.index)]:d;
+  const record=step==="design"&&!["style","brand","footerStyle"].includes(key)?(d.issuerDetails??={}):parent?d[step][Number(parent.dataset.index)]:d;
   let value=el.type==="checkbox"?el.checked:el.value;
   if(key==="options")value=value.split("\n");
   if(["markets","audiences","services"].includes(key))value=value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);
@@ -1260,6 +1313,7 @@ root.addEventListener("input",e=>{
   if(key==="signature"&&value&&(d.fields.some(f=>f.source)||d.sections.some(s=>s.when))){
     el.checked=false;notice("Remove booking values and conditional sections before requesting a member signature. Only answers entered by the member can be signed.",true);return;
   }
+  if(key==="footerStyle")d.brand||="travels";
   if(key==="fontSize"){
     if(value)record.fontSize=Number(value);
     else delete record.fontSize;
@@ -1276,7 +1330,7 @@ root.addEventListener("input",e=>{
   }else {record[key]=value;if(key==="type"&&value!=="string")record.box="standard";}
   update();
   if(key==="language")viewLanguage="";
-  if(key==="format")syncVariants();
+  if(key==="format"){if(value!=="paragraph")delete record.standalone;syncVariants();}
   if(["type","origin","booking","signature","style","language","region","format"].includes(key))draw();
 });
 root.addEventListener("change",e=>{
@@ -1311,6 +1365,20 @@ root.addEventListener("click",e=>{
     });
   }
   if(action==="workflow"&&row&&releaseWorkflow&&!dirty)return reviewAction(key);
+  if(action==="profiles"&&profiles&&editable())return profilePicker();
+  if(action==="profile"&&profiles&&Object.hasOwn(profiles,key)&&editable()){
+    const p=profiles[key];
+    $("dcPicker").close();
+    if(d.style==="record"&&!window.confirm("This changes the confidential record layout. Apply this design?"))return;
+    d.profile=key;d.style=p.style;d.brand||="travels";d.footerStyle=p.footerStyle;
+    d.issuerDetails={...d.issuerDetails,fontSize:p.fontSize};
+    if(hierarchy(d))d.toc=!!p.toc;
+    draw();return;
+  }
+  if(action==="blocks"&&profiles&&editable())return window.SkandiRich.openBlocks(html=>{
+    const el=document.createElement("div");el.innerHTML=html;
+    insertBlock("sections",{title:"",body:el.textContent,bodyHtml:html,format:"paragraph",standalone:true,depth:0});
+  });
   if(action==="translations")return openTranslations();
   if(action==="undo"||action==="redo")return travelHistory(action==="undo");
   if(action==="toggle-editor")return setPanels(hideOutline,!hideEditor);
@@ -1419,6 +1487,8 @@ root.addEventListener("click",e=>{
   if(["add","up","down","remove","indent","outdent","child"].includes(action)){
     const data=d[step],previous=data.slice(),i=Number(btn.closest("[data-index]")?.dataset.index);
     if(action==="add")position[step]=data.length;
+    if(action==="remove"&&step==="sections"&&data[i].anchor&&d.fields.some(f=>f.afterSection===data[i].anchor))
+      return notice("Move the attached fields to another position before deleting this section.",true);
     if(action==="remove")position[step]=Math.max(0,i-1);
     if(action==="down"||action==="up")position[step]=i+(action==="up"?-1:1);
     if(step==="sections"&&hierarchy(d)&&action!=="add"){
@@ -1542,7 +1612,7 @@ function referenceContext(){
   if(!context)return null;
   return {...context,list:()=>request("REFERENCES",{staff:context.staff})};
 }
-window.SKANDICreator={show,referenceContext,supportsLayout:()=>layoutTools,refreshLibrary(){
+window.SKANDICreator={show,referenceContext,supportsLayout:()=>layoutTools,supportsBlocks:()=>!!profiles,refreshLibrary(){
   if(!d&&$("dcRows")){
     $("dcRows").innerHTML=listRows();
     const count=catalog().filter(r=>r.issue).length;

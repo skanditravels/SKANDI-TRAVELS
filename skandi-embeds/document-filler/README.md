@@ -1,5 +1,9 @@
 # Document Filler
 
+## INFO / LOG · 2026-12-24 · DC-03 form layout
+
+The shared sheet renders approved content blocks and places answers by field key and section anchor. Only the positions of member-visible fields cross the member boundary. A printed checklist or signature line has no editable value. Save, submit, signing and download permissions remain with the existing member controller and backend.
+
 ## INFO / LOG · 2026-12-16 · Document Creator language editions
 
 The authorized member projection uses the assigned language, document layout and translated labels. Staff-only answer fields remain excluded. See [release notes](../../docs/releases/document-creator.md).
