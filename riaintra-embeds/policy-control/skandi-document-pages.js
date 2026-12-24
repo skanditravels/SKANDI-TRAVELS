@@ -2,7 +2,7 @@
 // images and undo intact. Browsers without wrapped columns page horizontally.
 (()=>{
 "use strict";
-let dispose=()=>{},full=false;
+let dispose=()=>{},zoomLevel=0;
 function clear(){dispose();dispose=()=>{};}
 function mount(host,layout){
   clear();
@@ -40,24 +40,26 @@ function mount(host,layout){
   sheet.replaceChildren(papers,flow);
   const bar=document.createElement("div");
   bar.className="dc-page-bar";
-  bar.innerHTML='<span>'+(letter?"Letter":"A4")+'</span><button type="button" aria-label="Previous sheet">‹</button><output aria-label="Page number"></output><button type="button" aria-label="Next sheet">›</button><button type="button" aria-label="Change page zoom">100%</button>';
+  bar.innerHTML='<span>'+(letter?"Letter":"A4")+'</span><button type="button" aria-label="Previous sheet">‹</button><output aria-label="Page number"></output><button type="button" aria-label="Next sheet">›</button><select aria-label="Go to page" class="dc-go"></select><select aria-label="Page zoom" class="dc-zoom"><option value="0">Fit</option><option value="0.5">50%</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select>';
   host.replaceChildren(bar,viewport);viewport.append(sleeve);sleeve.append(sheet);
-  const [prev,next,zoom]=bar.querySelectorAll("button"),counter=bar.querySelector("output");
+  const [prev,next]=bar.querySelectorAll("button"),counter=bar.querySelector("output");
+  const [jump,zoom]=bar.querySelectorAll("select");
   const preview=host.closest(".dc-preview");
   let count=0,current=0,scale=1,frame=0;
-  zoom.textContent=full?"Fit":"100%";
+  zoom.value=String(zoomLevel);
   function position(){
     const top=Math.max(0,Math.max(0,preview.getBoundingClientRect().top)+bar.offsetHeight-viewport.getBoundingClientRect().top);
     const page=Math.round((wrapped?top:viewport.scrollLeft)/scale/step);
     current=Math.min(count-1,Math.max(0,page));
     const label=(current+1)+" / "+count;
     if(counter.textContent!==label)counter.textContent=label;
+    if(jump.selectedIndex!==current)jump.selectedIndex=current;
     prev.disabled=current===0;next.disabled=current>=count-1;
   }
   function measure(){
     frame=0;
     if(!host.isConnected||!viewport.clientWidth)return;
-    scale=full?1:Math.min(1,viewport.clientWidth/width);
+    scale=zoomLevel||Math.min(1,viewport.clientWidth/width);
     sheet.style.transform="scale("+scale+")";
     const extent=wrapped?flow.offsetHeight:flow.scrollWidth;
     const n=Math.max(1,Math.ceil((extent+(wrapped?206:168)-1)/step));
@@ -65,6 +67,8 @@ function mount(host,layout){
     sleeve.style.height=Math.ceil((height+(wrapped?(n-1)*step:0))*scale)+"px";
     if(n!==count){
       count=n;
+      jump.hidden=count===1;
+      jump.replaceChildren(...Array.from({length:count},(_,i)=>new Option("Page "+(i+1),String(i))));
       while(papers.childElementCount>count)papers.lastElementChild.remove();
       for(let i=papers.childElementCount;i<count;i++){
         const paper=document.createElement("div");
@@ -87,11 +91,12 @@ function mount(host,layout){
   function schedule(){if(!frame)frame=requestAnimationFrame(measure);}
   function go(i){
     if(!wrapped)viewport.scrollLeft=i*step*scale;
-    else papers.children[i]?.scrollIntoView({block:"start",inline:"nearest"});
+    else papers.children[i]?.scrollIntoView({block:"start",inline:"nearest",behavior:"instant"});
     position();
   }
   prev.onclick=()=>go(current-1);next.onclick=()=>go(current+1);
-  zoom.onclick=()=>{const i=current;full=!full;zoom.textContent=full?"Fit":"100%";measure();go(i);};
+  jump.onchange=()=>go(Number(jump.value));
+  zoom.onchange=()=>{const i=current;zoomLevel=Number(zoom.value);measure();go(i);};
   const sizes=new ResizeObserver(schedule),edits=new MutationObserver(schedule);
   sizes.observe(viewport);sizes.observe(flow);
   edits.observe(flow,{subtree:true,childList:true,characterData:true,attributes:true});

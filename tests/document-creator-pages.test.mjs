@@ -97,7 +97,7 @@ test("a staff sheet edits only staff answers and preserves the selected document
   assert.deepEqual({...events.at(-1).payload.fields},{form_notes:"Follow up"});
 });
 
-async function workspace(t){
+async function workspace(t,extra={}){
   const p=page(t,"riaintra-embeds/policy-control/skandi-policy-control");
   const {w,reply,events,start,q}=p;
   w.confirm=()=>true;
@@ -120,7 +120,7 @@ async function workspace(t){
   await complete({rows:[{id:"one",kind:"MANUAL",status:"DRAFT",title:"Service manual",owner:"Crew",code:"TRAIN-2"}],
     categories:["Operations"],caps:{manual:true,template:true},editions:true,translationCenter:true,releaseWorkflow:true,manualLetterhead:true,formHeadings:true,
     layoutTools:true,actualPreview:true,richSections:true,bookingSources:{reference:"Booking reference",currency:"Currency",total:"Booking total",
-      date:"Booking created",status:"Booking status",hotel:"Hotel name"}});
+      date:"Booking created",status:"Booking status",hotel:"Hotel name"},...extra});
   const click=action=>q('[data-dc="'+action+'"]').click();
   const input=(sel,text)=>{
     const el=q(sel);el.focus();
@@ -227,6 +227,85 @@ test("reuse copies page design without taking ownership, workflow, content or id
   assert.equal(d.brand,"group");assert.equal(d.style,"letter");assert.equal(d.issuerDetails.issuer,"Example");
   assert.equal(d.approval,true);
   assert.doesNotMatch(JSON.stringify(d),/Private|TRAIN-2|Unrelated/);
+});
+
+test("library searches permitted language editions, filters destinations and opens actionable review",async t=>{
+  const sample={id:"x",kind:"MANUAL",title:"Ground operations",code:"OPS77",owner:"Crew",status:"DRAFT",
+    updatedAt:"2026-12-01",language:"en",translationStatus:{sv:"review",no:"held"}};
+  const {q,input,click,events,complete,doc}=await workspace(t,{rows:[sample]});
+  assert.equal(q("#dcStart").open,false);
+  click("templates");assert.equal(q("#dcStart").open,true);
+  input("#dcFindTemplate","minor");
+  assert.equal(doc.querySelectorAll(".dc-card:not([hidden])").length,1);
+  click("close-templates");
+  input("#dcDestination","DocuNet");input("#dcLanguage","sv");
+  assert.equal(doc.querySelectorAll(".dc-record").length,1);
+  assert.match(q(".dc-language-list").textContent,/EN SV\* NO \(held\)/);
+  input("#dcLanguage","fi");assert.equal(q(".dc-record"),null);
+  click("reset-filters");assert.equal(doc.querySelectorAll(".dc-record").length,2);
+  q('.dc-record[data-id="x"]').click();
+  assert.equal(events.at(-1).payload.action,"OPEN");
+  await complete({row:{...sample,design:{...sample,fields:[],sections:[],brand:"travels",translations:{}}}});
+  assert.equal(q('.dc-edit nav [aria-pressed=true]').dataset.step,"languages");
+});
+
+test("focus hides both side panels without losing draft or selection, and Review reopens the editor",async t=>{
+  const {q,click,input,w}=await workspace(t);
+  click("templates");q('[data-key="manual"]').click();
+  input('[data-prop=title]',"Keep this title");
+  const page=q("#dcPage");
+  click("toggle-outline");assert.ok(q(".dc-studio.dc-no-outline"));
+  click("toggle-editor");assert.ok(q(".dc-studio.dc-no-editor"));
+  assert.equal(q("#dcPage"),page);
+  q("#creator").dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+  assert.equal(q(".dc-no-editor,.dc-no-outline"),null);
+  click("focus");click("go-review");
+  assert.equal(q(".dc-no-editor"),null);
+  assert.equal(q('#dcName').textContent,"Keep this title");
+  assert.equal(q('.dc-edit nav [aria-pressed=true]').dataset.step,"review");
+});
+
+test("verification only checks the saved version and exposes a reader link only to the matched audience",async t=>{
+  const {q,click,complete,events}=await workspace(t,{releaseChecks:true});
+  q('.dc-record[data-id="one"]').click();
+  const design={kind:"MANUAL",language:"en",brand:"travels",title:"Guide",revision:"1.0",
+    fields:[],sections:[{title:"Safety",body:"Checklist"}],code:"OPS01A",owner:"Crew",
+    category:"Operations",services:["ALL"],audiences:["OPS"],markets:["ALL"]};
+  const row={id:"one",kind:design.kind,status:"PUBLISHED",design,updatedAt:"saved",title:design.title,
+    receipt:{destination:"DocuNet",version:"1.0"},flow:{events:[]}};
+  await complete({row});
+  click("check-release");
+  const command=events.at(-1).payload;
+  assert.equal(command.action,"CHECK_RELEASE");
+  assert.deepEqual(Object.keys(command.input).sort(),["id","updatedAt"]);
+  const report={state:"PUBLISHED",destination:"DocuNet",version:"1.0",checkedAt:"2026-12-24",languages:["en"],
+    pages:7,audienceMatch:false,href:"https://example.test/docunet",services:["ALL"],markets:["ALL"],audiences:["OPS"]};
+  await complete({report});
+  assert.match(q("#dcCheckResult").textContent,/Outside this audience/);
+  assert.equal(q("#dcCheckResult a"),null);
+  click("check-release");await complete({report:{...report,audienceMatch:true}});
+  assert.equal(q("#dcCheckResult a").href,report.href);
+  click("check-release");await complete({ok:false,error:"CREATOR_NOT_AVAILABLE"});
+  assert.equal(q("#dcCheckResult a"),null);
+  assert.match(q("#dcCheckResult").textContent,/does not match/);
+});
+
+test("an interrupted attempt exposes status refresh and an explicit recovery action",async t=>{
+  const {q,click,complete,events}=await workspace(t,{releaseChecks:true});
+  q('.dc-record[data-id="one"]').click();
+  const row={id:"one",status:"PROCESSING",updatedAt:"lock",recovery:"STAGE",design:{
+    kind:"MANUAL",language:"en",brand:"travels",title:"Guide",revision:"1.0",code:"OPS42",
+    category:"Operations",owner:"Crew",services:["ALL"],markets:["ALL"],audiences:["OPS"],fields:[],
+    sections:[{title:"Safety",body:"Check instructions."}]},kind:"MANUAL",title:"Guide",flow:{events:[]}};
+  await complete({row});
+  assert.equal(q("[data-dc=publish]"),null);
+  click("reload-release");assert.equal(events.at(-1).payload.action,"OPEN");
+  await complete({row});
+  click("recover");
+  assert.equal(events.at(-1).payload.action,"RECOVER");
+  assert.equal(events.at(-1).payload.input.confirmed,true);
+  await complete({row:{...row,updatedAt:"done",status:"STAGED",staged:true}});
+  assert.ok(q("[data-dc=publish]"));
 });
 
 test("a failed DocuNet check explains the failure and reloads the saved draft before an explicit retry",async t=>{

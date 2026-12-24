@@ -72,7 +72,8 @@ function fixture(references={}) {
       net.revision={revisionId:randomUUID(),current:true,revision:"1.0",status:"DRAFT"};
       return {ok:true,status:"DRAFT",documentId:"doc",revisionId:net.revision.revisionId};
     },
-    getDocuNetRevisionHistoryCore:async()=>({updatedAt:instant,revisions:[net.revision]}),
+    resumeCreatorUploadCore:async()=>null,
+    getDocuNetRevisionHistoryCore:async()=>({available:net.revision?.status==="PUBLISHED",updatedAt:instant,revisions:[net.revision]}),
     publishScheduledDocuNetCore:async (input,author)=>{
       assert.equal(author.profile.skId,"TE1234");
       assert.equal(input.revisionId,net.revision.revisionId);
@@ -90,7 +91,7 @@ function fixture(references={}) {
   Object.assign(services,core("documentRich","checkSectionReferences,normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["documentTranslations","reviewEditions,requireReviewedEditions"],
-    ["documentWorkflow","releaseDate,reviewNote,recordEvent,publicFlow,assignedTo,checkDecision,checkedProfile,reviewTransition,requireRelease,scheduleRelease"],
+    ["documentWorkflow","releaseFingerprint,releaseDate,reviewNote,recordEvent,publicFlow,assignedTo,checkDecision,checkedProfile,reviewTransition,requireRelease,scheduleRelease"],
     ["policyControl","policyCreatorSessionCore,policyCreatorAccessCore"],
     ["documentEditions","templateAvailable,letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
@@ -205,15 +206,16 @@ test("custom templates start staff-only, reject protected codes, invalid fields 
   assert.equal(def.allow_self_start,false);
   assert.equal(def.template_version,"1.0");
 });
-test("Creator stages a private storage object, publishes its exact revision and admits only assigned staff",async()=>{
+async function connectedCreator(){
   const f=fixture(),{db,session}=f;
+  const failures={uploads:0};
   Object.assign(db,{docunet_categories:[{id:"ops",title:"Operations",active:true}],docunet_documents:[],
     docunet_revisions:[],docunet_receipts:[],docunet_audit_events:[],docunet_upload_sessions:[],
     legal_policies:[],legal_policy_revisions:[],document_attachments:[]});
   const pdf=await pdfFixture(7), original=pdf.bytes;
-  let info,missingType=true;
+  let info;
   const docunet=core("docuNet",[
-    "createDocuNetUploadCore","finalizeDocuNetUploadCore","getDocuNetRevisionHistoryCore",
+    "createDocuNetUploadCore","finalizeDocuNetUploadCore","getDocuNetRevisionHistoryCore","resumeCreatorUploadCore","checkCreatorDocuNetCore",
     "setDocuNetDocumentStatusCore","getDocuNetViewerBootstrapCore","getDocuNetDocumentAccessCore"
   ],{...f,storageCreateSignedUploadUrl:async()=>({signedUrl:"https://example.test/upload"}),
     storageGetObjectInfo:async({bucket,path})=>{
@@ -225,18 +227,44 @@ test("Creator stages a private storage object, publishes its exact revision and 
     inspectDocuNetPdf:pdf.verify
   });
   const {documentCreatorCore}=core("documentCreator","documentCreatorCore",{...f,...docunet,
+    EMAIL_PLATFORM:{siteUrl:"https://example.test"},SITE_MAP:{docunet:"/staff/reader"},
+    getDocuNetRevisionHistoryCore:async input=>{
+      if(failures.history)throw Error("history interrupted");
+      return docunet.getDocuNetRevisionHistoryCore(input);
+    },
+    setDocuNetDocumentStatusCore:async input=>{
+      const response=await docunet.setDocuNetDocumentStatusCore(input);
+      if(failures.status)throw Error("lost release confirmation");
+      return response;
+    },
+    restRequest:async input=>{
+      if(failures.receipt&&input.table==="document_templates"&&input.body?.status===failures.receipt)
+        throw Error("cannot save receipt");
+      return f.restRequest(input);
+    },
     renderDocumentPdf:async()=>({fileName:"test.pdf",size:original.length,base64:original.toString("base64")}),
     storageUploadBase64Object:async args=>{
+      failures.uploads++;
       assert.equal(args.upsert,false);
       pdf.bytes=Buffer.from(args.dataBase64,"base64");
       const result={ok:true,path:args.path,sizeBytes:pdf.bytes.length};
       info={id:randomUUID(),bucket_id:args.bucket,name:args.path,size:result.sizeBytes,
-        content_type:missingType?null:args.mimeType,etag:"file-version",metadata:null};
+        content_type:failures.missingType?null:args.mimeType,etag:"file-version",metadata:null};
       return result;
     }
   });
-  const send=async(action,row)=>(await documentCreatorCore({action,input:{
-    id:row.id,updatedAt:row.updatedAt,confirmed:true}})).row;
+  const send=async(action,row,extra={})=>(await documentCreatorCore({action,input:{
+    id:row.id,updatedAt:row.updatedAt,confirmed:true,...extra}})).row;
+  const check=async row=>(await documentCreatorCore({action:"CHECK_RELEASE",input:{
+    id:row.id,updatedAt:row.updatedAt}})).report;
+  const create=()=>f.save({...design("OPS-202","MANUAL",[]),revision:"1.0",requiresAcknowledgement:true,
+    services:["ALL"],markets:["ALL"],audiences:["OPS"]});
+  return {f,session,pdf,original,docunet,send,check,create,db,failures,getFile:()=>info};
+}
+
+test("Creator stages a private storage object, publishes its exact revision and admits only assigned staff",async()=>{
+  const {f,session,pdf,original,docunet,send,db,failures,getFile}=await connectedCreator();
+  failures.missingType=true;
   const draft=await f.save({...design("OPS-202","MANUAL",[]),revision:"1.0",requiresAcknowledgement:true,
     services:["ALL"],markets:["ALL"],audiences:["OPS"]});
   await assert.rejects(send("STAGE",draft),/STORAGE_EXPECTED_PDF/);
@@ -245,11 +273,11 @@ test("Creator stages a private storage object, publishes its exact revision and 
   assert.equal(restored.releaseFailed,true);
   assert.equal(db.docunet_revisions.length,0);
   assert.equal(pdf.reads.length,0);
-  missingType=false;
+  const info=getFile();info.content_type="application/pdf";
   const staged=await send("STAGE",restored);
   assert.equal(staged.status,"STAGED");
-  assert.equal(db.docunet_upload_sessions[0].completed_at,undefined);
-  assert.ok(db.docunet_upload_sessions[1].completed_at);
+  assert.equal(db.docunet_upload_sessions.length,1);
+  assert.ok(db.docunet_upload_sessions[0].completed_at);
   assert.equal(db.docunet_revisions.length,1);
   assert.equal(db.docunet_revisions[0].storage_path,info.name);
   session.profile.departmentId="OPS";
@@ -268,6 +296,143 @@ test("Creator stages a private storage object, publishes its exact revision and 
   session.profile.departmentId="OTHER";
   assert.deepEqual(await library(),[]);
   await assert.rejects(docunet.getDocuNetDocumentAccessCore(live.receipt),/UNAVAILABLE/);
+});
+
+test("release checks read the saved manual, verify the live revision and respect the current audience",async()=>{
+  const {create,check,send,db,session,failures}=await connectedCreator();
+  const draft=await create();
+  assert.equal((await check(draft)).state,"READY");
+  assert.equal(failures.uploads,0);
+  assert.equal(db.docunet_revisions.length,0);
+  const staged=await send("STAGE",draft);
+  const before=structuredClone(db);
+  const report=await check(staged);
+  assert.equal(report.state,"STAGED");assert.equal(report.pages,7);
+  assert.equal(report.href,undefined);assert.deepEqual(report.audiences,["OPS"]);
+  assert.deepEqual(db,before);
+  await assert.rejects(check(draft),/DOCUMENT_CHANGED_RELOAD/);
+  const live=await send("PUBLISH",staged);
+  const unavailable=await check(live);
+  assert.equal(unavailable.state,"PUBLISHED");
+  assert.equal(unavailable.audienceMatch,false);assert.equal(unavailable.href,undefined);
+  session.profile.departmentId="OPS";
+  const verified=await check(live);
+  assert.equal(verified.href,"https://example.test/staff/reader?documentId="+live.receipt.documentId);
+  assert.doesNotMatch(JSON.stringify(verified),/requestId|storage_path|checksum|signedUrl/);
+  assert.equal(db.docunet_receipts.length,0);
+  db.document_definitions.at(-1).active=false;
+  await assert.rejects(check(live),/DOCUNET_DOCUMENT_CHANGED_REFRESH|CREATOR_NOT_AVAILABLE/);
+  session.apps=[];
+  await assert.rejects(check(live),/CREATOR_ACCESS/);
+});
+
+test("lost DocuNet confirmations resume the original revision without reuploading or republishing",async()=>{
+  const {create,check,send,db,session,failures}=await connectedCreator();
+  const draft=await create();
+  failures.history=true;
+  await assert.rejects(send("STAGE",draft),/history interrupted/);
+  const restored=await send("OPEN",draft);
+  assert.equal(restored.releaseFailed,true);
+  assert.doesNotMatch(JSON.stringify(restored),/requestId|checksum|creator-[0-9a-f]{8}-/);
+  await assert.rejects(check(restored),/CREATOR_RETRY_PENDING/);
+  failures.history=false;
+  session.apps=[];await assert.rejects(send("STAGE",restored),/CREATOR_ACCESS/);
+  session.apps=[{id:"docunet-admin"}];
+  const staged=await send("STAGE",restored,{requestId:"foreign",checksum:"a".repeat(64)});
+  assert.equal(failures.uploads,1);
+  assert.equal(staged.receipt.revisionId,db.docunet_revisions[0].id);
+  assert.equal(db.docunet_revisions.length,1);
+  assert.equal(db.docunet_upload_sessions.length,1);
+  assert.equal(db.docunet_documents[0].publish_status,"DRAFT");
+  failures.status=true;
+  await assert.rejects(send("PUBLISH",staged),/lost release confirmation/);
+  const pending=await send("OPEN",staged);
+  assert.equal((await check(pending)).state,"PUBLISHED");
+  const published=await send("PUBLISH",pending);
+  assert.equal(published.status,"PUBLISHED");
+  assert.equal(db.docunet_audit_events.filter(e=>e.event_type==="DOCUNET_STATUS_CHANGED").length,1);
+  assert.equal(failures.uploads,1);
+});
+
+test("recovery requires a stale lock, a matching owner and the exact reviewed file",async()=>{
+  const {create,send,db,pdf,failures,session}=await connectedCreator();
+  const draft=await create();
+  failures.receipt="STAGED";
+  await assert.rejects(send("STAGE",draft),/cannot save receipt/);
+  const fresh=await send("OPEN",draft);
+  assert.equal(fresh.status,"PROCESSING");assert.equal(fresh.recovery,"STAGE");
+  await assert.rejects(send("RECOVER",fresh),/CREATOR_STILL_PROCESSING/);
+  db.document_templates[0].updated_at=new Date(Date.now()-180000).toISOString();
+  const expired=await send("OPEN",draft);
+  await assert.rejects(send("RECOVER",expired,{confirmed:false}),/CREATOR_REVIEW_STATE/);
+  failures.receipt=null;
+  session.agentId="different-actor";
+  await assert.rejects(send("RECOVER",expired),/OWNER_MISMATCH/);
+  delete session.agentId;
+  const restored=await send("OPEN",draft);
+  pdf.bytes=Buffer.from(pdf.bytes);pdf.bytes[12]^=1;
+  await assert.rejects(send("STAGE",restored),/DOCUNET_STORAGE_CHANGED_REFRESH/);
+  assert.equal(failures.uploads,1);assert.equal(db.docunet_revisions.length,1);
+});
+
+test("a lost final write is recoverable without repeating approval, publication or upload",async()=>{
+  const {create,send,db,failures}=await connectedCreator();
+  const staged=await send("STAGE",await create());
+  failures.receipt="PUBLISHED";
+  await assert.rejects(send("PUBLISH",staged),/cannot save receipt/);
+  failures.receipt=null;
+  db.document_templates[0].updated_at=new Date(Date.now()-180000).toISOString();
+  const stale=await send("OPEN",staged);
+  const live=await send("RECOVER",stale);
+  assert.equal(live.status,"PUBLISHED");
+  assert.equal(live.receipt.revisionId,staged.receipt.revisionId);
+  assert.equal(db.docunet_audit_events.filter(e=>e.event_type==="DOCUNET_STATUS_CHANGED").length,1);
+  await assert.rejects(send("RECOVER",stale),/DOCUMENT_CHANGED_RELOAD/);
+});
+
+test("template checks create no copy, and a lost Document Control receipt reuses the active version",async()=>{
+  const f=fixture();
+  const draft=await f.save(design("OPS01","REPORT",[field("note")]));
+  const before=structuredClone(f.db);
+  assert.equal((await f.run("CHECK_RELEASE",draft)).report.state,"READY");
+  assert.deepEqual(f.db,before);
+  const {documentCreatorCore}=core("documentCreator","documentCreatorCore",{...f,
+    publishCreatorDefinitionCore:async(...args)=>{await f.publishCreatorDefinitionCore(...args);throw Error("lost response");}});
+  await assert.rejects(documentCreatorCore({action:"PUBLISH",input:{id:draft.id,updatedAt:draft.updatedAt,confirmed:true}}),/lost response/);
+  const retry=(await f.run("OPEN",draft)).row;
+  const version=f.db.document_definitions[1].template_version;
+  const published=(await f.run("PUBLISH",retry)).row;
+  assert.equal(published.receipt.version,version);
+  assert.equal((await f.run("CHECK_RELEASE",published)).report.state,"PUBLISHED");
+  assert.equal(f.db.document_instances.length,0);
+  assert.equal(f.db.document_definitions[1].settings.formRevisions.length,1);
+});
+
+test("a retry cannot claim a previous template when the author edited the draft after a lost reply",async()=>{
+  const f=fixture();
+  const draft=await f.save(design("OPS01","REPORT",[field("note")]));
+  const {documentCreatorCore}=core("documentCreator","documentCreatorCore",{...f,
+    publishCreatorDefinitionCore:async(...args)=>{await f.publishCreatorDefinitionCore(...args);throw Error("lost response");}});
+  await assert.rejects(documentCreatorCore({action:"PUBLISH",input:{id:draft.id,updatedAt:draft.updatedAt,confirmed:true}}),/lost response/);
+  const retry=(await f.run("OPEN",draft)).row;
+  const changed=await f.save({...retry.design,title:"Revised wording"},retry);
+  await assert.rejects(f.run("PUBLISH",changed),/DOCUMENT_CHANGED_RELOAD/);
+  const latest=(await f.run("OPEN",changed)).row;
+  await assert.rejects(f.run("PUBLISH",latest),/DOCUMENT_CHANGED_RELOAD/);
+  assert.equal((await f.run("OPEN",latest)).row.status,"DRAFT");
+  assert.equal(f.db.document_definitions[1].settings.formRevisions.length,1);
+});
+
+test("changing the staged distribution prevents publication recovery even if the bytes have not changed",async()=>{
+  const {create,send,db,failures}=await connectedCreator();
+  const draft=await create();
+  failures.history=true;
+  await assert.rejects(send("STAGE",draft),/history interrupted/);
+  failures.history=false;
+  db.docunet_documents[0].audiences=["ALL"];
+  await assert.rejects(send("STAGE",await send("OPEN",draft)),/DOCUNET_DOCUMENT_CHANGED_REFRESH/);
+  assert.equal(failures.uploads,1);
+  assert.equal(db.docunet_documents[0].publish_status,"DRAFT");
 });
 
 test("DocuNet requires valid scope, a verified upload and a separate explicit publish of that revision",async()=>{

@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-24 · Creator recovery
+
+Document Creator can resume a verified upload or reconnect to its exact private draft after an interrupted response. Keep Creator uploads in that workflow. An existing code alone cannot establish that a file belongs to the author. Recovery rechecks the staff grant, upload owner, stored file, revision and distribution. A changed or partially registered record still requires inspection in **Revisions**. The admin controller and receiver stay unchanged.
+
 ## INFO / LOG · 2026-12-23 · Server-side PDF verification
 
 DocuNet now checks the stored PDF in the Wix backend before registration and again before release. This replaces the Adobe dependency described below. New revisions record a SHA-256 checksum. If the bytes change, publication stops. The controller requests specific errors from the existing staff-only web methods and keeps the form available on failure. Check the register and revision history after an unconfirmed action.

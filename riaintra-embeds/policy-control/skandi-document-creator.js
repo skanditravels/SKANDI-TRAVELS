@@ -25,6 +25,15 @@ const presets=[
   ["blank","Field form","Printable sections and answer boxes","DocuNet"]
 ];
 const errors={
+  CREATOR_STILL_PROCESSING:"The last request may still be running. Refresh the status now or retry after two minutes.",
+  CREATOR_NOT_AVAILABLE:"The current destination does not match this publication. Check its active version and distribution.",
+  CREATOR_RETRY_PENDING:"A previous attempt needs to be checked. Use Retry to resume the saved request.",
+  DOCUNET_UPLOAD_SESSION_OWNER_MISMATCH:"Only the original author can resume this upload.",
+  DOCUNET_DOCUMENT_ID_CODE_MISMATCH:"The document code no longer matches this DocuNet record.",
+  DOCUNET_SAVE_METADATA_FIRST:"Save the document details in DocuNet Administration first.",
+  DOCUNET_REVISION_NOT_FOUND:"The saved DocuNet revision is unavailable. Check revision history.",
+  DOCUNET_DOCUMENT_NOT_FOUND:"DocuNet could not find this publication. Check the register.",
+  DOCUNET_DEFINITION_MANAGED_ELSEWHERE:"Another workflow controls this code. Check the destination register.",
   CREATOR_CONDITION:"Check the booking condition and comparison value.",
   DOCUMENT_RICH_CONTENT_TOO_LARGE:"The rich section or document exceeds its supported size. Reduce the number or size of images.",
   DOCUMENT_RICH_CONTENT_INVALID:"This section contains an unsupported rich-text structure.",
@@ -88,7 +97,7 @@ const errors={
   TIMEOUT:"No confirmation arrived. Check the saved record and destination before retrying."
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
-let releaseWorkflow=false,inboxRows=[],reviewActor="";
+let releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
@@ -244,11 +253,24 @@ function leave(){
   resetWorkspace();row=null;d=null;dirty=false;return true;
 }
 
-const filters={query:"",status:"all",type:"all"};
+const defaultFilters={query:"",status:"all",type:"all",destination:"all",language:"all",sort:"recent"};
+const filters={...defaultFilters};
+const filterKeys={dcSearch:"query",dcKind:"type",dcDestination:"destination",dcLanguage:"language",dcSort:"sort"};
+function rowLanguages(r){
+  const codes=r.kind==="POLICY"?r.languages||[]:[r.language,...Object.keys(r.translationStatus||{})];
+  return [...new Set(codes.filter(code=>Object.hasOwn(languages,code)))];
+}
+function languageList(r){
+  return rowLanguages(r).map(code=>{
+    const state=r.translationStatus?.[code];
+    const warning=["incomplete","outdated","review"].includes(state);
+    return `<span class="${warning?"dc-review-language":""}" title="${esc(languages[code]+(state?" · "+state:""))}">${code.toUpperCase()}${state==="held"?" (held)":warning?"*":""}</span>`;
+  }).join(" ")||"—";
+}
 function catalog(){
   const today=new Date().toISOString().slice(0,10);
   const policies=(shared?.policyRows?.()||[]).map(p=>({
-    id:p._id,kind:"POLICY",title:p.title,code:p.documentId,owner:p.owner,version:p.version,
+    id:p._id,kind:"POLICY",languages:p.languages,title:p.title,code:p.documentId,owner:p.owner,version:p.version,
     status:p.reviewState==="SCHEDULED"?"SCHEDULED":String(p.status||"").toUpperCase(),updatedAt:p.updatedAt,
     assigned:p.reviewState==="IN_REVIEW"&&p.reviewer===reviewActor,
     destination:p.scope==="internal"?"Internal Policies":"Public Policies",
@@ -272,26 +294,38 @@ function catalog(){
 function listRows(){
   const words=filters.query.trim().toLowerCase().split(/\s+/);
   const matches=catalog().filter(r=>{
-    const parts=[r.title,r.code,r.owner,kinds[r.kind],r.destination,r.language,labels[r.status]||r.status].join(" ").toLowerCase();
+    const codes=rowLanguages(r);
+    if(filters.destination!=="all"&&r.destination!==filters.destination||
+        filters.language!=="all"&&!codes.includes(filters.language))return false;
+    const parts=[r.title,r.code,r.owner,kinds[r.kind],r.destination,...codes,...codes.map(c=>languages[c]),r.issue,labels[r.status]||r.status].join(" ").toLowerCase();
     return (filters.type==="all"||r.kind===filters.type)&&words.every(s=>parts.includes(s))&&
       (filters.status==="all"||filters.status===r.status||filters.status==="STAGED"&&["IN REVIEW","IN_REVIEW"].includes(r.status)||filters.status==="assigned"&&r.assigned||filters.status==="ARCHIVED"&&["SUPERSEDED","WITHDRAWN","EXPIRED"].includes(r.status)||filters.status==="attention"&&r.issue);
   });
-  return matches.map(r=>`<button type="button" class="dc-row dc-record" data-dc="${r.kind==="POLICY"?"open-policy":"open"}" data-id="${esc(r.id)}" data-assigned="${r.assigned?"yes":"no"}">
-    <span><strong>${esc(r.title)}</strong><small>${esc([r.code||"No code yet",kinds[r.kind],r.version&&"v"+r.version].filter(Boolean).join(" · "))}</small></span>
+  if(filters.sort==="title")matches.sort((a,b)=>String(a.title||"").localeCompare(b.title||"",undefined,{numeric:true,sensitivity:"base"}));
+  if(filters.sort==="oldest")matches.reverse();
+  if(!matches.length)return `<div class="dc-empty"><p>${listWarning?"Some documents could not be loaded. Refresh to retry.":filters.status==="attention"?"No items in this view need review.":"No matching documents."}</p>
+    ${Object.keys(filters).some(k=>filters[k]!==defaultFilters[k])?button("reset-filters","Clear filters"):button("templates","Create a document")}</div>`;
+  return `<div class="dc-list-labels" aria-hidden="true"><span>Document</span><span>Owner / Destination</span><span>Languages</span><span>Status</span><span>Modified</span></div>`+
+    matches.map(r=>`<button type="button" class="dc-row dc-record" data-dc="${r.kind==="POLICY"?"open-policy":"open"}" data-id="${esc(r.id)}" data-assigned="${r.assigned?"yes":"no"}" data-open="${r.issue==="Translation review needed"?"languages":r.issue?"review":"details"}">
+    <span class="dc-list-title"><span class="dc-paper-icon ${esc(r.kind?.toLowerCase())}" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span><strong>${esc(r.title||"Untitled document")}</strong><small>${esc([r.code||"No code yet",kinds[r.kind],r.version&&"v"+r.version].filter(Boolean).join(" · "))}</small></span></span>
     <span>${esc(r.owner||"Unassigned")}<small>${esc(r.destination)}</small></span>
-    <span><span class="dc-pill ${esc(r.status)}">${esc(labels[r.status]||r.status)}</span>${r.issue?`<small class="dc-due">${esc(r.issue)}</small>`:""}</span>
-    <span>${esc(r.updatedAt?.slice(0,10)||"—")}</span></button>`).join("")||
-    `<p class="dc-empty">${listWarning?"Some documents could not be loaded. Refresh to retry.":filters.status==="attention"?"No items in this view need review.":"No matching documents."}</p>`;
+    <span class="dc-language-list">${languageList(r)}</span>
+    <span class="dc-list-status"><span class="dc-pill ${esc(r.status)}">${esc(labels[r.status]||r.status)}</span>${r.issue?`<small class="dc-due">${esc(r.issue)}</small>`:""}</span>
+    <span class="dc-modified">${esc(r.updatedAt?.slice(0,10)||"—")}</span></button>`).join("");
 }
 function library(){
   const count=catalog().filter(r=>r.issue).length;
   return `<section class="dc-library"><div class="dc-between"><h2>Document library</h2>${button("refresh","Refresh")}</div>
     <nav class="dc-filters" aria-label="Document status">${Object.entries({all:"All documents",attention:"Needs attention"+(count?" ("+count+")":""),...(releaseWorkflow?{assigned:"Assigned to me"}:{}),DRAFT:"Drafts",STAGED:"In review",...(releaseWorkflow?{APPROVED:"Approved",SCHEDULED:"Scheduled"}:{}),PUBLISHED:"Published",ARCHIVED:"Archived"}).map(([k,label])=>button("filter",label,`data-key="${k}" aria-pressed="${filters.status===k}"`)).join("")}</nav>
     <div class="dc-search"><input type="search" id="dcSearch" placeholder="Search title, code, owner or destination" value="${esc(filters.query)}" aria-label="Search documents">
-      <select id="dcKind" aria-label="Filter by type">${options({all:"All document types",...kinds},filters.type)}</select></div>
-    <p class="dc-muted">Your own documents, review assignments and the authorized policy register. Select a title to open it.</p>
+      <select id="dcKind" aria-label="Filter by type">${options({all:"All types",...kinds},filters.type)}</select>
+      <select id="dcDestination" aria-label="Filter by destination">${options({all:"All destinations",DocuNet:"DocuNet","Document Control":"Document Control","Internal Policies":"Internal Policies","Public Policies":"Public Policies"},filters.destination)}</select>
+      <select id="dcLanguage" aria-label="Filter by language">${options({all:"All languages",...languages},filters.language)}</select>
+      <select id="dcSort" aria-label="Sort documents">${options({recent:"Newest first",oldest:"Oldest first",title:"Title A–Z"},filters.sort)}</select></div>
     ${listWarning?`<p class="dc-hint">${esc(listWarning)}</p>`:""}
-    <div id="dcRows" aria-live="polite">${listRows()}</div></section>`;
+    <div id="dcRows" aria-live="polite">${listRows()}</div>
+    <p class="dc-muted">Your documents, assigned reviews and authorized policies. An asterisk marks a translation needing review.</p></section>`;
 }
 function landing(){
   const permitted=presets.filter(([k])=>k==="policy"||(["manual","handbook","sop","employment","blank"].includes(k)?caps.manual:caps.template));
@@ -299,17 +333,19 @@ function landing(){
     <span aria-hidden="true" class="dc-paper-icon ${id}"><i></i><i></i><i></i></span>
     <span><small>${esc(tag)}</small><strong>${esc(title)}</strong><span>${esc(help)}</span></span></button>`;
   return `<div class="dc-head"><div><small>RIAINTRA &nbsp; / &nbsp; DOCUMENTS</small><h1>Document Creator</h1></div>
-    <div class="dc-actions">${button("policies","Policy register")}${button("templates","New document","","dc-primary")}</div></div>
+    <div class="dc-actions">${button("policies","Policy register")}${button("templates","+ New document",'aria-haspopup="dialog"',"dc-primary")}</div></div>
     <div class="dc-landing">
       ${state==="offline"?`<section class="dc-connection" role="alert"><h2>Document Creator could not connect</h2><p>${esc(listWarning)}</p>
         <p>The policy register is available. New templates and saved documents need the Wix page code and backend for Document Creator.</p>
         ${button("refresh","Retry connection","","dc-primary")}</section>`:""}
       ${state==="online"&&(!caps.manual||!caps.template)?`<p class="dc-hint">${!caps.manual?"Manuals and printable forms require DocuNet Administration. ":""}${!caps.template?"Operational templates require document management access.":""}</p>`:""}
-      <section id="dcStart"><h2>Start a document</h2>
-        <div class="dc-cards">${permitted.filter(x=>presets.indexOf(x)<4).map(card).join("")}</div>
-        ${permitted.length>1?`<details id="dcTemplates" ${!rows.length?"open":""}><summary>More templates</summary>
-        <div class="dc-cards">${permitted.filter(x=>presets.indexOf(x)>=4).map(card).join("")}</div></details>`:""}
-      </section>${state==="online"?library():""}</div>`;
+      ${state==="online"?library():""}
+      <dialog id="dcStart" aria-labelledby="dcStartTitle">
+        <div class="dc-between"><h2 id="dcStartTitle">New document</h2>${button("close-templates","Close")}</div>
+        <input id="dcFindTemplate" type="search" aria-label="Find a template" placeholder="Find a template or destination" autofocus>
+        <div class="dc-cards">${permitted.map(card).join("")}</div>
+        <p id="dcNoTemplate" hidden>No matching templates. Try another search.</p>
+      </dialog></div>`;
 }
 
 function route(){
@@ -538,6 +574,45 @@ function missingItems(){
     todo.push(["fields","Add a booking reference from the saved cart"]);
   return todo;
 }
+function checkPanel(disabled){
+  if(!releaseChecks||row.assigned||!["DRAFT","APPROVED","PUBLISHED","PROCESSING","STAGED","SCHEDULED"].includes(row.status))return "";
+  const published=row.status==="PUBLISHED",pending=row.status==="PROCESSING";
+  const check=published?"Verify publication":row.staged?"Check staged PDF":"Check before release";
+  return `<section class="dc-check"><div class="dc-between"><h3>${published?"Publication":"Release checks"}</h3>
+    ${pending?button("reload-release","Refresh status"):button("check-release",check,disabled)}</div>
+    <p>${esc([row.receipt?.destination||route(),row.receipt?.version?"v"+row.receipt.version:"",
+      row.receipt?.pages?row.receipt.pages+" page"+(row.receipt.pages===1?"":"s"):"",row.receipt?.publishedAt?utcTime(row.receipt.publishedAt):""].filter(Boolean).join(" · "))}</p>
+    ${pending?`<p>The last request has no confirmation. Refresh first. ${row.recovery?"After two minutes you can resume the saved request.":"Check the destination register before taking further action."}</p>
+      ${row.recovery?button("recover",row.recovery==="STAGE"?"Resume DocuNet review":"Resume publication"):""}`:
+      row.releaseFailed?"<p>Retry checks the last attempt before writing to the destination.</p>":""}
+    <div id="dcCheckResult" role="status" aria-live="polite"></div></section>`;
+}
+function utcTime(value){
+  const time=Date.parse(value);
+  return Number.isFinite(time)?new Date(time).toISOString().slice(0,16).replace("T"," ")+" UTC":"";
+}
+function showCheck(report){
+  const target=$("dcCheckResult");
+  const {state,checkedAt,version,destination,href,pages,audienceMatch,services,markets,audiences,publishedAt}=report||{};
+  const active=state==="PUBLISHED",staged=state==="STAGED";
+  if(!target||!["READY","STAGED","PUBLISHED"].includes(state)||!checkedAt||!destination||!report.languages?.length)
+    throw Error("CREATOR_UNCONFIRMED");
+  const items=[["Destination",[destination,version&&"v"+version].filter(Boolean).join(" · ")],
+    ["Languages",report.languages.map(code=>languages[code]||code).join(", ")],
+    [active&&!pages?"Template":"PDF",pages?pages+" verified page"+(pages===1?"":"s"):active?"Active":"Preview generated"]];
+  if(report.effectiveDate)items.push(["Effective",report.effectiveDate]);
+  if(services){
+    for(const [label,values] of [["Services",services],["Markets",markets],["Audience",audiences]])
+      items.push([label,values.join(", ")]);
+    items.push(["Your account",audienceMatch?"Matches this audience":"Outside this audience"]);
+  }
+  if(publishedAt)items.push(["Published",utcTime(publishedAt)]);
+  const label=active?"Current at destination":staged?"Private draft verified":"Checks passed";
+  target.innerHTML=`<strong>${label}</strong><dl>${items.map(([title,value])=>`<div><dt>${esc(title)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
+    <small>Checked ${esc(utcTime(checkedAt))}</small>
+    ${active&&audienceMatch&&/^https:\/\//i.test(href)?`<a target="_blank" rel="noopener noreferrer" href="${esc(href)}">Open in DocuNet</a>`:""}
+    ${active&&row.status!=="PUBLISHED"?"<p>The destination already has this version. Retry publication to confirm it in Creator.</p>":""}`;
+}
 function releasePanel(disabled){
   if(!row)return "";
   const {status,assigned,staged}=row,f=row.flow||{};
@@ -549,7 +624,8 @@ function releasePanel(disabled){
   const locked=!["DRAFT","APPROVED","STAGED"].includes(status);
   const ready=!locked&&(!f.required||f.state==="APPROVED");
   const stage=manual(d)&&!staged;
-  const releaseButton=ready?button(stage?"stage":"publish",stage?"Send to DocuNet review":manual(d)?"Publish to DocuNet":"Publish template",
+  const retry=releaseChecks&&row.releaseFailed;
+  const releaseButton=ready?button(stage?"stage":"publish",retry?(stage?"Retry DocuNet review":"Retry publication"):stage?"Send to DocuNet review":manual(d)?"Publish to DocuNet":"Publish template",
     disabled||(!stage&&(later||expired)?"disabled":""),"dc-primary"):"";
   const history=button("history","Version history",dirty?"disabled":"");
   const dates=[d.effectiveDate&&"Effective "+d.effectiveDate,d.expiresOn&&"Expires "+d.expiresOn].filter(Boolean).join(" · ");
@@ -574,7 +650,7 @@ function releasePanel(disabled){
       ${status==="PUBLISHED"?`<details><summary>Withdraw version</summary>
       <p>${manual(d)?"Archive the current DocuNet revision.":"Stop new use of this version. Existing issued copies stay available."}</p>${note}
       ${action("WITHDRAW","Withdraw version","rv-danger")}</details>`:""}`;
-  }else if(f.state==="APPROVED"){
+  }else if(f.state==="APPROVED"&&status!=="PROCESSING"){
     controls=`${staged?"":action("RECALL","Reopen for editing")}
       ${!stage?`<details ${later?"open":""}><summary>Schedule publication</summary>
         <label><span>Publication date (UTC)</span><input type="date" id="rvRun" value="${later?esc(d.effectiveDate):""}"></label>
@@ -628,7 +704,7 @@ function review(){
     ${todo.length?`<h3>Before publication</h3><div class="dc-actions">${todo.map(([tab,label,index])=>button("tab",label,`data-step="${tab}" data-pos="${index??0}"`)).join("")}</div>`:""}
     ${Object.values(d.translations||{}).some(t=>t.hold)?"<p>Held languages stay in the private design and are excluded from this release.</p>":""}
     ${dirty?'<p>Save the changes before downloading or publishing.</p>':""}
-    ${releaseWorkflow?releasePanel(disabled):""}
+    ${row?checkPanel(disabled):""}${releaseWorkflow?releasePanel(disabled):""}
     <div class="dc-actions">${button("pdf","Preview saved PDF",disabled)}
     ${row&&!dirty&&!row.assigned?button("duplicate","Use as template"):""}
     ${releaseWorkflow?"":done?button("revise","New revision","","dc-primary"):state==="PROCESSING"?"Check the destination before retrying.":button(manual(d)&&!staged?"stage":"publish",manual(d)?staged?"Publish to DocuNet":"Send to DocuNet review":"Publish template",disabled,"dc-primary")}</div>`;
@@ -676,6 +752,7 @@ const editable=()=>d&&(!row||row.status==="DRAFT");
 const activeIndex=type=>Math.min(position[type]||0,Math.max(0,(d[type]?.length||0)-1));
 const blockName=(type,item,i)=>type==="sections"?item.title||item.body?.slice(0,40)||"Section "+(i+1):item.label||"Field "+(i+1);
 function resetWorkspace(){
+  hideEditor=false;hideOutline=false;
   clearTimeout(autosaveTimer);
   position={sections:0,fields:0};undo=[];redo=[];previous="";baseline="";
   reuse=null;editTarget=null;savePaused=false;drag=null;
@@ -999,6 +1076,31 @@ function testPicker(){
 }
 
 function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review"};}
+let hideOutline=false,hideEditor=false;
+function panelControls(){
+  return `<div class="dc-layout" role="group" aria-label="Workspace layout">
+    ${button("toggle-outline","Outline",`aria-pressed="${!hideOutline}"`)}
+    ${button("toggle-editor","Properties",`aria-pressed="${!hideEditor}"`)}
+    ${button("focus",hideOutline&&hideEditor?"Exit focus":"Focus",`aria-pressed="${hideOutline&&hideEditor}"`)}
+    ${button("go-review","Review")}
+  </div>`;
+}
+function setPanels(left,right){
+  hideOutline=left;hideEditor=right;
+  const grid=root.querySelector(".dc-studio");
+  if(!grid)return;
+  grid.classList.toggle("dc-no-outline",left);
+  grid.classList.toggle("dc-no-editor",right);
+  const control=action=>root.querySelector(`[data-dc="${action}"]`);
+  control("toggle-outline").setAttribute("aria-pressed",String(!left));
+  control("toggle-editor").setAttribute("aria-pressed",String(!right));
+  const focus=control("focus");
+  focus.textContent=left&&right?"Exit focus":"Focus";
+  focus.setAttribute("aria-pressed",String(left&&right));
+}
+root.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&hideEditor&&hideOutline&&!e.target.closest("dialog"))setPanels(false,false);
+});
 function editor(){
   const locked=row&&row.status!=="DRAFT";
   if(locked)step="review";
@@ -1007,8 +1109,9 @@ function editor(){
     ${releaseWorkflow&&row&&step!=="review"?button("history","Version history"):""}
     ${translationCenter?button("translations","Translation Center"):""}
     ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
+    ${locked?"":panelControls()}
     <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
-    <div class="dc-work ${locked?"":"dc-studio"}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
+    <div class="dc-work ${locked?"":`dc-studio${hideOutline?" dc-no-outline":""}${hideEditor?" dc-no-editor":""}`}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
       ${locked?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
     <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():(locked?"<strong>Preview</strong>":"<strong>Document canvas</strong>")}${!locked&&d.booking&&bindings&&actualPreview&&!d.signature?button("test","Test booking"):""}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}${locked?"":button("properties","Properties","","dc-jump")}</div>
     ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
@@ -1065,6 +1168,7 @@ async function load(){
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     releaseWorkflow=!!(result.releaseWorkflow&&window.SkandiRelease);
+    releaseChecks=releaseWorkflow&&result.releaseChecks===true;
     inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
@@ -1127,8 +1231,13 @@ root.addEventListener("input",e=>{
     return;
   }
 
-  if(el.id==="dcSearch"||el.id==="dcKind"){
-    filters[el.id==="dcSearch"?"query":"type"]=el.value;$("dcRows").innerHTML=listRows();return;
+  if(Object.hasOwn(filterKeys,el.id)){
+    filters[filterKeys[el.id]]=el.value;$("dcRows").innerHTML=listRows();return;
+  }
+  if(el.id==="dcFindTemplate"){
+    const words=el.value.trim().toLowerCase().split(/\s+/);
+    for(const card of root.querySelectorAll(".dc-card"))card.hidden=!words.every(word=>card.textContent.toLowerCase().includes(word));
+    $("dcNoTemplate").hidden=!!root.querySelector(".dc-card:not([hidden])");return;
   }
   if(el.matches("[data-dc-rich]")&&d&&step==="sections"&&!waiting){
     const record=d.sections[Number(el.closest("[data-index]").dataset.index)];
@@ -1188,7 +1297,7 @@ root.addEventListener("click",e=>{
   const btn=e.target.closest("[data-dc]");if(!btn)return;
   if(waiting&&!(state==="checking"&&["policies","start"].includes(btn.dataset.dc)))return;
   const {dc:action,key,id}=btn.dataset;
-  if(saving&&["translations","save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
+  if(saving&&["check-release","reload-release","recover","translations","save","actual-pdf","pdf","home","test","test-pdf","publish","stage","reuse-open","import","duplicate"].includes(action)){
     notice("A private draft save is in progress. Try again in a moment.");return;
   }
 
@@ -1204,12 +1313,17 @@ root.addEventListener("click",e=>{
   if(action==="workflow"&&row&&releaseWorkflow&&!dirty)return reviewAction(key);
   if(action==="translations")return openTranslations();
   if(action==="undo"||action==="redo")return travelHistory(action==="undo");
+  if(action==="toggle-editor")return setPanels(hideOutline,!hideEditor);
+  if(action==="toggle-outline")return setPanels(!hideOutline,hideEditor);
+  if(action==="focus")return setPanels(!(hideOutline&&hideEditor),!(hideOutline&&hideEditor));
+  if(action==="go-review"){hideEditor=false;return navigate("review");}
   if(action==="properties"){
+    setPanels(hideOutline,false);
     root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});return;
   }
   if(action==="locate"){
     viewLanguage="";customerCopy=false;
-    step=key;position[key]=Number(btn.dataset.pos);draw();scrollToBlock(key);return;
+    hideEditor=false;step=key;position[key]=Number(btn.dataset.pos);draw();scrollToBlock(key);return;
   }
   if(action==="insert"||action==="paragraph"){
     const type=action==="paragraph"?"sections":key;
@@ -1267,13 +1381,17 @@ root.addEventListener("click",e=>{
   if(action==="canvas"){
     root.querySelector(".dc-preview")?.scrollIntoView?.({block:"start"});return;
   }
+  if(action==="reset-filters"){Object.assign(filters,defaultFilters);draw();$("dcSearch")?.focus();return;}
   if(action==="templates"){
-    const templates=$("dcTemplates");
-    if(templates)templates.open=true;
-    $("dcStart").scrollIntoView?.({block:"start"});
-    root.querySelector('[data-dc="start"]')?.focus({preventScroll:true});return;
+    const picker=$("dcStart");
+    $("dcFindTemplate").value="";
+    $("dcNoTemplate").hidden=true;
+    for(const card of picker.querySelectorAll(".dc-card"))card.hidden=false;
+    picker.showModal();$("dcFindTemplate").focus();return;
   }
+  if(action==="close-templates"){$("dcStart").close();return;}
   if(action==="start"){
+    if($("dcStart")?.open)$("dcStart").close();
     if(key==="policy")return policies(true);
     resetWorkspace();viewLanguage="";d=starter(key);dirty=true;customerCopy=false;return navigate("details");
   }
@@ -1360,7 +1478,7 @@ root.addEventListener("click",e=>{
   if(action==="open")return run("Opening…",async()=>{
     const saved=(await request("OPEN",{id,assigned:btn.dataset.assigned==="yes"})).row;
     if(rows.some(r=>r.parentId===saved.id&&["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(r.status)))saved.status="SUPERSEDED";
-    select(saved);navigate("details");
+    select(saved);navigate(btn.dataset.open==="languages"&&editions?"languages":btn.dataset.open==="review"?"review":"details");
   });
   if(action==="save")return run("Saving private draft…",async()=>{
     select((await request("SAVE",{...stamp,design:d})).row);draw();return "Draft saved. Nothing has been published.";
@@ -1374,18 +1492,33 @@ root.addEventListener("click",e=>{
   if(action==="revise")return run("Creating a revision…",async()=>{
     select((await request("REVISE",stamp)).row);navigate("details");return "New draft created. The current publication remains in place.";
   });
-  if(action==="publish"||action==="stage"){
-    const question=action==="stage"?"Send this PDF to DocuNet Administration for review?":manual(d)?"Publish this revision to the selected DocuNet audience?":"Publish this template in Document Control for new documents?";
+  if(action==="check-release"&&row&&releaseChecks&&!dirty){
+    return run("Checking the saved document and destination…",async()=>{
+      const result=$("dcCheckResult");
+      result.replaceChildren();
+      try{showCheck((await request("CHECK_RELEASE",{id:row.id,updatedAt:row.updatedAt})).report);}
+      catch(error){result.textContent=errors[error.message]||unknown;throw error;}
+    });
+  }
+  if(action==="reload-release"&&row&&releaseChecks&&!dirty)return run("Refreshing…",async()=>{
+    select((await request("OPEN",{id:row.id})).row);navigate("review");
+  });
+  if(action==="publish"||action==="stage"||action==="recover"){
+    const staging=action==="stage"||action==="recover"&&row?.recovery==="STAGE";
+    const question=staging?"Send this PDF to DocuNet Administration for review?":manual(d)?"Publish this revision to the selected DocuNet audience?":"Publish this template in Document Control for new documents?";
     if(dirty||!window.confirm(question))return;
     run("Checking the saved revision…",async()=>{
       try{select((await request(action.toUpperCase(),{...stamp,confirmed:true})).row);}
       catch(err){
-        if(err.message!=="TIMEOUT"){
-          try{select((await request("OPEN",{id:stamp.id})).row);draw();}catch{/* keep the current view */}
-        }
+        try{
+          const saved=(await request("OPEN",{id:stamp.id})).row;
+          select(saved);navigate("review");
+          if(saved.receipt&&saved.status===(staging?"STAGED":"PUBLISHED"))
+            return staging?"DocuNet draft confirmed. Review before publishing.":"Publication confirmed in "+saved.receipt.destination+".";
+        }catch{/* keep the current view */}
         throw err;
       }
-      navigate("review");return action==="stage"?"DocuNet draft verified. Publish after review.":"Published to "+row.receipt.destination+".";
+      navigate("review");return staging?"DocuNet draft verified. Publish after review.":"Published to "+row.receipt.destination+".";
     });
   }
 });
