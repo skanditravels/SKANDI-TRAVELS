@@ -33,6 +33,15 @@ function fixture(references={}) {
       if(String(v).startsWith("in.("))return v.slice(4,-1).split(",").includes(prop);
       return true;
     }));
+    if(table==="booking_carts"&&query.select?.includes("payload->>documentLanguage"))
+      rows=rows.map(r=>({...r,documentLanguage:r.payload?.documentLanguage}));
+    if(table==="booking_carts"&&/,(r\d+|h)_/.test(query.select)){
+      // Exercise PostgREST scalar aliases without giving callers a full payload.
+      assert.doesNotMatch(query.select,/email|phone|bornOn|identity|passport|payment|loyalty/);
+      const pairs=query.select.split(",").map(v=>v.split(":"));
+      rows=rows.map(row=>Object.fromEntries(pairs.map(([key,path])=>[key,
+        (path||key).split("->").reduce((p,k)=>p?.[k],row)??null])));
+    }
     if(method==="POST"){
       const r={id:randomUUID(),updated_at:instant,...structuredClone(body)};
       db[table].push(r);rows=[r];
@@ -90,6 +99,7 @@ function fixture(references={}) {
   };
   Object.assign(services,core("documentRich","checkSectionReferences,normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
+    ["documentBookingTables","bookingTables,tableConfig,testTableRows,loadBookingRows,expandBookingTables"],
     ["documentTranslations","reviewEditions,requireReviewedEditions"],
     ["documentWorkflow","releaseFingerprint,releaseDate,reviewNote,recordEvent,publicFlow,assignedTo,checkDecision,checkedProfile,reviewTransition,requireRelease,scheduleRelease"],
     ["policyControl","policyCreatorSessionCore,policyCreatorAccessCore"],
@@ -466,6 +476,7 @@ test("DocuNet requires valid scope, a verified upload and a separate explicit pu
 test("a failed draft query or category read does not remove authorized tools or imply an empty register",async()=>{
   const creator=core("documentCreator","documentCreatorCore",{
     ...core("documentEditions","bookingSources",{}),
+    ...core("documentBookingTables","bookingTables",{}),
     policyCreatorSessionCore:async()=>({skId:"TE1234",session:{isSystemAdmin:true,apps:[{id:"docunet-admin"}]}}),
     restRequest:async()=>{throw Error("storage unavailable");},
     getDocuNetAdminBootstrapCore:async()=>{throw Error("category service unavailable");}
@@ -634,9 +645,12 @@ test("a multilingual manual stages one reviewed PDF with translated headings at 
 });
 test("checkout sends a scoped verified document link only once, entirely from the confirmed cart and published C01",async()=>{
   const f=fixture(),calls=[],verified=[],stored=[];
-  await f.run("PUBLISH",await f.approve(multilingual()));
+  const d=withTables("C01",["passengers","flights"]);
+  d.sections[1].repeat.required=true;
+  await f.run("PUBLISH",await f.approve(d));
+  attachOrder(f);
   f.db.customer_notifications=[];
-  Object.assign(f.cart,{status:"Confirmed",email:"guest@example.test",payload:{documentLanguage:"sv-SE",
+  Object.assign(f.cart,{status:"Confirmed",email:"guest@example.test",payload:{...f.cart.payload,documentLanguage:"sv-SE",
     bookingReference:"TEST",payment:{status:"succeeded"}}});
   const services={...f,SITE_MAP:{support:"/help",documentFiller:"/fill"},APP_ROUTES:{myProfile:"/member"},
     EMAIL_PLATFORM:{siteUrl:"https://example.test"},text:(x,n)=>String(x??"").slice(0,n),auth:{elevate:fn=>fn},elevate:fn=>fn,
@@ -658,10 +672,18 @@ test("checkout sends a scoped verified document link only once, entirely from th
   await assert.rejects(send(),/LANGUAGE_UNAVAILABLE/);
   assert.equal(calls.length,0);
   f.cart.payload.documentLanguage="sv";
+  const slices=f.cart.payload.airOrder.slices;
+  f.cart.payload.airOrder.slices=[];
+  await assert.rejects(send(),/DOCUMENT_BOOKING_ROWS_MISSING/);
+  assert.equal(stored.length,0);
+  assert.equal(f.db.customer_notifications.length,0);
+  f.cart.payload.airOrder.slices=slices;
   assert.equal((await send()).status,"TRIGGER_ACCEPTED");
   assert.equal((await send()).status,"ALREADY_DISPATCH_REQUESTED");
   assert.equal(verified.length,1);
   assert.equal(stored[0].sections[0].text,"TEST");
+  assert.match(stored[0].layout.sections[0].bodyHtml,/Efternamn.*Åberg &lt;i&gt;.*Örn/);
+  assert.match(stored[0].layout.sections[1].bodyHtml,/Avgång.*SK100.*SK200.*SK300/);
   assert.equal(calls.length,1);
   const data=calls[0].payload;
   assert.equal(data.documentLanguage,"sv");
@@ -1161,4 +1183,175 @@ test("approved language uses source answer anchors, its own block text and only 
   assert.match(html,/border-top:12px solid #022e64/);
   assert.match(html,/Totalt[\s\S]+data-block="important"[\s\S]+Kontrollera resan[\s\S]+Bokningsnummer/);
   assert.doesNotMatch(html,/Intern anteckning|Check the itinerary|ref-override/);
+});
+
+function withTables(code="C01",keys=["passengers","flights","hotels","items"]){
+  const d=multilingual(code);
+  const columns={passengers:["family","given"],flights:["flight","origin","destination","departure"],hotels:["hotel","rooms","checkIn"],items:["title","quantity"]};
+  d.sections=keys.map(source=>({title:source,format:"heading",body:"",repeat:{source,columns:columns[source],required:false}}));
+  d.translations.sv.sections=keys.map(k=>({title:"SV "+k,body:"",repeat:{source:"untrusted"}}));
+  return d;
+}
+function attachOrder(f){
+  const leg=(n,from,to)=>({id:n,marketingFlightNumber:n,marketingCarrier:{iataCode:"SK"},origin:{iataCode:from},destination:{iataCode:to},
+    departingAt:"2026-12-31T11:15:00",passengers:[{email:"private@example.test"}]});
+  f.db.booking_cart_items=[{cart_id:f.cart.cart_id,title:"Hotel & transfer",quantity:2,payload:{note:"PRIVATE"}},
+    {cart_id:"another",title:"PRIVATE",quantity:7}];
+  Object.assign(f.cart,{status:"Confirmed",updated_at:instant,payload:{
+    documentLanguage:"sv-SE",passengers:[{givenName:"PRIVATE"}],payment:{token:"PRIVATE"},
+    airOrder:{passengers:[{id:"p1",givenName:"Test",familyName:"Åberg <i>",email:"private@example.test",bornOn:"PRIVATE"},
+      {id:"p2",givenName:"Other",familyName:"Örn",phoneNumber:"PRIVATE"}],
+      slices:[{segments:[leg("100","ARN","CPH"),leg("200","CPH","JFK")]},{segments:[leg("300","JFK","ARN")]}]},
+    stayBooking:{accommodation:{name:"Test Inn"},rooms:2,checkInDate:"2026-12-31",guests:[{givenName:"PRIVATE"}],estimatedCommissionAmount:91}
+  }});
+}
+test("DC-04 tables use the same selected rows and labels at checkout, in pinned copies and on linked reservations",async()=>{
+  const f=fixture(),d=withTables();
+  attachOrder(f);
+  const draft=await f.approve(d);
+  assert.equal(draft.translationReview.sv.state,"approved");
+  assert.equal(draft.design.translations.sv.sections[0].repeat.source,"passengers");
+  await f.run("PUBLISH",draft);
+  const bd=core("bookingDocuments","prepareConfirmation,reservationEdition",f);
+  const result=await bd.prepareConfirmation(f.cart,"member","TEST-01");
+  const sections=result.edition.layout.sections;
+  assert.equal(sections.length,4);
+  assert.match(sections[0].bodyHtml,/Efternamn.*Förnamn.*Åberg &lt;i&gt;.*Test.*Örn.*Other/);
+  assert.match(sections[1].bodyHtml,/Avgång.*SK100.*ARN.*CPH.*2026-12-31 11:15<.*SK200.*JFK.*SK300.*ARN/);
+  assert.match(sections[2].bodyHtml,/Test Inn.*<td>2<\/td>.*2026-12-31/);
+  assert.match(sections[3].bodyHtml,/Hotel &amp; transfer.*<td>2<\/td>/);
+  assert.doesNotMatch(JSON.stringify(sections),/PRIVATE|<i>|email|bornOn|repeat|phoneNumber|commission/i);
+  const reservation=await bd.reservationEdition({cart_id:f.cart.cart_id,booking_reference:"TEST-01"},"BOOKING_CONFIRMATION");
+  assert.deepEqual(reservation.layout.sections,sections);
+  await f.createControlledDocumentCore({code:"C01",bookingId:f.cart.cart_id,rows:{passengers:[{given:"INJECT"}]}});
+  const doc=f.db.document_instances[0];
+  assert.deepEqual(doc.live_payload.form.schema.layout.sections,sections);
+  await assert.rejects(f.getDocumentFillerPayloadCore({bookingId:f.cart.cart_id,documentId:doc.id}),/NOT_ACCESSIBLE/);
+  doc.status="ISSUED";doc.issued_payload=structuredClone(doc.live_payload);doc.issued_at=instant;
+  f.cart.payload.airOrder.passengers[0].givenName="PRIVATE";
+  const member=await f.getDocumentFillerPayloadCore({bookingId:f.cart.cart_id,documentId:doc.id});
+  assert.deepEqual(member.definition.instructions,sections);
+  assert.doesNotMatch(JSON.stringify(member),/PRIVATE|INJECT|form_private/);
+});
+
+test("table reads use narrow, revision-checked projections across batches and never accept a different booking",async()=>{
+  const f=fixture(),layout=withTables("C01",["passengers","flights"]);
+  attachOrder(f);
+  f.cart.payload.airOrder.passengers=Array.from({length:23},(_,i)=>({id:"p"+i,givenName:"Name"+i,familyName:"Omitted"}));
+  layout.sections[0].repeat.columns=["given"];
+  const calls=[];
+  const read=async q=>{calls.push(q.query);return f.restRequest(q);};
+  const {passengers,flights}=await f.loadBookingRows(layout,read,{cart:f.cart});
+  assert.equal(passengers.length,23);assert.equal(flights.length,3);
+  assert.deepEqual(passengers[22],{given:"Name22"});
+  assert.ok(calls.every(q=>q.cart_id==="eq.TEST-01"&&!q.select.includes("familyName")&&encodeURIComponent(q.select).length<5200));
+  await assert.rejects(f.loadBookingRows(layout,async()=>[{cart_id:"TEST-01",updated_at:"changed"}],{cart:f.cart}),/DOCUMENT_CHANGED_RELOAD/);
+  await assert.rejects(f.loadBookingRows(layout,read,{context:{passengers:[{booking_id:"other"}]},bookingId:"mine"}),/DOCUMENT_BOOKING_REQUIRED/);
+});
+
+test("ALTEA uses its matching active records, keeps multiple hotels and avoids duplicate hotel components",async()=>{
+  const f=fixture(),d=withTables();
+  await f.run("PUBLISH",await f.approve(d));
+  const {reservationEdition}=core("bookingDocuments","reservationEdition",f);
+  const b={id:"mine",booking_reference:"ALTEA",currency:"USD",total:45};
+  const context={passengers:[{booking_id:b.id,first_name:"Only",last_name:"Name",passport_last4:"PRIVATE"}],
+    segments:[{booking_id:b.id,segment_type:"FLIGHT",origin:"ARN",destination:"OSL",flight_number:"SK101",start_date:"2026-12-31",start_time:"12:50:00+01:00",payload:{marketingCarrierCode:"SK"}},
+      {booking_id:b.id,segment_type:"AIRPORT_TRANSFER",origin:"PRIVATE"},
+      {booking_id:b.id,segment_type:"AIR",status:"HX",origin:"PRIVATE"},
+      ...["North","South"].map(hotel_name=>({booking_id:b.id,segment_type:"HOTEL",hotel_name})),
+      {booking_id:b.id,segment_type:"HOTEL",status:"CANCELLED",hotel_name:"PRIVATE"}],
+    components:[{booking_id:b.id,component_type:"HOTEL",title:"Service",quantity:1,payload:{hotelName:"PRIVATE"}},
+      {booking_id:b.id,component_type:"TRANSFER",status:"REMOVED",title:"PRIVATE"}]};
+  const result=await reservationEdition(b,"BOOKING_CONFIRMATION",true,context);
+  const html=f.editionHtml(result);
+  assert.match(html,/Name.*Only.*SK101.*ARN.*OSL.*2026-12-31 12:50 \+01:00.*North.*South.*Service/s);
+  assert.doesNotMatch(html,/PRIVATE|SKSK101/);
+  assert.match(html,/<th scope="col" style="[^"]*background:#e8eff7">Flight<\/th>/);
+});
+
+test("booking tables validate permissions, row limits, approved columns, conditions and language review",async()=>{
+  const f=fixture(),d=withTables("C01",["passengers"]);
+  const forbidden=["__proto__","constructor","passport","email","givenName","payload->email"];
+  for(const col of forbidden){
+    const bad=structuredClone(d);bad.sections[0].repeat.columns=[col];
+    await assert.rejects(f.save(bad),/CREATOR_BOOKING_TABLE/);
+  }
+  const invalid=structuredClone(d);invalid.sections[0].repeat.rows=[{family:"NOT STORED"}];
+  await assert.rejects(f.save(invalid),/CREATOR_BOOKING_TABLE/);
+  await assert.rejects(f.save({...d,signature:true}),/CREATOR_BOOKING_TABLE/);
+  await assert.rejects(f.save({...d,kind:"REPORT",code:"CUSTOM",booking:false}),/CREATOR_BOOKING_TABLE/);
+  const draft=await f.approve(d);
+  Object.assign(d,structuredClone(draft.design));
+  d.sections[0].repeat.columns=["given"];
+  const changed=await f.save(d,draft);
+  assert.equal(changed.translationReview.sv.state,"outdated");
+  d.sections[0].repeat.required=true;
+  d.sections[0].when={source:"hotel",op:"present"};
+  await f.run("PUBLISH",await f.approve(d,changed));
+  const {prepareConfirmation}=core("bookingDocuments","prepareConfirmation",f);
+  f.cart.payload={documentLanguage:"sv-SE"};
+  assert.deepEqual((await prepareConfirmation(f.cart,"member","REF")).edition.layout.sections,[]);
+  f.cart.payload.stayBooking={accommodation:{name:"Hotel"}};
+  await assert.rejects(prepareConfirmation(f.cart,"member","REF"),/DOCUMENT_BOOKING_ROWS_MISSING/);
+  f.cart.payload.stayBooking.guests=[{givenName:"Guest",familyName:"Hidden",bornOn:"Hidden"}];
+  const hotel=await prepareConfirmation(f.cart,"member","REF");
+  assert.match(hotel.edition.layout.sections[0].bodyHtml,/Guest/);
+  assert.doesNotMatch(JSON.stringify(hotel),/Hidden/);
+  f.cart.payload.stayBooking.guests=Array.from({length:150},()=>({givenName:"Guest"}));
+  await assert.rejects(prepareConfirmation(f.cart,"member","REF"),/DOCUMENT_BOOKING_ROWS_LIMIT/);
+});
+
+test("tables alone need a document manager and sample rows are validated, conditional and ephemeral",async()=>{
+  const f=fixture();
+  const d={...design("PA01","FORM",[field("answer",{audience:"customer"})]),booking:true};
+  d.sections=withTables("C01",["flights"]).sections;
+  const pre=structuredClone(f.db);
+  await f.run("DRAFT_PDF",{}, {design:d,sample:{},sampleRows:{flights:[{origin:"Test1"},{origin:"Test2"}]}});
+  assert.match(f.pdfs.at(-1).layout.sections[0].bodyHtml,/Test1.*Test2/);
+  assert.deepEqual(f.db,pre);
+  for(const sampleRows of [{flights:[{email:"PRIVATE"}]},{passengers:[]},{flights:[{origin:{name:"wrong"}}]},{flights:Array(13).fill({})}])
+    await assert.rejects(f.run("DRAFT_PDF",{}, {design:d,sample:{},sampleRows}),/CREATOR_BOOKING_TABLE/);
+  const saved=await f.save(d);
+  assert.doesNotMatch(JSON.stringify(saved),/Test1|Test2/);
+  await f.run("PUBLISH",saved);
+  f.session.isSystemAdmin=false;f.session.permissionKeys=["document-control"];
+  await assert.rejects(f.createControlledDocumentCore({code:"PA01",bookingId:f.cart.cart_id}),/DOCUMENT_CONTROL_ACCESS_REQUIRED/);
+  assert.equal(f.db.document_instances.length,0);
+});
+
+test("the finance invoice preview uses its saved service lines and never uses submitted rows or the cart",async()=>{
+  const f=fixture(),d=withTables("C02",["items","passengers"]);
+  attachOrder(f);
+  await f.run("PUBLISH",await f.approve(d));
+  f.db.invoices=[{id:randomUUID(),invoice_number:"INV02",currency:"SEK",total:120,updated_at:instant,payload:{documentLanguage:"sv"},
+    line_items:[{description:"Invoice line",quantity:3,cost:"PRIVATE"},{description:"Second line",quantity:1}]}];
+  f.session.apps.push({id:"finance-control"});
+  const api=core("financeControl","getFinanceInvoicePreviewCore",{...f,...core("bookingDocuments","publishedBookingDefinition",f)});
+  await api.getFinanceInvoicePreviewCore({id:f.db.invoices[0].id,updatedAt:instant,items:[{title:"PRIVATE"}]});
+  const result=f.pdfs.at(-1).layout.sections;
+  assert.equal(result.length,1);
+  assert.match(result[0].bodyHtml,/Tjänst.*Invoice line.*3.*Second line/);
+  assert.doesNotMatch(JSON.stringify(result),/PRIVATE|Åberg|transfer/);
+});
+
+test("synced air orders cover connections before ALTEA receives segments, with no fallback after cancellation",async()=>{
+  const f=fixture(),d=withTables("C01",["flights","hotels"]);
+  attachOrder(f);
+  await f.run("PUBLISH",await f.approve(d));
+  const {reservationEdition}=core("bookingDocuments","reservationEdition",f);
+  const booking={id:"own",booking_reference:"ALTEA",currency:"USD",total:95,payload:{duffelOrder:f.cart.payload.airOrder}};
+  const context={segments:[],components:[{booking_id:"own",component_type:"HOTEL",quantity:1,
+    payload:{roomCount:3,accommodation:{name:"Residence"}}}]};
+  const result=await reservationEdition(booking,"BOOKING_CONFIRMATION",true,context);
+  assert.match(result.layout.sections[0].bodyHtml,/SK100.*SK200.*SK300/);
+  assert.match(result.layout.sections[1].bodyHtml,/Residence.*<td>3<\/td>/);
+  context.segments.push({booking_id:"own",segment_type:"AIR",status:"HX"});
+  context.components[0].payload.cancelledAt=instant;
+  assert.deepEqual((await reservationEdition(booking,"BOOKING_CONFIRMATION",true,context)).layout.sections,[]);
+  f.cart.payload.airOrder.cancelledAt=instant;
+  f.cart.payload.stayBooking.status="CANCELLED";
+  for(const owned of [true,false]){
+    const rows=await f.loadBookingRows(d,f.restRequest,{cart:f.cart,owned});
+    assert.deepEqual(rows,{flights:[],hotels:[]});
+  }
 });

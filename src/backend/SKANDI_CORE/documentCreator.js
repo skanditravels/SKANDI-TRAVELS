@@ -1,3 +1,4 @@
+import { bookingTables, tableConfig, testTableRows, expandBookingTables } from "backend/SKANDI_CORE/documentBookingTables";
 import { SITE_MAP } from "public/siteMap";
 import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { releaseFingerprint, releaseDate, reviewNote, recordEvent, publicFlow, assignedTo, checkDecision, checkedProfile,
@@ -67,7 +68,9 @@ function editionSettings(d,sections,fields,strict){
     if(strict)requireThat(sections.length===t.sections.length,"DOCUMENT_TRANSLATION_INCOMPLETE");
     translations[code]={...(!strict&&t.hold===true?{hold:true}:{}),title:text(t.title,200,strict),header,fields:labels,
       sections:t.sections.map((s,i)=>{
-        const original=sections[i]||{},rich=s.bodyHtml===undefined?null:normalizeRichHtml(text(s.bodyHtml,200000));
+        const original=sections[i]||{};
+        if(original.repeat)return {...original,title:text(s.title,200,strict)};
+        const rich=s.bodyHtml===undefined?null:normalizeRichHtml(text(s.bodyHtml,200000));
         return {title:original.format==="paragraph"?"":text(s.title,200,strict),body:text(rich===null?s.body:richPlainText(rich),60000,strict),
           ...(rich===null?{}:{bodyHtml:rich}),...(original.anchor?{anchor:original.anchor}:{}),...blockFormat(original),...(original.when?{when:original.when}:{}),...(original.depth!==undefined?{depth:original.depth}:{})};
       })};
@@ -101,6 +104,11 @@ function normalize(data,strict=false){
   let priorDepth=0;
   const anchors=new Set();
   const cleanSections=sections.map((s,i)=>{
+    if(s.repeat!==undefined){
+      requireThat(booking&&!d.signature&&!s.anchor&&!s.bodyHtml&&!s.body,"CREATOR_BOOKING_TABLE");
+      return {title:text(s.title,200,strict),format:"heading",body:"",repeat:tableConfig(s.repeat),
+        ...(s.when?{when:validateCondition(s.when,strict)}:{})};
+    }
     if(s.anchor!==undefined){
       requireThat(typeof s.anchor==="string"&&/^ref-[a-zA-Z0-9_-]{1,80}$/.test(s.anchor)&&!anchors.has(s.anchor),"CREATOR_REFERENCE");
       anchors.add(s.anchor);
@@ -340,7 +348,11 @@ function pdfInput(d,id,preview=false,customerCopy=false){
       ["Applies to",d.audiences.join(", ")]]:[],layout:layout(d,id),sections};
 }
 function pdf(d,id,preview=false,member=false,language){
-  const args=lang=>pdfInput(translateDesign(d,lang),id,preview,member);
+  const args=lang=>{
+    const copy=pdfInput(translateDesign(d,lang),id,preview,member);
+    if(copy.layout.sections.some(s=>s.repeat))copy.layout=expandBookingTables(copy.layout,{},true);
+    return copy;
+  };
   // DocuNet stores one verified binary per revision. Keep every language in
   // that binary so every recipient reviews the exact same version and hash.
   const editions=preview?[]:Object.keys(d.translations||{}).map(args);
@@ -496,7 +508,8 @@ export async function documentCreatorCore({action,input={}}={}){
       requireThat(draft.booking&&!draft.signature&&values&&typeof values==="object"&&!Array.isArray(values)&&
         Object.entries(values).every(([key,v])=>Object.hasOwn(bookingSources,key)&&typeof v==="string"&&v.length<=240&&!/[\u0000-\u001f]/.test(v)),"CREATOR_CONDITION");
       const args=pdfInput(translateDesign(design,input.language),"preview",true,true);
-      args.layout=resolveBookingSections(args.layout,values);
+      const examples=testTableRows(args.layout,input.sampleRows);
+      args.layout=expandBookingTables(resolveBookingSections(args.layout,values),examples);
       args.classification="TEST · Sample booking";
       const automatic=["CONFIRMATION","INVOICE"].includes(draft.kind);
       if(automatic&&values.reference?.trim())args.number=values.reference.trim();
@@ -519,7 +532,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }

@@ -832,6 +832,8 @@ function groundBookingPayload(type,b={}){
     provider:"DUFFEL",reference:b.reference||"",quoteId:b.quoteId||"",
     checkInDate:b.checkInDate||null,checkOutDate:b.checkOutDate||null,
     paymentType:b.paymentType||"",accommodation:b.accommodation||null,
+    ...(Number.isInteger(b.rooms)&&b.rooms>0?{roomCount:b.rooms}:{}),
+    ...(b.boardType?{boardType:clean(b.boardType,80)}:{}),
     guests:arr(b.guests),cancelledAt:b.cancelledAt||null,confirmedAt:b.confirmedAt||null
   };
   return{
@@ -1585,7 +1587,7 @@ export async function previewAlteaBookingConfirmationCore(input={}){
   const booking=await bookingRow(id);if(!booking)throw new Error("BOOKING_NOT_FOUND");
   const context=await generatedDocumentContext(id,input);
   return{ok:true,bookingId:id,bookingReference:booking.booking_reference||booking.pnr_locator||id,
-    html:renderBookingConfirmation({edition:await reservationEdition(booking,"BOOKING_CONFIRMATION",true),booking,passengers:context.passengers,segments:context.segments,
+    html:renderBookingConfirmation({edition:await reservationEdition(booking,"BOOKING_CONFIRMATION",true,context),booking,passengers:context.passengers,segments:context.segments,
       components:context.components,documents:context.documents,documentNumber:"PREVIEW",generatedAt:now(),preview:true})};
 }
 
@@ -1617,7 +1619,7 @@ export async function generateAlteaBookingDocumentCore(input={}){
   }
 
   const number=requestedDocNumber(input.documentNumber,spec.variant);
-  const edition=await reservationEdition(b,spec.variant);
+  const edition=await reservationEdition(b,spec.variant,false,context);
   const html=renderGeneratedDocument({edition,spec,booking:b,context,documentNumber:number,authority,input});
   const rows=await insert("altea_documents",{
     booking_id:id,passenger_id:context.passenger?.id||null,document_type:spec.storageType,document_number:number,

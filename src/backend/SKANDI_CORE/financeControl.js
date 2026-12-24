@@ -347,7 +347,7 @@ export async function getFinanceInvoicePreviewCore(input={}){
   await requireFinanceAccess();
   if(!/^[a-f0-9-]{36}$/i.test(input.id)||!input.updatedAt)throw new Error("FINANCE_INVOICE_CHANGED");
   const rows=await restRequest({table:ACTUAL_TABLES.invoices,query:{id:"eq."+input.id,limit:2,
-    select:"id,invoice_id,invoice_number,issue_date,created_at,status,currency,total,subtotal,tax_total,balance_due,payload,updated_at"}});
+    select:"id,invoice_id,invoice_number,issue_date,created_at,status,currency,total,subtotal,tax_total,balance_due,line_items,payload,updated_at"}});
   const r=rows?.[0];
   if(rows?.length!==1||r.id!==input.id||r.updated_at!==input.updatedAt||
     (r.payload?.invoiceType||r.payload?.invoice_type||r.payload?.type||"CUSTOMER").toUpperCase()!=="CUSTOMER")
@@ -355,8 +355,10 @@ export async function getFinanceInvoicePreviewCore(input={}){
   const def=await publishedBookingDefinition("C02");
   if(!def)throw new Error("FINANCE_INVOICE_TEMPLATE_REQUIRED");
   const reference=r.invoice_number||r.invoice_id;
+  // Finance preview stays on the selected invoice, never the current shopping cart.
+  const items=Array.isArray(r.line_items)?r.line_items.map(line=>({title:line?.description,quantity:line?.quantity})):[];
   const {layout,fields,version}=bookingEdition(def,{booking_reference:reference,created_at:r.issue_date||r.created_at,
-    status:r.status,total:r.total,currency:r.currency,payload:r.payload},{preview:true});
+    status:r.status,total:r.total,currency:r.currency,payload:r.payload},{preview:true,rows:{items}});
   const file=await renderDocumentPdf({title:layout.title,number:reference,version,date:r.issue_date,
     layout,classification:"Finance · Preview only · C02",sections:[...fields,
       {label:"Subtotal",text:r.subtotal},{label:"Tax",text:r.tax_total},{label:"Balance due",text:r.balance_due}]});

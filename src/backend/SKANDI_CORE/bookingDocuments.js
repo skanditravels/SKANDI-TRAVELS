@@ -1,8 +1,9 @@
 // Internal only. Call after requireOwnedCart / the ALTEA booking grant. Do not
 // pass a client-supplied booking, template, recipient or storage path here.
 import { createHash } from "crypto";
+import { loadBookingRows } from "backend/SKANDI_CORE/documentBookingTables";
 import { restRequest, storageCreateSignedReadUrl, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
-import { bookingEdition, bookingLanguage, chooseEdition, bookingProjection } from "backend/SKANDI_CORE/documentEditions";
+import { bookingEdition, bookingLanguage, chooseEdition, bookingProjection, resolveBookingSections, documentFacts } from "backend/SKANDI_CORE/documentEditions";
 import { renderDocumentPdf, verifyBytes } from "backend/SKANDI_CORE/documentPdf";
 import { SITE_MAP } from "public/siteMap";
 
@@ -19,25 +20,30 @@ export async function publishedBookingDefinition(code){
   }
   return def;
 }
-export async function reservationEdition(booking,variant,preview=false){
+export async function reservationEdition(booking,variant,preview=false,context=null){
   const code=variant==="BOOKING_CONFIRMATION"?"C01":variant==="INVOICE"?"C02":"";
   if(!code)return null;
   const def=await publishedBookingDefinition(code);
   if(!def)return null;
-  let source=booking;
+  let source=booking,cart;
   if(booking.cart_id){
-    const select=["cart_id,payload->>documentLanguage,payload->>language,payload->>customerLanguage,payload->>locale",
+    const select=["cart_id,updated_at,payload->>documentLanguage,payload->>language,payload->>customerLanguage,payload->>locale",
       "searchLanguage:payload->search->>language",bookingProjection(def.field_schema)].filter(Boolean).join(",");
     const carts=await restRequest({table:"booking_carts",query:{cart_id:"eq."+booking.cart_id,limit:2,select}});
     if(carts.length>1)throw new Error("DOCUMENT_BOOKING_REQUIRED");
     const locale=carts[0]&&bookingLanguage({payload:carts[0]})||carts[0]?.searchLanguage;
     if(carts[0]){
+      cart=carts[0];
       if(carts[0].cart_id!==booking.cart_id)throw Error("DOCUMENT_BOOKING_REQUIRED");
       const projected=Object.fromEntries(Object.entries(carts[0]).filter(([key])=>key.startsWith("dc_")));
       source={...booking,...projected,payload:{...booking.payload,...(locale?{documentLanguage:locale}:{})}};
     }
   }
-  return bookingEdition(def,source,{preview});
+  const layout=def.field_schema.layout;
+  const scoped=context&&{...context,airOrder:booking.payload?.duffelOrder||booking.payload?.airOrder};
+  const rows=layout.sections?.some(s=>s.repeat)
+    ?await loadBookingRows(resolveBookingSections(layout,documentFacts(source)),restRequest,{cart,context:scoped,bookingId:booking.id}):{};
+  return bookingEdition(def,source,{preview,rows});
 }
 // Keep customer copies outside the DocuNet staff file browser.
 const bucket="skandi-private-assets";
@@ -74,7 +80,11 @@ export async function prepareConfirmation(cart,memberId,reference){
       def.settings.requires_signature&&!p.execution?.signed)throw new Error("DOCUMENT_APPROVAL_REQUIRED");
     return {title,url:issuedLink(cart,r.id),receipt:{code:"C01",language,version,id:r.id}};
   }
-  const edition=bookingEdition(def,{...cart,booking_reference:reference});
+  const layout=def.field_schema.layout;
+  const source={...cart,booking_reference:reference};
+  const rows=layout.sections?.some(s=>s.repeat)
+    ?await loadBookingRows(resolveBookingSections(layout,documentFacts(source)),restRequest,{cart,owned:true}):{};
+  const edition=bookingEdition(def,source,{rows});
   return {title,edition,receipt:{code:"C01",language,version}};
 }
 export async function saveConfirmation(cart,prepared,reference){

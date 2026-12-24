@@ -421,3 +421,23 @@
 .dc-block-dialog button[type=submit]{background:#022e64;color:white;white-space:nowrap}
 .dc-block-dialog button:disabled{opacity:.55;cursor:default}
 @media(max-width:500px){.dc-block-dialog{padding:14px}.dc-block-dialog textarea{font-size:16px}}
+
+/* Table settings and test values stay outside the printed document. */
+#creator .dc-data-choices button{display:grid;gap:6px;align-content:start;min-height:92px;padding:16px;color:#022e64;border-top:4px solid #022e64}
+#creator .dc-data-choices strong{font-size:15px}
+#creator .dc-data-choices span{color:#445f79;font-size:13px;font-weight:400;line-height:1.45}
+#creator .dc-table-columns>div{display:flex;align-items:center;gap:4px}
+#creator .dc-table-columns .dc-check,#creator .dc-require{display:flex;align-items:center;gap:8px;padding:6px 8px;min-height:36px}
+#creator .dc-table-columns .dc-check{flex:1;min-width:0;margin:0;background:white;border-color:transparent}
+#creator .dc-table-columns .dc-check:has(input:checked){background:#f3f8fe;border-color:#cbdef0}
+#creator .dc-table-columns input,#creator .dc-require input{flex:none;margin:0}
+#creator .dc-table-columns .dc-btn{padding:5px;min-height:34px;min-width:34px}
+#creator .dc-table-outline table{width:100%;table-layout:fixed}
+#creator .dc-table-outline th{overflow-wrap:anywhere;text-align:left}
+#creator .dc-table-outline td{color:#6b819a}
+#creator .dc-examples{min-width:0;padding:10px 13px;margin:18px 0;border:1px solid #bccde0;border-radius:8px}
+#creator .dc-examples legend{padding:0 5px;color:#022e64;font-size:15px;font-weight:700}
+#creator .dc-example{border-bottom:1px solid #d2dce7;padding-bottom:8px;margin-bottom:10px}
+#creator .dc-example .dc-sample{margin:5px 0}
+#creator .dc-example .dc-link{padding-left:0}
+@media(max-width:480px){#creator .dc-table-columns .dc-btn{min-width:40px;min-height:40px}}

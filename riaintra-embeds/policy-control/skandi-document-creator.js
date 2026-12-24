@@ -41,6 +41,10 @@ const errors={
   DOCUMENT_RICH_IMAGE_REIMPORT:"An external image must be imported as a local image for the PDF.",
   DOCUMENT_RICH_TABLE_COMPLEX:"Simplify the table to 12 columns or fewer and remove merged rows or embedded objects.",
   CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
+  CREATOR_BOOKING_TABLE:"Check the booking table source and columns. Tables are available on unsigned booking templates.",
+  DOCUMENT_BOOKING_ROWS_MISSING:"A required booking table has no usable rows. Check its selected columns, booking data or test rows.",
+  DOCUMENT_BOOKING_ROWS_LIMIT:"This booking exceeds the document limit. Check the number of rows and selected columns.",
+  DOCUMENT_BOOKING_ROW_INVALID:"A booking value cannot be printed. Check the source record.",
   CREATOR_LAYOUT_VERSION:"Update the Wix Document Creator runtime and reload before saving or releasing advanced blocks.",
   CREATOR_FIELD_POSITION:"Place each answer after a section that always appears, or use the default position.",
   CREATOR_LETTERHEAD:"Select an approved brand and footer layout.",
@@ -99,13 +103,15 @@ const errors={
   TIMEOUT:"No confirmation arrived. Check the saved record and destination before retrying."
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
-let profiles=null;
+let profiles=null,tableSources=null;
 let releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
 function request(action,input={}){
   if(pending)return Promise.reject(Error("CREATOR_BUSY"));
+  if(!tableSources&&["SAVE","DRAFT_PDF","STAGE","PUBLISH"].includes(action)&&(input.design||d)?.sections?.some(s=>s.repeat))
+    return Promise.reject(Error("CREATOR_LAYOUT_VERSION"));
   if(!profiles&&["SAVE","DRAFT_PDF","STAGE","PUBLISH"].includes(action)){
     const model=input.design||d;
     if(model&&(model.profile||model.fields?.some(f=>f.afterSection)||
@@ -456,7 +462,7 @@ function languagesPanel(){
       ${["completedBy","instructions","returnTo"].filter(k=>d[k]).map(k=>copyField(d[k],"header/"+k,t.header[k],k==="instructions")).join("")}
       ${d.sections.map((s,i)=>`<article><h3>${i+1} · ${esc(s.title)}</h3><p>${text(s.body)}</p>
         ${s.format==="paragraph"?"":copyField("Heading","sections/"+i+"/title",t.sections[i]?.title)}
-        ${copyField("Text","sections/"+i+"/body",t.sections[i]?.body,true)}</article>`).join("")}
+        ${s.repeat?"":copyField("Text","sections/"+i+"/body",t.sections[i]?.body,true)}</article>`).join("")}
       ${d.fields.map(f=>`<article><h3>${esc(f.label)}</h3>${copyField("Label","fields/"+f.key+"/label",t.fields[f.key]?.label)}
         ${f.group?copyField("Group · "+f.group,"fields/"+f.key+"/group",t.fields[f.key]?.group):""}
         ${f.type==="choice"?copyField("One option per line · "+f.options.join(" / "),"fields/"+f.key+"/options",t.fields[f.key]?.options?.join("\n"),true):""}</article>`).join("")}
@@ -465,13 +471,13 @@ function languagesPanel(){
 }
 function syncVariants(){
   for(const t of Object.values(d.translations||{})){
-    t.sections=d.sections.map((s,i)=>({...t.sections[i],anchor:s.anchor,format:s.format,standalone:s.standalone,depth:s.depth}));
+    t.sections=d.sections.map((s,i)=>({...t.sections[i],repeat:s.repeat,anchor:s.anchor,format:s.format,standalone:s.standalone,depth:s.depth}));
     t.fields=Object.fromEntries(d.fields.map(f=>[f.key,t.fields[f.key]||{}]));
   }
 }
 function previewDesign(){
   const t=variant();
-  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections.map((s,i)=>({...s,anchor:d.sections[i]?.anchor,standalone:d.sections[i]?.standalone})),...t.header,
+  return t?{...d,language:viewLanguage,title:t.title,sections:t.sections.map((s,i)=>({...s,repeat:d.sections[i]?.repeat,anchor:d.sections[i]?.anchor,standalone:d.sections[i]?.standalone})),...t.header,
     fields:d.fields.map(f=>({...f,...t.fields[f.key],label:t.fields[f.key]?.label||"",group:t.fields[f.key]?.group||""}))}:d;
 }
 
@@ -520,15 +526,65 @@ function tools(i,n){
   }
   return `<div class="dc-actions">${up?button("up","↑",'aria-label="Move up"'):""}${down?button("down","↓",'aria-label="Move down"'):""}${button("clone-block","Duplicate")}${button("remove","Remove","","dc-link")}</div>`;
 }
+const canAddTable=()=>tableSources&&d.booking&&!d.signature;
+function tablePicker(){
+  openPicker("Insert a booking table",`<p>Each saved record becomes a row. All selected columns are visible on the customer copy.</p>
+    <div class="dc-choices dc-data-choices">${Object.entries(tableSources).map(([key,t])=>
+      `<button type="button" data-dc="add-table" data-key="${esc(key)}" class="dc-btn"><strong>${esc(t.title.en)}</strong>
+      <span>${t.defaults.map(k=>esc(t.columns[k].en)).join(" · ")}</span></button>`).join("")}</div>
+    <p>Passenger tables include names only. Flights include connections. Hotel stays use the booked room count. Booking items list services and quantities.</p>`);
+}
+function tableControls(s){
+  const table=tableSources?.[s.repeat.source];
+  if(!table)return '<p class="dc-hint">Update the Document Creator backend to edit this table.</p>';
+  const selected=s.repeat.columns;
+  const order=[...selected,...Object.keys(table.columns).filter(k=>!selected.includes(k))];
+  return `${control("Table heading","title",s.title,null,"text",'maxlength="200"')}
+    <fieldset class="dc-condition dc-table-columns"><legend>${esc(table.title.en)} · Columns</legend>
+    <small>Choose up to six columns. The order applies to all languages.</small>
+    ${order.map((key,i)=>{
+      const checked=i<selected.length,label=table.columns[key].en;
+      const arrow=(by,symbol,disabled)=>button("move-column",symbol,`data-key="${esc(key)}" data-by="${by}" aria-label="Move ${esc(label)} ${by<0?"up":"down"}" ${disabled?"disabled":""}`);
+      return `<div><label class="dc-check"><input type="checkbox" data-column="${esc(key)}" ${checked?"checked":""} ${checked?selected.length===1?"disabled":"":selected.length===6?"disabled":""}>${esc(label)}</label>
+       ${checked?arrow(-1,"↑",i===0)+arrow(1,"↓",i===selected.length-1):""}</div>`;
+    }).join("")}</fieldset>
+    <label class="dc-check dc-require"><input type="checkbox" data-require-rows ${s.repeat.required?"checked":""}>Require booking rows</label>
+    <p>${s.repeat.required?"Missing rows stop document creation.":"If no data is available, this table and its heading are omitted."} Use Test booking to preview sample rows.</p>`;
+}
+function refreshTable(control,key){
+  const index=control.closest("[data-index]").dataset.index;
+  const scroll=control.closest(".dc-edit").scrollTop;
+  syncVariants();draw();
+  const panel=root.querySelector(".dc-edit");
+  panel.scrollTop=scroll;
+  const article=panel.querySelector('[data-index="'+index+'"]');
+  const target=article?.querySelector(key?'[data-column="'+key+'"]':"[data-require-rows]");
+  target?.focus({preventScroll:true});
+}
+function tableOutlines(model){
+  const lang=model.language||"en";
+  $("dcPage").querySelectorAll(".sf-prose,.dc-prose").forEach((node,i)=>{
+    const r=model.sections[i]?.repeat;
+    if(!r)return;
+    const table=tableSources?.[r.source],body=node.querySelector(".sf-instructions,.sf-rich-content,.document-rich-content");
+    if(!body)return;
+    const host=document.createElement("div");
+    host.className="document-rich-content dc-table-outline";
+    if(table)host.innerHTML=`<table aria-label="${esc(table.title[lang])}"><thead><tr>${r.columns.map(k=>"<th>"+esc(table.columns[k][lang])+"</th>").join("")}</tr></thead>
+      <tbody><tr>${r.columns.map(()=>"<td>—</td>").join("")}</tr></tbody></table>`;
+    else host.textContent="Booking table unavailable";
+    body.replaceWith(host);
+  });
+}
 function chapters(){
-  return `<div class="dc-between"><h2>Sections</h2>${button("import","Import text")}</div>
+  return `<div class="dc-between"><h2>Sections</h2>${canAddTable()?button("tables","Insert booking table"):""}${button("import","Import text")}</div>
     <p>${d.booking?"Any included section is visible to booking members. Keep private notes in staff fields.":"Write the text that will appear on the document."} Import a PDF, Word file, HTML, Markdown or plain text to append sections for review.</p>
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
     ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>${s.number?"Section "+esc(s.number):"Content block"}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
       ${condition(s)}
-      ${editions?control("Block style","format",s.format||"numbered",{numbered:"Numbered section",heading:"Plain heading",paragraph:"Paragraph",break:"Start on a new page"}):""}
-      ${s.format==="paragraph"?"":control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}</article>`).join("")}
+      ${s.repeat?tableControls(s):`${editions?control("Block style","format",s.format||"numbered",{numbered:"Numbered section",heading:"Plain heading",paragraph:"Paragraph",break:"Start on a new page"}):""}
+      ${s.format==="paragraph"?"":control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}`}</article>`).join("")}
     <div class="dc-between">${button("add","Add section")}${button("next","Continue","","dc-primary")}</div>`;
 }
 function placement(f){
@@ -536,7 +592,7 @@ function placement(f){
   const choices={"":d.kind==="AGREEMENT"?"Default · before terms":"Default · after sections",start:"Before all sections"};
   let current=f.afterSection||"";
   d.sections.forEach((s,i)=>{
-    if(s.when)return;
+    if(s.when||s.repeat)return;
     const key="section-"+i;
     choices[key]="After "+(i+1)+" · "+blockName("sections",s,i).slice(0,58);
     if(s.anchor&&s.anchor===f.afterSection)current=key;
@@ -580,7 +636,7 @@ function missingItems(){
       todo.push(["languages","Review "+languages[code]]);
   }else for(const [code,t] of Object.entries(d.translations||{})){
     if(!t.title?.trim()||["returnTo","completedBy","instructions"].some(k=>d[k]&&!t.header[k]?.trim())||
-      t.sections.some(s=>!s.body?.trim()||s.format!=="paragraph"&&!s.title?.trim())||
+      t.sections.some((s,i)=>!d.sections[i]?.repeat&&!s.body?.trim()||s.format!=="paragraph"&&!s.title?.trim())||
       d.fields.some(f=>!t.fields[f.key]?.label?.trim()||f.group&&!t.fields[f.key].group?.trim()||
         f.type==="choice"&&t.fields[f.key].options?.length!==f.options.length))
       todo.push(["languages","Complete "+languages[code]]);
@@ -589,11 +645,12 @@ function missingItems(){
   if(manual(d)&&!d.revision?.trim())todo.push(["details","Enter the revision"]);
   if(!hasFields(d)&&!d.sections.length)todo.push(["sections","Add at least one section"]);
   d.sections.forEach((s,i)=>{
+    if(s.repeat&&(!canAddTable()||!tableSources[s.repeat.source]))todo.push(["sections","Check booking table "+(i+1),i]);
     if(s.when&&(!d.booking||d.signature||!sourceNames[s.when.source]||
       ["equals","above","below"].includes(s.when.op)&&!s.when.value?.trim()||
       ["above","below"].includes(s.when.op)&&!Number.isFinite(Number(s.when.value))))
       todo.push(["sections","Check the condition for section "+(i+1),i]);
-    if((s.format!=="paragraph"&&!s.title.trim())||!s.body.trim())todo.push(["sections","Complete or remove section "+(i+1),i]);
+    if((s.format!=="paragraph"&&!s.title.trim())||!s.repeat&&!s.body.trim())todo.push(["sections","Complete or remove section "+(i+1),i]);
   });
   if(hasFields(d)&&!d.fields.length)todo.push(["fields","Add at least one field"]);
   const seen=new Set();
@@ -749,11 +806,12 @@ function renderSheet(){
   const d={brand:"travels",...previewDesign()};
   if(!window.SkandiForm.applies(d)){
     window.SkandiForm.decorate?.($("dcLetterhead"),$("dcLetterFooter"),{layout:d,number:d.code,version:manual(d)?d.revision:row?.version,date:d.effectiveDate,mode:"Layout preview"});
-    return;
+    tableOutlines(d);return;
   }
   window.SkandiForm.mount($("dcPage"),{layout:d,title:d.title,number:d.code,version:manual(d)?d.revision:row?.version,
     fields:d.fields.filter(f=>!customerCopy||f.source||f.audience==="customer"),sections:d.sections,
     mode:customerCopy?"Member preview":"Layout preview"});
+  tableOutlines(d);
 }
 function sheet(){
   const d={brand:"travels",...previewDesign()};
@@ -862,6 +920,7 @@ function outline(){
     ${d.kind==="AGREEMENT"?fields+sections:sections+fields}
     <div class="dc-insert">${profiles?button("blocks","Add block"):""}${button("paragraph","Add paragraph")}
       ${d.booking&&!d.signature&&bindings?button("binding","Insert data field"):""}
+      ${canAddTable()?button("tables","Insert booking table"):""}
       ${rows.some(r=>r.id!==row?.id)?button("reuse","From another document"):""}
     </div>
     <p class="dc-muted">Drag within a group or use the move buttons. Subsections move with their heading.</p>
@@ -904,6 +963,7 @@ function inspector(){
       if(!item)return;
       if(heading&&item.format!=="heading"&&d.style!=="letter")heading.dataset.prefix=item.number+". ";
       bind(heading,"sections",i,"title",item.title);
+      if(item.repeat)return;
       const content=node.querySelector(".sf-rich-content,.sf-instructions,.document-rich-content");
       bind(content,"sections",i,"body",item.body);
     });
@@ -1066,7 +1126,7 @@ function copyableLayout(){
 }
 function choicesForReuse(){
   const compatible=!!reuse.booking===!!d.booking&&(reuse.language||"en")===defaultLanguage();
-  const sections=compatible?reuse.sections.map((s,i)=>s.when&&(!bindings||d.signature)?"":button("reuse-block",blockName("sections",s,i),`data-key="sections" data-pos="${i}"`)).join(""):"";
+  const sections=compatible?reuse.sections.map((s,i)=>s.repeat&&!canAddTable()||s.when&&(!bindings||d.signature)?"":button("reuse-block",blockName("sections",s,i),`data-key="sections" data-pos="${i}"`)).join(""):"";
   const fields=compatible&&hasFields(d)?reuse.fields.map((f,i)=>{
     if(f.source&&(!d.booking||d.signature||!Object.hasOwn(sourceNames,f.source)))return "";
     if(f.audience==="customer"&&(!d.booking||d.kind!=="FORM"))return "";
@@ -1105,12 +1165,42 @@ function copyBlock(source,type,i){
   position[type]=d[type].length-1;
   reuse=null;step=type;customerCopy=false;viewLanguage="";syncVariants();draw();scrollToBlock(type);
 }
+// Examples live only in the test dialog. Never put sample values into d,
+// draft snapshots, translation state or autosave requests.
+function testSources(){
+  const map=new Map();
+  for(const {repeat:r} of d.sections){
+    if(!r||!tableSources?.[r.source])continue;
+    if(!map.has(r.source))map.set(r.source,new Set());
+    for(const k of r.columns)map.get(r.source).add(k);
+  }
+  return map;
+}
+function exampleRow(key,columns){
+  const t=tableSources[key],language=viewLanguage||defaultLanguage();
+  return `<div class="dc-example"><div class="dc-sample">${[...columns].map(col=>
+    `<label>${esc(t.columns[col][language])}<input data-example-cell="${esc(col)}" maxlength="120" autocomplete="off"></label>`).join("")}</div>
+    ${button("remove-example","Remove row","","dc-link")}</div>`;
+}
+function exampleTables(){
+  return [...testSources()].map(([key,columns])=>`<fieldset class="dc-examples" data-examples="${esc(key)}">
+    <legend>${esc(tableSources[key].title[viewLanguage||defaultLanguage()])}</legend>
+    <div class="dc-example-rows">${exampleRow(key,columns)}</div>
+    ${button("add-example","Add example row",`data-key="${esc(key)}"`)}</fieldset>`).join("");
+}
+function exampleValues(){
+  return Object.fromEntries([...$("dcPicker").querySelectorAll("[data-examples]")].map(group=>[
+    group.dataset.examples,[...group.querySelectorAll(".dc-example")].map(row=>
+      Object.fromEntries([...row.querySelectorAll("[data-example-cell]")].map(el=>[el.dataset.exampleCell,el.value.trim()]))
+    ).filter(row=>Object.values(row).some(Boolean))
+  ]));
+}
 function testPicker(){
   const seen=new Set(d.fields.map(f=>f.source).filter(Boolean));
   for(const s of d.sections)if(s.when)seen.add(s.when.source);
   openPicker("Test a booking",`<p>Use example values only. Leave a field blank to test missing information. Missing required values can prevent delivery. These values appear only in this preview.</p>
     <div class="dc-sample">${[...seen].map(key=>`<label>${esc(sourceNames[key])}<input type="text" data-sample="${esc(key)}" maxlength="240" autocomplete="off"></label>`).join("")}</div>
-    ${button("test-pdf","Preview test PDF","","dc-primary")}`);
+    ${exampleTables()}${button("test-pdf","Preview test PDF","","dc-primary")}`);
 }
 
 function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review"};}
@@ -1211,6 +1301,7 @@ async function load(){
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
     layoutTools=!!(result.layoutTools&&window.SkandiRich);
+    tableSources=result.bookingSources&&result.editions&&result.richSections&&result.bookingTables||null;
     profiles=layoutTools&&editions&&result.richSections&&result.designProfiles&&window.SkandiRich.openBlocks?result.designProfiles:null;
     translationCenter=!!(result.translationCenter&&editions&&window.SkandiTranslations&&window.SkandiRich);
     bindings=!!result.bookingSources;
@@ -1220,7 +1311,7 @@ async function load(){
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
   }catch(err){
-    state="offline";profiles=null;caps={};rows=[];categories=[];
+    state="offline";profiles=null;tableSources=null;caps={};rows=[];categories=[];
     listWarning=err.message==="TIMEOUT"?"The Wix controller did not answer the Document Creator request.":errors[err.message]||"The authoring service did not confirm access.";
   }
   if(!root.hidden)draw();
@@ -1264,10 +1355,19 @@ root.addEventListener("input",e=>{
     else if(["start","end"].includes(el.value))field.afterSection=el.value;
     else{
       const section=d.sections[Number(el.value.slice("section-".length))];
-      if(!section||section.when)return;
+      if(!section||section.when||section.repeat)return;
       field.afterSection=(section.anchor??="ref-"+crypto.randomUUID());
     }
     syncVariants();draw();scrollToBlock("fields");return;
+  }
+  if((el.dataset.column||el.hasAttribute("data-require-rows"))&&editable()&&!waiting&&canAddTable()){
+    const r=d.sections[Number(el.closest("[data-index]").dataset.index)]?.repeat;
+    if(!r)return;
+    const key=el.dataset.column;
+    if(!key)r.required=el.checked;
+    else if(el.checked&&r.columns.length<6&&Object.hasOwn(tableSources[r.source].columns,key)&&!r.columns.includes(key))r.columns.push(key);
+    else if(!el.checked&&r.columns.length>1)r.columns=r.columns.filter(k=>k!==key);
+    return refreshTable(el,key);
   }
   if(el.dataset.when&&editable()&&!waiting){
     const item=d.sections[Number(el.closest("[data-index]").dataset.index)];
@@ -1310,8 +1410,8 @@ root.addEventListener("input",e=>{
   if(key==="options")value=value.split("\n");
   if(["markets","audiences","services"].includes(key))value=value.split(",").map(x=>x.trim().toUpperCase()).filter(Boolean);
   if(key==="width"||key==="maxLength")value=Number(value);
-  if(key==="signature"&&value&&(d.fields.some(f=>f.source)||d.sections.some(s=>s.when))){
-    el.checked=false;notice("Remove booking values and conditional sections before requesting a member signature. Only answers entered by the member can be signed.",true);return;
+  if(key==="signature"&&value&&(d.fields.some(f=>f.source)||d.sections.some(s=>s.when||s.repeat))){
+    el.checked=false;notice("Remove booking values, tables and conditional sections before requesting a member signature. Only answers entered by the member can be signed.",true);return;
   }
   if(key==="footerStyle")d.brand||="travels";
   if(key==="fontSize"){
@@ -1322,8 +1422,8 @@ root.addEventListener("input",e=>{
     record.audience=value==="customer"?"customer":"staff";
     if(record.source){record.type="string";record.box="standard";}
   }else if(key==="booking"){
-    if(value==="false"&&d.sections.some(s=>s.when)){
-      el.value="true";notice("Remove booking conditions before switching to a staff form.",true);return;
+    if(value==="false"&&d.sections.some(s=>s.when||s.repeat)){
+      el.value="true";notice("Remove booking tables and conditions before switching to a staff form.",true);return;
     }
     d.booking=value==="true";
     if(!d.booking){d.signature=false;customerCopy=false;d.fields.forEach(f=>{f.audience="staff";f.source="";});}
@@ -1397,14 +1497,38 @@ root.addEventListener("click",e=>{
     const type=action==="paragraph"?"sections":key;
     return insertBlock(type,type==="fields"?field("",d.fields.at(-1)?.group||"Details"):{title:"",body:"",depth:0,...(action==="paragraph"?{format:"paragraph"}:{})});
   }
+  if(action==="tables"&&editable()&&canAddTable())return tablePicker();
+  if(action==="add-table"&&editable()&&canAddTable()&&Object.hasOwn(tableSources,key)){
+    const table=tableSources[key];$("dcPicker").close();
+    return insertBlock("sections",{title:table.title[defaultLanguage()],body:"",format:"heading",
+      repeat:{source:key,columns:[...table.defaults],required:false}});
+  }
+  if(action==="move-column"&&editable()&&canAddTable()){
+    const columns=d.sections[Number(btn.closest("[data-index]").dataset.index)].repeat.columns;
+    const from=columns.indexOf(key),to=from+Number(btn.dataset.by);
+    if(from>=0&&to>=0&&to<columns.length)[columns[from],columns[to]]=[columns[to],columns[from]];
+    return refreshTable(btn,key);
+  }
   if(action==="binding")return bindingPicker();
   if(action==="cancel-picker"){$("dcPicker").close();reuse=null;return;}
   if(action==="test")return testPicker();
+  if(action==="add-example"||action==="remove-example"){
+    const host=btn.closest("[data-examples]"),items=host.querySelector(".dc-example-rows");
+    const add=host.querySelector('[data-dc="add-example"]');
+    if(action==="remove-example")btn.closest(".dc-example").remove();
+    else if(items.childElementCount<12){
+      items.insertAdjacentHTML("beforeend",exampleRow(key,testSources().get(key)));
+      items.lastElementChild.querySelector("input").focus();
+    }
+    add.disabled=items.childElementCount>=12;
+    return;
+  }
   if(action==="test-pdf"){
+    const sampleRows=exampleValues();
     const sample=Object.fromEntries([...root.querySelectorAll("[data-sample]")].map(x=>[x.dataset.sample,x.value]));
     $("dcPicker").close();
     return run("Generating test copy…",async()=>{
-      const {file}=await request("DRAFT_PDF",{id:row?.id,updatedAt:row?.updatedAt,design:d,language:viewLanguage||defaultLanguage(),customerCopy:true,sample});
+      const {file}=await request("DRAFT_PDF",{id:row?.id,updatedAt:row?.updatedAt,design:d,language:viewLanguage||defaultLanguage(),customerCopy:true,sample,...(Object.keys(sampleRows).length?{sampleRows}:{})});
       await window.SkandiRich.showPdf(file);
       return "Test PDF only. No document was issued or sent.";
     });
@@ -1535,7 +1659,7 @@ root.addEventListener("click",e=>{
     if(action==="add")scrollToBlock(step);
     return;
   }
-  if(action==="save"&&!bindings&&(d.sections.some(s=>s.when)||d.fields.some(f=>f.source&&!Object.hasOwn(baseSources,f.source))))
+  if(action==="save"&&!bindings&&(d.sections.some(s=>s.when||s.repeat)||d.fields.some(f=>f.source&&!Object.hasOwn(baseSources,f.source))))
     return notice("Update the Document Creator runtime before saving booking fields or conditions.",true);
   if(action==="save"&&d.sections.some(s=>s.bodyHtml!==undefined)&&!richSections)return notice("Update the Wix backend before saving rich sections.",true);
   if(action==="save"&&letterheaded(d)&&!manualLetterhead)return notice("Update the Wix Document Creator backend before saving letterhead or hierarchy changes.",true);
@@ -1599,7 +1723,7 @@ function referenceContext(){
   if((!root.hidden||translation)&&source&&source.kind!=="POLICY"){
     const outline=sectionNumbers(source.sections);
     context={staff:!source.booking,sections:outline.flatMap((s,i)=>{
-      if(s.when)return [];
+      if(s.when||s.repeat)return [];
       return [{text:(s.format==="paragraph"?"Paragraph "+(i+1):s.number+" "+(s.title||"Section")),label:s.title,anchor:s.anchor,
         assign(){
           const anchor=source.sections[i].anchor??="ref-"+crypto.randomUUID();

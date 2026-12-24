@@ -1,5 +1,9 @@
 # Document Filler
 
+## INFO / LOG · 2026-12-24 · DC-04 booking rows
+
+The existing member sheet displays read-only tables from the assigned copy. It does not query orders, accept table edits or replace the rows when a booking changes. The usual member and document status checks still apply. See [DC-04](../../docs/releases/document-creator.md#dc-04-booking-tables).
+
 ## INFO / LOG · 2026-12-24 · DC-03 form layout
 
 The shared sheet renders approved content blocks and places answers by field key and section anchor. Only the positions of member-visible fields cross the member boundary. A printed checklist or signature line has no editable value. Save, submit, signing and download permissions remain with the existing member controller and backend.

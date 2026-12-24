@@ -695,3 +695,46 @@ test("a standalone block leaves subsequent section numbers intact and can be ins
   assert.equal(sections[2].standalone,true);
   assert.match(sections[3].bodyHtml,/<p>Before<\/p><table data-block="facts">.*<th>City<\/th><td>Stockholm<\/td>.*<\/table><p>After<\/p>/);
 });
+
+test("DC-04 authors can choose and reorder customer columns, preview examples and save only the binding",async t=>{
+  const bookingTables=Function(read("src/backend/SKANDI_CORE/documentBookingTables.js").replace(/^export /gm,"")+";return bookingTables;")();
+  const {q,input,click,doc,events,complete}=await workspace(t,{bookingTables});
+  q('[data-key="booking"]').click();
+  click("tables");
+  assert.equal(doc.querySelectorAll('[data-dc=add-table]').length,4);
+  q('[data-dc=add-table][data-key=passengers]').click();
+  const headers=()=>[...doc.querySelectorAll("#dcPage .dc-table-outline th")].map(el=>el.textContent);
+  assert.deepEqual(headers(),["First name","Last name"]);
+  assert.equal(q("[data-live=body]"),null);
+  q('[data-dc=move-column][data-key=family][data-by="-1"]').click();
+  assert.deepEqual(headers(),["Last name","First name"]);
+  q("[data-column=given]").click();
+  assert.equal(q("[data-column=family]").disabled,true);
+  assert.deepEqual(headers(),["Last name"]);
+  q("[data-column=given]").click();
+  q("[data-require-rows]").click();
+  click("test");
+  input("[data-examples=passengers] [data-example-cell=given]","TestName");
+  click("add-example");
+  input(".dc-example:nth-child(2) [data-example-cell=family]","TestFamily");
+  click("add-example");
+  q(".dc-example:nth-child(3) [data-dc=remove-example]").click();
+  click("test-pdf");
+  const preview=events.at(-1).payload;
+  assert.equal(preview.action,"DRAFT_PDF");
+  assert.equal(preview.input.sampleRows.passengers.length,2);
+  assert.equal(preview.input.sampleRows.passengers[0].given,"TestName");
+  assert.equal(preview.input.sampleRows.passengers[1].family,"TestFamily");
+  await complete({ok:false,error:"CREATOR_UNCONFIRMED"});
+  click("save");
+  const {action,input:data}=events.at(-1).payload;
+  assert.equal(action,"SAVE");
+  assert.deepEqual(JSON.parse(JSON.stringify(data.design.sections[0].repeat)),{source:"passengers",columns:["family","given"],required:true});
+  assert.doesNotMatch(JSON.stringify(data),/TestName|TestFamily|sampleRows/);
+});
+
+test("DC-04 hides table tools on a backend without the table catalog",async t=>{
+  const {q}=await workspace(t);
+  q('[data-key="booking"]').click();
+  assert.equal(q("[data-dc=tables]"),null);
+});
