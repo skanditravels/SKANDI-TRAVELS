@@ -1,19 +1,19 @@
 import { SITE_MAP } from "public/siteMap";
 import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
-import { releaseDate, reviewNote, recordEvent, publicFlow, assignedTo, checkDecision, checkedProfile,
+import { releaseFingerprint, releaseDate, reviewNote, recordEvent, publicFlow, assignedTo, checkDecision, checkedProfile,
   reviewTransition, requireRelease, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
-import { letterhead, translateDesign, bookingSources, validateCondition, resolveBookingSections } from "backend/SKANDI_CORE/documentEditions";
+import { templateAvailable, letterhead, translateDesign, bookingSources, validateCondition, resolveBookingSections } from "backend/SKANDI_CORE/documentEditions";
 // Authoring sources only. Never expose a draft as a public Careers template.
 // Each destination remains authoritative for versions, permissions and delivery.
-import { randomUUID } from "crypto";
+import { randomUUID, createHash } from "crypto";
 import { checkSectionReferences, normalizeRichHtml, richPlainText } from "backend/SKANDI_CORE/documentRich";
 import { listPolicyDocumentsCore, policyReviewCore, comparePolicyRevisionCore, policyCreatorAccessCore, policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
 import { publishCreatorDefinitionCore } from "backend/SKANDI_CORE/documentControl";
 import { buildForm, activeMappings, editableDefinition } from "backend/SKANDI_CORE/documentForms";
 import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
 import { restRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
-import { getDocuNetAdminBootstrapCore, createDocuNetUploadCore, finalizeDocuNetUploadCore,
+import { resumeCreatorUploadCore, checkCreatorDocuNetCore, getDocuNetAdminBootstrapCore, createDocuNetUploadCore, finalizeDocuNetUploadCore,
   getDocuNetRevisionHistoryCore, getDocuNetViewerBootstrapCore, publishScheduledDocuNetCore, setDocuNetDocumentStatusCore } from "backend/SKANDI_CORE/docuNet";
 
 const table="document_templates", source="SKANDI_CREATOR_V1";
@@ -183,7 +183,7 @@ function summary(r){
     releaseFailed:(f.events?.at(-1)?.action||r.lastAction)==="RELEASE_FAILED",
     expiresOn:d?.expiresOn||r.expiresOn,parentId:r.payload?.parentId||r.parentId,
     owner:d?.owner||r.owner||"",language:d?.language||r.language||"en",
-    kind:d?.kind||r.kind,version:r.payload?.receipt?.version||r.version};
+    kind:d?.kind||r.kind,version:r.payload?.receipt?.version||r.version||d?.revision||r.draftVersion};
 }
 function detail(r,assigned=false){
   const payload=r.payload;
@@ -191,6 +191,7 @@ function detail(r,assigned=false){
   const data=summary(r);
   if(assigned)delete data.translationStatus;
   return {...data,assigned,flow:publicFlow(payload.flow),revising:!!payload.previous,
+    recovery:!assigned&&r.status==="PROCESSING"&&payload.attempt?payload.attempt.action:null,
     translationReview:reviewInfo({...payload,design},r.status==="PUBLISHED"),design,
     receipt:payload.receipt||null,staged:r.status==="STAGED"};
 }
@@ -205,7 +206,7 @@ async function readAssigned(id,session,caps){
 }
 async function inbox(session,caps){
   const rows=await restRequest({table,query:{...assignedRows(session.profile.skId),
-    select:"id,title,entity_id,status,updated_at,member_id,kind:payload->design->>kind,owner:payload->design->>owner,author:payload->flow->>author,departmentId:payload->flow->>departmentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt",
+    select:"id,title,entity_id,status,updated_at,member_id,kind:payload->design->>kind,language:payload->design->>language,draftVersion:payload->design->>revision,owner:payload->design->>owner,author:payload->flow->>author,departmentId:payload->flow->>departmentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt",
     order:"updated_at.asc,id.asc",limit:500}});
   requireThat(Array.isArray(rows),"CREATOR_UNCONFIRMED");
   return rows.flatMap(r=>{
@@ -325,23 +326,27 @@ function pdf(d,id,preview=false,member=false,language){
   const editions=preview?[]:Object.keys(d.translations||{}).map(args);
   return renderDocumentPdf({...args(language),editions});
 }
-async function stage(d,id,previous){
-  const file=await pdf(d,id),requestId="creator-"+randomUUID();
-  const metadata={...previous,documentCode:d.code,title:d.title,revision:d.revision,category:d.category,owner:d.owner,
+function manualMetadata(d,previous){
+  return {...previous,documentCode:d.code,title:d.title,revision:d.revision,category:d.category,owner:d.owner,
     documentType:d.kind,services:d.services,markets:d.markets,audiences:d.audiences,effectiveDate:d.effectiveDate,
     requiresAcknowledgement:d.requiresAcknowledgement,searchText:d.sections.map(s=>s.title+" "+s.body).join("\n")};
+}
+async function upload(file,metadata,attempt){
+  const {requestId,checksum}=attempt;
   const session=await createDocuNetUploadCore({requestId,metadata,file:{name:file.fileName,size:file.size,type:"application/pdf"}});
   requireThat(session.requestId===requestId&&session.bucket==="docunet-controlled"&&session.path,"CREATOR_UNCONFIRMED");
   const result=await storageUploadBase64Object({bucket:session.bucket,path:session.path,dataBase64:file.base64,
     mimeType:"application/pdf",upsert:false});
   requireThat(result.ok&&result.sizeBytes===file.size&&result.path===session.path,"CREATOR_UNCONFIRMED");
-  const draft=await finalizeDocuNetUploadCore({requestId});
+  return finalizeDocuNetUploadCore({requestId},checksum);
+}
+async function stageReceipt(d,draft){
   requireThat(draft?.ok&&draft.status==="DRAFT"&&draft.documentId&&draft.revisionId,"CREATOR_UNCONFIRMED");
   const h=await getDocuNetRevisionHistoryCore({documentId:draft.documentId});
   const current=h.revisions.find(r=>r.current);
   requireThat(current&&h.updatedAt&&h.revisions.some(r=>r.revisionId===draft.revisionId&&r.revision===d.revision&&r.status==="DRAFT"),
     "CREATOR_UNCONFIRMED");
-  return {destination:"DocuNet Administration",version:d.revision,documentId:draft.documentId,revisionId:draft.revisionId,
+  return {destination:"DocuNet Administration",pages:draft.pageCount,version:d.revision,documentId:draft.documentId,revisionId:draft.revisionId,
     expectedUpdatedAt:h.updatedAt,expectedRevisionId:current.revisionId};
 }
 async function publishManual(receipt){
@@ -355,19 +360,83 @@ async function publishManual(receipt){
   }
   const verified=await getDocuNetRevisionHistoryCore({documentId});
   requireThat(verified.revisions.some(published),"CREATOR_UNCONFIRMED");
-  return {destination:"DocuNet",version,documentId,revisionId,expectedRevisionId:revisionId,expectedUpdatedAt:verified.updatedAt};
+  requireThat(verified.available===true,"CREATOR_NOT_AVAILABLE");
+  return {destination:"DocuNet",version,documentId,revisionId,expectedRevisionId:revisionId,
+    pages:verified.pages,publishedAt:verified.publishedAt,expectedUpdatedAt:verified.updatedAt};
 }
-async function publishTemplate(row,d,scheduledActor){
+async function checkTemplate(row,d){
   const target=row.payload.target;
   requireThat(target,"CREATOR_CODE");
   for(const lang of [d.language,...Object.keys(d.translations)])await pdf(d,row.id,true,false,lang); // Check all layout text with the actual renderer before activation.
   const mappings=await activeMappings(d.code);
   requireThat(!mappings.some(m=>m.required),"CREATOR_MAPPING_REQUIRED");
+}
+async function publishTemplate(row,d,scheduledActor,publicationId){
+  const target=row.payload.target;
+  await checkTemplate(row,d);
   const r=await publishCreatorDefinitionCore({...target,code:d.code,title:d.title,category:d.category,owner:d.owner,
-    fields:d.fields,requirements:{signature:d.signature,approval:d.approval},reason:"Published from Document Creator "+row.id},layout(d,row.id),scheduledActor);
+    fields:d.fields,requirements:{signature:d.signature,approval:d.approval},reason:"Published from Document Creator "+row.id},{...layout(d,row.id),publicationId},scheduledActor);
   requireThat(r?.ok&&r.definition?.code===d.code&&r.definition.template_version&&r.definition.active===true,"CREATOR_UNCONFIRMED");
   return {destination:"Document Control",version:r.definition.template_version,code:d.code};
 }
+async function currentTemplate(row,d){
+  const [def]=await restRequest({table:"document_definitions",query:{code:"eq."+d.code,limit:1,
+    select:"code,active,template_version,updated_at,field_schema"}});
+  const layout=def?.field_schema?.layout;
+  // A later draft can have the same authoring ID. Reconcile a lost response
+  // only with the exact operation that wrote the active layout.
+  if(row.payload.attempt&&(!row.payload.attempt.publicationId||
+      layout?.publicationId!==row.payload.attempt.publicationId))return null;
+  return def?.code===d.code&&def.active===true&&def.template_version&&layout?.creator===row.id&&templateAvailable(layout)?
+    {destination:"Document Control",version:def.template_version,code:d.code}:null;
+}
+
+// Run checks on the author's saved version. Checks never issue a document,
+// create an upload session, record a view or authorize a later release.
+async function checkRelease(row,d,session){
+  const {design,reviews,receipt,previous,flow={}}=row.payload;
+  const manual=publications.includes(d.kind);
+  requireThat(["DRAFT","STAGED","PUBLISHED"].includes(row.status)&&
+    !["IN_REVIEW","ARCHIVED","WITHDRAWN"].includes(flow.state),"CREATOR_REVIEW_STATE");
+  const released=row.status==="PUBLISHED";
+  const selected=included(design);
+  if(!released){
+    requireReviewedEditions(selected,reviews);
+    await requireRelease(flow,envelope(row.payload),row.member_id,peer=>destinationAccess(peer,d.kind),session,flow.state==="SCHEDULED");
+  }
+  if(!manual)requireThat(!d.expiresOn||d.expiresOn>today(),"CREATOR_RELEASE_DATE");
+  const report={checkedAt:new Date().toISOString(),version:receipt?.version||d.revision,effectiveDate:d.effectiveDate,
+    languages:[d.language,...Object.keys(d.translations||{})],destination:manual?"DocuNet":"Document Control"};
+  if(manual){
+    if(!receipt){
+      if(row.payload.attempt?.requestId)throw Error("CREATOR_RETRY_PENDING");
+      await pdf(d,row.id);
+    }
+    requireThat(!!receipt===(row.status!=="DRAFT"),"CREATOR_UNCONFIRMED");
+    const status=await checkCreatorDocuNetCore(manualMetadata(d,previous),receipt);
+    if(released&&status.state!=="PUBLISHED")throw Error("CREATOR_NOT_AVAILABLE");
+    if(status.state==="PUBLISHED"&&status.audienceMatch){
+      const url=new URL(SITE_MAP.docunet,EMAIL_PLATFORM.siteUrl);
+      url.searchParams.set("documentId",receipt.documentId);
+      report.href=url.href;
+    }
+    return {...report,...status};
+  }
+  if(released){
+    const active=await currentTemplate(row,d);
+    requireThat(active&&active.version===receipt?.version,"CREATOR_NOT_AVAILABLE");
+    return {...report,state:"PUBLISHED"};
+  }
+  if(row.payload.attempt&&await currentTemplate(row,d))throw Error("CREATOR_RETRY_PENDING");
+  const binding=row.payload.target;
+  const [existing]=await restRequest({table:"document_definitions",query:{code:"eq."+d.code,limit:1,
+    select:"code,template_version,updated_at"}});
+  requireThat(binding&&(binding.newCode?!existing:existing&&existing.template_version===binding.expectedTemplateVersion&&
+    existing.updated_at===binding.expectedUpdatedAt),"DOCUMENT_CHANGED_RELOAD");
+  await checkTemplate(row,d);
+  return {...report,state:"READY"};
+}
+
 // Only stable reader routes. Never return signed files, instances or unpublished drafts.
 async function referenceOptions(includeStaff){
   const {policies}=await listPolicyDocumentsCore();
@@ -425,12 +494,12 @@ export async function documentCreatorCore({action,input={}}={}){
     // A missing category or draft listing must not hide the authorized workspace.
     // All save and publish calls recheck access and destination independently.
     const [listing,admin,assignedList]=await Promise.allSettled([
-      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,expiresOn:payload->design->>expiresOn,parentId:payload->>parentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt,translationStatus:payload->translationStatus,lastAction:payload->>lastAction,version:payload->receipt->>version",
+      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,expiresOn:payload->design->>expiresOn,parentId:payload->>parentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt,translationStatus:payload->translationStatus,lastAction:payload->>lastAction,version:payload->receipt->>version,draftVersion:payload->design->>revision",
         order:"updated_at.desc",limit:500}}),
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -455,7 +524,10 @@ export async function documentCreatorCore({action,input={}}={}){
     const {reviews}=reviewEditions(d,existing?.reviews,approve,skId);
     let flow=existing?.flow||recordEvent({},"CREATE",skId);
     if(approve.length)flow=recordEvent(flow,"LANGUAGES",skId,"",{languages:approve});
-    return {row:detail(await write(skId,row,"DRAFT",{...existing,design:d,target:binding,reviews,flow}))};
+    // Re-saving without changes must not lose a recoverable upload. A changed
+    // design must never reuse the PDF or definition of a previous attempt.
+    const attempt=existing?.attempt&&releaseFingerprint(existing.design)===releaseFingerprint(d)?existing.attempt:null;
+    return {row:detail(await write(skId,row,"DRAFT",{...existing,attempt,design:d,target:binding,reviews,flow}))};
   }
   const assigned=input.assigned===true;
   const row=assigned?await readAssigned(input.id,session,caps):await read(input.id,skId,caps);
@@ -491,6 +563,15 @@ export async function documentCreatorCore({action,input={}}={}){
   const selected=included(sourceDesign);
   const d=normalize(selected,true),manual=publications.includes(d.kind);
   if(action==="PDF")return {file:await pdf(d,row.id,true,input.customerCopy===true,input.language)};
+  if(action==="CHECK_RELEASE")return {report:await checkRelease(row,d,session)};
+  if(action==="RECOVER"){
+    const attempt=row.payload.attempt;
+    requireThat(input.confirmed===true&&row.status==="PROCESSING"&&attempt&&
+      (attempt.action==="STAGE"&&manual||attempt.action==="PUBLISH"),"CREATOR_REVIEW_STATE");
+    requireThat(Date.now()-Date.parse(row.updated_at)>=120000,"CREATOR_STILL_PROCESSING");
+    if(attempt.scheduled)requireThat(flow.state==="SCHEDULED"&&flow.runAt&&flow.runAt<=today(),"CREATOR_RELEASE_DATE");
+    return {row:detail(await dispatch(row,attempt.action,d,session,attempt.scheduled===true))};
+  }
   if(action==="REVISE"){
     requireThat(row.status==="PUBLISHED"&&!(manual&&flow.state==="WITHDRAWN"),"DOCUMENT_CHANGED_RELOAD");
     const previous=receipt;
@@ -520,16 +601,35 @@ export async function documentCreatorCore({action,input={}}={}){
 async function dispatch(row,action,d,session,scheduled=false){
   const scheduledActor=scheduled?session:null;
   const owner=row.member_id,p=row.payload,flow=p.flow||{};
-  if(row.status==="DRAFT")requireReviewedEditions(included(p.design),p.reviews);
+  const stage=action==="STAGE",manual=publications.includes(d.kind);
+  const originalStatus=manual&&!stage?"STAGED":"DRAFT";
+  if(originalStatus==="DRAFT")requireReviewedEditions(included(p.design),p.reviews);
   await requireRelease(flow,envelope(p),owner,peer=>destinationAccess(peer,d.kind),session,scheduled);
-  if(action==="PUBLISH")requireThat((!d.effectiveDate||d.effectiveDate<=today())&&
+  if(!stage)requireThat((!d.effectiveDate||d.effectiveDate<=today())&&
     (!d.expiresOn||today()<d.expiresOn),"CREATOR_RELEASE_DATE");
-  const lock=await write(owner,row,"PROCESSING",p);
+  // Store the recovery key privately before a destination write. The row's
+  // timestamp and status protect both first attempts and explicit retries.
+  const prior=p.attempt?.action===action?p.attempt:null;
+  let attempt={...prior,action,scheduled};
+  if(!manual&&!prior)attempt.publicationId=randomUUID();
+  let lock=await write(owner,row,"PROCESSING",{...p,attempt});
   let receipt;
   try{
-    if(action==="STAGE")receipt=await stage(d,row.id,p.previous);
-    else if(!publications.includes(d.kind))receipt=await publishTemplate(row,d,scheduledActor);
-    else if(!scheduledActor)receipt=await publishManual(p.receipt);
+    if(stage){
+      const meta=manualMetadata(d,p.previous);
+      let draft=prior?.requestId?await resumeCreatorUploadCore(prior,meta):null;
+      if(!draft){
+        const file=await pdf(d,row.id);
+        attempt={action,scheduled,requestId:"creator-"+randomUUID(),
+          checksum:createHash("sha256").update(file.base64,"base64").digest("hex")};
+        lock=await write(owner,lock,"PROCESSING",{...p,attempt});
+        draft=await upload(file,meta,attempt);
+      }
+      receipt=await stageReceipt(d,draft);
+    }else if(!manual){
+      if(prior)receipt=await currentTemplate(row,d);
+      if(!receipt)receipt=await publishTemplate(row,d,scheduledActor,attempt.publicationId);
+    }else if(!scheduledActor||row.status==="PROCESSING")receipt=await publishManual(p.receipt);
     else{
       const r=await publishScheduledDocuNetCore(p.receipt,scheduledActor);
       const doc=r?.document;
@@ -540,12 +640,12 @@ async function dispatch(row,action,d,session,scheduled=false){
   }catch(e){
     const failed=recordEvent({...flow,...(scheduledActor?{state:"APPROVED",runAt:""}:{})},
       "RELEASE_FAILED",owner,"",{scheduled:!!scheduledActor});
-    await write(owner,lock,row.status,{...p,flow:failed});
+    await write(owner,lock,originalStatus,{...p,flow:failed,attempt});
     throw e;
   }
   const next=recordEvent({...flow,...(action==="PUBLISH"?{state:"PUBLISHED",runAt:""}:{})},
     action,owner,"",{scheduled:!!scheduledActor,version:receipt.version});
-  return write(owner,lock,action==="STAGE"?"STAGED":"PUBLISHED",{...p,flow:next,receipt});
+  return write(owner,lock,action==="STAGE"?"STAGED":"PUBLISHED",{...p,flow:next,receipt,attempt:null});
 }
 
 async function withdraw(row,flow){

@@ -1,5 +1,24 @@
 # Document Creator in Policy Control
 
+## Publication recovery and workspace
+
+December 24, 2026 · First DC-01 and DC-02 release. This supersedes the earlier start screen and retry instructions for new Creator attempts. Existing policy approvals and publication continue in the policy register.
+
+### Staff workflow
+
+1. Open **Document Creator** from RIAINTRA Home. Search by code, title, owner or destination. Combine the status, type, destination and language filters. The language column marks a held edition and shows an asterisk for an edition needing review. **New document** searches authorized starters.
+2. **Outline** and **Properties** toggle their panels. **Focus** hides both without replacing the editable canvas. Press Escape or **Exit focus** to restore them. Jump to a page or choose Fit or a zoom between 50% and 150%. Use **Actual PDF preview** for final print layout.
+3. Save the design. Under **Review**, use **Check before release**. This checks the saved version, language approvals, required independent review and rendering. DocuNet also checks the category, code and current revision. Document Control checks the template version and required mappings. This creates no upload, working copy or approval.
+4. After **Send to DocuNet review**, use **Check staged PDF** to inspect the stored PDF, destination, effective date and audience. Publishing remains explicit. **Verify publication** checks the current destination. For DocuNet it also verifies the file, page count, publication record and audience match for the signed-in author. A matching author can open the staff reader through the existing site map. The viewer rechecks access. Verification records no reading receipt.
+5. If the response is lost, Creator reopens the saved record. Use **Retry DocuNet review** or **Retry publication** on that exact version. For a request still processing, refresh first. A saved attempt can be resumed after two minutes. A changed file, different audience, version conflict or ownership mismatch stops recovery. Check the destination register if a partial record is reported. Never re-register a Creator PDF manually to clear an error.
+
+### Runtime and safeguards
+
+- Sync the current `src/backend/SKANDI_CORE/docuNet.js`, `src/backend/SKANDI_CORE/documentCreator.js` and `src/backend/SKANDI_CORE/policyControl.js` together. Keep the existing PDF reader and `pdf-lib@1.17.1` from PR #289. The website build supplies the updated embed. No route, receiver, database migration, grant or Wix page code change is required.
+- `CHECK_RELEASE` and `RECOVER` use the existing staff-only Creator web method. Only the author can request them, with a current version timestamp. Recovery requires explicit confirmation and repeats the applicable approval checks. Private request IDs and checksums are kept out of browser responses. Document Control matches a lost reply to its exact publication ID.
+- Destination writes still span multiple requests. Recovery can reuse a matching, unexpired upload or reconnect to a completed registration. It cannot infer ownership of older attempts without recovery metadata, or repair arbitrary partial writes. A confirmed missing upload or an expired, unregistered session can require a fresh upload. Older uploads are retained.
+- In an isolated environment, interrupt registration, retry, verify the single revision and release it once. Check the reader with an assigned and an unassigned profile. Confirm that changes to the stored PDF, audience or permissions stop recovery. Confirm that resubmitting a template after a lost response creates no additional version.
+
 Open **RIAINTRA Home → Connected systems → Document Creator** at `/riaintra/home/policy-control`. The same application is available under Administration for authorized staff. The existing policy register is available from the top of the workspace. The new start page shows the destinations permitted for the current staff session.
 
 | Start with | Published destination | What happens next |

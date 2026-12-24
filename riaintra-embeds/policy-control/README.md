@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-24 · Publication recovery and workspace
+
+The library opens first. **New document** opens the permitted templates. Filter by destination and language, review the language states and open a flagged Creator record directly in Review or Languages. Use **Outline**, **Properties**, **Focus**, the page selector and zoom to work on the same canvas. The actual PDF remains the print reference.
+
+The current controller, `#policyControlEmbed` and `CREATOR_REQUEST` bridge stay in place. The `LIST` response advertises `releaseChecks` when read-only destination checks and recovery are supported. The new controls stay hidden on earlier Wix runtimes. See [installation and retry instructions](../../docs/releases/document-creator.md#publication-recovery-and-workspace).
+
 ## INFO / LOG · 2026-12-23 · Server-side PDF verification
 
 **Send to DocuNet review** and **Publish to DocuNet** now use the same private Wix PDF reader as DocuNet Administration. This supersedes the Adobe verification step below. A failed submission does not authorize release. Check the code and revision in DocuNet before retrying from the saved design. Existing Creator messages, approval rules, controller and receiver stay in place.

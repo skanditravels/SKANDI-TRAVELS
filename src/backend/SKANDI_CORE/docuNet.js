@@ -467,7 +467,7 @@ async function verifyPdf(path, stamp, expectedSize, checksum) {
   return { pages, size, sha256, pdfValidation: { provider: "PDF_LIB", pdfVersion, encrypted: false } };
 }
 
-async function ingestDraft(a, m, path, stamp, upload = null) {
+async function ingestDraft(a, m, path, stamp, upload = null, checksum) {
   const checkReferences = async () => {
     const refs = await referenceReport(path);
     if (refs.revisions.length) throw new Error("DOCUNET_STORAGE_ALREADY_REGISTERED_OR_PENDING");
@@ -479,7 +479,7 @@ async function ingestDraft(a, m, path, stamp, upload = null) {
   };
   await checkReferences();
   if (!upload) await checkIntake(m);
-  const { pages, size, sha256, pdfValidation } = await verifyPdf(path, stamp, upload?.metadata.file.size);
+  const { pages, size, sha256, pdfValidation } = await verifyPdf(path, stamp, upload?.metadata.file.size, checksum);
   await checkReferences();
   const { doc, definition, categoryId } = await checkIntake(m);
   const who = a.skId || a.id;
@@ -514,7 +514,7 @@ async function ingestDraft(a, m, path, stamp, upload = null) {
   return { ok: true, documentId: target.id, revisionId: rev.id, status: "DRAFT", staged, pageCount: pages, pdfValidation };
 }
 
-export async function finalizeDocuNetUploadCore({ requestId } = {}) {
+export async function finalizeDocuNetUploadCore({ requestId } = {}, checksum) {
   const a = actor(await access(true));
   const session = first(await restRequest({ table: "docunet_upload_sessions",
     query: { select: "*", request_id: `eq.${clean(requestId, 100)}`, limit: 1 } }));
@@ -522,7 +522,92 @@ export async function finalizeDocuNetUploadCore({ requestId } = {}) {
   if (session.actor_id !== (a.id || a.skId)) throw new Error("DOCUNET_UPLOAD_SESSION_OWNER_MISMATCH");
   if (session.completed_at) throw new Error("DOCUNET_UPLOAD_ALREADY_FINALIZED");
   if (!(Date.parse(session.expires_at) > Date.now())) throw new Error("DOCUNET_UPLOAD_SESSION_EXPIRED");
-  return ingestDraft(a, metadata(session.metadata), safeStoragePdfPath(session.storage_path), "", session);
+  return ingestDraft(a, metadata(session.metadata), safeStoragePdfPath(session.storage_path), "", session, checksum);
+}
+
+// Backend only. An upload ID and digest come from the locked Creator row, never
+// from the browser. A code and revision alone cannot identify a reviewed file.
+export async function resumeCreatorUploadCore({ requestId, checksum }, meta) {
+  const a = actor(await access(true));
+  const m = metadata(meta);
+  if (!/^creator-[a-f0-9-]{36}$/.test(requestId) || !/^[0-9a-f]{64}$/.test(checksum))
+    throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
+  const session = first(await restRequest({ table: "docunet_upload_sessions",
+    query: { select: "*", request_id: `eq.${requestId}`, limit: 1 } }));
+  if (!session) return null;
+  if (session.actor_id !== (a.id || a.skId) || session.storage_bucket !== BUCKET)
+    throw new Error("DOCUNET_UPLOAD_SESSION_OWNER_MISMATCH");
+  const original = metadata(session.metadata);
+  const path = safeStoragePdfPath(session.storage_path);
+  if (JSON.stringify(original) !== JSON.stringify(m) ||
+      path !== `${m.documentCode.toLowerCase()}/${m.revision}/${requestId}-${safeFile(session.metadata.file.name)}`)
+    throw new Error("DOCUNET_STORAGE_CHANGED_REFRESH");
+  const rev = first(await restRequest({ table: "docunet_revisions", query: {
+    select: "*", storage_bucket: `eq.${BUCKET}`, storage_path: `eq.${path}`, limit: 1
+  }}));
+  if (rev) {
+    const doc = await findDocument(rev.document_id);
+    const def = await definitionForEdit(doc.document_code);
+    const replacing = doc.publish_status === "PUBLISHED";
+    const unchanged = doc.title === m.title && doc.owner === m.owner && doc.category_text === m.category &&
+      doc.requires_acknowledgement === m.requiresAcknowledgement &&
+      ["services", "markets", "audiences"].every(key => JSON.stringify(doc[key]) === JSON.stringify(m[key]));
+    if (!unchanged || !session.completed_at || !controlledRevision(doc, rev) || rev.checksum_sha256 !== checksum ||
+        rev.revision !== m.revision || rev.revision_status !== "DRAFT" || doc.document_code !== m.documentCode ||
+        !def || (m.documentId && m.documentId !== doc.id) || (replacing ?
+          doc.current_revision_id === rev.id || doc.current_revision_id !== m.expectedRevisionId || doc.updated_at !== m.expectedUpdatedAt :
+          doc.publish_status !== "DRAFT" || doc.current_revision_id !== rev.id))
+      throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+    const { pages } = await verifyPdf(path, "", rev.file_size, checksum);
+    return { ok: true, documentId: doc.id, revisionId: rev.id, status: "DRAFT", pageCount: pages };
+  }
+  if (session.completed_at) throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+  // Confirm that no conflicting revision exists before creating another session.
+  await checkIntake(m);
+  if (Date.parse(session.expires_at) <= Date.now()) return null;
+  try {
+    return await finalizeDocuNetUploadCore({ requestId }, checksum);
+  } catch (error) {
+    if (error?.code === "SUPABASE_HTTP_404") {
+      // Only replace an absent upload. A failed reference or metadata lookup
+      // must never be treated as proof that the file is missing.
+      try { await storageGetObjectInfo({ bucket: BUCKET, path }); }
+      catch (readError) { if (readError?.code === "SUPABASE_HTTP_404") return null; }
+    }
+    throw error;
+  }
+}
+
+// Read-only verification of the exact destination and audience. No signed URL,
+// staff receipt or register mutation is created by this check.
+export async function checkCreatorDocuNetCore(meta, receipt) {
+  const a = actor(await access(true));
+  const m = metadata(meta);
+  if (!receipt) {
+    await checkIntake(m);
+    return { state: "READY", audienceMatch: applies(m, a), services:m.services, markets:m.markets, audiences:m.audiences };
+  }
+  const doc = await findDocument(receipt.documentId);
+  const rev = await findRevision(doc, receipt.revisionId);
+  if (doc.document_code !== m.documentCode || rev.revision !== m.revision || receipt.version !== rev.revision)
+    throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+  await definitionForEdit(doc.document_code);
+  const def = (await defs([doc.document_code])).get(doc.document_code);
+  const active = released(doc, rev, def);
+  if (!active) {
+    if (rev.revision_status !== "DRAFT" || doc.publish_status === "ARCHIVED" ||
+        (doc.current_revision_id === rev.id && doc.publish_status !== "DRAFT") || !def || def.docunet_available !== true)
+      throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+    checkVersion(doc, receipt);
+    await checkCategory(doc.category_text);
+    assertNoExternalReferences(await referenceReport(rev.storage_path));
+  }
+  const { pages } = await verifyPdf(rev.storage_path, "", rev.file_size, rev.checksum_sha256);
+  const latest = await findDocument(doc.id);
+  if (latest.updated_at !== doc.updated_at || latest.current_revision_id !== doc.current_revision_id)
+    throw new Error("DOCUNET_DOCUMENT_CHANGED_REFRESH");
+  return { state: active ? "PUBLISHED" : "STAGED", pages, audienceMatch: applies(doc, a),
+    publishedAt: active ? rev.published_at : null, services: doc.services, markets: doc.markets, audiences: doc.audiences };
 }
 
 export async function saveDocuNetMetadataCore(meta = {}) {
@@ -572,7 +657,10 @@ export async function getDocuNetRevisionHistoryCore({ documentId } = {}) {
     select: "id,revision,effective_date,revision_status,file_name,created_at,published_at",
     document_id: `eq.${doc.id}`, order: "created_at.desc", limit: 501
   }});
-  return { documentId: doc.id, updatedAt: doc.updated_at, truncated: rows.length > 500,
+  const rev = doc.current_revision_id ? await findRevision(doc, doc.current_revision_id) : null;
+  const available = !!rev && released(doc, rev, (await defs([doc.document_code])).get(doc.document_code));
+  return { documentId: doc.id, updatedAt: doc.updated_at, available, pages: doc.page_count,
+    publishedAt: available ? rev.published_at : null, truncated: rows.length > 500,
     revisions: rows.slice(0, 500).map(r => ({ revisionId: r.id, revision: r.revision, status: r.revision_status,
       current: r.id === doc.current_revision_id, fileName: r.file_name, effectiveDate: r.effective_date,
       createdAt: r.created_at, publishedAt: r.published_at })) };
