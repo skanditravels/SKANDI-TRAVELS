@@ -197,9 +197,37 @@ export function editionHtml({code,version,layout,fields},includeTitle=false){
   const esc=v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   const h=layout.letterhead||{};
   const size=Number.isInteger(h.fontSize)&&h.fontSize>=9&&h.fontSize<=16?h.fontSize+"pt":"14px";
-  return `<section lang="${esc(layout.language)}" style="font:${size}/1.4 Arial;color:#022e64;background:white;padding:20px;border-bottom:1px solid #bdc9d6">
-    ${includeTitle?`<h1>${esc(layout.title)}</h1>`:""}<small>${esc(code)} · v${esc(version)} · ${esc(layout.language.toUpperCase())}</small>
-    ${layout.sections.map((s,i)=>`<div ${s.anchor?`id="${esc(s.anchor)}"`:""} style="${s.format==="break"?"break-before:page":""}">${s.format==="paragraph"?"":`<h3>${s.format==="heading"||layout.style==="letter"?"":(i+1)+". "}${esc(s.title)}</h3>`}${s.bodyHtml?normalizeRichHtml(s.bodyHtml):`<p style="white-space:pre-line">${esc(s.body)}</p>`}</div>`).join("")}
-    <div style="display:grid;grid-template-columns:repeat(12,1fr)">${fields.map(f=>`<div style="grid-column:span ${Number(layout.grid?.[f.key]?.width)||12};border:1px solid #bdc9d6;padding:7px"><small>${esc(f.label)}</small><br>${esc(f.text)}</div>`).join("")}</div>
+  // Booking and invoice HTML is delivered outside the editor stylesheet.
+  // Only apply fixed presentation to tags that survived the document sanitizer.
+  function rich(html){
+    const styles={
+      note:"background:#edf4fa;border-left:3px solid #022e64;padding:10px;margin:10px 0",
+      important:"background:#fff6e7;border-left:3px solid #af7622;padding:10px;margin:10px 0",
+      checklist:"list-style-type:square;padding-left:20px",
+      columns:"width:100%;table-layout:fixed;border-spacing:12px",
+      facts:"width:100%;table-layout:fixed;text-align:left;border-spacing:6px",
+      caption:"color:#47617a;font-style:italic",
+      signature:"margin-top:32px;padding-top:6px;border-top:1px solid #70869b;width:66%"
+    };
+    return normalizeRichHtml(html).replace(/ data-block="([a-z]+)"/g,(attr,key)=>Object.hasOwn(styles,key)?attr+' style="'+styles[key]+'"':attr);
+  }
+  const fallback=layout.style==="form"&&layout.kind==="AGREEMENT"?"start":"end";
+  const targets=new Set(layout.sections.map(s=>s.anchor).filter(Boolean));
+  const slots=new Map();
+  for(const field of fields){
+    const slot=layout.style==="form"?layout.grid?.[field.key]?.afterSection:null;
+    const key=targets.has(slot)||slot==="start"||slot==="end"?slot:fallback;
+    if(!slots.has(key))slots.set(key,[]);
+    slots.get(key).push(field);
+  }
+  const grid=slot=>!slots.has(slot)?"":`<div style="display:grid;grid-template-columns:repeat(12,1fr)">${slots.get(slot).map(f=>`<div style="grid-column:span ${Number(layout.grid?.[f.key]?.width)||12};border:1px solid #bdc9d6;padding:7px"><small>${esc(f.label)}</small><br>${esc(f.text)}</div>`).join("")}</div>`;
+  let sectionNumber=0;
+  const certificate=layout.profile==="certificate"&&layout.style==="letter";
+  return `<section lang="${esc(layout.language)}" style="font:${size}/1.4 Arial;color:#022e64;background:white;padding:20px;border-top:12px solid #022e64;border-bottom:1px solid #bdc9d6">
+    ${includeTitle?`<h1${certificate?' style="text-align:center;border-bottom:1px solid #af8a48"':""}>${esc(layout.title)}</h1>`:""}<small>${esc(code)} · v${esc(version)} · ${esc(layout.language.toUpperCase())}</small>
+    ${grid("start")}${layout.sections.map(s=>{
+      if(!s.standalone||s.format!=="paragraph")sectionNumber++;
+      return `<div ${s.anchor?`id="${esc(s.anchor)}"`:""} style="${s.format==="break"?"break-before:page":""}">${s.format==="paragraph"?"":`<h3>${s.format==="heading"||layout.style==="letter"?"":sectionNumber+". "}${esc(s.title)}</h3>`}${s.bodyHtml?rich(s.bodyHtml):`<p style="white-space:pre-line">${esc(s.body)}</p>`}</div>${grid(s.anchor)}`;
+    }).join("")}${grid("end")}
     <small>${esc([h.issuer,h.office,h.registration,h.contact].filter(Boolean).join(" · "))}</small></section>`;
 }

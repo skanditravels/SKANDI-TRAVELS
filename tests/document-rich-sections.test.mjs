@@ -59,3 +59,26 @@ test("PDF links use language-specific section destinations and preserve absolute
   assert.equal(doc.log.find(x=>x.s==="DocuNet").options.link,"https://example.test/guide");
   assert.equal(doc.size,15);
 });
+
+test("DC-03 permits exact block and tag pairs and paints long notices over several PDF pages",()=>{
+  const html=rich.normalizeRichHtml('<blockquote data-block="important" style="display:none" onclick="bad()">Read</blockquote><p data-block="note">Plain</p><ul data-block="checklist"><li>Check</li></ul><p data-block="signature">Sign</p><p data-block="caption">Caption</p><table data-block="facts"><tr><th>Key</th><td>Value</td></tr></table><table data-block="columns"><tr><td>Left</td><td>Right</td></tr></table><p data-block="constructor">Normal</p>');
+  assert.doesNotMatch(html,/onclick|style=|data-block="note"|constructor/);
+  assert.equal((html.match(/data-block=/g)||[]).length,6);
+  const doc=new PdfDouble(),rects=[];
+  doc.rect=(x,y,w,h)=>{rects.push({x,y,w,h});return doc;};
+  rich.renderRichSection(doc,'<blockquote data-block="note">'+("Important details. ".repeat(125))+'</blockquote>'+html,20,200,v=>String(v),11);
+  assert.equal(doc.log.filter(v=>v.s==="Important").length,125);
+  assert.ok(doc.pages>4);
+  for(const word of ["Read","Check","Sign","Caption","Key","Value","Left","Right"])assert.equal(doc.log.filter(v=>v.s===word).length,1);
+  assert.ok(rects.some(r=>r.w===3&&r.h>100));
+  assert.ok(rects.every(r=>r.y>=25&&r.y+r.h<=255.01));
+  assert.ok(doc.log.every(r=>r.y>=25&&r.y<=255));
+});
+
+test("the last printed signature reserves room for the measured control",()=>{
+  const doc=new PdfDouble();
+  doc.y=150;
+  rich.renderRichSection(doc,'<p data-block="signature">Sign</p>',20,200,v=>v,11,"en",80);
+  assert.equal(doc.log.find(v=>v.s==="Sign").page,2);
+  assert.ok(doc.y+80<=255);
+});

@@ -68,6 +68,7 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   });
   const host=headHost.closest(".sf-sheet,.dc-sheet,.controlled-policy-sheet,.sf-record");
   if(host){
+    host.classList.toggle("sf-certificate",layout.profile==="certificate"&&layout.style==="letter");
     const size=Number(legal.fontSize);
     if(size>=9&&size<=16)host.style.setProperty("--sf-body",size+"pt");
     else host.style.removeProperty("--sf-body");
@@ -141,37 +142,51 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
     headHost=part("div","letter-wrap");footHost=part("div","letter-foot");
     sheet.append(band,headHost,header);
   }else sheet.append(top,header);
-  const prose=()=>{
-    for(const [i,s] of sections.entries()){
-      const block=part("div","prose");
-      if(s.anchor)block.dataset.reference=s.anchor;
-      if(i&&s.format==="break")block.classList.add("sf-break");
-      if(s.format!=="paragraph")block.append(part("strong","heading",(s.format==="heading"?"":(i+1)+". ")+(s.title||"")));
-      if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
-      else block.append(part("p","instructions",s.body));
-      sheet.append(block);
-    }
-  };
-  if(layout.kind!=="AGREEMENT")prose();
-  for(const [i,g] of groupRows(fields,layout).entries()){
-    const section=part("section","group");
-    const label=String(i+1).padStart(2,"0");
-    section.setAttribute("aria-label",label+" "+g.title);
-    const track=part("div","track");
-    track.append(part("div","group-title",g.title));
-    for(const row of g.rows){
-      const line=part("div","line");
-      for(const {field,cell,width} of row.cells){
-        const box=part("div","cell");
-        box.style.flexGrow=String(width);
-        if(cell.box==="long"||cell.box==="signature")box.classList.add("sf-"+cell.box);
-        box.append(answer(field,cell));line.append(box);
-      }
-      track.append(line);
-    }
-    section.append(part("div","index",label),track);sheet.append(section);
+  // Use the stable section anchor, never a translated heading or a row index.
+  const slots=new Map(),fallback=layout.kind==="AGREEMENT"?"start":"end";
+  const targets=new Set(sections.map(s=>s.anchor).filter(Boolean));
+  for(const field of fields){
+    const slot=(layout.grid?.[field.key]||field).afterSection;
+    const key=targets.has(slot)||slot==="start"||slot==="end"?slot:fallback;
+    if(!slots.has(key))slots.set(key,[]);
+    slots.get(key).push(field);
   }
-  if(layout.kind==="AGREEMENT")prose();
+  let groupIndex=0;
+  function addFields(slot){
+    for(const g of groupRows(slots.get(slot)||[],layout)){
+      const section=part("section","group");
+      const label=String(++groupIndex).padStart(2,"0");
+      section.setAttribute("aria-label",label+" "+g.title);
+      const track=part("div","track");
+      track.append(part("div","group-title",g.title));
+      for(const row of g.rows){
+        const line=part("div","line");
+        for(const {field,cell,width} of row.cells){
+          const box=part("div","cell");
+          box.dataset.fieldKey=field.key;
+          box.style.flexGrow=String(width);
+          if(cell.box==="long"||cell.box==="signature")box.classList.add("sf-"+cell.box);
+          box.append(answer(field,cell));line.append(box);
+        }
+        track.append(line);
+      }
+      section.append(part("div","index",label),track);sheet.append(section);
+    }
+  }
+  addFields("start");
+  let sectionNumber=0;
+  for(const [i,s] of sections.entries()){
+    if(!s.standalone||s.format!=="paragraph")sectionNumber++;
+    const block=part("div","prose");
+    if(s.anchor)block.dataset.reference=s.anchor;
+    if(i&&s.format==="break")block.classList.add("sf-break");
+    if(s.format!=="paragraph")block.append(part("strong","heading",(s.format==="heading"?"":sectionNumber+". ")+(s.title||"")));
+    if(s.bodyHtml){const content=part("div","rich-content");content.innerHTML=richHtml(s.bodyHtml);block.append(content);}
+    else block.append(part("p","instructions",s.body));
+    sheet.append(block);
+    if(s.anchor)addFields(s.anchor);
+  }
+  addFields("end");
   const footer=part("div","foot");
   footer.append(part("span","code",ref),part("span","copy",mode));
   if(selected){sheet.append(footHost);decorate(headHost,footHost,{layout,number,version,date:layout.effectiveDate,mode});}
@@ -202,6 +217,7 @@ function decoratePolicy(headHost,footHost,policy){
 }
 // Inert, allowlisted document markup. Keep imported images self-contained;
 // allow existing HTTPS policy images only in the explicitly selected read view.
+const blockTypes={blockquote:["note","important"],ul:["checklist"],table:["columns","facts"],p:["caption","signature"]};
 const richTags=new Set("p div span br b strong i em u s del sub sup a blockquote pre code ul ol li hr h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr th td caption img".split(" "));
 const richBlocked=new Set("script style iframe object embed form input button textarea select meta link base svg math template video audio source picture".split(" "));
 const richImage=s=>typeof s==="string"&&s.length<=100000&&/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(s);
@@ -213,6 +229,7 @@ function richHtml(value,allowExternal=false){
     if(!richTags.has(tag)){el.replaceWith(...el.childNodes);continue;}
     const a=Object.fromEntries([...el.attributes].map(x=>[x.name,x.value]));
     for(const attr of [...el.attributes])el.removeAttribute(attr.name);
+    if(blockTypes[tag]?.includes(a["data-block"]))el.dataset.block=a["data-block"];
     if(tag==="a"&&a.href&&!/[\x00-\x20\\]/.test(a.href)&&(/^(?:https?:\/\/|mailto:|tel:|#)/i.test(a.href)||/^\/(?!\/)/.test(a.href))){
       el.setAttribute("href",a.href);if(/^https?:/i.test(a.href))el.setAttribute("target","_blank");el.setAttribute("rel","noopener noreferrer");
     }

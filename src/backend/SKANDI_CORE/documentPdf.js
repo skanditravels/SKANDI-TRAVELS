@@ -103,8 +103,11 @@ function drawLogo(doc,asset,x,y,width,height){
 }
 function sectionNumbers(sections){
   const counters=[];
-  return sections.map(s=>{
+  return sections.map((s,i)=>{
     const depth=Math.min(11,Math.max(0,Number(s.depth)||0),counters.length);
+    // Free-standing inserts do not consume the next clause number. Keep
+    // existing paragraph numbering and any parent with nested subsections.
+    if(s.standalone&&s.format==="paragraph"&&!(sections[i+1]?.depth>depth))return {...s,depth,number:""};
     counters[depth]=(counters[depth]||0)+1;counters.length=depth+1;
     return {...s,depth,number:counters.join(".")};
   });
@@ -133,13 +136,13 @@ function letterheadGeometry(doc,head){
   return {w,side,contact,summary,summaryH,rule,recipient,start:rule+16+extra};
 }
 // Keep the closing record together. Only populated values take up space.
-function drawControl(doc,head,c){
+function controlLayout(doc,head,c){
   const labels=controlLabels[head.language]||controlLabels.en;
   const items=[[c[8],head.number],[c[7],head.version],[c[9],head.date],[labels[5],head.expiresOn],
     [labels[1],head.owner],[labels[2],head.confidential?c[4]:head.classification],[labels[3],head.reference]]
     .filter(([,v])=>String(v??"").trim());
-  if(!items.length)return;
-  const width=doc.page.width-108,column=(width-16)/2,navy="#022e64",rows=[];
+  if(!items.length)return null;
+  const width=doc.page.width-108,column=(width-16)/2,rows=[];
   const type=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
   for(let i=0;i<items.length;i+=2){
     const cells=items.slice(i,i+2).map(([k,v])=>[k,printable(v)]);
@@ -147,6 +150,12 @@ function drawControl(doc,head,c){
     rows.push({cells,h});
   }
   const height=rows.reduce((n,r)=>n+r.h,27);
+  return {labels,rows,width,column,height};
+}
+function drawControl(doc,control){
+  if(!control)return;
+  const {labels,rows,width,column,height}=control,navy="#022e64";
+  const type=(size,bold=false)=>doc.font(bold?"Helvetica-Bold":"Helvetica").fontSize(size);
   if(doc.y+14+height>doc.page.height-doc.page.margins.bottom)doc.addPage();
   else doc.y+=14;
   let y=doc.y;
@@ -204,13 +213,22 @@ function bodySize(layout,fallback=10.5){
 function sectionDestination(doc,layout,item,left,y){
   if(item?.anchor)doc.addNamedDestination((layout.language||"en")+"-"+item.anchor,"XYZ",left,y,null);
 }
-function richBody(doc,html,left,w,layout){
-  renderRichSection(doc,html,left,w,printable,bodySize(layout),layout.language||"en");
+function richBody(doc,html,left,w,layout,section){
+  const closing=section&&section===layout.sections?.at(-1)?layout.closingSpace:0;
+  renderRichSection(doc,html,left,w,printable,bodySize(layout),layout.language||"en",closing);
+}
+function certificateTitle(doc,title,layout,left,width,y){
+  if(layout.profile!=="certificate"||layout.style!=="letter")return false;
+  doc.font("Helvetica-Bold").fontSize(24).fillColor("#022e64").text(title,left,y,{align:"center",width,lineGap:2});
+  doc.rect(left+width*.32,doc.y+9,width*.36,1.2).fill("#af8a48");
+  doc.y+=30;
+  return true;
 }
 function renderManualBody(doc,title,layout,startY){
   const left=54,w=doc.page.width-108,navy="#022e64",ink="#27384c";
   const sections=sectionNumbers(layout.sections||[]);
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(navy).text(title,left,startY,{width:w,lineGap:2}).moveDown(.65);
+  if(!certificateTitle(doc,title,layout,left,w,startY))
+    doc.font("Helvetica-Bold").fontSize(18).fillColor(navy).text(title,left,startY,{width:w,lineGap:2}).moveDown(.65);
   if(layout.summary)doc.font("Helvetica").fontSize(bodySize(layout,11)).fillColor(ink).text(printable(layout.summary),left,doc.y,{width:w,lineGap:1.5,paragraphGap:6}).moveDown(.6);
   const toc=[];
   if(layout.toc&&sections.some(s=>s.format!=="paragraph")){
@@ -238,7 +256,7 @@ function renderManualBody(doc,title,layout,startY){
     pageNumbers.push(doc.bufferedPageRange().count);
     doc.addNamedDestination((layout.language||"en")+"-section-"+i,"XYZ",left,doc.y,null);
     if(label)doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:2}).moveDown(.3);
-    if(item.bodyHtml)richBody(doc,item.bodyHtml,left,w,layout);
+    if(item.bodyHtml)richBody(doc,item.bodyHtml,left,w,layout,layout.sections[i]);
     else if(item.body)doc.font("Helvetica").fontSize(bodySize(layout)).fillColor(ink).text(printable(item.body),left,doc.y,{width:w,lineGap:1.5,paragraphGap:6});
     doc.moveDown(.7);
   }
@@ -303,11 +321,20 @@ export async function renderDocumentPdf(input){
       expiresOn:layout.release?.expiresOn||brandHead.expiresOn};
     doc.addPage();
     const geometry=letterheadGeometry(doc,head);
-    const startY=geometry.start;
-    if(form)renderFormBody(doc,printable(title),meta,layout,blocks,startY,c);
-    else if(manual)renderManualBody(doc,printable(title),layout,startY);
-    else renderBrandedBody(doc,printable(title),metadata,meta,layout,blocks,startY,c);
-    drawControl(doc,head,c);
+    const startY=geometry.start,control=controlLayout(doc,head,c);
+    // Keep a final signature with its closing control, including localized labels.
+    const tail=layout.sections?.at(-1);
+    const hasTrailingFields=blocks.some(({key})=>{
+      if(!form)return layout.kind!=="AGREEMENT";
+      const anchor=layout.grid?.[key]?.afterSection;
+      return anchor?anchor==="end"||anchor===tail?.anchor:layout.kind!=="AGREEMENT";
+    });
+    const content=control&&!hasTrailingFields&&tail?.bodyHtml?.includes('data-block="signature"')
+      ?{...layout,closingSpace:control.height+30}:layout;
+    if(form)renderFormBody(doc,printable(title),meta,content,blocks,startY,c);
+    else if(manual)renderManualBody(doc,printable(title),content,startY);
+    else renderBrandedBody(doc,printable(title),metadata,meta,content,blocks,startY,c);
+    drawControl(doc,control);
     const count=doc.bufferedPageRange().count;
     if(!count||count>200)throw new Error("DOCUMENT_PDF_TOO_LARGE");
     const start=pages.length;
@@ -403,18 +430,10 @@ function renderFormBody(doc,title,meta,layout,blocks,startY,c){
     sectionDestination(doc,layout,section,left,y+10);
     if(label)write(label,left,y+10,w,heading,true,navy);
     else doc.y=y+6;
-    if(bodyHtml){doc.y+=4;richBody(doc,bodyHtml,left,w,layout);}
+    if(bodyHtml){doc.y+=4;richBody(doc,bodyHtml,left,w,layout,section);}
     else if(body)write(body,left,doc.y+4,w,bodySize(layout,10));
     y=doc.y+11;
   }
-  function narrative(){
-    for(const [i,s] of (layout.sections||[]).entries()){
-      if(s.format==="break"&&i){doc.addPage();y=doc.page.margins.top;}
-      paragraph(sectionHeading(s,i+1,layout),s.bodyHtml?"":printable(s.body),s.bodyHtml,s);
-    }
-  }
-  const termsLast=layout.kind==="AGREEMENT";
-  if(!termsLast)narrative();
   let group="",part=0,used=0,row=[],newGroup=false;
   function completeRow(){
     if(!row.length)return;
@@ -460,18 +479,36 @@ function renderFormBody(doc,title,meta,layout,blocks,startY,c){
     }
     row=[];used=0;
   }
+  const slots=new Map(),fallback=layout.kind==="AGREEMENT"?"start":"end";
+  const targets=new Set((layout.sections||[]).map(s=>s.anchor).filter(Boolean));
   for(const block of blocks){
-    const cell=block.key&&layout.grid?.[block.key];
-    if(!cell){completeRow();paragraph(block.label,block.text);continue;}
-    const name=printable(cell.group||c[15]);
-    if(name!==group||used+cell.width>12)completeRow();
-    if(name!==group){group=name;part++;newGroup=true;}
-    const suffix=block.entry?.type==="date"?"  (YYYY-MM-DD)":block.entry?.type==="boolean"?"  ("+c[5]+" / "+c[6]+")":"";
-    row.push({...block,label:block.label.toUpperCase()+suffix,width:cell.width,box:cell.box});
-    used+=cell.width;
+    const slot=layout.grid?.[block.key]?.afterSection;
+    const key=targets.has(slot)||slot==="start"||slot==="end"?slot:fallback;
+    if(!slots.has(key))slots.set(key,[]);
+    slots.get(key).push(block);
   }
-  completeRow();
-  if(termsLast)narrative();
+  function fieldsAt(slot){
+    group="";
+    for(const block of slots.get(slot)||[]){
+      const cell=block.key&&layout.grid?.[block.key];
+      if(!cell){completeRow();paragraph(block.label,block.text);continue;}
+      const name=printable(cell.group||c[15]);
+      if(name!==group||used+cell.width>12)completeRow();
+      if(name!==group){group=name;part++;newGroup=true;}
+      const suffix=block.entry?.type==="date"?"  (YYYY-MM-DD)":block.entry?.type==="boolean"?"  ("+c[5]+" / "+c[6]+")":"";
+      row.push({...block,label:block.label.toUpperCase()+suffix,width:cell.width,box:cell.box});
+      used+=cell.width;
+    }
+    completeRow();
+  }
+  fieldsAt("start");
+  const numbered=sectionNumbers(layout.sections||[]);
+  for(const [i,s] of (layout.sections||[]).entries()){
+    if(s.format==="break"&&i){doc.addPage();y=doc.page.margins.top;}
+    paragraph(sectionHeading(s,numbered[i].number,layout),s.bodyHtml?"":printable(s.body),s.bodyHtml,s);
+    if(s.anchor)fieldsAt(s.anchor);
+  }
+  fieldsAt("end");
   doc.y=y;
 }
 
@@ -487,7 +524,8 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks,startY,captions
     doc.rect(x,y,width,0.6).fill(line).rect(x,y+h,width,0.6).fill(line);
     doc.rect(x,y,0.6,h).fill(line).rect(x+width,y,0.6,h).fill(line);
   };
-  type(18,true).fillColor(navy).text(title,left,startY,{align:layout.style==="letter"?"left":"center",width:w,lineGap:2}).moveDown(0.55);
+  if(!certificateTitle(doc,title,layout,left,w,startY))
+    type(18,true).fillColor(navy).text(title,left,startY,{align:layout.style==="letter"?"left":"center",width:w,lineGap:2}).moveDown(0.55);
   if(metadata.length){
     for(const [k,v] of metadata){
       const label=printable(k),value=printable(v||"—");
@@ -510,14 +548,15 @@ function renderBrandedBody(doc,title,metadata,meta,layout,blocks,startY,captions
     if(label){
       doc.fillColor(navy).text(label,left,doc.y,{width:w,lineGap:1}).moveDown(0.35);
     }
-    if(bodyHtml)richBody(doc,bodyHtml,left,w,layout);
+    if(bodyHtml)richBody(doc,bodyHtml,left,w,layout,section);
     else if(body)type(bodySize(layout,10)).fillColor(ink).text(body,left,doc.y,{width:w,lineGap:2,paragraphGap:3});
     doc.y+=10;
   }
   function narrative(){
+    const numbered=sectionNumbers(layout.sections||[]);
     (layout?.sections||[]).forEach((s,i)=>{
       if(s.format==="break"&&i)doc.addPage();
-      paragraph(sectionHeading(s,i+1,layout),s.bodyHtml?"":printable(s.body),s.bodyHtml,s);
+      paragraph(sectionHeading(s,numbered[i].number,layout),s.bodyHtml?"":printable(s.body),s.bodyHtml,s);
     });
   }
   const form=!!layout?.grid,termsLast=layout?.kind==="AGREEMENT";

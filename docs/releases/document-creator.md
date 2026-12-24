@@ -1,5 +1,26 @@
 # Document Creator in Policy Control
 
+## DC-03 designs and document blocks
+
+December 24, 2026 · Builds on the DC-01 and DC-02 workspace and release checks.
+
+### Author a document
+
+1. Open **RIAINTRA Home → Document Creator** at `/riaintra/home/policy-control`. Choose the document type for the intended destination. The separate policy editor keeps its controlled brand and publication rules.
+2. Open **Design → Choose a design**. Corporate, Regulatory, Operational, Commercial, Financial and Certificate are available for text documents. Documents with fields also offer Form and Agreement. Adjust body size, layout and footer as needed. Certificate uses a centred title and a gold rule in Letter layout. A4 or US Letter paper still follows the issuer location. A design sets presentation only. It keeps the approved logo selection, issuer, translations, audience, permissions and release route.
+3. Choose **Outline → Add block** to add movable content. Choose **Block** in the text toolbar to insert within a section. Available content includes Information, Important, Checklist, Two columns, Label and value, Signature line and Caption. In Label and value, enter matching lines in the two boxes. Use the existing table or image tools for other content. Reuse saved blocks through **From another document**.
+4. Use **Fields → Answer position** in a grouped form to place an answer beside the relevant instructions. The order within a position follows the field list. The default puts answers before agreement terms or after other form text. Choose a different position before removing the attached section or making it conditional. Switching to another layout preserves the positions until you return to a grouped form.
+5. A printed checklist or signature line accepts no portal input. Use a Yes / No field for a saved answer and the existing signature request for an eligible booking member. Only permitted answers appear on member copies.
+6. Check the member view, each language and **Actual PDF preview**. The paper preview estimates pagination. PDF output measures lines and repeats the navy band on each page. Save and follow the existing review and release flow.
+
+### Integration and checks
+
+The existing `CREATOR_REQUEST` bridge and `LIST` capability `designProfiles` enable these controls. The normalised design saves the chosen profile and resolved settings. Changing future defaults cannot change an issued copy. The new `afterSection` field is optional. Only `start`, `end` or an unconditional section anchor is accepted. A translation uses the source layout and provides its own approved words. Plain paragraphs retain their previous numbering behaviour. Standalone inserts do not consume clause numbers.
+
+The GitHub builder supplies the editor, policy readers and shared staff and member sheets. Deploy the five matching Velo files together under `src/backend/SKANDI_CORE/` after checking the current Wix revision. The files are `documentCreator.js`, `documentEditions.js`, `documentFiller.js`, `documentPdf.js` and `documentRich.js`. Keep the existing page controllers, receivers, web methods, packages and database schema.
+
+In isolation, move a section with attached fields, change a label on the canvas, reopen the draft and confirm that the same answer key follows the section. Check both paper sizes, a long notice, a translated booking, member visibility and a manual released through the DocuNet review and retry flow. Existing published PDFs remain as issued. Use the normal revision process to restyle an existing release.
+
 ## Publication recovery and workspace
 
 December 24, 2026 · First DC-01 and DC-02 release. This supersedes the earlier start screen and retry instructions for new Creator attempts. Existing policy approvals and publication continue in the policy register.

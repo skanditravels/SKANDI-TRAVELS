@@ -93,7 +93,106 @@ function references(editor){
   dialog.onclose=()=>dialog.remove();
   (document.getElementById("creator")?.parentElement||document.body).append(dialog);render();dialog.showModal();filter.focus();
 }
-function extraToolbar(){return (window.SKANDICreator?.supportsLayout?.()?button("reference","Reference","Link to a section or published document")+button("unlink","Unlink","Remove link"):"")+button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
+// These are printed content. Interactive answers and signature requests have
+// separate validation and permissions in the Fields and Details panels.
+const blocks={
+  note:["Information","Note text","Use a short instruction or explanation."],
+  important:["Important","Important text","Highlight a deadline or action."],
+  checklist:["Checklist","Items, one per line","Printed checkboxes. For submitted answers, add a Yes / No field."],
+  columns:["Two columns","Left column","Compare two short passages side by side.","Right column"],
+  facts:["Label and value","Labels, one per line","Enter the same number of labels and values.","Values, one per line"],
+  signature:["Signature line","Signature label","For signing on paper. This does not request an electronic signature."],
+  caption:["Caption","Caption text","Place a caption after a picture or a table."]
+};
+function blockMarkup(kind,a,b){
+  const lines=text=>text.split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(esc);
+  const text=v=>esc(v).replace(/\r?\n/g,"<br>");
+  if(!a||blocks[kind][3]&&!b)return "";
+  switch(kind){
+    case "checklist":return `<ul data-block="checklist">${lines(a).map(v=>`<li>${v}</li>`).join("")}</ul>`;
+    case "facts":{
+      const labels=lines(a),values=lines(b);
+      if(labels.length!==values.length||labels.length>150)return "";
+      return `<table data-block="facts"><tbody>${labels.map((v,i)=>`<tr><th>${v}</th><td>${values[i]}</td></tr>`).join("")}</tbody></table>`;
+    }
+    case "columns":return `<table data-block="columns"><tbody><tr><td>${text(a)}</td><td>${text(b)}</td></tr></tbody></table>`;
+    case "signature":case "caption":return `<p data-block="${kind}">${text(a)}</p>`;
+    default:return `<blockquote data-block="${kind}">${text(a)}</blockquote>`;
+  }
+}
+function openBlocks(accept){
+  if(!window.SKANDICreator?.supportsBlocks?.())return;
+  const dialog=document.createElement("dialog");
+  dialog.className="dc-references dc-block-dialog";
+  dialog.setAttribute("aria-label","Add block");
+  dialog.innerHTML=`<form>
+    <header><strong>Add block</strong><button type="button" data-close>Cancel</button></header>
+    <div class="dc-block-kinds">${Object.entries(blocks).map(([id,[label]])=>`<button type="button" data-kind="${id}">${label}</button>`).join("")}</div>
+    <p id="dcBlockHint"></p>
+    <div class="dc-block-values">${["first","second"].map(key=>`<label><span></span><textarea name="${key}" rows="3" maxlength="6000" aria-describedby="dcBlockHint"></textarea></label>`).join("")}</div>
+    <div class="dc-block-preview document-rich-content"></div>
+    <footer><span role="status"></span><button type="submit">Insert block</button></footer></form>`;
+  const form=dialog.querySelector("form"),[first,second]=form.querySelectorAll("textarea");
+  const status=form.querySelector("[role=status]"),preview=form.querySelector(".dc-block-preview");
+  let kind;
+  const value=()=>blockMarkup(kind,first.value.trim(),second.value.trim());
+  function display(){
+    const html=value();
+    preview.hidden=!html;preview.innerHTML=html;
+    status.textContent=!html&&kind==="facts"&&first.value.trim()&&second.value.trim()?"Match labels to values, up to 150 rows.":"";
+    form.querySelector("[type=submit]").disabled=!html;
+  }
+  const choices=form.querySelectorAll("[data-kind]");
+  function choose(key){
+    kind=key;
+    for(const item of choices)item.setAttribute("aria-pressed",String(item.dataset.kind===key));
+    const [,label,hint,other]=blocks[key];
+    first.previousElementSibling.textContent=label;
+    second.previousElementSibling.textContent=other||"";
+    second.parentNode.hidden=!other;
+    form.querySelector("#dcBlockHint").textContent=hint;
+    display();
+  }
+  choices.forEach(item=>item.onclick=()=>choose(item.dataset.kind));
+  form.querySelector("[data-close]").onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  form.oninput=display;
+  form.onsubmit=e=>{
+    e.preventDefault();
+    const html=value();if(!html)return;
+    dialog.close();accept(html);
+  };
+  (document.getElementById("creator")?.parentElement||document.body).append(dialog);
+  choose("note");dialog.showModal();first.focus();
+}
+// Insert beside a table/list rather than nesting invalid blocks in a cell.
+// A paragraph can be split at the caret without dropping either half.
+function placeBlock(editor,html){
+  if(!editor.isConnected||editor.getAttribute("contenteditable")!=="true")return;
+  restore(editor);
+  const selection=window.getSelection(),range=selection.getRangeAt(0);
+  range.collapse(false);
+  let node=range.startContainer;
+  if(node!==editor){
+    while(node.parentNode&&node.parentNode!==editor)node=node.parentNode;
+    if(node.parentNode!==editor)return;
+    if(node.nodeName==="P"&&!node.dataset.block){
+      const tail=range.cloneRange();tail.setEnd(node,node.childNodes.length);
+      const rest=document.createElement("p");rest.append(tail.extractContents());
+      if(rest.hasChildNodes())node.after(rest);
+    }
+    if(node.nodeType===1)range.setStartAfter(node);
+  }
+  const fragment=range.createContextualFragment(html),last=fragment.lastChild;
+  range.insertNode(fragment);
+  const next=last.nextSibling;
+  if(next)range.setStartBefore(next);
+  else{
+    const line=document.createElement("p");line.append(document.createElement("br"));last.after(line);range.setStart(line,0);
+  }
+  range.collapse(true);selection.removeAllRanges();selection.addRange(range);changed(editor);
+}
+function extraToolbar(){return (window.SKANDICreator?.supportsBlocks?.()?button("blocks","Block","Add a document block"):"")+(window.SKANDICreator?.supportsLayout?.()?button("reference","Reference","Link to a section or published document")+button("unlink","Unlink","Remove link"):"")+button("table","Table","Insert editable table")+button("row","Add row")+button("column","Add column")+button("image","Image","Import a local image")+button("resize-image","Image size","Change selected image width");}
 function toolbar(){return '<div class="doc-rich-toolbar">'+button("bold","<b>B</b>","Bold")+button("italic","<i>I</i>","Italic")+button("underline","<u>U</u>","Underline")+button("strikeThrough","<s>S</s>","Strikethrough")+button("heading","Heading")+button("paragraph","Paragraph")+button("insertUnorderedList","• List","Bulleted list")+button("insertOrderedList","1. List","Numbered list")+button("link","Link")+extraToolbar()+button("undo","Undo")+button("redo","Redo")+button("removeFormat","Clear formatting")+'</div>';}
 function table(editor){
   const rows=Number(window.prompt("Number of rows (including header, 2–30)","4"));
@@ -166,6 +265,7 @@ document.addEventListener("click",e=>{
   const editor=toolbar?.closest(".dc-canvas-tools")?document.querySelector("#dcPage [data-live=body].dc-selected"):toolbar?.nextElementSibling;
   if(!editor||editor.getAttribute("contenteditable")!=="true")return;
   const kind=action.dataset.richAction;
+  if(kind==="blocks")return openBlocks(html=>placeBlock(editor,html));
   if(kind==="reference")return references(editor);
   if(kind==="unlink")return command(editor,"unlink");
   if(kind==="table")return table(editor);
@@ -270,5 +370,5 @@ async function showPdf(file){
     if("ResizeObserver" in window){resizeObserver=new ResizeObserver(()=>{if(get("zoom").value==="fit")void draw();});resizeObserver.observe(viewport);}
   }catch(e){if(!closed)status.textContent="The PDF viewer is unavailable. Download the generated PDF to inspect exact pagination.";}
 }
-window.SkandiRich=Object.freeze({fontSizes,toolbar,extraToolbar,showPdf});
+window.SkandiRich=Object.freeze({fontSizes,toolbar,extraToolbar,showPdf,openBlocks});
 })();

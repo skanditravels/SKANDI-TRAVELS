@@ -4,6 +4,7 @@ import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
 import { parseDocument } from "htmlparser2";
 import { Buffer } from "buffer";
 const tags=new Set("p div span br b strong i em u s del sub sup a blockquote pre code ul ol li hr h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr th td caption img".split(" "));
+const blockTypes={blockquote:["note","important"],ul:["checklist"],table:["columns","facts"],p:["caption","signature"]};
 const voids=new Set(["br","hr","img"]);
 const blocked=new Set("script style iframe object embed form input button textarea select meta link base svg math template video audio source picture".split(" "));
 const escape=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -21,6 +22,7 @@ function nodes(html,allowExternal=false){
       if(!tag||blocked.has(tag))return [];
       if(!tags.has(tag))return walk(n.children,depth+1);
       const source=n.attribs||{},attrs={};
+      if(blockTypes[tag]?.includes(source["data-block"]))attrs["data-block"]=source["data-block"];
       if(tag==="a"&&href(source.href))attrs.href=href(source.href);
       if(["td","th"].includes(tag))for(const key of ["colspan","rowspan"])
         if(/^[1-9]\d?$/.test(source[key]||""))attrs[key]=source[key];
@@ -124,13 +126,31 @@ function drawLine(doc,line,x,y,size,color){
     pos+=item.width;
   }
 }
-export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,language="en"){
+export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,language="en",closingSpace=0){
   const root=nodes(html,true),ink="#27384c",navy="#022e64";
   const room=h=>{if(doc.y+h>doc.page.height-doc.page.margins.bottom)doc.addPage();};
   function paragraph(items,x=left,w=width,size=bodySize,style={},color=ink){
     const lines=wrap(doc,inlineRuns(items,{...style,language}),w,size,printable),height=size*1.45;
     for(const line of lines){room(height);const y=doc.y;drawLine(doc,line,x,y,size,color);doc.y=y+height;}
     doc.y+=5;
+  }
+  // Backgrounds and rails are painted per page fragment. Long notices may
+  // wrap across pages without sending an oversized rectangle into the footer.
+  function notice(n,x,w,style){
+    const important=n.attrs["data-block"]==="important";
+    const lines=wrap(doc,inlineRuns(n.children,{...style,language}),w-24,bodySize,printable);
+    const lh=bodySize*1.45;
+    for(let i=0;i<lines.length;){
+      room(16+lh*Math.min(2,lines.length-i));
+      const count=Math.min(lines.length-i,Math.floor((doc.page.height-doc.page.margins.bottom-doc.y-16)/lh));
+      if(count<1)throw Error("DOCUMENT_RICH_CONTENT_INVALID");
+      const y=doc.y,h=count*lh+16;
+      doc.rect(x,y,w,h).fill(important?"#fff6e7":"#edf4fa");
+      doc.rect(x,y,3,h).fill(important?"#af7622":navy);
+      for(let j=0;j<count;j++)drawLine(doc,lines[i+j],x+12,y+8+j*lh,bodySize,ink);
+      i+=count;doc.y=y+h;
+    }
+    doc.y+=8;
   }
   function image(n,x,w){
     const src=n.attrs.src;
@@ -156,7 +176,8 @@ export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,la
     const span=c=>Number(c.attrs.colspan||1);
     const cols=Math.max(...rows.map(row=>row.reduce((sum,c)=>sum+span(c),0)));
     if(cols>12||rows.length>150||rows.some(row=>row.some(c=>Number(c.attrs.rowspan||1)>1)))throw Error("DOCUMENT_RICH_TABLE_COMPLEX");
-    const size=Math.max(9,bodySize-1.5),lineHeight=size*1.45,pad=5;
+    const columns=n.attrs["data-block"]==="columns"&&cols===2;
+    const size=columns?bodySize:Math.max(9,bodySize-1.5),lineHeight=size*1.45,pad=columns?9:5;
     const prepared=rows.map(row=>{
       let at=0;
       const cells=row.map(c=>{
@@ -171,7 +192,8 @@ export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,la
       const y=doc.y,h=count*lineHeight+2*pad;
       for(const c of row.cells){
         doc.rect(c.x,y,c.width,h).fill(c.head?"#e8eff7":"#ffffff");
-        doc.lineWidth(.5).rect(c.x,y,c.width,h).stroke("#b7c7da");
+        if(!columns)doc.lineWidth(.5).rect(c.x,y,c.width,h).stroke("#b7c7da");
+        else if(c.x>x)doc.rect(c.x,y,.7,h).fill("#b7c7da");
         c.lines.slice(offset,offset+count).forEach((line,i)=>drawLine(doc,line,c.x+pad,y+pad+i*lineHeight,size,ink));
       }
       doc.y=y+h;
@@ -198,6 +220,21 @@ export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,la
     for(const n of items){
       if(n.text!==undefined||inlineTags.has(n.tag)){inline.push(n);continue;}
       flush();
+      const block=n.attrs["data-block"];
+      if(block&&["p","blockquote"].includes(n.tag)&&!n.children.some(c=>c.tag&&!inlineTags.has(c.tag))){
+        if(n.tag==="blockquote")notice(n,x,w,style);
+        else {
+          if(block==="signature"){
+            const size=Math.max(9,bodySize-1);
+            const count=wrap(doc,inlineRuns(n.children,{...style,language}),w,size,printable).length;
+            const h=35+count*size*1.45+(n===root.at(-1)?closingSpace:0);
+            room(h<=doc.page.height-doc.page.margins.top-doc.page.margins.bottom?h:36+bodySize*1.45);
+            doc.rect(x,doc.y+24,w*.66,.7).fill("#70869b");doc.y+=30;
+          }
+          paragraph(n.children,x,w,Math.max(9,bodySize-1),{...style,italic:block==="caption"},"#47617a");
+        }
+        continue;
+      }
       if(n.tag==="img"){image(n,x,w);continue;}
       if(n.tag==="table"){table(n,x,w);continue;}
       if(n.tag==="hr"){room(12);doc.rect(x,doc.y+4,w,.6).fill("#b7c7da");doc.y+=12;continue;}
@@ -206,7 +243,12 @@ export function renderRichSection(doc,html,left,width,printable,bodySize=10.5,la
         let index=0;
         for(const li of n.children.filter(c=>c.tag==="li")){
           index++;
-          const indent=Math.min(18,w/8),prefix=n.tag==="ol"?index+". ":"• ";
+          const check=block==="checklist",indent=Math.min(Math.max(18,bodySize+5),w/3);
+          const prefix=check?"":n.tag==="ol"?index+". ":"• ";
+          if(check){
+            room(bodySize*1.45);
+            doc.lineWidth(.8).rect(x+1,doc.y+1,bodySize*.8,bodySize*.8).stroke(navy);
+          }
           const own=li.children.filter(c=>!["ul","ol"].includes(c.tag));
           paragraph([{text:prefix},...own],x+indent,w-indent,bodySize,style);
           flow(li.children.filter(c=>["ul","ol"].includes(c.tag)),x+indent,w-indent,level+1,style);

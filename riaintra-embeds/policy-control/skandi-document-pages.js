@@ -33,7 +33,7 @@ function mount(host,layout){
   for(const node of flow.querySelectorAll("[data-live],.sf-label,.sf-heading,.dc-prose>h3,.sf-rich-content,.document-rich-content")){
     const key=node.dataset.live;
     const size=node.matches(".sf-heading")?"max(11pt,calc(var(--sf-body,10pt) + 1pt))":
-      node.matches(".dc-prose>h3")?"var(--heading,14pt)":key==="title"?(form?"17pt":"18pt"):
+      node.matches(".dc-prose>h3")?"var(--heading,14pt)":key==="title"?(form?"17pt":sheet.classList.contains("sf-certificate")?"24pt":"18pt"):
       key==="label"||node.matches(".sf-label")?"calc(var(--sf-body,10pt) * .75)":"var(--sf-body,10.5pt)";
     node.style.setProperty("font-size",size,"important");
   }

@@ -1110,3 +1110,55 @@ test("reference search projects active policy URLs and the current DocuNet viewe
   assert.doesNotMatch(JSON.stringify(staff),/signedUrl|secret|private/);
   assert.equal(views,1);
 });
+
+test("DC-03 design choices and field positions are pinned with the reviewed template and filtered for members",async()=>{
+  const f=fixture(),{designProfiles}=await f.run("LIST");
+  assert.deepEqual(Object.keys(designProfiles),["corporate","regulatory","operational","form","agreement","commercial","financial","certificate"]);
+  const d={...design("PA01","FORM",[
+    field("guardian",{audience:"customer",afterSection:"ref-journey"}),
+    field("handover",{group:"Internal checks",afterSection:"start"})]),
+    booking:true,signature:true,approval:true,brand:"travels",profile:"form",style:"form",issuerDetails:{region:"US",issuer:"Sample",office:"Example office",contact:"test@example.test",fontSize:13}};
+  d.sections=[{title:"Journey",anchor:"ref-journey",bodyHtml:'<blockquote data-block="note" style="display:none">Check the itinerary.</blockquote>'},
+    {title:"Return",body:"Return the form."}];
+  await assert.rejects(f.save({...d,profile:"__proto__"}),/CREATOR_LETTERHEAD/);
+  await assert.rejects(f.save({...d,sections:[]}),/CREATOR_FIELD_POSITION/);
+  await assert.rejects(f.save({...d,signature:false,sections:[{...d.sections[0],when:{source:"hotel",op:"present"}}]}),/CREATOR_FIELD_POSITION/);
+  const draft=await f.save(d);
+  assert.equal(draft.design.profile,"form");
+  assert.equal(draft.design.issuerDetails.fontSize,13);
+  assert.equal(draft.design.recipient,"");
+  await f.run("PUBLISH",draft);
+  await f.createControlledDocumentCore({code:d.code,bookingId:"TEST-01"});
+  const doc=f.db.document_instances[0],args={bookingId:"TEST-01",documentId:doc.id};
+  const schema=doc.live_payload.form.schema;
+  assert.equal(schema.layout.grid.form_handover.afterSection,"start");
+  assert.equal(schema.layout.profile,"form");
+  const {definition}=await f.getDocumentFillerPayloadCore(args);
+  assert.equal(definition.layout.grid.form_guardian.afterSection,"ref-journey");
+  assert.equal(definition.layout.profile,"form");
+  assert.equal(definition.instructions[0].bodyHtml,'<blockquote data-block="note">Check the itinerary.</blockquote>');
+  assert.doesNotMatch(JSON.stringify(definition),/Internal checks|form_handover|creator/);
+  assert.ok(doc.requires_approval&&doc.requires_signature);
+});
+
+test("approved language uses source answer anchors, its own block text and only visible booking values",async()=>{
+  const f=fixture(),d=multilingual();
+  Object.assign(d,{style:"form",brand:"travels",profile:"form"});
+  const sv=d.translations.sv;
+  d.sections[0].anchor="ref-trip";
+  d.sections[0].bodyHtml='<blockquote data-block="important">Check the itinerary.</blockquote>';
+  sv.sections[0].bodyHtml='<blockquote data-block="important">Kontrollera resan.</blockquote>';
+  sv.sections[0].anchor="ref-override";
+  d.fields[0].afterSection="ref-trip";
+  d.fields[1].afterSection="start";
+  sv.fields.form_reference.afterSection="start";
+  await f.run("PUBLISH",await f.approve(d));
+  f.cart.payload={documentLanguage:"sv-SE"};
+  const delivery=f.bookingEdition(f.db.document_definitions[0],f.cart);
+  assert.equal(delivery.layout.grid.form_reference.afterSection,"ref-trip");
+  assert.equal(delivery.layout.sections[0].anchor,"ref-trip");
+  const html=f.editionHtml(delivery);
+  assert.match(html,/border-top:12px solid #022e64/);
+  assert.match(html,/Totalt[\s\S]+data-block="important"[\s\S]+Kontrollera resan[\s\S]+Bokningsnummer/);
+  assert.doesNotMatch(html,/Intern anteckning|Check the itinerary|ref-override/);
+});

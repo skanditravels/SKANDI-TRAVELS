@@ -1,5 +1,9 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-24 · DC-03 grouped answers
+
+The shared form sheet follows the section anchors in the pinned layout. The existing staff renderer still creates each input, and answers still save by key. Existing agreements default to fields before terms and other forms to fields after instructions. See [DC-03](../../docs/releases/document-creator.md#dc-03-designs-and-document-blocks).
+
 ## INFO / LOG · 2026-12-16 · Document Creator workspace
 
 Published booking layouts can now use approved saved cart values and conditional sections. Both need document management access when creating a staff instance, even if only a condition reads a booking. The issuing service chooses the language, applies the rule and pins the resulting text and read-only values to the instance. Signed forms retain the member-only answer flow. Existing issued copies and the page controller remain unchanged.
