@@ -6,8 +6,11 @@
   "description": "Isolated HTML compiler tooling; leaves the Wix project root package.json intact",
   "dependencies": {
     "acorn": "8.15.0",
+    "bwip-js": "4.11.4",
     "jsdom": "26.1.0",
     "parse5": "7.3.0",
+    "pdfkit": "0.19.1",
+    "svg-to-pdfkit": "0.1.8",
     "pdf-lib": "1.17.1",
     "postcss": "8.5.6",
     "postcss-selector-parser": "7.1.0"

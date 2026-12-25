@@ -16,6 +16,8 @@
     "ALTEA_CLUB_LINK_MEMBER",
     "ALTEA_CLUB_ADJUST_POINTS",
     "ALTEA_GENERATE_DOCUMENT",
+    "ALTEA_DCS_RECORD_DOCUMENT",
+    "ALTEA_TRANSFER_DCS_RECORD_DOCUMENT",
     "ALTEA_SEND_DOCUMENT",
     "ALTEA_DCS_UPDATE_PASSENGER"
   ].forEach(type=>EXCLUSIVE_ACTIONS.add(type));
@@ -124,7 +126,7 @@
   function masterReference(){const b=booking();return b?.bookingReference||b?.pnrLocator||b?.id||state.selectedOrder?.bookingReference||"—"}
   function normalizedType(v){return String(v||"").toUpperCase().replace(/[\s-]+/g,"_")}
   function bookingType(){const b=booking();return normalizedType(b?.bookingType||b?.tripType||b?.payload?.bookingType||inferBookingType())}
-  function isSkandiDcs(){const b=booking();const t=bookingType();return Boolean(b&&(b.dcsAuthority==="SKANDI"||b.operatingControl==="SKANDI"||b.isCharter===true||t.includes("CHARTER")))}
+  function isSkandiDcs(){const b=booking();const t=bookingType();return Boolean(b&&(normalizedType(b.productType).includes("CHARTER")||b.dcsAuthority==="SKANDI"||b.operatingControl==="SKANDI"||b.isCharter===true||t.includes("CHARTER")))}
   function selectedPax(){const list=passengers();return list.find(p=>p.id===(state.dcsSelectedPassengerId||state.selectedPassengerId))||list[0]||null}
   function componentTypes(){return components().map(c=>normalizedType(c.componentType||c.entityType))}
   function inferBookingType(){
@@ -621,6 +623,7 @@ function openSkandiCheckout(){
           <div class="document-actions">
             <button class="secondary" data-action="generate-booking-document" data-doc-type="BOOKING_CONFIRMATION">Booking confirmation</button>
             <button class="secondary" data-action="generate-booking-document" data-doc-type="ITINERARY">Trip itinerary</button>
+            ${isSkandiDcs()?'<button class="secondary" data-action="dcs-boarding-pass">Boarding card</button>':""}
             <button class="secondary" data-action="generate-booking-document" data-doc-type="INVOICE">Invoice / receipt</button>
             <button class="secondary" data-action="send-booking-document" data-doc-type="BOOKING_CONFIRMATION">Request confirmation email</button>
             <button class="secondary" data-action="print-passenger-manifest">Passenger list</button>
@@ -629,9 +632,9 @@ function openSkandiCheckout(){
       </section>
 
       <section class="panel" style="margin-top:10px">
-        <div class="panel-head">Component vouchers</div>
+        <div class="panel-head">Service tickets and vouchers</div>
         <div class="panel-body" style="padding:0">
-          ${comps.length ? `<table class="data-table"><thead><tr><th>Service</th><th>Supplier</th><th>Status</th><th>Voucher</th></tr></thead><tbody>${comps.map(c=>`<tr><td>${escapeHTML(serviceLabel(c))}</td><td>${escapeHTML(c.supplier||"SKANDI")}</td><td>${escapeHTML(c.status||"")}</td><td><button class="link" data-action="print-component-voucher" data-component-id="${escapeAttr(c.id)}">Print</button> · <button class="link" data-action="send-component-voucher" data-component-id="${escapeAttr(c.id)}">Request email</button></td></tr>`).join("")}</tbody></table>` : '<div class="empty">No package components require vouchers.</div>'}
+          ${comps.length ? `<table class="data-table"><thead><tr><th>Service</th><th>Supplier</th><th>Status</th><th>Voucher</th></tr></thead><tbody>${comps.map(c=>`<tr><td>${escapeHTML(serviceLabel(c))}</td><td>${escapeHTML(c.supplier||"SKANDI")}</td><td>${escapeHTML(c.status||"")}</td><td><button class="link" data-action="print-component-voucher" data-component-id="${escapeAttr(c.id)}">Generate ticket</button> · <button class="link" data-action="send-component-voucher" data-component-id="${escapeAttr(c.id)}">Request email</button></td></tr>`).join("")}</tbody></table>` : '<div class="empty">No package components require vouchers.</div>'}
         </div>
       </section>
     `;
@@ -1173,116 +1176,33 @@ function openSkandiCheckout(){
   function openTransferBagModal(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const st=transferPaxState(dep,p);openModal("Coach Luggage",`<div class="grid grid-2"><div class="field"><label>Pieces</label><input id="transferBagPieces" type="number" min="0" value="${escapeAttr(String(st.bags))}"></div><div class="field"><label>Total weight kg</label><input id="transferBagWeight" type="number" min="0" step="0.1" value="${escapeAttr(String(st.weight))}"></div></div><div class="field"><label>Notes (e.g. Golf bag, Stroller)</label><textarea id="transferBagNotes">${escapeHTML(st.remarks||"")}</textarea></div>`,[{label:"Cancel",className:"secondary",close:true},{label:"Save luggage",className:"primary",onClick:()=>{const bags=Math.max(0,Number($("#transferBagPieces")?.value||0)),weight=Math.max(0,Number($("#transferBagWeight")?.value||0)),remarks=$("#transferBagNotes")?.value||"";closeModal();transferSavePassenger(dep,p,{bags,weight,remarks},`Luggage updated: ${bags} pc${weight?`, ${weight} kg`:""}`)}}])}
   function assignTransferSeat(seat){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const occupied=transferPassengers(dep).find(x=>x!==p&&transferPaxState(dep,x).seat===seat&&transferPaxState(dep,x).acceptance!=="NO_SHOW");if(occupied)return toast("Seat occupied",`${seat} is assigned to ${paxName(occupied)}.`,"warning");transferSavePassenger(dep,p,{seat},`Seat ${seat} assigned`)}
   function autoTransferSeat(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;const used=new Set(transferPassengers(dep).filter(x=>transferPaxId(x)!==transferPaxId(p)).map(x=>transferPaxState(dep,x).seat).filter(Boolean));const rows=Math.ceil(dep.capacity/4);for(let r=1;r<=rows;r++)for(const l of ["A","D","B","C"]){const seat=`${r}${l}`;const position=(r-1)*4+["A","B","C","D"].indexOf(l)+1;if(position<=dep.capacity&&!used.has(seat))return assignTransferSeat(seat)}toast("Coach full","No unassigned seats remain.","warning")}
-  function transferScan(){const dep=selectedTransferDeparture();if(!dep)return;if(dep.opsManaged)return toast("Coach-level control required","Boarding is not enabled for booking-group manifests.","warning");const input=$("#transferScannerInput");const val=String(input?.value||"").trim().toUpperCase();if(!val)return;const depState=state.transferDcsDepartureState[dep.id]||{};if(!depState.boardingStarted&&dep.status!=="BOARDING")return transferScanResult(false,"Boarding not started","Start boarding before scanning vouchers.");if(dep.status==="CLOSED"||depState.closed)return transferScanResult(false,"Departure closed","Coach has been dispatched.");const list=transferPassengers(dep);const p=list.find((x,i)=>{const st=transferPaxState(dep,x),ref=String(x.bookingReference||x.pnrLocator||masterReference()).toUpperCase();return String(i+1).padStart(3,"0")===val||String(st.seat).toUpperCase()===val||ref===val||String(x.lastName||x.last||"").toUpperCase()===val||paxName(x).toUpperCase()===val});if(!p)return transferScanResult(false,"Customer not found",`No match for ${val} on this coach.`);const st=transferPaxState(dep,p);if(st.boarding==="BOARDED")return transferScanResult(false,"Already boarded",`${paxName(p)} is already on the coach.`);if(!["ACCEPTED","BOARDED"].includes(st.acceptance))return transferScanResult(false,"Not checked off",`${paxName(p)} must check-in with the rep first.`);state.transferDcsSelectedPassengerId=transferPaxId(p);transferSavePassenger(dep,p,{boarding:"BOARDED",acceptance:"BOARDED",boardedAt:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})},`Boarded coach`);setTimeout(()=>transferScanResult(true,"Boarding OK",`${paxName(p)} · Seat ${transferPaxState(dep,p).seat||"unassigned"}`),0)}
+  function transferTicketPassenger(value,dep,list){
+    const [source,type,number,...rest]=value.split("|");
+    if(source!=="SKANDI"||type!=="TRANSFER_TICKET"||!number||rest.length||dep.bookingId!==booking()?.id)return null;
+    const active=(workspace().documents||[]).filter(d=>d.documentNumber===number&&d.documentType===type&&
+      d.bookingId===dep.bookingId&&d.payload?.componentId===dep.componentId&&d.provider==="SKANDI"&&d.issuedAt&&
+      d.assetId&&d.assetStatus==="STORED"&&["issued","sent"].includes(d.storageStatus));
+    if(active.length!==1)return null;
+    return list.find(p=>transferPaxId(p)===active[0].passengerId)||null;
+  }
+  function transferScan(){const dep=selectedTransferDeparture();if(!dep)return;if(dep.opsManaged)return toast("Coach-level control required","Boarding is not enabled for booking-group manifests.","warning");const input=$("#transferScannerInput");const val=String(input?.value||"").trim().toUpperCase();if(!val)return;const depState=state.transferDcsDepartureState[dep.id]||{};if(!depState.boardingStarted&&dep.status!=="BOARDING")return transferScanResult(false,"Boarding not started","Start boarding before scanning vouchers.");if(dep.status==="CLOSED"||depState.closed)return transferScanResult(false,"Departure closed","Coach has been dispatched.");const list=transferPassengers(dep);
+    const scanned=val.startsWith("SKANDI|");
+    const ticket=scanned?transferTicketPassenger(val,dep,list):null;
+    if(scanned&&!ticket)return transferScanResult(false,"Ticket unavailable","Open the correct booking and check for an active transfer ticket for this service.");
+    const p=ticket||list.find((x,i)=>{const st=transferPaxState(dep,x),ref=String(x.bookingReference||x.pnrLocator||masterReference()).toUpperCase();return String(i+1).padStart(3,"0")===val||String(st.seat).toUpperCase()===val||ref===val||String(x.lastName||x.last||"").toUpperCase()===val||paxName(x).toUpperCase()===val});if(!p)return transferScanResult(false,"Customer not found",`No match for ${val} on this coach.`);const st=transferPaxState(dep,p);if(st.boarding==="BOARDED")return transferScanResult(false,"Already boarded",`${paxName(p)} is already on the coach.`);if(!["ACCEPTED","BOARDED"].includes(st.acceptance))return transferScanResult(false,"Not checked off",`${paxName(p)} must check-in with the rep first.`);state.transferDcsSelectedPassengerId=transferPaxId(p);transferSavePassenger(dep,p,{boarding:"BOARDED",acceptance:"BOARDED",boardedAt:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})},`Boarded coach`);setTimeout(()=>transferScanResult(true,"Boarding OK",`${paxName(p)} · Seat ${transferPaxState(dep,p).seat||"unassigned"}`),0)}
   function transferScanResult(ok,title,message){const el=$("#transferScanResult");if(!el){toast(title,message,ok?"success":"danger");return}el.className=`transfer-scan-result ${ok?"success":"error"}`;el.innerHTML=`<strong>${escapeHTML(title)}</strong><div>${escapeHTML(message)}</div>`;if(ok){const i=$("#transferScannerInput");if(i){i.value="";i.focus()}}}
   
-  function printTransferCard(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;if(dep.opsManaged)return toast("Coach-level document required","No booking-group boarding card is issued.","warning");const st=transferPaxState(dep,p);const no=`TC-${dep.serviceNumber}-${String(transferPassengers(dep).indexOf(p)+1).padStart(3,"0")}`;printHtml(`Transfer Card ${paxName(p)}`,transferCardHtml(dep,p,st,no))}
+  function printTransferCard(){
+    const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);
+    if(!dep||!p)return;
+    if(dep.opsManaged)return toast("Coach-level document required","No booking-group boarding card is issued.","warning");
+    const passengerId=p.id||p.passengerId;
+    if(!passengerId||!dep.bookingId||!dep.componentId)return toast("Refresh departure","Select a saved transfer and passenger.","warning");
+    post("ALTEA_TRANSFER_DCS_RECORD_DOCUMENT",{bookingId:dep.bookingId,componentId:dep.componentId,
+      departureId:dep.componentId,passengerId,documentType:"TRANSFER_TICKET"});
+  }
   function printTransferLuggageTag(){const dep=selectedTransferDeparture(),p=transferSelectedPax(dep);if(!dep||!p)return;if(dep.opsManaged)return toast("Coach-level document required","No booking-group baggage tag is issued.","warning");const tag=`TRF-${String(masterReference()).replace(/[^A-Z0-9]/gi,"").slice(-6).toUpperCase()}-${String(transferPassengers(dep).indexOf(p)+1).padStart(3,"0")}`;printHtml(`Transfer Luggage Tag ${tag}`,transferLuggageTagHtml(dep,p,tag));if(state.transferDcsPersistence)post("ALTEA_TRANSFER_DCS_RECORD_DOCUMENT",{departureId:dep.id,bookingId:dep.bookingId||booking()?.id,passengerId:p.id||transferPaxId(p),documentType:"TRANSFER_LUGGAGE_TAG",documentNumber:tag},{busy:false})}
   
-  function transferCardBarcodeSvg(value){
-    const input=String(value||"");
-    let seed=2166136261>>>0;
-    for(let i=0;i<input.length;i++)seed=Math.imul(seed^input.charCodeAt(i),16777619)>>>0;
-    const width=540,height=150,rows=12,rowHeight=10,rowGap=2;
-    let rects=[];
-    for(let row=0;row<rows;row++){
-      const y=3+row*(rowHeight+rowGap);
-      let x=3;
-      rects.push(`<rect x="${x}" y="${y}" width="5" height="${rowHeight}"/>`);x+=7;
-      rects.push(`<rect x="${x}" y="${y}" width="2" height="${rowHeight}"/>`);x+=5;
-      for(let part=0;part<74&&x<522;part++){
-        seed=(Math.imul(seed^(row*257+part*31+17),1664525)+1013904223)>>>0;
-        const dark=((seed>>>(part%23))&1)===1;
-        const w=2+(seed%5);
-        if(dark)rects.push(`<rect x="${x}" y="${y}" width="${w}" height="${rowHeight}"/>`);
-        x+=w+1;
-      }
-      rects.push(`<rect x="524" y="${y}" width="3" height="${rowHeight}"/>`);
-      rects.push(`<rect x="531" y="${y}" width="6" height="${rowHeight}"/>`);
-    }
-    return `<svg class="tc-pdf417" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SKANDI transfer data mark"><rect width="100%" height="100%" fill="#fff"/><g fill="#050505">${rects.join("")}</g></svg>`;
-  }
-
-  function transferCardHtml(dep,p,st,no){
-    const raw=dep?.raw||{},payload=raw?.payload||{};
-    const sequence=String(Math.max(1,transferPassengers(dep).indexOf(p)+1)).padStart(3,"0");
-    const bookingRef=String(p?.bookingReference||p?.pnrLocator||masterReference()||"—");
-    const passenger=String(paxName(p)||"—");
-    const transferNo=String(dep?.serviceNumber||"—");
-    const from=String(dep?.origin||"—");
-    const to=String(dep?.destination||"—");
-    const direction=String(dep?.direction||"—");
-    const pickupTime=String(raw?.serviceTime||raw?.pickupTime||payload?.pickupTime||payload?.serviceTime||payload?.scheduledDeparture||"—");
-    const boardingTime=String(raw?.boardingTime||raw?.reportTime||payload?.boardingTime||payload?.reportTime||pickupTime||"—");
-    const point=String(dep?.bay||dep?.vehicleRegistration||dep?.vehicle||"—");
-    const seat=String(st?.seat||"OPEN");
-    const serviceDate=String(formatPrinterDate(dep?.date)||dep?.date||"—");
-    const associatedFlight=String(raw?.associatedFlight||payload?.associatedFlight||payload?.arrivalFlightNumber||payload?.departureFlightNumber||payload?.flightNumber||booking()?.flightNumber||"—");
-    const bags=Math.max(0,Number(st?.bags||0));
-    const bagWeight=Math.max(0,Number(st?.weight||0));
-    const bagSummary=`${bags} PC${bagWeight?` · ${bagWeight} KG`:""}`;
-    const barcodeValue=[no,bookingRef,transferNo,passenger,from,to,serviceDate,pickupTime,seat,sequence].join("|");
-    const barcode=transferCardBarcodeSvg(barcodeValue);
-    return `<style id="skandi-transfer-atb-print">
-html,body{margin:0!important;padding:0!important;width:203.20mm!important;height:82.55mm!important;background:#fff!important;color:#050505!important;overflow:hidden!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-*{box-sizing:border-box}
-.tc-pass{position:relative;width:203.20mm;height:82.55mm;background:#fff;color:#050505;overflow:hidden;font-family:"Courier New",Courier,monospace}
-.tc-pass:before,.tc-pass:after{content:"";position:absolute;z-index:4;top:0;bottom:0;width:.35mm;background:repeating-linear-gradient(to bottom,#000 0 .25mm,transparent .25mm .85mm);opacity:.22}.tc-pass:before{left:0}.tc-pass:after{right:0}
-.tc-strip{position:absolute;inset:0 0 auto;height:12mm;background:#022e64}
-.tc-head{position:absolute;left:5.2mm;right:23mm;top:0;height:12mm;display:grid;grid-template-columns:43mm 1fr 28mm;gap:4mm;align-items:center;color:#fff}
-.tc-brand{font-family:Arial,Helvetica,sans-serif;font-weight:900;letter-spacing:-.45mm;font-size:7.4mm;line-height:.85;white-space:nowrap}.tc-brand small{display:block;margin-top:.8mm;font-size:1.55mm;letter-spacing:.42mm;font-weight:700}
-.tc-doc{text-align:center;font-family:Arial,Helvetica,sans-serif}.tc-doc-title{font-size:4.25mm;font-weight:900;letter-spacing:.55mm;white-space:nowrap}.tc-doc-sub{margin-top:.6mm;font-size:1.9mm;font-weight:700;letter-spacing:.22mm}
-.tc-seq{text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:2.25mm;font-weight:800;letter-spacing:.12mm}.tc-seq strong{display:block;font-size:4.3mm;letter-spacing:.25mm}
-.tc-content{position:absolute;left:5.2mm;right:23mm;top:15mm;bottom:4.4mm}
-.tc-name-row{display:grid;grid-template-columns:2.8fr 1.45fr;gap:6mm;align-items:end;margin:0 0 2.5mm 5.5mm}.tc-label{display:block;font-family:Arial,Helvetica,sans-serif;font-size:2.5mm;line-height:1;text-transform:uppercase;letter-spacing:.18mm;font-weight:600;color:#111}.tc-label-soft{font-size:1.8mm;color:#555;letter-spacing:.14mm}.tc-passenger{margin-top:1.5mm;font-size:4.7mm;font-weight:900;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-pnr{margin-top:.8mm;font-size:5.3mm;font-weight:900;line-height:1;letter-spacing:.25mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tc-matrix{display:grid;grid-template-columns:1.05fr .76fr .76fr 1.42fr 1.42fr .8fr .72fr .62fr;column-gap:2.6mm;row-gap:.8mm;margin:1mm 0 0 5.5mm;align-items:start}.tc-matrix .tc-label{font-size:2.15mm;color:#222}.tc-value{font-size:3.15mm;line-height:1.05;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tc-subvalue{display:block;margin-top:.8mm;font-family:Arial,Helvetica,sans-serif;font-size:1.75mm;line-height:1;font-weight:700;text-transform:uppercase;letter-spacing:.1mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#444}
-.tc-highlight{display:grid;grid-template-columns:1fr 1fr 1fr;width:61%;margin:3.1mm 0 0 5.5mm;border:.45mm solid #000;text-align:center}.tc-highlight>div{padding:1.15mm 1.5mm 1mm}.tc-highlight>div+div{border-left:.3mm solid #000}.tc-highlight .tc-label{font-size:2.05mm}.tc-highlight strong{display:block;margin-top:.8mm;font-size:5mm;line-height:.9;font-weight:900}
-.tc-footer{position:absolute;left:5.5mm;right:0;bottom:0}.tc-ticketline{display:flex;gap:8mm;margin-bottom:1.6mm;font-family:Arial,Helvetica,sans-serif;font-size:1.8mm;letter-spacing:.12mm;font-weight:700}.tc-bottom{display:grid;grid-template-columns:34mm 39mm 1fr;gap:4mm;align-items:end;padding-top:1.55mm;border-top:.35mm solid #000}.tc-bottom .tc-value{margin-top:.55mm;font-family:Arial,Helvetica,sans-serif;font-size:2.25mm;letter-spacing:.45mm}.tc-thanks{font-family:Arial,Helvetica,sans-serif;font-size:1.65mm;font-weight:800;letter-spacing:.18mm}.tc-notice{text-align:right;font-family:Arial,Helvetica,sans-serif;font-size:1.55mm;line-height:1.18;font-weight:800}
-.tc-barcode-zone{position:absolute;top:15.5mm;right:2.3mm;width:18mm;height:57mm;display:flex;align-items:center;justify-content:center;overflow:visible}.tc-pdf417{display:block;width:54mm;height:15mm;max-width:none;transform:rotate(90deg);transform-origin:center}.tc-barcode-caption{position:absolute;right:1.65mm;top:70.8mm;width:18mm;text-align:center;font-size:1.42mm;line-height:1.05;font-weight:900;letter-spacing:.08mm}
-@page{size:203.20mm 82.55mm;margin:0}
-@media print{html,body,.tc-pass{width:203.20mm!important;height:82.55mm!important}.tc-pass{margin:0!important;box-shadow:none!important}}
-</style>
-<article class="tc-pass" aria-label="SKANDI ATB-size transfer boarding pass">
-  <div class="tc-strip"></div>
-  <header class="tc-head">
-    <div class="tc-brand">SKANDI<small>TRAVELS</small></div>
-    <div class="tc-doc"><div class="tc-doc-title">TRANSFER BOARDING PASS</div><div class="tc-doc-sub">ELECTRONIC TICKET</div></div>
-    <div class="tc-seq">SEQ<strong>${escapeHTML(sequence)}</strong></div>
-  </header>
-  <section class="tc-content">
-    <div class="tc-name-row">
-      <div><span class="tc-label tc-label-soft">Passenger</span><div class="tc-passenger">${escapeHTML(passenger)}</div></div>
-      <div><span class="tc-label tc-label-soft">Booking Ref</span><div class="tc-pnr">${escapeHTML(bookingRef)}</div></div>
-    </div>
-    <div class="tc-matrix">
-      <div class="tc-label">Transfer</div><div class="tc-label">Date</div><div class="tc-label">Pick-up</div><div class="tc-label">From</div><div class="tc-label">To</div><div class="tc-label">Point</div><div class="tc-label">Flow</div><div class="tc-label">SEQ#</div>
-      <div><span class="tc-value">${escapeHTML(transferNo)}</span><span class="tc-subvalue">SKANDI TRANSFERS</span></div>
-      <div><span class="tc-value">${escapeHTML(serviceDate)}</span></div>
-      <div><span class="tc-value">${escapeHTML(pickupTime)}</span></div>
-      <div><span class="tc-value">${escapeHTML(from)}</span></div>
-      <div><span class="tc-value">${escapeHTML(to)}</span></div>
-      <div><span class="tc-value">${escapeHTML(point)}</span></div>
-      <div><span class="tc-value">${escapeHTML(direction)}</span></div>
-      <div><span class="tc-value">${escapeHTML(sequence)}</span></div>
-    </div>
-    <div class="tc-highlight">
-      <div><span class="tc-label">Bus / Gate</span><strong>${escapeHTML(point)}</strong></div>
-      <div><span class="tc-label">Boarding</span><strong>${escapeHTML(boardingTime)}</strong></div>
-      <div><span class="tc-label">Seat</span><strong>${escapeHTML(seat)}</strong></div>
-    </div>
-    <footer class="tc-footer">
-      <div class="tc-ticketline"><div>Ticket No: ${escapeHTML(no)}</div><div>Luggage: ${escapeHTML(bagSummary)}</div></div>
-      <div class="tc-bottom">
-        <div><span class="tc-label" style="font-size:1.75mm">BOOKING REF</span><span class="tc-value">${escapeHTML(bookingRef)}</span></div>
-        <div><span class="tc-label" style="font-size:1.75mm">CONNECTING FLIGHT</span><span class="tc-value">${escapeHTML(associatedFlight)}</span></div>
-        <div class="tc-notice"><span class="tc-thanks">* THANK YOU &amp; GOODBYE *</span><br>SKANDI TRANSFER SERVICE DOCUMENT<br>2D MARK CONTAINS SKANDI SERVICE-TICKET DATA · NOT AN AIRLINE BCBP</div>
-      </div>
-    </footer>
-  </section>
-  <aside class="tc-barcode-zone" aria-label="SKANDI transfer service data mark">${barcode}</aside>
-  <div class="tc-barcode-caption">SKANDI TRANSFER DATA</div>
-</article>`;
-  }
   function transferLuggageTagHtml(dep,p,tag){return `<div style="border:2px solid #111;padding:15px;width:680px;max-width:100%"><div style="display:flex;justify-content:space-between"><div><div class="brand">SKANDI TRAVELS</div><div class="muted">COACH LUGGAGE TAG</div></div><div class="ref">${escapeHTML(tag)}</div></div><div style="font-size:34px;font-weight:900;margin:15px 0">${escapeHTML(dep.destination)}</div><div class="grid"><div class="box"><div class="label">Passenger</div><div class="value">${escapeHTML(paxName(p))}</div></div><div class="box"><div class="label">Coach</div><div class="value">${escapeHTML(dep.serviceNumber)}</div></div><div class="box"><div class="label">Booking reference</div><div class="value">${escapeHTML(p.bookingReference||p.pnrLocator||masterReference())}</div></div></div><div class="barcode" style="margin-top:14px"></div><div class="ref" style="text-align:center;margin-top:5px">${escapeHTML(tag)}</div></div>`}
   function transferManifestHtml(dep){const list=transferPassengers(dep);return `<div class="head"><div><div class="brand">SKANDI TRAVELS</div><div>DRIVER MANIFEST · ${escapeHTML(dep.direction)}</div></div><div><div class="label">Coach</div><div class="ref">${escapeHTML(dep.serviceNumber)}</div></div></div><div class="grid"><div class="box"><div class="label">Route</div><div class="value">${escapeHTML(dep.origin)} → ${escapeHTML(dep.destination)}</div></div><div class="box"><div class="label">Time</div><div class="value">${escapeHTML(`${dep.date||""} ${dep.scheduled||""}`.trim())}</div></div><div class="box"><div class="label">Vehicle</div><div class="value">${escapeHTML(dep.vehicle)}</div></div></div><table><thead><tr><th>SEQ</th><th>Customer</th><th>Booking</th><th>Hotel / Stop</th><th>Seat</th><th>Luggage</th><th>Boarded</th></tr></thead><tbody>${list.map((p,i)=>{const st=transferPaxState(dep,p);return `<tr><td>${String(i+1).padStart(3,"0")}</td><td>${escapeHTML(paxName(p))}</td><td>${escapeHTML(p.bookingReference||p.pnrLocator||masterReference())}</td><td>${escapeHTML(p.hotelName||p.payload?.hotelName||(dep.direction==="INBOUND"?dep.destination:dep.origin))}</td><td>${escapeHTML(st.seat||"—")}</td><td>${st.bags} pc</td><td>[ &nbsp;&nbsp; ]</td></tr>`}).join("")}</tbody></table>`}
 
@@ -1348,7 +1268,6 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
       if(a==="print-transfer-manifest"){const dep=selectedTransferDeparture();if(dep?.opsManaged)return toast("Coach-level manifest required","This booking group is not a whole-coach manifest.","warning");if(dep)printHtml(`Transfer Manifest ${dep.serviceNumber}`,transferManifestHtml(dep));}
       if(a==="print-passenger-manifest")printPassengerManifest();
       if(a==="send-operations-manifest")post("ALTEA_SEND_MANIFEST",{bookingId:booking()?.id,bookingReference:masterReference(),manifestType:state.manifestMode});
-      if(a==="view-generated-document")post("ALTEA_GET_DOCUMENT",{bookingId:booking()?.id||"",documentId:element.dataset.documentId});
     });
   };
 
@@ -1420,7 +1339,7 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
     if(!b?.id||!b.customerEmail)return toast("Delivery request","Save the lead customer email first.","warning");
     const choices=(w.documents||[]).filter(d=>d.bookingId===b.id && d.issuedAt && d.updatedAt && d.assetId && d.assetStatus==="STORED" &&
       ["issued","sent"].includes(d.storageStatus) &&
-      (componentId ? d.payload?.componentId===componentId && ["TOUR_TICKET","TRANSFER_TICKET","SERVICE_VOUCHER"].includes(d.documentType)
+      (componentId ? d.payload?.componentId===componentId && ["TOUR_TICKET","TRANSFER_TICKET","ACTIVITY_TICKET","EXCURSION_TICKET","SERVICE_VOUCHER"].includes(d.documentType)
                    : d.documentType==="BOOKING_CONFIRMATION" && !d.payload?.componentId) &&
       (w.bookingDocuments||[]).some(l=>l.provider_document_id===d.id && l.status==="ACTIVE" && l.provider==="SKANDI" && l.payload?.assetId===d.assetId));
     if(!choices.length)return toast("Delivery request","Generate and store the document for this booking or service first.","warning");
@@ -1439,9 +1358,65 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
     if(!id)return toast("Booking file required","Create or open a booking before previewing the customer confirmation.","warning");
     post("ALTEA_PREVIEW_BOOKING_CONFIRMATION",{bookingId:id});
   }
-  function printComponentVoucher(id){const c=components().find(x=>x.id===id);if(!c)return;printHtml(`Voucher ${masterReference()}`,componentVoucherHtml(c))}
+  function printComponentVoucher(id){
+    const c=components().find(x=>x.id===id);
+    if(!c)return;
+    const kind=normalizedType(c.componentType||c.entityType),p=c.payload||{};
+    if(kind.includes("TRANSFER")&&normalizeTransferDeparture(c).opsManaged)
+      return toast("Coach-level document required","Use the published OPS allocation for this transfer.","warning");
+    if(["CANCELLED","CANCELED","REMOVED","VOIDED","REFUNDED"].includes(normalizedType(c.status)))
+      return toast("Service unavailable","Choose an active service.","warning");
+    const excursion=kind.includes("EXCURSION")||normalizedType(p.serviceType||p.activityType||p.tourType).includes("EXCURSION");
+    const type=kind.includes("TRANSFER")?"TRANSFER_TICKET":excursion?"EXCURSION_TICKET":
+      kind.includes("ACTIVITY")?"ACTIVITY_TICKET":/TOUR|GUIDED/.test(kind)?"TOUR_TICKET":"SERVICE_VOUCHER";
+    const choices=[type];
+    if(["TOUR_TICKET","ACTIVITY_TICKET"].includes(type))choices.push("EXCURSION_TICKET");
+    chooseTicket(choices,c);
+  }
+  function chooseTicket(types,component=null){
+    const b=booking(),people=passengers().filter(p=>p.id);
+    if(!b?.id||!people.length)return toast("Passenger required","Open the booking and select a saved passenger first.","warning");
+    const flight=types[0]==="BOARDING_CARD";
+    const segments=flight?(workspace().segments||[]).filter(s=>s.id&&(/FLIGHT|^AIR$/.test(normalizedType(s.segmentType))||s.flightNumber)&&
+      !["CANCELED","CANCELLED","REMOVED","VOIDED","REFUNDED","HX"].includes(normalizedType(s.status))):[];
+    const option=(key,label)=>`<option value="${escapeAttr(key)}">${escapeHTML(label)}</option>`;
+    const field=(id,title,options)=>`<div class="field"><label for="${id}">${title}</label><select id="${id}">${options}</select></div>`;
+    openModal(flight?"Boarding card":"Service ticket",`
+      <p>${escapeHTML(component?serviceLabel(component):masterReference())}</p>
+      ${field("ticketVariant","Document",types.map(t=>option(t,humanize(t))).join(""))}
+      ${field("ticketPassenger","Passenger",(people.length>1?option("","Select passenger"):"")+people.map(p=>option(p.id,paxName(p))).join(""))}
+      ${segments.length?field("ticketSegment","Flight",(segments.length>1?option("","Select flight"):"")+segments.map(s=>option(s.id,
+        [s.flightNumber,s.origin,s.destination,s.departureDate,s.departureTime].filter(Boolean).join(" · "))).join("")):""}
+      <p class="muted">Generate and store one ticket for this passenger. A print preview will open when the file is ready.</p>`,
+      [{label:"Cancel",close:true},{label:"Generate ticket",className:"primary",onClick:()=>{
+        const documentType=$("#ticketVariant")?.value,passengerId=$("#ticketPassenger")?.value,segmentId=$("#ticketSegment")?.value;
+        if(booking()?.id!==b.id||!types.includes(documentType)||!people.some(p=>p.id===passengerId)||
+          segments.length&&!segments.some(s=>s.id===segmentId))return toast("Selection required","Check the booking, passenger and service.","warning");
+        const id=post(flight?"ALTEA_DCS_RECORD_DOCUMENT":"ALTEA_GENERATE_DOCUMENT",
+          {bookingId:b.id,passengerId,documentType,...(segmentId?{segmentId}:{}),...(component?{componentId:component.id}:{})});
+        if(id)closeModal();
+      }}]);
+  }
+  function showTicket(d){
+    if(sessionUiSuspended||d.payload?.ticketLayout!=="ATB_V2")return;
+    if(d.bookingId!==booking()?.id&&!(d.documentType==="TRANSFER_TICKET"&&d.payload.componentId===selectedTransferDeparture()?.componentId))return;
+    if(d.payload.assetErrorCode==="ASSET_WRITE_ACCESS_DENIED")
+      return toast("Private storage permission required","A draft was saved. An authorized Asset Library writer must generate this ticket.","warning");
+    if(!d.htmlSnapshot||!d.issuedAt||!d.assetId||d.assetStatus!=="STORED"||!["issued","sent"].includes(d.storageStatus))
+      return toast("Ticket unavailable","Check the document status and private file storage before printing.","warning");
+    openModal(humanize(d.documentType)+" · "+d.documentNumber,
+      '<iframe id="atbTicketFrame" sandbox="allow-same-origin allow-modals" title="Ticket print preview" style="display:block;border:0;width:100%;max-width:203.2mm;aspect-ratio:203.2/82.55;margin:auto"></iframe>',
+      [{label:"Close",close:true},{label:"Print / Save PDF",className:"primary",onClick:()=>{
+        const frame=$("#atbTicketFrame");
+        if(!frame?.contentDocument?.querySelector('meta[name="skandi-atb"]'))return;
+        frame.contentWindow.focus();frame.contentWindow.print();
+      }}],{size:"large",onMount:()=>{$("#atbTicketFrame").srcdoc=d.htmlSnapshot;}});
+  }
   function printPassengerManifest(){printHtml(`Passenger Manifest ${masterReference()}`,passengerManifestHtml())}
-  function printBoardingPass(){const p=selectedPax();if(!p||!isSkandiDcs())return;const docNo=`BP-${masterReference()}-${p.sequenceNumber||passengers().indexOf(p)+1}`;post("ALTEA_DCS_RECORD_DOCUMENT",{bookingId:booking()?.id,passengerId:p.id,documentType:"BOARDING_PASS",documentNumber:docNo});printHtml(`Boarding Pass ${paxName(p)}`,boardingPassHtml(p,docNo))}
+  function printBoardingPass(){
+    if(!isSkandiDcs())return toast("Airline controlled","Use the operating carrier’s boarding pass.","warning");
+    chooseTicket(["BOARDING_CARD"]);
+  }
   async function printBagTag() {
   // Grab the passenger explicitly clicked in the Flight DCS list
   const pId = state.dcsSelectedPassengerId || state.selectedPassengerId;
@@ -1542,9 +1517,7 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
 
 
   function basePrintStyles(){return `body{font-family:Arial,sans-serif;color:#111;margin:28px;font-size:12px}.head{display:flex;justify-content:space-between;border-bottom:3px solid #022e64;padding-bottom:12px;margin-bottom:18px}.brand{font-size:24px;font-weight:800;color:#022e64}.ref{font:800 22px Consolas,monospace;letter-spacing:.08em}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.box{border:1px solid #bbb;padding:9px}.label{font-size:9px;text-transform:uppercase;color:#666}.value{font-weight:700;margin-top:3px}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{border:1px solid #bbb;padding:7px;text-align:left}th{background:#eef1f4}.section{font-size:15px;font-weight:800;color:#022e64;margin-top:18px}.muted{color:#666}.barcode{height:48px;background:repeating-linear-gradient(90deg,#000 0,#000 2px,#fff 2px,#fff 4px,#000 4px,#000 5px,#fff 5px,#fff 8px)}@page{margin:12mm}`}
-  function componentVoucherHtml(c){return `<div class="head"><div><div class="brand">SKANDI TRAVELS</div><div>${escapeHTML(humanize(c.componentType||c.entityType))} voucher</div></div><div><div class="label">Booking reference</div><div class="ref">${escapeHTML(masterReference())}</div></div></div><div class="section">${escapeHTML(serviceLabel(c))}</div><div class="grid"><div class="box"><div class="label">Supplier</div><div class="value">${escapeHTML(c.supplier||"SKANDI")}</div></div><div class="box"><div class="label">Supplier reference</div><div class="value">${escapeHTML(c.supplierReference||"—")}</div></div><div class="box"><div class="label">Status</div><div class="value">${escapeHTML(c.status||"")}</div></div><div class="box"><div class="label">Date / time</div><div class="value">${escapeHTML(c.serviceDate||c.startDate||c.payload?.pickupTime||"—")}</div></div><div class="box"><div class="label">Passengers</div><div class="value">${escapeHTML(String(c.passengerCount||c.payload?.passengerCount||passengers().length))}</div></div><div class="box"><div class="label">Amount</div><div class="value">${money(c.totalAmount,c.currency||booking()?.currency)}</div></div></div><div class="section">Travelers</div><p>${passengers().map(p=>escapeHTML(paxName(p))).join(" · ")}</p><div class="section">Instructions</div><p>${escapeHTML(c.operationalNotes||c.payload?.operationalNotes||c.description||"Present this voucher together with the booking reference where requested.")}</p>`}
   function passengerManifestHtml(){return `<div class="head"><div><div class="brand">SKANDI TRAVELS</div><div>Passenger manifest</div></div><div><div class="label">Booking reference</div><div class="ref">${escapeHTML(masterReference())}</div></div></div><table><thead><tr><th>SEQ</th><th>Passenger</th><th>Type</th><th>Seat</th><th>APIS</th><th>Check-in</th><th>Boarding</th><th>Bags</th></tr></thead><tbody>${passengers().map((p,i)=>`<tr><td>${escapeHTML(p.sequenceNumber||String(i+1).padStart(3,"0"))}</td><td>${escapeHTML(paxName(p))}</td><td>${escapeHTML(p.paxType||"ADT")}</td><td>${escapeHTML(p.seatNumber||"—")}</td><td>${escapeHTML(p.apisStatus||"—")}</td><td>${escapeHTML(p.checkinStatus||"—")}</td><td>${escapeHTML(p.boardingStatus||p.payload?.boardingStatus||"—")}</td><td>${escapeHTML(String(p.baggageCount||p.payload?.baggageCount||0))}</td></tr>`).join("")}</tbody></table>`}
-  function boardingPassHtml(p,docNo){const b=booking();return `<div style="border:2px solid #111;padding:18px"><div class="head"><div><div class="brand">SKANDI TRAVELS</div><div>BOARDING PASS · SKANDI CHARTER</div></div><div class="ref">${escapeHTML(masterReference())}</div></div><div style="font-size:24px;font-weight:800;margin:18px 0">${escapeHTML(paxName(p))}</div><div class="grid"><div class="box"><div class="label">From</div><div class="value" style="font-size:22px">${escapeHTML(b?.origin||"—")}</div></div><div class="box"><div class="label">To</div><div class="value" style="font-size:22px">${escapeHTML(b?.destination||"—")}</div></div><div class="box"><div class="label">Seat</div><div class="value" style="font-size:22px">${escapeHTML(p.seatNumber||"—")}</div></div><div class="box"><div class="label">Flight</div><div class="value">${escapeHTML(b?.flightNumber||b?.payload?.flightNumber||"SKANDI")}</div></div><div class="box"><div class="label">Date</div><div class="value">${escapeHTML(b?.departureDate||b?.startDate||"—")}</div></div><div class="box"><div class="label">Sequence</div><div class="value">${escapeHTML(p.sequenceNumber||String(passengers().indexOf(p)+1).padStart(3,"0"))}</div></div></div><div class="barcode" style="margin-top:18px"></div><div class="muted" style="margin-top:5px">${escapeHTML(docNo)} · Valid only for a SKANDI-controlled charter departure recorded in ALTEA.</div></div>`}
   function bagTagHtml(p,tag){const b=booking();return `<div style="border:2px solid #111;padding:15px;width:680px;max-width:100%"><div style="display:flex;justify-content:space-between;align-items:start"><div><div class="brand">SKANDI</div><div class="muted">BAGGAGE TAG · CHARTER DCS</div></div><div class="ref">${escapeHTML(tag)}</div></div><div style="font-size:46px;font-weight:900;letter-spacing:.08em;margin:14px 0">${escapeHTML(b?.destination||"—")}</div><div class="grid"><div class="box"><div class="label">Passenger</div><div class="value">${escapeHTML(paxName(p))}</div></div><div class="box"><div class="label">From</div><div class="value">${escapeHTML(b?.origin||"—")}</div></div><div class="box"><div class="label">Flight / Date</div><div class="value">${escapeHTML(b?.flightNumber||b?.payload?.flightNumber||"SKANDI")} · ${escapeHTML(b?.departureDate||"—")}</div></div></div><div class="barcode" style="margin-top:14px"></div><div class="ref" style="text-align:center;margin-top:5px">${escapeHTML(tag)}</div></div>`}
   function printHtml(title,body){const frame=document.createElement("iframe");frame.style.position="fixed";frame.style.right="0";frame.style.bottom="0";frame.style.width="1px";frame.style.height="1px";frame.style.border="0";frame.style.opacity="0";document.body.appendChild(frame);const doc=frame.contentDocument;doc.open();doc.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHTML(title)}</title><style>${basePrintStyles()}</style></head><body>${body}</body></html>`);doc.close();setTimeout(()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}finally{setTimeout(()=>frame.remove(),1200)}},120)}
 
@@ -1562,7 +1535,15 @@ html,body{margin:0!important;padding:0!important;width:203.20mm!important;height
     if(m.type==="ALTEA_BOOKING_RESULT"||m.type==="ALTEA_LOCAL_BOOKING_CREATED"||m.type==="ALTEA_BOOKING_UPDATED"||m.type==="ALTEA_DCS_PASSENGER_UPDATED"){if(p.workspace){state.alteaWorkspace=p.workspace;if(p.workspace.booking)upsertAlteaBooking(p.workspace.booking)}if(["booking","packagebuilder","departure","manifests"].includes(state.activeView))render();}
     if(m.type==="ALTEA_CLUB_SEARCH_RESULT"){state.clubSearchResults=p.members||p.items||[];state.clubSearchLoaded=true;if(!state.clubSelectedCustomerId&&state.clubSearchResults[0])state.clubSelectedCustomerId=state.clubSearchResults[0].customerProfileId||state.clubSearchResults[0].id||"";if(state.activeView==="club")render();}
     if(m.type==="ALTEA_CLUB_MEMBER_LINKED"||m.type==="ALTEA_CLUB_MEMBER_UPDATED"){const passengerId=p.passengerId||state.selectedPassengerId;if(passengerId&&(p.customerProfile||p.member))state.clubProfiles[passengerId]=p.customerProfile||p.member;if(p.workspace)state.alteaWorkspace=p.workspace;state.clubSelectedCustomerId=(p.customerProfile||p.member)?.customerProfileId||(p.customerProfile||p.member)?.id||state.clubSelectedCustomerId;if(state.activeView==="club"||state.activeView==="passengers")render();toast("Customer connection updated",p.message||"Passenger customer profile updated.","success")}
-    if(m.type==="ALTEA_DOCUMENT_RESULT"){const d=p.document||null;if(d?.htmlSnapshot){const w=window.open("","_blank","noopener,noreferrer");if(w){w.document.open();w.document.write(d.htmlSnapshot);w.document.close()}else toast("Document blocked","Allow pop-ups to view or print this generated document.","warning")}else toast("Document unavailable","No generated HTML is stored for this document.","warning");}
+    if(m.type==="ALTEA_DOCUMENT_RESULT"&&p.document?.payload?.ticketLayout==="ATB_V2")showTicket(p.document);
+    if(["ALTEA_DOCUMENT_GENERATED","ALTEA_DCS_DOCUMENT_RECORDED"].includes(m.type)&&p.document?.payload?.ticketLayout==="ATB_V2"){
+      if(p.workspace?.booking?.id===booking()?.id&&p.workspace?.booking?.id===p.document.bookingId){
+        state.alteaWorkspace=p.workspace;
+        if(!sessionUiSuspended&&state.activeView==="ticketing")render();
+      }
+      showTicket(p.document);
+      return;
+    }
     if(m.type==="ALTEA_TRAVEL_REQUIREMENTS_RESULT"){state.travelDecision=p.decision||p.result||p;state.travelRequirementsProvider=p.provider||state.travelRequirementsProvider;if(p.workspace)state.alteaWorkspace=p.workspace;if(state.activeView==="requirements")render();}
     if(m.type==="ALTEA_DOCUMENT_GENERATED"){if(p.document)state.generatedDocuments.unshift(p.document);if(p.workspace)state.alteaWorkspace=p.workspace;if(state.activeView==="ticketing")render();toast("Document generated",p.document?.documentType||"SKANDI document created.","success")}
     if(m.type==="ALTEA_DOCUMENT_SENT"){
