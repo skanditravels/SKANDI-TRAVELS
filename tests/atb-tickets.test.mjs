@@ -30,7 +30,7 @@ function fixture(kind){
     altea_documents:[],altea_booking_documents:[],altea_pnr_history:[]
   };
   const f={records,symbols:[],pdf:null,asset:null,session:{loggedIn:true,authorized:true,permissionKeys:["altea"],profile:{id:randomUUID()}}};
-  const art=core("documentArtwork",{},"travelsMark");
+  const art={...core("atbWordmark",{},"atbWordmark"),...core("atbPrintFonts",{},"atbRegular,atbBold")};
   const renderer=core("atbTicket",{...art,Buffer,PDFDocument:require("pdfkit"),SVGtoPDF:require("svg-to-pdfkit"),
     bwip:{toSVG(options){f.symbols.push(options);return require("bwip-js").toSVG(options);}}},"renderAtbTicket,atbTicketPdf");
   const api=core("reservations",{...renderer,createHash,getStaffPortalSessionCore:async()=>f.session,
@@ -137,4 +137,91 @@ test("the transfer scanner resolves an issued ticket only for the matching activ
   assert.equal(find(code,{bookingId,componentId},passengers),passengers[1]);
   assert.equal(find(code,{bookingId,componentId:randomUUID()},passengers),null);
   d.storageStatus="voided";assert.equal(find(code,{bookingId,componentId},passengers),null);
+});
+
+test("ATB boarding artwork follows the template positions, type and hierarchy",async()=>{
+  const f=fixture("AIR"),p=f.records.altea_passengers[0],s=f.records.altea_segments[0];
+  Object.assign(p,{first_name:"Alexis",last_name:"Example",sequence_number:"012",seat_number:"06A"});
+  Object.assign(p.payload,{title:"MR",bnNumber:"BN12",ticketNumber:"0000000000000",baggageTagNumbers:["0000000001","0000000002"],clubProfile:{memberNumber:"SK0000000000"}});
+  Object.assign(s.payload,{originName:"Origin",destinationName:"Destination",carrierName:"Example Air",boardingTime:"09:45"});
+  f.records.altea_bookings[0].pnr_locator="DEMO999";
+  const {document:d}=await f.generate("BOARDING_CARD");
+  const dom=new (require("jsdom").JSDOM)(d.htmlSnapshot);
+  const doc=dom.window.document;
+  const field=label=>[...doc.querySelectorAll("svg text")].find(x=>x.textContent===label);
+  const position=(label,x,y)=>{
+    const el=field(label);
+    assert.ok(el,label);
+    assert.ok(Math.abs(+el.getAttribute("x")-x)<1,label+" x");
+    assert.equal(+el.getAttribute("y"),y,label+" y");
+    return el;
+  };
+  assert.equal(doc.querySelector("meta[name=skandi-atb]").content,"3");
+  assert.equal(doc.querySelector("image").getAttribute("width"),"310");
+  const title=position("BOARDING PASS",742,73);
+  assert.equal(title.getAttribute("fill"),"#fff");
+  assert.equal(title.getAttribute("letter-spacing"),"4.687");
+  position("SKANDI TRAVELS",742,118);
+  position("SEQ 012",1233,133);
+  const passenger=position("EXAMPLE ALEXIS/MR",81,246);
+  assert.equal(passenger.getAttribute("font-size"),"32");
+  assert.match(passenger.getAttribute("font-family"),/^Arial,Helvetica/);
+  position("PNR",758,202);position("DEMO999",758,246);
+  for(const [name,x] of [["FLIGHT",81],["DATE",284],["TIME",427],["FROM",569],["TO",813],["TERM",1057],["CLASS",1158],["SEQ#",1260]]){
+    assert.equal(position(name,x,302).getAttribute("font-weight"),"normal");
+  }
+  position("24DEC",284,332);position("ORIGIN",569,332);position("AAA",569,358);position("BN12",1260,332);
+  position("6A",777,446);position("Ticket No: 000-0000000000",39,520);
+  position("SKANDI CLUB",39,565);position("SK0000000000",39,587);
+  assert.ok(field("Bag(s): 0000000001, 0000000002"));
+  assert.ok(doc.querySelector('rect[fill="none"][stroke="#000"][x="82.5"][y="381.5"]'));
+  assert.ok(doc.querySelector('g[data-atb-symbol="PDF417"] path'));
+  assert.doesNotMatch(d.htmlSnapshot,/#009fa5|#ebf2f8|>PASSENGER</i);
+  assert.match(f.pdf.toString("latin1"),/ATBSans-Bold/);
+  assert.match(f.pdf.toString("latin1"),/ATBSans-Regular/);
+  dom.window.close();
+});
+
+function zebraFunctions(){
+  const src=read("altea-embeds/altea-reservations/skandi-altea-reservations.part-08.js");
+  return Function(src.slice(src.indexOf("function atbZebraProfile("),src.indexOf("async function downloadAtbZpl("))+
+    "return {atbZebraProfile,atbGraphicZpl,atbZebraJob}")();
+}
+for(const [density,w,h] of [[8,660,1626],[12,991,2438]]){
+  test("Zebra "+density+" dots/mm encodes full short-edge stock and zero-pads each row",()=>{
+    const {atbZebraProfile,atbGraphicZpl}=zebraFunctions();
+    const profile=atbZebraProfile(String(density));
+    assert.deepEqual(profile,{density,width:w,height:h});
+    const data=new Uint8Array(w*h*4).fill(255);
+    // Stripe, plus black edge pixels on every row, to exercise row padding.
+    for(let y=0;y<h;y++){
+      const offset=y*w*4;
+      data.fill(0,offset,offset+(y%3===0?w:1)*4);
+      data.fill(0,offset+(w-1)*4,offset+w*4);
+    }
+    const lines=atbGraphicZpl(data,profile).trim().split("\r\n");
+    assert.deepEqual(lines.slice(0,4),["^XA","^PON^FWN^LH0,0","^PW"+w,"^LL"+h]);
+    assert.deepEqual(lines.slice(-2),["^PQ1","^XZ"]);
+    let y=0;
+    for(const line of lines.slice(4,-2)){
+      const [,start,count,total,stride,hex]=line.match(/^\^FO0,(\d+)\^GFA,(\d+),(\d+),(\d+),([0-9A-F]+)\^FS$/);
+      assert.equal(+start,y);assert.equal(+stride,Math.ceil(w/8));
+      assert.equal(count,total);assert.equal(+count*2,hex.length);assert.ok(+count<100000);
+      const buf=Buffer.from(hex,"hex");
+      for(let offset=0;offset<buf.length;offset+=+stride,y++){
+        assert.equal(buf[offset],y%3===0?255:128);
+        const mask=1<<(7-((w-1)%8));
+        assert.equal(buf[offset+(+stride)-1],y%3===0?256-mask:mask);
+      }
+    }
+    assert.equal(y,h);
+  });
+}
+test("Zebra export refuses missing artwork, unknown printheads and blank jobs",async()=>{
+  const {atbZebraProfile,atbGraphicZpl,atbZebraJob}=zebraFunctions();
+  assert.throws(()=>atbZebraProfile(0),/ZPL_RESOLUTION/);
+  assert.throws(()=>atbGraphicZpl([],atbZebraProfile(8)),/ZPL_BITMAP/);
+  assert.throws(()=>atbGraphicZpl(new Uint8Array(660*1626*4),atbZebraProfile(8)),/ZPL_BLANK/);
+  await assert.rejects(atbZebraJob(null,8),/ZPL_PREVIEW/);
+  await assert.rejects(atbZebraJob({contentDocument:{querySelector:s=>s==="svg"?null:true}},8),/ZPL_ARTWORK/);
 });
