@@ -1,3 +1,4 @@
+import { contentIndex, retainContentLinks, sharedContent, verifyContentLinks } from "backend/SKANDI_CORE/documentContent";
 import { bookingTables, tableConfig, testTableRows, expandBookingTables } from "backend/SKANDI_CORE/documentBookingTables";
 import { SITE_MAP } from "public/siteMap";
 import { EMAIL_PLATFORM } from "backend/SKANDI_CORE/automationEmailConfig";
@@ -299,8 +300,10 @@ async function write(key,row,status,payload){
   const report=reviewInfo(payload);
   const translationStatus=Object.fromEntries(Object.entries(report).map(([code,entry])=>
     [code,payload.design.translations[code].hold?"held":entry.state]));
+  const links=payload.design.sections.map(s=>s.shared).filter(Boolean);
+  const index=links.length?contentIndex(links):{sharedIds:[],sharedVersions:{}};
   const body={member_id:key,title:payload.design.title,entity_id:payload.design.code||null,active:false,
-    updated_at,status,payload:{...payload,translationStatus,source,lastAction:payload.flow?.events?.at(-1)?.action||""}};
+    updated_at,status,payload:{...payload,...index,translationStatus,source,lastAction:payload.flow?.events?.at(-1)?.action||""}};
   const rows=await restRequest({table,method:row?"PATCH":"POST",body,prefer:"return=representation",
     query:row?{...who(key),id:"eq."+row.id,status:"eq."+row.status,updated_at:"eq."+row.updated_at}:{}});
   const r=rows?.[0];
@@ -393,7 +396,7 @@ async function publishManual(receipt){
   const verified=await getDocuNetRevisionHistoryCore({documentId});
   requireThat(verified.revisions.some(published),"CREATOR_UNCONFIRMED");
   requireThat(verified.available===true,"CREATOR_NOT_AVAILABLE");
-  return {destination:"DocuNet",version,documentId,revisionId,expectedRevisionId:revisionId,
+  return {destination:"DocuNet",version,documentId,revisionId,...(receipt.editionIndex?{editionIndex:receipt.editionIndex}:{}),expectedRevisionId:revisionId,
     pages:verified.pages,publishedAt:verified.publishedAt,expectedUpdatedAt:verified.updatedAt};
 }
 async function checkTemplate(row,d){
@@ -492,6 +495,7 @@ async function referenceOptions(includeStaff){
 export async function documentCreatorCore({action,input={}}={}){
   const {session,skId}=await policyCreatorSessionCore();
   const caps=destinationAccess(session);
+  if(typeof action==="string"&&action.startsWith("SHARED_"))return sharedContent(action,input,session,skId,caps);
   if(action==="REFERENCES")return referenceOptions(input.staff===true);
   if(action==="POLICY_COMPARE")return comparePolicyRevisionCore(input);
   if(action==="POLICY_REVIEW")return policyReviewCore(input);
@@ -532,7 +536,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,sharedContent:true,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -552,6 +556,11 @@ export async function documentCreatorCore({action,input={}}={}){
     const binding=existing?.design.code===d.code&&existing.design.booking===d.booking&&existing.design.kind===d.kind?
       existing.target:await target(d);
     identifySections(d,input.design);
+    if(input.design.sections?.some(s=>s.shared)){
+      retainContentLinks(d,input.design);
+      const links=design=>(design?.sections||[]).map(s=>s.shared).filter(Boolean);
+      await verifyContentLinks(links(d),links(existing?.design));
+    }
     const approve=input.approveLanguages||[];
     requireThat(!approve.length||input.confirmed===true,"DOCUMENT_TRANSLATION_REVIEW");
     const {reviews}=reviewEditions(d,existing?.reviews,approve,skId);
@@ -614,6 +623,7 @@ export async function documentCreatorCore({action,input={}}={}){
     }
     const design=normalize(sourceDesign);
     identifySections(design,sourceDesign);
+    if(sourceDesign.sections.some(s=>s.shared))retainContentLinks(design,sourceDesign);
     if(manual)design.revision=d.revision;
     const reviews=row.payload.reviews??reviewEditions(design,{},Object.keys(d.translations),"",true).reviews;
     const revision=recordEvent({required:!!flow.required},"REVISE",skId,"",{version:previous.version});
@@ -654,11 +664,12 @@ async function dispatch(row,action,d,session,scheduled=false){
       if(!draft){
         const file=await pdf(d,row.id);
         attempt={action,scheduled,requestId:"creator-"+randomUUID(),
-          checksum:createHash("sha256").update(file.base64,"base64").digest("hex")};
+          editionPages:file.editionPages,checksum:createHash("sha256").update(file.base64,"base64").digest("hex")};
         lock=await write(owner,lock,"PROCESSING",{...p,attempt});
         draft=await upload(file,meta,attempt);
       }
       receipt=await stageReceipt(d,draft);
+      if(attempt.editionPages)receipt.editionIndex={pages:attempt.editionPages,checksum:attempt.checksum};
     }else if(!manual){
       if(prior)receipt=await currentTemplate(row,d);
       if(!receipt)receipt=await publishTemplate(row,d,scheduledActor,attempt.publicationId);

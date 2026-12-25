@@ -26,6 +26,7 @@ function fixture(references={}) {
     let rows=db[table].filter(r=>Object.entries(query).every(([k,v])=>{
       const prop=k.includes("->")?k.split(/->>?/).reduce((obj,name)=>obj?.[name],r):r[k];
       if(v==="is.null")return prop==null;
+      if(String(v).startsWith("cs."))return Array.isArray(prop)&&prop.includes(JSON.parse(v.slice(3))[0]);
       if(String(v).startsWith("gt."))return prop>v.slice(3);
       if(String(v).startsWith("lte."))return !!prop&&prop<=v.slice(4);
       if(String(v).startsWith("eq.")) return String(prop)===v.slice(3);
@@ -47,7 +48,11 @@ function fixture(references={}) {
       db[table].push(r);rows=[r];
     }
     if(method==="PATCH")rows.forEach(r=>Object.assign(r,structuredClone(body)));
-    if(table==="document_templates"&&method==="GET"&&!(query.select==="id"&&query.file_url)){
+    if(method==="GET"&&query.select?.includes("versions:")){
+      rows=rows.map(r=>({...r,versions:r.payload?.sharedVersions||r.sections?.[0]?.editions?.sharedVersions,kind:r.payload?.design.kind}));
+    }else if(table==="document_templates"&&query["payload->>source"]==="eq.SKANDI_CONTENT_V1"){
+      if(query.select?.includes("category:")||query.select==="id,revision:payload->revision")rows=rows.map(r=>({...r,...r.payload}));
+    }else if(table==="document_templates"&&method==="GET"&&!(query.select==="id"&&query.file_url)){
       assert.equal(query.active,"eq.false");
       assert.equal(query["payload->>source"],"eq.SKANDI_CREATOR_V1");
       assert.ok(query.member_id||query["payload->flow->>reviewer"]&&query["payload->flow->>state"]==="eq.IN_REVIEW"||
@@ -65,7 +70,7 @@ function fixture(references={}) {
     getCurrentCustomerMemberCore:async()=>({_id:"member"}),requireStaffPortalSessionCore:async()=>session,
     renderDocumentPdf:async args=>{
       pdfs.push(args);
-      return {size:4,fileName:"example.pdf",base64:"JVBERg=="};
+      return {size:4,fileName:"example.pdf",base64:"JVBERg==",...(args.editions?.length?{editionPages:{en:1,sv:3}}:{})};
     },
     getDocuNetAdminBootstrapCore:async()=>({categories:[{title:"Operations",active:true},{title:"Old",active:false}]}),
     createDocuNetUploadCore:async data=>{
@@ -100,7 +105,8 @@ function fixture(references={}) {
   Object.assign(services,core("documentRich","checkSectionReferences,normalizeRichHtml,richPlainText",{parseDocument,Buffer}));
   for(const [name,exports] of [
     ["documentBookingTables","bookingTables,tableConfig,testTableRows,loadBookingRows,expandBookingTables"],
-    ["documentTranslations","reviewEditions,requireReviewedEditions"],
+    ["documentTranslations","reviewEditions,requireReviewedEditions,missingTerms"],
+    ["documentContent","sharedContent,contentIndex,retainContentLinks,policyContentLinks,verifyContentLinks"],
     ["documentWorkflow","releaseFingerprint,releaseDate,reviewNote,recordEvent,publicFlow,assignedTo,checkDecision,checkedProfile,reviewTransition,requireRelease,scheduleRelease"],
     ["policyControl","policyCreatorSessionCore,policyCreatorAccessCore"],
     ["documentEditions","templateAvailable,letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
@@ -636,7 +642,9 @@ test("a multilingual manual stages one reviewed PDF with translated headings at 
   const draft=await f.save(d);
   await assert.rejects(f.run("STAGE",draft),/TRANSLATION_REVIEW/);
   assert.equal(f.uploads.length,0);
-  await f.run("STAGE",await f.approve(draft.design,draft));
+  const staged=(await f.run("STAGE",await f.approve(draft.design,draft))).row;
+  const published=(await f.run("PUBLISH",staged)).row;
+  assert.deepEqual(published.receipt.editionIndex,{pages:{en:1,sv:3},checksum:createHash("sha256").update("%PDF").digest("hex")});
   assert.equal(f.uploads.length,1);
   const [sv]=f.pdfs.at(-1).editions;
   assert.equal(sv.title,"Ankomst");
@@ -1380,4 +1388,93 @@ test("HTML confirmations, invoices and reservation sheets have a single letterhe
   }
   assert.equal(invoice.match(/id="brand_logo"/g)?.length,1);
   assert.match(bookingHtml,/DRAFT PREVIEW/);
+});
+
+const clause=()=>({category:"Cancellation terms",language:"en",copies:{
+  en:{title:"Cancellation",bodyHtml:"<p>Contact SKANDI Travels. Bring your booking reference.</p>"},
+  sv:{title:"Avbokning",bodyHtml:"<p>Kontakta SKANDI Travels. Ta med bokningsnumret.</p>"}
+}});
+test("DC-05 approves versioned content separately, finds affected copies and never rewrites an issued version",async()=>{
+  const f=governed(),item=(await f.run("SHARED_APPROVE",{},clause())).item;
+  f.db.legal_policies=[];
+  assert.equal(item.revision,1);
+  assert.equal((await f.run("LIST")).rows.length,0);
+  const list=await f.run("SHARED_LIST");
+  assert.deepEqual(list.items[0].languages,["en","sv"]);
+  assert.equal(list.items[0].copies,undefined);
+  const d=multilingual();
+  d.sections=[{...item.copies.en,shared:{id:item.id,revision:1,author:"fake"}}];
+  d.translations.sv.sections=[item.copies.sv];
+  const saved=await f.approve(d);
+  const link={id:item.id,revision:1};
+  const fake=structuredClone(d);
+  fake.sections[0].shared.revision=42;
+  await assert.rejects(f.save(fake,saved),/CREATOR_SHARED_CHANGED/);
+  assert.deepEqual(saved.design.sections[0].shared,link);
+  const live=(await f.run("PUBLISH",saved)).row;
+  const before=structuredClone(f.db.document_definitions[0]);
+  assert.doesNotMatch(JSON.stringify(before),/sharedIds|sharedVersions|"shared":/);
+  const next=(await f.run("REVISE",live)).row;
+  assert.deepEqual(next.design.sections[0].shared,link);
+  const root={};
+  f.policyContentLinks(root,[{sectionId:"A",...link}],["A"]);
+  f.db.legal_policies=[{policy_id:"pol1",document_id:"POL",scope:"internal",title:"Training",sections:[{editions:root}]}];
+  const change=clause();
+  change.copies.en.bodyHtml="<p>Contact SKANDI Travels. Bring the printed confirmation.</p>";
+  const newer=(await f.run("SHARED_APPROVE",item,change)).item;
+  assert.equal(newer.revision,2);
+  assert.deepEqual(before,f.db.document_definitions[0]);
+  assert.deepEqual((await f.run("OPEN",next)).row.design.sections[0],next.design.sections[0]);
+  const usage=await f.run("SHARED_USAGE",newer);
+  assert.equal(usage.documents.length,3);
+  assert.ok(usage.documents.every(doc=>doc.revision===1));
+  assert.ok(usage.documents.some(doc=>doc.id==="pol1"));
+  await assert.rejects(f.run("SHARED_APPROVE",item,change),/DOCUMENT_CHANGED_RELOAD/);
+  Object.assign(next.design.sections[0],newer.copies.en,{shared:{id:item.id,revision:2}});
+  const revised=await f.save(next.design,next);
+  assert.equal(revised.translationReview.sv.state,"outdated");
+  assert.deepEqual(Object.values(revised.translationReview.sv.sentenceChanges),[{added:[1],removed:1}]);
+  assert.deepEqual(before,f.db.document_definitions[0]);
+  f.become("QA1234");
+  const other=await f.run("SHARED_USAGE",newer);
+  assert.equal(other.restricted,2);assert.deepEqual(other.documents.map(doc=>doc.id),["pol1"]);
+  assert.doesNotMatch(JSON.stringify(other),/C01|Bokningsbekräftelse/);
+  assert.equal((await f.run("SHARED_GET",item)).item.canEdit,false);
+  await assert.rejects(f.run("SHARED_APPROVE",newer,change),/CREATOR_ACCESS/);
+  await assert.rejects(f.run("SHARED_GET",saved),/CREATOR_SHARED_UNAVAILABLE/);
+});
+
+test("DC-05 enforces access, explicit approval, portable rich text and protected names",async()=>{
+  const f=governed(),bad=clause();
+  bad.copies.sv.bodyHtml="<p>Kontakta oss.</p>";
+  await assert.rejects(f.run("SHARED_APPROVE",{},bad),/DOCUMENT_PROTECTED_TERMS/);
+  await assert.rejects(f.run("SHARED_APPROVE",{},{...clause(),confirmed:false}),/CREATOR_ACCESS/);
+  const invalid=clause();
+  invalid.copies.en.bodyHtml='<p><a href="#ref-foreign">Here</a></p>';
+  await assert.rejects(f.run("SHARED_APPROVE",{},invalid),/CREATOR_SHARED_INVALID/);
+  const d=multilingual();
+  d.sections[0].body="Use DocuNet for details.";
+  await assert.rejects(f.approve(d),/DOCUMENT_PROTECTED_TERMS/);
+  d.translations.sv.sections[0].body="Använd DocuNet.";
+  assert.equal((await f.approve(d)).translationReview.sv.state,"approved");
+  f.session.apps=[];f.session.permissionKeys=["policies"];
+  await assert.rejects(f.run("SHARED_APPROVE",{},clause()),/CREATOR_ACCESS/);
+  f.session.permissionPreset="read-only";
+  await assert.rejects(f.run("SHARED_LIST"),/POLICY_CONTROL_ACCESS_REQUIRED/);
+});
+
+test("DocuNet shortcuts require the exact published document, revision, checksum and page boundaries",async()=>{
+  const checksum="a".repeat(64),doc={id:"doc",page_count:5},rev={id:"rev",checksum_sha256:checksum};
+  let idx={pages:{en:1,sv:3},checksum};
+  const {creatorPages}=core("docuNet","creatorPages",{restRequest:async({query})=>{
+    assert.equal(query.status,"eq.PUBLISHED");
+    assert.equal(query["payload->receipt->>revisionId"],"eq.rev");
+    assert.equal(query["payload->receipt->>documentId"],"eq.doc");
+    assert.equal(query.select,"idx:payload->receipt->editionIndex");
+    return [{idx}];
+  }});
+  assert.deepEqual(await creatorPages(doc,rev),{editionPages:idx.pages});
+  for(const invalid of [{pages:{en:1,sv:6},checksum},{pages:{en:1,sv:1},checksum},{pages:{en:1,sv:3},checksum:"b".repeat(64)}]){
+    idx=invalid;assert.deepEqual(await creatorPages(doc,rev),{});
+  }
 });

@@ -30,3 +30,36 @@ test("a DocuNet reference opens only the requested assigned publication at the c
     }
   }
 });
+
+test("DocuNet opens the preferred edition and changes only the PDF fragment when a reader switches",async t=>{
+  const {dom,w,d,sent,receive}=await mount("docunet","docunet");
+  t.after(()=>dom.window.close());
+  receive("SKANDI_MASTER_CONFIG",{settings:{language:"sv-SE"}});
+  receive("DOCUNET_BOOTSTRAP_RESULT",{openDocumentId:"doc",documents:[{id:"doc",title:"Handbook",revisionId:"v1",pages:7}]});
+  const url="https://example.supabase.co/storage/v1/object/sign/docunet-controlled/handbook.pdf?token=short";
+  receive("DOCUNET_DOCUMENT_ACCESS_RESULT",{documentId:"doc",revisionId:"v1",pages:7,signedUrl:url,
+    preferredLanguage:"nb-NO",editionPages:{en:1,sv:3,no:5,fi:99}});
+  const picker=d.querySelector("#docunetEdition");
+  assert.equal(picker.options.length,3);assert.equal(picker.value,"no");
+  assert.equal(d.querySelector(".docunet-open-pdf").href,url+"#page=5");
+  const before=sent.length;
+  picker.value="sv";picker.dispatchEvent(new w.Event("change",{bubbles:true}));
+  assert.equal(d.querySelector(".docunet-open-pdf").href,url+"#page=3");
+  assert.match(d.querySelector("iframe.live-pdf").src,/#page=3&/);
+  assert.equal(sent.length,before);
+});
+
+test("DocuNet respects the site language without a staff preference and leaves older files on page one",async t=>{
+  const {dom,d,receive}=await mount("docunet","docunet");
+  t.after(()=>dom.window.close());
+  receive("DOCUNET_BOOTSTRAP_RESULT",{openDocumentId:"guide",documents:[{id:"guide",title:"Guide",revisionId:"v1",pages:4}]});
+  const url="https://example.supabase.co/storage/v1/object/sign/docunet-controlled/guide.pdf?token=short";
+  const access={documentId:"guide",revisionId:"v1",pages:4,signedUrl:url};
+  receive("DOCUNET_DOCUMENT_ACCESS_RESULT",{...access,editionPages:{en:1,sv:3}});
+  receive("SKANDI_MASTER_CONFIG",{settings:{language:"sv-SE"}});
+  assert.equal(d.querySelector("#docunetEdition").value,"sv");
+  assert.equal(d.querySelector(".docunet-open-pdf").href,url+"#page=3");
+  receive("DOCUNET_DOCUMENT_ACCESS_RESULT",access);
+  assert.equal(d.querySelector("#docunetEdition"),null);
+  assert.equal(d.querySelector(".docunet-open-pdf").href,url);
+});

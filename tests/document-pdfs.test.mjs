@@ -24,6 +24,8 @@ function fixture() {
       if(method==="GET"&&query.revision_id)return f.history.filter(r=>query.revision_id==="eq."+r.revision_id);
       return [];
     }
+    if(table==="document_templates"&&query["payload->>source"]==="eq.SKANDI_CONTENT_V1")
+      return [{id:"11111111-1111-4111-8111-111111111111",revision:2}];
     assert.equal(table,"legal_policies");
     if(method==="PATCH"){
       if(f.race || query.updated_at!=="eq."+f.policy.updated_at || query.policy_id!=="eq."+f.policy.policy_id)return [];
@@ -65,9 +67,10 @@ function fixture() {
         stream.emit("end");
       });
       return request;
-    }}},["generatePolicyFile","renderPolicyPdf","policyFileUrl","policyBlocks","policyLayout","printable"]);
+    }}},["generatePolicyFile","renderDocumentPdf","renderPolicyPdf","policyFileUrl","policyBlocks","policyLayout","printable"]);
   Object.assign(pdf,backend("documentEditions",{},["letterhead","policyLabel","policyEdition","documentLanguage"]));
   Object.assign(pdf,backend("documentTranslations",{createHash},["reviewEditions","requireReviewedEditions"]));
+  Object.assign(pdf,backend("documentContent",{restRequest},["policyContentLinks","verifyContentLinks"]));
   f.peers=new Map();
   Object.assign(pdf,backend("documentWorkflow",{createHash,documentStaffProfileCore:async id=>f.peers.get(id)},
     ["checkedProfile","recordEvent","publicFlow","requireRelease","reviewTransition","scheduleRelease"]));
@@ -194,6 +197,8 @@ test("a policy can save unfinished translations but publication and active edits
     ]}
   ]});
   const {policy:p}=await f.getPolicyDocumentCore({_id:"p1"});
+  const linkedId="11111111-1111-4111-8111-111111111111";
+  p.editions.shared=[{id:linkedId,revision:2,sectionId:"meeting"}];
   p.editions.translations.sv={title:"Ankomst",summary:"På flygplatsen",sections:[
     {id:"arrival",title:"Ankomst",bodyHtml:"<p>Följ skyltarna</p>",children:[
       {id:"meeting",title:"",bodyHtml:"",children:[]}
@@ -201,6 +206,9 @@ test("a policy can save unfinished translations but publication and active edits
   ]};
   const {policy:partial}=await f.savePolicyDocumentCore({policy:p});
   assert.equal(partial.translationReview.sv.state,"incomplete");
+  assert.equal(partial.editions.shared[0].sectionId,"meeting");
+  assert.deepEqual(f.policy.sections[0].editions.sharedIds,[linkedId]);
+  assert.equal(f.policy.sections[0].editions.sharedVersions[linkedId],2);
   assert.equal(partial.editions.translations.sv.sections[0].children[0].title,"");
   const publish=p=>f.publishPolicyDocumentCore({_id:p._id,expectedUpdatedAt:p.updatedAt});
   const approve=policy=>f.savePolicyDocumentCore({policy,approveLanguages:["sv"],confirmTranslation:true});
@@ -350,4 +358,13 @@ test("the navy strip stays empty on every policy page and the footer preserves c
   assert.equal(f.words.filter(([v])=>v==="SAMPLE ISSUER").length,file.pages);
   assert.equal(f.words.filter(([v])=>v==="Test office\ntest@example.test").length,file.pages);
   assert.equal(f.words.filter(([v,,y])=>y>750&&/ST-123.*v1\.0.*Preview.*SV/.test(v)).length,file.pages);
+});
+
+test("a multilingual PDF returns one-based edition boundaries and single-language PDFs keep their old contract",async()=>{
+  const f=fixture();
+  const part=language=>({title:"Test",number:"T01",version:"1",layout:{language,kind:"MANUAL",sections:[{title:"Notes",body:"Example"}]}});
+  const one=await f.renderDocumentPdf(part("sv"));
+  assert.equal(one.editionPages,undefined);
+  const multi=await f.renderDocumentPdf({...part("sv"),editions:["en","no","da","fi"].map(part)});
+  assert.deepEqual(multi.editionPages,{sv:1,en:2,no:3,da:4,fi:5});
 });

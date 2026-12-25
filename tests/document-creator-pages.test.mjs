@@ -766,3 +766,91 @@ test("records, legacy forms and exported policies use a blank bar and the config
   assert.equal(out.querySelector(".sf-member img").src,"https://example.test/member");
   assert.deepEqual([...out.querySelectorAll(".sf-contact")].map(x=>x.textContent),["Sample office","test@example.test"]);
 });
+
+const sharedNotice={id:"lib1",category:"Privacy notices",title:"Notice",revision:1,language:"en",languages:["en","sv"],
+  updatedAt:"2026-12-24",copies:{en:{title:"Notice",bodyHtml:"<p>Read in DocuNet.</p>"},sv:{title:"Meddelande",bodyHtml:"<p>Läs i DocuNet.</p>"}}};
+async function chooseShared({q,events,complete},item=sharedNotice){
+  assert.equal(events.at(-1).payload.action,"SHARED_LIST");
+  await complete({items:[item],categories:["Privacy notices"],canCreate:true});
+  q("[data-sc=get]").click();
+  assert.equal(events.at(-1).payload.action,"SHARED_GET");
+  await complete({item});
+  assert.equal(events.at(-1).payload.action,"SHARED_USAGE");
+  await complete({documents:[],restricted:0});
+}
+
+test("a failed usage lookup shows an explicit retry without reporting a document as unused",async t=>{
+  const {click,complete,q,events}=await workspace(t,{sharedContent:true});
+  click("library");
+  await complete({items:[sharedNotice],categories:["Privacy notices"],canCreate:true});
+  q("[data-sc=get]").click();
+  await complete({item:sharedNotice});
+  await complete({ok:false,error:"CREATOR_SHARED_UNAVAILABLE"});
+  assert.match(q("#dcShared [role=alert]").textContent,/Could not load/);
+  assert.doesNotMatch(q("#dcShared").textContent,/No linked documents/);
+  q("[data-sc=usage]").click();
+  assert.equal(events.at(-1).payload.action,"SHARED_USAGE");
+  await complete({documents:[{id:"one",title:"Service manual",status:"DRAFT",revision:1}],restricted:1});
+  assert.match(q("#dcShared").textContent,/Service manual/);
+  assert.match(q("#dcShared").textContent,/1 additional private/);
+  assert.equal(q("[data-sc=usage]"),null);
+});
+
+test("DC-05 inserts a reusable section and offers edits for review without altering the draft until accepted",async t=>{
+  const p=await workspace(t,{sharedContent:true}),{q,click,events,complete}=p;
+  q('[data-key="booking"]').click();
+  click("library");await chooseShared(p);
+  q("[data-sc=insert]").click();
+  assert.match(q("#dcPage").textContent,/Read in DocuNet/);
+  const revised=structuredClone(sharedNotice);
+  revised.revision=2;revised.copies.en.bodyHtml="<p>Revised copy.</p>";
+  click("library");await chooseShared(p,revised);
+  assert.match(q("#dcShared").textContent,/Revised copy/);
+  assert.doesNotMatch(q("#dcPage").textContent,/Revised copy/);
+  q("[data-sc=update]").click();
+  assert.match(q("#dcPage").textContent,/Revised copy/);
+  click("save");
+  const design=events.at(-1).payload.input.design;
+  assert.equal(design.sections[0].shared.revision,2);
+  assert.equal(design.sections[0].shared.id,"lib1");
+  assert.doesNotMatch(JSON.stringify(design),/Meddelande/);
+  await complete({row:{id:"saved",kind:"CONFIRMATION",status:"DRAFT",updatedAt:"first",design}});
+});
+
+test("the same library inserts a translated policy section by stable ID through explicit policy save",async t=>{
+  const p=await workspace(t,{sharedContent:true}),{q,reply,policy,events}=p;
+  q('[data-key="attention"]').click();q(".dc-record").click();
+  const detail={...policy,status:"Draft",effectiveDate:"2026-12-01",
+    editions:{language:"en",translations:{sv:{title:"Uniformspolicy",sections:[]}}},sections:[]};
+  reply("POLICY_DETAIL",{ok:true,policy:detail,revisions:[]});
+  q("#policyShared").click();await chooseShared(p);
+  q("[data-sc=insert]").click();
+  assert.equal(events.at(-1).payload.action,"SHARED_USAGE");
+  q("#editorSave").click();
+  assert.equal(events.at(-1).type,"POLICY_SAVE_REQUEST");
+  const saved=events.at(-1).payload.policy;
+  const section=saved.sections.at(-1);
+  assert.equal(section.title,"Notice");
+  assert.equal(saved.editions.shared[0].sectionId,section.id);
+  assert.equal(saved.editions.translations.sv.sections.at(-1).title,"Meddelande");
+});
+
+test("sentence review identifies only new wording, flags protected names and offers approved shared text",async t=>{
+  const {q,w,complete,events}=await workspace(t,{sharedContent:true});
+  const saved={kind:"REPORT",title:"Notice",fields:[],sections:[{title:"Notice",bodyHtml:"<p>Look here. Save this.</p>"}],
+    language:"en",translations:{sv:{title:"",sections:[{title:"Info",bodyHtml:"<p>Läs här.</p>"}]}}};
+  const design=structuredClone(saved);design.sections[0].bodyHtml="<p>Look here. Read in DocuNet. Save this.</p>";
+  w.SkandiTranslations.open({root:q("#creator"),design,saved});
+  assert.equal(q(".tc-changes mark").textContent,"Read in DocuNet.");
+  assert.match(q(".tc-term-check:not([hidden])").textContent,/DocuNet/);
+  q('[data-tc=approve]').click();
+  assert.match(q("#tcNotice").textContent,/protected/);
+  q('[data-tc=shared]').click();
+  await complete({items:[sharedNotice]});
+  const sel=q("#tcShared");sel.value=sharedNotice.id;sel.dispatchEvent(new w.Event("change",{bubbles:true}));
+  assert.equal(events.at(-1).payload.action,"SHARED_GET");
+  await complete({item:sharedNotice});
+  assert.equal(q('[data-unit="0"]').value,"");
+  q('[data-tc=suggest]').click();
+  assert.equal(q('[data-unit="0"]').value,"Meddelande");
+});

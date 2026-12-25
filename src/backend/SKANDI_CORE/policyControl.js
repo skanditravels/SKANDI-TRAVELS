@@ -1,3 +1,4 @@
+import { policyContentLinks, verifyContentLinks } from "backend/SKANDI_CORE/documentContent";
 import { SITE_MAP } from "public/siteMap";
 import { checkedProfile, recordEvent, publicFlow, requireRelease, reviewTransition, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
@@ -85,6 +86,7 @@ function attachEditions(ss,p,existing){
     root.translations[key]={title,summary,introductionHtml:hasBody(sanitizeHtml(p.introductionHtml))?sanitizeHtml(t.introductionHtml):"",sections:local};
     root.index[key]={title,summary:summary.slice(0,3000)};
   }
+  if(p.editions.shared?.length)policyContentLinks(root,p.editions.shared,source.map(s=>s.id));
   ss[0].editions=root;
   return ss;
 }
@@ -158,6 +160,8 @@ const query=before?policyVersion(before,p.updatedAt):null;
 if(before)body.updated_at=policyStamp(before);
 carryPolicyReview(body,before,who);
 reviewPolicy(body,before,input,who,s);
+const linked=body.sections?.[0]?.editions?.shared;
+if(linked?.length)await verifyContentLinks(linked,before?.sections?.[0]?.editions?.shared);
 if (before) {
   if (["document_id","scope","title","summary","introduction_html","content_hash","version","effective_date","brand"]
     .some(key=>before[key]!==body[key])) {

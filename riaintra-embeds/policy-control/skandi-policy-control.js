@@ -78,6 +78,10 @@ function policyRequest(p){
   const request={policy:p,changeSummary:"Saved from Policy Control V12 responsive editor."};
   if(!centerEnabled||!p.editions)return request;
   const d=policySource(p);
+  if(p.editions.shared){
+    const ids=new Set(flatten(p.sections).map(({s})=>s.id));
+    p.editions.shared=p.editions.shared.filter(v=>ids.has(v.sectionId));
+  }
   window.SkandiTranslations.align(d);
   const approveLanguages=Object.keys(approvalQueue).filter(lang=>d.translations[lang]&&
     approvalQueue[lang]===window.SkandiTranslations.snapshot(d,lang));
@@ -168,11 +172,50 @@ function policyLanguagesEditor(p){
 }
 
 
+function sharedPolicy(p){
+  if(busy||policyFrozen()||current!==p)return;
+  syncEditor();
+  const e=p.editions,model=policySource(p);
+  window.SkandiTranslations.align(model);
+  const records=flatten(p.sections).map(({s})=>s);
+  const translated=(lang,id)=>flatten(e.translations[lang].sections).find(({s})=>s.id===id)?.s;
+  const links=(e.shared||[]).flatMap(ref=>{
+    const s=records.find(item=>item.id===ref.sectionId);
+    if(!s)return [];
+    const copies={[e.language]:s};
+    for(const lang of Object.keys(e.translations))copies[lang]=translated(lang,s.id);
+    return [{...ref,title:s.title,index:s.id,copies}];
+  });
+  const unlink=id=>{e.shared=(e.shared||[]).filter(ref=>ref.sectionId!==id);};
+  const update=()=>{approvalQueue={};setDirty(true);renderEditor();};
+  window.SKANDICreator.sharedLibrary({links,language:e.language,
+    detach(id){unlink(id);update();},
+    apply(item,id){
+      if(current!==p||busy||policyFrozen())throw Error("DOCUMENT_CHANGED_RELOAD");
+      const section=id?records.find(s=>s.id===id):makeSection();
+      if(!id&&p.sections.length>=150)throw Error("CREATOR_SHARED_LIMIT");
+      if(!id)p.sections.push(section);
+      Object.assign(section,item.copies[e.language]);
+      window.SkandiTranslations.align(model);
+      for(const lang of Object.keys(e.translations)){
+        Object.assign(translated(lang,section.id),item.copies[lang]||{title:"",bodyHtml:""});
+      }
+      unlink(section.id);
+      e.shared.push({sectionId:section.id,id:item.id,revision:item.revision});
+      update();
+    }
+  });
+}
 function renderEditor(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy or create a new one to start editing.</div>';return}const p=current;const reconcileBanner=p.__controlledImportWarning?`<div class="notice warning">Source version ${esc(p.__controlledImportWarning.sourceVersion)} differs from the observed published version ${esc(p.__controlledImportWarning.liveVersion)} for ${esc(p.__controlledImportWarning.documentId)}. This is an unsaved review draft. Save is blocked until the matching current policy has been compared and the import re-applied with explicit reconciliation.</div>`:'';const metadata=`<div class="grid">${field('title','Policy Name',p.title)}${field('documentId','Document ID',p.documentId)}${field('slug','Web URL slug',p.slug||'')}${selectField('scope','Audience / scope',p.scope,['external','internal'])}${selectField('brand','Brand',p.brand,['SKANDI TRAVELS','ALTEA'])}${selectField('publicType','Public policy type',p.publicType||'custom',['custom','cookies','privacy','accessibility','terms','bookingTerms'])}${field('category','Category',p.category)}${field('owner','Policy owner',p.owner)}${field('version','Version',p.version)}${field('approvedBySkId','Approved by SK-ID',profile.skId||p.approvedBySkId||'')}${field('effectiveDate','Effective date',String(p.effectiveDate||'').slice(0,10),'date')}${selectField('statusField','Document status',p.status||'Draft',STATES)}${field('sortOrder','Sort order',p.sortOrder,'number')}<div class="field full"><label for="summary">Summary</label><textarea class="textarea" id="summary" rows="3">${esc(p.summary||'')}</textarea></div></div>`;
 $('content').innerHTML=`${reconcileBanner}<div id="policyLanguages"></div><div class="card"><div class="card-head"><h2>Document metadata</h2><span class="small muted">Required: name, document ID, effective date</span></div><div class="card-body">${metadata}</div></div><div class="card"><div class="card-head"><h2>Review, compliance and display</h2></div><div class="card-body"><div class="grid">${selectField('reviewMode','Review schedule',p.reviewMode||'none',[{value:'none',label:'No scheduled review'},{value:'months',label:'Every N months'},{value:'custom',label:'Specific review date'}])}${field('reviewIntervalMonths','Review every (months)',p.reviewIntervalMonths||12,'number')}${field('reviewDate','Review date',String(p.reviewDate||'').slice(0,10),'date')}<div class="field full"><div class="flex">${checklistField('acknowledgementRequired','Acknowledgement required',p.acknowledgementRequired)}${checklistField('featured','Featured policy',p.featured)}${checklistField('active','Active',p.active)}</div></div></div></div></div><div class="card"><div class="card-head"><h2>Introduction</h2></div><div class="card-body">${richArea('__intro__',p.introductionHtml||'','Enter introduction, applicability and background…')}</div></div><div class="card"><div class="card-head"><h2>Policy sections</h2><button class="button" id="addSectionBtn">+ Add Section</button></div><div class="card-body" id="sections">${(p.sections||[]).map((s,i)=>sectionHTML(s,i+1)).join('')||'<div class="tip">This policy has no sections. Add one below.</div>'}</div></div><div class="sticky-actions no-print"><button class="button" id="editorImport">Import document</button><button class="button" id="editorPreview">Preview</button><button class="button primary" id="editorSave">Save changes</button></div>`;
 policyLanguagesEditor(p);
 $('approvedBySkId').readOnly=true;$('approvedBySkId').title='Verified staff identity from your session';for(const id of ['title','documentId','slug','scope','brand','publicType','category','owner','version','effectiveDate','statusField','sortOrder','summary','reviewMode','reviewIntervalMonths','reviewDate'])$(id).addEventListener('input',e=>{const name=id==='statusField'?'status':id;p[name]=id==='sortOrder'||id==='reviewIntervalMonths'?Number(e.target.value||0):e.target.value;setDirty(true);if(id==='title'&&(!p.slug||p.slug===slugify(p._lastTitle||''))){p.slug=slugify(p.title);$('slug').value=p.slug}if(id==='title')p._lastTitle=p.title;});
 for(const id of ['acknowledgementRequired','featured','active'])$(id).addEventListener('change',e=>{p[id]=e.target.checked;setDirty(true)});
+if(centerEnabled&&p.editions&&window.SKANDICreator?.hasLibrary?.()&&!policyFrozen()){
+  const button=document.createElement("button");
+  button.type="button";button.className="button";button.id="policyShared";button.textContent="Shared content";
+  button.onclick=()=>sharedPolicy(p);$("addSectionBtn").before(button);
+}
 $('addSectionBtn').onclick=()=>{syncEditor();p.sections=p.sections||[];p.sections.push(makeSection(`New Section ${p.sections.length+1}`));setDirty(true);renderEditor()};
 $('editorImport').onclick=()=>{syncEditor();view='import';render()};$('editorPreview').onclick=()=>{syncEditor();view='preview';render()};$('editorSave').onclick=()=>savePolicy();bindRichHandlers();
 }

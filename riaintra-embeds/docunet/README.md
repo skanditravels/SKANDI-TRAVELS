@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-25 · DC-05 language navigation
+
+- `/riaintra/home/docunet` retains `#docuNetViewerEmbed` and its controller. For a newly issued multilingual Creator PDF, `DOCUNET_DOCUMENT_ACCESS_RESULT` can include `editionPages` and `preferredLanguage` after the normal grant and revision checks. The index must match the publication receipt, PDF checksum and page count.
+- The viewer selects an available edition from the session, staff, site or browser language. The language selector and **Open PDF** use the same signed URL and a page fragment. Switching languages creates no new access or acknowledgement request.
+- Older files and invalid indexes open normally. If the lookup fails, the viewer explains how to use the PDF controls. See [DC-05 release notes](../../docs/releases/document-creator.md) for runtime requirements.
+
 ## INFO / LOG · 2026-12-23 · Server-side PDF verification
 
 The intake and publication checks now read the private PDF in Wix. New entries also require a checksum match at release. Registration alone gives no staff access. The viewer at `SITE_MAP.docunet` still checks the assigned publication and current revision. No viewer files or receiver need installing.
