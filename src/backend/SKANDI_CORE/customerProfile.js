@@ -691,9 +691,15 @@ function travelInfoTripSummary(booking) {
     status:clean(booking.status,60), inProgress:booking.inProgress===true
   };
 }
-function travelInfoBookedFlight(order) {
+function travelInfoBookedFlight(order,services=[]) {
   if (!order?.id || order.status!=="confirmed") return { status: order?.status==="cancelled"?"cancelled":"unconfirmed", segments:[] };
-  const segments=arr(order.slices).flatMap(slice=>arr(slice.segments).map(segment=>({
+  const allowExtras=Array.isArray(order.airlineInitiatedChanges)&&!order.airlineInitiatedChanges.length&&
+    !arr(order.services).some(s=>s.type==="baggage");
+  const segments=arr(order.slices).flatMap((slice,journey)=>arr(slice.segments).map((segment,connection)=>({
+    journey,connection,
+    originZone:clean(segment.origin?.timeZone,80),destinationZone:clean(segment.destination?.timeZone,80),
+    baggageAvailable:allowExtras&&Boolean(segment.id)&&arr(services).some(s=>s.type==="baggage"&&s.maximumQuantity>0&&
+      arr(s.segmentIds).includes(segment.id)&&arr(segment.passengers).some(p=>p.id&&arr(s.passengerIds).includes(p.id))),
     origin:clean(segment.origin?.iataCode,3), destination:clean(segment.destination?.iataCode,3),
     departingAt:travelTimestamp(segment.departingAt), arrivingAt:travelTimestamp(segment.arrivingAt),
     originTerminal:clean(segment.originTerminal,30), destinationTerminal:clean(segment.destinationTerminal,30),
@@ -706,6 +712,7 @@ function travelInfoBookedFlight(order) {
     travelers:arr(segment.passengers).slice(0,9).map(passenger=>({
       cabin:clean(passenger.cabinClassMarketingName||passenger.cabinClass,120),
       fareBasis:clean(passenger.fareBasisCode,50),
+      addedBaggage:arr(passenger.bookedBaggageServices).length>0,
       baggage:arr(passenger.baggages).slice(0,20).map(bag=>({
         type:clean(bag.type,40),
         quantity:typeof bag.quantity==="number"&&Number.isFinite(bag.quantity)&&bag.quantity>=0?bag.quantity:null,
@@ -738,7 +745,21 @@ export async function getCustomerTravelInfoCore(context,input={}) {
   const buckets=tripBuckets([booking],new Date().toISOString().slice(0,10));
   if(!buckets.active.length&&!buckets.upcoming.length)throw fail("BOOKING_NOT_FOUND","This trip is not upcoming or in progress.",404);
   const [air,stay]=await Promise.all([
-    bundle.ids.orderId?getDuffelOrderCore({orderId:bundle.ids.orderId}).then(r=>travelInfoBookedFlight(r.order)).catch(()=>({status:"unavailable",segments:[]})):Promise.resolve({status:"not-linked",segments:[]}),
+    bundle.ids.orderId?getDuffelOrderCore({orderId:bundle.ids.orderId}).then(async ({order})=>{
+      if(order?.id!==bundle.ids.orderId)return {status:"unavailable",segments:[]};
+      let services=[];
+      // Optional read only, after ownership and order checks. Do not delay the trip on failure.
+      if(order?.status==="confirmed"&&Array.isArray(order.airlineInitiatedChanges)&&
+        !order.airlineInitiatedChanges.length&&!arr(order.services).some(s=>s.type==="baggage")){
+        let timer;
+        try{
+          const response=await Promise.race([listDuffelPostBookingServicesCore({orderId:order.id}),
+            new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1800)})]);
+          services=arr(response?.services);
+        }catch(_){/* No verified offer. */}finally{clearTimeout(timer)}
+      }
+      return travelInfoBookedFlight(order,services);
+    }).catch(()=>({status:"unavailable",segments:[]})):Promise.resolve({status:"not-linked",segments:[]}),
     bundle.ids.stayBookingId?getDuffelStayBookingCore({bookingId:bundle.ids.stayBookingId}).then(r=>travelInfoBookedStay(r.booking)).catch(()=>({status:"unavailable"})):Promise.resolve({status:"not-linked"})
   ]);
   const components=booking.components.filter(c=>BOOKED_COMPONENT_STATES.has(upper(c.status,60))).map(c=>({

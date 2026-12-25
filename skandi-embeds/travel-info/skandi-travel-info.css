@@ -4108,3 +4108,102 @@ body{background:#fff;color:var(--hybrid-text)}
   .ti-measure-options button{justify-content:flex-start;text-align:left}
 }
 .ti-walkaround-camera>.ti-walkaround-tools{position:static;justify-content:flex-end;background:#081728;padding:5px 10px;gap:8px}
+
+/* Airline journey. The shell owns the 88px desktop header and mobile navigation. */
+#tiHome .ti-operator-list{align-items:start;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.ti-airline-choice,.ti-flight-strip{border:1px solid #dce5ec;border-radius:16px;background:white;overflow:hidden;min-width:0}
+.ti-airline-choice>header,.ti-airline-choice>div>button,.ti-flight-strip,.ti-flight-strip button,.ti-air-link,.ti-cabin-entry,.ti-flight-mode,.ti-air-actions button{display:flex;align-items:center;gap:12px;color:var(--ti-navy);font-weight:650}
+.ti-airline-choice>header{background:#f3f7fa;font-size:13px;padding:9px 16px}
+.ti-airline-choice>header img{max-width:55px;max-height:24px;object-fit:contain}
+.ti-airline-choice>div>button{width:100%;text-align:left;background:none;padding:18px 16px 12px;font-size:16px;min-height:92px;line-height:1.35;overflow-wrap:anywhere}
+.ti-airline-choice b{font-size:12px;background:#eaf4f6;padding:3px 5px;border-radius:5px;white-space:nowrap}
+.ti-airline-choice small{display:block;margin-top:6px;color:#455e74;font-weight:450;line-height:1.45}
+.ti-airline-choice svg,.ti-air-actions button svg,.ti-cabin-entry svg{width:22px;height:22px;flex-shrink:0}
+.ti-airline-choice>div>button>svg:last-child,.ti-air-actions button svg:last-child,.ti-cabin-entry svg:last-child{margin-left:auto;width:16px}
+.ti-operator-art{display:grid;place-items:center;flex:0 0 58px}
+.ti-operator-art img{display:block;width:58px;height:46px;object-fit:contain}
+.ti-airline-shortcuts{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;border-top:1px solid #e6edf2;padding:2px 14px}
+.ti-airline-shortcuts button,.ti-flight-strip button,.ti-air-link,.ti-airline-guide .ti-air-link{min-height:44px;font-size:13px;font-weight:650;color:#07587d;background:none;padding:4px 0;text-align:left;justify-self:start}
+.ti-flight-strip{grid-column:1/-1;flex-wrap:wrap;background:#ecf7f8;padding:10px 18px}
+.ti-air-link svg,.ti-flight-strip svg{width:16px;height:16px}
+.ti-airline-choice button:hover,.ti-air-link:hover,.ti-flight-strip button:hover{text-decoration:underline;text-underline-offset:4px}
+.ti-airline-guide,.ti-airline-panel{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.ti-flight-header{display:flex;align-items:center;gap:clamp(14px,2vw,30px);background:#f2f7fa;border-radius:18px;overflow:hidden;min-height:125px;padding:18px 24px;position:relative}
+.ti-flight-header .ti-airline-logo{max-width:115px;max-height:62px;object-fit:contain}
+.ti-flight-header h1{font-size:clamp(24px,3.3vw,38px);font-weight:650;letter-spacing:-.035em;margin:5px 0;line-height:1.16}
+.ti-flight-header>div{min-width:0;flex:1}
+.ti-flight-header small{font-size:12px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:#42627b}
+.ti-flight-image{width:36%;object-fit:cover;margin:-18px -24px -18px 0;max-height:204px;align-self:stretch;min-height:145px}
+.ti-flight-mode{justify-content:space-between;flex-wrap:wrap;font-size:14px;gap:4px 10px}
+.ti-flight-mode label,.ti-flight-header label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;min-width:0;max-width:100%}
+.ti-airline-guide :is(select,input[type=number]){color:var(--ti-navy);min-height:44px;border:1px solid #b8cad8;border-radius:9px;padding:8px 10px;background:white;min-width:0;max-width:100%;font:inherit;font-size:16px}
+.ti-airline-guide .ti-section-nav-wrap{top:0;z-index:9;min-width:0;scroll-margin-top:0;padding:0 6px;box-shadow:none;background:white}
+@media(min-width:1021px){
+  #skandi-shell-root .ti-airline-guide .ti-section-nav-wrap{top:88px;scroll-margin-top:88px}
+}
+.ti-airline-guide nav.ti-section-nav[data-mode="airline-tabs"]{display:flex;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+.ti-airline-guide nav.ti-section-nav[data-mode="airline-tabs"] .ti-section-link{flex:1 0 auto;justify-content:center;border:0;border-radius:9px;font-weight:620}
+.ti-airline-guide nav.ti-section-nav[data-mode="airline-tabs"] .ti-section-link[aria-selected=true],.ti-airline-guide .ti-cabin-entry{background:var(--ti-navy);color:#fff}
+.ti-air-actions,.ti-cabin-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.ti-air-actions button,.ti-cabin-entry{min-width:0;text-align:left;min-height:72px;border-radius:14px;padding:16px;background:#eef6f8;font-size:15px;line-height:1.3}
+.ti-air-actions button:hover{background:#def0f3}
+.ti-flight-line{list-style:none;padding:0 6px;margin:12px 0}
+.ti-flight-line li{position:relative;display:grid;grid-template-columns:minmax(140px,30%) 1fr;gap:8px;padding:12px 0 16px 22px;border-left:2px solid #cee3eb;color:#405970;font-size:14px;line-height:1.5}
+.ti-flight-line li:last-child{border-color:transparent}
+.ti-flight-line strong{color:var(--ti-navy)}
+.ti-flight-line li:before{content:"";position:absolute;left:-6px;top:16px;width:10px;height:10px;border-radius:50%;background:#147695;box-shadow:0 0 0 3px white}
+.ti-airline-guide :is(button,summary,select,input,a):focus-visible,.ti-operator-list button:focus-visible{outline:3px solid #1488ae;outline-offset:-3px}
+.ti-bag-visual>div{padding:16px}
+.ti-case{width:90px;max-width:100%;color:#087393;grid-row:span 2}
+.ti-case-personal{width:64px}.ti-case-cabin{width:76px}
+.ti-case-body{transform-origin:center;transform-box:fill-box}
+.ti-fit{padding:16px 0;border-top:1px solid #e0e9ee}
+.ti-fit summary,.ti-air-compare summary{font-weight:650;font-size:16px;cursor:pointer;padding:10px 0}
+.ti-fit>div{display:grid;align-items:end;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ti-compare-label,.ti-fit label{display:grid;gap:5px;font-size:14px;font-weight:600;min-width:0;margin:14px 0}
+.ti-fit output{display:block;font-weight:650;line-height:1.6}
+.ti-fare-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:14px 0 24px;text-align:left;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+.ti-fare-table :is(th,td){padding:12px 8px;border-bottom:1px solid #dce7ec;vertical-align:top}
+.ti-fare-table thead{background:#eef6f8}
+.ti-fleet-intro{padding:18px;color:var(--ti-navy);background:#f1f6f9;line-height:1.45}
+.ti-fleet-intro p{font-size:14px;margin:5px 0 10px}
+.ti-air-fleet,.ti-air-dimensions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.ti-air-fleet button{display:grid;gap:4px;text-align:left}
+.ti-air-fleet img{width:118px;height:65px;object-fit:cover;border-radius:7px}
+.ti-fleet-intro button,.ti-tour-expand{background:white;border:1px solid #bdd1dc;color:var(--ti-navy);border-radius:9px;min-height:44px;padding:8px 12px;font-size:13px;font-weight:600}
+.ti-fleet-intro button[aria-pressed=true],.ti-fleet-intro button:hover,.ti-tour-expand:hover{background:var(--ti-navy);color:white}
+.ti-cabin-choices article{background:white;overflow:hidden;padding:14px;border-radius:12px}
+.ti-cabin-choices h4{font-size:16px;margin:6px 0}
+.ti-cabin-choices img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.ti-tour-stage{position:relative;inset:auto;margin:0;padding:0;width:100%;max-width:100%;min-width:0;border:0;background:white;color:inherit;overflow:visible}
+.ti-tour-stage:modal{position:fixed;inset:0;max-height:100dvh;height:100dvh;overflow:auto;overscroll-behavior:contain}
+.ti-tour-stage:modal .ti-walkaround-frame{height:68dvh}
+.ti-tour-expand{margin:10px 14px 0}
+.ti-tour-stage:modal .ti-tour-expand{position:sticky;top:8px;z-index:5}
+.ti-tour-stage::backdrop{background:#081728}
+@media(max-width:680px){
+  .ti-flight-header{flex-wrap:wrap;padding:16px;gap:10px}
+  .ti-flight-header .ti-airline-logo{max-width:62px}
+  .ti-flight-image{order:-1;flex:0 0 calc(100% + 32px);max-width:none;min-height:0;height:112px;margin:-16px -16px 6px}
+  .ti-air-actions{gap:7px;grid-template-columns:minmax(0,1fr)}
+  .ti-air-actions button{min-height:54px}
+  .ti-fit>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ti-fit .ti-case{grid-column:1/-1;justify-self:center}
+  .ti-fit label{margin:6px 0}
+  .ti-flight-line li{grid-template-columns:1fr;gap:2px}
+  .ti-airline-guide .ti-section-nav-wrap{border-radius:8px}
+  .ti-fare-table :is(th,td){padding:8px 4px;font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ti-case-body{transition:transform .18s ease}
+  .ti-airline-panel:not([hidden]){animation:ti-air-appear .16s ease-out}
+  @keyframes ti-air-appear{from{opacity:.6;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
+.ti-airline-choice button,.ti-air-link,.ti-flight-strip button,.ti-air-actions button,.ti-cabin-entry{border:none;cursor:pointer}
+.ti-air-actions button:focus-visible,.ti-cabin-entry:focus-visible{outline-offset:2px}
+.ti-airline-choice>div>button{padding-inline:16px}
+.ti-flight-mode{justify-content:flex-start;gap:8px 18px}
+.ti-flight-mode .ti-air-link{background:var(--ti-navy);color:#fff;padding:8px 16px;border-radius:24px}
+.ti-airline-guide .ti-flight-mode{margin-block:-4px}
+.ti-fit output{margin-left:38px}
+.ti-tour-progress{width:128px;max-width:38%;height:auto;flex:none}

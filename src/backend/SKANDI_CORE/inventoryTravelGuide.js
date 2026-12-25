@@ -200,9 +200,37 @@ export function fareFamilyChoices(value){
   const parsed=parseGuideValue(value);
   return Array.isArray(parsed)?parsed.filter(row=>row&&typeof row==="object"&&typeof row.code==="string"&&row.code.trim()&&typeof row.name==="string"&&row.name.trim()).map(row=>({code:row.code.trim(),name:row.name.trim(),cabin:row.cabin||""})):[];
 }
+// Optional route rules are operator-owned. Never derive times from prose.
+export function guideDepartureRules(rows){
+  if(!Array.isArray(rows)||rows.length>100)throw new Error("Use up to 100 departure rules per airline.");
+  const date=s=>typeof s==="string"&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  const result=[];
+  for(const raw of rows){
+    const {origin,destination,from,until,sourceUrl}=obj(raw);
+    if(![origin,destination].every(v=>typeof v==="string"&&/^[A-Z]{3}$/.test(v))||origin===destination||
+      !date(from)||!date(until)||until<from)throw new Error("Enter two different IATA airports and a valid departure date range.");
+    if(typeof sourceUrl!=="string"||!/^https:\/\/[^\s]+$/i.test(sourceUrl)||sourceUrl.length>1500)throw new Error("Add the public airline source for this departure rule.");
+    const url=new URL(sourceUrl);
+    if(url.username||url.password||url.search||url.hash)throw new Error("Use a public airline URL without query parameters or fragments.");
+    const rule={origin,destination,from,until,sourceUrl:url.href};
+    if(result.some(r=>r.origin===origin&&r.destination===destination&&from<=r.until&&until>=r.from))throw new Error("Resolve overlapping departure dates for this route.");
+    let count=0;
+    for(const field of ["online","arrival","drop","boarding","gate"]){
+      if(!present(raw[field]))continue;
+      rule[field]=limit(raw[field],"minutes before departure",1,10080,true);
+      count++;
+    }
+    if(!count||rule.gate>rule.boarding||rule.gate>rule.drop||rule.drop>rule.arrival||rule.boarding>rule.arrival||rule.gate>rule.arrival||rule.drop>rule.online||rule.gate>rule.online)
+      throw new Error("Check the order of airport timings and enter at least one deadline.");
+    result.push(rule);
+  }
+  return result;
+}
+
 export function reconcileAirlineGuide(details={},previous={}){
   const next={...details},old=obj(previous.inventory_details);
   const changed=key=>own(next,key)&&JSON.stringify(parseGuideValue(next[key]))!==JSON.stringify(parseGuideValue(own(old,key)?old[key]:previous[key==="baggageAllowance"?"baggageAllowence":key]));
+  if(changed("departureRules"))next.departureRules=guideDepartureRules(next.departureRules);
   if(!changed("baggageAllowance")&&!changed("ticketTypesJson"))return next;
   const tickets=own(next,"ticketTypesJson")?next.ticketTypesJson:old.ticketTypesJson??previous.ticketTypesJson;
   const ticketRows=parseGuideValue(tickets);
