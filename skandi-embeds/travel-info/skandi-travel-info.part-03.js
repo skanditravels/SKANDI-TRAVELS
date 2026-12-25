@@ -37,8 +37,67 @@ function stopRecord(record,kind){
   };
 }
 
+const travelModes=["walk","turnLeft","turnRight","return","fade","compare","dayNight","open","close"];
+function pointSettings(record){
+  const s=record.walkaround_settings;
+  if(s?.version!==1)return null;
+  if(["trip","service"].includes(s.mode))return {mode:s.mode};
+  const valid=(k,min,max)=>Number.isFinite(s[k])&&s[k]>=min&&s[k]<=max;
+  if(!valid("zoom",1,3)||!valid("duration",0,1800))return null;
+  if(s.mode==="measure"){
+    if(!["screen","pitch","width","bed","legrest","recline","length"].includes(s.dimension)||
+      !["ax","ay","bx","by"].every(k=>valid(k,0,100))||Math.hypot(s.ax-s.bx,s.ay-s.by)<1)return null;
+    if(s.dimension==="recline"?s.unit!=="deg"||!valid("value",.01,180):
+      !["in","cm"].includes(s.unit)||!valid("offset",-35,35)||!valid("value",.01,1000))return null;
+  }else if(!["move","inspect"].includes(s.mode)||!valid("focusX",0,100)||!valid("focusY",0,100)||
+      (s.mode==="move"&&!travelModes.includes(s.transition)))return null;
+  return s;
+}
+function measurementLabel(s){
+  const rounded=n=>Number(n.toFixed(1));
+  if(s.unit==="deg")return s.value+"°";
+  return s.unit==="cm"?s.value+" cm / "+rounded(s.value/2.54)+"″":s.value+"″ / "+rounded(s.value*2.54)+" cm";
+}
+// Only the explicit forward chain defines the route. Stop at cycles, omissions and archived records.
+function guidedStops(stops,start){
+  const path=[],seen=new Set();
+  let node=stops.find(s=>s.ref===start);
+  while(node&&!seen.has(node.ref)){
+    path.push(node);
+    seen.add(node.ref);
+    node=node.forward&&stops.find(s=>s.kind==="SCENE"&&s.code===node.forward);
+  }
+  return path.length>1?path:[];
+}
+// Work in display pixels after fitting the original photograph. Angles are illustrative.
+function measureGeometry(s,w,h){
+  const a=[w*s.ax/100,h*s.ay/100],b=[w*s.bx/100,h*s.by/100];
+  if(s.dimension==="recline"){
+    const angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    const sweep=s.clockwise===false?-1:1;
+    const end=angle+sweep*radians(s.value);
+    const radius=Math.min(Math.hypot(b[0]-a[0],b[1]-a[1]),a[0],a[1],w-a[0],h-a[1]);
+    const onArc=t=>[a[0]+Math.cos(t)*radius,a[1]+Math.sin(t)*radius];
+    const from=onArc(angle),to=onArc(end);
+    return {a,b,from,to,center:a,arc:`M${from} A${radius} ${radius} 0 0 ${sweep>0?1:0} ${to}`};
+  }
+  const delta=clamp(s.offset*h/100,-Math.min(a[1],b[1]),h-Math.max(a[1],b[1]));
+  const from=[a[0],a[1]+delta],to=[b[0],b[1]+delta];
+  return {a,b,from,to,center:[(a[0]+b[0])/2,(a[1]+b[1])/2+delta/2]};
+}
+function measurementCamera(s,image,size){
+  if(!image||!size.width||!size.height)return initialCamera;
+  const w=image.width,h=image.height,fit=Math.min(size.width/w,size.height/h);
+  const {a,b,from,to,center}=measureGeometry(s,w,h);
+  const points=[a,b,from,to];
+  const span=axis=>Math.max(1,...points.map(pt=>2*Math.abs(pt[axis]-center[axis])));
+  const zoom=clamp(Math.min(s.zoom,.89*size.width/(fit*span(0)),.86*size.height/(fit*span(1))),1,3);
+  return {...initialCamera,x:center[0]/w,y:center[1]/h,zoom};
+}
+
 function stopPoint(record,index,stop,stops,cabins){
   const action=key(record.action);
+  const settings=pointSettings(record);
   const move=action.match(/^MOVE:((?:SCENE|VIEW):[A-Z0-9_-]+)$/);
   const cabinCode=key(read(record,"target_cabin_code","targetCabinCode"));
   const cabin=cabins.find(c=>key(read(c,"cabin_code","cabinCode"))===cabinCode);
@@ -51,7 +110,7 @@ function stopPoint(record,index,stop,stops,cabins){
   if(!target&&!inspect&&!description&&!thumbnail&&!read(record,"label","title"))return null;
   return {
     id:text(read(record,"id","hotspot_code","hotspotCode"))||String(index), title, description, thumbnail,
-    target:target?.ref, kind:target?"move":inspect?"inspect":"note",
+    target:target?.ref, settings, kind:target?"move":inspect?"inspect":settings?.mode==="measure"?"measure":"note",
     x:clamp(number(record.x,50),0,100)/100,y:clamp(number(record.y,50),0,100)/100,
     focusX:clamp(number(read(record,"focus_x","focusX"),number(record.x,50)),0,100)/100,
     focusY:clamp(number(read(record,"focus_y","focusY"),number(record.y,50)),0,100)/100,
@@ -104,7 +163,7 @@ function makeWalkaround(bundle,aircraft,airline){
       })).filter(move=>!points.some(p=>p.target===move.target));
     return {...stop,points,moves};
   });
-  return {stops:resolved,start:start?.ref,cabins};
+  return {stops:resolved,start:start?.ref,cabins,guide:guidedStops(resolved,start?.ref)};
 }
 
 // Project saved image coordinates into the sphere used by the panorama shader.
@@ -195,9 +254,73 @@ function useMobile(){
   return mobile;
 }
 
-function WalkaroundCamera({stop,camera,setCamera,onVisit}){
+function DimensionOverlay({settings:s,width,height,left,top,motion}){
+  const {a,b,from,to,center,arc}=measureGeometry(s,width,height);
+  const duration=motion?s.duration:0;
+  const line=(p,q,cls)=>html`<line x1=${p[0]} y1=${p[1]} x2=${q[0]} y2=${q[1]} className=${cls}/>`;
+  const mid=arc?center:[(from[0]+to[0])/2,(from[1]+to[1])/2];
+  function arrow(p){
+    const dx=p[0]-mid[0],dy=p[1]-mid[1],length=Math.hypot(dx,dy);
+    const tip=Math.min(11,length*.3);
+    return html`<g transform=${`translate(${mid}) rotate(${Math.atan2(dy,dx)*180/Math.PI})`}>
+      <g className="ti-dimension-ray" style=${{animationDuration:duration+"ms"}}>
+        <path d=${`M0 0H${length-tip/2}`} strokeWidth="3"/>
+        <path d=${`M${length} 0l${-tip} ${tip/2}v${-tip}Z`} fill="currentColor" stroke="none"/>
+      </g>
+    </g>`;
+  }
+  return html`<div className="ti-dimension" aria-hidden="true">
+    <svg style=${{width,height,left,top}}>
+      ${arc?html`${line(a,from,"guide")}${line(a,to,"guide")}<path className="ti-angle-arc" pathLength="1" d=${arc} fill="none" style=${{animationDuration:duration+"ms"}}/>`:html`
+        ${s.offset?html`${line(a,from,"guide")}${line(b,to,"guide")}`:null}${arrow(from)}${arrow(to)}`}
+      ${[a,b].map((p,i)=>html`<circle key=${i} cx=${p[0]} cy=${p[1]} r="3.5" fill="currentColor"/>`)}
+    </svg>
+    <strong style=${{left:`clamp(92px, ${left+mid[0]}px, calc(100% - 92px))`,top:`clamp(22px, ${top+Math.min(from[1],to[1])-28}px, calc(100% - 22px))`}}>${measurementLabel(s)}</strong>
+  </div>`;
+}
+
+// Keep the old still until the new photo loads. No additional camera or synthesized panorama.
+function Approach({arrival,image,failed,motion}){
+  const ghost=useRef(null);
+  const [done,finish]=useState(!motion);
+  const source=arrival?.source;
+  useEffect(()=>{if(!motion)finish(true)},[motion]);
+  useLayoutEffect(()=>{
+    const node=ghost.current;
+    if(!node||!image||!motion||failed)return;
+    const {transition,duration=680}=arrival;
+    const drift={turnLeft:15,turnRight:-15,open:-6,close:6}[transition]||0;
+    const scale=transition==="walk"?1.86:transition==="return" ? .83:drift?1.38:1;
+    if(!node.animate||!duration){finish(true);return}
+    const animation=node.animate([
+      {transform:"none",opacity:1},
+      {transform:`translateX(${drift*.38}%) scale(${1+(scale-1)*.32})`,opacity:.94,offset:.38},
+      {transform:`translateX(${drift}%) scale(${scale})`,opacity:0}
+    ],{duration,easing:"cubic-bezier(.35,.05,.26,1)",fill:"both"});
+    animation.onfinish=()=>finish(true);
+    return ()=>{animation.onfinish=null;animation.cancel()};
+  },[image,motion,failed,arrival]);
+  if(!source||done||!motion||failed||!arrival.duration)return null;
+  return html`<div className="ti-approach" ref=${ghost} aria-hidden="true" style=${{transformOrigin:arrival.origin}}>
+    <img src=${source} alt="" draggable="false" referrerPolicy="no-referrer" style=${arrival.rect}/>
+  </div>`;
+}
+function departure(viewport,settings,point){
+  const photo=viewport?.querySelector(".ti-walkaround-photo");
+  if(!photo?.naturalWidth||photo.style.visibility==="hidden"||!viewport.clientWidth||!settings)return null;
+  const x=viewport.clientWidth,y=viewport.clientHeight;
+  const pos=(key,dim)=>parseFloat(photo.style[key])*100/dim;
+  const left=pos("left",x),top=pos("top",y),width=pos("width",x),height=pos("height",y);
+  const origin=point?`${clamp(left+width*point.x,0,100)}% ${clamp(top+height*point.y,0,100)}%`:"50% 42%";
+  return {...settings,source:photo.src,origin,rect:{left:left+"%",top:top+"%",width:width+"%",height:height+"%"}};
+}
+
+function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,arrival,motion,model}){
+  const [temporary,setTemporary]=useState(null);
+  const [replay,setReplay]=useState(0);
+  const [showMeasure,setShowMeasure]=useState(true);
   const viewport=useRef(null),gestures=useRef(null),returnFocus=useRef(null),detailClose=useRef(null);
-  const detailCamera=useRef(null);
+
   const [size,setSize]=useState({width:0,height:0});
   const [imageSize,setImageSize]=useState(null),[failed,setFailed]=useState(""),[panoFailed,setPanoFailed]=useState(false);
   const [detail,setDetail]=useState(null);
@@ -216,6 +339,9 @@ function WalkaroundCamera({stop,camera,setCamera,onVisit}){
   },[]);
   useEffect(()=>{if(detail)detailClose.current?.focus({preventScroll:true})},[detail]);
 
+  const measured=detail?.kind==="measure"&&!pano&&image;
+  const camera=temporary||(measured?measurementCamera(detail.settings,image,size):savedCamera);
+  const setCamera=detail?setTemporary:saveCamera;
   const zoom=camera.zoom;
   const fit=image?Math.min(size.width/image.width,size.height/image.height):0;
   const width=(image?.width||0)*fit*zoom,height=(image?.height||0)*fit*zoom;
@@ -225,17 +351,19 @@ function WalkaroundCamera({stop,camera,setCamera,onVisit}){
   const left=offset(camera.x,width,size.width),top=offset(camera.y,height,size.height);
   const zoomBy=delta=>setCamera({...camera,zoom:clamp(zoom+delta,1,3)});
   function usePoint(point,returnTo){
-    if(point.target){onVisit(point.target);return}
+    if(point.target){onVisit(point.target,true,point.settings,departure(viewport.current,point.settings,point));return}
     returnFocus.current=returnTo;
+    setTemporary(null);
+    setShowMeasure(true);
     if(point.kind==="inspect"){
-      detailCamera.current=camera;
-      setCamera({...camera,x:point.focusX,y:point.focusY,yaw:(point.focusX-.5)*360,pitch:clamp((.5-point.focusY)*180,-82,82),zoom:point.focusZoom});
+      const s=point.settings;
+      const x=s?s.focusX/100:point.focusX,y=s?s.focusY/100:point.focusY;
+      setTemporary({...savedCamera,x,y,yaw:(x-.5)*360,pitch:clamp((.5-y)*180,-82,82),zoom:s?.zoom??point.focusZoom});
     }
     setDetail(point);
   }
   function closeDetail(){
-    if(detailCamera.current)setCamera(detailCamera.current);
-    detailCamera.current=null;
+    setTemporary(null);
     setDetail(null);
     const target=returnFocus.current;
     requestAnimationFrame(()=>(target?.isConnected&&target.offsetParent?target:viewport.current)?.focus({preventScroll:true}));
@@ -266,11 +394,44 @@ function WalkaroundCamera({stop,camera,setCamera,onVisit}){
     if(pano)setCamera({...start,yaw:(start.yaw-dx*100/Math.max(size.width,1))%360,pitch:clamp(start.pitch+dy*68/Math.max(size.height,1),-82,82)});
     else setCamera({...start,x:clamp(start.x-dx/Math.max(width,1),0,1),y:clamp(start.y-dy/Math.max(height,1),0,1)});
   }
-  const pointSymbol=point=>point.kind==="move"?"→":point.kind==="inspect"?"+":"i";
-  const pointLabel=point=>point.kind==="move"?`Go to ${point.title}`:point.kind==="inspect"?`Inspect ${point.title}`:point.title;
+  const pointSymbol=point=>point.kind==="move"?({walk:"↑",turnLeft:"↰",turnRight:"↱",return:"↩",compare:"⇄",dayNight:"◐",open:"+",close:"−"}[point.settings?.transition]||"→"):
+    point.kind==="inspect"?"+":point.kind==="measure"?"↔":point.settings?.mode==="trip"?"↗":point.settings?.mode==="service"?"✦":"i";
+  const pointLabel=point=>point.kind==="move"?`Go to ${point.title}`:point.kind==="inspect"?`Inspect ${point.title}`:point.kind==="measure"?`Measure ${point.title}`:point.title;
   const showError=failed===source;
+  const alternatives=measured?model.stops.flatMap(other=>other.ref===stop.ref?[]:other.points.filter(p=>p.kind==="measure"&&p.settings.dimension===detail.settings.dimension).map(p=>({other,p}))):[];
+  const tools=image&&!showError?html`<div className="ti-walkaround-tools">
+        <button type="button" disabled=${zoom<=1} aria-label="Zoom out" onClick=${()=>zoomBy(-.25)}>−</button>
+        <button type="button" disabled=${zoom>=3} aria-label="Zoom in" onClick=${()=>zoomBy(.25)}>+</button>
+        <button type="button" aria-label="Reset camera" onClick=${()=>setCamera(initialCamera)}>↺</button>
+      </div>`:null;
+  const panel=detail?html`<section className="ti-walkaround-detail" aria-label=${detail.title} onKeyDown=${onKey}>
+    <div><h3>${detail.title}${detail.kind==="measure"?" · "+measurementLabel(detail.settings):""}</h3>
+    ${detail.description?html`<p>${detail.description}</p>`:null}
+    ${detail.thumbnail?html`<img src=${detail.thumbnail} alt=${detail.title} referrerPolicy="no-referrer"/>`:null}
+    ${detail.settings?.mode==="trip"&&window.SKANDITravelInfo?.openMyTrips?html`<button className="ti-trip-link" type="button" onClick=${()=>window.SKANDITravelInfo.openMyTrips()}>Check options in My Trips</button>`:null}
+    ${measured?html`<div className="ti-measure-options">
+      <button type="button" onClick=${()=>setShowMeasure(v=>!v)}>${showMeasure?"Hide guides":"Show guides"}</button>
+      ${motion&&showMeasure&&detail.settings.duration>0?html`<button type="button" onClick=${()=>setReplay(n=>n+1)}>Replay arrows</button>`:null}
+      ${alternatives.map(({other,p})=>html`<button type="button" key=${other.ref+p.id} onClick=${()=>onVisit(other.ref,true,null,null,p.id)}>Compare with ${other.title} · ${measurementLabel(p.settings)}</button>`)}
+    </div>`:null}
+    </div>
+    <button ref=${detailClose} type="button" aria-label="Close point details" onClick=${closeDetail}>×</button>
+  </section>`:null;
+  useEffect(()=>{
+    const point=stop.points.find(p=>p.kind==="measure"&&p.id===arrival?.pointId);
+    if(point)usePoint(point,null);
+  },[]);
+  useLayoutEffect(()=>{
+    if(!motion||!detail||detail.kind!=="inspect"||!detail.settings?.duration||pano)return;
+    const photo=viewport.current?.querySelector(".ti-walkaround-photo");
+    if(!photo?.animate)return;
+    const ratio=savedCamera.zoom/zoom;
+    const x=offset(savedCamera.x,width*ratio,size.width)-left,y=offset(savedCamera.y,height*ratio,size.height)-top;
+    const anim=photo.animate([{transformOrigin:"0 0",transform:`translate(${x}px,${y}px) scale(${ratio})`},{transformOrigin:"0 0",transform:"none"}],{duration:detail.settings.duration,easing:"ease-out"});
+    return ()=>anim.cancel();
+  },[detail,motion]);
 
-  return html`<div className="ti-walkaround-camera">
+  return html`<div className="ti-walkaround-camera" data-motion=${motion} onKeyDown=${event=>{if(event.key==="Escape"&&detail){event.stopPropagation();closeDetail()}}}>
     <div className="ti-walkaround-frame" ref=${viewport} role="region" aria-label=${stop.title} tabIndex="0"
       data-draggable=${Boolean(image&&(pano||zoom>1))} onKeyDown=${onKey} onPointerDown=${pointerDown} onPointerMove=${pointerMove}
       onPointerUp=${()=>{gestures.current=null}} onLostPointerCapture=${()=>{gestures.current=null}}>
@@ -280,26 +441,25 @@ function WalkaroundCamera({stop,camera,setCamera,onVisit}){
         onError=${()=>setFailed(source)}/>`:html`<p role="status" className="ti-walkaround-message">This cabin image is unavailable.</p>`}
       ${!image&&!showError?html`<p role="status" className="ti-walkaround-message">Loading cabin image…</p>`:null}
       ${pano&&!showError?html`<${PanoramaCanvas} image=${source} yaw=${camera.yaw} pitch=${camera.pitch} zoom=${zoom} onFailure=${()=>setPanoFailed(true)}/>`:null}
-      ${image&&!showError?stop.points.map(point=>{
+      <${Approach} arrival=${arrival} image=${image} failed=${showError} motion=${motion}/>
+      ${measured&&showMeasure&&!showError?html`<${DimensionOverlay} key=${replay} settings=${detail.settings} width=${width} height=${height} left=${left} top=${top} motion=${motion}/>`:null}
+      ${image&&!showError&&!detail?stop.points.map(point=>{
         const p=pano?projectPanorama(point.x,point.y,camera,size.width/size.height):{x:(left+point.x*width)/size.width,y:(top+point.y*height)/size.height};
         if(!p||!(p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1))return null;
         return html`<button key=${point.id} className="ti-walkaround-pin" type="button" data-kind=${point.kind}
           title=${pointLabel(point)} aria-label=${pointLabel(point)} style=${{left:`clamp(22px, ${p.x*100}%, calc(100% - 22px))`,top:`clamp(22px, ${p.y*100}%, calc(100% - 22px))`}}
           onClick=${event=>usePoint(point,event.currentTarget)}><span aria-hidden="true">${pointSymbol(point)}</span></button>`;
       }):null}
-      ${image&&!showError?html`<div className="ti-walkaround-tools">
-        <button type="button" disabled=${zoom<=1} aria-label="Zoom out" onClick=${()=>zoomBy(-.25)}>−</button>
-        <button type="button" disabled=${zoom>=3} aria-label="Zoom in" onClick=${()=>zoomBy(.25)}>+</button>
-        <button type="button" aria-label="Reset camera" onClick=${()=>setCamera(initialCamera)}>↺</button>
-      </div>`:null}
-      ${detail?html`<section className="ti-walkaround-detail" aria-label=${detail.title}>
-      <div><h3>${detail.title}</h3>${detail.description?html`<p>${detail.description}</p>`:null}
-      ${detail.thumbnail?html`<img src=${detail.thumbnail} alt=${detail.title} referrerPolicy="no-referrer"/>`:null}</div>
-      <button ref=${detailClose} type="button" aria-label="Close point details" onClick=${closeDetail}>×</button>
-    </section>`:null}
+      ${!measured?tools:null}
+      ${detail?.kind!=="measure"?panel:null}
     </div>
+    ${measured?tools:null}
+    ${detail?.kind==="measure"?panel:null}
     ${stop.moves.length?html`<nav className="ti-walkaround-moves" aria-label="Move through the aircraft">${stop.moves.map(move=>html`
-      <button key=${move.direction} type="button" onClick=${()=>onVisit(move.target)}><span aria-hidden="true">${move.direction==="back"?"←":"→"}</span> ${move.title}</button>
+      <button key=${move.direction} type="button" onClick=${()=>{
+        const settings={transition:move.direction==="back"?"return":"walk",duration:820};
+        onVisit(move.target,true,null,departure(viewport.current,settings));
+      }}><span aria-hidden="true">${move.direction==="back"?"←":"→"}</span> ${move.title}</button>
     `)}</nav>`:null}
     ${stop.points.length?html`<details className="ti-walkaround-point-list"><summary>Points in this scene</summary><ul>${stop.points.map(point=>html`
       <li key=${point.id}><button type="button" onClick=${event=>usePoint(point,event.currentTarget)}>${pointLabel(point)}</button></li>`)}</ul></details>`:null}
@@ -309,6 +469,9 @@ function WalkaroundCamera({stop,camera,setCamera,onVisit}){
 
 function Walkaround({model,aircraft,onSelect,aircrafts}){
   const [route,setRoute]=useState([]);
+  const [arrival,setArrival]=useState(null);
+  const [motion,setMotion]=useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const root=useRef(null);
   const [cameras,setCameras]=useState({});
   const heading=useRef(null);
   const focusAfterVisit=useRef(false);
@@ -318,25 +481,45 @@ function Walkaround({model,aircraft,onSelect,aircrafts}){
     if(focusAfterVisit.current)heading.current?.focus({preventScroll:true});
     focusAfterVisit.current=false;
   },[active?.ref]);
-  function visit(ref,focus=true){
+  const progress=[active?.ref,...route.slice(0,-1).reverse(),start].find(ref=>model.guide.some(s=>s.ref===ref));
+  useEffect(()=>{
+    const button=root.current?.querySelector('.ti-tour-guide button[aria-current="step"]');
+    if(button){
+      const rail=button.parentElement;
+      rail.scrollLeft+=button.getBoundingClientRect().left-rail.getBoundingClientRect().left-(rail.clientWidth-button.offsetWidth)/2;
+    }
+  },[progress]);
+  function visit(ref,focus=true,settings=null,from=null,pointId=null){
     if(!ref||active?.ref===ref||!stops.some(s=>s.ref===ref))return;
+    if(settings?.mode==="move"&&settings.transition!=="return"){
+      const x=settings.focusX/100,y=settings.focusY/100;
+      setCameras(previous=>previous[ref]?previous:{...previous,[ref]:{x,y,zoom:settings.zoom,yaw:(x-.5)*360,pitch:clamp((.5-y)*180,-82,82)}});
+    }
+    setArrival(pointId?{pointId}:motion?from:null);
     focusAfterVisit.current=focus;
     setRoute(path=>[...path,ref]);
   }
   function goBack(){
+    const frame=root.current?.querySelector(".ti-walkaround-frame");
+    setArrival(motion?departure(frame,{transition:"return",duration:520}):null);
     focusAfterVisit.current=true;
     setRoute(path=>path.slice(0,-1));
   }
   const name=a=>text(read(a,"aircraftName","aircraft_name","displayTitle","display_title","aircraftCode","aircraft_code"))||"Aircraft";
   const accuracy=text(read(aircraft,"walkthrough_accuracy_label","walkthroughAccuracyLabel"));
-  return html`<section className="ti-walkaround" aria-label="Aircraft walkaround">
+  return html`<section ref=${root} className="ti-walkaround" aria-label="Aircraft walkaround">
     <header className="ti-walkaround-bar">
       <h2>Walkaround</h2>
       <label>Aircraft<select value=${aircraft.id} onChange=${event=>onSelect(event.target.value)}>${aircrafts.map(item=>html`<option key=${item.id} value=${item.id}>${name(item)}</option>`)}</select></label>
       ${active?html`<label>Scene<select value=${active.ref} onChange=${event=>visit(event.target.value,false)}>${stops.map(stop=>html`<option key=${stop.ref} value=${stop.ref}>${stop.title}</option>`)}</select></label>`:null}
     </header>
-    ${active?html`<div className="ti-walkaround-location"><h3 ref=${heading} tabIndex="-1">${active.title}</h3>${route.length?html`<button type="button" onClick=${goBack}>← Previous view</button>`:null}</div>
-      <${WalkaroundCamera} key=${active.ref} stop=${active} camera=${cameras[active.ref]||initialCamera} setCamera=${camera=>setCameras(previous=>({...previous,[active.ref]:camera}))} onVisit=${visit}/>
+    ${active?html`<div className="ti-tour-strip">
+      ${model.guide.length?html`<nav className="ti-tour-guide" aria-label="Guided route through the aircraft">
+        ${model.guide.map((node,i)=>html`<button key=${node.ref} type="button" aria-current=${node.ref===progress?"step":undefined} onClick=${()=>visit(node.ref)}><span>${i+1}</span> ${node.title}</button>`)}
+      </nav>`:null}
+      <button type="button" className="ti-motion-toggle" aria-pressed=${motion} onClick=${()=>setMotion(v=>!v)}>Motion ${motion?"on":"off"}</button>
+    </div><div className="ti-walkaround-location"><h3 ref=${heading} tabIndex="-1">${active.title}</h3>${route.length?html`<button type="button" onClick=${goBack}>← Previous view</button>`:null}</div>
+      <${WalkaroundCamera} key=${active.ref} stop=${active} motion=${motion} arrival=${arrival} model=${model} camera=${cameras[active.ref]||initialCamera} setCamera=${camera=>setCameras(previous=>({...previous,[active.ref]:camera}))} onVisit=${visit}/>
     `:html`<p className="ti-walkaround-empty">Cabin images are unavailable for this aircraft.</p>`}
     ${cabins.length?html`<details className="ti-walkaround-cabins"><summary>Cabins on this aircraft</summary><dl>${cabins.map(cabin=>html`
       <div key=${cabin.id}><dt>${read(cabin,"cabin_name","cabinName","cabin_code","cabinCode")}</dt><dd>${number(read(cabin,"seat_count","seatCount"),0)>0?`${read(cabin,"seat_count","seatCount")} seats`:text(read(cabin,"summary","description"))}</dd></div>`)}</dl></details>`:null}
