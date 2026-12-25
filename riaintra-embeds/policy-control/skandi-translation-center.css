@@ -91,3 +91,7 @@
   .tc-progress{gap:6px}
   .tc-bar{padding-top:12px}
 }
+
+#translationCenter .tc-changes{display:grid;gap:6px;border-left:3px solid #ad720d;margin-top:14px;padding-left:10px;overflow-wrap:anywhere}
+#translationCenter .tc-changes mark{width:fit-content;max-width:100%;padding:1px 3px;color:#55330b;background:#ffe7a3}
+#translationCenter .tc-term-check:not([hidden]){margin-top:7px;padding:9px;border-left:3px solid #b14a25;background:#fff3e9;color:#852804;font-weight:600}

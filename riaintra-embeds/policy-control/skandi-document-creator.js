@@ -41,6 +41,11 @@ const errors={
   DOCUMENT_RICH_IMAGE_REIMPORT:"An external image must be imported as a local image for the PDF.",
   DOCUMENT_RICH_TABLE_COMPLEX:"Simplify the table to 12 columns or fewer and remove merged rows or embedded objects.",
   CREATOR_SECTION_DEPTH:"The section hierarchy is invalid. A heading may be only one level deeper than the preceding heading, with a maximum of 12 levels.",
+  CREATOR_SHARED_CHANGED:"Shared wording changed before this draft was saved. Review its latest version or unlink the text to keep this copy.",
+  CREATOR_SHARED_INVALID:"Check the original and each included language. Use a heading and text without images or internal links.",
+  CREATOR_SHARED_LIMIT:"This document already has 150 sections.",
+  CREATOR_SHARED_UNAVAILABLE:"Shared content could not be loaded. Reopen the library to retry.",
+  DOCUMENT_PROTECTED_TERMS:"Keep protected names such as SKANDI Travels and DocuNet unchanged in every language.",
   CREATOR_BOOKING_TABLE:"Check the booking table source and columns. Tables are available on unsigned booking templates.",
   DOCUMENT_BOOKING_ROWS_MISSING:"A required booking table has no usable rows. Check its selected columns, booking data or test rows.",
   DOCUMENT_BOOKING_ROWS_LIMIT:"This booking exceeds the document limit. Check the number of rows and selected columns.",
@@ -351,7 +356,7 @@ function landing(){
     <span aria-hidden="true" class="dc-paper-icon ${id}"><i></i><i></i><i></i></span>
     <span><small>${esc(tag)}</small><strong>${esc(title)}</strong><span>${esc(help)}</span></span></button>`;
   return `<div class="dc-head"><div><small>RIAINTRA &nbsp; / &nbsp; DOCUMENTS</small><h1>Document Creator</h1></div>
-    <div class="dc-actions">${button("policies","Policy register")}${button("templates","+ New document",'aria-haspopup="dialog"',"dc-primary")}</div></div>
+    <div class="dc-actions">${libraryEnabled?button("library","Shared content"):""}${button("policies","Policy register")}${button("templates","+ New document",'aria-haspopup="dialog"',"dc-primary")}</div></div>
     <div class="dc-landing">
       ${state==="offline"?`<section class="dc-connection" role="alert"><h2>Document Creator could not connect</h2><p>${esc(listWarning)}</p>
         <p>The policy register is available. New templates and saved documents need the Wix page code and backend for Document Creator.</p>
@@ -577,11 +582,12 @@ function tableOutlines(model){
   });
 }
 function chapters(){
-  return `<div class="dc-between"><h2>Sections</h2>${canAddTable()?button("tables","Insert booking table"):""}${button("import","Import text")}</div>
+  return `<div class="dc-between"><h2>Sections</h2>${libraryEnabled?button("library","Shared content"):""}${canAddTable()?button("tables","Insert booking table"):""}${button("import","Import text")}</div>
     <p>${d.booking?"Any included section is visible to booking members. Keep private notes in staff fields.":"Write the text that will appear on the document."} Import a PDF, Word file, HTML, Markdown or plain text to append sections for review.</p>
     <input type="file" id="dcFile" hidden accept=".pdf,.docx,.html,.htm,.txt,.md,.markdown">
     ${hierarchy(d)?`${check("toc","Generate Table of Contents with page numbers in the PDF",d.toc)}<p>Subsections follow the parent heading. Use Indent / Outdent to change the level (up to 12 levels); moving a heading moves its whole subsection group.</p>`:""}
     ${sectionNumbers(d.sections).map((s,i)=>`<article data-index="${i}" style="margin-left:${hierarchy(d)?Math.min(s.depth*10,60):0}px"><div class="dc-between"><h3>${s.number?"Section "+esc(s.number):"Content block"}</h3><div class="dc-actions">${hierarchy(d)?`${i>0&&s.depth<11&&s.depth<=(d.sections[i-1].depth||0)?button("indent","Indent"):""}${s.depth?button("outdent","Outdent"):""}${s.depth<11?button("child","Add subsection"):""}`:""}${tools(i,d.sections.length)}</div></div>
+      ${s.shared&&libraryEnabled?button("library","Review shared text · v"+s.shared.revision,'data-id="'+esc(s.shared.id)+'"'):""}
       ${condition(s)}
       ${s.repeat?tableControls(s):`${editions?control("Block style","format",s.format||"numbered",{numbered:"Numbered section",heading:"Plain heading",paragraph:"Paragraph",break:"Start on a new page"}):""}
       ${s.format==="paragraph"?"":control("Heading","title",s.title,null,"text",'maxlength="200"')}${richSections?`<div class="doc-rich-editor">${window.SkandiRich.toolbar()}<div data-dc-rich class="document-rich-content doc-rich-input" contenteditable="true" role="textbox" aria-label="Section text" aria-multiline="true">${s.bodyHtml!==undefined?window.SkandiForm.richHtml(s.bodyHtml):text(s.body)}</div></div>`:control("Text","body",s.body,null,"textarea",'rows="6" maxlength="60000"')}`}</article>`).join("")}
@@ -921,6 +927,7 @@ function outline(){
     <div class="dc-insert">${profiles?button("blocks","Add block"):""}${button("paragraph","Add paragraph")}
       ${d.booking&&!d.signature&&bindings?button("binding","Insert data field"):""}
       ${canAddTable()?button("tables","Insert booking table"):""}
+      ${libraryEnabled?button("library","Shared content"):""}
       ${rows.some(r=>r.id!==row?.id)?button("reuse","From another document"):""}
     </div>
     <p class="dc-muted">Drag within a group or use the move buttons. Subsections move with their heading.</p>
@@ -1106,6 +1113,206 @@ function bindingPicker(){
     <input id="dcFindSource" type="search" placeholder="Find a booking field" aria-label="Find a booking field">
     <div class="dc-choices">${Object.entries(sourceNames).map(([k,v])=>button("add-binding",v+(used.has(k)?" · in use":""),`data-key="${k}" ${used.has(k)?"disabled":""}`)).join("")}</div>`);
 }
+// One shared dialog for the library, designs and the policy editor.
+// Only explicit insertion or replacement changes the open document.
+let libraryEnabled=false;
+const libraryApi=(action,input={})=>request("SHARED_"+action,input);
+function sharedText(s){
+  return {title:s?.title||"",bodyHtml:s?.bodyHtml??esc(s?.body||"").replace(/\n/g,"<br>")};
+}
+function linkedSections(model){
+  return model.sections.flatMap((s,i)=>!s.shared?[]:[{...s.shared,index:i,title:s.title,
+    copies:{[model.language||"en"]:sharedText(s),...Object.fromEntries(Object.entries(model.translations||{})
+      .map(([code,t])=>[code,sharedText(t.sections[i])]))}}]);
+}
+function applyContent(item,index){
+  if(!editable()||!libraryEnabled||saving||waiting)throw Error("CREATOR_BUSY");
+  const insert=index==null;
+  if(insert&&d.sections.length>=150)throw Error("CREATOR_SHARED_LIMIT");
+  const i=insert?d.sections.length:index;
+  const from=lang=>{
+    const c=item.copies[lang]||{title:"",bodyHtml:""};
+    return {...c,body:shared.richPlain(c.bodyHtml)};
+  };
+  const section=insert?{depth:0,format:"heading"}:d.sections[i];
+  Object.assign(section,from(defaultLanguage()),{shared:{id:item.id,revision:item.revision}});
+  if(insert)d.sections.push(section);
+  for(const [lang,t] of Object.entries(d.translations||{}))t.sections[i]={...t.sections[i],...from(lang)};
+  position.sections=i;viewLanguage="";customerCopy=false;step="sections";syncVariants();draw();scrollToBlock("sections");
+  notice("Shared text added to this draft. Check translations and review before release.");
+}
+function sharedLibrary(target=null,selected=null){
+  if(!libraryEnabled||pending||saving||$("dcShared"))return;
+  clearTimeout(autosaveTimer);
+  const dialog=document.createElement("dialog");
+  dialog.id="dcShared";dialog.setAttribute("aria-labelledby","scTitle");root.before(dialog);
+  const find=s=>dialog.querySelector(s);
+  const btn=(action,label,attr="")=>`<button type="button" data-sc="${action}" ${attr}>${esc(label)}</button>`;
+  let items=[],categories=[],canCreate=false,more=false,entry=null,usage,offset=0,busy=false,editing=false,query="";
+  const leave=()=>!editing||confirm("Discard changes to the shared wording?");
+  const close=()=>{
+    dialog.close();dialog.remove();
+    if(editable()&&!root.hidden)scheduleSave();
+  };
+  const page=(title,body)=>{
+    dialog.innerHTML=`<header><h2 id="scTitle">${esc(title)}</h2>${btn("close","Close")}</header>
+      <p role="status" id="scStatus" hidden></p>${body}`;
+    dialog.scrollTop=0;
+  };
+  function status(text,bad=false){
+    const node=find("#scStatus");
+    node.textContent=text;node.hidden=false;node.classList.toggle("sc-error",bad);
+    dialog.scrollTop=0;
+  }
+  async function task(fn){
+    if(busy)return;
+    busy=true;dialog.setAttribute("aria-busy","true");
+    try{await fn();}
+    catch(e){status(errors[e.message]||"Shared content could not be confirmed. Close and reopen the library to check the latest version.",true);}
+    finally{busy=false;dialog.removeAttribute("aria-busy");}
+  }
+  function filter(){
+    let shown=0;
+    for(const card of dialog.querySelectorAll(".sc-card")){
+      card.hidden=!card.textContent.toLowerCase().includes(query.trim().toLowerCase());
+      if(!card.hidden)shown++;
+    }
+    find("#scEmpty").hidden=!!shown;
+  }
+  function browse(){
+    editing=false;
+    const links=target?.links||[];
+    const cards=items.map(item=>{
+      const linked=links.filter(s=>s.id===item.id);
+      const old=linked.some(s=>s.revision<item.revision);
+      const label=old?"Update available":linked.length?"In this document":"";
+      return `<button type="button" class="sc-card" data-sc="get" data-id="${esc(item.id)}">
+        <small>${esc(item.category)} · v${item.revision}</small><strong>${esc(item.title)}</strong>
+        <span>${item.languages.map(k=>esc(languages[k])).join(" · ")}</span>${label?`<b>${label}</b>`:""}</button>`;
+    }).join("");
+    page("Shared content",`<p>Approved wording for Document Creator and policies. Each document keeps its saved copy until an author accepts an update.</p>
+      <div class="sc-bar"><input type="search" id="scSearch" aria-label="Search shared content" placeholder="Find a title, category or language" value="${esc(query)}">
+      ${canCreate?btn("new","New shared text",'class="sc-primary"'):""}</div>
+      ${links.length?`<h3>In this document</h3><div class="sc-bar">${links.map(s=>btn("get",s.title+" · v"+s.revision,'data-id="'+esc(s.id)+'"')).join("")}</div>`:""}
+      <div class="sc-grid">${cards}</div>
+      <p id="scEmpty">${items.length?"No matches in the loaded content.":"No shared content has been approved yet."}</p>
+      ${more?btn("more","Load more"):""}`);
+    filter();
+  }
+  async function list(reset=false){
+    const result=await libraryApi("LIST",{offset:reset?0:items.length});
+    items=reset?result.items:[...items,...result.items];
+    more=result.more;categories=result.categories;canCreate=result.canCreate;browse();
+  }
+  function edit(item){
+    editing=true;
+    const source=item?.language||target?.language||"en";
+    const copies=item?.copies||{};
+    page(item?"Revise shared text":"New shared text",`<p>Only include wording suitable for all authorized Document Creator staff. Do not enter booking details or private information.</p>
+      <div class="sc-grid"><label>Category<select id="scCategory">${categories.map(c=>`<option ${c===item?.category?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+      <label>Original language<select id="scBase">${options(languages,source)}</select></label></div>
+      ${[source,...Object.keys(languages).filter(k=>k!==source)].map(code=>`<details data-lang="${code}" ${code===source?"open":""}>
+        <summary>${languages[code]}${copies[code]?" · Included":""}</summary>
+        <label>Heading<input type="text" maxlength="200" lang="${code}" value="${esc(copies[code]?.title||"")}"></label>
+        <div class="sc-bar">${btn("bold","Bold")}${btn("italic","Italic")}${btn("insertUnorderedList","Bullet list")}</div>
+        <div contenteditable="true" class="document-rich-content sc-body" lang="${code}" role="textbox" aria-multiline="true" aria-label="${languages[code]} text">${window.SkandiForm.richHtml(copies[code]?.bodyHtml||"")}</div></details>`).join("")}
+      <p>Complete both fields for each included language. Leave both empty to omit a language. Documents already using this text stay unchanged.</p>
+      <footer>${btn("back","Cancel")}${btn("approve",item?"Approve new version":"Approve shared text",'class="sc-primary"')}</footer>`);
+  }
+  async function approve(){
+    const copies={};
+    for(const group of dialog.querySelectorAll("[data-lang]")){
+      const title=group.querySelector("input").value.trim();
+      const bodyHtml=window.SkandiForm.richHtml(group.querySelector(".sc-body").innerHTML);
+      if(title||shared.richPlain(bodyHtml).trim())copies[group.dataset.lang]={title,bodyHtml};
+    }
+    if(!confirm("Approve all included languages for use by Document Creator staff? Existing documents will keep their saved wording."))return;
+    const result=await libraryApi("APPROVE",{id:entry?.id,updatedAt:entry?.updatedAt,language:find("#scBase").value,
+      category:find("#scCategory").value,copies,confirmed:true});
+    entry=result.item;editing=false;offset=0;
+    await inspectEntry();
+    status("Version "+entry.revision+" approved. Review each affected document separately.");
+  }
+  const display=c=>c?`<div class="sc-copy document-rich-content"><strong>${esc(c.title)}</strong>${window.SkandiForm.richHtml(c.bodyHtml)}</div>`:"<p>No approved text in this language.</p>";
+  async function inspectEntry(){
+    const r=entry;
+    try{usage=await libraryApi("USAGE",{id:r.id,offset});}
+    catch(_){usage={documents:[],unavailable:true};}
+    const links=target?.links.filter(s=>s.id===r.id)||[];
+    const available=target&&r.copies[target.language];
+    page(r.copies[r.language].title,`<div class="sc-bar">${btn("back","All shared content")}${r.canEdit?btn("edit","Revise shared text"):""}</div>
+      <p>${esc(r.category)} · Approved version ${r.revision} · ${esc(r.updatedAt.slice(0,10))}</p>
+      ${Object.entries(r.copies).map(([k,c])=>`<details ${k===(available?target.language:r.language)?"open":""}><summary>${languages[k]}</summary>${display(c)}</details>`).join("")}
+      ${target&&!available?`<p>Approve a ${languages[target.language]} edition before inserting it into this document.</p>`:""}
+      ${available?btn("insert",links.length?"Insert another copy":"Insert into document",'class="sc-primary"'):""}
+      ${links.map((s,i)=>`<h3>${esc(s.title)} · Document copy v${s.revision}</h3>
+        ${Object.keys(s.copies).map(k=>`<details ${k===target.language?"open":""}><summary>${languages[k]}</summary>
+          <div class="sc-grid"><div><small>In this document</small>${display(s.copies[k])}</div>
+          <div><small>Approved v${r.revision}</small>${display(r.copies[k])}</div></div></details>`).join("")}
+        <div class="sc-bar">${available?btn("update","Apply version "+r.revision,'data-index="'+i+'" class="sc-primary"'):""}
+        ${btn("detach","Keep text and unlink",'data-index="'+i+'"')}</div>`).join("")}
+      <h3>Where used</h3>
+      ${usage.documents.map((doc,i)=>`<div class="sc-usage"><div><strong>${esc([doc.code,doc.title].filter(Boolean).join(" · "))}</strong>
+        <small>${esc(doc.status)} · v${doc.revision}${doc.revision<r.revision?" · Review update":""}</small></div>
+        ${!target?btn("open","Open",'data-index="'+i+'"'):""}</div>`).join("")}
+      ${usage.restricted?`<p>${usage.restricted} additional private document(s) on this page. Only their authors can review those copies.</p>`:""}
+      ${usage.unavailable?`<p role="alert">Could not load affected documents. ${btn("usage","Retry")}</p>`:
+        !usage.documents.length&&!usage.restricted?"<p>No linked documents on this page.</p>":""}
+      <footer>${offset?btn("prev","Previous"):""}${usage.more?btn("next","Next"):""}</footer>`);
+  }
+  dialog.addEventListener("cancel",event=>{event.preventDefault();if(!busy&&leave())close();});
+  dialog.addEventListener("input",event=>{if(event.target.id==="scSearch"){query=event.target.value;filter();}});
+  dialog.addEventListener("paste",event=>{
+    if(!event.target.closest(".sc-body"))return;
+    event.preventDefault();document.execCommand("insertText",false,event.clipboardData.getData("text/plain"));
+  });
+  dialog.addEventListener("click",event=>{
+    const node=event.target.closest("[data-sc]");
+    if(event.target.closest("a"))event.preventDefault();
+    if(!node||busy)return;
+    const action=node.dataset.sc,index=Number(node.dataset.index);
+    if(action==="close"){if(leave())close();return;}
+    if(["bold","italic","insertUnorderedList"].includes(action)){
+      node.closest("details").querySelector(".sc-body").focus();document.execCommand(action);return;
+    }
+    task(async()=>{
+      if(action==="back"&&leave())return list(true);
+      if(action==="more")return list();
+      if(action==="usage")return inspectEntry();
+      if(action==="new"){entry=null;return edit(null);}
+      if(action==="edit")return edit(entry);
+      if(action==="approve")return approve();
+      if(action==="get"){
+        entry=(await libraryApi("GET",{id:node.dataset.id})).item;offset=0;return inspectEntry();
+      }
+      if(action==="next"||action==="prev"){offset+=action==="next"?100:-100;return inspectEntry();}
+      if(action==="open"){
+        const doc=usage.documents[index];
+        if(doc.kind==="POLICY"){close();return policies(false,doc.id);}
+        const saved=(await request("OPEN",{id:doc.id})).row;
+        close();select(saved);navigate("sections");return;
+      }
+      if(["insert","update","detach"].includes(action)&&target){
+        const link=target.links.filter(s=>s.id===entry.id)[index];
+        if(action==="update"&&!confirm("Replace this section and its translations with the approved wording? Local edits will be replaced. Missing languages will need translation."))return;
+        if(action==="detach")target.detach(link.index);
+        else target.apply(entry,action==="insert"?null:link.index);
+        close();
+      }
+    });
+  });
+  page("Shared content","<p>Loading approved wording…</p>");dialog.showModal();
+  task(async()=>{
+    await list(true);
+    if(selected){entry=(await libraryApi("GET",{id:selected})).item;await inspectEntry();}
+  });
+}
+function openLibrary(id){
+  sharedLibrary(editable()?{language:defaultLanguage(),links:linkedSections(d),apply:applyContent,
+    detach:i=>{delete d.sections[i].shared;draw();}}:null,id);
+}
+
+
 function reusePicker(){
   openPicker("Reuse saved content",`<p>Choose one of your own documents to copy its page design, a section or a field. The original stays unchanged.</p>
     <div class="dc-choices">${rows.filter(r=>r.id!==row?.id&&["DRAFT","PUBLISHED","STAGED"].includes(r.status)).map(r=>button("reuse-open",[r.code,r.title].filter(Boolean).join(" · "),`data-id="${esc(r.id)}"`)).join("")||"<p>No other eligible documents.</p>"}</div>`);
@@ -1277,6 +1484,7 @@ function navigate(target){
   else scrollHome();
 }
 function select(saved){
+  if(saved.id&&rows.some(r=>r.parentId===saved.id&&["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(r.status)))saved.status="SUPERSEDED";
   if(saved.id!==row?.id)resetWorkspace();
   savePaused=false;
   baseline=JSON.stringify(saved.design);
@@ -1294,6 +1502,7 @@ async function load(){
   try{
     const result=await request("LIST");
     if(!result.caps||!Array.isArray(result.rows)||!Array.isArray(result.categories))throw Error("CREATOR_UNCONFIRMED");
+    libraryEnabled=!!(result.sharedContent&&result.translationCenter&&result.richSections&&result.editions);
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     releaseWorkflow=!!(result.releaseWorkflow&&window.SkandiRelease);
     releaseChecks=releaseWorkflow&&result.releaseChecks===true;
@@ -1311,7 +1520,7 @@ async function load(){
     if(result.draftsUnavailable)listWarning+=" Saved documents could not be loaded. Refresh before starting a second copy.";
     if(result.categoriesUnavailable)listWarning+=" DocuNet categories are unavailable. Refresh to load them before publication.";
   }catch(err){
-    state="offline";profiles=null;tableSources=null;caps={};rows=[];categories=[];
+    state="offline";libraryEnabled=false;profiles=null;tableSources=null;caps={};rows=[];categories=[];
     listWarning=err.message==="TIMEOUT"?"The Wix controller did not answer the Document Creator request.":errors[err.message]||"The authoring service did not confirm access.";
   }
   if(!root.hidden)draw();
@@ -1455,6 +1664,10 @@ root.addEventListener("click",e=>{
     notice("A private draft save is in progress. Try again in a moment.");return;
   }
 
+  if(action==="library"){
+    if(saving||pending)return notice("Wait for the current request to finish.");
+    return openLibrary(id);
+  }
   if(action==="history"&&row&&releaseWorkflow){
     if(dirty)return notice("Save this draft before comparing versions.",true);
     const identity={id:row.id,updatedAt:row.updatedAt,assigned:row.assigned===true};
@@ -1671,7 +1884,6 @@ root.addEventListener("click",e=>{
   const stamp={assigned:row?.assigned===true,language:d?(viewLanguage||defaultLanguage()):"",id:row?.id,updatedAt:row?.updatedAt};
   if(action==="open")return run("Opening…",async()=>{
     const saved=(await request("OPEN",{id,assigned:btn.dataset.assigned==="yes"})).row;
-    if(rows.some(r=>r.parentId===saved.id&&["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(r.status)))saved.status="SUPERSEDED";
     select(saved);navigate(btn.dataset.open==="languages"&&editions?"languages":btn.dataset.open==="review"?"review":"details");
   });
   if(action==="save")return run("Saving private draft…",async()=>{
@@ -1736,7 +1948,7 @@ function referenceContext(){
   if(!context)return null;
   return {...context,list:()=>request("REFERENCES",{staff:context.staff})};
 }
-window.SKANDICreator={show,referenceContext,supportsLayout:()=>layoutTools,supportsBlocks:()=>!!profiles,refreshLibrary(){
+window.SKANDICreator={show,referenceContext,sharedLibrary,hasLibrary:()=>libraryEnabled,libraryApi,supportsLayout:()=>layoutTools,supportsBlocks:()=>!!profiles,refreshLibrary(){
   if(!d&&$("dcRows")){
     $("dcRows").innerHTML=listRows();
     const count=catalog().filter(r=>r.issue).length;

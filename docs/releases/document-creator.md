@@ -1,5 +1,30 @@
 # Document Creator in Policy Control
 
+## DC-05 shared content and translation review
+
+December 25, 2026 · Builds on DC-04 in #292 and the current SKANDI letterhead. Installing this release leaves existing documents and translations unchanged.
+
+### Reuse approved wording
+
+1. Open **RIAINTRA Home → Document Creator → Shared content**. Authorized DocuNet administrators and document managers can choose **New shared text**. Select a category, enter a heading and body in the source language, add the available translations and check every language before approving. Only share wording suitable for all Document Creator staff. Keep personal details, images and links to local sections in the document.
+2. In **Outline**, **Sections** or a policy editor, choose **Shared content**. Open an entry and select **Insert into document**. The document needs an approved copy in its source language. Only languages already in the document receive translations. Complete any missing wording in **Translation Center**. Save the draft or policy as usual.
+3. The original author with management access or a system administrator can select **Revise shared text**. Approving a new version does not edit any document. **Where used** lists saved links in policies and your accessible documents. Other private copies appear only as counts. Older copies show **Review update**. Text pasted by hand or written before DC-05 has no link.
+4. Open the affected document and work in a draft or a new revision. Review the existing and approved copies in each language. Applying a version replaces the linked section's wording, including local edits. Missing translations need review. **Keep text and unlink** preserves the current wording and stops tracking the link. Save, review and release through the existing workflow.
+
+### Review translations
+
+- Compare English, Swedish, Norwegian, Danish and Finnish text side by side. **Find shared translations** offers exact matches from approved language pairs. Check the suggestion in context before using it. No text goes to an external translation service.
+- Review highlights new or revised sentences and counts removals or replacements. A new approval records sentence fingerprints for rich text fields of up to 150 sentences. Older approvals and longer sections retain field or paragraph review.
+- New approvals preserve SKANDI Travels, SKANDI Group, SKANDI Club, RIAINTRA, ALTEA, DocuNet, The Store and VOY when they appear in the source. Check completeness, preview each language and approve the changed translations before release.
+
+### Read a multilingual manual
+
+New multilingual Creator releases store the first page of each language against the issued PDF checksum. DocuNet checks the reader's grant and revision before looking up those pages. It tries the reader's session selection, staff preference, site language, browser language and first edition in order. **Language** changes pages within the same signed file and leaves acknowledgement tied to the revision. Readers whose PDF viewer ignores page links can use the displayed page number. Older or separately uploaded PDFs retain their usual controls.
+
+### Wix deployment
+
+After the main build, sync the seven runtime files together. Add `src/backend/SKANDI_CORE/documentContent.js`. Update `docuNet.js`, `documentCreator.js`, `documentPdf.js`, `documentTranslations.js` and `policyControl.js` in that same folder, plus `src/pages/Policy Control.ec9p4.js`. Keep the existing receivers, page IDs, web modules and database permissions. Verify in Wix Preview before publishing. No data migration or new dependency is required.
+
 ## DC-04 booking tables
 
 December 24, 2026 · Builds on DC-03 in #291. Existing templates and issued documents keep their current content.

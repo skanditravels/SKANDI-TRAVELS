@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-25 · DC-05 shared content
+
+- Document Creator at `/riaintra/home/policy-control` keeps `#policyControlEmbed` and the existing `CREATOR_REQUEST` / `CREATOR_RESULT` contract. The current runtime advertises `sharedContent`. Shared text also appears in the policy editor and Translation Center.
+- `documentContent.js` uses inactive `SKANDI_CONTENT_V1` entries in `document_templates`. Approval requires Creator access plus the manual or template grant. Revisions check ownership and the saved timestamp. New links check the approved version when saving. Existing links keep the author's snapshot.
+- The usage lookup reads link indexes on Creator records and policy editions. Private documents outside the author's access contribute counts only. Publication keeps authoring links out of reader content. See [DC-05 release notes](../../docs/releases/document-creator.md) for update review, language checks and the seven Wix runtime files.
+
 ## INFO / LOG · 2026-12-24 · DC-04 booking tables
 
 **Insert booking table** appears for unsigned booking templates when the backend returns the `bookingTables` catalog. Reorder columns in **Sections**, translate headings and use **Test booking** for sample rows. The existing page binding is `#policyControlEmbed` at `/riaintra/home/policy-control`. The historical Success Factors route in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv` is superseded for this editor. See [DC-04](../../docs/releases/document-creator.md#dc-04-booking-tables).

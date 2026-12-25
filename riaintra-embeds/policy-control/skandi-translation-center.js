@@ -23,10 +23,35 @@ const flatten=items=>(items||[]).flatMap(s=>[s,...flatten(s.children)]);
 const button=(action,label,attrs="")=>`<button type="button" data-tc="${action}" ${attrs}>${esc(label)}</button>`;
 const chip=state=>`<span class="tc-state tc-${state}">${esc(states[state])}</span>`;
 
+const protectedNames=["SKANDI Travels","SKANDI Group","SKANDI Club","RIAINTRA","ALTEA","DocuNet","The Store","VOY"];
+function visibleText(value){
+  return String(value??"").replace(/<[^>]+>/g," ").replace(/&nbsp;|\u00a0/g," ").replace(/\s+/g," ").trim();
+}
+function missingTerms(source,target){
+  const from=visibleText(source),to=visibleText(target);
+  return protectedNames.filter(term=>{
+    const word=new RegExp("\\b"+term+"\\b","g");
+    return (from.match(word)||[]).length>(to.match(word)||[]).length;
+  });
+}
+function sentences(value){
+  return (visibleText(value).match(/[^.!?]+(?:[.!?]+|$)/g)||[]).map(s=>s.trim()).filter(Boolean);
+}
+// Match occurrences, so inserting a sentence does not highlight the rest.
+function sentenceDelta(before,after){
+  const left=new Map(),added=[];
+  for(const s of before)left.set(s,(left.get(s)||0)+1);
+  after.forEach((s,i)=>{
+    if(left.get(s))left.set(s,left.get(s)-1);
+    else added.push(i);
+  });
+  return {added,removed:before.length-after.length+added.length};
+}
+
 // The shared starter vocabulary supplies exact matches in either direction.
 // Brand names stay unchanged. No document or customer data leaves this page.
 const vocabulary=[
-  ...["SKANDI Travels","SKANDI Group","SKANDI Club","RIAINTRA","ALTEA","DocuNet","The Store","VOY"].map(name=>Array(5).fill(name)),
+  ...protectedNames.map(name=>Array(5).fill(name)),
   ["Booking confirmation","Bokningsbekräftelse","Bestillingsbekreftelse","Bookingbekræftelse","Varausvahvistus"],
   ["Booking reference","Bokningsnummer","Bestillingsnummer","Bookingnummer","Varausnumero"],
   ["Booking","Bokning","Bestilling","Booking","Varaus"],
@@ -141,14 +166,19 @@ function inspect(d,code,saved,report){
     const approved=flag==="approved"?before?.value():undefined;
     item.check=()=>{
       const value=item.value();
+      item.terms=missingTerms(item.source,value);
       item.state=!hasSource||!filled(item,value)?"missing":outdated?"outdated":value===approved?"approved":"review";
     };
     item.check();
     if(outdated)changed++;
     if(sourceChanged&&item.rich){
+      item.delta=sentenceDelta(sentences(before.source),sentences(item.source));
       const old=readHtml(before.source).split(/\n+/);
       item.lines=readHtml(item.source).split(/\n+/).flatMap((v,i)=>old[i]!==v?[i]:[]);
-    }else if(flag==="outdated")item.lines=stamp?.paragraphChanges?.[item.key];
+    }else if(flag==="outdated"){
+      item.lines=stamp?.paragraphChanges?.[item.key];
+      item.delta=stamp?.sentenceChanges?.[item.key];
+    }
   }
   return progressFor(items,changed,stamp);
 }
@@ -205,6 +235,12 @@ function memoryFor(s){
     phrases.set(k,{source,target,origin});
   };
   for(const values of vocabulary)remember(values[sourceIndex],values[targetIndex],"SKANDI terminology");
+  const origin=s.sharedItem?.copies?.[base],translation=s.sharedItem?.copies?.[lang];
+  if(origin&&translation){
+    remember(origin.title,translation.title,"Approved shared content");
+    if(!/<(?:img|table|a|ul|ol)\b/i.test(origin.bodyHtml+translation.bodyHtml))
+      remember(readHtml(origin.bodyHtml),readHtml(translation.bodyHtml),"Approved shared content");
+  }
   for(const doc of [s.saved,...s.memory]){
     if(original(doc)!==base||!doc.translations?.[lang]||doc.translations[lang].hold)continue;
     for(const u of units(doc,lang)){
@@ -243,6 +279,17 @@ function revealLanguage(){
   if(selected.left<bounds.left||selected.right>bounds.right)
     nav.scrollLeft+=selected.left-bounds.left-16;
 }
+function termHint(item){
+  return `<div class="tc-term-check" role="status" ${item.terms.length?"":"hidden"}>Keep the original spelling of ${esc(item.terms.join(", "))}.</div>`;
+}
+function sentenceHint(item){
+  const delta=item.delta;
+  if(!delta||!delta.added.length&&!delta.removed)return "";
+  const parts=sentences(item.source);
+  const changes=delta.added.map(i=>`<mark>${esc(parts[i])}</mark>`).join(" ");
+  return `<div class="tc-changes"><strong>${changes?"New or revised sentences":"Source text removed"}</strong>
+    ${changes}${delta.removed?`<small>${delta.removed} previous ${delta.removed===1?"sentence was":"sentences were"} replaced or removed.</small>`:""}</div>`;
+}
 function rowHtml(item,i,suggestion){
   const s=session,readonly=s.locked?"readonly":"";
   const field=`data-unit="${i}" lang="${s.code}" aria-label="${esc(item.label+" in "+names[s.code])}"`;
@@ -256,9 +303,9 @@ function rowHtml(item,i,suggestion){
   return `<section class="tc-unit" data-row="${i}" data-state="${item.state}">
     <header><strong>${esc(item.label)}</strong>${chip(item.state)}</header>
     <div class="tc-columns"><div class="tc-source" lang="${original(s.d)}"><small>${names[original(s.d)]}</small>
-      <div class="document-rich-content">${originalText}</div>
+      <div class="document-rich-content">${originalText}</div>${sentenceHint(item)}
       ${item.lines?.length?`<small class="tc-warning">Changed paragraphs · ${item.lines.map(i=>i+1).join(", ")}</small>`:""}</div>
-      <div class="tc-target"><small>${names[s.code]}${item.kind==="options"?" · One choice per line":""}</small>${target}${hint}</div></div>
+      <div class="tc-target"><small>${names[s.code]}${item.kind==="options"?" · One choice per line":""}</small>${target}${termHint(item)}${hint}</div></div>
   </section>`;
 }
 function progress(summary){
@@ -294,6 +341,10 @@ function render(){
     <p>Exact matches come from SKANDI terms and reviewed text. Check each suggestion in context. No text is sent to an external translation service.</p>
     ${sources.length&&!locked?`<label>Use wording from one of your published documents<select id="tcMemory">
        <option value="">Choose a document</option>${sources.map(row=>`<option value="${esc(row.id)}">${esc(row.title)}</option>`).join("")}</select></label>`:""}
+    ${!locked&&window.SKANDICreator?.hasLibrary?.()?`<div>
+      ${s.sharedChoices?`<label>Approved shared content<select id="tcShared"><option value="">Choose approved wording</option>
+        ${s.sharedChoices.filter(item=>item.languages.includes(original(d))&&item.languages.includes(code)).map(item=>`<option value="${esc(item.id)}" ${item.id===s.sharedItem?.id?"selected":""}>${esc(item.title)} · v${item.revision}</option>`).join("")}</select></label>`:""}
+      ${!s.sharedChoices||s.sharedMore?button("shared",s.sharedChoices?"Load more shared text":"Find shared translations"):""}</div>`:""}
     <input type="search" aria-label="Search terminology" id="tcTerm" placeholder="Find a term">
     <div class="tc-pairs">${phrases.map(p=>`<div><span>${esc(p.source)}</span><strong>${esc(p.target)}</strong><small>${esc(p.origin)}</small></div>`).join("")}</div>
     </details>`;
@@ -351,6 +402,7 @@ function updateRow(index,el){
   section.dataset.state=active.state;
   section.querySelector("header .tc-state").outerHTML=chip(active.state);
   section.querySelector(".tc-suggestion")?.remove();
+  section.querySelector(".tc-term-check").outerHTML=termHint(item);
   find("#tcProgress").innerHTML=progress(s.info);
   const fill=find('[data-tc="suggest"]');
   if(fill){
@@ -404,7 +456,13 @@ host.addEventListener("input",event=>{
 });
 host.addEventListener("change",event=>{
   const el=event.target,s=session;
-  if(!s||s.locked||el.id!=="tcMemory"||!el.value)return;
+  if(!s||s.locked||s.busy)return;
+  if(el.id==="tcShared")return run(async()=>{
+    s.sharedItem=el.value?(await window.SKANDICreator.libraryApi("GET",{id:el.value})).item:null;
+    render();find(".tc-vocabulary").open=true;
+    note("Matching translations are available as suggestions. Check the text before using it.");
+  });
+  if(el.id!=="tcMemory"||!el.value)return;
   run(async()=>{
     const row=await s.load(el.value),doc=row.design;
     if(row.status!=="PUBLISHED"||doc.kind!==s.d.kind||!!doc.booking!==!!s.d.booking||
@@ -430,6 +488,12 @@ host.addEventListener("click",event=>{
     await s.preview(d,code);note("Preview only. No document was issued.");
   });
   if(s.locked)return;
+  if(action==="shared")return run(async()=>{
+    const response=await window.SKANDICreator.libraryApi("LIST",{offset:s.sharedChoices?.length||0});
+    s.sharedChoices=[...(s.sharedChoices||[]),...response.items];s.sharedMore=response.more;
+    render();find(".tc-vocabulary").open=true;
+    if(!find("#tcShared").options[1])note("No shared wording for this language pair in the loaded results.");
+  });
   if(action==="add"){
     d.translations[code]={title:"",sections:[],...(policy(d)?{summary:"",introductionHtml:""}:{fields:{},header:{}})};
     align(d);render();return;
@@ -453,6 +517,12 @@ host.addEventListener("click",event=>{
   }
   if(action==="approve"){
     if(s.info.state==="queued"){delete s.pending[code];render();return;}
+    const issue=s.info.items.findIndex(u=>u.terms.length&&filled(u,u.value()));
+    if(issue>=0){
+      s.filter="all";s.search="";render();
+      note("Restore the protected names before approval. Check "+s.info.items[issue].label+".",true);
+      find('[data-unit="'+issue+'"]')?.focus();return;
+    }
     if(s.info.total!==s.info.complete){
       s.filter="missing";s.search="";render();
       note("Complete the missing source and translated text before approval. Edit the original in the document editor.",true);return;

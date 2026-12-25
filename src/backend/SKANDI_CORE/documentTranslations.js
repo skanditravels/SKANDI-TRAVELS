@@ -7,6 +7,31 @@ const plain=value=>String(value??"").replace(/<[^>]+>/g," ").replace(/&nbsp;|\u0
 const paragraphs=html=>String(html||"").split(/<\/(?:p|li|tr|div)>|<br\s*\/?>|\r?\n/gi).map(plain).filter(Boolean);
 const allowed=["en","sv","no","da","fi"];
 
+const protectedNames=["SKANDI Travels","SKANDI Group","SKANDI Club","RIAINTRA","ALTEA","DocuNet","The Store","VOY"];
+function visibleText(value){
+  return String(value??"").replace(/<[^>]+>/g," ").replace(/&nbsp;|\u00a0/g," ").replace(/\s+/g," ").trim();
+}
+export function missingTerms(source,target){
+  const from=visibleText(source),to=visibleText(target);
+  return protectedNames.filter(term=>{
+    const word=new RegExp("\\b"+term+"\\b","g");
+    return (from.match(word)||[]).length>(to.match(word)||[]).length;
+  });
+}
+function sentences(value){
+  return (visibleText(value).match(/[^.!?]+(?:[.!?]+|$)/g)||[]).map(s=>s.trim()).filter(Boolean);
+}
+// Match occurrences, so inserting a sentence does not highlight the rest.
+function sentenceDelta(before,after){
+  const left=new Map(),added=[];
+  for(const s of before)left.set(s,(left.get(s)||0)+1);
+  after.forEach((s,i)=>{
+    if(left.get(s))left.set(s,left.get(s)-1);
+    else added.push(i);
+  });
+  return {added,removed:before.length-after.length+added.length};
+}
+
 function evidence(d,language){
   const translation=d.translations[language],items={};
   function pair(key,original,localized,context=null,html=false){
@@ -15,7 +40,11 @@ function evidence(d,language){
       !Array.isArray(localized)||original.length!==localized.length||localized.some(v=>!valid(v))||original.some(v=>!valid(v)):
       !valid(original)||!valid(localized);
     const entry={source:digest([d.language||"en",language,original,context]),target:digest(localized??""),missing};
+    const terms=missingTerms(original,localized);
+    if(terms.length)entry.terms=terms;
     if(html){
+      const list=sentences(original);
+      if(list.length>0&&list.length<=150)entry.sentences=list.map(digest);
       const parts=paragraphs(original);
       if(parts.length>1&&parts.length<=120)entry.paragraphs=parts.map(digest);
     }
@@ -65,15 +94,17 @@ export function reviewEditions(design,previous={},approve=[],actor="",inherited=
     // Incomplete legacy text is visible for repair, never grandfathered as approved.
     if(approve.includes(code)&&!(inherited&&incomplete)){
       if(incomplete)throw Error("DOCUMENT_TRANSLATION_INCOMPLETE");
+      if(!inherited&&keys.some(key=>items[key].terms))throw Error("DOCUMENT_PROTECTED_TERMS");
       reviews[code]={by:actor,at:inherited?"":new Date().toISOString(),items};
     }else if(prior)reviews[code]=prior;
-    const stamp=reviews[code],flags={},paragraphChanges={};
+    const stamp=reviews[code],flags={},paragraphChanges={},sentenceChanges={};
     let approved=0,filled=0,changed=0;
     for(const key of keys){
       const item=items[key],old=stamp?.items?.[key];
       if(!item.missing)filled++;
       const outdated=old&&old.source!==item.source;
       if(outdated)changed++;
+      if(outdated&&old.sentences&&item.sentences)sentenceChanges[key]=sentenceDelta(old.sentences,item.sentences);
       if(outdated&&old.paragraphs&&item.paragraphs){
         paragraphChanges[key]=item.paragraphs.flatMap((hash,i)=>old.paragraphs[i]===hash?[]:[i]);
       }
@@ -82,7 +113,7 @@ export function reviewEditions(design,previous={},approve=[],actor="",inherited=
       if(flag==="approved")approved++;
     }
     const state=incomplete?"incomplete":changed?"outdated":approved===keys.length?"approved":"review";
-    report[code]={state,total:keys.length,filled,approved,changed,flags,paragraphChanges,
+    report[code]={state,total:keys.length,filled,approved,changed,flags,paragraphChanges,sentenceChanges,
       by:stamp?.by||"",at:stamp?.at||""};
   }
   return {reviews,report};

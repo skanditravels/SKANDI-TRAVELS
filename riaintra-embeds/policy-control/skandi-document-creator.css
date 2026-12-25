@@ -443,3 +443,43 @@
 #creator .dc-example .dc-sample{margin:5px 0}
 #creator .dc-example .dc-link{padding-left:0}
 @media(max-width:480px){#creator .dc-table-columns .dc-btn{min-width:40px;min-height:40px}}
+
+/* Approved wording, used by the design and policy editors. */
+#dcShared{box-sizing:border-box;width:min(820px,94vw);max-height:87vh;max-height:87dvh;overflow:auto;overscroll-behavior:contain;margin:auto;border:0;border-radius:12px;padding:0 24px 24px;background:white;color:#102f53;box-shadow:0 16px 64px #092d5533;font:14px/1.45 Arial,sans-serif}
+#dcShared::backdrop{background:rgba(9,34,64,.58)}
+#dcShared [hidden]{display:none}
+#dcShared :is(header,footer,.sc-bar,.sc-usage){display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#dcShared :is(header,.sc-usage){justify-content:space-between;padding:12px 0;border-bottom:1px solid #d7e3ef}
+#dcShared header{position:sticky;top:0;z-index:2;background:white;border-top:5px solid #022e64}
+#dcShared :is(h2,h3,p){overflow-wrap:anywhere;color:#022e64}
+#dcShared h2{flex:1;min-width:0;margin:0;font-size:21px}
+#dcShared footer{margin-top:16px;justify-content:flex-end}
+#dcShared[aria-busy=true]{cursor:progress}
+#dcShared[aria-busy=true] button{pointer-events:none}
+#dcShared :is(button,select,input){max-width:100%;min-height:40px;box-sizing:border-box;padding:9px 12px;border:1px solid #b8cbe0;border-radius:6px;color:#022e64;background:white;font:inherit}
+#dcShared button{font-weight:600;cursor:pointer;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+#dcShared button:hover{background:#ebf5ff;border-color:#4283bd}
+#dcShared .sc-primary{background:#024b93;border-color:#024b93;color:white}
+#dcShared .sc-primary:hover{background:#022e64}
+#dcShared .sc-grid{display:grid;gap:12px;margin-block:16px;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr))}
+#dcShared .sc-grid>*{min-width:0}
+#dcShared #scSearch{flex:1 1 245px}
+#dcShared label{display:grid;gap:5px;font-weight:600}
+#dcShared :is(select,input){width:100%;min-width:0;font-weight:400}
+#dcShared .sc-card{display:grid;text-align:left;align-content:start;gap:10px;padding:16px;min-height:125px;border-top:4px solid #022e64}
+#dcShared :is(small,.sc-card span){display:block;font-size:13px;font-weight:400;color:#455e7a}
+#dcShared .sc-card strong{font-size:17px}
+#dcShared .sc-card b{color:#01558d}
+#dcShared details{border:1px solid #cad9e9;border-radius:6px;padding:12px 15px;margin-block:12px;overflow-wrap:anywhere}
+#dcShared summary{font-weight:650;cursor:pointer}
+#dcShared .sc-body{border:1px solid #a3bfd9;padding:12px;min-height:94px}
+#dcShared :is(.sc-copy,.sc-body){overflow:auto;max-height:36vh;max-width:100%;white-space:normal;overflow-wrap:anywhere;margin-top:7px}
+#dcShared .sc-bar{margin-block:10px}
+#dcShared .sc-usage>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#dcShared #scStatus{background:#eaf3ff;padding:12px;border-left:4px solid #286fa7}
+#dcShared #scStatus.sc-error{color:#892b19;background:#fff1e8;border-color:#ac472b}
+@media(max-width:560px){#dcShared{padding:0 13px 14px}#dcShared :is(input,select,.sc-body){font-size:16px}#dcShared h2{font-size:18px}}
+#dcShared .sc-copy>strong:first-child{display:block;margin-bottom:5px}
+#dcShared h3{margin:18px 0 10px}
+#dcShared>p{margin:13px 0}
+#dcShared :is(button,summary,select,input):focus-visible{outline:2px solid #0363b3;outline-offset:2px}

@@ -791,8 +791,26 @@ async function resolveRevision(a, documentId, admin, revisionId) {
   return { doc, rev };
 }
 
+// Only after resolving the viewer grant. An index belongs to the exact bytes
+// of a Creator revision. Legacy and separately uploaded PDFs open normally.
+async function creatorPages(doc,rev){
+  if(!/^[a-f0-9]{64}$/.test(rev.checksum_sha256||""))return {};
+  try{
+    const rows=await restRequest({table:"document_templates",query:{active:"eq.false",status:"eq.PUBLISHED",
+      "payload->>source":"eq.SKANDI_CREATOR_V1","payload->receipt->>documentId":"eq."+doc.id,
+      "payload->receipt->>revisionId":"eq."+rev.id,select:"idx:payload->receipt->editionIndex",limit:2}});
+    const idx=rows?.[0]?.idx;
+    if(rows?.length!==1||idx?.checksum!==rev.checksum_sha256||!idx.pages)return {};
+    const pairs=Object.entries(idx.pages),starts=new Set(Object.values(idx.pages));
+    if(starts.size!==pairs.length||!starts.has(1)||pairs.length<2||!Number.isInteger(doc.page_count)||
+      pairs.some(([lang,p])=>!["en","sv","no","da","fi"].includes(lang)||!Number.isInteger(p)||p<1||p>doc.page_count))return {};
+    return {editionPages:idx.pages};
+  }catch(_){return {editionIndexUnavailable:true};}
+}
+
 async function documentAccess(documentId, admin = false, revisionId) {
-  const a = actor(await access(admin));
+  const session=await access(admin);
+  const a = actor(session);
   const { doc, rev } = await resolveRevision(a, documentId, admin, revisionId);
   const id = doc.id;
   const signed = await storageCreateSignedReadUrl({
@@ -852,6 +870,9 @@ async function documentAccess(documentId, admin = false, revisionId) {
     pages: doc.page_count,
     requiresAcknowledgement: doc.requires_acknowledgement,
     isCritical: doc.is_critical,
+    ...await creatorPages(doc,rev),
+    preferredLanguage:clean(session.profile?.preferredLanguage||session.profile?.preferred_language||
+      session.staff?.preferredLanguage||session.staff?.preferred_language||session.profile?.language||session.language,16),
     signedUrl: signed.signedUrl,
     expiresIn: 600
   };

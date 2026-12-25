@@ -297,7 +297,7 @@ export async function renderDocumentPdf(input){
   const margins={left:54,right:54,top:110,bottom:102};
   const doc=new PDFDocument({size:base.region==="US"?"LETTER":"A4",bufferPages:true,autoFirstPage:false,
     margins,info:{Title:printable(title),Author:printable(base.issuer||asset.label)}});
-  const chunks=[],pages=[];
+  const chunks=[],pages=[],editionPages={};
   const finished=new Promise((resolve,reject)=>{
     doc.on("data",chunk=>chunks.push(chunk));
     doc.on("end",()=>resolve(Buffer.concat(chunks)));
@@ -337,6 +337,7 @@ export async function renderDocumentPdf(input){
     const count=doc.bufferedPageRange().count;
     if(!count||count>200)throw new Error("DOCUMENT_PDF_TOO_LARGE");
     const start=pages.length;
+    editionPages[language]=start+1;
     while(pages.length<count)pages.push({head,geometry,first:pages.length===start});
     doc.switchToPage(count-1);
   }
@@ -352,6 +353,7 @@ export async function renderDocumentPdf(input){
   if (bytes.length>5*1024*1024 || !bytes.subarray(0,5).equals(Buffer.from("%PDF-")) ||
       !bytes.subarray(-24).toString().includes("%%EOF")) throw new Error("DOCUMENT_PDF_INVALID");
   return {base64:bytes.toString("base64"),sha256:sha(bytes),size:bytes.length,pages:count,
+    ...(parts.length>1?{editionPages}:{}),
     fileName:(safeId(number)||"document")+"-v"+(safeId(version)||"1")+".pdf"};
 }
 
