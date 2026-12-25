@@ -1531,6 +1531,13 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .ic-walkaround-image .ic-guide-end{width:25px;height:25px;background:#a2f3d8;color:#082f41;font-size:13px}
 #skandi-app-root .ic-walkaround-position .formgrid{margin-top:10px}
 
+#skandi-app-root .ic-air-health{border:1px solid var(--line,#d7e0e7);border-radius:12px;padding:12px 16px;margin-block:12px;overflow-wrap:anywhere}
+#skandi-app-root .ic-air-health summary{font-weight:650;cursor:pointer}
+#skandi-app-root .ic-air-health li{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;padding-block:7px;border-top:1px solid var(--line,#d7e0e7)}
+#skandi-app-root .ic-air-health ul{padding:0}
+#skandi-app-root .ic-air-health fieldset{border:1px solid var(--line,#d7e0e7);min-width:0;margin:12px 0;padding:12px}
+#skandi-app-root .ic-air-health p{font-size:13px;line-height:1.5}
+
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #10152d;
   --board-header: #1d2244;
@@ -4626,7 +4633,68 @@ function AirlineHubEditor({value,onChange,records}){
  return html`<div className="smartgroup full"><div className="paneltitle"><span>Airline hubs & bases</span><button type="button" className="btn small" onClick=${()=>onChange([...rows,{airport:"",city:"",role:""}])}>+ Add hub</button></div>${rows.map((row,i)=>html`<div className="smartobject"><div className="formgrid three"><${Field} label="Airport" type="select" options=${optionList(airports.map(a=>({value:a.code,label:a.code+" · "+a.name})),row.airport)} value=${row.airport||""} onChange=${code=>set(i,{...row,airport:code,city:airports.find(a=>a.code===code)?.name||row.city})}/><${Field} label="Airport / city label" value=${row.city||""} onChange=${v=>set(i,{...row,city:v})}/><${Field} label="Role" type="select" options=${optionList(["PRIMARY_HUB","SECONDARY_HUB","OPERATING_BASE","FOCUS_CITY","OTHER"],row.role)} value=${row.role||""} onChange=${v=>set(i,{...row,role:v})}/></div><button type="button" className="btn small danger" onClick=${()=>onChange(rows.filter((_,j)=>j!==i))}>Remove</button><${SmartObjectEditor} value=${row} exclude=${["airport","city","role"]} onChange=${next=>set(i,next)}/></div>`)}</div>`;
 }
 
-function AirlineDetailsEditor({record,update,records,aircraft=[],relations=[],openAircraft,inlineEvidence,reviewField,onAllianceChange}){
+// Advisory checks on the current draft. Publication authority remains in the inventory core.
+function airlineGuideFindings(record,records,localized,aircraft,today){
+  const d=record.details||{},issues=[];
+  const add=(group,message)=>issues.push({group,message});
+  const info=k=>parseStructuredInput(airlineFieldValue(record,{path:"details."+k}));
+  const filled=v=>typeof v==="string"?!!v.trim():Array.isArray(v)?v.some(filled):v&&typeof v==="object"?Object.values(v).some(filled):Number.isFinite(v);
+  const bags=info("baggageAllowance");
+  if(!filled(bags))add("before","No baggage guidance. Customers will be directed to My Trips.");
+  else{
+    const fares=Array.isArray(bags)?bags.flatMap(row=>Array.isArray(row?.fares)?row.fares:[]):[];
+    if(!fares.length)add("before","No comparable fare rows. Retain narrative guidance until confirmed.");
+    else{
+      if(fares.some(f=>!f?.name||!filled(f.baggage_allowance||f.baggageAllowance)&&!filled(f.structuredAllowance)))
+        add("before","A fare has no name or allowance. Check the cabin and fare links.");
+      if(!fares.some(f=>Object.values(f?.structuredAllowance||{}).some(r=>["PIECES","TOTAL_WEIGHT"].includes(r?.mode)&&
+        (r.lengthCm||r.linearCm||r.weightKg||r.maxPieceKg))))add("before","The bag checker needs numeric limits from a verified policy.");
+    }
+  }
+  if(!filled(info("checkIn")))add("before","Add check-in and bag drop guidance.");
+  if(!filled(info("boarding")))add("before","Boarding instructions are missing.");
+  const peers=records.filter(a=>a.entityType==="AIRLINE"&&a.id!==record.id&&a.name?.length>3&&
+    (a.id===d.publicDisplay?.partnerId||a.details?.publicDisplay?.partnerId===record.id));
+  for(const field of ["checkIn","boarding","baggageAllowance","foodDrinksJson","wifiOnboardJson","lostFoundJson","damagedBaggageJson","delaysCancellationsJson"]){
+    const value=JSON.stringify(info(field)||"").toLowerCase();
+    const other=peers.find(a=>value.includes(a.name.toLowerCase())&&!value.includes((record.name||record.code||"").toLowerCase()));
+    if(other)add(AIRLINE_GROUPS.find(g=>g.paths.includes(field))?.id||"profile",field+" names "+other.name+". Verify the operating airline.");
+  }
+  if(!filled(info("sourceUrlsJson")))add("support","Add an official source for passenger guidance.");
+  if(!d.lastReviewed||d.lastReviewed>today||!Number.isFinite(Date.parse(d.lastReviewed)))add("support","Confirm the last review date.");
+  if(d.reviewDue&&d.reviewDue<=today)add("support","Review is due. Confirm rules against the airline source.");
+  if(Array.isArray(d.departureRules)&&d.departureRules.some(row=>row?.until<today))add("before","An airport timing rule has expired.");
+  const missing=localized.filter(l=>!l.shortDescription?.trim()&&!l.fullDescription?.trim()).map(l=>l.language);
+  if(missing.length)add("content","Missing localized introductions in Content · "+missing.join(", "));
+  const configs=aircraft.filter(a=>a.airlineId===record.id&&a.active!==false);
+  if(!configs.length)add("fleet","No active aircraft configuration in this workspace.");
+  else if(configs.some(a=>!a.walkthroughAccuracyLabel))add("fleet","Review aircraft accuracy labels before promoting a tour.");
+  return issues;
+}
+function AirlineHealth({record,records,localized,aircraft,setGroup,update}){
+  const findings=airlineGuideFindings(record,records,localized,aircraft,new Date().toISOString().slice(0,10));
+  return html`<details className="ic-air-health"><summary>Airline content health · ${findings.length} review items</summary>
+    <p>Draft checks only. Confirm the operating airline, ticket conditions and publication dates before release.</p>
+    <ul>${findings.map(({group,message})=>html`<li key=${message}>${message}
+      ${group!=="content"?html`<button type="button" className="btn small" onClick=${()=>setGroup(group)}>${AIRLINE_GROUPS.find(g=>g.id===group)?.label}</button>`:null}</li>`)}</ul>
+    <div className="formgrid three">${[["lastReviewed","Last reviewed"],["reviewDue","Next review"]].map(([key,label])=>html`<${Field} key=${key} label=${label} type="date" value=${record.details?.[key]||""} onChange=${v=>update("details."+key,v)}/>`)}</div>
+  </details>`;
+}
+function DepartureRules({rules,update}){
+  const rows=Array.isArray(rules)?rules:[];
+  const save=values=>update("details.departureRules",values);
+  return html`<details className="ic-air-health"><summary>Published airport timings · ${rows.length} routes</summary>
+    <p>Use only verified timings that apply to every fare and service on this route for the entire date range. Leave exceptions, charter and airport-specific conditions in the written guide. Enter minutes before scheduled departure. Empty fields do not generate times.</p>
+    ${rows.map((row,i)=>html`<fieldset key=${i}><legend>Route ${i+1}</legend><div className="formgrid three">
+      ${[["origin","From (IATA)","text"],["destination","To (IATA)","text"],["sourceUrl","Public airline source","url"],["from","First departure","date"],["until","Last departure","date"],
+        ["online","Online check-in opens"],["arrival","Recommended arrival"],["drop","Bag drop closes"],["boarding","Boarding starts"],["gate","Gate closes"]].map(([key,label,type="number"])=>html`<${Field} key=${key} label=${label} type=${type}
+          min=${type==="number"?1:undefined} step=${1} value=${row[key]??""} onChange=${v=>save(rows.map((r,j)=>i===j?{...r,[key]:type==="text"?v.trim().toUpperCase():v}:r))}/>`)}
+      </div><button type="button" className="btn small danger" onClick=${()=>save(rows.filter((r,j)=>i!==j))}>Remove rule</button></fieldset>`)}
+    <button type="button" className="btn small" onClick=${()=>save([...rows,{}])}>Add route timings</button>
+  </details>`;
+}
+
+function AirlineDetailsEditor({record,update,records,localized=[],aircraft=[],relations=[],openAircraft,inlineEvidence,reviewField,onAllianceChange}){
   const reviewGroup=reviewField==="code"?"profile":AIRLINE_GROUPS.find(item=>item.paths.includes(reviewField?.split(".").at(-1)))?.id;
   const [group,setGroup]=useState(reviewGroup||"before");
   useEffect(()=>{if(reviewGroup)setGroup(reviewGroup)},[reviewGroup]);
@@ -4634,8 +4702,10 @@ function AirlineDetailsEditor({record,update,records,aircraft=[],relations=[],op
   const selected=AIRLINE_GROUPS.find(x=>x.id===group)||AIRLINE_GROUPS[0];
   const fields=schemaFields("AIRLINE","details").filter(f=>selected.paths.includes(f.path.split(".").pop()));
   return html`<div><div className="notice">Edit the passenger guide here. Use Related inventory to link the airline’s country, supplier, group, alliance and primary hub.</div>
+    <${AirlineHealth} record=${record} records=${records} localized=${localized} aircraft=${aircraft} setGroup=${setGroup} update=${update}/>
     <${AirlineDisplayEditor} record=${record} records=${records} update=${update}/>
     <div className="tabs">${AIRLINE_GROUPS.map(g=>html`<button type="button" className=${`tab ${group===g.id?"active":""}`} onClick=${()=>setGroup(g.id)}>${g.label}</button>`)}</div>
+    ${group==="before"?html`<${DepartureRules} rules=${record.details?.departureRules} update=${update}/>`:null}
     ${group==="fleet"?html`<div className="ic-walkaround-fleet notice"><span>Aircraft configurations come from Aircraft & Cabin Studio. The existing fleet-count and reference notes below remain separately verified; configurations are not physical aircraft counts.</span>
       ${record.id&&openAircraft?html`<button type="button" className="btn small primary" onClick=${()=>openAircraft(record.id)}>Open Aircraft & Cabin Studio</button>`:null}</div><div className="tablewrap"><table className="table"><thead><tr><th>Equipment</th><th>Configuration</th><th>Verified seats</th><th>Status</th></tr></thead><tbody>${aircraft.filter(a=>a.active!==false&&(a.airlineId===record.id||a.airlineCode===record.code)).map(a=>html`<tr key=${a.id}><td>${a.aircraftCode}</td><td>${a.aircraftName}</td><td>${a.totalSeats??"—"}</td><td>${statusPill(a.status)}</td></tr>`)}</tbody></table></div>`:null}
     <div className="formgrid three">${group==="profile"?html`<div ref=${reviewField==="code"?focus:undefined} tabIndex=${reviewField==="code"?-1:undefined}><${Field} label="IATA code" value=${record.code||""} onChange=${v=>update("code",v.toUpperCase())}/>${inlineEvidence?.("code")}</div>`:null}${fields.map(field=>{const value=airlineFieldValue(record,field);const withValue={...record,details:{...(record.details||{}),[field.path.split(".").pop()]:value}};const editor=field.path==="details.boarding"?html`<${AirlineBoardingEditor} value=${value} onChange=${v=>update(field.path,v)}/>`:field.path==="details.quickFactsJson"?html`<${AirlineQuickFactsEditor} value=${value} record=${record} onChange=${v=>update(field.path,v)}/>`:field.path==="details.baggageAllowance"?html`<${AirlineBaggageEditor} value=${value} tickets=${airlineFieldValue(record,{path:"details.ticketTypesJson"})} onChange=${v=>update(field.path,v)}/>`:field.path==="details.hubsJson"?html`<${AirlineHubEditor} value=${value} records=${records} onChange=${v=>update(field.path,v)}/>`:field.path==="details.alliance"?html`<${Field} label="Airline alliance" type="select" options=${airlineAllianceOptions(records,relations,value)} value=${relations.find(r=>r.relationType==="AIRLINE_ALLIANCE"&&r.active!==false)?.targetEntityId||((value&&value!=="None")?"__legacy":"")} onChange=${onAllianceChange} help="Select an active reference record. An existing unlinked name is preserved until you choose a replacement."}/>`:field.path==="details.country"&&relations.some(r=>r.relationType==="COUNTRY"&&r.active!==false&&r.targetEntityId)?html`<${Field} label="Country (linked)" value=${value||""} disabled=${true} help="Change the country in Related inventory."/>`:field.type==="repeat"?html`<${RepeatSchemaEditor} field=${field} record=${withValue} update=${update} records=${records}/>`:html`<${SchemaScalar} field=${field} value=${value} onChange=${v=>update(field.path,v)} records=${records}/>`;const evidence=inlineEvidence?.(field.path);return evidence||field.path===reviewField?html`<div key=${field.path} ref=${field.path===reviewField?focus:undefined} tabIndex=${field.path===reviewField?-1:undefined} className=${field.type==="repeat"||field.type==="textarea"||["details.boarding","details.baggageAllowance"].includes(field.path)?"full":""}>${editor}${evidence}</div>`:editor})}</div>
@@ -6311,7 +6381,7 @@ function RecordEditor({bundle,languages,records,aircraft=[],categoryCapabilities
       <${Toggle} label="ALTEA Visible" value=${rec.alteaVisible!==false} onChange=${v=>update("alteaVisible",v)}/>
     </div>`:null}
     ${tab==="details"?html`<div>${rec.entityType==="AIRPORT"?html`<div className="card panel"><div className="paneltitle">Flight information integration</div><div className="formgrid three"><${Field} label="Configured board source" value=${rec.airportFidsIntegration?.provider||"Save and reopen to resolve"} disabled=${true}/><${Field} label="Airport local time zone" value=${rec.airportFidsIntegration?.provider==="SWEDAVIA"?"Europe/Stockholm":rec.details?.timezone||"Not recorded"} disabled=${true}/><${Field} label="Live connection" value="Not tested in this editor" disabled=${true}/></div><small>Flight status and live airport services remain provider-owned. This is configuration, not a live health check.</small></div>`:null}${rec.source==="TIQETS"?html`<div className="card panel"><div className="paneltitle"><span>Tiqets supplier snapshot</span><span className="pill">Read-only</span></div><p className="sub">Refresh through Supplier & Distribution to update the supplier-owned facts. Editorial fields below remain SKANDI-owned.</p><div className="formgrid">${[["Product ID",rec.sourceReference],["Sale status",rec.payload?.tiqets?.normalized?.saleStatus],["Venue",rec.payload?.tiqets?.normalized?.venue?.name],["City",rec.payload?.tiqets?.normalized?.city],["Country",rec.payload?.tiqets?.normalized?.country],["Variant count",rec.payload?.tiqets?.normalized?.variants?.length],["Last checked",rec.payload?.tiqets?.fetchedAt]].filter(([,v])=>v!=null&&v!=="").map(([label,value])=>html`<div className="smartobject"><b>${label}</b><p>${value}</p></div>`)}</div></div>`:null}
-      <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} aircraft=${aircraft} reviewField=${fieldFocus} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} onAllianceChange=${id=>setDraft(old=>withAirlineAlliance(old,id,refs))} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:rec.entityType==="FLIGHT"?html`<${FlightDefinitionEditor} record=${rec} update=${update} records=${refs} aircraft=${aircraft} inlineEvidence=${inlineEvidence} reviewField=${fieldFocus}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" reviewField=${fieldFocus} reviewTerminal=${initialTerminal} record=${rec} update=${update} records=${refs}/>`}</div>
+      <div style=${{marginTop:"12px"}}>${rec.entityType==="AIRLINE"?html`<${AirlineDetailsEditor} localized=${localized} aircraft=${aircraft} reviewField=${fieldFocus} inlineEvidence=${inlineEvidence} record=${rec} update=${update} records=${refs} relations=${relations} onAllianceChange=${id=>setDraft(old=>withAirlineAlliance(old,id,refs))} openAircraft=${openAircraft?id=>{if(draft===initialDraft.current||confirm("Discard unsaved airline edits and open Aircraft & Cabin Studio?"))openAircraft(id)}:null}/>`:rec.entityType==="FLIGHT"?html`<${FlightDefinitionEditor} record=${rec} update=${update} records=${refs} aircraft=${aircraft} inlineEvidence=${inlineEvidence} reviewField=${fieldFocus}/>`:html`<${ExplicitSchemaEditor} inlineEvidence=${inlineEvidence} key=${tab} type=${rec.entityType} section="details" reviewField=${fieldFocus} reviewTerminal=${initialTerminal} record=${rec} update=${update} records=${refs}/>`}</div>
       ${rec.entityType==="AIRPORT"?html`<${TransferCoverageInspector} record=${rec} records=${refs} openRelated=${openRelated}/>`:null}
       ${rec.entityType==="SUPPLIER"?html`<${SupplierAgreementSummary} record=${rec}/>`:null}
       ${["PACKAGE","ANCILLARY"].includes(rec.entityType)?html`<${PackageLegacyConflicts} record=${rec} update=${update}/>`:null}
