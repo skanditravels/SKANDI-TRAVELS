@@ -1725,6 +1725,55 @@ function inventoryMediaPlacementDuplicates(active){
     item.role===other.role&&((item.assetId&&other.assetId===item.assetId)||item.url===other.url)
   ));
 }
+// The sequence references the record’s existing media. No separate asset library.
+function GuideWalkEditor({record,media,update}){
+  const scenes=Array.isArray(record.details?.travelWalk)?record.details.travelWalk:[];
+  const assets=media.filter(m=>m.active!==false&&m.mediaType==="IMAGE"&&["GALLERY","HERO","MAP","ROOM","PRIMARY"].includes(m.role)&&
+    (!m.visibility||m.visibility==="PUBLIC")&&m.customerVisible!==false&&m.customer_visible!==false&&/^https:\/\/[^/?#@\s]+\/[^\s#]*$/i.test(m.url)&&!/[?&](token|access_token|sig|signature|x-amz-signature|x-goog-signature)=/i.test(m.url));
+  const save=rows=>update("details.travelWalk",rows);
+  const patch=(i,edits)=>save(scenes.map((scene,j)=>i===j?{...scene,...edits}:scene));
+  const move=(i,j)=>{const rows=scenes.slice();[rows[i],rows[j]]=[rows[j],rows[i]];save(rows)};
+  const numeric=(label,value,write,max=100)=>html`<label>${label}<input type="number" inputMode="decimal" min="0" max=${max} step="any" value=${value??""}
+    onChange=${e=>write(e.target.value===""?null:Number(e.target.value))}/></label>`;
+  return html`<details className="smartgroup full ic-guide-walk">
+    <summary>Travel Info Walkaround · ${scenes.length} views</summary>
+    <p>Choose a public gallery, map, room, hero or primary image for each stop. Click the image to add a point, or use the position fields. Only enter verified measurements. Save and publish through the normal inventory review.</p>
+    ${scenes.map((scene,i)=>{
+      const image=assets.find(a=>a.url===scene.url),points=scene.points||[];
+      const pin=(j,changes)=>patch(i,{points:points.map((p,k)=>j===k?{...p,...changes}:p)});
+      const add=(x=50,y=50)=>{if(points.length<16)patch(i,{points:[...points,{title:"",description:"",x,y}]})};
+      return html`<section key=${i}>
+        <header><b>View ${i+1}</b>
+        <button type="button" className="btn" disabled=${i===0} onClick=${()=>move(i,i-1)}>Earlier</button>
+        <button type="button" className="btn" disabled=${i===scenes.length-1} onClick=${()=>move(i,i+1)}>Later</button>
+        <button type="button" className="btn" onClick=${()=>{if(confirm("Remove this view and its points from this draft?"))save(scenes.filter((_,j)=>i!==j))}}>Remove view</button></header>
+        <label>Image<select value=${scene.url} onChange=${e=>{
+          if(!points.length||confirm("Changing the image resets all points on this view. Continue?"))patch(i,{url:e.target.value,points:[]});
+          else e.target.value=scene.url;
+        }}><option value="">Choose image</option>${assets.map((m,n)=>html`<option key=${n} value=${m.url}>${n+1} · ${m.role} · ${m.altText||m.caption||m.url.split("/").pop()}</option>`)}</select></label>
+        <label>Public title<input maxLength="100" value=${scene.title} onChange=${e=>patch(i,{title:e.target.value})}/></label>
+        <label>Public caption<input maxLength="400" value=${scene.caption} onChange=${e=>patch(i,{caption:e.target.value})}/></label>
+        ${!image||!scene.title?.trim()?html`<p role="status">This view needs a linked image and title to appear.</p>`:null}
+        ${image?html`<button type="button" className="ic-guide-canvas" aria-label="Add point on image" onClick=${e=>{
+          const r=e.currentTarget.getBoundingClientRect();
+          const pct=v=>Math.max(0,Math.min(100,Math.round(v*1000)/10));
+          if(e.detail)add(pct((e.clientX-r.left)/r.width),pct((e.clientY-r.top)/r.height));else add();
+        }}><img src=${image.url} alt=${scene.title} loading="lazy" referrerPolicy="no-referrer"/>
+        ${points.map((p,j)=>html`<i key=${j} style=${{left:p.x+"%",top:p.y+"%"}}>${j+1}</i>`)}</button>`:null}
+        ${points.map((p,j)=>html`<fieldset key=${j}><legend>Point ${j+1}</legend>
+          <label>Label<input maxLength="100" value=${p.title} onChange=${e=>pin(j,{title:e.target.value})}/></label>
+          <label>Note<input maxLength="600" value=${p.description} onChange=${e=>pin(j,{description:e.target.value})}/></label>
+          ${numeric("X %",p.x,x=>pin(j,{x}))}${numeric("Y %",p.y,y=>pin(j,{y}))}
+          <label>Action<select value=${p.mode||"focus"} onChange=${e=>pin(j,{mode:e.target.value})}><option value="focus">Zoom in</option><option value="measure">Measure</option></select></label>
+          ${p.mode==="measure"?html`<span>${numeric("End X %",p.bx,bx=>pin(j,{bx}))}${numeric("End Y %",p.by,by=>pin(j,{by}))}${numeric("Verified cm",p.cm,cm=>pin(j,{cm}),1000)}</span>`:null}
+          <button className="btn" type="button" onClick=${()=>patch(i,{points:points.filter((_,k)=>j!==k)})}>Remove point</button>
+        </fieldset>`)}
+        <button type="button" className="btn" disabled=${!image||points.length>=16} onClick=${()=>add()}>Add point</button></section>`
+    })}
+    <button type="button" className="btn" disabled=${!assets.length||scenes.length>=20} onClick=${()=>save([...scenes,{title:"",caption:"",url:"",points:[]}])}>Add view</button>
+  </details>`
+}
+
 function MediaPlacementInspector({record,media}){
   const [crop,setCrop]=useState("desktop");
   const [usage,setUsage]=useState({rows:[],loading:false,error:"",truncated:false});
@@ -2578,7 +2627,7 @@ function RecordEditor({bundle,languages,records,aircraft=[],categoryCapabilities
   const detailKnown=[...knownSectionKeys(rec.entityType,"details"),...(rec.entityType==="SUPPLIER"?supplierFieldSet(rec,[]).map(field=>field.path.split(".")[1]):[]),...airportAliases,...airlineAliases,
     "countryId","stateId","regionId","destinationId","cityId","areaId","brandId","airlineGroupId","airlineAllianceId","terminalReference","publicDisplay",
     "parentPublicId","geographyInheritance","skandiTier","collectionType","collection","partnerTier","searchable","featured","homepageFeatured","searchPriority","searchKeywords",
-    "logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel",
+    "travelWalk","logoLockupUrl","logoSymbolUrl","logoUrl","logoIconUrl","heroImageUrl","imageUrl","mediaAssets","media_assets","duffel",
     ...(rec.entityType==="COUNTRY"?["countryName"]:[]),
     ...(rec.parentEntityId?["countryCode","countryName","destinationCode"]:[]),
     ...(rec.entityType==="GUIDED_TOUR"?["guideRequired","languagesRequired","guideBriefing","itinerary","pickups","pickupPoints"]:[]),
@@ -2706,7 +2755,9 @@ function RecordEditor({bundle,languages,records,aircraft=[],categoryCapabilities
       </div>
     </div>`:null}
     ${tab==="fids"&&rec.entityType==="AIRLINE"?html`<${AirlineFidsPreview} record=${rec} media=${media}/><button type="button" className="btn" onClick=${()=>setTab("media")}>All airline media</button><${RecordAssets} key="fids-assets" onlyFids=${true} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/>`:null}
-    ${tab==="media"?html`<div ...${point("media")}><${MediaPlacementInspector} record=${rec} media=${media}/><${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/></div>`:null}
+    ${tab==="media"?html`<div ...${point("media")}><${MediaPlacementInspector} record=${rec} media=${media}/>
+      ${["HOTEL","AIRPORT","ACTIVITY","GUIDED_TOUR","TRANSFER","PARTNER_TICKET"].includes(rec.entityType)?
+        html`<${GuideWalkEditor} record=${rec} media=${media} update=${update}/>`:null}<${RecordAssets} record=${rec} media=${media} setDraft=${setDraft} setBusy=${setBusy} setToast=${setToast}/></div>`:null}
     ${tab==="relations"?html`<${RelationPanel} draft=${draft} setDraft=${setDraft} records=${refs} openRelated=${openRelated?row=>{if(confirm("Open related record? Existing-record edits may be recovered in this staff session if the saved bundle is unchanged. New records are not retained."))openRelated({id:row.id,type:row.entityType})}:undefined}/>`:null}
     ${tab==="catalog"?html`<div className="formgrid three">
       <${Field} label="Website Placement" type="select" options=${[{value:"NONE",label:"None"},...(capabilities.partnerPlacement?[]:[{value:"SKANDI_COLLECTION",label:"SKANDI Collection"}]),...(["SUPPLIER","AIRLINE"].includes(rec.entityType)?[{value:"SKANDI_PARTNER",label:"SKANDI Partner"}]:[])]} value=${catalog.catalogType||"NONE"} onChange=${v=>setCatalog("catalogType",v)}/>

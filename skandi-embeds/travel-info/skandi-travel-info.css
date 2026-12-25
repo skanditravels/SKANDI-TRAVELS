@@ -4207,3 +4207,120 @@ body{background:#fff;color:var(--hybrid-text)}
 .ti-airline-guide .ti-flight-mode{margin-block:-4px}
 .ti-fit output{margin-left:38px}
 .ti-tour-progress{width:128px;max-width:38%;height:auto;flex:none}
+
+
+/* A single search entry, a compact travel directory and an opt-in itinerary. */
+#tiHome .ti-find{position:relative;isolation:isolate;background:linear-gradient(115deg,#062548 5%,#0d4166 64%,#0e6473)}
+#tiHome .ti-hero-media{position:absolute;inset:0;z-index:-2;background-position:75% center;background-size:cover}
+#tiHome .ti-find::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(93deg,#032449f2 5%,#073659d9 49%,#103b590f)}
+#tiHome .ti-find-inner{isolation:isolate}
+#tiHome .ti-find-search{border:0;border-radius:15px;box-shadow:0 10px 36px #03183329}
+#tiHome .ti-find-search .ti-btn{background:#8ae7e0;color:#032c4b;border-radius:12px;padding-inline:20px}
+#tiHome .ti-find-search input{cursor:text}
+#tiHome .ti-find-tools button{border-radius:12px;overflow-wrap:anywhere;color:white}
+#tiHome .ti-find-tools button svg{color:#92ede5}
+#tiHome .ti-my-trip-icon{border-radius:50%;background:#dcf6f3;color:#07596c}
+#tiHome .ti-trip-entry[aria-expanded=true] .ti-my-trip-copy>span,#tiHome .ti-trip-panel-heading h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#tiHome .ti-trip-panel-heading{display:none}
+#tiHome #tiFilterTabs button{align-items:center;display:flex;gap:7px;padding:12px 1px;flex-shrink:0}
+#tiHome #tiFilterTabs svg{width:18px;height:18px;stroke-width:1.6}
+#tiHome #tiJourneyStages button,#tiClearFilter,#tiWithin{border-radius:24px;min-height:44px}
+#tiHome #tiJourneyStages button[aria-pressed=true]{box-shadow:none;background:#07335b;color:#fff}
+#tiClearFilter,#tiWithin{background:#e6f4f8;color:#064260;padding:8px 16px;border:0;margin:6px;overflow-wrap:anywhere;font-weight:600}
+#tiHome .ti-guide-result-media{border-radius:9px}
+#tiHome .ti-guide-result{min-height:72px;grid-template-columns:48px minmax(0,1fr) 15px}
+#tiHome .ti-guide-result-media{width:48px;height:48px}
+#tiHome .ti-guide-results{grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr))}
+#tiHome .ti-guide-results.ti-operator-list{display:block}
+#tiHome .ti-guide-result:hover{color:#005277;background:#eff9fa}
+#tiHome .ti-my-trip{margin-top:4px}
+#tiHome .ti-directory-title{margin-bottom:13px}
+#tiHome .ti-trip-detail>header{background:transparent;padding:0}
+#tiHome :is(.ti-trip-detail,.ti-trip-panel,.ti-trip-select,.ti-trip-detail>*,.ti-plan-heading>*,.ti-plan-heading label){min-width:0;max-width:100%;overflow-wrap:anywhere}
+#tiHome .ti-trip-select select,#tiHome .ti-plan-heading select,#tiDay select{width:100%;min-width:0;max-width:100%;border:1px solid #bfd8df;border-radius:10px;background:#fff;color:#092e50;min-height:46px;padding-inline:9px;font-size:1rem}
+.ti-plan-heading{display:grid;grid-template-columns:1fr minmax(220px,35%);gap:20px;align-items:center;background:linear-gradient(125deg,#08264b,#064a68);border-radius:18px;padding:24px;color:#fff}
+.ti-plan-heading>div>strong{display:block;margin-top:6px;font-size:clamp(1.6rem,4vw,2.5rem);letter-spacing:-.045em;font-weight:600}
+.ti-plan-heading p,.ti-plan-heading small{margin:3px 0;color:#d9ecf9}
+.ti-plan-heading>div+div{display:grid;gap:12px}
+.ti-plan-heading label,#tiDay label{display:grid;font-size:.86rem;gap:6px}
+.ti-plan-heading [data-countdown]{font-variant-numeric:tabular-nums;color:#91eee0;font-size:.9rem}
+.ti-plan-heading [data-countdown]:empty{display:none}
+#tiHome .ti-plan-heading .ti-guide-facts,#tiDay .ti-guide-facts{display:flex;flex-wrap:wrap;gap:10px 22px;margin:14px 0}
+#tiHome .ti-plan-heading .ti-guide-facts>div,#tiDay .ti-guide-facts>div{display:grid;gap:3px;padding:0;border:0;background:none}
+#tiHome .ti-plan-heading .ti-guide-facts :is(dt,dd){color:white}
+#tiHome .ti-plan-heading button{display:flex;align-items:center;justify-content:space-between;min-height:46px;font-size:1rem;font-weight:600;background:#8ae7e0;color:#032c4b;padding:8px 16px;border-radius:12px;border:0}
+.ti-plan{padding-left:8px;color:#0d3255}
+.ti-plan details{position:relative;padding-left:23px;border-left:2px solid #c7dbe5}
+.ti-plan details:last-child{border-left-color:transparent}
+.ti-plan details::before{position:absolute;content:"";top:17px;left:-8px;width:10px;height:10px;border:2px solid #7897ae;border-radius:50%;background:white}
+.ti-plan details[data-current]::before{background:#087b80;border-color:#087b80;box-shadow:0 0 0 4px #d6f5ef}
+.ti-plan summary,.ti-service-fold summary,.ti-help-menu summary,#tiDay summary{min-height:48px;cursor:pointer;display:flex;gap:8px;align-items:center;font-weight:600;list-style:none}
+.ti-plan summary::-webkit-details-marker,.ti-service-fold summary::-webkit-details-marker,.ti-help-menu summary::-webkit-details-marker,#tiDay summary::-webkit-details-marker{display:none}
+:is(.ti-plan details,.ti-service-fold,.ti-help-menu,#tiDay details)>summary::after{content:"+";margin-left:auto;font-weight:400;font-size:1.3rem}
+:is(.ti-plan details,.ti-service-fold,.ti-help-menu,#tiDay details)[open]>summary::after{content:"−"}
+.ti-plan summary small{font-size:.76rem;background:#dff6f4;color:#025960;border-radius:12px;padding:4px 9px}
+.ti-plan details[open]>div{padding:6px 0 14px}
+.ti-plan h4{margin:0 0 8px}
+.ti-plan .ti-air-link,#tiDay .ti-air-link,.ti-board-links button,.ti-help-menu button,.ti-bag-airline .ti-air-link,.ti-search-empty .ti-air-link{border:none;min-height:44px;display:inline-flex;gap:8px;align-items:center;padding:6px 12px 6px 0;background:none;color:#075882;font-weight:600}
+.ti-service-fold,.ti-help-menu{border-top:1px solid #dce8ed;color:#102d4b}
+.ti-help-menu{margin:20px 0}
+.ti-place-tour [data-guide-camera]{padding-top:12px}
+.ti-place-tour figure img{display:block;max-width:100%}
+.ti-board-links{display:flex;justify-content:flex-end}
+#tiDetail [hidden],#tiHome [hidden],#tiWithin[hidden]{display:none!important}
+#tiDetail .ti-back-btn{max-width:100%;overflow-wrap:anywhere;text-align:left}
+#tiDay{position:fixed;inset:0;border:none;border-radius:0;margin:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;overscroll-behavior:contain;background:#f3f9fb;color:#05284f;overflow:auto}
+#tiDay::backdrop{background:#042446a8}
+#tiDay>div{max-width:680px;margin:auto;padding:max(env(safe-area-inset-top),24px) 20px max(env(safe-area-inset-bottom),60px);display:grid;gap:14px;overflow-wrap:anywhere}
+#tiDay header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#tiDay header strong{margin-right:auto}
+#tiDay header button{min-height:44px;border:0;border-radius:12px;padding:0 12px;background:#dceef2;color:#0c3958;font-weight:600}
+#tiDay h2{font-size:clamp(1.75rem,7vw,3.75rem);letter-spacing:-.055em;font-weight:600;margin:14px 0 0}
+#tiDay p,#tiDay .ti-guide-facts{margin:0}
+#tiDay [data-countdown]{font-variant-numeric:tabular-nums;font-size:1.1rem}
+#tiDayStatus{background:#062a4b;padding:22px;border-radius:18px;color:white}
+#tiDayStatus>strong{font-size:1.4rem;color:#9aece6}
+#tiDayStatus .ti-guide-facts dd{font-size:1.6rem;font-weight:600}
+#tiDayStatus :is(dt,dd),#tiDayStatus .ti-air-link{color:#fff}
+#tiDay.night{background:#021932;color:#f3fbff;color-scheme:dark}
+#tiDay.night :is(h2,p,small,dt,dd,.ti-air-link,.ti-trip-traveler,.ti-airport-booked-transfer){color:inherit;background:none}
+#tiDay.night select{background:#103353;color:white}
+@media(min-width:1021px){
+  #tiHome .ti-find-inner{padding-block:42px 26px}
+  #tiHome .ti-find-tools button{flex-direction:row;gap:9px;font-size:.92rem;justify-content:flex-start}
+  #tiHome .ti-find-tools button:not(:first-child){justify-content:center}
+  #tiHome .ti-guide-directory{padding-top:26px}
+  #tiDetail .ti-guide-tabs{position:sticky;top:86px;z-index:5;background:white}
+}
+@media(max-width:680px){
+  #tiHome .ti-find::after{background:linear-gradient(120deg,#02274bf0,#063458bb)}
+  #tiHome .ti-find-tools button{font-size:.72rem}
+  #tiHome .ti-find-search .ti-btn{padding-inline:10px}
+  #tiHome #tiFilterTabs{gap:16px}
+  #tiHome #tiFilterTabs button{flex-direction:column;align-items:center;justify-content:center}
+  #tiHome #tiFilterTabs svg{width:22px;height:22px}
+  #tiDetail .ti-guide-tabs{position:sticky;top:0;z-index:5;background:#fff}
+  .ti-plan-heading{grid-template-columns:minmax(0,1fr);padding:18px;gap:14px}
+  .ti-plan{font-size:.93rem}
+  .ti-plan summary small{font-size:.7rem}
+  #tiSearchLayer .ti-search-shell{width:100%;max-height:90dvh;margin:0;border-radius:20px 20px 0 0}
+  #tiSearchLayer[data-open=true]{align-items:end;padding:0}
+  #tiSearchLayer .ti-search-results{padding-bottom:env(safe-area-inset-bottom)}
+  #tiHome :is(input,select),#tiSearchLayer input,#tiDetail :is(input,select){font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference){
+  :is(.ti-plan details,.ti-service-fold,.ti-help-menu)[open]>div,.ti-airline-panel:not([hidden]),[data-airport-panel]:not([hidden]){animation:ti-reveal .19s ease-out}
+  @keyframes ti-reveal{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+
+#tiHome .ti-trip-entry{scroll-margin-top:92px}
+#tiSearchLayer .ti-search-shell{display:flex;flex-direction:column}
+#tiSearchLayer .ti-search-results{min-height:0;overflow:auto}
+#tiSearchLayer .ti-search-esc{font-size:.88rem;min-height:44px}
+#tiSearchLayer .ti-search-group-title{font-size:.76rem}
+#tiWithin{align-self:start;max-width:94%;text-align:left}
+#tiDetail :is(.ti-airline-panel,.ti-guide-stack){min-width:0}
+@media(max-width:680px){
+  #tiSearchLayer .ti-search-shell{inset:auto 0 0;transform:none;height:88dvh;max-width:none}
+  #tiHome .ti-trip-entry{scroll-margin-top:24px}
+}

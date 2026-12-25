@@ -834,3 +834,12 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .ic-air-health ul{padding:0}
 .ic-air-health fieldset{border:1px solid var(--line,#d7e0e7);min-width:0;margin:12px 0;padding:12px}
 .ic-air-health p{font-size:13px;line-height:1.5}
+
+.ic-guide-walk section{padding:14px;background:#f5f9fc;margin:10px 0;min-width:0}
+.ic-guide-walk header,.ic-guide-walk fieldset,.ic-guide-walk fieldset span{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ic-guide-walk label{display:grid;gap:4px;margin:8px 0;max-width:100%;min-width:0}
+.ic-guide-walk :is(input,select){min-width:0;max-width:100%}
+.ic-guide-walk fieldset{border:1px solid #c6d8e6;margin:10px 0;min-width:0}
+.ic-guide-canvas{position:relative;display:block;border:none;background:none;padding:0;max-width:760px;width:100%;cursor:crosshair}
+.ic-guide-canvas img{width:100%;display:block}
+.ic-guide-canvas i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:6px 9px;background:#043061;color:white;border:2px solid #fff;font-style:normal;pointer-events:none}

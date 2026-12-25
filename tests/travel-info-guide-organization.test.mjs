@@ -542,3 +542,151 @@ test('FIDS airport selector switches the selected airport without requiring a da
  assert.equal(request.payload.date,undefined);
  assert.deepEqual(errors,[]);
 });
+
+const journeyAirport={id:'arn',iataCode:'ARN',name:'Arlanda',timezone:'Europe/Stockholm'};
+function findJourneyTask({w,get},query){
+  get('#tiHeroSearch').click();
+  const field=get('#tiSearchInput');
+  field.value=query;
+  field.dispatchEvent(new w.Event('input',{bubbles:true}));
+  const choice=get('[data-search-index]');
+  assert.ok(choice,query);
+  choice.click();
+}
+
+test('one Travel Info search separates station tasks, guide typos and flight numbers',t=>{
+  const ui=setup(t,{airportFlightLookup:true,airports:[journeyAirport],hotels:[{id:'h',title:'Seaview'}]});
+  const {get,w,errors,messages}=ui;
+  assert.equal(w.document.querySelectorAll('#tiHome input[type=search]').length,1);
+  findJourneyTask(ui,'Seavieww');
+  assert.equal(get('#tiDetailMount h1').textContent,'Seaview');
+  get('#tiBack').click();
+  findJourneyTask(ui,'ARN departures');
+  assert.equal(get('#tiAirportPanel-flight-info').hidden,false);
+  assert.equal(messages.findLast(m=>m.type==='TRAVEL_INFO_AIRPORT_FLIGHTS_REQUEST').payload.boardType,'departures');
+  get('#tiBack').click();
+  findJourneyTask(ui,'AS 123');
+  assert.ok(get('#tiLookupPicker'));
+  assert.equal(messages.filter(m=>m.type==='TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST').length,0);
+  get('#tiLookupStation').value='0';
+  get('#tiLookupWhen').value='2035-04-01';
+  get('#tiLookupPicker').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  const lookup=messages.findLast(m=>m.type==='TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST').payload;
+  assert.equal(lookup.iata,'ARN');
+  assert.equal(lookup.date,'2035-04-01');
+  assert.equal('bookingId' in lookup,false);
+  assert.deepEqual(errors,[]);
+});
+
+function journeyFixture(t){
+  const ui=setup(t,{airportFlightLookup:true,airports:[journeyAirport,{id:'jfk',iataCode:'JFK',name:'JFK',timezone:'America/New_York'}]});
+  const {get,w,receive,messages}=ui;
+  Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false};
+  const reply=data=>receive('TRAVEL_INFO_TRIP_RESULT',{ok:true,requestId:messages.findLast(m=>m.type==='TRAVEL_INFO_TRIP_REQUEST').payload.requestId,...data});
+  const trip={id:'fixture-trip',title:'Example holiday'};
+  get('#tiTripToggle').click();
+  reply({trips:[trip]});
+  get('#tiTripSelect').value=trip.id;
+  get('#tiTripSelect').dispatchEvent(new w.Event('change'));
+  const segment={marketingCarrier:'AS',operatingCarrier:'AS',origin:'ARN',destination:'JFK',originZone:'Europe/Stockholm',destinationZone:'America/New_York',flightNumber:'123',departingAt:'2035-04-01T09:00',arrivingAt:'2035-04-01T15:20'};
+  reply({trip,air:{status:'confirmed',segments:[segment,{...segment,origin:'JFK',destination:'ARN',originZone:segment.destinationZone,destinationZone:segment.originZone,flightNumber:'124',departingAt:'2035-04-08T18:20',arrivingAt:'2035-04-09T09:00'}]},
+    stay:{status:'confirmed',name:'Seaview'},components:[
+      {type:'TRANSFER',title:'Booked shuttle',arrivalAirportIata:'JFK',meetingPoint:'Blue sign',serviceDate:'2035-04-01'},
+      {type:'TRANSFER',title:'Other day',arrivalAirportIata:'JFK',meetingPoint:'Red sign',serviceDate:'2035-04-02'},
+      {type:'GUIDED_TOUR',title:'City walk'}
+    ]});
+  return ui;
+}
+test('journey separates booked activities, matching transfers, return flights and private data',t=>{
+  const ui=journeyFixture(t);
+  const {get,w,errors,receive}=ui;
+  assert.match(get('[data-step=arrival]').textContent,/Blue sign/);
+  assert.doesNotMatch(get('[data-step=arrival]').textContent,/Red sign/);
+  assert.match(get('[data-plan-service=activities]').textContent,/City walk/);
+  assert.doesNotMatch(get('[data-plan-service=transfer]').textContent,/City walk/);
+  findJourneyTask(ui,'hotel');
+  assert.ok(get('[data-plan-service=hotel]').open);
+  get('#tiPlanFlight').value='1';
+  get('#tiPlanFlight').dispatchEvent(new w.Event('change'));
+  assert.match(get('.ti-plan-heading').textContent,/Return flight/);
+  assert.doesNotMatch(get('[data-step=arrival]').textContent,/Blue sign/);
+  receive('SKANDI_MASTER_CONFIG',{customerSession:{loggedIn:false}});
+  assert.doesNotMatch(w.document.body.textContent,/Example holiday|Seaview|Blue sign|City walk/);
+  assert.deepEqual(errors,[]);
+});
+
+test('Travel Day rejects stale, mismatched and late provider data and closes on sign-out',t=>{
+  const {w,get,messages,receive,errors}=journeyFixture(t);
+  const request=()=>messages.findLast(m=>m.type==='TRAVEL_INFO_AIRPORT_LOOKUP_REQUEST').payload;
+  const open=()=>{get('[data-plan-action=day]').click();return request()};
+  const flight={flightIata:'AS123',status:'scheduled',fidsRemarks:{en:'Go to gate'},departure:{iata:'ARN',gate:'F4',terminal:'5'},arrival:{iata:'JFK'}};
+  const respond=(req,age=0,row=flight)=>receive('TRAVEL_INFO_AIRPORT_LOOKUP_RESULT',{...req,status:'ready',items:[row],meta:{provider:'swedavia',date:req.date,providerUpdatedAt:new Date(Date.now()-age).toISOString()}});
+  respond(open(),310000);
+  assert.doesNotMatch(get('#tiDayStatus').textContent,/F4/);
+  get('#tiDayClose').click();
+  respond(open(),0,{...flight,arrival:{iata:'LHR'}});
+  assert.doesNotMatch(get('#tiDayStatus').textContent,/F4/);
+  get('#tiDayClose').click();
+  const req=open();
+  respond(req);
+  assert.match(get('#tiDayStatus').textContent,/Go to gate.*F4/s);
+  get('#tiNight').click();
+  assert.ok(get('#tiDay').classList.contains('night'));
+  get('#tiDaySide').value='arrivals';
+  get('#tiDaySide').dispatchEvent(new w.Event('change'));
+  const next=request();
+  assert.equal(next.iata,'JFK');
+  respond(req);
+  assert.doesNotMatch(get('#tiDayStatus').textContent,/F4/);
+  receive('SKANDI_MASTER_CONFIG',{customerSession:{loggedIn:false}});
+  respond(next);
+  assert.equal(get('#tiDay'),null);
+  assert.equal(get('#tiTripContent').childElementCount,0);
+  assert.deepEqual(errors,[]);
+});
+
+test('guide walkthroughs only project matching public images and bounded, explicit fields',async()=>{
+  const {createContext,runInContext}=await import('node:vm');
+  const source=await fs.readFile(new URL('../src/backend/SKANDI_CORE/publicContentInventoryProjection.js',import.meta.url),'utf8');
+  const ctx=createContext({inventoryMediaUrl:m=>m.url});
+  runInContext(source.replace(/^import .*;$/gm,'').replace(/^export /gm,''),ctx);
+  const url='https://example.test/hotel.jpg';
+  const asset={role:'ROOM',url,mediaType:'IMAGE'};
+  const point={title:'Door',x:12,y:13,mode:'measure',bx:68,by:13,cm:85,private:'omit'};
+  const scene={title:'Room',caption:'Entrance',url,private:'omit',points:[point,{...point,x:-4},{...point,cm:0},{...point,by:101},{title:'Desk',x:23,y:23,description:{notes:'omit'}}]};
+  const project=(media,view=scene)=>ctx.publicGuideWalk({travelWalk:[view]},media);
+  for(const invalid of [{url:url+'2'},{visibility:'PRIVATE'},{active:false},{role:'LOGO'},{customerVisible:false},{mediaType:'VIDEO'}])assert.equal(project([{...asset,...invalid}]).length,0);
+  const signed=url+'?token=omit';
+  assert.equal(project([{...asset,url:signed}],{...scene,url:signed}).length,0);
+  assert.equal(project([asset],{...scene,active:false}).length,0);
+  assert.equal(project([]).length,0);
+  const [view]=project([asset]);
+  assert.equal(view.image,url);
+  assert.equal(view.points.length,2);
+  assert.equal(view.points[0].walkaround_settings.value,85);
+  assert.equal(view.points[1].action,'FOCUS');
+  assert.doesNotMatch(JSON.stringify(view),/omit/);
+});
+
+test('the header respects the presentation slot and Alexandra receives no raw query',t=>{
+  const {get,w,receive,messages,errors}=setup(t,{});
+  const hero=get('.ti-hero-media');
+  const deliver=(pageKey,ownership)=>receive('SKANDI_PRESENTATION_DATA',{pageKey,mediaSlots:[{slotId:'travel-info-hero',ownership,assetUrl:'https://example.test/holiday.jpg'}]});
+  deliver('home','EDITORIAL');
+  assert.equal(hero.style.backgroundImage,'');
+  deliver('travelInfo','INVENTORY');
+  assert.equal(hero.style.backgroundImage,'');
+  deliver('travelInfo','EDITORIAL');
+  assert.match(hero.style.backgroundImage,/holiday\.jpg/);
+  receive('SKANDI_PRESENTATION_DATA',{pageKey:'travelInfo',mediaSlots:[]});
+  assert.equal(hero.style.backgroundImage,'');
+  get('#tiHeroSearch').click();
+  get('#tiSearchInput').value='example-unmatched-term';
+  get('#tiSearchInput').dispatchEvent(new w.Event('input'));
+  get('.ti-search-empty button').click();
+  assert.ok(messages.some(m=>m.type==='TRAVEL_INFO_OPEN_ALEXANDRA'));
+  assert.doesNotMatch(JSON.stringify(messages),/example-unmatched-term/);
+  assert.deepEqual(errors,[]);
+});

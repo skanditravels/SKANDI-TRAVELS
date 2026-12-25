@@ -1,0 +1,5 @@
+# INFO / LOG · 2026-12-25 · Travel Info Walkaround for place and service guides
+
+In Media, use Travel Info Walkaround for an airport, hotel, transfer, activity, guided tour or partner ticket. Add a titled view from the same record’s public HTTPS images. Order the views, click the photo or use Add point, then enter the public label and optional note. Position values are percentages of the whole image. For a measurement, supply a distinct endpoint and a verified length in centimeters. Changing the image asks before resetting points. Save and review the draft through the existing inventory process. The aircraft studio is unchanged.
+
+The existing details JSON stores travelWalk. Travel Info receives at most 20 views with 16 points each. The public projection matches the record’s active image URLs and skips missing images, invalid coordinates and incomplete measurements. It passes only display fields. Replacing an asset requires relinking its view. Titles, captions and point notes are shared inventory copy. Check them in each supported market. No upload, automatic publication, migration or change to inventory permissions is part of this revision.

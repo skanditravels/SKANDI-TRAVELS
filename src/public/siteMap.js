@@ -105,7 +105,9 @@ export const EDITORIAL_PAGE_CATALOG = Object.freeze([
   page("destinations", "Destinations", SITE_MAP.destinations, "INVENTORY"),
   page("country", "Explore", APP_ROUTES.country, "INVENTORY"),
   page("hotelList", "Hotel List", APP_ROUTES.hotelList, "INVENTORY"),
-  page("travelInfo", "Travel Info", SITE_MAP.travelInfo, "INVENTORY"),
+  page("travelInfo", "Travel Info", SITE_MAP.travelInfo, "INVENTORY", [
+    section("travel-info-intro", "Travel Info introduction", [], [Object.freeze({id:"travel-info-hero",label:"Travel Info header photo"})])
+  ], { presentationRuntime:true }),
   page("passportVisa", "Passport & Visa", APP_ROUTES.passportVisa, "PUBLIC_PRESENTATION", [
     section("passport-hero","Hero",[field("passport-hero-kicker","Kicker"),field("passport-hero-title","Headline"),field("passport-hero-copy","Hero copy","LONG_TEXT")])
   ]),
