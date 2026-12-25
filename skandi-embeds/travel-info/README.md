@@ -141,3 +141,11 @@ Airport services consume the existing public Inventory Control projection, now i
 ## FIDS live runtime recovery — INFO / LOG (2026-12-11)
 
 Both airport Flight Info and standalone Flight Status reuse the repaired canonical flightStatus and swedaviaAirports cores. Valid provider flights survive optional airline/city lookup failures and partial schedule/overnight responses. No changes to airport guide ownership, existing public bindings, receiver, database data or permissions. Verify ARN arrivals/departures and a non-Swedavia airport such as JFK in Wix Preview after synchronizing backend modules; existing provider credentials and entitlements must be checked in Wix if the feed remains unavailable.
+
+### INFO / LOG · 2026-12-25 · Guided Walkaround
+
+The existing part-03 React camera follows the starting scene and its explicit forward chain for the route strip. It stops on cycles and unavailable scenes. Side views use saved point links. Movement uses a temporary outgoing still until the destination loads, with walk, turn, dissolve, return, day/night, open, close and comparison presets. Motion follows the device preference at startup and can be disabled. The scene selector, previous view, keyboard, zoom, panorama and point list remain available. There is no inferred seat map.
+
+Measurements use published dimensions. Two image-relative endpoints drive arrows and offset witness lines on flat images. The overlay follows fitted image geometry, pan and zoom. The value remains text-accessible and can be compared with the same dimension on another view of this aircraft. A panorama uses text only. Close the detail to restore the saved camera. Service notes display inline. The optional trip button uses the existing TRAVEL_INFO_OPEN_MY_TRIPS route. No price, eligibility or purchase is inferred.
+
+Public projection validates optional settings on active aircraft points, omits verification metadata and supports the previous schema during rollout. See the Inventory Control log for the database prerequisite. Validate the live page bridge, mobile layout, cross-view comparison, My Trips navigation and reduced motion before release. No Wix publication is implied.

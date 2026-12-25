@@ -1,3 +1,4 @@
+import { walkaroundSettings } from "backend/SKANDI_CORE/walkaroundSettings";
 import { TIQETS_CONFIG, getTiqetsProduct, getTiqetsProductDetails, searchTiqetsProducts, listTiqetsReference, inspectTiqetsAvailability, getTiqetsOpeningTimes, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
 // /src/backend/SKANDI_CORE/inventory.js
 // SKANDI Inventory Control — canonical business logic.
@@ -3384,6 +3385,13 @@ function aircraftChildBody(kind,item={}){
     active:bool(item.active,true),sort_order:nullableNumber(item.sort_order??item.sortOrder,{integer:true,min:0})??100
   };
   const body=pick(aliases,spec.allowed);
+  if((kind==="hotspot"||kind==="sceneHotspot")&&item.walkaround_settings!==undefined){
+    body.walkaround_settings=walkaroundSettings(item.walkaround_settings,body.action);
+    if(body.walkaround_settings){
+      if(!body.label)throw new Error("Enter a point label.");
+      if(["service","trip"].includes(body.walkaround_settings.mode)&&!body.description)throw new Error("Enter a passenger note.");
+    }
+  }
   if(kind==="cabin"&&(!body.cabin_code||!body.cabin_name))throw new Error("AIRCRAFT_CABIN_REQUIRED_FIELDS_MISSING");
   if((kind==="view"||kind==="scene")&&!body.image_url)throw new Error("AIRCRAFT_IMAGE_REQUIRED");
   return body;
@@ -3482,6 +3490,11 @@ export async function saveAircraftChildCore(input={}){
   if(id&&!current.id)throw new Error("Aircraft detail record was not found.");
   const assetFields=await resolveAircraftChildAssetFields(kind,item,current);
   const body=aircraftChildBody(kind,{...item,...assetFields});
+  if(kind==="hotspot"||kind==="sceneHotspot"){
+    if(current.walkaround_settings && item.walkaround_settings===undefined)
+      throw new Error("Reload Aircraft Studio before editing this enhanced point.");
+    if(!body.walkaround_settings&&!current.walkaround_settings)delete body.walkaround_settings;
+  }
   await validateAircraftChildLinks(kind,body,current);
   await validateWalkaroundChange(kind,current,body);
   if(kind==="cabin"){

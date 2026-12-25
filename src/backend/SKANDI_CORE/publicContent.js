@@ -1,3 +1,4 @@
+import { publicWalkaroundPoint } from "backend/SKANDI_CORE/walkaroundSettings";
 // /src/backend/SKANDI_CORE/publicContent.js
 // SKANDI Public Content v12 — canonical public-experience and editorial read core.
 //
@@ -394,6 +395,18 @@ function publicAircraft(row = {}) {
   };
 }
 
+async function selectWalkaroundPoints(table, query) {
+  try {
+    const rows = await select(table, { ...query, select: query.select + ",walkaround_settings" });
+    return rows.map(publicWalkaroundPoint);
+  } catch (error) {
+    // Older installations may still have the original point tables. Do not mask permission or transport failures.
+    const code = error?.supabase?.code || error?.details?.code || error?.code;
+    if (!["42703","PGRST204"].includes(code) || !/walkaround_settings/i.test(error?.message || "")) throw error;
+    return select(table, query);
+  }
+}
+
 export async function getPublicTravelInfoAircraftCore(input = {}) {
   const airlineCode = upper(input.airlineCode, 8);
   const airlineId = clean(input.airlineId, 160);
@@ -413,8 +426,8 @@ export async function getPublicTravelInfoAircraftCore(input = {}) {
   const viewIds = views.map(row => row.id).filter(Boolean);
   const sceneIds = scenes.map(row => row.id).filter(Boolean);
   const [hotspots, sceneHotspots] = await Promise.all([
-    viewIds.length ? select("travel_info_aircraft_hotspots", { select: "id,view_id,hotspot_code,label,title,description,x,y,action,focus_x,focus_y,focus_zoom,target_cabin_code,thumbnail_url,active,sort_order", view_id: `in.(${viewIds.join(",")})`, active: ACTIVE, order: "sort_order.asc", limit: "5000" }) : [],
-    sceneIds.length ? select("travel_info_aircraft_scene_hotspots", { select: "id,scene_id,hotspot_code,label,title,description,hotspot_type,x,y,action,target_cabin_code,active,sort_order", scene_id: `in.(${sceneIds.join(",")})`, active: ACTIVE, order: "sort_order.asc", limit: "5000" }) : []
+    viewIds.length ? selectWalkaroundPoints("travel_info_aircraft_hotspots", { select: "id,view_id,hotspot_code,label,title,description,x,y,action,focus_x,focus_y,focus_zoom,target_cabin_code,thumbnail_url,active,sort_order", view_id: `in.(${viewIds.join(",")})`, active: ACTIVE, order: "sort_order.asc", limit: "5000" }) : [],
+    sceneIds.length ? selectWalkaroundPoints("travel_info_aircraft_scene_hotspots", { select: "id,scene_id,hotspot_code,label,title,description,hotspot_type,x,y,action,target_cabin_code,active,sort_order", scene_id: `in.(${sceneIds.join(",")})`, active: ACTIVE, order: "sort_order.asc", limit: "5000" }) : []
   ]);
   const byAircraft=new Map();
   for(const cabin of cabins){

@@ -4077,3 +4077,34 @@ body{background:#fff;color:var(--hybrid-text)}
 .ti-themed-logo{display:flex;align-items:center;justify-content:center;min-width:0;max-width:100%;overflow:hidden}
 .ti-guide-result-media .ti-themed-logo,.ti-search-icon .ti-themed-logo,.ti-bag-logo .ti-themed-logo,.ti-terminal-airline-logo .ti-themed-logo{width:100%;height:100%}
 @media(prefers-color-scheme:dark){.ti-themed-logo[data-dark-variant="true"]{background:#1d2244;border-radius:3px}.ti-guide-result-media.is-logo:has(.ti-themed-logo[data-dark-variant="true"]),.ti-search-icon.ti-search-logo:has(.ti-themed-logo[data-dark-variant="true"]),.ti-terminal-airline-logo:has(.ti-themed-logo[data-dark-variant="true"]){background:#1d2244}}
+
+/* Authored tour path and image-relative dimension layer */
+.ti-tour-strip,.ti-tour-guide,.ti-measure-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ti-tour-strip{padding:9px 16px;background:#edf6fa;justify-content:flex-end}
+.ti-tour-guide{flex:1;min-width:0;overflow-wrap:anywhere}
+.ti-tour-strip button,.ti-measure-options button,.ti-walkaround-detail .ti-trip-link{display:flex;gap:7px;align-items:center;justify-content:center;color:#114361;background:white;border:1px solid #c2d7df;min-height:44px;padding:7px 11px;border-radius:10px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;max-width:100%}
+.ti-tour-guide span{display:grid;place-items:center;border-radius:50%;min-width:22px;height:22px;background:#d4f4f3;color:#123a43}
+.ti-tour-guide button[aria-current],.ti-walkaround-detail .ti-trip-link{background:#0a416e;color:white}
+.ti-tour-strip button:hover,.ti-measure-options button:hover,.ti-walkaround-detail .ti-trip-link:hover{outline:2px solid #2889a8}
+.ti-tour-strip .ti-motion-toggle{background:transparent;font-weight:550}
+.ti-walkaround-pin[data-kind="measure"]{background:#aeffdf;color:#053453}
+.ti-walkaround-camera[data-motion="false"] .ti-walkaround-photo{animation:none}
+.ti-approach,.ti-dimension{position:absolute;inset:0;pointer-events:none;background:#081728;overflow:hidden;z-index:4}
+.ti-approach img{position:absolute;display:block;max-width:none;max-height:none}
+.ti-dimension{background:#001b3438;z-index:1;color:#b3ffea}
+.ti-dimension svg{position:absolute;max-width:none;overflow:visible;stroke:currentColor;stroke-width:2;filter:drop-shadow(0 1px 2px #001b34)}
+.ti-dimension .guide{stroke:white;stroke-dasharray:5 4;stroke-width:1.8}
+.ti-dimension-ray{animation:ti-guide-grow ease-out both;transform-origin:0 0}
+.ti-angle-arc{animation:ti-guide-arc ease-out both;stroke-dasharray:1;stroke-width:3}
+@keyframes ti-guide-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ti-guide-arc{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.ti-dimension strong{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:white;background:#052944f2;padding:8px 12px;border:1px solid #bbffed;border-radius:10px;font-size:clamp(13px,1.4vw,17px);line-height:1.15}
+.ti-measure-options{margin-top:10px}
+.ti-walkaround-camera>.ti-walkaround-detail{min-width:0;padding:13px}
+@media(max-width:620px){
+  .ti-tour-strip{padding:7px;gap:4px}
+  .ti-tour-guide{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;padding:3px}
+  .ti-tour-guide button{flex:none;max-width:72%;font-size:12px}
+  .ti-measure-options button{justify-content:flex-start;text-align:left}
+}
+.ti-walkaround-camera>.ti-walkaround-tools{position:static;justify-content:flex-end;background:#081728;padding:5px 10px;gap:8px}

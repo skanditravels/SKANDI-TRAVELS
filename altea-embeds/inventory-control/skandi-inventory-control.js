@@ -3330,55 +3330,127 @@ function walkaroundPointType(item){
   const action=text(item.action).toUpperCase();
   if(action.startsWith("MOVE:"))return "move";
   if(["SEAT_ROW","ZOOM","FOCUS"].includes(action)||item.hotspot_type==="SEAT_ROW")return "seat";
-  return "note";
+  const mode=item.walkaround_settings?.mode;
+  return ["measure","service","trip"].includes(mode)?mode:"note";
 }
-const WALKAROUND_POINT_TYPES=[{value:"move",label:"Move to another scene"},{value:"note",label:"Show a note"},{value:"seat",label:"Inspect a seat row"}];
+const WALKAROUND_POINT_TYPES=[
+  ["move","Move to another scene"],["note","Show a note"],["seat","Inspect a seat row"],
+  ["measure","Show a measurement"],["service","Onboard service"],["trip","Seat or upgrade options in My Trips"]
+];
+const WALKAROUND_MOVEMENTS=[
+  ["walk","Walk forward"],["turnLeft","Turn left"],["turnRight","Turn right"],["return","Return to aisle"],
+  ["dayNight","Change day / night"],["open","Open compartment"],["close","Close compartment"],["compare","Compare views"],["fade","Dissolve"]
+];
+const WALKAROUND_DIMENSIONS=[
+  ["screen","Screen diagonal"],["pitch","Seat pitch"],["width","Seat width"],["bed","Bed length"],
+  ["legrest","Legrest extension"],["recline","Recline angle"],["length","Other length"]
+];
+function newWalkaroundSettings(type,item){
+  const camera={zoom:1,duration:850,focusX:50,focusY:50};
+  const base={version:1,mode:type};
+  if(type==="move")return {...base,...camera,transition:"walk"};
+  if(type==="seat")return {...base,...camera,mode:"inspect",focusX:item.focus_x??item.x??50,focusY:item.focus_y??item.y??50,zoom:item.focus_zoom??2,duration:360};
+  if(type==="measure")return {...base,dimension:"screen",unit:"in",ax:null,ay:null,bx:null,by:null,value:null,source:"",verifiedOn:"",offset:0,zoom:1.5,duration:660};
+  if(type==="service"||type==="trip")return base;
+  return null;
+}
+function walkaroundIssue(item){
+  const s=item.walkaround_settings;
+  if(!s)return "";
+  const valid=(k,min,max)=>Number.isFinite(s[k])&&s[k]>=min&&s[k]<=max;
+  if(["move","measure","inspect"].includes(s.mode)){
+    if(!valid("zoom",1,3)||!valid("duration",0,1800))return "Use zoom 1–3 and duration 0–1800 ms.";
+    if(s.mode!=="measure"&&(!valid("focusX",0,100)||!valid("focusY",0,100)))return "Use focus coordinates between 0 and 100.";
+  }
+  if(s.mode==="measure"){
+    if(!["ax","ay","bx","by"].every(k=>valid(k,0,100))||Math.hypot(s.ax-s.bx,s.ay-s.by)<1)return "Place both ends of the measurement on different points.";
+    if(!valid("value",.01,s.unit==="deg"?180:1000)||!s.source||!s.verifiedOn)return "Enter the published value, public source and verification date.";
+    if(s.unit!=="deg"&&!valid("offset",-35,35))return "Guide offset must be between −35 and 35%.";
+  }
+  if(["service","trip"].includes(s.mode)&&!text(item.description).trim())return "Enter a passenger note.";
+  return "";
+}
 
 function WalkaroundPointEditor({item,stop,stops,cabins,update}){
-  const type=walkaroundPointType(item);
+  const type=walkaroundPointType(item),settings=item.walkaround_settings;
+  const [placing,setPlacing]=useState("pin");
   const destination=type==="move"?text(item.action).slice(5).toUpperCase():"";
   const candidates=stops.filter(s=>s.ref!==stop.ref&&s.record.active!==false&&(s.record.image_url||s.record.mobile_image_url));
-  const caption=type==="seat"?"Point label or row number":type==="move"?"Editor label (optional)":"Point label";
   const image=stop.record.image_url||stop.record.mobile_image_url;
-  const x=item.x??50,y=item.y??50;
+  const measure=type==="measure", angle=measure&&settings.dimension==="recline";
+  const edit=patch=>update({walkaround_settings:{...settings,...patch}});
+  const pos=measure&&placing!=="pin"?placing:"pin";
+  const x=pos==="pin"?item.x:settings[pos+"x"],y=pos==="pin"?item.y:settings[pos+"y"];
+  function setPosition(a,b){
+    const bound=n=>Math.max(0,Math.min(100,Math.round(n*100)/100));
+    if(pos==="pin")update({x:bound(a),y:bound(b)});
+    else edit({[pos+"x"]:bound(a),[pos+"y"]:bound(b)});
+  }
   function place(event){
-    const rect=event.currentTarget.getBoundingClientRect();
-    update({
-      x:Math.max(0,Math.min(100,Math.round((event.clientX-rect.left)*1000/rect.width)/10)),
-      y:Math.max(0,Math.min(100,Math.round((event.clientY-rect.top)*1000/rect.height)/10))
-    });
+    const rect=event.currentTarget.querySelector("img").getBoundingClientRect();
+    if(rect.width&&rect.height)setPosition((event.clientX-rect.left)*100/rect.width,(event.clientY-rect.top)*100/rect.height);
   }
   function moveKey(event){
     const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(!moves[event.key])return;
     event.preventDefault();
-    const [dx,dy]=moves[event.key],step=event.shiftKey?5:1;
-    update({x:Math.max(0,Math.min(100,Number(x)+dx*step)),y:Math.max(0,Math.min(100,Number(y)+dy*step))});
+    const [dx,dy]=moves[event.key],step=event.shiftKey?1:.1;
+    setPosition((x??50)+dx*step,(y??50)+dy*step);
   }
   function changeType(value){
-    update({action:{move:"MOVE:",note:"DETAIL",seat:"SEAT_ROW"}[value],target_cabin_code:null,
+    setPlacing("pin");
+    update({action:({move:"MOVE:",seat:"SEAT_ROW"})[value]||"DETAIL",target_cabin_code:null,
+      walkaround_settings:newWalkaroundSettings(value,item),
       ...(stop.kind==="scene"?{hotspot_type:value==="seat"?"SEAT_ROW":"FEATURE"}:{focus_x:null,focus_y:null,focus_zoom:null})});
   }
+  const numeric=(label,k,min,max)=>html`<${Field} label=${label} type="number" value=${settings[k]} min=${min} max=${max} onChange=${v=>edit({[k]:v})}/>`;
+  const options=pairs=>pairs.map(([value,label])=>html`<option key=${value} value=${value}>${label}</option>`);
   return html`<div className="ic-walkaround-point-form">
     <div className="formgrid">
-      <label className="field"><span>Point action</span><select className="select" value=${type} onChange=${event=>changeType(event.target.value)}>
-        ${WALKAROUND_POINT_TYPES.map(option=>html`<option key=${option.value} value=${option.value}>${option.label}</option>`)}
-      </select></label>
+      <label className="field"><span>Point action</span><select className="select" value=${type} onChange=${event=>changeType(event.target.value)}>${options(WALKAROUND_POINT_TYPES)}</select></label>
       ${type==="move"?html`<label className="field"><span>Destination scene</span><select className="select" value=${destination} onChange=${event=>update({action:`MOVE:${event.target.value}`})}>
         <option value="">Choose a scene</option>${candidates.map(s=>html`<option key=${s.ref} value=${s.ref}>${s.title}</option>`)}
       </select>${!candidates.length?html`<small>Add another active scene before creating a move point.</small>`:null}</label>`:null}
-      <label className="field full"><span>${caption}</span><input className="input" value=${item.label??""} onInput=${event=>update({label:event.target.value,title:event.target.value})}/></label>
+      <label className="field full"><span>${type==="move"?"Editor label (destination title shown to passengers)":"Point label"}</span><input className="input" value=${item.label??""} onInput=${event=>update({label:event.target.value,title:event.target.value})}/></label>
       ${type!=="move"?html`<label className="field full"><span>${type==="seat"?"Seat-row notes":"Passenger note"}</span><textarea className="textarea" value=${item.description??""} onInput=${event=>update({description:event.target.value})}/></label>`:null}
       ${type==="seat"?html`<${Field} label="Cabin (optional)" type="select" value=${item.target_cabin_code||""} options=${[{value:"",label:"No cabin selected"},...cabins.map(c=>({value:c.cabinCode,label:c.cabinName}))]} onChange=${v=>update({target_cabin_code:v})}/>`:null}
+      ${type==="trip"?html`<p className="full">Opens My Trips to check eligible options. Do not promise inventory, an upgrade or a price.</p>`:null}
+      <${Field} label="Point order" type="number" min="0" step="1" value=${item.sort_order??100} onChange=${v=>update({sort_order:v})}/>
       <${Toggle} label="Active" value=${item.active!==false} onChange=${v=>update({active:v})}/>
+      ${["move","seat"].includes(type)&&!settings?html`<button type="button" className="btn small" onClick=${()=>update({walkaround_settings:newWalkaroundSettings(type,item),action:type==="seat"?"SEAT_ROW":item.action})}>Customize camera</button>`:null}
+      ${settings?.mode==="move"?html`<label className="field full"><span>Movement</span><select className="select" value=${settings.transition} onChange=${e=>edit({transition:e.target.value})}>${options(WALKAROUND_MOVEMENTS)}</select></label>`:null}
+      ${measure?html`
+        <label className="field"><span>Dimension</span><select className="select" value=${settings.dimension} onChange=${e=>edit({dimension:e.target.value,unit:e.target.value==="recline"?"deg":"in",value:null,offset:0})}>${options(WALKAROUND_DIMENSIONS)}</select></label>
+        <label className="field"><span>Published unit</span><select className="select" value=${settings.unit} onChange=${e=>edit({unit:e.target.value,value:null})}>${options(angle?[["deg","Degrees"]]:[["in","Inches"],["cm","Centimeters"]])}</select></label>
+        ${numeric("Published value","value",.01,angle?180:1000)}
+        ${angle?html`<${Toggle} label="Clockwise" value=${settings.clockwise!==false} onChange=${v=>edit({clockwise:v})}/>`:numeric("Guide offset (% of image height)","offset",-35,35)}
+        <${Field} label="Source URL" type="url" value=${settings.source} onChange=${v=>edit({source:v})} help="Public airline specification. No private links."/>
+        <${Field} label="Verified on" type="date" value=${settings.verifiedOn} onChange=${v=>edit({verifiedOn:v})}/>
+        <p className="full">${angle?"Place A at the pivot and B along the upright backrest. The angle is illustrative.":"Place A and B on opposite screen corners or on matching points in consecutive rows. These guides illustrate the published value."}</p>
+      `:null}
+      ${settings&&["measure","inspect","move"].includes(settings.mode)?html`
+        ${numeric("Target zoom (1–3)","zoom",1,3)}${numeric("Animation (ms)","duration",0,1800)}
+        ${!measure?html`${numeric("Target X (%)","focusX",0,100)}${numeric("Target Y (%)","focusY",0,100)}`:null}
+      `:null}
     </div>
     <div className="ic-walkaround-position">
-      <p>Click the image or use the arrow keys to place the point.</p>
+      <p>Choose a marker, then click the image. Arrow keys adjust by 0.1%. Hold Shift for 1%.</p>
+      ${measure?html`<div className="ic-guide-targets">${[["pin","Active point"],["a","Endpoint A"],["b","Endpoint B"]].map(([k,label])=>html`<button type="button" className="btn small" key=${k} aria-pressed=${pos===k} onClick=${()=>setPlacing(k)}>${label}</button>`)}</div>`:null}
       ${image?html`<div className="ic-walkaround-image is-positioning" tabIndex="0" role="group" aria-label="Point position on the scene image" onClick=${place} onKeyDown=${moveKey}>
         <img src=${image} alt=${stop.title} draggable="false"/>
-        <span className="ic-walkaround-mark" style=${{left:`${x}%`,top:`${y}%`}} aria-hidden="true">+</span>
+        <span className="ic-walkaround-mark" style=${{left:`${item.x??50}%`,top:`${item.y??50}%`}} aria-hidden="true">+</span>
+        ${measure?html`
+          ${["ax","ay","bx","by"].every(k=>Number.isFinite(settings[k]))?html`<svg className="ic-guide-line" aria-hidden="true">
+            <line x1=${settings.ax+"%"} y1=${settings.ay+"%"} x2=${settings.bx+"%"} y2=${settings.by+"%"} stroke="white" strokeWidth="3"/>
+          </svg>`:null}
+          ${["a","b"].map(k=>settings[k+"x"]!=null&&settings[k+"y"]!=null?html`<span key=${k} aria-hidden="true" className="ic-walkaround-mark ic-guide-end" style=${{left:settings[k+"x"]+"%",top:settings[k+"y"]+"%"}}>${k.toUpperCase()}</span>`:null)}
+        `:null}
       </div>`:html`<p className="notice warn">Add an image to this scene first.</p>`}
-      <output aria-live="polite">${Number(x).toFixed(1)}% across · ${Number(y).toFixed(1)}% down</output>
+      <output aria-live="polite">${x==null||y==null?"Awaiting position":x+"% across · "+y+"% down"}</output>
+      <div className="formgrid">
+        <${Field} label="Marker X (%)" type="number" min="0" max="100" value=${x} onChange=${n=>setPosition(n??0,y??50)}/>
+        <${Field} label="Marker Y (%)" type="number" min="0" max="100" value=${y} onChange=${n=>setPosition(x??50,n??0)}/>
+      </div>
     </div>
   </div>`;
 }
@@ -3401,13 +3473,13 @@ function AircraftWalkaroundEditor({aircraft,stops,activeStop,setActiveStop,addSc
       </select></label>
     </div>
     <details className="ic-walkaround-disclosure"><summary>Image accuracy note</summary><${Field} label="Note shown to passengers" value=${aircraft.walkthroughAccuracyLabel||""} onChange=${setAccuracy} help="Use Save Aircraft to apply." /></details>
-    ${!selected?html`<p className="empty">Add a scene with an image, then place points for movement, notes or a closer look at a seat row.</p>`:html`
+    ${!selected?html`<p className="empty">Add a scene with an image, then place movement, service, seat or measurement points.</p>`:html`
       <div className="ic-walkaround-workspace">
         <div>
           <div className="ic-walkaround-scene-head"><h3>${selected.title}</h3><button className="btn small" type="button" onClick=${()=>editScene(selected)}>Edit scene</button></div>
           ${image?html`<div className="ic-walkaround-image"><img src=${image} alt=${selected.title}/>
             ${selected.points.filter(point=>point.active!==false).map(point=>html`<button key=${point.id} type="button" className="ic-walkaround-mark" style=${{left:`${point.x??50}%`,top:`${point.y??50}%`}} aria-label=${`Edit ${point.label||point.title||"point"}`}
-              onClick=${()=>editPoint(selected,point)}>${{move:"→",note:"i",seat:"+"}[walkaroundPointType(point)]}</button>`)}
+              onClick=${()=>editPoint(selected,point)}>${{move:"→",note:"i",seat:"+",measure:"↔",service:"✦",trip:"↗"}[walkaroundPointType(point)]}</button>`)}
           </div>`:html`<p className="empty">This scene needs an image.</p>`}
           ${brokenLinks.length?html`<p className="notice warn">A saved movement link points to an unavailable scene. Update it in Edit scene.</p>`:null}
         </div>
@@ -3417,7 +3489,7 @@ function AircraftWalkaroundEditor({aircraft,stops,activeStop,setActiveStop,addSc
             const type=walkaroundPointType(point),target=type==="move"?stops.find(s=>s.ref===text(point.action).slice(5).toUpperCase()):null;
             return html`<button type="button" key=${point.id} className="ic-walkaround-point-row" onClick=${()=>editPoint(selected,point)}>
               <strong>${point.label||point.title||"Untitled point"}</strong>
-              <span>${point.active===false?"Inactive · ":""}${type==="move"?(target?`To ${target.title}`:"Choose destination"):WALKAROUND_POINT_TYPES.find(x=>x.value===type)?.label}</span>
+              <span>${point.active===false?"Inactive · ":""}${type==="move"?(target?`To ${target.title}`:"Choose destination"):WALKAROUND_POINT_TYPES.find(x=>x[0]===type)?.[1]}</span>
             </button>`;
           }):html`<p className="sub">No points on this scene.</p>`}
         </div>
@@ -3474,7 +3546,9 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
     if(stop){
       const type=walkaroundPointType(item);
       if(item.active!==false&&type==="move"&&!stops.some(s=>s.ref!==stop.ref&&s.record.active!==false&&(s.record.image_url||s.record.mobile_image_url)&&s.ref===text(item.action).slice(5).toUpperCase())){setToast("Choose another active scene with an image.",true);return}
-      if(type!=="move"&&!text(item.label||item.title).trim()){setToast("Enter a point label.",true);return}
+      const issue=walkaroundIssue(item);
+      if(issue){setToast(issue,true);return}
+      if((type!=="move"||item.walkaround_settings)&&!text(item.label||item.title).trim()){setToast("Enter a point label.",true);return}
       if(type==="note"&&!text(item.description).trim()&&!item.thumbnail_url&&!item.target_cabin_code){setToast("Enter the note passengers should see.",true);return}
     }
     childSaving.current=true;

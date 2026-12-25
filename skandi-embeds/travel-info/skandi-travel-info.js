@@ -2620,6 +2620,7 @@ setInterval(()=>{
 
 window.SKANDITravelInfo={
   refresh:retryData,
+  openMyTrips:()=>post("TRAVEL_INFO_OPEN_MY_TRIPS",{}),
   navigate:path=>{if(safeInternal(path))post("TRAVEL_INFO_NAVIGATE",{path})},
   openInsurance:()=>post("TRAVEL_INFO_OPEN_INSURANCE",{}),
   openSpecialAssistance:()=>post("TRAVEL_INFO_NAVIGATE",{path:"/travel-info/special-assistance"}),

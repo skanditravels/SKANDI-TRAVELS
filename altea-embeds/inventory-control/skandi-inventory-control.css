@@ -820,3 +820,10 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .fids-logo-preview{display:flex;min-height:76px;align-items:center;justify-content:center;border:1px solid #bbc6d1;border-radius:5px;padding:8px}
 .fids-logo-preview.light{background:#fff;color:#1d2244}.fids-logo-preview.dark{background:#1d2244;color:#fff}
 .fids-logo-preview img,.fids-directory-preview{display:block;max-width:100%;width:150px;height:48px;object-fit:contain}
+
+/* Walkaround authoring. Pin and diagram use the original image bounds. */
+.ic-guide-targets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.ic-guide-targets button[aria-pressed="true"]{background:#074a65;color:#fff;border-color:#074a65}
+.ic-guide-line{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 2px #001b31)}
+.ic-walkaround-image .ic-guide-end{width:25px;height:25px;background:#a2f3d8;color:#082f41;font-size:12px}
+.ic-walkaround-position .formgrid{margin-top:10px}
