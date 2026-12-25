@@ -1,5 +1,34 @@
 # Document Creator in Policy Control
 
+## DC-06 · Revision management and collaborative review
+
+December 25, 2026 · Builds on DC-05 in #296. This replaces the earlier instruction to archive a published policy before preparing changes.
+
+### Prepare a replacement
+
+- Open **RIAINTRA Home → Document Creator** at `/riaintra/home/policy-control`. For a policy, open **Review and history → New revision**. For a manual, form or operational template, open **Review → New revision**.
+- A policy replacement appears as a separate draft in the authorized policy register. The published policy keeps its ID, URL, audience, version, effective date and PDF throughout editing and review. Set the new effective date in the editor. Numeric versions must advance. To abandon the replacement, archive the working draft. Archiving the published record still withdraws it.
+- Open **Version history** or **Compare versions**. The comparison highlights earlier and current words, field settings, booking tables and linked content versions. On narrow screens the earlier copy appears above the current copy. Check formatting and media in the PDF preview.
+
+### Review and release
+
+1. Save the draft. Enter a different authorized reviewer's staff ID, an optional UTC deadline and a note. A policy replacement always requires independent review. The existing review requirement follows subsequent Creator revisions.
+2. Under **Assigned to me**, open the saved version. Choose **Comment on** to attach feedback to a specific section or the whole document. The activity log retains the section heading and number at review time. Request changes to return the document to editing. Approval applies only to the saved content.
+3. **Review reminders** lists assigned reviews due within three days, overdue reviews and reviews the author has flagged. The author can adjust the deadline or post an in-app reminder once per UTC day during an assignment. Refresh the register to see new assignments. No external messages are sent.
+4. After approval, publish explicitly or select **Schedule publication** and confirm a future date. For automatic replacement on the effective date, keep that date selected. Stage DocuNet files before scheduling. The existing hourly jobs check access, approval and the destination version before release. A newer publication prevents a stale replacement from taking its place.
+5. Check the published version and reader view. DocuNet requires a fresh acknowledgement for a new revision when the document requires acknowledgement. Previous receipts and issued booking copies remain tied to their original versions.
+
+### Restore or recover
+
+- From the current publication, select a verified earlier publication in the comparison and expand **Restore as a new draft**. Give a reason. The restored draft keeps the current destination. Check all restored text, translations and dates and request fresh approval. The live document stays in place.
+- A policy that changed since the draft began needs a new revision based on the latest publication. For an interrupted replacement, reload after two minutes and use **Review and history → Check release**. The author can reconcile a completed switch and the history entry without publishing twice. Verify the actual destination after any interrupted release.
+
+### Runtime and verification
+
+Deploy `src/pages/Policy Control.ec9p4.js` with `documentPolicyRevisions.js` (new), `documentContent.js`, `documentCreator.js`, `documentWorkflow.js` and `policyControl.js` under `src/backend/SKANDI_CORE/`. The Wix receivers and the existing schedules in `src/backend/jobs.config` are unchanged. There is no schema migration.
+
+Working policies use inactive `SKANDI_POLICY_REVISION_V1` records in `document_templates`. The policy register sees a limited list projection. Reader services still use the published `legal_policies` row. The release locks the working copy, checks the approved content and updates the existing publication with a conditional write. The old and new snapshots enter `legal_policy_revisions`. In an isolated environment, verify both staff roles, an interrupted release, a cancellation, a changed source version and the reader URL before rollout.
+
 ## DC-05 shared content and translation review
 
 December 25, 2026 · Builds on DC-04 in #292 and the current SKANDI letterhead. Installing this release leaves existing documents and translations unchanged.

@@ -46,3 +46,16 @@
 #policyApp .pr-panel .pr-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:14px}
 #policyApp .pr-panel input,#policyApp .pr-panel textarea{min-width:0;width:100%;box-sizing:border-box}
 #policyApp .pr-panel .rv-timeline li{color:#294762}
+
+#releaseHistory #rvRestore{background:#f3f7fc;border:1px solid #c6d6e7;border-radius:8px;padding:14px;margin:16px 0}
+#releaseHistory #rvRestore[hidden]{display:none}
+#releaseHistory #rvRestore summary{cursor:pointer;color:#073e74;font-weight:700}
+#releaseHistory #rvRestore input,#creator .rv-panel select,#policyApp .pr-panel select{display:block;width:100%;min-width:0;max-width:100%;padding:10px;border-radius:6px;border:1px solid #a7bdd6;background:#fff;color:#132e48;box-sizing:border-box;font:inherit;margin:6px 0 12px}
+#releaseHistory #rvRestoreButton{background:#004b90;color:#fff;border-color:#004b90;font-weight:bold}
+#releaseHistory #rvFeedback{color:#982b1c;margin:8px 0 0}
+.rv-timeline .rv-anchor{display:block;font-weight:600;color:#114b7e;overflow-wrap:anywhere}
+#policyApp .pr-panel details{margin:12px 0;border-top:1px solid #d8e3ef;padding-top:12px}
+#policyApp .pr-panel summary{cursor:pointer;font-weight:600;color:#124f84}
+#creator .dc-filters button[data-key="reminders"][aria-pressed="false"]{background:#fff4d6;color:#744300;border-color:#d3aa64}
+#creator .rv-panel details,#creator .rv-panel label,#creator .rv-panel .dc-actions{min-width:0}
+@media(max-width:680px){#releaseHistory #rvRestore input,#creator .rv-panel select,#policyApp .pr-panel select{font-size:16px}}
