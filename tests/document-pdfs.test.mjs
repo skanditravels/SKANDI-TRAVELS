@@ -32,19 +32,20 @@ function fixture() {
     return [structuredClone(f.policy)];
   };
   // The normal build isolates compiler dependencies. Use a byte stream double for storage checks.
+  f.rects=[];f.words=[];
   class PDFDocument extends EventEmitter {
     constructor(){super();this.pages=0;this.y=140;}
     addPage(){this.pages++;this.page={width:595,height:842,margins:{top:140,bottom:110}};this.y=140;return this;}
     heightOfString(){return 10;}widthOfString(v){return String(v).length*5;}
-    font(){return this;}fontSize(){return this;}fillColor(){return this;}text(){return this;}moveDown(){return this;}
-    rect(){return this;}fill(){return this;}switchToPage(){return this;}bufferedPageRange(){return {count:this.pages};}
+    font(){return this;}fontSize(){return this;}fillColor(){return this;}text(...args){f.words.push(args);return this;}moveDown(){return this;}
+    rect(...args){f.rects.push(args);return this;}fill(){return this;}switchToPage(){return this;}bufferedPageRange(){return {count:this.pages};}
     save(){return this;}restore(){return this;}lineWidth(){return this;}stroke(){return this;}moveTo(){return this;}lineTo(){return this;}
     addNamedDestination(){return this;}goTo(){return this;}openImage(){return {};}
     image(){return this;}
     end(){this.emit("data",Buffer.from("%PDF-1.7\nSample\n%%EOF\n"));this.emit("end");}
   }
   const rich=backend("documentRich",{parseDocument,Buffer},["checkSectionReferences","normalizeRichHtml","richPlainText","renderRichSection"]);
-  const pdf=backend("documentPdf",{...rich,PDFDocument,SVGtoPDF:()=>{},convert:v=>v,Buffer,createHash,
+  const pdf=backend("documentPdf",{...rich,PDFDocument,...backend("documentArtwork",{},["travelsMark","groupMemberMark","letterheadBrands"]),SVGtoPDF:()=>{},convert:v=>v,Buffer,createHash,
     storageGetPublicUrl:async ({path})=>({publicUrl:"https://example.test/brand/"+path}),
     storageUploadBase64Object:async input=>{
       f.files.push(input);
@@ -334,4 +335,19 @@ test("policy references use stable nested IDs, reject missing destinations and h
   record.introductionHtml=draft.introductionHtml;
   await assert.rejects(f.savePolicyDocumentCore({policy:record}),/CREATOR_REFERENCE/);
   assert.equal(f.writes.length,0);
+});
+
+test("the navy strip stays empty on every policy page and the footer preserves copy identity",async()=>{
+  const f=fixture();
+  const file=await f.renderPolicyPdf({...policy,language:"sv",letterhead:{
+    issuer:"Sample issuer",office:"Test office",contact:"test@example.test"
+  }},true);
+  const bars=f.rects.filter(([x,y,w])=>x===0&&y===0&&w===595);
+  assert.ok(file.pages>1);
+  assert.equal(bars.length,file.pages);
+  assert.ok(bars.every(r=>r[3]===31));
+  assert.ok(f.words.every(([,x,y])=>typeof y!=="number"||y>=31));
+  assert.equal(f.words.filter(([v])=>v==="SAMPLE ISSUER").length,file.pages);
+  assert.equal(f.words.filter(([v])=>v==="Test office\ntest@example.test").length,file.pages);
+  assert.equal(f.words.filter(([v,,y])=>y>750&&/ST-123.*v1\.0.*Preview.*SV/.test(v)).length,file.pages);
 });

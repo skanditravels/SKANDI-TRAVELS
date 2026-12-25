@@ -10,15 +10,17 @@ function part(tag,style,value){
   if(value)el.textContent=value;
   return el;
 }
-const brandKeys={travels:["SKANDI Travels","skandiNavySide"],group:["SKANDI Group","groupNavy"],altea:["ALTEA","alteaNavy"],riaintra:["RIA INTRA","riaNavy"],eos:["EOS ALTEA","eosNavy"],collection:["SKANDI Collection","collectionWaveNavy"],club:["SKANDI Club","clubPremium"],store:["The Store","storeNavy"],voy:["VOY","voyBySkNavy"]};
+const brandKeys={travels:["SKANDI Travels","customerFooter"],groupMember:["SKANDI Group Member","groupMemberNavy"],group:["SKANDI Group","groupNavy"],altea:["ALTEA","alteaNavy"],riaintra:["RIA INTRA","riaNavy"],eos:["EOS ALTEA","eosNavy"],collection:["SKANDI Collection","collectionWaveNavy"],club:["SKANDI Club","clubPremium"],store:["The Store","storeNavy"],voy:["VOY","voyBySkNavy"]};
 let logos={};
 function applyLogo(box){
   const [label,key]=brandKeys[box.dataset.brand]||brandKeys.travels;
-  const src=logos[key]||(key==="skandiNavySide"?logos.customerHeader:"");
+  const src=logos[key]||(key==="customerFooter"?logos.customerHeader:key==="groupMemberNavy"?logos.groupMemberHeader:"");
   if(typeof src!=="string"||!src.startsWith("https://")||box.querySelector("img")?.src===src)return;
-  const img=document.createElement("img");img.alt=label;
+  const img=box.ownerDocument.createElement("img");img.alt=label;
   img.onload=()=>{if(box.dataset.brand===undefined||brandKeys[box.dataset.brand]?.[1]===key)box.replaceChildren(img);};
   img.src=src;
+  // A detached policy export is serialized before image load events fire.
+  if(box.ownerDocument!==document)box.replaceChildren(img);
 }
 window.addEventListener("message",e=>{
   if(e.source!==window.parent||e.data?.source!=="SKANDI_WIX_PARENT")return;
@@ -29,13 +31,13 @@ window.addEventListener("message",e=>{
   document.querySelectorAll(".sf-brand").forEach(applyLogo);
 });
 function letterhead(layout){
-  return layout.letterhead||(layout.brand?layout:null);
+  return layout.letterhead||layout;
 }
 function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   const h=letterhead(layout);
-  if(!h||!headHost||!footHost)return;
+  if(!headHost||!footHost)return;
   const label=(brandKeys[h.brand]||brandKeys.travels)[0],brand=part("div","brand",label);
-  brand.dataset.brand=h.brand||"travels";applyLogo(brand);
+  brand.dataset.brand=h.brand||"travels";
   const top=part("div","letterhead");
   const legal=layout.issuerDetails||h;
   const labels=({
@@ -45,10 +47,11 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
     fi:["Asiakirjan hallinta","Asiakirjan tunnus","Versio","Voimassa alkaen","Omistaja","Luokitus","Viite","Vastaanottaja","Voimassa asti","Hyväksyjä","Päivitetty"]
   })[layout.language]||["Document control","Document ID","Version","Effective date","Owner","Classification","Reference","Recipient","Expires","Approved by","Last updated"];
   const office=part("div","office");
-  const identityLine=[number,version&&"v"+version,date].filter(Boolean).join("  /  ");
-  if(identityLine)office.append(part("b","identity",identityLine));
-  const contact=h.contact||legal.contact||legal.issuer||h.owner;
-  if(contact)office.append(part("div","contact",contact));
+  const identityLine=[number,version&&"v"+version,date,layout.language?.toUpperCase()].filter(Boolean).join("  /  ");
+  office.append(part("b","identity",legal.issuer||label));
+  const lines=new Set([legal.office,legal.registeredContact,legal.contact,h.contact]
+    .map(v=>String(v||"").trim()).filter(Boolean));
+  for(const value of lines)office.append(part("div","contact",value));
   top.append(brand,office);
   headHost.classList.add("sf-letter-wrap");headHost.replaceChildren(top);
   if(h.recipient?.trim()){
@@ -58,7 +61,9 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
   }
   const record=part("section","control");
   record.append(part("strong","control-title",labels[0]));
-  const values=[number,version,date,h.owner,h.confidential||layout.style==="record"?"Confidential":h.classification,
+  const confidential=h.confidential||layout.header?.confidential||layout.style==="record";
+  const privacy=({sv:"Konfidentiellt",no:"Konfidensielt",da:"Fortroligt",fi:"Luottamuksellinen"})[layout.language]||"Confidential";
+  const values=[number,version,date,h.owner,confidential?privacy:h.classification,
     h.reference,null,layout.expiresOn||layout.release?.expiresOn,h.approvedBy,h.updatedAt?.slice(0,10)];
   values.forEach((v,i)=>{
     if(!String(v??"").trim())return;
@@ -74,22 +79,32 @@ function decorate(headHost,footHost,{layout,number,version,date,mode=""}){
     else host.style.removeProperty("--sf-body");
   }
   const footer=part("div","letter-footer");
-  const identity=[legal.issuer,legal.region!=="INT"&&legal.region,legal.office,legal.registration,legal.registeredContact||legal.contact,h.footerText].filter(Boolean).join(" · ");
-  const copy=part("div","footer-copy",identity||(h.footerStyle==="minimal"?"":label+(h.owner?" · "+h.owner:"")));
+  const legalLine=[legal.issuer,legal.region!=="INT"&&legal.region,legal.registration&&"Org.nr "+legal.registration].filter(Boolean).join("  •  ");
+  const fallback=h.footerStyle==="minimal"?"":[label,h.owner].filter(Boolean).join("  •  ");
+  const copy=part("div","footer-copy",[legalLine,h.footerText].filter(Boolean).join("\n")||fallback);
   footer.append(copy);
-  if(h.footerStyle==="group"){
-    const member=part("div","member");member.append(part("b","cap",h.brand==="group"?"Group identification":"Member of"));
-    const mark=part("div","brand","SKANDI Group");mark.dataset.brand="group";applyLogo(mark);member.append(mark);footer.append(member);
+  if(h.footerStyle!=="minimal"&&(h.brand!=="group"||h.footerStyle==="group")){
+    const key=h.brand==="group"?"group":"groupMember";
+    const mark=part("div","brand",brandKeys[key][0]);
+    mark.dataset.brand=key;mark.classList.add("sf-member");footer.append(mark);
   }
-  const line=part("div","letter-page");line.append(part("span","code",number),part("span","copy",mode));
+  const line=part("div","letter-page");
+  line.append(part("span","code",[identityLine,confidential&&privacy].filter(Boolean).join("  /  ")),part("span","copy",mode));
   footHost.classList.add("sf-letter-foot");footHost.replaceChildren(footer,line);
   if(record.childElementCount>1)footHost.prepend(record);
+  applyLogo(brand);
+  footer.querySelectorAll(".sf-brand").forEach(applyLogo);
+}
+function blankBand(){
+  const el=part("div","letter-band");
+  el.setAttribute("aria-hidden","true");
+  return el;
 }
 function decorateRecord(host,options){
-  if(!options.layout?.letterhead)return;
+  const layout=options.layout||{};
   const top=part("div","letter-wrap"),foot=part("div","letter-foot");
-  host.classList.add("sf-record");host.prepend(top);host.append(foot);
-  decorate(top,foot,{...options,date:options.layout.release?.effectiveDate});
+  host.classList.add("sf-record");host.prepend(blankBand(),top);host.append(foot);
+  decorate(top,foot,{...options,layout,date:layout.release?.effectiveDate});
 }
 function groupRows(fields,layout){
   const groups=[];
@@ -116,17 +131,9 @@ function preview(field,cell){
 }
 function mount(host,{layout,title,number,version,fields,sections=[],mode="",answer=preview}){
   const h=layout.header||layout;
-  const selected=letterhead(layout);
   const sheet=part("article","sheet");
   if(answer===preview)sheet.classList.add("sf-preview");
-  const top=part("div","top"),brand=part("div","brand","SKANDI TRAVELS"),id=part("div","ref");
   const copy=({sv:["Fylls i av","Skickas till","Obligatoriska fält","Konfidentiellt"],no:["Fylles ut av","Sendes til","Obligatoriske felt","Konfidensielt"],da:["Udfyldes af","Sendes til","Obligatoriske felter","Fortroligt"],fi:["Täyttäjä","Palautus","Pakolliset kentät","Luottamuksellinen"]})[layout.language]||["To be completed by","Return to","Required fields","Confidential"];
-  brand.dataset.brand=selected?.brand||"travels";
-  applyLogo(brand);
-  const ref=[number,version&&"Version "+version].filter(Boolean).join("   /   ");
-  id.append(part("b","number",ref||names[layout.kind]));
-  if(h.confidential)id.append(part("span","privacy",copy[3]));
-  top.append(brand,id);
   const header=part("div","summary");
   const who=part("div","party"),purpose=part("div","purpose"),destination=part("div","route");
   who.append(part("b","cap",copy[0]),part("span","value",h.completedBy||(layout.booking?"Booking member":layout.kind==="BLANK"?"Form recipient":"Staff")));
@@ -135,13 +142,9 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
   if(fields.some(f=>f.required))purpose.append(part("b","required","* "+copy[2]));
   destination.append(part("b","cap",copy[1]),part("span","value",h.returnTo||(layout.booking?"Travel documents":layout.kind==="BLANK"?"Issuing department":"Document Control")));
   header.append(who,purpose,destination);
-  let headHost,footHost;
-  if(selected){
-    sheet.classList.add("sf-letter-sheet");
-    const band=part("div","letter-band",(brandKeys[selected.brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(names[layout.kind]||layout.kind||"Document").toUpperCase());
-    headHost=part("div","letter-wrap");footHost=part("div","letter-foot");
-    sheet.append(band,headHost,header);
-  }else sheet.append(top,header);
+  sheet.classList.add("sf-letter-sheet");
+  const headHost=part("div","letter-wrap"),footHost=part("div","letter-foot");
+  sheet.append(blankBand(),headHost,header);
   // Use the stable section anchor, never a translated heading or a row index.
   const slots=new Map(),fallback=layout.kind==="AGREEMENT"?"start":"end";
   const targets=new Set(sections.map(s=>s.anchor).filter(Boolean));
@@ -187,10 +190,8 @@ function mount(host,{layout,title,number,version,fields,sections=[],mode="",answ
     if(s.anchor)addFields(s.anchor);
   }
   addFields("end");
-  const footer=part("div","foot");
-  footer.append(part("span","code",ref),part("span","copy",mode));
-  if(selected){sheet.append(footHost);decorate(headHost,footHost,{layout,number,version,date:layout.effectiveDate,mode});}
-  else sheet.append(footer);
+  sheet.append(footHost);
+  decorate(headHost,footHost,{layout,number,version,date:layout.effectiveDate||layout.release?.effectiveDate,mode});
   host.replaceChildren(sheet);
 }
 // Policies use their canonical brand, owner, category and audience. Never include
@@ -202,8 +203,7 @@ function decoratePolicy(headHost,footHost,policy){
     classification:internal?"Internal Use Only":"External Publication",reference:policy.category||""}};
   decorate(headHost,footHost,{layout,number:policy.documentId,version:policy.version,date:policy.effectiveDate,
     mode:internal?"Internal Use Only":"External Publication"});
-  const band=part("div","letter-band",(brandKeys[brand]||brandKeys.travels)[0].toUpperCase()+"  |  "+(internal?"INTERNAL POLICY":"PUBLIC POLICY"));
-  headHost.prepend(band);
+  headHost.prepend(blankBand());
   const languages={en:"English",sv:"Svenska",no:"Norsk",da:"Dansk",fi:"Suomi"};
   if(policy.languages?.length>1){
     const input=part("select","read-language");

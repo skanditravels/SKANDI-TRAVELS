@@ -831,10 +831,10 @@ function sheet(){
     return `${group?`<h4>${esc(group)}</h4>`:""}<div style="grid-column:span ${Number(f.width)}"><b>${esc(f.label||"Field")}${f.required?" *":""}</b>
       <span>${esc(f.source?({sv:"Hämtas från bokningen",no:"Hentes fra bestillingen",da:"Hentes fra bookingen",fi:"Varauksesta",en:"From booking"})[d.language||"en"]:f.type==="choice"?f.options.join(" / "):"")}</span></div>`;
   }).join("");
-  return `<section class="dc-sheet"><div>${esc((brandChoices[d.brand||"travels"]||"SKANDI Travels").toUpperCase())} &nbsp; | &nbsp; ${esc(kinds[d.kind].toUpperCase())}</div><article>${d.brand?'<div id="dcLetterhead"></div>':""}
+  return `<section class="dc-sheet"><div class="sf-letter-band" aria-hidden="true"></div><article><div id="dcLetterhead"></div>
     <h2>${esc(d.title||kinds[d.kind])}</h2>
     ${contents}${d.kind==="AGREEMENT"?"":sections}<div class="dc-boxes">${cells}</div>${d.kind==="AGREEMENT"?sections:""}
-    </article>${d.brand?'<div id="dcLetterFooter"></div>':`<footer>${esc(d.code)}<span>Layout preview</span></footer>`}</section>`;
+    </article><div id="dcLetterFooter"></div></section>`;
 }
 
 // Work on the same design object the existing editor previews and publishes.

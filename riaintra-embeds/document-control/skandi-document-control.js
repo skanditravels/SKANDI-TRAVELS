@@ -320,7 +320,6 @@ function instanceView(data) {
     '<div class="buttons"><button type="button" class="danger" id="confirmAction"></button><button type="button" id="back">Go back</button></div></div></form>'+
     log(data.history);
   const fields=$("documentFields");
-  fields.style.borderTop=window.SkandiForm?.applies(data.layout)?"":"18px solid #022e64";
   if(window.SkandiForm?.applies(data.layout)){
     window.SkandiForm.mount(fields,{layout:data.layout,fields:data.fields,sections:data.layout.sections,
       number:d.document_number,version:data.template,title:data.name,mode:"Staff copy",

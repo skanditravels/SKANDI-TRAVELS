@@ -254,7 +254,7 @@ In isolation, test two authorized staff accounts, a stale tab, an invalid depart
 
 ## 2026-12-16 · Page layout and document references
 
-Open **RIAINTRA Home → Connected systems → Document Creator**. The new header replaces the full routing panel in older examples. The document ID, version and date sit above the contact at the top right. If the addressee is blank, the entire recipient area disappears. Booking ownership, required booking fields and signature rules are unchanged. Each language edition ends with one measured **Document control** block after its body and answer fields. The approved band, logo and repeated footer stay separate.
+Open **RIAINTRA Home → Connected systems → Document Creator**. The new header replaces the full routing panel in older examples. The 2026-12-24 update below moves the document ID, version and date to the footer. If the addressee is blank, the entire recipient area disappears. Booking ownership, required booking fields and signature rules are unchanged. Each language edition ends with one measured **Document control** block after its body and answer fields. The approved band, logo and repeated footer stay separate.
 
 ### Editing
 
@@ -271,3 +271,11 @@ The existing `CREATOR_REQUEST` bridge uses `LIST.layoutTools` and `REFERENCES`. 
 Point size is optional in `issuerDetails` and policy letterhead JSON. Stable public section anchors are independent of private review identifiers. PDF destinations include the language to keep jumps within the same edition. No schema change, data rewrite, new receiver or scheduled job is required. Existing archived, signed or issued PDF files are unchanged.
 
 Before release, check an empty recipient, a long recipient, a multi-page form, a table, a translated manual with a contents page and an internal policy. Change the body size, switch paper sizes and remove text to verify the page count contracts. Follow a section reference after an outline move. In DocuNet, verify both assigned and unavailable targets with authorized test accounts. Compare the PDF against the canvas, including the final control, page numbers and the navy band on continuation pages.
+
+## 2026-12-24 · Letterhead template v2 (proposed)
+
+The shared layout follows the supplied `skandi-letterhead-and-footer-template-v2.pdf` with a blank navy band (#022E64, 31 pt). The document brand appears on the left. The issuer, office and contact appear on the right over a pale rule with a teal accent. Use the values from the document. The example address and registration details in the reference are not defaults.
+
+The PDF and paged editor repeat the letterhead on continuation sheets. The recipient appears once per language edition. The footer retains document identifiers, copy information and page numbering. Standard member-brand layouts show the Group Member artwork. Minimal footers retain their simplified presentation. The closing document control section remains in the body.
+
+Verify A4 and US Letter, public and internal policies, filled and blank forms, and C01/C02 HTML output. Check that the booking edition adds no second bar. Rebuild the affected embeds with the matching backend before release. Existing stored PDFs, signatures and document records are unchanged.

@@ -232,11 +232,11 @@ export function editionHtml({code,version,layout,fields},includeTitle=false){
   const grid=slot=>!slots.has(slot)?"":`<div style="display:grid;grid-template-columns:repeat(12,1fr)">${slots.get(slot).map(f=>`<div style="grid-column:span ${Number(layout.grid?.[f.key]?.width)||12};border:1px solid #bdc9d6;padding:7px"><small>${esc(f.label)}</small><br>${esc(f.text)}</div>`).join("")}</div>`;
   let sectionNumber=0;
   const certificate=layout.profile==="certificate"&&layout.style==="letter";
-  return `<section lang="${esc(layout.language)}" style="font:${size}/1.4 Arial;color:#022e64;background:white;padding:20px;border-top:12px solid #022e64;border-bottom:1px solid #bdc9d6">
+  return `<section lang="${esc(layout.language)}" style="font:${size}/1.4 Arial;color:#022e64;background:white;padding:10pt 0;border-bottom:1px solid #d8e2ec">
     ${includeTitle?`<h1${certificate?' style="text-align:center;border-bottom:1px solid #af8a48"':""}>${esc(layout.title)}</h1>`:""}<small>${esc(code)} · v${esc(version)} · ${esc(layout.language.toUpperCase())}</small>
     ${grid("start")}${layout.sections.map(s=>{
       if(!s.standalone||s.format!=="paragraph")sectionNumber++;
       return `<div ${s.anchor?`id="${esc(s.anchor)}"`:""} style="${s.format==="break"?"break-before:page":""}">${s.format==="paragraph"?"":`<h3>${s.format==="heading"||layout.style==="letter"?"":sectionNumber+". "}${esc(s.title)}</h3>`}${s.bodyHtml?rich(s.bodyHtml):`<p style="white-space:pre-line">${esc(s.body)}</p>`}</div>${grid(s.anchor)}`;
     }).join("")}${grid("end")}
-    <small>${esc([h.issuer,h.office,h.registration,h.contact].filter(Boolean).join(" · "))}</small></section>`;
+    </section>`;
 }

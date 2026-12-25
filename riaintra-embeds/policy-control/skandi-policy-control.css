@@ -16,7 +16,12 @@
 .preview.controlled-policy-sheet h1{color:#022e64;font:700 clamp(22px,3vw,32px)/1.2 Arial,Helvetica,sans-serif}
 .preview.controlled-policy-sheet .toc{border:1px solid #c9d4e2;border-left:3px solid #022e64;background:#f4f7fa;border-radius:0}
 .preview.controlled-policy-sheet h2,.preview.controlled-policy-sheet h3{color:#022e64}
-@media print{@page{size:A4;margin:15mm 17mm}}
+@media print{
+  @page{size:A4;margin:0 0 15mm}
+  body{box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:44pt 17mm 0}
+  .controlled-policy-sheet #policyLetterhead .sf-letter-band{position:fixed;top:0;left:0;right:0;margin:0;height:31pt}
+  .controlled-policy-sheet .sf-letterhead{padding-top:0}
+}
 #policyLanguages summary{cursor:pointer;color:#022e64;font-weight:700;padding:14px}
 #policyLanguages label{display:grid;gap:6px;margin:12px 0}
 #policyLanguages select,#policyLanguages input,#policyLanguages textarea{width:100%}

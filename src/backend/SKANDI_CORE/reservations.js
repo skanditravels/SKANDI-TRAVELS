@@ -1,3 +1,4 @@
+import { htmlLetterhead } from "backend/SKANDI_CORE/documentLetterhead";
 import { reservationEdition } from "backend/SKANDI_CORE/bookingDocuments";
 // /src/backend/SKANDI_CORE/reservations.js
 // SKANDI ALTEA Reservations — canonical SKANDI-owned booking/operations logic.
@@ -1489,15 +1490,27 @@ async function generatedDocumentContext(bookingId,input={}){
     segments.find(x=>upper(x.segment_type,80).includes("FLIGHT"))||segments[0]||null;
   return{passengers,components,segments,documents,passenger,component,segment};
 }
+function sheetText(value,limit){
+  return clean(value,limit).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+function reservationSheet(title,body){
+  const letter=htmlLetterhead();
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>${letter.css}
+    <style>body{margin:0;font:11pt Arial,sans-serif;color:#17212b}.reserve-page{padding:0 7vw 24pt}
+    .sk-band{margin:0 -7vw}@media print{.reserve-page{padding:0}}</style></head>
+    <body><div class="reserve-page">${letter.top}${body}${letter.end}</div></body></html>`;
+}
 function controlledFallbackHtml(variant,b,p=null,authority="SKANDI_BOOKING"){
-  const ref=clean(b?.booking_reference||b?.pnr_locator||b?.id,120);
-  const name=clean(p?.display_name||`${p?.first_name||""} ${p?.last_name||""}`.trim()||b?.customer_name||"Customer",300);
+  const ref=sheetText(b?.booking_reference||b?.pnr_locator||b?.id,120);
+  const name=sheetText(p?.display_name||`${p?.first_name||""} ${p?.last_name||""}`.trim()||b?.customer_name||"Customer",300);
   const notice=authority==="SKANDI_TRANSFER"
     ?"SKANDI ground-service document."
     :authority==="SKANDI_TOUR"
       ?"SKANDI tour/activity service document."
       :"SKANDI-controlled booking document.";
-  return`<!doctype html><html><head><meta charset="utf-8"><title>SKANDI ${clean(variant,120)}</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#17212b"><h1 style="color:#005eb8">SKANDI TRAVELS</h1><h2>${clean(variant,120).replaceAll("_"," ")}</h2><p><b>Booking reference:</b> ${ref}</p><p><b>Passenger/Customer:</b> ${name}</p><p>${notice}</p></body></html>`;
+  const title=sheetText(variant,120);
+  return reservationSheet("SKANDI "+title,`<h2>${title.replaceAll("_"," ")}</h2>
+    <p><b>Booking reference:</b> ${ref}</p><p><b>Passenger/Customer:</b> ${name}</p><p>${notice}</p>`);
 }
 function bagTagSegmentsFromFlightDetails(booking,context){
   if(arr(context?.segments).length)return context.segments;
@@ -1857,8 +1870,13 @@ export async function recordTransferDcsDocumentCore(input={}){
     documentType:input.documentType||"TRANSFER_DOCUMENT"});
 }
 function manifestHtml(type,b,passengers,components,number){
-  const rows=passengers.map((p,i)=>`<tr><td>${i+1}</td><td>${clean(p.display_name||`${p.first_name||""} ${p.last_name||""}`,300)}</td><td>${clean(p.pax_type,12)}</td><td>${clean(p.seat_number||"",20)}</td><td>${clean(p.checkin_status||"",80)}</td></tr>`).join("");
-  return`<!doctype html><html><head><meta charset="utf-8"><title>${number}</title></head><body style="margin:0;border-top:22px solid #022e64;font-family:Arial,sans-serif;padding:28px"><h1>SKANDI TRAVELS</h1><h2>${clean(type,100)} MANIFEST</h2><p><b>${number}</b> · Booking ${clean(b.booking_reference||b.pnr_locator||b.id,120)}</p><p>${clean(b.origin,12)} → ${clean(b.destination,12)} · ${clean(b.departure_date,20)}</p><table border="1" cellspacing="0" cellpadding="6"><tr><th>#</th><th>Passenger</th><th>Type</th><th>Seat</th><th>Status</th></tr>${rows}</table><p>Components: ${components.length}</p></body></html>`;
+  const rows=passengers.map((p,i)=>`<tr><td>${i+1}</td><td>${sheetText(p.display_name||`${p.first_name||""} ${p.last_name||""}`,300)}</td><td>${sheetText(p.pax_type,12)}</td><td>${sheetText(p.seat_number||"",20)}</td><td>${sheetText(p.checkin_status||"",80)}</td></tr>`).join("");
+  const id=sheetText(number,120);
+  return reservationSheet(id,`<h2>${sheetText(type,100)} MANIFEST</h2>
+    <p><b>${id}</b> · Booking ${sheetText(b.booking_reference||b.pnr_locator||b.id,120)}</p>
+    <p>${sheetText(b.origin,12)} → ${sheetText(b.destination,12)} · ${sheetText(b.departure_date,20)}</p>
+    <table border="1" cellspacing="0" cellpadding="6"><tr><th>#</th><th>Passenger</th><th>Type</th><th>Seat</th><th>Status</th></tr>${rows}</table>
+    <p>Components: ${components.length}</p>`);
 }
 export async function sendAlteaManifestCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
