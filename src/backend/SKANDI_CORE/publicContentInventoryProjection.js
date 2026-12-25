@@ -11,7 +11,7 @@
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
 import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand, brandfetchLogoUrl } from "public/inventoryMedia";
-import { airportServiceDetails, publicTerminalAirlines, projectAirportServiceRows } from "backend/SKANDI_CORE/inventoryTravelGuide";
+import { formatBaggageLimit, guideDepartureRules, airportServiceDetails, publicTerminalAirlines, projectAirportServiceRows } from "backend/SKANDI_CORE/inventoryTravelGuide";
 
 const ACTIVE = "eq.true";
 const PUBLISHED = "eq.PUBLISHED";
@@ -125,6 +125,26 @@ function mediaUrl(row = {}, preferredRoles = []) {
   return inventoryMediaUrl(semantic || media[0]);
 }
 
+function guideLimits(fare,allowance){
+  const limits={};
+  for(const [key,alias] of [["under_seat_bag","underSeatBag"],["overhead_carry_on","overheadCarryOn"],["checked_bag","checkedBag"]]){
+    const rule=fare?.structuredAllowance?.[key];
+    if(!rule)continue;
+    try{
+      // Require the canonical saved text to agree with the rule. Ignore stale imports.
+      if(formatBaggageLimit(rule)!==(allowance[key]??allowance[alias]))continue;
+      const projected={mode:rule.mode,exceptions:Boolean(clean(rule.notes,800))};
+      if(["PIECES","TOTAL_WEIGHT"].includes(rule.mode)){
+        for(const k of ["weightKg","maxPieceKg","lengthCm","widthCm","heightCm","linearCm"])
+          if(Number.isFinite(rule[k]))projected[k]=rule[k];
+        if(rule.mode==="PIECES")projected.pieces=rule.pieces;
+      }
+      limits[alias]=projected;
+    }catch(_){/* Keep the original guidance when a legacy limit fails validation. */}
+  }
+  return limits;
+}
+
 function publicBaggage(value) {
   const parsed = structured(value, null);
   if (Array.isArray(parsed)) {
@@ -135,6 +155,8 @@ function publicBaggage(value) {
         const allowance = obj(first(fare?.baggage_allowance, fare?.baggageAllowance));
         return {
           name: publicText(fare?.name, 250),
+          family: clean(fare?.fareFamilyCode,80),
+          limits: guideLimits(fare,allowance),
           description: publicText(fare?.description, 2500),
           underSeatBag: publicText(first(allowance.under_seat_bag, allowance.underSeatBag), 1200),
           overheadCarryOn: publicText(first(allowance.overhead_carry_on, allowance.overheadCarryOn), 1200),
@@ -258,6 +280,7 @@ function projectAirline(item = {}, row = {}, language = "EN", relations = []) {
     logoIcon: brand.thumbnailUrl || item.logoIcon || brandfetchLogoUrl(canonical(d, "website", item.website), {type:"icon"}),
     brandfetchLogoUrl: brandfetchLogoUrl(canonical(d, "website", item.website)),
     heroImage: clean(first(hero, item.heroImage), 3000),
+    departureRules: (()=>{try{return Array.isArray(d.departureRules)?guideDepartureRules(d.departureRules):[]}catch(_){return []}})(),
     checkInDeadline: structured(canonical(d, "checkIn", d.checkInDeadline, item.checkInDeadline), ""),
     boarding: structured(canonical(d, "boarding", item.boarding), ""),
     lounges: structured(canonical(d, "lounges", item.lounges), []),
