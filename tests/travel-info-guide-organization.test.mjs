@@ -579,7 +579,7 @@ test('one Travel Info search separates station tasks, guide typos and flight num
 });
 
 function journeyFixture(t){
-  const ui=setup(t,{airportFlightLookup:true,airports:[journeyAirport,{id:'jfk',iataCode:'JFK',name:'JFK',timezone:'America/New_York'}]});
+  const ui=setup(t,{airportFlightLookup:true,hotels:[{id:'fixture-hotel',title:'Test lodge',skandiTransfers:[{id:'transfer1',title:'Optional shuttle'}]}],airports:[journeyAirport,{id:'jfk',iataCode:'JFK',name:'JFK',timezone:'America/New_York'}]});
   const {get,w,receive,messages}=ui;
   Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
@@ -688,5 +688,15 @@ test('the header respects the presentation slot and Alexandra receives no raw qu
   get('.ti-search-empty button').click();
   assert.ok(messages.some(m=>m.type==='TRAVEL_INFO_OPEN_ALEXANDRA'));
   assert.doesNotMatch(JSON.stringify(messages),/example-unmatched-term/);
+  assert.deepEqual(errors,[]);
+});
+
+test('a booked transfer suppresses repeat offers without changing the public hotel guide',t=>{
+  const {open,get,receive,errors}=journeyFixture(t);
+  open('hotels','Test lodge');
+  assert.doesNotMatch(get('#tiDetailMount').textContent,/Optional shuttle|Blue sign/);
+  receive('SKANDI_MASTER_CONFIG',{customerSession:{loggedIn:false}});
+  assert.match(get('#tiDetailMount').textContent,/Optional shuttle/);
+  assert.doesNotMatch(get('#tiDetailMount').textContent,/Blue sign/);
   assert.deepEqual(errors,[]);
 });

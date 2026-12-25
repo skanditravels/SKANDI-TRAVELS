@@ -1764,13 +1764,15 @@ function tiSetSwedaviaLanguage(value){
   }
 }
 
+function tripTransferGuideHtml(item){
+  if(!bookedTransfers().length)return skandiTransferGuideHtml(item);
+  const leg=flightLegs()[STATE.planIndex];
+  if(!leg||item._library!=="airports"||tiAirportIata(item)!==leg.destination)return "";
+  const {arrival,destination}=legSchedule(leg);
+  return arrival?tiAirportBookedTransferHtml({boardType:"arrivals",bookingSegment:true,iata:leg.destination,date:tiAirportDate(arrival,destination)}):"";
+}
+// Public discovery also runs in contexts without a signed-in trip.
 function skandiTransferGuideHtml(item){
-  if(bookedTransfers().length){
-    const leg=flightLegs()[STATE.planIndex];
-    if(!leg||tiAirportIata(item)!==leg.destination)return "";
-    const {arrival,destination}=legSchedule(leg);
-    return arrival?tiAirportBookedTransferHtml({boardType:"arrivals",bookingSegment:true,iata:leg.destination,date:tiAirportDate(arrival,destination)}):"";
-  }
   if(item.skandiTransferDiscoveryAvailable===false)return guideCard(t("SKANDI Transfer"),'<p class="ti-guide-copy">'+esc(t("Transfer information is temporarily unavailable."))+'</p>');
   const links=arr(item.skandiTransfers).filter(row=>text(row?.id)&&text(row?.title)).map(row=>{
     const path="/travel-info?"+new URLSearchParams({section:"transfers",item:text(row.id)});
@@ -1831,7 +1833,7 @@ function airportGuideTabs(x,a){
   ].join("");
   const distance=num(a.distanceToCityCenterKm)>0?factsHtml([["Distance from city center",`${a.distanceToCityCenterKm} km`]]):"";
   const transportation=[
-    skandiTransferGuideHtml(a),
+    tripTransferGuideHtml(a),
     guideCard("Airport transport",distance+guideBodyHtml(a.transport)),
     section("getting-there","Getting to and from the airport",s.transport,a.transportInfo),
     section("parking","Parking",s.parking,a.parkingInfo),
@@ -2780,7 +2782,7 @@ function renderOtherGuide(x){
   const remaining=sections.map(section=>guideSectionHtml(section)).join("");
   const baggageLink=travelTopicId(x)==="baggage"
     ?'<button class="ti-btn ti-btn-quiet" type="button" data-detail-action="compare-baggage">Compare baggage allowances</button>':"";
-  const content=(layout?guideCard(layout.primary,quick):"")+walkFold(x)+intro+(kind==="hotels"?skandiTransferGuideHtml(x):"")+remaining+baggageLink;
+  const content=(layout?guideCard(layout.primary,quick):"")+walkFold(x)+intro+(kind==="hotels"?tripTransferGuideHtml(x):"")+remaining+baggageLink;
   $("tiDetailMount").innerHTML=`<div class="ti-guide">
     ${guideHeaderHtml(x,{subtitle:uniq([x.city,x.country].map(text).filter(Boolean)).join(" · "),showGuide:kind==="hotels"})}
     <div class="ti-guide-stack">${content||'<p class="ti-guide-empty">There are no published details for this guide. Contact SKANDI for help with your booking.</p>'}${topicReferencePicker(x)}</div>
