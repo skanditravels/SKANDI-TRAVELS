@@ -1,13 +1,8 @@
 .sf-sheet{--sf-navy:#022e64;--sf-ink:#121d2c;--sf-rule:#354358;--sf-pale:#eef3f9;--sf-space:clamp(7px,1.3cqw,12px);container-type:inline-size;min-width:0;width:100%;color:var(--sf-ink);font:14px/1.4 Arial,Helvetica,sans-serif;overflow-wrap:anywhere;background:#fff;text-align:left}
 .sf-sheet *{box-sizing:border-box;min-width:0}
 .sf-sheet.sf-preview{padding:4%;box-shadow:0 2px 14px #0d2a471a}
-.sf-top,.sf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.sf-top{padding:2.2% 2.5%;margin-bottom:1.7%;border-bottom:1px solid #b4c1d1;background:white;color:var(--sf-navy)}
-.sf-brand{font:bold clamp(12px,2.25cqw,19px)/1.05 Arial;letter-spacing:.035em;flex:0 0 39%}
-.sf-brand img{display:block;width:100%;max-width:152px;height:clamp(26px,6.5cqw,50px);object-fit:contain;object-position:left center}
-.sf-ref{text-align:right;display:grid}
-.sf-number{font-size:clamp(11px,1.9cqw,17px);letter-spacing:.02em}
-.sf-privacy{font-size:clamp(11px,1.75cqw,15px);color:var(--sf-ink)}
+.sf-brand{min-width:0;font:700 13px/1.1 Arial,Helvetica,sans-serif;letter-spacing:.035em;color:#022e64}
+.sf-brand img{display:block;width:100%;height:100%;object-fit:contain;object-position:left center}
 .sf-summary{display:grid;grid-template-columns:19fr 56fr 25fr;border:1px solid var(--sf-rule)}
 .sf-summary>div{padding:var(--sf-space);display:grid;align-content:center;gap:6px}
 .sf-summary>div+div{border-left:1px solid var(--sf-rule)}
@@ -52,22 +47,23 @@
 }
 @media print{
   .sf-sheet{print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .sf-top,.sf-summary,.sf-group,.sf-line,.sf-words,.sf-cell{break-inside:avoid}
+  .sf-letterhead,.sf-summary,.sf-group,.sf-line,.sf-words,.sf-cell{break-inside:avoid}
   .sf-group-title{break-after:avoid}
 }
 
 /* Controlled letterhead: plain routing text, no station or IATA badges. */
-.sf-letter-band{padding:12px 4%;background:#022e64;color:white;font-weight:700;letter-spacing:.04em;font-size:11px}
+.sf-letter-band{box-sizing:border-box;height:clamp(23px,5.2cqw,31pt);padding:0;flex:none;background:#022e64;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .sf-letter-sheet.sf-preview{padding:0 0 4%}
-.sf-letter-sheet.sf-preview>:not(.sf-letter-band){margin-left:4%;margin-right:4%}
+.sf-letter-sheet.sf-preview:not(.dc-print)>:not(.sf-letter-band){margin-left:4%;margin-right:4%}
+.sf-record{container-type:inline-size}
 .sf-letter-wrap{color:#022e64;font:12px/1.35 Arial,Helvetica,sans-serif;text-align:left;margin-bottom:16px}
-.sf-letterhead{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1.5px solid #022e64;margin-bottom:12px}
-.sf-letterhead .sf-brand{flex:0 0 38%}
-.sf-letterhead .sf-brand img{max-width:180px;object-fit:contain}
-.sf-office{text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;color:#253e5b;font-size:11px;flex:1}
-.sf-identity{display:block;font-size:11px;letter-spacing:.025em;color:#022e64}
+.sf-letterhead{display:flex;position:relative;align-items:center;justify-content:space-between;gap:16px;padding:17px 0;border-bottom:1px solid #d8e2ec}
+.sf-letterhead::after{content:"";position:absolute;bottom:-1px;left:0;width:13%;height:1px;background:#009fa5;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.sf-letterhead .sf-brand{flex:0 0 min(26%,149px);height:clamp(34px,6.1cqw,48px);display:flex;align-items:center}
+.sf-office{min-width:0;text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;color:#465e7d;font:10.6px/1.32 Montserrat,Arial,sans-serif;flex:1}
+.sf-identity{display:block;font-size:11.2px;letter-spacing:.035em;font-weight:700;text-transform:uppercase;color:#022e64}
 .sf-contact{margin-top:3px}
-.sf-recipient{padding-bottom:4px}
+.sf-recipient{padding:12px 0 4px}
 .sf-recipient .sf-routing-value{margin-top:4px;white-space:pre-wrap}
 .sf-control{break-inside:avoid;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 16px;border-top:1px solid #022e64;margin:18px 0 0;padding:9px 0;color:#022e64;font:11px/1.35 Arial;text-align:left}
 .sf-control-title{grid-column:1/-1;font-size:12px;letter-spacing:.045em;text-transform:uppercase;margin-bottom:2px}
@@ -75,31 +71,30 @@
 .sf-routing-row{display:grid;grid-template-columns:38% minmax(0,1fr);gap:5px;align-items:baseline}
 .sf-routing-key{color:#516a86;font-size:10px;font-weight:600;overflow-wrap:anywhere}
 .sf-letter-foot{color:#516a86;font:10px/1.35 Arial}
-.sf-letter-footer{border-top:1px solid #a5b7ca;padding-top:8px;margin-top:18px}
+.sf-letter-footer{border-top:1px solid #d8e2ec;padding-top:12px;margin-top:18px;font:10px/1.45 Montserrat,Arial,sans-serif;color:#465e7d}
 .sf-record .document-rich-content,.sf-record .document-rich-content p,.sf-sheet .sf-prose :is(.sf-instructions,.sf-rich-content),.controlled-policy-sheet :is(.policy-body,.introduction,.document-introduction,.policy-body p,.policy-body li,.policy-body td,.policy-body th){font-size:var(--sf-body,inherit)}
 .sf-sheet .sf-prose .sf-heading{font-size:max(1em,var(--sf-body,1em))}
 .sf-sheet .sf-cell .sf-hint{font-size:var(--sf-body,11px)}
 [data-reference]:focus{outline:2px solid #317aba;outline-offset:2px}
 .sf-letter-footer,.sf-letter-page{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
-.sf-footer-copy{flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
-.sf-letter-footer .sf-member{width:115px;text-align:center;flex:0 0 115px}
-.sf-letter-footer .sf-member img{width:100%;height:24px;object-fit:contain}
-.sf-letter-page{margin-top:9px;color:#022e64}
-@container (max-width:490px){.sf-control{grid-template-columns:1fr}.sf-letterhead{gap:8px}}
+.sf-footer-copy{min-width:0;flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.sf-letter-footer .sf-member{flex:0 0 min(25%,125px);align-self:center;font-size:9px;text-align:right}
+.sf-letter-footer .sf-member img{height:19px;object-position:right center}
+.sf-letter-page{margin-top:14px;color:#465e7d;overflow-wrap:anywhere;font:10px/1.35 Arial,sans-serif}
+.sf-letter-page .sf-copy{text-align:right;flex:none;font-weight:700;color:#022e64}
+@container (max-width:490px){.sf-control{grid-template-columns:1fr}.sf-letterhead{gap:8px}.sf-letter-footer .sf-member{font-size:8px}}
+@container (max-width:360px){.sf-letterhead{align-items:flex-start;gap:10px;flex-direction:column}.sf-letterhead .sf-brand{flex:none;width:100px}.sf-office{width:100%}.sf-letter-page{flex-wrap:wrap}}
 @media print{.sf-letterhead,.sf-recipient,.sf-control,.sf-letter-footer{break-inside:avoid}}
 
 /* Shared policy document sheet. Page navigation and acknowledgement stay outside
    the letterhead; avoid badge treatments for routing values. */
 .controlled-policy-sheet{container-type:inline-size}
 .controlled-policy-sheet #policyLetterhead{margin-bottom:24px;font-family:Arial,Helvetica,sans-serif}
-.controlled-policy-sheet #policyLetterhead .sf-letter-band{margin-bottom:10px;color:white;background:#022e64}
-.controlled-policy-sheet #policyLetterhead .sf-letterhead{padding:12px 0}
 .controlled-policy-sheet #policyLetterFooter{font-family:Arial,Helvetica,sans-serif;margin-top:24px}
 .controlled-policy-sheet .sf-routing-value{font-weight:600}
 .controlled-policy-sheet .sf-routing-row .sf-routing-key{letter-spacing:.02em}
 @media print{
   .controlled-policy-sheet #policyLetterhead{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .controlled-policy-sheet #policyLetterhead .sf-letter-band{background:#022e64!important;color:white!important}
 }
 
 /* Consistent rich section reading surface, including document-width image choices. */
@@ -115,13 +110,10 @@ img[data-width="50"]{width:50%}
 img[data-width="75"]{width:75%}
 img[data-width="100"]{width:100%}
 
-.sf-sheet:not(.sf-letter-sheet){border-top:18px solid #022e64;print-color-adjust:exact}
-.sf-break{border-top:12px solid #022e64;break-before:page}
+.sf-break{break-before:page}
 
-.sf-letter-band{background:#022e64;color:#fff;print-color-adjust:exact}
-.sf-brand:not([data-brand=group])::after{content:"A SKANDI GROUP MEMBER";display:block;font:bold 7px Arial;margin-top:6px;letter-spacing:.055em}
 .sf-read-language{margin:12px 0;background:#fff;color:#022e64;padding:8px 14px;border:1px solid #9cacc0;border-radius:6px;font-size:14px}
-@media print{.sf-read-language{display:none}.controlled-policy-sheet::before{content:"";position:fixed;top:0;left:0;right:0;border-top:5mm solid #022e64}}
+@media print{.sf-read-language{display:none}.sf-letter-band{height:31pt}}
 
 /* Only the document grammar may select these treatments. */
 :is(.sf-rich-content,.document-rich-content,.rich,.policy-body) blockquote[data-block]{

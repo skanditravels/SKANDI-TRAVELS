@@ -1180,7 +1180,7 @@ test("approved language uses source answer anchors, its own block text and only 
   assert.equal(delivery.layout.grid.form_reference.afterSection,"ref-trip");
   assert.equal(delivery.layout.sections[0].anchor,"ref-trip");
   const html=f.editionHtml(delivery);
-  assert.match(html,/border-top:12px solid #022e64/);
+  assert.doesNotMatch(html,/sk-band|border-top:12px solid #022e64/);
   assert.match(html,/Totalt[\s\S]+data-block="important"[\s\S]+Kontrollera resan[\s\S]+Bokningsnummer/);
   assert.doesNotMatch(html,/Intern anteckning|Check the itinerary|ref-override/);
 });
@@ -1354,4 +1354,30 @@ test("synced air orders cover connections before ALTEA receives segments, with n
     const rows=await f.loadBookingRows(d,f.restRequest,{cart:f.cart,owned});
     assert.deepEqual(rows,{flights:[],hotels:[]});
   }
+});
+
+test("HTML confirmations, invoices and reservation sheets have a single letterhead around their content",()=>{
+  const artwork=core("documentArtwork","travelsMark,groupMemberMark,letterheadBrands",{});
+  const helpers={...core("documentLetterhead","htmlLetterhead",artwork),...core("documentEditions","editionHtml",{})};
+  const {renderInvoice}=core("invoice","renderInvoice",helpers);
+  const {renderBookingConfirmation}=core("bookingConfirmation","renderBookingConfirmation",helpers);
+  const {manifestHtml,controlledFallbackHtml}=core("reservations","manifestHtml,controlledFallbackHtml",helpers);
+  const booking={booking_reference:"TEST",status:"CONFIRMED"};
+  const edition={code:"C01",version:"1.0",fields:[],layout:{title:"Test document",language:"en",
+    letterhead:{issuer:"Issuer <sample>",office:"Office",contact:"test@example.test"},sections:[]}};
+  const invoice=renderInvoice({edition:{...edition,code:"C02"},booking});
+  const bookingHtml=renderBookingConfirmation({edition,booking,preview:true});
+  for(const html of [invoice,bookingHtml,manifestHtml("TEST",booking,[],[],"M1"),controlledFallbackHtml("TEST",booking)]){
+    assert.equal(html.match(/class="sk-band"/g)?.length,1);
+    assert.match(html,/<div class="sk-band" aria-hidden="true"><\/div>/);
+    assert.match(html,/\.sk-band\{height:31pt;background:#022e64/);
+    assert.match(html,/class="sk-mast".*data:image\/png;base64,/);
+    assert.match(html,/class="sk-end".*SKANDI Group Member/);
+  }
+  for(const html of [invoice,bookingHtml]){
+    assert.match(html,/Issuer &lt;sample&gt;<\/b>Office<br>test@example.test/);
+    assert.doesNotMatch(html,/Issuer <sample>/);
+  }
+  assert.equal(invoice.match(/id="brand_logo"/g)?.length,1);
+  assert.match(bookingHtml,/DRAFT PREVIEW/);
 });

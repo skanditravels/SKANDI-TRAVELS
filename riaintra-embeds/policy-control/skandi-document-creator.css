@@ -64,8 +64,8 @@
 .dc-preview{position:sticky;top:14px;max-height:calc(100vh - 26px);overflow:auto;padding:0 6px 10px 2px}
 .dc-preview>.dc-between{min-height:42px;margin-bottom:9px}
 .dc-sheet{min-height:0;background:white;box-shadow:0 3px 10px #243d5c1a;color:#263747;aspect-ratio:210/297;font:12px/1.48 Arial,sans-serif;display:flex;flex-direction:column;container-type:inline-size}
-.dc-sheet>div:first-child{background:#022e64;color:white;font-size:9px;font-weight:700;letter-spacing:.25px;padding:2.35% 8%}
-.dc-sheet>article{padding:7% 8%;flex:1}
+.dc-sheet>.sf-letter-band{height:31pt}
+.dc-sheet>article{padding:0 8% 4%;flex:1}
 #creator .dc-sheet h2{text-align:center;margin-bottom:4%;font-size:clamp(16px,3.8cqw,24px);color:#022e64}
 #creator .dc-sheet h3{font-size:clamp(12px,2.35cqw,16px);color:#022e64;margin:4% 0 1.2%}
 #creator .dc-sheet article>small{display:block;margin-bottom:12px;text-align:center}
@@ -107,7 +107,7 @@
 #creator .dc-sheet .dc-toc a{display:block;color:#022e64;text-decoration:none;font-size:clamp(10px,1.9cqw,13px);padding-top:4px;padding-bottom:4px;overflow-wrap:anywhere}
 #creator .dc-sheet .dc-toc a:hover,#creator .dc-sheet .dc-toc a:focus{text-decoration:underline}
 #creator .dc-sheet .dc-toc small{display:block;margin-top:8px;color:#516a86}
-#creator .dc-sheet #dcLetterFooter{margin:0 8% 4%}
+#creator .dc-sheet:not(.dc-print) #dcLetterFooter{margin:0 8% 4%}
 #creator .dc-sheet #dcLetterhead{margin-bottom:18px}
 #creator .dc-sheet #dcLetterhead+.dc-boxes{margin-top:12px}
 #creator .dc-panel article .dc-actions{flex-wrap:wrap}
@@ -255,17 +255,19 @@
 :is(#creator,#policyApp) .dc-print{position:absolute;top:0;left:0;transform-origin:top left;display:block;aspect-ratio:auto;box-shadow:none;padding:0;background:transparent;overflow:visible;min-height:0;font:var(--sf-body,10.5pt)/1.44 Arial,Helvetica,sans-serif;color:#27384c;overflow-wrap:anywhere}
 :is(#creator,#policyApp) .dc-print>.dc-papers{position:absolute;inset:0;pointer-events:none;padding:0;margin:0;background:none;color:#022e64;font:11px Arial}
 :is(#creator,#policyApp) .dc-paper{position:absolute;top:0;left:0;box-sizing:border-box;width:100%;height:var(--paper-height);background:white;box-shadow:inset 0 0 0 1px #d8e0ea;scroll-margin-top:46px}
-:is(#creator,#policyApp) .dc-paper .dc-band{padding:0 72px;background:#022e64;color:white;font:700 11px/35px Arial;letter-spacing:.045em}
+:is(#creator,#policyApp) .dc-paper .dc-band{height:31pt;background:#022e64;print-color-adjust:exact}
+:is(#creator,#policyApp) .dc-paper .sf-letterhead{margin:0 72px}
+:is(#creator,#policyApp) .dc-flow .sf-letter-wrap:empty{display:none}
 :is(#creator,#policyApp) .dc-paper .dc-folio{position:absolute;left:72px;right:72px;bottom:23px;margin:0;padding:0;letter-spacing:normal}
 :is(#creator,#policyApp) .dc-paper .sf-letter-footer{margin-top:0}
-:is(#creator,#policyApp) .dc-print>.dc-flow{position:relative;top:52px;margin:0 72px;padding:0;column-count:1;column-fill:auto;column-gap:168px;height:calc(var(--paper-height) - 182px);orphans:2;widows:2}
-:is(#creator,#policyApp) .dc-print>.dc-flow.dc-stack{height:auto;column-height:calc(var(--paper-height) - 182px);column-wrap:wrap;row-gap:206px}
+:is(#creator,#policyApp) .dc-print>.dc-flow{position:relative;top:var(--dc-top);margin:0 72px;padding:0;column-count:1;column-fill:auto;column-gap:168px;height:calc(var(--paper-height) - var(--dc-top) - var(--dc-bottom));orphans:2;widows:2}
+:is(#creator,#policyApp) .dc-print>.dc-flow.dc-stack{height:auto;column-height:calc(var(--paper-height) - var(--dc-top) - var(--dc-bottom));column-wrap:wrap;row-gap:calc(var(--dc-top) + var(--dc-bottom) + 24px)}
 :is(#creator,#policyApp) .dc-flow :is(.sf-control,.sf-summary,.sf-letter-wrap,.sf-line,.sf-cell,.dc-boxes>div,tr,img,.dc-toc a){break-inside:avoid}
 :is(#creator,#policyApp) .dc-flow :is(.dc-toc h3,h2,h3,h4,.sf-heading,.sf-group-title){break-after:avoid}
 :is(#creator,#policyApp) .dc-flow :is(.sf-break,.dc-break){break-before:column}
 :is(#creator,#policyApp) .dc-flow .sf-heading{display:block;margin:0 0 5px}
 :is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content,.sf-prose .sf-instructions,.document-rich-content :is(p,li,td,th,table),.sf-rich-content :is(p,li,td,th,table)){font-size:var(--sf-body,10.5pt);line-height:1.45}
-:is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) img{max-height:calc(var(--paper-height) - 220px)}
+:is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) img{max-height:calc(var(--paper-height) - var(--dc-top) - var(--dc-bottom) - 38px)}
 :is(#creator,#policyApp) .dc-flow .dc-prose>h3{margin:14px 0 5px;font-size:var(--heading,14pt)}
 :is(#creator,#policyApp) .dc-flow .sf-title{font-size:17pt}
 :is(#creator,#policyApp) .dc-flow :is(.sf-rich-content,.document-rich-content) :is(p,li){font-size:inherit}

@@ -518,7 +518,9 @@ test("the canvas keeps the header small, omits blank recipients and saves the se
   input('[data-prop="title"]',"Crew handbook");
   input('[data-prop="code"]',"OPS01");
   input('[data-prop="owner"]',"Guest services");
-  assert.match(q("#dcLetterhead .sf-identity").textContent,/OPS01.*1.0/);
+  assert.equal(q("#dcLetterhead .sf-identity").textContent,"SKANDI Travels");
+  assert.equal(q(".sf-letter-band").textContent,"");
+  assert.match(q("#dcLetterFooter .sf-code").textContent,/OPS01.*1.0/);
   assert.equal(q("#dcLetterhead .sf-control,.sf-recipient"),null);
   assert.equal(q("#dcLetterFooter").firstElementChild.className,"sf-control");
   assert.equal(q(".sf-control").querySelectorAll(".sf-routing-row").length,3);
@@ -572,6 +574,9 @@ test("page count reflows in both directions without copying or replacing the liv
     await new Promise(resolve=>setTimeout(resolve,10));
     assert.equal(doc.querySelectorAll("#dcPage .dc-paper").length,n);
     assert.equal(doc.querySelectorAll("#dcPage .dc-band").length,n);
+    assert.ok([...doc.querySelectorAll("#dcPage .dc-band")].every(b=>b.childNodes.length===0));
+    assert.equal(doc.querySelectorAll("#dcPage .dc-paper .sf-letterhead").length,n);
+    assert.equal(doc.querySelectorAll("#dcPage .dc-paper .sf-member").length,n);
     assert.equal(doc.querySelectorAll("#dcPage .sf-control").length,1);
     assert.equal(q(".dc-flow").lastElementChild.className,"sf-control");
     assert.equal(q("#dcPage [data-live=body]"),editor);
@@ -737,4 +742,27 @@ test("DC-04 hides table tools on a backend without the table catalog",async t=>{
   const {q}=await workspace(t);
   q('[data-key="booking"]').click();
   assert.equal(q("[data-dc=tables]"),null);
+});
+
+test("records, legacy forms and exported policies use a blank bar and the configured issuer",t=>{
+  const {w,doc,reply}=page(t,"riaintra-embeds/policy-control/skandi-policy-control");
+  const host=doc.createElement("div"),layout={kind:"FORM",header:{confidential:true},language:"sv"};
+  w.SkandiForm.mount(host,{layout,fields:[],number:"QA-01",version:"2"});
+  assert.equal(host.querySelector(".sf-letter-band").childNodes.length,0);
+  assert.match(host.querySelector(".sf-code").textContent,/QA-01.*v2.*Konfidentiellt/);
+  host.replaceChildren();
+  w.SkandiForm.decorateRecord(host,{layout:{style:"record",letterhead:{brand:"altea",issuer:"Test issuer",footerStyle:"minimal"}}});
+  assert.equal(host.querySelector(".sf-letter-band").childNodes.length,0);
+  assert.equal(host.querySelector(".sf-brand").dataset.brand,"altea");
+  assert.equal(host.querySelector(".sf-member"),null);
+  reply("SKANDI_MASTER_ASSETS",{logos:{customerFooter:"https://example.test/mark",groupMemberNavy:"https://example.test/member"}});
+  const out=doc.implementation.createHTMLDocument("Policy");
+  out.body.innerHTML="<div></div><div></div>";
+  w.SkandiForm.decoratePolicy(out.body.firstChild,out.body.lastChild,{documentId:"T1",letterhead:{
+    issuer:"Sample issuer",office:"Sample office",contact:"test@example.test"}});
+  assert.equal(out.querySelector(".sf-letter-band").childNodes.length,0);
+  assert.equal(out.querySelector(".sf-identity").textContent,"Sample issuer");
+  assert.equal(out.querySelector(".sf-letterhead img").src,"https://example.test/mark");
+  assert.equal(out.querySelector(".sf-member img").src,"https://example.test/member");
+  assert.deepEqual([...out.querySelectorAll(".sf-contact")].map(x=>x.textContent),["Sample office","test@example.test"]);
 });

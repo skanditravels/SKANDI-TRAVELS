@@ -814,7 +814,8 @@ button:focus-visible,a:focus-visible{
   }
 }
 @media print{
-  @page{size:Letter;margin:.58in .65in}
+  @page{size:Letter;margin:0 0 .58in}
+  body{box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:44pt .65in 0}
   html,body{background:#fff}
   .shell{width:auto;padding:0;margin:0}
   .layout{display:block}
@@ -1046,7 +1047,7 @@ html,body{background:#f8fafd;color:var(--sk-text);font-size:15px}
 
 /* The legal document is a corporate sheet, not a promotional hero. */
 .controlled-policy-sheet .policy-letterhead{padding:0 43px}
-.controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:-43px;margin-right:-43px;padding:12px 43px}
+.controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:-43px;margin-right:-43px}
 .controlled-policy-sheet .policy-letterfooter{margin:0 43px 28px}
 .controlled-policy-sheet .document-head{background:#fff;padding-top:0;padding-bottom:20px}
 .controlled-policy-sheet .document-head::after{display:none}
@@ -1055,12 +1056,13 @@ html,body{background:#f8fafd;color:var(--sk-text);font-size:15px}
 .controlled-policy-sheet .document-body{padding-top:16px}
 @media(max-width:650px){
  .controlled-policy-sheet .policy-letterhead{padding:0 20px}
- .controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:-20px;margin-right:-20px;padding:12px 20px}
+ .controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:-20px;margin-right:-20px}
  .controlled-policy-sheet .policy-letterfooter{margin:0 20px 22px}
 }
 @media print{
  .controlled-policy-sheet .policy-letterhead{padding:0}
- .controlled-policy-sheet .policy-letterhead .sf-letter-band{margin-left:0;margin-right:0;padding:10px}
+ .controlled-policy-sheet .policy-letterhead .sf-letter-band{position:fixed;top:0;left:0;right:0;margin:0;height:31pt}
+ .controlled-policy-sheet .sf-letterhead{padding-top:0}
  .controlled-policy-sheet .policy-letterfooter{margin:20px 0 0}
  .controlled-policy-sheet .document-head h1{font-size:23pt}
 }

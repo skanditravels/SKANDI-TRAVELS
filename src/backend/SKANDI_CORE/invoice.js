@@ -1,3 +1,4 @@
+import { htmlLetterhead } from "backend/SKANDI_CORE/documentLetterhead";
 import { editionHtml } from "backend/SKANDI_CORE/documentEditions";
 // /src/backend/SKANDI_CORE/invoice.js
 // SKANDI R-006.6 — canonical SKANDI Customer Invoice renderer. 
@@ -277,7 +278,16 @@ function buildInvoiceData({ booking = {}, passengers = [], components = [], docu
 export function renderInvoice(input = {}) {
   const data = buildInvoiceData(input);
   const injection = `<script>window.SKANDI_INVOICE_DATA=${safeJson(data)};</script>`;
-  const head='<style>body{border-top:22px solid #022e64;print-color-adjust:exact}@media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:6mm solid #022e64}}</style>';
-  const output=TEMPLATE.replace("</head>", `${injection}${head}</head>`);
-  return input.edition?output.replace(/<body[^>]*>/i,tag=>tag+editionHtml(input.edition,true)):output;
+  const {seller}=data;
+  const letter=htmlLetterhead(input.edition?.layout.letterhead||{
+    issuer:seller.legalName,office:[seller.addressLine1,seller.addressLine2].filter(Boolean).join(" · "),
+    contact:[seller.financeEmail,seller.phone,seller.website].filter(Boolean).join(" · ")
+  },true);
+  const css=`<style>body{padding-top:0}.sk-band{margin:0 -40px}.header-section{padding:0;margin-bottom:16pt;background:white;border:0}.document-title-block{text-align:left}</style>`;
+  // Keep validation, seller logo binding and the financial template intact.
+  return TEMPLATE.replace("</head>",()=>injection+letter.css+css+"</head>")
+    .replace('<div class="document-container">',tag=>tag+letter.top)
+    .replace(/<img id="brand_logo"[^>]*class="brand-logo">/,"")
+    .replace("</header>",()=>"</header>"+(input.edition?editionHtml(input.edition,true):""))
+    .replace("</footer>",()=>"</footer>"+letter.end);
 }

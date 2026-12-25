@@ -279,16 +279,22 @@ function download(){
   const doc=document.implementation.createHTMLDocument(current.title||'Policy');
   const size=current.editions?.letterhead?.fontSize||current.letterhead?.fontSize;
   const points=Number.isInteger(size)&&size>=9&&size<=16?size:10.5;
-  doc.body.innerHTML=`<style>body{font:${points}pt Arial;color:#17283b;margin:0;padding:18mm;border-top:8mm solid #022e64}h1,h2,h3{color:#022e64}
-    .sf-letterhead,.sf-letter-page{display:flex;justify-content:space-between;gap:12px;color:#022e64}
-    .sf-letterhead,.sf-letter-footer,.sf-control{padding:10px 0;font:9pt Arial;border-bottom:1px solid #b1c1cf}
-    .sf-office{text-align:right}.sf-brand,.sf-control-title{font-weight:bold;color:#022e64}
+  doc.body.innerHTML=`<style>body{font:${points}pt Arial;color:#17283b;margin:0;padding:0 18mm 18mm}h1,h2,h3{color:#022e64}
+    .sf-letter-band{height:31pt;background:#022e64;print-color-adjust:exact;-webkit-print-color-adjust:exact;margin:0 -18mm}
+    .sf-letterhead,.sf-letter-page,.sf-letter-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;font:8pt/1.4 Arial;color:#465e7d;overflow-wrap:anywhere;break-inside:avoid}
+    .sf-letterhead{position:relative;padding:13pt 0;border-bottom:1px solid #d8e2ec}
+    .sf-letterhead:after{content:"";position:absolute;bottom:-1px;left:0;width:13%;border-bottom:1px solid #009fa5}
+    .sf-office{text-align:right;white-space:pre-wrap}.sf-brand,.sf-control-title,.sf-identity{font-weight:bold;color:#022e64}
+    .sf-identity{text-transform:uppercase;letter-spacing:.035em;font-size:8.4pt}.sf-contact{margin-top:2pt}
+    .sf-brand{flex:0 0 min(26%,112pt)}.sf-brand img{display:block;width:100%;height:36pt;object-fit:contain;object-position:left center}
+    .sf-letter-footer{margin-top:16pt;border-top:1px solid #d8e2ec;padding-top:10pt}.sf-footer-copy{white-space:pre-wrap}
+    .sf-member{flex:0 0 min(25%,94pt);text-align:right}.sf-member img{height:14pt;object-position:right center}
     .sf-control{break-inside:avoid;margin-top:18pt;border-top:1px solid #022e64;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
     .sf-control-title{grid-column:1/-1;text-transform:uppercase}.sf-routing-key{margin-right:8px;color:#516a86}
     .sf-letter-page{font-size:8pt;margin-top:8pt}img{max-width:100%}
-    @media print{body{border:0}body:before{content:"";position:fixed;top:0;left:0;right:0;border-top:7mm solid #022e64}}</style><div id="exportHead"></div><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)} id="ref-${esc(x.s.id)}">${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}<div id="exportFoot"></div>`;
+    @media print{@page{margin:0 0 32pt}body{box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:44pt 36pt 0}.sf-letter-band{position:fixed;top:0;left:0;right:0;margin:0}.sf-letterhead{padding-top:0}}</style><div id="exportHead"></div><h1>${esc(current.title)}</h1>${sanitize(current.introductionHtml||'')}${flatten(current.sections||[]).map(x=>`<h${Math.min(6,2+x.depth)} id="ref-${esc(x.s.id)}">${esc(x.number)} ${esc(x.s.title)}</h${Math.min(6,2+x.depth)}>${sanitize(x.s.bodyHtml)}`).join('')}<div id="exportFoot"></div>`;
   window.SkandiForm.decoratePolicy(doc.getElementById("exportHead"),doc.getElementById("exportFoot"),current);
-  doc.querySelectorAll(".sf-letter-band,.sf-read-language").forEach(el=>el.remove());
+  doc.querySelectorAll(".sf-read-language").forEach(el=>el.remove());
   const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function renderLinkOptions(){const q=clean($('linkSearch').value).toLowerCase();const items=policies.filter(p=>[p.title,p.documentId,p.category].join(' ').toLowerCase().includes(q)).filter(p=>p.slug&&p._id&&p.status==='Published'&&((current?.scope==='internal')||p.scope==='external'));$('linkOptions').innerHTML=items.slice(0,70).map(p=>`<button class="button" style="width:100%;justify-content:flex-start;margin-bottom:7px" data-insert-policy="${esc(p._id)}">${esc(p.title)} <small class="muted">${esc(p.documentId)} · ${esc(p.scope)}</small></button>`).join('')||'<p class="muted">No matching policies with published routes.</p>'}
 function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route;const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
