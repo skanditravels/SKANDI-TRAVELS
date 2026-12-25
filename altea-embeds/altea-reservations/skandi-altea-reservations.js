@@ -1868,7 +1868,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         if (action === "confirm-order-change") confirmOrderChange();
         if (action === "export-orders") exportOrders();
         if (action === "save-preferences") savePreferences();
-        if (action === "view-generated-document") post("ALTEA_GET_DOCUMENT",{bookingId:booking()?.id||state.alteaWorkspace?.booking?.id||"",documentId:element.dataset.documentId});
+        if (action === "view-generated-document") post("ALTEA_GET_DOCUMENT",{bookingId:state.alteaWorkspace?.booking?.id||"",documentId:element.dataset.documentId});
         if (action === "open-advanced-ticketing") masterNavigate("/riaintra/home/altea/ticketing");
         if (action === "open-timatic-desk") masterNavigate("/riaintra/home/altea/timatic");
       });
@@ -2791,6 +2791,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       }
       if (message.type === "ALTEA_DOCUMENT_RESULT") {
         const documentRecord=payload.document||null;
+        if(documentRecord?.payload?.ticketLayout==="ATB_V2")return; // The ticket viewer handles the stored snapshot.
         if(documentRecord?.htmlSnapshot){
           const printWindow=window.open("","_blank","noopener,noreferrer");
           if(printWindow){

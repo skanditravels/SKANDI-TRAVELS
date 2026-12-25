@@ -13,7 +13,7 @@ import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows } from "
 import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
 import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
 import { experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore } from "backend/SKANDI_CORE/experiencePaymentEmail";
-import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { restRequest, rpcRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
 import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
 import {
   prepareAssetUploadCore,
@@ -22,7 +22,7 @@ import {
 } from "backend/SKANDI_CORE/assets";
 import { checkExternalTravelRequirements } from "backend/SKANDI_CORE/travelRequirements";
 import { renderBookingConfirmation } from "backend/SKANDI_CORE/bookingConfirmation";
-import { renderAtbTicket } from "backend/SKANDI_CORE/atbTicket";
+import { renderAtbTicket, atbTicketPdf } from "backend/SKANDI_CORE/atbTicket";
 import { renderBagTag } from "backend/SKANDI_CORE/bagTag";
 import { renderInvoice } from "backend/SKANDI_CORE/invoice";
 
@@ -509,7 +509,7 @@ export async function getAlteaBookingWorkspaceCore(input={}){
     externalExperienceOffers,externalExperienceOffersAvailable,
     booking:bookingView(b),passengers:passengers.map(passengerView),
     components:components.map(componentView),segments:segments.map(segmentView),
-    documents:documents.map(documentView),bookingDocuments,
+    documents:documents.map(r=>documentView(r.payload?.ticketLayout?{...r,html_snapshot:null}:r)),bookingDocuments,
     history:pnrHistory.map(historyView)
   }};
 }
@@ -636,7 +636,11 @@ function passengerPatch(input={},before={}){
   if(p.boardingStatus!==undefined)payload.boardingStatus=upper(p.boardingStatus,80);
   if(p.baggageCount!==undefined)payload.baggageCount=Math.max(0,Number(p.baggageCount||0));
   if(p.baggageWeight!==undefined)payload.baggageWeight=Math.max(0,Number(p.baggageWeight||0));
-  if(p.payload&&typeof p.payload==="object"){if(Object.prototype.hasOwnProperty.call(p.payload,"transferDcs"))throw new Error("TRANSFER_DCS_REQUIRES_SERVICE");Object.assign(payload,p.payload);}
+  if(p.payload&&typeof p.payload==="object"){
+    if(Object.prototype.hasOwnProperty.call(p.payload,"transferDcs"))throw new Error("TRANSFER_DCS_REQUIRES_SERVICE");
+    if(Object.keys(p.payload).some(k=>/^bcbp/i.test(k)))throw new Error("DCS_PAYLOAD_READ_ONLY");
+    Object.assign(payload,p.payload);
+  }
   body.payload=payload;body.updated_at=now();
   return body;
 }
@@ -652,6 +656,7 @@ export async function createAlteaPassengerCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
   const bookingId=clean(input.bookingId,80);if(!isUuid(bookingId)||!(await bookingRow(bookingId)))throw new Error("BOOKING_REQUIRED");
   const existing=await select("altea_passengers",{select:"id",booking_id:qeq(bookingId),limit:"500"});
+  if(Object.keys(obj(input.payload)).some(k=>/^bcbp/i.test(k)))throw Error("DCS_PAYLOAD_READ_ONLY");
   const passengerRef=clean(input.passengerRef,80)||`PAX${existing.length+1}`;
   const first=clean(input.firstName,160),last=clean(input.lastName,160);
   const rows=await insert("altea_passengers",{
@@ -1412,22 +1417,36 @@ export async function checkAlteaTravelRequirementsCore(input={}){
 
 
 
+const SERVICE_TICKETS=["TRANSFER_TICKET","TOUR_TICKET","ACTIVITY_TICKET","EXCURSION_TICKET","SERVICE_VOUCHER"];
+const atbVariant=v=>v==="BOARDING_CARD"||SERVICE_TICKETS.includes(v);
+const inactiveTicketSource=r=>["CANCELED","CANCELLED","REMOVED","VOIDED","REFUNDED","HX"].includes(upper(r?.status,80));
+function serviceVariant(component){
+  const kind=upper(component?.component_type||component?.componentType,80);
+  const sub=upper(component?.payload?.serviceType||component?.payload?.activityType||component?.payload?.tourType,80);
+  if(kind.includes("TRANSFER"))return "TRANSFER_TICKET";
+  if(kind.includes("EXCURSION")||(/TOUR|ACTIVITY|GUIDED/.test(kind)&&sub.includes("EXCURSION")))return "EXCURSION_TICKET";
+  if(kind.includes("ACTIVITY"))return "ACTIVITY_TICKET";
+  if(/TOUR|GUIDED/.test(kind))return "TOUR_TICKET";
+  return "SERVICE_VOUCHER";
+}
 function requestedDocumentSpec(value,component=null){
   const t=upper(value||"BOOKING_CONFIRMATION",80).replace(/[\s-]+/g,"_");
   if(["ETKT","E_TICKET","EMD","AIRLINE_BOARDING_PASS","AIRLINE_BAG_TAG"].includes(t))throw new Error("SUPPLIER_DOCUMENT_AUTHORITY_REQUIRED");
   if(t==="BOOKING_CONFIRMATION"||t==="CONFIRMATION")return{storageType:"booking_confirmation",variant:"BOOKING_CONFIRMATION"};
   if(t==="BOARDING_PASS"||t==="BOARDING_CARD")return{storageType:"boarding_pass",variant:"BOARDING_CARD"};
   if(t==="BAG_TAG"||t==="BAGGAGE_TAG")return{storageType:"baggage_tag",variant:"BAGGAGE_TAG"};
-  if(t==="TRANSFER_TICKET"||t==="TRANSFER_DOCUMENT"||t.startsWith("TRANSFER_"))return{storageType:"voucher",variant:"TRANSFER_TICKET"};
-  if(t==="TOUR_TICKET"||t==="ACTIVITY_TICKET"||t==="EXCURSION_TICKET"||t.startsWith("TOUR_")||t.startsWith("ACTIVITY_")||t.startsWith("EXCURSION_"))return{storageType:"voucher",variant:"TOUR_TICKET"};
+  const family=t.match(/^(TRANSFER|TOUR|ACTIVITY|EXCURSION)(?:_|$)/)?.[1];
+  if(family){
+    // Old callers sent TOUR_TICKET for all activities and excursions.
+    const resolved=serviceVariant(component);
+    const variant=family==="TOUR"&&["ACTIVITY_TICKET","EXCURSION_TICKET"].includes(resolved)?resolved:family+"_TICKET";
+    return {storageType:"voucher",variant};
+  }
   if(t==="INVOICE")return{storageType:"invoice",variant:"INVOICE"};
   if(t==="APIS_REPORT")return{storageType:"apis_report",variant:"APIS_REPORT"};
-  if(t==="TICKET")return{storageType:"ticket",variant:"SERVICE_VOUCHER"};
-  if(t.includes("VOUCHER")){
-    const ct=upper(component?.component_type||component?.componentType,80);
-    if(ct.includes("TRANSFER"))return{storageType:"voucher",variant:"TRANSFER_TICKET"};
-    if(ct.includes("TOUR")||ct.includes("ACTIVITY")||ct.includes("EXCURSION")||ct.includes("GUIDED"))return{storageType:"voucher",variant:"TOUR_TICKET"};
-    return{storageType:"voucher",variant:"SERVICE_VOUCHER"};
+  if(t==="TICKET"||t.includes("VOUCHER")){
+    const variant=serviceVariant(component);
+    return {storageType:t==="TICKET"&&variant==="SERVICE_VOUCHER"?"ticket":"voucher",variant};
   }
   return{storageType:"booking_confirmation",variant:"BOOKING_CONFIRMATION"};
 }
@@ -1435,7 +1454,7 @@ function requestedDocNumber(value,variant){
   const v=upper(value,120).replace(/[^A-Z0-9-]/g,"").slice(0,80);
   const prefix={
     BOOKING_CONFIRMATION:"BC",BOARDING_CARD:"BP",BAGGAGE_TAG:"BAG",
-    TRANSFER_TICKET:"TRF",TOUR_TICKET:"TOUR",SERVICE_VOUCHER:"VCH",
+    TRANSFER_TICKET:"TRF",TOUR_TICKET:"TOUR",ACTIVITY_TICKET:"ACT",EXCURSION_TICKET:"EXC",SERVICE_VOUCHER:"VCH",
     INVOICE:"INV",APIS_REPORT:"APIS"
   }[upper(variant,40)]||"DOC";
   return v||`SK-${prefix}-${Date.now().toString().slice(-10)}`;
@@ -1454,13 +1473,51 @@ function isSkandiDcsBooking(b={}){
     bookingType.includes("CHARTER")||
     productType.includes("CHARTER");
 }
-async function hasTransferAuthority(bookingId,componentId=""){
-  const rows=await select("altea_booking_components",{select:"id,booking_id,component_type,status",booking_id:qeq(bookingId),limit:"500"});
-  return rows.some(c=>(!componentId||c.id===componentId)&&upper(c.component_type,80).includes("TRANSFER")&&!["REMOVED","CANCELLED"].includes(upper(c.status,80)));
+// Resolve the DCS payload on the server. Never manufacture a boarding pass from
+// displayed fields or accept barcode text posted by an embedded browser.
+function resolveBoarding(booking,context,input){
+  if(!isSkandiDcsBooking(booking))throw Error("SKANDI_DCS_AUTHORITY_REQUIRED");
+  const flights=context.segments.filter(s=>!inactiveTicketSource(s)&&(/FLIGHT|^AIR$/.test(upper(s.segment_type,80))||s.flight_number));
+  const segment=input.segmentId?flights.find(s=>s.id===input.segmentId):flights.length===1?flights[0]:null;
+  if(!segment&&(input.segmentId||flights.length>1||context.segments.some(s=>s.flight_number||/FLIGHT|^AIR$/.test(upper(s.segment_type,80)))))
+    throw Error("TICKET_FLIGHT_REQUIRED");
+  context.segment=segment;
+  const p=context.passenger,pp=obj(p.payload),sp=obj(segment?.payload),bp=obj(booking.payload);
+  const singlePassenger=context.passengers.length===1,singleFlight=flights.length<=1;
+  const candidates=[
+    segment&&pp.bcbpBySegment?.[segment.id],sp.bcbpByPassenger?.[p.id],
+    (pp.bcbpSegmentId?segment?.id===pp.bcbpSegmentId:singleFlight)&&(pp.bcbpPayload||pp.bcbp_payload),
+    (sp.bcbpPassengerId?sp.bcbpPassengerId===p.id:singlePassenger)&&(sp.bcbpPayload||sp.bcbp_payload||sp.bcbp),
+    singlePassenger&&singleFlight&&(bp.bcbpPayload||bp.bcbp_payload)
+  ].filter(Boolean);
+  if(new Set(candidates).size>1)throw Error("DCS_PAYLOAD_CONFLICT");
+  if(!candidates.length)throw Error("AUTHORITATIVE_BCBP_PAYLOAD_REQUIRED");
+  return candidates[0];
 }
-function isTourComponent(component={}){
-  const type=upper(component.component_type||component.componentType,80);
-  return type.includes("TOUR")||type.includes("ACTIVITY")||type.includes("EXCURSION")||type.includes("GUIDED");
+function ticketAuthority(booking,context,input,variant){
+  if(inactiveTicketSource(booking))throw Error("TICKET_BOOKING_INACTIVE");
+  if(!context.passenger||inactiveTicketSource(context.passenger)||context.passenger.booking_id!==booking.id||
+    (input.passengerId?input.passengerId!==context.passenger.id:context.passengers.length!==1))throw Error("PASSENGER_REQUIRED");
+  if(variant==="BOARDING_CARD"){
+    context.component=null;
+    context.bcbp=resolveBoarding(booking,context,input);
+    return "SKANDI_CHARTER_DCS";
+  }
+  const c=context.component;
+  if(!c&&(input.componentId||input.departureId||variant!=="SERVICE_VOUCHER"))throw Error("TICKET_COMPONENT_REQUIRED");
+  if(c){
+    if(c.booking_id!==booking.id||inactiveTicketSource(c)||input.departureId&&input.departureId!==c.id)
+      throw Error("TICKET_COMPONENT_REQUIRED");
+    if(opsManagedTransfer(c))throw Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
+    if(upper(c.supplier,80)==="TIQETS"||reservationAffiliateTicket(obj(c.payload))||
+       /^(AIR|FLIGHT|AIRLINE|ETKT|EMD)(_|$)/.test(upper(c.component_type,80)))throw Error("SUPPLIER_DOCUMENT_AUTHORITY_REQUIRED");
+    const kind=serviceVariant(c);
+    // Inventory also stores excursions under GUIDED_TOUR and ACTIVITY.
+    if(kind!==variant&&!(variant==="EXCURSION_TICKET"&&["TOUR_TICKET","ACTIVITY_TICKET"].includes(kind)))
+      throw Error("TICKET_COMPONENT_MISMATCH");
+  }
+  context.segment=null;
+  return variant==="TRANSFER_TICKET"?"SKANDI_TRANSFER":variant==="SERVICE_VOUCHER"?"SKANDI_BOOKING":"SKANDI_TOUR";
 }
 function baggageLicensePlate(input={},booking={},passenger={},segments=[]){
   const bp=obj(booking.payload),pp=obj(passenger?.payload);
@@ -1553,12 +1610,12 @@ function renderGeneratedDocument({spec,booking,context,documentNumber,authority,
       airlineName:input.airlineName||obj(booking.payload).flightDetails?.pricingRecord?.validatingCarrier||booking.supplier||"SKANDI"
     });
   }
-  if(["BOARDING_CARD","TRANSFER_TICKET","TOUR_TICKET"].includes(spec.variant)){
+  if(atbVariant(spec.variant)){
     return renderAtbTicket({
       variant:spec.variant,booking,passenger:context.passenger||{},
       segment:context.segment||{},component:context.component||{},
       documentNumber,authority,
-      bcbpPayload:input.bcbpPayload||input.barcodePayload||""
+      bcbpPayload:context.bcbp
     });
   }
   if(spec.variant==="INVOICE"){
@@ -1612,37 +1669,28 @@ export async function generateAlteaBookingDocumentCore(input={}){
   const spec=requestedDocumentSpec(input.documentType,context.component);
   let authority="SKANDI_BOOKING";
 
-  if(spec.variant==="BOARDING_CARD"||spec.variant==="BAGGAGE_TAG"){
+  const ticket=atbVariant(spec.variant);
+  if(ticket)authority=ticketAuthority(b,context,input,spec.variant);
+  if(spec.variant==="BAGGAGE_TAG"){
     if(!isSkandiDcsBooking(b))throw new Error("SKANDI_DCS_AUTHORITY_REQUIRED");
+    if(!context.passenger)throw new Error("PASSENGER_REQUIRED");
     authority="SKANDI_CHARTER_DCS";
-  }
-  if(spec.variant==="TRANSFER_TICKET"){
-    const componentId=clean(input.componentId||input.departureId,80);
-    if(!(await hasTransferAuthority(id,componentId)))throw new Error("SKANDI_TRANSFER_AUTHORITY_REQUIRED");
-    authority="SKANDI_TRANSFER";
-  }
-  if(spec.variant==="TOUR_TICKET"){
-    if(!context.component||!isTourComponent(context.component)||["REMOVED","CANCELLED"].includes(upper(context.component.status,80))){
-      throw new Error("SKANDI_TOUR_AUTHORITY_REQUIRED");
-    }
-    authority="SKANDI_TOUR";
-  }
-  if(["BOARDING_CARD","BAGGAGE_TAG","TRANSFER_TICKET","TOUR_TICKET"].includes(spec.variant)&&!context.passenger){
-    throw new Error("PASSENGER_REQUIRED");
   }
 
   const number=requestedDocNumber(input.documentNumber,spec.variant);
   const edition=await reservationEdition(b,spec.variant,false,context);
   const html=renderGeneratedDocument({edition,spec,booking:b,context,documentNumber:number,authority,input});
+  const ticketPdf=ticket?await atbTicketPdf(html):null;
+  const ticketMetadata=ticket?{ticketLayout:"ATB_V2",assetMimeType:"application/pdf"}:{};
   const rows=await insert("altea_documents",{
     booking_id:id,passenger_id:context.passenger?.id||null,document_type:spec.storageType,document_number:number,
     status:"draft",pdf_url:null,html_snapshot:html,issued_at:null,issued_by_agent_user_id:actor(session),
     payload:{source:"SKANDI_CORE_RESERVATIONS",bookingReference:b.booking_reference,provider:"SKANDI",
-      authority,renderVariant:spec.variant,...(edition?{documentCode:edition.code,templateVersion:edition.version,language:edition.layout.language}:{}),
+      authority,renderVariant:spec.variant,...ticketMetadata,...(edition?{documentCode:edition.code,templateVersion:edition.version,language:edition.layout.language}:{}),
       contentType:spec.variant==="BAGGAGE_TAG"?"text/plain":"text/html",
       renderFormat:spec.variant==="BAGGAGE_TAG"?"ZPL":"HTML",
-      componentId:input.componentId||input.departureId||null,
-      segmentId:input.segmentId||context.segment?.id||null,assetStatus:"PENDING"}
+      componentId:ticket?context.component?.id||null:input.componentId||input.departureId||null,
+      segmentId:ticket?context.segment?.id||null:input.segmentId||context.segment?.id||null,assetStatus:"PENDING"}
   });
   const d=rows[0];if(!d?.id)throw new Error("DOCUMENT_CREATE_FAILED");
   const warnings=[];
@@ -1650,11 +1698,11 @@ export async function generateAlteaBookingDocumentCore(input={}){
     await insert("altea_booking_documents",{
       booking_id:id,passenger_id:context.passenger?.id||null,provider:"SKANDI",provider_document_id:d.id,
       document_type:spec.storageType,document_number:number,status:"DRAFT",
-      payload:{alteaDocumentId:d.id,authority,renderVariant:spec.variant,
+      payload:{alteaDocumentId:d.id,authority,renderVariant:spec.variant,...ticketMetadata,
         contentType:spec.variant==="BAGGAGE_TAG"?"text/plain":"text/html",
         renderFormat:spec.variant==="BAGGAGE_TAG"?"ZPL":"HTML",
-        componentId:input.componentId||input.departureId||null,
-        segmentId:input.segmentId||context.segment?.id||null,assetStatus:"PENDING"}
+        componentId:ticket?context.component?.id||null:input.componentId||input.departureId||null,
+        segmentId:ticket?context.segment?.id||null:input.segmentId||context.segment?.id||null,assetStatus:"PENDING"}
     });
   }catch(error){
     warnings.push({code:"BOOKING_DOCUMENT_LINK_WRITE_FAILED",message:clean(error?.message,240)});
@@ -1662,16 +1710,21 @@ export async function generateAlteaBookingDocumentCore(input={}){
 
   let assetUpload=null;
   try{
-    assetUpload=await prepareGeneratedHtmlAsset({html,booking:b,documentId:d.id,documentNumber:number,documentType:spec.variant});
-    if(assetUpload.duplicate&&assetUpload.asset){
+    if(ticket){
+      if(warnings.length)throw Error("TICKET_DOCUMENT_LINK_REQUIRED");
+      const asset=await persistTicketPdf(ticketPdf,d.id,number,spec.variant);
+      await linkGeneratedAsset({documentId:d.id,asset,session,ticketPdfVerified:true});
+    }else assetUpload=await prepareGeneratedHtmlAsset({html,booking:b,documentId:d.id,documentNumber:number,documentType:spec.variant});
+    if(assetUpload?.duplicate&&assetUpload.asset){
       await linkGeneratedAsset({documentId:d.id,asset:assetUpload.asset,session});
       assetUpload=null;
     }
   }catch(error){
-    const assetCode=upper(error?.code||error?.message||"ASSET_PREPARE_FAILED",80).replace(/[^A-Z0-9_]/g,"_").slice(0,80)||"ASSET_PREPARE_FAILED";
+    const ticketError=error?.code==="ASSET_WRITE_ACCESS_DENIED"?"ASSET_WRITE_ACCESS_DENIED":"TICKET_PDF_STORAGE_FAILED";
+    const assetCode=upper(ticket?ticketError:error?.code||error?.message||"ASSET_PREPARE_FAILED",80).replace(/[^A-Z0-9_]/g,"_").slice(0,80)||"ASSET_PREPARE_FAILED";
     warnings.push({code:assetCode,message:"Document generated, but Asset Library upload preparation failed."});
     try{
-      await patch("altea_documents",{id:qeq(d.id)},{
+      await patch("altea_documents",{id:qeq(d.id),status:"eq.draft"},{
         payload:{...obj(d.payload),assetStatus:"PREPARE_FAILED",assetErrorCode:assetCode},updated_at:now()
       });
     }catch(_){}
@@ -1690,11 +1743,45 @@ export async function generateAlteaBookingDocumentCore(input={}){
   };
 }
 
-async function linkGeneratedAsset({documentId,manifestId,asset,session}){
+// Tickets have one private PDF and a matching HTML print snapshot. Do not
+// expose storage credentials or ask the browser to upload the passenger data.
+async function persistTicketPdf(pdf,id,number,variant){
+  const sha256=createHash("sha256").update(pdf).digest("hex"),mimeType="application/pdf";
+  const prepared=await prepareAssetUploadCore({
+    file:{name:number+".pdf",type:mimeType,size:pdf.length},sha256,visibility:"PRIVATE",assetType:"DOCUMENT",
+    libraryRoot:"SKANDI",libraryFolder:"ALTEA Reservations",librarySubfolder:"Tickets",category:"Documents",
+    brand:"SKANDI",system:"ALTEA Reservations",contextSystem:"ALTEA Reservations",
+    contextRecordType:"ALTEA_DOCUMENT",contextRecordId:id,fieldName:"generated_file",role:variant
+  });
+  let asset=prepared.duplicate&&prepared.exactDuplicates?.[0];
+  if(!asset){
+    const target=prepared.upload;
+    if(!prepared.requestId||target?.bucket!=="skandi-private-assets"||!target.storagePath||target.contentType!==mimeType)
+      throw Error("TICKET_PDF_UPLOAD_UNAVAILABLE");
+    const saved=await storageUploadBase64Object({bucket:target.bucket,path:target.storagePath,
+      dataBase64:pdf.toString("base64"),mimeType,upsert:false});
+    if(!saved.ok||saved.path!==target.storagePath||saved.sizeBytes!==pdf.length)throw Error("TICKET_PDF_UPLOAD_FAILED");
+    asset=(await finalizeAssetUploadCore({requestId:prepared.requestId})).asset;
+  }
+  if(!asset?.id||asset.visibility!=="PRIVATE"||asset.bucket!=="skandi-private-assets"||asset.system!=="ALTEA Reservations"||
+      asset.sha256!==sha256||asset.sizeBytes!==pdf.length||asset.mimeType!==mimeType)throw Error("TICKET_ASSET_MISMATCH");
+  return asset;
+}
+async function linkGeneratedAsset({documentId,manifestId,asset,session,ticketPdfVerified=false}){
   if(documentId){
     const d=(await select("altea_documents",{select:"*",id:qeq(documentId),limit:"1"}))[0];
     if(!d)throw new Error("DOCUMENT_NOT_FOUND");
     const payload={...obj(d.payload),assetId:asset.id,assetCode:asset.assetCode,assetStatus:"STORED"};
+    if(d.payload?.ticketLayout==="ATB_V2"){
+      if(d.status!=="draft"||!ticketPdfVerified)throw Error("TICKET_ASSET_MISMATCH");
+      await registerAssetUsageCore({assetId:asset.id,system:"ALTEA Reservations",recordType:"ALTEA_DOCUMENT",recordId:documentId,usageRole:d.document_type,fieldName:"generated_file"},session);
+      const links=await patch("altea_booking_documents",{booking_id:qeq(d.booking_id),provider_document_id:qeq(documentId),provider:"eq.SKANDI",status:"eq.DRAFT"},
+        {status:"ACTIVE",payload:{...payload,alteaDocumentId:documentId}});
+      if(links.length!==1||links[0].payload?.assetId!==asset.id)throw Error("TICKET_DOCUMENT_LINK_REQUIRED");
+      const issued=await patch("altea_documents",{id:qeq(documentId),status:"eq.draft"},{status:"issued",issued_at:now(),payload,updated_at:now()});
+      if(issued.length!==1||issued[0].status!=="issued")throw Error("TICKET_ISSUE_FAILED");
+      return;
+    }
     await patch("altea_documents",{id:qeq(documentId)},{status:"issued",issued_at:d.issued_at||now(),payload,updated_at:now()});
     await patch("altea_booking_documents",{provider_document_id:qeq(documentId)},{status:"ACTIVE",payload:{alteaDocumentId:documentId,assetId:asset.id,assetCode:asset.assetCode}});
     await registerAssetUsageCore({assetId:asset.id,system:"ALTEA Reservations",recordType:"ALTEA_DOCUMENT",recordId:documentId,usageRole:d.document_type,fieldName:"generated_file"},session);
@@ -1737,7 +1824,7 @@ export async function requestAlteaDocumentDeliveryCore(input={}){
   const componentId=clean(input.componentId,80);
   if (doc.document_type==="voucher") {
     if (!isUuid(componentId) || componentId!==p.componentId ||
-        !["TOUR_TICKET","TRANSFER_TICKET","SERVICE_VOUCHER"].includes(p.renderVariant) ||
+        !SERVICE_TICKETS.includes(p.renderVariant) ||
         (await componentRow(componentId))?.booking_id!==id) invalid();
   } else if (doc.document_type!=="booking_confirmation" || p.renderVariant!=="BOOKING_CONFIRMATION" || componentId || p.componentId) invalid();
   const recipient=experienceRecipient(booking);

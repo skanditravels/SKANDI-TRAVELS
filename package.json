@@ -27,6 +27,7 @@
     "@wix/site-location": "1.34.0",
     "@wix/stores": "1.0.823",
     "amadeus": "11.0.0",
+    "bwip-js": "4.11.4",
     "html-to-text": "9.0.5",
     "htmlparser2": "8.0.2",
     "livekit-server-sdk": "2.15.5",
