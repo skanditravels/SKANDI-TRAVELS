@@ -110,13 +110,15 @@ export function policyContentLinks(root,raw,ids){
 async function usage(row,input,actor){
   const offset=offsetOf(input),contains='cs.["'+row.id+'"]';
   const query={order:"updated_at.desc,id.asc",offset,limit:pageSize+1};
-  const [designs,policies]=await Promise.all([
+  const [designs,policies,replacements]=await Promise.all([
     restRequest({table,query:{...query,active:"eq.false","payload->>source":"eq.SKANDI_CREATOR_V1","payload->sharedIds":contains,
       select:"id,title,entity_id,status,member_id,kind:payload->design->>kind,versions:payload->sharedVersions,state:payload->flow->>state"}}),
     restRequest({table:"legal_policies",query:{...query,order:"updated_at.desc,policy_id.asc",deleted_at:"is.null",
-      "sections->0->editions->sharedIds":contains,select:"policy_id,document_id,title,status,scope,versions:sections->0->editions->sharedVersions"}})
+      "sections->0->editions->sharedIds":contains,select:"policy_id,document_id,title,status,scope,versions:sections->0->editions->sharedVersions"}}),
+    restRequest({table,query:{...query,active:"eq.false",status:"eq.DRAFT","payload->>source":"eq.SKANDI_POLICY_REVISION_V1",
+      "payload->card->>review_state":"neq.ARCHIVED","payload->sharedIds":contains,select:"id,title,entity_id,versions:payload->sharedVersions,card:payload->card"}})
   ]);
-  ensure(Array.isArray(designs)&&Array.isArray(policies),"CREATOR_SHARED_UNAVAILABLE");
+  ensure(Array.isArray(designs)&&Array.isArray(policies)&&Array.isArray(replacements),"CREATOR_SHARED_UNAVAILABLE");
   const documents=[];
   let restricted=0;
   for(const r of designs.slice(0,pageSize)){
@@ -127,7 +129,9 @@ async function usage(row,input,actor){
   }
   for(const r of policies.slice(0,pageSize))documents.push({id:r.policy_id,code:r.document_id,title:r.title,
     kind:"POLICY",scope:r.scope,status:r.status,revision:r.versions?.[row.id]});
-  return {documents,restricted,more:Math.max(designs.length,policies.length)>pageSize};
+  for(const r of replacements.slice(0,pageSize))documents.push({id:"DCR-"+r.id,code:r.entity_id,title:r.title,
+    kind:"POLICY",scope:r.card.scope,status:r.card.status,revision:r.versions?.[row.id]});
+  return {documents,restricted,more:Math.max(designs.length,policies.length,replacements.length)>pageSize};
 }
 
 export async function sharedContent(action,input,session,skId,caps){

@@ -49,7 +49,7 @@ function fixture(references={}) {
     }
     if(method==="PATCH")rows.forEach(r=>Object.assign(r,structuredClone(body)));
     if(method==="GET"&&query.select?.includes("versions:")){
-      rows=rows.map(r=>({...r,versions:r.payload?.sharedVersions||r.sections?.[0]?.editions?.sharedVersions,kind:r.payload?.design.kind}));
+      rows=rows.map(r=>({...r,versions:r.payload?.sharedVersions||r.sections?.[0]?.editions?.sharedVersions,card:r.payload?.card,kind:r.payload?.design?.kind}));
     }else if(table==="document_templates"&&query["payload->>source"]==="eq.SKANDI_CONTENT_V1"){
       if(query.select?.includes("category:")||query.select==="id,revision:payload->revision")rows=rows.map(r=>({...r,...r.payload}));
     }else if(table==="document_templates"&&method==="GET"&&!(query.select==="id"&&query.file_url)){
@@ -1477,4 +1477,80 @@ test("DocuNet shortcuts require the exact published document, revision, checksum
   for(const invalid of [{pages:{en:1,sv:6},checksum},{pages:{en:1,sv:1},checksum},{pages:{en:1,sv:3},checksum:"b".repeat(64)}]){
     idx=invalid;assert.deepEqual(await creatorPages(doc,rev),{});
   }
+});
+
+test("DC-06 comments resolve stable section IDs on the locked copy and reminders stay inside the assigned review",async()=>{
+  const f=governed(),saved=await f.save(bookingTemplate());
+  const pending=await f.submit(saved),section=saved.design.sections[0];
+  const {row:dated}=await f.run("DEADLINE",pending,{due:"2099-04-10"});
+  assert.equal(dated.flow.due,"2099-04-10");
+  await assert.rejects(f.run("DEADLINE",dated,{due:"2020-01-01"}),/RELEASE_DATE/);
+  const {row:reminded}=await f.run("REMIND",dated);
+  assert.equal(reminded.flow.remindedOn,new Date().toISOString().slice(0,10));
+  await assert.rejects(f.run("REMIND",reminded),/ALREADY_REMINDED/);
+  f.become("OT1234");
+  assert.deepEqual((await f.run("LIST")).inbox,[]);
+  f.become("QA1234");
+  const inbox=(await f.run("LIST")).inbox;
+  assert.equal(inbox[0].remindedOn,reminded.flow.remindedOn);
+  assert.equal(inbox[0].due,dated.flow.due);
+  await assert.rejects(f.run("REMIND",reminded,{assigned:true}),/CREATOR_ACCESS/);
+  await assert.rejects(f.run("COMMENT",reminded,{assigned:true,sectionId:randomUUID(),comment:"Test"}),/REVIEW_SECTION/);
+  const comment={assigned:true,sectionId:section.reviewId,title:"Untrusted heading",comment:"Check this wording"};
+  const item=(await f.run("COMMENT",reminded,comment)).row;
+  assert.deepEqual(item.flow.events.at(-1).section,{sectionId:section.reviewId,number:"1",title:section.title});
+  await f.run("RETURN",item,comment);
+  f.become("TE1234");
+  const returned=(await f.run("OPEN",item)).row;
+  assert.equal(returned.flow.events.at(-1).section.sectionId,section.reviewId);
+  const resubmitted=await f.submit(returned);
+  assert.equal(resubmitted.flow.remindedOn,"");
+  f.become("QA1234");
+  await f.run("APPROVE",resubmitted,{assigned:true});
+  f.become("TE1234");
+  await f.run("PUBLISH",(await f.run("OPEN",item)).row);
+  assert.doesNotMatch(JSON.stringify(f.db.document_definitions),/Check this wording|remindedOn|QA1234/);
+});
+test("DC-06 restoration forks only a verified ancestor, preserves live controls and requires a new review",async()=>{
+  const f=governed(),source=bookingTemplate();
+  source.title="Original booking";source.approval=false;
+  const {row:first}=await f.run("PUBLISH",await f.save(source));
+  const {row:revision}=await f.run("REVISE",first);
+  revision.design.title="Current booking";revision.design.approval=true;
+  const live=(await f.run("PUBLISH",await f.save(revision.design,revision))).row;
+  const before=structuredClone(f.db.document_definitions[0]);
+  const input={comment:"Reinstate the approved wording",versionId:first.id,design:{title:"Injected"}};
+  await assert.rejects(f.run("RESTORE",live,{...input,versionId:randomUUID()}),/CREATOR_ACCESS/);
+  await assert.rejects(f.run("RESTORE",live,{...input,comment:" "}),/REVIEW_NOTE/);
+  await assert.rejects(f.run("RESTORE",live,{...input,confirmed:false}),/REVIEW_STATE/);
+  const {row:draft}=await f.run("RESTORE",live,input);
+  assert.equal(draft.design.title,"Original booking");
+  assert.equal(draft.design.approval,true);
+  assert.equal(draft.status,"DRAFT");
+  assert.equal(draft.flow.events[0].fromVersion,first.receipt.version);
+  assert.equal(draft.flow.required,true);
+  assert.equal(draft.parentId,live.id);
+  await assert.rejects(f.run("PUBLISH",draft),/APPROVAL_REQUIRED/);
+  assert.deepEqual(f.db.document_definitions[0],before);
+  const approved=await f.accept(draft);
+  const {row:released}=await f.run("PUBLISH",approved);
+  const {history}=await f.run("HISTORY",released);
+  assert.deepEqual(history.map(v=>v.status),["PUBLISHED","SUPERSEDED","SUPERSEDED"]);
+  assert.deepEqual(history.map(v=>v.version),["1.3","1.2","1.1"]);
+  await assert.rejects(f.run("RESTORE",live,input),/DOCUMENT_CHANGED_RELOAD/);
+});
+
+test("shared content usage includes open policy revisions and excludes archived copies",async()=>{
+  const f=governed(),item=(await f.run("SHARED_APPROVE",{},clause())).item;
+  f.db.legal_policies=[];
+  const id=randomUUID();
+  const draft={id,member_id:"TE1234",title:"Conditions",entity_id:"BC01",status:"DRAFT",active:false,
+    payload:{source:"SKANDI_POLICY_REVISION_V1",card:{scope:"external",status:"Draft",review_state:"CHANGES"},
+      sharedIds:[item.id],sharedVersions:{[item.id]:1}}};
+  f.db.document_templates.push(draft);
+  const {documents}=await f.run("SHARED_USAGE",item);
+  assert.equal(documents[0].id,"DCR-"+id);
+  assert.equal(documents[0].kind,"POLICY");
+  draft.payload.card.review_state="ARCHIVED";
+  assert.equal((await f.run("SHARED_USAGE",item)).documents.length,0);
 });

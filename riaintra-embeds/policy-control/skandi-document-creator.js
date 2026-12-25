@@ -67,6 +67,9 @@ const errors={
   DOCUMENT_ISSUER_INVALID:"Check the registered issuer and office. A US letter needs a contact and a Swedish letter needs an organisation number.",
   DOCUMENT_TRANSLATION_REVIEW:"Review changed translations in the Translation Center or hold them out of this release.",
   DOCUMENT_TRANSLATION_INCOMPLETE:"Finish the translated fields and sections in Languages.",
+  CREATOR_BASE_CHANGED:"The published policy changed. Open its latest version before starting another revision.",
+  CREATOR_REVIEW_SECTION:"Select a section from the saved document and retry.",
+  CREATOR_ALREADY_REMINDED:"This review already has a reminder today.",
   CREATOR_REVIEWER:"Choose a different, active staff reviewer with the right department and document permissions.",
   CREATOR_SELF_APPROVAL:"A different staff member must approve this version.",
   CREATOR_APPROVAL_REQUIRED:"Complete independent review for this version before publication.",
@@ -109,7 +112,7 @@ const errors={
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
 let profiles=null,tableSources=null;
-let releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
+let revisionManagement=false,releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
@@ -292,27 +295,31 @@ function languageList(r){
 }
 function catalog(){
   const today=new Date().toISOString().slice(0,10);
+  const due=r=>revisionManagement?window.SkandiRelease.deadline(r.due,r.remindedOn):r.due?"Due "+r.due:"";
   const policies=(shared?.policyRows?.()||[]).map(p=>({
     id:p._id,kind:"POLICY",languages:p.languages,title:p.title,code:p.documentId,owner:p.owner,version:p.version,
-    status:p.reviewState==="SCHEDULED"?"SCHEDULED":String(p.status||"").toUpperCase(),updatedAt:p.updatedAt,
+    due:p.due,remindedOn:p.remindedOn,status:p.reviewState==="PROCESSING"?"PROCESSING":p.reviewState==="SCHEDULED"?"SCHEDULED":String(p.status||"").toUpperCase(),updatedAt:p.updatedAt,
     assigned:p.reviewState==="IN_REVIEW"&&p.reviewer===reviewActor,
     destination:p.scope==="internal"?"Internal Policies":"Public Policies",
-    issue:p.reviewState==="SCHEDULED"?"Release "+p.runAt:p.reviewState==="IN_REVIEW"?
-      (p.reviewer===reviewActor?"Assigned to you":"With "+p.reviewer)+(p.due?" · Due "+p.due:""):
-      p.reviewState==="CHANGES"?"Changes requested":p.reviewState==="APPROVED"?"Ready to release":
+    issue:p.reviewState==="PROCESSING"?"Check publication status":p.reviewState==="SCHEDULED"?"Release "+p.runAt:p.reviewState==="IN_REVIEW"?
+      (p.reviewer===reviewActor?"Assigned to you":"With "+p.reviewer)+(due(p)?" · "+due(p):""):
+      p.lastAction==="RELEASE_FAILED"?"Check failed release":p.reviewState==="CHANGES"?(p.baseVersion&&p.lastAction!=="RETURN"?"Revising v"+p.baseVersion:"Changes requested"):p.reviewState==="APPROVED"?"Ready to release":
       p.status==="In Review"?"Policy awaiting review":p.status==="Published"&&p.reviewDate&&p.reviewDate.slice(0,10)<=today?"Review due · "+p.reviewDate.slice(0,10):""
   }));
   const superseded=new Set(rows.filter(r=>r.parentId&&["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(r.status)).map(r=>r.parentId));
   return [...[...inboxRows,...rows].map(r=>({...r,destination:manual(r)?"DocuNet":"Document Control",
     status:superseded.has(r.id)?"SUPERSEDED":r.status==="PUBLISHED"&&r.expiresOn&&r.expiresOn<=today?"EXPIRED":r.status,
     issue:superseded.has(r.id)?"":r.releaseFailed?"Check failed release":r.status==="IN_REVIEW"?(r.assigned?"Assigned to you":"With "+r.reviewer)+
-      (r.due?(r.due<today?" · Overdue ":" · Due ")+r.due:""):r.status==="SCHEDULED"?"Release "+r.releaseDate:
+      (due(r)?" · "+due(r):""):r.status==="SCHEDULED"?"Release "+r.releaseDate:
       r.status==="APPROVED"?"Ready to release":r.reviewState==="CHANGES"?"Changes requested":
       r.status==="PUBLISHED"&&r.expiresOn&&r.expiresOn<=new Date(Date.now()+7*86400000).toISOString().slice(0,10)?
       (r.expiresOn<=today?"Expired ":"Expires ")+r.expiresOn:
       r.status==="DRAFT"&&Object.values(r.translationStatus||{}).some(s=>["outdated","incomplete","review"].includes(s))?
       "Translation review needed":r.status==="STAGED"?"Ready for DocuNet review":r.status==="PROCESSING"?"Check publication status":""})),...policies]
     .sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+}
+function urgent(r){
+  return r.assigned&&(r.remindedOn||r.due&&r.due<=new Date(Date.now()+3*86400000).toISOString().slice(0,10));
 }
 function listRows(){
   const words=filters.query.trim().toLowerCase().split(/\s+/);
@@ -322,8 +329,9 @@ function listRows(){
         filters.language!=="all"&&!codes.includes(filters.language))return false;
     const parts=[r.title,r.code,r.owner,kinds[r.kind],r.destination,...codes,...codes.map(c=>languages[c]),r.issue,labels[r.status]||r.status].join(" ").toLowerCase();
     return (filters.type==="all"||r.kind===filters.type)&&words.every(s=>parts.includes(s))&&
-      (filters.status==="all"||filters.status===r.status||filters.status==="STAGED"&&["IN REVIEW","IN_REVIEW"].includes(r.status)||filters.status==="assigned"&&r.assigned||filters.status==="ARCHIVED"&&["SUPERSEDED","WITHDRAWN","EXPIRED"].includes(r.status)||filters.status==="attention"&&r.issue);
+      (filters.status==="all"||filters.status===r.status||filters.status==="STAGED"&&["IN REVIEW","IN_REVIEW"].includes(r.status)||filters.status==="assigned"&&r.assigned||filters.status==="reminders"&&urgent(r)||filters.status==="ARCHIVED"&&["SUPERSEDED","WITHDRAWN","EXPIRED"].includes(r.status)||filters.status==="attention"&&r.issue);
   });
+  if(filters.status==="reminders")matches.sort((a,b)=>(a.due||"z").localeCompare(b.due||"z"));
   if(filters.sort==="title")matches.sort((a,b)=>String(a.title||"").localeCompare(b.title||"",undefined,{numeric:true,sensitivity:"base"}));
   if(filters.sort==="oldest")matches.reverse();
   if(!matches.length)return `<div class="dc-empty"><p>${listWarning?"Some documents could not be loaded. Refresh to retry.":filters.status==="attention"?"No items in this view need review.":"No matching documents."}</p>
@@ -338,9 +346,10 @@ function listRows(){
     <span class="dc-modified">${esc(r.updatedAt?.slice(0,10)||"—")}</span></button>`).join("");
 }
 function library(){
-  const count=catalog().filter(r=>r.issue).length;
+  const records=catalog(),count=records.filter(r=>r.issue).length;
+  const reminders=revisionManagement?records.filter(urgent).length:0;
   return `<section class="dc-library"><div class="dc-between"><h2>Document library</h2>${button("refresh","Refresh")}</div>
-    <nav class="dc-filters" aria-label="Document status">${Object.entries({all:"All documents",attention:"Needs attention"+(count?" ("+count+")":""),...(releaseWorkflow?{assigned:"Assigned to me"}:{}),DRAFT:"Drafts",STAGED:"In review",...(releaseWorkflow?{APPROVED:"Approved",SCHEDULED:"Scheduled"}:{}),PUBLISHED:"Published",ARCHIVED:"Archived"}).map(([k,label])=>button("filter",label,`data-key="${k}" aria-pressed="${filters.status===k}"`)).join("")}</nav>
+    <nav class="dc-filters" aria-label="Document status">${Object.entries({all:"All documents",attention:"Needs attention"+(count?" ("+count+")":""),...(releaseWorkflow?{assigned:"Assigned to me",...(reminders||filters.status==="reminders"?{reminders:"Review reminders ("+reminders+")"}:{})}:{}),DRAFT:"Drafts",STAGED:"In review",...(releaseWorkflow?{APPROVED:"Approved",SCHEDULED:"Scheduled"}:{}),PUBLISHED:"Published",ARCHIVED:"Archived"}).map(([k,label])=>button("filter",label,`data-key="${k}" aria-pressed="${filters.status===k}"`)).join("")}</nav>
     <div class="dc-search"><input type="search" id="dcSearch" placeholder="Search title, code, owner or destination" value="${esc(filters.query)}" aria-label="Search documents">
       <select id="dcKind" aria-label="Filter by type">${options({all:"All types",...kinds},filters.type)}</select>
       <select id="dcDestination" aria-label="Filter by destination">${options({all:"All destinations",DocuNet:"DocuNet","Document Control":"Document Control","Internal Policies":"Internal Policies","Public Policies":"Public Policies"},filters.destination)}</select>
@@ -727,12 +736,17 @@ function releasePanel(disabled){
     disabled||(!stage&&(later||expired)?"disabled":""),"dc-primary"):"";
   const history=button("history","Version history",dirty?"disabled":"");
   const dates=[d.effectiveDate&&"Effective "+d.effectiveDate,d.expiresOn&&"Expires "+d.expiresOn].filter(Boolean).join(" · ");
-  const info=f.reviewer?`<p>${esc(f.author)} → <b>${esc(f.reviewer)}</b> · ${esc(f.departmentName)}${f.due&&status==="IN_REVIEW"?" · Due "+esc(f.due):""}</p>`:"";
+  const info=f.reviewer?`<p>${esc(f.author)} → <b>${esc(f.reviewer)}</b> · ${esc(f.departmentName)}${status==="IN_REVIEW"&&(f.due||f.remindedOn)?" · "+esc(window.SkandiRelease.deadline(f.due,f.remindedOn)):""}</p>`:"";
   const log=f.events?.length?`<details ${["IN_REVIEW","CHANGES"].includes(f.state)?"open":""}><summary>Activity and comments</summary>${window.SkandiRelease.timeline(f.events)}</details>`:"";
   let controls="";
   if(status==="IN_REVIEW"){
-    controls=note+`<div class="dc-actions">${action("COMMENT","Add comment")}
+    controls=(revisionManagement?window.SkandiRelease.sectionPicker(d.sections,"rvSection"):"")+note+`<div class="dc-actions">${action("COMMENT","Add comment")}
       ${assigned?action("RETURN","Request changes")+action("APPROVE","Approve version","dc-primary"):action("RECALL","Recall for editing")}</div>`;
+    if(revisionManagement&&!assigned)controls+=`<details><summary>Deadline and reminders</summary>
+      <p>Reviews appear in the reviewer's reminders three days before the deadline. Flag one earlier in Document Creator. No email is sent.</p>
+      <label>Review due date (UTC)<input type="date" id="rvDue" min="${when}" value="${esc(f.due)}"></label>
+      <div class="dc-actions">${action("DEADLINE","Update deadline")}
+        ${f.remindedOn===when?"Reminder posted today":action("REMIND","Post reminder")}</div></details>`;
   }else if(status==="SCHEDULED"){
     controls=`<p>Scheduled for ${esc(f.runAt)} UTC. The hourly job checks the current permissions and saved version before release.</p>${action("UNSCHEDULE","Cancel schedule")}`;
   }else if(status==="DRAFT"){
@@ -756,6 +770,8 @@ function releasePanel(disabled){
   }
   return `<section class="rv-panel"><h3>${assigned?"Assigned to you":f.state==="CHANGES"?"Changes requested":labels[status]||"Release"}</h3>
     ${info}${dates?`<p>${esc(dates)} · UTC</p>`:""}
+    ${row.revising&&!["PUBLISHED","WITHDRAWN","SUPERSEDED"].includes(status)?"<p>Preparing this revision does not replace the published copy.</p>":""}
+    ${manual(d)&&d.requiresAcknowledgement?"<p>Staff must acknowledge each new DocuNet revision separately.</p>":""}
     ${!manual(d)?`<p>Approval for individual copies · <b>${d.approval?"Required":"Not required"}</b></p>`:""}
     ${expired?"<p>This version has expired. Create a revision to resume use.</p>":later&&!stage?"<p>Publication is unavailable before the effective date. An independently approved version can be scheduled.</p>":""}
     <div class="dc-actions">${history}${releaseButton}</div>${controls}${log}</section>`;
@@ -763,9 +779,10 @@ function releasePanel(disabled){
 function reviewAction(key){
   const comment=$(key==="ARCHIVE"?"rvArchive":"rvNote")?.value.trim()||"";
   const input={id:row.id,updatedAt:row.updatedAt,assigned:row.assigned===true,confirmed:true,comment,
-    reviewer:$("rvReviewer")?.value,due:$("rvDue")?.value,runAt:$("rvRun")?.value};
+    sectionId:$("rvSection")?.value,reviewer:$("rvReviewer")?.value,due:$("rvDue")?.value,runAt:$("rvRun")?.value};
   if(["RETURN","ARCHIVE","WITHDRAW","COMMENT"].includes(key)&&!comment)return notice(errors.CREATOR_REVIEW_NOTE,true);
-  const confirmation={SUBMIT:"Lock this version and send it for independent review?",APPROVE:"Approve this exact version? The author must publish it separately.",
+  const confirmation={REMIND:"Post a reminder in the reviewer's Document Creator inbox?",DEADLINE:"Change this review deadline?",
+    SUBMIT:"Lock this version and send it for independent review?",APPROVE:"Approve this exact version? The author must publish it separately.",
     RECALL:"Return this version to editing and clear any approval?",RETURN:"Send this version back for changes?",
     SCHEDULE:"Authorize automatic publication on the selected UTC date?",WITHDRAW:"Withdraw this version from its destination?",
     UNSCHEDULE:"Cancel the scheduled publication?",ARCHIVE:"Archive this private draft?"};
@@ -778,7 +795,7 @@ function reviewAction(key){
     }
     if(!result.row?.updatedAt)throw Error("CREATOR_UNCONFIRMED");
     select(result.row);navigate("review");
-    return ({SUBMIT:"Sent for review.",COMMENT:"Comment added.",RECALL:"Ready for editing.",SCHEDULE:"Publication scheduled.",
+    return ({REMIND:"In-app reminder posted.",DEADLINE:"Deadline updated.",SUBMIT:"Sent for review.",COMMENT:"Comment added.",RECALL:"Ready for editing.",SCHEDULE:"Publication scheduled.",
       UNSCHEDULE:"Schedule cancelled.",WITHDRAW:"Version withdrawn.",ARCHIVE:"Draft archived."})[key];
   });
 }
@@ -1506,6 +1523,7 @@ async function load(){
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     releaseWorkflow=!!(result.releaseWorkflow&&window.SkandiRelease);
     releaseChecks=releaseWorkflow&&result.releaseChecks===true;
+    revisionManagement=releaseWorkflow&&result.revisionManagement===true;
     inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
     editions=result.editions===true;
@@ -1674,7 +1692,15 @@ root.addEventListener("click",e=>{
     const fetchVersion=versionId=>request("HISTORY",{...identity,versionId});
     return run("Loading version history…",async()=>{
       const result=await fetchVersion();
-      window.SkandiRelease.creatorHistory(row,result,fetchVersion);
+      const restore=revisionManagement&&row.status==="PUBLISHED"&&!row.assigned?async(versionId,comment)=>{
+        let res;
+        try{res=await request("RESTORE",{...identity,versionId,comment,confirmed:true});}
+        catch(error){throw Error(errors[error.message]||unknown);}
+        if(!res.row?.revising||res.row.status!=="DRAFT")throw Error(unknown);
+        select(res.row);navigate("details");
+        notice("Earlier wording restored to a new draft. Check dates and translations before review.");
+      }:null;
+      window.SkandiRelease.creatorHistory(row,result,fetchVersion,restore);
     });
   }
   if(action==="workflow"&&row&&releaseWorkflow&&!dirty)return reviewAction(key);
@@ -1951,10 +1977,13 @@ function referenceContext(){
 window.SKANDICreator={show,referenceContext,sharedLibrary,hasLibrary:()=>libraryEnabled,libraryApi,supportsLayout:()=>layoutTools,supportsBlocks:()=>!!profiles,refreshLibrary(){
   if(!d&&$("dcRows")){
     $("dcRows").innerHTML=listRows();
-    const count=catalog().filter(r=>r.issue).length;
+    const records=catalog(),count=records.filter(r=>r.issue).length;
+    const reminders=root.querySelector('[data-dc="filter"][data-key="reminders"]');
+    if(revisionManagement&&records.some(urgent)&&!reminders){draw();return;}
+    if(reminders)reminders.textContent="Review reminders ("+records.filter(urgent).length+")";
     root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
   }
-},async comparePolicy(policyId,updatedAt,revisionId){return request("POLICY_COMPARE",{policyId,updatedAt,revisionId});},
+},async comparePolicy(policyId,updatedAt,revisionId,prior=false){return request("POLICY_COMPARE",{policyId,updatedAt,revisionId,prior});},
 async reviewPolicy(input){
   try{return await request("POLICY_REVIEW",input);}
   catch(error){throw Error(errors[error.message]||unknown);}

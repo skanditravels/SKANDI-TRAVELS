@@ -2,7 +2,7 @@ import { parseDocument } from "./helpers/document-rich-parser.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 
 function backend(file,bindings,names) {
@@ -18,9 +18,30 @@ const policy={
 };
 function fixture() {
   const f={policy:structuredClone(policy),writes:[],reads:[],history:[],files:[],session:{profile:{skId:"AA1111"},apps:[{id:"policy-control"}]}};
+  f.drafts=[];
   const restRequest=async({table,method="GET",body,query})=>{
+    if(table==="document_templates"&&query?.["payload->>source"]!=="eq.SKANDI_CONTENT_V1"){
+      if(method==="POST"){
+        const saved={id:randomUUID(),...structuredClone(body)};
+        f.drafts.push(saved);
+        return [structuredClone(saved)];
+      }
+      assert.equal(query.active,"eq.false");
+      assert.equal(query["payload->>source"],"eq.SKANDI_POLICY_REVISION_V1");
+      const found=f.drafts.filter(r=>r.active===false&&r.payload.source==="SKANDI_POLICY_REVISION_V1"&&
+        (!query.id||query.id==="eq."+r.id)&&(!query.updated_at||query.updated_at==="eq."+r.updated_at)&&
+        (query["payload->card->>review_state"]!=="neq.ARCHIVED"||r.payload.card.review_state!=="ARCHIVED")&&
+        (!query.status||query.status==="eq."+r.status||query.status==="in.(DRAFT,PROCESSING)"&&["DRAFT","PROCESSING"].includes(r.status)));
+      if(method==="PATCH")for(const r of found)Object.assign(r,structuredClone(body));
+      if(query.select?.includes("card:payload"))return found.map(r=>({...r,card:r.payload.card}));
+      return structuredClone(found);
+    }
     if (table==="legal_policy_revisions") {
-      if (method==="POST") f.history.push(structuredClone(body));
+      if (method==="POST"){
+        if(f.failLog==="before")throw Error("LOG_INTERRUPTED");
+        f.history.push(structuredClone(body));
+        if(f.failLog==="after")throw Error("LOG_INTERRUPTED");
+      }
       if(method==="GET"&&query.revision_id)return f.history.filter(r=>query.revision_id==="eq."+r.revision_id);
       return [];
     }
@@ -71,11 +92,13 @@ function fixture() {
   Object.assign(pdf,backend("documentEditions",{},["letterhead","policyLabel","policyEdition","documentLanguage"]));
   Object.assign(pdf,backend("documentTranslations",{createHash},["reviewEditions","requireReviewedEditions"]));
   Object.assign(pdf,backend("documentContent",{restRequest},["policyContentLinks","verifyContentLinks"]));
+  Object.assign(pdf,backend("documentPolicyRevisions",{restRequest},
+    ["replacementKey","readReplacement","listReplacements","dueReplacements","writeReplacement"]));
   f.peers=new Map();
   Object.assign(pdf,backend("documentWorkflow",{createHash,documentStaffProfileCore:async id=>f.peers.get(id)},
-    ["checkedProfile","recordEvent","publicFlow","requireRelease","reviewTransition","scheduleRelease"]));
+    ["checkedProfile","recordEvent","publicFlow","requireRelease","reviewTransition","scheduleRelease","releaseDate","reviewNote"]));
   const api=backend("policyControl",{SITE_MAP:{policies:"/about/legal/policies",internalPolicies:"/riaintra/home/legal-internal/policies-internal"},...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
-    ["comparePolicyRevisionCore","policyReviewCore","archivePolicyDocumentCore","runPolicyReleaseSchedule","previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
+    ["listPolicyDocumentsCore","comparePolicyRevisionCore","policyReviewCore","archivePolicyDocumentCore","runPolicyReleaseSchedule","previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
   return Object.assign(f,api,publicApi,pdf);
 }
@@ -367,4 +390,128 @@ test("a multilingual PDF returns one-based edition boundaries and single-languag
   assert.equal(one.editionPages,undefined);
   const multi=await f.renderDocumentPdf({...part("sv"),editions:["en","no","da","fi"].map(part)});
   assert.deepEqual(multi.editionPages,{sv:1,en:2,no:3,da:4,fi:5});
+});
+
+async function replacementFixture(){
+  const f=await policyReviewFixture();
+  await f.decide("SUBMIT",{reviewer:"BB2222"});f.as("BB2222");
+  await f.decide("APPROVE");f.as("AA1111");
+  await f.go();
+  f.original=structuredClone(f.policy);
+  f.step=async(d,decision,more={})=>(await f.policyReviewCore({decision,policyId:d._id,updatedAt:d.updatedAt,confirmed:true,...more})).policy;
+  f.revise=async()=>{
+    const draft=(await f.decide("REVISE")).policy;
+    draft.sections[0].bodyHtml="<p>New release only</p>";
+    draft.effectiveDate="2026-01-01";
+    return (await f.savePolicyDocumentCore({policy:draft})).policy;
+  };
+  f.approve=async d=>{
+    const pending=await f.step(d,"SUBMIT",{reviewer:"BB2222"});
+    f.as("BB2222");
+    const approved=await f.step(pending,"APPROVE");
+    f.as("AA1111");
+    return approved;
+  };
+  f.release=async d=>(await f.publishPolicyDocumentCore({_id:d._id,expectedUpdatedAt:d.updatedAt})).policy;
+  return f;
+}
+test("a policy replacement remains private until approved and switches the original URL in one conditional write",async()=>{
+  const f=await replacementFixture(),draft=await f.revise();
+  assert.equal(draft.version,"1.1");
+  assert.equal(draft.replacement.policyId,"p1");
+  assert.equal(draft.active,false);
+  assert.ok((await f.listPolicyDocumentsCore()).policies.some(r=>r._id===draft._id&&r.baseVersion==="1.0"));
+  await assert.rejects(f.release(draft),/APPROVAL_REQUIRED/);
+  await assert.rejects(f.savePolicyDocumentCore({policy:{...draft,active:true,status:"Published"}}),/APPROVAL_REQUIRED/);
+  await assert.rejects(f.savePolicyDocumentCore({policy:{...draft,scope:"internal"}}),/METADATA/);
+  await assert.rejects(f.savePolicyDocumentCore({policy:{...draft,version:"0.8"}}),/METADATA/);
+  const compared=await f.comparePolicyRevisionCore({policyId:draft._id,updatedAt:draft.updatedAt,revisionId:"@published"});
+  assert.match(compared.design.sections[0].bodyHtml,/Old wording/);
+  assert.match(compared.current.sections[0].bodyHtml,/New release/);
+  const approved=await f.approve(draft);
+  await assert.rejects(f.savePolicyDocumentCore({policy:draft}),/CHANGED_RELOAD/);
+  assert.deepEqual(f.policy,f.original);
+  assert.doesNotMatch(JSON.stringify(await f.getPublicLegalDocumentCore({slug:"sample"})),/New release|replacementId|DCR-/);
+  const count=f.writes.length;
+  const live=await f.release(approved);
+  assert.equal(f.writes.length,count+1);
+  assert.equal(live._id,"p1");
+  assert.equal(live.slug,"sample");
+  assert.equal(live.pdfUrl,"");
+  assert.equal(f.policy.sections[0].bodyHtml,"<p>New release only</p>");
+  assert.equal(f.history.at(-1).previous_snapshot.version,"1.0");
+  assert.equal(f.history.at(-1).snapshot.version,"1.1");
+  assert.equal(f.drafts[0].status,"PUBLISHED");
+  await assert.rejects(f.release(approved),/CHANGED_RELOAD/);
+  const rev=f.history.at(-1).revision_id;
+  const restore=await f.step(live,"RESTORE",{revisionId:rev,prior:true,comment:"Reinstate wording",title:"Forged"});
+  assert.match(restore.sections[0].bodyHtml,/Old wording/);
+  assert.equal(restore.version,"1.2");
+  assert.equal(restore.releaseFlow.required,true);
+  assert.equal(restore.approvedBySkId,"");
+  assert.equal(f.policy.version,"1.1");
+  await assert.rejects(f.release(restore),/APPROVAL_REQUIRED/);
+  await assert.rejects(f.step(live,"RESTORE",{revisionId:rev,prior:true,comment:""}),/REVIEW_NOTE/);
+});
+test("policy replacement scheduling rechecks staff, preserves concurrent updates and releases only once",async()=>{
+  for(const mode of ["ok","revoked","changed","cancelled","race"]){
+    const f=await replacementFixture(),d=await f.approve(await f.revise());
+    const scheduled=await f.step(d,"SCHEDULE",{runAt:"2099-01-01"});
+    assert.equal((await f.runPolicyReleaseSchedule()).published,0);
+    if(mode==="cancelled")await f.step(scheduled,"UNSCHEDULE");
+    const task=f.drafts[0].payload;
+    task.policy.sections[0].editions.flow.runAt=task.card.run_at="2026-01-01";
+    if(mode==="revoked")f.peers.get("BB2222").apps=[];
+    if(mode==="changed")f.policy.updated_at="2098-02-02";
+    if(mode==="race")f.race=true;
+    f.session={};
+    if(mode==="ok"||mode==="cancelled")assert.equal((await f.runPolicyReleaseSchedule()).published,mode==="ok"?1:0);
+    else await assert.rejects(f.runPolicyReleaseSchedule(),/SCHEDULE_FAILED/);
+    assert.equal(f.policy.version,mode==="ok"?"1.1":"1.0");
+    assert.equal(f.policy.active,true);
+    assert.equal((await f.runPolicyReleaseSchedule()).published,0);
+  }
+});
+
+test("interrupted policy releases reconcile the audit entry without repeating the publication",async()=>{
+  for(const failLog of ["before","after"]){
+    const f=await replacementFixture(),approved=await f.approve(await f.revise());
+    f.failLog=failLog;
+    await assert.rejects(f.release(approved),/LOG_INTERRUPTED/);
+    assert.equal(f.policy.version,"1.1");
+    const count=f.writes.length,record=f.drafts[0];
+    const open=async()=>(await f.getPolicyDocumentCore({_id:approved._id})).policy;
+    const pending=await open();
+    assert.equal(pending.replacement.processing,true);
+    assert.doesNotMatch(JSON.stringify(pending),/previous_snapshot|Old wording/);
+    await assert.rejects(f.release(pending),/STILL_PROCESSING/);
+    record.updated_at=new Date(Date.now()-125000).toISOString();
+    f.failLog=null;
+    const recovered=await f.release(await open());
+    assert.equal(recovered.version,"1.1");
+    assert.equal(f.writes.length,count);
+    assert.equal(f.history.filter(h=>h.changed_fields?.replacementId===approved._id).length,1);
+    assert.equal(f.history.at(-1).previous_snapshot.version,"1.0");
+    assert.equal(record.status,"PUBLISHED");
+    assert.equal(record.payload.prior,undefined);
+  }
+});
+
+test("the policy reviewer can comment on a nested section and an author can safely archive a returned draft",async()=>{
+  const f=await replacementFixture(),draft=await f.revise();
+  draft.sections[0].children=[{id:"b",title:"Directions",bodyHtml:"<p>Right</p>"}];
+  const saved=(await f.savePolicyDocumentCore({policy:draft})).policy;
+  const review=await f.step(saved,"SUBMIT",{reviewer:"BB2222"});
+  const dated=await f.step(review,"DEADLINE",{due:"2099-01-01"});
+  const reminder=await f.step(dated,"REMIND");
+  f.as("BB2222");
+  const issue=await f.step(reminder,"RETURN",{sectionId:"b",comment:"Verify the route"});
+  assert.equal(issue.releaseFlow.events.at(-1).section.number,"1.1");
+  const archive=()=>f.archivePolicyDocumentCore({_id:issue._id,expectedUpdatedAt:issue.updatedAt});
+  await assert.rejects(archive(),/APPROVAL_REQUIRED/);
+  f.as("AA1111");
+  await archive();
+  assert.deepEqual(f.policy,f.original);
+  assert.equal((await f.listPolicyDocumentsCore()).policies.some(p=>p._id===issue._id),false);
+  await assert.rejects(f.release(issue),/CHANGED_RELOAD/);
 });

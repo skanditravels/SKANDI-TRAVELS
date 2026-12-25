@@ -30,8 +30,8 @@ export function recordEvent(flow,action,by,comment="",details={}){
 }
 export function publicFlow(flow){
   if(!flow)return null;
-  const {state,author,reviewer,departmentName,due,runAt,required,events}=flow;
-  return {state,author,reviewer,departmentName,due,runAt,required,events};
+  const {state,author,reviewer,departmentName,due,runAt,required,events,remindedOn}=flow;
+  return {state,author,reviewer,departmentName,due,runAt,required,events,remindedOn};
 }
 export function assignedTo(flow,session){
   return !!(flow?.state==="IN_REVIEW"&&flow.author!==flow.reviewer&&
@@ -47,6 +47,22 @@ export async function checkedProfile(id,authorize){
   authorize(session);
   return session;
 }
+// Resolve the anchor against the locked copy. Ignore client-supplied headings
+// and keep a readable label even if this section moves in a later revision.
+function reviewTarget(content,id){
+  if(id===undefined||id==="")return {};
+  const found=[];
+  function visit(items,path=""){
+    (items||[]).forEach((s,i)=>{
+      const number=path+(i+1);
+      if(id&&(s.id||s.reviewId)===id)found.push({sectionId:id,number,title:String(s.title||"").slice(0,200)});
+      visit(s.children,number+".");
+    });
+  }
+  visit((content.design||content).sections);
+  check(found.length===1,"CREATOR_REVIEW_SECTION");
+  return {section:found[0]};
+}
 export async function reviewTransition({flow={},action,input,content,session,actor,owner,authorize}){
   check(input.confirmed===true);
   const comment=reviewNote(input.comment,action==="RETURN");
@@ -61,7 +77,7 @@ export async function reviewTransition({flow={},action,input,content,session,act
     // Department narrows an existing grant. It can never grant access.
     check(departmentId&&(session.isSystemAdmin===true||departmentId===department(session)),"CREATOR_REVIEWER");
     const departmentName=peer.profile.department||peer.profile.departmentCode||departmentId;
-    const next={...flow,required:true,author:owner,reviewer,departmentId,departmentName,due,
+    const next={...flow,required:true,author:owner,reviewer,departmentId,departmentName,due,remindedOn:"",
       state:"IN_REVIEW",fingerprint:releaseFingerprint(content)};
     return recordEvent(next,action,actor,comment,{reviewer,due,departmentName});
   }
@@ -69,15 +85,29 @@ export async function reviewTransition({flow={},action,input,content,session,act
     check(actor===owner&&["IN_REVIEW","APPROVED"].includes(flow.state));
     return recordEvent({...flow,state:"CHANGES",fingerprint:null},action,actor,comment);
   }
+  if(action==="REMIND"||action==="DEADLINE"){
+    check(flow.state==="IN_REVIEW"&&actor===owner&&flow.author===owner);
+    checkDecision(flow,content);
+    const peer=await checkedProfile(flow.reviewer,authorize);
+    check(assignedTo(flow,peer)&&(session.isSystemAdmin===true||department(session)===flow.departmentId),"CREATOR_REVIEWER");
+    if(action==="DEADLINE"){
+      const due=releaseDate(input.due);
+      check(due&&due>=date()&&due!==flow.due,"CREATOR_RELEASE_DATE");
+      return recordEvent({...flow,due},action,actor,comment,{due});
+    }
+    check(flow.remindedOn!==date(),"CREATOR_ALREADY_REMINDED");
+    return recordEvent({...flow,remindedOn:date()},action,actor,comment,{reviewer:flow.reviewer,due:flow.due});
+  }
   check(["RETURN","APPROVE","COMMENT"].includes(action)&&flow.state==="IN_REVIEW");
   check(assignedTo(flow,session)||action==="COMMENT"&&actor===owner,"CREATOR_REVIEWER");
   checkDecision(flow,content);
   if(action==="COMMENT"){
     check(comment,"CREATOR_REVIEW_NOTE");
-    return recordEvent(flow,action,actor,comment);
+    return recordEvent(flow,action,actor,comment,reviewTarget(content,input.sectionId));
   }
   check(actor!==owner&&actor===flow.reviewer,"CREATOR_SELF_APPROVAL");
-  return recordEvent({...flow,state:action==="APPROVE"?"APPROVED":"CHANGES"},action,actor,comment);
+  return recordEvent({...flow,state:action==="APPROVE"?"APPROVED":"CHANGES"},action,actor,comment,
+    comment?reviewTarget(content,input.sectionId):{});
 }
 export async function requireRelease(flow,content,owner,authorize,session,scheduled=false){
   if(!flow?.required){

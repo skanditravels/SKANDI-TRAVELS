@@ -1,5 +1,11 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-25 · DC-06 revision management
+
+- The active page is `/riaintra/home/policy-control` with `#policyControlEmbed`. The older Success Factors path in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv` remains historical. No receiver, route or script-order change.
+- `revisionManagement` enables new revision controls on the existing authorized Creator and policy bridges. Reviewers can attach comments to saved sections. Authors can update deadlines and post reminders in the register. Published history offers restoration to a new independently reviewed draft.
+- Policy replacements use inactive authoring records. Only an approved, current replacement can switch the original policy in place. This supersedes the archive-first process for revisions. See [DC-06 release notes](../../docs/releases/document-creator.md) for deployment and recovery.
+
 ## INFO / LOG · 2026-12-25 · DC-05 shared content
 
 - Document Creator at `/riaintra/home/policy-control` keeps `#policyControlEmbed` and the existing `CREATOR_REQUEST` / `CREATOR_RESULT` contract. The current runtime advertises `sharedContent`. Shared text also appears in the policy editor and Translation Center.

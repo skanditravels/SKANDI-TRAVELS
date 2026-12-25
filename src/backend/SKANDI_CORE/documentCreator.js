@@ -208,7 +208,7 @@ function summary(r){
   const f=r.payload?.flow||r,d=r.payload?.design;
   return {id:r.id,title:r.title,code:r.entity_id,status:previewState(r.status,f),updatedAt:r.updated_at,
     translationStatus:r.payload?.translationStatus||r.translationStatus||{},
-    reviewer:f.reviewer,due:f.due,releaseDate:f.runAt,reviewState:f.state,
+    reviewer:f.reviewer,due:f.due,remindedOn:f.remindedOn,releaseDate:f.runAt,reviewState:f.state,
     releaseFailed:(f.events?.at(-1)?.action||r.lastAction)==="RELEASE_FAILED",
     expiresOn:d?.expiresOn||r.expiresOn,parentId:r.payload?.parentId||r.parentId,
     owner:d?.owner||r.owner||"",language:d?.language||r.language||"en",
@@ -235,7 +235,7 @@ async function readAssigned(id,session,caps){
 }
 async function inbox(session,caps){
   const rows=await restRequest({table,query:{...assignedRows(session.profile.skId),
-    select:"id,title,entity_id,status,updated_at,member_id,kind:payload->design->>kind,language:payload->design->>language,draftVersion:payload->design->>revision,owner:payload->design->>owner,author:payload->flow->>author,departmentId:payload->flow->>departmentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt",
+    select:"id,title,entity_id,status,updated_at,member_id,kind:payload->design->>kind,language:payload->design->>language,draftVersion:payload->design->>revision,owner:payload->design->>owner,author:payload->flow->>author,departmentId:payload->flow->>departmentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,remindedOn:payload->flow->>remindedOn,runAt:payload->flow->>runAt",
     order:"updated_at.asc,id.asc",limit:500}});
   requireThat(Array.isArray(rows),"CREATOR_UNCONFIRMED");
   return rows.flatMap(r=>{
@@ -531,12 +531,12 @@ export async function documentCreatorCore({action,input={}}={}){
     // A missing category or draft listing must not hide the authorized workspace.
     // All save and publish calls recheck access and destination independently.
     const [listing,admin,assignedList]=await Promise.allSettled([
-      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,expiresOn:payload->design->>expiresOn,parentId:payload->>parentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,runAt:payload->flow->>runAt,translationStatus:payload->translationStatus,lastAction:payload->>lastAction,version:payload->receipt->>version,draftVersion:payload->design->>revision",
+      restRequest({table,query:{...who(skId),select:"id,title,entity_id,status,updated_at,kind:payload->design->>kind,owner:payload->design->>owner,language:payload->design->>language,expiresOn:payload->design->>expiresOn,parentId:payload->>parentId,state:payload->flow->>state,reviewer:payload->flow->>reviewer,due:payload->flow->>due,remindedOn:payload->flow->>remindedOn,runAt:payload->flow->>runAt,translationStatus:payload->translationStatus,lastAction:payload->>lastAction,version:payload->receipt->>version,draftVersion:payload->design->>revision",
         order:"updated_at.desc",limit:500}}),
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,sharedContent:true,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,revisionManagement:true,sharedContent:true,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -578,7 +578,7 @@ export async function documentCreatorCore({action,input={}}={}){
   const {design:sourceDesign,flow={},receipt}=row.payload,owner=row.member_id;
   const authorize=peer=>destinationAccess(peer,sourceDesign.kind);
   if(action==="HISTORY")return history(row,caps,input,assigned);
-  if(["SUBMIT","RETURN","APPROVE","COMMENT","RECALL"].includes(action)){
+  if(["SUBMIT","RETURN","APPROVE","COMMENT","RECALL","REMIND","DEADLINE"].includes(action)){
     requireThat(row.status==="DRAFT"&&(action==="COMMENT"||assigned===["RETURN","APPROVE"].includes(action)),"CREATOR_ACCESS");
     if(action==="SUBMIT"||action==="APPROVE"){
       const selected=included(sourceDesign);
@@ -614,19 +614,39 @@ export async function documentCreatorCore({action,input={}}={}){
     if(attempt.scheduled)requireThat(flow.state==="SCHEDULED"&&flow.runAt&&flow.runAt<=today(),"CREATOR_RELEASE_DATE");
     return {row:detail(await dispatch(row,attempt.action,d,session,attempt.scheduled===true))};
   }
-  if(action==="REVISE"){
+  if(action==="REVISE"||action==="RESTORE"){
     requireThat(row.status==="PUBLISHED"&&!(manual&&flow.state==="WITHDRAWN"),"DOCUMENT_CHANGED_RELOAD");
     const previous=receipt;
+    const restore=action==="RESTORE";
+    let original=sourceDesign;
+    let reason="",fromVersion;
+    if(restore){
+      requireThat(input.confirmed===true&&uuid(input.versionId)&&flow.state!=="WITHDRAWN","CREATOR_REVIEW_STATE");
+      reason=reviewNote(input.comment,true);
+      // Only the server-verified parent chain is restorable. Nothing from the
+      // supplied design, old delivery rules or review decision is copied.
+      const prior=await history(row,caps,{versionId:input.versionId},false);
+      fromVersion=prior.version;
+      original={...prior.design,effectiveDate:"",expiresOn:""};
+      for(const key of ["kind","code","owner","category","booking","approval","signature",
+        ...(manual?["title","services","audiences","markets","requiresAcknowledgement"]:[])])
+        original[key]=sourceDesign[key];
+    }
     if(manual){
+      const live=await getDocuNetRevisionHistoryCore({documentId:receipt.documentId});
+      requireThat(live.updatedAt===receipt.expectedUpdatedAt&&live.revisions.some(r=>
+        r.current&&r.status==="PUBLISHED"&&r.revisionId===receipt.revisionId&&r.revision===receipt.version),
+        "DOCUMENT_CHANGED_RELOAD");
       const [major,minor]=d.revision.split(".");
       d.revision=major+"."+(Number(minor)+1);
     }
-    const design=normalize(sourceDesign);
-    identifySections(design,sourceDesign);
-    if(sourceDesign.sections.some(s=>s.shared))retainContentLinks(design,sourceDesign);
+    const design=normalize(original);
+    identifySections(design,original);
+    if(original.sections.some(s=>s.shared))retainContentLinks(design,original);
     if(manual)design.revision=d.revision;
-    const reviews=row.payload.reviews??reviewEditions(design,{},Object.keys(d.translations),"",true).reviews;
-    const revision=recordEvent({required:!!flow.required},"REVISE",skId,"",{version:previous.version});
+    const reviews=restore?{}:row.payload.reviews??reviewEditions(design,{},Object.keys(d.translations),"",true).reviews;
+    const revision=recordEvent({required:restore||!!flow.required},action,skId,reason,
+      {version:previous.version,...(restore?{fromVersion,fromId:input.versionId}:{})});
     return {row:detail(await write(skId,null,"DRAFT",{design,reviews,previous,parentId:row.id,flow:revision,target:await target(d,row)}))};
   }
   if(action==="SCHEDULE"||action==="UNSCHEDULE"){

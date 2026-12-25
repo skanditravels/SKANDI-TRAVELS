@@ -111,7 +111,7 @@ async function workspace(t,extra={}){
   start();
   const policy={_id:"policy",title:"Uniform policy",documentId:"UC1",owner:"Uniform team",status:"Published",
     scope:"internal",updatedAt:"2025-01-01",reviewDate:"2025-03-01",sections:[]};
-  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,releaseWorkflow:true,policies:[policy]});
+  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,releaseWorkflow:true,revisionManagement:extra.revisionManagement,policies:[policy]});
   const complete=async result=>{
     const requestId=events.at(-1).payload.requestId;
     reply("CREATOR_RESULT",{requestId,result:{ok:true,...result}});
@@ -853,4 +853,83 @@ test("sentence review identifies only new wording, flags protected names and off
   assert.equal(q('[data-unit="0"]').value,"");
   q('[data-tc=suggest]').click();
   assert.equal(q('[data-unit="0"]').value,"Meddelande");
+});
+
+test("DC-06 a reviewer can locate a due assignment and attach a comment to the saved section",async t=>{
+  const due=new Date().toISOString().slice(0,10);
+  const row={id:"assigned",title:"Arrival",kind:"MANUAL",code:"MAN1",due,status:"IN_REVIEW",updatedAt:"first",assigned:true,
+    flow:{author:"QA1234",reviewer:"AB1234",state:"IN_REVIEW",required:true,due},
+    design:{title:"Arrival",kind:"MANUAL",code:"MAN1",language:"en",revision:"2.1",fields:[],
+      requiresAcknowledgement:true,services:[],audiences:[],markets:[],sections:[{reviewId:"stable",title:"Station",body:"New text"}]}};
+  const {q,complete,events,input}=await workspace(t,{revisionManagement:true,inbox:[row],reviewActor:"AB1234"});
+  q("[data-key=reminders]").click();
+  assert.match(q(".dc-record").textContent,/Due today/);
+  q(".dc-record").click();await complete({row});
+  assert.match(q(".rv-panel").textContent,/acknowledge each new/);
+  assert.equal(q("[data-key=REMIND]"),null);
+  q("#rvSection").value="stable";
+  input("#rvNote","Check the station.");
+  q("[data-key=COMMENT]").click();
+  const message=events.at(-1).payload;
+  assert.equal(message.action,"COMMENT");
+  assert.equal(message.input.sectionId,"stable");
+  assert.equal(message.input.assigned,true);
+  assert.equal(message.input.design,undefined);
+  const section={sectionId:"stable",number:"1",title:"Station <em>"};
+  await complete({row:{...row,flow:{...row.flow,events:[{action:"COMMENT",by:"AB1234",section,comment:message.input.comment}]}}});
+  assert.equal(q(".rv-anchor").textContent,"Section 1 · Station <em>");
+  assert.equal(q(".rv-anchor em"),null);
+});
+
+test("comparison shows separate word changes and restores through a verified version reference",async t=>{
+  const {q,w}=await workspace(t);
+  const before={title:"Original",sections:[{reviewId:"id1",title:"Travel",body:"Meet at gate A with bags before noon."},
+    {title:"Table",repeat:{source:"flights",columns:["date","number"]}}]};
+  const design=structuredClone(before);
+  design.sections[0].body="Meet at gate B with bags before midnight.";
+  design.sections[1].repeat.columns.reverse();
+  let request;
+  w.SkandiRelease.creatorHistory({id:"new",title:design.title,design,status:"PUBLISHED"},{history:[
+    {id:"new",version:"2.0",status:"PUBLISHED",updatedAt:"2026-12-25",events:[]},
+    {id:"old",version:"1.0",status:"SUPERSEDED",updatedAt:"2026-12-12",events:[]}]},
+    async()=>({design:before}),(...args)=>{request=args;});
+  await tick();
+  assert.equal(q("#rvDiff h3").textContent,"2 differences");
+  assert.match(q("#rvDiff").textContent,/Booking table/);
+  assert.match(q("#rvVersion").textContent,/Superseded/);
+  assert.deepEqual([...q("#rvDiff").querySelectorAll("mark")].slice(0,4).map(m=>m.textContent),["A","noon","B","midnight"]);
+  q("#rvRestoreButton").click();
+  assert.equal(request,undefined);
+  q("#rvReason").value="Return to old wording";
+  q("#rvRestoreButton").click();await tick();
+  assert.deepEqual(request,["old","Return to old wording"]);
+});
+
+test("policy register opens a separate revision, compares with the publication and accepts the confirmed live ID",async t=>{
+  const {q,reply,policy,events,complete}=await workspace(t,{revisionManagement:true});
+  q('[data-key="attention"]').click();q(".dc-record").click();
+  const live={...policy,version:"1.0",active:true,slug:"sample",sections:[{id:"one",title:"Terms",bodyHtml:"<p>Old</p>",children:[]}]};
+  reply("POLICY_DETAIL",{ok:true,policy:live,revisions:[]});
+  assert.equal(q("#saveBtn").disabled,true);
+  q('[data-view="history"]').click();
+  q("[data-policy-review=REVISE]").click();
+  assert.equal(events.at(-1).payload.input.decision,"REVISE");
+  const draft={...live,_id:"DCR-draft",policyId:"DCR-draft",status:"Draft",active:false,version:"1.1",updatedAt:"lock",
+    replacement:{policyId:policy._id,version:"1.0"},reviewAuthor:"AB1234",
+    releaseFlow:{state:"CHANGES",required:true,author:"AB1234"},editions:{language:"en",translations:{}}};
+  await complete({policy:draft});
+  assert.equal(q("#saveBtn").disabled,false);
+  assert.equal(q("#slug").disabled,true);
+  assert.equal(q("#publishBtn").disabled,true);
+  q('[data-view="history"]').click();
+  q("#prCompare").click();
+  assert.equal(events.at(-1).payload.input.revisionId,"@published");
+  await complete({design:live,current:draft});
+  q("#rvClose").click();
+  reply("POLICY_DETAIL",{ok:true,policy:{...draft,status:"Approved",releaseFlow:{...draft.releaseFlow,state:"APPROVED"}},revisions:[]});
+  q("#publishBtn").click();
+  assert.equal(events.at(-1).payload._id,"DCR-draft");
+  reply("POLICY_SAVED",{ok:true,policy:{...live,version:"1.1"},message:"Approved revision published."});
+  assert.equal(q("#publishBtn").disabled,true);
+  assert.ok(q("[data-policy-review=REVISE]"));
 });
