@@ -360,13 +360,15 @@ function RelationPanel({draft,setDraft,records=[],openRelated}){
   for(const [kind,items] of [["Parent",incoming.children||[]],["Supplier",incoming.supplied||[]],["Geography",incoming.geographic||[]]])for(const item of items){const match=records.find(x=>x.id===item.id)||{id:item.id,entityType:item.entity_type,code:item.code,name:item.name};linked.set(`${match.entityType}:${match.id}`,{record:match,reason:kind})}
   return html`<div><${InventoryImpactInspector} record=${record} openRelated=${openRelated}/><div className="notice">A booking supplier is the contracted seller. A brand is the commercial identity. Corporate, hotel and airline groups describe ownership. Product links describe related inventory; they do not by themselves create a bookable package or change pricing.</div><div className="ic-relationship-links">${[["Explore parent",parent],["Booking supplier",supplier]].filter(([,item])=>item).map(([label,item])=>html`<div><b>${label}</b> ${item.name} ${openRelated?html`<button className="btn small" onClick=${()=>openRelated(item)}>Open record</button>`:null}</div>`)}</div>${parentChain.length?html`<div className="notice">Derived geography: ${[...parentChain].reverse().map(item=>item.name).join(" → ")}. Change the Explore parent in the record identity or Property Director; these references are not separate inputs.</div>`:null}<div className="paneltitle"><span>${record.entityType==="PACKAGE"?"Package components & related inventory":record.entityType==="ANCILLARY"?"Product eligibility & related inventory":"Related inventory"}</span><button className="btn small" disabled=${!options.length} onClick=${()=>setDraft(old=>({...old,relations:[...(old.relations||[]),normalizeRelation({relationType:options[0].value})]}))}>+ Add relation</button></div>
   ${["PACKAGE","ANCILLARY"].includes(record.entityType)?html`<div className="notice">${planning.length} linked product records · ${planning.filter(r=>r.payload?.packagePlanning?.role).length} with planning roles. Use the existing canonical links, not duplicate product records. Component roles, quantities, service days and eligibility are staff proposals only; no live price, stock, checkout or eligibility enforcement is created.</div>`:null}
+  ${Workbench&&record.entityType==="PACKAGE"?html`<${Workbench.PackageBoard} rows=${rows} records=${refs} details=${record.details||{}} change=${change}
+    move=${(plan,from,to)=>setDraft(old=>({...old,relations:window.SkandiInventoryWorkspace.reorder(old.relations,plan.map(p=>p.index),from,to)}))}/>`:null}
   ${rows.length?rows.map((row,i)=>{const def=RELATION_TYPES.find(x=>x.value===row.relationType);const targetValue=row.targetEntityId||row.targetRecordId||"";
     if(hierarchyOwned&&GEOGRAPHY.includes(row.relationType))return null;
     return html`<div key=${row.id||i} className="relitem"><div className="formgrid three">
   <${Field} label="Relation type" type="select" options=${[...(def?[]:[{value:row.relationType,label:`Existing: ${row.relationType}`}]),...RELATION_TYPES.filter(x=>x.value===row.relationType||(allowed.has(x.value)&&(!used.has(x.value)||canRepeat(x.value)))).map(x=>({value:x.value,label:record.entityType==="AIRLINE"&&x.value==="AIRPORT"?"Primary hub airport":record.entityType==="AIRLINE"&&x.value==="CHAIN"?"Airline group / supplier":record.entityType==="CORPORATE_GROUP"&&x.value==="CORPORATE_GROUP"?"Parent corporate group":x.label}))]} value=${row.relationType} onChange=${value=>change(i,{relationType:value,targetEntityId:"",targetRecordType:"",targetRecordId:"",payload:{}})}/>
   <${Field} label="Target record" type="select" options=${[{value:"",label:"Choose…"},...(targetValue&&!refs.some(x=>x.id===targetValue&&(!def||x.entityType===def.target))?[{value:targetValue,label:`Existing link requires review · ${refs.find(x=>x.id===targetValue)?.name||targetValue}`,disabled:true}]:[]),...refs.filter(x=>(!def||x.entityType===def.target)&&(x.id===targetValue||(x.active!==false&&x.status!=="ARCHIVED"&&compatible(x)&&!rows.some((other,j)=>j!==i&&other.active!==false&&other.relationType===row.relationType&&(other.targetEntityId||other.targetRecordId)===x.id)))).map(x=>({value:x.id,label:`${x.entityType} · ${x.name} (${x.code||"—"})`}))]} value=${targetValue} onChange=${value=>{const target=refs.find(x=>x.id===value),external=target&&["AIRPORT","AIRLINE"].includes(target.entityType);change(i,{targetEntityId:target&&!external?value:"",targetRecordType:external?target.entityType:"",targetRecordId:external?value:""})}}/>
   <button className="btn danger" onClick=${()=>setDraft(old=>withHierarchyEdit(old,(old.relations||[]).filter((_,n)=>n!==i)))}>Remove</button></div>
-  <${PackagePlanningFields} type=${record.entityType} row=${row} change=${patch=>change(i,patch)}/>
+  ${!Workbench||record.entityType!=="PACKAGE"?html`<${PackagePlanningFields} type=${record.entityType} row=${row} change=${patch=>change(i,patch)}/>`:null}
   ${ownershipRelation(record.entityType,row.relationType)?html`<div className="formgrid three"><${Field} label="Ownership percentage (if verified)" type="number" min=${0} max=${100} step=${0.01} value=${row.payload?.ownershipPercent??""} onChange=${v=>change(i,{payload:{...(row.payload||{}),ownershipPercent:v}})}/><${Field} label="Ownership effective from" type="date" value=${row.payload?.effectiveFrom||""} onChange=${v=>change(i,{payload:{...(row.payload||{}),effectiveFrom:v}})}/><${Field} label="Ownership effective to" type="date" value=${row.payload?.effectiveTo||""} onChange=${v=>change(i,{payload:{...(row.payload||{}),effectiveTo:v}})} help="Historical date metadata; remove the current link when ownership ends."/></div>`:null}</div>`}):html`<div className="empty">No related inventory assigned.</div>`}
   <div className="sectiontitle">Used as related inventory by (${linked.size})</div><p className="sub">Direct dependencies in the loaded inventory. Review these records before changing ownership, geography or availability. This is not a full downstream booking-impact analysis.</p>${[...linked.values()].length?html`<div className="tablewrap"><table className="table"><thead><tr><th>Type</th><th>Record</th><th>Relationship</th>${openRelated?html`<th>Action</th>`:null}</tr></thead><tbody>${[...linked.values()].map(({record:r,reason})=>html`<tr><td>${r.entityType}</td><td>${r.name} ${r.code?`(${r.code})`:""}</td><td>${reason}</td>${openRelated?html`<td><button className="btn small" onClick=${()=>openRelated(r)}>Open record</button></td>`:null}</tr>`)}</tbody></table></div>`:html`<div className="empty">No incoming relationships found.</div>`}</div>`;
 }
@@ -3075,8 +3077,9 @@ function SupplierComparisonTable({rows}){
   return html`<div className="tablewrap"><table className="table"><thead><tr><th>Field</th><th>SKANDI</th><th>Supplier</th><th>Decision</th></tr></thead>
     <tbody>${rows.map(row=>html`<tr key=${row.fieldPath}><td>${row.label}</td><td>${supplierReviewValue(row.staff)}</td><td>${supplierReviewValue(row.provider)}</td><td>${row.decision}</td></tr>`)}</tbody></table></div>`;
 }
-function BulkSupplierReconciliation({boot,setBusy,setToast}){
-  const [search,setSearch]=useState(""),[selected,setSelected]=useState([]),[reviews,setReviews]=useState([]),[approved,setApproved]=useState([]),[running,setRunning]=useState(false);
+function BulkSupplierReconciliation({boot,setBusy,setToast,initialReview}){
+  const [search,setSearch]=useState(initialReview?.record.name||""),[selected,setSelected]=useState(initialReview?[initialReview.record.id]:[]),
+    [reviews,setReviews]=useState(initialReview?[{record:initialReview.record,review:initialReview.data,state:"REVIEW"}]:[]),[approved,setApproved]=useState([]),[running,setRunning]=useState(false);
   const lock=useRef(false);
   const records=(boot.records||[]).filter(r=>r.source==="DUFFEL"&&r.sourceReference&&r.active!==false&&r.status!=="ARCHIVED"&&["HOTEL","AIRLINE","AIRPORT","CITY","DESTINATION"].includes(r.entityType));
   const visible=records.filter(r=>[r.name,r.code,r.sourceReference].join(" ").toLowerCase().includes(search.toLowerCase())).slice(0,100);
@@ -3190,9 +3193,10 @@ function FidsAirlineDirectory({setBusy,setToast,initialQuery=""}){
   </div>`;
 }
 
-function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft,draftStore,openFidsDirectory}){
+function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setView,openAircraft,draftStore,openFidsDirectory,initialReview}){
   const typeOptions=[["HOTEL","Hotels"],["AIRLINE","Airlines"],["AIRPORT","Airports"],["DESTINATION","Destinations / Cities"],["AIRCRAFT","Aircraft reference"],["PARTNER_TICKET","Tiqets attractions & tickets"]];
-  const [mode,setMode]=useState("collection");
+  const [mode,setMode]=useState(initialReview?"bulk":"collection");
+  const [incomingReview,setIncomingReview]=useState(initialReview);
   const [resourceType,setResourceType]=useState(()=>typeOptions.some(([type])=>type===initialResource)?initialResource:"HOTEL");
   const [query,setQuery]=useState("");
   const [results,setResults]=useState([]);
@@ -3370,9 +3374,9 @@ function ProviderWorkspace({boot,setBoot,setBusy,setToast,initialResource,setVie
   const detailItem=detail?.item||null, detailResource=detail?.resource||null;
   return html`<div>
     <div className="providerhero"><div><h2>Supplier Directory</h2><p>Find and manage supplier records.</p></div></div>
-    <div className="tabs">${[["collection","Add to Inventory"],["bulk","Bulk reconciliation"],["rates","Negotiated Hotel Rates"]].map(([k,l])=>html`<button className=${`tab ${mode===k?"active":""}`} onClick=${()=>setMode(k)}>${l}</button>`)}</div>
+    <div className="tabs">${[["collection","Add to Inventory"],["bulk","Bulk reconciliation"],["rates","Negotiated Hotel Rates"]].map(([k,l])=>html`<button className=${`tab ${mode===k?"active":""}`} onClick=${()=>{if(k!=="bulk")setIncomingReview(null);setMode(k)}}>${l}</button>`)}</div>
 
-    ${mode==="bulk"?html`<${BulkSupplierReconciliation} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:null}
+    ${mode==="bulk"?html`<${BulkSupplierReconciliation} initialReview=${incomingReview} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:null}
     ${mode==="collection"?html`<div className="grid">
       <div className="card panel"><div className="paneltitle"><span>Find a Supplier</span><span className="matchtag duffel">Supplier</span></div>
         <div className="formgrid three"><${Field} label="Resource type" type="select" value=${resourceType} options=${typeOptions.map(([value,label])=>({value,label}))} onChange=${v=>{setResourceType(v);setResults([]);setDetail(null)}}/><${Field} label="Search" full=${true} value=${query} onChange=${setQuery} help=${resourceType==="PARTNER_TICKET"?"Search the live Tiqets catalogue by product name or numeric ID.":resourceType==="HOTEL"?"Hotel name, city or property search term":"Name, city, IATA/ICAO or aircraft code"}/><div className="field"><label>Search Supplier</label><button className="btn primary" onClick=${search}>Search</button></div></div>
@@ -3596,6 +3600,8 @@ function DatedInventory({boot,setBusy,setToast,initialEntityId="",initialDatedId
   return html`<div className="card panel"><div className="paneltitle"><span>${family==="TOURS_ACTIVITIES"?"Tours & Activities Inventory":"Dated Capacity & Pricing"}</span><div className="toolbar"><span className="sub">${lastSync?`Last checked · ${lastSync.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})}`:syncError?"Refresh required":"Not yet checked"}</span><button className="btn" onClick=${()=>loadDated({silent:false,entityId:entity})}>Refresh Capacity</button><button className="btn primary" disabled=${master?.entityType==="CAR_RENTAL"||master?.source==="TIQETS"} onClick=${newRow}>+ Add Date / Variant</button></div></div>
     <div className="filters"><div className="field w240"><label>Product Family</label><select className="select" value=${family} onChange=${e=>{setFamily(e.target.value);setEntity("");setFocusedDatedId("")}}><option value="">All sellable products</option><option value="HOTEL">Hotels</option><option value="TOURS_ACTIVITIES">Tours & Activities</option><option value="PARTNER_TICKET">Partner Tickets</option><option value="TRANSFER">Transfers</option><option value="CAR_RENTAL">Car Rental</option><option value="PACKAGE">Packages</option><option value="ANCILLARY">Ancillaries</option></select></div><div className="field grow"><label>Product</label><select className="select" value=${entity} onChange=${e=>{setEntity(e.target.value);setFocusedDatedId("")}}><option value="">All in selected family</option>${sellable.map(r=>html`<option value=${r.id}>${r.entityType==="GUIDED_TOUR"?"Guided Tour":r.entityType==="ACTIVITY"?"Activity":r.entityType} · ${r.name}</option>`)}</select></div></div>
     ${syncError?html`<div className="notice warn" role="alert">${syncError}</div>`:null}
+    ${Workbench&&master&&!focusedDatedId?html`<${Workbench.Calendar} key=${entity} master=${master} rows=${liveDated}
+      synced=${!!lastSync&&!syncError} onEdit=${row=>{setProposal(null);setProposalProduct(null);setHotelProduct(null);setEdit(clone(row))}}/>`:null}
     ${focusedDatedId?html`<div className="notice">Showing the dated record selected in QA. <button type="button" className="btn small" onClick=${()=>setFocusedDatedId("")}>Show all product dates</button></div>`:null}
     <div className="formgrid three"><${Field} label="Service date from" type="date" value=${fromDate} onChange=${setFromDate}/><${Field} label="Service date through" type="date" value=${toDate} onChange=${setToDate}/><${Field} label="Capacity view" type="select" value=${stockFilter} options=${[{value:"",label:"All saved rows"},{value:"OPEN",label:"Open with capacity"},{value:"STOPPED",label:"Stopped / blackout"},{value:"ALLOCATED",label:"Held or sold"}]} onChange=${setStockFilter}/></div><small>${rows.length} matching saved rows. Open capacity is not a confirmed live quote or sales release.</small>
     ${["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(master?.entityType)?html`<div className="notice">${master?.source==="TIQETS"?"Tiqets owns availability and pricing. Use supplier discovery.":"New local departures start on stop-sale. Only supported owned experiences may open after review; customer checkout is not enabled by this action."}</div>`:null}
@@ -4317,11 +4323,11 @@ function LanguageReadinessSummary({report}){
     ${(report.categories||[]).map(category=>html`<details className="smartobject" key=${category.type}><summary>${prettyKey(category.type)} · ${category.records} records · ${category.noEnglish} without English source</summary>${countsTable(category.totals)}</details>`)}
   </section>`;
 }
-function BulkInventoryTranslation({records=[]}){
-  const [term,setTerm]=useState("");
-  const [language,setLanguage]=useState("SV");
-  const [selected,setSelected]=useState([]);
-  const [results,setResults]=useState([]);
+function BulkInventoryTranslation({records=[],initialReview}){
+  const [term,setTerm]=useState(initialReview?.record.name||"");
+  const [language,setLanguage]=useState(initialReview?.language||"SV");
+  const [selected,setSelected]=useState(initialReview?[initialReview.record]:[]);
+  const [results,setResults]=useState(initialReview?[{record:initialReview.record,result:initialReview.data,state:"Review"}]:[]);
   const [approved,setApproved]=useState([]);
   const [running,setRunning]=useState(false);
   const pending=useRef(false);
@@ -4361,7 +4367,7 @@ function BulkInventoryTranslation({records=[]}){
       }
     }finally{pending.current=false;setApproved([]);setRunning(false)}
   }
-  return html`<details className="card panel"><summary><b>Bulk translation review</b></summary>
+  return html`<details className="card panel" open=${!!initialReview}><summary><b>Bulk translation review</b></summary>
     <p className="sub">Preview missing or changed English-source fields. Existing untracked and manually edited translations are kept.</p>
     <div className="formgrid"><${Field} label="Find inventory for translation" value=${term} onChange=${setTerm}/><${Field} label="Translate to" type="select" value=${language} options=${["SV","NO","DA","FI"]} disabled=${running} onChange=${value=>{setLanguage(value);invalidate()}}/></div>
     <div className="ic-child-options">${visible.map(record=>html`<label key=${record.id}><input type="checkbox" checked=${selected.some(row=>row.id===record.id)} disabled=${running||selected.length>=8&&!selected.some(row=>row.id===record.id)}
@@ -4444,7 +4450,7 @@ function BulkCatalogClassification({boot}){
     ${results.length?html`<button type="button" className="btn primary" disabled=${running||!approved.length} onClick=${apply}>Apply approved classifications</button>`:null}
   </details>`;
 }
-function Quality({report:q,loading,error,run,openRecord,boot}){
+function Quality({report:q,loading,error,run,openRecord,boot,initialReview}){
   return html`<div className="grid">
     <div className="card panel"><div className="paneltitle"><span>Publishing & Quality Control</span><button className="btn" onClick=${run}>Run Again</button></div>
       ${loading?html`<p role="status">Checking inventory…</p>`:null}
@@ -4452,7 +4458,7 @@ function Quality({report:q,loading,error,run,openRecord,boot}){
       ${q?.revenueScope?html`<p className="sub">Saved dated inventory reviewed from ${q.revenueScope.from} (UTC): ${q.revenueScope.rows} rows; ${q.revenueScope.unmatchedRows} without a canonical product match. This is not a live supplier or checkout certification.</p>`:null}
       ${q?.aircraftSync?.missing?html`<p className="sub">${q.aircraftSync.missing} aircraft records need attention.</p>`:null}
     </div>
-    ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records}/>`:null}
+    ${boot.bulkTranslationReview===true?html`<${BulkInventoryTranslation} records=${boot.records} initialReview=${initialReview}/>`:null}
     ${boot.bulkCatalogClassification===true?html`<${BulkCatalogClassification} boot=${boot}/>`:null}
     ${q?html`${inventoryIssueGroups(q.issues).map(group=>html`<${QualityIssueGroup} key=${group.title} group=${group} openRecord=${openRecord}/>`)}
       ${q.languageReadiness?html`<details className="card panel ic-record-expand"><summary>Published language coverage</summary>
@@ -5463,12 +5469,16 @@ function RecordReviewStrip({draft,baseline,languages,hotel=false,travel=false}){
       ${SELLABLE.has(record.entityType)?html`<span>${record.operations?.requestOnly?"Request only":record.operations?.bookingAvailable===true?"Sales enabled · verify availability":"Sales not confirmed"}</span>`:null}
       <button type="button" className="btn small" aria-expanded=${compare} onClick=${()=>setCompare(!compare)}>Compare changes · ${summary.length}</button></div>
     ${compare?html`<div className="ic-compare"><p>${summary.length?"Changed · "+summary.map(prettyKey).join(", "):"No editorial changes."}</p>
+      ${Workbench?html`<${Workbench.Changes} before=${baseline} after=${draft}/>`:null}
       ${[baseline,draft].map((value,n)=>html`<section key=${n}><h3>${n?"Current draft":baseline.record.status==="PUBLISHED"?"Published record":"Saved record"}</h3>
         <${InventoryDraftPreview} draft=${value} languages=${languages} hotelRenderer=${hotel} travelInfoRenderer=${travel}/>
       </section>`)}
     </div>`:null}
   </div>`;
 }
+
+const Workbench=window.SkandiInventoryWorkspace?.create({React,html,request,inventoryDeskRows,SELLABLE,
+  recordCapabilities,InventoryDraftPreview,SupplierComparisonTable,openInventoryIssue,multipleInventoryRelations,PackagePlanningFields,inventoryIssueGroups,employeeErrorMessage,supplierReviewValue});
 
 function Overview({boot,workflow}){
   return html`<div className="grid">
@@ -5485,6 +5495,8 @@ function App(){
   const draftStore=useMemo(()=>staffId?new Map():null,[staffId]);
   const [view,setView]=useState("overview");
   const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
+  const [compactNav,setCompactNav]=useState(false);
+  const deskMemory=useMemo(()=>({current:null}),[staffId]);
   const mainScrollRef=useRef(null);
   const [masterFilter,setMasterFilter]=useState("");
   const [fidsQuery,setFidsQuery]=useState("");
@@ -5620,10 +5632,17 @@ function App(){
   const nav=groups.flatMap(([,items])=>items);
   const activeTarget=target?.workspace===view&&target.staffId===staffId?target:null;
   const workflow={...quality,query:workflowQuery,setQuery:setWorkflowQuery,run:runQuality,
-    openQuality:()=>switchInventoryView("quality"),openRecord:openWorkflowRecord};
-  return html`<div className="shell">
+    openQuality:()=>switchInventoryView("quality"),openRecord:openWorkflowRecord,
+    handoff(record,review){
+      if(!staffId||!["translation","supplier"].includes(review.action)||!boot.records.includes(record))return;
+      const workspace=review.action==="supplier"?"provider":"quality";
+      setTarget({from:"overview",workspace,staffId,review:{...review,record}});
+      setView(workspace);setMobileMenuOpen(false);
+    }};
+  return html`<div className="shell" data-compact=${compactNav?"yes":"no"}>
     <header className="global-header">
       <div className="global-brand"><strong>ALTEA</strong><span className="system-label">SKANDI TRAVELS · INVENTORY CONTROL</span></div>
+      <button type="button" className="iw-nav" aria-controls="inventory-sections" aria-expanded=${!compactNav} onClick=${()=>setCompactNav(v=>!v)}>${compactNav?"Show sections":"Hide sections"}</button>
       <button type="button" className="inventory-menu-button" aria-label="Inventory sections" aria-controls="inventory-sections" aria-expanded=${mobileMenuOpen} onClick=${()=>setMobileMenuOpen(value=>!value)}><span aria-hidden="true">☰</span> Sections</button>
     </header>
     <div className="shell-body">${mobileMenuOpen?html`<button type="button" className="inventory-menu-scrim" aria-label="Close sections menu" onClick=${()=>setMobileMenuOpen(false)}></button>`:null}<aside id="inventory-sections" aria-label="Inventory sections" className=${`sidebar ${mobileMenuOpen?"mobile-open":""}`}><div className="inventory-menu-heading"><span>Inventory sections</span><button type="button" aria-label="Close sections menu" onClick=${()=>setMobileMenuOpen(false)}>×</button></div>${groups.map(([label,items])=>html`<div key=${label||"dashboard"} className="ic-navigation-group">
@@ -5635,8 +5654,11 @@ function App(){
         ${activeTarget?.from==="quality"?"Back to Publishing & QA":"Back to dashboard"}
       </button>`:null}<button className="btn" onClick=${refresh}>Refresh</button></div></div>
       ${!boot?html`<div className="card panel"><div className=${`notice ${connectionError?"bad":""}`}><b>${connectionError?"Inventory Control is unavailable":"Connecting to Inventory Control…"}</b>${connectionError?html`<div style=${{marginTop:"8px"}}>${connectionError}</div>`:null}</div></div>`:
+        view==="overview"&&Workbench?html`<${Workbench.Desk} key=${staffId} boot=${boot} workflow=${workflow} memory=${deskMemory}>
+          <${Overview} boot=${boot} workflow=${workflow}/>
+        </${Workbench.Desk}>`:
         view==="overview"?html`<${Overview} boot=${boot} workflow=${workflow}/>`:
-        view==="provider"?html`<${ProviderWorkspace} key=${staffId} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView} openFidsDirectory=${name=>{setFidsQuery(name);switchInventoryView("fidsAirlines")}}/>`:
+        view==="provider"?html`<${ProviderWorkspace} key=${staffId} initialReview=${activeTarget?.review} draftStore=${draftStore} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} initialResource=${masterFilter} setView=${setView} openFidsDirectory=${name=>{setFidsQuery(name);switchInventoryView("fidsAirlines")}}/>`:
         view==="fidsAirlines"?html`<${FidsAirlineDirectory} key=${staffId} initialQuery=${fidsQuery} setBusy=${setBusy} setToast=${setToast}/>`:
         (view==="master"||INVENTORY_DIRECTORS[view])?html`<${MasterRecords} director=${INVENTORY_DIRECTORS[view]} draftStore=${draftStore} key=${staffId+":"+view+":"+(activeTarget?.bundle?.record?.id||"master")} openRelated=${openWorkflowRecord} openAircraft=${openAircraft} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} masterFilter=${masterFilter} setMasterFilter=${setMasterFilter} setView=${setView} target=${activeTarget}/>`:
         view==="property"?html`<${PropertyDirector} draftStore=${draftStore} key=${staffId+":"+(activeTarget?.bundle?.record?.id||"property")} openRelated=${openWorkflowRecord} boot=${boot} setBusy=${setBusy} setToast=${setToast} onSaved=${refresh} target=${activeTarget}/>`:
@@ -5644,7 +5666,7 @@ function App(){
         view==="dated"?html`<${DatedInventory} key=${activeTarget?.datedId||activeTarget?.entityId||"dated"} initialEntityId=${activeTarget?.entityId||""} initialDatedId=${activeTarget?.datedId||""} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="air"?html`<${AirInventory} boot=${boot} setBusy=${setBusy} setToast=${setToast}/>`:
         view==="aircraft"?html`<${AircraftStudio} key=${activeTarget?.bundle?.aircraft?.id||"aircraft"} initialAirline=${aircraftAirline} boot=${boot} setBoot=${setBoot} setBusy=${setBusy} setToast=${setToast} target=${activeTarget}/>`:
-        view==="quality"?html`<${Quality} boot=${boot} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
+        view==="quality"?html`<${Quality} key=${staffId} initialReview=${activeTarget?.review} boot=${boot} report=${quality.report} loading=${quality.loading} error=${quality.error} run=${runQuality} openRecord=${openWorkflowRecord}/>`:
         html`<${Audit} setBusy=${setBusy} setToast=${setToast}/>`}
     </main></div>
     ${busy?html`<div className="loading"><div className="loaderbox">${busy}</div></div>`:null}
