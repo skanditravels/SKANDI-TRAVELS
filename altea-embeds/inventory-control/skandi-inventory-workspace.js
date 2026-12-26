@@ -37,9 +37,9 @@
       return {...item,search,findings,rank:findings.length?Math.min(1,item.rank):item.rank};
     }).sort((a,b)=>a.rank-b.rank);
   }
-  function queryRows(rows,{q="",type="",queue="All",pins=[],sort="Priority"}){
+  function queryRows(rows,{q="",type="",owner="",queue="All",pins=[],sort="Priority"}){
     const terms=fold(q).trim().split(/\s+/);
-    const result=rows.filter(item=>(!type||item.record.entityType===type)&&queues[queue](item,pins)&&matches(item,terms));
+    const result=rows.filter(item=>(!type||item.record.entityType===type)&&(!owner||item.owner===owner)&&queues[queue](item,pins)&&matches(item,terms));
     if(sort==="Name")result.sort((a,b)=>String(a.record.name||"").localeCompare(b.record.name||""));
     if(sort==="Updated")result.sort((a,b)=>String(b.record.updatedAt||"").localeCompare(a.record.updatedAt||""));
     return result;
@@ -232,6 +232,7 @@
           <div><dt>Quality</dt><dd>${!workflow.report?"Unchecked":item.blocker?"Blocked":item.findings.length+" findings"}</dd></div>
         </dl>
         <div className="iw-row">${button(air?"Aircraft & cabin studio":"Open editor",()=>open(),{className:"btn primary"})}
+          ${!air?button(item.owner?"Reassign":"Assign owner",()=>workflow.openRecord({id,type,fieldPath:"publication.owner"})):null}
           ${actions.map(([section,title])=>button(title,()=>open(section),{key:section}))}
           ${SELLABLE.has(type)?button("Dates & capacity",()=>open("dated")):null}
         </div>
@@ -269,7 +270,7 @@
 
     function Desk({boot,workflow,memory,children}){
       const [state,setState]=useState(()=>memory.current||{q:"",type:"",queue:"All",sort:"Priority",tabs:[],recent:[],active:"",pins:[],dimension:"type",limit:35});
-      const {q,type,queue,sort,pins,dimension,tabs,recent,active,limit,report,group}=state;
+      const {q,type,owner="",queue,sort,pins,dimension,tabs,recent,active,limit,report,group}=state;
       const search=useRef(null),reviewRef=useRef(null);
       const autoRun=useRef(!!memory.current?.autoCheck);
       useEffect(()=>{
@@ -282,11 +283,12 @@
       const rows=useMemo(()=>indexRows(inventoryDeskRows(boot,workflow.report),boot.aircraft,inventoryIssueGroups(workflow.report?.issues)),[boot,workflow.report]);
       const all=useMemo(()=>keyList(rows),[rows]);
       const visible=useMemo(()=>{
-        const subset=queryRows(rows,{q,type,queue,pins,sort});
+        const subset=queryRows(rows,{q,type,owner,queue,pins,sort});
         if(!group)return subset;
         return subset.filter(item=>groupKey(item,group.dimension)===group.key);
-      },[rows,q,type,queue,pins,sort,group]);
+      },[rows,q,type,owner,queue,pins,sort,group]);
       const types=useMemo(()=>unique(rows.map(r=>r.record.entityType)).sort(),[rows]);
+      const owners=useMemo(()=>unique([...rows.map(r=>r.owner),owner].filter(Boolean)).sort(),[rows,owner]);
       const item=all.get(active);
       const currentIndex=visible.indexOf(item);
       const nextFinding=visible.find((r,n)=>n>currentIndex&&r.findings.length)||
@@ -326,12 +328,15 @@
             <select className="select" value=${type} aria-label="Product type" onChange=${e=>filter({type:e.target.value})}>
               <option value="">All types</option>${types.map(t=>html`<option value=${t} key=${t}>${label(t)}</option>`)}
             </select>
+            <select className="select" value=${owner} aria-label="Record owner" onChange=${e=>filter({owner:e.target.value,queue:["Mine","Unassigned"].includes(queue)?"All":queue})}>
+              <option value="">All owners</option>${owners.map(name=>html`<option key=${name} value=${name}>${name}</option>`)}
+            </select>
             <select className="select" value=${sort} aria-label="Sort results" onChange=${e=>update({sort:e.target.value})}>
               ${["Priority","Name","Updated"].map(s=>html`<option key=${s}>${s}</option>`)}
             </select>
-            ${button("Reset",()=>filter({q:"",queue:"All",type:"",sort:"Priority"}))}
+            ${button("Reset",()=>filter({q:"",queue:"All",type:"",owner:"",sort:"Priority"}))}
           </div>
-          <div className="iw-row iw-queues">${Object.keys(queues).map(k=>button(k,()=>filter({queue:k}),
+          <div className="iw-row iw-queues">${Object.keys(queues).map(k=>button(k,()=>filter({queue:k,owner:["Mine","Unassigned"].includes(k)?"":owner}),
             {key:k,"aria-pressed":k===queue,disabled:!check&&["Findings","Blockers"].includes(k)}))}
             ${group?button((group.key||"Unknown")+" ×",()=>filter({})):null}
           </div>
@@ -350,11 +355,11 @@
               </select>`:null}
             </div>
             ${nextFinding?button("Next with findings →",()=>select(keyOf(nextFinding.record)),{disabled:workflow.loading}):null}
-            <div className="iw-list">${visible.slice(0,limit).map(({record:r,blocker,findings})=>{
+            <div className="iw-list">${visible.slice(0,limit).map(({record:r,blocker,findings,owner:assignee})=>{
               const k=keyOf(r);
               return html`<button type="button" key=${k} className="iw-entry" aria-pressed=${active===k} onClick=${()=>select(k)}>
                 <strong>${pins.includes(k)?"★ ":""}${r.name||r.code||label(r.entityType)}</strong>
-                <span>${[label(r.entityType),r.code,r.status].filter(Boolean).join(" · ")}</span>
+                <span>${[label(r.entityType),r.code,r.status,assignee||"Unassigned"].filter(Boolean).join(" · ")}</span>
                 ${findings.length?html`<small>${blocker?"Blocked · ":""}${findings.length} ${findings.length===1?"finding":"findings"}</small>`:null}
               </button>`;
             })}${visible.length>limit?button("Load more",()=>update({limit:limit+35})):null}
