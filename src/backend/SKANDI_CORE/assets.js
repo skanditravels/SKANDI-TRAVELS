@@ -114,7 +114,7 @@ function normalizeAsset(row={}){
     brand:clean(row.brand,180),system:clean(row.system,180),tags:arr(row.tags),
     altText:clean(row.alt_text,1000),caption:clean(row.caption,3000),credit:clean(row.credit,2000),
     widthPx:row.width_px??null,heightPx:row.height_px??null,status:upper(row.status,30),
-    source:clean(row.source,120),publicUrl:publicAssetUrl(row),
+    studio:publicStudioMetadata(row),source:clean(row.source,120),publicUrl:publicAssetUrl(row),
     previewUrl:row.visibility==="PUBLIC"?publicAssetUrl(row):"",
     createdAt:row.created_at||"",updatedAt:row.updated_at||""
   };
@@ -392,6 +392,13 @@ async function organizeAsset(input,session,location){
   // Metadata only; storage identity, visibility, source and file hashes cannot
   // be changed by either employee application.
   const meta=obj(input.metadata);
+  if(Object.hasOwn(meta,"studio")){
+    if(!publicAssetUrl(current)||current.asset_type!=="IMAGE")throw new Error("ASSET_NOT_FOUND");
+    const data=studioMetadata(meta.studio);
+    if(current.studio_metadata?.previous&&current.studio_metadata.previous!==data.previous)throw new Error("ASSET_VERSION_INVALID");
+    await validateStudioVersion(id,data,session);
+    changes.studio_metadata=data;
+  }
   for(const [key,column,max] of [["category","category",180],["altText","alt_text",1000],["caption","caption",3000],["credit","credit",2000]]){
     if(Object.hasOwn(meta,key))changes[column]=clean(meta[key],max)||null;
   }
@@ -709,4 +716,67 @@ export async function archiveAssetCore(input={}){
   });
   if(!archived?.length)throw new Error("ASSET_CHANGED_RELOAD");
   return{ok:true,blocked:false,assetId:id};
+}
+
+// Each version keeps its own immutable file identity. A revision link is
+// descriptive. It never redirects a placement or changes a public URL.
+const STUDIO_KINDS=["Unverified","Photograph","Supplier artwork","Illustration","AI-generated","Render","Diagram"];
+const STUDIO_RIGHTS=["Unverified","In review","Cleared","Restricted"];
+function studioMetadata(value){
+  const data=obj(value);
+  const expiry=clean(data.expiry,32);
+  if(expiry&&(!/^\d{4}-\d\d-\d\d$/.test(expiry)||!Number.isFinite(Date.parse(expiry))||
+    new Date(expiry).toISOString().slice(0,10)!==expiry))throw new Error("ASSET_DATE_INVALID");
+  if(data.previous&&!isUuid(data.previous))throw new Error("ASSET_ID_INVALID");
+  return {
+    kind:STUDIO_KINDS.includes(data.kind)?data.kind:"Unverified",
+    rights:STUDIO_RIGHTS.includes(data.rights)?data.rights:"Unverified",
+    expiry,scope:clean(data.scope,300),sourceLabel:clean(data.sourceLabel,300),
+    previous:clean(data.previous,80),variant:clean(data.variant,80),
+    visual:/^[0-9a-f]{16}$/.test(data.visual)?data.visual:""
+  };
+}
+function publicStudioMetadata(row){
+  return row.visibility==="PUBLIC"&&row.studio_metadata ? studioMetadata(row.studio_metadata) : null;
+}
+async function validateStudioVersion(id,newData,session){
+  if(newData.rights==="Cleared"&&(!newData.scope||!newData.sourceLabel))throw new Error("ASSET_EVIDENCE_REQUIRED");
+  const seen=new Set([id]);
+  for(let ref=newData.previous;ref;){
+    if(seen.size>=40||seen.has(ref))throw new Error("ASSET_VERSION_INVALID");
+    seen.add(ref);
+    const previous=await readAsset(ref,session);
+    if(!publicAssetUrl(previous)||previous.asset_type!=="IMAGE")throw new Error("ASSET_VERSION_INVALID");
+    ref=publicStudioMetadata(previous)?.previous;
+  }
+}
+function preferenceView(row){
+  return {revision:row?.revision||"",favorites:arr(row?.favorites).filter(isUuid),
+    searches:arr(row?.searches).map(item=>({name:clean(item?.name,70),query:clean(item?.query,200),filter:clean(item?.filter,60)}))};
+}
+export async function assetStudioCore(input={}){
+  const session=await requireAssetAccess();
+  const owner=actorId(session),table="platform_asset_preferences";
+  if(input.operation==="usage"){
+    if(!canWriteAssets(session))throw new Error("ASSET_WRITE_ACCESS_DENIED");
+    const ids=uniqueStrings(input.ids);
+    if(!ids.length||ids.length>80||!ids.every(isUuid))throw new Error("ASSET_ID_INVALID");
+    const rows=await select("platform_assets",{select:"id",...libraryScope(session),visibility:"eq.PUBLIC",status:"eq.ACTIVE",id:"in.("+ids.join(",")+")"});
+    const usages=rows.length?await select("platform_asset_usages",{select:"asset_id",active:"eq.true",asset_id:"in.("+rows.map(x=>x.id).join(",")+")",limit:"1000"}):[];
+    const known=new Set(usages.map(u=>u.asset_id));
+    return {ok:true,used:[...known],checked:usages.length>=1000?[...known]:rows.map(x=>x.id)};
+  }
+  if(!owner)throw new Error("ASSET_AUTH_REQUIRED");
+  if(input.operation==="load"){
+    const rows=await select(table,{owner_id:qeq(owner),limit:"1"});
+    return {ok:true,preferences:preferenceView(rows[0])};
+  }
+  if(input.operation!=="save"||input.revision&&!isUuid(input.revision))throw new Error("ASSET_OPERATION_INVALID");
+  const values=preferenceView(input);
+  if(values.searches.length>30||values.favorites.length>500)throw new Error("ASSET_LIMIT");
+  const body={owner_id:owner,revision:randomUUID(),favorites:[...new Set(values.favorites)],searches:values.searches,updated_at:new Date().toISOString()};
+  const rows=await restRequest({table,method:input.revision?"PATCH":"POST",
+    query:input.revision?{owner_id:qeq(owner),revision:qeq(input.revision)}:{},body,prefer:"return=representation"});
+  if(!rows?.[0]||rows[0].owner_id!==owner)throw new Error("ASSET_CHANGED_RELOAD");
+  return {ok:true,preferences:preferenceView(rows[0])};
 }

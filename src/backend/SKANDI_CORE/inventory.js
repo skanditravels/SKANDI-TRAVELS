@@ -314,7 +314,7 @@ function normalizeCanonical(row={}){
     source:clean(row.source,120),sourceReference:clean(row.source_reference,800),
     details:object(row.details),commercial:object(row.commercial),operations:object(row.operations),
     seo:object(row.seo),publication:object(row.publication),payload:object(row.payload),
-    localized:array(row.localized),media:array(row.media),relations:array(row.relations),
+    contentOwner:clean(row.content_owner,200),localized:array(row.localized),media:array(row.media),relations:array(row.relations),
     sourceTable:clean(row.source_table,100),sourceId:clean(row.source_id||row.id,100),
     createdAt:row.created_at||"",updatedAt:row.updated_at||""
   };
@@ -530,7 +530,7 @@ export async function getInventoryBootstrapCore(input={}){
     "customer_visible","staff_visible","altea_visible","featured","homepage_featured",
     "searchable","collection_type","partner_tier","search_priority","search_keywords",
     "sort_priority","parent_entity_id","supplier_entity_id","source","source_reference",
-    "source_table","created_at","updated_at"
+    "source_table","created_at","updated_at","content_owner:publication->>owner"
   ].join(",");
   const airlineBootstrapSelect=[
     "ID","iataCode","Title","shortName","status","active","sort_order",
@@ -1347,7 +1347,16 @@ function mediaBody(entityId,row={},index=0){
   };
 }
 
-async function resolveAssetBackedMedia(entityId,row={},index=0){
+// An unrelated edit can retain an existing placement. A newly assigned or
+// reactivated image must pass the current library review, even from older pickers.
+function checkPlacementRights(asset,retained=false){
+  if(retained)return;
+  const meta=asset.studio_metadata;
+  if(meta?.rights==="Restricted"||meta?.expiry&&meta.expiry<now().slice(0,10)){
+    throw new Error("Review the image rights or choose another image.");
+  }
+}
+async function resolveAssetBackedMedia(entityId,row={},index=0,old=null){
   const payload=object(row.payload);
   const assetId=clean(row.assetId??row.platformAssetId??payload.assetId,80);
   if(assetId){
@@ -1359,6 +1368,7 @@ async function resolveAssetBackedMedia(entityId,row={},index=0){
     if(upper(row.mediaType??row.media_type??"IMAGE",40)==="IMAGE"&&upper(asset.asset_type,40)!=="IMAGE")throw new Error("INVENTORY_IMAGE_ASSET_REQUIRED");
     const url=clean(asset.public_url,3000);
     if(!url)throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
+    checkPlacementRights(asset,old?.active!==false&&old?.url===url&&old.role===row.role);
     const body=mediaBody(entityId,{...row,
       url,storageBucket:asset.bucket,storagePath:asset.storage_path,mimeType:asset.mime_type,
       fileSizeBytes:asset.size_bytes,sourceKind:"UPLOAD",
@@ -1395,6 +1405,10 @@ async function resolveReferenceMediaRows(current,rows,type){
       if(upper(row.mediaType??row.media_type,40)==="VIDEO"&&upper(asset.asset_type,40)!=="VIDEO")throw new Error("INVENTORY_VIDEO_ASSET_REQUIRED");
       if(upper(row.mediaType??row.media_type??"IMAGE",40)==="IMAGE"&&upper(asset.asset_type,40)!=="IMAGE")throw new Error("INVENTORY_IMAGE_ASSET_REQUIRED");
       if(!clean(asset.public_url,3000))throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
+      if(asset.studio_metadata){
+        const previous=existingByUrl.get(asset.public_url);
+        checkPlacementRights(asset,previous?.role===role&&previous.active!==false);
+      }
       resolved.push({
         ...row,role:MEDIA_ROLES.has(role)||COMBINED_MEDIA_ROLES.has(role)||role==="ICON"||role==="FIDS_LOGO"&&type==="AIRLINE"?role:"GALLERY",
         url:clean(asset.public_url,3000),assetId:asset.id,storageBucket:clean(asset.bucket,180),
@@ -1417,11 +1431,12 @@ async function resolvePublicAssetUrl(assetRef,currentUrl="",desiredUrl="",{requi
   const current=clean(currentUrl,3000);
   if(assetId){
     if(!isUuid(assetId))throw new Error("INVENTORY_ASSET_ID_INVALID");
-    const asset=(await select("platform_assets",{select:"id,asset_code,visibility,bucket,storage_path,mime_type,size_bytes,public_url,status",id:qeq(assetId),status:"eq.ACTIVE",limit:"1"}))[0];
+    const asset=(await select("platform_assets",{select:"*",id:qeq(assetId),status:"eq.ACTIVE",limit:"1"}))[0];
     if(!asset)throw new Error("INVENTORY_ASSET_NOT_FOUND");
     if(upper(asset.visibility,20)!=="PUBLIC")throw new Error("INVENTORY_PUBLIC_ASSET_REQUIRED");
     const url=clean(asset.public_url,3000);
     if(!url)throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
+    checkPlacementRights(asset,current===url);
     return{url,asset};
   }
   if(!desired){
@@ -1640,7 +1655,7 @@ async function prepareMasterChildren(record,bundle,snapshot,changes){
     if(isSupplierInventoryMedia(item))throw new Error("INVENTORY_ASSET_LIBRARY_REQUIRED");
     const assetId=clean(item.assetId??item.platformAssetId??item.payload?.assetId,80);
     if(old&&!assetId&&clean(item.url,3000)!==clean(old.url,3000))throw new Error("INVENTORY_ASSET_LIBRARY_REQUIRED");
-    const body=await resolveAssetBackedMedia(entityId,item,index);
+    const body=await resolveAssetBackedMedia(entityId,item,index,old);
     if(!body.url)throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
     changes.push({table,method:old?"PATCH":"POST",id:old?.id,body});
   }
@@ -4057,4 +4072,82 @@ export async function inspectInventoryTiqetsAffiliateCore(input={}){
   await requireInventoryAccess();
   const product=await getTiqetsProduct(input.providerId);
   return {ok:true,productId:product.id,saleStatus:product.saleStatus,affiliateReady:Boolean(await verifiedTiqetsAffiliateUrl(product)),nativeBooking:false};
+}
+
+// Read only. Include legacy URL matches for inspection, independent of the
+// optional usage register. Re-read the exact bundle before staging a draft.
+export async function inventoryImageImpactCore(input={}){
+  await requireInventoryAccess({write:true});
+  const id=clean(input.assetId,80),offset=Number(input.offset||0);
+  if(!isUuid(id)||!Number.isSafeInteger(offset)||offset<0||offset>1000000)throw new Error("INVENTORY_MEDIA_REVIEW_SELECTION_INVALID");
+  const asset=(await select("platform_assets",{select:"id,public_url",id:qeq(id),status:"eq.ACTIVE",visibility:"eq.PUBLIC",asset_type:"eq.IMAGE",limit:"1"}))[0];
+  if(!asset?.public_url)throw new Error("INVENTORY_PUBLIC_ASSET_REQUIRED");
+  const rows=await select("inventory_canonical_entities_v",{select:"id,entity_type,media",order:"entity_type.asc,id.asc",offset:String(offset),limit:"200"});
+  const matches=rows.filter(r=>array(r.media).some(m=>m?.active!==false&&
+    (m.url===asset.public_url||m.assetId===id||m.payload?.assetId===id||m.payload?.originalAssetId===id)));
+  return {ok:true,records:matches.map(r=>({id:r.id,entityType:r.entity_type})),next:rows.length===200?offset+rows.length:null};
+}
+
+// The workbook contains local references, never trusted IDs, URLs or SQL.
+// Normalize through the existing child contract. The transaction rechecks
+// ownership and resolves image URLs under lock before inserting anything.
+export async function importWalkaroundCore(input={}){
+  const session=await requireInventoryAccess({write:true});
+  const owner=actorId(session),id=clean(input.aircraftId,80),rows=array(input.stops);
+  if(!owner||!isUuid(id)||!rows.length||rows.length>80)throw Error("WALKAROUND_SELECTION_INVALID");
+  const bundle=await aircraftBundle(id);
+  if(!bundle||bundle.aircraft.status!=="DRAFT"||bundle.aircraft.customerVisible||
+     bundle.aircraft.aircraftCode!==input.equipment||bundle.aircraft.airlineCode!==input.operator||
+     bundle.scenes.length||bundle.views.length)throw Error("WALKAROUND_DRAFT_REQUIRED");
+  const mapped=new Map(),scenes=[],views=[],points=[],pins=[],codes=new Set();
+  for(const row of rows){
+    const ref=upper(row.ref,60);
+    if(!/^[A-Z0-9_-]{1,60}$/.test(ref)||ref!==row.ref||mapped.has(ref)||
+       !["scene","view"].includes(row.kind)||!isUuid(row.assetId))throw Error("WALKAROUND_REFERENCE_INVALID");
+    mapped.set(ref,{id:randomUUID(),kind:row.kind});
+  }
+  const assets=[...new Set(rows.map(r=>r.assetId))];
+  const checked=await select("platform_assets",{select:"*",id:"in.("+assets.join(",")+")",status:"eq.ACTIVE",visibility:"eq.PUBLIC",asset_type:"eq.IMAGE",limit:"80"});
+  const images=new Map(checked.filter(a=>a.public_url&&a.studio_metadata?.rights!=="Restricted"&&
+    (!a.studio_metadata?.expiry||a.studio_metadata.expiry>=now().slice(0,10))).map(a=>[a.id,a.public_url]));
+  const cabinIds=new Set(bundle.cabins.filter(c=>c.active!==false).map(c=>c.id));
+  for(const {kind,ref,record,assetId,points:children} of rows){
+    const parent=mapped.get(ref),scene=kind==="scene";
+    const body=aircraftChildBody(kind,{...object(record),aircraft_id:id,image_url:images.get(assetId)||"",active:true,
+      mobile_image_url:null,mobileImageUrl:null,thumbnail_url:null,thumbnailUrl:null,view_code:ref,scene_code:ref});
+    if(!images.has(assetId)||!Array.isArray(children))throw Error("WALKAROUND_IMAGE_INVALID");
+    if(scene){
+      if(!body.title)throw Error("WALKAROUND_TITLE_REQUIRED");
+      for(const link of [body.forward_scene_code,body.back_scene_code]){
+        if(link&&(link===ref||mapped.get(link)?.kind!=="scene"))throw Error("WALKAROUND_LINK_INVALID");
+      }
+    }else if(!body.label||!["CABIN","OVERVIEW","SEATMAP"].includes(body.view_type)||
+             body.cabin_id&&!cabinIds.has(body.cabin_id))throw Error("WALKAROUND_VIEW_INVALID");
+    (scene?scenes:views).push({...body,id:parent.id,asset_id:assetId});
+    for(const raw of children){
+      const code=upper(raw.hotspot_code,120);
+      if(!code||codes.has(code)||codes.size>=500||![raw.x,raw.y].every(n=>Number.isFinite(n)&&n>=0&&n<=100))throw Error("WALKAROUND_POINT_INVALID");
+      codes.add(code);
+      let action=raw.action;
+      if(action?.startsWith("MOVE:")){
+        const [,type,key]=action.split(":"),target=mapped.get(key);
+        if(!target||target===parent||target.kind.toUpperCase()!==type||action!=="MOVE:"+type+":"+key)throw Error("WALKAROUND_TARGET_INVALID");
+        action="MOVE:"+type+":"+target.id.toUpperCase();
+      }else if(!["DETAIL","SEAT_ROW"].includes(action))throw Error("WALKAROUND_ACTION_INVALID");
+      if(!raw.label||raw.walkaround_settings?.mode==="video"||action!=="DETAIL"&&!raw.walkaround_settings)throw Error("WALKAROUND_POINT_INVALID");
+      const point=aircraftChildBody(scene?"sceneHotspot":"hotspot",{
+        view_id:parent.id,scene_id:parent.id,hotspot_code:code,label:raw.label,title:raw.title,description:raw.description,
+        active:true,action,x:raw.x,y:raw.y,sort_order:raw.sort_order,walkaround_settings:raw.walkaround_settings
+      });
+      (scene?pins:points).push(point);
+    }
+  }
+  if(!scenes.length)throw Error("WALKAROUND_START_REQUIRED");
+  const result=await rpcRequest({functionName:"inventory_import_walkaround",body:{
+    p_id:id,p_owner:owner,p_equipment:input.equipment,p_operator:input.operator,
+    p_scenes:scenes,p_views:views,p_pins:pins,p_points:points
+  }});
+  if(result?.aircraftId!==id||result.stops!==rows.length||result.points!==codes.size)throw Error("WALKAROUND_REFRESH_REQUIRED");
+  await audit(session,"AIRCRAFT_WALKAROUND_IMPORTED","travel_info_aircraft",id,"Imported a draft walkthrough.",{stops:rows.length,points:codes.size});
+  return {ok:true,...result};
 }
