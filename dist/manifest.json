@@ -806,8 +806,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/destinations/skandi-destinations.receiver.html",
       "receiverFile": "skandi-embeds/destinations/skandi-destinations.receiver.html",
-      "sha256": "bb27d3d05608111a6e01c830ddd6debacdd46bece9b37442ce804273ad8371d4",
-      "bytes": 348395
+      "sha256": "a736d405ace5f8d9637c03fdaabf23f275351a85da2e50c0cf419c209e076097",
+      "bytes": 368152
     },
     {
       "key": "travelInfo",
@@ -4171,8 +4171,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/country/skandi-country.receiver.html",
       "receiverFile": "skandi-embeds/country/skandi-country.receiver.html",
-      "sha256": "69633a4f9c5015d2a3c4c63da74b94349af9c244629a80b6cd0833a010f1d200",
-      "bytes": 380873
+      "sha256": "1315090a321f562b381bf72f6f498c115dffa53a8951de994c668c7e75f7aeee",
+      "bytes": 399634
     },
     {
       "key": "hotelList",
@@ -4214,8 +4214,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
       "receiverFile": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
-      "sha256": "8f69bb1745b2ffad8a54f550d4c8909c14ef77223f6260a75449ef46ba2147ab",
-      "bytes": 237712
+      "sha256": "9847a6000124610946eff0342be628eb6950725c4e49d3d08e616d8252044bd0",
+      "bytes": 269973
     },
     {
       "key": "bookingFlow",
