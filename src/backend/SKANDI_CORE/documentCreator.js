@@ -10,7 +10,8 @@ import { templateAvailable, letterhead, translateDesign, bookingSources, validat
 // Each destination remains authoritative for versions, permissions and delivery.
 import { randomUUID, createHash } from "crypto";
 import { checkSectionReferences, normalizeRichHtml, richPlainText } from "backend/SKANDI_CORE/documentRich";
-import { listPolicyDocumentsCore, policyReviewCore, comparePolicyRevisionCore, policyCreatorAccessCore, policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
+import { distributionReport } from "backend/SKANDI_CORE/documentDistribution";
+import { policyDistributionCore, listPolicyDocumentsCore, policyReviewCore, comparePolicyRevisionCore, policyCreatorAccessCore, policyCreatorSessionCore, previewPolicyPdfCore } from "backend/SKANDI_CORE/policyControl";
 import { publishCreatorDefinitionCore } from "backend/SKANDI_CORE/documentControl";
 import { buildForm, activeMappings, editableDefinition } from "backend/SKANDI_CORE/documentForms";
 import { renderDocumentPdf } from "backend/SKANDI_CORE/documentPdf";
@@ -399,10 +400,13 @@ async function publishManual(receipt){
   return {destination:"DocuNet",version,documentId,revisionId,...(receipt.editionIndex?{editionIndex:receipt.editionIndex}:{}),expectedRevisionId:revisionId,
     pages:verified.pages,publishedAt:verified.publishedAt,expectedUpdatedAt:verified.updatedAt};
 }
-async function checkTemplate(row,d){
+async function renderTemplate(row,d){
+  for(const lang of [d.language,...Object.keys(d.translations)])await pdf(d,row.id,true,false,lang);
+}
+async function checkTemplate(row,d,render=true){
   const target=row.payload.target;
   requireThat(target,"CREATOR_CODE");
-  for(const lang of [d.language,...Object.keys(d.translations)])await pdf(d,row.id,true,false,lang); // Check all layout text with the actual renderer before activation.
+  if(render)await renderTemplate(row,d);
   const mappings=await activeMappings(d.code);
   requireThat(!mappings.some(m=>m.required),"CREATOR_MAPPING_REQUIRED");
 }
@@ -415,22 +419,23 @@ async function publishTemplate(row,d,scheduledActor,publicationId){
   return {destination:"Document Control",version:r.definition.template_version,code:d.code};
 }
 async function currentTemplate(row,d){
-  const [def]=await restRequest({table:"document_definitions",query:{code:"eq."+d.code,limit:1,
-    select:"code,active,template_version,updated_at,field_schema"}});
+  const rows=await restRequest({table:"document_definitions",query:{code:"eq."+d.code,limit:2,
+    select:"code,active,template_version,updated_at,customer_instance_access,field_schema"}});
+  const def=rows.length===1?rows[0]:null;
   const layout=def?.field_schema?.layout;
   // A later draft can have the same authoring ID. Reconcile a lost response
   // only with the exact operation that wrote the active layout.
   if(row.payload.attempt&&(!row.payload.attempt.publicationId||
       layout?.publicationId!==row.payload.attempt.publicationId))return null;
-  return def?.code===d.code&&def.active===true&&def.template_version&&layout?.creator===row.id&&templateAvailable(layout)?
+  return def?.code===d.code&&def.active===true&&def.template_version&&layout?.creator===row.id&&templateAvailable(layout)&&
+    layout.kind===d.kind&&layout.booking===d.booking&&(def.customer_instance_access==="SECURE_MEMBER_OR_ACCESS_CODE")===d.booking?
     {destination:"Document Control",version:def.template_version,code:d.code}:null;
 }
 
 // Run checks on the author's saved version. Checks never issue a document,
 // create an upload session, record a view or authorize a later release.
 async function checkRelease(row,d,session){
-  const {design,reviews,receipt,previous,flow={}}=row.payload;
-  const manual=publications.includes(d.kind);
+  const {design,reviews,flow={}}=row.payload;
   requireThat(["DRAFT","STAGED","PUBLISHED"].includes(row.status)&&
     !["IN_REVIEW","ARCHIVED","WITHDRAWN"].includes(flow.state),"CREATOR_REVIEW_STATE");
   const released=row.status==="PUBLISHED";
@@ -439,13 +444,18 @@ async function checkRelease(row,d,session){
     requireReviewedEditions(selected,reviews);
     await requireRelease(flow,envelope(row.payload),row.member_id,peer=>destinationAccess(peer,d.kind),session,flow.state==="SCHEDULED");
   }
-  if(!manual)requireThat(!d.expiresOn||d.expiresOn>today(),"CREATOR_RELEASE_DATE");
+  if(!publications.includes(d.kind))requireThat(!d.expiresOn||d.expiresOn>today(),"CREATOR_RELEASE_DATE");
+  return inspectDestination(row,d,true);
+}
+async function inspectDestination(row,d,render=false){
+  requireThat(d.code,"CREATOR_CODE");
+  const {receipt,previous}=row.payload,manual=publications.includes(d.kind),released=row.status==="PUBLISHED";
   const report={checkedAt:new Date().toISOString(),version:receipt?.version||d.revision,effectiveDate:d.effectiveDate,
     languages:[d.language,...Object.keys(d.translations||{})],destination:manual?"DocuNet":"Document Control"};
   if(manual){
     if(!receipt){
       if(row.payload.attempt?.requestId)throw Error("CREATOR_RETRY_PENDING");
-      await pdf(d,row.id);
+      if(render)await pdf(d,row.id);
     }
     requireThat(!!receipt===(row.status!=="DRAFT"),"CREATOR_UNCONFIRMED");
     const status=await checkCreatorDocuNetCore(manualMetadata(d,previous),receipt);
@@ -468,8 +478,39 @@ async function checkRelease(row,d,session){
     select:"code,template_version,updated_at"}});
   requireThat(binding&&(binding.newCode?!existing:existing&&existing.template_version===binding.expectedTemplateVersion&&
     existing.updated_at===binding.expectedUpdatedAt),"DOCUMENT_CHANGED_RELOAD");
-  await checkTemplate(row,d);
+  await checkTemplate(row,d,render);
   return {...report,state:"READY"};
+}
+
+async function inspectDistribution(row,session){
+  const p=row.payload,design=included(p.design),flow=p.flow||{},manual=publications.includes(design.kind);
+  const published=row.status==="PUBLISHED",scheduled=flow.state==="SCHEDULED";
+  const event=flow.events?.slice().reverse().find(e=>e.action==="PUBLISH");
+  let clean;
+  return distributionReport({
+    channel:manual?"manual":"template",design,published,scheduled,pageAccess:session.pageAccess,storedPdf:!!p.receipt,publishedAt:p.receipt?.publishedAt||event?.at,
+    version:p.receipt?.version||design.revision||"",held:Object.keys(p.design.translations||{}).filter(k=>!design.translations[k]),
+    closed:!["DRAFT","STAGED","PUBLISHED"].includes(row.status)||["ARCHIVED","WITHDRAWN"].includes(flow.state),
+    fields:()=>{
+      clean=normalize(design,true);
+      if(["C01","C02"].includes(clean.code)&&!clean.approval)
+        requireThat(!clean.fields.some(f=>f.required&&!f.source),"DOCUMENT_REQUIRED_FIELDS_MISSING");
+    },
+    links:()=>{for(const edition of [design,...Object.values(design.translations)])checkSectionReferences(edition.sections);},
+    lookup:referenceOptions,
+    translations:()=>{if(!published||p.reviews)requireReviewedEditions(design,p.reviews);},
+    approval:async()=>{
+      await requireRelease(flow,envelope(p),row.member_id,peer=>destinationAccess(peer,design.kind),session,scheduled);
+      requireThat((scheduled||!design.effectiveDate||design.effectiveDate<=today())&&
+        (!design.expiresOn||today()<design.expiresOn),"CREATOR_RELEASE_DATE");
+    },
+    inspect:async()=>{
+      const proof=await inspectDestination(row,clean||design);
+      requireThat(published||proof.state!=="PUBLISHED","CREATOR_RETRY_PENDING");
+      return proof;
+    },
+    render:()=>manual?pdf(clean,row.id):renderTemplate(row,clean)
+  });
 }
 
 // Only stable reader routes. Never return signed files, instances or unpublished drafts.
@@ -497,6 +538,7 @@ export async function documentCreatorCore({action,input={}}={}){
   const caps=destinationAccess(session);
   if(typeof action==="string"&&action.startsWith("SHARED_"))return sharedContent(action,input,session,skId,caps);
   if(action==="REFERENCES")return referenceOptions(input.staff===true);
+  if(action==="POLICY_DISTRIBUTION")return {report:await policyDistributionCore(input,referenceOptions)};
   if(action==="POLICY_COMPARE")return comparePolicyRevisionCore(input);
   if(action==="POLICY_REVIEW")return policyReviewCore(input);
   if(action==="POLICY_PREVIEW")return {file:await previewPolicyPdfCore(input)};
@@ -536,7 +578,7 @@ export async function documentCreatorCore({action,input={}}={}){
       caps.manual?getDocuNetAdminBootstrapCore():Promise.resolve({categories:[]}),inbox(session,caps)
     ]);
     const rows=listing.value,categories=admin.value?.categories;
-    return {caps,revisionManagement:true,sharedContent:true,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
+    return {caps,distribution:true,revisionManagement:true,sharedContent:true,bookingTables,designProfiles,releaseChecks:true,layoutTools:true,releaseWorkflow:true,reviewActor:skId,inbox:assignedList.value||[],inboxUnavailable:assignedList.status!=="fulfilled",translationCenter:true,bookingSources,formHeadings:true,editions:true,manualLetterhead:true,richSections:true,actualPreview:true,draftsUnavailable:!Array.isArray(rows),categoriesUnavailable:!Array.isArray(categories),
       categories:Array.isArray(categories)?categories.filter(c=>c.active===true).map(c=>c.title):[],
       rows:Array.isArray(rows)?rows.map(summary).filter(r=>publications.includes(r.kind)?caps.manual:caps.template):[]};
   }
@@ -592,6 +634,7 @@ export async function documentCreatorCore({action,input={}}={}){
     return assigned&&next.state!=="IN_REVIEW"?{decided:true}:{row:detail(saved,assigned)};
   }
   requireThat(!assigned||action==="PDF","CREATOR_ACCESS");
+  if(action==="DISTRIBUTION")return {report:await inspectDistribution(row,session)};
   if(action==="ARCHIVE"){
     requireThat(input.confirmed===true&&row.status==="DRAFT"&&!["APPROVED","IN_REVIEW","SCHEDULED"].includes(flow.state),"CREATOR_REVIEW_STATE");
     const next=recordEvent({...flow,state:"ARCHIVED"},action,skId,reviewNote(input.comment,true));

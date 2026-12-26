@@ -74,6 +74,7 @@ test('Employee Central does not repeat the intranet homepage and retains HR self
   assert(d.querySelector('[data-route="directory"]'));
   assert.equal(d.querySelector('.sf-welcome-image'),null);
   assert.equal(d.querySelector('.sf-team-image'),null);
+  assert.equal(d.querySelector('[data-path$="?collection=agreements"]'),null);
   t.dom.window.close();
 });
 
@@ -137,4 +138,18 @@ test('address lookup requires a staff session and requests permanent address res
   vm.runInContext(src.slice(node.start,node.end)+';this.fn=suggestSuccessFactorsAddressCore;',ctx);
   const result=await ctx.fn({query:'123 Main',country:'US'});
   assert.equal(authorized,1);assert.equal(new URL(called).searchParams.get('permanent'),'true');assert.equal(result.items[0].postalCode,'10001');assert.equal(Object.hasOwn(result.items[0],'coordinates'),false);
+});
+
+test('Employee File exposes staff document links only when the portal supplies the corresponding apps',()=>{
+  for(const manager of [true,false]){
+    const t=setup(),d=t.w.document;
+    const apps=[{id:'docunet-viewer',title:'DocuNet',path:'/riaintra/home/docunet'}];
+    if(manager)apps.push({id:'document-control',title:'Document Control',path:'/riaintra/home/document-control'});
+    t.w.__workspaceTest.receive({data:{source:'SKANDI_WIX_PARENT',type:'INTRANET_BOOTSTRAP',
+      payload:{apps,profile:{id:'viewer',role:'HR Admin'},currentUserRole:'HR Admin'}},source:t.w,origin:'https://example.test'});
+    t.w.__workspaceTest.home();
+    assert.equal(d.querySelector('[data-path="/riaintra/home/docunet"]')?.textContent,"Handbooks and forms");
+    assert.equal(!!d.querySelector('[data-path="/riaintra/home/document-control?collection=agreements"]'),manager);
+    t.dom.window.close();
+  }
 });

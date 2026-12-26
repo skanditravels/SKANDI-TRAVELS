@@ -59,3 +59,25 @@
 #creator .dc-filters button[data-key="reminders"][aria-pressed="false"]{background:#fff4d6;color:#744300;border-color:#d3aa64}
 #creator .rv-panel details,#creator .rv-panel label,#creator .rv-panel .dc-actions{min-width:0}
 @media(max-width:680px){#releaseHistory #rvRestore input,#creator .rv-panel select,#policyApp .pr-panel select{font-size:16px}}
+
+/* One distribution report in the creator and the policy register. */
+:is(#creator,#policyApp) .dist-grid a svg{margin-left:5px;vertical-align:middle}
+#creator .dc-studio .dc-edit nav button[data-step="distribution"]{grid-column:1/-1}
+#creator .dc-work.dc-distributing{display:block;max-width:1080px}
+#creator .dc-distributing .dc-preview{display:none}
+#creator .dc-distributing .dc-edit nav{flex-wrap:wrap}
+#creator .dc-distributing .dc-panel{padding:clamp(14px,3vw,30px)}
+:is(#creator,#policyApp) .dist-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+:is(#creator,#policyApp) .dist-heading h2{margin:0;overflow-wrap:anywhere}
+:is(#creator,#policyApp) .dist-summary{color:#445f7b;font-size:13px;margin:4px 0 21px;line-height:1.6}
+:is(#creator,#policyApp) .dist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:22px 36px;align-items:start}
+:is(#creator,#policyApp) .dist-grid h3{margin:0;color:#1d2244;font:700 17px/1.5 Arial,sans-serif;border-bottom:2px solid #1d2244;padding:0 0 8px}
+:is(#creator,#policyApp) .dist-grid ul{list-style:none;padding:0;margin:0}
+:is(#creator,#policyApp) .dist-grid li{border-bottom:1px solid #dce4ed;padding:14px 0;overflow-wrap:anywhere}
+:is(#creator,#policyApp) .dist-grid li div{display:flex;gap:5px 12px;flex-wrap:wrap;justify-content:space-between;align-items:baseline;color:#1d2244;font-size:15px}
+:is(#creator,#policyApp) .dist-grid li p{font-size:14px;color:#425c73;line-height:1.5;margin:5px 0 0}
+:is(#creator,#policyApp) .dist-grid a{display:inline-block;font-size:14px;color:#075697;text-decoration:underline;text-underline-offset:3px;padding:9px 0 3px}
+:is(#creator,#policyApp) .dist-grid [data-state]{font-size:13px;color:#375577;font-weight:700}
+:is(#creator,#policyApp) .dist-grid :is([data-state=available],[data-state=pass]){color:#006647}
+:is(#creator,#policyApp) .dist-grid :is([data-state=unlinked],[data-state=attention]){color:#94430a}
+:is(#creator,#policyApp) .dist-note{font-size:13px;color:#485e73;line-height:1.5;margin:20px 0 0}

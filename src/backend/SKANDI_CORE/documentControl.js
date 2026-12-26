@@ -35,7 +35,8 @@ const project = (row,columns) => Object.fromEntries(columns.split(",").map(key =
 const currentTime = previous => new Date(Math.max(Date.now(),Date.parse(previous)+1)).toISOString();
 function catalogItem(row) {
   const l=row.field_schema?.layout;
-  return {...project(row,catalogColumns),...(l?.release&&!templateAvailable(l)?{active:false}:{}),...(l?.language?{languages:[l.language,...Object.keys(l.translations||{})]}:{}),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
+  const collection=l?.creator&&(l.kind==="REPORT"?"reports":l.kind==="AGREEMENT"?"agreements":"");
+  return {...project(row,catalogColumns),...(collection?{collection}:{}),...(l?.release&&!templateAvailable(l)?{active:false}:{}),...(l?.language?{languages:[l.language,...Object.keys(l.translations||{})]}:{}),booking_required:row.field_schema?.layout?.booking===true || formFields(row.field_schema).some(f=>f.audience==="customer"),
     ...(row.field_schema?.layout?.creator && (Object.values(row.field_schema.properties).some(f=>f.bookingSource)||row.field_schema.layout.sections?.some(s=>s.when||s.repeat)) ? {requires_booking_facts:true} : {}),
     configurable:!row.field_schema?.layout?.creator && editableDefinition(row) && row.source !== "DOCUNET_CONTROLLED_PDF",
     field_count:managedForm(row.field_schema) ? row.field_schema.order.length : null};
@@ -315,6 +316,8 @@ export async function getDocumentControlRecordCore(input={}) {
   const user = await documentStaff();
   if (input.code) {
     const def = await readDefinition(input.code);
+    if (input.templateVersion!==undefined&&(!def.field_schema?.layout?.creator||!catalogItem(def).active||
+        def.template_version!==input.templateVersion)) throw Error("DOCUMENT_CHANGED_RELOAD");
     return definitionView(def,await activeMappings(def.code),user);
   }
   const doc = await readInstance(user,input.documentId);

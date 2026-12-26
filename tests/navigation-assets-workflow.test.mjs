@@ -70,6 +70,8 @@ test('the effective SUPER_ADMIN assignment gives application access with a minim
   assert.deepEqual(Array.from(session.apps, app => app.id), Array.from(context.applicationCatalog, app => app.id));
 
   const launchpad = await context.getAlteaLaunchpadAppsCore();
+  assert.equal(launchpad.apps.find(app=>app.id==="docunet-viewer").path,SITE_MAP.docunet);
+  assert.ok(context.getSuccessFactorsApps(session).some(app=>app.id==="docunet-viewer"));
   for (const app of launchpad.apps.filter(app => app.available)) {
     assert.ok(session.pageAccess.allowed.includes(app.path), app.id + ' can open from the launchpad');
   }

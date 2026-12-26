@@ -1,5 +1,7 @@
 import { replacementKey, readReplacement, listReplacements, dueReplacements, writeReplacement } from "backend/SKANDI_CORE/documentPolicyRevisions";
 import { policyContentLinks, verifyContentLinks } from "backend/SKANDI_CORE/documentContent";
+import { distributionReport } from "backend/SKANDI_CORE/documentDistribution";
+import { uniformPolicyLinkedCore } from "backend/SKANDI_CORE/uniform";
 import { SITE_MAP } from "public/siteMap";
 import { checkedProfile, recordEvent, publicFlow, requireRelease, reviewNote, releaseDate, reviewTransition, scheduleRelease } from "backend/SKANDI_CORE/documentWorkflow";
 import { reviewEditions, requireReviewedEditions } from "backend/SKANDI_CORE/documentTranslations";
@@ -162,7 +164,7 @@ function policyVersion(before,expected) {
   if (!before || before.deleted_at || !expected || before.updated_at!==expected) throw new Error("POLICY_CHANGED_RELOAD");
   return {policy_id:"eq."+before.policy_id,updated_at:"eq."+before.updated_at,deleted_at:"is.null"};
 }
-export async function getPolicyControlBootstrapCore(){const s=await staff(true),rows=await listRows();return{ok:true,editions:true,translationCenter:true,releaseWorkflow:true,revisionManagement:true,profile:actor(s),policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
+export async function getPolicyControlBootstrapCore(){const s=await staff(true),rows=await listRows();return{ok:true,editions:true,translationCenter:true,releaseWorkflow:true,revisionManagement:true,distribution:true,profile:actor(s),policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
 export async function listPolicyDocumentsCore(filters={}){await staff(true);const rows=await listRows(filters);return{ok:true,policies:rows.map(map),reviewSummary:reviewSummary(rows)}}
 export async function getPolicyDocumentCore(input={}){
   const session=await staff(true),id=clean(input._id||input.policyId,100);
@@ -222,6 +224,43 @@ async function selectedPolicy(input){
   policyVersion(row,input.updatedAt);
   return row;
 }
+export async function policyDistributionCore(input,lookup){
+  const {session,skId}=await policyCreatorSessionCore();
+  const row=await selectedPolicy(input),design=policySnapshot(row),flow=policyFlow(row);
+  const published=row.status==="Published"&&row.active===true,scheduled=flow?.state==="SCHEDULED";
+  return distributionReport({
+    design,channel:"policy",version:row.version,published,publishedAt:row.published_at,scheduled,pageAccess:session.pageAccess,
+    closed:["Archived","Superseded","Deleted"].includes(row.status)||row.status==="Published"&&!published,
+    fields:()=>{
+      if(!row.title||!row.document_id||!row.slug||!row.version||!SCOPES.has(row.scope)||
+        !(row.sections?.length||row.introduction_html))throw Error("POLICY_REQUIRED_FIELDS");
+      if(row.replacement&&(!releaseDate(row.effective_date)||!newerVersion(row.version,row.replacement.version)))
+        throw Error("CREATOR_RELEASE_DATE");
+    },
+    links:()=>checkPolicyLinks(row),lookup,
+    translations:()=>{if(row.sections?.[0]?.editions)requireReviewedEditions(policyDesign(row),previousReviews(row));},
+    approval:async()=>{
+      if(flow?.required){
+        if(!scheduled&&row.effective_date>new Date().toISOString().slice(0,10))throw Error("CREATOR_RELEASE_DATE");
+        if(row.status!=="Approved"||row.active)throw Error("CREATOR_APPROVAL_REQUIRED");
+        await requireRelease(flow,design,skId,policyCreatorAccessCore,session,scheduled);
+      }
+    },
+    render:async languages=>{for(const language of languages)await renderPolicyPdf(policyEdition(row,language),true);},
+    inspect:async()=>{
+      const base=row.replacement?await liveBase(row):null;
+      const rows=await restRequest({table:POLICY,query:{select:"policy_id,version,updated_at",
+        slug:"eq."+row.slug,scope:"eq."+row.scope,deleted_at:"is.null",active:"eq.true",status:"eq.Published",limit:2}});
+      const expected=published?row:base;
+      if(expected?(rows.length!==1||rows[0].policy_id!==expected.policy_id||
+          rows[0].version!==expected.version||rows[0].updated_at!==expected.updated_at):rows.length!==0)
+        throw Error("CREATOR_BASE_CHANGED");
+      return {state:published?"PUBLISHED":"READY"};
+    },
+    uniform:()=>uniformPolicyLinkedCore(row.document_id,row.version)
+  });
+}
+
 async function policyHistoryEntry(row,id,prior){
   if(!id||!/^[-_a-z0-9]+$/i.test(id)||id.length>100)throw Error("POLICY_NOT_FOUND");
   const field=prior?"previous_snapshot":"snapshot";

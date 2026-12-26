@@ -42,7 +42,10 @@ $w.onReady(() => {
       switch (m.type) {
         case "DOCUMENT_CONTROL_READY":
           send("DOCUMENT_CONTROL_BOOTSTRAP",{...await getDocumentControlBootstrap(),
-            openDocumentId:String(wixLocationFrontend.query?.documentId || "").slice(0,80)});
+            openDocumentId:String(wixLocationFrontend.query?.documentId || "").slice(0,80),
+            templateCode:String(wixLocationFrontend.query?.templateCode||""),
+            templateVersion:String(wixLocationFrontend.query?.templateVersion||""),
+            collection:String(wixLocationFrontend.query?.collection||"")});
           break;
         case "DOCUMENT_CONTROL_TAB":
         case "DOCUMENT_CONTROL_REFRESH":

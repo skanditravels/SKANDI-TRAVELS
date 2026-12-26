@@ -65,7 +65,11 @@ function fixture(references={}) {
     return structuredClone(rows);
   }
   const peers=new Map();
-  const services={restRequest,createHash,randomUUID,SkandiError:Error,peers,...references,
+  const services={restRequest,createHash,randomUUID,SkandiError:Error,peers,
+    EMAIL_PLATFORM:{siteUrl:"https://example.test"},APP_ROUTES:{myTrips:"/profile?tab=trips"},
+    SITE_MAP:{documentControl:"/staff/definitions",docunet:"/staff/reader",policies:"/policies",internalPolicies:"/staff/policy",
+      opsControl:"/staff/ops",alteaLaunchpad:"/staff/launchpad",successFactors:"/staff/hr",
+      alteaReservations:"/staff/reservations",financeControl:"/staff/finance"},...references,
     documentStaffProfileCore:async key=>peers.get(key),
     getCurrentCustomerMemberCore:async()=>({_id:"member"}),requireStaffPortalSessionCore:async()=>session,
     renderDocumentPdf:async args=>{
@@ -112,7 +116,8 @@ function fixture(references={}) {
     ["documentEditions","templateAvailable,letterhead,translateDesign,localizedSchema,bookingLanguage,chooseEdition,bookingEdition,editionHtml,documentLanguage,bookingSources,documentFacts,resolveBookingSections,validateCondition,bookingProjection"],
     ["documentForms","activeMappings,buildForm,editableDefinition,formFields,managedForm,pinDefinition,staffAnswers,validateValue"],
     ["documentExecution","executionSettings,signatureOffer,mayDecide,executionSummary,prepareDelivery"],
-    ["documentControl","getDocumentControlRecordCore,publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
+    ["documentDistribution","distributionReport"],
+    ["documentControl","getDocumentControlBootstrapCore,getDocumentControlRecordCore,publishCreatorDefinitionCore,createControlledDocumentCore,saveDocumentDefinitionCore,ownedCustomerDocument,customerDocumentSummary,canAcknowledgeDocument,listMyBookingDocumentsCore"],
     ["documentFiller","getDocumentFillerPayloadCore,downloadDocumentFillerCore"],
     ["documentCreator","documentCreatorCore,runDocumentReleaseSchedule"]
   ])Object.assign(services,core(name,exports,services));
@@ -275,7 +280,8 @@ async function connectedCreator(){
     id:row.id,updatedAt:row.updatedAt}})).report;
   const create=()=>f.save({...design("OPS-202","MANUAL",[]),revision:"1.0",requiresAcknowledgement:true,
     services:["ALL"],markets:["ALL"],audiences:["OPS"]});
-  return {f,session,pdf,original,docunet,send,check,create,db,failures,getFile:()=>info};
+  const inspect=async row=>(await documentCreatorCore({action:"DISTRIBUTION",input:{id:row.id,updatedAt:row.updatedAt}})).report;
+  return {f,session,pdf,original,docunet,send,check,inspect,create,db,failures,getFile:()=>info};
 }
 
 test("Creator stages a private storage object, publishes its exact revision and admits only assigned staff",async()=>{
@@ -1553,4 +1559,103 @@ test("shared content usage includes open policy revisions and excludes archived 
   assert.equal(documents[0].kind,"POLICY");
   draft.payload.card.review_state="ARCHIVED";
   assert.equal((await f.run("SHARED_USAGE",item)).documents.length,0);
+});
+
+test("distribution reads the exact DocuNet revision without recording a view or granting reader access",async()=>{
+  const {db,send,inspect,create,session,failures}=await connectedCreator();
+  const draft=await create(),preview=await inspect(draft);
+  assert.equal(preview.state,"ready",JSON.stringify(preview.checks));
+  assert.equal(failures.uploads,0);
+  const staged=await send("STAGE",draft);
+  assert.equal((await inspect(staged)).state,"staged");
+  const live=await send("PUBLISH",staged);
+  const before=structuredClone(db);
+  const denied=await inspect(live);
+  assert.ok(denied.destinations.every(x=>x.status==="restricted"&&!x.href));
+  session.profile.departmentId="OPS";
+  const report=await inspect(live);
+  assert.equal(report.version,"1.0");
+  assert.ok(report.publishedAt);
+  assert.equal(report.destinations[0].href,"https://example.test/staff/reader?documentId="+live.receipt.documentId);
+  assert.equal(report.destinations[1].href,"https://example.test/staff/launchpad");
+  assert.doesNotMatch(JSON.stringify(report),/requestId|storage_path|checksum|signedUrl|fingerprint|base64|revisionId/);
+  assert.deepEqual(db,before);
+  assert.equal(failures.uploads,1);
+  session.pageAccess={managed:["/staff/launchpad"],allowed:[]};
+  const limited=await inspect(live);
+  assert.equal(limited.destinations[1].status,"restricted");
+  assert.equal(limited.destinations[1].href,undefined);
+  assert.ok(limited.destinations[0].href);
+  db.document_definitions.at(-1).active=false;
+  assert.equal((await inspect(live)).checks.find(c=>c.label==="PDF").ok,false);
+  assert.ok((await inspect(live)).destinations.every(x=>x.status==="attention"&&!x.href));
+  session.apps=[];
+  await assert.rejects(inspect(live),/CREATOR_ACCESS/);
+});
+
+test("DC-07 checks exact definition versions and connected readers without issuing or sending anything",async()=>{
+  const f=fixture();
+  assert.equal((await f.run("LIST")).distribution,true);
+  const samples=[
+    ["C01","CONFIRMATION",["ALTEA Reservations","My Trips"]],
+    ["C02","INVOICE",["ALTEA Reservations","My Trips","Finance Control"]],
+    ["OPS01","REPORT",["Operations"]],["STAFF-AGR","AGREEMENT",["HR / Employee File"]]
+  ];
+  for(const [code,kind,expected] of samples){
+    const d=design(code,kind,[code.startsWith("C")?field("reference",{source:"reference",required:true}):field("details")]);
+    const draft=await f.save(d);
+    const inspect=async row=>(await f.run("DISTRIBUTION",row,{design:{kind:"MANUAL"},href:"https://bad.example"})).report;
+    const preview=await inspect(draft);
+    assert.equal(preview.state,"ready",JSON.stringify(preview.checks));
+    assert.ok(preview.destinations.every(x=>!x.href));
+    const live=(await f.run("PUBLISH",draft)).row;
+    await assert.rejects(inspect(draft),/DOCUMENT_CHANGED_RELOAD/);
+    const before=structuredClone(f.db);
+    for(let i=0;i<2;i++){
+      const report=await inspect(live);
+      assert.equal(report.state,"available",JSON.stringify(report.checks));
+      assert.ok(report.publishedAt);
+      assert.deepEqual(report.destinations.map(x=>x.name),["Document Control",...expected]);
+      const [first,...rest]=report.destinations;
+      assert.equal(first.href,"https://example.test/staff/definitions?templateCode="+code+"&templateVersion="+live.receipt.version);
+      assert.ok(rest.every(x=>x.status==="conditional"&&x.href));
+      const result=await f.getDocumentControlRecordCore({code,templateVersion:live.receipt.version});
+      assert.equal(result.definition.code,code);
+      if(kind==="REPORT")assert.equal(result.definition.collection,"reports");
+      if(kind==="AGREEMENT")assert.equal(result.definition.collection,"agreements");
+    }
+    assert.deepEqual(f.db,before);
+    const def=f.db.document_definitions.find(item=>item.code===code);
+    def.template_version="8.9";
+    await assert.rejects(f.getDocumentControlRecordCore({code,templateVersion:live.receipt.version}),/DOCUMENT_CHANGED_RELOAD/);
+    const stale=await inspect(live);
+    assert.ok(stale.destinations.every(x=>!x.href&&x.status==="attention"));
+  }
+  assert.equal(f.db.document_instances.length+f.db.document_delivery_log.length,0);
+});
+
+test("distribution verifies references against the intended audience and excludes private language work",async()=>{
+  let calls=0;
+  const f=fixture({listPolicyDocumentsCore:async()=>({policies:[
+    {scope:"internal",active:true,status:"Published",slug:"staff",route:"/staff/policy?slug=staff"}
+  ]}),getDocuNetViewerBootstrapCore:async()=>{calls++;return {documents:[]};}});
+  const d=design("C01","CONFIRMATION",[field("reference",{source:"reference",required:true})]);
+  const inspect=async row=>(await f.run("DISTRIBUTION",row)).report;
+  d.sections[0].bodyHtml='<a href="https://example.test/staff/policy?slug=staff">Staff only</a>';
+  const draft=await f.save(d);
+  assert.equal((await inspect(draft)).checks.find(c=>c.label==="References").ok,false);
+  assert.equal(calls,0);
+  d.sections[0].bodyHtml='<a href="https://elsewhere.test/info">Information</a>';
+  d.translations={sv:{title:"Test",sections:[{title:"Syfte",body:"Villkor"}],labels:{form_reference:"Referens"}}};
+  const pending=await f.save(d,draft);
+  const unapproved=await inspect(pending);
+  assert.equal(unapproved.checks.find(c=>c.label==="Languages").ok,false);
+  d.translations.sv.hold=true;
+  const held=await f.save(d,pending),report=await inspect(held);
+  assert.equal(report.ready,true,JSON.stringify(report.checks));
+  assert.match(report.checks.find(c=>c.label==="Languages").detail,/Held back SV/);
+  assert.equal(f.pdfs.at(-1).layout.language,"en");
+  assert.doesNotMatch(JSON.stringify(report),/Villkor/);
+  f.session.profile.skId="AB4321";
+  await assert.rejects(inspect(held),/CREATOR_ACCESS/);
 });

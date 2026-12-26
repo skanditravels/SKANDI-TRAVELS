@@ -1,5 +1,9 @@
 # Staff Document Control
 
+## INFO / LOG · 2026-12-25 · DC-07 entry points
+
+`Staff Document Control.ycgof.js` passes `templateCode` and `templateVersion` to the existing `#documentControlHtml` bootstrap. The authorized viewer checks the exact active Creator definition before opening it. Existing `documentId` links keep priority. `collection=reports` and `collection=agreements` filter active definitions in the current staff register. Select Definitions to clear the filter. Opening a link never starts an instance.
+
 ## INFO / LOG · 2026-12-24 · DC-04 booking rows
 
 A manager creates a booking instance with tables under the existing document management grant. The service selects the language, evaluates conditions and saves the resulting rows in the instance. Missing required rows stop creation. Refresh after a cart revision conflict. See [DC-04](../../docs/releases/document-creator.md#dc-04-booking-tables).

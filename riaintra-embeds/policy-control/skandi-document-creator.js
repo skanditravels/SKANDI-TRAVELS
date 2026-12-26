@@ -112,7 +112,7 @@ const errors={
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
 let profiles=null,tableSources=null;
-let revisionManagement=false,releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
+let distributionEnabled=false,revisionManagement=false,releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
@@ -921,7 +921,7 @@ async function autosave(){
     row=result.row;rows=[row,...rows.filter(x=>x.id!==id)];
     // Do not redraw the canvas while typing, even when the server normalizes whitespace.
     baseline=snapshot;dirty=JSON.stringify(d)!==baseline;
-    if(step==="review")root.querySelector(".dc-panel").innerHTML=review();
+    if(step==="review"||step==="distribution")root.querySelector(".dc-panel").innerHTML=panel();
   }catch(err){
     savePaused=true;dirty=true;
     notice("Autosave paused. "+(errors[err.message]||unknown),true);
@@ -953,7 +953,7 @@ function outline(){
 function inspector(){
   if(!editable())return;
   const page=$("dcPage");
-  const direct=!variant()&&!customerCopy&&step!=="languages"&&step!=="review";
+  const direct=!variant()&&!customerCopy&&step!=="languages"&&step!=="review"&&step!=="distribution";
   const bind=(element,type,i,key,value)=>{
     if(!element)return;
     const rich=key==="body"&&richSections;
@@ -1116,8 +1116,26 @@ function condition(s){
     <small>Checked when the document is created. Preview shows all sections until you test a booking.</small>`:""}
   </fieldset>`;
 }
+function canInspect(){
+  return distributionEnabled&&!row?.assigned&&row?.status!=="PROCESSING";
+}
+function distribution(){
+  return `<div class="dist-heading"><h2>Distribution</h2><div class="dc-actions">
+    ${button("verify-distribution","Check again",dirty||!row?"disabled":"")}
+    ${button("go-review","Back to review")}</div></div>
+    <div id="dcDistribution" aria-live="polite">${dirty||!row?"Save your draft to check this revision.":"Check this saved revision to see where it can be used."}</div>`;
+}
+async function loadDistribution(){
+  const slot=$("dcDistribution");
+  if(!slot||!canInspect()||dirty||!row)return;
+  slot.textContent="Checking the saved revision and its destinations…";
+  try{
+    const {report}=await request("DISTRIBUTION",{id:row.id,updatedAt:row.updatedAt});
+    slot.innerHTML=window.SkandiRelease.distribution(report);
+  }catch(e){slot.textContent=errors[e.message]||"Could not check distribution. Refresh the document and try again.";}
+}
 function panel(){
-  return ({details,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]();
+  return ({details,distribution,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]();
 }
 function openPicker(title,html){
   const dialog=$("dcPicker");
@@ -1427,7 +1445,7 @@ function testPicker(){
     ${exampleTables()}${button("test-pdf","Preview test PDF","","dc-primary")}`);
 }
 
-function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review"};}
+function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review",...(canInspect()?{distribution:"Distribution"}:{})};}
 let hideOutline=false,hideEditor=false;
 function panelControls(){
   return `<div class="dc-layout" role="group" aria-label="Workspace layout">
@@ -1455,18 +1473,20 @@ root.addEventListener("keydown",e=>{
 });
 function editor(){
   const locked=row&&row.status!=="DRAFT";
-  if(locked)step="review";
+  const inspecting=canInspect()&&step==="distribution";
+  if(locked&&!inspecting)step="review";
+  const menu=locked?(canInspect()?{review:"Review",distribution:"Distribution"}:{}):tabs();
   return `<div class="dc-head"><div><small>${esc(kinds[d.kind].toUpperCase())} &nbsp; / &nbsp; <span id="dcState">${dirty?"Unsaved changes":esc(labels[row?.status])}</span></small>
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
     ${releaseWorkflow&&row&&step!=="review"?button("history","Version history"):""}
     ${translationCenter?button("translations","Translation Center"):""}
     ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
-    ${locked?"":panelControls()}
+    ${locked||inspecting?"":panelControls()}
     <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
-    <div class="dc-work ${locked?"":`dc-studio${hideOutline?" dc-no-outline":""}${hideEditor?" dc-no-editor":""}`}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
-      ${locked?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
+    <div class="dc-work ${inspecting?"dc-distributing":locked?"":`dc-studio${hideOutline?" dc-no-outline":""}${hideEditor?" dc-no-editor":""}`}">${locked||inspecting?"":outline()}<div class="dc-edit">${!Object.keys(menu).length?"":`<nav>${Object.entries(menu).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
+      ${locked||inspecting?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
     <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():(locked?"<strong>Preview</strong>":"<strong>Document canvas</strong>")}${!locked&&d.booking&&bindings&&actualPreview&&!d.signature?button("test","Test booking"):""}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}${locked?"":button("properties","Properties","","dc-jump")}</div>
-    ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
+    ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"||inspecting?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
   window.SkandiPages?.clear();
@@ -1475,6 +1495,7 @@ function draw(){
   const outlineTop=root.querySelector(".dc-outline")?.scrollTop||0;
   const html=d?editor():landing();
   root.innerHTML=`<div id="dcNotice" role="status" aria-live="polite" hidden></div>${html}`;
+  if(d&&step==="distribution"){rememberChange();return;}
   if(d){
     renderSheet();inspector();window.SkandiPages?.mount($("dcPage"),previewDesign());rememberChange();
     root.querySelector(".dc-preview").scrollTop=pageTop;
@@ -1497,7 +1518,8 @@ function update(target=document.activeElement){
 function navigate(target){
   const switching=!!root.querySelector(".dc-work");
   step=target;draw();
-  if(switching&&window.innerWidth<=790)root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});
+  if(target==="distribution")scrollHome();
+  else if(switching&&window.innerWidth<=790)root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});
   else scrollHome();
 }
 function select(saved){
@@ -1523,6 +1545,7 @@ async function load(){
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     releaseWorkflow=!!(result.releaseWorkflow&&window.SkandiRelease);
     releaseChecks=releaseWorkflow&&result.releaseChecks===true;
+    distributionEnabled=releaseChecks&&result.distribution===true&&!!window.SkandiRelease.distribution;
     revisionManagement=releaseWorkflow&&result.revisionManagement===true;
     inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
@@ -1832,6 +1855,13 @@ root.addEventListener("click",e=>{
   if(action==="drop-language"&&variant()&&window.confirm("Remove this edition from the draft?")){
     delete d.translations[viewLanguage];viewLanguage="";dirty=true;draw();return;
   }
+  if(action==="verify-distribution"||action==="tab"&&btn.dataset.step==="distribution"){
+    if(!canInspect())return;
+    if(saving)return notice("Wait for the draft save to finish.");
+    if(action==="tab")navigate("distribution");
+    if(!dirty&&row)return run("Checking distribution…",loadDistribution);
+    return;
+  }
   if(action==="tab"){
     if(btn.dataset.pos!==undefined)position[btn.dataset.step]=Number(btn.dataset.pos);
     if(!["review","languages"].includes(btn.dataset.step))viewLanguage="";
@@ -1936,6 +1966,12 @@ root.addEventListener("click",e=>{
     select((await request("OPEN",{id:row.id})).row);navigate("review");
   });
   if(action==="publish"||action==="stage"||action==="recover"){
+    const showResult=async()=>{
+      if(row.status==="PUBLISHED"&&canInspect()){
+        navigate("distribution");
+        await loadDistribution();
+      }else navigate("review");
+    };
     const staging=action==="stage"||action==="recover"&&row?.recovery==="STAGE";
     const question=staging?"Send this PDF to DocuNet Administration for review?":manual(d)?"Publish this revision to the selected DocuNet audience?":"Publish this template in Document Control for new documents?";
     if(dirty||!window.confirm(question))return;
@@ -1944,13 +1980,14 @@ root.addEventListener("click",e=>{
       catch(err){
         try{
           const saved=(await request("OPEN",{id:stamp.id})).row;
-          select(saved);navigate("review");
+          select(saved);await showResult();
           if(saved.receipt&&saved.status===(staging?"STAGED":"PUBLISHED"))
             return staging?"DocuNet draft confirmed. Review before publishing.":"Publication confirmed in "+saved.receipt.destination+".";
         }catch{/* keep the current view */}
         throw err;
       }
-      navigate("review");return staging?"DocuNet draft verified. Publish after review.":"Published to "+row.receipt.destination+".";
+      await showResult();
+      return staging?"DocuNet draft verified. Publish after review.":"Published to "+row.receipt.destination+".";
     });
   }
 });
@@ -1984,7 +2021,10 @@ window.SKANDICreator={show,referenceContext,sharedLibrary,hasLibrary:()=>library
     root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
   }
 },async comparePolicy(policyId,updatedAt,revisionId,prior=false){return request("POLICY_COMPARE",{policyId,updatedAt,revisionId,prior});},
-async reviewPolicy(input){
+async policyDistribution(input){
+  try{return (await request("POLICY_DISTRIBUTION",input)).report;}
+  catch(error){throw Error(errors[error.message]||unknown);}
+},async reviewPolicy(input){
   try{return await request("POLICY_REVIEW",input);}
   catch(error){throw Error(errors[error.message]||unknown);}
 },async previewPolicy(policy,language){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy,language})).file;},supportsRich:()=>richSections,connection(reason){

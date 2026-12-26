@@ -145,3 +145,19 @@ test("SuccessFactors reviews only assigned candidate evidence and keeps complete
   assert.equal(result.packet.status,"PENDING_SEND");assert.doesNotMatch(JSON.stringify(result),/private-token/);
   await assert.rejects(api.resendRecruitingDocumentPacketCore(input),/CHANGED/);
 });
+
+test("Uniform Center distribution follows the current controlled hash and never records an acknowledgement",async()=>{
+  const source={policy_id:"p",document_id:"UNI",version:"1.0",title:"Uniform",active:true,scope:"internal",
+    status:"Published",content_hash:"abc",sections:[{title:"Care",bodyHtml:"Instructions"}]};
+  const uniform={id,document_id:"UNI",policy_version:"1.0",title:"Uniform",body:"Current",active:true,updated_at:at,payload:{}};
+  const {api,calls}=fixture("uniform",{uniform_policies:[uniform],legal_policies:[source]});
+  api.policyEdition=row=>row;
+  api.policyBlocks=()=>[{label:"Care",text:"Instructions"}];
+  assert.equal(await api.uniformPolicyLinkedCore("UNI","1.0"),false);
+  uniform.payload.controlledHash=(await api.uniformSource("UNI","1.0")).fingerprint;
+  assert.equal(await api.uniformPolicyLinkedCore("UNI","1.0"),true);
+  assert.equal(await api.uniformPolicyLinkedCore("UNI","1.1"),false);
+  source.sections[0].bodyHtml="Revised";
+  await assert.rejects(api.uniformPolicyLinkedCore("UNI","1.0"),/UNIFORM_POLICY_CHANGED/);
+  assert.ok(calls.every(c=>!c.method||c.method==="GET"));
+});

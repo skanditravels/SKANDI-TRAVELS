@@ -406,7 +406,13 @@ export async function getPortalAppsCore() {
 }
 export async function getAlteaLaunchpadAppsCore() {
   const session = await requireStaffPortalSessionCore();
-  return { ok:true, profile:session.profile, apps:alteaApps(session), accessRole:session.accessRole, permissionPreset:session.permissionPreset };
+  // DocuNet is still an all-staff resource in Employee File. Only offer the
+  // shortcut to people who already have the reader in their session.
+  const apps=alteaApps(session);
+  if(session.apps?.some(app=>app.id==="docunet-viewer"&&app.path===SITE_MAP.docunet))
+    apps.push({id:"docunet-viewer",title:"DocuNet manuals",code:"MANUALS",icon:"inventory",accent:"#1d2244",
+      description:"Open assigned manuals, procedures and staff documents.",path:SITE_MAP.docunet,available:true});
+  return { ok:true, profile:session.profile, apps, accessRole:session.accessRole, permissionPreset:session.permissionPreset };
 }
 
 // Server-side consumers must pass a freshly authorized staff session.
