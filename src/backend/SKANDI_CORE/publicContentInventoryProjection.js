@@ -344,6 +344,41 @@ export async function applyInventoryAuthorityToBaggageCore(payload){
   return {...payload,airlines:projectAirlineDirectory(payload.airlines,airlines)};
 }
 
+// Explicit opt-in. A stop can only display a public image on its own
+// published entity. Do not pass through draft rows, service IDs or arbitrary URLs.
+function publicGuideWalk(details,media){
+  const raw=arr(details?.travelWalk);
+  if(!raw.length)return [];
+  const source=new Set();
+  for(const asset of arr(structured(media,[]))){
+    if(!asset||[asset.active,asset.customerVisible,asset.customer_visible].some(flag=>upper(flag)==="FALSE")||
+      (asset.visibility&&upper(asset.visibility,20)!=="PUBLIC")||
+      upper(asset.mediaType||asset.media_type||"IMAGE",16)!=="IMAGE"||
+      !["HERO","GALLERY","ROOM","MAP","PRIMARY"].includes(upper(asset.role,30)))continue;
+    const url=inventoryMediaUrl(asset);
+    if(/^https:\/\/[^/?#@\s]+\/[^\s#]*$/i.test(url)&&!/[?&](token|access_token|sig|signature|x-amz-signature|x-goog-signature)=/i.test(url))source.add(url);
+  }
+  const percent=v=>Number.isFinite(v)&&v>=0&&v<=100;
+  const label=(value,limit)=>typeof value==="string"?clean(value,limit):"";
+  return raw.slice(0,20).flatMap(scene=>{
+    if(!scene||scene.active===false||!source.has(scene.url))return [];
+    const title=label(scene.title,100);
+    if(!title)return [];
+    const points=arr(scene.points).slice(0,16).flatMap(point=>{
+      if(!point||point.active===false||!percent(point.x)||!percent(point.y)||!label(point.title,100))return [];
+      const pin={x:point.x,y:point.y,title:label(point.title,100),description:label(point.description,600)};
+      if(point.mode==="measure"){
+        if(!percent(point.bx)||!percent(point.by)||Math.hypot(point.x-point.bx,point.y-point.by)<1||
+          !Number.isFinite(point.cm)||point.cm<0.01||point.cm>1000)return [];
+        pin.walkaround_settings={version:1,mode:"measure",dimension:"length",unit:"cm",value:point.cm,
+          ax:point.x,ay:point.y,bx:point.bx,by:point.by,offset:0,zoom:2,duration:420};
+      }else pin.action="FOCUS";
+      return [pin];
+    });
+    return [{title,image:scene.url,caption:label(scene.caption,400),points}];
+  });
+}
+
 function projectAirport(item = {}, row = {}, hotels=[], airlines=[]) {
   const d = airportServiceDetails(structured(row.inventory_details, {}));
   const sections = canonicalSections(d);
@@ -354,6 +389,7 @@ function projectAirport(item = {}, row = {}, hotels=[], airlines=[]) {
   return {
     ...item,
     id: clean(row.ID || item.id, 180),
+    guideWalk:publicGuideWalk(structured(row.inventory_details,{}),row.media_assets),
     name: clean(first(row.title, item.name), 500),
     title: clean(first(row.title, item.title, item.name), 500),
     iata,
@@ -521,6 +557,7 @@ function projectMaster(row = {}, language = "EN") {
     heroImage: image,
     thumbnail: inventoryCardImage(row.media) || image,
     sections: masterPublicSections(type,d,localized),
+    guideWalk:publicGuideWalk(d,row.media),
     path: type==="HOTEL"?`/destinations/explore/hotel-list?view=hotel&hotelId=${encodeURIComponent(clean(row.id,180))}`:clean(d.path,1000),
     sortOrder: finite(row.sort_priority, 100),
     canonicalSource: "INVENTORY_CONTROL_SUPABASE"

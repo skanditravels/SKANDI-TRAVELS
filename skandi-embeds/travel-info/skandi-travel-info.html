@@ -18,15 +18,16 @@
 <div id="tiLive" class="ti-visually-hidden" aria-live="polite"></div>
 
 <section id="tiHome" class="ti-home" aria-label="SKANDI Travel Info">
-  <header class="ti-find">
+  <header class="ti-find" data-section-id="travel-info-intro">
+    <div class="ti-hero-media" aria-hidden="true" data-media-slot-id="travel-info-hero"></div>
     <div class="ti-wrap ti-find-inner">
       <h1 data-ti-copy="Travel Info">Travel Info</h1>
       <p data-ti-copy="Prepare for your journey.">Prepare for your journey.</p>
       <form id="tiHeroSearchForm" class="ti-find-search" role="search" autocomplete="off">
         <span id="tiHeroSearchIcon" data-icon="search" aria-hidden="true"></span>
         <label class="ti-visually-hidden" for="tiHeroSearch">Search Travel Info</label>
-        <input id="tiHeroSearch" type="search" placeholder="What would you like to know?" data-ti-placeholder="What would you like to know?" enterkeyhint="search" autocomplete="off">
-        <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info"><span data-ti-copy="Search">Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
+        <input id="tiHeroSearch" type="search" aria-haspopup="dialog" readonly placeholder="What would you like to know?" data-ti-placeholder="What would you like to know?" enterkeyhint="search" autocomplete="off">
+        <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info" data-ti-aria="Search Travel Info"><span data-ti-copy="Search">Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
       </form>
       <div class="ti-find-tools" aria-label="Travel tools">
         <button type="button" data-action="flight-status"><span data-icon="aircraft" aria-hidden="true"></span><span data-ti-copy="Flight status">Flight status</span></button>
@@ -49,7 +50,7 @@
         <span class="ti-trip-chevron" data-icon="chevron" aria-hidden="true"></span>
       </button>
     </section>
-    <section class="ti-wrap ti-trip-panel" id="tiTripPanel" hidden aria-labelledby="tiTripHeading">
+    <section class="ti-wrap ti-trip-panel" id="tiTripPanel" data-website-design-protected hidden aria-labelledby="tiTripHeading">
       <div class="ti-trip-panel-heading"><h2 id="tiTripHeading" data-ti-copy="Information for my trip">Information for my trip</h2><button type="button" id="tiTripClose" class="ti-btn ti-btn-light" data-ti-copy="Close">Close</button></div>
       <div id="tiTripContent" aria-live="polite"></div>
       <button class="ti-trip-manage" type="button" data-action="my-trips"><span data-ti-copy="My Trips">My Trips</span><span data-icon="arrow" aria-hidden="true"></span></button>
@@ -64,8 +65,9 @@
       <div class="ti-guide-directory-head">
         <h2 id="tiDirectoryHeading" tabindex="-1">Travel help</h2>
         <div class="ti-guide-directory-options">
-          <label id="tiJourneyFilterWrap"><span data-ti-copy="Trip stage">Trip stage</span> <select id="tiJourneyFilter"></select></label>
-          <label class="ti-directory-search"><span class="ti-visually-hidden" data-ti-copy="Find a guide">Find a guide</span><span data-icon="search" aria-hidden="true"></span><input id="tiDirectorySearch" type="search" placeholder="Find a guide" data-ti-placeholder="Find a guide" autocomplete="off"></label>
+          <label id="tiJourneyFilterWrap" hidden><span data-ti-copy="Trip stage">Trip stage</span> <select id="tiJourneyFilter"></select></label>
+          <input id="tiDirectorySearch" type="hidden">
+          <button type="button" hidden id="tiClearFilter"></button>
           <span id="tiResultCount" aria-live="polite"></span>
         </div>
       </div>
@@ -78,7 +80,6 @@
       <div class="ti-extra-tools">
         <button class="ti-btn ti-btn-light" type="button" data-action="assistance"><span data-icon="help" aria-hidden="true"></span><span data-ti-copy="Special assistance">Special assistance</span></button>
         <button class="ti-btn ti-btn-light" type="button" data-action="insurance"><span data-icon="ticket" aria-hidden="true"></span><span data-ti-copy="Travel insurance">Travel insurance</span></button>
-        <button class="ti-btn ti-btn-light" type="button" data-action="alexandra"><span data-icon="spark"></span><span data-ti-copy="Ask Alexandra">Ask Alexandra</span></button>
         <button class="ti-btn ti-btn-primary" type="button" data-action="support"><span data-icon="message"></span><span data-ti-copy="Contact support">Contact support</span></button>
       </div>
     </section>
@@ -88,25 +89,26 @@
 <section id="tiDetail" class="ti-detail-view" data-active="false" aria-label="Travel Info detail">
   <div class="ti-wrap">
     <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span><span data-ti-copy="Back to Travel Info">Back to Travel Info</span></button></div>
-    <div id="tiDetailMount"></div>
+    <div id="tiDetailMount" data-website-design-protected></div>
   </div>
 </section>
 
-<div id="tiSearchLayer" class="ti-search-layer" data-open="false" aria-hidden="true">
+<div id="tiSearchLayer" data-website-design-protected class="ti-search-layer" data-open="false" aria-hidden="true">
   <button class="ti-scrim" type="button" data-close-search aria-label="Close search"></button>
   <section class="ti-search-shell" role="dialog" aria-modal="true" aria-labelledby="tiSearchDialogTitle">
     <h2 id="tiSearchDialogTitle" class="ti-visually-hidden">Search Travel Info</h2>
     <div class="ti-search-head">
       <span id="tiSearchDialogIcon" aria-hidden="true"></span>
       <label class="ti-visually-hidden" for="tiSearchInput">Search the SKANDI Travel Info library</label>
-      <input id="tiSearchInput" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" autocomplete="off">
-      <button class="ti-search-esc" type="button" data-close-search aria-label="Close search">Close</button>
+      <input id="tiSearchInput" data-ti-aria="Search Travel Info" aria-controls="tiSearchResults" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" autocomplete="off">
+      <button class="ti-search-esc" type="button" data-close-search data-ti-copy="Close" data-ti-aria="Close" aria-label="Close search">Close</button>
     </div>
+    <button id="tiWithin" type="button" hidden></button>
     <div id="tiSearchResults" class="ti-search-results"></div>
   </section>
 </div>
 
-<div id="tiOverlay" class="ti-overlay" data-open="false" aria-hidden="true">
+<div id="tiOverlay" data-website-design-protected class="ti-overlay" data-open="false" aria-hidden="true">
   <button class="ti-scrim" type="button" data-close-overlay aria-label="Close panel"></button>
   <section id="tiSheet" class="ti-sheet" role="dialog" aria-modal="true" aria-labelledby="tiSheetTitle">
     <header class="ti-sheet-head">

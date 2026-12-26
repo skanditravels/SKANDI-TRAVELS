@@ -346,7 +346,7 @@ function departure(viewport,settings,point){
   return {...settings,source:photo.src,origin,rect:{left:left+"%",top:top+"%",width:width+"%",height:height+"%"}};
 }
 
-function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,arrival,motion,model}){
+function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,arrival,motion,model,t=value=>value}){
   const [temporary,setTemporary]=useState(null);
   const [replay,setReplay]=useState(0);
   const [showMeasure,setShowMeasure]=useState(true);
@@ -427,7 +427,7 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
   }
   const pointSymbol=point=>point.kind==="move"?({walk:"↑",turnLeft:"↰",turnRight:"↱",return:"↩",compare:"⇄",dayNight:"◐",open:"+",close:"−"}[point.settings?.transition]||"→"):
     point.kind==="inspect"?"+":point.kind==="measure"?"↔":point.settings?.mode==="trip"?"↗":point.settings?.mode==="service"?"✦":"i";
-  const pointLabel=point=>point.kind==="move"?`Go to ${point.title}`:point.kind==="inspect"?`Inspect ${point.title}`:point.kind==="measure"?`Measure ${point.title}`:point.title;
+  const pointLabel=point=>model.guideItem?point.title:point.kind==="move"?`Go to ${point.title}`:point.kind==="inspect"?`Inspect ${point.title}`:point.kind==="measure"?`Measure ${point.title}`:point.title;
   const showError=failed===source;
   const alternatives=measured?model.stops.flatMap(other=>other.ref===stop.ref?[]:other.points.filter(p=>p.kind==="measure"&&p.settings.dimension===detail.settings.dimension).map(p=>({other,p}))):[];
   const tools=image&&!showError?html`<div className="ti-walkaround-tools">
@@ -469,8 +469,8 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
       ${!showError?html`<img key=${source} src=${source} alt=${stop.alt||stop.title} draggable="false" referrerPolicy="no-referrer"
         className="ti-walkaround-photo" style=${{width,height,left,top,visibility:pano?"hidden":undefined}}
         onLoad=${event=>{const {naturalWidth,naturalHeight}=event.currentTarget;setImageSize({source,width:naturalWidth,height:naturalHeight})}}
-        onError=${()=>setFailed(source)}/>`:html`<p role="status" className="ti-walkaround-message">This cabin image is unavailable.</p>`}
-      ${!image&&!showError?html`<p role="status" className="ti-walkaround-message">Loading cabin image…</p>`:null}
+        onError=${()=>setFailed(source)}/>`:html`<p role="status" className="ti-walkaround-message">${t(model.guideItem?"Image unavailable":"This cabin image is unavailable.")}</p>`}
+      ${!image&&!showError?html`<p role="status" className="ti-walkaround-message">${t(model.guideItem?"Loading image…":"Loading cabin image…")}</p>`:null}
       ${pano&&!showError?html`<${PanoramaCanvas} image=${source} yaw=${camera.yaw} pitch=${camera.pitch} zoom=${zoom} onFailure=${()=>setPanoFailed(true)}/>`:null}
       <${Approach} arrival=${arrival} image=${image} failed=${showError} motion=${motion}/>
       ${measured&&showMeasure&&!showError?html`<${DimensionOverlay} key=${replay} settings=${detail.settings} width=${width} height=${height} left=${left} top=${top} motion=${motion}/>`:null}
@@ -486,13 +486,13 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
     </div>
     ${measured?tools:null}
     ${detail?.kind==="measure"?panel:null}
-    ${stop.moves.length?html`<nav className="ti-walkaround-moves" aria-label="Move through the aircraft">${stop.moves.map(move=>html`
+    ${stop.moves.length?html`<nav className="ti-walkaround-moves" aria-label=${t(model.guideItem?"Explore views":"Move through the aircraft")}>${stop.moves.map(move=>html`
       <button key=${move.direction} type="button" onClick=${()=>{
         const settings={transition:move.direction==="back"?"return":"walk",duration:820};
         onVisit(move.target,true,null,departure(viewport.current,settings));
       }}><span aria-hidden="true">${move.direction==="back"?"←":"→"}</span> ${move.title}</button>
     `)}</nav>`:null}
-    ${stop.points.length?html`<details className="ti-walkaround-point-list"><summary>Points in this scene</summary><ul>${stop.points.map(point=>html`
+    ${stop.points.length?html`<details className="ti-walkaround-point-list"><summary>${t("Points in this scene")}</summary><ul>${stop.points.map(point=>html`
       <li key=${point.id}><button type="button" onClick=${event=>usePoint(point,event.currentTarget)}>${pointLabel(point)}</button></li>`)}</ul></details>`:null}
     ${stop.caption||stop.credit?html`<p className="ti-walkaround-credit">${[stop.caption,stop.credit].filter(Boolean).join(" · ")}</p>`:null}
   </div>`;
@@ -562,39 +562,40 @@ function Walkaround({model,aircraft,onSelect,aircrafts,t}){
     setRoute(path=>path.slice(0,-1));
   }
   const name=a=>text(read(a,"aircraftName","aircraft_name","displayTitle","display_title","aircraftCode","aircraft_code"))||"Aircraft";
+  const tourTitle=t(model.guideItem?"Explore views":"Aircraft & Walkaround");
   const accuracy=text(read(aircraft,"walkthrough_accuracy_label","walkthroughAccuracyLabel"));
   const guideJump=(...args)=>{
     visit(...args);
     root.current?.querySelector(".ti-walkaround-location")?.scrollIntoView({block:"center"});
   };
-  return html`<section ref=${root} className="ti-walkaround" aria-label=${t("Aircraft & Walkaround")}>
-    <div className="ti-fleet-intro">
+  return html`<section ref=${root} className="ti-walkaround" aria-label=${tourTitle}>
+    ${!model.guideItem?html`<div className="ti-fleet-intro">
       ${aircrafts.length>1?html`<div className="ti-air-fleet">${aircrafts.map(a=>html`<button type="button" key=${a.id} aria-pressed=${aircraft.id===a.id} onClick=${()=>onSelect(a.id)}>
         ${mediaUrl(a.thumbnailImageUrl||a.exteriorImageUrl)?html`<img alt="" loading="lazy" src=${mediaUrl(a.thumbnailImageUrl||a.exteriorImageUrl)}/>`:null}
         ${name(a)} ${text(a.variant)} </button>`)}</div>`:null}
       <strong>${t("Cabin preview")} · ${name(aircraft)}</strong>
       <p>${accuracy||t("Aircraft and cabin layouts can change.")}</p>
       <${CabinGuide} model=${model} active=${active} visit=${guideJump} t=${t}/>
-    </div>
-    <dialog open ref=${stage} className="ti-tour-stage" aria-label=${t("Aircraft & Walkaround")}
+    </div>`:null}
+    <dialog open ref=${stage} className="ti-tour-stage" aria-label=${tourTitle}
       onCancel=${e=>{e.preventDefault();stage.current.close();setExpanded(false)}}>
     <button type="button" className="ti-tour-expand" ref=${expandButton} onClick=${()=>{
       if(expanded)stage.current.close();
       setExpanded(!expanded);
     }}>${t(expanded?"Close":"Full screen")}</button>
     <header className="ti-walkaround-bar">
-      <h2>Walkaround</h2>
-      <label>${t("Aircraft")}<select value=${aircraft.id} onChange=${event=>onSelect(event.target.value)}>${aircrafts.map(item=>html`<option key=${item.id} value=${item.id}>${name(item)}</option>`)}</select></label>
-      ${active?html`<label>${t("Scene")}<select value=${active.ref} onChange=${event=>visit(event.target.value,false)}>${stops.map(stop=>html`<option key=${stop.ref} value=${stop.ref}>${stop.title}</option>`)}</select></label>`:null}
+      <h2>${model.guideItem?name(aircraft):"Walkaround"}</h2>
+      ${expanded&&aircrafts.length>1?html`<label>${t("Aircraft")}<select value=${aircraft.id} onChange=${event=>onSelect(event.target.value)}>${aircrafts.map(item=>html`<option key=${item.id} value=${item.id}>${name(item)}</option>`)}</select></label>`:null}
+      ${active&&stops.length>1&&(!model.guideItem||stops.length>5)?html`<label>${t("Scene")}<select value=${active.ref} onChange=${event=>visit(event.target.value,false)}>${stops.map(stop=>html`<option key=${stop.ref} value=${stop.ref}>${stop.title}</option>`)}</select></label>`:null}
     </header>
     ${active?html`<div className="ti-tour-strip">
-      <${RouteProgress} guide=${model.guide} progress=${progress}/>
-      ${model.guide.length?html`<nav className="ti-tour-guide" aria-label="Guided route through the aircraft">
+      ${!model.guideItem?html`<${RouteProgress} guide=${model.guide} progress=${progress}/>`:null}
+      ${model.guide.length?html`<nav className="ti-tour-guide" aria-label=${t(model.guideItem?"Explore views":"Guided route through the aircraft")}>
         ${model.guide.map((node,i)=>html`<button key=${node.ref} type="button" aria-current=${node.ref===progress?"step":undefined} onClick=${()=>visit(node.ref)}><span>${i+1}</span> ${node.title}</button>`)}
       </nav>`:null}
-      <button type="button" className="ti-motion-toggle" aria-pressed=${motion} onClick=${()=>setMotion(v=>!v)}>Motion ${motion?"on":"off"}</button>
-    </div><div className="ti-walkaround-location"><h3 ref=${heading} tabIndex="-1">${active.title}</h3>${route.length?html`<button type="button" onClick=${goBack}>← Previous view</button>`:null}</div>
-      <${WalkaroundCamera} key=${active.ref} stop=${active} motion=${motion} arrival=${arrival} model=${model} camera=${cameras[active.ref]||initialCamera} setCamera=${camera=>setCameras(previous=>({...previous,[active.ref]:camera}))} onVisit=${visit}/>
+      <button type="button" className="ti-motion-toggle" aria-pressed=${motion} onClick=${()=>setMotion(v=>!v)}>${t(motion?"Motion on":"Motion off")}</button>
+    </div><div className="ti-walkaround-location"><h3 ref=${heading} tabIndex="-1">${active.title}</h3>${route.length?html`<button type="button" onClick=${goBack}>← ${t("Previous view")}</button>`:null}</div>
+      <${WalkaroundCamera} t=${t} key=${active.ref} stop=${active} motion=${motion} arrival=${arrival} model=${model} camera=${cameras[active.ref]||initialCamera} setCamera=${camera=>setCameras(previous=>({...previous,[active.ref]:camera}))} onVisit=${visit}/>
     `:html`<p className="ti-walkaround-empty">Cabin images are unavailable for this aircraft.</p>`}
     </dialog>
   </section>`;
@@ -604,15 +605,33 @@ function App({bundle,airline}){
   const aircrafts=list(bundle.aircraft).filter(a=>a.id&&a.active!==false).slice().sort(order);
   const [aircraftId,setAircraftId]=useState("");
   const matches=airline.bookedModel?aircrafts.filter(a=>key(a.aircraftName)===key(airline.bookedModel)):[];
-  const preferred=matches.length===1?matches[0]:null;
+  const modelKey=v=>key(v).replace(/BOEING|AIRBUS|MAX|[^A-Z0-9]/g,"").replace(/^[AB](?=\d)/,"");
+  const requested=airline.requestedModel?aircrafts.filter(a=>[a.aircraftName,a.displayTitle,a.aircraftCode].some(v=>modelKey(v)===modelKey(airline.requestedModel))):[];
+  const preferred=requested.length===1?requested[0]:matches.length===1?matches[0]:null;
   const aircraft=aircrafts.find(a=>a.id===aircraftId)||preferred||aircrafts[0];
   const model=useMemo(()=>aircraft?makeWalkaround(bundle,aircraft,airline):null,[bundle,aircraft,airline]);
   if(!aircraft)return html`<p className="ti-walkaround-empty">No aircraft walkaround is available for this airline.</p>`;
-  const chosen=aircraft===preferred&&airline.bookedCabin?cabinStops(model.stops,model.cabins)
+  const chosen=aircraft===preferred&&matches.includes(aircraft)&&airline.bookedCabin?cabinStops(model.stops,model.cabins)
     .filter(({title})=>key(title)===key(airline.bookedCabin)):[];
   const entry=chosen.length===1?chosen[0].entry:null;
   const t=airline.translate||((v)=>v);
   return html`<${Walkaround} t=${t} key=${aircraft.id} model=${entry?{...model,start:entry.ref}:model} aircraft=${aircraft} aircrafts=${aircrafts} onSelect=${setAircraftId}/>`;
+}
+// Reuse the camera, measurement overlay, keyboard and reduced motion logic.
+function GuideTour({views,title,t}){
+  const stops=views.map((scene,i)=>{
+    const stop=stopRecord({id:i+1,title:scene.title,image:scene.image,caption:scene.caption},"GUIDE");
+    const points=list(scene.points).map((p,j)=>stopPoint(p,j,stop,[],[])).filter(Boolean);
+    return {...stop,points,moves:[]};
+  }).filter(s=>s.image);
+  if(!stops.length)return html`<p>${t("Image unavailable")}</p>`;
+  const model={stops,guide:stops.length>1?stops:[],cabins:[],start:stops[0].ref,guideItem:true};
+  return html`<${Walkaround} model=${model} aircraft=${{aircraftName:title}} aircrafts=${[]} t=${t}/>`;
+}
+function mountGuide(element,views,title,t){
+  if(!element||roots.has(element))return;
+  const root=createRoot(element);roots.set(element,root);
+  root.render(html`<${GuideTour} views=${views} title=${title} t=${t}/>`);
 }
 function mount(element,bundle,airline){
   if(!element)return;
@@ -625,5 +644,5 @@ function unmount(element){
   roots.get(element)?.unmount();
   roots.delete(element);
 }
-window.SKANDIOnboardReact={mount,unmount,version:"SKANDI V12 Walkaround"};
+window.SKANDIOnboardReact={mount,mountGuide,unmount,version:"SKANDI V12 Walkaround"};
 window.dispatchEvent(new Event("SKANDI_ONBOARD_REACT_READY"));
