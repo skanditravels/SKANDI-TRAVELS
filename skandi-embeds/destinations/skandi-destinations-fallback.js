@@ -1,5 +1,5 @@
 // Canvas overview for browsers where the WebGL basemap cannot start.
-function createNetworkOverview(container, pinLayer, onSelect) {
+function createNetworkOverview(container, pinLayer, onSelect, options={}) {
   if (!("Path2D" in window)) return null;
   const canvas = container.querySelector("canvas");
   const context = canvas.getContext("2d");
@@ -67,12 +67,13 @@ function createNetworkOverview(container, pinLayer, onSelect) {
     }
     const [cx, cy] = midpoint();
     context.setTransform(resolution, 0, 0, resolution, 0, 0);
-    context.fillStyle = "#d6e9f2";
+    const chart=options.palette?.()||{sea:"#d6e9f2",land:"#f4f4e9",coast:"#b2c8c8",grid:"#2c6999",accent:"#2c6999"};
+    context.fillStyle = chart.sea;
     context.fillRect(0, 0, width, height);
     context.translate(cx - x * scale, cy - y * scale);
     context.scale(scale, scale);
-    context.fillStyle = "#f4f4e9";
-    context.strokeStyle = "#b2c8c8";
+    context.fillStyle = chart.land;
+    context.strokeStyle = chart.coast;
     context.lineWidth = 1 / scale;
     context.save();
     context.beginPath();
@@ -82,7 +83,18 @@ function createNetworkOverview(container, pinLayer, onSelect) {
     context.stroke(land);
     context.restore();
 
-    context.strokeStyle = "#2c6999";
+    context.save();
+    context.strokeStyle=chart.grid;
+    context.globalAlpha=.18;
+    context.lineWidth=.7/scale;
+    const step=scale<6?20:scale<30?5:1;
+    context.beginPath();
+    for(let lng=-180;lng<=180;lng+=step){context.moveTo(lng,-90);context.lineTo(lng,90);}
+    for(let lat=-80;lat<=80;lat+=step){context.moveTo(-180,lat);context.lineTo(180,lat);}
+    context.stroke();
+    context.restore();
+    options.onCenter?.({lng:x,lat:-y});
+    context.strokeStyle=chart.accent;
     context.lineWidth = 2 / scale;
     for (const line of lines) {
       context.beginPath();
@@ -182,6 +194,11 @@ function createNetworkOverview(container, pinLayer, onSelect) {
   return {
     fit,
     zoom,
+    redraw,
+    setPadding(next){padding=next;redraw();},
+    highlight(id){
+      for(const {item,pin} of markers)pin.classList.toggle("is-linked",item.id===id);
+    },
     setFeatures(points, routeLines) {
       lines = routeLines;
       const previous = new Map(markers.map(marker => [marker.key, marker]));
@@ -193,12 +210,15 @@ function createNetworkOverview(container, pinLayer, onSelect) {
           pin.type = "button";
           pin.className = "fallback-pin " + type;
           const name = document.createElement("span");
-          name.textContent = item.iata && type === "airport" ? item.iata : item.name;
           pin.append(name);
-          pin.setAttribute("aria-label", [name.textContent, item.country].filter(Boolean).join(", "));
           pin.addEventListener("click", event => onSelect(type, item.id, event.detail === 0));
+          for(const event of ["pointerenter","focus"])pin.addEventListener(event,()=>options.onHighlight?.(item.id));
+          for(const event of ["pointerleave","blur"])pin.addEventListener(event,()=>options.onHighlight?.(""));
           pinLayer.append(pin);
         }
+        const label=item.iata&&type==="airport"?item.iata:item.name;
+        pin.firstChild.textContent=label;
+        pin.setAttribute("aria-label",[label,item.country].filter(Boolean).join(", "));
         pin.setAttribute("aria-pressed", String(selected));
         previous.delete(key);
         return {key, item, pin};

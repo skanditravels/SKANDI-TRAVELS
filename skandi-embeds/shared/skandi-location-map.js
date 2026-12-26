@@ -53,6 +53,12 @@
         job.timer=setTimeout(fail,12000);
         map.on("load",()=>{
           if(mounts.get(host)!==job||job.map!==map)return;clearTimeout(job.timer);
+          const journey=window.SKANDI_JOURNEY;
+          if(journey?.styleMap){
+            const palette=journey.mapTheme();
+            journey.styleMap(map,palette,true);
+            canvas.dataset.palette=palette;
+          }
           if(options.compact)list.hidden=true;
           rows.forEach(p=>{
             const marker=el("button","sj-location-marker");marker.type="button";marker.style.backgroundColor=p.id===data.primaryId?"#1d2244":markerColor(p.type);marker.setAttribute("aria-label",p.name);marker.title=p.name;

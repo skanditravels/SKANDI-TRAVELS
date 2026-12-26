@@ -12,7 +12,7 @@
 </head>
 <body>
   <main class="network-app" id="networkApp">
-    <section class="network-hero" id="networkHero" aria-labelledby="networkTitle">
+    <section data-palette="night" class="network-hero" id="networkHero" aria-labelledby="networkTitle">
       <div id="networkMap" aria-label="Interactive destinations map"></div>
       <div id="fallbackMap" class="fallback-map" role="region" aria-label="Overview map. Use arrow keys to pan and plus or minus to zoom." tabindex="0" hidden>
         <canvas aria-hidden="true"></canvas>
@@ -21,14 +21,22 @@
       <span class="map-credit" id="fallbackCredit" hidden>Made with Natural Earth</span>
       <div class="map-interface">
         <header class="map-control-dock">
-          <div class="journey-switch">
+          <div class="atlas-mast">
+            <img hidden id="atlasMark" alt="SKANDI Travels">
+            <div class="journey-switch">
             <button id="atlasMapTab" type="button" aria-pressed="true">Map</button>
             <button id="atlasDiscoverTab" type="button" aria-pressed="false" hidden>Discover</button>
-          </div><h1 id="networkTitle">Destinations map</h1>
+            </div>
+            <button id="atlasFold" type="button" aria-label="Hide controls" aria-expanded="true" aria-controls="atlasTools discoveryDock">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>
+            </button>
+          </div>
+          <div id="atlasTools">
+          <h1 id="networkTitle">Destinations map</h1>
           <div class="map-find">
             <button class="map-search-button" id="searchOpen" type="button" aria-haspopup="dialog">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
-              Search destinations or hotels
+              <span id="atlasSearchText">Search destinations or hotels</span>
             </button>
             <button class="map-browse-button" id="browseOpen" type="button" aria-haspopup="dialog">List</button>
           </div>
@@ -44,16 +52,23 @@
             <div class="region-strip" id="regionStrip"></div><div class="atlas-flight-filters" id="atlasFlightFilters" hidden><label><span id="originLabel">Departure airport</span><select id="atlasOrigin"></select></label><label><span id="airlineLabel">Airline</span><select id="atlasAirline"></select></label><small id="flightDisclaimer">Published connections, not live schedules or fares.</small></div><label class="map-collection-filter" id="mapCollectionFilter" hidden><span>Collection</span><select id="mapCollectionSelect"><option value="">All hotels</option></select></label>
           </div>
           </details>
+          </div>
+        </header>
           <section id="discoveryDock" class="discovery-dock" hidden aria-label="Explore destinations">
             <div class="discovery-actions"><button id="discoveryBack" type="button" hidden>← World map</button><button id="discoveryGuide" type="button" hidden>Country guide</button></div>
             <nav id="atlasBreadcrumbs" class="atlas-breadcrumbs" aria-label="Geographic hierarchy"></nav>
-            <p id="discoveryPrompt">Choose a highlighted country</p>
+            <div id="atlasPreview" class="atlas-preview" hidden></div>
+            <div class="atlas-results-head">
+              <p id="discoveryPrompt">Choose a highlighted country</p>
+              <button type="button" id="atlasFit" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="atlasFitText">Fit to map</span>
+              </button>
+            </div>
             <div id="discoveryPlaces" class="discovery-places"></div>
             <p id="discoveryNote" class="discovery-note" role="status"></p>
-            <div id="atlasPreview" class="atlas-preview" hidden></div>
             <div class="atlas-actions"><button id="atlasShare" type="button" hidden>Share view</button><button id="atlasVisible" type="button" hidden>Search this area</button></div>
           </section>
-        </header>
       </div>
 
       <section id="atlasDiscover" role="region" aria-labelledby="discoveryTitle" hidden>
@@ -68,6 +83,12 @@
         </div>
         <div id="discoverResults"></div>
       </section>
+      <div class="atlas-instruments" id="atlasInstruments">
+        <span class="atlas-center" id="atlasCenter" hidden dir="ltr"></span>
+        <button id="atlasTheme" type="button" aria-label="Light map" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+      </div>
       <div class="map-utilities" aria-label="Map controls">
         <div class="utility-stack">
           <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
@@ -77,7 +98,7 @@
           </button>
         </div>
         <details class="map-key">
-          <summary>Map key</summary>
+          <summary id="atlasKey">Map key</summary>
           <ul class="map-legend">
             <li><span class="legend-dot destination" aria-hidden="true"></span>Destination</li>
             <li><span class="legend-dot hotel" aria-hidden="true"></span>Hotel</li>
