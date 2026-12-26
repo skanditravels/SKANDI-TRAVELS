@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
   <script defer src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="../shared/skandi-travel-discovery.css">
+  <link rel="stylesheet" href="../shared/skandi-journey.css">
   <link rel="stylesheet" href="skandi-country.css">
   <link rel="stylesheet" href="skandi-country.part-02.css">
   <link rel="stylesheet" href="skandi-country.part-03.css">
@@ -41,22 +42,33 @@
             <img alt="" id="hero1">
           </div>
         </header>
+        <div class="journey-tools">
+          <button type="button" id="placeSave" hidden></button>
+          <button type="button" id="placeShare" hidden></button>
+          <button type="button" id="placeAsk" hidden></button>
+          <span id="placeShareStatus" role="status"></span>
+        </div>
         <nav class="sj-controls" id="countryViews" aria-label="Destination information">
           <button type="button" data-view="overview" aria-pressed="true" data-i18n="country.nav.overview">Overview</button>
+          <button type="button" data-jump="regions" hidden>Places</button>
+          <button type="button" data-jump="countrySelectedHotels" hidden>Hotels</button>
+          <button type="button" data-jump="countryExperiences" hidden>Experiences</button>
           <button type="button" data-view="deals" aria-pressed="false" data-i18n="country.nav.deals">Trips &amp; prices</button>
           <button type="button" data-view="info" aria-pressed="false" data-i18n="country.nav.info">Travel information</button>
         </nav>
         <div id="countryOverview" class="country-content">
           <section id="regions" aria-labelledby="regionsTitle">
             <h2 class="sj-heading" id="regionsTitle" data-i18n="country.section.stay">Discover where to stay</h2>
+            <div id="cityShortcuts" class="city-shortcuts" hidden></div>
             <div class="sj-grid" id="regionGrid"></div>
           </section>
-          <section id="countryLocalMap" class="sj-section" hidden></section>
           <section id="countrySelectedHotels" class="sj-section" aria-labelledby="countrySelectedTitle" hidden><div class="country-module-heading"><h2 class="sj-heading" id="countrySelectedTitle">Selected places to stay</h2><button type="button" id="countryAllHotels" class="sj-button">Find hotels</button></div><div class="sj-grid" id="countrySelectedHotelGrid"></div></section>
+          <section id="countryLocalMap" class="sj-section" hidden></section>
           <section id="countryExperiences" class="sj-section" aria-labelledby="countryExperienceTitle" hidden><div class="country-module-heading"><h2 class="sj-heading" id="countryExperienceTitle">SKANDI experiences</h2><button type="button" id="countryAllExperiences" class="sj-button">Tours &amp; activities</button></div><div class="sj-grid" id="countryExperienceGrid"></div></section>
           <section id="weather" class="sj-section" aria-labelledby="weatherTitle">
             <h2 class="sj-heading" id="weatherTitle" data-i18n="country.section.weather">Weather &amp; best time to travel</h2>
             <p id="weatherCopy"></p>
+            <div id="climateDetails" role="status"></div>
             <div class="climate" id="climate"></div>
           </section>
           <section id="inspiration" class="sj-section" aria-labelledby="inspireTitle">
@@ -113,6 +125,7 @@
     <div class="gallery-stage"><img alt="" id="galleryMain"></div>
     <div class="gallery-thumbs" id="galleryThumbs"></div>
   </dialog>
+  <script src="../shared/skandi-journey.js"></script>
   <script src="../shared/skandi-location-map.js"></script>
   <script src="skandi-country.js"></script>
 </body>

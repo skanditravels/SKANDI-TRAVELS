@@ -140,3 +140,110 @@
 .hs-page .hs-card-thumbnail img.sj-card-img{height:clamp(150px,18vw,220px)}
 .hs-page .hs-card{min-width:0}
 @media(max-width:660px){.hs-page .hs-results-heading{align-items:flex-start;flex-direction:column;gap:4px}.hs-compare-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr))}.hs-hero-gallery button{width:52px;height:42px}.hs-card-actions .sj-button{flex:1}}
+
+/* Results adapt to scope. Property pages share the same route and shell. */
+.hs-page[data-view=directory] .sj-hero-copy {padding:8px 0}
+.hs-page[data-view=directory] .sj-hero-copy h1 {font-size:clamp(30px,4vw,48px);margin:0}
+.hs-page[data-view=directory] #stayTools {margin-bottom:0}
+.hs-page #hotelBooking {background:var(--sj-paper);border:0;border-radius:10px;padding:7px 18px;margin:10px 0 20px}
+.hs-page #hotelBooking summary {color:var(--sj-navy);font-size:15px}
+.hs-page .hs-card {overflow:hidden;border-radius:12px;background:white;border:1px solid var(--sj-line)}
+.hs-page .hs-card .hs-card-copy {padding:clamp(16px,2vw,30px)}
+.hs-page .hs-card h2 {font:600 clamp(24px,2.2vw,32px)/1.15 var(--stay-serif)}
+.hs-page .hs-card .hs-bookability {font-size:14px}
+.hs-page #hotelCards {margin-top:18px;align-content:start}
+.hs-page #stayResults:not([data-layout=grid]) #hotelCards {grid-template-columns:minmax(0,1fr)}
+.hs-page .hs-card-thumbnail {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.hs-page .hs-card-thumbnail img.sj-card-img {border-radius:0;height:100%;min-height:0;aspect-ratio:1.9}
+.hs-page .hs-card-thumbnail img:first-child {grid-column:1/-1}
+.hs-page .hs-card-thumbnail img:only-child {aspect-ratio:1.48}
+.hs-page .hs-card-thumbnail img:nth-child(2):last-child {grid-column:1/-1;aspect-ratio:3}
+.hs-page #stayResults[data-layout=map] {display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:start}
+.hs-page #stayMap {position:sticky;top:calc(var(--stay-top) + 10px);margin-top:18px;min-width:0;max-height:72vh;overflow:auto}
+.hs-page #stayMap .sj-location-map {height:min(60vh,560px)}
+.hs-page #stayMap .sj-heading {font-size:20px}
+.hs-page #stayReset {margin:16px 0}
+.hs-page #hotelCount {font-weight:700;color:var(--sj-navy)}
+.hs-page #hotelScopeLinks {flex-wrap:nowrap;overflow:auto}
+.hs-page #hotelScopeLinks a {white-space:nowrap}
+.hs-page .hs-filters {margin-bottom:10px}
+.hs-page .hs-filters input,.hs-page .hs-filters select {font-size:16px}
+.hs-page[data-view=property] .sj-hero:has(.sj-visual:not([hidden])) {display:flex;flex-direction:column-reverse}
+.hs-page[data-view=property] .sj-hero-copy {width:100%;padding:24px 0 0}
+.hs-page[data-view=property] .sj-hero-copy h1 {font-size:clamp(34px,4vw,54px)}
+.hs-page #hotelVisual {display:grid;grid-template-columns:1.4fr 1fr;height:clamp(285px,38vw,490px);overflow:hidden;border-radius:12px;gap:6px;min-height:0}
+.hs-page #hotelVisual[data-extra="0"] {grid-template-columns:1fr}
+.hs-page #hotelVisual img {position:static;min-width:0;min-height:0}
+.hs-page #hotelHeroGallery {display:grid;position:static;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px;min-width:0;min-height:0}
+.hs-page #hotelHeroGallery button {width:auto;height:auto;min-height:0;min-width:0;border:0;border-radius:0}
+.hs-page #hotelHeroGallery button:focus-visible {outline-offset:-4px}
+.hs-page #hotelVisual:is([data-extra="1"],[data-extra="2"]) #hotelHeroGallery {grid-template-columns:1fr}
+.hs-page #hotelVisual[data-extra="1"] #hotelHeroGallery {grid-template-rows:1fr}
+.hs-page #hotelVisual[data-extra="3"] #hotelHeroGallery button:first-child {grid-column:1/-1}
+.hs-page #hotelUnavailable {border:0;border-radius:8px;background:var(--sj-paper);padding:12px 16px}
+.hs-page #hotelUnavailable p {margin:0 0 6px}
+.hs-page #hotelAlternative {display:flex;gap:8px;flex-wrap:wrap}
+.hs-page #hotelAlternative a {min-height:40px}
+.hs-page #stayPhotos {border:0;padding:16px;border-radius:12px;background:#101b33;color:white;width:min(94vw,1050px)}
+.hs-page #stayPhotos::backdrop {background:#071021e8}
+.hs-page #stayPhotos :is(header,footer) {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hs-page #stayPhotos button {background:#ffffff20;font-size:24px;color:white;border:0;border-radius:50%;height:44px;width:44px}
+.hs-page #stayPhotos figure {margin:12px 0;text-align:center}
+.hs-page #stayLarge {width:100%;object-fit:contain;height:62dvh}
+.hs-page .stay-detail-photo {padding:0;border:0;width:min(100%,220px);margin:0 6px 6px 0}
+.hs-page .stay-detail-photo img {width:100%;aspect-ratio:1.5;object-fit:cover}
+.hs-page #hotelDetail {min-width:0}
+.hs-page .hs-panel .sj-section:first-child {border-top:none}
+.hs-page .hs-room-summary:not(:has(img)) {grid-template-columns:minmax(0,1fr) auto}
+.hs-page .hs-room-page-hero:not(:has(img)) {display:block}
+.hs-page .hs-room-summary {padding:18px}
+.hs-page .room-picks {display:flex;gap:8px 20px;flex-wrap:wrap}
+.hs-page #roomComparison {margin-bottom:18px;padding:10px 16px;background:var(--sj-paper);border-radius:10px}
+.hs-page #roomComparison summary {cursor:pointer;font-weight:700;padding:10px 0}
+.hs-page #roomDifferences {overflow:auto}
+.hs-page #roomDifferences table {border-collapse:collapse;min-width:100%;text-align:left}
+.hs-page #roomDifferences :is(th,td) {padding:12px;min-width:110px;vertical-align:top;border-bottom:1px solid var(--sj-line)}
+.hs-page #roomDifferences .is-different {background:#dfeeea}
+@media(min-width:861px){
+  .hs-page #stayResults[data-layout=list] .hs-card:has(.hs-card-thumbnail) {display:grid;grid-template-columns:minmax(0,44%) minmax(0,1fr)}
+  .hs-page #stayResults[data-layout=list] .hs-card:only-child:has(.hs-card-thumbnail) {grid-template-columns:minmax(0,52%) minmax(0,1fr)}
+  .hs-page[data-view=property] #hotelContent:has(#hotelBooking:not([hidden])) {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,30%);gap:22px;align-items:start}
+  .hs-page[data-view=property] #hotelBooking {grid-column:2;grid-row:1;position:sticky;top:calc(var(--stay-top) + 12px);max-height:calc(100dvh - var(--stay-top) - 36px);overflow:auto}
+  .hs-page[data-view=property] #hotelDetail {grid-row:1;grid-column:1}
+}
+@media(max-width:860px){
+  .hs-page #stayResults[data-layout=map] {display:flex;flex-direction:column-reverse;gap:0}
+  .hs-page #stayMap,.hs-page #hotelCards {width:100%}
+  .hs-page #stayMap {position:relative;top:auto;max-height:45dvh}
+  .hs-page #stayMap .sj-location-map {height:32dvh}
+  .hs-page #hotelVisual {height:clamp(210px,56vw,345px);grid-template-columns:2fr 1fr}
+  .hs-page #hotelHeroGallery {grid-template-columns:1fr}
+  .hs-page #hotelHeroGallery button:nth-child(n+3) {display:none}
+  .hs-page[data-view=property] #hotelBooking {position:sticky;top:var(--stay-top);z-index:7;box-shadow:0 3px 10px #082e5712}
+  .hs-page[data-view=property] #hotelBooking[open] {max-height:68dvh;overflow:auto}
+  .hs-page #hotelContent:has(#hotelBooking:not([hidden])) #hotelSections {top:calc(var(--stay-top) + 58px)}
+  .hs-page .hs-room-summary:not(:has(img)) {grid-template-columns:minmax(0,1fr)}
+  .hs-page .hs-results-heading {flex-direction:row;align-items:center}
+  .hs-page #hotelCards .hs-card-thumbnail img:nth-child(n+2) {display:none}
+}
+
+.hs-page #stayFilterDrawer {padding:0;border-bottom:1px solid var(--sj-line)}
+.hs-page #stayFilterDrawer>summary {padding:8px 0;min-height:40px;font-size:14px;font-weight:700;color:var(--sj-navy)}
+.hs-page #stayFilterDrawer .hs-advanced {padding:8px 0;border:none}
+.hs-page .hs-card-actions {margin-top:12px;justify-content:flex-start}
+.hs-page .hs-card .hs-card-copy {justify-content:center}
+.hs-page #stayResults .hs-card-thumbnail {min-height:0;grid-template-rows:minmax(0,2fr) minmax(0,1fr);height:300px}
+.hs-page #stayResults .hs-card-thumbnail img {aspect-ratio:auto;width:100%;height:100%}
+.hs-page #stayResults .hs-card-thumbnail:has(> img:only-child),.hs-page #stayResults .hs-card-thumbnail:has(> img:first-child + span) {grid-template-rows:1fr}
+.hs-page #stayResults[data-layout=list] .hs-card:only-child .hs-card-thumbnail {height:clamp(300px,28vw,375px)}
+.hs-page #stayResults .hs-card {background:white;border-radius:12px}
+.hs-page .stay-album summary {font-weight:700;padding:14px 0}
+.hs-page #hotelDetail .stay-album .stay-detail-photo {width:100%}
+@media(max-width:860px){
+ .hs-page #stayResults .hs-card .hs-card-thumbnail,.hs-page #stayResults[data-layout=list] .hs-card:only-child .hs-card-thumbnail {height:clamp(150px,46vw,255px);grid-template-rows:minmax(0,1fr)}
+ .hs-page #hotelBooking {margin:4px 0 8px}
+ .hs-page #roomDifferences :is(th,td){min-width:0;padding:8px 4px;overflow-wrap:anywhere;font-size:13px}
+ .hs-page #roomDifferences table {table-layout:fixed;width:100%}
+ .hs-page .hs-card .hs-summary {-webkit-line-clamp:2}
+ .hs-page .hs-card-actions {margin-top:4px}
+}

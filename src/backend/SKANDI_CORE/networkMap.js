@@ -78,6 +78,8 @@ export async function getPublicNetworkMapDataCore(input={}) {
       id:r.id,publicId:r.publicId,type:r.entityType,code:r.code,name:r.name,slug:r.slug,searchPriority:r.sortPriority,
       parentId:content.ancestors(r)[0]?.id||"",
       position:position(r),
+      ...(r.entityType==="COUNTRY" ? {months:content.climate(r).filter(item=>item.temperature!==null||item.rain!==null)
+        .map(({month,temperature,rain})=>({month,temperature,rain})).slice(0,12)} : {}),
       tier:tiers.get(r.id)||"",summary:content.summaryOf(r,language),image:content.cardImageOf(r),
       airportIata:content.airportFor(r)?.details?.iata||content.airportFor(r)?.code||"",
       hotelsPath:r.entityType!=="HOTEL"&&content.hotelsForScope(r).length?content.geographyPath(r,"hotels"):"",

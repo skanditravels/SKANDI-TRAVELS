@@ -126,7 +126,10 @@ test('a retained Wix hotel embed opens a property even when the link emits no lo
   assert.equal(w.document.getElementById('hotelDirectory').hidden,true);
   assert.equal(messages.at(-1).type,'HOTEL_DETAIL_DATA');
   assert.equal(navigated.searchParams.get('hotelId'),'scc');
-  assert.match(w.document.getElementById('hotelAlternative').textContent,/Browse stays in this area/);
+  // This place has only one hotel and no airport or coordinates for a scoped search.
+  const alternative=w.document.querySelector('#hotelAlternative a');
+  assert.match(alternative.textContent,/Explore the destination/);
+  assert.equal(alternative.dataset.path,'/destinations/explore?country=sweden&destination=stockholm');
   const openedMessages=messages.length;
   change({path:listPath.slice(1).split('/'),query:Object.fromEntries(navigated.searchParams)});
   assert.equal(messages.length,openedMessages);

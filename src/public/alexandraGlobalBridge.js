@@ -317,6 +317,11 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       return true;
     }
     const host = currentHost, openGeneration = generation;
+    const suggestion = clean(payload.suggestion, 400);
+    if (suggestion && !state.draft && !state.human) {
+      commit({ draft: suggestion });
+      widgetContext(host, true);
+    }
     commit({ open: true });
     updateSize();
     post(host, 'SUPPORT_CHAT_HOST_STATE', { active: true, open: true, global: host.global, pagePath: path }, requestId);
@@ -506,6 +511,18 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       if (path === SITE_MAP.support) return handle(embed, message, false);
     },
     async handlePageChatMessage(embed, message) {
+      if (message?.type === 'DESTINATION_OPEN_ALEXANDRA') {
+        const registered = ['country', 'hotelList'].some(key => path === getSiteRoute(key) &&
+          PAGE_BUILD_INTEGRATIONS[key]?.embedIds?.includes(`#${embed?.id}`));
+        if (!allowed() || !registered || message.source !== CHAT_SOURCE) return false;
+        const suggestion = clean(message.payload?.suggestion, 400).replace(/[\x00-\x1f]/g, ' ');
+        if (!(await open({ payload: { suggestion } }))) {
+          if (!allowed()) return true;
+          commit({ open: true, draft: state.draft || (state.human ? '' : suggestion) });
+          navigate(SITE_MAP.support);
+        }
+        return true;
+      }
       if (path === SITE_MAP.support || `#${embed.id}` !== inlineChatEmbeds.get(path)) return false;
       await handle(embed, message, false);
       return true;

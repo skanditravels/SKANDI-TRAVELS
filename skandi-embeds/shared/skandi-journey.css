@@ -1,0 +1,43 @@
+/* Shared destination journey. Keep the public shell in charge of viewport and navigation. */
+.sj-page { --stay-top:88px; --stay-gap:clamp(18px,3vw,42px); --stay-serif:"Playfair Display",Georgia,serif; }
+.sj-page .sj-shell {width:min(1240px,94%);padding-bottom:40px}
+.sj-page .sj-shell :is(section,article,details,.sj-controls) {scroll-margin-top:calc(var(--stay-top) + 70px)}
+.sj-page :is(.sj-hero,.sj-section,.sj-card) {border:0;box-shadow:none;background:transparent;border-radius:0}
+.sj-page .sj-section {padding:var(--stay-gap) 0 0;margin:0;border-top:1px solid var(--sj-line)}
+.sj-page .sj-heading {font:600 clamp(24px,3.2vw,38px)/1.16 var(--stay-serif);letter-spacing:-.02em;margin-bottom:18px}
+.sj-page .sj-grid {gap:clamp(14px,2vw,28px);grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.sj-page .sj-card-img {border-radius:10px;aspect-ratio:1.54;height:auto}
+.sj-page .sj-controls {z-index:5;position:sticky;top:var(--stay-top);flex-wrap:nowrap;overflow:auto;gap:20px;
+  margin:0;background:#fff;border-bottom:1px solid var(--sj-line);padding:0 8px;min-width:0;scrollbar-width:thin}
+.sj-page .sj-controls button {flex:none;border:0;border-bottom:3px solid transparent;padding:13px 1px;color:var(--sj-muted);background:none;border-radius:0}
+.sj-page .sj-controls button[aria-pressed=true],.sj-page .sj-controls button:hover {background:transparent;color:var(--sj-navy);border-color:var(--sj-accent)}
+.sj-page .sj-button {min-height:44px;border-radius:8px}
+.sj-page .sj-breadcrumb a {text-decoration:none}
+.sj-page .sj-breadcrumb a:hover {text-decoration:underline}
+.sj-page .sj-breadcrumb {font-size:13px}
+.sj-page .sj-breadcrumb span[aria-current] {font-weight:700}
+.sj-page .sj-hero-copy h1 {letter-spacing:-.03em;text-wrap:balance}
+.sj-page .sj-hero-copy h1:focus {outline:none}
+.sj-page .journey-tools,.journey-switch {display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sj-page .journey-tools {justify-content:flex-end;overflow-wrap:anywhere}
+.journey-switch {width:fit-content;border-radius:10px;padding:4px;background:#edf2f4}
+.journey-switch button,.journey-tools button,.sj-page .stay-pin,.sj-page .place-locate {background:transparent;border:0;color:#1d2244;min-height:42px;border-radius:7px;padding:8px 12px;cursor:pointer;font-size:13px;font-weight:700}
+.journey-switch button[aria-pressed=true] {background:white;box-shadow:0 1px 5px #10234b24}
+.journey-tools button:hover,.stay-pin:hover,.place-locate:hover {text-decoration:underline}
+.journey-tools button[aria-pressed=true],.stay-pin[aria-pressed=true] {background:#e2f2ef;color:#126765}
+.sj-page .sj-card.is-located {outline:3px solid var(--sj-accent);outline-offset:3px}
+.sj-page .sj-location-marker.is-highlighted {outline:5px solid #fff;box-shadow:0 0 0 9px #1d2244;z-index:3}
+.sj-page[aria-busy=true] .sj-status::after {content:"";display:block;min-height:110px;flex:1;min-width:32%;border-radius:10px;background:linear-gradient(110deg,#eff3f5,#fbfcfd,#eff3f5);background-size:200% 100%;animation:stay-load 1.6s linear infinite}
+@keyframes stay-load {to{background-position:-200% 0}}
+@media(max-width:1020px){.sj-page{--stay-top:0px}.sj-page input,.sj-page select{font-size:16px}}
+@media(max-width:660px){
+  .sj-page .sj-shell {width:calc(100% - 32px)}
+  .sj-page .sj-controls {gap:16px}
+  .sj-page .sj-top {padding-block:6px}
+  .sj-page .sj-breadcrumb {gap:0 5px}
+  .sj-page .journey-tools button {padding-inline:8px}
+  .sj-page .sj-breadcrumb a {min-height:32px}
+}
+@media(prefers-reduced-motion:reduce){
+  .sj-page *,.network-app *,.sj-page .sj-status::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

@@ -7,6 +7,7 @@
   <title>Destinations Map | SKANDI Travels</title>
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
   <script defer src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="../shared/skandi-journey.css">
   <link rel="stylesheet" href="skandi-destinations.css">
 </head>
 <body>
@@ -20,7 +21,10 @@
       <span class="map-credit" id="fallbackCredit" hidden>Made with Natural Earth</span>
       <div class="map-interface">
         <header class="map-control-dock">
-          <div class="atlas-brand">SKANDI EXPLORE</div><h1 id="networkTitle">Destinations map</h1>
+          <div class="journey-switch">
+            <button id="atlasMapTab" type="button" aria-pressed="true">Map</button>
+            <button id="atlasDiscoverTab" type="button" aria-pressed="false" hidden>Discover</button>
+          </div><h1 id="networkTitle">Destinations map</h1>
           <div class="map-find">
             <button class="map-search-button" id="searchOpen" type="button" aria-haspopup="dialog">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.8-3.8"></path></svg>
@@ -28,7 +32,7 @@
             </button>
             <button class="map-browse-button" id="browseOpen" type="button" aria-haspopup="dialog">List</button>
           </div>
-          <div class="map-toolbar">
+          <details class="map-layers"><summary id="layerLabel">Map layers</summary><div class="map-toolbar">
             <div class="mode-rail" id="modeRail" aria-label="Show on map">
               <button class="mode-btn active" type="button" data-mode="destinations" aria-pressed="true">Places</button>
               <button class="mode-btn" type="button" data-mode="collection" aria-pressed="false">Hotels</button>
@@ -39,6 +43,7 @@
             </div>
             <div class="region-strip" id="regionStrip"></div><div class="atlas-flight-filters" id="atlasFlightFilters" hidden><label><span id="originLabel">Departure airport</span><select id="atlasOrigin"></select></label><label><span id="airlineLabel">Airline</span><select id="atlasAirline"></select></label><small id="flightDisclaimer">Published connections, not live schedules or fares.</small></div><label class="map-collection-filter" id="mapCollectionFilter" hidden><span>Collection</span><select id="mapCollectionSelect"><option value="">All hotels</option></select></label>
           </div>
+          </details>
           <section id="discoveryDock" class="discovery-dock" hidden aria-label="Explore destinations">
             <div class="discovery-actions"><button id="discoveryBack" type="button" hidden>← World map</button><button id="discoveryGuide" type="button" hidden>Country guide</button></div>
             <nav id="atlasBreadcrumbs" class="atlas-breadcrumbs" aria-label="Geographic hierarchy"></nav>
@@ -51,6 +56,18 @@
         </header>
       </div>
 
+      <section id="atlasDiscover" role="region" aria-labelledby="discoveryTitle" hidden>
+        <div class="discover-intro">
+          <button type="button" id="atlasReturn">← Map</button>
+          <h2 id="discoveryTitle">Discover</h2>
+          <div class="discover-filters">
+            <input type="search" id="discoverQuery" aria-label="Search destinations or hotels" placeholder="Search destinations or hotels">
+            <select id="discoverInterest" aria-label="Interest"></select>
+            <select id="discoverMonth" aria-label="Choose month"></select>
+          </div>
+        </div>
+        <div id="discoverResults"></div>
+      </section>
       <div class="map-utilities" aria-label="Map controls">
         <div class="utility-stack">
           <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
@@ -124,6 +141,7 @@
       <div class="sr-only" id="selectionLive" aria-live="polite"></div>
     </section>
   </main>
+  <script src="../shared/skandi-journey.js"></script>
   <script src="skandi-destinations-land.js"></script>
   <script src="skandi-destinations-fallback.js"></script>
   <script src="skandi-destinations.js"></script>
