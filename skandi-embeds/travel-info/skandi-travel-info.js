@@ -233,6 +233,12 @@ Object.assign(TI_COPY,{
   "guide":{"SV": "guide", "NO": "guide", "DA": "guide", "FI": "opas"}
 });
 Object.assign(TI_COPY,{
+  "Opening Walkaround…":{"SV":"Öppnar Walkaround…","NO":"Åpner Walkaround…","DA":"Åbner Walkaround…","FI":"Avataan Walkaround…"},
+  "Close Walkaround":{"SV":"Stäng Walkaround","NO":"Lukk Walkaround","DA":"Luk Walkaround","FI":"Sulje Walkaround"},
+  "The walkaround could not be loaded.":{"SV":"Det gick inte att läsa in rundturen.","NO":"Kunne ikke laste omvisningen.","DA":"Rundvisningen kunne ikke indlæses.","FI":"Kierrosta ei voitu ladata."},
+  "No aircraft walkaround is available for this airline.":{"SV":"Det finns ingen rundtur för det här flygbolaget.","NO":"Ingen omvisning er tilgjengelig for dette flyselskapet.","DA":"Der er ingen rundvisning for dette flyselskab.","FI":"Tälle lentoyhtiölle ei ole saatavilla kierrosta."},
+  "Tap the image to hide or show controls.":{"SV":"Tryck på bilden för att dölja eller visa reglagen.","NO":"Trykk på bildet for å skjule eller vise kontrollene.","DA":"Tryk på billedet for at skjule eller vise knapperne.","FI":"Näytä tai piilota säätimet napauttamalla kuvaa."},
+  "Try again":{"SV":"Försök igen","NO":"Prøv igjen","DA":"Prøv igen","FI":"Yritä uudelleen"},
   "Cabin map":{"SV": "Kabinkarta", "NO": "Kabinkart", "DA": "Kabinekort", "FI": "Matkustamokartta"},
   "Your cabin":{"SV": "Din kabin", "NO": "Kabinen din", "DA": "Din kabine", "FI": "Oma matkustamosi"},
   "Measure":{"SV": "Mät", "NO": "Mål", "DA": "Mål", "FI": "Mittaa"},
@@ -843,7 +849,7 @@ function openDetail(x,trigger=document.activeElement,tab="",boardDirection="depa
   $("tiHome").style.display="none";
   $("tiDetail").dataset.active="true";
   renderDetail(x);
-  $("tiBack").focus({preventScroll:true});
+  if(!STATE.walkaround)$("tiBack").focus({preventScroll:true});
   if(!travelInfoScroller()||!window.matchMedia?.("(max-width: 1020px)")?.matches){
     post("MASTER_SCROLL_TOP",{reason:"travel-info-detail-open"});
   }
@@ -851,7 +857,8 @@ function openDetail(x,trigger=document.activeElement,tab="",boardDirection="depa
   announce(`${itemTitle(x)} opened`)
 }
 function releaseCameras(){
-  for(const node of document.querySelectorAll("#onboardReactRoot,[data-guide-camera]"))window.SKANDIOnboardReact?.unmount(node);
+  endWalkaround(false);
+  for(const node of document.querySelectorAll("[data-guide-camera]"))window.SKANDIOnboardReact?.unmount(node);
 }
 function previousGuide(){
   const prev=STATE.trail.pop();
@@ -1038,14 +1045,15 @@ function guideSupportHtml(){
   </div></details>`;
 }
 
-function activateAirlineTab(id,x,scroll=true){
+function activateAirlineTab(id,x,scroll=true,trigger=null){
   const root=$("tiDetailMount");if(!root)return;
+  if(id!=="aircraft")endWalkaround(false);
   const button=root.querySelector(`[data-airline-tab="${CSS.escape(id==="aircraft"?"onboard":id)}"]`);if(!button)return;
   STATE.activeAirlineTab=id;
   STATE.lastGuideTabs.set(x._library+":"+text(x.id||itemCode(x)),id);
   updateGuideLink(x);
   root.querySelectorAll("[data-airline-panel]").forEach(panel=>{panel.hidden=panel.dataset.airlinePanel!==id});
-  if(id==="aircraft"&&x)requestAircraft(x);
+  if(id==="aircraft"&&x)launchWalkaround(x,trigger);
   root.querySelectorAll("[data-main-tab]").forEach(tab=>{
     const selected=tab.dataset.airlineTab===(id==="aircraft"?"onboard":id);
     tab.setAttribute("aria-selected",String(selected));tab.tabIndex=selected?0:-1;
@@ -1057,7 +1065,7 @@ function activateAirlineTab(id,x,scroll=true){
     const b=button.getBoundingClientRect(),r=rail.getBoundingClientRect();
     rail.scrollLeft+=(b.left+b.right-r.left-r.right)/2;
   }
-  if(scroll)root.querySelector(".ti-section-nav-wrap")?.scrollIntoView({behavior:movement(),block:"start"})
+  if(scroll&&id!=="aircraft")root.querySelector(".ti-section-nav-wrap")?.scrollIntoView({behavior:movement(),block:"start"})
 }
 function tiAirportIata(x){return text(x?.iataCode||x?.iata||x?.code).toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,4)}
 function tiAirportCacheKey(iata,boardType="departures"){return `${iata}|${boardType}`}
@@ -2640,7 +2648,19 @@ function renderAirlineDetail(x){
   const inFlight=`<button type="button" id="tiAirlineTab-aircraft" class="ti-cabin-entry" data-jump-air="aircraft">${icon("aircraft")}${airLabel("Aircraft & Walkaround")} ${icon("arrow")}</button>`+
     (cabinList?guideCard(t("Cabin classes"),cabinList):"")+guideDisclosure(t("Meals & drinks"),guideBodyHtml(policy("mealInfo")))+guideDisclosure("Wi-Fi",guideBodyHtml(policy("wifiInfo")))+guideDisclosure(t("Fare types"),guideBodyHtml(policy("ticketTypes")));
   const fleet=aircraftSummary(x);
-  const aircraft=`<section id="tiSec-aircraft" class="ti-airline-aircraft" aria-label="${airLabel("Aircraft & Walkaround")}"><div id="onboardReactRoot" class="ti-aircraft-host"></div></section>${fleet.length?`<details class="ti-airline-disclosure" data-fleet-fallback><summary>${airLabel("Fleet list")}</summary><ul class="ti-airline-cabins">${fleet.map(model=>`<li><strong>${esc(model.name)}</strong>${model.count!==null?`<span> · ${esc(model.count)}</span>`:""}</li>`).join("")}</ul></details>`:""}`;
+  const aircraft=`<section id="tiSec-aircraft" class="ti-airline-aircraft" aria-label="${airLabel("Aircraft & Walkaround")}">
+    <dialog id="tiWalkaroundApp" aria-label="${airLabel("Aircraft & Walkaround")}" data-website-design-protected="true">
+      <div class="ti-app-window">
+        <div class="ti-launch" role="status">
+          <span>${esc(name)}</span><strong>Walkaround</strong>
+          <div aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M22 12v1l-8 1-4 7H8l1-7H5l-2 2H2l1-4-1-4h1l2 2h4L8 3h2l4 7 8 1v1Z"/></svg></div>
+          <p>${airLabel("Opening Walkaround…")}</p>
+        </div>
+        <div id="onboardReactRoot" class="ti-aircraft-host"></div>
+        ${fleet.length?`<details class="ti-airline-disclosure" data-fleet-fallback><summary>${airLabel("Fleet list")}</summary><ul class="ti-airline-cabins">${fleet.map(model=>`<li><strong>${esc(model.name)}</strong>${model.count!==null?`<span> · ${esc(model.count)}</span>`:""}</li>`).join("")}</ul></details>`:""}
+        <button type="button" class="ti-app-exit" aria-label="${airLabel("Close Walkaround")}"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></button>
+      </div>
+    </dialog></section>`;
   const support=guideSupportHtml().replace("<details ","<details open ")+`<div class="ti-air-actions">${[["flight-status","Flight status"]].map(([id,key])=>`<button type="button" data-action="${id}">${airLabel(key)} ${icon("arrow")}</button>`).join("")}</div>`+
     [["Cancellations & delays","disruption"],["Damaged baggage","damagedBaggage"],["Delayed or lost baggage","lostBaggage"]].map(([label,key])=>guideDisclosure(t(label),guideBodyHtml(policy(key)))).join("")+external+guideDisclosure(t("Sources"),guideBodyHtml(x.sourceLinks));
   const tabs=[["overview","Your flight",overview],["baggage","Baggage & fares",airlineBaggage(x)],["before","Check-in & airport",before],["onboard","On board",inFlight],["support","Help",support]];
@@ -2674,8 +2694,8 @@ function renderAirlineDetail(x){
     }
   });
   root.querySelectorAll("[data-jump-air]").forEach(btn=>btn.onclick=()=>{
-    activateAirlineTab(btn.dataset.jumpAir,x,true);
-    root.querySelector('[role="tab"][aria-selected="true"]')?.focus({preventScroll:true});
+    activateAirlineTab(btn.dataset.jumpAir,x,true,btn);
+    if(btn.dataset.jumpAir!=="aircraft")root.querySelector('[role="tab"][aria-selected="true"]')?.focus({preventScroll:true});
   });
   root.querySelector("[data-choose-trip]").onclick=()=>{
     closeDetail();if(!STATE.tripOpen)requestTripInformation();
@@ -2965,11 +2985,67 @@ function submitSupport(){
 }
 
 function aircraftKey(x){return text(x?.id||x?.iataCode||x?.code)}
+// Open synchronously on either entry point, including while the first bundle is in flight.
+function launchWalkaround(x,trigger){
+  const app=$("tiWalkaroundApp"),host=$("onboardReactRoot");
+  if(!app||!host||STATE.walkaround)return;
+  const frame=app.querySelector(".ti-app-window"),exit=app.querySelector(".ti-app-exit");
+  const session=STATE.walkaround={app,frame,host,trigger,
+    directory:!trigger&&STATE.detailReturnFocus?.dataset.topic==="aircraft",
+    start(){
+      session.started=performance.now();
+      app.dataset.starting="true";
+      host.inert=true;
+      exit.focus({preventScroll:true});
+      requestAircraft(x);
+    },
+    ready(){
+      if(STATE.walkaround!==session||app.dataset.starting!=="true"||session.reveal)return;
+      const delay=matchMedia("(prefers-reduced-motion: reduce)").matches?0:Math.max(0,800-performance.now()+session.started);
+      session.reveal=setTimeout(()=>{
+        session.reveal=null;
+        if(STATE.walkaround!==session)return;
+        app.dataset.starting="false";
+        host.inert=false;
+        host.querySelector(".ti-walkaround-frame,button,select")?.focus({preventScroll:true});
+      },delay);
+    }
+  };
+  app.oncancel=event=>{event.preventDefault();endWalkaround()};
+  exit.onclick=()=>endWalkaround();
+  if(app.showModal)app.showModal();
+  else app.setAttribute("open","");
+  session.start();
+}
+function endWalkaround(restore=true){
+  const session=STATE.walkaround;
+  if(!session)return;
+  STATE.walkaround=null;
+  const {app,host,frame,trigger}=session;
+  clearTimeout(session.reveal);
+  clearTimeout(session.fallback);
+  if(window.__SKANDI_ONBOARD_PENDING__?.host===host)delete window.__SKANDI_ONBOARD_PENDING__;
+  if(document.fullscreenElement===frame)document.exitFullscreen().catch(()=>{});
+  window.SKANDIOnboardReact?.unmount(host);
+  host.replaceChildren();
+  app.oncancel=null;
+  app.querySelector(".ti-app-exit").onclick=null;
+  if(app.close)app.close();
+  else app.removeAttribute("open");
+  if(!restore||!app.isConnected)return;
+  if(session.directory){
+    STATE.lastGuideTabs.delete(STATE.activeDetail._library+":"+aircraftKey(STATE.activeDetail));
+    closeDetail();return;
+  }
+  activateAirlineTab(trigger?.closest("[data-airline-panel]")?.dataset.airlinePanel||"onboard",STATE.activeDetail,false);
+  (trigger||$("tiAirlineTab-aircraft"))?.focus();
+}
 function requestAircraft(x){
   const key=aircraftKey(x),host=$("onboardReactRoot");
-  if(!key||!host)return;
+  if(!host)return;
+  if(!key){renderFleet({});return}
   if(STATE.aircraftBundles.has(key)){renderFleet(STATE.aircraftBundles.get(key));return}
-  host.innerHTML='<p class="ti-airline-card" role="status">Loading walkaround…</p>';
+  host.replaceChildren();
   if(STATE.aircraftPending.has(key))return;
   const requestId=`walkaround-${++STATE.aircraftRequestSerial}`;
   const timer=setTimeout(()=>finishAircraftRequest({airlineKey:key,requestId},true),20000);
@@ -2982,12 +3058,13 @@ function finishAircraftRequest(payload,failed=false){
   clearTimeout(pending.timer);
   STATE.aircraftPending.delete(key);
   if(!failed)STATE.aircraftBundles.set(key,payload);
-  if(key!==aircraftKey(STATE.activeDetail)||STATE.activeDetail?._library!=="airlines")return;
+  if(!STATE.walkaround||key!==aircraftKey(STATE.activeDetail)||STATE.activeDetail?._library!=="airlines")return;
   if(!failed){renderFleet(payload);return}
   const host=$("onboardReactRoot");
   if(!host)return;
-  host.innerHTML='<div class="ti-airline-card"><p role="status">The walkaround could not be loaded.</p><button type="button" class="ti-btn ti-btn-light">Try again</button></div>';
-  host.querySelector("button").addEventListener("click",()=>requestAircraft(STATE.activeDetail),{once:true});
+  host.innerHTML=`<div class="ti-airline-card"><p role="status">${airLabel("The walkaround could not be loaded.")}</p><button type="button" class="ti-btn ti-btn-light">${airLabel("Try again")}</button></div>`;
+  host.querySelector("button").addEventListener("click",STATE.walkaround.start,{once:true});
+  STATE.walkaround.ready();
 }
 function renderFleetFallback(bundle,host){
   const aircraft=arr(bundle.aircraft),cabins=arr(bundle.cabins);if(!aircraft.length){host.innerHTML=`<div class="ti-fleet-fallback"><h3>Aircraft information</h3><p>No published aircraft information is currently available for this airline.</p></div>`;return}
@@ -2995,14 +3072,20 @@ function renderFleetFallback(bundle,host){
 }
 function aircraftSummary(x){return arr(parseStructuredValue(x.fleetSummary)).map(a=>({name:formatTextValue(a?.aircraft||a?.aircraftName||a?.name||a?.title||(typeof a==="string"?a:"")),count:typeof a?.count==="number"?a.count:null})).filter(a=>a.name);}
 function renderFleet(bundle){
-  const host=$("onboardReactRoot");if(!host)return;
+  const session=STATE.walkaround;
+  if(!session)return;
+  const {host}=session;
   const context=selectedFlight(STATE.activeDetail),leg=context?.operatingCarrier?context:null;
   const cabins=uniq(arr(leg?.travelers).map(p=>p.cabin).filter(Boolean));
-  const airline={...STATE.activeDetail,fleet:aircraftSummary(STATE.activeDetail),bookedModel:leg?.aircraft,bookedCabin:cabins.length===1&&leg.travelers.every(p=>p.cabin)?cabins[0]:"",translate:t};
+  const airline={...STATE.activeDetail,session,fleet:aircraftSummary(STATE.activeDetail),bookedModel:leg?.aircraft,bookedCabin:cabins.length===1&&leg.travelers.every(p=>p.cabin)?cabins[0]:"",translate:t};
   if(window.SKANDIOnboardReact?.mount){window.SKANDIOnboardReact.mount(host,bundle||{},airline);return}
   window.__SKANDI_ONBOARD_PENDING__={host,bundle:bundle||{},airline};
   host.innerHTML=`<div class="ti-aircraft-skeleton"><div class="ti-skeleton-lines"><i></i><i></i><i></i></div></div>`;
-  setTimeout(()=>{if(host.isConnected&&!window.SKANDIOnboardReact?.mount)renderFleetFallback(bundle||{},host)},5000)
+  session.fallback=setTimeout(()=>{
+    if(session!==STATE.walkaround||!host.isConnected||window.SKANDIOnboardReact?.mount)return;
+    renderFleetFallback(bundle||{},host);
+    session.ready();
+  },5000);
 }
 window.addEventListener("SKANDI_ONBOARD_REACT_READY",()=>{const p=window.__SKANDI_ONBOARD_PENDING__;delete window.__SKANDI_ONBOARD_PENDING__;if(!p)return;const host=p.host;if(host?.isConnected&&window.SKANDIOnboardReact?.mount)window.SKANDIOnboardReact.mount(host,p.bundle,p.airline)});
 
@@ -3411,6 +3494,7 @@ function focusables(container){return [...container.querySelectorAll('a[href],bu
 function trap(container,e){if(e.key!=="Tab")return;const f=focusables(container);if(!f.length)return;const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
 
 document.addEventListener("keydown",e=>{
+  if(STATE.walkaround)return;
   if(STATE.searchOpen){if(e.key==="Escape"){e.preventDefault();closeSearch();return}if((e.key==="ArrowDown"||e.key==="ArrowUp")&&document.activeElement===$("tiSearchInput")){const list=buildSearchResults(STATE.searchQuery);if(list.length){e.preventDefault();STATE.searchCursor=(STATE.searchCursor+(e.key==="ArrowDown"?1:-1)+list.length)%list.length;renderSearchResults()}return}if(e.key==="Enter"&&document.activeElement===$("tiSearchInput")){const list=buildSearchResults(STATE.searchQuery);if(list[STATE.searchCursor]){e.preventDefault();activateSearchResult(list[STATE.searchCursor])}return}trap($("tiSearchLayer"),e);return}
   if($("tiOverlay").dataset.open==="true"){if(e.key==="Escape"){e.preventDefault();closeOverlay();return}trap($("tiSheet"),e);return}
   if(!STATE.dayOpen&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"&&!document.activeElement?.closest(".ti-tour-stage")){e.preventDefault();openSearch()}
