@@ -162,3 +162,64 @@ test('a panorama point follows the same angle as the camera and disappears behin
   assert.ok(Math.abs(center.y-.5)<.00001);
   assert.equal(project(.25,.5,camera,1.5),null);
 });
+
+test('both Walkaround entries isolate launch, reuse a pending load and return focus to the opener',async t=>{
+  const {window,get,open,receive,outbound}=fixture(t,[{id:'sk',name:'SAS',iataCode:'SK'}]);
+  const sessions=[];
+  const dialogs=window.HTMLDialogElement.prototype;
+  dialogs.showModal=function(){this.open=true};
+  dialogs.close=function(){this.open=false};
+  window.SKANDIOnboardReact={
+    mount(host,bundle,{session}){
+      host.innerHTML='<div tabindex="0" class="ti-walkaround-frame"></div>';
+      sessions.push(session);
+    },
+    unmount(){}
+  };
+  const requests=()=>outbound.filter(m=>m.type==='TRAVEL_INFO_REQUEST_AIRCRAFT');
+  const entry=get('[data-operator="sk"][data-topic="aircraft"]');
+  entry.click();
+  assert.ok(get('#tiWalkaroundApp[open][data-starting="true"]'));
+  assert.equal(window.document.activeElement,get('.ti-app-exit'));
+  get('.ti-app-exit').click();
+  assert.equal(window.document.activeElement,entry);
+  assert.equal(get('#tiWalkaroundApp'),null);
+  open('SAS');
+  get('#tiAirlineTab-onboard').click();
+  get('#tiAirlineTab-aircraft').click();
+  assert.equal(requests().length,1);
+  get('.ti-app-exit').click();
+  receive('TRAVEL_INFO_AIRCRAFT_DATA',{...requests()[0].payload,aircraft:[]});
+  assert.equal(sessions.length,0);
+  assert.equal(get('#tiWalkaroundApp').open,false);
+  assert.equal(window.document.activeElement,get('#tiAirlineTab-aircraft'));
+  get('#tiAirlineTab-aircraft').click();
+  assert.equal(sessions.length,1);
+  assert.equal(get('#onboardReactRoot').inert,true);
+  sessions[0].ready();
+  get('.ti-app-exit').click();
+  get('#tiAirlineTab-aircraft').click();
+  sessions[0].ready();
+  await new Promise(resolve=>window.setTimeout(resolve,5));
+  assert.equal(get('#tiWalkaroundApp').dataset.starting,'true');
+  sessions[1].ready();
+  await new Promise(resolve=>window.setTimeout(resolve,5));
+  assert.equal(get('#onboardReactRoot').inert,false);
+  assert.equal(window.document.activeElement,get('.ti-walkaround-frame'));
+  get('#tiWalkaroundApp').dispatchEvent(new window.Event('cancel',{cancelable:true}));
+  assert.equal(get('#tiWalkaroundApp').open,false);
+  assert.equal(get('.ti-walkaround-frame'),null);
+  assert.equal(window.document.activeElement,get('#tiAirlineTab-aircraft'));
+  assert.equal(requests().length,1);
+});
+
+test('the cabin map groups authored back chains without adding unrelated or cyclic views',()=>{
+  const context=projectionModel();
+  const group=vm.runInContext('routeGroups',context);
+  const s=(code,backward)=>({kind:'SCENE',code,backward});
+  const main=s('MAIN'),suite=s('SUITE','MAIN'),seat=s('SEAT','SUITE'),screen=s('SCREEN','SEAT');
+  const stops=[main,suite,seat,screen,s('LOOP','OTHER'),s('OTHER','LOOP'),s('ISLAND','UNKNOWN')];
+  const groups=group(stops,[main,suite]);
+  assert.deepEqual([...groups.get(main)],[]);
+  assert.deepEqual([...groups.get(suite)],[seat,screen]);
+});
