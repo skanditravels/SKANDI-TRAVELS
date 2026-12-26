@@ -4358,3 +4358,128 @@ body{background:#fff;color:var(--hybrid-text)}
 .ti-walkaround-camera .ti-scene-title>div{font-size:10px;letter-spacing:.08em}
 .ti-walkaround-camera .ti-walkaround-detail>button{position:sticky;top:0}
 .ti-walkaround-camera .ti-map-sheet>header{color:#fff}
+
+/* Airline tours open in the top layer of the existing Travel Info frame. */
+html:has(#tiWalkaroundApp[open]),body:has(#tiWalkaroundApp[open]){overflow:hidden;overscroll-behavior:none}
+#tiWalkaroundApp:not([open]){display:none}
+#tiWalkaroundApp{
+  --app-pad:clamp(16px,3.8vw,64px);--app-top:max(20px,env(safe-area-inset-top));--app-mint:#9cfbe5;
+  box-sizing:border-box;position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;width:100%;max-width:none;
+  height:100vh;height:100dvh;max-height:none;overflow:hidden;overscroll-behavior:none;color:#fff;background:#061422;font:inherit
+}
+#tiWalkaroundApp::backdrop{background:#061422}
+#tiWalkaroundApp .ti-app-window{position:relative;width:100%;height:100%;overflow:auto;overscroll-behavior:contain;background:#061422}
+#tiWalkaroundApp .ti-aircraft-host{width:100%;margin:0;min-height:0}
+#tiWalkaroundApp .ti-walkaround{border:0;border-radius:0;background:none}
+#tiWalkaroundApp .ti-walkaround-camera{height:100vh;height:100dvh}
+#tiWalkaroundApp .ti-launch{
+  position:absolute;inset:0;display:grid;place-content:center;justify-items:center;z-index:10;overflow:hidden;text-align:center;
+  background:radial-gradient(ellipse at 50% 42%,#13445c 0%,#09283f 38%,#03101f 85%);color:#fff;padding:24px
+}
+#tiWalkaroundApp .ti-launch span{color:var(--app-mint);font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:700}
+#tiWalkaroundApp .ti-launch strong{font-size:clamp(35px,7vw,88px);letter-spacing:-.056em;line-height:1.15;margin:10px 0 26px}
+#tiWalkaroundApp .ti-launch div{position:relative;width:min(60vw,350px);height:1px;background:linear-gradient(90deg,transparent,#a9fce8a6,transparent)}
+#tiWalkaroundApp .ti-launch svg{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);width:26px;height:26px;fill:var(--app-mint);filter:drop-shadow(0 0 9px #9cfbe590)}
+#tiWalkaroundApp .ti-launch p{font-size:14px;line-height:1.45;margin:25px 0 0;color:#d1e4f4}
+#tiWalkaroundApp[data-starting=false] .ti-launch{visibility:hidden;opacity:0;pointer-events:none}
+#tiWalkaroundApp[data-starting=true] [data-fleet-fallback]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  #tiWalkaroundApp .ti-launch svg{animation:ti-launch-flight 1.75s ease-in-out infinite}
+  #tiWalkaroundApp[data-starting=false] .ti-launch{transition:opacity .36s ease,visibility 0s .36s}
+  #tiWalkaroundApp[data-starting=false] .ti-walkaround-camera[data-motion=true]{animation:ti-walkaround-reveal .46s ease-out}
+  .ti-walkaround-camera[data-motion=true] .ti-walkaround-pin[data-floor=true] svg{animation:ti-aisle 2.6s ease-in-out infinite}
+}
+@keyframes ti-launch-flight{0%{left:0;opacity:0}20%,80%{opacity:1}100%{left:100%;opacity:0}}
+@keyframes ti-aisle{50%{transform:translateY(-3px)}}
+#tiWalkaroundApp .ti-flight-hud{inset:var(--app-top) calc(var(--app-pad) + 56px) auto var(--app-pad);gap:12px}
+#tiWalkaroundApp .ti-app-exit{
+  position:absolute;right:var(--app-pad);top:var(--app-top);z-index:12;cursor:pointer;border-radius:50%;
+  box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;padding:0
+}
+#tiWalkaroundApp .ti-app-exit,#tiWalkaroundApp .ti-flight-hud button{
+  color:white;background:#03142799;border:1px solid #ffffff50;backdrop-filter:blur(16px);box-shadow:0 3px 16px #04102416
+}
+#tiWalkaroundApp .ti-flight-hud button:hover,#tiWalkaroundApp .ti-app-exit:hover{background:#071b30dc;color:var(--app-mint)}
+#tiWalkaroundApp .ti-flight-hud svg{flex:none;display:block}
+#tiWalkaroundApp .ti-hud-map{min-width:0}
+#tiWalkaroundApp .ti-hud-map small{max-width:32vw;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#tiWalkaroundApp :is(button,summary,select):focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 6px #175eb8}
+#tiWalkaroundApp .ti-app-window:has(.ti-map-shade) .ti-app-exit{display:none}
+#tiWalkaroundApp .ti-app-window:has(.ti-walkaround-frame[data-clean=true]):not(:has(.ti-walkaround-detail)) .ti-app-exit:not(:focus){opacity:0;pointer-events:none}
+#tiWalkaroundApp .ti-walkaround-frame[data-clean=false]:after{background:linear-gradient(#031121af,transparent 25%),linear-gradient(0deg,#03101efa,#051427aa 15%,transparent 39%)}
+#tiWalkaroundApp .ti-scene-title{inset:auto var(--app-pad) max(28px,env(safe-area-inset-bottom));max-height:43%;text-shadow:0 2px 12px #05152660}
+#tiWalkaroundApp .ti-scene-title>div{font-size:11px;font-weight:700;letter-spacing:.16em;color:var(--app-mint)}
+.ti-walkaround .ti-scene-title .ti-tour-progress{display:inline-flex;align-items:center;gap:4px;max-width:min(23vw,132px);flex:none}
+.ti-tour-progress i{height:3px;background:#ffffff59;border-radius:5px;width:18px}
+.ti-tour-progress i[data-active=true]{background:#9cfbe5;width:33px}
+#tiWalkaroundApp .ti-scene-title h3{font-size:clamp(32px,4.3vw,72px);line-height:1.05;letter-spacing:-.048em;margin:9px 0 8px;max-width:78vw}
+#tiWalkaroundApp .ti-scene-title p{font-size:clamp(14px,1.25vw,18px);line-height:1.48;max-width:48em;color:#f2f6ff;-webkit-line-clamp:5}
+#tiWalkaroundApp .ti-scene-title small{margin-top:10px;font-size:12px;color:#f4faffcd}
+.ti-walkaround-camera .ti-walkaround-pin>span,.ti-walkaround-camera .ti-walkaround-pin[data-kind=move]>span{width:36px;height:36px;background:#fbfffff0;color:#071e2f;box-shadow:0 0 0 5px #ffffff33,0 0 0 6px #ffffff80,0 4px 14px #00101c60}
+.ti-walkaround-camera .ti-walkaround-pin[data-kind=measure]>span{background:#9cfbe5;box-shadow:0 0 0 6px #7dffdb44,0 0 0 7px #bafde4aa}
+.ti-walkaround-camera .ti-walkaround-pin[data-kind=move][data-floor=true]>span{width:60px;height:39px;background:#042334cf;border:1px solid #9cfbe5;color:#9cfbe5;box-shadow:0 0 0 5px #b4ffe32c,0 10px 30px #031d31a0}
+.ti-walkaround-camera .ti-walkaround-pin small{width:max-content;padding:6px 12px;border-radius:30px;background:#061627eb;font-size:13px;font-weight:700;box-shadow:0 3px 10px #07192b30}
+.ti-walkaround-camera .ti-walkaround-pin:is(:hover,:focus-visible){z-index:3}
+@media(hover:hover){
+  .ti-walkaround-frame:has(.ti-walkaround-pin:is(:hover,:focus-visible)) .ti-walkaround-pin:not(:hover,:focus-visible) small{opacity:0}
+}
+.ti-walkaround .ti-map-shade{align-items:center;justify-content:center;background:#04132180;backdrop-filter:blur(5px)}
+.ti-walkaround .ti-map-sheet{width:min(435px,calc(100% - 28px));height:auto;max-height:calc(100% - 36px);border-radius:26px;background:#0a2034;border:1px solid #b7d8ff3a;box-shadow:0 16px 60px #00111d88;padding:0 22px 22px}
+.ti-walkaround .ti-map-sheet header{font-size:26px;letter-spacing:-.04em;padding:12px 0;background:#0a2034;border-bottom:1px solid #b7d8ff32;margin-bottom:14px}
+.ti-walkaround .ti-map-sheet [data-ref]{border:0;background:transparent;padding:7px 8px;gap:12px;font-size:15px;font-weight:600}
+.ti-walkaround .ti-map-sheet [data-ref]:is(:hover,[aria-current]){color:#9cfbe5;background:#19374a}
+.ti-walkaround .ti-map-sheet img{border-radius:9px}
+.ti-walkaround .ti-map-sheet nav summary{display:flex;align-items:center;gap:12px;font-size:16px}
+.ti-walkaround .ti-map-sheet nav summary svg{margin-left:auto;flex:none;color:#9cfbe5}
+.ti-walkaround .ti-map-sheet nav details[open] summary svg{transform:rotate(180deg)}
+.ti-walkaround .ti-map-sheet nav details button img{display:none}
+.ti-walkaround .ti-map-sheet nav details button{font-size:14px;padding:4px 12px}
+#tiWalkaroundApp :is(.ti-airline-card,.ti-walkaround-empty,.ti-fleet-fallback){background:#0a2034;color:#fff;margin:0;padding:100px var(--app-pad) 32px;border:0}
+#tiWalkaroundApp :is(.ti-airline-card,.ti-walkaround-empty,.ti-fleet-fallback) :is(p,h3){color:#fff}
+#tiWalkaroundApp [data-fleet-fallback]{margin:16px var(--app-pad);color:#102b43;background:#fff}
+.ti-walkaround-message button{min-height:44px;background:#9cfbe5;color:#061422;border:0;border-radius:30px;font:inherit;margin-top:12px;cursor:pointer}
+#tiWalkaroundApp .ti-walkaround-detail{
+  background:#071b2e;color:#fff;border:0;text-align:left;border-radius:0;box-shadow:none;
+  padding:18px var(--app-pad) max(24px,env(safe-area-inset-bottom))
+}
+#tiWalkaroundApp .ti-walkaround-frame .ti-walkaround-detail:not([data-kind=video]){
+  left:0;right:0;bottom:0;max-width:none;background:linear-gradient(#061422d9,#03101efa);backdrop-filter:blur(12px)
+}
+#tiWalkaroundApp .ti-walkaround-detail h3{font-size:clamp(22px,2.8vw,40px);line-height:1.1;color:#fff;letter-spacing:-.04em}
+#tiWalkaroundApp .ti-walkaround-detail p{color:#f2f6ff;max-width:50em;font-size:clamp(14px,1.25vw,18px)}
+#tiWalkaroundApp .ti-walkaround-detail button{border:1px solid #ffffff50;background:#ffffff0b;color:#fff;border-radius:24px}
+#tiWalkaroundApp .ti-walkaround-detail button:hover{color:#9cfbe5;border-color:#9cfbe5}
+#tiWalkaroundApp .ti-scale{box-sizing:border-box;width:min(580px,calc(100% - 28px));max-height:calc(100dvh - 36px);padding:20px;background:#0a2034;color:white;border:1px solid #b7d8ff3a;border-radius:26px}
+#tiWalkaroundApp .ti-scale::backdrop{background:#04132180;backdrop-filter:blur(5px)}
+#tiWalkaroundApp .ti-scale header{display:flex;align-items:center;justify-content:space-between;font-size:22px}
+#tiWalkaroundApp .ti-scale header button{width:44px;height:44px;padding:0;margin:0;text-align:center;font-size:20px}
+#tiWalkaroundApp .ti-walkaround-detail .ti-compare-open{margin:12px 0 0;font-size:14px;border-radius:28px;width:fit-content;background:var(--app-mint);color:#052538;padding:12px 20px}
+#tiWalkaroundApp .ti-scale button{border-radius:10px;margin-top:10px;padding:14px;display:block}
+#tiWalkaroundApp .ti-scale i{background:var(--app-mint);height:7px}
+#tiWalkaroundApp .ti-dimension strong{background:var(--app-mint);color:#052538;border-radius:40px;border:none;font-size:clamp(14px,1.45vw,22px)}
+@media(max-width:680px){
+  #tiWalkaroundApp{--app-top:max(14px,env(safe-area-inset-top))}
+  #tiWalkaroundApp .ti-flight-hud{gap:6px;right:calc(var(--app-pad) + 50px)}
+  #tiWalkaroundApp .ti-hud-map small{display:none}
+  #tiWalkaroundApp .ti-hud-map{font-size:13px;line-height:1.15;gap:5px;padding:0 9px}
+  #tiWalkaroundApp .ti-scene-title{bottom:max(18px,env(safe-area-inset-bottom));max-height:46%}
+  #tiWalkaroundApp .ti-scene-title h3{max-width:100%}
+  #tiWalkaroundApp .ti-scene-title p{line-height:1.39}
+  #tiWalkaroundApp .ti-scene-title>div{font-size:10px;letter-spacing:.08em}
+  #tiWalkaroundApp .ti-scene-title small{font-size:11px}
+  .ti-walkaround-camera .ti-walkaround-pin small{padding:5px 10px;font-size:12px}
+  #tiWalkaroundApp .ti-walkaround-detail .ti-compare-open{width:100%;box-sizing:border-box;text-align:center}
+}
+@media(max-width:370px){
+  #tiWalkaroundApp .ti-hud-map span{display:none}
+  #tiWalkaroundApp .ti-scene-title h3{font-size:26px}
+  #tiWalkaroundApp .ti-scene-title p{font-size:13px}
+  #tiWalkaroundApp .ti-scene-title small{font-size:10px}
+}
+@media(max-height:520px){
+  #tiWalkaroundApp{--app-top:8px}
+  #tiWalkaroundApp .ti-scene-title{bottom:9px}
+  #tiWalkaroundApp .ti-scene-title h3{font-size:23px;margin:4px 0}
+  #tiWalkaroundApp .ti-scene-title :is(p,small){display:none}
+  #tiWalkaroundApp .ti-walkaround-detail{padding-block:8px}
+}
