@@ -5,7 +5,6 @@ import { createHash } from "crypto";
 const obj=v=>v&&typeof v==="object"&&!Array.isArray(v)?v:{};
 const common=["name","code","details.website"];
 const byType={
-  COUNTRY:["details.countryCode","details.currency","details.timezone"],
   STATE:["parentEntityId","details.subdivisionCode"],REGION:["parentEntityId"],
   CITY:["parentEntityId","details.latitude","details.longitude","details.timezone"],
   DESTINATION:["parentEntityId","details.latitude","details.longitude","details.timezone"],
@@ -26,6 +25,7 @@ const byType={
   VEHICLE_MODEL:["details.vehicleType","details.seats","details.luggageCapacity"]
 };
 export function inventoryVerificationFields(type){
+  if(type==="COUNTRY")return [];
   return [...new Set([...common,...(byType[type]||[])])];
 }
 function fieldValue(record,path){
@@ -55,9 +55,12 @@ export function fieldVerificationState(record,entries,today=new Date().toISOStri
 }
 export function applyFieldVerification(record,previous,request){
   const publication={...obj(record.publication)};
+  if(record.entityType==="COUNTRY"&&request!=null)throw new Error("Choose a category that supports verification. Countries use ISO and hierarchy checks.");
   const allowed=inventoryVerificationFields(record.entityType);
   // Strip every client-supplied entry; restore only server-side prior evidence.
-  const entries=Object.fromEntries(Object.entries(obj(previous?.publication?.fieldVerification)).filter(([key])=>allowed.includes(key)));
+  // Country data is validated structurally. Keep historical evidence immutable.
+  const stored=obj(previous?.publication?.fieldVerification);
+  const entries=record.entityType==="COUNTRY"?{...stored}:Object.fromEntries(Object.entries(stored).filter(([key])=>allowed.includes(key)));
   const paths=request?.fields;
   if(paths!==undefined){
     if(!Array.isArray(paths)||paths.length>allowed.length||paths.some(path=>!allowed.includes(path))||new Set(paths).size!==paths.length)throw new Error("Choose valid distinct verification fields.");
