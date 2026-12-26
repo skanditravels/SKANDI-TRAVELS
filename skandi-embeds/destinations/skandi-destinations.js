@@ -1122,11 +1122,12 @@ function fitAtlasBounds(bounds,padding,maxZoom,duration){
   const map=state.map;
   // Globe projection can zoom past the padded rectangle, notably at high latitudes.
   // Limit the fit using the available chart area in normalized Mercator units.
-  if(Array.isArray(bounds)&&el.networkHero.clientWidth&&el.networkHero.clientHeight){
+  const viewport=map.getContainer?.();
+  if(Array.isArray(bounds)&&viewport?.clientWidth&&viewport.clientHeight){
     const [[west,south],[east,north]]=bounds;
-    const y=lat=>Math.asinh(Math.tan(toRad(lat)))/(2*Math.PI);
-    const w=Math.max(1,el.networkHero.clientWidth-padding.left-padding.right);
-    const h=Math.max(1,el.networkHero.clientHeight-padding.top-padding.bottom);
+    const y=lat=>Math.asinh(Math.tan(lat*Math.PI/180))/(2*Math.PI);
+    const w=Math.max(1,viewport.clientWidth-padding.left-padding.right);
+    const h=Math.max(1,viewport.clientHeight-padding.top-padding.bottom);
     const scale=Math.min(w/Math.max(1e-8,(east-west)/360),h/Math.max(1e-8,y(north)-y(south)));
     maxZoom=Math.min(maxZoom,Math.max(1.25,Math.log2(.84*scale/512)));
   }

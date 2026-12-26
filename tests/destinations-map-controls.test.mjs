@@ -178,3 +178,20 @@ test('scoped hotels, missing positions, back navigation and saved map handoff st
   assert.equal(map.sources['sk-focus'].data.features[0].properties.id, 'one');
   assert.deepEqual([...map.camera.at(-1).center], [18.04, 59.32]);
 });
+
+test('northern bounds use the map container and keep the zoom within the unobstructed height', async t => {
+  const { w, map } = await mapPage(t);
+  const padding = { top: 200, bottom: 300, left: 16, right: 16 };
+  const bounds = [[12, 55], [24, 69]];
+  map.getContainer = () => ({ clientWidth: 390, clientHeight: 740 });
+  w.fitAtlasBounds(bounds, padding, 8, 0);
+  const fit = map.camera.at(-1);
+  assert.equal(fit.padding, 0);
+  assert.equal(map.padding, padding);
+  const y = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) / (2 * Math.PI);
+  const height = 512 * 2 ** fit.maxZoom * (y(69) - y(55));
+  assert.ok(height > 180 && height <= 240);
+  map.getContainer = () => ({ clientWidth: 0, clientHeight: 0 });
+  w.fitAtlasBounds(bounds, padding, 8, 0);
+  assert.equal(map.camera.at(-1).maxZoom, 8);
+});
