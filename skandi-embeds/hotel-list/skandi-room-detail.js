@@ -79,7 +79,7 @@
     const meta = card.querySelector(".hs-room-meta");
     const image = card.querySelector(".hs-room-media img");
     const photos = [...(card.querySelector(".hs-room-gallery-data")?.content.querySelectorAll("img") || [])];
-    const imageFallback = card.querySelector(".hs-room-media.is-empty");
+
     const description = [...card.querySelectorAll(".hs-room-copy > p:not(.hs-room-code):not(.hs-room-meta)")];
     const features = card.querySelector(".hs-room-copy ul");
 
@@ -91,8 +91,6 @@
       thumbnail.alt = "";
       thumbnail.className = "hs-room-thumbnail";
       summary.append(thumbnail);
-    } else {
-      summary.append(make("span", "hs-room-thumbnail hs-room-thumbnail-empty", "Room photo unavailable"));
     }
     const summaryCopy = make("span", "hs-room-summary-copy");
     summaryCopy.append(make("strong", "", name));
@@ -107,8 +105,6 @@
       const heroImage = image.cloneNode(true);
       heroImage.className = "hs-room-page-image";
       hero.append(heroImage);
-    } else if (imageFallback) {
-      hero.append(make("div", "hs-room-page-image hs-room-page-image-empty", "Room photo unavailable"));
     }
     const heroCopy = make("div", "hs-room-page-copy");
     heroCopy.append(
@@ -148,13 +144,19 @@
       page.append(module("At a glance", facts));
     }
 
-    const bookingNote = make("p", "hs-room-booking-note", "Check dates and availability using the hotel booking form above. Room availability is confirmed by the booking search.");
-    page.append(bookingNote);
+    const booking = document.getElementById("hotelBooking");
+    if (booking && !booking.hidden) {
+      const bookingNote = make("p", "hs-room-booking-note", "Search this hotel for live room options and rates.");
+      const check = make("button", "sj-button", "Check dates");
+      check.type = "button";
+      check.onclick = () => document.getElementById("hotelAvailabilityLink")?.click();
+      page.append(bookingNote, check);
+    }
 
     room.append(summary, page);
     card.replaceWith(room);
     room.addEventListener("toggle", () => {
-      if (room.open) room.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      if (room.open) room.scrollIntoView?.({ behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
     });
   }
 

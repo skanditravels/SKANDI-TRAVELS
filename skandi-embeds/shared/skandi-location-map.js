@@ -7,6 +7,16 @@
   const internal=p=>typeof p==="string"&&/^\/(?!\/|_functions|_api)/.test(p)&&!/[\\\x00-\x1f]/.test(p);
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n};
   function dispose(host){const old=mounts.get(host);if(!old)return;old.observer?.disconnect();old.resize?.disconnect();clearTimeout(old.timer);try{old.map?.remove()}catch(_){}mounts.delete(host);}
+  function highlight(host,path,focus=false){
+    const job=mounts.get(host);
+    if(!job)return;
+    if(!job.markers.size){job.pending={path,focus};return;}
+    for(const [marker,place] of job.markers){
+      const active=Boolean(path && path===place.path);
+      marker.classList.toggle("is-highlighted",active);
+      if(active&&focus)job.map?.easeTo({center:[place.longitude,place.latitude],duration:0});
+    }
+  }
   function mount(host,data,options={}){
     if(!host)return;dispose(host);host.replaceChildren();
     const copy=labels[String(options.language||"EN").toUpperCase()]||labels.EN;
@@ -21,8 +31,8 @@
     const list=el("div","sj-location-list");host.append(list);
     const typeLabel=type=>({HOTEL:copy[4],AREA:copy[5],CITY:copy[6],DESTINATION:copy[6],AIRPORT:copy[7],GUIDED_TOUR:copy[8],ACTIVITY:copy[8],TRANSFER:copy[9]})[type]||"";
     const markerColor=type=>({HOTEL:"#9c8057",AIRPORT:"#435a70",GUIDED_TOUR:"#238b93",ACTIVITY:"#238b93",TRANSFER:"#238b93"})[type]||"#1d2244";
-    const job={map:null,observer:null,resize:null,timer:null,started:false};mounts.set(host,job);
-    function fail(){if(mounts.get(host)!==job)return;clearTimeout(job.timer);job.resize?.disconnect();try{job.map?.remove()}catch(_){}job.map=null;canvas.hidden=true;status.textContent=copy[3]}
+    const job={markers:new Map(),map:null,observer:null,resize:null,timer:null,started:false};mounts.set(host,job);
+    function fail(){if(mounts.get(host)!==job)return;clearTimeout(job.timer);job.resize?.disconnect();try{job.map?.remove()}catch(_){}job.map=null;canvas.hidden=true;list.hidden=false;status.textContent=copy[3]}
     rows.forEach(p=>{
       const item=el("div","sj-location-item");
       const name=el("strong","",p.name),kind=el("small","",typeLabel(p.type));item.append(name,kind);
@@ -43,8 +53,15 @@
         job.timer=setTimeout(fail,12000);
         map.on("load",()=>{
           if(mounts.get(host)!==job||job.map!==map)return;clearTimeout(job.timer);
+          if(options.compact)list.hidden=true;
           rows.forEach(p=>{
             const marker=el("button","sj-location-marker");marker.type="button";marker.style.backgroundColor=p.id===data.primaryId?"#1d2244":markerColor(p.type);marker.setAttribute("aria-label",p.name);marker.title=p.name;
+            job.markers.set(marker,p);
+            if(options.highlight && p.path){
+              marker.addEventListener("pointerenter",()=>options.highlight(p.path));
+              marker.addEventListener("focus",()=>options.highlight(p.path));
+              marker.addEventListener("click",()=>options.highlight(p.path,true));
+            }
             if(p.id===data.primaryId)marker.classList.add("primary");
             const popup=el("div","sj-location-popup"),heading=el("strong","",p.name);popup.append(heading);
             if(typeLabel(p.type))popup.append(el("div","",typeLabel(p.type)));
@@ -52,6 +69,7 @@
             new maplibregl.Marker({element:marker}).setLngLat([p.longitude,p.latitude]).setPopup(new maplibregl.Popup({offset:12}).setDOMContent(popup)).addTo(map);
           });
           if(!options.hotel&&rows.length>1){const bounds=new maplibregl.LngLatBounds();rows.forEach(p=>bounds.extend([p.longitude,p.latitude]));if(center)bounds.extend([center.longitude,center.latitude]);map.fitBounds(bounds,{padding:42,maxZoom:13,duration:0});}
+          if(job.pending)highlight(host,job.pending.path,job.pending.focus);
           map.resize();
         });
         map.getCanvas().addEventListener("webglcontextlost",fail,{once:true});
@@ -62,5 +80,5 @@
     else if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});
     else start();
   }
-  window.SKANDI_LOCATION_MAP={mount,dispose};
+  window.SKANDI_LOCATION_MAP={mount,dispose,highlight,point};
 })();

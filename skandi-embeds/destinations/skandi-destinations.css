@@ -228,3 +228,37 @@ html, body { margin: 0; height: 100%; }
 .map-interface{display:flex;flex-direction:column;max-height:calc(100% - 2 * var(--map-inset));}
 .map-interface>.map-control-dock{min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;}
 @media(max-width:820px){.map-interface{max-height:calc(43% - var(--map-inset));}.map-interface>.map-control-dock{max-height:none;}.map-interface .mode-rail{flex-wrap:nowrap;overflow-x:auto;}.map-interface .mode-btn{flex:0 0 auto;white-space:nowrap;}}
+
+.network-app .map-layers summary {font-size:13px;font-weight:700;min-height:38px;padding-block:9px;cursor:pointer}
+.network-app .map-control-dock {border-radius:16px;border:1px solid #dce5ee;box-shadow:0 10px 32px #09255422;gap:6px}
+.network-app #networkTitle {font:600 26px/1.2 Georgia,serif;letter-spacing:-.02em}
+.network-app .journey-switch {width:100%}
+.network-app .journey-switch button {flex:1}
+.network-app #atlasDiscover {position:absolute;inset:0;z-index:30;overflow:auto;overscroll-behavior:contain;background:#f7f9fa;color:#1d2244;padding:clamp(16px,4vw,52px)}
+.network-app #atlasDiscover[hidden] {display:none}
+.network-app .discover-intro,.network-app #discoverResults {max-width:1200px;margin:auto}
+.network-app .discover-intro h2 {font:600 clamp(35px,5vw,68px)/1.1 Georgia,serif;margin:18px 0}
+.network-app .discover-filters {display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 28px}
+.network-app .discover-filters :is(input,select) {flex:1;min-width:min(100%,150px);border-radius:8px;border:1px solid #cad8df;padding:12px;font:inherit;font-size:16px;color:inherit;background:white}
+.network-app .discover-filters input {flex:2 1 300px}
+.network-app #discoverResults {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:30px}
+.network-app #discoverResults img {width:100%;object-fit:cover;aspect-ratio:1.6;border-radius:10px}
+.network-app #discoverResults article {min-width:0;overflow-wrap:anywhere}
+.network-app #discoverResults p {line-height:1.6;font-size:15px;margin:0 0 10px}
+.network-app #atlasDiscover button {border:0;background:none;font:inherit;font-weight:700;color:#176e77;min-height:44px;padding:0 14px 0 0;text-align:left}
+.network-app #discoverResults button[aria-pressed=true] {text-decoration:underline;text-underline-offset:4px}
+.network-app #discoverResults h3 {margin:8px 0;color:#1d2244}
+.network-app #discoverResults h3 button {font:600 30px/1.15 Georgia,serif;color:inherit}
+.network-app #atlasDiscover button:hover {text-decoration:underline}
+.network-app #atlasDiscover :focus-visible {outline:3px solid #176e77;outline-offset:2px}
+@media(max-width:820px){
+ .network-app #networkTitle {font-size:19px}
+ .network-app .map-control-dock {gap:3px}
+ .network-app .journey-switch button {min-height:36px}
+ .network-app #atlasDiscover {padding-bottom:80px}
+}
+
+.network-app #atlasBreadcrumbs:has(> :only-child) {display:none}
+.network-app #discoveryDock:has(#discoveryBack[hidden]) #discoveryPrompt {display:none}
+.network-app .map-credit {bottom:1px}
+.network-app .map-utilities {bottom:24px}

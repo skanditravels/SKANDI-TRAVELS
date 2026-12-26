@@ -116,7 +116,7 @@ const guideModules={
 function renderGuideModules(data,used){
  const labels=guideModules[settings.language]||guideModules.EN;
  const discoveryHeading={EN:n=>"Explore destinations in "+n,SV:n=>"Upptäck resmål i "+n,NO:n=>"Utforsk reisemål i "+n,DA:n=>"Udforsk rejsemål i "+n,FI:n=>"Tutustu kohteisiin: "+n};
- $("regionsTitle").textContent=["state","region","city","destination","area"].includes(data.level)&&discoveryHeading[settings.language]?discoveryHeading[settings.language](data.name):labels[data.level]||t("country.section.stay");
+ $("regionsTitle").textContent=["state","region"].includes(data.level)&&discoveryHeading[settings.language]?discoveryHeading[settings.language](data.name):labels[data.level]||t("country.section.stay");
  $("countrySelectedTitle").textContent=labels.hotels;$("countryExperienceTitle").textContent=labels.experiences;
  $("countryAllHotels").textContent=t("country.hotels");$("countryAllHotels").dataset.nav=data.paths?.hotels||"";
  $("countryAllExperiences").textContent=labels.all;$("countryAllExperiences").dataset.nav=routes.tours||"/tours-activities";
@@ -129,7 +129,63 @@ function renderGuideModules(data,used){
  $("countryExperienceGrid").innerHTML=(data.experiences||[]).filter(x=>x.name).map(x=>card(x,false)).join("");
  $("countryExperiences").hidden=!$("countryExperienceGrid").children.length;
 }
+const journey=window.SKANDI_JOURNEY;
+const placeLabel=name=>journey?.label(name,settings.language)||name;
+function placeTools(data) {
+  const here=data.breadcrumbs?.at(-1)?.path;
+  journey?.remember("recent",data.id);
+  journey?.pin($("placeSave"),data,settings.language);
+  journey?.ask($("placeAsk"),settings.language,data.name);
+  $("placeShare").hidden=!here||!journey;
+  $("placeShare").textContent=placeLabel("Share");
+  $("placeShareStatus").textContent="";
+  $("placeShare").onclick=()=>journey?.share(here,data.name,$("placeShareStatus"),settings.language);
+  const targets={regions:"Places",countrySelectedHotels:"Hotels",countryExperiences:"Experiences"};
+  for(const b of $$("[data-jump]")){
+    const id=b.dataset.jump;
+    b.hidden=$(id).hidden;
+    b.textContent=placeLabel(targets[id]);
+    b.onclick=()=>{
+      showView("overview");
+      $(id).scrollIntoView({block:"start"});
+      const heading=$(id).querySelector("h2");
+      heading.tabIndex=-1;heading.focus({preventScroll:true});
+    };
+  }
+}
+function mountPlaces(data){
+  const host=$("countryLocalMap");
+  const cards=Array.from(document.querySelectorAll(".country-page .sj-card [data-nav]"));
+  const highlight=(path,reveal)=>{
+    for(const control of cards){
+      const card=control.closest(".sj-card");
+      if(!card)continue;
+      const match=Boolean(path&&card.querySelector("[data-nav]")?.dataset.nav===path);
+      card.classList.toggle("is-located",match);
+      if(match&&reveal)card.scrollIntoView({block:"nearest"});
+    }
+  };
+  const map=data.localMap;
+  window.SKANDI_LOCATION_MAP?.mount(host,map?.places?.length||map?.center?map:null,{language:settings.language,navigate:nav,highlight});
+  for(const control of cards){
+    const path=control.dataset.nav;
+    if(!map?.places?.some(row=>row.path===path))continue;
+    const card=control.closest(".sj-card");
+    card.onpointerenter=()=>window.SKANDI_LOCATION_MAP?.highlight?.(host,path);
+    card.addEventListener("focusin",card.onpointerenter);
+    card.onpointerleave=()=>window.SKANDI_LOCATION_MAP?.highlight?.(host,"");
+    const locate=document.createElement("button");
+    locate.className="place-locate";locate.type="button";locate.textContent=placeLabel("Show on map");
+    locate.onclick=()=>{
+      host.scrollIntoView({block:"nearest"});
+      window.SKANDI_LOCATION_MAP?.highlight?.(host,path,true);
+      highlight(path);
+    };
+    control.after(locate);
+  }
+}
 function renderPage(data) {
+  const changed=page?.id!==data.id;
   page=data;
   $("countryMain").hidden=false;
   document.title=`${data.name} · SKANDI Travels`;
@@ -137,8 +193,9 @@ function renderPage(data) {
   const parent=data.breadcrumbs?.at(-2)?.name||"";
   $("heroKicker").textContent=parent;
   $("heroKicker").hidden=!parent;
-  $("heroTitle").textContent=data.hero?.title||data.name;
-  const summary=shortCopy(data.hero?.summary);
+  $("heroTitle").textContent=data.name;
+  if(changed)journey?.position(0,$("heroTitle"));
+  const summary=shortCopy(data.hero?.summary,200);
   $("heroSummary").textContent=summary;
   $("heroSummary").hidden=!summary;
   const hero=imageUrl(data.hero?.images?.[0]);
@@ -157,7 +214,10 @@ function renderPage(data) {
     `<article class="story-card"><h3>${esc(item.title)}</h3><p>${esc(item.body)}</p></article>`
   ).join("");
   $("countryAbout").hidden=!["facts","introCopy","signatureCopy","storyGrid"].some(id=>$(id).children.length);
-  $("regions").hidden=!data.regions?.length;
+  const direct=data.directPlaces||[];
+  $("cityShortcuts").replaceChildren(...direct.map(place=>breadcrumbLink(place.path,place.name)));
+  $("cityShortcuts").hidden=!direct.length;
+  $("regions").hidden=!data.regions?.length&&!direct.length;
   $("regionGrid").innerHTML=(data.regions||[]).map(place=>{
     const candidate=imageUrl(place.image),image=candidate&&!usedImages.has(candidate)?candidate:"",copy=shortCopy(place.description,180);if(image)usedImages.add(image);
     const description=/^(?:Explore|Discover) .+ with SKANDI Travels[.!]?$/i.test(copy)?"":copy;
@@ -168,14 +228,15 @@ function renderPage(data) {
     </div></article>`;
   }).join("");
   renderGuideModules(data,usedImages);
-  window.SKANDI_LOCATION_MAP?.mount($("countryLocalMap"),data.localMap,{language:settings.language,navigate:nav});
+  mountPlaces(data);
+  placeTools(data);
   renderArrivalGuides(data.arrivalAirports);
   $("dealsTitle").textContent=token(t("country.demo.hero"),{country:data.name});
   $("weatherCopy").textContent=data.weather||"";
   renderClimate(data.climate||[]);
   $("weather").hidden=!data.weather&&!$("climate").children.length;
   $("infoGrid").innerHTML=(data.info||[]).map(item=>
-    `<article class="sj-card info-card"><h3>${esc(item.title)}</h3>${item.summary?`<p>${esc(item.summary)}</p>`:""}${item.path?`<button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.read"))}</button>`:""}</article>`
+    `<details class="sj-card info-card"><summary>${esc(item.title)}</summary>${item.summary?`<p>${esc(item.summary)}</p>`:""}${item.path?`<button class="sj-button" data-nav="${esc(item.path)}" type="button">${esc(t("country.read"))}</button>`:""}</details>`
   ).join("");
   $("inspireGrid").innerHTML=(data.inspiration||[]).map(item=>{
     const candidate=imageUrl(item.image),image=candidate&&!usedImages.has(candidate)?candidate:"";if(image)usedImages.add(image);
@@ -197,15 +258,27 @@ function renderPage(data) {
   $("countryViews").querySelector('[data-view="info"]').hidden=[...$("countryInfo").children].every(section=>section.hidden);
   $("countryViews").hidden=[...$("countryViews").children].filter(button=>!button.hidden).length<2;
   const active=$("countryViews").querySelector('[aria-pressed="true"]');
-  showView(active?.dataset.view||"overview");
+  showView(changed?"overview":active?.dataset.view||"overview");
   renderOffers([]);
 }
 function renderClimate(items) {
   const locale={EN:"en-US",SV:"sv-SE",NO:"nb-NO",DA:"da-DK",ES:"es-ES",FI:"fi-FI",DE:"de-DE","FR-FR":"fr-FR","FR-CA":"fr-CA",TH:"th-TH"}[settings.language]||"en-US";
   const fmt=new Intl.DateTimeFormat(locale,{month:"short"}), known=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));
-  const rows=(Array.isArray(items)?items:[]).filter(item=>Number(item.month)>=1&&Number(item.month)<=12);
-  $("climate").innerHTML=rows.map(item=>`<div class="month"><strong>${esc(fmt.format(new Date(2026,Number(item.month)-1,1)))}</strong>
-    <span>${known(item.temperature)?esc(item.temperature)+" °C":"—"}</span><span>${known(item.rain)?esc(item.rain)+" mm":"—"}</span></div>`).join("");
+  const rows=(Array.isArray(items)?items:[]).filter(item=>Number(item.month)>=1&&Number(item.month)<=12&&
+    [item.temperature,item.rain,item.low,item.sun,item.water].some(known)).sort((a,b)=>a.month-b.month);
+  $("climate").innerHTML=rows.map(item=>`<button type="button" class="month" aria-pressed="false"><strong>${esc(fmt.format(new Date(2026,Number(item.month)-1,1)))}</strong>
+    <span>${known(item.temperature)?esc(item.temperature)+" °C":"—"}</span><span>${known(item.rain)?esc(item.rain)+" mm":"—"}</span></button>`).join("");
+  const buttons=[...$("climate").children];
+  $("climateDetails").textContent="";
+  const names=({SV:["Dag","Natt","Regn","Vatten","Dagsljus"],NO:["Dag","Natt","Regn","Vann","Dagslys"],DA:["Dag","Nat","Regn","Vand","Dagslys"],FI:["Päivä","Yö","Sade","Vesi","Päivänvalo"]})[settings.language]||["Day","Night","Rain","Water","Daylight"];
+  buttons.forEach((button,i)=>button.onclick=()=>{
+    buttons.forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    const row=rows[i];
+    const values=[row.temperature,row.low!==row.temperature?row.low:null,row.rain,row.water,row.sun];
+    $("climateDetails").textContent=[new Intl.DateTimeFormat(locale,{month:"long"}).format(new Date(2000,row.month-1,1)),
+      ...values.map((value,j)=>known(value)?names[j]+" "+value+[" °C"," °C"," mm"," °C"," h"][j]:"").filter(Boolean)].join(" · ");
+  });
+  (buttons[rows.findIndex(row=>row.month===new Date().getMonth()+1)]||buttons[0])?.click();
 }
 function galleryImages() {
   return [...new Set((page?.hero?.images||[]).map(imageUrl).filter(Boolean))];

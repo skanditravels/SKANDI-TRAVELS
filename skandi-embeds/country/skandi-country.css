@@ -42,3 +42,36 @@
 .gallery-thumbs button { padding: 2px; border: 1px solid transparent; background: transparent; border-radius: 5px; cursor: pointer; }
 .gallery-thumbs button.active { border-color: #0c7175; }
 .gallery-thumbs img { display: block; width: 68px; height: 48px; object-fit: cover; border-radius: 3px; }
+
+/* One photograph and one primary destination action. */
+.country-page .sj-hero {position:relative;isolation:isolate;border-radius:12px;background:#edf3f5}
+.country-page .sj-hero:has(#countryVisual:not([hidden])) {display:flex;align-items:flex-end;min-height:clamp(330px,48vh,540px);background:#192843}
+.country-page #countryVisual {position:absolute;inset:0;z-index:-1}
+.country-page #countryVisual:after {content:"";position:absolute;inset:0;background:linear-gradient(85deg,#07142bee,rgba(11,31,54,.68) 38%,transparent 85%)}
+.country-page .sj-hero:has(#countryVisual:not([hidden])) :is(h1,p) {color:white}
+.country-page .sj-hero-copy {align-self:flex-end;max-width:700px}
+.country-page .sj-hero-copy h1 {font-size:clamp(44px,6vw,82px)}
+.country-page .sj-hero-copy p {max-width:48ch}
+.country-page .sj-hero:has(#countryVisual:not([hidden])) .sj-button {border-color:#ffffff90;background:#07143260;color:white}
+.country-page .sj-hero:has(#countryVisual:not([hidden])) .sj-button.primary {background:#fff;color:#1d2244}
+.country-page .country-content {padding-top:var(--stay-gap);gap:var(--stay-gap)}
+.country-page .region-content,.country-page .inspire-body {padding:14px 0}
+.country-page .region-content h3,.country-page .inspire-body h3 {font:600 25px/1.2 var(--stay-serif)}
+.country-page :is(.region-card,.country-product-card) .sj-button {background:none;color:var(--sj-navy);padding:6px 0;border:none;text-decoration:underline;text-underline-offset:4px}
+.country-page :is(.region-card,.country-product-card) .sj-actions {margin-top:5px;gap:18px}
+.country-page .city-shortcuts {display:flex;gap:16px;overflow:auto;margin-bottom:20px}
+.city-shortcuts a {color:var(--sj-accent);flex:none;font-weight:700;padding:10px 0;text-underline-offset:5px}
+.country-page #climate {grid-template-columns:repeat(auto-fit,minmax(75px,1fr))}
+.country-page .month {padding:13px 4px;border:1px solid var(--sj-line);background:white;color:var(--sj-navy);border-radius:9px;font-size:14px}
+.country-page .month[aria-pressed=true] {background:var(--sj-navy);color:white}
+.country-page #climateDetails {font-size:16px;font-weight:600;margin-bottom:14px}
+.country-page #infoGrid {display:block}
+.country-page .info-card {border-top:1px solid var(--sj-line);padding:14px 0}
+.country-page .info-card summary {font-weight:700}
+@media(max-width:660px){
+ .country-page #countryVisual:after {background:linear-gradient(0deg,#06132bf2 10%,#0e1d369c 65%,transparent)}
+ .country-page .sj-hero-copy {padding:60px 20px 22px}
+ .country-page .sj-hero-copy p {font-size:14px}
+ .country-page .country-picker {width:100%;justify-content:space-between}
+ .country-page #climate {grid-template-columns:repeat(3,minmax(0,1fr))}
+}

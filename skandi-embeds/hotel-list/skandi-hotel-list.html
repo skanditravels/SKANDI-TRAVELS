@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
   <script defer src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
   <link rel="stylesheet" href="../shared/skandi-travel-discovery.css">
+  <link rel="stylesheet" href="../shared/skandi-journey.css">
   <link rel="stylesheet" href="skandi-hotel-list.css">
 </head>
 <body>
@@ -35,11 +36,15 @@
         </div>
         <div class="sj-visual" id="hotelVisual" hidden><img id="hotelHeroImage" alt=""><div class="hs-hero-gallery" id="hotelHeroGallery" hidden></div></div>
       </header>
+      <div id="stayTools" class="journey-tools" hidden>
+        <button type="button" id="staySave" hidden></button>
+        <button type="button" id="stayAsk" hidden></button>
+      </div>
       <div class="sj-status" role="status" id="hotelStatus">Loading hotels…</div>
       <button class="sj-button" id="hotelRetry" type="button" hidden>Try again</button>
       <section id="hotelContent" hidden>
         <details class="hs-booking" id="hotelBooking">
-          <summary>Check dates and availability</summary>
+          <summary><span id="stayDates">Check dates and availability</span></summary>
           <form id="hotelBookingForm">
             <div class="hs-fields">
               <label id="hotelPropertyField">Hotel<select id="hotelProperty"></select></label>
@@ -57,7 +62,16 @@
         </details>
         <div id="hotelDirectory">
           <nav class="hs-scope-links" id="hotelScopeLinks" aria-label="Browse hotel destinations" hidden></nav>
-          <div class="hs-results-heading"><h2 class="sj-heading">Explore accommodation</h2><span id="hotelSearchSummary"></span></div>
+          <span id="hotelSearchSummary" hidden></span>
+          <div class="hs-results-heading">
+            <p id="hotelCount" role="status"></p>
+            <div id="stayViews" class="journey-switch" aria-label="Hotel results layout">
+              <button type="button" data-layout="list">List</button>
+              <button type="button" data-layout="grid">Grid</button>
+              <button type="button" data-layout="map" hidden>Map</button>
+            </div>
+          </div>
+          <details id="stayFilterDrawer"><summary>Filter &amp; sort</summary>
           <div class="hs-filters">
             <label>Find a hotel<input id="hotelFilter" type="search" placeholder="Hotel or location"></label>
             <label id="hotelLocationField" hidden>Location<select id="hotelLocationFilter"></select></label>
@@ -65,17 +79,27 @@
             <label>Sort by<select id="hotelSort"><option value="recommended">Recommended</option><option value="name">Hotel name</option><option value="rating">Guest rating</option></select></label>
           </div>
           <details class="hs-advanced" id="hotelAdvanced" hidden><summary>More filters</summary><div id="hotelFacets" class="hs-facet-grid"></div><button type="button" class="sj-button" id="hotelResetFilters">Reset filters</button></details>
+          </details>
           <section class="hs-compare" id="hotelComparison" aria-label="Compare hotels" hidden><div class="hs-results-heading"><h2 class="sj-heading">Compare hotels</h2><button type="button" id="hotelClearComparison" class="sj-button">Clear</button></div><div id="hotelCompareCards" class="hs-compare-grid"></div></section>
-          <p id="hotelCount" role="status"></p>
-          <div class="sj-grid" id="hotelCards"></div>
+          <button class="sj-button" type="button" id="stayReset" hidden>Clear filters</button>
+          <div id="stayResults">
+            <div class="sj-grid" id="hotelCards"></div>
+            <aside id="stayMap" hidden></aside>
+          </div>
         </div>
         <article id="hotelDetail" class="hs-detail" hidden>
           <nav id="hotelSections" class="sj-controls" aria-label="Hotel information"></nav>
           <div id="hotelPanels"></div>
         </article>
       </section>
+      <dialog id="stayPhotos" aria-labelledby="stayPhotoTitle">
+        <header><strong id="stayPhotoTitle"></strong><button type="button" id="stayClose" aria-label="Close gallery">×</button></header>
+        <figure><img id="stayLarge" alt=""><figcaption id="stayCaption"></figcaption></figure>
+        <footer><button type="button" id="stayPrev" aria-label="Previous photo">←</button><span id="stayIndex" role="status"></span><button type="button" id="stayNext" aria-label="Next photo">→</button></footer>
+      </dialog>
     </div>
   </main>
+  <script src="../shared/skandi-journey.js"></script>
   <script src="../shared/skandi-location-map.js"></script>
   <script src="skandi-hotel-list.js"></script>
   <script src="skandi-room-detail.js"></script>

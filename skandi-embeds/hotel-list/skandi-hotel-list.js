@@ -11,7 +11,15 @@
   const link=path=>new URL(path,"https://www.skanditravels.com").href;
   const source="SKANDI_AREA_HOTEL_SEARCH";
   const locationFilter=find("hotelLocationFilter"), bookableFilter=find("hotelBookableFilter");
-  const directoryState=new Map();
+  const directoryState=new Map(), journey=window.SKANDI_JOURNEY;
+  const label=name=>journey?.label(name,settings.language)||name;
+  let layout="list",activePhotos=[],photoIndex=0;
+  const imageSet=values=>[...new Set(values.filter(value=>safeImage(value)))];
+  function syncAsk(){
+    const names=hotels.filter(h=>comparison.has(h.id)).map(h=>h.name);
+    const context=names.length>1?names.join(" / "):selected?.name||currentPage?.name||currentPage?.destinationName;
+    journey?.ask(find("stayAsk"),settings.language,context);
+  }
   let hotels=[],selected=null,routes={},settings={},pending,timer,booted=false,directoryKey="";
   let restoreDirectory=false,scopeSearchAvailable=false,selectedFacets=new Map(),comparison=new Set(),currentPage=null;
   const facetKeys=[["propertyType","Property type"],["classification","Official classification"],["collectionTier","SKANDI Collection"],["boardOptions","Meal plans"],["facilities","Facilities"],["tags","Stay type"]];
@@ -52,11 +60,12 @@
   }
   function renderFacets(){
     const host=find("hotelFacets");
-    const groups=facetKeys.map(([key,label])=>({key,label,values:[...new Set(hotels.flatMap(h=>facetValues(h,key)))].sort((a,b)=>a.localeCompare(b))})).filter(group=>group.values.length);
+    const groups=hotels.length<2?[]:facetKeys.map(([key,label])=>({key,label,values:[...new Set(hotels.flatMap(h=>facetValues(h,key)))].filter(v=>hotels.some(h=>!facetValues(h,key).includes(v))||selectedFacets.get(key)?.has(v)).sort((a,b)=>a.localeCompare(b))})).filter(group=>group.values.length);
     find("hotelAdvanced").hidden=!groups.length;
-    host.innerHTML=groups.map(({key,label,values})=>`<fieldset><legend>${escape(label)}</legend>${values.map(value=>`<label class="hs-check"><input type="checkbox" data-facet="${escape(key)}" value="${escape(value)}"${selectedFacets.get(key)?.has(value)?" checked":""}> ${escape(value.replace(/_/g," "))}</label>`).join("")}</fieldset>`).join("");
+    host.innerHTML=groups.map(({key,label,values})=>`<fieldset><legend>${escape(label)}</legend>${values.map(value=>`<label class="hs-check"><input type="checkbox" data-facet="${escape(key)}" value="${escape(value)}"${selectedFacets.get(key)?.has(value)?" checked":""}> ${escape(value.replace(/_/g," "))} (${hotels.filter(h=>facetValues(h,key).includes(value)).length})</label>`).join("")}</fieldset>`).join("");
   }
   function renderComparison(){
+    syncAsk();
     const chosen=hotels.filter(h=>comparison.has(h.id));
     find("hotelComparison").hidden=!chosen.length;
     find("hotelCompareCards").innerHTML=chosen.map(h=>`<article><h3>${escape(h.name)}</h3><p>${escape(h.location||"")}</p><dl><dt>Official classification</dt><dd>${escape(h.classification||"Not published")}</dd><dt>Guest rating</dt><dd>${escape(h.guestRating||"Not published")}</dd><dt>Meal plans</dt><dd>${escape(facetValues(h,"boardOptions").join(", ")||"Not published")}</dd><dt>Facilities</dt><dd>${escape(facetValues(h,"facilities").join(", ")||"Not published")}</dd><dt>Availability</dt><dd>${h.bookable?"Check dates":"Hotel guide only"}</dd></dl>${anchor(h.path,"View hotel","sj-button")}</article>`).join("");
@@ -66,19 +75,25 @@
     return text.length>limit?text.slice(0,limit).replace(/\s+\S*$/,"")+"…":text;
   }
   function storeDirectory(){
-    if(!directoryKey||selected)return;
+    if(!directoryKey||selected||find("hotelContent").hidden)return;
     directoryState.set(directoryKey,{
-      filter:find("hotelFilter").value, sort:find("hotelSort").value,
+      count:hotels.length,layout,expanded:find("stayFilterDrawer").open,filter:find("hotelFilter").value, sort:find("hotelSort").value,
       location:locationFilter.value, bookable:bookableFilter.checked, facets:[...selectedFacets].map(([key,values])=>[key,[...values]]),comparison:[...comparison],
-      scroll:root.ownerDocument.getElementById("skandi-app-root")?.scrollTop||window.scrollY
+      scroll:journey?.scroller()?.scrollTop||window.scrollY
     });
   }
   function setDirectoryFilters(page){
     directoryKey=rows(page.breadcrumbs).at(-1)?.path||page.slug||"";
-    const saved=directoryState.get(directoryKey);
+    let saved=directoryState.get(directoryKey);
+    if(saved&&hotels.length<2&&saved.count!==hotels.length)saved=null;
+    layout=saved?.layout||"list";
+    find("stayFilterDrawer").hidden=hotels.length<2&&!saved?.filter;
+    find("stayFilterDrawer").open=Boolean(saved?.expanded);
+    find("hotelSort").querySelector('option[value="rating"]').hidden=!hotels.some(h=>h.guestRating);
+    find("hotelAdvanced").open=false;
     selectedFacets=new Map((saved?.facets||[]).map(([key,values])=>[key,new Set(values)]));
-    if(page.initialFilters?.collection&&hotels.some(h=>h.collectionTier===page.initialFilters.collection))selectedFacets.set("collectionTier",new Set([page.initialFilters.collection]));
-    if(page.initialFilters?.stayType){const value=page.initialFilters.stayType,key=hotels.some(h=>facetValues(h,"tags").includes(value))?"tags":"propertyType";if(hotels.some(h=>facetValues(h,key).includes(value)))selectedFacets.set(key,new Set([value]));}
+    if(!saved&&hotels.length>1&&page.initialFilters?.collection&&hotels.some(h=>h.collectionTier===page.initialFilters.collection))selectedFacets.set("collectionTier",new Set([page.initialFilters.collection]));
+    if(!saved&&hotels.length>1&&page.initialFilters?.stayType){const value=page.initialFilters.stayType,key=hotels.some(h=>facetValues(h,"tags").includes(value))?"tags":"propertyType";if(hotels.some(h=>facetValues(h,key).includes(value)))selectedFacets.set(key,new Set([value]));}
     comparison=new Set((saved?.comparison||[]).filter(id=>hotels.some(h=>h.id===id)));renderFacets();
     if(selectedFacets.size)find("hotelAdvanced").open=true;
     const locations=[...new Set(hotels.map(h=>h.location).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -90,15 +105,48 @@
     locationFilter.value=locations.includes(saved?.location)&&locations.length>1?saved.location:"";
     bookableFilter.checked=Boolean(saved?.bookable&&!find("hotelBookableField").hidden);
     filterHotels();
-    if(restoreDirectory&&saved?.scroll){
-      window.requestAnimationFrame(()=>{
-        const scroller=root.ownerDocument.getElementById("skandi-app-root");
-        if(scroller&&scroller.scrollHeight>scroller.clientHeight)scroller.scrollTop=saved.scroll;
-        else window.scrollTo({top:saved.scroll,behavior:"instant"});
-      });
-    }
+    if(restoreDirectory&&saved?.scroll)journey?.position(saved.scroll);
     restoreDirectory=false;
   }
+  function layoutResults(visible){
+    const map=find("stayMap"),mapApi=window.SKANDI_LOCATION_MAP;
+    const mapped=visible.filter(h=>mapApi?.point?.(h)).map(h=>({id:h.id,name:h.name,path:h.path,
+      type:"HOTEL",latitude:h.latitude,longitude:h.longitude}));
+    const controls=find("stayViews");
+    if(!mapped.length&&layout==="map")layout="list";
+    controls.hidden=hotels.length<2&&!mapped.length;
+    for(const button of controls.querySelectorAll("button")){
+      const key=button.dataset.layout;
+      button.hidden=key==="map"?!mapped.length:key==="grid"&&hotels.length<2;
+      button.setAttribute("aria-pressed",String(layout===key));
+      button.textContent=label(({list:"List",map:"Map",grid:"Grid"})[key]);
+    }
+    find("stayResults").dataset.layout=layout;
+    const cards=Array.from(find("hotelCards").children);
+    const highlight=(path,reveal)=>{
+      cards.forEach((card,i)=>{
+        const active=visible[i].path===path;
+        card.classList.toggle("is-located",active);
+        if(active&&reveal)card.scrollIntoView?.({block:"nearest"});
+      });
+    };
+    mapApi?.dispose(map);
+    map.hidden=layout!=="map";
+    if(map.hidden)return;
+    mapApi.mount(map,{center:mapped[0],places:mapped},{language:settings.language,compact:true,highlight,
+      navigate:path=>{storeDirectory();nav(criteriaPath(path))}});
+    cards.forEach((card,i)=>{
+      const path=visible[i].path;
+      const locate=()=>{highlight(path);mapApi.highlight(map,path)};
+      card.addEventListener("focusin",locate);
+      card.onpointerenter=locate;
+      card.onpointerleave=()=>mapApi.highlight(map,"");
+    });
+  }
+  find("stayViews").addEventListener("click",event=>{
+    if(event.target.dataset.layout){layout=event.target.dataset.layout;filterHotels();}
+  });
+  find("stayReset").onclick=()=>find("hotelResetFilters").click();
   function filterHotels(){
     const term=find("hotelFilter").value.trim().toLowerCase();
     const location=locationFilter.value;
@@ -110,16 +158,25 @@
     if(sort==="rating")visible.sort((a,b)=>(b.guestRating||0)-(a.guestRating||0)||a.name.localeCompare(b.name));
     find("hotelCount").textContent=visible.length?`${visible.length} ${visible.length===1?"hotel":"hotels"}`:
       hotels.length?"No hotels match your search.":"No hotels are listed for this place yet.";
-    const usedImages=new Set(currentPage?.heroImage?[safeImage(currentPage.heroImage)]:[]);
+    const active=[...selectedFacets.values()].reduce((count,group)=>count+group.size,0)+[term,location,bookableFilter.checked,sort!=="recommended"].filter(Boolean).length;
+    find("stayFilterDrawer").querySelector("summary").textContent="Filter & sort"+(active?` (${active})`:"");
+    const reset=find("stayReset");
+    reset.hidden=!hotels.length||Boolean(visible.length);
+    reset.textContent=label("Clear filters");
+    const usedImages=new Set();
     find("hotelCards").innerHTML=visible.map(h=>{
-      const candidate=safeImage(h.image),image=candidate&&!usedImages.has(candidate)?candidate:"",summary=shortCopy(h.summary,170);if(image)usedImages.add(image);
+      const stack=imageSet([h.image,...rows(h.photos),h.heroImage]).filter(v=>!usedImages.has(v)).slice(0,3);
+      const image=safeImage(stack[0]),summary=shortCopy(h.summary,180);
+      stack.forEach(v=>usedImages.add(v));
       const ratings=[h.classification?`${h.classification}-star hotel`:"",h.guestRating?`Guest rating ${h.guestRating}`:""].filter(Boolean).join(" · ");
-      return `<article class="sj-card hs-card">${image?`<div class="hs-card-thumbnail"><img class="sj-card-img" src="${image}" alt="" loading="lazy">${hotelBadge(h)}</div>`:""}
+      return `<article class="sj-card hs-card">${image?`<div class="hs-card-thumbnail">${stack.map((src,i)=>`<img class="sj-card-img" src="${safeImage(src)}" alt="" loading="${!i&&visible[0]===h?"eager":"lazy"}">`).join("")}${hotelBadge(h)}</div>`:""}
         <div class="hs-card-copy">${h.location?`<p class="hs-location">${escape(h.location)}</p>`:""}<h2>${escape(h.name)}</h2>
         ${ratings?`<p class="hs-grid-meta">${escape(ratings)}</p>`:""}${summary?`<p class="hs-summary">${escape(summary)}</p>`:""}
         <p class="hs-bookability">${h.bookable?"Check dates for an offer":"Hotel guide · Online booking unavailable"}</p>
-        <div class="hs-card-actions">${anchor(h.path,"View hotel","sj-button primary","View "+h.name)}${h.id?`<label class="hs-check hs-compare-check"><input type="checkbox" data-compare="${escape(h.id)}"${comparison.has(h.id)?" checked":""}${comparison.size>=3&&!comparison.has(h.id)?" disabled":""}> Compare</label>`:""}</div></div></article>`;
+        <div class="hs-card-actions">${anchor(h.path,"View hotel","sj-button primary","View "+h.name)}<button type="button" class="stay-pin" hidden></button>${h.id&&hotels.length>1?`<label class="hs-check hs-compare-check"><input type="checkbox" data-compare="${escape(h.id)}"${comparison.has(h.id)?" checked":""}${comparison.size>=3&&!comparison.has(h.id)?" disabled":""}> Compare</label>`:""}</div></div></article>`;
     }).join("");
+    find("hotelCards").querySelectorAll(".stay-pin").forEach((button,i)=>journey?.pin(button,visible[i],settings.language));
+    layoutResults(visible);
     renderComparison();
   }
   function section(title,body){return body?`<section class="sj-section"><h2 class="sj-heading">${escape(title)}</h2>${body}</section>`:"";}
@@ -174,7 +231,7 @@
     const current=find("hotelSections").querySelector('[aria-pressed="true"]')?.dataset.section;
     const place=page.locationTransfer||{},policies=page.policies||{};
     const metadata=rows(page.galleryMedia);
-    const gallery=rows(page.gallery).map(url=>({url:safeImage(url),meta:metadata.find(item=>item.url===url)||{}})).filter(item=>item.url);
+    const gallery=activePhotos.map(url=>({url:safeImage(url),meta:metadata.find(item=>item.url===url)||{}})).filter(item=>item.url);
     const roomInfo = rows(page.rooms).length
   ? `<div class="hs-room-grid">${rows(page.rooms).map(room => {
       const name = display(room.name) || "Room";
@@ -215,21 +272,40 @@
       ["Distance to city centre",place.centerDistance],["Distance to beach",place.beachDistance],["Phone",place.phone],["Email",place.email]]);
     const stayPolicies=facts([["Minimum check-in age",policies.minimumAge],["Pets allowed",policies.petsAllowed],["Smoking",policies.smoking]]);
     const oldLocation=find("hotelLocalMap");if(oldLocation)window.SKANDI_LOCATION_MAP?.dispose(oldLocation);
+    const categories=pattern=>gallery.filter(item=>pattern.test(item.meta.role||"")).slice(0,3)
+      .map(item=>`<button type="button" class="stay-detail-photo" data-photo="${gallery.indexOf(item)}"><img src="${item.url}" alt="${escape(item.meta.alt||page.name)}" loading="lazy"></button>`).join("");
+    const roomCompare=rows(page.rooms).length>1?`<details id="roomComparison"><summary>${escape(label("Compare rooms"))}</summary>
+      <div class="room-picks">${page.rooms.map((room,i)=>`<label class="hs-check"><input type="checkbox" data-room="${i}">${escape(room.name||room.code||"Room")}</label>`).join("")}</div>
+      <div id="roomDifferences" role="status">Choose two or three rooms.</div></details>`:"";
     const panels=[
       ["overview","Overview",section("About the hotel",
         facts([["Official rating",page.classification?`${page.classification} stars`:""],["Guest rating",page.guestRating],
           ["Check-in",policies.checkIn],["Check-out",policies.checkOut]])+
         (about&&about!==display(page.summary)?paragraph(about):"")+subSection("Highlights",bullets(page.highlights)))+
         section("Property details",moreFacts?`<details><summary>See more about the property</summary>${moreFacts}</details>`:"")],
-      ["rooms","Rooms",section("Rooms",paragraph(page.roomsIntro)+roomInfo)],
+      ["rooms","Rooms",section("Rooms",paragraph(page.roomsIntro)+roomCompare+roomInfo)],
       ["facilities","Facilities",section("Facilities",facilities)+amenityDetails],
-      ["dining","Dining",section("Food and drink",contentFacts(page.food))+section("Meal plans",bullets(page.boardOptions))],
-      ["pools","Pools & beach",section("Pools & beach",contentFacts(page.poolBeach))],
+      ["dining","Dining",section("Food and drink",categories(/DINING|RESTAURANT|FOOD/)+contentFacts(page.food))+section("Meal plans",bullets(page.boardOptions))],
+      ["pools","Pools & beach",section("Pools & beach",categories(/POOL|BEACH/)+contentFacts(page.poolBeach))],
       ["reviews","Reviews",page.guestRating?section("Published guest rating",facts([["Guest rating",page.guestRating],["Review count",page.reviewCount||""]])):""],
       ["location","Location",transferGuides(place)+section("Location",paragraph(place.text)+locationFacts)+(page.localMap?'<section id="hotelLocalMap" class="sj-section"></section>':"")],
       ["policies","Good to know",section("Policies and useful information",paragraph(page.important)+stayPolicies+subSection("Included",bullets(page.included))+subSection("Not included",bullets(page.notIncluded)))],
-      ["photos","Photos",section("Photos",gallery.length?`<div class="hs-gallery">${gallery.map(image=>`<figure><img src="${image.url}" alt="${escape(display(image.meta.alt)||page.name)}" loading="lazy">${image.meta.caption?`<figcaption>${escape(display(image.meta.caption))}</figcaption>`:""}</figure>`).join("")}</div>`:"")]
+      ["photos","Photos",section("Photos",gallery.length?`<div class="hs-gallery">${gallery.map((image,i)=>`<figure><button type="button" class="stay-detail-photo" data-photo="${i}"><img src="${image.url}" alt="${escape(display(image.meta.alt)||page.name)}" loading="lazy"></button>${image.meta.caption?`<figcaption>${escape(display(image.meta.caption))}</figcaption>`:""}</figure>`).join("")}</div>`:"")]
     ].filter(([, ,body])=>body);
+    const group=(key,title,keys)=>{
+      const content=panels.filter(item=>keys.includes(item[0])).map(item=>item[2]).join("");
+      if(!content)return;
+      const index=panels.findIndex(item=>keys.includes(item[0]));
+      for(let i=panels.length-1;i>=0;i--)if(keys.includes(panels[i][0]))panels.splice(i,1);
+      panels.splice(index,0,[key,title,content]);
+    };
+    group("facilities","Facilities",["facilities","dining","pools"]);
+    group("overview","Overview",["overview","policies"]);
+    const photos=panels.find(item=>item[0]==="photos");
+    if(photos && panels.length>1){
+      panels.splice(panels.indexOf(photos),1);
+      panels[0][2]+='<details class="stay-album"><summary>View hotel photos ('+gallery.length+')</summary>'+photos[2]+'</details>';
+    }
     find("hotelSections").hidden=panels.length<2;
     find("hotelSections").innerHTML=panels.map(([key,title])=>
       `<button type="button" data-section="${key}" aria-controls="hotel-section-${key}" aria-pressed="false">${escape(title)}</button>`
@@ -247,7 +323,9 @@
       const directory=(routes.hotelList||"/destinations/explore/hotel-list")+(query.size?"?"+query:"");
       const hotelsPath=page.hotelsPath||directory;
       parts.push(anchor(hotelsPath,"Hotels"));
-      find("hotelAlternative").innerHTML=anchor(hotelsPath,"Browse stays in this area","sj-button");
+      find("hotelAlternative").innerHTML=rows(page.alternatives).map(item=>
+        anchor(item.path,(item.searchOnly?"Search stays in ":"Other hotels in ")+item.name,"sj-button")).join("")||
+        anchor(rows(page.breadcrumbs).at(-1)?.path||routes.destinations||"/destinations","Explore the destination","sj-button");
     }
     parts.push(`<span aria-current="page">${escape(detail?page.name:"Hotels")}</span>`);
     find("hotelBreadcrumb").innerHTML=parts.filter(Boolean).join('<span aria-hidden="true">›</span>');
@@ -258,7 +336,7 @@
     find("hotelBooking").hidden=!bookable;
     find("hotelHeroActions").hidden=!selected;
     find("hotelAvailabilityLink").hidden=!selected||!bookable;
-    find("hotelPhotosLink").hidden=!selected||!find("hotelSections").querySelector('[data-section="photos"]');
+    find("hotelPhotosLink").hidden=!selected||!activePhotos.length;
     find("hotelShareLink").hidden=!selected||!selected.id;
     find("hotelUnavailable").hidden=!selected||bookable;
     find("hotelBook").disabled=!bookable||Boolean(pending);
@@ -268,10 +346,22 @@
     field("originIata").required=field("addFlights").checked;
   }
   function render(page,detail){
+    if(currentPage&&!selected)storeDirectory();
+    const changed=currentPage?.id!==page.id||Boolean(selected)!==detail||currentPage?.slug!==page.slug;
     selected=detail?page:null;
+    root.dataset.view=detail?"property":"directory";
+    if(changed){
+      journey?.position(0,find("hotelTitle"));
+      find("hotelBooking").open=false;
+      field("addFlights").checked=false;
+      find("hotelSections").replaceChildren();
+      if(find("stayPhotos").open)find("stayPhotos").close();
+      if(detail)window.SKANDI_LOCATION_MAP?.dispose(find("stayMap"));
+      else window.SKANDI_LOCATION_MAP?.dispose(find("hotelLocalMap"));
+    }
     currentPage=page;scopeSearchAvailable=!detail&&page.scopeSearchAvailable===true;
     hotels=detail?[]:rows(page.previewHotels);
-    const scope=page.areaName||page.destinationName||page.regionName||page.countryName||"";
+    const scope=page.areaName||page.destinationName||page.regionName||page.stateName||page.countryName||"";
     const title=detail?page.name:scope?`Hotels in ${scope}`:"Explore hotels";
     const location=detail?[page.destinationName||page.areaName||page.regionName,page.countryName].filter(Boolean).join(" · "):"";
     const intro=detail?shortCopy(page.summary):"";
@@ -281,36 +371,85 @@
     find("hotelIntro").hidden=!intro;
     find("hotelLocation").textContent=location;
     find("hotelLocation").hidden=!location;
-    const image=find("hotelHeroImage"),url=safeImage(page.heroImage||rows(page.gallery)[0]);
+    activePhotos=detail?imageSet([page.heroImage,...rows(page.gallery)]):[];
+    const image=find("hotelHeroImage"),url=safeImage(activePhotos[0]);
+    image.alt=rows(page.galleryMedia).find(v=>v.url===activePhotos[0])?.alt||title;
+    find("stayTools").hidden=!journey;
+    find("staySave").hidden=true;
+    if(detail){
+      journey?.pin(find("staySave"),page,settings.language);
+      journey?.remember("recent",page.id);
+      syncAsk();
+    }
     find("hotelVisual").hidden=!url;
-    if(url)image.src=page.heroImage||rows(page.gallery)[0];
+    if(url)image.src=activePhotos[0];
     else image.removeAttribute("src");
-    const extra=detail?[...new Set(rows(page.gallery).filter(v=>safeImage(v)))].filter(v=>v!==(page.heroImage||rows(page.gallery)[0])).slice(0,3):[];
+    const extra=activePhotos.slice(1,5);
+    find("hotelPhotosLink").textContent=activePhotos.length>1?`View all ${activePhotos.length} photos`:"View photo";
+    find("hotelVisual").dataset.extra=extra.length;
     find("hotelHeroGallery").hidden=!extra.length;find("hotelHeroGallery").innerHTML=extra.map((v,i)=>`<button type="button" data-hero-photo="${safeImage(v)}" aria-label="View hotel photo ${i+2}"><img src="${safeImage(v)}" alt="" loading="lazy"></button>`).join("");
     renderBreadcrumb(page,detail);
     root.setAttribute("aria-busy","false");
+    if(!detail)comparison.clear();
     find("hotelDirectory").hidden=detail;
     find("hotelDetail").hidden=!detail;
     find("hotelPropertyField").hidden=detail;
     find("hotelProperty").innerHTML=(scopeSearchAvailable?'<option value="">Any hotel in this location</option>':"")+hotels.filter(h=>h.bookable).map(h=>`<option value="${escape(h.id)}">${escape(h.name)}</option>`).join("");
     field("originIata").innerHTML='<option value="">Choose an airport</option>'+rows(page.airports).map(a=>`<option value="${escape(a.iata)}">${escape(a.city||a.name)} (${escape(a.iata)})</option>`).join("");
-    const scopeLinks=find("hotelScopeLinks");scopeLinks.innerHTML=rows(page.stayDestinations).filter(d=>d.path&&d.hotelCount).slice(0,18).map(d=>anchor(d.path,`${d.name} · ${d.hotelCount}`,"sj-button")).join("");scopeLinks.hidden=detail||!scopeLinks.children.length;
+    const scopeLinks=find("hotelScopeLinks");scopeLinks.innerHTML=rows(page.stayDestinations).filter(d=>d.path&&d.hotelCount&&d.hotelCount<hotels.length).slice(0,18).map(d=>anchor(d.path,`${d.name} · ${d.hotelCount}`,"sj-button")).join("");scopeLinks.hidden=detail||!scopeLinks.children.length;
     const c=page.searchCriteria;if(c?.checkInDate&&c?.checkOutDate){field("checkInDate").value=c.checkInDate;field("checkOutDate").value=c.checkOutDate;field("adults").value=c.adults||2;field("rooms").value=c.rooms||1;field("children").value=rows(c.childAges).length;field("children").dispatchEvent(new Event("change"));[...find("hotelChildAges").querySelectorAll("input")].forEach((input,i)=>input.value=c.childAges[i]);}
     find("hotelContent").hidden=false;
     if(detail)renderDetail(page);else setDirectoryFilters(page);
     const booking=find("hotelBooking");
     updateBooking();
-    if(!detail&&!booking.hidden)booking.open=true;
+    if(!detail&&page.scopeSearchAvailable&&!hotels.length)booking.open=true;
     updateSearchSummary();
   }
   find("hotelSections").addEventListener("click",event=>{
     const button=event.target.closest("[data-section]");
     if(button)selectHotelSection(button.dataset.section);
   });
-  find("hotelPhotosLink").addEventListener("click",()=>{
-    selectHotelSection("photos");
-    find("hotelDetail").scrollIntoView({block:"start"});
-    find("hotelSections").querySelector('[data-section="photos"]')?.focus({preventScroll:true});
+  function showPhoto(index){
+    if(!activePhotos.length)return;
+    photoIndex=(index+activePhotos.length)%activePhotos.length;
+    const url=activePhotos[photoIndex];
+    const meta=rows(selected?.galleryMedia).find(item=>item.url===url);
+    find("stayPhotoTitle").textContent=selected.name;
+    find("stayLarge").src=url;
+    find("stayLarge").alt=meta?.alt||selected.name;
+    find("stayCaption").textContent=meta?.caption||"";
+    find("stayIndex").textContent=`${photoIndex+1} / ${activePhotos.length}`;
+    find("stayPrev").hidden=find("stayNext").hidden=activePhotos.length===1;
+    if(!find("stayPhotos").open)find("stayPhotos").showModal();
+  }
+  find("hotelPhotosLink").onclick=()=>showPhoto(0);
+  find("stayClose").onclick=()=>find("stayPhotos").close();
+  find("stayPrev").onclick=()=>showPhoto(photoIndex-1);
+  find("stayNext").onclick=()=>showPhoto(photoIndex+1);
+  find("stayPhotos").onkeydown=event=>{
+    if(event.key==="ArrowLeft")showPhoto(photoIndex-1);
+    if(event.key==="ArrowRight")showPhoto(photoIndex+1);
+  };
+  find("hotelPanels").addEventListener("click",event=>{
+    const button=event.target.closest("[data-photo]");
+    if(button)showPhoto(Number(button.dataset.photo));
+  });
+  find("hotelPanels").addEventListener("change",event=>{
+    if(!event.target.matches("[data-room]"))return;
+    const options=[...find("roomComparison").querySelectorAll("[data-room]")];
+    const chosen=options.filter(input=>input.checked).map(input=>selected.rooms[Number(input.dataset.room)]);
+    options.forEach(input=>input.disabled=!input.checked&&chosen.length>=3);
+    const host=find("roomDifferences");
+    if(chosen.length<2){syncAsk();host.textContent="Choose two or three rooms.";return;}
+    const differences=[["Sleeps","capacity"],["Size","size"],["Beds","bedType"],["Type","roomType"],["Features","features"]]
+      .flatMap(([name,key])=>{
+        const values=chosen.map(r=>display(r[key]||""));
+        if(!values.some(Boolean))return [];
+        const different=new Set(values.filter(Boolean)).size>1;
+        return [`<tr class="${different?"is-different":""}"><th scope="row">${name}</th>${values.map(value=>`<td>${escape(value||"Not published")}</td>`).join("")}</tr>`];
+      });
+    host.innerHTML=differences.length?`<table><thead><tr><th>Room</th>${chosen.map(room=>`<th scope="col">${escape(room.name||room.code||"Room")}</th>`).join("")}</tr></thead><tbody>${differences.join("")}</tbody></table>`:"No comparable details published.";
+    journey?.ask(find("stayAsk"),settings.language,selected.name+" · "+chosen.map(r=>r.name).join(" / "));
   });
   find("hotelAvailabilityLink").addEventListener("click",()=>{
     const booking=find("hotelBooking");
@@ -322,9 +461,16 @@
   find("hotelResetFilters").addEventListener("click",()=>{selectedFacets.clear();find("hotelFilter").value="";locationFilter.value="";bookableFilter.checked=false;find("hotelSort").value="recommended";renderFacets();filterHotels();});
   find("hotelCards").addEventListener("change",event=>{const input=event.target;if(!input.dataset.compare)return;if(input.checked&&comparison.size<3)comparison.add(input.dataset.compare);else comparison.delete(input.dataset.compare);filterHotels();});
   find("hotelClearComparison").addEventListener("click",()=>{comparison.clear();filterHotels();});
-  find("hotelHeroGallery").addEventListener("click",event=>{const button=event.target.closest("[data-hero-photo]");if(button)find("hotelHeroImage").src=button.dataset.heroPhoto;});
+  find("hotelHeroGallery").addEventListener("click",event=>{const button=event.target.closest("[data-hero-photo]");if(button)showPhoto(activePhotos.indexOf(button.dataset.heroPhoto));});
   find("hotelShareLink").addEventListener("click",async()=>{if(!selected?.id)return;const url=new URL(routes.hotelList||"/destinations/explore/hotel-list","https://www.skanditravels.com");url.searchParams.set("hotelId",selected.id);url.searchParams.set("view","hotel");try{if(navigator.share)await navigator.share({title:selected.name,url:url.href});else if(navigator.clipboard){await navigator.clipboard.writeText(url.href);status.textContent="Hotel link copied.";}else status.textContent=url.href;}catch(error){if(error?.name!=="AbortError")status.textContent=url.href;}});
-  function updateSearchSummary(){const from=field("checkInDate").value,to=field("checkOutDate").value,nights=(Date.parse(to)-Date.parse(from))/86400000;find("hotelSearchSummary").textContent=Number.isFinite(nights)&&nights>0?`${from} – ${to} · ${nights} nights · ${field("adults").value} adults · ${field("rooms").value} rooms`:"Browse without dates or check availability";}
+  function updateSearchSummary(){
+    const from=field("checkInDate").value,to=field("checkOutDate").value,nights=(Date.parse(to)-Date.parse(from))/86400000;find("hotelSearchSummary").textContent=Number.isFinite(nights)&&nights>0?`${from} – ${to} · ${nights} nights · ${field("adults").value} adults · ${field("rooms").value} rooms`:"Browse without dates or check availability";
+    const guests=Number(field("adults").value)+Number(field("children").value);
+    const rooms=Number(field("rooms").value);
+    find("stayDates").textContent=Number.isFinite(nights)&&nights>0?
+      `${from} – ${to} · ${nights} ${nights===1?"night":"nights"} · ${guests} ${guests===1?"guest":"guests"} · ${rooms} ${rooms===1?"room":"rooms"} · Edit dates`:
+      "Check dates and availability";
+  }
   form.addEventListener("change",updateSearchSummary);
   find("hotelFilter").addEventListener("input",filterHotels);
   find("hotelSort").addEventListener("change",filterHotels);
@@ -343,6 +489,17 @@
     event.preventDefault();
     const hotel=selected||hotels.find(h=>h.id===find("hotelProperty").value);
     if((!hotel?.bookable&&!(scopeSearchAvailable&&!hotel))||pending)return;
+    if(field("checkOutDate").value<=field("checkInDate").value){
+      status.textContent="Choose a check-out date after check-in.";
+      field("checkOutDate").focus();
+      return;
+    }
+    const adults=Number(field("adults").value);
+    if(Number(field("rooms").value)>adults||adults+Number(field("children").value)>9){
+      status.textContent="Choose up to nine guests and at least one adult per room.";
+      field("adults").focus();
+      return;
+    }
     const data=new FormData(form);
     request("HOTEL_SEARCH_RUN",{...(hotel?.id?{hotelId:hotel.id}:{}),settings,search:{...Object.fromEntries(data),
       addFlights:field("addFlights").checked,childAges:[...find("hotelChildAges").querySelectorAll("input")].map(input=>Number(input.value))
@@ -381,6 +538,8 @@
     const payload=message.payload||{};
     if(message.type==="DESTINATION_ROUTE_CHANGED"){
       restoreDirectory=Boolean(selected);
+      journey?.position();
+      find("stayTools").hidden=true;
       storeDirectory();
       root.setAttribute("aria-busy","true");
       selected=null;hotels=[];
