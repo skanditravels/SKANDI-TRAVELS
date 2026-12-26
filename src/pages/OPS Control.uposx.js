@@ -31,6 +31,10 @@ async function logout() {
   wixLocationFrontend.to(SITE_MAP.staffLogin);
 }
 
+function canOpenReports(session) {
+  return session?.authorized===true&&session.apps?.some(app=>app.id==="document-control"&&app.path===SITE_MAP.documentControl)===true;
+}
+
 async function bootstrap(html, payload = {}) {
   if (bootstrapInFlight) return bootstrapInFlight;
   bootstrapInFlight = (async () => {
@@ -40,7 +44,7 @@ async function bootstrap(html, payload = {}) {
       return null;
     }
     const data = await getOpsControlBootstrap(payload);
-    post(html, "OPS_BOOTSTRAP", data);
+    post(html, "OPS_BOOTSTRAP", {...data,canOpenReports:canOpenReports(session)});
     return data;
   })().finally(() => { bootstrapInFlight = null; });
   return bootstrapInFlight;
@@ -62,6 +66,11 @@ $w.onReady(() => {
     try {
       if (type === "OPS_READY" || type === "OPS_REFRESH" || type === "OPS_BOOTSTRAP_REQUEST") {
         await bootstrap(html, payload);
+        return;
+      }
+      if (type === "OPS_OPEN_REPORTS") {
+        if (!canOpenReports(await getStaffPortalSession())) throw Error("Document Control access is required.");
+        wixLocationFrontend.to(SITE_MAP.documentControl+"?collection=reports");
         return;
       }
       if (type === "OPS_LOGOUT") {

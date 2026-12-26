@@ -2241,12 +2241,24 @@
       return `<div class="team-strip">${people.map(person=>`<button class="team-person" type="button" data-action="open-colleague" data-id="${escapeHtml(String(person.skId||person.corporateEmailAddress||person.displayName))}"><span class="avatar">${escapeHtml(recordInitials(person))}</span><strong>${escapeHtml(recordName(person))}</strong><span>${escapeHtml(person.jobTitle||person.department||"")}</span><span>${escapeHtml(person.station||"")}</span></button>`).join("")}</div>`;
     }
 
+    function employeeDocumentLinks() {
+      const entries = [
+        ["docunet-viewer","Handbooks and forms",""],
+        ["document-control","Agreement templates","?collection=agreements"]
+      ];
+      return entries.map(([id,title,query])=>{
+        const app=portalState.apps?.find(a=>a.id===id);
+        if(!app?.path?.startsWith("/riaintra/")||!isSafeNavigationPath(app.path))return "";
+        return `<button class="secondary-button" type="button" data-action="navigate-parent" data-path="${escapeHtml(app.path+query)}">${title}</button>`;
+      }).join("");
+    }
+
     function renderHome() {
       if (!portalState.connected) return renderConnectionState();
       const role = getRole(), ctx = role.org;
       return `<main class="page" id="mainContent">
         <section class="hr-admin-header"><div><span class="hr-admin-kicker">SKANDI · HUMAN RESOURCES</span><h1>SuccessFactors</h1><p>Employee Central, employment records and HR self-service.</p></div><button class="secondary-button" type="button" data-action="navigate-parent" data-path="/riaintra/home">RIAINTRA Home</button></section>
-        <section class="section"><div class="section-header"><div class="section-title-group"><h2>My employee file</h2><p>${escapeHtml(role.firstName||"Employee")} · ${escapeHtml(ctx.jobTitle||role.title||"")}</p></div><button class="primary-button" type="button" data-route="profile">Open employee profile</button></div>${renderContextCards(ctx)}</section>
+        <section class="section"><div class="section-header"><div class="section-title-group"><h2>My employee file</h2><p>${escapeHtml(role.firstName||"Employee")} · ${escapeHtml(ctx.jobTitle||role.title||"")}</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="primary-button" type="button" data-route="profile">Open employee profile</button>${employeeDocumentLinks()}</div></div>${renderContextCards(ctx)}</section>
         <section class="section"><div class="section-header"><div class="section-title-group"><h2>People &amp; Organization</h2><p>Find your colleagues and organizational information.</p></div><button class="text-button" type="button" data-route="directory">Employee directory</button></div>${renderTeamStrip(ctx)}</section>
         <section class="section"><div class="section-header"><div class="section-title-group"><h2>HR tasks</h2><p>Assigned employee and onboarding actions.</p></div><button class="secondary-button" type="button" data-route="tasks">My Work</button></div></section>
         ${hasHrAccess()&&portalState.hr.authorized!==false?`<section class="section"><div class="section-header"><div class="section-title-group"><h2>HR Administration</h2><p>Employee records, organization, recruiting and authorized HR modules.</p></div><button class="primary-button" type="button" data-route="hr">Open HR Administration</button></div></section>`:""}

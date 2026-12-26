@@ -249,6 +249,11 @@
     }
 
     function applyBootstrap(rawPayload) {
+      const reportAccess=document.getElementById("opsReportAccess");
+      if (reportAccess) {
+        reportAccess.hidden=rawPayload?.canOpenReports!==true;
+        document.getElementById("opsReportForms").onclick=()=>postToWix("OPS_OPEN_REPORTS");
+      }
       const payload = asObject(rawPayload?.bootstrap ?? rawPayload?.data ?? rawPayload);
       const assignments = asArray(payload.assignments);
       const staff = asArray(payload.staff ?? payload.crewData ?? payload.employees);

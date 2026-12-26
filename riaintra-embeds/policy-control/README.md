@@ -1,5 +1,12 @@
 # SKANDI INFO / LOG — V12 DOCUMENT SYSTEM CONVERGENCE
 
+## INFO / LOG · 2026-12-25 · DC-07 distribution
+
+- The active `/riaintra/home/policy-control` page keeps `#policyControlEmbed`. The former Success Factors route in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv` remains historical.
+- The `distribution` capability exposes the Distribution tab through `CREATOR_REQUEST` and `CREATOR_RESULT`. `DISTRIBUTION` and `POLICY_DISTRIBUTION` require a saved ID and update timestamp. The backend resolves the stored content and current destination. Assigned review access alone cannot inspect another author's distribution.
+- The report verifies the current controlled copy. Conditional destinations still require the connected system's own authorization and data. Rechecking creates no upload, issue, view receipt, acknowledgement or email. The existing Review actions reconcile failed publication attempts.
+- See [DC-07 installation and acceptance](../../docs/releases/document-creator.md) for the destination list and boundaries.
+
 ## INFO / LOG · 2026-12-25 · DC-06 revision management
 
 - The active page is `/riaintra/home/policy-control` with `#policyControlEmbed`. The older Success Factors path in `HTML_REF/GLOBAL/PAGE_SETTINGS.csv` remains historical. No receiver, route or script-order change.

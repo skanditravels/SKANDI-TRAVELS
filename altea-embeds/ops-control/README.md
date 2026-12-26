@@ -1,5 +1,9 @@
 # INFO / LOG — OPS CONTROL
 
+## INFO / LOG · 2026-12-25 · DC-07 report templates
+
+The current OPS bootstrap includes `canOpenReports`. The Report templates button sends `OPS_OPEN_REPORTS` through the existing OPS embed. `OPS Control.uposx.js` rechecks the staff Document Control app and uses the canonical Document Control route with `collection=reports`. No report, roster or dispatch record changes on navigation.
+
 ## INFO / LOG · 2026-12-16 · Transfer manifest checks
 
 The staged allocation function compares the selected passengers with the saved manifest before acknowledging a retry. Reordering the same passengers is safe. A different selection returns the existing refresh error and preserves the original list. Allocation requires an active service with a complete time window and a current revision. Check-off requires a published service with valid vehicle dates. These changes affect the [staged SQL](../../supabase/staging/ops_transfer_allocations.sql) only. The existing controller, action names and Wix receiver are unchanged.

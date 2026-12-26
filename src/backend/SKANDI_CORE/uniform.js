@@ -498,6 +498,13 @@ async function latestPolicy(admin=false,language="") {
   return visible;
 }
 
+// The editor can verify its exact link without reading policy text, employee
+// acknowledgements or Uniform Control settings through a web method.
+export async function uniformPolicyLinkedCore(id,version){
+  const p=await latestPolicy();
+  return !!p?.controlledHash&&p.documentId===id&&p.policyVersion===version;
+}
+
 async function orderItemsByOrder(ids = []) {
   const valid = ids.filter(isUuid);
   if (!valid.length) return {};

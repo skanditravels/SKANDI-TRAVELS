@@ -1,5 +1,9 @@
 # success-factors
 
+## INFO / LOG · 2026-12-25 · DC-07 Employee File
+
+Employee File uses the existing portal app list for **Handbooks and forms** in DocuNet and **Agreement templates** in Document Control. Only granted apps appear. Navigation uses the existing master page bridge. Employee records, recruitment and signature workflows do not change.
+
 ## INFO / LOG · 2026-12-16 · Document Creator
 
 The authorized policies application now appears as Document Creator and remains searchable by Policy Control. Earlier session responses with the old label are recognized. The existing app ID, favorites, routes, staff grants and the separate Document Control application are unchanged.

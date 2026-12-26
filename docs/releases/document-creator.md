@@ -1,5 +1,32 @@
 # Document Creator in Policy Control
 
+## DC-07 · Distribution and connected systems
+
+December 25, 2026 · Builds on DC-06 in #297.
+
+Open a document or policy, save changes and select **Distribution**. The report checks the saved version, its letterhead and PDF, required fields, section references, linked policies and DocuNet documents, included language approvals, release permissions and destination. Links to other websites are outside the check. Held translations remain private. A successful check leaves the document unchanged.
+
+| Source | Where to look | What makes the copy available |
+| --- | --- | --- |
+| External or internal policy | Legal Policies or Internal Policies | The active reader must resolve the same policy, slug and version. A replacement remains private until released. |
+| Internal uniform policy | Uniform Center | Uniform Control must explicitly link the effective document ID, version and matching content. Recheck this link after a replacement. |
+| Manual, SOP, handbook or blank PDF | DocuNet and ALTEA Launchpad → DocuNet manuals | The stored PDF, current revision, effective date and staff audience apply. Employee File also links to the library for handbooks and forms. |
+| Form, report, agreement, confirmation or invoice | Document Control | Open the exact active template version. Existing copies retain their saved versions. |
+| Report or agreement | OPS Control → Report templates or Employee File → Agreement templates | Authorized staff open the filtered active definitions. Nothing is filed in an employee record. |
+| C01 confirmation or C02 invoice | ALTEA Reservations | Booking data, language and required approvals govern delivery. Other codes do not replace C01 or C02. |
+| Customer forms and issued booking documents | My Trips | Only the booking owner sees assigned forms and issued copies. |
+| C02 or Finance category | Finance Control | C02 supplies the invoice preview. Other Finance definitions appear in the register. Publication does not post transactions. |
+
+A confirmed publication opens Distribution with the version, publication time when recorded, check time and permitted links. **Available** identifies a current reader or definition. **Conditional** identifies a system that still needs its own booking, permissions or issue step. **Restricted** means the current account cannot open the destination. **Not linked** requires configuration by that system's owner. A system link opens the relevant workspace and never impersonates a customer.
+
+**Check again** repeats the read-only inspection. It cannot resend a message or issue a document. If publication was interrupted, use **Review** to refresh and resume the original attempt. The existing server checks still govern the actual publication, including scheduled releases. Distribution diagnostics do not grant approval or change the schedule.
+
+### Installation and acceptance
+
+Use the current GitHub builder and existing Wix receivers. Install the six backend modules and two page controllers in the DC-07 runtime package together. No SQL, permission, web method, route or receiver edits are required. The existing Policy Control page reads the new capability through its current bridge.
+
+In Wix Preview check an assigned and unassigned DocuNet reader, a draft replacement, an active version and a superseded template link. Verify that OPS Control and Employee File hide shortcuts when the respective staff app is missing. Check the current C01 and C02 in a test booking context. The isolated suite does not confirm Wix publication, live audience membership, private storage, Adobe verification or delivery to any customer.
+
 ## DC-06 · Revision management and collaborative review
 
 December 25, 2026 · Builds on DC-05 in #296. This replaces the earlier instruction to archive a published policy before preparing changes.

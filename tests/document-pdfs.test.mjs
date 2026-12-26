@@ -97,8 +97,10 @@ function fixture() {
   f.peers=new Map();
   Object.assign(pdf,backend("documentWorkflow",{createHash,documentStaffProfileCore:async id=>f.peers.get(id)},
     ["checkedProfile","recordEvent","publicFlow","requireRelease","reviewTransition","scheduleRelease","releaseDate","reviewNote"]));
-  const api=backend("policyControl",{SITE_MAP:{policies:"/about/legal/policies",internalPolicies:"/riaintra/home/legal-internal/policies-internal"},...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
-    ["listPolicyDocumentsCore","comparePolicyRevisionCore","policyReviewCore","archivePolicyDocumentCore","runPolicyReleaseSchedule","previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
+  const distribution=backend("documentDistribution",{...pdf,EMAIL_PLATFORM:{siteUrl:"https://example.test"},
+    SITE_MAP:{policies:"/policies",internalPolicies:"/staff/policies",uniformCenter:"/staff/uniform"}},["distributionReport"]);
+  const api=backend("policyControl",{...distribution,uniformPolicyLinkedCore:(id,v)=>f.linked(id,v),SITE_MAP:{policies:"/about/legal/policies",internalPolicies:"/riaintra/home/legal-internal/policies-internal"},...rich,...pdf,restRequest,requireStaffPortalSessionCore:async()=>f.session},
+    ["listPolicyDocumentsCore","policyDistributionCore","comparePolicyRevisionCore","policyReviewCore","archivePolicyDocumentCore","runPolicyReleaseSchedule","previewPolicyPdfCore","getPolicyDocumentCore","regeneratePolicyPdfCore","getInternalLegalDocumentCore","savePolicyDocumentCore","publishPolicyDocumentCore"]);
   const publicApi=backend("legalPolicy",{...pdf,restRequest,SITE_MAP:{policies:"/policies",legal:"/legal"}},["getPublicLegalDocumentCore"]);
   return Object.assign(f,api,publicApi,pdf);
 }
@@ -514,4 +516,42 @@ test("the policy reviewer can comment on a nested section and an author can safe
   assert.deepEqual(f.policy,f.original);
   assert.equal((await f.listPolicyDocumentsCore()).policies.some(p=>p._id===issue._id),false);
   await assert.rejects(f.release(issue),/CHANGED_RELOAD/);
+});
+
+test("policy distribution checks the actual reader slug and version while replacements stay private",async()=>{
+  const f=await replacementFixture();
+  const inspect=(d=f.policy)=>f.policyDistributionCore({policyId:d._id||d.policy_id,updatedAt:d.updatedAt||d.updated_at});
+  const before=structuredClone([f.history,f.policy,f.writes,f.files]);
+  const active=await inspect();
+  assert.equal(active.ready,true,JSON.stringify(active.checks));
+  assert.equal(active.destinations[0].href,"https://example.test/policies?slug="+f.policy.slug);
+  assert.equal(active.publishedAt,f.policy.published_at);
+  assert.doesNotMatch(JSON.stringify(active),/supabase|fingerprint|pdf_file_url|base64/);
+  assert.deepEqual([f.history,f.policy,f.writes,f.files],before);
+  const draft=await f.revise();
+  assert.equal((await inspect(draft)).ready,false);
+  const approved=await f.approve(draft);
+  const next=await inspect(approved);
+  assert.equal(next.ready,true,JSON.stringify(next.checks));
+  assert.equal(next.destinations[0].href,undefined);
+  f.policy.updated_at="2026-12-25T20:10:00.000Z";
+  assert.equal((await inspect(approved)).ready,false);
+  await assert.rejects(inspect(f.original),/POLICY_CHANGED_RELOAD/);
+});
+
+test("Uniform Center is a separate conditional on the exact published internal policy",async()=>{
+  const f=fixture();
+  f.policy.scope="internal";
+  const inspect=()=>f.policyDistributionCore({policyId:"p1",updatedAt:f.policy.updated_at});
+  f.linked=()=>false;
+  const first=await inspect();
+  assert.equal(first.destinations[0].href,"https://example.test/staff/policies?slug=sample");
+  assert.equal(first.destinations[1].status,"unlinked");
+  f.linked=(id,v)=>id==="ST-123"&&v==="1.0";
+  assert.equal((await inspect()).destinations[1].href,"https://example.test/staff/uniform");
+  f.linked=()=>{throw Error("UNIFORM_POLICY_CHANGED");};
+  const failed=await inspect();
+  assert.equal(failed.destinations[1].status,"attention");
+  assert.equal(failed.destinations[0].status,"available");
+  assert.deepEqual(f.writes,[]);
 });

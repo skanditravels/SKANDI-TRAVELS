@@ -111,7 +111,7 @@ async function workspace(t,extra={}){
   start();
   const policy={_id:"policy",title:"Uniform policy",documentId:"UC1",owner:"Uniform team",status:"Published",
     scope:"internal",updatedAt:"2025-01-01",reviewDate:"2025-03-01",sections:[]};
-  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,releaseWorkflow:true,revisionManagement:extra.revisionManagement,policies:[policy]});
+  reply("POLICY_BOOTSTRAP",{ok:true,profile:{skId:"AB1234"},editions:true,translationCenter:true,releaseWorkflow:true,revisionManagement:extra.revisionManagement,distribution:extra.distribution,policies:[policy]});
   const complete=async result=>{
     const requestId=events.at(-1).payload.requestId;
     reply("CREATOR_RESULT",{requestId,result:{ok:true,...result}});
@@ -932,4 +932,120 @@ test("policy register opens a separate revision, compares with the publication a
   reply("POLICY_SAVED",{ok:true,policy:{...live,version:"1.1"},message:"Approved revision published."});
   assert.equal(q("#publishBtn").disabled,true);
   assert.ok(q("[data-policy-review=REVISE]"));
+});
+
+const delivery={
+  version:"1.0",checkedAt:"2026-12-24T06:00:00Z",publishedAt:"2026-12-22T08:00:00Z",
+  checks:[{label:"PDF",ok:true,detail:"Rendered"}],
+  destinations:[{name:"DocuNet",status:"available",detail:"Assigned staff",href:"https://example.test/staff/reader?documentId=ops"}]
+};
+
+test("Distribution uses the saved identity on locked releases and discards old evidence on retry",async t=>{
+  const {q,click,complete,events}=await workspace(t,{releaseChecks:true,distribution:true});
+  q('.dc-record[data-id="one"]').click();
+  const design={kind:"MANUAL",language:"en",brand:"travels",title:"Guide",revision:"1.0",
+    fields:[],sections:[{title:"Safety",body:"Checklist"}],code:"OPS01A",owner:"Crew",
+    category:"Operations",services:["ALL"],audiences:["OPS"],markets:["ALL"]};
+  await complete({row:{id:"one",kind:design.kind,status:"PUBLISHED",design,updatedAt:"saved",title:design.title,
+    receipt:{destination:"DocuNet",version:"1.0"},flow:{events:[]}}});
+  q('[data-step="distribution"]').click();
+  assert.equal(events.at(-1).payload.action,"DISTRIBUTION");
+  assert.deepEqual({...events.at(-1).payload.input},{id:"one",updatedAt:"saved"});
+  await complete({report:delivery});
+  assert.equal(q("#dcDistribution a").href,delivery.destinations[0].href);
+  assert.match(q("#dcDistribution").textContent,/Version 1\.0 · Published/);
+  click("verify-distribution");
+  assert.equal(q("#dcDistribution a"),null);
+  await complete({ok:false,error:"DOCUMENT_CHANGED_RELOAD"});
+  assert.equal(q("#dcDistribution a"),null);
+  assert.ok(q("#dcDistribution").textContent);
+  q('[data-step="review"]').click();
+  assert.ok(q('[data-dc="check-release"]'));
+  assert.ok(!events.some(e=>["PUBLISH","STAGE"].includes(e.payload.action)));
+});
+
+test("policy distribution uses the policy revision and ignores a result after leaving the tab",async t=>{
+  const {q,reply,policy,events,complete}=await workspace(t,{revisionManagement:true,distribution:true});
+  q('[data-key="attention"]').click();q(".dc-record").click();
+  reply("POLICY_DETAIL",{ok:true,policy:{...policy,version:"1.0",active:true,slug:"sample"},revisions:[]});
+  q('[data-view="distribution"]').click();
+  assert.equal(events.at(-1).payload.action,"POLICY_DISTRIBUTION");
+  assert.deepEqual({...events.at(-1).payload.input},{policyId:policy._id,updatedAt:policy.updatedAt});
+  q('[data-view="history"]').click();
+  await complete({report:delivery});
+  assert.equal(q("#policyDistribution"),null);
+  q('[data-view="distribution"]').click();
+  await complete({report:{...delivery,destinations:[{name:"<img>",detail:"Link",status:"attention",href:"javascript:alert(1)"}]}});
+  assert.equal(q("#policyDistribution a, #policyDistribution img"),null);
+  assert.match(q("#policyDistribution").textContent,/Needs attention/);
+});
+
+test("Document Control entry points only view a version or filter the current definition list",t=>{
+  const boot=(options)=>{
+    const p=page(t,"riaintra-embeds/document-control/skandi-document-control");
+    p.start();
+    p.reply("DOCUMENT_CONTROL_BOOTSTRAP",{definitions:[
+      {code:"OPS01",active:true,collection:"reports",name:"Incident report",template_version:"1.2"},
+      {code:"OLD",active:false,collection:"reports",name:"Expired report"},
+      {code:"HR",active:true,collection:"agreements",name:"Employee agreement"}
+    ],...options},p.events.at(-1).requestId);
+    return p;
+  };
+  const a=boot({collection:"reports"});
+  assert.match(a.q("#tbody").textContent,/Incident report/);
+  assert.doesNotMatch(a.q("#tbody").textContent,/Expired|Employee/);
+  const h=boot({collection:"agreements"});
+  assert.match(h.q("#tbody").textContent,/Employee agreement/);
+  assert.doesNotMatch(h.q("#tbody").textContent,/report/);
+  const b=boot({templateCode:"OPS01",templateVersion:"1.2"});
+  assert.equal(b.events.at(-1).type,"DOCUMENT_CONTROL_VIEW");
+  assert.deepEqual({...b.events.at(-1).payload},{code:"OPS01",templateVersion:"1.2"});
+  const invalid=boot({templateCode:"OPS01",templateVersion:""});
+  assert.equal(invalid.events.length,1);
+  const instance=boot({openDocumentId:"existing",templateCode:"OPS01",templateVersion:"1.2"});
+  assert.deepEqual({...instance.events.at(-1).payload},{documentId:"existing"});
+});
+
+test("OPS Control rechecks the authorized app and only opens the report list",async()=>{
+  const paths=[],messages=[];
+  let handle,ready;
+  const html={onMessage:f=>{handle=f;},postMessage:m=>messages.push(m)};
+  const $w=id=>{assert.equal(id,"#opsControlEmbed");return html;};
+  $w.onReady=fn=>{ready=fn;};
+  const SITE_MAP={documentControl:"/staff/docs"};
+  const session={authorized:true,apps:[{id:"document-control",path:SITE_MAP.documentControl}]};
+  const controller=read("src/pages/OPS Control.uposx.js").replace(/^import .*$/gm,"");
+  const env={$w,SITE_MAP,wixLocationFrontend:{to:path=>paths.push(path)},getStaffPortalSession:async()=>session,
+    getOpsControlBootstrap:async()=>({ok:true}),console:{error:()=>{}}};
+  Function(...Object.keys(env),controller)(...Object.values(env));
+  ready();await tick();
+  assert.equal(messages.at(-1).payload.canOpenReports,true);
+  const open=()=>handle({data:{source:"SKANDI_OPS_CONTROL",type:"OPS_OPEN_REPORTS",payload:{path:"/unsafe"}}});
+  await open();
+  assert.deepEqual(paths,["/staff/docs?collection=reports"]);
+  session.apps=[];
+  await open();
+  assert.equal(messages.at(-1).type,"OPS_ERROR");
+  assert.equal(paths.length,1);
+});
+
+test("a lost publication response reconciles the saved revision and opens Distribution without a second write",async t=>{
+  const {q,click,complete,events}=await workspace(t,{releaseChecks:true,distribution:true});
+  q('.dc-record[data-id="one"]').click();
+  const design={kind:"MANUAL",language:"en",brand:"travels",title:"Guide",revision:"1.0",
+    fields:[],sections:[{title:"Safety",body:"Checklist"}],code:"OPS01A",owner:"Crew",
+    category:"Operations",services:["ALL"],audiences:["OPS"],markets:["ALL"]};
+  const staged={id:"one",kind:design.kind,status:"STAGED",staged:true,design,updatedAt:"staged",title:"Guide",
+    receipt:{destination:"DocuNet",version:"1.0"},flow:{events:[]}};
+  await complete({row:staged});
+  click("publish");
+  assert.equal(events.at(-1).payload.action,"PUBLISH");
+  await complete({ok:false,error:"CREATOR_UNCONFIRMED"});
+  assert.equal(events.at(-1).payload.action,"OPEN");
+  await complete({row:{...staged,status:"PUBLISHED",staged:false,updatedAt:"published"}});
+  assert.equal(events.at(-1).payload.action,"DISTRIBUTION");
+  assert.equal(events.at(-1).payload.input.updatedAt,"published");
+  await complete({report:delivery});
+  assert.equal(q("#dcDistribution a").href,delivery.destinations[0].href);
+  assert.equal(events.filter(e=>e.payload?.action==="PUBLISH").length,1);
 });

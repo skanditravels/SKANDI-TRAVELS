@@ -226,5 +226,32 @@ function policyHistory(p,revisions,request,restore){
   open({title:p.title,current,versions,load:id=>request(...resolve(id)),
     restore:restore?(id,reason)=>restore(...resolve(id),reason):null});
 }
-window.SkandiRelease=Object.freeze({creatorHistory,policyHistory,timeline,sectionPicker,deadline});
+const states={
+  ready:"Ready",staged:"Staged",scheduled:"Scheduled",attention:"Needs attention",
+  available:"Available",conditional:"Conditional",restricted:"Restricted",unlinked:"Not linked"
+};
+function destination(item) {
+  let link="";
+  try {
+    const url=new URL(item.href);
+    if(url.protocol==="https:"&&!url.username&&!url.password)
+      link=`<a href="${esc(url.href)}" rel="noopener noreferrer" target="_blank">Open ${esc(item.name)}<svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a>`;
+  } catch { /* No reader link until the active revision is confirmed. */ }
+  return `<li><div><strong>${esc(item.name)}</strong><span data-state="${esc(item.status)}">${esc(states[item.status])}</span></div>
+    <p>${esc(item.detail)}</p>${link}</li>`;
+}
+function distribution(report) {
+  if(!report?.checks?.length||!report?.destinations?.length)throw Error("CREATOR_UNCONFIRMED");
+  const time=value=>new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
+  const evidence=[report.version?"Version "+report.version:"Saved draft",
+    report.publishedAt?"Published "+time(report.publishedAt):"", "Checked "+time(report.checkedAt)].filter(Boolean);
+  return `<div class="dist-summary">${esc(evidence.join(" · "))}</div>
+    <div class="dist-grid">
+      <section><h3>Destinations</h3><ul>${report.destinations.map(destination).join("")}</ul></section>
+      <section><h3>Release checks</h3><ul>${report.checks.map(c=>`<li>
+        <div><strong>${esc(c.label)}</strong><span data-state="${c.ok?"pass":"attention"}">${c.ok?"Passed":"Check"}</span></div>
+        <p>${esc(c.detail)}</p></li>`).join("")}</ul></section>
+    </div><p class="dist-note">Availability reflects the saved revision at the time shown. Checking again never publishes, sends a copy or creates a record.</p>`;
+}
+window.SkandiRelease=Object.freeze({distribution,creatorHistory,policyHistory,timeline,sectionPicker,deadline});
 })();
