@@ -100,6 +100,32 @@
     if(a.studio?.rights!=="Cleared")return a.studio?.rights||"Unverified";
     return expiry&&Date.parse(expiry)-Date.parse(now)<=30*86400000?"Expires soon":"Cleared";
   }
+  // Portable plans carry pending editorial metadata only. Re-scan files and recheck rights on every import.
+  function readPlan(plan){
+    if(plan?.format!=="image-plan-v1"||!Array.isArray(plan.items)||!plan.items.length||plan.items.length>100)throw Error("Choose a saved image plan with 1–100 items.");
+    const byHash=new Map();
+    for(const item of plan.items){
+      if(typeof item?.hash!=="string"||!/^[a-f0-9]{64}$/.test(item.hash)||byHash.has(item.hash))throw Error("The plan contains an invalid or repeated image. Keep one entry per file.");
+      if(typeof item.category!=="string"||typeof item.tags!=="string"||item.category.length>120||item.tags.length>2000||/[\x00-\x1F]/.test(item.tags+item.category))throw Error("Check the plan’s categories and tags.");
+      byHash.set(item.hash,{category:item.category,tags:item.tags});
+    }
+    return byHash;
+  }
+  function writePlan(queue){
+    const items=queue.filter(q=>!q.done).map(q=>({hash:q.hash,category:q.category.value.trim(),tags:q.tags.value.trim()}));
+    if(!items.length||items.some(item=>!item.hash))throw Error("Scan all pending images before saving the plan.");
+    const plan={format:"image-plan-v1",items};
+    readPlan(plan);
+    return plan;
+  }
+  function tagList(existing,extra){
+    const tags=new Map();
+    for(const value of (existing+","+extra).split(",")){
+      const v=value.trim();
+      if(v&&!tags.has(v.toLowerCase()))tags.set(v.toLowerCase(),v);
+    }
+    return [...tags.values()].join(", ");
+  }
   function el(tag,attrs={},...children){
     const n=document.createElement(tag);
     for(const [key,value] of Object.entries(attrs)){
@@ -347,6 +373,7 @@
           notice((send?"Uploading":"Scanning")+" · "+(n+1)+" / "+batch.length);
           try{
             const info=await inspect(q.file,send&&web.checked&&!/logo|map|diagram|walkaround/i.test(q.category.value+" "+q.file.name));
+            q.hash=info.hash;
             const sample={id:"local",sha256:info.hash,studio:{visual:info.visual}};
             const match=[...all.values()].find(a=>a.sha256===info.hash)||[...all.values()].find(a=>similar(a,sample));
             const duplicate=match?.sha256===info.hash;
@@ -377,9 +404,46 @@
         if(!closed&&!busy)stage(items);
       }catch(e){notice(e.message||"Unable to read the folder. Use Choose a folder.")}
     };
+    const bulkTags=input(),restoreFile=el("input",{type:"file",accept:"application/json,.json"});
+    const bulk=button("Add tags to checked",()=>{
+      if(busy)return;
+      const rows=queue.filter(q=>q.check.checked&&!q.done&&!q.receipts.source);
+      if(!rows.length||!bulkTags.value.trim())return notice("Enter tags and check pending images.");
+      for(const q of rows)q.tags.value=tagList(q.tags.value,bulkTags.value);
+      notice("Updated local tags on "+rows.length+" images. Review before upload.");
+    });
+    const savePlan=button("Save pending plan",task(async()=>{
+      const plan=writePlan(queue);
+      const href=URL.createObjectURL(new Blob([JSON.stringify(plan)],{type:"application/json"}));
+      el("a",{href,download:"image-plan.json"}).click();
+      setTimeout(()=>URL.revokeObjectURL(href),1000);
+      notice("Plan prepared. Select the same images and scan locally before importing.");
+    }));
+    const restorePlan=button("Restore matching tags",task(async()=>{
+      const file=restoreFile.files?.[0];
+      if(!file||file.size>1024*1024)throw Error("Choose an image plan up to 1 MB.");
+      let data;
+      try{data=JSON.parse(await file.text())}catch{throw Error("Invalid image plan file.")}
+      const plan=readPlan(data),matches=[];
+      for(const q of queue){
+        if(q.done||q.receipts.source||!plan.has(q.hash))continue;
+        matches.push([q,plan.get(q.hash)]);plan.delete(q.hash);
+      }
+      if(!matches.length)throw Error("No pending matches. Select the same files and scan locally first.");
+      if(!confirm("Replace local categories and tags on "+matches.length+" matching images?"))return;
+      for(const [q,meta] of matches){
+        q.tags.value=meta.tags;q.category.value=meta.category;
+        q.check.checked=false;q.review.checked=false;
+        q.message.textContent="Metadata restored · check before uploading";
+      }
+      notice(matches.length+" restored · "+plan.size+" unmatched. Confirm the folder and review each image.");
+    }));
     upload.hidden=true;
     upload.append(zone,row(field("Library root",root),field("Public folder",folder),field("WebP · 400 and 1600 px",web)),
-      el("small",{},"Originals are preserved. Leave WebP off for artwork and interactive images. Check each row before upload."),report,
+      el("small",{},"Originals are preserved. Leave WebP off for artwork and interactive images. Check each row before upload."),
+      row(field("Additional tags",bulkTags),bulk),
+      el("details",{},el("summary",{},"Resume on another visit"),el("p",{},"Scan locally, then save a plan with file fingerprints, categories and tags. Keep it private. To resume, reselect and scan the images, then restore the plan. Upload approvals are never restored."),
+        row(savePlan,field("Saved plan",restoreFile),restorePlan)),report,
       row(button("Scan locally",run(false)),button("Upload / resume",run(true),"as-primary"),pause,
         button("Clear queue",()=>{if(!busy&&confirm("Remove local queue entries? Uploaded files remain in the library.")){queue.length=0;report.replaceChildren()}})));
     const indexSelection=task(async()=>{
@@ -412,5 +476,5 @@
     renderSaved();
     notice("Favorites and searches last until this page reloads.");
   }
-  window.SkandiAssetStudio=Object.freeze({open,inspect,suggest,review,similar,searchable,fingerprint,image,droppedImages});
+  window.SkandiAssetStudio=Object.freeze({open,readPlan,writePlan,tagList,inspect,suggest,review,similar,searchable,fingerprint,image,droppedImages});
 })();
