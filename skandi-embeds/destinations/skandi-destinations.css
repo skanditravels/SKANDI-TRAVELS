@@ -259,6 +259,170 @@ html, body { margin: 0; height: 100%; }
 }
 
 .network-app #atlasBreadcrumbs:has(> :only-child) {display:none}
-.network-app #discoveryDock:has(#discoveryBack[hidden]) #discoveryPrompt {display:none}
 .network-app .map-credit {bottom:1px}
-.network-app .map-utilities {bottom:24px}
+
+/* Explore map. The vector globe and the overview share the same instruments. */
+.network-hero {
+  --ocean:#082448; --signal:#68e0df; --chrome:#082448f2; --rim:#97ceda40;
+  background:radial-gradient(ellipse at 63% 48%,#165078,#061832 75%);
+}
+.network-hero[data-palette=day] {--ocean:#cce6ef;--signal:#0b7880;background:radial-gradient(ellipse at center,#f2f9fa,#a8cfdf)}
+.network-hero .map-interface {gap:10px;width:min(360px,40%);max-height:calc(100% - 2 * var(--map-inset) - 12px);pointer-events:none}
+.network-hero .map-interface>* {pointer-events:auto;scrollbar-width:thin}
+.network-hero .map-control-dock {
+  padding:0;display:block;border:1px solid var(--rim);border-radius:18px;flex-shrink:0;
+  background:var(--chrome);max-height:calc(100dvh - 170px);color:white;box-shadow:0 12px 32px #001b3330;
+}
+.atlas-mast,.atlas-instruments,.atlas-results-head {display:flex;align-items:center;gap:8px}
+.atlas-mast {padding:10px 12px 6px;justify-content:space-between}
+#atlasMark {width:30%;max-width:104px;height:34px;object-fit:contain;object-position:left center}
+.atlas-mast .journey-switch {background:#ffffff12;border-radius:11px;width:auto;flex:1;padding:3px;flex-wrap:nowrap;gap:0}
+.atlas-mast .journey-switch button {color:#e0f1fe;min-height:38px;padding:6px 8px;font-size:13px;font-weight:650;line-height:1.3}
+.atlas-mast .journey-switch [aria-pressed=true] {background:#c1f4f2;color:#052448;border-radius:8px}
+.atlas-mast .journey-switch button:hover {text-decoration:underline;text-underline-offset:4px}
+#atlasFold,#atlasTheme,.atlas-dismiss {width:44px;height:44px;flex:none;border:none;background:none;color:inherit;display:grid;place-items:center;padding:0;border-radius:12px}
+.network-hero :is(#atlasFold,#atlasTheme,#atlasFit) svg {width:20px;height:20px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#atlasFold:hover,#atlasTheme:hover {background:#ffffff21}
+.atlas-compact #atlasFold svg {transform:rotate(180deg)}
+.atlas-compact :is(#atlasTools,#discoveryDock) {display:none}
+.atlas-compact .atlas-mast {padding-bottom:10px}
+#atlasTools {display:grid;grid-template-columns:minmax(0,1fr);padding:0 14px 4px}
+.network-hero #networkTitle {color:#fff;font-size:clamp(24px,2.4vw,34px);font-weight:500;line-height:1.14;margin:10px 0 16px;overflow-wrap:anywhere}
+.network-hero .map-find button {font-weight:600;font-size:13px;border-radius:10px}
+.network-hero #searchOpen {background:#fff;color:#304d67;border:none}
+.network-hero #browseOpen {background:#ffffff0a;border:1px solid #ffffff54;color:white}
+.network-hero #browseOpen:hover {background:#ffffff20}
+.network-hero .map-layers summary {list-style:none;display:flex;align-items:center;gap:10px;color:#c1f4f2;font-weight:600;min-height:44px;padding:6px 2px}
+.map-layers summary::-webkit-details-marker {display:none}
+.map-layers summary::before {content:"";display:inline-block;width:12px;height:12px;transform:rotate(45deg) skew(-12deg,-12deg);border:1.5px solid;border-radius:2px;box-shadow:3px 3px var(--map-navy),4px 4px currentColor;margin:0 4px 3px 5px}
+.map-layers summary::after {content:"";margin:0 8px 4px auto;width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+.map-layers[open] summary::after {transform:rotate(225deg);margin-bottom:0}
+.network-hero .map-toolbar {padding:0 0 10px;grid-template-columns:minmax(0,1fr)}
+.network-hero .mode-rail {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.network-hero .mode-btn {font-size:13px;border:1px solid #ffffff38;border-radius:8px;background:#ffffff09;color:white;white-space:normal;min-height:42px}
+.network-hero .mode-btn[aria-pressed=true] {color:#0a304c;background:#a5edea}
+.network-hero .mode-btn:not(.active):hover {background:#ffffff28}
+.network-hero .atlas-flight-filters {grid-template-columns:1fr}
+.network-hero .atlas-flight-filters label {min-width:0;align-items:flex-start;display:grid}
+.network-hero .atlas-flight-filters small {color:#d5e8ef;font-size:12px}
+.network-hero .discovery-dock {
+  margin:0;overflow:auto;overscroll-behavior:contain;min-height:0;border:1px solid #ffffff9e;
+  padding:10px 14px 12px;background:#f8fbfdf7;border-radius:17px;box-shadow:0 12px 32px #001b3328;
+}
+.atlas-results-head {justify-content:space-between;min-height:38px}
+.network-hero #discoveryPrompt {color:#48617a;text-transform:uppercase;font-weight:750;letter-spacing:.12em;font-size:11px}
+.network-hero #atlasFit {display:flex;align-items:center;gap:5px;font-size:12px;color:#08696c;font-weight:700;padding:0 4px;min-height:40px;border:0;background:none}
+#atlasFit:hover {text-decoration:underline}
+.network-hero #discoveryPlaces {display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:min(37dvh,360px);scrollbar-width:thin}
+.network-hero .discovery-places button {
+  display:flex;align-items:center;gap:10px;position:relative;overflow-wrap:anywhere;
+  padding:6px 12px;min-height:49px;color:#112e50;background:#fff;font-weight:650;
+  border:1px solid #dfe8ef;border-radius:11px;transition:background .15s,border .15s;
+}
+.discovery-places img {width:52px;height:40px;border-radius:7px;object-fit:cover;margin-left:-6px;flex:none}
+.discovery-places button::after {content:"";width:6px;height:6px;border:solid #33728c;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 3px 0 auto;flex:none}
+.discovery-places button.is-saved::before {content:"♥";color:#007171;font-size:17px}
+.network-hero .discovery-places button:is(.is-linked,[aria-current],:hover,:focus-visible) {background:#dcf6f3;border-color:#329695;outline-offset:-3px}
+.network-hero .discovery-actions button,.atlas-preview-links button,.network-hero .atlas-actions button {
+  border-radius:9px;font-size:12px;padding:7px 10px;color:var(--map-navy);background:white;border:1px solid #ccdbe6;min-height:42px;font-weight:700;
+}
+.network-hero #discoveryGuide,.atlas-preview-links button:first-child:not([aria-pressed]) {color:#fff;background:var(--map-navy);flex:auto;text-align:center}
+.atlas-preview-links button[aria-pressed=true] {background:#c8f2ef;color:#036263}
+.network-hero :is(.atlas-preview-links,.discovery-actions,.atlas-actions) button:hover {text-decoration:underline;text-underline-offset:3px}
+.network-hero .atlas-actions:has(>button:first-child[hidden]+button[hidden]),.discovery-note:empty {display:none}
+.network-hero .atlas-actions button {flex:auto;color:#11636c}
+.network-hero .atlas-breadcrumbs {display:flex;gap:3px}
+.network-hero .atlas-breadcrumbs button {background:none;border:0;padding:0 3px;color:#315676;min-height:34px}
+.network-hero .atlas-breadcrumbs button[aria-current] {color:#055b62}
+.atlas-breadcrumbs button:not(:last-child)::after {content:" /";padding-inline-start:4px;color:#608093}
+.atlas-preview {position:relative;margin:0 0 6px;padding:0 0 10px;border:none;border-bottom:1px solid #d3e0e8;overflow-wrap:anywhere}
+.atlas-preview>img {aspect-ratio:2.7;display:block;border-radius:10px}
+.atlas-preview .atlas-dismiss {position:absolute;right:4px;top:4px;font-size:24px;background:#fff;border:1px solid var(--map-line)}
+.atlas-preview:has(.atlas-dismiss) h2 {padding-right:50px;min-height:40px}
+.atlas-preview p {line-height:1.5;color:#405d76}
+.atlas-services {display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}
+.atlas-services button {border:0;padding:6px 10px;background:#dceeee;color:#125a65;border-radius:8px;font-size:12px;font-weight:700;min-height:40px;flex-shrink:0}
+.atlas-services button:is(:hover,[aria-pressed=true]) {background:#116674;color:#fff}
+.atlas-services button:focus-visible {outline-offset:-3px}
+.network-hero .atlas-results-head:has(+.discovery-places>p:only-child):has(~.discovery-note:empty) {min-height:20px}
+.network-hero .discovery-dock.atlas-leaf:has(.atlas-services) :is(.atlas-results-head,.discovery-places) {display:none}
+.atlas-preview .atlas-preview-links button {flex:auto}
+.network-hero .map-utilities,.atlas-instruments {right:var(--map-inset);left:auto;position:absolute;z-index:2}
+.network-hero .map-utilities {bottom:40px;flex-direction:row-reverse}
+.atlas-instruments {top:var(--map-inset);pointer-events:none}
+.atlas-center,#atlasTheme,.network-hero .utility-stack,.network-hero .map-key {
+  border:1px solid var(--rim);background:var(--chrome);box-shadow:0 6px 18px #00102126;border-radius:13px;color:white;
+}
+.atlas-center {padding:10px 13px;letter-spacing:.045em;white-space:pre;font:600 12px/1.4 ui-monospace,monospace;color:#baf4ed}
+#atlasTheme {pointer-events:auto}
+#atlasTheme[aria-pressed=true] {background:white;color:var(--map-navy);border:1px solid var(--map-line)}
+.network-hero .utility-stack button,.network-hero .map-key summary {color:white;font-size:13px}
+.network-hero .utility-stack button {font-size:22px;border-color:var(--rim)}
+.network-hero .utility-stack button:hover {background:#ffffff24}
+.network-hero .map-legend {left:auto;right:0}
+.network-hero .map-credit {background:var(--chrome);color:#d0e5ed;font-size:10px;right:5px;bottom:3px}
+.network-hero .map-status {bottom:28px;z-index:5}
+.network-hero .map-tooltip {background:#fff;color:#062849;border:1px solid #a6d8db}
+.network-hero .map-tooltip strong {font-size:15px}
+.network-hero .fallback-pin::before {box-shadow:0 0 0 5px #69dadd44,0 0 0 6px #79e8e77a}
+.network-hero .fallback-pin:is(.is-linked,:focus-visible,:hover,[aria-pressed=true]) {z-index:2}
+.network-hero .fallback-pin:is(.is-linked,:focus-visible,:hover,[aria-pressed=true])::before {box-shadow:0 0 0 9px #6ce2d85e,0 0 0 11px var(--signal)}
+.network-hero .fallback-pin.is-linked span {display:block}
+.network-hero[data-palette=night] .fallback-pin span {color:white;background:var(--chrome);border:1px solid var(--rim)}
+.network-hero :is(.map-control-dock,.map-utilities,.atlas-instruments) :focus-visible {outline-color:#5ed4d5;outline-offset:-3px}
+@media(min-width:821px){
+  .network-hero .map-interface:has(.map-layers[open]) .map-control-dock {max-height:min(58dvh,520px)}
+  .network-hero:has(.detail-panel.open) .atlas-instruments {display:none}
+  .network-hero:has(.detail-panel.open) .utility-stack {display:flex}
+}
+@media(max-width:820px){
+  .network-hero .map-interface {display:contents}
+  .network-hero .map-control-dock,.network-hero .discovery-dock {position:absolute;z-index:3;left:var(--map-inset);right:var(--map-inset);max-width:460px;margin:auto}
+  .network-hero .map-control-dock {top:10px;max-height:52%;border-radius:15px}
+  .network-hero .atlas-mast {padding:4px 6px 4px 10px}
+  .network-hero #atlasMark {max-width:85px}
+  .network-hero .atlas-mast button {font-size:12px}
+  .network-hero #atlasTools {padding:0 10px;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;align-items:center}
+  .network-hero #networkTitle {font-size:21px;line-height:1.1;margin:2px 0 6px;grid-row:1;grid-column:1}
+  .network-hero .map-find {grid-row:1;grid-column:2;gap:5px}
+  .network-hero #searchOpen {width:44px;justify-content:center}
+  .network-hero #atlasSearchText {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .network-hero #browseOpen {min-width:44px;padding:5px}
+  .network-hero .map-layers {grid-column:1/-1}
+  .network-hero .mode-rail {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .network-hero .mode-btn {padding:3px;font-size:12px;overflow-wrap:anywhere}
+  .network-hero .map-toolbar select {font-size:16px;min-height:44px}
+  .network-hero .discovery-dock {bottom:39px;max-height:35%;padding:6px 10px 10px;border-radius:14px}
+  .network-hero #discoveryPlaces {display:flex;flex-wrap:nowrap;max-height:none;scroll-snap-type:x proximity}
+  .network-hero #discoveryPlaces button {scroll-snap-align:start;max-width:85%}
+  .network-hero .discovery-places img {width:40px;height:34px}
+  .network-hero .atlas-results-head,.network-hero #atlasFit {min-height:36px}
+  .network-hero .atlas-preview:not(:has(.atlas-dismiss)) :is(h2,img:not(.atlas-badge img)){display:none}
+  .network-hero .atlas-preview:not(:has(.atlas-dismiss)) {margin:0;padding:0 0 4px}
+  .network-hero .atlas-preview>img {display:block;float:left;width:56px;height:44px;margin:0 10px 6px 0}
+  .network-hero .atlas-preview h2 {font-size:16px;min-height:42px;display:flex;align-items:center}
+  .network-hero .atlas-preview .atlas-preview-links {clear:both}
+  .network-hero .atlas-preview:has(.atlas-dismiss) {border-bottom:0;margin:0;padding:0}
+  .network-hero .discovery-dock:has(.atlas-dismiss) :is(.discovery-actions,.atlas-breadcrumbs,.atlas-results-head,#discoveryPlaces,.atlas-actions) {display:none}
+  .network-hero .discovery-note {font-size:12px}
+  .network-hero .map-utilities {top:calc(var(--chart-top,154px) + 8px);bottom:auto;align-items:flex-start;gap:5px}
+  .network-hero .map-legend {top:calc(100% + 5px);bottom:auto;right:-30px;z-index:1}
+  .network-hero .atlas-instruments {top:calc(var(--chart-top,154px) + 8px);left:var(--map-inset);right:auto}
+  .network-hero .atlas-center {display:none}
+  .network-hero .map-key summary {font-size:11px;padding:0 6px}
+  .network-hero:has(.map-layers[open]):not(.atlas-compact) :is(.atlas-instruments,.map-utilities) {display:none}
+  .network-hero .map-status {bottom:22px}
+}
+@media(max-height:520px){
+  .network-hero .map-control-dock {max-height:50%;overflow:auto}
+  .network-hero .map-interface:has(.map-layers[open]) .map-control-dock {max-height:65%}
+  .network-hero .map-utilities {right:var(--map-inset);top:auto;bottom:24px}
+  .network-hero .map-legend {bottom:calc(100% + 6px);top:auto}
+}
+@media(max-height:520px) and (max-width:820px){
+  .network-hero .map-control-dock,.network-hero .discovery-dock {max-width:55%;margin:0;right:auto;width:55%}
+  .network-hero .atlas-instruments {left:auto;right:var(--map-inset);top:12px}
+  .network-hero .map-key {position:absolute;bottom:50px;right:0}
+  .network-hero .map-interface:has(.map-layers[open]) .map-control-dock {max-height:calc(100% - 20px);z-index:4}
+  .network-hero .map-interface:has(.map-layers[open]) #discoveryDock {visibility:hidden}
+}

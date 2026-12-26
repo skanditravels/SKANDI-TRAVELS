@@ -100,5 +100,36 @@
       window.parent.postMessage({source:"SKANDI_SUPPORT_CHAT", type:"DESTINATION_OPEN_ALEXANDRA",payload:{suggestion:(subject+" — "+prompt).slice(0,400)}},"*");
     };
   }
-  window.SKANDI_JOURNEY = {ids,remember,pin,share,label,scroller,position,ask};
+  // Recolor the loaded vector style in place, retaining credits, data and camera.
+  const charts = {
+    night:{sea:"#082448",land:"#224568",park:"#204b60",coast:"#5689a2",grid:"#69b3c9",ink:"#ebfcff",halo:"#082448",accent:"#68e0df",road:"#43627d"},
+    day:{sea:"#cce6ef",land:"#f6f7f2",park:"#dfede4",coast:"#83aabb",grid:"#477b94",ink:"#122b51",halo:"#ffffff",accent:"#027c8a",road:"#d4dae0"}
+  };
+  function styleMap(map,theme,local=false){
+    const c=charts[theme]||charts.day;
+    for(const layer of map.getStyle?.()?.layers||[]){
+      if(layer.id.startsWith("sk-"))continue;
+      const key=(layer["source-layer"]||layer.id).toLowerCase();
+      const paint=(name,value)=>map.setPaintProperty(layer.id,name,value);
+      if(layer.type==="background")paint("background-color",c.land);
+      if(layer.type==="fill"){
+        paint("fill-color",/water|ocean/.test(key)?c.sea:/landcover|park|forest/.test(key)?c.park:/building/.test(key)?c.road:c.land);
+      }
+      if(layer.type==="line"){
+        paint("line-color",/water/.test(key)?c.sea:/boundary|border/.test(key)?c.coast:c.road);
+      }
+      if(layer.type==="symbol"){
+        if(!local&&/poi|transportation|road|housenumber/.test(key)){
+          map.setLayoutProperty(layer.id,"visibility","none");
+        }else if(layer.layout?.["text-field"]){
+          paint("text-color",c.ink);
+          paint("text-halo-color",c.halo);
+        }
+      }
+    }
+  }
+  function mapTheme(){
+    try{return sessionStorage.getItem("SKANDI_MAP_PALETTE")==="day"?"day":"night";}catch(_){return "night";}
+  }
+  window.SKANDI_JOURNEY = {ids,remember,pin,share,label,scroller,position,ask,charts,styleMap,mapTheme};
 })();

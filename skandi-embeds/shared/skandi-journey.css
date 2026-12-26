@@ -41,3 +41,9 @@
 @media(prefers-reduced-motion:reduce){
   .sj-page *,.network-app *,.sj-page .sj-status::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+.sj-page .sj-location-map[data-palette] {border-radius:14px;overflow:hidden}
+.sj-page .sj-location-map[data-palette] .sj-location-marker {box-shadow:0 0 0 5px #52c9ce55,0 3px 12px #08244845}
+.sj-page .sj-location-map[data-palette] .sj-location-marker:is(.is-highlighted,:focus-visible,.primary) {
+  outline:3px solid #fff;box-shadow:0 0 0 8px #30b9ba,0 0 0 13px #84ebed55;z-index:3
+}
