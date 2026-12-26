@@ -1369,6 +1369,13 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
     </div>
     
     <div class="top-actions">
+      <span id="opsReportAccess" hidden="">
+        <button type="button" class="icon-btn" id="opsReportForms" title="Report templates" aria-label="Open report templates in Document Control">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"></path>
+          </svg>
+        </button>
+      </span>
       <!-- Profile/Settings entry point -->
       <button class="icon-btn" title="Settings" data-skandi-handler-0=""><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" width="1.5em" height="1.5em">
   <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></path>
@@ -3130,6 +3137,11 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     }
 
     function applyBootstrap(rawPayload) {
+      const reportAccess=document.getElementById("opsReportAccess");
+      if (reportAccess) {
+        reportAccess.hidden=rawPayload?.canOpenReports!==true;
+        document.getElementById("opsReportForms").onclick=()=>postToWix("OPS_OPEN_REPORTS");
+      }
       const payload = asObject(rawPayload?.bootstrap ?? rawPayload?.data ?? rawPayload);
       const assignments = asArray(payload.assignments);
       const staff = asArray(payload.staff ?? payload.crewData ?? payload.employees);

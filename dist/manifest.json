@@ -910,8 +910,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "9861de8872f42110d77c7b2bd5e2a2a1157bf2511da22b431f1b80853d881fdc",
-      "bytes": 750899
+      "sha256": "a48fc43518473eedda9108c1794123854166984a5c127590b0de4bb7268c6dd9",
+      "bytes": 798046
     },
     {
       "key": "transfers",
@@ -2440,8 +2440,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/success-factors/success-factors.receiver.html",
       "receiverFile": "riaintra-embeds/success-factors/success-factors.receiver.html",
-      "sha256": "4de9ecbefe59778e8e2b822a1b59c30f4b2b6c85ad24835cf3a3b92a137e9f88",
-      "bytes": 557879
+      "sha256": "9735da10f17a0e8b9cf62773560a4a13eb469dd5f4d1fea6a0dfa921c42fe8e9",
+      "bytes": 558537
     },
     {
       "key": "legalInternal",
@@ -2650,6 +2650,7 @@
         "OPS_CONTROL_FAILED",
         "OPS_ERROR",
         "OPS_LOGOUT",
+        "OPS_OPEN_REPORTS",
         "OPS_READY",
         "OPS_REFRESH",
         "SKANDI_OPS_CONTROL",
@@ -2661,8 +2662,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/ops-control/skandi-ops-control.receiver.html",
       "receiverFile": "altea-embeds/ops-control/skandi-ops-control.receiver.html",
-      "sha256": "fc6f07b3046c57383b9aaa8d348c5be06457644ce95a2894d68f86aef0cdfa55",
-      "bytes": 268675
+      "sha256": "61797dc35d70e41d6e782adb644daffb631d1bb8a655c04fc52a3f63686cc32f",
+      "bytes": 269377
     },
     {
       "key": "eos",
@@ -2902,8 +2903,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "d38a6d0967af3b9d37ff13ea09b0e681e4c280a5d7bf52e75853d746657f5be2",
-      "bytes": 811108
+      "sha256": "4b9addbe6deea31f4f771923fb0b291ec94cb41279790b6a81a3ff814b66f83e",
+      "bytes": 817225
     },
     {
       "key": "uniformCenter",
@@ -3409,8 +3410,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/policy-control/skandi-policy-control.receiver.html",
       "receiverFile": "riaintra-embeds/policy-control/skandi-policy-control.receiver.html",
-      "sha256": "fc436df65466c3069795714aeb9606ea1d6617b8e7537eea70bb819f946f71e1",
-      "bytes": 522823
+      "sha256": "2cc06594771a2589aaf48e4c2028a8d2388deaf8917ca45abe1766c89aad9128",
+      "bytes": 531137
     },
     {
       "key": "mediaControl",
@@ -3892,8 +3893,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
       "receiverFile": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
-      "sha256": "5a8bc51b06ae012938bd2c9ca28b221476e5f59b2b620188c1fa6750dcca722f",
-      "bytes": 162318
+      "sha256": "dd76d5b528e64bbae1ffb4f69a61d7af2f64349d4542882ee23a1b242a794850",
+      "bytes": 163108
     },
     {
       "key": "transportCompliance",

@@ -2592,7 +2592,10 @@ function display(row,key) {
   if (key==="category") return words(value);
   return value ?? "—";
 }
+let collection="";
+const collections={reports:"Report templates",agreements:"Agreement templates"};
 function records() {
+  if(tab==="definitions"&&collection)return state.definitions.filter(d=>d.active&&d.collection===collection);
   const definitions = new Map(state.definitions.map(r=>[r.code,r]));
   return state[tab].map(r=>{
     const def = definitions.get(r.document_code);
@@ -2623,7 +2626,7 @@ function render() {
   const start = page*size;
   visible = rows.slice(start,start+size);
   const [title,...cols] = tabs[tab];
-  $("pageTitle").textContent = title;
+  $("pageTitle").textContent = collections[collection]||title;
   $("thead").innerHTML = "<tr>"+cols.map(k=>"<th>"+(headings[k]||words(k))+"</th>").join("")+'<th aria-label="Open record"></th></tr>';
   $("tbody").innerHTML = visible.map((r,i)=>"<tr>"+cols.map(k=>
     '<td data-label="'+(headings[k]||words(k))+'">'+(k.endsWith("status") ? status(r[k]) : esc(display(r,k)))+"</td>"
@@ -2631,7 +2634,7 @@ function render() {
   $("count").textContent = (rows.length ? (start+1)+"–"+(start+visible.length)+" of " : "")+rows.length+
     (state[tab].length>=1000 ? " · first 1,000 loaded" : "");
   $("empty").hidden = !!visible.length || !ready;
-  $("empty").textContent = state[tab].length ? "No matches. Try a different search or filter." : "No records to show.";
+  $("empty").textContent = collection?"No active templates match. Select Definitions to see all templates.":state[tab].length ? "No matches. Try a different search or filter." : "No records to show.";
   $("prevPage").disabled = page===0;
   $("nextPage").disabled = start+size>=rows.length;
 }
@@ -2886,7 +2889,8 @@ function instanceView(data) {
     request("CHANGE",{...stamp,action,fields});
   };
 }
-function switchTab(next) {
+function switchTab(next,filter="") {
+  collection=filter;
   tab=next;
   document.querySelectorAll(".dc [data-tab]").forEach(b=>{
     if (b.dataset.tab===tab) b.setAttribute("aria-current","page");
@@ -2952,6 +2956,12 @@ window.addEventListener("message",e=>{
     $("newBtn").disabled=!state.definitions.some(d=>d.active);
     filters();
     if (p.openDocumentId) request("VIEW",{documentId:p.openDocumentId});
+    else if (p.templateCode||p.templateVersion) {
+      switchTab("definitions");
+      if (/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(p.templateCode)&&/^\d{1,6}\.\d{1,6}$/.test(p.templateVersion))
+        request("VIEW",{code:p.templateCode,templateVersion:p.templateVersion});
+      else message("Invalid template link. Check the current version.",true);
+    } else if (Object.hasOwn(collections,p.collection)) switchTab("definitions",p.collection);
   } else if (operation==="TAB" || operation==="REFRESH") {
     if (p.tab===tab && Array.isArray(p.rows)) {state[tab]=p.rows;filters();}
   } else if (operation==="VIEW") {

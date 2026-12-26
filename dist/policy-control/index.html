@@ -1563,6 +1563,28 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root #creator .dc-filters button[data-key="reminders"][aria-pressed="false"]{background:#fff4d6;color:#744300;border-color:#d3aa64}
 #skandi-app-root #creator .rv-panel details,#skandi-app-root #creator .rv-panel label,#skandi-app-root #creator .rv-panel .dc-actions{min-width:0}
 @media(max-width:680px){#skandi-app-root #releaseHistory #rvRestore input,#skandi-app-root #creator .rv-panel select,#skandi-app-root #policyApp .pr-panel select{font-size:16px}}
+
+/* One distribution report in the creator and the policy register. */
+#skandi-app-root :is(#creator,#policyApp) .dist-grid a svg{margin-left:5px;vertical-align:middle}
+#skandi-app-root #creator .dc-studio .dc-edit nav button[data-step="distribution"]{grid-column:1/-1}
+#skandi-app-root #creator .dc-work.dc-distributing{display:block;max-width:1080px}
+#skandi-app-root #creator .dc-distributing .dc-preview{display:none}
+#skandi-app-root #creator .dc-distributing .dc-edit nav{flex-wrap:wrap}
+#skandi-app-root #creator .dc-distributing .dc-panel{padding:clamp(14px,3vw,30px)}
+#skandi-app-root :is(#creator,#policyApp) .dist-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#skandi-app-root :is(#creator,#policyApp) .dist-heading h2{margin:0;overflow-wrap:anywhere}
+#skandi-app-root :is(#creator,#policyApp) .dist-summary{color:#445f7b;font-size:13px;margin:4px 0 21px;line-height:1.6}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:22px 36px;align-items:start}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid h3{margin:0;color:#1d2244;font:700 17px/1.5 Arial,sans-serif;border-bottom:2px solid #1d2244;padding:0 0 8px}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid ul{list-style:none;padding:0;margin:0}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid li{border-bottom:1px solid #dce4ed;padding:14px 0;overflow-wrap:anywhere}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid li div{display:flex;gap:5px 12px;flex-wrap:wrap;justify-content:space-between;align-items:baseline;color:#1d2244;font-size:15px}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid li p{font-size:14px;color:#425c73;line-height:1.5;margin:5px 0 0}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid a{display:inline-block;font-size:14px;color:#075697;text-decoration:underline;text-underline-offset:3px;padding:9px 0 3px}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid [data-state]{font-size:13px;color:#375577;font-weight:700}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid :is([data-state=available],[data-state=pass]){color:#006647}
+#skandi-app-root :is(#creator,#policyApp) .dist-grid :is([data-state=unlinked],[data-state=attention]){color:#94430a}
+#skandi-app-root :is(#creator,#policyApp) .dist-note{font-size:13px;color:#485e73;line-height:1.5;margin:20px 0 0}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -4241,7 +4263,34 @@ function policyHistory(p,revisions,request,restore){
   open({title:p.title,current,versions,load:id=>request(...resolve(id)),
     restore:restore?(id,reason)=>restore(...resolve(id),reason):null});
 }
-window.SkandiRelease=Object.freeze({creatorHistory,policyHistory,timeline,sectionPicker,deadline});
+const states={
+  ready:"Ready",staged:"Staged",scheduled:"Scheduled",attention:"Needs attention",
+  available:"Available",conditional:"Conditional",restricted:"Restricted",unlinked:"Not linked"
+};
+function destination(item) {
+  let link="";
+  try {
+    const url=new URL(item.href);
+    if(url.protocol==="https:"&&!url.username&&!url.password)
+      link=`<a href="${esc(url.href)}" rel="noopener noreferrer" target="_blank">Open ${esc(item.name)}<svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 13 13 3M4 3h9v9"/></svg></a>`;
+  } catch { /* No reader link until the active revision is confirmed. */ }
+  return `<li><div><strong>${esc(item.name)}</strong><span data-state="${esc(item.status)}">${esc(states[item.status])}</span></div>
+    <p>${esc(item.detail)}</p>${link}</li>`;
+}
+function distribution(report) {
+  if(!report?.checks?.length||!report?.destinations?.length)throw Error("CREATOR_UNCONFIRMED");
+  const time=value=>new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"});
+  const evidence=[report.version?"Version "+report.version:"Saved draft",
+    report.publishedAt?"Published "+time(report.publishedAt):"", "Checked "+time(report.checkedAt)].filter(Boolean);
+  return `<div class="dist-summary">${esc(evidence.join(" · "))}</div>
+    <div class="dist-grid">
+      <section><h3>Destinations</h3><ul>${report.destinations.map(destination).join("")}</ul></section>
+      <section><h3>Release checks</h3><ul>${report.checks.map(c=>`<li>
+        <div><strong>${esc(c.label)}</strong><span data-state="${c.ok?"pass":"attention"}">${c.ok?"Passed":"Check"}</span></div>
+        <p>${esc(c.detail)}</p></li>`).join("")}</ul></section>
+    </div><p class="dist-note">Availability reflects the saved revision at the time shown. Checking again never publishes, sends a copy or creates a record.</p>`;
+}
+window.SkandiRelease=Object.freeze({distribution,creatorHistory,policyHistory,timeline,sectionPicker,deadline});
 })();
 
 // One editable text flow. Native column fragmentation keeps selections, lists,
@@ -4493,7 +4542,7 @@ const errors={
 };
 const unknown="The action could not be confirmed. Check the register and destination before retrying.";
 let profiles=null,tableSources=null;
-let revisionManagement=false,releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
+let distributionEnabled=false,revisionManagement=false,releaseWorkflow=false,releaseChecks=false,inboxRows=[],reviewActor="";
 let state="checking",listWarning="",formHeadings=false;
 let shared,caps={},categories=[],rows=[],row=null,d=null,step="details",dirty=false,waiting=false,seq=0,pending,started=false;
 const $=id=>document.getElementById(id);
@@ -5302,7 +5351,7 @@ async function autosave(){
     row=result.row;rows=[row,...rows.filter(x=>x.id!==id)];
     // Do not redraw the canvas while typing, even when the server normalizes whitespace.
     baseline=snapshot;dirty=JSON.stringify(d)!==baseline;
-    if(step==="review")root.querySelector(".dc-panel").innerHTML=review();
+    if(step==="review"||step==="distribution")root.querySelector(".dc-panel").innerHTML=panel();
   }catch(err){
     savePaused=true;dirty=true;
     notice("Autosave paused. "+(errors[err.message]||unknown),true);
@@ -5334,7 +5383,7 @@ function outline(){
 function inspector(){
   if(!editable())return;
   const page=$("dcPage");
-  const direct=!variant()&&!customerCopy&&step!=="languages"&&step!=="review";
+  const direct=!variant()&&!customerCopy&&step!=="languages"&&step!=="review"&&step!=="distribution";
   const bind=(element,type,i,key,value)=>{
     if(!element)return;
     const rich=key==="body"&&richSections;
@@ -5497,8 +5546,26 @@ function condition(s){
     <small>Checked when the document is created. Preview shows all sections until you test a booking.</small>`:""}
   </fieldset>`;
 }
+function canInspect(){
+  return distributionEnabled&&!row?.assigned&&row?.status!=="PROCESSING";
+}
+function distribution(){
+  return `<div class="dist-heading"><h2>Distribution</h2><div class="dc-actions">
+    ${button("verify-distribution","Check again",dirty||!row?"disabled":"")}
+    ${button("go-review","Back to review")}</div></div>
+    <div id="dcDistribution" aria-live="polite">${dirty||!row?"Save your draft to check this revision.":"Check this saved revision to see where it can be used."}</div>`;
+}
+async function loadDistribution(){
+  const slot=$("dcDistribution");
+  if(!slot||!canInspect()||dirty||!row)return;
+  slot.textContent="Checking the saved revision and its destinations…";
+  try{
+    const {report}=await request("DISTRIBUTION",{id:row.id,updatedAt:row.updatedAt});
+    slot.innerHTML=window.SkandiRelease.distribution(report);
+  }catch(e){slot.textContent=errors[e.message]||"Could not check distribution. Refresh the document and try again.";}
+}
 function panel(){
-  return ({details,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]();
+  return ({details,distribution,design:designPanel,languages:languagesPanel,sections:chapters,fields,review})[step]();
 }
 function openPicker(title,html){
   const dialog=$("dcPicker");
@@ -5808,7 +5875,7 @@ function testPicker(){
     ${exampleTables()}${button("test-pdf","Preview test PDF","","dc-primary")}`);
 }
 
-function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review"};}
+function tabs(){return {details:"Details",...(editions?{design:"Design"}:{}),sections:d.kind==="AGREEMENT"?"Terms":"Sections",...(hasFields(d)?{fields:"Fields"}:{}),...(editions?{languages:"Languages"}:{}),review:"Review",...(canInspect()?{distribution:"Distribution"}:{})};}
 let hideOutline=false,hideEditor=false;
 function panelControls(){
   return `<div class="dc-layout" role="group" aria-label="Workspace layout">
@@ -5836,18 +5903,20 @@ root.addEventListener("keydown",e=>{
 });
 function editor(){
   const locked=row&&row.status!=="DRAFT";
-  if(locked)step="review";
+  const inspecting=canInspect()&&step==="distribution";
+  if(locked&&!inspecting)step="review";
+  const menu=locked?(canInspect()?{review:"Review",distribution:"Distribution"}:{}):tabs();
   return `<div class="dc-head"><div><small>${esc(kinds[d.kind].toUpperCase())} &nbsp; / &nbsp; <span id="dcState">${dirty?"Unsaved changes":esc(labels[row?.status])}</span></small>
     <h1 id="dcName">${esc(d.title||"New "+kinds[d.kind].toLowerCase())}</h1></div><div class="dc-actions">${button("home","All documents")}
     ${releaseWorkflow&&row&&step!=="review"?button("history","Version history"):""}
     ${translationCenter?button("translations","Translation Center"):""}
     ${locked?"":button("undo","Undo",'title="Undo (Ctrl/Command Z)"')+button("redo","Redo",'title="Redo (Ctrl/Command Shift Z)"')+button("save","Save draft","","dc-primary")}</div></div>
-    ${locked?"":panelControls()}
+    ${locked||inspecting?"":panelControls()}
     <dialog id="dcPicker" aria-labelledby="dcPickerTitle"></dialog>
-    <div class="dc-work ${locked?"":`dc-studio${hideOutline?" dc-no-outline":""}${hideEditor?" dc-no-editor":""}`}">${locked?"":outline()}<div class="dc-edit">${locked?"":`<nav>${Object.entries(tabs()).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
-      ${locked?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
+    <div class="dc-work ${inspecting?"dc-distributing":locked?"":`dc-studio${hideOutline?" dc-no-outline":""}${hideEditor?" dc-no-editor":""}`}">${locked||inspecting?"":outline()}<div class="dc-edit">${!Object.keys(menu).length?"":`<nav>${Object.entries(menu).map(([id,label])=>button("tab",label,`data-step="${id}" aria-pressed="${id===step}"`)).join("")}</nav>`}
+      ${locked||inspecting?"":button("canvas","Back to canvas","","dc-jump")}<div class="dc-panel">${panel()}</div></div>
     <aside class="dc-preview"><div class="dc-between">${Object.keys(d.translations||{}).length?languageMenu():(locked?"<strong>Preview</strong>":"<strong>Document canvas</strong>")}${!locked&&d.booking&&bindings&&actualPreview&&!d.signature?button("test","Test booking"):""}${actualPreview?button("actual-pdf","Actual PDF preview"): ""}${d.booking?button("copy",customerCopy?"Show staff copy":"Show customer copy"):""}${locked?"":button("properties","Properties","","dc-jump")}</div>
-    ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
+    ${richSections&&window.SkandiPages?`<div class="dc-canvas-tools">${window.SkandiRich.toolbar()}</div>`:""}<p class="dc-hint">${locked||variant()||customerCopy||step==="review"||step==="languages"||inspecting?"Read-only preview.":"Edit text on the page. Select a block to adjust its properties."} Use Actual PDF preview to check the final print layout.${!locked&&bindings?(row?" Changes autosave.":" Save once to enable autosave."):""}</p><div id="dcPage">${sheet()}</div></aside></div>`;
 }
 function draw(){
   window.SkandiPages?.clear();
@@ -5856,6 +5925,7 @@ function draw(){
   const outlineTop=root.querySelector(".dc-outline")?.scrollTop||0;
   const html=d?editor():landing();
   root.innerHTML=`<div id="dcNotice" role="status" aria-live="polite" hidden></div>${html}`;
+  if(d&&step==="distribution"){rememberChange();return;}
   if(d){
     renderSheet();inspector();window.SkandiPages?.mount($("dcPage"),previewDesign());rememberChange();
     root.querySelector(".dc-preview").scrollTop=pageTop;
@@ -5878,7 +5948,8 @@ function update(target=document.activeElement){
 function navigate(target){
   const switching=!!root.querySelector(".dc-work");
   step=target;draw();
-  if(switching&&window.innerWidth<=790)root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});
+  if(target==="distribution")scrollHome();
+  else if(switching&&window.innerWidth<=790)root.querySelector(".dc-edit")?.scrollIntoView?.({block:"start"});
   else scrollHome();
 }
 function select(saved){
@@ -5904,6 +5975,7 @@ async function load(){
     state="online";caps=result.caps;rows=result.rows;categories=result.categories;
     releaseWorkflow=!!(result.releaseWorkflow&&window.SkandiRelease);
     releaseChecks=releaseWorkflow&&result.releaseChecks===true;
+    distributionEnabled=releaseChecks&&result.distribution===true&&!!window.SkandiRelease.distribution;
     revisionManagement=releaseWorkflow&&result.revisionManagement===true;
     inboxRows=releaseWorkflow?result.inbox||[]:[];reviewActor=result.reviewActor||"";
     if(result.inboxUnavailable)listWarning+=" Review assignments are unavailable. Refresh to retry.";
@@ -6213,6 +6285,13 @@ root.addEventListener("click",e=>{
   if(action==="drop-language"&&variant()&&window.confirm("Remove this edition from the draft?")){
     delete d.translations[viewLanguage];viewLanguage="";dirty=true;draw();return;
   }
+  if(action==="verify-distribution"||action==="tab"&&btn.dataset.step==="distribution"){
+    if(!canInspect())return;
+    if(saving)return notice("Wait for the draft save to finish.");
+    if(action==="tab")navigate("distribution");
+    if(!dirty&&row)return run("Checking distribution…",loadDistribution);
+    return;
+  }
   if(action==="tab"){
     if(btn.dataset.pos!==undefined)position[btn.dataset.step]=Number(btn.dataset.pos);
     if(!["review","languages"].includes(btn.dataset.step))viewLanguage="";
@@ -6317,6 +6396,12 @@ root.addEventListener("click",e=>{
     select((await request("OPEN",{id:row.id})).row);navigate("review");
   });
   if(action==="publish"||action==="stage"||action==="recover"){
+    const showResult=async()=>{
+      if(row.status==="PUBLISHED"&&canInspect()){
+        navigate("distribution");
+        await loadDistribution();
+      }else navigate("review");
+    };
     const staging=action==="stage"||action==="recover"&&row?.recovery==="STAGE";
     const question=staging?"Send this PDF to DocuNet Administration for review?":manual(d)?"Publish this revision to the selected DocuNet audience?":"Publish this template in Document Control for new documents?";
     if(dirty||!window.confirm(question))return;
@@ -6325,13 +6410,14 @@ root.addEventListener("click",e=>{
       catch(err){
         try{
           const saved=(await request("OPEN",{id:stamp.id})).row;
-          select(saved);navigate("review");
+          select(saved);await showResult();
           if(saved.receipt&&saved.status===(staging?"STAGED":"PUBLISHED"))
             return staging?"DocuNet draft confirmed. Review before publishing.":"Publication confirmed in "+saved.receipt.destination+".";
         }catch{/* keep the current view */}
         throw err;
       }
-      navigate("review");return staging?"DocuNet draft verified. Publish after review.":"Published to "+row.receipt.destination+".";
+      await showResult();
+      return staging?"DocuNet draft verified. Publish after review.":"Published to "+row.receipt.destination+".";
     });
   }
 });
@@ -6365,7 +6451,10 @@ window.SKANDICreator={show,referenceContext,sharedLibrary,hasLibrary:()=>library
     root.querySelector('[data-dc="filter"][data-key="attention"]').textContent="Needs attention"+(count?" ("+count+")":"");
   }
 },async comparePolicy(policyId,updatedAt,revisionId,prior=false){return request("POLICY_COMPARE",{policyId,updatedAt,revisionId,prior});},
-async reviewPolicy(input){
+async policyDistribution(input){
+  try{return (await request("POLICY_DISTRIBUTION",input)).report;}
+  catch(error){throw Error(errors[error.message]||unknown);}
+},async reviewPolicy(input){
   try{return await request("POLICY_REVIEW",input);}
   catch(error){throw Error(errors[error.message]||unknown);}
 },async previewPolicy(policy,language){if(!actualPreview||pending)throw Error("The actual PDF preview is not available. Update the Wix backend or finish the current request.");return (await request("POLICY_PREVIEW",{policy,language})).file;},supportsRich:()=>richSections,connection(reason){
@@ -6425,9 +6514,10 @@ function updateButtons(){const has=!!current;for(const id of ['saveBtn','publish
    if(current.replacement.processing)$("publishBtn").disabled=true;
  }
  $("downloadBtn").classList.toggle('hidden',!has||dirty||!safeUrl(current?.pdfUrl));$('downloadBtn').href=has?safeUrl(current?.pdfUrl)||'#':'#';$('exportHtmlBtn').disabled=!has;}
-function navigation(){const s=NAV.map(([id,title])=>`<button class="nav ${view===id?'active':''}" type="button" data-view="${id}">${esc(title)}</button>`).join('');$('desktopNav').innerHTML=s;$('mobileNav').innerHTML=s}
-function shell(){navigation();const titles={documents:'Policy documents',editor:'Document editor',preview:'Website preview',import:'Smart document import',history:'Policy history'};$('pageTitle').textContent=titles[view];$('pageSubtitle').textContent=({documents:'Search and manage the official policy register.',editor:'Edit metadata, formatting, sections and controlled links.',preview:'Preview the structured web policy before publication.',import:'Extract and review source evidence before applying any values.',history:'View authoritative revision and approval history.'})[view];$('counter').textContent=view==='documents'?`${policies.length} policies`:current?`${current.documentId||'Unsaved policy'} · ${current.status||'Draft'}`:'';updateButtons()}
-function render(){window.SkandiPages?.clear();shell();const renderers={documents:renderDocuments,editor:renderEditor,preview:renderPreview,import:renderImport,history:renderHistory};renderers[view]();
+let distributionEnabled=false,inspection=null;
+function navigation(){const entries=distributionEnabled?[...NAV,["distribution","Distribution"]]:NAV;const s=entries.map(([id,title])=>`<button class="nav ${view===id?'active':''}" type="button" data-view="${id}">${esc(title)}</button>`).join('');$('desktopNav').innerHTML=s;$('mobileNav').innerHTML=s}
+function shell(){navigation();const titles={documents:'Policy documents',editor:'Document editor',preview:'Website preview',import:'Smart document import',history:'Policy history',distribution:'Distribution'};$('pageTitle').textContent=titles[view];$('pageSubtitle').textContent=({documents:'Search and manage the official policy register.',editor:'Edit metadata, formatting, sections and controlled links.',preview:'Preview the structured web policy before publication.',import:'Extract and review source evidence before applying any values.',history:'View authoritative revision and approval history.',distribution:'Check the saved revision and where readers can find it.'})[view];$('counter').textContent=view==='documents'?`${policies.length} policies`:current?`${current.documentId||'Unsaved policy'} · ${current.status||'Draft'}`:'';updateButtons()}
+function render(){window.SkandiPages?.clear();shell();const renderers={documents:renderDocuments,editor:renderEditor,preview:renderPreview,import:renderImport,history:renderHistory,distribution:renderDistribution};renderers[view]();
   if(view==="history")policyReviewPanel();
   if(view==="editor"&&reviewEnabled&&current?._id){
     const frozen=policyFrozen();
@@ -6715,6 +6805,27 @@ function policyReviewPanel(){
   };
 }
 
+async function renderDistribution(){
+ const p=current;
+ if(!p?._id||dirty||busy){
+   $("content").innerHTML=`<div class="card empty">${busy?"Wait for the current request to finish.":p?"Save your changes before checking distribution.":"Open a policy to check distribution."}</div>`;
+   return;
+ }
+ $("content").innerHTML=`<div class="card"><div class="card-head dist-heading"><h2>${esc(p.title)}</h2>
+   <button type="button" class="button" id="checkPolicyDistribution" disabled>Check again</button></div>
+   <div class="card-body" id="policyDistribution" aria-live="polite">Checking this policy and its destinations…</div></div>`;
+ const slot=$("policyDistribution"),btn=$("checkPolicyDistribution");
+ const key=p._id+"@"+p.updatedAt;
+ btn.onclick=renderDistribution;
+ if(inspection?.key!==key)
+   inspection={key,result:window.SKANDICreator.policyDistribution({policyId:p._id,updatedAt:p.updatedAt})};
+ const task=inspection;
+ try{
+   const report=await task.result;
+   if(slot===$("policyDistribution")&&current===p&&!dirty)slot.innerHTML=window.SkandiRelease.distribution(report);
+ }catch(error){slot.textContent=error.message||"Check distribution again.";}
+ finally{btn.disabled=false;if(inspection===task)inspection=null;}
+}
 function renderHistory(){if(!current){$('content').innerHTML='<div class="card empty">Select a policy to inspect its version history.</div>';return}$('content').innerHTML=`<div class="card"><div class="card-head"><h2>Controlled revision history</h2><span class="small muted">Read-only Supabase revision log</span></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Version</th><th>Changed by</th><th>Summary</th></tr></thead><tbody>${revisions.map(r=>`<tr><td>${esc(fmtDate(r.created_at))}</td><td>${esc(r.action)}</td><td>${esc(r.version_from||'—')} → ${esc(r.version_to||'—')}</td><td>${esc(r.created_by_name||r.created_by_sk_id||'System')}</td><td>${esc(r.change_summary||'')}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No revision events have been recorded.</td></tr>'}</tbody></table></div></div>`;}
 function openPolicy(id){if(current?._id===id){view='editor';render();return}attemptLeave({kind:'policy',id})}
 function savePolicy(after=''){if(!current)return;if(view==='editor')syncEditor();const p=current;if(!window.SKANDICreator?.supportsRich?.()&&/data:image\/(?:jpeg|png);base64,/.test(JSON.stringify(p))){status('Update the Wix backend before saving embedded images.','error');return}if(p.__controlledImportWarning){status(`Version reconciliation required: controlled source ${p.__controlledImportWarning.sourceVersion} vs observed live policy ${p.__controlledImportWarning.liveVersion}. Compare the published record before saving.`, 'error');return}if(!clean(p.title)||!clean(p.documentId)||!clean(p.effectiveDate)){status('Policy name, document ID and effective date are required.','error');view='editor';render();return}if(!(p.sections||[]).length){status('Add at least one policy section.','error');view='editor';render();return}if(busy)return;busy=true;pendingAction=after;saveIntent='save';saveRevision=editorRevision;updateButtons();refreshDocumentState();status('Saving policy to the controlled register…');post('POLICY_SAVE_REQUEST',policyRequest(current))}
@@ -6756,7 +6867,7 @@ function download(){
   const blob=new Blob(['<!DOCTYPE html><meta charset="utf-8"><title>Policy</title>',doc.body.innerHTML],{type:'text/html;charset=utf-8'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=(current.documentId||'policy').replace(/[^a-z0-9_-]/gi,'_')+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function renderLinkOptions(){const q=clean($('linkSearch').value).toLowerCase();const items=policies.filter(p=>[p.title,p.documentId,p.category].join(' ').toLowerCase().includes(q)).filter(p=>p.slug&&p._id&&p.status==='Published'&&((current?.scope==='internal')||p.scope==='external'));$('linkOptions').innerHTML=items.slice(0,70).map(p=>`<button class="button" style="width:100%;justify-content:flex-start;margin-bottom:7px" data-insert-policy="${esc(p._id)}">${esc(p.title)} <small class="muted">${esc(p.documentId)} · ${esc(p.scope)}</small></button>`).join('')||'<p class="muted">No matching policies with published routes.</p>'}
 function insertLink(id){const p=policies.find(x=>x._id===id);if(!p||p.status!=='Published'||(current?.scope==='external'&&p.scope!=='external'))return;const path=p.route;const safe=safeUrl(path);if(!safe)return;restoreSelection();const label=window.getSelection()?.toString()||p.title;document.execCommand('insertHTML',false,`<a href="${esc(safe)}" rel="noopener noreferrer">${esc(label)}</a>`);$('policyLinkModal').classList.add('hidden');setDirty(true)}
-function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){reviewEnabled=!!(p.releaseWorkflow&&window.SkandiRelease);revisionsEnabled=reviewEnabled&&p.revisionManagement===true;policyEditionsEnabled=p.editions===true;centerEnabled=!!(p.translationCenter&&window.SkandiTranslations&&window.SkandiRich);bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
+function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m.source!==PARENT)return;const p=m.payload||{};if(m.type==='POLICY_BOOTSTRAP'){reviewEnabled=!!(p.releaseWorkflow&&window.SkandiRelease);revisionsEnabled=reviewEnabled&&p.revisionManagement===true;distributionEnabled=!!(reviewEnabled&&p.distribution===true&&window.SkandiRelease.distribution);policyEditionsEnabled=p.editions===true;centerEnabled=!!(p.translationCenter&&window.SkandiTranslations&&window.SkandiRich);bootstrapped=true;busy=false;if(!p.ok){window.SKANDICreator.connection('Staff access to Policy Control is required. Check your session and try again.');return}profile=p.profile||{};policies=p.policies||[];policyCatalog=policies;reviewSummary=p.reviewSummary||{};status('');render();if(window.SKANDICreator && !current){
   window.SKANDICreator.init({post,extractFile,analyzeDocument,flatten,richPlain,canOpen:()=>!current&&!dirty,
     policyRows:()=>policyCatalog,
     policyReferences:()=>{
@@ -6800,6 +6911,7 @@ function onMessage(e){if(e.source!==window.parent)return;const m=e.data||{};if(m
  else if(intent==='save')status(`Policy changes saved${current.documentId?' · '+current.documentId:''}. ${current.status==='Published'?'This record remains Published and saved edits may already be visible publicly.':'The policy has not been published.'}`, 'success');
  else status(p.message||'Policy action completed.','success');
  if(p.pdfWarning&&intent==='save')toast(p.pdfWarning);
+ if(distributionEnabled&&intent==="publish"&&current.active&&current.status==="Published"&&!dirty)view="distribution";
  render();
  if(current?._id&&view!=='editor')post('POLICY_GET_REQUEST',{_id:current._id});
  requestList();
