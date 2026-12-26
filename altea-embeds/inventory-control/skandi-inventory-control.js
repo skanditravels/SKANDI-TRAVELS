@@ -110,7 +110,7 @@ function mediaInSlot(media,roles){
 function mediaWithLibraryAsset(row,role,asset){
   return normalizeMedia({...row,role,mediaType:asset.assetType||"IMAGE",active:true,url:asset.publicUrl,assetId:asset.id,sourceKind:"ASSET_LIBRARY",
     storageBucket:asset.bucket,storagePath:asset.storagePath,altText:row.altText||asset.altText||asset.displayName||"",
-    payload:{...row.payload,...(row.payload?.role?{role}:{}),assetId:asset.id,assetCode:asset.assetCode}});
+    payload:{...row.payload,...(row.payload?.originalAssetId&&asset.id!==row.assetId?{originalAssetId:null,crop:null}:{}),...(row.payload?.role?{role}:{}),assetId:asset.id,assetCode:asset.assetCode}});
 }
 function replaceDisplayMedia(rows,role,asset){
   const manual=mediaInSlot(rows.filter(row=>isManualSlotMedia(row,role)),[role,"ICON"]);
@@ -1807,7 +1807,7 @@ function MediaPlacementInspector({record,media}){
     </div>
     ${usage.loading?html`<p role="status">Checking Asset Library…</p>`:null}${usage.error?html`<p className="notice warn" role="alert">${usage.error}</p>`:null}
     ${usage.truncated?html`<small>Usage results are limited to the first 60 assets and 2,000 registrations.</small>`:null}
-    <small>The Asset Library supplies registered uses and recorded dimensions. Usage-rights expiry is unavailable for these assets.</small>
+    <small>The Asset Library supplies registered uses and recorded dimensions. Open Image studio for rights and version review.</small>
     <div className="ic-media-inspector">${roles.map(role=>{
       const items=active.filter(item=>item.role===role||(role==="THUMBNAIL"&&item.role==="ICON"));
       const dimension=suggested[role];
@@ -1826,6 +1826,186 @@ function MediaPlacementInspector({record,media}){
     })}</div>
   </details>`;
 }
+// Replacements are private proposals. Never fan out a live URL change.
+function replacementMatches(row,asset){
+  return row.active!==false&&row.mediaType==="IMAGE"&&(row.assetId===asset.id||row.url===asset.publicUrl||row.payload.originalAssetId===asset.id);
+}
+function replaceableImage(row,asset){
+  return replacementMatches(row,asset)&&row.assetId===asset.id&&row.url===asset.publicUrl&&
+    isManualMedia(row)&&!row.payload.originalAssetId&&!/LOGO|MAP|ICON|WALK|DIAGRAM/.test(row.role);
+}
+async function reviewInventoryReplacement(source,next){
+  if(document.querySelector(".ic-impact"))return;
+  const dialog=document.createElement("dialog");dialog.className="as-dialog ic-impact";
+  const make=(tag,copy)=>{const node=document.createElement(tag);node.textContent=copy;return node};
+  const status=make("p","Checking inventory placements…"),list=make("section",""),apply=make("button","Stage private drafts"),all=make("button","Select verified placements"),close=make("button","Close");
+  const choices=[];
+  let writing=false;
+  close.onclick=()=>{if(!writing)dialog.close()};
+  dialog.oncancel=e=>{if(writing)e.preventDefault()};
+  dialog.onclose=()=>dialog.remove();
+  const preview=make("div","");preview.className="as-row";
+  for(const a of [source,next]){
+    const img=make("img","");img.src=a.publicUrl;img.alt=a.displayName||a.originalName;img.width=160;img.style.width="160px";preview.append(img,make("b",img.alt));
+  }
+  dialog.append(make("h2","Review image replacement"),preview,
+    make("p","Current → replacement. Only verified manual inventory placements can be staged. Other systems, inherited images, original crops and legacy links require individual review. Restore each private draft to review and publish separately."),
+    status,close,all,list,apply);
+  document.body.append(dialog);dialog.showModal();apply.disabled=all.disabled=true;
+  try{
+    if(window.SkandiAssetStudio.review(next)!=="Cleared")throw Error("Confirm rights, scope and validity on the replacement before batch use.");
+    let offset=0;
+    const records=new Map();
+    do{
+      const result=await request("INVENTORY_V9_IMAGE_IMPACT",{assetId:source.id,offset});
+      if(!result.ok||!Array.isArray(result.records)||result.next!==null&&(!Number.isInteger(result.next)||result.next<=offset))throw Error("Impact scan incomplete.");
+      if(!dialog.open)return;
+      for(const record of result.records)records.set(record.entityType+":"+record.id,record);
+      offset=result.next;
+    }while(offset!==null);
+    for(const r of records.values()){
+      if(!dialog.open)return;
+      const bundle=await request("INVENTORY_V9_GET_RECORD",r);
+      if(!bundle.bundleRevision||bundle.record?.id!==r.id||bundle.record.entityType!==r.entityType||!Array.isArray(bundle.media)||bundle.media.length>=1000)throw Error("Record could not be fully verified.");
+      const media=bundle.media.map(normalizeMedia);
+      const found=media.filter(item=>replacementMatches(item,source));
+      const line=make("article",""),note=make("small","");
+      line.append(make("strong",bundle.record.name+" · "+r.entityType+" · "+bundle.record.status));
+      const group={media,target:{...r,bundleRevision:bundle.bundleRevision},note,checks:new Map()};
+      for(const item of found){
+        const check=make("input","");check.type="checkbox";
+        check.disabled=!replaceableImage(item,source);
+        const label=make("label",entryRoleLabel(item.role)+(check.disabled?" · review individually":""));
+        label.prepend(check);line.append(label);group.checks.set(item,check);
+      }
+      if(!found.length)note.textContent="Reference changed. Review individually.";
+      line.append(note);list.append(line);choices.push(group);
+    }
+    all.onclick=()=>{for(const group of choices)for(const c of group.checks.values())if(!c.disabled)c.checked=true};
+    status.textContent=records.size+" inventory records found. Other references may still exist.";
+    apply.disabled=all.disabled=!records.size;
+  }catch(e){status.textContent=employeeErrorMessage(e.message);return}
+  apply.onclick=async()=>{
+    const groups=choices.filter(g=>[...g.checks.values()].some(c=>!c.disabled&&c.checked));
+    if(!groups.length||writing||!confirm("Stage "+groups.length+" private drafts? Existing drafts will be skipped."))return;
+    writing=true;all.disabled=close.disabled=apply.disabled=true;
+    let count=0;
+    for(const g of groups){
+      const media=g.media.map(item=>g.checks.get(item)?.checked&&replaceableImage(item,source)?mediaWithLibraryAsset(item,item.role,next):item);
+      for(const c of g.checks.values())c.disabled=true;
+      try{
+        const current=await request("INVENTORY_V9_GET_STORED_DRAFT",g.target);
+        if(!current.ok||!current.configured||current.draft!==null){g.note.textContent="Skipped · existing draft or draft storage unavailable.";continue}
+        const res=await request("INVENTORY_V9_SET_STORED_DRAFT",{...g.target,action:"KEEP",changes:{media}});
+        if(!res.ok||!res.revision)throw Error();
+        count++;g.note.textContent="Private draft staged. Review captions, translations and crop before publishing.";
+      }catch{g.note.textContent="Unconfirmed. Reopen the record before retrying."}
+    }
+    status.textContent=count+" of "+groups.length+" drafts confirmed. No publication.";
+    writing=false;close.disabled=false;
+  };
+}
+
+function placementBox(width,height,ratio,{x,y,zoom}){
+  const w=Math.min(width,height*ratio)/zoom,h=w/ratio;
+  return {left:(width-w)*x/100,top:(height-h)*y/100,w,h};
+}
+function PlacementEditor({record,item,index,change,setDraft,setToast}){
+  const [open,setOpen]=useState(false),[ratio,setRatio]=useState(item.role==="MOBILE"?"4:5":item.role==="CARD"?"4:3":"16:9");
+  const [crop,setCrop]=useState({x:50,y:50,zoom:1}),[working,setWorking]=useState(false);
+  const canvas=useRef(null),source=useRef(null),[ready,setReady]=useState(false);
+  const originalId=item.payload?.originalAssetId||item.assetId;
+  const [original,setOriginal]=useState(null);
+  useEffect(()=>{
+    if(!open)return;
+    let stale=false;
+    setReady(false);setOriginal(null);
+    request("INVENTORY_ASSET_DETAILS",{assetId:originalId}).then(({asset})=>{
+      if(stale)return;
+      if(!window.SkandiAssetStudio.image(asset)||asset.id!==originalId)throw Error();
+      const img=new Image();img.crossOrigin="anonymous";img.referrerPolicy="no-referrer";
+      img.onload=()=>{if(!stale){source.current=img;setOriginal(asset);setReady(true)}};
+      img.onerror=()=>{if(!stale)setToast("The original could not be opened for cropping.",true)};
+      img.src=asset.publicUrl;
+    }).catch(()=>{if(!stale)setToast("Original unavailable. The placement is unchanged.",true)});
+    return()=>{stale=true};
+  },[open,originalId]);
+  useEffect(()=>{
+    if(!ready||!open||!canvas.current)return;
+    const [a,b]=ratio.split(":").map(Number),r=a/b,img=source.current,c=canvas.current;
+    const box=placementBox(img.naturalWidth,img.naturalHeight,r,crop);
+    c.width=Math.max(1,Math.round(Math.min(2400,box.w)));c.height=Math.max(1,Math.round(c.width/r));
+    c.getContext("2d").drawImage(img,box.left,box.top,box.w,box.h,0,0,c.width,c.height);
+  },[crop,ready,open,ratio]);
+  function commit(asset,restore=false){
+    setDraft(old=>{
+      const rows=old.media.map(normalizeMedia),current=rows[index];
+      if(!current||current.url!==item.url||current.assetId!==item.assetId)return old;
+      const next=mediaWithLibraryAsset(current,current.role,asset);
+      next.payload={...next.payload,originalAssetId:restore?null:originalId,crop:restore?null:{...crop,ratio}};
+      rows[index]={...next,focalX:50,focalY:50};
+      return {...old,media:rows};
+    });
+    setOpen(false);
+  }
+  async function save(){
+    if(original&&["Expired","Restricted"].includes(window.SkandiAssetStudio.review(original)))return setToast("Review rights before cropping this image.",true);
+    if(working||!ready||!confirm("Register the crop as a public WebP and apply it to this draft placement?"))return;
+    setWorking(true);
+    try{
+      const blob=await new Promise(resolve=>canvas.current.toBlob(resolve,"image/webp",.9));
+      if(blob?.type!=="image/webp")throw Error("WebP is unavailable.");
+      const asset=await uploadEntryAsset(record,new File([blob],"crop.webp",{type:blob.type}),item.role);
+      commit(asset);
+    }catch(e){setToast(employeeErrorMessage(e.message),true)}finally{setWorking(false)}
+  }
+  if(!item.assetId||/LOGO|MAP|ICON|WALK|DIAGRAM/.test(item.role)||item.mediaType!=="IMAGE")return null;
+  return html`<div className="ic-frame">
+    <button type="button" className="btn small" disabled=${working} onClick=${()=>setOpen(!open)}>${open?"Close crop":"Crop this placement"}</button>
+    ${open?html`<div className="ic-frame-editor">
+      <select aria-label="Crop ratio" value=${ratio} onChange=${e=>setRatio(e.target.value)}>${["16:9","4:3","1:1","4:5","9:16"].map(r=>html`<option>${r}</option>`)} </select>
+      <div className="ic-frame-image"><canvas ref=${canvas}></canvas><span>${record.name}</span></div>
+      ${["x","y","zoom"].map(k=>html`<label>${k==="x"?"Horizontal":k==="y"?"Vertical":"Zoom"} <input type="range" min=${k==="zoom"?1:0} max=${k==="zoom"?4:100} step=${k==="zoom"?.05:1} value=${crop[k]} onInput=${e=>setCrop({...crop,[k]:Number(e.target.value)})}/></label>`)}
+      <button type="button" className="btn primary" disabled=${!ready||working} onClick=${save}>Apply crop</button>
+      <button type="button" className="btn" disabled=${!ready||working} onClick=${()=>commit(original,true)}>Restore original</button>
+      <small>Text previews the overlay only. Use separate Hero and Mobile placements for different formats.</small>
+    </div>`:null}
+  </div>`;
+}
+function PlacementBoard({roles,media,choose,attach,setDraft,record,setToast}){
+  const [drag,setDrag]=useState(null);
+  const move=(from,to)=>{
+    if(from===to)return;
+    setDraft(old=>{
+      const rows=old.media.map(normalizeMedia);
+      if(!rows[from]||!rows[to]||isReferenceMediaDefault(rows[from])||isReferenceMediaDefault(rows[to])||rows[from].role!==rows[to].role)return old;
+      const [row]=rows.splice(from,1);rows.splice(to,0,row);
+      return {...old,media:rows.map((r,n)=>r.role===row.role&&!isReferenceMediaDefault(r)?{...r,sortOrder:(n+1)*10}:r)};
+    });
+  };
+  return html`<div className="ic-placements">${roles.map(role=>{
+    const rows=media.map((item,index)=>({item,index})).filter(({item})=>item.role===role&&item.active!==false&&item.mediaType==="IMAGE");
+    return html`<div key=${role} className="ic-slot" onDragOver=${e=>e.preventDefault()} onDrop=${e=>{
+      e.preventDefault();
+      if(drag!==null&&media[drag]?.role!==role&&media[drag]?.assetId&&!onlyArtwork(media[drag].role,role)){
+        const r=media[drag];attach([{id:r.assetId,publicUrl:r.url,bucket:r.storageBucket,storagePath:r.storagePath,altText:r.altText,assetCode:r.payload.assetCode}],role);
+      }else if(e.dataTransfer.files.length) setToast("Use the upload queue to check files before assignment.",true);
+      setDrag(null);
+    }}>
+      <button className="btn small" type="button" onClick=${()=>choose({role,index:-1})}>${entryRoleLabel(role)} · ${rows.length||"+"}</button>
+      ${rows.map(({item,index},n)=>html`<div key=${index} className="ic-slot-item" draggable=${!!item.assetId&&!isReferenceMediaDefault(item)}
+        onDragStart=${e=>{e.dataTransfer.setData("text/plain",String(index));setDrag(index)}} onDragEnd=${()=>setDrag(null)}
+        onDragOver=${e=>e.preventDefault()} onDrop=${e=>{if(drag!==null&&media[drag]?.role===role){e.preventDefault();e.stopPropagation();move(drag,index);setDrag(null)}}}>
+        <img draggable="false" src=${safeUrl(item.url)} alt=${item.altText||""} loading="lazy"/>
+        <small>${isReferenceMediaDefault(item)?"Inherited":"Custom"}</small>
+        ${n>0&&!isReferenceMediaDefault(item)&&!isReferenceMediaDefault(rows[n-1].item)?html`<button className="btn small" type="button" onClick=${()=>move(index,rows[n-1].index)}>Move up</button>`:null}
+      </div>`)}
+    </div>`;
+  })}</div>`;
+}
+function onlyArtwork(from,to){return /LOGO|MAP|ICON|WALK|DIAGRAM/.test(from+" "+to)}
+
+
 function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
   const [role,setRole]=useState(onlyFids?"FIDS_LOGO":isDistributionProvider(record)?"LOGO":"GALLERY"),[files,setFiles]=useState([]),[links,setLinks]=useState("");
   const [progress,setProgress]=useState(""),[results,setResults]=useState([]),[picker,setPicker]=useState(null);
@@ -1888,6 +2068,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
     }finally{setProgress("");setBusy("")}
   }
   return html`<section className="ic-entry-media">
+    ${!onlyFids?html`<details className="ic-visual" open><summary>Visual placements</summary><p className="sub">Choose a slot, drag a custom image to another slot or reorder a gallery. Original artwork stays in its own slot.</p><${PlacementBoard} roles=${roles} media=${media} choose=${setPicker} attach=${attach} setDraft=${setDraft} record=${record} setToast=${setToast}/></details>`:null}
     <div className="paneltitle"><span>${onlyFids?"FIDS logo":(record.name||"Record")+" assets"}</span></div>
     <div className="formgrid three">
       <${Field} label="Placement" type="select" value=${role} onChange=${setRole} options=${roles.map(value=>({value,label:entryRoleLabel(value)}))} disabled=${Boolean(progress)}/>
@@ -1905,6 +2086,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
       return html`<article className="ic-entry-asset" key=${item.id||`${item.role}-${item.assetId||item.url}-${index}`}>
         <div className="ic-entry-preview">${item.url&&item.mediaType==="IMAGE"?html`<img src=${item.url} alt=${item.altText||entryRoleLabel(key)} loading="lazy"/>`:html`<a href=${safeUrl(item.url)||undefined} target="_blank" rel="noopener noreferrer">Open ${entryRoleLabel(key).toLowerCase()}</a>`}</div>
         <p className="sub">${managed?(isSupplierMedia(item)?"Supplier asset":"Default asset"):(item.altText||item.storagePath.split("/").pop()||"Linked asset")}</p>
+        ${managed||onlyFids?null:html`<${PlacementEditor} record=${record} item=${item} index=${index} change=${change} setDraft=${setDraft} setToast=${setToast}/>`}
         ${managed?null:html`<details><summary>Edit asset</summary><div className="formgrid">
           ${item.mediaType==="IMAGE"?html`<${Field} label="Placement" type="select" value=${item.role} options=${[...new Set([...roles,item.role])].map(value=>({value,label:entryRoleLabel(value)}))} onChange=${value=>change(index,"role",value)}/>`:null}
           ${[["Alt text","altText"],["Caption","caption"],["Credit","credit"],...(record.entityType==="HOTEL"?[["Tag","payload.tag"]]:[])].map(([label,field])=>html`<${Field} label=${label} value=${getPath(item,field)||""} onChange=${value=>change(index,field,value)}/>`)}
@@ -1915,6 +2097,7 @@ function RecordAssets({record,media,setDraft,setBusy,setToast,onlyFids=false}){
       </article>`;
     })}</div></section>`):html`<p className="sub">No assets are linked to this record.</p>`}
     ${picker?html`<${AssetLibraryModal} context=${{...assetContextForRecord(record,picker.role),assetType:picker.role==="GALLERY"?(media[picker.index]?.mediaType||""):"IMAGE"}} onClose=${()=>setPicker(null)}
+      onMany=${picker.index<0&&["GALLERY","ROOM"].includes(picker.role)?items=>{attach(items,picker.role);setPicker(null)}:null}
       onSelect=${asset=>{if(asset?.visibility!=="PUBLIC"||!asset.publicUrl||(picker.role!=="GALLERY"&&asset.assetType!=="IMAGE"))return setToast("Choose a public asset for this placement.",true);attach([asset],picker.role,picker.index);setPicker(null)}}
       setBusy=${setBusy} setToast=${setToast}/>`:null}
   </section>`;
@@ -1953,7 +2136,7 @@ function damFolderChildren(assets,path){
   for(const asset of assets){const loc=damLocation(asset);if(loc.length<=path.length||!path.every((v,i)=>loc[i]===v))continue;const key=loc[path.length];children.set(key,(children.get(key)||0)+1)}
   return [...children].sort(([a],[b])=>a.localeCompare(b,undefined,{numeric:true}));
 }
-function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,setToast}){
+function AssetLibraryModal({context,onClose,onSelect,onMany,manageOnly=false,setBusy,setToast}){
   const [assets,setAssets]=useState([]),[search,setSearch]=useState("");
   const [folderPath,setFolderPath]=useState([]),[fileView,setFileView]=useState(manageOnly?"list":"grid");
   const [root,setRoot]=useState(context?.libraryRoot||"SKANDI"),[folder,setFolder]=useState(context?.libraryFolder||""),[subfolder,setSubfolder]=useState(context?.librarySubfolder||""),[category,setCategory]=useState(context?.category||"");
@@ -2078,6 +2261,11 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
   const modeOptions=[["recommended","Recommended"],["all","All assets"],["recent","Recent"],["favorites","Favorites (device)"],["unclassified","Untagged"],["duplicates","Duplicate review"]];
   return html`<${Modal} title=${manageOnly?"SKANDI Asset Manager":"Choose asset"} onClose=${onClose} wide=${true}>
     <div className="dam-workspace">
+      ${window.SkandiAssetStudio&&context?.assetType!=="VIDEO"&&visibility!=="PRIVATE"&&(!context?.assetType||context.assetType==="IMAGE")?html`<div className="toolbar"><button type="button" className="btn primary" disabled=${loading||!!loadError} onClick=${()=>window.SkandiAssetStudio.open({
+        assets,canWrite,context,refresh:load,pick:manageOnly?null:selectAsset,multiple:onMany,
+        replace:manageOnly&&canWrite?reviewInventoryReplacement:null,
+        call:(key,payload)=>request("INVENTORY_ASSET_"+({studio:"STUDIO",prepare:"PREPARE_UPLOAD",finalize:"FINALIZE_UPLOAD",organize:"ORGANIZE_BATCH",details:"DETAILS"})[key],payload)
+      })}>Image studio</button><span className="sub">Compare, organize and prepare public images</span></div>`:null}
       ${context?.libraryFolder&&!manageOnly?html`<div className="notice">Selecting for <b>${context.libraryFolder}</b> · ${entryRoleLabel(context.role||"GALLERY")}. All eligible images remain searchable.</div>`:null}
       <div className="dam-search"><input className="input" type="search" aria-label="Search entire asset library" value=${search} onInput=${e=>{setSearch(e.target.value);setPage(1)}} placeholder="Search names, locations, codes, tags…"/><button className="btn" onClick=${load}>Refresh</button>${canWrite?html`<button className="btn primary" onClick=${()=>setShowUpload(!showUpload)}>${showUpload?"Hide upload":"Upload files"}</button>`:null}</div>
       <div className="dam-tabs">${modeOptions.filter(([key])=>key!=="recommended"||!manageOnly).map(([key,label])=>html`<button className=${"btn "+(browse===key?"primary":"")} aria-pressed=${browse===key} onClick=${()=>{setBrowse(key);setPage(1)}}>${label}</button>`)}</div>
@@ -2484,12 +2672,15 @@ function applyStoredInventoryDraft(baseline,changes){
 function InventoryStoredDraft({enabled,draft,baseline,dirty,translationReview,onRestore}){
   const [state,setState]=useState({loading:true,configured:false,row:null,error:""});
   const [savedHere,setSavedHere]=useState("");
+  const [auto,setAuto]=useState(false);
+  const written=useRef(""), inFlight=useRef(false);
   const record=baseline.record,revision=baseline.bundleRevision;
   const input={id:record.id,entityType:record.entityType,bundleRevision:revision};
   const available=enabled&&record.id&&revision;
   useEffect(()=>{
     if(!available)return;
     let active=true;
+    setAuto(false);written.current="";setSavedHere("");
     setState({loading:true,configured:false,row:null,error:""});
     request("INVENTORY_V9_GET_STORED_DRAFT",input).then(result=>{
       if(result?.ok!==true)throw new Error("Private draft recovery is unavailable.");
@@ -2497,20 +2688,33 @@ function InventoryStoredDraft({enabled,draft,baseline,dirty,translationReview,on
     }).catch(error=>{if(active)setState(old=>({...old,loading:false,error:employeeErrorMessage(error.message)}))});
     return()=>{active=false};
   },[available,record.id,record.entityType,revision]);
+  useEffect(()=>{
+    if(!available||!auto||!dirty||!state.configured||state.loading||state.error||
+      state.row&&state.row.revision!==savedHere)return;
+    const token=JSON.stringify(inventoryDraftDelta(draft,baseline,translationReview));
+    if(token===written.current)return;
+    const timer=setTimeout(()=>change("KEEP"),1800);
+    return()=>clearTimeout(timer);
+  },[available,auto,dirty,draft,translationReview,state,savedHere,revision]);
   async function change(action){
-    if(state.loading)return;
+    if(state.loading||inFlight.current)return;
+    inFlight.current=true;
     setState(old=>({...old,error:"",loading:true}));
     try{
       const changes=action==="KEEP"?inventoryDraftDelta(draft,baseline,translationReview):undefined;
       const result=await request("INVENTORY_V9_SET_STORED_DRAFT",{...input,action,changes,expectedDraft:state.row?.revision});
       if(result?.ok!==true||!result.revision)throw new Error("The private draft change could not be confirmed.");
+      written.current=changes?JSON.stringify(changes):"";
+      if(action==="DISCARD")setAuto(false);
       setSavedHere(action==="KEEP"?result.revision:"");
       setState({configured:true,loading:false,row:action==="KEEP"?{revision:result.revision,compatible:true,changes}:null,error:""});
-    }catch(error){setState(old=>({...old,loading:false,error:employeeErrorMessage(error.message)}))}
+    }catch(error){setAuto(false);setState(old=>({...old,loading:false,error:employeeErrorMessage(error.message)}))}
+    finally{inFlight.current=false}
   }
   if(!available)return null;
   const row=state.row;
   return html`<div className="ic-stored-draft">
+    ${state.configured&&(!row||row.revision===savedHere)?html`<label><input type="checkbox" checked=${auto} disabled=${state.loading} onChange=${e=>setAuto(e.target.checked)}/> Autosave private drafts for this session</label>`:null}
     ${state.error?html`<div role="alert" className="notice warn">${state.error}</div>`:null}
     ${row&&row.revision!==savedHere?html`<div className="notice warn"><span>${row.compatible?"A private draft is available from an earlier session.":"This private draft is older than the saved record."}${row.expiresAt?" Available through "+row.expiresAt.slice(0,10)+" UTC.":""}</span>
       ${row.compatible?html` <button type="button" className="btn small" disabled=${state.loading} onClick=${()=>{if(!dirty||confirm("Replace current unsaved edits with the private draft?")){onRestore(applyStoredInventoryDraft(baseline,row.changes),row.changes.translationReview||{});setSavedHere(row.revision)}}}>Restore private draft</button>`:null}
@@ -2711,6 +2915,7 @@ function RecordEditor({bundle,languages,records,aircraft=[],categoryCapabilities
       capabilities=${capabilities} activationAvailable=${activationAvailable} onSave=${()=>save(draftStatus)} onValidate=${()=>save(draftStatus,"validate")} onPublish=${()=>save("PUBLISHED","publish")}
       onUnpublish=${()=>save("HIDDEN","unpublish")} onArchive=${archive} onLocate=${locate} setBusy=${setBusy} setToast=${setToast} onSalesSaved=${result=>{onSaved(result);onClose()}}/>`}>
     <div className="ic-phone-section"><label>Record section<select className="select" value=${tab} onChange=${e=>{setTab(e.target.value);e.target.closest(".modalbody")?.scrollTo({top:0})}}>${tabs.map(t=>html`<option key=${t} value=${t}>${tabNames[t]}</option>`)}</select></label></div>
+    <${RecordReviewStrip} draft=${draft} baseline=${initialDraft.current} languages=${languages} travel=${canPreviewTravelInfo}/>
     <${InventoryDraftRecoveryNotice} recovery=${recovery}/>
     <${InventoryStoredDraft} enabled=${canKeepDraft} draft=${draft} baseline=${initialDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
     <${InventoryReadiness} record=${rec} baseline=${initialDraft.current.record} requirements=${requirements} catalog=${catalog} verification=${verification} capabilities=${capabilities} onReview=${()=>setTab("publishing")} onCatalog=${()=>setTab(capabilities.catalog?"catalog":"details")}/>
@@ -3741,6 +3946,85 @@ function RouteInspector({aircraft,stops,cabins,select}){
   </div>`;
 }
 
+function WalkaroundImport({aircraft,cabins,empty,cleanDraft,setBusy,setToast}){
+  const [draft,setDraft]=useState(null),[message,setMessage]=useState(""),[picked,setPicked]=useState(""),[drag,setDrag]=useState(null);
+  const [saving,setSaving]=useState(false),[replacement,setReplacement]=useState(null),[pin,setPin]=useState(null);
+  const pending=useRef(false);
+  const rows=draft?.rows||[],stops=useMemo(()=>rows.map(r=>aircraftStop(r.record,r.kind,r.points)),[draft]);
+  const missing=rows.filter(row=>!row.asset),pointCount=rows.reduce((n,s)=>n+s.points.length,0);
+  const errors=rows.flatMap(r=>r.points.map(walkaroundIssue).filter(Boolean));
+  const current=rows.find(r=>r.ref===picked)||rows[0];
+  const start=rows.find(r=>r.kind==="scene")?.ref;
+  const correct=aircraft.aircraftCode&&aircraft.aircraftCode===draft?.aircraft&&aircraft.airlineCode&&
+    (draft.operator===aircraft.airlineCode||draft.operator.endsWith("("+aircraft.airlineCode+")"));
+  const allowed=correct&&empty&&cleanDraft&&aircraft.status==="DRAFT"&&!aircraft.customerVisible&&
+    !errors.length&&!draft.issues.length&&!missing.length&&!rows.some(r=>["Restricted","Expired"].includes(window.SkandiAssetStudio.review(r.asset)));
+  async function read(file){
+    if(!file||pending.current)return;
+    pending.current=true;setSaving(true);setMessage("Reading workbook locally…");setDraft(null);setPin(null);
+    try{
+      const book=await window.SkandiWalkBook.read(file);
+      const items=new Map();let offset=0;
+      for(;;){
+        const result=await request("INVENTORY_ASSET_LIST",{visibility:"PUBLIC",assetType:"IMAGE",limit:250,offset,workspace:true});
+        if(!Array.isArray(result.assets))throw Error("The image list is unavailable.");
+        const previous=items.size;
+        for(const asset of result.assets)items.set(asset.id,asset);
+        if(!result.hasMore)break;
+        if(!Number.isInteger(result.nextOffset)||result.nextOffset<=offset||items.size===previous||items.size>50000)throw Error("Image list incomplete.");
+        offset=result.nextOffset;
+      }
+      const plan=window.SkandiWalkBook.plan(book,[...items.values()],cabins);
+      setDraft(plan);setPicked(plan.rows[0].ref);setMessage("");
+    }catch(e){setMessage(employeeErrorMessage(e.message,"Check the workbook format and try again."))}
+    finally{pending.current=false;setSaving(false)}
+  }
+  function reorder(from,to){
+    setDraft({...draft,rows:window.SkandiWalkBook.reorder(rows,from,to)});
+  }
+  function pick(ref){setPicked(ref);setPin(null)}
+  return html`<details className="ic-visual"><summary>Preview and arrange a walkthrough</summary>
+    <p>Choose the Excel walkthrough workbook. Only active rows are staged. Photos match public library filenames. Changes stay in this local preview. Closing it discards changes.</p>
+    <input type="file" accept=".xlsx" aria-label="Walkthrough workbook" disabled=${saving} onChange=${e=>{read(e.target.files[0]);e.target.value=""}}/>
+    <p role="status">${message}</p>
+    ${draft?html`<fieldset disabled=${saving} className="ic-story">
+      <legend>${draft.operator} · ${draft.name} · ${rows.length} stops · ${pointCount} points · ${missing.length} unmatched</legend>
+      ${!correct?html`<p className="notice warn">The saved operator or equipment code does not match this workbook.</p>`:null}
+      ${!empty||!cleanDraft||aircraft.status!=="DRAFT"||aircraft.customerVisible?html`<p className="notice">Preview only. Import requires an empty, saved, nonpublic aircraft draft with the matching cabins.</p>`:null}
+      ${[...draft.issues,...new Set(errors)].map(error=>html`<p className="notice warn">${error}</p>`)}
+      <p>Drag to reorder within a section. Moving a scene rebuilds the forward and back links in strip order. Side links follow the point destination.</p>
+      <div className="ic-strip">${rows.map((s,i)=>html`<article key=${s.ref} draggable="true" onDragStart=${e=>{e.dataTransfer.setData("text/plain",s.ref);setDrag(i)}} onDragEnd=${()=>setDrag(null)} onDragOver=${e=>e.preventDefault()} onDrop=${e=>{e.preventDefault();if(drag!==null)reorder(drag,i);setDrag(null)}}>
+        <button type="button" className="btn" aria-pressed=${s===current} onClick=${()=>pick(s.ref)}>
+          ${s.asset?html`<img draggable="false" src=${s.asset.publicUrl} loading="lazy" alt=""/>`:s.count?"Ambiguous":"Missing"}
+          ${s.ref} · ${s.record.short_title||s.record.label}</button>
+        ${i&&rows[i-1].kind===s.kind?html`<button type="button" className="btn small" onClick=${()=>reorder(i,i-1)}>Move earlier</button>`:null}
+      </article>`)}</div>
+      <div className="toolbar"><b>${current.file}</b><span>${current.asset?window.SkandiAssetStudio.review(current.asset):"Match required"}</span>
+        <button className="btn" type="button" onClick=${()=>setReplacement(current)}>Choose original</button>
+      </div>
+      ${current.asset?html`<div className="ic-pin-stage" onClick=${e=>{
+        if(!pin)return;const box=e.currentTarget.getBoundingClientRect();
+        const percent=n=>Math.min(100,Math.max(0,Math.round(n*1000)/10));
+        const x=percent((e.clientX-box.left)/box.width),y=percent((e.clientY-box.top)/box.height);
+        setDraft({...draft,rows:rows.map(r=>r!==current?r:{...r,points:r.points.map(p=>p.id===pin?{...p,x,y}:p)})});setPin(null);
+      }}>
+        <img src=${current.asset.publicUrl} alt=${current.record.alt_text||current.file}/>
+        ${current.points.map((p,n)=>html`<button type="button" key=${p.id} title=${p.label} style=${{left:p.x+"%",top:p.y+"%"}} aria-pressed=${pin===p.id} onClick=${e=>{e.stopPropagation();setPin(pin===p.id?null:p.id)}}>${n+1}</button>`)}
+      </div>`:null}
+      <p>${pin?"Click the new position on the image.":"Select a numbered pin to reposition it."}</p>
+      ${current.points.map((p,n)=>html`<small>${n+1} · ${p.label} · ${p.x}%, ${p.y}% ${p.walkaround_settings?.mode==="measure"?p.walkaround_settings.value+" in · "+p.walkaround_settings.verifiedOn:""}</small>`)}
+      ${missing.length?null:html`<${RouteInspector} aircraft=${{...aircraft,walkthroughStartSceneCode:start}} stops=${stops} cabins=${cabins} select=${ref=>pick(ref.split(":")[1])}/>`}
+      <p role="status">${allowed?"Initial checks passed. Review image rights and the journey before import.":"Resolve the flagged items before import."} This preview cannot write to the aircraft.</p>
+      <button type="button" className="btn" onClick=${()=>{setDraft(null);setMessage("")}}>Discard preview</button>
+    </fieldset>`:null}
+    ${replacement?html`<${AssetLibraryModal} context=${{visibility:"PUBLIC",assetType:"IMAGE",libraryRoot:"AIRLINES"}} setBusy=${setBusy} setToast=${setToast} onClose=${()=>setReplacement(null)} onSelect=${asset=>{
+      if(replacement.points.length&&!confirm("Confirm this is the same original composition. Recheck every pin and measurement after selecting it."))return;
+      setDraft({...draft,rows:rows.map(r=>r===replacement?{...r,asset,record:{...r.record,image_url:asset.publicUrl}}:r)});setReplacement(null)
+    }}/>`:null}
+  </details>`;
+}
+
+
 function AircraftWalkaroundEditor({aircraft,stops,cabins,addView,activeStop,setActiveStop,addScene,editScene,addPoint,editPoint,setStart,setAccuracy}){
   const selected=stops.find(s=>s.ref===activeStop)||stops[0];
   const scenes=stops.filter(s=>s.kind==="scene");
@@ -3904,7 +4188,11 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
   };
   function setAircraftAsset(field,asset){setBundle(b=>({...b,aircraft:{...b.aircraft,[field]:asset.publicUrl||asset.previewUrl||"",_assetRefs:{...(b.aircraft?._assetRefs||{}),[field]:asset}}}))}
   function updateChild(patch){setChildEdit(d=>({...d,item:{...d.item,...patch}}))}
-  function setChildAsset(field,asset){setChildEdit(d=>({...d,item:{...d.item,[field]:asset.publicUrl||asset.previewUrl||"",_assetRefs:{...(d.item._assetRefs||{}),[field]:asset}}}))}
+  function setChildAsset(field,asset){
+    const old=childEdit?.item;
+    if(field==="image_url"&&old?.id&&old.image_url!==asset.publicUrl&&stops.some(s=>s.record.id===old.id&&s.points.length)&&
+       !confirm("This image has interactive points. Verify the original composition and recheck all pins and endpoints before saving."))return;
+    setChildEdit(d=>({...d,item:{...d.item,[field]:asset.publicUrl||asset.previewUrl||"",_assetRefs:{...(d.item._assetRefs||{}),[field]:asset}}}))}
   function startChild(kind,item={},stop=null){
     const base={...item,active:item.active!==false,sort_order:item.sort_order??item.sortOrder??100};
     if(kind==="cabin"){
@@ -3949,6 +4237,8 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
       <${AssetField} label="Thumbnail Image" value=${a.thumbnailImageUrl} assetId=${a._assetRefs?.thumbnailImageUrl?.id} context=${assetContextForAircraft(boot,a,"Thumbnail","thumbnail_image_url")} onSelect=${asset=>setAircraftAsset("thumbnailImageUrl",asset)} setBusy=${setBusy} setToast=${setToast}/>
     </div>`:null}</div>`:null}
     ${mode==="cabins"?html`<div><div className="paneltitle"><span>Cabin Configuration</span><button className="btn small" onClick=${()=>startChild("cabin",{cabin_code:"",cabin_name:"",seat_count:null})}>+ Cabin</button></div>${allCabins.map(c=>html`<div className="childitem" onClick=${()=>startChild("cabin",c)}><b>${c.cabinCode} · ${c.cabinName}</b> · ${c.seatCount??"Unknown"} seats ${c.active===false?html`<span className="pill">Inactive</span>`:null} <span className="sub">${c.summary||""}</span></div>`)}</div>`:null}
+    ${mode==="walkaround"&&window.SkandiWalkBook?html`<${WalkaroundImport} key=${a.id} aircraft=${a} cabins=${cabins} empty=${!stops.length} cleanDraft=${JSON.stringify(a)===savedAircraft} setBusy=${setBusy} setToast=${setToast}
+/>`:null}
     ${mode==="walkaround"?html`<${AircraftWalkaroundEditor} cabins=${cabins} addView=${()=>startChild("view",{view_code:nextAircraftChildCode("VIEW",views,"view_code"),view_type:"CABIN",label:"",image_url:""})} aircraft=${a} stops=${stops} activeStop=${activeStop} setActiveStop=${setActiveStop}
       setStart=${value=>setA("walkthroughStartSceneCode",value)} setAccuracy=${value=>setA("walkthroughAccuracyLabel",value)} addScene=${()=>startChild("scene",{scene_code:nextAircraftChildCode("SCENE",scenes,"scene_code"),title:"",image_url:""})}
       editScene=${stop=>startChild(stop.kind,stop.record)} addPoint=${stop=>editPoint(stop)} editPoint=${editPoint}/>`:null}
@@ -4983,6 +5273,7 @@ function PDPropertyWorkspace({bundle,boot,onClose,onSaved,setBusy,setToast,initi
       onSave=${()=>save("save")} onValidate=${()=>save("validate")} onPublish=${()=>save("publish")} onUnpublish=${()=>save("unpublish")}
       onArchive=${archiveProperty} onLocate=${locate} setBusy=${setBusy} setToast=${setToast} onSalesSaved=${()=>{onSaved?.();onClose()}}/></div>
     <${InventoryDraftRecoveryNotice} recovery=${recovery}/>
+    <${RecordReviewStrip} draft=${draft} baseline=${savedDraft.current} languages=${languages} hotel=${boot.hotelRendererPreview===true} travel=${boot.travelInfoRendererPreview===true}/>
     <${InventoryStoredDraft} enabled=${boot.staffDraftRecovery===true} draft=${draft} baseline=${savedDraft.current} dirty=${dirty} translationReview=${translationReview} onRestore=${(restored,review)=>{setDraft(restored);setTranslationReview(review);setVerification(null);setValidation(null)}}/>
     <${InventoryReadiness} record=${rec} baseline=${savedRecord.current} requirements=${boot.publicationRequirements?.HOTEL||[]} catalog=${catalog} verification=${verification} onReview=${()=>setTab("AUDIT")} onCatalog=${()=>setTab("MASTER")}/>
     ${validation?html`<div role="status" className=${"notice "+(validation.valid?"":"bad")}>${validation.valid?"Last preflight passed. Changes made since validation will be checked again.":(validation.errors||[]).join(" ")}<button className="btn small" onClick=${()=>setValidation(null)}>Dismiss</button></div>`:null}
@@ -5089,8 +5380,99 @@ function InventoryAttention({report,loading,error,run,openQuality,openRecord}){
   </section>`;
 }
 
+function inventoryDeskRows(boot,report){
+  const profile=boot.session?.profile||{};
+  const me=[profile.id,profile.displayName,profile.fullName,profile.preferredName,profile.skId].filter(Boolean).map(s=>text(s).trim().toLowerCase());
+  const issues=new Map();
+  for(const [group,title] of CONTROL_CENTER_FILTERS)for(const issue of report?.issues?.[group]||[]){
+    const key=issue.type+":"+issue.id;
+    if(!issues.has(key))issues.set(key,[]);
+    issues.get(key).push({...issue,group,title});
+  }
+  const records=new Map((boot.records||[]).map(r=>[r.id,r]));
+  return (boot.records||[]).map(record=>{
+    const owner=text(record.contentOwner||record.publication?.owner).trim();
+    const findings=issues.get(record.entityType+":"+record.id)||[];
+    const blocker=findings.some(row=>row.group==="publicationBlockers");
+    const rank=blocker?0:findings.length?1:record.status==="REVIEW"?2:record.status==="DRAFT"?3:4;
+    const lineage=[],visited=new Set([record.id]);
+    let parent=records.get(record.parentEntityId);
+    while(parent&&!visited.has(parent.id)&&lineage.length<10){visited.add(parent.id);lineage.unshift(parent.name);parent=records.get(parent.parentEntityId)}
+    return {record,owner,mine:!!owner&&me.includes(owner.toLowerCase()),findings,blocker,rank,lineage};
+  }).sort((a,b)=>a.rank-b.rank||text(b.record.updatedAt).localeCompare(text(a.record.updatedAt)));
+}
+function InventoryDesk({boot,workflow}){
+  const [scope,setScope]=useState("All records"),[type,setType]=useState(""),[search,setSearch]=useState(""),[selected,setSelected]=useState(null),[page,setPage]=useState(1);
+  const rows=useMemo(()=>inventoryDeskRows(boot,workflow.report),[boot,workflow.report]);
+  const scopes={"All records":()=>true,"Assigned to me":r=>r.mine,"Needs review":r=>r.findings.length||r.record.status==="REVIEW","Publication blockers":r=>r.blocker,
+    "Drafts":r=>r.record.status==="DRAFT","Unassigned":r=>!r.owner,"Published":r=>r.record.status==="PUBLISHED"};
+  const results=rows.filter(r=>scopes[scope](r)&&(!type||r.record.entityType===type)&&
+    [r.record.name,r.record.code,r.owner,r.record.source,...r.lineage].join(" ").toLowerCase().includes(search.toLowerCase()));
+  const total=Math.max(1,Math.ceil(results.length/12)),current=Math.min(page,total);
+  const subset=results.slice((current-1)*12,current*12),active=subset.find(r=>r.record.id===selected)||subset[0],rec=active?.record;
+  function open(section){workflow.openRecord({id:rec.id,type:rec.entityType,section})}
+  function download(){
+    const csv=value=>'"'+text(value).replace(/^[\s]*[=+@-]/,s=>"'"+s).replace(/"/g,'""')+'"';
+    const lines=[["Type","Code","Name","Status","Visible","Searchable","Updated","Findings"],...results.map(({record:r,findings})=>
+      [r.entityType,r.code,r.name,r.status,String(r.customerVisible),String(r.searchable),r.updatedAt,workflow.report?String(findings.length):"Unchecked"])];
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([lines.map(row=>row.map(csv).join(",")).join("\r\n")],{type:"text/csv"}));
+    link.download="inventory-review.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  }
+  return html`<section className="card panel ic-desk">
+    <div className="paneltitle">Inventory workspace
+      <div className="toolbar"><button type="button" className="btn small" onClick=${download}>Export filtered CSV</button>
+        <button type="button" className="btn primary" disabled=${workflow.loading} onClick=${workflow.run}>${workflow.loading?"Checking…":"Check quality"}</button></div>
+    </div>
+    <div className="ic-desk-layout"><nav aria-label="Inventory queues">
+      ${Object.keys(scopes).map(label=>html`<button key=${label} aria-pressed=${label===scope} onClick=${()=>{setScope(label);setPage(1)}}>${label} <b>${!workflow.report&&["Needs review","Publication blockers"].includes(label)?"—":rows.filter(scopes[label]).length}</b></button>`)}
+    </nav>
+    <div>
+      <div className="toolbar"><input className="input" type="search" aria-label="Filter inventory workspace" placeholder="Name, owner, place or source" value=${search} onInput=${e=>{setSearch(e.target.value);setPage(1)}}/>
+        <select className="select" aria-label="Record type" value=${type} onChange=${e=>{setType(e.target.value);setPage(1)}}><option value="">All types</option>
+          ${[...new Set(rows.map(r=>r.record.entityType))].sort().map(key=>html`<option value=${key}>${LABEL[key]||prettyKey(key)}</option>`)}
+        </select></div>
+      ${!workflow.report?html`<p className="sub">Run a quality check to include findings and prioritize blockers.</p>`:null}
+      ${subset.map(r=>html`<button type="button" className="ic-desk-line" key=${r.record.id} aria-pressed=${active===r} onClick=${()=>setSelected(r.record.id)}>
+        <span><b>${r.record.name||r.record.code}</b><small>${r.lineage.join(" / ")||LABEL[r.record.entityType]} · ${r.owner||"Unassigned"}</small></span>
+        <span>${r.blocker?"Blocked":r.record.status}</span></button>`)}
+      ${!subset.length?html`<p>No matching records.</p>`:null}
+      <${Pagination} page=${current} totalPages=${total} pageSize=${12} total=${results.length} onPage=${setPage}/>
+    </div>
+    ${rec?html`<aside><div className="eyebrow">${rec.code} · ${rec.status}</div>
+      <h3>${rec.name}</h3><p>${rec.customerVisible?"Customer visibility on":"Customer visibility off"} · ${rec.searchable?"Search on":"Search off"}</p>
+      <p>${rec.source||"Source unrecorded"} · ${rec.updatedAt?.slice(0,10)||"Date unavailable"}</p>
+      <button className="btn primary" type="button" onClick=${()=>open()}>Open record</button>
+      ${active.findings.map(f=>html`<button className="ic-desk-line" onClick=${()=>openInventoryIssue({title:f.title},f,workflow.openRecord)}>${f.issue||f.title} →</button>`)}
+    </aside>`:null}</div>
+  </section>`;
+}
+function RecordReviewStrip({draft,baseline,languages,hotel=false,travel=false}){
+  const record=draft.record;
+  const [compare,setCompare]=useState(false);
+  const summary=useMemo(()=>{
+    const delta=inventoryDraftDelta(draft,baseline,{});
+    return [...Object.keys(delta.record),...Object.keys(delta).filter(k=>!["record","translationReview"].includes(k))];
+  },[draft,baseline]);
+
+  return html`<div className="ic-review-strip">
+    <div className="toolbar"><strong>${record.name||"New record"}</strong>
+      <span>${record.status}</span><span>${record.publication?.owner||"Unassigned"}</span>
+      <span>${record.updatedAt?.slice(0,10)}</span><span>${record.customerVisible?"Visibility on":"Visibility off"}</span>
+      <span>${record.searchable?"Search on":"Search off"}</span>
+      ${SELLABLE.has(record.entityType)?html`<span>${record.operations?.requestOnly?"Request only":record.operations?.bookingAvailable===true?"Sales enabled · verify availability":"Sales not confirmed"}</span>`:null}
+      <button type="button" className="btn small" aria-expanded=${compare} onClick=${()=>setCompare(!compare)}>Compare changes · ${summary.length}</button></div>
+    ${compare?html`<div className="ic-compare"><p>${summary.length?"Changed · "+summary.map(prettyKey).join(", "):"No editorial changes."}</p>
+      ${[baseline,draft].map((value,n)=>html`<section key=${n}><h3>${n?"Current draft":baseline.record.status==="PUBLISHED"?"Published record":"Saved record"}</h3>
+        <${InventoryDraftPreview} draft=${value} languages=${languages} hotelRenderer=${hotel} travelInfoRenderer=${travel}/>
+      </section>`)}
+    </div>`:null}
+  </div>`;
+}
+
 function Overview({boot,workflow}){
   return html`<div className="grid">
+    <${InventoryDesk} boot=${boot} workflow=${workflow}/>
     <${InventoryFinder} boot=${boot} query=${workflow.query} setQuery=${workflow.setQuery} openRecord=${workflow.openRecord}/>
     <${InventoryAttention} report=${workflow.report} loading=${workflow.loading} error=${workflow.error}
       run=${workflow.run} openQuality=${workflow.openQuality} openRecord=${workflow.openRecord}/>

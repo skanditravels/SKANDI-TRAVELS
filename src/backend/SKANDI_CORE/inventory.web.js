@@ -23,6 +23,7 @@ import {
   applyBulkInventoryTranslationCore,
   previewBulkCatalogClassificationCore,
   applyBulkCatalogClassificationCore,
+  inventoryImageImpactCore,
   getInventoryMediaUsageCore,
   getInventoryHotelPreviewCore,
   getInventoryTravelInfoPreviewCore,
@@ -65,6 +66,7 @@ import {
 } from "backend/SKANDI_CORE/inventory";
 
 import {
+  assetStudioCore,
   listAssetsCore,
   getAssetDetailsCore,
   checkAssetDuplicateCore,
@@ -120,6 +122,7 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_VALIDATION", validateInventoryBundleCore),
   INVENTORY_V9_SAVE_CONFLICT_BUNDLE:
     action("INVENTORY_V9_SAVED", saveInventoryBundleCore, { refreshBootstrap: true }),
+  INVENTORY_V9_IMAGE_IMPACT: action("INVENTORY_V9_IMAGE_IMPACT_RESULT", inventoryImageImpactCore),
   INVENTORY_V9_MEDIA_USAGE:
     action("INVENTORY_V9_MEDIA_USAGE_REPORT", getInventoryMediaUsageCore),
   INVENTORY_V9_HOTEL_PREVIEW:
@@ -203,6 +206,7 @@ const ACTIONS = Object.freeze({
   INVENTORY_NEGOTIATED_RATE_DELETE:
     action("INVENTORY_NEGOTIATED_RATE_DELETED", deleteInventoryNegotiatedRateCore),
 
+  INVENTORY_ASSET_STUDIO: action("INVENTORY_ASSET_STUDIO_RESULT", input=>assetStudioCore({operation:"usage",ids:input.ids})),
   INVENTORY_ASSET_LIST:
     action("INVENTORY_ASSET_LIST_RESULT", listAssetsCore),
   INVENTORY_ASSET_DETAILS:
