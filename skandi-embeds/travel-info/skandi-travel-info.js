@@ -232,6 +232,26 @@ Object.assign(TI_COPY,{
   "guides":{"SV": "guider", "NO": "guider", "DA": "guider", "FI": "opasta"},
   "guide":{"SV": "guide", "NO": "guide", "DA": "guide", "FI": "opas"}
 });
+Object.assign(TI_COPY,{
+  "Cabin map":{"SV": "Kabinkarta", "NO": "Kabinkart", "DA": "Kabinekort", "FI": "Matkustamokartta"},
+  "Your cabin":{"SV": "Din kabin", "NO": "Kabinen din", "DA": "Din kabine", "FI": "Oma matkustamosi"},
+  "Measure":{"SV": "Mät", "NO": "Mål", "DA": "Mål", "FI": "Mittaa"},
+  "Measurements":{"SV": "Mått", "NO": "Mål", "DA": "Mål", "FI": "Mitat"},
+  "Inspect":{"SV": "Titta närmare", "NO": "Se nærmere", "DA": "Se nærmere", "FI": "Katso tarkemmin"},
+  "Play video":{"SV": "Spela video", "NO": "Spill av video", "DA": "Afspil video", "FI": "Toista video"},
+  "Video unavailable":{"SV": "Videon är inte tillgänglig", "NO": "Videoen er ikke tilgjengelig", "DA": "Videoen er ikke tilgængelig", "FI": "Video ei ole saatavilla"},
+  "Tilt to look around":{"SV": "Luta enheten för att se dig omkring", "NO": "Vipp enheten for å se deg rundt", "DA": "Vip enheden for at se dig omkring", "FI": "Katsele ympärillesi kallistamalla laitetta"},
+  "Drag to look around":{"SV": "Dra för att se dig omkring", "NO": "Dra for å se deg rundt", "DA": "Træk for at se dig omkring", "FI": "Katsele ympärillesi vetämällä"},
+  "Close full screen":{"SV": "Avsluta helskärm", "NO": "Avslutt fullskjerm", "DA": "Afslut fuld skærm", "FI": "Poistu koko näytön tilasta"},
+  "Reset camera":{"SV": "Återställ vyn", "NO": "Tilbakestill visningen", "DA": "Nulstil visning", "FI": "Palauta näkymä"},
+  "Zoom out":{"SV": "Zooma ut", "NO": "Zoom ut", "DA": "Zoom ud", "FI": "Loitonna"},
+  "Zoom in":{"SV": "Zooma in", "NO": "Zoom inn", "DA": "Zoom ind", "FI": "Lähennä"},
+  "Show guides":{"SV": "Visa måttlinjer", "NO": "Vis målelinjer", "DA": "Vis målelinjer", "FI": "Näytä mittaviivat"},
+  "Hide guides":{"SV": "Dölj måttlinjer", "NO": "Skjul målelinjer", "DA": "Skjul målelinjer", "FI": "Piilota mittaviivat"},
+  "Replay arrows":{"SV": "Visa pilarna igen", "NO": "Vis pilene på nytt", "DA": "Vis pilene igen", "FI": "Näytä nuolet uudelleen"},
+  "Check options in My Trips":{"SV": "Se alternativ i Mina resor", "NO": "Se alternativer i Mine reiser", "DA": "Se muligheder i Mine rejser", "FI": "Katso vaihtoehdot kohdassa Omat matkat"},
+  "Cabin images are unavailable for this aircraft.":{"SV": "Det finns inga kabinbilder för det här flygplanet.", "NO": "Det er ingen kabinbilder for dette flyet.", "DA": "Der er ingen kabinebilleder for dette fly.", "FI": "Tästä koneesta ei ole matkustamokuvia."}
+});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -2619,9 +2639,8 @@ function renderAirlineDetail(x){
   const cabinList=airlineCabins(policy("cabins"));
   const inFlight=`<button type="button" id="tiAirlineTab-aircraft" class="ti-cabin-entry" data-jump-air="aircraft">${icon("aircraft")}${airLabel("Aircraft & Walkaround")} ${icon("arrow")}</button>`+
     (cabinList?guideCard(t("Cabin classes"),cabinList):"")+guideDisclosure(t("Meals & drinks"),guideBodyHtml(policy("mealInfo")))+guideDisclosure("Wi-Fi",guideBodyHtml(policy("wifiInfo")))+guideDisclosure(t("Fare types"),guideBodyHtml(policy("ticketTypes")));
-  const fleet=arr(parseStructuredValue(x.fleetSummary)).map(a=>({name:formatTextValue(a?.aircraft||a?.aircraftName||a?.name||a?.title||(typeof a==="string"?a:"")),count:typeof a?.count==="number"?a.count:null})).filter(a=>a.name);
-  const aircraft=`<button type="button" class="ti-air-link" data-jump-air="onboard">← ${airLabel("On board")}</button>
-    <section id="tiSec-aircraft" class="ti-airline-aircraft" aria-label="${airLabel("Aircraft & Walkaround")}"><div id="onboardReactRoot" class="ti-aircraft-host"></div></section>${fleet.length?`<details class="ti-airline-disclosure"><summary>${airLabel("Fleet list")}</summary><ul class="ti-airline-cabins">${fleet.map(model=>`<li><strong>${esc(model.name)}</strong>${model.count!==null?`<span> · ${esc(model.count)}</span>`:""}</li>`).join("")}</ul></details>`:""}`;
+  const fleet=aircraftSummary(x);
+  const aircraft=`<section id="tiSec-aircraft" class="ti-airline-aircraft" aria-label="${airLabel("Aircraft & Walkaround")}"><div id="onboardReactRoot" class="ti-aircraft-host"></div></section>${fleet.length?`<details class="ti-airline-disclosure" data-fleet-fallback><summary>${airLabel("Fleet list")}</summary><ul class="ti-airline-cabins">${fleet.map(model=>`<li><strong>${esc(model.name)}</strong>${model.count!==null?`<span> · ${esc(model.count)}</span>`:""}</li>`).join("")}</ul></details>`:""}`;
   const support=guideSupportHtml().replace("<details ","<details open ")+`<div class="ti-air-actions">${[["flight-status","Flight status"]].map(([id,key])=>`<button type="button" data-action="${id}">${airLabel(key)} ${icon("arrow")}</button>`).join("")}</div>`+
     [["Cancellations & delays","disruption"],["Damaged baggage","damagedBaggage"],["Delayed or lost baggage","lostBaggage"]].map(([label,key])=>guideDisclosure(t(label),guideBodyHtml(policy(key)))).join("")+external+guideDisclosure(t("Sources"),guideBodyHtml(x.sourceLinks));
   const tabs=[["overview","Your flight",overview],["baggage","Baggage & fares",airlineBaggage(x)],["before","Check-in & airport",before],["onboard","On board",inFlight],["support","Help",support]];
@@ -2974,11 +2993,12 @@ function renderFleetFallback(bundle,host){
   const aircraft=arr(bundle.aircraft),cabins=arr(bundle.cabins);if(!aircraft.length){host.innerHTML=`<div class="ti-fleet-fallback"><h3>Aircraft information</h3><p>No published aircraft information is currently available for this airline.</p></div>`;return}
   host.innerHTML=`<div class="ti-fleet-fallback"><h3>Aircraft & cabin information</h3><p>The interactive cabin explorer is temporarily unavailable, but the published aircraft information is still available below.</p><div class="ti-fallback-aircraft-list">${aircraft.map(a=>{const id=text(a.id),cs=cabins.filter(c=>text(c.aircraft_id||c.aircraftId)===id);return`<article class="ti-fallback-aircraft"><strong>${esc(a.display_title||a.displayTitle||a.aircraft_name||a.aircraftName||a.aircraft_code||a.aircraftCode||"Aircraft")}</strong><span>${esc([a.aircraft_code||a.aircraftCode,a.manufacturer,a.family,a.total_seats||a.totalSeats?`${a.total_seats||a.totalSeats} seats`:""].filter(Boolean).join(" · "))}</span>${cs.length?`<div class="ti-fallback-cabins">${cs.map(c=>`<i>${esc(c.cabin_name||c.cabinName||c.cabin_code||c.cabinCode||"Cabin")}</i>`).join("")}</div>`:""}</article>`}).join("")}</div></div>`
 }
+function aircraftSummary(x){return arr(parseStructuredValue(x.fleetSummary)).map(a=>({name:formatTextValue(a?.aircraft||a?.aircraftName||a?.name||a?.title||(typeof a==="string"?a:"")),count:typeof a?.count==="number"?a.count:null})).filter(a=>a.name);}
 function renderFleet(bundle){
   const host=$("onboardReactRoot");if(!host)return;
   const context=selectedFlight(STATE.activeDetail),leg=context?.operatingCarrier?context:null;
   const cabins=uniq(arr(leg?.travelers).map(p=>p.cabin).filter(Boolean));
-  const airline={...STATE.activeDetail,bookedModel:leg?.aircraft,bookedCabin:cabins.length===1?cabins[0]:"",translate:t};
+  const airline={...STATE.activeDetail,fleet:aircraftSummary(STATE.activeDetail),bookedModel:leg?.aircraft,bookedCabin:cabins.length===1&&leg.travelers.every(p=>p.cabin)?cabins[0]:"",translate:t};
   if(window.SKANDIOnboardReact?.mount){window.SKANDIOnboardReact.mount(host,bundle||{},airline);return}
   window.__SKANDI_ONBOARD_PENDING__={host,bundle:bundle||{},airline};
   host.innerHTML=`<div class="ti-aircraft-skeleton"><div class="ti-skeleton-lines"><i></i><i></i><i></i></div></div>`;
@@ -3320,6 +3340,22 @@ window.addEventListener("message",event=>{
   if(STAFF_PREVIEW){
     if(event.source!==window.parent||event.data?.type!=="SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW")return;
     const data=obj(event.data.payload);
+    if(data.initialSection==="walkaround"){
+      const bundle=data.bundle;
+      if(!Array.isArray(bundle?.aircraft)||bundle.aircraft.length!==1)return;
+      setTravelLanguage(data.language);
+      $("tiHome").style.display="none";
+      $("tiDetail").dataset.active="true";
+      $("tiBack").style.display="none";
+      const host=$("tiDetailMount");
+      const mount=()=>{
+        window.SKANDIOnboardReact.mount(host,bundle,{preview:true,translate:t});
+        window.parent.postMessage({type:"SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_RENDERED"},"*");
+      };
+      if(window.SKANDIOnboardReact?.mount)mount();
+      else window.addEventListener("SKANDI_ONBOARD_REACT_READY",mount,{once:true});
+      return;
+    }
     if(!["hotels","transfers","tours","activities","tickets"].includes(data.initialSection)||
       !Array.isArray(data[data.initialSection])||data[data.initialSection].length!==1)return;
     setTravelLanguage(data.language);
@@ -3476,6 +3512,7 @@ if(STAFF_PREVIEW){
   document.addEventListener("click",event=>{
     const target=event.target.closest("a[href],button,input,select,textarea,[data-action],[data-detail-path]");
     if(!target)return;
+    if(target.closest("#tiDetailMount .ti-walkaround")&&target.matches("button,select"))return;
     if(!target.closest("#tiDetailMount")||target.matches("a[href],button,input,select,textarea,[data-action],[data-detail-path]")){
       event.preventDefault();event.stopImmediatePropagation();
     }

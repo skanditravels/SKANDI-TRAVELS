@@ -1,4 +1,4 @@
-import { walkaroundSettings } from "backend/SKANDI_CORE/walkaroundSettings";
+import { walkaroundSettings, walkaroundClips } from "backend/SKANDI_CORE/walkaroundSettings";
 import { TIQETS_CONFIG, getTiqetsProduct, getTiqetsProductDetails, searchTiqetsProducts, listTiqetsReference, inspectTiqetsAvailability, getTiqetsOpeningTimes, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
 // /src/backend/SKANDI_CORE/inventory.js
 // SKANDI Inventory Control — canonical business logic.
@@ -1355,6 +1355,7 @@ async function resolveAssetBackedMedia(entityId,row={},index=0){
     const asset=(await select("platform_assets",{select:"*",id:qeq(assetId),status:"eq.ACTIVE",limit:"1"}))[0];
     if(!asset)throw new Error("INVENTORY_ASSET_NOT_FOUND");
     if(upper(asset.visibility,20)!=="PUBLIC")throw new Error("INVENTORY_PUBLIC_ASSET_REQUIRED");
+    if(upper(row.mediaType??row.media_type,40)==="VIDEO"&&upper(asset.asset_type,40)!=="VIDEO")throw new Error("INVENTORY_VIDEO_ASSET_REQUIRED");
     if(upper(row.mediaType??row.media_type??"IMAGE",40)==="IMAGE"&&upper(asset.asset_type,40)!=="IMAGE")throw new Error("INVENTORY_IMAGE_ASSET_REQUIRED");
     const url=clean(asset.public_url,3000);
     if(!url)throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
@@ -1391,6 +1392,7 @@ async function resolveReferenceMediaRows(current,rows,type){
       const asset=(await select("platform_assets",{select:"*",id:qeq(assetId),status:"eq.ACTIVE",limit:"1"}))[0];
       if(!asset)throw new Error("INVENTORY_ASSET_NOT_FOUND");
       if(upper(asset.visibility,20)!=="PUBLIC")throw new Error("INVENTORY_PUBLIC_ASSET_REQUIRED");
+      if(upper(row.mediaType??row.media_type,40)==="VIDEO"&&upper(asset.asset_type,40)!=="VIDEO")throw new Error("INVENTORY_VIDEO_ASSET_REQUIRED");
       if(upper(row.mediaType??row.media_type??"IMAGE",40)==="IMAGE"&&upper(asset.asset_type,40)!=="IMAGE")throw new Error("INVENTORY_IMAGE_ASSET_REQUIRED");
       if(!clean(asset.public_url,3000))throw new Error("INVENTORY_ASSET_PUBLIC_URL_MISSING");
       resolved.push({
@@ -2113,20 +2115,21 @@ export async function getInventoryTravelInfoPreviewCore(input={}){
     if(!snapshot.primary||snapshot.primary.entity_type!==type)throw new Error("INVENTORY_RECORD_NOT_FOUND");
     existing=array(snapshot.media);
   }
-  const media=[];
+  const media=[],verified=new Map();
   for(const [index,row] of array(draft.media).entries()){
     if(row?.active===false)continue;
     const assetId=clean(row?.assetId??row?.platformAssetId??row?.payload?.assetId,80);
     const saved=existing.find(item=>item.id===row?.id&&inventoryMediaUrl(item)===inventoryMediaUrl(row));
     if(!assetId&&!saved)continue;
     const resolved=assetId?await resolveAssetBackedMedia(id||"inventory-preview",row,index):saved;
+    if(assetId&&resolved.media_type==="VIDEO")verified.set(assetId,inventoryMediaUrl(resolved));
     media.push({role:resolved.role,url:inventoryMediaUrl(resolved),media_type:resolved.media_type||resolved.mediaType,active:true,
       is_primary:resolved.is_primary,is_hero:resolved.is_hero,is_card:resolved.is_card});
   }
   return {ok:true,payload:projectInventoryTravelInfoPreview({
     id:id||"inventory-preview",entity_type:type,name:clean(source.name,300),code:clean(source.code,180),slug:clean(source.slug,240),
     details:object(source.details),seo:{},localized:array(draft.localizedContent),media
-  },language)};
+  },language,verified)};
 }
 
 // Read-only supplier check for a saved, explicitly mapped property channel.
@@ -3389,7 +3392,7 @@ function aircraftChildBody(kind,item={}){
     body.walkaround_settings=walkaroundSettings(item.walkaround_settings,body.action);
     if(body.walkaround_settings){
       if(!body.label)throw new Error("Enter a point label.");
-      if(["service","trip"].includes(body.walkaround_settings.mode)&&!body.description)throw new Error("Enter a passenger note.");
+      if(["service","trip","video"].includes(body.walkaround_settings.mode)&&!body.description)throw new Error("Enter a passenger note.");
     }
   }
   if(kind==="cabin"&&(!body.cabin_code||!body.cabin_name))throw new Error("AIRCRAFT_CABIN_REQUIRED_FIELDS_MISSING");
@@ -3404,6 +3407,12 @@ async function validateAircraftChildLinks(kind,body,current={}){
   if(current.id&&clean(current[parent],80)!==parentId)throw new Error("A saved record cannot be moved to a different aircraft or view.");
   const parentRow=(await select(table,{select:kind==="hotspot"||kind==="sceneHotspot"?"id,aircraft_id":"id",id:qeq(parentId),limit:"1"}))[0];
   if(!parentRow)throw new Error("The selected aircraft or view no longer exists.");
+  if(body.walkaround_settings?.mode==="video"){
+    const clips=await walkaroundClips([body],select);
+    const url=clips.get(body.walkaround_settings.assetId);
+    if(!url||url.length>2000)throw new Error("Select an active public MP4 or WebM from the Asset Library.");
+    body.walkaround_settings.url=url; // Staff preview only. The public projection resolves the ID again.
+  }
   const aircraftId=kind==="hotspot"||kind==="sceneHotspot"?clean(parentRow.aircraft_id,80):parentId;
   if(kind==="view"&&body.cabin_id&&clean(body.cabin_id,80)!==clean(current.cabin_id,80)){
     const cabin=(await select("travel_info_aircraft_cabins",{select:"id,aircraft_id",id:qeq(body.cabin_id),limit:"1"}))[0];

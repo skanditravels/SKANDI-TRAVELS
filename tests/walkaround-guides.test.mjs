@@ -8,7 +8,7 @@ const [studio,reader,core,projection,logic]=await Promise.all([
   "skandi-embeds/travel-info/skandi-travel-info.part-03.js",
   "src/backend/SKANDI_CORE/inventory.js","src/backend/SKANDI_CORE/publicContent.js","src/backend/SKANDI_CORE/walkaroundSettings.js"
 ].map(read));
-const {walkaroundSettings,publicWalkaroundPoint}=await import("data:text/javascript;base64,"+Buffer.from(logic).toString("base64"));
+const {walkaroundSettings,publicWalkaroundPoint,walkaroundClips}=await import("data:text/javascript;base64,"+Buffer.from(logic).toString("base64"));
 const api=vm.createContext({URL,text:v=>String(v??"")});
 vm.runInContext(studio.slice(studio.indexOf("function walkaroundPointType"),studio.indexOf("function WalkaroundPointEditor")),api);
 const ui=vm.createContext({URL});
@@ -103,5 +103,111 @@ test("the aircraft child writer normalizes both original point shapes and enforc
     await assert.rejects(ctx.validateAircraftChildLinks(kind,row,{id:"existing",[key]:"other"}),/cannot be moved/);
     const link=ctx.aircraftChildBody(kind,{[key]:parentId,action:"MOVE:SCENE:"+targetId,label:"Next",walkaround_settings:api.newWalkaroundSettings("move",{})});
     await assert.rejects(ctx.validateAircraftChildLinks(kind,link),/belonging to this aircraft/);
+  }
+});
+
+const clipId="54dc165b-3f13-4694-9a92-2a858878fa04";
+const clipUrl="https://assets.example/cabin.webm";
+const video={...point,description:"Seat controls",walkaround_settings:{mode:"video",version:1,assetId:clipId,url:"https://untrusted.example/override.mp4"}};
+test("clips resolve once by active public library ID and never use a supplied URL",async()=>{
+  let calls=0;
+  const clips=await walkaroundClips([video,video,point],async (table,q)=>{
+    calls++;assert.equal(table,"platform_assets");
+    assert.equal(q.asset_type,"eq.VIDEO");assert.equal(q.status,"eq.ACTIVE");assert.equal(q.visibility,"eq.PUBLIC");
+    assert.equal(q.id,"in.("+clipId+")");
+    return [{id:clipId,public_url:clipUrl,mime_type:"video/webm"}];
+  });
+  assert.equal(calls,1);
+  const projected=publicWalkaroundPoint(video,clips);
+  assert.deepEqual(projected.walkaround_settings,{version:1,mode:"video",url:clipUrl});
+  assert.equal(model({sceneHotspots:[projected]}).stops[0].points[0].kind,"video");
+  assert.equal(publicWalkaroundPoint(video,new Map()).walkaround_settings,undefined);
+  assert.equal(publicWalkaroundPoint({...video,description:""},clips).walkaround_settings,undefined);
+  assert.equal(publicWalkaroundPoint({...video,action:"SEAT_ROW"},clips).walkaround_settings,undefined);
+  assert.throws(()=>walkaroundSettings({...video.walkaround_settings,assetId:"bad,id"},"DETAIL"));
+  for(const bad of ["javascript:alert(1)","http://example.org/a.mp4",clipUrl+"?token=123","https://a:b@example.org/a.webm","https://example.org/a.html"]){
+    const map=await walkaroundClips([video],async()=>[{id:clipId,public_url:bad,mime_type:"video/webm"}]);
+    assert.equal(map.size,0);
+    assert.equal(ui.pointSettings({walkaround_settings:{...video.walkaround_settings,url:bad}}),null);
+  }
+  const ctx=vm.createContext({publicWalkaroundPoint,walkaroundClips,select:async table=>{
+    if(table==="platform_assets")throw Error("offline");
+    return [video];
+  }});
+  vm.runInContext(projection.slice(projection.indexOf("async function selectWalkaroundPoints"),projection.indexOf("export async function getPublicTravelInfoAircraftCore")),ctx);
+  const [fallback]=await ctx.selectWalkaroundPoints("points",{select:"id"});
+  assert.equal(fallback.description,video.description);
+  assert.equal(fallback.walkaround_settings,undefined);
+});
+
+test("video saves require both a passenger alternative and an approved asset for each point table",async()=>{
+  const part=(first,last)=>core.slice(core.indexOf(first),core.indexOf(last,core.indexOf(first)));
+  let active=false;
+  const ctx=vm.createContext({walkaroundSettings,walkaroundClips,select:async table=>{
+    if(table==="platform_assets")return active?[{id:clipId,public_url:clipUrl,mime_type:"video/webm"}]:[];
+    return [{id:"parent",aircraft_id:"plane"}];
+  }});
+  vm.runInContext(part("const AIRCRAFT_CHILDREN","function numberOrZero")+part("function pick(","async function select(")+part("function aircraftChildBody(","// A saved walkaround node"),ctx);
+  for(const kind of ["sceneHotspot","hotspot"]){
+    active=false;
+    const draft={...video,view_id:"parent",scene_id:"parent"};
+    assert.throws(()=>ctx.aircraftChildBody(kind,{...draft,description:""}),/passenger note/);
+    const body=ctx.aircraftChildBody(kind,draft);
+    assert.equal(body.walkaround_settings.url,undefined);
+    await assert.rejects(ctx.validateAircraftChildLinks(kind,body),/public MP4/);
+    active=true;
+    await ctx.validateAircraftChildLinks(kind,body);
+    assert.equal(body.walkaround_settings.url,clipUrl);
+  }
+});
+
+test("guide clips require a matching public gallery attachment and a resolved asset",async()=>{
+  const source=await read("src/backend/SKANDI_CORE/publicContentInventoryProjection.js");
+  const ctx=vm.createContext({inventoryMediaUrl:m=>m.url});
+  vm.runInContext(source.replace(/^import .*;$/gm,"").replace(/^export /gm,""),ctx);
+  const scene={title:"Entrance",url:img,points:[{mode:"video",x:40,y:70,clipId,title:"Door",description:"Step-free entrance"}]};
+  const clip={url:clipUrl,role:"GALLERY",mediaType:"VIDEO",visibility:"PUBLIC"};
+  const project=(asset,lookup=new Map([[clipId,clipUrl]]))=>ctx.publicGuideWalk({travelWalk:[scene]},[{url:img,role:"ROOM"},asset],lookup)[0].points;
+  assert.equal(project(clip)[0].walkaround_settings.url,clipUrl);
+  assert.equal(project(clip,new Map()).length,0);
+  for(const patch of [{active:false},{visibility:"PRIVATE"},{customerVisible:false},{role:"LOGO"},{url:clipUrl+"?token=123"}])
+    assert.equal(project({...clip,...patch}).length,0);
+});
+
+test("route checks flag unreachable views, loops, close pins and missing targets without following reverse links forever",()=>{
+  vm.runInContext(studio.slice(studio.indexOf("function inspectWalkaround("),studio.indexOf("function RouteInspector(")),api);
+  const stops=scenes.map(record=>({record:{...record},kind:"scene",points:[],ref:"SCENE:"+record.id.toUpperCase()}));
+  stops[0].record.forward_scene_code="b";
+  stops[1].record.back_scene_code="a";
+  stops[0].points=[point,{...point,x:21,action:"MOVE:SCENE:missing",label:"broken"}];
+  const report=api.inspectWalkaround(stops,"a");
+  assert.equal(report.start.ref,"SCENE:A");
+  assert.match(report.nodes[0].warnings.join(" "),/Check destination.*spacing/);
+  assert.equal(report.nodes[1].warnings.length,0);
+  assert.match(report.nodes[2].warnings[0],/Map access only/);
+  stops[1].record.forward_scene_code="a";
+  assert.ok(api.inspectWalkaround(stops,"bad").missingStart);
+  assert.match(JSON.stringify(api.inspectWalkaround(stops,"a")),/loops/);
+  const preview=api.walkaroundPreview({id:"plane",private:"omit"},stops,[]);
+  assert.doesNotMatch(JSON.stringify(preview),/verifiedOn|source|omit/);
+  assert.equal(model(preview).stops[0].points[0].kind,"measure");
+});
+
+test("touch targets retain their anchors and comparisons only use matching dimensions",()=>{
+  const points=ui.placePins([0,1,2,3].map(i=>({x:150+i,y:120,point:{title:"Demo"}})),320,440,125);
+  assert.equal(points.length,4);
+  for(const [i,p] of points.entries()){
+    assert.equal(p.ax,150+i);
+    assert.ok(p.x>=22&&p.y>=82&&p.y<=293);
+    for(const q of points.slice(0,i))assert.ok(Math.hypot(p.x-q.x,p.y-q.y)>=44);
+  }
+  const tour=model({sceneHotspots:[point,{...point,scene_id:"b",walkaround_settings:{...screen,unit:"cm",value:40.64}},{...point,scene_id:"c",walkaround_settings:{...screen,dimension:"pitch"}}]});
+  const [a]=tour.stops;
+  const peers=ui.comparablePoints(tour,a,a.points[0]);
+  assert.equal(peers.length,1);
+  assert.equal(ui.canonicalSize(peers[0].p.settings),ui.canonicalSize(screen));
+  for(const transition of ["sit","stand","dayNight","open","close"]){
+    const s=walkaroundSettings({...api.newWalkaroundSettings("move",{}),transition},"MOVE:SCENE:B");
+    assert.equal(ui.pointSettings({walkaround_settings:s}).transition,transition);
   }
 });
