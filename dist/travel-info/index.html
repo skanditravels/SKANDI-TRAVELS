@@ -4885,7 +4885,7 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-airline-card p,#skandi-app-root .ti-airline-disclosure p{white-space:pre-line;margin:10px 0 0;color:#344b61;font-size:14px;line-height:1.55}
 #skandi-app-root .ti-airline-card p.ti-airline-muted{font-size:13px;color:#526877}
 #skandi-app-root .ti-airline-fare-label{font-weight:650;font-size:13px;display:block;margin-bottom:5px}
-#skandi-app-root .ti-airline-card select,#skandi-app-root .ti-walkaround-bar select{width:100%;min-height:42px;min-width:0;padding:7px 30px 7px 10px;color:inherit;background-color:#fff;border:1px solid #cbd7df;border-radius:8px;font-family:inherit;font-size:14px}
+#skandi-app-root .ti-airline-card select{width:100%;min-height:42px;min-width:0;padding:7px 30px 7px 10px;color:inherit;background-color:#fff;border:1px solid #cbd7df;border-radius:8px;font-family:inherit;font-size:14px}
 #skandi-app-root .ti-airline-bags,#skandi-app-root .ti-airline-deadlines{margin:0;padding:0;list-style:none}
 #skandi-app-root .ti-airline-bags>div,#skandi-app-root .ti-airline-deadlines li{display:grid;gap:5px;padding:11px 0;border-bottom:1px solid #e5ecf0;line-height:1.42}
 #skandi-app-root .ti-airline-bags dt,#skandi-app-root .ti-airline-deadlines strong{font-weight:690;font-size:14px}
@@ -4902,13 +4902,6 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 
 #skandi-app-root .ti-airline-aircraft{min-width:0}
 #skandi-app-root .ti-walkaround{color:#0c2a47;border:1px solid #d5e1ea;border-radius:16px;overflow:hidden;background:white}
-#skandi-app-root .ti-walkaround-bar{display:grid;grid-template-columns:1fr minmax(180px,.86fr) minmax(180px,1fr);align-items:end;gap:12px;padding:16px 20px;background:#f4f8fb}
-#skandi-app-root .ti-walkaround-bar h2{margin:0;align-self:center;font-size:max(13px, clamp(22px,3vw,28px));font-weight:660;letter-spacing:-.025em}
-#skandi-app-root .ti-walkaround-bar label{display:grid;gap:4px;min-width:0;font-size:13px;font-weight:650}
-#skandi-app-root .ti-walkaround-location{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 20px;min-height:54px}
-#skandi-app-root .ti-walkaround-location h3{margin:0;font-size:17px;line-height:1.25;font-weight:660}
-#skandi-app-root .ti-walkaround-location button,#skandi-app-root .ti-walkaround-moves button,#skandi-app-root .ti-walkaround-point-list button{min-height:42px;padding:5px 10px;border:0;border-radius:6px;color:#0b5081;background:transparent;font:inherit;font-size:14px;font-weight:650}
-#skandi-app-root .ti-walkaround-location button:hover,#skandi-app-root .ti-walkaround-point-list button:hover{background:#edf5fa}
 #skandi-app-root .ti-walkaround-frame{position:relative;overflow:hidden;isolation:isolate;height:clamp(298px,51vw,620px);background:#081728;touch-action:pan-y;outline-offset:-4px}
 #skandi-app-root .ti-walkaround-frame[data-draggable="true"]{cursor:grab;touch-action:none}
 #skandi-app-root .ti-walkaround-frame[data-draggable="true"]:active{cursor:grabbing}
@@ -4917,14 +4910,11 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-walkaround-photo{animation:skandi-app-root-ti-walkaround-reveal .22s ease-out}
 @keyframes skandi-app-root-ti-walkaround-reveal{from{opacity:0}to{opacity:1}}
 #skandi-app-root .ti-walkaround-message{position:absolute;inset:0;display:grid;place-content:center;margin:0;color:#e9f3fb;font-size:14px}
-#skandi-app-root .ti-walkaround-pin,#skandi-app-root .ti-walkaround-tools button,#skandi-app-root .ti-walkaround-detail button{display:grid;place-items:center;border:1px solid #d6e7ed;min-width:44px;min-height:44px;padding:0;font:inherit;font-size:20px;font-weight:720;cursor:pointer}
+#skandi-app-root .ti-walkaround-pin,#skandi-app-root .ti-walkaround-detail button{display:grid;place-items:center;border:1px solid #d6e7ed;min-width:44px;min-height:44px;padding:0;font:inherit;font-size:20px;font-weight:720;cursor:pointer}
 #skandi-app-root .ti-walkaround-pin{position:absolute;z-index:1;transform:translate(-50%,-50%);border-radius:50%;color:#102b43;background:#f8fcff;box-shadow:0 0 0 4px #071c3b57,0 4px 12px #08274688}
 #skandi-app-root .ti-walkaround-pin[data-kind="move"]{color:white;background:#0a416e}
 #skandi-app-root .ti-walkaround-pin[data-kind="inspect"]{color:#123a43;background:#c6eeee}
 #skandi-app-root .ti-walkaround-pin:hover{outline:2px solid #82deec}
-#skandi-app-root .ti-walkaround-tools{display:flex;gap:4px;position:absolute;bottom:10px;right:10px;z-index:2;pointer-events:none}
-#skandi-app-root .ti-walkaround-tools button{border-radius:8px;background:#101f2ddc;color:#fff;pointer-events:auto}
-#skandi-app-root .ti-walkaround-tools button:disabled{opacity:.5;cursor:default}
 #skandi-app-root .ti-walkaround-camera :focus-visible,#skandi-app-root .ti-airline-guide select:focus-visible{outline:3px solid #1a82aa;outline-offset:2px}
 #skandi-app-root .ti-walkaround-frame:focus-visible{outline-offset:-4px}
 #skandi-app-root .ti-walkaround-detail{display:grid;grid-template-columns:1fr auto;gap:12px;padding:14px 20px;background:#f0f8fb;border-bottom:1px solid #d9e8ef;overflow-wrap:anywhere}
@@ -4932,17 +4922,12 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-walkaround-detail p{font-size:14px;line-height:1.5;margin:7px 0;white-space:pre-line}
 #skandi-app-root .ti-walkaround-detail img{display:block;max-width:min(100%,200px);max-height:144px;object-fit:contain}
 #skandi-app-root .ti-walkaround-detail button{align-self:start;border-radius:8px;color:#0c2a47;background:#fff}
-#skandi-app-root .ti-walkaround-moves{display:flex;flex-wrap:wrap;gap:6px;margin:9px 20px}
-#skandi-app-root .ti-walkaround-moves button{border:1px solid #d6e3eb;background:#f4f8fb;padding:6px 13px;text-align:left}
-#skandi-app-root .ti-walkaround-moves button:hover{background:#dfeffa}
-#skandi-app-root .ti-walkaround-point-list,#skandi-app-root .ti-walkaround-cabins{margin:0 20px;padding:10px 0;border-bottom:1px solid #e5ecf0}
-#skandi-app-root .ti-walkaround-point-list summary,#skandi-app-root .ti-walkaround-cabins summary{cursor:pointer;font-size:14px;font-weight:650}
-#skandi-app-root .ti-walkaround-point-list ul{display:flex;flex-wrap:wrap;list-style:none;gap:4px 8px;padding:0;margin:8px 0 0}
+#skandi-app-root .ti-walkaround-cabins{margin:0 20px;padding:10px 0;border-bottom:1px solid #e5ecf0}
+#skandi-app-root .ti-walkaround-cabins summary{cursor:pointer;font-size:14px;font-weight:650}
 #skandi-app-root .ti-walkaround-cabins dl{display:grid;gap:8px;margin:10px 0 0}
 #skandi-app-root .ti-walkaround-cabins dl div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 #skandi-app-root .ti-walkaround-cabins dt{font-weight:650;font-size:14px}
 #skandi-app-root .ti-walkaround-cabins dd{margin:0;color:#526877;font-size:13px;text-align:right}
-#skandi-app-root .ti-walkaround-credit{color:#526877;margin:11px 20px;font-size:13px;line-height:1.55}
 #skandi-app-root .ti-walkaround-empty{border:1px solid #e5ecf0;border-radius:12px;margin:0;padding:20px;background:#fff;color:#40586a;font-size:14px}
 #skandi-app-root .ti-walkaround .ti-walkaround-empty{border:0;border-radius:0}
 @media(max-width:640px){
@@ -4952,12 +4937,8 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
   #skandi-app-root .ti-airline-links{flex:0 0 100%;justify-content:flex-start;margin:0}
   #skandi-app-root .ti-airline-guide .ti-section-nav[data-mode="airline-tabs"] .ti-section-link{padding-inline:9px}
   #skandi-app-root .ti-airline-card,#skandi-app-root .ti-airline-disclosure{padding-inline:14px}
-  #skandi-app-root .ti-walkaround-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:13px}
-  #skandi-app-root .ti-walkaround-bar h2{grid-column:1/-1}
-  #skandi-app-root .ti-walkaround-location{padding-inline:13px}
   #skandi-app-root .ti-walkaround-frame{height:clamp(230px,67vw,420px)}
-  #skandi-app-root .ti-walkaround-location button{flex-shrink:0}
-  #skandi-app-root .ti-walkaround-moves,#skandi-app-root .ti-walkaround-credit,#skandi-app-root .ti-walkaround-point-list,#skandi-app-root .ti-walkaround-cabins{margin-inline:13px}
+#skandi-app-root .ti-walkaround-cabins{margin-inline:13px}
 }
 @media(prefers-reduced-motion:reduce){#skandi-app-root .ti-walkaround-photo{animation:none}}
 #skandi-app-root .ti-walkaround-frame .ti-walkaround-detail{position:absolute;z-index:3;left:12px;right:12px;bottom:62px;max-width:390px;max-height:55%;overflow:auto;overscroll-behavior:contain;border-radius:10px;box-shadow:0 8px 28px #091b3a66;cursor:default;touch-action:pan-y}
@@ -5582,14 +5563,10 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 @media(prefers-color-scheme:dark){#skandi-app-root .ti-themed-logo[data-dark-variant="true"]{background:#1d2244;border-radius:3px}#skandi-app-root .ti-guide-result-media.is-logo:has(.ti-themed-logo[data-dark-variant="true"]),#skandi-app-root .ti-search-icon.ti-search-logo:has(.ti-themed-logo[data-dark-variant="true"]),#skandi-app-root .ti-terminal-airline-logo:has(.ti-themed-logo[data-dark-variant="true"]){background:#1d2244}}
 
 /* Authored tour path and image-relative dimension layer */
-#skandi-app-root .ti-tour-strip,#skandi-app-root .ti-tour-guide,#skandi-app-root .ti-measure-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#skandi-app-root .ti-tour-strip{padding:9px 16px;background:#edf6fa;justify-content:flex-end}
-#skandi-app-root .ti-tour-guide{flex:1;min-width:0;overflow-wrap:anywhere}
-#skandi-app-root .ti-tour-strip button,#skandi-app-root .ti-measure-options button,#skandi-app-root .ti-walkaround-detail .ti-trip-link{display:flex;gap:7px;align-items:center;justify-content:center;color:#114361;background:white;border:1px solid #c2d7df;min-height:44px;padding:7px 11px;border-radius:10px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;max-width:100%}
-#skandi-app-root .ti-tour-guide span{display:grid;place-items:center;border-radius:50%;min-width:22px;height:22px;background:#d4f4f3;color:#123a43}
-#skandi-app-root .ti-tour-guide button[aria-current],#skandi-app-root .ti-walkaround-detail .ti-trip-link{background:#0a416e;color:white}
-#skandi-app-root .ti-tour-strip button:hover,#skandi-app-root .ti-measure-options button:hover,#skandi-app-root .ti-walkaround-detail .ti-trip-link:hover{outline:2px solid #2889a8}
-#skandi-app-root .ti-tour-strip .ti-motion-toggle{background:transparent;font-weight:550}
+#skandi-app-root .ti-measure-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#skandi-app-root .ti-measure-options button,#skandi-app-root .ti-walkaround-detail .ti-trip-link{display:flex;gap:7px;align-items:center;justify-content:center;color:#114361;background:white;border:1px solid #c2d7df;min-height:44px;padding:7px 11px;border-radius:10px;font:inherit;font-size:13px;font-weight:650;cursor:pointer;max-width:100%}
+#skandi-app-root .ti-walkaround-detail .ti-trip-link{background:#0a416e;color:white}
+#skandi-app-root .ti-measure-options button:hover,#skandi-app-root .ti-walkaround-detail .ti-trip-link:hover{outline:2px solid #2889a8}
 #skandi-app-root .ti-walkaround-pin[data-kind="measure"]{background:#aeffdf;color:#053453}
 #skandi-app-root .ti-walkaround-camera[data-motion="false"] .ti-walkaround-photo{animation:none}
 #skandi-app-root .ti-approach,#skandi-app-root .ti-dimension{position:absolute;inset:0;pointer-events:none;background:#081728;overflow:hidden;z-index:4}
@@ -5605,12 +5582,8 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-measure-options{margin-top:10px}
 #skandi-app-root .ti-walkaround-camera>.ti-walkaround-detail{min-width:0;padding:13px}
 @media(max-width:620px){
-  #skandi-app-root .ti-tour-strip{padding:7px;gap:4px}
-  #skandi-app-root .ti-tour-guide{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;padding:3px}
-  #skandi-app-root .ti-tour-guide button{flex:none;max-width:72%;font-size:13px}
   #skandi-app-root .ti-measure-options button{justify-content:flex-start;text-align:left}
 }
-#skandi-app-root .ti-walkaround-camera>.ti-walkaround-tools{position:static;justify-content:flex-end;background:#081728;padding:5px 10px;gap:8px}
 
 /* Airline journey. The shell owns the 88px desktop header and mobile navigation. */
 #skandi-app-root #tiHome .ti-operator-list{align-items:start;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
@@ -5647,7 +5620,7 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-airline-guide nav.ti-section-nav[data-mode="airline-tabs"]{display:flex;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
 #skandi-app-root .ti-airline-guide nav.ti-section-nav[data-mode="airline-tabs"] .ti-section-link{flex:1 0 auto;justify-content:center;border:0;border-radius:9px;font-weight:620}
 #skandi-app-root .ti-airline-guide nav.ti-section-nav[data-mode="airline-tabs"] .ti-section-link[aria-selected=true],#skandi-app-root .ti-airline-guide .ti-cabin-entry{background:var(--ti-navy);color:#fff}
-#skandi-app-root .ti-air-actions,#skandi-app-root .ti-cabin-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+#skandi-app-root .ti-air-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
 #skandi-app-root .ti-air-actions button,#skandi-app-root .ti-cabin-entry{min-width:0;text-align:left;min-height:72px;border-radius:14px;padding:16px;background:#eef6f8;font-size:15px;line-height:1.3}
 #skandi-app-root .ti-air-actions button:hover{background:#def0f3}
 #skandi-app-root .ti-flight-line{list-style:none;padding:0 6px;margin:12px 0}
@@ -5661,28 +5634,16 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
 #skandi-app-root .ti-case-personal{width:64px}#skandi-app-root .ti-case-cabin{width:76px}
 #skandi-app-root .ti-case-body{transform-origin:center;transform-box:fill-box}
 #skandi-app-root .ti-fit{padding:16px 0;border-top:1px solid #e0e9ee}
-#skandi-app-root .ti-fit summary,#skandi-app-root .ti-air-compare summary{font-weight:650;font-size:16px;cursor:pointer;padding:10px 0}
+#skandi-app-root .ti-fit summary{font-weight:650;font-size:16px;cursor:pointer;padding:10px 0}
 #skandi-app-root .ti-fit>div{display:grid;align-items:end;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 #skandi-app-root .ti-compare-label,#skandi-app-root .ti-fit label{display:grid;gap:5px;font-size:14px;font-weight:600;min-width:0;margin:14px 0}
 #skandi-app-root .ti-fit output{display:block;font-weight:650;line-height:1.6}
 #skandi-app-root .ti-fare-table{width:100%;table-layout:fixed;border-collapse:collapse;margin:14px 0 24px;text-align:left;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
 #skandi-app-root .ti-fare-table :is(th,td){padding:12px 8px;border-bottom:1px solid #dce7ec;vertical-align:top}
 #skandi-app-root .ti-fare-table thead{background:#eef6f8}
-#skandi-app-root .ti-fleet-intro{padding:18px;color:var(--ti-navy);background:#f1f6f9;line-height:1.45}
-#skandi-app-root .ti-fleet-intro p{font-size:14px;margin:5px 0 10px}
-#skandi-app-root .ti-air-fleet,#skandi-app-root .ti-air-dimensions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-#skandi-app-root .ti-air-fleet button{display:grid;gap:4px;text-align:left}
-#skandi-app-root .ti-air-fleet img{width:118px;height:65px;object-fit:cover;border-radius:7px}
-#skandi-app-root .ti-fleet-intro button,#skandi-app-root .ti-tour-expand{background:white;border:1px solid #bdd1dc;color:var(--ti-navy);border-radius:9px;min-height:44px;padding:8px 12px;font-size:13px;font-weight:600}
-#skandi-app-root .ti-fleet-intro button[aria-pressed=true],#skandi-app-root .ti-fleet-intro button:hover,#skandi-app-root .ti-tour-expand:hover{background:var(--ti-navy);color:white}
-#skandi-app-root .ti-cabin-choices article{background:white;overflow:hidden;padding:14px;border-radius:12px}
-#skandi-app-root .ti-cabin-choices h4{font-size:16px;margin:6px 0}
-#skandi-app-root .ti-cabin-choices img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 #skandi-app-root .ti-tour-stage{position:relative;inset:auto;margin:0;padding:0;width:100%;max-width:100%;min-width:0;border:0;background:white;color:inherit;overflow:visible}
 #skandi-app-root .ti-tour-stage:modal{position:fixed;inset:0;max-height:100dvh;height:100dvh;overflow:auto;overscroll-behavior:contain}
 #skandi-app-root .ti-tour-stage:modal .ti-walkaround-frame{height:68dvh}
-#skandi-app-root .ti-tour-expand{margin:10px 14px 0}
-#skandi-app-root .ti-tour-stage:modal .ti-tour-expand{position:sticky;top:8px;z-index:5}
 #skandi-app-root .ti-tour-stage::backdrop{background:#081728}
 @media(max-width:680px){
   #skandi-app-root .ti-flight-header{flex-wrap:wrap;padding:16px;gap:10px}
@@ -5827,6 +5788,79 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
   #skandi-app-root #tiSearchLayer .ti-search-shell{inset:auto 0 0;transform:none;height:88dvh;max-width:none}
   #skandi-app-root #tiHome .ti-trip-entry{scroll-margin-top:24px}
 }
+
+/* Photo-first Walkaround. Anchor overlays to the camera, including native full screen. */
+#skandi-app-root .ti-walkaround .ti-tour-stage,#skandi-app-root .ti-walkaround-camera{background:#081728;color:#fff}
+#skandi-app-root .ti-walkaround-camera{position:relative;display:flex;flex-direction:column;isolation:isolate;height:clamp(450px,56vw,690px)}
+#skandi-app-root .ti-tour-stage:modal .ti-walkaround-camera{height:100dvh}
+#skandi-app-root .ti-walkaround .ti-walkaround-frame{flex:1;min-height:0;height:auto}
+#skandi-app-root .ti-walkaround-frame[data-clean=false]:after{content:"";position:absolute;inset:0;background:linear-gradient(#04132688,transparent 23%,transparent 58%,#041326ec);pointer-events:none}
+#skandi-app-root .ti-flight-hud{position:absolute;inset:14px 14px auto;display:flex;align-items:center;gap:8px;z-index:3;pointer-events:none}
+#skandi-app-root .ti-flight-hud button,#skandi-app-root .ti-map-sheet button,#skandi-app-root .ti-map-sheet select{box-sizing:border-box;min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;gap:9px;border-radius:24px;border:1px solid #ffffff55;color:white;background:#05182cd9;backdrop-filter:blur(14px);font-weight:600;line-height:1.2;font-family:inherit;font-size:20px;cursor:pointer;pointer-events:auto}
+#skandi-app-root .ti-flight-hud .ti-hud-map{margin-right:auto;font-size:14px;font-weight:650;padding:0 14px}
+#skandi-app-root .ti-flight-hud button:hover,#skandi-app-root .ti-map-sheet button:hover,#skandi-app-root .ti-map-sheet button[aria-pressed=true],#skandi-app-root .ti-map-sheet button[aria-current]{color:#9bf9df;border-color:#9bf9df;background:#12374a}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin{width:44px;height:44px;overflow:visible;z-index:2;border:0;background:transparent;box-shadow:none;color:#102b43}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin>span{position:relative;border-radius:50%;background:#fff;display:grid;place-items:center;width:36px;height:36px;box-shadow:0 0 0 4px #ffffff48,0 3px 14px #00152d99;line-height:1}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin[data-kind="move"]>span{background:#99f9de;width:43px;height:43px;font-size:25px}
+#skandi-app-root .ti-walkaround-pin i{position:absolute;height:1px;background:white;box-shadow:0 1px 2px #001527;pointer-events:none;top:50%;left:50%;transform-origin:0 0}
+#skandi-app-root .ti-walkaround-pin i:after{content:"";position:absolute;right:-2px;top:-2px;width:5px;height:5px;background:white;border-radius:100%}
+#skandi-app-root .ti-walkaround-pin small{position:absolute;transform:translate(-50%,-50%);padding:4px 6px;box-sizing:border-box;border-radius:8px;background:#05182cda;color:white;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;pointer-events:none}
+#skandi-app-root .ti-scene-title{position:absolute;inset:auto 4% 4%;pointer-events:none;color:white;z-index:1;text-align:left;text-shadow:0 1px 5px #04112b}
+#skandi-app-root .ti-scene-title>div{display:flex;align-items:center;gap:10px;letter-spacing:.13em;text-transform:uppercase;font-size:13px;font-weight:650}
+#skandi-app-root .ti-scene-title .ti-tour-progress{width:94px}
+#skandi-app-root .ti-walkaround .ti-scene-title h3{font-size:max(13px, clamp(24px,3vw,38px));line-height:1.12;letter-spacing:-.03em;color:#fff;margin:4px 0;overflow-wrap:anywhere}
+#skandi-app-root .ti-walkaround .ti-scene-title p,#skandi-app-root .ti-walkaround .ti-scene-title small{font-size:14px;line-height:1.4;max-width:66ch;margin:0;color:#f1f8fd;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#skandi-app-root .ti-walkaround .ti-scene-title small{font-size:13px;margin-top:5px}
+#skandi-app-root .ti-walkaround .ti-walkaround-detail{color:#0c2a47;max-height:45%;overflow:auto;grid-template-columns:minmax(0,1fr) auto;overscroll-behavior:contain}
+#skandi-app-root .ti-walkaround-frame .ti-walkaround-detail{bottom:12px}
+#skandi-app-root .ti-walkaround-frame .ti-walkaround-detail[data-kind=video]{max-height:94%;max-width:760px;margin:auto;bottom:3%;padding:12px}
+#skandi-app-root .ti-walkaround-detail video{width:100%;max-height:48dvh;display:block;background:#061729}
+#skandi-app-root .ti-scale summary,#skandi-app-root .ti-map-sheet summary{cursor:pointer;line-height:1.35;font-size:14px;font-weight:650;padding:14px 0}
+#skandi-app-root .ti-walkaround .ti-scale button{width:100%;text-align:left;justify-items:start;padding:9px;font-size:13px}
+#skandi-app-root .ti-scale i{display:block;height:5px;border-radius:3px;background:#118677;margin-top:6px}
+#skandi-app-root .ti-map-shade{position:absolute;inset:0;background:#03152c77;z-index:7;display:flex}
+#skandi-app-root .ti-map-sheet{width:min(100%,410px);height:100%;box-sizing:border-box;padding:0 18px 20px;overflow:auto;overscroll-behavior:contain;background:#091e33f5;color:#fff;backdrop-filter:blur(18px)}
+#skandi-app-root .ti-map-sheet header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#091e33;z-index:1;padding:10px 0}
+#skandi-app-root .ti-map-sheet button,#skandi-app-root .ti-map-sheet select{border-radius:10px;padding:7px 10px;font:inherit;font-size:14px;text-align:left;justify-content:flex-start;overflow-wrap:anywhere;width:100%;margin:5px 0}
+#skandi-app-root .ti-map-sheet header button,#skandi-app-root .ti-lens button{width:auto;justify-content:center}
+#skandi-app-root .ti-map-sheet header button{font-size:20px;border-radius:50%}
+#skandi-app-root .ti-map-sheet img{flex:none;width:68px;height:43px;border-radius:6px;object-fit:cover}
+#skandi-app-root .ti-walkaround .ti-map-sheet p,#skandi-app-root .ti-map-sheet small{display:block;font-size:13px;line-height:1.45;color:#d7e6ed;margin:6px 0}
+#skandi-app-root .ti-map-sheet details{border-top:1px solid #ffffff2e}
+#skandi-app-root .ti-lens{display:flex;flex-wrap:wrap;gap:5px}
+#skandi-app-root .ti-lens button:disabled{opacity:.5}
+@media(max-width:680px){
+  #skandi-app-root .ti-flight-hud{inset:10px 9px auto;gap:5px}
+  #skandi-app-root .ti-flight-hud .ti-hud-map{font-size:13px;padding:0 10px;gap:5px}
+  #skandi-app-root .ti-walkaround-camera{height:clamp(440px,67dvh,620px)}
+  #skandi-app-root .ti-scene-title>div{font-size:13px;letter-spacing:.06em}
+  #skandi-app-root .ti-walkaround .ti-scene-title p{font-size:13px}
+}
+@media(max-height:405px) and (orientation:landscape){
+  #skandi-app-root .ti-tour-stage:modal .ti-scene-title p,#skandi-app-root .ti-tour-stage:modal .ti-scene-title small{display:none}
+}
+
+#skandi-app-root .ti-walkaround-camera .ti-ambient{position:absolute;inset:-6%;width:112%;height:112%;max-width:none;object-fit:cover;filter:blur(21px) brightness(.65);pointer-events:none}
+#skandi-app-root .ti-walkaround .ti-scene-title small{display:block;line-height:1.25}
+
+#skandi-app-root .ti-flight-hud .ti-hud-map>span:first-child,#skandi-app-root .ti-scene-title>div{color:#9bf9df}
+#skandi-app-root .ti-hud-map small{border-left:1px solid #ffffff5c;padding-left:10px;letter-spacing:.04em;font-weight:450}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin[data-kind="measure"]>span{background:#9bf9df;box-shadow:0 0 0 5px #9bf9df55}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin[data-floor=true]>span{width:52px;height:34px;position:absolute;border-radius:50%;border:1px solid #9bf9df;background:#062638eb;color:#9bf9df}
+#skandi-app-root .ti-walkaround-camera[data-motion=true] .ti-walkaround-pin>span{transition:transform .18s ease}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin:is(:hover,:focus-visible)>span{background:#9bf9df;color:#062638;transform:scale(1.1)}
+#skandi-app-root .ti-walkaround .ti-scene-title{max-height:41%;overflow:hidden}
+#skandi-app-root .ti-walkaround .ti-scene-title h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#skandi-app-root .ti-walkaround .ti-scene-title p{font-size:max(13px, clamp(13px,1.15vw,17px))}
+@media(max-width:540px){#skandi-app-root .ti-hud-map small{display:none}}
+@media(max-height:405px) and (orientation:landscape){
+  #skandi-app-root .ti-tour-stage:modal .ti-scene-title p,#skandi-app-root .ti-tour-stage:modal .ti-scene-title small{display:none}
+}
+
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-pin small{font-size:13px;font-weight:600;padding:4px;letter-spacing:0}
+#skandi-app-root .ti-walkaround-camera .ti-scene-title>div{font-size:13px;letter-spacing:.08em}
+#skandi-app-root .ti-walkaround-camera .ti-walkaround-detail>button{position:sticky;top:0}
+#skandi-app-root .ti-walkaround-camera .ti-map-sheet>header{color:#fff}
 
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #10152d;
@@ -9498,6 +9532,26 @@ Object.assign(TI_COPY,{
   "guides":{"SV": "guider", "NO": "guider", "DA": "guider", "FI": "opasta"},
   "guide":{"SV": "guide", "NO": "guide", "DA": "guide", "FI": "opas"}
 });
+Object.assign(TI_COPY,{
+  "Cabin map":{"SV": "Kabinkarta", "NO": "Kabinkart", "DA": "Kabinekort", "FI": "Matkustamokartta"},
+  "Your cabin":{"SV": "Din kabin", "NO": "Kabinen din", "DA": "Din kabine", "FI": "Oma matkustamosi"},
+  "Measure":{"SV": "Mät", "NO": "Mål", "DA": "Mål", "FI": "Mittaa"},
+  "Measurements":{"SV": "Mått", "NO": "Mål", "DA": "Mål", "FI": "Mitat"},
+  "Inspect":{"SV": "Titta närmare", "NO": "Se nærmere", "DA": "Se nærmere", "FI": "Katso tarkemmin"},
+  "Play video":{"SV": "Spela video", "NO": "Spill av video", "DA": "Afspil video", "FI": "Toista video"},
+  "Video unavailable":{"SV": "Videon är inte tillgänglig", "NO": "Videoen er ikke tilgjengelig", "DA": "Videoen er ikke tilgængelig", "FI": "Video ei ole saatavilla"},
+  "Tilt to look around":{"SV": "Luta enheten för att se dig omkring", "NO": "Vipp enheten for å se deg rundt", "DA": "Vip enheden for at se dig omkring", "FI": "Katsele ympärillesi kallistamalla laitetta"},
+  "Drag to look around":{"SV": "Dra för att se dig omkring", "NO": "Dra for å se deg rundt", "DA": "Træk for at se dig omkring", "FI": "Katsele ympärillesi vetämällä"},
+  "Close full screen":{"SV": "Avsluta helskärm", "NO": "Avslutt fullskjerm", "DA": "Afslut fuld skærm", "FI": "Poistu koko näytön tilasta"},
+  "Reset camera":{"SV": "Återställ vyn", "NO": "Tilbakestill visningen", "DA": "Nulstil visning", "FI": "Palauta näkymä"},
+  "Zoom out":{"SV": "Zooma ut", "NO": "Zoom ut", "DA": "Zoom ud", "FI": "Loitonna"},
+  "Zoom in":{"SV": "Zooma in", "NO": "Zoom inn", "DA": "Zoom ind", "FI": "Lähennä"},
+  "Show guides":{"SV": "Visa måttlinjer", "NO": "Vis målelinjer", "DA": "Vis målelinjer", "FI": "Näytä mittaviivat"},
+  "Hide guides":{"SV": "Dölj måttlinjer", "NO": "Skjul målelinjer", "DA": "Skjul målelinjer", "FI": "Piilota mittaviivat"},
+  "Replay arrows":{"SV": "Visa pilarna igen", "NO": "Vis pilene på nytt", "DA": "Vis pilene igen", "FI": "Näytä nuolet uudelleen"},
+  "Check options in My Trips":{"SV": "Se alternativ i Mina resor", "NO": "Se alternativer i Mine reiser", "DA": "Se muligheder i Mine rejser", "FI": "Katso vaihtoehdot kohdassa Omat matkat"},
+  "Cabin images are unavailable for this aircraft.":{"SV": "Det finns inga kabinbilder för det här flygplanet.", "NO": "Det er ingen kabinbilder for dette flyet.", "DA": "Der er ingen kabinebilleder for dette fly.", "FI": "Tästä koneesta ei ole matkustamokuvia."}
+});
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -11885,9 +11939,8 @@ function renderAirlineDetail(x){
   const cabinList=airlineCabins(policy("cabins"));
   const inFlight=`<button type="button" id="tiAirlineTab-aircraft" class="ti-cabin-entry" data-jump-air="aircraft">${icon("aircraft")}${airLabel("Aircraft & Walkaround")} ${icon("arrow")}</button>`+
     (cabinList?guideCard(t("Cabin classes"),cabinList):"")+guideDisclosure(t("Meals & drinks"),guideBodyHtml(policy("mealInfo")))+guideDisclosure("Wi-Fi",guideBodyHtml(policy("wifiInfo")))+guideDisclosure(t("Fare types"),guideBodyHtml(policy("ticketTypes")));
-  const fleet=arr(parseStructuredValue(x.fleetSummary)).map(a=>({name:formatTextValue(a?.aircraft||a?.aircraftName||a?.name||a?.title||(typeof a==="string"?a:"")),count:typeof a?.count==="number"?a.count:null})).filter(a=>a.name);
-  const aircraft=`<button type="button" class="ti-air-link" data-jump-air="onboard">← ${airLabel("On board")}</button>
-    <section id="tiSec-aircraft" class="ti-airline-aircraft" aria-label="${airLabel("Aircraft & Walkaround")}"><div id="onboardReactRoot" class="ti-aircraft-host"></div></section>${fleet.length?`<details class="ti-airline-disclosure"><summary>${airLabel("Fleet list")}</summary><ul class="ti-airline-cabins">${fleet.map(model=>`<li><strong>${esc(model.name)}</strong>${model.count!==null?`<span> · ${esc(model.count)}</span>`:""}</li>`).join("")}</ul></details>`:""}`;
+  const fleet=aircraftSummary(x);
+  const aircraft=`<section id="tiSec-aircraft" class="ti-airline-aircraft" aria-label="${airLabel("Aircraft & Walkaround")}"><div id="onboardReactRoot" class="ti-aircraft-host"></div></section>${fleet.length?`<details class="ti-airline-disclosure" data-fleet-fallback><summary>${airLabel("Fleet list")}</summary><ul class="ti-airline-cabins">${fleet.map(model=>`<li><strong>${esc(model.name)}</strong>${model.count!==null?`<span> · ${esc(model.count)}</span>`:""}</li>`).join("")}</ul></details>`:""}`;
   const support=guideSupportHtml().replace("<details ","<details open ")+`<div class="ti-air-actions">${[["flight-status","Flight status"]].map(([id,key])=>`<button type="button" data-action="${id}">${airLabel(key)} ${icon("arrow")}</button>`).join("")}</div>`+
     [["Cancellations & delays","disruption"],["Damaged baggage","damagedBaggage"],["Delayed or lost baggage","lostBaggage"]].map(([label,key])=>guideDisclosure(t(label),guideBodyHtml(policy(key)))).join("")+external+guideDisclosure(t("Sources"),guideBodyHtml(x.sourceLinks));
   const tabs=[["overview","Your flight",overview],["baggage","Baggage & fares",airlineBaggage(x)],["before","Check-in & airport",before],["onboard","On board",inFlight],["support","Help",support]];
@@ -12240,11 +12293,12 @@ function renderFleetFallback(bundle,host){
   const aircraft=arr(bundle.aircraft),cabins=arr(bundle.cabins);if(!aircraft.length){host.innerHTML=`<div class="ti-fleet-fallback"><h3>Aircraft information</h3><p>No published aircraft information is currently available for this airline.</p></div>`;return}
   host.innerHTML=`<div class="ti-fleet-fallback"><h3>Aircraft & cabin information</h3><p>The interactive cabin explorer is temporarily unavailable, but the published aircraft information is still available below.</p><div class="ti-fallback-aircraft-list">${aircraft.map(a=>{const id=text(a.id),cs=cabins.filter(c=>text(c.aircraft_id||c.aircraftId)===id);return`<article class="ti-fallback-aircraft"><strong>${esc(a.display_title||a.displayTitle||a.aircraft_name||a.aircraftName||a.aircraft_code||a.aircraftCode||"Aircraft")}</strong><span>${esc([a.aircraft_code||a.aircraftCode,a.manufacturer,a.family,a.total_seats||a.totalSeats?`${a.total_seats||a.totalSeats} seats`:""].filter(Boolean).join(" · "))}</span>${cs.length?`<div class="ti-fallback-cabins">${cs.map(c=>`<i>${esc(c.cabin_name||c.cabinName||c.cabin_code||c.cabinCode||"Cabin")}</i>`).join("")}</div>`:""}</article>`}).join("")}</div></div>`
 }
+function aircraftSummary(x){return arr(parseStructuredValue(x.fleetSummary)).map(a=>({name:formatTextValue(a?.aircraft||a?.aircraftName||a?.name||a?.title||(typeof a==="string"?a:"")),count:typeof a?.count==="number"?a.count:null})).filter(a=>a.name);}
 function renderFleet(bundle){
   const host=$("onboardReactRoot");if(!host)return;
   const context=selectedFlight(STATE.activeDetail),leg=context?.operatingCarrier?context:null;
   const cabins=uniq(arr(leg?.travelers).map(p=>p.cabin).filter(Boolean));
-  const airline={...STATE.activeDetail,bookedModel:leg?.aircraft,bookedCabin:cabins.length===1?cabins[0]:"",translate:t};
+  const airline={...STATE.activeDetail,fleet:aircraftSummary(STATE.activeDetail),bookedModel:leg?.aircraft,bookedCabin:cabins.length===1&&leg.travelers.every(p=>p.cabin)?cabins[0]:"",translate:t};
   if(window.SKANDIOnboardReact?.mount){window.SKANDIOnboardReact.mount(host,bundle||{},airline);return}
   window.__SKANDI_ONBOARD_PENDING__={host,bundle:bundle||{},airline};
   host.innerHTML=`<div class="ti-aircraft-skeleton"><div class="ti-skeleton-lines"><i></i><i></i><i></i></div></div>`;
@@ -12586,6 +12640,22 @@ window.addEventListener("message",event=>{
   if(STAFF_PREVIEW){
     if(event.source!==window.parent||event.data?.type!=="SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW")return;
     const data=obj(event.data.payload);
+    if(data.initialSection==="walkaround"){
+      const bundle=data.bundle;
+      if(!Array.isArray(bundle?.aircraft)||bundle.aircraft.length!==1)return;
+      setTravelLanguage(data.language);
+      $("tiHome").style.display="none";
+      $("tiDetail").dataset.active="true";
+      $("tiBack").style.display="none";
+      const host=$("tiDetailMount");
+      const mount=()=>{
+        window.SKANDIOnboardReact.mount(host,bundle,{preview:true,translate:t});
+        window.parent.postMessage({type:"SKANDI_INVENTORY_TRAVEL_INFO_PREVIEW_RENDERED"},"*");
+      };
+      if(window.SKANDIOnboardReact?.mount)mount();
+      else window.addEventListener("SKANDI_ONBOARD_REACT_READY",mount,{once:true});
+      return;
+    }
     if(!["hotels","transfers","tours","activities","tickets"].includes(data.initialSection)||
       !Array.isArray(data[data.initialSection])||data[data.initialSection].length!==1)return;
     setTravelLanguage(data.language);
@@ -12742,6 +12812,7 @@ if(STAFF_PREVIEW){
   document.addEventListener("click",event=>{
     const target=event.target.closest("a[href],button,input,select,textarea,[data-action],[data-detail-path]");
     if(!target)return;
+    if(target.closest("#tiDetailMount .ti-walkaround")&&target.matches("button,select"))return;
     if(!target.closest("#tiDetailMount")||target.matches("a[href],button,input,select,textarea,[data-action],[data-detail-path]")){
       event.preventDefault();event.stopImmediatePropagation();
     }
@@ -13065,10 +13136,12 @@ function stopRecord(record,kind){
   };
 }
 
-const travelModes=["walk","turnLeft","turnRight","return","fade","compare","dayNight","open","close"];
+const travelModes=["walk","turnLeft","turnRight","return","fade","compare","dayNight","open","close","sit","stand"];
 function pointSettings(record){
   const s=record.walkaround_settings;
   if(s?.version!==1)return null;
+  if(s.mode==="video" && /^https:\/\/[^/?#@\\\s]+\/[^?#\\\s]+\.(mp4|webm)$/i.test(s.url) && mediaUrl(s.url))
+    return {mode:"video",url:mediaUrl(s.url)};
   if(["trip","service"].includes(s.mode))return {mode:s.mode};
   const valid=(k,min,max)=>Number.isFinite(s[k])&&s[k]>=min&&s[k]<=max;
   if(!valid("zoom",1,3)||!valid("duration",0,1800))return null;
@@ -13138,7 +13211,7 @@ function stopPoint(record,index,stop,stops,cabins){
   if(!target&&!inspect&&!description&&!thumbnail&&!read(record,"label","title"))return null;
   return {
     id:text(read(record,"id","hotspot_code","hotspotCode"))||String(index), title, description, thumbnail,
-    target:target?.ref, settings, kind:target?"move":inspect?"inspect":settings?.mode==="measure"?"measure":"note",
+    target:target?.ref, settings, kind:target?"move":inspect?"inspect":settings?.mode==="measure"?"measure":settings?.mode==="video"?"video":"note",
     x:clamp(number(record.x,50),0,100)/100,y:clamp(number(record.y,50),0,100)/100,
     focusX:clamp(number(read(record,"focus_x","focusX"),number(record.x,50)),0,100)/100,
     focusY:clamp(number(read(record,"focus_y","focusY"),number(record.y,50)),0,100)/100,
@@ -13214,26 +13287,40 @@ function cabinStops(stops,cabins){
     return {c,title,entry};
   });
 }
-function CabinGuide({model,active,visit,t}){
-  const {stops,cabins}=model;
-  const chapters=cabinStops(stops,cabins);
-  const map=stops.find(s=>s.kind==="AIRCRAFT"&&s.id==="SEATMAP"||s.viewType==="SEATMAP"||s.image===model.seatmap);
-  const points=stops.flatMap(s=>s.points.filter(p=>p.kind==="measure").map(p=>({s,p})));
-  if(!chapters.length&&!map&&!points.length)return null;
-  return html`<details className="ti-air-compare">
-    <summary>${t(cabins.length>1?"Compare cabins":"Explore")}${cabins.length>1?" · "+cabins.length:""}</summary>
-    <div className="ti-cabin-choices">${chapters.map(({c,title,entry})=>html`<article key=${c.id}>
-      ${entry?html`<img loading="lazy" src=${entry.image||entry.mobile} alt="" referrerPolicy="no-referrer"/>`:null}
-      <h4>${title}</h4>
-      ${Number(read(c,"seat_count","seatCount"))>0?html`<strong>${read(c,"seat_count","seatCount")} ${t("Seats")}</strong>`:null}
-      <p>${text(read(c,"summary","description"))}</p>
-      ${entry?html`<button type="button" aria-pressed=${active?.ref===entry.ref} onClick=${()=>visit(entry.ref)}>${t("Explore")} · ${title}</button>`:null}
-    </article>`)}</div>
-    <div className="ti-air-dimensions">
-      ${map?html`<button type="button" onClick=${()=>visit(map.ref)}>${t("Seat map")}</button>`:null}
-      ${points.map(({s,p})=>html`<button key=${s.ref+p.id} type="button" onClick=${()=>visit(s.ref,true,null,null,p.id)}>${s.title} · ${p.title} · ${measurementLabel(p.settings)}</button>`)}
-    </div>
-  </details>`;
+// Lay out in viewport pixels after projection. Keep the authored anchor even when
+// a large touch target must move. The map also lists off-screen and crowded points.
+function placePins(anchors,width,height,captionHeight=0){
+  const bottom=Math.max(86,height-Math.max(100,captionHeight+22));
+  const result=[];
+  const occupied=(x,y,w,h)=>result.some(p=>Math.abs(x-p.x)<w&&Math.abs(y-p.y)<h);
+  for(const a of anchors){
+    if(!a||a.x<0||a.y<0||a.x>width||a.y>height)continue;
+    const x=clamp(a.x,26,width-26),y=clamp(a.y,84,bottom);
+    const offsets=[[0,0],[0,-52],[0,52],[52,0],[-52,0],[52,-52],[-52,-52],[52,52],[-52,52],[0,-104],[0,104]];
+    const position=offsets.map(([dx,dy])=>[x+dx,y+dy]).find(([u,v])=>
+      u>=25&&u<=width-25&&v>=82&&v<=bottom&&!occupied(u,v,49,49));
+    if(position)result.push({...a,ax:a.x,ay:a.y,x:position[0],y:position[1]});
+  }
+  const labels=[];
+  for(const pin of [...result].sort((a,b)=>Number(b.point.kind==="move")-Number(a.point.kind==="move"))){
+    const w=Math.min(width-12,168,19+pin.point.title.length*7.1);
+    const cx=clamp(pin.x,w/2+4,width-w/2-4);
+    for(const dy of [40,-40,-68,68,-96]){
+      const cy=pin.y+dy;
+      if(cy<65||cy>bottom+6||occupied(cx,cy,w/2+25,36)||
+        labels.some(l=>Math.abs(l.cx-cx)<(l.w+w)/2+4&&Math.abs(l.cy-cy)<28))continue;
+      pin.label={top:dy,left:cx-pin.x,width:w};
+      labels.push({cx,cy,w});break;
+    }
+  }
+  return result;
+}
+function canonicalSize(s){return s.unit==="in"?s.value*2.54:s.value}
+function comparablePoints(model,stop,point){
+  const d=point.settings.dimension;
+  if(d==="length")return [];
+  return model.stops.flatMap(other=>other.ref===stop.ref?[]:other.points
+    .filter(p=>p.kind==="measure"&&p.settings.dimension===d).map(p=>({other,p})));
 }
 
 function PanoramaCanvas({image,yaw,pitch,zoom,onFailure}){
@@ -13348,13 +13435,14 @@ function Approach({arrival,image,failed,motion}){
     const node=ghost.current;
     if(!node||!image||!motion||failed)return;
     const {transition,duration=680}=arrival;
+    const lift={sit:-18,stand:18}[transition]||0;
     const drift={turnLeft:15,turnRight:-15,open:-6,close:6}[transition]||0;
-    const scale=transition==="walk"?1.86:transition==="return" ? .83:drift?1.38:1;
+    const scale=transition==="walk"?1.86:transition==="return" ? .83:lift?1.24:drift?1.38:1;
     if(!node.animate||!duration){finish(true);return}
     const animation=node.animate([
       {transform:"none",opacity:1},
-      {transform:`translateX(${drift*.38}%) scale(${1+(scale-1)*.32})`,opacity:.94,offset:.38},
-      {transform:`translateX(${drift}%) scale(${scale})`,opacity:0}
+      {transform:`translate(${drift*.38}%,${lift*.38}%) scale(${1+(scale-1)*.32})`,opacity:.94,offset:.38},
+      {transform:`translate(${drift}%,${lift}%) scale(${scale})`,opacity:0}
     ],{duration,easing:"cubic-bezier(.35,.05,.26,1)",fill:"both"});
     animation.onfinish=()=>finish(true);
     return ()=>{animation.onfinish=null;animation.cancel()};
@@ -13374,7 +13462,61 @@ function departure(viewport,settings,point){
   return {...settings,source:photo.src,origin,rect:{left:left+"%",top:top+"%",width:width+"%",height:height+"%"}};
 }
 
-function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,arrival,motion,model,t=value=>value}){
+function ClipPlayer({point,t}){
+  const video=useRef(null);
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    const node=video.current;
+    if(!node)return;
+    const pause=()=>{if(document.hidden)node.pause()};
+    const observer=new IntersectionObserver(entries=>{if(!entries[0]?.isIntersecting)node.pause()});
+    observer.observe(node);
+    document.addEventListener("visibilitychange",pause);
+    return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",pause);node.pause()};
+  },[error]);
+  return error?html`<p role="status">${t("Video unavailable")}</p>`:html`<video controls playsInline preload="none" ref=${video}
+    aria-label=${point.title} src=${point.settings.url} onError=${()=>setError(true)}/>`;
+}
+
+// Relative tilt is optional. No listener before opt-in or when a panel obscures the view.
+function useTilt(enabled,camera,save){
+  const [tilt,setTilt]=useState("off");
+  const current=useRef(camera);
+  current.current=camera;
+  const available=!!(enabled&&window.isSecureContext&&window.DeviceOrientationEvent);
+  useEffect(()=>{
+    if(!available||tilt!=="on")return;
+    let base,frame=0;
+    const update=e=>{
+      if(!Number.isFinite(e.gamma)||!Number.isFinite(e.beta)||document.hidden)return;
+      const angle=radians(window.screen.orientation?.angle||0);
+      const x=e.gamma*Math.cos(angle)+e.beta*Math.sin(angle);
+      const y=e.beta*Math.cos(angle)-e.gamma*Math.sin(angle);
+      if(!base)base={...current.current,originX:x,originY:y};
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>save({...current.current,yaw:base.yaw+x-base.originX,pitch:clamp(base.pitch+base.originY-y,-82,82)}));
+    };
+    const reset=()=>{base=null};
+    window.addEventListener("deviceorientation",update);
+    document.addEventListener("visibilitychange",reset);
+    return ()=>{cancelAnimationFrame(frame);window.removeEventListener("deviceorientation",update);document.removeEventListener("visibilitychange",reset)};
+  },[available,tilt]);
+  async function toggle(){
+    if(tilt==="on"){setTilt("off");return}
+    try{
+      const api=window.DeviceOrientationEvent;
+      setTilt(!api.requestPermission||await api.requestPermission()==="granted"?"on":"denied");
+    }catch(_){setTilt("denied")}
+  }
+  return {tilt,toggle};
+}
+
+function WalkaroundCamera({nav,stop,camera:savedCamera,setCamera:saveCamera,onVisit,arrival,motion,model,t=value=>value}){
+  const mapRef=useRef(null),dragged=useRef(false);
+  const [clean,setClean]=useState(false);
+  const [mapOpen,setMapOpen]=useState(false);
+  const [captionHeight,setCaptionHeight]=useState(0);
+  const caption=useRef(null);
   const [temporary,setTemporary]=useState(null);
   const [replay,setReplay]=useState(0);
   const [showMeasure,setShowMeasure]=useState(true);
@@ -13390,7 +13532,10 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
   const pano=!panoFailed&&stop.panorama&&image&&Math.abs(image.width/image.height-2)<.06;
   useLayoutEffect(()=>{
     const node=viewport.current;
-    const resize=()=>setSize({width:node.clientWidth,height:node.clientHeight});
+    const resize=()=>{
+      const width=node.clientWidth,height=node.clientHeight;
+      setSize(old=>width===old.width&&height===old.height?old:{width,height});
+    };
     resize();
     const observer=new ResizeObserver(resize);
     observer.observe(node);
@@ -13402,7 +13547,12 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
   const camera=temporary||(measured?measurementCamera(detail.settings,image,size):savedCamera);
   const setCamera=detail?setTemporary:saveCamera;
   const zoom=camera.zoom;
-  const fit=image?Math.min(size.width/image.width,size.height/image.height):0;
+  const tilt=useTilt(pano&&motion&&!detail&&!mapOpen,camera,saveCamera);
+  const contain=image?Math.min(size.width/image.width,size.height/image.height):0;
+  // Only crop when the useful part of the shot still fits. Keep diagrams and dimensions intact.
+  const spread=Math.max(.2,...stop.points.map(p=>2*Math.abs(p.x-.5)));
+  const fit=image&&!measured&&stop.viewType!=="SEATMAP"&&stop.image!==model.seatmap?
+    Math.max(contain,Math.min(size.height/image.height,(size.width-50)/spread/image.width)):contain;
   const width=(image?.width||0)*fit*zoom,height=(image?.height||0)*fit*zoom;
   function offset(center,dim,frame){
     return dim<=frame?(frame-dim)/2:clamp(frame/2-center*dim,frame-dim,0);
@@ -13410,7 +13560,11 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
   const left=offset(camera.x,width,size.width),top=offset(camera.y,height,size.height);
   const zoomBy=delta=>setCamera({...camera,zoom:clamp(zoom+delta,1,3)});
   function usePoint(point,returnTo){
-    if(point.target){onVisit(point.target,true,point.settings,departure(viewport.current,point.settings,point));return}
+    setMapOpen(false);
+    if(point.target){
+      const movement=point.settings||{transition:"fade",duration:320};
+      onVisit(point.target,true,movement,departure(viewport.current,movement,point));return;
+    }
     returnFocus.current=returnTo;
     setTemporary(null);
     setShowMeasure(true);
@@ -13428,7 +13582,7 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
     requestAnimationFrame(()=>(target?.isConnected&&target.offsetParent?target:viewport.current)?.focus({preventScroll:true}));
   }
   function onKey(event){
-    if(event.key==="Escape"&&detail){event.stopPropagation();closeDetail();return}
+    if(event.key==="Escape"&&detail){event.preventDefault();event.stopPropagation();closeDetail();return}
     if(event.target!==viewport.current||!image)return;
     const directions={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
     if(event.key==="+"||event.key==="="){event.preventDefault();zoomBy(.25);return}
@@ -13442,6 +13596,7 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
       :{...camera,x:clamp(camera.x+x*.09,0,1),y:clamp(camera.y+y*.09,0,1)});
   }
   function pointerDown(event){
+    dragged.current=false;
     if(event.button!==0||!image||!pano&&zoom<=1||event.target.closest("button,.ti-walkaround-detail"))return;
     viewport.current.setPointerCapture(event.pointerId);
     gestures.current={id:event.pointerId,x:event.clientX,y:event.clientY,camera};
@@ -13450,31 +13605,32 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
     const gesture=gestures.current;
     if(gesture?.id!==event.pointerId)return;
     const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y,start=gesture.camera;
+    if(Math.hypot(dx,dy)>4)dragged.current=true;
     if(pano)setCamera({...start,yaw:(start.yaw-dx*100/Math.max(size.width,1))%360,pitch:clamp(start.pitch+dy*68/Math.max(size.height,1),-82,82)});
     else setCamera({...start,x:clamp(start.x-dx/Math.max(width,1),0,1),y:clamp(start.y-dy/Math.max(height,1),0,1)});
   }
-  const pointSymbol=point=>point.kind==="move"?({walk:"↑",turnLeft:"↰",turnRight:"↱",return:"↩",compare:"⇄",dayNight:"◐",open:"+",close:"−"}[point.settings?.transition]||"→"):
-    point.kind==="inspect"?"+":point.kind==="measure"?"↔":point.settings?.mode==="trip"?"↗":point.settings?.mode==="service"?"✦":"i";
-  const pointLabel=point=>model.guideItem?point.title:point.kind==="move"?`Go to ${point.title}`:point.kind==="inspect"?`Inspect ${point.title}`:point.kind==="measure"?`Measure ${point.title}`:point.title;
+  const pointSymbol=p=>p.kind==="move"?({walk:"↑",turnLeft:"↰",turnRight:"↱",return:"↩",compare:"⇄",dayNight:"◐",open:"⊞",close:"⊟",sit:"↘",stand:"↗"}[p.settings?.transition]||"→"):
+    p.kind==="inspect"?"⊕":p.kind==="measure"?"↔":p.kind==="video"?"▶":p.settings?.mode==="trip"?"↗":p.settings?.mode==="service"?"✦":"i";
+  const pointLabel=p=>[t(({move:"Explore",measure:"Measure",video:"Play video",inspect:"Inspect"})[p.kind]||""),p.title].filter(Boolean).join(" · ");
   const showError=failed===source;
-  const alternatives=measured?model.stops.flatMap(other=>other.ref===stop.ref?[]:other.points.filter(p=>p.kind==="measure"&&p.settings.dimension===detail.settings.dimension).map(p=>({other,p}))):[];
-  const tools=image&&!showError?html`<div className="ti-walkaround-tools">
-        <button type="button" disabled=${zoom<=1} aria-label="Zoom out" onClick=${()=>zoomBy(-.25)}>−</button>
-        <button type="button" disabled=${zoom>=3} aria-label="Zoom in" onClick=${()=>zoomBy(.25)}>+</button>
-        <button type="button" aria-label="Reset camera" onClick=${()=>setCamera(initialCamera)}>↺</button>
-      </div>`:null;
-  const panel=detail?html`<section className="ti-walkaround-detail" aria-label=${detail.title} onKeyDown=${onKey}>
+  const alternatives=measured?comparablePoints(model,stop,detail):[];
+  const comparison=alternatives.length?[{other:stop,p:detail},...alternatives]:[];
+  const largest=Math.max(0,...comparison.map(({p})=>canonicalSize(p.settings)));
+  const panel=detail?html`<section className="ti-walkaround-detail" data-kind=${detail.kind} aria-label=${detail.title}>
     <div><h3>${detail.title}${detail.kind==="measure"?" · "+measurementLabel(detail.settings):""}</h3>
+    ${detail.kind==="video"?html`<${ClipPlayer} point=${detail} t=${t}/>`:null}
     ${detail.description?html`<p>${detail.description}</p>`:null}
-    ${detail.thumbnail?html`<img src=${detail.thumbnail} alt=${detail.title} referrerPolicy="no-referrer"/>`:null}
-    ${detail.settings?.mode==="trip"&&window.SKANDITravelInfo?.openMyTrips?html`<button className="ti-trip-link" type="button" onClick=${()=>window.SKANDITravelInfo.openMyTrips()}>Check options in My Trips</button>`:null}
+    ${detail.thumbnail&&detail.kind!=="video"?html`<img src=${detail.thumbnail} alt=${detail.title} referrerPolicy="no-referrer"/>`:null}
+    ${detail.settings?.mode==="trip"&&!model.preview&&window.SKANDITravelInfo?.openMyTrips?html`<button className="ti-trip-link" type="button" onClick=${()=>window.SKANDITravelInfo.openMyTrips()}>${t("Check options in My Trips")}</button>`:null}
     ${measured?html`<div className="ti-measure-options">
-      <button type="button" onClick=${()=>setShowMeasure(v=>!v)}>${showMeasure?"Hide guides":"Show guides"}</button>
-      ${motion&&showMeasure&&detail.settings.duration>0?html`<button type="button" onClick=${()=>setReplay(n=>n+1)}>Replay arrows</button>`:null}
-      ${alternatives.map(({other,p})=>html`<button type="button" key=${other.ref+p.id} onClick=${()=>onVisit(other.ref,true,null,null,p.id)}>Compare with ${other.title} · ${measurementLabel(p.settings)}</button>`)}
-    </div>`:null}
+      <button type="button" onClick=${()=>setShowMeasure(v=>!v)}>${t(showMeasure?"Hide guides":"Show guides")}</button>
+      ${motion&&showMeasure&&detail.settings.duration>0?html`<button type="button" onClick=${()=>setReplay(n=>n+1)}>${t("Replay arrows")}</button>`:null}
+    </div>${comparison.length?html`<details className="ti-scale"><summary>${t("Compare cabins")}</summary>
+      ${comparison.map(({other,p})=>html`<button type="button" key=${other.ref+p.id} disabled=${p===detail} onClick=${()=>onVisit(other.ref,true,null,null,p.id)}>
+        ${other.title} · ${measurementLabel(p.settings)}<i style=${{width:canonicalSize(p.settings)*100/largest+"%"}}/></button>`)}
+    </details>`:null}`:null}
     </div>
-    <button ref=${detailClose} type="button" aria-label="Close point details" onClick=${closeDetail}>×</button>
+    <button ref=${detailClose} type="button" aria-label=${t("Close")} onClick=${closeDetail}>×</button>
   </section>`:null;
   useEffect(()=>{
     const point=stop.points.find(p=>p.kind==="measure"&&p.id===arrival?.pointId);
@@ -13490,10 +13646,102 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
     return ()=>anim.cancel();
   },[detail,motion]);
 
-  return html`<div className="ti-walkaround-camera" data-motion=${motion} onKeyDown=${event=>{if(event.key==="Escape"&&detail){event.stopPropagation();closeDetail()}}}>
-    <div className="ti-walkaround-frame" ref=${viewport} role="region" aria-label=${stop.title} tabIndex="0"
-      data-draggable=${Boolean(image&&(pano||zoom>1))} onKeyDown=${onKey} onPointerDown=${pointerDown} onPointerMove=${pointerMove}
+  const {heading,progress,expanded,expandButton,expand,back,accuracy,toggleMotion,choose,aircraft,aircrafts,name}=nav;
+  const mapLabel=t(model.guideItem?"Explore views":"Cabin map");
+  const mapButton=useRef(null);
+  function dismissMap(){
+    setMapOpen(false);
+    requestAnimationFrame(()=>mapButton.current?.focus({preventScroll:true}));
+  }
+  useLayoutEffect(()=>{if(mapOpen)mapRef.current?.focus({preventScroll:true})},[mapOpen]);
+  function shortcuts(event){
+    if(clean)setClean(false);
+    if(!clean&&!detail&&!mapOpen&&event.target===viewport.current&&!pano&&zoom===1&&["ArrowLeft","ArrowRight"].includes(event.key)){
+      const forward=event.key==="ArrowRight";
+      const target=forward?stop.forward:stop.backward;
+      const linked=model.stops.find(s=>s.kind==="SCENE"&&s.code===target&&target);
+      const pin=points.find(p=>p.target===linked?.ref&&linked);
+      if(!forward&&back){event.preventDefault();back()}
+      else if(pin){event.preventDefault();usePoint(pin,null)}
+    }
+    if(event.key!=="Escape"||!detail&&!mapOpen&&!clean)return;
+    event.preventDefault();event.stopPropagation();
+    if(mapOpen)dismissMap();
+    else if(detail)closeDetail();
+  }
+  function jump(ref){
+    setMapOpen(false);
+    if(ref===stop.ref)dismissMap();
+    else onVisit(ref);
+  }
+  const points=[...stop.points,...stop.moves.filter(m=>m.direction!=="back"||m.target!==nav.previous).map(m=>({
+    ...m,id:"route-"+m.direction,kind:"move",floor:true,x:m.direction==="forward"?.5:.2,y:.69,
+    settings:{transition:m.direction==="forward"?"walk":"return",duration:760}
+  }))];
+  useLayoutEffect(()=>{
+    const node=caption.current;
+    if(!node)return;
+    const measure=()=>setCaptionHeight(node.offsetHeight+size.height*.04+6);
+    const observer=new ResizeObserver(measure);
+    measure();observer.observe(node);return ()=>observer.disconnect();
+  },[clean,detail,size.height]);
+  const pins=image&&!showError&&!detail&&!clean?placePins(points.map(point=>{
+    const p=point.floor?point:pano?projectPanorama(point.x,point.y,camera,size.width/size.height):
+      {x:(left+point.x*width)/size.width,y:(top+point.y*height)/size.height};
+    return p&&{point,x:p.x*size.width,y:p.y*size.height};
+  }),size.width,size.height,captionHeight):[];
+  const index=model.guide.findIndex(s=>s.ref===progress);
+  const chapters=cabinStops(model.stops,model.cabins);
+  const route=model.guide,entries=new Set([...route,...chapters.map(c=>c.entry)]);
+  const remaining=model.stops.filter(s=>!entries.has(s));
+  const card=(s,title,subtitle)=>html`<button key=${s.ref} type="button" data-ref=${s.ref} aria-current=${stop.ref===s.ref?"step":undefined}
+    onClick=${()=>jump(s.ref)}><img alt="" loading="lazy" src=${s.image||s.mobile} referrerPolicy="no-referrer"/>
+    <span>${title||s.title}${subtitle?html`<small>${subtitle}</small>`:null}</span></button>`;
+  const dimensions=model.stops.flatMap(s=>s===stop?[]:s.points.filter(p=>p.kind==="measure").map(p=>({s,p})));
+  const drawMap=mapOpen?html`<div className="ti-map-shade" onClick=${e=>{if(e.target===e.currentTarget)dismissMap()}}>
+    <section role="region" className="ti-map-sheet" aria-label=${mapLabel}>
+      <header><b>${mapLabel}</b><button ref=${mapRef} type="button" aria-label=${t("Close")} onClick=${dismissMap}>×</button></header>
+      ${aircrafts.length>1?html`<label>${t("Aircraft")}<select value=${aircraft.id} onChange=${e=>choose(e.target.value)}>
+        ${aircrafts.map(a=>html`<option key=${a.id} value=${a.id}>${name(a)} ${text(a.variant)}</option>`)}</select></label>`:null}
+      ${model.fleet?.length?html`<details><summary>${t("Fleet list")}</summary>
+        ${model.fleet.map((a,i)=>html`<p key=${i}>${a.name}${a.count!==null?" · "+a.count:""}</p>`)}
+      </details>`:null}
+      ${model.booked?html`<p>${t("Your cabin")} · ${model.booked}</p>`:null}
+      ${accuracy?html`<p>${accuracy}</p>`:null}
+      ${route.length?html`<nav aria-label=${mapLabel}>${route.map((s,i)=>card(s,(i+1)+" · "+s.title))}</nav>`:null}
+      ${chapters.length?html`<details open><summary>${t(chapters.length>1?"Compare cabins":"Explore")}</summary>
+        ${chapters.map(({title,entry,c})=>{
+          const count=number(read(c,"seat_count","seatCount"),0);
+          const info=[count>0?count+" "+t("Seats"):"",text(read(c,"summary","description"))].filter(Boolean).join(" · ");
+          return entry&&!route.includes(entry)?card(entry,title,info):html`<p key=${c.id}><b>${title}</b> ${info}</p>`;
+        })}
+      </details>`:null}
+      ${remaining.length?html`<details open=${!route.length}><summary>${t("Explore views")} · ${remaining.length}</summary>${remaining.map(s=>card(s))}</details>`:null}
+      ${points.length?html`<details open><summary>${t("Points in this scene")}</summary>
+        ${points.map(p=>html`<button type="button" key=${p.id} onClick=${()=>usePoint(p,mapButton.current)}>${pointLabel(p)}${p.kind==="measure"?" · "+measurementLabel(p.settings):""}</button>`)}
+      </details>`:null}
+      ${dimensions.length?html`<details><summary>${t("Measurements")}</summary>
+        ${dimensions.map(({s,p})=>html`<button type="button" key=${s.ref+p.id} onClick=${()=>{setMapOpen(false);onVisit(s.ref,true,null,null,p.id)}}>
+          ${s.title} · ${p.title} · ${measurementLabel(p.settings)}</button>`)}
+      </details>`:null}
+      <div className="ti-lens">
+        <button type="button" aria-pressed=${motion} onClick=${toggleMotion}>${t(motion?"Motion on":"Motion off")}</button>
+        ${image&&!showError?html`<button type="button" key="out" disabled=${zoom<=1} aria-label=${t("Zoom out")} onClick=${()=>zoomBy(-.25)}>−</button>
+        <button type="button" key="in" disabled=${zoom>=3} aria-label=${t("Zoom in")} onClick=${()=>zoomBy(.25)}>+</button>
+        <button type="button" key="reset" aria-label=${t("Reset camera")} onClick=${()=>setCamera(initialCamera)}>↺</button>`:null}
+        ${pano&&motion&&window.isSecureContext&&window.DeviceOrientationEvent?html`<button type="button" aria-pressed=${tilt.tilt==="on"} onClick=${tilt.toggle}>${t("Tilt to look around")}</button>
+        ${tilt.tilt==="denied"?html`<p role="status">${t("Drag to look around")}</p>`:null}`:null}
+      </div>
+      ${stop.caption?html`<p>${stop.caption}</p>`:null}
+      ${stop.credit?html`<p>${stop.credit}</p>`:null}
+    </section></div>`:null;
+  return html`<div className="ti-walkaround-camera" data-stop=${stop.ref} data-motion=${motion} onKeyDown=${shortcuts}>
+    ${drawMap}
+    <div className="ti-walkaround-frame" ref=${viewport} role="region" aria-label=${stop.title} tabIndex="0" inert=${mapOpen||undefined}
+      data-clean=${!!(clean||detail)} data-draggable=${Boolean(image&&(pano||zoom>1))} onKeyDown=${onKey} onPointerDown=${pointerDown} onPointerMove=${pointerMove}
+      onClick=${e=>{if(!dragged.current&&!detail&&!e.target.closest("button,select,video,.ti-walkaround-detail"))setClean(v=>!v)}}
       onPointerUp=${()=>{gestures.current=null}} onLostPointerCapture=${()=>{gestures.current=null}}>
+      ${image&&!showError&&!pano&&(height<size.height-1||width<size.width-1)?html`<img className="ti-ambient" alt="" src=${source} draggable="false" referrerPolicy="no-referrer"/>`:null}
       ${!showError?html`<img key=${source} src=${source} alt=${stop.alt||stop.title} draggable="false" referrerPolicy="no-referrer"
         className="ti-walkaround-photo" style=${{width,height,left,top,visibility:pano?"hidden":undefined}}
         onLoad=${event=>{const {naturalWidth,naturalHeight}=event.currentTarget;setImageSize({source,width:naturalWidth,height:naturalHeight})}}
@@ -13502,27 +13750,29 @@ function WalkaroundCamera({stop,camera:savedCamera,setCamera:saveCamera,onVisit,
       ${pano&&!showError?html`<${PanoramaCanvas} image=${source} yaw=${camera.yaw} pitch=${camera.pitch} zoom=${zoom} onFailure=${()=>setPanoFailed(true)}/>`:null}
       <${Approach} arrival=${arrival} image=${image} failed=${showError} motion=${motion}/>
       ${measured&&showMeasure&&!showError?html`<${DimensionOverlay} key=${replay} settings=${detail.settings} width=${width} height=${height} left=${left} top=${top} motion=${motion}/>`:null}
-      ${image&&!showError&&!detail?stop.points.map(point=>{
-        const p=pano?projectPanorama(point.x,point.y,camera,size.width/size.height):{x:(left+point.x*width)/size.width,y:(top+point.y*height)/size.height};
-        if(!p||!(p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1))return null;
-        return html`<button key=${point.id} className="ti-walkaround-pin" type="button" data-kind=${point.kind}
-          title=${pointLabel(point)} aria-label=${pointLabel(point)} style=${{left:`clamp(22px, ${p.x*100}%, calc(100% - 22px))`,top:`clamp(22px, ${p.y*100}%, calc(100% - 22px))`}}
-          onClick=${event=>usePoint(point,event.currentTarget)}><span aria-hidden="true">${pointSymbol(point)}</span></button>`;
-      }):null}
-      ${!measured?tools:null}
-      ${detail?.kind!=="measure"?panel:null}
+      ${!clean&&!detail?html`<div className="ti-flight-hud" key="hud">
+        ${back?html`<button type="button" aria-label=${t("Previous view")} onClick=${back}>←</button>`:null}
+        <button ref=${mapButton} type="button" className="ti-hud-map" aria-expanded=${mapOpen} onClick=${()=>setMapOpen(true)}>
+          <span aria-hidden="true">${model.guideItem?"▤":"✈︎"}</span>${mapLabel}${!model.guideItem&&aircraft.aircraftCode?html`<small>${aircraft.aircraftCode}</small>`:null}<span aria-hidden="true">⌄</span></button>
+        <button type="button" ref=${expandButton} aria-label=${t(expanded?"Close full screen":"Full screen")} onClick=${expand}>${expanded?"↙":"⛶"}</button>
+      </div>
+      ${pins.map(({point,x,y,ax,ay,label})=>html`<button key=${point.id} className="ti-walkaround-pin" type="button" data-kind=${point.kind}
+        data-floor=${point.floor||point.settings?.transition==="walk"} data-action-type=${point.settings?.transition||point.settings?.mode} title=${pointLabel(point)} aria-label=${pointLabel(point)}
+        style=${{left:x,top:y}} onClick=${event=>usePoint(point,event.currentTarget)}>
+        ${Math.hypot(ax-x,ay-y)>23?html`<i style=${{width:Math.hypot(ax-x,ay-y),transform:"rotate("+Math.atan2(ay-y,ax-x)+"rad)"}}/>`:null}
+        <span aria-hidden="true">${pointSymbol(point)}</span>
+        ${label?html`<small aria-hidden="true" style=${{width:label.width,top:22+label.top,left:22+label.left}}>${point.title}</small>`:null}
+      </button>`)}
+      <div className="ti-scene-title" ref=${caption} key="title">
+        <div>${!model.guideItem?html`<${RouteProgress} guide=${route} progress=${progress}/>`:null}
+        ${name(aircraft)} ${index>=0?" · "+(index+1)+" / "+route.length:""}</div>
+        <h3 ref=${heading} tabIndex="-1">${stop.title}</h3>
+        ${stop.caption||accuracy?html`<p>${stop.caption||accuracy}</p>`:null}
+        ${stop.caption&&accuracy?html`<small>${accuracy}</small>`:null}
+      </div>`:null}
+      ${detail&&detail.kind!=="measure"?panel:null}
     </div>
-    ${measured?tools:null}
     ${detail?.kind==="measure"?panel:null}
-    ${stop.moves.length?html`<nav className="ti-walkaround-moves" aria-label=${t(model.guideItem?"Explore views":"Move through the aircraft")}>${stop.moves.map(move=>html`
-      <button key=${move.direction} type="button" onClick=${()=>{
-        const settings={transition:move.direction==="back"?"return":"walk",duration:820};
-        onVisit(move.target,true,null,departure(viewport.current,settings));
-      }}><span aria-hidden="true">${move.direction==="back"?"←":"→"}</span> ${move.title}</button>
-    `)}</nav>`:null}
-    ${stop.points.length?html`<details className="ti-walkaround-point-list"><summary>${t("Points in this scene")}</summary><ul>${stop.points.map(point=>html`
-      <li key=${point.id}><button type="button" onClick=${event=>usePoint(point,event.currentTarget)}>${pointLabel(point)}</button></li>`)}</ul></details>`:null}
-    ${stop.caption||stop.credit?html`<p className="ti-walkaround-credit">${[stop.caption,stop.credit].filter(Boolean).join(" · ")}</p>`:null}
   </div>`;
 }
 
@@ -13548,27 +13798,32 @@ function Walkaround({model,aircraft,onSelect,aircrafts,t}){
       node.close();node.showModal();expandButton.current?.focus();
     }else if(!node.open)node.show();
   },[expanded]);
+  useEffect(()=>{
+    const fallback=root.current?.closest("[data-airline-panel]")?.querySelector("[data-fleet-fallback]");
+    if(!fallback||!model.stops.length)return;
+    fallback.hidden=true;
+    return ()=>{fallback.hidden=false};
+  },[model.stops]);
   const [route,setRoute]=useState([]);
   const [arrival,setArrival]=useState(null);
   const [motion,setMotion]=useState(()=>!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  useEffect(()=>{
+    const media=matchMedia("(prefers-reduced-motion: reduce)");
+    const reduce=()=>{if(media.matches)setMotion(false)};
+    media.addEventListener("change",reduce);
+    return ()=>media.removeEventListener("change",reduce);
+  },[]);
   const root=useRef(null);
   const [cameras,setCameras]=useState({});
   const heading=useRef(null);
   const focusAfterVisit=useRef(false);
-  const {stops,start,cabins}=model;
+  const {stops,start}=model;
   const active=stops.find(stop=>stop.ref===route.at(-1))||stops.find(stop=>stop.ref===start);
   useEffect(()=>{
     if(focusAfterVisit.current)heading.current?.focus({preventScroll:true});
     focusAfterVisit.current=false;
   },[active?.ref]);
   const progress=[active?.ref,...route.slice(0,-1).reverse(),start].find(ref=>model.guide.some(s=>s.ref===ref));
-  useEffect(()=>{
-    const button=root.current?.querySelector('.ti-tour-guide button[aria-current="step"]');
-    if(button){
-      const rail=button.parentElement;
-      rail.scrollLeft+=button.getBoundingClientRect().left-rail.getBoundingClientRect().left-(rail.clientWidth-button.offsetWidth)/2;
-    }
-  },[progress]);
   function visit(ref,focus=true,settings=null,from=null,pointId=null){
     if(!ref||!stops.some(s=>s.ref===ref))return;
     if(active?.ref===ref){
@@ -13592,39 +13847,21 @@ function Walkaround({model,aircraft,onSelect,aircrafts,t}){
   const name=a=>text(read(a,"aircraftName","aircraft_name","displayTitle","display_title","aircraftCode","aircraft_code"))||"Aircraft";
   const tourTitle=t(model.guideItem?"Explore views":"Aircraft & Walkaround");
   const accuracy=text(read(aircraft,"walkthrough_accuracy_label","walkthroughAccuracyLabel"));
-  const guideJump=(...args)=>{
-    visit(...args);
-    root.current?.querySelector(".ti-walkaround-location")?.scrollIntoView({block:"center"});
-  };
-  return html`<section ref=${root} className="ti-walkaround" aria-label=${tourTitle}>
-    ${!model.guideItem?html`<div className="ti-fleet-intro">
-      ${aircrafts.length>1?html`<div className="ti-air-fleet">${aircrafts.map(a=>html`<button type="button" key=${a.id} aria-pressed=${aircraft.id===a.id} onClick=${()=>onSelect(a.id)}>
-        ${mediaUrl(a.thumbnailImageUrl||a.exteriorImageUrl)?html`<img alt="" loading="lazy" src=${mediaUrl(a.thumbnailImageUrl||a.exteriorImageUrl)}/>`:null}
-        ${name(a)} ${text(a.variant)} </button>`)}</div>`:null}
-      <strong>${t("Cabin preview")} · ${name(aircraft)}</strong>
-      <p>${accuracy||t("Aircraft and cabin layouts can change.")}</p>
-      <${CabinGuide} model=${model} active=${active} visit=${guideJump} t=${t}/>
-    </div>`:null}
+  const nav={heading,progress,expanded,expandButton,expand:()=>{
+    if(expanded)stage.current.close();
+    setExpanded(!expanded);
+  },back:route.length?goBack:null,previous:route.length?(route.at(-2)||start):null,
+    accuracy:model.guideItem?"":accuracy||t("Aircraft and cabin layouts can change."),
+    toggleMotion:()=>setMotion(v=>!v),choose:onSelect,aircraft,aircrafts,name};
+  return html`<section ref=${root} className="ti-walkaround" data-website-design-protected="true" aria-label=${tourTitle}>
     <dialog open ref=${stage} className="ti-tour-stage" aria-label=${tourTitle}
       onCancel=${e=>{e.preventDefault();stage.current.close();setExpanded(false)}}>
-    <button type="button" className="ti-tour-expand" ref=${expandButton} onClick=${()=>{
-      if(expanded)stage.current.close();
-      setExpanded(!expanded);
-    }}>${t(expanded?"Close":"Full screen")}</button>
-    <header className="ti-walkaround-bar">
-      <h2>${model.guideItem?name(aircraft):"Walkaround"}</h2>
-      ${expanded&&aircrafts.length>1?html`<label>${t("Aircraft")}<select value=${aircraft.id} onChange=${event=>onSelect(event.target.value)}>${aircrafts.map(item=>html`<option key=${item.id} value=${item.id}>${name(item)}</option>`)}</select></label>`:null}
-      ${active&&stops.length>1&&(!model.guideItem||stops.length>5)?html`<label>${t("Scene")}<select value=${active.ref} onChange=${event=>visit(event.target.value,false)}>${stops.map(stop=>html`<option key=${stop.ref} value=${stop.ref}>${stop.title}</option>`)}</select></label>`:null}
-    </header>
-    ${active?html`<div className="ti-tour-strip">
-      ${!model.guideItem?html`<${RouteProgress} guide=${model.guide} progress=${progress}/>`:null}
-      ${model.guide.length?html`<nav className="ti-tour-guide" aria-label=${t(model.guideItem?"Explore views":"Guided route through the aircraft")}>
-        ${model.guide.map((node,i)=>html`<button key=${node.ref} type="button" aria-current=${node.ref===progress?"step":undefined} onClick=${()=>visit(node.ref)}><span>${i+1}</span> ${node.title}</button>`)}
-      </nav>`:null}
-      <button type="button" className="ti-motion-toggle" aria-pressed=${motion} onClick=${()=>setMotion(v=>!v)}>${t(motion?"Motion on":"Motion off")}</button>
-    </div><div className="ti-walkaround-location"><h3 ref=${heading} tabIndex="-1">${active.title}</h3>${route.length?html`<button type="button" onClick=${goBack}>← ${t("Previous view")}</button>`:null}</div>
-      <${WalkaroundCamera} t=${t} key=${active.ref} stop=${active} motion=${motion} arrival=${arrival} model=${model} camera=${cameras[active.ref]||initialCamera} setCamera=${camera=>setCameras(previous=>({...previous,[active.ref]:camera}))} onVisit=${visit}/>
-    `:html`<p className="ti-walkaround-empty">Cabin images are unavailable for this aircraft.</p>`}
+    ${active?html`<${WalkaroundCamera} t=${t} key=${active.ref} stop=${active} motion=${motion} nav=${nav}
+      arrival=${arrival} model=${model} camera=${cameras[active.ref]||initialCamera} setCamera=${camera=>setCameras(previous=>({...previous,[active.ref]:camera}))} onVisit=${visit}/>
+    `:html`<div className="ti-walkaround-empty"><p>${name(aircraft)} · ${t("Cabin images are unavailable for this aircraft.")}</p>
+      ${aircrafts.length>1?html`<select aria-label=${t("Aircraft")} value=${aircraft.id} onChange=${e=>onSelect(e.target.value)}>
+        ${aircrafts.map(a=>html`<option key=${a.id} value=${a.id}>${name(a)}</option>`)}</select>`:null}
+    </div>`}
     </dialog>
   </section>`;
 }
@@ -13639,11 +13876,11 @@ function App({bundle,airline}){
   const aircraft=aircrafts.find(a=>a.id===aircraftId)||preferred||aircrafts[0];
   const model=useMemo(()=>aircraft?makeWalkaround(bundle,aircraft,airline):null,[bundle,aircraft,airline]);
   if(!aircraft)return html`<p className="ti-walkaround-empty">No aircraft walkaround is available for this airline.</p>`;
-  const chosen=aircraft===preferred&&matches.includes(aircraft)&&airline.bookedCabin?cabinStops(model.stops,model.cabins)
+  const chosen=aircraft===preferred&&matches.length===1&&matches[0]===aircraft&&airline.bookedCabin?cabinStops(model.stops,model.cabins)
     .filter(({title})=>key(title)===key(airline.bookedCabin)):[];
   const entry=chosen.length===1?chosen[0].entry:null;
   const t=airline.translate||((v)=>v);
-  return html`<${Walkaround} t=${t} key=${aircraft.id} model=${entry?{...model,start:entry.ref}:model} aircraft=${aircraft} aircrafts=${aircrafts} onSelect=${setAircraftId}/>`;
+  return html`<${Walkaround} t=${t} key=${aircraft.id} model=${{...model,fleet:airline.fleet,preview:airline.preview===true,start:entry?.ref||model.start,booked:entry?chosen[0].title:""}} aircraft=${aircraft} aircrafts=${aircrafts} onSelect=${setAircraftId}/>`;
 }
 // Reuse the camera, measurement overlay, keyboard and reduced motion logic.
 function GuideTour({views,title,t}){

@@ -910,8 +910,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "a48fc43518473eedda9108c1794123854166984a5c127590b0de4bb7268c6dd9",
-      "bytes": 798046
+      "sha256": "3378e31f4f667f1e3356d84a635e6dc4f5bd4c58a4455b0fc6264a466eae2ad5",
+      "bytes": 814013
     },
     {
       "key": "transfers",
@@ -2903,8 +2903,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "4b9addbe6deea31f4f771923fb0b291ec94cb41279790b6a81a3ff814b66f83e",
-      "bytes": 817225
+      "sha256": "9806d4848e6fd34076076870f118d5637cc47a26a7b80980d5ae5672a9892027",
+      "bytes": 831797
     },
     {
       "key": "uniformCenter",

@@ -1547,6 +1547,20 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-app-root .ic-guide-canvas img{width:100%;display:block}
 #skandi-app-root .ic-guide-canvas i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:6px 9px;background:#043061;color:white;border:2px solid #fff;font-style:normal;pointer-events:none}
 
+/* Walkaround Studio */
+#skandi-app-root .ic-walkaround-image.is-positioning{touch-action:none}
+#skandi-app-root .ic-walkaround-image.is-positioning .ic-walkaround-mark[data-marker]{pointer-events:auto;cursor:grab;user-select:none}
+#skandi-app-root .ic-walkaround-image.is-positioning .ic-walkaround-mark:active{cursor:grabbing}
+#skandi-app-root .ic-spot-assist,#skandi-app-root .ic-route-review li{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:7px 0}
+#skandi-app-root .ic-spot-assist i{display:inline-block;vertical-align:middle;height:36px;width:52px;background-size:450% auto;border-radius:5px;margin-right:5px}
+#skandi-app-root .ic-walk-clip video{display:block;width:min(440px,100%);max-height:250px;background:#071929}
+#skandi-app-root .ic-route-review{border:1px solid var(--line,#cbd5e1);border-radius:12px;padding:6px 14px;margin:10px 0}
+#skandi-app-root .ic-route-review summary{padding:10px 0;font-weight:650;cursor:pointer}
+#skandi-app-root .ic-route-review ol{max-height:330px;overflow:auto;padding:0}
+#skandi-app-root .ic-route-review li{border-bottom:1px solid var(--line,#cbd5e1);padding:5px 0}
+#skandi-app-root .ic-route-review small{color:#783b0a;background:#fff6d7;padding:5px;border-radius:6px}
+#skandi-app-root .ic-route-review button{white-space:normal;overflow-wrap:anywhere}
+
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #10152d;
   --board-header: #1d2244;
@@ -5448,6 +5462,9 @@ function GuideWalkEditor({record,media,update}){
   const scenes=Array.isArray(record.details?.travelWalk)?record.details.travelWalk:[];
   const assets=media.filter(m=>m.active!==false&&m.mediaType==="IMAGE"&&["GALLERY","HERO","MAP","ROOM","PRIMARY"].includes(m.role)&&
     (!m.visibility||m.visibility==="PUBLIC")&&m.customerVisible!==false&&m.customer_visible!==false&&/^https:\/\/[^/?#@\s]+\/[^\s#]*$/i.test(m.url)&&!/[?&](token|access_token|sig|signature|x-amz-signature|x-goog-signature)=/i.test(m.url));
+  const clips=media.filter(m=>m.active!==false&&m.mediaType==="VIDEO"&&m.role==="GALLERY"&&
+    (m.assetId||m.payload?.assetId)&&(!m.visibility||m.visibility==="PUBLIC")&&m.customerVisible!==false&&m.customer_visible!==false&&
+    /^https:\/\/[^/?#@\\\s]+\/[^?#\\\s]+\.(mp4|webm)$/i.test(m.url));
   const save=rows=>update("details.travelWalk",rows);
   const patch=(i,edits)=>save(scenes.map((scene,j)=>i===j?{...scene,...edits}:scene));
   const move=(i,j)=>{const rows=scenes.slice();[rows[i],rows[j]]=[rows[j],rows[i]];save(rows)};
@@ -5482,7 +5499,11 @@ function GuideWalkEditor({record,media,update}){
           <label>Label<input maxLength="100" value=${p.title} onChange=${e=>pin(j,{title:e.target.value})}/></label>
           <label>Note<input maxLength="600" value=${p.description} onChange=${e=>pin(j,{description:e.target.value})}/></label>
           ${numeric("X %",p.x,x=>pin(j,{x}))}${numeric("Y %",p.y,y=>pin(j,{y}))}
-          <label>Action<select value=${p.mode||"focus"} onChange=${e=>pin(j,{mode:e.target.value})}><option value="focus">Zoom in</option><option value="measure">Measure</option></select></label>
+          <label>Action<select value=${p.mode||"focus"} onChange=${e=>pin(j,{mode:e.target.value})}><option value="focus">Zoom in</option><option value="measure">Measure</option><option value="video">Play video</option></select></label>
+          ${p.mode==="video"?html`<label>Public gallery video<select value=${p.clipId||""} onChange=${e=>pin(j,{clipId:e.target.value})}>
+            <option value="">Choose a video</option>${clips.map(m=>html`<option key=${m.url} value=${m.assetId||m.payload.assetId}>${m.caption||m.altText||m.url.split("/").pop()}</option>`)}
+          </select><small>Attach a public MP4 or WebM to Gallery. Include captions in the video and a text alternative in Note.</small>
+          ${!p.description?.trim()||!clips.some(m=>(m.assetId||m.payload.assetId)===p.clipId)?html`<strong role="status">Add a video and note for this point to appear.</strong>`:null}</label>`:null}
           ${p.mode==="measure"?html`<span>${numeric("End X %",p.bx,bx=>pin(j,{bx}))}${numeric("End Y %",p.by,by=>pin(j,{by}))}${numeric("Verified cm",p.cm,cm=>pin(j,{cm}),1000)}</span>`:null}
           <button className="btn" type="button" onClick=${()=>patch(i,{points:points.filter((_,k)=>j!==k)})}>Remove point</button>
         </fieldset>`)}
@@ -5678,6 +5699,9 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
   function selectAsset(asset){
     if(context?.visibility==="PUBLIC"&&(asset.visibility!=="PUBLIC"||!asset.publicUrl)){setToast("This file is private and cannot be used on a public page. Choose a public asset.",true);return false}
     if(context?.assetType==="IMAGE"&&asset.assetType!=="IMAGE"){setToast("Choose an image for this field.",true);return false}
+    if(context?.assetType==="VIDEO"&&(asset.assetType!=="VIDEO"||!/^https:\/\/[^/?#@\\\s]+\/[^?#\\\s]+\.(mp4|webm)$/i.test(asset.publicUrl))){
+      setToast("Choose a public MP4 or WebM video.",true);return false
+    }
     if(onSelect)onSelect(asset);
     return true
   }
@@ -5735,7 +5759,7 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
     }catch(e){setToast(e.message,true)}
   }
   async function upload(allowPossibleDuplicate=false){
-    if(!file)return setToast("Choose a file first.",true);if(!manageOnly&&context?.assetType==="IMAGE"&&!file.type.startsWith("image/"))return setToast("Choose an image file.",true);if(!root||!folder)return setToast("Choose an Asset Library root and folder.",true);
+    if(!file)return setToast("Choose a file first.",true);if(context?.assetType==="VIDEO"&&!["video/mp4","video/webm"].includes(file.type))return setToast("Choose an MP4 or WebM.",true);if(!manageOnly&&context?.assetType==="IMAGE"&&!file.type.startsWith("image/"))return setToast("Choose an image file.",true);if(!root||!folder)return setToast("Choose an Asset Library root and folder.",true);
     try{setUploading(true);setBusy("Uploading to SKANDI Asset Library…");const digest=await sha256File(file);
       const prep=await request("INVENTORY_ASSET_PREPARE_UPLOAD",{file:{name:file.name,type:file.type,size:file.size},sha256:digest,visibility:uploadVisibility,assetType:manageOnly?undefined:context?.assetType||undefined,libraryRoot:root,libraryFolder:folder,librarySubfolder:subfolder,category,brand:context?.brand||"SKANDI",system:context?.system||"Inventory Control",contextSystem:context?.contextSystem||"Inventory Control",contextRecordType:context?.contextRecordType||"",contextRecordId:context?.contextRecordId||"",fieldName:context?.fieldName||"",role:context?.role||category,allowPossibleDuplicate});
       if(prep.duplicate){setDup({exact:prep.exactDuplicates||[],possible:[]});return}if(prep.needsReview){setDup({exact:[],possible:prep.possibleLegacyDuplicates||[]});return}
@@ -5757,6 +5781,7 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
         setBulkProgress(`Uploading ${i+1} of ${bulkFiles.length}: ${relative}`);
         try{
           if(!destinationFolder)throw new Error("Choose a destination folder before uploading individual files.");
+          if(context?.assetType==="VIDEO"&&!["video/mp4","video/webm"].includes(f.type))throw new Error("Choose an MP4 or WebM.");
           if(!manageOnly&&context?.assetType==="IMAGE"&&!f.type.startsWith("image/"))throw new Error("This field accepts images only.");
           if(destinationSubfolder.length>500)throw new Error("Folder path exceeds the library limit.");
           const digest=await sha256File(f);
@@ -5809,7 +5834,7 @@ function AssetLibraryModal({context,onClose,onSelect,manageOnly=false,setBusy,se
     ${showUpload&&canWrite?html`<div className="assetsection"><div className="uploadzone"><strong>Bulk upload</strong><p className="sub">Choose files or a folder. Folder uploads retain the selected directory structure in the library. Empty folders are not included by the browser. Existing identical files are listed for review.</p><div className="field"><label>Files</label><input type="file" multiple onChange=${e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkReport([])}}/></div><div className="field"><label>Folder and contents</label><input type="file" multiple webkitdirectory="" directory="" onChange=${e=>{setBulkFiles(Array.from(e.target.files||[]));setBulkReport([])}}/></div><p className="sub">${bulkFiles.length} files selected. ${folder?`Destination: ${root} / ${folder}`:`A folder selection will create its top-level folder under ${root}.`}</p><button className="btn cyan" disabled=${uploading||!bulkFiles.length} onClick=${uploadBatch}>Upload selected files</button>${bulkProgress?html`<p role="status">${bulkProgress}</p>`:null}${bulkReport.length?html`<details open><summary>Batch results (${bulkReport.length})</summary><div style=${{maxHeight:"180px",overflow:"auto"}}>${bulkReport.map(r=>html`<div className="sub">${r.name}: ${r.status}</div>`)}</div></details>`:null}</div></div>`:null}
     ${showUpload&&canWrite?html`<div className="assetsection"><div className="uploadzone"><strong>Upload only if the file is not already available</strong>
       ${manageOnly&&!locked?html`<div className="notice">Choose the business folder above, e.g. AIRLINES → British Airways or SKANDI → Marketing.</div>`:null}
-      <input className="fileinput" type="file" accept=${assetType==="IMAGE"?"image/*":undefined} onChange=${e=>chooseFile(e.target.files?.[0]||null)}/>
+      <input className="fileinput" type="file" accept=${context?.assetType==="VIDEO"?"video/mp4,video/webm":assetType==="IMAGE"?"image/*":undefined} onChange=${e=>chooseFile(e.target.files?.[0]||null)}/>
       ${file?html`<div><b>${file.name}</b> · ${humanBytes(file.size)} · ${file.type||"unknown type"}</div>`:null}${uploading?html`<div className="sub">Checking file and Asset Library…</div>`:null}
       ${dup?.exact?.length?html`<div className="dupbox"><b>Exact file already exists.</b><div className="sub">Upload is disabled. Use an existing asset with the required visibility.</div><div className="assetgrid" style=${{marginTop:"8px"}}>${dup.exact.map(a=>html`<${AssetCard} asset=${a} onUse=${selectAsset} onOpen=${openAsset} manageOnly=${manageOnly}/>` )}</div></div>`:null}
       ${dup?.possible?.length?html`<div className="dupbox"><b>Possible legacy duplicate found.</b><div className="sub">Check these older files before creating another copy.</div><div className="assetgrid" style=${{marginTop:"8px"}}>${dup.possible.map(a=>html`<${AssetCard} asset=${a} onUse=${selectAsset} onOpen=${openAsset} manageOnly=${manageOnly}/>` )}</div><div className="assetactions"><button className="btn" onClick=${()=>upload(true)}>I checked — upload as new anyway</button></div></div>`:null}
@@ -6006,7 +6031,7 @@ function InventoryHotelRendererPreview({draft,language,currency,device}){
 }
 
 const TRAVEL_INFO_PREVIEW_SOURCE="https://raw.githubusercontent.com/skanditravels/SKANDI-TRAVELS/main/dist/travel-info/index.html";
-function InventoryTravelInfoRendererPreview({draft,language,device}){
+function InventoryTravelInfoRendererPreview({draft,language,device,walk}){
   const [preview,setPreview]=useState({source:"",error:"",loading:false});
   const frame=useRef(null),generation=useRef(0),payload=useRef(null),timer=useRef(null);
   useEffect(()=>{
@@ -6025,9 +6050,9 @@ function InventoryTravelInfoRendererPreview({draft,language,device}){
     const sequence=++generation.current;
     clearTimeout(timer.current);payload.current=null;setPreview({source:"",error:"",loading:true});
     try{
-      const record=draft.record;
+      const record=draft?.record;
       const [result,source]=await Promise.all([
-        request("INVENTORY_V9_TRAVEL_INFO_PREVIEW",{draft:{record:{id:record.id,entityType:record.entityType,name:record.name,code:record.code,slug:record.slug,details:record.details},
+        walk?{ok:true,payload:{language,initialSection:"walkaround",bundle:walk}}:request("INVENTORY_V9_TRAVEL_INFO_PREVIEW",{draft:{record:{id:record.id,entityType:record.entityType,name:record.name,code:record.code,slug:record.slug,details:record.details},
           localizedContent:draft.localizedContent,media:draft.media},language}),
         fetch(TRAVEL_INFO_PREVIEW_SOURCE,{credentials:"omit",signal:AbortSignal.timeout(10000)}).then(response=>{
           if(!response.ok)throw Error("Travel Info renderer is unavailable.");
@@ -6043,11 +6068,11 @@ function InventoryTravelInfoRendererPreview({draft,language,device}){
     }catch(error){if(sequence===generation.current)setPreview({source:"",error:employeeErrorMessage(error.message),loading:false})}
   }
   return html`<div className="ic-hotel-renderer">
-    <p className="sub">Actual Travel Info product renderer. Live services and navigation are disabled; linked transfer discovery and provider information are not simulated.</p>
+    <p className="sub">${walk?"Test the route with the Travel Info renderer. Refresh after edits. This preview cannot open My Trips or publish changes.":"Actual Travel Info product renderer. Live services and navigation are disabled. Linked transfer discovery and provider information are not simulated."}</p>
     <button type="button" className="btn small" disabled=${preview.loading} onClick=${run}>${preview.source?"Refresh Travel Info preview":"Load Travel Info preview"}</button>
     ${preview.loading?html`<span role="status"> Loading Travel Info preview…</span>`:null}
     ${preview.error?html`<p className="notice warn" role="alert">${preview.error}</p>`:null}
-    ${preview.source?html`<iframe ref=${frame} title="Staff-only Travel Info product guide preview" className=${device} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc=${preview.source}></iframe>`:null}
+    ${preview.source?html`<iframe ref=${frame} title=${walk?"Walkaround simulator":"Staff-only Travel Info product guide preview"} className=${device} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc=${preview.source}></iframe>`:null}
   </div>`;
 }
 function AirlineFidsPreview({record,media}){
@@ -7163,15 +7188,15 @@ function walkaroundPointType(item){
   if(action.startsWith("MOVE:"))return "move";
   if(["SEAT_ROW","ZOOM","FOCUS"].includes(action)||item.hotspot_type==="SEAT_ROW")return "seat";
   const mode=item.walkaround_settings?.mode;
-  return ["measure","service","trip"].includes(mode)?mode:"note";
+  return ["measure","service","trip","video"].includes(mode)?mode:"note";
 }
 const WALKAROUND_POINT_TYPES=[
   ["move","Move to another scene"],["note","Show a note"],["seat","Inspect a seat row"],
-  ["measure","Show a measurement"],["service","Onboard service"],["trip","Seat or upgrade options in My Trips"]
+  ["measure","Show a measurement"],["video","Play a video"],["service","Onboard service"],["trip","Seat or upgrade options in My Trips"]
 ];
 const WALKAROUND_MOVEMENTS=[
   ["walk","Walk forward"],["turnLeft","Turn left"],["turnRight","Turn right"],["return","Return to aisle"],
-  ["dayNight","Change day / night"],["open","Open compartment"],["close","Close compartment"],["compare","Compare views"],["fade","Dissolve"]
+  ["sit","Sit down"],["stand","Stand up"],["dayNight","Change day / night"],["open","Open compartment"],["close","Close compartment"],["compare","Compare views"],["fade","Dissolve"]
 ];
 const WALKAROUND_DIMENSIONS=[
   ["screen","Screen diagonal"],["pitch","Seat pitch"],["width","Seat width"],["bed","Bed length"],
@@ -7183,7 +7208,7 @@ function newWalkaroundSettings(type,item){
   if(type==="move")return {...base,...camera,transition:"walk"};
   if(type==="seat")return {...base,...camera,mode:"inspect",focusX:item.focus_x??item.x??50,focusY:item.focus_y??item.y??50,zoom:item.focus_zoom??2,duration:360};
   if(type==="measure")return {...base,dimension:"screen",unit:"in",ax:null,ay:null,bx:null,by:null,value:null,source:"",verifiedOn:"",offset:0,zoom:1.5,duration:660};
-  if(type==="service"||type==="trip")return base;
+  if(type==="service"||type==="trip"||type==="video")return base;
   return null;
 }
 function walkaroundIssue(item){
@@ -7199,13 +7224,16 @@ function walkaroundIssue(item){
     if(!valid("value",.01,s.unit==="deg"?180:1000)||!s.source||!s.verifiedOn)return "Enter the published value, public source and verification date.";
     if(s.unit!=="deg"&&!valid("offset",-35,35))return "Guide offset must be between −35 and 35%.";
   }
-  if(["service","trip"].includes(s.mode)&&!text(item.description).trim())return "Enter a passenger note.";
+  if(s.mode==="video"&&!s.assetId)return "Choose a public video.";
+  if(["service","trip","video"].includes(s.mode)&&!text(item.description).trim())return "Enter a passenger note.";
   return "";
 }
 
-function WalkaroundPointEditor({item,stop,stops,cabins,update}){
+function WalkaroundPointEditor({item,stop,stops,cabins,update,clipContext,setBusy,setToast}){
+  const [picker,setPicker]=useState(false);
   const type=walkaroundPointType(item),settings=item.walkaround_settings;
   const [placing,setPlacing]=useState("pin");
+  const drag=useRef(null);
   const destination=type==="move"?text(item.action).slice(5).toUpperCase():"";
   const candidates=stops.filter(s=>s.ref!==stop.ref&&s.record.active!==false&&(s.record.image_url||s.record.mobile_image_url));
   const image=stop.record.image_url||stop.record.mobile_image_url;
@@ -7213,14 +7241,26 @@ function WalkaroundPointEditor({item,stop,stops,cabins,update}){
   const edit=patch=>update({walkaround_settings:{...settings,...patch}});
   const pos=measure&&placing!=="pin"?placing:"pin";
   const x=pos==="pin"?item.x:settings[pos+"x"],y=pos==="pin"?item.y:settings[pos+"y"];
-  function setPosition(a,b){
+  function setPosition(a,b,marker=pos){
     const bound=n=>Math.max(0,Math.min(100,Math.round(n*100)/100));
-    if(pos==="pin")update({x:bound(a),y:bound(b)});
-    else edit({[pos+"x"]:bound(a),[pos+"y"]:bound(b)});
+    if(marker==="pin")update({x:bound(a),y:bound(b)});
+    else if(marker==="focus")edit({focusX:bound(a),focusY:bound(b)});
+    else edit({[marker+"x"]:bound(a),[marker+"y"]:bound(b)});
+  }
+  const focusRecord=type==="move"?candidates.find(s=>s.ref===destination)?.record:stop.record;
+  const focusImage=focusRecord?.image_url||focusRecord?.mobile_image_url;
+  function beginDrag(event){
+    if(event.button!==0||!event.isPrimary)return;
+    const marker=event.target.dataset.marker||event.currentTarget.dataset.marker||pos;
+    if(marker!=="focus")setPlacing(marker);
+    drag.current={marker,id:event.pointerId};
+    event.currentTarget.setPointerCapture(event.pointerId);
+    place(event);
   }
   function place(event){
+    if(!drag.current||drag.current.id!==event.pointerId)return;
     const rect=event.currentTarget.querySelector("img").getBoundingClientRect();
-    if(rect.width&&rect.height)setPosition((event.clientX-rect.left)*100/rect.width,(event.clientY-rect.top)*100/rect.height);
+    if(rect.width&&rect.height)setPosition((event.clientX-rect.left)*100/rect.width,(event.clientY-rect.top)*100/rect.height,drag.current.marker);
   }
   function moveKey(event){
     const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
@@ -7231,11 +7271,12 @@ function WalkaroundPointEditor({item,stop,stops,cabins,update}){
   }
   function changeType(value){
     setPlacing("pin");
-    update({action:({move:"MOVE:",seat:"SEAT_ROW"})[value]||"DETAIL",target_cabin_code:null,
+    const refs={...item._assetRefs};delete refs.walkaround_settings;
+    update({_assetRefs:refs,action:({move:"MOVE:",seat:"SEAT_ROW"})[value]||"DETAIL",target_cabin_code:null,
       walkaround_settings:newWalkaroundSettings(value,item),
       ...(stop.kind==="scene"?{hotspot_type:value==="seat"?"SEAT_ROW":"FEATURE"}:{focus_x:null,focus_y:null,focus_zoom:null})});
   }
-  const numeric=(label,k,min,max)=>html`<${Field} label=${label} type="number" value=${settings[k]} min=${min} max=${max} onChange=${v=>edit({[k]:v})}/>`;
+  const numeric=(label,k,min,max)=>html`<${Field} key=${k} label=${label} type="number" value=${settings[k]} min=${min} max=${max} onChange=${v=>edit({[k]:v})}/>`;
   const options=pairs=>pairs.map(([value,label])=>html`<option key=${value} value=${value}>${label}</option>`);
   return html`<div className="ic-walkaround-point-form">
     <div className="formgrid">
@@ -7246,6 +7287,13 @@ function WalkaroundPointEditor({item,stop,stops,cabins,update}){
       <label className="field full"><span>${type==="move"?"Editor label (destination title shown to passengers)":"Point label"}</span><input className="input" value=${item.label??""} onInput=${event=>update({label:event.target.value,title:event.target.value})}/></label>
       ${type!=="move"?html`<label className="field full"><span>${type==="seat"?"Seat-row notes":"Passenger note"}</span><textarea className="textarea" value=${item.description??""} onInput=${event=>update({description:event.target.value})}/></label>`:null}
       ${type==="seat"?html`<${Field} label="Cabin (optional)" type="select" value=${item.target_cabin_code||""} options=${[{value:"",label:"No cabin selected"},...cabins.map(c=>({value:c.cabinCode,label:c.cabinName}))]} onChange=${v=>update({target_cabin_code:v})}/>`:null}
+      ${type==="video"?html`<div className="ic-walk-clip full">
+        <button type="button" className="btn" onClick=${()=>setPicker(true)}>${settings.assetId?"Replace video":"Choose or upload video"}</button>
+        <p>Public MP4 or WebM. Include captions for speech and a text alternative in the passenger note. Playback starts on request.</p>
+        ${settings.url?html`<video key=${settings.url} controls playsInline preload="none" src=${settings.url}/>`:null}
+        ${picker?html`<${AssetLibraryModal} context=${{...clipContext,assetType:"VIDEO"}} onClose=${()=>setPicker(false)}
+          onSelect=${asset=>{update({walkaround_settings:{...settings,assetId:asset.id,url:asset.publicUrl},_assetRefs:{...item._assetRefs,walkaround_settings:asset}});setPicker(false)}} setBusy=${setBusy} setToast=${setToast}/>`:null}
+      </div>`:null}
       ${type==="trip"?html`<p className="full">Opens My Trips to check eligible options. Do not promise inventory, an upgrade or a price.</p>`:null}
       <${Field} label="Point order" type="number" min="0" step="1" value=${item.sort_order??100} onChange=${v=>update({sort_order:v})}/>
       <${Toggle} label="Active" value=${item.active!==false} onChange=${v=>update({active:v})}/>
@@ -7266,18 +7314,24 @@ function WalkaroundPointEditor({item,stop,stops,cabins,update}){
       `:null}
     </div>
     <div className="ic-walkaround-position">
-      <p>Choose a marker, then click the image. Arrow keys adjust by 0.1%. Hold Shift for 1%.</p>
+      <p>Drag a marker or choose it and tap the image. Arrow keys adjust by 0.1%. Hold Shift for 1%.</p>
       ${measure?html`<div className="ic-guide-targets">${[["pin","Active point"],["a","Endpoint A"],["b","Endpoint B"]].map(([k,label])=>html`<button type="button" className="btn small" key=${k} aria-pressed=${pos===k} onClick=${()=>setPlacing(k)}>${label}</button>`)}</div>`:null}
-      ${image?html`<div className="ic-walkaround-image is-positioning" tabIndex="0" role="group" aria-label="Point position on the scene image" onClick=${place} onKeyDown=${moveKey}>
+      ${image?html`<div className="ic-walkaround-image is-positioning" tabIndex="0" role="group" aria-label="Point position on the scene image" onPointerDown=${beginDrag} onPointerMove=${place} onLostPointerCapture=${()=>{drag.current=null}} onKeyDown=${moveKey}>
         <img src=${image} alt=${stop.title} draggable="false"/>
-        <span className="ic-walkaround-mark" style=${{left:`${item.x??50}%`,top:`${item.y??50}%`}} aria-hidden="true">+</span>
+        <span className="ic-walkaround-mark" data-marker="pin" style=${{left:`${item.x??50}%`,top:`${item.y??50}%`}} aria-hidden="true">+</span>
         ${measure?html`
           ${["ax","ay","bx","by"].every(k=>Number.isFinite(settings[k]))?html`<svg className="ic-guide-line" aria-hidden="true">
             <line x1=${settings.ax+"%"} y1=${settings.ay+"%"} x2=${settings.bx+"%"} y2=${settings.by+"%"} stroke="white" strokeWidth="3"/>
           </svg>`:null}
-          ${["a","b"].map(k=>settings[k+"x"]!=null&&settings[k+"y"]!=null?html`<span key=${k} aria-hidden="true" className="ic-walkaround-mark ic-guide-end" style=${{left:settings[k+"x"]+"%",top:settings[k+"y"]+"%"}}>${k.toUpperCase()}</span>`:null)}
+          ${["a","b"].map(k=>settings[k+"x"]!=null&&settings[k+"y"]!=null?html`<span key=${k} aria-hidden="true" data-marker=${k} className="ic-walkaround-mark ic-guide-end" style=${{left:settings[k+"x"]+"%",top:settings[k+"y"]+"%"}}>${k.toUpperCase()}</span>`:null)}
         `:null}
       </div>`:html`<p className="notice warn">Add an image to this scene first.</p>`}
+      ${image?html`<${PlacementAssist} key=${image} image=${image} points=${stop.points} apply=${(x,y)=>setPosition(x,y,"pin")}/>`:null}
+      ${focusImage&&["move","inspect"].includes(settings?.mode)?html`<p key="help">Drag the camera center on the destination image, or use Target X and Y.</p>
+        <div key="focus" className="ic-walkaround-image is-positioning" data-marker="focus" onPointerDown=${beginDrag} onPointerMove=${place} onLostPointerCapture=${()=>{drag.current=null}}>
+          <img alt="Destination focus" src=${focusImage} draggable="false"/>
+          <span className="ic-walkaround-mark" aria-hidden="true" style=${{left:settings.focusX+"%",top:settings.focusY+"%"}}>◎</span>
+        </div>`:null}
       <output aria-live="polite">${x==null||y==null?"Awaiting position":x+"% across · "+y+"% down"}</output>
       <div className="formgrid">
         <${Field} label="Marker X (%)" type="number" min="0" max="100" value=${x} onChange=${n=>setPosition(n??0,y??50)}/>
@@ -7287,7 +7341,139 @@ function WalkaroundPointEditor({item,stop,stops,cabins,update}){
   </div>`;
 }
 
-function AircraftWalkaroundEditor({aircraft,stops,activeStop,setActiveStop,addScene,editScene,addPoint,editPoint,setStart,setAccuracy}){
+// Local image contrast is a placement aid only. Never create labels, facts or published points.
+function PlacementAssist({image,points,apply}){
+  const [spots,setSpots]=useState(null),[busy,setBusy]=useState(false);
+  async function suggest(){
+    setBusy(true);
+    try{
+      const photo=new Image();
+      photo.crossOrigin="anonymous";photo.referrerPolicy="no-referrer";photo.src=image;
+      await photo.decode();
+      const canvas=document.createElement("canvas");
+      canvas.width=128;canvas.height=80;
+      const ctx=canvas.getContext("2d");
+      ctx.drawImage(photo,0,0,128,80);
+      const pixels=ctx.getImageData(0,0,128,80).data;
+      const light=(x,y)=>{const i=4*(128*y+x);return (pixels[i]+2*pixels[i+1]+pixels[i+2])/4};
+      const candidates=[],picked=[];
+      for(let y=12;y<67;y+=3)for(let x=12;x<116;x+=3){
+        const dx=Math.abs(light(x+2,y)-light(x-2,y)),dy=Math.abs(light(x,y+2)-light(x,y-2));
+        if(Math.min(dx,dy)>12)candidates.push({x:Math.round(x/1.28),y:Math.round(y/.8),score:dx*dy});
+      }
+      for(const c of candidates.sort((a,b)=>b.score-a.score)){
+        if([...picked,...points].every(p=>Math.hypot(c.x-p.x,c.y-p.y)>18))picked.push(c);
+        if(picked.length===3)break;
+      }
+      setSpots(picked);
+    }catch(_){setSpots([])}
+    finally{setBusy(false)}
+  }
+  return html`<div className="ic-spot-assist"><button type="button" className="btn small" disabled=${busy} onClick=${suggest}>Suggest positions</button>
+    ${spots?.length?html`<p>High-contrast areas away from other points. Choose a position to move the draft marker, then review it before saving.</p>
+      ${spots.map(p=>html`<button type="button" className="btn small" key=${p.x+"-"+p.y} onClick=${()=>apply(p.x,p.y)}>
+        <i style=${{backgroundImage:"url("+JSON.stringify(image)+")",backgroundPosition:p.x+"% "+p.y+"%"}}/>${p.x}%, ${p.y}%</button>`)}`:
+      spots?html`<p role="status">No positions available. Place the point manually.</p>`:null}
+  </div>`;
+}
+
+function inspectWalkaround(stops,startCode){
+  const norm=v=>String(v||"").trim().toUpperCase();
+  const active=stops.filter(s=>s.record.active!==false&&(s.record.image_url||s.record.mobile_image_url))
+    .sort((a,b)=>(a.record.sort_order??100)-(b.record.sort_order??100));
+  const scenes=active.filter(s=>s.kind==="scene");
+  const byCode=new Map(scenes.map(s=>[norm(s.record.scene_code),s]));
+  const byRef=new Map(active.map(s=>[s.ref,s]));
+  const nodes=new Map(stops.map(s=>[s.ref,{stop:s,links:new Set(),warnings:[]}]));
+  const forward=new Map();
+  for(const {stop:s,links,warnings} of nodes.values()){
+    if(s.record.active===false)continue;
+    if(!byRef.has(s.ref)){warnings.push("Missing image");continue}
+    function link(other,label){
+      if(!other||other===s)warnings.push("Check destination · "+label);
+      else links.add(other.ref);
+    }
+    if(s.kind==="scene")for(const k of ["forward_scene_code","back_scene_code"]){
+      if(!s.record[k])continue;
+      const dest=byCode.get(norm(s.record[k]));
+      link(dest,s.record[k]);
+      if(k==="forward_scene_code"&&dest)forward.set(s,dest);
+    }
+    const pins=s.points.filter(p=>p.active!==false);
+    for(const [i,p] of pins.entries()){
+      if(norm(p.action).startsWith("MOVE:"))link(byRef.get(norm(p.action).slice(5)),p.label);
+      const issue=walkaroundIssue(p);
+      if(issue)warnings.push(issue);
+      // Conservative phone check against an uncropped 360 px wide 16:9 image.
+      if(pins.slice(0,i).some(q=>Math.hypot((q.x-p.x)*3.6,(q.y-p.y)*2.025)<44))warnings.push("Check phone spacing · "+(p.label||p.title||i+1));
+    }
+  }
+  const start=byCode.get(norm(startCode))||scenes.find(s=>forward.has(s)&&![...forward.values()].includes(s))||scenes[0]||active[0];
+  const seen=new Set(),queue=start?[start.ref]:[];
+  for(const ref of queue){
+    if(seen.has(ref))continue;
+    seen.add(ref);
+    for(const to of nodes.get(ref).links)queue.push(to);
+  }
+  for(const s of active)if(!seen.has(s.ref))nodes.get(s.ref).warnings.push("Map access only");
+  const done=new Set();
+  for(const s of scenes){
+    let next=s;const chain=new Set();
+    while(next&&!done.has(next)){
+      if(chain.has(next)){nodes.get(next.ref).warnings.push("Forward route loops");break}
+      chain.add(next);next=forward.get(next);
+    }
+    for(const step of chain)done.add(step);
+  }
+  return {nodes:[...nodes.values()],start,missingStart:!!startCode&&!byCode.has(norm(startCode))};
+}
+
+// The sandbox receives only passenger display fields. Omit staff notes, asset
+// references, source evidence and all private booking/operational fields.
+function walkaroundPreview(aircraft,stops,cabins){
+  const pick=(row,keys)=>Object.fromEntries(keys.split(" ").filter(k=>["string","number","boolean"].includes(typeof row?.[k])).map(k=>[k,row[k]]));
+  const bundle={
+    aircraft:[pick(aircraft,"id aircraftName aircraftCode variant walkthroughStartSceneCode walkthroughAccuracyLabel exteriorImageUrl heroImageUrl seatmapImageUrl defaultViewType defaultCabinCode")],
+    cabins:cabins.filter(c=>c.active!==false).map(c=>({...pick(c,"id cabinName cabinCode seatCount summary"),aircraft_id:aircraft.id})),
+    walkScenes:[],views:[],sceneHotspots:[],hotspots:[]
+  };
+  for(const {record,kind,points} of stops){
+    if(record.active===false)continue;
+    const scene=kind==="scene";
+    const view=pick(record,"id scene_code view_code title short_title label image_url mobile_image_url caption summary credit alt_text cabin_id is_default view_type forward_scene_code back_scene_code sort_order");
+    bundle[scene?"walkScenes":"views"].push({...view,aircraft_id:aircraft.id});
+    for(const p of points){
+      if(p.active===false)continue;
+      const pin=pick(p,"id hotspot_code label title description hotspot_type thumbnail_url x y action target_cabin_code sort_order focus_x focus_y focus_zoom");
+      if(p.walkaround_settings)pin.walkaround_settings=pick(p.walkaround_settings,"version mode unit value dimension ax ay bx by clockwise offset focusX focusY zoom duration transition url");
+      pin[scene?"scene_id":"view_id"]=record.id;
+      bundle[scene?"sceneHotspots":"hotspots"].push(pin);
+    }
+  }
+  return bundle;
+}
+function RouteInspector({aircraft,stops,cabins,select}){
+  const [device,setDevice]=useState("desktop"),[test,setTest]=useState(false);
+  const graph=useMemo(()=>inspectWalkaround(stops,aircraft.walkthroughStartSceneCode),[stops,aircraft.walkthroughStartSceneCode]);
+  const count=graph.nodes.reduce((sum,n)=>sum+n.warnings.length,Number(graph.missingStart));
+  return html`<div className="ic-route-review">
+    <details><summary>Route and checks · ${graph.nodes.length} views · ${count} to review</summary>
+      ${graph.missingStart?html`<p role="alert">Choose a valid starting scene.</p>`:null}
+      <p>Follow saved links and select a view to edit. Spacing warnings estimate a phone display. Check the actual image in the simulator.</p>
+      <ol>${graph.nodes.map(({stop,links,warnings})=>html`<li key=${stop.ref}>
+        <button type="button" className="btn small" onClick=${()=>select(stop.ref)}>${graph.start===stop?"Start · ":""}${stop.title}${stop.record.active===false?" · Inactive":""}</button>
+        ${[...links].map(ref=>html`<button type="button" key=${ref} className="btn small" onClick=${()=>select(ref)}>→ ${stops.find(s=>s.ref===ref)?.title}</button>`)}
+        ${warnings.map((w,i)=>html`<small key=${i}>${w}</small>`)}
+      </li>`)}</ol>
+    </details>
+    <details onToggle=${e=>setTest(e.currentTarget.open)}><summary>Journey simulator</summary>
+      ${test?html`<label key="size">Viewport <select value=${device} onChange=${e=>setDevice(e.target.value)}><option value="desktop">Desktop</option><option value="mobile">Phone</option></select></label>
+        <${InventoryTravelInfoRendererPreview} key="aircraft" walk=${walkaroundPreview(aircraft,stops,cabins)} language="EN" device=${device}/>`:null}
+    </details>
+  </div>`;
+}
+
+function AircraftWalkaroundEditor({aircraft,stops,cabins,addView,activeStop,setActiveStop,addScene,editScene,addPoint,editPoint,setStart,setAccuracy}){
   const selected=stops.find(s=>s.ref===activeStop)||stops[0];
   const scenes=stops.filter(s=>s.kind==="scene");
   const activeScenes=scenes.filter(s=>s.record.active!==false&&(s.record.image_url||s.record.mobile_image_url));
@@ -7295,7 +7481,9 @@ function AircraftWalkaroundEditor({aircraft,stops,activeStop,setActiveStop,addSc
   const brokenLinks=selected?.kind==="scene"?[selected.record.forward_scene_code,selected.record.back_scene_code]
     .filter(code=>code&&!activeScenes.some(scene=>scene.record.scene_code===code)):[];
   return html`<section className="ic-walkaround-editor">
-    <div className="paneltitle"><span>Walkaround</span><button type="button" className="btn small primary" onClick=${addScene}>+ Add scene</button></div>
+    <div className="paneltitle"><span>Walkaround</span><div><button type="button" className="btn small" onClick=${addView}>+ Cabin view / 360°</button>
+      <button type="button" className="btn small primary" onClick=${addScene}>+ Add scene</button></div></div>
+    ${stops.length?html`<${RouteInspector} aircraft=${aircraft} stops=${stops} cabins=${cabins} select=${setActiveStop}/>`:null}
     <div className="ic-walkaround-settings">
       <label className="field"><span>Starting scene</span><select className="select" value=${aircraft.walkthroughStartSceneCode||""} onChange=${event=>setStart(event.target.value)}>
         <option value="">Automatic</option>${activeScenes.map(s=>html`<option key=${s.ref} value=${s.record.scene_code}>${s.title}</option>`)}
@@ -7311,7 +7499,7 @@ function AircraftWalkaroundEditor({aircraft,stops,activeStop,setActiveStop,addSc
           <div className="ic-walkaround-scene-head"><h3>${selected.title}</h3><button className="btn small" type="button" onClick=${()=>editScene(selected)}>Edit scene</button></div>
           ${image?html`<div className="ic-walkaround-image"><img src=${image} alt=${selected.title}/>
             ${selected.points.filter(point=>point.active!==false).map(point=>html`<button key=${point.id} type="button" className="ic-walkaround-mark" style=${{left:`${point.x??50}%`,top:`${point.y??50}%`}} aria-label=${`Edit ${point.label||point.title||"point"}`}
-              onClick=${()=>editPoint(selected,point)}>${{move:"→",note:"i",seat:"+",measure:"↔",service:"✦",trip:"↗"}[walkaroundPointType(point)]}</button>`)}
+              onClick=${()=>editPoint(selected,point)}>${{move:"→",note:"i",seat:"+",measure:"↔",video:"▶",service:"✦",trip:"↗"}[walkaroundPointType(point)]}</button>`)}
           </div>`:html`<p className="empty">This scene needs an image.</p>`}
           ${brokenLinks.length?html`<p className="notice warn">A saved movement link points to an unavailable scene. Update it in Edit scene.</p>`:null}
         </div>
@@ -7443,7 +7631,7 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
   const mapTotal=Math.max(1,seatTotal);
   const childFields={
     cabin:[["Cabin type","cabin_code","cabin_type"],["Cabin name","cabin_name"],["Seat count","seat_count","number"],["Rank","rank","number"],["Summary","summary","textarea"],["Description","description","textarea"],["Meal title","meal_title"],["Meal description","meal_description","textarea"],["Sort order","sort_order","number"]],
-    view:[["Scene title","label"],["Cabin","cabin_id","cabin_ref"],["Image description","alt_text"],["Caption","caption","textarea"],["Credit","credit"],["Sort order","sort_order","number"]],
+    view:[["Scene title","label"],["Image type","view_type","view_type"],["Cabin","cabin_id","cabin_ref"],["Image description","alt_text"],["Caption","caption","textarea"],["Credit","credit"],["Sort order","sort_order","number"]],
     scene:[["Scene title","title"],["Short title","short_title"],["Caption","summary","textarea"],["Forward scene","forward_scene_code","scene_ref"],["Back scene","back_scene_code","scene_ref"],["Sort order","sort_order","number"]]
   };
   function setAircraftAsset(field,asset){setBundle(b=>({...b,aircraft:{...b.aircraft,[field]:asset.publicUrl||asset.previewUrl||"",_assetRefs:{...(b.aircraft?._assetRefs||{}),[field]:asset}}}))}
@@ -7461,7 +7649,7 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
       base.display_settings=item.display_settings??item.displaySettings??{};
       base.rank=item.rank??100;
     }
-    if(kind==="scene"&&!base.aircraft_id)base.aircraft_id=a.id;
+    if(["scene","view"].includes(kind)&&!base.aircraft_id)base.aircraft_id=a.id;
     setChildEdit({kind,item:base,stop});
   }
   function editPoint(stop,item={}){
@@ -7493,16 +7681,17 @@ function AircraftStudio({boot,setBoot,setBusy,setToast,initialAirline="",target}
       <${AssetField} label="Thumbnail Image" value=${a.thumbnailImageUrl} assetId=${a._assetRefs?.thumbnailImageUrl?.id} context=${assetContextForAircraft(boot,a,"Thumbnail","thumbnail_image_url")} onSelect=${asset=>setAircraftAsset("thumbnailImageUrl",asset)} setBusy=${setBusy} setToast=${setToast}/>
     </div>`:null}</div>`:null}
     ${mode==="cabins"?html`<div><div className="paneltitle"><span>Cabin Configuration</span><button className="btn small" onClick=${()=>startChild("cabin",{cabin_code:"",cabin_name:"",seat_count:null})}>+ Cabin</button></div>${allCabins.map(c=>html`<div className="childitem" onClick=${()=>startChild("cabin",c)}><b>${c.cabinCode} · ${c.cabinName}</b> · ${c.seatCount??"Unknown"} seats ${c.active===false?html`<span className="pill">Inactive</span>`:null} <span className="sub">${c.summary||""}</span></div>`)}</div>`:null}
-    ${mode==="walkaround"?html`<${AircraftWalkaroundEditor} aircraft=${a} stops=${stops} activeStop=${activeStop} setActiveStop=${setActiveStop}
+    ${mode==="walkaround"?html`<${AircraftWalkaroundEditor} cabins=${cabins} addView=${()=>startChild("view",{view_code:nextAircraftChildCode("VIEW",views,"view_code"),view_type:"CABIN",label:"",image_url:""})} aircraft=${a} stops=${stops} activeStop=${activeStop} setActiveStop=${setActiveStop}
       setStart=${value=>setA("walkthroughStartSceneCode",value)} setAccuracy=${value=>setA("walkthroughAccuracyLabel",value)} addScene=${()=>startChild("scene",{scene_code:nextAircraftChildCode("SCENE",scenes,"scene_code"),title:"",image_url:""})}
       editScene=${stop=>startChild(stop.kind,stop.record)} addPoint=${stop=>editPoint(stop)} editPoint=${editPoint}/>`:null}
     ${childEdit?html`<${Modal} title=${childEdit.stop?(childEdit.item.id?"Edit point":"Add point"):childEdit.kind==="cabin"?"Edit cabin":childEdit.item.id?"Edit scene":"Add scene"}
       onClose=${()=>setChildEdit(null)} actions=${html`<button className="btn small primary" type="button" onClick=${saveChild}>Save</button>`}>
-      ${childEdit.stop?html`<${WalkaroundPointEditor} item=${childEdit.item} stop=${childEdit.stop} stops=${stops} cabins=${cabins} update=${updateChild}/>${childEdit.kind==="hotspot"&&walkaroundPointType(childEdit.item)!=="move"?html`<${AssetField} label="Point image (optional)" value=${childEdit.item.thumbnail_url} assetId=${childEdit.item._assetRefs?.thumbnail_url?.id} context=${assetContextForAircraft(boot,a,"Hotspot Thumbnail","thumbnail_url",`Walkaround / ${childEdit.stop.title}`)} onSelect=${asset=>setChildAsset("thumbnail_url",asset)} setBusy=${setBusy} setToast=${setToast}/>`:null}`:html`
+      ${childEdit.stop?html`<${WalkaroundPointEditor} item=${childEdit.item} stop=${childEdit.stop} stops=${stops} cabins=${cabins} update=${updateChild} setBusy=${setBusy} setToast=${setToast} clipContext=${assetContextForAircraft(boot,a,"Walkaround video","walkaround_settings",childEdit.stop.title)}/>${childEdit.kind==="hotspot"&&!["move","video"].includes(walkaroundPointType(childEdit.item))?html`<${AssetField} label="Point image (optional)" value=${childEdit.item.thumbnail_url} assetId=${childEdit.item._assetRefs?.thumbnail_url?.id} context=${assetContextForAircraft(boot,a,"Hotspot Thumbnail","thumbnail_url",`Walkaround / ${childEdit.stop.title}`)} onSelect=${asset=>setChildAsset("thumbnail_url",asset)} setBusy=${setBusy} setToast=${setToast}/>`:null}`:html`
         <div className="formgrid three">${childFields[childEdit.kind].map(([label,field,type="text"])=>{
           const value=childEdit.item[field]??"";
           const lists={
             cabin_type:[{value:"F",label:"First (F)"},{value:"J",label:"Business (J)"},{value:"W",label:"Premium economy (W)"},{value:"Y",label:"Economy (Y)"}],
+            view_type:[{value:"CABIN",label:"Photo"},{value:"OVERVIEW",label:"Overview"},{value:"PANORAMA",label:"360° panorama (2:1)"},{value:"SEATMAP",label:"Seat map"}],
             cabin_ref:cabins.map(c=>({value:c.id,label:`${c.cabinCode} · ${c.cabinName}`})),
             scene_ref:stops.filter(s=>s.kind==="scene"&&s.record.id!==childEdit.item.id&&s.record.active!==false&&s.record.image_url).map(s=>({value:s.record.scene_code,label:s.title}))
           };
