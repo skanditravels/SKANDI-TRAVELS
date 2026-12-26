@@ -1,4 +1,4 @@
-import { publicWalkaroundPoint } from "backend/SKANDI_CORE/walkaroundSettings";
+import { publicWalkaroundPoint, walkaroundClips } from "backend/SKANDI_CORE/walkaroundSettings";
 // /src/backend/SKANDI_CORE/publicContent.js
 // SKANDI Public Content v12 — canonical public-experience and editorial read core.
 //
@@ -398,7 +398,8 @@ function publicAircraft(row = {}) {
 async function selectWalkaroundPoints(table, query) {
   try {
     const rows = await select(table, { ...query, select: query.select + ",walkaround_settings" });
-    return rows.map(publicWalkaroundPoint);
+    const clips = await walkaroundClips(rows,select).catch(()=>new Map());
+    return rows.map(row=>publicWalkaroundPoint(row,clips));
   } catch (error) {
     // Older installations may still have the original point tables. Do not mask permission or transport failures.
     const code = error?.supabase?.code || error?.details?.code || error?.code;

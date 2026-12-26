@@ -843,3 +843,17 @@ h1 { margin: 4px 0 0; font-size: 20px; font-weight: normal; color: var(--navy); 
 .ic-guide-canvas{position:relative;display:block;border:none;background:none;padding:0;max-width:760px;width:100%;cursor:crosshair}
 .ic-guide-canvas img{width:100%;display:block}
 .ic-guide-canvas i{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:6px 9px;background:#043061;color:white;border:2px solid #fff;font-style:normal;pointer-events:none}
+
+/* Walkaround Studio */
+.ic-walkaround-image.is-positioning{touch-action:none}
+.ic-walkaround-image.is-positioning .ic-walkaround-mark[data-marker]{pointer-events:auto;cursor:grab;user-select:none}
+.ic-walkaround-image.is-positioning .ic-walkaround-mark:active{cursor:grabbing}
+.ic-spot-assist,.ic-route-review li{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:7px 0}
+.ic-spot-assist i{display:inline-block;vertical-align:middle;height:36px;width:52px;background-size:450% auto;border-radius:5px;margin-right:5px}
+.ic-walk-clip video{display:block;width:min(440px,100%);max-height:250px;background:#071929}
+.ic-route-review{border:1px solid var(--line,#cbd5e1);border-radius:12px;padding:6px 14px;margin:10px 0}
+.ic-route-review summary{padding:10px 0;font-weight:650;cursor:pointer}
+.ic-route-review ol{max-height:330px;overflow:auto;padding:0}
+.ic-route-review li{border-bottom:1px solid var(--line,#cbd5e1);padding:5px 0}
+.ic-route-review small{color:#783b0a;background:#fff6d7;padding:5px;border-radius:6px}
+.ic-route-review button{white-space:normal;overflow-wrap:anywhere}

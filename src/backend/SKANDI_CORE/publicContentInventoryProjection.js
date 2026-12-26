@@ -10,6 +10,7 @@
 // compatibility projections maintained by the accompanying database migration.
 
 import { restRequest } from "backend/SKANDI_CORE/supabaseServer";
+import { walkaroundClips } from "backend/SKANDI_CORE/walkaroundSettings";
 import { inventoryCardImage, inventoryMediaUrl, preferredInventoryMedia, referenceInventoryBrand, brandfetchLogoUrl } from "public/inventoryMedia";
 import { formatBaggageLimit, guideDepartureRules, airportServiceDetails, publicTerminalAirlines, projectAirportServiceRows } from "backend/SKANDI_CORE/inventoryTravelGuide";
 
@@ -346,16 +347,21 @@ export async function applyInventoryAuthorityToBaggageCore(payload){
 
 // Explicit opt-in. A stop can only display a public image on its own
 // published entity. Do not pass through draft rows, service IDs or arbitrary URLs.
-function publicGuideWalk(details,media){
+function publicGuideWalk(details,media,verified=new Map()){
   const raw=arr(details?.travelWalk);
   if(!raw.length)return [];
-  const source=new Set();
+  const source=new Set(),clips=new Set();
   for(const asset of arr(structured(media,[]))){
     if(!asset||[asset.active,asset.customerVisible,asset.customer_visible].some(flag=>upper(flag)==="FALSE")||
       (asset.visibility&&upper(asset.visibility,20)!=="PUBLIC")||
-      upper(asset.mediaType||asset.media_type||"IMAGE",16)!=="IMAGE"||
+      !["IMAGE","VIDEO"].includes(upper(asset.mediaType||asset.media_type||"IMAGE",16))||
       !["HERO","GALLERY","ROOM","MAP","PRIMARY"].includes(upper(asset.role,30)))continue;
     const url=inventoryMediaUrl(asset);
+    if(upper(asset.mediaType||asset.media_type,16)==="VIDEO"){
+      if(upper(asset.role,30)==="GALLERY" &&
+        /^https:\/\/[^/?#@\\\s]+\/[^?#\\\s]+\.(mp4|webm)$/i.test(url))clips.add(url);
+      continue;
+    }
     if(/^https:\/\/[^/?#@\s]+\/[^\s#]*$/i.test(url)&&!/[?&](token|access_token|sig|signature|x-amz-signature|x-goog-signature)=/i.test(url))source.add(url);
   }
   const percent=v=>Number.isFinite(v)&&v>=0&&v<=100;
@@ -372,6 +378,10 @@ function publicGuideWalk(details,media){
           !Number.isFinite(point.cm)||point.cm<0.01||point.cm>1000)return [];
         pin.walkaround_settings={version:1,mode:"measure",dimension:"length",unit:"cm",value:point.cm,
           ax:point.x,ay:point.y,bx:point.bx,by:point.by,offset:0,zoom:2,duration:420};
+      }else if(point.mode==="video"){
+        const url=verified.get(point.clipId);
+        if(!pin.description||!url||!clips.has(url))return [];
+        pin.walkaround_settings={version:1,mode:"video",url};
       }else pin.action="FOCUS";
       return [pin];
     });
@@ -379,7 +389,7 @@ function publicGuideWalk(details,media){
   });
 }
 
-function projectAirport(item = {}, row = {}, hotels=[], airlines=[]) {
+function projectAirport(item = {}, row = {}, hotels=[], airlines=[],verified) {
   const d = airportServiceDetails(structured(row.inventory_details, {}));
   const sections = canonicalSections(d);
   const hero = mediaUrl(row, ["HERO", "PRIMARY", "CARD"]);
@@ -389,7 +399,7 @@ function projectAirport(item = {}, row = {}, hotels=[], airlines=[]) {
   return {
     ...item,
     id: clean(row.ID || item.id, 180),
-    guideWalk:publicGuideWalk(structured(row.inventory_details,{}),row.media_assets),
+    guideWalk:publicGuideWalk(structured(row.inventory_details,{}),row.media_assets,verified),
     name: clean(first(row.title, item.name), 500),
     title: clean(first(row.title, item.title, item.name), 500),
     iata,
@@ -507,7 +517,7 @@ function masterPublicSections(type, details, localized) {
   return sections;
 }
 
-function projectMaster(row = {}, language = "EN") {
+function projectMaster(row = {}, language = "EN",verified) {
   const d = obj(structured(row.details, {}));
   const localized = localizedMaster(row, language);
   const type=upper(row.entity_type,80);
@@ -557,14 +567,14 @@ function projectMaster(row = {}, language = "EN") {
     heroImage: image,
     thumbnail: inventoryCardImage(row.media) || image,
     sections: masterPublicSections(type,d,localized),
-    guideWalk:publicGuideWalk(d,row.media),
+    guideWalk:publicGuideWalk(d,row.media,verified),
     path: type==="HOTEL"?`/destinations/explore/hotel-list?view=hotel&hotelId=${encodeURIComponent(clean(row.id,180))}`:clean(d.path,1000),
     sortOrder: finite(row.sort_priority, 100),
     canonicalSource: "INVENTORY_CONTROL_SUPABASE"
   };
 }
 
-function masterLibraries(rows = [], language = "EN") {
+function masterLibraries(rows = [], language = "EN",verified) {
   const groups = { hotels: [], transfers: [], tours: [], activities: [], tickets: [] };
   const keyFor = {
     HOTEL: "hotels",
@@ -575,15 +585,15 @@ function masterLibraries(rows = [], language = "EN") {
   };
   for (const row of rows) {
     const key = keyFor[upper(row?.entity_type, 80)];
-    if (key) groups[key].push(projectMaster(row, language));
+    if (key) groups[key].push(projectMaster(row, language,verified));
   }
   return groups;
 }
 
 // Internal staff preview adapter. The caller authenticates staff and supplies
 // a bounded draft projection; never add draft records to a public query.
-export function projectInventoryTravelInfoPreview(row, language="EN"){
-  const groups=masterLibraries([row],language);
+export function projectInventoryTravelInfoPreview(row, language="EN",verified){
+  const groups=masterLibraries([row],language,verified);
   const library=Object.keys(groups).find(key=>groups[key].length===1);
   if(!library)throw new Error("INVENTORY_TRAVEL_INFO_PREVIEW_UNSUPPORTED");
   const item=groups[library][0];
@@ -672,7 +682,13 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
   ]);
   const relationIndex=new Map(arr(relationshipRows).map(row=>[clean(row.id,180),arr(row.relations)]));
   const airportIndex = indexes(refs.airports, "iata", "title");
-  const masters = masterLibraries(refs.masters, result.language || "EN");
+  const clips=[...refs.masters,...refs.airports].flatMap(row=>{
+    const d=structured(row.details||row.inventory_details,{});
+    return arr(d?.travelWalk).slice(0,20).flatMap(view=>arr(view?.points).slice(0,16)
+      .filter(p=>p?.mode==="video"&&p.clipId).map(p=>({walkaround_settings:{version:1,mode:"video",assetId:p.clipId}})));
+  });
+  const verified=clips.length?await walkaroundClips(clips,(table,query)=>restRequest({table,query,method:"GET",prefer:""})).catch(()=>new Map()):new Map();
+  const masters = masterLibraries(refs.masters, result.language || "EN",verified);
   const coverage=await getPublicSkandiTransferCoverageCore(refs.masters,refs.airports,result.language||"EN");
   const airlines=projectAirlineDirectory(result.airlines,refs.airlines,result.language||"EN",relationIndex);
   const publishedIds=new Set(refs.airlines.map(row=>clean(row.ID,180)));
@@ -682,7 +698,7 @@ export async function applyInventoryAuthorityToTravelInfoCore(payload = {}) {
     airlines,
     airports: arr(result.airports).map(item => {
       const row = matchReference(item, airportIndex, ["iata", "iataCode", "code"]);
-      return row ? {...projectAirport(item, row,masters.hotels,terminalCarriers),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:coverage.available} : item;
+      return row ? {...projectAirport(item, row,masters.hotels,terminalCarriers,verified),terminalAirlines:publicTerminalAirlines(row,terminalCarriers),skandiTransfers:coverage.byAirport.get(upper(row.iata,8))||[],skandiTransferDiscoveryAvailable:coverage.available} : item;
     }),
     hotels: masters.hotels.map(hotel=>({...hotel,skandiTransfers:coverage.byHotel.get(hotel.id)||[],skandiTransferDiscoveryAvailable:coverage.available})),
     transfers: masters.transfers,
