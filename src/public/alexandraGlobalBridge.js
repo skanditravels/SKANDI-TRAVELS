@@ -109,6 +109,21 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   const bound = new WeakSet();
   let path = initialPath, currentHost, panelElement, state = conversation(), memberId, bootstrap, profilePromise;
   let generation = 0, launch, alexandraRoom, humanRoom, pendingOpen;
+  const inFlight = new Map();
+  // Keep only opaque operation IDs in memory, never messages or case details.
+  const acknowledged = new Set();
+  // Only the master resolves shortcut names to public routes. Checkout never
+  // offers a shortcut away from the in-progress booking.
+  function travelTools() {
+    const here = key => path === getSiteRoute(key).split('?')[0];
+    const checkout = ['bookingFlow', 'storeCheckout'].some(here);
+    const area = checkout ? 'checkout'
+      : ['country','destinations','hotelList','hotels','tours','packages','carRental'].some(here) ? 'explore'
+      : ['flights','travelInfo','flightStatus','baggageAllowance'].some(here) ? 'flight'
+      : ['myProfile','storeConfirmation','club'].some(here) ? 'account' : 'general';
+    const shortcuts = checkout ? [] : ['myTrips','travelInfo','destinations'].filter(key => !here(key));
+    return { area, shortcuts };
+  }
   let travelGuidePath = "";
   let greetingTimer, greetingOwner, greetingSeen;
   try { greetingSeen = session.getItem(GREETING_KEY) === '1'; }
@@ -126,7 +141,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       global: host.global || path !== SITE_MAP.support,
       pagePath: path,
       greeting: active && host === greetingOwner && !state.open,
-      language: settings()?.language
+      language: settings()?.language || settings()?.locale,
+      ...travelTools()
     };
     if (restore && ui.active) {
       const { open, messages, draft, caseId, human, expired } = state;
@@ -193,6 +209,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   function clear() {
     clearGreeting();
     ++generation;
+    inFlight.clear();
+    acknowledged.clear();
     launch = null;
     alexandraRoom = null;
     humanRoom = null;
@@ -324,7 +342,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     }
     commit({ open: true });
     updateSize();
-    post(host, 'SUPPORT_CHAT_HOST_STATE', { active: true, open: true, global: host.global, pagePath: path }, requestId);
+    post(host, 'SUPPORT_CHAT_HOST_STATE', { active: true, open: true, global: host.global || path !== SITE_MAP.support, pagePath: path, ...travelTools() }, requestId);
     if (mode === 'FORM') {
       await pushBootstrap(host, requestId);
       if (openGeneration === generation && host === currentHost) post(host, 'SUPPORT_CHAT_OPEN', { mode, formPrefill: payload }, requestId);
@@ -349,20 +367,42 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   }
 
   async function runAction(type, payload, requestId) {
+    const operation = type + '/' + requestId;
+    if (requestId && acknowledged.has(operation)) return;
+    if (inFlight.has(type)) {
+      if (inFlight.get(type) !== requestId) chatError(requestId, 'A request is already in progress.', type);
+      return;
+    }
     const started = generation;
+    inFlight.set(type, requestId);
     let response, result;
     try {
       if (type === 'SUPPORT_CHAT_START_HUMAN') {
-        result = await requestCustomerHumanHandoff({
-          caseId: state.caseId || clean(payload.caseId, 160),
-          input: { ...object(payload.input), source: 'alexandra-live-chat', sourcePage: path },
-          reason: clean(payload.reason || 'Customer requested a human agent.', 2000),
-          summary: clean(payload.summary, 6000),
-          collectedFields: object(payload.collectedFields),
-          transcript: Array.isArray(payload.transcript) ? payload.transcript.slice(-60) : clean(payload.transcript, 12000)
-        });
+        if (payload.resume === true) {
+          const caseId = clean(payload.caseId, 160);
+          if (!caseId || memberId === 'guest') throw new Error('Member case required');
+          // A queued case must stay queued even if the case API can issue a room.
+          const queued = payload.status === 'queued';
+          const detail = await getCustomerSupportCase({ caseId, resumeLiveChat: !queued });
+          if (detail?.case?.caseId !== caseId) throw new Error('Unconfirmed case');
+          const closed = ['closed','resolved','cancelled','canceled'].includes(detail.case.status);
+          if (!closed && !queued && !detail.livekitSession) throw new Error('No live session');
+          result = { caseId, status: closed ? 'closed' : queued ? 'queued' : 'live',
+            livekitSession: closed || queued ? undefined : detail.livekitSession };
+        } else {
+          result = await requestCustomerHumanHandoff({
+            caseId: state.caseId || clean(payload.caseId, 160),
+            input: { ...object(payload.input), source: 'alexandra-live-chat', sourcePage: path },
+            reason: clean(payload.reason || 'Customer requested a human agent.', 2000),
+            summary: clean(payload.summary, 6000),
+            collectedFields: object(payload.collectedFields),
+            transcript: Array.isArray(payload.transcript) ? payload.transcript.slice(-60) : clean(payload.transcript, 12000)
+          });
+        }
         response = 'SUPPORT_CHAT_HUMAN_HANDOFF';
       } else if (type === 'SUPPORT_CHAT_HUMAN_MESSAGE') {
+        if (!state.caseId || state.human?.status !== 'live' ||
+            (payload.caseId && payload.caseId !== state.caseId)) throw new Error('No matching active handoff');
         result = await addCustomerLiveSupportMessage({ caseId: state.caseId, content: clean(payload.content, 12000) });
         response = 'SUPPORT_CHAT_HUMAN_MESSAGE_SAVED';
       } else {
@@ -370,14 +410,24 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         response = 'SUPPORT_CHAT_CASE_CREATED';
       }
       if (started !== generation || !allowed()) return;
+      if (result?.ok === false) throw new Error('Unconfirmed support action');
+      if (type === 'SUPPORT_CHAT_HUMAN_MESSAGE' &&
+          (!state.caseId || result?.caseId !== state.caseId || !result.sentMessage)) throw new Error('Unconfirmed message');
       if (type === 'SUPPORT_CHAT_START_HUMAN') {
-        if (!result?.caseId || !['live', 'queued'].includes(result.status)) throw new Error('Unconfirmed human handoff');
+        if (!clean(result?.caseId, 160) || !['live', 'queued', 'closed'].includes(result.status) ||
+            (result.status === 'live' && !result.livekitSession)) throw new Error('Unconfirmed human handoff');
         commit({ caseId: result.caseId, human: result, resumeTicket: '' });
         alexandraRoom = null;
-      } else if (type === 'SUPPORT_CHAT_SUBMIT_FORM' && result?.caseId && !state.human) {
-        commit({ caseId: result.caseId });
+        humanRoom = null;
+      } else if (type === 'SUPPORT_CHAT_SUBMIT_FORM') {
+        if (!clean(result?.caseId, 160)) throw new Error('Unconfirmed support request');
+        if (!state.human) commit({ caseId: result.caseId });
       }
-      if (result?.livekitSession) humanRoom = { session: result.livekitSession, expires: Date.now() + 14 * 60 * 1000 };
+      if (result?.livekitSession && response !== 'SUPPORT_CHAT_CASE_CREATED') humanRoom = { session: result.livekitSession, expires: Date.now() + 14 * 60 * 1000 };
+      if (requestId) {
+        acknowledged.add(operation);
+        if (acknowledged.size > 64) acknowledged.delete(acknowledged.values().next().value);
+      }
       post(currentHost, response, object(result), requestId);
       if (response === 'SUPPORT_CHAT_CASE_CREATED' && path === SITE_MAP.support) {
         post(hosts.get('inline'), 'PUBLIC_SUPPORT_CASE_CREATED', object(result), requestId);
@@ -389,6 +439,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
           : 'Customer Service could not complete that action. Please try again.';
         chatError(requestId, message, type);
       }
+    } finally {
+      if (started === generation) inFlight.delete(type);
     }
   }
 
@@ -446,6 +498,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         clearGreeting();
         commit({ open: true });
         updateSize();
+        if (state.human || state.resumeTicket) void pushBootstrap(host, requestId);
         break;
       case 'SUPPORT_CHAT_GREETING_DISMISS':
         rememberGreeting();
@@ -457,7 +510,9 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         await runAction(message.type, payload, requestId);
         break;
       case 'SUPPORT_CHAT_NAVIGATE':
-        if (isSafeInternalRoute(payload.path)) navigate(payload.path);
+        if (payload.shortcut) {
+          if (travelTools().shortcuts.includes(payload.shortcut)) navigate(getSiteRoute(payload.shortcut));
+        } else if (isSafeInternalRoute(payload.path)) navigate(payload.path);
         break;
     }
   }
@@ -490,6 +545,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       alexandraRoom = null;
       humanRoom = null;
       ++generation;
+      inFlight.clear();
+      acknowledged.clear();
       if (panel) widgetVisibility(panel, false);
       return;
     }

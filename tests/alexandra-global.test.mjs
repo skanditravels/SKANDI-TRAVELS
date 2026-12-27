@@ -35,7 +35,7 @@ function fakeEmbed(parentType = '$w.Section') {
   };
 }
 
-function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human } = {}) {
+function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply } = {}) {
   const requests = [], paths = [];
   const timers = new Map();
   let timerId = 0;
@@ -48,7 +48,9 @@ function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/fl
     SITE_MAP, PAGE_BUILD_INTEGRATIONS, getSiteRoute, isSafeInternalRoute, normalizeSitePath, console,
     startAlexandraLiveKitSession: async input => { requests.push(input); return start ? start(input) : { ok:true, session:fakeRoom }; },
     getCustomerSupportBootstrap: async () => ({ workflows: [] }),
-    getCustomerSupportCase: async () => ({ livekitSession: { ...fakeRoom, roomName:'support-room' } }),
+    createCustomerSupportCase: create,
+    addCustomerLiveSupportMessage: reply,
+    getCustomerSupportCase: getCase || (async () => ({ livekitSession: { ...fakeRoom, roomName:'support-room' } })),
     requestCustomerHumanHandoff: async () => human || { caseId:'case-1', status:'queued' }
   });
   const options = { wixSelector: id => id === '#skandiAlexandraGlobalEmbed' && panel, enabled: () => true, navigate: path => paths.push(path), settings: () => ({ locale:'sv-SE', currency:'SEK' }), initialPath };
@@ -471,6 +473,78 @@ test('PIR follows the selected workflow and hidden details never enter a case or
   for (const key of ['contactEmail','pirNumber','bagBrand','alexFlight','description']) assert.equal(id(key).value,'');
 });
 
+test('only the current host can invoke a registered shortcut and checkout keeps help in place', async () => {
+  const { panel, bridge, paths } = controller();
+  await panel.receive('SUPPORT_CHAT_READY');
+  const context = panel.sent.find(item=>item.type==='SUPPORT_CHAT_RESTORE').payload;
+  assert.equal(context.area,'flight');
+  assert.ok(context.shortcuts.includes('travelInfo'));
+  const go = shortcut=>panel.receive('SUPPORT_CHAT_NAVIGATE',{shortcut});
+  await go('travelInfo');
+  await go('staff');
+  await go('https://example.test');
+  for (const key of ['bookingFlow','storeCheckout']) {
+    bridge.onRouteChange(getSiteRoute(key));
+    assert.equal(panel.sent.filter(item=>item.type==='SUPPORT_CHAT_HOST_STATE').at(-1).payload.shortcuts.length,0);
+    await go('myTrips');
+  }
+  assert.deepEqual(paths,[getSiteRoute('travelInfo')]);
+});
+
+test('the bridge coalesces pending writes, rejects incomplete confirmations and ignores late identity results', async () => {
+  let count = 0, finish;
+  const { panel, bridge } = controller({create:()=>new Promise(resolve=>{count++;finish=resolve;})});
+  await panel.receive('SUPPORT_CHAT_READY');
+  const submit = requestId=>panel.receive(submission,{requestId,input:{}});
+  const first = submit('first');
+  await submit('first');
+  assert.equal(count,1);
+  finish({ok:true});
+  await first;
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  const second = submit('second');
+  finish({ok:false,caseId:'invalid'});
+  await second;
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  const last = submit('last');
+  bridge.clear();
+  finish({ok:true,caseId:'stale'});
+  await last;
+  assert.equal(panel.sent.some(item=>item.type==='SUPPORT_CHAT_CASE_CREATED'),false);
+});
+
+test('an existing handoff uses the member case and rejects messages for any other case', async () => {
+  const saved=[];
+  const {panel, store} = controller({
+    getCase:async ({caseId})=>({case:{caseId,status:'open'},livekitSession:fakeRoom,messages:[{body:'private case history'}]}),
+    reply:async input=>{saved.push(input); return {ok:true,caseId:input.caseId,sentMessage:{content:input.content}};}
+  });
+  await panel.receive('SUPPORT_CHAT_READY');
+  await panel.receive('SUPPORT_CHAT_START_HUMAN',{caseId:'case-A',resume:true});
+  assert.equal(panel.sent.at(-1).payload.status,'live');
+  assert.doesNotMatch(JSON.stringify(panel.sent.at(-1)),/private case history/);
+  await panel.receive('SUPPORT_CHAT_HUMAN_MESSAGE',{caseId:'case-B',content:'wrong case'});
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  await panel.receive('SUPPORT_CHAT_HUMAN_MESSAGE',{caseId:'case-A',content:'sample'});
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_HUMAN_MESSAGE_SAVED');
+  assert.equal(saved.length,1);
+  assert.doesNotMatch(store.get(storageKey),/only-in-memory/);
+});
+
+test('a duplicate acknowledgement or command cannot create another case, and identity changes reset the guard', async () => {
+  let writes = 0;
+  const { panel, bridge, memberAs } = controller({create:async()=>({ok:true,caseId:'case-'+(++writes)})});
+  await panel.receive('SUPPORT_CHAT_READY');
+  const submit = ()=>panel.receive(submission,{requestId:'request-one'});
+  await submit();
+  await submit();
+  assert.equal(writes,1);
+  memberAs('member-two');
+  await bridge.refreshIdentity();
+  await submit();
+  assert.equal(writes,2);
+});
+
 test('expired chat reconnects only on demand and never sends a draft automatically', t => {
   const { id, sent, send } = widget(t,{expired:true,draft:'Draft before reconnect'});
   assert.equal(id('alexRetry').hidden,false);
@@ -494,4 +568,56 @@ test('existing page context supplies prompts without requiring a host update or 
   assert.match(id('alexPrompts').textContent,/hotels/);
   send('SUPPORT_CHAT_HOST_STATE',{active:true,pagePath:getSiteRoute('myProfile')});
   assert.match(id('alexPrompts').textContent,/documents/);
+});
+
+test('an already queued handoff verifies the member case without starting a room or another handoff', async () => {
+  const lookups = [];
+  const { panel } = controller({
+    getCase: async input => {
+      lookups.push(input);
+      return { case: { caseId:input.caseId, status:'open' }, livekitSession:fakeRoom };
+    }
+  });
+  await panel.receive('SUPPORT_CHAT_READY');
+  await panel.receive('SUPPORT_CHAT_START_HUMAN',{caseId:'queue-A',resume:true,status:'queued'});
+  assert.equal(lookups.length,1);
+  assert.equal(lookups[0].caseId,'queue-A');
+  assert.equal(lookups[0].resumeLiveChat,false);
+  assert.equal(panel.sent.at(-1).payload.status,'queued');
+  assert.equal(panel.sent.at(-1).payload.livekitSession,undefined);
+  await panel.receive('SUPPORT_CHAT_HUMAN_MESSAGE',{caseId:'queue-A',content:'test'});
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+});
+
+test('a guest or a mismatched support case cannot resume an existing handoff', async () => {
+  let lookups = 0;
+  const { panel, bridge, memberAs } = controller({
+    getCase: async () => {
+      lookups++;
+      return { case: {caseId:'different',status:'open'}, livekitSession:fakeRoom };
+    }
+  });
+  await panel.receive('SUPPORT_CHAT_READY');
+  const resume = () => panel.receive('SUPPORT_CHAT_START_HUMAN',{caseId:'target',resume:true});
+  await resume();
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  memberAs(null);
+  await bridge.refreshIdentity();
+  await resume();
+  assert.equal(lookups,1);
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  assert.equal(panel.sent.some(msg=>msg.type==='SUPPORT_CHAT_HUMAN_HANDOFF'),false);
+});
+
+test('the active widget sends a named shortcut after saving the draft and minimizes first', t => {
+  const { id, sent } = widget(t, {area:'flight',shortcuts:['myTrips','unknown','travelInfo'],draft:'Draft'});
+  id('alexFind').click();
+  assert.equal(id('alexTools').childElementCount,2);
+  id('alexTools').firstChild.click();
+  assert.deepEqual(sent.slice(-3).map(msg=>msg.type),[
+    'SUPPORT_CHAT_SNAPSHOT','SUPPORT_CHAT_PANEL_CLOSE','SUPPORT_CHAT_NAVIGATE'
+  ]);
+  assert.equal(sent.at(-3).payload.draft,'Draft');
+  assert.equal(sent.at(-1).payload.shortcut,'myTrips');
+  assert.equal(sent.at(-1).payload.path,undefined);
 });

@@ -544,16 +544,18 @@
   }
   function startHuman(details = {}) {
     if (humanPending || mode !== "ALEXANDRA") return;
-    if (details.caseId && (details.livekitSession || details.status === "queued")) {
-      void applyHandoff({ ...details, status: details.livekitSession ? "live" : "queued" });
-      return;
-    }
     if (!loggedIn) {
       system(tr("signIn"));
       return;
     }
     humanPending = true;
     setMode("HANDOFF_PENDING");
+    // A provider may already have created the case. Resume through the
+    // member-authorized host without accepting a room supplied in an RPC.
+    if (details?.caseId && (details.livekitSession || details.status === "queued")) {
+      post("SUPPORT_CHAT_START_HUMAN", { caseId: clean(details.caseId, 160), resume: true, status: details.status });
+      return;
+    }
     system(tr("handingOver"));
     post("SUPPORT_CHAT_START_HUMAN", { caseId, reason: details.reason, summary: details.summary, transcript: transcript.slice(-60).map(item => ({ role: { user: "customer", assistant: "alexandra", agent: "human-agent" }[item.role], text: item.content })) });
   }
