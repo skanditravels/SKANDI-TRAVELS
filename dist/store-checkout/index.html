@@ -596,6 +596,28 @@
 @media (max-width:699px) {
   #skandi-support-chat-root .alex-inline .panel.open { position:absolute; height:auto; max-height:none; width:auto }
 }
+
+/* Use the same daytime colors as the public header and Help Center. */
+@media (prefers-color-scheme:light) {
+  #skandi-support-chat-root .host { --night:#022e64; --lagoon:#033d82; --aqua:#005eb8; --paper:#f6faff; --sub:#475569; --line:#dbe3ef }
+  #skandi-support-chat-root .head,#skandi-support-chat-root .sheet-head { background:white; color:var(--night); border-color:var(--line) }
+  #skandi-support-chat-root .head-btn,#skandi-support-chat-root .sheet-head .btn { background:var(--paper); color:var(--night); border-color:var(--line) }
+  #skandi-support-chat-root .who small { color:var(--sub) }
+  #skandi-support-chat-root .sheet-head h2 { color:var(--night) }
+  #skandi-support-chat-root .host[data-presence=offline] .presence,#skandi-support-chat-root .host[data-presence=ended] .presence { color:#944021 }
+  #skandi-support-chat-root .host[data-presence=busy] .presence,#skandi-support-chat-root .host[data-presence=queued] .presence { color:#875311 }
+  #skandi-support-chat-root .alex-sky { background:linear-gradient(180deg,white,#cce9ff) }
+  #skandi-support-chat-root .alex-sky>path:first-child { fill:#8dbbdc }
+  #skandi-support-chat-root .alex-sky>path:nth-child(2) { fill:white }
+  #skandi-support-chat-root .alex-sky>path:nth-child(3) { fill:#376898 }
+  #skandi-support-chat-root .alex-sky>path[stroke-dasharray] { stroke:#005eb8 }
+  #skandi-support-chat-root .alex-sky g circle { fill:#005eb8 }
+  #skandi-support-chat-root .alex-sky g path { fill:#022e64 }
+  #skandi-support-chat-root .msg.mine strong { color:#deefff }
+  #skandi-support-chat-root .send,#skandi-support-chat-root .sheet-foot .primary,#skandi-support-chat-root .head-btn:hover { background:#022e64; color:white }
+  #skandi-support-chat-root .send:hover,#skandi-support-chat-root .sheet-foot .primary:hover { background:#033d82; color:white }
+  #skandi-support-chat-root #alexPrompts button::after,#skandi-support-chat-root .alex-actions #alexRetry,#skandi-support-chat-root .alex-actions #alexJump { background:#eaf4ff; color:#022e64 }
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
