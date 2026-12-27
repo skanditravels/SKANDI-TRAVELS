@@ -20,20 +20,61 @@
 <section id="tiHome" class="ti-home" aria-label="SKANDI Travel Info">
   <header class="ti-find" data-section-id="travel-info-intro">
     <div class="ti-hero-media" aria-hidden="true" data-media-slot-id="travel-info-hero"></div>
+    <svg class="ti-fjord" viewBox="0 0 1080 410" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="tiDusk" x2="0" y2="1">
+          <stop stop-color="#091a34"/><stop offset=".43" stop-color="#0b4260"/><stop offset=".7" stop-color="#499aa0"/><stop offset=".79" stop-color="#efb88c"/><stop offset="1" stop-color="#14344a"/>
+        </linearGradient>
+        <linearGradient id="tiAurora" x2=".15" y2="1">
+          <stop stop-color="#70fdf7" stop-opacity="0"/><stop offset=".38" stop-color="#2cf4ea" stop-opacity=".12"/>
+          <stop offset=".85" stop-color="#77ffb9" stop-opacity=".53"/><stop offset="1" stop-color="#16dea9" stop-opacity=".05"/>
+        </linearGradient>
+        <linearGradient id="tiWater" x2="0" y2="1">
+          <stop stop-color="#699fa9"/><stop offset=".35" stop-color="#245f78"/><stop offset="1" stop-color="#0c2238"/>
+        </linearGradient>
+        <pattern id="tiStars" width="253" height="139" patternUnits="userSpaceOnUse" fill="#e6fffd">
+          <circle cx="45" cy="94" r="1"/><circle cx="68" cy="48" r=".7"/><circle cx="202" cy="25" r="1.1"/><circle cx="148" cy="124" r=".7"/>
+          <circle cx="92" cy="33" r="1"/><circle cx="135" cy="69" r=".85"/><circle cx="240" cy="120" r=".88"/><circle cx="28" cy="9" r=".7"/>
+        </pattern>
+        <filter id="tiGlow" x="-25%" y="-50%" width="150%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+      </defs>
+      <path fill="url(#tiDusk)" d="M0 0H1080V410H0Z"/>
+      <path fill="url(#tiStars)" opacity=".69" d="M0 0H1080V232H0Z"/>
+      <g class="ti-northern-lights" fill="url(#tiAurora)" filter="url(#tiGlow)">
+        <path d="M305 -150H1080V64C925 10 840 189 719 133S438 309 305 211Z"/>
+        <path d="M710 -100H1090V136C967 104 935 206 830 181S676 258 600 212Z" opacity=".73"/>
+      </g>
+      <path d="M210 301L387 198 445 228 547 160 652 255 691 229 775 286 840 241 874 246 975 165 1080 210V355H210Z" fill="#518395"/>
+      <path d="M460 217L547 160 620 226 556 189 582 220 542 193 534 219 517 202 487 227 513 193ZM863 251L975 165 1006 190 976 182 945 220 955 192Z" fill="#c4dcdf"/>
+      <path d="M140 288L440 154 603 279 637 262 771 319 901 242 1011 145 1080 190V347H140Z" fill="#265571"/>
+      <path d="M840 281L901 242 1011 145 1051 171 1011 157 983 202 989 175 956 210 949 204 918 247Z" fill="#94cbd2"/>
+      <path d="M90 323H1080V410H90Z" fill="url(#tiWater)"/>
+      <path d="M741 329h80m-119 6h56m0 8h106m-202 11h102m22 0h102m-224 8h38m8 12h110m-90 9h38" stroke="#a5e3df" opacity=".38" stroke-linecap="round"/>
+      <path d="M1080 142L1002 215 915 260 865 312 788 329 1080 341ZM200 162L469 182 588 256 631 269 723 324 400 345H200Z" fill="#10354d"/>
+      <path d="M1080 251L981 285 942 333 820 355 1080 391ZM0 211L505 224 569 305 698 341 502 372H0Z" fill="#092435"/>
+      <path d="M1080 317L998 340 983 367 862 397 779 410H1080ZM0 260L513 304 567 352 760 410H0Z" fill="#061522"/>
+      <path d="M873 341L972 321M555 317L607 329M623 331L645 336" stroke="#ffe3ab" stroke-width="2" stroke-dasharray="2 5 1 6 4 12"/>
+    </svg>
+    <svg class="ti-course" viewBox="0 0 500 190" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="#d2fffa"><path d="M25 164Q117 28 356 52" stroke-dasharray="3 6"/><path d="M356 52Q411 55 493 82" opacity=".4"/>
+        <circle cx="25" cy="164" r="7"/><circle cx="356" cy="52" r="34" opacity=".35"/><circle cx="356" cy="52" r="45" opacity=".16"/></g>
+      <circle cx="25" cy="164" r="3" fill="#9cfbe5"/>
+      <path transform="translate(356 52) rotate(7)" fill="#edfffa" d="M-20 0L-24 -9H-20L-13 -2.6H-2L-11 -22H-6L7 -2.6H17Q29 0 17 2.6H7L-6 22H-11L-2 2.6H-13L-20 9H-24Z"/>
+    </svg>
     <div class="ti-wrap ti-find-inner">
       <h1 data-ti-copy="Travel Info">Travel Info</h1>
       <p data-ti-copy="Prepare for your journey.">Prepare for your journey.</p>
       <form id="tiHeroSearchForm" class="ti-find-search" role="search" autocomplete="off">
         <span id="tiHeroSearchIcon" data-icon="search" aria-hidden="true"></span>
         <label class="ti-visually-hidden" for="tiHeroSearch">Search Travel Info</label>
-        <input id="tiHeroSearch" type="search" aria-haspopup="dialog" readonly placeholder="What would you like to know?" data-ti-placeholder="What would you like to know?" enterkeyhint="search" autocomplete="off">
+        <input id="tiHeroSearch" data-ti-aria="Search Travel Info" type="search" aria-haspopup="dialog" readonly placeholder="Search Travel Info" data-ti-placeholder="Search Travel Info" enterkeyhint="search" autocomplete="off">
         <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info" data-ti-aria="Search Travel Info"><span data-ti-copy="Search">Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
       </form>
       <div class="ti-find-tools" aria-label="Travel tools">
         <button type="button" data-action="flight-status"><span data-icon="aircraft" aria-hidden="true"></span><span data-ti-copy="Flight status">Flight status</span></button>
         <button type="button" data-action="baggage"><span data-icon="bag" aria-hidden="true"></span><span data-ti-copy="Baggage">Baggage</span></button>
         <button type="button" data-action="requirements"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Entry rules">Entry rules</span></button>
-        <button type="button" data-action="check-in"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Check-in">Check-in</span></button>
+        <button type="button" data-action="check-in"><span data-icon="checkIn" aria-hidden="true"></span><span data-ti-copy="Check-in">Check-in</span></button>
       </div>
       <div id="tiStatus" class="ti-atlas-status" role="status" hidden></div>
     </div>
@@ -55,8 +96,22 @@
       <div id="tiTripContent" aria-live="polite"></div>
       <button class="ti-trip-manage" type="button" data-action="my-trips"><span data-ti-copy="My Trips">My Trips</span><span data-icon="arrow" aria-hidden="true"></span></button>
     </section>
-    <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiDirectoryHeading">
-      <h2 class="ti-directory-title" data-ti-copy="Explore travel information">Explore travel information</h2>
+    <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiBrowseTitle">
+      <div class="ti-library-top">
+        <h2 id="tiBrowseTitle" class="ti-directory-title" data-ti-copy="Explore travel information">Explore travel information</h2>
+        <div id="tiBrowseModes" role="group" data-ti-aria="Explore travel information">
+          <button type="button" data-browse="guides" aria-pressed="true"><span data-icon="tour" aria-hidden="true"></span><span data-ti-copy="Guides">Guides</span></button>
+          <button type="button" data-browse="walk" aria-pressed="false"><span data-icon="panorama" aria-hidden="true"></span>Walkaround</button>
+          <button type="button" data-browse="saved" aria-pressed="false"><span data-icon="bookmark" aria-hidden="true"></span><span data-ti-copy="Saved">Saved</span><span id="tiSavedCount" hidden></span></button>
+        </div>
+      </div>
+      <section id="tiCollection" hidden aria-labelledby="tiCollectionHeading">
+        <div class="ti-collection-top"><div><h3 id="tiCollectionHeading" tabindex="-1"></h3><p id="tiCollectionNote"></p></div>
+          <label class="ti-collection-lookup"><span data-icon="search" aria-hidden="true"></span><input id="tiDirectorySearch" type="hidden" autocomplete="off" maxlength="96"></label>
+        </div>
+        <div id="tiCollectionResults"></div>
+      </section>
+      <div id="tiBrowseGuides">
       <div id="tiFilterTabs" class="ti-guide-filter" role="group" aria-label="Information categories"></div>
       <section id="tiJourney" class="ti-journey" aria-labelledby="tiJourneyHeading" hidden>
         <h3 id="tiJourneyHeading" data-ti-copy="Your journey">Your journey</h3>
@@ -66,13 +121,13 @@
         <h2 id="tiDirectoryHeading" tabindex="-1">Travel help</h2>
         <div class="ti-guide-directory-options">
           <label id="tiJourneyFilterWrap" hidden><span data-ti-copy="Trip stage">Trip stage</span> <select id="tiJourneyFilter"></select></label>
-          <input id="tiDirectorySearch" type="hidden">
           <button type="button" hidden id="tiClearFilter"></button>
           <span id="tiResultCount" aria-live="polite"></span>
         </div>
       </div>
       <div id="tiDirectoryList" class="ti-guide-results"></div>
       <div id="tiLoadMoreWrap" class="ti-load-more" hidden><button id="tiLoadMore" class="ti-btn ti-btn-light" type="button" data-ti-copy="Show more">Show more</button></div>
+      </div>
     </section>
 
     <section class="ti-wrap ti-guide-help" aria-labelledby="tiSupportHeading">
@@ -88,7 +143,12 @@
 
 <section id="tiDetail" class="ti-detail-view" data-active="false" aria-label="Travel Info detail">
   <div class="ti-wrap">
-    <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span><span data-ti-copy="Back to Travel Info">Back to Travel Info</span></button></div>
+    <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span><span data-ti-copy="Back to Travel Info">Back to Travel Info</span></button>
+      <div class="ti-detail-tools">
+        <button id="tiDetailSearch" type="button" data-ti-aria="Search Travel Info" aria-haspopup="dialog"><span data-icon="search" aria-hidden="true"></span><span data-ti-copy="Search">Search</span></button>
+        <button id="tiKeep" type="button" aria-pressed="false"><span data-icon="bookmark" aria-hidden="true"></span><span id="tiKeepLabel"></span></button>
+      </div>
+    </div>
     <div id="tiDetailMount" data-website-design-protected></div>
   </div>
 </section>
@@ -96,9 +156,9 @@
 <div id="tiSearchLayer" data-website-design-protected class="ti-search-layer" data-open="false" aria-hidden="true">
   <button class="ti-scrim" type="button" data-close-search aria-label="Close search"></button>
   <section class="ti-search-shell" role="dialog" aria-modal="true" aria-labelledby="tiSearchDialogTitle">
-    <h2 id="tiSearchDialogTitle" class="ti-visually-hidden">Search Travel Info</h2>
+    <h2 id="tiSearchDialogTitle" class="ti-visually-hidden" data-ti-copy="Search Travel Info">Search Travel Info</h2>
     <div class="ti-search-head">
-      <span id="tiSearchDialogIcon" aria-hidden="true"></span>
+      <span id="tiSearchDialogIcon" data-icon="search" aria-hidden="true"></span>
       <label class="ti-visually-hidden" for="tiSearchInput">Search the SKANDI Travel Info library</label>
       <input id="tiSearchInput" data-ti-aria="Search Travel Info" aria-controls="tiSearchResults" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" autocomplete="off">
       <button class="ti-search-esc" type="button" data-close-search data-ti-copy="Close" data-ti-aria="Close" aria-label="Close search">Close</button>

@@ -700,3 +700,121 @@ test('a booked transfer suppresses repeat offers without changing the public hot
   assert.doesNotMatch(get('#tiDetailMount').textContent,/Blue sign/);
   assert.deepEqual(errors,[]);
 });
+
+test('Saved resolves public guides by category and ID, follows language refresh and drops removed content',t=>{
+  const {get,open,receive,w,errors}=setup(t,{
+    hotels:[{id:'same',title:'Harbour hotel'}],
+    tickets:[{id:'same',title:'Ferry pass'}]
+  });
+  open('hotels','Harbour hotel');
+  get('#tiKeep').click();
+  assert.equal(get('#tiKeep').getAttribute('aria-pressed'),'true');
+  get('#tiBack').click();
+  open('tickets','Ferry pass');
+  assert.equal(get('#tiKeep').getAttribute('aria-pressed'),'false');
+  get('#tiKeep').click();
+  get('#tiBack').click();
+  get('[data-browse="saved"]').click();
+  assert.equal(get('#tiSavedCount').textContent,'2');
+  assert.equal(w.document.querySelectorAll('[data-open-view]').length,2);
+  receive('CUSTOMER_SETTINGS_STATE',{language:'SV'});
+  receive('TRAVEL_INFO_DATA',{language:'SV',tickets:[],hotels:[{id:'same',title:'Hamnhotellet'}]});
+  assert.equal(get('[data-browse="saved"]').getAttribute('aria-pressed'),'true');
+  assert.equal(get('#tiCollectionHeading').textContent,'Sparade guider');
+  assert.equal(get('#tiSavedCount').textContent,'1');
+  assert.doesNotMatch(get('#tiCollectionResults').textContent,/Ferry pass|Harbour hotel/);
+  get('[data-open-view]').click();
+  assert.equal(get('#tiDetail h1').textContent,'Hamnhotellet');
+  get('#tiKeep').click();
+  get('#tiBack').click();
+  assert.equal(get('[data-open-view]'),null);
+  assert.equal(get('#tiSavedCount').hidden,true);
+  assert.equal(w.document.activeElement,get('[data-browse="saved"]'));
+  assert.equal(w.localStorage.length+w.sessionStorage.length,0);
+  assert.deepEqual(errors,[]);
+});
+
+test('Walkaround filters unsafe views, paginates both groups and requests aircraft only on launch',t=>{
+  const hotels=Array.from({length:26},(_,i)=>({
+    id:'h'+i,title:'Coast '+i,city:'Malmö',guideWalk:[{title:'Lobby',image:'https://example.test/lobby.jpg'}]
+  }));
+  hotels.push({id:'bad',title:'Missing',guideWalk:[{image:'javascript:alert(1)'}]});
+  const {w,get,errors,messages}=setup(t,{hotels,airlines:[{id:'example',name:'Example Air',iataCode:'XA'}]});
+  const requests=()=>messages.filter(message=>message.type==='TRAVEL_INFO_REQUEST_AIRCRAFT');
+  get('[data-browse="walk"]').click();
+  assert.ok(get('[data-view-more]'));
+  assert.ok(get('.ti-view-card[data-topic="aircraft"]'));
+  assert.equal(requests().length,0);
+  get('[data-view-more]').click();
+  assert.equal(w.document.querySelectorAll('.ti-view-card').length,27);
+  assert.doesNotMatch(get('#tiCollectionResults').textContent,/Missing/);
+  const field=get('#tiDirectorySearch');
+  const search=value=>{field.value=value;field.dispatchEvent(new w.Event('input'))};
+  search('inland');
+  assert.ok(get('#tiCollectionResults [role="status"]'));
+  search('malmo coast');
+  get('.ti-view-card').click();
+  assert.ok(get('.ti-place-tour[open]'));
+  assert.equal(requests().length,0);
+  get('#tiBack').click();
+  assert.equal(field.value,'malmo coast');
+  search('XA');
+  const launcher=get('.ti-view-card[data-topic="aircraft"]');
+  launcher.click();
+  assert.ok(get('#tiWalkaroundApp[open]'));
+  assert.deepEqual(requests().map(m=>m.payload.airlineKey),['example']);
+  get('.ti-app-exit').click();
+  assert.equal(w.document.activeElement,launcher);
+  assert.equal(get('[data-browse="walk"]').getAttribute('aria-pressed'),'true');
+  assert.equal(field.value,'XA');
+  assert.deepEqual(errors,[]);
+});
+
+test('guide shortcuts expand the correct section and search can link to another guide and back',t=>{
+  const {w,get,open,errors}=setup(t,{
+    hotels:[{id:'h',name:'Garden stay',sections:{
+      rooms:{body:'Room types here'},facilities:{body:'Courtyard'},policies:{body:'Arrival information'}
+    }}],
+    tickets:[{id:'t',name:'Museum tickets',meetingPoint:'Front desk'}]
+  });
+  open('hotels','Garden stay');
+  get('[data-guide-jump="1"]').click();
+  const section=get('.ti-reading details[data-guide-section][open]');
+  assert.match(section.textContent,/Courtyard/);
+  assert.equal(w.document.activeElement,section.querySelector('summary'));
+  get('[data-guide-all]').click();
+  assert.equal(w.document.querySelectorAll('.ti-reading details[data-guide-section][open]').length,3);
+  assert.equal(get('[data-guide-all]').textContent,'Collapse all');
+  get('[data-guide-all]').click();
+  assert.equal(get('.ti-reading details[open]'),null);
+  get('#tiDetailSearch').click();
+  get('#tiSearchInput').value='Museum tickets';
+  get('#tiSearchInput').dispatchEvent(new w.Event('input'));
+  assert.equal(get('#tiWithin').hidden,true);
+  get('[data-search-index]').click();
+  assert.equal(get('#tiDetail h1').textContent,'Museum tickets');
+  get('#tiBack').click();
+  assert.equal(get('#tiDetail h1').textContent,'Garden stay');
+  assert.deepEqual(errors,[]);
+});
+
+test('Travel Info keeps cover ownership, empty states and retry behavior in the Walkaround directory',t=>{
+  const {get,receive,messages,errors}=setup(t,{});
+  const cover=ownership=>receive('SKANDI_PRESENTATION_DATA',{
+    pageKey:'travelInfo',mediaSlots:[{slotId:'travel-info-hero',assetUrl:'https://example.test/image.jpg',ownership}]
+  });
+  cover('MEDIA');
+  assert.ok(get('.ti-find.has-cover'));
+  cover('INVENTORY');
+  assert.equal(get('.ti-find.has-cover'),null);
+  get('[data-browse="walk"]').click();
+  assert.match(get('#tiCollectionResults').textContent,/No views available/);
+  receive('TRAVEL_INFO_ERROR',{});
+  assert.match(get('#tiCollectionResults').textContent,/Try again/);
+  get('#tiStatus button').click();
+  assert.equal(messages.at(-1).type,'TRAVEL_INFO_REFRESH');
+  assert.match(get('#tiCollectionResults').textContent,/Loading guides/);
+  receive('TRAVEL_INFO_DATA',{airlines:[{id:'air',name:'Example Air',iataCode:'XA'}]});
+  assert.match(get('#tiCollectionResults').textContent,/Example Air/);
+  assert.deepEqual(errors,[]);
+});
