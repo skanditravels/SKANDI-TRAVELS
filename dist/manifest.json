@@ -910,8 +910,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "6f8533ba91df9fb6d28ba7ec95c6b31944c1249c7a6516997ad9cee7ed16ffa4",
-      "bytes": 836516
+      "sha256": "9321185d4ad6f9be35b75bef0b6214bb3a28729859d258436a476b47d04bb6d6",
+      "bytes": 874145
     },
     {
       "key": "transfers",
