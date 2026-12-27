@@ -151,3 +151,138 @@
 .greeting[hidden] {
   display: none;
 }
+
+/* The launcher and sitewide frame retain their Wix footprints. */
+.host { --night:#071c30; --lagoon:#103247; --aqua:#9cfbe5; --paper:#f4f8fb; --sub:#4a6074 }
+.host [hidden] { display:none!important }
+#alexUnread {
+  position:absolute; top:7px; right:4px; z-index:3; min-width:24px; height:24px;
+  padding:1px 4px; border:2px solid white; border-radius:20px; color:white;
+  background:var(--navy); font-weight:800; font-size:12px;
+}
+.panel { color:var(--night); grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); container-type:size }
+.panel :focus-visible { outline:3px solid #11719a; outline-offset:2px }
+.panel .head :focus-visible,.panel .sheet-head :focus-visible { outline-color:var(--aqua) }
+.chat-shell { grid-template-rows:auto minmax(0,1fr) auto auto; grid-template-columns:minmax(0,1fr) }
+.head,.sheet-head { background:var(--night); padding:12px 16px; color:white }
+.head { gap:14px; border-bottom:1px solid #ffffff19 }
+.head-btn { width:42px; height:42px; border-radius:50%; font-weight:300; flex-shrink:0 }
+.head .avatar-wrap { flex-basis:58px; width:58px; height:58px; background:#e8f4fa; color:var(--navy); border-radius:50%; overflow:hidden }
+.head .avatar-portrait { width:54px; height:60px }
+.who b { font-size:17px; line-height:1.2; letter-spacing:-.02em }
+.who small,.presence { font-size:12px }
+.presence { color:var(--aqua); margin-top:3px }
+.dot { background:currentColor }
+.host[data-presence=offline] .presence,.host[data-presence=ended] .presence { color:#ffd1b9 }
+.host[data-presence=busy] .presence,.host[data-presence=queued] .presence { color:#ffe0a6 }
+.alex-thread { overflow:auto; min-height:0; background:var(--paper); overscroll-behavior:contain }
+.alex-thread:focus-visible { outline-offset:-3px }
+.alex-welcome { background:linear-gradient(var(--night),var(--lagoon) 85px,var(--paper) 86px); padding:0 18px 12px }
+.alex-sky { display:block; width:calc(100% + 36px); height:auto; margin:0 -18px; background:linear-gradient(140deg,var(--night),#145465) }
+.alex-welcome h2 { font-size:25px; font-weight:710; letter-spacing:-.04em; line-height:1.15; margin:22px 0 7px }
+.alex-welcome p { font-size:14px; margin:0 0 16px; color:var(--sub) }
+#alexPrompts { display:grid; gap:8px }
+#alexPrompts button, #alexResults details {
+  background:white; border:1px solid #d6e3ed; border-radius:14px; box-shadow:0 2px 4px #12314505;
+  text-align:left; color:var(--night); font-size:14px; line-height:1.4;
+}
+#alexPrompts button {
+  min-height:50px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  font-weight:590; padding:10px 12px 10px 16px;
+}
+#alexPrompts button::after {
+  content:'↗'; display:grid; place-items:center; width:28px; height:28px; border-radius:50%;
+  color:#085460; background:#dcf6f3; font-size:17px; flex-shrink:0;
+}
+.messages { overflow:visible; background:transparent; gap:12px; padding:18px 14px }
+.messages:empty { display:none }
+.msg { padding:12px 14px; line-height:1.55; max-width:90%; overflow-wrap:anywhere }
+.msg strong { color:#206272; font-size:12px }
+.msg.mine { background:var(--lagoon); color:white }
+.msg.mine strong { color:var(--aqua) }
+.msg.system { color:#365266; background:#e4eef4; font-size:13px }
+.alex-actions { display:flex; gap:7px; flex-wrap:wrap; padding:10px 12px; border-top:1px solid var(--line) }
+.alex-actions button,#alexTools button,#alexResults button {
+  display:flex; gap:6px; align-items:center; justify-content:center; padding:8px;
+  flex:1 1 auto; min-height:42px; color:var(--navy); background:white;
+  border:1px solid #c8d9e7; border-radius:12px; font-weight:650; font-size:13px;
+}
+.alex-actions svg { flex-shrink:0; width:17px; height:17px }
+.alex-actions #alexRetry,.alex-actions #alexJump { flex-basis:100%; border:none; background:#d8f5ef; color:#08454e }
+.composer { grid-template-columns:minmax(0,1fr) auto; padding:0 12px calc(12px + var(--safe-bottom)); border:0; gap:8px }
+.composer textarea,.field input,.field select,.field textarea {
+  font-size:16px; line-height:1.35; min-width:0; color:var(--night); background:white;
+  border:1px solid #c1d1dd; border-radius:11px; scroll-margin:34px;
+}
+.composer textarea { background:var(--paper); min-height:44px; border-radius:16px }
+.composer small,.sheet-foot small { color:var(--sub); font-size:11px; line-height:1.4; grid-column:1/-1; text-align:center }
+.send { background:var(--night); color:var(--aqua); width:44px; height:44px }
+.sheet { grid-template-columns:minmax(0,1fr) }
+.sheet-head h2 { color:white; font-size:17px; letter-spacing:-.02em }
+.sheet-head .btn { background:#ffffff14; border:1px solid #ffffff40; color:white; font-weight:550 }
+.sheet-body { padding:18px; min-height:0; min-width:0; overflow-wrap:anywhere }
+.sheet-foot { display:grid; padding:9px 16px calc(12px + var(--safe-bottom)) }
+.sheet-foot .primary { min-height:46px; background:var(--night); color:var(--aqua); border:0 }
+.sheet-foot .primary:disabled { opacity:.65; cursor:wait }
+.field { min-width:0; gap:5px; margin-bottom:16px; grid-template-columns:minmax(0,1fr) }
+.field label,.field span { color:var(--lagoon); font-size:13px; letter-spacing:0; text-transform:none; font-weight:650 }
+.field [aria-invalid=true] { border-color:var(--red) }
+.alex-field-error { font-size:13px; color:var(--red) }
+.alex-hint,#alexResultStatus { color:var(--sub); margin:0 0 12px; font-size:13px }
+#formNotice { background:#fff1e7; color:#823216; padding:12px; margin-bottom:12px; font-size:14px }
+#alexPirAdvice { margin-bottom:14px; color:#294e62; font-size:14px }
+.alex-answers { background:var(--paper) }
+#alexTools { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px }
+#alexTools:empty { display:none }
+#alexLookup { background:white; min-height:46px }
+#alexResults { display:grid; gap:8px; padding-bottom:16px }
+#alexResults summary { font-weight:650; padding:14px; cursor:pointer }
+#alexResults summary::marker { color:#23777e }
+#alexResults p { margin:0; color:#314c61; line-height:1.55; padding:0 14px 16px; white-space:pre-line }
+@media (hover:hover) {
+  #alexPrompts button:hover,.alex-actions button:hover,#alexTools button:hover,#alexResults button:hover { background:#e5f8f6; border-color:#51a7aa }
+  .send:hover,.head-btn:hover { background:#145465 }
+}
+@container (min-width:385px) {
+  #alexFlightFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; align-items:end }
+}
+@container (max-width:340px) {
+  .head { gap:8px; padding-inline:10px }
+  .alex-actions { gap:5px; padding:8px }
+  .alex-actions button { font-size:12px; padding:6px }
+  .alex-actions svg { display:none }
+  .sheet-body { padding:14px }
+}
+@container (max-height:575px) {
+  .head,.sheet-head { padding:7px 12px }
+  .head .avatar-wrap { width:42px; height:42px; flex-basis:42px }
+  .head .avatar-portrait { width:40px; height:44px }
+  .who small { display:none }
+  .alex-welcome { background:transparent; padding:0 12px 10px }
+  .alex-welcome h2 { font-size:20px; margin-top:14px }
+  .alex-welcome p { margin-bottom:9px; font-size:13px }
+  .alex-sky { display:none }
+  #alexPrompts { gap:6px }
+  #alexPrompts button { min-height:42px; font-size:13px; padding:6px 10px }
+  .composer textarea { max-height:68px }
+}
+@container (max-height:380px) {
+  .head { padding:4px 10px }
+  .alex-actions { padding:4px 8px; flex-wrap:nowrap; overflow-x:auto }
+  .alex-actions button { flex-shrink:0; min-height:36px }
+  .alex-actions #alexRetry,.alex-actions #alexJump { flex-basis:auto }
+  .composer small,.sheet-foot small { display:none }
+}
+
+.alex-actions svg, .send svg {
+  stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+}
+.send svg { width:22px; height:22px }
+/* The embedded page navigation stays above the iframe's chat layer. */
+@media (max-width:1020px) {
+  .host.alex-inline { height:calc(var(--vvh) - 80px - var(--safe-bottom)) }
+  .alex-inline .panel { max-height:calc(100% - 18px) }
+}
+@media (max-width:699px) {
+  .alex-inline .panel.open { position:absolute; height:auto; max-height:none; width:auto }
+}

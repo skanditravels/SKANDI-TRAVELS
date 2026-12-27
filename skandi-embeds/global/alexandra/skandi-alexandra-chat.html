@@ -13,13 +13,14 @@
       <img id="alexandraPortraitImage" src="assets/alexandra-portrait.webp" alt="" width="128" height="152" decoding="async">
     </picture>
     <span class="launcher-fallback" id="launcherFallback" aria-hidden="true">A</span>
+    <span id="alexUnread" aria-hidden="true" hidden></span>
     <span class="launcher-name" aria-hidden="true">Alexandra</span>
   </button>
   <div class="greeting" id="alexandraGreeting" hidden>
     <button class="greeting-open" id="greetingOpen" type="button" aria-controls="panel">Where would you like to go next?</button>
     <button class="greeting-dismiss" id="greetingDismiss" type="button" aria-label="Dismiss Alexandra’s greeting">×</button>
   </div>
-  <section class="panel" id="panel" aria-label="SKANDI Support chat">
+  <section class="panel" id="panel" role="dialog" aria-label="SKANDI Support chat">
     <div class="chat-shell">
       <header class="head">
         <button class="head-btn hidden" id="backBtn" type="button" aria-label="Back">‹</button>
@@ -29,34 +30,77 @@
         <div class="who"><b id="agentName">Alexandra</b><small id="agentRole">Digital Customer Service Agent</small><span class="presence"><i class="dot"></i><span id="presenceText" role="status">Ready</span></span></div>
         <button class="head-btn" id="closeBtn" type="button" aria-label="Minimize chat">×</button>
       </header>
-      <main class="messages" id="messages" aria-live="polite"></main>
+      <div class="alex-thread" tabindex="0">
+        <section class="alex-welcome" id="alexWelcome" hidden>
+          <svg class="alex-sky" viewBox="0 0 348 88" aria-hidden="true" fill="none">
+            <path d="M-8 63Q38 35 83 57T185 47L236 20 264 36 306 3 356 38V90H-8" fill="#23526a"/>
+            <path d="m183 49 53-29 28 16 42-33 28 21-27-11-15 15 2-8-29 24-30-18-17 14 3-6" fill="#9bccd8"/>
+            <path d="m-10 57 46-12 90 16 42-6 28 17 91-25 22-15 58 10v50H-10" fill="#103247"/>
+            <path d="M0 73h348M56 78h136m27 5h52" stroke="#c1e5f5" opacity=".23"/>
+            <path d="M24 39Q85-15 174 30T344 54" stroke="#9cfbe5" stroke-dasharray="3 5"/>
+            <circle cx="24" cy="39" r="4" stroke="#9cfbe5"/>
+            <g transform="translate(153 21) rotate(20)"><circle r="19" fill="#87ffea" opacity=".17"/><path fill="#c8fff6" d="M-12-6h3l4 4h5l-4-10h3l8 10q10 0 10 2T7 2l-8 10h-3L0 2h-5l-4 4h-3l2-6z"/></g>
+          </svg>
+          <h2 data-ac="welcome"></h2>
+          <p data-ac="choose"></p>
+          <div id="alexPrompts"></div>
+        </section>
+        <main class="messages" id="messages" aria-live="polite"></main>
+        </div>
+        <div class="alex-actions">
+          <button class="alex-jump" id="alexJump" type="button" hidden></button>
+          <button type="button" id="alexRetry" data-ac="retry" hidden></button>
+          <button type="button" id="alexFind" aria-controls="alexAnswers">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span data-ac="find"></span>
+          </button>
+          <button type="button" id="formBtn" aria-controls="formSheet">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H4v16h16v-9M9 15l1-4 9-9 3 3-9 9z"/></svg><span data-ac="request"></span>
+          </button>
+        </div>
       <footer class="composer">
-        <button class="circle tool" id="formBtn" type="button" title="Support form">＋</button>
-        <textarea id="input" rows="1" placeholder="Type a message…" enterkeyhint="send" style="height: 40px;"></textarea>
-        <button class="circle send" id="sendBtn" type="button" aria-label="Send">➤</button>
+        <textarea id="input" maxlength="2000" rows="1" placeholder="Type a message…" enterkeyhint="send" style="height: 40px;"></textarea>
+        <button class="circle send" id="sendBtn" type="button" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+        <small data-ac="privacy"></small>
       </footer>
     </div>
-    <section class="sheet" id="formSheet">
-      <header class="sheet-head"><button class="btn" id="formClose" type="button">Back</button><h2>Support request</h2></header>
+    <section class="sheet alex-answers" id="alexAnswers" aria-labelledby="alexAnswersTitle">
+      <header class="sheet-head"><button class="btn" id="alexAnswersClose" type="button" data-ac="back"></button><h2 id="alexAnswersTitle" data-ac="find"></h2></header>
       <div class="sheet-body">
-        <div id="formNotice" class="notice hidden"></div>
+        <nav id="alexTools"></nav>
+        <label class="field"><span data-ac="articles"></span><input id="alexLookup" type="search" maxlength="100" autocomplete="off"></label>
+        <div id="alexResultStatus" role="status"></div>
+        <div id="alexResults"></div>
+      </div>
+    </section>
+    <section class="sheet" id="formSheet" aria-labelledby="alexRequestTitle">
+      <header class="sheet-head"><button class="btn" id="formClose" type="button">Back</button><h2 id="alexRequestTitle" data-ac="request">Support request</h2></header>
+      <div class="sheet-body">
+        <div id="formNotice" class="notice hidden" role="alert" tabindex="-1"></div>
+        <p class="alex-hint" data-ac="required"></p>
         <div class="field"><label for="contactName">Full name</label><input id="contactName" maxlength="200" autocomplete="name" required></div>
         <div class="field"><label for="contactEmail">Email</label><input id="contactEmail" type="email" maxlength="254" autocomplete="email" required></div>
         <div class="field"><label>Category</label><select id="category"><option value="general">General Support</option></select></div>
         <div class="field"><label>Topic</label><select id="topic"><option value="general-question">General Question</option></select></div>
-        <div class="field"><label>Booking reference / PNR</label><input id="bookingRef" maxlength="80" placeholder="Optional"></div>
+        <div class="field"><label>Booking reference / PNR</label><input id="bookingRef" maxlength="80"></div>
         <div class="field"><label>Subject</label><input id="subject" maxlength="240" required="" placeholder="What do you need help with?"></div>
+        <div id="alexFlightFields" class="hidden">
+          <div class="field"><label>Operating airline</label><input id="alexAirline" maxlength="120"></div>
+          <div class="field"><label>Flight number</label><input id="alexFlight" maxlength="20" autocapitalize="characters"></div>
+          <div class="field"><label>Departure airport</label><input id="alexOrigin" maxlength="120"></div>
+          <div class="field"><label>Arrival airport</label><input id="alexDestination" maxlength="120"></div>
+        </div>
         <div id="baggageFields" class="hidden">
           <div class="field"><label>Have you already filed a PIR?</label><select id="hasPir"><option value="">Select</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+          <div id="alexPirAdvice" class="notice hidden" role="status"></div>
           <div class="field hidden" id="pirWrap"><label>PIR number</label><input id="pirNumber" maxlength="80"></div>
           <div class="field"><label>Baggage tag</label><input id="bagTag" maxlength="80"></div>
           <div class="field"><label>Baggage type</label><input id="bagType" maxlength="120"></div>
           <div class="field"><label>Color</label><input id="bagColor" maxlength="120"></div>
           <div class="field"><label>Brand / distinguishing features</label><input id="bagBrand" maxlength="300"></div>
         </div>
-        <div class="field"><label>Description</label><textarea id="description" required="" placeholder="Describe what happened or what you need."></textarea></div>
+        <div class="field"><label>Description</label><textarea id="description" maxlength="12000" required="" placeholder="Describe what happened or what you need."></textarea></div>
       </div>
-      <footer class="sheet-foot"><button class="btn primary" id="submitForm" type="button">Submit request</button></footer>
+      <footer class="sheet-foot"><small data-ac="privacy"></small><button class="btn primary" id="submitForm" type="button">Submit request</button></footer>
     </section>
   </section>
 </div>
