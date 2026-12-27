@@ -1943,7 +1943,7 @@ html.ti-lock #skandi-app-root,html.ti-lock body #skandi-app-root{overflow:hidden
   #skandi-app-root .ti-section-nav-wrap{margin-left:-12px;margin-right:-12px;padding:0 12px}#skandi-app-root .ti-detail-body{padding-top:16px;gap:16px}#skandi-app-root .ti-detail-aside{grid-template-columns:1fr}#skandi-app-root .ti-story-section{padding-top:25px}
   #skandi-app-root .ti-sheet{top:auto;left:0;right:0;bottom:0;width:100%;max-height:min(88svh,780px);border-radius:25px 25px 0 0;transform:translateY(104%)}#skandi-app-root .ti-overlay[data-open="true"] .ti-sheet{transform:translateY(0)}#skandi-app-root .ti-sheet-body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
   #skandi-app-root .ti-form-grid{grid-template-columns:1fr}#skandi-app-root .ti-field.ti-full{grid-column:auto}
-  #skandi-app-root .ti-search-shell{inset:0;width:100%;height:100dvh;max-height:none;border-radius:0;transform:translateY(12px);left:0;top:0}#skandi-app-root .ti-search-layer[data-open="true"] .ti-search-shell{transform:none}#skandi-app-root .ti-search-results{max-height:calc(100dvh - 75px);padding-bottom:calc(20px + env(safe-area-inset-bottom))}#skandi-app-root .ti-search-esc{font-size:0;border:0;padding:8px}#skandi-app-root .ti-search-esc:before{content:"Close";font-size:13px}
+  #skandi-app-root .ti-search-shell{inset:0;width:100%;height:100dvh;max-height:none;border-radius:0;transform:translateY(12px);left:0;top:0}#skandi-app-root .ti-search-layer[data-open="true"] .ti-search-shell{transform:none}#skandi-app-root .ti-search-results{max-height:calc(100dvh - 75px);padding-bottom:calc(20px + env(safe-area-inset-bottom))}#skandi-app-root .ti-search-esc{font-size:0;border:0;padding:8px}
   #skandi-app-root .ti-alexandra-launcher{right:10px;bottom:calc(10px + env(safe-area-inset-bottom));padding-right:8px}#skandi-app-root .ti-alexandra-launcher .ti-alexandra-label{display:none}
 }
 @media(max-width:460px){
@@ -6148,6 +6148,327 @@ html:has(#tiWalkaroundApp[open]) #skandi-app-root,body:has(#tiWalkaroundApp[open
   #skandi-app-root .ta-shortcuts{order:0}
 }
 
+/* Travel Info • shared Walkaround colors and navigation */
+#skandi-app-root #tiHome,#skandi-app-root #tiDetail,#skandi-app-root #tiSearchLayer,#skandi-app-root #tiOverlay{
+  --hub-night:#061422;--hub-mint:#9cfbe5;--hub-text:#f3faff;--hub-sub:#bbcedc;
+  --hub-line:#294455;--hub-panel:#0e2537;--hub-deep:#0b3149;--hub-stroke:#d5e2e9
+}
+#skandi-app-root #tiHome{background:var(--hub-night);color:var(--hub-text)}
+#skandi-app-root #tiHome main{color:inherit;background:transparent}
+#skandi-app-root #tiHome .ti-wrap,#skandi-app-root #tiDetail>.ti-wrap{max-width:1180px}
+#skandi-app-root #tiHome .ti-find{overflow:hidden;background:var(--hub-night)}
+#skandi-app-root #tiHome .ti-fjord,#skandi-app-root #tiHome .ti-course{position:absolute;pointer-events:none;right:0;z-index:-2;height:100%;width:min(100%,1210px);top:0}
+#skandi-app-root #tiHome .ti-fjord{mask-image:linear-gradient(90deg,transparent,#000 35%)}
+#skandi-app-root #tiHome .ti-course{width:43%;top:5%;height:56%;right:max(3%,calc((100% - 1180px)/2));z-index:-1}
+#skandi-app-root #tiHome .ti-find::after{
+  z-index:-2;background:linear-gradient(0deg,#061422,transparent 32%),linear-gradient(90deg,#061422 9%,#061422ea 25%,#06142280 54%,transparent 85%)
+}
+#skandi-app-root #tiHome .ti-find.has-cover .ti-fjord{display:none}
+#skandi-app-root #tiHome .ti-find.has-cover .ti-course{filter:drop-shadow(0 1px 4px #021124);opacity:.86}
+#skandi-app-root #tiHome .ti-find-inner{padding-block:clamp(36px,5vw,68px) 46px}
+#skandi-app-root #tiHome .ti-find h1{font-size:max(13px, clamp(2.8rem,5vw,4.4rem));font-weight:600;letter-spacing:-.055em;line-height:1.05;color:#fff}
+#skandi-app-root #tiHome .ti-find p{font-size:max(13px, clamp(1rem,1.45vw,1.18rem));margin:12px 0 22px;color:#d1deea}
+#skandi-app-root #tiHome .ti-find-search{border-radius:17px;max-width:650px;padding:6px 6px 6px 18px;background:#fff;box-shadow:0 12px 36px #03152135}
+#skandi-app-root #tiHome .ti-find-search input{font-size:max(13px, 1rem);color:#0c263d;min-width:0}
+#skandi-app-root #tiHome .ti-find-search :is(#tiHeroSearchIcon,svg){color:#0e5066}
+#skandi-app-root #tiHome .ti-find-search .ti-btn{background:var(--hub-mint);color:#062a3a;min-height:48px;gap:12px;font-size:max(13px, .94rem)}
+#skandi-app-root #tiHome .ti-find-search .ti-btn:hover{background:#71e8d0}
+#skandi-app-root #tiHome .ti-find-tools{max-width:650px;margin-top:16px;gap:8px}
+#skandi-app-root #tiHome .ti-find-tools button,#skandi-app-root #tiHome .ti-find-tools button:first-child{
+  flex-direction:row;justify-content:center;min-height:48px;padding:8px 4px;gap:7px;font-size:max(13px, .87rem);font-weight:550;
+  color:#fff;background:#0c253ad9;border:1px solid #b1e4f238;border-radius:12px;white-space:normal
+}
+#skandi-app-root #tiHome .ti-find-tools button svg{color:var(--hub-mint)}
+#skandi-app-root #tiHome .ti-find-tools button:hover{background:#19495c;border-color:#93e6dba8}
+#skandi-app-root #tiHome .ti-my-trip{position:relative;border:0}
+#skandi-app-root #tiHome .ti-trip-entry{
+  grid-template-columns:48px 1fr 24px;border:1px solid #355367;min-height:88px;padding:14px 22px;gap:16px;
+  background:linear-gradient(108deg,#123149,#0c2336 67%,#124054);border-radius:18px;color:var(--hub-text)
+}
+#skandi-app-root #tiHome .ti-trip-entry:hover,#skandi-app-root #tiHome .ti-trip-entry[aria-expanded=true]{border-color:#84dbd5;color:#fff}
+#skandi-app-root #tiHome .ti-my-trip-icon{background:#19485a;color:var(--hub-mint);width:48px;height:48px;border-radius:14px}
+#skandi-app-root #tiHome .ti-my-trip-copy strong{font-size:max(13px, 1.04rem);color:white}
+#skandi-app-root #tiHome .ti-my-trip-copy>span{font-size:max(13px, .9rem);color:#c5d9e5}
+#skandi-app-root #tiHome .ti-trip-chevron{color:var(--hub-mint)}
+#skandi-app-root #tiHome .ti-trip-panel{background:#f3f8fb;color:#102e44;padding:clamp(12px,2vw,24px);border-radius:18px;margin-block:12px}
+#skandi-app-root #tiHome #tiDirectory{padding-block:32px 38px}
+#skandi-app-root #tiHome .ti-library-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:18px}
+#skandi-app-root #tiHome .ti-directory-title{font-size:max(13px, clamp(1.38rem,2.4vw,1.85rem));font-weight:600;letter-spacing:-.035em;line-height:1.2;margin:0;color:#fff}
+#skandi-app-root #tiBrowseModes{display:flex;align-items:stretch;gap:4px;border:1px solid var(--hub-line);padding:4px;border-radius:15px;background:#091e2d;max-width:100%}
+#skandi-app-root #tiBrowseModes button,#skandi-app-root #tiDetail .ti-detail-tools button,#skandi-app-root #tiDetail .ti-topic-nav button{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:44px;padding:6px 14px;
+  cursor:pointer;font:inherit;font-weight:600;font-size:max(13px, .86rem);border:0;border-radius:10px;color:#c4d8e6;background:none
+}
+#skandi-app-root #tiBrowseModes [data-icon],#skandi-app-root #tiDetail .ti-detail-tools [data-icon]{display:flex;align-items:center;justify-content:center}
+#skandi-app-root #tiBrowseModes button:hover{color:white;background:#15394f}
+#skandi-app-root #tiBrowseModes button[aria-pressed=true]{background:var(--hub-mint);color:#0b293b}
+#skandi-app-root #tiBrowseModes button svg,#skandi-app-root #tiDetail .ti-detail-tools svg{width:18px;height:18px}
+#skandi-app-root #tiSavedCount{font:600 .75rem ui-monospace,monospace;border-radius:6px;padding:3px 5px;background:#95ebdb;color:#082235}
+#skandi-app-root #tiBrowseModes [aria-pressed=true] #tiSavedCount{background:#0b3947;color:#b5fff3}
+#skandi-app-root #tiHome #tiFilterTabs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px;border:0;overflow:visible;background:none;white-space:normal}
+#skandi-app-root #tiHome #tiFilterTabs button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:94px;padding:12px 5px;
+  border:1px solid var(--hub-line);border-radius:15px;background:#0c2132;color:#deedf6;letter-spacing:-.01em;
+  font-size:max(13px, .89rem);font-weight:500;text-align:center;white-space:normal;overflow-wrap:anywhere;min-width:0
+}
+#skandi-app-root #tiHome #tiFilterTabs button svg{width:24px;height:24px;stroke-width:1.55;color:#acd2e3}
+#skandi-app-root #tiHome #tiFilterTabs button[aria-pressed=true]{border-color:#77dccb;color:#b5fff3;background:linear-gradient(165deg,#174656,#0f3342);box-shadow:inset 0 0 0 .5px #77dccb}
+#skandi-app-root #tiHome #tiFilterTabs button[aria-pressed=true] svg{color:var(--hub-mint)}
+#skandi-app-root #tiHome #tiFilterTabs button:hover{background:#15384c;color:white;border-color:#71acbb}
+#skandi-app-root #tiHome #tiJourney{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:20px}
+#skandi-app-root #tiHome #tiJourneyHeading{margin:0;color:var(--hub-sub);font-weight:550;font-size:max(13px, .85rem)}
+#skandi-app-root #tiHome #tiJourneyStages{flex-wrap:wrap;gap:7px}
+#skandi-app-root #tiHome #tiJourneyStages button{background:#0e2537;border:1px solid #2b4557;border-radius:22px;padding:8px 15px;min-height:42px;color:#d8e8f1;font-size:max(13px, .84rem);white-space:normal}
+#skandi-app-root #tiHome #tiJourneyStages button:hover,#skandi-app-root #tiHome #tiJourneyStages button[aria-pressed=true]{background:#9cfbe5;color:#0c2d40;border-color:transparent;box-shadow:none}
+#skandi-app-root #tiHome .ti-guide-directory-head{margin:26px 0 13px;align-items:center}
+#skandi-app-root #tiHome .ti-guide-directory-head h2,#skandi-app-root #tiCollectionHeading{margin:0;color:#fff;font-size:max(13px, 1.25rem);letter-spacing:-.025em;font-weight:600}
+#skandi-app-root #tiHome #tiResultCount{color:var(--hub-sub)}
+#skandi-app-root #tiHome #tiClearFilter{color:#d5fff6;border-color:#436577;background:#14374c}
+#skandi-app-root #tiHome .ti-guide-results,#skandi-app-root #tiHome .ti-guide-results.ti-operator-list,#skandi-app-root .ti-view-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,348px),1fr));gap:12px;min-width:0;align-items:stretch
+}
+#skandi-app-root #tiHome .ti-guide-result,#skandi-app-root #tiHome .ta-station,#skandi-app-root #tiHome .ti-airline-choice,#skandi-app-root #tiHome .ti-view-card{
+  color:white;background:var(--hub-panel);border:1px solid var(--hub-line);border-radius:15px;box-shadow:none;
+  min-width:0;padding:15px;min-height:88px;margin:0;overflow-wrap:anywhere
+}
+#skandi-app-root #tiHome .ti-guide-result:hover,#skandi-app-root #tiHome .ti-view-card:hover,#skandi-app-root #tiHome .ta-station:hover,#skandi-app-root #tiHome .ti-airline-choice:hover{background:#14354a;border-color:#448093;color:white}
+#skandi-app-root #tiHome .ti-guide-result-media,#skandi-app-root #tiHome .ti-view-art{background:#17394c;color:var(--hub-mint);overflow:hidden;border-radius:12px}
+#skandi-app-root #tiHome .ti-guide-result-media.is-logo,#skandi-app-root #tiHome .ti-operator-art{background:#fff;border-radius:10px;padding:4px}
+#skandi-app-root #tiHome .ti-guide-result-title strong,#skandi-app-root #tiHome .ti-airline-choice strong{color:#f4faff;font-size:max(13px, .98rem);letter-spacing:-.012em}
+#skandi-app-root #tiHome .ti-guide-result-title small,#skandi-app-root #tiHome .ti-airline-choice small{
+  color:var(--hub-sub);font-size:max(13px, .84rem);line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+#skandi-app-root #tiHome .ti-guide-result>span:last-child{color:var(--hub-mint)}
+#skandi-app-root #tiHome .ti-photo-card{grid-template-columns:108px minmax(0,1fr) 16px;padding:9px}
+#skandi-app-root #tiHome .ti-photo-card .ti-guide-result-media{width:100%;height:92px}
+#skandi-app-root #tiHome .ti-photo-card img{height:100%;width:100%;object-fit:cover}
+#skandi-app-root #tiHome .ta-station,#skandi-app-root #tiHome .ti-airline-choice{padding:8px}
+#skandi-app-root #tiHome .ta-station .ti-guide-result,#skandi-app-root #tiHome .ti-airline-choice>header,#skandi-app-root #tiHome .ti-airline-choice>div>button{background:none;border:0;padding:8px;color:white;min-height:68px}
+#skandi-app-root #tiHome .ti-airline-choice>div{min-width:0}
+#skandi-app-root #tiHome .ti-airline-choice b{background:#0a394c;color:var(--hub-mint);font-family:ui-monospace,monospace}
+#skandi-app-root #tiHome .ti-airline-choice>header img{background:#fff;padding:4px;border-radius:10px}
+#skandi-app-root #tiHome .ti-airline-shortcuts,#skandi-app-root #tiHome .ta-station-actions{padding:6px 0 0;border-top:1px solid var(--hub-line);margin:4px 0 0;gap:5px;flex-wrap:wrap}
+#skandi-app-root #tiHome .ti-airline-shortcuts button,#skandi-app-root #tiHome .ta-station-actions :is(button,a){
+  background:#153749;color:#cdf7f3;flex:1 1 auto;padding:6px 9px;font-size:max(13px, .81rem);text-align:center;
+  min-height:42px;white-space:normal;overflow-wrap:anywhere;border-radius:10px;border:0
+}
+#skandi-app-root #tiHome .ti-airline-shortcuts button:hover,#skandi-app-root #tiHome .ta-station-actions :is(button,a):hover{background:#215266;color:white}
+#skandi-app-root #tiHome .ti-airport-directory-city{font-size:max(13px, 1.1rem);font-weight:550;color:#d9eff5}
+#skandi-app-root #tiHome .ti-guide-empty,#skandi-app-root #tiHome .ti-collection-empty{grid-column:1/-1;background:var(--hub-panel);color:var(--hub-sub);padding:20px;border-radius:14px;margin:10px 0}
+#skandi-app-root #tiHome #tiLoadMore,#skandi-app-root #tiHome [data-view-more]{margin:14px auto 0;background:var(--hub-mint);color:var(--hub-night);border:0;box-shadow:none}
+#skandi-app-root #tiHome .ti-guide-help{border-top:1px solid var(--hub-line);padding:22px 0 38px}
+#skandi-app-root #tiHome .ti-guide-help h2{color:white}
+#skandi-app-root #tiHome .ti-extra-tools .ti-btn{color:#cff8f6;padding-inline:8px}
+#skandi-app-root #tiHome .ti-extra-tools .ti-btn:hover{background:#11374b}
+#skandi-app-root #tiHome .ti-extra-tools [data-action=support]{background:#133c4e;color:#c5fff4;padding-inline:16px;border-radius:12px}
+#skandi-app-root #tiHome :is(button,input,a):focus-visible{outline:3px solid #6fd9ce;outline-offset:-3px}
+
+/* The Walkaround catalogue and saved guides share the same controls. */
+#skandi-app-root #tiCollection .ti-collection-top{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:20px;border:1px solid var(--hub-line);border-radius:16px;background:linear-gradient(116deg,#102537,#103642)}
+#skandi-app-root #tiCollection :is(p,small){font-size:max(13px, .92rem);line-height:1.5;margin:5px 0 0;color:var(--hub-sub)}
+#skandi-app-root #tiCollection .ti-collection-lookup{display:flex;gap:10px;align-items:center;padding:0 12px;min-width:0;flex:1 1 235px;max-width:360px;min-height:48px;border:1px solid #588397;border-radius:12px;background:#071a29;color:var(--hub-mint)}
+#skandi-app-root #tiCollection .ti-collection-lookup:focus-within{outline:2px solid var(--hub-mint)}
+#skandi-app-root #tiCollection .ti-collection-lookup span{display:flex}
+#skandi-app-root #tiCollection #tiDirectorySearch{flex:1;background:transparent;color:white;color-scheme:dark;min-width:0;font:inherit;font-size:16px;outline:0;border:0;width:100%;padding:8px 0}
+#skandi-app-root #tiCollection input::placeholder{color:var(--hub-sub)}
+#skandi-app-root #tiCollectionResults>h4{font-size:max(13px, 1.12rem);letter-spacing:-.02em;margin:24px 0 2px;font-weight:600;color:#fff}
+#skandi-app-root #tiCollection .ti-view-grid{margin-top:12px}
+#skandi-app-root #tiCollection .ti-view-card{display:grid;grid-template-columns:56px minmax(0,1fr) 20px;gap:13px;text-align:left;align-items:center;cursor:pointer;font:inherit}
+#skandi-app-root #tiCollection .ti-view-card span{min-width:0}
+#skandi-app-root #tiCollection .ti-view-card strong{display:block;font-size:max(13px, 1.05rem);font-weight:600;line-height:1.25;margin-top:4px;color:white}
+#skandi-app-root #tiCollection .ti-view-card small{font-size:max(13px, .8rem);font-weight:500}
+#skandi-app-root #tiCollection .ti-view-card>svg{color:var(--hub-mint);width:20px;height:20px}
+#skandi-app-root #tiCollection .ti-view-art{display:grid;place-items:center;width:56px;aspect-ratio:1}
+#skandi-app-root #tiCollection .ti-view-art img{display:block;width:100%;height:100%;object-fit:cover}
+#skandi-app-root #tiCollection .is-logo img{object-fit:contain;background:#fff;padding:4px}
+#skandi-app-root #tiCollection .is-scene{grid-template-columns:minmax(0,1fr) auto;gap:12px 10px;padding:10px 10px 16px}
+#skandi-app-root #tiCollection .is-scene .ti-view-art{grid-column:1/-1;width:100%;aspect-ratio:16/8;max-height:248px;grid-template-rows:minmax(0,1fr)}
+#skandi-app-root #tiCollection .is-scene span+span{padding-inline-start:5px}
+#skandi-app-root #tiCollection .is-scene>svg{width:28px;height:28px;margin-inline-end:6px}
+
+/* Keep long guides bright and readable beneath the shared navigation. */
+#skandi-app-root #tiDetail{background:#f2f6f9;color:#102b40}
+#skandi-app-root #tiDetail .ti-backbar,#skandi-app-root #tiDetail .ti-detail-tools,#skandi-app-root #tiDetail .ti-topic-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#skandi-app-root #tiDetail .ti-backbar{justify-content:space-between}
+#skandi-app-root #tiDetail :is(.ti-back-btn,.ti-detail-tools button,.ti-topic-nav button){
+  color:#11364a;background:#fff;border-radius:12px;border:1px solid #d2e2ea;min-height:44px;line-height:1.3
+}
+#skandi-app-root #tiDetail :is(.ti-back-btn,.ti-detail-tools button,.ti-topic-nav button):hover{background:#deeff5;color:#062038}
+#skandi-app-root #tiDetail .ti-detail-tools [aria-pressed=true]{color:#053741;background:#adf4e8;border-color:#53bdac}
+#skandi-app-root #tiDetail .ti-detail-tools [aria-pressed=true] svg{fill:currentColor}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-header,#skandi-app-root #tiDetail .ti-airline-guide .ti-flight-header,#skandi-app-root #tiHome .ti-plan-heading{
+  background:radial-gradient(ellipse at 90% -20%,#226367,transparent 64%),linear-gradient(115deg,var(--hub-night),var(--hub-deep));
+  color:#fff;border:0;border-radius:20px;overflow:hidden
+}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-header.has-image{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-header-image{max-height:none;min-height:100%;height:0;mask-image:linear-gradient(90deg,transparent,#000 38%)}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-header-copy{padding:clamp(18px,3vw,36px);gap:10px;align-content:center;min-height:150px}
+#skandi-app-root #tiDetail .ti-reading-type{width:100%;display:flex;align-items:center;gap:8px;font-size:max(13px, .88rem);font-weight:600;color:var(--hub-mint)}
+#skandi-app-root #tiDetail .ti-reading-type svg{width:20px;height:20px}
+#skandi-app-root #tiDetail :is(.ti-reading,.ti-flight-header) h1{color:#fff;letter-spacing:-.038em;font-size:max(13px, clamp(1.62rem,3.4vw,2.6rem));font-weight:600;text-wrap:balance;overflow-wrap:anywhere}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-header-copy>div:has(h1){min-width:0;flex:1 0 70%}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-share{margin:0;min-width:0}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-share[open]{flex-basis:100%}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-share summary{background:#ffffff12;border:1px solid #a9e5ed47;color:#ddfffa;border-radius:10px;font-size:max(13px, .86rem);font-weight:550;padding:11px 14px}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-header p{color:#cde1eb;font-size:max(13px, 1rem)}
+#skandi-app-root #tiDetail .ti-flight-header small{color:var(--hub-mint)}
+#skandi-app-root #tiDetail .ti-flight-header .ti-airline-logo{padding:7px;border-radius:12px;background:white}
+#skandi-app-root #tiDetail .ti-flight-header label{color:#e3eff8}
+#skandi-app-root #tiDetail .ti-flight-mode{background:#e1eff3;border-radius:14px;padding:12px 16px;color:#103444}
+#skandi-app-root #tiDetail .ti-airline-guide .ti-section-nav-wrap{background:var(--hub-panel);border:0;border-radius:14px;color:#fff}
+#skandi-app-root #tiDetail .ti-airline-guide [data-mode=airline-tabs] .ti-section-link{color:#e0eff9;background:none;min-height:44px}
+#skandi-app-root #tiDetail .ti-airline-guide [data-mode=airline-tabs] .ti-section-link:hover{background:#26475b}
+#skandi-app-root #tiDetail .ti-airline-guide [data-mode=airline-tabs] .ti-section-link[aria-selected=true],#skandi-app-root #tiHome .ti-plan-heading button{
+  background:var(--hub-mint);color:#072a39
+}
+#skandi-app-root #tiDetail .ti-airline-guide .ti-cabin-entry{background:linear-gradient(118deg,#072032,#115562);border-radius:14px}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-links :is(a,button){background:#123e52;color:#dafffb;border-color:#497885;border-radius:10px;min-height:44px;padding:8px 14px}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-links :is(a,button):hover{background:#214f60}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-stack{gap:12px}
+#skandi-app-root #tiDetail .ti-reading :is(.ti-guide-fold,.ti-guide-card){border:1px solid var(--hub-stroke);border-radius:16px;color:#14324a;scroll-margin-top:104px}
+#skandi-app-root #tiDetail .ti-reading :is(.ti-guide-copy,.ti-guide-list){font-size:max(13px, 1rem);line-height:1.6;max-width:85ch}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-fold summary{padding-block:16px;font-weight:600;min-height:52px}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-fold:not(.ti-place-tour)[open]{border-color:#82b7bf}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-facts{gap:8px;margin-top:12px}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-facts>div{padding:14px;background:#eef6f8;border-radius:12px}
+#skandi-app-root #tiDetail .ti-reading .ti-guide-facts dd{color:#123b51;font-size:max(13px, 1rem)}
+#skandi-app-root #tiDetail .ti-topic-nav{padding:2px 0;gap:6px}
+#skandi-app-root #tiDetail .ti-topic-nav button{padding:8px 12px;overflow-wrap:anywhere;text-align:left}
+#skandi-app-root #tiDetail .ti-topic-nav svg{width:15px;height:15px;transform:rotate(90deg);flex:none}
+#skandi-app-root #tiDetail .ti-topic-nav [data-guide-all]{background:#13394d;color:#c8fff8}
+#skandi-app-root #tiDetail .ti-help-menu{padding:5px 16px 10px;background:#e3eef4;border:0;border-radius:14px}
+#skandi-app-root #tiDetail .ti-guide .ti-place-tour{
+  background:linear-gradient(115deg,#091b2d,#104459);color:#fff;border:0;border-radius:16px;padding:0 14px;scroll-margin-top:102px
+}
+#skandi-app-root #tiDetail .ti-guide .ti-place-tour>summary{display:flex;align-items:center;gap:14px;padding:12px 0;color:var(--hub-mint);list-style:none}
+#skandi-app-root #tiDetail .ti-place-tour>summary::-webkit-details-marker{display:none}
+#skandi-app-root #tiDetail .ti-place-tour>summary img{object-fit:cover;width:clamp(68px,18vw,148px);aspect-ratio:1.9;border-radius:10px;flex:none}
+#skandi-app-root #tiDetail .ti-place-tour>summary strong{font-size:max(13px, 1.08rem);letter-spacing:-.02em;font-weight:600;color:white}
+#skandi-app-root #tiDetail .ti-place-tour>summary small{display:block;font-size:max(13px, .84rem);color:#b6ddd9;font-weight:500}
+#skandi-app-root #tiDetail .ti-place-tour>summary>svg{width:28px;height:28px;margin-left:auto;flex:none}
+#skandi-app-root #tiDetail .ti-place-tour[open] [data-guide-camera]{padding:2px 0 14px}
+#skandi-app-root #tiDetail :is(.ti-backbar,.ti-reading,.ti-section-nav) :is(button,a,summary):focus-visible{outline:3px solid #2a9d9b;outline-offset:-3px}
+
+/* Search, trip tools and sheets */
+#skandi-app-root #tiSearchLayer .ti-search-shell,#skandi-app-root #tiOverlay .ti-sheet{box-shadow:0 24px 82px #000e1f47;border:0}
+#skandi-app-root #tiSearchLayer .ti-search-head,#skandi-app-root #tiOverlay .ti-sheet-head{
+  background:radial-gradient(ellipse at 85% -70%,#206f72,transparent 68%),linear-gradient(120deg,#08192b,#103d53);
+  color:var(--hub-mint);border-bottom:0
+}
+#skandi-app-root #tiSearchLayer .ti-search-head input{color:white;font-size:max(13px, 1rem);color-scheme:dark}
+#skandi-app-root #tiSearchLayer .ti-search-head input::placeholder{color:#d0e0ec;opacity:1}
+#skandi-app-root #tiSearchLayer .ti-search-head:focus-within{box-shadow:inset 0 -3px 0 var(--hub-mint)}
+#skandi-app-root #tiSearchLayer .ti-search-esc,#skandi-app-root #tiOverlay #tiSheetClose{color:#d4fffa;border:1px solid #588292;background:#11364b;min-width:44px;min-height:44px;cursor:pointer}
+#skandi-app-root #tiSearchLayer .ti-search-group-title{font-size:max(13px, .78rem);color:#316073;font-weight:650;letter-spacing:.075em}
+#skandi-app-root #tiSearchLayer .ti-search-item{min-height:64px;border:1px solid transparent}
+#skandi-app-root #tiSearchLayer .ti-search-item:hover,#skandi-app-root #tiSearchLayer .ti-search-item[data-active=true]{background:#e6f8f5;border-color:#91ccc6}
+#skandi-app-root #tiSearchLayer #tiWithin{background:#d8f5ef;color:#0d434a;border:1px solid #aadcd5}
+#skandi-app-root #tiOverlay #tiSheetKicker{color:var(--hub-mint)}
+#skandi-app-root #tiOverlay #tiSheetTitle{color:#fff;letter-spacing:-.035em;font-weight:600}
+#skandi-app-root #tiOverlay #tiSheetSubtitle{color:#ccdeea}
+#skandi-app-root #tiOverlay .ti-sheet-body :is(input,select,textarea):focus,#skandi-app-root #tiHome #tiTripPanel select:focus{outline:2px solid #197c80;outline-offset:2px}
+#skandi-app-root #tiOverlay .ti-sheet-body :is(input,select,textarea){font-size:16px}
+#skandi-app-root #tiHome .ti-trip-select select{border-radius:12px}
+#skandi-app-root #tiHome .ti-plan-details{color:#153447}
+#skandi-app-root #tiHome #tiTripPanel :is(input,select){accent-color:#137471}
+
+@media(max-width:980px){
+  #skandi-app-root #tiHome #tiFilterTabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #skandi-app-root #tiHome #tiFilterTabs button{min-height:78px;gap:6px}
+  #skandi-app-root #tiHome .ti-course{height:40%;top:0;width:38%}
+  #skandi-app-root #tiHome .ti-find-inner{padding-bottom:28px}
+  #skandi-app-root #tiHome .ti-find-search,#skandi-app-root #tiHome .ti-find-tools{max-width:610px}
+  #skandi-app-root #tiDetail .ti-guide .ti-place-tour,#skandi-app-root #tiDetail .ti-reading .ti-guide-fold{scroll-margin-top:14px}
+}
+@media(max-width:700px){
+  #skandi-app-root #tiHome .ti-find-inner{padding-block:max(32px,env(safe-area-inset-top,0px)) 18px}
+  #skandi-app-root #tiHome .ti-find h1{font-size:max(13px, clamp(2rem,8.5vw,2.8rem));max-width:69%}
+  #skandi-app-root #tiHome .ti-find p{font-size:max(13px, .92rem);margin:10px 0 18px;text-shadow:0 1px 5px #061422}
+  #skandi-app-root #tiHome .ti-course{width:40%;height:30%;top:0;right:2%}
+  #skandi-app-root #tiHome .ti-find::after{background:linear-gradient(0deg,#061422,transparent 65%),linear-gradient(90deg,#061422 2%,#061422a8 43%,#06142216 95%)}
+  #skandi-app-root #tiHome .ti-find-search{gap:8px;padding:5px 5px 5px 12px;border-radius:15px}
+  #skandi-app-root #tiHome .ti-find-search .ti-btn{padding-inline:12px;font-size:max(13px, .88rem);min-height:44px}
+  #skandi-app-root #tiHome .ti-find-search input{text-overflow:ellipsis}
+  #skandi-app-root #tiHome .ti-find-tools{gap:6px;margin-top:10px}
+  #skandi-app-root #tiHome .ti-find-tools button,#skandi-app-root #tiHome .ti-find-tools button:first-child{
+    flex-direction:column;font-size:max(13px, .76rem);line-height:1.22;min-height:72px;padding:7px 3px;gap:6px;hyphens:auto
+  }
+  #skandi-app-root #tiHome .ti-trip-entry{grid-template-columns:38px minmax(0,1fr) 16px;gap:10px;padding:13px 12px;min-height:76px;border-radius:15px}
+  #skandi-app-root #tiHome .ti-my-trip-icon{width:38px;height:40px;border-radius:11px}
+  #skandi-app-root #tiHome .ti-my-trip-copy strong{font-size:max(13px, .96rem)}
+  #skandi-app-root #tiHome .ti-my-trip-copy>span{font-size:max(13px, .83rem)}
+  #skandi-app-root #tiHome #tiDirectory{padding-block:24px}
+  #skandi-app-root #tiHome .ti-library-top{gap:12px;margin-bottom:12px;align-items:stretch;flex-direction:column}
+  #skandi-app-root #tiHome .ti-directory-title{font-size:max(13px, 1.33rem)}
+  #skandi-app-root #tiBrowseModes{gap:3px}
+  #skandi-app-root #tiBrowseModes button{flex:1 1 auto;padding:6px;gap:5px;font-size:max(13px, .8rem);line-height:1.2;overflow-wrap:anywhere}
+  #skandi-app-root #tiBrowseModes button svg{width:16px;height:16px}
+  #skandi-app-root #tiHome #tiFilterTabs{gap:6px}
+  #skandi-app-root #tiHome #tiFilterTabs button{font-size:max(13px, clamp(.75rem,3.2vw,.86rem));padding:8px 2px;min-height:72px;border-radius:12px;line-height:1.2;hyphens:auto}
+  #skandi-app-root #tiHome #tiFilterTabs button svg{width:21px;height:21px}
+  #skandi-app-root #tiHome #tiJourney{gap:10px;align-items:stretch;flex-direction:column;padding-top:18px}
+  #skandi-app-root #tiHome #tiJourneyStages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:visible}
+  #skandi-app-root #tiHome #tiJourneyStages button{padding:6px;min-height:44px;font-size:max(13px, .8rem);line-height:1.25;justify-content:center;overflow-wrap:anywhere}
+  #skandi-app-root #tiHome .ti-guide-directory-head{margin-top:20px;flex-wrap:wrap;gap:6px}
+  #skandi-app-root #tiHome .ti-guide-results,#skandi-app-root #tiHome .ti-guide-results.ti-operator-list,#skandi-app-root #tiHome .ti-view-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+  #skandi-app-root #tiHome .ti-guide-result,#skandi-app-root #tiHome .ti-view-card{padding:10px;gap:10px}
+  #skandi-app-root #tiHome .ti-photo-card{grid-template-columns:76px minmax(0,1fr) 14px}
+  #skandi-app-root #tiHome .ti-photo-card .ti-guide-result-media{height:78px}
+  #skandi-app-root #tiHome .ti-guide-help,#skandi-app-root #tiHome .ti-extra-tools{flex-wrap:wrap;gap:8px}
+  #skandi-app-root #tiHome .ti-extra-tools .ti-btn{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+  #skandi-app-root #tiCollection .ti-collection-top{padding:13px;gap:12px}
+  #skandi-app-root #tiCollection .ti-collection-lookup{max-width:none}
+  #skandi-app-root #tiDetail .ti-backbar{padding:16px 0 12px;gap:6px}
+  #skandi-app-root #tiDetail .ti-detail-tools{gap:5px}
+  #skandi-app-root #tiDetail .ti-detail-tools button,#skandi-app-root #tiDetail .ti-back-btn{font-size:max(13px, .83rem);gap:5px;padding:7px 10px}
+  #skandi-app-root #tiDetail #tiDetailSearch{width:44px;padding:0}
+  #skandi-app-root #tiDetail #tiDetailSearch [data-ti-copy]{display:none}
+  #skandi-app-root #tiDetail .ti-reading .ti-guide-header.has-image{display:flex;flex-direction:column-reverse}
+  #skandi-app-root #tiDetail .ti-reading .ti-guide-header-copy{min-height:120px;padding:16px;gap:6px}
+  #skandi-app-root #tiDetail .ti-reading .ti-guide-header-image{height:clamp(120px,37vw,210px);min-height:0;mask-image:linear-gradient(#000 68%,transparent)}
+  #skandi-app-root #tiDetail .ti-reading .ti-guide-facts>div{padding:10px}
+  #skandi-app-root #tiDetail .ti-reading :is(.ti-guide-list,.ti-guide-copy){font-size:max(13px, .94rem)}
+  #skandi-app-root #tiDetail .ti-topic-nav button{font-size:max(13px, .82rem);padding:6px 10px}
+  #skandi-app-root #tiDetail .ti-guide .ti-place-tour>summary{gap:10px}
+  #skandi-app-root #tiDetail .ti-place-tour>summary strong{font-size:max(13px, 1rem)}
+  #skandi-app-root #tiDetail .ti-place-tour>summary small{font-size:max(13px, .76rem)}
+  #skandi-app-root #tiSearchLayer .ti-search-head{padding:12px 10px;gap:8px;padding-top:max(12px,env(safe-area-inset-top,0px))}
+  #skandi-app-root #tiSearchLayer .ti-search-head input{min-width:0;text-overflow:ellipsis}
+}
+@media(max-width:420px){
+  #skandi-app-root #tiBrowseModes [data-icon],#skandi-app-root #tiDetail #tiKeepLabel{display:none}
+  #skandi-app-root #tiDetail #tiKeep{width:44px}
+  #skandi-app-root #tiHome .ti-find-search .ti-btn{width:44px;padding:0}
+  #skandi-app-root #tiHome #tiSearchArrow,#skandi-app-root #tiHome #tiSearchArrow svg{display:flex;width:21px;height:21px}
+  #skandi-app-root #tiHome .ti-find-search .ti-btn [data-ti-copy]{display:none}
+  #skandi-app-root #tiHome .ti-find-search input{font-size:16px}
+  #skandi-app-root #tiHome .ti-extra-tools{display:flex;flex-direction:column;align-items:stretch}
+  #skandi-app-root #tiHome .ti-extra-tools .ti-btn{justify-content:flex-start;padding-inline:14px;background:#0f2b3d;border-radius:12px}
+}
+@media(max-width:470px){
+  #skandi-app-root #tiHome .ti-find-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skandi-app-root #tiHome .ti-find-tools button,#skandi-app-root #tiHome .ti-find-tools button:first-child{
+    min-height:48px;flex-direction:row;font-size:max(13px, .83rem);padding:7px;gap:8px
+  }
+  #skandi-app-root #tiHome .ti-find-tools button svg{width:18px;height:18px}
+  #skandi-app-root #tiHome:not(:lang(en)) #tiFilterTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #skandi-app-root #tiHome:not(:lang(en)) #tiFilterTabs button{flex-direction:row;justify-content:flex-start;min-height:50px;padding:8px 10px;gap:8px;font-size:max(13px, .83rem)}
+  #skandi-app-root #tiHome:not(:lang(en)) #tiFilterTabs button svg{width:18px;height:18px;flex:none}
+  #skandi-app-root #tiHome .ti-find h1{max-width:100%}
+  #skandi-app-root #tiHome:not(:lang(en)) .ti-course{top:-3%;height:24%}
+  #skandi-app-root #tiHome .ti-find-inner{padding-top:38px}
+}
+@media(max-width:360px){
+  #skandi-app-root #tiHome:lang(fi) #tiFilterTabs button{flex-direction:column;justify-content:center;gap:4px;min-height:60px;padding:6px 3px;letter-spacing:-.025em}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes skandi-app-root-ti-course-in{from{opacity:0;transform:translate(-14px,5px)}}
+  #skandi-app-root #tiHome .ti-course{animation:skandi-app-root-ti-course-in .65s ease-out}
+  #skandi-app-root #tiHome :is(.ti-find-tools,.ti-guide-directory,.ti-my-trip) button{transition:background-color .16s,border-color .16s,color .16s}
+  #skandi-app-root #tiCollection .is-scene img{transition:transform .35s}
+  #skandi-app-root #tiCollection .is-scene:hover img{transform:scale(1.035)}
+}
+
 #skandi-app-root .flight-board-shell.airport-fids-screen {
   --board-frame: #10152d;
   --board-header: #1d2244;
@@ -7063,20 +7384,61 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <section id="tiHome" class="ti-home" aria-label="SKANDI Travel Info">
   <header class="ti-find" data-section-id="travel-info-intro">
     <div class="ti-hero-media" aria-hidden="true" data-media-slot-id="travel-info-hero"></div>
+    <svg class="ti-fjord" viewBox="0 0 1080 410" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="tiDusk" x2="0" y2="1">
+          <stop stop-color="#091a34"></stop><stop offset=".43" stop-color="#0b4260"></stop><stop offset=".7" stop-color="#499aa0"></stop><stop offset=".79" stop-color="#efb88c"></stop><stop offset="1" stop-color="#14344a"></stop>
+        </linearGradient>
+        <linearGradient id="tiAurora" x2=".15" y2="1">
+          <stop stop-color="#70fdf7" stop-opacity="0"></stop><stop offset=".38" stop-color="#2cf4ea" stop-opacity=".12"></stop>
+          <stop offset=".85" stop-color="#77ffb9" stop-opacity=".53"></stop><stop offset="1" stop-color="#16dea9" stop-opacity=".05"></stop>
+        </linearGradient>
+        <linearGradient id="tiWater" x2="0" y2="1">
+          <stop stop-color="#699fa9"></stop><stop offset=".35" stop-color="#245f78"></stop><stop offset="1" stop-color="#0c2238"></stop>
+        </linearGradient>
+        <pattern id="tiStars" width="253" height="139" patternUnits="userSpaceOnUse" fill="#e6fffd">
+          <circle cx="45" cy="94" r="1"></circle><circle cx="68" cy="48" r=".7"></circle><circle cx="202" cy="25" r="1.1"></circle><circle cx="148" cy="124" r=".7"></circle>
+          <circle cx="92" cy="33" r="1"></circle><circle cx="135" cy="69" r=".85"></circle><circle cx="240" cy="120" r=".88"></circle><circle cx="28" cy="9" r=".7"></circle>
+        </pattern>
+        <filter id="tiGlow" x="-25%" y="-50%" width="150%" height="200%"><feGaussianBlur stdDeviation="12"></feGaussianBlur></filter>
+      </defs>
+      <path fill="url(#tiDusk)" d="M0 0H1080V410H0Z"></path>
+      <path fill="url(#tiStars)" opacity=".69" d="M0 0H1080V232H0Z"></path>
+      <g class="ti-northern-lights" fill="url(#tiAurora)" filter="url(#tiGlow)">
+        <path d="M305 -150H1080V64C925 10 840 189 719 133S438 309 305 211Z"></path>
+        <path d="M710 -100H1090V136C967 104 935 206 830 181S676 258 600 212Z" opacity=".73"></path>
+      </g>
+      <path d="M210 301L387 198 445 228 547 160 652 255 691 229 775 286 840 241 874 246 975 165 1080 210V355H210Z" fill="#518395"></path>
+      <path d="M460 217L547 160 620 226 556 189 582 220 542 193 534 219 517 202 487 227 513 193ZM863 251L975 165 1006 190 976 182 945 220 955 192Z" fill="#c4dcdf"></path>
+      <path d="M140 288L440 154 603 279 637 262 771 319 901 242 1011 145 1080 190V347H140Z" fill="#265571"></path>
+      <path d="M840 281L901 242 1011 145 1051 171 1011 157 983 202 989 175 956 210 949 204 918 247Z" fill="#94cbd2"></path>
+      <path d="M90 323H1080V410H90Z" fill="url(#tiWater)"></path>
+      <path d="M741 329h80m-119 6h56m0 8h106m-202 11h102m22 0h102m-224 8h38m8 12h110m-90 9h38" stroke="#a5e3df" opacity=".38" stroke-linecap="round"></path>
+      <path d="M1080 142L1002 215 915 260 865 312 788 329 1080 341ZM200 162L469 182 588 256 631 269 723 324 400 345H200Z" fill="#10354d"></path>
+      <path d="M1080 251L981 285 942 333 820 355 1080 391ZM0 211L505 224 569 305 698 341 502 372H0Z" fill="#092435"></path>
+      <path d="M1080 317L998 340 983 367 862 397 779 410H1080ZM0 260L513 304 567 352 760 410H0Z" fill="#061522"></path>
+      <path d="M873 341L972 321M555 317L607 329M623 331L645 336" stroke="#ffe3ab" stroke-width="2" stroke-dasharray="2 5 1 6 4 12"></path>
+    </svg>
+    <svg class="ti-course" viewBox="0 0 500 190" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="#d2fffa"><path d="M25 164Q117 28 356 52" stroke-dasharray="3 6"></path><path d="M356 52Q411 55 493 82" opacity=".4"></path>
+        <circle cx="25" cy="164" r="7"></circle><circle cx="356" cy="52" r="34" opacity=".35"></circle><circle cx="356" cy="52" r="45" opacity=".16"></circle></g>
+      <circle cx="25" cy="164" r="3" fill="#9cfbe5"></circle>
+      <path transform="translate(356 52) rotate(7)" fill="#edfffa" d="M-20 0L-24 -9H-20L-13 -2.6H-2L-11 -22H-6L7 -2.6H17Q29 0 17 2.6H7L-6 22H-11L-2 2.6H-13L-20 9H-24Z"></path>
+    </svg>
     <div class="ti-wrap ti-find-inner">
       <h1 data-ti-copy="Travel Info">Travel Info</h1>
       <p data-ti-copy="Prepare for your journey.">Prepare for your journey.</p>
       <form id="tiHeroSearchForm" class="ti-find-search" role="search" autocomplete="off">
         <span id="tiHeroSearchIcon" data-icon="search" aria-hidden="true"></span>
         <label class="ti-visually-hidden" for="tiHeroSearch">Search Travel Info</label>
-        <input id="tiHeroSearch" type="search" aria-haspopup="dialog" readonly="" placeholder="What would you like to know?" data-ti-placeholder="What would you like to know?" enterkeyhint="search" autocomplete="off">
+        <input id="tiHeroSearch" data-ti-aria="Search Travel Info" type="search" aria-haspopup="dialog" readonly="" placeholder="Search Travel Info" data-ti-placeholder="Search Travel Info" enterkeyhint="search" autocomplete="off">
         <button class="ti-btn ti-btn-aqua" type="submit" aria-label="Search Travel Info" data-ti-aria="Search Travel Info"><span data-ti-copy="Search">Search</span><span id="tiSearchArrow" data-icon="arrow" aria-hidden="true"></span></button>
       </form>
       <div class="ti-find-tools" aria-label="Travel tools">
         <button type="button" data-action="flight-status"><span data-icon="aircraft" aria-hidden="true"></span><span data-ti-copy="Flight status">Flight status</span></button>
         <button type="button" data-action="baggage"><span data-icon="bag" aria-hidden="true"></span><span data-ti-copy="Baggage">Baggage</span></button>
         <button type="button" data-action="requirements"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Entry rules">Entry rules</span></button>
-        <button type="button" data-action="check-in"><span data-icon="passport" aria-hidden="true"></span><span data-ti-copy="Check-in">Check-in</span></button>
+        <button type="button" data-action="check-in"><span data-icon="checkIn" aria-hidden="true"></span><span data-ti-copy="Check-in">Check-in</span></button>
       </div>
       <div id="tiStatus" class="ti-atlas-status" role="status" hidden=""></div>
     </div>
@@ -7098,8 +7460,22 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
       <div id="tiTripContent" aria-live="polite"></div>
       <button class="ti-trip-manage" type="button" data-action="my-trips"><span data-ti-copy="My Trips">My Trips</span><span data-icon="arrow" aria-hidden="true"></span></button>
     </section>
-    <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiDirectoryHeading">
-      <h2 class="ti-directory-title" data-ti-copy="Explore travel information">Explore travel information</h2>
+    <section id="tiDirectory" class="ti-guide-directory ti-wrap" aria-labelledby="tiBrowseTitle">
+      <div class="ti-library-top">
+        <h2 id="tiBrowseTitle" class="ti-directory-title" data-ti-copy="Explore travel information">Explore travel information</h2>
+        <div id="tiBrowseModes" role="group" data-ti-aria="Explore travel information">
+          <button type="button" data-browse="guides" aria-pressed="true"><span data-icon="tour" aria-hidden="true"></span><span data-ti-copy="Guides">Guides</span></button>
+          <button type="button" data-browse="walk" aria-pressed="false"><span data-icon="panorama" aria-hidden="true"></span>Walkaround</button>
+          <button type="button" data-browse="saved" aria-pressed="false"><span data-icon="bookmark" aria-hidden="true"></span><span data-ti-copy="Saved">Saved</span><span id="tiSavedCount" hidden=""></span></button>
+        </div>
+      </div>
+      <section id="tiCollection" hidden="" aria-labelledby="tiCollectionHeading">
+        <div class="ti-collection-top"><div><h3 id="tiCollectionHeading" tabindex="-1"></h3><p id="tiCollectionNote"></p></div>
+          <label class="ti-collection-lookup"><span data-icon="search" aria-hidden="true"></span><input id="tiDirectorySearch" type="hidden" autocomplete="off" maxlength="96"></label>
+        </div>
+        <div id="tiCollectionResults"></div>
+      </section>
+      <div id="tiBrowseGuides">
       <div id="tiFilterTabs" class="ti-guide-filter" role="group" aria-label="Information categories"></div>
       <section id="tiJourney" class="ti-journey" aria-labelledby="tiJourneyHeading" hidden="">
         <h3 id="tiJourneyHeading" data-ti-copy="Your journey">Your journey</h3>
@@ -7109,13 +7485,13 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
         <h2 id="tiDirectoryHeading" tabindex="-1">Travel help</h2>
         <div class="ti-guide-directory-options">
           <label id="tiJourneyFilterWrap" hidden=""><span data-ti-copy="Trip stage">Trip stage</span> <select id="tiJourneyFilter"></select></label>
-          <input id="tiDirectorySearch" type="hidden">
           <button type="button" hidden="" id="tiClearFilter"></button>
           <span id="tiResultCount" aria-live="polite"></span>
         </div>
       </div>
       <div id="tiDirectoryList" class="ti-guide-results"></div>
       <div id="tiLoadMoreWrap" class="ti-load-more" hidden=""><button id="tiLoadMore" class="ti-btn ti-btn-light" type="button" data-ti-copy="Show more">Show more</button></div>
+      </div>
     </section>
 
     <section class="ti-wrap ti-guide-help" aria-labelledby="tiSupportHeading">
@@ -7131,7 +7507,12 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 
 <section id="tiDetail" class="ti-detail-view" data-active="false" aria-label="Travel Info detail">
   <div class="ti-wrap">
-    <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span><span data-ti-copy="Back to Travel Info">Back to Travel Info</span></button></div>
+    <div class="ti-backbar"><button id="tiBack" class="ti-back-btn" type="button"><span data-icon="back"></span><span data-ti-copy="Back to Travel Info">Back to Travel Info</span></button>
+      <div class="ti-detail-tools">
+        <button id="tiDetailSearch" type="button" data-ti-aria="Search Travel Info" aria-haspopup="dialog"><span data-icon="search" aria-hidden="true"></span><span data-ti-copy="Search">Search</span></button>
+        <button id="tiKeep" type="button" aria-pressed="false"><span data-icon="bookmark" aria-hidden="true"></span><span id="tiKeepLabel"></span></button>
+      </div>
+    </div>
     <div id="tiDetailMount" data-website-design-protected=""></div>
   </div>
 </section>
@@ -7139,9 +7520,9 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <div id="tiSearchLayer" data-website-design-protected="" class="ti-search-layer" data-open="false" aria-hidden="true">
   <button class="ti-scrim" type="button" data-close-search="" aria-label="Close search"></button>
   <section class="ti-search-shell" role="dialog" aria-modal="true" aria-labelledby="tiSearchDialogTitle">
-    <h2 id="tiSearchDialogTitle" class="ti-visually-hidden">Search Travel Info</h2>
+    <h2 id="tiSearchDialogTitle" class="ti-visually-hidden" data-ti-copy="Search Travel Info">Search Travel Info</h2>
     <div class="ti-search-head">
-      <span id="tiSearchDialogIcon" aria-hidden="true"></span>
+      <span id="tiSearchDialogIcon" data-icon="search" aria-hidden="true"></span>
       <label class="ti-visually-hidden" for="tiSearchInput">Search the SKANDI Travel Info library</label>
       <input id="tiSearchInput" data-ti-aria="Search Travel Info" aria-controls="tiSearchResults" type="search" placeholder="Search by airline, airport or travel question" data-ti-placeholder="Search by airline, airport or travel question" autocomplete="off">
       <button class="ti-search-esc" type="button" data-close-search="" data-ti-copy="Close" data-ti-aria="Close" aria-label="Close search">Close</button>
@@ -9611,6 +9992,7 @@ const STATE={
   tripOpen:false,tripState:"idle",tripList:[],tripDetail:null,tripSelection:"",tripRequest:null,tripSerial:0,
   initialSectionApplied:false,
   activeLibrary:"faq",
+  browse:"guides",savedGuides:new Set(),collectionLimit:PAGE_SIZE,
   activeJourneyGroup:"",
   activeDetail:null,
   airlineLeg:null,airlineFare:null,
@@ -9883,6 +10265,47 @@ for(const [EN,SV,NO,DA,FI] of [
   ["Official website","Officiell webbplats","Offisielt nettsted","Officiel hjemmeside","Virallinen sivusto"],
   ["Contact information","Kontaktuppgifter","Kontaktinformasjon","Kontaktoplysninger","Yhteystiedot"]
 ])TI_COPY[EN]??={EN,SV,NO,DA,FI};
+for(const [EN,SV,NO,DA,FI] of [
+  ["Guides","Guider","Guider","Guider","Oppaat"],
+  ["Saved","Sparat","Lagret","Gemt","Tallennetut"],
+  ["Save","Spara","Lagre","Gem","Tallenna"],
+  ["Save guide","Spara guide","Lagre guide","Gem guide","Tallenna opas"],
+  ["Remove from saved","Ta bort från sparat","Fjern fra lagrede","Fjern fra gemte","Poista tallennetuista"],
+  ["Saved guides","Sparade guider","Lagrede guider","Gemte guider","Tallennetut oppaat"],
+  ["Available until you leave Travel Info.","Tillgängliga tills du lämnar Reseinformation.","Tilgjengelige til du forlater Reiseinformasjon.","Tilgængelige, indtil du forlader Rejseinformation.","Käytettävissä, kunnes poistut Matkustustiedoista."],
+  ["Open a guide and select Save to keep it here.","Öppna en guide och välj Spara för att spara den här.","Åpne en guide og velg Lagre for å ha den her.","Åbn en guide, og vælg Gem for at gemme den her.","Avaa opas ja valitse Tallenna, niin löydät sen täältä."],
+  ["Find a guide","Hitta en guide","Finn en guide","Find en guide","Etsi opas"],
+  ["Explore places","Utforska platser","Utforsk steder","Udforsk steder","Tutustu kohteisiin"],
+  ["Select a place to look around or an airline to explore its fleet.","Välj en plats att utforska eller ett flygbolag för att se flygplanen.","Velg et sted å utforske eller et flyselskap for å se flyflåten.","Vælg et sted at udforske eller et flyselskab for at se flyflåden.","Valitse kohde tai tutustu lentoyhtiön laivastoon."],
+  ["Views vary by airline and aircraft.","Vyerna varierar beroende på flygbolag och flygplan.","Visningene varierer etter flyselskap og flytype.","Visningerne varierer efter flyselskab og flytype.","Näkymät vaihtelevat lentoyhtiön ja konetyypin mukaan."],
+  ["Explore aircraft","Utforska flygplan","Utforsk fly","Udforsk fly","Tutustu lentokoneisiin"],
+  ["No views available yet.","Inga vyer är tillgängliga än.","Ingen visninger er tilgjengelige ennå.","Der er endnu ingen visninger.","Näkymiä ei ole vielä saatavilla."],
+  ["Guide sections","Guidens avsnitt","Deler av guiden","Afsnit i guiden","Oppaan osiot"],
+  ["Expand all","Visa alla","Vis alle","Vis alle","Avaa kaikki"],
+  ["Collapse all","Dölj alla","Skjul alle","Skjul alle","Sulje kaikki"],
+  ["Stay details","Boendeinformation","Om oppholdet","Om opholdet","Majoitustiedot"],
+  ["Room types","Rumstyper","Romtyper","Værelsestyper","Huonetyypit"],
+  ["Facilities","Faciliteter","Fasiliteter","Faciliteter","Palvelut"],
+  ["Meals & board","Måltider och pension","Måltider og pensjon","Måltider og pension","Ateriat ja ruokailut"],
+  ["Hotel policies","Hotellregler","Hotellregler","Hotelregler","Hotellin käytännöt"],
+  ["Property facts","Hotellfakta","Hotellfakta","Hotelfakta","Hotellitiedot"],
+  ["Before you arrive","Före ankomst","Før ankomst","Før ankomst","Ennen saapumista"],
+  ["Pickup & drop-off","Hämtning och avlämning","Henting og avlevering","Afhentning og afsætning","Nouto ja määränpää"],
+  ["Vehicle & journey details","Fordon och resa","Kjøretøy og reise","Køretøj og rejse","Ajoneuvo ja matka"],
+  ["Before pickup","Före hämtning","Før henting","Før afhentning","Ennen noutoa"],
+  ["When & where","Tid och plats","Tid og sted","Tid og sted","Aika ja paikka"],
+  ["Before you go","Före avresa","Før avreise","Før afrejse","Ennen lähtöä"],
+  ["Venue & entry","Plats och entré","Sted og inngang","Sted og adgang","Paikka ja sisäänpääsy"],
+  ["Restrictions & access","Begränsningar och tillträde","Begrensninger og adgang","Begrænsninger og adgang","Rajoitukset ja pääsy"],
+  ["Ticket & voucher information","Biljetter och värdebevis","Billetter og verdikuponger","Billetter og værdikuponer","Liput ja tositteet"],
+  ["Included","Ingår","Inkludert","Inkluderet","Sisältyy"],
+  ["Not included","Ingår inte","Ikke inkludert","Ikke inkluderet","Ei sisälly"],
+  ["Itinerary","Resplan","Reiseplan","Rejseplan","Matkaohjelma"],
+  ["Highlights","Höjdpunkter","Høydepunkter","Højdepunkter","Kohokohdat"],
+  ["Overview","Översikt","Oversikt","Oversigt","Yleiskatsaus"],
+  ["About","Om","Om","Om","Tietoa"],
+  ["Answer","Svar","Svar","Svar","Vastaus"]
+])TI_COPY[EN]??={EN,SV,NO,DA,FI};
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
 function normalizeTravelLanguage(value){
   const code=text(value).toUpperCase().split(/[-_]/)[0];
@@ -9909,6 +10332,9 @@ function setTravelLanguage(value){
 }
 
 const ICONS={
+  checkIn:'<svg class="ti-icon" viewBox="0 0 24 24"><path d="M4 4h16v5a3 3 0 0 0 0 6v5H4v-5a3 3 0 0 0 0-6Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  bookmark:'<svg class="ti-icon" viewBox="0 0 24 24"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg>',
+  panorama:'<svg class="ti-icon" viewBox="0 0 24 24"><path d="M3 5q9 4 18 0v14q-9-4-18 0Z"/><path d="m4 16 5-5 4 4 3-3 4 4"/><circle cx="15" cy="10" r="1"/></svg>',
   search:'<svg class="ti-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.7-3.7"></path></svg>',
   arrow:'<svg class="ti-icon ti-icon-sm" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>',
   back:'<svg class="ti-icon ti-icon-sm" viewBox="0 0 24 24"><path d="M19 12H5"></path><path d="m11 18-6-6 6-6"></path></svg>',
@@ -10088,8 +10514,118 @@ function renderJourneyStages(){
 function filterDefinitions(){
   return [{key:"faq",title:t("Travel help")},...LIBRARIES.map(d=>({key:d.key,title:t(d.short)}))];
 }
-function setLibrary(key,scroll=false){
+// Keep only public guide identifiers for the lifetime of this page. Resolve
+// against the current localized directory each time, never against trip data.
+function keepKey(item){
+  const id=text(item?.id||item?.topicId||item?.slug||itemCode(item));
+  return id&&item?._library?item._library+":"+id:"";
+}
+function collectionItems(){
+  return STATE.searchIndex.filter(row=>row.kind==="content").map(row=>row.item);
+}
+function refreshKeep(){
+  const button=$("tiKeep"),key=keepKey(STATE.activeDetail);
+  const saved=STATE.savedGuides.has(key);
+  button.hidden=STAFF_PREVIEW||!key||!collectionItems().some(item=>keepKey(item)===key);
+  button.setAttribute("aria-pressed",String(saved));
+  button.setAttribute("aria-label",t(saved?"Remove from saved":"Save guide"));
+  $("tiKeepLabel").textContent=t(saved?"Saved":"Save");
+  const count=$("tiSavedCount");
+  count.hidden=!STATE.savedGuides.size;
+  count.textContent=String(STATE.savedGuides.size);
+}
+function setBrowse(mode){
+  const changed=STATE.browse!==mode;
+  STATE.browse=mode;
+  const picker=$("tiDirectorySearch");
+  picker.type=mode==="guides"?"hidden":"search";
+  if(mode!=="guides"){
+    picker.placeholder=t("Find a guide");
+    picker.setAttribute("aria-label",t("Find a guide"));
+  }
+  if(changed){
+    picker.value=mode==="guides"?STATE.directoryQuery:"";
+    STATE.collectionLimit=PAGE_SIZE;
+  }
+  $("tiBrowseGuides").hidden=mode!=="guides";
+  $("tiCollection").hidden=mode==="guides";
+  $("tiBrowseModes").querySelectorAll("button").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.browse===mode)));
+  if(mode!=="guides")renderCollection();
+}
+function placeViews(item){
+  return arr(item.guideWalk).filter(view=>safeExternal(view?.image));
+}
+function openPlaceViews(item,trigger){
+  openDetail(item,trigger,"overview");
+  const tour=$("tiDetailMount").querySelector(".ti-place-tour");
+  if(!tour)return;
+  tour.open=true;
+  tour.querySelector("summary")?.focus({preventScroll:true});
+  requestAnimationFrame(()=>{if(tour.isConnected)tour.scrollIntoView({block:"start",behavior:movement()})});
+}
+function renderCollection(){
+  const walk=STATE.browse==="walk",host=$("tiCollectionResults");
+  $("tiCollectionHeading").textContent=walk?"Walkaround":t("Saved guides");
+  $("tiCollectionNote").textContent=walk?t("Select a place to look around or an airline to explore its fleet."):t("Available until you leave Travel Info.");
+  const field=$("tiDirectorySearch"),term=searchKey(field.value);
+  const all=collectionItems().filter(item=>walk
+    ?item._library==="airlines"||placeViews(item).length
+    :STATE.savedGuides.has(keepKey(item)));
+  field.parentElement.hidden=!all.length&&!term;
+  const words=term.split(" ");
+  const rows=all.filter(item=>{
+    const value=item._search+" "+searchKey(libraryLabel(item._library));
+    return words.every(word=>value.includes(word));
+  }).sort((a,b)=>itemTitle(a).localeCompare(itemTitle(b)));
+  // Page both groups together, even when there are hundreds of places.
+  const visible=[];
+  if(walk){
+    const places=rows.filter(item=>item._library!=="airlines");
+    const airlines=rows.filter(item=>item._library==="airlines");
+    for(let i=0;i<Math.max(places.length,airlines.length)&&visible.length<STATE.collectionLimit;i++){
+      if(places[i])visible.push(places[i]);
+      if(airlines[i]&&visible.length<STATE.collectionLimit)visible.push(airlines[i]);
+    }
+  }else visible.push(...rows.slice(0,STATE.collectionLimit));
+  host.onclick=null;
+  if(!visible.length){
+    const message=STATE.dataState==="loading"?"Loading guides…":STATE.dataState==="error"?"Guides could not be loaded. Use Try again above.":term?"No Travel Info matches this search.":walk?"No views available yet.":"Open a guide and select Save to keep it here.";
+    host.innerHTML=`<p role="status" class="ti-collection-empty">${esc(t(message))}</p>`;
+    return;
+  }
+  const renderCard=(item,index)=>{
+    const airline=item._library==="airlines",title=itemTitle(item);
+    const art=walk&&!airline?safeExternal(placeViews(item)[0].image):directoryImageUrl(item);
+    const description=uniq([libraryLabel(item._library),itemCode(item),item.city]).join(" · ");
+    return `<button class="ti-view-card${walk&&!airline?" is-scene":""}" type="button" data-open-view="${index}"${walk&&airline?' data-topic="aircraft"':""}>
+      <span class="ti-view-art${isLogoMedia(item,art)?" is-logo":""}">${art?`<img src="${esc(art)}" loading="lazy" referrerpolicy="no-referrer" alt="">`:icon(libraryDef(item._library)?.icon||"help")}</span>
+      <span><small>${esc(description)}</small><strong>${esc(title)}</strong></span>${icon(walk?"panorama":"arrow")}</button>`;
+  };
+  const groups=walk?[["Explore places",false],["Explore aircraft",true]]:[["",null]];
+  host.innerHTML=groups.map(([title,air])=>{
+    const cards=visible.map((item,i)=>air===null||air===(item._library==="airlines")?renderCard(item,i):"").join("");
+    if(!cards)return "";
+    return `${title?`<h4>${esc(t(title))}</h4>`:""}${air?`<p>${esc(t("Views vary by airline and aircraft."))}</p>`:""}<div class="ti-view-grid">${cards}</div>`;
+  }).join("")+(rows.length>visible.length?`<button type="button" class="ti-btn" data-view-more>${esc(t("Show more"))} (${rows.length-visible.length})</button>`:"");
+  host.onclick=event=>{
+    if(event.target.closest("[data-view-more]")){
+      const first=STATE.collectionLimit;
+      STATE.collectionLimit+=PAGE_SIZE;
+      renderCollection();
+      host.querySelector(`[data-open-view="${first}"]`)?.focus();
+      return;
+    }
+    const btn=event.target.closest("[data-open-view]");
+    if(!btn)return;
+    const item=visible[Number(btn.dataset.openView)];
+    if(!walk)openDetail(item,btn);
+    else if(item._library==="airlines")openDetail(item,btn,"aircraft");
+    else openPlaceViews(item,btn);
+  };
+}
+function setLibrary(key,scroll=false,preserveMode=false){
   if(!filterDefinitions().some(item=>item.key===key))return;
+  if(!preserveMode&&STATE.browse!=="guides")setBrowse("guides");
   const changed=STATE.activeLibrary!==key;
   STATE.activeLibrary=key;
   if(changed){STATE.activeJourneyGroup="";STATE.visibleCount=PAGE_SIZE;STATE.directoryQuery="";if($("tiDirectorySearch"))$("tiDirectorySearch").value="";}
@@ -10206,12 +10742,14 @@ function renderAirlineDirectory(host,visible,term){
 }
 
 function renderDirectory(){
+  if(STATE.browse!=="guides"&&STATE.dataState!=="ready")renderCollection();
   const reset=$("tiClearFilter");
   reset.hidden=!STATE.directoryQuery;
   reset.textContent=STATE.directoryQuery+" ×";
   reset.setAttribute("aria-label",t("Clear filter")+" "+STATE.directoryQuery);
   const term=searchKey(STATE.directoryQuery);const rows=term&&STATE.activeLibrary==="airlines"?airlineMatches(term):directoryRows().filter(item=>!term||term.split(" ").every(word=>item._search.includes(word))),visible=rows.slice(0,STATE.visibleCount),remaining=rows.length-visible.length;
   const host=$("tiDirectoryList");
+  host.dataset.category=STATE.activeLibrary;
   host.classList.toggle("ti-operator-list",STATE.activeLibrary==="airlines");
   $("tiResultCount").textContent=rows.length?`${rows.length} ${t(rows.length===1?"guide":"guides")}`:"";
   $("tiLoadMoreWrap").hidden=!remaining;
@@ -10233,13 +10771,15 @@ function renderDirectory(){
     const url=directoryImageUrl(item);
     const definition=libraryDef(item._library);
     const meta=directoryMeta(item);
-    const subtitle=item._library==="faq"||item._library==="articles"?text(item.subtitle||item.excerpt):"";
+    const subtitle=item._library==="faq"||item._library==="articles"?text(item.subtitle||item.excerpt||item.summary||item.body).replace(/\s+/g," "):"";
+    const hint=meta||(!/^[\[{<]/.test(subtitle)?subtitle.slice(0,200):"");
+    const imageCard=!isLogo&&url&&Boolean(libraryDef(item._library));
     const group=airportDirectory?airportDirectoryGroup(item):"";
     const heading=groupCounts.get(group)>1&&(!i||airportDirectoryGroup(visible[i-1])!==group)
       ?`<h3 class="ti-airport-directory-city">${esc(airportDirectoryCity(item))}</h3>`:"";
     const airportCode=airportDirectory&&itemCode(item)
       ?`<span class="ti-airport-directory-code">${esc(itemCode(item))}</span>`:"";
-    const card=`<button class="ti-guide-result" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?(isLogo?themedInventoryLogo(item,url):`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`):icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}${airportCode}</strong>${meta||subtitle?`<small>${esc((meta||subtitle).slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
+    const card=`<button class="ti-guide-result${imageCard?" ti-photo-card":""}" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?(isLogo?themedInventoryLogo(item,url):`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`):icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}${airportCode}</strong>${hint?`<small>${esc(hint.slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
     if(!airportDirectory)return heading+card;
     const map=safeExternal(item.airportMapUrl);
     const flights=/^[A-Z]{3}$/.test(tiAirportIata(item));
@@ -10373,7 +10913,7 @@ function searchIconMarkup(entry){
 function renderSearchResults(){
   const within=$("tiWithin");
   within.hidden=!STATE.searchQuery.trim()||!!STATE.activeDetail;
-  within.textContent=t("Filter")+" · "+libraryLabel(STATE.activeLibrary);
+  within.textContent=t("Filter")+" · "+(STATE.browse==="guides"?libraryLabel(STATE.activeLibrary):$("tiCollectionHeading").textContent);
   const list=buildSearchResults(STATE.searchQuery);STATE.searchCursor=Math.max(0,Math.min(STATE.searchCursor,list.length-1));
   $("tiSearchInput").removeAttribute("aria-activedescendant");
   if(!list.length){
@@ -12696,9 +13236,11 @@ const PRODUCT_TOPICS={
   ]}
 };
 function walkFold(item){
-  const views=arr(item.guideWalk).filter(v=>safeExternal(v?.image));
+  const views=placeViews(item);
   if(!views.length)return "";
-  return `<details class="ti-guide-fold ti-place-tour"><summary>${esc(t("Explore views"))} · ${views.length}</summary>
+  return `<details class="ti-guide-fold ti-place-tour"><summary>
+    <img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(safeExternal(views[0].image))}">
+    <span><strong>Walkaround</strong><small>${esc(t("Explore views"))} · ${views.length}</small></span>${icon("panorama")}</summary>
     <div data-guide-camera>${views.map(v=>`<figure><img loading="lazy" alt="${esc(v.title)}" src="${esc(safeExternal(v.image))}"><figcaption>${esc(v.caption||v.title)}</figcaption></figure>`).join("")}</div></details>`;
 }
 function loadPlaceCamera(){
@@ -12768,16 +13310,38 @@ function renderOtherGuide(x){
     if(!isSpecialAssistanceContent({title,category:id}))sections.push(toGuideSection(id,title,value));
   }
   const quick=factsHtml(facts);
-  const intro=introduction||x.bullets?.length?guideCard(layout?(quick?"About":"Guide"):"Answer",introduction+guideBodyHtml(normalizeBullets(x.bullets))):"";
-  const remaining=sections.map(section=>guideSectionHtml(section)).join("");
+  const intro=introduction||x.bullets?.length?guideCard(t(layout?(quick?"About":"Guide"):"Answer"),introduction+guideBodyHtml(normalizeBullets(x.bullets))):"";
+  const topics=sections.filter(Boolean);
+  const remaining=topics.map(section=>guideSectionHtml({...section,title:t(section.title)})).join("");
+  const jump=topics.length>1?`<nav class="ti-topic-nav" aria-label="${esc(t("Guide sections"))}">
+    ${topics.map((topic,index)=>`<button type="button" data-guide-jump="${index}">${esc(t(topic.title))} ${icon("arrow")}</button>`).join("")}
+    <button type="button" data-guide-all>${esc(t("Expand all"))}</button></nav>`:"";
   const baggageLink=travelTopicId(x)==="baggage"
     ?'<button class="ti-btn ti-btn-quiet" type="button" data-detail-action="compare-baggage">Compare baggage allowances</button>':"";
-  const content=(layout?guideCard(layout.primary,quick):"")+walkFold(x)+intro+(kind==="hotels"?tripTransferGuideHtml(x):"")+remaining+baggageLink;
-  $("tiDetailMount").innerHTML=`<div class="ti-guide">
-    ${guideHeaderHtml(x,{subtitle:uniq([x.city,x.country].map(text).filter(Boolean)).join(" · "),showGuide:kind==="hotels"})}
+  const content=jump+(layout?guideCard(t(layout.primary),quick):"")+walkFold(x)+intro+(kind==="hotels"?tripTransferGuideHtml(x):"")+remaining+baggageLink;
+  $("tiDetailMount").innerHTML=`<div class="ti-guide ti-reading" data-guide-kind="${esc(kind)}">
+    ${guideHeaderHtml(x,{instrument:`<span class="ti-reading-type">${icon(libraryDef(kind)?.icon||"help")} ${esc(libraryLabel(kind))}</span>`,subtitle:uniq([x.city,x.country].map(text).filter(Boolean)).join(" · "),showGuide:kind==="hotels"})}
     <div class="ti-guide-stack">${content||'<p class="ti-guide-empty">There are no published details for this guide. Contact SKANDI for help with your booking.</p>'}${topicReferencePicker(x)}</div>
     ${guideSupportHtml()}
   </div>`;
+  const root=$("tiDetailMount"),folds=[...root.querySelectorAll(".ti-reading .ti-guide-stack > details[data-guide-section]")];
+  const expand=root.querySelector("[data-guide-all]");
+  if(expand){
+    const sync=()=>{expand.textContent=t(folds.every(f=>f.open)?"Collapse all":"Expand all")};
+    folds.forEach(fold=>fold.addEventListener("toggle",sync));
+    root.querySelectorAll("[data-guide-jump]").forEach(button=>button.onclick=()=>{
+      const fold=folds[Number(button.dataset.guideJump)];
+      if(!fold)return;
+      fold.open=true;
+      fold.querySelector("summary").focus({preventScroll:true});
+      fold.scrollIntoView({block:"start",behavior:movement()});
+    });
+    expand.onclick=()=>{
+      const open=folds.some(fold=>!fold.open);
+      folds.forEach(fold=>{fold.open=open});
+      sync();
+    };
+  }
   bindDetailInteractions(x);
 }
 
@@ -12790,8 +13354,10 @@ function renderDetail(x){
 
 function bindDetailInteractions(x){
   const root=$("tiDetailMount");if(!root)return;
+  refreshKeep();
   bindTopicReference(x,root);
   root.querySelector(".ti-place-tour")?.addEventListener("toggle",loadPlaceCamera);
+  root.querySelector(".ti-place-tour summary img")?.addEventListener("error",event=>{event.target.hidden=true});
   root.querySelectorAll("[data-airline-tab]").forEach(btn=>{
     btn.addEventListener("click",()=>activateAirlineTab(btn.dataset.airlineTab,x,true));
     btn.addEventListener("keydown",event=>{if(event.key!=="ArrowRight"&&event.key!=="ArrowLeft"&&event.key!=="Home"&&event.key!=="End")return;const tabs=[...root.querySelectorAll("[data-main-tab]")];if(!tabs.length)return;event.preventDefault();const index=tabs.indexOf(btn);const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:(index+(event.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;tabs[next].focus();activateAirlineTab(tabs[next].dataset.airlineTab,x,false)})
@@ -13351,7 +13917,19 @@ function renderTripPanel(){
   }));
 }
 
-function renderAll(){translateTravelShell();buildSearchIndex();renderFilters();setLibrary(STATE.activeLibrary);hydrateStaticIcons();if(STATE.tripOpen)renderTripPanel()}
+function renderAll(){
+  const mode=STATE.browse;
+  translateTravelShell();buildSearchIndex();renderFilters();
+  if(STATE.dataState==="ready"){
+    const available=new Set(collectionItems().map(keepKey));
+    for(const key of STATE.savedGuides)if(!available.has(key))STATE.savedGuides.delete(key);
+  }
+  // Refresh both views without dropping the user's mode or filter.
+  setLibrary(STATE.activeLibrary,false,true);
+  setBrowse(mode);
+  refreshKeep();hydrateStaticIcons();
+  if(STATE.tripOpen)renderTripPanel();
+}
 function findUpdatedDetail(current){
   if(!current)return null;const lib=current._library;if(lib==="faq")return arr(DATA.helpCenter?.topics).map(x=>normalizeContentItem(x,"faq")).find(x=>text(x.id||x.topicId)===text(current.id||current.topicId))||null;if(lib==="articles")return arr(DATA.articles).map(x=>normalizeContentItem(x,"articles")).find(x=>text(x.id||x.slug)===text(current.id||current.slug))||null;return arr(DATA[lib]).map(x=>normalizeContentItem(x,lib)).find(x=>text(x.id||x.code||x.iataCode)===text(current.id||current.code||current.iataCode))||null
 }
@@ -13408,6 +13986,7 @@ window.addEventListener("message",event=>{
       const slot=arr(p.mediaSlots).find(s=>s.slotId==="travel-info-hero"&&text(s.ownership).toUpperCase()!=="INVENTORY");
       const photo=p.ok===false?"":safeExternal(slot?.assetUrl);
       const hero=document.querySelector(".ti-hero-media");
+      hero.parentElement.classList.toggle("has-cover",Boolean(photo));
       hero.style.backgroundImage=photo?`url("${photo.replace(/"/g,"%22")}")`:"";
       break;
     }
@@ -13458,7 +14037,7 @@ function searchWithin(value){
   closeSearch();
   $("tiDirectorySearch").value=value;
   $("tiDirectorySearch").dispatchEvent(new Event("input"));
-  $("tiDirectoryHeading").focus();
+  $(STATE.browse==="guides"?"tiDirectoryHeading":"tiCollectionHeading").focus();
 }
 $("tiWithin").onclick=()=>searchWithin(STATE.searchQuery);
 $("tiClearFilter").onclick=()=>searchWithin("");
@@ -13467,7 +14046,16 @@ $("tiHeroSearch").addEventListener("keydown",event=>{
     event.preventDefault();openSearch(event.key.trim().length===1?event.key:"");
   }
 });
-$("tiDirectorySearch")?.addEventListener("input",event=>{STATE.directoryQuery=event.target.value;STATE.visibleCount=PAGE_SIZE;renderDirectory()});
+$("tiDirectorySearch").addEventListener("input",event=>{
+  if(STATE.browse!=="guides"){
+    STATE.collectionLimit=PAGE_SIZE;
+    renderCollection();
+    return;
+  }
+  STATE.directoryQuery=event.target.value;
+  STATE.visibleCount=PAGE_SIZE;
+  renderDirectory();
+});
 $("tiJourneyStages").addEventListener("click",event=>{
   const button=event.target.closest("[data-journey-stage]");
   if(!button)return;
@@ -13483,6 +14071,23 @@ $("tiHeroSearch").addEventListener("click",()=>openSearch($("tiHeroSearch").valu
 $("tiSearchInput").addEventListener("input",e=>{STATE.searchQuery=e.target.value;STATE.searchCursor=0;renderSearchResults()});
 document.querySelectorAll("[data-close-search]").forEach(b=>b.addEventListener("click",closeSearch));
 document.querySelectorAll("[data-close-overlay]").forEach(b=>b.addEventListener("click",closeOverlay));
+$("tiDetailSearch").addEventListener("click",()=>openSearch());
+$("tiBrowseModes").addEventListener("click",event=>{
+  const mode=event.target.closest("[data-browse]")?.dataset.browse;
+  if(mode)setBrowse(mode);
+});
+$("tiKeep").addEventListener("click",()=>{
+  const key=keepKey(STATE.activeDetail);
+  if(!key||$("tiKeep").hidden)return;
+  if(STATE.savedGuides.has(key))STATE.savedGuides.delete(key);
+  else STATE.savedGuides.add(key);
+  refreshKeep();
+  if(STATE.browse==="saved"){
+    renderCollection();
+    STATE.detailReturnFocus=$("tiBrowseModes").querySelector('[data-browse="saved"]');
+  }
+  announce($("tiKeepLabel").textContent+" · "+itemTitle(STATE.activeDetail));
+});
 $("tiBack").addEventListener("click",event=>{event.preventDefault();event.stopPropagation();previousGuide()});
 const airportDetailMount=$("tiDetailMount");
 airportDetailMount.addEventListener("click",tiAirportDetailClick);
@@ -13543,6 +14148,7 @@ airportDetailMount.addEventListener("touchend",e=>{
 
 hydrateStaticIcons();STATE.dataState="loading";renderAll();
 if(STAFF_PREVIEW){
+  document.querySelector(".ti-detail-tools").hidden=true;
   // No live provider, booking, support or navigation actions in a draft preview.
   document.addEventListener("click",event=>{
     const target=event.target.closest("a[href],button,input,select,textarea,[data-action],[data-detail-path]");
