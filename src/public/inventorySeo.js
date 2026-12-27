@@ -4,10 +4,7 @@ import { inventoryMediaUrl, preferredInventoryMedia } from "public/inventoryMedi
 const ORIGIN = "https://www.skanditravels.com";
 const BRAND = "SKANDI Travels";
 const INTERNAL = ["SUPPLIER", "BRAND", "AIRLINE_GROUP"];
-const LIBRARIES = {
-  AIRLINE:"airlines", AIRPORT:"airports", TRANSFER:"transfers",
-  GUIDED_TOUR:"tours", ACTIVITY:"activities", PARTNER_TICKET:"tickets"
-};
+const LIBRARIES = {AIRLINE:"airlines",AIRPORT:"airports"};
 
 function plain(value) {
   return typeof value === "string" ? value.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
@@ -20,10 +17,15 @@ function clip(value, limit) {
 }
 
 export function inventoryGuidePath(record) {
+  const product = record.slug || record.id;
+  if (record.entityType === "TRANSFER") {
+    return product ? `${SITE_MAP.destinations}?${new URLSearchParams({atlasLayer:"transfers",transfer:record.id || product})}` : "";
+  }
+  if (["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET"].includes(record.entityType)) {
+    return product ? `${SITE_MAP.tours}?${new URLSearchParams({activity:product})}` : "";
+  }
   const section = LIBRARIES[record.entityType];
-  if (!section) return "";
-  const item = ["AIRLINE","AIRPORT"].includes(record.entityType) ? record.code : record.slug || record.id;
-  return item ? `${SITE_MAP.travelInfo}?${new URLSearchParams({section,item})}` : "";
+  return section && record.code ? `${SITE_MAP.travelInfo}?${new URLSearchParams({section,item:record.code})}` : "";
 }
 
 export function inventorySeo(record, { path = "", location = "", localized = {}, media = record.media, titlePrefix = "" } = {}) {

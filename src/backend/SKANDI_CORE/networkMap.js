@@ -1,5 +1,6 @@
 import { callPublicContentRpc, getPublicSkandiCollectionCore } from "backend/SKANDI_CORE/publicContent";
 import { getDestinationFlowCatalogCore } from "backend/SKANDI_CORE/destinationFlow";
+import { SITE_MAP } from "public/siteMap";
 import { createDestinationContent } from "public/destinationContent";
 
 
@@ -61,10 +62,10 @@ export async function getPublicNetworkMapDataCore(input={}) {
   }
   const productTypes=["GUIDED_TOUR","ACTIVITY","PARTNER_TICKET","TRANSFER"];
   const publicProducts=inventory.filter(r=>productTypes.includes(r.entityType)).map(r=>({
-    id:r.id,type:r.entityType,name:r.name,parentId:content.ancestors(r)[0]?.id||"",
+    id:r.id,type:r.entityType,name:r.name,slug:r.slug||"",parentId:content.ancestors(r)[0]?.id||"",
     position:position(r),summary:content.summaryOf(r,language),image:content.cardImageOf(r),
     tier:tiers.get(r.id)||"",parentNames:content.breadcrumbsFor(r).filter(c=>c.name!==r.name).map(c=>c.name),
-    path:r.entityType==="TRANSFER"?"/travel-info?section=transfers":"/tours-activities?activity="+encodeURIComponent(r.id),
+    path:r.entityType==="TRANSFER"?SITE_MAP.destinations+"?atlasLayer=transfers&transfer="+encodeURIComponent(r.id):"/tours-activities?activity="+encodeURIComponent(r.id),
     airportIata:content.airportFor(r)?.details?.iata||content.airportFor(r)?.code||""
   }));
   return {

@@ -337,6 +337,13 @@ for(const [EN,SV,NO,DA,FI] of [
   ["Highlights","Höjdpunkter","Høydepunkter","Højdepunkter","Kohokohdat"],
   ["Overview","Översikt","Oversikt","Oversigt","Yleiskatsaus"],
   ["About","Om","Om","Om","Tietoa"],
+  ["Open","Öppna","Åpne","Åbn","Avaa"],
+  ["Hi, I’m Alexandra.","Hej, jag heter Alexandra.","Hei, jeg heter Alexandra.","Hej, jeg hedder Alexandra.","Hei, olen Alexandra."],
+  ["What can I help you find?","Vad kan jag hjälpa dig att hitta?","Hva kan jeg hjelpe deg med å finne?","Hvad kan jeg hjælpe dig med at finde?","Mitä haluaisit löytää?"],
+  ["Alexandra’s suggestions","Alexandras förslag","Alexandras forslag","Alexandras forslag","Alexandran ehdotukset"],
+  ["My best matches","Mina bästa träffar","Mine beste treff","Mine bedste resultater","Parhaat osumat"],
+  ["Other airports","Övriga flygplatser","Andre flyplasser","Andre lufthavne","Muut lentoasemat"],
+  ["Country, city, airport or code","Land, stad, flygplats eller kod","Land, by, flyplass eller kode","Land, by, lufthavn eller kode","Maa, kaupunki, lentoasema tai koodi"],
   ["Answer","Svar","Svar","Svar","Vastaus"]
 ])TI_COPY[EN]??={EN,SV,NO,DA,FI};
 const t=value=>TI_COPY[value]?.[STATE.language]||value;
@@ -419,18 +426,21 @@ function armBootstrapWatchdog(delay=BOOTSTRAP_WATCHDOG_MS){
 const LIBRARIES=[
   {key:"airlines",title:"Airline Information",short:"Airlines",icon:"aircraft"},
   {key:"airports",title:"Airport Information",short:"Airports",icon:"pin"},
+];
+// Product records are only rendered in the isolated Inventory editor preview.
+const PREVIEW_LIBRARIES=[
   {key:"hotels",title:"Hotel Information",short:"Hotels",icon:"hotel"},
   {key:"transfers",title:"Transfer Information",short:"Transfers",icon:"transfer"},
   {key:"tours",title:"Tours",short:"Tours",icon:"tour"},
   {key:"activities",title:"Activities & Excursions",short:"Activities",icon:"activity"},
   {key:"tickets",title:"Tickets & Vouchers",short:"Tickets",icon:"ticket"}
 ];
-function libraryDef(key){return LIBRARIES.find(x=>x.key===key)}
+function libraryDef(key){return LIBRARIES.find(x=>x.key===key)||(STAFF_PREVIEW&&PREVIEW_LIBRARIES.find(x=>x.key===key))}
 function itemsFor(key){
   if(key==="faq")return arr(DATA.helpCenter?.topics);
   if(key==="articles")return arr(DATA.articles);
   if(key==="airlines")return arr(DATA.airlines).filter(item=>!item.displayGroup||item.displayGroup.id===item.id);
-  return arr(DATA[key]);
+  return libraryDef(key)?arr(DATA[key]):[];
 }
 function itemTitle(x){if(x?._library==="airlines")return airlineName(x);return formatTextValue(x?.displayGroup?.name??x?.name??x?.title??x?.shortName??x?.code??x?.iataCode??x?.iata)||"Untitled"}
 function itemSummary(x){return formatTextValue(x?.summary??x?.subtitle??x?.description??x?.excerpt??x?.body??x?.information??x?.city??x?.country??"")}
@@ -441,7 +451,7 @@ function themedInventoryLogo(x,fallback="",className=""){
   const url=light||neutral||dark;
   if(!url)return "";
   const img=`<img${className?' class="'+esc(className)+'"':""} src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
-  return dark?`<picture class="ti-themed-logo" data-dark-variant="true"><source media="(prefers-color-scheme: dark)" srcset="${esc(dark)}">${img}</picture>`:img;
+  return dark?`<picture class="ti-themed-logo" data-dark-variant="true"${url===dark?" data-dark-only":""}><source media="(prefers-color-scheme: dark)" srcset="${esc(dark)}">${img}</picture>`:img;
 }
 function itemHeroUrl(x){return safeExternal(text(x?.heroImage||x?.heroImageUrl||x?.image||x?.image_url||x?.imageUrl||""))}
 function itemImage(x){return itemHeroUrl(x)||itemLogoUrl(x)}
@@ -468,7 +478,12 @@ function searchKey(value){
 function contentSearchText(x){
   return searchKey([itemTitle(x),directoryCode(x),x?.icaoCode,x?.icao,x?.city,x?.metroCity,x?.country,x?.summary,x?.subtitle,x?.description,x?.excerpt,x?.body,x?.category,x?.destination,x?.tags,x?.meetingPoint,x?.fromLocation,x?.toLocation].flat().join(" "));
 }
-function normalizeContentItem(item,library){return {...item,_library:library,_search:contentSearchText(item)}}
+function normalizeContentItem(item,library){
+  const normalized={...item,_library:library};
+  const extra=library==="airports"?[airportCountry(item),item.countryCode,item.countryName]:[];
+  normalized._search=searchKey([contentSearchText(normalized),...extra].join(" "));
+  return normalized;
+}
 function isSpecialAssistanceContent(x){
   const hay=lower([x?.title,x?.name,x?.slug,x?.category,arr(x?.tags).join(" ")].filter(Boolean).join(" "));
   return /(special assistance|accessib|wheelchair|reduced mobility|mobility assistance|medical assistance|medical equipment|service animal|service dog|guide dog|hidden disabil|disabil|oxygen|cpap)/.test(hay);
@@ -497,11 +512,6 @@ function buildSearchIndex(){
   const helpers={
     airlines:"airline baggage check in boarding cabin seat food wifi fleet",
     airports:"airport terminal connections check in security lounge transport arrivals departures flight status",
-    hotels:"hotel stay check in rooms facilities",
-    transfers:"transfer pickup drop off meeting point luggage route",
-    tours:"tour guided itinerary meeting pickup",
-    activities:"activity excursion attraction entry",
-    tickets:"ticket voucher admission entry"
   };
   const index=TRAVEL_TOOLS.map(utility=>({
     kind:"utility",group:"Travel tools",utility,search:searchKey(`${utility.title} ${t(utility.title)} ${utility.sub} ${utility.keywords} ${Object.values(TI_COPY[utility.title]||{}).join(" ")}`)
@@ -571,7 +581,12 @@ function setBrowse(mode){
   const changed=STATE.browse!==mode;
   STATE.browse=mode;
   const picker=$("tiDirectorySearch");
-  picker.type=mode==="guides"?"hidden":"search";
+  const guides=mode==="guides";
+  const target=$(guides?"tiGuideLookup":"tiCollectionTop");
+  if(picker.parentElement.parentElement!==target)target.append(picker.parentElement);
+  picker.type=guides&&$("tiWorkspace").hidden?"hidden":"search";
+  picker.parentElement.hidden=guides&&STATE.activeLibrary==="faq";
+  if(guides)configureGuideLookup();
   if(mode!=="guides"){
     picker.placeholder=t("Find a guide");
     picker.setAttribute("aria-label",t("Find a guide"));
@@ -656,16 +671,26 @@ function renderCollection(){
     else openPlaceViews(item,btn);
   };
 }
+function configureGuideLookup(){
+  const search=$("tiDirectorySearch");
+  const label=STATE.activeLibrary==="airlines"?"Airline, code or topic":STATE.activeLibrary==="airports"?"Country, city, airport or code":"Find a guide";
+  search.placeholder=t(label);
+  search.setAttribute("aria-label",search.placeholder);
+  search.parentElement.hidden=STATE.activeLibrary==="faq";
+  search.type=$("tiWorkspace").hidden?"hidden":"search";
+}
+function showWorkspace(){
+  $("tiWorkspace").hidden=false;
+  $("tiHome").classList.add("is-browsing");
+}
 function setLibrary(key,scroll=false,preserveMode=false){
   if(!filterDefinitions().some(item=>item.key===key))return;
+  if(!preserveMode)showWorkspace();
   if(!preserveMode&&STATE.browse!=="guides")setBrowse("guides");
   const changed=STATE.activeLibrary!==key;
   STATE.activeLibrary=key;
   if(changed){STATE.activeJourneyGroup="";STATE.visibleCount=PAGE_SIZE;STATE.directoryQuery="";if($("tiDirectorySearch"))$("tiDirectorySearch").value="";}
-  const search=$("tiDirectorySearch"),searchLabel=key==="airlines"?"Airline, code or topic":key==="airports"?"Search airports by city, name or code":"Find a guide";
-  search.setAttribute("data-ti-placeholder",searchLabel);
-  search.placeholder=t(searchLabel);
-  search.setAttribute("aria-label",t(searchLabel));
+  if(STATE.browse==="guides")configureGuideLookup();
   $("tiDirectoryHeading").textContent=key==="faq"?t("Travel help"):t(libraryDef(key).title);
   const rail=$("tiFilterTabs");
   rail.querySelectorAll("[data-filter]").forEach(btn=>btn.setAttribute("aria-pressed",btn.dataset.filter===key?"true":"false"));
@@ -680,7 +705,7 @@ function setLibrary(key,scroll=false,preserveMode=false){
   renderDirectory();
   if(scroll){
     $("tiDirectoryHeading").focus({preventScroll:true});
-    $("tiDirectory").scrollIntoView({behavior:movement(),block:"start"});
+    scrollTravelInfo(0);
   }
 }
 function renderFilters(){
@@ -688,9 +713,19 @@ function renderFilters(){
 }
 function directoryRows(){
   if(STATE.activeLibrary!=="faq"){
-    const airportDirectory=STATE.activeLibrary==="airports";
+    const collator=new Intl.Collator(document.documentElement.lang||"en",{numeric:true,sensitivity:"base"});
+    const compare=collator.compare;
     return itemsFor(STATE.activeLibrary).map(item=>normalizeContentItem(item,STATE.activeLibrary))
-      .sort((a,b)=>(airportDirectory?airportDirectoryGroup(a).localeCompare(airportDirectoryGroup(b)):0)||itemTitle(a).localeCompare(itemTitle(b)));
+      .sort((a,b)=>{
+        if(STATE.activeLibrary==="airports"){
+          const left=airportCountry(a),right=airportCountry(b);
+          const country=Number(!left)-Number(!right)||compare(left,right)||left.localeCompare(right);
+          if(country)return country;
+          const city=compare(airportDirectoryCity(a),airportDirectoryCity(b));
+          if(city)return city;
+        }
+        return compare(itemTitle(a),itemTitle(b))||compare(itemCode(a),itemCode(b));
+      });
   }
   const stage=STATE.activeJourneyGroup;
   const byStage=item=>!stage||text(item.groupId||item.group_id)===stage;
@@ -702,8 +737,50 @@ function directoryRows(){
 function airportDirectoryCity(item){
   return text(item.metroCity||item.city);
 }
-function airportDirectoryGroup(item){
-  return airportDirectoryCity(item)?searchKey([airportDirectoryCity(item),item.country].filter(Boolean).join("|")):"";
+const regionLabels=new Map();
+function airportCountry(item){
+  const region=text(item.countryName||item.country||item.countryCode);
+  const code=region.toUpperCase();
+  if(!/^[A-Z]{2}$/.test(code)||!Intl.DisplayNames)return region;
+  const locale=document.documentElement.lang||"en";
+  if(!regionLabels.has(locale))regionLabels.set(locale,new Intl.DisplayNames([locale],{type:"region",fallback:"none"}));
+  return regionLabels.get(locale).of(code)||region;
+}
+function stationCode(item){
+  const codes=[item.iataCode,item.iata,item.code,item.icaoCode,item.icao].map(value=>text(value).toUpperCase());
+  return codes.find(value=>/^[A-Z]{3}$/.test(value))||codes.find(value=>/^[A-Z]{4}$/.test(value))||"";
+}
+function stationCard(item,index,previous){
+  const country=airportCountry(item);
+  const heading=!previous||airportCountry(previous)!==country
+    ?`<h3 class="ti-airport-country">${esc(country||t("Other airports"))}</h3>`:"";
+  const name=itemTitle(item),city=airportDirectoryCity(item),code=stationCode(item);
+  const logo=themedInventoryLogo(item);
+  const map=safeExternal(item.airportMapUrl),flights=/^[A-Z]{3}$/.test(tiAirportIata(item));
+  return heading+`<article class="ta-station">
+    ${logo?`<span class="ta-watermark" aria-hidden="true">${logo}</span>`:""}
+    <button class="ti-guide-result" type="button" data-directory-index="${index}" aria-label="${esc(t("Open"))} ${esc(name)}" aria-describedby="tiStation${index}">
+      <span class="ti-guide-result-media ti-airport-directory-code" id="tiStation${index}">${esc(code)||icon("pin")}</span>
+      <span class="ti-guide-result-title"><strong>${esc(name)}</strong>${city&&city!==name?`<small class="ti-airport-directory-city">${esc(city)}</small>`:""}</span>
+      ${icon("chevron")}
+    </button>
+    ${flights||map?`<div class="ta-station-actions">
+      ${flights?["departures","arrivals"].map(side=>`<button type="button" data-ta-station="${index}" data-ta-side="${side}" aria-label="${esc(name)} · ${esc(t(human(side)))}">${esc(t(human(side)))}</button>`).join(""):""}
+      ${map?`<a href="${esc(map)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(name)} · ${esc(t("Airport map"))}">${esc(t("Map"))} ${icon("external")}</a>`:""}
+    </div>`:""}</article>`;
+}
+function bindDirectoryArt(host){
+  host.querySelectorAll(".ti-operator-art img,.ta-watermark img").forEach(img=>{
+    const art=img.closest(".ti-operator-art,.ta-watermark");
+    const display=visible=>{
+      art.hidden=!visible;
+      const fallback=art.parentElement.querySelector(".ti-carrier-fallback");
+      if(fallback)fallback.hidden=visible;
+    };
+    img.addEventListener("error",()=>display(false));
+    img.addEventListener("load",()=>display(true));
+    if(img.complete&&img.currentSrc&&!img.naturalWidth)display(false);
+  });
 }
 function directoryMeta(item){
   const code=item._library==="airlines"?directoryCode(item):"";
@@ -755,18 +832,22 @@ function renderAirlineDirectory(host,visible,term){
     ${booked.map(({leg,i})=>`<button type="button" data-flight-leg="${i}">${esc(legLabel(leg))} ${icon("arrow")}</button>`).join("")}</section>`:"";
   host.innerHTML=section+visible.map((item,i)=>{
     const members=term?[item]:airlineMembers(item);
-    const url=directoryImageUrl(item);
-    const logo=(!term&&airlineBrandHtml(item,"thumbnail"))||(url?themedInventoryLogo(item,url):icon("aircraft"));
-    const heading=members.length>1?`<header>${logo}<strong>${esc(item.displayGroup.name)}</strong></header>`:"";
-    return `<article class="ti-airline-choice">${heading}${members.map(a=>{
+    return `<article class="ti-airline-choice">${members.map((a,memberIndex)=>{
       const name=airlineName(a),code=itemCode(a);
-      const cabins=uniq([...tiBagEntries(a).map(f=>f.cabin),...arr(a.cabins).map(c=>typeof c==="string"?c:c?.name||c?.cabinName)]);
-      return `<div><button type="button" data-directory-index="${i}" data-operator="${esc(a.id)}" data-topic="${item.topic?.tab||"overview"}" aria-label="Open ${esc(name)}">
-        ${members.length===1?`<span class="ti-operator-art">${logo}</span>`:""}
-        <span><strong>${esc(name)} <b>${esc(code)}</b></strong>${item.topic||cabins.length?`<small>${esc(item.topic?t(item.topic.label):cabins.join(" · "))}</small>`:""}</span>${icon("chevron")}</button>
-        <div class="ti-airline-shortcuts">${[["baggage","Baggage"],["before","Check-in"],["aircraft","Explore cabins"]].map(([id,label])=>`<button type="button" data-operator="${esc(a.id)}" data-topic="${id}" aria-label="${esc(name+" · "+code+" · "+t(label))}">${esc(t(label))}</button>`).join("")}</div></div>`;
+      const group=a.displayGroup,logos=arr(group?.logos);
+      const artwork=logos.length>1?logos[arr(group.codes).indexOf(code)]:logos[0];
+      const logo=themedInventoryLogo(a,safeExternal(a.logo||a.logoUrl)||safeExternal(artwork)||itemLogoUrl(a));
+      const description=uniq([name,code,item.topic?t(item.topic.label):""]).join(" · ");
+      return `<div class="ti-carrier-tile">
+        <button type="button" class="ti-carrier" data-directory-index="${i}" data-operator="${esc(a.id)}" data-topic="${item.topic?.tab||"overview"}" aria-label="${esc(t("Open"))} ${esc(name)}" aria-describedby="tiCarrier${i}-${memberIndex}" title="${esc(description)}">
+          ${logo?`<span class="ti-operator-art" aria-hidden="true">${logo}</span>`:""}
+          <span class="ti-carrier-fallback"${logo?" hidden":""}>${esc(name)}</span>
+          <span class="ti-visually-hidden" id="tiCarrier${i}-${memberIndex}">${esc(description)}</span>
+        </button>
+        <div class="ti-airline-shortcuts">${[["baggage","Baggage","bag"],["before","Check-in","checkIn"],["aircraft","Explore cabins","panorama"]].map(([id,label,glyph])=>`<button type="button" data-operator="${esc(a.id)}" data-topic="${id}" title="${esc(t(label))}" aria-label="${esc(description+" · "+t(label))}">${icon(glyph)}</button>`).join("")}</div></div>`;
     }).join("")}</article>`;
   }).join("");
+  bindDirectoryArt(host);
   host.querySelectorAll("[data-operator]").forEach(btn=>btn.onclick=()=>{
     const item=arr(DATA.airlines).find(a=>String(a.id)===btn.dataset.operator);
     if(item)openDetail(normalizeContentItem(item,"airlines"),btn,btn.dataset.topic);
@@ -794,34 +875,14 @@ function renderDirectory(){
     return;
   }
   const airportDirectory=STATE.activeLibrary==="airports";
-  const groupCounts=new Map();
-  if(airportDirectory)rows.forEach(item=>{
-    const group=airportDirectoryGroup(item);
-    if(group)groupCounts.set(group,(groupCounts.get(group)||0)+1);
-  });
   host.innerHTML=visible.map((item,i)=>{
-    const isLogo=["airlines","airports"].includes(item._library);
-    const url=directoryImageUrl(item);
-    const definition=libraryDef(item._library);
-    const meta=directoryMeta(item);
-    const subtitle=item._library==="faq"||item._library==="articles"?text(item.subtitle||item.excerpt||item.summary||item.body).replace(/\s+/g," "):"";
-    const hint=meta||(!/^[\[{<]/.test(subtitle)?subtitle.slice(0,200):"");
-    const imageCard=!isLogo&&url&&Boolean(libraryDef(item._library));
-    const group=airportDirectory?airportDirectoryGroup(item):"";
-    const heading=groupCounts.get(group)>1&&(!i||airportDirectoryGroup(visible[i-1])!==group)
-      ?`<h3 class="ti-airport-directory-city">${esc(airportDirectoryCity(item))}</h3>`:"";
-    const airportCode=airportDirectory&&itemCode(item)
-      ?`<span class="ti-airport-directory-code">${esc(itemCode(item))}</span>`:"";
-    const card=`<button class="ti-guide-result${imageCard?" ti-photo-card":""}" type="button" data-directory-index="${i}" aria-label="Open ${esc(itemTitle(item))}"><span class="ti-guide-result-media${url&&isLogo?" is-logo":""}" aria-hidden="true">${airlineBrandHtml(item,"thumbnail")||(url?(isLogo?themedInventoryLogo(item,url):`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`):icon(definition?.icon||"help"))}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}${airportCode}</strong>${hint?`<small>${esc(hint.slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
-    if(!airportDirectory)return heading+card;
-    const map=safeExternal(item.airportMapUrl);
-    const flights=/^[A-Z]{3}$/.test(tiAirportIata(item));
-    return heading+`<article class="ta-station">${card}
-      ${flights||map?`<div class="ta-station-actions">
-        ${flights?["departures","arrivals"].map(side=>`<button type="button" data-ta-station="${i}" data-ta-side="${side}" aria-label="${esc(itemTitle(item))} · ${esc(t(human(side)))}">${esc(t(human(side)))}</button>`).join(""):""}
-        ${map?`<a href="${esc(map)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(itemTitle(item))} · ${esc(t("Airport map"))}">${esc(t("Map"))} ${icon("external")}</a>`:""}
-      </div>`:""}</article>`;
+    if(airportDirectory)return stationCard(item,i,visible[i-1]);
+    const url=directoryImageUrl(item),meta=directoryMeta(item);
+    const subtitle=text(item.subtitle||item.excerpt||item.summary||item.body).replace(/\s+/g," ");
+    const hint=meta||(!/^[\[{<]/.test(subtitle)?subtitle:"");
+    return `<button class="ti-guide-result" type="button" data-directory-index="${i}" aria-label="${esc(t("Open"))} ${esc(itemTitle(item))}"><span class="ti-guide-result-media" aria-hidden="true">${url?`<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:icon("help")}</span><span class="ti-guide-result-title"><strong>${esc(itemTitle(item))}</strong>${hint?`<small>${esc(hint.slice(0,180))}</small>`:""}</span><span aria-hidden="true">${icon("chevron")}</span></button>`;
   }).join("");
+  if(airportDirectory)bindDirectoryArt(host);
   host.querySelectorAll("[data-ta-station]").forEach(button=>button.addEventListener("click",()=>{
     openDetail(visible[Number(button.dataset.taStation)],button,"flight-info",button.dataset.taSide);
     $("tiDetailMount").querySelector(".ti-guide-tabs")?.scrollIntoView({behavior:movement(),block:"start"});
@@ -860,7 +921,7 @@ function intentResults(term){
     const [target,label,keywords]=matches;
     const rest=words.filter(w=>!searchKey(keywords+" "+t(label)+" airport").split(" ").includes(w));
     const stations=rest.length?arr(DATA.airports).filter(x=>{
-      const tokens=searchKey([itemCode(x),itemTitle(x),x.city,x.icao,x.icaoCode].join(" ")).split(" ");
+      const tokens=searchKey([stationCode(x),itemTitle(x),x.city,x.metroCity,x.icao,x.icaoCode,airportCountry(x)].join(" ")).split(" ");
       return rest.every(w=>tokens.includes(w));
     }):[];
     if(stations.length)return stations.slice(0,20).map(x=>make(x,"airports",{target,label}));
@@ -891,12 +952,31 @@ function intentResults(term){
   }
   return [];
 }
+// Preserve exact names and codes. Try conversational wording only when literal matching fails.
+function questionKeywords(term){
+  const fillers=searchKey({
+    EN:"hi hello what when where how can could would should do does did you i my is are the a an for at with on from to of please find show tell me about much may bring take allowed allowance alexandra",
+    SV:"hej vad var hur kan du jag min mitt ar far pa for med till fran visa mig hitta mycket alexandra",
+    NO:"hei hva hvor hvordan kan du jeg min mitt er pa for med til fra vis meg finn mye alexandra",
+    DA:"hej hvad hvor hvordan kan du jeg min mit er pa for med til fra vis mig find meget alexandra",
+    FI:"hei mista missa miten voin saada loytaa nayta minulle paljonko saan ottaa mukaan alexandra"
+  }[STATE.language]).split(" ");
+  return term.split(" ").filter(word=>!fillers.includes(word)).join(" ");
+}
 function buildSearchResults(query){
-  const term=searchKey(query);
+  const term=searchKey(query).replace(/[?!,.:;]+/g," ").replace(/\s+/g," ").trim();
   const direct=term?intentResults(term):[];
   if(direct.length)return direct.slice(0,24);
   const seen=new Set();
-  const results=rankGuides(query).filter(e=>{
+  let ranked=rankGuides(term);
+  if(!ranked.length&&term.includes(" ")){
+    const keywords=questionKeywords(term);
+    if(keywords&&keywords!==term){
+      ranked=intentResults(keywords);
+      if(!ranked.length)ranked=rankGuides(keywords);
+    }
+  }
+  const results=ranked.filter(e=>{
     const key=e.kind==="utility"?e.utility.id:travelTopicId(e.item)||"";
     const id=["baggage","check-in"].includes(key)?key:"";
     if(!id)return true;
@@ -941,30 +1021,73 @@ function rankGuides(query){
 function searchIconMarkup(entry){
   if(entry.kind==="utility")return icon(entry.utility.icon);
   const x=entry.item,url=displayImageUrl(x),isLogo=isLogoMedia(x,url);
+  if(x._library==="airports")return `<span class="ti-search-icon ti-station-code">${esc(stationCode(x))||icon("pin")}</span>`;
   return url?`<span class="ti-search-icon${isLogo?" ti-search-logo":""}">${isLogo?themedInventoryLogo(x,url):`<img src="${esc(url)}" alt="" loading="lazy">`}</span>`:`<span class="ti-search-icon">${icon(x._library==="airports"?"pin":x._library==="airlines"?"aircraft":x._library==="hotels"?"hotel":"help")}</span>`
+}
+function searchSubtitle(entry){
+  if(entry.kind==="utility")return STATE.language==="EN"||entry.flight||entry.plan?entry.utility.sub:"";
+  const item=entry.item;
+  if(item._library==="airports")return uniq([airportDirectoryCity(item),airportCountry(item)]).join(" · ");
+  return uniq([itemCode(item),item.city,item.country,itemSummary(item)]).join(" · ").slice(0,150);
 }
 function renderSearchResults(){
   const within=$("tiWithin");
-  within.hidden=!STATE.searchQuery.trim()||!!STATE.activeDetail;
+  within.hidden=!STATE.searchQuery.trim()||!!STATE.activeDetail||$("tiWorkspace").hidden;
   within.textContent=t("Filter")+" · "+(STATE.browse==="guides"?libraryLabel(STATE.activeLibrary):$("tiCollectionHeading").textContent);
   const list=buildSearchResults(STATE.searchQuery);STATE.searchCursor=Math.max(0,Math.min(STATE.searchCursor,list.length-1));
-  $("tiSearchInput").removeAttribute("aria-activedescendant");
+  const field=$(STATE.inlineSearch?"tiHeroSearch":"tiSearchInput");
+  field.removeAttribute("aria-activedescendant");
+  $("tiMatches").textContent=t(STATE.searchQuery.trim()?"My best matches":"Alexandra’s suggestions")+(list.length?" · "+list.length:"");
+  $("tiAsk").hidden=!list.length;
   if(!list.length){
-    $("tiSearchResults").innerHTML=`<div class="ti-search-empty" role="status">${esc(t("No Travel Info matches this search."))} <button type="button" class="ti-air-link">${esc(t("Ask Alexandra"))}</button></div>`;
+    const empty=STATE.dataState==="loading"?"Loading guides…":STATE.dataState==="error"?"Guides could not be loaded. Use Try again above.":"No Travel Info matches this search.";
+    $("tiMatches").textContent=t("Travel Info");
+    $("tiSearchResults").innerHTML=`<div class="ti-search-empty" role="status">${esc(t(empty))} <button type="button" class="ti-air-link">${esc(t("Ask Alexandra"))}</button></div>`;
     $("tiSearchResults").querySelector("button").onclick=()=>{closeSearch();openAction("alexandra")};
     return;
   }
-  const groups=[];list.forEach((entry,index)=>{const name=entry.group||"Travel Info";let g=groups.find(x=>x.name===name);if(!g){g={name,items:[]};groups.push(g)}g.items.push({entry,index})});
-  $("tiSearchResults").innerHTML=groups.map(g=>`<div class="ti-search-group"><div class="ti-search-group-title">${esc(t(g.name))}</div>${g.items.map(({entry,index})=>{const title=entry.kind==="utility"?t(entry.utility.title):entry.kind==="topic"?`${itemTitle(entry.item)} · ${t(entry.topic.label)}`:itemTitle(entry.item);const sub=entry.kind==="utility"?(STATE.language==="EN"||entry.flight||entry.plan?entry.utility.sub:""):[itemCode(entry.item),entry.item.city,entry.item.country,itemSummary(entry.item)].filter(Boolean).join(" · ").slice(0,150);return`<button class="ti-search-item" type="button" data-search-index="${index}" data-active="${index===STATE.searchCursor?"true":"false"}">${searchIconMarkup(entry)}<span class="ti-search-copy"><strong>${esc(title)}</strong><span>${esc(sub)}</span></span><span class="ti-search-type">${esc(entry.kind==="utility"?t("Tool"):libraryLabel(entry.item._library))}</span></button>`}).join("")}</div>`).join("");
+  const groups=[];list.forEach((entry,index)=>{const name=entry.group||"Travel Info";let g=groups[groups.length-1];if(!g||g.name!==name){g={name,items:[]};groups.push(g)}g.items.push({entry,index})});
+  $("tiSearchResults").innerHTML=groups.map(g=>`<div class="ti-search-group"><div class="ti-search-group-title">${esc(t(g.name))}</div>${g.items.map(({entry,index})=>{const title=entry.kind==="utility"?t(entry.utility.title):entry.kind==="topic"?`${itemTitle(entry.item)} · ${t(entry.topic.label)}`:itemTitle(entry.item);const sub=searchSubtitle(entry);return`<button class="ti-search-item" type="button" role="option" tabindex="-1" aria-selected="${index===STATE.searchCursor}" data-search-index="${index}" data-active="${index===STATE.searchCursor?"true":"false"}">${searchIconMarkup(entry)}<span class="ti-search-copy"><strong>${esc(title)}</strong><span>${esc(sub)}</span></span><span class="ti-search-type">${esc(entry.kind==="utility"?t("Tool"):libraryLabel(entry.item._library))}</span></button>`}).join("")}</div>`).join("");
   $("tiSearchResults").querySelectorAll("[data-search-index]").forEach(btn=>btn.addEventListener("click",()=>activateSearchResult(list[Number(btn.dataset.searchIndex)])));
   const active=$("tiSearchResults").querySelector('[data-active="true"]');
-  if(active){active.id="tiSearchFocus";$("tiSearchInput").setAttribute("aria-activedescendant",active.id);active.scrollIntoView({block:"nearest"})}
+  if(active){active.id="tiSearchFocus";field.setAttribute("aria-activedescendant",active.id);
+    const box=$("tiSearchResults");
+    if(!STATE.searchCursor)box.scrollTop=0;
+    else active.scrollIntoView({block:"nearest"});
+  }
+}
+function showSuggestions(){
+  const field=$("tiHeroSearch");
+  STATE.searchOpen=true;
+  STATE.inlineSearch=true;
+  STATE.searchReturnFocus=field;
+  STATE.searchQuery=field.value;
+  STATE.searchCursor=0;
+  $("tiInlineSearch").append($("tiSuggestions"));
+  $("tiInlineSearch").hidden=false;
+  field.setAttribute("aria-expanded","true");
+  renderSearchResults();
 }
 function openSearch(query=""){
+  if(STATE.inlineSearch)closeSearch(false);
   STATE.searchReturnFocus=document.activeElement;STATE.searchOpen=true;STATE.searchQuery=text(query);STATE.searchCursor=0;$("tiSearchLayer").dataset.open="true";$("tiSearchLayer").setAttribute("aria-hidden","false");document.documentElement.classList.add("ti-lock");
   $("tiSearchInput").value=STATE.searchQuery;renderSearchResults();requestAnimationFrame(()=>$("tiSearchInput").focus())
 }
-function closeSearch(){STATE.searchOpen=false;$("tiSearchLayer").dataset.open="false";$("tiSearchLayer").setAttribute("aria-hidden","true");document.documentElement.classList.remove("ti-lock");(STATE.searchReturnFocus?.isConnected?STATE.searchReturnFocus:$("tiHeroSearch")).focus({preventScroll:true})}
+function closeSearch(restore=true){
+  STATE.searchOpen=false;
+  if(STATE.inlineSearch){
+    $("tiHeroSearch").setAttribute("aria-expanded","false");
+    $("tiHeroSearch").removeAttribute("aria-activedescendant");
+    $("tiInlineSearch").hidden=true;
+    $("tiSearchLayer").querySelector(".ti-search-shell").append($("tiSuggestions"));
+    STATE.inlineSearch=false;
+  }else{
+    $("tiSearchLayer").dataset.open="false";
+    $("tiSearchLayer").setAttribute("aria-hidden","true");
+    document.documentElement.classList.remove("ti-lock");
+  }
+  if(restore)(STATE.searchReturnFocus?.isConnected?STATE.searchReturnFocus:$("tiHeroSearch")).focus({preventScroll:true});
+}
 function flightPicker(number){
   const airports=arr(DATA.airports).filter(a=>/^[A-Z]{3}$/.test(tiAirportIata(a)));
   openOverlay("flight",t("Find flight"),number,`<form class="ti-form-grid" id="tiLookupPicker">
@@ -2033,7 +2156,7 @@ function tiSetSwedaviaLanguage(value){
 }
 
 function tripTransferGuideHtml(item){
-  if(!bookedTransfers().length)return skandiTransferGuideHtml(item);
+  if(!bookedTransfers().length)return STAFF_PREVIEW?skandiTransferGuideHtml(item):"";
   const leg=flightLegs()[STATE.planIndex];
   if(!leg||item._library!=="airports"||tiAirportIata(item)!==leg.destination)return "";
   const {arrival,destination}=legSchedule(leg);
@@ -2052,9 +2175,6 @@ function skandiTransferGuideHtml(item){
 function airportRelatedHtml(x,a){
   const commerce=obj(tiAirportContext(x)?.commerce);
   const groups=[
-    ["Airport transfers","TRANSFER",bookedTransfers().length?[]:arr(commerce.transferOffers).filter(row=>!arr(a.skandiTransfers).some(service=>service.id&&[row?.id,row?.publicId].some(id=>String(id||"")===String(service.id))))],
-    ["Nearby hotels","HOTEL",STATE.tripDetail?.stay?.status==="confirmed"?[]:arr(commerce.hotels)],
-    ["Tours & activities","EXPERIENCE",arr(STATE.tripDetail?.components).some(c=>/TOUR|ACTIVIT|EXCURSION/.test(c.type))?[]:arr(commerce.tours)],
     ["Explore the destination","DESTINATION",[...arr(commerce.destinations),...tiAirportList(a.destinationAds)]]
   ];
   return groups.map(([name,kind,items])=>{
@@ -2975,16 +3095,7 @@ const AIRLINE_TOPICS={
   "airline-info":["Airline overview","summary","quickFacts"]
 };
 const REFERENCE_TOPICS={
-  "hotel-checkin":{library:"hotels",fields:[["Check-in & check-out","policies"]]},
-  "hotel-fees":{library:"hotels",fields:[["Policies","policies"],["Before you arrive","important"]]},
-  "room-types":{library:"hotels",fields:[["Rooms","rooms"]]},
-  "hotel-issue":{library:"hotels",fields:[["Property information","summary"]]},
-  "signature-hotels":{library:"hotels",fields:[["Property information","summary"]]},
   "airport-arrival":{library:"airports",fields:[["Arrival","arrival"],["Terminals","terminals"],["Security","security"]]},
-  "airport-transfer":{library:"transfers",fields:[["Pickup details","transferDetails"]]},
-  "return-transfer":{library:"transfers",fields:[["Pickup details","transferDetails"]]},
-  "excursions":{library:"tours",fields:[["Practical information","practical"],["Itinerary","itinerary"]]},
-  "tickets-documents":{library:"tickets",fields:[["Ticket information","practical"]]}
 };
 const AIRLINE_FIELD_LABELS={
   checkInDeadline:"Check-in & bag drop",boarding:"Boarding",mealInfo:"Meals & drinks",wifiInfo:"Wi-Fi & power",
@@ -3906,6 +4017,7 @@ function resetPlan(){
   if(STATE.searchOpen)closeSearch();
   $("tiSearchResults").replaceChildren();
   $("tiSearchInput").value="";
+  $("tiHeroSearch").value="";
   STATE.searchQuery="";
 }
 function renderTripPanel(){
@@ -3962,14 +4074,17 @@ function renderAll(){
   setBrowse(mode);
   refreshKeep();hydrateStaticIcons();
   if(STATE.tripOpen)renderTripPanel();
+  if(STATE.searchOpen)renderSearchResults();
 }
 function findUpdatedDetail(current){
   if(!current)return null;const lib=current._library;if(lib==="faq")return arr(DATA.helpCenter?.topics).map(x=>normalizeContentItem(x,"faq")).find(x=>text(x.id||x.topicId)===text(current.id||current.topicId))||null;if(lib==="articles")return arr(DATA.articles).map(x=>normalizeContentItem(x,"articles")).find(x=>text(x.id||x.slug)===text(current.id||current.slug))||null;return arr(DATA[lib]).map(x=>normalizeContentItem(x,lib)).find(x=>text(x.id||x.code||x.iataCode)===text(current.id||current.code||current.iataCode))||null
 }
 function loadData(payload){
   if(payload?.language&&normalizeTravelLanguage(payload.language)!==STATE.language)return;
-  clearBootstrapWatchdog();DATA={...DATA,...obj(payload),helpCenter:{...DATA.helpCenter,...obj(payload?.helpCenter)}};STATE.dataState="ready";setStatus("");renderAll();if(STATE.overlayMode==="baggage"){tiUpdateBaggageCabins();tiRenderBaggageFinder()}
-  if(!STATE.initialSectionApplied&&payload?.initialSection){
+  const published={...obj(payload)};
+  if(!STAFF_PREVIEW)for(const {key} of PREVIEW_LIBRARIES)delete published[key];
+  clearBootstrapWatchdog();DATA={...DATA,...published,helpCenter:{...DATA.helpCenter,...obj(payload?.helpCenter)}};STATE.dataState="ready";setStatus("");renderAll();if(STATE.overlayMode==="baggage"){tiUpdateBaggageCabins();tiRenderBaggageFinder()}
+  if(!STATE.initialSectionApplied&&payload?.initialSection&&libraryDef(payload.initialSection)){
     STATE.initialSectionApplied=true;
     setLibrary(payload.initialSection,true);
     const requested=lower(payload.initialItem);
@@ -4058,7 +4173,24 @@ function trap(container,e){if(e.key!=="Tab")return;const f=focusables(container)
 
 document.addEventListener("keydown",e=>{
   if(STATE.walkaround)return;
-  if(STATE.searchOpen){if(e.key==="Escape"){e.preventDefault();closeSearch();return}if((e.key==="ArrowDown"||e.key==="ArrowUp")&&document.activeElement===$("tiSearchInput")){const list=buildSearchResults(STATE.searchQuery);if(list.length){e.preventDefault();STATE.searchCursor=(STATE.searchCursor+(e.key==="ArrowDown"?1:-1)+list.length)%list.length;renderSearchResults()}return}if(e.key==="Enter"&&document.activeElement===$("tiSearchInput")){const list=buildSearchResults(STATE.searchQuery);if(list[STATE.searchCursor]){e.preventDefault();activateSearchResult(list[STATE.searchCursor])}return}trap($("tiSearchLayer"),e);return}
+  if(STATE.searchOpen){
+    const field=$(STATE.inlineSearch?"tiHeroSearch":"tiSearchInput");
+    if(e.isComposing)return;
+    if(e.key==="Escape"){e.preventDefault();closeSearch();return}
+    if(["ArrowDown","ArrowUp","Enter"].includes(e.key)&&document.activeElement===field){
+      const list=buildSearchResults(STATE.searchQuery);
+      e.preventDefault();
+      if(!list.length)return;
+      if(e.key==="Enter")activateSearchResult(list[STATE.searchCursor]);
+      else{
+        STATE.searchCursor=(STATE.searchCursor+(e.key==="ArrowDown"?1:-1)+list.length)%list.length;
+        renderSearchResults();
+      }
+      return;
+    }
+    if(!STATE.inlineSearch)trap($("tiSearchLayer"),e);
+    return;
+  }
   if($("tiOverlay").dataset.open==="true"){if(e.key==="Escape"){e.preventDefault();closeOverlay();return}trap($("tiSheet"),e);return}
   if(!STATE.dayOpen&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k"&&!document.activeElement?.closest(".ti-tour-stage")){e.preventDefault();openSearch()}
 });
@@ -4075,10 +4207,33 @@ function searchWithin(value){
 $("tiWithin").onclick=()=>searchWithin(STATE.searchQuery);
 $("tiClearFilter").onclick=()=>searchWithin("");
 $("tiHeroSearch").addEventListener("keydown",event=>{
-  if(event.key==="Enter"||event.key===" "||event.key.length===1&&!event.ctrlKey&&!event.metaKey){
-    event.preventDefault();openSearch(event.key.trim().length===1?event.key:"");
-  }
+  if(!STATE.searchOpen&&event.key==="ArrowDown"){event.preventDefault();showSuggestions()}
 });
+$("tiHeroSearch").addEventListener("input",showSuggestions);
+$("tiHeroSearch").addEventListener("click",showSuggestions);
+$("tiAsk").onclick=()=>{closeSearch();openAction("alexandra")};
+function dismissSuggestions(event){
+  if(STATE.inlineSearch&&!event.target.closest?.("#tiHeroSearchForm,#tiInlineSearch"))closeSearch(false);
+}
+document.addEventListener("click",dismissSuggestions,true);
+document.addEventListener("focusin",dismissSuggestions);
+$("tiLaunch").onclick=event=>{
+  const key=event.target.closest("button")?.dataset.launch;
+  if(!key)return;
+  showWorkspace();
+  if(key==="walk"){
+    setBrowse("walk");
+    $("tiCollectionHeading").focus({preventScroll:true});
+    scrollTravelInfo(0);
+  }else setLibrary(key,true);
+};
+$("tiReturn").onclick=()=>{
+  $("tiWorkspace").hidden=true;
+  $("tiHome").classList.remove("is-browsing");
+  if(STATE.browse==="guides")configureGuideLookup();
+  $("tiHeroSearch").focus({preventScroll:true});
+  scrollTravelInfo(0);
+};
 $("tiDirectorySearch").addEventListener("input",event=>{
   if(STATE.browse!=="guides"){
     STATE.collectionLimit=PAGE_SIZE;
@@ -4099,8 +4254,12 @@ $("tiJourneyStages").addEventListener("click",event=>{
   STATE.visibleCount=PAGE_SIZE;
   setLibrary("faq",true);
 });
-$("tiHeroSearchForm").addEventListener("submit",e=>{e.preventDefault();openSearch($("tiHeroSearch").value)});
-$("tiHeroSearch").addEventListener("click",()=>openSearch($("tiHeroSearch").value));
+$("tiHeroSearchForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  if(!STATE.inlineSearch||STATE.searchQuery!==$("tiHeroSearch").value)showSuggestions();
+  else if(STATE.searchQuery.trim())activateSearchResult(buildSearchResults(STATE.searchQuery)[STATE.searchCursor]);
+  else $("tiHeroSearch").focus();
+});
 $("tiSearchInput").addEventListener("input",e=>{STATE.searchQuery=e.target.value;STATE.searchCursor=0;renderSearchResults()});
 document.querySelectorAll("[data-close-search]").forEach(b=>b.addEventListener("click",closeSearch));
 document.querySelectorAll("[data-close-overlay]").forEach(b=>b.addEventListener("click",closeOverlay));

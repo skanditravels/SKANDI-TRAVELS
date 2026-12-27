@@ -54,6 +54,8 @@ $w.onReady(function () {
 
   async function sendMapData(input={}) {
     const token=++generation,language=normalizeLanguage(input.language);
+    const params=wixLocation.query||{};
+    const transfers=params.atlasLayer==="transfers"&&!params.atlasScope&&!params.pin;
     try {
       if(!request||requestLanguage!==language){requestLanguage=language;const job=getPublicNetworkMapData({language});request=job;job.then(()=>{if(request===job)request=null;},()=>{if(request===job)request=null;});}
       const mapData = await request;
@@ -61,8 +63,10 @@ $w.onReady(function () {
       lastMapData=mapData;
       send("SKANDI_MAP_DATA", {
         ...mapData,
-        selection:selection(wixLocation.query),
-        mapView:readMapView(),
+        selection:transfers?{}:selection(params),
+        mapView:transfers?validMapView({layer:"transfers"}):readMapView(),
+        transferId:transfers&&typeof params.transfer==="string"?params.transfer.slice(0,160):"",
+        transferAirport:transfers&&/^[A-Z]{3}$/.test(params.airport||"")?params.airport:"",
         sharedScope:typeof wixLocation.query?.atlasScope==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(wixLocation.query.atlasScope)?wixLocation.query.atlasScope:"",
         sharedView:validMapView({layer:wixLocation.query?.atlasLayer,collection:wixLocation.query?.atlasTier,origin:wixLocation.query?.atlasOrigin,airline:wixLocation.query?.atlasAirline}),
         paths:{ atlas:SITE_MAP.destinations, explore:APP_ROUTES.country, hotels:APP_ROUTES.hotelList, booking:APP_ROUTES.bookingFlow }

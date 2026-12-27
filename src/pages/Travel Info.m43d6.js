@@ -58,10 +58,11 @@ function postError(html, error) {
 }
 function travelInfoView(payload) {
   const query=wixLocationFrontend.query||{};
-  const allowed=["airlines","airports","hotels","transfers","tours","activities","tickets"];
+  const allowed=["airlines","airports"];
   const section=clean(query.section,40).toLowerCase();
   const tab=clean(query.tab,40).toLowerCase();
-  return {...payload,airportFlightLookup:true,initialSection:allowed.includes(section)?section:"",initialItem:clean(query.item,240),initialTab:/^[a-z][a-z0-9-]*$/.test(tab)?tab:""};
+  const {hotels,transfers,tours,activities,tickets,...guides}=payload;
+  return {...guides,airportFlightLookup:true,initialSection:allowed.includes(section)?section:"",initialItem:clean(query.item,240),initialTab:/^[a-z][a-z0-9-]*$/.test(tab)?tab:""};
 }
 async function applyTravelInfoSeo(payload){
   const {initialSection,initialItem}=travelInfoView(payload);
@@ -158,7 +159,7 @@ async function requestTripInformation(html,payload={}){
 }
 async function openTravelInfoAlexandra(payload={}){
   const context=object(payload.context),library=clean(context.library,40);
-  const allowed=["airlines","airports","hotels","transfers","tours","activities","tickets"];
+  const allowed=["airlines","airports"];
   const code=clean(context.code,16).toUpperCase(),requested=clean(context.title,500);
   const item=allowed.includes(library)&&Array.isArray(lastPayload?.[library])?lastPayload[library].find(row=>
     (code&&[row.iataCode,row.iata,row.code].some(v=>clean(v,16).toUpperCase()===code))||
@@ -220,7 +221,21 @@ async function lookupAirportFlight(html, payload) {
   }
 }
 
+// Old product bookmarks belong in the existing product views, outside Travel Info.
+function legacyProductPath(query) {
+  const section=clean(query?.section,40).toLowerCase(),item=clean(query?.item,240);
+  if(section==="hotels")return item?routeWithQuery(APP_ROUTES.hotelList,{hotelId:item}):SITE_MAP.hotels;
+  if(section==="transfers"){
+    const airport=clean(query.airport,16).toUpperCase();
+    return routeWithQuery(SITE_MAP.destinations,{atlasLayer:"transfers",transfer:item,airport:/^[A-Z]{3}$/.test(airport)?airport:""});
+  }
+  if(["activities","tours","tickets"].includes(section))return routeWithQuery(SITE_MAP.tours,{activity:item});
+  return "";
+}
+
 $w.onReady(() => {
+  const target=legacyProductPath(wixLocationFrontend.query);
+  if(target){wixLocationFrontend.to(target);return;}
   const resolved = getHtml();
   if (!resolved) { console.error("[SKANDI Travel Info v12] No compatible HTML component found. Tried #travelInfoHtml, #travelInfoEmbed, #html1."); return; }
   const html = resolved.element;

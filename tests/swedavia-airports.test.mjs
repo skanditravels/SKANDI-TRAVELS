@@ -329,7 +329,7 @@ test('Travel Info Wix requests the selected airport board date and rejects impos
   const component={postMessage:value=>posts.push(value),onMessage:handler=>{onMessage=handler;}};
   const $w=Object.assign(()=>component,{onReady:run=>run()});
   vm.runInNewContext(withoutImports(pageSource),{
-    $w,setTimeout,clearTimeout,SITE_MAP:{travelInfo:'/travel-info'},
+    $w,setTimeout,clearTimeout,wixLocationFrontend:{query:{}},SITE_MAP:{travelInfo:'/travel-info'},
     handleFlightStatusAction:async input=>{
       calls.push(input);
       return {ok:true,items:[],meta:{provider:'swedavia',date:input.payload.date}};
