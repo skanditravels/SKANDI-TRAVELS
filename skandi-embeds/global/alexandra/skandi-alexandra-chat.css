@@ -286,3 +286,25 @@
 @media (max-width:699px) {
   .alex-inline .panel.open { position:absolute; height:auto; max-height:none; width:auto }
 }
+
+/* Use the same daytime colors as the public header and Help Center. */
+@media (prefers-color-scheme:light) {
+  .host { --night:#022e64; --lagoon:#033d82; --aqua:#005eb8; --paper:#f6faff; --sub:#475569; --line:#dbe3ef }
+  .head,.sheet-head { background:white; color:var(--night); border-color:var(--line) }
+  .head-btn,.sheet-head .btn { background:var(--paper); color:var(--night); border-color:var(--line) }
+  .who small { color:var(--sub) }
+  .sheet-head h2 { color:var(--night) }
+  .host[data-presence=offline] .presence,.host[data-presence=ended] .presence { color:#944021 }
+  .host[data-presence=busy] .presence,.host[data-presence=queued] .presence { color:#875311 }
+  .alex-sky { background:linear-gradient(180deg,white,#cce9ff) }
+  .alex-sky>path:first-child { fill:#8dbbdc }
+  .alex-sky>path:nth-child(2) { fill:white }
+  .alex-sky>path:nth-child(3) { fill:#376898 }
+  .alex-sky>path[stroke-dasharray] { stroke:#005eb8 }
+  .alex-sky g circle { fill:#005eb8 }
+  .alex-sky g path { fill:#022e64 }
+  .msg.mine strong { color:#deefff }
+  .send,.sheet-foot .primary,.head-btn:hover { background:#022e64; color:white }
+  .send:hover,.sheet-foot .primary:hover { background:#033d82; color:white }
+  #alexPrompts button::after,.alex-actions #alexRetry,.alex-actions #alexJump { background:#eaf4ff; color:#022e64 }
+}

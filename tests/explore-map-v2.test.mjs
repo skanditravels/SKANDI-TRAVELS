@@ -11,6 +11,7 @@ test('canonical atlas projection keeps legacy network arrays and adds only actua
  const rows=[{id:'us',entityType:'COUNTRY',name:'United States',code:'US',details:{latitude:40,longitude:-100}},
  {id:'city',entityType:'CITY',name:'Orlando',parentEntityId:'us',details:{latitude:28,longitude:-81}},
  {id:'hotel',entityType:'HOTEL',name:'Hotel',parentEntityId:'city',details:{latitude:28.1,longitude:-81.1}},
+ {id:'car',entityType:'TRANSFER',name:'Car',parentEntityId:'city',details:{}},
  {id:'ticket',entityType:'PARTNER_TICKET',name:'Ticket',parentEntityId:'city',details:{}},
  {id:'tour',entityType:'GUIDED_TOUR',name:'Tour',parentEntityId:'city',details:{latitude:28.3,longitude:-81.3}}];
  const ctx=vm.createContext({...routes,inventoryCardImage,URLSearchParams,callPublicContentRpc:async()=>({destinations:[],hotels:[],airports:[],routes:[]}),getDestinationFlowCatalogCore:async()=>({ok:true,records:rows}),getPublicSkandiCollectionCore:async()=>({ok:true,items:[{id:'city',tier:'SIGNATURE'},{id:'ticket',tier:'SELECT'}]})});
@@ -18,6 +19,7 @@ test('canonical atlas projection keeps legacy network arrays and adds only actua
  const result=await ctx.getPublicNetworkMapDataCore({language:'SV'});
  assert.equal(result.language,'SV');assert.equal(result.destinations.length,0);assert.equal(result.hotels.length,0);
  assert.equal(result.inventoryHierarchy.find(r=>r.id==='city').tier,'SIGNATURE');assert.equal(result.inventoryHierarchy.find(r=>r.id==='hotel').tier,'');
+ assert.equal(result.atlasProducts.find(r=>r.id==='car').path,'/destinations?atlasLayer=transfers&transfer=car');
  assert.equal(result.atlasProducts.find(r=>r.id==='ticket').position,null);assert.match(result.atlasProducts.find(r=>r.id==='ticket').path,/activity=ticket/);assert.equal(result.atlasProducts.find(r=>r.id==='tour').position.latitude,28.3);
 });
 test('scope layers follow published ancestry, tier is not inherited and routes respect direction and airline together',async()=>{
@@ -39,6 +41,13 @@ test('Wix bridge validates booking search and preserves share filters without ac
  vm.runInContext(strip(await read('src/pages/Our Destinations.wfe5g.js')),context);ready();
  const send=(type,payload)=>handler({data:{source:'SKANDI_PUBLIC_NETWORK_MAP',type,payload}});
  await send('SKANDI_MAP_READY',{language:'SV'});assert.equal(messages.at(-1).payload.sharedScope,'city');assert.equal(messages.at(-1).payload.sharedView.collection,'SELECT');assert.equal(messages.at(-1).payload.sharedView.layer,'experiences');
+ context.wixLocation.query={atlasLayer:'transfers',transfer:'car',airport:'ARN'};
+ await send('SKANDI_MAP_READY',{language:'SV'});
+ const view=messages.at(-1).payload;
+ assert.equal(view.mapView.layer,'transfers');
+ assert.equal(view.selection.id,undefined);
+ assert.equal(view.transferAirport,'ARN');
+ assert.equal(view.transferId,'car');
  const p={origin:'ARN',destination:'MCO',departureDate:'2099-01-01',returnDate:'2099-01-10',adults:2,childAges:[8],language:'SV',currency:'SEK'};
  await send('SKANDI_MAP_BOOKING_SEARCH',{...p,destination:'XXX'});assert.equal(saved.length,0);assert.equal(messages.at(-1).type,'SKANDI_MAP_BOOKING_ERROR');
  await send('SKANDI_MAP_BOOKING_SEARCH',{...p,departureDate:'2099-02-30'});assert.equal(saved.length,0);

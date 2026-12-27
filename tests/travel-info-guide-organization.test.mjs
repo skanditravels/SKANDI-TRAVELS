@@ -30,9 +30,9 @@ function setup(t,data) {
   const receive=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:w,data:{source:'SKANDI_WIX_PARENT',type,payload}}));
   receive('TRAVEL_INFO_DATA',data);
   const get=selector=>w.document.querySelector(selector);
-  function open(category,title) {
+  function open(category,title,verb="Open") {
     get('[data-filter="'+category+'"]').click();
-    const button=[...w.document.querySelectorAll('#tiDirectoryList button')].find(element=>element.getAttribute('aria-label')==='Open '+title);
+    const button=[...w.document.querySelectorAll('#tiDirectoryList button')].find(element=>element.getAttribute('aria-label')===verb+' '+title);
     assert.ok(button,'guide available in '+category);
     button.click();
     assert.equal(get('#tiDetailMount h1')?.textContent,title);
@@ -63,8 +63,7 @@ test('the directory offers trip stages in help and searches by airport name and 
   get('[data-action="flight-status"]').click();
   assert.equal(messages.at(-1).payload.path,'/travel-info/flight-status');
 
-  get('#tiHeroSearch').click();
-  const search=get('#tiSearchInput');
+  const search=get('#tiHeroSearch');
   search.value='terminal JFK';
   search.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.match(get('#tiSearchResults').textContent,/John F. Kennedy/);
@@ -101,8 +100,8 @@ test('returning from a guide restores the compiled mobile list position',t=>{
   assert.equal(w.document.activeElement,trigger);
 });
 
-test('hotel, transfer, experience, ticket and help guides all render complete detail pages',t=>{
-  const {get,open,messages,errors}=setup(t,{
+test('only public guidance is searchable, even when the payload includes five product catalogues',t=>{
+  const {get,open,w,errors}=setup(t,{
     hotels:[{id:'h',name:'Stockholm Hotel',address:'Central Street 1',body:'Beside the station',path:'/destinations/hotels/h',sections:{
       policies:{body:{'Check-in':'15:00','Check-out':'11:00','Pets allowed':false}},
       rooms:{body:[{name:'Standard room',bedType:'King'}]}
@@ -116,12 +115,13 @@ test('hotel, transfer, experience, ticket and help guides all render complete de
     helpCenter:{topics:[{id:'faq',title:'Where is my voucher?',body:'Open your booking to find your voucher.',actionTarget:'/my-profile'}]},
     articles:[{id:'article',title:'Preparing for departure',body:'Bring your travel documents.'}]
   });
+  for(const category of ['hotels','transfers','tours','activities','tickets'])assert.equal(get('[data-filter="'+category+'"]'),null);
+  for(const title of ['Stockholm Hotel','Airport coach','Old Town walk','Kayaking','Museum admission']){
+    get('#tiHeroSearch').value=title;
+    get('#tiHeroSearch').dispatchEvent(new w.Event('input'));
+    assert.equal(get('[data-search-index]'),null);
+  }
   const cases=[
-    ['hotels','Stockholm Hotel',/Stay details.*Central Street 1.*Check-in.*15:00.*Check-out.*11:00/s],
-    ['transfers','Airport coach',/Pickup & drop-off.*Terminal 5.*City center.*Exit 2.*Estimated journey time.*30–45 min/s],
-    ['tours','Old Town walk',/When & where.*Main square.*90 minutes/s],
-    ['activities','Kayaking',/A guided paddle.*Minimum age.*12/s],
-    ['tickets','Museum admission',/Venue & entry.*East entrance.*Show your voucher/s],
     ['faq','Where is my voucher?',/Answer.*Open your booking/s],
     ['faq','Preparing for departure',/Answer.*Bring your travel documents/s]
   ];
@@ -129,10 +129,6 @@ test('hotel, transfer, experience, ticket and help guides all render complete de
     open(category,title);
     assert.match(get('#tiDetailMount').textContent,expected);
     assert.doesNotMatch(get('#tiDetailMount').textContent,/\[object Object\]|At a glance|Continue your journey/);
-    if(category==='hotels'){
-      get('[data-detail-path]').click();
-      assert.equal(messages.at(-1).payload.path,'/destinations/hotels/h');
-    }
     get('#tiBack').click();
   }
   assert.deepEqual(errors,[]);
@@ -290,7 +286,7 @@ test('Swedavia panels request only open sections, localize labels and protect wa
   assert.match(parking.textContent,/P1/);
 
   get('#tiBack').click();
-  open('airports','Luleå Airport');
+  open('airports','Luleå Airport','Öppna');
   assert.equal(get('[data-ti-swedavia="security"]'),null);
   assert.ok(get('[data-ti-swedavia="services"]'));
   assert.deepEqual(errors,[]);
@@ -440,6 +436,14 @@ test('compact landing keeps the directory ahead of journey stages and all travel
     helpCenter:{groups:[{id:'before',title:'Before you travel'}],topics:[{id:'passport',title:'Passports',groupId:'before',body:'Travel documents'}]}
   });
   assert.equal(get('#tiHome h1').textContent,'Travel Info');
+  assert.equal(get('#tiWorkspace').hidden,true);
+  assert.match(get('.ti-welcome').textContent,/Alexandra/);
+  get('[data-launch="airlines"]').click();
+  assert.equal(get('#tiWorkspace').hidden,false);
+  assert.equal(get('#tiDirectorySearch').type,'search');
+  get('#tiReturn').click();
+  assert.equal(get('#tiWorkspace').hidden,true);
+  get('[data-launch="faq"]').click();
   assert.equal(w.document.querySelectorAll('.ti-find-tools button').length,4);
   assert.ok(get('.ti-extra-tools [data-action="assistance"]'));
   assert.ok(get('.ti-extra-tools [data-action="insurance"]'));
@@ -545,8 +549,7 @@ test('FIDS airport selector switches the selected airport without requiring a da
 
 const journeyAirport={id:'arn',iataCode:'ARN',name:'Arlanda',timezone:'Europe/Stockholm'};
 function findJourneyTask({w,get},query){
-  get('#tiHeroSearch').click();
-  const field=get('#tiSearchInput');
+  const field=get('#tiHeroSearch');
   field.value=query;
   field.dispatchEvent(new w.Event('input',{bubbles:true}));
   const choice=get('[data-search-index]');
@@ -555,7 +558,7 @@ function findJourneyTask({w,get},query){
 }
 
 test('one Travel Info search separates station tasks, guide typos and flight numbers',t=>{
-  const ui=setup(t,{airportFlightLookup:true,airports:[journeyAirport],hotels:[{id:'h',title:'Seaview'}]});
+  const ui=setup(t,{airportFlightLookup:true,airports:[journeyAirport],articles:[{id:'h',title:'Seaview'}]});
   const {get,w,errors,messages}=ui;
   assert.equal(w.document.querySelectorAll('#tiHome input[type=search]').length,1);
   findJourneyTask(ui,'Seavieww');
@@ -682,35 +685,39 @@ test('the header respects the presentation slot and Alexandra receives no raw qu
   assert.match(hero.style.backgroundImage,/holiday\.jpg/);
   receive('SKANDI_PRESENTATION_DATA',{pageKey:'travelInfo',mediaSlots:[]});
   assert.equal(hero.style.backgroundImage,'');
-  get('#tiHeroSearch').click();
-  get('#tiSearchInput').value='example-unmatched-term';
-  get('#tiSearchInput').dispatchEvent(new w.Event('input'));
+  get('#tiHeroSearch').value='example-unmatched-term';
+  get('#tiHeroSearch').dispatchEvent(new w.Event('input'));
   get('.ti-search-empty button').click();
   assert.ok(messages.some(m=>m.type==='TRAVEL_INFO_OPEN_ALEXANDRA'));
   assert.doesNotMatch(JSON.stringify(messages),/example-unmatched-term/);
   assert.deepEqual(errors,[]);
 });
 
-test('a booked transfer suppresses repeat offers without changing the public hotel guide',t=>{
-  const {open,get,receive,errors}=journeyFixture(t);
-  open('hotels','Test lodge');
-  assert.doesNotMatch(get('#tiDetailMount').textContent,/Optional shuttle|Blue sign/);
-  receive('SKANDI_MASTER_CONFIG',{customerSession:{loggedIn:false}});
-  assert.match(get('#tiDetailMount').textContent,/Optional shuttle/);
-  assert.doesNotMatch(get('#tiDetailMount').textContent,/Blue sign/);
+test('legacy product data cannot open a public detail, advertise a transfer or appear in Walkaround',t=>{
+  const {get,open,errors}=setup(t,{
+    initialSection:'hotels',initialItem:'h',
+    hotels:[{id:'h',title:'Test lodge',guideWalk:[{title:'Pool',image:'https://example.test/pool.jpg'}]}],
+    airports:[{...journeyAirport,skandiTransfers:[{id:'offer',title:'Optional shuttle'}]}]
+  });
+  assert.equal(get('#tiDetail h1'),null);
+  get('[data-launch="walk"]').click();
+  assert.equal(get('[data-open-view]'),null);
+  assert.doesNotMatch(get('#tiCollectionResults').textContent,/Test lodge/);
+  open('airports','Arlanda');
+  assert.doesNotMatch(get('#tiDetailMount').textContent,/Optional shuttle|View transfer guide/);
   assert.deepEqual(errors,[]);
 });
 
 test('Saved resolves public guides by category and ID, follows language refresh and drops removed content',t=>{
   const {get,open,receive,w,errors}=setup(t,{
-    hotels:[{id:'same',title:'Harbour hotel'}],
-    tickets:[{id:'same',title:'Ferry pass'}]
+    airports:[{id:'same',title:'Harbour airport'}],
+    articles:[{id:'same',title:'Travel documents'}]
   });
-  open('hotels','Harbour hotel');
+  open('airports','Harbour airport');
   get('#tiKeep').click();
   assert.equal(get('#tiKeep').getAttribute('aria-pressed'),'true');
   get('#tiBack').click();
-  open('tickets','Ferry pass');
+  open('faq','Travel documents');
   assert.equal(get('#tiKeep').getAttribute('aria-pressed'),'false');
   get('#tiKeep').click();
   get('#tiBack').click();
@@ -718,13 +725,13 @@ test('Saved resolves public guides by category and ID, follows language refresh 
   assert.equal(get('#tiSavedCount').textContent,'2');
   assert.equal(w.document.querySelectorAll('[data-open-view]').length,2);
   receive('CUSTOMER_SETTINGS_STATE',{language:'SV'});
-  receive('TRAVEL_INFO_DATA',{language:'SV',tickets:[],hotels:[{id:'same',title:'Hamnhotellet'}]});
+  receive('TRAVEL_INFO_DATA',{language:'SV',articles:[],airports:[{id:'same',title:'Hamnflygplatsen'}]});
   assert.equal(get('[data-browse="saved"]').getAttribute('aria-pressed'),'true');
   assert.equal(get('#tiCollectionHeading').textContent,'Sparade guider');
   assert.equal(get('#tiSavedCount').textContent,'1');
-  assert.doesNotMatch(get('#tiCollectionResults').textContent,/Ferry pass|Harbour hotel/);
+  assert.doesNotMatch(get('#tiCollectionResults').textContent,/Travel documents|Harbour airport/);
   get('[data-open-view]').click();
-  assert.equal(get('#tiDetail h1').textContent,'Hamnhotellet');
+  assert.equal(get('#tiDetail h1').textContent,'Hamnflygplatsen');
   get('#tiKeep').click();
   get('#tiBack').click();
   assert.equal(get('[data-open-view]'),null);
@@ -735,11 +742,11 @@ test('Saved resolves public guides by category and ID, follows language refresh 
 });
 
 test('Walkaround filters unsafe views, paginates both groups and requests aircraft only on launch',t=>{
-  const hotels=Array.from({length:26},(_,i)=>({
+  const airports=Array.from({length:26},(_,i)=>({
     id:'h'+i,title:'Coast '+i,city:'Malmö',guideWalk:[{title:'Lobby',image:'https://example.test/lobby.jpg'}]
   }));
-  hotels.push({id:'bad',title:'Missing',guideWalk:[{image:'javascript:alert(1)'}]});
-  const {w,get,errors,messages}=setup(t,{hotels,airlines:[{id:'example',name:'Example Air',iataCode:'XA'}]});
+  airports.push({id:'bad',title:'Missing',guideWalk:[{image:'javascript:alert(1)'}]});
+  const {w,get,errors,messages}=setup(t,{airports,airlines:[{id:'example',name:'Example Air',iataCode:'XA'}]});
   const requests=()=>messages.filter(message=>message.type==='TRAVEL_INFO_REQUEST_AIRCRAFT');
   get('[data-browse="walk"]').click();
   assert.ok(get('[data-view-more]'));
@@ -772,12 +779,12 @@ test('Walkaround filters unsafe views, paginates both groups and requests aircra
 
 test('guide shortcuts expand the correct section and search can link to another guide and back',t=>{
   const {w,get,open,errors}=setup(t,{
-    hotels:[{id:'h',name:'Garden stay',sections:{
+    helpCenter:{topics:[{id:'h',title:'Before departure',sections:{
       rooms:{body:'Room types here'},facilities:{body:'Courtyard'},policies:{body:'Arrival information'}
-    }}],
-    tickets:[{id:'t',name:'Museum tickets',meetingPoint:'Front desk'}]
+    }}]},
+    articles:[{id:'t',name:'Boarding passes',meetingPoint:'Front desk'}]
   });
-  open('hotels','Garden stay');
+  open('faq','Before departure');
   get('[data-guide-jump="1"]').click();
   const section=get('.ti-reading details[data-guide-section][open]');
   assert.match(section.textContent,/Courtyard/);
@@ -788,13 +795,13 @@ test('guide shortcuts expand the correct section and search can link to another 
   get('[data-guide-all]').click();
   assert.equal(get('.ti-reading details[open]'),null);
   get('#tiDetailSearch').click();
-  get('#tiSearchInput').value='Museum tickets';
+  get('#tiSearchInput').value='Boarding passes';
   get('#tiSearchInput').dispatchEvent(new w.Event('input'));
   assert.equal(get('#tiWithin').hidden,true);
   get('[data-search-index]').click();
-  assert.equal(get('#tiDetail h1').textContent,'Museum tickets');
+  assert.equal(get('#tiDetail h1').textContent,'Boarding passes');
   get('#tiBack').click();
-  assert.equal(get('#tiDetail h1').textContent,'Garden stay');
+  assert.equal(get('#tiDetail h1').textContent,'Before departure');
   assert.deepEqual(errors,[]);
 });
 
@@ -816,5 +823,67 @@ test('Travel Info keeps cover ownership, empty states and retry behavior in the 
   assert.match(get('#tiCollectionResults').textContent,/Loading guides/);
   receive('TRAVEL_INFO_DATA',{airlines:[{id:'air',name:'Example Air',iataCode:'XA'}]});
   assert.match(get('#tiCollectionResults').textContent,/Example Air/);
+  assert.deepEqual(errors,[]);
+});
+
+test('country groups sort localized names, search across fields and keep the code independent of optional art',t=>{
+  const {w,get,errors}=setup(t,{airports:[
+    {id:'a',name:'Arlanda',city:'Stockholm',country:'SE',iata:'arn',logo:'https://example.test/station.svg'},
+    {id:'b',name:'A station without country',icaoCode:'TEST'},
+    {id:'c',name:'Zürich',country:'CH',iata:'ZRH'},
+    {id:'d',name:'Helsinki',country:'Finland',iata:'HEL',logo:'javascript:alert(1)'}
+  ]});
+  get('[data-launch=airports]').click();
+  const all=selector=>Array.from(w.document.querySelectorAll(selector),node=>node.textContent);
+  assert.deepEqual(all('.ti-airport-country'),['Finland','Sweden','Switzerland','Other airports']);
+  assert.deepEqual(all('.ti-airport-directory-code'),['HEL','ARN','ZRH','TEST']);
+  assert.equal(get('.ti-airport-directory-code img'),null);
+  assert.equal(w.document.querySelectorAll('.ta-watermark img').length,1);
+  const field=get('#tiDirectorySearch');
+  field.value='Sweden sto';
+  field.dispatchEvent(new w.Event('input'));
+  assert.deepEqual(all('.ti-airport-directory-code'),['ARN']);
+  get('.ta-watermark img').dispatchEvent(new w.Event('error'));
+  assert.equal(get('.ta-watermark').hidden,true);
+  assert.deepEqual(errors,[]);
+});
+
+test('the landing field suggests local matches, handles keyboard selection and offers private chat separately',t=>{
+  const {get,w,errors,messages}=setup(t,{airlines:[{id:'sk',name:'Scandinavian Airlines',iata:'SK'}],airports:[{...journeyAirport,country:'SE',city:'Stockholm'}]});
+  const input=get('#tiHeroSearch');
+  const ask=value=>{input.focus();input.value=value;input.dispatchEvent(new w.Event('input'))};
+  const key=key=>input.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  ask('What is the baggage allowance for SK?');
+  assert.match(get('#tiInlineSearch [data-search-index]').textContent,/Scandinavian Airlines.*Baggage/);
+  assert.equal(get('#tiSearchLayer').dataset.open,'false');
+  assert.equal(input.getAttribute('aria-expanded'),'true');
+  key('Escape');
+  assert.equal(input.getAttribute('aria-expanded'),'false');
+  ask('Show me departures at ARN');
+  assert.match(get('#tiInlineSearch [data-search-index]').textContent,/Arlanda.*Departures/);
+  key('Enter');
+  assert.equal(get('#tiAirportPanel-flight-info').hidden,false);
+  get('#tiBack').click();
+  ask('ARN');
+  assert.equal(get('#tiInlineSearch .ti-search-copy span').textContent,'Stockholm · Sweden');
+  get('#tiAsk').click();
+  assert.equal(messages.at(-1).type,'TRAVEL_INFO_OPEN_ALEXANDRA');
+  assert.doesNotMatch(JSON.stringify(messages.at(-1)),/ARN/);
+  assert.deepEqual(errors,[]);
+});
+
+test('airlines use the full logo, retain accessible names and recover from missing artwork',t=>{
+  const {get,w,errors}=setup(t,{airlines:[{id:'sk',name:'SAS',iata:'SK',logoIcon:'https://example.test/icon.svg',
+    logo:'https://example.test/wordmark.svg',logoDarkUrl:'https://example.test/dark.svg'}]});
+  get('[data-launch=airlines]').click();
+  const button=get('.ti-carrier');
+  assert.equal(button.getAttribute('aria-label'),'Open SAS');
+  assert.equal(button.querySelector('img').src,'https://example.test/wordmark.svg');
+  assert.equal(button.querySelector('source').media,'(prefers-color-scheme: dark)');
+  const fallback=button.querySelector('.ti-carrier-fallback');
+  assert.equal(fallback.hidden,true);
+  button.querySelector('img').dispatchEvent(new w.Event('error'));
+  assert.equal(fallback.hidden,false);
+  assert.equal(fallback.textContent,'SAS');
   assert.deepEqual(errors,[]);
 });
