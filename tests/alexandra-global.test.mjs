@@ -35,7 +35,7 @@ function fakeEmbed(parentType = '$w.Section') {
   };
 }
 
-function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human } = {}) {
+function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply } = {}) {
   const requests = [], paths = [];
   const timers = new Map();
   let timerId = 0;
@@ -48,7 +48,9 @@ function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/fl
     SITE_MAP, PAGE_BUILD_INTEGRATIONS, getSiteRoute, isSafeInternalRoute, normalizeSitePath, console,
     startAlexandraLiveKitSession: async input => { requests.push(input); return start ? start(input) : { ok:true, session:fakeRoom }; },
     getCustomerSupportBootstrap: async () => ({ workflows: [] }),
-    getCustomerSupportCase: async () => ({ livekitSession: { ...fakeRoom, roomName:'support-room' } }),
+    createCustomerSupportCase: create,
+    addCustomerLiveSupportMessage: reply,
+    getCustomerSupportCase: getCase || (async () => ({ livekitSession: { ...fakeRoom, roomName:'support-room' } })),
     requestCustomerHumanHandoff: async () => human || { caseId:'case-1', status:'queued' }
   });
   const options = { wixSelector: id => id === '#skandiAlexandraGlobalEmbed' && panel, enabled: () => true, navigate: path => paths.push(path), settings: () => ({ locale:'sv-SE', currency:'SEK' }), initialPath };
@@ -280,7 +282,10 @@ test('the actual widget keeps its LiveKit room on minimize and ignores messages 
   assert.equal(rooms[0].state, 'connected');
   w.document.querySelector('#closeBtn').click();
   await rooms[0].reply({readAll:async () => 'Reply while minimized'}, {identity:'alexandra'});
+  assert.equal(w.document.querySelector('#alexUnread').textContent, '1');
+  assert.equal(w.document.querySelector('#alexUnread').hidden, false);
   w.document.querySelector('#launcher').click();
+  assert.equal(w.document.querySelector('#alexUnread').hidden, true);
   send('SUPPORT_CHAT_OPEN', {alexandraSession:fakeRoom});
   await tick();
   assert.equal(rooms.length, 1);
@@ -324,4 +329,295 @@ test('the portrait follows the launcher and the greeting can open the chat or be
   widget('closeBtn').click();
   assert.equal(portrait.parentElement.id, 'launcher');
   assert.equal(widget('alexandraGreeting').hidden, true);
+});
+
+function widget(t, context = {}) {
+  const sent = [], parent = { postMessage: msg => sent.push(msg) };
+  const dom = new JSDOM(browserMarkup, { runScripts:'outside-only', url:'https://embed.example', pretendToBeVisual:true });
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  Object.defineProperty(w, 'parent', { value: parent });
+  w.eval(browserSource);
+  const send = (type, payload) => w.dispatchEvent(new w.MessageEvent('message', {
+    source:parent, data:{ source:'SKANDI_WIX_PARENT', type, payload }
+  }));
+  const id = key => w.document.getElementById(key);
+  function fill(values) {
+    for (const [key,value] of Object.entries(values)) {
+      id(key).value = value;
+      for (const type of ['input','change']) id(key).dispatchEvent(new w.Event(type, {bubbles:true}));
+    }
+  }
+  send('SUPPORT_CHAT_RESTORE', { active:true, open:true, ...context });
+  return { w, send, id, fill, sent };
+}
+
+test('route-specific questions suggest editable text, preserve restored drafts and never send on click', t => {
+  for (const [area, match] of [['checkout',/paying/],['flight',/check in/],['explore',/hotels/],['account',/documents/]]) {
+    const { send, id, sent } = widget(t, { area });
+    const prompt = id('alexPrompts').firstChild;
+    assert.match(prompt.textContent, match);
+    prompt.click();
+    assert.equal(id('input').value, prompt.textContent);
+    assert.equal(sent.at(-1).type, 'SUPPORT_CHAT_SNAPSHOT');
+    assert.equal(sent.at(-1).payload.messages.length, 0);
+    assert.equal(id('alexPrompts').hidden, true);
+    for (const language of ['SV','nb-NO','DA','FI','EN']) {
+      send('SUPPORT_CHAT_HOST_STATE',{active:true,area:'general',language});
+      assert.ok(id('alexFind').textContent.trim());
+      assert.ok(id('alexPrompts').firstChild.textContent);
+      id('alexPrompts').firstChild.click();
+      assert.equal(id('input').value, prompt.textContent);
+    }
+  }
+});
+
+test('quick help filters public summaries locally, escapes markup and restores focus on Escape', t => {
+  const { w, send, id, fill, sent } = widget(t, {area:'checkout',shortcuts:['myTrips'],draft:'Keep this'});
+  id('alexFind').focus();
+  id('alexFind').click();
+  assert.match(id('alexResultStatus').textContent, /Loading/);
+  assert.equal(id('alexTools').childElementCount, 0);
+  send('SUPPORT_CHAT_BOOTSTRAP',{articles:[
+    {title:'Transfers',summary:'Helsinki'},
+    {title:'Málaga <img src=x>',summary:'<script>bad()</script>',keywords:'hotel'},
+    {title:'Hotel',summary:'Málaga'}
+  ]});
+  fill({alexLookup:'hotel malaga'});
+  assert.equal(id('alexResults').childElementCount,2);
+  assert.equal(id('alexResults').querySelector('img,script'),null);
+  assert.match(id('alexResults').textContent,/bad\(\)/);
+  fill({alexLookup:'unknown'});
+  assert.match(id('alexResultStatus').textContent,/No matches/);
+  send('SUPPORT_CHAT_BOOTSTRAP',{articles:[]});
+  assert.match(id('alexResultStatus').textContent,/No articles/);
+  id('alexLookup').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  assert.equal(w.document.activeElement,id('alexFind'));
+  assert.equal(id('input').value,'Keep this');
+  assert.deepEqual(sent.map(msg=>msg.type),['SUPPORT_CHAT_READY']);
+});
+
+const workflows = [
+  {key:'general',topics:[]},
+  {key:'flight',requiredFields:['flightAirline','flightNumber','depAirport','arrAirport']},
+  {key:'baggage',requiredFields:['bagType','bagColor','bagBrand'],guidance:{noPir:'Report guidance'},
+    conditionalRequirements:[{when:{field:'hasPir',equals:'yes'},required:['pirNumber']}]}
+];
+const contact = {contactName:'Test User',contactEmail:'test@example.test',subject:'Question',description:'Example request'};
+const submission = 'SUPPORT_CHAT_SUBMIT_FORM';
+
+test('flight case requires a complete route and preserves input on a failed or unrelated acknowledgement', t => {
+  const { w, id, send, fill, sent } = widget(t);
+  send('SUPPORT_CHAT_BOOTSTRAP',{workflows});
+  id('formBtn').click();
+  fill({...contact,category:'flight',contactEmail:'invalid',subject:'?',description:'test'});
+  id('submitForm').click();
+  assert.equal(w.document.activeElement,id('contactEmail'));
+  assert.equal(id('subject').getAttribute('aria-invalid'),'true');
+  assert.equal(id('description').getAttribute('aria-invalid'),'true');
+  fill(contact);
+  id('submitForm').click();
+  assert.equal(w.document.activeElement,id('alexAirline'));
+  assert.equal(sent.some(item=>item.type===submission),false);
+  fill({alexAirline:'Test airline',alexFlight:'XX100',alexOrigin:'AAA',alexDestination:'BBB'});
+  id('submitForm').click();
+  id('submitForm').click();
+  const request = sent.at(-1);
+  assert.equal(sent.filter(item=>item.type===submission).length,1);
+  assert.equal(request.payload.input.flightNumber,'XX100');
+  assert.equal(request.payload.input.depAirport,'AAA');
+  assert.equal('bagColor' in request.payload.input,false);
+  assert.equal(id('submitForm').disabled,true);
+  send('SUPPORT_CHAT_CASE_CREATED',{requestId:'other',caseId:'unrelated'});
+  send('SUPPORT_CHAT_ERROR',{action:'connect'});
+  assert.equal(id('submitForm').disabled,true);
+  send('SUPPORT_CHAT_CASE_CREATED',{requestId:request.requestId,ok:true});
+  assert.equal(id('submitForm').disabled,false);
+  assert.equal(id('description').value,contact.description);
+  assert.match(id('formNotice').textContent,/unconfirmed/);
+  id('submitForm').click();
+  const success = {requestId:sent.at(-1).requestId,ok:true,caseId:'case-42',caseRef:'REF-42'};
+  send('SUPPORT_CHAT_CASE_CREATED',success);
+  send('SUPPORT_CHAT_CASE_CREATED',success);
+  assert.equal(id('messages').textContent.split('REF-42').length,2);
+  assert.equal(id('formSheet').classList.contains('open'),false);
+  assert.equal(id('description').value,'');
+  assert.equal(id('alexAirline').value,'');
+});
+
+test('PIR follows the selected workflow and hidden details never enter a case or chat snapshot', t => {
+  const { id, send, fill, sent } = widget(t);
+  send('SUPPORT_CHAT_BOOTSTRAP',{workflows});
+  id('formBtn').click();
+  fill({...contact,category:'flight',alexFlight:'XX123'});
+  fill({category:'baggage',bagType:'case',bagBrand:'example',bagColor:'red',hasPir:'yes'});
+  id('submitForm').click();
+  assert.equal(id('pirNumber').getAttribute('aria-invalid'),'true');
+  fill({pirNumber:'hidden-report',hasPir:'no'});
+  assert.equal(id('alexPirAdvice').textContent,'Report guidance');
+  id('submitForm').click();
+  const request = sent.at(-1);
+  assert.equal(request.type,submission);
+  assert.equal(request.payload.input.bagColor,'red');
+  assert.equal('pirNumber' in request.payload.input,false);
+  assert.equal('flightNumber' in request.payload.input,false);
+  send('SUPPORT_CHAT_ERROR',{action:submission,requestId:request.requestId});
+  assert.equal(id('submitForm').disabled,false);
+  assert.equal(id('bagBrand').value,'example');
+  send('SUPPORT_CHAT_OPEN',{mode:'FORM',formPrefill:{category:'flight',subject:'overwrite'}});
+  assert.equal(id('subject').value,contact.subject);
+  id('formClose').click();
+  id('closeBtn').click();
+  assert.doesNotMatch(JSON.stringify(sent.find(item=>item.type==='SUPPORT_CHAT_SNAPSHOT')), /hidden-report|example\.test/);
+  send('SUPPORT_CHAT_FORCE_CLOSE',{});
+  for (const key of ['contactEmail','pirNumber','bagBrand','alexFlight','description']) assert.equal(id(key).value,'');
+});
+
+test('only the current host can invoke a registered shortcut and checkout keeps help in place', async () => {
+  const { panel, bridge, paths } = controller();
+  await panel.receive('SUPPORT_CHAT_READY');
+  const context = panel.sent.find(item=>item.type==='SUPPORT_CHAT_RESTORE').payload;
+  assert.equal(context.area,'flight');
+  assert.ok(context.shortcuts.includes('travelInfo'));
+  const go = shortcut=>panel.receive('SUPPORT_CHAT_NAVIGATE',{shortcut});
+  await go('travelInfo');
+  await go('staff');
+  await go('https://example.test');
+  for (const key of ['bookingFlow','storeCheckout']) {
+    bridge.onRouteChange(getSiteRoute(key));
+    assert.equal(panel.sent.filter(item=>item.type==='SUPPORT_CHAT_HOST_STATE').at(-1).payload.shortcuts.length,0);
+    await go('myTrips');
+  }
+  assert.deepEqual(paths,[getSiteRoute('travelInfo')]);
+});
+
+test('the bridge coalesces pending writes, rejects incomplete confirmations and ignores late identity results', async () => {
+  let count = 0, finish;
+  const { panel, bridge } = controller({create:()=>new Promise(resolve=>{count++;finish=resolve;})});
+  await panel.receive('SUPPORT_CHAT_READY');
+  const submit = requestId=>panel.receive(submission,{requestId,input:{}});
+  const first = submit('first');
+  await submit('first');
+  assert.equal(count,1);
+  finish({ok:true});
+  await first;
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  const second = submit('second');
+  finish({ok:false,caseId:'invalid'});
+  await second;
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  const last = submit('last');
+  bridge.clear();
+  finish({ok:true,caseId:'stale'});
+  await last;
+  assert.equal(panel.sent.some(item=>item.type==='SUPPORT_CHAT_CASE_CREATED'),false);
+});
+
+test('an existing handoff uses the member case and rejects messages for any other case', async () => {
+  const saved=[];
+  const {panel, store} = controller({
+    getCase:async ({caseId})=>({case:{caseId,status:'open'},livekitSession:fakeRoom,messages:[{body:'private case history'}]}),
+    reply:async input=>{saved.push(input); return {ok:true,caseId:input.caseId,sentMessage:{content:input.content}};}
+  });
+  await panel.receive('SUPPORT_CHAT_READY');
+  await panel.receive('SUPPORT_CHAT_START_HUMAN',{caseId:'case-A',resume:true});
+  assert.equal(panel.sent.at(-1).payload.status,'live');
+  assert.doesNotMatch(JSON.stringify(panel.sent.at(-1)),/private case history/);
+  await panel.receive('SUPPORT_CHAT_HUMAN_MESSAGE',{caseId:'case-B',content:'wrong case'});
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  await panel.receive('SUPPORT_CHAT_HUMAN_MESSAGE',{caseId:'case-A',content:'sample'});
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_HUMAN_MESSAGE_SAVED');
+  assert.equal(saved.length,1);
+  assert.doesNotMatch(store.get(storageKey),/only-in-memory/);
+});
+
+test('a duplicate acknowledgement or command cannot create another case, and identity changes reset the guard', async () => {
+  let writes = 0;
+  const { panel, bridge, memberAs } = controller({create:async()=>({ok:true,caseId:'case-'+(++writes)})});
+  await panel.receive('SUPPORT_CHAT_READY');
+  const submit = ()=>panel.receive(submission,{requestId:'request-one'});
+  await submit();
+  await submit();
+  assert.equal(writes,1);
+  memberAs('member-two');
+  await bridge.refreshIdentity();
+  await submit();
+  assert.equal(writes,2);
+});
+
+test('expired chat reconnects only on demand and never sends a draft automatically', t => {
+  const { id, sent, send } = widget(t,{expired:true,draft:'Draft before reconnect'});
+  assert.equal(id('alexRetry').hidden,false);
+  assert.match(id('messages').textContent,/session ended/);
+  id('alexRetry').click();
+  id('alexRetry').click();
+  assert.equal(sent.filter(m=>m.type==='SUPPORT_CHAT_START_ALEXANDRA').length,1);
+  send('SUPPORT_CHAT_ERROR',{action:'connect'});
+  assert.equal(id('alexRetry').hidden,false);
+  assert.equal(id('input').value,'Draft before reconnect');
+  assert.equal(id('messages').querySelector('.mine'),null);
+});
+
+test('existing page context supplies prompts without requiring a host update or exposing links', t => {
+  const { id, send } = widget(t, {pagePath:getSiteRoute('storeCheckout')});
+  assert.match(id('alexPrompts').textContent,/paying/);
+  assert.equal(id('alexTools').childElementCount,0);
+  send('SUPPORT_CHAT_HOST_STATE',{active:true,pagePath:getSiteRoute('travelInfo')});
+  assert.match(id('alexPrompts').textContent,/check in/);
+  send('SUPPORT_CHAT_HOST_STATE',{active:true,pagePath:getSiteRoute('destinations')});
+  assert.match(id('alexPrompts').textContent,/hotels/);
+  send('SUPPORT_CHAT_HOST_STATE',{active:true,pagePath:getSiteRoute('myProfile')});
+  assert.match(id('alexPrompts').textContent,/documents/);
+});
+
+test('an already queued handoff verifies the member case without starting a room or another handoff', async () => {
+  const lookups = [];
+  const { panel } = controller({
+    getCase: async input => {
+      lookups.push(input);
+      return { case: { caseId:input.caseId, status:'open' }, livekitSession:fakeRoom };
+    }
+  });
+  await panel.receive('SUPPORT_CHAT_READY');
+  await panel.receive('SUPPORT_CHAT_START_HUMAN',{caseId:'queue-A',resume:true,status:'queued'});
+  assert.equal(lookups.length,1);
+  assert.equal(lookups[0].caseId,'queue-A');
+  assert.equal(lookups[0].resumeLiveChat,false);
+  assert.equal(panel.sent.at(-1).payload.status,'queued');
+  assert.equal(panel.sent.at(-1).payload.livekitSession,undefined);
+  await panel.receive('SUPPORT_CHAT_HUMAN_MESSAGE',{caseId:'queue-A',content:'test'});
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+});
+
+test('a guest or a mismatched support case cannot resume an existing handoff', async () => {
+  let lookups = 0;
+  const { panel, bridge, memberAs } = controller({
+    getCase: async () => {
+      lookups++;
+      return { case: {caseId:'different',status:'open'}, livekitSession:fakeRoom };
+    }
+  });
+  await panel.receive('SUPPORT_CHAT_READY');
+  const resume = () => panel.receive('SUPPORT_CHAT_START_HUMAN',{caseId:'target',resume:true});
+  await resume();
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  memberAs(null);
+  await bridge.refreshIdentity();
+  await resume();
+  assert.equal(lookups,1);
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_ERROR');
+  assert.equal(panel.sent.some(msg=>msg.type==='SUPPORT_CHAT_HUMAN_HANDOFF'),false);
+});
+
+test('the active widget sends a named shortcut after saving the draft and minimizes first', t => {
+  const { id, sent } = widget(t, {area:'flight',shortcuts:['myTrips','unknown','travelInfo'],draft:'Draft'});
+  id('alexFind').click();
+  assert.equal(id('alexTools').childElementCount,2);
+  id('alexTools').firstChild.click();
+  assert.deepEqual(sent.slice(-3).map(msg=>msg.type),[
+    'SUPPORT_CHAT_SNAPSHOT','SUPPORT_CHAT_PANEL_CLOSE','SUPPORT_CHAT_NAVIGATE'
+  ]);
+  assert.equal(sent.at(-3).payload.draft,'Draft');
+  assert.equal(sent.at(-1).payload.shortcut,'myTrips');
+  assert.equal(sent.at(-1).payload.path,undefined);
 });
