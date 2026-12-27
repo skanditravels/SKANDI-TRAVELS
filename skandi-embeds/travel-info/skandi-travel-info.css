@@ -4483,3 +4483,164 @@ html:has(#tiWalkaroundApp[open]),body:has(#tiWalkaroundApp[open]){overflow:hidde
   #tiWalkaroundApp .ti-scene-title :is(p,small){display:none}
   #tiWalkaroundApp .ti-walkaround-detail{padding-block:8px}
 }
+
+/* Travel Info • airport guide */
+#tiDetail .ti-airport-guide{
+  --ta-ink:#08243a;--ta-mint:#9cfbe5;--ta-line:#d6e3eb;--ta-pad:clamp(15px,2.4vw,28px);
+  color:var(--ta-ink);background:transparent;container:airport / inline-size
+}
+#tiDetail .ti-airport-guide :is(.ti-guide-header,.ta-finder,.ti-airport-journey){margin:0}
+#tiDetail .ti-airport-guide .ti-guide-header{
+  position:relative;isolation:isolate;display:block;border-radius:20px 20px 0 0;
+  background:radial-gradient(ellipse at 80% 65%,#166980 0,#0a364e 38%,#061422 85%)
+}
+#tiDetail .ti-airport-guide .ti-guide-header-image{
+  display:block;position:absolute;inset:0 0 0 auto;width:65%;height:100%;max-height:none;opacity:.56;z-index:-2;
+  mask-image:linear-gradient(90deg,transparent,#000 85%)
+}
+#tiDetail .ti-airport-guide .ti-guide-header-copy{position:relative;padding:var(--ta-pad) var(--ta-pad) 10px;gap:10px 14px}
+.ta-runway{position:absolute;right:0;bottom:0;width:min(66%,640px);pointer-events:none;z-index:-1}
+.has-image .ta-runway{display:none}
+.ta-instrument{display:flex;align-items:center;gap:16px;width:100%;color:var(--ta-mint)}
+.ta-instrument strong{font:600 clamp(1.85rem,4vw,2.7rem)/1 ui-monospace,monospace;letter-spacing:.045em}
+.ta-instrument span{display:flex;gap:9px;align-items:center;padding-left:16px;border-left:1px solid #ffffff50;color:#c6e3eb;font-size:.87rem}
+.ta-instrument time{font:600 1.12rem/1 ui-monospace,monospace;color:white}
+#tiDetail .ti-airport-guide .ti-guide-header h1{max-width:22ch;font-size:clamp(1.5rem,3.3vw,2.45rem);text-wrap:balance;letter-spacing:-.035em}
+#tiDetail .ti-airport-guide .ti-guide-header p{font-size:1rem}
+#tiDetail .ti-airport-guide .ti-guide-logo{padding:6px;border-radius:9px;background:#fff}
+#tiDetail .ti-airport-guide .ti-guide-links{flex:0 1 auto;gap:7px;align-items:center}
+#tiDetail .ti-airport-guide .ti-guide-header-copy>div:has(h1){flex:1 0 70%}
+#tiDetail .ti-airport-guide .ti-guide-links :is(a,button),#tiDetail .ti-airport-guide .ti-guide-share summary{
+  border:0;padding:7px 10px;min-height:40px;color:#fff;background:#082335b5;font-size:.9rem;border-radius:8px;font-weight:550
+}
+#tiDetail .ti-airport-guide .ti-guide-links .ti-map-link{background:var(--ta-mint);color:#06283b}
+#tiDetail .ti-airport-guide .ti-guide-share{margin:0;min-width:0}
+#tiDetail .ti-airport-guide .ti-guide-share[open]{flex-basis:100%}
+#tiDetail .ti-airport-guide .ti-guide-links :is(a,button):hover,#tiDetail .ti-airport-guide .ti-guide-share summary:hover{background:#fff;color:var(--ta-ink)}
+.ta-finder{padding:10px var(--ta-pad) 18px;background:#071e2e;border-radius:0 0 18px 18px}
+.ta-fields{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+.ta-search{display:flex;align-items:center;gap:10px;background:#fff;border-radius:10px;min-width:0;flex:1 1 240px;padding:0 14px;color:#226381}
+.ta-search svg{flex:none;width:22px;height:22px}
+#tiDetail .ta-fields :is(select,input){min-width:0;min-height:50px;width:100%;border:0;border-radius:10px;background:white;font:inherit;font-size:1rem;color:var(--ta-ink)}
+#tiDetail .ta-fields select{width:auto;max-width:100%;flex:0 1 auto;background:#15384d;color:#fff;border:1px solid #477487;padding:0 12px;cursor:pointer}
+#tiDetail .ta-fields input{outline:0;padding:0;appearance:auto}
+#tiDetail .ta-fields input::placeholder{color:#4c6372;opacity:1}
+.ta-search:focus-within,#tiDetail .ta-fields select:focus-visible{outline:2px solid var(--ta-mint);outline-offset:2px}
+#tiAirportMatches{max-height:min(340px,45vh);overflow:auto;overscroll-behavior:contain;margin-top:10px;border-radius:10px;background:white}
+#tiAirportMatches p{padding:14px;color:#30465d;margin:0}
+#tiAirportMatches button{
+  width:100%;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto 18px;align-items:center;gap:12px;min-height:48px;
+  border:0;border-bottom:1px solid var(--ta-line);background:white;font:inherit;text-align:left;cursor:pointer;color:var(--ta-ink);overflow-wrap:anywhere
+}
+#tiAirportMatches button:is(:hover,:focus-visible){background:#def7f4;outline-offset:-3px}
+#tiAirportMatches small{color:#22617a}
+#tiDetail .ti-airport-guide .ti-airport-journey{
+  grid-template-columns:minmax(0,1fr) minmax(350px,52%);align-items:center;gap:12px 20px;
+  padding:18px var(--ta-pad);margin-block:12px;background:#f2f7fa;border:1px solid var(--ta-line);border-radius:16px
+}
+#tiDetail .ti-airport-guide .ti-airport-journey-top{justify-content:flex-start}
+#tiDetail .ti-airport-guide .ti-airport-journey-top h2{font-size:1.3rem;font-weight:650;letter-spacing:-.035em}
+#tiDetail .ti-airport-guide .ti-airport-journey-choices{gap:2px;padding:4px;border-radius:12px;background:#e1eaf0}
+#tiDetail .ti-airport-guide .ti-airport-journey-choices button{background:none;border:0;font-size:.94rem;min-height:40px}
+#tiDetail .ti-airport-guide .ti-airport-journey-choices button[aria-pressed=true]{color:#fff;background:#0b344d;box-shadow:0 3px 8px #0b3e5920}
+#tiDetail .ti-airport-guide .ti-airport-journey>:is(.ti-airport-journey-legs,.ti-guide-card,.ta-shortcuts){grid-column:1/-1;min-width:0}
+.ta-shortcuts,.ta-days{display:flex;flex-wrap:wrap;gap:6px}
+.ta-shortcuts{order:4}
+#tiDetail :is(.ta-shortcuts,.ta-days) button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:6px 11px;border-radius:8px;
+  background:white;color:#11516a;border:1px solid var(--ta-line);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;overflow-wrap:anywhere
+}
+#tiDetail .ta-shortcuts svg{width:14px;height:14px;transform:rotate(90deg)}
+#tiDetail .ta-days button{min-height:44px}
+#tiDetail :is(.ta-shortcuts,.ta-days) button:hover,#tiDetail .ta-days [aria-pressed=true]{background:#d4f5ee;color:#0a404d;border-color:#73c6bd}
+#tiDetail .ti-airport-guide .ti-airport-lookup-form{display:flex;flex-wrap:wrap;align-items:end;gap:10px}
+#tiDetail .ti-airport-guide .ti-airport-lookup-form label{flex:1 1 135px;min-width:0}
+#tiDetail .ti-airport-guide .ti-airport-lookup-form .ti-airport-booked-choice{flex-basis:100%}
+#tiDetail .ti-airport-guide .ti-airport-lookup-form :is(select,input){font-size:1rem;max-width:100%;border-color:#bacdd8}
+.ti-airport-lookup-form [name=flightNumber]{text-transform:uppercase;letter-spacing:.05em}
+#tiDetail .ti-airport-guide .ti-airport-lookup-form .ti-btn{background:#083952;border:0;color:white;min-height:44px;flex:1 1 100px;white-space:normal}
+#tiDetail .ti-airport-guide .ti-airport-lookup-form .ti-btn:hover{background:#065b74}
+#tiDetail .ti-airport-guide .ti-place-tour{background:#0b344d;color:#fff;margin-block:10px;padding:0 18px;border:0}
+#tiDetail .ti-airport-guide .ti-place-tour summary{color:var(--ta-mint);padding:14px 0}
+#tiDetail .ti-airport-guide .ti-guide-tabs{
+  display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:thin;padding:5px;margin-block:12px;scroll-margin-top:92px;
+  box-shadow:0 4px 14px #0b344d09;border-radius:13px;background:#fff;border-color:var(--ta-line)
+}
+#tiDetail .ti-airport-guide .ti-guide-tabs button{flex:1 0 auto;min-height:46px;white-space:nowrap}
+#tiDetail .ti-airport-guide .ti-guide-tabs button[aria-selected=true]{background:#0b344d}
+#tiDetail .ti-airport-guide :is([data-guide-section],.ti-guide-entry,.ti-terminal-airline-list li,.ti-guide-fold,[data-ti-swedavia]){scroll-margin-top:165px}
+#tiDetail .ti-airport-guide :is([data-guide-section],.ti-guide-entry,[data-ti-swedavia]):focus{outline:2px solid #318a9a;outline-offset:-2px}
+#tiDetail .ti-airport-guide [data-guide-section]{border-radius:14px;padding:var(--ta-pad);border-color:var(--ta-line)}
+#tiDetail .ti-airport-guide [data-guide-section] h2{display:flex;align-items:center;gap:9px;margin-bottom:12px;font-size:1.25rem;letter-spacing:-.025em}
+#tiDetail .ti-airport-guide [data-guide-section] h2::before{content:"";height:1em;width:4px;border-radius:2px;background:#249892}
+#tiDetail .ti-airport-guide .ti-guide-entries{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+#tiDetail .ti-airport-guide .ti-guide-entry{border-radius:10px;padding:15px}
+#tiDetail .ti-airport-guide .ti-guide-entry strong{font-size:1rem}
+#tiDetail .ti-airport-guide .ti-guide-copy{font-size:1rem;line-height:1.55;max-width:76ch;text-wrap:pretty}
+@container airport (max-width:740px){
+  #tiDetail .ti-airport-guide .ti-airport-journey{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
+  #tiDetail .ti-airport-guide .ti-airport-journey-choices button{font-size:.85rem;padding-inline:2px}
+  #tiDetail .ti-airport-guide .ti-guide-header-copy{gap:8px}
+  #tiDetail .ti-airport-guide .ti-guide-header h1{max-width:18ch}
+  .ta-runway{width:440px;max-width:none;bottom:auto;top:0;right:-40px;opacity:.58;mask-image:linear-gradient(90deg,transparent 35%,#000 75%)}
+  #tiDetail .ti-airport-guide .ti-guide-links{gap:5px}
+  #tiDetail .ti-airport-guide .ti-guide-links :is(a,button),#tiDetail .ti-airport-guide .ti-guide-share summary{font-size:.83rem;padding:8px}
+  #tiDetail .ti-airport-guide .ti-guide-tabs{scroll-margin-top:4px}
+  #tiDetail .ti-airport-guide :is([data-guide-section],.ti-guide-entry,.ti-terminal-airline-list li,.ti-guide-fold,[data-ti-swedavia]){scroll-margin-top:88px}
+  .ta-days{flex:1 1 auto}
+  .ta-days button{flex:1}
+  #tiAirportMatches button{grid-template-columns:1fr auto;gap:2px 6px}
+  #tiAirportMatches svg{grid-column:2;grid-row:1/3}
+  #tiAirportMatches small{grid-column:1}
+}
+@container airport (max-width:480px){
+  #tiDetail .ta-fields select{flex:1 1 100%;min-height:44px}
+  #tiDetail .ta-fields input{font-size:16px}
+  #tiDetail .ti-airport-guide .ti-airport-journey-top h2{font-size:1.1rem}
+  #tiDetail .ta-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tiDetail .ta-shortcuts button{justify-content:space-between;font-size:.82rem;text-align:left;padding-inline:8px}
+}
+
+
+#tiHome .ta-station{min-width:0;display:flex;flex-direction:column;padding:8px 0;border-bottom:1px solid #d9e5ec}
+#tiHome .ta-station .ti-guide-result{flex:1;width:100%;border:0;border-radius:12px;padding:8px}
+#tiHome .ta-station .ti-airport-directory-code{background:#0b344d;color:#9cfbe5;font:600 .85rem ui-monospace,monospace;padding:4px 6px}
+.ta-station-actions{display:flex;flex-wrap:wrap;gap:5px;margin:3px 8px 6px}
+#tiHome .ta-station-actions :is(a,button){
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f0f6f9;
+  color:#13465d;padding:6px 9px;min-height:40px;border-radius:8px;font:inherit;font-size:.84rem;font-weight:600;
+  text-decoration:none;cursor:pointer;flex:1 0 auto
+}
+#tiHome .ta-station-actions svg{width:14px;height:14px}
+#tiHome .ta-station-actions :is(a,button):hover{background:#dbf7f1}
+@container airport (max-width:850px){
+  #tiDetail .ti-airport-guide .ti-guide-tabs{gap:1px;padding:3px}
+  #tiDetail .ti-airport-guide .ti-guide-tabs button{flex:1 1 0;flex-direction:column;gap:4px;min-width:0;padding:5px 0;white-space:normal}
+  #tiDetail .ti-airport-guide .ti-guide-tabs [data-ti-tab-label]{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #tiDetail .ti-airport-guide .ti-guide-tabs button:after{content:attr(data-ta-short);font-size:clamp(.65rem,3.2cqi,.85rem);line-height:1.25;overflow-wrap:anywhere;letter-spacing:-.02em}
+}
+@container airport (max-width:540px){
+  #tiDetail .ti-airport-guide .ti-guide-header-copy{gap:5px;padding-bottom:2px}
+  #tiDetail .ti-airport-guide .ti-guide-header-copy>div:has(h1){flex-basis:calc(100% - 70px)}
+  #tiDetail .ti-airport-guide .ti-guide-header p{font-size:.9rem}
+  #tiDetail .ti-airport-guide .ti-guide-links [data-ta-short],#tiDetail .ti-airport-guide .ti-guide-share summary{font-size:0;padding:6px 7px;display:flex;align-items:center;gap:0}
+  #tiDetail .ti-airport-guide .ti-guide-header [data-ta-short]:after{content:attr(data-ta-short);font-size:.84rem;line-height:1.2}
+  #tiDetail .ti-airport-guide .ti-guide-header [data-ta-short] svg{display:none}
+  #tiDetail .ti-airport-guide .ti-guide-links{flex-basis:auto}
+  #tiDetail .ti-airport-guide .ti-guide-share{flex:none}
+  #tiDetail .ti-airport-guide .ti-guide-share[open]{flex:1 1 100%}
+  .ta-runway{width:410px;right:-60px;opacity:.7;mask-image:linear-gradient(90deg,transparent 38%,#000 77%),linear-gradient(0deg,transparent,#000 35%);mask-composite:intersect}
+  .ta-finder{padding-block:8px 12px}
+  #tiDetail .ti-airport-guide .ti-airport-journey{gap:8px}
+  #tiDetail .ti-airport-guide .ti-airport-journey-choices{padding:3px}
+  #tiDetail .ti-airport-guide .ti-airport-journey-choices button{font-size:clamp(.75rem,3.85cqi,.9rem)}
+  #tiDetail .ti-airport-guide .ti-airport-lookup-form{gap:7px}
+  #tiDetail .ti-airport-guide .ti-airport-lookup-form label{font-size:.8rem}
+  #tiDetail .ti-airport-guide .ti-airport-lookup-form label:has([name=flightNumber]){flex:1 1 95px}
+  #tiDetail .ti-airport-guide .ti-airport-lookup-form label:has([name=flightDate]){flex:1 1 155px}
+  #tiDetail .ti-airport-guide .ti-airport-lookup-form .ti-btn{flex:1 1 94px;padding-inline:7px;border-radius:8px}
+  #tiDetail .ta-days{flex:1 0 auto;gap:3px}
+  #tiDetail .ta-days button{padding-inline:6px;font-size:.8rem;flex:auto;white-space:nowrap}
+  .ta-search{padding-inline:9px;gap:6px}
+  .ta-shortcuts{order:0}
+}
