@@ -1369,8 +1369,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/support/skandi-support.receiver.html",
       "receiverFile": "skandi-embeds/support/skandi-support.receiver.html",
-      "sha256": "814c136fd91d6bec051a2301c94017c2b6867ca55a3a39256e4b4cd4187e0b62",
-      "bytes": 571066
+      "sha256": "04a969110c59d7842e524c6cf03d00bcebb4763cde6dd06c29f94943ccc08665",
+      "bytes": 609860
     },
     {
       "key": "newsroom",
@@ -1662,8 +1662,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-checkout/skandi-store-checkout.receiver.html",
       "receiverFile": "skandi-embeds/store-checkout/skandi-store-checkout.receiver.html",
-      "sha256": "97593abddf15e0ef71baedb0e9808551e2f2811f38947bf7808b76049cdea6de",
-      "bytes": 428419
+      "sha256": "b4565bae17633bf5aa377ed8087baf571f4d76c9680daf2c1e4a97ea7e2cbf0c",
+      "bytes": 467213
     },
     {
       "key": "storeConfirmation",
@@ -1731,8 +1731,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-confirmation/skandi-store-confirmation.receiver.html",
       "receiverFile": "skandi-embeds/store-confirmation/skandi-store-confirmation.receiver.html",
-      "sha256": "753a65054effca2b79072b5a03ffe8cb827d3c6ae0741a48c66993a653e23597",
-      "bytes": 414216
+      "sha256": "dcc0daceb7f3925c49745e4c380d4ac8ab4dcee648f6b88abc2bd022da2ec180",
+      "bytes": 453010
     },
     {
       "key": "ourNetwork",
@@ -4373,8 +4373,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
       "receiverFile": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
-      "sha256": "1d9c9b1aff2edb68574277a2ed227ef93c5e65ee10cd16bc1f9df5e3f1852827",
-      "bytes": 757222
+      "sha256": "c165a52a25562f5db73f7a0cd074e9325aaef19ec1f7d8921f614f00f5a4ff27",
+      "bytes": 796016
     },
     {
       "key": "customerDocumentCenter",
