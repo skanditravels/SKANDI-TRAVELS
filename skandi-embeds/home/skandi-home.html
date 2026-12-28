@@ -324,11 +324,36 @@
     <button class="home-text-button" type="button" data-route-key="travelInfo" data-i18n="home.commercial.before">Before you travel</button>
   </div>
   <div id="home-feedback" role="status"></div>
-<section class="content-section home-quick-services" aria-label="Travel management">
-  <button type="button" data-route-key="myTrips" data-i18n="home.plan.trips">My Trips</button>
-  <button type="button" data-route-key="flightStatus" data-i18n="home.commercial.flightStatus">Flight status</button>
-  <button type="button" data-route-key="support" data-i18n="home.commercial.support">Travel support</button>
-</section>
+<nav class="content-section home-shortcuts" data-i18n-aria-label="home.new.shortcuts" aria-label="Trip shortcuts">
+  <button type="button" data-jump="home-offers" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M8 7v14m8-14v14"/></svg>
+    <span data-i18n="home.plan.packages">Packages</span>
+  </button>
+  <button type="button" data-jump="mixed-section" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg>
+    <span data-i18n="home.plan.destinations">Destinations</span>
+  </button>
+  <button type="button" data-jump="home-hotels" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M3 20v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 17h18M7 12V9h4v3m2 0V9h4v3"/></svg>
+    <span data-i18n="home.tabs.hotels">Hotels</span>
+  </button>
+  <button type="button" data-jump="home-experiences" hidden>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19h20L15 6l-5 9-3-5-5 9Zm10-7 3 1.5 3-1.5"/><circle cx="6" cy="5" r="2"/></svg>
+    <span data-i18n="home.new.explore">Experiences</span>
+  </button>
+  <button type="button" data-route-key="myTrips">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2"/></svg>
+    <span data-i18n="home.plan.trips">My Trips</span>
+  </button>
+  <button type="button" data-route-key="flightStatus">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M3 9l4 2 4-1.5L7 4l3-1 6 5 4-1.2c3-.7 3.7 2.6 1 3.5L6 16l-4-6z"/></svg>
+    <span data-i18n="home.commercial.flightStatus">Flight status</span>
+  </button>
+  <button type="button" data-route-key="support">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13v-1a9 9 0 0 1 18 0v5c0 3-3 4-7 4M3 12h4v6H5a2 2 0 0 1-2-2zm18 0h-4v6h4"/></svg>
+    <span data-i18n="home.commercial.support">Travel support</span>
+  </button>
+</nav>
 
 <section class="content-section home-planning" id="home-planning" aria-labelledby="planning-title" hidden>
   <div>
@@ -348,22 +373,38 @@
 <section class="content-section home-discovery home-commercial-section" id="home-offers" aria-labelledby="home-offers-title" hidden>
   <div class="home-section-head"><h2 id="home-offers-title" data-content-id="home-offers-title" data-i18n="home.commercial.offers">Featured packages</h2><button class="home-text-button" type="button" data-route-key="packages" data-i18n="home.commercial.searchPackages">Search packages</button></div>
   <p class="home-section-intro" data-content-id="home-offers-copy" data-i18n="home.commercial.offersCopy">Explore selected packages and check current availability.</p>
+  <div class="home-facets" id="home-departures" role="group" data-i18n-aria-label="home.plan.packages" hidden></div>
   <div class="home-discovery-grid" id="home-offers-grid"></div>
 </section>
 <section class="content-section home-discovery" id="mixed-section" aria-labelledby="discovery-title" hidden>
-  <h2 class="section-title" id="discovery-title" data-content-id="home-discovery-title" data-i18n="home.commercial.destinations">Explore our destinations</h2>
-  <p class="home-section-intro" data-content-id="home-discovery-copy" data-i18n="home.commercial.destinationsCopy">Find your next destination by the kind of journey you enjoy.</p>
-  <div id="home-interest-filters" class="home-facets home-interest-filters" role="group" aria-label="Travel interests" data-i18n-aria-label="home.commercial.interests" hidden></div>
   <div class="home-section-head">
-    <div class="home-facets" role="group" aria-label="Filter trip ideas" data-i18n-aria-label="home.plan.filters">
-    </div>
-    <button type="button" class="home-text-button home-map-link" data-route-key="destinations" data-i18n="home.plan.map">Explore the map</button>
+    <h2 class="section-title" id="discovery-title" data-content-id="home-discovery-title" data-i18n="home.commercial.destinations">Explore our destinations</h2>
+    <button type="button" class="home-text-button home-map-link" data-route-key="destinations" data-i18n="home.new.allPlaces">All destinations</button>
   </div>
-  <div id="discovery-tools">
-    <select id="discovery-month" data-i18n-aria-label="home.new.month"></select>
-    <label id="stay-limit"><span data-i18n="home.new.stayLimit">Max stay total</span>
-      <input type="number" min="1" max="10000000" inputmode="numeric" id="discovery-budget"><span id="stay-currency"></span></label>
-    <button type="button" id="discovery-saved" aria-pressed="false" hidden data-i18n="home.new.saved">Favorites</button>
+  <p class="home-section-intro" data-content-id="home-discovery-copy" data-i18n="home.commercial.destinationsCopy">Browse by season or interest, then pick a place to plan your trip.</p>
+  <div id="home-browse-tools">
+    <div class="home-browse">
+      <div class="home-facets" id="home-interest-filters" role="group" aria-label="Travel interests" data-i18n-aria-label="home.commercial.interests" hidden></div>
+      <div id="discovery-tools">
+        <select id="home-geography-filters" data-i18n-aria-label="home.plan.filters"></select>
+        <select id="discovery-month" data-i18n-aria-label="home.new.month"></select>
+        <button type="button" id="home-filter-toggle" aria-expanded="false" aria-controls="home-stay-filters">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>
+          <span data-i18n="home.new.filters">Filters</span>
+        </button>
+        <button type="button" id="home-map-toggle" aria-expanded="false" aria-controls="home-atlas" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"/></svg>
+          <span data-i18n="home.new.map">Map</span>
+        </button>
+      </div>
+    </div>
+    <div id="home-stay-filters" hidden>
+      <label id="stay-limit"><span data-i18n="home.new.stayLimit">Max stay total</span>
+        <input type="number" min="1" max="10000000" inputmode="numeric" id="discovery-budget"><span id="stay-currency"></span></label>
+      <button type="button" id="discovery-saved" aria-pressed="false" hidden data-i18n="home.new.saved">Favorites</button>
+      <small data-i18n="home.new.stayHint">The limit applies to quoted stays in destinations and hotels. Flights are separate.</small>
+    </div>
+    <button type="button" id="home-reset" class="home-text-button" data-i18n="home.new.reset" hidden>Clear filters</button>
   </div>
   <section id="home-atlas" hidden>
     <div id="home-map" tabindex="0" role="region" data-i18n-aria-label="home.plan.map"><canvas aria-hidden="true"></canvas><div id="home-pins"></div></div>
@@ -379,6 +420,7 @@
   <div class="home-section-head"><h2 id="home-hotels-title" data-content-id="home-hotels-title" data-i18n="home.commercial.hotels">Handpicked hotels</h2><button class="home-text-button" type="button" data-route-key="skandiCollection" data-i18n="home.plan.collectionAction">Explore the Collection</button></div>
   <p class="home-section-intro" data-content-id="home-hotels-copy" data-i18n="home.commercial.hotelsCopy">Discover selected stays, including hotels in the SKANDI Collection.</p>
   <div class="home-facets" id="home-hotel-filters" role="group" aria-label="Hotel collections" data-i18n-aria-label="home.commercial.hotelFilters"></div>
+  <div id="home-comparison" hidden></div>
   <div class="home-discovery-grid" id="home-hotels-grid"></div>
 </section>
 

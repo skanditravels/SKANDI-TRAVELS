@@ -80,3 +80,16 @@ The responsive Home layout follows the browser color scheme. The hero uses the a
 Alexandra matches a request locally to published destinations and related cards. A suggestion opens editable controls. Only a confirmed search goes to Booking. The Flight + Hotel budget applies to the package. The map limit uses current accommodation totals in the selected currency. Missing, expired or flight-only prices cannot qualify for that limit.
 
 The map reuses the destination land and overview scripts before Home. Cards can show up to six pictures when a gallery is provided. The current Home response supplies the primary image. The member view uses the existing trip and Club data when available. Home save controls stay hidden unless a member favorites list is supplied. The current controller only reads the trip summary. Test guests, signed-in customers, the date picker, mobile keyboard, stale quotes and campaign fallback before release.
+
+<a id="seasonal-discovery"></a>
+
+## INFO / LOG — 2026-12-28 · Seasonal discovery and hotel comparison
+
+The active source stays in `skandi-home.{html,css,js}` at `/`. The hero, search, campaign imagery and Alexandra stay in place. Below the search, shortcuts target visible sections and the existing My Trips, flight status and support routes. Media Control retains the section copy, campaign visibility and ordering. The default order now brings experiences next to the stays. Hidden sections do not take a photo away from a visible card.
+
+- Destination photos appear before the optional map. In-season suggestions use the local calendar month and published season ranges, including ranges across New Year. Month and interest choices can find another place category. Each grid still shows one type. Three cards appear first. Show all reveals the rest of the eligible Home records.
+- Choose dates matches an inventory ID and place type to a search location. It opens Flight + Hotel with the configured airport, or Hotels for a hotel search or a place without a configured airport. Travelers still apply their own dates and submit the search. The discovery budget only filters current accommodation quotes.
+- Guests and members can compare two hotels while Home is open. The comparison keeps only their IDs in memory, resolves them again on refresh and drops unavailable records. It shows prices together only for current exact-hotel quotes in the selected currency with matching dates, rooms and traveler details.
+- Packages appear only when present. The 30-day departure filter requires a current dated charter package estimate. A booking deadline controls visibility, never the departure date. Dates without times remain inclusive through the UTC day.
+
+The generated Home build uses the existing receiver, `#htmlHome`, `Home.n73w8.js`, `homeContent.web` and the existing master page. No Wix runtime, database or provider change is required. After merge, verify the generated build on main. Check the installed receiver, touch controls, live prices, signed-in trip state and campaign ordering on Wix before confirming release.

@@ -200,3 +200,177 @@ test('Media Control previews both assets and changes display order without publi
   assert.equal(w.readHomeCampaign().hidden[0],'mixed-section');
   assert.doesNotMatch(w.$('campaignPreviewOrder').textContent,/Destination map/);
 });
+
+test('Home shortcuts and filters follow campaign visibility, available records and the current tier',async t=>{
+  const content=fixtures();
+  content.hotels.push({...hotel,id:'another',name:'Second',collectionTier:'SELECT',image:'https://example.test/2.jpg'});
+  const {get,w,receive}=await planner(t,content);
+  const shortcut=id=>w.document.querySelector('[data-jump="'+id+'"]');
+  assert.ok(shortcut('home-offers').hidden);
+  assert.ok(!shortcut('mixed-section').hidden);
+  assert.ok(shortcut('home-experiences').hidden);
+  let jumped=false;
+  get('home-hotels').scrollIntoView=()=>{jumped=true;};
+  shortcut('home-hotels').click();
+  assert.ok(jumped);
+  assert.equal(w.document.activeElement,get('home-hotels-title'));
+  receive('SKANDI_PRESENTATION_DATA',{path:'/',mediaSlots:[
+    {slotId:'home-season-1',assetUrl:'https://example.test/cover.jpg',campaign:{hidden:['mixed-section']}}]});
+  assert.ok(shortcut('mixed-section').hidden);
+  assert.equal(get('home-browse-tools').parentElement,get('home-hotels'));
+  assert.ok(get('home-interest-filters').hidden);
+  assert.ok(get('discovery-month').hidden);
+  get('home-filter-toggle').click();
+  assert.ok(!get('home-stay-filters').hidden);
+  receive('SKANDI_PRESENTATION_DATA',{path:'/',mediaSlots:[],contentBlocks:[{contentId:'home-discovery-title',value:'Our islands'}]});
+  assert.equal(get('home-browse-tools').parentElement,get('mixed-section'));
+  assert.equal(get('discovery-title').textContent,'Our islands');
+});
+
+test('A seasonal idea crosses place types and opens the matching calendar without submitting',async t=>{
+  const content=fixtures();
+  const island={...city,id:'island',slug:'island',name:'Island',entityType:'AREA',iata:'KBV',season:'Dec–Feb',
+    href:'/destinations?area=island',interests:['Beach'],image:'https://example.test/island.jpg'};
+  const capital={...city,interests:['City break'],season:'June–August and late November through December'};
+  content.destinations=[capital,island];
+  content.searchDestinations=[capital,island];
+  const {get,w,posted}=await planner(t,content);
+  const setMonth=n=>{get('discovery-month').value=String(n);get('discovery-month').dispatchEvent(new w.Event('change'));};
+  const grid=get('mixed-feed');
+  setMonth(11);
+  assert.equal(grid.dataset.category,'CITY');
+  assert.equal(grid.querySelector('h3').textContent,city.name);
+  setMonth(9);
+  assert.equal(grid.querySelectorAll('article').length,0);
+  get('home-reset').click();
+  get('home-interest-filters').querySelector('[data-home-filter="beach"]').click();
+  assert.equal(grid.dataset.category,'AREA');
+  setMonth(1);
+  get('hol-from-iata').value='ARN';
+  grid.querySelector('.home-pick-dates').click();
+  assert.equal(get('hol-from-iata').value,'ARN');
+  assert.equal(get('hol-destination').value,'island');
+  assert.equal(get('hol-destination-iata').value,'KBV');
+  assert.equal(get('hol-destination-type').value,'AREA');
+  assert.equal(get('home-month').value.slice(-2),'01');
+  assert.equal(get('datePickerOverlay').hidden,false);
+  assert.equal(get('hol-departure-date').value,'');
+  assert.ok(!posted.some(m=>m.type==='HOME_SEARCH'||m.type==='HOME_NAVIGATE'));
+});
+
+test('Calendar shortcuts require a matching catalog identity and use Hotels when no airport is configured',async t=>{
+  const content=fixtures();
+  content.searchDestinations=[{...city,id:'not-the-same'}];
+  const {get,receive,bootstrap,posted}=await planner(t,content);
+  assert.equal(get('mixed-feed').querySelector('.home-pick-dates'),null);
+  content.searchDestinations=[{...city,iata:''}];
+  receive('HOME_BOOTSTRAP_RESULT',{content},bootstrap);
+  get('mixed-feed').querySelector('.home-pick-dates').click();
+  assert.equal(get('hotel-destination').value,'lisbon');
+  assert.equal(get('hol-destination').value,'');
+  assert.equal(get('hotelDateRangeButton').getAttribute('aria-expanded'),'true');
+  assert.ok(!posted.some(m=>m.type==='HOME_SEARCH'));
+});
+
+test('Hotel comparison survives filters and refreshes, and compares only identical current stay terms',async t=>{
+  const content=fixtures();
+  const room={...hotel,starRating:4,location:'Lisbon',livePriceFound:true,livePriceType:'DUFFEL_EXACT_HOTEL',
+    fromPrice:600,currency:'USD',priceExpiresAt:new Date(Date.now()+60000).toISOString(),
+    pricePeriod:{checkInDate:'2099-04-01',checkOutDate:'2099-04-05',rooms:1,adults:2}};
+  content.hotels=['SELECT','SIGNATURE','EXCELSIOR',''].map((tier,i)=>({...room,
+    id:'stay'+i,name:'Hotel '+i,collectionTier:tier,image:'https://example.test/'+i+'.jpg',
+    description:'<span>Quiet courtyard</span>',fromPrice:600+i*50,href:'/hotel/'+i}));
+  const {get,receive,bootstrap,posted}=await planner(t,content);
+  const grid=get('home-hotels-grid'),pair=get('home-comparison');
+  assert.equal(grid.querySelectorAll('article').length,3);
+  get('home-hotels-grid-more').click();
+  assert.equal(grid.querySelectorAll('article').length,4);
+  grid.querySelector('[data-compare-hotel="stay0"]').click();
+  get('home-hotel-filters').querySelector('[data-home-filter="SIGNATURE"]').click();
+  grid.querySelector('[data-compare-hotel="stay1"]').click();
+  assert.equal(pair.querySelectorAll('.home-price').length,2);
+  assert.match(pair.textContent,/SKANDI Select/);
+  assert.match(pair.textContent,/SKANDI Signature/);
+  assert.equal(pair.querySelector('p span')?.textContent==='Quiet courtyard',false);
+  for(const override of [{pricePeriod:{...room.pricePeriod,rooms:2}},{livePriceType:'DUFFEL_FLIGHT_BASELINE'},
+    {currency:'EUR'},{priceExpiresAt:'2000-01-01'}]){
+    content.hotels[1]={...content.hotels[1],...room,...override,id:'stay1',name:'Hotel 1',href:'/hotel/1'};
+    receive('HOME_BOOTSTRAP_RESULT',{content},bootstrap);
+    assert.equal(pair.querySelectorAll('.home-price').length,0);
+  }
+  pair.querySelector('[data-view-hotel]').click();
+  assert.equal(posted.at(-1).payload.path,'/hotel/0');
+  content.hotels.shift();
+  receive('HOME_BOOTSTRAP_RESULT',{content},bootstrap);
+  assert.equal(pair.querySelectorAll('[data-view-hotel]').length,1);
+  pair.querySelector('[data-clear-pair]').click();
+  assert.ok(pair.hidden);
+});
+
+test('Only current dated charter prices qualify for upcoming departures and expired offers disappear',async t=>{
+  const content=fixtures();
+  const plus=n=>{const d=new Date();d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+  const trip={id:'soon',entityType:'PACKAGE',name:'Within 30 days',href:'/package/1',homePriceProductType:'charter_package',
+    livePriceFound:true,livePriceType:'DUFFEL_FLIGHT_BASELINE',currency:'USD',fromPrice:1200,
+    priceExpiresAt:new Date(Date.now()+60000).toISOString(),pricePeriod:{departureDate:plus(29),returnDate:plus(36),adults:2}};
+  content.offers=[trip,{...trip,id:'flight',name:'Flight',homePriceProductType:'flight_only'},
+    {...trip,id:'later',name:'Later',pricePeriod:{...trip.pricePeriod,departureDate:plus(31)}},
+    {...trip,id:'expired',name:'Expired',bookingDeadline:'2001-01-01'}];
+  const {get,receive,bootstrap}=await planner(t,content);
+  const grid=get('home-offers-grid');
+  assert.equal(grid.querySelectorAll('article').length,3);
+  assert.equal(grid.querySelectorAll('.home-price').length,2);
+  get('home-departures').querySelector('[data-home-filter="soon"]').click();
+  assert.deepEqual([...grid.querySelectorAll('h3')].map(h=>h.textContent),['Within 30 days']);
+  content.offers=[{...trip,pricePeriod:{...trip.pricePeriod,departureDate:plus(-1),checkInDate:plus(2)}},
+    {...trip,id:'invalid',name:'Invalid return',pricePeriod:{...trip.pricePeriod,returnDate:'2099-02-31'}}];
+  receive('HOME_BOOTSTRAP_RESULT',{content},bootstrap);
+  assert.ok(get('home-departures').hidden);
+  assert.equal(grid.querySelectorAll('.home-price').length,0);
+  content.offers=[{...trip,bookingDeadline:'2000-01-01T00:00:01Z'}];
+  receive('HOME_BOOTSTRAP_RESULT',{content},bootstrap);
+  assert.ok(get('home-offers').hidden);
+});
+
+test('The optional map follows the current places and returns from a hotel to the previous view',async t=>{
+  const content=fixtures();
+  content.hotels[0]={...hotel,priceLookup:{latitude:38.5,longitude:-9.2}};
+  const {get,w,receive,bootstrap}=await planner(t,content);
+  let features=[],instances=0;
+  w.createNetworkOverview=()=>{
+    instances++;
+    return {setFeatures(rows){features=rows.map(row=>row.item.id);},fit(){},highlight(){},zoom(){}};
+  };
+  receive('HOME_BOOTSTRAP_RESULT',{content},bootstrap);
+  assert.equal(instances,0);
+  get('home-map-toggle').click();
+  assert.deepEqual([...features],[city.id]);
+  assert.equal(get('home-atlas').hidden,false);
+  get('home-hotels-grid').querySelector('.card-locate').click();
+  assert.equal(get('home-atlas').parentElement,get('home-hotels'));
+  assert.deepEqual([...features],[hotel.id]);
+  get('map-detail').lastElementChild.click();
+  assert.equal(get('home-atlas').parentElement,get('mixed-section'));
+  assert.equal(get('home-map-toggle').getAttribute('aria-expanded'),'true');
+  assert.deepEqual([...features],[city.id]);
+  get('home-map-toggle').click();
+  assert.ok(get('home-atlas').hidden);
+  assert.equal(instances,1);
+});
+
+test('In-season ideas and changing market language use the active month and preserve the selected destination',async t=>{
+  const content=fixtures();
+  const now=new Date().getMonth()+1;
+  content.destinations=[{...city,travelMonths:[now]}, {...city,id:'other',name:'Other',image:'https://example.test/other.jpg',travelMonths:[now%12+1]}];
+  const {get,receive}=await planner(t,content);
+  const current=()=>get('home-interest-filters').querySelector('[data-home-filter="current"]');
+  current().click();
+  assert.equal(get('discovery-month').value,String(now));
+  assert.equal(get('mixed-feed').querySelectorAll('article').length,1);
+  receive('CUSTOMER_SETTINGS_STATE',{language:'SV',currency:'SEK'});
+  assert.equal(current().textContent,'I säsong nu');
+  assert.equal(get('mixed-feed').querySelector('.home-pick-dates').textContent,'Välj datum');
+  assert.equal(get('stay-currency').textContent,'SEK');
+  get('home-reset').click();
+  assert.equal(get('mixed-feed').querySelectorAll('article').length,2);
+});
