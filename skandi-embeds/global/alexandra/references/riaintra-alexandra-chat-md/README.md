@@ -7,6 +7,7 @@
 
 ## INFO / LOG
 
+- 2026-12-28 — LiveKit restored for new chats. The [current tool configuration](../../README.md) uses the public Travel Info lookup and the existing support form. Direct OpenAI remains optional. The archived HTML below is unchanged.
 - 2026-12-28 — Direct replies use the Wix backend HTTP client. See the [current verification steps and error references](../../README.md) for failed answers. The historical standalone HTML below remains unchanged.
 - 2026-12-28 — The [current public page build](../../README.md) includes Alexandra automatically. Existing GitHub receivers need no additional Wix HTML. The separate section instructions below apply only to historical installations.
 - 2026-12-28 — The [current shared widget and provider configuration](../../README.md) support an optional direct OpenAI agent. LiveKit remains the default. Keep the HTML and provider instructions below as historical records.
