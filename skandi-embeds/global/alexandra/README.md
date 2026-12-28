@@ -1,5 +1,30 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-28 · Direct replies in Wix
+
+Opening the chat verifies local settings and creates a signed session. Only a normal message tests a provider reply. The backend uses `wix-fetch` and enforces its 11-second deadline even when `AbortController` is absent. A delayed result cannot start another model or tool request after the timeout. Failed turns preserve the draft and require a deliberate retry.
+
+If a reply fails, match the short reference in the widget to the `[Alexandra]` warning in Wix Logs at the time of the attempt. The log contains only the category, reference and numeric HTTP status (0 when none was recorded). A reference identifies a category shared by similar failures. Never request a customer's transcript or an API key.
+
+| Reference | Check |
+| --- | --- |
+| AX-01 | Check the key and independent signing secret in the active Wix environment. |
+| AX-02 | Verify Wix backend connectivity to the Responses endpoint. No HTTP response was received. |
+| AX-03 | Check API authentication and any project IP restrictions. |
+| AX-04 | Check project permissions, regional availability and permission to write Responses. |
+| AX-05 | Verify the project can use the configured model. |
+| AX-06 | Review the API credit balance and organization, project or key usage limits. |
+| AX-07 | Check rate limits and retry later. |
+| AX-08 | Check the HTTP status, request schema and supported model parameters. |
+| AX-09 | Check provider availability and the HTTP status. |
+| AX-10 | The local deadline expired or the provider reported a timeout. |
+| AX-11 | The provider response was incomplete, unreadable or refused. |
+| AX-12 | The answer failed format, source or safety checks. |
+| AX-13 | Check tool arguments, call limits and eligible public sources. |
+| AX-99 | Investigate an unexpected backend failure using an isolated test. |
+
+Publish the updated backend and bridge together after the main build. Existing page receivers load the widget automatically. In a new signed-out session, send a simple greeting, then ask about a published airline. Verify the reply and source. If there is no reference on a failed turn, check the published versions, session and Wix web method delivery.
+
 ## INFO / LOG — 2026-12-28 · Public page coverage
 
 The builder includes one Alexandra component in each public page. This supersedes the earlier instructions to add a Wix section to every customer template. Existing page receivers, including the Home receiver, load the widget with their page. No separate Alexandra HTML installation is needed for those pages.
@@ -32,7 +57,7 @@ Each response can suggest one named action. Only the traveler can navigate or op
 Leave `SKANDI_ALEXANDRA_PROVIDER` unset or set to `livekit` to stay on LiveKit. No credential is needed for an offline build. When an authorized rollout is planned, use Wix Secrets Manager on the target environment.
 
 1. Add a dedicated project API key as `SKANDI_ALEXANDRA_OPENAI_API_KEY` and an independent high-entropy random signing value of at least 32 characters as `SKANDI_ALEXANDRA_OPENAI_SESSION_SECRET`. Never paste these values into the embed, client code or GitHub.
-2. Install the updated backend, public bridge and standalone chat together. The existing Help Center, My Profile and Store receivers consume the compiled shared widget after the main build. Leave their receivers in place.
+2. Sync the updated backend and public bridge together. The existing public page receivers consume the compiled shared widget after the main build. Leave their receivers in place.
 3. Review provider permissions, costs, rate limits, alerts, privacy disclosures and retention. Test signed-out and signed-in use on an isolated Wix site. To opt in, set `SKANDI_ALEXANDRA_PROVIDER` to exactly `openai` last. A missing key or invalid signing secret after opt-in returns an unavailable state.
 4. Verify baggage, destination, hotel and flight queries, missing data, drafts, identity changes and the support form in all five languages. Confirm a form opens only on click, checkout remains on the page and internal pages hide the chat. Do not submit a production support case for testing.
 5. To roll back, set the selector to `livekit` or remove it. New chats use LiveKit. Existing direct turns recheck the switch and stop when disabled. Reconnect deliberately. An unsuccessful turn is never resent automatically.

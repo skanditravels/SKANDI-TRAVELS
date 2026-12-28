@@ -414,7 +414,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         !message || message.length > 2000 || acknowledged.has(operation) || inFlight.has(type)) return;
     const started = generation, selected = agentSession;
     inFlight.set(type,requestId);
-    let timer;
+    let timer, reference = '';
     try {
       const site = settings() || {};
       const result = await Promise.race([
@@ -425,6 +425,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       if (started !== generation || selected !== agentSession || !allowed() || state.human) return;
       if (!result?.ok || (!result.reply && !['private','noMatch','lookupUnavailable'].includes(result.notice))) {
         if (['AGENT_DISABLED','AGENT_EXPIRED','AGENT_LIMIT'].includes(result?.code)) agentSession = null;
+        if (result?.code === 'AGENT_UNAVAILABLE' && typeof result.reference === 'string' &&
+            /^AX-\d{2}$/.test(result.reference)) reference = result.reference;
         throw new Error('Agent could not answer');
       }
       if (result.session?.ticket) agentSession = result.session;
@@ -438,7 +440,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         sources:result.sources, nextStep },requestId);
     } catch (_) {
       if (started === generation && host === currentHost && allowed() && !state.human) {
-        post(host,'SUPPORT_CHAT_ERROR',{action:type,reconnect:!agentSession},requestId);
+        post(host,'SUPPORT_CHAT_ERROR',{action:type,reconnect:!agentSession,reference},requestId);
       }
     } finally {
       clearTimeout(timer);

@@ -21,13 +21,14 @@ const tool=(name,args,id="call-a")=>({type:"function_call",name,arguments:JSON.s
 const answer=(reply,refs=[],nextStep="none")=>({type:"message",role:"assistant",content:[
   {type:"output_text",text:JSON.stringify({kind:refs.length?"sourced":"guidance",reply,sources:refs,nextStep})}
 ]});
-async function setup() {
+async function setup({noAbort=false}={}) {
   const events=[],calls=[],output=[],keys={
     SKANDI_ALEXANDRA_PROVIDER:"openai",
     SKANDI_ALEXANDRA_OPENAI_API_KEY:"sk-"+"test".repeat(7),
     SKANDI_ALEXANDRA_OPENAI_SESSION_SECRET:"sample-only-".repeat(4)
   };
   const fixture={
+    logs:[],
     member:"private-wix-id",now:Date.now(),info:{ok:true,airlines:[{name:"Sample Air",code:"ZZ",internal:"never-export",
       baggage:{mode:"structured",cabins:[{cabinType:"Economy",fares:[{name:"Basic",underSeatBag:"One small item"}]}]}}]},
     catalog:{ok:true,records:[
@@ -50,12 +51,13 @@ async function setup() {
   },"ALEXANDRA_TOOLS,readAlexandraTool");
   const knowledge=await moduleFor("alexandraKnowledge",{},"ALEXANDRA_AGENT_INSTRUCTIONS");
   const runtime=await moduleFor("alexandraOpenAi",{
-    ...crypto,...knowledge,...tools,Buffer,AbortController,
+    ...crypto,...knowledge,...tools,Buffer,...(noAbort ? {} : {AbortController}),
+    console:{warn:(...args)=>fixture.logs.push(args)},
     setTimeout:(fn,ms)=>setTimeout(fn,fixture.fastTimeout?5:ms),clearTimeout,
     Date:class extends Date{static now(){return fixture.now;}},
     currentMember:{async getMember(){if(!fixture.member)throw new Error("guest");return {_id:fixture.member};}},
     elevate:fn=>fn,secrets:{getSecretValue:async name=>{if(!keys[name])throw new Error("unconfigured");return {value:keys[name]};}},
-    fetch:async (url,options)=>{
+    wixFetch:async (url,options)=>{
       calls.push({url,options,body:JSON.parse(options.body)});
       const next=output.shift();
       if (next instanceof Error) throw next;
@@ -87,7 +89,7 @@ test("Direct agent requires explicit server opt-in. Old rooms keep their origina
   assert.equal((await send(session)).code,"AGENT_DISABLED");
   keys.SKANDI_ALEXANDRA_PROVIDER="openai";
   delete keys.SKANDI_ALEXANDRA_OPENAI_API_KEY;
-  assert.equal((await start()).ok,false);
+  assert.equal((await start()).reference,"AX-01");
   assert.deepEqual(events,["livekit","livekit"]);
   assert.equal(calls.length,0);
 });
@@ -211,6 +213,61 @@ test("One in-flight call and the wall-clock deadline bound a stalled response",a
   assert.deepEqual(results.map(r=>r.code).sort(),["AGENT_LIMIT","AGENT_UNAVAILABLE"]);
   assert.equal(calls.length,1);
   assert.equal(calls[0].options.signal.aborted,true);
+  assert.equal(results.find(r=>r.code==="AGENT_UNAVAILABLE").reference,"AX-10");
+});
+
+test("The backend uses Wix fetch without native fetch or AbortController and ignores late tool calls",async()=>{
+  const source=await fs.readFile(new URL("../src/backend/SKANDI_CORE/alexandraOpenAi.js",import.meta.url),"utf8");
+  const client=parse(source,{ecmaVersion:"latest",sourceType:"module"}).body.find(n=>n.source?.value==="wix-fetch");
+  assert.ok(client.specifiers.some(s=>s.imported.name==="fetch" && s.local.name==="wixFetch"));
+  const {start,send,calls,output,fixture,events}=await setup({noAbort:true});
+  const {session}=await start();
+  fixture.fastTimeout=true;
+  let complete;
+  output.push(()=>new Promise(r=>{complete=r;}));
+  assert.equal((await send(session,"Sample Air baggage")).reference,"AX-10");
+  complete({ok:true,json:async()=>({status:"completed",output:[tool("search_travel_info",{query:"Sample Air baggage"})]})});
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(events,[]);
+  assert.equal(calls.length,1);
+  assert.equal("signal" in calls[0].options,false);
+  assert.equal(calls[0].options.redirect,"error");
+  fixture.fastTimeout=false;
+  output.push(answer("How can I help?"));
+  assert.equal((await send(session,"Hello")).reply,"How can I help?");
+  assert.equal(calls.length,2);
+});
+
+test("Provider failures return safe references, keep the current turn and never log private data",async()=>{
+  const {fixture,start,send,output,calls,keys}=await setup();
+  const {session}=await start();
+  const canary="never-log-me";
+  const failures=[
+    [401,"invalid_api_key","AX-03","AUTH"],[403,canary,"AX-04","ACCESS"],
+    [404,"model_not_found","AX-05","MODEL"],[429,"insufficient_quota","AX-06","QUOTA"],
+    [429,"credit_balance_exhausted","AX-06","QUOTA"],[429,"project_spend_limit_exceeded","AX-06","QUOTA"],
+    [429,"rate_limit_exceeded","AX-07","RATE"],[400,"invalid_request_error","AX-08","REQUEST"],
+    [503,"html","AX-09","PROVIDER"],[504,canary,"AX-10","TIMEOUT"]
+  ];
+  for(const [status,code,reference,reason] of failures){
+    output.push(()=>({ok:false,status,json:async()=>{
+      if(code==="html")throw new Error(canary);
+      return {error:{message:canary,code,type:canary,param:canary}};
+    }}));
+    const result=await send(session,"Hello "+canary);
+    assert.deepEqual({...result},{ok:false,code:"AGENT_UNAVAILABLE",reference});
+    assert.deepEqual({...fixture.logs.at(-1)[1]},{reference,reason,status});
+  }
+  output.push(new Error(canary),()=>({ok:true,status:200,json:async()=>({status:"incomplete"})}),
+    {type:"message",role:"assistant",content:[{type:"output_text",text:canary}]},
+    tool("unapproved",{}),answer("Hello!"));
+  for(const ref of ["AX-02","AX-11","AX-12","AX-13"])assert.equal((await send(session)).reference,ref);
+  assert.equal((await send(session,"Hello")).reply,"Hello!");
+  assert.equal(calls.length,failures.length+5);
+  assert.equal(fixture.logs.length,calls.length-1);
+  for(const value of [canary,session.ticket,keys.SKANDI_ALEXANDRA_OPENAI_API_KEY,"sample-only","private-wix-id"])
+    assert.equal(JSON.stringify(fixture.logs).includes(value),false);
+  assert.deepEqual(calls.at(-1).body.input,[{role:"user",content:"Hello"}]);
 });
 
 test("Tool loops stop at three lookups and a fresh ticket cannot resume an earlier agent conversation",async()=>{

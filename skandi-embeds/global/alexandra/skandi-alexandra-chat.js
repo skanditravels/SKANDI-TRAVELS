@@ -33,6 +33,7 @@
   const copy = {
     ai: "AI travel assistant|AI-reseassistent|KI-reiseassistent|AI-rejseassistent|Tekoälymatka-avustaja",
     thinking: "Checking…|Kontrollerar…|Sjekker…|Tjekker…|Tarkistetaan…",
+    replyUnavailable: "Reply unavailable|Svar saknas|Svar mangler|Svar mangler|Ei vastausta",
     flightStatus: "Flight status|Flygstatus|Flystatus|Flystatus|Lennon tila",
     lookupUnavailable: "I couldn’t check that information right now. Please try again in a moment.|Jag kunde inte kontrollera uppgifterna just nu. Försök igen om en stund.|Jeg kunne ikke sjekke dette nå. Prøv igjen om litt.|Jeg kunne ikke tjekke oplysningerne lige nu. Prøv igen om lidt.|En voinut tarkistaa tietoja juuri nyt. Yritä hetken kuluttua uudelleen.",
     noMatch: "I couldn’t find a matching result. Check the spelling or try a more specific name.|Jag hittade ingen träff. Kontrollera stavningen eller ange ett mer specifikt namn.|Jeg fant ingen treff. Sjekk stavemåten eller oppgi et mer presist navn.|Jeg fandt ingen resultater. Tjek stavningen, eller angiv et mere præcist navn.|En löytänyt vastaavaa tulosta. Tarkista kirjoitusasu tai kokeile tarkempaa nimeä.",
@@ -624,7 +625,7 @@
     agentRequest = agentDraft = "";
     agentActive = false;
   }
-  function agentError(id, reconnect) {
+  function agentError(id, reconnect, reference) {
     if (!agentRequest || id !== agentRequest) return;
     clearTimeout(agentTimer);
     agentRequest = agentDraft = "";
@@ -634,8 +635,9 @@
       setMode("ALEXANDRA");
       unavailable("endedSession");
     } else {
-      presence("ready");
-      system(tr("agentError"));
+      presence("replyUnavailable");
+      const tag = typeof reference === "string" && /^AX-\d{2}$/.test(reference) ? " (" + reference + ")" : "";
+      system(tr("agentError") + tag);
       commandState();
     }
   }
@@ -937,7 +939,7 @@
         break;
       case "SUPPORT_CHAT_ERROR":
         if (!active) return;
-        if (payload.action === "SUPPORT_CHAT_AGENT_MESSAGE") return agentError(requestId,payload.reconnect);
+        if (payload.action === "SUPPORT_CHAT_AGENT_MESSAGE") return agentError(requestId,payload.reconnect,payload.reference);
         if (payload.action === "SUPPORT_CHAT_SUBMIT_FORM" || (requestId && requestId === formRequest)) {
           if (formRequest && requestId === formRequest) formFailure();
           return;

@@ -173,7 +173,7 @@
 .who small,.presence { font-size:12px }
 .presence { color:var(--aqua); margin-top:3px }
 .dot { background:currentColor }
-.host[data-presence=offline] .presence,.host[data-presence=ended] .presence { color:#ffd1b9 }
+.host[data-presence=offline] .presence,.host[data-presence=ended] .presence,.host[data-presence=replyUnavailable] .presence { color:#ffd1b9 }
 .host[data-presence=busy] .presence,.host[data-presence=queued] .presence { color:#ffe0a6 }
 .alex-thread { overflow:auto; min-height:0; background:var(--paper); overscroll-behavior:contain }
 .alex-thread:focus-visible { outline-offset:-3px }
@@ -301,7 +301,7 @@
   .head-btn,.sheet-head .btn { background:var(--paper); color:var(--night); border-color:var(--line) }
   .who small { color:var(--sub) }
   .sheet-head h2 { color:var(--night) }
-  .host[data-presence=offline] .presence,.host[data-presence=ended] .presence { color:#944021 }
+  .host[data-presence=offline] .presence,.host[data-presence=ended] .presence,.host[data-presence=replyUnavailable] .presence { color:#944021 }
   .host[data-presence=busy] .presence,.host[data-presence=queued] .presence { color:#875311 }
   .alex-sky { background:linear-gradient(180deg,white,#cce9ff) }
   .alex-sky>path:first-child { fill:#8dbbdc }
