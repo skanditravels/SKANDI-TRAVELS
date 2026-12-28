@@ -32,13 +32,17 @@ export function walkaroundSettings(settings, action, publicOnly = false) {
       throw new Error("Use a public HTTPS source without credentials or query parameters.");
     try { if (!new URL(source).hostname) throw new Error(); }
     catch (_) { throw new Error("Enter a valid public source URL."); }
-    const day = new Date(verifiedOn);
-    if (typeof verifiedOn !== "string" || !/^\d{4}-\d\d-\d\d$/.test(verifiedOn) ||
-        !Number.isFinite(day.valueOf()) || day.toISOString().slice(0,10)!==verifiedOn || day.valueOf()>Date.now())
-      throw new Error("Enter a valid verification date through today.");
+    // Older guides can carry a date. New measurements only need a source.
+    if (verifiedOn != null && verifiedOn !== "") {
+      const day = new Date(verifiedOn);
+      if (typeof verifiedOn !== "string" || !/^\d{4}-\d\d-\d\d$/.test(verifiedOn) ||
+          !Number.isFinite(day.valueOf()) || day.toISOString().slice(0,10)!==verifiedOn || day.valueOf()>Date.now())
+        throw new Error("Invalid historical measurement date.");
+      if (!publicOnly) result.verifiedOn = verifiedOn;
+    }
     result.dimension=dimension;
     result.unit=unit;
-    if (!publicOnly) Object.assign(result,{ source, verifiedOn });
+    if (!publicOnly) result.source = source;
   } else if (mode === "video" && action === "DETAIL" && !publicOnly) {
     if (!validClipId(settings.assetId)) throw new Error("Choose a video from the public Asset Library.");
     return { ...result, assetId: settings.assetId.toLowerCase() };

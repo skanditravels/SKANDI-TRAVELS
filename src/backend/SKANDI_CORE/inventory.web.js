@@ -118,10 +118,6 @@ const ACTIONS = Object.freeze({
     action("INVENTORY_V9_VALIDATION", validateInventoryBundleCore),
   INVENTORY_V9_SAVE_BUNDLE:
     action("INVENTORY_V9_SAVED", saveInventoryBundleCore, { refreshBootstrap: true }),
-  INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE:
-    action("INVENTORY_V9_VALIDATION", validateInventoryBundleCore),
-  INVENTORY_V9_SAVE_CONFLICT_BUNDLE:
-    action("INVENTORY_V9_SAVED", saveInventoryBundleCore, { refreshBootstrap: true }),
   INVENTORY_V9_IMAGE_IMPACT: action("INVENTORY_V9_IMAGE_IMPACT_RESULT", inventoryImageImpactCore),
   INVENTORY_V9_MEDIA_USAGE:
     action("INVENTORY_V9_MEDIA_USAGE_REPORT", getInventoryMediaUsageCore),

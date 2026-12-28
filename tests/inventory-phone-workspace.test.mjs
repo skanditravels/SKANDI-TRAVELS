@@ -27,16 +27,14 @@ test("inventory phone source parses and preserves the shared record actions",()=
   assert.match(css,/\.ic-record-actions>\.ic-secondary-actions\.is-open\{display:grid/);
 });
 
-test("phone editors retain shared section state and evidence constraints",()=>{
+test("phone editors retain shared section state and source history",()=>{
   assert.ok(js.includes('Record section<select className="select" value=${tab} onChange=${e=>{setTab(e.target.value);'));
   assert.ok(js.includes('Property section<select className="select" value=${tab} onChange=${e=>setTab(e.target.value)}'));
   assert.match(js,/className="tabs ic-editor-tabs"/);
   assert.match(js,/className="tabs ic-property-tabs"/);
-  const evidence=js.slice(js.indexOf("function VerificationEvidenceEditor("),js.indexOf("function inventoryDraftKey("));
-  assert.match(evidence,/role="table" aria-label="Field verification checklist"/);
-  assert.match(evidence,/className="ic-evidence-hit"/);
-  assert.ok(evidence.includes('disabled=${states[path]==="MISSING"}'));
-  assert.match(evidence,/authenticated staff identity/);
-  assert.match(css,/\.ic-evidence-hit\{[^}]*min-width:44px;min-height:44px/);
   assert.match(css,/\.ic-travel-directory \.filters>\.field\.grow\{order:-1/);
+  assert.doesNotMatch(js,/VerificationEvidenceEditor|ic-evidence-hit|Field verification checklist/);
+  assert.doesNotMatch(css,/ic-evidence-/);
+  assert.match(js,/inventoryInputLabel\(event\)/);
+  assert.ok(js.split('<${InventoryRecordHistory}').length>=3);
 });

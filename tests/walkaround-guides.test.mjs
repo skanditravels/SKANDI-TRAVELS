@@ -31,6 +31,13 @@ test("measurement survives authoring and public projection without staff evidenc
   const legacy=model({walkScenes:[],sceneHotspots:[],views:[{id:"vv",label:"Old view",aircraft_id:"plane",image_url:img}],hotspots:[{...p,view_id:"vv"}]});
   assert.equal(legacy.stops[0].points[0].kind,"measure");
 });
+test("a sourced measurement needs no verification step or date",()=>{
+  const {verifiedOn,...settings}=screen;
+  assert.equal(api.walkaroundIssue({...point,walkaround_settings:settings}),"");
+  assert.equal(walkaroundSettings(settings,"DETAIL").source,settings.source);
+  assert.equal(walkaroundSettings(settings,"DETAIL").verifiedOn,undefined);
+  assert.equal(publicWalkaroundPoint({...point,walkaround_settings:settings}).walkaround_settings.value,screen.value);
+});
 test("invalid settings fail at write and omit the broken enhancement on read",()=>{
   for(const patch of [{version:2},{source:"http://untrusted.example"},{source:"https://x.example/?token=123"},{verifiedOn:"2030-02-30"},{verifiedOn:"2999-03-01"},{bx:110},{ax:null},{bx:6,by:18},{value:0},{value:NaN},{offset:36},{zoom:4},{duration:-1},{unit:"deg"},{dimension:"guess"}]){
     const s={...screen,...patch};

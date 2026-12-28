@@ -5,7 +5,8 @@ import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 import { inventorySearchPriority, inventoryCatalogTier } from '../src/backend/SKANDI_CORE/inventoryRanking.js';
-import {applyFieldVerification, fieldVerificationState} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
+import {missingInventoryFields} from '../src/public/inventoryRecordCapabilities.js';
+import {inventoryInputOrigin,inventoryInputFields,requiredPublicationFields} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
 import { terminalChoices, publicTerminalAirlines, airportServiceFindings } from '../src/backend/SKANDI_CORE/inventoryTravelGuide.js';
 import * as inventoryMedia from '../src/public/inventoryMedia.js';
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ const code=await fs.readFile(new URL('../src/backend/SKANDI_CORE/inventory.js',i
 const ast=parse(code,{ecmaVersion:'latest',sourceType:'module'});
 function functionCode(name){const n=ast.body.map(x=>x.type==='ExportNamedDeclaration'?x.declaration:x).find(x=>x?.type==='FunctionDeclaration'&&x.id.name===name);assert.ok(n,name);return code.slice(n.start,n.end)}
 const clean=(v,max=5000)=>String(v??'').trim().slice(0,max);
-const base={...inventoryMedia,inventoryCatalogTier,clean,array:v=>Array.isArray(v)?v:[],upper:(v,max=80)=>clean(v,max).toUpperCase(),object:v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},JSON,Set,Map,console};
+const base={...inventoryMedia,inventoryInputOrigin,inventoryInputFields,requiredPublicationFields,missingInventoryFields,inventoryCatalogTier,clean,array:v=>Array.isArray(v)?v:[],upper:(v,max=80)=>clean(v,max).toUpperCase(),object:v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{},JSON,Set,Map,console};
 
 test('localized JSONB entries remain structured when saved',()=>{
  const ctx=vm.createContext({...base});vm.runInContext([functionCode('localizedList'),functionCode('localizedBody'),'this.make=localizedBody'].join('\n'),ctx);
@@ -64,7 +65,7 @@ function bundleContext(overrides={}){
    prepareBundleCatalog:()=>null,prepareMasterChildren:async()=>{},prepareBundleRelations:()=>{},actorId:()=>null,actorName:()=>null,
    qeq:x=>'eq.'+x,select:async()=>[],inventoryEditorialChanges:()=>[],inventoryLocalizedChanges:()=>[],normalizeMaster:x=>x,normalizeAirline:x=>x,normalizeAirport:x=>x,randomUUID:()=>'transaction-id',
    ...overrides});
- vm.runInContext(['canonicalCollectionTier','inventoryConcurrentEdit','commitInventoryPlan','validatePackageAncillaryChanges','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
+ vm.runInContext(['inventoryPublication','canonicalCollectionTier','inventoryConcurrentEdit','commitInventoryPlan','validatePackageAncillaryChanges','saveInventoryBundleCore'].map(functionCode).join('\n'),ctx);
  return ctx;
 }
 
@@ -265,28 +266,26 @@ test('package components allow distinct records of the same type, never repeated
  await assert.rejects(()=>ctx.validate({record:{id:'p',entityType:'PACKAGE'},relations:[link('COUNTRY','c1'),link('COUNTRY','c2')]}),/Only one/);
 });
 
-test('verification evidence preserves server-owned identity and time on ordinary saves',()=>{
- const ctx=vm.createContext({...base,URL,now:()=> '2026-12-09T12:00:00.000Z',actorId:session=>session?.profile?.id||null});
- vm.runInContext(functionCode('applyInventoryVerification')+'\nthis.apply=applyInventoryVerification',ctx);
- const previous={publication:{verification:{verifiedAt:'2026-01-01',verifiedBy:'old'}}};
- const spoofed={publication:{reviewStatus:'APPROVED',verification:{verifiedAt:'fake',verifiedBy:'fake'}}};
- const unchanged=ctx.apply(spoofed,previous,null,{});
- assert.equal(unchanged.publication.verification.verifiedBy,'old');
- assert.equal(unchanged.publication.reviewStatus,'APPROVED');
- assert.equal(ctx.apply(spoofed,null,null,{}).publication.verification,undefined);
- const evidence={sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test/info',scope:'Check-in time',verifiedAt:'fake',verifiedBy:'fake'};
- const record=ctx.apply(spoofed,previous,evidence,{profile:{id:'agent'}});
- assert.equal(record.publication.verification.verifiedBy,'agent');
- assert.notEqual(record.publication.verification.verifiedAt,'fake');
- assert.equal(record.publication.verification.kind,'STAFF_ATTESTATION');
- assert.throws(()=>ctx.apply({},null,{...evidence,action:'CONFLICT',fields:[]},{profile:{id:'agent'}}),/affected field/);
- assert.equal(ctx.apply({},null,{...evidence,action:'CONFLICT',fields:['name']},{profile:{id:'agent'}}).publication.verification.kind,'STAFF_CONFLICT');
- assert.throws(()=>ctx.apply({},null,{...evidence,reviewBy:'2026-02-30'},{profile:{id:'agent'}}),/valid review date/);
- assert.throws(()=>ctx.apply({},null,{...evidence,reviewBy:'2026-12-08'},{profile:{id:'agent'}}),/valid review date/);
- assert.equal(ctx.apply({},null,{...evidence,reviewBy:'2026-12-10'},{profile:{id:'agent'}}).publication.verification.reviewBy,'2026-12-10');
- assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:''},{profile:{id:'agent'}}),/official source URL/);
- assert.throws(()=>ctx.apply({},null,evidence,{}),/authenticated staff identity/);
- assert.throws(()=>ctx.apply({},null,{...evidence,sourceUrl:'javascript:alert(1)'},{profile:{id:'agent'}}),/valid verification source URL/);
+test('manual saves use authenticated SK-ID even on provider-linked records',async()=>{
+ const calls=[];
+ const ctx=bundleContext({
+  requireInventoryAccess:async()=>({profile:{skId:'sk0001'}}),
+  preparePrimary:async (session,bundle)=>{
+    assert.deepEqual({...bundle.record.publication},{publishAt:'2027-01-01'});
+    return {id:'hotel',record:bundle.record,body:{name:'Example',details:{address:'Street'}}};
+  },
+  rpcRequest:async request=>{calls.push(request.body);return request.body.p_commit_id},
+  getInventoryRecordCore:async()=>({record:{id:'hotel'}})
+ });
+ const forged={kind:'PROVIDER',provider:'DUFFEL',skId:'SK9999'};
+ await ctx.saveInventoryBundleCore({provider:'DUFFEL',supplierRefresh:true,profile:forged,bundle:{
+  record:{entityType:'HOTEL',source:'DUFFEL',publication:{verification:forged,inputOrigin:forged,fieldVerificationState:{name:'VERIFIED'},publishAt:'2027-01-01'}},
+  inputOrigin:forged,verification:forged}});
+ assert.equal(calls.length,1);
+ const payload=calls[0].p_payload;
+ assert.deepEqual(payload.inputOrigin,{kind:'MANUAL',skId:'SK0001'});
+ assert.deepEqual(payload.inputFields,['name','featured','details.address']);
+ assert.doesNotMatch(JSON.stringify(payload),/SK9999|Street|verification/);
 });
 
 test('explicit room occupancy combinations respect individual and combined capacity',()=>{
@@ -317,10 +316,10 @@ test('linked vehicle model does not override supplier service capacity or existi
 
 test('record validation failure leaves the transaction uncalled',async()=>{
  const ctx=bundleContext({
-   preparePrimary:async()=>{throw Error('Before public publication, record current verification for: name.')},
+   preparePrimary:async()=>{throw Error('Complete these fields before publication: name.')},
    rpcRequest:async()=>assert.fail('Validation failure must not write')
  });
- await assert.rejects(()=>ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}}),/Before public publication/);
+ await assert.rejects(()=>ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}}),/Complete these fields before publication/);
 });
 
 test('validation-only bundle operation never writes child records or audit entries',async()=>{
@@ -504,16 +503,23 @@ test('IC-01 localized evidence records editable content without review snapshots
 });
 
 
-test('IC-02 dated evidence is current through the review day and becomes expired afterward',()=>{
- const draft={entityType:'HOTEL',name:'Hotel',publication:{verification:{verifiedAt:'2026-12-01T12:00:00Z',verifiedBy:'staff',reviewBy:'2026-12-10'}}};
- const record=applyFieldVerification(draft,{}, {fields:['name']});
- const entries=record.publication.fieldVerification;
- assert.equal(fieldVerificationState(record,entries,'2026-12-10').name,'VERIFIED');
- assert.equal(fieldVerificationState(record,entries,'2026-12-11').name,'EXPIRED');
- assert.equal(fieldVerificationState({...record,name:'Renamed'},entries,'2026-12-11').name,'STALE');
- assert.equal(fieldVerificationState(record,{name:{...entries.name,reviewBy:undefined}},'2026-12-11').name,'VERIFIED');
+test('publishing a complete hotel ignores missing, conflicting or expired attestations',()=>{
+ const ctx=vm.createContext({...base});
+ vm.runInContext(functionCode('validatePublicationFields'),ctx);
+ const hotel={entityType:'HOTEL',code:'H',name:'Hotel',status:'PUBLISHED',active:true,customerVisible:true,
+  parentEntityId:'city',details:{address:'Street',checkinTime:'14:00',checkoutTime:'11:00'}};
+ for(const state of [undefined,'EXPIRED','CONFLICT','STALE']){
+  const record=state?{...hotel,publication:{fieldVerificationState:{name:state}}}:hotel;
+  assert.doesNotThrow(()=>ctx.validatePublicationFields(record,null));
+ }
+ for(const key of ['line1','lineOne','addressLine1','street']){
+  const details={...hotel.details,address:{[key]:'Main street'}};
+  assert.doesNotThrow(()=>ctx.validatePublicationFields({...hotel,details},null));
+ }
+ assert.throws(()=>ctx.validatePublicationFields({...hotel,details:{...hotel.details,address:{}}},null),/details.address/);
+ assert.throws(()=>ctx.validatePublicationFields({...hotel,details:{...hotel.details,address:' '}},null),/details.address/);
+ assert.doesNotThrow(()=>ctx.validatePublicationFields({...hotel,details:{}},{status:'PUBLISHED',customer_visible:true,active:true}));
 });
-
 
 test('IC-01 a lost response can be resolved from the matching transactional audit receipt',async()=>{
  const ctx=bundleContext({
@@ -532,21 +538,23 @@ test('IC-01 a lost response can be resolved from the matching transactional audi
 });
 
 
-test('IC-02 verification findings identify each exact field and keep an expired fact distinct',()=>{
- const ctx=vm.createContext({...base,lower:v=>String(v).toLowerCase(),SELLABLE_TYPES:new Set(['HOTEL']),
-   requiredPublicationFields:()=>[['name'],['details.address','parentEntityId']]});
- vm.runInContext(functionCode('inventoryVerificationFindings'),ctx);
- const record={id:'h',entityType:'HOTEL',name:'Property',status:'REVIEW',publication:{fieldVerification:{name:{reviewBy:'2026-12-08'}}}};
- const states={name:'EXPIRED','details.address':'UNVERIFIED',parentEntityId:'VERIFIED'};
- const result=ctx.inventoryVerificationFindings(record,states);
- assert.equal(result.required.length,1);
- assert.equal(result.required[0].fieldPath,'name');
- assert.equal(result.expired[0].fieldPath,'name');
- assert.equal(result.expired[0].section,'MASTER');
- assert.match(result.expired[0].issue,/2026-12-08/);
- const unresolved=ctx.inventoryVerificationFindings(record,{...states,parentEntityId:'STALE'});
- assert.equal(unresolved.required.length,3);
- assert.match(unresolved.required[2].issue,/Verify one of/);
+test('only server import and refresh paths set supplier origin in the transaction',async()=>{
+ const calls=[];
+ const ctx=bundleContext({
+  requireInventoryAccess:async()=>({profile:{skId:'SK0002'}}),
+  rpcRequest:async request=>{calls.push(request.body.p_payload);return request.body.p_commit_id},
+  getInventoryRecordCore:async()=>({record:{id:'hotel'}})
+ });
+ for(const provider of ['DUFFEL','TIQETS']){
+  await ctx.saveInventoryBundleCore({record:{entityType:'HOTEL'}},{provider,manualFields:['parentEntityId']});
+  assert.deepEqual(calls.at(-1).manualFields,['parentEntityId']);
+  assert.deepEqual(calls.at(-1).inputOrigin,{kind:'PROVIDER',provider,skId:'SK0002'});
+ }
+ assert.throws(()=>inventoryInputOrigin({},'ARBITRARY'),/SOURCE_UNSUPPORTED/);
+ const imports=functionCode('importInventoryProviderResourceCore');
+ assert.match(imports,/saveInventoryBundleCore\(\{bundle\},\{provider:"TIQETS",manualFields:/);
+ assert.match(imports,/saveInventoryBundleCore\(\{bundle:saveBundle\},\{provider:"DUFFEL",manualFields\}/);
+ assert.match(functionCode('refreshInventoryProviderResourceCore'),/saveInventoryBundleCore\(\{bundle:merged\},\{provider\}/);
 });
 
 test('IC-02 airport findings reuse Travel Info eligibility and locate bad, hidden and orphaned assignments',()=>{
@@ -566,27 +574,28 @@ test('IC-02 airport findings reuse Travel Info eligibility and locate bad, hidde
  assert.equal(ctx.airportTerminalQualityFindings({entityType:'AIRPORT',details:{terminalsJson:[{terminal:'X'},{terminal:'X'}]}},[])[0].fieldPath,'details.terminalsJson');
 });
 
-test('IC-02 source conflicts preserve earlier evidence and require a new attestation to resolve',()=>{
- const original={entityType:'HOTEL',name:'Hotel',publication:{verification:{
-   verifiedAt:'2026-12-01T12:00:00Z',verifiedBy:'reader',sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test/original'
- }}};
- const verified=applyFieldVerification(original,{}, {fields:['name']});
- const conflictRequest={...original,publication:{verification:{
-   verifiedAt:'2026-12-09T13:00:00Z',verifiedBy:'reviewer',sourceType:'DIRECT_CONTRACT',
-   sourceUrl:'https://example.test/contract',scope:'Different property name',kind:'STAFF_CONFLICT'
- }}};
- const conflict=applyFieldVerification(conflictRequest,verified,{fields:['name']});
- const entries=conflict.publication.fieldVerification;
- assert.equal(entries.name.verifiedBy,'reader');
- assert.equal(entries.name.conflict.recordedBy,'reviewer');
- assert.equal(entries.name.conflict.sourceUrl,'https://example.test/contract');
- assert.equal(fieldVerificationState(conflict,entries,'2026-12-09').name,'CONFLICT');
- assert.equal(fieldVerificationState({...conflict,name:'Different Hotel'},entries,'2026-12-09').name,'STALE');
- const ordinarySave=applyFieldVerification(conflict,conflict,null);
- assert.equal(fieldVerificationState(ordinarySave,ordinarySave.publication.fieldVerification).name,'CONFLICT');
- const resolved=applyFieldVerification(original,conflict,{fields:['name']});
- assert.equal(resolved.publication.fieldVerification.name.conflict,undefined);
- assert.equal(fieldVerificationState(resolved,resolved.publication.fieldVerification).name,'VERIFIED');
+test('source history records changed paths without copying private values',()=>{
+ const before={details:{rooms:[{code:'A'}],address:'Old'},payload:{duffel:'private'},commercial:{supplierCost:100}};
+ const after={...before,details:{rooms:[{code:'B'}]},commercial:{supplierCost:200}};
+ assert.deepEqual(inventoryInputFields(before,after).sort(),['commercial.supplierCost','details.address','details.rooms']);
+ assert.deepEqual(inventoryInputFields(after,after),[]);
+ assert.deepEqual(inventoryInputFields(after,after,[{table:'inventory_media_assets'},{table:'inventory_entity_relations'}]).sort(),['media','relations']);
+});
+test('retired sign-offs are read-only and never created by the editor',()=>{
+ const ctx=bundleContext();
+ const previous={publication:{verification:{verifiedBy:'past'},fieldVerification:{name:{}}}};
+ const supplied={approvedBy:'spoof',verification:{verifiedBy:'spoof'},publishAt:'2027-01-01'};
+ assert.deepEqual({...ctx.inventoryPublication(supplied,previous)},{...previous.publication,publishAt:'2027-01-01'});
+ assert.deepEqual({...ctx.inventoryPublication(supplied,null)},{publishAt:'2027-01-01'});
+});
+test('secondary audit events also derive manual and imported origin on the server',async()=>{
+ const calls=[],session={profile:{skId:'SK0003'}};
+ const ctx=vm.createContext({...base,actorId:()=>null,actorName:()=>null,restRequest:async r=>{calls.push(r.body)}});
+ vm.runInContext(functionCode('audit'),ctx);
+ await ctx.audit(session,'DATED_INVENTORY_CREATED','table','id','message',{inputOrigin:{skId:'SK9999'}});
+ await ctx.audit(session,'FIDS_AIRLINE_REFRESH','table','id','message',{},'DUFFEL');
+ assert.deepEqual(calls[0].payload.inputOrigin,{kind:'MANUAL',skId:'SK0003'});
+ assert.deepEqual(calls[1].payload.inputOrigin,{kind:'PROVIDER',provider:'DUFFEL',skId:'SK0003'});
 });
 
 test('sale state is independent of publication and positive ALTEA release is server controlled',()=>{
