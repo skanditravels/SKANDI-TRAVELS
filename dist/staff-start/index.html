@@ -386,6 +386,58 @@
 }
 
 #skandi-app-root .widget-warning { grid-column:1/-1; background:#592e24dd; padding:9px; border-radius:8px; font-size:13px; margin:0; }
+
+/* Workspace tabs hold navigation only; the active pane requests its own data. */
+#skandi-app-root #finder { grid-template-rows:auto auto minmax(0,1fr); }
+#skandi-app-root .tab-strip {
+  grid-column:1/-1;
+  display:flex; align-items:center; gap:6px;
+  min-width:0; padding:6px 10px;
+  background:var(--panel); border-bottom:1px solid var(--line);
+}
+#skandi-app-root #workspaceTabs {
+  display:flex; flex:1 1 auto; min-width:0; gap:4px;
+  overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
+  padding:2px 2px 4px;
+}
+#skandi-app-root .sd .workspace-tab {
+  flex:0 0 auto; max-width:190px; min-height:36px;
+  padding:6px 13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  border:1px solid transparent; color:var(--muted); text-align:left;
+}
+#skandi-app-root .sd .workspace-tab[aria-selected="true"] {
+  border-color:var(--line); background:var(--paper); color:var(--ink);
+  font-weight:650; box-shadow:inset 0 -2px var(--blue);
+}
+#skandi-app-root .sd .workspace-tab:hover { background:#7391b322; }
+#skandi-app-root .sd #newWorkspaceTab,#skandi-app-root .sd #closeWorkspaceTab {
+  flex:none; width:36px; min-height:36px; font-size:21px; color:var(--blue);
+  border:1px solid var(--line); background:var(--paper);
+}
+#skandi-app-root .pane { min-width:0; min-height:0; }
+#skandi-app-root .workspace-head #openWork {
+  display:flex; align-items:center; gap:8px; width:auto; height:auto;
+  font-size:16px; font-weight:650; background:transparent; padding:6px 8px 6px 0;
+}
+#skandi-app-root .workspace-head #openWork span { font-size:22px; line-height:1; }
+#skandi-app-root #workspaceActions .freshness { color:var(--muted); flex:1 0 100%; }
+#skandi-app-root #workspaceActions button[aria-pressed="true"] {
+  border-color:var(--blue); box-shadow:inset 0 -2px var(--blue);
+}
+#skandi-app-root #results .workspace-row.urgent {
+  border-inline-start:3px solid #c36b28;
+}
+#skandi-app-root #results .workspace-row.urgent small { font-weight:650; }
+@media(max-width:760px){
+  #skandi-app-root .tab-strip { flex:none; padding:4px 6px; gap:4px; }
+  #skandi-app-root .sd .workspace-tab { min-height:40px; max-width:150px; padding-inline:10px; }
+  #skandi-app-root .sd #newWorkspaceTab,#skandi-app-root .sd #closeWorkspaceTab { min-height:44px; width:44px; }
+  #skandi-app-root #finder .workspace-row .secondary,#skandi-app-root #workspaceActions button { min-height:40px; }
+}
+@media(max-height:510px){
+  #skandi-app-root .tab-strip { padding-block:2px; }
+  #skandi-app-root .sd .workspace-tab,#skandi-app-root .sd #newWorkspaceTab,#skandi-app-root .sd #closeWorkspaceTab { min-height:34px; }
+}
 </style>
 <style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
 :root {
@@ -696,7 +748,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
       <span id="date"></span>
     </div>
     <section id="widgets" aria-label="My workspace">
-      <div class="workspace-head"><strong>My workspace</strong><button id="refreshWidgets" title="Refresh workspace" aria-label="Refresh workspace">↻</button></div>
+      <div class="workspace-head"><button id="openWork" type="button">My workspace <span aria-hidden="true">›</span></button><button id="refreshWidgets" title="Refresh workspace" aria-label="Refresh workspace">↻</button></div>
       <div id="widgetCards" role="status"></div>
     </section>
     <nav id="folders" aria-label="Asset folders"></nav>
@@ -714,8 +766,13 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
           <button id="submitSearch" type="button" title="Search library" aria-label="Search library">Go</button>
         </label>
       </header>
+      <div class="tab-strip">
+        <div id="workspaceTabs" role="tablist" aria-label="Open workspace views"></div>
+        <button id="newWorkspaceTab" type="button" aria-label="Open a new workspace tab" title="New workspace tab">+</button>
+        <button id="closeWorkspaceTab" type="button" aria-label="Close active workspace tab" title="Close active tab">×</button>
+      </div>
       <nav id="sidebar" aria-label="Browse"></nav>
-      <div class="pane">
+      <div class="pane" id="workspacePane" role="tabpanel">
         <div class="toolbar">
           <button id="back" title="Back" aria-label="Back">‹</button>
           <nav id="crumbs" aria-label="Current folder"></nav>
@@ -1033,6 +1090,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   const $ = id => document.getElementById(id);
   const finder = $("finder"), query = $("query"), results = $("results");
   const pending = new Map();
+  const issued = new Set();
   const files = new Map();
   const category = {
     apps:"Applications", files:"All assets", images:"Images", video:"Videos",
@@ -1049,7 +1107,11 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   let staff, appLogos = {}, sequence = 0, clockTimer, noticeTimer, expiryTimer, locale = "en-GB";
   let mode = "apps", folders = [], listView = false, visible = 80, preview, minimized, trigger;
   let nextOffset = 0, loadError = "", dragging, busy = false, serverQuery = "", info = null, editing = false;
-  let widgets = null, widgetError = "", prefs = {}, scope = "", selected = new Set(), favorites = new Map(), recentFiles = new Map();
+  let widgets = null, widgetError = "", widgetReceived = 0, prefs = {}, scope = "", selected = new Set(), favorites = new Map(), recentFiles = new Map();
+  // Only navigation state is retained per tab, only for this authenticated session.
+  // File rows, selections, signed URLs and organization forms are never cached in tabs.
+  const MAX_TABS = 6;
+  let tabs = [], activeTab = null, tabSequence = 0, unreadOnly = false;
   const defaultPins = ["intranet","grouptalk","mail","myroster","docunet-viewer","altea"];
   const assetModes = ["files","images","video","documents","audio","other","search"];
   const assetView = () => assetModes.includes(mode);
@@ -1155,6 +1217,10 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   function request(op, input, done, fail) {
     cancel(op);
     const requestId = "desktop-" + (++sequence);
+    // Even a cancelled request can return an authoritative session denial.
+    // Bound the history and discard it at every account/session reset.
+    issued.add(requestId);
+    if(issued.size>128)issued.delete(issued.values().next().value);
     const timer = setTimeout(() => {
       pending.delete(op);
       fail("The request timed out. Try again.");
@@ -1196,17 +1262,17 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       return;
     }
     const responses = {START_READY:"START_DATA", START_LIST:"START_FILES", START_PREVIEW:"START_FILE", START_OPEN_APP:"START_OPENING",START_WIDGETS:"START_WIDGET_DATA",START_MARK_READ:"START_READ_RESULT",START_DETAILS:"START_DETAIL",START_ORGANIZE:"START_ORGANIZED"};
+    if(type==="START_LOCKED" && issued.has(p.requestId)){
+      clearSession("Your staff session could not be verified.");
+      $("retry").textContent = "Sign in to RIAINTRA";
+      $("retry").onclick = () => {
+        $("retry").hidden = true;
+        request("START_SIGN_IN", {}, () => {}, clearSession);
+      };
+      return;
+    }
     for (const [op,r] of pending) {
       if (r.requestId !== p.requestId) continue;
-      if (type === "START_LOCKED") {
-        clearSession("Your staff session could not be verified.");
-        $("retry").textContent = "Sign in to RIAINTRA";
-        $("retry").onclick = () => {
-          $("retry").hidden = true;
-          request("START_SIGN_IN", {}, () => {}, clearSession);
-        };
-        return;
-      }
       if (type !== "START_ERROR" && responses[op] !== type) return;
       cancel(op);
       if (type === "START_ERROR") r.fail(p.message || "The request failed. Try again.");
@@ -1217,12 +1283,13 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
 
   function clearSession(message) {
     staff = null;
-    scope = ""; prefs={}; widgets=null; widgetError=""; selected.clear(); favorites.clear(); recentFiles.clear();
+    scope = ""; prefs={}; widgets=null; widgetError=""; widgetReceived=0; unreadOnly=false; selected.clear(); favorites.clear(); recentFiles.clear();
     $("widgetCards").replaceChildren(); $("unread").hidden=true; $("unread").textContent="";
     busy = false;
     clearTimeout(clockTimer);
     for (const op of pending.keys()) cancel(op);
-    closeWindow();
+    issued.clear();
+    closeWindow(true);
     account(false);
     notice("");
     for (const id of ["dock","folders","staffName","profile","greeting"]) $(id).replaceChildren();
@@ -1270,7 +1337,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     $("profile").setAttribute("aria-expanded", String(open));
   }
   function launch(app) {
-    if (!staff || busy) return;
+    if (!staff || busy || !canNavigate()) return;
     busy = true;
     const prior=prefs.recent;
     prefs.recent=[app.id,...prefs.recent.filter(id=>id!==app.id)].slice(0,12); savePrefs();
@@ -1312,17 +1379,56 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toLocaleString(locale,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
   }
   function refreshWidgets(){
-    if(!staff)return;
-    widgetError=""; renderWidgets();
+    if(!staff || pending.has("START_WIDGETS") || pending.has("START_MARK_READ"))return;
+    widgetError="";
     request("START_WIDGETS",{},data=>{
-      widgets=data;renderWidgets(); if(["work","notifications","search"].includes(mode))render();
-    },message=>{widgetError=message; renderWidgets();if(["work","notifications"].includes(mode))render();});
+      widgets=data;widgetReceived=Date.now();renderWidgets(); if(["work","notifications","search"].includes(mode))render();
+    },message=>{widgetError=message; renderWidgets();if(["work","notifications","search"].includes(mode))render();});
+    renderWidgets();
+    if(["work","notifications"].includes(mode))render();
+  }
+  function refreshWorkspaceIfStale(){
+    if(!widgetReceived || Date.now()-widgetReceived > 120000)refreshWidgets();
+  }
+  function dueKey(value){
+    // Date-only HR deadlines refer to the displayed calendar day, not UTC midnight.
+    const raw=String(value||"");
+    const day=/^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if(day){
+      const d=new Date(Number(day[1]),Number(day[2])-1,Number(day[3]),23,59,59,999);
+      return d.getFullYear()===Number(day[1])&&d.getMonth()===Number(day[2])-1&&d.getDate()===Number(day[3])?d.getTime():Infinity;
+    }
+    const t=Date.parse(raw);return Number.isFinite(t)?t:Infinity;
+  }
+  function dueStatus(task, now=new Date()){
+    const due=dueKey(task.dueDate);
+    if(!Number.isFinite(due))return task.dueDate?"Deadline unavailable":"No deadline provided";
+    const start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+    const end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1).getTime();
+    if(due<start)return "Overdue";
+    if(due<end)return "Due today";
+    return "Upcoming";
+  }
+  function taskDate(task){
+    const due=dueKey(task.dueDate);
+    return Number.isFinite(due)?new Date(due).toLocaleDateString(locale,{day:"numeric",month:"short",year:"numeric"}):"";
+  }
+  function orderedTasks(){return [...(widgets?.tasks||[])].sort((a,b)=>dueKey(a.dueDate)-dueKey(b.dueDate));}
+  function workspaceFreshness(){
+    if(pending.has("START_WIDGETS"))return "Refreshing workspace…";
+    if(widgetError)return widgetReceived?"Refresh failed · last loaded "+dateLabel(widgetReceived):"Workspace unavailable";
+    return widgetReceived?"Last loaded "+dateLabel(widgetReceived):"Not loaded";
+  }
+  function filterRows(rows,fields){
+    const terms=query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter(row=>terms.every(term=>fields.map(key=>String(row[key]||"")).join(" ").toLocaleLowerCase().includes(term)));
   }
   function renderWidgets(){
     if(!staff)return;
     const box=$("widgetCards"); box.replaceChildren();
     const count=widgets?.notifications?.filter(n=>!n.read).length||0;
     $("unread").textContent=String(count);$("unread").hidden=!count;
+    $("refreshWidgets").title=workspaceFreshness();
     if(!widgets){box.append(node("p",widgetError||"Loading your workspace…","workspace-row"));return;}
     if(widgetError)box.append(node("p","Refresh failed. Showing previously loaded information.","widget-warning"));
     function card(title,main,sub,action,label){
@@ -1335,7 +1441,8 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       card("Next assignment",duty?.label|| (widgets.rosterStatus==="ready"?"No upcoming duty":"Roster unavailable"),duty?dateLabel(duty.startAt):widgets.station||staff.station||"",appById("myroster")?()=>launchId("myroster"):null,"MyRoster");
     }
     const ready=widgets.portalStatus==="ready";
-    card("My tasks",ready?(widgets.tasks?.[0]?.title||"No pending tasks"):"Tasks unavailable",widgets.tasks?.[0]?.dueDate?dateLabel(widgets.tasks[0].dueDate):"",()=>openWindow("work"),"View tasks");
+    const firstTask=orderedTasks()[0];
+    card("My tasks",ready?(firstTask?.title||"No pending tasks"):"Tasks unavailable",firstTask?[dueStatus(firstTask),taskDate(firstTask)].filter(Boolean).join(" · "):"",()=>openWindow("work"),"View tasks");
     if(widgets.documentsStatus!=="restricted")card("Document acknowledgements",widgets.documentsStatus==="ready"?(widgets.documents?.[0]?.title||"No outstanding documents"):"Documents unavailable",widgets.documents?.[0]?.code||"",appById("docunet-viewer")?()=>launchId("docunet-viewer"):null,"DocuNet");
     card("Company news",ready?(widgets.news?.[0]?.title||"No recent announcements"):"News unavailable",widgets.news?.[0]?.publishDate?dateLabel(widgets.news[0].publishDate):"",()=>launchId("intranet"),"Open INTRANET");
     if(appById("mail"))card("H-Mail","Open your mailbox","",()=>launchId("mail"),"Open H-Mail");
@@ -1347,37 +1454,57 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if(action)el.append(button(label||"Open",action,"secondary"));return el;
   }
   function markRead(ids){
+    if(pending.has("START_MARK_READ") || pending.has("START_WIDGETS") || !ids.length)return;
     request("START_MARK_READ",{ids},data=>{
+      if(!widgets)return;
       const read=new Set(Array.isArray(data.ids)?data.ids:[]);
       widgets.notifications=widgets.notifications.map(n=>({...n,read:n.read||read.has(n.id)}));renderWidgets();render();
-    },notice);
+      if(ids.some(id=>!read.has(id)))notice("Some notifications could not be marked as read. Refresh to check their status.");
+    },message=>{notice(message);render();});
+    render();
   }
   function drawWork(){
-    const actions=$("workspaceActions");actions.hidden=false;actions.replaceChildren(button("Refresh",refreshWidgets));
+    const actions=$("workspaceActions");actions.hidden=false;actions.replaceChildren(button("Refresh",refreshWidgets),node("small",workspaceFreshness(),"freshness"));
+    actions.querySelector("button").disabled=pending.has("START_WIDGETS")||pending.has("START_MARK_READ");
     if(!widgets){results.append(workRow(widgetError||"Loading workspace…"));return;}
     if(widgetError)results.append(workRow("Refresh failed","Showing previously loaded information."));
     if(mode==="notifications"){
       if(widgets.portalStatus!=="ready"){results.append(workRow("Notifications unavailable","Try refreshing."));return;}
       const rows=widgets.notifications||[];
-      const unread=rows.filter(n=>!n.read).map(n=>n.id);
-      if(unread.length)actions.append(button("Mark all read",()=>markRead(unread)));
-      if(!rows.length)results.append(workRow("No notifications"));
-      for(const n of rows)results.append(workRow(n.title,n.body,dateLabel(n.createdAt),n.read?null:()=>markRead([n.id]),"Mark read",!n.read));
-      // Existing destinations remain the source for messages beyond the portal feed.
+      const toggle=button(unreadOnly?"Show all notifications":"Unread only",()=>{unreadOnly=!unreadOnly;render();});
+      toggle.setAttribute("aria-pressed",String(unreadOnly));actions.append(toggle);
+      const filtered=filterRows(rows,["title","body","createdAt"]).filter(n=>!unreadOnly||!n.read);
+      const unread=filtered.filter(n=>!n.read&&n.id).map(n=>n.id);
+      const marking=pending.has("START_MARK_READ")||pending.has("START_WIDGETS");
+      if(unread.length){const all=button("Mark shown as read",()=>markRead(unread));all.disabled=marking;actions.append(all);}
+      if(!filtered.length)results.append(workRow(query.value.trim()?"No matching notifications":unreadOnly?"No unread notifications in this feed":"No notifications in this feed"));
+      for(const n of filtered){
+        const row=workRow(n.title,n.body,dateLabel(n.createdAt),n.read||!n.id?null:()=>markRead([n.id]),"Mark read",!n.read);
+        if(marking&&row.querySelector("button"))row.querySelector("button").disabled=true;
+        results.append(row);
+      }
       for(const id of ["mail","grouptalk"])if(appById(id))actions.append(button(appById(id).title,()=>launchId(id)));
       return;
     }
-    for(const [title,status,rows,convert] of [
-      ["Upcoming assignments",widgets.rosterStatus,widgets.roster||[],r=>workRow(r.label,"",dateLabel(r.startAt),()=>launchId("myroster"),"MyRoster")],
-      ["Pending tasks",widgets.portalStatus,widgets.tasks||[],r=>workRow(r.title,r.description,dateLabel(r.dueDate),()=>launchId("hr"),"SuccessFactors")],
-      ["Acknowledgements",widgets.documentsStatus,widgets.documents||[],r=>workRow(r.title,"",r.code,()=>launchId("docunet-viewer"),"DocuNet")],
-      ["Company news",widgets.portalStatus,widgets.news||[],r=>workRow(r.title,r.summary,dateLabel(r.publishDate),()=>launchId("intranet"),"INTRANET")]
-    ]){
+    const taskRows=orderedTasks();
+    const sections=[
+      ["Tasks needing attention",widgets.portalStatus,taskRows,["title","description","dueDate"],r=>{
+        const status=dueStatus(r),row=workRow(r.title,r.description,[status,taskDate(r)].filter(Boolean).join(" · "),appById("hr")?()=>launchId("hr"):null,"SuccessFactors");
+        row.classList.toggle("urgent",status==="Overdue");return row;
+      }],
+      ["Document acknowledgements",widgets.documentsStatus,widgets.documents||[],["title","code"],r=>workRow(r.title,"",r.code,appById("docunet-viewer")?()=>launchId("docunet-viewer"):null,"DocuNet")],
+      ["Upcoming assignments",widgets.rosterStatus,widgets.roster||[],["label","status","startAt"],r=>workRow(r.label,"",[dateLabel(r.startAt),r.status].filter(Boolean).join(" · "),appById("myroster")?()=>launchId("myroster"):null,"MyRoster")],
+      ["Company news",widgets.portalStatus,widgets.news||[],["title","summary","publishDate"],r=>workRow(r.title,r.summary,dateLabel(r.publishDate),appById("intranet")?()=>launchId("intranet"):null,"INTRANET")]
+    ];
+    for(const [title,status,rows,fields,convert] of sections){
       if(status==="restricted")continue;
       results.append(node("h3",title,"results-heading"));
       if(status!=="ready")results.append(workRow("Unavailable","Refresh to retry."));
-      else if(!rows.length)results.append(workRow("Nothing pending"));
-      else for(const row of rows)results.append(convert(row));
+      else{
+        const filtered=filterRows(rows,fields);
+        if(!filtered.length)results.append(workRow(query.value.trim()?"No matching items":"Nothing pending in this feed"));
+        else for(const row of filtered)results.append(convert(row));
+      }
     }
   }
   function appEntry(app,customize=false){
@@ -1403,47 +1530,114 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     minimized = key;
     for (const el of $("dock").querySelectorAll("button")) el.classList.toggle("restore",el.dataset.app === key);
   }
-  function closeWindow() {
+  function canNavigate(){
+    if(!editing)return true;
+    notice(pending.has("START_ORGANIZE")?"Wait for the file change to finish.":"Save or cancel the file changes before switching views.");
+    return false;
+  }
+  function saveTab(){
+    const tab=tabs.find(t=>t.id===activeTab);
+    if(tab)Object.assign(tab,{mode,folders:[...folders],query:query.value,serverQuery,listView,unreadOnly});
+  }
+  function drawTabs(){
+    const list=$("workspaceTabs");const focused=list.contains(document.activeElement),scroll=list.scrollLeft;list.replaceChildren();
+    for(const tab of tabs){
+      const title=tab.folders.at(-1)||category[tab.mode]||"Workspace";
+      const el=button(title,()=>{if(activateTab(tab.id))$("workspaceTabs").querySelector('[aria-selected="true"]')?.focus({preventScroll:true});},"workspace-tab");
+      el.id="workspace-tab-"+tab.id;el.dataset.tab=String(tab.id);el.title=[category[tab.mode],...tab.folders].join(" / ");
+      el.setAttribute("role","tab");el.setAttribute("aria-controls","workspacePane");el.setAttribute("aria-selected",String(tab.id===activeTab));
+      el.tabIndex=tab.id===activeTab?0:-1;list.append(el);
+    }
+    if(activeTab!==null)$("workspacePane").setAttribute("aria-labelledby","workspace-tab-"+activeTab);
+    else $("workspacePane").removeAttribute("aria-labelledby");
+    $("newWorkspaceTab").disabled=tabs.length>=MAX_TABS || editing;
+    $("closeWorkspaceTab").disabled=!tabs.length || editing;
+    list.scrollLeft=scroll;
+    if(focused)list.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
+  }
+  function activateTab(id){
+    if(!staff||!canNavigate())return false;
+    const tab=tabs.find(t=>t.id===id);
+    if(!tab)return false;
+    if(activeTab===id){render();return true;}
+    saveTab();
+    activeTab=id;
+    updateView(tab.mode,[...tab.folders],tab);
+    return true;
+  }
+  function newTab(key){
+    if(!canNavigate())return false;
+    if(tabs.length>=MAX_TABS){notice("Six workspace tabs are open. Close one to open another.");return false;}
+    const tab={id:++tabSequence,mode:key,folders:[],query:"",serverQuery:"",listView:false,unreadOnly:false};
+    tabs.push(tab);
+    return activateTab(tab.id);
+  }
+  function closeTab(){
+    if(!canNavigate())return;
+    const index=tabs.findIndex(t=>t.id===activeTab);
+    if(index<0)return;
+    if(tabs.length===1){closeWindow();return;}
+    tabs.splice(index,1);activeTab=null;
+    activateTab(tabs[Math.min(index,tabs.length-1)].id);
+    $("workspaceTabs").querySelector('[aria-selected="true"]')?.focus();
+  }
+  function closeWindow(force=false) {
+    if(!force&&!canNavigate())return;
     finder.hidden = true;
     markMinimized("");
     zoom(false);
     clearPreview();
     resetFiles();
+    tabs=[];activeTab=null;drawTabs();
     results.replaceChildren();
     $("crumbs").replaceChildren();
+    $("workspaceActions").replaceChildren();
+    $("workspaceActions").hidden=true;
     $("summary").textContent = query.value = "";
     selected.clear(); serverQuery="";
     trigger?.focus();
     trigger = null;
   }
   function openWindow(key, fromDock = false) {
-    if (!staff) return;
+    if (!staff || !canNavigate()) return;
     account(false);
     if (finder.hidden) trigger = document.activeElement;
     const restore = fromDock && minimized === key;
+    const existing=tabs.find(t=>t.id===activeTab&&t.mode===key)||tabs.find(t=>t.mode===key);
+    if(!restore&&!existing&&tabs.length>=MAX_TABS){notice("Six workspace tabs are open. Close one to open another.");return;}
     markMinimized("");
     finder.hidden = false;
-    if (!restore) browse(key);
-    else { render(); }
+    if (restore) { render(); }
+    else if(existing)activateTab(existing.id);
+    else newTab(key);
+    if(["work","notifications"].includes(mode))refreshWorkspaceIfStale();
     if (key === "search" || window.innerWidth > 760) query.focus({preventScroll:true});
     else $("closeWindow").focus();
   }
   function browse(key, path = []) {
+    if(!canNavigate())return;
+    updateView(key,path);
+  }
+  function updateView(key,path,tab=null){
     clearPreview();
     mode = key;
     folders = path;
-    selected.clear(); serverQuery=""; resetFiles();
+    selected.clear(); serverQuery=tab?.serverQuery||""; resetFiles();
+    listView=tab?.listView??listView;
+    unreadOnly=Boolean(tab?.unreadOnly);
     visible = 80;
-    query.value = "";
+    query.value = tab?.query||"";
     $("scrollArea").scrollTop = 0;
     $("windowTitle").textContent = category[key] || "Files";
-    query.placeholder = key === "apps" ? "Search apps" : key === "search" ? "Apps and assets" : "Search this folder";
+    query.placeholder = key === "apps" || key==="customize" ? "Search apps" : key === "search" ? "Apps and assets" : key==="work"?"Filter workspace":key==="notifications"?"Filter notifications":"Search this folder";
     query.setAttribute("aria-label",query.placeholder);
     for (const el of $("sidebar").children) {
       if (el.dataset.mode === key) el.setAttribute("aria-current","page");
       else el.removeAttribute("aria-current");
     }
-    if (assetView() && key!=="search") loadPage();
+    saveTab();drawTabs();
+    if (assetView() && (key!=="search"||serverQuery)) loadPage();
+    if(["work","notifications"].includes(key))refreshWorkspaceIfStale();
     render();
   }
   function resetFiles() {
@@ -1540,19 +1734,22 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   function selectedFiles(){return [...selected].map(id=>files.get(id)||recentFiles.get(id)||favorites.get(id)).filter(Boolean);}
   function render() {
     if (!staff || finder.hidden) return;
+    saveTab();drawTabs();
+    query.disabled=editing;
     const crumbs = $("crumbs");
     crumbs.replaceChildren(button(category[mode], () => browse(mode)));
     folders.forEach((name,i) => crumbs.append("›",button(name, () => browse(mode,folders.slice(0,i+1)))));
     if (preview) crumbs.append("›",node("span",preview.name));
     crumbs.scrollLeft = crumbs.scrollWidth;
-    $("back").disabled = !preview && !folders.length && !query.value;
-    $("reload").hidden = mode === "apps" || (mode === "search" && !query.value.trim());
-    $("viewMode").hidden = Boolean(preview);
+    $("back").disabled = editing || (!preview && !folders.length && !query.value);
+    $("reload").hidden = appsOnly() || ["work","notifications"].includes(mode) || (mode === "search" && !query.value.trim());
+    $("reload").disabled=editing;
+    $("viewMode").hidden = Boolean(preview) || editing || ["work","notifications"].includes(mode);
     $("more").hidden = $("resume").hidden = $("nextPage").hidden = true;
     $("workspaceActions").hidden=true; $("workspaceActions").replaceChildren();
-    $("submitSearch").hidden=!assetView();
+    $("submitSearch").hidden=!assetView() || editing;
     if (preview || editing) return;
-    if(["work","notifications"].includes(mode)){results.classList.remove("list");results.replaceChildren();drawWork();$("summary").textContent="Staff workspace";return;}
+    if(["work","notifications"].includes(mode)){results.classList.remove("list");results.replaceChildren();drawWork();$("summary").textContent=workspaceFreshness();return;}
     const rows = entries();
     const loading = pending.has("START_LIST");
     const failed = loadError;
@@ -1638,7 +1835,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if(!items.length||items.length>24)return;
     const writable=appById("media-control") || (items.length===1&&info?.canWrite);
     if(!writable){notice("Open Media Control with an authorized account to organize files.");return;}
-    clearPreview(); editing=true;
+    clearPreview(); editing=true; render();
     results.classList.remove("list");results.replaceChildren();
     const form=node("form",null,"organizer");
     form.append(node("strong",items.length===1?"Organize "+items[0].name:"Move "+items.length+" files"));
@@ -1646,30 +1843,31 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     const name=!moveOnly&&items.length===1?field("Display name",items[0].name,300):null;
     const root=field("Library root",items[0].folders[0],180),folder=field("Folder",items[0].folders[1],240),sub=field("Subfolder path",items[0].folders.slice(2).join(" / "),500);
     const move=node("input");move.type="checkbox";move.checked=moveOnly;move.disabled=moveOnly;const label=node("label","Move to folder");label.append(move);form.append(label);
-    const actions=node("div",null,"row-actions"),save=button("Save changes",()=>{},"primary"),cancel=button("Cancel",()=>{editing=false;render();},"secondary");save.type="submit";actions.append(save,cancel);form.append(actions);
-    form.onsubmit=e=>{e.preventDefault();if(!move.checked&&!name?.value.trim()){notice("Enter a display name or choose a folder.");return;}
+    const actions=node("div",null,"row-actions"),save=button("Save changes",()=>{},"primary"),cancel=button("Cancel",()=>{if(pending.has("START_ORGANIZE"))return;editing=false;render();},"secondary");save.type="submit";actions.append(save,cancel);form.append(actions);
+    form.onsubmit=e=>{e.preventDefault();if(pending.has("START_ORGANIZE"))return;if(!move.checked&&!name?.value.trim()){notice("Enter a display name or choose a folder.");return;}
       if(items.some(f=>!f.updated)){notice("Refresh the library before changing files.");return;}
-      save.disabled=true;
+      save.disabled=cancel.disabled=true;
       request("START_ORGANIZE",{assets:items.map(f=>({assetId:f.id,expectedUpdatedAt:f.updated,...(name?{displayName:name.value.trim()}:{})})),...(move.checked?{location:{libraryRoot:root.value.trim(),libraryFolder:folder.value.trim(),librarySubfolder:sub.value.trim()}}:{})},data=>{
         selected.clear();favorites.clear();recentFiles.clear(); editing=false; resetFiles();loadPage();render();
         notice(data.failures?.length?data.updated+" updated; "+data.failures.length+" could not be changed. Refresh and inspect in Media Control.":data.updated+" files updated.");
-      },message=>{save.disabled=false;notice(message);});
+      },message=>{save.disabled=cancel.disabled=false;notice(message.includes("timed out")?"File change status is unknown. Cancel and refresh the library before trying again.":message);});
     };results.append(form);
   }
   function back() {
-    if(editing){editing=false;render();return;}
+    if(!canNavigate())return;
     if (preview) { clearPreview(); render(); }
     else if (query.value) { query.value = ""; serverQuery=""; resetFiles();loadPage();render(); }
     else if (folders.length) browse(mode,folders.slice(0,-1));
-    else closeWindow();
+    else closeTab();
   }
-  $("refresh").onclick = boot;
+  $("refresh").onclick = () => {if(canNavigate())boot();};
   $("appearance").onchange=()=>{prefs.theme=$("appearance").value;applyPrefs();savePrefs();};
   $("showWidgets").onchange=()=>{prefs.widgets=$("showWidgets").checked;applyPrefs();savePrefs();};
   $("editDock").onclick=()=>openWindow("customize");
   $("notificationsMenu").onclick=()=>openWindow("notifications");
+  $("openWork").onclick=()=>openWindow("work");
   $("refreshWidgets").onclick=refreshWidgets;
-  function submitSearch(){if(!assetView())return;clearPreview();selected.clear();serverQuery=query.value.trim();resetFiles();loadPage();render();}
+  function submitSearch(){if(!assetView()||!canNavigate())return;clearPreview();selected.clear();serverQuery=query.value.trim();resetFiles();loadPage();render();}
   $("submitSearch").onclick=submitSearch;
   $("nextPage").onclick=loadPage;
   $("profile").onclick = () => account($("account").hidden);
@@ -1681,17 +1879,30 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   $("appsMenu").onclick = () => openWindow("apps");
   $("filesMenu").onclick = () => openWindow("files");
   $("searchMenu").onclick = () => openWindow("search");
-  $("closeWindow").onclick = closeWindow;
+  $("closeWindow").onclick = () => closeWindow();
+  $("newWorkspaceTab").onclick=()=>{if(newTab("apps"))$("workspaceTabs").querySelector('[aria-selected="true"]')?.focus();};
+  $("closeWorkspaceTab").onclick=closeTab;
+  $("workspaceTabs").addEventListener("keydown",e=>{
+    if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key))return;
+    e.preventDefault();
+    const index=tabs.findIndex(tab=>tab.id===activeTab);
+    if(index<0)return;
+    const target=e.key==="Home"?0:e.key==="End"?tabs.length-1:(index+(e.key==="ArrowRight"?1:-1)+tabs.length)%tabs.length;
+    if(activateTab(tabs[target].id))$("workspaceTabs").querySelector('[aria-selected="true"]')?.focus();
+  });
   $("back").onclick = back;
   $("minimize").onclick = () => {
+    if(!canNavigate())return;
+    saveTab();
     finder.hidden = true;
     markMinimized(mode === "apps" ? "apps" : "files");
     for (const media of results.querySelectorAll("video,audio")) media.pause();
     $("dock").querySelector(".restore")?.focus();
   };
   $("zoom").onclick = () => zoom(!finder.classList.contains("max"));
-  $("viewMode").onclick = () => { listView = !listView; render(); };
+  $("viewMode").onclick = () => { if(!canNavigate())return; listView = !listView; render(); };
   $("reload").onclick = () => {
+    if(!canNavigate())return;
     clearPreview();
     selected.clear();resetFiles();
     loadPage();
@@ -1700,6 +1911,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   $("resume").onclick = () => { loadError = ""; loadPage(); render(); };
   $("more").onclick = () => { visible += 80; render(); };
   query.oninput = () => {
+    if(!canNavigate())return;
     clearPreview();
     visible = 80;
     if(serverQuery&&serverQuery!==query.value.trim()){serverQuery="";resetFiles();selected.clear();}
@@ -1716,7 +1928,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       if (!$("account").hidden) { account(false); $("profile").focus(); }
       else if (!finder.hidden) back();
     } else if (e.key === "Enter" && e.target === query) {
-      if(assetView())submitSearch();else results.querySelector("button")?.click();
+      if(assetView())submitSearch();else if(appsOnly())results.querySelector("button.tile")?.click();
     }
   });
   window.addEventListener("pointerdown", e => {
