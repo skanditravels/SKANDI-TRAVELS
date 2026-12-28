@@ -659,6 +659,26 @@ test('Direct sessions keep credentials in the bridge, ignore supplied context, a
   assert.doesNotMatch(JSON.stringify([panel.sent,...store.values()]),/memory-only|next-ticket|stale response/);
 });
 
+test('Only a short error reference can reach the widget and a retry requires another send',async()=>{
+  let calls=0;
+  const {panel,store}=controller({
+    startAgent:async()=>({ok:true,session:directSession}),
+    askAgent:async()=>({ok:false,code:'AGENT_UNAVAILABLE',reason:'private-reason',
+      reference:++calls===1?'AX-03':'AX-03 private-detail'})
+  });
+  await panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+  await panel.receive('SUPPORT_CHAT_START_ALEXANDRA');
+  await panel.receive('SUPPORT_CHAT_AGENT_MESSAGE',{requestId:'attempt',content:'Hello'});
+  assert.equal(calls,1);
+  const error=panel.sent.find(m=>m.type==='SUPPORT_CHAT_ERROR');
+  assert.equal(error.payload.reference,'AX-03');
+  assert.equal(error.payload.reconnect,false);
+  await panel.receive('SUPPORT_CHAT_AGENT_MESSAGE',{requestId:'deliberate-retry',content:'Hello'});
+  assert.equal(calls,2);
+  assert.equal(panel.sent.filter(m=>m.type==='SUPPORT_CHAT_ERROR').at(-1).payload.reference,'');
+  assert.doesNotMatch(JSON.stringify([panel.sent,...store.values()]),/private-reason|private-detail|memory-only/);
+});
+
 test('A capable widget still uses LiveKit when disabled and never migrates an existing room to the agent',async()=>{
   let starts=0;
   const first=controller({startAgent:async()=>{starts++;return {ok:true,session:fakeRoom};}});
@@ -726,13 +746,19 @@ test('Agent errors preserve drafts, stale answers do not render and a suggested 
   const pending=sent.at(-1).requestId;
   send('SUPPORT_CHAT_AGENT_REPLY',{requestId:'other',reply:'Unrelated'});
   assert.equal(id('messages').textContent,'');
-  send('SUPPORT_CHAT_ERROR',{action:'SUPPORT_CHAT_AGENT_MESSAGE',requestId:pending});
+  send('SUPPORT_CHAT_ERROR',{action:'SUPPORT_CHAT_AGENT_MESSAGE',requestId:pending,reference:'AX-07'});
   assert.equal(id('input').value,'Help with my trip');
   assert.equal(id('sendBtn').disabled,false);
+  assert.match(id('messages').textContent,/\(AX-07\)/);
+  assert.equal(id('presenceText').textContent,'Reply unavailable');
+  id('sendBtn').click();
+  send('SUPPORT_CHAT_ERROR',{action:'SUPPORT_CHAT_AGENT_MESSAGE',requestId:sent.at(-1).requestId,reference:'AX-01 secret'});
+  assert.doesNotMatch(id('messages').textContent,/secret/);
   id('sendBtn').click();
   const requestId=sent.at(-1).requestId;
   fill({input:'Next question'});
   send('SUPPORT_CHAT_AGENT_REPLY',{reply:'Use the form.',nextStep:'supportForm',requestId});
+  assert.equal(id('presenceText').textContent,'Ready');
   assert.equal(id('input').value,'Next question');
   assert.equal(id('formSheet').classList.contains('open'),false);
   id('messages').querySelector('button').click();

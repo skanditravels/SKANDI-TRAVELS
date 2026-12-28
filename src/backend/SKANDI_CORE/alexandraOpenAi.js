@@ -1,6 +1,7 @@
 // Public text agent. Wix owns identity and credentials. No model request can write data.
 import { createHmac, randomUUID, timingSafeEqual } from "crypto";
 import { elevate } from "wix-auth";
+import { fetch as wixFetch } from "wix-fetch";
 import { secrets } from "wix-secrets-backend.v2";
 import { currentMember } from "wix-members-backend";
 import { ALEXANDRA_AGENT_INSTRUCTIONS } from "backend/SKANDI_CORE/alexandraKnowledge";
@@ -10,6 +11,43 @@ const getSecret = elevate(secrets.getSecretValue);
 const MODEL = "gpt-5.4-mini";
 const MAX_TURNS = 20, MAX_CALLS = 3, LIFETIME = 30 * 60_000;
 const ACTIONS = ["none", "supportForm", "myTrips", "travelInfo", "destinations", "flightStatus"];
+// Only these locally defined categories can leave the request handler. Never log
+// an upstream error object, a response body, headers, prompts or session data.
+const REFERENCES = {
+  CONFIG:"AX-01", TRANSPORT:"AX-02", AUTH:"AX-03", ACCESS:"AX-04", MODEL:"AX-05",
+  QUOTA:"AX-06", RATE:"AX-07", REQUEST:"AX-08", PROVIDER:"AX-09", TIMEOUT:"AX-10",
+  INCOMPLETE:"AX-11", INVALID_ANSWER:"AX-12", INVALID_CALL:"AX-13", UNEXPECTED:"AX-99"
+};
+const quotaCodes = new Set(["insufficient_quota","credit_balance_exhausted","billing_hard_limit_reached",
+  "organization_spend_limit_exceeded","project_spend_limit_exceeded","api_key_spend_limit_exceeded",
+  "organization_usage_limit_exceeded"]);
+
+class AgentFailure extends Error {
+  constructor(reason, status) {
+    super(reason);
+    this.status = Number.isInteger(status) && status >= 100 && status <= 599 ? status : 0;
+  }
+}
+
+function providerFailure(status, error) {
+  let reason = "PROVIDER";
+  if (status === 401) reason = "AUTH";
+  else if (error?.code === "model_not_found") reason = "MODEL";
+  else if (quotaCodes.has(error?.code) || quotaCodes.has(error?.type)) reason = "QUOTA";
+  else if (status === 403) reason = "ACCESS";
+  else if (status === 429 || error?.code === "rate_limit_exceeded") reason = "RATE";
+  else if (status === 408 || status === 504) reason = "TIMEOUT";
+  else if (status >= 400 && status < 500) reason = "REQUEST";
+  return new AgentFailure(reason,status);
+}
+
+function unavailable(error) {
+  const known = error instanceof AgentFailure;
+  const reason = known ? error.message : "UNEXPECTED";
+  const reference = REFERENCES[reason];
+  console.warn("[Alexandra]", { reference, reason, status:known ? error.status : 0 });
+  return { ok:false, code:"AGENT_UNAVAILABLE", reference };
+}
 const FORMAT = {
   type: "json_schema", name: "alexandra_reply", strict: true,
   schema: {
@@ -33,10 +71,11 @@ async function settings() {
   const provider = await secret("SKANDI_ALEXANDRA_PROVIDER").catch(() => "");
   if (provider !== "openai") return null;
   const [key, signing, member] = await Promise.all([
-    secret("SKANDI_ALEXANDRA_OPENAI_API_KEY"), secret("SKANDI_ALEXANDRA_OPENAI_SESSION_SECRET"),
+    secret("SKANDI_ALEXANDRA_OPENAI_API_KEY").catch(() => ""),
+    secret("SKANDI_ALEXANDRA_OPENAI_SESSION_SECRET").catch(() => ""),
     currentMember.getMember().catch(() => null) // Wix throws for signed-out visitors.
   ]);
-  if (!/^sk-[a-zA-Z0-9_-]{20,}$/.test(key) || signing.length < 32 || signing === key) throw new Error("CONFIG");
+  if (!/^sk-[a-zA-Z0-9_-]{20,}$/.test(key) || signing.length < 32 || signing === key) throw new AgentFailure("CONFIG");
   return { key, signing, subject: member?._id || "guest" };
 }
 
@@ -89,7 +128,7 @@ export async function startAlexandraAgentSessionCore() {
     const config = await settings();
     if (!config) return null; // The existing LiveKit entry point remains the default.
     return { ok:true, session:session(config,randomUUID().replace(/-/g,""),Date.now()+LIFETIME,0,[]) };
-  } catch (_) { return { ok:false, code:"AGENT_UNAVAILABLE" }; }
+  } catch (error) { return unavailable(error); }
 }
 
 const internal = /\b(?:altea|ria\s*intra|system[_ -]?prompt|api[_ -]?key|staff[_ -]?password)\b|\/(?:_functions|backend|admin|src|staff)\b/i;
@@ -113,33 +152,39 @@ function publicFields(value) {
 }
 
 async function request(config, input, instructions, signal) {
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST", redirect: "error", signal,
+  const options = {
+    method: "POST", redirect: "error", ...(signal ? {signal} : {}),
     headers: { Authorization: "Bearer " + config.key, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: MODEL, store:false, input, instructions, max_output_tokens:550,
       tools:ALEXANDRA_TOOLS, parallel_tool_calls:false, reasoning:{ effort:"none" },
       text:{ format:FORMAT }
     })
-  });
-  if (!response.ok) throw new Error("PROVIDER_UNAVAILABLE");
-  const data = await response.json();
-  if (data.status !== "completed" || !Array.isArray(data.output) || data.error ||
-    data.output.some(item => item.content?.some(part => part.type === "refusal"))) throw new Error("INCOMPLETE");
+  };
+  let response, data;
+  try { response = await wixFetch("https://api.openai.com/v1/responses", options); }
+  catch (_) { throw new AgentFailure(signal?.aborted ? "TIMEOUT" : "TRANSPORT"); }
+  try { data = await response.json(); }
+  catch (_) { if (response.ok) throw new AgentFailure("INCOMPLETE",response.status); }
+  if (!response.ok || data?.error) throw providerFailure(response.status,data?.error);
+  if (data?.status !== "completed" || !Array.isArray(data.output) ||
+    data.output.some(item => item.content?.some(part => part.type === "refusal"))) throw new AgentFailure("INCOMPLETE",response.status);
   return data.output;
 }
 
 function finalAnswer(output, references, area) {
   const parts = output.filter(item => item.type === "message" && item.role === "assistant")
     .flatMap(item => item.content).filter(part => part.type === "output_text");
-  if (parts.length !== 1) throw new Error("EMPTY_ANSWER");
-  const result = JSON.parse(parts[0].text);
+  if (parts.length !== 1) throw new AgentFailure("INVALID_ANSWER");
+  let result;
+  try { result = JSON.parse(parts[0].text); }
+  catch (_) { throw new AgentFailure("INVALID_ANSWER"); }
   const reply = typeof result?.reply === "string" ? result.reply.trim() : "";
   const ids = result?.sources;
   if (!reply || reply.length > 1700 || unsafeOutput.test(reply) || internal.test(reply) || isSensitive(reply) ||
     !ACTIONS.includes(result.nextStep) || !["guidance","sourced"].includes(result.kind) ||
     !Array.isArray(ids) || ids.length > 5 || (result.kind === "sourced") !== Boolean(ids.length) ||
-    ids.some(id => !references.has(id))) throw new Error("INVALID_ANSWER");
+    ids.some(id => !references.has(id))) throw new AgentFailure("INVALID_ANSWER");
   const sources = [...new Set(ids)].map(id => references.get(id));
   let nextStep = result.nextStep;
   if (nextStep === "none" && sources.length) nextStep = sources[0].page;
@@ -147,7 +192,7 @@ function finalAnswer(output, references, area) {
   return { reply, sources, nextStep };
 }
 
-async function run(config, claims, question, language, area, signal) {
+async function run(config, claims, question, language, area, deadline) {
   const input = claims.history.flatMap(([user,answer]) => [
     {role:"user",content:user}, {role:"assistant",content:answer}
   ]);
@@ -157,17 +202,20 @@ async function run(config, claims, question, language, area, signal) {
     ". Page area " + area + ". Today (UTC) " + new Date().toISOString().slice(0,10) + ".";
   const references = new Map(), seen = new Set();
   for (let n = 0; n <= MAX_CALLS; n++) {
-    if (signal.aborted) throw new Error("TIMEOUT");
-    const output = await request(config,input,instructions,signal);
+    if (deadline.expired) throw new AgentFailure("TIMEOUT");
+    const output = await request(config,input,instructions,deadline.signal);
+    if (deadline.expired) throw new AgentFailure("TIMEOUT");
     const calls = output.filter(item => item.type === "function_call");
     if (!calls.length) return finalAnswer(output,references,area);
-    if (n === MAX_CALLS || calls.length !== 1 || signal.aborted) throw new Error("LIMIT");
+    if (n === MAX_CALLS || calls.length !== 1) throw new AgentFailure("INVALID_CALL");
     const [call] = calls;
     if (!call.call_id || typeof call.arguments !== "string" || call.arguments.length > 400 ||
       !ALEXANDRA_TOOLS.some(tool => tool.name === call.name) || seen.has(call.call_id) ||
-      isSensitive(call.arguments) || internal.test(call.arguments)) throw new Error("INVALID_CALL");
+      isSensitive(call.arguments) || internal.test(call.arguments)) throw new AgentFailure("INVALID_CALL");
     seen.add(call.call_id);
-    const args = JSON.parse(call.arguments);
+    let args;
+    try { args = JSON.parse(call.arguments); }
+    catch (_) { throw new AgentFailure("INVALID_CALL"); }
     const lookup = await readAlexandraTool(call.name, args, language, travelerText).catch(() => null);
     if (!lookup) {
       const page = { check_flight_status:"flightStatus", find_places:"destinations", search_travel_info:"travelInfo" }[call.name];
@@ -180,7 +228,7 @@ async function run(config, claims, question, language, area, signal) {
       references.set(source, { page, title:row.title, checkedAt:row.checkedAt || "" });
       return { ...row, source };
     });
-    if (!results.length) throw new Error("EMPTY_SOURCE");
+    if (!results.length) throw new AgentFailure("INVALID_CALL");
     input.push(...output, {type:"function_call_output",call_id:call.call_id,output:JSON.stringify({results})});
   }
 }
@@ -198,17 +246,23 @@ export async function sendAlexandraAgentMessageCore(input = {}) {
     row = acquire(claims);
     if (!row) return {ok:false,code:"AGENT_LIMIT"};
     const area = ["flight","checkout","explore","account"].includes(input.area) ? input.area : "general";
-    const abort = new AbortController();
+    // The Velo runtime may lack browser globals. The deadline also prevents
+    // late tool calls when the underlying client cannot cancel a request.
+    const abort = typeof AbortController === "function" ? new AbortController() : null;
+    const deadline = { signal:abort?.signal, expired:false };
     const timeout = new Promise((_,reject) => {
-      timer = setTimeout(() => { abort.abort(); reject(new Error("TIMEOUT")); }, 11000);
+      timer = setTimeout(() => {
+        deadline.expired = true;
+        reject(new AgentFailure("TIMEOUT"));
+        abort?.abort();
+      }, 11000);
     });
-    const result = await Promise.race([run(config,claims,message,userLanguage(input.locale),area,abort.signal),timeout]);
+    const result = await Promise.race([run(config,claims,message,userLanguage(input.locale),area,deadline),timeout]);
     row.next = claims.turn + 1;
     const history = result.reply ? [...claims.history,[message.slice(0,850),result.reply.slice(0,850)]].slice(-4) : claims.history;
     return {ok:true,...result,session:session(config,claims.id,claims.expires,row.next,history)};
-  } catch (_) {
-    // Do not echo raw provider errors, model output, customer text or configuration.
-    return {ok:false,code:"AGENT_UNAVAILABLE"};
+  } catch (error) {
+    return unavailable(error);
   } finally {
     clearTimeout(timer);
     if (row) row.busy = false;
