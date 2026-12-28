@@ -408,6 +408,83 @@ function renderWebContent(){
   const el=$("panel-webcontent");if(!el)return;ensureCatalogSelections();const page=currentCatalogPage("copy")||{},section=sectionById(page,state.editorialSelection.copySectionId)||firstSection(page,"copy"),field=(section?.fields||[]).find(x=>x.id===state.editorialSelection.copyFieldId)||section?.fields?.[0]||null,rec=selectCopyRecord(page,field?.id)||{};const rows=websiteRecords("article","CONTENT_BLOCK");
   el.innerHTML=`<div class="panel"><h3>Page Copy Registry</h3>${ownershipNote()}<div class="help" style="margin:10px 0">Select the registered page, section and field. Technical content IDs are displayed for traceability but cannot be typed manually.</div><div class="admin-grid"><div class="field"><span class="label">Page</span><select id="webContentPage">${pageOptions(editorialPages(),page.key)}</select></div><div class="field"><span class="label">Section</span><select id="webContentSection">${sectionOptions(page,section?.id,"copy")}</select></div><div class="field full"><span class="label">Editable field</span><select id="webContentField">${fieldOptions(section,field?.id)}</select><div class="help mono">${esc(field?.id||"No editable field registered")}</div></div><div class="field full"><span class="label">Text</span>${field?.type==="LONG_TEXT"?`<textarea id="webContentValue">${esc(rec.value??rec.body??"")}</textarea>`:`<input class="input" id="webContentValue" value="${esc(rec.value??rec.body??"")}">`}</div><div class="field"><span class="label">Status</span><select id="webContentStatus">${["DRAFT","REVIEW","READY","PUBLISHED"].map(v=>option(v,v,rec.status||"DRAFT")).join("")}</select></div><div class="field"><span class="label">Characters</span><div class="input" id="webContentCount" aria-live="polite">${String(rec.value??rec.body??"").length}</div></div></div><div class="row" style="margin-top:8px"><button class="btn primary" data-save-web-content ${field?"":"disabled"}>Save page copy</button>${rec&&recordId(rec)?`<button class="btn bad" data-delete-web-content="${esc(recordId(rec))}">Delete record</button>`:""}<button class="btn" data-open-public-page="${esc(page.key||"")}">Open public page</button></div></div><div class="panel scroll"><h3>Registered copy</h3><div class="admin-table">${rows.map(x=>`<div class="admin-row"><div><div class="item-title">${esc(x.title||x.contentId||"Content block")}</div><div class="item-sub mono">${esc(x.pagePath||"")} · ${esc(x.contentId||"")}</div><div class="item-sub">${esc(String(x.value??x.body??"").slice(0,240))}</div></div><div class="row"><button class="btn" data-edit-web-content="${esc(recordId(x))}">Edit</button>${pill(x.status)}</div></div>`).join("")||`<div class="empty">No website copy records yet.</div>`}</div></div>`;
 }
+
+const homeSections = {
+  "home-offers":"Packages","mixed-section":"Destination map","home-hotels":"Hotels","home-services":"Collection",
+  "home-experiences":"Experiences","home-extras":"Travel extras","home-voy":"VOY","home-club":"Club",
+  "home-store-promotion":"Store","home-travel-info":"Before travel"
+};
+const homeLocales=["EN","SV","NO","DA","FI","ES","FR-FR","FR-CA","DE","TH"];
+function homeCampaignFields(rec,slot) {
+  if (!/^home-season-[123]$/.test(slot?.id)) return "";
+  const order=[...new Set([...(rec.order||[]),...Object.keys(homeSections)])].filter(id=>Object.hasOwn(homeSections,id));
+  return `<div class="field full home-campaign">
+    <b>Scheduled homepage</b>
+    <p>Dates include both days in UTC. The selected market takes priority, then the lowest slot number. Leave market blank for all visitors.</p>
+    <div class="admin-grid">
+      <label>Start<input id="campaignStart" class="input" type="date" value="${esc(rec.start||"")}"></label>
+      <label>End<input id="campaignEnd" class="input" type="date" value="${esc(rec.end||"")}"></label>
+      <label>Market (two-letter country code)<input id="campaignMarket" class="input" maxlength="2" value="${esc(rec.market||"")}"></label>
+      <label>Photo location (published destination slug or public ID)<input id="campaignPlace" class="input" value="${esc(rec.destination||"")}"></label>
+      <label class="field full">Feature first · published destinations, hotels, packages or experiences, in order
+      <textarea id="campaignFeatures" placeholder="Separate slugs or public IDs with commas">${esc((rec.featured||[]).join(", "))}</textarea></label>
+      <label>Horizontal focus<input type="range" min="0" max="100" id="campaignX" value="${esc(rec.focusX??50)}"></label>
+      <label>Vertical focus<input type="range" min="0" max="100" id="campaignY" value="${esc(rec.focusY??50)}"></label>
+      <div class="field full"><label>Optional mobile image<input class="input" id="homeMobileAsset" readonly value="${esc(rec.mobile||"")}"></label>
+      <button type="button" class="btn" data-sk-media-choose="website:mobile">Choose mobile asset</button>
+      <button type="button" class="btn" id="campaignClearMobile">Use desktop asset</button></div>
+    </div>
+    <details><summary>Localized headlines and introductions</summary>
+    ${homeLocales.map(lang=>`<div class="admin-grid"><label>${lang} headline<input class="input" maxlength="90" id="campaignTitle-${lang}" value="${esc(rec.copy?.[lang]?.title||"")}"></label>
+      <label>${lang} introduction<input class="input" maxlength="180" id="campaignIntro-${lang}" value="${esc(rec.copy?.[lang]?.intro||"")}"></label></div>`).join("")}</details>
+    <details><summary>Section order and visibility</summary>
+    <p>Keep a section checked to display it when content is available.</p>
+    <div id="campaignSections">${order.map(id=>`<div class="row"><label><input type="checkbox" value="${id}" ${rec.hidden?.includes(id)?"":"checked"}> ${homeSections[id]}</label>
+      <button type="button" class="btn" data-shift="-1" aria-label="Move ${homeSections[id]} up">↑</button>
+      <button type="button" class="btn" data-shift="1" aria-label="Move ${homeSections[id]} down">↓</button></div>`).join("")}</div></details>
+    <div class="row"><b>Hero crop preview</b><select id="campaignLocale">${homeLocales.map(l=>`<option>${l}</option>`).join("")}</select>
+    <label><input id="campaignPhone" type="checkbox"> Mobile</label><label><input id="campaignDark" type="checkbox"> Dark</label></div>
+    <div id="campaignPreview"><img alt=""><strong></strong><span></span><div>Flight + Hotel　 ·　 Flights　 ·　 Hotels</div></div>
+    <small id="campaignPreviewOrder"></small>
+    <p>Choose the main image below. Check inventory references on Home before release. Saving a draft replaces this slot's published version.</p>
+    </div>`;
+}
+function readHomeCampaign(){
+  const text=id=>$(id).value.trim(), boxes=[...document.querySelectorAll("#campaignSections input")];
+  return {start:text("campaignStart"),end:text("campaignEnd"),market:text("campaignMarket").toUpperCase(),
+    mobile:text("homeMobileAsset"),focusX:+text("campaignX"),focusY:+text("campaignY"),
+    destination:text("campaignPlace"),featured:text("campaignFeatures").split(/[\s,]+/).filter(Boolean),
+    order:boxes.map(el=>el.value),hidden:boxes.filter(el=>!el.checked).map(el=>el.value),
+    copy:Object.fromEntries(homeLocales.map(lang=>[lang,{title:text("campaignTitle-"+lang),intro:text("campaignIntro-"+lang)}]))};
+}
+function bindCampaignPreview(container){
+  const box=$("campaignPreview");
+  if (!box) return;
+  function preview(){
+    const cfg=readHomeCampaign(), copy=cfg.copy[$("campaignLocale").value];
+    const phone=$("campaignPhone").checked, image=box.querySelector("img");
+    const url=phone&&cfg.mobile||$("webMediaUrl").value;
+    box.classList.toggle("is-phone",phone);
+    box.classList.toggle("is-dark",$("campaignDark").checked);
+    image.style.objectPosition=cfg.focusX+"% "+cfg.focusY+"%";
+    if (/^https:\/\//i.test(url)) image.src=url; else image.removeAttribute("src");
+    box.querySelector("strong").textContent=copy.title||"Default headline";
+    box.querySelector("span").textContent=copy.intro||"";
+    $("campaignPreviewOrder").textContent=cfg.order.filter(id=>!cfg.hidden.includes(id)).map(id=>homeSections[id]).join(" → ");
+  }
+  container.querySelector(".home-campaign").oninput=preview;
+  $("webMediaUrl").oninput=preview;
+  $("campaignClearMobile").onclick=()=>{$("homeMobileAsset").value="";preview();};
+  $("campaignSections").onclick=event=>{
+    const delta=event.target.dataset.shift;if(!delta)return;
+    const row=event.target.parentElement;
+    if (+delta<0) row.previousElementSibling?.before(row); else row.nextElementSibling?.after(row);
+    event.target.focus();preview();
+  };
+  preview();
+}
+
+
 function storeAdFields(rec,slot){
   if(slot?.id!=="home-store-ad")return "";
   const modes=[["PRODUCT","Product / evergreen"],["SEASON","Seasonal campaign"],["OFFER","Special offer"],["OFF","Hide advertisement"]];
@@ -423,7 +500,8 @@ function storeAdFields(rec,slot){
 }
 function renderWebMedia(){
   const el=$("panel-webmedia");if(!el)return;ensureCatalogSelections();const page=currentCatalogPage("media")||{},section=sectionById(page,state.editorialSelection.mediaSectionId)||firstSection(page,"media"),slot=(section?.mediaSlots||[]).find(x=>x.id===state.editorialSelection.mediaSlotId)||section?.mediaSlots?.[0]||null,rec=selectMediaRecord(page,slot?.id)||{},rows=websiteRecords("banner","MEDIA_SLOT");
-  el.innerHTML=`<div class="panel"><h3>Hero / Card / Ad Media Registry</h3>${ownershipNote()}<div class="help" style="margin:10px 0">Select a registered presentation slot, then choose a public image from the shared Asset Library. Raw media-slot IDs and raw URLs are not editor inputs.</div><div class="admin-grid"><div class="field"><span class="label">Page</span><select id="webMediaPage">${pageOptions(editorialPages().filter(p=>(p.sections||[]).some(s=>(s.mediaSlots||[]).length)),page.key)}</select></div><div class="field"><span class="label">Section</span><select id="webMediaSection">${sectionOptions(page,section?.id,"media")}</select></div><div class="field full"><span class="label">Media slot</span><select id="webMediaSlotSelect">${mediaOptions(section,slot?.id)}</select><div class="help mono">${esc(slot?.id||"No presentation media slot registered")}</div></div>${storeAdFields(rec,slot)}<div class="field wide"><span class="label">Selected asset</span><input class="input" id="webMediaUrl" data-web-media-asset="1" value="${esc(rec.assetUrl||rec.imageUrl||"")}" placeholder="Choose from Asset Library" readonly></div><div class="field"><span class="label">Alt text</span><input class="input" id="webMediaAlt" value="${esc(rec.alt||"")}"></div><div class="field"><span class="label">Status</span><select id="webMediaStatus">${["DRAFT","REVIEW","READY","PUBLISHED"].map(v=>option(v,v,rec.status||"DRAFT")).join("")}</select></div></div><div class="row" style="margin-top:8px"><button class="btn" data-sk-media-choose="website:media">Choose asset</button><button class="btn" data-sk-media-upload="website:media">Upload asset</button><button class="btn primary" data-save-web-media ${slot?"":"disabled"}>Save media slot</button>${recordId(rec)?`<button class="btn bad" data-delete-web-media="${esc(recordId(rec))}">Delete record</button>`:""}</div>${rec.assetUrl||rec.imageUrl?`<div class="asset-card" style="margin-top:10px"><div class="asset-img" style="background-image:url('${esc(rec.assetUrl||rec.imageUrl)}')"></div><div class="asset-body"><div class="asset-title">Current presentation asset</div><div class="asset-meta">${esc(rec.alt||"No alt text")}</div></div></div>`:""}</div><div class="panel scroll"><h3>Registered presentation media</h3><div class="admin-table">${rows.map(x=>`<div class="admin-row"><div><div class="item-title">${esc(x.title||x.slotId||"Media slot")}</div><div class="item-sub mono">${esc(x.pagePath||"")} · ${esc(x.slotId||"")}</div><div class="item-sub">${esc(x.alt||"No alt text")}</div></div><div class="row"><button class="btn" data-edit-web-media="${esc(recordId(x))}">Edit</button>${pill(x.status)}</div></div>`).join("")||`<div class="empty">No website presentation-media records yet.</div>`}</div></div>`;
+  el.innerHTML=`<div class="panel"><h3>Hero / Card / Ad Media Registry</h3>${ownershipNote()}<div class="help" style="margin:10px 0">Select a registered presentation slot, then choose a public image from the shared Asset Library. Raw media-slot IDs and raw URLs are not editor inputs.</div><div class="admin-grid"><div class="field"><span class="label">Page</span><select id="webMediaPage">${pageOptions(editorialPages().filter(p=>(p.sections||[]).some(s=>(s.mediaSlots||[]).length)),page.key)}</select></div><div class="field"><span class="label">Section</span><select id="webMediaSection">${sectionOptions(page,section?.id,"media")}</select></div><div class="field full"><span class="label">Media slot</span><select id="webMediaSlotSelect">${mediaOptions(section,slot?.id)}</select><div class="help mono">${esc(slot?.id||"No presentation media slot registered")}</div></div>${storeAdFields(rec,slot)}${homeCampaignFields(rec,slot)}<div class="field wide"><span class="label">Selected asset</span><input class="input" id="webMediaUrl" data-web-media-asset="1" value="${esc(rec.assetUrl||rec.imageUrl||"")}" placeholder="Choose from Asset Library" readonly></div><div class="field"><span class="label">Alt text</span><input class="input" id="webMediaAlt" value="${esc(rec.alt||"")}"></div><div class="field"><span class="label">Status</span><select id="webMediaStatus">${["DRAFT","REVIEW","READY","PUBLISHED"].map(v=>option(v,v,rec.status||"DRAFT")).join("")}</select></div></div><div class="row" style="margin-top:8px"><button class="btn" data-sk-media-choose="website:media">Choose asset</button><button class="btn" data-sk-media-upload="website:media">Upload asset</button><button class="btn primary" data-save-web-media ${slot?"":"disabled"}>Save media slot</button>${recordId(rec)?`<button class="btn bad" data-delete-web-media="${esc(recordId(rec))}">Delete record</button>`:""}</div>${rec.assetUrl||rec.imageUrl?`<div class="asset-card" style="margin-top:10px"><div class="asset-img" style="background-image:url('${esc(rec.assetUrl||rec.imageUrl)}')"></div><div class="asset-body"><div class="asset-title">Current presentation asset</div><div class="asset-meta">${esc(rec.alt||"No alt text")}</div></div></div>`:""}</div><div class="panel scroll"><h3>Registered presentation media</h3><div class="admin-table">${rows.map(x=>`<div class="admin-row"><div><div class="item-title">${esc(x.title||x.slotId||"Media slot")}</div><div class="item-sub mono">${esc(x.pagePath||"")} · ${esc(x.slotId||"")}</div><div class="item-sub">${esc(x.alt||"No alt text")}</div></div><div class="row"><button class="btn" data-edit-web-media="${esc(recordId(x))}">Edit</button>${pill(x.status)}</div></div>`).join("")||`<div class="empty">No website presentation-media records yet.</div>`}</div></div>`;
+  bindCampaignPreview(el);
 }
 function editorialAudit(){
   const issues=[];const pages=editorialPages(),copy=websiteRecords("article","CONTENT_BLOCK"),media=websiteRecords("banner","MEDIA_SLOT"),plans=websiteRecords("campaign","PAGE_PLAN");
@@ -1701,6 +1779,15 @@ document.addEventListener("click",e=>{
     const page=currentCatalogPage("media"),section=sectionById(page,state.editorialSelection.mediaSectionId),slot=(section?.mediaSlots||[]).find(x=>x.id===state.editorialSelection.mediaSlotId),assetUrl=$("webMediaUrl")?.value.trim(),statusValue=$("webMediaStatus")?.value||"DRAFT",alt=$("webMediaAlt")?.value.trim()||"";
     const promotion=page?.key==="home"&&slot?.id==="home-store-ad";
     const fields=promotion?{promotionType:$("storeAdMode")?.value||"PRODUCT",promotionHeadline:$("storeAdHeadline")?.value.trim()||"",promotionCopy:$("storeAdCopy")?.value.trim()||"",promotionCta:$("storeAdCta")?.value.trim()||"",promotionProductId:$("storeAdProduct")?.value.trim()||"",promotionStart:$("storeAdStart")?.value||"",promotionEnd:$("storeAdEnd")?.value||""}:{};
+    if(page?.key==="home" && /^home-season-[123]$/.test(slot?.id)){
+      const cfg=readHomeCampaign();
+      if (cfg.start && cfg.end && cfg.end<cfg.start) return toast("Check campaign dates.","bad");
+      if (cfg.market && !/^[A-Z]{2}$/.test(cfg.market)) return toast("Use a two-letter market code.","bad");
+      if([cfg.destination,...cfg.featured].some(ref=>ref&&!/^[a-zA-Z0-9_.:-]{1,180}$/.test(ref)) || cfg.featured.length>30)
+        return toast("Check inventory references. Enter up to 30 slugs or public IDs.","bad");
+      if([cfg.mobile,assetUrl].some(url=>url&&!/^https:\/\/[^\s]+$/i.test(url))) return toast("Use public HTTPS images.","bad");
+      Object.assign(fields,cfg);
+    }
     const off=promotion&&fields.promotionType==="OFF";
     if(!page||!slot||(!off&&!isHttpUrl(assetUrl))){toast("Select a registered media slot and a public Asset Library image.","bad");return}
     if(statusValue==="PUBLISHED"&&!off&&!alt){toast("Alt text is required before publishing presentation media.","bad");return}

@@ -497,7 +497,7 @@ function openFolderMove(trigger){
   });
 }
 function targetInput(target) {
-  const fields = {"issue:cover":"issueCoverImage","page:imageUrl":"pageImageUrl","page:secondaryImageUrl":"pageSecondaryImageUrl",
+  const fields = {"website:media":"webMediaUrl","website:mobile":"homeMobileAsset","issue:cover":"issueCoverImage","page:imageUrl":"pageImageUrl","page:secondaryImageUrl":"pageSecondaryImageUrl",
     "travelCard:imageUrl":"cardImageUrl","newsPost:heroImage":"newsPostImage"};
   if (fields[target]) return $(fields[target]);
   const block = target.match(/^block:(\d+):(imageUrl|logoUrl|secondaryLogoUrl)$/);

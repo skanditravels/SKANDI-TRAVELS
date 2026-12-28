@@ -2544,6 +2544,9 @@ function applyTranslations() {
   });
 
   applyControlTranslations();
+  [...$("package-cabin").options].forEach((option,i)=>option.textContent=$("travelClass").options[i].textContent);
+  monthOptions();
+  updateMiniSearch();
 
   if (window.__SKANDI_HOME_BOOTED__) {
     applyDateLabelsOnly();
@@ -2555,6 +2558,7 @@ function applyTranslations() {
     renderStoreAd();
     renderAlternativeAirports();
     applyHomePresentation(state.presentation);
+    renderScene();
 
     if (state.lastResults?.length) {
       renderResults(state.lastResults);
@@ -2699,9 +2703,11 @@ function showBridgeStatus(message, error=false, retry=false) {
   box.hidden=!message;box.className="status-card"+(error?" error":"");
   box.innerHTML=message?esc(message):"";
   if(retry){
+    $("home-loading").hidden=true;
+    if(state.retryPlan)$("plan-answer").textContent=message;
     const button=document.createElement("button");
     button.type="button";button.textContent="Retry";button.style.marginLeft="12px";
-    button.onclick=()=>requestBootstrap(true);box.appendChild(button);
+    button.onclick=()=>{$("home-loading").hidden=false;requestBootstrap(true);};box.appendChild(button);
   }
 }
 function releaseRequest(key, requestId) {
@@ -2888,7 +2894,7 @@ function destinationOptions(requireAirport = false) {
     if (!["CITY","DESTINATION","AREA"].includes(type) || !value || !title || (requireAirport && !/^[A-Z]{3}$/.test(iata))) return [];
     const country = locationCountry(item.country);
     return [{
-      type, value, iata, title, country,
+      id:item.id, image:item.image, type, value, iata, title, country,
       label:[locationTitle(title),item.region].filter(Boolean).join(" • "),
       subtitle:country,
       terms:[item.name,item.region,item.slug,iata, ...(Array.isArray(item.searchTerms) ? item.searchTerms : [])]
@@ -2925,6 +2931,15 @@ function setupLocationSearch({inputId,valueId,boxId,kind,iataId="",typeId=""}){
   let dismissed=false;
   const useProvider=kind==="airport";
   const placeKey=item=>item ? item.type+":"+item.value : "";
+  function catalogLinks(query){
+    const q=normalizeSearchText(query);
+    if(useProvider||q.length<3)return [];
+    const choices=kind==="destination"?state.hotels:[...state.hotels,...state.offers];
+    return choices.filter(item=>["HOTEL","GUIDED_TOUR","ACTIVITY"].includes(item.entityType)&&
+      safeRouteValue(item.href)&&normalizeSearchText(item.title||item.name).includes(q)).slice(0,3)
+      .map(item=>({type:"LINK",value:item.href,label:(item.title||item.name)+" ↗",image:item.image,
+        subtitle:skandiTranslate(DISCOVERY_CATEGORIES[item.entityType])+" · "+skandiTranslate("home.plan.viewDetails")}));
+  }
   const available=()=>useProvider ? airportOptions(remote) : destinationOptions(kind==="package");
   const close=()=>{
     box.classList.remove("active");
@@ -2944,9 +2959,11 @@ function setupLocationSearch({inputId,valueId,boxId,kind,iataId="",typeId=""}){
     if(dismissed)return;
     const highlighted=placeKey(matches[activeIndex]);
     matches=available().map(item=>({...item,_score:scoreLocationOption(item,input.value)})).filter(item=>item._score>=0).sort((a,b)=>b._score-a._score||String(a.title||"").localeCompare(String(b.title||""))).slice(0,10);
+    matches.push(...catalogLinks(input.value));
     activeIndex=matches.findIndex(item=>placeKey(item)===highlighted);
     const catalogueReady=state.locationsLoaded;
     box.innerHTML=matches.length?matches.map((item,index)=>`<button type="button" class="airport-option" id="${boxId}-${index}" role="option" tabindex="-1" data-index="${index}">
+      ${homeImage(item.image)?'<img class="suggestion-photo" alt="" src="'+escAttr(homeImage(item.image).href)+'">':item.iata?'<span class="suggestion-code">'+esc(item.iata)+'</span>':""}
       <span class="airport-option-copy"><strong>${esc(item.label)}</strong>${item.subtitle?"<small>"+esc(item.subtitle)+"</small>":""}</span>
     </button>`).join(""):`<div style="padding:13px 14px;color:#667482;font-size:12px">${remoteUnavailable?"Airport search is unavailable. Try another search.":catalogueReady?"No matching locations":"Loading destinations and airports…"}</div>`;
     if(remoteUnavailable&&matches.length)box.insertAdjacentHTML("beforeend",'<div style="padding:10px 14px;color:#667482;font-size:12px">Some locations could not be loaded. Saved locations are shown.</div>');
@@ -2956,10 +2973,13 @@ function setupLocationSearch({inputId,valueId,boxId,kind,iataId="",typeId=""}){
   const choose=item=>{
     if(!item)return;
     clearTimeout(placeTimer);requestId="";
+    if(item.type==="LINK"){dismissed=true;close();input.blur();navigateParent(item.value);return;}
     if(useProvider)input.dataset.placeType="AIRPORT";
     input.value=item.label;
     hidden.value=item.value;
     if(iata)iata.value=item.iata||"";if(type)type.value=item.type||"";close();
+    renderAlternativeAirports();
+    if(window.innerWidth<=760)input.blur();
   };
   const resolveExact=()=>{
     if(hidden.value)return true;
@@ -3033,6 +3053,8 @@ function setupTabs(){
       const signature = document.querySelector('.tab-btn[data-tab="signature"]');
       signature.hidden = btn !== signature;
       state.activeTab=btn.dataset.tab;
+      expandSearch(true);
+      $("home-length").value="";
       $("panel-"+state.activeTab).classList.add("active");
       renderAlternativeAirports();
     });
@@ -3107,10 +3129,13 @@ function renderCalendar(){
   const firstWeekday=(weekInfo?.firstDay??7)%7;
   const activeDay=grid.contains(document.activeElement)?document.activeElement.dataset.date:"";
 
+  $("home-month").value=isoDate(firstMonth).slice(0,7);
   $("calendarTitle").textContent=months.map(month=>monthName.format(month)).join(" – ");
   $("pickedFrom").textContent=formatDate(dateDraft.from)||"—";
   $("pickedTo").textContent=formatDate(dateDraft.to)||"—";
   $("prevMonth").disabled=isoDate(firstMonth).slice(0,7)<=today.slice(0,7);
+  const choices=$("home-month").options;
+  $("nextMonth").disabled=choices.length>0 && isoDate(firstMonth).slice(0,7)>=choices[choices.length-1].value;
   $("clearDates").disabled=!dateDraft.from&&!dateDraft.to;
   $("applyDates").disabled=!isCompleteDateDraft();
   $("dateSelectionHint").textContent=dateDraft.to?"":skandiTranslate(
@@ -3151,11 +3176,13 @@ function applyDates(restoreFocus=true){
   state.dateRanges[state.activeDateRange]=dateDraft;
   applyDateLabelsOnly();
   closeDatePicker(restoreFocus);
+  updateMiniSearch();
   return true;
 }
 function openDatePicker(button, month=""){
   if(button===dateTrigger){ closeDatePicker(true); return; }
   closeDatePicker();
+  $("package-options").open=false;
   const travelers = button.closest(".tab-panel")?.querySelector(".home-travelers[open]");
   if (travelers) travelers.open = false;
   const mode=button.dataset.dateRange;
@@ -3189,14 +3216,15 @@ function setupDatePicker(){
     const button=event.target.closest("[data-date]");
     if(!button||button.disabled||!dateDraft)return;
     const day=button.dataset.date;
-    if(!dateDraft.from||dateDraft.to||day<=dateDraft.from)dateDraft={from:day,to:""};
+    if($("home-length").value)dateDraft={from:day,to:stayEnd(day,$("home-length").value)};
+    else if(!dateDraft.from||dateDraft.to||day<=dateDraft.from)dateDraft={from:day,to:""};
     else dateDraft.to=day;
     renderCalendar();
     picker.querySelector('[data-date="'+day+'"]')?.focus({preventScroll:true});
   });
   document.addEventListener("click",event=>{
     // Selecting a day redraws its button before this event reaches the document.
-    if(dateDraft&&!event.composedPath().includes(picker)&&!event.target.closest("[data-date-range], [data-search]"))closeDatePicker();
+    if(dateDraft&&!event.composedPath().includes(picker)&&!event.target.closest("[data-date-range], [data-search], #plan-ideas"))closeDatePicker();
   });
   document.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&dateDraft){event.preventDefault();closeDatePicker(true);}
@@ -3222,16 +3250,18 @@ function renderLocationData(payload={}){
     const input=$(id); if(input===document.activeElement) input.__refreshLocationSuggestions?.();
   });
   renderAlternativeAirports();
+  if(state.retryPlan && state.locationsLoaded)suggestPlan();
 }
 
 function renderBootstrap(payload={}){
   const content = payload.content || {};
-  if (Array.isArray(content.airports) && Array.isArray(content.searchDestinations)) {
-    renderLocationData({airports:content.airports,searchDestinations:content.searchDestinations,sync:content.sync});
-  }
   for (const key of ["destinations","hotels","offers"]) {
     if (Array.isArray(content[key])) state[key] = content[key];
   }
+  if (Array.isArray(content.airports) && Array.isArray(content.searchDestinations)) {
+    renderLocationData({airports:content.airports,searchDestinations:content.searchDestinations,sync:content.sync});
+  }
+  if(Array.isArray(content.destinations)||Array.isArray(content.hotels))$("home-loading").hidden=true;
   state.sync = content.sync || payload.sync || null;
   state.lastBootstrapAt = Date.now();
   if (state.sync?.errors?.length) console.warn("[SKANDI Home] Content sync diagnostics:", state.sync.errors);
@@ -3303,10 +3333,11 @@ function collectionBadgeMarkup(item,photo) {
   return badge?`<span class="home-collection-badge"><img src="${escAttr(badge.href)}" alt="${escAttr("SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()+" Collection")}" decoding="async"></span>`:"";
 }
 const INTEREST_RULES=Object.freeze({
-  family:/\bfamil(?:y|ies)\b|theme parks?/i,
-  beach:/\bbeach\b|snorkel|\bsun and beach\b/i,
+  luxury:/luxury|lyx|luksus|ylellisyys/i,
+  family:/familj|familie|perhe|\bfamil(?:y|ies)\b|theme parks?/i,
+  beach:/strand|ranta|warm|sunny|\bbeach\b|snorkel|\bsun and beach\b/i,
   city:/\bcity (?:breaks?|destination|travel)\b/i,
-  couples:/\bcouples?\b|honeymoon/i,
+  couples:/romanti|honeymoon|pareille|\bcouples?\b|honeymoon/i,
   nature:/\bnature\b|adventure|outdoors|hiking|skiing|northern lights/i,
   culture:/\bculture\b|history|heritage|\barts\b/i
 });
@@ -3344,12 +3375,14 @@ function renderCommercialCards(grid,cards,category,used,max=6) {
       <div class="home-trip-card-body">${location?`<small>${esc(location)}</small>`:""}<h3>${esc(title)}</h3>${item.season&&["CITY","DESTINATION","AREA","COUNTRY"].includes(category)?`<small class="home-card-season">${esc(skandiTranslate("home.commercial.season")+": "+item.season)}</small>`:""}${discoveryPrice(item,category)}</div>
       <button type="button" class="home-trip-action" data-home-card="${escAttr(id)}" aria-label="${escAttr(cta+" · "+title)}"><span aria-hidden="true"></span></button></article>`;
   }).join("");
+  grid.querySelectorAll("article").forEach((el,i)=>enhanceCard(el,chosen[i]));
   grid.querySelectorAll(".home-card-photo").forEach(img=>img.addEventListener("error",()=>{
     const card=img.closest(".home-trip-card");card.classList.add("home-trip-card--text");card.querySelector(".home-collection-badge")?.remove();img.remove();
   },{once:true}));
   grid.querySelectorAll(".home-collection-badge img").forEach(img=>img.addEventListener("error",()=>img.parentElement?.remove(),{once:true}));
   grid.querySelectorAll("[data-home-card]").forEach((button,index)=>button.onclick=()=>{
     const c=chosen[index];
+    if(c.item.entityType==="TRANSFER")return navigateRoute("transfers");
     if(!c.canSearch)return navigateParent(c.path);
     const search={...c.item.search,currency:SKANDI_USER_SETTINGS.currency};
     if(!validateSearch(search))return runSearch("offer",search);
@@ -3358,30 +3391,48 @@ function renderCommercialCards(grid,cards,category,used,max=6) {
   return chosen.length;
 }
 function renderDiscovery() {
+  renderScene();
+  renderMember();
   const active=document.activeElement,focusId=active?.dataset?.homeCard,focusFilter=active?.dataset?.homeFilter,focusParent=active?.parentElement?.id;
   const groups=new Map(Object.keys(DISCOVERY_CATEGORIES).map(category=>[category,[]]));
   const recent=state.planning.recent;
   const used={ids:new Set(),names:new Set(),images:new Set()};
   const voyKey=imageIdentity(homeImage(state.voyStory?.image));if(voyKey)used.images.add(voyKey);
-  const heroSlot=(Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[]).find(slot=>slot.slotId==="home-hero");
+  const heroSlot=state.presentation?.mediaSlots?.find(slot=>scene?slot.campaign===scene:slot.slotId==="home-hero");
   const heroKey=imageIdentity(homeImage(heroSlot?.assetUrl));if(heroKey)used.images.add(heroKey);
   const adImage=$("home-store-ad-image");if(!$("home-store-promotion").hidden&&!adImage.hidden){const adKey=imageIdentity(homeImage(adImage.src));if(adKey)used.images.add(adKey);}
   for(const item of [...state.destinations,...state.hotels,...state.offers]){
     const category=String(item.entityType||item.type||"").toUpperCase();
     if(!groups.has(category))continue;
-    const c=homeSectionCard(item,recent);if(c)groups.get(category).push(c);
+    const c=homeSectionCard(item,recent);
+    if(!c)continue;
+    c.relevance+=campaignRank(item);
+    if(state.assistedPlace&&[item.id,item.cityId].includes(state.assistedPlace))c.relevance+=100;
+    if(state.planning.member&&state.planning.trip?.destination&&[item.name,item.priceLookup?.iata].some(v=>normalize(v)===normalize(state.planning.trip.destination)))c.relevance+=20;
+    groups.get(category).push(c);
   }
   for(const cards of groups.values())cards.sort((a,b)=>b.relevance-a.relevance);
-  const copy=key=>skandiTranslate("home.commercial."+key);
+  const expires=[...state.destinations,...state.hotels,...state.offers].filter(c=>c.livePriceFound).map(c=>c.priceExpiresAt?Date.parse(c.priceExpiresAt):Date.parse(c.priceCheckedAt)+900000).filter(t=>t>Date.now());
+  clearTimeout(expiryTimer);
+  if(expires.length)expiryTimer=setTimeout(renderDiscovery,Math.min(2147483647,Math.min(...expires)-Date.now()+50));
+  const copy=key=>key==="luxury"?planText(key):skandiTranslate("home.commercial."+key);
   const offerCount=renderCommercialCards($("home-offers-grid"),groups.get("PACKAGE"),"PACKAGE",used,3);
   $("home-offers").hidden=!offerCount;
 
   // Allocate hotel photos first so an official collection thumbnail is not displaced by a geography card.
+  const budget=$("discovery-budget"),currency=$("stay-currency");
+  if(currency.textContent!==SKANDI_USER_SETTINGS.currency)budget.value="";
+  currency.textContent=SKANDI_USER_SETTINGS.currency;
+  // Compare only current accommodation totals. Flight baselines cannot represent a stay or a package.
+  const max=budget.validity.valid?budget.valueAsNumber:NaN;
+  const withinStayBudget=c=>!Number.isFinite(max)||(
+    ["DUFFEL_EXACT_HOTEL","DUFFEL_DESTINATION_STAY"].includes(c.item.livePriceType) &&
+    c.item.fromPrice<=max && Boolean(discoveryPrice(c.item,c.item.entityType)));
   const hotelCards=groups.get("HOTEL");
   const tiers=["SELECT","SIGNATURE","EXCELSIOR"].filter(tier=>hotelCards.some(c=>c.item.collectionTier===tier));
   if(!tiers.includes(state.hotelFacet))state.hotelFacet="";
   homeFilterButtons($("home-hotel-filters"),[["",copy("all")],...tiers.map(tier=>[tier,"SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()])],state.hotelFacet,key=>state.hotelFacet=key);
-  const hotelCount=renderCommercialCards($("home-hotels-grid"),hotelCards.filter(c=>!state.hotelFacet||c.item.collectionTier===state.hotelFacet),"HOTEL",used,6);
+  const hotelCount=renderCommercialCards($("home-hotels-grid"),hotelCards.filter(c=>withinStayBudget(c)&&(!state.hotelFacet||c.item.collectionTier===state.hotelFacet)&&(!onlySaved||savedIds().includes(c.id))),"HOTEL",used,6);
   $("home-hotels").hidden=!hotelCards.length;
   if(hotelCards.length&&!hotelCount)$("home-hotels-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
 
@@ -3395,8 +3446,17 @@ function renderDiscovery() {
   homeFilterButtons(group,geo.map(key=>[key,skandiTranslate(DISCOVERY_CATEGORIES[key])]),category,key=>{state.facet=key;state.interestFacet="";});
   const interestGroup=$("home-interest-filters");interestGroup.hidden=!interests.length;
   homeFilterButtons(interestGroup,[["",copy("all")],...interests.map(key=>[key,copy(key)])],state.interestFacet,key=>state.interestFacet=key);
-  const geoCount=renderCommercialCards(grid,geoCards.filter(c=>itemHasInterest(c.item,state.interestFacet)),category,used,6);
-  section.hidden=!geo.length;
+  const filtered=geoCards.filter(c=>withinStayBudget(c)&&itemHasInterest(c.item,state.interestFacet)&&inSeason(c.item,+$("discovery-month").value)&&(!onlySaved||savedIds().includes(c.id)));
+  const geoCount=renderCommercialCards(grid,filtered,category,used,6);
+  section.hidden=!geo.length && !hotelCards.length;
+  $("discovery-month").hidden=!geo.length;
+  state.shownPlaces=filtered;
+  const hotel=hotelCards.find(c=>c.id===chosenPin && withinStayBudget(c) &&
+    (!state.hotelFacet||c.item.collectionTier===state.hotelFacet)&&(!onlySaved||savedIds().includes(c.id)));
+  if(hotel&&$("home-atlas").parentElement===$("home-hotels"))showMap([hotel],true,false);
+  else showMap(filtered);
+  if(!state.presentation?.contentBlocks?.some(block=>block.contentId==="home-discovery-title"))
+    $("discovery-title").textContent=(recent||state.assistedPlace)&&filtered.some(c=>c.relevance>0)?planText("recommendations"):copy("destinations");
   if(!geoCount&&geo.length)grid.innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
   grid.classList.toggle("is-editorial",geoCount>=3&&Boolean(grid.querySelector(".home-card-photo")));
   $("home-discovery-status").textContent=skandiInterpolate("home.plan.ideaCount",{n:geoCount});
@@ -3406,6 +3466,7 @@ function renderDiscovery() {
   homeFilterButtons($("home-experience-filters"),experiences.map(key=>[key,skandiTranslate(DISCOVERY_CATEGORIES[key])]),state.experienceFacet,key=>state.experienceFacet=key);
   const experienceCount=renderCommercialCards($("home-experiences-grid"),groups.get(state.experienceFacet)||[],state.experienceFacet,used,3);
   $("home-experiences").hidden=!experiences.length;
+  $("extras-tours").hidden=Boolean(experiences.length||scene?.hidden?.includes("home-experiences"));
   if(experiences.length&&!experienceCount)$("home-experiences-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
   if(focusId)[...document.querySelectorAll("[data-home-card]")].find(button=>button.dataset.homeCard===focusId)?.focus({preventScroll:true});
   else if(focusParent&&focusFilter!==undefined)[...($(focusParent)?.children||[])].find(button=>button.dataset.homeFilter===focusFilter)?.focus({preventScroll:true});
@@ -3445,7 +3506,11 @@ function restoreSearch(search, reveal = true) {
   const from = search.departureDate || search.checkInDate || "";
   const to = search.returnDate || search.checkOutDate || "";
   state.dateRanges[mode] = from>=todayPlus(0) && to>from ? {from,to} : {from:"",to:""};
-  if (mode === "holidays") setPackageBudget(search.maxTripTotal,search.budgetCurrency);
+  if (mode === "holidays") {
+    setPackageBudget(search.maxTripTotal,search.budgetCurrency);
+    $("package-cabin").value=mapCabin(search.travelClass||search.cabinClass);
+    $("package-direct").checked=search.nonStop===true;
+  }
   applyDateLabelsOnly();
   renderPax();
   if (reveal) {
@@ -3459,7 +3524,7 @@ function restoreSearch(search, reveal = true) {
 
 function renderAlternativeAirports() {
   document.querySelectorAll(".home-alternate-airports").forEach(element=>element.remove());
-  if (!state.editingSearch) return;
+  // Offer co-terminal alternatives as soon as a city airport is chosen.
   const ids = {flights:["from","fromIata"],holidays:["hol-from-search","hol-from-iata"],signature:["sig-from-search","sig-from-iata"]}[state.activeTab];
   if (!ids) return;
   const [field,code] = ids.map($);
@@ -3522,7 +3587,7 @@ function renderPlanning() {
 }
 
 function setPackageBudget(amount, currency) {
-  state.packageBudget = Number.isFinite(Number(amount)) && Number(amount) > 0 && Number(amount)<=100000000 && currency === SKANDI_USER_SETTINGS.currency
+  state.packageBudget = Number.isFinite(Number(amount)) && Number(amount) > 0 && Number(amount)<=10000000 && currency === SKANDI_USER_SETTINGS.currency
     ? {maxTripTotal:Number(amount), budgetCurrency:currency} : null;
   if ($("home-budget-currency")) $("home-budget-currency").textContent = SKANDI_USER_SETTINGS.currency;
   if ($("home-budget-amount")) $("home-budget-amount").value = state.packageBudget?.maxTripTotal || "";
@@ -3538,10 +3603,7 @@ function applyHomePresentation(payload) {
     const block = blocks.find(item=>item.contentId===element.dataset.contentId);
     if (typeof block?.value === "string" && block.value.trim()) element.textContent=block.value;
   });
-  const slots = Array.isArray(payload.mediaSlots) ? payload.mediaSlots : [];
-  const slot = slots.find(item=>item.slotId==="home-hero" && String(item.ownership||"").toUpperCase()!=="INVENTORY");
-  const photo = homeImage(slot?.assetUrl);
-  if (photo) $("hero-wrap").style.setProperty("--home-hero-photo", `url("${photo.href.replace(/"/g,"%22")}")`);
+
 }
 // The Store advert uses the published presentation slot; commerce remains with the Store.
 const STORE_AD_COPY={
@@ -3659,6 +3721,8 @@ function getHolidaySearch(){
     adults:state.adults,children:state.children,infants:state.infants,
     childAges:[...state.childAges],infantAges:[...state.infantAges],
     guests:stayGuestsForHome(),
+    cabinClass:mapCabin($("package-cabin").value).toLowerCase(),
+    nonStop:$("package-direct").checked,
     ...(state.packageBudget || {maxTripTotal:undefined,budgetCurrency:undefined}),
     currency: SKANDI_USER_SETTINGS.currency || "USD"
   };
@@ -3743,6 +3807,14 @@ function runSearch(mode, overrideSearch=null){
     $("datePickerOverlay").scrollIntoView({block:"nearest"});
     (isCompleteDateDraft() ? $("applyDates") : $("dateRangeHeading")).focus({preventScroll:true});
     return;
+  }
+  if(!overrideSearch&&mode==="holidays"){
+    if(!$("home-budget-amount").validity.valid){
+      $("package-options").open=true;
+      $("home-budget-amount").reportValidity();
+      return;
+    }
+    setPackageBudget($("home-budget-amount").value,SKANDI_USER_SETTINGS.currency);
   }
   const search = overrideSearch || getSearchForMode(mode);
   const warning=validateSearch(search);
@@ -3854,10 +3926,409 @@ function handleError(message){
   resetSearchLoading();
   showInlineStatus(message||skandiTranslate("home.status.searchFailed"),true);
 }
+
+// Planning runs on published Home data. Only confirmed controls cross the booking bridge.
+const plannerText = {
+  title:["Where will you go next?","Vart går nästa resa?","Hvor går neste reise?","Hvor går næste rejse hen?","Minne matkustat seuraavaksi?"],
+  intro:["Discover extraordinary places with SKANDI.","Upptäck unika platser med SKANDI.","Oppdag unike steder med SKANDI.","Oplev unikke steder med SKANDI.","Löydä ainutlaatuisia kohteita SKANDIn kanssa."],
+  options:["Budget & flight options","Budget och flygval","Budsjett og flyvalg","Budget og flyvalg","Budjetti ja lentovalinnat"],
+  plan:["Plan with Alexandra","Planera med Alexandra","Planlegg med Alexandra","Planlæg med Alexandra","Suunnittele Alexandran kanssa"],
+  prompt:["What kind of trip would you like?","Vilken typ av resa önskar du?","Hva slags reise ønsker du?","Hvilken rejse drømmer du om?","Millaisesta matkasta haaveilet?"],
+  example:["A week by the beach in February for two adults","En vecka vid stranden i februari för två vuxna","En uke på stranden i februar for to voksne","En uge ved stranden i februar for to voksne","Viikko rannalla helmikuussa kahdelle aikuiselle"],
+  suggest:["Find ideas","Hitta förslag","Finn forslag","Find forslag","Etsi ideoita"],
+  choose:["Choose a destination, then confirm dates and travelers.","Välj resmål och bekräfta datum och resenärer.","Velg reisemål og bekreft datoer og reisende.","Vælg rejsemål, og bekræft datoer og rejsende.","Valitse kohde ja vahvista päivät ja matkustajat."],
+  month:["Travel month","Resmånad","Reisemåned","Rejsemåned","Matkustuskuukausi"],
+  stay:["Nights","Nätter","Netter","Nætter","Yötä"],
+  any:["Any month","Alla månader","Alle måneder","Alle måneder","Kaikki kuukaudet"],
+  saved:["Favorites","Favoriter","Favoritter","Favoritter","Suosikit"],
+  save:["Save to favorites","Spara som favorit","Lagre som favoritt","Gem som favorit","Tallenna suosikkeihin"],
+  unavailable:["Couldn’t update favorites. Try again.","Kunde inte spara. Försök igen.","Kunne ikke lagre. Prøv igjen.","Kunne ikke gemme. Prøv igen.","Tallennus epäonnistui. Yritä uudelleen."],
+  photos:["More photos","Fler bilder","Flere bilder","Flere billeder","Lisää kuvia"],
+  current:["Traveling now","På resa","På reise","På rejse","Matkalla"],
+  market:["All markets","Alla marknader","Alle markeder","Alle markeder","Kaikki markkinat"],
+  idea:["Review these preferences before searching. Availability is checked in Booking.","Kontrollera dina val. Tillgänglighet kontrolleras vid bokning.","Sjekk valgene dine. Tilgjengelighet sjekkes ved bestilling.","Gennemgå dine valg. Tilgængelighed tjekkes ved booking.","Tarkista valinnat. Saatavuus tarkistetaan varausvaiheessa."],
+  zoomIn:["Zoom in","Zooma in","Zoom inn","Zoom ind","Lähennä"],
+  zoomOut:["Zoom out","Zooma ut","Zoom ut","Zoom ud","Loitonna"],
+  hide:["Hide search fields","Dölj sökfält","Skjul søkefelt","Skjul søgefelter","Piilota hakukentät"],
+  stayLimit:["Max stay total","Maxpris för boende","Makspris for opphold","Makspris for ophold","Majoituksen enimmäishinta"],
+  edit:["Edit trip","Ändra resa","Endre reise","Rediger rejse","Muokkaa matkaa"],
+  noMatch:["Try a city, a country or a different interest.","Prova en stad, ett land eller ett annat intresse.","Prøv en by, et land eller en annen interesse.","Prøv en by, et land eller en anden interesse.","Kokeile kaupunkia, maata tai muuta kiinnostuksen kohdetta."],
+  families:["Family","Familj","Familie","Familie","Perhe"],
+  luxury:["Luxury","Lyx","Luksus","Luksus","Ylellisyys"],
+  romantic:["Romantic","Romantiskt","Romantisk","Romantisk","Romanttinen"],
+  recommendations:["Chosen for your trip","Utvalt för din resa","Valgt for reisen din","Udvalgt til din rejse","Matkallesi valitut"],
+  loading:["Finding destinations…","Hämtar resmål…","Henter reisemål…","Henter rejsemål…","Haetaan kohteita…"]
+};
+["EN","SV","NO","DA","FI"].forEach((lang,index)=>{
+  for (const [key,values] of Object.entries(plannerText)) I18N[lang]["home.new."+key]=values[index];
+  I18N[lang]["home.hero.title"]=plannerText.title[index];
+  I18N[lang]["home.hero.copy"]=plannerText.intro[index];
+});
+const planText=key=>skandiTranslate("home.new."+key);
+const editorialOrder=["home-offers","mixed-section","home-hotels","home-services","home-experiences","home-extras","home-voy","home-club","home-store-promotion","home-travel-info"];
+let scene=null, sceneTimer=0, expiryTimer=0, overview=null, atlasCards=[], chosenPin="", onlySaved=false;
+const pendingSaves=new Map();
+const refMatch=(item,ref)=>Boolean(ref)&&[item.publicId,item.slug,item.id].includes(ref);
+const savedIds=()=>state.planning.member && Array.isArray(state.planning.favorites)?state.planning.favorites:[];
+function campaignRank(item) {
+  const position=scene?.featured?.findIndex(ref=>refMatch(item,ref))??-1;
+  return (position>=0?35-position:0)+(savedIds().includes(item.id)?50:0);
+}
+function renderScene(){
+  const day=new Date().toISOString().slice(0,10);
+  const slots=Array.isArray(state.presentation?.mediaSlots)?state.presentation.mediaSlots:[];
+  const campaigns=slots.filter(slot=>slot.campaign && homeImage(slot.assetUrl) &&
+    (!slot.campaign.start || slot.campaign.start<=day) && (!slot.campaign.end || slot.campaign.end>=day))
+    .sort((a,b)=>a.slotId.localeCompare(b.slotId));
+  const market=$("scene-market"),selected=market.value;
+  const markets=[...new Set(campaigns.map(s=>s.campaign.market).filter(Boolean))];
+  market.replaceChildren(new Option(planText("market"),""),...markets.map(code=>new Option(code,code)));
+  market.hidden=!markets.length;
+  market.setAttribute("aria-label",planText("market"));
+  if(markets.includes(selected))market.value=selected;
+  const slot=campaigns.find(s=>s.campaign.market===market.value)||campaigns.find(s=>!s.campaign.market)||
+    slots.find(s=>s.slotId==="home-hero"&&s.ownership!=="INVENTORY");
+  scene=slot?.campaign||null;
+  const hero=$("hero-wrap"),picture=homeImage(slot?.assetUrl),mobile=homeImage(scene?.mobile);
+  for (const [key,url] of [["--home-hero-photo",picture],["--home-mobile-photo",mobile]]) {
+    if(url) hero.style.setProperty(key,'url("'+url.href.replace(/"/g,"%22")+'")');
+    else hero.style.removeProperty(key);
+  }
+  hero.style.setProperty("--scene-focus",(scene?.focusX??50)+"% "+(scene?.focusY??50)+"%");
+  const copy=scene?.copy?.[SKANDI_USER_SETTINGS.language];
+  for(const [id,key] of [["hero-title","title"],["hero-sub","intro"]]){
+    const el=$(id);
+    const block=state.presentation?.contentBlocks?.find(b=>b.contentId===el.dataset.contentId);
+    el.textContent=copy?.[key]||block?.value||skandiTranslate(el.dataset.i18n);
+  }
+  const place=state.destinations.find(item=>refMatch(item,scene?.destination)&&safeRouteValue(item.href));
+  const caption=$("scene-place");
+  caption.hidden=!place;
+  if(place){caption.textContent=(place.name||place.title)+" ↗";caption.onclick=()=>navigateParent(place.href);}
+  const order=[...new Set([...(scene?.order||[]),...editorialOrder])].filter(id=>editorialOrder.includes(id));
+  const editorial=$("home-editorial");
+  if(!scene?.order?.length && state.planning.member && state.planning.trip?.inProgress)order.unshift(...order.splice(order.indexOf("home-experiences"),1));
+  if(!scene?.order?.length && MASTER_CONTEXT.customerSession?.loyaltyAvailable && state.planning.member) order.unshift(...order.splice(order.indexOf("home-club"),1));
+  order.forEach((id,i)=>{
+    const el=$(id);
+    el.classList.toggle("campaign-hidden",Boolean(scene?.hidden?.includes(id)));
+    if(editorial.children[i]!==el)editorial.insertBefore(el,editorial.children[i]||null);
+  });
+  clearTimeout(sceneTimer);
+  const midnight=new Date();midnight.setUTCHours(24,0,1,0);
+  sceneTimer=setTimeout(()=>{
+    renderStoreAd();renderPlanning();renderDiscovery();
+    send("SKANDI_PRESENTATION_READY");
+  },midnight-Date.now());
+}
+function renderMember(){
+  const trip=state.planning.member&&state.planning.trip;
+  $("journey-card").hidden=!trip;
+  if(!trip)$("journey-date").textContent="";
+  if(trip){
+    const departure=new Date(trip.departureDate+"T00:00:00Z");
+    const days=(departure-new Date(new Date().toISOString().slice(0,10)))/86400000;
+    $("journey-label").textContent=trip.inProgress?planText("current"):skandiTranslate("home.plan.upcomingTrip");
+    $("journey-date").textContent=[trip.destination,Number.isFinite(days)&&days>=0&&!trip.inProgress?
+      new Intl.RelativeTimeFormat(skandiLocale(),{numeric:"auto"}).format(days,"day"):""].filter(Boolean).join(" · ");
+  }
+  const club=MASTER_CONTEXT.customerSession;
+  const enrolled=state.planning.member&&club?.loggedIn&&club.loyaltyAvailable;
+  $("home-rewards").hidden=!enrolled;
+  $("home-rewards").textContent=enrolled?[club.tierName,Number.isFinite(club.points)?club.points.toLocaleString(skandiLocale())+" "+club.pointsName:""].filter(Boolean).join(" · "):"";
+  if(trip&&!state.planning.draft&&!state.planning.recent)$("home-planning").hidden=true;
+  if(!state.planning.member)onlySaved=false;
+  $("discovery-saved").hidden=!state.planning.member || !Array.isArray(state.planning.favorites);
+  $("discovery-saved").setAttribute("aria-pressed",String(onlySaved));
+}
+function updateFavorite(id,button){
+  if(!state.planning.member||!Array.isArray(state.planning.favorites))return;
+  if(pendingSaves.has(id))return;
+  const requestId="HOME-SAVE-"+(++requestSerial);
+  const timer=setTimeout(()=>favoriteResult({id,ok:false},requestId),13000);
+  pendingSaves.set(id,{requestId,timer});
+  button.disabled=true;
+  postToParent({type:"HOME_FAVORITE",source:SOURCE,requestId,payload:{id,saved:!savedIds().includes(id)}});
+}
+function favoriteResult({id,ok,saved},requestId){
+  const request=pendingSaves.get(id);
+  if(!request||request.requestId!==requestId)return;
+  clearTimeout(request.timer);pendingSaves.delete(id);
+  if(ok&&state.planning.member){
+    const ids=new Set(savedIds());
+    if(saved)ids.add(id);else ids.delete(id);
+    state.planning.favorites=[...ids];
+  }
+  $("home-feedback").textContent=ok?"":planText("unavailable");
+  renderDiscovery();
+  const button=[...document.querySelectorAll("[data-save-card]")].find(el=>el.dataset.saveCard===id);
+  if(button){button.focus({preventScroll:true});if(!ok)button.closest("article").querySelector(".card-notice").textContent=planText("unavailable");}
+}
+function enhanceCard(el,card){
+  const {item,id,photo}=card;
+  const photoEl=el.querySelector(".home-card-photo");
+  const gallery=[...new Set([photo?.href,...(item.gallery||[]).map(v=>homeImage(v)?.href)].filter(Boolean))];
+  const action=el.querySelector(".home-trip-action");
+  if(photoEl&&gallery.length>1){
+    const next=document.createElement("button");
+    next.className="photo-next";next.type="button";
+    let i=0,x=0,y=0,swipe=false;
+    const change=dir=>{
+      i=(i+dir+gallery.length)%gallery.length;
+      photoEl.src=gallery[i];next.textContent=(i+1)+" / "+gallery.length+"  ›";
+      next.setAttribute("aria-label",planText("photos")+" · "+card.title+" · "+next.textContent);
+    };
+    change(0);next.onclick=()=>change(1);el.append(next);
+    action.addEventListener("touchstart",e=>{x=e.touches[0].clientX;y=e.touches[0].clientY;swipe=false;},{passive:true});
+    action.addEventListener("touchend",e=>{
+      const dx=e.changedTouches[0].clientX-x;
+      if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-y)){swipe=true;change(dx<0?1:-1);setTimeout(()=>swipe=false,400);}
+    },{passive:true});
+    action.addEventListener("click",e=>{if(swipe){e.preventDefault();e.stopImmediatePropagation();}},true);
+    photoEl.onerror=()=>{next.remove();};
+  }
+  // A confirmed list indicates that the host supports member saves.
+  if(state.planning.member && Array.isArray(state.planning.favorites) &&
+      ["CITY","DESTINATION","COUNTRY","AREA","HOTEL"].includes(item.entityType)){
+    const save=document.createElement("button");
+    save.dataset.saveCard=id;save.className="card-save";save.type="button";
+    save.setAttribute("aria-pressed",String(savedIds().includes(id)));
+    save.setAttribute("aria-label",planText("save")+" · "+card.title);
+    save.textContent=savedIds().includes(id)?"♥":"♡";
+    save.disabled=pendingSaves.has(id);
+    save.onclick=()=>updateFavorite(id,save);
+    const notice=document.createElement("span");notice.className="card-notice";notice.setAttribute("role","status");
+    el.append(save,notice);
+  }
+  if(item.entityType==="HOTEL"){
+    const features=[...(item.amenities||[]),...(item.badges||[])].filter(Boolean).slice(0,2);
+    if(features.length){
+      const description=document.createElement("small");description.textContent=features.join(" · ");
+      el.querySelector("h3").after(description);
+    }
+    if(pinFor(card)){
+      const locate=document.createElement("button");locate.type="button";locate.className="card-locate";
+      locate.textContent=skandiTranslate("home.plan.map");
+      locate.onclick=()=>{showMap([card],el);selectMarker(id);};
+      el.append(locate);
+    }
+  }
+}
+function pinFor(card) {
+  const {latitude:lat,longitude:lng}=card.item.priceLookup||{};
+  return Number.isFinite(lat)&&Math.abs(lat)<=90&&Number.isFinite(lng)&&Math.abs(lng)<=180?
+    {id:card.id,name:card.title,lat,lng,mappable:true}:null;
+}
+function selectMarker(id) {
+  chosenPin=id;
+  const card=atlasCards.find(c=>c.id===id);
+  if(!card)return;
+  const panel=$("map-detail");panel.hidden=false;
+  panel.innerHTML=`<button type="button">${esc(card.title)} · ${esc(skandiTranslate("home.plan.viewDetails"))} ↗</button><button type="button" aria-label="${escAttr(skandiTranslate("home.date.close"))}">×</button>`;
+  panel.firstChild.onclick=()=>navigateParent(card.path);
+  panel.lastChild.onclick=()=>{panel.hidden=true;chosenPin="";showMap(state.shownPlaces||[]);};
+  overview?.highlight(id);
+}
+function showMap(cards,hotel,scroll=true){
+  const panel=$("home-atlas"),map=$("home-map");
+  atlasCards=cards.filter(c=>c.path&&pinFor(c));
+  const points=atlasCards.map(pinFor);
+  const parent=hotel?$("home-hotels"):$("mixed-section");
+  if(panel.parentElement!==parent)parent.insertBefore(panel,hotel?$("home-hotels-grid"):$("mixed-feed"));
+  panel.hidden=!points.length||typeof createNetworkOverview!=="function";
+  $("map-detail").hidden=true;
+  if(panel.hidden)return;
+  if(!overview){
+    overview=createNetworkOverview(map,$("home-pins"),(_,id)=>selectMarker(id),{palette:()=>({
+      land:"#236081",sea:"#082e51",coast:"#5092a7",grid:"#75c5d1",accent:"#7df3dd"
+    })});
+    if(!overview){panel.hidden=true;return;}
+    $("zoom-in").onclick=()=>overview.zoom(1.5);$("zoom-out").onclick=()=>overview.zoom(1/1.5);
+  }
+  overview.setFeatures(points.map(item=>({type:"destination",item,selected:item.id===chosenPin})),[]);
+  overview.fit(points,{left:50,right:50,top:38,bottom:60},6);
+  if(chosenPin&&atlasCards.some(c=>c.id===chosenPin))selectMarker(chosenPin);
+  else chosenPin="";
+  if(hotel&&scroll)panel.scrollIntoView({block:"center"});
+}
+
+
+function monthOptions() {
+  const base=new Date();base.setDate(1);
+  const long=new Intl.DateTimeFormat(skandiLocale(),{month:"long",year:"numeric"});
+  const choices=Array.from({length:13},(_,i)=>addMonths(base,i));
+  const field=$("home-month"),browse=$("discovery-month"),selected=browse.value;
+  field.replaceChildren(...choices.map(d=>new Option(long.format(d),isoDate(d).slice(0,7))));
+  const month=new Intl.DateTimeFormat(skandiLocale(),{month:"long"});
+  browse.replaceChildren(new Option(planText("any"),""),...choices.slice(0,12).map(d=>new Option(month.format(d),d.getMonth()+1)));
+  browse.value=selected;
+  const duration=$("home-length"),previous=duration.value;
+  duration.replaceChildren(new Option("—",""),...Array.from({length:30},(_,i)=>new Option(String(i+1),i+1)));
+  duration.value=previous;
+}
+function stayEnd(from,length){
+  const end=new Date(from+"T12:00:00");end.setDate(end.getDate()+Number(length));
+  return isoDate(end);
+}
+function namedMonth(text){
+  const normalized=normalizeSearchText(text);
+  for(let i=0;i<12;i++){
+    for(const locale of new Set([skandiLocale(),"en"])){
+      const name=normalizeSearchText(new Intl.DateTimeFormat(locale,{month:"long"}).format(new Date(2026,i,15)));
+      if(name&&(" "+normalized+" ").includes(" "+name+" "))return i+1;
+    }
+  }
+  return 0;
+}
+function inSeason(item,month){
+  if(!month)return true;
+  if(item.travelMonths?.length)return item.travelMonths.includes(+month);
+  const [first,last,...extra]=String(item.season||"").split(/\s*(?:[–—-]|\b(?:to|through|till|til)\b)\s*/i);
+  const a=namedMonth(first),b=namedMonth(last);
+  if(!a||extra.length||/[,;&]|\b(?:and|och|og)\b/i.test(item.season))return false;
+  if(!b)return a===+month;
+  return a<=b?month>=a&&month<=b:month>=a||month<=b;
+}
+function suggestPlan(){
+  const ideas=$("plan-ideas"),reply=$("plan-answer");
+  ideas.replaceChildren();
+  if(!state.locationsLoaded){
+    reply.textContent=planText("loading");state.retryPlan=true;
+    if(!pending.bootstrap&&!pending.locations)send("HOME_LOCATIONS_REQUEST",{});
+    return;
+  }
+  state.retryPlan=false;
+  const raw=$("plan-request").value.trim(), phrase=" "+normalizeSearchText(raw)+" ";
+  const says=v=>normalizeSearchText(v).length>1&&phrase.includes(" "+normalizeSearchText(v)+" ");
+  const originPhrase=phrase.split(/\b(?:from|fran|fra|lahto)\s+/)[1];
+  const origins=originPhrase?airportOptions().filter(row=>[row.iata,row.title,row.city].some(s=>s&&originPhrase.startsWith(normalizeSearchText(s)+" "))):[];
+  const origin=origins.length===1?origins[0]:null;
+  const month=namedMonth(phrase);
+  const interests=Object.keys(INTEREST_RULES).filter(key=>INTEREST_RULES[key].test(phrase));
+  const adults=Number(phrase.match(/\b([1-9]) (?:adults?|vuxna|voksne|aikuis)/)?.[1])||
+    (/\b(two adults|tva vuxna|to voksne|kahdelle aikuiselle|for two)\b/.test(phrase)?2:0);
+  const nights=Number(phrase.match(/\b([1-9]|[12]\d|30) (?:nights?|natter|netter|naetter|yota)\b/)?.[1])||
+    (/\b(a week|one week|en vecka|en uke|en uge|viikko)\b/.test(phrase)?7:0);
+  const nonstop=/\b(nonstop|non stop|direct flights?|direktflyg|direktefly|suora lento)\b/.test(phrase);
+  const budget=raw.match(/\b(?:under|budget|up to|maximum|max|högst|maks|alle)\s+(?:(USD|EUR|SEK|NOK|DKK)\s*)?(\d{1,3}(?:[ ,]\d{3})+|\d{1,8})\b(?![.,]\d)(?:\s+([A-Z]{3})\b)?/i);
+  const currency=(budget?.[1]||budget?.[3]||"").toUpperCase();
+  const total=budget&&(!currency||currency==="FOR"||currency===SKANDI_USER_SETTINGS.currency)?Number(budget[2].replace(/[ ,]/g,"")):0;
+  const options=destinationOptions(true).filter(place=>!origins.some(o=>place.iata===o.iata));
+  const named=options.filter(place=>says(place.title)||says(place.country)||says(place.iata));
+  const matches=(named.length?named:options).map(place=>{
+    const link=item=>(place.id && (item.id===place.id||item.cityId===place.id))||item.slug===place.value;
+    const related=[...state.destinations,...state.hotels,...state.offers].filter(link);
+    const reasons=interests.filter(key=>related.some(item=>itemHasInterest(item,key))).map(key=>key==="luxury"?planText(key):skandiTranslate("home.commercial."+key));
+    if(month&&related.some(item=>inSeason(item,month)))reasons.push(new Intl.DateTimeFormat(skandiLocale(),{month:"long"}).format(new Date(2026,month-1,1)));
+    if(named.length)reasons.push(place.country||place.title);
+    return {place,related,reasons};
+  }).filter(m=>m.reasons.length).sort((a,b)=>b.reasons.length-a.reasons.length).slice(0,3);
+  reply.textContent=matches.length?planText("choose"):planText("noMatch");
+  for(const {place,related,reasons} of matches){
+    const group=document.createElement("section");
+    const select=document.createElement("button");
+    select.type="button";
+    select.innerHTML=`<strong>${esc(place.title)} ↗</strong><small>${esc(reasons.join(" · "))}</small>`;
+    select.onclick=()=>{
+      focusSearchTab("holidays");
+      if(origin){$("hol-from-search").value=origin.label;$("hol-from-iata").value=origin.iata;}
+      else if(originPhrase){$("hol-from-search").value="";$("hol-from-iata").value="";}
+      renderAlternativeAirports();
+      $("hol-destination").value=place.value;$("hol-destination-search").value=place.label;
+      $("hol-destination-type").value=place.type;$("hol-destination-iata").value=place.iata;
+      if(adults && adults+state.children+state.infants<=9 && state.infants<=adults){state.adults=adults;renderPax();}
+      if(budget)setPackageBudget(total,SKANDI_USER_SETTINGS.currency);
+      if(nonstop){$("package-direct").checked=true;$("package-options").open=true;}
+      state.assistedPlace=place.id;
+      state.facet=place.type;
+      state.interestFacet="";
+      $("discovery-month").value="";
+      renderDiscovery();
+      reply.textContent=planText("idea");
+      const target=month?[...$("home-month").options].find(o=>Number(o.value.slice(-2))===month)?.value:"";
+      $("home-length").value=nights?String(nights):"";
+      if(target||nights||!state.dateRanges.holidays.from){
+        openDatePicker($("holDateRangeButton"),target);
+        if(target||nights){dateDraft={from:"",to:""};renderCalendar();}
+      }else if(!$("hol-from-iata").value)$("hol-from-search").focus();
+    };
+    group.append(select);
+    for(const kind of ["HOTEL","GUIDED_TOUR","ACTIVITY"]){
+      const item=related.find(row=>row.entityType===kind&&safeRouteValue(row.href));
+      if(!item)continue;
+      const link=document.createElement("button");link.type="button";link.textContent=item.name+" ↗";link.onclick=()=>navigateParent(item.href);group.append(link);
+    }
+    ideas.append(group);
+  }
+}
+function updateMiniSearch(){
+  if($("home-edit-search").getAttribute("aria-expanded")==="true"){
+    $("home-edit-search").textContent=planText("hide");
+    return;
+  }
+  const panel=$("panel-"+state.activeTab);
+  const places=[...panel.querySelectorAll(".airport-field input[type=text]")].map(input=>input.value.trim()).filter(Boolean);
+  const dates=state.dateRanges[state.activeTab];
+  $("home-edit-search").textContent=[places.join(" → "),dates.from?formatDate(dates.from):"",planText("edit")].filter(Boolean).join(" · ");
+}
+function expandSearch(open){
+  $("home-edit-search").setAttribute("aria-expanded",String(open));
+  updateMiniSearch();
+  $("search-tabs").classList.toggle("is-compact",!open);
+}
+function setupPlanner(){
+  monthOptions();
+  $("home-month").onchange=()=>{state.calendarMonth=new Date($("home-month").value+"-01T12:00:00");renderCalendar();};
+  $("home-length").onchange=()=>{
+    if(dateDraft?.from){dateDraft.to=$("home-length").value?stayEnd(dateDraft.from,$("home-length").value):"";renderCalendar();}
+  };
+  $("discovery-month").onchange=()=>renderDiscovery();
+  $("scene-market").onchange=()=>renderDiscovery();
+  $("discovery-saved").onclick=()=>{onlySaved=!onlySaved;renderDiscovery();};
+  $("discovery-budget").oninput=()=>renderDiscovery();
+  $("home-edit-search").onclick=()=>expandSearch($("search-tabs").classList.contains("is-compact"));
+  const jump=$("home-return-search");
+  if(typeof IntersectionObserver==="function"){
+    const observer=new IntersectionObserver(([entry])=>{
+      jump.hidden=entry.isIntersecting||entry.boundingClientRect.bottom>0;
+      if(!jump.hidden){
+        const panel=$("panel-"+state.activeTab);
+        const route=[...panel.querySelectorAll(".airport-field input[type=text]")].map(el=>el.value.trim()).filter(Boolean);
+        jump.textContent=[route.join(" → ")||document.querySelector(".tab-btn.active").textContent,planText("edit")+" ↑"].join(" · ");
+      }
+    });
+    observer.observe($("hero-wrap"));
+    jump.onclick=()=>{
+      expandSearch(true);
+      $("search-tabs").scrollIntoView({block:"start"});
+      document.querySelector(".tab-btn.active").focus({preventScroll:true});
+    };
+  }
+  $("plan-toggle").onclick=()=>{
+    const form=$("plan-form");form.hidden=!form.hidden;
+    $("plan-toggle").setAttribute("aria-expanded",String(!form.hidden));
+    if(!form.hidden)$("plan-request").focus();
+  };
+  $("plan-form").onsubmit=event=>{event.preventDefault();suggestPlan();};
+  $("plan-request").oninput=()=>{$("plan-ideas").replaceChildren();$("plan-answer").textContent="";state.retryPlan=false;};
+  $("hol-destination-search").addEventListener("input",()=>{state.assistedPlace="";});
+  $("home-budget-amount").addEventListener("change",event=>{
+    if(event.target.validity.valid)setPackageBudget(event.target.value,SKANDI_USER_SETTINGS.currency);
+  });
+  document.querySelectorAll(".airport-field").forEach(field=>{
+    const done=document.createElement("button");done.type="button";done.className="location-close";
+    done.textContent="×";done.dataset.i18nAriaLabel="home.date.close";done.setAttribute("aria-label",skandiTranslate("home.date.close"));
+    done.onclick=()=>field.querySelector("input").blur();
+    field.append(done);
+  });
+}
+
+
 function boot(){
   window.__SKANDI_HOME_BOOTED__ = true;
   initializeSkandiSettings();
   setupTabs();
+  setupPlanner();
   setupLocationSearch({inputId:"from",valueId:"fromIata",boxId:"fromSuggestions",kind:"airport"});
   setupLocationSearch({inputId:"to",valueId:"toIata",boxId:"toSuggestions",kind:"airport"});
   setupLocationSearch({inputId:"hol-from-search",valueId:"hol-from-iata",boxId:"hol-from-suggestions",kind:"airport"});
@@ -3881,7 +4352,8 @@ function boot(){
     event.preventDefault();
     if(!event.currentTarget.reportValidity())return;
     setPackageBudget($("home-budget-amount").value,SKANDI_USER_SETTINGS.currency);
-    if(state.packageBudget){focusSearchTab("holidays");$("hol-from-search")?.focus({preventScroll:true});}
+    $("package-options").open=false;
+    $("package-options").querySelector("summary").focus({preventScroll:true});
   });
   $("home-collection-action").onclick=()=>navigateRoute("skandiCollection");
   $("home-voy-image").addEventListener("error",event=>{event.currentTarget.hidden=true;});
@@ -3927,6 +4399,8 @@ function boot(){
   renderStoreAd();
   send("SKANDI_PRESENTATION_READY");
   window.addEventListener("skandi:settings-changed",()=>{
+    $("plan-ideas").replaceChildren();
+    $("plan-answer").textContent="";
     if (state.packageBudget?.budgetCurrency !== SKANDI_USER_SETTINGS.currency) setPackageBudget();
     requestBootstrap(true);
   });
@@ -3949,6 +4423,10 @@ window.addEventListener("message",event=>{
       routes:{...(MASTER_CONTEXT.routes||{}),...(payload.routes||{})},
       customer:payload.customer||MASTER_CONTEXT.customer||{}
     };
+    if(payload.customerSession?.loggedIn===false && state.planning.member){
+      state.planning={member:false};
+      renderPlanning();
+    }
     if(payload.settings)saveSkandiSettings(payload.settings.language,payload.settings.currency,false);
     renderVoyCard();
     renderStoreAd();
@@ -3961,13 +4439,22 @@ window.addEventListener("message",event=>{
     if(!state.hasBootstrapped)requestBootstrap();
   }
   if (msg.type==="SKANDI_PRESENTATION_DATA") {
+    if(msg.payload?.path && msg.payload.path!=="/")return;
     state.presentation = msg.payload || null;
     applyHomePresentation(state.presentation);
     renderStoreAd();
     renderDiscovery();
   }
+  if (msg.type==="HOME_FAVORITE_RESULT")favoriteResult(msg.payload||{},msg.requestId);
   if (msg.type==="HOME_PLANNING_STATE") {
-    state.planning = msg.payload || {};
+    const next=msg.payload||{};
+    if(next.partial && !state.planning.member)return;
+    if(!next.partial){
+      for(const {timer} of pendingSaves.values())clearTimeout(timer);
+      pendingSaves.clear();
+      onlySaved=false;
+    }
+    state.planning = next.partial?{...state.planning,...next}:next;
     renderPlanning();
     renderDiscovery();
     if (state.planning.edit && !state.didRestoreSearch) {
@@ -3999,6 +4486,7 @@ window.addEventListener("message",event=>{
     window.setTimeout(resetSearchLoading,3000);
   }
   if(msg.type==="HOME_FOCUS_SEARCH"){
+    expandSearch(true);
     document.body.classList.remove("search-mode");
     document.getElementById("hero-wrap")?.scrollIntoView({behavior:"smooth",block:"start"});
     window.setTimeout(()=>$("panel-"+state.activeTab)?.querySelector(".airport-field input[type='text']")?.focus(),350);

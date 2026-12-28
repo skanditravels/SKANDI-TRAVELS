@@ -1571,3 +1571,16 @@ textarea{min-height:74px!important;padding:7px 8px!important;line-height:1.45}
 .voy-localization #voyLocalizationSourceText,.voy-localization #voyLocalizationTranslation{font:inherit;line-height:1.5;white-space:pre-wrap}
 .voy-localization #voyLocalizationUnitNo{width:86px;min-width:0}
 .voy-local-review-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;min-width:0}.voy-local-review-columns .field{min-width:0}
+
+.home-campaign {display:grid;gap:14px;min-width:0}
+.home-campaign label {display:grid;gap:6px}
+.home-campaign .row label {display:flex;align-items:center;margin-right:auto}
+.home-campaign input[type=checkbox]{width:auto}
+.home-campaign summary {cursor:pointer;font-weight:700;padding:10px 0}
+#campaignPreview {position:relative;isolation:isolate;background:#094475;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;min-height:225px;border-radius:16px;padding:20px;text-align:center}
+#campaignPreview img,#campaignPreview::before {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+#campaignPreview::before {content:"";background:#001e3f66;z-index:-1}
+#campaignPreview strong {font-size:24px;color:white}
+#campaignPreview div {background:white;color:#022e64;border-radius:12px;padding:16px}
+#campaignPreview.is-phone {max-width:300px;min-height:360px;margin:auto}
+#campaignPreview.is-dark div {background:#072037;color:white}
