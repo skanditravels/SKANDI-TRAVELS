@@ -14,7 +14,7 @@ test("staff home owns the canonical staff route hierarchy and the new component"
  assert.equal(SITE_MAP.staffHome,"/riaintra/home");
  assert.equal(SITE_MAP.successFactors,"/riaintra/home/success-factors");
  for(const [key,path] of Object.entries({...SITE_MAP,...APP_ROUTES})){
-  if(path.startsWith("/riaintra/"))assert.ok(path===SITE_MAP.staffHome||path.startsWith(SITE_MAP.staffHome+"/"),key);
+  if(path.startsWith("/riaintra/") && key!=="staffStart")assert.ok(path===SITE_MAP.staffHome||path.startsWith(SITE_MAP.staffHome+"/"),key);
  }
  assert.equal(resolveBuildRoute(SITE_MAP.staffHome).key,"staffHome");
  assert.equal(getPageFamily(SITE_MAP.staffHome),"riaintra");
@@ -58,6 +58,8 @@ test("Staff Home renders protected data and published images, refreshes, navigat
  assert.match(d.getElementById("shGreeting").textContent,/Welcome, Test/);
  assert.equal(d.getElementById("shWelcomeImage").src,"https://assets.example.test/welcome.png");
  assert.equal(d.getElementById("shTeamImage").src,"https://assets.example.test/team.png");
+ [...d.getElementById("shNav").querySelectorAll("button")].find(x=>x.textContent==="Start").click();
+ assert(sent.some(m=>m.type==="STAFF_HOME_NAVIGATE"&&m.payload.path===SITE_MAP.staffStart));
  [...d.getElementById("shNav").querySelectorAll("button")].find(x=>x.textContent==="DocuNet").click();
  assert(sent.some(m=>m.type==="STAFF_HOME_NAVIGATE"&&m.payload.path===SITE_MAP.docunet));
  assert.doesNotMatch(d.getElementById("shSystems").textContent,/Document Creator/);

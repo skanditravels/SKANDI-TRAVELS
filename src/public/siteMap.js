@@ -14,7 +14,7 @@ export const SITE_MAP = Object.freeze({
   theStore: "/the-store", storeCheckout: "/the-store/store-checkout",
   storeConfirmation: "/the-store/store-checkout/order-confirmation", ourNetwork: "/destinations",
   legal: "/about/legal", policies: "/about/legal/policies", cookiePreferences: "/about/legal/cookie-preferences", riaintra: "/riaintra",
-  staffLogin: "/riaintra", staffHome: "/riaintra/home", successFactors: "/riaintra/home/success-factors",
+  staffLogin: "/riaintra", staffStart: "/riaintra/start", staffHome: "/riaintra/home", successFactors: "/riaintra/home/success-factors",
   legalInternal: "/riaintra/home/legal-internal", alteaLaunchpad: "/riaintra/home/altea",
   alteaReservations: "/riaintra/home/altea/reservations", opsControl: "/riaintra/home/altea/ops",
   eos: "/riaintra/home/altea/eos",
@@ -60,6 +60,11 @@ const page = (key, label, path, authority, sections = [], options = {}) => Objec
 // Only static Presentation Registry hooks are exposed as editable fields. Inventory, legal-policy bodies,
 // commerce data, bookings, customer data and provider-owned facts remain with their existing owners.
 export const EDITORIAL_PAGE_CATALOG = Object.freeze([
+  page("staffStart", "RIAINTRA START", SITE_MAP.staffStart, "INTERNAL_PRESENTATION", [
+    section("staff-desktop", "Desktop", [], [
+      Object.freeze({id:"riaintra-wallpaper",label:"Desktop wallpaper"})
+    ])
+  ]),
   page("staffHome", "RIAINTRA · Staff Home", SITE_MAP.staffHome, "INTERNAL_PRESENTATION", [
     section("riaintra-editorial", "Intranet imagery", [], [
       Object.freeze({id:"riaintra-welcome",label:"Welcome image"}),
@@ -361,6 +366,12 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     "sourceDirectory": "riaintra-embeds/riaintra",
     "stem": "riaintra",
     "publicEntry": true
+  },
+  "staffStart": {
+    "controller": "src/pages/masterPage.js",
+    "embedIds": ["#startEmbed"],
+    "sources": ["SKANDI_STAFF_START"],
+    "layout": "viewport"
   },
   "staffHome": {
     "controller": "src/pages/masterPage.js",
@@ -752,7 +763,7 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
 export const INTERNAL_PATH_PREFIXES = Object.freeze(["/riaintra", "/altea", "/_functions"]);
 export const ALTEA_PATH_PREFIXES = Object.freeze([SITE_MAP.alteaLaunchpad, "/riaintra/altea", "/altea"]);
 export const CHROME_FREE_PATHS = Object.freeze([
-  APP_ROUTES.groupTalk, APP_ROUTES.bookingFlow, SITE_MAP.riaintra, SITE_MAP.staffHome,
+  APP_ROUTES.groupTalk, APP_ROUTES.bookingFlow, SITE_MAP.riaintra, SITE_MAP.staffStart, SITE_MAP.staffHome,
   SITE_MAP.storeConfirmation, SITE_MAP.storeCheckout, SITE_MAP.theStore
 ]);
 export function normalizeSitePath(value = "") {

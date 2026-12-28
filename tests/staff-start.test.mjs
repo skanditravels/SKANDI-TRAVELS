@@ -1,0 +1,257 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import * as registry from "../src/public/siteMap.js";
+import * as session from "../src/public/riaintraSession.js";
+import { inventory } from "../scripts/lib/inventory.mjs";
+import { compilePage } from "../scripts/lib/compile.mjs";
+
+const { JSDOM } = createRequire(new URL("../scripts/package.json",import.meta.url))("jsdom");
+const { SITE_MAP, APP_ROUTES } = registry;
+const root = fileURLToPath(new URL("../",import.meta.url));
+const row = (await inventory(root)).rows.find(page => page.key === "staffStart");
+const markup = await compilePage(root,row);
+const master = (await readFile(root+"src/pages/masterPage.js","utf8"))
+  .replace(/^import\s+[\s\S]*?\s+from\s+["'][^"']+["'];\s*/gm,"");
+const source = "SKANDI_STAFF_START";
+const fileId = "ce22859b-dc10-439d-84b3-e1316d705768";
+const talk = {id:"grouptalk",title:"GroupTalk",path:APP_ROUTES.groupTalk};
+const mail = {id:"mail",title:"Mail",path:SITE_MAP.mail};
+const catalog = [
+  mail, talk, {id:"altea",title:"ALTEA Operations",path:SITE_MAP.alteaLaunchpad},
+  {id:"helpdesk",title:"HelpDesk",path:SITE_MAP.helpDesk}
+];
+
+function host() {
+  const messages = [], routes = [], operations = [];
+  const state = {active:true, authorized:true, portal:catalog, tools:[], pageAccess:undefined};
+  const context = {
+    ...registry, ...session, console, URL, URLSearchParams, setTimeout() {},
+    local:{getItem:()=>null}, authentication:{logout:async()=>{}},
+    wixLocationFrontend:{to:path => routes.push(path)},
+    wixSiteFrontend:{currentPage:{url:SITE_MAP.staffStart}}, wixWindowFrontend:{formFactor:"Desktop"},
+    $w:Object.assign(()=>null,{onReady(){}}),
+    createStaffActivitySession:()=>({active:()=>state.active,clear:()=>{state.active=false;}}),
+    getStaffPortalSession:async()=>({ok:true,loggedIn:true,authorized:state.authorized,apps:state.portal,
+      profile:{displayName:"Test Employee",email:"unused@example.test"},pageAccess:state.pageAccess}),
+    getAlteaLaunchpadApps:async()=>({ok:true,apps:state.tools}),
+    getPublicPagePresentation:async()=>({mediaSlots:[{slotId:"riaintra-wallpaper",assetUrl:"https://images.example.test/sea.jpg"}]}),
+    handleMediaControlAssetAction:async input=>{
+      operations.push(JSON.parse(JSON.stringify(input)));
+      return state.response;
+    }
+  };
+  vm.runInNewContext(master+"\nglobalThis.dispatch=handleMasterMessage;",context);
+  const embed = {id:"startEmbed",onMessage(){},postMessage:m=>messages.push(m)};
+  const send = (type, data={}) => context.dispatch(embed,{source,type,payload:{requestId:"r1",...data}});
+  return {state, context, messages, routes, operations, embed, send};
+}
+
+test("Start is an exact staff-only full-screen route with a validated login return target",()=>{
+  assert.equal(SITE_MAP.staffStart,"/riaintra/start");
+  assert.equal(row.layout,"viewport");
+  assert.equal(row.chrome,"none");
+  assert.equal(row.mobileNavigation,false);
+  assert.equal(row.requiresStaff,true);
+  assert.equal(row.controller,"src/pages/masterPage.js");
+  assert.deepEqual(row.embedIds,["#startEmbed"]);
+  assert.deepEqual(row.issues,[]);
+  assert.doesNotMatch(markup,/data-skandi-part="(?:header|footer|mobile-nav)"/);
+  assert.equal(session.getRiaintraLoginPath("/riaintra/start"),"/riaintra?returnTo=%2Friaintra%2Fstart");
+  for (const url of ["/riaintra/start/admin","/riaintra/start-old","//evil.test/riaintra/start","/riaintra/start%2Fsecret"])
+    assert.equal(session.getSuccessFactorsReturnPath(url),"");
+});
+
+test("Master rejects other components, routes, expired sessions and unapproved actions", async()=>{
+  const {state,context,embed,messages,operations,routes,send} = host();
+  embed.id="staffHomeEmbed";
+  await send("START_READY");
+  embed.id="startEmbed";
+  context.wixSiteFrontend.currentPage.url=SITE_MAP.staffHome;
+  await send("START_LIST",{offset:0});
+  context.wixSiteFrontend.currentPage.url=SITE_MAP.staffStart;
+  await send("START_ARCHIVE");
+  await context.dispatch(embed,{source:"UNRELATED",type:"START_LIST",payload:{requestId:"1",offset:0}});
+  assert.equal(messages.length,0);
+  state.active=false;
+  await send("START_LIST",{offset:0});
+  assert.equal(messages.at(-1).type,"START_LOCKED");
+  state.active=true;
+  state.authorized=false;
+  await send("START_PREVIEW",{assetId:fileId});
+  assert.equal(messages.at(-1).type,"START_LOCKED");
+  assert.equal(operations.length,0);
+  await send("START_SIGN_IN",{path:"//other.example.test"});
+  assert.deepEqual(routes,[session.getRiaintraLoginPath(SITE_MAP.staffStart)]);
+});
+
+test("Desktop rechecks Launchpad grants and form factor, including on a stale tile click",async()=>{
+  const {state,context,send,routes,messages} = host();
+  const roster={id:"myroster",title:"MyRoster",path:APP_ROUTES.myRoster};
+  const eos={id:"eos",title:"EOS",path:SITE_MAP.eos};
+  state.tools=[talk,roster,eos,{id:"other",title:"Other",path:"https://outside.example.test"}];
+  const ids=async()=>{
+    await send("START_READY");
+    const data=messages.findLast(m=>m.type==="START_DATA").payload;
+    assert.doesNotMatch(JSON.stringify(data),/unused@|\/riaintra/);
+    return Array.from(data.apps,a=>a.id);
+  };
+  assert.deepEqual(await ids(),["intranet","hr","mail","altea","grouptalk","myroster"]);
+  context.wixWindowFrontend.formFactor="Mobile";
+  assert.deepEqual(await ids(),["intranet","hr","mail","altea","grouptalk","eos"]);
+  await send("START_OPEN_APP",{appId:"grouptalk",path:"//other.example.test"});
+  state.tools=[];
+  await send("START_OPEN_APP",{appId:"grouptalk"});
+  assert.equal(messages.at(-1).type,"START_ERROR");
+  await send("START_OPEN_APP",{appId:"intranet"});
+  state.pageAccess={managed:[SITE_MAP.mail],allowed:[]};
+  await send("START_OPEN_APP",{appId:"mail"});
+  assert.deepEqual(routes,[APP_ROUTES.groupTalk,SITE_MAP.staffHome]);
+  assert.deepEqual(await ids(),["intranet","hr","altea"]);
+});
+
+test("Only scoped asset pages and access URLs can pass through the desktop bridge",async()=>{
+  const {state,send,messages,operations} = host();
+  state.response={ok:true,assets:[{id:fileId,displayName:"Handbook",mimeType:"application/pdf",
+    libraryRoot:"SKANDI",libraryFolder:"Team",librarySubfolder:"North/2026",storagePath:"internal",
+    visibility:"PRIVATE",previewUrl:"https://private.example.test/",sha256:"secret"}],hasMore:true,nextOffset:200};
+  await send("START_LIST",{offset:0,action:"ARCHIVE_ASSET",owner:"ignored",limit:999});
+  assert.deepEqual(operations[0],{action:"LIST_ASSETS",payload:{offset:0,limit:200}});
+  const data=messages.at(-1).payload;
+  assert.deepEqual(Array.from(data.assets[0].folders),["SKANDI","Team","North","2026"]);
+  assert.equal(data.nextOffset,200);
+  assert.doesNotMatch(JSON.stringify(data),/internal|private.example|secret/);
+  await send("START_LIST",{offset:-2});
+  await send("START_PREVIEW",{assetId:"bad"});
+  assert.equal(operations.length,1);
+  state.response={ok:true,url:"https://storage.example.test/temporary"};
+  await send("START_PREVIEW",{assetId:fileId,expiresIn:999999});
+  assert.deepEqual(operations[1],{action:"GET_ACCESS_URL",payload:{assetId:fileId,expiresIn:300}});
+  assert.equal(messages.at(-1).type,"START_FILE");
+  state.response={ok:false,error:{code:"ASSET_AUTH_REQUIRED"}};
+  await send("START_LIST",{offset:200});
+  assert.equal(messages.at(-1).type,"START_LOCKED");
+});
+
+function mount(t) {
+  const dom=new JSDOM(markup,{url:"https://example.test/riaintra/start",runScripts:"outside-only"});
+  t.after(()=>dom.window.close());
+  const w=dom.window,d=w.document,sent=[];
+  const el=id=>d.getElementById(id);
+  w.postMessage=m=>sent.push(m);
+  w.eval(d.querySelector('script[data-skandi-part="staff-start"]').textContent);
+  const reply=(type,payload={},msg=sent.at(-1),sender=w)=>w.dispatchEvent(new w.MessageEvent("message",{
+    source:sender,data:{source:"SKANDI_WIX_PARENT",type,payload:{requestId:msg.payload.requestId,...payload}}
+  }));
+  return {w,d,el,sent,reply};
+}
+
+test("Compiled Start and the real master handler communicate in both directions",async t=>{
+  const {el,sent,reply}=mount(t);
+  const {context,embed,messages,routes}=host();
+  embed.postMessage=m=>{messages.push(m);reply(m.type,m.payload);};
+  assert.equal(sent[0].source,source);
+  assert.equal(el("session").hidden,true);
+  reply("START_DATA",{apps:catalog},sent[0],null);
+  assert.equal(el("session").hidden,true);
+  await context.dispatch(embed,sent[0]);
+  assert.equal(el("session").hidden,false);
+  assert.match(el("greeting").textContent,/Test/);
+  assert.equal(el("dock").querySelector('[data-app="grouptalk"]'),null);
+  el("dock").querySelector('[data-app="mail"]').click();
+  await context.dispatch(embed,sent.at(-1));
+  assert.deepEqual(routes,[SITE_MAP.mail]);
+  el("profile").click();
+  el("signOut").click();
+  assert.equal(el("session").hidden,true);
+  assert.equal(el("staffName").textContent,"");
+  await context.dispatch(embed,sent.at(-1));
+  assert.equal(routes.at(-1),SITE_MAP.staffLogin);
+});
+
+test("Asset browsing paginates, searches nested files, restores and discards stale links",t=>{
+  const {w,el,sent,reply}=mount(t);
+  reply("START_DATA",{apps:[mail,talk]});
+  assert.equal(sent.length,1,"no initial asset fetch");
+  el("filesMenu").click();
+  assert.equal(sent.at(-1).payload.offset,0);
+  const file={id:fileId,folders:["Group","Media","Logos"],name:"Sign <svg>",mime:"image/png",private:true};
+  reply("START_FILES",{assets:[file],nextOffset:200});
+  assert.equal(sent.at(-1).payload.offset,200);
+  reply("START_FILES",{assets:[{...file,id:"paper",mime:"application/pdf",name:"Policy",folders:["HR"]}],nextOffset:null});
+  for (const title of file.folders) {
+    const folder=el("results").querySelector('button[title="'+title+'"]');
+    assert(folder,title);
+    folder.click();
+  }
+  assert.match(el("results").textContent,/Sign <svg>/);
+  assert.equal(el("results").querySelector("svg"),null);
+  el("results").querySelector("button").click();
+  const late=sent.at(-1);
+  assert.equal(late.type,"START_PREVIEW");
+  el("back").click();
+  reply("START_FILE",{url:"https://example.test/temporary"},late);
+  assert.equal(el("results").querySelector("a"),null);
+  el("minimize").click();
+  assert(el("finder").hidden);
+  el("dock").querySelector('[data-app="files"]').click();
+  assert(!el("finder").hidden);
+  assert.match(el("crumbs").textContent,/Logos/);
+  el("searchMenu").click();
+  el("query").value="policy";
+  el("query").dispatchEvent(new w.Event("input"));
+  assert.equal(el("results").querySelector("button").title,"Policy");
+  el("results").querySelector("button").click();
+  reply("START_FILE",{url:"javascript:alert(1)"});
+  assert.equal(el("results").querySelector("a"),null);
+  el("results").querySelector("button").click();
+  reply("START_FILE",{url:"https://example.test/policy.pdf"});
+  assert.equal(el("results").querySelector("a").rel,"noopener noreferrer");
+  el("reload").click();
+  assert.equal(sent.at(-1).type,"START_LIST");
+  assert.equal(el("query").value,"policy");
+  reply("START_LOCKED");
+  assert(el("session").hidden);
+  assert.equal(el("results").childElementCount,0);
+  assert.equal(el("dock").childElementCount,0);
+  assert.equal(el("query").value,"");
+  el("retry").click();
+  assert.equal(sent.at(-1).type,"START_SIGN_IN");
+});
+
+test("Asset loading errors can be retried without presenting a partial library as complete", t=>{
+  const {el,reply,sent}=mount(t);
+  reply("START_DATA",{apps:[mail]});
+  el("filesMenu").click();
+  reply("START_ERROR",{message:"Try loading the library again."});
+  assert.equal(el("resume").hidden,false);
+  assert.doesNotMatch(el("results").textContent,/empty/);
+  el("resume").click();
+  assert.equal(sent.at(-1).type,"START_LIST");
+  reply("START_FILES",{assets:[],nextOffset:null});
+  assert.match(el("results").textContent,/empty/);
+  assert(el("resume").hidden);
+});
+
+test("A minimized folder restores the latest results and the app list works without loading files",t=>{
+  const {el,sent,reply}=mount(t);
+  reply("START_DATA",{apps:[mail]});
+  el("searchMenu").click();
+  assert.equal(sent.length,1);
+  el("viewMode").click();
+  assert(el("results").classList.contains("list"));
+  el("filesMenu").click();
+  el("minimize").click();
+  reply("START_FILES",{assets:[{id:fileId,name:"Kit",folders:["Marketing"]}],nextOffset:null});
+  el("dock").querySelector('[data-app="files"]').click();
+  assert.match(el("results").textContent,/Marketing/);
+  assert.doesNotMatch(el("summary").textContent,/Loading/);
+  el("zoom").click();
+  assert(el("finder").classList.contains("max"));
+  el("closeWindow").click();
+  assert(el("finder").hidden);
+  assert.equal(el("results").childElementCount,0);
+});

@@ -1,5 +1,9 @@
 # RIAINTRA Home
 
+## INFO / LOG · 2026-12-27 · Start shortcut
+
+Staff Home remains the default landing page. The app list now links to [RIAINTRA START](../../HTML_REF/riaintra/start/INFO.md) using the master-provided route and the existing authorized navigation message. The Home receiver is unchanged.
+
 ## INFO / LOG · 2026-12-16 · Illustrated staff home
 
 The current home uses the supplied aircraft and wing illustrations, a compact app list and two months of roster information. The welcome and team photos come from Media Control. Company news uses the signed-in staff feed and each published story’s image. Other notices stay on their own board. Home now supplies its own navigation on all screen sizes, with the same access checks. The canonical Home exception in `src/public/siteMap.js` leaves the shared RIAINTRA navigation on child pages. See [release instructions](../../docs/releases/riaintra-staff-home.md).

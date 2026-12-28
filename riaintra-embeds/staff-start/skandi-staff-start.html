@@ -1,0 +1,127 @@
+<div class="sd" id="desktop">
+  <canvas id="landscape" width="1800" height="1100" aria-hidden="true"></canvas>
+  <img id="wallpaper" hidden alt="" referrerpolicy="no-referrer">
+  <svg width="0" height="0" class="artboard" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sdBack" x2="0" y2="1">
+        <stop stop-color="#66c6ff"/><stop offset=".26" stop-color="#2489e4"/><stop offset="1" stop-color="#1270da"/>
+      </linearGradient>
+      <linearGradient id="sdFront" x2=".15" y2="1">
+        <stop stop-color="#b2f0ff"/><stop offset=".17" stop-color="#86ddff"/><stop offset="1" stop-color="#389bfa"/>
+      </linearGradient>
+      <symbol id="sdFolder" viewBox="0 0 88 72">
+        <path d="M3 13Q3 6 10 6H30C37 6 37 13 44 13H78Q85 13 85 20V57Q85 65 77 65H11Q3 65 3 57Z" fill="url(#sdBack)" stroke="#9eddff"/>
+        <rect x="7" y="18" width="74" height="30" rx="4" fill="#d5eeff"/>
+        <rect x="3" y="21" width="82" height="45" rx="7" fill="url(#sdFront)" stroke="#b0e7ff" stroke-width=".8"/>
+        <path d="M4 26Q5 21 11 21H77Q83 21 84 26" stroke="white" opacity=".6" fill="none"/>
+      </symbol>
+      <symbol id="sdApps" viewBox="0 0 60 60">
+        <g stroke="#000" stroke-opacity=".06">
+          <rect x="9" y="9" width="12" height="12" rx="3.5" fill="#ff6056"/>
+          <rect x="24" y="9" width="12" height="12" rx="3.5" fill="#ffb129"/>
+          <rect x="39" y="9" width="12" height="12" rx="3.5" fill="#31c4b4"/>
+          <rect x="9" y="24" width="12" height="12" rx="3.5" fill="#25a6fb"/>
+          <rect x="24" y="24" width="12" height="12" rx="3.5" fill="#7163ec"/>
+          <rect x="39" y="24" width="12" height="12" rx="3.5" fill="#ff7198"/>
+          <rect x="9" y="39" width="12" height="12" rx="3.5" fill="#7653d3"/>
+          <rect x="24" y="39" width="12" height="12" rx="3.5" fill="#38baf9"/>
+          <rect x="39" y="39" width="12" height="12" rx="3.5" fill="#3ece73"/>
+        </g>
+      </symbol>
+      <symbol id="sdIntra" viewBox="0 0 60 60">
+        <g fill="none" stroke="currentColor" stroke-width="2.3">
+          <circle cx="30" cy="30" r="20"/><ellipse cx="30" cy="30" rx="9" ry="20"/>
+          <path d="M10 30H50M14 18Q30 26 46 18M14 42Q30 34 46 42"/>
+        </g>
+      </symbol>
+      <symbol id="sdTalk" viewBox="0 0 60 60">
+        <path fill="#066c62" opacity=".65" d="M52 49 45 46C32 52 19 44 19 33S31 14 42 19Q59 24 50 40Z"/>
+        <path fill="white" d="M10 48 13 39C2 26 12 10 30 10C42 10 51 18 51 28S41 46 30 46Q24 46 20 44Z"/>
+        <path d="M18 26v4m6-9v14m6-18v22m6-17v12m6-8v4" stroke="#0aaf86" stroke-width="3" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="sdMail" viewBox="0 0 60 60">
+        <rect x="7" y="14" width="46" height="33" rx="5" fill="white"/>
+        <path d="M8 45 25 30M52 45 35 30" stroke="#8dcbff" stroke-width="2.4"/>
+        <path d="M8 16 27 32Q30 35 33 32L52 16" fill="white" stroke="#2894ff" stroke-width="2.4"/>
+      </symbol>
+      <symbol id="sdDocs" viewBox="0 0 60 60">
+        <rect x="13" y="8" width="34" height="44" rx="4" fill="#fff"/>
+        <path d="M34 8v15l4-3 4 3V8" fill="#ff955c"/>
+        <path d="M20 23h7m-7 7h20m-20 7h20m-20 7h13" fill="none" stroke="#e47155" stroke-width="2.6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="sdPlane" viewBox="0 0 60 60">
+        <path transform="rotate(42 30 30)" d="M27 11q3-11 6 0l1 11 17 11v4l-17-5-1 12 6 5v3l-9-2-9 2v-3l6-5-1-12-17 5v-4l17-11Z" fill="white"/>
+      </symbol>
+      <symbol id="sdSearch" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.3" cy="10.3" r="7"/><path d="M16 16 21 21"/></g>
+      </symbol>
+      <symbol id="sdGrid" viewBox="0 0 24 24">
+        <path d="M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      </symbol>
+      <symbol id="sdList" viewBox="0 0 24 24">
+        <path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="gate" class="gate" role="status">
+    <strong>RIAINTRA</strong>
+    <span id="status">Opening your desktop…</span>
+    <button id="retry" hidden>Try again</button>
+  </div>
+  <div id="session" hidden>
+    <header class="topbar">
+      <div class="wordmark">
+        <img id="mark" alt="RIAINTRA" hidden><strong id="brandText">RIAINTRA</strong>
+      </div>
+      <button id="appsMenu">Applications</button>
+      <button id="filesMenu">Assets</button>
+      <span class="spacer"></span>
+      <button id="searchMenu" title="Search apps and assets (⌘ K or Ctrl K)" aria-label="Search apps and assets">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#sdSearch"/></svg>
+      </button>
+      <span id="today"></span>
+      <button id="profile" aria-label="Account" aria-expanded="false" aria-controls="account"></button>
+    </header>
+    <section id="account" hidden aria-label="Staff account">
+      <strong id="staffName"></strong>
+      <button id="refresh">Refresh desktop</button>
+      <button id="signOut">Sign out</button>
+    </section>
+    <div class="clock">
+      <span id="greeting"></span>
+      <time id="time"></time>
+      <span id="date"></span>
+    </div>
+    <nav id="folders" aria-label="Asset folders"></nav>
+    <section id="finder" hidden role="dialog" aria-labelledby="windowTitle">
+      <header class="titlebar" id="handle">
+        <div class="lights">
+          <button id="closeWindow" aria-label="Close" title="Close"><span>×</span></button>
+          <button id="minimize" aria-label="Minimize" title="Minimize"><span>−</span></button>
+          <button id="zoom" aria-label="Maximize" title="Maximize"><span>+</span></button>
+        </div>
+        <strong id="windowTitle"></strong>
+        <label class="searchbox">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sdSearch"/></svg>
+          <input type="search" id="query" autocomplete="off" maxlength="150" placeholder="Search" aria-label="Search">
+        </label>
+      </header>
+      <nav id="sidebar" aria-label="Browse"></nav>
+      <div class="pane">
+        <div class="toolbar">
+          <button id="back" title="Back" aria-label="Back">‹</button>
+          <nav id="crumbs" aria-label="Current folder"></nav>
+          <button id="viewMode" aria-label="List view" title="List view"></button>
+          <button id="reload" aria-label="Reload assets" title="Reload assets">↻</button>
+        </div>
+        <div id="scrollArea">
+          <div id="results"></div>
+          <button id="more" hidden>Show more</button>
+        </div>
+        <div class="bottomline" role="status"><span id="summary"></span><button hidden id="resume">Retry</button></div>
+      </div>
+    </section>
+    <div id="notice" role="status" hidden></div>
+    <nav id="dock" aria-label="Dock"></nav>
+  </div>
+</div>
