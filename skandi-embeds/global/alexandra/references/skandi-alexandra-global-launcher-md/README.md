@@ -6,6 +6,7 @@
 
 
 ## INFO / LOG
+- 2026-12-28 — The [current shared widget and provider configuration](../../README.md) support an optional direct OpenAI agent. LiveKit remains the default. Keep the HTML and provider instructions below as historical records.
 - Wix site: SKANDI TRAVELS, Wix Studio.
 - System: customer-facing SKANDI only. Exclude staff/ALTEA/RIA INTRA pages.
 - Wix site-master HTML Component: `#skandiAlexandraLauncherEmbed` (NEW, add in Wix Studio site elements; pin to page bottom left).

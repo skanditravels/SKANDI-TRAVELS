@@ -35,6 +35,7 @@ import {
 } from "backend/SKANDI_CORE/customerSupport";
 import { startAlexandraAiSessionCore, answerAlexandraAiMessageCore } from "backend/SKANDI_CORE/alexandraWixAi";
 import { startAlexandraSupportSessionCore } from "backend/SKANDI_CORE/customerSupport";
+import { startAlexandraAgentSessionCore, sendAlexandraAgentMessageCore } from "backend/SKANDI_CORE/alexandraOpenAi";
 import { replyAgentWhatsAppCore } from "backend/SKANDI_CORE/whatsAppCustomerCare";
 
 
@@ -43,10 +44,16 @@ export const getPublicSupportBootstrap = webMethod(Permissions.Anyone, (input = 
 export const getSupportWorkflow = webMethod(Permissions.Anyone, (input = {}) => getSupportWorkflowCore(input));
 export const createCustomerSupportCase = webMethod(Permissions.Anyone, (input = {}) => createCustomerSupportCaseCore(input));
 export const createPublicSupportCase = webMethod(Permissions.Anyone, (input = {}) => createPublicSupportCaseCore(input));
-// Preserve the existing Wix AI facade for the dedicated /about/support page.
+// Compatibility for older callers of the Wix AI text facade.
 export const startAlexandraSupportSession = webMethod(Permissions.Anyone, () => startAlexandraAiSessionCore());
-// Sitewide desktop and mobile Alexandra share the established canonical LiveKit dispatch core.
+// Preserve existing LiveKit rooms and older versions of the standalone widget.
 export const startAlexandraLiveKitSession = webMethod(Permissions.Anyone, (input = {}) => startAlexandraSupportSessionCore(input));
+export const startAlexandraChatSession = webMethod(Permissions.Anyone, async (input = {}) => {
+  if (input?.resumeTicket) return startAlexandraSupportSessionCore(input);
+  const agent = await startAlexandraAgentSessionCore();
+  return agent ?? startAlexandraSupportSessionCore(input);
+});
+export const sendAlexandraAgentMessage = webMethod(Permissions.Anyone, (input = {}) => sendAlexandraAgentMessageCore(input));
 export const sendAlexandraAiMessage = webMethod(Permissions.Anyone, (input = {}) => answerAlexandraAiMessageCore(input));
 export const listCustomerSupportCases = webMethod(Permissions.SiteMember, () => listCustomerSupportCasesCore());
 // Customer-facing responses must never expose internal agent notes, supplier audit

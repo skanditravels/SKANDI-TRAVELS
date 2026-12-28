@@ -6,6 +6,7 @@
 
 
 ## INFO / LOG
+- 2026-12-28 — The [current shared widget and provider configuration](../../README.md) support an optional direct OpenAI agent. LiveKit remains the default. Keep the HTML and provider instructions below as historical records.
 - 2026-11-27 — The active [public chat source](../../README.md) uses LiveKit text without media subscription, a transparent portrait from the approved clip, and a greeting claimed once per browsing tab. The historical HTML below records the previous interface.
 - 2026-11-27 — The active launcher places Alexandra’s head in front of the rounded upper edge and her shoulders behind its navy name band. The open chat continues to use the larger portrait.
 - Wix site: SKANDI TRAVELS, Wix Studio.

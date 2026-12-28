@@ -25,11 +25,19 @@
   let transcript = [], room = null, roomSession = null, roomEpoch = 0, connecting = false;
   let active = false, configured = false, loggedIn = false, humanPending = false, sending = false, lastSend = "", open = false;
   let connectionRequested = false, panelFocusTimer;
+  let agentActive = false, agentRequest = "", agentTimer, agentDraft = "";
 
   // The order follows the five supported customer languages. Article content
   // and support topics always come from the existing Help Center bootstrap.
   const languages = ["EN", "SV", "NO", "DA", "FI"];
   const copy = {
+    ai: "AI travel assistant|AI-reseassistent|KI-reiseassistent|AI-rejseassistent|Tekoälymatka-avustaja",
+    thinking: "Checking…|Kontrollerar…|Sjekker…|Tjekker…|Tarkistetaan…",
+    flightStatus: "Flight status|Flygstatus|Flystatus|Flystatus|Lennon tila",
+    lookupUnavailable: "I couldn’t check that information right now. Please try again in a moment.|Jag kunde inte kontrollera uppgifterna just nu. Försök igen om en stund.|Jeg kunne ikke sjekke dette nå. Prøv igjen om litt.|Jeg kunne ikke tjekke oplysningerne lige nu. Prøv igen om lidt.|En voinut tarkistaa tietoja juuri nyt. Yritä hetken kuluttua uudelleen.",
+    noMatch: "I couldn’t find a matching result. Check the spelling or try a more specific name.|Jag hittade ingen träff. Kontrollera stavningen eller ange ett mer specifikt namn.|Jeg fant ingen treff. Sjekk stavemåten eller oppgi et mer presist navn.|Jeg fandt ingen resultater. Tjek stavningen, eller angiv et mere præcist navn.|En löytänyt vastaavaa tulosta. Tarkista kirjoitusasu tai kokeile tarkempaa nimeä.",
+    private: "Please leave out private details and internal information. Use the support form for personal help.|Utelämna privata uppgifter och intern information. Använd supportformuläret för personlig hjälp.|Utelat private opplysninger og intern informasjon. Bruk kontaktskjemaet for personlig hjelp.|Undlad private oplysninger og interne detaljer. Brug kontaktformularen til personlig hjælp.|Jätä yksityiset ja sisäiset tiedot pois. Käytä tukilomaketta henkilökohtaiseen apuun.",
+    agentError: "I couldn’t verify an answer. Your draft is here. Try again or open Quick help.|Jag kunde inte bekräfta svaret. Utkastet finns kvar. Försök igen eller öppna Snabbhjälp.|Jeg kunne ikke bekrefte svaret. Utkastet er her. Prøv igjen eller åpne Hurtighjelp.|Jeg kunne ikke bekræfte svaret. Din kladde er her. Prøv igen, eller åbn Hurtig hjælp.|En voinut vahvistaa vastausta. Luonnos on tallessa. Yritä uudelleen tai avaa pikaohjeet.",
     welcome: "How can I help?|Hur kan jag hjälpa dig?|Hva kan jeg hjelpe deg med?|Hvad kan jeg hjælpe med?|Miten voin auttaa?",
     choose: "Choose a question to edit, or write your own.|Välj en fråga att redigera eller skriv en egen.|Velg et spørsmål du kan endre, eller skriv ditt eget.|Vælg et spørgsmål, du kan rette, eller skriv dit eget.|Valitse kysymys ja muokkaa sitä tai kirjoita oma.",
     bags: "What baggage can I bring?|Hur mycket bagage får jag ta med?|Hvor mye bagasje kan jeg ta med?|Hvor meget bagage må jeg tage med?|Paljonko matkatavaroita voin ottaa mukaan?",
@@ -283,6 +291,7 @@
     } else $("input").blur();
   }
   function disconnect() {
+    resetAgent();
     roomEpoch++;
     const previous = room;
     room = null;
@@ -314,7 +323,9 @@
     mode = value;
     const human = value !== "ALEXANDRA";
     $("agentName").textContent = human ? "SKANDI " + tr("team") : "Alexandra";
-    $("agentRole").textContent = tr(human ? "agent" : "role");
+    $("agentRole").textContent = tr(human ? "agent" : agentActive ? "ai" : "role");
+    host.querySelector('.composer [data-ac="privacy"]').textContent =
+      (agentActive && !human ? "OpenAI · " : "") + tr("privacy");
     $("avatarFallback").textContent = human ? "S" : "A";
     updatePortrait();
     updateUnread();
@@ -331,10 +342,11 @@
     welcome();
     if (follow) requestAnimationFrame(latest);
     else $("alexJump").hidden = false;
+    return element;
   }
   function system(text) { if (text) render("system", text); }
   function renderMessage(item) {
-    render(item.role === "user" ? "mine" : "remote", item.content, { user: tr("you"), assistant: "Alexandra", agent: "SKANDI " + tr("team") }[item.role]);
+    return render(item.role === "user" ? "mine" : "remote", item.content, { user: tr("you"), assistant: "Alexandra", agent: "SKANDI " + tr("team") }[item.role]);
   }
   function message(role, content) {
     const text = clean(content);
@@ -343,8 +355,9 @@
     if (role !== "user" && (!open || sheet)) { unread++; updateUnread(); }
     transcript.push(item);
     if (transcript.length > 60) transcript.shift();
-    renderMessage(item);
+    const element = renderMessage(item);
     snapshot();
+    return element;
   }
 
   function applyBoot(payload) {
@@ -540,7 +553,7 @@
     connectionRequested = true;
     presence("busy");
     commandState();
-    post("SUPPORT_CHAT_START_ALEXANDRA", { reconnect: Boolean(roomSession) });
+    post("SUPPORT_CHAT_START_ALEXANDRA", { reconnect: Boolean(roomSession) || agentActive });
   }
   function startHuman(details = {}) {
     if (humanPending || mode !== "ALEXANDRA") return;
@@ -573,6 +586,60 @@
     system(payload.message || tr(mode === "CLOSED" ? "ended" : "queued"));
   }
 
+  function resetAgent() {
+    clearTimeout(agentTimer);
+    agentRequest = agentDraft = "";
+    agentActive = false;
+  }
+  function agentError(id, reconnect) {
+    if (!agentRequest || id !== agentRequest) return;
+    clearTimeout(agentTimer);
+    agentRequest = agentDraft = "";
+    sending = false;
+    if (reconnect) {
+      agentActive = false;
+      setMode("ALEXANDRA");
+      unavailable("endedSession");
+    } else {
+      presence("ready");
+      system(tr("agentError"));
+      commandState();
+    }
+  }
+  function agentReply(payload, id) {
+    if (!agentActive || !agentRequest || id !== agentRequest || mode !== "ALEXANDRA") return;
+    const notice = ["private","noMatch","lookupUnavailable"].includes(payload.notice) ? payload.notice : "";
+    const reply = notice ? tr(notice) : clean(payload.reply,1700);
+    if (!reply) return agentError(id,false);
+    clearTimeout(agentTimer);
+    const draft = agentDraft;
+    agentRequest = agentDraft = "";
+    sending = false;
+    presence("ready");
+    commandState();
+    if (clean($("input").value) === draft) { $("input").value = ""; $("input").style.height = "42px"; }
+    if (notice !== "private") message("user", draft);
+    const bubble = message("assistant",reply);
+    const sources = Array.isArray(payload.sources) ? payload.sources.slice(0,5) : [];
+    for (const source of sources) {
+      if (!["travelInfo","destinations","flightStatus"].includes(source?.page)) continue;
+      const caption = document.createElement("small");
+      const checked = Date.parse(source.checkedAt);
+      caption.textContent = [tr(source.page),clean(source.title,180),
+        Number.isFinite(checked) ? new Date(checked).toISOString().slice(0,16).replace("T"," ")+" UTC" : ""].filter(Boolean).join(" · ");
+      bubble.append(caption);
+    }
+    // A reply may suggest a named action. Only a traveler click can open a form or navigate.
+    const key = payload.nextStep;
+    if (key === "supportForm") bubble.append(button(tr("request"), () => openForm()));
+    else if (["myTrips","destinations","travelInfo","flightStatus"].includes(key) && area !== "checkout" && shortcuts.includes(key)) {
+      bubble.append(button(tr(key), () => {
+        if (area === "checkout" || !shortcuts.includes(key)) return;
+        $("closeBtn").click();
+        post("SUPPORT_CHAT_NAVIGATE", {shortcut:key});
+      }));
+    }
+  }
   async function send() {
     const input = $("input"), text = clean(input.value);
     if (!active || !text || sending || humanPending || mode === "QUEUED" || mode === "CLOSED") return;
@@ -584,6 +651,16 @@
       return;
     }
     if (mode !== "ALEXANDRA") return;
+    if (agentActive) {
+      sending = true;
+      agentDraft = text;
+      presence("thinking");
+      commandState();
+      agentRequest = post("SUPPORT_CHAT_AGENT_MESSAGE",{ content:text });
+      const pending = agentRequest;
+      agentTimer = setTimeout(() => agentError(pending,true), 18500);
+      return;
+    }
     if (room?.state !== "connected") {
       snapshot();
       requestConnection();
@@ -747,7 +824,7 @@
     if (!active) return;
     setPanel(true, true);
     post("SUPPORT_CHAT_PANEL_OPEN");
-    if ((mode === "ALEXANDRA" || mode === "HUMAN") && (!room || room.state === "disconnected")) requestConnection();
+    if (!agentActive && (mode === "ALEXANDRA" || mode === "HUMAN") && (!room || room.state === "disconnected")) requestConnection();
   }
   $("launcher").onclick = openChat;
   $("greetingOpen").onclick = openChat;
@@ -789,7 +866,7 @@
     formTimer = setTimeout(formFailure, 45000);
   };
 
-  const ready = () => post("SUPPORT_CHAT_READY", { integrated: true, greetingSupported: true });
+  const ready = () => post("SUPPORT_CHAT_READY", { integrated: true, greetingSupported: true, agentText: true });
   window.addEventListener("message", event => {
     const msg = event.data || {}, payload = msg.payload || {};
     if (event.source !== window.parent || msg.source !== PARENT || (payload.instance && payload.instance !== instance)) return;
@@ -809,9 +886,17 @@
         if (!active) return;
         if (payload.open !== false) setPanel(true);
         if (payload.mode === "FORM") openForm(payload.formPrefill);
+        else if (payload.mode === "ALEXANDRA_AGENT") {
+          if (!agentActive) disconnect();
+          agentActive = true;
+          connectionRequested = false;
+          setMode("ALEXANDRA");
+          presence(agentRequest ? "thinking" : "ready");
+        }
         else if (payload.mode === "HANDOFF_PENDING") { humanPending = true; setMode("HANDOFF_PENDING"); }
         else if (payload.alexandraSession) void connectRoom(payload.alexandraSession, "ALEXANDRA");
         break;
+      case "SUPPORT_CHAT_AGENT_REPLY": if (active) agentReply(payload,requestId); break;
       case "SUPPORT_CHAT_HUMAN_HANDOFF": if (active) void applyHandoff(payload); break;
       case "SUPPORT_CHAT_HUMAN_MESSAGE_SAVED": if (active) void humanMessageSaved(payload, requestId); break;
       case "SUPPORT_CHAT_CASE_CREATED":
@@ -819,6 +904,7 @@
         break;
       case "SUPPORT_CHAT_ERROR":
         if (!active) return;
+        if (payload.action === "SUPPORT_CHAT_AGENT_MESSAGE") return agentError(requestId,payload.reconnect);
         if (payload.action === "SUPPORT_CHAT_SUBMIT_FORM" || (requestId && requestId === formRequest)) {
           if (formRequest && requestId === formRequest) formFailure();
           return;
