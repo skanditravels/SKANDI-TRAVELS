@@ -35,6 +35,7 @@ Route authority: `src/public/siteMap.js`. This file is generated evidence, not r
 | cookiePreferences | /about/legal/cookie-preferences | skandi-embeds/cookie-preferences/skandi-cookie-preferences.{html,css,js} | public / public | src/pages/masterPage.js | BUILT |
 | riaintra | /riaintra | riaintra-embeds/riaintra/riaintra.{html,css,js} | riaintra / none | src/pages/RIAINTRA.rc14z.js | BUILT |
 | staffLogin | /riaintra | Alias of riaintra | riaintra / none | src/pages/RIAINTRA.rc14z.js | ALIAS |
+| staffStart | /riaintra/start | riaintra-embeds/staff-start/skandi-staff-start.{html,css,js} | riaintra / none | src/pages/masterPage.js | BUILT |
 | staffHome | /riaintra/home | riaintra-embeds/staff-home/skandi-staff-home.{html,css,js} | riaintra / none | src/pages/masterPage.js | BUILT |
 | successFactors | /riaintra/home/success-factors | riaintra-embeds/success-factors/success-factors.{html,css,js} | riaintra / riaintra | src/pages/Success Factors.sh6tw.js | BUILT |
 | legalInternal | /riaintra/home/legal-internal | riaintra-embeds/legal-internal/skandi-legal-internal.{html,css,js} | riaintra / riaintra | src/pages/RIAINTRA Legal.xvi17.js | BUILT |

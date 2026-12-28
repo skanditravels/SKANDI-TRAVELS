@@ -962,6 +962,11 @@ function renderNav(){
   home.prepend(icon("home"));
   home.setAttribute("aria-current","page");
   const nav=[home];
+  if(config.routes?.staffStart){
+    const desktop=button("Start",()=>post("STAFF_HOME_NAVIGATE",{path:config.routes.staffStart}));
+    desktop.prepend(icon("apps"));
+    nav.push(desktop);
+  }
   for(const group of new Set(apps.map(a=>a.group||"Applications"))){
     nav.push(el("h2",group));
     for(const a of apps.filter(a=>(a.group||"Applications")===group)){

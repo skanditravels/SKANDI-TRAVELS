@@ -1,0 +1,1574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#022e64">
+<title>RIAINTRA START | SKANDI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<style data-skandi-part="staff-start">#skandi-app-root .sd {
+  --ink: #142744;
+  --blue: #116dd6;
+  --muted: #5c6b80;
+  --line: #1a497020;
+  --pad: clamp(18px, 3.1vw, 60px);
+  --tile: clamp(49px, 4.55vw, 66px);
+  --bar: calc(44px + env(safe-area-inset-top, 0px));
+  --foot: calc(var(--tile) + 75px + env(safe-area-inset-bottom, 0px));
+  height: 100vh;
+  height: 100dvh;
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(165deg, #081d4a, #0971a5 65%, #062352);
+  color: white;
+  font: 500 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+#skandi-app-root .sd [hidden] { display: none !important; }
+#skandi-app-root .sd button, #skandi-app-root .sd input { font: inherit; color: inherit; border: 0; background: none; border-radius: 7px; }
+#skandi-app-root .sd button { cursor: pointer; touch-action: manipulation; padding: 0; }
+#skandi-app-root .sd button:disabled { cursor: default; opacity: .4; }
+#skandi-app-root .sd :focus-visible { outline: 3px solid #70caff; outline-offset: 2px; }
+#skandi-app-root .sd svg { width: 20px; height: 20px; display: block; flex: none; }
+#skandi-app-root .sd .artboard { position: absolute; width: 0; height: 0; }
+#skandi-app-root #session, #skandi-app-root #wallpaper, #skandi-app-root #landscape, #skandi-app-root .gate { position: absolute; inset: 0; width: 100%; height: 100%; }
+#skandi-app-root #landscape, #skandi-app-root #wallpaper { object-fit: cover; object-position: 56% center; pointer-events: none; }
+#skandi-app-root #session { background: linear-gradient(90deg, #06103722, transparent 55%, transparent 78%, #06103738); }
+#skandi-app-root #wallpaper:not([hidden]) ~ #session { background: linear-gradient(180deg, #05143366, #0000 65%, #071a4155),linear-gradient(90deg, #0212355c, transparent 54%, #08112752); }
+#skandi-app-root .gate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 15px; background: #05183480; text-align: center; padding: 20px; }
+#skandi-app-root .gate strong { font-size: 21px; letter-spacing: .15em; }
+#skandi-app-root .gate button, #skandi-app-root .sd #more, #skandi-app-root .sd .primary { display: inline-block; text-decoration: none; padding: 9px 17px; border-radius: 9px; color: white; background: #086dda; }
+#skandi-app-root .topbar, #skandi-app-root #dock, #skandi-app-root #notice { background: #1329435c; backdrop-filter: blur(28px) saturate(155%); -webkit-backdrop-filter: blur(28px) saturate(155%); }
+#skandi-app-root .topbar {
+  position: relative;
+  height: var(--bar);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: env(safe-area-inset-top, 0px) max(20px,env(safe-area-inset-right)) 0 max(20px,env(safe-area-inset-left));
+  border-bottom: 1px solid #ffffff26;
+  background: #0d1f466b;
+}
+#skandi-app-root .topbar button, #skandi-app-root #today { padding: 7px 10px; font-size: 14px; font-weight: 550; }
+#skandi-app-root .topbar button:hover { background: #ffffff26; }
+#skandi-app-root .wordmark { margin-right: 15px; font-size: 16px; letter-spacing: .08em; }
+#skandi-app-root #mark { width: 106px; height: 19px; object-fit: contain; }
+#skandi-app-root .spacer { flex: 1; }
+#skandi-app-root .topbar #profile { border-radius: 50%; width: 30px; height: 30px; background: #dfeaff; color: #143568; padding: 0; font-weight: 700; font-size: 13px; }
+#skandi-app-root #account {
+  position: absolute;
+  right: 14px;
+  top: calc(var(--bar) + 5px);
+  z-index: 8;
+  width: min(254px, 90%);
+  display: grid;
+  gap: 2px;
+  background: #f6fafff5;
+  box-shadow: 0 9px 36px #03142f42;
+  border-radius: 14px;
+  color: var(--ink);
+  padding: 7px;
+}
+#skandi-app-root #account strong { padding: 10px; overflow-wrap: anywhere; border-bottom: 1px solid var(--line); }
+#skandi-app-root #account button { padding: 9px; text-align: left; }
+#skandi-app-root #account button:hover, #skandi-app-root #sidebar button:hover { background: #2177d017; }
+#skandi-app-root #signOut { color: #b12829; }
+#skandi-app-root .clock {
+  position: absolute;
+  top: max(calc(var(--bar) + 15px), 15%);
+  left: clamp(34px, 6.4vw, 136px);
+  display: grid;
+  gap: .45rem;
+  text-shadow: 0 2px 16px #0817324a;
+  pointer-events: none;
+}
+#skandi-app-root #time { font-size: max(13px, min(10vw, 15vh, 156px)); line-height: 1; letter-spacing: -.065em; font-variant-numeric: tabular-nums; font-weight: 300; margin: 0 0 .02em -.055em; }
+#skandi-app-root #greeting { font-weight: 520; font-size: max(13px, clamp(20px, 1.9vw, 32px)); letter-spacing: -.035em; max-width: 68vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#skandi-app-root #date { font-size: max(13px, clamp(16px, 1.33vw, 24px)); font-weight: 450; }
+#skandi-app-root #folders {
+  position: absolute;
+  top: calc(var(--bar) + clamp(14px, 4vh, 54px));
+  right: var(--pad);
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(4, auto);
+  gap: clamp(12px, 2.7vh, 38px) 12px;
+  direction: rtl;
+}
+#skandi-app-root .folder, #skandi-app-root .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; }
+#skandi-app-root .sd .folder { direction: ltr; width: 105px; padding: 4px; font-weight: 600; text-shadow: 0 1px 3px #042448, 0 2px 12px #01122bdd; }
+#skandi-app-root .sd .folder:hover, #skandi-app-root .sd .folder:focus-visible { background: #fff2; }
+#skandi-app-root .folder-art { position: relative; display: grid; place-items: center; width: clamp(62px, 5.5vw, 87px); aspect-ratio: 88 / 72; flex: none; filter: drop-shadow(0 3px 4px #06244f38); }
+#skandi-app-root .folder-art svg { width: 100%; height: 100%; }
+#skandi-app-root .folder-art .stamp { position: absolute; width: 34%; height: 38%; top: 42%; color: #1264a0; opacity: .72; filter: drop-shadow(0 1px 0 #fff8); }
+#skandi-app-root #dock {
+  z-index: 4;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  align-items: center;
+  gap: clamp(2px, .6vw, 12px);
+  padding: 11px 13px 8px;
+  background: linear-gradient(125deg,#ffffff38,#f1fbff21);
+  border: 1px solid #ffffff5e;
+  border-radius: 26px;
+  box-shadow: 0 14px 40px #0014354a, inset 0 1px #ffffff47, inset 0 -1px #ffffff1f;
+}
+#skandi-app-root #dock .tile { min-width: 0; width: calc(var(--tile) + 20px); flex-shrink: 1; position: relative; font-weight: 550; font-size: 13px; text-shadow: 0 1px 4px #03102cd6; gap: 6px; }
+#skandi-app-root #dock .tile.restore::after { content: ""; position: absolute; bottom: -6px; width: 5px; height: 5px; background: white; border-radius: 50%; }
+#skandi-app-root #dock .divider { height: var(--tile); border-left: 1px solid #ffffff57; margin: 0 2px 20px; }
+#skandi-app-root .icon {
+  --surface: linear-gradient(160deg,#568bca,#152e6f);
+  width: var(--tile);
+  height: var(--tile);
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 24%;
+  box-shadow: inset 0 1.5px 1px #ffffff8c, inset 0 -1.5px 2px #10275429, 0 3px 6px #0719343d;
+  background: var(--surface);
+  color: white;
+  text-shadow: none;
+  font-size: 21px;
+  letter-spacing: -.04em;
+  font-weight: 650;
+  overflow: hidden;
+  transition: transform .19s ease;
+}
+#skandi-app-root .icon svg, #skandi-app-root .icon img { width: 100%; height: 100%; object-fit: contain; }
+#skandi-app-root .icon.apps { --surface: linear-gradient(145deg,#fff,#dbe2ef); }
+#skandi-app-root .icon.intranet { --surface: linear-gradient(165deg,#5fcafc,#255ddd 58%,#272aa2); }
+#skandi-app-root .icon.grouptalk { --surface: linear-gradient(#52efbb,#04bc8a 55%,#009471); }
+#skandi-app-root .icon.mail { --surface: linear-gradient(#1474f9,#46c4ff); }
+#skandi-app-root .icon.docunet-viewer { --surface: linear-gradient(155deg,#ffb561,#fd6347 70%,#e24650); }
+#skandi-app-root .icon.altea { --surface: linear-gradient(145deg,#8048ef,#4f35c8 80%); }
+#skandi-app-root .icon.hr { --surface: linear-gradient(155deg,#eb83ba,#be377b); }
+#skandi-app-root .icon.myroster { --surface: linear-gradient(#fff,#eff5fa); color: #153049; display: flex; flex-direction: column; justify-content: center; line-height: 1.05; font-size: max(13px, calc(var(--tile) * .53)); font-weight: 450; }
+#skandi-app-root .myroster small { color: #db3543; font-size: max(13px, max(13px, calc(var(--tile) * .23))); text-transform: uppercase; font-weight: 680; }
+#skandi-app-root .icon.files { background: none; overflow: visible; box-shadow: none; }
+#skandi-app-root .icon.files .folder-art { width: 106%; }
+@media (hover: hover) {
+  #skandi-app-root #dock .tile:hover .icon, #skandi-app-root #dock .tile:focus-visible .icon { transform: translateY(-7px) scale(1.15); }
+}
+#skandi-app-root #finder {
+  --rail: 180px;
+  z-index: 3;
+  position: absolute;
+  width: min(960px, 92vw);
+  height: min(650px, calc(100% - var(--bar) - var(--foot) - 32px));
+  left: 50%;
+  top: calc((100% + var(--bar) - var(--foot)) / 2);
+  transform: translate(-50%, -50%);
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0,1fr);
+  background: #f4f8ffed;
+  color: var(--ink);
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid #fff9;
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: 0 28px 85px #00173365, 0 0 0 1px #15203929;
+}
+#skandi-app-root #finder.max { width: 100%; height: calc(100% - var(--bar)); inset: var(--bar) 0 0; transform: none; z-index: 6; border-radius: 0; }
+#skandi-app-root .titlebar { grid-column: 1/-1; display: flex; align-items: center; gap: 16px; padding: 13px 18px; border-bottom: 1px solid var(--line); touch-action: none; cursor: grab; }
+#skandi-app-root .lights { display: flex; align-items: center; gap: 8px; }
+#skandi-app-root .lights button { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 1px #0005; display: grid; place-items: center; color: #233454; font-weight: bold; line-height: 1; }
+#skandi-app-root .lights span { visibility: hidden; }
+#skandi-app-root .lights:is(:hover,:focus-within) span { visibility: visible; }
+#skandi-app-root #closeWindow { background: #ff625b; }
+#skandi-app-root #minimize { background: #ffbd44; }
+#skandi-app-root #zoom { background: #37cb54; }
+#skandi-app-root #windowTitle { font-weight: 650; font-size: 16px; }
+#skandi-app-root .searchbox { margin-left: auto; width: min(46%, 270px); border: 1px solid #183d5b2e; padding: 6px 10px; display: flex; align-items: center; gap: 7px; border-radius: 9px; color: var(--muted); background: #fff9; }
+#skandi-app-root .searchbox:focus-within { box-shadow: 0 0 0 2px #2380fa66; border-color: #006afb; }
+#skandi-app-root .searchbox svg { width: 17px; height: 17px; }
+#skandi-app-root .sd #query { width: 100%; font-size: 16px; line-height: 1.25; min-width: 0; padding: 0; outline: none; color: var(--ink); }
+#skandi-app-root #sidebar, #skandi-app-root #scrollArea, #skandi-app-root #crumbs { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#skandi-app-root #sidebar { padding: 13px 10px; border-right: 1px solid var(--line); }
+#skandi-app-root #sidebar button { width: 100%; padding: 9px 11px; text-align: left; display: flex; align-items: center; gap: 10px; }
+#skandi-app-root #sidebar svg { width: 19px; height: 19px; color: var(--blue); }
+#skandi-app-root #sidebar .manage { color: var(--blue); font-weight: 600; }
+#skandi-app-root #sidebar button[aria-current] { background: #2376ce23; font-weight: 650; }
+#skandi-app-root .pane { background: #fff; display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+#skandi-app-root .toolbar, #skandi-app-root #crumbs, #skandi-app-root .bottomline { display: flex; align-items: center; gap: 6px; }
+#skandi-app-root .toolbar { padding: 7px 12px; border-bottom: 1px solid var(--line); }
+#skandi-app-root .toolbar button { color: var(--muted); flex: none; padding: 5px; }
+#skandi-app-root .toolbar button:hover:enabled { background: #eaf2fb; }
+#skandi-app-root #back, #skandi-app-root #reload { width: 32px; line-height: 1; font-size: 21px; }
+#skandi-app-root #back { font-size: 24px; }
+#skandi-app-root #crumbs { min-width: 0; flex: 1; white-space: nowrap; color: #9ba9ba; }
+#skandi-app-root #crumbs button:last-child { color: var(--ink); font-weight: 650; }
+#skandi-app-root #scrollArea { text-align: center; padding: 12px; }
+#skandi-app-root #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px,1fr)); gap: 8px; }
+#skandi-app-root #results .tile { padding: 12px 6px; gap: 9px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+#skandi-app-root #results .tile:hover, #skandi-app-root #results .tile:focus-visible { background: #edf6ff; }
+#skandi-app-root #results .label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+#skandi-app-root #results .label small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+#skandi-app-root #results .icon { --tile: 54px; }
+#skandi-app-root #results .folder-art { width: 65px; }
+#skandi-app-root #results .thumb { object-fit: contain; max-width: 100%; width: 76px; height: 55px; border-radius: 6px; }
+#skandi-app-root #results .paper { width: 45px; height: 54px; background: linear-gradient(#fff,#e8f0fb); border: 1px solid #b7cbe7; border-radius: 5px; display: grid; place-items: center; flex: none; color: #195899; font-weight: 650; font-size: 13px; }
+#skandi-app-root #results.list { display: flex; flex-direction: column; gap: 0; }
+#skandi-app-root #results.list .tile { flex-direction: row; justify-content: flex-start; text-align: left; gap: 14px; padding: 9px 12px; font-size: 14px; border-bottom: 1px solid #eef2f7; }
+#skandi-app-root #results.list .icon { --tile: 39px; font-size: 16px; }
+#skandi-app-root #results.list .folder-art, #skandi-app-root #results.list .thumb, #skandi-app-root #results.list .paper { width: 42px; height: 36px; }
+#skandi-app-root #results.list small { font-size: 13px; }
+#skandi-app-root .empty, #skandi-app-root .preview { grid-column: 1/-1; padding: 26px 10px; color: var(--muted); }
+#skandi-app-root .preview { display: grid; justify-items: center; gap: 12px; padding: 8px; overflow-wrap: anywhere; }
+#skandi-app-root .preview strong { color: var(--ink); font-size: 17px; }
+#skandi-app-root .preview img,#skandi-app-root .preview video,#skandi-app-root .preview audio { max-width: 100%; max-height: min(34vh, 350px); border-radius: 9px; }
+#skandi-app-root .preview img { object-fit: contain; }
+#skandi-app-root .sd #more { margin: 16px auto; }
+#skandi-app-root .bottomline { justify-content: center; padding: 7px 12px; min-height: 34px; text-align: center; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); }
+#skandi-app-root #resume { color: var(--blue); padding: 2px; font-weight: bold; }
+#skandi-app-root #notice { position: absolute; top: calc(var(--bar) + 10px); left: 50%; transform: translateX(-50%); width: max-content; max-width: 90%; border-radius: 12px; padding: 12px 16px; z-index: 9; background: #122848e8; text-align: center; }
+@media (max-height: 610px) {
+  #skandi-app-root #folders { grid-template-rows: repeat(2,auto); gap: 12px; }
+  #skandi-app-root #time { font-size: max(13px, min(10vw, 14vh)); }
+  #skandi-app-root #finder:not(.max) { height: calc(100% - var(--bar) - 8px); top: calc(50% + var(--bar)/2); z-index: 5; }
+}
+@media (max-width: 760px) {
+  #skandi-app-root .sd { --tile: clamp(40px, 11.8vw, 56px); --foot: calc(var(--tile) + max(14px,env(safe-area-inset-bottom)) + 47px); }
+  #skandi-app-root #appsMenu, #skandi-app-root #filesMenu { display: none; }
+  #skandi-app-root .topbar { gap: 0; padding-inline: 14px; }
+  #skandi-app-root #today { font-size: 13px; }
+  #skandi-app-root .wordmark { margin-right: 0; }
+  #skandi-app-root #mark { width: 98px; }
+  #skandi-app-root .clock { top: 13%; left: 7%; gap: 4px; }
+  #skandi-app-root #time { font-size: max(13px, min(21vw, 13vh)); }
+  #skandi-app-root #greeting { font-size: 20px; max-width: 82vw; }
+  #skandi-app-root #date { font-size: 16px; }
+  #skandi-app-root #folders { grid-template-rows: repeat(2,auto); top: auto; bottom: calc(var(--foot) + 25px); gap: 13px 2px; right: max(10px,env(safe-area-inset-right)); }
+  #skandi-app-root .sd .folder { width: 93px; font-size: 13px; }
+  #skandi-app-root #dock { padding: 9px 7px 7px; gap: 0; border-radius: 22px; bottom: max(10px,env(safe-area-inset-bottom)); }
+  #skandi-app-root #dock .aux, #skandi-app-root #dock .divider { display: none; }
+  #skandi-app-root #dock .tile { width: min(18vw, 75px); }
+  #skandi-app-root #dock .label { font-size: 13px; letter-spacing: -.03em; }
+  #skandi-app-root #finder:not(.max) { height: calc(100% - var(--bar) - var(--foot) - 8px); top: calc((100% + var(--bar) - var(--foot))/2); width: calc(100% - 12px); }
+  #skandi-app-root #finder { display: flex; flex-direction: column; }
+  #skandi-app-root .titlebar { padding: 10px 12px; gap: 9px; cursor: default; }
+  #skandi-app-root #windowTitle { display: none; }
+  #skandi-app-root .lights { gap: 12px; }
+  #skandi-app-root .lights button { width: 23px; height: 23px; }
+  #skandi-app-root .lights span { visibility: visible; }
+  #skandi-app-root .searchbox { width: auto; flex: 1; min-width: 0; }
+  #skandi-app-root #sidebar { display: flex; flex: none; white-space: nowrap; padding: 6px; gap: 2px; border-bottom: 1px solid var(--line); }
+  #skandi-app-root #sidebar button { flex: none; width: auto; gap: 6px; padding: 9px; }
+  #skandi-app-root #sidebar svg { width: 17px; height: 17px; }
+  #skandi-app-root .pane { min-height: 0; flex: 1; }
+  #skandi-app-root #scrollArea { padding: 7px; }
+  #skandi-app-root #results { grid-template-columns: repeat(auto-fill,minmax(99px,1fr)); gap: 4px; }
+  #skandi-app-root #results .tile { font-size: 13px; }
+  #skandi-app-root #results .icon { --tile: 49px; }
+  #skandi-app-root .toolbar { padding: 5px 8px; gap: 3px; }
+}
+@media (max-height: 510px) {
+  #skandi-app-root .sd { --tile: 40px; --foot: 92px; }
+  #skandi-app-root .clock { top: calc(var(--bar) + 19px); gap: 1px; }
+  #skandi-app-root #folders { grid-template-rows: repeat(2,auto); top: calc(var(--bar) + 6px); bottom: auto; gap: 4px; }
+  #skandi-app-root .sd .folder { width: 87px; }
+  #skandi-app-root .folder-art { width: 48px; }
+  #skandi-app-root #finder:not(.max) { top: calc(50% + var(--bar)/2); height: calc(100% - var(--bar)); z-index: 6; width: 100%; }
+  #skandi-app-root #sidebar { padding: 4px; }
+  #skandi-app-root #dock { bottom: 7px; }
+  #skandi-app-root #finder .titlebar { padding: 6px 12px; }
+}
+@media (max-width: 430px) and (max-height: 510px) {
+  #skandi-app-root .clock { display: none; }
+  #skandi-app-root #folders { top: calc(var(--bar) + 10px); right: 50%; transform: translateX(50%); }
+}
+@media (max-width: 370px) {
+  #skandi-app-root #dock .label { display: none; }
+  #skandi-app-root #today { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #skandi-app-root .icon { transition: none; }
+}
+</style>
+<style data-skandi-part="shell">/* Shared compiled shell. Every family uses the same mobile scroll area and tab bar. */
+:root {
+  --sk-shell-navy: #022e64;
+  --sk-shell-nav: 68px;
+  --skandi-css-viewport-height: 100vh;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+@supports (height: 100svh) { :root { --skandi-css-viewport-height: 100svh; } }
+@supports (height: 100dvh) { :root { --skandi-css-viewport-height: 100dvh; } }
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100% !important; margin: 0 !important; max-width: none !important; }
+#skandi-shell-root { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; min-height: 100vh; min-height: 100dvh; }
+#skandi-app-root { grid-row: 2; position: relative; min-width: 0; min-height: 0; touch-action: manipulation; }
+#skandi-mobile-nav-container { display: none; }
+.skandi-back-to-top { display: none; }
+#skandi-global-header-root,
+#riaintra-global-header-root,
+#altea-global-header-root { grid-row: 1; position: relative; min-width: 0; }
+#skandi-global-footer-root,
+#riaintra-global-footer-root,
+#altea-global-footer-root { grid-row: 3; min-width: 0; }
+#skandi-global-header-root { position: sticky; top: 0; height: 88px; z-index: 20; }
+[data-skandi-chrome="public"] #skandi-app-root { height: auto !important; max-height: none !important; overflow: visible; }
+
+[data-skandi-chrome="riaintra"],
+[data-skandi-chrome="altea"] { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+[data-skandi-chrome="riaintra"] #skandi-app-root,
+[data-skandi-chrome="altea"] #skandi-app-root { overflow: auto; }
+#riaintra-global-header-root { height: 52px; z-index: 20; }
+#altea-global-header-root { height: 48px; z-index: 20; }
+#riaintra-global-header-root .shellbar { position: absolute; }
+#altea-global-footer-root .status-bar { position: relative; }
+
+/* Desktop internal chrome follows the document instead of framing a fixed viewport. */
+@media (min-width: 1021px) {
+  [data-skandi-chrome="riaintra"], [data-skandi-chrome="altea"] {
+    height: auto; min-height: 100vh; min-height: 100dvh; overflow: visible;
+  }
+  [data-skandi-chrome="riaintra"] #skandi-app-root,
+  [data-skandi-chrome="altea"] #skandi-app-root { height: auto; overflow: visible; }
+}
+
+
+/* Important declarations in this layer also override important page-specific control styles. */
+@layer skandi-form-size {
+  input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"] {
+    font-size: max(16px, 1em) !important;
+  }
+}
+#skandi-shell-root :is(input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
+  font-size: max(16px, 1em) !important;
+}
+
+@media (max-width: 1020px) and (pointer: coarse) {
+  /* Allow one-finger scrolling while suppressing browser zoom gestures. */
+  #skandi-shell-root[data-skandi-family="public"],
+  #skandi-shell-root[data-skandi-family="public"] :is(#skandi-app-root, .drawer-scroll, .chat-log) {
+    touch-action: pan-x pan-y;
+  }
+}
+
+@media (max-width: 1020px) {
+  html[data-skandi-mobile-navigation], html[data-skandi-mobile-navigation] body {
+    height: 100% !important; min-height: 0 !important; max-height: none !important; overflow: hidden !important;
+  }
+  html[data-skandi-mobile-navigation] #skandi-shell-root {
+    position: fixed !important;
+    inset: var(--skandi-visible-top, 0px) 0 auto;
+    height: var(--skandi-visible-height, var(--skandi-css-viewport-height)) !important;
+    min-height: 0 !important; max-height: none !important; overflow: hidden !important;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #skandi-global-header-root, #skandi-global-footer-root,
+  #riaintra-global-header-root, #riaintra-global-footer-root,
+  #altea-global-header-root, #altea-global-footer-root { display: none !important; }
+  html[data-skandi-mobile-navigation] #skandi-app-root {
+    grid-row: 1; height: 100% !important; min-height: 0 !important;
+    overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior-y: contain;
+  }
+  #skandi-mobile-nav-container {
+    grid-row: 2; display: block; width: 100%; min-height: var(--sk-shell-nav);
+    padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--sk-shell-navy);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    z-index: 2100;
+  }
+  [data-skandi-family="public"] { --sk-shell-nav: 80px; }
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #f8fafc; }
+  [data-skandi-key="home"] #skandi-app-root { background: #f4f7fa; }
+  html[data-skandi-mobile-navigation] [data-skandi-key]:not([data-skandi-key="support"]) #skandi-support-chat-root {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  /* The drawer and backdrop are children of the navigation mount, but are
+     positioned against the measured shell, not the layout viewport. */
+  #skandi-mobile-nav-container > :is(#overlay, #drawer) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    height: 100%;
+    max-height: 100%;
+  }
+  #skandi-mobile-nav-container > #drawer > :is(.drawer-head, .drawer-foot) {
+    flex: 0 0 auto;
+  }
+  #skandi-mobile-nav-container > #drawer :is(.drawer-scroll, .chat-log) {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  html[data-skandi-mobile-navigation] body.skandi-mobile-keyboard #skandi-shell-root {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  body.skandi-mobile-keyboard:not(.drawer-open) #skandi-mobile-nav-container { display: none; }
+  /* A keyboard inside the modal must not hide the modal itself. The absolute
+     drawer stays visible in a zero-height navigation row. */
+  body.skandi-mobile-keyboard.drawer-open #skandi-shell-root {
+    grid-template-rows: minmax(0, 1fr) 0;
+  }
+  body.skandi-mobile-keyboard.drawer-open #skandi-mobile-nav-container {
+    min-height: 0;
+    padding: 0;
+  }
+  body.skandi-mobile-keyboard.drawer-open #skandi-mobile-nav-root { display: none; }
+  html[data-skandi-mobile-navigation] body:not(.drawer-open, .skandi-mobile-keyboard) .skandi-back-to-top:not([hidden]) {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    inset-inline-start: max(16px, env(safe-area-inset-left, 0px));
+    bottom: calc(var(--sk-shell-nav) + env(safe-area-inset-bottom, 0px) + 12px);
+    width: 44px;
+    height: 44px;
+    border: 1px solid #fff;
+    border-radius: 50%;
+    background: var(--sk-shell-navy);
+    color: #fff;
+    font: 700 21px/1 system-ui, sans-serif;
+    cursor: pointer;
+    z-index: 21;
+  }
+  .skandi-back-to-top:focus-visible { outline: 3px solid #5fc7cf; outline-offset: 2px; }
+  [data-skandi-family="riaintra"] { --sk-shell-navy: #173451; }
+  [data-skandi-family="altea"] { --sk-shell-navy: #142640; }
+}
+@media (max-width: 1020px) and (prefers-color-scheme: dark) {
+  [data-skandi-family="public"] #skandi-mobile-nav-container { background: #0b111e; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #skandi-app-root { scroll-behavior: auto !important; }
+}
+
+[data-skandi-family="riaintra"] #skandi-mobile-nav-container { --staff-nav-heading: #244b6d; }
+[data-skandi-family="altea"] #skandi-mobile-nav-container { --staff-nav-heading: #163e72; }
+[data-skandi-family="riaintra"] .skmn { background: #173451; }
+[data-skandi-family="altea"] .skmn { background: #142640; }
+[data-skandi-family="riaintra"] .skmn-btn[aria-current="page"] { color: #add6ff; }
+[data-skandi-family="altea"] .skmn-btn[aria-current="page"] { color: #90c8ff; }
+
+.skandi-app-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #112c48, #224b70);
+  color: #f2f7ff;
+  font-size: 14px;
+  line-height: 1.25;
+}
+.skandi-app-wordmark img {
+  display: block;
+  width: auto;
+  max-width: min(35%, 92px);
+  height: 18px;
+  object-fit: contain;
+}
+.skandi-app-software {
+  min-width: 0;
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid #7692af;
+  overflow-wrap: anywhere;
+}
+.skandi-app-software span { color: #ffb454; }
+
+#skandi-shell-root small { font-size: max(13px, .875em); }
+
+@media (max-width: 1020px) {
+  [data-skandi-family="riaintra"] #skandi-mobile-nav-container { background:#092f51; }
+  [data-skandi-family="riaintra"] .skmn { background:#092f51; border-top:1px solid rgba(255,255,255,.14); }
+  [data-skandi-family="riaintra"] .skmn-btn { min-height:54px; }
+  [data-skandi-family="riaintra"] .skmn-btn[aria-current="page"] { color:#8fe0e4; }
+}
+
+/* A repeated card photo falls back to a neutral surface, not another entity's photo. */
+#skandi-shell-root img.skandi-duplicate-card-image { visibility: hidden !important; }
+#skandi-shell-root :not(img).skandi-duplicate-card-image { background-image: linear-gradient(135deg, #071b44, #315a78) !important; }
+
+/* Flight Status kiosk hides only the generated chrome for this page. */
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-template-rows:minmax(0,1fr)!important; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
+body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
+
+    #skandi-shell-root { height:100vh; height:100dvh; min-height:0; grid-template-rows:auto minmax(0,1fr); overflow:hidden; }
+    #skandi-shell-root #skandi-app-root { overflow:hidden !important; }
+  </style>
+</head>
+<body>
+<div id="skandi-shell-root" data-skandi-page="staff-start" data-skandi-key="staffStart" data-skandi-family="riaintra" data-skandi-chrome="none">
+
+<div id="skandi-app-root"><div class="sd" id="desktop">
+  <canvas id="landscape" width="1800" height="1100" aria-hidden="true"></canvas>
+  <img id="wallpaper" hidden="" alt="" referrerpolicy="no-referrer">
+  <svg width="0" height="0" class="artboard" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="sdBack" x2="0" y2="1">
+        <stop stop-color="#66c6ff"></stop><stop offset=".26" stop-color="#2489e4"></stop><stop offset="1" stop-color="#1270da"></stop>
+      </linearGradient>
+      <linearGradient id="sdFront" x2=".15" y2="1">
+        <stop stop-color="#b2f0ff"></stop><stop offset=".17" stop-color="#86ddff"></stop><stop offset="1" stop-color="#389bfa"></stop>
+      </linearGradient>
+      <symbol id="sdFolder" viewBox="0 0 88 72">
+        <path d="M3 13Q3 6 10 6H30C37 6 37 13 44 13H78Q85 13 85 20V57Q85 65 77 65H11Q3 65 3 57Z" fill="url(#sdBack)" stroke="#9eddff"></path>
+        <rect x="7" y="18" width="74" height="30" rx="4" fill="#d5eeff"></rect>
+        <rect x="3" y="21" width="82" height="45" rx="7" fill="url(#sdFront)" stroke="#b0e7ff" stroke-width=".8"></rect>
+        <path d="M4 26Q5 21 11 21H77Q83 21 84 26" stroke="white" opacity=".6" fill="none"></path>
+      </symbol>
+      <symbol id="sdApps" viewBox="0 0 60 60">
+        <g stroke="#000" stroke-opacity=".06">
+          <rect x="9" y="9" width="12" height="12" rx="3.5" fill="#ff6056"></rect>
+          <rect x="24" y="9" width="12" height="12" rx="3.5" fill="#ffb129"></rect>
+          <rect x="39" y="9" width="12" height="12" rx="3.5" fill="#31c4b4"></rect>
+          <rect x="9" y="24" width="12" height="12" rx="3.5" fill="#25a6fb"></rect>
+          <rect x="24" y="24" width="12" height="12" rx="3.5" fill="#7163ec"></rect>
+          <rect x="39" y="24" width="12" height="12" rx="3.5" fill="#ff7198"></rect>
+          <rect x="9" y="39" width="12" height="12" rx="3.5" fill="#7653d3"></rect>
+          <rect x="24" y="39" width="12" height="12" rx="3.5" fill="#38baf9"></rect>
+          <rect x="39" y="39" width="12" height="12" rx="3.5" fill="#3ece73"></rect>
+        </g>
+      </symbol>
+      <symbol id="sdIntra" viewBox="0 0 60 60">
+        <g fill="none" stroke="currentColor" stroke-width="2.3">
+          <circle cx="30" cy="30" r="20"></circle><ellipse cx="30" cy="30" rx="9" ry="20"></ellipse>
+          <path d="M10 30H50M14 18Q30 26 46 18M14 42Q30 34 46 42"></path>
+        </g>
+      </symbol>
+      <symbol id="sdTalk" viewBox="0 0 60 60">
+        <path fill="#066c62" opacity=".65" d="M52 49 45 46C32 52 19 44 19 33S31 14 42 19Q59 24 50 40Z"></path>
+        <path fill="white" d="M10 48 13 39C2 26 12 10 30 10C42 10 51 18 51 28S41 46 30 46Q24 46 20 44Z"></path>
+        <path d="M18 26v4m6-9v14m6-18v22m6-17v12m6-8v4" stroke="#0aaf86" stroke-width="3" stroke-linecap="round"></path>
+      </symbol>
+      <symbol id="sdMail" viewBox="0 0 60 60">
+        <rect x="7" y="14" width="46" height="33" rx="5" fill="white"></rect>
+        <path d="M8 45 25 30M52 45 35 30" stroke="#8dcbff" stroke-width="2.4"></path>
+        <path d="M8 16 27 32Q30 35 33 32L52 16" fill="white" stroke="#2894ff" stroke-width="2.4"></path>
+      </symbol>
+      <symbol id="sdDocs" viewBox="0 0 60 60">
+        <rect x="13" y="8" width="34" height="44" rx="4" fill="#fff"></rect>
+        <path d="M34 8v15l4-3 4 3V8" fill="#ff955c"></path>
+        <path d="M20 23h7m-7 7h20m-20 7h20m-20 7h13" fill="none" stroke="#e47155" stroke-width="2.6" stroke-linecap="round"></path>
+      </symbol>
+      <symbol id="sdPlane" viewBox="0 0 60 60">
+        <path transform="rotate(42 30 30)" d="M27 11q3-11 6 0l1 11 17 11v4l-17-5-1 12 6 5v3l-9-2-9 2v-3l6-5-1-12-17 5v-4l17-11Z" fill="white"></path>
+      </symbol>
+      <symbol id="sdSearch" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.3" cy="10.3" r="7"></circle><path d="M16 16 21 21"></path></g>
+      </symbol>
+      <symbol id="sdGrid" viewBox="0 0 24 24">
+        <path d="M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"></path>
+      </symbol>
+      <symbol id="sdList" viewBox="0 0 24 24">
+        <path d="M3 5h2m4 0h12M3 12h2m4 0h12M3 19h2m4 0h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="gate" class="gate" role="status">
+    <strong>RIAINTRA</strong>
+    <span id="status">Opening your desktop…</span>
+    <button id="retry" hidden="">Try again</button>
+  </div>
+  <div id="session" hidden="">
+    <header class="topbar">
+      <div class="wordmark">
+        <img id="mark" alt="RIAINTRA" hidden=""><strong id="brandText">RIAINTRA</strong>
+      </div>
+      <button id="appsMenu">Applications</button>
+      <button id="filesMenu">Assets</button>
+      <span class="spacer"></span>
+      <button id="searchMenu" title="Search apps and assets (⌘ K or Ctrl K)" aria-label="Search apps and assets">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#sdSearch"></use></svg>
+      </button>
+      <span id="today"></span>
+      <button id="profile" aria-label="Account" aria-expanded="false" aria-controls="account"></button>
+    </header>
+    <section id="account" hidden="" aria-label="Staff account">
+      <strong id="staffName"></strong>
+      <button id="refresh">Refresh desktop</button>
+      <button id="signOut">Sign out</button>
+    </section>
+    <div class="clock">
+      <span id="greeting"></span>
+      <time id="time"></time>
+      <span id="date"></span>
+    </div>
+    <nav id="folders" aria-label="Asset folders"></nav>
+    <section id="finder" hidden="" role="dialog" aria-labelledby="windowTitle">
+      <header class="titlebar" id="handle">
+        <div class="lights">
+          <button id="closeWindow" aria-label="Close" title="Close"><span>×</span></button>
+          <button id="minimize" aria-label="Minimize" title="Minimize"><span>−</span></button>
+          <button id="zoom" aria-label="Maximize" title="Maximize"><span>+</span></button>
+        </div>
+        <strong id="windowTitle"></strong>
+        <label class="searchbox">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sdSearch"></use></svg>
+          <input type="search" id="query" autocomplete="off" maxlength="150" placeholder="Search" aria-label="Search">
+        </label>
+      </header>
+      <nav id="sidebar" aria-label="Browse"></nav>
+      <div class="pane">
+        <div class="toolbar">
+          <button id="back" title="Back" aria-label="Back">‹</button>
+          <nav id="crumbs" aria-label="Current folder"></nav>
+          <button id="viewMode" aria-label="List view" title="List view"></button>
+          <button id="reload" aria-label="Reload assets" title="Reload assets">↻</button>
+        </div>
+        <div id="scrollArea">
+          <div id="results"></div>
+          <button id="more" hidden="">Show more</button>
+        </div>
+        <div class="bottomline" role="status"><span id="summary"></span><button hidden="" id="resume">Retry</button></div>
+      </div>
+    </section>
+    <div id="notice" role="status" hidden=""></div>
+    <nav id="dock" aria-label="Dock"></nav>
+  </div>
+</div>
+</div>
+
+
+
+</div>
+<script data-skandi-part="skandi-shell-runtime">/** SKANDI compiled public-shell runtime — no alternate backend, no local cart. */
+const SKANDI_SHELL_SOURCE = 'SKANDI_SHELL';
+const SKANDI_SHELL_PARENT = 'SKANDI_WIX_PARENT';
+const shellRoot = document.getElementById('skandi-shell-root');
+if (!shellRoot) throw new Error('SKANDI shell mount missing');
+const appRoot = document.getElementById('skandi-app-root');
+function scrollContainer() {
+  return appRoot && /^(auto|scroll)$/.test(getComputedStyle(appRoot).overflowY)
+    ? appRoot : document.scrollingElement || document.documentElement;
+}
+function setScrollPosition(top, container = scrollContainer()) {
+  if (container.scrollTo) container.scrollTo({top,behavior:'instant'});
+  else container.scrollTop = top;
+}
+let toolWordmarks = {};
+function appWordmark(system, label) {
+  const logo = Object.hasOwn(toolWordmarks, system) ? toolWordmarks[system] : '';
+  if (!/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(logo || '')) return '';
+  const mark = document.createElement('span');
+  mark.className = 'skandi-app-wordmark';
+  mark.setAttribute('aria-hidden','true');
+  const systemLogo = document.createElement('img');
+  systemLogo.src = logo;
+  systemLogo.alt = '';
+  const software = document.createElement('strong');
+  software.className = 'skandi-app-software';
+  if (label === 'GroupTalk') {
+    const accent = document.createElement('span');
+    accent.textContent = 'talk';
+    software.append('group', accent);
+  } else {
+    software.textContent = label;
+  }
+  mark.append(systemLogo,software);
+  return mark.outerHTML;
+}
+window.__SKANDI_SHELL__ = Object.freeze({
+  mode:'compiled-single-embed',
+  page:shellRoot.dataset.skandiPage || '',
+  root:shellRoot,
+  scrollContainer,
+  setScrollPosition,
+  appWordmark
+});
+// A single iframe passes Home, Header, Footer and Mobile messages to the
+// same Wix Velo HtmlComponent. Existing message source/type values remain.
+// The Wix master controller supplies canonical route and session data.
+window.addEventListener('message', event => {
+  if (event.source !== window.parent) return;
+  let message = event.data;
+  if (typeof message === 'string') {
+    try { message = JSON.parse(message); } catch (_) { return; }
+  }
+  if (!message || message.source !== SKANDI_SHELL_PARENT) return;
+  if (message.type === 'SKANDI_MASTER_CONFIG') {
+    shellRoot.dataset.skandiPath = String(message.payload?.currentPath || '/');
+    const marks = message.payload?.brand?.assets?.toolWordmarks;
+    if (marks && typeof marks === 'object') toolWordmarks = marks;
+  }
+  if (message.type === 'SKANDI_SCROLL_TOP' || message.type === 'MASTER_SCROLL_TOP') {
+    setScrollPosition(0);
+  }
+});
+window.parent?.postMessage({
+  source:SKANDI_SHELL_SOURCE,
+  type:'SKANDI_SHELL_READY',
+  payload:{page:shellRoot.dataset.skandiPage || ''},
+  timestamp:new Date().toISOString()
+}, '*');
+
+if (appRoot && document.documentElement.hasAttribute('data-skandi-mobile-navigation') && window.matchMedia) {
+  const mobile = window.matchMedia('(max-width: 1020px)');
+  const backToTop = document.createElement('button');
+  backToTop.type = 'button';
+  backToTop.className = 'skandi-back-to-top';
+  backToTop.hidden = true;
+  backToTop.textContent = '↑';
+  const labels = {EN:'Back to top',SV:'Till toppen',NO:'Til toppen',DA:'Til toppen',FI:'Takaisin ylös'};
+  const setLabel = language => {
+    const label = labels[String(language || '').toUpperCase()] || labels.EN;
+    backToTop.setAttribute('aria-label', label);
+    backToTop.title = label;
+  };
+  setLabel('EN');
+  const nav = document.getElementById('skandi-mobile-nav-container');
+  shellRoot.insertBefore(backToTop, nav);
+  backToTop.addEventListener('click', () => {
+    if (!appRoot.hasAttribute('tabindex')) appRoot.tabIndex = -1;
+    appRoot.focus({preventScroll:true});
+    setScrollPosition(0, appRoot);
+  });
+  const updateBackToTop = () => { backToTop.hidden = !mobile.matches || appRoot.scrollTop < 500; };
+  appRoot.addEventListener('scroll', updateBackToTop, {passive:true});
+  mobile.addEventListener?.('change', updateBackToTop);
+
+  // A standalone top document can measure browser chrome and keyboard through
+  // VisualViewport. In Wix, the outer HtmlComponent owns the browser viewport:
+  // use its actual frame size, never try to read a cross-origin parent document.
+  const viewport = window.top === window ? window.visualViewport : null;
+  const embedded = window.top !== window;
+  const textEntry = 'input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="tel"],input[type="url"],input[type="password"],input[type="number"],textarea,[contenteditable="true"],[contenteditable="plaintext-only"]';
+  let frameWidth = window.innerWidth;
+  let frameHeight = Number(viewport?.height) || window.innerHeight;
+  let wasEditing = false;
+  let pendingFrame = 0;
+  function updateMobileViewport() {
+    const active = document.activeElement;
+    const editingInApp = appRoot.contains(active);
+    const editingInDrawer = document.body.classList.contains('drawer-open') && Boolean(nav?.contains(active));
+    const editing = (editingInApp || editingInDrawer) && active?.matches(textEntry) && !active.readOnly && active.inputMode !== 'none';
+    const normalScale = !viewport || Math.abs((viewport.scale ?? 1) - 1) < .02;
+    const measuredHeight = Number(viewport?.height ?? window.innerHeight);
+    const heightValid = Number.isFinite(measuredHeight) && measuredHeight > 0;
+    const visibleHeight = heightValid ? measuredHeight : window.innerHeight;
+    const widthChanged = frameWidth !== window.innerWidth;
+    // Reset the baseline on rotation or once editing ends. A toolbar resize
+    // while not editing is geometry only, not a software keyboard.
+    if (normalScale && (widthChanged || !editing || !wasEditing && visibleHeight > frameHeight)) frameHeight = visibleHeight;
+    frameWidth = window.innerWidth;
+    wasEditing = Boolean(editing);
+    const keyboard = mobile.matches && editing && normalScale && frameHeight - visibleHeight > 120;
+    document.body.classList.toggle('skandi-mobile-keyboard', Boolean(keyboard));
+    // Follow address-bar expansion/collapse as well as the keyboard. At a
+    // non-default zoom, leave sizing to CSS rather than snapping the viewport.
+    if (mobile.matches && normalScale && heightValid && (viewport || embedded)) {
+      const measuredTop = Number(viewport?.offsetTop ?? 0);
+      const top = Number.isFinite(measuredTop) ? Math.max(0, Math.round(measuredTop)) : 0;
+      shellRoot.style.setProperty('--skandi-visible-height', `${Math.round(visibleHeight)}px`);
+      shellRoot.style.setProperty('--skandi-visible-top', `${top}px`);
+    } else {
+      shellRoot.style.removeProperty('--skandi-visible-height');
+      shellRoot.style.removeProperty('--skandi-visible-top');
+    }
+    // The drawer has its own flex scroll area. Do not scroll the inert page
+    // underneath it when a drawer input receives focus.
+    if (keyboard && editingInApp) {
+      const field = active.getBoundingClientRect();
+      const bounds = appRoot.getBoundingClientRect();
+      if (field.bottom > bounds.bottom - 12) setScrollPosition(appRoot.scrollTop + field.bottom - bounds.bottom + 12, appRoot);
+      else if (field.top < bounds.top + 12) setScrollPosition(appRoot.scrollTop + field.top - bounds.top - 12, appRoot);
+    }
+    updateBackToTop();
+  }
+  function queueMobileViewportUpdate() {
+    if (pendingFrame) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = 0;
+      updateMobileViewport();
+    });
+  }
+  document.addEventListener('focusin', queueMobileViewportUpdate);
+  document.addEventListener('focusout', queueMobileViewportUpdate);
+  mobile.addEventListener?.('change', queueMobileViewportUpdate);
+  window.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
+  viewport?.addEventListener('resize', queueMobileViewportUpdate, {passive:true});
+  viewport?.addEventListener('scroll', queueMobileViewportUpdate, {passive:true});
+  window.addEventListener('pageshow', queueMobileViewportUpdate);
+  window.addEventListener('message', event => {
+    const message = event.data;
+    if (event.source === window.parent && message?.source === SKANDI_SHELL_PARENT &&
+      ['SKANDI_MASTER_CONFIG','CUSTOMER_SETTINGS_STATE'].includes(message.type)) {
+      setLabel(message.payload?.settings?.language || message.payload?.language);
+    }
+  });
+  updateMobileViewport();
+}
+
+// Renew staff sessions only in response to real interactions, never a timer.
+if (shellRoot.dataset.skandiFamily === 'riaintra' || shellRoot.dataset.skandiFamily === 'altea') {
+  let lastStaffActivity = 0;
+  const reportStaffActivity = event => {
+    if (!event.isTrusted || Date.now() - lastStaffActivity < 5000) return;
+    const context = window.__SKANDI_RECEIVER_CONTEXT__;
+    if (!context?.allowed || context.key !== shellRoot.dataset.skandiKey) return;
+    lastStaffActivity = Date.now();
+    window.parent.postMessage({source:SKANDI_SHELL_SOURCE,type:'SKANDI_STAFF_ACTIVITY',payload:{key:context.key}}, '*');
+  };
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) {
+    window.addEventListener(type, reportStaffActivity, {passive:true});
+  }
+}
+
+// The universal receiver supplies this context only after canonical parent,
+// manifest and digest validation. Legacy Home never opts into this handshake.
+let shellAttempts = 0;
+let shellConfigReceived = false;
+let shellTimer;
+function requestShellConfig() {
+  if (++shellAttempts > 40 || shellConfigReceived) { clearInterval(shellTimer); return; }
+  window.parent.postMessage({source:SKANDI_SHELL_SOURCE,type:'MASTER_CONFIG_REQUEST',payload:{context:'compiled-shell'}},'*');
+}
+window.addEventListener('message', event => {
+  if (event.source !== window.parent) return;
+  let message=event.data;
+  if(typeof message==='string'){try{message=JSON.parse(message);}catch(_){return;}}
+  if(message?.source===SKANDI_SHELL_PARENT && message.type==='SKANDI_MASTER_CONFIG') {
+    shellConfigReceived=true;clearInterval(shellTimer);
+  }
+});
+function startCompiledShell() {
+  const context=window.__SKANDI_RECEIVER_CONTEXT__;
+  if(context?.allowed===true && context.key===shellRoot.dataset.skandiKey) {
+    window.parent.postMessage({source:SKANDI_SHELL_SOURCE,type:'SKANDI_COMPILED_READY',payload:{key:context.key}},'*');
+  }
+  shellTimer=setInterval(requestShellConfig,500);requestShellConfig();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startCompiledShell,{once:true});
+else startCompiledShell();
+
+// Keep automatically populated photo cards distinct on the currently visible
+// public page. Leave the card and its actions intact when no unique image exists.
+if (shellRoot.dataset.skandiFamily === 'public') {
+  (() => {
+    const selectors = [
+      '.mixed-card', '.dest-card .card-img', '.hotel-card .hotel-img',
+      '.offer-card .offer-img', '.inspo-card', '.route-feature',
+      '.route-stack-card', '.recent-card .recent-img', '.season-card',
+      '.flight-card .flight-card-image', '.destination-card .destination-image',
+      '.feature-card .feature-image', '.cruise-card .cruise-media > img',
+      '.ta-dest-card > img', '.ta-exp-card .ta-exp-img > img', '.hs-card > img',
+      '.product-card .product-media > img', '.category-orb-media',
+      '.campaign-card', '.editorial-card', '.spotlight-card .spotlight-image',
+      '.story-card .story-image', '.region-card > img', '.inspire-card > img',
+      '.offer > img', '.collection-card-media > img',
+      '#featuredDestinations .feature-card > img', '.saved-card > img',
+      '.commerce-card .commerce-card-media',
+      '.ti-entity-media:not(.ti-logo-media) > img', '.result-card .result-image'
+    ].join(',');
+    const duplicateClass = 'skandi-duplicate-card-image';
+    const identity = raw => {
+      if (!raw) return '';
+      try {
+        const u = new URL(raw, document.baseURI);
+        if (u.protocol === 'data:') return raw;
+        if (!['http:', 'https:'].includes(u.protocol)) return '';
+        // Wix and Supabase can deliver the same asset at multiple image sizes.
+        if (u.hostname === 'static.wixstatic.com') u.pathname = u.pathname.replace(/(\/media\/[^/]+)\/v1\/.*$/, '$1');
+        const supabaseImage = u.pathname.includes('/storage/v1/render/image/public/') || u.pathname.includes('/storage/v1/object/public/');
+        u.pathname = u.pathname.replace('/storage/v1/render/image/public/', '/storage/v1/object/public/');
+        if (supabaseImage || u.hostname === 'static.wixstatic.com' || u.hostname === 'images.unsplash.com') {
+          for (const key of ['width','height','quality','format','resize','fit','auto','w','h','q']) u.searchParams.delete(key);
+        }
+        u.searchParams.sort();
+        u.hash = '';
+        return u.href;
+      } catch (_) { return ''; }
+    };
+    const visible = el => {
+      for (let node = el; node && node !== shellRoot; node = node.parentElement) {
+        if (node.hidden || getComputedStyle(node).display === 'none' || getComputedStyle(node).visibility === 'hidden' && !node.classList.contains(duplicateClass)) return false;
+      }
+      return true;
+    };
+    const source = el => {
+      if (el.tagName === 'IMG') return el.currentSrc || el.getAttribute('src') || '';
+      const value = el.style.backgroundImage || '';
+      const match = value.match(/url\(\s*["']?([^"')]+)["']?\s*\)/i);
+      return match ? match[1] : '';
+    };
+    let scheduled = false;
+    const observer = new MutationObserver(schedule);
+    function schedule() {
+      if (scheduled) return;
+      scheduled = true;
+      (window.requestAnimationFrame || (callback => window.setTimeout(callback, 0)))(reconcile);
+    }
+    function reconcile() {
+      scheduled = false;
+      observer.disconnect();
+      const used = new Set();
+      shellRoot.querySelectorAll(selectors).forEach(el => {
+        const key = identity(source(el));
+        const show = visible(el);
+        const duplicate = !!key && show && used.has(key);
+        if (key && show && !duplicate) used.add(key);
+        el.classList.toggle(duplicateClass, duplicate);
+      });
+      observer.observe(shellRoot, {subtree:true, childList:true, attributes:true, attributeFilter:['src','srcset','style','class','hidden']});
+    }
+    shellRoot.addEventListener('load', schedule, true);
+    window.addEventListener('resize', schedule, {passive:true});
+    schedule();
+  })();
+}
+</script>
+<script data-skandi-part="staff-start">(function(){
+const __root=window.document.getElementById("skandi-app-root");
+const document=new Proxy(window.document,{get(target,key){if(key==='getElementById')return id=>{const el=target.getElementById(id);return el&&(__root===el||__root.contains(el))?el:null;};if(key==='querySelector'||key==='querySelectorAll')return selector=>{if(/^(?:html|body|head|meta|title|link)(?:[\s.#[:]|$)/i.test(selector)&&!selector.includes(' '))return target[key](selector);return __root[key](selector);};if(key==='getElementsByClassName'||key==='getElementsByTagName')return value=>__root[key](value);const value=Reflect.get(target,key,target);return typeof value==='function'?value.bind(target):value;},set(target,key,value){return Reflect.set(target,key,value,target);}});
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const finder = $("finder"), query = $("query"), results = $("results");
+  const pending = new Map();
+  const files = new Map();
+  const category = {
+    apps:"Applications", files:"All assets", images:"Images", video:"Videos",
+    documents:"Documents", audio:"Audio", other:"Other files", search:"Search"
+  };
+  const stamps = {
+    files:"M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z",
+    images:"M3 4h18v16H3ZM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0 0 .1",
+    video:"M3 5h12v14H3ZM15 10l6-3v10l-6-3",
+    documents:"M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6m-6 5h6",
+    audio:"M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3",
+    other:"M2 5h8l2 2h10v13H2Z"
+  };
+  let staff, appLogos = {}, sequence = 0, clockTimer, noticeTimer, expiryTimer, locale = "en-GB";
+  let mode = "apps", folders = [], listView = false, visible = 80, preview, minimized, trigger;
+  let nextOffset = 0, loadError = "", dragging, busy = false;
+
+  function node(tag, text, cls) {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = text;
+    if (cls) el.className = cls;
+    return el;
+  }
+  function button(title, action, cls) {
+    const el = node("button", title, cls);
+    el.type = "button";
+    el.addEventListener("click", action);
+    return el;
+  }
+  function svg(key) {
+    const ns = "http://www.w3.org/2000/svg";
+    const art = document.createElementNS(ns, "svg");
+    art.setAttribute("aria-hidden", "true");
+    if (stamps[key]) {
+      const path = document.createElementNS(ns, "path");
+      art.setAttribute("viewBox", "0 0 24 24");
+      for (const [k,v] of Object.entries({d:stamps[key], fill:"none", stroke:"currentColor", "stroke-width":1.9, "stroke-linejoin":"round", "stroke-linecap":"round"})) path.setAttribute(k,v);
+      art.append(path);
+    } else {
+      const use = document.createElementNS(ns, "use");
+      use.setAttribute("href", "#sd" + key);
+      art.append(use);
+    }
+    return art;
+  }
+  function folderArt(key) {
+    const art = node("span", null, "folder-art");
+    art.append(svg("Folder"));
+    if (key) {
+      const stamp = svg(key);
+      stamp.classList.add("stamp");
+      art.append(stamp);
+    }
+    return art;
+  }
+  function appIcon(id, title) {
+    const icon = node("span", null, "icon " + id);
+    icon.setAttribute("aria-hidden","true");
+    const icons = {apps:"Apps", intranet:"Intra", grouptalk:"Talk", mail:"Mail", altea:"Plane", "docunet-viewer":"Docs"};
+    if (id === "files") icon.append(folderArt());
+    else if (id === "myroster") {
+      const day = new Date();
+      icon.append(node("small", day.toLocaleDateString(locale,{weekday:"short"})), day.getDate());
+    } else if (icons[id]) icon.append(svg(icons[id]));
+    else icon.textContent = title.split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
+    const logo = secureUrl(appLogos[id === "hr" ? "successFactors" : id]);
+    if (logo) {
+      const art = node("img");
+      art.alt = "";
+      art.referrerPolicy = "no-referrer";
+      art.onload = () => icon.replaceChildren(art);
+      art.src = logo;
+    }
+    return icon;
+  }
+  function tile(title, art, click, detail) {
+    const el = button("", click, "tile");
+    const label = node("span", title, "label");
+    if (detail) label.append(node("small", detail));
+    el.title = title;
+    el.setAttribute("aria-label", title);
+    el.append(art, label);
+    return el;
+  }
+  function notice(text) {
+    clearTimeout(noticeTimer);
+    $("notice").textContent = text;
+    $("notice").hidden = !text;
+    if (text) noticeTimer = setTimeout(() => notice(""), 5500);
+  }
+
+  // One outstanding request per operation. Closing or refreshing invalidates
+  // any pending responses, including delayed private preview links.
+  function cancel(op) {
+    clearTimeout(pending.get(op)?.timer);
+    pending.delete(op);
+  }
+  function request(op, input, done, fail) {
+    cancel(op);
+    const requestId = "desktop-" + (++sequence);
+    const timer = setTimeout(() => {
+      pending.delete(op);
+      fail("The request timed out. Try again.");
+    }, 20000);
+    pending.set(op, {requestId, timer, done, fail});
+    window.parent.postMessage({source:"SKANDI_STAFF_START", type:op, payload:{...input, requestId}}, "*");
+  }
+  function secureUrl(raw) {
+    try {
+      const u = new URL(raw);
+      if (u.protocol === "https:" && !u.username && !u.password) return u.href;
+    } catch (_) {}
+    return "";
+  }
+  window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.data?.source !== "SKANDI_WIX_PARENT") return;
+    const {type, payload:p = {}} = event.data;
+    if (type === "SKANDI_MASTER_CONFIG") {
+      const assets = p.brand?.assets;
+      appLogos = assets?.appLogos || {};
+      const wordmark = assets?.toolWordmarks?.riaintra || assets?.logos?.riaLight;
+      const url = /^data:image\/png;base64,/i.test(wordmark) ? wordmark : secureUrl(wordmark);
+      if (url && $("mark").src !== url) {
+        $("mark").onload = () => { $("brandText").hidden = true; $("mark").hidden = false; };
+        $("mark").src = url;
+      }
+      locale = ({EN:"en-GB", SV:"sv-SE", NO:"nb-NO", DA:"da-DK", FI:"fi-FI"})[p.settings?.language] || "en-GB";
+      if (staff) clock();
+      return;
+    }
+    if (type === "SKANDI_PRESENTATION_DATA" && staff) {
+      const url = secureUrl(p.mediaSlots?.find(s => s.slotId === "riaintra-wallpaper")?.assetUrl);
+      const image = $("wallpaper");
+      image.hidden = true;
+      if (url) {
+        image.onload = () => { if (staff) image.hidden = false; };
+        image.src = url;
+      }
+      return;
+    }
+    const responses = {START_READY:"START_DATA", START_LIST:"START_FILES", START_PREVIEW:"START_FILE", START_OPEN_APP:"START_OPENING"};
+    for (const [op,r] of pending) {
+      if (r.requestId !== p.requestId) continue;
+      if (type === "START_LOCKED") {
+        clearSession("Your staff session could not be verified.");
+        $("retry").textContent = "Sign in to RIAINTRA";
+        $("retry").onclick = () => {
+          $("retry").hidden = true;
+          request("START_SIGN_IN", {}, () => {}, clearSession);
+        };
+        return;
+      }
+      if (type !== "START_ERROR" && responses[op] !== type) return;
+      cancel(op);
+      if (type === "START_ERROR") r.fail(p.message || "The request failed. Try again.");
+      else r.done(p);
+      return;
+    }
+  });
+
+  function clearSession(message) {
+    staff = null;
+    busy = false;
+    clearTimeout(clockTimer);
+    for (const op of pending.keys()) cancel(op);
+    closeWindow();
+    account(false);
+    notice("");
+    for (const id of ["dock","folders","staffName","profile","greeting"]) $(id).replaceChildren();
+    $("wallpaper").hidden = true;
+    $("wallpaper").removeAttribute("src");
+    $("session").hidden = true;
+    $("gate").hidden = false;
+    $("status").textContent = message || "Opening your desktop…";
+    $("retry").textContent = "Try again";
+    $("retry").onclick = boot;
+    $("retry").hidden = !message;
+  }
+  function boot() {
+    clearSession();
+    request("START_READY", {}, data => {
+      if (!Array.isArray(data.apps)) return clearSession("Applications are unavailable.");
+      staff = data;
+      const name = data.displayName?.trim() || "Staff";
+      $("staffName").textContent = name;
+      $("profile").textContent = name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+      $("gate").hidden = true;
+      $("session").hidden = false;
+      clock();
+      shortcuts();
+      if (staff.launchpadUnavailable) notice("Some ALTEA apps could not load. Refresh the desktop to retry.");
+    }, clearSession);
+  }
+  function clock() {
+    clearTimeout(clockTimer);
+    const now = new Date();
+    const hour = now.getHours(), first = staff.displayName?.trim().split(/\s+/)[0];
+    const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    $("greeting").textContent = first ? greeting + ", " + first : greeting;
+    $("time").textContent = now.toLocaleTimeString(locale, {hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+    $("date").textContent = now.toLocaleDateString(locale,{weekday:"long",day:"numeric",month:"long"});
+    $("today").textContent = now.toLocaleDateString(locale,{weekday:"short",day:"numeric",month:"short"}) + "  " + $("time").textContent;
+    if (hour === 0 && now.getMinutes() === 0) shortcuts();
+    clockTimer = setTimeout(clock, 60000 - Date.now() % 60000 + 30);
+  }
+  function account(open) {
+    $("account").hidden = !open;
+    $("profile").setAttribute("aria-expanded", String(open));
+  }
+  function launch(app) {
+    if (!staff || busy) return;
+    busy = true;
+    notice("Opening " + app.title + "…");
+    request("START_OPEN_APP", {appId:app.id}, () => { busy = false; notice(""); },
+      message => { busy = false; notice(message); });
+  }
+  function shortcuts() {
+    const dock = $("dock");
+    dock.replaceChildren();
+    for (const id of ["apps","intranet","grouptalk","mail","myroster","docunet-viewer","altea","files"]) {
+      const app = staff.apps.find(a => a.id === id);
+      if (!app && !category[id]) continue;
+      const title = ({apps:"Apps",altea:"ALTEA",files:"Assets"})[id] || app.title;
+      const el = tile(title, appIcon(id,title), () => app ? launch(app) : openWindow(id, true));
+      el.dataset.app = id;
+      if (["myroster","docunet-viewer","altea"].includes(id)) el.classList.add("aux");
+      if (id === "files" || id === "intranet") dock.append(node("span",null,"divider"));
+      dock.append(el);
+    }
+    $("folders").replaceChildren(...["files","images","video","documents"].map(key => {
+      const el = button("", () => openWindow(key), "folder");
+      el.append(folderArt(key), category[key]);
+      return el;
+    }));
+    $("sidebar").replaceChildren(...Object.keys(category).filter(key => key !== "search").map(key => {
+      const el = button("", () => browse(key));
+      el.dataset.mode = key;
+      el.append(svg(key === "apps" ? "Grid" : key), category[key]);
+      return el;
+    }));
+    const media = staff.apps.find(app => app.id === "media-control");
+    if (media) $("sidebar").append(button(media.title + " ↗", () => launch(media), "manage"));
+  }
+
+  function resetPosition() {
+    dragging = null;
+    finder.style.left = finder.style.top = "";
+  }
+  function zoom(expand) {
+    resetPosition();
+    finder.classList.toggle("max", expand);
+    $("zoom").title = expand ? "Restore size" : "Maximize";
+    $("zoom").setAttribute("aria-label",$("zoom").title);
+  }
+  function markMinimized(key) {
+    minimized = key;
+    for (const el of $("dock").querySelectorAll("button")) el.classList.toggle("restore",el.dataset.app === key);
+  }
+  function closeWindow() {
+    finder.hidden = true;
+    markMinimized("");
+    zoom(false);
+    clearPreview();
+    resetFiles();
+    results.replaceChildren();
+    $("crumbs").replaceChildren();
+    $("summary").textContent = query.value = "";
+    trigger?.focus();
+    trigger = null;
+  }
+  function openWindow(key, fromDock = false) {
+    if (!staff) return;
+    account(false);
+    if (finder.hidden) trigger = document.activeElement;
+    const restore = fromDock && minimized === key;
+    markMinimized("");
+    finder.hidden = false;
+    if (!restore) browse(key);
+    else { loadPage(); render(); }
+    if (key === "search" || window.innerWidth > 760) query.focus({preventScroll:true});
+    else $("closeWindow").focus();
+  }
+  function browse(key, path = []) {
+    clearPreview();
+    mode = key;
+    folders = path;
+    visible = 80;
+    query.value = "";
+    $("scrollArea").scrollTop = 0;
+    $("windowTitle").textContent = key === "apps" ? category.apps : key === "search" ? "Search" : "Assets";
+    query.placeholder = key === "apps" ? "Search apps" : key === "search" ? "Apps and assets" : "Search this folder";
+    query.setAttribute("aria-label",query.placeholder);
+    for (const el of $("sidebar").children) {
+      if (el.dataset.mode === key) el.setAttribute("aria-current","page");
+      else el.removeAttribute("aria-current");
+    }
+    if (key !== "apps") loadPage();
+    render();
+  }
+  function resetFiles() {
+    cancel("START_LIST");
+    files.clear();
+    nextOffset = 0;
+    loadError = "";
+  }
+  function loadPage() {
+    if (mode === "apps" || (mode === "search" && !query.value.trim()) ||
+        finder.hidden || nextOffset == null || loadError || pending.has("START_LIST")) return;
+    function fail(message) {
+      loadError = message;
+      render();
+    }
+    request("START_LIST", {offset:nextOffset}, page => {
+      if (!Array.isArray(page.assets) || (page.nextOffset !== null &&
+          (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= nextOffset || !page.assets.length))) {
+        return fail("The library returned an incomplete page.");
+      }
+      for (const file of page.assets) {
+        if (!file.id || files.has(file.id)) {
+          resetFiles();
+          return fail("The library changed while loading. Try again.");
+        }
+        file.type = fileType(file);
+        file.folders = file.folders.map(part => part.trim()).filter(Boolean);
+        files.set(file.id, file);
+      }
+      nextOffset = page.nextOffset;
+      loadPage();
+      render();
+    },fail);
+  }
+  function fileType(file) {
+    const mime = file.mime || "";
+    if (mime.startsWith("image/") || file.kind === "IMAGE") return "images";
+    if (mime.startsWith("video/") || file.kind === "VIDEO") return "video";
+    if (mime.startsWith("audio/") || file.kind === "AUDIO") return "audio";
+    if (/^(text\/|application\/(pdf|msword|vnd\.))/.test(mime) || ["DOCUMENT","FORM"].includes(file.kind)) return "documents";
+    return "other";
+  }
+  function size(file) {
+    if (!file.size) return "";
+    return file.size > 1048575 ? (file.size/1048576).toFixed(1) + " MB" : Math.ceil(file.size/1024) + " KB";
+  }
+  function fileArt(file) {
+    const paper = node("span", (file.name.split(".").pop() || "File").slice(0,4).toUpperCase(), "paper");
+    paper.setAttribute("aria-hidden","true");
+    const url = !file.private && secureUrl(file.thumbnail);
+    if (!url) return paper;
+    const img = node("img", null, "thumb");
+    img.alt = "";
+    img.loading = "lazy";
+    img.referrerPolicy = "no-referrer";
+    img.onerror = () => img.replaceWith(paper);
+    img.src = url;
+    return img;
+  }
+  function entries() {
+    const terms = query.value.trim().toLocaleLowerCase().split(/\s+/);
+    const matches = s => terms.every(term => s.toLocaleLowerCase().includes(term));
+    const apps = [], dirs = new Map(), items = [];
+    if (mode === "apps" || mode === "search") {
+      for (const app of staff.apps) if (matches(app.title + " " + app.group)) apps.push({
+        title:app.title, render:() => tile(app.title, appIcon(app.id,app.title), () => launch(app), listView ? app.group : "")
+      });
+    }
+    if (mode !== "apps") for (const file of files.values()) {
+      if (!["files","search",file.type].includes(mode)) continue;
+      if (!folders.every((part,i) => file.folders[i] === part)) continue;
+      if (mode === "search" && !terms[0]) continue;
+      const next = file.folders[folders.length];
+      if (next && !terms[0]) {
+        if (!dirs.has(next)) dirs.set(next,{title:next, render:() => tile(next, folderArt(), () => browse(mode,[...folders,next]))});
+      } else if (matches([file.name,...file.folders,file.mime].join(" "))) {
+        const detail = [file.private ? "Private" : "", terms[0] ? file.folders.join(" / ") : "", listView ? size(file) : ""].filter(Boolean).join(" · ");
+        items.push({title:file.name, render:() => tile(file.name,fileArt(file),() => openFile(file),detail)});
+      }
+    }
+    const collator = new Intl.Collator(locale,{numeric:true, sensitivity:"base"});
+    const sort = (a,b) => collator.compare(a.title,b.title);
+    return [...apps.sort(sort), ...[...dirs.values()].sort(sort), ...items.sort(sort)];
+  }
+  function render() {
+    if (!staff || finder.hidden) return;
+    const crumbs = $("crumbs");
+    crumbs.replaceChildren(button(category[mode], () => browse(mode)));
+    folders.forEach((name,i) => crumbs.append("›",button(name, () => browse(mode,folders.slice(0,i+1)))));
+    if (preview) crumbs.append("›",node("span",preview.name));
+    crumbs.scrollLeft = crumbs.scrollWidth;
+    $("back").disabled = !preview && !folders.length && !query.value;
+    $("reload").hidden = mode === "apps" || (mode === "search" && !query.value.trim());
+    $("viewMode").hidden = Boolean(preview);
+    $("more").hidden = $("resume").hidden = true;
+    if (preview) return;
+    const rows = entries();
+    const loading = mode !== "apps" && (mode !== "search" || query.value.trim()) && nextOffset != null;
+    const failed = loading && loadError;
+    $("viewMode").title = listView ? "Grid view" : "List view";
+    $("viewMode").setAttribute("aria-label",$("viewMode").title);
+    $("viewMode").replaceChildren(svg(listView ? "Grid" : "List"));
+    results.classList.toggle("list",listView);
+    results.replaceChildren(...rows.slice(0, visible).map(item => item.render()));
+    if (!rows.length && !loading) results.append(node("p",query.value.trim() ? "No matches found." : "This folder is empty.","empty"));
+    $("more").hidden = rows.length <= visible;
+    $("summary").textContent = failed || (loading ? "Loading assets… " + files.size + " available so far" :
+      rows.length + (rows.length === 1 ? " item" : " items"));
+    $("resume").hidden = !failed;
+  }
+  function clearPreview() {
+    clearTimeout(expiryTimer);
+    cancel("START_PREVIEW");
+    if (preview) results.replaceChildren();
+    preview = null;
+  }
+  function openFile(file) {
+    clearPreview();
+    preview = file;
+    render();
+    const panel = node("div", null, "preview");
+    panel.append(node("strong",file.name), node("span",[...file.folders,size(file),file.private ? "Private" : ""].filter(Boolean).join(" · ")));
+    results.classList.remove("list");
+    results.replaceChildren(panel);
+    $("scrollArea").scrollTop = 0;
+    $("summary").textContent = "Checking access…";
+    const fail = message => {
+      $("summary").textContent = message;
+      panel.replaceChildren(node("strong",file.name), button("Try again",() => openFile(file),"primary"));
+    };
+    request("START_PREVIEW", {assetId:file.id}, data => {
+      const url = secureUrl(data.url);
+      if (!url) return fail("This file could not be opened.");
+      const kind = {images:"img",video:"video",audio:"audio"}[file.type];
+      if (kind) {
+        const media = node(kind);
+        if (kind === "img") { media.alt = file.name; media.referrerPolicy = "no-referrer"; }
+        else { media.controls = true; media.preload = "metadata"; }
+        media.onerror = () => media.replaceWith(node("span","Preview unavailable. Open the original to view this file."));
+        media.src = url;
+        panel.append(media);
+      }
+      const open = node("a","Open original ↗","primary");
+      open.href = url;
+      open.target = "_blank";
+      open.rel = "noopener noreferrer";
+      panel.append(open);
+      $("summary").textContent = file.private ? "Private file · temporary link" : "Asset library";
+      if (file.private) expiryTimer = setTimeout(() => fail("This temporary link has expired."), 285000);
+    },fail);
+  }
+  function back() {
+    if (preview) { clearPreview(); render(); }
+    else if (query.value) { query.value = ""; render(); }
+    else if (folders.length) browse(mode,folders.slice(0,-1));
+    else closeWindow();
+  }
+  $("refresh").onclick = boot;
+  $("profile").onclick = () => account($("account").hidden);
+  $("signOut").onclick = () => {
+    clearSession("Signing out…");
+    $("retry").hidden = true;
+    request("START_LOGOUT",{}, () => {}, () => clearSession("Sign-out could not be confirmed. Please try again."));
+  };
+  $("appsMenu").onclick = () => openWindow("apps");
+  $("filesMenu").onclick = () => openWindow("files");
+  $("searchMenu").onclick = () => openWindow("search");
+  $("closeWindow").onclick = closeWindow;
+  $("back").onclick = back;
+  $("minimize").onclick = () => {
+    finder.hidden = true;
+    markMinimized(mode === "apps" ? "apps" : "files");
+    for (const media of results.querySelectorAll("video,audio")) media.pause();
+    $("dock").querySelector(".restore")?.focus();
+  };
+  $("zoom").onclick = () => zoom(!finder.classList.contains("max"));
+  $("viewMode").onclick = () => { listView = !listView; render(); };
+  $("reload").onclick = () => {
+    clearPreview();
+    resetFiles();
+    loadPage();
+    render();
+  };
+  $("resume").onclick = () => { loadError = ""; loadPage(); render(); };
+  $("more").onclick = () => { visible += 80; render(); };
+  query.oninput = () => {
+    clearPreview();
+    visible = 80;
+    $("scrollArea").scrollTop = 0;
+    if (mode === "search" && query.value.trim()) loadPage();
+    render();
+  };
+  window.addEventListener("keydown", e => {
+    if (!staff) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      openWindow("search");
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      if (!$("account").hidden) { account(false); $("profile").focus(); }
+      else if (!finder.hidden) back();
+    } else if (e.key === "Enter" && e.target === query) {
+      results.querySelector("button")?.click();
+    }
+  });
+  window.addEventListener("pointerdown", e => {
+    if (!$("account").contains(e.target) && !$("profile").contains(e.target)) account(false);
+  });
+  $("handle").onpointerdown = e => {
+    if (e.button || window.innerWidth <= 760 || finder.classList.contains("max") || e.target.closest("button,label")) return;
+    const rect = finder.getBoundingClientRect();
+    dragging = {x:e.clientX - rect.left, y:e.clientY - rect.top};
+    $("handle").setPointerCapture(e.pointerId);
+  };
+  $("handle").onpointermove = e => {
+    if (!dragging) return;
+    const x = Math.max(0,Math.min(window.innerWidth - finder.offsetWidth,e.clientX - dragging.x));
+    const y = Math.max($("profile").parentElement.offsetHeight,Math.min(window.innerHeight - finder.offsetHeight,e.clientY - dragging.y));
+    finder.style.left = (x + finder.offsetWidth/2) + "px";
+    finder.style.top = (y + finder.offsetHeight/2) + "px";
+  };
+  $("handle").onlostpointercapture = () => { dragging = null; };
+  window.addEventListener("resize",resetPosition);
+  window.addEventListener("pagehide", () => clearSession());
+  window.addEventListener("pageshow", e => { if (e.persisted) boot(); });
+  boot();
+
+  // One static, local illustration. An image published in Media Control covers it.
+  function drawFjord(canvas) {
+    if (!window.CanvasRenderingContext2D) return;
+    const c = canvas.getContext("2d");
+    if (!c) return;
+    const w = canvas.width, h = canvas.height, shore = 691, sun = 1050;
+    let seed = 429;
+    function random() {
+      seed = (1664525 * seed + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function gradient(y, bottom, colors) {
+      const g = c.createLinearGradient(0,y,0,bottom);
+      colors.forEach((color,i) => g.addColorStop(i/(colors.length-1),color));
+      return g;
+    }
+    function glow(x,y,r,colors) {
+      const g = c.createRadialGradient(x,y,0,x,y,r);
+      colors.forEach((color,i) => g.addColorStop(i/(colors.length-1),color));
+      c.fillStyle = g;
+      c.fillRect(x-r,y-r,r*2,r*2);
+    }
+    c.fillStyle = gradient(0,shore,["#061948","#123b79","#326ab3","#629acf","#efadc3","#ffcc96"]);
+    c.fillRect(0,0,w,h);
+    glow(1140,615,655,["#ffeda3","#ffba979e","#f381ac44","#fb83ba00"]);
+    glow(400,270,460,["#07699655","#1977bf00"]);
+    for (let i=0;i<180;i++) {
+      c.fillStyle = "rgba(250,253,255," + random()*.64 + ")";
+      const radius = random()*1.8;
+      c.fillRect(random()*w,random()*335,radius,radius);
+    }
+    // Long, fine clouds catch the light above the mountains.
+    for (let i=0;i<62;i++) {
+      const x = random()*w, y = 345 + random()*265, width = 45 + random()*390;
+      c.fillStyle = i%2 ? "#fff5c42b" : "#ffb6cd36";
+      c.beginPath();
+      c.moveTo(x-width/2,y+8);
+      c.quadraticCurveTo(x,y-3-random()*6,x+width/2,y-8);
+      c.fill();
+    }
+    glow(sun,546,209,["#fffab7","#ffe89c75","#ffdc9700"]);
+    c.fillStyle = "#fff8d7";
+    c.beginPath();
+    c.arc(sun,546,59,0,Math.PI*2);
+    c.fill();
+
+    // A distant aircraft and a vanishing contrail.
+    c.save();
+    c.translate(1250,232);
+    c.rotate(-.30);
+    const trail = c.createLinearGradient(-540,0,0,0);
+    trail.addColorStop(0,"#fcf3ff00"); trail.addColorStop(1,"#fff4e8cb");
+    c.fillStyle = trail;
+    c.beginPath();
+    c.moveTo(-545,-5); c.lineTo(-24,0); c.lineTo(-545,5); c.fill();
+    c.fillStyle = "#fff9ef";
+    c.fill(new Path2D("M-20 -7L-16 -7L-10 -2L-2 -2L-9 -16L-5 -16L7 -2L17 -2Q27 0 17 2L7 2L-5 16L-9 16L-2 2L-10 2L-16 7L-20 7L-17 0Z"));
+    c.restore();
+
+    function ridge(points, color, bottom, roughness, trees = 0) {
+      // Subdivide straight contours to give each range its own rocky skyline.
+      function edge(ax,ay,bx,by) {
+        if (bx - ax < 3) {
+          c.lineTo(bx,by);
+          if (trees && random() < .75) {
+            const t = (random()*.8 + .2) * trees;
+            c.lineTo(bx-t*.15,by+1);
+            c.lineTo(bx,by-t);
+            c.lineTo(bx+t*.15,by+1);
+            c.lineTo(bx,by);
+          }
+          return;
+        }
+        const x = (ax + bx)/2, y = (ay + by)/2 + (random()-.5) * Math.pow(bx-ax,.68) * roughness;
+        edge(ax,ay,x,y);
+        edge(x,y,bx,by);
+      }
+      c.beginPath();
+      c.moveTo(points[0][0],bottom);
+      c.lineTo(...points[0]);
+      for (let i=1;i<points.length;i++) edge(...points[i-1],...points[i]);
+      c.lineTo(points.at(-1)[0],bottom);
+      c.fillStyle = color;
+      c.fill();
+    }
+    ridge([[0,430],[360,515],[548,450],[672,518],[748,491],[875,574],[936,549],[1064,598],[1158,547],[1246,559],[1392,405],[1800,448]],gradient(480,675,["#906fa5","#e89fa7"]),shore,1.4);
+    ridge([[0,510],[310,495],[505,588],[615,552],[820,611],[923,589],[986,623],[1092,617],[1237,553],[1277,581],[1437,488],[1510,521],[1800,329]],gradient(510,690,["#565591","#c28ba5"]),shore,.87);
+    ridge([[0,353],[125,403],[265,478],[335,470],[455,530],[602,575],[720,631],[900,665],[1005,679],[1114,656],[1300,596],[1442,539],[1565,457],[1718,365],[1800,344]],gradient(400,690,["#243978","#6569a0"]),shore,.9);
+    ridge([[0,471],[136,504],[224,557],[363,554],[511,606],[676,678],[972,691]],gradient(540,700,["#11336c","#426498"]),shore,.5,4);
+    ridge([[1080,691],[1283,654],[1426,599],[1571,590],[1725,482],[1800,460]],gradient(530,698,["#172c61","#3a4d87"]),shore,.7,4);
+
+    c.save();
+    c.translate(0,2*shore); c.scale(1,-1);
+    c.drawImage(canvas,0,shore-(h-shore),w,h-shore,0,shore-(h-shore),w,h-shore);
+    c.restore();
+    c.fillStyle = gradient(shore,h,["#ffcedc35","#1a71a47a","#083767e0","#001740"]);
+    c.fillRect(0,shore,w,h-shore);
+    for (let i=0;i<3000;i++) {
+      const y = random()*(h-shore), x = random()*w;
+      c.fillStyle = Math.abs(x-sun) < (18+y*.41)*random() ? "#ffe8ba9c" : i%2 ? "#6cbee026" : "#224c881c";
+      c.fillRect(x,shore+y,random()*(y*.21+18),random()*2);
+    }
+    ridge([[0,538],[110,583],[240,595],[419,681],[580,706],[702,732],[816,749]],"#103968",750,.36,11);
+    ridge([[1170,781],[1325,744],[1416,708],[1555,663],[1690,601],[1800,545]],"#0d305d",782,.45,15);
+    ridge([[0,622],[191,688],[264,754],[440,785],[517,804],[683,831]],"#0a264e",832,.42,18);
+    ridge([[1270,885],[1450,824],[1523,808],[1634,748],[1800,666]],"#071c42",886,.5,21);
+    ridge([[0,726],[163,791],[382,935],[652,1047],[865,1100]],"#061937",h,.59,45);
+    ridge([[955,1100],[1320,1024],[1521,954],[1680,866],[1800,820]],"#051532",h,.53,50);
+  }
+  drawFjord($("landscape"));
+})();
+
+
+})();</script>
+
+</body>
+</html>
