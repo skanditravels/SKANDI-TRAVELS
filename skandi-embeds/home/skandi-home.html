@@ -6,10 +6,17 @@
 </div>
 <div id="homeConnectionStatus" role="status" aria-live="polite" hidden style="margin:12px 32px"></div>
 <section id="hero-wrap" data-media-slot="home-hero">
+  <div class="home-scene" aria-hidden="true"></div>
+  <div class="home-hero-copy">
   <div class="hero-kicker" data-i18n="home.hero.kicker">SKANDI TRAVELS</div>
-  <h1 id="hero-title" data-content-id="home-hero-title" data-i18n="home.hero.title">Discover Your Next Journey</h1>
-  <p id="hero-sub" data-content-id="home-hero-intro" data-i18n="home.hero.copy">Find Flight + Hotel packages, flights, hotels and the SKANDI Collection</p>
+  <h1 id="hero-title" data-content-id="home-hero-title" data-i18n="home.hero.title">Where will you go next?</h1>
+  <p id="hero-sub" data-content-id="home-hero-intro" data-i18n="home.hero.copy">Discover extraordinary places with SKANDI.</p>
 
+  </div>
+  <div id="home-scene-caption">
+    <button type="button" id="scene-place" hidden></button>
+    <select id="scene-market" hidden></select>
+  </div>
   <div id="search-tabs">
     <div class="home-search-nav">
       <div id="tab-header" role="tablist" aria-label="Search by trip type" data-i18n-aria-label="home.plan.searchType">
@@ -24,6 +31,7 @@
       </button>
     </div>
 
+    <button type="button" id="home-edit-search" aria-expanded="true" aria-controls="tab-content"></button>
     <div id="tab-content">
       <!-- FLIGHTS PANEL -->
       <div class="tab-panel" id="panel-flights">
@@ -136,6 +144,31 @@
           <div class="field"><label data-i18n="home.fields.infants">Infants</label><div class="counter"><button type="button" data-counter="infants" data-step="-1">−</button><span id="holInfantsCount">0</span><button type="button" data-counter="infants" data-step="1">+</button></div><small data-i18n="home.age.infants">Under 2 years</small></div>
         </div>
         <div id="holAgeFields" data-home-ages></div>
+        <details id="package-options"><summary data-i18n="home.new.options">Budget &amp; flight options</summary>
+        <div class="field-row flight-options">
+          <div class="field">
+            <label for="package-cabin" data-i18n="home.fields.class">Class</label>
+            <select id="package-cabin">
+              <option value="ECONOMY">Economy</option>
+              <option value="PREMIUM_ECONOMY">Premium Economy</option>
+              <option value="BUSINESS">Business</option>
+              <option value="FIRST">First</option>
+            </select>
+          </div>
+          <label class="home-direct-option"><input id="package-direct" type="checkbox"> <span data-i18n="home.plan.direct">Nonstop only</span></label>
+        </div>
+
+<section class="home-advanced" id="home-budget" aria-labelledby="home-budget-title">
+  <h2 id="home-budget-title" data-content-id="home-budget-title" data-i18n="home.commercial.budgetTitle">Plan around your budget</h2>
+  <p data-content-id="home-budget-copy" data-i18n="home.commercial.budgetCopy">Set a maximum total for your flight and hotel search. Compare available trips using the same travelers and dates.</p>
+  <form class="home-budget-form" id="home-budget-form">
+    <label for="home-budget-amount" data-i18n="home.plan.budget">Maximum trip total</label>
+    <div class="home-budget-field"><input type="number" min="1" max="10000000" step="1" inputmode="numeric" id="home-budget-amount"><span id="home-budget-currency">USD</span></div>
+    <button class="home-solid-button" type="submit" data-i18n="home.plan.done">Done</button>
+  </form>
+</section>
+
+        </details>
         <div class="home-budget-note" id="package-budget-note" hidden>
           <span id="package-budget-value"></span>
           <button class="home-text-button" type="button" id="package-budget-clear" data-i18n="home.date.clear">Clear</button>
@@ -222,6 +255,19 @@
         <button type="button" class="search-submit" data-search="signature" data-i18n="home.plan.searchSignature">Search Signature packages</button>
       </div>
     </div>
+    <div class="home-assist">
+      <button type="button" id="plan-toggle" aria-expanded="false" aria-controls="plan-form">
+        <img src="../global/alexandra/assets/alexandra-portrait-still.webp" alt="" width="38" height="38">
+        <span data-i18n="home.new.plan">Plan with Alexandra</span><span aria-hidden="true">↗</span>
+      </button>
+      <small data-i18n="home.trust.noSurpriseText">Final availability is confirmed before payment.</small>
+    </div>
+    <form id="plan-form" hidden>
+      <label for="plan-request" data-i18n="home.new.prompt">What kind of trip would you like?</label>
+      <div><input type="search" id="plan-request" maxlength="300" data-i18n-placeholder="home.new.example" required autocomplete="off">
+      <button class="home-solid-button" type="submit" data-i18n="home.new.suggest">Find ideas</button></div>
+      <p id="plan-answer" role="status"></p><div id="plan-ideas"></div>
+    </form>
   </div>
 </section>
 
@@ -250,6 +296,8 @@
       <span><span data-i18n="home.fields.to">To</span><strong id="pickedTo">—</strong></span>
     </div>
 
+    <div class="home-flex"><label for="home-month" data-i18n="home.new.month">Travel month</label><select id="home-month"></select>
+      <label for="home-length" data-i18n="home.new.stay">Nights</label><select id="home-length"></select></div>
     <div class="calendar-nav">
       <button type="button" id="prevMonth" aria-label="Previous month" data-i18n-aria-label="home.date.previousMonth">‹</button>
       <strong id="calendarTitle" aria-live="polite"></strong>
@@ -268,15 +316,14 @@
   </div>
 </div>
 
-<section id="trust-strip" aria-label="Travel with SKANDI" data-i18n-aria-label="home.sections.why">
-  <div class="trust-grid" id="trustGrid">
-    <div class="trust-box"><strong data-i18n="home.trust.noSurprise">No surprise flow</strong><span data-i18n="home.trust.noSurpriseText">Final availability is confirmed before payment.</span></div>
-    <div class="trust-box"><strong data-i18n="home.trust.packageClarity">Package clarity</strong><span data-i18n="home.trust.packageClarityText">Flight, hotel and local services are shown together.</span></div>
-    <div class="trust-box"><strong data-i18n="home.trust.myProfile">My Profile</strong><span data-i18n="home.trust.myProfileText">Trips and documents remain accessible.</span></div>
-    <div class="trust-box"><strong data-i18n="home.trust.club">SKANDI Club</strong><span data-i18n="home.trust.clubText">Points and member offers are connected.</span></div>
+<button id="home-return-search" type="button" hidden aria-controls="search-tabs"></button>
+<div id="home-personal">
+  <div id="journey-card" hidden>
+    <div><strong id="journey-label"></strong><p id="journey-date"></p></div>
+    <button class="home-solid-button" type="button" data-route-key="myTrips" data-i18n="home.plan.trips">My Trips</button>
+    <button class="home-text-button" type="button" data-route-key="travelInfo" data-i18n="home.commercial.before">Before you travel</button>
   </div>
-</section>
-
+  <div id="home-feedback" role="status"></div>
 <section class="content-section home-quick-services" aria-label="Travel management">
   <button type="button" data-route-key="myTrips" data-i18n="home.plan.trips">My Trips</button>
   <button type="button" data-route-key="flightStatus" data-i18n="home.commercial.flightStatus">Flight status</button>
@@ -295,21 +342,14 @@
   </div>
 </section>
 
+</div>
+<div id="home-loading" role="status"><span class="home-visually-hidden" data-i18n="home.new.loading">Finding destinations…</span></div>
+<div id="home-editorial">
 <section class="content-section home-discovery home-commercial-section" id="home-offers" aria-labelledby="home-offers-title" hidden>
   <div class="home-section-head"><h2 id="home-offers-title" data-content-id="home-offers-title" data-i18n="home.commercial.offers">Featured packages</h2><button class="home-text-button" type="button" data-route-key="packages" data-i18n="home.commercial.searchPackages">Search packages</button></div>
   <p class="home-section-intro" data-content-id="home-offers-copy" data-i18n="home.commercial.offersCopy">Explore selected packages and check current availability.</p>
   <div class="home-discovery-grid" id="home-offers-grid"></div>
 </section>
-<section class="content-section home-services home-commercial-section" id="home-budget" aria-labelledby="home-budget-title">
-  <h2 id="home-budget-title" data-content-id="home-budget-title" data-i18n="home.commercial.budgetTitle">Plan around your budget</h2>
-  <p data-content-id="home-budget-copy" data-i18n="home.commercial.budgetCopy">Set a maximum total for your flight and hotel search. Compare available trips using the same travelers and dates.</p>
-  <form class="home-budget-form" id="home-budget-form">
-    <label for="home-budget-amount" data-i18n="home.plan.budget">Maximum trip total</label>
-    <div class="home-budget-field"><input type="number" min="1" max="100000000" step="1" inputmode="numeric" id="home-budget-amount" required><span id="home-budget-currency">USD</span></div>
-    <button class="home-solid-button" type="submit" data-i18n="home.commercial.useBudget">Search within budget</button>
-  </form>
-</section>
-
 <section class="content-section home-discovery" id="mixed-section" aria-labelledby="discovery-title" hidden>
   <h2 class="section-title" id="discovery-title" data-content-id="home-discovery-title" data-i18n="home.commercial.destinations">Explore our destinations</h2>
   <p class="home-section-intro" data-content-id="home-discovery-copy" data-i18n="home.commercial.destinationsCopy">Find your next destination by the kind of journey you enjoy.</p>
@@ -319,6 +359,18 @@
     </div>
     <button type="button" class="home-text-button home-map-link" data-route-key="destinations" data-i18n="home.plan.map">Explore the map</button>
   </div>
+  <div id="discovery-tools">
+    <select id="discovery-month" data-i18n-aria-label="home.new.month"></select>
+    <label id="stay-limit"><span data-i18n="home.new.stayLimit">Max stay total</span>
+      <input type="number" min="1" max="10000000" inputmode="numeric" id="discovery-budget"><span id="stay-currency"></span></label>
+    <button type="button" id="discovery-saved" aria-pressed="false" hidden data-i18n="home.new.saved">Favorites</button>
+  </div>
+  <section id="home-atlas" hidden>
+    <div id="home-map" tabindex="0" role="region" data-i18n-aria-label="home.plan.map"><canvas aria-hidden="true"></canvas><div id="home-pins"></div></div>
+    <div class="map-actions"><button type="button" id="zoom-in" data-i18n-aria-label="home.new.zoomIn" aria-label="Zoom in">+</button><button type="button" id="zoom-out" data-i18n-aria-label="home.new.zoomOut" aria-label="Zoom out">−</button></div>
+    <small>Natural Earth</small>
+    <div id="map-detail" hidden></div>
+  </section>
   <div class="home-discovery-grid" id="mixed-feed"></div>
   <p id="home-discovery-status" class="home-visually-hidden" aria-live="polite"></p>
 </section>
@@ -354,12 +406,11 @@
 <section class="content-section home-services home-commercial-section" id="home-extras" aria-labelledby="home-extras-title">
   <h2 id="home-extras-title" data-content-id="home-extras-title" data-i18n="home.commercial.extras">Complete your journey</h2>
   <div class="home-link-grid">
-    <button type="button" data-home-link="transfers" data-i18n="home.commercial.airportTransfers">Airport transfers</button>
-    <button type="button" data-route-key="tours" data-i18n="home.plan.tours">Tours &amp; activities</button>
+    <button type="button" id="extras-tours" data-route-key="tours" data-i18n="home.plan.tours">Tours &amp; activities</button>
+    <button type="button" data-route-key="transfers" data-i18n="home.commercial.airportTransfers">Airport transfers</button>
     <button type="button" data-route-key="carRental" data-i18n="home.plan.cars">Car rental</button>
     <button type="button" data-home-link="travelInsurance" data-i18n="home.commercial.insurance">Travel insurance</button>
     <button type="button" data-route-key="myTrips" data-i18n="home.commercial.manageExtras">Manage travel extras</button>
-    <button type="button" data-route-key="theStore" data-i18n="home.commercial.store">The Store</button>
   </div>
 </section>
 
@@ -377,7 +428,7 @@
 </section>
 
 <section class="content-section home-commercial-section" id="home-club" aria-labelledby="home-club-title">
-  <div class="home-club-panel"><div><p class="home-commercial-eyebrow">SKANDI CLUB</p><h2 id="home-club-title" data-content-id="home-club-title" data-i18n="home.commercial.club">A more rewarding way to travel</h2><p data-content-id="home-club-copy" data-i18n="home.commercial.clubCopy">Discover membership, points and benefits through SKANDI Club.</p></div><button type="button" class="home-solid-button" data-route-key="club" data-i18n="home.commercial.clubAction">Explore SKANDI Club</button></div>
+  <div class="home-club-panel"><div><strong id="home-rewards" hidden></strong><p class="home-commercial-eyebrow">SKANDI CLUB</p><h2 id="home-club-title" data-content-id="home-club-title" data-i18n="home.commercial.club">A more rewarding way to travel</h2><p data-content-id="home-club-copy" data-i18n="home.commercial.clubCopy">Discover membership, points and benefits through SKANDI Club.</p></div><button type="button" class="home-solid-button" data-route-key="club" data-i18n="home.commercial.clubAction">Explore SKANDI Club</button></div>
 </section>
 
 <section class="content-section home-voy" id="home-voy" aria-labelledby="home-voy-title">
@@ -394,12 +445,15 @@
 <section class="content-section home-services home-commercial-section" id="home-travel-info" aria-labelledby="home-travel-info-title">
   <h2 id="home-travel-info-title" data-content-id="home-travel-info-title" data-i18n="home.commercial.before">Before you travel</h2>
   <div class="home-link-grid">
-    <button type="button" data-route-key="flightStatus" data-i18n="home.commercial.flightStatus">Flight status</button>
     <button type="button" data-route-key="baggageAllowance" data-i18n="home.commercial.baggage">Baggage information</button>
     <button type="button" data-route-key="passportVisa" data-i18n="home.commercial.passport">Passport &amp; visa</button>
     <button type="button" data-route-key="travelInfo" data-i18n="home.commercial.airports">Airports &amp; airlines</button>
     <button type="button" data-route-key="specialAssistance" data-i18n="home.commercial.assistance">Special assistance</button>
-    <button type="button" data-route-key="support" data-i18n="home.commercial.support">Travel support</button>
   </div>
 </section>
+</div>
 <div id="skandiToast" class="skandi-toast" role="status" aria-live="polite"></div>
+
+<script src="../destinations/skandi-destinations-land.js"></script>
+<script src="../destinations/skandi-destinations-fallback.js"></script>
+<script src="skandi-home.js"></script>

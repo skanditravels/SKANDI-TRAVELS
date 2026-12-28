@@ -5,7 +5,7 @@ import wixLocationFrontend from "wix-location-frontend";
 import wixWindowFrontend from "wix-window-frontend";
 import { authentication } from "wix-members-frontend";
 import { startBookingSearch, readBookingSearch, readRecentTravelSearch, readResumableBooking } from "public/bookingSearch";
-import { hasUpcomingCustomerTrip } from "backend/SKANDI_CORE/customerProfile.web";
+import { getCustomerTravelInfo } from "backend/SKANDI_CORE/customerProfile.web";
 import { getVoyFeaturedStory } from "backend/SKANDI_CORE/voyMagazine.web";
 import { getHomeContent, getHomeSearchLocations, getHomeLivePrices } from "backend/SKANDI_CORE/homeContent.web";
 import { searchDuffelPlaces } from "backend/SKANDI_CORE/travelReference.web";
@@ -34,7 +34,7 @@ let mobileAppNav = null;
 let mobileRefreshId = "";
 let mobileDrawerExpanded = false;
 
-let tripRequest = null;
+let planningRevision = 0;
 let storyRequest = null;
 
 function postPlanning(html) {
@@ -44,14 +44,16 @@ function postPlanning(html) {
   const edit = query.editSearch === "1" ? readBookingSearch(query.searchId)?.search || recent : null;
   const planning = { member, recent, edit, draft:readResumableBooking() };
   postToHtml(html, "HOME_PLANNING_STATE", planning);
-  if (!member) {
-    tripRequest = null;
-    return;
-  }
-  if (!tripRequest) tripRequest = boundedRead(hasUpcomingCustomerTrip(),4000).catch(()=>null);
-  void tripRequest.then(trips=>{
-    if (trips?.hasTrip && authentication.loggedIn()) postToHtml(html, "HOME_PLANNING_STATE", {...planning,hasTrip:true});
-  });
+  const revision = ++planningRevision;
+  if (!member) return;
+  const update = details => {
+    if (revision !== planningRevision || !authentication.loggedIn()) return;
+    postToHtml(html,"HOME_PLANNING_STATE",{member:true,partial:true,...details});
+  };
+  void boundedRead(getCustomerTravelInfo({}),8000).then(result=>{
+    const next = result?.trips?.[0];
+    if (next) update({hasTrip:true,trip:{departureDate:next.departureDate,inProgress:next.inProgress===true,destination:clean(next.destination,100)}});
+  }).catch(()=>{});
 }
 
 function postVoyStory(html) {
