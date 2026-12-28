@@ -93,8 +93,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "2ee2995daf687f0974c64c82a3abd82384b1c77d32a078e4375b3833f0d169d8",
-      "bytes": 476784
+      "sha256": "bb4a9c54919a139fee37d6f3de5eed14758de74d905bddd5b9d1a8f4f6e0f0dc",
+      "bytes": 600761
     },
     {
       "key": "search",
@@ -3993,8 +3993,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "dc667e6cff7d4e15ea98d0bcaf20c87f7ba42c0e8be3b9d241eb855cb4e9b0fe",
-      "bytes": 776426
+      "sha256": "eb1bec3a703b1fe3d9aa625c78db21af7b139028c235e5c71f420c2778a7315f",
+      "bytes": 784112
     },
     {
       "key": "storeControl",
