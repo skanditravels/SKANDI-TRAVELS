@@ -11,6 +11,7 @@ import { createStaffActivitySession, getRiaintraLoginPath, getSuccessFactorsLoca
 import { getCustomerHeaderSession, subscribeCustomerNewsletter } from "backend/SKANDI_CORE/customerSession.web";
 import { getSuccessFactorsPortalBootstrap } from "backend/SKANDI_CORE/orgStructure.web";
 import { getDocuNetViewerBootstrap } from "backend/SKANDI_CORE/docuNet.web";
+import { handleMediaControlAssetAction } from "backend/SKANDI_CORE/mediaControl.web";
 import { getMyRosterBootstrap } from "backend/SKANDI_CORE/myRoster.web";
 import { getAlteaLaunchpadApps, getStaffPortalSession } from "backend/SKANDI_CORE/staffAuth.web";
 import { getPublicTravelInfoPayload } from "backend/SKANDI_CORE/publicContent.web";
@@ -969,6 +970,113 @@ async function pushAlteaChromeState() {
   }
 }
 
+// Keep app selection on the Wix side. In particular, a portal tile alone
+// does not establish GroupTalk access. Launchpad applies the additional grants.
+async function staffStartApps(staff) {
+  const portal = Array.isArray(staff.apps) ? staff.apps : [];
+  const apps = new Map();
+  function add({ id, title, path, group, available }) {
+    const match = resolveBuildRoute(path);
+    if (!id || !title || !match || match.route !== path || !PAGE_BUILD_INTEGRATIONS[match.key] ||
+        !isRiaintraChildPath(path) || available === false || path === SITE_MAP.staffStart) return;
+    if (staff.pageAccess?.managed.includes(path) && !staff.pageAccess.allowed.includes(path)) return;
+    if (path === SITE_MAP.eos && wixWindowFrontend.formFactor !== "Mobile") return;
+    if (path === APP_ROUTES.myRoster && wixWindowFrontend.formFactor !== "Desktop") return;
+    if (!apps.has(path)) apps.set(path, { id, title, path, group:group || "ALTEA" });
+  }
+  add({id:"intranet", title:"INTRANET", path:SITE_MAP.staffHome, group:"Staff"});
+  add({id:"hr", title:"SuccessFactors", path:SITE_MAP.successFactors, group:"Staff"});
+  for (const app of portal) {
+    if ([APP_ROUTES.groupTalk, APP_ROUTES.myRoster, SITE_MAP.inventoryControl, SITE_MAP.eos].includes(app.path)) continue;
+    add(app);
+  }
+  let launchpadUnavailable = false;
+  if (apps.has(SITE_MAP.alteaLaunchpad)) {
+    const result = await getAlteaLaunchpadApps().catch(() => null);
+    if (result?.ok === true && Array.isArray(result.apps)) {
+      for (const app of result.apps) add(app);
+    } else launchpadUnavailable = true;
+  }
+  return { apps:[...apps.values()], launchpadUnavailable };
+}
+
+async function handleStaffStart(embed, type, payload) {
+  const requestId = String(payload.requestId || "");
+  if ("#" + String(embed.id || "").replace(/^#/, "") !== "#startEmbed" ||
+      !/^[\w-]{1,64}$/.test(requestId) ||
+      !["START_READY","START_OPEN_APP","START_LIST","START_PREVIEW","START_LOGOUT","START_SIGN_IN"].includes(type)) return;
+  const current = () => resolveBuildRoute(currentPathString())?.key === "staffStart";
+  const reply = (event, data) => {
+    if (!current()) return;
+    if (!hasManualRiaintraSession()) event = "START_LOCKED";
+    postToEmbed(embed, event, event === "START_LOCKED" ? {requestId} : {requestId, ...data});
+  };
+  if (!current()) return;
+  if (type === "START_SIGN_IN") {
+    wixLocationFrontend.to(getRiaintraLoginPath(SITE_MAP.staffStart), {disableScrollToTop:false});
+    return;
+  }
+  if (!hasManualRiaintraSession()) return reply("START_LOCKED");
+  try {
+    const staff = await getStaffPortalSession();
+    const identity = compiledIdentity(embed, staff || {});
+    if (!identity.allowed || identity.key !== "staffStart" || staff?.loggedIn !== true ||
+        staff.ok !== true || !hasManualRiaintraSession()) return reply("START_LOCKED");
+    if (type === "START_LOGOUT") {
+      await logoutRiaintraSession();
+      alexandraGlobal?.clear?.();
+      wixLocationFrontend.to(SITE_MAP.staffLogin, {disableScrollToTop:false});
+      return;
+    }
+    if (type === "START_READY" || type === "START_OPEN_APP") {
+      const { apps, launchpadUnavailable } = await staffStartApps(staff);
+      if (!current() || !hasManualRiaintraSession()) return reply("START_LOCKED");
+      if (type === "START_OPEN_APP") {
+        const app = apps.find(item => item.id === payload.appId);
+        if (!app) return reply("START_ERROR", {message:"This app is unavailable. Refresh the desktop to check your access."});
+        navigate(app.path);
+        return reply("START_OPENING", {});
+      }
+      pushMasterConfig(embed);
+      reply("START_DATA", {
+        displayName:staff.profile?.displayName || staff.profile?.firstName || "",
+        apps:apps.map(({id,title,group}) => ({id,title,group})), launchpadUnavailable
+      });
+      currentPagePresentation().then(data => {
+        if (current() && hasManualRiaintraSession()) postToEmbed(embed, "SKANDI_PRESENTATION_DATA", {mediaSlots:data?.mediaSlots || []});
+      }).catch(() => {}); // The original desktop artwork remains available offline.
+      return;
+    }
+    // The existing asset service enforces library scope and rechecks every open.
+    // No arbitrary dispatch, storage paths, ownership details or write operations.
+    const list = type === "START_LIST";
+    if (list && (!Number.isSafeInteger(payload.offset) || payload.offset < 0 || payload.offset > 1000000)) throw new Error();
+    if (!list && (typeof payload.assetId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.assetId))) throw new Error();
+    const result = await handleMediaControlAssetAction(list
+      ? {action:"LIST_ASSETS", payload:{offset:payload.offset, limit:200}}
+      : {action:"GET_ACCESS_URL", payload:{assetId:payload.assetId, expiresIn:300}});
+    if (result?.error?.code === "ASSET_AUTH_REQUIRED") return reply("START_LOCKED");
+    if (result?.ok !== true) throw new Error();
+    if (!list) {
+      if (!/^https:\/\//i.test(result.url)) throw new Error();
+      return reply("START_FILE", {url:result.url});
+    }
+    if (!Array.isArray(result.assets) || typeof result.hasMore !== "boolean") throw new Error();
+    const assets = result.assets.map(a => ({
+      id:a.id, name:a.displayName || a.originalName || a.assetCode || "Untitled file", mime:a.mimeType, size:a.sizeBytes,
+      kind:a.assetType, private:a.visibility === "PRIVATE", updated:a.updatedAt,
+      folders:[a.libraryRoot, a.libraryFolder, ...(a.librarySubfolder || "").split("/")].filter(Boolean),
+      thumbnail:a.visibility === "PUBLIC" && a.mimeType?.startsWith("image/") ? a.previewUrl : ""
+    }));
+    reply("START_FILES", {assets, nextOffset:result.hasMore ? result.nextOffset : null});
+  } catch (_) {
+    reply("START_ERROR", {message: type === "START_LIST" ? "The asset library could not be loaded." :
+      type === "START_PREVIEW" ? "This file could not be opened. Check your access or refresh the library." :
+      "The desktop could not complete this request. Try again."});
+  }
+}
+
 async function handleMasterMessage(embed, message = {}) {
   const type = String(message?.type || "");
   const source = String(message?.source || "");
@@ -1025,6 +1133,11 @@ async function handleMasterMessage(embed, message = {}) {
     return true;
   }
 
+  if (source === "SKANDI_STAFF_START") {
+    await handleStaffStart(embed, type, payload);
+    return true;
+  }
+
   if (source === "SKANDI_STAFF_HOME") {
     if ("#" + String(embed.id || "").replace(/^#/, "") !== "#staffHomeEmbed") return true;
     if (!["STAFF_HOME_READY","STAFF_HOME_REFRESH","STAFF_HOME_NAVIGATE","STAFF_HOME_LOGOUT"].includes(type)) return true;
@@ -1036,7 +1149,7 @@ async function handleMasterMessage(embed, message = {}) {
     const allowedApps = (staff.apps || []).filter(app=>app.path && isSafeRoute(app.path));
     if(type==="STAFF_HOME_NAVIGATE"){
       const path=String(payload.path||"");
-      if(path===SITE_MAP.successFactors || allowedApps.some(app=>app.path===path)) navigate(path);
+      if(path===SITE_MAP.staffStart || path===SITE_MAP.successFactors || allowedApps.some(app=>app.path===path)) navigate(path);
       return true;
     }
     if(type==="STAFF_HOME_LOGOUT"){
