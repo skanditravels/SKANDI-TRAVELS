@@ -2199,7 +2199,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 #skandi-support-chat-root .who small,#skandi-support-chat-root .presence { font-size:13px }
 #skandi-support-chat-root .presence { color:var(--aqua); margin-top:3px }
 #skandi-support-chat-root .dot { background:currentColor }
-#skandi-support-chat-root .host[data-presence=offline] .presence,#skandi-support-chat-root .host[data-presence=ended] .presence { color:#ffd1b9 }
+#skandi-support-chat-root .host[data-presence=offline] .presence,#skandi-support-chat-root .host[data-presence=ended] .presence,#skandi-support-chat-root .host[data-presence=replyUnavailable] .presence { color:#ffd1b9 }
 #skandi-support-chat-root .host[data-presence=busy] .presence,#skandi-support-chat-root .host[data-presence=queued] .presence { color:#ffe0a6 }
 #skandi-support-chat-root .alex-thread { overflow:auto; min-height:0; background:var(--paper); overscroll-behavior:contain }
 #skandi-support-chat-root .alex-thread:focus-visible { outline-offset:-3px }
@@ -2327,7 +2327,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   #skandi-support-chat-root .head-btn,#skandi-support-chat-root .sheet-head .btn { background:var(--paper); color:var(--night); border-color:var(--line) }
   #skandi-support-chat-root .who small { color:var(--sub) }
   #skandi-support-chat-root .sheet-head h2 { color:var(--night) }
-  #skandi-support-chat-root .host[data-presence=offline] .presence,#skandi-support-chat-root .host[data-presence=ended] .presence { color:#944021 }
+  #skandi-support-chat-root .host[data-presence=offline] .presence,#skandi-support-chat-root .host[data-presence=ended] .presence,#skandi-support-chat-root .host[data-presence=replyUnavailable] .presence { color:#944021 }
   #skandi-support-chat-root .host[data-presence=busy] .presence,#skandi-support-chat-root .host[data-presence=queued] .presence { color:#875311 }
   #skandi-support-chat-root .alex-sky { background:linear-gradient(180deg,white,#cce9ff) }
   #skandi-support-chat-root .alex-sky>path:first-child { fill:#8dbbdc }
@@ -4964,6 +4964,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   const copy = {
     ai: "AI travel assistant|AI-reseassistent|KI-reiseassistent|AI-rejseassistent|Tekoälymatka-avustaja",
     thinking: "Checking…|Kontrollerar…|Sjekker…|Tjekker…|Tarkistetaan…",
+    replyUnavailable: "Reply unavailable|Svar saknas|Svar mangler|Svar mangler|Ei vastausta",
     flightStatus: "Flight status|Flygstatus|Flystatus|Flystatus|Lennon tila",
     lookupUnavailable: "I couldn’t check that information right now. Please try again in a moment.|Jag kunde inte kontrollera uppgifterna just nu. Försök igen om en stund.|Jeg kunne ikke sjekke dette nå. Prøv igjen om litt.|Jeg kunne ikke tjekke oplysningerne lige nu. Prøv igen om lidt.|En voinut tarkistaa tietoja juuri nyt. Yritä hetken kuluttua uudelleen.",
     noMatch: "I couldn’t find a matching result. Check the spelling or try a more specific name.|Jag hittade ingen träff. Kontrollera stavningen eller ange ett mer specifikt namn.|Jeg fant ingen treff. Sjekk stavemåten eller oppgi et mer presist navn.|Jeg fandt ingen resultater. Tjek stavningen, eller angiv et mere præcist navn.|En löytänyt vastaavaa tulosta. Tarkista kirjoitusasu tai kokeile tarkempaa nimeä.",
@@ -5555,7 +5556,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     agentRequest = agentDraft = "";
     agentActive = false;
   }
-  function agentError(id, reconnect) {
+  function agentError(id, reconnect, reference) {
     if (!agentRequest || id !== agentRequest) return;
     clearTimeout(agentTimer);
     agentRequest = agentDraft = "";
@@ -5565,8 +5566,9 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       setMode("ALEXANDRA");
       unavailable("endedSession");
     } else {
-      presence("ready");
-      system(tr("agentError"));
+      presence("replyUnavailable");
+      const tag = typeof reference === "string" && /^AX-\d{2}$/.test(reference) ? " (" + reference + ")" : "";
+      system(tr("agentError") + tag);
       commandState();
     }
   }
@@ -5868,7 +5870,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
         break;
       case "SUPPORT_CHAT_ERROR":
         if (!active) return;
-        if (payload.action === "SUPPORT_CHAT_AGENT_MESSAGE") return agentError(requestId,payload.reconnect);
+        if (payload.action === "SUPPORT_CHAT_AGENT_MESSAGE") return agentError(requestId,payload.reconnect,payload.reference);
         if (payload.action === "SUPPORT_CHAT_SUBMIT_FORM" || (requestId && requestId === formRequest)) {
           if (formRequest && requestId === formRequest) formFailure();
           return;
