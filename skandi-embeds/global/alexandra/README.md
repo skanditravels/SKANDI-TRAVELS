@@ -1,5 +1,17 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-28 · LiveKit text replies
+
+Production `alexandra-prod` now uses Agent Builder’s `pipeline` mode with `openai/gpt-5.4-mini` through LiveKit Inference and reasoning effort `none`. Keep the automatic spoken greeting off and background audio set to `none`. The existing website supplies the visual welcome. The instructions, tool definitions, dispatch name, Wix provider and widget are unchanged. The earlier tools-only rollout below is historical.
+
+The previous realtime session received a typed message as its spoken greeting stopped, then produced no answer for 64 seconds. Version `abv_5a14xph7u7u` returned two text replies in one LiveKit text simulation. The first reply correctly disclosed that Travel Info was unavailable. The lookup returned HTTP 403. A conversational pass does not establish a successful lookup or a reply rendered in a browser.
+
+Check the three paths separately after deployment.
+
+1. Start a fresh public chat. Confirm a visitor message in the room, a nonempty agent message in the transcript and one visible answer in the widget. A connected room alone only confirms transport.
+2. For a public Travel Info question, verify that the tool returns the matching published item. On HTTP 403, check the deployed endpoint, header template and shared gateway credential in both secure stores. The presence of both names cannot confirm equal values. Keep gateway authorization enabled and credentials out of prompts, logs and source.
+3. Test the optional support form on the website with synthetic details and close the draft without submitting it. The provider simulation cannot exercise the Wix form.
+
 ## INFO / LOG — 2026-12-28 · LiveKit restored
 
 Wix selected `livekit` through `SKANDI_ALEXANDRA_PROVIDER` for new chats. The optional direct agent and its configuration remain available. The AX references below apply only to direct OpenAI replies. The production Agent Builder deployment changed its tools only. No receiver or site code change is needed for that switch.
