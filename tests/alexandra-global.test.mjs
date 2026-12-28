@@ -35,7 +35,7 @@ function fakeEmbed(parentType = '$w.Section') {
   };
 }
 
-function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply } = {}) {
+function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply, startAgent, askAgent } = {}) {
   const requests = [], paths = [];
   const timers = new Map();
   let timerId = 0;
@@ -47,6 +47,8 @@ function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/fl
     currentMember: { getMember: async () => member && { _id: member } },
     SITE_MAP, PAGE_BUILD_INTEGRATIONS, getSiteRoute, isSafeInternalRoute, normalizeSitePath, console,
     startAlexandraLiveKitSession: async input => { requests.push(input); return start ? start(input) : { ok:true, session:fakeRoom }; },
+    startAlexandraChatSession: startAgent,
+    sendAlexandraAgentMessage: askAgent,
     getCustomerSupportBootstrap: async () => ({ workflows: [] }),
     createCustomerSupportCase: create,
     addCustomerLiveSupportMessage: reply,
@@ -620,4 +622,135 @@ test('the active widget sends a named shortcut after saving the draft and minimi
   assert.equal(sent.at(-3).payload.draft,'Draft');
   assert.equal(sent.at(-1).payload.shortcut,'myTrips');
   assert.equal(sent.at(-1).payload.path,undefined);
+});
+
+const directSession = {transport:'OPENAI_TEXT',ticket:'memory-only',history:[]};
+test('Direct sessions keep credentials in the bridge, ignore supplied context, and discard replies after logout',async()=>{
+  const calls=[];
+  let resolve;
+  const {panel,bridge,store,requests,memberAs}=controller({
+    startAgent:async()=>({ok:true,session:directSession}),
+    askAgent:async input=>{calls.push(input);return new Promise(r=>{resolve=r;});}
+  });
+  await panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+  await panel.receive('SUPPORT_CHAT_SNAPSHOT',{messages:[{role:'user',content:'Old content'}]});
+  await panel.receive('SUPPORT_CHAT_START_ALEXANDRA');
+  const opened=panel.sent.find(m=>m.type==='SUPPORT_CHAT_OPEN');
+  assert.equal(opened.payload.mode,'ALEXANDRA_AGENT');
+  assert.equal(requests.length,0);
+  const send=id=>panel.receive('SUPPORT_CHAT_AGENT_MESSAGE',{requestId:id,content:'Hi',session:'injected',history:['never']});
+  const response=send('first');
+  await send('first');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].session.ticket,directSession.ticket);
+  assert.equal(calls[0].locale,'sv-SE');
+  assert.doesNotMatch(JSON.stringify(calls[0]),/Old content|injected|never/);
+  resolve({ok:true,reply:'Hello!',session:{...directSession,ticket:'next-ticket'}});
+  await response;
+  await send('first');
+  assert.equal(calls.length,1);
+  assert.equal(panel.sent.filter(m=>m.type==='SUPPORT_CHAT_AGENT_REPLY').length,1);
+  const pending=send('second');
+  assert.equal(calls[1].session.ticket,'next-ticket');
+  memberAs(null);
+  await bridge.refreshIdentity();
+  resolve({ok:true,reply:'stale response',session:directSession});
+  await pending;
+  assert.doesNotMatch(JSON.stringify([panel.sent,...store.values()]),/memory-only|next-ticket|stale response/);
+});
+
+test('A capable widget still uses LiveKit when disabled and never migrates an existing room to the agent',async()=>{
+  let starts=0;
+  const first=controller({startAgent:async()=>{starts++;return {ok:true,session:fakeRoom};}});
+  await first.panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+  await first.panel.receive('SUPPORT_CHAT_START_ALEXANDRA');
+  assert.equal(first.panel.sent.find(m=>m.type==='SUPPORT_CHAT_OPEN').payload.mode,'ALEXANDRA_LIVEKIT');
+  const next=controller({store:first.store,startAgent:async()=>{starts++;return {ok:true,session:directSession};}});
+  await next.panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+  assert.equal(next.requests[0].resumeTicket,fakeRoom.resumeTicket);
+  assert.equal(starts,1);
+});
+
+test('The real widget and public bridge send a single text turn, label its source and wait for a user action',async t=>{
+  const ui=widget(t);
+  const {panel,requests,paths}=controller({
+    startAgent:async()=>({ok:true,session:directSession}),
+    askAgent:async input=>({ok:true,reply:'<b>Scheduled</b> '+input.message,
+      sources:[{title:'ZZ81',page:'flightStatus',checkedAt:'2026-12-28T09:00:00Z'}],
+      nextStep:'flightStatus',session:{...directSession,ticket:'not-for-display'}})
+  });
+  let upstream=0,downstream=0;
+  async function sync(){
+    for(let i=0;i<10;i++){
+      while(upstream<ui.sent.length){
+        const {type,payload,requestId}=ui.sent[upstream++];
+        await panel.receive(type,{...payload,requestId},payload.instance);
+      }
+      while(downstream<panel.sent.length){
+        const {type,payload}=panel.sent[downstream++];
+        ui.send(type,payload);
+      }
+      if(upstream===ui.sent.length)return;
+    }
+    assert.fail('Message loop');
+  }
+  await sync();
+  ui.id('launcher').click();
+  await sync();
+  assert.equal(ui.id('agentRole').textContent,'AI-reseassistent');
+  ui.fill({input:'ZZ81'});
+  ui.id('sendBtn').click();
+  assert.equal(ui.id('sendBtn').disabled,true);
+  ui.id('closeBtn').click();
+  await sync();
+  assert.equal(requests.length,0);
+  assert.equal(ui.id('alexUnread').textContent,'1');
+  ui.id('launcher').click();
+  await sync();
+  assert.equal(ui.id('messages').querySelectorAll('.mine').length,1);
+  assert.equal(ui.id('messages').querySelector('b'),null);
+  assert.match(ui.id('messages').textContent,/Scheduled/);
+  assert.match(ui.id('messages').querySelector('small').textContent,/Flygstatus.*09:00 UTC/);
+  assert.doesNotMatch(JSON.stringify(panel.sent),/not-for-display|memory-only/);
+  assert.deepEqual(paths,[]);
+  ui.id('messages').querySelector('button').click();
+  await sync();
+  assert.deepEqual(paths,[getSiteRoute('flightStatus')]);
+});
+
+test('Agent errors preserve drafts, stale answers do not render and a suggested request is never submitted',t=>{
+  const {id,send,fill,sent}=widget(t,{area:'checkout',shortcuts:[]});
+  send('SUPPORT_CHAT_OPEN',{mode:'ALEXANDRA_AGENT'});
+  fill({input:'Help with my trip'});
+  id('sendBtn').click();
+  const pending=sent.at(-1).requestId;
+  send('SUPPORT_CHAT_AGENT_REPLY',{requestId:'other',reply:'Unrelated'});
+  assert.equal(id('messages').textContent,'');
+  send('SUPPORT_CHAT_ERROR',{action:'SUPPORT_CHAT_AGENT_MESSAGE',requestId:pending});
+  assert.equal(id('input').value,'Help with my trip');
+  assert.equal(id('sendBtn').disabled,false);
+  id('sendBtn').click();
+  const requestId=sent.at(-1).requestId;
+  fill({input:'Next question'});
+  send('SUPPORT_CHAT_AGENT_REPLY',{reply:'Use the form.',nextStep:'supportForm',requestId});
+  assert.equal(id('input').value,'Next question');
+  assert.equal(id('formSheet').classList.contains('open'),false);
+  id('messages').querySelector('button').click();
+  assert.equal(id('formSheet').classList.contains('open'),true);
+  assert.equal(sent.some(m=>m.type==='SUPPORT_CHAT_SUBMIT_FORM'),false);
+});
+
+test('Private details are left out of accepted chat history and checkout ignores model navigation',t=>{
+  const {id,send,fill,sent}=widget(t,{area:'checkout',shortcuts:['myTrips']});
+  send('SUPPORT_CHAT_OPEN',{mode:'ALEXANDRA_AGENT'});
+  fill({input:'My PNR is ABC123'});
+  id('sendBtn').click();
+  const requestId=sent.at(-1).requestId;
+  send('SUPPORT_CHAT_AGENT_REPLY',{notice:'private',nextStep:'myTrips',requestId});
+  assert.doesNotMatch(id('messages').textContent,/ABC123/);
+  assert.equal(id('messages').querySelector('button'),null);
+  assert.doesNotMatch(JSON.stringify(sent.at(-1)),/ABC123/);
+  send('SUPPORT_CHAT_FORCE_CLOSE',{});
+  send('SUPPORT_CHAT_AGENT_REPLY',{requestId,reply:'Late'});
+  assert.equal(id('messages').textContent,'');
 });

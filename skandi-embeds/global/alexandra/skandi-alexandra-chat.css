@@ -200,6 +200,13 @@
 .msg strong { color:#206272; font-size:12px }
 .msg.mine { background:var(--lagoon); color:white }
 .msg.mine strong { color:var(--aqua) }
+.msg.remote > small { display:block; color:#365266; font-size:12px; margin-top:8px; line-height:1.45 }
+.msg.remote > button {
+  display:block; min-height:40px; margin-top:10px; padding:8px 14px; border-radius:12px;
+  border:1px solid #a9d4da; color:var(--navy); background:#eefaf9; font-size:14px; font-weight:650;
+}
+.msg.remote > button:hover { background:#d6f2f0 }
+.host[data-presence=thinking] .dot { background:var(--aqua) }
 .msg.system { color:#365266; background:#e4eef4; font-size:13px }
 .alex-actions { display:flex; gap:7px; flex-wrap:wrap; padding:10px 12px; border-top:1px solid var(--line) }
 .alex-actions button,#alexTools button,#alexResults button {

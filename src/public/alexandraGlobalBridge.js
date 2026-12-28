@@ -3,6 +3,8 @@ import { session } from 'wix-storage-frontend';
 import { currentMember } from 'wix-members-frontend';
 import {
   startAlexandraLiveKitSession,
+  startAlexandraChatSession,
+  sendAlexandraAgentMessage,
   getCustomerSupportBootstrap,
   createCustomerSupportCase,
   getCustomerSupportCase,
@@ -109,6 +111,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   const bound = new WeakSet();
   let path = initialPath, currentHost, panelElement, state = conversation(), memberId, bootstrap, profilePromise;
   let generation = 0, launch, alexandraRoom, humanRoom, pendingOpen;
+  // The signed direct-agent continuation is never posted to an iframe or saved in tab storage.
+  let agentSession;
   const inFlight = new Map();
   // Keep only opaque operation IDs in memory, never messages or case details.
   const acknowledged = new Set();
@@ -121,7 +125,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       : ['country','destinations','hotelList','hotels','tours','packages','carRental'].some(here) ? 'explore'
       : ['flights','travelInfo','flightStatus','baggageAllowance'].some(here) ? 'flight'
       : ['myProfile','storeConfirmation','club'].some(here) ? 'account' : 'general';
-    const shortcuts = checkout ? [] : ['myTrips','travelInfo','destinations'].filter(key => !here(key));
+    const shortcuts = checkout ? [] : ['myTrips','travelInfo','destinations','flightStatus'].filter(key => !here(key));
     return { area, shortcuts };
   }
   let travelGuidePath = "";
@@ -213,6 +217,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     acknowledged.clear();
     launch = null;
     alexandraRoom = null;
+    agentSession = null;
     humanRoom = null;
     pendingOpen = null;
     bootstrap = null;
@@ -289,13 +294,18 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
           return;
         }
 
+        if (host.agent && agentSession && !retry) {
+          post(host, 'SUPPORT_CHAT_OPEN', { mode:'ALEXANDRA_AGENT', open:state.open }, requestId);
+          return;
+        }
         if (alexandraRoom?.expires > Date.now() && alexandraRoom.instance === host.instance && !retry) {
           publishRoom(currentHost, alexandraRoom.session, 'ALEXANDRA', requestId);
           return;
         }
         const siteSettings = settings();
         const resumeTicket = state.resumeTicket;
-        const result = await startAlexandraLiveKitSession({
+        const start = host.agent && !resumeTicket ? startAlexandraChatSession : startAlexandraLiveKitSession;
+        const result = await start({
           locale: siteSettings.locale || LOCALES[siteSettings.language],
           currency: siteSettings.currency,
           pagePath: travelGuidePath || path,
@@ -309,7 +319,16 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
           return;
         }
         const room = object(result?.session);
+        if (result?.ok && room.transport === 'OPENAI_TEXT' && room.ticket && host.agent) {
+          if (host !== currentHost) return;
+          agentSession = room;
+          alexandraRoom = null;
+          commit({ resumeTicket:'', expired:false });
+          post(host,'SUPPORT_CHAT_OPEN',{ mode:'ALEXANDRA_AGENT', open:state.open },requestId);
+          return;
+        }
         if (!result?.ok || !room.sessionId || !room.url || !room.token || !room.roomName) throw new Error('Unconfirmed LiveKit session');
+        agentSession = null;
         alexandraRoom = { session: room, expires: Date.now() + 14 * 60 * 1000, instance: currentHost?.instance };
         commit({ resumeTicket: room.resumeTicket, expired: false });
         publishRoom(currentHost, room, 'ALEXANDRA', requestId);
@@ -366,6 +385,45 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     if (state.resumeTicket || state.human?.status === 'live') return connect(host);
   }
 
+  async function askAgent(host, payload, requestId) {
+    const type = 'SUPPORT_CHAT_AGENT_MESSAGE', operation = type + '/' + requestId;
+    const message = typeof payload.content === 'string' ? payload.content.trim() : '';
+    if (!requestId || !host.agent || !agentSession || state.human || !state.open ||
+        !message || message.length > 2000 || acknowledged.has(operation) || inFlight.has(type)) return;
+    const started = generation, selected = agentSession;
+    inFlight.set(type,requestId);
+    let timer;
+    try {
+      const site = settings() || {};
+      const result = await Promise.race([
+        sendAlexandraAgentMessage({ session:selected, message, area:travelTools().area,
+          locale:LOCALES[site.language] || site.locale || 'en-US' }),
+        new Promise((_,reject) => { timer = setTimeout(() => reject(new Error('Timeout')), 15500); })
+      ]);
+      if (started !== generation || selected !== agentSession || !allowed() || state.human) return;
+      if (!result?.ok || (!result.reply && !['private','noMatch','lookupUnavailable'].includes(result.notice))) {
+        if (['AGENT_DISABLED','AGENT_EXPIRED','AGENT_LIMIT'].includes(result?.code)) agentSession = null;
+        throw new Error('Agent could not answer');
+      }
+      if (result.session?.ticket) agentSession = result.session;
+      else if (result.notice !== 'private') throw new Error('No continuation');
+      acknowledged.add(operation);
+      if (acknowledged.size > 64) acknowledged.delete(acknowledged.values().next().value);
+      if (host !== currentHost) return; // A replaced frame keeps its draft. Do not post to a different instance.
+      const tools = travelTools();
+      const nextStep = result.nextStep === 'supportForm' || tools.shortcuts.includes(result.nextStep) ? result.nextStep : '';
+      post(host,'SUPPORT_CHAT_AGENT_REPLY',{ reply:clean(result.reply,1700), notice:result.notice,
+        sources:result.sources, nextStep },requestId);
+    } catch (_) {
+      if (started === generation && host === currentHost && allowed() && !state.human) {
+        post(host,'SUPPORT_CHAT_ERROR',{action:type,reconnect:!agentSession},requestId);
+      }
+    } finally {
+      clearTimeout(timer);
+      if (started === generation && inFlight.get(type) === requestId) inFlight.delete(type);
+    }
+  }
+
   async function runAction(type, payload, requestId) {
     const operation = type + '/' + requestId;
     if (requestId && acknowledged.has(operation)) return;
@@ -406,7 +464,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         result = await addCustomerLiveSupportMessage({ caseId: state.caseId, content: clean(payload.content, 12000) });
         response = 'SUPPORT_CHAT_HUMAN_MESSAGE_SAVED';
       } else {
-        result = await createCustomerSupportCase({ input: { ...object(payload.input), source: 'alexandra-widget', sourceChannel: 'ALEXANDRA_LIVEKIT', sourcePage: path } });
+        result = await createCustomerSupportCase({ input: { ...object(payload.input), source: 'alexandra-widget', sourceChannel: agentSession ? 'ALEXANDRA' : 'ALEXANDRA_LIVEKIT', sourcePage: path } });
         response = 'SUPPORT_CHAT_CASE_CREATED';
       }
       if (started !== generation || !allowed()) return;
@@ -417,6 +475,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         if (!clean(result?.caseId, 160) || !['live', 'queued', 'closed'].includes(result.status) ||
             (result.status === 'live' && !result.livekitSession)) throw new Error('Unconfirmed human handoff');
         commit({ caseId: result.caseId, human: result, resumeTicket: '' });
+        agentSession = null;
         alexandraRoom = null;
         humanRoom = null;
       } else if (type === 'SUPPORT_CHAT_SUBMIT_FORM') {
@@ -454,7 +513,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       if (!global && !inlineChatEmbeds.has(path)) return;
       let newWidget = false;
       if (!host || host.instance !== instance || host.element !== element) {
-        host = { element, instance, global, greetingSupported: payload.greetingSupported === true };
+        host = { element, instance, global, greetingSupported: payload.greetingSupported === true,
+          agent: Boolean(instance) && payload.agentText === true };
         hosts.set(key, host);
         newWidget = true;
       }
@@ -485,6 +545,9 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     switch (message.type) {
       case 'SUPPORT_CHAT_START_ALEXANDRA':
         await open({ requestId, retry: payload.reconnect === true || state.expired });
+        break;
+      case 'SUPPORT_CHAT_AGENT_MESSAGE':
+        await askAgent(host, payload, requestId);
         break;
       case 'SUPPORT_CHAT_SNAPSHOT':
         commit({ messages: payload.messages, draft: payload.draft });
@@ -543,6 +606,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       pendingOpen = null;
       launch = null;
       alexandraRoom = null;
+      agentSession = null;
       humanRoom = null;
       ++generation;
       inFlight.clear();
