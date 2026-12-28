@@ -285,9 +285,9 @@
   stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
 }
 .send svg { width:22px; height:22px }
-/* The embedded page navigation stays above the iframe's chat layer. */
+/* The compiled shell already reserves the space its navigation uses. */
 @media (max-width:1020px) {
-  .host.alex-inline { height:calc(var(--vvh) - 80px - var(--safe-bottom)) }
+  .host.alex-inline { height:100%; max-height:var(--vvh) }
   .alex-inline .panel { max-height:calc(100% - 18px) }
 }
 @media (max-width:699px) {

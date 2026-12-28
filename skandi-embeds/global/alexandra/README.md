@@ -1,6 +1,13 @@
 # Alexandra public chat
 
-The public master controller owns the Wix HTML component `#skandiAlexandraGlobalEmbed`. The component uses the same `skandi-alexandra-chat.html`, `.css` and `.js` as the Help Center. When the sitewide component is available, the Help Center button and the mobile menu open that conversation.
+## INFO / LOG — 2026-12-28 · Public page coverage
+
+The builder includes one Alexandra component in each public page. This supersedes the earlier instructions to add a Wix section to every customer template. Existing page receivers, including the Home receiver, load the widget with their page. No separate Alexandra HTML installation is needed for those pages.
+
+- `src/public/siteMap.js` adds the same component to the registered public pages, including Booking and the Store. Aliases use their canonical build. Staff logins, RIAINTRA and ALTEA are excluded. Flight Status hides the launcher in kiosk mode.
+- `masterPage.js` and `alexandraGlobalBridge.js` accept only the owning page component. The Help Center forwards its own messages. Special Assistance uses the existing single-component verification. Keep the registered Wix IDs unchanged.
+- A current global widget can keep an existing conversation across pages. A receiver with direct chat support takes priority over a legacy section. The master deactivates the second widget and keeps the greeting, draft and conversation in the same tab. The room library loads on demand for LiveKit sessions.
+- The current build covers 36 public pages and four aliases. Packages, Club Support and Travel Assistant await source files. The standalone `/hotels` route awaits a verified Wix binding. These routes and Wix-native surfaces without receivers can only use an existing supported Wix section. The destination hotel list is a separate working build.
 
 ## INFO / LOG — 2026-12-28 · Optional OpenAI agent
 
@@ -36,9 +43,10 @@ Provider references include [function calling](https://developers.openai.com/api
 
 ## Wix Studio installation
 
-1. Sync the tested GitHub code to the SKANDI TRAVELS Wix site. Install the complete standalone `skandi-alexandra-chat.html` from the Wix installation ZIP in the existing `#skandiAlexandraGlobalEmbed`, or create an HTML Embed Code component with that ID if it is absent.
-2. Place the component directly in a dedicated global section named **Alexandra Chat**. Use **Global Sections → Add to More Pages** for customer pages and templates that accept it. Include the section in new public templates. My Club Profile, Store checkout and Store order confirmation can use the same chat through their existing universal receivers if Wix refuses the shared section. Wix hosts its separate native payment checkout outside the page editor. Keep the section and component visible at all breakpoints and retain their default positioning. The master applies Wix custom classes to the section and `src/styles/global.css` anchors it in the viewport and resizes the iframe. Keep the existing Help Center receiver and component ID.
-3. Preview and test Home, Travel Info, the Help Center, a destination, Booking, and a native Stores page on desktop and mobile. Start one chat, switch pages, minimize and reopen it, and check that a draft and the same room survive. Check that the panel stays hidden on RIA INTRA and ALTEA. Publish the site after Wix preview validation and deployment approval.
+1. After the PR merges, verify that the main build published the new manifest and page files. Keep each existing page receiver and the same Wix component ID. Allow for caching when testing on Wix.
+2. Sync `src/public/siteMap.js`, `src/public/alexandraGlobalBridge.js`, `src/pages/masterPage.js` and `src/styles/global.css` together. The shared backend introduced in PR #319 must also be present. No provider settings change in this update.
+3. Leave any existing `#skandiAlexandraGlobalEmbed` in its dedicated global section for legacy pages. Keep the section attached to the page layout so the master can manage its visibility and dimensions. Pages that use only the compiled receiver need no global section. Wix controls its native payment checkout separately.
+4. In Wix Preview, check a guest and a signed-in customer on Home, Travel Info, Special Assistance, Help, Booking, Store checkout and a destination. Verify a single launcher, mobile menu access, language, minimizing, drafts and a page change. Confirm staff pages and the Flight Status kiosk stay clear. Publish only after approval.
 
 ## LiveKit conversation lifecycle
 

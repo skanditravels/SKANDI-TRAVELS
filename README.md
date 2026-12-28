@@ -26,6 +26,8 @@ When sources are removed or invalidated, the manifest stops advertising their ou
 | ALTEA | `altea-embeds/global/altea-{header,footer}.*` and shared mobile navigation | Operational header and footer on desktop, ALTEA bottom bar with authorized tools at narrow widths |
 | Chrome-free | Canonical master rules | No injected global chrome |
 
+[Alexandra](skandi-embeds/global/alexandra/README.md) is a shared page component. Every public receiver gets one copy, including Booking and the Store. The master selects a single active widget when a Wix global section is also installed. Existing receivers need no extra HTML. RIAINTRA and ALTEA builds exclude customer chat.
+
 The separate RIAINTRA and ALTEA global components are now extracted from HTML_REF. Public components are never substituted. The [HTML_REF migration report](docs/html-ref-migration.md) maps all 75 HTML payloads to their split source folders and records source conflicts and pages that need additional integration work. RIAINTRA login, Start, Home, GroupTalk, Booking and the Store checkout routes use their own layouts. Home uses its app list on desktop and an Apps button on mobile. Staff child pages retain their existing navigation. The Store keeps its own desktop header and footer and adds the shared SKANDI bottom bar on mobile.
 
 
@@ -48,7 +50,7 @@ The compiler isolates component JavaScript and document queries, scopes CSS whil
 Use [wix-installation.csv](dist/wix-installation.csv) for exact source-verified page names, canonical routes, controller paths, component ID candidates, source paths, chrome, geometry and blockers.
 
 1. Review and merge the repository changes. Run the workflow on `main`; confirm the generated commit was actually pushed.
-2. Publish `src/public/siteMap.js`, `src/public/alexandraGlobalBridge.js` and `src/pages/masterPage.js` together through the existing Wix/Velo Git integration. Their changes add canonical receiver authorization and route compiled mobile messages to the existing owner. Backend files and page data controllers are unchanged.
+2. Publish `src/public/siteMap.js`, `src/public/alexandraGlobalBridge.js`, `src/pages/masterPage.js` and `src/styles/global.css` together through the existing Wix/Velo Git integration. Their changes add canonical receiver authorization and route compiled mobile messages to the existing owner. Backend files and page data controllers are unchanged.
 3. For an eligible page, confirm the actual installed Wix HTML component matches the matrix. Paste the complete `skandi-embeds/receiver/skandi-wix-universal-receiver.html` once into that original component. Do not add another iframe or change the component ID. Confirm desktop and mobile full-width/viewport geometry in Wix; internal CSS cannot resize an incorrectly configured outer iframe.
 4. Publish Wix and test the page's original message/data/authentication flows, menus, newsletter and responsive behavior. Only the universal receiver's successful startup opts the page into suppressing separate Wix chrome. Keep the separate cookie-consent component.
 5. Keep Home's current `skandi-wix-receiver.html` installation until equivalent live universal-receiver testing passes. Keep all pending, blocked, native commerce and multi-component implementations in place.

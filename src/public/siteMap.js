@@ -252,7 +252,7 @@ const ALEXANDRA_CHAT_COMPONENT = Object.freeze({
   key: 'support-chat', sourceDirectory: 'skandi-embeds/global/alexandra',
   stem: 'skandi-alexandra-chat', mount: 'skandi-support-chat-root', shared: true
 });
-export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
+const pageBindings = {
   "expiredResetLink": {
     "controller": "src/pages/Expired Reset Link.anxhe.js",
     "embedIds": ["#expiredResetEmbed"],
@@ -609,8 +609,7 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     ],
     "sources": [
       "SKANDI_MY_PROFILE"
-    ],
-    "components": [ALEXANDRA_CHAT_COMPONENT]
+    ]
   },
   "newsroom": {
     "controller": "src/pages/Newsroom.vn46g.js",
@@ -731,8 +730,7 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     ],
     "sources": [
       "SKANDI_STORE_CHECKOUT"
-    ],
-    "components": [ALEXANDRA_CHAT_COMPONENT]
+    ]
   },
   "storeConfirmation": {
     "controller": "src/pages/Order Confirmation.u5zzl.js",
@@ -741,8 +739,7 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
     ],
     "sources": [
       "SKANDI_STORE_CONFIRMATION"
-    ],
-    "components": [ALEXANDRA_CHAT_COMPONENT]
+    ]
   },
   "support": {
     "controller": "src/pages/Support.k0iqp.js",
@@ -754,10 +751,9 @@ export const PAGE_BUILD_INTEGRATIONS = Object.freeze({
       "help-center",
       "SKANDI_SUPPORT_PUBLIC"
     ],
-    "components": [ALEXANDRA_CHAT_COMPONENT],
     "note": "The shared support chat is compiled into the Help Center component."
   }
-});
+};
 
 // These rules were moved unchanged from masterPage.js so compilation and Wix agree.
 export const INTERNAL_PATH_PREFIXES = Object.freeze(["/riaintra", "/altea", "/_functions"]);
@@ -775,6 +771,15 @@ export function getPageFamily(route) {
   if (ALTEA_PATH_PREFIXES.some(under)) return "altea";
   return INTERNAL_PATH_PREFIXES.some(under) ? "riaintra" : "public";
 }
+// Public receivers share one widget, including pages with their own navigation.
+// Aliases use the canonical build. Staff entry pages never inherit customer chat.
+export const PAGE_BUILD_INTEGRATIONS = Object.freeze(Object.fromEntries(
+  Object.entries(pageBindings).map(([key, binding]) => {
+    const route = getSiteRoute(key);
+    if (!route || getPageFamily(route) !== "public" || binding.legacyRedirect) return [key, binding];
+    return [key, { ...binding, components: [...(binding.components || []), ALEXANDRA_CHAT_COMPONENT] }];
+  })
+));
 export function getPageChrome(route) {
   return CHROME_FREE_PATHS.includes(normalizeSitePath(route)) ? "none" : getPageFamily(route);
 }

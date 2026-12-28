@@ -485,6 +485,27 @@
     if (!open || sheet) { unread++; updateUnread(); }
   }
 
+  // Browsing, quick help and direct text sessions never need the room SDK.
+  let clientLoad;
+  function loadRoomClient() {
+    if (clientLoad) return clientLoad;
+    clientLoad = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const finish = () => {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        script.remove();
+        if (window.LivekitClient?.Room) resolve(window.LivekitClient);
+        else reject(new Error("LiveKit client unavailable"));
+      };
+      const timer = setTimeout(finish, 12000);
+      script.onload = script.onerror = finish;
+      script.src = "https://cdn.jsdelivr.net/npm/livekit-client@2.23.0/dist/livekit-client.umd.min.js";
+      document.head.appendChild(script);
+    }).finally(() => { clientLoad = null; });
+    return clientLoad;
+  }
+
   async function connectRoom(session, nextMode) {
     if (nextMode !== mode) { disconnect(); setMode(nextMode); }
     connectionRequested = false;
@@ -493,20 +514,32 @@
       commandState();
       return;
     }
-    if (!session?.url || !session?.token || !window.LivekitClient) {
+    if (!session?.url || !session?.token) {
       unavailable();
       commandState();
       return;
     }
     disconnect();
     const epoch = roomEpoch;
-    const { Room, RoomEvent } = window.LivekitClient;
-    const nextRoom = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: false });
-    room = nextRoom;
     roomSession = session;
     connecting = true;
     setMode(nextMode);
     presence("busy");
+    let nextRoom, RoomEvent;
+    try {
+      const client = window.LivekitClient || await loadRoomClient();
+      if (epoch !== roomEpoch || !active) return;
+      RoomEvent = client.RoomEvent;
+      nextRoom = new client.Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: false });
+    } catch (_) {
+      if (epoch === roomEpoch) {
+        connecting = false;
+        roomSession = null;
+        unavailable();
+      }
+      return;
+    }
+    room = nextRoom;
     const isCurrent = () => epoch === roomEpoch && room === nextRoom;
     const topic = nextMode === "ALEXANDRA" ? session.transcriptionTopic || "lk.transcription" : session.textTopic || HUMAN_TOPIC;
     nextRoom.registerTextStreamHandler(topic, async (reader, participant) => {

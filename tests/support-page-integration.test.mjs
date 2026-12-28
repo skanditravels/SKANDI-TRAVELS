@@ -10,6 +10,21 @@ const {JSDOM,VirtualConsole}=require('jsdom');
 const {parse}=require('acorn');
 const root=new URL('..',import.meta.url).pathname;
 
+test('every buildable public route has one shared Alexandra component, including pages without shared navigation',async()=>{
+  const {rows}=await inventory(root);
+  const pages=rows.filter(row=>row.status==='COMPLETE SOURCE' && !row.issues.length);
+  assert.ok(pages.some(p=>p.family==='public' && p.chrome==='none'));
+  assert.ok(pages.some(p=>p.family!=='public'));
+  for(const page of pages){
+    const widgets=page.components.filter(c=>c.key==='support-chat');
+    assert.equal(widgets.length,page.family==='public'?1:0,page.key);
+    if(!widgets.length)continue;
+    assert.equal(widgets[0].mount,'skandi-support-chat-root');
+    assert.equal(widgets[0].sourceDirectory,'skandi-embeds/global/alexandra');
+    assert.equal(widgets[0].status,'COMPLETE SOURCE');
+  }
+});
+
 test('compiled Help Center mounts its support chat and emits both bridge ready messages',async t=>{
   const {rows}=await inventory(root), row=rows.find(x=>x.key==='support');
   assert.deepEqual(row.issues,[]);
@@ -71,8 +86,12 @@ test('chat does not claim connection or discard an unsent message when LiveKit i
   const html=await compilePage(root,row),sent=[];
   let parent;const dom=new JSDOM(html,{url:'https://embed.example',runScripts:'dangerously',pretendToBeVisual:true,beforeParse(w){parent={postMessage:m=>sent.push(m)};Object.defineProperty(w,'parent',{value:parent});w.HTMLElement.prototype.scrollIntoView=function(){};}});
   t.after(()=>dom.window.close());const w=dom.window,doc=w.document;
+  assert.equal(doc.querySelector('script[src*="livekit-client"]'),null);
   w.dispatchEvent(new w.MessageEvent('message',{source:parent,data:{source:'SKANDI_WIX_PARENT',type:'SUPPORT_CHAT_HOST_STATE',payload:{active:true}}}));
   w.dispatchEvent(new w.MessageEvent('message',{source:parent,data:{source:'SKANDI_WIX_PARENT',type:'SUPPORT_CHAT_OPEN',payload:{mode:'ALEXANDRA',alexandraSession:{url:'wss://example.test',token:'test'}}}}));
+  const sdk=doc.querySelector('script[src*="livekit-client"]');
+  assert.ok(sdk);
+  sdk.dispatchEvent(new w.Event('error'));
   await new Promise(resolve=>setImmediate(resolve));
   assert.match(doc.querySelector('#messages').textContent,/could not connect/i);
   assert.doesNotMatch(doc.querySelector('#messages').textContent,/Hi, I’m Alexandra/);
