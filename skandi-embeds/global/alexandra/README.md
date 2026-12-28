@@ -1,5 +1,20 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-28 · LiveKit restored
+
+Wix selected `livekit` through `SKANDI_ALEXANDRA_PROVIDER` for new chats. The optional direct agent and its configuration remain available. The AX references below apply only to direct OpenAI replies. The production Agent Builder deployment changed its tools only. No receiver or site code change is needed for that switch.
+
+Wix explicitly dispatches `alexandra-prod` in the existing LiveKit project. Keep the widget's visitor text on `lk.chat` and plain agent replies on `lk.transcription`. Keep audio subscriptions off. After a change, verify a fresh room has a connected visitor and an agent before testing the tools.
+
+| LiveKit action | Website contract |
+| --- | --- |
+| HTTP tool `search_travel_info` | Send a JSON POST to `https://www.skanditravels.com/_functions/alexandraTravelInfo` with required strings `query` and `locale`. Set `Authorization` to `Bearer {{secrets.SKANDI_ALEXANDRA_GATEWAY_TOKEN}}` and `Content-Type` to `application/json`. Keep Silent off. Use only public names and topics. |
+| Client tool `open_support_form` | Open a draft after the traveler requests or accepts the form. Optional strings are `category`, `subject` and `message`. The traveler reviews and submits the draft. Keep Silent off. |
+
+Use the same gateway credential in the agent and Wix secret stores. Never paste a raw credential or an instruction to insert a token into the HTTP header. The former `open_login`, `open_my_booking` and `open_travel_support` callbacks have no matching handlers in this widget. Use the existing My profile and My trips navigation. Leave human handoff and case writes outside this agent configuration.
+
+Verify a published airline result and opening the baggage support form without submitting. If the room cannot connect, distinguish WebSocket signaling from the WebRTC peer connection. Check a 403 from the lookup separately against the shared gateway configuration. See [Agent Builder](https://docs.livekit.io/agents/start/builder/), [text streams](https://docs.livekit.io/agents/multimodality/text/) and [connection troubleshooting](https://docs.livekit.io/deploy/admin/firewall/).
+
 ## INFO / LOG — 2026-12-28 · Direct replies in Wix
 
 Opening the chat verifies local settings and creates a signed session. Only a normal message tests a provider reply. The backend uses `wix-fetch` and enforces its 11-second deadline even when `AbortController` is absent. A delayed result cannot start another model or tool request after the timeout. Failed turns preserve the draft and require a deliberate retry.
