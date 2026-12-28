@@ -1994,7 +1994,7 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   text-underline-offset: 4px;
 }
 #skandi-home-content .home-text-button:hover { text-decoration: underline; }
-#skandi-home-content .home-map-link::after, #skandi-home-content .home-trip-action > span::before {
+#skandi-home-content .home-map-link::after {
   display: inline-block;
   width: 9px;
   height: 9px;
@@ -2005,100 +2005,195 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 }
 #skandi-home-content .home-map-link::after { margin-left: 7px; }
 #skandi-home-content .home-section-head { margin-bottom: 15px; }
-#skandi-home-content .home-facets { display: flex; flex-wrap: wrap; gap: 5px; }
-#skandi-home-content .home-facets button {
-  min-height: 41px;
-  padding: 6px 12px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  color: var(--home-copy);
-  background: transparent;
-  font-size: 14px;
-  font-weight: 600;
+/* A short index under the search and a single set of discovery controls. */
+#skandi-home-content .home-shortcuts {
+  display:flex; align-items:stretch; justify-content:space-evenly; flex-wrap:wrap;
+  gap:4px; padding:22px 0 17px; border-bottom:1px solid var(--home-line);
 }
-#skandi-home-content .home-facets button:hover { background: #f0f5fa; }
-#skandi-home-content .home-facets button[aria-pressed="true"] { border-color: #cddfee; color: var(--home-blue-deep); background: var(--home-blue-soft); }
-#skandi-home-content .home-discovery-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+#skandi-home-content .home-shortcuts button, #skandi-home-content #discovery-tools button {
+  display:inline-flex; justify-content:center; align-items:center; gap:9px;
+  background:transparent; color:var(--home-ink); font-size:14px; font-weight:600;
+}
+#skandi-home-content .home-shortcuts button {
+  min-height:48px; padding:10px; border:none; border-radius:10px;
+  flex:1 1 auto; line-height:1.3; overflow-wrap:anywhere;
+}
+#skandi-home-content .home-shortcuts svg, #skandi-home-content #discovery-tools svg { flex:none; }
+#skandi-home-content .home-shortcuts svg { color:var(--home-blue); }
+#skandi-home-content .home-shortcuts button:hover { background:var(--home-blue-soft); }
+#skandi-home-content #home-editorial .content-section { scroll-margin-top:66px; overflow-wrap:anywhere; }
+#skandi-home-content #home-editorial .home-section-head h2 { flex:1 1 auto; margin:0; text-wrap:balance; }
+#skandi-home-content #home-editorial .home-section-head { margin-bottom:7px; }
+#skandi-home-content #home-editorial .home-section-head > .home-text-button { flex-shrink:0; max-width:100%; }
+#skandi-home-content #home-editorial .home-section-intro { margin-bottom:21px; }
+#skandi-home-content #home-browse-tools { margin-bottom:20px; }
+#skandi-home-content .home-browse { display:flex; flex-direction:column; gap:14px; }
+#skandi-home-content .home-facets { display:flex; flex-wrap:wrap; gap:6px 18px; }
+#skandi-home-content #home-interest-filters { min-width:0; max-width:100%; flex-wrap:nowrap; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin; }
+#skandi-home-content #home-interest-filters button { flex:none; scroll-snap-align:start; }
+#skandi-home-content #home-interest-filters button:focus-visible { outline-offset:-2px; }
+#skandi-home-content #home-editorial .home-facets button {
+  min-height:44px; padding:6px 0; border:0; border-bottom:2px solid transparent;
+  background:none; color:var(--home-copy); font-size:14px; font-weight:550;
+}
+#skandi-home-content #home-editorial .home-facets button:hover { color:var(--home-ink); border-color:var(--home-line); }
+#skandi-home-content #home-editorial .home-facets button[aria-pressed=true] { color:var(--home-ink); border-color:var(--home-cyan); font-weight:720; }
+#skandi-home-content #discovery-tools { display:flex; align-items:stretch; gap:7px; flex-wrap:wrap; }
+#skandi-home-content #home-map-toggle { margin-inline-start:auto; }
+#skandi-home-content #discovery-tools > *, #skandi-home-content #discovery-saved, #skandi-home-content .home-expand {
+  min-height:44px; min-width:0; border-radius:12px; border:1px solid var(--home-line);
+  font-size:14px; font-weight:600; padding:9px 12px; background:var(--home-paper); color:var(--home-ink);
+}
+#skandi-home-content #discovery-tools select { cursor:pointer; max-width:100%; }
+#skandi-home-content #discovery-tools > :is(:hover,[aria-expanded=true],.is-filtered), #skandi-home-content #discovery-saved[aria-pressed=true],
+#skandi-home-content .home-expand:hover { border-color:var(--home-cyan); background:var(--home-blue-soft); }
+#skandi-home-content #home-stay-filters { display:flex; flex-wrap:wrap; align-items:center; gap:10px 18px; border-top:1px solid var(--home-line); padding-top:15px; margin-top:16px; }
+#skandi-home-content #home-stay-filters small { color:var(--home-copy); flex:1 1 260px; line-height:1.5; }
+#skandi-home-content #home-reset { text-decoration:underline; }
+#skandi-home-content .home-expand { display:block; width:fit-content; margin:20px auto 0; padding-inline:25px; border-radius:24px; }
+#skandi-home-content .home-expand::after { content:"＋"; margin-left:12px; }
+#skandi-home-content .home-expand[aria-expanded=true]::after { content:"−"; }
+#skandi-home-content .home-discovery-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:clamp(12px,1.6vw,22px); }
 #skandi-home-content .home-trip-card {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  grid-column: span 4;
-  align-items: flex-end;
-  width: 100%;
-  min-width: 0;
-  min-height: 230px;
-  aspect-ratio: 1.45;
-  padding: 18px 67px 19px 19px;
-  overflow: hidden;
-  border: 1px solid #163751;
-  border-radius: 18px;
-  background: #163751;
-  color: #fff;
+  position:relative; isolation:isolate; display:flex; flex-wrap:wrap; grid-column:span 4;
+  min-width:0; overflow:hidden; border-radius:18px;
 }
-#skandi-home-content .home-trip-card::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: linear-gradient(0deg, rgba(2, 32, 66, .9), rgba(2, 32, 66, .48) 49%, rgba(2, 32, 66, .02) 100%);
-  content: "";
-}
-#skandi-home-content .home-trip-card > img {
-  position: absolute;
-  z-index: -2;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform .28s ease;
-}
-#skandi-home-content .home-trip-card:hover > img { transform: scale(1.035); }
-#skandi-home-content .home-trip-card--text { border-color: var(--home-line); background: #f0f5fa; color: var(--home-ink); }
-#skandi-home-content .home-trip-card--text::after { display: none; }
-#skandi-home-content .home-trip-card-body { min-width: 0; }
-#skandi-home-content .home-trip-card small { color: #8fe7e8; font-size: 13px; font-weight: 750; }
-#skandi-home-content .home-trip-card--text small { color: var(--home-blue-deep); }
+#skandi-home-content .home-trip-card:only-child { grid-column:1/-1; }
+#skandi-home-content .home-trip-card:first-child:nth-last-child(2), #skandi-home-content .home-trip-card:first-child:nth-last-child(2) ~ article { grid-column:span 6; }
+#skandi-home-content .home-trip-card-body { min-width:0; flex:1 0 100%; }
+#skandi-home-content .home-trip-card > img { display:block; width:100%; object-fit:cover; transition:transform .28s ease; }
+#skandi-home-content .home-trip-card small { display:block; font-size:13px; font-weight:600; line-height:1.4; }
 #skandi-home-content .home-trip-card h3 {
-  max-width: 27ch;
-  margin: 5px 0 0;
-  color: inherit;
-  font-size: max(13px, clamp(20px, 2.1vw, 30px));
-  line-height: 1.14;
-  font-weight: 650;
-  letter-spacing: -.037em;
-  overflow-wrap: anywhere;
+  margin:5px 0 0; color:inherit; font-size:max(13px, clamp(21px,1.9vw,27px)); line-height:1.14;
+  font-weight:670; letter-spacing:-.035em; text-wrap:balance; overflow-wrap:anywhere;
 }
-#skandi-home-content .home-trip-card .home-price { display: grid; gap: 3px; margin: 8px 0 0; font-size: 13px; line-height: 1.36; }
-#skandi-home-content .home-trip-card .home-price strong { font-size: 15px; }
+#skandi-home-content .home-card-description { margin:10px 0 0; font-size:14px; line-height:1.55; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+#skandi-home-content .home-price { display:grid; gap:3px; margin:10px 0 0; font-size:13px; line-height:1.4; }
+#skandi-home-content .home-price strong { font-size:17px; }
 #skandi-home-content .home-trip-action {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: end;
-  justify-content: end;
-  width: 100%;
-  padding: 14px;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
+  position:absolute; inset:0; display:flex; align-items:end; justify-content:end; width:100%; height:100%;
+  padding:15px; border:0; border-radius:inherit; background:transparent; color:inherit; z-index:2;
 }
-#skandi-home-content .home-trip-action:focus-visible { outline: 3px solid #8fe7e8; outline-offset: -4px; }
+#skandi-home-content .home-trip-action:focus-visible { outline:3px solid var(--home-cyan); outline-offset:-4px; }
 #skandi-home-content .home-trip-action > span {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  display:grid; place-items:center; width:40px; height:40px; border:1px solid currentColor; border-radius:50%;
 }
-#skandi-home-content .home-trip-action > span::before { width: 11px; height: 11px; }
-#skandi-home-content .home-trip-action:hover > span { background: #fff; color: var(--home-blue-deep); }
-#skandi-home-content .home-trip-card--text .home-trip-action:hover > span { color: #fff; background: var(--home-blue-deep); }
+#skandi-home-content .home-trip-action > span::before { content:"↗\FE0E"; font-family:system-ui,sans-serif; font-size:21px; line-height:1; }
+#skandi-home-content .home-trip-action:hover > span { background:var(--home-ink); color:var(--home-paper); }
+#skandi-home-content .home-pick-dates, #skandi-home-content .home-compare, #skandi-home-content .card-locate {
+  position:relative; z-index:3; min-height:44px; font-size:13px; font-weight:650;
+  background:transparent; color:var(--home-blue); border:0; border-radius:8px; padding:6px;
+}
+#skandi-home-content .home-pick-dates:hover,#skandi-home-content .home-compare:hover,#skandi-home-content .card-locate:hover { text-decoration:underline; text-underline-offset:3px; }
+
+/* Let the landscape lead, with details and an independent date action. */
+#skandi-home-content #mixed-feed .home-trip-card {
+  align-content:end; align-items:end; color:#fff; background:#153754;
+  padding:clamp(18px,2vw,30px); min-height:265px;
+}
+#skandi-home-content #mixed-feed .home-card-photo { position:absolute; z-index:-2; inset:0; height:100%; }
+#skandi-home-content #mixed-feed .home-trip-card::after {
+  position:absolute; z-index:-1; inset:0; content:"";
+  background:linear-gradient(0deg, #031a32ec 0%,#051c369c 42%,#051c3612 100%);
+}
+#skandi-home-content #mixed-feed .home-trip-card:hover img { transform:scale(1.035); }
+#skandi-home-content #mixed-feed .home-trip-card-body { padding:52px 45px 0 0; }
+#skandi-home-content #mixed-feed .home-trip-card-body > small:first-child { letter-spacing:.035em; }
+#skandi-home-content #mixed-feed .home-card-season { margin-top:7px; font-weight:500; }
+#skandi-home-content #mixed-feed .home-card-description { display:none; }
+#skandi-home-content #mixed-feed .home-trip-card--text { background:var(--home-blue-soft); color:var(--home-ink); min-height:175px; }
+#skandi-home-content #mixed-feed .home-trip-card--text::after { display:none; }
+#skandi-home-content #mixed-feed .home-trip-card--text .home-card-description { display:-webkit-box; }
+#skandi-home-content #mixed-feed .home-pick-dates { border:1px solid #ffffff88; color:#fff; padding:9px 16px; border-radius:24px; margin-top:14px; background:#061f3644; }
+#skandi-home-content #mixed-feed .home-trip-card--text .home-pick-dates { background:var(--home-paper); color:var(--home-blue); }
+#skandi-home-content #mixed-feed .home-trip-action { padding:clamp(18px,2vw,30px); }
+#skandi-home-content #mixed-feed .home-trip-action:hover > span, #skandi-home-content #mixed-feed .home-pick-dates:hover { background:#fff; color:#022e64; }
+
+/* Hotel, package and excursion photos stay clear of the descriptive copy. */
+#skandi-home-content .home-commercial-section .home-trip-card {
+  background:var(--home-paper); border:1px solid var(--home-line); color:var(--home-ink);
+  align-content:start; align-items:center; padding:0 15px 65px;
+}
+#skandi-home-content .home-commercial-section .home-card-photo {
+  width:calc(100% + 30px); max-width:none; margin-inline:-15px;
+  height:222px; height:clamp(178px,16vw,248px); flex:none;
+}
+@media(min-width:900px){
+  #skandi-home-content .home-commercial-section .home-trip-card:only-child .home-card-photo { height:320px; }
+  #skandi-home-content .home-commercial-section .home-trip-card:first-child:nth-last-child(2) .home-card-photo,
+  #skandi-home-content .home-commercial-section .home-trip-card:nth-child(2):last-child .home-card-photo { height:268px; }
+}
+#skandi-home-content .home-commercial-section .home-trip-card-body { padding:20px 6px 0; }
+#skandi-home-content .home-commercial-section .home-trip-card small { color:var(--home-blue); }
+#skandi-home-content .home-commercial-section .home-card-description, #skandi-home-content .home-commercial-section .home-price span { color:var(--home-copy); }
+#skandi-home-content .home-commercial-section .home-trip-action > span { border-color:var(--home-line); }
+#skandi-home-content .home-commercial-section .home-trip-card--text .home-trip-card-body { padding-top:24px; }
+#skandi-home-content .home-commercial-section .home-trip-card--text:has(.card-save) .home-trip-card-body { padding-top:70px; }
+#skandi-home-content #home-hotels-grid .home-trip-card { flex-direction:column; align-items:stretch; padding-bottom:12px; }
+#skandi-home-content #home-hotels-grid .home-trip-card-body { flex:1 1 auto; padding-bottom:16px; }
+#skandi-home-content .home-hotel-tools { display:flex; align-items:center; gap:4px; flex-wrap:wrap; padding-right:48px; min-height:44px; }
+#skandi-home-content #home-hotels-grid .home-trip-card:not(:has(.home-hotel-tools)) { padding-bottom:60px; }
+#skandi-home-content .home-compare[aria-pressed=true] { background:var(--home-blue-soft); }
+#skandi-home-content .home-compare:disabled { opacity:.55; }
+#skandi-home-content #home-comparison {
+  margin-bottom:22px; padding:clamp(15px,2vw,24px); border-radius:16px; background:var(--home-blue-soft);
+  scroll-margin-top:76px; overflow-wrap:anywhere;
+}
+#skandi-home-content #home-comparison h3 { font-size:20px; margin:0; }
+#skandi-home-content #home-comparison p { font-size:14px; line-height:1.55; margin:8px 0; color:var(--home-copy); }
+#skandi-home-content .home-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; }
+#skandi-home-content .home-pair > :only-child { grid-column:1/-1; }
+#skandi-home-content .home-pair > div { display:flex; flex-direction:column; align-items:start; border-top:1px solid var(--home-line); }
+#skandi-home-content .home-pair small { font-weight:600; line-height:1.45; }
+#skandi-home-content .home-pair > div > button:first-child { font-size:18px; padding:12px 0; }
+#skandi-home-content .home-pair [data-remove-hotel] { margin-top:auto; }
+#skandi-home-content .home-pair .home-price strong { color:var(--home-ink); }
+@media(min-width:900px) {
+  #skandi-home-content #mixed-feed.is-editorial > :first-child:not(.home-trip-card--text) { grid-column:span 7; grid-row:span 2; min-height:476px; }
+  #skandi-home-content #mixed-feed.is-editorial > :first-child h3 { font-size:max(13px, clamp(32px,3.2vw,48px)); }
+  #skandi-home-content #mixed-feed.is-editorial > :first-child .home-card-description { display:-webkit-box; }
+  #skandi-home-content #mixed-feed.is-editorial:has(> :first-child:not(.home-trip-card--text)) > :is(:nth-child(2),:nth-child(3)) { grid-column:span 5; min-height:225px; padding:20px; }
+  #skandi-home-content #mixed-feed.is-editorial > :is(:nth-child(2),:nth-child(3)) .home-trip-card-body { padding-top:25px; }
+}
+@media(max-width:1040px) {
+  #skandi-home-content .home-shortcuts button { flex-direction:column; font-size:13px; gap:7px; padding:6px; flex:1 1 0; min-width:0; }
+  #skandi-home-content .home-commercial-section .home-trip-card { padding-inline:10px; }
+  #skandi-home-content .home-commercial-section .home-card-photo { width:calc(100% + 20px); margin-inline:-10px; }
+}
+@media(max-width:899px) {
+  #skandi-home-content .home-discovery-grid > .home-trip-card { grid-column:span 6; }
+  #skandi-home-content .home-discovery-grid > .home-trip-card:first-child:nth-last-child(3) { grid-column:1/-1; }
+}
+@media(max-width:760px) {
+  #skandi-home-content .home-shortcuts { padding:13px 0; gap:8px 4px; }
+  #skandi-home-content .home-shortcuts button { flex:1 1 28%; }
+  #skandi-home-content .home-shortcuts:has(> button:nth-child(4 of [data-jump]:not([hidden]))) [data-jump] { flex-basis:22%; }
+  #skandi-home-content #home-editorial .home-section-head { flex-wrap:wrap; gap:0 8px; }
+  #skandi-home-content #home-editorial .home-section-intro { margin-bottom:12px; }
+  #skandi-home-content #home-editorial .home-facets { gap:0 16px; }
+  #skandi-home-content #home-editorial .home-facets button { min-height:41px; }
+  #skandi-home-content #discovery-tools { width:100%; }
+  #skandi-home-content #discovery-tools > * { flex:1 1 auto; padding:8px; }
+  #skandi-home-content #discovery-tools select { font-size:16px; }
+  #skandi-home-content .home-browse { gap:10px; }
+  #skandi-home-content .home-pair { gap:14px; }
+  #skandi-home-content .home-pair > div > button:first-child { font-size:16px; }
+}
+@media(max-width:640px) {
+  #skandi-home-content #home-editorial .home-discovery-grid { grid-template-columns:minmax(0,1fr); }
+  #skandi-home-content #home-editorial .home-discovery-grid > .home-trip-card { grid-column:1; }
+  #skandi-home-content #mixed-feed .home-trip-card { min-height:220px; }
+  #skandi-home-content #mixed-feed .home-trip-card:first-child { min-height:265px; }
+  #skandi-home-content #mixed-feed .home-trip-card:first-child h3 { font-size:29px; }
+  #skandi-home-content .home-commercial-section .home-card-photo { height:195px; height:clamp(170px,51vw,255px); }
+  #skandi-home-content #discovery-tools > * { flex:1 0 42%; }
+}
 
 #skandi-home-content .home-service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-#skandi-home-content .home-service-grid article { padding: 15px 0; border-top: 1px solid #dbe3ef; }
+#skandi-home-content .home-service-grid article { padding: 22px 0; border-top: 1px solid var(--home-line); }
+#skandi-home-content .home-service-grid article::before { content:""; display:block; width:36px; height:3px; margin:-24px 0 20px; background:var(--home-blue); }
+#skandi-home-content .home-service-grid article:nth-child(2)::before { background:var(--home-cyan); }
+#skandi-home-content .home-service-grid article:nth-child(3)::before { background:#b79351; }
 #skandi-home-content .home-services h2 { margin-bottom: 20px; }
 #skandi-home-content .home-services h3 { margin: 0 0 7px; font-size: 19px; font-weight: 670; letter-spacing: -.025em; line-height: 1.25; }
 #skandi-home-content .home-collection-card {
@@ -2116,11 +2211,11 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   overflow: hidden;
   min-height: 235px;
   border-radius: 16px;
-  background: linear-gradient(115deg, var(--home-blue-deep) 52%, #046387);
+  background: linear-gradient(115deg, #042c54 47%, #09697b);
   color: #fff;
 }
 #skandi-home-content .home-voy-copy { padding: clamp(18px, 4.8vw, 52px); }
-#skandi-home-content .home-voy-copy h2 {
+#skandi-home-content #home-editorial .home-voy-copy #home-voy-title {
   margin: 0;
   font-family: Georgia, serif;
   font-size: max(13px, clamp(58px, 11vw, 110px));
@@ -2129,7 +2224,16 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
   letter-spacing: -.065em;
 }
 #skandi-home-content .home-voy-copy p { margin: 14px 0 17px; font-size: 16px; line-height: 1.45; color: #e1f0fa; }
-#skandi-home-content .home-voy-copy .home-solid-button { background: #fff; border-color: #fff; color: var(--home-blue-deep); }
+#skandi-home-content .home-voy-copy .home-solid-button { background: #fff; border-color: #fff; color: #022e64; }
+#skandi-home-content .home-voy-card:has(#home-voy-image[hidden]) { display:block; min-height:auto; }
+#skandi-home-content .home-voy-card:has(#home-voy-image[hidden]) .home-voy-cover { display:none; }
+@media(min-width:761px){
+  #skandi-home-content .home-voy-card:has(#home-voy-image[hidden]) .home-voy-copy { display:flex; flex-wrap:wrap; gap:24px; align-items:center; }
+  #skandi-home-content .home-voy-card:has(#home-voy-image[hidden]) .home-voy-copy p { flex:1 1 240px; }
+  #skandi-home-content .home-voy-card:has(#home-voy-image[hidden]) .home-voy-copy h2 { margin-right:24px; }
+  #skandi-home-content .home-collection-card { display:grid; grid-template-columns:1fr auto; column-gap:16px; align-items:center; }
+  #skandi-home-content .home-collection-card button { grid-column:2; grid-row:1/3; }
+}
 #skandi-home-content .home-voy-copy .home-solid-button:hover { background: #e4f4fd; color: var(--home-blue-deep); }
 #skandi-home-content .home-voy-cover {
   display: grid;
@@ -2207,11 +2311,6 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
 #skandi-home-content .skandi-toast.show { display: block; }
 #skandi-home-content .skandi-toast.error { background: #8a2733; }
 
-@media (min-width: 900px) {
-  #skandi-home-content .home-discovery-grid.is-editorial > :first-child:not(.home-trip-card--text) { grid-column: span 7; grid-row: span 2; aspect-ratio: auto; }
-  #skandi-home-content .home-discovery-grid.is-editorial > :first-child:not(.home-trip-card--text) h3 { max-width: 23ch; font-size: max(13px, clamp(29px, 3.1vw, 43px)); }
-  #skandi-home-content .home-discovery-grid.is-editorial:has(> :first-child:not(.home-trip-card--text)) > :is(:nth-child(2), :nth-child(3)) { grid-column: span 5; min-height: 215px; aspect-ratio: 2.24; }
-}
 @media (max-width: 1020px) {
   #skandi-home-content #hero-wrap { padding-top: max(28px, env(safe-area-inset-top, 0px)); }
   #skandi-home-content #hero-wrap::before {
@@ -2264,13 +2363,6 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
   #skandi-home-content .trust-box { padding: 8px; }
   #skandi-home-content .home-section-head { flex-wrap: wrap; gap: 3px 9px; margin-bottom: 9px; }
   #skandi-home-content .home-discovery, #skandi-home-content .home-services { padding-block: 25px; }
-  #skandi-home-content .home-trip-card { grid-column: span 6; aspect-ratio: 1.15; min-height: 166px; padding: 11px 43px 13px 11px; }
-  #skandi-home-content .home-discovery-grid { gap: 8px; }
-  #skandi-home-content .home-discovery-grid.is-editorial > :first-child:not(.home-trip-card--text) { grid-column: 1 / -1; aspect-ratio: 1.63; min-height: 0; }
-  #skandi-home-content .home-discovery-grid.is-editorial > :first-child h3 { font-size: max(13px, clamp(23px, 6vw, 31px)); }
-  #skandi-home-content .home-trip-card h3 { font-size: 17px; }
-  #skandi-home-content .home-trip-action { padding: 8px; }
-  #skandi-home-content .home-trip-action > span { width: 33px; height: 33px; }
   #skandi-home-content .home-planning { align-items: start; flex-direction: column; gap: 7px; }
   #skandi-home-content .home-planning-actions { flex-shrink: 1; justify-content: flex-start; }
   #skandi-home-content .home-service-grid { grid-template-columns: 1fr; gap: 1px; }
@@ -2300,45 +2392,36 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
   #skandi-home-content .collection-full { display: none; }
   #skandi-home-content .collection-short { display: inline; }
 }
-@media (max-width: 350px) {
-  #skandi-home-content .home-trip-card { grid-column: 1 / -1; aspect-ratio: 1.55; }
-}
 @media (prefers-reduced-motion: reduce) {
   #skandi-home-content *, #skandi-home-content *::before, #skandi-home-content *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
 /* Home commercial discovery: preserve the existing hero, search and shared shell. */
-#skandi-home-content .home-quick-services{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding-block:18px 4px}
-#skandi-home-content .home-quick-services button,#skandi-home-content .home-link-grid button{position:relative;min-width:0;min-height:52px;padding:12px 29px 12px 14px;border:1px solid var(--home-line);border-radius:10px;background:var(--home-paper);color:var(--home-blue-deep);font:inherit;font-size:14px;font-weight:650;text-align:left;overflow-wrap:anywhere}
-#skandi-home-content .home-quick-services button::after,#skandi-home-content .home-link-grid button::after{content:"";position:absolute;right:14px;top:50%;width:8px;height:8px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:translateY(-50%) rotate(45deg)}
-#skandi-home-content .home-quick-services button:hover,#skandi-home-content .home-link-grid button:hover{background:var(--home-blue-soft);border-color:#cddfee}
+#skandi-home-content .home-link-grid button{position:relative;min-width:0;min-height:52px;padding:12px 29px 12px 14px;border:1px solid var(--home-line);border-radius:10px;background:var(--home-paper);color:var(--home-blue-deep);font:inherit;font-size:14px;font-weight:650;text-align:left;overflow-wrap:anywhere}
+#skandi-home-content .home-link-grid button::after{content:"";position:absolute;right:14px;top:50%;width:8px;height:8px;border-top:1.5px solid currentColor;border-right:1.5px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+#skandi-home-content .home-link-grid button:hover{background:var(--home-blue-soft);border-color:#cddfee}
 #skandi-home-content .home-section-intro{color:var(--home-copy);font-size:15px;line-height:1.55;margin:0 0 16px;max-width:72ch}
 #skandi-home-content .home-commercial-section .home-section-head{margin-bottom:6px}
 #skandi-home-content .home-commercial-section .home-section-head h2{margin:0}
-#skandi-home-content .home-interest-filters{margin-bottom:10px}
 #skandi-home-content .home-commercial-section .home-facets{margin-bottom:12px}
 #skandi-home-content .home-collection-badge{position:absolute;top:10px;right:10px;z-index:1;pointer-events:none;display:flex;align-items:flex-start;justify-content:flex-end;width:clamp(70px,29%,118px);max-height:100px}
 #skandi-home-content .home-collection-badge img{display:block;width:100%;height:auto;max-height:100px;object-fit:contain;filter:drop-shadow(0 2px 3px rgba(0,0,0,.2))}
-#skandi-home-content .home-trip-card:has(.home-collection-badge){min-height:245px;padding-top:105px}
-#skandi-home-content .home-trip-action{z-index:2}
 #skandi-home-content .home-card-season{display:block;margin-top:5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #skandi-home-content .home-empty-selection{grid-column:1/-1;padding:14px;background:var(--home-blue-soft);border-radius:10px;color:var(--home-copy)}
-#skandi-home-content .home-link-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-#skandi-home-content .home-club-panel{display:flex;justify-content:space-between;align-items:center;gap:20px;border-radius:16px;padding:clamp(20px,4vw,42px);background:var(--home-blue-deep);color:#fff}
+#skandi-home-content .home-link-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:10px}
+#skandi-home-content .home-club-panel{display:flex;justify-content:space-between;align-items:center;gap:20px;border-radius:16px;padding:clamp(20px,4vw,42px);background:#1d2244;color:#fff}
 #skandi-home-content .home-club-panel h2{margin:6px 0 12px;font-size:max(13px, clamp(23px,3vw,35px));line-height:1.15;letter-spacing:-.03em}
 #skandi-home-content .home-club-panel p{margin:0;line-height:1.55;color:#e4f4fd}
 #skandi-home-content .home-club-panel .home-commercial-eyebrow{font-size:13px;font-weight:750;letter-spacing:.12em;color:#8fe7e8}
-#skandi-home-content .home-club-panel .home-solid-button{background:white;color:var(--home-blue-deep);border-color:white;flex-shrink:0}
+#skandi-home-content .home-club-panel .home-solid-button{background:white;color:#1d2244;border-color:white;flex-shrink:0;max-width:100%}
 #skandi-home-content #home-club{padding-block:20px 34px}
 #skandi-home-content #home-travel-info{padding-top:8px}
 @media(max-width:700px){
-  #skandi-home-content .home-quick-services{gap:6px}
-  #skandi-home-content .home-quick-services button,#skandi-home-content .home-link-grid button{padding:10px 22px 10px 10px;font-size:13px}
-  #skandi-home-content .home-quick-services button::after,#skandi-home-content .home-link-grid button::after{right:9px;width:6px;height:6px}
+  #skandi-home-content .home-link-grid button{padding:10px 22px 10px 10px;font-size:13px}
+  #skandi-home-content .home-link-grid button::after{right:9px;width:6px;height:6px}
   #skandi-home-content .home-link-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   #skandi-home-content .home-collection-badge{top:7px;right:7px;width:clamp(59px,35%,90px);max-height:70px}
   #skandi-home-content .home-collection-badge img{max-height:70px}
-  #skandi-home-content .home-trip-card:has(.home-collection-badge){min-height:198px;padding-top:78px}
   #skandi-home-content .home-club-panel{align-items:flex-start;flex-direction:column;gap:16px}
   #skandi-home-content .home-section-intro{font-size:14px}
 }
@@ -2386,14 +2469,14 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
 #skandi-home-content #home-budget p {margin:6px 0;color:var(--home-copy);line-height:1.5}
 #skandi-home-content #home-budget-form {margin-top:8px}
 #skandi-home-content .home-budget-field {background:var(--home-paper);max-width:100%}
-#skandi-home-content .home-assist,#skandi-home-content .home-flex,#skandi-home-content #plan-toggle,#skandi-home-content #plan-form>div,#skandi-home-content #journey-card,#skandi-home-content #discovery-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#skandi-home-content .home-assist,#skandi-home-content .home-flex,#skandi-home-content #plan-toggle,#skandi-home-content #plan-form>div,#skandi-home-content #journey-card {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 #skandi-home-content .home-assist {justify-content:space-between;border-top:1px solid var(--home-line);padding:7px 0;color:var(--home-copy)}
 #skandi-home-content #plan-toggle {background:none;border:0;color:var(--home-ink);font-weight:700;padding:2px}
 #skandi-home-content #plan-toggle img {border-radius:50%;object-fit:cover}
 #skandi-home-content #plan-toggle span:last-child {color:var(--home-blue)}
 #skandi-home-content #plan-form {padding:12px 0;color:var(--home-ink)}
 #skandi-home-content #plan-form label {display:block;font-weight:650;margin:0 0 10px}
-#skandi-home-content #plan-request,#skandi-home-content .home-flex select,#skandi-home-content #discovery-tools>* {padding:10px 12px;border-radius:12px;border:1px solid var(--home-line);background:var(--home-paper);color:var(--home-ink);min-height:44px;min-width:0}
+#skandi-home-content #plan-request,#skandi-home-content .home-flex select {padding:10px 12px;border-radius:12px;border:1px solid var(--home-line);background:var(--home-paper);color:var(--home-ink);min-height:44px;min-width:0}
 #skandi-home-content #plan-request {flex:1 1 250px;font-size:16px}
 #skandi-home-content #plan-answer:empty {display:none}
 #skandi-home-content #plan-ideas {align-items:stretch!important}
@@ -2401,8 +2484,6 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
 #skandi-home-content #plan-ideas button {display:block;width:100%;padding:9px;color:var(--home-ink);text-align:left;background:none;border:none}
 #skandi-home-content #plan-ideas button:hover {text-decoration:underline}
 #skandi-home-content #plan-ideas small {display:block;color:var(--home-copy);margin-top:4px}
-#skandi-home-content #discovery-tools {margin:0 0 16px}
-#skandi-home-content #discovery-tools [aria-pressed=true] {background:var(--home-blue-soft);border-color:var(--home-cyan)}
 #skandi-home-content #home-return-search,#skandi-home-content #home-edit-search,#skandi-home-content .location-close,#skandi-home-content .campaign-hidden {display:none!important}
 #skandi-home-content .suggestion-code {background:var(--home-blue-soft);color:var(--home-ink);font-size:13px;font-weight:700;padding:10px 6px;border-radius:9px}
 #skandi-home-content .suggestion-photo {width:48px;height:40px;border-radius:9px;object-fit:cover}
@@ -2412,21 +2493,14 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
 #skandi-home-content #home-feedback:not(:empty),#skandi-home-content #journey-card {max-width:var(--home-width);width:calc(100% - 2 * var(--home-inset));margin:24px auto 0;border-radius:18px;background:var(--home-blue-soft);padding:24px}
 #skandi-home-content #journey-card>div {margin-right:auto}
 #skandi-home-content #journey-card p {margin:6px 0 0}
-#skandi-home-content #home-personal .home-quick-services button {border:0;background:transparent;border-bottom:1px solid var(--home-line);border-radius:0;color:var(--home-ink)}
-#skandi-home-content #home-personal .home-quick-services button:hover {background:var(--home-blue-soft)}
 #skandi-home-content #home-editorial .content-section {padding-block:34px}
 #skandi-home-content #home-editorial .content-section h2 {font-size:max(13px, clamp(24px,3vw,42px));letter-spacing:-.045em}
-#skandi-home-content #home-editorial .home-trip-card {min-height:290px;border-radius:20px;padding-top:90px;overflow:hidden}
-#skandi-home-content #home-editorial .home-trip-card:only-child {grid-column:1/-1;aspect-ratio:auto}
 #skandi-home-content .home-trip-card .home-trip-action {touch-action:pan-y pinch-zoom}
-#skandi-home-content .card-save,#skandi-home-content .photo-next,#skandi-home-content .card-locate,#skandi-home-content .card-notice:not(:empty) {position:absolute;z-index:3;border-radius:60px;border:1px solid #ffffff52;color:white;background:#022342cc;min-height:40px;min-width:40px;top:14px;left:14px;padding:7px 10px}
+#skandi-home-content .card-save,#skandi-home-content .photo-next,#skandi-home-content .card-notice:not(:empty) {position:absolute;z-index:3;border-radius:60px;border:1px solid #ffffff52;color:white;background:#022342cc;min-height:40px;min-width:40px;top:14px;left:14px;padding:7px 10px}
 #skandi-home-content .card-save {font-size:23px;line-height:1}
 #skandi-home-content .card-save[aria-pressed=true] {background:white;color:#043468}
 #skandi-home-content .photo-next {left:64px;font-size:13px}
-#skandi-home-content .card-locate {top:auto;bottom:13px;font-size:13px;min-height:34px}
 #skandi-home-content .card-notice:not(:empty) {top:62px;font-weight:600;font-size:13px}
-#skandi-home-content #home-editorial .home-trip-card:has(.card-locate){padding-bottom:59px}
-#skandi-home-content #home-editorial .home-card-photo {object-fit:cover}
 #skandi-home-content .home-trip-card-body small {text-wrap:pretty}
 #skandi-home-content #home-atlas {position:relative;isolation:isolate;height:clamp(260px,31vw,390px);border-radius:20px;overflow:hidden;background:#082e51;color:white;margin:0 0 18px}
 #skandi-home-content #home-map,#skandi-home-content #home-map canvas,#skandi-home-content #home-pins {position:absolute;inset:0;width:100%;height:100%}
@@ -2495,15 +2569,13 @@ body.search-mode #skandi-home-content .content-section:not(#flight-selector), bo
  #skandi-home-content .home-flex select {padding:3px;min-height:34px;font-size:16px!important}
  #skandi-home-content .date-modal {max-height:calc(100dvh - 172px);padding:8px;gap:6px}
  #skandi-home-content #home-editorial .content-section {padding-block:22px}
- #skandi-home-content #home-editorial .home-discovery-grid {grid-template-columns:1fr}
- #skandi-home-content #home-editorial .home-discovery-grid>.home-trip-card {grid-column:1;min-height:260px;aspect-ratio:auto}
  #skandi-home-content #plan-form .home-solid-button {width:100%}
 }
 @media(prefers-color-scheme:dark) {
  #skandi-home-content {color-scheme:dark;--home-ink:#eef7ff;--home-copy:#bfd1e2;--home-paper:#102a42;--home-canvas:#071b2d;--home-blue:#82dfeb;--home-blue-deep:#d7f9ff;--home-blue-soft:#1b3e59;--home-line:#33516a;background:var(--home-canvas)}
  #skandi-home-content #hero-wrap,#skandi-home-content .content-section,#skandi-home-content #home-editorial,#skandi-home-content #home-personal {color:var(--home-ink);background:var(--home-canvas)}
  #skandi-home-content #search-tabs :is(label,summary,select,input,.home-date-placeholder,.airport-option,.airport-option small,.calendar-nav button,.calendar-day:not(.selected),.home-text-button),#skandi-home-content .home-facets button,#skandi-home-content .home-link-grid button,#skandi-home-content .home-services h3,#skandi-home-content .home-section-head button {color:var(--home-ink)}
- #skandi-home-content #search-tabs :is(.airport-suggestions,.airport-option,.home-traveler-fields,.counter button,select,.date-picked-line,.date-modal,.home-budget-field,.home-budget-field input),#skandi-home-content .home-facets button,#skandi-home-content .home-collection-card,#skandi-home-content .home-service-grid article,#skandi-home-content .home-link-grid button,#skandi-home-content .home-planning {background:var(--home-paper)}
+ #skandi-home-content #search-tabs :is(.airport-suggestions,.airport-option,.home-traveler-fields,.counter button,select,.date-picked-line,.date-modal,.home-budget-field,.home-budget-field input),#skandi-home-content .home-facets button,#skandi-home-content .home-collection-card,#skandi-home-content .home-link-grid button,#skandi-home-content .home-planning {background:var(--home-paper)}
  #skandi-home-content #search-tabs :is(input::placeholder,.date-selection-hint),#skandi-home-content #search-tabs input[type=text]::placeholder,#skandi-home-content .home-service-grid p,#skandi-home-content .home-collection-card p {color:var(--home-copy)}
  #skandi-home-content #search-tabs .airport-option:is(:hover,[aria-selected=true]),#skandi-home-content .home-facets button:hover {background:var(--home-blue-soft)}
  #skandi-home-content .home-solid-button,#skandi-home-content .search-submit {background:#75d7dd;color:#042341}
@@ -3209,11 +3281,36 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
     <button class="home-text-button" type="button" data-route-key="travelInfo" data-i18n="home.commercial.before">Before you travel</button>
   </div>
   <div id="home-feedback" role="status"></div>
-<section class="content-section home-quick-services" aria-label="Travel management">
-  <button type="button" data-route-key="myTrips" data-i18n="home.plan.trips">My Trips</button>
-  <button type="button" data-route-key="flightStatus" data-i18n="home.commercial.flightStatus">Flight status</button>
-  <button type="button" data-route-key="support" data-i18n="home.commercial.support">Travel support</button>
-</section>
+<nav class="content-section home-shortcuts" data-i18n-aria-label="home.new.shortcuts" aria-label="Trip shortcuts">
+  <button type="button" data-jump="home-offers" hidden="">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="14" rx="3"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M8 7v14m8-14v14"></path></svg>
+    <span data-i18n="home.plan.packages">Packages</span>
+  </button>
+  <button type="button" data-jump="mixed-section" hidden="">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"></circle><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"></path></svg>
+    <span data-i18n="home.plan.destinations">Destinations</span>
+  </button>
+  <button type="button" data-jump="home-hotels" hidden="">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v6M3 20v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 17h18M7 12V9h4v3m2 0V9h4v3"></path></svg>
+    <span data-i18n="home.tabs.hotels">Hotels</span>
+  </button>
+  <button type="button" data-jump="home-experiences" hidden="">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 19h20L15 6l-5 9-3-5-5 9Zm10-7 3 1.5 3-1.5"></path><circle cx="6" cy="5" r="2"></circle></svg>
+    <span data-i18n="home.new.explore">Experiences</span>
+  </button>
+  <button type="button" data-route-key="myTrips">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4zM15 5v2m0 4v2m0 4v2"></path></svg>
+    <span data-i18n="home.plan.trips">My Trips</span>
+  </button>
+  <button type="button" data-route-key="flightStatus">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M3 9l4 2 4-1.5L7 4l3-1 6 5 4-1.2c3-.7 3.7 2.6 1 3.5L6 16l-4-6z"></path></svg>
+    <span data-i18n="home.commercial.flightStatus">Flight status</span>
+  </button>
+  <button type="button" data-route-key="support">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13v-1a9 9 0 0 1 18 0v5c0 3-3 4-7 4M3 12h4v6H5a2 2 0 0 1-2-2zm18 0h-4v6h4"></path></svg>
+    <span data-i18n="home.commercial.support">Travel support</span>
+  </button>
+</nav>
 
 <section class="content-section home-planning" id="home-planning" aria-labelledby="planning-title" hidden="">
   <div>
@@ -3233,22 +3330,38 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
 <section class="content-section home-discovery home-commercial-section" id="home-offers" aria-labelledby="home-offers-title" hidden="">
   <div class="home-section-head"><h2 id="home-offers-title" data-content-id="home-offers-title" data-i18n="home.commercial.offers">Featured packages</h2><button class="home-text-button" type="button" data-route-key="packages" data-i18n="home.commercial.searchPackages">Search packages</button></div>
   <p class="home-section-intro" data-content-id="home-offers-copy" data-i18n="home.commercial.offersCopy">Explore selected packages and check current availability.</p>
+  <div class="home-facets" id="home-departures" role="group" data-i18n-aria-label="home.plan.packages" hidden=""></div>
   <div class="home-discovery-grid" id="home-offers-grid"></div>
 </section>
 <section class="content-section home-discovery" id="mixed-section" aria-labelledby="discovery-title" hidden="">
-  <h2 class="section-title" id="discovery-title" data-content-id="home-discovery-title" data-i18n="home.commercial.destinations">Explore our destinations</h2>
-  <p class="home-section-intro" data-content-id="home-discovery-copy" data-i18n="home.commercial.destinationsCopy">Find your next destination by the kind of journey you enjoy.</p>
-  <div id="home-interest-filters" class="home-facets home-interest-filters" role="group" aria-label="Travel interests" data-i18n-aria-label="home.commercial.interests" hidden=""></div>
   <div class="home-section-head">
-    <div class="home-facets" role="group" aria-label="Filter trip ideas" data-i18n-aria-label="home.plan.filters">
-    </div>
-    <button type="button" class="home-text-button home-map-link" data-route-key="destinations" data-i18n="home.plan.map">Explore the map</button>
+    <h2 class="section-title" id="discovery-title" data-content-id="home-discovery-title" data-i18n="home.commercial.destinations">Explore our destinations</h2>
+    <button type="button" class="home-text-button home-map-link" data-route-key="destinations" data-i18n="home.new.allPlaces">All destinations</button>
   </div>
-  <div id="discovery-tools">
-    <select id="discovery-month" data-i18n-aria-label="home.new.month"></select>
-    <label id="stay-limit"><span data-i18n="home.new.stayLimit">Max stay total</span>
-      <input type="number" min="1" max="10000000" inputmode="numeric" id="discovery-budget"><span id="stay-currency"></span></label>
-    <button type="button" id="discovery-saved" aria-pressed="false" hidden="" data-i18n="home.new.saved">Favorites</button>
+  <p class="home-section-intro" data-content-id="home-discovery-copy" data-i18n="home.commercial.destinationsCopy">Browse by season or interest, then pick a place to plan your trip.</p>
+  <div id="home-browse-tools">
+    <div class="home-browse">
+      <div class="home-facets" id="home-interest-filters" role="group" aria-label="Travel interests" data-i18n-aria-label="home.commercial.interests" hidden=""></div>
+      <div id="discovery-tools">
+        <select id="home-geography-filters" data-i18n-aria-label="home.plan.filters"></select>
+        <select id="discovery-month" data-i18n-aria-label="home.new.month"></select>
+        <button type="button" id="home-filter-toggle" aria-expanded="false" aria-controls="home-stay-filters">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"></path><circle cx="10" cy="7" r="2"></circle><circle cx="14" cy="17" r="2"></circle></svg>
+          <span data-i18n="home.new.filters">Filters</span>
+        </button>
+        <button type="button" id="home-map-toggle" aria-expanded="false" aria-controls="home-atlas" hidden="">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15"></path></svg>
+          <span data-i18n="home.new.map">Map</span>
+        </button>
+      </div>
+    </div>
+    <div id="home-stay-filters" hidden="">
+      <label id="stay-limit"><span data-i18n="home.new.stayLimit">Max stay total</span>
+        <input type="number" min="1" max="10000000" inputmode="numeric" id="discovery-budget"><span id="stay-currency"></span></label>
+      <button type="button" id="discovery-saved" aria-pressed="false" hidden="" data-i18n="home.new.saved">Favorites</button>
+      <small data-i18n="home.new.stayHint">The limit applies to quoted stays in destinations and hotels. Flights are separate.</small>
+    </div>
+    <button type="button" id="home-reset" class="home-text-button" data-i18n="home.new.reset" hidden="">Clear filters</button>
   </div>
   <section id="home-atlas" hidden="">
     <div id="home-map" tabindex="0" role="region" data-i18n-aria-label="home.plan.map"><canvas aria-hidden="true"></canvas><div id="home-pins"></div></div>
@@ -3264,6 +3377,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   <div class="home-section-head"><h2 id="home-hotels-title" data-content-id="home-hotels-title" data-i18n="home.commercial.hotels">Handpicked hotels</h2><button class="home-text-button" type="button" data-route-key="skandiCollection" data-i18n="home.plan.collectionAction">Explore the Collection</button></div>
   <p class="home-section-intro" data-content-id="home-hotels-copy" data-i18n="home.commercial.hotelsCopy">Discover selected stays, including hotels in the SKANDI Collection.</p>
   <div class="home-facets" id="home-hotel-filters" role="group" aria-label="Hotel collections" data-i18n-aria-label="home.commercial.hotelFilters"></div>
+  <div id="home-comparison" hidden=""></div>
   <div class="home-discovery-grid" id="home-hotels-grid"></div>
 </section>
 
@@ -8096,7 +8210,7 @@ const HOME_COMMERCIAL_COPY={
   searchPackages:["Search packages","Sök paketresor","Søk pakkereiser","Søg pakkerejser","Hae pakettimatkoja"],
   offersCopy:["Explore selected packages and check current availability.","Utforska utvalda paket och kontrollera tillgänglighet.","Utforsk utvalgte pakker og sjekk tilgjengelighet.","Se udvalgte pakker og tjek tilgængelighed.","Tutustu valikoituihin paketteihin ja tarkista saatavuus."],
   destinations:["Explore our destinations","Utforska våra resmål","Utforsk reisemålene våre","Udforsk vores rejsemål","Tutustu matkakohteisiimme"],
-  destinationsCopy:["Find your next destination by the kind of journey you enjoy.","Hitta nästa resmål utifrån hur du vill resa.","Finn neste reisemål ut fra hvordan du vil reise.","Find næste rejsemål ud fra den rejsetype, du ønsker.","Löydä seuraava kohteesi matkatoiveidesi mukaan."],
+  destinationsCopy:["Browse by season or interest, then pick a place to plan your trip.","Utforska resmål efter säsong eller intresse och välj sedan vart du vill resa.","Utforsk reisemål etter sesong eller interesse, og velg hvor du vil reise.","Gå på opdagelse efter sæson eller interesse, og vælg dit rejsemål.","Tutustu kohteisiin vuodenajan tai kiinnostuksen mukaan ja valitse matkakohteesi."],
   interests:["Travel interests","Reseintressen","Reiseinteresser","Rejseinteresser","Matkailukiinnostukset"],
   all:["All","Alla","Alle","Alle","Kaikki"],
   family:["Family","Familj","Familie","Familie","Perhe"],
@@ -8320,6 +8434,10 @@ const state = {
   searchDestinations: [],
   hotels: [],
   offers: [],
+  comparedHotels: [],
+  expandedGrids: new Set(),
+  mapOpen: false,
+  leavingSoon: false,
   facet: "",
   hotelFacet:"", experienceFacet:"", interestFacet:"",
   planning: {},
@@ -8957,21 +9075,30 @@ function homeImage(value) {
   } catch (_) { return null; }
 }
 
+function priceExpiry(item){
+  return item.priceExpiresAt?Date.parse(item.priceExpiresAt):Date.parse(item.priceCheckedAt)+900000;
+}
+function bookingCutoff(item){
+  const raw=item.bookingDeadline;
+  if(!raw)return Infinity;
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw)?Date.parse(raw+"T00:00:00Z")+86400000:Date.parse(raw);
+}
 function discoveryPrice(item, kind) {
   if (item.livePriceFound !== true || item.currency !== SKANDI_USER_SETTINGS.currency) return "";
   const period = item.pricePeriod || {};
-  const checkedAt = Date.parse(item.priceCheckedAt);
-  const expiresAt = item.priceExpiresAt ? Date.parse(item.priceExpiresAt) : checkedAt + 15 * 60 * 1000;
-  if (!(expiresAt > Date.now())) return "";
-  const from = period.checkInDate || period.departureDate;
-  const to = period.checkOutDate || period.returnDate;
-  const price = Number(item.fromPrice);
-  if (!(price > 0 && from >= todayPlus(0) && to > from && Number(period.adults) > 0)) return "";
+  if (!(priceExpiry(item) > Date.now())) return "";
   const isStay = ["DUFFEL_EXACT_HOTEL", "DUFFEL_DESTINATION_STAY"].includes(item.livePriceType);
+  if (kind==="PACKAGE" && (isStay || item.homePriceProductType!=="charter_package"))return "";
+  const from = isStay ? period.checkInDate : period.departureDate;
+  const to = isStay ? period.checkOutDate : period.returnDate;
+  if (![from,to].every(day=>day && isoDate(new Date(day+"T00:00:00"))===day))return "";
+  const price = Number(item.fromPrice);
+  if (!(Number.isFinite(price) && price > 0 && from >= todayPlus(0) && to > from && Number(period.adults) > 0)) return "";
   const guests = Number(period.adults) + Number(period.children || period.childAges?.length || 0) + Number(period.infants || 0);
   const quoteBasis = isStay
     ? [skandiTranslate("home.plan.stayTotal"), skandiInterpolate("home.plan.roomCount",{n:period.rooms || 1})]
-    : [skandiTranslate("home.plan.recentEstimate")];
+    : [item.homePriceProductType==="flight_only"?planText("flightEstimate"):
+      item.homePriceProductType==="charter_package"?planText("packageEstimate"):skandiTranslate("home.plan.recentEstimate")];
   quoteBasis.push(skandiInterpolate("home.plan.guestCount",{n:guests}));
   const basis = [formatDate(from)+" – "+formatDate(to), quoteBasis.join(" · ")];
   if (["CITY","DESTINATION","AREA","COUNTRY"].includes(kind) && isStay && item.liveAccommodationName) basis.push(item.liveAccommodationName);
@@ -9000,6 +9127,39 @@ function itemHasInterest(item,key) {
   const rule=INTEREST_RULES[key];
   return !rule||[...(Array.isArray(item.interests)?item.interests:[]),...(Array.isArray(item.badges)?item.badges:[])].some(v=>typeof v==="string"&&rule.test(v));
 }
+// Recognize only explicit months. "June–August and late November through
+// December" is two ranges. A holiday name alone is never a date.
+const seasonLabels=new Map();
+function seasonMonths(item){
+  if(Array.isArray(item.travelMonths)&&item.travelMonths.length)return item.travelMonths.map(Number).filter(n=>Number.isInteger(n)&&n>=1&&n<=12);
+  if(!item.season)return [];
+  const locale=skandiLocale();
+  if(!seasonLabels.has(locale)){
+    const names=new Map();
+    for(const lang of new Set([locale,"en"]))for(const month of ["long","short"]){
+      const format=new Intl.DateTimeFormat(lang,{month});
+      for(let i=0;i<12;i++){
+        const label=normalizeSearchText(format.format(new Date(2026,i,1)));
+        if(label)names.set(label,i+1);
+      }
+    }
+    seasonLabels.set(locale,names);
+  }
+  const names=seasonLabels.get(locale),months=new Set();
+  for(const part of String(item.season).split(/[,;&]|\b(?:and|och|og|ja)\b/i)){
+    const tokens=normalizeSearchText(part.replace(/[–—-]/g," to ")).split(" ");
+    let first=0,range=false;
+    for(const token of tokens){
+      if(["to","through","till","til"].includes(token)){range=Boolean(first);continue;}
+      const last=names.get(token);
+      if(!last)continue;
+      if(range)for(let n=first;n!==last;n=n%12+1)months.add(n);
+      months.add(last);
+      first=last;range=false;
+    }
+  }
+  return [...months];
+}
 function homeSectionCard(item, recent) {
   const title=localizedRecordValue(item,"title",item.name),path=safeRouteValue(item.href||item.path);
   const canSearch=Boolean(item.search?.destination&&(item.search?.departureDate||item.search?.checkInDate));
@@ -9007,6 +9167,7 @@ function homeSectionCard(item, recent) {
   return {id:String(item.id||path||title),item,title,path,canSearch,photo:homeImage(item.imageUrl||item.image),relevance:tripRelevance(item,recent)};
 }
 function homeFilterButtons(container,options,selected,onChange) {
+  container.hidden=options.length<2;
   container.replaceChildren(...options.map(([key,label])=>{
     const button=document.createElement("button");button.type="button";button.dataset.homeFilter=key;
     button.textContent=label;button.setAttribute("aria-pressed",String(key===selected));
@@ -9014,29 +9175,167 @@ function homeFilterButtons(container,options,selected,onChange) {
     return button;
   }));
 }
-function renderCommercialCards(grid,cards,category,used,max=6) {
-  const chosen=[];
-  for(const c of cards){
-    const identity=normalizeSearchText(c.item.name||c.title)||normalize(c.item.name||c.title),imageKey=imageIdentity(c.photo);
-    if(used.ids.has(c.id)||used.names.has(identity)||(imageKey&&used.images.has(imageKey)))continue;
-    used.ids.add(c.id);used.names.add(identity);if(imageKey)used.images.add(imageKey);
-    chosen.push(c);if(chosen.length===max)break;
+function jumpToSection(section) {
+  const title=section.querySelector("h2,h3");
+  if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
+  section.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+}
+
+function choosePlaceDates(place){
+  const packageTrip=state.activeTab!=="hotels"&&/^[A-Z]{3}$/.test(place.iata);
+  const prefix=packageTrip?"hol":"hotel";
+  focusSearchTab(packageTrip?"holidays":"hotels");
+  $(prefix+"-destination").value=place.value;
+  $(prefix+"-destination-search").value=place.label;
+  $(prefix+"-destination-type").value=place.type;
+  $(prefix+"-destination-iata").value=place.iata;
+  state.assistedPlace=place.id;
+  const month=Number($("discovery-month").value);
+  const target=[...$("home-month").options].find(o=>Number(o.value.slice(-2))===month)?.value;
+  openDatePicker($(prefix+"DateRangeButton"),target);
+  if(target && !dateDraft.from?.startsWith(target)){
+    dateDraft={from:"",to:""};
+    renderCalendar();
   }
+}
+
+function hotelSummary(item){
+  return [item.location,item.starRating?item.starRating+" ★":""].filter(Boolean).join(" · ");
+}
+function renderComparison(hotels){
+  const box=$("home-comparison");
+  const selected=state.comparedHotels.map(id=>hotels.find(c=>c.id===id)).filter(Boolean);
+  state.comparedHotels=selected.map(c=>c.id);
+  box.hidden=!selected.length;
+  box.replaceChildren();
+  if(!selected.length)return;
+  // Compare like-for-like stays only, never a flight baseline or an expired estimate.
+  const [first,second]=selected.map(c=>c.item.pricePeriod||{});
+  const comparable=second && first.checkInDate && first.checkOutDate && first.rooms>0 &&
+    ["checkInDate","checkOutDate","rooms","adults","children","infants","childAges","infantAges"].every(k=>JSON.stringify(first[k])===JSON.stringify(second[k])) &&
+    selected.every(c=>c.item.livePriceType==="DUFFEL_EXACT_HOTEL"&&discoveryPrice(c.item,"HOTEL"));
+  box.innerHTML=`<div class="home-section-head"><h3>${esc(planText("compareTitle"))} · ${selected.length}/2</h3>
+    <button type="button" class="home-text-button" data-clear-pair>${esc(skandiTranslate("home.date.clear"))}</button></div>
+    <div class="home-pair">${selected.map(({item,title,id})=>{
+      const description=localizedRecordValue(item,"description");
+      return `<div>
+      <button type="button" class="home-text-button" data-view-hotel>${esc(title)} ↗</button>
+      <small>${esc([hotelSummary(item),collectionName(item.collectionTier)].filter(Boolean).join(" · "))}</small>
+      ${description?`<p>${esc(description)}</p>`:""}${comparable?discoveryPrice(item,"HOTEL"):""}
+      <button type="button" class="home-text-button" data-remove-hotel="${escAttr(id)}" aria-label="${escAttr(planText("remove")+" · "+title)}">− ${esc(planText("remove"))}</button>
+    </div>`}).join("")}</div>
+    ${!comparable?`<p role="status">${esc(planText(second?"ratesHint":"pickAnother"))}</p>`:""}`;
+  box.querySelectorAll("[data-view-hotel]").forEach((button,i)=>button.onclick=()=>navigateParent(selected[i].path));
+  box.querySelectorAll("[data-remove-hotel],[data-clear-pair]").forEach(button=>button.onclick=()=>{
+    const id=button.dataset.removeHotel;
+    state.comparedHotels=id?state.comparedHotels.filter(value=>value!==id):[];
+    renderDiscovery();
+    jumpToSection(box.hidden?$("home-hotels"):box);
+  });
+}
+function collectionName(tier){
+  return Object.hasOwn(COLLECTION_BADGES,tier)?"SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase():"";
+}
+function compareButton(el,card){
+  const button=document.createElement("button");
+  const selected=state.comparedHotels.includes(card.id);
+  button.type="button";
+  button.className="home-compare";
+  button.dataset.compareHotel=card.id;
+  button.setAttribute("aria-pressed",String(selected));
+  button.setAttribute("aria-label",planText("compare")+" · "+card.title);
+  button.disabled=!selected&&state.comparedHotels.length>=2;
+  button.textContent=(selected?"✓ ":"＋ ")+planText("compare");
+  button.onclick=()=>{
+    if(selected)state.comparedHotels=state.comparedHotels.filter(id=>id!==card.id);
+    else if(state.comparedHotels.length<2)state.comparedHotels.push(card.id);
+    renderDiscovery();
+    if(state.comparedHotels.length===2)jumpToSection($("home-comparison"));
+  };
+  el.append(button);
+}
+
+function gridExpansion(grid,available,limit){
+  let button=$(grid.id+"-more");
+  if(!button){
+    button=document.createElement("button");
+    button.type="button";button.id=grid.id+"-more";
+    button.className="home-expand";button.setAttribute("aria-controls",grid.id);
+    button.onclick=()=>{
+      const open=state.expandedGrids.has(grid.id);
+      if(open)state.expandedGrids.delete(grid.id);
+      else state.expandedGrids.add(grid.id);
+      renderDiscovery();
+      if(open)jumpToSection(grid.parentElement);
+      else grid.querySelectorAll(".home-trip-action")[limit]?.focus();
+    };
+    grid.after(button);
+  }
+  const expanded=state.expandedGrids.has(grid.id);
+  button.hidden=available<=limit;
+  button.setAttribute("aria-expanded",String(expanded));
+  button.textContent=planText(expanded?"fewer":"more")+(expanded?"":" ("+available+")");
+}
+
+function renderCommercialCards(grid,cards,category,used,max=3) {
+  const candidates=[];
+  const local={ids:new Set(used.ids),names:new Set(used.names),images:new Set(used.images)};
+  const active=!grid.closest(".campaign-hidden");
+  for(const c of active?cards:[]){
+    const identity=normalizeSearchText(c.item.name||c.title)||normalize(c.item.name||c.title),imageKey=imageIdentity(c.photo);
+    if(local.ids.has(c.id)||local.names.has(identity)||(imageKey&&local.images.has(imageKey)))continue;
+    local.ids.add(c.id);local.names.add(identity);if(imageKey)local.images.add(imageKey);
+    candidates.push(c);
+    if(candidates.length<=max||state.expandedGrids.has(grid.id)){
+      used.ids.add(c.id);used.names.add(identity);if(imageKey)used.images.add(imageKey);
+    }
+  }
+  gridExpansion(grid,candidates.length,max);
+  const chosen=state.expandedGrids.has(grid.id)?candidates:candidates.slice(0,max);
   grid.dataset.category=category;
   grid.innerHTML=chosen.map(({id,item,title,photo,canSearch})=>{
     const cta=skandiTranslate(canSearch?"home.plan.checkAvailability":"home.plan.viewDetails");
-    const location=category==="HOTEL"?[item.location,item.starRating?String(item.starRating)+" ★":""].filter(Boolean).join(" · "):"";
-    return `<article class="home-trip-card${photo?"":" home-trip-card--text"}">${photo?`<img class="home-card-photo" src="${escAttr(photo.href)}" loading="lazy" decoding="async" alt="">`:""}${collectionBadgeMarkup(item,photo)}
-      <div class="home-trip-card-body">${location?`<small>${esc(location)}</small>`:""}<h3>${esc(title)}</h3>${item.season&&["CITY","DESTINATION","AREA","COUNTRY"].includes(category)?`<small class="home-card-season">${esc(skandiTranslate("home.commercial.season")+": "+item.season)}</small>`:""}${discoveryPrice(item,category)}</div>
+    const location=category==="HOTEL"?hotelSummary(item):item.location||item.eyebrow;
+    const season=item.season&&["CITY","DESTINATION","AREA","COUNTRY"].includes(category);
+    const description=localizedRecordValue(item,"description");
+    return `<article class="home-trip-card${photo?"":" home-trip-card--text"}">${photo?`<img class="home-card-photo" src="${escAttr(photo.href)}" loading="lazy" decoding="async" alt="${escAttr(item.imageAlt||"")}">`:""}${collectionBadgeMarkup(item,photo)}
+      <div class="home-trip-card-body">${location&&location!==title?`<small>${esc(location)}</small>`:""}<h3>${esc(title)}</h3>
+      ${season?`<small class="home-card-season">${esc(skandiTranslate("home.commercial.season")+" · "+item.season)}</small>`:""}
+      ${description&&description!==title?`<p class="home-card-description">${esc(description)}</p>`:""}${discoveryPrice(item,category)}</div>
       <button type="button" class="home-trip-action" data-home-card="${escAttr(id)}" aria-label="${escAttr(cta+" · "+title)}"><span aria-hidden="true"></span></button></article>`;
   }).join("");
-  grid.querySelectorAll("article").forEach((el,i)=>enhanceCard(el,chosen[i]));
+  const places=grid.id==="mixed-feed"?destinationOptions():[];
+  grid.querySelectorAll("article").forEach((el,i)=>{
+    const card=chosen[i];
+    enhanceCard(el,card);
+    if(category==="HOTEL"){
+      const tools=document.createElement("div");
+      tools.className="home-hotel-tools";
+      if(card.path&&state.canCompare)compareButton(tools,card);
+      const locate=el.querySelector(".card-locate");
+      if(locate)tools.append(locate);
+      if(tools.childElementCount)el.append(tools);
+    }
+    const place=places.find(p=>p.id&&p.id===card.item.id&&p.type===category);
+    if(!place)return;
+    const button=document.createElement("button");
+    button.type="button";button.className="home-pick-dates";
+    button.textContent=planText("dates");
+    button.setAttribute("aria-label",button.textContent+" · "+card.title);
+    button.onclick=event=>{
+      // Keep this opening click out of the calendar's outside-click handler.
+      event.stopPropagation();
+      choosePlaceDates(place);
+    };
+    el.append(button);
+  });
   grid.querySelectorAll(".home-card-photo").forEach(img=>img.addEventListener("error",()=>{
     const card=img.closest(".home-trip-card");card.classList.add("home-trip-card--text");card.querySelector(".home-collection-badge")?.remove();img.remove();
   },{once:true}));
   grid.querySelectorAll(".home-collection-badge img").forEach(img=>img.addEventListener("error",()=>img.parentElement?.remove(),{once:true}));
   grid.querySelectorAll("[data-home-card]").forEach((button,index)=>button.onclick=()=>{
     const c=chosen[index];
+    if(!(bookingCutoff(c.item)>Date.now()))return renderDiscovery();
     if(c.item.entityType==="TRANSFER")return navigateRoute("transfers");
     if(!c.canSearch)return navigateParent(c.path);
     const search={...c.item.search,currency:SKANDI_USER_SETTINGS.currency};
@@ -9056,76 +9355,121 @@ function renderDiscovery() {
   const heroSlot=state.presentation?.mediaSlots?.find(slot=>scene?slot.campaign===scene:slot.slotId==="home-hero");
   const heroKey=imageIdentity(homeImage(heroSlot?.assetUrl));if(heroKey)used.images.add(heroKey);
   const adImage=$("home-store-ad-image");if(!$("home-store-promotion").hidden&&!adImage.hidden){const adKey=imageIdentity(homeImage(adImage.src));if(adKey)used.images.add(adKey);}
+  const now=Date.now(),expires=[];
+  const currentMonth=new Date().getMonth()+1;
   for(const item of [...state.destinations,...state.hotels,...state.offers]){
     const category=String(item.entityType||item.type||"").toUpperCase();
     if(!groups.has(category))continue;
+    const cutoff=bookingCutoff(item);
+    if(!(cutoff>now))continue;
+    if(Number.isFinite(cutoff))expires.push(cutoff);
+    if(item.livePriceFound&&priceExpiry(item)>now)expires.push(priceExpiry(item));
     const c=homeSectionCard(item,recent);
     if(!c)continue;
+    c.months=seasonMonths(item);
     c.relevance+=campaignRank(item);
     if(state.assistedPlace&&[item.id,item.cityId].includes(state.assistedPlace))c.relevance+=100;
     if(state.planning.member&&state.planning.trip?.destination&&[item.name,item.priceLookup?.iata].some(v=>normalize(v)===normalize(state.planning.trip.destination)))c.relevance+=20;
     groups.get(category).push(c);
   }
-  for(const cards of groups.values())cards.sort((a,b)=>b.relevance-a.relevance);
-  const expires=[...state.destinations,...state.hotels,...state.offers].filter(c=>c.livePriceFound).map(c=>c.priceExpiresAt?Date.parse(c.priceExpiresAt):Date.parse(c.priceCheckedAt)+900000).filter(t=>t>Date.now());
+  for(const [key,cards] of groups){
+    const bySeason=["CITY","DESTINATION","COUNTRY","AREA"].includes(key);
+    cards.sort((a,b)=>b.relevance-a.relevance||(bySeason?Number(b.months.includes(currentMonth))-Number(a.months.includes(currentMonth)):0));
+  }
   clearTimeout(expiryTimer);
-  if(expires.length)expiryTimer=setTimeout(renderDiscovery,Math.min(2147483647,Math.min(...expires)-Date.now()+50));
+  if(expires.length)expiryTimer=setTimeout(renderDiscovery,Math.min(2147483647,Math.min(...expires)-now+50));
   const copy=key=>key==="luxury"?planText(key):skandiTranslate("home.commercial."+key);
-  const offerCount=renderCommercialCards($("home-offers-grid"),groups.get("PACKAGE"),"PACKAGE",used,3);
-  $("home-offers").hidden=!offerCount;
+  const packages=groups.get("PACKAGE");
+  const soon=packages.filter(c=>c.item.pricePeriod?.departureDate<=todayPlus(30)&&discoveryPrice(c.item,"PACKAGE"));
+  if(!soon.length)state.leavingSoon=false;
+  homeFilterButtons($("home-departures"),soon.length?[["",copy("all")],["soon",planText("soon")]]:[],state.leavingSoon?"soon":"",key=>state.leavingSoon=Boolean(key));
+  $("home-offers").hidden=!renderCommercialCards($("home-offers-grid"),state.leavingSoon?soon:packages,"PACKAGE",used);
 
-  // Allocate hotel photos first so an official collection thumbnail is not displaced by a geography card.
+  // Stay limits never apply to a package, a flight-only estimate or another currency.
   const budget=$("discovery-budget"),currency=$("stay-currency");
   if(currency.textContent!==SKANDI_USER_SETTINGS.currency)budget.value="";
   currency.textContent=SKANDI_USER_SETTINGS.currency;
-  // Compare only current accommodation totals. Flight baselines cannot represent a stay or a package.
-  const max=budget.validity.valid?budget.valueAsNumber:NaN;
-  const withinStayBudget=c=>!Number.isFinite(max)||(
+  const max=budget.validity.valid?budget.valueAsNumber:0;
+  const eligible=c=>(!onlySaved||savedIds().includes(c.id))&&(!Number.isFinite(max)||(
     ["DUFFEL_EXACT_HOTEL","DUFFEL_DESTINATION_STAY"].includes(c.item.livePriceType) &&
-    c.item.fromPrice<=max && Boolean(discoveryPrice(c.item,c.item.entityType)));
-  const hotelCards=groups.get("HOTEL");
-  const tiers=["SELECT","SIGNATURE","EXCELSIOR"].filter(tier=>hotelCards.some(c=>c.item.collectionTier===tier));
-  if(!tiers.includes(state.hotelFacet))state.hotelFacet="";
-  homeFilterButtons($("home-hotel-filters"),[["",copy("all")],...tiers.map(tier=>[tier,"SKANDI "+tier.charAt(0)+tier.slice(1).toLowerCase()])],state.hotelFacet,key=>state.hotelFacet=key);
-  const hotelCount=renderCommercialCards($("home-hotels-grid"),hotelCards.filter(c=>withinStayBudget(c)&&(!state.hotelFacet||c.item.collectionTier===state.hotelFacet)&&(!onlySaved||savedIds().includes(c.id))),"HOTEL",used,6);
-  $("home-hotels").hidden=!hotelCards.length;
-  if(hotelCards.length&&!hotelCount)$("home-hotels-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
+    c.item.fromPrice<=max && Boolean(discoveryPrice(c.item,c.item.entityType))));
+  const empty=`<p class="home-empty-selection" role="status">${esc(Number.isFinite(max)?planText("stayEmpty"):copy("noMatches"))}</p>`;
 
-  const section=$("mixed-section"),grid=$("mixed-feed"),group=section.querySelector(".home-section-head .home-facets");
+  // Allocate hotel photos first so a geography card cannot displace an official badge.
+  const hotelCards=groups.get("HOTEL");
+  const tiers=Object.keys(COLLECTION_BADGES).filter(tier=>hotelCards.some(c=>c.item.collectionTier===tier));
+  if(!tiers.includes(state.hotelFacet))state.hotelFacet="";
+  homeFilterButtons($("home-hotel-filters"),[["",copy("all")],...tiers.map(tier=>[tier,collectionName(tier)])],state.hotelFacet,key=>state.hotelFacet=key);
+  const comparable=hotelCards.filter(c=>c.path);
+  state.canCompare=comparable.length>=2;
+  renderComparison(state.canCompare?comparable:[]);
+  const hotels=hotelCards.filter(c=>eligible(c)&&(!state.hotelFacet||c.item.collectionTier===state.hotelFacet));
+  const hotelCount=renderCommercialCards($("home-hotels-grid"),hotels,"HOTEL",used);
+  $("home-hotels").hidden=!hotelCards.length;
+  if(hotelCards.length&&!hotelCount)$("home-hotels-grid").innerHTML=empty;
+
+  const section=$("mixed-section"),grid=$("mixed-feed"),group=$("home-geography-filters");
   const geo=["CITY","DESTINATION","AREA","COUNTRY"].filter(key=>groups.get(key).length);
-  if(!geo.includes(state.facet))state.facet=geo.reduce((best,key)=>!best||groups.get(key)[0].relevance>groups.get(best)[0].relevance?key:best,"");
-  const category=state.facet,geoCards=groups.get(category)||[];
-  const interests=Object.keys(INTEREST_RULES).filter(key=>geoCards.some(c=>itemHasInterest(c.item,key)));
+  const places=section.classList.contains("campaign-hidden")?[]:geo.flatMap(key=>groups.get(key));
+  const interests=Object.keys(INTEREST_RULES).filter(key=>places.some(c=>itemHasInterest(c.item,key)));
   if(!interests.includes(state.interestFacet))state.interestFacet="";
-  group.id="home-geography-filters";
-  homeFilterButtons(group,geo.map(key=>[key,skandiTranslate(DISCOVERY_CATEGORIES[key])]),category,key=>{state.facet=key;state.interestFacet="";});
-  const interestGroup=$("home-interest-filters");interestGroup.hidden=!interests.length;
-  homeFilterButtons(interestGroup,[["",copy("all")],...interests.map(key=>[key,copy(key)])],state.interestFacet,key=>state.interestFacet=key);
-  const filtered=geoCards.filter(c=>withinStayBudget(c)&&itemHasInterest(c.item,state.interestFacet)&&inSeason(c.item,+$("discovery-month").value)&&(!onlySaved||savedIds().includes(c.id)));
-  const geoCount=renderCommercialCards(grid,filtered,category,used,6);
-  section.hidden=!geo.length && !hotelCards.length;
-  $("discovery-month").hidden=!geo.length;
+  const month=+$("discovery-month").value;
+  const styles=interests.map(key=>[key,copy(key)]);
+  const current=places.some(c=>c.months.includes(currentMonth));
+  if(current)styles.unshift(["current",planText("inSeason")]);
+  const selected=state.interestFacet||(current&&month===currentMonth?"current":"");
+  homeFilterButtons($("home-interest-filters"),[["",copy("all")],...styles],selected,key=>{
+    if(key==="current")$("discovery-month").value=String(currentMonth);
+    else if(selected==="current"||!key)$("discovery-month").value="";
+    state.interestFacet=key==="current"?"":key;
+    state.facet="";
+  });
+  group.hidden=!places.length||geo.length<2;
+  $("discovery-month").hidden=!places.length||(!month&&!places.some(c=>c.months.length));
+  // Match an interest across places, then show just one entity type in the grid.
+  const matches=c=>eligible(c)&&itemHasInterest(c.item,state.interestFacet)&&(!month||c.months.includes(month));
+  const best=geo.map(key=>({key,first:groups.get(key).find(matches)})).filter(g=>g.first)
+    .sort((a,b)=>b.first.relevance-a.first.relevance)[0];
+  const category=geo.includes(state.facet)?state.facet:best?.key||geo[0]||"";
+  group.replaceChildren(...geo.map(key=>new Option(key==="CITY"?planText("cities"):skandiTranslate(DISCOVERY_CATEGORIES[key]),key)));
+  group.value=category;
+  const filtered=(groups.get(category)||[]).filter(matches);
+  const geoCount=renderCommercialCards(grid,filtered,category,used);
+  section.hidden=!geo.length;
+  const browse=$("home-browse-tools");
+  const host=!section.hidden&&!section.classList.contains("campaign-hidden")?section:$("home-hotels");
+  if(browse.parentElement!==host)host.insertBefore(browse,host===section?section.querySelector("#home-atlas")||grid:$("home-hotel-filters"));
+  $("home-reset").hidden=!((places.length&&(month||state.interestFacet))||onlySaved||Number.isFinite(max));
+  $("home-filter-toggle").classList.toggle("is-filtered",onlySaved||Number.isFinite(max));
   state.shownPlaces=filtered;
-  const hotel=hotelCards.find(c=>c.id===chosenPin && withinStayBudget(c) &&
-    (!state.hotelFacet||c.item.collectionTier===state.hotelFacet)&&(!onlySaved||savedIds().includes(c.id)));
+  const hotel=hotels.find(c=>c.id===chosenPin);
+  const mapToggle=$("home-map-toggle");
+  mapToggle.hidden=host!==section||typeof createNetworkOverview!=="function"||!filtered.some(c=>c.path&&pinFor(c));
   if(hotel&&$("home-atlas").parentElement===$("home-hotels"))showMap([hotel],true,false);
-  else showMap(filtered);
-  if(!state.presentation?.contentBlocks?.some(block=>block.contentId==="home-discovery-title"))
+  else showPlaceMap();
+  if(!state.presentation?.contentBlocks?.some(block=>block.contentId==="home-discovery-title"&&block.value?.trim()))
     $("discovery-title").textContent=(recent||state.assistedPlace)&&filtered.some(c=>c.relevance>0)?planText("recommendations"):copy("destinations");
-  if(!geoCount&&geo.length)grid.innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
+  if(!geoCount&&geo.length)grid.innerHTML=empty;
   grid.classList.toggle("is-editorial",geoCount>=3&&Boolean(grid.querySelector(".home-card-photo")));
   $("home-discovery-status").textContent=skandiInterpolate("home.plan.ideaCount",{n:geoCount});
 
   const experiences=["GUIDED_TOUR","ACTIVITY","TRANSFER","CAR_RENTAL"].filter(key=>groups.get(key).length);
   if(!experiences.includes(state.experienceFacet))state.experienceFacet=experiences[0]||"";
   homeFilterButtons($("home-experience-filters"),experiences.map(key=>[key,skandiTranslate(DISCOVERY_CATEGORIES[key])]),state.experienceFacet,key=>state.experienceFacet=key);
-  const experienceCount=renderCommercialCards($("home-experiences-grid"),groups.get(state.experienceFacet)||[],state.experienceFacet,used,3);
+  const experienceCount=renderCommercialCards($("home-experiences-grid"),groups.get(state.experienceFacet)||[],state.experienceFacet,used);
   $("home-experiences").hidden=!experiences.length;
-  $("extras-tours").hidden=Boolean(experiences.length||scene?.hidden?.includes("home-experiences"));
+  $("extras-tours").hidden=Boolean(experiences.some(key=>["GUIDED_TOUR","ACTIVITY"].includes(key))||scene?.hidden?.includes("home-experiences"));
   if(experiences.length&&!experienceCount)$("home-experiences-grid").innerHTML=`<p class="home-empty-selection">${esc(copy("noMatches"))}</p>`;
+  for(const button of document.querySelectorAll("[data-jump]")){
+    const target=$(button.dataset.jump);
+    button.hidden=target.hidden||target.classList.contains("campaign-hidden");
+    button.onclick=()=>jumpToSection(target);
+  }
   if(focusId)[...document.querySelectorAll("[data-home-card]")].find(button=>button.dataset.homeCard===focusId)?.focus({preventScroll:true});
+  else if(active?.dataset?.compareHotel)[...document.querySelectorAll("[data-compare-hotel]")].find(button=>button.dataset.compareHotel===active.dataset.compareHotel)?.focus({preventScroll:true});
   else if(focusParent&&focusFilter!==undefined)[...($(focusParent)?.children||[])].find(button=>button.dataset.homeFilter===focusFilter)?.focus({preventScroll:true});
 }
+
 function supportedHomeMode(search) {
   if (search?.oneWay || ["OW","ONE_WAY"].includes(String(search?.flightType||"").toUpperCase())) return "";
   return {flightOnly:"flights",package:"holidays",hotelOnly:"hotels",signaturePackage:"signature"}[search?.tripType] || "";
@@ -9584,6 +9928,27 @@ function handleError(message){
 
 // Planning runs on published Home data. Only confirmed controls cross the booking bridge.
 const plannerText = {
+  flightEstimate:["Flight estimate","Uppskattat flygpris","Anslått flypris","Anslået flypris","Lennon hinta-arvio"],
+  packageEstimate:["Flight + hotel estimate","Uppskattat pris för flyg och hotell","Anslag for fly og hotell","Anslået pris for fly og hotel","Lennon ja hotellin hinta-arvio"],
+  inSeason:["In season now","I säsong nu","I sesong nå","I sæson nu","Sesongissa nyt"],
+  shortcuts:["Trip shortcuts","Genvägar för resan","Snarveier for reisen","Genveje til rejsen","Matkan pikalinkit"],
+  explore:["Experiences","Upplevelser","Opplevelser","Oplevelser","Elämykset"],
+  allPlaces:["All destinations","Alla resmål","Alle reisemål","Alle rejsemål","Kaikki matkakohteet"],
+  cities:["Cities","Städer","Byer","Byer","Kaupungit"],
+  filters:["Filters","Filter","Filtre","Filtre","Suodattimet"],
+  map:["Map","Karta","Kart","Kort","Kartta"],
+  reset:["Clear filters","Rensa filter","Fjern filtre","Ryd filtre","Tyhjennä suodattimet"],
+  stayHint:["The limit applies to quoted stays in destinations and hotels. Flights are separate.","Gränsen gäller boendepriser för resmål och hotell. Flyg ingår inte.","Grensen gjelder oppgitte priser for opphold på reisemål og hoteller. Fly er ikke inkludert.","Grænsen gælder viste priser for ophold på rejsemål og hoteller. Fly er ikke inkluderet.","Raja koskee kohteiden ja hotellien ilmoitettuja majoitushintoja. Lennot eivät sisälly hintaan."],
+  stayEmpty:["No current stay prices within your budget.","Inga aktuella boendepriser inom din budget.","Ingen aktuelle priser for opphold innenfor budsjettet.","Ingen aktuelle priser for ophold inden for budgettet.","Budjettiin sopivia ajantasaisia majoitushintoja ei ole."],
+  dates:["Choose dates","Välj datum","Velg datoer","Vælg datoer","Valitse päivät"],
+  soon:["Departing within 30 days","Avresa inom 30 dagar","Avreise innen 30 dager","Afrejse inden for 30 dage","Lähtö 30 päivän sisällä"],
+  more:["Show all","Visa alla","Vis alle","Vis alle","Näytä kaikki"],
+  fewer:["Show fewer","Visa färre","Vis færre","Vis færre","Näytä vähemmän"],
+  compare:["Compare","Jämför","Sammenlign","Sammenlign","Vertaa"],
+  compareTitle:["Compare hotels","Jämför hotell","Sammenlign hoteller","Sammenlign hoteller","Vertaa hotelleja"],
+  pickAnother:["Choose one more hotel to compare.","Välj ett hotell till för att jämföra.","Velg ett hotell til for å sammenligne.","Vælg et hotel mere for at sammenligne.","Valitse vielä yksi hotelli vertailuun."],
+  remove:["Remove","Ta bort","Fjern","Fjern","Poista"],
+  ratesHint:["Prices appear together when dates, rooms and travelers match.","Priser visas tillsammans när datum, rum och resenärer stämmer överens.","Priser vises sammen når datoer, rom og reisende er like.","Priser vises sammen, når datoer, værelser og rejsende er ens.","Hinnat näytetään rinnakkain, kun päivät, huoneet ja matkustajat ovat samat."],
   title:["Where will you go next?","Vart går nästa resa?","Hvor går neste reise?","Hvor går næste rejse hen?","Minne matkustat seuraavaksi?"],
   intro:["Discover extraordinary places with SKANDI.","Upptäck unika platser med SKANDI.","Oppdag unike steder med SKANDI.","Oplev unikke steder med SKANDI.","Löydä ainutlaatuisia kohteita SKANDIn kanssa."],
   options:["Budget & flight options","Budget och flygval","Budsjett og flyvalg","Budget og flyvalg","Budjetti ja lentovalinnat"],
@@ -9620,7 +9985,7 @@ const plannerText = {
   I18N[lang]["home.hero.copy"]=plannerText.intro[index];
 });
 const planText=key=>skandiTranslate("home.new."+key);
-const editorialOrder=["home-offers","mixed-section","home-hotels","home-services","home-experiences","home-extras","home-voy","home-club","home-store-promotion","home-travel-info"];
+const editorialOrder=["home-offers","mixed-section","home-hotels","home-experiences","home-services","home-voy","home-club","home-extras","home-store-promotion","home-travel-info"];
 let scene=null, sceneTimer=0, expiryTimer=0, overview=null, atlasCards=[], chosenPin="", onlySaved=false;
 const pendingSaves=new Map();
 const refMatch=(item,ref)=>Boolean(ref)&&[item.publicId,item.slug,item.id].includes(ref);
@@ -9761,10 +10126,11 @@ function enhanceCard(el,card){
       const description=document.createElement("small");description.textContent=features.join(" · ");
       el.querySelector("h3").after(description);
     }
-    if(pinFor(card)){
+    if(pinFor(card)&&typeof createNetworkOverview==="function"){
       const locate=document.createElement("button");locate.type="button";locate.className="card-locate";
-      locate.textContent=skandiTranslate("home.plan.map");
-      locate.onclick=()=>{showMap([card],el);selectMarker(id);};
+      locate.textContent=planText("map");
+      locate.setAttribute("aria-label",skandiTranslate("home.plan.map")+" · "+card.title);
+      locate.onclick=()=>{chosenPin=id;showMap([card],true);};
       el.append(locate);
     }
   }
@@ -9781,14 +10147,22 @@ function selectMarker(id) {
   const panel=$("map-detail");panel.hidden=false;
   panel.innerHTML=`<button type="button">${esc(card.title)} · ${esc(skandiTranslate("home.plan.viewDetails"))} ↗</button><button type="button" aria-label="${escAttr(skandiTranslate("home.date.close"))}">×</button>`;
   panel.firstChild.onclick=()=>navigateParent(card.path);
-  panel.lastChild.onclick=()=>{panel.hidden=true;chosenPin="";showMap(state.shownPlaces||[]);};
+  panel.lastChild.onclick=()=>{panel.hidden=true;chosenPin="";showPlaceMap();};
   overview?.highlight(id);
+}
+function showPlaceMap(){
+  const toggle=$("home-map-toggle");
+  if(!state.mapOpen||toggle.hidden){
+    $("home-atlas").hidden=true;chosenPin="";
+  }else showMap(state.shownPlaces||[]);
+  toggle.setAttribute("aria-expanded",String(!$("home-atlas").hidden));
 }
 function showMap(cards,hotel,scroll=true){
   const panel=$("home-atlas"),map=$("home-map");
   atlasCards=cards.filter(c=>c.path&&pinFor(c));
   const points=atlasCards.map(pinFor);
   const parent=hotel?$("home-hotels"):$("mixed-section");
+  if(hotel)$("home-map-toggle").setAttribute("aria-expanded","false");
   if(panel.parentElement!==parent)parent.insertBefore(panel,hotel?$("home-hotels-grid"):$("mixed-feed"));
   panel.hidden=!points.length||typeof createNetworkOverview!=="function";
   $("map-detail").hidden=true;
@@ -9797,7 +10171,7 @@ function showMap(cards,hotel,scroll=true){
     overview=createNetworkOverview(map,$("home-pins"),(_,id)=>selectMarker(id),{palette:()=>({
       land:"#236081",sea:"#082e51",coast:"#5092a7",grid:"#75c5d1",accent:"#7df3dd"
     })});
-    if(!overview){panel.hidden=true;return;}
+    if(!overview){panel.hidden=true;$("home-map-toggle").hidden=true;return;}
     $("zoom-in").onclick=()=>overview.zoom(1.5);$("zoom-out").onclick=()=>overview.zoom(1/1.5);
   }
   overview.setFeatures(points.map(item=>({type:"destination",item,selected:item.id===chosenPin})),[]);
@@ -9937,7 +10311,22 @@ function setupPlanner(){
   $("home-length").onchange=()=>{
     if(dateDraft?.from){dateDraft.to=$("home-length").value?stayEnd(dateDraft.from,$("home-length").value):"";renderCalendar();}
   };
-  $("discovery-month").onchange=()=>renderDiscovery();
+  $("discovery-month").onchange=()=>{state.facet="";renderDiscovery();};
+  $("home-geography-filters").onchange=event=>{state.facet=event.target.value;renderDiscovery();};
+  $("home-filter-toggle").onclick=event=>{
+    const panel=$("home-stay-filters");
+    panel.hidden=!panel.hidden;
+    event.currentTarget.setAttribute("aria-expanded",String(!panel.hidden));
+  };
+  $("home-reset").onclick=()=>{
+    state.interestFacet="";state.facet="";onlySaved=false;
+    $("discovery-month").value="";$("discovery-budget").value="";
+    renderDiscovery();$("home-filter-toggle").focus({preventScroll:true});
+  };
+  $("home-map-toggle").onclick=event=>{
+    state.mapOpen=event.currentTarget.getAttribute("aria-expanded")!=="true";
+    chosenPin="";showPlaceMap();
+  };
   $("scene-market").onchange=()=>renderDiscovery();
   $("discovery-saved").onclick=()=>{onlySaved=!onlySaved;renderDiscovery();};
   $("discovery-budget").oninput=()=>renderDiscovery();
