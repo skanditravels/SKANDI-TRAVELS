@@ -23,7 +23,22 @@
         "SKANDI_HOME_LONG_DISCOVERY_V2",
         "SKANDI_HOME_OLD_STYLE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -93,8 +108,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/home/skandi-home.receiver.html",
       "receiverFile": "skandi-embeds/home/skandi-home.receiver.html",
-      "sha256": "28b42ee8ca6177deede15748b787fff276f49b67b2bbb4692590aeded2c4ccce",
-      "bytes": 629224
+      "sha256": "7cac0319b7e5ae81099355985ab47bb0908aa0fb257e09d8ef7eb9712392ef56",
+      "bytes": 1031370
     },
     {
       "key": "search",
@@ -113,7 +128,22 @@
       "sources": [
         "SKANDI_SEARCH_RESULTS"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -142,8 +172,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/search/skandi-search.receiver.html",
       "receiverFile": "skandi-embeds/search/skandi-search.receiver.html",
-      "sha256": "005b3b13238b01e0dd972a62599f04300564b143b9d08e72f23a84682e313c42",
-      "bytes": 197351
+      "sha256": "0f0d791be13e9880585ce60091a7d9c283cda3b555776880275dec67e8fd18dc",
+      "bytes": 599498
     },
     {
       "key": "flights",
@@ -162,7 +192,22 @@
       "sources": [
         "SKANDI_FLIGHTS_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -365,8 +410,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flights/skandi-flights.receiver.html",
       "receiverFile": "skandi-embeds/flights/skandi-flights.receiver.html",
-      "sha256": "cfc0067d4aec498cf289ac303dec3d8f5fd1ad945dc10099aaeb213f9991f80c",
-      "bytes": 222819
+      "sha256": "4f41b266ea868dfd16793619a7f16f41f055447cc004165fc10789bdebeee9e4",
+      "bytes": 624965
     },
     {
       "key": "carRental",
@@ -385,7 +430,22 @@
       "sources": [
         "SKANDI_CAR_RENTAL"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -436,8 +496,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/car-rental/skandi-car-rental.receiver.html",
       "receiverFile": "skandi-embeds/car-rental/skandi-car-rental.receiver.html",
-      "sha256": "8bc95fa1a7d56d2caec15e79afe0f9642ad16c8d267ea8340e79fb92d65a6fc6",
-      "bytes": 232943
+      "sha256": "a3e7de94ede481197333e9b013f081239c0e78187f73f6acbd30c180b8459461",
+      "bytes": 635090
     },
     {
       "key": "hotels",
@@ -532,7 +592,22 @@
       "sources": [
         "SKANDI_CRUISES"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -735,8 +810,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/cruises/skandi-cruises.receiver.html",
       "receiverFile": "skandi-embeds/cruises/skandi-cruises.receiver.html",
-      "sha256": "1c2a0a76aa7b1e639e1dde2c2a49a4c0309336e4f5ff3dac1a58461097ed23d8",
-      "bytes": 227512
+      "sha256": "0d46ddce6ed7bb36c6d5e5d6d97fbc451c764454bb541dd4ef612f3df2313a20",
+      "bytes": 629659
     },
     {
       "key": "tours",
@@ -755,7 +830,22 @@
       "sources": [
         "SKANDI_TOURS_ACTIVITIES"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -799,8 +889,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/tours/skandi-tours.receiver.html",
       "receiverFile": "skandi-embeds/tours/skandi-tours.receiver.html",
-      "sha256": "b9747f52618da7c481643aae2a1c38ec2cc75065c79bc3c92a04a2287fdf00a4",
-      "bytes": 326796
+      "sha256": "7d3df18c1994525e241d26b11abe7106b221a3f4bca62e70818ce1edd6ebffd3",
+      "bytes": 728943
     },
     {
       "key": "activities",
@@ -836,7 +926,22 @@
       "sources": [
         "SKANDI_PUBLIC_NETWORK_MAP"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "layout": "viewport",
       "requiresStaff": false,
@@ -878,8 +983,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/destinations/skandi-destinations.receiver.html",
       "receiverFile": "skandi-embeds/destinations/skandi-destinations.receiver.html",
-      "sha256": "02f9f275f833c57e52fdbfc74a2fd74a90c4cddd0c1add66d963ebc2d584f206",
-      "bytes": 408098
+      "sha256": "e78d3f20788121140e2954f0b10f2f261a1fe76d24d301a4f7f975eccb6258f1",
+      "bytes": 810245
     },
     {
       "key": "travelInfo",
@@ -900,7 +1005,22 @@
       "sources": [
         "SKANDI_PUBLIC_TRAVEL_INFO"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -982,8 +1102,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
       "receiverFile": "skandi-embeds/travel-info/skandi-travel-info.receiver.html",
-      "sha256": "88995ae5bf84063bf0df5a7a3b28e6f2e117e35e58e5e02585f14bd6984c0738",
-      "bytes": 955782
+      "sha256": "e60d5a848b320a5e96af4c84c6ed5b51783544eadc1f069bb66e2db93893b2f9",
+      "bytes": 1357929
     },
     {
       "key": "transfers",
@@ -1025,7 +1145,22 @@
       "sources": [
         "SKANDI_SIGNATURE_COLLECTION"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1080,8 +1215,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/skandi-collection/skandi-skandi-collection.receiver.html",
       "receiverFile": "skandi-embeds/skandi-collection/skandi-skandi-collection.receiver.html",
-      "sha256": "849e9fee2e64a8d195f21b956ee0f622244614137dccd9c66133282ae8dc6710",
-      "bytes": 224819
+      "sha256": "1d89260afbc2d6b1572173cc11379d1810e91c3401c4585af2078ec01d489c75",
+      "bytes": 626965
     },
     {
       "key": "voy",
@@ -1098,7 +1233,22 @@
         "#voyMagazineEmbed"
       ],
       "sources": [],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1145,8 +1295,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/voy/skandi-voy.receiver.html",
       "receiverFile": "skandi-embeds/voy/skandi-voy.receiver.html",
-      "sha256": "1e68371ffb05bb491ecde81e6efccbd1267c953b2f5678c793b3f98504af8290",
-      "bytes": 294015
+      "sha256": "b725b38ee7a2923efea811ecea11a3b0b6b9e2107887ab76b3b749e12fa298e5",
+      "bytes": 696162
     },
     {
       "key": "club",
@@ -1165,7 +1315,22 @@
       "sources": [
         "SKANDI_CLUB_INFO"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1201,8 +1366,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/club/skandi-club.receiver.html",
       "receiverFile": "skandi-embeds/club/skandi-club.receiver.html",
-      "sha256": "cf2d9e3f5300d0d765b7f5adb0ab205df822b0f14c9faf4c1e86bebd54a8cbd9",
-      "bytes": 216505
+      "sha256": "1f1124e57e6b72e20e85477e1381372084e47354d81c378b2675337b64098e4c",
+      "bytes": 618652
     },
     {
       "key": "clubLogin",
@@ -1221,7 +1386,22 @@
       "sources": [
         "SKANDI_CLUB_LOGIN"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1262,8 +1442,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/club-login/skandi-club-login.receiver.html",
       "receiverFile": "skandi-embeds/club-login/skandi-club-login.receiver.html",
-      "sha256": "35fe5f4c45e45865520a965d9bc3be946f94d69b2b4084d4a727a1ee2cad631d",
-      "bytes": 185725
+      "sha256": "a5e19914f5a07ee2ca32fa75cc3400e3e34a1399a7147fee4cc6ccf4d567d363",
+      "bytes": 587872
     },
     {
       "key": "forgotPassword",
@@ -1282,7 +1462,22 @@
       "sources": [
         "SKANDI_FORGOT_PASSWORD"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1308,8 +1503,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/forgot-password/skandi-forgot-password.receiver.html",
       "receiverFile": "skandi-embeds/forgot-password/skandi-forgot-password.receiver.html",
-      "sha256": "89271bcaa51265a0bb6373c461d639514d47f12ee09df7935a7d4bcab2fefded",
-      "bytes": 171923
+      "sha256": "8810335dd8d3e8ae343f2c402548b0b9b59613218cff540037371aea2697170a",
+      "bytes": 574070
     },
     {
       "key": "about",
@@ -1328,7 +1523,22 @@
       "sources": [
         "SKANDI_ABOUT_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1363,8 +1573,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/about/skandi-about.receiver.html",
       "receiverFile": "skandi-embeds/about/skandi-about.receiver.html",
-      "sha256": "82404aa8478782d2cc6df96d066a955b806844a756be3ab0729a19e24e138690",
-      "bytes": 220010
+      "sha256": "057de3b53aee74b2d82ed1dc09d2bead9a28a8dbf22bea558afee2f9b60647a0",
+      "bytes": 622157
     },
     {
       "key": "support",
@@ -1441,8 +1651,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/support/skandi-support.receiver.html",
       "receiverFile": "skandi-embeds/support/skandi-support.receiver.html",
-      "sha256": "e0e949013540559243486659cf46723b88ba0238337939a22c7e07dc3795a297",
-      "bytes": 617953
+      "sha256": "1bba9be396fb425d45450fe99a52a1a59102eddbca5919c44683895493e26a20",
+      "bytes": 619248
     },
     {
       "key": "newsroom",
@@ -1461,7 +1671,22 @@
       "sources": [
         "SKANDI_PUBLIC_NEWSROOM"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1494,8 +1719,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/newsroom/skandi-newsroom.receiver.html",
       "receiverFile": "skandi-embeds/newsroom/skandi-newsroom.receiver.html",
-      "sha256": "dca4451746489ea6835bf4dc28f8151d41f5246686a9305242210c89dd0a5817",
-      "bytes": 202139
+      "sha256": "315bc8e7411f850d8193501581c2a1749aa7e1e4378b96e416e23a3a52566d5a",
+      "bytes": 604286
     },
     {
       "key": "accessRestricted",
@@ -1514,7 +1739,22 @@
       "sources": [
         "SKANDI_ACCESS_RESTRICTED"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1538,8 +1778,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/access-restricted/skandi-access-restricted.receiver.html",
       "receiverFile": "skandi-embeds/access-restricted/skandi-access-restricted.receiver.html",
-      "sha256": "8a84d6201b4c2d9336b01628d501cdb049c67d39a44695a42b0645c06ed9b408",
-      "bytes": 174506
+      "sha256": "944dc48d513587fbb5a567df10a93b3e7ea7922b34a6734872452a69096261df",
+      "bytes": 576652
     },
     {
       "key": "expiredResetLink",
@@ -1558,7 +1798,22 @@
       "sources": [
         "SKANDI_EXPIRED_RESET_LINK"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1587,8 +1842,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/expired-reset-link/skandi-expired-reset-link.receiver.html",
       "receiverFile": "skandi-embeds/expired-reset-link/skandi-expired-reset-link.receiver.html",
-      "sha256": "ca5c2c52d5555dcc2dd0abd0440e09708a38b47d16280167074716b9cbbca852",
-      "bytes": 176054
+      "sha256": "a1ae69cee01006c28e211813a746510c13b0a61e39247ccc6df26004ea40b425",
+      "bytes": 578200
     },
     {
       "key": "theStore",
@@ -1607,7 +1862,22 @@
       "sources": [
         "SKANDI_STOREFRONT"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1654,8 +1924,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/the-store/skandi-the-store.receiver.html",
       "receiverFile": "skandi-embeds/the-store/skandi-the-store.receiver.html",
-      "sha256": "4581d0f270a319b2e69038f127ba080a8b7135d0148202611b5faa0c734a8682",
-      "bytes": 256537
+      "sha256": "05fdea3a5352a2de65302efb91970b052e18c34a3f6c0cdea63dc01af8371fff",
+      "bytes": 658684
     },
     {
       "key": "storeCheckout",
@@ -1734,8 +2004,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-checkout/skandi-store-checkout.receiver.html",
       "receiverFile": "skandi-embeds/store-checkout/skandi-store-checkout.receiver.html",
-      "sha256": "cff336f755250ee40e9ac722f5b80c6faba0763ec997964b78fe356b04e90692",
-      "bytes": 475306
+      "sha256": "450bd71eaa1b6e568e9280dad5286e06e3da6c3eaf38247f126eb8e91b98ee59",
+      "bytes": 476496
     },
     {
       "key": "storeConfirmation",
@@ -1803,8 +2073,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-confirmation/skandi-store-confirmation.receiver.html",
       "receiverFile": "skandi-embeds/store-confirmation/skandi-store-confirmation.receiver.html",
-      "sha256": "446b75d2435a192e98eeb71ed5db43996f01263c85ba5283d62245e66d8cfb1b",
-      "bytes": 461103
+      "sha256": "2ed77e44739894b4fdf824a34c4e1c721e9ef3db34667634b544ac4530cef4b0",
+      "bytes": 462293
     },
     {
       "key": "ourNetwork",
@@ -1840,7 +2110,22 @@
       "sources": [
         "SKANDI_LEGAL_HUB"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1872,8 +2157,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/legal/skandi-legal.receiver.html",
       "receiverFile": "skandi-embeds/legal/skandi-legal.receiver.html",
-      "sha256": "4b7438b6179dc848a8d253581e8d850ac1926ec7549576aa5fb822bfbfc4fcb8",
-      "bytes": 190314
+      "sha256": "5d8edf6108077100e8df5269a4d89587eb8e668b2caeb0b5d3656de3f54b885f",
+      "bytes": 592461
     },
     {
       "key": "policies",
@@ -1892,7 +2177,22 @@
       "sources": [
         "SKANDI_LEGAL_DOCUMENT"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -1931,8 +2231,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/policies/skandi-policies.receiver.html",
       "receiverFile": "skandi-embeds/policies/skandi-policies.receiver.html",
-      "sha256": "83398278fb8403938996dbceb6e00b212bdbbf31609473a4e177d480405ede39",
-      "bytes": 249842
+      "sha256": "26f8fe803f64243e6f16f758af3018f661f1c5627314eac4288b2fe2c6183c16",
+      "bytes": 651989
     },
     {
       "key": "cookiePreferences",
@@ -1951,7 +2251,22 @@
       "sources": [
         "SKANDI_COOKIE_PREFERENCES"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -2154,8 +2469,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/cookie-preferences/skandi-cookie-preferences.receiver.html",
       "receiverFile": "skandi-embeds/cookie-preferences/skandi-cookie-preferences.receiver.html",
-      "sha256": "64f6d6767695d86a4029eab45c790885e62f62c64d09c41ce39790cac998627d",
-      "bytes": 177037
+      "sha256": "7b7f5cf397f0eacfdf5b16989480abbe078399838d37910f1979a34f21729560",
+      "bytes": 579184
     },
     {
       "key": "riaintra",
@@ -2210,8 +2525,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/riaintra/riaintra.receiver.html",
       "receiverFile": "riaintra-embeds/riaintra/riaintra.receiver.html",
-      "sha256": "0e4189dceb5882aacf553ca956c6f36b14daf140e8a81f2e526a18b5476402ec",
-      "bytes": 62033
+      "sha256": "5769bf4efbe6ca1f6c488c80d779f1414602a1badc603fa34e0ca7adc1064101",
+      "bytes": 62273
     },
     {
       "key": "staffLogin",
@@ -2451,8 +2766,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/staff-start/skandi-staff-start.receiver.html",
       "receiverFile": "riaintra-embeds/staff-start/skandi-staff-start.receiver.html",
-      "sha256": "1e08f566a8675558aa0d959bbfb6cbdbda9672d4ce0e2e393da5010884c9cf11",
-      "bytes": 117559
+      "sha256": "67b0333688291054859e772331327e4f4462ca67c967dec43e5e295fcc38bac8",
+      "bytes": 117799
     },
     {
       "key": "staffHome",
@@ -2674,8 +2989,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/staff-home/skandi-staff-home.receiver.html",
       "receiverFile": "riaintra-embeds/staff-home/skandi-staff-home.receiver.html",
-      "sha256": "59523ec1fd57eb85733900f5fe7420a38b672e1b90a1375d6932f4c60dfcfdf8",
-      "bytes": 67918
+      "sha256": "7e76dffa319dd0f098c593c5c0245d617054602dd4d301f68afb3b7f74982753",
+      "bytes": 68158
     },
     {
       "key": "successFactors",
@@ -2808,8 +3123,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/success-factors/success-factors.receiver.html",
       "receiverFile": "riaintra-embeds/success-factors/success-factors.receiver.html",
-      "sha256": "9735da10f17a0e8b9cf62773560a4a13eb469dd5f4d1fea6a0dfa921c42fe8e9",
-      "bytes": 558537
+      "sha256": "c965036195ff134cab931d5b2479485cfbea68551397a61f4e0aadd18aa3f21f",
+      "bytes": 558777
     },
     {
       "key": "legalInternal",
@@ -2856,8 +3171,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/legal-internal/skandi-legal-internal.receiver.html",
       "receiverFile": "riaintra-embeds/legal-internal/skandi-legal-internal.receiver.html",
-      "sha256": "4281a1fb7069e189546ada0148a1bf1b51899b09137d40d2a7967cc0c9529d7d",
-      "bytes": 109041
+      "sha256": "cc16cc379d3b1e6e6fe542b8c5d4bc4b96720f994db4d236490ebca192725dd3",
+      "bytes": 109281
     },
     {
       "key": "alteaLaunchpad",
@@ -2920,8 +3235,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-launchpad/skandi-altea-launchpad.receiver.html",
       "receiverFile": "altea-embeds/altea-launchpad/skandi-altea-launchpad.receiver.html",
-      "sha256": "d0c94480b81b4ca2faf57178f83cce7d659f5ecc780ce351ad15f5b94354dd43",
-      "bytes": 135047
+      "sha256": "56d1664f319f215a8211c48d33f2363b5ffa930a54b296ae2a6575b1280005e6",
+      "bytes": 135287
     },
     {
       "key": "alteaReservations",
@@ -2973,8 +3288,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
       "receiverFile": "altea-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
-      "sha256": "6eb5ebfdc3d536939e09dfc5b63504b63de299bf5cbba0edc36d33cb2c0f62b9",
-      "bytes": 684492
+      "sha256": "31b4d7f2964aa035baeb82be24d9b92a7ec63f8518725198eedcfd7c80394d9a",
+      "bytes": 684732
     },
     {
       "key": "opsControl",
@@ -3030,8 +3345,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/ops-control/skandi-ops-control.receiver.html",
       "receiverFile": "altea-embeds/ops-control/skandi-ops-control.receiver.html",
-      "sha256": "61797dc35d70e41d6e782adb644daffb631d1bb8a655c04fc52a3f63686cc32f",
-      "bytes": 269377
+      "sha256": "53cc5226ad2bc50dc1f5f5e9af7a83d1a0c08008d488f608470598481c4b0ef1",
+      "bytes": 269617
     },
     {
       "key": "eos",
@@ -3253,8 +3568,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/eos/skandi-eos.receiver.html",
       "receiverFile": "altea-embeds/eos/skandi-eos.receiver.html",
-      "sha256": "371dcdebc5b848fea165d8bed03635f9a6b2021c843962ab8a9874c58118eb55",
-      "bytes": 134284
+      "sha256": "ecb665ace3f0571b0f3010afd29e9e55de6bd6062fa29ad9fb78a3c754ed4cbc",
+      "bytes": 134524
     },
     {
       "key": "inventoryControl",
@@ -3307,8 +3622,8 @@
       "blockers": [],
       "receiver": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
       "receiverFile": "altea-embeds/inventory-control/skandi-inventory-control.receiver.html",
-      "sha256": "5b795a8396983ac49f2907ab44df5d57a9b06a93b5beb766a392096f02209ca6",
-      "bytes": 973959
+      "sha256": "2c428dbb531b3fa950b04580555afb90cb88de2a1d513507f6657cd2882b03f7",
+      "bytes": 974199
     },
     {
       "key": "uniformCenter",
@@ -3366,8 +3681,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/uniform-center/skandi-uniform-center.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-center/skandi-uniform-center.receiver.html",
-      "sha256": "e9aa7924f00fca7dd3b5f75c216272d22a7910f0bea35efcfe755b4398ebe22a",
-      "bytes": 192691
+      "sha256": "2e4d9c43d2fd39704c0f6e750f8838e2acc6b81554d984cf56a6379f290bfb98",
+      "bytes": 192931
     },
     {
       "key": "uniformControl",
@@ -3421,8 +3736,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
       "receiverFile": "riaintra-embeds/uniform-control/skandi-uniform-control.receiver.html",
-      "sha256": "cb405fb3eb89045b269091e7605fc0057b7b4410e770daa4f77f1f025525b393",
-      "bytes": 195322
+      "sha256": "37a7267ac07b129c7b5f08dce90c338ae69bf9dba9e3ae57a89b2cbaf92a6491",
+      "bytes": 195562
     },
     {
       "key": "alteaTimatic",
@@ -3533,8 +3848,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/mail/skandi-mail.receiver.html",
       "receiverFile": "riaintra-embeds/mail/skandi-mail.receiver.html",
-      "sha256": "e583433887f8426704d10a3bbb0c2514eb779615b2e94aa15f9ad69aee38d71c",
-      "bytes": 141778
+      "sha256": "07cb4feaa79929574d8ecbdcfa7ea342e12f832b7e9356df070e65767636480c",
+      "bytes": 142018
     },
     {
       "key": "docunet",
@@ -3582,8 +3897,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/docunet/skandi-docunet.receiver.html",
       "receiverFile": "riaintra-embeds/docunet/skandi-docunet.receiver.html",
-      "sha256": "372d37ae3de827d279655cd781be10f26e6fb0d2cddc9ab99ec7afbb740ff5f0",
-      "bytes": 230320
+      "sha256": "633d0e23a0c9eccec9d23fee8963790c0afa49697eaac689705241c5f6d99e39",
+      "bytes": 230560
     },
     {
       "key": "docunetAdmin",
@@ -3661,8 +3976,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
       "receiverFile": "riaintra-embeds/docunet-admin/skandi-docunet-admin.receiver.html",
-      "sha256": "df6c7f0ee6c575665f46e6347249c1dc7ce383f8ad8a6876ccd7996507cd04f9",
-      "bytes": 199095
+      "sha256": "a02882103ba7d09a57cdebd85fd32e4f94f615268e858f10f61ca53f972d71dd",
+      "bytes": 199335
     },
     {
       "key": "serviceDesk",
@@ -3753,8 +4068,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/service-desk/skandi-service-desk.receiver.html",
       "receiverFile": "riaintra-embeds/service-desk/skandi-service-desk.receiver.html",
-      "sha256": "9fd6bf2ed641d2e1b3364653ce28470d1f1c1b890b49ccc8902623781acb0bb6",
-      "bytes": 217818
+      "sha256": "824dfe450e2551ef4ce658c1c8d23e2959bb671c36f8864a86c706a6667479fb",
+      "bytes": 218058
     },
     {
       "key": "policyControl",
@@ -3814,8 +4129,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/policy-control/skandi-policy-control.receiver.html",
       "receiverFile": "riaintra-embeds/policy-control/skandi-policy-control.receiver.html",
-      "sha256": "2cc06594771a2589aaf48e4c2028a8d2388deaf8917ca45abe1766c89aad9128",
-      "bytes": 531137
+      "sha256": "88f9ebca03862e3c5dc9915f77c8010cfdb9338a68a71700a93a8c1e83c6016d",
+      "bytes": 531377
     },
     {
       "key": "mediaControl",
@@ -3993,8 +4308,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/media-control/skandi-media-control.receiver.html",
       "receiverFile": "riaintra-embeds/media-control/skandi-media-control.receiver.html",
-      "sha256": "eb1bec3a703b1fe3d9aa625c78db21af7b139028c235e5c71f420c2778a7315f",
-      "bytes": 784112
+      "sha256": "b322f33e5a8ac9bdd5873afea1388ebf7b377941f0d0e5d4f6becba69f50a5a2",
+      "bytes": 784352
     },
     {
       "key": "storeControl",
@@ -4066,8 +4381,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/store-control/skandi-store-control.receiver.html",
       "receiverFile": "riaintra-embeds/store-control/skandi-store-control.receiver.html",
-      "sha256": "e2ed3b4a3b968555b770957b071532a938798aa51b0ee0364aec6740dc42b4e1",
-      "bytes": 162349
+      "sha256": "89e6a23a00fdd473a87a0dc34b2c9e806b75d040ee8bb8fba5a8280fd9262697",
+      "bytes": 162589
     },
     {
       "key": "automationControl",
@@ -4124,8 +4439,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/automation-control/skandi-automation-control.receiver.html",
       "receiverFile": "riaintra-embeds/automation-control/skandi-automation-control.receiver.html",
-      "sha256": "cda10b17ed8c42898484f4002923373eb850f9c7a701ba2b45db2a02e058af74",
-      "bytes": 154228
+      "sha256": "390fe3ca141ca4cd8689fc95bd6a8ebc511dbd74c6de91b3bc55b3513aa3ca1a",
+      "bytes": 154468
     },
     {
       "key": "helpDesk",
@@ -4237,8 +4552,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
       "receiverFile": "riaintra-embeds/finance-control/skandi-finance-control.receiver.html",
-      "sha256": "8e360e7d68e88e57f65f2fbc6fe0af8f1fd30ddfe3e78c2e3f1f7f6a65d6c191",
-      "bytes": 161147
+      "sha256": "6d9310fe9f86742c503927d96b244f54f9fdd2840fcc200618fd3628fd3e029e",
+      "bytes": 161387
     },
     {
       "key": "documentControl",
@@ -4297,8 +4612,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
       "receiverFile": "riaintra-embeds/document-control/skandi-document-control.receiver.html",
-      "sha256": "dd76d5b528e64bbae1ffb4f69a61d7af2f64349d4542882ee23a1b242a794850",
-      "bytes": 163108
+      "sha256": "e013e1bdcfcea4a86aa54acdccfbaf7081b65cfbf6c8c7416527536d5028b7f6",
+      "bytes": 163348
     },
     {
       "key": "transportCompliance",
@@ -4349,8 +4664,8 @@
       "blockers": [],
       "receiver": "altea-embeds/transport-compliance/skandi-transport-compliance.receiver.html",
       "receiverFile": "altea-embeds/transport-compliance/skandi-transport-compliance.receiver.html",
-      "sha256": "d2408e7cf73c4a330811f4fa2b5b4175e3256db87688facd4142cb36821ef9cf",
-      "bytes": 109305
+      "sha256": "44505ecd1991f02c9ae875a8dcfa5b5df4d0747342f6b9f7c6b14f2d85983148",
+      "bytes": 109545
     },
     {
       "key": "internalPolicies",
@@ -4399,8 +4714,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/internal-policies/skandi-internal-policies.receiver.html",
       "receiverFile": "riaintra-embeds/internal-policies/skandi-internal-policies.receiver.html",
-      "sha256": "1e7e361f077abfd9d14f2ed884ed5b3def2dde747014462a226047400942be73",
-      "bytes": 146496
+      "sha256": "b111566185c1a32053a4199f55492811d469c02bc60f22b437bc3d79e898f24d",
+      "bytes": 146736
     },
     {
       "key": "infoControl",
@@ -4495,8 +4810,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/payroll/skandi-payroll.receiver.html",
       "receiverFile": "riaintra-embeds/payroll/skandi-payroll.receiver.html",
-      "sha256": "b2579a8e747d0ca1697273ab45a38b535a6016b6a49c33d908534fa8dfe9c479",
-      "bytes": 131794
+      "sha256": "78053ca34dfcb6088a26d3b404326bf3e8351dc75cd1830c4082cb409d833de4",
+      "bytes": 132034
     },
     {
       "key": "country",
@@ -4515,7 +4830,22 @@
       "sources": [
         "SKANDI_DYNAMIC_COUNTRY_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -4575,8 +4905,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/country/skandi-country.receiver.html",
       "receiverFile": "skandi-embeds/country/skandi-country.receiver.html",
-      "sha256": "0956278f1340f905063d010d0e2fca674e0e17346bab49deb5b0b56ec5924bd7",
-      "bytes": 401885
+      "sha256": "487b5dadb20b6623fa9ab68c3a3e8deb2903b2bbe9a394bb7f8ac8ff0c9d50c3",
+      "bytes": 804032
     },
     {
       "key": "hotelList",
@@ -4596,7 +4926,22 @@
         "SKANDI_AREA_HOTEL_SEARCH",
         "SKANDI_HOTEL_DETAIL"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -4618,8 +4963,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
       "receiverFile": "skandi-embeds/hotel-list/skandi-hotel-list.receiver.html",
-      "sha256": "117e095b65f04231b1fa45df1cfa1f51305eb00f97e10183fc6f7c84c86e29ca",
-      "bytes": 272224
+      "sha256": "c7af41e04ee0aecb7472c0428d7eb5cc90690df2b5cc1ef08b64ea92604716ef",
+      "bytes": 674371
     },
     {
       "key": "bookingFlow",
@@ -4638,7 +4983,22 @@
       "sources": [
         "SKANDI_BOOKING_OFFER"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -4659,8 +5019,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
       "receiverFile": "skandi-embeds/booking/skandi-booking-flow.receiver.html",
-      "sha256": "d7a689b4e9e629ec5d0980dc87a0acae8c2679c22355bb15722f78c1ca17357e",
-      "bytes": 178858
+      "sha256": "ca685571c07a87dc7ae67928ee4736d50fc701da911ad66037cc4e6edbf8a1c0",
+      "bytes": 581005
     },
     {
       "key": "myProfile",
@@ -4777,8 +5137,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
       "receiverFile": "skandi-embeds/my-profile/skandi-my-profile.receiver.html",
-      "sha256": "166692f24f46fe6fba5bde582dec6bd4653e17f0d9659c3958e8725d22e810b3",
-      "bytes": 804109
+      "sha256": "a715f1eed08e3a6bb88095ff1edd9bc7d3377ea6668ad741810f5e969df63908",
+      "bytes": 805299
     },
     {
       "key": "customerDocumentCenter",
@@ -4797,7 +5157,22 @@
       "sources": [
         "SKANDI_CUSTOMER_DOCUMENT_CENTER"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -4833,8 +5208,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/customer-document-center/skandi-customer-document-center.receiver.html",
       "receiverFile": "skandi-embeds/customer-document-center/skandi-customer-document-center.receiver.html",
-      "sha256": "eead09448495b94d776113bab986f3ff2a1510ffade36b229ad05ee1bf48008e",
-      "bytes": 172944
+      "sha256": "901fa20fa3a30e426550fd32be0131a817b08794c920d35f52b9381032a55b2b",
+      "bytes": 575091
     },
     {
       "key": "documentFiller",
@@ -4854,7 +5229,22 @@
         "SKANDI_DOCUMENT_FILLER",
         "SKANDI_DOCUMENT_VIEWER"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -4907,8 +5297,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/document-filler/skandi-document-filler.receiver.html",
       "receiverFile": "skandi-embeds/document-filler/skandi-document-filler.receiver.html",
-      "sha256": "174bc43c2a6c17bc0e2d3c415117b08162c879b0f476ed43b76cd0acff8ca2bb",
-      "bytes": 212369
+      "sha256": "8060c530f131019c8923907a7c015ad11ca3076ae4107b230c7e004d5bcd5108",
+      "bytes": 614510
     },
     {
       "key": "myTrips",
@@ -4944,7 +5334,22 @@
       "sources": [
         "SKANDI_CAREERS_HUB"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -5001,8 +5406,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/careers/skandi-careers.receiver.html",
       "receiverFile": "skandi-embeds/careers/skandi-careers.receiver.html",
-      "sha256": "ee5f9f8f470e985f16f1a9e1cdb984753e3d9c3c28ec4a1b7e97b3a7651bb582",
-      "bytes": 247696
+      "sha256": "82e8b3740db1b898b19ffe6b468bd314c7bcf32f00c35a424978ab63adf09c4d",
+      "bytes": 649843
     },
     {
       "key": "clubSupport",
@@ -5146,8 +5551,8 @@
       "blockers": [],
       "receiver": "altea-embeds/my-roster/skandi-my-roster.receiver.html",
       "receiverFile": "altea-embeds/my-roster/skandi-my-roster.receiver.html",
-      "sha256": "d23abcb3eda6ef25b36a267f487bbe589ce161c246a13a443ba28da1ba0ffdb7",
-      "bytes": 182200
+      "sha256": "3586626a7456149886fc821785393549424f7473295a526a5cef0bf0abd26458",
+      "bytes": 182440
     },
     {
       "key": "groupTalk",
@@ -5238,8 +5643,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/group-talk/skandi-group-talk.receiver.html",
       "receiverFile": "altea-embeds/group-talk/skandi-group-talk.receiver.html",
-      "sha256": "e451a647651907a970ce83d8f6ec95837969d4d36d2eec8a1f575cd060aecc9b",
-      "bytes": 191414
+      "sha256": "05d5cbce8f0d770a8942d1452f1161af4568a639f9a1ed6a9862284c4c1987a7",
+      "bytes": 191654
     },
     {
       "key": "passportVisa",
@@ -5258,7 +5663,22 @@
       "sources": [
         "SKANDI_PASSPORT_VISA_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -5294,8 +5714,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/passport-visa/skandi-passport-visa.receiver.html",
       "receiverFile": "skandi-embeds/passport-visa/skandi-passport-visa.receiver.html",
-      "sha256": "84a460272681ca9879261733da900d0b7a7edbf2760ab3496e5c9439fb6e5035",
-      "bytes": 207082
+      "sha256": "eaa273fb9b109365431d9e0f5b01663b3386be5a4aa8496adeb5c1497b7606b6",
+      "bytes": 609229
     },
     {
       "key": "baggageAllowance",
@@ -5314,7 +5734,22 @@
       "sources": [
         "SKANDI_BAGGAGE_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -5345,8 +5780,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/baggage-allowance/skandi-baggage-allowance.receiver.html",
       "receiverFile": "skandi-embeds/baggage-allowance/skandi-baggage-allowance.receiver.html",
-      "sha256": "b84464d153fc939179dea0faee0b582f6c35e5273532a4117760b7c30f801e5a",
-      "bytes": 206546
+      "sha256": "e8f27b9b9b6fa863b836c1efc08cb4b402d99f57082ab085204ca4943759bb6b",
+      "bytes": 608693
     },
     {
       "key": "travelInsurance",
@@ -5365,7 +5800,22 @@
       "sources": [
         "SKANDI_INSURANCE_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -5398,8 +5848,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/travel-insurance/skandi-travel-insurance.receiver.html",
       "receiverFile": "skandi-embeds/travel-insurance/skandi-travel-insurance.receiver.html",
-      "sha256": "7ba220ef5da56c79c913159dc9392e8fcc2806ef967315e66dfa1dbe827d0805",
-      "bytes": 195210
+      "sha256": "8f19f75b57a64b8a39e9ff1b04ca4c2015d65e2035220b9291a62e6c98cff953",
+      "bytes": 597357
     },
     {
       "key": "specialAssistance",
@@ -5416,7 +5866,22 @@
       "sources": [
         "SKANDI_ASSISTANCE_PAGE"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "handshake",
       "requiresStaff": false,
       "status": "BUILT",
@@ -5619,8 +6084,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/special-assistance/skandi-special-assistance.receiver.html",
       "receiverFile": "skandi-embeds/special-assistance/skandi-special-assistance.receiver.html",
-      "sha256": "130d8e5a8e234344ed9bcc731e38e9faf1df4db517303d06a3b65e7dab83439f",
-      "bytes": 202005
+      "sha256": "65a0a23d342f20df9ae204d16e1d008f6be6e8b079470f30ac78de082052b608",
+      "bytes": 604152
     },
     {
       "key": "flightStatus",
@@ -5639,7 +6104,22 @@
       "sources": [
         "SKANDI_FLIGHT_STATUS"
       ],
-      "components": [],
+      "components": [
+        {
+          "key": "support-chat",
+          "sourceDirectory": "skandi-embeds/global/alexandra",
+          "stem": "skandi-alexandra-chat",
+          "mount": "skandi-support-chat-root",
+          "sources": [],
+          "status": "COMPLETE SOURCE",
+          "files": [
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.html",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.css",
+            "skandi-embeds/global/alexandra/skandi-alexandra-chat.js"
+          ],
+          "missing": []
+        }
+      ],
       "binding": "explicit",
       "requiresStaff": false,
       "status": "BUILT",
@@ -5683,8 +6163,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/flight-status/flight-status.receiver.html",
       "receiverFile": "skandi-embeds/flight-status/flight-status.receiver.html",
-      "sha256": "9e94d748d1d39d3a724fb5572f7c5a1c64af4e29890298762ceae50b6e200ba5",
-      "bytes": 414465
+      "sha256": "c835acad31b92e43f9fe63a24aa6ccba2fb1d7993814549c38f07a81d0f62e03",
+      "bytes": 816612
     }
   ],
   "globalComponents": {

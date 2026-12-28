@@ -24,7 +24,6 @@
 
 
 
-<script src="https://cdn.jsdelivr.net/npm/livekit-client@2.23.0/dist/livekit-client.umd.min.js"></script>
 <style data-skandi-part="store-checkout">
 #skandi-app-root{
   --navy:#022e64;
@@ -595,9 +594,9 @@
   stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
 }
 #skandi-support-chat-root .send svg { width:22px; height:22px }
-/* The embedded page navigation stays above the iframe's chat layer. */
+/* The compiled shell already reserves the space its navigation uses. */
 @media (max-width:1020px) {
-  #skandi-support-chat-root .host.alex-inline { height:calc(var(--vvh) - 80px - var(--safe-bottom)) }
+  #skandi-support-chat-root .host.alex-inline { height:100%; max-height:var(--vvh) }
   #skandi-support-chat-root .alex-inline .panel { max-height:calc(100% - 18px) }
 }
 @media (max-width:699px) {
@@ -642,6 +641,9 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 #skandi-shell-root { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: 100%; min-height: 100vh; min-height: 100dvh; }
 #skandi-app-root { grid-row: 2; position: relative; min-width: 0; min-height: 0; touch-action: manipulation; }
 #skandi-mobile-nav-container { display: none; }
+#skandi-shell-root #skandi-support-chat-root {
+  position: fixed; inset: 0; height: auto; z-index: 999; pointer-events: none;
+}
 .skandi-back-to-top { display: none; }
 #skandi-global-header-root,
 #riaintra-global-header-root,
@@ -716,8 +718,12 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
   [data-skandi-family="public"] { --sk-shell-nav: 80px; }
   [data-skandi-family="public"] #skandi-mobile-nav-container { background: #f8fafc; }
   [data-skandi-key="home"] #skandi-app-root { background: #f4f7fa; }
-  html[data-skandi-mobile-navigation] [data-skandi-key]:not([data-skandi-key="support"]) #skandi-support-chat-root {
-    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  html[data-skandi-mobile-navigation] #skandi-shell-root #skandi-support-chat-root {
+    position: absolute;
+    bottom: calc(var(--sk-shell-nav) + env(safe-area-inset-bottom, 0px));
+  }
+  body:is(.drawer-open, .skandi-mobile-keyboard) #skandi-support-chat-root {
+    visibility: hidden;
   }
   /* The drawer and backdrop are children of the navigation mount, but are
      positioned against the measured shell, not the layout viewport. */
@@ -828,9 +834,6 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-template-rows:minmax(0,1fr)!important; }
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
-
-#skandi-support-chat-root{position:fixed;inset:0;z-index:999;pointer-events:none}
-@media(max-width:1020px){#skandi-support-chat-root{bottom:calc(80px + env(safe-area-inset-bottom,0px))}}
 </style>
 </head>
 <body>
@@ -917,7 +920,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
   <section class="panel" id="panel" role="dialog" aria-label="SKANDI Support chat">
     <div class="chat-shell">
       <header class="head">
-        <button class="head-btn hidden" id="backBtn" type="button" aria-label="Back">‹</button>
+        <button class="head-btn hidden" id="support-chat-backBtn" type="button" aria-label="Back">‹</button>
         <div class="avatar-wrap" id="avatarSlot" data-asset-key="alexandra-support-avatar" aria-hidden="true">
           <span class="avatar-fallback" id="avatarFallback">A</span>
         </div>
@@ -973,7 +976,7 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
         <p class="alex-hint" data-ac="required"></p>
         <div class="field"><label for="contactName">Full name</label><input id="contactName" maxlength="200" autocomplete="name" required=""></div>
         <div class="field"><label for="contactEmail">Email</label><input id="contactEmail" type="email" maxlength="254" autocomplete="email" required=""></div>
-        <div class="field"><label>Category</label><select id="category"><option value="general">General Support</option></select></div>
+        <div class="field"><label>Category</label><select id="support-chat-category"><option value="general">General Support</option></select></div>
         <div class="field"><label>Topic</label><select id="topic"><option value="general-question">General Question</option></select></div>
         <div class="field"><label>Booking reference / PNR</label><input id="bookingRef" maxlength="80"></div>
         <div class="field"><label>Subject</label><input id="subject" maxlength="240" required="" placeholder="What do you need help with?"></div>
@@ -998,7 +1001,6 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#ska
     </section>
   </section>
 </div>
-
 
 
 
@@ -1418,7 +1420,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   const thread = host.querySelector(".alex-thread");
   const shell = host.querySelector(".chat-shell");
   const fields = {
-    fullName: $("contactName"), email: $("contactEmail"), category: $("category"), subCategory: $("topic"),
+    fullName: $("contactName"), email: $("contactEmail"), category: $("support-chat-category"), subCategory: $("topic"),
     bookingRef: $("bookingRef"), subject: $("subject"), message: $("description"),
     flightAirline: $("alexAirline"), flightNumber: $("alexFlight"), depAirport: $("alexOrigin"), arrAirport: $("alexDestination"),
     hasPir: $("support-chat-hasPir"), pirNumber: $("support-chat-pirNumber"), bagTag: $("support-chat-bagTag"), bagType: $("support-chat-bagType"),
@@ -1664,13 +1666,13 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if (!$("contactName").value) $("contactName").value = clean(profile.displayName || [profile.firstName, profile.lastName].filter(Boolean).join(" "), 200);
     if (!$("contactEmail").value) $("contactEmail").value = clean(profile.email, 254);
     if (formRequest) return;
-    const category = $("category").value, topic = $("topic").value;
-    $("category").innerHTML = (payload.workflows || []).map(workflow => `<option value="${esc(workflow.key)}">${esc(workflow.title || workflow.key)}</option>`).join("") || '<option value="general">General Support</option>';
-    if ([...$("category").options].some(option => option.value === category)) $("category").value = category;
+    const category = $("support-chat-category").value, topic = $("topic").value;
+    $("support-chat-category").innerHTML = (payload.workflows || []).map(workflow => `<option value="${esc(workflow.key)}">${esc(workflow.title || workflow.key)}</option>`).join("") || '<option value="general">General Support</option>';
+    if ([...$("support-chat-category").options].some(option => option.value === category)) $("support-chat-category").value = category;
     updateTopics();
     if ([...$("topic").options].some(option => option.value === topic)) $("topic").value = topic;
   }
-  function workflow() { return (boot.workflows || []).find(item => item.key === $("category").value); }
+  function workflow() { return (boot.workflows || []).find(item => item.key === $("support-chat-category").value); }
   function updateTopics() {
     $("topic").innerHTML = (workflow()?.topics || [{ key: "general-question", title: "General Question" }])
       .map(item => `<option value="${esc(item.key)}">${esc(item.title || item.key)}</option>`).join("");
@@ -1780,6 +1782,27 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if (!open || sheet) { unread++; updateUnread(); }
   }
 
+  // Browsing, quick help and direct text sessions never need the room SDK.
+  let clientLoad;
+  function loadRoomClient() {
+    if (clientLoad) return clientLoad;
+    clientLoad = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const finish = () => {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        script.remove();
+        if (window.LivekitClient?.Room) resolve(window.LivekitClient);
+        else reject(new Error("LiveKit client unavailable"));
+      };
+      const timer = setTimeout(finish, 12000);
+      script.onload = script.onerror = finish;
+      script.src = "https://cdn.jsdelivr.net/npm/livekit-client@2.23.0/dist/livekit-client.umd.min.js";
+      document.head.appendChild(script);
+    }).finally(() => { clientLoad = null; });
+    return clientLoad;
+  }
+
   async function connectRoom(session, nextMode) {
     if (nextMode !== mode) { disconnect(); setMode(nextMode); }
     connectionRequested = false;
@@ -1788,20 +1811,32 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       commandState();
       return;
     }
-    if (!session?.url || !session?.token || !window.LivekitClient) {
+    if (!session?.url || !session?.token) {
       unavailable();
       commandState();
       return;
     }
     disconnect();
     const epoch = roomEpoch;
-    const { Room, RoomEvent } = window.LivekitClient;
-    const nextRoom = new Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: false });
-    room = nextRoom;
     roomSession = session;
     connecting = true;
     setMode(nextMode);
     presence("busy");
+    let nextRoom, RoomEvent;
+    try {
+      const client = window.LivekitClient || await loadRoomClient();
+      if (epoch !== roomEpoch || !active) return;
+      RoomEvent = client.RoomEvent;
+      nextRoom = new client.Room({ adaptiveStream: true, dynacast: true, disconnectOnPageLeave: false });
+    } catch (_) {
+      if (epoch === roomEpoch) {
+        connecting = false;
+        roomSession = null;
+        unavailable();
+      }
+      return;
+    }
+    room = nextRoom;
     const isCurrent = () => epoch === roomEpoch && room === nextRoom;
     const topic = nextMode === "ALEXANDRA" ? session.transcriptionTopic || "lk.transcription" : session.textTopic || HUMAN_TOPIC;
     nextRoom.registerTextStreamHandler(topic, async (reader, participant) => {
@@ -2009,7 +2044,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     const bookingRef = clean($("bookingRef").value, 80);
     return {
       firstName: names[0] || "", lastName: names.slice(1).join(" "), fullName, email: clean($("contactEmail").value, 254),
-      category: $("category").value, subCategory: $("topic").value, bookingRef, pnr: bookingRef,
+      category: $("support-chat-category").value, subCategory: $("topic").value, bookingRef, pnr: bookingRef,
       subject: clean($("subject").value, 240), message: clean($("description").value, 12000),
       ...Object.fromEntries(Object.entries(fields)
         .filter(([key, field]) => !field.disabled && field.closest("#alexFlightFields, #baggageFields"))
@@ -2145,7 +2180,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   $("formBtn").onclick = () => openForm();
   $("alexRetry").onclick = requestConnection;
   $("formClose").onclick = closeSheet;
-  $("category").onchange = updateTopics;
+  $("support-chat-category").onchange = updateTopics;
   $("support-chat-hasPir").onchange = updatePir;
   $("formSheet").addEventListener("input", event => {
     formDirty = true;
