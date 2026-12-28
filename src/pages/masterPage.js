@@ -20,7 +20,7 @@ import { createFlightsPageHost } from "public/flightsPageHost";
 import { getCruisesBootstrap, refreshCruises } from "backend/SKANDI_CORE/cruises.web";
 import { getEosBootstrap, searchEosFlights, searchEosStations, createEosClockEvent, submitEosOpsAction } from "backend/SKANDI_CORE/eos.web";
 import { SITE_MAP, APP_ROUTES, GLOBAL_CHROME, isSafeInternalRoute, PAGE_BUILD_INTEGRATIONS, INTERNAL_PATH_PREFIXES, CHROME_FREE_PATHS, getPageFamily, getPageChrome, hasPageMobileNavigation, resolveBuildRoute } from "public/siteMap";
-import { bindAlexandraGlobal, ALEXANDRA_GLOBAL_PANEL_ID } from "public/alexandraGlobalBridge.js";
+import { bindAlexandraGlobal, ALEXANDRA_GLOBAL_PANEL_ID, LEGACY_LAUNCHER_ID } from "public/alexandraGlobalBridge.js";
 
 const MASTER_VERSION = "BACKEND-BASE-1.0-B011.20-BRANCH-MEDIA-CONTROL";
 const MASTER_ENV = "PRD";
@@ -377,7 +377,9 @@ function compiledIdentity(embed, staff = {}) {
   const id = "#" + String(embed.id || "").replace(/^#/, "");
   let correct = binding.embedIds.includes(id);
   if (binding.binding === "handshake") {
-    const chromeIds = new Set(Object.values(GLOBAL_CHROME).flatMap(part => part.elementIds || []).concat([GLOBAL_MOBILE_NAV_ID, GLOBAL_MOBILE_TOP_COVER_ID, LEGACY_HOME_MOBILE_NAV_ID]));
+    const chromeIds = new Set(Object.values(GLOBAL_CHROME).flatMap(part => part.elementIds || []).concat([
+      GLOBAL_MOBILE_NAV_ID, GLOBAL_MOBILE_TOP_COVER_ID, LEGACY_HOME_MOBILE_NAV_ID, ALEXANDRA_GLOBAL_PANEL_ID, LEGACY_LAUNCHER_ID
+    ]));
     const content = allHtmlComponents().filter(el => !chromeIds.has("#" + el.id));
     correct = content.length === 1 && content[0] === embed;
   }
@@ -745,6 +747,7 @@ function wireLocationChangeScroll() {
       stopMobileFooterGate();
       await applyChromeVisibility();
       startMobileFooterGate();
+      if (!isInternalPath(nextPath)) wireAllHtmlComponents();
       customerSettings = readCustomerSettings(customerSettings);
       pushConfigToAll();
       pushConsentStateToAll();
@@ -1795,6 +1798,10 @@ $w.onReady(async function () {
       wixSelector: safeEl,
       navigate,
       enabled: () => !isInternalPath(currentPathString()),
+      verifyHandshake: (embed, key) => {
+        const identity = compiledIdentity(embed);
+        return identity.allowed && identity.family === "public" && identity.key === key;
+      },
       settings: () => customerSettings,
       initialPath: currentPathString()
     });

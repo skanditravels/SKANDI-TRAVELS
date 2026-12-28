@@ -11,10 +11,10 @@ import {
   requestCustomerHumanHandoff,
   addCustomerLiveSupportMessage
 } from 'backend/SKANDI_CORE/customerSupport.web';
-import { PAGE_BUILD_INTEGRATIONS, SITE_MAP, getSiteRoute, isSafeInternalRoute, normalizeSitePath } from 'public/siteMap';
+import { PAGE_BUILD_INTEGRATIONS, SITE_MAP, getSiteRoute, isSafeInternalRoute, normalizeSitePath, resolveBuildRoute } from 'public/siteMap';
 
 export const ALEXANDRA_GLOBAL_PANEL_ID = '#skandiAlexandraGlobalEmbed';
-const LEGACY_LAUNCHER_ID = '#skandiAlexandraLauncherEmbed';
+export const LEGACY_LAUNCHER_ID = '#skandiAlexandraLauncherEmbed';
 const CHAT_SOURCE = 'SKANDI_SUPPORT_CHAT';
 const STORAGE_KEY = 'skandi_alexandra_livekit_chat_v12';
 const LEGACY_KEY = 'skandi_alexandra_wix_ai_chat_v127';
@@ -31,9 +31,6 @@ const AVATAR = {
 };
 const clean = (value, max) => String(value ?? '').trim().slice(0, max);
 const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-const inlineChatEmbeds = new Map(Object.entries(PAGE_BUILD_INTEGRATIONS)
-  .filter(([, integration]) => integration.components?.some(component => component.key === 'support-chat'))
-  .map(([key, integration]) => [getSiteRoute(key), integration.embedIds[0]]));
 let bridge;
 
 function conversation(value = {}) {
@@ -89,6 +86,8 @@ function widgetVisibility(element, visible, expanded = false, greeting = false) 
     const section = element.parent;
     if (section?.type === '$w.Section' && section.customClassList) {
       section.customClassList.add('skandi-alexandra-host');
+      if (visible) section.customClassList.remove('skandi-alexandra-host-inactive');
+      else section.customClassList.add('skandi-alexandra-host-inactive');
       if (expanded) section.customClassList.add('skandi-alexandra-host-open');
       else section.customClassList.remove('skandi-alexandra-host-open');
       if (greeting && !expanded) section.customClassList.add('skandi-alexandra-host-greeting');
@@ -101,7 +100,7 @@ function widgetVisibility(element, visible, expanded = false, greeting = false) 
   } catch (_) {}
 }
 
-export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, initialPath = '' }) {
+export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, verifyHandshake, initialPath = '' }) {
   if (bridge) {
     bridge.onRouteChange(initialPath);
     return bridge;
@@ -110,7 +109,15 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   const hosts = new Map();
   const bound = new WeakSet();
   let path = initialPath, currentHost, panelElement, state = conversation(), memberId, bootstrap, profilePromise;
+  let pageKey, inlineBinding;
   let generation = 0, launch, alexandraRoom, humanRoom, pendingOpen;
+  function finishPendingOpen(result = true) {
+    if (!pendingOpen) return;
+    const waiting = pendingOpen;
+    pendingOpen = null;
+    clearTimeout(waiting.timer);
+    waiting.complete(result);
+  }
   // The signed direct-agent continuation is never posted to an iframe or saved in tab storage.
   let agentSession;
   const inFlight = new Map();
@@ -142,7 +149,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     const active = host === currentHost && allowed();
     const ui = {
       active,
-      global: host.global || path !== SITE_MAP.support,
+      global: host.global || pageKey !== 'support',
       pagePath: path,
       greeting: active && host === greetingOwner && !state.open,
       language: settings()?.language || settings()?.locale,
@@ -155,7 +162,9 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   }
 
   function updateSize() {
-    if (currentHost?.global) widgetVisibility(currentHost.element, allowed(), state.open, currentHost === greetingOwner);
+    if (!panelElement) return;
+    const visible = allowed() && (!currentHost || currentHost.global);
+    widgetVisibility(panelElement, visible, visible && state.open, visible && Boolean(greetingOwner && currentHost === greetingOwner));
   }
 
   function rememberGreeting() {
@@ -197,12 +206,17 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   }
 
   function selectHost() {
-    const next = allowed() ? hosts.get('global') || (inlineChatEmbeds.has(path) ? hosts.get('inline') : null) : null;
+    const global = hosts.get('global'), inline = inlineBinding && hosts.get('inline');
+    // An older Wix section cannot handle direct-agent turns. Keep a current
+    // sitewide widget across navigation, otherwise use the built-in receiver.
+    const keepInline = inline?.agent && (!global?.agent || (currentHost === inline && state.open));
+    const preferred = keepInline ? inline : global || inline;
+    const next = allowed() ? preferred || null : null;
     if (next === currentHost) return false;
     clearGreeting();
     const previous = currentHost;
     currentHost = next;
-    if (previous) widgetContext(previous);
+    if (previous) post(previous, 'SUPPORT_CHAT_FORCE_CLOSE');
     if (next && memberId) {
       updateSize();
       widgetContext(next, true);
@@ -219,7 +233,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     alexandraRoom = null;
     agentSession = null;
     humanRoom = null;
-    pendingOpen = null;
+    finishPendingOpen();
     bootstrap = null;
     state = conversation();
     try { session.removeItem(STORAGE_KEY);session.removeItem(LEGACY_KEY);session.removeItem(STORAGE_KEY + '_identity'); } catch (_) {}
@@ -320,11 +334,10 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         }
         const room = object(result?.session);
         if (result?.ok && room.transport === 'OPENAI_TEXT' && room.ticket && host.agent) {
-          if (host !== currentHost) return;
           agentSession = room;
           alexandraRoom = null;
           commit({ resumeTicket:'', expired:false });
-          post(host,'SUPPORT_CHAT_OPEN',{ mode:'ALEXANDRA_AGENT', open:state.open },requestId);
+          if (currentHost?.agent) post(currentHost,'SUPPORT_CHAT_OPEN',{ mode:'ALEXANDRA_AGENT', open:state.open },requestId);
           return;
         }
         if (!result?.ok || !room.sessionId || !room.url || !room.token || !room.roomName) throw new Error('Unconfirmed LiveKit session');
@@ -349,9 +362,15 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     await refreshIdentity();
     if (!allowed()) return false;
     if (!currentHost) {
-      if (!panelElement && !inlineChatEmbeds.has(path)) return false;
-      pendingOpen = { mode, payload, requestId, retry };
-      return true;
+      // An uninstalled receiver must still fall back to the Help Center.
+      if (!panelElement && !inlineBinding?.embedIds.some(id => wixSelector(id)?.onMessage)) return false;
+      // An older page may have the correct HTML ID but no chat script. Allow
+      // the widget's ready retries, then return to the caller's help fallback.
+      finishPendingOpen();
+      return new Promise(complete => {
+        pendingOpen = { request: { mode, payload, requestId, retry }, complete,
+          timer: setTimeout(() => finishPendingOpen(false), 4000) };
+      });
     }
     const host = currentHost, openGeneration = generation;
     const suggestion = clean(payload.suggestion, 400);
@@ -361,7 +380,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     }
     commit({ open: true });
     updateSize();
-    post(host, 'SUPPORT_CHAT_HOST_STATE', { active: true, open: true, global: host.global || path !== SITE_MAP.support, pagePath: path, ...travelTools() }, requestId);
+    post(host, 'SUPPORT_CHAT_HOST_STATE', { active: true, open: true, global: host.global || pageKey !== 'support', pagePath: path, ...travelTools() }, requestId);
     if (mode === 'FORM') {
       await pushBootstrap(host, requestId);
       if (openGeneration === generation && host === currentHost) post(host, 'SUPPORT_CHAT_OPEN', { mode, formPrefill: payload }, requestId);
@@ -381,6 +400,9 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   }
 
   function restoreConnection(host) {
+    // Navigation can briefly expose an older section before the next page is
+    // ready. It must not turn an active direct session into a new room.
+    if (agentSession && !host.agent) return;
     if (state.open) return open();
     if (state.resumeTicket || state.human?.status === 'live') return connect(host);
   }
@@ -510,7 +532,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     const instance = clean(payload.instance, 90);
     let host = hosts.get(key);
     if (message.type === 'SUPPORT_CHAT_READY') {
-      if (!global && !inlineChatEmbeds.has(path)) return;
+      if (!global && !inlineBinding) return;
+      if (global && element !== panelElement) return;
       let newWidget = false;
       if (!host || host.instance !== instance || host.element !== element) {
         host = { element, instance, global, greetingSupported: payload.greetingSupported === true,
@@ -526,9 +549,9 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         return;
       }
       if (pendingOpen) {
-        const pending = pendingOpen;
-        pendingOpen = null;
-        await open(pending);
+        const opening = open(pendingOpen.request);
+        finishPendingOpen(opening);
+        await opening;
       } else if (changed || newWidget) {
         await restoreConnection(host);
         if (!instance) await pushBootstrap(host, message.requestId);
@@ -585,6 +608,9 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     const previousPath = path;
     const route = nextPath || '/';
     path = isSafeInternalRoute(route) ? normalizeSitePath(route) : '';
+    pageKey = resolveBuildRoute(path)?.key;
+    const binding = PAGE_BUILD_INTEGRATIONS[pageKey];
+    inlineBinding = binding?.components?.some(component => component.key === 'support-chat') ? binding : null;
     if (path !== previousPath) clearGreeting();
     let panel;
     try {
@@ -593,8 +619,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     } catch (_) {}
     try { panel = wixSelector(ALEXANDRA_GLOBAL_PANEL_ID); } catch (_) {}
     panelElement = panel && typeof panel.onMessage === 'function' ? panel : null;
-    if (!panel || typeof panel.onMessage !== 'function') hosts.delete('global');
-    else if (!bound.has(panel)) {
+    if (hosts.get('global')?.element !== panelElement) hosts.delete('global');
+    if (panelElement && !bound.has(panel)) {
       bound.add(panel);
       panel.onMessage(event => handle(panel, object(event?.data), true));
     }
@@ -603,7 +629,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       for (const host of hosts.values()) post(host, 'SUPPORT_CHAT_FORCE_CLOSE');
       hosts.clear();
       currentHost = null;
-      pendingOpen = null;
+      finishPendingOpen();
       launch = null;
       alexandraRoom = null;
       agentSession = null;
@@ -614,14 +640,17 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       if (panel) widgetVisibility(panel, false);
       return;
     }
-    if (path !== previousPath) hosts.delete('inline');
+    if (path !== previousPath) {
+      hosts.delete('inline');
+      finishPendingOpen();
+    }
     const changed = selectHost();
     if (changed) void restoreConnection(currentHost);
     else if (currentHost) widgetContext(currentHost);
     // An existing frame may survive Wix navigation. Request its current instance,
     // without disconnecting it or triggering a new provider dispatch.
     if (panel) {
-      widgetVisibility(panel, true, currentHost?.global && state.open, Boolean(currentHost?.global && currentHost === greetingOwner));
+      updateSize();
       post({ element: panel }, 'SUPPORT_CHAT_PING');
     }
   }
@@ -629,7 +658,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   bridge = {
     onRouteChange, open, clear, refreshIdentity,
     handleSupportMessage: (embed, message) => {
-      if (path === SITE_MAP.support) return handle(embed, message, false);
+      if (pageKey === 'support') return handle(embed, message, false);
     },
     async handlePageChatMessage(embed, message) {
       if (message?.type === 'DESTINATION_OPEN_ALEXANDRA') {
@@ -644,12 +673,17 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         }
         return true;
       }
-      if (path === SITE_MAP.support || `#${embed.id}` !== inlineChatEmbeds.get(path)) return false;
+      // The Help Center controller forwards its own component exactly once.
+      if (!allowed() || !inlineBinding || pageKey === 'support' || message?.source !== CHAT_SOURCE) return false;
+      const owner = inlineBinding.binding === 'handshake'
+        ? verifyHandshake?.(embed, pageKey) === true
+        : inlineBinding.embedIds.includes('#' + String(embed?.id || '').replace(/^#/, ''));
+      if (!owner) return false;
       await handle(embed, message, false);
       return true;
     },
     reportSupportCase(result, requestId) {
-      if (!allowed() || path !== SITE_MAP.support || !result?.caseId || state.human) return;
+      if (!allowed() || pageKey !== 'support' || !result?.caseId || state.human) return;
       commit({ caseId: result.caseId });
       post(currentHost, 'SUPPORT_CHAT_CASE_CREATED', result, requestId);
     },

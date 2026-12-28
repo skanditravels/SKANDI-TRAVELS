@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
-import { getSiteRoute, isSafeInternalRoute, normalizeSitePath, PAGE_BUILD_INTEGRATIONS, SITE_MAP } from '../src/public/siteMap.js';
+import { getSiteRoute, isSafeInternalRoute, normalizeSitePath, resolveBuildRoute, PAGE_BUILD_INTEGRATIONS, SITE_MAP } from '../src/public/siteMap.js';
 
 const require = createRequire(new URL('../scripts/package.json', import.meta.url));
 const { parse } = require('acorn');
@@ -35,7 +35,7 @@ function fakeEmbed(parentType = '$w.Section') {
   };
 }
 
-function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply, startAgent, askAgent } = {}) {
+function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply, startAgent, askAgent, verifyHandshake } = {}) {
   const requests = [], paths = [];
   const timers = new Map();
   let timerId = 0;
@@ -45,7 +45,7 @@ function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/fl
     clearTimeout: id => timers.delete(id),
     session: { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) },
     currentMember: { getMember: async () => member && { _id: member } },
-    SITE_MAP, PAGE_BUILD_INTEGRATIONS, getSiteRoute, isSafeInternalRoute, normalizeSitePath, console,
+    SITE_MAP, PAGE_BUILD_INTEGRATIONS, getSiteRoute, isSafeInternalRoute, normalizeSitePath, resolveBuildRoute, console,
     startAlexandraLiveKitSession: async input => { requests.push(input); return start ? start(input) : { ok:true, session:fakeRoom }; },
     startAlexandraChatSession: startAgent,
     sendAlexandraAgentMessage: askAgent,
@@ -55,7 +55,7 @@ function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/fl
     getCustomerSupportCase: getCase || (async () => ({ livekitSession: { ...fakeRoom, roomName:'support-room' } })),
     requestCustomerHumanHandoff: async () => human || { caseId:'case-1', status:'queued' }
   });
-  const options = { wixSelector: id => id === '#skandiAlexandraGlobalEmbed' && panel, enabled: () => true, navigate: path => paths.push(path), settings: () => ({ locale:'sv-SE', currency:'SEK' }), initialPath };
+  const options = { wixSelector: id => id === '#skandiAlexandraGlobalEmbed' && panel, enabled: () => true, navigate: path => paths.push(path), settings: () => ({ locale:'sv-SE', currency:'SEK' }), initialPath, verifyHandshake };
   const bridge = api.bindAlexandraGlobal(options);
   return {
     bridge, panel, requests, store, paths, options, timers,
@@ -753,4 +753,147 @@ test('Private details are left out of accepted chat history and checkout ignores
   send('SUPPORT_CHAT_FORCE_CLOSE',{});
   send('SUPPORT_CHAT_AGENT_REPLY',{requestId,reply:'Late'});
   assert.equal(id('messages').textContent,'');
+});
+
+const pageChat = (instance, type = 'SUPPORT_CHAT_READY', data = {}) => ({
+  source:'SKANDI_SUPPORT_CHAT', type, payload:{instance, agentText:true, greetingSupported:true, ...data}
+});
+
+test('each registered receiver ID owns its chat only on the matching page, including URL aliases', async () => {
+  const {bridge,requests} = controller({panel:null, initialPath:'/'});
+  for (const [key, binding] of Object.entries(PAGE_BUILD_INTEGRATIONS)) {
+    if (key === 'support' || !binding.components?.some(c => c.key === 'support-chat')) continue;
+    bridge.onRouteChange(getSiteRoute(key) + '?view=test');
+    const ready = pageChat(key);
+    assert.equal(await bridge.handlePageChatMessage({id:'unregistered'}, ready),false,key);
+    for (const id of binding.embedIds) {
+      const receiver = Object.assign(fakeEmbed(),{id:id.slice(1)});
+      assert.equal(await bridge.handlePageChatMessage(receiver,{...ready,source:'OTHER'}),false);
+      assert.equal(await bridge.handlePageChatMessage(receiver,ready),true,key+id);
+      assert.equal(receiver.sent.find(m=>m.type==='SUPPORT_CHAT_RESTORE')?.payload.active,true,key+id);
+    }
+  }
+  bridge.onRouteChange('/forgot-password');
+  const reset = Object.assign(fakeEmbed(),{id:'forgotPasswordHtml'});
+  assert.equal(await bridge.handlePageChatMessage(reset,pageChat('reset')),true);
+  bridge.onRouteChange('/about/support');
+  const help = Object.assign(fakeEmbed(),{id:'skandiHelpCenterEmbed'});
+  assert.equal(await bridge.handlePageChatMessage(help,pageChat('help')),false);
+  await bridge.handleSupportMessage(help,pageChat('help'));
+  assert.equal(help.sent.filter(m=>m.type==='SUPPORT_CHAT_RESTORE').length,1);
+  for (const path of ['/riaintra','/riaintra/start','/altea','/_functions/public','/admin']) {
+    bridge.onRouteChange(path);
+    assert.equal(await bridge.handlePageChatMessage(reset,pageChat('reset')),false);
+  }
+  assert.equal(requests.length,0);
+});
+
+test('Special Assistance requires the Wix master to verify its single page component', async () => {
+  const receiver = Object.assign(fakeEmbed(),{id:'unknownAtBuildTime'});
+  const initialPath = getSiteRoute('specialAssistance');
+  const unverified = controller({panel:null, initialPath});
+  assert.equal(await unverified.bridge.handlePageChatMessage(receiver,pageChat('x')),false);
+  const {bridge} = controller({panel:null, initialPath,
+    verifyHandshake:(el,key)=>el===receiver && key==='specialAssistance'});
+  assert.equal(await bridge.handlePageChatMessage({...receiver},pageChat('x')),false);
+  assert.equal(await bridge.handlePageChatMessage(receiver,pageChat('x')),true);
+  assert.equal(receiver.sent.filter(m=>m.type==='SUPPORT_CHAT_RESTORE').length,1);
+  bridge.onRouteChange('/riaintra/altea');
+  assert.equal(await bridge.handlePageChatMessage(receiver,pageChat('x')),false);
+  assert.equal(receiver.sent.at(-1).type,'SUPPORT_CHAT_FORCE_CLOSE');
+});
+
+test('compiled widgets take over a legacy panel without a second greeting or provider dispatch', async () => {
+  let starts = 0;
+  const {panel,bridge,requests,showScheduledGreeting} = controller({initialPath:'/',
+    startAgent:async()=>{ starts++; return {ok:true,session:directSession}; }});
+  await panel.receive('SUPPORT_CHAT_READY',{greetingSupported:true});
+  const home = Object.assign(fakeEmbed(),{id:'htmlhome'});
+  await bridge.handlePageChatMessage(home,pageChat('home'));
+  assert.equal(panel.visible,false);
+  assert.ok(panel.classes.has('skandi-alexandra-host-inactive'));
+  assert.equal(panel.sent.at(-1).type,'SUPPORT_CHAT_FORCE_CLOSE');
+  await panel.receive('SUPPORT_CHAT_START_ALEXANDRA');
+  assert.equal(requests.length,0);
+  showScheduledGreeting();
+  assert.equal(home.sent.filter(m=>m.payload.greeting).length,1);
+  await bridge.openFromMobile('mobile');
+  await bridge.handlePageChatMessage(home,pageChat('home','SUPPORT_CHAT_SNAPSHOT',{draft:'Saved draft'}));
+  bridge.onRouteChange('/travel-info?tab=baggage');
+  await panel.receive('SUPPORT_CHAT_READY');
+  const travel = Object.assign(fakeEmbed(),{id:'travelInfoEmbed'});
+  assert.equal(await bridge.handlePageChatMessage(home,pageChat('home')),false);
+  await bridge.handlePageChatMessage(travel,pageChat('travel'));
+  showScheduledGreeting();
+  assert.equal(travel.sent.find(m=>m.type==='SUPPORT_CHAT_RESTORE').payload.draft,'Saved draft');
+  assert.equal(travel.sent.find(m=>m.type==='SUPPORT_CHAT_OPEN').payload.mode,'ALEXANDRA_AGENT');
+  assert.equal(travel.sent.some(m=>m.payload.greeting),false);
+  assert.equal(JSON.stringify(travel.sent).includes(directSession.ticket),false);
+  assert.equal(requests.length,0);
+  assert.equal(starts,1);
+  bridge.onRouteChange('/native-store');
+  assert.equal(panel.visible,true);
+  assert.equal(panel.classes.has('skandi-alexandra-host-inactive'),false);
+  assert.equal(travel.sent.at(-1).type,'SUPPORT_CHAT_FORCE_CLOSE');
+});
+
+test('a current Wix section and a compiled receiver share one active conversation in either load order', async () => {
+  for (const globalFirst of [true,false]) {
+    let starts=0;
+    const {bridge,panel} = controller({startAgent:async()=>{ starts++; return {ok:true,session:directSession}; }});
+    const page = Object.assign(fakeEmbed(),{id:'flightsEmbed'});
+    const globalReady=()=>panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+    const localReady=()=>bridge.handlePageChatMessage(page,pageChat('flights'));
+    if (globalFirst) await globalReady(); else await localReady();
+    await bridge.open();
+    if (globalFirst) await localReady(); else await globalReady();
+    const [active,inactive] = globalFirst ? [panel,page] : [page,panel];
+    assert.equal(active.sent.filter(m=>m.type==='SUPPORT_CHAT_OPEN').length,1);
+    assert.equal(inactive.sent.at(-1).payload.active,false);
+    assert.equal(inactive.sent.some(m=>m.type==='SUPPORT_CHAT_OPEN'),false);
+    assert.equal(starts,1);
+  }
+});
+
+test('LiveKit loads only for a room and a late script cannot connect a retired widget', async t => {
+  const {w,send}=widget(t);
+  const sdk=()=>w.document.querySelectorAll('script[src*="livekit-client"]');
+  send('SUPPORT_CHAT_OPEN',{mode:'ALEXANDRA_AGENT'});
+  assert.equal(sdk().length,0);
+  for(let i=0;i<2;i++)send('SUPPORT_CHAT_OPEN',{mode:'ALEXANDRA_LIVEKIT',alexandraSession:fakeRoom});
+  assert.equal(sdk().length,1);
+  send('SUPPORT_CHAT_FORCE_CLOSE',{});
+  let rooms=0;
+  w.LivekitClient={Room:class {constructor(){rooms++;}}};
+  sdk()[0].dispatchEvent(new w.Event('load'));
+  await tick();
+  assert.equal(rooms,0);
+  assert.equal(sdk().length,0);
+});
+
+test('a slow chat opens once, a missing script falls back, and navigation cancels a pending request',async()=>{
+  const slow=controller();
+  const opening=slow.bridge.openFromMobile('early');
+  await tick();
+  await slow.panel.receive('SUPPORT_CHAT_READY');
+  await opening;
+  slow.showScheduledGreeting();
+  assert.equal(slow.requests.length,1);
+  assert.deepEqual(slow.paths,[]);
+
+  const missing=controller();
+  const fallback=missing.bridge.openFromMobile('no-widget');
+  await tick();
+  missing.showScheduledGreeting();
+  await fallback;
+  assert.deepEqual(missing.paths,[SITE_MAP.support]);
+
+  const leaving=controller();
+  const cancelled=leaving.bridge.openFromMobile('leaving');
+  await tick();
+  leaving.bridge.onRouteChange('/riaintra');
+  leaving.showScheduledGreeting();
+  await cancelled;
+  assert.deepEqual(leaving.paths,[]);
+  assert.equal(leaving.requests.length,0);
 });

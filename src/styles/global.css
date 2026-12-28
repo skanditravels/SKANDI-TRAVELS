@@ -123,6 +123,11 @@ div:has(> .skandi-alexandra-host) {
   width: 100% !important;
   height: 100% !important;
 }
+/* A hidden legacy iframe must not leave a section over the page launcher. */
+.skandi-alexandra-host-inactive {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
 .skandi-alexandra-host-open {
   width: min(456px, 100%) !important;
   height: min(736px, 100dvh) !important;
