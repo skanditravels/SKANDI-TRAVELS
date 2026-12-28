@@ -38,6 +38,10 @@ function host() {
     getStaffPortalSession:async()=>({ok:true,loggedIn:true,authorized:state.authorized,apps:state.portal,
       profile:{displayName:"Test Employee",email:"unused@example.test"},pageAccess:state.pageAccess}),
     getAlteaLaunchpadApps:async()=>({ok:true,apps:state.tools}),
+    getSuccessFactorsPortalBootstrap:async()=>state.portalData||({ok:true,tasks:[],news:[],notifications:[]}),
+    getMyRosterBootstrap:async()=>({ok:true,assignments:[]}),
+    getDocuNetViewerBootstrap:async()=>({documents:[]}),
+    saveSuccessFactorsPortalState:async input=>{state.portalMutation=JSON.parse(JSON.stringify(input));return {ok:true,readNotificationIds:input.ids};},
     getPublicPagePresentation:async()=>({mediaSlots:[{slotId:"riaintra-wallpaper",assetUrl:"https://images.example.test/sea.jpg"}]}),
     handleMediaControlAssetAction:async input=>{
       operations.push(JSON.parse(JSON.stringify(input)));
@@ -175,20 +179,25 @@ test("Compiled Start and the real master handler communicate in both directions"
 test("Asset browsing paginates, searches nested files, restores and discards stale links",t=>{
   const {w,el,sent,reply}=mount(t);
   reply("START_DATA",{apps:[mail,talk]});
-  assert.equal(sent.length,1,"no initial asset fetch");
+  assert.equal(sent.filter(m=>m.type==="START_LIST").length,0,"no initial asset fetch");
   el("filesMenu").click();
   assert.equal(sent.at(-1).payload.offset,0);
   const file={id:fileId,folders:["Group","Media","Logos"],name:"Sign <svg>",mime:"image/png",private:true};
   reply("START_FILES",{assets:[file],nextOffset:200});
+  assert.equal(sent.filter(m=>m.type==="START_LIST").length,1,"pagination waits for the employee");
+  el("nextPage").click();
   assert.equal(sent.at(-1).payload.offset,200);
   reply("START_FILES",{assets:[{...file,id:"paper",mime:"application/pdf",name:"Policy",folders:["HR"]}],nextOffset:null});
   for (const title of file.folders) {
     const folder=el("results").querySelector('button[title="'+title+'"]');
     assert(folder,title);
     folder.click();
+    assert.equal(sent.at(-1).type,"START_LIST");
+    assert.equal(sent.at(-1).payload.libraryRoot,"Group");
+    reply("START_FILES",{assets:[file],nextOffset:null});
   }
   assert.match(el("results").textContent,/Sign <svg>/);
-  assert.equal(el("results").querySelector("svg"),null);
+  assert.equal(el("results").querySelector("button svg"),null);
   el("results").querySelector("button").click();
   const late=sent.at(-1);
   assert.equal(late.type,"START_PREVIEW");
@@ -203,6 +212,9 @@ test("Asset browsing paginates, searches nested files, restores and discards sta
   el("searchMenu").click();
   el("query").value="policy";
   el("query").dispatchEvent(new w.Event("input"));
+  el("submitSearch").click();
+  assert.equal(sent.at(-1).payload.search,"policy");
+  reply("START_FILES",{assets:[{...file,id:"paper",mime:"application/pdf",name:"Policy",folders:["HR"]}],nextOffset:null});
   assert.equal(el("results").querySelector("button").title,"Policy");
   el("results").querySelector("button").click();
   reply("START_FILE",{url:"javascript:alert(1)"});
@@ -240,7 +252,7 @@ test("A minimized folder restores the latest results and the app list works with
   const {el,sent,reply}=mount(t);
   reply("START_DATA",{apps:[mail]});
   el("searchMenu").click();
-  assert.equal(sent.length,1);
+  assert.equal(sent.filter(m=>m.type==="START_LIST").length,0);
   el("viewMode").click();
   assert(el("results").classList.contains("list"));
   el("filesMenu").click();
@@ -254,4 +266,65 @@ test("A minimized folder restores the latest results and the app list works with
   el("closeWindow").click();
   assert(el("finder").hidden);
   assert.equal(el("results").childElementCount,0);
+});
+
+
+test("Workspace widgets project bounded data and mark only notifications through the canonical portal service",async()=>{
+  const {state,send,messages}=host();
+  state.portalData={ok:true,profile:{privateEmail:"private@example.test"},tasks:[{id:"one",title:"Complete safety training",status:"OPEN",description:"Training"},{id:"done",title:"Hidden",status:"COMPLETED"}],
+    news:[{title:"Company update",summary:"New base",payload:{secret:"hidden"}}],
+    notifications:[{id:"n1",title:"New message",body:"Read this"},{id:"n2",title:"Read"}],readNotificationIds:["n2"]};
+  await send("START_WIDGETS");
+  const p=messages.at(-1).payload;
+  assert.equal(messages.at(-1).type,"START_WIDGET_DATA");
+  assert.deepEqual(Array.from(p.tasks,t=>t.title),["Complete safety training"]);
+  assert.equal(p.rosterStatus,"restricted");assert.equal(p.notifications[1].read,true);
+  assert.doesNotMatch(JSON.stringify(p),/private@example|secret/);
+  await send("START_MARK_READ",{ids:["n1"],action:"HR_PAYROLL"});
+  assert.deepEqual(state.portalMutation,{action:"INTRANET_NOTIFICATIONS_READ",ids:["n1"]});
+  await send("START_MARK_READ",{ids:["x".repeat(121)]});
+  assert.equal(messages.at(-1).type,"START_ERROR");
+  state.active=false;await send("START_WIDGETS");assert.equal(messages.at(-1).type,"START_LOCKED");
+});
+
+test("Asset search and organization pass only explicitly supported fields, enforce selection and version",async()=>{
+  const {state,send,messages,operations}=host();
+  state.response={ok:true,assets:[],hasMore:false};
+  await send("START_LIST",{offset:0,search:"Arlanda",libraryRoot:"AIRPORTS",limit:500,visibility:"PRIVATE",action:"DELETE"});
+  assert.deepEqual(operations[0],{action:"LIST_ASSETS",payload:{offset:0,limit:200,search:"Arlanda",libraryRoot:"AIRPORTS",workspace:true}});
+  state.response={ok:true,assets:[{id:fileId}],failures:[]};
+  await send("START_ORGANIZE",{assets:[{assetId:fileId,expectedUpdatedAt:"2026-12-27T00:00:00Z",displayName:"New name",metadata:{secret:true},visibility:"PUBLIC"}]});
+  assert.equal(messages.at(-1).type,"START_ORGANIZED");
+  assert.deepEqual(operations[1],{action:"ORGANIZE_ASSETS",payload:{assets:[{assetId:fileId,expectedUpdatedAt:"2026-12-27T00:00:00Z",displayName:"New name"}]}});
+  await send("START_ORGANIZE",{assets:[{assetId:fileId,displayName:"No version"}]});
+  assert.equal(messages.at(-1).type,"START_ERROR");assert.equal(operations.length,2);
+  state.response={ok:false,error:{code:"ASSET_WRITE_ACCESS_DENIED",message:"Read-only access"}};
+  await send("START_ORGANIZE",{assets:[{assetId:fileId,expectedUpdatedAt:"v1",displayName:"Rename"}]});
+  assert.equal(messages.at(-1).type,"START_ERROR");assert.equal(messages.at(-1).payload.message,"Read-only access");
+});
+
+test("Personal preferences are scoped to staff and never store file metadata or grant app access",t=>{
+  const {w,el,sent,reply}=mount(t);
+  reply("START_DATA",{apps:[mail,talk],preferenceScope:fileId});
+  const widgetRequest=sent.at(-1);
+  assert.equal(widgetRequest.type,"START_WIDGETS");
+  reply("START_WIDGET_DATA",{portalStatus:"ready",rosterStatus:"restricted",documentsStatus:"restricted",tasks:[{title:"Complete training"}],news:[],notifications:[{id:"n1",title:"Notice",read:false}]});
+  assert.match(el("widgetCards").textContent,/Complete training/);
+  assert.equal(el("unread").textContent,"1");
+  el("notificationsMenu").click();
+  assert.match(el("results").textContent,/Notice/);
+  [...el("results").querySelectorAll("button")].find(b=>b.textContent==="Mark read").click();
+  assert.equal(sent.at(-1).type,"START_MARK_READ");
+  reply("START_READ_RESULT",{ids:["n1"]});assert(el("unread").hidden);
+  el("profile").click();el("appearance").value="dark";el("appearance").dispatchEvent(new w.Event("change"));
+  assert.equal(el("desktop").dataset.theme,"dark");
+  el("editDock").click();
+  const mailItem=[...el("results").querySelectorAll(".app-entry")].find(n=>n.textContent.includes("Mail"));
+  mailItem.querySelector(".pin-button").click();
+  assert.equal(el("dock").querySelector('[data-app="mail"]'),null);
+  const saved=w.localStorage.getItem("skandi-start-v2:"+fileId);
+  assert.match(saved,/dark/);assert.doesNotMatch(saved,/Notice|Complete training|n1/);
+  el("refresh").click();
+  reply("START_DATA",{apps:[mail],preferenceScope:"11111111-1111-1111-1111-111111111111"});
+  assert.equal(el("dock").querySelector('[data-app="mail"]')!==null,true);
 });

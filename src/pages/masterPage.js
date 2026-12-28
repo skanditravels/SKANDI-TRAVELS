@@ -9,7 +9,7 @@ import { currentMember, authentication } from "wix-members-frontend";
 import { local, memory, session } from "wix-storage-frontend";
 import { createStaffActivitySession, getRiaintraLoginPath, getSuccessFactorsLocation, getSuccessFactorsReturnPath } from "public/riaintraSession.js";
 import { getCustomerHeaderSession, subscribeCustomerNewsletter } from "backend/SKANDI_CORE/customerSession.web";
-import { getSuccessFactorsPortalBootstrap } from "backend/SKANDI_CORE/orgStructure.web";
+import { getSuccessFactorsPortalBootstrap, saveSuccessFactorsPortalState } from "backend/SKANDI_CORE/orgStructure.web";
 import { getDocuNetViewerBootstrap } from "backend/SKANDI_CORE/docuNet.web";
 import { handleMediaControlAssetAction } from "backend/SKANDI_CORE/mediaControl.web";
 import { getMyRosterBootstrap } from "backend/SKANDI_CORE/myRoster.web";
@@ -1004,7 +1004,7 @@ async function handleStaffStart(embed, type, payload) {
   const requestId = String(payload.requestId || "");
   if ("#" + String(embed.id || "").replace(/^#/, "") !== "#startEmbed" ||
       !/^[\w-]{1,64}$/.test(requestId) ||
-      !["START_READY","START_OPEN_APP","START_LIST","START_PREVIEW","START_LOGOUT","START_SIGN_IN"].includes(type)) return;
+      !["START_READY","START_OPEN_APP","START_LIST","START_PREVIEW","START_DETAILS","START_ORGANIZE","START_WIDGETS","START_MARK_READ","START_LOGOUT","START_SIGN_IN"].includes(type)) return;
   const current = () => resolveBuildRoute(currentPathString())?.key === "staffStart";
   const reply = (event, data) => {
     if (!current()) return;
@@ -1040,24 +1040,101 @@ async function handleStaffStart(embed, type, payload) {
       pushMasterConfig(embed);
       reply("START_DATA", {
         displayName:staff.profile?.displayName || staff.profile?.firstName || "",
-        apps:apps.map(({id,title,group}) => ({id,title,group})), launchpadUnavailable
+        apps:apps.map(({id,title,group}) => ({id,title,group})), launchpadUnavailable,
+        preferenceScope: /^[a-f0-9-]{36}$/i.test(String(staff.profile?.agentUserId || staff.profile?.id || "")) ? String(staff.profile?.agentUserId || staff.profile?.id) : "",
+        station: String(staff.profile?.baseCode || staff.profile?.station || "").slice(0,40)
       });
       currentPagePresentation().then(data => {
         if (current() && hasManualRiaintraSession()) postToEmbed(embed, "SKANDI_PRESENTATION_DATA", {mediaSlots:data?.mediaSlots || []});
       }).catch(() => {}); // The original desktop artwork remains available offline.
       return;
     }
-    // The existing asset service enforces library scope and rechecks every open.
-    // No arbitrary dispatch, storage paths, ownership details or write operations.
+    // Independent read-only widgets use the same authenticated services as Staff Home.
+    if (type === "START_WIDGETS") {
+      const {apps} = await staffStartApps(staff);
+      const has = id => apps.some(app => app.id === id);
+      const safe = (load) => Promise.resolve().then(load).catch(() => null);
+      const [portal,roster,docs] = await Promise.all([
+        safe(() => getSuccessFactorsPortalBootstrap()),
+        has("myroster") ? safe(() => getMyRosterBootstrap({})) : null,
+        has("docunet-viewer") ? safe(() => getDocuNetViewerBootstrap()) : null
+      ]);
+      const str = (value,n=240) => String(value ?? "").slice(0,n);
+      const rows = (value) => Array.isArray(value) ? value : [];
+      const activeTasks = rows(portal?.tasks).filter(t =>
+        !["COMPLETED","DONE","CLOSED","CANCELLED","CANCELED"].includes(String(t.status).toUpperCase()) &&
+        !rows(portal?.completedTaskIds).includes(t.id) && !rows(portal?.dismissedTaskIds).includes(t.id));
+      reply("START_WIDGET_DATA", {
+        portalStatus:portal?.ok === true ? "ready" : "unavailable",
+        rosterStatus:!has("myroster") ? "restricted" : roster?.ok === true ? "ready" : "unavailable",
+        documentsStatus:!has("docunet-viewer") ? "restricted" : Array.isArray(docs?.documents) ? "ready" : "unavailable",
+        roster:roster?.ok === true ? rows(roster.assignments).filter(a => Date.parse(a.endAt || a.startAt) >= Date.now())
+          .sort((a,b) => Date.parse(a.startAt)-Date.parse(b.startAt)).slice(0,6)
+          .map(a => ({label:str(a.label),startAt:str(a.startAt,80),endAt:str(a.endAt,80),status:str(a.status,80)})) : [],
+        tasks:portal?.ok === true ? activeTasks.slice(0,30).map(t=>({title:str(t.title),dueDate:str(t.dueDate,80),description:str(t.description,500)})) : [],
+        news:portal?.ok === true ? rows(portal.news).slice(0,15).map(n=>({title:str(n.title),summary:str(n.summary || n.body,400),publishDate:str(n.publishDate,80)})) : [],
+        notifications:portal?.ok === true ? rows(portal.notifications).slice(0,100).map(n=>({
+          id:str(n.id,120),title:str(n.title),body:str(n.body,800),createdAt:str(n.createdAt,80),
+          read:rows(portal.readNotificationIds).includes(n.id)})) : [],
+        documents:Array.isArray(docs?.documents) ? docs.documents.filter(d=>d.requiresAcknowledgement===true&&!d.acknowledgedAt).slice(0,30)
+          .map(d=>({title:str(d.title),code:str(d.code,80)})) : [],
+        favoriteApps:portal?.ok === true ? rows(portal.favoriteApps).filter(id=>has(id)) : []
+      });
+      return;
+    }
+    if (type === "START_MARK_READ") {
+      if (!Array.isArray(payload.ids) || payload.ids.length < 1 || payload.ids.length > 100 ||
+          payload.ids.some(id => typeof id !== "string" || !id.trim() || id.length > 120)) throw new Error();
+      const result = await saveSuccessFactorsPortalState({action:"INTRANET_NOTIFICATIONS_READ",ids:[...new Set(payload.ids)]});
+      if (result?.ok !== true) throw new Error();
+      return reply("START_READ_RESULT",{ids:result.readNotificationIds || []});
+    }
+    // All asset operations retain the existing service's authorization, scope,
+    // version checks and storage identity. No caller-controlled action dispatch.
+    const uuid = id => typeof id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    const bounded = (v,max) => typeof v === "string" && v.length <= max && !/[\x00-\x1f]/.test(v);
     const list = type === "START_LIST";
-    if (list && (!Number.isSafeInteger(payload.offset) || payload.offset < 0 || payload.offset > 1000000)) throw new Error();
-    if (!list && (typeof payload.assetId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.assetId))) throw new Error();
-    const result = await handleMediaControlAssetAction(list
-      ? {action:"LIST_ASSETS", payload:{offset:payload.offset, limit:200}}
-      : {action:"GET_ACCESS_URL", payload:{assetId:payload.assetId, expiresIn:300}});
+    let request;
+    if (list) {
+      if (!Number.isSafeInteger(payload.offset) || payload.offset < 0 || payload.offset > 1000000) throw new Error();
+      const filters = {};
+      for (const [key,limit] of [["search",150],["libraryRoot",180],["libraryFolder",240]]) {
+        if (payload[key] !== undefined) {
+          if (!bounded(payload[key],limit)) throw new Error();
+          if (payload[key].trim()) filters[key] = payload[key].trim();
+        }
+      }
+      request = {action:"LIST_ASSETS",payload:{offset:payload.offset,limit:200,...filters,...(filters.search?{workspace:true}:{})}};
+    } else if (type === "START_ORGANIZE") {
+      if (!Array.isArray(payload.assets) || !payload.assets.length || payload.assets.length > 24) throw new Error();
+      const assets = payload.assets.map(a => {
+        if (!uuid(a?.assetId) || !bounded(a.expectedUpdatedAt,100) || !a.expectedUpdatedAt) throw new Error();
+        if (a.displayName !== undefined && (!bounded(a.displayName,300) || !a.displayName.trim())) throw new Error();
+        return {assetId:a.assetId,expectedUpdatedAt:a.expectedUpdatedAt,...(a.displayName!==undefined?{displayName:a.displayName.trim()}:{})};
+      });
+      const location = payload.location;
+      if (location && (!bounded(location.libraryRoot,180)||!bounded(location.libraryFolder,240)||!bounded(location.librarySubfolder||"",500))) throw new Error();
+      request = {action:"ORGANIZE_ASSETS",payload:{assets,...(location?{location:{libraryRoot:location.libraryRoot,libraryFolder:location.libraryFolder,librarySubfolder:location.librarySubfolder||""}}:{})}};
+    } else {
+      if (!uuid(payload.assetId)) throw new Error();
+      request = type === "START_DETAILS" ? {action:"GET_ASSET_DETAILS",payload:{assetId:payload.assetId}} :
+        {action:"GET_ACCESS_URL",payload:{assetId:payload.assetId,expiresIn:300}};
+    }
+    const result = await handleMediaControlAssetAction(request);
     if (result?.error?.code === "ASSET_AUTH_REQUIRED") return reply("START_LOCKED");
-    if (result?.ok !== true) throw new Error();
+    if (result?.ok !== true) return reply("START_ERROR",{message:result?.error?.message || "The asset library could not complete this request."});
+    if (type === "START_ORGANIZE") {
+      if (!Array.isArray(result.assets) || !Array.isArray(result.failures) ||
+          result.assets.length + result.failures.length !== request.payload.assets.length) throw new Error();
+      return reply("START_ORGANIZED",{updated:result.assets.length,failures:result.failures.map(f=>({assetId:f.assetId,code:f.code}))});
+    }
+    if (type === "START_DETAILS") {
+      const a=result.asset || {};
+      if (a.id !== payload.assetId) throw new Error();
+      return reply("START_DETAIL",{canWrite:result.usageVisible===true,updated:a.updatedAt,
+        width:a.widthPx,height:a.heightPx,usage:Array.isArray(result.usages)?result.usages.map(u=>({system:u.system,role:u.usage_role,field:u.field_name})):[],
+        usageTruncated:result.usageTruncated===true});
+    }
     if (!list) {
       if (!/^https:\/\//i.test(result.url)) throw new Error();
       return reply("START_FILE", {url:result.url});
@@ -1069,7 +1146,7 @@ async function handleStaffStart(embed, type, payload) {
       folders:[a.libraryRoot, a.libraryFolder, ...(a.librarySubfolder || "").split("/")].filter(Boolean),
       thumbnail:a.visibility === "PUBLIC" && a.mimeType?.startsWith("image/") ? a.previewUrl : ""
     }));
-    reply("START_FILES", {assets, nextOffset:result.hasMore ? result.nextOffset : null});
+    reply("START_FILES", {assets,nextOffset:result.hasMore ? result.nextOffset : null});
   } catch (_) {
     reply("START_ERROR", {message: type === "START_LIST" ? "The asset library could not be loaded." :
       type === "START_PREVIEW" ? "This file could not be opened. Check your access or refresh the library." :

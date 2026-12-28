@@ -76,6 +76,7 @@
       <button id="appsMenu">Applications</button>
       <button id="filesMenu">Assets</button>
       <span class="spacer"></span>
+      <button id="notificationsMenu" aria-label="Notifications" title="Notifications">Notifications <span id="unread" hidden></span></button>
       <button id="searchMenu" title="Search apps and assets (⌘ K or Ctrl K)" aria-label="Search apps and assets">
         <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#sdSearch"/></svg>
       </button>
@@ -84,6 +85,9 @@
     </header>
     <section id="account" hidden aria-label="Staff account">
       <strong id="staffName"></strong>
+      <label class="settings-row">Appearance<select id="appearance"><option value="auto">Automatic</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label class="settings-row"><input type="checkbox" id="showWidgets" checked> Show workspace widgets</label>
+      <button id="editDock">Customize dock</button>
       <button id="refresh">Refresh desktop</button>
       <button id="signOut">Sign out</button>
     </section>
@@ -92,6 +96,10 @@
       <time id="time"></time>
       <span id="date"></span>
     </div>
+    <section id="widgets" aria-label="My workspace">
+      <div class="workspace-head"><strong>My workspace</strong><button id="refreshWidgets" title="Refresh workspace" aria-label="Refresh workspace">↻</button></div>
+      <div id="widgetCards" role="status"></div>
+    </section>
     <nav id="folders" aria-label="Asset folders"></nav>
     <section id="finder" hidden role="dialog" aria-labelledby="windowTitle">
       <header class="titlebar" id="handle">
@@ -104,6 +112,7 @@
         <label class="searchbox">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#sdSearch"/></svg>
           <input type="search" id="query" autocomplete="off" maxlength="150" placeholder="Search" aria-label="Search">
+          <button id="submitSearch" type="button" title="Search library" aria-label="Search library">Go</button>
         </label>
       </header>
       <nav id="sidebar" aria-label="Browse"></nav>
@@ -115,7 +124,9 @@
           <button id="reload" aria-label="Reload assets" title="Reload assets">↻</button>
         </div>
         <div id="scrollArea">
+          <div id="workspaceActions" hidden></div>
           <div id="results"></div>
+          <button id="nextPage" hidden>Load more assets</button>
           <button id="more" hidden>Show more</button>
         </div>
         <div class="bottomline" role="status"><span id="summary"></span><button hidden id="resume">Retry</button></div>

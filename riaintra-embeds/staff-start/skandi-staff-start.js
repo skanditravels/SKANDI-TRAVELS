@@ -6,7 +6,7 @@
   const files = new Map();
   const category = {
     apps:"Applications", files:"All assets", images:"Images", video:"Videos",
-    documents:"Documents", audio:"Audio", other:"Other files", search:"Search"
+    documents:"Documents", audio:"Audio", other:"Other files", search:"Search", recent:"Recent", favorites:"Favorites", notifications:"Notifications", work:"My workspace", customize:"Customize dock"
   };
   const stamps = {
     files:"M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z",
@@ -18,7 +18,29 @@
   };
   let staff, appLogos = {}, sequence = 0, clockTimer, noticeTimer, expiryTimer, locale = "en-GB";
   let mode = "apps", folders = [], listView = false, visible = 80, preview, minimized, trigger;
-  let nextOffset = 0, loadError = "", dragging, busy = false;
+  let nextOffset = 0, loadError = "", dragging, busy = false, serverQuery = "", info = null, editing = false;
+  let widgets = null, widgetError = "", prefs = {}, scope = "", selected = new Set(), favorites = new Map(), recentFiles = new Map();
+  const defaultPins = ["intranet","grouptalk","mail","myroster","docunet-viewer","altea"];
+  const assetModes = ["files","images","video","documents","audio","other","search"];
+  const assetView = () => assetModes.includes(mode);
+  const fileViews = () => assetView() || ["recent","favorites"].includes(mode);
+  const appsOnly = () => ["apps","customize"].includes(mode);
+  function safeIds(value) { return Array.isArray(value)?[...new Set(value.filter(id=>staff?.apps.some(a=>a.id===id)))].slice(0,24):[]; }
+  function readPrefs() {
+    let raw={};
+    if(scope)try{raw=JSON.parse(localStorage.getItem("skandi-start-v2:"+scope)||"{}")||{};}catch(_){}
+    prefs={pins:safeIds(Array.isArray(raw.pins)?raw.pins:defaultPins),recent:safeIds(raw.recent),
+      theme:["auto","light","dark"].includes(raw.theme)?raw.theme:"auto",widgets:raw.widgets!==false};
+    applyPrefs();
+  }
+  function savePrefs() { if(scope)try{localStorage.setItem("skandi-start-v2:"+scope,JSON.stringify(prefs));}catch(_){} }
+  function applyPrefs() {
+    $("desktop").dataset.theme=prefs.theme==="auto"?(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches?"dark":"light"):prefs.theme;
+    $("appearance").value=prefs.theme;
+    $("showWidgets").checked=prefs.widgets;
+    $("widgets").hidden=!prefs.widgets;
+  }
+  window.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change",()=>{if(staff)applyPrefs();});
 
   function node(tag, text, cls) {
     const el = document.createElement(tag);
@@ -130,7 +152,7 @@
         $("mark").src = url;
       }
       locale = ({EN:"en-GB", SV:"sv-SE", NO:"nb-NO", DA:"da-DK", FI:"fi-FI"})[p.settings?.language] || "en-GB";
-      if (staff) clock();
+      if (staff) { clock(); shortcuts(); if(!finder.hidden&&!preview&&!editing)render(); }
       return;
     }
     if (type === "SKANDI_PRESENTATION_DATA" && staff) {
@@ -143,7 +165,7 @@
       }
       return;
     }
-    const responses = {START_READY:"START_DATA", START_LIST:"START_FILES", START_PREVIEW:"START_FILE", START_OPEN_APP:"START_OPENING"};
+    const responses = {START_READY:"START_DATA", START_LIST:"START_FILES", START_PREVIEW:"START_FILE", START_OPEN_APP:"START_OPENING",START_WIDGETS:"START_WIDGET_DATA",START_MARK_READ:"START_READ_RESULT",START_DETAILS:"START_DETAIL",START_ORGANIZE:"START_ORGANIZED"};
     for (const [op,r] of pending) {
       if (r.requestId !== p.requestId) continue;
       if (type === "START_LOCKED") {
@@ -165,6 +187,8 @@
 
   function clearSession(message) {
     staff = null;
+    scope = ""; prefs={}; widgets=null; widgetError=""; selected.clear(); favorites.clear(); recentFiles.clear();
+    $("widgetCards").replaceChildren(); $("unread").hidden=true; $("unread").textContent="";
     busy = false;
     clearTimeout(clockTimer);
     for (const op of pending.keys()) cancel(op);
@@ -186,6 +210,8 @@
     request("START_READY", {}, data => {
       if (!Array.isArray(data.apps)) return clearSession("Applications are unavailable.");
       staff = data;
+      scope = typeof data.preferenceScope==="string" && /^[a-f0-9-]{36}$/i.test(data.preferenceScope)?data.preferenceScope:"";
+      readPrefs();
       const name = data.displayName?.trim() || "Staff";
       $("staffName").textContent = name;
       $("profile").textContent = name.split(/\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
@@ -193,6 +219,7 @@
       $("session").hidden = false;
       clock();
       shortcuts();
+      refreshWidgets();
       if (staff.launchpadUnavailable) notice("Some ALTEA apps could not load. Refresh the desktop to retry.");
     }, clearSession);
   }
@@ -215,36 +242,121 @@
   function launch(app) {
     if (!staff || busy) return;
     busy = true;
+    const prior=prefs.recent;
+    prefs.recent=[app.id,...prefs.recent.filter(id=>id!==app.id)].slice(0,12); savePrefs();
     notice("Opening " + app.title + "…");
     request("START_OPEN_APP", {appId:app.id}, () => { busy = false; notice(""); },
-      message => { busy = false; notice(message); });
+      message => { busy = false; prefs.recent=prior;savePrefs(); notice(message); });
   }
+  function appById(id){return staff?.apps.find(a=>a.id===id);}
+  function launchId(id){const app=appById(id);if(app)launch(app);}
+  function pin(id){if(!appById(id))return; prefs.pins=prefs.pins.includes(id)?prefs.pins.filter(p=>p!==id):[...prefs.pins,id].slice(0,24);savePrefs();shortcuts();render();}
+  function movePin(id,delta){const i=prefs.pins.indexOf(id),j=i+delta;if(i<0||j<0||j>=prefs.pins.length)return;[prefs.pins[i],prefs.pins[j]]=[prefs.pins[j],prefs.pins[i]];savePrefs();shortcuts();render();}
   function shortcuts() {
     const dock = $("dock");
     dock.replaceChildren();
-    for (const id of ["apps","intranet","grouptalk","mail","myroster","docunet-viewer","altea","files"]) {
-      const app = staff.apps.find(a => a.id === id);
-      if (!app && !category[id]) continue;
-      const title = ({apps:"Apps",altea:"ALTEA",files:"Assets"})[id] || app.title;
+    for (const id of ["apps",...prefs.pins,"files"]) {
+      const app = appById(id);
+      if (!app && !["apps","files"].includes(id)) continue;
+      const title = ({apps:"Apps",altea:"ALTEA",files:"Files"})[id] || app.title;
       const el = tile(title, appIcon(id,title), () => app ? launch(app) : openWindow(id, true));
       el.dataset.app = id;
-      if (["myroster","docunet-viewer","altea"].includes(id)) el.classList.add("aux");
-      if (id === "files" || id === "intranet") dock.append(node("span",null,"divider"));
+      if (id === "files") dock.append(node("span",null,"divider"));
       dock.append(el);
     }
-    $("folders").replaceChildren(...["files","images","video","documents"].map(key => {
+    $("folders").replaceChildren(...["files","recent","favorites","images"].map(key => {
       const el = button("", () => openWindow(key), "folder");
-      el.append(folderArt(key), category[key]);
+      el.append(folderArt(key==="recent"||key==="favorites"?"files":key), category[key]);
       return el;
     }));
-    $("sidebar").replaceChildren(...Object.keys(category).filter(key => key !== "search").map(key => {
+    $("sidebar").replaceChildren(...["apps","work","notifications","recent","favorites","files","images","video","documents","audio","other","customize"].map(key => {
       const el = button("", () => browse(key));
       el.dataset.mode = key;
-      el.append(svg(key === "apps" ? "Grid" : key), category[key]);
+      el.append(svg(stamps[key]?key:"Grid"), category[key]);
       return el;
     }));
-    const media = staff.apps.find(app => app.id === "media-control");
-    if (media) $("sidebar").append(button(media.title + " ↗", () => launch(media), "manage"));
+    const media = appById("media-control");
+    if (media) $("sidebar").append(button("Manage / upload assets ↗", () => launch(media), "manage"));
+  }
+  function dateLabel(value) {
+    const d=new Date(value);return value&&Number.isFinite(d.getTime())?d.toLocaleString(locale,{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
+  }
+  function refreshWidgets(){
+    if(!staff)return;
+    widgetError=""; renderWidgets();
+    request("START_WIDGETS",{},data=>{
+      widgets=data;renderWidgets(); if(["work","notifications","search"].includes(mode))render();
+    },message=>{widgetError=message; renderWidgets();if(["work","notifications"].includes(mode))render();});
+  }
+  function renderWidgets(){
+    if(!staff)return;
+    const box=$("widgetCards"); box.replaceChildren();
+    const count=widgets?.notifications?.filter(n=>!n.read).length||0;
+    $("unread").textContent=String(count);$("unread").hidden=!count;
+    if(!widgets){box.append(node("p",widgetError||"Loading your workspace…","workspace-row"));return;}
+    if(widgetError)box.append(node("p","Refresh failed. Showing previously loaded information.","widget-warning"));
+    function card(title,main,sub,action,label){
+      const el=node("article",null,"widget");
+      el.append(node("h3",title),node("strong",main),node("p",sub));
+      if(action)el.append(button(label||"Open",action));box.append(el);
+    }
+    if(widgets.rosterStatus!=="restricted"){
+      const duty=widgets.roster?.[0];
+      card("Next assignment",duty?.label|| (widgets.rosterStatus==="ready"?"No upcoming duty":"Roster unavailable"),duty?dateLabel(duty.startAt):widgets.station||staff.station||"",appById("myroster")?()=>launchId("myroster"):null,"MyRoster");
+    }
+    const ready=widgets.portalStatus==="ready";
+    card("My tasks",ready?(widgets.tasks?.[0]?.title||"No pending tasks"):"Tasks unavailable",widgets.tasks?.[0]?.dueDate?dateLabel(widgets.tasks[0].dueDate):"",()=>openWindow("work"),"View tasks");
+    if(widgets.documentsStatus!=="restricted")card("Document acknowledgements",widgets.documentsStatus==="ready"?(widgets.documents?.[0]?.title||"No outstanding documents"):"Documents unavailable",widgets.documents?.[0]?.code||"",appById("docunet-viewer")?()=>launchId("docunet-viewer"):null,"DocuNet");
+    card("Company news",ready?(widgets.news?.[0]?.title||"No recent announcements"):"News unavailable",widgets.news?.[0]?.publishDate?dateLabel(widgets.news[0].publishDate):"",()=>launchId("intranet"),"Open INTRANET");
+    if(appById("mail"))card("H-Mail","Open your mailbox","",()=>launchId("mail"),"Open H-Mail");
+    if(appById("grouptalk"))card("GroupTalk","Open communications","",()=>launchId("grouptalk"),"Open GroupTalk");
+  }
+  function workRow(title,body,detail,action,label,unread=false){
+    const el=node("article",null,"workspace-row"+(unread?" unread":""));
+    el.append(node("strong",title));if(detail)el.append(node("small",detail));if(body)el.append(node("p",body));
+    if(action)el.append(button(label||"Open",action,"secondary"));return el;
+  }
+  function markRead(ids){
+    request("START_MARK_READ",{ids},data=>{
+      const read=new Set(Array.isArray(data.ids)?data.ids:[]);
+      widgets.notifications=widgets.notifications.map(n=>({...n,read:n.read||read.has(n.id)}));renderWidgets();render();
+    },notice);
+  }
+  function drawWork(){
+    const actions=$("workspaceActions");actions.hidden=false;actions.replaceChildren(button("Refresh",refreshWidgets));
+    if(!widgets){results.append(workRow(widgetError||"Loading workspace…"));return;}
+    if(widgetError)results.append(workRow("Refresh failed","Showing previously loaded information."));
+    if(mode==="notifications"){
+      if(widgets.portalStatus!=="ready"){results.append(workRow("Notifications unavailable","Try refreshing."));return;}
+      const rows=widgets.notifications||[];
+      const unread=rows.filter(n=>!n.read).map(n=>n.id);
+      if(unread.length)actions.append(button("Mark all read",()=>markRead(unread)));
+      if(!rows.length)results.append(workRow("No notifications"));
+      for(const n of rows)results.append(workRow(n.title,n.body,dateLabel(n.createdAt),n.read?null:()=>markRead([n.id]),"Mark read",!n.read));
+      // Existing destinations remain the source for messages beyond the portal feed.
+      for(const id of ["mail","grouptalk"])if(appById(id))actions.append(button(appById(id).title,()=>launchId(id)));
+      return;
+    }
+    for(const [title,status,rows,convert] of [
+      ["Upcoming assignments",widgets.rosterStatus,widgets.roster||[],r=>workRow(r.label,"",dateLabel(r.startAt),()=>launchId("myroster"),"MyRoster")],
+      ["Pending tasks",widgets.portalStatus,widgets.tasks||[],r=>workRow(r.title,r.description,dateLabel(r.dueDate),()=>launchId("hr"),"SuccessFactors")],
+      ["Acknowledgements",widgets.documentsStatus,widgets.documents||[],r=>workRow(r.title,"",r.code,()=>launchId("docunet-viewer"),"DocuNet")],
+      ["Company news",widgets.portalStatus,widgets.news||[],r=>workRow(r.title,r.summary,dateLabel(r.publishDate),()=>launchId("intranet"),"INTRANET")]
+    ]){
+      if(status==="restricted")continue;
+      results.append(node("h3",title,"results-heading"));
+      if(status!=="ready")results.append(workRow("Unavailable","Refresh to retry."));
+      else if(!rows.length)results.append(workRow("Nothing pending"));
+      else for(const row of rows)results.append(convert(row));
+    }
+  }
+  function appEntry(app,customize=false){
+    const el=node("div",null,"app-entry");
+    el.append(tile(app.title,appIcon(app.id,app.title),()=>launch(app),listView?app.group:""));
+    const pinned=prefs.pins.includes(app.id);
+    el.append(button(pinned?"Unpin":"Pin to dock",()=>pin(app.id),"pin-button"));
+    if(customize&&pinned){const up=button("Move left",()=>movePin(app.id,-1),"pin-button"),down=button("Move right",()=>movePin(app.id,1),"pin-button");up.disabled=prefs.pins.indexOf(app.id)===0;down.disabled=prefs.pins.indexOf(app.id)===prefs.pins.length-1;el.append(up,down);}
+    return el;
   }
 
   function resetPosition() {
@@ -270,6 +382,7 @@
     results.replaceChildren();
     $("crumbs").replaceChildren();
     $("summary").textContent = query.value = "";
+    selected.clear(); serverQuery="";
     trigger?.focus();
     trigger = null;
   }
@@ -281,7 +394,7 @@
     markMinimized("");
     finder.hidden = false;
     if (!restore) browse(key);
-    else { loadPage(); render(); }
+    else { render(); }
     if (key === "search" || window.innerWidth > 760) query.focus({preventScroll:true});
     else $("closeWindow").focus();
   }
@@ -289,17 +402,18 @@
     clearPreview();
     mode = key;
     folders = path;
+    selected.clear(); serverQuery=""; resetFiles();
     visible = 80;
     query.value = "";
     $("scrollArea").scrollTop = 0;
-    $("windowTitle").textContent = key === "apps" ? category.apps : key === "search" ? "Search" : "Assets";
+    $("windowTitle").textContent = category[key] || "Files";
     query.placeholder = key === "apps" ? "Search apps" : key === "search" ? "Apps and assets" : "Search this folder";
     query.setAttribute("aria-label",query.placeholder);
     for (const el of $("sidebar").children) {
       if (el.dataset.mode === key) el.setAttribute("aria-current","page");
       else el.removeAttribute("aria-current");
     }
-    if (key !== "apps") loadPage();
+    if (assetView() && key!=="search") loadPage();
     render();
   }
   function resetFiles() {
@@ -309,13 +423,14 @@
     loadError = "";
   }
   function loadPage() {
-    if (mode === "apps" || (mode === "search" && !query.value.trim()) ||
+    if (!assetView() || (mode === "search" && !serverQuery) ||
         finder.hidden || nextOffset == null || loadError || pending.has("START_LIST")) return;
     function fail(message) {
       loadError = message;
       render();
     }
-    request("START_LIST", {offset:nextOffset}, page => {
+    request("START_LIST", {offset:nextOffset,...(serverQuery?{search:serverQuery}:{}),
+      ...(folders[0]?{libraryRoot:folders[0]}:{}),...(folders[1]?{libraryFolder:folders[1]}:{})}, page => {
       if (!Array.isArray(page.assets) || (page.nextOffset !== null &&
           (!Number.isSafeInteger(page.nextOffset) || page.nextOffset <= nextOffset || !page.assets.length))) {
         return fail("The library returned an incomplete page.");
@@ -330,9 +445,9 @@
         files.set(file.id, file);
       }
       nextOffset = page.nextOffset;
-      loadPage();
       render();
     },fail);
+    render();
   }
   function fileType(file) {
     const mime = file.mime || "";
@@ -363,27 +478,36 @@
     const terms = query.value.trim().toLocaleLowerCase().split(/\s+/);
     const matches = s => terms.every(term => s.toLocaleLowerCase().includes(term));
     const apps = [], dirs = new Map(), items = [];
-    if (mode === "apps" || mode === "search") {
+    if (appsOnly() || mode === "search") {
       for (const app of staff.apps) if (matches(app.title + " " + app.group)) apps.push({
-        title:app.title, render:() => tile(app.title, appIcon(app.id,app.title), () => launch(app), listView ? app.group : "")
+        title:app.title, render:() => appEntry(app,mode==="customize"), group:app.group||"Applications",app
       });
     }
-    if (mode !== "apps") for (const file of files.values()) {
-      if (!["files","search",file.type].includes(mode)) continue;
+    const collection=mode==="recent"?recentFiles:mode==="favorites"?favorites:files;
+    if (fileViews()) for (const file of collection.values()) {
+      if (!["files","search","recent","favorites",file.type].includes(mode)) continue;
       if (!folders.every((part,i) => file.folders[i] === part)) continue;
       if (mode === "search" && !terms[0]) continue;
       const next = file.folders[folders.length];
-      if (next && !terms[0]) {
+      if (next && !terms[0] && !["recent","favorites"].includes(mode)) {
         if (!dirs.has(next)) dirs.set(next,{title:next, render:() => tile(next, folderArt(), () => browse(mode,[...folders,next]))});
-      } else if (matches([file.name,...file.folders,file.mime].join(" "))) {
+      } else if ((serverQuery && serverQuery===query.value.trim()) || matches([file.name,...file.folders,file.mime].join(" "))) {
         const detail = [file.private ? "Private" : "", terms[0] ? file.folders.join(" / ") : "", listView ? size(file) : ""].filter(Boolean).join(" · ");
-        items.push({title:file.name, render:() => tile(file.name,fileArt(file),() => openFile(file),detail)});
+        items.push({title:file.name, render:() => fileTile(file,detail)});
       }
     }
     const collator = new Intl.Collator(locale,{numeric:true, sensitivity:"base"});
     const sort = (a,b) => collator.compare(a.title,b.title);
-    return [...apps.sort(sort), ...[...dirs.values()].sort(sort), ...items.sort(sort)];
+    return [...apps.sort(sort), ...[...dirs.values()].sort(sort), ...(mode==="recent"?items.reverse():items.sort(sort))];
   }
+  function fileTile(file,detail){
+    const wrap=node("div",null,"file-entry"+(selected.has(file.id)?" is-selected":""));
+    wrap.append(tile(file.name,fileArt(file),()=>openFile(file),detail));
+    const label=node("label",null,"select-file"),check=node("input");check.type="checkbox";check.checked=selected.has(file.id);check.setAttribute("aria-label","Select "+file.name);
+    check.onchange=()=>{if(check.checked&&selected.size>=24){check.checked=false;notice("Choose up to 24 files.");return;}if(check.checked)selected.add(file.id);else selected.delete(file.id);render();};
+    label.append(check);wrap.append(label);return wrap;
+  }
+  function selectedFiles(){return [...selected].map(id=>files.get(id)||recentFiles.get(id)||favorites.get(id)).filter(Boolean);}
   function render() {
     if (!staff || finder.hidden) return;
     const crumbs = $("crumbs");
@@ -394,25 +518,44 @@
     $("back").disabled = !preview && !folders.length && !query.value;
     $("reload").hidden = mode === "apps" || (mode === "search" && !query.value.trim());
     $("viewMode").hidden = Boolean(preview);
-    $("more").hidden = $("resume").hidden = true;
-    if (preview) return;
+    $("more").hidden = $("resume").hidden = $("nextPage").hidden = true;
+    $("workspaceActions").hidden=true; $("workspaceActions").replaceChildren();
+    $("submitSearch").hidden=!assetView();
+    if (preview || editing) return;
+    if(["work","notifications"].includes(mode)){results.classList.remove("list");results.replaceChildren();drawWork();$("summary").textContent="Staff workspace";return;}
     const rows = entries();
-    const loading = mode !== "apps" && (mode !== "search" || query.value.trim()) && nextOffset != null;
-    const failed = loading && loadError;
+    const loading = pending.has("START_LIST");
+    const failed = loadError;
     $("viewMode").title = listView ? "Grid view" : "List view";
     $("viewMode").setAttribute("aria-label",$("viewMode").title);
     $("viewMode").replaceChildren(svg(listView ? "Grid" : "List"));
     results.classList.toggle("list",listView);
-    results.replaceChildren(...rows.slice(0, visible).map(item => item.render()));
-    if (!rows.length && !loading) results.append(node("p",query.value.trim() ? "No matches found." : "This folder is empty.","empty"));
-    $("more").hidden = rows.length <= visible;
-    $("summary").textContent = failed || (loading ? "Loading assets… " + files.size + " available so far" :
-      rows.length + (rows.length === 1 ? " item" : " items"));
+    results.replaceChildren();
+    if(appsOnly()){
+      const items=rows.filter(item=>item.app);
+      const recent=prefs.recent.map(id=>items.find(item=>item.app.id===id)).filter(Boolean);
+      if(mode==="apps"&&recent.length&&!query.value.trim()){results.append(node("h3","Recently opened","results-heading"),...recent.map(item=>item.render()));}
+      if(mode==="customize"){results.append(node("h3","Pinned applications (dock order)","results-heading"),...prefs.pins.map(id=>items.find(item=>item.app.id===id)).filter(Boolean).map(item=>item.render()));}
+      const others=mode==="customize"?items.filter(item=>!prefs.pins.includes(item.app.id)):items;
+      for(const group of new Set(others.map(i=>i.group)))results.append(node("h3",group,"results-heading"),...others.filter(i=>i.group===group).map(i=>i.render()));
+    } else results.append(...rows.slice(0, visible).map(item=>item.render()));
+    if(fileViews()&&selected.size){const bar=$("workspaceActions");bar.hidden=false;bar.append(node("strong",selected.size+" selected"),button("Move selected",()=>organizer(selectedFiles(),true)),button("Clear selection",()=>{selected.clear();render();}));}
+    if(mode==="search"&&query.value.trim()&&!serverQuery)results.append(workRow("Search the asset library","Press Go or Enter to search all authorized asset metadata."));
+    if(mode==="search"&&query.value.trim()&&widgets?.portalStatus==="ready"){
+      const q=query.value.trim().toLowerCase();
+      for(const n of [...(widgets.news||[]),...(widgets.tasks||[]),...(widgets.documents||[]),...(widgets.roster||[]).map(r=>({...r,title:r.label}))].filter(n=>[n.title,n.code,n.summary,n.description].join(" ").toLowerCase().includes(q)).slice(0,8))
+        results.append(workRow(n.title,n.summary||n.description,"Staff workspace",()=>openWindow("work"),"Open workspace"));
+    }
+    if (!rows.length && !loading && !failed && !(assetView()&&nextOffset!==null)) results.append(node("p",query.value.trim() ? "No matches found." : "This folder is empty.","empty"));
+    $("more").hidden = appsOnly() || rows.length <= visible;
+    $("nextPage").hidden=!assetView() || (mode==="search"&&!serverQuery) || nextOffset===null || Boolean(loading||failed);
+    $("summary").textContent = failed || (loading ? "Loading assets…" :
+      rows.length + (rows.length === 1 ? " item" : " items")+(assetView()&&nextOffset!==null?" · More pages available":""));
     $("resume").hidden = !failed;
   }
   function clearPreview() {
     clearTimeout(expiryTimer);
-    cancel("START_PREVIEW");
+    cancel("START_PREVIEW"); cancel("START_DETAILS"); info=null; editing=false;
     if (preview) results.replaceChildren();
     preview = null;
   }
@@ -422,6 +565,15 @@
     render();
     const panel = node("div", null, "preview");
     panel.append(node("strong",file.name), node("span",[...file.folders,size(file),file.private ? "Private" : ""].filter(Boolean).join(" · ")));
+    const star=button(favorites.has(file.id)?"Remove favorite":"Add favorite",()=>{if(favorites.has(file.id))favorites.delete(file.id);else favorites.set(file.id,file);star.textContent=favorites.has(file.id)?"Remove favorite":"Add favorite";},"secondary");
+    panel.append(star);
+    panel.append(button("File information",()=>request("START_DETAILS",{assetId:file.id},data=>{
+      info=data; const detail=node("section",null,"workspace-row");detail.append(node("strong","File information"),node("p",[file.mime,size(file),dateLabel(file.updated),data.width&&data.height?data.width+" × "+data.height:""].filter(Boolean).join(" · ")));
+      for(const use of data.usage||[])detail.append(node("small",[use.system,use.role,use.field].filter(Boolean).join(" · ")));
+      if(data.usageTruncated)detail.append(node("small","Additional usage exists in Media Control."));
+      if(data.canWrite)detail.append(button("Rename or move",()=>organizer([file],false),"secondary"));
+      panel.querySelector(".workspace-row")?.remove();panel.append(detail);
+    },notice),"secondary"));
     results.classList.remove("list");
     results.replaceChildren(panel);
     $("scrollArea").scrollTop = 0;
@@ -433,6 +585,7 @@
     request("START_PREVIEW", {assetId:file.id}, data => {
       const url = secureUrl(data.url);
       if (!url) return fail("This file could not be opened.");
+      recentFiles.delete(file.id);recentFiles.set(file.id,file);while(recentFiles.size>40)recentFiles.delete(recentFiles.keys().next().value);
       const kind = {images:"img",video:"video",audio:"audio"}[file.type];
       if (kind) {
         const media = node(kind);
@@ -451,13 +604,44 @@
       if (file.private) expiryTimer = setTimeout(() => fail("This temporary link has expired."), 285000);
     },fail);
   }
+  function organizer(items,moveOnly){
+    if(!items.length||items.length>24)return;
+    const writable=appById("media-control") || (items.length===1&&info?.canWrite);
+    if(!writable){notice("Open Media Control with an authorized account to organize files.");return;}
+    clearPreview(); editing=true;
+    results.classList.remove("list");results.replaceChildren();
+    const form=node("form",null,"organizer");
+    form.append(node("strong",items.length===1?"Organize "+items[0].name:"Move "+items.length+" files"));
+    const field=(name,value,max)=>{const label=node("label",name),input=node("input");input.value=value||"";input.maxLength=max;label.append(input);form.append(label);return input;};
+    const name=!moveOnly&&items.length===1?field("Display name",items[0].name,300):null;
+    const root=field("Library root",items[0].folders[0],180),folder=field("Folder",items[0].folders[1],240),sub=field("Subfolder path",items[0].folders.slice(2).join(" / "),500);
+    const move=node("input");move.type="checkbox";move.checked=moveOnly;move.disabled=moveOnly;const label=node("label","Move to folder");label.append(move);form.append(label);
+    const actions=node("div",null,"row-actions"),save=button("Save changes",()=>{},"primary"),cancel=button("Cancel",()=>{editing=false;render();},"secondary");save.type="submit";actions.append(save,cancel);form.append(actions);
+    form.onsubmit=e=>{e.preventDefault();if(!move.checked&&!name?.value.trim()){notice("Enter a display name or choose a folder.");return;}
+      if(items.some(f=>!f.updated)){notice("Refresh the library before changing files.");return;}
+      save.disabled=true;
+      request("START_ORGANIZE",{assets:items.map(f=>({assetId:f.id,expectedUpdatedAt:f.updated,...(name?{displayName:name.value.trim()}:{})})),...(move.checked?{location:{libraryRoot:root.value.trim(),libraryFolder:folder.value.trim(),librarySubfolder:sub.value.trim()}}:{})},data=>{
+        selected.clear();favorites.clear();recentFiles.clear(); editing=false; resetFiles();loadPage();render();
+        notice(data.failures?.length?data.updated+" updated; "+data.failures.length+" could not be changed. Refresh and inspect in Media Control.":data.updated+" files updated.");
+      },message=>{save.disabled=false;notice(message);});
+    };results.append(form);
+  }
   function back() {
+    if(editing){editing=false;render();return;}
     if (preview) { clearPreview(); render(); }
-    else if (query.value) { query.value = ""; render(); }
+    else if (query.value) { query.value = ""; serverQuery=""; resetFiles();loadPage();render(); }
     else if (folders.length) browse(mode,folders.slice(0,-1));
     else closeWindow();
   }
   $("refresh").onclick = boot;
+  $("appearance").onchange=()=>{prefs.theme=$("appearance").value;applyPrefs();savePrefs();};
+  $("showWidgets").onchange=()=>{prefs.widgets=$("showWidgets").checked;applyPrefs();savePrefs();};
+  $("editDock").onclick=()=>openWindow("customize");
+  $("notificationsMenu").onclick=()=>openWindow("notifications");
+  $("refreshWidgets").onclick=refreshWidgets;
+  function submitSearch(){if(!assetView())return;clearPreview();selected.clear();serverQuery=query.value.trim();resetFiles();loadPage();render();}
+  $("submitSearch").onclick=submitSearch;
+  $("nextPage").onclick=loadPage;
   $("profile").onclick = () => account($("account").hidden);
   $("signOut").onclick = () => {
     clearSession("Signing out…");
@@ -479,7 +663,7 @@
   $("viewMode").onclick = () => { listView = !listView; render(); };
   $("reload").onclick = () => {
     clearPreview();
-    resetFiles();
+    selected.clear();resetFiles();
     loadPage();
     render();
   };
@@ -488,8 +672,8 @@
   query.oninput = () => {
     clearPreview();
     visible = 80;
+    if(serverQuery&&serverQuery!==query.value.trim()){serverQuery="";resetFiles();selected.clear();}
     $("scrollArea").scrollTop = 0;
-    if (mode === "search" && query.value.trim()) loadPage();
     render();
   };
   window.addEventListener("keydown", e => {
@@ -502,7 +686,7 @@
       if (!$("account").hidden) { account(false); $("profile").focus(); }
       else if (!finder.hidden) back();
     } else if (e.key === "Enter" && e.target === query) {
-      results.querySelector("button")?.click();
+      if(assetView())submitSearch();else results.querySelector("button")?.click();
     }
   });
   window.addEventListener("pointerdown", e => {
