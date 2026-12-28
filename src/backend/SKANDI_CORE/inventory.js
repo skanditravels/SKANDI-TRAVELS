@@ -13,12 +13,12 @@ import { generateText } from "ai";
 import { openai } from "@wix/ai";
 import { inventoryMediaUrl, isSupplierInventoryMedia, referenceInventoryBrand, referenceInventoryMedia } from "public/inventoryMedia";
 import { inventorySearchPriority, inventoryCatalogTier } from "backend/SKANDI_CORE/inventoryRanking";
-import { INVENTORY_ISO_COUNTRY_CODES, INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance, supplierIntegrationProfile, validateSupplierRecordChanges, supplierReviewIssues } from "public/inventoryRecordCapabilities";
+import { INVENTORY_ISO_COUNTRY_CODES, INVENTORY_CATEGORY_CAPABILITIES, inventoryCategoryCapabilities, inventoryActivationRequirements, missingInventoryFields, validateInventoryActivation, applyInternalLifecycle, applyGeographicFactInheritance, supplierIntegrationProfile, validateSupplierRecordChanges, supplierReviewIssues } from "public/inventoryRecordCapabilities";
 import { reconcileAircraftSeats } from "backend/SKANDI_CORE/aircraftSeatConfiguration";
 import { swedaviaAirportIata } from "backend/SKANDI_CORE/swedaviaAirports";
 import { airportGuideDetails, airportGuidePatch, reconcileAirlineGuide, terminalChoices, publicTerminalAirlines, validateTerminalAirlineAssignments, reconcileAirportServiceGuides, airportServiceFindings } from "backend/SKANDI_CORE/inventoryTravelGuide";
 import { validateCommercialRuleDraft, validateOperationalRuleDraft, composeOwnedTourDeparture, composeOwnedTransferDeparture } from "backend/SKANDI_CORE/inventoryRuleDraft";
-import { inventoryVerificationFields, requiredPublicationFields, applyFieldVerification, decorateFieldVerification, enforcePublicationEvidence, fieldVerificationState } from "backend/SKANDI_CORE/inventoryFieldVerification";
+import { requiredPublicationFields, inventoryInputOrigin, inventoryInputFields } from "backend/SKANDI_CORE/inventoryFieldVerification";
 import { validateHotelRatePlans, validateHotelDistributionLinks, hotelDistributionFindings, validateHotelAllotmentDraft } from "backend/SKANDI_CORE/hotelRatePlans";
 import { usesAlteaInventorySales, inventoryCommercialReleaseReadiness, keepInventorySaleState, inventoryDepartureInstant } from "backend/SKANDI_CORE/inventorySales";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
@@ -261,7 +261,7 @@ function inventoryLocalizedChanges(previous,proposed,entityId){
   return changes;
 }
 
-async function audit(session,eventType,entityTable,entityId,message,payload={}){
+async function audit(session,eventType,entityTable,entityId,message,payload={},provider=""){
   try{
     await restRequest({
       table:"master_inventory_audit",method:"POST",prefer:"return=minimal",
@@ -272,7 +272,7 @@ async function audit(session,eventType,entityTable,entityId,message,payload={}){
         entity_id:clean(entityId,180)||null,
         source:"SKANDI_CORE_INVENTORY",
         message:clean(message,1000)||null,
-        payload:object(payload),
+        payload:{...object(payload),inputOrigin:inventoryInputOrigin(session,provider)},
         created_by_agent_user_id:actorId(session),
         created_by_name:actorName(session)
       }
@@ -587,7 +587,6 @@ export async function getInventoryBootstrapCore(input={}){
       permissionKeys:array(session.permissionKeys),allowedApps:array(session.allowedApps)
     },
     languages,records,catalog,sourceRegistry:sources,
-    evidenceConflictActions:true,
     inventorySalesReview:true,
     staffDraftRecovery:true,
     hotelRendererPreview:true,
@@ -595,7 +594,6 @@ export async function getInventoryBootstrapCore(input={}){
     bulkCatalogClassification:true,
     hotelSupplierAvailabilityReview:true,
     travelInfoRendererPreview:true,
-    verificationFields:Object.fromEntries([...MASTER_TYPES,...REFERENCE_TYPES].map(type=>[type,inventoryVerificationFields(type)])),
     categoryCapabilities:INVENTORY_CATEGORY_CAPABILITIES,
     isoCountryCodes:INVENTORY_ISO_COUNTRY_CODES,
     activationRequirements:Object.fromEntries([...MASTER_TYPES].map(type=>[type,inventoryActivationRequirements(type)]).filter(([,requirements])=>requirements.length)),
@@ -674,7 +672,7 @@ async function getMasterBundle(id){
   ]);
   const record=await publicationDefaults(normalizeMaster(row),{localizedContent:localized,media});
   const supplierIntegration=supplierIntegrationProfile(record,TIQETS_CONFIG);
-  return{record:decorateFieldVerification(supplierIntegration?{...record,supplierIntegration}:record),localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null,bundleRevision:inventoryBundleRevision({primary:row,localized,media,relations,catalog})};
+  return{record:supplierIntegration?{...record,supplierIntegration}:record,localizedContent:localized,media,relations,incoming,catalog:catalog[0]?normalizeCatalog(catalog[0]):null,bundleRevision:inventoryBundleRevision({primary:row,localized,media,relations,catalog})};
 }
 async function getReferenceBundle(type,id){
   const isAirline=type==="AIRLINE";
@@ -693,7 +691,7 @@ async function getReferenceBundle(type,id){
   const media=referenceInventoryMedia(raw);
   const prepared=await publicationDefaults(record,{localizedContent,media});
   if(type==="AIRPORT")prepared.airportFidsIntegration={provider:swedaviaAirportIata(record.code)?"SWEDAVIA":"AIRLABS",timezone:swedaviaAirportIata(record.code)?"Europe/Stockholm":record.details?.timezone||"",connectionStatus:"NOT_TESTED"};
-  return{record:decorateFieldVerification(prepared),localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null,bundleRevision:inventoryBundleRevision({primary:raw,relations,catalog:cat})};
+  return{record:prepared,localizedContent,media,relations,incoming:await getIncomingRelations(type,id),catalog:cat[0]?normalizeCatalog(cat[0]):null,bundleRevision:inventoryBundleRevision({primary:raw,relations,catalog:cat})};
 }
 
 export async function getInventoryRecordCore(input={}){
@@ -1776,8 +1774,7 @@ async function preparePrimary(session,bundle,snapshot){
     let canonical=await publicationDefaults(validateMasterRecord(await canonicalizeMasterRecord(r),bundle),bundle,snapshot.media);
     if(SELLABLE_TYPES.has(type))canonical=keepInventorySaleState(canonical,previousPrimary);
     canonical=applyInternalLifecycle(canonical,previousPrimary);
-    canonical=applyFieldVerification(canonical,previousPrimary,bundle.verification);
-    try{validateInventoryActivation(canonical,previousPrimary,fieldVerificationState(canonical,canonical.publication?.fieldVerification));}catch(error){error.publicMessage=error.message;throw error;}
+    try{validateInventoryActivation(canonical,previousPrimary);}catch(error){error.publicMessage=error.message;throw error;}
     if(type==="HOTEL"&&bundle.catalog){
       const tier=canonicalCollectionTier(bundle.catalog);
       // Existing legacy-only tiers are retained until explicitly reconciled.
@@ -1785,7 +1782,7 @@ async function preparePrimary(session,bundle,snapshot){
       if(tier)canonical.details={...canonical.details,skandiTier:tier};
       else if(bundle.catalog.catalogType!=="SKANDI_COLLECTION"&&(bundle.record.details?.skandiTier===""||bundle.catalog.clearLegacyTier===true))canonical.details={...canonical.details,skandiTier:""};
     }
-    try{enforcePublicationEvidence(canonical,previousPrimary)}catch(error){error.publicMessage=error.message;throw error;}
+    try{validatePublicationFields(canonical,previousPrimary)}catch(error){error.publicMessage=error.message;throw error;}
     await assertUniqueMaster(canonical);await assertNoHierarchyCycle(canonical);
     const id=canonical.id||randomUUID(), body=masterBody(canonical,session);
     if(!previousPrimary)body.created_by_agent_user_id=actorId(session);
@@ -1819,7 +1816,7 @@ async function preparePrimary(session,bundle,snapshot){
         raw.details={...raw.details,airlineAllianceId:alliance.id,alliance:alliance.name};
       }else if(referenceBase.inventory_details?.airlineAllianceId){raw.details={...raw.details,airlineAllianceId:"",alliance:"None"};}
     }
-    const record=applyFieldVerification(await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,referenceBase.media_assets),previousPrimary,bundle.verification);
+    const record=await publicationDefaults(isAirline?airlineDisplay(raw,bundle.media,referenceBase):raw,bundle,referenceBase.media_assets);
     const body=referenceBody(type,record,null);
     if(Array.isArray(record.media)){
       const brand=referenceInventoryBrand({media_assets:record.media});
@@ -1836,37 +1833,22 @@ async function preparePrimary(session,bundle,snapshot){
   throw new Error("INVENTORY_RECORD_TYPE_UNSUPPORTED");
 }
 
-function applyInventoryVerification(record,previous,request,session){
-  const publication={...object(record.publication)};
-  delete publication.verification;
-  const old=object(previous?.publication).verification;
-  if(old&&typeof old==="object")publication.verification=old;
-  if(request!=null){
-    const evidence=object(request),sourceType=upper(evidence.sourceType,80);
-    const action=upper(evidence.action||"ATTEST",40);
-    if(!["ATTEST","CONFLICT"].includes(action))throw new Error("Choose a verification action.");
-    if(action==="CONFLICT"&&(!Array.isArray(evidence.fields)||!evidence.fields.length))throw new Error("Choose at least one affected field for conflicting evidence.");
-    if(!["OFFICIAL_WEBSITE","DIRECT_CONTRACT","PROVIDER_RECORD","PHONE_CONFIRMATION","OTHER"].includes(sourceType))throw new Error("Choose a verification source.");
-    const sourceUrl=clean(evidence.sourceUrl,2000),scope=clean(evidence.scope,2000),notes=clean(evidence.notes,4000);
-    if(!scope)throw new Error("Describe which inventory information was checked.");
-    if(sourceType==="OFFICIAL_WEBSITE"&&!sourceUrl)throw new Error("Enter the official source URL.");
-    if(!sourceUrl&&!notes)throw new Error("Provide a verification reference or notes.");
-    if(sourceUrl){
-      let url;try{url=new URL(sourceUrl)}catch(_){}
-      if(!url||!["https:","http:"].includes(url.protocol)||url.username||url.password)throw new Error("Enter a valid verification source URL.");
-    }
-    const agentId=actorId(session);
-    if(!agentId)throw new Error("An authenticated staff identity is required to record verification.");
-    const verifiedAt=now(), reviewBy=clean(evidence.reviewBy,40);
-    if(reviewBy){
-      const date=new Date(reviewBy+"T00:00:00Z");
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(reviewBy)||!Number.isFinite(date.valueOf())||date.toISOString().slice(0,10)!==reviewBy||reviewBy<verifiedAt.slice(0,10)){
-        throw new Error("Enter a valid review date on or after today.");
-      }
-    }
-    publication.verification={sourceType,sourceUrl,scope,notes,verifiedAt,verifiedBy:agentId,...(reviewBy?{reviewBy}:{}),kind:action==="CONFLICT"?"STAFF_CONFLICT":"STAFF_ATTESTATION"};
+function validatePublicationFields(record,previous){
+  if(record.status!=="PUBLISHED"||record.customerVisible!==true||record.active===false)return;
+  if(previous?.status==="PUBLISHED"&&previous?.customer_visible===true&&previous?.active!==false)return;
+  const missing=missingInventoryFields(record,requiredPublicationFields(record.entityType));
+  if(missing.length)throw new Error("Complete these fields before publication: "+missing.map(group=>group.join(" or ")).join(", ")+".");
+}
+
+// Retain old snapshots unchanged for historical records. Ignore retired
+// input fields, including values recovered from older drafts.
+function inventoryPublication(value,previous){
+  const publication={...object(value)};
+  for(const key of ["verification","fieldVerification","fieldVerificationState","reviewStatus","approvedBy","inputOrigin","provenance"]){
+    delete publication[key];
+    if(Object.hasOwn(object(previous?.publication),key))publication[key]=previous.publication[key];
   }
-  return {...record,publication};
+  return publication;
 }
 function inventoryConcurrentEdit(){
   const error=new Error("INVENTORY_RECORD_CHANGED");
@@ -1882,10 +1864,11 @@ export async function validateInventoryBundleCore(input={}){
     // REST/database responses or technical failure details.
     const safe=error.publicMessage||(/^(Choose |Enter |Before public publication|Every new|An active|The rate plan|Complete the room|Distribution mappings|Only one|A record cannot|Use a valid|Use a 24-hour|Describe |Provide |Staff reference records|Hotel rate plan|Stay limits|Minimum stay|Room |Latitude |Longitude )/.test(message)&&message.length<=600?message:null);
     if(["INVENTORY_AUTH_REQUIRED","INVENTORY_ACCESS_DENIED","INVENTORY_WRITE_ACCESS_DENIED"].includes(error?.message))throw error;
-    return {ok:false,valid:false,errors:[safe||"The record did not pass validation. Check required fields, links, catalog placement and verification evidence."],code:error.message==="INVENTORY_RECORD_CHANGED"?"INVENTORY_RECORD_CHANGED":undefined};
+    return {ok:false,valid:false,errors:[safe||"The record did not pass validation. Check required fields, links and catalog placement."],code:error.message==="INVENTORY_RECORD_CHANGED"?"INVENTORY_RECORD_CHANGED":undefined};
   }
 }
-export async function saveInventoryBundleCore(input={},{supplierRefresh=false,validateOnly=false}={}){
+export async function saveInventoryBundleCore(input={},{provider="",manualFields=[],validateOnly=false}={}){
+  const supplierRefresh=provider==="DUFFEL"||provider==="TIQETS";
   const session=await requireInventoryAccess({write:true});
   const bundle=object(input.bundle||input);
   const type=upper(bundle?.record?.entityType||bundle?.record?.entity_type,40);
@@ -1998,9 +1981,7 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
       validated={...bundle,record:{...bundle.record,details:{...details,airportId:airport.id,terminalReference:{airportId:airport.id,terminalCode:terminal.code},terminal:terminal.code}}};
     }
   }
-  if(bundle.verification!=null||bundle.record?.publication?.verification!==undefined||previous?.publication?.verification!==undefined){
-    validated={...validated,record:applyInventoryVerification(validated.record,previous,bundle.verification,session)};
-  }
+  validated={...validated,record:{...validated.record,publication:inventoryPublication(validated.record.publication,previous)}};
   if(isReference){
     const record=validated.record;
     const supplier=previous?.payload?.duffel;
@@ -2046,12 +2027,13 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
   const normalize=type==="AIRLINE"?normalizeAirline:type==="AIRPORT"?normalizeAirport:normalizeMaster;
   const before=previous?normalize(previous):null;
   const after=normalize({...previous,...body,[isReference?"ID":"id"]:id});
-  await commitInventoryPlan(session,{type,id,body,snapshot,changes,children,payload:{
+  await commitInventoryPlan(session,{type,id,body,snapshot,changes,children,provider,payload:{
     status:after.status,catalogType:catalog?.catalogType||"NONE",fieldChanges:[
       ...inventoryEditorialChanges(before,after),
       ...inventoryLocalizedChanges(isReference?previous?.localized_content:snapshot.localized,validated.localizedContent,id)
     ],
-    ...(bundle.verification!=null?{verification:object(record.publication).verification,verificationFields:array(bundle.verification.fields)}:{})
+    inputFields:inventoryInputFields(before,after,changes),
+    ...(supplierRefresh&&manualFields.length?{manualFields}:{})
   }});
   try{
     return {ok:true,bundle:await getInventoryRecordCore({id,entityType:type}),reparented:children};
@@ -2062,15 +2044,15 @@ export async function saveInventoryBundleCore(input={},{supplierRefresh=false,va
 }
 
 
-async function commitInventoryPlan(session,{type,id,body,snapshot,changes=[],children=[],payload={}}){
+async function commitInventoryPlan(session,{type,id,body,snapshot,changes=[],children=[],provider="",payload={}}){
   const previous=snapshot.primary,commitId=randomUUID();
   try{
     const receipt=await rpcRequest({functionName:"inventory_commit_bundle",body:{
       p_type:type,p_id:id,p_primary:body,p_expected:{
         primary:previous||null,localized:array(snapshot.localized),media:array(snapshot.media),
         relations:array(snapshot.relations),catalog:array(snapshot.catalog)
-      },p_changes:changes,p_children:children,p_actor:actorId(session),p_actor_name:actorName(session),p_commit_id:commitId,
-      p_payload:payload
+      },p_changes:changes,p_children:children,p_actor:actorId(session),p_actor_name:children.length?session?.profile?.skId||actorName(session):actorName(session),p_commit_id:commitId,
+      p_payload:{...payload,inputOrigin:inventoryInputOrigin(session,provider)}
     }});
     if(receipt!==commitId)throw new Error("INVENTORY_COMMIT_RECEIPT_MISSING");
   }catch(error){
@@ -2446,14 +2428,12 @@ async function inventorySaleReadiness(record){
   });
   if(departures.length>=2000)throw new Error("The departure review exceeds the current scan limit.");
   const review=inventoryCommercialReleaseReadiness(record,departures);
-  const states=fieldVerificationState(record,record.publication?.fieldVerification);
   const required=requiredPublicationFields(record.entityType);
   if(record.entityType==="TRANSFER"){
     required.push(["details.meetingPoint"],["details.vehicleCapacity"]);
     if(record.details?.terminalReference)required.push(["details.terminal"]);
   }
-  const verification=required.filter(group=>!group.some(path=>states[path]==="VERIFIED"));
-  for(const group of verification)review.issues.push({section:"publishing",fieldPath:group[0],issue:"Confirm "+group.join(" or ")+" before release."});
+  for(const group of missingInventoryFields(record,required))review.issues.push({section:"publishing",fieldPath:group[0],issue:"Enter "+group.join(" or ")+" before release."});
   const mutationAvailable=await inventorySalesGuardReady();
   if(!mutationAvailable)review.issues.push({section:"operations",fieldPath:"operations.bookingAvailable",issue:"The transactional ALTEA sales guard must be installed before sales can be changed."});
   return {...review,mutationAvailable,ready:!review.issues.length};
@@ -2754,8 +2734,8 @@ export async function importInventoryProviderResourceCore(input={}){
     if(parentId&&!await resolveCanonicalReference(parentId,["CITY","DESTINATION","AREA"]))throw new Error("Choose an existing city or area.");
     const supplier=await resolveCanonicalReference("TIQETS",["SUPPLIER"]);
     const bundle={record:{entityType:type,name:resource.name,code,slug:"tiqets-"+providerId,status:"DRAFT",active:true,customerVisible:false,staffVisible:true,alteaVisible:false,parentEntityId:parentId,supplierEntityId:supplier?.id||null,source:"TIQETS",sourceReference:providerId,details:tiqetsInventoryFacts({},resource),commercial:{},operations:{bookingAvailable:false,requestOnly:false},publication:{},payload:{tiqets:{providerId,configuration:TIQETS_CONFIG,normalized:resource,fetchedAt:now()}}},localizedContent:[],relations:[],catalog:{catalogType:"NONE"}};
-    const saved=await saveInventoryBundleCore({bundle},{supplierRefresh:true});
-    await audit(session,"INVENTORY_TIQETS_IMPORTED",saved.bundle?.record?.sourceTable||type,saved.bundle?.record?.id||null,"Tiqets product imported as a draft.",{providerId});
+    const saved=await saveInventoryBundleCore({bundle},{provider:"TIQETS",manualFields:clean(input.parentEntityId,80)?["parentEntityId"]:[]});
+    await audit(session,"INVENTORY_TIQETS_IMPORTED",saved.bundle?.record?.sourceTable||type,saved.bundle?.record?.id||null,"Tiqets product imported as a draft.",{providerId},"TIQETS");
     return {...saved,provider:"TIQETS",providerId,alreadyExists:false};
   }
   const code=type==="HOTEL"?"":upper(resource.iataCode,180);
@@ -2776,9 +2756,17 @@ export async function importInventoryProviderResourceCore(input={}){
   }else{
     saveBundle=newProviderBundle(type,resource,result.raw,input);
   }
-  const saved=await saveInventoryBundleCore({bundle:saveBundle},{supplierRefresh:true});
+  // A provider import can also include staff-selected links or overrides.
+  const manualFields=[];
+  if(!linked){
+    if(clean(input.name,300)&&saveBundle.record.name!==clean(resource.name,300))manualFields.push("name");
+    if(upper(input.code,180)&&saveBundle.record.code!==upper(resource.iataCode,180))manualFields.push("code");
+    for(const field of ["parentEntityId","supplierEntityId"])if(saveBundle.record[field])manualFields.push(field);
+    if(type==="HOTEL")for(const field of ["destinationId","areaId"])if(isUuid(input[field]))manualFields.push("details."+field);
+  }
+  const saved=await saveInventoryBundleCore({bundle:saveBundle},{provider:"DUFFEL",manualFields});
   await audit(session,linked?"INVENTORY_DUFFEL_LINKED":"INVENTORY_DUFFEL_IMPORTED",saved.bundle?.record?.sourceTable||type,saved.bundle?.record?.id||null,
-    `${type} linked/imported from Duffel.`,{providerId,linked});
+    `${type} linked/imported from Duffel.`,{providerId,linked},"DUFFEL");
   return{...saved,provider:"DUFFEL",providerId,linked,alreadyExists:false};
 }
 
@@ -2836,9 +2824,9 @@ export async function refreshInventoryProviderResourceCore(input={}){
     error.publicMessage="Supplier or inventory details changed. Reopen the preview to review the latest changes.";
     throw error;
   }
-  const saved=await saveInventoryBundleCore({bundle:merged},{supplierRefresh:true});
   const provider=type==="PARTNER_TICKET"?"TIQETS":"DUFFEL";
-  await audit(session,"INVENTORY_"+provider+"_REFRESHED",saved.bundle?.record?.sourceTable||type,id,`${type} supplier source snapshot refreshed.`,{providerId:record.sourceReference});
+  const saved=await saveInventoryBundleCore({bundle:merged},{provider});
+  await audit(session,"INVENTORY_"+provider+"_REFRESHED",saved.bundle?.record?.sourceTable||type,id,`${type} supplier source snapshot refreshed.`,{providerId:record.sourceReference},provider);
   return{
     ...saved,provider,providerId:record.sourceReference,
     providerSuggested:providerSuggestedFields(type,resource),
@@ -3608,7 +3596,7 @@ export async function smartSyncAircraftCore(input={}){
   }
   const refreshed=await select("travel_info_aircraft",{select:"*",limit:"1600"});
   const sync=syncHealth(airlines,refreshed);
-  await audit(session,"AIRCRAFT_SMART_SYNC","travel_info_aircraft",null,"Aircraft fleet synchronization completed.",{created,updated,unchanged,cabinsCreated});
+  await audit(session,"AIRCRAFT_SMART_SYNC","travel_info_aircraft",null,"Aircraft fleet synchronization completed.",{created,updated,unchanged,cabinsCreated},"FLEET_TEMPLATE");
   return{ok:true,created,updated,unchanged,cabinsCreated,sync,message:`Smart Sync complete: ${created} aircraft created for review, ${updated} records enriched, ${cabinsCreated} missing cabin records created. Curated images and existing customer content were preserved.`};
 }
 export async function getCabinNormalizationPreviewCore(){
@@ -3709,25 +3697,6 @@ function inventoryLanguageReadiness(rows,languages){
   }
   return {totals,findings,noEnglish,records:rows.length,categories:[...categories.values()].sort((a,b)=>a.type.localeCompare(b.type))};
 }
-function inventoryVerificationFindings(record,states){
-  const type=record.entityType;
-  const item={id:record.id,type,code:record.code,name:record.name};
-  const route=fieldPath=>{
-    if(type==="HOTEL")return fieldPath==="details.rooms"?"ROOMS":"MASTER";
-    if(fieldPath==="code"&&type==="AIRLINE")return "details";
-    return fieldPath.startsWith("details.")?"details":"identity";
-  };
-  const eligible=SELLABLE_TYPES.has(record.entityType)&&record.entityType!=="FLIGHT"&&["REVIEW","PUBLISHED"].includes(record.status);
-  const required=eligible?requiredPublicationFields(record.entityType)
-    .filter(group=>!group.some(path=>states[path]==="VERIFIED"))
-    .flatMap(group=>group.map(fieldPath=>({...item,section:route(fieldPath),fieldPath,issue:group.length>1?"Verify one of "+group.join(" or "):"Verification "+lower(states[fieldPath]||"UNVERIFIED",40)}))):[];
-  const expired=Object.keys(states).filter(path=>states[path]==="EXPIRED")
-    .map(fieldPath=>({...item,section:route(fieldPath),fieldPath,issue:"Review due "+(record.publication?.fieldVerification?.[fieldPath]?.reviewBy||"date passed")}));
-  const conflicts=Object.keys(states).filter(path=>states[path]==="CONFLICT")
-    .map(fieldPath=>({...item,section:route(fieldPath),fieldPath,issue:"Conflicting source evidence"}));
-  return {required,expired,conflicts};
-}
-
 function airportTerminalQualityFindings(record,airlines){
   const item={id:record.id,type:record.entityType,code:record.code,name:record.name,section:"details"};
   const airport={inventory_details:record.details};
@@ -3853,10 +3822,9 @@ export async function getInventoryQualityCore(){
   const fleet=syncHealth(airlines,aircraft);
   const findings=r=>({id:r.id,type:r.entityType,code:r.code,name:r.name});
   const revenue=await inventoryRevenueQuality(canonicalRecords);
-  const verification=records.map(record=>inventoryVerificationFindings(record,fieldVerificationState(record,record.publication?.fieldVerification)));
-  const verificationRequired=verification.flatMap(row=>row.required);
-  const expiredVerification=verification.flatMap(row=>row.expired);
-  const conflictingVerification=verification.flatMap(row=>row.conflicts);
+  const incompleteFields=records.filter(record=>SELLABLE_TYPES.has(record.entityType)&&record.entityType!=="FLIGHT"&&
+    ["REVIEW","PUBLISHED"].includes(record.status)).flatMap(record=>missingInventoryFields(record,requiredPublicationFields(record.entityType))
+    .map(group=>({...findings(record),fieldPath:group[0],section:record.entityType==="HOTEL"?"MASTER":group[0].startsWith("details.")?"details":"identity",issue:"Enter "+group.join(" or ")})));
   const canonicalAirlines=canonical.filter(row=>row.entity_type==="AIRLINE").map(normalizeCanonical);
   const terminalAssignmentsMissing=records.filter(r=>r.entityType==="AIRPORT"&&r.customerVisible&&r.status==="PUBLISHED")
     .flatMap(record=>airportTerminalQualityFindings(record,canonicalAirlines));
@@ -3876,17 +3844,16 @@ export async function getInventoryQualityCore(){
   }
   const knownIds=new Set(canonical.filter(r=>GEOGRAPHY_LEVELS.includes(r.entity_type)).map(r=>String(r.id)));
   const missingParents=records.filter(r=>SELLABLE_TYPES.has(r.entityType)&&requiredPublicationFields(r.entityType).some(group=>group.includes("parentEntityId"))&&(!r.parentEntityId||!knownIds.has(r.parentEntityId))).map(r=>({...findings(r),issue:"Select an existing geographic parent",section:r.entityType==="HOTEL"?"MASTER":"identity",fieldPath:"parentEntityId"}));
-  const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10),fieldVerificationState(record,record.publication?.fieldVerification)).map(issue=>({...findings(record),...issue})));
+  const supplierContractReview=canonicalRecords.flatMap(record=>supplierReviewIssues(record,now().slice(0,10)).map(issue=>({...findings(record),...issue})));
   const hotelDistributionGaps=records.filter(record=>record.entityType==="HOTEL"&&
     (record.operations?.bookingAvailable===true||record.details?.hotelInventoryMode==="CONTRACTED_ALLOTMENT"||array(record.details?.channels).some(channel=>channel?.active!==false)))
     .flatMap(record=>hotelDistributionFindings(record.details,record.commercial).map(issue=>({...findings(record),...issue})));
   const publishedIds=new Set(records.filter(record=>record.status==="PUBLISHED").map(record=>record.id));
-  const publicationBlockers=[...verificationRequired,...missingParents].filter(row=>!publishedIds.has(row.id));
+  const publicationBlockers=[...incompleteFields,...missingParents].filter(row=>!publishedIds.has(row.id));
   const transferMeetingPoints=records.filter(record=>record.entityType==="TRANSFER"&&record.customerVisible&&record.status==="PUBLISHED"&&
     ["SKANDI","SKANDI_OWN_TRANSFER_SERVICE"].includes(record.source)).flatMap(record=>{
-      const state=fieldVerificationState(record,record.publication?.fieldVerification)["details.meetingPoint"];
-      return state==="VERIFIED"?[]:[{...findings(record),section:"details",fieldPath:"details.meetingPoint",
-        issue:state==="MISSING"?"Pickup meeting point missing":"Pickup meeting point requires confirmation"}];
+      return clean(record.details?.meetingPoint,1000)?[]:[{...findings(record),section:"details",fieldPath:"details.meetingPoint",
+        issue:"Pickup meeting point missing"}];
     });
   const fleetReview=fleet.missingPreview.map(row=>({
     id:row.airlineId,type:"AIRLINE",code:row.airlineCode,name:row.airlineName,section:"details",fieldPath:"details.fleetSummaryJson",
@@ -3896,7 +3863,7 @@ export async function getInventoryQualityCore(){
     ok:true,generatedAt:now(),revenueScope:revenue.scope,aircraftSync:fleet,languageReadiness:{totals:languageReadiness.totals,records:languageReadiness.records,noEnglish:languageReadiness.noEnglish.length,categories:languageReadiness.categories},
     counts:{canonical:canonical.length,catalog:catalog.length,searchableCatalog:catalog.filter(c=>c.active&&c.searchable).length,aircraft:aircraft.length,cabins:cabins.length,views:views.length,hotspots:hotspots.length,walkScenes:scenes.length,sceneHotspots:sceneHotspots.length},
     issues:{
-      publicationBlockers,verificationRequired,expiredVerification,conflictingVerification,catalogMismatches,missingParents,missingTransferDepartures:revenue.missingTransferDepartures,commercialReadiness:revenue.commercialReadiness,datedIntegrity:revenue.datedIntegrity,terminalAssignmentsMissing,
+      publicationBlockers,incompleteFields,catalogMismatches,missingParents,missingTransferDepartures:revenue.missingTransferDepartures,commercialReadiness:revenue.commercialReadiness,datedIntegrity:revenue.datedIntegrity,terminalAssignmentsMissing,
       supplierDiscrepancies,supplierContractReview,hotelDistributionGaps,fleetReview,transferMeetingPoints,translationReviewRequired:languageReadiness.findings,translationSourceMissing:languageReadiness.noEnglish,
       cabinSeatMismatches:mismatch.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name,totalSeats:a.total_seats,cabinSeats:sums.get(clean(a.id,80))||0,missingCabinCounts:reconcileAircraftSeats(a,cabins.filter(c=>c.aircraft_id===a.id)).missing})),
       aircraftWithoutCabins:noCabins.map(a=>({id:a.id,airlineCode:a.airline_code,aircraftCode:a.aircraft_code,name:a.aircraft_name})),
@@ -3971,7 +3938,7 @@ export async function importInventoryFidsAirlinesCore(input={}){
       const rows=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"POST",body:{code:"FIDS-"+iata,iata_code:iata,icao_code:/^[A-Z]{3}$/.test(upper(item.icaoCode,8))?upper(item.icaoCode,8):null,airline_name:clean(item.name,300),source_reference:providerId,supplier_logo_url:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl)}});
       const id=array(rows)[0]?.id;
       if(!id)throw Object.assign(new Error("FIDS_IMPORT_NOT_CONFIRMED"),{code:"FIDS_IMPORT_NOT_CONFIRMED"});
-      await audit(session,"FIDS_AIRLINE_IMPORT",FIDS_DIRECTORY_TABLE,id,"FIDS-only airline imported",{iata,providerId});
+      await audit(session,"FIDS_AIRLINE_IMPORT",FIDS_DIRECTORY_TABLE,id,"FIDS-only airline imported",{iata,providerId},"DUFFEL");
       results.push({providerId,iata,status:"IMPORTED"});
     }catch(error){const code=clean(error?.code||"FIDS_IMPORT_FAILED",80);console.warn("[SKANDI Inventory FIDS] Import failed",{code,providerId});results.push({providerId,status:"FAILED",code,message:code==="FIDS_IMPORT_NOT_CONFIRMED"?"The database did not confirm the write. Reload the directory.":code==="SUPABASE_OBJECT_NOT_ALLOWED"?"Published Wix Supabase transport is outdated.":"The supplier or database rejected this import. Retry this airline individually."})}
   }
@@ -4027,7 +3994,7 @@ export async function refreshInventoryFidsAirlineCore(input={}){
   if(fidsIata(item.iataCode)!==old.iata_code)throw new Error("Supplier IATA code changed; review the identity manually.");
   const result=await restRequest({table:FIDS_DIRECTORY_TABLE,method:"PATCH",query:{id:qeq(id),updated_at:qeq(old.updated_at)},body:{airline_name:clean(item.name,300),supplier_logo_url:fidsHttps(item.logoLockupUrl||item.logoSymbolUrl),synced_at:now(),updated_at:now()}});
   if(!array(result).length)throw new Error("Record changed. Reload the directory.");
-  await audit(session,"FIDS_AIRLINE_REFRESH",FIDS_DIRECTORY_TABLE,id,"Supplier identity refreshed",{iata:old.iata_code});
+  await audit(session,"FIDS_AIRLINE_REFRESH",FIDS_DIRECTORY_TABLE,id,"Supplier identity refreshed",{iata:old.iata_code},"DUFFEL");
   return {ok:true};
 }
 

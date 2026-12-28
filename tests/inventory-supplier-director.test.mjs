@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { supplierIntegrationProfile, validateSupplierRecordChanges, supplierContractTimeline, supplierReviewIssues, validateInventoryActivation, inventoryActivationRequirements } from '../src/public/inventoryRecordCapabilities.js';
-import { inventoryVerificationFields, fieldVerificationState, applyFieldVerification } from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
+import { supplierIntegrationProfile, validateSupplierRecordChanges, supplierContractTimeline, supplierReviewIssues, validateInventoryActivation } from '../src/public/inventoryRecordCapabilities.js';
 const {parse}=createRequire(new URL('../scripts/package.json',import.meta.url))('acorn');
 const ui=await fs.readFile(new URL('../altea-embeds/inventory-control/skandi-inventory-control.js',import.meta.url),'utf8');
 const core=await fs.readFile(new URL('../src/backend/SKANDI_CORE/inventory.js',import.meta.url),'utf8');
@@ -46,21 +45,20 @@ test('contract timeline uses calendar days and never writes status',()=>{
  assert.throws(()=>validateSupplierRecordChanges(supplier({...contract,contractEnd:'2026-02-30'})),/actual calendar date/);
  assert.throws(()=>validateSupplierRecordChanges(supplier({...contract,noticePeriodDays:1.5})),/whole number/);
 });
-test('new supplier activation needs type, applicable compliance and authenticated verification',()=>{
- const active=supplier({...contract,supplierCompliance:[row]},{status:'PUBLISHED',active:true});
- const states=Object.fromEntries(inventoryActivationRequirements('SUPPLIER').flat().map(k=>[k,'VERIFIED']));
+test('activation accepts documented suppliers without verification and respects contract validity',()=>{
+ const active=supplier({...contract,legalName:'Example',supplierCompliance:[row]},{name:'Test',status:'PUBLISHED',active:true});
+ const withDoc=changes=>({...active,details:{...active.details,supplierCompliance:[{...row,...changes}]}});
  assert.throws(()=>validateSupplierRecordChanges({...active,details:{...active.details,supplierType:''}}, {}, '2026-12-11'),/supplier type/);
- assert.throws(()=>validateSupplierRecordChanges({...active,details:{...active.details,supplierCompliance:[{...row,status:'PENDING'}]}}, {}, '2026-12-11'),/compliance/);
- assert.doesNotThrow(()=>validateSupplierRecordChanges(active,{},'2026-12-11'));
- assert.throws(()=>validateInventoryActivation(active,{},states,'2026-12-11'),/compliance documents/);
- assert.doesNotThrow(()=>validateInventoryActivation(active,{}, {...states,'details.supplierCompliance':'VERIFIED'},'2026-12-11'));
- assert.ok(inventoryVerificationFields('SUPPLIER').includes('details.supplierCompliance'));
- const evidence={verifiedAt:'2026-12-11T00:00:00Z',verifiedBy:'staff-1',sourceType:'DOCUMENT'};
- const verified=applyFieldVerification({...active,publication:{verification:evidence}},null,{fields:['details.supplierCompliance']});
- assert.equal(fieldVerificationState(verified,verified.publication.fieldVerification,'2026-12-11')['details.supplierCompliance'],'VERIFIED');
- const altered={...verified,details:{...verified.details,supplierCompliance:[{...row,reference:'DOC-2'}]}};
- assert.equal(fieldVerificationState(altered,verified.publication.fieldVerification,'2026-12-11')['details.supplierCompliance'],'STALE');
- assert.ok(supplierReviewIssues(active,'2026-12-11',states).some(i=>i.fieldPath==='details.supplierCompliance'));
+ for(const status of ['PENDING','ON_FILE','VERIFIED',undefined]){
+  const record=withDoc({status});
+  assert.doesNotThrow(()=>validateSupplierRecordChanges(record,{},'2026-12-11'));
+  assert.doesNotThrow(()=>validateInventoryActivation(record,{},'2026-12-11'));
+  assert.ok(!supplierReviewIssues(record,'2026-12-11').some(i=>i.fieldPath==='details.supplierCompliance'));
+ }
+ for(const changes of [{reference:' '},{status:'REJECTED'},{validTo:'2026-09-01'}]){
+  assert.throws(()=>validateSupplierRecordChanges(withDoc(changes),{},'2026-12-11'),/compliance/);
+ }
+ assert.throws(()=>validateInventoryActivation(active,{},'2027-01-01'),/expired/);
  assert.ok(supplierReviewIssues(active,'2027-01-01').some(i=>i.fieldPath==='details.contractStatus'));
  assert.throws(()=>validateSupplierRecordChanges(supplier({supplierCompliance:[{...row,validTo:'2025-01-01'}]})),/expiration cannot precede/);
 });

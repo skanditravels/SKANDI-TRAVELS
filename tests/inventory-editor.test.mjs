@@ -3,7 +3,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
-import {inventoryVerificationFields, requiredPublicationFields, applyFieldVerification} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
+import {requiredPublicationFields} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
 import * as routes from '../src/public/siteMap.js';
 import * as media from '../src/public/inventoryMedia.js';
 
@@ -101,14 +101,10 @@ test('published flat room links and order match the editor without private metad
   assert.equal(edit(d,{index:1,to:0}),d);
 });
 
-test('countries use structural validation while retaining only server-owned historical evidence',()=>{
-  assert.deepEqual(inventoryVerificationFields('COUNTRY'),[]);
+test('countries use structural validation without a verification requirement',()=>{
   assert.deepEqual(requiredPublicationFields('COUNTRY'),[]);
   assert.ok(requiredPublicationFields('HOTEL').length);
-  const old={publication:{fieldVerification:{name:{verifiedBy:'original'}}}};
-  const rec={entityType:'COUNTRY',publication:{fieldVerification:{name:{verifiedBy:'client'}}}};
-  assert.deepEqual(applyFieldVerification(rec,old,null).publication.fieldVerification,old.publication.fieldVerification);
-  assert.throws(()=>applyFieldVerification(rec,old,{fields:['name']}),/Countries use ISO/);
+  const rec={entityType:'COUNTRY'};
   assert.throws(()=>api.validateInventoryFields({...rec,code:'ABC'}),/ISO country/);
 });
 

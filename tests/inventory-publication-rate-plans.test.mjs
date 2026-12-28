@@ -1,33 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyFieldVerification,fieldVerificationState,enforcePublicationEvidence,requiredPublicationFields} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
+import {requiredPublicationFields} from '../src/backend/SKANDI_CORE/inventoryFieldVerification.js';
 import {validateHotelRatePlans,validateHotelDistributionLinks} from '../src/backend/SKANDI_CORE/hotelRatePlans.js';
 import {composeOwnedTourDeparture,composeOwnedTransferDeparture} from '../src/backend/SKANDI_CORE/inventoryRuleDraft.js';
 
-const attestation={verifiedBy:'agent-1',verifiedAt:'2026-12-07T12:00:00Z',sourceType:'OFFICIAL_WEBSITE',sourceUrl:'https://example.test',scope:'Identity and meeting point'};
-const tour={entityType:'GUIDED_TOUR',name:' Walking tour ',code:'tour-1',parentEntityId:'city-id',active:true,status:'PUBLISHED',customerVisible:true,details:{meetingPoint:'Station',durationMinutes:120,languages:['EN']},publication:{verification:attestation}};
-const fields=requiredPublicationFields(tour.entityType).flatMap(group=>group.slice(0,1));
-test('new publication requires server-attested current field values',()=>{
- assert.throws(()=>enforcePublicationEvidence(tour,null),/Before public publication/);
- const checked=applyFieldVerification(tour,null,{fields});
- assert.equal(fieldVerificationState(checked,checked.publication.fieldVerification).name,'VERIFIED');
- assert.doesNotThrow(()=>enforcePublicationEvidence(checked,null));
- const normalized={...checked,name:'Walking tour',code:'TOUR-1'};
- assert.equal(fieldVerificationState(normalized,checked.publication.fieldVerification).code,'VERIFIED');
- const changed=applyFieldVerification({...checked,details:{...checked.details,meetingPoint:'New station'}},checked,null);
- assert.equal(fieldVerificationState(changed,changed.publication.fieldVerification)['details.meetingPoint'],'STALE');
- assert.throws(()=>enforcePublicationEvidence(changed,null),/meetingPoint/);
- assert.doesNotThrow(()=>enforcePublicationEvidence(changed,{status:'PUBLISHED',customer_visible:true,active:true}));
+import {missingInventoryFields,validateInventoryActivation} from '../src/public/inventoryRecordCapabilities.js';
+
+test('publication requirements check values, including alternatives, without staff attestations',()=>{
+ const record={name:'Activity',code:'ABC',parentEntityId:'dest',details:{meetingPoint:'Station',durationMinutes:45}};
+ const required=requiredPublicationFields('ACTIVITY');
+ assert.deepEqual(missingInventoryFields(record,required),[]);
+ record.details.meetingPoint=' ';
+ assert.deepEqual(missingInventoryFields(record,required),[['details.startLocation','details.meetingPoint']]);
+ record.details.startLocation='Pier';
+ assert.deepEqual(missingInventoryFields(record,required),[]);
 });
-test('client-provided evidence cannot replace the saved ledger; blank or arbitrary fields are rejected',()=>{
- const checked=applyFieldVerification(tour,null,{fields});
- const spoofed={...tour,publication:{...tour.publication,fieldVerification:checked.publication.fieldVerification}};
- assert.deepEqual(applyFieldVerification(spoofed,null,null).publication.fieldVerification,{});
- assert.throws(()=>applyFieldVerification(tour,null,{fields:['commercial.supplierCost']}),/valid distinct/);
- assert.throws(()=>applyFieldVerification(tour,null,{fields:['details.website']}),/Enter a value/);
- assert.throws(()=>applyFieldVerification(tour,null,{fields:['name','name']}),/valid distinct/);
- const stored=applyFieldVerification({...tour,publication:{verification:attestation}},checked,null);
- assert.equal(stored.publication.fieldVerification.name.verifiedBy,'agent-1');
+test('activation requires the schedule itself, not a staff sign-off',()=>{
+ const flight={entityType:'FLIGHT',name:'Flight',code:'SK1',status:'PUBLISHED',active:true,
+  details:{flightNumber:'1',airlineId:'a',originAirportId:'b',destinationAirportId:'c'}};
+ assert.doesNotThrow(()=>validateInventoryActivation(flight));
+ assert.throws(()=>validateInventoryActivation({...flight,code:' '}),/code/);
+ assert.throws(()=>validateInventoryActivation({...flight,details:{...flight.details,destinationAirportId:'b'}}),/different/);
 });
 const hotelDetails={rooms:[{id:'room',code:'STD'}],sellingRooms:[{id:'sell',physId:'room',name:'Standard',active:true}],channels:[{id:'channel',provider:'DUFFEL',active:true}],mappings:[{roomId:'sell',channelId:'channel',roomCode:'RM1',rateCode:'RT1'}]};
 const plan={code:'RATE-1',name:'Standard breakfast',sellingRoomId:'sell',channelId:'channel',board:'BB',flexibility:'SUPPLIER_TERMS',validFrom:'2027-01-01',validTo:'2027-12-31',minStay:1,maxStay:7,priceRuleCode:'P1',active:true};

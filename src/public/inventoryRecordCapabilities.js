@@ -24,17 +24,26 @@ export function inventoryActivationRequirements(type){
  if(purpose==="SCHEDULE")return [["name"],["code"],["details.airlineId"],["details.flightNumber"],["details.originAirportId"],["details.destinationAirportId"]];
  return purpose==="REFERENCE"?[["name"],["code"]]:[];
 }
-export function validateInventoryActivation(record,previous={},states={},today=new Date().toISOString().slice(0,10)){
+// Each group may have alternative paths. Only actual content satisfies a requirement.
+export function missingInventoryFields(record,requirements){
+ return requirements.filter(group=>!group.some(path=>{
+  const value=path.split(".").reduce((item,key)=>item?.[key],record);
+  if(path==="details.address"&&value&&typeof value==="object"){
+    return [value.line1,value.lineOne,value.addressLine1,value.street].some(line=>typeof line==="string"&&!!line.trim());
+  }
+  return typeof value==="string"?!!value.trim():Number.isFinite(value);
+ }));
+}
+export function validateInventoryActivation(record,previous={},today=new Date().toISOString().slice(0,10)){
  const requirements=inventoryActivationRequirements(record.entityType);
  if(!requirements.length||record.status!=="PUBLISHED"||record.active===false)return;
  // Existing activated records are not retroactively blocked on unrelated edits.
  if(previous?.status==="PUBLISHED"&&previous?.active!==false)return;
- const missing=requirements.filter(group=>!group.some(path=>states[path]==="VERIFIED"));
- if(missing.length)throw new Error("Verify these facts before activation: "+missing.map(group=>group.join(" or ")).join(", ")+".");
+ const missing=missingInventoryFields(record,requirements);
+ if(missing.length)throw new Error("Complete these fields before activation: "+missing.map(group=>group.join(" or ")).join(", ")+".");
  if(record.entityType==="SUPPLIER"){
   const d=record.details||{};
   if(!["ACTIVE","EXPIRING"].includes(d.contractStatus))throw new Error("Choose an active or expiring supplier contract before activation.");
-  if(Array.isArray(d.supplierCompliance)&&d.supplierCompliance.some(row=>row?.required===true)&&states["details.supplierCompliance"]!=="VERIFIED")throw new Error("Verify the required supplier compliance documents before activation.");
   if(d.contractStart&&d.contractStart>today)throw new Error("The supplier contract has not started.");
   if(d.contractEnd&&d.contractEnd<today)throw new Error("The supplier contract has expired.");
  }
@@ -107,7 +116,7 @@ export function supplierContractTimeline(details={},today=new Date().toISOString
  }
  return {effectiveStatus,noticeDate,daysRemaining:end!==null&&current!==null?(end-current)/86400000:null};
 }
-export function supplierReviewIssues(record,today=new Date().toISOString().slice(0,10),verificationStates=null){
+export function supplierReviewIssues(record,today=new Date().toISOString().slice(0,10)){
  if(record?.entityType!=="SUPPLIER"||record.status==="ARCHIVED")return [];
  const d=record.details||{},out=[],add=(path,issue)=>out.push({fieldPath:"details."+path,section:"details",issue});
  const timeline=supplierContractTimeline(d,today);
@@ -118,10 +127,9 @@ export function supplierReviewIssues(record,today=new Date().toISOString().slice
  for(const row of Array.isArray(d.supplierCompliance)?d.supplierCompliance:[]){
   if(row?.required!==true)continue;
   const expiry=supplierDate(row.validTo),current=supplierDate(today),from=supplierDate(row.validFrom);
-  if(!row.reference||row.status!=="VERIFIED"||expiry!==null&&current!==null&&expiry<current||from!==null&&current!==null&&from>current)
+  if(!String(row.reference||"").trim()||row.status==="REJECTED"||expiry!==null&&current!==null&&expiry<current||from!==null&&current!==null&&from>current)
    add("supplierCompliance","Required "+String(row.documentType||"compliance document").replaceAll("_"," ").toLowerCase()+" requires review.");
  }
- if(verificationStates&&Array.isArray(d.supplierCompliance)&&d.supplierCompliance.some(row=>row?.required===true)&&verificationStates["details.supplierCompliance"]!=="VERIFIED")add("supplierCompliance","Record current staff verification of the required compliance documents.");
  return out;
 }
 export function validateSupplierRecordChanges(record,previous={},today=new Date().toISOString().slice(0,10)){
@@ -148,7 +156,7 @@ export function validateSupplierRecordChanges(record,previous={},today=new Date(
    if(row.validFrom&&row.validTo&&row.validFrom>row.validTo)throw new Error("Compliance document expiration cannot precede its start date.");
    if(row.required!=null&&typeof row.required!=="boolean")throw new Error("Choose whether the compliance document is required.");
    if(row.reference!=null&&typeof row.reference!=="string")throw new Error("Enter a document reference, not an embedded document.");
-   if(row.status&&!["PENDING","VERIFIED","REJECTED"].includes(row.status))throw new Error("Choose a valid compliance review status.");
+   if(row.status&&!["ON_FILE","PENDING","VERIFIED","REJECTED"].includes(row.status))throw new Error("Choose a valid document status.");
   }
  }
  const activating=record.status==="PUBLISHED"&&record.active!==false&&!(previous?.status==="PUBLISHED"&&previous?.active!==false);

@@ -137,22 +137,23 @@ test('supplier refresh preview is read-only and rejects a changed proposal befor
 });
 
 
-test('quality findings route to evidence and catalog reconciliation',()=>{
+test('quality findings route to missing information and catalog reconciliation',()=>{
  const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
- const groups=inventoryIssueGroups({verificationRequired:[{id:'h',type:'HOTEL',section:'AUDIT'}],catalogMismatches:[{id:'h',type:'HOTEL',section:'MASTER'}],missingParents:[{id:'t',type:'TRANSFER',section:'relations'}]});
+ const groups=inventoryIssueGroups({incompleteFields:[{id:'h',type:'HOTEL',section:'MASTER'}],catalogMismatches:[{id:'h',type:'HOTEL',section:'MASTER'}],missingParents:[{id:'t',type:'TRANSFER',section:'relations'}]});
  const opened=[];for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,item=>opened.push(item.section));
- assert.deepEqual(opened,['AUDIT','MASTER','relations']);
+ assert.deepEqual(opened,['MASTER','MASTER','relations']);
 });
 
-test('inline verification invalidates changed values and handles unknown facts',()=>{
- const {verificationDraftState}=loadDeclarations(ui,['verificationDraftState'],{});
- const baseline={details:{checkinTime:'15:00'},publication:{fieldVerificationState:{'details.checkinTime':'VERIFIED'}}};
- assert.equal(verificationDraftState(baseline,baseline,'details.checkinTime'),'VERIFIED');
- assert.equal(verificationDraftState({...baseline,details:{checkinTime:'14:00'}},baseline,'details.checkinTime'),'CHANGED — REVIEW');
- assert.equal(verificationDraftState({...baseline,details:{}},baseline,'details.checkinTime'),'MISSING');
+test('manual and supplier history distinguish input from historical operators',()=>{
+ const {inventoryInputLabel}=loadDeclarations(ui,['inventoryInputLabel'],{});
+ const label=inputOrigin=>inventoryInputLabel({payload:{inputOrigin},agentName:'Operator'});
+ assert.equal(label({kind:'MANUAL',skId:'SK0001'}),'Manual · SK0001');
+ assert.equal(label({kind:'PROVIDER',provider:'DUFFEL',skId:'SK0002'}),'Duffel · SK0002');
+ assert.equal(label({kind:'PROVIDER',provider:'TIQETS'}),'Tiqets · Operator');
+ assert.equal(label(), 'Operator · Source not recorded');
+ assert.equal(inventoryInputLabel({}),'Source not recorded');
+ assert.doesNotMatch(ui,/VerificationEvidenceEditor|InlineVerification|verificationDraftState|Property Verification|Verify & activate/);
 });
-
-
 test('occupancy simulator never treats unknown limits as approval',()=>{
  const {occupancyResult}=loadDeclarations(ui,['occupancyResult'],{});
  const party={adults:2,children:1,infants:0};
@@ -273,27 +274,24 @@ test('IC-05 detects duplicate asset assignments within a placement and allows re
 
 test('IC-02 review links preserve field and terminal focus for exact QA findings',()=>{
  const {inventoryIssueGroups,openInventoryIssue}=loadDeclarations(ui,['inventoryIssueGroups','openInventoryIssue'],{});
- const expired={id:'hotel',type:'HOTEL',section:'AUDIT',fieldPath:'details.checkinTime'};
+ const hotel={id:'hotel',type:'HOTEL',section:'MASTER',fieldPath:'details.checkinTime'};
  const missing={id:'airport',type:'AIRPORT',section:'details',fieldPath:'details.terminalAirlineAssignments',terminalCode:'T5'};
- const groups=inventoryIssueGroups({expiredVerification:[expired],terminalAssignmentsMissing:[missing]});
+ const groups=inventoryIssueGroups({incompleteFields:[hotel],terminalAssignmentsMissing:[missing]});
  const opened=[];
  for(const group of groups)for(const row of group.rows)openInventoryIssue(group,row,item=>opened.push(plain(item)));
- assert.deepEqual(opened,[expired,missing]);
+ assert.deepEqual(opened,[hotel,missing]);
  assert.match(ui,/fieldPath:row\.fieldPath,terminalCode:row\.terminalCode,bundle/);
  assert.match(ui,/initialField=\$\{active===target\?\.bundle\?target\.fieldPath/);
 });
 
 
-test('IC-02 conflict bundles use distinct actions so older Wix backends cannot treat a conflict as verification',async()=>{
- const {inventoryEvidenceBundleAction}=loadDeclarations(ui,['inventoryEvidenceBundleAction'],{});
- assert.equal(inventoryEvidenceBundleAction(undefined,true),'INVENTORY_V9_VALIDATE_BUNDLE');
- assert.equal(inventoryEvidenceBundleAction({action:'ATTEST'},false),'INVENTORY_V9_SAVE_BUNDLE');
- assert.equal(inventoryEvidenceBundleAction({action:'CONFLICT'},true),'INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE');
- assert.equal(inventoryEvidenceBundleAction({action:'CONFLICT'},false),'INVENTORY_V9_SAVE_CONFLICT_BUNDLE');
- assert.match(ui,/canRecordConflict=\$\{boot\.evidenceConflictActions===true\}/);
+test('standard bundle actions cover both editors without an attestation flow',async()=>{
+ assert.doesNotMatch(ui,/CONFLICT_BUNDLE|inventoryEvidenceBundleAction|payload\.verification/);
+ for(const action of ['VALIDATE','SAVE'])assert.ok(ui.split('"INVENTORY_V9_'+action+'_BUNDLE"').length>=3);
  const facade=await read('src/backend/SKANDI_CORE/inventory.web.js');
- assert.match(facade,/INVENTORY_V9_VALIDATE_CONFLICT_BUNDLE:\s*action\("INVENTORY_V9_VALIDATION", validateInventoryBundleCore\)/);
- assert.match(facade,/INVENTORY_V9_SAVE_CONFLICT_BUNDLE:\s*action\("INVENTORY_V9_SAVED", saveInventoryBundleCore/);
+ assert.doesNotMatch(facade,/CONFLICT_BUNDLE/);
+ assert.match(facade,/INVENTORY_V9_VALIDATE_BUNDLE:\s*action\("INVENTORY_V9_VALIDATION", validateInventoryBundleCore\)/);
+ assert.match(facade,/INVENTORY_V9_SAVE_BUNDLE:\s*action\("INVENTORY_V9_SAVED", saveInventoryBundleCore/);
 });
 
 test('supplier reconciliation distinguishes unknown ratings, equivalent units and conflicting facts',()=>{
