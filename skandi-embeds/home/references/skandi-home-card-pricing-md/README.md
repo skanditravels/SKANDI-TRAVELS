@@ -2,6 +2,8 @@
 
 ## INFO / LOG
 
+2026-12-28 — The [Home comparison and departure filters](../../README.md#seasonal-discovery) reuse the existing price fields. Flight-only estimates cannot qualify as package departures or hotel totals. No cache or refresh settings changed.
+
 - **Display / page:** SKANDI Home (`/`)
 - **Media Manager:** RIAINTRA → Media Control → Website → Home Cards & Pricing
 - **Wix page controller:** `/src/pages/Home.n73w8.js`

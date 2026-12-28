@@ -2,6 +2,10 @@
 
 > Current document: `skandi-embeds/home/references/skandi-home-md/README.md`. Original reference: `HTML_REF/skandi/Home.md`.
 
+## INFO / LOG — 2026-12-28
+
+The [seasonal discovery update](../../README.md#seasonal-discovery) keeps the Home hero and connects place shortcuts to the existing search and calendar. The separate Duffel Explorer below remains historical.
+
 ## INFO / LOG — 2026-11-09
 
 The [original homepage design restoration](../../README.md#info--log--original-homepage-design-restored) supersedes the full-width coastal treatment. It restores the original photo, colors, typography and booking panel while keeping the applied calendar and booking updates.
