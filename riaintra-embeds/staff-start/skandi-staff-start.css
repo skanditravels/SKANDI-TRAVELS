@@ -375,3 +375,55 @@
 }
 
 .widget-warning { grid-column:1/-1; background:#592e24dd; padding:9px; border-radius:8px; font-size:13px; margin:0; }
+
+/* Workspace tabs hold navigation only; the active pane requests its own data. */
+#finder { grid-template-rows:auto auto minmax(0,1fr); }
+.tab-strip {
+  grid-column:1/-1;
+  display:flex; align-items:center; gap:6px;
+  min-width:0; padding:6px 10px;
+  background:var(--panel); border-bottom:1px solid var(--line);
+}
+#workspaceTabs {
+  display:flex; flex:1 1 auto; min-width:0; gap:4px;
+  overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
+  padding:2px 2px 4px;
+}
+.sd .workspace-tab {
+  flex:0 0 auto; max-width:190px; min-height:36px;
+  padding:6px 13px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  border:1px solid transparent; color:var(--muted); text-align:left;
+}
+.sd .workspace-tab[aria-selected="true"] {
+  border-color:var(--line); background:var(--paper); color:var(--ink);
+  font-weight:650; box-shadow:inset 0 -2px var(--blue);
+}
+.sd .workspace-tab:hover { background:#7391b322; }
+.sd #newWorkspaceTab,.sd #closeWorkspaceTab {
+  flex:none; width:36px; min-height:36px; font-size:21px; color:var(--blue);
+  border:1px solid var(--line); background:var(--paper);
+}
+.pane { min-width:0; min-height:0; }
+.workspace-head #openWork {
+  display:flex; align-items:center; gap:8px; width:auto; height:auto;
+  font-size:16px; font-weight:650; background:transparent; padding:6px 8px 6px 0;
+}
+.workspace-head #openWork span { font-size:22px; line-height:1; }
+#workspaceActions .freshness { color:var(--muted); flex:1 0 100%; }
+#workspaceActions button[aria-pressed="true"] {
+  border-color:var(--blue); box-shadow:inset 0 -2px var(--blue);
+}
+#results .workspace-row.urgent {
+  border-inline-start:3px solid #c36b28;
+}
+#results .workspace-row.urgent small { font-weight:650; }
+@media(max-width:760px){
+  .tab-strip { flex:none; padding:4px 6px; gap:4px; }
+  .sd .workspace-tab { min-height:40px; max-width:150px; padding-inline:10px; }
+  .sd #newWorkspaceTab,.sd #closeWorkspaceTab { min-height:44px; width:44px; }
+  #finder .workspace-row .secondary,#workspaceActions button { min-height:40px; }
+}
+@media(max-height:510px){
+  .tab-strip { padding-block:2px; }
+  .sd .workspace-tab,.sd #newWorkspaceTab,.sd #closeWorkspaceTab { min-height:34px; }
+}
