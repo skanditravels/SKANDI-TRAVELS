@@ -1257,3 +1257,51 @@ test('the compiled hotel widget takes precedence over a text-only panel for new 
     assert.equal(panel.sent.some(msg=>msg.type==='SUPPORT_CHAT_OPEN'),false);
   }
 });
+
+test('mobile chat opens without summoning the keyboard and preserves an early tap and a draft',t=>{
+  const {w,id}=widget(t,{open:false,draft:'Stockholm',messages:[{role:'assistant',content:'A question'}]});
+  const timers=new Map();
+  w.setTimeout=(fn,ms)=>{timers.set(ms,fn);return ms;};
+  w.clearTimeout=ms=>timers.delete(ms);
+  w.matchMedia=()=>({matches:true});
+  id('launcher').click();
+  timers.get(80)();
+  assert.equal(w.document.activeElement,w.document.querySelector('.alex-thread'));
+  id('alexFind').focus();
+  id('alexFind').click();
+  assert.equal(w.document.activeElement,id('alexAnswersClose'));
+  id('alexLookup').focus();
+  assert.equal(w.document.activeElement,id('alexLookup'));
+  id('alexAnswersClose').click();
+  assert.equal(w.document.activeElement,id('alexFind'));
+  id('closeBtn').click();
+  id('launcher').click();
+  id('input').focus();
+  timers.get(80)();
+  assert.equal(w.document.activeElement,id('input'));
+  assert.equal(id('input').value,'Stockholm');
+});
+
+test('Alexandra follows keyboard height and leaves deliberate zoom alone',t=>{
+  const {w,id}=widget(t,{open:false,draft:'Keep typing'});
+  const viewport=new w.EventTarget();
+  Object.assign(viewport,{height:800,scale:1});
+  Object.defineProperty(w,'visualViewport',{value:viewport});
+  const height=()=>id('launcher').parentElement.style.getPropertyValue('--vvh');
+  w.dispatchEvent(new w.Event('resize'));
+  assert.equal(height(),'800px');
+  id('launcher').click();
+  id('input').focus();
+  viewport.height=425;
+  w.dispatchEvent(new w.Event('resize'));
+  assert.equal(height(),'425px');
+  viewport.scale=1.75;
+  viewport.height=243;
+  w.dispatchEvent(new w.Event('resize'));
+  assert.equal(height(),'425px');
+  viewport.scale=1;
+  viewport.height=800;
+  w.dispatchEvent(new w.Event('resize'));
+  assert.equal(height(),'800px');
+  assert.equal(id('input').value,'Keep typing');
+});

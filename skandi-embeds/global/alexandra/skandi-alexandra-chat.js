@@ -132,6 +132,11 @@
   let sheet = null, returnFocus = null, formRequest = "", formTimer, humanRequest = "";
   const thread = host.querySelector(".alex-thread");
   const shell = host.querySelector(".chat-shell");
+  const mobilePanel = () => window.matchMedia?.("(max-width: 1020px)")?.matches;
+  function focusConversation() {
+    const showThread = mobilePanel() || (!$("alexWelcome").hidden && !$("input").value);
+    (showThread ? thread : $("input")).focus({ preventScroll:true });
+  }
   const fields = {
     fullName: $("contactName"), email: $("contactEmail"), category: $("category"), subCategory: $("topic"),
     bookingRef: $("bookingRef"), subject: $("subject"), message: $("description"),
@@ -179,7 +184,7 @@
       if ($("input").value || $("input").disabled) return;
       $("input").value = tr(key);
       $("input").dispatchEvent(new Event("input", { bubbles: true }));
-      $("input").focus();
+      $("input").focus({ preventScroll:true });
     })));
     welcome();
   }
@@ -195,7 +200,7 @@
     $("alexJump").hidden = true;
   }
   thread.addEventListener("scroll", () => { $("alexJump").hidden = nearEnd(); });
-  $("alexJump").onclick = () => { latest(); $("input").focus(); };
+  $("alexJump").onclick = () => { latest(); focusConversation(); };
   function showSheet(target, focusTarget) {
     if (sheet === target) return;
     if (sheet) sheet.classList.remove("open");
@@ -204,13 +209,14 @@
     sheet = target;
     shell.inert = true;
     sheet.classList.add("open");
-    if (open) focusTarget.focus();
+    if (open) focusTarget.focus({ preventScroll:true });
   }
   function closeSheet() {
     sheet?.classList.remove("open");
     sheet = null;
     shell.inert = false;
-    if (open) (host.contains(returnFocus) ? returnFocus : $("input")).focus();
+    if (open && host.contains(returnFocus) && returnFocus !== $("input")) returnFocus.focus({ preventScroll:true });
+    else if (open) focusConversation();
     returnFocus = null;
     if (unread && open) { unread = 0; updateUnread(); latest(); }
   }
@@ -263,7 +269,7 @@
   }
   $("alexFind").onclick = () => {
     renderAnswers();
-    showSheet($("alexAnswers"), $("alexLookup"));
+    showSheet($("alexAnswers"), mobilePanel() ? $("alexAnswersClose") : $("alexLookup"));
   };
   $("alexLookup").oninput = () => renderAnswers();
   $("alexAnswersClose").onclick = closeSheet;
@@ -271,6 +277,7 @@
     if (active) post("SUPPORT_CHAT_SNAPSHOT", { messages: transcript.slice(-18), draft: $("input").value });
   }
   function setViewport() {
+    if (Math.abs((window.visualViewport?.scale ?? 1) - 1) >= .02) return;
     const height = window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight;
     host.style.setProperty("--vvh", `${Math.round(height)}px`);
   }
@@ -294,9 +301,10 @@
     if (show) {
       setViewport();
       if (focus) panelFocusTimer = setTimeout(() => {
-        if (sheet) sheet.querySelector("button")?.focus();
-        else if (!$("alexWelcome").hidden && !$("input").value) thread.focus({ preventScroll: true });
-        else $("input").focus();
+        // A traveller may already have tapped the composer while the panel opened.
+        if ($("panel").contains(document.activeElement)) return;
+        if (sheet) sheet.querySelector("button")?.focus({ preventScroll:true });
+        else focusConversation();
       }, 80);
     } else $("input").blur();
   }

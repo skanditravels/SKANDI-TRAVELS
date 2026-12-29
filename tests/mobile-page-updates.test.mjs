@@ -273,3 +273,34 @@ test('legacy mobile drawer does not re-open or close when the pinned host resize
  w.document.getElementById('closeBtn').click();
  assert.equal(menu.getAttribute('aria-expanded'),'false');assert.equal(requests().at(-1).payload.open,false);
 });
+
+test('public mobile fields get the larger size before focus, including dynamic fields and bare editors',async t=>{
+ const css=require('postcss').parse(await read('skandi-embeds/global/skandi-shell.css'));
+ let size, apply;
+ css.walkDecls('--skandi-entry-size', decl=>{size=decl;});
+ css.walkDecls('font-size', decl=>{
+   if(decl.parent.parent.name==='layer' && decl.parent.parent.params==='skandi-form-size') apply=decl;
+ });
+ assert.equal(size.parent.parent.params,'(max-width: 1020px)');
+ assert.equal(size.value,'max(18px, 1em, 1rem)');
+ assert.equal(apply.important,true);
+ assert.equal(apply.value,'var(--skandi-entry-size, max(16px, 1em))');
+ assert.doesNotMatch(size.parent.selector,/:focus|:active/);
+ const dom=new JSDOM('<div id="skandi-shell-root" data-skandi-family="public"><input><textarea></textarea><select></select><div contenteditable></div><div contenteditable="plaintext-only"></div></div>');
+ const {document}=dom.window,root=document.getElementById('skandi-shell-root');
+ t.after(()=>dom.window.close());
+ for(const type of ['text','search','email','password','tel','url','number','date','time','month','week','datetime-local']) {
+   const field=document.createElement('input');field.type=type;root.append(field);
+ }
+ for(const field of root.children){
+   assert.ok(field.matches(size.parent.selector),field.outerHTML);
+   assert.ok(field.matches(apply.parent.selector),field.outerHTML);
+ }
+ const input=root.querySelector('input');
+ for(const type of ['checkbox','radio','range','file','color','hidden','button','image','reset','submit']){
+   input.type=type;
+   assert.equal(input.matches(size.parent.selector),false,type);
+ }
+ root.dataset.skandiFamily='riaintra';
+ assert.equal(root.querySelectorAll(size.parent.selector).length,0);
+});

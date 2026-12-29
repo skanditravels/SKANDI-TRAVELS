@@ -1,5 +1,9 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-29 · Mobile text entry
+
+On mobile, opening or returning to chat and opening Quick help leave the keyboard closed until the visitor chooses a field or an editable prompt. The shared public shell and the standalone chat stylesheet set the mobile input size before focus. Manual zoom does not resize the chat a second time. The startup focus timer leaves a tap on the composer alone. Test with an existing draft, a newly opened chat, Quick help, and the support form in portrait and landscape.
+
 ## INFO / LOG — 2026-12-28 · Website hotel cards and chat
 
 The welcome panel introduces Alexandra in the selected customer language. Existing LiveKit text and silent subscription settings still apply. The website instructions in Agent Builder should use the traveller’s previous words, accept incomplete plans, ask one useful question when necessary and avoid Markdown. A destination is enough for hotel discovery. Ask about dates and occupancy when the traveller needs availability.

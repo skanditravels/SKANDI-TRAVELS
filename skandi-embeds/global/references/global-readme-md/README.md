@@ -58,6 +58,8 @@ A page should not accidentally create two independent vertical scroll surfaces.
 ## Mobile field focus and footer handoff invariant
 
 ### Field focus
+
+- 2026-12-29 — For current compiled public pages up to 1020 px wide, `skandi-embeds/global/skandi-shell.css` raises the pre-focus minimum to 18 px. The earlier 16 px guidance below describes the baseline outside this mobile scope.
 - Mobile text-entry controls inside HTML embeds must have a computed font size of at least **16px**. This is the canonical SKANDI fix for iOS focus auto-zoom.
 - The rule applies to text/search/email/password/tel/url/number/date/time/datetime/month/week inputs, inputs without an explicit type, `select`, and `textarea`.
 - Do not use `user-scalable=no`, `maximum-scale=1`, or other viewport locks as the primary fix; user pinch zoom remains available.
