@@ -41,12 +41,19 @@
     noMatch: "I couldn’t find a matching result. Check the spelling or try a more specific name.|Jag hittade ingen träff. Kontrollera stavningen eller ange ett mer specifikt namn.|Jeg fant ingen treff. Sjekk stavemåten eller oppgi et mer presist navn.|Jeg fandt ingen resultater. Tjek stavningen, eller angiv et mere præcist navn.|En löytänyt vastaavaa tulosta. Tarkista kirjoitusasu tai kokeile tarkempaa nimeä.",
     private: "Please leave out private details and internal information. Use the support form for personal help.|Utelämna privata uppgifter och intern information. Använd supportformuläret för personlig hjälp.|Utelat private opplysninger og intern informasjon. Bruk kontaktskjemaet for personlig hjelp.|Undlad private oplysninger og interne detaljer. Brug kontaktformularen til personlig hjælp.|Jätä yksityiset ja sisäiset tiedot pois. Käytä tukilomaketta henkilökohtaiseen apuun.",
     agentError: "I couldn’t verify an answer. Your draft is here. Try again or open Quick help.|Jag kunde inte bekräfta svaret. Utkastet finns kvar. Försök igen eller öppna Snabbhjälp.|Jeg kunne ikke bekrefte svaret. Utkastet er her. Prøv igjen eller åpne Hurtighjelp.|Jeg kunne ikke bekræfte svaret. Din kladde er her. Prøv igen, eller åbn Hurtig hjælp.|En voinut vahvistaa vastausta. Luonnos on tallessa. Yritä uudelleen tai avaa pikaohjeet.",
-    welcome: "How can I help?|Hur kan jag hjälpa dig?|Hva kan jeg hjelpe deg med?|Hvad kan jeg hjælpe med?|Miten voin auttaa?",
-    choose: "Choose a question to edit, or write your own.|Välj en fråga att redigera eller skriv en egen.|Velg et spørsmål du kan endre, eller skriv ditt eget.|Vælg et spørgsmål, du kan rette, eller skriv dit eget.|Valitse kysymys ja muokkaa sitä tai kirjoita oma.",
+    welcome: "Hi, I’m Alexandra.|Hej, jag heter Alexandra.|Hei, jeg heter Alexandra.|Hej, jeg hedder Alexandra.|Hei, olen Alexandra.",
+    choose: "I’m SKANDI’s digital travel assistant. Tell me what a good trip feels like, even if you’re still deciding where to go.|Jag är SKANDIs digitala reseassistent. Berätta hur du vill ha det på resan, även om du inte valt resmål än.|Jeg er SKANDIs digitale reiseassistent. Fortell meg hvordan du vil ha det på reisen, selv om du ikke har valgt reisemål ennå.|Jeg er SKANDIs digitale rejseassistent. Fortæl mig, hvad du drømmer om, også selvom du ikke har valgt et rejsemål endnu.|Olen SKANDIn digitaalinen matka-avustaja. Kerro, millaisesta matkasta haaveilet, vaikka et olisi vielä valinnut kohdetta.",
+    findingHotels: "Checking SKANDI hotels…|Söker bland SKANDIs hotell…|Søker blant SKANDIs hoteller…|Søger blandt SKANDIs hoteller…|Haetaan SKANDIn hotelleja…",
+    stays: "Hotels on SKANDI|Hotell hos SKANDI|Hoteller hos SKANDI|Hoteller hos SKANDI|SKANDIn hotellit",
+    viewHotel: "View hotel|Visa hotell|Se hotell|Se hotel|Katso hotelli",
+    central: "City centre|Centrum|Sentrum|Centrum|Keskusta",
+    center: "from the centre|från centrum|fra sentrum|fra centrum|keskustasta",
+    previousHotel: "Previous hotel|Föregående hotell|Forrige hotell|Forrige hotel|Edellinen hotelli",
+    nextHotel: "Next hotel|Nästa hotell|Neste hotell|Næste hotel|Seuraava hotelli",
     bags: "What baggage can I bring?|Hur mycket bagage får jag ta med?|Hvor mye bagasje kan jeg ta med?|Hvor meget bagage må jeg tage med?|Paljonko matkatavaroita voin ottaa mukaan?",
     checkin: "How do I check in for my flight?|Hur checkar jag in på flyget?|Hvordan sjekker jeg inn på flyet?|Hvordan tjekker jeg ind på flyet?|Miten teen lähtöselvityksen?",
     connection: "How do I find my connecting flight?|Hur hittar jag mitt anslutningsflyg?|Hvordan finner jeg neste fly?|Hvordan finder jeg mit næste fly?|Miten löydän jatkolentoni?",
-    hotel: "How do I compare hotels?|Hur jämför jag hotell?|Hvordan sammenligner jeg hoteller?|Hvordan sammenligner jeg hoteller?|Miten vertailen hotelleja?",
+    hotel: "Can you help me find hotels?|Kan du hjälpa mig att hitta hotell?|Kan du hjelpe meg å finne hotell?|Kan du hjælpe mig med at finde hoteller?|Voitko auttaa minua löytämään hotellin?",
     transfer: "How do I get to my hotel?|Hur tar jag mig till hotellet?|Hvordan kommer jeg meg til hotellet?|Hvordan kommer jeg til hotellet?|Miten pääsen hotellille?",
     plan: "Where should I go on my next trip?|Vart ska jag resa nästa gång?|Hvor bør jeg reise neste gang?|Hvor skal jeg rejse hen næste gang?|Minne lähtisin seuraavaksi?",
     docs: "Where are my travel documents?|Var hittar jag mina resehandlingar?|Hvor finner jeg reisedokumentene mine?|Hvor finder jeg mine rejsedokumenter?|Mistä löydän matkustusasiakirjani?",
@@ -151,7 +158,7 @@
   }
 
   const questions = {
-    general: ["plan", "change", "bags"], flight: ["checkin", "bags", "connection"],
+    general: ["hotel", "plan", "bags"], flight: ["checkin", "bags", "connection"],
     explore: ["hotel", "transfer", "plan"], checkout: ["review", "payment", "confirm"],
     account: ["docs", "change", "confirm"]
   };
@@ -294,6 +301,7 @@
     } else $("input").blur();
   }
   function disconnect() {
+    cancelLookups();
     resetAgent();
     liveChat?.stop();
     liveChat = null;
@@ -351,8 +359,12 @@
     return element;
   }
   function system(text) { if (text) render("system", text); }
+  // Keep all message content as plain text, including during a streamed reply.
+  function assistantText(text) {
+    return text.replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/^\s*[-*] +/gm, "• ");
+  }
   function renderMessage(item) {
-    return render(item.role === "user" ? "mine" : "remote", item.content, { user: tr("you"), assistant: "Alexandra", agent: "SKANDI " + tr("team") }[item.role]);
+    return render(item.role === "user" ? "mine" : "remote", item.role === "assistant" ? assistantText(item.content) : item.content, { user: tr("you"), assistant: "Alexandra", agent: "SKANDI " + tr("team") }[item.role]);
   }
   function message(role, content) {
     const text = clean(content);
@@ -595,7 +607,7 @@
       for await (const chunk of chunks) {
         if (!current()) return;
         buffer = (buffer + chunk).slice(0, 30000);
-        const text = clean(buffer);
+        const text = assistantText(clean(buffer));
         if (!text) continue;
         link.wait();
         if (!bubble) {
@@ -674,6 +686,8 @@
       if (active && !connecting) unavailable();
     });
     if (nextMode === "ALEXANDRA") {
+      nextRoom.registerRpcMethod("find_skandi_hotels", async data => lookup("hotels", data, isCurrent));
+      nextRoom.registerRpcMethod("search_website_info", async data => lookup("info", data, isCurrent));
       nextRoom.registerRpcMethod("open_support_form", async data => {
         if (isCurrent() && active) openForm(rpcPayload(data));
         return JSON.stringify({ ok: isCurrent() && active });
@@ -701,6 +715,114 @@
     try { return JSON.parse(data?.payload || "{}") || {}; }
     catch (_) { return {}; }
   }
+  // Only a Wix reply for the current agent request may create cards. Never
+  // interpret a model message, URL or Markdown image as a hotel.
+  const lookups = new Map();
+  const lookupFailure = JSON.stringify({ ok:false, shown:0, reason:"unavailable" });
+  function cancelLookups() {
+    for (const job of lookups.values()) job.finish(lookupFailure);
+  }
+  function lookup(kind, data, isCurrent) {
+    const trusted = () => isCurrent() && active && mode === "ALEXANDRA" &&
+      room?.remoteParticipants.get(data?.callerIdentity)?.isAgent === true;
+    if (!trusted() || lookups.size >= 2) return lookupFailure;
+    const input = rpcPayload(data);
+    const params = kind === "hotels"
+      ? { place:clean(input.place,120), hotel:clean(input.hotel,120), preferences:clean(input.preferences,120) }
+      : { query:clean(input.query,240) };
+    if (!params.place && !params.hotel && !params.query) return lookupFailure;
+    const requestId = post("SUPPORT_CHAT_LOOKUP", { kind, ...params });
+    const status = render("system", tr(kind === "hotels" ? "findingHotels" : "thinking"));
+    return new Promise(resolve => {
+      const finish = result => {
+        clearTimeout(timer);
+        lookups.delete(requestId);
+        status.remove();
+        welcome();
+        resolve(result);
+      };
+      const timeout = Math.min(8500, Math.max(1, (Number(data.responseTimeout) || 10000) - 350));
+      const timer = setTimeout(() => finish(lookupFailure), timeout);
+      lookups.set(requestId, { finish, trusted, kind });
+    });
+  }
+  function lookupResult(requestId, payload) {
+    const job = lookups.get(requestId);
+    if (!job) return;
+    const hotels = job.kind === "hotels";
+    const source = hotels ? "SKANDI_EXPLORE" : "SKANDI_PUBLIC_TRAVEL_INFO";
+    if (!job.trusted() || payload.ok !== true || payload.source !== source || !Array.isArray(payload.results)) {
+      job.finish(lookupFailure);
+      return;
+    }
+    const results = payload.results.slice(0, 3);
+    const cards = hotels && Array.isArray(payload.cards) ? payload.cards.slice(0, 3) : [];
+    const follow = nearEnd();
+    job.finish(JSON.stringify({ ok:true, source, results, shown:cards.length }));
+    if (cards.length) showHotels(cards, follow);
+  }
+  function showHotels(cards, follow) {
+    const section = document.createElement("section"), header = document.createElement("div");
+    section.className = "alex-stays";
+    section.setAttribute("aria-label", tr("stays"));
+    const heading = document.createElement("strong");
+    heading.textContent = tr("stays");
+    header.append(heading);
+    const rail = document.createElement("div");
+    rail.className = "alex-stay-list";
+    for (const card of cards) {
+      const linked = card.key && area !== "checkout";
+      const tile = linked ? button("", () => {
+        if (area !== "checkout") post("SUPPORT_CHAT_OPEN_HOTEL", { key:card.key });
+      }) : document.createElement("article");
+      tile.className = "alex-stay";
+      if (/^https:\/\/[^\s]+$/i.test(card.image)) {
+        const photo = document.createElement("img");
+        photo.alt = "";
+        photo.loading = "lazy";
+        photo.referrerPolicy = "no-referrer";
+        photo.addEventListener("error", () => {
+          if (!/^https:\/\/[^\s]+$/i.test(card.backup)) return photo.remove();
+          photo.addEventListener("error", () => photo.remove(), { once:true });
+          photo.src = card.backup;
+        }, { once:true });
+        photo.src = card.image;
+        tile.append(photo);
+      }
+      const label = document.createElement("strong"), meta = document.createElement("span");
+      label.textContent = card.name;
+      meta.textContent = [card.location, card.stars ? card.stars + " ★" : "",
+        card.centerKm === 0 ? tr("central") : Number.isFinite(card.centerKm) ? card.centerKm.toLocaleString(host.lang) + " km " + tr("center") : ""]
+        .filter(Boolean).join(" · ");
+      tile.append(label, meta);
+      if (linked) {
+        const action = document.createElement("b");
+        action.textContent = tr("viewHotel") + " →";
+        tile.append(action);
+      }
+      rail.append(tile);
+    }
+    if (cards.length > 1) {
+      const back = button("‹", () => move(-1)), next = button("›", () => move(1));
+      back.setAttribute("aria-label", tr("previousHotel"));
+      next.setAttribute("aria-label", tr("nextHotel"));
+      const step = () => rail.children[1].offsetLeft - rail.children[0].offsetLeft;
+      function move(direction) { rail.scrollBy({ left:direction * step() }); }
+      function arrows() {
+        back.disabled = rail.scrollLeft < 2;
+        next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+      }
+      back.disabled = true;
+      rail.addEventListener("scroll", arrows);
+      header.append(back, next);
+    }
+    section.append(header, rail);
+    $("messages").append(section);
+    welcome();
+    if (follow) requestAnimationFrame(latest);
+    else $("alexJump").hidden = false;
+  }
+
   function requestConnection() {
     if (!active || !["ALEXANDRA", "HUMAN"].includes(mode) || connectionRequested || connecting || ["reconnecting","signalReconnecting"].includes(room?.state)) return;
     const reconnect = Boolean(roomSession) || agentActive || connection === "offline";
@@ -924,6 +1046,7 @@
   function applyHost(payload) {
     configured = true;
     active = payload.active === true;
+    if (!active) cancelLookups();
     pagePath = payload.pagePath || pagePath;
     host.classList.toggle("sitewide", payload.global === true);
     host.hidden = !active;
@@ -1029,7 +1152,7 @@
     formTimer = setTimeout(formFailure, 45000);
   };
 
-  const ready = () => post("SUPPORT_CHAT_READY", { integrated: true, greetingSupported: true, agentText: true });
+  const ready = () => post("SUPPORT_CHAT_READY", { integrated: true, greetingSupported: true, agentText: true, hotelCards: true });
   window.addEventListener("message", event => {
     const msg = event.data || {}, payload = msg.payload || {};
     if (event.source !== window.parent || msg.source !== PARENT || (payload.instance && payload.instance !== instance)) return;
@@ -1059,6 +1182,7 @@
         else if (payload.mode === "HANDOFF_PENDING") { humanPending = true; setMode("HANDOFF_PENDING"); }
         else if (payload.alexandraSession) void connectRoom(payload.alexandraSession, "ALEXANDRA");
         break;
+      case "SUPPORT_CHAT_LOOKUP_RESULT": lookupResult(requestId, payload); break;
       case "SUPPORT_CHAT_AGENT_REPLY": if (active) agentReply(payload,requestId); break;
       case "SUPPORT_CHAT_HUMAN_HANDOFF": if (active) void applyHandoff(payload); break;
       case "SUPPORT_CHAT_HUMAN_MESSAGE_SAVED": if (active) void humanMessageSaved(payload, requestId); break;

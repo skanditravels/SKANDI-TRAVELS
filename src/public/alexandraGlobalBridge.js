@@ -1,6 +1,10 @@
 // Wix owns the public chat host and the browser-tab conversation.
 import { session } from 'wix-storage-frontend';
 import { currentMember } from 'wix-members-frontend';
+import { getDestinationFlowCatalog } from 'backend/SKANDI_CORE/destinationFlow.web';
+import { getPublicTravelInfoPayload } from 'backend/SKANDI_CORE/publicContent.web';
+import { alexandraHotels } from 'public/alexandraHotels';
+import { matchTravelInfo, travelLanguage, travelText } from 'public/alexandraTravelSearch';
 import {
   startAlexandraLiveKitSession,
   startAlexandraChatSession,
@@ -121,6 +125,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   // The signed direct-agent continuation is never posted to an iframe or saved in tab storage.
   let agentSession;
   const inFlight = new Map();
+  const hotelLinks = new Map();
   // Keep only opaque operation IDs in memory, never messages or case details.
   const acknowledged = new Set();
   // Only the master resolves shortcut names to public routes. Checkout never
@@ -209,7 +214,8 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     const global = hosts.get('global'), inline = inlineBinding && hosts.get('inline');
     // An older Wix section cannot handle direct-agent turns. Keep a current
     // sitewide widget across navigation, otherwise use the built-in receiver.
-    const keepInline = inline?.agent && (!global?.agent || (currentHost === inline && state.open));
+    const newerHotels = inline?.hotelCards && !global?.hotelCards && !(currentHost === global && state.open);
+    const keepInline = inline?.agent && (!global?.agent || newerHotels || (currentHost === inline && state.open));
     const preferred = keepInline ? inline : global || inline;
     const next = allowed() ? preferred || null : null;
     if (next === currentHost) return false;
@@ -226,6 +232,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
 
   function clear() {
     clearGreeting();
+    hotelLinks.clear();
     ++generation;
     inFlight.clear();
     acknowledged.clear();
@@ -527,6 +534,63 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     }
   }
 
+  // Read exactly the public Explore and Travel Info projections used by the
+  // website. Never forward the transcript, session, route or raw catalog to AI.
+  function liveHost(host) {
+    return host === currentHost && host.agent && allowed() && !agentSession && !state.human &&
+      alexandraRoom?.instance === host.instance;
+  }
+
+  async function websiteLookup(host, payload, requestId) {
+    const kind = payload.kind;
+    if (!requestId || !liveHost(host) || !['hotels','info'].includes(kind)) return;
+    const selected = alexandraRoom, started = generation, operation = 'lookup/' + kind;
+    const current = () => started === generation && selected === alexandraRoom && liveHost(host) &&
+      inFlight.get(operation) === requestId;
+    const reply = data => post(host, 'SUPPORT_CHAT_LOOKUP_RESULT', data, requestId);
+    const unavailable = { ok:false, shown:0, reason:'unavailable' };
+    if (inFlight.has(operation)) return reply(unavailable);
+    inFlight.set(operation, requestId);
+    const timer = setTimeout(() => {
+      if (current()) reply(unavailable);
+      if (inFlight.get(operation) === requestId) inFlight.delete(operation);
+    }, 8000);
+    try {
+      const site = settings() || {};
+      const language = travelLanguage(site.language || site.locale);
+      if (kind === 'info') {
+        const query = travelText(payload.query, 240);
+        if (!query) return reply(unavailable);
+        const page = await getPublicTravelInfoPayload({ language });
+        if (!current()) return;
+        const info = matchTravelInfo(page, query, language);
+        const results = info.results.filter(row => row.category !== 'hotel').slice(0, 3)
+          .map(({ category, title, code, summary }) => ({ category, title, code, summary }));
+        reply({ ok:true, source:info.source, results });
+        return;
+      }
+      const catalog = await getDestinationFlowCatalog({ force:false });
+      if (!current()) return;
+      const hotels = alexandraHotels(catalog, payload, language);
+      const cards = hotels.map(({ facts, path, image, backup }, index) => {
+        let key = '';
+        if (travelTools().area !== 'checkout' && isSafeInternalRoute(path) &&
+            path.startsWith(getSiteRoute('hotelList') + '?')) {
+          key = requestId + '/' + index;
+          hotelLinks.set(key, { host, path });
+          if (hotelLinks.size > 60) hotelLinks.delete(hotelLinks.keys().next().value);
+        }
+        return { key, image, backup, name:facts.name, location:facts.location, stars:facts.officialStars, centerKm:facts.centerKm };
+      });
+      reply({ ok:true, source:'SKANDI_EXPLORE', results:hotels.map(item => item.facts), cards });
+    } catch (_) {
+      if (current()) reply(unavailable);
+    } finally {
+      clearTimeout(timer);
+      if (inFlight.get(operation) === requestId) inFlight.delete(operation);
+    }
+  }
+
   async function handle(element, message, global) {
     if (!allowed() || message.source !== CHAT_SOURCE) return;
     const payload = object(message.payload);
@@ -539,7 +603,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       let newWidget = false;
       if (!host || host.instance !== instance || host.element !== element) {
         host = { element, instance, global, greetingSupported: payload.greetingSupported === true,
-          agent: Boolean(instance) && payload.agentText === true };
+          agent: Boolean(instance) && payload.agentText === true, hotelCards: payload.hotelCards === true };
         hosts.set(key, host);
         newWidget = true;
       }
@@ -574,6 +638,19 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
       case 'SUPPORT_CHAT_AGENT_MESSAGE':
         await askAgent(host, payload, requestId);
         break;
+      case 'SUPPORT_CHAT_LOOKUP':
+        await websiteLookup(host, payload, requestId);
+        break;
+      case 'SUPPORT_CHAT_OPEN_HOTEL': {
+        const link = hotelLinks.get(payload.key);
+        if (link?.host === host && liveHost(host) && state.open && travelTools().area !== 'checkout') {
+          commit({ open:false });
+          post(host, 'SUPPORT_CHAT_HOST_STATE', { active:true, open:false, global:host.global || pageKey !== 'support', pagePath:path, ...travelTools() });
+          updateSize();
+          navigate(link.path);
+        }
+        break;
+      }
       case 'SUPPORT_CHAT_SNAPSHOT':
         commit({ messages: payload.messages, draft: payload.draft });
         break;
@@ -628,6 +705,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     }
     if (!allowed()) {
       clearGreeting();
+      hotelLinks.clear();
       for (const host of hosts.values()) post(host, 'SUPPORT_CHAT_FORCE_CLOSE');
       hosts.clear();
       currentHost = null;

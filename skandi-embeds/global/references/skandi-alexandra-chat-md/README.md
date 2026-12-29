@@ -5,6 +5,8 @@
 
 ## INFO / LOG
 
+- 2026-12-28 — The active public widget now introduces Alexandra and displays Explore hotel cards through LiveKit client tools. See `skandi-embeds/global/alexandra/README.md` for the current Wix bridge and Travel Info lookup. This reference remains historical.
+
 - 2026-12-28 — The [active shared widget](../../alexandra/README.md) waits for the agent, silently subscribes to its output and displays streamed text. The archived implementation below remains unchanged.
 - 2026-12-28 — The [current public page build](../../alexandra/README.md) includes Alexandra automatically. Existing GitHub receivers need no additional Wix HTML. The separate section instructions below apply only to historical installations.
 - 2026-12-28 — The [current shared widget and provider configuration](../../alexandra/README.md) support an optional direct OpenAI agent. LiveKit remains the default. Keep the HTML and provider instructions below as historical records.

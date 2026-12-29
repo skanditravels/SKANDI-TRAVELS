@@ -42,6 +42,7 @@ async function setup({noAbort=false}={}) {
   };
   const geography=await moduleFor("public/destinationContent",{},"createDestinationContent");
   const travel=await moduleFor("alexandraTravelInfo",{
+    ...await moduleFor("public/alexandraTravelSearch",{},"travelText,travelLanguage,matchTravelInfo"),
     getPublicTravelInfoPayloadCore:async input=>{ events.push(input.language);return fixture.info; },
     applyInventoryAuthorityToTravelInfoCore:async data=>data,console:{error(){}}
   },"alexandraTravelInfoQuery");
