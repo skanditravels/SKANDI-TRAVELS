@@ -7,6 +7,7 @@
 
 ## INFO / LOG
 
+- 2026-12-28 — The [current widget](../../README.md) waits for the agent and silently subscribes to its output for synchronized text. Older instructions to decline all media subscriptions are superseded. The archived HTML is unchanged.
 - 2026-12-28 — The [current LiveKit deployment and checks](../../README.md) use the GPT-5.4 mini pipeline, with the website providing the greeting. The provider test returned text. The Travel Info request returned HTTP 403 and needs separate verification. No receiver or archived HTML changed.
 - 2026-12-28 — LiveKit restored for new chats. The [current tool configuration](../../README.md) uses the public Travel Info lookup and the existing support form. Direct OpenAI remains optional. The archived HTML below is unchanged.
 - 2026-12-28 — Direct replies use the Wix backend HTTP client. See the [current verification steps and error references](../../README.md) for failed answers. The historical standalone HTML below remains unchanged.
