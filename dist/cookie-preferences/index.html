@@ -4460,6 +4460,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   let portraitReady = portraitImage.complete && portraitImage.naturalWidth > 0;
   let boot = {}, mode = "ALEXANDRA", caseId = "", pagePath = "/about/support";
   let transcript = [], room = null, roomSession = null, roomEpoch = 0, connecting = false;
+  let liveChat = null;
   let active = false, configured = false, loggedIn = false, humanPending = false, sending = false, lastSend = "", open = false;
   let connectionRequested = false, panelFocusTimer;
   let agentActive = false, agentRequest = "", agentTimer, agentDraft = "";
@@ -4471,6 +4472,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     ai: "AI travel assistant|AI-reseassistent|KI-reiseassistent|AI-rejseassistent|Tekoälymatka-avustaja",
     thinking: "Checking…|Kontrollerar…|Sjekker…|Tjekker…|Tarkistetaan…",
     replyUnavailable: "Reply unavailable|Svar saknas|Svar mangler|Svar mangler|Ei vastausta",
+    noReply: "Alexandra couldn’t finish her reply. Reconnect and try again, or open Quick help.|Alexandra kunde inte slutföra sitt svar. Anslut igen och försök på nytt eller öppna Snabbhjälp.|Alexandra kunne ikke fullføre svaret. Koble til igjen og prøv på nytt, eller åpne Hurtighjelp.|Alexandra kunne ikke afslutte sit svar. Opret forbindelse igen og prøv igen, eller åbn Hurtig hjælp.|Alexandran vastaus jäi kesken. Yhdistä uudelleen ja yritä uudestaan tai avaa pikaohje.",
     flightStatus: "Flight status|Flygstatus|Flystatus|Flystatus|Lennon tila",
     lookupUnavailable: "I couldn’t check that information right now. Please try again in a moment.|Jag kunde inte kontrollera uppgifterna just nu. Försök igen om en stund.|Jeg kunne ikke sjekke dette nå. Prøv igjen om litt.|Jeg kunne ikke tjekke oplysningerne lige nu. Prøv igen om lidt.|En voinut tarkistaa tietoja juuri nyt. Yritä hetken kuluttua uudelleen.",
     noMatch: "I couldn’t find a matching result. Check the spelling or try a more specific name.|Jag hittade ingen träff. Kontrollera stavningen eller ange ett mer specifikt namn.|Jeg fant ingen treff. Sjekk stavemåten eller oppgi et mer presist navn.|Jeg fandt ingen resultater. Tjek stavningen, eller angiv et mere præcist navn.|En löytänyt vastaavaa tulosta. Tarkista kirjoitusasu tai kokeile tarkempaa nimeä.",
@@ -4730,6 +4732,8 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   }
   function disconnect() {
     resetAgent();
+    liveChat?.stop();
+    liveChat = null;
     roomEpoch++;
     const previous = room;
     room = null;
@@ -4741,7 +4745,8 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   function commandState() {
     const disabled = humanPending || mode === "QUEUED" || mode === "CLOSED";
     $("input").disabled = disabled;
-    $("sendBtn").disabled = disabled || sending || connecting || connectionRequested;
+    $("sendBtn").disabled = disabled || sending || (connecting && !liveChat) || connectionRequested ||
+      Boolean(liveChat?.queued || liveChat?.waiting);
   }
   let connection = "ready";
   function presence(value) {
@@ -4944,11 +4949,115 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     return clientLoad;
   }
 
+  // A LiveKit room can connect before the dispatched agent starts. Agent Builder
+  // synchronizes text to speech and waits for a subscriber before playout starts.
+  // Receive only the agent's output. Never attach it to a player or open a mic.
+  function watchAlexandra(current, events, isCurrent) {
+    let publication, joinTimer, replyTimer;
+    const link = { ready:false, queued:"", waiting:false, check, stop, wait, finish, fail };
+    function stop() {
+      clearTimeout(joinTimer);
+      clearTimeout(replyTimer);
+    }
+    function fail(reason = "failed") {
+      if (!isCurrent() || !active || mode !== "ALEXANDRA") return;
+      disconnect();
+      unavailable(reason);
+    }
+    function wait() {
+      link.waiting = true;
+      clearTimeout(replyTimer);
+      replyTimer = setTimeout(() => fail("noReply"), 30000);
+      if (link.ready) presence("thinking");
+      commandState();
+    }
+    function finish() {
+      clearTimeout(replyTimer);
+      link.waiting = false;
+      if (link.ready) presence("connected");
+      commandState();
+    }
+    function pending() {
+      link.ready = false;
+      presence("busy");
+      joinTimer ??= setTimeout(() => fail(), 40000);
+    }
+    function check() {
+      if (!isCurrent() || !active || mode !== "ALEXANDRA") return;
+      if (current.state !== "connected") return pending();
+      const agent = [...current.remoteParticipants.values()].find(p => p.isAgent);
+      const output = agent?.getTrackPublication("microphone");
+      if (output?.kind !== "audio") return pending();
+      if (!output.isSubscribed) {
+        pending();
+        if (publication !== output) {
+          publication = output;
+          try { output.setSubscribed(true); } catch (_) { fail(); }
+        }
+        return;
+      }
+      if (agent.attributes?.["lk.agent.state"] === "initializing") return pending();
+      clearTimeout(joinTimer);
+      joinTimer = undefined;
+      link.ready = true;
+      presence(link.waiting ? "thinking" : "connected");
+      const queued = link.queued;
+      link.queued = "";
+      commandState();
+      if (queued && queued === clean($("input").value)) void send();
+    }
+    for (const event of [events.ParticipantConnected, events.ParticipantDisconnected,
+      events.ParticipantAttributesChanged, events.TrackPublished, events.TrackSubscribed,
+      events.TrackUnpublished, events.TrackUnsubscribed]) current.on(event, check);
+    current.on(events.TrackSubscriptionFailed, (sid, participant) => {
+      if (participant?.isAgent && publication?.trackSid === sid) fail();
+    });
+    function reconnecting() {
+      if (isCurrent() && active && mode === "ALEXANDRA") { publication = null; pending(); }
+    }
+    current.on(events.Reconnecting, reconnecting);
+    current.on(events.SignalReconnecting, reconnecting);
+    current.on(events.Reconnected, check);
+    pending();
+    return link;
+  }
+
+  // Show the first words immediately, then extend the same escaped message
+  // until the stream closes. Keep a single transcript entry and unread badge.
+  async function receiveAlexandra(reader, link, isCurrent) {
+    let buffer = "", bubble, item;
+    const current = () => isCurrent() && active && mode === "ALEXANDRA";
+    try {
+      const chunks = reader[Symbol.asyncIterator] ? reader : [await reader.readAll()];
+      for await (const chunk of chunks) {
+        if (!current()) return;
+        buffer = (buffer + chunk).slice(0, 30000);
+        const text = clean(buffer);
+        if (!text) continue;
+        link.wait();
+        if (!bubble) {
+          bubble = message("assistant", text);
+          item = transcript.at(-1);
+        } else {
+          const follow = nearEnd();
+          item.content = text;
+          bubble.lastChild.textContent = text;
+          if (follow) requestAnimationFrame(latest);
+        }
+      }
+      if (!current()) return;
+      if (bubble) { snapshot(); link.finish(); }
+    } catch (_) {
+      if (current()) link.fail("noReply");
+    }
+  }
+
   async function connectRoom(session, nextMode) {
     if (nextMode !== mode) { disconnect(); setMode(nextMode); }
     connectionRequested = false;
-    if (roomSession?.roomName && roomSession.roomName === session?.roomName && (connecting || room?.state === "connected" || room?.state === "reconnecting")) {
-      presence(room?.state === "connected" ? "connected" : "busy");
+    if (roomSession?.roomName && roomSession.roomName === session?.roomName && (connecting || ["connected","reconnecting","signalReconnecting"].includes(room?.state))) {
+      if (liveChat) liveChat.check();
+      else presence(room?.state === "connected" ? "connected" : "busy");
       commandState();
       return;
     }
@@ -4979,18 +5088,26 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     }
     room = nextRoom;
     const isCurrent = () => epoch === roomEpoch && room === nextRoom;
+    if (nextMode === "ALEXANDRA") liveChat = watchAlexandra(nextRoom, RoomEvent, isCurrent);
     const topic = nextMode === "ALEXANDRA" ? session.transcriptionTopic || "lk.transcription" : session.textTopic || HUMAN_TOPIC;
     nextRoom.registerTextStreamHandler(topic, async (reader, participant) => {
-      if (participant?.identity === nextRoom.localParticipant?.identity) return;
+      if (!isCurrent() || !active || participant?.identity === nextRoom.localParticipant?.identity) return;
+      if (nextMode === "ALEXANDRA") {
+        if (!nextRoom.remoteParticipants.get(participant?.identity)?.isAgent) return;
+        return receiveAlexandra(reader, liveChat, isCurrent);
+      }
       try {
         const text = await reader.readAll();
-        if (isCurrent() && active) message(nextMode === "ALEXANDRA" ? "assistant" : "agent", text);
+        if (isCurrent() && active) message("agent", text);
       } catch (_) {}
     });
-    nextRoom.on(RoomEvent.Reconnecting, () => { if (isCurrent()) presence("busy"); });
-    nextRoom.on(RoomEvent.Reconnected, () => { if (isCurrent()) presence("connected"); });
+    if (nextMode === "HUMAN") {
+      nextRoom.on(RoomEvent.Reconnecting, () => { if (isCurrent()) presence("busy"); });
+      nextRoom.on(RoomEvent.Reconnected, () => { if (isCurrent()) presence("connected"); });
+    }
     nextRoom.on(RoomEvent.Disconnected, () => {
       if (!isCurrent()) return;
+      if (liveChat) return liveChat.fail(liveChat.waiting ? "noReply" : "failed");
       if (active && !connecting) unavailable();
     });
     if (nextMode === "ALEXANDRA") {
@@ -5005,11 +5122,13 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     }
     try {
       await nextRoom.connect(session.url, session.token, { autoSubscribe: false });
-      if (isCurrent()) presence("connected");
+      if (isCurrent() && liveChat) liveChat.check();
+      else if (isCurrent()) presence("connected");
       else await nextRoom.disconnect();
     } catch (_) {
       if (isCurrent()) {
-        unavailable();
+        if (liveChat) liveChat.fail();
+        else unavailable();
       }
     } finally {
       if (isCurrent()) { connecting = false; commandState(); }
@@ -5020,11 +5139,12 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     catch (_) { return {}; }
   }
   function requestConnection() {
-    if (!active || !["ALEXANDRA", "HUMAN"].includes(mode) || connectionRequested || connecting || room?.state === "reconnecting") return;
+    if (!active || !["ALEXANDRA", "HUMAN"].includes(mode) || connectionRequested || connecting || ["reconnecting","signalReconnecting"].includes(room?.state)) return;
+    const reconnect = Boolean(roomSession) || agentActive || connection === "offline";
     connectionRequested = true;
     presence("busy");
     commandState();
-    post("SUPPORT_CHAT_START_ALEXANDRA", { reconnect: Boolean(roomSession) || agentActive });
+    post("SUPPORT_CHAT_START_ALEXANDRA", { reconnect });
   }
   function startHuman(details = {}) {
     if (humanPending || mode !== "ALEXANDRA") return;
@@ -5133,13 +5253,20 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       agentTimer = setTimeout(() => agentError(pending,true), 18500);
       return;
     }
-    if (room?.state !== "connected") {
+    if (liveChat?.queued || liveChat?.waiting) return;
+    if (liveChat && !liveChat.ready) {
+      liveChat.queued = text;
+      snapshot();
+      commandState();
+      return;
+    }
+    if (room?.state !== "connected" || !liveChat) {
       snapshot();
       requestConnection();
       return;
     }
     sending = true;
-    commandState();
+    liveChat.wait();
     const epoch = roomEpoch;
     try {
       await room.localParticipant.sendText(text, { topic: roomSession?.textTopic || ALEX_TOPIC });
@@ -5147,7 +5274,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       if (clean(input.value) === text) { input.value = ""; input.style.height = "42px"; }
       message("user", text);
     } catch (_) {
-      if (epoch === roomEpoch) system(tr("unsent"));
+      if (epoch === roomEpoch) { liveChat.finish(); system(tr("unsent")); }
     } finally {
       if (epoch === roomEpoch) { sending = false; commandState(); }
     }
@@ -5314,6 +5441,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   $("sendBtn").onclick = () => { void send(); };
   $("input").onkeydown = event => { if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); void send(); } };
   $("input").oninput = event => {
+    if (liveChat?.queued) { liveChat.queued = ""; commandState(); }
     welcome();
     event.target.style.height = "42px";
     event.target.style.height = Math.min(event.target.scrollHeight, 112) + "px";
