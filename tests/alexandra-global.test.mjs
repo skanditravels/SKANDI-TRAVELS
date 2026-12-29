@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import vm from 'node:vm';
-import { getSiteRoute, isSafeInternalRoute, normalizeSitePath, resolveBuildRoute, PAGE_BUILD_INTEGRATIONS, SITE_MAP } from '../src/public/siteMap.js';
+import { getSiteRoute, isSafeInternalRoute, normalizeSitePath, resolveBuildRoute, PAGE_BUILD_INTEGRATIONS, SITE_MAP, APP_ROUTES } from '../src/public/siteMap.js';
 
 const require = createRequire(new URL('../scripts/package.json', import.meta.url));
 const { parse } = require('acorn');
@@ -15,6 +15,17 @@ const imports = parse(source, { ecmaVersion: 'latest', sourceType: 'module' }).b
 let code = source;
 for (const node of imports.reverse()) code = code.slice(0, node.start) + code.slice(node.end);
 code = code.replace(/^export /gm, '') + '\n({ bindAlexandraGlobal });';
+
+async function publicModule(name, deps, exports) {
+  let source = await fs.readFile(new URL('../src/public/' + name + '.js', import.meta.url), 'utf8');
+  const imports = parse(source, { ecmaVersion:'latest',sourceType:'module' }).body.filter(n=>n.type==='ImportDeclaration');
+  for (const item of imports.reverse()) source = source.slice(0,item.start) + source.slice(item.end);
+  return vm.runInNewContext(source.replace(/^export /gm, '') + '\n({' + exports + '})', { ...deps, URLSearchParams });
+}
+const media = await publicModule('inventoryMedia', {}, 'inventoryCardImage,inventoryMediaUrl');
+const geography = await publicModule('destinationContent', { ...media,SITE_MAP,APP_ROUTES }, 'createDestinationContent');
+const hotels = await publicModule('alexandraHotels', { ...media,...geography }, 'alexandraHotels');
+const travel = await publicModule('alexandraTravelSearch', {}, 'matchTravelInfo,travelText,travelLanguage');
 
 const storageKey = 'skandi_alexandra_livekit_chat_v12';
 const greetingKey = 'skandi_alexandra_greeting_seen';
@@ -35,7 +46,7 @@ function fakeEmbed(parentType = '$w.Section') {
   };
 }
 
-function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply, startAgent, askAgent, verifyHandshake } = {}) {
+function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/flights', start, human, create, getCase, reply, startAgent, askAgent, verifyHandshake, catalog, info } = {}) {
   const requests = [], paths = [];
   const timers = new Map();
   let timerId = 0;
@@ -47,6 +58,7 @@ function controller({ store = new Map(), panel = fakeEmbed(), initialPath = '/fl
     currentMember: { getMember: async () => member && { _id: member } },
     SITE_MAP, PAGE_BUILD_INTEGRATIONS, getSiteRoute, isSafeInternalRoute, normalizeSitePath, resolveBuildRoute, console,
     startAlexandraLiveKitSession: async input => { requests.push(input); return start ? start(input) : { ok:true, session:fakeRoom }; },
+    ...hotels, ...travel, getDestinationFlowCatalog:catalog, getPublicTravelInfoPayload:info,
     startAlexandraChatSession: startAgent,
     sendAlexandraAgentMessage: askAgent,
     getCustomerSupportBootstrap: async () => ({ workflows: [] }),
@@ -293,7 +305,8 @@ async function liveWidget(t, { earlyAgent = false, context = {}, timers } = {}) 
       };
     }
     registerTextStreamHandler(topic, fn) { this.topic = topic; this.reply = fn; }
-    registerRpcMethod() {}
+    rpc = new Map();
+    registerRpcMethod(name, handler) { this.rpc.set(name, handler); }
     on(name, handler) { this.callbacks.set(name, handler); }
     emit(name, ...args) { this.callbacks.get(name)?.(...args); }
     async connect(_url, _token, options) { this.connectOptions = options; this.state = 'connected'; }
@@ -1087,4 +1100,160 @@ test('a slow chat opens once, a missing script falls back, and navigation cancel
   await cancelled;
   assert.deepEqual(leaving.paths,[]);
   assert.equal(leaving.requests.length,0);
+});
+
+function hotelCatalog() {
+  return { ok:true, records:[
+    { id:'s', entityType:'CITY', name:'Stockholm' },
+    { id:'a', entityType:'AREA', name:'Norrmalm', parentEntityId:'s' },
+    { id:'center one', entityType:'HOTEL', name:'Test <b>Inn</b>', parentEntityId:'a',
+      details:{distanceToCenter:'0', officialStarRating:4, facilities:['Pool'], internal:'hidden-cost'},
+      commercial:{ cost:'hidden-cost' }, localized:[{ language:'SV', shortDescription:'Lugnt läge nära stationen.' }],
+      media:[{role:'HERO',url:'https://example.test/lobby.jpg'}, { role:'THUMBNAIL',url:'wix:image://v1/photo.jpg/test.jpg' }] },
+    { id:'terminal', entityType:'HOTEL', name:'Test Airport', details:{city:'Stockholm',distanceToCenter:42},
+      media:[{role:'CARD',url:'javascript:alert(1)'}] },
+    { id:'wrong', entityType:'HOTEL', name:'Wrong City', details:{city:'Oslo',distanceToCenter:1} },
+    { id:'draft', entityType:'HOTEL', name:'Draft', parentEntityId:'s', status:'DRAFT', details:{distanceToCenter:1} },
+    { id:'hidden', entityType:'HOTEL', name:'Hidden', parentEntityId:'s', customerVisible:false },
+  ]};
+}
+
+test('hotel search separates city, airport and named requests, respects missing data and deduplicates media', () => {
+  const catalog=hotelCatalog();
+  const search=input=>hotels.alexandraHotels(catalog, input, 'SV');
+  const city=search({place:'STÓCKHOLM',preferences:'center quiet pool'});
+  assert.equal(city.length,1);
+  assert.equal(city[0].facts.centerKm,0);
+  assert.equal(city[0].facts.location,'Norrmalm, Stockholm');
+  assert.equal(city[0].facts.summary,'Lugnt läge nära stationen.');
+  assert.equal(city[0].image,'https://static.wixstatic.com/media/photo.jpg');
+  assert.equal(search({place:'Stockholm',preferences:'airport'})[0].image,'');
+  assert.equal(search({place:'Stockholm',hotel:'Wrong City'}).length,0);
+  assert.equal(search({hotel:'Test Airport'}).length,1);
+  assert.equal(search({place:'Stockholm', preferences:'spa'}).length,0);
+  assert.equal(search({place:'No Such City'}).length,0);
+  assert.throws(()=>search({}),/MISSING_PLACE/);
+  assert.throws(()=>hotels.alexandraHotels({ok:false}, {place:'Stockholm'},'EN'),/UNAVAILABLE/);
+  catalog.records.push({...catalog.records[2],id:'another',name:'Annex'}, {...catalog.records[2],id:'same'});
+  const list=search({place:'Stockholm'});
+  assert.equal(list.length,3);
+  assert.equal(list[2].image,'https://example.test/lobby.jpg');
+  assert.doesNotMatch(JSON.stringify(list), /hidden-cost|javascript:|Draft|Hidden|Wrong City/);
+});
+
+test('hotel RPC connects the real widget to Wix and Explore, then opens only the selected canonical hotel',async t=>{
+  const ui=await liveWidget(t, { earlyAgent:true, context:{language:'sv-SE'} });
+  ui.subscribe();
+  const calls=[];
+  const {panel,paths,store}=controller({startAgent:async()=>({ok:true,session:fakeRoom}),
+    catalog:async input=>{ calls.push(input); return hotelCatalog(); },
+    info:async input=>({ok:true,airlines:[{name:'Air Test',baggageAllowance:input.language+' cabin bag',cost:'secret'}]})});
+  const instance=ui.sent[0].payload.instance;
+  await panel.receive('SUPPORT_CHAT_READY',{agentText:true},instance);
+  await panel.receive('SUPPORT_CHAT_START_ALEXANDRA',{},instance);
+  const deliver=async msg=>panel.receive(msg.type,{...msg.payload,requestId:msg.requestId},instance);
+  const rpc=async(name,args)=>{
+    const result=ui.room.rpc.get(name)({callerIdentity:ui.agent.identity,payload:JSON.stringify(args)});
+    const lookup=ui.sent.at(-1);
+    assert.equal(lookup.type,'SUPPORT_CHAT_LOOKUP');
+    await deliver(lookup);
+    const response=panel.sent.at(-1);
+    assert.equal(response.type,'SUPPORT_CHAT_LOOKUP_RESULT');
+    ui.send(response.type,response.payload);
+    return JSON.parse(await result);
+  };
+  assert.match(ui.id('alexWelcome').textContent,/Hej, jag heter Alexandra/);
+  ui.fill({input:'Stockholm'});
+  ui.id('sendBtn').click();
+  await tick();
+  const reply=text=>ui.room.reply({readAll:async()=>text},ui.agent);
+  await reply('Where in Stockholm?');
+  ui.fill({input:'a city center'});
+  ui.id('sendBtn').click();
+  await tick();
+  const answer=await rpc('find_skandi_hotels',{place:'Stockholm',preferences:'center',image:'https://untrusted.example',path:'/staff'});
+  assert.equal(answer.shown,1);
+  assert.equal(answer.results[0].name,'Test Inn');
+  assert.doesNotMatch(JSON.stringify(answer),/photo.jpg|hotelId|hidden-cost|center one|Airport|untrusted/);
+  assert.equal(calls.length,1);
+  assert.deepEqual(Object.keys(calls[0]),['force']);
+  await reply('- **Test Inn** <img src=x> in the centre.');
+  const messages=ui.id('messages');
+  assert.match(messages.textContent,/• Test Inn <img src=x>/);
+  assert.doesNotMatch(messages.textContent,/\*\*|Airport|Checking|Söker/);
+  assert.equal(messages.querySelectorAll('img').length,1);
+  const photo=messages.querySelector('.alex-stay img');
+  assert.equal(photo.src,'https://static.wixstatic.com/media/photo.jpg');
+  photo.dispatchEvent(new ui.w.Event('error'));
+  assert.equal(photo.src,'https://example.test/lobby.jpg');
+  photo.dispatchEvent(new ui.w.Event('error'));
+  assert.equal(messages.querySelectorAll('img').length,0);
+  const info=await rpc('search_website_info',{query:'Air Test baggage'});
+  assert.equal(info.results[0].summary,'SV cabin bag');
+  assert.doesNotMatch(JSON.stringify(info),/secret/);
+  assert.doesNotMatch(store.get(storageKey),/photo.jpg|center one|hidden-cost/);
+  await panel.receive('SUPPORT_CHAT_OPEN_HOTEL',{key:'other',path:'/staff'},instance);
+  assert.deepEqual(paths,[]);
+  messages.querySelector('button.alex-stay').click();
+  await deliver(ui.sent.at(-1));
+  const url=new URL(paths[0],'https://example.test');
+  assert.equal(url.pathname,getSiteRoute('hotelList'));
+  assert.equal(url.searchParams.get('hotelId'),'center one');
+  assert.equal(url.searchParams.get('view'),'hotel');
+  assert.equal(url.searchParams.get('city'),'stockholm');
+  assert.equal(paths.length,1);
+});
+
+test('hotel lookups reject unrelated participants, stale frames, timed out results and closed rooms',async t=>{
+  const timers=new Map(), ui=await liveWidget(t,{earlyAgent:true,timers});
+  const invoke=callerIdentity=>ui.room.rpc.get('find_skandi_hotels')({callerIdentity,payload:'{"place":"Stockholm"}'});
+  assert.equal(JSON.parse(await invoke('visitor')).ok,false);
+  assert.equal(ui.sent.some(m=>m.type==='SUPPORT_CHAT_LOOKUP'),false);
+  const waiting=invoke('alexandra');
+  const id=ui.sent.at(-1).requestId;
+  const result={requestId:id,ok:true,source:'SKANDI_EXPLORE',results:[],cards:[{name:'Late'}]};
+  ui.send('SUPPORT_CHAT_LOOKUP_RESULT',{...result,instance:'expired'});
+  timers.get(8500)();
+  assert.equal(JSON.parse(await waiting).ok,false);
+  ui.send('SUPPORT_CHAT_LOOKUP_RESULT',result);
+  assert.equal(ui.id('messages').querySelector('.alex-stay'),null);
+  const pending=invoke('alexandra');
+  ui.send('SUPPORT_CHAT_FORCE_CLOSE',{});
+  assert.equal(JSON.parse(await pending).ok,false);
+  assert.equal(JSON.parse(await invoke('alexandra')).ok,false);
+});
+
+test('hotel links stay off checkout and no result survives a change of visitor',async()=>{
+  let calls=0, complete;
+  const input={kind:'hotels',place:'Stockholm',requestId:'one'};
+  const {panel,paths,bridge}=controller({initialPath:getSiteRoute('bookingFlow'),startAgent:async()=>({ok:true,session:fakeRoom}),
+    catalog:async()=>++calls===1 ? hotelCatalog() : new Promise(resolve=>{complete=resolve;})});
+  await panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+  await panel.receive('SUPPORT_CHAT_LOOKUP',input);
+  assert.equal(calls,0);
+  await panel.receive('SUPPORT_CHAT_START_ALEXANDRA');
+  await panel.receive('SUPPORT_CHAT_LOOKUP',input,'different-widget');
+  assert.equal(calls,0);
+  await panel.receive('SUPPORT_CHAT_LOOKUP',input);
+  assert.ok(panel.sent.at(-1).payload.cards.every(c=>!c.key));
+  await panel.receive('SUPPORT_CHAT_OPEN_HOTEL',{key:'one/0'});
+  assert.deepEqual(paths,[]);
+  const pending=panel.receive('SUPPORT_CHAT_LOOKUP',{...input,requestId:'two'});
+  bridge.clear();
+  complete(hotelCatalog());
+  await pending;
+  assert.equal(panel.sent.filter(m=>m.type==='SUPPORT_CHAT_LOOKUP_RESULT').length,1);
+});
+
+test('the compiled hotel widget takes precedence over a text-only panel for new chats',async()=>{
+  for (const globalFirst of [true,false]) {
+    const {bridge,panel}=controller({startAgent:async()=>({ok:true,session:fakeRoom})});
+    const page=Object.assign(fakeEmbed(),{id:'flightsEmbed'});
+    const older=()=>panel.receive('SUPPORT_CHAT_READY',{agentText:true});
+    const newer=()=>bridge.handlePageChatMessage(page,pageChat('flights','SUPPORT_CHAT_READY',{hotelCards:true}));
+    if (globalFirst) { await older(); await newer(); } else { await newer(); await older(); }
+    await bridge.open();
+    assert.equal(page.sent.filter(m=>m.type==='SUPPORT_CHAT_OPEN' && m.payload.alexandraSession?.sessionId===fakeRoom.sessionId).length,1);
+    assert.equal(panel.sent.some(msg=>msg.type==='SUPPORT_CHAT_OPEN'),false);
+  }
 });

@@ -1,5 +1,20 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-28 · Website hotel cards and chat
+
+The welcome panel introduces Alexandra in the selected customer language. Existing LiveKit text and silent subscription settings still apply. The website instructions in Agent Builder should use the traveller’s previous words, accept incomplete plans, ask one useful question when necessary and avoid Markdown. A destination is enough for hotel discovery. Ask about dates and occupancy when the traveller needs availability.
+
+| Client tool | Read-only website contract |
+| --- | --- |
+| `find_skandi_hotels` | String arguments `place` (a single geographic name), `hotel` (optional property name) and `preferences` (optional comma-separated center, airport, beach, pool, spa, family, quiet, boutique). Supply a place or named property. Call again for changed criteria. |
+| `search_website_info` | One public `query` string for the website’s Travel Info page. This supersedes using the HTTP tool in the web widget. The existing authenticated gateway and secrets remain in place for other channels. |
+
+Both client tools need Silent off and a connected website participant. They return `ok`, source, results and the number of cards rendered. Treat a failed read separately from an empty list. Use only returned facts. Never infer price, availability or a verified policy from a missing result. No hotel names from general knowledge.
+
+The existing master routes `SUPPORT_CHAT_LOOKUP` and `SUPPORT_CHAT_LOOKUP_RESULT` through the selected public widget instance. Explore’s public catalogue, presentation helper and media rules supply up to three cards. Recorded centre distance up to 2 km or beach distance up to 0.5 km takes precedence over descriptive cues. Show the actual distance when recorded. Thumbnail failure tries a second photo of the same property, then leaves the text and action. The Wix host alone resolves a `SUPPORT_CHAT_OPEN_HOTEL` selection to a previously issued detail path. Checkout keeps the results on the page. Cards and links are temporary, only chat text is restored on navigation.
+
+Publish `src/public/alexandraGlobalBridge.js`, `src/public/alexandraHotels.js`, `src/public/alexandraTravelSearch.js` and `src/backend/SKANDI_CORE/alexandraTravelInfo.js` together. Existing receivers load the generated widget. No permission or inventory changes are required. Test “hotels in Stockholm” then “a city center” and “actually by the airport”. Check the hotel detail page, the no-match case, a failed photo, timeout, checkout, sign-out, and a public airline query. A standalone agent simulation cannot exercise these browser tools.
+
 ## INFO / LOG — 2026-12-28 · LiveKit widget delivery
 
 The public widget waits for the dispatched agent and its output before reporting **Connected**. The browser can join the room well before the agent. A message sent during that wait stays in the composer and goes out once when the agent is ready. Editing the draft cancels the queued send. Reconnecting never replays a transmitted question.
