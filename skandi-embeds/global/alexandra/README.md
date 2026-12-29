@@ -1,5 +1,15 @@
 # Alexandra public chat
 
+## INFO / LOG — 2026-12-28 · LiveKit widget delivery
+
+The public widget waits for the dispatched agent and its output before reporting **Connected**. The browser can join the room well before the agent. A message sent during that wait stays in the composer and goes out once when the agent is ready. Editing the draft cancels the queued send. Reconnecting never replays a transmitted question.
+
+For this Agent Builder pipeline, keep `autoSubscribe: false` and selectively subscribe to the **agent participant's microphone publication**. This is the agent's outgoing synthesized audio, which [LiveKit synchronizes with text](https://docs.livekit.io/agents/multimodality/text/). The widget never attaches the track to a player, requests the visitor's microphone, or subscribes to other participants. This supersedes the earlier advice to skip every subscription. Human support and direct OpenAI use their own existing paths.
+
+Check both a fresh dispatch and a resumed room. Send a short greeting while the agent starts, then ask a second question. Verify one outgoing `lk.chat` message per send and one visible bubble per incoming `lk.transcription` stream, including while minimized. A stalled connection offers a retry after 40 seconds. A reply with no progress for 30 seconds also offers a retry. A text simulation skips the audio track and cannot verify this delivery path.
+
+The standard GitHub receivers pick up the rebuilt public pages. This change needs no Wix page, backend or receiver replacement. A separately installed standalone HTML panel does not fetch the compiled widget.
+
 ## INFO / LOG — 2026-12-28 · LiveKit text replies
 
 Production `alexandra-prod` now uses Agent Builder’s `pipeline` mode with `openai/gpt-5.4-mini` through LiveKit Inference and reasoning effort `none`. Keep the automatic spoken greeting off and background audio set to `none`. The existing website supplies the visual welcome. The instructions, tool definitions, dispatch name, Wix provider and widget are unchanged. The earlier tools-only rollout below is historical.
@@ -16,7 +26,7 @@ Check the three paths separately after deployment.
 
 Wix selected `livekit` through `SKANDI_ALEXANDRA_PROVIDER` for new chats. The optional direct agent and its configuration remain available. The AX references below apply only to direct OpenAI replies. The production Agent Builder deployment changed its tools only. No receiver or site code change is needed for that switch.
 
-Wix explicitly dispatches `alexandra-prod` in the existing LiveKit project. Keep the widget's visitor text on `lk.chat` and plain agent replies on `lk.transcription`. Keep audio subscriptions off. After a change, verify a fresh room has a connected visitor and an agent before testing the tools.
+Wix explicitly dispatches `alexandra-prod` in the existing LiveKit project. Keep the widget's visitor text on `lk.chat` and plain agent replies on `lk.transcription`. The original no-subscription setting was superseded by the selective subscription above. After a change, verify a fresh room has a connected visitor and an agent before testing the tools.
 
 | LiveKit action | Website contract |
 | --- | --- |
@@ -104,7 +114,7 @@ Provider references include [function calling](https://developers.openai.com/api
 
 While the shared widget stays mounted, it keeps the active LiveKit connection and receives replies even when minimized. If Wix recreates the widget, the same browser tab restores the open state, draft and recent transcript. The backend uses a signed one-hour ticket to rejoin the original active room and reuses the customer's existing case for a live handoff. An ended room shows a reconnect message and preserves the visible transcript. LiveKit streams are real time, so a full reload can miss a reply that was transmitted while disconnected. The tab cache clears when the active Wix identity changes.
 
-Alexandra receives text through the existing LiveKit stream and joins without subscribing to media tracks. The widget keeps its support-request form. The launcher and chat header share one portrait made from the existing Alexandra clip with its white backdrop removed. The still version follows the browser’s reduced-motion preference.
+Alexandra receives text through the existing LiveKit stream. The browser silently receives only the agent's audio track so synchronized text can advance. The widget keeps its support-request form. The launcher and chat header share one portrait made from the existing Alexandra clip with its white backdrop removed. The still version follows the browser’s reduced-motion preference.
 
 The compact launcher places the portrait in front of the rounded top and behind the navy band with Alexandra’s name.
 

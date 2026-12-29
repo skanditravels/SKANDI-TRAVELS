@@ -256,31 +256,71 @@ test('an expired room keeps the transcript and waits for a deliberate retry', as
   assert.equal(requests[1].resumeTicket, undefined);
 });
 
-test('the actual widget keeps its LiveKit room on minimize and ignores messages from a different frame',async t => {
-  const sent = [], parent = { postMessage: message => sent.push(message) };
-  const dom = new JSDOM(browserMarkup, { runScripts:'outside-only', url:'https://embed.example', pretendToBeVisual:true });
-  t.after(() => dom.window.close());
-  const w = dom.window;
-  Object.defineProperty(w, 'parent', { value: parent });
-  const rooms = [];
+async function liveWidget(t, { earlyAgent = false, context = {}, timers } = {}) {
+  const ui = widget(t, context);
+  const { w, send } = ui;
+  if (timers) {
+    w.setTimeout=(fn,ms)=>{timers.set(ms,fn);return ms;};
+    w.clearTimeout=ms=>timers.delete(ms);
+  }
+  const rooms = [], outbound = [], subscriptions = [], media = [];
+  const publication = {
+    source:'microphone', kind:'audio', trackSid:'test-track', isSubscribed:false,
+    setSubscribed(value) { subscriptions.push(value); }
+  };
+  const agent = {
+    identity:'alexandra', isAgent:true, attributes:{'lk.agent.state':'listening'},
+    getTrackPublication(source) { return source === 'microphone' ? this.output : undefined; }
+  };
+  const stranger = {
+    identity:'visitor', isAgent:false,
+    getTrackPublication() { return { ...publication, setSubscribed() { media.push('other participant'); } }; }
+  };
+  const events = ['ParticipantConnected','ParticipantDisconnected','ParticipantAttributesChanged','TrackPublished',
+    'TrackSubscribed','TrackUnsubscribed','TrackUnpublished','TrackSubscriptionFailed','Reconnecting','SignalReconnecting','Reconnected','Disconnected'];
   class Room {
-    constructor() { rooms.push(this); this.callbacks = new Map(); this.localParticipant = { sendText:async () => {} }; }
-    registerTextStreamHandler(topic, fn) { this.reply = fn; }
+    constructor() {
+      rooms.push(this);
+      this.callbacks = new Map();
+      this.remoteParticipants = new Map([['visitor',stranger]]);
+      if (earlyAgent) {
+        agent.output = publication;
+        this.remoteParticipants.set(agent.identity,agent);
+      }
+      this.localParticipant = {
+        identity:'me', sendText:async (text, options) => outbound.push([text,options.topic]),
+        setMicrophoneEnabled() { media.push('mic'); }
+      };
+    }
+    registerTextStreamHandler(topic, fn) { this.topic = topic; this.reply = fn; }
     registerRpcMethod() {}
     on(name, handler) { this.callbacks.set(name, handler); }
+    emit(name, ...args) { this.callbacks.get(name)?.(...args); }
     async connect(_url, _token, options) { this.connectOptions = options; this.state = 'connected'; }
     async disconnect() { this.state = 'disconnected'; }
   }
-  w.LivekitClient = { Room, RoomEvent:{ TrackSubscribed:'track', TrackUnsubscribed:'untrack', Disconnected:'disconnected', Reconnecting:'reconnecting', Reconnected:'reconnected' } };
-  w.eval(browserSource);
-  const send = (type, payload, source = parent) => w.dispatchEvent(new w.MessageEvent('message', {source, data:{source:'SKANDI_WIX_PARENT',type,payload}}));
-  send('SUPPORT_CHAT_RESTORE', {active:true, open:true, draft:'Still typing', messages:[{role:'assistant',content:'Earlier reply'}]});
+  w.LivekitClient = { Room, RoomEvent:Object.fromEntries(events.map(name=>[name,name])) };
   send('SUPPORT_CHAT_OPEN', {alexandraSession:fakeRoom});
   await tick();
+  const room = rooms[0];
+  function subscribe() {
+    publication.isSubscribed = true;
+    publication.track = {attach() { media.push('playback'); }};
+    room.emit('TrackSubscribed',publication.track,publication,agent);
+  }
+  return { ...ui, rooms, room, agent, publication, subscribe, outbound, subscriptions, media };
+}
+
+test('the actual widget keeps its LiveKit room on minimize and ignores messages from a different frame',async t => {
+  const { w, rooms, send, sent, subscribe, subscriptions, media } = await liveWidget(t, {
+    earlyAgent:true, context:{draft:'Still typing', messages:[{role:'assistant',content:'Earlier reply'}]}
+  });
   assert.equal(rooms[0].connectOptions.autoSubscribe, false);
-  assert.equal(rooms[0].callbacks.has('track'), false);
+  assert.deepEqual(subscriptions,[true]);
+  subscribe();
+  assert.deepEqual(media,[]);
   assert.equal(w.document.querySelector('audio, #humanBtn'), null);
-  send('SUPPORT_CHAT_FORCE_CLOSE', {}, {});
+  w.dispatchEvent(new w.MessageEvent('message', {source:{},data:{source:'SKANDI_WIX_PARENT',type:'SUPPORT_CHAT_FORCE_CLOSE'}}));
   assert.equal(rooms[0].state, 'connected');
   w.document.querySelector('#closeBtn').click();
   await rooms[0].reply({readAll:async () => 'Reply while minimized'}, {identity:'alexandra'});
@@ -294,6 +334,131 @@ test('the actual widget keeps its LiveKit room on minimize and ignores messages 
   assert.equal(w.document.querySelector('#input').value, 'Still typing');
   assert.match(w.document.querySelector('#messages').textContent, /Reply while minimized/);
   assert.ok(sent.some(m => m.type === 'SUPPORT_CHAT_PANEL_CLOSE'));
+});
+
+test('a late agent receives the queued greeting once, then text appears before the stream closes without sound',async t => {
+  const {w, id, room, agent, publication, subscriptions, outbound, subscribe, media, sent, fill} = await liveWidget(t);
+  assert.equal(room.topic,'lk.transcription');
+  assert.equal(id('presenceText').textContent,'Connecting…');
+  fill({input:'Hi'});
+  id('sendBtn').click();
+  id('input').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter'}));
+  assert.equal(id('sendBtn').disabled,true);
+  assert.equal(id('input').value,'Hi');
+  assert.equal(id('messages').children.length,0);
+  agent.attributes['lk.agent.state']='initializing';
+  room.remoteParticipants.set(agent.identity,agent);
+  room.emit('ParticipantConnected',agent);
+  room.emit('TrackPublished',{kind:'video'},agent);
+  assert.deepEqual(subscriptions,[]);
+  agent.output=publication;
+  room.emit('TrackPublished',publication,agent);
+  room.emit('TrackPublished',publication,agent);
+  assert.deepEqual(subscriptions,[true]);
+  assert.deepEqual(outbound,[]);
+  subscribe();
+  assert.deepEqual(outbound,[]);
+  agent.attributes['lk.agent.state']='listening';
+  room.emit('ParticipantAttributesChanged',agent.attributes,agent);
+  room.emit('TrackSubscribed',publication.track,publication,agent);
+  await tick();
+  assert.deepEqual(outbound,[['Hi','lk.chat']]);
+  assert.equal(id('input').value,'');
+  assert.equal(id('presenceText').textContent,'Checking…');
+  for(const identity of ['me','visitor','unknown']) await room.reply({readAll:async()=>'Wrong sender'},{identity});
+  assert.equal(id('messages').querySelectorAll('.remote').length,0);
+  let finish;
+  const pause = new Promise(resolve => {finish=resolve;});
+  const first = room.reply({async *[Symbol.asyncIterator]() {yield 'Hello '; await pause; yield '<traveler>!';}},agent);
+  await tick();
+  assert.match(id('messages').textContent,/Hello/);
+  finish();
+  await first;
+  assert.equal(id('messages').querySelectorAll('.remote').length,1);
+  assert.equal(id('messages').querySelector('traveler'),null);
+  assert.match(id('messages').textContent,/Hello <traveler>!/);
+  assert.equal(id('presenceText').textContent,'Connected');
+  assert.equal(sent.at(-1).payload.messages.at(-1).content,'Hello <traveler>!');
+  fill({input:'Where should i go?'});
+  id('sendBtn').click();
+  await tick();
+  room.state='signalReconnecting';room.emit('SignalReconnecting');
+  assert.equal(id('presenceText').textContent,'Connecting…');
+  room.state='connected';room.emit('Reconnected');
+  await room.reply({readAll:async()=> 'Beach or city?'},agent);
+  assert.deepEqual(outbound,[['Hi','lk.chat'],['Where should i go?','lk.chat']]);
+  assert.equal(id('messages').querySelectorAll('.remote').length,2);
+  assert.deepEqual(media,[]);
+  assert.equal(w.document.querySelector('audio,video'),null);
+});
+
+test('editing a queued message cancels it and a failed subscription preserves the current draft',async t => {
+  const {id, fill, room, publication, agent, outbound, subscribe, send, rooms} = await liveWidget(t,{earlyAgent:true});
+  fill({input:'Old'});
+  id('sendBtn').click();
+  fill({input:'New'});
+  subscribe();
+  await tick();
+  assert.deepEqual(outbound,[]);
+  assert.equal(id('input').value,'New');
+  room.emit('TrackSubscriptionFailed',publication.trackSid,agent);
+  assert.equal(id('alexRetry').hidden,false);
+  assert.equal(id('input').value,'New');
+  send('SUPPORT_CHAT_OPEN',{alexandraSession:{...fakeRoom,roomName:'room-2'}});
+  await tick();
+  assert.equal(rooms.length,2);
+  await room.reply({readAll:async()=> 'Stale answer'},agent);
+  assert.equal(id('messages').querySelectorAll('.remote').length,0);
+  assert.deepEqual(outbound,[]);
+});
+
+test('a replaced agent track and a reconnected room release only the unsent draft',async t => {
+  const { room, id, fill, agent, publication, subscriptions, subscribe, outbound } = await liveWidget(t,{earlyAgent:true});
+  subscribe();
+  room.state='reconnecting';
+  room.emit('Reconnecting');
+  fill({input:'Hi'});
+  id('sendBtn').click();
+  const replacement={...publication,trackSid:'replacement',isSubscribed:false,track:undefined};
+  agent.output=replacement;
+  room.state='connected';
+  room.emit('Reconnected');
+  room.emit('TrackPublished',replacement,agent);
+  assert.deepEqual(subscriptions,[true,true]);
+  assert.equal(outbound.length,0);
+  replacement.isSubscribed=true;
+  room.emit('TrackSubscribed',{},replacement,agent);
+  room.emit('Reconnected');
+  await tick();
+  assert.deepEqual(outbound,[['Hi','lk.chat']]);
+  room.emit('Disconnected');
+  assert.equal(id('alexRetry').hidden,false);
+  await room.reply({readAll:async()=> 'Retired stream'},agent);
+  assert.doesNotMatch(id('messages').textContent,/Retired stream/);
+});
+
+test('missing agent and silent replies surface a bounded retry without automatic resends',async t => {
+  for(const ready of [false,true]) {
+    const timers=new Map();
+    const { fill, id, subscribe, outbound, sent }=await liveWidget(t,{earlyAgent:ready,timers});
+    if (ready) subscribe();
+    fill({input:'Where should i go?'});
+    id('sendBtn').click();
+    await tick();
+    if (!ready) {
+      timers.get(40000)();
+    } else {
+      assert.equal(timers.has(40000),false);
+      assert.equal(id('sendBtn').disabled,true);
+      timers.get(30000)();
+      assert.match(id('messages').textContent,/couldn’t finish/);
+    }
+    assert.equal(id('alexRetry').hidden,false);
+    assert.equal(id('input').value,ready?'':'Where should i go?');
+    id('alexRetry').click();
+    assert.equal(sent.at(-1).payload.reconnect,true);
+    assert.equal(outbound.length,ready?1:0);
+  }
 });
 
 test('the portrait follows the launcher and the greeting can open the chat or be dismissed', t => {

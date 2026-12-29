@@ -5,6 +5,7 @@
 
 ## INFO / LOG
 
+- 2026-12-28 — The [active shared widget](../../alexandra/README.md) handles delayed dispatch and silent agent subscriptions in GitHub receivers. The older standalone installation below is historical.
 - 2026-12-28 — The [current public page build](../../alexandra/README.md) includes Alexandra automatically. Existing GitHub receivers need no additional Wix HTML. The separate section instructions below apply only to historical installations.
 - 2026-12-28 — The [current shared widget and provider configuration](../../alexandra/README.md) support an optional direct OpenAI agent. LiveKit remains the default. Keep the HTML and provider instructions below as historical records.
 - Wix site: SKANDI TRAVELS, Wix Studio.
