@@ -44,7 +44,34 @@ const upper=(v,max=500)=>clean(v,max).toUpperCase();
 function actionError(code,publicMessage=""){const e=new Error(code);e.code=code;if(publicMessage)e.publicMessage=publicMessage;return e;}
 async function workspace(bookingId){if(!bookingId)return null;try{return(await getAlteaBookingWorkspaceCore({bookingId})).workspace||null;}catch(_){return null;}}
 async function refreshResult(input={},result={}){const bookingId=input.bookingId||result?.booking?.id||result?.component?.booking_id||result?.component?.bookingId||result?.passenger?.booking_id||result?.passenger?.bookingId||null;return{...result,workspace:await workspace(bookingId)};}
-async function unifiedBootstrap(input={}){const[base,inventory,dcs]=await Promise.all([getAlteaUnifiedBootstrapCore(input),searchReservationInventoryCore({query:"",serviceDate:input.serviceDate||""}),getTransferDcsBootstrapCore({})]);return{...(base||{}),inventory:inventory?.items||[],transferDepartures:dcs?.departures||[],transferDcsPersistence:true,capabilities:{...(base?.capabilities||{}),wixBoundaryVersion:VERSION,actionContractVersion:ACTION_CONTRACT_VERSION,shapeSafeActionDispatch:true,skandiOwnedFacade:true,providerWebMethodsPageBound:false,providerInternalized:true,inventoryControl:true,atomicInventory:true,transferDcs:true,transferDcsPersistence:true,skandiClub:true,documents:true,platformAssetDocuments:true,packageBuilder:true,airportAutocomplete:true,contextualInventorySuggestions:true,draftBookingDeletion:true,externalExperienceOffers:true}};}
+// Older clients still use the combined response. A failed optional lookup
+// must not discard a valid ledger or advertise unavailable transfer control.
+async function unifiedBootstrap(input={}){
+  const [baseResult,inventoryResult,dcsResult]=await Promise.allSettled([
+    getAlteaUnifiedBootstrapCore(input),
+    searchReservationInventoryCore({query:"",serviceDate:input.serviceDate||""}),
+    getTransferDcsBootstrapCore({})
+  ]);
+  const unavailable=[];
+  function value(result,name){
+    if(result.status==="fulfilled")return result.value;
+    const error=result.reason;
+    if(["AUTH_REQUIRED","ALTEA_ACCESS_DENIED"].includes(error?.code))throw error;
+    unavailable.push(name);
+    return null;
+  }
+  if(baseResult.status==="rejected"&&input.servicesOnly!==true)throw baseResult.reason;
+  const base=value(baseResult,"requirements");
+  const inventory=value(inventoryResult,"inventory");
+  const dcs=value(dcsResult,"transfers");
+  return {
+    ...base,unavailable,
+    ...(inventory?{inventory:inventory.items}:{}),
+    ...(dcs?{transferDepartures:dcs.departures}:{}),
+    transferDcsPersistence:!!dcs?.persistenceAvailable,
+    capabilities:{...base?.capabilities,wixBoundaryVersion:VERSION,actionContractVersion:ACTION_CONTRACT_VERSION,shapeSafeActionDispatch:true,skandiOwnedFacade:true,providerWebMethodsPageBound:false,providerInternalized:true,inventoryControl:!!inventory,atomicInventory:true,transferDcs:!!dcs,transferDcsPersistence:!!dcs?.persistenceAvailable,skandiClub:true,documents:true,platformAssetDocuments:true,packageBuilder:true,airportAutocomplete:true,contextualInventorySuggestions:true,draftBookingDeletion:true,externalExperienceOffers:true}
+  };
+}
 async function updatePassengerAndRefresh(i={}){return refreshResult(i,await updateAlteaPassengerCore(i));}
 async function addHistoryAndRefresh(i={}){return refreshResult(i,await addAlteaHistoryNoteCore(i));}
 async function updateDocumentAndRefresh(i={}){return refreshResult(i,await updateAlteaDocumentStatusCore(i));}

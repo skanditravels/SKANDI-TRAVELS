@@ -378,6 +378,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         : event.data;
       if (!message || message.source !== PARENT_SOURCE) return;
       const requestId = String(message.requestId || "");
+      if(!acceptDeskMessage(message)){event.stopImmediatePropagation();return;}
       const read=reads.get(requestId);
       const expected=Object.values(scopedReads).includes(message.type);
       if(expected||read && message.type!=="DUFFEL_PROGRESS"){
@@ -582,7 +583,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         toast("Action already running", "Wait for the current request to finish.", "warning");
         return null;
       }
-      const requestId = makeRequestId();
+      const requestId = (options.deskRead ? "desk_"+options.deskRead+"_" : "") + makeRequestId();
       if(type==="ALTEA_UPDATE_BOOKING"&&payload.bookingId===state.alteaWorkspace?.booking?.id)
         payload={...payload,expectedVersion:state.alteaWorkspace.booking.updatedAt};
       trackRead(type,requestId,payload);
@@ -734,10 +735,9 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       return `
         ${pageHead("ALTEA Dashboard", "One booking workspace for live Flights. Hotels & Cars, Inventory Control capacity, SKANDI Club, documents and transfer operations.",
           '<button class="secondary" data-action="refresh-all">Refresh</button><button class="primary" data-view="search">New booking</button>')}
-        ${!state.bridgeConnected ? alertBox("info", "Connecting", "Waiting for the secure system bridge.") : (!state.connected ? alertBox("info", "Bridge connected", "Secure Wix bridge is online. Initializing ALTEA services…") : "")}
         <div class="grid grid-4">
           ${statCard("Supplier orders", state.orders.length, "Loaded orders")}
-          ${statCard("ALTEA bookings", state.alteaBookings.length, "Internal booking files")}
+          ${statCard("ALTEA bookings", deskSync.lastRead ? state.alteaBookings.length : "—", deskSync.query ? "Booking search results" : "Internal booking files")}
           ${statCard("Cancelled", cancelled, "Cancelled in loaded result set")}
           ${statCard(`Gross (${state.preferences.currency})`, money(total, state.preferences.currency), "Same-currency orders only")}
         </div>
@@ -1377,7 +1377,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         <section class="panel" style="margin-bottom:10px">
           <div class="panel-head">ALTEA booking search</div>
           <div class="toolbar">
-            <input id="alteaBookingSearch" style="height:28px;min-width:300px;flex:1" placeholder="Booking reference, PNR, supplier order, passenger or route">
+            <input id="alteaBookingSearch" value="${escapeAttr(deskSync.query)}" maxlength="250" style="height:28px;min-width:0;flex:1 1 220px" placeholder="Booking reference, PNR, supplier order, passenger or route">
             <button class="primary" data-action="search-altea-bookings">Search</button>
           </div>
           <div id="alteaBookingsTable">${alteaBookingTable(state.alteaBookings)}</div>
@@ -1394,7 +1394,8 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
 
 
     function alteaBookingTable(bookings) {
-      if (!bookings.length) return emptyState("▧", "No ALTEA bookings loaded", "Create a booking or search the internal booking ledger.");
+      if (!deskSync.lastRead&&!bookings.length) return "";
+      if (!bookings.length) return emptyState("▧", deskSync.query?"No matching reservations":"No reservations found", "Search the internal booking ledger or create a booking.");
       return `<table class="data-table"><thead><tr><th>SKANDI / PNR</th><th>Supplier</th><th>Route</th><th>Travel</th><th>Total</th><th>Status</th><th>Ticketing</th></tr></thead><tbody>
         ${bookings.map(b=>`<tr>
           <td><button class="link mono" data-action="open-altea-booking" data-booking-id="${escapeAttr(b.id)}">${escapeHTML(b.bookingReference || b.pnrLocator || b.id)}</button><br><small class="muted">${escapeHTML(b.supplierBookingReference || "")}</small></td>
@@ -1846,6 +1847,9 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       $$("[data-action]", main).forEach(bindAction);
 
 
+      $("#alteaBookingSearch")?.addEventListener("keydown",event=>{
+        if(event.key==="Enter"&&!event.isComposing)readLedger(event.target.value.trim());
+      });
       const searchForm = $("#flightSearchForm");
       if (searchForm) {
         searchForm.addEventListener("submit", submitSearch);
@@ -1889,8 +1893,8 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       element.addEventListener("click", async () => {
         const action = element.dataset.action;
         if (action === "refresh-orders") loadOrders();
-        if (action === "refresh-all") { loadOrders(); post("ALTEA_UNIFIED_BOOTSTRAP",{}, {busy:false}); }
-        if (action === "search-altea-bookings") post("ALTEA_SEARCH_BOOKINGS",{query:$("#alteaBookingSearch")?.value||"",limit:100});
+        if (action === "refresh-all") readLedger("",1,true);
+        if (action === "search-altea-bookings") readLedger($("#alteaBookingSearch")?.value.trim()||"");
         if (action === "open-altea-booking") post("ALTEA_GET_BOOKING",{bookingId:element.dataset.bookingId});
         if (action === "refresh-booking-file" && state.alteaWorkspace?.booking?.id) post("ALTEA_GET_BOOKING",{bookingId:state.alteaWorkspace.booking.id});
         if (action === "select-passenger") { state.selectedPassengerId=element.dataset.passengerId||""; navigate("passengers"); }
@@ -2490,27 +2494,31 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
 
     function handleParentMessage(event) {
       if (event.source !== window.parent) return;
-      const message = event.data || {};
-      if (message.source !== PARENT_SOURCE) return;
-      state.bridgeConnected = true;
+      const message = typeof event.data==="string"
+        ? (()=>{try{return JSON.parse(event.data)}catch(_){return null}})()
+        : event.data;
+      if (message?.source !== PARENT_SOURCE) return;
       if (message.type !== "DUFFEL_PROGRESS") settle(message.requestId);
       const payload = message.payload || {};
 
 
-      // Wix page code sends this after attaching html.onMessage().
-      // Re-send the child startup events so iframe/page-code load order cannot lose the handshake.
       if (message.type === "DUFFEL_PARENT_READY") {
-        // Parent message validated: bridgeConnected updated above; Duffel not yet ready.
-        if (state.activeView === "dashboard") render();
-        post("DUFFEL_APP_READY", { version: "R-006.3-unified", retry: true }, { busy: false });
-        post("ALTEA_UNIFIED_BOOTSTRAP", { version: "R-006.3-unified", retry: true }, { busy: false });
-        post("INVENTORY_SEARCH_SELLABLE", { query: "" }, { busy: false });
-        post("ALTEA_ENTERPRISE_MODULE_READY", {
-          version: "R-006.3-unified",
-          capabilities: ["master_booking","skandi_club","package_charter","documents_vouchers","travel_requirements_adapter","transfer_departure_control","manifests"]
-        }, { busy: false });
+        state.bridgeConnected = true;
+        if(payload.independentLedger)deskSync.supportsContext=true;
+        updateDeskStatus();
+        if(!deskSync.parentSeen){
+          deskSync.parentSeen=true;
+          // Give an in-flight page handler a chance to acknowledge the first read.
+          const original=deskSync.active.get("ledger")?.id;
+          if(original)window.setTimeout(()=>{
+            if(!deskSync.acknowledged&&deskSync.attempt===1&&deskSync.active.get("ledger")?.id===original)
+              readLedger(deskSync.query,2);
+          },500);
+        }
         return;
       }
+      if(["DUFFEL_ERROR","ALTEA_ERROR"].includes(message.type)&&payload.code==="AUTH_REQUIRED")
+        deskFailure("ledger","AUTH_REQUIRED");
       if (message.type === "DUFFEL_ORDER_CREATED" || message.type === "DUFFEL_ORDER_RESULT") {
         const created = message.type === "DUFFEL_ORDER_CREATED";
         if (created && (!state.orderCreateRequestId || message.requestId !== state.orderCreateRequestId)) return;
@@ -2578,12 +2586,21 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       }
 
       if (message.type === "DUFFEL_BOOTSTRAP_RESULT") {
-        state.bridgeConnected = true;state.connected = true;
         state.environment = payload.environment || "Duffel";
         state.preferences.currency = payload.defaultCurrency || state.preferences.currency;
-        // Duffel readiness was established by the successful bootstrap response.
-        if (Array.isArray(payload.orders)) state.orders = payload.orders;
-        render();
+        state.orders = payload.orders;
+        if(["dashboard","orders","reports"].includes(state.activeView)){
+          // A delayed order feed must not erase what the agent is typing.
+          const filter=$("#alteaBookingSearch")?.value;
+          const command=$('[data-res-form="cmd"] input')?.value;
+          const focused=document.activeElement;
+          render();
+          const next=$("#alteaBookingSearch"),cmd=$('[data-res-form="cmd"] input');
+          if(next&&filter!==undefined)next.value=filter;
+          if(cmd&&command!==undefined)cmd.value=command;
+          if(focused?.id==="alteaBookingSearch")next?.focus();
+          if(focused?.name==="cmd")cmd?.focus();
+        }
         return;
       }
       if (message.type === "DUFFEL_OFFERS_RESULT") {
@@ -2779,14 +2796,11 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         return;
       }
       if (message.type === "ALTEA_UNIFIED_BOOTSTRAP_RESULT") {
-        state.bridgeConnected = true;
-        state.connected = true;
-        state.agentKey=payload.session?.profile?.id||"";
-        state.canWriteWork=Boolean(state.agentKey)&&payload.session?.permissionPreset!=="read-only";
-        state.alteaBookings=payload.bookings||[];
-        state.inventory=payload.inventory||[];
-        state.requirements=payload.requirements||[];
-        if(["dashboard","orders","requirements","services","queues"].includes(state.activeView))render();
+        // Compatibility with older Wix controllers that return identity only here.
+        if(!state.agentKey&&payload.session)setDeskSession(payload.session);
+        if(Array.isArray(payload.inventory))state.inventory=payload.inventory;
+        if(Array.isArray(payload.requirements))state.requirements=payload.requirements;
+        if(["requirements","services","packagebuilder"].includes(state.activeView))render();
         return;
       }
       if (message.type === "INVENTORY_SEARCH_RESULT") {
@@ -2802,12 +2816,6 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         if(message.requestId!==state.packageTransferRequestId||payload.bookingId!==state.alteaWorkspace?.booking?.id)return;
         state.packageTransferRequestId="";state.packageTransferMatches=payload.packageTransfers||null;state.packageTransferError=payload.packageTransfers?"":"The host did not return package transfer matches.";render();return;
       }
-      if (message.type === "ALTEA_BOOKINGS_RESULT") {
-        state.alteaBookings=payload.bookings||[];
-        if(state.activeView==="orders")render();
-        return;
-      }
-
       if (message.type === "ALTEA_LOCAL_BOOKING_CREATED") {
         state.alteaWorkspace=payload.workspace||null;
         if(payload.workspace?.booking)upsertAlteaBooking(payload.workspace.booking);
@@ -2921,7 +2929,6 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
           return;
         }
         // A single provider failure does not imply the Wix parent bridge is offline.
-        if (payload.code === "AUTH_REQUIRED") { state.connected = false; render(); }
         toast("Action failed", payload.message || "The reservation action could not be completed.", "danger");
       }
     }
@@ -3239,27 +3246,171 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     }
 
 
-    function startBridgeHandshake() {
-      let attempts = 0;
-      const sendReady = () => {
-        attempts += 1;
-        post("DUFFEL_APP_READY", { version: "R-006.3-unified", attempt: attempts }, { busy: false });
-        post("ALTEA_UNIFIED_BOOTSTRAP", { version: "R-006.3-unified", attempt: attempts }, { busy: false });
-      };
-      sendReady();
-      const retryTimer = window.setInterval(() => {
-        if (state.bridgeConnected || attempts >= 10) {
-          window.clearInterval(retryTimer);
+    // Only a matching, successful ledger read can establish the Reservations
+    // connection. A Wix configuration message or a supplier reply cannot.
+    const deskSync = {
+      active:new Map(), unavailable:new Map(), query:"", lastRead:"",
+      error:"", servicesStarted:false, supportsContext:false, footer:"",
+      acknowledged:false, parentSeen:false, attempt:0
+    };
+    const deskTypes = {
+      ledger:["ALTEA_SEARCH_BOOKINGS","ALTEA_BOOKINGS_RESULT"],
+      services:["ALTEA_UNIFIED_BOOTSTRAP","ALTEA_UNIFIED_BOOTSTRAP_RESULT"],
+      supplier:["DUFFEL_APP_READY","DUFFEL_BOOTSTRAP_RESULT"]
+    };
+
+    function updateDeskStatus() {
+      const loading=deskSync.active.has("ledger");
+      const summary=deskSync.error || (loading
+        ? (deskSync.attempt>1?"Retrying Reservations…":"Loading reservations…")
+        : state.connected?"Reservations connected":"Waiting for Reservations…");
+      const time=deskSync.lastRead?"Last read "+deskSync.lastRead:"";
+      const status=$("#reservationHealth");
+      if(status){
+        const unavailable=Array.from(deskSync.unavailable.values()).join(", ");
+        const pending=deskSync.active.has("services")||deskSync.active.has("supplier");
+        const details=[time,pending?"Loading services…":"",unavailable?"Unavailable · "+unavailable:""].filter(Boolean).join(" · ");
+        status.className="reservation-health "+(deskSync.error?"failed":unavailable?"partial":loading?"loading":"ready");
+        status.innerHTML=`<span><strong>${escapeHTML(summary)}</strong>${details?" · "+escapeHTML(details):""}</span>`;
+        if(!loading&&(deskSync.error||unavailable&&!pending)){
+          const retry=document.createElement("button");
+          retry.className="secondary";retry.type="button";
+          retry.textContent=deskSync.error?"Retry connection":"Retry services";
+          retry.onclick=()=>deskSync.error?readLedger(deskSync.query,1,true):loadDeskServices();
+          status.append(retry);
+        }
+      }
+      if(!deskSync.supportsContext)return;
+      const text=loading?"LOADING RESERVATIONS":state.connected?"RESERVATIONS CONNECTED":"RESERVATIONS OFFLINE";
+      if(deskSync.footer===text)return;
+      deskSync.footer=text;
+      window.parent.postMessage({source:CHILD_SOURCE,type:"ALTEA_SYSTEM_CONTEXT",payload:{
+        connected:state.connected,systemMessage:{text,type:loading?"info":state.connected?"success":"error"}
+      }},"*");
+    }
+
+    function clearDeskRequest(key) {
+      window.clearTimeout(deskSync.active.get(key)?.timer);
+      deskSync.active.delete(key);
+    }
+
+    function requestDeskRead(key,payload) {
+      clearDeskRequest(key);
+      const id=post(deskTypes[key][0],payload,{busy:false,deskRead:key});
+      const timer=window.setTimeout(()=>{
+        if(deskSync.active.get(key)?.id!==id)return;
+        clearDeskRequest(key);
+        if(key==="ledger"&&deskSync.attempt===1){
+          readLedger(deskSync.query,2);
           return;
         }
-        sendReady();
-      }, 1200);
+        deskFailure(key,"TIMEOUT");
+      },key==="ledger"?12000:20000);
+      deskSync.active.set(key,{id,timer});
+    }
+
+    function readLedger(query="",attempt=1,refresh=false) {
+      deskSync.query=query;
+      deskSync.attempt=attempt;
+      deskSync.error="";
+      deskSync.acknowledged=false;
+      if(refresh)deskSync.servicesStarted=false;
+      state.connected=false;
+      requestDeskRead("ledger",{query,limit:query?100:250});
+      updateDeskStatus();
+    }
+
+    function loadDeskServices() {
+      deskSync.servicesStarted=true;
+      deskSync.unavailable.clear();
+      requestDeskRead("services",{servicesOnly:true});
+      requestDeskRead("supplier",{});
+      updateDeskStatus();
+    }
+
+    function deskFailure(key,code) {
+      const denied=["AUTH_REQUIRED","ALTEA_ACCESS_DENIED"].includes(code);
+      if(denied){
+        for(const name of deskSync.active.keys())clearDeskRequest(name);
+        deskSync.lastRead="";
+        deskSync.unavailable.clear();
+        state.alteaBookings=[];state.agentKey="";state.canWriteWork=false;
+      }
+      if(key==="ledger"||denied){
+        state.connected=false;
+        const messages={
+          AUTH_REQUIRED:"Your staff session expired. Sign in again.",
+          ALTEA_ACCESS_DENIED:"Your staff account needs Reservations access.",
+          MODULE_LOAD_ERROR:"Wix could not load the Reservations desk (MODULE_LOAD_ERROR).",
+          TIMEOUT:deskSync.acknowledged?"The booking list timed out.":"The Wix Reservations page did not respond.",
+          INCOMPLETE:"The booking list was incomplete."
+        };
+        deskSync.error=Object.prototype.hasOwnProperty.call(messages,code)?messages[code]:"Could not load reservations.";
+        if(deskSync.lastRead)deskSync.error+=" Showing the last successful result.";
+        if(["dashboard","orders"].includes(state.activeView))render();
+      }else{
+        const label=key==="supplier"?"supplier orders":"inventory, transfers and travel guidance";
+        deskSync.unavailable.set(key,label+(code==="MODULE_LOAD_ERROR"?" (MODULE_LOAD_ERROR)":""));
+      }
+      updateDeskStatus();
+    }
+
+    function acceptDeskMessage(message) {
+      const id=String(message.requestId||"");
+      // The prefix lets late replies expire without keeping a growing ID list.
+      const key=/^desk_(ledger|services|supplier)_/.exec(id)?.[1];
+      if(!key)return !Object.values(deskTypes).some(([,result])=>result===message.type);
+      if(deskSync.active.get(key)?.id!==id)return false;
+      state.bridgeConnected=true;
+      const {type,payload={}}=message;
+      if(type==="DUFFEL_PROGRESS")return false;
+      if(type==="ALTEA_LEDGER_PROGRESS"&&key==="ledger"){
+        deskSync.supportsContext=true;
+        deskSync.acknowledged=true;
+        updateDeskStatus();
+        return false;
+      }
+      clearDeskRequest(key);
+      if(type!==deskTypes[key][1]||!payload||payload.ok===false){
+        deskFailure(key,payload?.code);
+        return false;
+      }
+      if(key==="ledger"){
+        if(payload.ok!==true||!Array.isArray(payload.bookings)||payload.bookings.some(row=>!row?.id)){
+          deskFailure(key,"INCOMPLETE");
+          return false;
+        }
+        state.alteaBookings=payload.bookings;
+        state.connected=true;
+        deskSync.lastRead=new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+        if(payload.session)setDeskSession(payload.session);
+        if(!deskSync.servicesStarted)loadDeskServices();
+        if(["dashboard","orders"].includes(state.activeView))render();
+        updateDeskStatus();
+        return false;
+      }
+      if(key==="services"){
+        const missing=[];
+        if(!Array.isArray(payload.inventory))missing.push("inventory");
+        if(!Array.isArray(payload.transferDepartures))missing.push("transfers");
+        if(!Array.isArray(payload.requirements))missing.push("travel guidance");
+        if(missing.length)deskSync.unavailable.set(key,missing.join(", "));
+      }else if(!Array.isArray(payload.orders)){
+        deskFailure(key,"INCOMPLETE");return false;
+      }
+      updateDeskStatus();
+      return true;
+    }
+
+    function setDeskSession(session) {
+      state.agentKey=session?.profile?.id||"";
+      state.canWriteWork=Boolean(state.agentKey)&&session?.permissionPreset!=="read-only";
     }
 
 
     bindShellEvents();
     render();
-    startBridgeHandshake();
+    readLedger();
   
 
 

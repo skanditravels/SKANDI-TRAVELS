@@ -399,6 +399,10 @@ function agentCloseGuard(id){return !agentTools || agentTools.close(id);}
         <div id="res-body"></div>${controls}`;
     }else panel.innerHTML=controls+(global?'<div id="res-body"></div>':"");
     main.prepend(panel);
+    const status=document.createElement("div");
+    status.id="reservationHealth";status.setAttribute("role","status");
+    main.prepend(status);
+    updateDeskStatus();
     updatePanel();
     if(global&&!queue.items&&!queue.notice)refreshQueue(true);
     if(b.id)runPresence();

@@ -122,3 +122,108 @@ test('Agent desk loads without the supplier facade and rejects unauthenticated a
     assert.doesNotMatch(read('src/backend/SKANDI_CORE/'+file+'.js'),/from ["'][^"']*\/(?:reservations|duffelAir|bookingDocuments|atbTicket)["']/);
   }
 });
+
+test('Only a matching ledger response connects the desk, including a verified empty ledger',t=>{
+  const {reply,sent,state,d,navigate}=desk(t);
+  const ledger=sent.find(m=>m.type==='ALTEA_SEARCH_BOOKINGS');
+  assert.ok(ledger);
+  for(const type of ['SKANDI_MASTER_CONFIG','ALTEA_HEADER_STATE','ALTEA_FOOTER_STATE','DUFFEL_PROGRESS'])
+    reply('other',type,{connected:true});
+  assert.equal(state.bridgeConnected,false);
+  reply('','DUFFEL_PARENT_READY',{independentLedger:true});
+  reply(ledger.requestId,'ALTEA_LEDGER_PROGRESS',{});
+  reply('other','ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[{id:'wrong'}]});
+  reply('other','DUFFEL_BOOTSTRAP_RESULT',{orders:[]});
+  assert.equal(state.bridgeConnected,true);
+  assert.equal(state.connected,false);
+  assert.equal(sent.filter(m=>m.type==='ALTEA_SEARCH_BOOKINGS').length,1);
+  assert.equal(sent.some(m=>m.type==='DUFFEL_APP_READY'),false);
+  navigate('orders');
+  assert.doesNotMatch(d.querySelector('#alteaBookingsTable').textContent,/No reservations/);
+  reply(ledger.requestId,'ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[],session:{profile:{id:'a'},permissionPreset:'read-only'}});
+  assert.equal(state.connected,true);
+  assert.equal(state.agentKey,'a');
+  assert.equal(state.canWriteWork,false);
+  assert.match(d.querySelector('#alteaBookingsTable').textContent,/No reservations found/);
+  const chrome=sent.filter(m=>m.type==='ALTEA_SYSTEM_CONTEXT').at(-1);
+  assert.equal(chrome.payload.connected,true);
+  assert.deepEqual(Object.keys(chrome.payload).sort(),['connected','systemMessage']);
+  assert.equal(sent.filter(m=>m.type==='DUFFEL_APP_READY').length,1);
+  assert.equal(sent.find(m=>m.type==='ALTEA_UNIFIED_BOOTSTRAP').payload.servicesOnly,true);
+});
+test('Inventory and supplier failures leave real bookings accessible and retry services only',t=>{
+  const {sent,d,state,reply,navigate}=desk(t);
+  const message=type=>sent.filter(m=>m.type===type).at(-1);
+  reply(message('ALTEA_SEARCH_BOOKINGS').requestId,'ALTEA_BOOKINGS_RESULT',{
+    ok:true,bookings:[{id:'file',bookingReference:'SAMPLE1',currency:'USD'}]});
+  reply(message('ALTEA_UNIFIED_BOOTSTRAP').requestId,'ALTEA_ERROR',{code:'MODULE_LOAD_ERROR'});
+  reply(message('DUFFEL_APP_READY').requestId,'DUFFEL_ERROR',{code:'SUPPLIER_FAILED'});
+  navigate('orders');
+  const status=()=>d.querySelector('#reservationHealth').textContent;
+  assert.match(status(),/connected.*Unavailable.*inventory.*supplier orders/);
+  assert.match(d.querySelector('#alteaBookingsTable').textContent,/SAMPLE1/);
+  d.querySelector('#reservationHealth button').click();
+  assert.equal(sent.filter(m=>m.type==='ALTEA_SEARCH_BOOKINGS').length,1);
+  reply(message('DUFFEL_APP_READY').requestId,'DUFFEL_BOOTSTRAP_RESULT',{orders:[]});
+  reply(message('ALTEA_UNIFIED_BOOTSTRAP').requestId,'ALTEA_UNIFIED_BOOTSTRAP_RESULT',{
+    bookings:[],requirements:[],inventory:[],transferDepartures:[],session:{profile:{id:'a'}}});
+  assert.equal(state.connected,true);
+  assert.equal(state.alteaBookings[0].id,'file');
+  assert.doesNotMatch(status(),/Unavailable/);
+  assert.equal(state.busyCount,0);
+});
+test('Desk rejects incomplete replies and stale searches and clears results on access denial',t=>{
+  const {sent,reply,state,navigate,d}=desk(t);
+  const latest=()=>sent.filter(m=>m.type==='ALTEA_SEARCH_BOOKINGS').at(-1).requestId;
+  const health=()=>d.querySelector('#reservationHealth');
+  reply(latest(),'ALTEA_BOOKINGS_RESULT',{ok:true});
+  assert.match(health().textContent,/incomplete/);
+  health().querySelector('button').click();
+  reply(latest(),'ALTEA_ERROR',{code:'MODULE_LOAD_ERROR'});
+  assert.match(health().textContent,/MODULE_LOAD_ERROR/);
+  health().querySelector('button').click();
+  reply(latest(),'ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[]});
+  navigate('orders');
+  const search=value=>{
+    d.querySelector('#alteaBookingSearch').value=value;
+    d.querySelector('[data-action="search-altea-bookings"]').click();
+    return latest();
+  };
+  const a=search('OLD'),b=search('NEW');
+  const success=id=>({ok:true,bookings:[{id,bookingReference:id,currency:'SEK'}]});
+  reply(b,'ALTEA_BOOKINGS_RESULT',success('NEW'));
+  reply(a,'ALTEA_BOOKINGS_RESULT',success('OLD'));
+  reply(sent.find(m=>m.type==='ALTEA_UNIFIED_BOOTSTRAP').requestId,'ALTEA_UNIFIED_BOOTSTRAP_RESULT',
+    {inventory:[],bookings:[{id:'old'}],requirements:[],transferDepartures:[]});
+  assert.equal(state.alteaBookings[0].id,'NEW');
+  assert.equal(d.querySelector('#alteaBookingSearch').value,'NEW');
+  reply(search('NEXT'),'ALTEA_ERROR',{code:'LEDGER_READ_FAILED'});
+  assert.equal(state.connected,false);
+  assert.match(health().textContent,/last successful result/);
+  assert.equal(state.alteaBookings[0].id,'NEW');
+  reply(search('NEW'),'ALTEA_ERROR',{code:'ALTEA_ACCESS_DENIED'});
+  assert.equal(state.alteaBookings.length,0);
+  assert.doesNotMatch(d.querySelector('#alteaBookingsTable').textContent,/NEW/);
+  assert.match(health().textContent,/access/);
+});
+test('A silent page or a lost response gets one automatic read retry, never a write',t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {sent,reply,d,state}=desk(t);
+  const reads=()=>sent.filter(m=>m.type==='ALTEA_SEARCH_BOOKINGS');
+  reply('','SKANDI_MASTER_CONFIG',{staff:{authorized:true}});
+  t.mock.timers.tick(12001);
+  assert.equal(reads().length,2);
+  reply(reads()[0].requestId,'ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[]});
+  assert.equal(state.connected,false);
+  reply(reads()[1].requestId,'ALTEA_LEDGER_PROGRESS',{});
+  t.mock.timers.tick(30000);
+  assert.match(d.querySelector('#reservationHealth').textContent,/timed out.*Retry connection/);
+  assert.equal(reads().length,2);
+  assert.equal(sent.some(m=>m.type==='ALTEA_AGENT_WORK'),false);
+  d.querySelector('#reservationHealth button').click();
+  reply(reads()[2].requestId,'ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[]});
+  assert.equal(state.connected,true);
+  t.mock.timers.tick(21000);
+  assert.match(d.querySelector('#reservationHealth').textContent,/connected.*Unavailable/);
+  assert.equal(state.busyCount,0);
+});

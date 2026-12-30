@@ -8,7 +8,6 @@
   "use strict";
 
 
-  const ENTERPRISE_VERSION = "R-006.3-unified";
 
 
   [
@@ -1529,7 +1528,7 @@ function openSkandiCheckout(){
 
   window.addEventListener("message",event=>{
     if(event.source!==window.parent)return;const m=event.data||{};if(m.source!==PARENT_SOURCE)return;const p=m.payload||{};
-    if(m.type==="ALTEA_UNIFIED_BOOTSTRAP_RESULT"){state.travelRequirementsProvider=p.travelRequirementsProvider||p.timaticProvider||state.travelRequirementsProvider||null;if(Array.isArray(p.transferDepartures))state.transferDcsDepartures=p.transferDepartures;state.transferDcsPersistence=Boolean(p.transferDcsPersistence||p.capabilities?.transferDcsPersistence||p.capabilities?.transferDcs);}
+    if(m.type==="ALTEA_UNIFIED_BOOTSTRAP_RESULT"){state.travelRequirementsProvider=p.travelRequirementsProvider||p.timaticProvider||state.travelRequirementsProvider||null;if(Array.isArray(p.transferDepartures))state.transferDcsDepartures=p.transferDepartures;state.transferDcsPersistence=Boolean(p.transferDcsPersistence??p.capabilities?.transferDcsPersistence??p.capabilities?.transferDcs);}
     if(m.type==="ALTEA_TRANSFER_DCS_BOOTSTRAP_RESULT"){state.transferDcsDepartures=Array.isArray(p.departures)?p.departures:[];state.transferDcsPersistence=Boolean(p.persistenceAvailable??true);if(state.activeView==="departure"||state.activeView==="baggage")render();}
     if(m.type==="ALTEA_TRANSFER_DCS_PASSENGER_UPDATED"||m.type==="ALTEA_TRANSFER_DCS_DEPARTURE_UPDATED"){if(p.workspace)state.alteaWorkspace=p.workspace;if(Array.isArray(p.departures)){const scope=p.workspace?.booking?.id||p.departures[0]?.bookingId;state.transferDcsDepartures=scope?[...state.transferDcsDepartures.filter(d=>d.bookingId!==scope),...p.departures]:p.departures;}if(p.opsManaged)toast("Transfer check-off saved","Confirmed by OPS allocation service.","success");if(state.activeView==="departure"||state.activeView==="baggage")render();}
     if(m.type==="ALTEA_BOOKING_RESULT"||m.type==="ALTEA_LOCAL_BOOKING_CREATED"||m.type==="ALTEA_BOOKING_UPDATED"||m.type==="ALTEA_DCS_PASSENGER_UPDATED"){if(p.workspace){state.alteaWorkspace=p.workspace;if(p.workspace.booking)upsertAlteaBooking(p.workspace.booking)}if(["booking","packagebuilder","departure","manifests"].includes(state.activeView))render();}
@@ -1559,5 +1558,5 @@ function openSkandiCheckout(){
   });
 
 
-  post("ALTEA_ENTERPRISE_MODULE_READY",{version:ENTERPRISE_VERSION,capabilities:["master_booking","skandi_club","package_charter","documents_vouchers","travel_requirements_adapter","transfer_departure_control","manifests"]},{busy:false});
+
 })();
