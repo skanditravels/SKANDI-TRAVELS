@@ -34,7 +34,8 @@ function harness({b={...booking},p=[pax],supplier={...offer},ready=true,triggerF
   };
   const code=core.slice(core.indexOf('const EXPERIENCE_OFFER_TABLE='),core.indexOf('function reservationManagedDepartureQuote(')).replace(/^export /gm,'');
   const api=new Function(...Object.keys(dependencies),code+';return {createExternalExperienceOfferCore,requestExternalExperiencePaymentCore};')(...Object.values(dependencies));
-  return {...api,emails,rpcCalls,patchCalls,historyCalls,getRow:()=>row};
+  return {...api,requestExternalExperiencePaymentCore:input=>api.requestExternalExperiencePaymentCore(input,dependencies),
+    emails,rpcCalls,patchCalls,historyCalls,getRow:()=>row};
 }
 test('offer derives recipient, supplier link, price and agent from authoritative records',async()=>{
  const h=harness(),r=await h.createExternalExperienceOfferCore(input),p=h.rpcCalls[0].body.p_offer;

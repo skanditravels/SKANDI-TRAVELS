@@ -103,11 +103,11 @@ test("Malformed ledger data and transport failures never look like a successful 
   }
 });
 test("Combined bootstrap preserves available services and propagates session failures",async()=>{
-  const src=backend("reservations.web");
-  const body=src.slice(src.indexOf("async function unifiedBootstrap"),src.indexOf("async function updatePassengerAndRefresh"));
+  const src=backend("reservations");
+  const body=src.slice(src.indexOf("async function unifiedBootstrap"),src.indexOf("export async function createAlteaLocalBookingCore"));
   let base=async()=>({bookings:[{id:"a"}],requirements:[]});
   const start=compile(body,{
-    VERSION:"v",ACTION_CONTRACT_VERSION:"v",getAlteaUnifiedBootstrapCore:input=>base(input),
+    RESERVATIONS_FACADE_VERSION:"v",RESERVATIONS_ACTION_CONTRACT_VERSION:"v",getAlteaUnifiedBootstrapCore:input=>base(input),
     searchReservationInventoryCore:async()=>{throw Error("offline");},
     getTransferDcsBootstrapCore:async()=>({departures:[],persistenceAvailable:true})
   },"unifiedBootstrap");
@@ -128,7 +128,7 @@ test("Supplier order failures remain identifiable and services-only reads never 
     getDuffelEnvironment:async()=>"test",listDuffelOrdersCore:async()=>{throw new Error("unreachable");}
   },"getDuffelWorkspaceBootstrapCore");
   await assert.rejects(supplier(),/unreachable/);
-  const bootstrap=compile(core.slice(core.indexOf("export async function getAlteaUnifiedBootstrapCore"),core.indexOf("export async function createAlteaLocalBookingCore")),{
+  const bootstrap=compile(core.slice(core.indexOf("export async function getAlteaUnifiedBootstrapCore"),core.indexOf("export const RESERVATIONS_FACADE_VERSION")),{
     requireReservationsAccessCore:async()=>agent,RESERVATIONS_CORE_VERSION:"v",
     searchAlteaBookingsCore:()=>assert.fail("duplicate ledger read"),
     select:async table=>{assert.equal(table,"travel_requirements");return [];}

@@ -117,7 +117,7 @@ test('Agent desk loads without the supplier facade and rejects unauthenticated a
   const route=routes(run,async()=>{throw new Error('MODULE_LOAD_ERROR')});
   assert.equal((await route('ALTEA_AGENT_WORK',{command:'QUEUE'})).responseType,'ALTEA_AGENT_RESULT');
   assert.equal(calls,2);
-  await assert.rejects(route('ALTEA_GET_BOOKING',{}),/MODULE_LOAD_ERROR/);
+  await assert.rejects(route('ALTEA_GENERATE_DOCUMENT',{}),/MODULE_LOAD_ERROR/);
   for(const file of ['reservationDesk.web','reservationAccess','reservationWork']){
     assert.doesNotMatch(read('src/backend/SKANDI_CORE/'+file+'.js'),/from ["'][^"']*\/(?:reservations|duffelAir|bookingDocuments|atbTicket)["']/);
   }
@@ -226,4 +226,39 @@ test('A silent page or a lost response gets one automatic read retry, never a wr
   t.mock.timers.tick(21000);
   assert.match(d.querySelector('#reservationHealth').textContent,/connected.*Unavailable/);
   assert.equal(state.busyCount,0);
+});
+
+test('The reported module error identifies an older Wix controller and retry leaves healthy orders alone',t=>{
+  const {sent,d,reply,state}=desk(t);
+  const get=type=>sent.filter(m=>m.type===type);
+  const answer=(type,response,data)=>reply(get(type).at(-1).requestId,response,data);
+  answer('ALTEA_SEARCH_BOOKINGS','ALTEA_LEDGER_PROGRESS',{});
+  answer('ALTEA_SEARCH_BOOKINGS','ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[]});
+  answer('DUFFEL_APP_READY','DUFFEL_BOOTSTRAP_RESULT',{orders:[]});
+  answer('ALTEA_UNIFIED_BOOTSTRAP','ALTEA_ERROR',{code:'MODULE_LOAD_ERROR'});
+  const health=()=>d.querySelector('#reservationHealth');
+  assert.match(health().textContent,/Reservations connected.*MODULE_LOAD_ERROR.*previous Wix Reservations controller/);
+  health().querySelector('button').click();
+  assert.equal(get('DUFFEL_APP_READY').length,1);
+  assert.equal(get('ALTEA_SEARCH_BOOKINGS').length,1);
+  assert.equal(get('ALTEA_UNIFIED_BOOTSTRAP').length,2);
+  answer('ALTEA_UNIFIED_BOOTSTRAP','ALTEA_UNIFIED_BOOTSTRAP_RESULT',{inventory:[],transferDepartures:[],requirements:[]});
+  assert.equal(state.connected,true);
+  assert.doesNotMatch(health().textContent,/previous|Unavailable/);
+});
+
+test('An updated Wix controller reports the affected service and retries only that service',t=>{
+  const {sent,d,reply}=desk(t);
+  const get=type=>sent.filter(m=>m.type===type);
+  const answer=(type,response,data)=>reply(get(type).at(-1).requestId,response,data);
+  answer('ALTEA_SEARCH_BOOKINGS','ALTEA_LEDGER_PROGRESS',{independentServiceReads:true});
+  answer('ALTEA_SEARCH_BOOKINGS','ALTEA_BOOKINGS_RESULT',{ok:true,bookings:[]});
+  answer('ALTEA_UNIFIED_BOOTSTRAP','ALTEA_UNIFIED_BOOTSTRAP_RESULT',{inventory:[],transferDepartures:[],requirements:[]});
+  answer('DUFFEL_APP_READY','DUFFEL_ERROR',{code:'MODULE_LOAD_ERROR'});
+  const health=d.querySelector('#reservationHealth');
+  assert.match(health.textContent,/supplier orders.*MODULE_LOAD_ERROR/);
+  assert.doesNotMatch(health.textContent,/previous|inventory|transfers/);
+  health.querySelector('button').click();
+  assert.equal(get('DUFFEL_APP_READY').length,2);
+  assert.equal(get('ALTEA_UNIFIED_BOOTSTRAP').length,1);
 });

@@ -34,8 +34,7 @@ function fixture(kind){
   const renderer=core("atbTicket",{...art,Buffer,PDFDocument:require("pdfkit"),SVGtoPDF:require("svg-to-pdfkit"),
     bwip:{toSVG(options){f.symbols.push(options);return require("bwip-js").toSVG(options);}}},"renderAtbTicket,atbTicketPdf");
   const {requireReservationsAccessCore:authorizeReservations}=core("reservationAccess",{getStaffPortalSessionCore:async()=>f.session},"requireReservationsAccessCore");
-  const api=core("reservations",{...renderer,createHash,authorizeReservations,
-    reservationEdition:async()=>null,
+  const api=core("reservations",{createHash,authorizeReservations,
     restRequest:async({table,method,body,query})=>{
       const rows=records[table];assert.ok(rows,table);
       if(method==="POST"){const row={id:randomUUID(),...structuredClone(body)};rows.push(row);return [structuredClone(row)];}
@@ -57,7 +56,7 @@ function fixture(kind){
     registerAssetUsageCore:async()=>{if(f.failLink)throw Error("unavailable");}
   },"generateAlteaBookingDocumentCore,requestedDocumentSpec,passengerPatch");
   f.generate=(documentType,options={})=>api.generateAlteaBookingDocumentCore({bookingId,passengerId,documentType,
-    ...(kind==="AIR"?{segmentId}:{componentId}),...options});
+    ...(kind==="AIR"?{segmentId}:{componentId}),...options},{...renderer,reservationEdition:async()=>null});
   return Object.assign(f,api);
 }
 for(const [request,variant,kind,title,field,prefix] of inputs){

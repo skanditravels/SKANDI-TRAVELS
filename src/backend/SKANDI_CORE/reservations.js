@@ -1,5 +1,4 @@
 import { htmlLetterhead } from "backend/SKANDI_CORE/documentLetterhead";
-import { reservationEdition } from "backend/SKANDI_CORE/bookingDocuments";
 // /src/backend/SKANDI_CORE/reservations.js
 // SKANDI ALTEA Reservations — canonical SKANDI-owned booking/operations logic.
 // SKANDI Backend Base 1.0 — B-007 Reservations core.
@@ -12,7 +11,6 @@ import { createHash } from "crypto";
 import { loadInventoryRankings, loadAllInventoryRows, rankInventoryRows } from "backend/SKANDI_CORE/inventoryRanking";
 import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
 import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
-import { experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore } from "backend/SKANDI_CORE/experiencePaymentEmail";
 import { restRequest, rpcRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
 import { readReservationLedgerCore, reservationSummary } from "backend/SKANDI_CORE/reservationLedger";
 import { requireReservationsAccessCore as authorizeReservations } from "backend/SKANDI_CORE/reservationAccess";
@@ -22,10 +20,6 @@ import {
   registerAssetUsageCore
 } from "backend/SKANDI_CORE/assets";
 import { checkExternalTravelRequirements } from "backend/SKANDI_CORE/travelRequirements";
-import { renderBookingConfirmation } from "backend/SKANDI_CORE/bookingConfirmation";
-import { renderAtbTicket, atbTicketPdf } from "backend/SKANDI_CORE/atbTicket";
-import { renderBagTag } from "backend/SKANDI_CORE/bagTag";
-import { renderInvoice } from "backend/SKANDI_CORE/invoice";
 
 
 export const RESERVATIONS_CORE_VERSION = "BACKEND-BASE-1.0-B007.6";
@@ -509,6 +503,37 @@ export async function getAlteaUnifiedBootstrapCore(input={}){
   };
 }
 
+
+export const RESERVATIONS_FACADE_VERSION = "BACKEND-BASE-1.0-B007.8";
+export const RESERVATIONS_ACTION_CONTRACT_VERSION = "3";
+// Older clients still use the combined response. A failed optional lookup
+// must not discard a valid ledger or advertise unavailable transfer control.
+export async function unifiedBootstrap(input={}){
+  const [baseResult,inventoryResult,dcsResult]=await Promise.allSettled([
+    getAlteaUnifiedBootstrapCore(input),
+    searchReservationInventoryCore({query:"",serviceDate:input.serviceDate||""}),
+    getTransferDcsBootstrapCore({})
+  ]);
+  const unavailable=[];
+  function value(result,name){
+    if(result.status==="fulfilled")return result.value;
+    const error=result.reason;
+    if(["AUTH_REQUIRED","ALTEA_ACCESS_DENIED"].includes(error?.code))throw error;
+    unavailable.push(name);
+    return null;
+  }
+  if(baseResult.status==="rejected"&&input.servicesOnly!==true)throw baseResult.reason;
+  const base=value(baseResult,"requirements");
+  const inventory=value(inventoryResult,"inventory");
+  const dcs=value(dcsResult,"transfers");
+  return {
+    ...base,unavailable,
+    ...(inventory?{inventory:inventory.items}:{}),
+    ...(dcs?{transferDepartures:dcs.departures}:{}),
+    transferDcsPersistence:!!dcs?.persistenceAvailable,
+    capabilities:{...base?.capabilities,wixBoundaryVersion:RESERVATIONS_FACADE_VERSION,actionContractVersion:RESERVATIONS_ACTION_CONTRACT_VERSION,shapeSafeActionDispatch:true,skandiOwnedFacade:true,providerWebMethodsPageBound:false,providerInternalized:true,inventoryControl:!!inventory,atomicInventory:true,transferDcs:!!dcs,transferDcsPersistence:!!dcs?.persistenceAvailable,skandiClub:true,documents:true,platformAssetDocuments:true,packageBuilder:true,airportAutocomplete:true,contextualInventorySuggestions:true,draftBookingDeletion:true,externalExperienceOffers:true}
+  };
+}
 
 export async function createAlteaLocalBookingCore(input={}){
   const session=await requireReservationsAccessCore({write:true});
@@ -1006,7 +1031,7 @@ export async function createExternalExperienceOfferCore(input={}){
   if(!row?.id||row.booking_id!==booking.id||row.selection_key!==selectionKey)throw experienceError("EXPERIENCE_OFFER_NOT_SAVED","No verified offer record was returned. Refresh the booking before retrying.");
   return {ok:true,offer:externalExperienceView(row)};
 }
-export async function requestExternalExperiencePaymentCore(input={}){
+export async function requestExternalExperiencePaymentCore(input={}, {experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore}){
   const session=await requireReservationsAccessCore({write:true}),agentId=actor(session);
   if(!agentId||!isUuid(input.offerId))throw experienceError("EXPERIENCE_OFFER_REQUIRED","Select a saved experience offer.");
   const booking=await experienceBooking(input.bookingId);
@@ -1550,7 +1575,7 @@ function bagTagSegmentsFromFlightDetails(booking,context){
     aircraft:segment.aircraftCode?{iataCode:segment.aircraftCode,name:segment.aircraft||""}:null
   }));
 }
-function renderGeneratedDocument({spec,booking,context,documentNumber,authority,input,edition}){
+function renderGeneratedDocument({spec,booking,context,documentNumber,authority,input,edition}, {renderBookingConfirmation,renderBagTag,renderAtbTicket,renderInvoice}){
   if(spec.variant==="BOOKING_CONFIRMATION"){
     return renderBookingConfirmation({
       edition,booking,passengers:context.passengers,segments:context.segments,
@@ -1619,7 +1644,7 @@ async function prepareGeneratedHtmlAsset({html,booking,documentId,documentNumber
     content:html,mimeType,documentId,manifestId
   };
 }
-export async function previewAlteaBookingConfirmationCore(input={}){
+export async function previewAlteaBookingConfirmationCore(input={}, {renderBookingConfirmation,reservationEdition}){
   await requireReservationsAccessCore();
   const id=clean(input.bookingId,80);if(!isUuid(id))throw new Error("BOOKING_REQUIRED");
   const booking=await bookingRow(id);if(!booking)throw new Error("BOOKING_NOT_FOUND");
@@ -1629,7 +1654,8 @@ export async function previewAlteaBookingConfirmationCore(input={}){
       components:context.components,documents:context.documents,documentNumber:"PREVIEW",generatedAt:now(),preview:true})};
 }
 
-export async function generateAlteaBookingDocumentCore(input={}){
+export async function generateAlteaBookingDocumentCore(input={}, renderers){
+  const {reservationEdition,atbTicketPdf}=renderers;
   const session=await requireReservationsAccessCore({write:true});
   const id=clean(input.bookingId,80);if(!isUuid(id))throw new Error("BOOKING_REQUIRED");
   const b=await bookingRow(id);if(!b)throw new Error("BOOKING_NOT_FOUND");
@@ -1647,7 +1673,7 @@ export async function generateAlteaBookingDocumentCore(input={}){
 
   const number=requestedDocNumber(input.documentNumber,spec.variant);
   const edition=await reservationEdition(b,spec.variant,false,context);
-  const html=renderGeneratedDocument({edition,spec,booking:b,context,documentNumber:number,authority,input});
+  const html=renderGeneratedDocument({edition,spec,booking:b,context,documentNumber:number,authority,input},renderers);
   const ticketPdf=ticket?await atbTicketPdf(html):null;
   const ticketMetadata=ticket?{ticketLayout:"ATB_V2",assetMimeType:"application/pdf"}:{};
   const rows=await insert("altea_documents",{
@@ -1916,13 +1942,13 @@ export async function updateTransferDcsDepartureCore(input={}){
   await history(input.bookingId||c.booking_id,"TRANSFER_DCS_DEPARTURE_UPDATED",{componentId:c.id,patch:obj(input.patch)},session);
   return{ok:true,componentId:c.id};
 }
-export async function recordTransferDcsDocumentCore(input={}){
+export async function recordTransferDcsDocumentCore(input={}, renderers){
   await requireReservationsAccessCore({write:true});
   const c=await componentRow(input.componentId||input.departureId);
   if(!c||c.booking_id!==input.bookingId||!upper(c.component_type,80).includes("TRANSFER"))throw new Error("TRANSFER_COMPONENT_REQUIRED");
   if(opsManagedTransfer(c))throw new Error("OPS_TRANSPORT_DCS_CHECKOFF_ONLY");
   return generateAlteaBookingDocumentCore({...input,componentId:input.componentId||input.departureId,
-    documentType:input.documentType||"TRANSFER_DOCUMENT"});
+    documentType:input.documentType||"TRANSFER_DOCUMENT"},renderers);
 }
 function manifestHtml(type,b,passengers,components,number){
   const rows=passengers.map((p,i)=>`<tr><td>${i+1}</td><td>${sheetText(p.display_name||`${p.first_name||""} ${p.last_name||""}`,300)}</td><td>${sheetText(p.pax_type,12)}</td><td>${sheetText(p.seat_number||"",20)}</td><td>${sheetText(p.checkin_status||"",80)}</td></tr>`).join("");

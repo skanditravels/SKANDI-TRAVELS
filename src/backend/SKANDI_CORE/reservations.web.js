@@ -3,8 +3,15 @@
 // V12 Reservations action contract. Provider calls remain internal to SKANDI_CORE.
 
 import { webMethod, Permissions } from "@wix/web-methods";
+import { reservationEdition } from "backend/SKANDI_CORE/bookingDocuments";
+import { experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore } from "backend/SKANDI_CORE/experiencePaymentEmail";
+import { renderBookingConfirmation } from "backend/SKANDI_CORE/bookingConfirmation";
+import { renderAtbTicket, atbTicketPdf } from "backend/SKANDI_CORE/atbTicket";
+import { renderBagTag } from "backend/SKANDI_CORE/bagTag";
+import { renderInvoice } from "backend/SKANDI_CORE/invoice";
 import {
-  RESERVATIONS_CORE_VERSION, requireReservationsAccessCore, requireReservationSyncReadyCore, recordSupplierSyncIssueCore, getAlteaUnifiedBootstrapCore,
+  RESERVATIONS_FACADE_VERSION as VERSION, RESERVATIONS_ACTION_CONTRACT_VERSION as ACTION_CONTRACT_VERSION,
+  RESERVATIONS_CORE_VERSION, requireReservationsAccessCore, requireReservationSyncReadyCore, recordSupplierSyncIssueCore, unifiedBootstrap,
   searchAlteaBookingsCore, getAlteaBookingWorkspaceCore, createAlteaLocalBookingCore,
   updateAlteaBookingCore, updateAlteaPassengerCore, createAlteaPassengerCore,
   addAlteaHistoryNoteCore, updateAlteaDocumentStatusCore, updateAlteaBookingComponentCore,
@@ -37,41 +44,15 @@ import {
   searchReservationAirportsCore, getReservationComponentSuggestionsCore, deleteUnconfirmedAlteaBookingCore
 } from "backend/SKANDI_CORE/reservationsExperience";
 
-const VERSION = "BACKEND-BASE-1.0-B007.8";
-const ACTION_CONTRACT_VERSION = "3";
+// These dependencies only run on the server. Inputs cannot supply renderers or a mailer.
+const renderers=Object.freeze({reservationEdition,renderBookingConfirmation,renderAtbTicket,atbTicketPdf,renderBagTag,renderInvoice});
+const experienceMailer=Object.freeze({experiencePaymentTriggerCore,dispatchExperiencePaymentEmailCore});
+
 const clean=(v,max=500)=>String(v??"").trim().slice(0,max);
 const upper=(v,max=500)=>clean(v,max).toUpperCase();
 function actionError(code,publicMessage=""){const e=new Error(code);e.code=code;if(publicMessage)e.publicMessage=publicMessage;return e;}
 async function workspace(bookingId){if(!bookingId)return null;try{return(await getAlteaBookingWorkspaceCore({bookingId})).workspace||null;}catch(_){return null;}}
 async function refreshResult(input={},result={}){const bookingId=input.bookingId||result?.booking?.id||result?.component?.booking_id||result?.component?.bookingId||result?.passenger?.booking_id||result?.passenger?.bookingId||null;return{...result,workspace:await workspace(bookingId)};}
-// Older clients still use the combined response. A failed optional lookup
-// must not discard a valid ledger or advertise unavailable transfer control.
-async function unifiedBootstrap(input={}){
-  const [baseResult,inventoryResult,dcsResult]=await Promise.allSettled([
-    getAlteaUnifiedBootstrapCore(input),
-    searchReservationInventoryCore({query:"",serviceDate:input.serviceDate||""}),
-    getTransferDcsBootstrapCore({})
-  ]);
-  const unavailable=[];
-  function value(result,name){
-    if(result.status==="fulfilled")return result.value;
-    const error=result.reason;
-    if(["AUTH_REQUIRED","ALTEA_ACCESS_DENIED"].includes(error?.code))throw error;
-    unavailable.push(name);
-    return null;
-  }
-  if(baseResult.status==="rejected"&&input.servicesOnly!==true)throw baseResult.reason;
-  const base=value(baseResult,"requirements");
-  const inventory=value(inventoryResult,"inventory");
-  const dcs=value(dcsResult,"transfers");
-  return {
-    ...base,unavailable,
-    ...(inventory?{inventory:inventory.items}:{}),
-    ...(dcs?{transferDepartures:dcs.departures}:{}),
-    transferDcsPersistence:!!dcs?.persistenceAvailable,
-    capabilities:{...base?.capabilities,wixBoundaryVersion:VERSION,actionContractVersion:ACTION_CONTRACT_VERSION,shapeSafeActionDispatch:true,skandiOwnedFacade:true,providerWebMethodsPageBound:false,providerInternalized:true,inventoryControl:!!inventory,atomicInventory:true,transferDcs:!!dcs,transferDcsPersistence:!!dcs?.persistenceAvailable,skandiClub:true,documents:true,platformAssetDocuments:true,packageBuilder:true,airportAutocomplete:true,contextualInventorySuggestions:true,draftBookingDeletion:true,externalExperienceOffers:true}
-  };
-}
 async function updatePassengerAndRefresh(i={}){return refreshResult(i,await updateAlteaPassengerCore(i));}
 async function addHistoryAndRefresh(i={}){return refreshResult(i,await addAlteaHistoryNoteCore(i));}
 async function updateDocumentAndRefresh(i={}){return refreshResult(i,await updateAlteaDocumentStatusCore(i));}
@@ -80,21 +61,21 @@ async function updateComponentAndRefresh(i={}){if(upper(i.status||i.patch?.statu
 async function createExperienceAndRefresh(i={}){
   const saved=await createExternalExperienceOfferCore(i);
   if(i.requestEmail!==true)return refreshResult(i,saved);
-  try{return refreshResult(i,await requestExternalExperiencePaymentCore({bookingId:i.bookingId,offerId:saved.offer.id}));}
+  try{return refreshResult(i,await requestExternalExperiencePaymentCore({bookingId:i.bookingId,offerId:saved.offer.id},experienceMailer));}
   catch(e){return refreshResult(i,{...saved,dispatchWarning:clean(e?.publicMessage||"Offer saved. Email request could not be verified; review the offer before retrying.",500)});}
 }
-async function requestExperienceAndRefresh(i={}){return refreshResult(i,await requestExternalExperiencePaymentCore(i));}
+async function requestExperienceAndRefresh(i={}){return refreshResult(i,await requestExternalExperiencePaymentCore(i,experienceMailer));}
 async function addInventoryAndRefresh(i={}){return refreshResult(i,await addReservationInventoryComponentCore(i));}
 async function releaseInventoryAndRefresh(i={}){return refreshResult(i,await releaseReservationInventoryComponentCore(i));}
 async function updateBookingAndRefresh(i={}){return refreshResult(i,await updateAlteaBookingCore(i));}
 async function linkClubAndRefresh(i={}){return refreshResult(i,await linkSkandiClubMemberCore(i));}
 async function pointsAndRefresh(i={}){return refreshResult(i,await adjustSkandiClubPointsCore(i));}
 async function requirementsAndRefresh(i={}){return refreshResult(i,await checkAlteaTravelRequirementsCore(i));}
-async function documentAndRefresh(i={}){return refreshResult(i,await generateAlteaBookingDocumentCore(i));}
+async function documentAndRefresh(i={}){return refreshResult(i,await generateAlteaBookingDocumentCore(i,renderers));}
 async function dcsPassengerAndRefresh(i={}){return refreshResult(i,await updateAlteaDcsPassengerCore(i));}
 async function transferPassengerAndRefresh(i={}){const result=await updateTransferDcsPassengerCore(i);const[currentWorkspace,dcs]=await Promise.all([workspace(i.bookingId),getTransferDcsBootstrapCore({bookingId:i.bookingId})]);return{...result,workspace:currentWorkspace,departures:dcs?.departures||[]};}
 async function transferDepartureAndRefresh(i={}){const result=await updateTransferDcsDepartureCore(i);const[currentWorkspace,dcs]=await Promise.all([workspace(i.bookingId),getTransferDcsBootstrapCore({bookingId:i.bookingId})]);return{...result,workspace:currentWorkspace,departures:dcs?.departures||[]};}
-async function transferDocumentAndRefresh(i={}){return refreshResult(i,await recordTransferDcsDocumentCore(i));}
+async function transferDocumentAndRefresh(i={}){return refreshResult(i,await recordTransferDcsDocumentCore(i,renderers));}
 async function syncSupplierOrder(order,bookingInput={},eventType="DUFFEL_ORDER_SYNCED"){
   if(!order?.id)throw actionError("ALTEA_SUPPLIER_ORDER_REQUIRED");
   const sync=await syncDuffelOrderToAlteaCore({order,bookingInput,eventType});
@@ -187,7 +168,7 @@ DUFFEL_SEARCH_CARS:["DUFFEL_CARS_RESULT",searchDuffelCarsCore],DUFFEL_QUOTE_CAR:
 ALTEA_UNIFIED_BOOTSTRAP:["ALTEA_UNIFIED_BOOTSTRAP_RESULT",unifiedBootstrap],ALTEA_SEARCH_BOOKINGS:["ALTEA_BOOKINGS_RESULT",searchAlteaBookingsCore],ALTEA_GET_BOOKING:["ALTEA_BOOKING_RESULT",getAlteaBookingWorkspaceCore],ALTEA_UPDATE_PASSENGER:["ALTEA_PASSENGER_UPDATED",updatePassengerAndRefresh],ALTEA_ADD_HISTORY_NOTE:["ALTEA_HISTORY_UPDATED",addHistoryAndRefresh],ALTEA_UPDATE_DOCUMENT_STATUS:["ALTEA_DOCUMENT_UPDATED",updateDocumentAndRefresh],ALTEA_CREATE_LOCAL_BOOKING:["ALTEA_LOCAL_BOOKING_CREATED",createAlteaLocalBookingCore],ALTEA_UPDATE_COMPONENT:["ALTEA_COMPONENT_UPDATED",updateComponentAndRefresh],ALTEA_CREATE_PASSENGER:["ALTEA_PASSENGER_CREATED",createPassengerAndRefresh],ALTEA_UPDATE_BOOKING:["ALTEA_BOOKING_UPDATED",updateBookingAndRefresh],ALTEA_DELETE_DRAFT_BOOKING:["ALTEA_DRAFT_BOOKING_DELETED",deleteUnconfirmedAlteaBookingCore],ALTEA_AIRPORT_SUGGEST:["ALTEA_AIRPORT_SUGGESTIONS_RESULT",searchReservationAirportsCore],ALTEA_COMPONENT_SUGGESTIONS:["ALTEA_COMPONENT_SUGGESTIONS_RESULT",getReservationComponentSuggestionsCore],
 ALTEA_SYNC_DUFFEL_ORDER:["ALTEA_DUFFEL_SYNC_RESULT",retrieveExplicitOrderSync],INVENTORY_SEARCH_SELLABLE:["INVENTORY_SEARCH_RESULT",searchReservationInventoryCore],ALTEA_CREATE_EXTERNAL_EXPERIENCE_OFFER:["ALTEA_EXTERNAL_EXPERIENCE_RESULT",createExperienceAndRefresh],ALTEA_REQUEST_EXTERNAL_EXPERIENCE_PAYMENT:["ALTEA_EXTERNAL_EXPERIENCE_RESULT",requestExperienceAndRefresh],INVENTORY_ADD_COMPONENT:["INVENTORY_COMPONENT_ADDED",addInventoryAndRefresh],INVENTORY_RELEASE_COMPONENT:["INVENTORY_COMPONENT_RELEASED",releaseInventoryAndRefresh],INVENTORY_BOOKING_STATUS:["INVENTORY_BOOKING_STATUS_RESULT",getReservationInventoryStatusCore],ALTEA_ADD_INVENTORY_COMPONENT:["ALTEA_COMPONENT_UPDATED",addInventoryAndRefresh],
 ALTEA_CLUB_SEARCH:["ALTEA_CLUB_SEARCH_RESULT",searchSkandiClubMembersCore],ALTEA_CUSTOMER_PROFILE_GET:["ALTEA_CUSTOMER_PROFILE_RESULT",getCustomerProfileCore],ALTEA_CLUB_LINK_MEMBER:["ALTEA_CLUB_MEMBER_LINKED",linkClubAndRefresh],ALTEA_CLUB_ADJUST_POINTS:["ALTEA_CLUB_MEMBER_UPDATED",pointsAndRefresh],ALTEA_TRAVEL_REQUIREMENTS_CHECK:["ALTEA_TRAVEL_REQUIREMENTS_RESULT",requirementsAndRefresh],
-ALTEA_GENERATE_DOCUMENT:["ALTEA_DOCUMENT_GENERATED",documentAndRefresh],ALTEA_PREVIEW_BOOKING_CONFIRMATION:["ALTEA_BOOKING_CONFIRMATION_PREVIEW",previewAlteaBookingConfirmationCore],ALTEA_GET_DOCUMENT:["ALTEA_DOCUMENT_RESULT",getAlteaDocumentCore],ALTEA_SEND_DOCUMENT:["ALTEA_DOCUMENT_SENT",requestAlteaDocumentDeliveryCore],ALTEA_FINALIZE_GENERATED_ASSET:["ALTEA_GENERATED_ASSET_FINALIZED",finalizeGeneratedReservationsAssetCore],ALTEA_DCS_UPDATE_PASSENGER:["ALTEA_DCS_PASSENGER_UPDATED",dcsPassengerAndRefresh],ALTEA_DCS_RECORD_DOCUMENT:["ALTEA_DCS_DOCUMENT_RECORDED",documentAndRefresh],ALTEA_TRANSFER_DCS_BOOTSTRAP:["ALTEA_TRANSFER_DCS_BOOTSTRAP_RESULT",getTransferDcsBootstrapCore],ALTEA_TRANSFER_DCS_UPDATE_PASSENGER:["ALTEA_TRANSFER_DCS_PASSENGER_UPDATED",transferPassengerAndRefresh],ALTEA_TRANSFER_DCS_UPDATE_DEPARTURE:["ALTEA_TRANSFER_DCS_DEPARTURE_UPDATED",transferDepartureAndRefresh],ALTEA_TRANSFER_DCS_RECORD_DOCUMENT:["ALTEA_DCS_DOCUMENT_RECORDED",transferDocumentAndRefresh],ALTEA_SEND_MANIFEST:["ALTEA_MANIFEST_SENT",sendAlteaManifestCore]
+ALTEA_GENERATE_DOCUMENT:["ALTEA_DOCUMENT_GENERATED",documentAndRefresh],ALTEA_PREVIEW_BOOKING_CONFIRMATION:["ALTEA_BOOKING_CONFIRMATION_PREVIEW",i=>previewAlteaBookingConfirmationCore(i,renderers)],ALTEA_GET_DOCUMENT:["ALTEA_DOCUMENT_RESULT",getAlteaDocumentCore],ALTEA_SEND_DOCUMENT:["ALTEA_DOCUMENT_SENT",requestAlteaDocumentDeliveryCore],ALTEA_FINALIZE_GENERATED_ASSET:["ALTEA_GENERATED_ASSET_FINALIZED",finalizeGeneratedReservationsAssetCore],ALTEA_DCS_UPDATE_PASSENGER:["ALTEA_DCS_PASSENGER_UPDATED",dcsPassengerAndRefresh],ALTEA_DCS_RECORD_DOCUMENT:["ALTEA_DCS_DOCUMENT_RECORDED",documentAndRefresh],ALTEA_TRANSFER_DCS_BOOTSTRAP:["ALTEA_TRANSFER_DCS_BOOTSTRAP_RESULT",getTransferDcsBootstrapCore],ALTEA_TRANSFER_DCS_UPDATE_PASSENGER:["ALTEA_TRANSFER_DCS_PASSENGER_UPDATED",transferPassengerAndRefresh],ALTEA_TRANSFER_DCS_UPDATE_DEPARTURE:["ALTEA_TRANSFER_DCS_DEPARTURE_UPDATED",transferDepartureAndRefresh],ALTEA_TRANSFER_DCS_RECORD_DOCUMENT:["ALTEA_DCS_DOCUMENT_RECORDED",transferDocumentAndRefresh],ALTEA_SEND_MANIFEST:["ALTEA_MANIFEST_SENT",sendAlteaManifestCore]
 });
 
 function resolveActionEntry(type,entry){if(!entry)throw actionError("ALTEA_ACTION_NOT_SUPPORTED","This ALTEA action is not supported by the current backend generation.");let responseType="",handler=null;if(Array.isArray(entry)){responseType=clean(entry[0],100);handler=entry[1];}else if(entry&&typeof entry==="object"){responseType=clean(entry.responseType||entry.resultType,100);handler=entry.handler||entry.run;}if(!responseType)throw actionError("ALTEA_ACTION_CONTRACT_INVALID",`The ${type||"Reservations"} action does not define a valid response contract.`);if(typeof handler!=="function")throw actionError("ALTEA_ACTION_HANDLER_INVALID",`The ${type||"Reservations"} action is not connected to a callable backend handler.`);return{responseType,handler};}
