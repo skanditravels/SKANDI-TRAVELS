@@ -118,7 +118,7 @@ async function transportBootstrap(agents, vehicleAssignments, session){
       getAllTransportRows("ops_transport_no_host_approvals",{select:"service_id,service_revision,approved_by,approved_at",order:"service_id.asc,service_revision.asc"}),
       getRows("ops_transport_worker_state",{select:"worker_name,last_scan_at",worker_name:"eq.transport_alerts"},1)
     ]);
-    const canEdit=session.canManage===true || session.isSystemAdmin===true || isWildcard(session) || upper(session.accessRole,80)==="SUPER_ADMIN" || hasGroup(session,"occ") || hasGroup(session,"system-admin");
+    const canEdit=canPlan(session);
     const services=vehicleAssignments.filter(row=>obj(row.payload).kind==="BUS" && [1,2].includes(obj(row.payload).opsTransportVersion)).map(row=>{
       const view=transportAssignmentView(row),staff=memberships.filter(m=>m.service_id===row.id&&["SCHEDULED","CONFIRMED"].includes(upper(m.status,30))).map(m=>({employeeId:upper(m.employee_id,80),role:upper(m.role,30),status:upper(m.status,30)}));
       const approval=approvals.find(a=>a.service_id===row.id&&a.service_revision===row.updated_at);
@@ -169,6 +169,11 @@ async function transportRpc(name,data){
   }
 }
 
+function canPlan(session){
+  return session.canManage===true || session.isSystemAdmin===true || isWildcard(session) ||
+    upper(session.accessRole,80)==="SUPER_ADMIN" || hasGroup(session,"occ") || hasGroup(session,"system-admin");
+}
+
 async function requireOpsSession({write=false,requestReview=false}={}){
   const session=await requireStaffPortalSessionCore();
   const groups=new Set(arr(session.permissionGroups).map(v=>lower(v,100)));
@@ -181,7 +186,7 @@ async function requireOpsSession({write=false,requestReview=false}={}){
   if(write && requestReview && !requestReviewAllowed){
     const error=new Error("OPS_CONTROL_WRITE_DENIED"); error.code="OPS_CONTROL_WRITE_DENIED"; throw error;
   }
-  if(write && !requestReview && !(privileged || session.canManage===true || groups.has("occ") || groups.has("system-admin"))){
+  if(write && !requestReview && !canPlan(session)){
     const error=new Error("OPS_CONTROL_WRITE_DENIED"); error.code="OPS_CONTROL_WRITE_DENIED"; throw error;
   }
   return session;
@@ -355,7 +360,95 @@ function mapAlteaAudit(row={}){
   };
 }
 
-async function loadBootstrap(session, {jurisdiction="US-NY",windowStart:windowStartParam=""}={}){
+// A wider planning horizon shares Tracking's owner resolution and source rows.
+// No employee contact details, leave reasons or raw supplier payloads cross the bridge.
+function planningSnapshot({start, agents, staffMap, rows, leave, transport, complete, canEdit}) {
+  const from = Date.parse(start), until = from + 28 * 86400000;
+  const owner = row => staffMap.get(employeeKey(row))?.agentId || employeeKey(row);
+  const staff = agents.map(staffProjection).filter(s => s.agentId);
+  const duties = [], absences = [];
+  for (const {row,table} of rows) {
+    const mapped = mapAssignment(row,table,start);
+    if (["CANCELLED","CANCELED","VOID","DELETED"].includes(mapped.status)) continue;
+    if (!mapped.startAt || !mapped.endAt || mapped.startAt >= mapped.endAt) {
+      if (owner(row)) complete = false;
+      continue;
+    }
+    if (Date.parse(mapped.endAt)<=from || Date.parse(mapped.startAt)>=until) continue;
+    const p = obj(row.payload);
+    duties.push({
+      id:mapped.id, source:table, employeeId:owner(row), label:mapped.label, type:p.activityType==="training"?"training":mapped.type,
+      startAt:mapped.startAt, endAt:mapped.endAt, status:mapped.status,
+      base:upper(p.baseCode || row.location,80), role:clean(p.requiredRole,60),
+      updatedAt:clean(row.updated_at,80),
+      editable:table===TABLES.shifts && Boolean(row.updated_at) &&
+        ["OPEN","SCHEDULED","PUBLISHED","ACTIVE"].includes(upper(row.status,40)) &&
+        (p.opsRosterVersion===1 || !employeeKey(row)) &&
+        !row.booking_reference && !row.route_id && !p.sourceServiceId
+    });
+  }
+  for (const row of leave) {
+    const employeeId=owner(row);
+    if (!employeeId) continue;
+    const startAt=Date.parse(row.start_date), endAt=Date.parse(row.end_date || row.start_date)+86400000;
+    if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt<=startAt) { complete=false; continue; }
+    if (endAt>from && startAt<until) absences.push({employeeId,startAt:new Date(startAt).toISOString(),endAt:new Date(endAt).toISOString()});
+  }
+  return {start, end:new Date(until).toISOString(), staff, duties, absences, canEdit,
+    complete:complete && transport.available===true && transport.assignmentCoverageComplete===true};
+}
+
+function planFailure(code) {
+  const messages={
+    OPS_PLAN_CHANGED:"A record changed. Refresh OPS and review the affected proposals.",
+    OPS_PLAN_TIME:"Check the duty dates and times. Only future work may be planned.",
+    OPS_PLAN_STAFF:"Check the active staff member, base and required role.",
+    OPS_PLAN_LEAVE:"A proposed shift overlaps approved leave.",
+    OPS_PLAN_OVERLAP:"A proposed duty or vehicle overlaps another assignment.",
+    OPS_PLAN_VEHICLE:"Check registration, base, class, seats and validity through the end of the service.",
+    OPS_PLAN_LOCKED:"This work must be changed in its source system.",
+    OPS_PLAN_INVALID:"Review the proposed changes before publishing.",
+    OPS_TRANSPORT_ALLOCATION_RELEASE_FIRST:"A passenger manifest protects this vehicle assignment.",
+    OPS_PLAN_SETUP:"Publishing requires the OPS planning database update. Your preview is still here.",
+    OPS_PLAN_UNVERIFIED:"Publication unverified. Refresh and check the roster or vehicle plan before retrying."
+  };
+  const safe=Object.prototype.hasOwnProperty.call(messages,code)?code:"OPS_PLAN_UNVERIFIED";
+  return Object.assign(new Error(safe),{code:safe,publicMessage:messages[safe]});
+}
+
+// No client-selected tables, actor, permissions, service details or status transitions.
+async function publishOpsPlan(session,input) {
+  const mode=input.mode, actor=transportActor(session);
+  if (!actor || !["ROSTER","TAIL"].includes(mode) || !Array.isArray(input.changes) ||
+      !input.changes.length || input.changes.length>100) throw planFailure("OPS_PLAN_INVALID");
+  const unique=new Set();
+  const changes=input.changes.map(raw=>{
+    const row=obj(raw),id=lower(row.id,80),revision=clean(row.revision,80);
+    if(!TRANSPORT_ID.test(id) || unique.has(id) || (revision&&!Number.isFinite(Date.parse(revision)))) throw planFailure("OPS_PLAN_INVALID");
+    unique.add(id);
+    if(mode==="TAIL"){
+      const vehicleId=lower(row.vehicleId,80),vehicleRevision=clean(row.vehicleRevision,80);
+      if(!revision || !TRANSPORT_ID.test(vehicleId) || !Number.isFinite(Date.parse(vehicleRevision))) throw planFailure("OPS_PLAN_INVALID");
+      return {id,revision,vehicleId,vehicleRevision};
+    }
+    const employeeId=upper(row.employeeId,80),type=lower(row.type,20),label=clean(row.label,80);
+    const startAt=isoDate(row.startAt),endAt=isoDate(row.endAt);
+    if(!label || !["duty","sby","rest","training"].includes(type) || (employeeId&&!/^[A-Z0-9_-]{1,80}$/.test(employeeId))) throw planFailure("OPS_PLAN_INVALID");
+    if(!row.startAt || !row.endAt || !startAt || !endAt || startAt>=endAt) throw planFailure("OPS_PLAN_TIME");
+    return {id,revision,employeeId,label,startAt,endAt,type,base:upper(row.base,80),role:clean(row.role,60)};
+  });
+  let result;
+  try {
+    result=await rpcRequest({functionName:"ops_publish_plan_v1",body:{p_data:{actor,mode,changes}}});
+  } catch(error) {
+    throw planFailure(error?.supabase?.code==="PGRST202"?"OPS_PLAN_SETUP":error?.supabase?.message || error?.message);
+  }
+  if(result?.mode!==mode || result?.count!==changes.length || !Array.isArray(result.ids) ||
+     result.ids.length!==unique.size || !result.ids.every(id=>unique.delete(id))) throw planFailure("OPS_PLAN_UNVERIFIED");
+  return {mode,count:changes.length};
+}
+
+async function loadBootstrap(session, {jurisdiction="US-NY",windowStart:windowStartParam="",planningStart=""}={}){
   const requestedStart=new Date(windowStartParam);
   const start=Number.isFinite(requestedStart.getTime()) ? requestedStart : new Date(Date.now()-24*3600000);
   start.setUTCHours(0,0,0,0);
@@ -384,16 +477,17 @@ async function loadBootstrap(session, {jurisdiction="US-NY",windowStart:windowSt
 
   const transport=await transportBootstrap(agents,vehicles,session);
   const membersByService=new Map(arr(transport.assignments).filter(a=>a.version===2).map(a=>[a.id,arr(a.staff)]));
-  const assignmentRows=[
-    ...shifts.filter(r=>shiftWithin(r,startMs,endMs)).map(r=>({row:r,table:TABLES.shifts})),
-    ...crew.filter(r=>shiftWithin(r,startMs,endMs)).map(r=>({row:r,table:TABLES.crew})),
-    ...drivers.filter(r=>shiftWithin(r,startMs,endMs)).map(r=>({row:r,table:TABLES.drivers})),
-    ...tours.filter(r=>shiftWithin(r,startMs,endMs)).map(r=>({row:r,table:TABLES.tours})),
-    ...airport.filter(r=>shiftWithin(r,startMs,endMs)).map(r=>({row:r,table:TABLES.airport})),
-    ...vehicles.filter(r=>shiftWithin(r,startMs,endMs) && !(obj(r.payload).kind==="BUS" && obj(r.payload).opsTransportVersion===2) && !(obj(r.payload).kind==="BUS" && obj(r.payload).opsTransportVersion===1 && ["DRAFT","CANCELLED"].includes(upper(r.status,40)))).map(r=>({row:r,table:TABLES.vehicles})),
-    ...vehicles.filter(r=>shiftWithin(r,startMs,endMs) && obj(r.payload).kind==="BUS" && obj(r.payload).opsTransportVersion===2 && ["SCHEDULED","CONFIRMED"].includes(upper(r.status,40))).flatMap(r=>[...new Set(arr(membersByService.get(r.id)).map(m=>m.employeeId))].map(employeeId=>({row:{...r,employee_id:employeeId},table:TABLES.vehicles})))
+  const sourceRows=[
+    ...shifts.map(r=>({row:r,table:TABLES.shifts})),
+    ...crew.map(r=>({row:r,table:TABLES.crew})),
+    ...drivers.map(r=>({row:r,table:TABLES.drivers})),
+    ...tours.map(r=>({row:r,table:TABLES.tours})),
+    ...airport.map(r=>({row:r,table:TABLES.airport})),
+    ...vehicles.filter(r=>!(obj(r.payload).kind==="BUS" && obj(r.payload).opsTransportVersion===2) && !(obj(r.payload).kind==="BUS" && obj(r.payload).opsTransportVersion===1 && ["DRAFT","CANCELLED"].includes(upper(r.status,40)))).map(r=>({row:r,table:TABLES.vehicles})),
+    ...vehicles.filter(r=>obj(r.payload).kind==="BUS" && obj(r.payload).opsTransportVersion===2 && ["SCHEDULED","CONFIRMED"].includes(upper(r.status,40))).flatMap(r=>[...new Set(arr(membersByService.get(r.id)).map(m=>m.employeeId))].map(employeeId=>({row:{...r,employee_id:employeeId},table:TABLES.vehicles})))
   ];
 
+  const assignmentRows=sourceRows.filter(({row})=>shiftWithin(row,startMs,endMs));
   const staffMap=new Map();
   for(const agent of agents){
     const projected=staffProjection(agent);
@@ -401,6 +495,12 @@ async function loadBootstrap(session, {jurisdiction="US-NY",windowStart:windowSt
       staffMap.set(identifier,projected);
     }
   }
+  const planDay=transportDate(planningStart) || now().slice(0,10);
+  const planning=planningSnapshot({
+    start:planDay+"T00:00:00.000Z", agents, staffMap, rows:sourceRows, leave, transport,
+    canEdit:canPlan(session),
+    complete:[agents,shifts,leave,crew,drivers,tours,airport,vehicles].every(list=>list.length<MAX_ROWS)
+  });
   const assignedByEmployee=new Map(), openTime=[], seen=new Set();
   for(const item of assignmentRows){
     const dedupe=`${item.table}:${item.row.id}:${employeeKey(item.row)}`; if(seen.has(dedupe)) continue; seen.add(dedupe);
@@ -485,7 +585,7 @@ async function loadBootstrap(session, {jurisdiction="US-NY",windowStart:windowSt
       const d=new Date(start.getTime()+i*86400000);return d.toLocaleDateString("en-US",{weekday:"short",day:"2-digit",timeZone:"UTC"});
     })},
     jurisdiction:jurisdictions[jurisdiction]?jurisdiction:Object.keys(jurisdictions)[0],jurisdictions,
-    crewData,staff:crewData,assignments:assignmentRows.map(({row,table})=>mapAssignment(row,table,windowStart)),
+    planning,crewData,staff:crewData,assignments:assignmentRows.map(({row,table})=>mapAssignment(row,table,windowStart)),
     vacations:[...vacationMap.values()],myRosterRequests,trades,bids,openTime,balances,logistics,transport,
     messages:[],communicationsManagedBy:"GroupTalk",auditLog,bases,roles,
     syncSources:{
@@ -603,6 +703,11 @@ export async function handleOpsControlActionCore({type="",payload={}}={}){
   const action=upper(type,100), p=obj(payload);
   const session=action==="REFRESH"?await requireOpsSession():await requireOpsSession({write:true,requestReview:action==="RESOLVE_MYROSTER_REQUEST"});
   if(action==="REFRESH") return loadBootstrap(session,p);
+  if(action==="PUBLISH_OPS_PLAN"){
+    const published=await publishOpsPlan(session,p);
+    try { return {ok:true,published,bootstrap:await loadBootstrap(session,p)}; }
+    catch (_) { return {ok:true,published,refreshRequired:true}; }
+  }
   if(action==="ALLOCATE_TRANSPORT_DEMAND"){
     const saved=await allocateTransportDemand(session,p);
     // The allocation RPC returns the two UUIDs on both a write and an idempotent retry.

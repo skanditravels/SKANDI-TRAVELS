@@ -1,5 +1,11 @@
 # INFO / LOG — OPS CONTROL
 
+## INFO / LOG · 2026-12-30 · Three OPS workspaces
+
+The active route is `SITE_MAP.opsControl` at `/riaintra/home/altea/ops`. This supersedes the historical Success Factors path below. Crew Tracking, Crew Rostering and Tail Assignment share the existing staff embed and its protected OPS bridge. The HTML loads the existing script followed by `skandi-ops-control.part-02.js`. The planner previews SKANDI roster duties and vehicle changes in memory. Only a reviewed `PUBLISH_OPS_PLAN` batch can publish them through the existing action method and the server-only planning function. New and edited vehicles and services still use the existing Logistics editor.
+
+See [planning, verification and release notes](../../docs/ops-planning.md) for the rules, current data owners and separate Wix and database steps. A generated build is independent of live Wix publication.
+
 ## INFO / LOG · 2026-12-25 · DC-07 report templates
 
 The current OPS bootstrap includes `canOpenReports`. The Report templates button sends `OPS_OPEN_REPORTS` through the existing OPS embed. `OPS Control.uposx.js` rechecks the staff Document Control app and uses the canonical Document Control route with `collection=reports`. No report, roster or dispatch record changes on navigation.
