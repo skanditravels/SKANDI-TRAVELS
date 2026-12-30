@@ -1,5 +1,5 @@
-// Internal only. The existing Reservations web method remains the sole public boundary.
-import { requireReservationsAccessCore } from "backend/SKANDI_CORE/reservations";
+// Internal only. No provider, PDF, printer or supplier facade dependencies.
+import { requireReservationsAccessCore } from "backend/SKANDI_CORE/reservationAccess";
 import { restRequest, rpcRequest } from "backend/SKANDI_CORE/supabaseServer";
 
 const str=(v,n=100)=>String(v??"").trim().slice(0,n);
@@ -64,7 +64,7 @@ async function finance(id){
       !["posted","settled"].includes(str(row.status).toLowerCase())||!/^[A-Z]{3}$/.test(row.currency))continue;
     const delta=Number(row.debit??0)-Number(row.credit??0);
     if(!Number.isFinite(delta))continue;
-    const total=balances[row.currency]??={};
+    const total=balances[row.currency] || (balances[row.currency]={});
     total[code]=(total[code]||0)+(["SUPPLIER_COST","CREDIT_NOTE"].includes(code)?delta:-delta);
   }
   return {events,invoices,ledger,balances,bookingId:id,recorded:b.total_amount,currency:b.currency,payment:b.payment_status};

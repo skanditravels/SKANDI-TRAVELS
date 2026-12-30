@@ -1,5 +1,11 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-30 · Agent work module isolation
+
+This supersedes the four-file desk deployment below. Keep the existing HTML receiver and action names. The Reservations controller now calls the SiteMember method in `reservationDesk.web.js` for ALTEA_AGENT_WORK. That method loads the staff access guard, server transport and work service independently of the supplier and document modules. Both paths require the same authorized Reservations session. A module load failure occurs before the RPC can report a missing database setup.
+
+Publish the updated Reservations controller and `reservationDesk.web.js`, `reservationAccess.js`, `reservationWork.js`, `reservations.js`, `reservations.web.js` and `supabaseServer.js` as one matched set. The SQL still needs separate approval. Verify the queue with an authorized test employee and verify that unauthenticated and read-only writes are denied.
+
 ## INFO / LOG · 2026-12-30 · Agent workspace
 
 The active HTML loads part-09 after the existing companions. The current Reservations receiver, component ID and SiteMember controller remain in place. This supersedes the old attention list and additive package totals.
