@@ -1,14 +1,16 @@
 // /src/pages/ALTEA Reservations.ly2n8.js
-// SKANDI Backend Base 1.0 — B-011.27 ALTEA Reservations runtime convergence.
+// SKANDI Backend Base 1.0 — B-011.28 ALTEA Reservations service isolation.
 //
 // Wix page boundary only.
-// Ledger reads and agent work have independent SiteMember entry points. Existing supplier,
-// inventory and document actions stay on the Reservations facade.
+// Keep ledger, service and supplier reads independent of ticketing and email.
+// All mutations continue through their original SiteMember entry points.
 //
 // HTML Embed: #alteaReservationsEmbed
 
 
 import { handleReservationWork, handleReservationSearch } from "backend/SKANDI_CORE/reservationDesk.web";
+import { readReservationServices } from "backend/SKANDI_CORE/reservationServices.web";
+import { readReservationOrders } from "backend/SKANDI_CORE/reservationOrders.web";
 import wixLocation from "wix-location-frontend";
 import { handleReservationsAction } from "backend/SKANDI_CORE/reservations.web";
 
@@ -17,7 +19,7 @@ const EMBED_ID = "#alteaReservationsEmbed";
 const STAFF_LOGIN_PATH = "/riaintra";
 const CHILD_SOURCE = "SKANDI_DUFFEL_RESERVATIONS";
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
-const VERSION = "B-011.27-ALTEA-RESERVATIONS";
+const VERSION = "B-011.28-ALTEA-RESERVATIONS";
 
 
 function parse(value) {
@@ -134,7 +136,11 @@ async function dispatchAction(type, payload = {}) {
   let result;
   if (type === "ALTEA_SEARCH_BOOKINGS") result = await handleReservationSearch(payload);
   else if (type === "ALTEA_AGENT_WORK") result = await handleReservationWork(payload);
-  else result = await handleReservationsAction({ type, payload });
+  else if (type === "DUFFEL_APP_READY" || type === "DUFFEL_LIST_ORDERS") {
+    result = await readReservationOrders({ type, payload });
+  } else if (["ALTEA_UNIFIED_BOOTSTRAP", "ALTEA_GET_BOOKING", "ALTEA_TRANSFER_DCS_BOOTSTRAP", "INVENTORY_SEARCH_SELLABLE"].includes(type)) {
+    result = await readReservationServices({ type, payload });
+  } else result = await handleReservationsAction({ type, payload });
 
 
   return {
@@ -185,7 +191,7 @@ $w.onReady(() => {
 
 
     if (type === "ALTEA_SEARCH_BOOKINGS") {
-      postToEmbed(embed, "ALTEA_LEDGER_PROGRESS", {}, requestId);
+      postToEmbed(embed, "ALTEA_LEDGER_PROGRESS", { independentServiceReads:true }, requestId);
     }
     const progress = progressFor(type);
     if (progress) {
@@ -234,11 +240,7 @@ $w.onReady(() => {
       const providerAction = isProviderAction(type);
 
 
-      console.error("[ALTEA B-011.27]", {
-        type,
-        code,
-        message: String(error?.message || "")
-      });
+      console.error("[ALTEA]", { version:VERSION, type, code, requestId });
 
 
       postToEmbed(
@@ -276,6 +278,7 @@ $w.onReady(() => {
     unified: true,
     wixBoundaryFix: true,
     independentLedger: true,
+    independentServiceReads: true,
     providerWebMethodsPageBound: false,
     providerInternalized: true,
     inventoryDispatcherImported: false,

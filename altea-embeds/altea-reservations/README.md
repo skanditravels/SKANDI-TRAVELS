@@ -1,5 +1,24 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-30 · Independent service and order reads
+
+This supersedes the service startup wiring below. The same verified page, controller, component ID and receiver are still in use.
+
+The previous Wix controller routed both service startup and supplier orders through `reservations.web.js`. A load failure there could leave the ledger connected while neither lookup ran. The original server dependency graph also included ticket, PDF, automation and email code. The reported error alone does not identify which Wix dependency failed.
+
+| Wix entry point | Requests |
+| --- | --- |
+| `reservationDesk.web.js` | Booking list, search and agent work as before |
+| `reservationServices.web.js` | ALTEA_UNIFIED_BOOTSTRAP, ALTEA_GET_BOOKING, ALTEA_TRANSFER_DCS_BOOTSTRAP, INVENTORY_SEARCH_SELLABLE |
+| `reservationOrders.web.js` | DUFFEL_APP_READY and DUFFEL_LIST_ORDERS |
+| `reservations.web.js` | Existing remaining actions including provider transactions, documents and experience email, with legacy read handlers retained |
+
+Both new methods require SiteMember and the existing Reservations access check. Each only accepts its listed reads. The same core owns inventory, guidance, transfers and booking files. The original facade supplies the document renderers and experience mailer as server-only arguments. No provider mutation is retried. Retry services requests only the failed group or groups. When the earlier ledger acknowledgement is detected alongside a module load failure, the status identifies the previous controller.
+
+For Wix, update `src/pages/Reservations.ly2n8.js` together with `src/backend/SKANDI_CORE/reservations.js`, `reservations.web.js`, `reservationOrders.web.js` and `reservationServices.web.js` in that backend folder. Retain the matching desk, ledger, authorization, work, server transport and Duffel Air files listed in the prior releases. Keep `#alteaReservationsEmbed`. No receiver, permission, database or provider configuration change is part of this repair.
+
+Verify with a permitted staff session after publication. Confirm an existing file opens, check inventory, guidance and transfer data, and compare supplier orders with a known authorized result. Verify signed-out access and read-only restrictions. Module loading success in a local test cannot verify the Wix deployment.
+
 ## INFO / LOG · 2026-12-30 · Reservations connection and recovery
 
 This supersedes the startup and publication notes below. The active split source, universal receiver, `#alteaReservationsEmbed` and `/riaintra/home/altea/reservations` remain in place.
