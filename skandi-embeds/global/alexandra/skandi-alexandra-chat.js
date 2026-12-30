@@ -101,6 +101,7 @@
     email: "Email|E-post|E-post|E-mail|Sähköposti",
     category: "Category|Kategori|Kategori|Kategori|Aihealue",
     subCategory: "Topic|Ämne|Tema|Emne|Aihe",
+    stayQuestion: "What should I know about {hotel} before booking?|Vad bör jag veta om {hotel} innan jag bokar?|Hva bør jeg vite om {hotel} før jeg bestiller?|Hvad bør jeg vide om {hotel}, før jeg bestiller?|Mitä minun pitäisi tietää hotellista {hotel} ennen varaamista?",
     bookingRef: "Booking reference / PNR|Bokningsreferens / PNR|Bestillingsreferanse / PNR|Bookingreference / PNR|Varaustunnus / PNR",
     subject: "Subject|Rubrik|Overskrift|Overskrift|Otsikko",
     message: "Description|Beskrivning|Beskrivelse|Beskrivelse|Kuvaus",
@@ -1120,6 +1121,17 @@
     if (!agentActive && (mode === "ALEXANDRA" || mode === "HUMAN") && (!room || room.state === "disconnected")) requestConnection();
   }
   $("launcher").onclick = openChat;
+  // A booking can suggest a draft. Only the customer can send it.
+  window.addEventListener("skandi-booking-help", event => {
+    if (!active || area !== "checkout" || !["offer","review"].includes(event.detail?.stage)) return;
+    event.preventDefault();
+    openChat();
+    const field = $("input");
+    if (field.value.trim()) return;
+    const hotel = clean(event.detail.hotel, 100);
+    field.value = hotel ? tr("stayQuestion").replace("{hotel}", () => hotel) : tr("review");
+    field.dispatchEvent(new Event("input", { bubbles:true }));
+  });
   $("greetingOpen").onclick = openChat;
   $("greetingDismiss").onclick = () => {
     $("alexandraGreeting").hidden = true;

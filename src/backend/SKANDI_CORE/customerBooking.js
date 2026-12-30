@@ -1,3 +1,5 @@
+import { getDestinationFlowCatalogCore } from "backend/SKANDI_CORE/destinationFlow";
+import { createDestinationContent } from "public/destinationContent";
 import { confirmationDownload } from "backend/SKANDI_CORE/bookingDocuments";
 // /src/backend/SKANDI_CORE/customerBooking.js
 // SKANDI Backend Base V12 canonical customer booking orchestration.
@@ -136,20 +138,61 @@ function expiryMin(values = [], fallbackMinutes = 25) {
   const fallback = Date.now() + fallbackMinutes * 60 * 1000;
   return new Date(valid.length ? Math.min(...valid, fallback) : fallback).toISOString();
 }
+// Only public editorial fields may decorate an exact, unambiguous supplier match.
+// Unmapped hotels retain their supplier photography. Availability and prices are always live.
+async function decorateStays(stays, search) {
+  if (!stays.some(stay => stay.accommodationId)) return stays;
+  try {
+    const catalog = await getDestinationFlowCatalogCore();
+    if (!catalog?.ok || !Array.isArray(catalog.records)) return stays;
+    const view = createDestinationContent(() => catalog.records, undefined, ["EN","SV","NO","DA","FI"]);
+    const hotels = catalog.records.filter(row => row.entityType === "HOTEL");
+    return stays.map(stay => {
+      const matches = hotels.filter(row => view.sameAccommodation(stay, row));
+      if (matches.length !== 1) return stay;
+      const hotel = matches[0], d = hotel.details || {};
+      const info = view.previewHotel(hotel, upper(search.language || search.locale || "EN", 2));
+      const transfer = arr(hotel.skandiTransfers).find(service =>
+        service.airport && upper(service.airport, 3) === upper(search.destinationIata || search.destination, 3));
+      return { ...stay, editorial: {
+        photos: info.photos, name: info.name, location: info.location,
+        tier: info.collectionTier, facilities: info.facilities, tags: info.tags,
+        officialStars: d.officialStarRating, skandiRating: d.skandiRating,
+        beach: d.distanceToBeach, center: d.distanceToCenter, airport: d.distanceToAirport,
+        summary: text(info.description, 330), featured: info.featured,
+        transferAirport: transfer ? text(transfer.airport, 3) : ""
+      }};
+    });
+  } catch (error) {
+    console.warn("[Booking] Hotel editorial data unavailable", error?.code || "CATALOG_UNAVAILABLE");
+    return stays;
+  }
+}
+function packageFlights(flights) {
+  return arr(flights).filter(f => f.id && Number(f.price?.amount) > 0 && f.price?.currency)
+    .sort((a,b) => Number(a.price.amount) - Number(b.price.amount)).slice(0, 24);
+}
 function packageSearchItems(flights = [], stays = [], search = {}) {
   const output = [];
-  const sortedFlights = arr(flights).slice().sort((a, b) => numberValue(a.price?.amount) - numberValue(b.price?.amount)).slice(0, 10);
-  const sortedStays = arr(stays).slice().sort((a, b) => numberValue(a.price?.amount) - numberValue(b.price?.amount)).slice(0, 12);
+  const sortedFlights = packageFlights(flights);
+  const sortedStays = arr(stays).filter(s => Number(s.price?.amount) > 0 && s.price?.currency).sort((a, b) => a.price.amount - b.price.amount).slice(0, 20);
   for (const stay of sortedStays) {
     const stayCurrency = upper(stay.price?.currency || search.currency || "USD", 3);
-    const flight = sortedFlights.find(candidate => upper(candidate.price?.currency || search.currency || "USD", 3) === stayCurrency);
+    const compatible = sortedFlights.filter(candidate => {
+      if (candidate.price.currency !== stayCurrency) return false;
+      const arrival = arr(candidate.slices?.[0]?.segments).slice(-1)[0]?.arrivingAt?.slice(0,10);
+      const leaving = candidate.slices?.[1]?.segments?.[0]?.departingAt?.slice(0,10);
+      return (!stay.checkInDate || !arrival || arrival === stay.checkInDate)
+        && (!stay.checkOutDate || !leaving || leaving === stay.checkOutDate);
+    });
+    const flight = compatible[0];
     if (!flight) continue;
     const flightOfferId = text(flight.id || flight.offerId, 180);
     const staySearchResultId = text(stay.staySearchResultId || stay.id, 180);
     if (!flightOfferId || !staySearchResultId) continue;
     const total = roundMoney(numberValue(flight.price?.amount) + numberValue(stay.price?.amount));
-    const departure = Date.parse(`${text(search.departureDate, 10)}T00:00:00Z`);
-    const returning = Date.parse(`${text(search.returnDate, 10)}T00:00:00Z`);
+    const departure = Date.parse(`${text(stay.checkInDate || search.departureDate, 10)}T00:00:00Z`);
+    const returning = Date.parse(`${text(stay.checkOutDate || search.returnDate, 10)}T00:00:00Z`);
     const nights = Number.isFinite(departure) && Number.isFinite(returning) && returning > departure
       ? Math.max(1, Math.round((returning - departure) / 86400000))
       : Math.max(1, Number(search.nights) || 7);
@@ -168,6 +211,7 @@ function packageSearchItems(flights = [], stays = [], search = {}) {
       currency: stayCurrency,
       tripType: search.tripType === "signaturePackage" ? "signaturePackage" : "Flight + Hotel",
       flightOfferId,
+      compatibleFlightIds: compatible.map(f => f.id),
       staySearchResultId,
       accommodationId: stay.accommodationId || null,
       imageUrl: stay.imageUrl || "",
@@ -187,10 +231,28 @@ function airOfferIdForCart(row = {}) {
   const payload = record(row?.payload);
   return text(payload.flightOfferId || payload.selectedOffer?.id || payload.selectedOffer?.offerId || row?.selected_offer_id, 180);
 }
-function packageSelectionId(flightOfferId, staySearchResultId) {
-  const flight = text(flightOfferId, 80);
-  const stay = text(staySearchResultId, 80);
-  return `PKG-${flight}-${stay}`.slice(0, 180);
+function packageSelectionId(flightOfferId, staySearchResultId, rateId) {
+  const key = ["PKG", flightOfferId, staySearchResultId, rateId].filter(Boolean).join("-");
+  if (key.length > 180) throw bookingError("INVALID_OFFER_ID", "Select a valid package.");
+  return key;
+}
+function validatePackageDates(offer, quote) {
+  const arrival = arr(offer.slices?.[0]?.segments).slice(-1)[0]?.arrivingAt?.slice(0,10);
+  const departure = offer.slices?.[1]?.segments?.[0]?.departingAt?.slice(0,10);
+  if ((quote.checkInDate && arrival && quote.checkInDate !== arrival) ||
+      (quote.checkOutDate && departure && quote.checkOutDate !== departure)) {
+    throw bookingError("STAY_QUOTE_REQUIRED", "The flight and hotel dates no longer match. Refresh the search.");
+  }
+}
+function stayWithRoom(quote, rate) {
+  if (!quote?.id || quote.totalAmountConfirmed === false || !(Number(quote.totalAmount)>0) ||
+      !quote.totalCurrency || (rate?.totalCurrency && quote.totalCurrency !== rate.totalCurrency))
+    throw bookingError("STAY_QUOTE_REQUIRED", "This room no longer has a valid price. Choose another rate.");
+  return { ...quote, room: { name: rate?.roomName, board: rate?.boardType, photos: arr(rate?.roomPhotos).slice(0, 4) } };
+}
+async function quotedRoom(searchResultId, rateId) {
+  const selection = await quoteStaySearchResult(searchResultId, rateId);
+  return { ...selection, quote: stayWithRoom(selection.quote, selection.rate) };
 }
 async function quoteStaySearchResult(searchResultId, preferredRateId = "") {
   const ratesResult = await fetchDuffelStayRatesCore({ searchResultId });
@@ -215,7 +277,8 @@ async function priceAirAndPackageCart(row, services = []) {
   if (isPackageCart(row)) {
     const searchResultId = text(row.payload?.staySearchResultId, 180);
     if (!searchResultId) throw bookingError("STAY_SEARCH_RESULT_REQUIRED", "The hotel portion of this package is missing.");
-    stay = await quoteStaySearchResult(searchResultId, row.payload?.stayRateId);
+    stay = await quotedRoom(searchResultId, row.payload?.stayRateId);
+    validatePackageDates(air.offer, stay.quote);
     const stayCurrency = upper(stay.quote.totalCurrency, 3);
     if (stayCurrency !== currency) throw bookingError("PACKAGE_CURRENCY_MISMATCH", "The flight and hotel are no longer available in the same currency.");
     subtotal += numberValue(stay.quote.totalAmount);
@@ -361,30 +424,48 @@ export async function searchUnifiedOffersCore(input = {}) {
   if (["package", "signaturePackage"].includes(tripType)) {
     let flights = [];
     let stays = [];
-    const [flightResult, stayResult] = await Promise.allSettled([
-      searchLiveFlightOffersCore({ search }),
-      searchLiveStaysCore({
+    const staySearch = checkInDate => searchLiveStaysCore({
         ...search,
-        checkInDate: search.checkInDate || search.departureDate,
+        checkInDate,
         checkOutDate: search.checkOutDate || search.returnDate,
         location: search.location || {
           iata: search.destinationIata || search.destination,
           destination: search.destinationCode || search.destinationRegion || search.destination,
           locationText: search.destinationLabel || search.destination
         }
-      })
+      });
+    const initialDate = search.checkInDate || search.departureDate;
+    const [flightResult, stayResult] = await Promise.allSettled([
+      searchLiveFlightOffersCore({ search }), staySearch(initialDate)
     ]);
     if (flightResult.status === "fulfilled") flights = publicFlightItems(flightResult.value, search);
     else errors.push({ source: "flight", code: safeCode(flightResult.reason?.code || "FLIGHT_SEARCH_FAILED"), message: text(flightResult.reason?.publicMessage || flightResult.reason?.message || "Live flight search is unavailable.", 300) });
     if (stayResult.status === "fulfilled") stays = publicStayItems(stayResult.value, search);
     else errors.push({ source: "hotel", code: safeCode(stayResult.reason?.code || "STAY_SEARCH_FAILED"), message: text(stayResult.reason?.publicMessage || stayResult.reason?.message || "Live hotel search is unavailable.", 300) });
+    // A night flight may land a day after departure. Never sell the wrong first night.
+    const nextDay = new Date(Date.parse(search.departureDate) + 86400000);
+    if (initialDate === search.departureDate && Number.isFinite(nextDay.valueOf())) {
+      const after = nextDay.toISOString().slice(0,10);
+      if (after < (search.checkOutDate || search.returnDate) && packageFlights(flights).some(f =>
+          arr(f.slices?.[0]?.segments).slice(-1)[0]?.arrivingAt?.slice(0,10) === after)) {
+        try {
+          const later = publicStayItems(await staySearch(after), search);
+          stays.push(...later.filter(stay => stay.checkInDate === after));
+        } catch (error) {
+          errors.push({source:"hotel",code:safeCode(error?.code || "STAY_SEARCH_FAILED"),message:"Some arrival dates are unavailable."});
+        }
+      }
+    }
     const items = packageSearchItems(flights, stays, search);
+    const enriched = await decorateStays(items.map(item => item.stay), search);
+    items.forEach((item, index) => { item.stay = enriched[index]; });
     return {
       items,
       errors,
       provider: "Duffel",
       generatedAt: nowIso(),
       tripType,
+      packageFlights: packageFlights(flights),
       meta: { flightCount: flights.length, hotelCount: stays.length, packageCount: items.length }
     };
   }
@@ -428,7 +509,7 @@ export async function searchUnifiedOffersCore(input = {}) {
   }
 
 
-  return { items, errors, recommendation, provider: "Duffel", generatedAt: nowIso(), tripType };
+  return { items: tripType === "hotelOnly" ? await decorateStays(items, search) : items, errors, recommendation, provider: "Duffel", generatedAt: nowIso(), tripType };
 }
 
 
@@ -449,6 +530,10 @@ export async function createBookingCartFromOfferCore(context = null, input = {})
     return createFlightCartCore(context, { offer, offerId, search });
   }
   if (type.includes("HOTEL") || offer.accommodationId || offer.staySearchResultId) {
+    if (offer.staySearchResultId && offer.rateId) {
+      const stay = await quotedRoom(offer.staySearchResultId, offer.rateId);
+      return createHotelCartCore(context, { ...search, quoteId: stay.quote.id }, stay.rate);
+    }
     let quoteId = text(offer.quoteId, 180);
     if (!quoteId) {
       let rateId = text(offer.rateId, 180);
@@ -486,7 +571,9 @@ export async function createPackageCartCore(context, input = {}) {
   const staySearchResultId = text(offer.staySearchResultId || offer.stay?.staySearchResultId || offer.stay?.id, 180);
   if (!/^off_[A-Za-z0-9_]+$/.test(flightOfferId)) throw bookingError("INVALID_OFFER_ID", "The package flight offer is invalid.");
   if (!/^srr_[A-Za-z0-9_]+$/.test(staySearchResultId)) throw bookingError("STAY_SEARCH_RESULT_REQUIRED", "The package hotel result is invalid.");
-  const selectionId = packageSelectionId(flightOfferId, staySearchResultId);
+  const preferredRate = text(offer.stayRateId || offer.stay?.rateId, 180);
+  if (preferredRate && !/^rat_[A-Za-z0-9_]+$/.test(preferredRate)) throw bookingError("STAY_RATE_REQUIRED", "Select a valid hotel rate.");
+  const selectionId = packageSelectionId(flightOfferId, staySearchResultId, preferredRate);
   const existing = await getOwnedCartByOffer(context, selectionId);
   if (existing?.cart_id && existing.status !== "Confirmed") {
     return { cartId: existing.cart_id, step: resumeStepForStatus(existing.status), recoveredExistingCart: true };
@@ -496,9 +583,10 @@ export async function createPackageCartCore(context, input = {}) {
   const normalized = toDuffelOfferSearch(search);
   const [airResult, stay] = await Promise.all([
     refreshDuffelOfferCore({ offerId: flightOfferId }),
-    quoteStaySearchResult(staySearchResultId, offer.stayRateId || offer.stay?.rateId)
+    quotedRoom(staySearchResultId, preferredRate)
   ]);
   assertOfferMatchesSearch(airResult.offer, normalized.searchContext);
+  validatePackageDates(airResult.offer, stay.quote);
   const selectedOffer = mapOfferForCart(airResult.offer);
   const airCurrency = upper(airResult.offer.totalCurrency, 3);
   const stayCurrency = upper(stay.quote.totalCurrency, 3);
@@ -634,7 +722,7 @@ async function refreshAndPersistOffer(context, row) {
   if(row.payload?.productType==="HOTEL_ONLY") {
     const quoted=await getDuffelStayQuoteCore({quoteId:row.payload?.stayQuote?.id}),quote=quoted.quote;
     if(!quote?.id||!quote.totalCurrency||!Number.isFinite(Number(quote.totalAmount)))throw bookingError("STAY_QUOTE_REQUIRED","This hotel quote is no longer available. Search again.");
-    return updateOwnedCart(context,row.cart_id,{currency:quote.totalCurrency,subtotal:decimal(quote.totalAmount),taxes:decimal(quote.taxAmount),total:decimal(quote.totalAmount),payload:{...row.payload,stayQuote:quote}});
+    return updateOwnedCart(context,row.cart_id,{currency:quote.totalCurrency,subtotal:decimal(quote.totalAmount),taxes:decimal(quote.taxAmount),total:decimal(quote.totalAmount),payload:{...row.payload,stayQuote:{...quote,room:row.payload.stayQuote.room}}});
   }
   const services = combineServiceSelections(row.payload || {});
   const pricing = await priceAirAndPackageCart(row, services);
@@ -659,7 +747,8 @@ export async function acceptBookingOfferCore(context, input = {}) {
   const payload = {
     ...refreshed.payload,
     offerTermsAcceptedAt: nowIso(),
-    flow: { ...(refreshed.payload?.flow || {}), currentStep: "extras" }
+    flow: { ...(refreshed.payload?.flow || {}), ...(input.journey === 2 || row.payload?.flow?.journey === 2
+      ? { journey: 2, currentStep: "apis" } : { currentStep: "extras" }) }
   };
   return toPublicCart(await updateOwnedCart(context, refreshed.cart_id, { status: "OfferAccepted", payload }));
 }
@@ -669,13 +758,20 @@ export async function loadBookingExtrasCore(context, input = {}) {
   const row = await requireOwnedCart(context, input.cartId);
   assertEditable(row);
   const refreshed = await refreshAndPersistOffer(context, row);
-  const items = arr(refreshed.payload?.selectedOffer?.availableServices)
+  const selected = refreshed.payload?.selectedOffer;
+  const travelers = arr(selected?.passengers);
+  const segments = arr(selected?.slices).flatMap(slice => arr(slice.segments));
+  const items = arr(selected?.availableServices)
     .filter(service => service.type === "baggage")
     .map(service => ({
       id: service.id,
       serviceId: service.id,
       title: service.label || "Additional baggage",
-      description: [service.passengerName, service.segmentLabel].filter(Boolean).join(" · "),
+      description: [
+        ...arr(service.passengerIds).map(id => travelers.findIndex(p => p.id === id)).filter(i => i >= 0).map(i => `Traveler ${i+1}`),
+        ...arr(service.segmentIds).map(id => segments.find(s => s.id === id)).filter(Boolean)
+          .map(s => [s.origin?.iataCode,s.destination?.iataCode].filter(Boolean).join(" → "))
+      ].filter(Boolean).join(" · "),
       price: { amount: service.totalAmount, currency: service.totalCurrency },
       maximumQuantity: service.maximumQuantity || 1
     }));
@@ -700,7 +796,18 @@ export async function storeBookingExtrasCore(context, input = {}) {
     return { id, quantity, title: service.label, amount: service.totalAmount, currency: service.totalCurrency };
   });
   const payload = { ...refreshed.payload, extras, flow: { ...(refreshed.payload?.flow || {}), currentStep: "transfer" } };
-  await updateOwnedCart(context, row.cart_id, { status: "ExtrasSaved", payload });
+  const before = arr(refreshed.payload?.extras);
+  const changes = { status: "ExtrasSaved", payload };
+  if (payload.flow.journey === 2 && (extras.length || before.length)) {
+    const pricing = await priceAirAndPackageCart({ ...refreshed, payload }, combineServiceSelections(payload));
+    assertOfferMatchesSearch(pricing.offer, payload.searchContext || payload.search || {});
+    Object.assign(changes, {
+      currency:pricing.currency, subtotal:decimal(pricing.subtotal), taxes:decimal(pricing.taxes),
+      total:decimal(pricing.total), expiresAt:pricing.expiresAt,
+      payload:packagePricingPayload({ ...refreshed, payload }, pricing)
+    });
+  }
+  await updateOwnedCart(context, row.cart_id, changes);
   return { saved: true, requiresSignatureTransfer: false };
 }
 
@@ -715,7 +822,7 @@ export async function storeSignatureTransferCore(context, input = {}) {
   if (input.transfer) throw bookingError("TRANSFER_UNAVAILABLE", "That transfer is not available for this booking.");
   const row = await requireOwnedCart(context, input.cartId);
   assertEditable(row);
-  const payload = { ...(row.payload || {}), transfer: null, flow: { ...(row.payload?.flow || {}), currentStep: "apis" } };
+  const payload = { ...(row.payload || {}), transfer: null, flow: { ...(row.payload?.flow || {}), currentStep: row.payload?.flow?.journey === 2 ? "seats" : "apis" } };
   await updateOwnedCart(context, row.cart_id, { status: "TravelersPending", payload });
   return { saved: true };
 }
@@ -736,7 +843,7 @@ export async function saveBookingTravelersCore(context, input = {}) {
     secureTravelers: encrypted,
     travelers: travelerTriggerProjection(mapped.passengers),
     travelerCount: mapped.passengers.length,
-    flow: { ...(row.payload?.flow || {}), currentStep: "seats" }
+    flow: { ...(row.payload?.flow || {}), currentStep: row.payload?.flow?.journey === 2 ? "extras" : "seats" }
   };
   const updated = await updateOwnedCart(context, row.cart_id, {
     email: mapped.contact.email,
@@ -803,7 +910,7 @@ export async function storeSeatSelectionsCore(context, input = {}) {
   if(row.payload?.productType==="HOTEL_ONLY") {
     if(input.skipped!==true||Object.keys(record(input.selections)).length)throw bookingError("SEAT_UNAVAILABLE","This hotel booking has no flight seats.");
     if(!row.payload?.secureTravelers)throw bookingError("GUEST_REQUIRED","Save hotel guest details first.");
-    const payload={...row.payload,seatSelections:{},seatsSkipped:true,flow:{...(row.payload.flow||{}),currentStep:"payment"}};
+    const payload={...row.payload,seatSelections:{},seatsSkipped:true,flow:{...(row.payload.flow||{}),currentStep:row.payload.flow?.journey === 2 ? "review" : "payment"}};
     return {cart:toPublicCart(await updateOwnedCart(context,row.cart_id,{status:"PaymentReady",payload}))};
   }
   let seatSelections = {};
@@ -827,7 +934,7 @@ export async function storeSeatSelectionsCore(context, input = {}) {
       seatSelections[key] = { ...candidate, travelerId };
     }
   }
-  let payload = { ...(row.payload || {}), seatSelections, seatsSkipped: input.skipped === true, flow: { ...(row.payload?.flow || {}), currentStep: "payment" } };
+  let payload = { ...(row.payload || {}), seatSelections, seatsSkipped: input.skipped === true, flow: { ...(row.payload?.flow || {}), currentStep: row.payload?.flow?.journey === 2 ? "review" : "payment" } };
   const services = combineServiceSelections(payload);
   const pricing = await priceAirAndPackageCart({ ...row, payload }, services);
   payload = { ...packagePricingPayload({ ...row, payload }, pricing), seatSelections, seatsSkipped: input.skipped === true, flow: payload.flow };
@@ -1364,10 +1471,10 @@ export async function fetchStayRatesCore(input = {}) { return fetchDuffelStayRat
 export async function quoteStayCore(input = {}) { return quoteDuffelStayCore(input); }
 
 
-export async function createHotelCartCore(context, input = {}) {
+export async function createHotelCartCore(context, input = {}, selectedRate = null) {
   requireBookingContext(context);
   const quoted = await getDuffelStayQuoteCore({ quoteId: input.quoteId });
-  const quote = quoted.quote;
+  const quote = selectedRate ? stayWithRoom(quoted.quote, selectedRate) : quoted.quote;
   if (!quote?.id) throw bookingError("STAY_QUOTE_REQUIRED", "The hotel quote could not be found.");
   const payload = {
     version: 3,

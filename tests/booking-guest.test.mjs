@@ -548,3 +548,162 @@ test('a verified pending payment session can be resumed after a failed request',
   await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(sent.filter(x=>x.type==='PAYMENT_COMMIT').length,2);
 });
+
+const holidaySearch={origin:'JFK',destination:'ARN',adults:2,departureDate:'2090-06-01',returnDate:'2090-06-09',currency:'USD',tripType:'package'};
+function holidayFlight(id,amount,arrival='02'){
+  const segment=(from,to,depart,arrive)=>({id:'seg_'+from,origin:{iataCode:from},destination:{iataCode:to},
+    departingAt:depart,arrivingAt:arrive,passengers:[{cabinClass:'economy',baggages:[{type:'checked',quantity:1}]}]});
+  return {id,price:{amount,currency:'USD'},owner:{name:'Example Air'},slices:[
+    {segments:[segment('JFK','ARN','2090-06-01T22:00:00','2090-06-'+arrival+'T10:00:00')]},
+    {segments:[segment('ARN','JFK','2090-06-09T11:00:00','2090-06-09T14:00:00')]}]};
+}
+function holidayFixture(){
+  const flights=[holidayFlight('off_basic',400),holidayFlight('off_later',460)];
+  const items=['First','Second','Third','Fourth'].map((name,i)=>{
+    const id='srr_'+i;
+    const stay={id,staySearchResultId:id,accommodationId:'acc_'+i,title:name+' Hotel',price:{amount:500,currency:'USD'},
+      checkInDate:'2090-06-02',checkOutDate:'2090-06-09',editorial:{tier:'SIGNATURE',photos:['https://example.test/hotel.jpg'],facilities:['Pool','Family rooms']}};
+    return {id:'PKG-off_basic-'+id,itemType:'PACKAGE',flight:flights[0],flightOfferId:'off_basic',staySearchResultId:id,
+      compatibleFlightIds:flights.map(f=>f.id),stay,price:{amount:900,currency:'USD'}};
+  });
+  return {items,packageFlights:flights,errors:[],search:holidaySearch};
+}
+function availableRates(){
+  return [{id:'rat_1',roomName:'Double room',boardType:'room_only',totalAmount:500,totalCurrency:'USD'},
+    {id:'rat_2',roomName:'Double Deluxe',boardType:'half_board',totalAmount:650,totalCurrency:'USD'}];
+}
+test('published property information is matched only by one exact accommodation ID',async()=>{
+  const row={entityType:'HOTEL',details:{officialStarRating:4,duffelAccommodationId:'acc_1'},skandiTransfers:[{airport:'ARN'}]};
+  const records=[row];
+  const api=await moduleInVm('src/backend/SKANDI_CORE/customerBooking.js',{
+    text,upper,lower,record,getDestinationFlowCatalogCore:async()=>({ok:true,records}),
+    createDestinationContent:()=>({sameAccommodation:(item,r)=>item.accommodationId===r.details.duffelAccommodationId,
+      previewHotel:()=>({name:'Published',collectionTier:'SELECT',photos:['https://example.test/public.png'],commercial:'private'})})
+  },['decorateStays']);
+  const first={accommodationId:'acc_1',price:{amount:150}},second={accommodationId:'acc_2'};
+  const [enriched,untouched]=await api.decorateStays([first,second],holidaySearch);
+  assert.equal(enriched.editorial.tier,'SELECT');assert.equal(enriched.editorial.transferAirport,'ARN');
+  assert.equal(enriched.editorial.commercial,undefined);assert.equal(enriched.price.amount,150);
+  assert.equal(untouched.editorial,undefined);
+  records.push(row);assert.equal((await api.decorateStays([first],holidaySearch))[0].editorial,undefined);
+});
+test('packages match check-in after an overnight flight, currency, room identity and exact re-quote',async()=>{
+  const calls=[];
+  const api=await moduleInVm('src/backend/SKANDI_CORE/customerBooking.js',{text,upper,lower,record,bookingError:error,
+    fetchDuffelStayRatesCore:async()=>({rates:availableRates()}),
+    quoteDuffelStayCore:async({rateId})=>{calls.push(rateId);return {quote:{id:'quo_1',totalAmount:650,totalCurrency:'USD'}}}
+  },['packageSearchItems','packageSelectionId','quotedRoom','validatePackageDates']);
+  const {items,packageFlights:flights}=holidayFixture(),stay=items[0].stay;
+  const wrongCurrency={...holidayFlight('off_wrong',50),price:{amount:50,currency:'EUR'}};
+  const early=holidayFlight('off_early',60,'01');
+  const matches=api.packageSearchItems([early,wrongCurrency,...flights],[stay],holidaySearch);
+  assert.equal(matches.length,1);assert.equal(matches[0].price.amount,900);
+  assert.deepEqual(Array.from(matches[0].compatibleFlightIds),['off_basic','off_later']);
+  assert.match(matches[0].summary,/7 nights/);
+  assert.throws(()=>api.validatePackageDates(early,stay),/dates no longer match/);
+  assert.notEqual(api.packageSelectionId('off_1','srr_1','rat_1'),api.packageSelectionId('off_1','srr_1','rat_2'));
+  assert.equal((await api.quotedRoom('srr_1','rat_2')).quote.room.name,'Double Deluxe');
+  await assert.rejects(api.quotedRoom('srr_1','rat_removed'),/no longer available/);
+  assert.deepEqual(calls,['rat_2']);
+});
+test('host rejects forged, cross-property, expired and mismatched options and passes the exact chosen pair',async()=>{
+  const selected=[],data=holidayFixture();
+  const page=await hostHarness({},new Map(),{
+    searchUnifiedOffers:async()=>data,
+    fetchStayRates:async({searchResultId})=>({searchResultId,rates:[...availableRates(),
+      {...availableRates()[0],id:'rat_old',expiresAt:'2000-01-01'},
+      {...availableRates()[0],id:'rat_wrong',totalCurrency:'EUR'}]}),
+    createBookingCartFromOffer:async({offer})=>{selected.push(offer);return {cartId:'cart-1',cartToken:'a'.repeat(64)}}
+  });
+  const command=(type,extra={})=>page.host.handleMessage({source:'SKANDI_BOOKING_OFFER',type,...extra});
+  const path=page.planning.startBookingSearch(holidaySearch,'HOME');
+  await page.host.startSearch(new URL(path,'https://example.test').searchParams.get('searchId'));
+  await command('BOOKING_OFFER_READY');
+  const choice={offerId:data.items[0].id,rateId:'rat_2',flightId:'off_later'};
+  await command('BOOKING_ROOMS_REQUEST',{offerId:choice.offerId,requestId:'2'});
+  assert.equal(page.messages.at(-1).payload.rates.length,2);
+  for(const patch of [{offerId:data.items[1].id},{flightId:'off_forged'},{rateId:'rat_old'},{rateId:'rat_wrong'}]){
+    await command('BOOKING_SEARCH_SELECT',{...choice,...patch});assert.equal(page.messages.at(-1).type,'BOOKING_ERROR');
+  }
+  assert.equal(selected.length,0);
+  await command('BOOKING_SEARCH_SELECT',{...choice,price:1});
+  assert.equal(selected.length,1);assert.equal(selected[0].price.amount,1110);
+  assert.equal(selected[0].flightOfferId,'off_later');assert.equal(selected[0].stayRateId,'rat_2');
+});
+for(const productType of ['HOTEL_ONLY','PACKAGE','FLIGHT_ONLY']){
+  test(productType+' guided checkout skips empty services and pauses on review before preparing payment',async()=>{
+    const cart={status:'Open',cartId:'cart-1',productType,flow:{currentStep:'offer'},total:800,currency:'USD'};
+    const calls=[];
+    const stage=(currentStep,status)=>{Object.assign(cart,{flow:{journey:2,currentStep},status});return clone(cart)};
+    const payment=async()=>{calls.push('pay');return {cart:stage('payment','PaymentPending'),payment:{}}};
+    const page=await hostHarness({searchId:'search-1'},new Map(),{
+      authentication:{loggedIn:()=>false},loadBookingCart:async()=>clone(cart),
+      acceptBookingOffer:async()=>stage('apis','OfferAccepted'),
+      saveHotelGuests:async()=>stage('seats','TravelersSaved'),saveBookingTravelers:async()=>stage('extras','TravelersSaved'),
+      loadBookingExtras:async()=>{calls.push('bags');return {items:[]}},
+      storeBookingExtras:async()=>stage('transfer','ExtrasSaved'),loadSignatureTransfers:async()=>({options:[]}),
+      storeSignatureTransfer:async()=>stage('seats','TravelersPending'),
+      loadSeatMaps:async()=>{calls.push('seats');return {unavailable:true}},
+      storeSeatSelections:async input=>{assert.equal(input.skipped,true);return {cart:stage('review','PaymentReady')}},
+      prepareBookingPayment:payment,prepareHotelPayment:payment
+    });
+    const command=(type,extra={})=>page.host.handleMessage({source:'SKANDI_BOOKING_OFFER',type,...extra});
+    await page.host.startFromLocation();await command('BOOKING_OFFER_READY');
+    await command('BOOKING_SEARCH_SELECT',{offerId:'off_1'});
+    await command('BOOKING_OFFER_ACCEPTED',{termsAccepted:true,journey:2});
+    assert.equal(page.messages.at(-1).type,'APIS_CART_RULES_LOADED');
+    await command('APIS_SAVE_AND_CONTINUE',{travelers:[]});
+    assert.equal(page.messages.at(-1).type,'BOOKING_REVIEW_LOADED');
+    assert.equal(page.messages.some(m=>['BOOKING_EXTRAS_LOADED','SIGNATURE_TRANSFER_OPTIONS','SEATMAP_LOADED'].includes(m.type)),false);
+    assert.deepEqual(calls,productType==='HOTEL_ONLY'?[]:['bags','seats']);
+    await command('BOOKING_NAVIGATE',{path:'/booking/payment'});
+    assert.equal(page.messages.at(-1).type,'BOOKING_REVIEW_LOADED');
+    await command('BOOKING_REVIEW_ACCEPT');assert.equal(page.messages.at(-1).type,'PAYMENT_SESSION_LOADED');
+    await command('BOOKING_BACK_TO_RESULTS');assert.equal(page.messages.at(-1).type,'BOOKING_ERROR');
+    assert.equal(calls.filter(c=>c==='pay').length,1);
+  });
+}
+test('mobile package UI compares three stays, ignores stale rooms, updates totals and posts only selected IDs',async t=>{
+  const {JSDOM}=require('jsdom');
+  const outer=new JSDOM('<iframe></iframe>',{runScripts:'outside-only',pretendToBeVisual:true});
+  t.after(()=>outer.window.close());
+  const w=outer.window.document.querySelector('iframe').contentWindow,doc=w.document;
+  const errors=[],sent=[];w.addEventListener('error',event=>errors.push(event.error));
+  w.matchMedia=()=>({matches:true,addEventListener(){}});w.scrollTo=()=>{};
+  doc.body.innerHTML='<div id="skandi-app-root">'+await read('skandi-embeds/booking/skandi-booking-flow.html')+'</div>';
+  outer.window.postMessage=m=>sent.push(m);
+  w.eval(await read('skandi-embeds/booking/skandi-booking-flow.js'));
+  const post=(type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:outer.window,data:{source:'SKANDI_WIX_PARENT',journey:2,type,payload}}));
+  const find=key=>doc.querySelector('.active-view [data-bk="'+key+'"]');
+  const data=holidayFixture();
+  post('BOOKING_SEARCH_RESULTS',data);
+  assert.deepEqual(errors,[]);
+  assert.equal(doc.querySelectorAll('.bk-card').length,4);
+  assert.equal(doc.querySelectorAll('.active-view .flow-step').length,5);
+  for(let i=0;i<3;i++)doc.querySelectorAll('[data-bk="compare"]')[i].click();
+  assert.equal(doc.querySelectorAll('[data-bk="compare"]')[3].disabled,true);
+  find('table').click();assert.equal(doc.querySelectorAll('.bk-compare .bk-card').length,3);
+  find('rooms').click();
+  const {offerId,requestId}=sent.at(-1);
+  assert.equal(sent.at(-1).type,'BOOKING_ROOMS_REQUEST');
+  post('BOOKING_ROOMS_RESULT',{offerId,requestId:'stale',rates:availableRates()});
+  assert.equal(find('rate'),null);
+  post('BOOKING_ROOMS_RESULT',{offerId,requestId,rates:availableRates()});
+  assert.deepEqual(errors,[]);
+  doc.querySelectorAll('[data-bk="rate"]')[1].click();doc.querySelectorAll('[data-bk="air"]')[1].click();
+  await new Promise(resolve=>setTimeout(resolve,70));
+  assert.deepEqual(errors,[]);
+  assert.match(doc.querySelector('#bk-dock').textContent,/1,110/);
+  doc.querySelector('#bk-dock .bk-open').click();
+  assert.equal(doc.querySelector('.booking-app-planner').open,true);
+  doc.querySelector('#bk-dock .bk-open').click();
+  doc.querySelector('#bk-dock .btn').click();
+  assert.deepEqual(clone(sent.at(-1)),{type:'BOOKING_SEARCH_SELECT',source:'SKANDI_BOOKING_OFFER',offerId,rateId:'rat_2',flightId:'off_later'});
+  const cart={total:1150,currency:'USD',search:holidaySearch,productType:'PACKAGE',selectedOffer:data.packageFlights[1],
+    stayQuote:{accommodation:{name:'First Hotel'},room:{name:'Double Deluxe'},totalAmount:650,totalCurrency:'USD'}};
+  post('BOOKING_CART_LOADED',{cart,estimate:{amount:1110,currency:'USD'}});
+  assert.match(doc.getElementById('root-offer').textContent,/price changed/);
+  post('BOOKING_REVIEW_LOADED',{cart:{...cart,flow:{journey:2}},editable:true});
+  doc.querySelector('[data-action="bk-pay"]').click();assert.equal(sent.at(-1).type,'BOOKING_REVIEW_ACCEPT');
+  assert.deepEqual(errors,[]);
+});

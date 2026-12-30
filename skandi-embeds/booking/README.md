@@ -1,5 +1,17 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-29 · Holiday builder
+
+Keep `/booking` on `#bookingFlowEmbed` with `src/pages/Booking.e8twe.js`. The active triplet still compiles through the website builder. The Wix runtime changes are `src/public/bookingFlowHost.js` and `src/backend/SKANDI_CORE/customerBooking.js`. The page controller, web method permissions, receiver and payment provider configuration stay unchanged.
+
+The host advertises journey 2. New offers collect travelers before optional baggage, transfer and seat choices. Hotel-only bookings bypass flight services. Older drafts retain their stored stage order. A new review stage is editable before the existing payment lock. An expired or unavailable room needs another selection. The host checks option IDs against the current search and the backend fetches the selected rate again before pricing. Flexible dates request two extra searches only when opened.
+
+Published editorial content uses a unique accommodation ID match. Supplier inventory owns price, capacity, rate conditions and availability. Outbound arrival and return dates must agree with the quoted stay. The planner labels temporary service estimates and the server determines the amount shown for authorization.
+
+Published transfer coverage is information only. The transfer service currently returns no sellable options. Tours, rental searches, insurance information and VOY open separately and never increase the payable total. Alexandra can open with an editable question. No payment, passenger or booking details are sent to chat by the booking page.
+
+Check guests and members in Wix Preview with a test supplier account before release. Verify mobile keyboard and planner placement, room expiry, alternate flights, baggage, seat edits, canceled payment, redirect recovery, confirmation, calendar and document access. Use test payments only. Run `node --test tests/*.test.mjs` and `node scripts/build-skandi-app.mjs --fail-on-public` locally.
+
 ## INFO / LOG · 2026-12-16 · Document Creator workspace
 
 For automatic C01, the shared edition service evaluates conditions on the confirmed cart and returns the matching language with eligible sections and visible fields. Document Creator test values do not enter checkout. Existing approval, signature, delivery and access checks still apply. This change neither issues new copies nor modifies the checkout receiver.
