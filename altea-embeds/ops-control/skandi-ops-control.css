@@ -519,6 +519,11 @@ body.theme-high-contrast :is(.ops-plan,.ops-plan-dialog) :is(input,select){color
 .plan-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .plan-form .plan-actions{justify-content:flex-end}
 #crewOptions{max-height:26vh;overflow-y:auto}
+@media(min-width:1021px){
+ /* Reserve the ALTEA header (48px) and status bar (30px). Scroll the plan between its controls. */
+ body:has(.ops-plan.active){max-height:calc(var(--skandi-css-viewport-height,100vh) - 78px)}
+ .app-layout:has(.ops-plan.active){min-height:0}
+}
 @media(max-width:1100px){.run-row{grid-template-columns:90px 1fr 85px}.run-row small{grid-column:2}}
 @media(max-width:820px){
  .tail-grid{display:block}.tail-inspector{min-height:0}.ops-systems{padding:0}.ops-systems button{padding-inline:10px}
