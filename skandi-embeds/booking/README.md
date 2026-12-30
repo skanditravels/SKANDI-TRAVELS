@@ -1,5 +1,13 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-30 · Checkout on Home
+
+This supersedes the standalone customer journey described below. New journey URLs use the Home path with a public cart or search reference and a step hint. Server checks still own access and determine the allowed step. A cart token stays in session storage. The Explore handoff no longer adds it to the query string.
+
+Keep the old Wix Booking page and receiver for compatibility. It redirects old links to Home, forwarding only the public reference and step or edit hint. Existing payment callbacks can finish on the original host. New payments return to Home. No legacy HTML_REF component should replace the canonical triplet.
+
+Run `node --test tests/home-checkout.test.mjs tests/booking-guest.test.mjs tests/alexandra-global.test.mjs` after installing the compiler dependencies. Before production use, check the published Home on desktop and mobile, edit a search twice, reload a saved cart, and verify confirmation and payment recovery in a controlled environment. No real payment is part of the automated tests.
+
 ## INFO / LOG · 2026-12-30 · Flight requests and hotel access
 
 The mapper and Duffel Air adapter now send zero to two connections per direction, including for older saved searches. Explicit nonstop remains zero. This supersedes the four-connection default recorded on 2026-11-28. The package builder applies its display limits after checking the arrival date, departure date and currency. Each displayed package retains its lead flight.

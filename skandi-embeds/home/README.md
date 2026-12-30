@@ -1,5 +1,13 @@
 # home
 
+## INFO / LOG · 2026-12-30 · Checkout on Home
+
+The public search, offers, traveler details, review, payment, confirmation and documents now use the same Home receiver. The hero stays mounted and is hidden while the customer is in checkout. Closing checkout removes the checkout DOM and restores the search. The bridge uses a new channel per journey, with a bounded ready handshake and no redirection for a Home search.
+
+The builder resolves the inline page from the site map after validating the canonical Booking source. Home loads one copy of the global chrome and Alexandra widget. The widget receives a checkout flag only. Booking controls use scoped listeners and the mobile scroll area. Payment assets load on the payment step.
+
+Deploy the Home and Booking controllers, the Explore, Our Destinations and Search controllers, the shared site map, booking search, booking host, Alexandra bridge and automation email configuration together with the new compiled Home. Keep both existing receiver IDs. No Wix layout or database changes are required for Home. See [Booking](../booking/README.md) for recovery and tests.
+
 ## Reference documents
 
 - [HTML_REF/skandi/Home.md](references/skandi-home-md/README.md)

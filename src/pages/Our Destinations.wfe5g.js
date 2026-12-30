@@ -69,7 +69,7 @@ $w.onReady(function () {
         transferAirport:transfers&&/^[A-Z]{3}$/.test(params.airport||"")?params.airport:"",
         sharedScope:typeof wixLocation.query?.atlasScope==="string"&&/^[a-z0-9_:-]{1,160}$/i.test(wixLocation.query.atlasScope)?wixLocation.query.atlasScope:"",
         sharedView:validMapView({layer:wixLocation.query?.atlasLayer,collection:wixLocation.query?.atlasTier,origin:wixLocation.query?.atlasOrigin,airline:wixLocation.query?.atlasAirline}),
-        paths:{ atlas:SITE_MAP.destinations, explore:APP_ROUTES.country, hotels:APP_ROUTES.hotelList, booking:APP_ROUTES.bookingFlow }
+        paths:{ atlas:SITE_MAP.destinations, explore:APP_ROUTES.country, hotels:APP_ROUTES.hotelList, booking:SITE_MAP.home }
       });
     } catch (error) {
       console.error("[Our Destinations]", error);

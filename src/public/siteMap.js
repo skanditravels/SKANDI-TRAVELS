@@ -296,6 +296,7 @@ const pageBindings = {
   },
   "home": {
     "controller": "src/pages/Home.n73w8.js",
+    "inlinePage": "bookingFlow",
     "embedIds": [
       "#htmlHome",
       "#htmlhome",
@@ -304,7 +305,8 @@ const pageBindings = {
     "sources": [
       "SKANDI_HOME",
       "SKANDI_HOME_LONG_DISCOVERY_V2",
-      "SKANDI_HOME_OLD_STYLE"
+      "SKANDI_HOME_OLD_STYLE",
+      "SKANDI_BOOKING_OFFER"
     ]
   },
   "bookingFlow": {

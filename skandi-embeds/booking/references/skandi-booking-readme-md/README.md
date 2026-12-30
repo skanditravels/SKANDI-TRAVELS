@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 merged customer booking journey
 
+## INFO / LOG · 2026-12-30 · Checkout on Home
+
+The [current Booking source](../../README.md) runs within Home. The dedicated route now handles compatibility only. Historical components remain reference material.
+
 ## INFO / LOG · 2026-12-30 · Search availability
 
 The [active booking source](../../README.md) supersedes the old four-connection default. It keeps compatible overnight flights, offers an explicit separate search when a package is unavailable and uses published hotel profiles for browsing when live room lookup fails. Rates and checkout still require supplier offers.

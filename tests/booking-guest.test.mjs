@@ -138,7 +138,7 @@ async function hostHarness(query,store,handlers={}) {
   const names=['getFlightUpsells','acceptBookingOffer','loadBookingExtras','storeBookingExtras','loadSignatureTransfers','storeSignatureTransfer','saveBookingTravelers','saveHotelGuests','loadBookingRequirements','refreshBookingRequirements','loadSeatMaps','storeSeatSelections','prepareBookingPayment','prepareHotelPayment','commitBooking','commitHotelBooking','loadBookingConfirmation','loadBookingDocuments'];
   for(const name of names)defaults[name]=async()=>({});
   const planning=await moduleInVm('src/public/bookingSearch.js',
-    {session:storage,local:storage,APP_ROUTES:{bookingFlow:'/booking'}},
+    {session:storage,local:storage,SITE_MAP},
     ['startBookingSearch','readBookingSearch','readRecentTravelSearch','readResumableBooking','rememberResumableBooking','shiftedBookingDates']);
   const api=await moduleInVm('src/public/bookingFlowHost.js',{
     preferredDocumentLanguage:()=> 'SV',
@@ -184,7 +184,7 @@ test('the homepage resume link is limited to an unexpired same-tab draft and omi
   const page=await hostHarness({},store);
   const cart={cartId:'cart-1',status:'ExtrasSaved',expiresAt:new Date(Date.now()+60000).toISOString()};
   page.planning.rememberResumableBooking(cart);
-  assert.equal(page.planning.readResumableBooking().path,'/booking?cartId=cart-1');
+  assert.equal(page.planning.readResumableBooking().path,'/?cartId=cart-1');
   assert.doesNotMatch(store.get('SKANDI_RESUMABLE_BOOKING'),/aaaa/);
   page.planning.rememberResumableBooking({...cart,status:'PaymentPending'});
   assert.equal(page.planning.readResumableBooking(),null);

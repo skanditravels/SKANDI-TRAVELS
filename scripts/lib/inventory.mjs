@@ -110,6 +110,19 @@ export async function inventory(root) {
       output:`dist/${slug}/index.html`,dynamic:shape!==pathname};
     rows.push(row);seen.set(pathname,row);
   }
+  // Resolve the embedded view after validating its canonical page. Its source
+  // keeps one owner and its own CSS and JS scope, without another receiver.
+  for(const page of rows) {
+    const inlineKey=reg.PAGE_BUILD_INTEGRATIONS[page.key]?.inlinePage;
+    if(!inlineKey)continue;
+    const view=rows.find(r=>r.key===inlineKey);
+    if(!view||view===page||page.key!=='home'||view.family!=='public'||view.status!=='COMPLETE SOURCE'||view.issues.length)
+      throw new Error(`Invalid inline page for ${page.key}: ${inlineKey}`);
+    const key=page.slug+'-'+view.slug;
+    if(page.components.some(p=>p.key===key))throw new Error(`Duplicate inline component ${key}`);
+    const {sourceDirectory,stem,sources,status,files,missing}=view;
+    page.components.push({key,sourceDirectory,stem,sources,status,files,missing,mount:'skandi-'+key,inline:true});
+  }
   return {reg,rows};
 }
 export async function scaffold(root) {

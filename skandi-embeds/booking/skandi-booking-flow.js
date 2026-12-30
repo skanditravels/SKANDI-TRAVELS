@@ -1,8 +1,61 @@
+// One view per journey. A retired view cannot act on another cart.
+const homeCheckoutRoot=document.getElementById('skandi-home-booking');
+let stripeLoader;
+function loadCheckoutScript(){
+  if(!stripeLoader)stripeLoader=new Promise(resolve=>{
+    const script=document.createElement('script');
+    script.src='https://js.stripe.com/v3/';
+    const finish=()=>{clearTimeout(timeout);resolve()};
+    const timeout=setTimeout(finish,15000);
+    script.onload=script.onerror=finish;
+    document.head.appendChild(script);
+  }).finally(()=>{if(!window.Stripe)stripeLoader=null});
+  return stripeLoader;
+}
+
+if(!homeCheckoutRoot)mountBooking();
+else {
+  const initial=homeCheckoutRoot.cloneNode(true);
+  let channel='',dispose;
+  homeCheckoutRoot.replaceChildren();
+  window.addEventListener('message',event=>{
+    const msg=event.data;
+    if(event.source!==window.parent||msg?.source!=='SKANDI_WIX_PARENT')return;
+    const id=msg.payload?.bookingChannel;
+    if(!id)return;
+    if(msg.type==='HOME_BOOKING_OPEN'&&!channel){
+      channel=id;
+      homeCheckoutRoot.replaceChildren(...initial.cloneNode(true).childNodes);
+      homeCheckoutRoot.hidden=false;
+      homeCheckoutRoot.setAttribute('role','region');
+      homeCheckoutRoot.setAttribute('aria-label','Book your trip');
+      dispose=mountBooking(homeCheckoutRoot,id);
+      homeCheckoutRoot.focus({preventScroll:true});
+      homeCheckoutRoot.parentElement.scrollTop=0;
+    }else if(msg.type==='HOME_BOOKING_CLOSE'&&id===channel){
+      dispose?.();
+      dispose=null;
+      channel='';
+      homeCheckoutRoot.hidden=true;
+      homeCheckoutRoot.classList.remove('booking-app-enhanced');
+      homeCheckoutRoot.replaceChildren();
+    }
+  });
+}
+
+function mountBooking(mount=null,channel=''){
+const controls=mount||document;
+const cleanups=[];
+let disposed=false;
+function listen(target,type,handler,capture=false){
+  target.addEventListener(type,handler,capture);
+  cleanups.push(()=>target.removeEventListener(type,handler,capture));
+}
 const SOURCE='SKANDI_BOOKING_OFFER', PARENT='SKANDI_WIX_PARENT';
 const STEP_NAMES={offer:'Offer',extras:'Extras',hotels:'Hotel',transfer:'Transfer',upsell:'Experiences',apis:'Travelers',seats:'Seats',payment:'Payment',confirmation:'Confirmed',documents:'Documents'};
 const steps=['offer','extras','hotels','transfer','upsell','apis','seats','review','payment','confirmation','documents'];
 const S={step:'offer',search:null,offers:[],searchErrors:[],searchLoading:false,searchFailed:false,cart:null,extras:[],selectedExtras:new Map(),transfers:[],selectedTransfer:null,seatMaps:[],seatTravelers:[],seatSelections:{},activeSeatMap:0,activeSeatTraveler:0,rules:null,travelers:[],contact:{},payment:null,confirmation:null,documents:null,awaiting:false,initializing:true,canBackToResults:false,paymentBusy:false,paymentSubmitted:false,stripe:null,elements:null,paymentElement:null,handshakeSeen:false,openFlight:'',openDetails:'',selectedCabins:{},upsells:{},outboundChoice:null,filters:{stops:'any',airlines:[],cabin:'any',sort:'suggestion'},airlineMenuOpen:false,recommendation:null,suggestions:new Map()};
-const el=id=>document.getElementById(id);
+const el=id=>disposed?null:document.getElementById(id);
 const esc=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const arr=x=>Array.isArray(x)?x:[];
 const num=v=>v===null||v===undefined||v===''?null:(Number.isFinite(Number(v))?Number(v):null);
@@ -13,7 +66,7 @@ const dt=v=>{if(!v)return '—';const d=new Date(v);return Number.isNaN(d.getTim
 const day=v=>{if(!v)return '—';const d=new Date(/^\d{4}-\d{2}-\d{2}$/.test(v)?v+"T12:00:00":v);return Number.isNaN(d.getTime())?esc(v):esc(d.toLocaleDateString(bookingLang(),{year:'numeric',month:'short',day:'numeric'}))};
 const url=x=>{try{const u=new URL(str(x));return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}};
 const card=(title,body,cls='')=>`<article class="panel ${cls}"><div class="panel-head"><h2>${esc(title)}</h2></div><div class="panel-body">${body}</div></article>`;
-const message=(t,body={})=>{window.parent.postMessage({source:SOURCE,type:t,...body},'*')};
+const message=(t,body={})=>{if(!disposed)window.parent.postMessage({source:SOURCE,type:t,...body,...(channel?{bookingChannel:channel}:{})},'*')};
 const status=(text,kind='',step=S.step)=>{
   const e=el('status-'+step),view=el('view-'+step);if(!e)return;
   view?.querySelectorAll('.action-error').forEach(node=>node.remove());
@@ -453,7 +506,7 @@ function confirmChoice(){
   if(!x||choicePrice(x)===null||exceedsBudget(choicePrice(x),x.price.currency))return;
   hostNext('BOOKING_SEARCH_SELECT',{offerId:tileId(x),rateId:holiday.rateId,flightId:holiday.flightId});
 }
-document.addEventListener('click',e=>{
+listen(controls,'click',e=>{
   const b=e.target.closest('button[data-bk]');
   if(!b||S.awaiting)return;
   const key=b.dataset.bk,id=b.dataset.id,i=Number(b.dataset.i);
@@ -512,7 +565,7 @@ document.addEventListener('click',e=>{
     if(next && Math.abs(next.getBoundingClientRect().top-old)>4)next.scrollIntoView?.({block:'center'});
   }
 });
-document.addEventListener('change',event=>{
+listen(controls,'change',event=>{
   if(event.target.id==='bk-sort'){holiday.sort=event.target.value;renderOffer();el('bk-sort')?.focus({preventScroll:true})}
 });
 function askBooking(){
@@ -562,7 +615,7 @@ function showTravelerProblem(i,field,why){
   input?.focus();status(why,'error');
   return null;
 }
-document.addEventListener('input',e=>{
+listen(controls,'input',e=>{
   if(e.target.hasAttribute('data-pax')){
     e.target.removeAttribute('aria-invalid');
     queueMicrotask(travelerProgress);
@@ -643,7 +696,7 @@ function confirmedTrip(conf){
 }
 
 
-function setStep(step){if(!steps.includes(step))return;if(S.step==='payment'&&step!=='payment'){destroyStripe();S.paymentIntentMounted=null}S.step=step;document.querySelectorAll('.flow-view').forEach(e=>e.classList.toggle('active-view',e.id==='view-'+step));renderStepper();render();try{window.scrollTo(0,0)}catch{}}
+function setStep(step){if(!steps.includes(step))return;if(S.step==='payment'&&step!=='payment'){destroyStripe();S.paymentIntentMounted=null}S.step=step;document.querySelectorAll('.flow-view').forEach(e=>e.classList.toggle('active-view',e.id==='view-'+step));renderStepper();render();try{if(mount)mount.parentElement.scrollTop=0;window.scrollTo(0,0)}catch{}}
 function hostNext(t,body){if(S.awaiting)return;busy(true);status('');message(t,body)}
 function offerTile(x,index){const id=str(x.id||x.offerId||x.staySearchResultId);
   if(str(x.itemType||x.productType).toUpperCase()==='HOTEL'){
@@ -905,7 +958,14 @@ function segmentLabel(map,i){
 }
 function renderSeats(){if(isNoFlight()||S.seatMaps.length===0){el('root-seats').innerHTML=`<div class="offer-workspace"><section>${card('Seat selection',`<div class="empty">${esc(isNoFlight()?'Seats are not applicable to your hotel booking.':'Online seat selection is not selectable for this flight. Seats will be provided when Check-In opens. ')}</div>${action('nav-apis','seats-skip','Travelers','Continue without seats')}`)}</section>${cartPanel()}</div>`;status('');return}const m=S.seatMaps[S.activeSeatMap]||S.seatMaps[0];const travelers=S.seatTravelers;const t=travelers[S.activeSeatTraveler];const services=seatServices(m).filter(s=>!s.passengerId||str(s.passengerId)===str(t?.id||t?.travelerId));const rows=new Map();for(const s of services){let row=(str(s.designator).match(/^\d+/)||['Other'])[0];if(!rows.has(row))rows.set(row,[]);rows.get(row).push(s)}const selected=new Set(Object.values(S.seatSelections).map(x=>str(x.segmentId)+':'+str(x.designator)));el('root-seats').innerHTML=`<div class="offer-workspace"><section>${card('Choose your seats',`<div class="seat-layout"><div class="selector"><div class="kicker">Flight segment</div>${S.seatMaps.map((x,i)=>`<button data-action="seat-map" data-index="${i}" class="${i===S.activeSeatMap?'active':''}">${esc(segmentLabel(x,i))}</button>`).join('')}<div class="kicker" style="margin-top:12px">Traveler</div>${travelers.map((x,i)=>`<button data-action="seat-traveler" data-index="${i}" class="${i===S.activeSeatTraveler?'active':''}">${esc(x.label||[x.firstName,x.lastName].filter(Boolean).join(' ')||'Traveler '+(i+1))}</button>`).join('')}</div><div><div class="legend"><span>White: Available</span><span>Navy: Selected</span><span>Gray: Unavailable</span></div><div class="seat-map">${[...rows.entries()].map(([r,ss])=>`<div class="seat-row"><span class="row-num">${esc(r)}</span>${ss.map(s=>{const id=str(s.serviceId||s.id),key=`${str(t?.id||t?.travelerId)}:${str(s.segmentId)}`;const chosen=S.seatSelections[key]?.serviceId===id;const occupied=selected.has(str(s.segmentId)+':'+str(s.designator))&&!chosen;const price=s.totalAmount??s.price?.amount;return `<button class="seat ${chosen?'selected':''}" type="button" data-action="seat-choose" data-id="${esc(id)}" data-segment="${esc(s.segmentId||'')}" ${occupied?'disabled':''} title="${esc(s.designator)}">${esc(s.designator)}<span class="seat-fee">${price!==undefined?cash(price,s.totalCurrency||s.price?.currency||currency()):''}</span></button>`}).join('')}</div>`).join('')||'<div class="empty">No available seats for this segment.</div>'}</div></div></div>${action(holiday.loadedTransfer?'nav-transfer':holiday.loadedExtras?'nav-extras':'nav-apis','seats-save',label('back'),label('next'),'<button type="button" class="btn secondary" data-action="seats-skip">Skip seats</button>')}`)}</section>${cartPanel()}</div>`;status('')}
 function destroyStripe(){try{S.paymentElement?.unmount()}catch{}S.paymentElement=null;S.stripe=null;S.elements=null}
-function renderPayment(){const p=S.payment?.payment||S.payment||{},c=S.payment?.cart||S.cart||{};if(!p.clientSecret||!p.publishableKey||!p.paymentIntentId||!window.Stripe){el('root-payment').innerHTML=card('Secure checkout','<div class="empty">Secure payment is unavailable or still initializing. Do not submit another payment until the current booking status has been checked.</div>'+action('','payment-status','Back','Check booking status'));status('Payment could not be loaded. Please check the status before trying again.','warn');return}if(S.paymentIntentMounted===p.paymentIntentId&&S.paymentElement)return;destroyStripe();S.paymentIntentMounted=p.paymentIntentId;el('root-payment').innerHTML=`<div class="payment-grid">${card('Secure payment',`${num(S.reviewedTotal)!==null&&Number(S.reviewedTotal)!==Number(p.amount)?`<p class="bk-note">Your total has changed from ${cash(S.reviewedTotal,c.currency)}. Check the new amount before authorizing payment.</p>`:''}<p>Amount to authorize: <strong>${cash(p.amount,p.currency||c.currency||currency())}</strong></p><div id="payment-element" style="min-height:110px;margin-top:18px"></div><label class="checkline"><input type="checkbox" id="payTerms"><span>I accept the fare conditions and <a href="https://www.skanditravels.com/about/legal" target="_blank" rel="noopener noreferrer">SKANDI booking and privacy terms</a>.</span></label><div class="secure-note"><span class="secure-dot"></span>${p.walletUnavailable?"Saved cards are temporarily unavailable. Enter a card to continue.":"Payment details are handled by the secure payment processor."}</div>${action('','payment-submit','Back','Authorize payment','<button type="button" class="btn secondary" data-action="payment-status">Check booking status</button>')}`)}${cartPanel()}</div>`;try{S.stripe=window.Stripe(p.publishableKey);S.elements=S.stripe.elements({clientSecret:p.clientSecret,...(p.customerSessionClientSecret?{customerSessionClientSecret:p.customerSessionClientSecret}:{}),appearance:{theme:'stripe',variables:{colorPrimary:'#022e64',borderRadius:'10px'}}});S.paymentElement=S.elements.create('payment',{layout:'tabs'});S.paymentElement.mount('#payment-element');S.paymentElement.on('loaderror',()=>fail('The secure payment form could not be loaded.'))}catch{fail('Secure payment could not be initialized.');return}status('')}
+function renderPayment(){
+  if(mount&&!window.Stripe&&!S.stripeAttempted&&S.payment){
+    S.stripeAttempted=true;
+    status('Loading secure payment…');
+    loadCheckoutScript().finally(()=>{if(!disposed&&S.step==='payment')renderPayment()});
+    return;
+  }
+  const p=S.payment?.payment||S.payment||{},c=S.payment?.cart||S.cart||{};if(!p.clientSecret||!p.publishableKey||!p.paymentIntentId||!window.Stripe){el('root-payment').innerHTML=card('Secure checkout','<div class="empty">Secure payment is unavailable or still initializing. Do not submit another payment until the current booking status has been checked.</div>'+action('','payment-status','Back','Check booking status'));status('Payment could not be loaded. Please check the status before trying again.','warn');return}if(S.paymentIntentMounted===p.paymentIntentId&&S.paymentElement)return;destroyStripe();S.paymentIntentMounted=p.paymentIntentId;el('root-payment').innerHTML=`<div class="payment-grid">${card('Secure payment',`${num(S.reviewedTotal)!==null&&Number(S.reviewedTotal)!==Number(p.amount)?`<p class="bk-note">Your total has changed from ${cash(S.reviewedTotal,c.currency)}. Check the new amount before authorizing payment.</p>`:''}<p>Amount to authorize: <strong>${cash(p.amount,p.currency||c.currency||currency())}</strong></p><div id="payment-element" style="min-height:110px;margin-top:18px"></div><label class="checkline"><input type="checkbox" id="payTerms"><span>I accept the fare conditions and <a href="https://www.skanditravels.com/about/legal" target="_blank" rel="noopener noreferrer">SKANDI booking and privacy terms</a>.</span></label><div class="secure-note"><span class="secure-dot"></span>${p.walletUnavailable?"Saved cards are temporarily unavailable. Enter a card to continue.":"Payment details are handled by the secure payment processor."}</div>${action('','payment-submit','Back','Authorize payment','<button type="button" class="btn secondary" data-action="payment-status">Check booking status</button>')}`)}${cartPanel()}</div>`;try{S.stripe=window.Stripe(p.publishableKey);S.elements=S.stripe.elements({clientSecret:p.clientSecret,...(p.customerSessionClientSecret?{customerSessionClientSecret:p.customerSessionClientSecret}:{}),appearance:{theme:'stripe',variables:{colorPrimary:'#022e64',borderRadius:'10px'}}});S.paymentElement=S.elements.create('payment',{layout:'tabs'});S.paymentElement.mount('#payment-element');S.paymentElement.on('loaderror',()=>fail('The secure payment form could not be loaded.'))}catch{fail('Secure payment could not be initialized.');return}status('')}
 function renderConfirmation(){const v=S.confirmation||{},conf=v.confirmation||v;const segments=arr(conf.segments);el('root-confirmation').innerHTML=confirmedTrip(conf)+card(conf.status==='Confirmed'?'Booking confirmed':'Booking status',`<div class="confirmed-banner"><div><strong>${esc(conf.title||'Your booking')}</strong><p>${esc(conf.summary||'')}</p></div><div class="ref">${esc(conf.bookingReference||'')}</div></div><div class="meta-list"><div class="meta-row"><span>SKANDI reference</span><strong>${esc(conf.bookingReference||'Not provided')}</strong></div><div class="meta-row"><span>${conf.confirmationType==='HOTEL_ONLY'?'Hotel reference':'Airline reference'}</span><strong>${esc(conf.pnrLocator||'Not provided')}</strong></div><div class="meta-row"><span>Status</span><strong>${esc(conf.status||'Not confirmed')}</strong></div></div>${segments.length?`<div class="route-list" style="margin-top:16px">${segments.map(s=>`<div class="route-item"><div class="route-code">${esc([s.marketingCarrier?.iataCode,s.flightNumber].filter(Boolean).join(' ')||'Flight')}</div><div class="route-main">${esc(endpoint(s.origin))} → ${esc(endpoint(s.destination))}${s.operatingCarrier?.name&&s.operatingCarrier?.name!==s.marketingCarrier?.name?`<small class="route-operator">Operated by ${esc(s.operatingCarrier.name)}</small>`:''}</div><div class="route-side">${esc(flightDate(s.departingAt))} ${esc(flightClock(s.departingAt))}<br>${esc(flightDate(s.arrivingAt))} ${esc(flightClock(s.arrivingAt))}</div></div>`).join('')}</div>`:''}${action('back-home','open-documents','Home','Travel documents')}`);status('')}
 function renderDocuments(){const payload=S.documents||{},d=payload.documents||{},conf=d.confirmation||S.confirmation?.confirmation||S.confirmation||{},ticket=d.eTickets||{};const docs=arr(ticket.documents);const slices=arr(d.itinerary?.slices);el('root-documents').innerHTML=`<div class="doc-stack" style="border-top:20px solid #022e64">${d.controlled?.url?`<a href="${esc(d.controlled.url)}" target="_blank" rel="noopener noreferrer">${esc(({sv:"Bokningsbekräftelse",no:"Bestillingsbekreftelse",da:"Bookingbekræftelse",fi:"Varausvahvistus"})[d.controlled.language]||"Booking confirmation")} · v${esc(d.controlled.version)}</a>`:""}${card('Booking confirmation',`<div class="meta-row"><span>Booking reference</span><strong>${esc(conf.bookingReference||'Not available')}</strong></div><div class="meta-row"><span>Status</span><strong>${esc(conf.status||'Not issued')}</strong></div>`)}${card('Airline documents',docs.length?docs.map(x=>`<div class="ticket"><span>${esc(x.type||'Airline document')}</span><strong>${esc(x.ticketNumber||'Identifier not provided')}</strong></div>`).join(''):`<div class="empty">${esc(ticket.note||'No airline ticket documents were returned by the supplier.')}</div>`)}${slices.length?card('Itinerary',slices.map(x=>`<div class="ticket">${esc(x.origin?.iataCode||'')} → ${esc(x.destination?.iataCode||'')}</div>`).join('')):''}${action('nav-confirmation','print-documents','Confirmation','Print / Download PDF')}</div>`;status('')}
 function render(){if(S.step==='offer')renderOffer();else if(S.step==='extras')renderExtras();else if(S.step==='hotels')renderHotels();else if(S.step==='transfer')renderTransfer();else if(S.step==='upsell')renderUpsell();else if(S.step==='apis')renderApis();else if(S.step==='seats')renderSeats();else if(S.step==='review')renderReview();else if(S.step==='payment')renderPayment();else if(S.step==='confirmation')renderConfirmation();else if(S.step==='documents')renderDocuments()}
@@ -926,8 +986,12 @@ function handleHost(m){
   if(m.type==='CONFIRMATION_LOADED'){busy(false);S.confirmation=p.confirmation||p;setStep('confirmation');return}
   if(m.type==='BOOKING_DOCUMENTS_LOADED'){busy(false);S.documents=p;setStep('documents');return}
   if(m.type==='BOOKING_ERROR'){if(S.step==='offer'&&!S.cart){if(S.searchLoading){S.searchFailed=true;S.searchLoading=false;S.offers=[]}renderOffer()}fail(m.message||p.message||'Booking request unsuccessful.');if(p.canSearchAgain===true)showSearchAgain();return}}
-window.addEventListener('message',ev=>{if(ev.source!==window.parent)return;handleHost(ev.data)});
-window.addEventListener('message',ev=>{
+listen(window,'message',ev=>{
+  if(channel && ev.data?.bookingChannel!==channel)return;
+if(ev.source!==window.parent)return;handleHost(ev.data)});
+listen(window,'message',ev=>{
+  if(channel && ev.data?.bookingChannel!==channel)return;
+
   const message=ev.data;if(ev.source!==window.parent||message?.source!==PARENT)return;
   if(message.type==='BOOKING_SEARCH_LOADING'){S.openFlight='';S.openDetails='';S.selectedCabins={};S.upsells={};return}
   if(message.type!=='BOOKING_UPSELL_RESULT')return;
@@ -937,7 +1001,7 @@ window.addEventListener('message',ev=>{
   S.upsells[id]=p.error?{status:'error',error:'Other fares could not be loaded.'}:{status:'complete',available:p.available!==false};
   if(S.step==='offer'&&!S.cart)renderOffer();
 });
-document.addEventListener('click',event=>{
+listen(controls,'click',event=>{
   const button=event.target.closest('button[data-action]');if(!button||S.awaiting||S.step!=='offer'||S.cart)return;
   const action=button.dataset.action;if(!['flight-classes','flight-details','choose-cabin','retry-upsell','package-details','choose-flight-ticket','change-outbound','clear-flight-filters'].includes(action))return;
   if(action==='change-outbound'){S.outboundChoice=null;S.openFlight='';S.openDetails='';S.filters.stops='any';S.filters.airlines=[];S.filters.cabin='any';S.airlineMenuOpen=false;renderOffer();el('flight-stage-heading')?.focus({preventScroll:true});return}
@@ -963,13 +1027,13 @@ document.addEventListener('click',event=>{
   if(action==='flight-classes')S.openFlight=S.openFlight===group.key?'':group.key;
   if((action==='flight-classes'&&S.openFlight===group.key&&!S.upsells[id])||action==='retry-upsell'){
     const request={status:'loading'};S.upsells[id]=request;message('BOOKING_UPSELL_REQUEST',{offerId:id});
-    window.setTimeout(()=>{if(S.upsells[id]===request){S.upsells[id]={status:'error',error:'Other fares could not be loaded.'};if(S.step==='offer'&&!S.cart)renderOffer()}},60000);
+    window.setTimeout(()=>{if(!disposed&&S.upsells[id]===request){S.upsells[id]={status:'error',error:'Other fares could not be loaded.'};if(S.step==='offer'&&!S.cart)renderOffer()}},60000);
   }
   renderOffer();
   [...document.querySelectorAll('button[data-action]')].find(next=>next.dataset.action===action&&next.dataset.group===button.dataset.group&&(action!=='choose-cabin'||next.dataset.cabin===button.dataset.cabin))?.focus({preventScroll:true});
 });
-function postStep(step){message('BOOKING_NAVIGATE',{path:'/booking/'+encodeURIComponent(step)})}
-async function submitPayment(){if(S.paymentBusy||S.paymentSubmitted)return;const p=S.payment?.payment||{};if(!el('payTerms')?.checked){status('Accept the applicable payment and booking terms first.','warn');return}if(!p.paymentIntentId||!S.stripe||!S.elements){status('No secure payment session is available.','error');return}S.paymentBusy=true;busy(true);try{let intent=null;if(['requires_capture','succeeded'].includes(p.status)){intent={id:p.paymentIntentId,status:p.status}}else{const r=await S.stripe.confirmPayment({elements:S.elements,redirect:'if_required',confirmParams:{return_url:'https://www.skanditravels.com/booking?step=payment&cartId='+encodeURIComponent(S.cart?.cartId||'')}});if(r.error){status(r.error.message||'Payment could not be authorized.','error');return}intent=r.paymentIntent}if(!intent||!['requires_capture','succeeded'].includes(intent.status)){status('Payment processing or status is unclear. Check the existing booking status before retrying.','warn');return}S.paymentSubmitted=true;message('PAYMENT_COMMIT',{termsAccepted:true,paymentIntentId:intent.id});status('Finalizing your booking…')}catch{status('Payment status could not be verified. Check the booking status before retrying.','error')}finally{S.paymentBusy=false;if(!S.paymentSubmitted)busy(false)}}
+function postStep(step){message('BOOKING_NAVIGATE',{path:'/?step='+encodeURIComponent(step)})}
+async function submitPayment(){if(S.paymentBusy||S.paymentSubmitted)return;const p=S.payment?.payment||{};if(!el('payTerms')?.checked){status('Accept the applicable payment and booking terms first.','warn');return}if(!p.paymentIntentId||!S.stripe||!S.elements){status('No secure payment session is available.','error');return}S.paymentBusy=true;busy(true);try{let intent=null;if(['requires_capture','succeeded'].includes(p.status)){intent={id:p.paymentIntentId,status:p.status}}else{const r=await S.stripe.confirmPayment({elements:S.elements,redirect:'if_required',confirmParams:{return_url:'https://www.skanditravels.com/?step=payment&cartId='+encodeURIComponent(S.cart?.cartId||'')}});if(r.error){status(r.error.message||'Payment could not be authorized.','error');return}intent=r.paymentIntent}if(!intent||!['requires_capture','succeeded'].includes(intent.status)){status('Payment processing or status is unclear. Check the existing booking status before retrying.','warn');return}S.paymentSubmitted=true;message('PAYMENT_COMMIT',{termsAccepted:true,paymentIntentId:intent.id});status('Finalizing your booking…')}catch{status('Payment status could not be verified. Check the booking status before retrying.','error')}finally{S.paymentBusy=false;if(!S.paymentSubmitted)busy(false)}}
 function formTravelers(){
   const email=el('contactEmail')?.value?.trim(),phone=el('contactPhone')?.value?.trim();
   if(!/^\S+@\S+\.\S+$/.test(email||'')){status('Enter a valid booking email.','error');el('contactEmail')?.focus();return null}
@@ -1008,12 +1072,12 @@ function formTravelers(){
   }
   return travelers;
 }
-function bindDelegated(){document.addEventListener('change',e=>{const x=e.target;if(x.matches('[data-saved-traveler]')){applySavedTraveler(x);return}if(x.matches('[data-pax][data-field]')){const i=Number(x.dataset.pax);if(S.travelers[i])S.travelers[i][x.dataset.field]=x.value}if(x.matches('[data-extra]')){const id=x.dataset.extra;if(x.checked)S.selectedExtras.set(id,1);else S.selectedExtras.delete(id);renderExtras()}if(x.matches('[data-qty]')){const id=x.dataset.qty;if(S.selectedExtras.has(id))S.selectedExtras.set(id,Number(x.value));renderExtras()}if(x.name==='transfer'){S.selectedTransfer=x.value;renderTransfer()}});document.addEventListener('input',e=>{const x=e.target;if(x.matches('[data-pax][data-field]')){const i=Number(x.dataset.pax);if(S.travelers[i])S.travelers[i][x.dataset.field]=x.value}if(x.id==='contactEmail')S.contact.email=x.value;if(x.id==='contactPhone')S.contact.phoneNumber=x.value});document.addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b||S.awaiting)return;const a=b.dataset.action;
+function bindDelegated(){listen(controls,'change',e=>{const x=e.target;if(x.matches('[data-saved-traveler]')){applySavedTraveler(x);return}if(x.matches('[data-pax][data-field]')){const i=Number(x.dataset.pax);if(S.travelers[i])S.travelers[i][x.dataset.field]=x.value}if(x.matches('[data-extra]')){const id=x.dataset.extra;if(x.checked)S.selectedExtras.set(id,1);else S.selectedExtras.delete(id);renderExtras()}if(x.matches('[data-qty]')){const id=x.dataset.qty;if(S.selectedExtras.has(id))S.selectedExtras.set(id,Number(x.value));renderExtras()}if(x.name==='transfer'){S.selectedTransfer=x.value;renderTransfer()}});listen(controls,'input',e=>{const x=e.target;if(x.matches('[data-pax][data-field]')){const i=Number(x.dataset.pax);if(S.travelers[i])S.travelers[i][x.dataset.field]=x.value}if(x.id==='contactEmail')S.contact.email=x.value;if(x.id==='contactPhone')S.contact.phoneNumber=x.value});listen(controls,'click',async e=>{const b=e.target.closest('button[data-action]');if(!b||S.awaiting)return;const a=b.dataset.action;
   if(a==='bk-home')return el('root-offer').querySelector('[data-bk="list"]')?.click();
   if(a==='bk-select')return confirmChoice();
   if(a==='bk-pay')return hostNext('BOOKING_REVIEW_ACCEPT');
   if(a==='select-offer')return hostNext('BOOKING_SEARCH_SELECT',{offerId:b.dataset.id});if(a==='refresh-results')return hostNext('BOOKING_SEARCH_REFRESH');if(a==='search-again')return hostNext('BOOKING_SEARCH_AGAIN');if(a==='offer-accepted'){if(!el('offerTerms')?.checked){status('Accept the supplier terms before continuing.','warn');return}return hostNext('BOOKING_OFFER_ACCEPTED',{termsAccepted:true,...(S.guided?{journey:2}:{})})}if(a==='back-to-results')return hostNext('BOOKING_BACK_TO_RESULTS');if(a==='back-home')return message('BOOKING_NAVIGATE',{path:'/home'});if(a==='try-dates')return message('BOOKING_TRY_DATES',{days:Number(b.dataset.days)});if(a==='clear-budget')return message('BOOKING_CLEAR_BUDGET');if(a==='nav-offer')return postStep('offer');if(a==='nav-extras')return postStep('extras');if(a==='nav-hotels')return setStep('hotels');if(a==='nav-transfer')return postStep('transfer');if(a==='nav-upsell')return setStep('upsell');if(a==='nav-apis')return postStep('apis');if(a==='nav-seats')return postStep('seats');if(a==='nav-confirmation')return postStep('confirmation');if(a==='hotel-continue')return hostNext('BOOKING_HOTEL_CONTINUE');if(a==='upsell-continue')return hostNext('BOOKING_UPSELL_CONTINUE');if(a==='extras-save')return hostNext('BOOKING_EXTRAS_SAVE',{selectedExtras:[...S.selectedExtras.entries()].map(([id,quantity])=>({id,quantity}))});if(a==='transfer-skip')return hostNext('SIGNATURE_TRANSFER_SKIP');if(a==='transfer-continue'){const option=S.transfers.find(x=>str(x.id)===S.selectedTransfer);return option?hostNext('SIGNATURE_TRANSFER_SELECT',{transfer:option}):hostNext('SIGNATURE_TRANSFER_SKIP')}if(a==='apis-save'){const t=formTravelers();if(t)return hostNext('APIS_SAVE_AND_CONTINUE',{travelers:t,contact:S.contact});return}if(a==='seats-skip')return hostNext('SEATMAP_SKIP');if(a==='seats-save')return hostNext('SEATMAP_SAVE',{selections:S.seatSelections});if(a==='seat-map'){S.activeSeatMap=Number(b.dataset.index);renderSeats();return}if(a==='seat-traveler'){S.activeSeatTraveler=Number(b.dataset.index);renderSeats();return}if(a==='seat-choose'){const map=S.seatMaps[S.activeSeatMap];const service=seatServices(map).find(x=>str(x.serviceId||x.id)===b.dataset.id),t=S.seatTravelers[S.activeSeatTraveler];if(!service||!t||(service.passengerId&&str(service.passengerId)!==str(t.id||t.travelerId)))return;const travelerId=str(t.id||t.travelerId),key=travelerId+':'+str(service.segmentId||map.segmentId||map.id);if(S.seatSelections[key]?.serviceId===b.dataset.id){delete S.seatSelections[key];renderSeats();return}for(const [k,v] of Object.entries(S.seatSelections)){if(v.serviceId===b.dataset.id)delete S.seatSelections[k]}S.seatSelections[key]={serviceId:b.dataset.id,travelerId,segmentId:str(service.segmentId),designator:str(service.designator)};renderSeats();return}if(a==='payment-submit')return submitPayment();if(a==='payment-status')return hostNext('BOOKING_RETRY');if(a==='open-documents')return postStep('documents');if(a==='print-documents')return window.print()})}
-function bindFlightFilters(){document.addEventListener('change',event=>{const x=event.target;if(S.step!=='offer'||S.cart)return;let focus='';if(x.id==='filter-stops'){S.filters.stops=x.value;focus=x.id}else if(x.id==='filter-cabin'){S.filters.cabin=x.value;S.selectedCabins={};focus=x.id}else if(x.id==='filter-sort'){S.filters.sort=x.value;focus=x.id}else if(x.name==='filter-airline'){const value=str(x.value).toUpperCase(),set=new Set(S.filters.airlines);if(x.checked)set.add(value);else set.delete(value);S.filters.airlines=[...set];S.airlineMenuOpen=!!x.closest('details')?.open;focus='airline:'+value}else return;renderOffer();if(focus.startsWith('airline:'))[...document.querySelectorAll('input[name="filter-airline"]')].find(input=>input.value===focus.slice(8))?.focus({preventScroll:true});else el(focus)?.focus({preventScroll:true})})}
+function bindFlightFilters(){listen(controls,'change',event=>{const x=event.target;if(S.step!=='offer'||S.cart)return;let focus='';if(x.id==='filter-stops'){S.filters.stops=x.value;focus=x.id}else if(x.id==='filter-cabin'){S.filters.cabin=x.value;S.selectedCabins={};focus=x.id}else if(x.id==='filter-sort'){S.filters.sort=x.value;focus=x.id}else if(x.name==='filter-airline'){const value=str(x.value).toUpperCase(),set=new Set(S.filters.airlines);if(x.checked)set.add(value);else set.delete(value);S.filters.airlines=[...set];S.airlineMenuOpen=!!x.closest('details')?.open;focus='airline:'+value}else return;renderOffer();if(focus.startsWith('airline:'))[...document.querySelectorAll('input[name="filter-airline"]')].find(input=>input.value===focus.slice(8))?.focus({preventScroll:true});else el(focus)?.focus({preventScroll:true})})}
 bindFlightFilters();bindDelegated();renderStepper();el('root-offer').innerHTML='<div class="empty">Connecting to your SKANDI next booking…</div>';status('');message('BOOKING_OFFER_READY');
 
 
@@ -1021,7 +1085,7 @@ bindFlightFilters();bindDelegated();renderStepper();el('root-offer').innerHTML='
 /* Presentation enhancement for the existing, single-component booking journey. */
 (function () {
   'use strict';
-  const app = document.getElementById('skandi-app-root');
+  const app = mount || document.getElementById('skandi-app-root');
   if (!app || !window.matchMedia || !window.MutationObserver) return;
   const mobile = window.matchMedia('(max-width: 760px)');
   const state = {filters:false, planner:false};
@@ -1139,7 +1203,7 @@ bindFlightFilters();bindDelegated();renderStepper();el('root-offer').innerHTML='
   }
   // The booking runtime replaces result and cart markup after host responses.
   // Capture the open state before those handlers rebuild a filter control.
-  app.addEventListener('change', event => {
+  listen(app,'change', event => {
     const details = event.target.closest?.('.booking-app-filters');
     if (mobile.matches && details) state.filters = details.open;
   }, true);
@@ -1147,7 +1211,7 @@ bindFlightFilters();bindDelegated();renderStepper();el('root-offer').innerHTML='
   function schedule() {
     if (scheduled) return;
     scheduled = true;
-    requestAnimationFrame(() => { scheduled = false; enhance(); });
+    requestAnimationFrame(() => { scheduled = false; if(!disposed)enhance(); });
   }
   const observer = new MutationObserver(schedule);
   app.querySelectorAll('.flow-view').forEach(view => observer.observe(view, {
@@ -1155,5 +1219,18 @@ bindFlightFilters();bindDelegated();renderStepper();el('root-offer').innerHTML='
   }));
   if (mobile.addEventListener) mobile.addEventListener('change', schedule);
   else if (mobile.addListener) mobile.addListener(schedule);
+  cleanups.push(()=>{
+    observer.disconnect();
+    if (mobile.removeEventListener) mobile.removeEventListener('change',schedule);
+    else mobile.removeListener?.(schedule);
+    document.body.classList.remove('booking-app-enhanced');
+  });
   enhance();
 })();
+
+return ()=>{
+  disposed=true;
+  destroyStripe();
+  for(const cleanup of cleanups)cleanup();
+};
+}

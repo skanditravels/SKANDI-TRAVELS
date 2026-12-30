@@ -529,7 +529,7 @@ function renderTrips(){
     const expired=expiry&&Date.now()>expiry;
     return `<article class="profile-panel trip-list-item"><div><h3>${esc(cart.selectedOffer?.summary||cart.payload?.selectedOffer?.summary||"Booking draft")}</h3>
       <p>${esc(expired?"Offer expired":friendly(cart.status))}${cart.updatedAt?` · Updated ${esc(date(cart.updatedAt))}`:""}</p></div>
-      ${expired?'<button class="btn soft" type="button" data-route="/destinations">Search again</button>':draftId?`<button class="btn soft" type="button" data-route="/booking?cartId=${encodeURIComponent(draftId)}">Continue booking</button>`:""}</article>`;
+      ${expired?'<button class="btn soft" type="button" data-route="/destinations">Search again</button>':draftId?`<button class="btn soft" type="button" data-route="/?cartId=${encodeURIComponent(draftId)}">Continue booking</button>`:""}</article>`;
   }).join("")||empty("No drafts","Unfinished bookings appear here.","doc");
   if(state.data?.availability?.drafts==="UNAVAILABLE")$("tripDraftList").innerHTML=empty("Booking drafts unavailable","Try refreshing your account.","doc")+'<button class="btn soft" data-refresh-profile>Try again</button>';
 }

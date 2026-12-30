@@ -29,7 +29,7 @@ function masterLinkByLabels(labels, fallback) {
   const hit = flattenMasterLinks().find(row => wanted.some(label => String(row?.label||"").toLowerCase().includes(label)));
   return String(hit?.path || fallback || "/");
 }
-function bookingRoute() { return masterRoute("bookingFlow", "/booking"); }
+function bookingRoute() { return masterRoute("home", "/"); }
 function travelInfoRoute() { return masterRoute("travelInfo"); }
 function destinationsRoute() { return masterRoute("destinations"); }
 function routeByKey(key) {
@@ -4099,6 +4099,7 @@ function setLoading(v){
 }
 function showStatus(msg,isError=false,ok=false){
   const status=$("flight-status");
+  if(!msg){status.replaceChildren();return;}
   status.innerHTML=`<div class="status-card ${isError?"error":ok?"ok":""}">${esc(msg)}</div>`;
 }
 function showInlineStatus(msg,isError=false){
@@ -4685,11 +4686,31 @@ function boot(){
     if(!document.hidden&&state.lastBootstrapAt&&Date.now()-state.lastBootstrapAt>300000&&!pending.bootstrap)requestBootstrap(true);
   });
 }
+let homeBookingChannel="";
 window.addEventListener("message",event=>{
   if(event.source!==window.parent)return;
   let msg=event.data||{};
   if(typeof msg==="string"){try{msg=JSON.parse(msg);}catch(_){return;}}
   if(!msg||msg.source!==PARENT)return;
+  if(msg.type==="HOME_BOOKING_OPEN" && msg.payload?.bookingChannel){
+    homeBookingChannel=msg.payload.bookingChannel;
+    resetSearchLoading();
+    state.didRestoreSearch=false;
+    const home=document.getElementById("skandi-home-content");
+    if(home)home.hidden=true;
+    postToParent({source:"SKANDI_SUPPORT_CHAT",type:"SUPPORT_CHAT_CHECKOUT_CONTEXT",payload:{active:true}});
+    return;
+  }
+  if(msg.type==="HOME_BOOKING_CLOSE" && msg.payload?.bookingChannel===homeBookingChannel){
+    homeBookingChannel="";
+    const home=document.getElementById("skandi-home-content");
+    if(home)home.hidden=false;
+    postToParent({source:"SKANDI_SUPPORT_CHAT",type:"SUPPORT_CHAT_CHECKOUT_CONTEXT",payload:{active:false}});
+    resetSearchLoading();
+    if(msg.payload.error)handleError(msg.payload.error);
+    else showStatus("");
+    return;
+  }
   if(msg.type==="SKANDI_MASTER_CONFIG" || msg.type==="SKANDI_MASTER_NAVIGATION"){
     const payload=msg.payload||{};
     MASTER_CONTEXT={
@@ -4756,9 +4777,8 @@ window.addEventListener("message",event=>{
       : "The travel provider could not complete this search. Please try again.",true);
   }
   if (msg.type==="HOME_NAVIGATE_TO_OFFER" && (releaseRequest("selection",msg.requestId) || releaseRequest("search",msg.requestId))) {
-    showStatus("Opening your travel results…",false,true);
-    // A same-tab Back navigation can restore this document from cache.
-    window.setTimeout(resetSearchLoading,3000);
+    resetSearchLoading();
+    showStatus("");
   }
   if(msg.type==="HOME_FOCUS_SEARCH"){
     expandSearch(true);
