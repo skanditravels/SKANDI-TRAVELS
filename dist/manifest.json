@@ -3022,6 +3022,7 @@
         "src/backend/SKANDI_CORE/orgStructure.web.js"
       ],
       "messages": [
+        "APPLIED",
         "CAREERS_",
         "CAREERS_ACTION_OK",
         "CAREERS_BOOTSTRAP",
@@ -3061,6 +3062,8 @@
         "CAREERS_TEST_INTEGRATIONS",
         "CAREERS_VERIFY_DOCUMENT",
         "CAREERS_VERIFY_HISTORY_SEGMENT",
+        "EC_REQUEST",
+        "EC_RESULT",
         "HR_ACTION_FAILED",
         "HR_ADDRESS_SUGGEST",
         "HR_ADDRESS_SUGGESTIONS",
@@ -3123,8 +3126,8 @@
       "blockers": [],
       "receiver": "riaintra-embeds/success-factors/success-factors.receiver.html",
       "receiverFile": "riaintra-embeds/success-factors/success-factors.receiver.html",
-      "sha256": "3e74738b09a58b887c0c5b695a4e9325485fbbcefec3f87af65f626a4aeeaead",
-      "bytes": 559341
+      "sha256": "1f5d8fa3d463034d3df1a1e1a156cb1d6bb17b6dc04edb99c6f65b760063b4dd",
+      "bytes": 623016
     },
     {
       "key": "legalInternal",
