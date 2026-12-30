@@ -435,7 +435,7 @@ function documentView(r={}){
 function historyView(r={}){
   return{
     id:r.id,bookingId:r.booking_id||"",pnrLocator:r.pnr_locator||"",
-    command:r.command||"",eventType:r.event_type||"",beforeState:r.before_state||null,
+    actorId:r.created_by_agent_user_id||"",command:r.command||"",eventType:r.event_type||"",beforeState:r.before_state||null,
     afterState:r.after_state||null,payload:obj(r.payload),supplier:r.supplier||"",
     createdAt:r.created_at||""
   };
@@ -613,8 +613,14 @@ export async function updateAlteaBookingCore(input={}){
   const mapped=bookingPatch(input.patch||{});
   const body={...mapped.db,updated_at:now()};
   if(Object.keys(mapped.payload).length)body.payload={...obj(before.payload),...mapped.payload};
-  const updated=(await patch("altea_bookings",{id:qeq(id)},body))[0]||before;
-  await history(id,"BOOKING_UPDATED",{changed:Object.keys({...mapped.db,...mapped.payload})},session);
+  const version=before.updated_at;
+  if(input.expectedVersion&&input.expectedVersion!==version)throw new Error("WORK_CHANGED");
+  const updated=(await patch("altea_bookings",{id:qeq(id),updated_at:qeq(version)},body))[0];
+  if(!updated)throw new Error("WORK_CHANGED");
+  const changed=Object.keys({...mapped.db,...mapped.payload});
+  const compare=["origin","destination","departure_date","return_date","total_amount","currency","status","product_type"];
+  const changes=compare.filter(k=>changed.includes(k)&&before[k]!==updated[k]).map(k=>({field:k,from:before[k],to:updated[k]}));
+  await history(id,"BOOKING_UPDATED",{changed,changes},session);
   return{ok:true,booking:bookingView(updated)};
 }
 

@@ -21,8 +21,8 @@
   const paxName74=p=>p?.displayName||[p?.firstName,p?.lastName].filter(Boolean).join(" ")||p?.passengerRef||"Passenger";
   const componentLabel74=c=>c?.title||c?.name||c?.productName||humanize(c?.componentType||c?.entityType||"Service");
   const masterRef74=()=>booking74()?.bookingReference||booking74()?.pnrLocator||booking74()?.id||state.selectedOrder?.bookingReference||"—";
-  const componentTotal74=()=>components74().reduce((n,c)=>n+(Number(c.totalAmount)||0),0);
-  const packageTotal74=()=>Number(booking74()?.totalAmount||0)+componentTotal74();
+
+  const packageTotal74=()=>recordedTotals(ws());
   const transferComponents74=()=>components74().filter(c=>norm(c.componentType||c.entityType).includes("TRANSFER"));
   const selectedBookingPax74=()=>passengers74().find(p=>p.id===state.selectedPassengerId)||passengers74()[0]||null;
   const selectedClubCustomer74=()=>{
@@ -106,7 +106,13 @@
     }
     return "";
   }
-  function selectSeat(el,passengerId,map,confirmedExit=false){
+  function confirmExitSeats(proposed){
+    const exits=proposed.filter(x=>seatFeature(x.el,"exit"));
+    if(!exits.length)return true;
+    const detail=exits.map(x=>x.el.designator+" · "+(x.el.disclosures||[]).join(" ")).join("\n");
+    return window.confirm("Exit-row assignment\n"+detail+"\nI have verified every passenger against the carrier's current eligibility and seat restrictions. Supplier restrictions still apply. Continue?");
+  }
+  function selectSeat(el,passengerId,map){
     if(paymentIsCommitted()||paymentSessionStarted()){
       toast("Payment session active","Reconcile payment and booking before changing seat services.","warning");
       return false;
@@ -120,7 +126,7 @@
       toast("Seat segment mismatch","The supplier seat service belongs to another flight segment.","warning");
       return false;
     }
-    if(seatFeature(el,"exit")&&!confirmedExit&&!window.confirm("Exit-row assignment: verify the airline's actual passenger eligibility rules and seat disclosures before proceeding. This confirmation does not override supplier restrictions."))return false;
+    if(!confirmExitSeats([{el,passengerId}]))return false;
     if([...state.selectedServices.values()].some(s=>s?.type==="seat"&&s.passengerId!==passengerId&&s.designator===el.designator&&(s.segmentId===map.segmentId||!map.segmentId))) {
       toast("Seat already assigned",`${el.designator||"Seat"} is selected for another passenger.`,"warning");
       return false;
@@ -155,7 +161,7 @@
     }
     const bulkPassengerIds=new Set(pax.map(p=>p.id));
     if(proposed.some(({el})=>[...state.selectedServices.values()].some(s=>s?.type==="seat"&&!bulkPassengerIds.has(s.passengerId)&&s.designator===el.designator&&(s.segmentId===map.segmentId||!map.segmentId))))return toast("Seat already assigned","One or more selected seats belong to another passenger outside this bulk assignment.","warning");
-    if(proposed.some(x=>seatFeature(x.el,"exit"))&&!window.confirm("Exit-row assignment: verify each passenger's eligibility against the carrier's actual seat restrictions and disclosures. Continue with the entire assignment?"))return;
+    if(!confirmExitSeats(proposed))return;
     // Check every service and collision before mutating any assignment. A
     // rejected later passenger must not leave an earlier passenger changed.
     const current=new Map(state.selectedServices);
@@ -267,7 +273,7 @@
   const liveBadge=()=>'<span class="hotel-status live">LIVE SUPPLIER</span>';
   function packageBasket(){
     const b=booking74()||{},hotel=state.stayQuote;
-    return `<aside class="panel basket"><div class="panel-head">Trip Basket</div><div class="panel-body"><div class="money-line"><span>Booking Ref</span><strong>${escapeHTML(masterRef74())}</strong></div><div class="money-line"><span>Status</span><strong>${escapeHTML(humanize(b.packageStatus||b.status||"BUILDING"))}</strong></div><div class="basket-block"><strong>✈ Outbound Flight</strong><div class="muted">${escapeHTML((state.selectedOffer?.slices?.[0]?.segments?.[0]?.marketingCarrier?.iataCode||"")+(state.selectedOffer?.slices?.[0]?.segments?.[0]?.marketingFlightNumber||"")||"No flight selected")}</div></div><div class="basket-block"><strong>🏨 Accommodation</strong><div class="muted">${hotel?`${escapeHTML(hotel.accommodation?.name||"Selected hotel")} · ${escapeHTML(hotel.boardType||hotel.paymentType||"")}`:"No hotel selected"}</div></div><div class="basket-block"><strong>🚐 Transfers</strong><div class="muted">${transferComponents74().length?`${transferComponents74().length} transfer component(s)`:"Not selected - use Package Builder transfer panel"}</div></div><div class="money-line"><span>Recorded booking</span><strong>${money(Number(b.totalAmount||0),b.currency)}</strong></div><div class="money-line"><span>Hotel quote</span><strong>${hotel?money(hotel.totalAmount,hotel.totalCurrency):"—"}</strong></div><div class="money-line"><span>Package total</span><strong class="price-total">${money(packageTotal74()+(hotel?Number(hotel.totalAmount||0):0),b.currency||hotel?.totalCurrency||state.preferences.currency)}</strong></div><button class="primary" style="width:100%;margin-top:8px" data-b0074-action="preview-confirmation">Preview Booking Confirmation</button></div></aside>`;
+    return `<aside class="panel basket"><div class="panel-head">Trip Basket</div><div class="panel-body"><div class="money-line"><span>Booking Ref</span><strong>${escapeHTML(masterRef74())}</strong></div><div class="money-line"><span>Status</span><strong>${escapeHTML(humanize(b.packageStatus||b.status||"BUILDING"))}</strong></div><div class="basket-block"><strong>✈ Outbound Flight</strong><div class="muted">${escapeHTML((state.selectedOffer?.slices?.[0]?.segments?.[0]?.marketingCarrier?.iataCode||"")+(state.selectedOffer?.slices?.[0]?.segments?.[0]?.marketingFlightNumber||"")||"No flight selected")}</div></div><div class="basket-block"><strong>🏨 Accommodation</strong><div class="muted">${hotel?`${escapeHTML(hotel.accommodation?.name||"Selected hotel")} · ${escapeHTML(hotel.boardType||hotel.paymentType||"")}`:"No hotel selected"}</div></div><div class="basket-block"><strong>🚐 Transfers</strong><div class="muted">${transferComponents74().length?`${transferComponents74().length} transfer component(s)`:"Not selected - use Package Builder transfer panel"}</div></div><div class="money-line"><span>Recorded booking</span><strong>${money(Number(b.totalAmount||0),b.currency)}</strong></div><div class="money-line"><span>Hotel quote · separate</span><strong>${hotel?money(hotel.totalAmount,hotel.totalCurrency):"—"}</strong></div><div class="money-line"><span>Recorded total</span><strong class="price-total">${escapeHTML(packageTotal74())}</strong></div><button class="primary" style="width:100%;margin-top:8px" data-b0074-action="preview-confirmation">Preview Booking Confirmation</button></div></aside>`;
   }
   function renderHotelWorkbench(){
     const d=state.hotelSearchDraft,visible=filteredStayResults();
@@ -322,7 +328,7 @@ function packageInventoryPanel74(){
     const b=booking74();
     if(!b)return `${pageHead("Package Builder","Open or create a booking file before assembling a package.",'<button class="primary" data-package-new-file>Create booking file</button>')}<div class="grid grid-3">${emptyState("◈","No booking selected","Create/open a SKANDI booking file first.")}</div>`;
     const comps=components74();
-    return `${pageHead("Package Builder",`${masterRef74()} · Air + hotel + transfer + tour package workspace`,'<button class="secondary" data-b0074-action="preview-confirmation">Preview Confirmation</button>')}<div class="grid grid-4"><div class="stat"><div class="stat-label">Master reference</div><div class="stat-value" style="font-size:18px">${escapeHTML(masterRef74())}</div></div><div class="stat"><div class="stat-label">Passengers</div><div class="stat-value">${passengers74().length}</div></div><div class="stat"><div class="stat-label">Components</div><div class="stat-value">${comps.length}</div></div><div class="stat"><div class="stat-label">Recorded total</div><div class="stat-value" style="font-size:18px">${money(packageTotal74(),b.currency||state.preferences.currency)}</div></div></div><div class="grid grid-2" style="margin-top:10px"><div>${packageClassPanel()}${packageInventoryPanel74()}${transferPanel()}</div>${packageBasket()}</div>`;
+    return `${pageHead("Package Builder",`${masterRef74()} · Air + hotel + transfer + tour package workspace`,'<button class="secondary" data-b0074-action="preview-confirmation">Preview Confirmation</button>')}<div class="grid grid-4"><div class="stat"><div class="stat-label">Master reference</div><div class="stat-value" style="font-size:18px">${escapeHTML(masterRef74())}</div></div><div class="stat"><div class="stat-label">Passengers</div><div class="stat-value">${passengers74().length}</div></div><div class="stat"><div class="stat-label">Components</div><div class="stat-value">${comps.length}</div></div><div class="stat"><div class="stat-label">Recorded total</div><div class="stat-value" style="font-size:18px">${escapeHTML(packageTotal74())}</div></div></div><div class="grid grid-2" style="margin-top:10px"><div>${packageClassPanel()}${packageInventoryPanel74()}${transferPanel()}</div>${packageBasket()}</div>`;
   }
   function savePackage74(){
     const b=booking74();if(!b?.id)return;
@@ -373,12 +379,14 @@ function addTransfer74(entityId,datedInventoryId){
     if(action==="print-seat-catalog"){window.print();return}
     if(action==="record-pet-request"){
       const passengerId=document.getElementById("petPassenger")?.value||"",code=document.getElementById("petCode")?.value||"PETC",details=document.getElementById("petDetails")?.value||"";
+      if(booking74()?.id&&agentTools)return agentTools.service({code,passenger:passengerId,note:details});
       if(booking74()?.id)post("ALTEA_ADD_HISTORY_NOTE",{bookingId:booking74().id,eventType:"AGENT_SERVICE_REQUEST",note:`${code}${passengerId?` passenger ${passengerId}`:""}: ${details||"Pet request"}`});
       else toast("Booking file required","Open a booking before recording a pet request.","warning");return;
     }
     if(action==="record-remark"){
       const type=document.getElementById("manualRemarkType")?.value||"OSI",passengerId=document.getElementById("manualRemarkPax")?.value||"",text=document.getElementById("manualRemarkText")?.value.trim()||"";
       if(!booking74()?.id||!text)return toast("Remark required","Open a booking and enter the SSR/OSI remark.","warning");
+      if(agentTools&&["SSR","OSI"].includes(type))return agentTools.service({code:type==="OSI"?"OSI":"OTHER",passenger:passengerId,note:text});
       post("ALTEA_ADD_HISTORY_NOTE",{bookingId:booking74().id,eventType:`AGENT_${type}`,note:`${type}${passengerId?` PAX ${passengerId}`:""}: ${text}`});return;
     }
     if(action==="stay-search"){

@@ -1,0 +1,91 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+const {JSDOM}=createRequire(new URL('../scripts/package.json',import.meta.url))('jsdom');
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const dir='altea-embeds/altea-reservations/';
+const file='skandi-altea-reservations';
+function desk(t){
+  const outer=new JSDOM('<iframe></iframe>',{url:'https://example.com',runScripts:'outside-only',pretendToBeVisual:true});
+  t.after(()=>outer.window.close());
+  const w=outer.window.frames[0],d=w.document,sent=[],errors=[];
+  w.scrollTo=()=>{};w.HTMLElement.prototype.scrollIntoView=()=>{};
+  outer.window.postMessage=m=>sent.push(m);
+  w.addEventListener('error',e=>errors.push(e.error));
+  d.open();d.write(read(dir+file+'.html'));d.close();
+  const source=[...d.querySelectorAll('script[src]')].map(s=>s.getAttribute('src')).filter(s=>s.startsWith(file)).map(s=>read(dir+s)).join('\n');
+  w.eval('(()=>{\n'+source+'\nwindow.api={state,post,loadSession,createNewSession,closeSession,render,navigate,recordedTotals};})();');
+  t.after(()=>assert.deepEqual(errors,[]));
+  const reply=(requestId,type,payload)=>w.dispatchEvent(new w.MessageEvent('message',{source:outer.window,data:{source:'SKANDI_WIX_PARENT',requestId,type,payload}}));
+  const command=value=>{
+    const form=d.querySelector('[data-res-form="cmd"]');form.elements.cmd.value=value;
+    form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  };
+  return {...w.api,sent,reply,d,w,command};
+}
+test('Reservations ignores obsolete hotel results and keeps background and closed tabs isolated',t=>{
+  const {state,post,reply,createNewSession,loadSession,closeSession}=desk(t);
+  const first=createNewSession('hotels');
+  const old=post('DUFFEL_SEARCH_STAYS'),current=post('DUFFEL_SEARCH_STAYS');
+  const hotels=(id,name)=>reply(id,'DUFFEL_STAYS_RESULT',{items:[{name}]});
+  hotels(old,'stale');
+  assert.equal(state.stayResults.length,0);
+  const second=createNewSession('hotels');
+  hotels(current,'Stockholm');
+  assert.equal(state.activeSessionId,second);
+  assert.equal(state.stayResults?.length||0,0);
+  loadSession(first);
+  assert.equal(state.stayResults[0].name,'Stockholm');
+  const late=post('DUFFEL_SEARCH_STAYS');
+  closeSession(first);
+  assert.equal(state.sessions[first],undefined);
+  hotels(late,'closed');
+  assert.equal(state.stayResults?.length||0,0);
+});
+test('Workspace counts the recorded price once and drafts locally with schedule evidence',t=>{
+  const {state,createNewSession,render,sent,d,w,recordedTotals}=desk(t);
+  createNewSession('booking');
+  state.alteaWorkspace={booking:{id:'one',bookingReference:'ABC123',currency:'SEK',totalAmount:2000,payload:{scheduleChanged:true}},components:[{totalAmount:2000,currency:'SEK'}],passengers:[],segments:[],history:[],documents:[]};
+  render();
+  assert.match(recordedTotals(state.alteaWorkspace).replace(/\D/g,''),/^2000/);
+  assert.equal(recordedTotals({booking:{totalAmount:5}}),'Unpriced');
+  d.querySelector('[data-key="plan"]').click();
+  assert.ok(d.querySelector('#res-body').textContent.trim());
+  d.querySelector('[data-key="assistant"]').click();
+  const ask=d.querySelector('[data-res-form="ask"]'),before=sent.length;
+  ask.elements.question.value='Draft in Swedish';
+  ask.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+  assert.match(d.querySelector('.res-reply').textContent,/Flygbolaget/);
+  assert.equal(sent.length,before);
+});
+test('Queue navigation, explicit errors and RT retrieval use the existing staff bridge',t=>{
+  const {sent,d,command,reply}=desk(t);
+  command('QT');
+  const q=sent.find(m=>m.payload?.command==='QUEUE');
+  assert.equal(q.source,'SKANDI_DUFFEL_RESERVATIONS');
+  reply(q.requestId,'ALTEA_ERROR',{message:'Shared workspace unavailable'});
+  assert.match(d.querySelector('#res-body').textContent,/Shared workspace unavailable/);
+  command('rt abc123');
+  assert.equal(sent.find(m=>m.type==='ALTEA_GET_BOOKING').payload.bookingReference,'ABC123');
+});
+test('Manual seat and quick assignment use the same explicit exit-row consent',()=>{
+  const controls=read(dir+file+'.part-05.js');
+  const run=new Function('window',controls.slice(controls.indexOf('function disclosureText'),controls.indexOf('function selectSeat('))+';return confirmExitSeats')({confirm:()=>false});
+  assert.equal(run([{el:{name:'exit row'}}]),false);
+  assert.equal(run([{el:{name:'standard'}}]),true);
+  assert.match(controls,/if\(!confirmExitSeats\(\[\{el,passengerId\}\]\)\)return false/);
+  assert.match(controls,/if\(!confirmExitSeats\(proposed\)\)return/);
+});
+test('Work requests derive identity and permissions server side and protect Finance Control',async()=>{
+  const src=read('src/backend/SKANDI_CORE/reservationWork.js').replace(/^import .*$/gm,'').replace('export async','async');
+  const id='00000000-0000-4000-a000-000000000001';
+  let rpc,write;
+  const run=new Function('requireReservationsAccessCore','restRequest','rpcRequest',src+';return reservationWorkCore')(
+    async opt=>{write=opt.write;return {profile:{id},apps:[]}},()=>assert.fail('no finance reads'),async input=>{rpc=input.body;return {ok:true}});
+  await assert.rejects(run({command:'FINANCE',bookingId:id,apps:[{id:'finance-control'}]}),/FINANCE_ACCESS_DENIED/);
+  await assert.rejects(run({command:'SPLIT',bookingId:id,passengers:['foreign']}),/INVALID_PARTY/);
+  await run({command:'TASK',taskId:id,bookingId:id,actor:'forged',supervisor:true});
+  assert.equal(write,true);
+  assert.equal(rpc.p_actor,id);assert.equal(rpc.p_data.supervisor,false);
+});

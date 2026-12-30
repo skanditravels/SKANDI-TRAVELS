@@ -339,12 +339,61 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       return Boolean(sessionId && sessionId !== AMADEUS_HOME_SESSION && state.sessions?.[sessionId]?.__kind === "pnr");
     }
 
+    // A response belongs to the exact request and record that started it.
+    // Keep independent read channels. A new hotel invalidates dependent quotes.
+    const scopedReads = {
+      ALTEA_GET_BOOKING:"ALTEA_BOOKING_RESULT", DUFFEL_SEARCH_STAYS:"DUFFEL_STAYS_RESULT",
+      DUFFEL_FETCH_STAY_RATES:"DUFFEL_STAY_RATES_RESULT", DUFFEL_QUOTE_STAY:"DUFFEL_STAY_QUOTE_RESULT"
+    };
+    const reads = new Map();
+    function trackRead(type, id, input) {
+      if (!Object.hasOwn(scopedReads,type)) return;
+      const invalidate = new Set([type]);
+      if(type==="DUFFEL_SEARCH_STAYS") {
+        invalidate.add("DUFFEL_FETCH_STAY_RATES");
+        state.stayResults=[];state.selectedStayResult=null;
+      }
+      if(invalidate.has("DUFFEL_FETCH_STAY_RATES")){
+        invalidate.add("DUFFEL_QUOTE_STAY");state.stayRates=[];state.selectedStayRate=null;
+      }
+      if(invalidate.has("DUFFEL_QUOTE_STAY"))state.stayQuote=null;
+      for(const [key,r] of reads)if(r.owner===state.activeSessionId&&invalidate.has(r.type)){
+        clearTimeout(r.timer);reads.delete(key);settle(key);requestSessionById.delete(key);
+      }
+      const owner=state.activeSessionId;
+      const timer=setTimeout(()=>{
+        if(!reads.delete(id))return;
+        settle(id);requestSessionById.delete(id);
+        if(owner===state.activeSessionId)toast("Lookup timed out","Please retrieve the record again.","warning");
+      },45000);
+      reads.set(id,{type,owner,timer,bookingId:input.bookingId,hotel:input.searchResultId,rate:input.rateId});
+    }
     function beginSessionMessageRoute(event) {
+      if(event.source!==window.parent){
+        if(event.data?.source===PARENT_SOURCE)event.stopImmediatePropagation();
+        return;
+      }
       const message = typeof event.data === "string"
         ? (() => { try { return JSON.parse(event.data); } catch (_) { return null; } })()
         : event.data;
       if (!message || message.source !== PARENT_SOURCE) return;
       const requestId = String(message.requestId || "");
+      const read=reads.get(requestId);
+      const expected=Object.values(scopedReads).includes(message.type);
+      if(expected||read && message.type!=="DUFFEL_PROGRESS"){
+        const owner=read?.owner===state.activeSessionId?state:state.sessions?.[read?.owner];
+        const error=["DUFFEL_ERROR","ALTEA_ERROR"].includes(message.type);
+        const match=owner && (error||scopedReads[read.type]===message.type) &&
+          (!read.bookingId||error||message.payload?.workspace?.booking?.id===read.bookingId) &&
+          (!read.hotel || (owner.selectedStayResult===read.hotel &&
+           (!message.payload?.searchResultId||message.payload.searchResultId===read.hotel))) &&
+          (!read.rate||owner.selectedStayRate===read.rate);
+        if(read){clearTimeout(read.timer);reads.delete(requestId);}
+        if(!match){
+          if(read){settle(requestId);requestSessionById.delete(requestId);}
+          event.stopImmediatePropagation();return;
+        }
+      }
       const targetSessionId = requestSessionById.get(requestId) || "";
       if (!targetSessionId || !state.sessions?.[targetSessionId]) return;
       messageRouteTargetSessionId = targetSessionId;
@@ -441,10 +490,14 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         toast("Booking reconciliation required", "This PNR has an active supplier operation or payment session. Complete or reconcile it before closing the tab.", "warning");
         return;
       }
+      if (typeof agentCloseGuard==="function" && !agentCloseGuard(sessionId))return;
       const wasActive = state.activeSessionId === sessionId;
       delete state.sessions[sessionId];
       for (const [requestId, ownerId] of requestSessionById) {
-        if (ownerId === sessionId) requestSessionById.delete(requestId);
+        if (ownerId === sessionId) {
+          clearTimeout(reads.get(requestId)?.timer);reads.delete(requestId);
+          settle(requestId);requestSessionById.delete(requestId);
+        }
       }
       if (wasActive) loadSession(AMADEUS_HOME_SESSION, { saveOutgoing: false, renderUi: true });
       else renderTabs();
@@ -530,6 +583,9 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         return null;
       }
       const requestId = makeRequestId();
+      if(type==="ALTEA_UPDATE_BOOKING"&&payload.bookingId===state.alteaWorkspace?.booking?.id)
+        payload={...payload,expectedVersion:state.alteaWorkspace.booking.updatedAt};
+      trackRead(type,requestId,payload);
       if (isPnrSession() && (!GLOBAL_REQUEST_TYPES.has(type) || (type === "INVENTORY_SEARCH_SELLABLE" && payload.entityType))) {
         requestSessionById.set(requestId, state.activeSessionId);
       }
@@ -649,8 +705,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         preferences: renderPreferences
       };
       main.innerHTML = `<section class="view">${renderers[state.activeView]()}</section>`;
-      bindViewEvents();
-      renderTabs(); // <--- ADD THIS LINE
+      renderTabs();
       bindViewEvents();
       // Booking-document functions are surfaced through the unified Ticketing/Documents module.
     }
@@ -2591,19 +2646,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         mountStripePayment(payload.payment);
         return;
       }
-      if (message.type === "DUFFEL_ORDER_CREATED") {
-        state.selectedOrder = payload.order;
-        state.cancellation = null;
-        state.customerRefundRequired = false;
-        state.payment = null;
-        state.paymentPurpose = null;
-        destroyStripe();
-        upsertOrder(payload.order);
-        if(payload.alteaWorkspace){ state.alteaWorkspace=payload.alteaWorkspace; state.selectedPassengerId=payload.alteaWorkspace.passengers?.[0]?.id||""; upsertAlteaBooking(payload.alteaWorkspace.booking); }
-        navigate(payload.alteaWorkspace?"booking":"actions");
-        toast("Order created", `Booking reference ${payload.order.bookingReference || payload.order.id}.`, "success");
-        return;
-      }
+
       if (message.type === "DUFFEL_ORDERS_RESULT") {
         state.orders = payload.orders || [];
         if (state.activeView === "dashboard" || state.activeView === "orders" || state.activeView === "reports") render();
@@ -2738,6 +2781,8 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       if (message.type === "ALTEA_UNIFIED_BOOTSTRAP_RESULT") {
         state.bridgeConnected = true;
         state.connected = true;
+        state.agentKey=payload.session?.profile?.id||"";
+        state.canWriteWork=Boolean(state.agentKey)&&payload.session?.permissionPreset!=="read-only";
         state.alteaBookings=payload.bookings||[];
         state.inventory=payload.inventory||[];
         state.requirements=payload.requirements||[];
@@ -2762,13 +2807,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
         if(state.activeView==="orders")render();
         return;
       }
-      if (message.type === "ALTEA_BOOKING_RESULT") {
-        state.alteaWorkspace=payload.workspace||null;
-        state.selectedPassengerId=state.alteaWorkspace?.passengers?.[0]?.id||"";
-        if(state.alteaWorkspace?.booking)upsertAlteaBooking(state.alteaWorkspace.booking);
-        navigate("booking");
-        return;
-      }
+
       if (message.type === "ALTEA_LOCAL_BOOKING_CREATED") {
         state.alteaWorkspace=payload.workspace||null;
         if(payload.workspace?.booking)upsertAlteaBooking(payload.workspace.booking);

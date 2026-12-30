@@ -1,5 +1,25 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-30 · Agent workspace
+
+The active HTML loads part-09 after the existing companions. The current Reservations receiver, component ID and SiteMember controller remain in place. This supersedes the old attention list and additive package totals.
+
+1. RES-01 keeps recorded totals in the booking currency, rejects stale hotel lookups per tab and checks exit-row consent for both assignment paths.
+2. RES-02 adds the file status strip, outstanding items and direct links into the appropriate task.
+3. RES-03 provides Q01–Q12 with manual exception scans, assignment, escalation, deadlines and shift notes. Closed tasks stay closed on the next scan.
+4. RES-04 reviews local itinerary dates, overlaps, transfers, traveler and pricing discrepancies. Warnings support an agent's review. The supplier remains authoritative.
+5. RES-05 adds cross-references, itinerary copies, change history, edited-tab warnings, viewing indicators and a session-only recent file list. Only an eligible local unpaid draft can split. A live PNR needs supplier servicing. Reloading retrieves stored data and cannot restore unsaved field values.
+6. RES-06 records requests for a specific passenger and segment. Staff must arrange the service externally and log evidence. Adding a request never sends an airline message or confirms the service.
+7. RES-07 shows the statement to Finance Control users. Only recognized posted entries are grouped within one currency. Missing figures remain unverified.
+8. RES-08 provides RT, AN, HT, SM, RH, QT, DOC and TRF. Commands prepare searches or navigate. They cannot commit a sale.
+9. RES-09 provides a local, rules-based Alexandra review and English or Swedish draft notices. No external model, traveler data transfer, automatic changes or email delivery.
+
+### Release and verification
+
+Deploy the four backend modules together. Shared work and presence require the separate, owner-approved [staging migration](../../supabase/staging/altea_agent_work.sql). Keep the service role server-side. The migration uses the current ALTEA tables and a short-lived presence record. Until it is installed, a missing RPC reports unavailable and changes remain unverified. Recheck staff roles and the Finance Control mapping in a non-production environment before rollout.
+
+Run `node --test tests/reservations-agent-work.test.mjs` with the builder dependencies installed. For the isolated PostgreSQL test, provide `@electric-sql/pglite@0.6.4` on NODE_PATH and run `node scripts/verify-reservation-work.mjs`. Neither test requires a live provider.
+
 ## INFO / LOG · 2026-12-16 · Document Creator workspace
 
 The shared C01 and C02 edition service now requests only the additional cart fields referenced by the published design, with the existing saved language. It resolves conditional text before building the reservation document. The reservation and itinerary remain authoritative. Verify a matching cart, absent optional values, required data and approval gates before live use. No receiver or controller change.
