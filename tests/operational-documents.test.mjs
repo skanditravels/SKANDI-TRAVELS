@@ -17,6 +17,9 @@ function fixture(module,tables,permissions=[]){
   const context=vm.createContext({...validation,createHash,members:{},auth:{elevate:f=>f},memberAuthentication:{},secrets:{},
     SkandiError:class extends Error{constructor(code,message){super(code);this.code=code;}},
     requireStaffPortalSessionCore:async()=>session,getStaffPortalSessionCore:async()=>session,
+    authorizeReservations:module==="reservations"
+      ? vm.runInNewContext(plain(read("src/backend/SKANDI_CORE/reservationAccess.js"))+"\nrequireReservationsAccessCore",{getStaffPortalSessionCore:async()=>session})
+      : undefined,
     hasUniformControlAccessCore:()=>session.isSystemAdmin,
     renderDocumentPdf:async input=>{rendered.push(input);return {base64:"JVBERi0=",fileName:"sample.pdf"};},
     restRequest:async x=>{
