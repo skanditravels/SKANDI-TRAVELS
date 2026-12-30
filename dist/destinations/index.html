@@ -2020,6 +2020,16 @@ body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-t
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
 
+/* The booking view shares Home's scroll container and mobile navigation. */
+#skandi-home-content[hidden], #skandi-home-booking[hidden] { display:none !important; }
+#skandi-home-booking { min-width:0; min-height:100%; outline:none; }
+@media(max-width:760px) {
+  html[data-skandi-mobile-navigation] #skandi-home-booking {
+    --bk-footer:calc(var(--sk-shell-nav) + env(safe-area-inset-bottom,0px));
+  }
+  body.skandi-mobile-keyboard:not(.drawer-open) #skandi-home-booking { --bk-footer:0px; }
+}
+
     #skandi-shell-root { height:100vh; height:100dvh; min-height:0; grid-template-rows:auto minmax(0,1fr); overflow:hidden; }
     #skandi-shell-root #skandi-app-root { overflow:hidden !important; }
   </style>
@@ -3686,7 +3696,7 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
   const PARENT='SKANDI_WIX_PARENT';
   const ROUTE_FALLBACKS=Object.freeze({
     home:'/', destinations:'/destinations',
-    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/booking'
+    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/'
   });
   const defaults={
     ...ROUTE_FALLBACKS,
@@ -5662,7 +5672,7 @@ function createNetworkOverview(container, pinLayer, onSelect, options={}) {
 const HTML_SOURCE = "SKANDI_PUBLIC_NETWORK_MAP";
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
 const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
-let paths = { atlas:"/destinations", explore:"/destinations/explore", hotels:"/destinations/explore/hotel-list", booking:"/booking" };
+let paths = { atlas:"/destinations", explore:"/destinations/explore", hotels:"/destinations/explore/hotel-list", booking:"/" };
 const SAFE_PROTOCOLS = new Set(["http:","https:"]);
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SAVE_DATA = Boolean(navigator.connection && navigator.connection.saveData);

@@ -7791,6 +7791,16 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] { grid-template-rows:minmax(0,1fr)!important; }
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] #skandi-app-root { grid-row:1; }
 body.fids-kiosk-mode #skandi-shell-root[data-skandi-key="flightStatus"] :is(#skandi-global-header-root,#skandi-global-footer-root,#skandi-mobile-nav-container,#skandi-support-chat-root,.skandi-back-to-top) { display:none!important; }
+
+/* The booking view shares Home's scroll container and mobile navigation. */
+#skandi-home-content[hidden], #skandi-home-booking[hidden] { display:none !important; }
+#skandi-home-booking { min-width:0; min-height:100%; outline:none; }
+@media(max-width:760px) {
+  html[data-skandi-mobile-navigation] #skandi-home-booking {
+    --bk-footer:calc(var(--sk-shell-nav) + env(safe-area-inset-bottom,0px));
+  }
+  body.skandi-mobile-keyboard:not(.drawer-open) #skandi-home-booking { --bk-footer:0px; }
+}
 </style>
 </head>
 <body>
@@ -9950,7 +9960,7 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
   const PARENT='SKANDI_WIX_PARENT';
   const ROUTE_FALLBACKS=Object.freeze({
     home:'/', destinations:'/destinations',
-    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/booking'
+    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/'
   });
   const defaults={
     ...ROUTE_FALLBACKS,
