@@ -97,6 +97,12 @@ const words = {
   change:['Change hotel','Byt hotell','Bytt hotell','Skift hotel','Vaihda hotellia'],
   room:['Room & board','Rum och måltider','Rom og måltider','Værelse og måltider','Huone ja ateriat'],
   flights:['Flights','Flyg','Fly','Fly','Lennot'],
+  hotels:['Hotels','Hotell','Hoteller','Hoteller','Hotellit'],
+  unavailable:['Availability could not be loaded.','Tillgängligheten kunde inte hämtas.','Kunne ikke hente tilgjengelighet.','Kunne ikke hente ledighed.','Saatavuutta ei voitu hakea.'],
+  tryLater:['Please try again later.','Försök igen senare.','Prøv igjen senere.','Prøv igen senere.','Yritä myöhemmin uudelleen.'],
+  checkSearch:['Check your route, dates and travelers.','Kontrollera resmål, datum och resenärer.','Sjekk reisemål, datoer og reisende.','Tjek rejsemål, datoer og rejsende.','Tarkista reitti, päivät ja matkustajat.'],
+  changeSearch:['Change search','Ändra sökning','Endre søk','Ret søgning','Muuta hakua'],
+  refresh:['Refresh availability','Uppdatera sökningen','Oppdater søket','Opdater søgning','Päivitä haku'],
   total:['Trip total','Resans totalpris','Totalpris','Rejsens pris','Matkan kokonaishinta'],
   compare:['Compare','Jämför','Sammenlign','Sammenlign','Vertaa'],
   next:['Continue','Fortsätt','Fortsett','Fortsæt','Jatka'],
@@ -388,6 +394,11 @@ function bookingResponse(m,p){
     const at=S.loading;
     S.loading='';
     busy(false);
+    if(m.code==='BOOKING_SEARCH_EXPIRED'&&!S.cart&&!S.search){
+      setStep('offer');
+      fail(m.message);
+      return true;
+    }
     if(at==='payment'||at==='confirmation'){
       destroyStripe();S.payment=null;S.paymentIntentMounted=null;setStep('payment');
     } else {
@@ -742,12 +753,47 @@ function renderFlightGroup(group,index){
   const options=[...byFare.values()].map(f=>`<article class="fare-option"><div class="fare-card-main"><strong>${esc(legFareName(f,leg))}</strong><ul><li>${esc(legBaggageSummary(f,leg))}</li><li>${esc(fareRules(f))}</li>${num(f.totalEmissionsKg)!==null?`<li>Estimated CO₂: ${esc(f.totalEmissionsKg)} kg for all travelers</li>`:''}</ul></div><div class="fare-price"><strong>${cash(f.price?.amount??f.totalAmount,f.price?.currency||f.totalCurrency||currency())}</strong><small>${esc(priceText)}</small><button type="button" class="btn" data-action="choose-flight-ticket" data-group="${index}" data-id="${esc(f.id||f.offerId)}">Choose ticket</button></div></article>`).join('');
   return `<article class="flight-offer-block flight-result">${suggestion?`<div class="suggestion-label">SKANDI suggestion · ${esc(TIER_LABEL[suggestion.tier]||'')}</div>`:''}<div class="flight-result-main"><div class="flight-airline">${logo?`<img src="${esc(logo)}" alt="">`:`<span class="flight-airline-fallback">${esc(carrier.iataCode||'✈')}</span>`}<span>${esc(name)}</span></div><div class="flight-legs">${renderSliceRow(slice,leg)}</div><div class="flight-result-actions"><span class="flight-from">From</span><strong>${cash(offer.price?.amount??offer.totalAmount,offer.price?.currency||offer.totalCurrency||currency())}</strong><small>${esc(priceText)}</small><button type="button" class="btn" data-action="flight-classes" data-group="${index}" aria-expanded="${open}">${open?'Close options':'Select Flights'}</button><button type="button" class="flight-info-button" data-action="flight-details" data-group="${index}" aria-expanded="${details}">${details?'Hide details':'Flight details'}</button></div></div>${details?renderFlightDetails(detailOffer,leg):''}${open?`<div class="flight-fares"><div class="fare-heading"><h3>Choose your class and ticket</h3><p>${hasReturn()&&leg===0?'Prices are for the complete round trip. Return options depend on the ticket selected.':'Prices shown are for all travelers.'}</p></div><div class="flight-cabin-tabs" role="group" aria-label="Travel class">${cabinTabs}</div>${upsell.status==='loading'?'<p class="fare-note">Checking other available classes and tickets…</p>':upsell.error?`<p class="fare-error">${esc(upsell.error)} <button type="button" data-action="retry-upsell" data-group="${index}">Try again</button></p>`:upsell.available===false?'<p class="fare-note">No additional tickets were returned for this flight.</p>':''}<h4 class="ticket-heading">Ticket type</h4><div class="fare-options">${options}</div></div>`:''}</article>`;
 }
+// The Wix host also serves older deployments. Map only known public categories.
+// Never put provider messages, unrecognized error codes or request details into the DOM.
+function searchIssue(error = {}){
+  const code=str(error?.code).toUpperCase();
+  const message=str(error?.message);
+  if(code==='SECRET_CONFIGURATION_ERROR')return 'CONFIG';
+  if(/^(INVALID_ACCESS_TOKEN|UNAUTHORIZED|FORBIDDEN|DUFFEL_HTTP_40[13])$/.test(code)||message.includes('connection is not authorized'))return 'ACCESS';
+  if(/RATE_LIMIT|DUFFEL_HTTP_429/.test(code)||message.includes('rate-limited'))return 'LIMIT';
+  if(code==='DUFFEL_NETWORK_ERROR')return 'CONNECTION';
+  if(code==='INVALID_PROVIDER_RESPONSE')return 'RESPONSE';
+  if(/TIMEOUT|DUFFEL_HTTP_504/.test(code))return 'TIMEOUT';
+  if(/^(LOCATION_NOT_FOUND|LOCATION_REQUIRED|INVALID_LOCATION)$/.test(code))return 'LOCATION';
+  if(/^(INVALID_DATE|INVALID_STAY_DATES|STAY_CHECK_IN_TOO_FAR|STAY_TOO_LONG|INVALID_RETURN_DATE)$/.test(code))return 'DATES';
+  if(/^(INVALID_|STAY_ADULTS_REQUIRED|ADULT_REQUIRED|INFANT_ASSIGNMENT_INVALID)/.test(code))return 'DETAILS';
+  if(/VALIDATION|DUFFEL_HTTP_422/.test(code)||message.includes('rejected the booking request'))return 'REQUEST';
+  if(/DUFFEL_HTTP_5/.test(code)||message.startsWith('Duffel '))return 'SERVICE';
+  return 'SEARCH';
+}
+function unavailableSearch(controls){
+  const sources=new Map();
+  for(const error of S.searchErrors){
+    const key=error?.source==='hotel'?'hotels':error?.source==='flight'?'flights':'';
+    if(key&&!sources.has(key))sources.set(key,searchIssue(error));
+  }
+  const route=[S.search?.origin,S.search?.destination||S.search?.destinationLabel].filter(Boolean).join(' → ');
+  const dates=[S.search?.departureDate||S.search?.checkInDate,S.search?.returnDate||S.search?.checkOutDate].filter(Boolean).map(day).join(' – ');
+  const notes=Array.from(sources,([key,reason])=>`<div class="meta-row"><strong>${esc(label(key))}</strong><span>${esc(label(['LOCATION','DATES','DETAILS'].includes(reason)?'checkSearch':'tryLater'))} <small>${reason}</small></span></div>`).join('');
+  el('root-offer').innerHTML=card([route,dates].filter(Boolean).join(' · '),
+    `<div class="meta-list">${notes||esc(label('tryLater'))}</div>${controls}`,'booking-recovery');
+  status(label('unavailable'),'warn');
+}
 function renderOffer(){const c=S.cart;if(!c){
   const items=S.offers,hasSearch=!!S.search,unavailable=S.searchFailed||S.searchErrors.length>0;
   const budgetActive = S.search?.tripType === 'package' && S.search?.maxTripTotal && S.search.budgetCurrency === S.search.currency;
   const budgetLabel = budgetActive ? cash(S.search.maxTripTotal,S.search.budgetCurrency) : '';
   const empty=S.searchLoading?'Searching live availability…':!hasSearch?'Start a new travel search on Home.':unavailable?'We could not load availability. Please try again or change your search.':budgetActive&&S.budgetLimited?'No comparable offers fit your budget for these dates.':'No live offers are available for these search criteria. Change your search and try again.';
-  const controls=hasSearch?action('back-home','refresh-results','Change search','Refresh availability'):'<div class="actions"><button type="button" class="btn secondary" data-action="back-home">← Go to Home</button></div>';
+  const controls=hasSearch?action('back-home','refresh-results',label('changeSearch'),label('refresh')):'<div class="actions"><button type="button" class="btn secondary" data-action="back-home">← Go to Home</button></div>';
+  if(S.guided&&!items.length&&!S.searchLoading){
+    if(hasSearch&&unavailable)return unavailableSearch(controls);
+    if(!hasSearch){el('root-offer').innerHTML=`<div class="empty">${esc(empty)}</div>${controls}`;return}
+  }
   const dateLabel = value => {
     const date = new Date(value+'T00:00:00Z');
     return Number.isFinite(date.valueOf()) ? date.toLocaleDateString(document.documentElement.lang||'en',{month:'short',day:'numeric',timeZone:'UTC'}) : '';

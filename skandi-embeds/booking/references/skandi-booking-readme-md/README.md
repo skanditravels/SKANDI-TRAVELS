@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 merged customer booking journey
 
+## INFO / LOG · 2026-12-29 · Search recovery
+
+The [active booking page](../../README.md) now identifies which searches failed and clears the connecting message for expired sessions. The archived implementation below remains superseded.
+
 ## INFO / LOG · 2026-12-29 · Guided checkout
 
 See the [active booking source](../../README.md) for journey 2. The master route and embed remain unchanged. The host now handles room and date quotes, separate trip ideas and review before payment. The order of steps below applies to historical drafts. Individual legacy embeds are still superseded.
