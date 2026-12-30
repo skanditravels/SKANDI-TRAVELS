@@ -1,5 +1,13 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-30 · Flight requests and hotel access
+
+The mapper and Duffel Air adapter now send zero to two connections per direction, including for older saved searches. Explicit nonstop remains zero. This supersedes the four-connection default recorded on 2026-11-28. The package builder applies its display limits after checking the arrival date, departure date and currency. Each displayed package retains its lead flight.
+
+When a complete package cannot be formed, a live component price can open a new single-product search through `BOOKING_SEARCH_COMPONENT`. The customer chooses the switch. Package budgets and unrelated fields are cleared. A failed Stays search can also show up to six public SKANDI hotel profiles for the selected place. `BOOKING_BROWSE_HOTEL` accepts only a current profile ID and uses its canonical Hotel List URL. Profiles have no sale price or cart action. Live rooms and packages require supplier access and a valid rate. On denial or throttling the backend skips the extra overnight lookup. No raw exception text is sent to customers.
+
+Publish `src/backend/SKANDI_CORE/bookingMapper.js`, `duffelAir.js`, `customerBooking.js` and `src/public/bookingFlowHost.js` together after the normal embed build. The page controller, receiver, cart and payment contracts remain unchanged. Retest Flight + Hotel, Flights and Hotels on the public site.
+
 ## INFO / LOG · 2026-12-29 · Search recovery
 
 The guided offer screen separates a failed supplier lookup from a valid empty result. A failure shows the route, dates and the affected services. Short fixed labels distinguish access, connection, timeout, date and location errors. Never render the original error message or provider response. Opening the booking URL without a search sends the customer back to Home via an explicit button and removes the stale loading state. The current Wix receiver and booking route stay in place.

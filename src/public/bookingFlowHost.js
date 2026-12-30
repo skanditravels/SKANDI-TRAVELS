@@ -295,6 +295,10 @@ async function searchOffers(force=false){
   if(!searchContext)throw new Error('Your search has expired. Return to Home and start a new search.');
   if (searchJob && !force) return searchJob;
   const search = searchContext.search;
+  currentSearch=null;
+  lastResponse=null;
+  roomRates.clear();
+  upsellJobs.clear();
   send('BOOKING_SEARCH_LOADING',{search});
   const promise=bounded(searchUnifiedOffers({search}),85000);
   searchJob=promise;
@@ -313,9 +317,12 @@ async function searchOffers(force=false){
         const alternate = shiftedBookingDates(search,days);
         return alternate && {days,from:alternate.departureDate || alternate.checkInDate,to:alternate.returnDate || alternate.checkOutDate || ""};
       }).filter(Boolean) : [];
-    roomRates.clear();
-    currentSearch={items,search,errors,dateOptions,packageFlights:result.packageFlights || [],budgetLimited:Boolean(budget && items.length < result.items.length),recommendation:result.recommendation||null};
-    upsellJobs.clear();
+    const hotelDirectory = !result.items.length && Array.isArray(result.hotelDirectory)
+      ? result.hotelDirectory.filter(h => h?.id && h.name && typeof h.path==='string' &&
+        h.path.startsWith(APP_ROUTES.hotelList+'?') && isSafeInternalRoute(h.path)).slice(0,6) : [];
+    const standalone = !result.items.length && ['package','signaturePackage'].includes(search.tripType)
+      ? result.standalone || {} : {};
+    currentSearch={items,search,errors,dateOptions,standalone,hotelDirectory,packageFlights:result.packageFlights || [],budgetLimited:Boolean(budget && items.length < result.items.length),recommendation:result.recommendation||null};
     send('BOOKING_SEARCH_RESULTS',currentSearch);
   }finally{if(searchJob===promise)searchJob=null}
 }
@@ -391,6 +398,27 @@ async function processMessage(msg){
     return goStep(allowedStep(step,c));
   }
   if(t==='BOOKING_SEARCH_REFRESH'&&!cartId)return searchOffers(true);
+  if(t==='BOOKING_BROWSE_HOTEL' && step==='offer' && !cartId && !searchJob){
+    const row=currentSearch?.hotelDirectory?.find(h=>h.id===text(msg.id));
+    if(row)return locationApi.to(row.path);
+    return;
+  }
+  if(t==='BOOKING_SEARCH_COMPONENT' && step==='offer' && !cartId && !searchJob && currentSearch && searchContext){
+    const type=msg.tripType;
+    const option=currentSearch.standalone?.[type];
+    if(!['flightOnly','hotelOnly'].includes(type)||!(option?.amount>0))throw new Error('Refresh availability to see current options.');
+    const next={...searchContext.search,tripType:type};
+    for(const field of ['maxTripTotal','budgetCurrency','productType','collectionLevel','skandiTier'])delete next[field];
+    if(type==='flightOnly'){
+      for(const field of ['location','guests','checkInDate','checkOutDate','rooms','hotelSlug','accommodationId','accommodationType'])delete next[field];
+    }else{
+      for(const field of ['origin','originLabel','originIata','originType','departureLabel','cabinClass','travelClass','maxConnections','maxStops','directOnly','nonStop'])delete next[field];
+      next.checkInDate=next.departureDate=option.checkInDate||next.checkInDate||next.departureDate;
+      next.checkOutDate=next.returnDate=option.checkOutDate||next.checkOutDate||next.returnDate;
+    }
+    const path=startBookingSearch(next,'BOOKING_RETRY');
+    return startSearch(new URLSearchParams(path.split('?')[1]).get('searchId'));
+  }
   if ((t==='BOOKING_TRY_DATES' || t==='BOOKING_CLEAR_BUDGET') && step==='offer' && !cartId && !searchJob && currentSearch && searchContext) {
     const days = Number(msg.days);
     const canShift = currentSearch.dateOptions.some(option=>option.days===days);

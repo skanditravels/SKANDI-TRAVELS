@@ -96,10 +96,10 @@ export function toDuffelOfferSearch(input = {}) {
 
   const cabinClass = lower(source.cabinClass || source.cabin_class || "economy", 30);
   if (!CABINS.has(cabinClass)) throw bookingError("INVALID_CABIN_CLASS", "Choose a supported cabin class.");
-  const requestedConnections = number(source.maxConnections ?? source.maxStops ?? 4, 4);
+  const requestedConnections = number(source.maxConnections ?? source.maxStops ?? 2, 2);
   const maxConnections = source.nonStop === true || source.directOnly === true
     ? 0
-    : Math.max(0, Math.min(4, Math.trunc(requestedConnections)));
+    : Math.max(0, Math.min(2, Math.trunc(requestedConnections)));
   const searchContext = {
     origin: normalizedSlices[0].origin,
     destination: normalizedSlices[0].destination,
