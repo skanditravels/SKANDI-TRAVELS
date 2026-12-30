@@ -1,0 +1,32 @@
+.res-agent{background:#fff;border:1px solid #b7ccdf;border-radius:4px;color:#142e44;margin:0 0 10px;min-width:0;font:13px/1.5 Arial,sans-serif}
+.res-agent .res-row,.res-meta,.res-task{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:7px 10px}
+.res-meta{background:#092f52;color:#fff;gap:5px 24px;border-radius:3px 3px 0 0}
+.res-meta small,.res-meta strong{display:block}
+.res-meta small{font-size:11px;text-transform:uppercase;color:#cceafa;letter-spacing:.05em}
+.res-meta strong{font-size:14px;overflow-wrap:anywhere}
+.res-agent [aria-pressed=true]{background:#005a9c;color:#fff;border-color:#005a9c}
+.res-agent form{border-top:1px solid #dae4ef;background:#f4f8fc}
+.res-agent form input{flex:1;min-width:130px;max-width:490px}
+.res-agent input:not([type=checkbox]),.res-agent select,.res-form input:not([type=checkbox]),.res-form textarea,.res-form select{padding:6px;border:1px solid #96afc3;background:white;color:#102f48;border-radius:3px;max-width:100%;min-height:32px}
+.res-form,.res-form label{display:grid;gap:6px;color:#142e44}
+.res-form label:has(input[type=checkbox]){display:block}
+.res-form textarea{min-height:80px}
+.res-agent button:focus-visible,.res-form :focus-visible{outline:3px solid #00888c;outline-offset:2px}
+#res-body{padding:10px;max-width:100%;overflow-wrap:anywhere;border-top:1px solid #dae4ef}
+#res-body[hidden]{display:none}
+#res-presence:not(:empty),.res-warnings{background:#fff4db;border-left:3px solid #bd6704;padding:6px 10px;color:#713608}
+.res-warnings summary{cursor:pointer;font-weight:600}
+.res-warnings button,.res-task button{margin:4px 5px 0 0}
+.res-scroll{max-width:100%;overflow:auto;margin:6px 0}
+.res-task{border-top:1px solid #d1dfec;justify-content:space-between}
+.res-task>div:first-child{flex:1 1 240px}
+.res-late{border-left:3px solid #b43630;background:#fff7f4}
+.res-reply:not(:empty){white-space:pre-wrap;background:#eff8f9;border-left:3px solid #097980;margin:10px 0;padding:12px}
+@media(max-width:720px){
+.res-agent form input,.res-form input,.res-form textarea,.res-agent select,.res-form select{font-size:16px}
+.res-agent button{min-height:40px;white-space:normal}
+.res-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.res-task{align-items:flex-start;flex-direction:column}
+.res-task>div:first-child{flex:1 1 auto}
+.res-agent .res-row{padding:6px;gap:5px}
+}
