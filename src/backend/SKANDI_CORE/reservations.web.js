@@ -2,7 +2,6 @@
 // SKANDI ALTEA Reservations — canonical SKANDI-owned web-method facade.
 // V12 Reservations action contract. Provider calls remain internal to SKANDI_CORE.
 
-import { reservationWorkCore } from "backend/SKANDI_CORE/reservationWork";
 import { webMethod, Permissions } from "@wix/web-methods";
 import {
   RESERVATIONS_CORE_VERSION, requireReservationsAccessCore, requireReservationSyncReadyCore, recordSupplierSyncIssueCore, getAlteaUnifiedBootstrapCore,
@@ -154,7 +153,6 @@ async function refreshOfferWithReference(i={}){return enrichDuffelFlightPayloadC
 async function searchResolvedStays(i={}){if(i?.location?.latitude!==undefined||i?.latitude!==undefined||i?.accommodationId||Array.isArray(i?.accommodationIds))return searchDuffelStaysCore(i);const resolved=await resolveReservationDestinationCore(i);return searchDuffelStaysCore({...i,location:resolved.location});}
 
 const ACTIONS=Object.freeze({
-ALTEA_AGENT_WORK:["ALTEA_AGENT_RESULT",reservationWorkCore],
 DUFFEL_APP_READY:["DUFFEL_BOOTSTRAP_RESULT",getDuffelWorkspaceBootstrapCore],DUFFEL_SEARCH_OFFERS:["DUFFEL_OFFERS_RESULT",searchOffersWithReference],DUFFEL_REFRESH_OFFER:["DUFFEL_OFFER_RESULT",refreshOfferWithReference],DUFFEL_GET_SEAT_MAPS:["DUFFEL_SEAT_MAPS_RESULT",getDuffelSeatMapsCore],DUFFEL_PREPARE_PAYMENT:["DUFFEL_PAYMENT_RESULT",prepareStaffOrderPayment],DUFFEL_LIST_ORDERS:["DUFFEL_ORDERS_RESULT",listDuffelOrdersCore],DUFFEL_GET_ORDER:["DUFFEL_ORDER_RESULT",retrieveAndSyncOrder],DUFFEL_CREATE_ORDER:["DUFFEL_ORDER_CREATED",createAndSyncOrder],DUFFEL_CREATE_CANCELLATION:["DUFFEL_CANCELLATION_QUOTED",createDuffelOrderCancellationCore],DUFFEL_CONFIRM_CANCELLATION:["DUFFEL_CANCELLATION_CONFIRMED",cancelAndSyncOrder],
 DUFFEL_SEARCH_ORDER_CHANGES:["DUFFEL_ORDER_CHANGE_OFFERS",searchDuffelOrderChangesCore],DUFFEL_CREATE_ORDER_CHANGE:["DUFFEL_ORDER_CHANGE_PENDING",createDuffelPendingOrderChangeCore],DUFFEL_GET_ORDER_CHANGE:["DUFFEL_ORDER_CHANGE_PENDING",getDuffelPendingOrderChangeCore],DUFFEL_PREPARE_CHANGE_PAYMENT:["DUFFEL_CHANGE_PAYMENT_RESULT",prepareDuffelOrderChangePaymentCore],DUFFEL_CONFIRM_ORDER_CHANGE:["DUFFEL_ORDER_CHANGE_CONFIRMED",confirmChangeAndSyncOrder],
 DUFFEL_SEARCH_STAYS:["DUFFEL_STAYS_RESULT",searchResolvedStays],DUFFEL_FETCH_STAY_RATES:["DUFFEL_STAY_RATES_RESULT",fetchDuffelStayRatesCore],DUFFEL_QUOTE_STAY:["DUFFEL_STAY_QUOTE_RESULT",quoteDuffelStayCore],DUFFEL_CREATE_STAY_BOOKING:["DUFFEL_STAY_BOOKING_RESULT",createStayAndSync],DUFFEL_GET_STAY_BOOKING:["DUFFEL_STAY_BOOKING_RESULT",getStayAndSync],DUFFEL_CANCEL_STAY_BOOKING:["DUFFEL_STAY_CANCEL_RESULT",cancelStayAndSync],

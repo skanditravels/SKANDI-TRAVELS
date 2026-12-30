@@ -33,7 +33,8 @@ function fixture(kind){
   const art={...core("atbWordmark",{},"atbWordmark"),...core("atbPrintFonts",{},"atbRegular,atbBold")};
   const renderer=core("atbTicket",{...art,Buffer,PDFDocument:require("pdfkit"),SVGtoPDF:require("svg-to-pdfkit"),
     bwip:{toSVG(options){f.symbols.push(options);return require("bwip-js").toSVG(options);}}},"renderAtbTicket,atbTicketPdf");
-  const api=core("reservations",{...renderer,createHash,getStaffPortalSessionCore:async()=>f.session,
+  const {requireReservationsAccessCore:authorizeReservations}=core("reservationAccess",{getStaffPortalSessionCore:async()=>f.session},"requireReservationsAccessCore");
+  const api=core("reservations",{...renderer,createHash,authorizeReservations,
     reservationEdition:async()=>null,
     restRequest:async({table,method,body,query})=>{
       const rows=records[table];assert.ok(rows,table);

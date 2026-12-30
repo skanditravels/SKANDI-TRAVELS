@@ -14,7 +14,7 @@ import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
 import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
 import { experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore } from "backend/SKANDI_CORE/experiencePaymentEmail";
 import { restRequest, rpcRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
-import { getStaffPortalSessionCore } from "backend/SKANDI_CORE/staffAuth";
+import { requireReservationsAccessCore as authorizeReservations } from "backend/SKANDI_CORE/reservationAccess";
 import {
   prepareAssetUploadCore,
   finalizeAssetUploadCore,
@@ -75,30 +75,8 @@ const SELLABLE_TYPES=new Set([
 ]);
 
 
-function normalizedPermissionValues(session){
-  const p=obj(session?.profile);
-  return new Set([
-    ...arr(session?.permissionKeys),...arr(session?.permissions),
-    ...arr(session?.allowedApps),...arr(session?.permissionGroups),
-    ...arr(p.permissionKeys),...arr(p.allowedApps),...arr(p.permissionGroups)
-  ].map(x=>lower(typeof x==="string"?x:(x?.id||x?.key||x?.permission),160)).filter(Boolean));
-}
-export async function requireReservationsAccessCore({write=false}={}){
-  const session=await getStaffPortalSessionCore();
-  if(!session?.loggedIn||!session?.authorized){
-    const e=new Error("AUTH_REQUIRED");e.code="AUTH_REQUIRED";throw e;
-  }
-  const p=obj(session.profile),keys=normalizedPermissionValues(session);
-  const all=lower(session.permissionPreset||p.permissionPreset,80)==="all"||keys.has("system-admin");
-  const hasApp=all||keys.has("altea")||keys.has("occ_controller")||keys.has("sales")||keys.has("dcs")||
-    arr(session.allowedApps).map(x=>lower(typeof x==="string"?x:(x?.id||x?.key),100)).includes("altea");
-  if(!hasApp){
-    const e=new Error("ALTEA_ACCESS_DENIED");e.code="ALTEA_ACCESS_DENIED";throw e;
-  }
-  if(write&&!all&&lower(session.permissionPreset||p.permissionPreset,80)==="read-only"){
-    const e=new Error("ALTEA_WRITE_ACCESS_DENIED");e.code="ALTEA_WRITE_ACCESS_DENIED";throw e;
-  }
-  return session;
+export async function requireReservationsAccessCore(options={}){
+  return authorizeReservations(options);
 }
 function actor(session){return isUuid(session?.profile?.id)?session.profile.id:null}
 async function select(table,query={}){return arr(await restRequest({table,method:"GET",query,prefer:""}))}

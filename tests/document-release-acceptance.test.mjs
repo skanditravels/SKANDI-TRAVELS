@@ -45,7 +45,8 @@ function fixture({groups=["occ"],preset="standard",unavailable=false,receipt={co
     }
   },"restRequest,rpcRequest");
   const ops=core("opsControl",{...transport,requireStaffPortalSessionCore:staff,ROSTER_ASSIGNMENT_SOURCES:{}},"handleOpsControlActionCore");
-  const reservations=core("reservations",{...transport,getStaffPortalSessionCore:staff},"loadOpsTransferAllocationProjection,updateTransferDcsPassengerCore");
+  const {requireReservationsAccessCore:authorizeReservations}=core("reservationAccess",{getStaffPortalSessionCore:staff},"requireReservationsAccessCore");
+  const reservations=core("reservations",{...transport,authorizeReservations},"loadOpsTransferAllocationProjection,updateTransferDcsPassengerCore");
   return {calls,...transport,...ops,...reservations};
 }
 

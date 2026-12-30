@@ -89,3 +89,36 @@ test('Work requests derive identity and permissions server side and protect Fina
   assert.equal(write,true);
   assert.equal(rpc.p_actor,id);assert.equal(rpc.p_data.supervisor,false);
 });
+
+test('Agent desk loads without the supplier facade and rejects unauthenticated and read-only writes', async()=>{
+  const id='00000000-0000-4000-a000-000000000001';
+  let staff={},calls=0;
+  const build=(path,env,name)=>{
+    const code=read('src/backend/SKANDI_CORE/'+path+'.js').replace(/^import .*$/gm,'').replace(/^export /gm,'');
+    return new Function(...Object.keys(env),code+'\nreturn '+name)(...Object.values(env));
+  };
+  const guard=build('reservationAccess',{getStaffPortalSessionCore:async()=>staff},'requireReservationsAccessCore');
+  const reservationWorkCore=build('reservationWork',{requireReservationsAccessCore:guard,
+    restRequest:()=>assert.fail('unexpected read'),rpcRequest:async({body})=>{
+      calls++;assert.equal(body.p_actor,id);return {items:[]};
+    }},'reservationWorkCore');
+  const run=build('reservationDesk.web',{reservationWorkCore,Permissions:{SiteMember:'member'},
+    webMethod:(permission,fn)=>{assert.equal(permission,'member');return fn}},'handleReservationWork');
+  assert.equal((await run({command:'QUEUE'})).payload.code,'AUTH_REQUIRED');
+  staff={loggedIn:true,authorized:true,profile:{id}};
+  assert.equal((await run({command:'QUEUE'})).payload.code,'ALTEA_ACCESS_DENIED');
+  Object.assign(staff,{permissionPreset:'read-only',permissionKeys:['altea']});
+  assert.equal((await run({command:'SWEEP'})).payload.code,'ALTEA_WRITE_ACCESS_DENIED');
+  assert.equal(calls,0);
+  assert.equal((await run({command:'QUEUE'})).responseType,'ALTEA_AGENT_RESULT');
+  assert.equal(calls,1);
+  const page=read('src/pages/Reservations.ly2n8.js');
+  const routes=new Function('handleReservationWork','handleReservationsAction',page.slice(page.indexOf('async function dispatchAction'),page.indexOf('$w.onReady'))+';return dispatchAction');
+  const route=routes(run,async()=>{throw new Error('MODULE_LOAD_ERROR')});
+  assert.equal((await route('ALTEA_AGENT_WORK',{command:'QUEUE'})).responseType,'ALTEA_AGENT_RESULT');
+  assert.equal(calls,2);
+  await assert.rejects(route('ALTEA_GET_BOOKING',{}),/MODULE_LOAD_ERROR/);
+  for(const file of ['reservationDesk.web','reservationAccess','reservationWork']){
+    assert.doesNotMatch(read('src/backend/SKANDI_CORE/'+file+'.js'),/from ["'][^"']*\/(?:reservations|duffelAir|bookingDocuments|atbTicket)["']/);
+  }
+});

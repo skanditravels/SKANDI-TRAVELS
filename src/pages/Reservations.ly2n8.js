@@ -2,12 +2,13 @@
 // SKANDI Backend Base 1.0 — B-011.27 ALTEA Reservations runtime convergence.
 //
 // Wix page boundary only.
-// All ALTEA, Inventory and Duffel provider actions are routed through the
-// single canonical backend facade: backend/SKANDI_CORE/reservations.web
+// Agent work has an independent SiteMember entry point. Existing supplier,
+// inventory and document actions stay on the Reservations facade.
 //
 // HTML Embed: #alteaReservationsEmbed
 
 
+import { handleReservationWork } from "backend/SKANDI_CORE/reservationDesk.web";
 import wixLocation from "wix-location-frontend";
 import { handleReservationsAction } from "backend/SKANDI_CORE/reservations.web";
 
@@ -130,10 +131,9 @@ function isProviderAction(type) {
 
 
 async function dispatchAction(type, payload = {}) {
-  const result = await handleReservationsAction({
-    type,
-    payload
-  });
+  const result = type === "ALTEA_AGENT_WORK"
+    ? await handleReservationWork(payload)
+    : await handleReservationsAction({ type, payload });
 
 
   return {
@@ -242,7 +242,11 @@ $w.onReady(() => {
         {
           code,
           action: type,
-          message: publicMessage(
+          message: code === "MODULE_LOAD_ERROR"
+            ? (type === "ALTEA_AGENT_WORK"
+              ? "Wix could not load the Reservations desk. Check the published desk, access and work modules before retrying."
+              : "Wix could not load the Reservations backend. Verify the published modules before retrying.")
+            : publicMessage(
             error,
             providerAction
               ? `Supplier action ${type} failed (${code}).`
