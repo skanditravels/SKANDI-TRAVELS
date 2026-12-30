@@ -18,6 +18,7 @@ const HTTP_METHODS = new Set(["GET", "POST", "PATCH", "PUT", "DELETE", "HEAD"]);
 
 const REST_OBJECTS = new Set([
   // Identity / organization / HR
+  "employee_central_work", "employee_certifications",
   "agent_users", "staff_login_audit", "staff_login_otps", "staff_trusted_devices", "admin_audit_logs", "intranet_news",
   "org_access_roles", "org_assignment_audit", "org_bases", "org_departments",
   "org_employee_assignments", "org_job_roles", "org_permission_presets",
@@ -119,6 +120,7 @@ const REST_OBJECTS = new Set([
 ]);
 
 const RPC_FUNCTIONS = new Set([
+  "apply_employee_central_assignment",
   "consume_career_applicant_code", "issue_career_offer", "record_career_document_decision",
   "inventory_altea_add_component_v9",
   "inventory_altea_release_component_v9",

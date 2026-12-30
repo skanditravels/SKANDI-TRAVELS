@@ -1,5 +1,7 @@
 # INFO
 
+- 2026-12-30 — Active sources under `riaintra-embeds/success-factors/` use the registered `/riaintra/home/success-factors` path, `#staffHrEmbed`, the current global receiver and the existing Success Factors page controller. Use `docs/releases/employee-central.md` for rollout. The historical route, embed and direct assignment flow below are superseded.
+
 - 2026-11-11 — The active source triplet adds responsive mobile workspace and offer styling, labeled HR table rows, existing-route shortcuts and a retry state for delayed workspace bootstrap. Staff authorization and the existing controller/facade chain are unchanged. The complete historical HTML below remains superseded by the active builder inputs; authenticated Wix verification is required.
 
 
@@ -8685,4 +8687,8 @@ This reference is documentation, not a runtime import. Install the HTML below in
 ## INFO / LOG — 2026-11-09
 
 The HTML above remains a historical reference. The active SuccessFactors HTML, CSS and JavaScript triplet, Wix controller, shared site map and `SKANDI_CORE` services contain the current implementation. The workspace update adds organization-dependent employment fields, validated identity fields, staff-authorized address suggestions, cross-tab drafts, inline errors, staggered background loading, refresh preservation and Media Control image slots. See the active source README for setup and verification. Do not replace the active source with this historical payload.
+
+## INFO / LOG — 2026-12-30
+
+Added Employee Central worklists, team views, Spotlight, role-aware search, grouped recruiting and scheduled transfers in the active source triplet and SKANDI_CORE. Staging SQL and Wix publication are separate release steps. Historical content above is preserved.
 

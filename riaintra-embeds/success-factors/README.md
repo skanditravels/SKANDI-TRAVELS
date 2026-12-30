@@ -1,5 +1,11 @@
 # success-factors
 
+## INFO / LOG · 2026-12-30 · Employee Central
+
+The active Success Factors page uses the existing #staffHrEmbed component and master page navigation at `/riaintra/home/success-factors`. Home, Spotlight, My Work, directory search, reporting lines, team activity, Admin Center and six Recruiting groups use the authenticated portal. The new EC_REQUEST and EC_RESULT messages carry a request ID. Approvals and workflow records require the reviewed staging change in `supabase/staging/employee_central.sql`. Keep the current receiver.
+
+Existing employees use Submit job change. The server validates the job, base, manager and independent approval before the scheduled transaction can change an assignment. Ordinary profile edits remain separate. Payroll, DocuNet, MyRoster and Recruiting retain their existing responsibilities. See [release notes](../../docs/releases/employee-central.md) for deployment order and limitations. This entry supersedes older homepage, immediate reassignment and routing instructions below.
+
 ## INFO / LOG · 2026-12-25 · DC-07 Employee File
 
 Employee File uses the existing portal app list for **Handbooks and forms** in DocuNet and **Agreement templates** in Document Control. Only granted apps appear. Navigation uses the existing master page bridge. Employee records, recruitment and signature workflows do not change.
