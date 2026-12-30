@@ -289,6 +289,9 @@
 @media (max-width:1020px) {
   .host.alex-inline { height:100%; max-height:var(--vvh) }
   .alex-inline .panel { max-height:calc(100% - 18px) }
+  /* The standalone support frame also needs the public shell's pre-focus size. */
+  .host :is(input, textarea, select) { font-size:max(18px, 1em, 1rem) }
+  .composer textarea { padding-block:8px }
 }
 @media (max-width:699px) {
   .alex-inline .panel.open { position:absolute; height:auto; max-height:none; width:auto }

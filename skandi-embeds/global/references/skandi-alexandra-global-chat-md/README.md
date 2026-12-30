@@ -5,6 +5,8 @@
 
 ## INFO / LOG
 
+- 2026-12-29 — The active public shell and Alexandra now use an 18 px mobile field minimum and preserve focus when chat opens. See `skandi-embeds/global/alexandra/README.md` for the current behaviour.
+
 - 2026-12-28 — The active public widget now introduces Alexandra and displays Explore hotel cards through LiveKit client tools. See `skandi-embeds/global/alexandra/README.md` for the current Wix bridge and Travel Info lookup. This reference remains historical.
 
 - 2026-12-28 — The [active shared widget](../../alexandra/README.md) handles delayed dispatch and silent agent subscriptions in GitHub receivers. The older standalone installation below is historical.
