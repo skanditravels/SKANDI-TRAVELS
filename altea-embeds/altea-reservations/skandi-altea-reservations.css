@@ -849,4 +849,16 @@
       .segment { grid-template-columns: 1fr 1fr; }
       .segment > div:nth-child(2) { border-right: 0; }
     }
-  
+
+    .reservation-health {
+      display:flex; align-items:center; justify-content:space-between; gap:6px 12px;
+      flex-wrap:wrap; margin-bottom:8px; padding:6px 10px; line-height:1.4;
+      font-size:12px; color:#225675; background:#eef6fc; border-left:3px solid #5695bf;
+    }
+    .reservation-health.ready { color:#225d42; background:#eef8f3; border-color:#419568; }
+    .reservation-health.partial { color:#6b4707; background:#fff8e6; border-color:#cc9227; }
+    .reservation-health.failed { color:#85231d; background:#fff2ef; border-color:#cb5f50; }
+    .reservation-health > span { min-width:0; overflow-wrap:anywhere; }
+    @media(max-width:640px) {
+      .reservation-health button { min-height:40px; }
+    }

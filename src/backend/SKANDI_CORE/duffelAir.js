@@ -570,9 +570,9 @@ function toOrderPassenger(p = {}, supportedDocumentTypes = []) {
 export async function getDuffelWorkspaceBootstrapCore() {
   const [environment, orders] = await Promise.all([
     getDuffelEnvironment(),
-    listDuffelOrdersCore({ limit: 50 }).catch(() => ({ orders: [] }))
+    listDuffelOrdersCore({ limit: 50 })
   ]);
-  return { environment, defaultCurrency: "USD", orders: orders.orders || [] };
+  return { environment, defaultCurrency: "USD", orders: orders.orders };
 }
 
 export async function searchDuffelOffersCore(input = {}) {

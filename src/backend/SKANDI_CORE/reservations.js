@@ -14,6 +14,7 @@ import { inventoryDatedSaleQuote } from "backend/SKANDI_CORE/inventorySales";
 import { getTiqetsProductDetails, inspectTiqetsAvailability, verifiedTiqetsAffiliateUrl } from "backend/SKANDI_CORE/tiqetsClient";
 import { experiencePaymentTriggerCore, dispatchExperiencePaymentEmailCore } from "backend/SKANDI_CORE/experiencePaymentEmail";
 import { restRequest, rpcRequest, storageUploadBase64Object } from "backend/SKANDI_CORE/supabaseServer";
+import { readReservationLedgerCore, reservationSummary } from "backend/SKANDI_CORE/reservationLedger";
 import { requireReservationsAccessCore as authorizeReservations } from "backend/SKANDI_CORE/reservationAccess";
 import {
   prepareAssetUploadCore,
@@ -335,27 +336,18 @@ function buildFlightDetails(source={}){
 function bookingView(r={}){
   const p=obj(r.payload);
   return{
-    id:r.id,bookingReference:r.booking_reference||"",cartId:r.cart_id||"",
-    pnrLocator:r.pnr_locator||"",bookingType:r.booking_type||"",
-    productType:r.product_type||"FLIGHT_ONLY",customerMemberId:r.customer_member_id||"",
-    customerEmail:r.customer_email||"",customerName:r.customer_name||"",
-    status:r.status||"draft",paymentStatus:r.payment_status||"unpaid",
-    fulfillmentStatus:r.fulfillment_status||"pending",origin:r.origin||"",
-    destination:r.destination||"",departureDate:r.departure_date||"",
-    returnDate:r.return_date||"",startDate:r.departure_date||"",endDate:r.return_date||"",
-    currency:r.currency||"SEK",totalAmount:Number(r.total_amount||0),
-    taxAmount:Number(r.tax_amount||0),sourcePage:r.source_page||"",
-    sourceChannel:r.source_channel||"",supplier:r.supplier||"SKANDI",
-    supplierOrderId:r.supplier_order_id||"",supplierBookingReference:r.supplier_booking_reference||"",
+    ...reservationSummary(r),cartId:r.cart_id||"",customerMemberId:r.customer_member_id||"",
+    fulfillmentStatus:r.fulfillment_status||"pending",startDate:r.departure_date||"",endDate:r.return_date||"",
+    taxAmount:Number(r.tax_amount||0),sourcePage:r.source_page||"",sourceChannel:r.source_channel||"",
     supplierOfferId:r.supplier_offer_id||"",paymentReference:r.payment_reference||"",
-    ticketingStatus:r.ticketing_status||"pending",assignedAgentUserId:r.assigned_agent_user_id||"",
+    assignedAgentUserId:r.assigned_agent_user_id||"",
     dcsAuthority:p.dcsAuthority||"",operatingControl:p.operatingControl||"",
     isCharter:p.isCharter===true,tripTitle:p.tripTitle||"",transferControl:p.transferControl||"",
     packageStatus:p.packageStatus||"",tourOperatorCode:p.tourOperatorCode||"",
     destinationResortZone:p.destinationResortZone||"",durationNights:Number(p.durationNights||0)||0,
     mealBoard:p.mealBoard||"",roomTypeCode:p.roomTypeCode||"",passengerAges:arr(p.passengerAges),
     notes:p.notes||"",flightDetails:p.flightDetails||null,payload:p,
-    createdAt:r.created_at||"",updatedAt:r.updated_at||""
+    createdAt:r.created_at||""
   };
 }
 function passengerView(r={}){
@@ -494,29 +486,21 @@ export async function getAlteaBookingWorkspaceCore(input={}){
 
 
 export async function searchAlteaBookingsCore(input={}){
-  await requireReservationsAccessCore();
-  const q=lower(input.query,250),status=lower(input.status,80);
-  let rows=await select("altea_bookings",{select:"*",order:"updated_at.desc",limit:"800"});
-  if(status)rows=rows.filter(r=>lower(r.status,80)===status);
-  if(q)rows=rows.filter(r=>[
-    r.booking_reference,r.pnr_locator,r.customer_name,r.customer_email,
-    r.supplier_order_id,r.supplier_booking_reference,r.origin,r.destination,r.booking_type,r.product_type
-  ].join(" ").toLowerCase().includes(q));
-  return{ok:true,bookings:rows.slice(0,250).map(bookingView)};
+  return readReservationLedgerCore(input);
 }
 
 
 export async function getAlteaUnifiedBootstrapCore(input={}){
   const session=await requireReservationsAccessCore();
   const [bookings,requirements]=await Promise.all([
-    searchAlteaBookingsCore({query:input.query||""}),
+    input.servicesOnly===true?null:searchAlteaBookingsCore({query:input.query||""}),
     select("travel_requirements",{select:"*",active:"eq.true",order:"sort_order.asc",limit:"300"})
   ]);
   return{
-    ok:true,version:RESERVATIONS_CORE_VERSION,bookings:bookings.bookings,
+    ok:true,version:RESERVATIONS_CORE_VERSION,...(bookings?{bookings:bookings.bookings}:{}),
     requirements:requirements.map(r=>({id:r.id,title:r.title||"Travel requirement",category:r.category||"GUIDANCE",body:r.body||"",payload:obj(r.payload)})),
     travelRequirementsProvider:"SKANDI_GUIDANCE",
-    session:{profile:obj(session.profile),accessRole:session.accessRole,permissionPreset:session.permissionPreset},
+    session:{profile:{id:session.profile?.id||""},accessRole:session.accessRole,permissionPreset:session.permissionPreset},
     capabilities:{
       unifiedReservations:true,inventoryControl:true,atomicInventory:true,transferDcs:true,
       transferDcsPersistence:true,skandiClub:true,documents:true,assetLibraryDocuments:true,

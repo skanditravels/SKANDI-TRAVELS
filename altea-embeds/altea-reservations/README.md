@@ -1,5 +1,15 @@
 # INFO / LOG — ALTEA Reservations
 
+## INFO / LOG · 2026-12-30 · Reservations connection and recovery
+
+This supersedes the startup and publication notes below. The active split source, universal receiver, `#alteaReservationsEmbed` and `/riaintra/home/altea/reservations` remain in place.
+
+- Startup, search and Refresh all now read `ALTEA_SEARCH_BOOKINGS` through `handleReservationSearch` in `reservationDesk.web.js`. Both the SiteMember boundary and the common staff Reservations guard apply. The server queries only list fields in `altea_bookings`. Opening a file still uses the full workspace action.
+- `ALTEA_LEDGER_PROGRESS` acknowledges receipt. Only the current successful `ALTEA_BOOKINGS_RESULT` with a valid list can connect the desk. The dashboard and the existing masterPage footer distinguish loading, success and failure. An unacknowledged startup can retry when the Wix page becomes ready. Otherwise the deadline is 12 seconds per attempt. There is at most one automatic retry and it applies only to this read.
+- Supplier orders and the services-only bootstrap run after the list succeeds. Late results cannot replace the booking list. A 20-second deadline or a service failure exposes retry controls. Earlier controllers may still return combined data. The normal booking trigger, supplier reconciliation, access policy and queue setup are unchanged.
+- For a coordinated Wix release use `src/pages/Reservations.ly2n8.js` and the matching `src/backend/SKANDI_CORE/` files `reservationLedger.js`, `reservationDesk.web.js`, `reservations.js`, `reservations.web.js` and `duffelAir.js`. The preceding isolation release also requires `reservationAccess.js`, `reservationWork.js` and `supabaseServer.js`. Keep those in sync. No HTML receiver replacement or database migration is required for the ledger.
+- Verify with an authorized employee by opening Bookings & Orders and refreshing an existing reference. An empty result requires a successful read. Check a failed read followed by Retry connection. Verify the signed-out redirect and read-only restrictions. Shared assignments and presence still require the separate agent work database installation.
+
 ## INFO / LOG · 2026-12-30 · Agent work module isolation
 
 This supersedes the four-file desk deployment below. Keep the existing HTML receiver and action names. The Reservations controller now calls the SiteMember method in `reservationDesk.web.js` for ALTEA_AGENT_WORK. That method loads the staff access guard, server transport and work service independently of the supplier and document modules. Both paths require the same authorized Reservations session. A module load failure occurs before the RPC can report a missing database setup.

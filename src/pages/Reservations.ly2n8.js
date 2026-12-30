@@ -2,13 +2,13 @@
 // SKANDI Backend Base 1.0 — B-011.27 ALTEA Reservations runtime convergence.
 //
 // Wix page boundary only.
-// Agent work has an independent SiteMember entry point. Existing supplier,
+// Ledger reads and agent work have independent SiteMember entry points. Existing supplier,
 // inventory and document actions stay on the Reservations facade.
 //
 // HTML Embed: #alteaReservationsEmbed
 
 
-import { handleReservationWork } from "backend/SKANDI_CORE/reservationDesk.web";
+import { handleReservationWork, handleReservationSearch } from "backend/SKANDI_CORE/reservationDesk.web";
 import wixLocation from "wix-location-frontend";
 import { handleReservationsAction } from "backend/SKANDI_CORE/reservations.web";
 
@@ -131,9 +131,10 @@ function isProviderAction(type) {
 
 
 async function dispatchAction(type, payload = {}) {
-  const result = type === "ALTEA_AGENT_WORK"
-    ? await handleReservationWork(payload)
-    : await handleReservationsAction({ type, payload });
+  let result;
+  if (type === "ALTEA_SEARCH_BOOKINGS") result = await handleReservationSearch(payload);
+  else if (type === "ALTEA_AGENT_WORK") result = await handleReservationWork(payload);
+  else result = await handleReservationsAction({ type, payload });
 
 
   return {
@@ -168,7 +169,8 @@ $w.onReady(() => {
     const requestId = cleanRequestId(input.requestId);
 
 
-    if (!type) {
+    // masterPage owns the footer. Never dispatch connection status to a web method.
+    if (!type || type === "ALTEA_SYSTEM_CONTEXT") {
       return;
     }
 
@@ -182,6 +184,9 @@ $w.onReady(() => {
     }
 
 
+    if (type === "ALTEA_SEARCH_BOOKINGS") {
+      postToEmbed(embed, "ALTEA_LEDGER_PROGRESS", {}, requestId);
+    }
     const progress = progressFor(type);
     if (progress) {
       postToEmbed(
@@ -243,8 +248,8 @@ $w.onReady(() => {
           code,
           action: type,
           message: code === "MODULE_LOAD_ERROR"
-            ? (type === "ALTEA_AGENT_WORK"
-              ? "Wix could not load the Reservations desk. Check the published desk, access and work modules before retrying."
+            ? (type === "ALTEA_AGENT_WORK" || type === "ALTEA_SEARCH_BOOKINGS"
+              ? "Wix could not load the Reservations desk. Check the published desk, ledger, access and work modules before retrying."
               : "Wix could not load the Reservations backend. Verify the published modules before retrying.")
             : publicMessage(
             error,
@@ -270,7 +275,7 @@ $w.onReady(() => {
     version: VERSION,
     unified: true,
     wixBoundaryFix: true,
-    oneBackendDependency: true,
+    independentLedger: true,
     providerWebMethodsPageBound: false,
     providerInternalized: true,
     inventoryDispatcherImported: false,
