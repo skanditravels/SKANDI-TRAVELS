@@ -121,11 +121,11 @@ test('outbound and return search retain the selected city and airport types',asy
   const result=ctx.run({origin:'STO',originType:'CITY',destination:'JFK',destinationType:'AIRPORT',departureDate:'2027-03-01',returnDate:'2027-03-08',adults:1});
   assert.equal(result.searchContext.slices[0].originType,'CITY');assert.equal(result.searchContext.slices[0].destinationType,'AIRPORT');
   assert.equal(result.searchContext.slices[1].originType,'AIRPORT');assert.equal(result.searchContext.slices[1].destinationType,'CITY');
-  assert.equal(result.coreRequest.maxConnections,4);
+  assert.equal(result.coreRequest.maxConnections,2);
   const route={origin:'ARN',destination:'JFK',departureDate:'2027-03-01',adults:1};
   assert.equal(ctx.run({...route,nonStop:true}).coreRequest.maxConnections,0);
   assert.equal(ctx.run({...route,maxStops:0}).coreRequest.maxConnections,0);
-  assert.equal(ctx.run({...route,maxConnections:9}).coreRequest.maxConnections,4);
+  assert.equal(ctx.run({...route,maxConnections:9}).coreRequest.maxConnections,2);
 
   const duffel=await read('src/backend/SKANDI_CORE/duffelAir.js');
   const requests=[];
@@ -138,7 +138,8 @@ test('outbound and return search retain the selected city and airport types',asy
   vm.runInContext(['validateSearch','searchDuffelOffersCore'].map(name=>functionSource(duffel,name)).join('\n')+';this.search=searchDuffelOffersCore;',ctx);
   await ctx.search(result.coreRequest);
   assert.equal(requests[0].path,'/air/offer_requests');
-  assert.equal(requests[0].request.body.data.max_connections,4);
+  for(const maxConnections of [4,0,1,2])await ctx.search({...result.coreRequest,maxConnections});
+  assert.deepEqual(requests.map(r=>r.request.body.data.max_connections),[2,2,0,1,2]);
 });
 
 async function bookingFrame(t){

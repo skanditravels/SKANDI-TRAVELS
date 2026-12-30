@@ -123,10 +123,10 @@ test('visitor-facing checkout authenticates the capability server-side and guard
 });
 
 async function hostHarness(query,store,handlers={}) {
-  const messages=[], observed=[];
+  const messages=[], observed=[], navigations=[];
   const storage={getItem:key=>store.get(key)||null,setItem:(key,val)=>store.set(key,val),removeItem:key=>store.delete(key)};
   const current={...query};
-  const location={query:current,to:()=>{},queryParams:{remove:keys=>keys.forEach(k=>delete current[k]),add:values=>Object.assign(current,values)}};
+  const location={query:current,to:path=>navigations.push(path),queryParams:{remove:keys=>keys.forEach(k=>delete current[k]),add:values=>Object.assign(current,values)}};
   const offer={id:'off_1',itemType:'flight',price:{amount:100,currency:'USD'}};
   const data={status:'Open',cartId:'cart-1',productType:'FLIGHT_ONLY',flow:{currentStep:'offer'}};
   const defaults={
@@ -146,10 +146,10 @@ async function hostHarness(query,store,handlers={}) {
     readBookingSearch:id=>planning.readBookingSearch(id)||{search:{origin:'JFK',destination:'ARN'}},
     ...handlers,session:storage,
     SITE_MAP:{home:'/',carRental:'/car-rental',support:'/about/support',travelInfo:'/travel-info',search:'/search'},
-    APP_ROUTES:{bookingFlow:'/booking',myProfile:'/my-profile'},isSafeInternalRoute:()=>true
+    APP_ROUTES:{...APP_ROUTES,bookingFlow:'/booking',myProfile:'/my-profile'},isSafeInternalRoute:()=>true
   },['createBookingFlowHost']);
   const host=api.createBookingFlowHost({html:{postMessage:m=>messages.push(m)},location});
-  return {host,messages,observed,current,planning};
+  return {host,messages,observed,current,planning,navigations};
 }
 
 test('trip planning retries shift both dates and filter actual same-currency package totals', async () => {
@@ -606,6 +606,146 @@ test('packages match check-in after an overnight flight, currency, room identity
   await assert.rejects(api.quotedRoom('srr_1','rat_removed'),/no longer available/);
   assert.deepEqual(calls,['rat_2']);
 });
+test('normalized Home searches pass Duffel-format offers through the live adapters, Wix host and booking frame',async t=>{
+  const {JSDOM}=require('jsdom');
+  const plus=days=>new Date(Date.now()+days*86400000).toISOString().slice(0,10);
+  const search={...holidaySearch,departureDate:plus(60),returnDate:plus(67),destinationIata:'ARN',
+    guests:[{type:'adult'},{type:'adult'}],location:{latitude:59.33,longitude:18.06,iata:'ARN'}};
+  const slice=(from,to,depart,land)=>({
+    origin:{iata_code:from},destination:{iata_code:to},segments:[{
+      origin:{iata_code:from},destination:{iata_code:to},departing_at:depart+'T19:00:00',
+      arriving_at:land+'T08:30:00',marketing_carrier:{name:'Example Air',iata_code:'EX'},
+      marketing_carrier_flight_number:'123',passengers:[{passenger_id:'pas_a',cabin_class:'economy'}]
+    }]
+  });
+  const calls=[];
+  const fetch=async(url,init)=>{
+    const path=new URL(url).pathname, {data}=JSON.parse(init.body);
+    calls.push([path,data]);
+    let result;
+    if(path==='/air/offer_requests'){
+      result={id:'orq_a',offers:[{id:'off_first',owner:{iata_code:'EX',name:'Example Air'},
+        total_amount:'400.00',total_currency:'USD',expires_at:new Date(Date.now()+600000).toISOString(),
+        slices:[slice('JFK','ARN',plus(60),plus(61)),slice('ARN','JFK',plus(67),plus(68))]}]};
+    }else if(path==='/stays/search'){
+      const sameDay=data.check_in_date===plus(60);
+      result={results:Array.from({length:sameDay?21:1},(_,i)=>({
+        id:'srr_'+(sameDay?'d':'n')+i,accommodation:{id:'acc_'+i,name:'Test Stay '+i,photos:[{url:'https://example.test/photo.jpg'}]},
+        check_in_date:data.check_in_date,check_out_date:data.check_out_date,guests:data.guests,rooms:data.rooms,
+        cheapest_rate_currency:'USD',cheapest_rate_total_amount:sameDay?'200.00':'300.00'
+      }))};
+    }else throw new Error('Unexpected request '+path);
+    return {ok:true,status:200,text:async()=>JSON.stringify({data:result})};
+  };
+  const load=(name,bindings,keys)=>moduleInVm('src/backend/SKANDI_CORE/'+name+'.js',bindings,keys);
+  const transport=await load('duffelClient',{fetch,elevate:x=>x,secrets:{getSecretValue:async()=>({value:'test-only'})}},['duffelRequest','ProviderError']);
+  const air=await load('duffelAir',transport,['searchDuffelOffersCore']);
+  const ground=await load('duffelGround',transport,['searchDuffelStaysCore']);
+  const mapping=await load('bookingMapper',{text,upper,lower,record},['bookingError','toDuffelOfferSearch','mapOfferForHome']);
+  const core=await load('customerBooking',{...air,...ground,...mapping,text,upper,lower,record,
+    getDestinationFlowCatalogCore:async()=>({ok:false}),getPublishedAirlineBrandsCore:async()=>new Map(),
+    getPublicAirlineRecommendationTiersCore:async()=>[]},['searchUnifiedOffersCore']);
+  const outer=new JSDOM('<iframe></iframe>',{runScripts:'outside-only',pretendToBeVisual:true});
+  t.after(()=>outer.window.close());
+  const w=outer.window.document.querySelector('iframe').contentWindow;
+  w.scrollTo=()=>{};
+  w.document.body.innerHTML=await read('skandi-embeds/booking/skandi-booking-flow.html');
+  w.eval(await read('skandi-embeds/booking/skandi-booking-flow.js'));
+  for(const tripType of ['package','flightOnly','hotelOnly']){
+    const page=await hostHarness({},new Map(),{searchUnifiedOffers:core.searchUnifiedOffersCore});
+    const path=page.planning.startBookingSearch({...search,tripType},'HOME');
+    await page.host.startSearch(new URL(path,'https://example.test').searchParams.get('searchId'));
+    await page.host.handleMessage({type:'BOOKING_OFFER_READY',source:'SKANDI_BOOKING_OFFER'});
+    const result=page.messages.at(-1);
+    assert.equal(result.type,'BOOKING_SEARCH_RESULTS');
+    assert.equal(result.payload.errors.length,0);
+    if(tripType==='package'){
+      assert.equal(result.payload.items.length,1);
+      assert.equal(result.payload.items[0].price.amount,700);
+      assert.equal(result.payload.items[0].stay.checkInDate,plus(61));
+    }
+    for(const message of page.messages){
+      w.dispatchEvent(new w.MessageEvent('message',{source:outer.window,data:clone(message)}));
+    }
+    assert(w.document.querySelector(tripType==='flightOnly'?'.flight-result':'.bk-card'),tripType);
+  }
+  assert.equal(calls.length,5);
+  assert(calls.every(([path,data])=>(path==='/stays/search'?data.guests:data.passengers).length===2));
+});
+
+test('denied room search offers scoped public profiles and a new flight search without a cart',async()=>{
+  const {createDestinationContent}=await moduleInVm('src/public/destinationContent.js',
+    {inventoryCardImage:()=> 'https://example.org/photo.jpg'},['createDestinationContent']);
+  const records=[
+    {id:'arn',entityType:'AIRPORT',code:'ARN'},
+    {id:'sto',entityType:'CITY',code:'STO',name:'Stockholm',details:{searchAirportIata:'ARN'}},
+    {id:'only',entityType:'HOTEL',name:'Test Property',parentEntityId:'sto',details:{contactPhone:'private'}},
+    {id:'outside',entityType:'HOTEL',name:'Elsewhere'}
+  ];
+  let stays=0,flights=0,carts=0;
+  const api=await moduleInVm('src/backend/SKANDI_CORE/customerBooking.js',{
+    text,upper,lower,record,createDestinationContent,getDestinationFlowCatalogCore:async()=>({ok:true,records}),
+    getPublishedAirlineBrandsCore:async()=>new Map(),getPublicAirlineRecommendationTiersCore:async()=>[],
+    toDuffelOfferSearch:()=>({coreRequest:{},searchContext:{}}),mapOfferForHome:x=>x,
+    searchDuffelOffersCore:async()=>{flights++;return {offers:[{...holidayFlight('off_live',400),totalAmount:'400',totalCurrency:'USD'}]}},
+    searchDuffelStaysCore:async()=>{stays++;throw Object.assign(new Error('private detail'),{provider:'Duffel',status:403,code:'INSUFFICIENT_PERMISSIONS'})}
+  },['searchUnifiedOffersCore']);
+  const page=await hostHarness({},new Map(),{searchUnifiedOffers:api.searchUnifiedOffersCore,
+    beginGuestBookingSession:async()=>{carts++}});
+  const command=(type,extra={})=>page.host.handleMessage({source:'SKANDI_BOOKING_OFFER',type,...extra});
+  const search={...holidaySearch,destinationCode:'STO',destinationType:'CITY',location:{latitude:59,longitude:18},maxTripTotal:500};
+  const path=page.planning.startBookingSearch(search,'HOME');
+  await page.host.startSearch(new URL(path,'https://example.test').searchParams.get('searchId'));
+  await command('BOOKING_OFFER_READY');
+  const result=page.messages.at(-1).payload;
+  assert.equal(result.errors[0].code,'DUFFEL_HTTP_403');
+  assert.equal(stays,1);
+  assert.equal(result.items.length,0);
+  assert.equal(result.standalone.flightOnly.amount,400);
+  assert.equal(result.hotelDirectory.length,1);
+  assert.equal(result.hotelDirectory[0].name,'Test Property');
+  assert.doesNotMatch(JSON.stringify(result),/private|Elsewhere|INSUFFICIENT_PERMISSIONS/);
+  await command('BOOKING_BROWSE_HOTEL',{id:'outside',path:'https://example.org'});
+  assert.equal(page.navigations.length,0);
+  await command('BOOKING_BROWSE_HOTEL',{id:'only',path:'https://example.org'});
+  assert.equal(page.navigations[0],result.hotelDirectory[0].path);
+  assert.match(page.navigations[0],/hotelId=only/);
+  await command('BOOKING_SEARCH_COMPONENT',{tripType:'flightOnly'});
+  const next=page.messages.at(-1).payload;
+  assert.equal(next.search.tripType,'flightOnly');
+  assert.equal(next.search.maxTripTotal,undefined);
+  assert.equal(next.items[0].id,'off_live');
+  assert.equal(flights,2);
+  assert.equal(stays,1);
+  await command('BOOKING_BROWSE_HOTEL',{id:'only'});
+  assert.equal(page.navigations.length,1);
+  assert.equal(carts,0);
+  const airport=await api.searchUnifiedOffersCore({...search,tripType:'hotelOnly',destinationType:'AIRPORT',destinationCode:'ARN'});
+  assert.deepEqual(clone(airport.hotelDirectory.map(h=>h.id)),['only']);
+  const unknown=await api.searchUnifiedOffersCore({...search,tripType:'hotelOnly',destinationCode:'NONE'});
+  assert.equal(unknown.hotelDirectory.length,0);
+});
+
+test('offer limits apply after matching, and keep the cheapest compatible flight for each stay',async()=>{
+  const api=await moduleInVm('src/backend/SKANDI_CORE/customerBooking.js',{text,upper,lower,record},['packageSearchItems','packageChoices']);
+  const one=holidayFixture().items[0].stay;
+  const earlier=Array.from({length:24},(_,index)=>holidayFlight('off_'+index,50+index,'01'));
+  const overnight=holidayFlight('off_night',300);
+  const cheaper=Array.from({length:22},(_,index)=>({...one,staySearchResultId:'srr_'+index,
+    checkInDate:'2090-06-01',price:{amount:index+1,currency:'EUR'}}));
+  const items=api.packageSearchItems([...earlier,overnight],[...cheaper,one],holidaySearch);
+  assert.equal(items.length,1);
+  assert.equal(items[0].flightOfferId,overnight.id);
+  const both=api.packageSearchItems([...earlier,overnight],[one,{...one,staySearchResultId:'srr_same',checkInDate:'2090-06-01'}],holidaySearch);
+  const options=api.packageChoices([...earlier,overnight],both);
+  assert.equal(options.length,24);
+  assert.equal(both.length,2);
+  for(const item of both){
+    assert(item.compatibleFlightIds.includes(item.flightOfferId));
+    assert(item.compatibleFlightIds.every(id=>options.some(option=>option.id===id)));
+  }
+});
+
 test('host rejects forged, cross-property, expired and mismatched options and passes the exact chosen pair',async()=>{
   const selected=[],data=holidayFixture();
   const page=await hostHarness({},new Map(),{

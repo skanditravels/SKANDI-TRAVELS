@@ -491,7 +491,9 @@ function validateSearch(input = {}) {
     slices: normalizedSlices,
     passengers: normalizedPassengers,
     cabin_class: cabin,
-    max_connections: integer(input.maxConnections ?? input.max_connections, 0, 4, 1),
+    // Older saved searches requested four connections. Do not forward that
+    // unsupported filter to the supplier. Keep explicit nonstop requests at zero.
+    max_connections: Math.min(2, integer(input.maxConnections ?? input.max_connections, 0, 4, 1)),
     supplierTimeout: integer(input.supplierTimeout ?? input.supplier_timeout, 2000, 60000, 15000)
   };
 }

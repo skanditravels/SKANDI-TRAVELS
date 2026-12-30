@@ -47,6 +47,29 @@ test('guided errors retain the route and safe component hints without claiming z
   assert.doesNotMatch(row.textContent,/ACCESS|LOCATION/);
 });
 
+test('profiles never get a room or sale action and a partial fare requires an explicit switch',async t=>{
+  const {doc,host,messages}=await bookingFrame(t);
+  const trip={...search,tripType:'package'};
+  const guide=(type,payload)=>host(type,payload,{journey:2});
+  guide('BOOKING_STEP_ACTIVE',{step:'offer',loading:true});
+  guide('BOOKING_SEARCH_RESULTS',{search:trip,items:[],errors:[{source:'hotel',code:'DUFFEL_HTTP_403'}],
+    hotelDirectory:[{id:'h1',name:'Example Hotel',image:'https://example.org/hotel.jpg',location:'Stockholm'}],
+    standalone:{flightOnly:{amount:480,currency:'USD',airline:'Test Air'}}});
+  const root=doc.querySelector('#root-offer');
+  assert.match(root.textContent,/Test Air/);
+  assert.match(root.textContent,/Example Hotel/);
+  assert.equal(root.querySelector('.bk-directory img').getAttribute('src'),'https://example.org/hotel.jpg');
+  assert.equal(root.querySelector('[data-action="select-offer"], [data-bk="rooms"]'),null);
+  root.querySelector('button[data-bk="property"]').click();
+  assert.equal(messages.at(-1).type,'BOOKING_BROWSE_HOTEL');
+  assert.equal(messages.at(-1).id,'h1');
+  root.querySelector('button[data-bk="component"]').click();
+  assert.equal(messages.at(-1).type,'BOOKING_SEARCH_COMPONENT');
+  assert.equal(messages.at(-1).tripType,'flightOnly');
+  guide('BOOKING_SEARCH_LOADING',{search:trip});
+  assert.doesNotMatch(root.textContent,/Example Hotel|Test Air/);
+});
+
 test('direct entry without session clears the connecting placeholder and cannot retry a missing search', async t=>{
   const {doc,host,messages}=await bookingFrame(t);
   host('BOOKING_STEP_ACTIVE',{step:'offer',loading:true},{journey:2});

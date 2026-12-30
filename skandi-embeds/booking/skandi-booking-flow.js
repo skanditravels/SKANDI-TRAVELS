@@ -84,6 +84,7 @@ function visibleSteps(){return steps.filter(s=>s!=='upsell'&&s!=='documents'&&s!
 const holiday = {
   rooms:new Map(), comparing:new Set(), request:0, detail:'', compare:false,
   sort:'recommended', flightId:'', rateId:'', dates:false, pending:false, flights:[],
+  standalone:{}, hotelDirectory:[],
   loadedExtras:false, loadedTransfer:false, loadedSeats:false
 };
 const words = {
@@ -98,6 +99,15 @@ const words = {
   room:['Room & board','Rum och måltider','Rom og måltider','Værelse og måltider','Huone ja ateriat'],
   flights:['Flights','Flyg','Fly','Fly','Lennot'],
   hotels:['Hotels','Hotell','Hoteller','Hoteller','Hotellit'],
+  options:['Your travel options','Dina resealternativ','Dine reisealternativer','Dine rejsemuligheder','Matkavaihtoehdot'],
+  flightOnly:['Flights only','Endast flyg','Kun fly','Kun fly','Vain lennot'],
+  hotelOnly:['Hotel only','Endast hotell','Kun hotell','Kun hotel','Vain hotelli'],
+  seeFlights:['See flights only','Visa endast flyg','Se kun fly','Se kun fly','Näytä vain lennot'],
+  seeRooms:['See hotels only','Visa endast hotell','Se kun hoteller','Se kun hoteller','Näytä vain hotellit'],
+  browse:['Explore SKANDI hotels','Utforska SKANDIs hotell','Utforsk SKANDIs hoteller','Udforsk SKANDIs hoteller','Tutustu SKANDIn hotelleihin'],
+  aboutHotel:['View hotel','Visa hotell','Se hotell','Se hotel','Näytä hotelli'],
+  noRates:['We can’t check room rates or availability right now.','Vi kan inte visa aktuella rumspriser eller tillgänglighet just nu.','Vi kan ikke vise oppdaterte rompriser eller tilgjengelighet nå.','Vi kan ikke vise aktuelle værelsespriser eller ledighed lige nu.','Huonehintoja ja saatavuutta ei voida tarkistaa juuri nyt.'],
+  browseOnly:['Hotel details only. Booking requires a confirmed rate.','Här visas hotellinformation. För bokning krävs ett bekräftat pris.','Her vises hotellinformasjon. Bestilling krever en bekreftet pris.','Her vises hoteloplysninger. Booking kræver en bekræftet pris.','Tässä näet hotellin tiedot. Varaus edellyttää vahvistettua hintaa.'],
   unavailable:['Availability could not be loaded.','Tillgängligheten kunde inte hämtas.','Kunne ikke hente tilgjengelighet.','Kunne ikke hente ledighed.','Saatavuutta ei voitu hakea.'],
   tryLater:['Please try again later.','Försök igen senare.','Prøv igjen senere.','Prøv igen senere.','Yritä myöhemmin uudelleen.'],
   checkSearch:['Check your route, dates and travelers.','Kontrollera resmål, datum och resenärer.','Sjekk reisemål, datoer og reisende.','Tjek rejsemål, datoer og rejsende.','Tarkista reitti, päivät ja matkustajat.'],
@@ -146,7 +156,8 @@ function renderStepper(){
   });
   if(!S.guided && !guided)return;
   const view=el('view-'+S.step);
-  const titles={offer:S.cart?label('check'):isHotelOnly()||isPackage()?label(holiday.detail?'room':'stay'):'Choose your flight',
+  const alternatives=!S.searchLoading&&!S.offers.length&&(holiday.hotelDirectory.length||holiday.standalone.flightOnly||holiday.standalone.hotelOnly);
+  const titles={offer:S.cart?label('check'):alternatives?label('options'):isHotelOnly()||isPackage()?label(holiday.detail?'room':'stay'):'Choose your flight',
     apis:label('details'),extras:label('baggage'),review:label('check'),seats:label('seats'),
     payment:label('review'),confirmation:S.confirmation?.status==='Confirmed'?label('confirmed'):label('done'),documents:label('docs')};
   if(titles[S.step] && view){
@@ -359,11 +370,14 @@ function bookingResponse(m,p){
   }
   if(m.type==='BOOKING_SEARCH_LOADING'){
     S.travelers=[];S.contact={};S.reviewedTotal=null;
+    holiday.standalone={};holiday.hotelDirectory=[];holiday.flights=[];
     Object.assign(holiday,{detail:'',dates:false,compare:false,estimates:null,loadedExtras:false,loadedTransfer:false,loadedSeats:false});
     holiday.rooms.clear();holiday.comparing.clear();S.cart=null;
   }
   if(m.type==='BOOKING_SEARCH_RESULTS'){
     holiday.flights=arr(p.packageFlights);
+    holiday.standalone=p.standalone||{};
+    holiday.hotelDirectory=arr(p.hotelDirectory);
     if(!p.restored)holiday.detail='';
     if(p.restored)Object.assign(holiday,{loadedExtras:false,loadedTransfer:false,loadedSeats:false});
   }
@@ -464,6 +478,8 @@ document.addEventListener('click',e=>{
     if(primary)primary.click();
   }
   if(S.step!=='offer'||S.cart)return;
+  if(key==='component')return hostNext('BOOKING_SEARCH_COMPONENT',{tripType:id});
+  if(key==='property')return message('BOOKING_BROWSE_HOTEL',{id});
   if(key==='rooms')return openRooms(S.offers.find(x=>tileId(x)===id));
   if(key==='reload')return openRooms(activeHoliday(),true);
   if(key==='list'){
@@ -771,6 +787,31 @@ function searchIssue(error = {}){
   if(/DUFFEL_HTTP_5/.test(code)||message.startsWith('Duffel '))return 'SERVICE';
   return 'SEARCH';
 }
+function separateSearches(){
+  return ['flightOnly','hotelOnly'].map(type=>{
+    const option=holiday.standalone[type];
+    if(!(option?.amount>0)||!option.currency)return '';
+    const flight=type==='flightOnly';
+    const detail=flight?esc(option.airline||''):[option.checkInDate,option.checkOutDate].filter(Boolean).map(day).join(' – ');
+    return `<section class="bk-separate">
+      <div><strong class="bk-label">${esc(label(type))}</strong>${detail?`<p>${detail}</p>`:''}${totalText(option.amount,option.currency,true)}</div>
+      ${bkButton('component',label(flight?'seeFlights':'seeRooms'),`data-id="${type}"`,'btn')}
+    </section>`;
+  }).join('');
+}
+function directoryCards(){
+  const cards=holiday.hotelDirectory.filter(h=>h?.name&&h.id).map(h=>{
+    const src=url(h.image);
+    return `<article class="bk-directory-card">
+      ${src.startsWith('https:')?`<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(src)}">`:''}
+      <div><h3>${esc(h.name)}</h3><p>${esc(h.location||'')}</p>
+      ${bkButton('property',label('aboutHotel'),`data-id="${esc(h.id)}" aria-label="${esc(label('aboutHotel')+' '+h.name)}"`,'bk-link')}</div>
+    </article>`;
+  }).join('');
+  if(!cards)return '';
+  return `<section class="bk-directory"><h2>${esc(label('browse'))}</h2><p>${esc(label('browseOnly'))}</p>
+    <div class="bk-directory-grid">${cards}</div></section>`;
+}
 function unavailableSearch(controls){
   const sources=new Map();
   for(const error of S.searchErrors){
@@ -780,9 +821,10 @@ function unavailableSearch(controls){
   const route=[S.search?.origin,S.search?.destination||S.search?.destinationLabel].filter(Boolean).join(' → ');
   const dates=[S.search?.departureDate||S.search?.checkInDate,S.search?.returnDate||S.search?.checkOutDate].filter(Boolean).map(day).join(' – ');
   const notes=Array.from(sources,([key,reason])=>`<div class="meta-row"><strong>${esc(label(key))}</strong><span>${esc(label(['LOCATION','DATES','DETAILS'].includes(reason)?'checkSearch':'tryLater'))} <small>${reason}</small></span></div>`).join('');
+  const ratesOnly=sources.size===1&&sources.get('hotels')==='ACCESS';
   el('root-offer').innerHTML=card([route,dates].filter(Boolean).join(' · '),
-    `<div class="meta-list">${notes||esc(label('tryLater'))}</div>${controls}`,'booking-recovery');
-  status(label('unavailable'),'warn');
+    `${separateSearches()}${ratesOnly?'':`<div class="meta-list">${notes||esc(label('tryLater'))}</div>`}${directoryCards()}${controls}`,'booking-recovery');
+  status(label(ratesOnly?'noRates':'unavailable'),'warn');
 }
 function renderOffer(){const c=S.cart;if(!c){
   const items=S.offers,hasSearch=!!S.search,unavailable=S.searchFailed||S.searchErrors.length>0;
@@ -801,6 +843,11 @@ function renderOffer(){const c=S.cart;if(!c){
   const alternatives = !items.length && !S.searchLoading && !unavailable ? arr(S.searchDateOptions) : [];
   const recovery = alternatives.length ? `<div class="actions booking-date-alternatives">${alternatives.map(option=>`<button type="button" class="btn secondary" data-action="try-dates" data-days="${esc(option.days)}">Try ${esc([dateLabel(option.from),dateLabel(option.to)].filter(Boolean).join(' – '))}</button>`).join('')}</div>` : '';
   const budgetControl = budgetActive ? `<div class="booking-budget-filter"><span>Max trip total ${esc(budgetLabel)}</span><button type="button" class="planner-change" data-action="clear-budget" ${S.searchLoading?'disabled':''}>Remove budget</button></div>` : '';
+  const singles=S.guided&&!items.length&&!S.searchLoading&&isPackage()?separateSearches():'';
+  if(singles){
+    el('root-offer').innerHTML=card(label('options'),`<p>${esc(empty)}</p>${singles}${recovery}${controls}`,'booking-recovery');
+    status('');return;
+  }
   const allGroups=flightGroups(items),groups=sortFlightGroups(filterFlightGroups(allGroups));S.flightGroups=groups;
   if(S.guided && items.length && items.every(x=>x.price?.amount && (x.staySearchResultId || x.stay?.staySearchResultId))){
     return renderHolidays(controls,budgetControl);

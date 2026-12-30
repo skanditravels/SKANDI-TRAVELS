@@ -138,12 +138,58 @@ function expiryMin(values = [], fallbackMinutes = 25) {
   const fallback = Date.now() + fallbackMinutes * 60 * 1000;
   return new Date(valid.length ? Math.min(...valid, fallback) : fallback).toISOString();
 }
+async function bookingCatalog() {
+  // Images and editorial details should never hold a live search open indefinitely.
+  let timer;
+  return Promise.race([
+    getDestinationFlowCatalogCore(),
+    new Promise(resolve => { timer = setTimeout(() => resolve(null), 3500); })
+  ]).finally(() => clearTimeout(timer));
+}
+
+// These are links to published hotel pages. They never enter the offer or cart list.
+async function browseHotels(search) {
+  try {
+    const catalog = await bookingCatalog();
+    if (!catalog?.ok || !Array.isArray(catalog.records)) return [];
+    const view = createDestinationContent(() => catalog.records, undefined, ["EN","SV","NO","DA","FI"]);
+    const code = lower(search.destinationCode || search.destinationSlug || search.location?.destination, 160);
+    const airport = upper(search.destinationIata || search.destination, 12);
+    const type = upper(search.destinationType,40);
+    const places = ["CITY","AREA","DESTINATION","REGION","STATE","COUNTRY"];
+    let hotels;
+    if (search.accommodationId) {
+      hotels = view.records("HOTEL").filter(row => view.sameAccommodation(search, row));
+      if (hotels.length !== 1) return [];
+    } else if (code && type !== "AIRPORT" && !(code === airport.toLowerCase() && !type)) {
+      const scope = catalog.records.filter(row => places.includes(row.entityType)
+        && [row.code,row.slug,row.publicId,row.id].some(value => lower(value,160) === code)
+        && (!places.includes(type) || row.entityType === type));
+      if (scope.length !== 1) return [];
+      hotels = view.hotelsForScope(scope[0]);
+    } else if (/^[A-Z]{3}$/.test(airport)) {
+      hotels = view.records("HOTEL").filter(row => {
+        const linked = view.airportFor(row);
+        return upper(linked?.details?.iata || linked?.code, 3) === airport;
+      });
+    } else return [];
+    return hotels.slice(0, 6).map(row => {
+      const preview = view.previewHotel(row, upper(search.language || search.locale || "EN", 2));
+      return { id:row.id, name:preview.name, location:preview.location,
+        image:preview.image || preview.heroImage || "", path:view.geographyPath(row,"hotel") };
+    });
+  } catch (_) {
+    console.warn("[Booking] Hotel directory unavailable");
+    return [];
+  }
+}
+
 // Only public editorial fields may decorate an exact, unambiguous supplier match.
 // Unmapped hotels retain their supplier photography. Availability and prices are always live.
 async function decorateStays(stays, search) {
   if (!stays.some(stay => stay.accommodationId)) return stays;
   try {
-    const catalog = await getDestinationFlowCatalogCore();
+    const catalog = await bookingCatalog();
     if (!catalog?.ok || !Array.isArray(catalog.records)) return stays;
     const view = createDestinationContent(() => catalog.records, undefined, ["EN","SV","NO","DA","FI"]);
     const hotels = catalog.records.filter(row => row.entityType === "HOTEL");
@@ -170,13 +216,15 @@ async function decorateStays(stays, search) {
 }
 function packageFlights(flights) {
   return arr(flights).filter(f => f.id && Number(f.price?.amount) > 0 && f.price?.currency)
-    .sort((a,b) => Number(a.price.amount) - Number(b.price.amount)).slice(0, 24);
+    .sort((a,b) => Number(a.price.amount) - Number(b.price.amount));
 }
 function packageSearchItems(flights = [], stays = [], search = {}) {
   const output = [];
   const sortedFlights = packageFlights(flights);
-  const sortedStays = arr(stays).filter(s => Number(s.price?.amount) > 0 && s.price?.currency).sort((a, b) => a.price.amount - b.price.amount).slice(0, 20);
-  for (const stay of sortedStays) {
+  // Apply display limits only after matching dates and currency. Twenty cheap
+  // rooms on departure day can otherwise hide every overnight arrival.
+  for (const stay of arr(stays)) {
+    if (!(Number(stay.price?.amount) > 0) || !stay.price?.currency) continue;
     const stayCurrency = upper(stay.price?.currency || search.currency || "USD", 3);
     const compatible = sortedFlights.filter(candidate => {
       if (candidate.price.currency !== stayCurrency) return false;
@@ -220,9 +268,20 @@ function packageSearchItems(flights = [], stays = [], search = {}) {
       stay,
       searchContext: search
     });
-    if (output.length >= 20) break;
   }
-  return output;
+  return output.sort((a, b) => a.total - b.total).slice(0, 20);
+}
+function packageChoices(flights, items) {
+  // Keep every displayed hotel's lead flight when limiting the alternatives.
+  const allowed = new Set(items.flatMap(item => item.compatibleFlightIds));
+  const selected = new Set(items.map(item => item.flightOfferId));
+  const sorted = packageFlights(flights).filter(flight => allowed.has(flight.id));
+  for (const flight of sorted) {
+    if (selected.size >= 24) break;
+    selected.add(flight.id);
+  }
+  for (const item of items) item.compatibleFlightIds = item.compatibleFlightIds.filter(id => selected.has(id));
+  return sorted.filter(flight => selected.has(flight.id));
 }
 function isPackageCart(row = {}) {
   return upper(row?.payload?.productType, 40) === "PACKAGE" || upper(row?.payload?.productType, 40) === "MIXED_PACKAGE";
@@ -414,6 +473,28 @@ function unifiedTripType(search = {}) {
 }
 
 
+function searchFailure(source, error) {
+  // Keep request details and upstream messages on the server.
+  const http = Number(error?.status);
+  const code = [401,403,422,429,503,504].includes(http) && error?.provider === "Duffel"
+    ? "DUFFEL_HTTP_" + http
+    : safeCode(error?.code || (source === "hotel" ? "STAY_SEARCH_FAILED" : "FLIGHT_SEARCH_FAILED"));
+  console.warn("[SKANDI][Booking] Availability lookup failed", {source, code, status:http || undefined});
+  return {source, code, message:source === "hotel" ? "Live hotel search is unavailable." : "Live flight search is unavailable."};
+}
+
+function standaloneOptions(flights, stays) {
+  // A customer must explicitly switch to a new search before buying a single component.
+  const summary = item => ({ amount:item.price.amount, currency:item.price.currency });
+  const options = {};
+  const flight = packageFlights(flights)[0];
+  if (flight) options.flightOnly = { ...summary(flight), airline:text(flight.owner?.name,100) };
+  const hotel = stays.filter(s => s.staySearchResultId && Number(s.price?.amount)>0 && s.price?.currency)
+    .sort((a,b)=>a.price.amount-b.price.amount)[0];
+  if (hotel) options.hotelOnly = { ...summary(hotel), checkInDate:hotel.checkInDate, checkOutDate:hotel.checkOutDate };
+  return options;
+}
+
 export async function searchUnifiedOffersCore(input = {}) {
   const search = record(input.search || input);
   const tripType = unifiedTripType(search);
@@ -439,12 +520,13 @@ export async function searchUnifiedOffersCore(input = {}) {
       searchLiveFlightOffersCore({ search }), staySearch(initialDate)
     ]);
     if (flightResult.status === "fulfilled") flights = publicFlightItems(flightResult.value, search);
-    else errors.push({ source: "flight", code: safeCode(flightResult.reason?.code || "FLIGHT_SEARCH_FAILED"), message: text(flightResult.reason?.publicMessage || flightResult.reason?.message || "Live flight search is unavailable.", 300) });
+    else errors.push(searchFailure("flight",flightResult.reason));
     if (stayResult.status === "fulfilled") stays = publicStayItems(stayResult.value, search);
-    else errors.push({ source: "hotel", code: safeCode(stayResult.reason?.code || "STAY_SEARCH_FAILED"), message: text(stayResult.reason?.publicMessage || stayResult.reason?.message || "Live hotel search is unavailable.", 300) });
+    else errors.push(searchFailure("hotel",stayResult.reason));
     // A night flight may land a day after departure. Never sell the wrong first night.
     const nextDay = new Date(Date.parse(search.departureDate) + 86400000);
-    if (initialDate === search.departureDate && Number.isFinite(nextDay.valueOf())) {
+    const denied = [401,403,429].includes(Number(stayResult.reason?.status)) || stayResult.reason?.code === "SECRET_CONFIGURATION_ERROR";
+    if (!denied && initialDate === search.departureDate && Number.isFinite(nextDay.valueOf())) {
       const after = nextDay.toISOString().slice(0,10);
       if (after < (search.checkOutDate || search.returnDate) && packageFlights(flights).some(f =>
           arr(f.slices?.[0]?.segments).slice(-1)[0]?.arrivingAt?.slice(0,10) === after)) {
@@ -452,7 +534,7 @@ export async function searchUnifiedOffersCore(input = {}) {
           const later = publicStayItems(await staySearch(after), search);
           stays.push(...later.filter(stay => stay.checkInDate === after));
         } catch (error) {
-          errors.push({source:"hotel",code:safeCode(error?.code || "STAY_SEARCH_FAILED"),message:"Some arrival dates are unavailable."});
+          errors.push(searchFailure("hotel",error));
         }
       }
     }
@@ -465,7 +547,9 @@ export async function searchUnifiedOffersCore(input = {}) {
       provider: "Duffel",
       generatedAt: nowIso(),
       tripType,
-      packageFlights: packageFlights(flights),
+      packageFlights: packageChoices(flights, items),
+      standalone: !items.length ? standaloneOptions(flights, stays) : {},
+      hotelDirectory: !items.length && !stays.length && errors.some(e=>e.source==="hotel") ? await browseHotels(search) : [],
       meta: { flightCount: flights.length, hotelCount: stays.length, packageCount: items.length }
     };
   }
@@ -479,7 +563,7 @@ export async function searchUnifiedOffersCore(input = {}) {
       getPublicAirlineRecommendationTiersCore()
     ]);
     if (flights.status === "fulfilled") items.push(...publicFlightItems(flights.value, search));
-    else errors.push({ source: "flight", code: safeCode(flights.reason?.code || "FLIGHT_SEARCH_FAILED"), message: text(flights.reason?.publicMessage || flights.reason?.message || "Live flight search is unavailable.", 300) });
+    else errors.push(searchFailure("flight",flights.reason));
     if (tiers.status === "rejected") console.error("[SKANDI][Booking] Airline recommendation inventory unavailable", { code: safeCode(tiers.reason?.code || "AIRLINE_TIER_LOOKUP_FAILED") });
     recommendation = tiers.status === "fulfilled"
       ? { available: true, airlines: tiers.value }
@@ -492,7 +576,7 @@ export async function searchUnifiedOffersCore(input = {}) {
         checkOutDate: search.checkOutDate || search.returnDate,
         location: search.location || { iata: search.destinationIata || search.destination, destination: search.destinationCode || search.destinationRegion || search.destination, locationText: search.destinationLabel || search.destination }
       }), search));
-    } catch (error) { errors.push({ source: "hotel", code: safeCode(error?.code || "STAY_SEARCH_FAILED"), message: text(error?.publicMessage || error?.message || "Live hotel search is unavailable.", 300) }); }
+    } catch (error) { errors.push(searchFailure("hotel",error)); }
   } else if (["localOnly", "carOnly"].includes(tripType)) {
     try {
       const cars = await searchLiveCarsCore(search);
@@ -509,7 +593,8 @@ export async function searchUnifiedOffersCore(input = {}) {
   }
 
 
-  return { items: tripType === "hotelOnly" ? await decorateStays(items, search) : items, errors, recommendation, provider: "Duffel", generatedAt: nowIso(), tripType };
+  const hotelDirectory = tripType === "hotelOnly" && !items.length && errors.length ? await browseHotels(search) : [];
+  return { items: tripType === "hotelOnly" ? await decorateStays(items, search) : items, hotelDirectory, errors, recommendation, provider: "Duffel", generatedAt: nowIso(), tripType };
 }
 
 

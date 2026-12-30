@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 merged customer booking journey
 
+## INFO / LOG · 2026-12-30 · Search availability
+
+The [active booking source](../../README.md) supersedes the old four-connection default. It keeps compatible overnight flights, offers an explicit separate search when a package is unavailable and uses published hotel profiles for browsing when live room lookup fails. Rates and checkout still require supplier offers.
+
 ## INFO / LOG · 2026-12-29 · Search recovery
 
 The [active booking page](../../README.md) now identifies which searches failed and clears the connecting message for expired sessions. The archived implementation below remains superseded.
