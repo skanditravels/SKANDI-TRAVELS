@@ -1924,6 +1924,9 @@ body.drawer-open #skandi-mobile-nav-container{min-height:100%;height:100%}
 @media (max-width:1020px) {
   #skandi-support-chat-root .host.alex-inline { height:100%; max-height:var(--vvh) }
   #skandi-support-chat-root .alex-inline .panel { max-height:calc(100% - 18px) }
+  /* The standalone support frame also needs the public shell's pre-focus size. */
+  #skandi-support-chat-root .host :is(input, textarea, select) { font-size:max(13px, max(18px, 1em, 1rem)) }
+  #skandi-support-chat-root .composer textarea { padding-block:8px }
 }
 @media (max-width:699px) {
   #skandi-support-chat-root .alex-inline .panel.open { position:absolute; height:auto; max-height:none; width:auto }
@@ -2025,22 +2028,29 @@ html, body { width: 100% !important; margin: 0 !important; max-width: none !impo
 }
 
 
+/* Set the size before focus. The value is resolved on the field, so a larger
+   inherited size or a larger root font still wins. Use the layout width even
+   when an embedded mobile browser reports a fine pointer. */
+@media (max-width: 1020px) {
+  #skandi-shell-root[data-skandi-family="public"] :is(
+    input:not([type="hidden"], [type="button"], [type="submit"], [type="reset"], [type="image"],
+              [type="range"], [type="color"], [type="checkbox"], [type="radio"], [type="file"]),
+    textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]
+  ) {
+    --skandi-entry-size: max(18px, 1em, 1rem);
+    touch-action: manipulation;
+  }
+}
 /* Important declarations in this layer also override important page-specific control styles. */
 @layer skandi-form-size {
-  input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"] {
-    font-size: max(16px, 1em) !important;
+  input:not([type="hidden"]), select, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"] {
+    font-size: var(--skandi-entry-size, max(16px, 1em)) !important;
   }
 }
-#skandi-shell-root :is(input:not([type="hidden"]), select, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]) {
+/* Fallback for older engines without CSS layers. */
+#skandi-shell-root :is(input:not([type="hidden"]), select, textarea, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]) {
   font-size: max(16px, 1em) !important;
-}
-
-@media (max-width: 1020px) and (pointer: coarse) {
-  /* Allow one-finger scrolling while suppressing browser zoom gestures. */
-  #skandi-shell-root[data-skandi-family="public"],
-  #skandi-shell-root[data-skandi-family="public"] :is(#skandi-app-root, .drawer-scroll, .chat-log) {
-    touch-action: pan-x pan-y;
-  }
+  font-size: var(--skandi-entry-size, max(16px, 1em)) !important;
 }
 
 @media (max-width: 1020px) {
@@ -4734,6 +4744,11 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   let sheet = null, returnFocus = null, formRequest = "", formTimer, humanRequest = "";
   const thread = host.querySelector(".alex-thread");
   const shell = host.querySelector(".chat-shell");
+  const mobilePanel = () => window.matchMedia?.("(max-width: 1020px)")?.matches;
+  function focusConversation() {
+    const showThread = mobilePanel() || (!$("alexWelcome").hidden && !$("input").value);
+    (showThread ? thread : $("input")).focus({ preventScroll:true });
+  }
   const fields = {
     fullName: $("contactName"), email: $("contactEmail"), category: $("support-chat-category"), subCategory: $("topic"),
     bookingRef: $("bookingRef"), subject: $("subject"), message: $("description"),
@@ -4781,7 +4796,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
       if ($("input").value || $("input").disabled) return;
       $("input").value = tr(key);
       $("input").dispatchEvent(new Event("input", { bubbles: true }));
-      $("input").focus();
+      $("input").focus({ preventScroll:true });
     })));
     welcome();
   }
@@ -4797,7 +4812,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     $("alexJump").hidden = true;
   }
   thread.addEventListener("scroll", () => { $("alexJump").hidden = nearEnd(); });
-  $("alexJump").onclick = () => { latest(); $("input").focus(); };
+  $("alexJump").onclick = () => { latest(); focusConversation(); };
   function showSheet(target, focusTarget) {
     if (sheet === target) return;
     if (sheet) sheet.classList.remove("open");
@@ -4806,13 +4821,14 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     sheet = target;
     shell.inert = true;
     sheet.classList.add("open");
-    if (open) focusTarget.focus();
+    if (open) focusTarget.focus({ preventScroll:true });
   }
   function closeSheet() {
     sheet?.classList.remove("open");
     sheet = null;
     shell.inert = false;
-    if (open) (host.contains(returnFocus) ? returnFocus : $("input")).focus();
+    if (open && host.contains(returnFocus) && returnFocus !== $("input")) returnFocus.focus({ preventScroll:true });
+    else if (open) focusConversation();
     returnFocus = null;
     if (unread && open) { unread = 0; updateUnread(); latest(); }
   }
@@ -4865,7 +4881,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
   }
   $("alexFind").onclick = () => {
     renderAnswers();
-    showSheet($("alexAnswers"), $("alexLookup"));
+    showSheet($("alexAnswers"), mobilePanel() ? $("alexAnswersClose") : $("alexLookup"));
   };
   $("alexLookup").oninput = () => renderAnswers();
   $("alexAnswersClose").onclick = closeSheet;
@@ -4873,6 +4889,7 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if (active) post("SUPPORT_CHAT_SNAPSHOT", { messages: transcript.slice(-18), draft: $("input").value });
   }
   function setViewport() {
+    if (Math.abs((window.visualViewport?.scale ?? 1) - 1) >= .02) return;
     const height = window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight;
     host.style.setProperty("--vvh", `${Math.round(height)}px`);
   }
@@ -4896,9 +4913,10 @@ const document=new Proxy(window.document,{get(target,key){if(key==='getElementBy
     if (show) {
       setViewport();
       if (focus) panelFocusTimer = setTimeout(() => {
-        if (sheet) sheet.querySelector("button")?.focus();
-        else if (!$("alexWelcome").hidden && !$("input").value) thread.focus({ preventScroll: true });
-        else $("input").focus();
+        // A traveller may already have tapped the composer while the panel opened.
+        if ($("panel").contains(document.activeElement)) return;
+        if (sheet) sheet.querySelector("button")?.focus({ preventScroll:true });
+        else focusConversation();
       }, 80);
     } else $("input").blur();
   }
