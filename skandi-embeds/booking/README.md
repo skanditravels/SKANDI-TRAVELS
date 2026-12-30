@@ -1,5 +1,9 @@
 # Booking page source
 
+## INFO / LOG · 2026-12-29 · Search recovery
+
+The guided offer screen separates a failed supplier lookup from a valid empty result. A failure shows the route, dates and the affected services. Short fixed labels distinguish access, connection, timeout, date and location errors. Never render the original error message or provider response. Opening the booking URL without a search sends the customer back to Home via an explicit button and removes the stale loading state. The current Wix receiver and booking route stay in place.
+
 ## INFO / LOG · 2026-12-29 · Holiday builder
 
 Keep `/booking` on `#bookingFlowEmbed` with `src/pages/Booking.e8twe.js`. The active triplet still compiles through the website builder. The Wix runtime changes are `src/public/bookingFlowHost.js` and `src/backend/SKANDI_CORE/customerBooking.js`. The page controller, web method permissions, receiver and payment provider configuration stay unchanged.

@@ -24,6 +24,38 @@ async function bookingFrame(t) {
 
 const search = {origin:'JFK', destination:'ARN', tripType:'flightOnly'};
 
+test('guided errors retain the route and safe component hints without claiming zero stock', async t => {
+  const {doc, host, messages} = await bookingFrame(t);
+  const trip = {...search,tripType:'package',departureDate:'2027-03-10',returnDate:'2027-03-17'};
+  const guide = (type,payload)=>host(type,payload,{journey:2});
+  guide('BOOKING_STEP_ACTIVE',{step:'offer',loading:true});
+  guide('BOOKING_SEARCH_LOADING',{search:trip});
+  guide('BOOKING_SEARCH_RESULTS',{search:trip,items:[],errors:[
+    {source:'hotel',code:'LOCATION_NOT_FOUND',message:'private provider message'},
+    {source:'flight',code:'SENSITIVE_VALUE',message:'The travel provider connection is not authorized.'}
+  ]});
+  const row=doc.querySelector('#root-offer');
+  assert.match(row.textContent,/JFK → ARN/);
+  assert.match(row.textContent,/Flights.*ACCESS/);
+  assert.match(row.textContent,/Hotels.*LOCATION/);
+  assert.doesNotMatch(doc.body.textContent,/private provider|SENSITIVE_VALUE|not authorized|0 results|Select a flight to start/i);
+  row.querySelector('[data-action="refresh-results"]').click();
+  assert.equal(messages.at(-1).type,'BOOKING_SEARCH_REFRESH');
+  guide('BOOKING_SEARCH_LOADING',{search:trip});
+  guide('BOOKING_SEARCH_RESULTS',{search:trip,items:[],errors:[]});
+  assert.match(row.textContent,/No live offers/);
+  assert.doesNotMatch(row.textContent,/ACCESS|LOCATION/);
+});
+
+test('direct entry without session clears the connecting placeholder and cannot retry a missing search', async t=>{
+  const {doc,host,messages}=await bookingFrame(t);
+  host('BOOKING_STEP_ACTIVE',{step:'offer',loading:true},{journey:2});
+  host('BOOKING_ERROR',{canSearchAgain:true},{code:'BOOKING_SEARCH_EXPIRED',message:'Your search has expired.',journey:2});
+  assert.doesNotMatch(doc.querySelector('#root-offer').textContent,/Connecting|Retry this step/);
+  doc.querySelector('[data-action="back-home"]').click();
+  assert.equal(messages.at(-1).type,'BOOKING_NAVIGATE');
+});
+
 test('an expired booking search offers a working route home instead of an unusable refresh', async t => {
   const {doc, messages, host} = await bookingFrame(t);
   host('BOOKING_STEP_ACTIVE', {step:'offer'});
