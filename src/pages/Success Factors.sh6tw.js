@@ -2,12 +2,13 @@
 // SKANDI SuccessFactors v12 — canonical single-bootstrap and persisted dashboard actions.
 // UI source: supplied SAP/Fiori SuccessFactors V9 generation.
 // SuccessFactors owns Employee/HR, Organization, Recruiting, Performance/Learning, Badge and Access diagnostics.
-// Payroll and MyRoster/scheduling remain separate applications and are never mutated from this page.
+// Payroll remains separate. Time requests use the existing MyRoster service.
 
 import wixLocation from "wix-location";
 import { authentication } from "wix-members-frontend";
 import { APP_ROUTES, SITE_MAP } from "public/siteMap";
 import {
+  employeeCentral,
   completeRecruitingOnboarding,
   issueRecruitingOffer,
   prepareRecruitingOnboarding,
@@ -186,7 +187,7 @@ async function sendHrBootstrap({ refreshPortal = false } = {}) {
     const data = await ensureOrgBootstrap({ refresh: refreshPortal });
     const portal = normalizePortalBootstrapFromHr(data);
     portalBootstrapCache = portal;
-    if (portal?.hrAccess?.read !== true) {
+    if (portal?.hrAccess?.read !== true && portal?.hrAccess?.recruiting !== true) {
       send("HR_SESSION", { authorized: false, canManage: false });
       return false;
     }
@@ -244,6 +245,9 @@ function careerUnsupported(message) {
 async function saveEmployeeFromV9(payload = {}) {
   const item = payload.item && typeof payload.item === "object" ? payload.item : {};
   const isNew = payload.isNew === true || !String(item.id || item.recordId || "").trim();
+  if (item.roleId && item.baseCode && (!isNew || (item.effectiveFrom && item.effectiveFrom !== new Date().toISOString().slice(0,10)))) {
+    throw new Error("Submit the assignment through Job change. New staff must be created before scheduling future changes.");
+  }
   let result;
   if (isNew) {
     result = await createEmployee(employeeInput(item));
@@ -292,6 +296,25 @@ async function handleMessage(type, payload) {
   switch (type) {
     // Global configuration and navigation belong to masterPage. Sending a
     // second configuration here would overwrite the shared brand and routes.
+    case "EC_REQUEST": {
+      const requestId = String(payload.requestId || "");
+      if (!/^[A-Za-z0-9_-]{8,100}$/.test(requestId)) return;
+      try {
+        const result = await employeeCentral(payload);
+        if (result?.ok !== true) throw new Error("Employee Central did not confirm the action.");
+        if (result.state === "APPLIED") {
+          orgBootstrapCache = null;
+          portalBootstrapCache = null;
+        }
+        send("EC_RESULT", { requestId, result });
+      } catch (error) {
+        const safe = cleanError(error);
+        const message = /^(EC_|HR_|MYROSTER_)/.test(safe.code) ? safe.message :
+          "Employee Central could not confirm this operation. Refresh the records before retrying.";
+        send("EC_RESULT", { requestId, error: message });
+      }
+      return;
+    }
     case "INTRANET_READY":
       await sendPortalBootstrap();
       return;

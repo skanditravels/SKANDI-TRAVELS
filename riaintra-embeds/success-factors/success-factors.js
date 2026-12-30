@@ -9,7 +9,7 @@
     let devToolsCollapsed = false;
     let mobileSearchOpen = false;
     let activeDialogId = null;
-    let currentProfileTab = "personal";
+    let currentProfileTab = "spotlight";
     let directoryQuery = "";
     let currentHrView = "workforce";
     let currentHrEmployeeTab = "personal";
@@ -874,6 +874,9 @@
     }
 
     function clearPortalData(status = "waiting", error = null) {
+      EC.reset();
+      currentProfileTab="spotlight";
+      closeDialog();
       recruitingOfferDrafts.clear();
       hrEmployeeDrafts.clear();
       actionOrigins.clear();
@@ -1071,7 +1074,9 @@
         actionOrigins.set(type, origin); lastActionOrigin=origin;
         node.parentElement?.querySelector(":scope > .sf-inline-error")?.remove();
       }
-      const diagnostic = type === "HR_ADDRESS_SUGGEST"
+      const diagnostic = type === "EC_REQUEST"
+        ? { ...message, payload:{ op:payload.op, requestId:payload.requestId } }
+        : type === "HR_ADDRESS_SUGGEST"
         ? { ...message, payload:{ requestId:payload.requestId, query:"[redacted]" } }
         : ["HR_STAFF_SAVE", "INTRANET_PROFILE_SAVE", "CAREERS_SAVE_CANDIDATE"].includes(type)
         ? { ...message, payload:{ ...payload, ...(payload.item ? {item:"[redacted]"} : {}), ...(payload.profile ? {profile:"[redacted]"} : {}) } }
@@ -1102,6 +1107,7 @@
       if (incomingOrigin) parentOrigin = incomingOrigin;
 
       const payload = data.payload || {};
+      if(data.type==="EC_RESULT"){EC.receive(payload);return;}
 
       if (data.type === "SKANDI_MASTER_CONFIG") {
         masterConfig = payload && typeof payload === "object" ? payload : { routes: {}, internal: {}, brand: {} };
@@ -1150,6 +1156,8 @@
           // responses may have arrived first; apply them now that profile and
           // permissions are known instead of silently dropping them.
           replayPreconnectMessages();
+          EC.request("WORKSPACE");
+          EC.entered(currentView);
           if (!directoryAutoloadScheduled) {
             directoryAutoloadScheduled = true;
             window.setTimeout(() => { if (portalState.connected) post("INTRANET_COLLEAGUES_REQUEST", { background:true }); }, 1200);
@@ -2008,6 +2016,7 @@
       }
       if (["app","apps","news"].includes(view)) { view="home"; appId=null; }
       currentView = view;
+      EC.entered(view);
       currentAppId = appId;
       rememberWorkspaceView(view);
       const nextHash = routeHash(view, appId);
@@ -2038,7 +2047,7 @@
       }
       const raw = window.location.hash.replace(/^#\/?/, "");
       const parts = raw.split("/").filter(Boolean);
-      const validViews = ["home", "tasks", "profile", "directory"];
+      const validViews = ["home", "tasks", "profile", "directory", ...EC.links().map(([k])=>k).filter(k=>!k.includes(":") && k!=="onboarding")];
       const modules = allowedHrModules();
       if (modules.length && portalState.hr.authorized !== false) validViews.push("hr");
 
@@ -2056,7 +2065,14 @@
       currentAppId = null;
     }
 
+    function closeMobileMenu() {
+      $("ecMenu")?.removeAttribute("open");
+      if($("globalSearch"))$("globalSearch").value="";
+      updateGlobalSearch("");
+    }
+
     function closeShellPopovers() {
+      closeMobileMenu();
       notificationsOpen = false;
       profileOpen = false;
       mobileSearchOpen = false;
@@ -2065,20 +2081,503 @@
     /* =========================================================
        Rendering: shell, home, lists and app workspaces
        ========================================================= */
+    // Employee Central uses the existing staff bridge and page navigation.
+    // Request IDs, drafts and all employee data stay in this authenticated iframe.
+    const EC = (() => {
+      const h = value => escapeHtml(value ?? "");
+      const kindNames = { ASSIGNMENT:"Job change", BENEFIT:"Benefits", COMPENSATION:"Compensation", OFFBOARDING:"Offboarding",
+        SUCCESSION:"Succession", GOAL:"Goals", DEVELOPMENT:"Development", FEEDBACK:"Feedback", REVIEW:"Performance", LEARNING:"Learning" };
+      const labels = { APPROVE:"Approve", SEND_BACK:"Send back", DECLINE:"Decline", WITHDRAW:"Withdraw", RESUBMIT:"Resubmit",
+        DELEGATE:"Delegate", ESCALATE:"Escalate to HR", COMMENT:"Comment", UPDATE:"Update progress", SUBMIT:"Submit for review",
+        VERIFY:"Verify completion", RETURN:"Return for revision", ACKNOWLEDGE:"Acknowledge", COMPLETE:"Complete",
+        CONFIRM:"Record fulfillment", RECHECK:"Recheck", APPLY:"Activate now" };
+      const finish = new Set(["APPLIED","COMPLETED","WITHDRAWN","DECLINED"]);
+      const pending = new Map();
+      const fresh = () => ({ directory:[],team:[],items:[],certificates:[],renewals:[],assignments:[],issues:[],enabled:false,
+        filter:"attention",focus:"",day:"",kind:"",busy:false,loaded:false,time:null,documents:null,errors:{},notice:"",org:"" });
+      let state=fresh(), serial=0;
+      function reset(){
+        for(const p of pending.values()) window.clearTimeout(p.timer);
+        pending.clear();
+        state=fresh();
+      }
+      const today=()=>state.today || new Date().toISOString().slice(0,10);
+      const employee=sk=>state.directory.find(p=>p.skId===sk);
+      const me=()=>getProfile().skId || getRole().employeeId;
+      const fmt=d=>d?new Date(d.slice(0,10)+"T12:00:00Z").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}):"";
+      const pretty=value=>String(value||"").toLowerCase().replaceAll("_"," ").replace(/^./,s=>s.toUpperCase());
+      const btn=(id,html,cls="se-link",attrs="")=>`<button type="button" data-action="ec" data-id="${h(id)}" class="${cls}" ${attrs}>${html}</button>`;
+      const route=(id,html,cls="")=>`<button type="button" data-route="${h(id)}" class="${cls}">${html}</button>`;
+      const title=(name,right="")=>`<div class="se-between se-top"><h1>${h(name)}</h1>${right}</div>`;
+      const box=(body,cls="")=>`<section class="se-panel ${cls}">${body}</section>`;
+      const section=(name,right="")=>`<div class="se-between se-section"><h2>${h(name)}</h2>${right}</div>`;
+      const message=(s,i="info")=>`<div class="se-focus">${icon(i,17)}<span>${h(s)}</span></div>`;
+      const grid=fields=>`<dl class="se-data">${fields.filter(([,v])=>v!==undefined&&v!==null&&v!=="").map(([k,v])=>`<div><dt>${h(k)}</dt><dd>${h(v)}</dd></div>`).join("")}</dl>`;
+      const row=content=>`<div class="se-row">${content}</div>`;
+      const refresh=()=>btn("refresh",icon("clock",16)+"Refresh");
+      const app=id=>roleItems("applicationTiles").find(a=>a.id===id && a.path && isSafeNavigationPath(a.path));
+      const granted=(id,label)=>app(id)?btn("app:"+id,h(label),"se-border"):"";
+      const face=(p,tone=0)=>`<span class="se-face se-tone${tone%5}">${h((p.name||p.skId||"").split(/\s+/).map(v=>v[0]).join("").slice(0,2).toUpperCase())}</span>`;
+      const staff=(p,i=0)=>btn("person:"+p.skId,face(p,i)+`<span><b>${h(p.name||p.skId)}</b><small>${h([p.job,p.base].filter(Boolean).join(" · "))}</small></span>`+icon("arrowRight",15),"se-textline se-person");
+      const list=people=>box(people.map(staff).join(""),"se-people");
+      const rawTasks=()=>roleItems("toDoTasks").filter(t=>!dismissedTasks.has(t.id)&&!completedTasks.has(t.id));
+      const dueCerts=()=>state.certificates.filter(x=>x.expiry && Date.parse(x.expiry)-Date.parse(today())<=30*86400000);
+      const attention=()=>state.items.filter(i=>i.attention).sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
+      const team=()=>state.directory.filter(p=>state.team.includes(p.skId));
+      const notice=()=>[
+        ...(state.notice?[message(state.notice,"check")]:[]),
+        ...state.issues.map(s=>message(s,"warning")),
+        ...Object.values(state.errors).filter(Boolean).map(s=>message(s,"warning"))
+      ].join("");
+      function request(op,fields={},form=null){
+        if(!portalState.connected)return;
+        const write=["CREATE","CHANGE","TIME_OFF"].includes(op);
+        if(write && state.busy)return;
+        const requestId="ec_"+Date.now()+"_"+(++serial);
+        if(!write)for(const [id,p] of pending)if(p.op===op){window.clearTimeout(p.timer);pending.delete(id);}
+        if(write){
+          state.busy=true;
+          if(form)form.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=true);
+        }
+        state.errors[op]="";
+        if(write)state.notice="";
+        const timer=window.setTimeout(()=>receive({requestId,error:write?"No confirmation received. Check My Work before retrying.":"The service did not respond. Refresh to try again."}),20000);
+        pending.set(requestId,{op,timer,write,form,fields});
+        const {employeeKey,assignmentKeys,...payload}=fields;
+        post("EC_REQUEST",{op,requestId,...payload});
+      }
+      function receive(payload){
+        const p=pending.get(payload.requestId);
+        if(!p||!portalState.connected)return;
+        pending.delete(payload.requestId);
+        window.clearTimeout(p.timer);
+        if(p.write){
+          state.busy=false;
+          p.form?.querySelectorAll("button[type=submit]").forEach(b=>b.disabled=false);
+        }
+        const r=payload.result;
+        if(payload.error||r?.ok!==true){
+          const error=payload.error||"No confirmation received. Refresh the records.";
+          if(p.form?.isConnected){
+            const alert=p.form.querySelector("[role=alert]");
+            if(alert)alert.textContent=error;
+          }else state.errors[p.op]=error;
+          if(p.op==="WORKSPACE"){
+            state={...fresh(),loaded:true,errors:{WORKSPACE:error},busy:state.busy};
+          }
+          if(p.op==="DOCUMENTS"){
+            state.documents=null;
+            document.querySelectorAll("[data-doc-status]").forEach(el=>el.textContent=error);
+          }
+          if(p.op==="TIME")state.time=null;
+          renderPortal({background:true});return;
+        }
+        if(p.op==="WORKSPACE"){
+          for(const k of ["directory","team","items","certificates","renewals","assignments","issues"])state[k]=Array.isArray(r[k])?r[k]:[];
+          for(const k of ["enabled","manage","admin","read","historyLimited","timeAccess","timeReadOnly"])state[k]=r[k]===true;
+          state.today=r.today;state.loaded=true;
+          if(!state.timeAccess)state.time=null;
+          if(currentView==="time"&&state.timeAccess&&!state.time&&![...pending.values()].some(p=>p.op==="TIME"))request("TIME");
+        }else if(p.op==="TIME")state.time=r;
+        else if(p.op==="DOCUMENTS"){
+          state.documents=r.documents||[];
+          document.querySelectorAll("[data-ec-docs]").forEach(select=>{if(!select.value)select.innerHTML=docChoices();});
+        }else{
+          if(p.form?.isConnected)closeDialog();
+          state.notice=p.op==="TIME_OFF"?"Request submitted to MyRoster for operational review.":"Saved · "+pretty(r.state);
+          if(p.fields.kind==="ASSIGNMENT"){
+            const draft=hrEmployeeDrafts.get(p.fields.employeeKey);
+            if(draft)for(const key of p.fields.assignmentKeys||[])delete draft[key];
+            $("orgProvisionCard")?.querySelectorAll("[data-sf-dirty]").forEach(el=>delete el.dataset.sfDirty);
+            lastPortalMarkup="";
+          }
+          if(p.op==="TIME_OFF"){state.time=null;setRoute("time");}
+          else{
+            state.focus=r.id;state.filter="all";
+            request("WORKSPACE");
+            if(r.state==="APPLIED")post("HR_REFRESH",{});
+          }
+          if(p.op==="CREATE"&&(!activeDialogId||activeDialogId==="ec-edit"))setRoute("tasks");
+        }
+        renderPortal({background:!p.write});
+      }
+      function links(){
+        const menu=[["home","Employee Central","home"],["profile","People Profile","profile"],["tasks","My Work","task"],
+          ["directory","Company directory","directory"],["org","Org chart","users"]];
+        if(state.team.length)menu.push(["team","My Team","users"]);
+        if(hasHrAccess()&&portalState.hr.authorized!==false){
+          if(canAccessHrModule("workforce"))menu.push(["hr:workforce","Workforce","directory"]);
+          if(hasRecruitingAccess())menu.push(["hr:recruiting","Recruiting","task"],["onboarding","Onboarding","document"]);
+          if(canAccessHrModule("organization"))menu.push(["hr:organization","Position management","apps"]);
+          menu.push(["admin","Admin Center","settings"]);
+        }
+        if(state.timeAccess)menu.push(["time","Time Management","clock"]);
+        if(app("payroll"))menu.push(["app:payroll","Payroll","payroll"]);
+        menu.push(["BENEFIT","Benefits","heart"],["GOAL","Goals","star"],["REVIEW","Performance","chart"],["FEEDBACK","Feedback","users"],
+          ["LEARNING","Learning","learning"],["DEVELOPMENT","Development","dashboard"]);
+        if(app("docunet-viewer"))menu.push(["documents","My Documents","document"]);
+        if(state.manage)menu.push(["COMPENSATION","Compensation","money"],["SUCCESSION","Succession","users"],["OFFBOARDING","Offboarding","logout"]);
+        if(state.read)menu.push(["analytics","People Analytics","chart"]);
+        return menu;
+      }
+      function shell(){
+        if(!portalState.connected)return "";
+        const menu=links(), role=getRole();
+        const badge=attention().length+rawTasks().length+dueCerts().length;
+        const here=currentView==="hr"?"hr:"+currentHrView:currentView;
+        const label=menu.find(([k])=>k===here)?.[1] || "Employee Central";
+        return `<nav class="ec se-shell" aria-label="SuccessFactors navigation">
+          ${route("home","SuccessFactors","se-brand")}
+          <details id="ecMenu"><summary><span>${h(label)}</span>${icon("chevronDown",16)}</summary>
+            <div class="ec-menu">${menu.map(([k,t,i])=>btn(k,icon(i,17)+h(t),"",k===here?'aria-current="page"':"")).join("")}</div>
+          </details>
+          <div class="se-search">${icon("search",17)}<input id="globalSearch" type="search" aria-label="Search for actions or people" placeholder="Search for actions or people" autocomplete="off" aria-expanded="false" aria-controls="searchResults"><div id="searchResults"></div></div>
+          <button type="button" data-route="tasks" class="se-util" aria-label="My Work (${badge})">${icon("task",20)}${badge?`<b>${badge}</b>`:""}</button>
+          <button type="button" data-action="toggle-notifications" class="se-util" aria-label="Notifications" aria-expanded="${notificationsOpen}">${icon("bell",20)}</button>
+          <button type="button" data-action="toggle-profile" class="se-my" aria-label="My profile" aria-expanded="${profileOpen}">${face({name:role.userName})}</button>
+          ${notificationsOpen?renderNotifications():""}${profileOpen?renderProfileMenu():""}
+        </nav>`;
+      }
+      function search(q){
+        const match=s=>String(s||"").toLowerCase().includes(q);
+        const options=links().concat([["edit","Edit my profile","settings"],["create:GOAL","Add goal","star"],["create:FEEDBACK","Give feedback","users"]]);
+        if(state.timeAccess&&!state.timeReadOnly)options.push(["leave","Request time off","vacation"]);
+        return [
+          ...options.filter(([,title])=>match(title)).slice(0,4).map(([id,title,i])=>({type:"action",id,title,icon:i,subtitle:"SuccessFactors"})),
+          ...state.directory.filter(p=>match([p.name,p.skId,p.job,p.base].join(" "))).slice(0,4).map(p=>({type:"action",id:"person:"+p.skId,title:p.name,subtitle:[p.job,p.base].filter(Boolean).join(" · "),icon:"profile"})),
+          ...state.items.filter(w=>match(w.title)).slice(0,3).map(w=>({type:"action",id:"work:"+w.id,title:w.title,subtitle:kindNames[w.kind],icon:"task"}))
+        ];
+      }
+      function home(){
+        if(!portalState.connected)return renderConnectionState();
+        const role=getRole(),tasks=rawTasks(),items=attention(),reporting=team();
+        const fav=roleItems("applicationTiles").filter(a=>a.id!=="hr"&&favoriteApps.has(a.id)&&app(a.id)).slice(0,4);
+        const quick=[["edit","Edit profile","profile"],["directory","Find people","search"],["create:GOAL","Add goal","star"],
+          ["create:FEEDBACK","Give feedback","users"]];
+        if(state.timeAccess&&!state.timeReadOnly)quick.push(["leave","Request time off","calendar"]);
+        if(hasRecruitingAccess()&&portalState.hr.authorized!==false)quick.push(["onboarding","New hires","task"]);
+        const cards=[
+          ...items.map(w=>box(`<div class="se-kicker">${icon("task",16)}${h(kindNames[w.kind])}</div>
+            <div class="se-textline">${face({name:w.employee},1)}<span><b>${h(w.title)}</b><small>${h(w.employee)} · ${h(pretty(w.state))}</small></span></div>
+            <div class="se-taskfoot"><span class="se-tag ${w.due&&w.due<=today()?"se-urgent":""}">${h(fmt(w.due))}</span>${btn("work:"+w.id,w.kind==="ASSIGNMENT"?"Review change":"View details","se-border")}</div>`,"se-task")),
+          ...tasks.map(t=>box(`<div class="se-kicker">${icon("task",16)}Onboarding</div><div class="se-textline"><b>${h(t.title)}</b></div><div class="se-taskfoot"><span class="se-tag">${h(t.due)}</span>${btn("task:"+t.id,t.requiresReview?"Review checks":"Open","se-border")}</div>`,"se-task")),
+          ...dueCerts().map(c=>box(`<div class="se-kicker">${icon("learning",16)}Certification</div><div class="se-textline"><b>${h(c.title)}</b></div><div class="se-taskfoot"><span class="se-tag se-urgent">${c.expiry<today()?"Expired":"Expires"} ${h(fmt(c.expiry))}</span>${btn("LEARNING","Open","se-border")}</div>`,"se-task"))
+        ];
+        return `<main class="ec" id="mainContent">
+          <div class="se-banner"><div><h1>${h(greetingForNow())}${role.firstName?", "+h(role.firstName):""}</h1>
+            <div class="se-shortcuts">${route("profile","My Profile")}${route("tasks","My Work")}${reporting.length?btn("team","My Team"):btn("org","Org chart")}
+              ${fav.map(a=>btn("app:"+a.id,h(a.title))).join("")}${btn("shortcuts",icon("settings",15),"",'aria-label="Edit quick links"')}</div></div>
+            ${btn("profile",face({name:role.userName})+`<span><small>My employee file</small><strong>${h(role.title)}</strong><small>${h(role.location)} · ${h(role.employeeId)}</small></span>`+icon("arrowRight",16),"se-feature")}</div>
+          <div class="se-tools">${quick.map(([id,t,i])=>btn(id,`<span>${icon(i,22)}</span><span>${t}</span>`,"")).join("")}</div>
+          ${notice()}${section("Needs Attention",route("tasks","View all ("+cards.length+") "+icon("arrowRight",16)))}
+          ${cards.length?`<div class="se-cards">${cards.slice(0,6).join("")}</div>`:state.enabled?box("You have no outstanding actions."):state.loaded?refresh():message("Loading assigned work…","clock")}
+          ${reporting.length?section("My Team",btn("team","All direct reports"))+list(reporting.slice(0,6)):section("People & Organization",route("directory","Employee directory"))}
+          ${reporting.length?route("directory","Employee directory","se-link"):""}
+          <div class="ec-links">${employeeDocumentLinks()}${granted("payroll","My payslips")}${granted("uniform","Uniform Center")}
+          ${hasHrAccess()&&portalState.hr.authorized!==false?btn("admin","Admin Center","se-border"):""}${refresh()}</div>
+        </main>`;
+      }
+
+      function org(teamOnly=false){
+        const focus=employee(state.org)||employee(me());
+        const manager=employee(focus?.manager);
+        const reports=teamOnly?team():state.directory.filter(p=>p.manager===focus?.skId);
+        const company=canAccessHrModule("organization")&&portalState.hr.authorized!==false;
+        const jobs=hasRecruitingAccess()?portalState.hr.recruiting?.jobPostings||[]:[];
+        const vacancies=jobs.filter(j=>j.active===true&&!/closed|archived|filled/i.test(j.status||j.payload?.status||""));
+        return title(teamOnly?"My Team":"Organization chart",row((teamOnly?btn("org","Org chart"):btn("center:"+me(),"Center on me"))+refresh()))+
+          (teamOnly?"":`<div class="se-org">${manager?staff(manager)+icon("chevronDown",17):""}${focus?staff(focus,2):""}</div>`)+
+          section("Direct reports ("+reports.length+")",route("directory","Company directory"))+
+          (reports.length?list(reports):message(state.loaded?"No direct reports on file.":"Loading reporting lines…"))+
+          (teamOnly?section("Team actions")+row(["GOAL","REVIEW","LEARNING","DEVELOPMENT"].map(k=>btn("create:"+k,"Assign "+kindNames[k].toLowerCase(),"se-border")).join(""))+
+          section("Renewals due within 30 days")+certList(upcoming().filter(r=>state.team.includes(r.skId)))+
+          section("Team activity")+queueRows(state.items.filter(w=>state.team.includes(w.skId)&&["GOAL","REVIEW","LEARNING","DEVELOPMENT"].includes(w.kind))):"")+
+          (company&&!teamOnly?section("Positions",btn("hr:organization","Position catalog"))+
+            box(`<div class="ec-line">${h(state.directory.length)} active employees · ${h(orgCatalog().roles.length)} job roles</div>`+
+            (hasRecruitingAccess()?`<h3>Open requisitions</h3>${vacancies.map(j=>btn("posting:"+recruitingJobId(j),h([j.title,j.location].filter(Boolean).join(" · ")),"se-border")).join("")||"No active openings loaded."}`:""),"se-stack"):"");
+      }
+      function profilePreview(sk){
+        const p=employee(sk);
+        if(!p)return;
+        const manager=employee(p.manager);
+        const hr=canAccessHrModule("employee")&&portalState.hr.authorized!==false&&portalState.hr.staff.find(a=>a.skId===sk);
+        openDialog({id:"ec-preview",title:p.name,subtitle:[p.job,p.base].filter(Boolean).join(" · "),
+          body:`<div class="ec se-stack"><h3>Spotlight</h3>${grid([["Department",p.department],["Staff ID",p.skId],["Manager",manager?.name],["Direct reports",state.directory.filter(q=>q.manager===sk).length]])}
+            ${row(btn("center:"+sk,"Reporting line","se-border")+(sk!==me()?btn("feedback:"+sk,"Give feedback","se-border"):"")+
+            (sk===me()?btn("profile","Full profile","se-action"):hr?btn("employee:"+sk,"Employee file","se-action"):""))}</div>`});
+      }
+      function history(record=null){
+        const sk=record?.skId||me();
+        const day=state.day||today();
+        const past=record?(portalState.hr.organization||[]).filter(a=>a.agentUserId===hrRecordId(record)).map(a=>({
+          job_code:a.jobCode,base_code:a.baseCode,effective_from:a.effectiveFrom,effective_to:a.effectiveTo,manager_agent_id:a.managerAgentId,active:a.active
+        })):state.assignments;
+        const changes=state.items.filter(w=>w.kind==="ASSIGNMENT"&&w.skId===sk&&!finish.has(w.state));
+        const scheduled=changes.find(w=>w.state==="SCHEDULED"&&w.due<=day);
+        const actual=past.filter(a=>a.effective_from<=day&&(!a.effective_to||a.effective_to>=day)&&(a.active||a.effective_to))
+          .sort((a,b)=>b.effective_from.localeCompare(a.effective_from)||Number(b.active)-Number(a.active))[0];
+        const plan=scheduled?.details?.plan;
+        const value=plan?[plan.jobTitle,plan.baseName,plan.managerName]:actual?[actual.job_code,actual.base_code,actual.manager_agent_id]:null;
+        return `<div class="ec se-stack">${box(`<div class="se-between"><h3>Job information</h3><label class="se-field">View as of<input id="ecDate" type="date" value="${h(day)}"></label></div>
+          ${value?grid([["Position",value[0]],["Base",value[1]],["Manager",value[2]],["Source",plan?"Scheduled projection":"Employment record"]]):message("No assignment on file for this date.")}
+          ${changes.map(w=>btn("work:"+w.id,h(w.title+" · "+pretty(w.state)+" · "+fmt(w.due)),"se-border")).join("")}
+          <details><summary>Employment history (${past.length})</summary>${past.map(a=>`<p class="ec-line">${h([fmt(a.effective_from),a.job_code,a.base_code,a.effective_to?"Until "+fmt(a.effective_to):a.active?"Current":"Closed"].filter(Boolean).join(" · "))}</p>`).join("")}</details>`,"se-stack")}</div>`;
+      }
+      function queueRows(items){
+        return items.length?box(items.map(w=>btn("work:"+w.id,icon(w.attention?"clock":"document",18)+`<span><b>${h(w.title)}</b><small>${h([w.employee,kindNames[w.kind],pretty(w.state),fmt(w.due)].filter(Boolean).join(" · "))}</small></span>`+icon("arrowRight",16),"",'aria-current="'+(state.focus===w.id)+'"')).join(""),"se-list"):
+          message(state.enabled?"No matching records.":state.loaded?"This list is unavailable.":"Loading records…");
+      }
+      function detail(w){
+        const d=w.details||{},p=d.plan;
+        const delta=p?`<div class="se-changes"><span>Field</span><span>Current</span><span>Proposed</span>
+          ${[["Position","jobTitle"],["Base","baseCode"],["Manager","managerName"],["Access","accessRole"]].map(([key,id])=>`<span>${key}</span><span>${h(p.before?.[id]||"—")}</span><span>${h(p[id]||"—")}</span>`).join("")}</div>`:"";
+        const info=w.state==="SCHEDULED"?"Scheduled for "+fmt(w.due)+". The current assignment stays in effect until activation is confirmed.":
+          w.state==="APPROVED"?"Approved for follow-up. Record fulfillment only after the responsible system confirms it.":
+          w.state==="BLOCKED"?"Activation needs review. Check the assignment, access and reporting line before retrying.":"";
+        const choices=w.actions.map((a,i)=>btn("decision:"+a,labels[a],i===0&&a!=="WITHDRAW"?"se-action":"se-border")).join("");
+        const acts=w.history.map(e=>`<li><b>${h(labels[e.action]||pretty(e.action))}</b> · ${h(e.by)} · ${h(fmt(e.at))}
+          ${e.reviewer?" · "+h(e.reviewer):""}${e.progress!=null?" · "+h(e.progress)+"%":""}
+          ${e.note?`<p>${h(e.note)}</p>`:""}${e.reference?`<p>DocuNet · ${h(e.reference.code)} · ${h(e.reference.revision)}</p>`:""}</li>`).join("");
+        return box(`<div class="se-between"><h2>${h(w.title)}</h2>${btn("back","All requests")}</div>
+          ${grid([["Employee",w.employee],["Status",pretty(w.state)],["Reviewer",w.reviewer|| (d.escalated?"Escalated to HR":"")],[p?"Effective date":"Date",fmt(w.due)],["Staff ID",w.skId],["Type",d.type],["Amount",d.amount?d.currency+" "+d.amount:""],["Readiness",d.readiness],["Target role",d.targetRole],["Course",d.course],["Review cycle",d.cycle],["Progress",d.progress!=null?d.progress+"%":""]])}
+          <p>${h(d.description)}</p>${delta}${info?message(info):""}
+          ${p&&employee(w.skId)?btn(w.own?"history":"person:"+w.skId,"View employee profile","se-link"):""}
+          ${w.kind==="COMPENSATION"?granted("payroll","Open Payroll"):""}
+          ${w.kind==="OFFBOARDING"&&state.manage?btn("employee:"+w.skId,"Open employee file","se-border"):""}
+          <details open><summary>Activity (${w.history.length})</summary><ol class="ec-log">${acts}</ol></details>
+          <div class="se-actions">${choices}</div>`,"se-stack");
+      }
+      function filteredItems(){
+        return state.items.filter(w=>({attention:w.attention,mine:w.createdByMe,open:!finish.has(w.state),closed:finish.has(w.state),all:true})[state.filter]);
+      }
+      function queue(){
+        const filters=[["attention","Needs attention"],["mine","My requests"],["open","In progress"],["closed","History"],["all","All"]];
+        const items=filteredItems();
+        const selected=state.items.find(w=>w.id===state.focus);
+        return title("My Work",row(refresh()+btn("export","Export list")))+
+          `<div class="se-tabrow">${filters.map(([k,t])=>btn("filter:"+k,t,"",'aria-current="'+(state.filter===k)+'"')).join("")}</div>
+          ${state.historyLimited?message("History includes the latest 300 closed records in your scope."):""}
+          <div class="${selected?"se-cols":""}"><div class="${selected?"se-detailnav":""}">${queueRows(items)}</div>${selected?detail(selected):""}</div>`+
+          (dueCerts().length?section("Certifications",btn("LEARNING","Review certificates"))+certList(dueCerts()):"");
+      }
+      function upcoming(){return state.renewals.filter(c=>c.expiry && Date.parse(c.expiry)-Date.parse(today())<=30*86400000);}
+      function certList(certs){
+        return certs.length?box(certs.map(c=>`<div class="ec-line"><b>${h([c.employee,c.title].filter(Boolean).join(" · "))}</b> · ${h(c.status)} ${c.expiry?"· "+(c.expiry<today()?"Expired ":"Expires ")+h(fmt(c.expiry)):""}</div>`).join("")):message("No certifications returned.");
+      }
+      function baseStats(){
+        const byBase=new Map();
+        for(const p of state.directory){
+          const k=p.base||"Unassigned";
+          if(!byBase.has(k))byBase.set(k,{people:0,open:0,missing:0});
+          const b=byBase.get(k);
+          b.people++;
+          if(!p.manager)b.missing++;
+          b.open+=state.items.filter(w=>w.skId===p.skId&&!finish.has(w.state)).length;
+        }
+        return byBase;
+      }
+      function analytics(){
+        const byBase=baseStats();
+        return title("People Analytics",row(refresh()+btn("exportBases","Export by base")))+
+          message("Active staff by base. Open work reflects the records you can access.")+
+          box([...byBase].sort(([a],[b])=>a.localeCompare(b)).map(([base,b])=>`<details class="ec-line"><summary>${h(base)} · ${b.people} employees · ${b.open} open items · ${b.missing} without a manager</summary>${list(state.directory.filter(p=>(p.base||"Unassigned")===base))}</details>`).join("")||"No staff returned.");
+      }
+      function render(view){
+        let content="";
+        if(view==="tasks")content=queue();
+        else if(view==="team"&&state.team.length)content=org(true);
+        else if(view==="org")content=org();
+        else if(view==="admin"&&hasHrAccess()&&portalState.hr.authorized!==false){
+          content=title("Admin Center",refresh())+section("HR tools")+box(allowedHrModules().map(([id,label,i])=>btn("hr:"+id,icon(i,17)+h(label),"")).join(""),"se-list")+
+            section("Workflows and reporting")+row(links().filter(([k])=>["tasks","analytics","SUCCESSION","COMPENSATION","OFFBOARDING"].includes(k)).map(([k,t])=>btn(k,t,"se-border")).join(""))+
+            section("Authorized applications")+row(["document-control","docunet-admin","policies","automation-control","payroll"].filter(app).map(id=>granted(id,app(id).title)).join(""));
+        }else if(view==="analytics"&&state.read)content=analytics();
+        else if(view==="time"&&state.timeAccess){
+          const t=state.time;
+          content=title("Time Management",refresh())+(t?`${box(grid([["Hours in the last 30 days",t.hoursLast30Days],...t.timeOffBalances.map(b=>[b.type+" "+b.year,b.balanceHours+" "+b.unit])])+(t.readOnly?"":btn("leave","Request time off","se-action")),"se-stack")}
+            ${section("MyRoster requests")}${box(t.requests.map(r=>`<p class="ec-line">${h(r.summary)} · ${h(r.status)}</p>`).join("")||"No requests returned.")}`:state.errors.TIME?"":message("Loading MyRoster…"));
+        }else if(view==="documents"){
+          content=title("My Documents",refresh())+row(employeeDocumentLinks())+(state.documents?box(state.documents.map(d=>`<p class="ec-line"><b>${h(d.title)}</b> · ${h(d.revision)} · ${d.acknowledgedAt?"Acknowledged":d.requiresAcknowledgement?"Acknowledgment required":"Published"}</p>`).join("")||"No documents returned."):state.errors.DOCUMENTS?"":message("Loading DocuNet…"));
+        }else if(kindNames[view]&&links().some(([k])=>k===view)){
+          const items=state.items.filter(w=>w.kind===view);
+          const add=({GOAL:"Add goal",LEARNING:"Assign learning",REVIEW:"Start review",FEEDBACK:"Give feedback",BENEFIT:"Request benefit",SUCCESSION:"Nominate successor",COMPENSATION:"Propose change",DEVELOPMENT:"Add development plan",OFFBOARDING:"Plan offboarding"})[view];
+          content=title(kindNames[view],row(refresh()+(state.enabled&&add?btn("create:"+view,add,"se-action"):"")))+queueRows(items);
+          if(view==="LEARNING")content+=section("Certifications and renewals")+certList(state.certificates);
+          if(view==="BENEFIT")content+=section("Entitlements")+row(granted("uniform","Uniform allowance")+granted("payroll","Pay & Time")+employeeDocumentLinks());
+          if(view==="COMPENSATION")content+=message("Approval records the proposal. Pay changes must be completed in Payroll.")+granted("payroll","Open Payroll");
+          if(view==="REVIEW")content+=row(btn("FEEDBACK","Feedback","se-border")+btn("GOAL","Goals","se-border"));
+        }else return home();
+        return `<main class="ec se-stack" id="mainContent">${notice()}${content}</main>`;
+      }
+
+      function spotlight(){
+        const p=employee(me()), manager=employee(p?.manager);
+        return `<div class="ec se-stack">${box(grid([["Staff ID",me()],["Position",p?.job||getRole().title],["Department",p?.department],
+          ["Base",p?.base||getRole().location],["Manager",manager?.name],["Direct reports",state.directory.filter(x=>x.manager===me()).length]])+
+          row(btn("history","Job information","se-border")+btn("center:"+me(),"Org chart","se-border")+btn("GOAL","Goals","se-border")+
+          btn("LEARNING","Learning","se-border")+granted("payroll","Pay & Time")+employeeDocumentLinks()),"se-stack")}
+          ${section("Recent activity",btn("tasks","My Work"))}${queueRows(state.items.filter(w=>w.own).slice(0,4))}</div>`;
+      }
+      const input=(label,key,type="text",attrs="")=>`<label class="se-field">${h(label)}<input required name="${key}" type="${type}" ${attrs}></label>`;
+      const notes=(label,key,required=true)=>`<label class="se-field">${h(label)}<textarea rows="3" name="${key}" maxlength="1000" ${required?"required":""}></textarea></label>`;
+      const option=(key,value,selected=false)=>`<option value="${h(key)}" ${selected?"selected":""}>${h(value)}</option>`;
+      const select=(label,key,values,required=true)=>`<label class="se-field">${h(label)}<select name="${key}" ${required?"required":""}>${values}</select></label>`;
+      const choices=values=>values.map(v=>option(v,v)).join("");
+      const personOptions=(people,selected)=>people.map(p=>option(p.skId,p.name+" · "+p.skId,p.skId===selected)).join("");
+      const reviewer=(required=false,exclude="")=>select(required?"Delegate to an HR reviewer":"HR reviewer (optional)","reviewer",
+        option("",required?"Select a reviewer":"HR approval queue")+personOptions(state.directory.filter(p=>p.skId!==me()&&p.skId!==exclude)),required);
+      const docChoices=()=>option("","No document")+(state.documents||[]).map(d=>option(d.revisionId,d.title+" · "+d.revision)).join("");
+      function editor(title,fields,submitLabel,op,params={},attach=true){
+        const docs=attach&&app("docunet-viewer");
+        openDialog({id:"ec-edit",title,body:`<div class="ec"><form id="ecForm" class="se-stack">${fields}
+          ${docs?`<label class="se-field">DocuNet reference (optional)<select name="revisionId" data-ec-docs>${docChoices()}</select><small data-doc-status></small></label>`:""}
+          <div role="alert"></div><div class="se-actions"><button type="button" class="se-border" data-action="close-dialog">Cancel</button>
+          <button type="submit" class="se-action">${h(submitLabel)}</button></div></form></div>`});
+        const form=$("ecForm");
+        form.ec={op,params};
+        if(docs)request("DOCUMENTS");
+      }
+      function submit(form){
+        const {op,params}=form.ec;
+        if(state.busy)return;
+        form.querySelector("[role=alert]").textContent="";
+        if(op==="FAVORITES"){
+          const ids=new FormData(form).getAll("favorite");
+          requestPortalMutation("INTRANET_FAVORITES_UPDATE",{ids});
+          closeDialog();renderPortal();return;
+        }
+        request(op,{...serializeForm(form),...params},form);
+      }
+      function unavailable(){
+        showToast("Workflows unavailable",state.errors.WORKSPACE||state.issues[0]||"Refresh My Work to load your current access.","warning");
+      }
+      function create(kind,selected=""){
+        if(!state.enabled)return unavailable();
+        if(!links().some(([id])=>id===kind))return;
+        const peers=kind==="FEEDBACK", others=peers||["COMPENSATION","OFFBOARDING"].includes(kind);
+        const people=state.directory.filter(p=>p.skId===me()?!others:peers||state.manage||state.team.includes(p.skId)&&kind!=="BENEFIT");
+        const approval=["BENEFIT","COMPENSATION","OFFBOARDING"].includes(kind);
+        let fields=select(peers?"Recipient":"Employee","skId",option("","Select a person")+personOptions(people,selected||(others?"":me())));
+        if(kind==="COMPENSATION")fields+=select("Pay type","type",choices(["Annual salary","Hourly rate","Bonus","Allowance"]))+
+          input("Proposed amount","amount","number",'min="0.01" max="999999999.99" step=".01"')+select("Currency","currency",choices(["SEK","USD","NOK","DKK","EUR"]))+
+          message("Payroll must confirm the approved amount before it takes effect.");
+        if(kind==="SUCCESSION")fields+=select("Target position","roleId",option("","Choose a position")+orgCatalog().roles.filter(r=>r.active!==false).map(r=>option(r.role_id,r.title)).join(""))+
+          select("Readiness","readiness",choices(["Ready now","Within 12 months","Longer term"]));
+        if(kind==="LEARNING")fields+=input("Course or certification","course","text",'maxlength="100"');
+        if(kind==="REVIEW")fields+=input("Review cycle","cycle","text",'maxlength="80"');
+        if(kind==="BENEFIT")fields+=input("Benefit or entitlement","type","text",'maxlength="80"');
+        fields+=input("Title","title","text",'maxlength="160"')+notes(peers?"Feedback":kind==="GOAL"?"Measure of success":"Details and next steps","description");
+        if(!peers)fields+=input(approval?"Effective date":"Due date","due","date",`min="${today()}"`);
+        if(approval)fields+=reviewer();
+        if(kind==="OFFBOARDING")fields+=message("Approval starts HR follow-up. Archive the staff record separately after completing handover.");
+        editor(kindNames[kind],fields,approval?"Submit for approval":peers?"Send feedback":"Create","CREATE",{kind});
+      }
+      function assignment(){
+        if(!state.manage||!state.enabled)return unavailable();
+        const record=selectedHrEmployee(), card=$("orgProvisionCard");
+        if(!card||!record||hrEmployeeDraftMode)return;
+        const fields=[...card.querySelectorAll("[name]")], data=Object.fromEntries(fields.filter(f=>!f.disabled).map(f=>[f.name,f.value]));
+        if(!record.skId||!data.roleId||!data.baseCode||!data.effectiveFrom||data.effectiveFrom<today())
+          return showToast("Job change","Choose a position, base and effective date from today forward.","warning");
+        if(record.skId===me())return showToast("Independent review","Another HR employee must submit your job change.","warning");
+        const target=orgCatalog().roles.find(r=>r.role_id===data.roleId);
+        editor("Submit job change",grid([["Employee",recordName(record)],["Position",target?.title],["Base",data.baseCode],["Manager",data.managerName||"Resolve by reporting role"],["Effective date",fmt(data.effectiveFrom)]])+
+          message("Only the proposed assignment is submitted. Save any other employee edits separately.")+
+          notes("Reason for change","description")+reviewer(false,record.skId),"Submit for approval","CREATE",{
+            kind:"ASSIGNMENT",skId:record.skId,title:"Job change · "+(target?.title||data.roleId),due:data.effectiveFrom,
+            roleId:data.roleId,baseCode:data.baseCode,managerId:data.managerAgentUserId||null,
+            employeeKey:hrRecordId(record),assignmentKeys:fields.map(f=>f.name)
+          });
+      }
+      function decision(action){
+        const w=state.items.find(i=>i.id===state.focus);
+        if(!w?.actions.includes(action))return;
+        const required=["COMMENT","SEND_BACK","DECLINE","RETURN","SUBMIT","VERIFY","ESCALATE","CONFIRM","RESUBMIT"].includes(action);
+        let fields=grid([["Request",w.title],["Employee",w.employee],["Date",fmt(w.due)]]);
+        if(action==="DELEGATE")fields+=reviewer(true,w.skId);
+        if(action==="UPDATE")fields+=input("Progress (%)","progress","number",`step="1" min="0" max="100" value="${h(w.details.progress||0)}"`);
+        if(action!=="APPLY")fields+=notes(action==="RESUBMIT"?"Revised justification":action==="CONFIRM"?"Fulfillment evidence":"Comment"+(required?"":" (optional)"),"note",required);
+        if(action==="APPROVE"&&w.kind==="ASSIGNMENT")fields+=message("Approval schedules this assignment for activation on or after the effective date.");
+        editor(labels[action],fields,labels[action],"CHANGE",{id:w.id,revision:w.revision,action},action!=="APPLY");
+      }
+      function shortcuts(){
+        const available=roleItems("applicationTiles").filter(a=>a.id!=="hr"&&app(a.id));
+        if(!available.length)return showToast("Quick links","No other authorized applications are available.");
+        editor("Edit quick links",`<p>The first four selected applications appear on your home page.</p>${available.map(a=>
+          `<label class="ec-choice"><input type="checkbox" name="favorite" value="${h(a.id)}" ${favoriteApps.has(a.id)?"checked":""}>${h(a.title)}</label>`).join("")}`,
+          "Save links","FAVORITES",{},false);
+      }
+      function refreshView(){
+        state.notice="";
+        request("WORKSPACE");
+        if(currentView==="time")request("TIME");
+        if(currentView==="documents")request("DOCUMENTS");
+      }
+      function handle(id){
+        const [key,arg]=id.split(":");
+        if(["ec-preview","colleague-detail"].includes(activeDialogId))closeDialog();
+        closeShellPopovers();
+        if(key==="refresh")return refreshView();
+        if(key==="shortcuts")return shortcuts();
+        if(key==="person")return profilePreview(arg);
+        if(key==="center"){state.org=arg;return setRoute("org");}
+        if(key==="history"){currentProfileTab="employment";return setRoute("profile");}
+        if(key==="edit")return openProfileEditor();
+        if(key==="create")return create(arg);
+        if(key==="feedback")return create("FEEDBACK",arg);
+        if(key==="assignment")return assignment();
+        if(key==="decision")return decision(arg);
+        if(key==="tasks"){state.focus="";state.filter="attention";}
+        if(key==="work"){state.focus=arg;state.filter="all";return setRoute("tasks");}
+        if(key==="back"||key==="filter"){state.focus="";if(arg)state.filter=arg;return renderPortal();}
+        if(key==="task")return openTaskDialog(arg);
+        if(key==="app"&&app(arg))return openApp(arg);
+        if(key==="hr"&&canAccessHrModule(arg)){currentHrView=arg;setRoute("hr");return refreshHrData();}
+        if(key==="employee"&&canAccessHrModule("employee")){
+          const target=portalState.hr.staff.find(r=>r.skId===arg);
+          if(!target)return showToast("Employee file","Refresh Workforce to load this employee.","warning");
+          hrSelectedEmployeeId=hrRecordId(target);hrEmployeeDraftMode=false;currentHrView="employee";currentHrEmployeeTab="employment";
+          return setRoute("hr");
+        }
+        if(["onboarding","gate","posting"].includes(key)){
+          if(!hasRecruitingAccess()||!canAccessHrModule("recruiting"))return showToast("Onboarding","Your onboarding reviewer must complete these checks.","warning");
+          if(key==="posting"){hrSelectedJobId=arg;currentRecruitingView="posting";}
+          else{
+            if(key==="gate"){
+              const task=roleItems("toDoTasks").find(t=>t.id===arg);
+              if(!task?.candidateId)return showToast("Onboarding","Ask HR to check the candidate link.","warning");
+              hrSelectedCandidateId=task.candidateId;
+            }
+            currentRecruitingView="onboarding";
+          }
+          currentHrView="recruiting";setRoute("hr");post("CAREERS_REFRESH");return;
+        }
+        if(key==="leave"&&state.timeAccess&&!state.timeReadOnly){
+          return editor("Request time off",input("First day","startDate","date")+input("Last day","endDate","date")+
+            notes("Notes for MyRoster","notes",false),"Submit to MyRoster","TIME_OFF",{},false);
+        }
+        if(key==="export"||key==="exportBases"&&state.read){
+          const rows=key==="export"?[["Work","Employee","Type","Status","Date"],...filteredItems().map(w=>[w.title,w.skId,kindNames[w.kind],w.state,w.due])]:
+            [["Base","Active employees","Without manager","Open work"],...[...baseStats()].map(([b,s])=>[b,s.people,s.missing,s.open])];
+          return downloadCsv(key==="export"?"my-work.csv":"people-by-base.csv",rows.map(r=>r.map(v=>/^\s*[=@+\-]/.test(String(v))?"'"+v:v)));
+        }
+        if(links().some(([k])=>k===key))setRoute(key);
+      }
+      function entered(view){
+        if(view==="time"&&!state.time)request("TIME");
+        if(view==="documents"&&!state.documents)request("DOCUMENTS");
+      }
+      function dateChange(value){state.day=value;renderPortal();}
+      function reports(original){
+        const grouped=kind=>state.items.filter(w=>w.kind===kind).map(w=>({employee:w.employee,title:w.title,status:pretty(w.state),due:w.due,progress:w.details?.progress}));
+        return {...original,qualifications:[...original.qualifications,...state.renewals],expiries:[...original.expiries,...upcoming()],goals:[...original.goals,...grouped("GOAL")],training:[...original.training,...grouped("LEARNING")]};
+      }
+      return {personLink:sk=>employee(sk)?btn("person:"+sk,"Spotlight & reporting line","secondary-button"):"",reports,reset,request,receive,shell,home,search,render,handle,submit,history,links,spotlight,dateChange,entered};
+    })();
+
+
     function renderShell() {
-      const activeNav = currentView === "app" ? "apps" : currentView;
-      return `
-        <nav class="top-nav successfactors-local-nav" aria-label="SuccessFactors navigation">
-          <div class="top-nav-inner">
-            ${navItems().map(item => `
-              <button class="nav-button ${activeNav === item.id ? "active" : ""}" type="button" data-route="${item.id}" aria-current="${activeNav === item.id ? "page" : "false"}">
-                ${icon(item.icon, 17)}
-                <span>${item.label}</span>
-              </button>
-            `).join("")}
-          </div>
-        </nav>
-      `;
+      return EC.shell();
     }
 
     function renderNotifications() {
@@ -2254,15 +2753,7 @@
     }
 
     function renderHome() {
-      if (!portalState.connected) return renderConnectionState();
-      const role = getRole(), ctx = role.org;
-      return `<main class="page" id="mainContent">
-        <section class="hr-admin-header"><div><span class="hr-admin-kicker">SKANDI · HUMAN RESOURCES</span><h1>SuccessFactors</h1><p>Employee Central, employment records and HR self-service.</p></div><button class="secondary-button" type="button" data-action="navigate-parent" data-path="/riaintra/home">RIAINTRA Home</button></section>
-        <section class="section"><div class="section-header"><div class="section-title-group"><h2>My employee file</h2><p>${escapeHtml(role.firstName||"Employee")} · ${escapeHtml(ctx.jobTitle||role.title||"")}</p></div><div style="display:flex;flex-wrap:wrap;gap:8px"><button class="primary-button" type="button" data-route="profile">Open employee profile</button>${employeeDocumentLinks()}</div></div>${renderContextCards(ctx)}</section>
-        <section class="section"><div class="section-header"><div class="section-title-group"><h2>People &amp; Organization</h2><p>Find your colleagues and organizational information.</p></div><button class="text-button" type="button" data-route="directory">Employee directory</button></div>${renderTeamStrip(ctx)}</section>
-        <section class="section"><div class="section-header"><div class="section-title-group"><h2>HR tasks</h2><p>Assigned employee and onboarding actions.</p></div><button class="secondary-button" type="button" data-route="tasks">My Work</button></div></section>
-        ${hasHrAccess()&&portalState.hr.authorized!==false?`<section class="section"><div class="section-header"><div class="section-title-group"><h2>HR Administration</h2><p>Employee records, organization, recruiting and authorized HR modules.</p></div><button class="primary-button" type="button" data-route="hr">Open HR Administration</button></div></section>`:""}
-      </main>`;
+      return EC.home();
     }
 
     function renderHero() {
@@ -2342,26 +2833,13 @@
       const urgent = allTasks.filter(item => !completedTasks.has(item.id) && item.priority === "high").length;
       const completed = allTasks.filter(item => completedTasks.has(item.id)).length;
 
-      return `
-        <main class="page" id="mainContent">
+      if(!allTasks.length)return EC.render("tasks");
+      return EC.render("tasks") + `
+        <section class="page" aria-label="Employee and onboarding tasks">
           <div class="page-header">
-            <div class="page-header-copy">
-              <p class="eyebrow">${icon("task", 14)} To-Do / Approvals</p>
-              <h1 class="page-title">My Work</h1>
-              <p class="page-subtitle">Review tasks and approval workflows assigned to ${escapeHtml(getRole().label)}.</p>
-            </div>
-            <div class="page-actions">
-              <button class="secondary-button" type="button" data-action="export-work">${icon("download", 16)} Export list</button>
-            </div>
+            <h2>Employee and onboarding tasks</h2>
+            <button class="secondary-button" type="button" data-action="export-work">${icon("download",16)} Export tasks</button>
           </div>
-
-          <div class="metric-grid">
-            ${renderMetricCard("Open items", open, "Assigned to you", "task")}
-            ${renderMetricCard("High priority", urgent, urgent ? "Action recommended today" : "No urgent work", "warning")}
-            ${renderMetricCard("Completed", completed, "This session", "check")}
-            ${renderMetricCard("Role scope", getRole().shortLabel, "RBAC-filtered", "lock")}
-          </div>
-
           <div class="toolbar">
             <div class="filter-chips" role="group" aria-label="Filter work items">
               ${[
@@ -2390,7 +2868,7 @@
           `}
 
           
-        </main>
+        </section>
       `;
     }
 
@@ -2417,7 +2895,7 @@
           <span class="status-cell">${done ? '<span class="status-badge success">Completed</span>' : priorityBadge(task.priority)}</span>
           <div class="work-actions">
             <button class="ghost-button" type="button" data-action="open-task" data-id="${task.id}">${done ? "View" : task.action}</button>
-            ${!done ? `<button class="icon-button" type="button" data-action="quick-complete-task" data-id="${task.id}" aria-label="Mark ${escapeHtml(task.title)} complete">${icon("check", 17)}</button>` : ""}
+            ${!done && !task.requiresReview ? `<button class="icon-button" type="button" data-action="quick-complete-task" data-id="${task.id}" aria-label="Mark ${escapeHtml(task.title)} complete">${icon("check", 17)}</button>` : ""}
           </div>
         </article>
       `;
@@ -2732,14 +3210,15 @@
           <div class="hr-panel">
             <div class="hr-panel-body">
               <div class="hr-subtabs" role="tablist" aria-label="Employee profile sections">
-                ${profileTabs.map(([id, label]) => `
+                ${[["spotlight","Spotlight"],...profileTabs].map(([id, label]) => `
                   <button class="hr-subtab ${currentProfileTab === id ? "active" : ""}" type="button" data-action="profile-tab" data-view="${id}" role="tab" aria-selected="${currentProfileTab === id}">
                     ${escapeHtml(label)}
                   </button>
                 `).join("")}
               </div>
 
-              ${groups.length ? groups.map(group => renderProfileGroup(group, profile)).join("") : renderEmptyState(
+              ${currentProfileTab==="employment"?EC.history():""}
+              ${currentProfileTab==="spotlight"?EC.spotlight():groups.length ? groups.map(group => renderProfileGroup(group, profile)).join("") : renderEmptyState(
                 "No profile fields",
                 "No fields are configured for this profile section.",
                 "profile"
@@ -2899,7 +3378,7 @@
             `).join("")}
           </div>
         `,
-        footer: '<button class="primary-button" type="button" data-action="close-dialog">Close</button>'
+        footer: EC.personLink(colleague.skId)+'<button class="primary-button" type="button" data-action="close-dialog">Close</button>'
       });
     }
 
@@ -3055,7 +3534,7 @@
           ["Active workforce", portalState.hr.staff.filter(isActiveEmployee).length, "Current employee records"],
           ["Archived", portalState.hr.archive.length, "Former or archived staff"],
           ["Departments", departments.size, "Represented in current data"],
-          ["Compliance alerts", portalState.hr.reports.expiries.length, "Expiring credentials"]
+          ["Compliance alerts", EC.reports(portalState.hr.reports).expiries.length, "Expiring credentials"]
         ])}
 
         <div class="hr-workbench-grid">
@@ -3378,6 +3857,7 @@
           <div class="org-derived"><span>Permission Preset</span><strong id="orgDerivedPreset">${escapeHtml(role?.permission_preset_id||"—")}</strong></div>
           <div class="org-derived" style="grid-column:span 2"><span>Permission Preview</span><div class="org-permission-chips" id="orgPermissionPreview">${permissions.length?permissions.map(x=>`<span class="org-permission-chip">${escapeHtml(x)}</span>`).join(""):'<strong>—</strong>'}</div></div>
         </div>
+        ${!hrEmployeeDraftMode&&canManageHrRecords()?`<div class="hr-action-row"><button type="button" class="primary-button" data-action="ec" data-id="assignment">Submit job change</button><span>Current access stays in effect until approval and activation.</span></div>`:""}
         <div id="orgSmartRequirementsHost">${renderSmartRequirements(record,countryCode,role?.role_id||"",baseCode)}</div>
         ${role?.reports_to_role_id&&!managers.length?`<div class="org-warning">This position reports to <b>${escapeHtml(role.reports_to_title||role.reports_to_role_id)}</b>, but no active employee currently holds that reporting role.</div>`:""}
       </div>`;
@@ -3496,6 +3976,7 @@
               `).join("")}
             </div>
 
+            ${currentHrEmployeeTab==="employment"&&!hrEmployeeDraftMode?EC.history(record):""}
             <form id="hrEmployeeForm">
               <input type="hidden" name="recordId" value="${escapeHtml(hrRecordId(record))}">
               <div class="hr-note" style="margin-bottom:14px">Changes are saved to the employee record.</div>
@@ -3614,7 +4095,7 @@
 
     function selectedRecruitingCandidate() {
       const rows = portalState.hr.recruiting.candidates || [];
-      return rows.find(candidate => recruitingCandidateId(candidate) === String(hrSelectedCandidateId || "")) || rows[0] || null;
+      return hrSelectedCandidateId ? rows.find(candidate => recruitingCandidateId(candidate) === String(hrSelectedCandidateId)) || null : rows[0] || null;
     }
 
     function selectedRecruitingJob() {
@@ -3654,6 +4135,7 @@
         ["candidate", "Candidate Profile"],
         ["history", "5-Year History"],
         ["documents", "Documents"],
+        ["offers", "Offers"],
         ["jobs", "Job Postings"],
         ["posting", "Posting Studio"],
         ["interviews", "Interviews & Tests"],
@@ -3667,7 +4149,22 @@
       ];
 
       let content = "";
-      if (currentRecruitingView === "pipeline") content = renderRecruitingPipeline(recruiting);
+      const groups=[
+        ["Requisitions",["jobs","posting"]],
+        ["Applicants",["dashboard","pipeline","candidates","candidate","history","documents"]],
+        ["Assessments",["interviews","vetting"]],
+        ["Offers",["offers"]],
+        ["Onboarding",["onboarding","training"]],
+        ["Administration",["integrations","mailbox","settings","audit"]]
+      ];
+      const selectedGroup=groups.find(([,ids])=>ids.includes(currentRecruitingView))||groups[1];
+      if(currentRecruitingView==="offers"){
+        const candidates=recruiting.candidates.filter(c=>!/rejected|withdrawn|archived/i.test(c.status||""));
+        content=`<div class="ec se-stack"><h3>Candidate offers</h3>
+          <p>Open a candidate to review offer details, approvals and hiring actions.</p>
+          <div class="se-panel se-list">${candidates.map(c=>`<button type="button" data-action="careers-open-candidate" data-id="${escapeHtml(recruitingCandidateId(c))}">${escapeHtml(recordName(c))} · ${escapeHtml(c.status||"")}</button>`).join("")||"No matching applicants."}</div></div>`;
+      }
+      else if (currentRecruitingView === "pipeline") content = renderRecruitingPipeline(recruiting);
       else if (currentRecruitingView === "candidates") content = renderRecruitingCandidates(recruiting);
       else if (currentRecruitingView === "candidate") content = renderRecruitingCandidateProfile(recruiting);
       else if (currentRecruitingView === "history") content = renderRecruitingHistory(recruiting);
@@ -3699,7 +4196,10 @@
           </div>
           <div class="hr-panel-body">
             <div class="hr-subtabs">
-              ${tabs.map(([id, label]) => `<button class="hr-subtab ${currentRecruitingView === id ? "active" : ""}" type="button" data-action="recruiting-tab" data-view="${id}">${escapeHtml(label)}</button>`).join("")}
+              ${groups.map(group=>`<button type="button" class="hr-subtab ${group===selectedGroup?"active":""}" data-action="recruiting-tab" data-view="${group[1][0]}">${group[0]}</button>`).join("")}
+            </div>
+            <div class="hr-subtabs" ${selectedGroup[1].length===1?"hidden":""}>
+              ${tabs.filter(([key])=>selectedGroup[1].includes(key)).map(([id, label]) => `<button class="hr-subtab ${currentRecruitingView === id ? "active" : ""}" type="button" data-action="recruiting-tab" data-view="${id}">${escapeHtml(label)}</button>`).join("")}
             </div>
             ${content}
           </div>
@@ -4004,9 +4504,11 @@
 
     function renderRecruitingOnboarding(recruiting) {
       const candidate = selectedRecruitingCandidate();
+      if(!candidate&&hrSelectedCandidateId)return renderEmptyState("Candidate unavailable","Refresh Recruiting or select an applicant to view onboarding.","task");
       const canComplete = canManageHrRecords() && String(candidate?.status || "").toUpperCase() === "HIRED";
       return `
         <div class="hr-action-row" style="margin-bottom:12px">
+          <label>Candidate <select class="hr-input" id="ecCandidate">${recruiting.candidates.map(c=>`<option value="${escapeHtml(recruitingCandidateId(c))}" ${c===candidate?"selected":""}>${escapeHtml(recordName(c))}</option>`).join("")}</select></label>
           <button class="primary-button" type="button" data-action="careers-new-onboarding" ${selectedRecruitingCandidate() ? "" : "disabled"}>Add onboarding task</button>
           ${canComplete ? '<button class="secondary-button" type="button" data-action="careers-prepare-onboarding">Prepare onboarding plan</button><button class="secondary-button" type="button" data-action="careers-complete-onboarding">Complete onboarding</button>' : ""}
         </div>
@@ -4346,7 +4848,7 @@
     }
 
     function renderHrPerformance() {
-      const reports = portalState.hr.reports;
+      const reports = EC.reports(portalState.hr.reports);
       const tabs = [
         ["reports", "Overview"],
         ["goals", "Goals"],
@@ -4713,7 +5215,7 @@
           app: renderAppWorkspacePage,
           hr: renderHrAdminPage
         };
-        page = (renderers[currentView] || renderHome)();
+        page = Object.hasOwn(renderers,currentView)?renderers[currentView]():EC.render(currentView);
       }
       const markup = renderShell() + page + renderDevTools();
       if (markup === lastPortalMarkup && portal.childNodes.length) return;
@@ -4734,7 +5236,7 @@
     function globalSearchItems(query) {
       const normalized = String(query || "").trim().toLowerCase();
       if (!normalized) return [];
-      const results = [];
+      const results = EC.search(normalized);
       roleItems("applicationTiles").forEach(item => {
         if (`${item.title} ${item.subtitle} ${item.group}`.toLowerCase().includes(normalized)) {
           results.push({ type: "app", id: item.id, title: item.title, subtitle: item.subtitle, icon: item.icon });
@@ -4751,7 +5253,7 @@
         }
       });
       portalState.colleagues.forEach(item => {
-        if (recordSearchText(item).includes(normalized)) {
+        if (recordSearchText(item).includes(normalized)&&!results.some(r=>r.id==="person:"+item.skId)) {
           results.push({ type: "colleague", id: item.skId || item.corporateEmailAddress || item.displayName, title: recordName(item), subtitle: item.jobTitle || item.department, icon: "profile" });
         }
       });
@@ -4797,6 +5299,7 @@
     function openTaskDialog(id) {
       const task = roleItems("toDoTasks").find(item => item.id === String(id));
       if (!task) return;
+      if(task.requiresReview)return EC.handle("gate:"+task.id);
       const done = completedTasks.has(task.id);
       openDialog({
         id: "task-detail",
@@ -4988,6 +5491,7 @@
 
     function handleAction(action, element, event) {
       const id = element.dataset.id || "";
+      if(action==="ec")return EC.handle(id);
       if (action === "select-address") {
         event.preventDefault();
         const selected=addressLookupItems[Number(element.dataset.index)], form=addressLookupInput?.form;
@@ -5094,6 +5598,8 @@
         renderPortal();
       } else if (action === "search-open") {
         const type = element.dataset.type;
+        closeMobileMenu();
+        if(type==="action")return EC.handle(id);
         if (type === "app") openApp(id);
         if (type === "task") openTaskDialog(id);
         if (type === "news") openNewsDialog(id);
@@ -5371,6 +5877,8 @@
     }
 
     function onDocumentClick(event) {
+      if(!event.target.closest("#ecMenu"))$("ecMenu")?.removeAttribute("open");
+      if(!event.target.closest(".se-search")&&$("searchResults")?.childNodes.length)closeMobileMenu();
       const destination=event.target.closest("[data-route], [data-action]");
       if(destination && destination.dataset.action !== "select-address") captureEmployeeDraft();
       currentActionElement = event.target.closest("button, [role='button']");
@@ -5379,6 +5887,7 @@
       const routeTarget = event.target.closest("[data-route]");
       if (routeTarget) {
         const route = routeTarget.dataset.route;
+        if(route==="tasks")return EC.handle("tasks");
         setRoute(route);
         if (route === "hr") refreshHrData();
         return;
@@ -5443,6 +5952,8 @@
     }
 
     function onDocumentChange(event) {
+      if(event.target.id==="ecDate")return EC.dateChange(event.target.value);
+      if(event.target.id==="ecCandidate"){hrSelectedCandidateId=event.target.value;return renderPortal();}
       const editingForm=event.target.closest("form"); if(editingForm) editingForm.dataset.sfDirty="true";
       if(editingForm) event.target.dataset.sfDirty="true";
       if (event.target.dataset.fieldName) event.target.name = event.target.dataset.fieldName;
@@ -5476,6 +5987,7 @@
       currentActionElement = event.submitter || [...document.querySelectorAll("[form]")].find(node=>node.getAttribute("form")===form.id) || form.querySelector('button[type="submit"]');
       const actionElement=currentActionElement;
       window.setTimeout(()=>{if(currentActionElement===actionElement) currentActionElement=null;},0);
+      if(form.id==="ecForm")return EC.submit(form);
       if (form.id === "profileSelfServiceForm") {
         const payload = serializeForm(form);
         editableProfileFields.filter(field => field.sensitive && !payload[field.key]).forEach(field => delete payload[field.key]);
@@ -5488,6 +6000,10 @@
         const item = { ...(hrEmployeeDrafts.get(draftKey) || {}), ...(hrEmployeeDraftMode ? serializeForm(form) : {}) };
         const recordId = form.elements.namedItem("recordId")?.value || hrSelectedEmployeeId || "";
         delete item.recordId;
+        if(!hrEmployeeDraftMode&&item.roleId&&item.baseCode){
+          if(!$("orgProvisionCard")){currentHrEmployeeTab="employment";renderPortal();}
+          return EC.handle("assignment");
+        }
         if (!hrEmployeeDraftMode && !Object.keys(item).length) return;
         pendingEmployeeSave={key:draftKey,values:{...item}};
         post("HR_STAFF_SAVE", { item: { ...item, ...(recordId ? { id: recordId } : {}) }, isNew: hrEmployeeDraftMode });
@@ -5547,7 +6063,10 @@
     }
 
     function onDocumentKeydown(event) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      if(event.target.id==="globalSearch"&&event.key==="Enter"){
+        event.preventDefault();$("searchResults")?.querySelector("button")?.click();return;
+      }
+      if ((event.ctrlKey || event.metaKey) && ["k","/"].includes(event.key.toLowerCase())&&!activeDialogId) {
         event.preventDefault();
         if (!portalState.connected) return;
         mobileSearchOpen = true;
@@ -5582,6 +6101,7 @@
 
       window.addEventListener("hashchange", () => {
         parseRoute();
+        EC.entered(currentView);
         renderPortal();
       });
 

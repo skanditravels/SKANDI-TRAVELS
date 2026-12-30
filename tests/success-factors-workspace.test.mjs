@@ -153,3 +153,35 @@ test('Employee File exposes staff document links only when the portal supplies t
     t.dom.window.close();
   }
 });
+
+test('an existing employee transfer submits only a proposal and retains the draft if approval storage rejects it',t=>{
+  const scope=setup(),{w,record,sent}=scope,d=w.document;
+  t.after(()=>w.close());
+  const receive=(type,payload)=>w.__workspaceTest.receive({data:{source:'SKANDI_WIX_PARENT',type,payload},source:w,origin:'https://example.test'});
+  record.skId='TT0002';
+  receive('INTRANET_BOOTSTRAP',{apps:[],currentUserRole:'HR Admin',profile:{id:'viewer',skId:'TT0001',role:'HR Admin',
+    successFactorsAccess:{manage:true,fullHr:true,workforce:true,employee:true,organization:true,recruiting:true}}});
+  const requestId=sent.find(m=>m.type==='EC_REQUEST'&&m.payload.op==='WORKSPACE').payload.requestId;
+  receive('EC_RESULT',{requestId,result:{ok:true,enabled:true,today:'2026-12-30',manage:true,read:true}});
+  function change(selector,value){
+    const field=d.querySelector(selector);assert(field,selector);field.value=value;
+    field.dispatchEvent(new w.Event('change',{bubbles:true}));
+  }
+  change('#orgBaseSelect','MIA');change('#orgDepartmentSelect','OPS');change('#orgRoleSelect','HOST');
+  change('#orgProvisionCard [name=effectiveFrom]','2027-02-01');
+  d.querySelector('[data-id="assignment"]').click();
+  d.querySelector('#ecForm textarea').value='Seasonal transfer';
+  d.querySelector('#ecForm [type=submit]').click();
+  const proposal=sent.find(m=>m.type==='EC_REQUEST'&&m.payload.op==='CREATE').payload;
+  assert.equal(proposal.skId,record.skId);
+  assert.equal(proposal.due,'2027-02-01');
+  assert.equal(proposal.kind,'ASSIGNMENT');
+  assert.equal(proposal.roleId,'HOST');
+  assert.equal(proposal.baseCode,'MIA');
+  assert.equal(proposal.assignmentKeys,undefined);
+  assert.equal(proposal.accessRole,undefined);
+  assert(!sent.some(m=>['HR_STAFF_SAVE','HR_PROVISION_ORGANIZATION'].includes(m.type)));
+  receive('EC_RESULT',{requestId:proposal.requestId,error:'Change was not saved.'});
+  assert.equal(d.querySelector('#ecForm textarea').value,'Seasonal transfer');
+  assert.equal(d.querySelector('#orgRoleSelect').value,'HOST');
+});

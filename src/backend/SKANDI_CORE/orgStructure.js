@@ -533,7 +533,7 @@ async function loadPortalNews(session) {
 
 async function loadPortalTasks(agentUserId) {
   return selectAllPaged("career_onboarding_tasks", {
-    select: "id,task_id,task_name,status,due_at,completed_at,owner_agent_user_id,payload",
+    select: "id,candidate_id,task_id,task_name,status,due_at,completed_at,owner_agent_user_id,payload",
     owner_agent_user_id: `eq.${agentUserId}`,
     order: "due_at.asc.nullslast,id.asc"
   });
@@ -545,7 +545,8 @@ function portalTaskView(row) {
     id: row.id, title: text(row.task_name, 500), description: text(content.description, 3000),
     dueDate: row.due_at, status: row.status, reference: row.task_id || row.id,
     priority: ["high", "medium", "normal"].includes(content.priority) ? content.priority : "normal",
-    category: "Onboarding", icon: "task", action: "Open"
+    category: "Onboarding", icon: "task", action: content.systemRequired === true ? "Review in Recruiting" : "Open",
+    requiresReview: content.systemRequired === true, candidateId: content.systemRequired === true ? row.candidate_id : undefined
   };
 }
 
@@ -559,7 +560,7 @@ function portalSelectionState(agent, session, taskRows) {
   const state = portalStateFor(agent);
   const apps = new Set(getSuccessFactorsApps(session).map((app) => String(app.id)));
   const notifications = new Set(portalNotificationViews(agent, session).map((item) => item.id));
-  const tasks = new Set(taskRows.map((item) => String(item.id)));
+  const tasks = new Set(taskRows.filter(item => item.payload?.systemRequired !== true).map((item) => String(item.id)));
   return {
     favoriteApps: portalIds(state.favoriteApps).filter((id) => apps.has(id)),
     readNotificationIds: portalIds(state.readNotificationIds).filter((id) => notifications.has(id)),
@@ -587,7 +588,7 @@ async function buildSuccessFactorsPortal(session) {
         manage: canManageHr(session), manageRecruiting: canManageRecruiting(session)
       }
     },
-    apps, news, tasks: taskRows.map(portalTaskView),
+    apps, news, tasks: taskRows.filter(row => !CANCELED_ONBOARDING_TASK.has(upper(row.status,40))).map(portalTaskView),
     quickActions: apps.filter((app) => app.path).slice(0, 6).map((app) => ({ id: app.id, target: app.id, title: app.title, subtitle: app.subtitle || app.description || "", icon: app.icon || "apps", path: app.path })),
     notifications: portalNotificationViews(agent, session),
     ...portalSelectionState(agent, session, taskRows),
@@ -606,6 +607,8 @@ export async function saveSuccessFactorsPortalStateCore(input = {}) {
   const [target, taskRows] = await Promise.all([findAgent({ agentUserId }), loadPortalTasks(agentUserId)]);
   if (!target) throw new SkandiError("HR_EMPLOYEE_NOT_FOUND", "Employee not found.");
   const task = taskRows.find((row) => String(row.id) === String(input.id || ""));
+  if (action === "INTRANET_TASK_DISMISS" && task?.payload?.systemRequired === true)
+    throw new SkandiError("HR_ONBOARDING_GATE_REVIEW_REQUIRED", "Review this required check in Recruiting.");
   if (action.startsWith("INTRANET_TASK_") && !task) throw new SkandiError("INTRANET_TASK_NOT_FOUND", "This task is not assigned to you.");
   if (action === "INTRANET_TASK_COMPLETE") {
     if (task.payload?.systemRequired===true) throw new SkandiError("HR_ONBOARDING_GATE_REVIEW_REQUIRED","Complete required access gates through the HR Recruiting workflow with evidence.");
@@ -894,6 +897,7 @@ async function validateAssignmentInput(input = {}) {
     const candidates = await select("org_employee_assignments", {
       select: "agent_user_id,role_id,base_code,active,effective_from,effective_to",
       role_id: `eq.${expectedManagerRoleId}`,
+      effective_from: `lte.${isoDateOnly()}`, or: `(effective_to.is.null,effective_to.gte.${isoDateOnly()})`,
       active: "eq.true",
       order: "effective_from.desc",
       limit: 200
@@ -998,12 +1002,43 @@ async function tryCompensate({ newAssignmentId, oldAgent, actorId }) {
   return failures;
 }
 
+// Internal only. All grants come from the current staff session or a fresh scheduled identity.
+export function employeeCentralGrants(session) {
+  return { read: canReadHr(session), manage: canManageHr(session), admin: isPrivileged(session) };
+}
+
+// Project only approved catalog fields. No role/preset override or raw agent payload crosses the bridge.
+export async function employeeCentralPlanCore(input, companyCode) {
+  const plan = await validateAssignmentInput({
+    agentUserId: input.agentUserId, roleId: input.roleId, baseCode: input.baseCode,
+    managerAgentUserId: input.managerId, effectiveFrom: input.effectiveFrom
+  });
+  const { target, role, base, manager, preset, accessRoleCode, presetId } = plan;
+  const previous = await currentAssignment(target.id);
+  if ((target.company_code || "SK01") !== companyCode || (previous && previous.company_code !== companyCode) ||
+      (manager && (manager.id === target.id || (manager.company_code || "SK01") !== companyCode || !manager.active)) ||
+      (role.reports_to_role_id && !manager) || preset.is_system_admin || PRIVILEGED_ACCESS_ROLES.has(previous?.access_role || target.access_role))
+    throw new SkandiError("EC_ASSIGNMENT_INVALID", "Check the manager, company and access restrictions for this position.");
+  return {
+    skId: target.sk_id, previousId: previous?.id || null, effectiveFrom: plan.effectiveFrom,
+    roleId: role.role_id, jobCode: role.job_code, jobTitle: role.title, departmentId: role.department_id,
+    baseCode: base.code, baseName: base.name, countryCode: base.country_code,
+    managerId: manager?.id || null, managerName: manager?.display_name || manager?.sk_id || "",
+    accessRole: accessRoleCode, presetId,
+    before: { jobTitle: target.job_title || target.position || "", baseCode: target.base_code || "",
+      managerName: target.manager_name || "", accessRole: target.access_role || "" }
+  };
+}
+
 export async function provisionStaffOrganizationCore(input = {}) {
   const session = await requireHr({ manage: true });
   const plan = await validateAssignmentInput(input);
   const oldAgent = { ...plan.target };
   const oldAssignment = await currentAssignment(plan.target.id);
   const actorId = text(session.profile?.agentUserId || session.profile?.id, 80) || null;
+  if (oldAssignment || plan.effectiveFrom !== isoDateOnly()) {
+    throw new SkandiError("HR_JOB_CHANGE_REQUIRED", "Use Submit job change for existing or future assignments.");
+  }
 
   let newAssignment = null;
   try {

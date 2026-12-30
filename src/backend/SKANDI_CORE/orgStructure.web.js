@@ -2,6 +2,7 @@
 // SKANDI SuccessFactors v12 — canonical Wix web-method boundary.
 // Payroll and MyRoster/scheduling remain separate application boundaries.
 
+import { employeeCentralCore } from "backend/SKANDI_CORE/employeeCentral";
 import { Permissions, webMethod } from "@wix/web-methods";
 import {
   completeRecruitingOnboardingCore,
@@ -228,3 +229,5 @@ export const saveSuccessFactorsPortalState = webMethod(Permissions.SiteMember, a
 
 export const getRecruitingPacketReview = webMethod(Permissions.SiteMember, async (payload) => getRecruitingPacketReviewCore(input(payload)));
 export const getRecruitingFile = webMethod(Permissions.SiteMember, async (payload) => getRecruitingFileCore(input(payload)));
+
+export const employeeCentral = webMethod(Permissions.SiteMember, async payload => employeeCentralCore(input(payload)));
