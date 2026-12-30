@@ -3293,6 +3293,8 @@
       "issues": [],
       "backend": [
         "src/backend/SKANDI_CORE/reservationDesk.web.js",
+        "src/backend/SKANDI_CORE/reservationServices.web.js",
+        "src/backend/SKANDI_CORE/reservationOrders.web.js",
         "src/backend/SKANDI_CORE/reservations.web.js"
       ],
       "messages": [
@@ -3300,14 +3302,20 @@
         "ALTEA_AGENT_WORK",
         "ALTEA_EMPTY_RESPONSE_TYPE",
         "ALTEA_ERROR",
+        "ALTEA_GET_BOOKING",
         "ALTEA_LEDGER_PROGRESS",
         "ALTEA_SEARCH_BOOKINGS",
         "ALTEA_SYSTEM_CONTEXT",
+        "ALTEA_TRANSFER_DCS_BOOTSTRAP",
+        "ALTEA_UNIFIED_BOOTSTRAP",
         "AUTH_REQUIRED",
         "DUFFEL_",
+        "DUFFEL_APP_READY",
         "DUFFEL_ERROR",
+        "DUFFEL_LIST_ORDERS",
         "DUFFEL_PARENT_READY",
         "DUFFEL_PROGRESS",
+        "INVENTORY_SEARCH_SELLABLE",
         "MASTER_NAVIGATE",
         "MODULE_LOAD_ERROR",
         "SKANDI_DUFFEL_RESERVATIONS",
@@ -3319,8 +3327,8 @@
       "blockers": [],
       "receiver": "skandi-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
       "receiverFile": "altea-embeds/altea-reservations/skandi-altea-reservations.receiver.html",
-      "sha256": "ac02ee027e5e5f42b90dfa7c057fa54d65cb7b957c0c811458070dce7a7239af",
-      "bytes": 734869
+      "sha256": "ab02a44225b755c8f52e56dff3167ee06060946a1c464f13dd9a44fb3bcf3258",
+      "bytes": 735366
     },
     {
       "key": "opsControl",

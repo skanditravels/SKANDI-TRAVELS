@@ -5737,6 +5737,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       if (message.type === "DUFFEL_PARENT_READY") {
         state.bridgeConnected = true;
         if(payload.independentLedger)deskSync.supportsContext=true;
+        if(payload.independentServiceReads)deskSync.independentServices=true;
         updateDeskStatus();
         if(!deskSync.parentSeen){
           deskSync.parentSeen=true;
@@ -6483,7 +6484,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
     const deskSync = {
       active:new Map(), unavailable:new Map(), query:"", lastRead:"",
       error:"", servicesStarted:false, supportsContext:false, footer:"",
-      acknowledged:false, parentSeen:false, attempt:0
+      acknowledged:false, parentSeen:false, independentServices:null, attempt:0
     };
     const deskTypes = {
       ledger:["ALTEA_SEARCH_BOOKINGS","ALTEA_BOOKINGS_RESULT"],
@@ -6501,14 +6502,16 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       if(status){
         const unavailable=Array.from(deskSync.unavailable.values()).join(", ");
         const pending=deskSync.active.has("services")||deskSync.active.has("supplier");
-        const details=[time,pending?"Loading services…":"",unavailable?"Unavailable · "+unavailable:""].filter(Boolean).join(" · ");
+        const olderPage=deskSync.independentServices===false&&unavailable.includes("MODULE_LOAD_ERROR");
+        const details=[time,pending?"Loading services…":"",unavailable?"Unavailable · "+unavailable:"",
+          olderPage?"The previous Wix Reservations controller is still active.":""].filter(Boolean).join(" · ");
         status.className="reservation-health "+(deskSync.error?"failed":unavailable?"partial":loading?"loading":"ready");
         status.innerHTML=`<span><strong>${escapeHTML(summary)}</strong>${details?" · "+escapeHTML(details):""}</span>`;
         if(!loading&&(deskSync.error||unavailable&&!pending)){
           const retry=document.createElement("button");
           retry.className="secondary";retry.type="button";
           retry.textContent=deskSync.error?"Retry connection":"Retry services";
-          retry.onclick=()=>deskSync.error?readLedger(deskSync.query,1,true):loadDeskServices();
+          retry.onclick=()=>deskSync.error?readLedger(deskSync.query,1,true):loadDeskServices(true);
           status.append(retry);
         }
       }
@@ -6552,11 +6555,13 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       updateDeskStatus();
     }
 
-    function loadDeskServices() {
+    function loadDeskServices(retryFailed=false) {
       deskSync.servicesStarted=true;
-      deskSync.unavailable.clear();
-      requestDeskRead("services",{servicesOnly:true});
-      requestDeskRead("supplier",{});
+      for(const key of ["services","supplier"]){
+        if(retryFailed&&!deskSync.unavailable.has(key))continue;
+        deskSync.unavailable.delete(key);
+        requestDeskRead(key,key==="services"?{servicesOnly:true}:{});
+      }
       updateDeskStatus();
     }
 
@@ -6599,6 +6604,7 @@ function syncFlightDataToBooking(targetBooking, flightSource) {
       if(type==="ALTEA_LEDGER_PROGRESS"&&key==="ledger"){
         deskSync.supportsContext=true;
         deskSync.acknowledged=true;
+        deskSync.independentServices=payload?.independentServiceReads===true;
         updateDeskStatus();
         return false;
       }
