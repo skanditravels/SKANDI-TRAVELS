@@ -344,3 +344,10 @@
 .alex-stay strong { font-size:16px; margin-top:8px; letter-spacing:-.02em }
 .alex-stay span { font-size:12px; color:var(--sub); margin-bottom:4px }
 .alex-stay b { margin-top:auto; color:#10606b; font-size:13px }
+
+/* Keep the booking total and primary action reachable above the safe area. */
+@media(max-width:760px) {
+  body:has(#bk-dock) .alex-inline .launcher { bottom:calc(88px + var(--safe-bottom)) }
+  body:has(#bk-dock) .alex-inline .greeting { bottom:calc(102px + var(--safe-bottom)) }
+  body:has(#bk-dock):has(.active-view .booking-app-planner[open]) .alex-inline :is(.launcher,.greeting) { visibility:hidden }
+}

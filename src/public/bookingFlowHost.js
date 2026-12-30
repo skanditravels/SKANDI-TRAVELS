@@ -5,10 +5,11 @@ import { preferredDocumentLanguage } from "public/documentLanguage";
 import { session } from 'wix-storage';
 import { authentication } from 'wix-members-frontend';
 import { getCustomerCheckoutTravelers } from 'backend/SKANDI_CORE/customerProfile.web';
+import { searchToursActivities } from 'backend/SKANDI_CORE/toursActivities.web';
 import { readBookingSearch, startBookingSearch, shiftedBookingDates, rememberResumableBooking } from 'public/bookingSearch';
 import { SITE_MAP, APP_ROUTES, isSafeInternalRoute } from 'public/siteMap';
 import {
-  searchUnifiedOffers, getFlightUpsells, beginGuestBookingSession, createBookingCartFromOffer, loadBookingCart,
+  searchUnifiedOffers, fetchStayRates, getFlightUpsells, beginGuestBookingSession, createBookingCartFromOffer, loadBookingCart,
   acceptBookingOffer, loadBookingExtras, storeBookingExtras,
   loadSignatureTransfers, storeSignatureTransfer, saveBookingTravelers,
   saveHotelGuests, loadBookingRequirements, refreshBookingRequirements,
@@ -19,12 +20,85 @@ import {
 
 const SOURCE='SKANDI_BOOKING_OFFER';
 const PARENT='SKANDI_WIX_PARENT';
-const STEP_ORDER=['offer','extras','hotels','transfer','upsell','apis','seats','payment','confirmation','documents'];
+const STEP_ORDER=['offer','extras','hotels','transfer','upsell','apis','seats','review','payment','confirmation','documents'];
 const SEARCH_RECOVERY_CODES=new Set(['BOOKING_OFFER_EXPIRED','BOOKING_SEARCH_EXPIRED','OFFER_NOT_FOUND','STAY_QUOTE_REQUIRED']);
-const MUTATIONS=new Set(['BOOKING_SEARCH_SELECT','BOOKING_OFFER_ACCEPTED','BOOKING_EXTRAS_SAVE','SIGNATURE_TRANSFER_SELECT','SIGNATURE_TRANSFER_SKIP','APIS_SAVE_AND_CONTINUE','SEATMAP_SAVE','SEATMAP_SKIP','PAYMENT_COMMIT']);
+const MUTATIONS=new Set(['BOOKING_REVIEW_ACCEPT','BOOKING_SEARCH_SELECT','BOOKING_OFFER_ACCEPTED','BOOKING_EXTRAS_SAVE','SIGNATURE_TRANSFER_SELECT','SIGNATURE_TRANSFER_SKIP','APIS_SAVE_AND_CONTINUE','SEATMAP_SAVE','SEATMAP_SKIP','PAYMENT_COMMIT']);
 let html=null, locationApi=null, onReturnHome=()=>{}, searchContext=null, cartId='', cartToken='', step='offer', ready=false, startupDone=false, startupError='', currentSearch=null, inFlight=false, paymentInFlight=false, lastResponse=null;
 let searchJob=null, selectedSearchItem=null;
 const upsellJobs=new Map();
+const roomRates = new Map();
+const guided = c => c?.flow?.journey === 2;
+const locked = c => ['Confirmed','Committing','ReconciliationRequired','PaymentPending'].includes(c?.status);
+const itemId = item => text(item?.id || item?.staySearchResultId);
+const stayId = item => text(item?.staySearchResultId || item?.stay?.staySearchResultId || item?.stay?.id);
+function offerOptions(item, result) {
+  const allowed = new Set(item.compatibleFlightIds || []);
+  return (result.packageFlights || []).filter(air => allowed.has(air.id) && air.price?.currency === item.price?.currency);
+}
+function chosenOffer(item, msg) {
+  if (!msg.rateId && !msg.flightId) return item;
+  const rate = roomRates.get(stayId(item))?.find(r => r.id === text(msg.rateId));
+  const air = offerOptions(item, currentSearch).find(f => f.id === text(msg.flightId));
+  const packageTrip = !!item.flightOfferId;
+  if (!rate || (packageTrip ? !air : !!msg.flightId)) throw new Error('Select a current room and flight option.');
+  if (offerExpired(rate) || (air && offerExpired(air))) throw expiredOfferError();
+  const amount = Math.round((Number(rate.totalAmount) + Number(air?.price?.amount || 0))*100)/100;
+  const search = currentSearch.search;
+  if (packageTrip && search.budgetCurrency === rate.totalCurrency && amount > search.maxTripTotal)
+    throw new Error('This choice exceeds your trip budget. Change your selection or remove the budget.');
+  return {...item, rateId:rate.id, stayRateId:rate.id, staySearchResultId:stayId(item),
+    ...(air ? {flight:air,flightOfferId:air.id} : {}), price:{amount,currency:rate.totalCurrency}};
+}
+async function loadRooms(msg) {
+  const source = currentSearch;
+  const item = source?.items.find(x => itemId(x) === text(msg.offerId));
+  const id = stayId(item);
+  if (!item || !id) throw new Error('This stay is no longer available. Refresh the search.');
+  const response = {offerId:itemId(item), requestId:text(msg.requestId)};
+  try {
+    const result = await bounded(fetchStayRates({searchResultId:id}),45000);
+    if (source !== currentSearch || cartId) return;
+    if (result?.searchResultId !== id) throw new Error('We could not verify these rooms. Try again.');
+    const rates = result.rates.filter(r => r.totalAmountConfirmed !== false && Number(r.totalAmount)>0 &&
+      r.totalCurrency === item.price?.currency && r.quantityAvailable !== 0 && !offerExpired(r) &&
+      !r.loyaltyProgrammeRequired && /^rat_[a-z0-9_]+$/i.test(r.rateId || r.id))
+      .map(r => ({
+        id:r.rateId || r.id, roomName:r.roomName, roomDescription:r.roomDescription, roomPhotos:r.roomPhotos,
+        roomBeds:r.roomBeds, maxOccupancy:r.maxOccupancy, name:r.name, boardType:r.boardType, benefits:r.benefits,
+        totalAmount:r.totalAmount, totalCurrency:r.totalCurrency, cancellationTimeline:r.cancellationTimeline,
+        conditions:r.conditions, dueAtAccommodationAmount:r.dueAtAccommodationAmount,
+        dueAtAccommodationCurrency:r.dueAtAccommodationCurrency, expiresAt:r.expiresAt
+      })).sort((a,b)=>a.totalAmount-b.totalAmount);
+    roomRates.set(id,rates);
+    send('BOOKING_ROOMS_RESULT',{...response,rates});
+  } catch(error) {
+    if(source === currentSearch && !cartId)send('BOOKING_ROOMS_RESULT',{...response,error:bookingError(error)});
+  }
+}
+// Two adjacent departures are checked only when the traveler opens flexible dates.
+// The totals are previews. Choosing a date always starts a new live search.
+async function compareDates(msg) {
+  const source=currentSearch;
+  if (!source?.dateOptions.length) return;
+  if (!source.dateQuotes) {
+    source.dateQuotes = Promise.all(source.dateOptions.map(async ({days}) => {
+      const search=shiftedBookingDates(source.search,days);
+      try {
+        if (!search) return [days,{message:'Date unavailable'}];
+        const result=await bounded(searchUnifiedOffers({search}),85000);
+        const code=search.currency || source.items[0]?.price?.currency;
+        const totals=result.items.filter(item => item?.price?.currency===code)
+          .map(item=>Number(item.price.amount)).filter(amount=>amount>0);
+        return [days,totals.length ? {currency:code,amount:Math.min(...totals)}
+          : {message:result.errors?.length?'Check availability':'No matching price'}];
+      } catch (_) {return [days,{message:'Check availability'}]}
+    })).then(rows=>Object.fromEntries(rows));
+  }
+  const estimates=await source.dateQuotes;
+  if (source===currentSearch && step==='offer' && !cartId)
+    send('BOOKING_DATE_QUOTES',{estimates,requestId:text(msg.requestId)});
+}
+
 
 const text=(x='')=>String(x??'');
 function bookingError(error){
@@ -48,8 +122,8 @@ function bookingError(error){
 }
 function send(type,payload={},extra={}){
   if(!html||typeof html.postMessage!=='function')return;
-  const message={source:PARENT,type,payload,...extra,timestamp:new Date().toISOString()};
-  if(['BOOKING_SEARCH_RESULTS','BOOKING_CART_LOADED','BOOKING_EXTRAS_LOADED','SIGNATURE_TRANSFER_OPTIONS','APIS_CART_RULES_LOADED','SEATMAP_LOADED','PAYMENT_SESSION_LOADED','CONFIRMATION_LOADED','BOOKING_DOCUMENTS_LOADED'].includes(type))lastResponse=message;
+  const message={source:PARENT,type,payload,journey:2,language:preferredDocumentLanguage(),...extra,timestamp:new Date().toISOString()};
+  if(['BOOKING_SEARCH_RESULTS','BOOKING_CART_LOADED','BOOKING_EXTRAS_LOADED','SIGNATURE_TRANSFER_OPTIONS','APIS_CART_RULES_LOADED','SEATMAP_LOADED','BOOKING_REVIEW_LOADED','PAYMENT_SESSION_LOADED','CONFIRMATION_LOADED','BOOKING_DOCUMENTS_LOADED'].includes(type))lastResponse=message;
   if(ready)html.postMessage(message);
 }
 function errorToUi(error,retryable=true){
@@ -100,6 +174,12 @@ function allowedStep(requested,c){
   const want=normalStep(requested),resume=lastServerStep(c);
   if(c.status==='Confirmed')return want==='documents'?'documents':'confirmation';
   if(['PaymentPending','Committing','ReconciliationRequired'].includes(c.status))return 'payment';
+  if (guided(c)) {
+    const order = ['offer','apis','extras','transfer','seats','review','payment'];
+    const index = order.indexOf(want);
+    return index >= 0 && index <= order.indexOf(resume) && !(isHotelCart(c) && ['extras','transfer','seats'].includes(want)) ? want : resume;
+  }
+  if (want==='review') return resume;
   const index=STEP_ORDER.indexOf(want),max=STEP_ORDER.indexOf(resume);
   if(want==='hotels'&&max>=STEP_ORDER.indexOf('transfer'))return want;
   if(want==='upsell'&&max>=STEP_ORDER.indexOf('apis')&&isPackageCart(c))return want;
@@ -113,7 +193,7 @@ async function goStep(next,{silentUrl=false}={}){
   step=normalStep(next);
   if(!silentUrl)updateUrl();
   lastResponse=null;
-  send('BOOKING_STEP_ACTIVE',{step});
+  send('BOOKING_STEP_ACTIVE',{step,loading:true});
   if(!ready)return;
   try{await initialize()}catch(e){errorToUi(e,step!=='payment')}
 }
@@ -123,15 +203,29 @@ async function initialize(){
     if(!cartId)return searchOffers();
     const c=await withLoginCart(cart);
     if (c.status==='Open' && offerExpired(c)) throw expiredOfferError();
-    send('BOOKING_CART_LOADED',{cart:c});
+    send('BOOKING_CART_LOADED',{cart:c, editable:!!searchContext && !locked(c), estimate:selectedSearchItem?.price || null});
     return;
   }
   const c=await withLoginCart(cart);
   if(c.status==='Confirmed'&&!['confirmation','documents'].includes(step)){await goStep('confirmation');return}
   if(['Committing','ReconciliationRequired'].includes(c.status)&&step!=='payment'){await goStep('payment');return}
-  if(step==='extras')send('BOOKING_EXTRAS_LOADED',await bounded(loadBookingExtras(access())));
+  if(step==='extras'){
+    const data=await bounded(loadBookingExtras(access()),45000);
+    if(guided(c) && !data.items?.length && !c.extras?.length) {
+      await bounded(storeBookingExtras({...access(),selectedExtras:[]}),45000);
+      return goStep('transfer');
+    }
+    send('BOOKING_EXTRAS_LOADED',data);
+  }
   else if(step==='hotels'||step==='upsell')send('BOOKING_STEP_ACTIVE',{step,cart:c});
-  else if(step==='transfer')send('SIGNATURE_TRANSFER_OPTIONS',{...(await bounded(loadSignatureTransfers(access()))),cart:c});
+  else if(step==='transfer'){
+    const data=await bounded(loadSignatureTransfers(access()));
+    if(guided(c) && !data.options?.length && !c.transfer){
+      await bounded(storeSignatureTransfer({...access(),transfer:null}));
+      return goStep('seats');
+    }
+    send('SIGNATURE_TRANSFER_OPTIONS',{...data,cart:c});
+  }
   else if(step==='apis'){
     const saved = authentication.loggedIn()
       ? bounded(getCustomerCheckoutTravelers(), 4500).catch(() => ({ travelers: [], unavailable: true }))
@@ -139,7 +233,22 @@ async function initialize(){
     const [view,rules,profiles]=await bounded(Promise.all([loadBookingCart({...access(),view:'apis'}),loadBookingRequirements(access()),saved]));
     send('APIS_CART_RULES_LOADED',{cart:view,rules,savedTravelers:profiles.travelers,savedTravelersUnavailable:profiles.unavailable===true});
   }
-  else if(step==='seats')send('SEATMAP_LOADED',await bounded(loadSeatMaps(access())));
+  else if(step==='seats'){
+    const data = isHotelCart(c) && guided(c) ? {unavailable:true} : await bounded(loadSeatMaps(access()));
+    if (guided(c) && data.unavailable && !Object.keys(c.seatSelections || {}).length) {
+      await bounded(storeSeatSelections({...access(),skipped:true,selections:{}}),45000);
+      return goStep('review');
+    }
+    send('SEATMAP_LOADED',{...data,cart:c});
+  }
+  else if(step==='review'){
+    if(!guided(c) || c.status !== 'PaymentReady'){
+      const resume=lastServerStep(c);
+      if(resume==='review')throw new Error('Your trip needs to be checked before payment. Please retry.');
+      return goStep(resume);
+    }
+    send('BOOKING_REVIEW_LOADED',{cart:c,editable:!!searchContext});
+  }
   else if(step==='payment'){
     if(c.status==='Confirmed'){await goStep('confirmation');return}
     if(['Committing','ReconciliationRequired'].includes(c.status)){
@@ -149,8 +258,37 @@ async function initialize(){
     const payment=isHotelCart(c)?await bounded(prepareHotelPayment(access()),45000):await bounded(prepareBookingPayment(access()),45000);
     send('PAYMENT_SESSION_LOADED',payment);
   }
-  else if(step==='confirmation')send('CONFIRMATION_LOADED',{confirmation:await bounded(loadBookingConfirmation(access()),45000)});
+  else if(step==='confirmation'){
+    const confirmation=await bounded(loadBookingConfirmation(access()),45000);
+    const member=authentication.loggedIn() && !cartToken;
+    send('CONFIRMATION_LOADED',{confirmation,cart:c,managePath:member?APP_ROUTES.myTrips:SITE_MAP.support});
+  }
   else if(step==='documents')send('BOOKING_DOCUMENTS_LOADED',await bounded(loadBookingDocuments(access()),45000));
+}
+// Suggestions are available separately. Never add an unconfirmed service to a cart.
+async function tripIdeas(){
+  const current = cartId, c=await cart(), stay=c.hotel?.quote || c.stayQuote;
+  const query=c.search || {};
+  const city=stay?.accommodation?.address?.city || c.selectedOffer?.slices?.[0]?.destination?.cityName;
+  const destination=city || query.destination;
+  const from=stay?.checkInDate || query.departureDate;
+  const to=stay?.checkOutDate || query.returnDate;
+  const links=[{title:'Travel insurance information',path:APP_ROUTES.travelInsurance},{title:'VOY Magazine',path:SITE_MAP.voy}];
+  if(destination && from && to && from<to){
+    const rental=new URLSearchParams({pickup:destination,pickupDate:from,dropoffDate:to});
+    links.unshift({title:'Find a rental car',path:SITE_MAP.carRental+'?'+rental.toString()});
+  }
+  let activities=[],unavailable=false;
+  if(city && from && to){
+    try{
+      const result=await bounded(searchToursActivities({language:preferredDocumentLanguage(),fromDate:from,toDate:to}),12000);
+      activities=result.items.filter(item=>item.destinationName?.toLowerCase()===city.toLowerCase() &&
+        item.id && item.availability?.some(slot=>slot.date>=from && slot.date<=to && slot.available>0))
+        .slice(0,3).map(item=>({title:item.title,image:item.image,path:SITE_MAP.tours+'?activity='+encodeURIComponent(item.id)}));
+    }catch(_){unavailable=true}
+  }
+  if(current===cartId && ['review','confirmation'].includes(step))
+    send('BOOKING_TRIP_IDEAS',{activities,links,unavailable});
 }
 async function searchOffers(force=false){
   if(cartId)return;
@@ -170,31 +308,38 @@ async function searchOffers(force=false){
       return item?.price?.currency === search.budgetCurrency && amount > 0 && amount <= budget;
     }) : result.items;
     const errors = Array.isArray(result.errors) ? result.errors : [];
-    const dateOptions = !items.length && !errors.length
+    const dateOptions = !errors.length && (!items.length || ['package','signaturePackage','hotelOnly'].includes(search.tripType))
       ? [-3,3].map(days=>{
         const alternate = shiftedBookingDates(search,days);
         return alternate && {days,from:alternate.departureDate || alternate.checkInDate,to:alternate.returnDate || alternate.checkOutDate || ""};
       }).filter(Boolean) : [];
-    currentSearch={items,search,errors,dateOptions,budgetLimited:Boolean(budget && items.length < result.items.length),recommendation:result.recommendation||null};
+    roomRates.clear();
+    currentSearch={items,search,errors,dateOptions,packageFlights:result.packageFlights || [],budgetLimited:Boolean(budget && items.length < result.items.length),recommendation:result.recommendation||null};
     upsellJobs.clear();
     send('BOOKING_SEARCH_RESULTS',currentSearch);
   }finally{if(searchJob===promise)searchJob=null}
 }
 async function selectOffer(msg){
   const id=text(msg.offerId||msg.payload?.offerId);
-  const item=currentSearch?.items?.find(x=>text(x.id||x.staySearchResultId)===id);
+  const original=currentSearch?.items?.find(x=>itemId(x)===id);
+  const item=original && chosenOffer(original,msg);
   if(!item)throw Object.assign(new Error('That offer is no longer available. Refresh the search.'),{code:'BOOKING_LIVE_OFFER_INVALID'});
   if(offerExpired(item))throw expiredOfferError();
-  if(!cartToken||text(session.getItem('SKANDI_BOOKING_GUEST_OFFER'))!==id){
+  const choice = [id,item.stayRateId,item.flightOfferId].filter(Boolean).join('|');
+  if(!cartToken||text(session.getItem('SKANDI_BOOKING_GUEST_OFFER'))!==choice){
     const started=await bounded(beginGuestBookingSession());
     if(!/^[a-f0-9]{64}$/.test(text(started?.cartToken)))throw new Error('Your secure booking session could not be started. Please try again.');
     persistCart('',started.cartToken);
-    session.setItem('SKANDI_BOOKING_GUEST_OFFER',id);
+    session.setItem('SKANDI_BOOKING_GUEST_OFFER',choice);
   }
   const result=await bounded(createBookingCartFromOffer({documentLanguage:preferredDocumentLanguage(),offer:item,search:searchContext.search,cartToken}),80000);
   if(!result?.cartId)throw new Error('A booking could not be created. Verify My Booking before selecting another offer.');
   persistCart(result.cartId,result.cartToken||'');selectedSearchItem=item;
   if(!result.cartToken)session.removeItem('SKANDI_BOOKING_GUEST_OFFER');
+  if(result.recoveredExistingCart) {
+    const c = await cart();
+    if (locked(c)) return goStep(lastServerStep(c));
+  }
   await goStep('offer');
 }
 function routeForPath(path){
@@ -234,6 +379,7 @@ async function processMessage(msg){
   }
   if(!ready||!startupDone)return;
   if(t==='BOOKING_NAVIGATE')return navigate(msg.path);
+  if(t==='BOOKING_TRIP_IDEAS_REQUEST' && ['review','confirmation'].includes(step) && cartId)return tripIdeas();
   if(t==='BOOKING_SEARCH_AGAIN'){
     if(!cartId && searchContext)return searchOffers(true);
     if(searchContext?.source==='FLIGHTS')return locationApi.to(SITE_MAP.flights);
@@ -275,28 +421,36 @@ async function processMessage(msg){
     }
     return;
   }
+  if(t==='BOOKING_DATE_QUOTES_REQUEST' && step==='offer' && !cartId)return compareDates(msg);
+  if(t==='BOOKING_ROOMS_REQUEST' && step==='offer' && !cartId)return loadRooms(msg);
   if(t==='BOOKING_BACK_TO_RESULTS'&&searchContext){
+    if(cartId && locked(await cart()))throw new Error('Check your booking status before choosing another offer.');
     persistCart('',cartToken);selectedSearchItem=null;
     try{locationApi.queryParams?.remove(['cartId','cartToken'])}catch(_){}
+    if(currentSearch) {
+      step='offer'; updateUrl();
+      const {dateQuotes,...restored}=currentSearch;
+      return send('BOOKING_SEARCH_RESULTS',{...restored,restored:true});
+    }
     return goStep('offer');
   }
   if(t==='BOOKING_SEARCH_SELECT'&&step==='offer'&&!cartId)return selectOffer(msg);
   if(t==='BOOKING_OFFER_ACCEPTED'&&step==='offer'){
     if(msg.termsAccepted!==true)throw Object.assign(new Error('Accept the supplier conditions to continue.'),{code:'TERMS_REQUIRED'});
-    await bounded(acceptBookingOffer({...access(msg),termsAccepted:true}),45000);
-    return goStep('extras');
+    const accepted=await bounded(acceptBookingOffer({...access(msg),termsAccepted:true,journey:msg.journey}),45000);
+    return goStep(guided(accepted)?'apis':'extras');
   }
   if(t==='BOOKING_EXTRAS_SAVE'&&step==='extras'){
     const selections=Array.isArray(msg.selectedExtras)?msg.selectedExtras:[];
     await bounded(storeBookingExtras({...access(msg),selectedExtras:selections}),45000);
     const c=await withLoginCart(cart);
-    return goStep(isHotelCart(c)||isPackageCart(c)?'hotels':'transfer');
+    return goStep(!guided(c) && (isHotelCart(c)||isPackageCart(c))?'hotels':'transfer');
   }
   if(t==='BOOKING_HOTEL_CONTINUE'&&step==='hotels')return goStep('transfer');
   if((t==='SIGNATURE_TRANSFER_SELECT'||t==='SIGNATURE_TRANSFER_SKIP')&&step==='transfer'){
     await bounded(storeSignatureTransfer({...access(msg),transfer:t==='SIGNATURE_TRANSFER_SKIP'?null:msg.transfer||null}),45000);
     const c=await withLoginCart(cart);
-    return goStep('apis');
+    return goStep(guided(c)?'seats':'apis');
   }
   if(t==='BOOKING_UPSELL_CONTINUE'&&step==='upsell')return goStep('apis');
   if(t==='APIS_RULES_REFRESH'&&step==='apis'){
@@ -307,10 +461,15 @@ async function processMessage(msg){
     const travelers=Array.isArray(msg.travelers)?msg.travelers:[];
     if(isHotelCart(c))await bounded(saveHotelGuests({...access(msg),guests:travelers,email:msg.contact?.email,phoneNumber:msg.contact?.phoneNumber||msg.contact?.phone}),65000);
     else await bounded(saveBookingTravelers({...access(msg),travelers,contact:msg.contact||{}}),65000);
-    return goStep('seats');
+    return goStep(guided(c) && !isHotelCart(c)?'extras':'seats');
   }
   if(['SEATMAP_SAVE','SEATMAP_SKIP'].includes(t)&&step==='seats'){
-    await bounded(storeSeatSelections({...access(msg),selections:t==='SEATMAP_SKIP'?{}:msg.selections||{},skipped:t==='SEATMAP_SKIP'}),45000);
+    const saved=await bounded(storeSeatSelections({...access(msg),selections:t==='SEATMAP_SKIP'?{}:msg.selections||{},skipped:t==='SEATMAP_SKIP'}),45000);
+    return goStep(guided(saved?.cart)?'review':'payment');
+  }
+  if(t==='BOOKING_REVIEW_ACCEPT' && step==='review'){
+    const c=await cart();
+    if(c.status!=='PaymentReady'||!guided(c))return goStep(lastServerStep(c));
     return goStep('payment');
   }
   if(t==='PAYMENT_COMMIT'&&step==='payment'){

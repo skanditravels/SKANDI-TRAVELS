@@ -1,5 +1,9 @@
 # SKANDI INFO / LOG — V12 merged customer booking journey
 
+## INFO / LOG · 2026-12-29 · Guided checkout
+
+See the [active booking source](../../README.md) for journey 2. The master route and embed remain unchanged. The host now handles room and date quotes, separate trip ideas and review before payment. The order of steps below applies to historical drafts. Individual legacy embeds are still superseded.
+
 > Current document: `skandi-embeds/booking/references/skandi-booking-readme-md/README.md`. Original reference: `HTML_REF/skandi/Booking/README.md`.
 
 ## INFO / LOG — 2026-11-09, Travel Planner update

@@ -576,3 +576,107 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   margin: .45rem 0 .85rem;
 }
 .booking-date-alternatives { flex-wrap: wrap; }
+
+/* Holiday selection and the final review share the booking surface. */
+:root .flow-shell { --bk-deep:#0c2741; --bk-sea:#076670; --bk-line:#dce5ea; --bk-soft:#f1f8f8; }
+:root .flow-shell .page-hero { background:none; padding:0; border:0; box-shadow:none; overflow:visible }
+:root .flow-shell .page-hero::after { display:none }
+:root .flow-shell .page-hero h1 { color:var(--bk-deep); letter-spacing:-.04em; font-size:clamp(26px,3vw,38px); font-weight:700 }
+:root .flow-shell .page-hero p { color:var(--sk-body) }
+:root .flow-shell .eyebrow,.bk-label { color:var(--bk-sea); font-size:11px; letter-spacing:.11em; text-transform:uppercase; font-weight:750 }
+.flow-shell :is(button,summary,a):focus-visible,#bk-dock button:focus-visible { outline:3px solid #13969d; outline-offset:3px }
+.bk-tools,.bk-line,.bk-actions,.bk-dates { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.bk-line,.bk-tools { justify-content:space-between }
+.bk-tools { margin:0 0 20px; color:var(--sk-body); border-block:1px solid var(--bk-line); padding:15px 0 }
+.bk-tools label { display:flex; align-items:center; gap:10px; min-width:0; font-weight:600; font-size:13px }
+.bk-tools select { max-width:100%; min-width:0; border:1px solid var(--bk-line); padding:9px; color:var(--bk-deep); background:white; border-radius:9px }
+.bk-link { background:none; border:0; color:var(--bk-sea); font-size:13px; font-weight:700; text-decoration:underline; text-underline-offset:4px; padding:8px 0 }
+.bk-link:disabled { opacity:.5 }
+.bk-dates { margin-bottom:22px }
+.bk-dates button { flex:1; padding:14px; border:1px solid var(--bk-line); background:white; color:var(--bk-deep); border-radius:14px }
+.bk-dates strong { display:block; margin-top:7px }
+.bk-dates button:hover { background:var(--bk-soft) }
+.bk-results { display:grid; gap:22px }
+.bk-card,.bk-option,.bk-confirm { display:grid; grid-template-columns:minmax(0,39%) minmax(0,1fr); background:white; border:1px solid var(--bk-line); border-radius:20px; overflow:hidden; color:var(--bk-deep); box-shadow:0 5px 20px #132f4907 }
+.bk-no-photo,.bk-option:not(:has(.bk-gallery)),.bk-confirm:not(:has(img)) { grid-template-columns:minmax(0,1fr) }
+.bk-gallery { position:relative; min-height:255px; overflow:hidden; background:#e8eff2; isolation:isolate }
+.bk-scroll { display:flex; position:absolute; inset:0; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:#fff9 transparent; overscroll-behavior-x:contain }
+.bk-scroll img { display:block; height:100%; max-height:100%; width:100%; min-width:100%; object-fit:cover; scroll-snap-align:center; scroll-snap-stop:always }
+.bk-arrow { position:absolute; right:12px; bottom:15px; display:grid; place-items:center; padding:0 0 4px; height:40px; width:40px; background:#fffffff2; border:1px solid #fff9; border-radius:50%; font-size:26px; color:var(--bk-deep); box-shadow:0 3px 15px #09172733 }
+.bk-copy,.bk-confirm>div { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; padding:clamp(18px,2.1vw,30px); gap:9px; min-width:0; overflow-wrap:anywhere }
+.bk-copy>* { max-width:100%; min-width:0 }
+.bk-copy h2,.bk-detail h2 { font-size:clamp(20px,2vw,27px); line-height:1.19; letter-spacing:-.035em; font-weight:700; margin:0; color:var(--bk-deep) }
+.bk-copy h3,.bk-confirm h2 { margin:0; font-size:19px; line-height:1.35; color:var(--bk-deep) }
+.bk-copy p,.bk-stay p,.bk-detail p,.bk-policy p,.bk-confirm p { margin:0; color:#526476; font-size:14px; line-height:1.55 }
+.bk-rating { color:var(--bk-sea); font-size:13px }
+.bk-copy .bk-line { margin-top:auto; padding-top:15px; width:100%; border-top:1px solid #e4ecf0 }
+.bk-amount { display:grid; gap:3px; text-align:left; overflow-wrap:anywhere }
+.bk-amount strong { font-size:22px; letter-spacing:-.04em; color:var(--bk-deep) }
+.bk-amount small { font-size:12px; color:#4c6074; line-height:1.5 }
+.bk-compare { grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr)); align-items:stretch }
+.bk-compare .bk-card { display:flex; flex-direction:column }
+.bk-compare .bk-copy { flex:1 1 auto }
+.bk-compare .bk-gallery { min-height:0; aspect-ratio:1.55 }
+.bk-detail>section { display:grid; gap:14px; min-width:0 }
+.bk-detail>section>.bk-link { justify-self:start }
+.bk-detail>section>h2:not(:first-of-type) { margin-top:18px }
+.bk-detail .bk-option { grid-template-columns:minmax(0,30%) minmax(0,1fr); border-radius:16px }
+.bk-detail .bk-option:not(:has(.bk-gallery)) { grid-template-columns:minmax(0,1fr) }
+.bk-option.selected { border-color:#17888c; box-shadow:0 0 0 1px #17888c; background:#f5fbfb }
+.bk-compact { min-height:155px }
+.panel .bk-compact { border-radius:12px }
+.bk-detail .bk-copy { padding:19px }
+.bk-policy,.bk-air .itinerary-leg { width:100% }
+.bk-policy summary,.bk-id summary,.traveler-card summary { cursor:pointer; color:var(--bk-sea); font-size:14px; font-weight:650; line-height:1.5 }
+.bk-policy { margin-block:10px }
+.bk-policy p,.bk-policy .flight-details { margin-top:9px }
+.bk-air .itinerary-leg { margin:0; color:var(--sk-text); background:transparent }
+.bk-air h3 { margin-bottom:5px }
+.bk-air .flight-details { overflow-wrap:anywhere }
+.bk-stay { display:grid; grid-template-columns:minmax(0,33%) minmax(0,1fr); align-items:center; gap:16px; margin-bottom:14px }
+.bk-stay:not(:has(.bk-gallery)) { display:block }
+.bk-stay h3 { margin-bottom:10px }
+.bk-confirm { margin-bottom:20px }
+.bk-confirm img { width:100%; height:100%; max-height:290px; object-fit:cover }
+.bk-confirm .bk-actions { margin-top:12px }
+.bk-review { border-block:1px solid var(--bk-line); margin:20px 0; padding:16px 0; line-height:1.5 }
+.bk-note,.bk-detail p.bk-note { padding:14px; border-radius:10px; background:#fff6e7; color:#70460a; line-height:1.55 }
+.bk-id { padding-block:14px }
+.bk-id .grid-3 { margin-top:15px }
+.traveler-card>summary { color:var(--bk-deep); font-size:17px }
+.traveler-card>summary span { color:var(--bk-sea); font-size:13px; margin-left:8px; overflow-wrap:anywhere }
+.traveler-card input[aria-invalid="true"] { border:2px solid var(--sk-danger) }
+#bk-dock { display:none }
+@media(max-width:900px){
+  :root .bk-detail { grid-template-columns:minmax(0,1fr) }
+}
+@media(max-width:760px){
+  :root .flow-shell { padding-bottom:calc(118px + env(safe-area-inset-bottom,0px)) }
+  :root .bk-card,:root .bk-detail .bk-option,:root .bk-stay,:root .bk-confirm { grid-template-columns:minmax(0,1fr) }
+  .bk-card,.bk-option,.bk-confirm { border-radius:16px }
+  .bk-gallery { min-height:0; aspect-ratio:1.76 }
+  .bk-info,.bk-copy,.bk-detail .bk-copy { padding:16px }
+  .bk-tools label,.bk-tools select,.bk-line .bk-actions { width:100% }
+  .bk-tools select { flex:1 }
+  .bk-copy h2 { font-size:22px }
+  .bk-line .bk-actions { justify-content:space-between }
+  .bk-line .bk-actions>.btn { flex:1 }
+  .bk-compare { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:83%; overflow-x:auto; scroll-snap-type:x mandatory; gap:10px }
+  .bk-compare .bk-card { scroll-snap-align:start }
+  .bk-dates { gap:8px }
+  .bk-dates button { padding:10px; font-size:13px }
+  :root #bk-dock { position:fixed; z-index:430; display:flex; align-items:center; justify-content:space-between; gap:12px; inset:auto 0 var(--bk-footer,0px); padding:11px 14px max(11px,env(safe-area-inset-bottom,0px)); border-top:1px solid #dce6ec; background:#fff; box-shadow:0 -5px 20px #0a244014 }
+  #bk-dock .btn { flex:0 1 auto; min-height:48px; max-width:55%; line-height:1.4; padding:8px 14px }
+  #bk-dock .bk-open { min-width:0; text-align:left; background:none; border:none; padding:0; line-height:1.5; color:#0b2944 }
+  #bk-dock .bk-open small { color:#426271; font-size:12px }
+  #bk-dock .bk-open b { display:block; font-size:17px; letter-spacing:-.025em; overflow-wrap:anywhere }
+  :root:has(#bk-dock) .active-view .booking-app-planner { display:none }
+  :root:has(#bk-dock) .active-view .booking-app-planner[open] { display:block; position:fixed; z-index:431; margin:0; inset:auto 0 var(--bk-footer,0px); border-radius:20px 20px 0 0; max-height:76dvh; overflow-y:auto; background:#fff; overscroll-behavior:contain; box-shadow:0 -20px 100px 40px #06182d40 }
+  :root:has(#bk-dock) .booking-app-planner>summary { position:sticky; top:0; z-index:2; background:#fff }
+  :root:has(.flow-view input:focus) #bk-dock { display:none }
+}
+@media print { #bk-dock,.bk-tools,.bk-actions { display:none!important } }
+.bk-ideas { display:grid; gap:6px; margin:12px 0; justify-items:start }
+.bk-ideas a { display:flex; align-items:center; gap:12px }
+.bk-ideas img { width:70px; height:52px; border-radius:9px; object-fit:cover }
+.bk-ideas p { margin:0; color:var(--sk-body); font-size:13px }
