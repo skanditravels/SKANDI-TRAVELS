@@ -304,7 +304,7 @@ export async function compilePage(root,page) {
   const chrome = chromeParts(page.chrome).filter(part => !viewport || part.key!=='footer');
   if(page.chrome==='none' && page.mobileNavigation) chrome.push(mobileNavigationPart);
   const descriptors=[...chrome,{key:page.slug,directory:page.sourceDirectory,stem:page.stem,mount:'skandi-app-root'},
-    ...(page.components||[]).map(component=>({key:component.key,directory:component.sourceDirectory,stem:component.stem,mount:component.mount}))];
+    ...(page.components||[]).map(component=>({key:component.key,directory:component.sourceDirectory,stem:component.stem,mount:component.mount,inline:component.inline}))];
   const mountIds=['skandi-shell-root',...(page.key==='home'?['skandi-home-content']:[]),...descriptors.map(d=>d.mount)];
   if(new Set(mountIds).size!==mountIds.length)throw new Error(`[${page.key}] Duplicate component mount ID.`);
   const reservedIds=mountIds.map(id=>[id,'compiler']);
@@ -322,6 +322,8 @@ export async function compilePage(root,page) {
     }
     try {
       const part=await normalizeHTML(html,css,js,{root,file:input.files[0],mount:d.mount});
+      // Home checkout loads Stripe only when a payment view needs it.
+      if(d.inline&&d.key==='home-booking')part.external=part.external.filter(tag=>!tag.includes('https://js.stripe.com/v3/'));
       if(d.key==='mobile-nav')privateIds(part,'skandi-mobile',['status','closeBtn']);
       if(d.key==='support-chat') {
         privateIds(part,'support-chat',['bagBrand','bagColor','bagTag','bagType','hasPir','pirNumber','closeBtn','backBtn','category']);
@@ -352,12 +354,12 @@ export async function compilePage(root,page) {
   const render=p=>{
     if(!p)return '';
     const content=page.key==='home'&&p===pagePart
-      ?`<div id="skandi-home-content">${p.html}</div>`
+      ?`<div id="skandi-home-content">${p.html}</div>${parts.filter(x=>x.inline).map(render).join("")}`
       :p.html;
-    return `<div id="${p.mount}">${content}</div>`;
+    return `<div id="${p.mount}"${p.inline?' hidden tabindex="-1"':''}>${content}</div>`;
   };
   const header=parts.find(p=>p.key==='header'),footer=parts.find(p=>p.key==='footer'),mobile=parts.find(p=>p.key==='mobile-nav');
-  const pageComponents=parts.filter(p=>(page.components||[]).some(c=>c.key===p.key));
+  const pageComponents=parts.filter(p=>!p.inline&&(page.components||[]).some(c=>c.key===p.key));
   const attrs=(list,omitLanguage=false)=>list.filter(a=>!omitLanguage||!['lang','dir'].includes(a.name)).map(a=>` ${a.name}="${escapeHTML(a.value)}"`).join('');
   const pageBodyAttrs=attrs(pagePart.documentAttrs.body),pageHTMLAttrs=attrs(pagePart.documentAttrs.html,true);
   const lang=pagePart.documentAttrs.html.find(a=>a.name==='lang')?.value||'en';

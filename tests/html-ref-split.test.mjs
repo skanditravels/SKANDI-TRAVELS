@@ -70,8 +70,8 @@ test('the active Alexandra widget is wired through the public master and the old
   const siteMap=await fs.readFile(path.join(root,'src/public/siteMap.js'),'utf8');
   const profileJS=await fs.readFile(path.join(root,'skandi-embeds/my-profile/skandi-my-profile.js'),'utf8');
   const legacyBooking=await fs.readFile(path.join(root,'src/pages/Booking.e8twe.js'),'utf8');
-  assert.match(profileJS,/data-route="\/booking\?cartId=/);
-  assert.doesNotMatch(profileJS,/data-route="\/\?cartId=/);
+  assert.match(profileJS,/data-route="\/\?cartId=/);
+  assert.doesNotMatch(profileJS,/data-route="\/booking\?cartId=/);
   assert.match(siteMap,/bookingFlow:\s*"\/booking"/);
   assert.match(legacyBooking,/createBookingFlowHost/);
   assert.match(legacyBooking,/#bookingFlowEmbed/);

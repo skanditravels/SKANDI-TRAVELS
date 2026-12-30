@@ -113,7 +113,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   const hosts = new Map();
   const bound = new WeakSet();
   let path = initialPath, currentHost, panelElement, state = conversation(), memberId, bootstrap, profilePromise;
-  let pageKey, inlineBinding;
+  let pageKey, inlineBinding, homeCheckout = false;
   let generation = 0, launch, alexandraRoom, humanRoom, pendingOpen;
   function finishPendingOpen(result = true) {
     if (!pendingOpen) return;
@@ -132,7 +132,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
   // offers a shortcut away from the in-progress booking.
   function travelTools() {
     const here = key => path === getSiteRoute(key).split('?')[0];
-    const checkout = ['bookingFlow', 'storeCheckout'].some(here);
+    const checkout = homeCheckout || ['bookingFlow', 'storeCheckout'].some(here);
     const area = checkout ? 'checkout'
       : ['country','destinations','hotelList','hotels','tours','packages','carRental'].some(here) ? 'explore'
       : ['flights','travelInfo','flightStatus','baggageAllowance'].some(here) ? 'flight'
@@ -675,6 +675,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         await runAction(message.type, payload, requestId);
         break;
       case 'SUPPORT_CHAT_NAVIGATE':
+        if (travelTools().area === 'checkout') break;
         if (payload.shortcut) {
           if (travelTools().shortcuts.includes(payload.shortcut)) navigate(getSiteRoute(payload.shortcut));
         } else if (isSafeInternalRoute(payload.path)) navigate(payload.path);
@@ -690,7 +691,7 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
     pageKey = resolveBuildRoute(path)?.key;
     const binding = PAGE_BUILD_INTEGRATIONS[pageKey];
     inlineBinding = binding?.components?.some(component => component.key === 'support-chat') ? binding : null;
-    if (path !== previousPath) clearGreeting();
+    if (path !== previousPath) { homeCheckout = false; clearGreeting(); }
     let panel;
     try {
       const old = wixSelector(LEGACY_LAUNCHER_ID);
@@ -759,6 +760,13 @@ export function bindAlexandraGlobal({ wixSelector, navigate, enabled, settings, 
         ? verifyHandshake?.(embed, pageKey) === true
         : inlineBinding.embedIds.includes('#' + String(embed?.id || '').replace(/^#/, ''));
       if (!owner) return false;
+      if (message.type === 'SUPPORT_CHAT_CHECKOUT_CONTEXT') {
+        if (pageKey !== 'home' || typeof message.payload?.active !== 'boolean') return false;
+        homeCheckout = message.payload.active;
+        hotelLinks.clear();
+        if (currentHost) widgetContext(currentHost);
+        return true;
+      }
       await handle(embed, message, false);
       return true;
     },

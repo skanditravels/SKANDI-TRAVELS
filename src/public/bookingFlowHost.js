@@ -23,7 +23,11 @@ const PARENT='SKANDI_WIX_PARENT';
 const STEP_ORDER=['offer','extras','hotels','transfer','upsell','apis','seats','review','payment','confirmation','documents'];
 const SEARCH_RECOVERY_CODES=new Set(['BOOKING_OFFER_EXPIRED','BOOKING_SEARCH_EXPIRED','OFFER_NOT_FOUND','STAY_QUOTE_REQUIRED']);
 const MUTATIONS=new Set(['BOOKING_REVIEW_ACCEPT','BOOKING_SEARCH_SELECT','BOOKING_OFFER_ACCEPTED','BOOKING_EXTRAS_SAVE','SIGNATURE_TRANSFER_SELECT','SIGNATURE_TRANSFER_SKIP','APIS_SAVE_AND_CONTINUE','SEATMAP_SAVE','SEATMAP_SKIP','PAYMENT_COMMIT']);
-let html=null, locationApi=null, onReturnHome=()=>{}, searchContext=null, cartId='', cartToken='', step='offer', ready=false, startupDone=false, startupError='', currentSearch=null, inFlight=false, paymentInFlight=false, lastResponse=null;
+// Each open view owns a separate cart, pending reads, selection and handshake.
+export function createBookingFlowHost({html,location:locationApi,onReturnHome=()=>{}}={}) {
+  if(!html||typeof html.postMessage!=='function')throw new Error('A booking HTML component is required.');
+  if(!locationApi)throw new Error('Wix location context is required for the booking flow.');
+let searchContext=null, cartId='', cartToken='', step='offer', ready=false, startupDone=false, startupError='', currentSearch=null, inFlight=false, paymentInFlight=false, lastResponse=null;
 let searchJob=null, selectedSearchItem=null;
 const upsellJobs=new Map();
 const roomRates = new Map();
@@ -516,12 +520,6 @@ async function processMessage(msg){
   }
 }
 
-export function createBookingFlowHost({html:hostHtml,location,onReturnHome:returnHome}={}) {
-  html=hostHtml;locationApi=location;onReturnHome=typeof returnHome==='function'?returnHome:()=>{};
-  if(!html||typeof html.postMessage!=='function')throw new Error('The #bookingFlowEmbed HTML component is required for the booking flow.');
-  if(!locationApi)throw new Error('Wix location context is required for the booking flow.');
-  return {announceReady,startSearch,startFromLocation,handleMessage,reportError};
-}
 function announceReady(){
   if(!html||typeof html.postMessage!=='function')return;
   html.postMessage({source:PARENT,type:'BOOKING_HOST_READY',payload:{step},timestamp:new Date().toISOString()});
@@ -574,3 +572,5 @@ async function handleMessage(msg){
 }
 function reportError(error){errorToUi(error,false)}
 
+  return {announceReady,startSearch,startFromLocation,handleMessage,reportError};
+}

@@ -5,7 +5,7 @@
 const HTML_SOURCE = "SKANDI_PUBLIC_NETWORK_MAP";
 const PARENT_SOURCE = "SKANDI_WIX_PARENT";
 const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
-let paths = { atlas:"/destinations", explore:"/destinations/explore", hotels:"/destinations/explore/hotel-list", booking:"/booking" };
+let paths = { atlas:"/destinations", explore:"/destinations/explore", hotels:"/destinations/explore/hotel-list", booking:"/" };
 const SAFE_PROTOCOLS = new Set(["http:","https:"]);
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const SAVE_DATA = Boolean(navigator.connection && navigator.connection.saveData);

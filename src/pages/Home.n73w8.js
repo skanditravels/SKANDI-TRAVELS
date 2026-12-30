@@ -4,6 +4,7 @@
 import wixLocationFrontend from "wix-location-frontend";
 import wixWindowFrontend from "wix-window-frontend";
 import { authentication } from "wix-members-frontend";
+import { createBookingFlowHost } from "public/bookingFlowHost";
 import { startBookingSearch, readBookingSearch, readRecentTravelSearch, readResumableBooking } from "public/bookingSearch";
 import { getCustomerTravelInfo } from "backend/SKANDI_CORE/customerProfile.web";
 import { getVoyFeaturedStory } from "backend/SKANDI_CORE/voyMagazine.web";
@@ -37,11 +38,12 @@ let mobileDrawerExpanded = false;
 let planningRevision = 0;
 let storyRequest = null;
 
-function postPlanning(html) {
+function postPlanning(html, editId = null) {
   const member = authentication.loggedIn();
   const query = wixLocationFrontend.query || {};
   const recent = readRecentTravelSearch();
-  const edit = query.editSearch === "1" ? readBookingSearch(query.searchId)?.search || recent : null;
+  const edit = editId !== null ? readBookingSearch(editId)?.search || null
+    : query.editSearch === "1" ? readBookingSearch(query.searchId)?.search || recent : null;
   const planning = { member, recent, edit, draft:readResumableBooking() };
   postToHtml(html, "HOME_PLANNING_STATE", planning);
   const revision = ++planningRevision;
@@ -232,17 +234,83 @@ function safeSearchErrors(errors) {
     code:/^[A-Z0-9_]{2,80}$/.test(String(error?.code || "")) ? error.code : "SEARCH_FAILED"
   }));
 }
+// Only the active view may exchange actions or update Home's URL. The
+// channel correlates messages. Cart ownership is checked by customerBooking.
+const BOOKING_SOURCE = "SKANDI_BOOKING_OFFER";
+const BOOKING_KEYS = ["step","searchId","editSearch","cartId","cartToken","payment_intent","payment_intent_client_secret","redirect_status"];
+let checkout = null;
+let handledInitialLocation = false;
+let checkoutSerial = 0;
+
+function clearBookingQuery(keys = BOOKING_KEYS) {
+  try { wixLocationFrontend.queryParams?.remove(keys); } catch (_) {}
+}
+function checkoutQuery(query) {
+  const cartId = clean(query.cartId, 160);
+  const searchId = clean(query.searchId, 160);
+  if (!cartId && (!searchId || query.editSearch === "1")) return null;
+  return { ...(cartId ? {cartId} : {searchId}), ...(query.step ? {step:clean(query.step, 32)} : {}) };
+}
+function openCheckout(html, query, syncQuery = false) {
+  if (checkout || !query) return;
+  const bookingChannel = "home-" + Date.now().toString(36) + "-" + (++checkoutSerial);
+  const active = () => checkout?.bookingChannel === bookingChannel;
+  function close(searchId = "", error = "") {
+    if (!active()) return;
+    clearTimeout(checkout.timer);
+    checkout = null;
+    clearBookingQuery();
+    postToHtml(html, "HOME_BOOKING_CLOSE", {bookingChannel, error});
+    postPlanning(html, searchId);
+    if (!error && searchId) postToHtml(html, "HOME_FOCUS_SEARCH");
+  }
+  const host = createBookingFlowHost({
+    html:{postMessage(message) { if (active()) html.postMessage({...message, bookingChannel}); }},
+    location:{
+      query,
+      to:path=>{ if (active()) navigateTo(path); },
+      queryParams:{
+        add:params=>{ if (active()) wixLocationFrontend.queryParams?.add(params); },
+        remove:keys=>{ if (active()) clearBookingQuery(keys); }
+      }
+    },
+    onReturnHome:searchId=>close(searchId)
+  });
+  checkout = {host, bookingChannel, started:false};
+  if (syncQuery) {
+    clearBookingQuery();
+    try { wixLocationFrontend.queryParams?.add(query); } catch (_) {}
+  }
+  checkout.timer = setTimeout(()=>close("", "Checkout did not open. Reload the page and try again."), 12000);
+  postToHtml(html,"HOME_BOOKING_OPEN",{bookingChannel});
+}
+async function bookingMessage(message) {
+  const current = checkout;
+  if (!current || message.bookingChannel !== current.bookingChannel) return;
+  if (!current.started) {
+    if (message.type !== "BOOKING_OFFER_READY") return;
+    current.started = true;
+    clearTimeout(current.timer);
+    // The UI must be ready before a cart read can report an access error.
+    await current.host.handleMessage(message);
+    if (checkout === current) await current.host.startFromLocation();
+    return;
+  }
+  await current.host.handleMessage(message);
+}
+
 async function searchHome(html, message, payload) {
+  if (checkout) return;
   const raw = obj(message.search || payload.search);
   const search = {...raw,language:raw.language||currentSettings.language,locale:raw.locale||currentSettings.language,currency:raw.currency||currentSettings.currency};
   const path = startBookingSearch(search, "HOME");
   const searchId = new URL(path, "https://www.skanditravels.com").searchParams.get("searchId");
   if (!searchId) throw failure("BOOKING_SEARCH_UNAVAILABLE", "The booking flow is temporarily unavailable. Please try again.");
-  postToHtml(html, "HOME_NAVIGATE_TO_OFFER", {path,step:"offer"}, clean(message.requestId,160));
-  navigateTo(path);
+  postToHtml(html, "HOME_NAVIGATE_TO_OFFER", {step:"offer"}, clean(message.requestId,160));
+  openCheckout(html, {step:"offer", searchId}, true);
 }
 async function selectOffer(html, message, payload) {
-  // Booking search runs on the dedicated /booking page.
+  // Card selections enter the same Home journey as the main search.
   return searchHome(html, message, {search:message.search||payload.search||searchJob?.search||{}});
 }
 async function handleHomeMessage(html, message) {
@@ -250,6 +318,10 @@ async function handleHomeMessage(html, message) {
   switch (message.type) {
     case "HOME_READY":
     case "HOME_REFRESH":
+      if (!handledInitialLocation && message.type === "HOME_READY") {
+        handledInitialLocation = true;
+        openCheckout(html, checkoutQuery(wixLocationFrontend.query || {}));
+      }
       postPlanning(html);
       postVoyStory(html);
       currentSettings = normalizeSettings(message.settings || payload.settings || currentSettings);
@@ -286,9 +358,15 @@ async function handleHomeMessage(html, message) {
     case "HOME_SELECT_OFFER":
       await selectOffer(html, message, payload);
       return;
-    case "HOME_NAVIGATE":
-      navigateTo(message.path || payload.path);
+    case "HOME_NAVIGATE": {
+      const path = clean(message.path || payload.path, 1600);
+      if (path.startsWith(SITE_MAP.home+"?")) {
+        const query = checkoutQuery(Object.fromEntries(new URLSearchParams(path.slice(path.indexOf("?")+1))));
+        if (query) return openCheckout(html, query, true);
+      }
+      navigateTo(path);
       return;
+    }
     case "RESIZE_IFRAME": {
       const height = Number(payload.height);
       if (Number.isFinite(height) && height > 0 && "height" in html) {
@@ -379,9 +457,18 @@ function wireMobileAppNav(html) {
 $w.onReady(function () {
   const html = firstHomeEmbed();
   if (!html) return;
+  if (wixLocationFrontend.query?.cartToken || wixLocationFrontend.query?.payment_intent_client_secret) {
+    clearBookingQuery(["cartToken","payment_intent_client_secret"]);
+  }
   html.onMessage(async event => {
     const message = parseMessage(event?.data);
     if (!message?.type) return;
+    if (message.source === BOOKING_SOURCE) {
+      const current = checkout;
+      try { await bookingMessage(message); }
+      catch (error) { if (current && current === checkout) current.host.reportError(error); }
+      return;
+    }
     if (!HOME_SOURCES.has(String(message.source || ""))) return;
     try { await handleHomeMessage(html, message); }
     catch (error) { postHomeError(html, error, message); }

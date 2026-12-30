@@ -37,7 +37,7 @@ export const EMAIL_PLATFORM = Object.freeze({
   disclaimerUrl: "https://www.skanditravels.com/about/legal/policies?slug=disclaimer",
   clubSignupUrl: "https://www.skanditravels.com/skandi-club",
   myProfileUrl: "https://www.skanditravels.com/my-profile",
-  bookingUrl: "https://www.skanditravels.com/booking",
+  bookingUrl: "https://www.skanditravels.com/",
   careersUrl: "https://www.skanditravels.com/about/careers",
   senderEmail: "noreply@skanditravels.com",
   // Wix sender profile identifier for this site, never an API credential.

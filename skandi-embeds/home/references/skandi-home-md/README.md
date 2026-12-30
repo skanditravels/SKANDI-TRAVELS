@@ -1,5 +1,9 @@
 # INFO / LOG — SKANDI Home Duffel Flight Explorer
 
+## INFO / LOG · 2026-12-30 · Checkout on Home
+
+The [current Home receiver](../../README.md) now opens the canonical checkout in place. Earlier instructions to leave Home after search are superseded. The hero and receiver IDs stay unchanged.
+
 > Current document: `skandi-embeds/home/references/skandi-home-md/README.md`. Original reference: `HTML_REF/skandi/Home.md`.
 
 ## INFO / LOG — 2026-12-28

@@ -1305,3 +1305,19 @@ test('Alexandra follows keyboard height and leaves deliberate zoom alone',t=>{
   assert.equal(height(),'800px');
   assert.equal(id('input').value,'Keep typing');
 });
+
+test('Home checkout keeps help in place and restores normal navigation after closing',async()=>{
+  const {bridge,paths}=controller({initialPath:'/'});
+  const home=Object.assign(fakeEmbed(),{id:'htmlHome'});
+  const send=(type,data)=>bridge.handlePageChatMessage(home,pageChat('home',type,data));
+  await send('SUPPORT_CHAT_READY');
+  await send('SUPPORT_CHAT_CHECKOUT_CONTEXT',{active:true});
+  assert.equal(home.sent.at(-1).payload.area,'checkout');
+  assert.equal(home.sent.at(-1).payload.shortcuts.length,0);
+  await send('SUPPORT_CHAT_NAVIGATE',{shortcut:'myTrips'});
+  await send('SUPPORT_CHAT_NAVIGATE',{path:'/travel-info'});
+  assert.deepEqual(paths,[]);
+  await send('SUPPORT_CHAT_CHECKOUT_CONTEXT',{active:false});
+  await send('SUPPORT_CHAT_NAVIGATE',{shortcut:'myTrips'});
+  assert.deepEqual(paths,[getSiteRoute('myTrips')]);
+});

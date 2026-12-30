@@ -1,8 +1,8 @@
 // /src/public/bookingSearch.js
-// One browser-session handoff from Home to the dedicated booking offer state.
+// One browser-session handoff into the Home booking view.
 // Search criteria are untrusted UI state; prices, offers and ownership are resolved by the backend.
 import { local, session } from "wix-storage";
-import { APP_ROUTES } from "public/siteMap";
+import { SITE_MAP } from "public/siteMap";
 
 const KEY = "SKANDI_BOOKING_SEARCH";
 const MAX_AGE = 2 * 60 * 60 * 1000;
@@ -51,7 +51,7 @@ export function startBookingSearch(input = {}, source = "HOME") {
       local.setItem(RECENT_KEY, JSON.stringify({createdAt:now, search:recent}));
     } catch (_) {}
   }
-  return APP_ROUTES.bookingFlow + "?step=offer&searchId=" + encodeURIComponent(id);
+  return SITE_MAP.home + "?step=offer&searchId=" + encodeURIComponent(id);
 }
 export function readBookingSearch(id) {
   try {
@@ -70,6 +70,19 @@ export function readRecentTravelSearch() {
     return normalizeBookingSearch(saved.search);
   } catch (_) { return null; }
 }
+// Called only with the server response to successful cart creation.
+export function rememberCreatedCart(result) {
+  const id = String(result?.cartId || "");
+  if (!id) throw new Error("The new booking could not be retrieved.");
+  const token = String(result.cartToken || result.token || "");
+  if (id !== session.getItem(CART_KEY)) {
+    session.removeItem("SKANDI_BOOKING_CART_TOKEN");
+    session.removeItem(DRAFT_KEY);
+    session.removeItem("SKANDI_BOOKING_GUEST_OFFER");
+  }
+  session.setItem(CART_KEY, id);
+  if (token) session.setItem("SKANDI_BOOKING_CART_TOKEN", token);
+}
 export function rememberResumableBooking(cart) {
   try {
     const expiresAt = Date.parse(cart?.expiresAt || "");
@@ -85,7 +98,7 @@ export function readResumableBooking() {
   try {
     const draft = JSON.parse(session.getItem(DRAFT_KEY) || "null");
     if (!(draft?.expiresAt > Date.now()) || draft.id !== session.getItem(CART_KEY)) return null;
-    return {path:APP_ROUTES.bookingFlow+"?cartId="+encodeURIComponent(draft.id)};
+    return {path:SITE_MAP.home+"?cartId="+encodeURIComponent(draft.id)};
   } catch (_) { return null; }
 }
 export function shiftedBookingDates(search, days, today = new Date().toISOString().slice(0, 10)) {

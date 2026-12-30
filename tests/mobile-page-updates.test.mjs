@@ -129,7 +129,8 @@ test('baggage finder refreshes with the public airline payload and filters publi
  w.document.querySelector('#tiBagClear').click();assert.match(w.document.querySelector('#tiBagCount').textContent,/2 of 2/);assert.equal(w.document.querySelector('#tiAlexandraLauncher'),null);w.close();
 });
 test('booking mobile presentation tracks the actual rendered journey step',async()=>{
- const source=await read('skandi-embeds/booking/skandi-booking-flow.js');const marker='/* Presentation enhancement for the existing, single-component booking journey. */';const start=source.lastIndexOf(marker);assert.ok(start>=0);const code=source.slice(start);
+ const source=await read('skandi-embeds/booking/skandi-booking-flow.js');const marker='/* Presentation enhancement for the existing, single-component booking journey. */';const start=source.lastIndexOf(marker);assert.ok(start>=0);
+ const code="const mount=null,disposed=false,cleanups=[],listen=(target,...args)=>target.addEventListener(...args);\n"+source.slice(start,source.indexOf("return ()=>{\n  disposed=true;",start));
  const dom=new JSDOM('<!doctype html><div id="skandi-app-root"><div class="flow-view active-view" id="view-offer"><div class="flow-stepper"><span class="flow-step active"><span class="flow-label">Offer</span></span><span class="flow-step"><span class="flow-label">Travelers</span></span></div><div class="travel-planner"><div class="panel-head"><h2>Travel Planner</h2></div></div><div class="booking-filters"></div></div></div>',{runScripts:'outside-only',url:'https://example.test'});
  const w=dom.window;w.matchMedia=mobile;w.requestAnimationFrame=fn=>w.setTimeout(fn,0);w.eval(code);
  assert.equal(w.document.querySelector('.booking-app-stage').textContent,'Offer');assert.equal(w.document.querySelector('.booking-app-progress').getAttribute('aria-valuenow'),'1');assert.ok(w.document.querySelector('.booking-app-planner'));assert.ok(w.document.body.classList.contains('booking-app-enhanced'));

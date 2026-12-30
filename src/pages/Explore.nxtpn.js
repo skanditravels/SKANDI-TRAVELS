@@ -9,6 +9,7 @@ import { getDestinationFlowCatalog } from "backend/SKANDI_CORE/destinationFlow.w
 import { searchUnifiedOffers, createBookingCartFromOffer } from "backend/SKANDI_CORE/customerBooking.web";
 import { createDestinationContent } from "public/destinationContent";
 import { SITE_MAP, APP_ROUTES, isSafeInternalRoute, normalizeSitePath } from "public/siteMap";
+import { rememberCreatedCart } from "public/bookingSearch";
 import { openCustomerLogin } from "public/customerAuthUi";
 
 const VERSION = "V12-COUNTRY-2026.10.06";
@@ -224,9 +225,9 @@ async function selectOffer(message) {
       if(result?.requiresLogin) throw fail("LOGIN_REQUIRED","Sign in to continue with this offer.");
       if(!result?.cartId) throw fail("COUNTRY_CART_UNCONFIRMED","The booking cart could not be confirmed. Please check My Booking.");
       const step=["offer","extras","transfer","apis","seats","payment","confirmation"].includes(result.step)?result.step:"offer";
-      const token=clean(result.cartToken||result.token,300);
+      rememberCreatedCart(result);
       post("COUNTRY_NAVIGATE_TO_OFFER",{cartId:result.cartId,step},message.requestId);
-      navigate(APP_ROUTES.bookingFlow+"?step="+encodeURIComponent(step)+"&cartId="+encodeURIComponent(result.cartId)+(token?"&cartToken="+encodeURIComponent(token):""));
+      navigate(SITE_MAP.home+"?step="+encodeURIComponent(step)+"&cartId="+encodeURIComponent(result.cartId));
       job.navigated=true;
     } catch(error) {report(error,message);}
     finally {if(!job.navigated&&selectionJob===job) selectionJob=null;}

@@ -2,7 +2,7 @@ const SOURCE='SKANDI_HOME_MOBILE_APP';
   const PARENT='SKANDI_WIX_PARENT';
   const ROUTE_FALLBACKS=Object.freeze({
     home:'/', destinations:'/destinations',
-    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/booking'
+    myTrips:'/my-profile?tab=trips', myProfile:'/my-profile', bookingFlow:'/'
   });
   const defaults={
     ...ROUTE_FALLBACKS,

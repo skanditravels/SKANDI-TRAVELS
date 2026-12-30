@@ -84,7 +84,7 @@ const PUBLIC_SEARCH_INDEX = Object.freeze([
   }),
   Object.freeze({
     title: "Booking",
-    path: APP_ROUTES.bookingFlow,
+    path: SITE_MAP.home,
     category: "Book",
     description: "Start or continue a passenger booking.",
     keywords: "booking passenger flight hotel travel",
