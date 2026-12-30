@@ -427,7 +427,7 @@
   --plan-ink:#e5ecf5;--plan-muted:#a5b4c9;--plan-blue:#81c7ff;--plan-green:#63e3c6;
   --plan-warn:#ffb583;--plan-cell:#171c24;--plan-strong:#293545;
 }
-.theme-high-contrast :is(.ops-systems,.ops-plan,.ops-plan-dialog) {
+body.theme-high-contrast :is(.ops-systems,.ops-plan,.ops-plan-dialog) {
   --plan-ink:#13243a;--plan-muted:#435675;--plan-blue:#07578e;--plan-green:#006356;
   --plan-warn:#a3320c;--plan-cell:#f5f8fc;--plan-strong:#e2effb;
 }
@@ -444,7 +444,7 @@
 .ops-plan{min-height:0;overflow:hidden}
 :is(.ops-plan,.ops-plan-dialog) :is(input,select){color:var(--plan-ink);color-scheme:dark;background:var(--plan-cell);border:1px solid var(--j-border-light);
   padding:7px 9px;border-radius:5px;font:inherit;min-width:0;max-width:100%;min-height:33px}
-.theme-high-contrast :is(.ops-plan,.ops-plan-dialog) :is(input,select){color-scheme:light}
+body.theme-high-contrast :is(.ops-plan,.ops-plan-dialog) :is(input,select){color-scheme:light}
 :is(.ops-plan,.ops-plan-dialog) button{font-family:inherit;cursor:pointer}
 :is(.ops-plan,.ops-plan-dialog) button:disabled{cursor:default}
 :is(.ops-plan,.ops-systems,.ops-plan-dialog) :focus-visible{outline:2px solid var(--plan-blue);outline-offset:-2px}

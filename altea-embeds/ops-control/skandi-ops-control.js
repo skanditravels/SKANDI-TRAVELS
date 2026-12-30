@@ -66,7 +66,7 @@
       const element = document.getElementById('syncState');
       if (!element) return;
       element.textContent = label;
-      element.className = `sync-state ${status}`.trim();
+      element.className = `ops-sync sync-state ${status}`.trim();
     }
 
     function requestBootstrap(reason = 'INITIAL_LOAD') {
@@ -595,7 +595,7 @@
     function showPopover(e, crew, act) {
       if (document.getElementById('contextMenu').classList.contains('visible')) return; 
       
-      document.getElementById('popTitle').innerHTML = `<span>${act.label || act.type.toUpperCase()}</span><span class="j-badge ${act.status==='ON-TIME'?'green':act.status==='STANDBY'?'yellow':'red'}" style="font-size:8px">${act.status}</span>`;
+      document.getElementById('popTitle').innerHTML = `<span>${escapeHtml(act.label || act.type.toUpperCase())}</span><span class="j-badge ${act.status==='ON-TIME'?'green':act.status==='STANDBY'?'yellow':'red'}" style="font-size:8px">${escapeHtml(act.status)}</span>`;
       document.getElementById('popStatus').textContent = act.status;
       document.getElementById('popCrew').textContent = crew.name;
       document.getElementById('popType').textContent = act.type.toUpperCase();
@@ -1272,7 +1272,7 @@
             hasAlert = true; const isCallout = act.type === 'sby';
             const card = document.createElement('div');
             card.className = `alert-card ${isCallout ? 'warning' : ''}`;
-            card.innerHTML = `<div class="alert-title">${isCallout ? 'STANDBY CALLOUT REQUIRED' : (act.label || 'Violation')}</div><div class="alert-desc">Staff: ${crew.name}<br>Status: ${act.status}</div><div style="font-size:10px; color:var(--j-accent);">CLICK TO RESOLVE</div>`;
+            card.innerHTML = `<div class="alert-title">${isCallout ? 'STANDBY CALLOUT REQUIRED' : escapeHtml(act.label || 'Violation')}</div><div class="alert-desc">Staff: ${escapeHtml(crew.name)}<br>Status: ${escapeHtml(act.status)}</div><div style="font-size:10px; color:var(--j-accent);">CLICK TO RESOLVE</div>`;
             card.onclick = () => { if (window.innerWidth <= 900) toggleAlerts(); switchView('view-tracking', document.getElementById('navTracking')); document.getElementById('searchInput').value = crew.name; handleFilterChange(); if (isCallout) openStandbyModal(crew.id, act.id); };
             list.appendChild(card);
           }
@@ -1314,6 +1314,7 @@
 
     function selectOpenTime(operationId) {
       const item = STATE.openTime.find(row => idOf(row.id ?? row.operationId ?? row.operation_id) === operationId);
+      if(item?.sourceTable==='roster_shifts' && STATE.planner?.openShift(item))return;
       showToast(item ? `Selected ${item.label ?? item.reference ?? operationId}` : 'Open operation selected.');
     }
 

@@ -155,3 +155,49 @@ test('plan procedure is server only, no dynamic SQL or disabled triggers',async(
   assert.doesNotMatch(sql,/disable trigger|security definer|execute format/i);
   assert.match(await read('src/backend/SKANDI_CORE/supabaseServer.js'),/"ops_publish_plan_v1"/);
 });
+
+test('new supervision period and an unavailable planner do not hide Tracking',t=>{
+  const data=sample();
+  const {el,click,send,change}=setup(t,data);
+  click('[data-system=rostering]');change('[data-filter=span]','28');
+  assert.equal(el('.plan-calendar').querySelectorAll('.cal-day').length,29);
+  assert.ok(el('#syncState.ops-sync.ready'));
+  send('OPS_BOOTSTRAP',{staff:[],transport:{available:false}});
+  assert.match(el('.plan-note').textContent,/unavailable/);
+  assert.ok(el('[data-plan=new]').disabled);
+  click('[data-system=tracking]');assert.ok(el('#view-tracking.active'));
+  assert.equal(el('[data-system=tracking]').getAttribute('aria-pressed'),'true');
+});
+test('vehicle availability includes the local finish date, other days and non-displayed services',t=>{
+  const data=sample();
+  const late={...bus,startAt:at(22),endAt:at(0,2)};
+  data.transport.assignments=[late,{...late,id:id(21),vehicleId:id(2),startAt:at(23),endAt:at(2,2),baseCode:'OTHER'}];
+  data.transport.vehicles=[v(1),v(2,24),{...v(3,25),inspectionDue:day(2)},{...v(4),serviceClass:'PREMIUM'},{...v(5),insuranceDue:''}];
+  const {tail,el,change}=setup(t,data);
+  tail();change('#view-tail [data-filter=base]','ARN');
+  const inspector=el('.tail-inspector').textContent;
+  assert.match(inspector,/expires today/);assert.match(inspector,/Overlaps/);
+  assert.match(inspector,/Different vehicle class/);assert.match(inspector,/expiry not verified/);
+  assert.ok(el('[data-id="'+id(3)+'"][data-plan=assign]').disabled);
+});
+test('a failed publication preserves the draft for reconciliation and escapes the message',t=>{
+  const {click,action,send,writes,el}=setup(t);
+  click('[data-system=rostering]');action('suggest');action('review');action('publish');
+  send('OPS_ERROR',{requestId:writes()[0].payload.requestId,message:'<img src=bad> stale'});
+  assert.match(el('.plan-result').textContent,/stale/);assert.equal(el('.plan-result img'),null);
+  assert.ok(el('.proposed'));assert.equal(writes().length,1);
+});
+test('bridge strips fields that do not belong to the roster, handles missing RPC and refresh failure',async()=>{
+  const submit=ctx=>ctx.handleOpsControlActionCore({type:'PUBLISH_OPS_PLAN',payload:{mode:'ROSTER',
+    changes:[{...duty,employeeId:'AA0001',revision:rev,sourceTable:'agent_users',canManage:true,status:'CONFIRMED'}]}});
+  const ctx=server(ops,{},async ({body})=>{
+    const c=body.p_data.changes[0];
+    assert.equal(c.status,undefined);assert.equal(c.sourceTable,undefined);assert.equal(c.canManage,undefined);
+    assert.equal(c.employeeId,'AA0001');
+    return {mode:'ROSTER',count:1,ids:[c.id]};
+  });
+  ctx.restRequest=async()=>{throw Error('refresh failure');};
+  const receipt=await submit(ctx);
+  assert.equal(receipt.refreshRequired,true);assert.equal(receipt.published.count,1);
+  await assert.rejects(submit(server(ops,{},async()=>{throw Object.assign(Error('setup'),{supabase:{code:'PGRST202'}});})),/OPS_PLAN_SETUP/);
+});

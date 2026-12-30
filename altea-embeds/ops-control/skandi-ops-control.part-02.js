@@ -22,7 +22,7 @@ STATE.planner = (() => {
   const unique=items=>[...new Set(items.filter(x=>x && x!=='—'))].sort();
   const roster={date:today(),span:7,base:'',role:'',search:'',draft:new Map(),message:''};
   const tail={date:today(),base:'',selected:'',draft:new Map(),message:''};
-  let snapshot=null, active='', pending=null, offline=false, refreshNeeded=false, review=null;
+  let requestedShift='', snapshot=null, active='', pending=null, offline=false, refreshNeeded=false, review=null;
   const staff=()=>asArray(snapshot?.staff);
   const person=id=>staff().find(s=>s.agentId===id);
   const name=id=>id?(person(id)?.name || id):'Open time';
@@ -250,6 +250,7 @@ STATE.planner = (() => {
     if(!['rostering','tail'].includes(active))return;
     const el=one('view-'+active), p=current();
     const previous=el.querySelector('.plan-scroll'), timeline=el.querySelector('.tail-scroll');
+    const offset={left:previous?.scrollLeft,top:previous?.scrollTop,time:timeline?.scrollLeft};
     const focused=el.contains(document.activeElement)?document.activeElement:null;
     const isRoster=p===roster;
     let warning='', ready=true;
@@ -263,9 +264,9 @@ STATE.planner = (() => {
        ${p.message?`<p class="plan-result">${text(p.message)}</p>`:''}</div>`+
        (ready?(isRoster?calendar():fleetBoard()):'<div class="plan-scroll"></div>')+footer(p);
     const board=el.querySelector('.plan-scroll');
-    if(board&&previous){board.scrollLeft=previous.scrollLeft;board.scrollTop=previous.scrollTop;}
+    if(board&&previous){board.scrollLeft=offset.left;board.scrollTop=offset.top;}
     const time=el.querySelector('.tail-scroll');
-    if(time)time.scrollLeft=timeline?.scrollLeft||0;
+    if(time)time.scrollLeft=offset.time||0;
     if(focused?.dataset.filter){
       const next=el.querySelector('[data-filter="'+focused.dataset.filter+'"]');
       next?.focus({preventScroll:true});
@@ -416,9 +417,27 @@ STATE.planner = (() => {
     document.querySelectorAll('[data-system]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.system===active)));
     render();
   }
+  function openShift(item){
+    if(!snapshot || !item?.startAt)return false;
+    switchView('view-rostering');
+    const row=duties().find(d=>shift(d)&&d.id===item.id);
+    if(row){editDuty(row);return true;}
+    if(roster.draft.size){
+      roster.message='Review the current proposals before opening another period.';render();return true;
+    }
+    requestedShift=item.id;
+    roster.date=days(item.startAt);
+    requestBootstrap('OPEN_DUTY');render();return true;
+  }
   function sync(data){
     snapshot=data&&Array.isArray(data.duties)&&Number.isFinite(Date.parse(data.start))?data:null;
     offline=false;refreshNeeded=false;
+    if(requestedShift && active==='rostering' && snapshot && days(snapshot.start)===roster.date){
+      const row=duties().find(d=>shift(d)&&d.id===requestedShift);
+      if(row&&!dialog.open)editDuty(row);
+      else roster.message='Open duty changed. Check the refreshed calendar.';
+    }
+    requestedShift='';
     render();
   }
   document.querySelectorAll('[data-system]').forEach(el=>el.addEventListener('click',()=>switchView('view-'+el.dataset.system)));
@@ -457,9 +476,13 @@ STATE.planner = (() => {
       if(row)editDuty(row);
       return;
     }
-    if(what==='run'){tail.selected=id;render();return;}
+    if(what==='run'){
+      tail.selected=id;render();
+      if(window.innerWidth<=820)one('view-tail').querySelector('.tail-inspector')?.scrollIntoView?.({block:'start',behavior:'instant'});
+      return;
+    }
     if(pending)return;
-    if(what==='undo'){p.draft.delete(id);p.message='';dialog.close();render();return;}
+    if(what==='undo'){p.draft.delete(id);p.message='';if(dialog.open)dialog.close();render();return;}
     if(what==='discard')return popup('Discard this preview?',`<div class="plan-form"><p>Published records will stay as they are.</p>${button('clear','Discard proposals')}</div>`);
     if(what==='clear'){p.draft.clear();p.message='';dialog.close();render();return;}
     if(!available(p))return;
@@ -494,5 +517,5 @@ STATE.planner = (() => {
     render();
   }
   for(const target of [dialog,one('view-rostering'),one('view-tail')])target.addEventListener('click',action);
-  return {start:()=>roster.date,view,sync,finish,offline(){offline=true;render();}};
+  return {start:()=>roster.date,openShift,view,sync,finish,offline(){offline=true;render();}};
 })();
