@@ -76,11 +76,14 @@
       setSyncState('Syncing');
       postToWix('OPS_BOOTSTRAP_REQUEST', {
         reason,
+        planningStart:STATE.planner?.start(),
         windowStart: STATE.windowStart,
         dateOffset: STATE.currentDateOffset
       });
       window.setTimeout(() => {
         if (!STATE.loading || STATE.bootstrapRequestAt !== requestedAt) return;
+        STATE.loading=false;
+        STATE.planner?.offline();
         setSyncState('Offline', 'error');
         showToast('OPS data did not arrive from the Wix page bridge.', 'error');
       }, 15000);
@@ -90,11 +93,12 @@
       const requestId = `OPS-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       STATE.pendingActions.set(requestId, { action, successMessage });
       setSyncState('Saving');
-      postToWix('OPS_ACTION', { requestId, action, payload });
+      postToWix('OPS_ACTION', { requestId, action, payload: {windowStart:STATE.windowStart,planningStart:STATE.planner?.start(),...payload} });
       window.setTimeout(() => {
         if (!STATE.pendingActions.has(requestId)) return;
         STATE.pendingActions.delete(requestId);
         setSyncState('Error', 'error');
+        if (action==='PUBLISH_OPS_PLAN') return STATE.planner?.finish(requestId,null);
         if ((action.startsWith('SAVE_TRANSPORT_') || action==='APPROVE_TRANSPORT_NO_HOST')) transportError(action, 'OPS did not confirm the change. Refresh before retrying.');
         if(action==='ALLOCATE_TRANSPORT_DEMAND')requestBootstrap('ALLOCATION_TIMEOUT_RECONCILE');
         else showToast('OPS did not confirm the change. Refresh before retrying.', 'error');
@@ -264,6 +268,7 @@
       STATE.trades = asArray(payload.tripTrades ?? payload.trades).map(row => normalizeTrade(asObject(row)));
       STATE.logistics = asArray(payload.logistics).map(row => normalizeLogistics(asObject(row)));
       STATE.transport = asObject(payload.transport);
+      STATE.planner?.sync(payload.planning);
       STATE.messages = asArray(payload.messages).map(row => normalizeMessage(asObject(row)));
       STATE.auditLog = asArray(payload.auditLog ?? payload.audit).map(row => normalizeAudit(asObject(row)));
       STATE.openTime = asArray(payload.openTime ?? payload.open_time);
@@ -332,7 +337,9 @@
       if (message.type === 'OPS_ACTION_RESULT') {
         const payload = asObject(message.payload);
         const pending = STATE.pendingActions.get(payload.requestId);
+        if(!pending) return;
         STATE.pendingActions.delete(payload.requestId);
+        if(pending.action==='PUBLISH_OPS_PLAN')return STATE.planner?.finish(payload.requestId,payload);
         if (payload.ok === false) {
           setSyncState('Error', 'error');
           if ((pending?.action?.startsWith('SAVE_TRANSPORT_') || pending?.action==='APPROVE_TRANSPORT_NO_HOST')) transportError(pending.action, payload.error?.message ?? payload.message ?? 'Operation failed.');
@@ -349,6 +356,8 @@
         const requestId = message.payload?.requestId;
         const pending = STATE.pendingActions.get(requestId);
         if (requestId) STATE.pendingActions.delete(requestId);
+        if(pending?.action==='PUBLISH_OPS_PLAN')return STATE.planner?.finish(requestId,{ok:false,message:message.payload?.message});
+        if(!requestId)STATE.planner?.offline();
         STATE.loading = false;
         setSyncState('Error', 'error');
         if ((pending?.action?.startsWith('SAVE_TRANSPORT_') || pending?.action==='APPROVE_TRANSPORT_NO_HOST')) transportError(pending.action, message.payload?.message ?? 'Operation failed.');
@@ -542,6 +551,7 @@
       
       document.querySelectorAll('.view-container').forEach(v => v.classList.remove('active'));
       document.getElementById(viewId).classList.add('active');
+      STATE.planner?.view(viewId);
       hidePopover(); hideContextMenu();
       requestAnimationFrame(sendHeight);
     }
@@ -1281,7 +1291,7 @@
       const container = document.getElementById('toastContainer');
       if(!container) return;
       const toast = document.createElement('div'); toast.className = `toast ${type}`;
-      toast.innerHTML = `<span>${message}</span><button onclick="this.parentElement.remove()">✕</button>`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span><button onclick="this.parentElement.remove()">✕</button>`;
       container.appendChild(toast);
       setTimeout(() => { if (toast.parentElement) { toast.style.opacity = '0'; toast.style.transform = 'translateX(100%)'; setTimeout(() => toast.remove(), 300); } }, 3000);
     }

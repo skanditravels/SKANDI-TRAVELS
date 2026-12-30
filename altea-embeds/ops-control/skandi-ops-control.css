@@ -421,3 +421,127 @@
 .fleet-track.blocked{background-color:#dc262611}.fleet-inspector{padding:10px 0;overflow-wrap:anywhere}.fleet-inspector .toolbar-actions{margin-top:8px;flex-wrap:wrap}
 .fleet-sim-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.fleet-sim-toolbar input{width:80px}
 #fleetPlanSummary,#fleetSimResult{font-size:11px;padding:5px 0}
+
+/* One ALTEA viewport and three independent workspaces. */
+.ops-systems,.ops-plan,.ops-plan-dialog {
+  --plan-ink:#e5ecf5;--plan-muted:#a5b4c9;--plan-blue:#81c7ff;--plan-green:#63e3c6;
+  --plan-warn:#ffb583;--plan-cell:#171c24;--plan-strong:#293545;
+}
+.theme-high-contrast :is(.ops-systems,.ops-plan,.ops-plan-dialog) {
+  --plan-ink:#13243a;--plan-muted:#435675;--plan-blue:#07578e;--plan-green:#006356;
+  --plan-warn:#a3320c;--plan-cell:#f5f8fc;--plan-strong:#e2effb;
+}
+.ops-systems{display:flex;align-items:stretch;background:var(--j-header);border-bottom:1px solid var(--j-border-light);padding:0 14px;flex:none}
+.ops-systems button{color:var(--plan-muted);background:none;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:none;border-bottom:3px solid transparent;padding:12px 18px 10px;font:600 13px var(--font-stack);cursor:pointer}
+.ops-systems svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ops-systems button:hover,.ops-systems [aria-pressed=true]{color:var(--plan-ink);background:var(--plan-strong);border-color:var(--plan-blue)}
+.ops-systems .ops-sync{font-size:11px;margin-left:auto}
+.ops-sync:before{content:"";width:7px;height:7px;background:var(--plan-warn);border-radius:50%}
+.ops-sync.ready:before{background:var(--plan-green)}
+.ops-sync.error:before{background:#fb7171}
+.ops-plan,.ops-plan-dialog{color:var(--plan-ink);font-size:12px;line-height:1.45}
+.ops-plan{min-height:0;overflow:hidden}
+:is(.ops-plan,.ops-plan-dialog) :is(input,select){color:var(--plan-ink);color-scheme:dark;background:var(--plan-cell);border:1px solid var(--j-border-light);
+  padding:7px 9px;border-radius:5px;font:inherit;min-width:0;max-width:100%;min-height:33px}
+.theme-high-contrast :is(.ops-plan,.ops-plan-dialog) :is(input,select){color-scheme:light}
+:is(.ops-plan,.ops-plan-dialog) button{font-family:inherit;cursor:pointer}
+:is(.ops-plan,.ops-plan-dialog) button:disabled{cursor:default}
+:is(.ops-plan,.ops-systems,.ops-plan-dialog) :focus-visible{outline:2px solid var(--plan-blue);outline-offset:-2px}
+:is(.ops-plan,.ops-plan-dialog) .btn{min-height:34px;justify-content:center;border-radius:5px;font-size:12px;white-space:nowrap}
+:is(.ops-plan,.ops-plan-dialog) .btn.primary{background:#15639f;border-color:#3682be}
+:is(.ops-plan,.ops-plan-dialog) .btn.primary:hover{background:#196faf}
+.plan-head,.plan-footer,.plan-dialog-head,.plan-meta,.tail-option,.plan-actions,.plan-filters,.plan-date{
+  display:flex;gap:8px;align-items:center;justify-content:space-between}
+.plan-head,.plan-filters,.plan-footer,.plan-meta,.plan-dialog-head{background:var(--j-surface);padding:12px 16px;border-bottom:1px solid var(--j-border);flex:none}
+.plan-head h1{font-size:18px;letter-spacing:-.35px}
+.plan-head span,.ops-plan small,.ops-plan-dialog small,.plan-meta,.tail-inspector p{font-size:11px;color:var(--plan-muted);display:block}
+.plan-head,.plan-footer,.plan-actions,.plan-filters{flex-wrap:wrap}
+.plan-meta{display:flex;justify-content:space-between;background:var(--j-header);padding-block:7px}
+.plan-filters{justify-content:flex-start;padding-block:8px}
+.plan-filters [data-plan=reload]{margin-left:auto}
+.plan-date{gap:3px}
+.plan-date .btn{padding-inline:10px;font-size:18px}
+.plan-note,.plan-result{background:var(--plan-strong);padding:8px 16px;color:var(--plan-warn)}
+.plan-result{color:var(--plan-ink)}
+.ops-plan .plan-warning,.plan-form .plan-warning{color:var(--plan-warn)}
+.plan-footer{border-top:1px solid var(--j-border-light);border-bottom:0;box-shadow:0 -2px 12px #0001}
+.plan-footer b{color:var(--plan-green)}
+.plan-empty{margin:18px;color:var(--plan-muted);max-width:56ch}
+.plan-scroll,.tail-scroll{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
+.plan-calendar,.tail-chart{display:grid;grid-template-columns:176px repeat(var(--columns),minmax(118px,1fr));align-items:stretch;isolation:isolate}
+.plan-calendar{min-width:calc(176px + var(--columns)*118px)}
+.cal-person,.cal-cell,.cal-day,.tail-lane,.tail-axis{border-right:1px solid var(--j-border);border-bottom:1px solid var(--j-border);background:var(--plan-cell);padding:5px;min-width:0}
+.cal-person{position:sticky;left:0;z-index:2;background:var(--j-surface);padding:10px 12px;display:flex;flex-direction:column;justify-content:center;overflow-wrap:anywhere}
+.cal-person small{margin-top:2px}
+.cal-day,.tail-axis{position:sticky;top:0;z-index:3;padding:10px;font-weight:600;background:var(--j-header);font-variant-numeric:tabular-nums}
+.cal-person.cal-day{z-index:4}
+.cal-day.is-today{box-shadow:inset 0 -2px var(--plan-blue);color:var(--plan-blue)}
+.cal-cell{min-height:63px;display:flex;flex-direction:column;gap:4px}
+.cal-cell.away{background:repeating-linear-gradient(-45deg,var(--j-surface) 0 5px,var(--j-bg) 6px 10px)}
+.cal-cell.away small{margin:4px}
+.cal-add{flex:1;background:none;border:1px dashed transparent;color:var(--j-border-light);border-radius:4px;font-size:18px}
+.cal-add:hover,.cal-add:focus-visible{border-color:var(--plan-blue);color:var(--plan-blue)}
+.plan-block,.tail-block{padding:5px 7px;text-align:left;color:var(--plan-ink);background:var(--plan-strong);
+  border:0;border-left:3px solid var(--plan-blue);border-radius:4px;font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.plan-block b,.plan-block span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:17px}
+.plan-block span,.run-row span{color:var(--plan-muted);font-variant-numeric:tabular-nums}
+.kind-rest,.kind-vacation{border-color:var(--plan-muted)}
+.kind-sby{border-color:#e5ac45}
+.kind-training{border-color:#af91ee}
+.ops-plan .proposed{border-color:var(--plan-green);background:color-mix(in srgb,var(--plan-green) 12%,var(--plan-cell))}
+.ops-plan .collision{border-color:#f67876;color:var(--plan-warn)}
+.plan-block:hover,.tail-block:hover,.tail-block[aria-pressed=true]{outline:1px solid var(--plan-blue);outline-offset:-1px}
+.tail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,28%);align-items:start}
+.tail-main{min-width:0}
+.tail-chart{grid-template-columns:170px 1fr;min-width:910px}
+.tail-axis{display:grid;grid-template-columns:repeat(12,1fr);padding:10px 0;font-size:11px;color:var(--plan-muted)}
+.tail-axis span{padding-left:4px}
+.tail-lane{position:relative;overflow:hidden;background:repeating-linear-gradient(90deg,var(--j-border) 0 1px,transparent 1px calc(100% / 12)),var(--plan-cell)}
+.tail-block{position:absolute;height:25px;min-width:3px;max-width:100%;padding:0 4px;line-height:25px}
+.tail-scroll{max-height:45vh}
+.tail-inspector,.run-list{padding:15px}
+.tail-inspector{border-left:1px solid var(--j-border);background:var(--j-surface);min-height:100%;overflow-wrap:anywhere}
+.ops-plan h2,.ops-plan-dialog h2{font-size:15px;font-weight:600;letter-spacing:-.2px}
+.ops-plan h3,.ops-plan-dialog h3{font-size:12px;margin:12px 0 5px}
+.run-info{display:grid;gap:6px;border-bottom:1px solid var(--j-border-light);padding-bottom:14px}
+.run-list h2{margin-bottom:10px}
+.run-row{width:100%;display:grid;grid-template-columns:95px minmax(120px,1fr) 90px 66px 88px;gap:6px;align-items:center;padding:12px 9px;
+  color:var(--plan-ink);border:none;border-bottom:1px solid var(--j-border);background:var(--plan-cell);font-size:12px;text-align:left;overflow-wrap:anywhere}
+.run-row[aria-pressed=true],.run-row:hover{background:var(--plan-strong);box-shadow:inset 3px 0 var(--plan-blue)}
+.tail-option{padding:10px 0;border-bottom:1px solid var(--j-border);overflow-wrap:anywhere}
+.tail-option:last-child{border-bottom:0}
+.ops-plan-dialog{background:var(--j-surface);width:min(560px,95vw);max-height:91dvh;margin:auto;border-radius:10px;border:1px solid var(--j-border-light);box-shadow:0 18px 70px #0006;overflow:auto}
+.ops-plan-dialog::backdrop{background:#040a15aa}
+.plan-dialog-head{position:sticky;z-index:1;top:0}
+.plan-form{padding:16px;display:grid;gap:12px}
+.plan-form label{display:grid;gap:6px;min-width:0}
+.plan-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.plan-form .plan-actions{justify-content:flex-end}
+#crewOptions{max-height:26vh;overflow-y:auto}
+@media(max-width:1100px){.run-row{grid-template-columns:90px 1fr 85px}.run-row small{grid-column:2}}
+@media(max-width:820px){
+ .tail-grid{display:block}.tail-inspector{min-height:0}.ops-systems{padding:0}.ops-systems button{padding-inline:10px}
+ .plan-filters{flex-wrap:nowrap;overflow-x:auto}.plan-filters>*{flex-shrink:0}.plan-filters input[type=search]{width:168px}
+ .plan-actions,.plan-head,.plan-footer{gap:6px}.plan-footer small{max-width:320px}
+ .plan-head,.plan-footer,.plan-meta,.plan-filters{padding:8px 10px}
+ .icon-sidebar{overflow-y:auto}.icon-sidebar .nav-icon{flex-shrink:0}
+}
+@media(max-width:640px){
+ .ops-systems [data-system]{flex:1;padding:9px 3px;font-size:12px;gap:4px;min-height:46px}
+ .ops-systems svg{display:none}.ops-systems .ops-sync{position:absolute;top:0;left:0;height:50px;z-index:105;padding-left:14px}
+ .ops-systems .ops-sync:hover{background:none}.topbar .brand-text{display:none}
+ .app-layout:has(.ops-plan.active) .icon-sidebar{display:none}
+ .plan-filters .btn,.plan-actions .btn,.ops-plan .btn{min-height:38px;font-size:11px;padding-inline:8px}
+ .plan-head h1{font-size:15px}.plan-head span{font-size:10px}.plan-head{align-items:flex-start}
+ .plan-meta{font-size:10px;line-height:1.25}.plan-meta span+span{text-align:right}
+ .plan-calendar{grid-template-columns:110px repeat(var(--columns),108px);min-width:calc(110px + var(--columns)*108px)}
+ .cal-person{padding:7px}.cal-person small{font-size:10px}
+ .plan-footer .plan-actions{margin-left:auto}.plan-footer small{font-size:10px;max-width:none}
+ .plan-pair{grid-template-columns:1fr}.plan-form{padding:12px}.plan-form input{width:100%}
+ .tail-chart{grid-template-columns:115px 1fr}.run-list{padding:10px}
+ .app-layout:has(.ops-plan.active) .ops-plan{overflow-y:auto}
+}
+@media(max-height:520px){
+  .ops-plan.active{overflow-y:auto}.plan-scroll{flex:none;min-height:220px}.plan-head{padding:6px 10px}
+}
